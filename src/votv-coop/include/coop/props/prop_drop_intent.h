@@ -86,7 +86,7 @@ void OnReelEjectIntent(coop::net::Session& session, const coop::net::PropDropInt
 // Session teardown -- clear the park set + pending. Game thread.
 void Reset();
 
-namespace dev {   // called only from src/coop/dev/ (the census drill); read-only, inert unless called
+namespace dev {   // called only from src/coop/dev/ (the census and bury drills); inert unless called
 // The actor of the most recent place spawn the client's FinishSpawn hook enqueued while the census row is armed (the
 // world actor a throw spawned), or null when none or it is gone. Game thread.
 void* LastClientPlaceSpawn();
@@ -98,6 +98,11 @@ float LastAppliedLaunch();
 // counted). A drill that acts through the game's own drop waits on it rising before it says its done line, which then
 // rides the lane behind the intent.
 uint32_t IntentsSent();
+// CLIENT: told of each prop this client authors a birth or a drop for (the intent the drain sends), with its actor. The bury
+// drill's dig_reveal red reads it: a reveal's loot of a fresh-birth class is authored here and echoed back, and the echo's bind would
+// otherwise read as a prop the host sent. Null by default.
+using AuthoredFn = void (*)(void* actor);
+void SetAuthoredObserver(AuthoredFn fn);
 }  // namespace dev
 
 }  // namespace coop::prop_drop_intent

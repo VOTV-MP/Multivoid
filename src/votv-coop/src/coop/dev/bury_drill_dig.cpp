@@ -10,6 +10,7 @@
 #include "coop/net/protocol.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
+#include "coop/props/prop_drop_intent.h"   // [dev] the red reads the client's authored births
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"
 #include "coop/session/rig_verdict.h"
@@ -94,7 +95,7 @@ void Go(Step s) {
 bool g_measure = false;   // the throw_measure arm: the dig swing is the throw it measures, and the dig says nothing of its own
 
 void CheckAll() {
-    if (g_measure) return;
+    if (g_measure || g_revealMs != 0) return;   // a reveal that ran here is the red's: no PASS can follow it
     if (g_bornOk && g_goneOk && g_lootOk && g_step != Step::Done)
         Say(RV::Outcome::Pass, "the client's dig made the host's hole beside the mound, ended the mound and brought the host's loot prop here");
 }
@@ -123,6 +124,21 @@ void OnPropBound(uint32_t, void* actor) {
     CheckAll();
 }
 
+// The red's proof by the authoring seam: after the reveal ran here, a prop this client authors the birth of beside the mound was minted
+// by this client's reveal. A loot of a fresh-birth class (bz18: a prop_drive_C) goes to the host as an authored birth and its echo binds it
+// back, so the census below would read it as a prop the host sent; this decides it at its birth, before any echo.
+void OnClientAuthored(void* actor) {
+    ue_wrap::FVector at{};
+    if (g_revealMs == 0 || g_step == Step::Done || !actor || g_propsBefore.count(actor) || !E::TryGetActorLocation(actor, at)) return;
+    const ue_wrap::FVector& mound = g_walk.At();
+    const float dx = at.X - mound.X, dy = at.Y - mound.Y, dz = at.Z - mound.Z;
+    if (std::sqrt(dx * dx + dy * dy + dz * dz) > kNearLootCm) return;
+    char why[200];
+    std::snprintf(why, sizeof(why), "a hole's reveal ran on the client and this client authored the birth of a %ls beside the mound, which the "
+                  "host never minted", R::ClassNameOf(actor).c_str());
+    Say(RV::Outcome::Fail, why);
+}
+
 // Every prop actor the world holds now (Aprop_C and its descendants).
 void CollectProps(std::unordered_set<void*>& out) {
     std::vector<void*> classes;
@@ -139,7 +155,7 @@ void CollectProps(std::unordered_set<void*>& out) {
 // one the host sent (OnPropBound) was minted by this client's reveal, which is the defect the red stands for. The loot may be born a
 // little after the body, so the census repeats until the bound, and a reveal that mints nothing in it is INVALID (it proves nothing).
 sg::Verdict OnHolePre(const sg::Call&) {
-    if (g_swung && g_step != Step::Done && g_step != Step::WaitReady) {
+    if (g_swung && g_step != Step::Done && g_step != Step::WaitReady && g_revealMs == 0) {   // the first reveal's census only
         g_propsBefore.clear();
         CollectProps(g_propsBefore);
     }
@@ -189,6 +205,7 @@ bool Hooked() {
     done = true;
     coop::bury_hole_client::SetBornHook(&OnBorn);
     coop::bury_client::SetPropBoundHook(&OnPropBound);
+    coop::prop_drop_intent::dev::SetAuthoredObserver(&OnClientAuthored);
     coop::bury_dig_client::SetAnswerHook(&OnAnswer);
     return true;
 }

@@ -74,6 +74,7 @@ uint32_t g_launches = 0;
 float    g_lastLaunch = 0.f;
 // CLIENT: the place and drop intents sent so far (the seams drill waits on it rising after a drop).
 uint32_t g_intentsSent = 0;
+dev::AuthoredFn g_authoredObserver = nullptr;   // [dev] the bury drill's: told of each prop this client authors
 
 // The consumers of the accepted births (SubscribeBirthAccepted); added once at install, game thread.
 // Unbounded, as the object index keeps its listeners (Source's entity list, entitylist.h:82): a fixed table refuses its
@@ -582,6 +583,7 @@ void Tick(coop::net::Session* session) {
         // the wire, so the join sweep must not doom it while the host's answer is in flight. A
         // player-authored birth claimed itself at the seam; claiming twice is a set insert.
         coop::join_membership_sweep::RecordClaimIfTracking(e.actor);
+        if (g_authoredObserver) g_authoredObserver(e.actor);   // [dev] the bury drill's red
         probe::NoteDrainExit(e.actor,
                              freshBirth     ? "authored-fresh-birth"
                              : e.playerSpawn ? "authored-player-spawn"
@@ -733,6 +735,7 @@ void Reset() {
 }
 
 namespace dev {
+void SetAuthoredObserver(AuthoredFn fn) { g_authoredObserver = fn; }
 void* LastClientPlaceSpawn() { return g_lastPlace.Get(); }
 uint32_t LaunchesApplied() { return g_launches; }
 uint32_t IntentsSent() { return g_intentsSent; }

@@ -8,10 +8,11 @@
 //   the sender's shovel holds dirt: the host granted a dig of that slot's shovel since its last throw (bury_dig_host::TakeShovelDirt);
 //   the place within 300 cm in total of the sender's puppet.
 // The velocity's bound is the receive boundary's (bury_wire::AdmitAsk). A refusal is counted, said (once per sender per ten seconds)
-// and answered with BuryAnswer Refused(reason); a grant is not answered: the host's dirtball is the effect. The clump family (coop/props/clump_birth)
-// gives it its id and a PropSpawn to every peer at its birth; its flight is not streamed. When it lands as a chip pile
-// the trash seam (trash_collect_sync) moves its id onto the pile and every peer gets a PropConvert. A joiner gets the ball as any clump
-// (prop_snapshot.cpp:446-447, :629-630). Gameplay layer (principle 7); game thread.
+// and answered with BuryAnswer Refused(reason); a grant is not answered: the host's dirtball is the effect. The clump family
+// (coop/props/clump_birth) takes its birth at the finish and gives it its id and a PropSpawn to every peer at its next drain, a tick
+// later; its flight is not streamed. When it lands as a chip pile the trash seam (trash_collect_sync) moves its id onto the pile and
+// every peer gets a PropConvert. A joiner gets the ball as any clump (prop_snapshot.cpp:446-447, :629-630). Gameplay layer
+// (principle 7); game thread.
 
 #pragma once
 

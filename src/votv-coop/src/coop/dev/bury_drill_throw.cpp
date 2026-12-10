@@ -7,6 +7,7 @@
 #include "coop/net/protocol.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
+#include "coop/props/trash_roll.h"
 #include "coop/session/rig_verdict.h"
 #include "coop/world/bury/bury_throw_client.h"
 #include "coop/world/bury/bury_throw_host.h"
@@ -85,6 +86,9 @@ uint8_t g_refusedReason = 0;
 uint32_t g_requestId = 0;
 float g_place[3] = {}, g_vel[3] = {};
 uint32_t g_holesAfter = 0;
+ue_wrap::FVector g_thrower{};            // the client's own place and yaw at the throw: the frame the landing is said in
+float g_yaw = 0.f;
+bool g_frameRead = false, g_frameSaid = false;
 
 // The swing_pile arm judges the swing's pile on this same measure: the pile's applies since the swing, and the host's mark of where its ball ended.
 bool g_judgePile = false, g_placeKnown = false, g_hostPile = false;
@@ -151,6 +155,10 @@ void OnThrow(uint32_t requestId, const float (&place)[3], const float (&vel)[3])
     g_requestId = requestId;
     std::memcpy(g_place, place, sizeof(g_place));
     std::memcpy(g_vel, vel, sizeof(g_vel));
+    void* const me = coop::players::Registry::Get().Local();
+    ue_wrap::FRotator rot{};
+    g_frameRead = me && E::TryGetActorLocation(me, g_thrower) && E::TryGetActorRotation(me, rot);
+    g_yaw = rot.Yaw;
     const double mag = std::sqrt(static_cast<double>(vel[0]) * vel[0] + static_cast<double>(vel[1]) * vel[1] + static_cast<double>(vel[2]) * vel[2]);
     UE_LOGI("bury-drill: throw_measure: the throw: request %u (0: not asked), from %.0f %.0f %.0f, NewVel %.0f %.0f %.0f, %.0f cm/s, %llu ms after the swing",
             requestId, static_cast<double>(place[0]), static_cast<double>(place[1]), static_cast<double>(place[2]), static_cast<double>(vel[0]),
@@ -161,6 +169,46 @@ void OnAnswer(uint32_t requestId, uint8_t reason) {
     if (g_phase != Phase::Wait || requestId != g_requestId || g_requestId == 0) return;
     g_refused = true;
     g_refusedReason = reason;
+}
+
+// The throw said in the thrower's own frame at the throw (forward along its yaw, right, up): where the ball was born, its NewVel, and where the
+// host's ball ended. A landing that is fixed in this frame is what a stand can be placed by; said once per measure, whichever arm reads the end.
+void SayFrame(const ue_wrap::FVector& landed) {
+    if (g_frameSaid) return;
+    g_frameSaid = true;
+    if (!g_frameRead) {
+        UE_LOGI("bury-drill: throw_measure: the thrower's frame: the client's place or yaw did not read at the throw");
+        return;
+    }
+    const double a = static_cast<double>(g_yaw) * 3.14159265358979 / 180.0, c = std::cos(a), sn = std::sin(a);
+    auto fwd = [&](double x, double y) { return x * c + y * sn; };
+    auto right = [&](double x, double y) { return -x * sn + y * c; };
+    const double bx = g_place[0] - g_thrower.X, by = g_place[1] - g_thrower.Y, lx = landed.X - g_thrower.X, ly = landed.Y - g_thrower.Y;
+    const double off = std::atan2(right(lx, ly), fwd(lx, ly)) * 180.0 / 3.14159265358979;
+    UE_LOGI("bury-drill: throw_measure: the thrower's frame (yaw %.1f, at %.0f %.0f %.0f): born %.0f forward %.0f right %.0f up; NewVel %.0f forward "
+            "%.0f right %.0f up; landed %.0f forward %.0f right %.0f up, %.0f cm horizontal, %.0f degrees right of the facing",
+            static_cast<double>(g_yaw), static_cast<double>(g_thrower.X), static_cast<double>(g_thrower.Y), static_cast<double>(g_thrower.Z), fwd(bx, by),
+            right(bx, by), static_cast<double>(g_place[2] - g_thrower.Z), fwd(g_vel[0], g_vel[1]), right(g_vel[0], g_vel[1]), static_cast<double>(g_vel[2]),
+            fwd(lx, ly), right(lx, ly), static_cast<double>(landed.Z - g_thrower.Z), std::sqrt(lx * lx + ly * ly), off);
+}
+
+// The host's mark of where its ball last stood, parsed: its place, whether a chip pile new since the grant stands near it, and the route its
+// ball's id came by ("birth", "census" or "none"). False while the mark is absent; `parsed` false when it is present and does not parse.
+bool ReadPlaceMark(ue_wrap::FVector& at, bool& pile, bool& parsed, std::string& route) {
+    std::string mark;
+    if (!PS::Peek(kPlaceMark, mark)) return false;
+    const char* s = mark.c_str();
+    char* stop = nullptr;
+    at.X = std::strtof(s, &stop);
+    at.Y = std::strtof(stop, &stop);
+    at.Z = std::strtof(stop, &stop);
+    const char* const flagAt = stop;
+    pile = std::strtol(flagAt, &stop, 10) != 0;
+    parsed = stop != flagAt;
+    while (*stop == ' ') ++stop;
+    route = stop;
+    parsed = parsed && !route.empty();
+    return true;
 }
 
 void SayMeasured(const std::string& host) {
@@ -183,6 +231,7 @@ void SayMeasured(const std::string& host) {
 ue_wrap::CachedObjRef g_ball;
 ue_wrap::FVector g_born{}, g_last{};
 bool g_hostHooked = false, g_marked = false, g_ballSubscribed = false, g_holeSubscribed = false;
+const char* g_ballRoute = nullptr;       // how the ball took its id, told by the roll lane: "birth" (clump_birth) or "census"; null: by neither yet
 int g_restPolls = 0, g_polls = 0;
 uint8_t g_slot = 0;
 uint32_t g_ticks = 0;                    // net-pump ticks (PumpHost); the unit an end is placed in
@@ -244,9 +293,15 @@ void ScanPiles(const ue_wrap::FVector& from) {
     g_pilesNear = ctx.count;
 }
 
+// The roll lane's NoteBorn of the measured ball: the route its id and PropSpawn came by. The first is kept (a string literal of its caller).
+void OnBallRoute(void* clump, const char* why) {
+    if (clump && clump == g_ball.Raw() && !g_ballRoute) g_ballRoute = why;
+}
+
 void OnGrant(uint8_t slot, uint32_t requestId, void* ball, const ue_wrap::FVector& at, const ue_wrap::FVector& vel) {
     if (g_ball.Alive()) return;   // one throw is measured
     g_ball.Set(ball);
+    g_ballRoute = nullptr;
     g_slot = slot;
     g_born = g_last = at;
     PS::Mark(kBornMark);
@@ -353,10 +408,12 @@ void MarkRest(const char* how, const std::string& cause) {
                   static_cast<double>(thrower.Z), read ? "" : " (unread)", static_cast<double>(dx), static_cast<double>(dy), static_cast<double>(dz),
                   std::sqrt(static_cast<double>(dx) * dx + static_cast<double>(dy) * dy + static_cast<double>(dz) * dz),
                   std::sqrt(static_cast<double>(dx) * dx + static_cast<double>(dy) * dy));
-    const std::string line = std::string(head) + "; " + cause + TargetText();
+    const char* const route = g_ballRoute ? g_ballRoute : "none";
+    const std::string line = std::string(head) + "; " + cause + TargetText() + "; its id came by the " + route + " route";
     UE_LOGI("bury-drill: throw_measure: the host's ball: %s", line.c_str());
     char place[96];
-    std::snprintf(place, sizeof(place), "%.2f %.2f %.2f %d", static_cast<double>(g_last.X), static_cast<double>(g_last.Y), static_cast<double>(g_last.Z), g_pile ? 1 : 0);
+    std::snprintf(place, sizeof(place), "%.2f %.2f %.2f %d %s", static_cast<double>(g_last.X), static_cast<double>(g_last.Y), static_cast<double>(g_last.Z),
+                  g_pile ? 1 : 0, route);
     PS::Mark(kPlaceMark, place);   // before the rest mark, so a reader of that one finds this
     PS::Mark(kRestMark, line);
     g_marked = true;
@@ -393,19 +450,24 @@ void TickClient() {
     if (SwingEndedUnthrown()) return Say(RV::Outcome::Invalid, "the swing ended and the game never called throwShovelItem on a loaded shovel");
     if (g_throwSeen && g_requestId == 0) return Say(RV::Outcome::Invalid, "the throw was taken and not asked of the host (the red, or a read that failed)");
     if (g_judgePile) {
-        std::string mark;
-        if (!g_throwSeen || g_placeKnown || !PS::Peek(kPlaceMark, mark)) return;
-        const char* s = mark.c_str();
-        char* stop = nullptr;
-        const float x = std::strtof(s, &stop);
-        const float y = std::strtof(stop, &stop);
-        const float z = std::strtof(stop, &stop);
-        const char* const flagAt = stop;
-        const long pile = std::strtol(flagAt, &stop, 10);
-        if (stop == flagAt) return Say(RV::Outcome::Invalid, "the host's mark of where its ball ended does not parse");
+        ue_wrap::FVector at{};
+        bool pile = false, parsed = false;
+        std::string route;
+        if (!g_throwSeen || g_placeKnown || !ReadPlaceMark(at, pile, parsed, route)) return;
+        if (!parsed) return Say(RV::Outcome::Invalid, "the host's mark of where its ball ended does not parse");
+        const float x = at.X, y = at.Y, z = at.Z;
         g_placeKnown = true;
-        g_hostPlace = ue_wrap::FVector{x, y, z};
-        g_hostPile = pile != 0;
+        g_hostPlace = at;
+        g_hostPile = pile;
+        SayFrame(at);
+        // The cause, not only its effect: the steady re-seed can also name a ball in flight, and its pile then lands as a PropConvert all the
+        // same (bz15's red). The ball's end is its route's last chance, so the route is decided here.
+        if (route != "birth") {
+            char why[200];
+            std::snprintf(why, sizeof(why), "the host's ball took its id by the %s route, not by clump_birth's drain of its birth (none: no route was told "
+                          "before its end): the pile's route proves nothing", route.c_str());
+            return Say(RV::Outcome::Fail, why);
+        }
         UE_LOGI("bury-drill: swing_pile: the host's ball ended at %.0f %.0f %.0f, %s; %zu chip pile apply(ies) wait on it", static_cast<double>(x),
                 static_cast<double>(y), static_cast<double>(z), g_hostPile ? "a chip pile new since the grant stands within 100 cm" : "no chip pile new since the grant stands near it",
                 g_appliedCount);
@@ -415,7 +477,12 @@ void TickClient() {
         return;
     }
     std::string host;
-    if (g_throwSeen && PS::Peek(kRestMark, host)) SayMeasured(host);
+    if (!g_throwSeen || !PS::Peek(kRestMark, host)) return;
+    ue_wrap::FVector at{};
+    bool pile = false, parsed = false;
+    std::string route;
+    if (ReadPlaceMark(at, pile, parsed, route) && parsed) SayFrame(at);   // the place mark is left before the rest mark
+    SayMeasured(host);
 }
 
 void SetJudgePile() { g_judgePile = true; }
@@ -465,6 +532,10 @@ bool BallBorn() {
 
 bool EndMark(bool& targetEnded, std::string& text) {
     if (!PS::Peek(kRestMark, text)) return false;
+    ue_wrap::FVector at{};
+    bool pile = false, parsed = false;
+    std::string route;
+    if (ReadPlaceMark(at, pile, parsed, route) && parsed) SayFrame(at);   // shovel_fill's landing in its frame, against the constants it aims by
     targetEnded = text.find(kTargetEndedTok) != std::string::npos;
     return true;
 }
@@ -486,6 +557,7 @@ bool TickHost(uint64_t) {
     if (!g_hostHooked) {
         g_hostHooked = true;
         BTH::SetGrantHook(&OnGrant);
+        coop::trash_roll::dev::SetBornObserver(&OnBallRoute);
     }
     Subscribe();
     if (g_marked) return true;
@@ -516,6 +588,7 @@ bool TickHost(uint64_t) {
 }
 
 void OnDisconnect() {
+    g_hostHooked = false;   // the next session re-installs the grant hook and the roll lane's observer (another drill may have cleared it)
     g_phase = Phase::Start;
     g_swingMs = 0;
     g_notifyCount = 0;
@@ -526,10 +599,12 @@ void OnDisconnect() {
     std::memset(g_place, 0, sizeof(g_place));
     std::memset(g_vel, 0, sizeof(g_vel));
     g_holesAfter = 0;
+    g_frameRead = g_frameSaid = false;
     g_judgePile = g_placeKnown = g_hostPile = false;
     g_hostPlace = ue_wrap::FVector{};
     g_appliedCount = 0;
     g_ball.Reset();
+    g_ballRoute = nullptr;
     g_born = g_last = ue_wrap::FVector{};
     g_marked = false;
     g_restPolls = g_polls = 0;

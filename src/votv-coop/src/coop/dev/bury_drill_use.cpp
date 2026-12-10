@@ -32,15 +32,18 @@
 
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/world/dirthole_hole.h"
 #include "ue_wrap/world/dirthole_use.h"
 
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <memory>
 #include <string>
 
@@ -82,8 +85,33 @@ constexpr float kItemStillCm = 1.f;                // the mirror moved less than
 constexpr float kItemReachCm = 70.f;               // the director stops this far from the item: a hand's reach
 constexpr float kBackReachCm = 50.f;               // and this far from the stand: the host's reach to the hole is 300 cm and its puppet trails the body
 constexpr int kItemWalkDeadlineS = 120;            // a walk of a few metres; a bound only says INVALID
-constexpr float kCarryCm = 131.f;                  // the dig swing's dirt lands this far horizontally ahead of the thrower (measured, throw_measure: 131 cm)
-constexpr float kStandReachCm = 30.f;              // the walk to the shovel_fill stand ends this near it: the landing is as far off as the stand is
+// Where the dig swing's dirt lands in the thrower's frame at the throw: behind and to the LEFT of its facing, not ahead (measured, bz15: five
+// throws at five yaws landed 2 to 24 cm behind and 111 to 122 cm left; the game's NewVel takes five times the shovel's offset from the body).
+// At shovel_fill's own aim (its dig 40 cm ahead, a steeper view than throw_measure's) the throw is steady (bz16, bz18): the ball is born 17 cm
+// forward, 35 cm left and 18 cm up of the thrower, with a NewVel of 31 cm/s back, 99 left and 175 up. Where it lands then depends on how far it
+// falls, so the landing is the fall to the hole's height under the engine's 980 cm/s2: fitted on those two runs, it gives bz18's (-1, -94)
+// as (-2, -95) and bz16's (-2, -99) as (-4, -103). throw_measure's softer view throws farther (111 to 122 cm), so its numbers are not this arm's.
+constexpr float kBornForwardCm = 17.f, kBornRightCm = -35.f, kBornUpCm = 18.f;
+constexpr float kVelForward = -31.f, kVelRight = -99.f, kVelUp = 175.f;
+constexpr float kGravity = 980.f;
+
+// The landing in the thrower's frame (forward, right) for a landing `up` cm above the thrower's place (negative: below it). False when
+// that height is above the throw's apex: the dirt never comes down there.
+bool Landing(float up, float& forward, float& right) {
+    const float drop = kBornUpCm - up;
+    const float disc = kVelUp * kVelUp + 2.f * kGravity * drop;
+    if (disc < 0.f) return false;
+    const float t = (kVelUp + std::sqrt(disc)) / kGravity;
+    forward = kBornForwardCm + kVelForward * t;
+    right = kBornRightCm + kVelRight * t;
+    return true;
+}
+constexpr float kStandReachCm = 15.f;              // the walk to the shovel_fill stand ends this near it: the landing is as far off as the stand is
+                                                   // (bz16: 30 cm left the stand 130 cm out for a 118 cm landing, a miss; bz17: 10 cm ground 13 cm
+                                                   // short of its goal to the walk's deadline; the fill box's half-extent is 15 cm)
+constexpr float kRingSlackCm = 6.f;                // a stand this near the landing's ring swings from where it is
+constexpr float kRingReachCm = 5.f;                // the step onto the ring ends this near it, or at its own short deadline
+constexpr int kRingWalkDeadlineS = 20;
 constexpr float kDigAheadCm[] = {40.f, 50.f, 60.f, 70.f};   // where the swing's dig trace is aimed, ahead of the stand: nearest first, so it is short of the hole
 constexpr float kBarrierFarCm = 20000.f;           // the barrier's Dig ask names a place this far off: past any reach, so the host refuses it
 
@@ -121,6 +149,8 @@ std::shared_ptr<DR::BackgroundWalk> g_walk;   // the director's walk to the item
 ue_wrap::CachedObjRef g_targetActor;
 ue_wrap::FVector g_targetAt{};
 ue_wrap::FVector g_digPoint{};             // shovel_fill: the ground the swing's dig is aimed at
+float g_landF = 0.f, g_landR = 0.f;       // shovel_fill: the landing the facing was chosen for, in the thrower's frame
+bool g_ringStepped = false;               // shovel_fill: the step onto the landing's ring was taken
 bool g_digPointSet = false;
 MW::MoundWalk g_mounds;                   // the director's walk up to a mound, whose ground the dig takes
 
@@ -292,9 +322,9 @@ void WaitHole() {
 enum class Walked { Walking, Arrived, Failed };
 
 // `carry` keeps what the hand holds: the way back runs with the item in the hand, which the walk-to set's ClearHand would drop.
-void StartWalk(const ue_wrap::FVector& to, float reachCm, bool carry, void* through) {
+void StartWalk(const ue_wrap::FVector& to, float reachCm, bool carry, void* through, int deadlineS = kItemWalkDeadlineS) {
     CancelWalk();
-    g_walk = DR::StartBackgroundWalk(to, reachCm, kItemWalkDeadlineS, carry, through);
+    g_walk = DR::StartBackgroundWalk(to, reachCm, deadlineS, carry, through);
 }
 
 Walked PollWalk() {
@@ -382,10 +412,17 @@ void Hand() {
         const float dx = g_targetAt.X - mound.X, dy = g_targetAt.Y - mound.Y;
         const float len = std::sqrt(dx * dx + dy * dy);
         if (!(len > 1.f)) return Say(RV::Outcome::Invalid, "the hole stands on its mound's centre");
-        const ue_wrap::FVector place{g_targetAt.X + dx / len * kCarryCm, g_targetAt.Y + dy / len * kCarryCm, g_stand.Z};
+        // The landing's fall is read from where the client stands now, by the mound, on ground near the stand's.
+        ue_wrap::FVector now{};
+        void* const me = coop::players::Registry::Get().Local();
+        if (!me || !E::TryGetActorLocation(me, now)) return Say(RV::Outcome::Invalid, "the client's own place does not read before the walk to its stand");
+        float lf = 0.f, lr = 0.f;
+        if (!Landing(g_targetAt.Z - now.Z, lf, lr)) return Say(RV::Outcome::Invalid, "the hole stands above the throw's apex from the mound");
+        const float land = std::sqrt(lf * lf + lr * lr);
+        const ue_wrap::FVector place{g_targetAt.X + dx / len * land, g_targetAt.Y + dy / len * land, g_stand.Z};
         StartWalk(place, kStandReachCm, true, nullptr);
         UE_LOGI("bury-drill: shovel_fill: the client walks to %.0f %.0f %.0f, %.0f cm from the hole's centre on the side away from its mound, shovel in hand",
-                static_cast<double>(place.X), static_cast<double>(place.Y), static_cast<double>(place.Z), static_cast<double>(kCarryCm));
+                static_cast<double>(place.X), static_cast<double>(place.Y), static_cast<double>(place.Z), static_cast<double>(land));
         return Go(Step::Return);
     }
     if (g_mode == Mode::PileFill) {   // the clump is the host's, in its puppet's hand: the client's own hand holds nothing, and the walk keeps the carry
@@ -404,20 +441,71 @@ void Hand() {
     Go(Step::Return);
 }
 
+bool ReadFillBox(void* hole, ue_wrap::FVector& centre, ue_wrap::FVector& half);
+
+// shovel_fill, once at the stand: the landing for the fall from where the walk really ended to the fill box, against the stand's distance.
+// The facing turns the landing about the hole but cannot change its distance, and the stand was placed from the mound's height, so a
+// stand more than kRingSlackCm off the landing's ring takes one short step onto it. True while that step walks.
+bool StepOntoRing() {
+    g_ringStepped = true;
+    void* const me = coop::players::Registry::Get().Local();
+    ue_wrap::FVector mine{}, boxAt{}, boxHalf{};
+    if (!me || !E::TryGetActorLocation(me, mine)) return false;
+    const ue_wrap::FVector aim = ReadFillBox(g_targetActor.Get(), boxAt, boxHalf) ? boxAt : g_targetAt;
+    float lf = 0.f, lr = 0.f;
+    if (!Landing(aim.Z - mine.Z, lf, lr)) return false;   // PickDigPoint says it
+    const float land = std::sqrt(lf * lf + lr * lr);
+    const float dx = mine.X - aim.X, dy = mine.Y - aim.Y;
+    const float away = std::sqrt(dx * dx + dy * dy);
+    if (!(away > 1.f) || std::fabs(away - land) <= kRingSlackCm) return false;
+    const ue_wrap::FVector ring{aim.X + dx / away * land, aim.Y + dy / away * land, mine.Z};
+    StartWalk(ring, kRingReachCm, true, nullptr, kRingWalkDeadlineS);
+    UE_LOGI("bury-drill: shovel_fill: the stand is %.0f cm from the hole's centre and the landing %.0f cm off (%.0f cm up): a step onto that ring",
+            static_cast<double>(away), static_cast<double>(land), static_cast<double>(aim.Z - mine.Z));
+    return true;
+}
+
 void Return() {
     switch (PollWalk()) {
     case Walked::Walking: return;
-    case Walked::Failed: return Say(RV::Outcome::Invalid, "the director's walk back to the stand failed or ran out of its deadline");
+    case Walked::Failed:
+        if (g_mode == Mode::ShovelFill && g_ringStepped) break;   // the step onto the ring is a refinement: the swing goes from where it ended
+        return Say(RV::Outcome::Invalid, "the director's walk back to the stand failed or ran out of its deadline");
     case Walked::Arrived: break;
     }
+    if (g_mode == Mode::ShovelFill && !g_ringStepped && StepOntoRing()) return;
     Go(g_mode == Mode::Bury ? Step::Act : Step::Aim);
 }
 
-// shovel_fill: the ground the swing's dig takes, 40 to 70 cm ahead of the client's own place on the line to the hole's centre, nearest first so
-// it lies as far short of the hole as the range allows. Each point is judged by the host's own read of the dig's ground (the game's trace
-// conditions): the hole itself is no such ground, which is why a swing aimed at its centre took none. False with the verdict said.
+// shovel_fill: the ground the swing's dig takes, 40 to 70 cm ahead of the client's own place along the facing whose landing (Landing, for the fall
+// from where the walk really ended to the fill box) falls on the hole's centre, nearest first. The facing is about 91 degrees right of the line to the
+// hole, so the dig lies beside it. Each point is judged by the host's own read of the dig's ground (the game's trace conditions): the hole itself
+// is no such ground. False with the verdict said.
+// The hole's fill box (dirthole_C::Box, whose begin-overlap with a prop_dirtball_C is the game's fill: dirthole.cpp:730): its world centre and
+// scaled half-extent. The actor's bounds take the mound mesh too, so they are no measure of where the dirt must land.
+bool ReadFillBox(void* hole, ue_wrap::FVector& centre, ue_wrap::FVector& half) {
+    const int32_t off = hole ? R::FindPropertyOffset(R::ClassOf(hole), L"Box") : -1;
+    void* comp = nullptr;
+    if (off >= 0) std::memcpy(&comp, static_cast<const char*>(hole) + off, sizeof(comp));
+    void* const fn = comp ? R::FindDispatchFunctionCached(R::ClassOf(comp), L"GetScaledBoxExtent") : nullptr;
+    ue_wrap::ParamFrame frame(fn);
+    if (!comp || !fn || !frame.valid() || !ue_wrap::Call(comp, frame) || !E::TryGetComponentLocation(comp, centre)) return false;
+    half = frame.Get<ue_wrap::FVector>(L"ReturnValue");
+    return true;
+}
+
 bool PickDigPoint(const ue_wrap::FVector& mine) {
-    const float dx = g_targetAt.X - mine.X, dy = g_targetAt.Y - mine.Y;
+    // The landing is aimed at the fill box's centre when it reads, else at the hole's place.
+    ue_wrap::FVector boxAt{}, boxHalf{};
+    const bool box = ReadFillBox(g_targetActor.Get(), boxAt, boxHalf);
+    const ue_wrap::FVector aim = box ? boxAt : g_targetAt;
+    if (box)
+        UE_LOGI("bury-drill: shovel_fill: the hole's fill box stands %.0f cm from its place, half-extent %.0f x %.0f x %.0f cm",
+                static_cast<double>(Dist({boxAt.X, boxAt.Y, g_targetAt.Z}, g_targetAt)), static_cast<double>(boxHalf.X), static_cast<double>(boxHalf.Y),
+                static_cast<double>(boxHalf.Z));
+    else
+        UE_LOGI("bury-drill: shovel_fill: the hole's fill box did not read; the landing is aimed at the hole's place");
+    const float dx = aim.X - mine.X, dy = aim.Y - mine.Y;
     const float away = std::sqrt(dx * dx + dy * dy);
     if (!(away > 1.f)) {
         Say(RV::Outcome::Invalid, "the client stands on the hole's centre");
@@ -425,19 +513,32 @@ bool PickDigPoint(const ue_wrap::FVector& mine) {
     }
     ue_wrap::FVector origin{}, extent{};
     const bool bounds = E::GetActorBounds(g_targetActor.Get(), false, origin, extent);
-    UE_LOGI("bury-drill: shovel_fill: the client stands %.0f cm from the hole's centre (the swing's measured carry is %.0f cm); the hole's bounds reach "
-            "%.0f x %.0f cm%s", static_cast<double>(away), static_cast<double>(kCarryCm), static_cast<double>(extent.X), static_cast<double>(extent.Y),
-            bounds ? "" : " (unread)");
+    // The facing a: the landing (forward, right) turned by a points along the line to the hole.
+    float lf = 0.f, lr = 0.f;
+    if (!Landing(aim.Z - mine.Z, lf, lr)) {
+        Say(RV::Outcome::Invalid, "the hole's fill box stands above the throw's apex from the stand");
+        return false;
+    }
+    g_landF = lf;
+    g_landR = lr;
+    const float a = std::atan2(dy, dx) - std::atan2(lr, lf);
+    const float fx = std::cos(a), fy = std::sin(a);
+    const float land = std::sqrt(lf * lf + lr * lr);
+    UE_LOGI("bury-drill: shovel_fill: the client stands %.0f cm from the hole's centre (the predicted landing is %.0f cm off, for a fill box %.0f cm "
+            "up); it faces yaw %.1f so the landing falls on the centre; the hole's bounds reach %.0f x %.0f cm%s", static_cast<double>(away),
+            static_cast<double>(land), static_cast<double>(aim.Z - mine.Z),
+            static_cast<double>(a) * 57.29577951308232, static_cast<double>(extent.X), static_cast<double>(extent.Y), bounds ? "" : " (unread)");
     int unreadable = 0, refused = 0;
     for (const float ahead : kDigAheadCm) {
-        const ue_wrap::FVector at{mine.X + dx / away * ahead, mine.Y + dy / away * ahead, g_targetAt.Z};
+        const ue_wrap::FVector at{mine.X + fx * ahead, mine.Y + fy * ahead, g_targetAt.Z};
         const H::GroundRead ground = H::GroundAt(at);
         if (ground.verdict == H::Ground::Takes) {
             g_digPoint = ground.point;
             g_digPointSet = true;
-            UE_LOGI("bury-drill: shovel_fill: the dig's ground %.0f cm ahead is taken, at %.0f %.0f %.0f, %.0f cm from the hole's centre",
+            UE_LOGI("bury-drill: shovel_fill: the dig's ground %.0f cm ahead is taken, at %.0f %.0f %.0f, %.0f cm from the hole's centre%s",
                     static_cast<double>(ahead), static_cast<double>(ground.point.X), static_cast<double>(ground.point.Y),
-                    static_cast<double>(ground.point.Z), static_cast<double>(Dist({ground.point.X, ground.point.Y, g_targetAt.Z}, g_targetAt)));
+                    static_cast<double>(ground.point.Z), static_cast<double>(Dist({ground.point.X, ground.point.Y, g_targetAt.Z}, g_targetAt)),
+                    ahead == kDigAheadCm[0] ? "" : " (the throw's numbers were measured with the dig at 40 cm: this view may throw otherwise)");
             return true;
         }
         UE_LOGI("bury-drill: shovel_fill: the dig's ground %.0f cm ahead (%.0f %.0f %.0f) is %s", static_cast<double>(ahead), static_cast<double>(at.X),
@@ -452,7 +553,7 @@ bool PickDigPoint(const ue_wrap::FVector& mine) {
 }
 
 // shovel_fill: aims the view at that ground, then swings once the shovel's hold is announced and the throw's hooks are live. The swing digs
-// there and throws: the dirt it loaded lands about 131 cm ahead of the client, along its yaw, which is toward the hole.
+// there and throws: the dirt it loaded lands at the measured place in the client's frame, which the facing put on the hole.
 void AimShovel(void* me) {
     if (!g_targetActor.Alive()) return Say(RV::Outcome::Invalid, "the hole is gone before the swing");
     ue_wrap::FVector mine{};
@@ -466,8 +567,9 @@ void AimShovel(void* me) {
             hit && R::IsLive(hit) ? R::ClassNameOf(hit).c_str() : L"nothing", hit && hit == g_targetActor.Get() ? " (the target hole itself)" : "");
     g_acted = true;
     if (!coop::dev::bury_drill_dig::SwingShovel(me)) return Say(RV::Outcome::Invalid, "the shovel's playerHandUse_RMB did not resolve or its use was refused");
-    UE_LOGI("bury-drill: shovel_fill: the client swung at hole %u from %.0f cm away (the dirt lands about %.0f cm ahead)", g_target,
-            static_cast<double>(Dist({mine.X, mine.Y, g_targetAt.Z}, g_targetAt)), static_cast<double>(kCarryCm));
+    UE_LOGI("bury-drill: shovel_fill: the client swung at hole %u from %.0f cm away (the dirt lands %.0f cm forward, %.0f cm right of its facing)",
+            g_target, static_cast<double>(Dist({mine.X, mine.Y, g_targetAt.Z}, g_targetAt)), static_cast<double>(g_landF),
+            static_cast<double>(g_landR));
     Go(Step::Wait);
 }
 
@@ -586,7 +688,7 @@ void OnDisconnect() {
     g_mounds.Reset();
     CancelWalk();
     g_step = Step::WaitReady;
-    g_hooked = g_acted = g_goneSeen = g_stood = g_handTaken = false;
+    g_hooked = g_acted = g_goneSeen = g_stood = g_handTaken = g_ringStepped = false;
     g_stepMs = 0;
     g_target = g_restTicks = g_itemEid = g_barrierId = 0;
     g_ownCount = 0;

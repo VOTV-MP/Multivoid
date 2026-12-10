@@ -133,8 +133,9 @@ void OnAsk(uint8_t slot, const coop::bury_wire::Ask& ask) {
         UE_LOGE("bury: slot %u's throw ask %u made the host's dirtball %p and its mesh took no velocity: the ball lies where it was born (counted)",
                 static_cast<unsigned>(slot), p.requestId, ball);
     }
-    // The ball is a garbage clump born of no pile, so the clump family (coop/props/clump_birth) takes its birth at the finish: it is
-    // enrolled and sent as a PropSpawn, and when it lands as a chip pile the trash seam moves its id onto the pile, a PropConvert to every peer.
+    // The ball is a garbage clump born of no pile, so the clump family (coop/props/clump_birth) takes its birth at the finish: at its next
+    // drain, a tick later, it is enrolled and sent as a PropSpawn, and when it lands as a chip pile the trash seam moves its id onto the
+    // pile, a PropConvert to every peer.
     ++g_granted;
     if (g_grantHook) g_grantHook(slot, p.requestId, ball, at, vel);
     UE_LOGI("bury: slot %u's throw ask %u granted: the host's dirtball %p at %.0f %.0f %.0f, %.0f cm from the sender, speed %.0f cm/s", static_cast<unsigned>(slot),

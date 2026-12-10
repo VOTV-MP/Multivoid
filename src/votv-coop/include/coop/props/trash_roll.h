@@ -47,7 +47,8 @@ void Tick(coop::net::Session& s, void* localPlayer);
 // Session end: forget the pending and rolling clumps and zero the tally. Game thread.
 void OnDisconnect();
 
-namespace dev {   // read by the clump birth drill (coop/dev/clump_drill); inert unless set
+// Read by the clump birth drill (coop/dev/clump_drill) and the bury drill's throw arms (coop/dev/bury_drill_throw); inert unless set.
+namespace dev {
 // Birth rows opened this session, and live now.
 int BirthRowsOpened();
 int BirthRowsLive();

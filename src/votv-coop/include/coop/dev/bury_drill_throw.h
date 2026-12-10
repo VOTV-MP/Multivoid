@@ -8,8 +8,11 @@
 // play the engine reported (destroyed, or streamed out), whether a dirthole_C ended within two pump ticks of it and which, and whether a
 // chip pile new since the grant stands within 100 cm of the ball's last place. The arm ends on the client's line 'throw_measure:
 // measured:' or INVALID. The swing_pile arm runs the same swing and judges the swing's chip pile: the host leaves the ball's last place and
-// whether a pile stands near it, the client keeps each chip pile it applies, and the first within 100 cm of that place decides: a PropConvert
-// is PASS (the ball's identity named the pile), a PropSpawn FAIL (the census did). Game thread.
+// whether a pile stands near it and the route its ball's id came by (the roll lane's NoteBorn: "birth", "census", or none); a route other than
+// the birth is a FAIL at that mark, since the steady re-seed can name a ball in flight and its pile then converts all the same. Otherwise the
+// client keeps each chip pile it applies, and the first within 100 cm of that place decides: a PropConvert is PASS (the ball's identity named
+// the pile), a PropSpawn FAIL (the census did). Each arm that reads the end (throw_measure, swing_pile, shovel_fill) says the landing in the
+// thrower's frame (forward, right, up at the throw). Game thread.
 
 #pragma once
 
