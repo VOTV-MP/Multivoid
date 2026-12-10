@@ -1,7 +1,7 @@
 // coop/commands/commands_selftest.h -- the commands' un-gated boot selftest, run at every session
 // start on both peers: pinned lines through the tokenizer, pinned players through the resolver, a
 // test command tree through the registry and the dispatcher, the moderation, settings and `/mv`
-// commands over fake ports, the grammar over test trees.
+// commands over fake ports, the grammar over test trees, the chat bar's completion.
 
 #pragma once
 
@@ -31,5 +31,9 @@ void GrammarCases(Checker& check);
 // The `/mv` commands over fake ports and an in-memory store (commands_cases_mv.cpp), called by
 // RunSelftest.
 void MvCases(Checker& check);
+
+// The chat bar's command completion over a test tree (commands_cases_complete.cpp), called by
+// RunSelftest; `breakIt` (the selftest_break_commands row) makes one expectation wrong.
+void CompleteCases(Checker& check, bool breakIt);
 
 }  // namespace coop::commands

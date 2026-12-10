@@ -6,6 +6,7 @@
 #include "coop/comms/chat_sync.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/chat_drill_complete.h"
 #include "coop/dev/drill_chat_pace.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
@@ -33,13 +34,13 @@ namespace {
 
 namespace CF = coop::chat_feed;
 
-enum class Arm : uint8_t { Off, History, Seed, I18n, Span };
+enum class Arm : uint8_t { Off, History, Seed, I18n, Span, Complete };
 
 Arm ArmNow() {
     static const Arm arm = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::chat_drill);
         return v == "history" ? Arm::History : v == "seed" ? Arm::Seed : v == "i18n" ? Arm::I18n
-             : v == "span" ? Arm::Span : Arm::Off;
+             : v == "span" ? Arm::Span : v == "complete" ? Arm::Complete : Arm::Off;
     }();
     return arm;
 }
@@ -406,6 +407,7 @@ bool Begin(coop::net::Session* session) {
     case Arm::Span:
         JudgeSpan();
         break;
+    case Arm::Complete:  // taken in Tick; never reaches Begin
     case Arm::Off:
         g_phase = Phase::Done;
         break;
@@ -472,6 +474,10 @@ void StepHistoryHost() {
 
 void Tick(coop::net::Session* session) {
     if (ArmNow() == Arm::Off || !session || !session->running()) return;
+    if (ArmNow() == Arm::Complete) {
+        coop::dev::chat_drill_complete::Tick(session);
+        return;
+    }
     if (g_phase == Phase::Ready && !Begin(session)) return;
     const uint64_t now = NowMs();
     // Before the Done return and the scan throttle: a role that has judged and finished still sends every line it
@@ -567,6 +573,7 @@ void Tick(coop::net::Session* session) {
 }
 
 void OnDisconnect() {
+    if (ArmNow() == Arm::Complete) coop::dev::chat_drill_complete::OnDisconnect();
     if (g_chatOpened) CF::SetChatOpen(false);
     g_chatOpened = false;
     g_phase = Phase::Ready;
