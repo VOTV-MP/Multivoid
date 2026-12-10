@@ -246,7 +246,7 @@ CFG_FLAG(clump_birth_off, "clump_birth_off", "dev", false, "VOTVCOOP_CLUMP_BIRTH
 CFG_FLAG(clump_snapshot_gen_off, "clump_snapshot_gen_off", "dev", false, "VOTVCOOP_CLUMP_SNAPSHOT_GEN_OFF",
     "Developer red arm (HOST) of clump_drill=mid_join, never set: a join snapshot row of a clump leaves out the clump's "
     "generation, so the joiner holds every roll pose of it, and the drill must say FAIL.")
-CFG_INT(probe_add_component, "probe_add_component", "dev", 0, 0, 2, "VOTVCOOP_PROBE_ADD_COMPONENT",
+CFG_INT(probe_add_component, "probe_add_component", "dev", 0, 0, 3, "VOTVCOOP_PROBE_ADD_COMPONENT",
     "Probe (the HOST): does the native-function seam see a gun's AddComponent? 1 -- a post hook on Actor.AddComponent logs one "
     "`add_component_probe:` line per distinct caller function and result class, the pre hook is tried once and its install "
     "verdict logged, and once the host's world has settled the host holds the zero-g gun and the disintegrator in turn, aimed "
@@ -256,7 +256,7 @@ CFG_INT(probe_add_component, "probe_add_component", "dev", 0, 0, 2, "VOTVCOOP_PR
     "add made from a frame of that gun's class whose template class is the gun's component (the zero-g gun's comp_zerog_C, the "
     "disintegrator's comp_disintegrate_C) and runs every other add. `rig: VERDICT addcomp-refuse` PASS when both guns were "
     "pressed, neither component stands on its box, and the box's own add was still seen by the post hook as the box was made; "
-    "FAIL when a component stands or that control add was not seen; INVALID on a bound or an aim failure. It MUTATES the "
+    "FAIL when a component stands or that control add was not seen; INVALID on a bound or an aim failure. 3 (every peer, the same value) -- two measures, no hook: the host adds each gun's component to a box through the gun class's default object as the template context (`rig: VERDICT addcomp-measure-host` PASS when both are born), and once a third box's mirror binds on the client it logs the mirror's physics state and place, adds comp_zerog_C to it and logs again (`rig: VERDICT addcomp-measure-client` PASS when measured). It MUTATES the "
     "world (a box, the host's hand).")
 CFG_FLAG(probe_add_component_refuse_off, "probe_add_component_refuse_off", "dev", false, "VOTVCOOP_PROBE_ADD_COMPONENT_REFUSE_OFF",
     "Developer red arm of probe_add_component=2 (the HOST): never set. The pre hook decides to refuse as ever but lets the add "

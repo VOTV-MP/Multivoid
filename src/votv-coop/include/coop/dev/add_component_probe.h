@@ -1,4 +1,4 @@
-// coop/dev/add_component_probe.h -- [dev] does the native-function seam see a gun's AddComponent? (`[dev] probe_add_component=1|2`; the
+// coop/dev/add_component_probe.h -- [dev] does the native-function seam see a gun's AddComponent? (`[dev] probe_add_component=1|2|3`; the
 // HOST). Two Blueprint guns add a component to what they hit from their own bytecode: the zero-g gun (prop_zerogun_C's ubergraph) and
 // the disintegrator (prop_arirDisint_C's shoot). AActor::AddComponent is native, so a post hook on its Func should see the call on
 // every route, from bytecode too, and name the calling frame.
@@ -26,6 +26,12 @@ namespace coop::dev::add_component_probe {
 // null returned. `rig: VERDICT addcomp-refuse`: PASS when both guns were pressed, neither component stands on its box and the box's
 // own add (prop_box_C's preGen) was still seen by the post hook as the box was made; FAIL when a component stands or the control add
 // was not seen; INVALID on a bound. Red: `probe_add_component_refuse_off` lets the add run.
+
+// Mode 3 (every peer, no hook) takes two measures. HOST: AddComponent called by reflection on two boxes with the gun class's default
+// object as the template context (the zero-g gun's template, then the disintegrator's, deferred and finished) -- `rig: VERDICT
+// addcomp-measure-host` PASS when both components are born. CLIENT: the mirror of a third box the host names in a drill word has its
+// root's IsSimulatingPhysics, mobility and place logged at the bind and 2 s later, comp_zerog_C is added to it, and the same is
+// logged 1 s after -- `rig: VERDICT addcomp-measure-client` PASS when measured, INVALID if the mirror never binds.
 
 // Per frame. A latched flag read when off. Game thread.
 void Tick(coop::net::Session* session);

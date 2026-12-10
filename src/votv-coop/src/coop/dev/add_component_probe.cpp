@@ -8,6 +8,8 @@
 #include "coop/config/config_registry.h"
 #include "coop/dev/director/aim_fan.h"
 #include "coop/dev/drill_hand.h"
+#include "coop/dev/drill_marker.h"
+#include "coop/element/registry.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
@@ -15,10 +17,12 @@
 #include "coop/session/host_world_settle.h"
 #include "coop/session/rig_verdict.h"
 
+#include "ue_wrap/actors/spawner_stamp.h"
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/class_resolve.h"
+#include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
@@ -336,9 +340,257 @@ void JudgePost(const Gun& g, void* box) {
             comp == Look::NoClass ? "no readable component (its class is not loaded)" : "no component on the box");
 }
 
+// ---- mode 3: two measures taken before an Effect row's mechanism is built ----
+//
+// HOST: can a gun's component be added by a call that is not the gun's own, with the gun class's default object as the template
+// context (the engine's lookup is by the context's class)? CLIENT: does a prop's mirror simulate physics, and does adding the
+// gun's component to it move it against the host's stream? Lines tagged `add_component_probe: M-CDO` and `M-SIM`; the verdicts are
+// measurements (PASS means measured).
+
+constexpr const char* kHostTag = "addcomp-measure-host";
+constexpr const char* kClientTag = "addcomp-measure-client";
+constexpr coop::dev::drill_marker::Tag kMarker = coop::dev::drill_marker::Tag::kAddComponentProbe;
+constexpr float kBesideCm = 140.f;
+constexpr uint64_t kHostSettleBoundMs = 90000, kEidBoundMs = 30000, kWordBoundMs = 300000, kBindBoundMs = 90000;
+constexpr uint64_t kSimLookMs = 2000, kAfterAddMs = 1000, kHostLookMs = 6000;
+
+enum class Hs : uint8_t { Settle, Cdo, WaitClient, Spawn, WaitEid, Look, Done };
+enum class Cs : uint8_t { WaitWord, Bind, Settled, AfterAdd, Done };
+
+Hs g_hs = Hs::Settle;
+Cs g_cs = Cs::WaitWord;
+uint64_t g_mAt = 0;
+bool g_mStarted = false;
+ue_wrap::CachedObjRef g_target;   // HOST: the third box, whose mirror the client measures
+uint32_t g_markBase = 0;
+uint32_t g_targetEid = 0;
+ue_wrap::FVector g_poseBefore{};   // CLIENT: the mirror's place just before the add
+
+// The class loaded, then its default object: what a gun's own AddComponent names as the template context is the gun itself, and
+// the question is whether its class default does as well.
+void* DefaultObjectOf(const wchar_t* cls) {
+    CR::ResolveClass(cls, CR::AnyFamily(), CR::Load::Immediate);
+    return R::FindClassDefaultObject(cls);
+}
+
+// Actor.AddComponent called by reflection, as the Blueprint's node calls it. `ran` says whether the call went out; the result is
+// the component it returned, or null.
+void* AddOn(void* actor, const wchar_t* templateName, const wchar_t* gunClass, bool deferred, bool& ran) {
+    ran = false;
+    void* const cdo = DefaultObjectOf(gunClass);
+    ue_wrap::ParamFrame f(actor && R::IsLive(actor) ? R::FindDispatchFunctionCached(R::ClassOf(actor), L"AddComponent") : nullptr);
+    const R::FName name = ue_wrap::fname_utils::StringToFName(templateName);
+    const ue_wrap::FTransform identity;
+    if (!cdo || !f.valid() || !f.SetRaw(L"TemplateName", &name, sizeof(name)) || !f.Set<bool>(L"bManualAttachment", false) ||
+        !f.SetRaw(L"RelativeTransform", &identity, sizeof(identity)) || !f.Set<void*>(L"ComponentTemplateContext", cdo) ||
+        !f.Set<bool>(L"bDeferredFinish", deferred))
+        return nullptr;
+    ran = ue_wrap::Call(actor, f);
+    return ran ? f.Get<void*>(L"ReturnValue") : nullptr;
+}
+
+bool FinishOn(void* actor, void* component) {
+    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(actor), L"FinishAddComponent"));
+    const ue_wrap::FTransform identity;
+    return f.valid() && f.Set<void*>(L"Component", component) && f.Set<bool>(L"bManualAttachment", false) &&
+           f.SetRaw(L"RelativeTransform", &identity, sizeof(identity)) && ue_wrap::Call(actor, f);
+}
+
+// A physics box ahead of the host's player, `aside` cm to its left, made as the ported families' drill makes its props (a class
+// row's stamp), so the world's prop lanes give it an element id.
+void* SpawnBox(float aside) {
+    void* const me = coop::players::Registry::Get().Local();
+    const CR::Resolved r = CR::ResolveClass(L"prop_box_C", CR::AnyFamily(), CR::Load::Immediate);
+    ue_wrap::FVector at{};
+    if (r.state != CR::ClassState::Found || !r.cls || !me || !E::TryGetActorLocation(me, at)) return nullptr;
+    const ue_wrap::FVector fwd = E::GetActorForwardVector(me);
+    const ue_wrap::FVector to{at.X + fwd.X * kAheadCm - fwd.Y * aside, at.Y + fwd.Y * kAheadCm + fwd.X * aside, at.Z + kRaiseCm};
+    void* const a = E::BeginDeferredSpawn(r.cls, to, ue_wrap::FRotator{});
+    if (!a) return nullptr;
+    ue_wrap::spawner_stamp::Stamp(r.cls, a);
+    return E::FinishDeferredSpawn(a, to, ue_wrap::FRotator{}) ? a : nullptr;
+}
+
+const char* LookText(Look l) { return l == Look::Found ? "found" : l == Look::Absent ? "not found" : "could not be asked"; }
+
+// The host's M-CDO: the zero-g gun's add and the disintegrator's (deferred, then finished), each on its own box, by the gun
+// class's default object as the template context.
+void RunCdo() {
+    bool ran1 = false, ran2 = false;
+    void* const b1 = SpawnBox(-kBesideCm);
+    void* const b2 = SpawnBox(0.f);
+    if (!b1 || !b2) return RV::Say(kHostTag, RV::Outcome::Invalid, "the host could not stage its two boxes");
+    void* const c1 = AddOn(b1, L"NODE_AddzerogComponent-0", L"prop_zerogun_C", false, ran1);
+    UE_LOGI("add_component_probe: M-CDO zero-g: the call %s and returned %ls; GetComponentByClass(comp_zerog_C) on the box: %s",
+            ran1 ? "ran" : "did not run", c1 ? R::ClassNameOf(c1).c_str() : L"null", LookText(FindComponent(b1, L"comp_zerog_C")));
+    void* const c2 = AddOn(b2, L"NODE_Adddisintegrate-0", L"prop_arirDisint_C", true, ran2);
+    const bool finished = c2 && FinishOn(b2, c2);
+    UE_LOGI("add_component_probe: M-CDO disintegrator: the call %s and returned %ls, FinishAddComponent %s; GetComponentByClass"
+            "(comp_disintegrate_C) on the box: %s",
+            ran2 ? "ran" : "did not run", c2 ? R::ClassNameOf(c2).c_str() : L"null", finished ? "ran" : "did not run",
+            LookText(FindComponent(b2, L"comp_disintegrate_C")));
+    if (!ran1 || !ran2) return RV::Say(kHostTag, RV::Outcome::Invalid, "an AddComponent call could not go out (a default object or a parameter did not resolve)");
+    if (!c1 || !c2)
+        return RV::Say(kHostTag, RV::Outcome::Fail, "the call with the gun class's default object as the template context returned null for the %s",
+                       !c1 && !c2 ? "zero-g gun and the disintegrator" : !c1 ? "zero-g gun" : "disintegrator");
+    RV::Say(kHostTag, RV::Outcome::Pass, "both components were born from the gun class's default object as the template context");
+}
+
+void LogHostTarget(const char* when) {
+    void* const box = g_target.Get();
+    ue_wrap::FVector at{};
+    if (!box || !E::TryGetActorLocation(box, at)) return UE_LOGI("add_component_probe: M-SIM host target box %s: gone", when);
+    UE_LOGI("add_component_probe: M-SIM host target box %s: at (%.1f, %.1f, %.1f), root simulates physics %d", when, at.X, at.Y, at.Z,
+            E::IsActorRootSimulatingPhysics(box) ? 1 : 0);
+}
+
+void HostMeasure(coop::net::Session& s) {
+    void* const player = coop::players::Registry::Get().Local();
+    switch (g_hs) {
+    case Hs::Settle:
+        // The predicate behind `rig: READY hosting`.
+        if (!coop::host_world_settle::Settled() || !player || !R::IsLive(player)) {
+            if (coop::net::NowMs() - g_mAt > kHostSettleBoundMs) {
+                RV::Say(kHostTag, RV::Outcome::Invalid, "the host's world never settled");
+                g_hs = Hs::Done;
+            }
+            return;
+        }
+        g_hs = Hs::Cdo;
+        return;
+    case Hs::Cdo:
+        RunCdo();
+        g_hs = Hs::WaitClient;   // the client's target is made after the M-CDO boxes, once a client's world is up
+        return;
+    case Hs::WaitClient:
+        if (s.IsSlotWorldReady(1)) g_hs = Hs::Spawn;
+        return;
+    case Hs::Spawn: {
+        void* const box = SpawnBox(kBesideCm);
+        if (!box) {
+            UE_LOGW("add_component_probe: M-SIM the host could not make the target box");
+            g_hs = Hs::Done;
+            return;
+        }
+        g_target.Set(box);
+        g_mAt = coop::net::NowMs();
+        g_hs = Hs::WaitEid;
+        return;
+    }
+    case Hs::WaitEid: {
+        const coop::element::ElementId eid = coop::element::Registry::Get().EidForActor(g_target.Get());
+        if (eid == coop::element::kInvalidId) {
+            if (coop::net::NowMs() - g_mAt > kEidBoundMs) {
+                UE_LOGW("add_component_probe: M-SIM the target box never took an element id");
+                g_hs = Hs::Done;
+            }
+            return;
+        }
+        coop::dev::drill_marker::Send(s, kMarker, static_cast<uint32_t>(eid));
+        LogHostTarget("at the word to the client");
+        g_mAt = coop::net::NowMs();
+        g_hs = Hs::Look;
+        return;
+    }
+    case Hs::Look:
+        if (coop::net::NowMs() - g_mAt >= kHostLookMs) {
+            LogHostTarget("after the client's measure");
+            g_hs = Hs::Done;
+        }
+        return;
+    case Hs::Done: return;
+    }
+}
+
+int MobilityOf(void* actor) {
+    void* const root = E::RootComponentOf(actor);
+    const int32_t off = root ? R::FindPropertyOffset(R::ClassOf(root), L"Mobility") : -1;
+    return off >= 0 ? *(static_cast<const uint8_t*>(root) + off) : -1;
+}
+
+// The mirror's physics state and place, one line. `keep` receives the place.
+void LogMirror(const char* when, void* mirror, ue_wrap::FVector* keep) {
+    ue_wrap::FVector at{};
+    const bool placed = E::TryGetActorLocation(mirror, at);
+    if (keep) *keep = at;
+    UE_LOGI("add_component_probe: M-SIM mirror %s: root simulates physics %d, mobility %d (0 static, 1 stationary, 2 movable, -1 unread), "
+            "at (%.1f, %.1f, %.1f)%s",
+            when, E::IsActorRootSimulatingPhysics(mirror) ? 1 : 0, MobilityOf(mirror), at.X, at.Y, at.Z, placed ? "" : " (unread)");
+}
+
+void ClientInvalid(const char* why) {
+    RV::Say(kClientTag, RV::Outcome::Invalid, "%s", why);
+    g_cs = Cs::Done;
+}
+
+void ClientMeasure() {
+    switch (g_cs) {
+    case Cs::WaitWord:
+        if (coop::dev::drill_marker::Count(kMarker) <= g_markBase) {
+            if (coop::net::NowMs() - g_mAt > kWordBoundMs) ClientInvalid("the host never named its target box");
+            return;
+        }
+        g_targetEid = coop::dev::drill_marker::TokenAt(kMarker, g_markBase);
+        g_mAt = coop::net::NowMs();
+        g_cs = Cs::Bind;
+        return;
+    case Cs::Bind: {
+        void* const mirror = coop::element::LivePropActor(static_cast<coop::element::ElementId>(g_targetEid));
+        if (!mirror) {
+            if (coop::net::NowMs() - g_mAt > kBindBoundMs) ClientInvalid("the target box's mirror never bound on this client");
+            return;
+        }
+        LogMirror("at the bind", mirror, nullptr);
+        g_mAt = coop::net::NowMs();
+        g_cs = Cs::Settled;
+        return;
+    }
+    case Cs::Settled: {
+        void* const mirror = coop::element::LivePropActor(static_cast<coop::element::ElementId>(g_targetEid));
+        if (!mirror) return ClientInvalid("the target box's mirror was gone before the add");
+        if (coop::net::NowMs() - g_mAt < kSimLookMs) return;
+        LogMirror("2 s after the bind", mirror, &g_poseBefore);
+        bool ran = false;
+        void* const c = AddOn(mirror, L"NODE_AddzerogComponent-0", L"prop_zerogun_C", false, ran);
+        UE_LOGI("add_component_probe: M-SIM the client's own add of comp_zerog_C to the mirror: the call %s and returned %ls", ran ? "ran" : "did not run",
+                c ? R::ClassNameOf(c).c_str() : L"null");
+        if (!ran) return ClientInvalid("the add to the mirror could not go out");
+        g_mAt = coop::net::NowMs();
+        g_cs = Cs::AfterAdd;
+        return;
+    }
+    case Cs::AfterAdd: {
+        void* const mirror = coop::element::LivePropActor(static_cast<coop::element::ElementId>(g_targetEid));
+        if (!mirror) return ClientInvalid("the target box's mirror was gone after the add");
+        if (coop::net::NowMs() - g_mAt < kAfterAddMs) return;
+        ue_wrap::FVector after{};
+        LogMirror("1 s after the add", mirror, &after);
+        const float dx = after.X - g_poseBefore.X, dy = after.Y - g_poseBefore.Y, dz = after.Z - g_poseBefore.Z;
+        UE_LOGI("add_component_probe: M-SIM the mirror moved (%.1f, %.1f, %.1f) cm across the add; comp_zerog_C on it: %s", dx, dy, dz,
+                LookText(FindComponent(mirror, L"comp_zerog_C")));
+        RV::Say(kClientTag, RV::Outcome::Pass, "the mirror's physics state and place were measured before and after the add");
+        g_cs = Cs::Done;
+        return;
+    }
+    case Cs::Done: return;
+    }
+}
+
+void MeasureTick(coop::net::Session& s) {
+    if (!g_mStarted) {
+        g_mStarted = true;
+        coop::dev::drill_marker::Enable();
+        g_markBase = coop::dev::drill_marker::Count(kMarker);
+        g_mAt = coop::net::NowMs();
+    }
+    if (s.role() == coop::net::Role::Host) HostMeasure(s);
+    else ClientMeasure();
+}
+
 }  // namespace
 
 void Tick(coop::net::Session* session) {
+    if (Mode() == 3 && session) return MeasureTick(*session);
     if (Mode() < 1 || !session || session->role() != coop::net::Role::Host || g_st == St::Done) return;
     void* const player = coop::players::Registry::Get().Local();
     switch (g_st) {
