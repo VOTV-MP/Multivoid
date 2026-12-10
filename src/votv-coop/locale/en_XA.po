@@ -2253,6 +2253,9 @@ msgstr "[[Your net.ice=relay allows only a relayed connection, and this session 
 msgid "Your net.ice=relay keeps your address from other players, and a direct connection would show it to the host. Join a lobby that is not direct, or remove net.ice from multivoid.ini."
 msgstr "[[Your net.ice=relay keeps your address from other players, and a direct connection would show it to the host. Join a lobby that is not direct, or remove net.ice from multivoid.ini.]]"
 
+msgid "Your own pictures are not shared: pick one from the host's."
+msgstr "[[Your own pictures are not shared: pick one from the host's.]]"
+
 msgid "Your own volume for each player's voice; only you hear the change."
 msgstr "[[Your own volume for each player's voice; only you hear the change.]]"
 

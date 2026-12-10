@@ -2859,6 +2859,10 @@ msgstr ""
 msgid "Your net.ice=relay keeps your address from other players, and a direct connection would show it to the host. Join a lobby that is not direct, or remove net.ice from multivoid.ini."
 msgstr ""
 
+#: src/coop/object_content/kinds/custom_picture_names.cpp
+msgid "Your own pictures are not shared: pick one from the host's."
+msgstr ""
+
 #: src/ui/voice_panel_players.cpp
 msgid "Your own volume for each player's voice; only you hear the change."
 msgstr ""

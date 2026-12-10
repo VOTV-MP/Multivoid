@@ -74,6 +74,11 @@ bool Find(List list, const std::wstring& name, Row& out);
 const std::vector<Row>& Rows();
 size_t Count();
 
+// The first row of `list` whose id's first 8 bytes are `prefix`: the host's name for a picture a client lists as `mv_<16 hex>`.
+bool FindByPrefix(List list, Key prefix, Row& out);
+// Whether `name` is `mv_` and 16 hex digits, and those digits' value: the name the store lists a held picture under.
+bool ParseMvName(const std::wstring& name, Key& prefix);
+
 // A world change: the table goes.
 void Clear();
 

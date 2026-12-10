@@ -33,6 +33,9 @@
 #include "coop/player/roster_ledger.h"  // PerSlotState
 #include "coop/props/prop_record_claims.h"
 #include "coop/requester_feedback/requester_feedback.h"
+#include "coop/text/utf8_codec.h"   // FromUtf8Strict: the hint
+#include "l10n/l10n.h"
+#include "ue_wrap/actors/picture_pieces.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
@@ -42,10 +45,12 @@
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/facts/function_row.h"
+#include "ue_wrap/world/votv_lib.h"   // AddHint
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <map>
 #include <string>
 #include <vector>
@@ -215,6 +220,42 @@ void Publish(void* obj) {
 
 // ---- the pick ----------------------------------------------------------------------------------------------------------
 
+// What a client's pick names to the host. A picture the client lists as `mv_<16 hex>` is the host's own, asked for by the host's
+// name for it; a picture of the client's own folder is never asked: the host has no such file, and sending one is another lane's
+// work (the client's upload, F1). A pick that names no picture (the clear) is the host's to take.
+enum class Pick : uint8_t { Host, Own, Gone };
+
+Pick TranslatePick(void* piece, std::wstring& name) {
+    namespace CPN = coop::object_content::custom_picture;
+    if (name.empty()) return Pick::Host;
+    coop::object_content::Key prefix = 0;
+    if (!CPN::names::ParseMvName(name, prefix)) return Pick::Own;
+    ue_wrap::picture_pieces::Piece kind = ue_wrap::picture_pieces::Piece::Poster;
+    CPN::names::List list = CPN::names::List::Posters;
+    CPN::names::Row row;
+    if (!ue_wrap::picture_pieces::PieceOf(piece, kind) || !ue_wrap::picture_pieces::ListOf(piece, kind, list) ||
+        !CPN::names::FindByPrefix(list, prefix, row))
+        return Pick::Gone;   // a picture the host no longer offers: nothing to ask for
+    name = row.name;
+    return Pick::Host;
+}
+
+uint64_t g_notSharedSayMs = 0;
+
+void SayNotShared(Pick why) {
+    if (N::NowMs() < g_notSharedSayMs) return;
+    g_notSharedSayMs = N::NowMs() + kRefusalSayMs;
+    if (why == Pick::Own) {
+        const char* const line = l10n::T("Your own pictures are not shared: pick one from the host's.");
+        std::wstring text;
+        void* const local = coop::players::Registry::Get().Local();
+        if (local && coop::text::FromUtf8Strict(line, std::strlen(line), &text)) ue_wrap::votv_lib::AddHint(text, 1, local);
+        UE_LOGI("custom_picture: CLIENT picked a picture of its own folder -- refused here (only the host's pictures are shared)");
+    } else {
+        UE_LOGW("custom_picture: CLIENT picked a picture the host no longer offers -- refused here");
+    }
+}
+
 // The pick's own entry. CLIENT: refused here and asked of the host. HOST: runs; its end is OnApplyPost.
 sg::Verdict OnApplyPre(const sg::Call& c) {
     if (!IsClient() || !c.object || c.object == g_applying || AskOff()) return sg::Verdict::Run;
@@ -222,8 +263,14 @@ sg::Verdict OnApplyPre(const sg::Call& c) {
     if (kind < 0) return sg::Verdict::Run;
     const int32_t off = R::FindParamOffset(c.function, L"pickedfilename");
     N::CustomPicturePayload p{};
-    const std::wstring name = off >= 0 ? R::ToString(*reinterpret_cast<const R::FName*>(c.locals + off)) : std::wstring();
-    const bool named = off >= 0 && Address(c.object, p) && PutName(p, name == L"None" ? std::wstring() : name);
+    std::wstring name = off >= 0 ? R::ToString(*reinterpret_cast<const R::FName*>(c.locals + off)) : std::wstring();
+    if (name == L"None") name.clear();
+    const Pick pick = TranslatePick(c.object, name);
+    if (pick != Pick::Host) {
+        SayNotShared(pick);
+        return sg::Verdict::Cancel;   // never applied here, never asked of the host
+    }
+    const bool named = off >= 0 && Address(c.object, p) && PutName(p, name);
     const bool ok = named && g_session->SendReliable(N::ReliableKind::PictureAsk, &p, sizeof(p));
     if (ok) ++g_counts.asked;
     if (ok) {
@@ -543,6 +590,31 @@ bool Find(List list, const std::wstring& name, Row& out) {
     return true;
 }
 
+bool FindByPrefix(List list, Key prefix, Row& out) {
+    for (const Row& r : g_rows) {
+        if (r.list != list || PrefixOf(r.id) != prefix) continue;
+        out = r;
+        return true;
+    }
+    return false;
+}
+
+bool ParseMvName(const std::wstring& name, Key& prefix) {
+    if (name.size() != 19 || name.compare(0, 3, L"mv_") != 0) return false;
+    Key value = 0;
+    for (size_t i = 3; i < name.size(); ++i) {
+        const wchar_t c = name[i];
+        int digit = -1;
+        if (c >= L'0' && c <= L'9') digit = c - L'0';
+        else if (c >= L'a' && c <= L'f') digit = c - L'a' + 10;
+        else if (c >= L'A' && c <= L'F') digit = c - L'A' + 10;
+        if (digit < 0) return false;
+        value = (value << 4) | static_cast<Key>(digit);
+    }
+    prefix = value;
+    return true;
+}
+
 const std::vector<Row>& Rows() { return g_rows; }
 
 size_t Count() { return g_rows.size(); }
@@ -613,6 +685,15 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     check(Take(sameId) == Took::Added && Count() == 4, "a row of an id held under another name is no collision");
     Row at;
     check(Find(List::Posters, L"B.png", at) && at.id[0] == 2 && !Find(List::Rugs, L"b.png", at), "a row is found by its list and its name");
+    // A picture a client lists as `mv_<16 hex>` is the host's row by the first 8 bytes of its id.
+    Key prefix = 0;
+    check(ParseMvName(L"mv_0900000000000011", prefix) && prefix == PrefixOf(a2.id), "an mv_ name is 16 hex digits of an id's first 8 bytes");
+    check(!ParseMvName(L"mv_01000000000000", prefix) && !ParseMvName(L"mv_010000000000001g", prefix) &&
+              !ParseMvName(L"mx_0100000000000011", prefix) && !ParseMvName(L"a.png", prefix),
+          "a name that is not mv_ and 16 hex digits is the client's own file");
+    check(FindByPrefix(List::Posters, PrefixOf(a2.id), at) && at.name == L"a.png" && !FindByPrefix(List::Rugs, PrefixOf(a2.id), at) &&
+              !FindByPrefix(List::Posters, 12345, at),
+          "the host's name for an mv_ picture is found by the list and the prefix");
     g_rows.clear();
     for (size_t i = 0; i < kMaxRows; ++i) {
         Row f;
