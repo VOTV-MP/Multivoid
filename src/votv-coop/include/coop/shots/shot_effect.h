@@ -43,6 +43,13 @@ void Open(const Row& row, void* bodyFunction, const char* heldWhy);
 void Close(void* bodyFunction);
 void Tick();
 
+// HOST: the host's own item fires natively and nothing of it is refused, but its look must reach the copies too. OpenHost opens, for
+// a row with a look, a window around the item's body in which the native pre hook answers Run and records the actor the item's own
+// add of the row's component was made on; CloseHost ends it and, when such an add ran, tells the near watchers of that actor as a
+// client's shot's effect is told (shot `seq` of `slot`, at `origin`). Close ends a host window without telling anyone.
+void OpenHost(const Row& row, void* bodyFunction);
+void CloseHost(void* bodyFunction, uint8_t slot, uint16_t seq, const float origin[3]);
+
 // HOST: make the effect of the judged report `seq` of `slot` (its puppet `puppet`) of `row`: trace from `origin` along the unit `dir`,
 // gate the hit, do the effect. Null when the shot was dealt with: `made` says whether an effect was made, false when the shot found
 // nothing for its gate to take, the gate refused or could not be answered, or the red skipped it (each counted in the lane's

@@ -63,11 +63,15 @@ uint64_t g_nextTryMs = 0;
 
 // The windows the bodies of effect rows' items open, a small stack: one body can run inside another (an item used from a
 // Blueprint that is itself an item's body). Past the depth a body opens none and is counted. heldWhy is null for a body whose shot
-// was reported to the host, else the reason no report could go: its effect is refused all the same and counted as held.
+// was reported to the host, else the reason no report could go: its effect is refused all the same and counted as held. A host
+// window (the host's own item) refuses nothing: it records the actor the item's own add of the row's component was made on.
 struct Window {
     const Row*  row = nullptr;
     void*       bodyFn = nullptr;
     const char* heldWhy = nullptr;
+    bool        host = false;
+    bool        added = false;    // host: the body's add of the row's component ran
+    uint32_t    targetEid = 0;    // host: the element id of the actor it was made on, 0 when it has none
 };
 constexpr int kMaxDepth = 4;
 Window        g_wins[kMaxDepth];
@@ -122,7 +126,10 @@ SG::Verdict OnAddPre(void* context, void* /*source*/, const uint8_t* parms) {
     const UH::CallerFrame frame = UH::CurrentCallerFrame();
     void* const owner = frame.function ? R::OuterOf(frame.function) : nullptr;
     if (!owner) return SG::Verdict::Run;
-    const Window* w = nullptr;
+    // A client's window refuses; a host's only records. Where both are open for the one item (a probe's refusal beside the
+    // mechanism's own host window), the refusing one answers.
+    Window* w     = nullptr;
+    Window* hostW = nullptr;
     for (int i = g_depth - 1; i >= 0 && !w; --i) {
         const Row& row = *g_wins[i].row;
         if (row.effect->kind != EffectKind::AddComponent) continue;
@@ -137,8 +144,14 @@ SG::Verdict OnAddPre(void* context, void* /*source*/, const uint8_t* parms) {
             }
             continue;
         }
-        if (R::IsDescendantOfAny(owner, &cls, 1)) w = &g_wins[i];
+        if (!R::IsDescendantOfAny(owner, &cls, 1)) continue;
+        if (g_wins[i].host) {
+            if (!hostW) hostW = &g_wins[i];
+        } else {
+            w = &g_wins[i];
+        }
     }
+    if (!w) w = hostW;
     if (!w) return SG::Verdict::Run;
     const Row&        row = *w->row;
     const EffectSpec& e   = *row.effect;
@@ -157,6 +170,13 @@ SG::Verdict OnAddPre(void* context, void* /*source*/, const uint8_t* parms) {
         return SG::Verdict::Run;
     }
     if (R::ClassNameOf(tmpl) != e.componentClass) return SG::Verdict::Run;
+    if (w->host) {
+        // The host's own add runs. The actor it is made on is told to the watchers at the body's end (CloseHost).
+        const coop::element::ElementId eid = coop::element::Registry::Get().EidForActor(context);
+        w->added     = true;
+        w->targetEid = eid == coop::element::kInvalidId ? 0u : static_cast<uint32_t>(eid);
+        return SG::Verdict::Run;
+    }
     if (RefuseOff()) {
         ++Counters().effectRefuseRan;
         return SG::Verdict::Run;
@@ -328,7 +348,16 @@ void Install(coop::net::Session* s) {
     }
 }
 
-void Open(const Row& row, void* bodyFunction, const char* heldWhy) {
+namespace {
+
+void RemoveAt(int i) {
+    for (int j = i; j + 1 < g_depth; ++j) g_wins[j] = g_wins[j + 1];
+    g_wins[--g_depth] = Window{};
+    Rearm();
+}
+
+// The one place a window is pushed, for either role.
+void Push(const Row& row, void* bodyFunction, const char* heldWhy, bool host) {
     if (!row.effect) return;
     LaneCounters& lane = Counters();
     // The refusing mechanism is not in place for this row's effect: nothing can refuse it, and the use runs its effect here. Counted,
@@ -352,16 +381,47 @@ void Open(const Row& row, void* bodyFunction, const char* heldWhy) {
         }
         return;
     }
-    g_wins[g_depth++] = Window{&row, bodyFunction, heldWhy};
+    g_wins[g_depth] = Window{};
+    g_wins[g_depth].row     = &row;
+    g_wins[g_depth].bodyFn  = bodyFunction;
+    g_wins[g_depth].heldWhy = heldWhy;
+    g_wins[g_depth].host    = host;
+    ++g_depth;
     Rearm();
+}
+
+}  // namespace
+
+void Open(const Row& row, void* bodyFunction, const char* heldWhy) { Push(row, bodyFunction, heldWhy, /*host=*/false); }
+
+// The host's own item fires natively; its add of a look row's component is recorded so the look reaches every copy. A row with no
+// look has nothing to tell.
+void OpenHost(const Row& row, void* bodyFunction) {
+    if (!row.effect || row.effect->kind != EffectKind::AddComponent || !row.effect->lookEmitter) return;
+    Push(row, bodyFunction, nullptr, /*host=*/true);
 }
 
 void Close(void* bodyFunction) {
     for (int i = g_depth - 1; i >= 0; --i) {
         if (g_wins[i].bodyFn != bodyFunction) continue;
-        for (int j = i; j + 1 < g_depth; ++j) g_wins[j] = g_wins[j + 1];
-        g_wins[--g_depth] = Window{};
-        Rearm();
+        RemoveAt(i);
+        return;
+    }
+}
+
+// MTA relays a bullet by its source, whoever the source is (CGame.cpp:2577, RelayNearbyPacket): the host's own shot is told to the
+// near watchers as a client's is, and the effect's look with it.
+void CloseHost(void* bodyFunction, uint8_t slot, uint16_t seq, const float origin[3]) {
+    for (int i = g_depth - 1; i >= 0; --i) {
+        if (g_wins[i].bodyFn != bodyFunction || !g_wins[i].host) continue;
+        const Window w = g_wins[i];
+        RemoveAt(i);
+        if (!w.added) return;
+        if (!w.targetEid || !origin) {
+            ++Counters().effectLookNoTarget;
+            return;
+        }
+        coop::shots::cue::SendEffect(slot, *w.row, seq, w.targetEid, origin);
         return;
     }
 }

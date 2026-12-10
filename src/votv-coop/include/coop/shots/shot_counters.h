@@ -126,8 +126,8 @@ struct LaneCounters {
     uint64_t    effectWindowOverflow = 0;
     uint64_t    effectUnknown = 0;
     // The look of an effect (ShotEffect). HOST: looks sent (one per peer told), and effects made on a prop that has no element id
-    // to name. CLIENT: looks taken (added to the copy), and looks dropped for a reason the receiver counts (a target not here, one
-    // that does not pass the row's gate).
+    // to name or whose own shot's origin was not read. CLIENT: looks taken (added to the copy), and looks dropped for a reason the
+    // receiver counts (a target not here, one that does not pass the row's gate).
     uint64_t    effectLookSent = 0;
     uint64_t    effectLookNoTarget = 0;
     uint64_t    effectLookTaken = 0;

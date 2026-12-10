@@ -178,7 +178,7 @@ const coop::shots::Row* RowOfBody(const sg::Call& c) {
     return nullptr;
 }
 
-// Mode 2 presses the guns on the host, where the shot mechanism opens no window of its own: a gun's own body (its left use) opens
+// Mode 2 presses the guns on the host, where the shot mechanism opens only a recording window (OpenHost): a gun's own body opens
 // and closes the window the mechanism's refusal is armed in (coop/shots/shot_effect.h), as a client's fire body does. The
 // refusal itself, and its count per row, are the mechanism's.
 sg::Verdict OnLmbPre(const sg::Call& c) {

@@ -425,6 +425,8 @@ SG::Verdict OnFirePre(const SG::Call& call) {
         if (b.ask) SendShot(b, EndOf(b));
         effect::Open(*b.row, call.function, b.ask ? nullptr : HeldWhy(b));
     }
+    // The host's own item fires natively: nothing of it is refused, and its look is told to the near watchers at its post.
+    if (b.row->hosted == HostedMode::Effect && !IsClient()) effect::OpenHost(*b.row, call.function);
     return SG::Verdict::Run;
 }
 
@@ -439,6 +441,12 @@ void OnFirePost(const SG::Call& call) {
     if (b.row->hosted == HostedMode::Effect && IsClient()) {
         effect::Close(call.function);
         return;
+    }
+    // The host's own effect row: the look of the add its body made is told to the near watchers (MTA relays a shot by its source,
+    // whoever it is). The body then goes on to its cue as any hosted row's own shot does.
+    if (b.row->hosted == HostedMode::Effect) {
+        const float origin[3] = {b.origin.X, b.origin.Y, b.origin.Z};
+        effect::CloseHost(call.function, coop::players::Registry::Get().LocalPeerId(), b.seq, b.viewRead ? origin : nullptr);
     }
     // A dissolve row's local actor is finished now: it is hidden and its tick off before the engine ticks it.
     if (IsClient() && b.row->hosted == HostedMode::Dissolve && b.nBorn > 0) hosted::PrepareHeld(b.seq);
