@@ -9,9 +9,11 @@
 #include "coop/props/prop_act_request.h"
 
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
+#include "ue_wrap/engine/engine.h"
 #include "ue_wrap/world/world_singleton.h"
 
 #include <cstring>
@@ -138,6 +140,10 @@ int KindIndex(void* o, const wchar_t* const* classes) {
 
 int32_t* IntAt(void* o, const wchar_t* name) { return FieldAt<int32_t>(o, name); }
 float* FloatAt(void* o, const wchar_t* name) { return FieldAt<float>(o, name); }
+std::wstring StringAt(void* o, const wchar_t* name) {
+    const int32_t off = OffsetOf(o, name);
+    return off >= 0 ? ue_wrap::field_io::ReadFStringAt(o, off) : std::wstring();
+}
 bool HasBool(void* o, const wchar_t* name) {
     int32_t off = -1;
     uint8_t mask = 0;
@@ -165,6 +171,18 @@ bool PropNameIs(void* o, const wchar_t* want) {
 void* Comp(void* o, const wchar_t* name) {
     void* const* const c = FieldAt<void*>(o, name);
     return c && *c && R::IsLive(*c) ? *c : nullptr;
+}
+
+bool CapsuleNear(void* body, const ue_wrap::FVector& point, float reach) {
+    ue_wrap::FVector at{};
+    if (!body || !R::IsLive(body) || !ue_wrap::engine::TryGetActorLocation(body, at)) return false;
+    const float r = ue_wrap::engine::GetActorCharacterRadius(body);
+    const float half = ue_wrap::engine::GetActorCharacterHalfHeight(body) - r;   // the axis the capsule's radius is swept along
+    if (r <= 0.f || half < 0.f) return false;
+    float dz = point.Z - at.Z;
+    dz = dz > half ? dz - half : (dz < -half ? dz + half : 0.f);
+    const float dx = point.X - at.X, dy = point.Y - at.Y;
+    return dx * dx + dy * dy + dz * dz <= (reach + r) * (reach + r);
 }
 
 uint8_t ActionOf(const ue_wrap::script_gate::Call& c) {

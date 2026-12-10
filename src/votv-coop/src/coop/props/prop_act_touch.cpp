@@ -9,7 +9,9 @@
 // HostRun): the host runs it on its copy for the asker's body, inside its feedback scope, and what it makes is its birth. A client's
 // copy also runs none of the host's bodies below (a dirty jar's wash, a soft physgun's tick and charge, an IGP's and a gravity
 // gun's microwave, a gray boar's drive and punch, a popcorn bag's pops, the time clock's world speed): the host's result crosses as
-// its births, destroys and poses. Ported from Ghezra/Multivoid's prop verb lane.
+// its births, destroys and poses. The host asks of a press what the game's own body asks of its caller: a flip's asker holds a
+// spatula, a safe is locked and its typed code is the safe's `password` (a hack types none: the asker holds a hacksaw).
+// Ported from Ghezra/Multivoid's prop verb lane.
 
 #include "prop_act_kit.h"  // co-located private header
 
@@ -19,6 +21,7 @@
 #include "coop/element/registry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/player/hand_item.h"
 #include "coop/player/hit_intent.h"
 #include "coop/props/prop_act_families.h"
 #include "coop/props/prop_act_judge.h"
@@ -37,6 +40,7 @@
 #include "ue_wrap/facts/function_row.h"
 
 #include <optional>
+#include <string>
 
 namespace coop::prop_act_touch {
 namespace {
@@ -86,6 +90,9 @@ constexpr const wchar_t* kSafe = L"prop_safe_C";
 // The classes that declare a `slice` of their own; a class beneath one runs its parent's.
 constexpr const wchar_t* kSliceable[] = {L"prop_cookingFood_C", L"prop_carrot_C", L"prop_fish_C", L"prop_food_cheese_c_C",
                                          L"prop_food_potatoCooked_C", L"prop_bloodGib_C", nullptr};
+constexpr const wchar_t* kSpatula = L"prop_spatula_C";   // the held item whose right use flips
+constexpr const wchar_t* kHacksaw = L"prop_hacksaw_C";   // the held item whose sawing hacks a safe open
+constexpr size_t kMaxCode = 26;   // a safe's code, in the ask's bytes after the op and the code's length
 constexpr uint8_t kActTake = 4;
 constexpr float kFlipUp = 300.f;     // cm/s added up
 constexpr float kFlipSpin = 300.f;   // deg/s added about the asker's facing
@@ -109,10 +116,11 @@ uint32_t EidOf(void* prop) {
 // ---- the client's half ----
 
 // CLIENT: the press asked of the host and cancelled; a prop with no shared element id is this client's own and runs here.
-sg::Verdict AskHost(void* prop, uint8_t op) {
+// `send` false: the press is cancelled and nothing is asked (a proof it cannot carry).
+sg::Verdict AskHost(void* prop, uint8_t op, const void* arg = nullptr, size_t argLen = 0, bool send = true) {
     EL::ElementId eid = EL::kInvalidId;
     if (!K::IsClient() || AskOff() || !PF::SharedTarget(prop, EL::ElementType::Prop, eid)) return sg::Verdict::Run;
-    const bool ok = K::Ask(prop, EL::ElementType::Prop, N::PropActFamily::Touch, op);
+    const bool ok = send && K::Ask(prop, EL::ElementType::Prop, N::PropActFamily::Touch, op, arg, argLen);
     UE_LOGI("prop_act_touch: CLIENT %s of eid %u asked of the host (ok=%d)", kOpName[op], static_cast<unsigned>(eid), ok ? 1 : 0);
     return sg::Verdict::Cancel;
 }
@@ -143,7 +151,27 @@ sg::Verdict PrePumpkin(const sg::Call& c) {
     return K::ActionOf(c) == kActTake ? AskHost(c.object, kOpPumpkin) : sg::Verdict::Run;
 }
 sg::Verdict PreSlice(const sg::Call& c) { return AskHost(c.object, kOpSlice); }
-sg::Verdict PreSafe(const sg::Call& c) { return AskHost(c.object, kOpSafe); }
+
+// A safe's `opened` has two callers: its door's code entry (checkPass), whose typed code the door holds in `pass`, and its hack
+// (hacked), which types none. The ask's byte 1 is the code's length (0 for the hack), the code's characters follow.
+sg::Verdict PreSafe(const sg::Call& c) {
+    uint8_t arg[1 + kMaxCode] = {};
+    size_t len = 1;
+    bool send = true;
+    if (c.callerFunction && R::NameEquals(R::NameOf(c.callerFunction), L"checkPass")) {
+        const std::wstring code = K::StringAt(K::Comp(c.object, L"doorObj"), L"pass");
+        send = !code.empty() && code.size() <= kMaxCode;
+        for (const wchar_t ch : code) send = send && ch > 0 && ch < 128;
+        if (send) {
+            arg[0] = static_cast<uint8_t>(code.size());
+            for (size_t i = 0; i < code.size(); ++i) arg[1 + i] = static_cast<uint8_t>(code[i]);
+            len = 1 + code.size();
+        } else {
+            UE_LOGW("prop_act_touch: CLIENT a safe's typed code is empty, past %zu characters or not plain text -- not asked", kMaxCode);
+        }
+    }
+    return AskHost(c.object, kOpSafe, arg, len, send);
+}
 
 // CLIENT: a body of the host's alone; a soft physgun in this player's own hand is its own (its gravity gun that player's birth).
 sg::Verdict PreHostOnly(const sg::Call& c) {
@@ -157,9 +185,26 @@ sg::Verdict PreSoftPhysgun(const sg::Call& c) {
 
 // ---- the host's half ----
 
-std::optional<Tally> Judge(N::Session&, uint8_t slot, const N::PropActRequestPayload& req, void* prop) {
+// The proof of a safe's opening, which the game's own body takes of its caller: the door's code entry compares the typed code
+// with the safe's `password`; the hack is the hacksaw's sawing, which types nothing. A wrong code costs a budget token as a right
+// one does.
+std::optional<Tally> SafeProof(N::Session& session, uint8_t slot, const N::PropActRequestPayload& req, void* safe, size_t code) {
+    if (code == 0) {
+        coop::hand_item::ApplyOwedNow(session, slot);
+        return coop::hand_item::HeldClassIsA(slot, kHacksaw) ? std::nullopt : std::optional<Tally>(Tally::FitFamilyHand);
+    }
+    const std::wstring password = K::StringAt(safe, L"password");
+    if (password.size() != code) return Tally::FitFamilyRule;
+    for (size_t i = 0; i < code; ++i)
+        if (static_cast<wchar_t>(static_cast<uint8_t>(req.verb[2 + i])) != password[i]) return Tally::FitFamilyRule;
+    return std::nullopt;
+}
+
+std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRequestPayload& req, void* prop) {
     const uint8_t op = static_cast<uint8_t>(req.verb[0]);
-    if (op == 0 || op >= kOpEnd || !K::ZeroFrom(req.verb, 1)) return Tally::FitFamilyArg;
+    if (op == 0 || op >= kOpEnd) return Tally::FitFamilyArg;
+    const size_t code = op == kOpSafe ? static_cast<uint8_t>(req.verb[1]) : 0;
+    if (code > kMaxCode || !K::ZeroFrom(req.verb, op == kOpSafe ? 2 + code : 1)) return Tally::FitFamilyArg;
     const bool fits = op == kOpFlip      ? prop != nullptr
                     : op == kOpTio       ? K::IsKind(prop, kTio)
                     : op == kOpPumpkin   ? K::IsKind(prop, kPumpkin)
@@ -169,8 +214,13 @@ std::optional<Tally> Judge(N::Session&, uint8_t slot, const N::PropActRequestPay
     // The safe's own opening, by its code or hacked, runs only on a safe still locked, and unlocks it as it opens: the host's copy
     // says whether it is, however it was opened last (a client's ask, the host's own player).
     if (op == kOpSafe && !(K::HasBool(prop, L"locked") && K::GetBool(prop, L"locked"))) return Tally::FitFamilyRule;
+    // The spatula's flip is its right use: the asker holds one.
+    if (op == kOpFlip) {
+        coop::hand_item::ApplyOwedNow(session, slot);
+        if (!coop::hand_item::HeldClassIsA(slot, kSpatula)) return Tally::FitFamilyHand;
+    }
     if (!coop::prop_act_judge::TakeBudget(static_cast<uint8_t>(N::PropActFamily::Touch), slot)) return Tally::FitFamilyBudget;
-    return std::nullopt;
+    return op == kOpSafe ? SafeProof(session, slot, req, prop, code) : std::nullopt;
 }
 
 // The spatula's own flip on the host's copy, about the asker's facing: the host's drive carries the flight to every player.

@@ -85,14 +85,17 @@ it), the reply's count for the drill, and the six-byte state.
   the host alone (the stock carries it). A brick stack's brick is spawned at its socket for the asker to pick up: the host
   cannot put an item in a client's hands. Its op is the kind (1..4).
 - **Gadget** (`prop_act_gadget`, family 29, state kind 14, HostRun, a wanted state): a camcorder tripod's angles (each turn asked as the angles
-  it leaves) and a table clock's alarm (its menu's setting and its switch); and a Lambert's heal, kept to each machine's
-  own player.
-- **Touch** (`prop_act_touch`, family 30, HostRun): a spatula's flip, a Tio's hit, a spooky pumpkin's take, a food's slice, a
-  safe's opening (judged on the host's copy being locked, as the game's own opening is); and the host's bodies a client's copy never runs (a dirty jar's wash, a soft physgun's tick and charge,
+  it leaves) and a table clock's alarm (its menu's setting and its switch; a want may stop a ringing, never start one); and a
+  Lambert's heal, kept to each machine's own player while that player's capsule is in the Lambert's 250 cm sphere.
+- **Touch** (`prop_act_touch`, family 30, HostRun): a spatula's flip (the asker holds a spatula), a Tio's hit, a spooky pumpkin's take, a food's slice, a
+  safe's opening (the safe is locked on the host's copy and the ask carries the typed code, which the host compares with the safe's
+  own, or none with a hacksaw in the asker's hand: what the game's entry and its hack require); and the host's bodies a client's copy never runs (a dirty jar's wash, a soft physgun's tick and charge,
   an IGP's and a gravity gun's microwave, a gray boar's drive and punch, a popcorn bag's pops, the time clock's speed).
 - **Self** (`prop_act_self`, family 31, HostRun): a verb whose target is the asker's own player (the judge reads a Player target
   as its puppet's body and refuses one naming another): a bunny egg's last bite, an eaten banana's or food box's leftover,
-  the car keys' alarm (every other peer's car sounds by event cue 144), a rune altar's check.
+  the car keys' alarm (every other peer's car sounds by event cue 144), a rune altar's check (the knife's own 20 cm test around
+  the asker, against the altar's bounds). A leftover naming a world food is refused unless the host's copy of that food is live,
+  of that kind and within reach of the asker.
 
 ## Who owns what
 

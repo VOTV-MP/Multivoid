@@ -65,7 +65,7 @@ constexpr uint8_t kActSwitch = 5;
 constexpr uint32_t kRinging = 1u << 12, kAlarmSet = 1u << 11;
 constexpr uint32_t kClockBits = 0x1FFFu;
 constexpr int32_t kMaxHour = 23, kMaxMinute = 59;
-constexpr float kHealCm = 290.f;   // the Lambert's 250, and a body's half
+constexpr float kHealSphereCm = 250.f;   // the radius of the Lambert's own SphereOverlapActors (prop_lambert's healing)
 constexpr const char* kDead = "a client's turn of a tripod or setting of a clock runs on its own copy alone, unasked";
 constexpr const char* kHealDead = "a Lambert heals this machine's player whenever any other player stands at it";
 
@@ -247,14 +247,14 @@ sg::Verdict PreClockSet(const sg::Call& c) {
     return FromLoad(c) || Known(c.object, now) ? sg::Verdict::Run : AskWanted(c.object, kOpAlarm, now, 2);
 }
 
-// EVERY PEER: a Lambert heals this machine's own player only while that player stands at it.
+// EVERY PEER: a Lambert heals this machine's own player only while that player's capsule is in the Lambert's sphere, the test
+// the game's own body makes of every player it finds.
 sg::Verdict PreLambert(const sg::Call& c) {
     if (!K::Linked() || !c.object) return sg::Verdict::Run;
     void* const me = coop::players::Registry::Get().Local();
-    ue_wrap::FVector a{}, b{};
-    if (!me || !E::TryGetActorLocation(me, a) || !E::TryGetActorLocation(c.object, b)) return sg::Verdict::Cancel;
-    const float dx = a.X - b.X, dy = a.Y - b.Y, dz = a.Z - b.Z;
-    return dx * dx + dy * dy + dz * dz <= kHealCm * kHealCm ? sg::Verdict::Run : sg::Verdict::Cancel;
+    ue_wrap::FVector at{};
+    if (!me || !E::TryGetActorLocation(c.object, at)) return sg::Verdict::Cancel;
+    return K::CapsuleNear(me, at, kHealSphereCm) ? sg::Verdict::Run : sg::Verdict::Cancel;
 }
 
 // ---- the host's half ----
@@ -282,10 +282,14 @@ std::optional<Tally> Judge(N::Session&, uint8_t, const N::PropActRequestPayload&
 bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload& req, void* prop) {
     const K::HostRunScope running;
     const uint8_t op = static_cast<uint8_t>(req.verb[0]);
-    if (op == kOpTurn) TurnTo(prop, WantOf(req, 3));
-    else WriteClock(prop, WantOf(req, 2));
+    uint32_t want = op == kOpTurn ? WantOf(req, 3) : WantOf(req, 2);
+    // The game's press stops a clock's ringing and never starts it (its tick does): a want that rings a clock that does not is
+    // dropped of that bit, the rest of it stands.
+    if (op == kOpAlarm && (want & kRinging) && !K::GetBool(prop, L"ringing")) want &= ~kRinging;
+    if (op == kOpTurn) TurnTo(prop, want);
+    else WriteClock(prop, want);
     UE_LOGI("prop_act_gadget: HOST slot %u's %s of eid %u to 0x%x ran", static_cast<unsigned>(slot), kOpName[op],
-            static_cast<unsigned>(EL::Registry::Get().EidForActor(prop)), op == kOpTurn ? WantOf(req, 3) : WantOf(req, 2));
+            static_cast<unsigned>(EL::Registry::Get().EidForActor(prop)), want);
     coop::prop_act_state::Changed(prop);
     return true;
 }

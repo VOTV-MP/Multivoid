@@ -17,6 +17,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 namespace coop::net { class Session; }
 
@@ -36,6 +37,11 @@ float* FloatAt(void* o, const wchar_t* name);
 bool GetBool(void* o, const wchar_t* name);
 void SetBool(void* o, const wchar_t* name, bool v);
 bool HasBool(void* o, const wchar_t* name);
+// A string property by name, or empty.
+std::wstring StringAt(void* o, const wchar_t* name);
+// Whether a sphere of radius `reach` at `point` overlaps the character `body`'s capsule, which the game's own overlap test
+// (SphereOverlapActors) asks of a pawn: the capsule's axis widened by its radius. False for a body with no capsule read.
+bool CapsuleNear(void* body, const ue_wrap::FVector& point, float reach);
 // The prop's row name (prop_C::name) is `want`.
 bool PropNameIs(void* o, const wchar_t* want);
 // A component property of `o`, live, or null.

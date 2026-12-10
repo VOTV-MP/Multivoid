@@ -8,7 +8,8 @@
 // judge (the egg and a hand's food are the eater's own, the keys work from anywhere, the altar is the level's), so the ask names
 // the asker's own player: the host refuses one that names another, and runs the verb at its own copy of that player (Apply::
 // HostRun, inside its feedback scope): its bunny spawner, the leftover at the food (or the eater's feet), its own car's alarm and
-// every other peer's (an event cue), the check of its own altar nearest that body. Ported from Ghezra/Multivoid's prop verb lane.
+// every other peer's (an event cue), the check of its own altar the knife touches at that body. A leftover naming a world food is
+// judged on the host's own copy of it (live, that food, within reach). Ported from Ghezra/Multivoid's prop verb lane.
 
 #include "coop/props/prop_act_self.h"
 
@@ -39,6 +40,7 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/facts/function_row.h"
 
+#include <cmath>
 #include <cstring>
 #include <optional>
 #include <unordered_set>
@@ -72,13 +74,14 @@ enum Op : uint8_t { kOpBunny = 1, kOpLeftover, kOpCar, kOpAltar, kOpEnd };
 constexpr const char* kOpName[] = {"", "bunny egg's last bite", "eaten food's leftover", "car keys' alarm", "rune altar check"};
 constexpr uint8_t kBanana = 1, kFoodBox = 2;
 constexpr const wchar_t* kFoodClass[] = {nullptr, L"prop_food_banana_C", L"prop_foodBox_C"};
+constexpr const wchar_t* kFoodBase = L"prop_food_C";   // both descend from it
 constexpr const wchar_t* kLeftoverRow[] = {nullptr, L"banana_p", L"g_foodbox"};
 constexpr const wchar_t* kSpawner = L"bunnySpawner_C";
 constexpr const wchar_t* kAltar = L"altar_C";
 constexpr uint32_t kCueCarAlarm = 144;    // the car keys' alarm, as the host sounded it: each copy sounds its own car
 constexpr uint64_t kSpawnGapMs = 2000;    // a spawner just minted may not be listed yet: a second egg this soon starts none
 constexpr float kFoodReachCm = 400.f;     // a world food the eater ate stood within its use's reach
-constexpr float kAltarReachCm = 3000.f;   // a rune altar a client's knife checks lies this near its player
+constexpr float kAltarOverlapCm = 20.f;   // the ritual knife's own overlap sphere around its player (prop_ritualKnife's stab)
 constexpr const char* kDead = "a client's own eat, car keys or knife makes its result on that client alone";
 
 // The first live instance of `cls` (its exact class), by the object index; null when none (or the index is not seeded).
@@ -196,23 +199,30 @@ void SendAlarmCue(N::Session& s, int skipSlot) {
         if (slot != skipSlot && s.IsSlotWorldReady(slot)) s.SendReliableToSlot(slot, N::ReliableKind::EventCue, &q, sizeof(q));
 }
 
-// HOST: the rune altar nearest the asking player's body, within reach: the level's few altars, at the ask.
+// HOST: the rune altar the ritual knife's own test finds for the asking player: a sphere of 20 cm around the player's place that
+// touches the altar's colliding bounds (the altar's origin is not its edge), widened by the puppet's capsule radius since the
+// puppet's place is the streamed one. The nearest of the level's few altars, at the ask.
 void* AltarNear(void* body) {
     struct Near {
         ue_wrap::FVector by;
         void* best;
         float bestD;
-    } n{{}, nullptr, kAltarReachCm * kAltarReachCm};
+    } n{{}, nullptr, 0.f};
     void* const cls = ue_wrap::object_index::ClassByName(kAltar);
     if (!body || !cls || !E::TryGetActorLocation(body, n.by)) return nullptr;
+    const float reach = kAltarOverlapCm + E::GetActorCharacterRadius(body);
+    n.bestD = reach * reach;
     ue_wrap::object_index::ForEachInstance(
         cls,
         [](void* ctx, void* a, int32_t) {
             Near& m = *static_cast<Near*>(ctx);
-            ue_wrap::FVector at{};
-            if (!a || !R::IsLive(a) || !E::TryGetActorLocation(a, at)) return;
-            const float d = (at.X - m.by.X) * (at.X - m.by.X) + (at.Y - m.by.Y) * (at.Y - m.by.Y) + (at.Z - m.by.Z) * (at.Z - m.by.Z);
-            if (d < m.bestD) {
+            ue_wrap::FVector origin{}, ext{};
+            if (!a || !R::IsLive(a) || !E::GetActorBounds(a, true, origin, ext)) return;
+            const float ox = std::fabs(m.by.X - origin.X) - ext.X, oy = std::fabs(m.by.Y - origin.Y) - ext.Y,
+                        oz = std::fabs(m.by.Z - origin.Z) - ext.Z;
+            const float dx = ox > 0.f ? ox : 0.f, dy = oy > 0.f ? oy : 0.f, dz = oz > 0.f ? oz : 0.f;
+            const float d = dx * dx + dy * dy + dz * dz;
+            if (d <= m.bestD) {
                 m.bestD = d;
                 m.best = a;
             }
@@ -232,6 +242,21 @@ Leftover LeftoverOf(const N::PropActRequestPayload& req) {
     return l;
 }
 
+// The world food a leftover names, resolved as the game's own eat finds it: a live food of the named kind within the eater's use
+// reach of the sender's body. Null, `why` saying which test it failed.
+void* WorldFood(uint8_t slot, const Leftover& l, const char*& why) {
+    void* const food = EL::LiveActorOfType(static_cast<EL::ElementId>(l.world), EL::ElementType::Prop);
+    void* const body = RU::BodyOf(slot);
+    ue_wrap::FVector by{}, at{};
+    why = nullptr;
+    if (!food) why = "no live prop has that element id";
+    else if (!K::IsKind(food, kFoodBase) || !K::IsKind(food, kFoodClass[l.food])) why = "it is not that food";
+    else if (!body || !E::TryGetActorLocation(body, by) || !E::TryGetActorLocation(food, at)) why = "a place is unread";
+    else if ((at.X - by.X) * (at.X - by.X) + (at.Y - by.Y) * (at.Y - by.Y) + (at.Z - by.Z) * (at.Z - by.Z) > kFoodReachCm * kFoodReachCm)
+        why = "it is out of the eater's reach";
+    return why ? nullptr : food;
+}
+
 std::optional<Tally> Judge(N::Session&, uint8_t slot, const N::PropActRequestPayload& req, void* player) {
     const uint8_t op = static_cast<uint8_t>(req.verb[0]);
     if (op == 0 || op >= kOpEnd || !K::ZeroFrom(req.verb, op == kOpLeftover ? 6 : 1)) return Tally::FitFamilyArg;
@@ -242,28 +267,29 @@ std::optional<Tally> Judge(N::Session&, uint8_t slot, const N::PropActRequestPay
         const Leftover l = LeftoverOf(req);
         if (l.food != kBanana && l.food != kFoodBox) return Tally::FitFamilyArg;
         if (l.world == 0 && !coop::hand_item::HeldClassIsA(slot, kFoodClass[l.food])) return Tally::FitFamilyHand;
-        if (l.world != 0 && g_leftFor.count(l.world)) return Tally::FitFamilyRule;   // its leftover was made already
+        if (l.world != 0) {
+            if (g_leftFor.count(l.world)) return Tally::FitFamilyRule;   // its leftover was made already
+            const char* why = nullptr;
+            if (!WorldFood(slot, l, why)) {
+                UE_LOGI("prop_act_self: HOST slot %u's leftover of eid %u refused: %s", static_cast<unsigned>(slot), l.world, why);
+                return Tally::FitFamilyRule;
+            }
+        }
     }
     if (op == kOpCar && !GamemodeCar()) return Tally::FitFamilyRule;
     if (!coop::prop_act_judge::TakeBudget(static_cast<uint8_t>(N::PropActFamily::Self), slot)) return Tally::FitFamilyBudget;
     return std::nullopt;
 }
 
-// The leftover where the world food stands, or at the eater's feet for a hand's food and for a world food the eat's commit has
-// ended already (the commit is taken at its arrival, this ask in the slot's queue).
+// The leftover where the world food stands, or at the eater's feet for a hand's food.
 bool MakeLeftover(uint8_t slot, const Leftover& l) {
     void* const body = RU::BodyOf(slot);
-    ue_wrap::FVector by{}, at{};
-    if (!body || !E::TryGetActorLocation(body, by)) return false;
-    at = by;
+    ue_wrap::FVector at{};
+    if (!body || !E::TryGetActorLocation(body, at)) return false;
     if (l.world != 0) {
         g_leftFor.insert(l.world);
-        void* const food = EL::LiveActorOfType(static_cast<EL::ElementId>(l.world), EL::ElementType::Prop);
-        ue_wrap::FVector f{};
-        if (K::IsKind(food, kFoodClass[l.food]) && E::TryGetActorLocation(food, f)) {
-            const float dx = f.X - by.X, dy = f.Y - by.Y, dz = f.Z - by.Z;
-            if (dx * dx + dy * dy + dz * dz <= kFoodReachCm * kFoodReachCm) at = f;
-        }
+        const char* why = nullptr;
+        if (void* const food = WorldFood(slot, l, why)) E::TryGetActorLocation(food, at);
     }
     return K::SpawnRow(kLeftoverRow[l.food], at) != nullptr;
 }
