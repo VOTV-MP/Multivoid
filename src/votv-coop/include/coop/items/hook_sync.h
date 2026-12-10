@@ -78,6 +78,11 @@ bool HasMirrorFrom(int ownerSlot, bool tied);
 // plant takes the planter's prop from it. Game thread.
 uint32_t BittenEidFrom(int ownerSlot);
 
+// HOST: the live mirror of the hook peer `ownerSlot` owns, whose head bit the prop named `eid` (the host's id), or null. The
+// mirror's own tick is off, so its `tensionLinear` is never computed; its two ends and its cable length are the host's own and tell
+// what the tick would have. Game thread.
+void* BitingMirrorFrom(int ownerSlot, uint32_t eid);
+
 // The player slots whose hook pulls `actor` (slot 0 the host): the claim pass's last reading, at most a
 // 20 Hz pass old; empty for a prop no player's hook pulls (an anchored or level hook is a tether, not a hold). Host only;
 // game thread.
