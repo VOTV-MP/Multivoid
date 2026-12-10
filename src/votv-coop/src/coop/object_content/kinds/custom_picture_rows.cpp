@@ -305,6 +305,9 @@ void OnPictureId(const PictureIdPayload& p) {
                 row.bytes);
         coop::content_policy::offer::NoteOffered(coop::content_policy::Kind::Pictures);
         want::Queue(row.id, row.bytes);   // asked for when the policy lets a fetch go
+        // A picture already held under another name (the same bytes, one id) never lands again, so the pieces that painted before
+        // this row came, and kept their material (the gate's Cancel), are repainted now.
+        if (store::Has(row.id)) gate::OnLanded(row.id);
         break;
     case names::Took::Same: want::Reask(row.id); break;   // an ask not streaming yet may have been refused or lost: ask again
     case names::Took::Full: NoteRefusal(0, "a picture table row past the most a client holds, every one referenced by a piece"); break;

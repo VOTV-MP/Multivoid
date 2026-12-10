@@ -214,13 +214,22 @@ bool Unlink(int32_t index) {
 // listener (reference/RE-UE4SS/UE4SS/src/GUI/LiveView.cpp:294), so its lists never hold a
 // recycled slot; this index drains a queue a tick or more later, so it checks.
 enum class Tenant { Named, Gone, Recycled };
-Tenant TenantOf(int32_t index, void* obj, void* cls) {
-    if (IsDeadTenant(obj, index)) return Tenant::Gone;
-    return R::ClassOf(obj) == cls ? Tenant::Named : Tenant::Recycled;
-}
 
 // Pure: `obj` is gone from a slot whose holder is `held` unless the slot holds it and it is not unreachable.
 bool GoneFromSlot(void* held, bool unreachable, void* obj) { return held != obj || unreachable; }
+
+bool SlotGone(void* obj, int32_t index) {
+    void* const held = R::ObjectAt(index);
+    return GoneFromSlot(held, held == obj && (R::SlotFlags(index) & R::slot_flags::Unreachable) != 0, obj);
+}
+
+// Pure: a tenant still in its slot is the named one when its class is the named class, else it is another object's.
+Tenant LiveTenant(void* liveCls, void* cls) { return liveCls == cls ? Tenant::Named : Tenant::Recycled; }
+
+Tenant TenantOf(int32_t index, void* obj, void* cls) {
+    if (SlotGone(obj, index)) return Tenant::Gone;
+    return LiveTenant(R::ClassOf(obj), cls);
+}
 
 void ApplyCreated(const Event& ev) {
     // A birth whose object died before this drain is skipped, and so is one whose slot and address
@@ -418,10 +427,7 @@ bool RemoveListener(const Listener& l) {
     return false;
 }
 
-bool IsDeadTenant(void* obj, int32_t index) {
-    void* const held = R::ObjectAt(index);
-    return GoneFromSlot(held, held == obj && (R::SlotFlags(index) & R::slot_flags::Unreachable) != 0, obj);
-}
+bool IsDeadTenant(void* obj, int32_t index, void* cls) { return TenantOf(index, obj, cls) != Tenant::Named; }
 
 bool IsSeeded() { return g_seeded; }
 
@@ -620,11 +626,14 @@ bool RunSelftest() {
     UnlistClassName(kSlotA2);
     ok(ClassListingId(a) == 0, "unlisting the newer slot leaves the address unlisted");
 
-    // A delete event's object is the dead tenant unless the slot still holds it, reachable: that is its successor at the address.
+    // A delete event's object is the dead tenant unless the slot still holds it, reachable, and it is of the named class.
     static char fakeOther;
     ok(!GoneFromSlot(a, false, a), "a slot that still holds the object, reachable, is a successor's: not dead");
     ok(GoneFromSlot(a, true, a), "a slot that holds the object unreachable is dying: dead");
     ok(GoneFromSlot(&fakeOther, false, a) && GoneFromSlot(nullptr, false, a), "a slot another object or none holds: dead");
+    ok(LiveTenant(a, a) == Tenant::Named, "a live tenant of the named class is the named one: a successor of the same class is alive");
+    ok(LiveTenant(b, a) == Tenant::Recycled, "another class in the same slot at the same address is not the named tenant: dead");
+    ok(IsDeadTenant(&fakeOther, kSlotA, a), "a slot the array does not hold is dead, through the real read");
 
     // Nothing of the fakes stays: the log is append-only for every other reader, and nothing has read the
     // entries added here, so they are cut off again. The unlist number stays moved, as after any unlisting.

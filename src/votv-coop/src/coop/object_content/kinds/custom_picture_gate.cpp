@@ -236,11 +236,11 @@ void OnPost(const SG::Call& c) {
 }
 
 // A piece died: it shows nothing of the host's any more. The drain lags the engine, so the address may be its successor's already:
-// the event acts only for the index the piece was entered under, and only when that slot no longer holds it live.
-void OnDeleted(void*, void* obj, void*, int32_t index) {
+// the event acts only for the index the piece was entered under, and only when that slot no longer holds the piece's own class live.
+void OnDeleted(void*, void* obj, void* cls, int32_t index) {
     if (g_index.empty()) return;
     const auto it = g_index.find(obj);
-    if (it == g_index.end() || it->second.index != index || !OI::IsDeadTenant(obj, index)) return;
+    if (it == g_index.end() || it->second.index != index || !OI::IsDeadTenant(obj, index, cls)) return;
     g_index.erase(it);
 }
 
@@ -409,6 +409,11 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     Note(&one, static_cast<int>(PP::Piece::Poster), names::List::Posters, L"a.png", 3);
     OnDeleted(nullptr, &one, nullptr, 4);
     check(Indexed() == 1, "a delete event for another index than the piece's own leaves its entry");
+    // The piece's own death: its index, a slot the object array does not hold.
+    constexpr int32_t kGoneSlot = 0x7FFF0001;
+    Note(&one, static_cast<int>(PP::Piece::Poster), names::List::Posters, L"a.png", kGoneSlot);
+    OnDeleted(nullptr, &one, nullptr, kGoneSlot);
+    check(Indexed() == 0, "a delete event for the piece's own index, with its slot dead, drops its entry");
     OnWorldChange();
 }
 

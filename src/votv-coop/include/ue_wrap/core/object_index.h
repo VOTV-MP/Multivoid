@@ -120,12 +120,13 @@ bool AddListener(const Listener& l);
 // change the list the drain is walking). For a short-lived reader, such as a drill waiting on one birth. Game thread.
 bool RemoveListener(const Listener& l);
 
-// Whether the object a delete event names is gone: true unless the slot at `index` still holds `obj` and it is not unreachable,
-// which is the slot's SUCCESSOR at the same address, not the dead tenant. The drain lags the engine, which meanwhile hands a dead
-// object's slot, and often its address, to its next allocation, so a listener that keys its own table by the pointer stores the
+// Whether the object a delete event names is gone: true unless the slot at `index` still holds `obj`, it is not unreachable and
+// it is of `cls`, the class the event names. A new object of ANOTHER class in the same slot at the same address is dead too; a
+// successor of the same class is the one case that reads alive. The drain lags the engine, which meanwhile hands a dead object's
+// slot, and often its address, to its next allocation, so a listener that keys its own table by the pointer stores the
 // object's internal index when it inserts it and acts on a delete event only when the stored index equals the event's and this
 // holds. Game thread.
-bool IsDeadTenant(void* obj, int32_t index);
+bool IsDeadTenant(void* obj, int32_t index, void* cls);
 
 // Apply every event the engine has announced, past the per-drain budget: after it the index holds every birth
 // and death up to this call, so a reader whose "not there" must be true at this instant asks for it. It lands

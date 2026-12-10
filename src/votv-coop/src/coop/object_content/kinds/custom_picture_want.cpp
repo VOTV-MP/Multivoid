@@ -269,6 +269,7 @@ struct Slot {
     std::vector<Id>                      flying;      // the ids whose streams are on their way (at most kStreamsPerSlot)
     std::unordered_set<Id, IdHash>       sent;        // ids a stream was started for: a Want for one is a repeat
     uint32_t                             tokens = kRepeatBurst;   // what a repeat costs one of
+    std::vector<Id>                      paid;        // the queued ids whose Want cost a token: given back if the Want is then denied
     uint64_t                             refillAt = 0;            // when the next token comes back (0: not running)
     int                                  inFlight = 0;
     uint32_t                             epoch = 0;   // moves on when the slot's occupant leaves: a late stream end is not its successor's
@@ -315,7 +316,17 @@ void Deny(int slot, const Id& id, coop::net::PictureDenyWhy why) {
 bool IsQueued(const Slot& s, const Id& id) { return std::find(s.queue.begin(), s.queue.end(), id) != s.queue.end(); }
 bool IsFlying(const Slot& s, const Id& id) { return std::find(s.flying.begin(), s.flying.end(), id) != s.flying.end(); }
 
+// A queued repeat the host then cannot answer gives its token back; one whose stream started has been answered.
+void Refund(Slot& s, const Id& id) {
+    const auto it = std::find(s.paid.begin(), s.paid.end(), id);
+    if (it == s.paid.end()) return;
+    s.paid.erase(it);
+    if (s.tokens < kRepeatBurst) ++s.tokens;
+}
+
 void MarkStarted(Slot& s, const Id& id) {
+    const auto paid = std::find(s.paid.begin(), s.paid.end(), id);
+    if (paid != s.paid.end()) s.paid.erase(paid);
     s.flying.push_back(id);
     ++s.inFlight;
     if (s.sent.size() >= kSentMax) {
@@ -357,6 +368,7 @@ void OnWant(int slot, const Id& id) {
             return;
         }
         --s.tokens;
+        s.paid.push_back(id);
     }
     s.queue.push_back(id);
 }
@@ -379,6 +391,7 @@ void ServeTick(uint64_t nowMs) {
             if (!bytes) {   // the host forgot it (its cache moved on): nothing to send
                 s.queue.pop_front();
                 NoteRefusal(static_cast<uint8_t>(slot), "a Want for a picture the host no longer keeps");
+                Refund(s, id);
                 Deny(slot, id, coop::net::PictureDenyWhy::NoLongerKept);
                 continue;
             }
@@ -386,13 +399,20 @@ void ServeTick(uint64_t nowMs) {
             if (!D::budget::Allows(nowMs, board, slot, bytes->size())) break;   // the lane's egress bound: the next tick asks again
             const uint32_t epoch = s.epoch;
             const coop::net::bulk::Handle h = D::send::SendTo(
-                slot, board, 0, bytes, [slot, epoch, id](coop::net::bulk::Handle, const coop::net::bulk::SendStatus&) {
+                slot, board, 0, bytes, [slot, epoch, id](coop::net::bulk::Handle, const coop::net::bulk::SendStatus& status) {
                     Slot& done = g_slots[slot];
-                    if (done.epoch == epoch) MarkEnded(done, id);
+                    if (done.epoch != epoch) return;   // the slot's occupant left: nobody is owed an end
+                    MarkEnded(done, id);
+                    // A stream that ended without being delivered tells the ask so, since no other end is on the wire (a deny for an
+                    // ask already streaming is dropped by the client).
+                    using State = coop::net::bulk::SendState;
+                    if (status.state == State::Refused || status.state == State::Cancelled)
+                        Deny(slot, id, coop::net::PictureDenyWhy::SendFailed);
                 });
             s.queue.pop_front();
             if (!h.Valid()) {
                 NoteRefusal(static_cast<uint8_t>(slot), "a picture stream the sender could not start");
+                Refund(s, id);
                 Deny(slot, id, coop::net::PictureDenyWhy::SendFailed);
                 continue;
             }
@@ -407,6 +427,7 @@ void OnPeerLeft(int slot) {
     Slot& s = g_slots[slot];
     s.queue.clear();
     s.flying.clear();
+    s.paid.clear();
     s.sent.clear();
     s.tokens = kRepeatBurst;
     s.refillAt = 0;
@@ -587,6 +608,21 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
         check(IsServing(a) && !IsServing(MakeId(200)), "an id a slot's queue names is being served, another is not");
         Refill(s, 5000 + 1000 * kRepeatRefillMs);
         check(s.tokens == kRepeatBurst, "tokens return up to the burst and no further");
+        s.queue.pop_front();
+        MarkEnded(s, a);
+        OnWant(3, a);
+        check(s.tokens == kRepeatBurst - 1 && s.paid.size() == 1, "a queued repeat has paid its token");
+        Refund(s, a);
+        check(s.tokens == kRepeatBurst && s.paid.empty(), "a repeat the host then denies (no longer kept, not started) gets its token back");
+        Refund(s, a);
+        check(s.tokens == kRepeatBurst, "a token is given back once");
+        s.queue.pop_front();
+        OnWant(3, a);
+        s.queue.pop_front();
+        MarkStarted(s, a);
+        Refund(s, a);
+        check(s.tokens == kRepeatBurst - 1 && s.paid.empty(), "a repeat whose stream started is answered: its token stays spent");
+        MarkEnded(s, a);
     }
     ClearServed();
     host::Clear();

@@ -6,7 +6,7 @@
 // for), and a bounded decode to pixels; on the game thread the pixels become a texture, which the store holds. A client never
 // ends the session over a picture, and the pieces keep the game's own material on a failure. A CONTENT fault (the format
 // rejected the bytes: not the picture the id names) refuses the id for the session; a TRANSPORT fault (the stream ended with no
-// verdict of the format) only ends the ask, and the id stays named for its next paint. MTA retries a file whose checksum fails on
+// verdict of the format) only ends the ask, and the id stays named for its next paint, until the third such end refuses it. MTA retries a file whose checksum fails on
 // another source and gives up only when none is left (CResourceFileDownloadManager.cpp:316-322, :354); the host is the one source
 // here, so a hash that fails against it is final, while a stream that merely ended is retried by the next paint.
 
@@ -28,8 +28,10 @@
 
 #include <algorithm>
 #include <cstring>
+#include <iterator>
 #include <memory>
 #include <mutex>
+#include <utility>
 #include <vector>
 
 namespace coop::object_content::custom_picture {
@@ -85,6 +87,25 @@ bool TakeRejected(const Id& id) {
     const auto it = std::find(g_rejected.begin(), g_rejected.end(), id);
     if (it == g_rejected.end()) return false;
     g_rejected.erase(it);
+    return true;
+}
+
+// The transport faults of each id this session (a stream that ended with no verdict of the format): the third refuses the id,
+// since a host that keeps ending its streams early would otherwise be asked again at every paint. Game thread.
+constexpr uint8_t kTransferFaultsMax = 3;
+constexpr size_t kFaultIdsMax = names::kMaxRows;
+std::vector<std::pair<Id, uint8_t>> g_faults;   // oldest first
+
+// Counts one transport fault of `id`; true when it was the last one allowed (the entry is forgotten: the id is refused now).
+bool CountFault(const Id& id) {
+    auto it = std::find_if(g_faults.begin(), g_faults.end(), [&id](const std::pair<Id, uint8_t>& f) { return f.first == id; });
+    if (it == g_faults.end()) {
+        if (g_faults.size() >= kFaultIdsMax) g_faults.erase(g_faults.begin());
+        g_faults.emplace_back(id, uint8_t{0});
+        it = std::prev(g_faults.end());
+    }
+    if (++it->second < kTransferFaultsMax) return false;
+    g_faults.erase(it);
     return true;
 }
 
@@ -181,7 +202,8 @@ ApplyOutcome Apply(void*, const Landing& in) {
 }
 
 // The stream ended without landing, and the ask is over. A content fault (the format rejected the bytes) refuses the id for the
-// session; a transport fault (the stream ended with no verdict of the format) leaves it named, for the next paint to ask again.
+// session; a transport fault (the stream ended with no verdict of the format) leaves it named, for the next paint to ask again,
+// and the third one of an id refuses it too.
 void OnStreamFailed(Key, const Expected& expected) {
     const Id id = IdOf(expected);
     const bool content = TakeRejected(id);
@@ -190,6 +212,9 @@ void OnStreamFailed(Key, const Expected& expected) {
     if (content) {
         store::Refuse(id);
         UE_LOGW("custom_picture: a picture's bytes failed their checks -- its id is refused for the session");
+    } else if (CountFault(id)) {
+        store::Refuse(id);
+        UE_LOGW("custom_picture: %u transfers failed for one picture -- its id is refused for the session", static_cast<unsigned>(kTransferFaultsMax));
     } else {
         UE_LOGW("custom_picture: a picture's stream ended before it landed -- its id stays named for its next paint");
     }
@@ -197,11 +222,11 @@ void OnStreamFailed(Key, const Expected& expected) {
 
 const char* DenyWhyName(uint8_t why) {
     switch (static_cast<coop::net::PictureDenyWhy>(why)) {
-    case coop::net::PictureDenyWhy::NotAnnounced: return "the host never announced it";
-    case coop::net::PictureDenyWhy::NoLongerKept: return "the host no longer keeps it";
-    case coop::net::PictureDenyWhy::QueueFull:    return "the host's queue for this peer is full";
-    case coop::net::PictureDenyWhy::SendFailed:   return "the host could not start the stream";
-    case coop::net::PictureDenyWhy::Repeat:       return "a repeat past the host's bucket";
+    case coop::net::PictureDenyWhy::NotAnnounced: return "the host denied a Want: it never announced the picture";
+    case coop::net::PictureDenyWhy::NoLongerKept: return "the host denied a Want: it no longer keeps the picture";
+    case coop::net::PictureDenyWhy::QueueFull:    return "the host denied a Want: its queue for this peer is full";
+    case coop::net::PictureDenyWhy::SendFailed:   return "the host denied a Want: it could not send the stream";
+    case coop::net::PictureDenyWhy::Repeat:       return "the host denied a Want: a repeat past its bucket";
     }
     return "?";
 }
@@ -285,6 +310,7 @@ void Tick(uint64_t nowMs) {
 void NoteRefusal(uint8_t slot, const char* why) { g_tally.Note(slot, why, coop::net::RefusalTally::Clock::now()); }
 
 void OnWorldChange() {
+    g_faults.clear();
     want::Clear();
     want::ClearQueued();
     want::ClearServed();
@@ -311,7 +337,7 @@ void OnPictureDeny(const coop::net::PictureDenyPayload& p) {
         NoteRefusal(0, "a denial of a Want this client has no unstarted ask for");
         return;
     }
-    UE_LOGI("custom_picture: the host denied a Want (%s) -- the ask is over, the id stays named", DenyWhyName(p.why));
+    NoteRefusal(0, DenyWhyName(p.why));   // the ask is over and the id stays named; said once a window, by reason
 }
 
 void OnPeerLeft(int slot) { want::OnPeerLeft(slot); }
@@ -445,7 +471,44 @@ void TestStreamEnd(const std::function<void(bool, const char*)>& check) {
         std::lock_guard<std::mutex> lk(g_rejectedMu);
         g_rejected.clear();
     }
+    // A host that keeps ending the stream early is asked three times, not for ever.
+    g_faults.clear();
+    Id c{};
+    c[0] = 0x32;
+    c[7] = 0x23;
+    for (int i = 0; i < kTransferFaultsMax; ++i) {
+        check(!store::Refused(c) && want::Add(c, 100) == want::Added::New && want::Admit(PrefixOf(c), 100, e),
+              "an id with fewer than three transport faults is asked for again");
+        OnStreamFailed(PrefixOf(c), e);
+    }
+    check(store::Refused(c) && want::Add(c, 100) == want::Added::Refused && held.Holds("3 transfers failed"),
+          "the third transport fault of an id refuses it for the session, and says so");
+    g_faults.clear();
     store::Clear();
+    want::Clear();
+}
+
+// A denial from the host ends the ask, said once a window; one for an id with no ask changes nothing and is tallied.
+void TestDeny(const std::function<void(bool, const char*)>& check) {
+    want::Clear();
+    ue_wrap::log::Capture held;   // the tally's first line says so on purpose
+    g_tally.Clear();
+    Id d{};
+    d[0] = 0x41;
+    d[7] = 0x24;
+    check(want::Add(d, 100) == want::Added::New && want::Count() == 1, "an ask is held for the denial");
+    coop::net::PictureDenyPayload deny{};
+    std::copy(d.begin(), d.end(), deny.id);
+    deny.why = static_cast<uint8_t>(coop::net::PictureDenyWhy::NotAnnounced);
+    OnPictureDeny(deny);
+    check(want::Count() == 0 && held.Count(ue_wrap::log::Level::Warn) == 1 && held.Holds("it never announced"),
+          "a denial from the host ends the ask and is said once, with its reason");
+    OnPictureDeny(deny);
+    check(want::Count() == 0 && held.Count(ue_wrap::log::Level::Warn) == 1, "a denial for an id with no ask changes nothing, and the burst's line is not said again");
+    g_tally.Clear();
+    NoteWireRefusal(2, "a picture denial the wrong way or of the wrong length");
+    check(held.Holds("the wrong way or of the wrong length"), "a denial from a client or of the wrong length is dropped and tallied, its sender named");
+    g_tally.Clear();
     want::Clear();
 }
 
@@ -464,6 +527,7 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     g_tally.Clear();   // the selftest's refusals are not the session's
     TestFormat(check);
     TestStreamEnd(check);
+    TestDeny(check);
 }
 
 }  // namespace coop::object_content::custom_picture

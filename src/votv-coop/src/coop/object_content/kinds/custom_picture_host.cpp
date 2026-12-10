@@ -251,11 +251,11 @@ void Release(void* piece) {
 }
 
 // A piece died: the drain lags, so the event acts only for the index the piece was entered under and only when that slot no
-// longer holds it live (a successor at the address that paints is its own entry).
-void OnDeleted(void*, void* obj, void*, int32_t index) {
+// longer holds the piece's own class live (a successor at the address that paints is its own entry).
+void OnDeleted(void*, void* obj, void* cls, int32_t index) {
     if (g_pieceKey.empty()) return;
     const auto it = g_pieceKey.find(obj);
-    if (it == g_pieceKey.end() || it->second.index != index || !OI::IsDeadTenant(obj, index)) return;
+    if (it == g_pieceKey.end() || it->second.index != index || !OI::IsDeadTenant(obj, index, cls)) return;
     Release(obj);
 }
 
@@ -273,6 +273,25 @@ void PutFront(const std::wstring& key) {
 using FileFn = bool (*)(names::List, R::FName);
 bool IsHostFile(names::List list, R::FName fname) { return MGP::FindName(list, fname) >= 0; }
 
+// A key the cap refused waits, once, for room: asked again when a piece lets one go.
+void Wait(names::List list, const std::wstring& name, R::FName fname) {
+    const std::wstring key = KeyOf(list, name);
+    const auto waits = std::find_if(g_waiting.begin(), g_waiting.end(), [&key](const Job& j) { return KeyOf(j.list, j.name) == key; });
+    if (waits == g_waiting.end() && g_waiting.size() < kCacheMax) {
+        Job job;
+        job.list = list;
+        job.name = name;
+        job.fname = fname;
+        g_waiting.push_back(std::move(job));
+    }
+    static bool said = false;
+    if (!said) {
+        said = true;
+        UE_LOGW("custom_picture: the host shows more than %u pictures at once -- the rest wait until a piece lets one go",
+                static_cast<unsigned>(kCacheMax));
+    }
+}
+
 // A piece names this picture: queued once (a pick, `front`, at the head), or its cold row warmed with no read. A key the cap
 // refuses waits, and is asked again when a piece lets one go.
 void Request(names::List list, const std::wstring& name, R::FName fname, bool front, FileFn isFile = &IsHostFile) {
@@ -287,20 +306,7 @@ void Request(names::List list, const std::wstring& name, R::FName fname, bool fr
     if (cold && !cold->cold) cold = nullptr;   // a warm row whose key was dropped (a refresh could not read it): read it afresh
     if (!cold && !isFile(list, fname)) return;   // not a file of the host's own folders: nothing to read
     if (g_known.size() >= kCacheMax) {
-        const auto waits = std::find_if(g_waiting.begin(), g_waiting.end(), [&key](const Job& j) { return KeyOf(j.list, j.name) == key; });
-        if (waits == g_waiting.end() && g_waiting.size() < kCacheMax) {
-            Job job;
-            job.list = list;
-            job.name = name;
-            job.fname = fname;
-            g_waiting.push_back(std::move(job));
-        }
-        static bool said = false;
-        if (!said) {
-            said = true;
-            UE_LOGW("custom_picture: the host shows more than %u pictures at once -- the rest wait until a piece lets one go",
-                    static_cast<unsigned>(kCacheMax));
-        }
+        Wait(list, name, fname);
         return;
     }
     g_known.push_back(key);
@@ -516,7 +522,11 @@ void Announce(const Job& job, const B::EncodeResult& res) {
         SendRow(made.row, -1);
         return;
     }
-    if (g_rows.size() >= kCacheMax && !EvictColdRow()) return Drop(job, "the host already announces the most it keeps");
+    if (g_rows.size() >= kCacheMax && !EvictColdRow()) {   // every cold row is being served: the key waits for one to end
+        Unlearn(key);
+        Wait(job.list, job.name, job.fname);
+        return;
+    }
     Offer(made.row.id, res.png);
     g_rows.push_back(made);
     SendRow(made.row, -1);
@@ -687,6 +697,10 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     OnDeleted(nullptr, &p1, nullptr, 8);
     check(g_pieceKey.size() == 1 && g_uses[kx] == 1, "a delete event for another index than the piece's own is its successor's: ignored");
     Release(&p1);
+    constexpr int32_t kGoneSlot = 0x7FFF0001;   // a slot the object array does not hold: the piece is dead there
+    Move(&p1, kx, gone, kGoneSlot);
+    OnDeleted(nullptr, &p1, nullptr, kGoneSlot);
+    check(g_pieceKey.empty() && g_uses.empty(), "a delete event for the piece's own index, with its slot dead, lets its key go");
     Clear();
     // 33 pieces at once, through OnPaint's own wiring (Observe): the 33rd key waits, and is asked for when a piece lets one go.
     ue_wrap::log::Capture held;   // the warnings and drops below say so on purpose
@@ -783,6 +797,28 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     second[0] = 2;
     check(g_rows.size() == 1 && g_rows[0].row.id == second && !BytesOf(first) && BytesOf(second),
           "a host refresh that changes a file's id drops the old id's bytes");
+    Clear();
+
+    // A key the rows' cap refuses while every cold row is being served waits for room, and is not dropped.
+    for (size_t i = 0; i < kCacheMax; ++i) {
+        Announced a;
+        a.row.list = names::List::Posters;
+        a.row.name = std::to_wstring(i) + L".png";
+        a.row.id = idOf(i + 1);
+        a.cold = true;
+        g_rows.push_back(a);
+        Offer(a.row.id, blob);
+        want::OnWant(4, a.row.id);
+    }
+    Job capped;
+    capped.name = L"capped.png";
+    const std::wstring kcapped = KeyOf(names::List::Posters, capped.name);
+    g_known = {kcapped};
+    res.sha256[0] = 200;
+    Announce(capped, res);
+    check(g_rows.size() == kCacheMax && g_waiting.size() == 1 && !IsKnown(kcapped) && g_waiting[0].name == capped.name,
+          "a row refused by the cap while every cold row is served waits for room");
+    want::ClearServed();
     Clear();
 
     // A name the wire's rules refuse is dropped once and not read again until the next importAssets.
