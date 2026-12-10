@@ -25,13 +25,23 @@ namespace OI = ue_wrap::object_index;
 namespace CR = ue_wrap::class_reask;
 namespace P = ue_wrap::profile;
 
+void KeepLive(void* ctx, void* obj, int32_t) {
+    if (R::IsLive(obj) && !R::NameStartsWith(R::NameOf(obj), L"Default__")) static_cast<std::vector<void*>*>(ctx)->push_back(obj);
+}
+
+// The live instances of exactly the class named: the lists below are of one class each (deer_ded_C, a subclass of deer_C,
+// has a BeginPlay and a tick of its own, so it is not a deer here).
 void Collect(const wchar_t* className, std::vector<void*>& out) {
     void* cls = OI::ClassByName(className);
     if (!cls) return;
-    // The class's subclasses too: prop_wAlien_C, prop_wAlien1_C and prop_wAlien2_C are walkers with no body of their own.
-    OI::ForEachInstanceOfKind(cls, [](void* ctx, void* obj, int32_t) {
-        if (R::IsLive(obj) && !R::NameStartsWith(R::NameOf(obj), L"Default__")) static_cast<std::vector<void*>*>(ctx)->push_back(obj);
-    }, &out);
+    OI::ForEachInstance(cls, &KeepLive, &out);
+}
+
+// The live instances of the class named and of every class descending from it.
+void CollectKind(const wchar_t* className, std::vector<void*>& out) {
+    void* cls = OI::ClassByName(className);
+    if (!cls) return;
+    OI::ForEachInstanceOfKind(cls, &KeepLive, &out);
 }
 
 // Property offsets on the instance's class, kept per class object.
@@ -171,7 +181,8 @@ bool Dissolve(void* deer) {
     return fn && component_calls::CallParamless(deer, fn);
 }
 
-void ListWalkers(std::vector<void*>& out) { Collect(L"prop_wMannequin_C", out); }
+// prop_wAlien_C, prop_wAlien1_C and prop_wAlien2_C are walkers with no body of their own: they run the mannequin's graph.
+void ListWalkers(std::vector<void*>& out) { CollectKind(L"prop_wMannequin_C", out); }
 
 bool WriteWalkerStanding(void* walker, bool standing) {
     void* anim = WalkerAnim(walker);
