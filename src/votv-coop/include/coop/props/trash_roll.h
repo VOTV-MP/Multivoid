@@ -31,9 +31,9 @@ void NotePushed(void* clump);
 // Host, from clump_birth's drain and the census's express: `clump` was born of no pile and now has its
 // element id and its generation. Its roll opens at the next Tick as a pushed carry. At most
 // kMaxBirthRows such rolls are live at once: past it the clump keeps its id and its spawn and does not
-// roll, said once per burst. A birth row still moving after kBirthRowMaxMs is closed and said.
-// Game thread.
-void NoteBorn(void* clump);
+// roll, said once per burst. A birth row still moving after kBirthRowMaxMs is closed with its carry latch and said.
+// `why` is "birth" or "census", the route that noted it, for the carry's open line. Game thread.
+void NoteBorn(void* clump, const char* why);
 
 constexpr int kMaxBirthRows  = 128;
 constexpr int kBirthRowMaxMs = 30000;

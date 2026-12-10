@@ -492,7 +492,7 @@ void DrainReseedQueue() {
             // the session, or the save loaded it): it rolls from here, and at rest its row closes in 0.75 s. Host only,
             // since a client's express sends nothing.
             if (coop::prop_snapshot::ExpressWouldBroadcast() && ue_wrap::prop::IsGarbageClump(it.obj))
-                coop::trash_roll::NoteBorn(it.obj);
+                coop::trash_roll::NoteBorn(it.obj, "census");
             ++adoptedThisTick;
         }
     }

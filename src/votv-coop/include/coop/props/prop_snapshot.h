@@ -55,7 +55,8 @@ bool SendPropBirthToSlot(void* actor, int slot);
 // (dead / suppressed / per-player / unkeyed-non-pile). MTA's shape: one CEntityAddPacket per
 // runtime entity, never a world re-send
 // (reference/mtasa-blue/Server/mods/deathmatch/logic/CStaticFunctionDefinitions.cpp).
-void ExpressIncrementalSpawn(void* actor);
+// Returns true when the PropSpawn was sent, false for every silent no-op above.
+bool ExpressIncrementalSpawn(void* actor);
 
 // Does the express path above actually BROADCAST right now? It returns immediately on a client,
 // so a caller that narrates "broadcasting one PropSpawn each" owes this question first -- one

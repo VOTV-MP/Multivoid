@@ -30,6 +30,7 @@ struct Swept {
     uint32_t eid   = 0;
     bool     born  = false;   // opened by NoteBorn: counted against kMaxBirthRows, closed at kBirthRowMaxMs
     int64_t  openedMs = 0;    // steady-clock ms at the open, read for a birth row only
+    const char* why = "";     // a birth's route ("birth" or "census"), for the carry's open line
 };
 std::vector<Swept> g_pending;   // born of a sweep since the last tick, not opened yet
 std::vector<Swept> g_pushed;    // pushed by a stroke since the last tick
@@ -80,9 +81,9 @@ void NotePushed(void* clump) {
     g_pushed.push_back(Swept{clump, R::InternalIndexOf(clump), 0});
 }
 
-void NoteBorn(void* clump) {
+void NoteBorn(void* clump, const char* why) {
     if (!clump) return;
-    g_born.push_back(Swept{clump, R::InternalIndexOf(clump), 0});
+    g_born.push_back(Swept{clump, R::InternalIndexOf(clump), 0, false, 0, why});
     ++g_bornNoted;
 }
 
@@ -108,7 +109,8 @@ void Tick(coop::net::Session& s, void* localPlayer) {
         // peer was ever told of.
         const coop::trash_channel::BornCarry born = coop::trash_channel::OpenBornCarry(s, p.clump, "PUSH OPEN");
         if (born == coop::trash_channel::BornCarry::Unplaceable) continue;
-        if (born == coop::trash_channel::BornCarry::NoCertificate && !coop::trash_channel::OpenPushedCarry(p.clump))
+        if (born == coop::trash_channel::BornCarry::NoCertificate &&
+            !coop::trash_channel::OpenPushedCarry(p.clump, "push"))
             continue;
         Roll(p.clump, p.idx);
         ++g_reopened;
@@ -131,7 +133,7 @@ void Tick(coop::net::Session& s, void* localPlayer) {
                 }
                 continue;
             }
-            if (!coop::trash_channel::OpenPushedCarry(p.clump)) { ++g_bornNotOpened; continue; }
+            if (!coop::trash_channel::OpenPushedCarry(p.clump, p.why)) { ++g_bornNotOpened; continue; }
             if (Roll(p.clump, p.idx, /*born=*/true, nowMs)) {
                 ++rows;
                 if (++g_bornOpened <= 3)
@@ -160,11 +162,12 @@ void Tick(coop::net::Session& s, void* localPlayer) {
             ++g_ended;
             it = g_rolling.erase(it);
         } else if (it->born && nowMs - it->openedMs >= kBirthRowMaxMs) {
-            // A clump that jitters for 30 s never rests: its roll is closed here, and the latch closes by
-            // its own rest rule whenever it does.
+            // A clump that jitters for 30 s never rests: its roll is closed here with its latch, so a later
+            // push can open it again.
             ++g_bornTimedOut;
             UE_LOGW("[TRASH-ROLL] HOST birth row eid=%u still moving after %d ms -- its roll is closed (a "
                     "pathological jitter)", it->eid, kBirthRowMaxMs);
+            coop::trash_channel::CloseCarry(static_cast<coop::element::ElementId>(it->eid));
             it = g_rolling.erase(it);
         } else {
             ++it;

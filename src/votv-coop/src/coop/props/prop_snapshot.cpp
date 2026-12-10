@@ -612,8 +612,8 @@ void DrainChunk() {
 // One additive PropSpawn for `actor` to every ready peer, with no bracket, so the client's
 // divergence sweep is not re-armed (MTA's CEntityAddPacket shape). A peer that also enumerates
 // this prop in its own in-flight drain dedupes it in RegisterPropMirror. `s` is host-validated and
-// `actor` live, by the caller. kindTag is a log prefix.
-static void BroadcastIncrementalPropSpawn_(coop::net::Session* s, void* actor, const char* kindTag) {
+// `actor` live, by the caller. kindTag is a log prefix. True when the PropSpawn was sent.
+static bool BroadcastIncrementalPropSpawn_(coop::net::Session* s, void* actor, const char* kindTag) {
     // The eid was minted by the seed walk that yielded this actor.
     const coop::element::ElementId eid = PT::GetPropElementIdForActor(actor);
     coop::net::PropSpawnPayload p{};
@@ -625,7 +625,7 @@ static void BroadcastIncrementalPropSpawn_(coop::net::Session* s, void* actor, c
             UE_LOGW("snapshot: incremental PropSpawn for %sprop %p (eid=%u) not sent -- its location or rotation "
                     "could not be read",
                     kindTag, actor, static_cast<unsigned>(eid));
-        return;
+        return false;
     }
     s->SendPropSpawn(p);
     if (ue_wrap::prop::IsGarbageClump(actor))
@@ -634,6 +634,7 @@ static void BroadcastIncrementalPropSpawn_(coop::net::Session* s, void* actor, c
     UE_LOGI("snapshot: incremental PropSpawn for runtime-adopted %sprop %p (eid=%u, key='%.*s') "
             "-- bracket-free additive add (MTA CEntityAddPacket; no sweep re-arm)",
             kindTag, actor, p.elementId, static_cast<int>(p.key.len), p.key.data);
+    return true;
 }
 
 bool ExpressWouldBroadcast() {
@@ -641,18 +642,18 @@ bool ExpressWouldBroadcast() {
     return s && s->role() == coop::net::Role::Host;
 }
 
-void ExpressIncrementalSpawn(void* actor) {
+bool ExpressIncrementalSpawn(void* actor) {
     auto* s = g_session_ptr.load(std::memory_order_acquire);
     // Only the host broadcasts world spawns; a client's re-seed still runs but never broadcasts,
     // and its runtime spawns route through the host.
-    if (!s || s->role() != coop::net::Role::Host) return;
-    if (!actor || !R::IsLive(actor)) return;
+    if (!s || s->role() != coop::net::Role::Host) return false;
+    if (!actor || !R::IsLive(actor)) return false;
     // A kerfur's only steady-state wire signal is KerfurConvert: re-expressing a converted kerfur
     // prop here with its real key dupes it on a client fuzzy miss. A kerfur off-prop no convert
     // delivered (the join-window registration race) goes through ExpressIncrementalKerfurOffProp
     // instead, from the same re-seed loop.
-    if (coop::kerfur_entity::IsKerfurActor(actor)) return;
-    BroadcastIncrementalPropSpawn_(s, actor, /*kindTag=*/"");
+    if (coop::kerfur_entity::IsKerfurActor(actor)) return false;
+    return BroadcastIncrementalPropSpawn_(s, actor, /*kindTag=*/"");
 }
 
 void ExpressIncrementalKerfurOffProp(void* actor) {

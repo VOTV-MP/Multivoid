@@ -20,6 +20,7 @@
 #include "ue_wrap/core/types.h"       // FVector / FRotator / NormalizeAxis
 
 #include <cstdint>
+#include <cstring>
 #include <string>
 #include <unordered_map>
 
@@ -73,7 +74,8 @@ constexpr uint32_t kClumpBirthTtlTicks = 60;  // ~1s; the grab's clump enters th
 struct CarryLane {
     uint32_t lastTick  = 0;  // last activity (diagnostic)
     int      deadTicks = 0;  // consecutive ticks the Registry actor for this eid read dead
-    int      restTicks = 0;  // consecutive ticks the clump lay free (un-held) below the rest speed
+    int      restTicks = 0;  // ticks the clump lay free (un-held) below the rest speed, counted in steps of 3
+    bool     isClump   = false;  // the lane's actor was a garbage clump when the lane opened
 };
 std::unordered_map<uint32_t, CarryLane> g_carry;
 struct LandSettle {
@@ -98,6 +100,7 @@ struct LandSettle {
 std::unordered_map<uint32_t, LandSettle> g_settle;
 
 uint32_t g_tick = 0;
+int g_reopenBirthSeen = 0, g_reopenCensusSeen = 0;   // the pushed-carry opens by those two routes, for the log's rate
 constexpr int kLandSettleTicks = 6;   // K: > a synchronous churn re-grab (~1 frame). TUNE from the CANCEL-gap log.
 
 std::string NarrowAscii(const std::wstring& w) {          // BP class names are ASCII -> lossless narrowing.
@@ -186,14 +189,16 @@ void StartSettle(uint32_t eid, void* pile, const ue_wrap::FVector& loc, const ue
 // Open E's carry: the one to-clump broadcast and the latch that suppresses the churn until the
 // real land. A grab's clump and a broom's swept clump both open here; `why` tags the broadcast. A
 // land still settling for E is over: its pile has just become this clump.
-void OpenCarry(coop::net::Session& s, coop::element::ElementId E, const ue_wrap::FVector& loc,
+void OpenCarry(coop::net::Session& s, coop::element::ElementId E, void* actor, const ue_wrap::FVector& loc,
                const ue_wrap::FRotator& rot, const ue_wrap::FVector& scale, uint8_t chipType,
                const std::string& cls, const char* why) {
     const uint32_t eid = static_cast<uint32_t>(E);
     CancelSettle(eid, why);
     // A new carry of E: a puppet drive still streaming an EARLIER carry's flight is over.
     coop::puppet_carry_drive::OnTakenOver(E);
-    g_carry[eid].lastTick = g_tick;
+    CarryLane& lane = g_carry[eid];
+    lane.lastTick = g_tick;
+    lane.isClump  = ue_wrap::prop::IsGarbageClump(actor);
     BroadcastConvert(s, E, coop::net::propconvert_kind::kToClump, loc, rot, scale, chipType, cls, why);
     UE_LOGI("[TRASH-CH] HOST carry OPEN eid=%u -- churn re-pile/re-grab suppressed until the land", eid);
 }
@@ -217,7 +222,7 @@ void OnHostConvert(coop::net::Session& s, coop::element::ElementId E, uint8_t ki
             // Open: the real grab (pile to clump, through the clump adoption). Broadcast the one
             // to-clump and start the carry; the host's churn (the re-pile and auto-re-grab) is
             // suppressed until the real land.
-            OpenCarry(s, E, loc, rot, scale, chipType, cls, "GRAB OPEN");
+            OpenCarry(s, E, newActor, loc, rot, scale, chipType, cls, "GRAB OPEN");
         } else {
             // Defensive: a to-clump reaching here while carrying (the held edge's re-grab is the
             // normal path, and the thunk skips pile sources, so it should not). Folded as churn:
@@ -370,12 +375,12 @@ BornCarry OpenBornCarry(coop::net::Session& s, void* clump, const char* why) {
         return BornCarry::Opened;
     }
     RebindE(E, clump);   // bound at birth already; the rebind is idempotent and keeps the row current
-    OpenCarry(s, E, clumpLoc, clumpRot, ue_wrap::engine::GetActorScale3D(clump), chipType,
+    OpenCarry(s, E, clump, clumpLoc, clumpRot, ue_wrap::engine::GetActorScale3D(clump), chipType,
               NarrowAscii(R::ClassNameOf(clump)), why);
     return BornCarry::Opened;
 }
 
-bool OpenPushedCarry(void* clump) {
+bool OpenPushedCarry(void* clump, const char* why) {
     const coop::element::ElementId E = coop::element::Registry::Get().EidForActor(clump);
     if (E == 0u || E == coop::element::kInvalidId) return false;   // a clump the game made of no pile
     const uint32_t eid = static_cast<uint32_t>(E);
@@ -384,9 +389,16 @@ bool OpenPushedCarry(void* clump) {
     if (ctx == 0) return false;   // never expressed as a clump, so no peer holds one to move
     // Its last convert made it a clump everywhere and nothing has re-skinned it since, so the roll
     // streams under that context; no convert, no bump.
-    g_carry[eid].lastTick = g_tick;
-    UE_LOGI("[TRASH-CH] HOST carry REOPEN eid=%u ctx=%u -- a push moved the clump at rest; its roll "
-            "streams until the land", eid, static_cast<unsigned>(ctx));
+    CarryLane& lane = g_carry[eid];
+    lane.lastTick = g_tick;
+    lane.isClump  = ue_wrap::prop::IsGarbageClump(clump);
+    // A push is said each time; a birth or a census open comes in bursts, so it is said for the first three and then
+    // every 64th, as the sweep's own counters are.
+    const bool push = std::strcmp(why, "push") == 0;
+    int& seen = std::strcmp(why, "birth") == 0 ? g_reopenBirthSeen : g_reopenCensusSeen;
+    if (push || ++seen <= 3 || seen % 64 == 0)
+        UE_LOGI("[TRASH-CH] HOST carry REOPEN eid=%u ctx=%u why=%s -- the clump's roll streams until the land",
+                eid, static_cast<unsigned>(ctx), why);
     return true;
 }
 
@@ -535,25 +547,35 @@ void TickCarry(coop::net::Session& s, void* localHeldActor) {
         // Rest detection: only a clump lying free counts, not the local player's held clump (a
         // still hold has no velocity) and not a puppet-held one. A hold ends at the let-go, so a
         // thrown clump is free here from the throw on.
-        if (ue_wrap::prop::IsGarbageClump(a) && a != localHeldActor &&
-            !HeldByAny(eid)) {
-            const ue_wrap::FVector v = ue_wrap::engine::GetActorVelocity(a);
-            const float sp2 = v.X * v.X + v.Y * v.Y + v.Z * v.Z;
-            if (sp2 < kRestSpeedSq) {
-                if (++lane.restTicks >= kRestCloseTicks) {
-                    UE_LOGI("[TRASH-CH] HOST carry eid=%u clump AT REST un-held, no re-pile -- lane "
-                            "CLOSED; the clump stays world-tracked + re-grabbable (the SP end state)", eid);
-                    it = g_carry.erase(it);
-                    continue;
+        // The speed is a reflected call, so a lane reads it on every third tick, offset by its eid so the lanes
+        // spread across the ticks, and counts its stillness in threes: the rule stays about kRestCloseTicks ticks.
+        if (lane.isClump && a != localHeldActor && !HeldByAny(eid)) {
+            if ((g_tick + eid) % 3 == 0) {
+                const ue_wrap::FVector v = ue_wrap::engine::GetActorVelocity(a);
+                const float sp2 = v.X * v.X + v.Y * v.Y + v.Z * v.Z;
+                if (sp2 < kRestSpeedSq) {
+                    lane.restTicks += 3;
+                    if (lane.restTicks >= kRestCloseTicks) {
+                        UE_LOGI("[TRASH-CH] HOST carry eid=%u clump AT REST un-held, no re-pile -- lane "
+                                "CLOSED; the clump stays world-tracked + re-grabbable (the SP end state)", eid);
+                        it = g_carry.erase(it);
+                        continue;
+                    }
+                } else {
+                    lane.restTicks = 0;
                 }
-            } else {
-                lane.restTicks = 0;
             }
         } else {
             lane.restTicks = 0;
         }
         ++it;
     }
+}
+
+void CloseCarry(coop::element::ElementId E) {
+    if (g_carry.erase(static_cast<uint32_t>(E)))
+        UE_LOGI("[TRASH-CH] HOST CloseCarry eid=%u -- the latch closed by its roll's time limit; a settle, if any, stays",
+                static_cast<unsigned>(E));
 }
 
 void ForgetEid(coop::element::ElementId E) {
@@ -611,6 +633,7 @@ void OnDisconnect() {
     g_settle.clear();
     ResetIntentState();  // HELD_BY + the client pending-grab/carry toggles (trash_grab_intent.cpp)
     g_tick = 0;
+    g_reopenBirthSeen = g_reopenCensusSeen = 0;
 }
 
 }  // namespace coop::trash_channel

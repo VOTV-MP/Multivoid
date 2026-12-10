@@ -6,7 +6,8 @@
 // trash_roll itself; this family is the rest: an event's rain, a creature's graph, a tool. Its birth callback only
 // queues, since the actor's own body has not finished. Its drain, in the same pump tick, mints the id and expresses the
 // spawn together (the watcher's own prop path: MarkPropElement, then ExpressIncrementalSpawn, which also expresses the
-// clump's generation) and notes the clump to trash_roll, whose roll carries it until it lands, rests or dies.
+// clump's generation) and notes the clump to trash_roll, whose roll carries it until it lands, rests or dies. A spawn
+// whose express sent nothing is kept for the next drain, three tries in all, and then said as a divergence.
 // A clump the queue refused, or one born before the session, is the census's: it enrols and expresses it at its next
 // pass, and its roll opens there too. MTA mints an element's id in its constructor and announces it with the add packet
 // (CElement.cpp:39). Game thread.

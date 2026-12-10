@@ -19,7 +19,9 @@
 #include "ue_wrap/engine/world_identity.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace coop::clump_birth {
@@ -34,7 +36,15 @@ constexpr size_t kMaxQueuedBirths = 128;
 // The watcher's drain size for its own queue.
 constexpr size_t kDrainPerTick = 8;
 
-std::vector<ue_wrap::CachedObjRef> g_queue;   // finished clump spawns, awaiting their drain
+// How many drains a clump whose express sent nothing is retried at before it is said as a divergence.
+constexpr uint8_t kMaxExpressTries = 3;
+
+struct Queued {
+    ue_wrap::CachedObjRef ref;
+    uint8_t               tries = 0;
+};
+
+std::vector<Queued> g_queue;                  // finished clump spawns, awaiting their drain
 bool g_capSaid = false;                       // the queue's refusal said for this burst
 size_t g_capRefused = 0;
 bool g_listening = false;
@@ -79,15 +89,16 @@ void OnBirth(void* actor) {
         }
         return;
     }
-    g_queue.emplace_back().Set(actor);
+    g_queue.emplace_back().ref.Set(actor);
 }
 
 void OnDrain(coop::net::Session* /*session*/) {
     UE_ASSERT_GAME_THREAD("clump_birth::OnDrain");
     if (g_queue.empty()) { g_capSaid = false; return; }
     const size_t take = g_queue.size() < kDrainPerTick ? g_queue.size() : kDrainPerTick;
+    size_t kept = 0;   // the drained prefix compacts in place: an entry whose express sent nothing stays for a retry
     for (size_t i = 0; i < take; ++i) {
-        void* const actor = g_queue[i].Get();
+        void* const actor = g_queue[i].ref.Get();
         if (!actor) continue;   // dead before its drain: nothing was minted and nothing is sent
         coop::element::ElementId eid = PT::GetPropElementIdForActor(actor);
         if (eid == coop::element::kInvalidId) {
@@ -98,10 +109,21 @@ void OnDrain(coop::net::Session* /*session*/) {
         // A clump that already has a generation was expressed in this frame by the census, with its spawn. One that is
         // bound with none (a seed walk's mark) was never expressed: ExpressIncrementalSpawn sends its spawn and its
         // generation together.
-        if (coop::trash_channel::CtxForEid(eid) == 0) coop::prop_snapshot::ExpressIncrementalSpawn(actor);
-        coop::trash_roll::NoteBorn(actor);
+        if (coop::trash_channel::CtxForEid(eid) == 0 && !coop::prop_snapshot::ExpressIncrementalSpawn(actor)) {
+            if (++g_queue[i].tries < kMaxExpressTries) {
+                if (kept != i) g_queue[kept] = std::move(g_queue[i]);
+                ++kept;
+            } else {
+                UE_LOGW("clump_birth: DIVERGENCE eid=%u clump %p bound, no PropSpawn after %u tries -- the census's "
+                        "next pass is its only route", static_cast<unsigned>(eid), actor,
+                        static_cast<unsigned>(kMaxExpressTries));
+            }
+            continue;
+        }
+        coop::trash_roll::NoteBorn(actor, "birth");
     }
-    g_queue.erase(g_queue.begin(), g_queue.begin() + static_cast<std::ptrdiff_t>(take));
+    g_queue.erase(g_queue.begin() + static_cast<std::ptrdiff_t>(kept),
+                  g_queue.begin() + static_cast<std::ptrdiff_t>(take));
 }
 
 }  // namespace
