@@ -46,6 +46,7 @@
 #include "coop/props/trash_clump_pose_stream.h"
 #include "coop/props/trash_collect_sync.h"
 #include "coop/props/trash_pile_sync.h"
+#include "coop/props/clump_birth.h"
 #include "coop/props/trash_roll.h"
 #include "coop/props/dingus_sync.h"
 #include "coop/props/bucket_sync.h"
@@ -102,6 +103,7 @@ void OnDisconnect() {
     COOP_CLEANUP_STEP("disconnect", coop::trash_collect_sync::OnDisconnect());
     COOP_CLEANUP_STEP("disconnect", coop::trash_channel::OnDisconnect());  // drop the per-eid trash sync-time-context map
     COOP_CLEANUP_STEP("disconnect", coop::trash_roll::OnDisconnect());  // drop the swept clumps still rolling
+    COOP_CLEANUP_STEP("disconnect", coop::clump_birth::OnDisconnect());  // the queue of finished clump births and the class memo
     COOP_CLEANUP_STEP("disconnect", coop::trash_clump_pose_stream::OnDisconnect());  // drop all client per-eid carry drives
     COOP_CLEANUP_STEP("disconnect", coop::prop_drive_host::OnDisconnect());  // drop the host's driven-prop set and the client syncers' table (prop_syncer_host)
     COOP_CLEANUP_STEP("disconnect", coop::prop_drive_join::Clear());  // the owed joins and owed members; the tie index is world state and stays

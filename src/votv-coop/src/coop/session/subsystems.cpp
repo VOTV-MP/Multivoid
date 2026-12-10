@@ -173,6 +173,7 @@
 #include "coop/props/trash_channel.h"
 #include "coop/player/local_streams.h"  // LastHeldActor
 #include "coop/player/puppet_carry_drive.h"
+#include "coop/props/clump_birth.h"  // a garbage clump the game births of no pile: its id and spawn in its birth frame (the watcher family)
 #include "coop/props/trash_clump_pose_stream.h"
 #include "coop/props/trash_roll.h"
 #include "coop/props/prop_drive_host.h"    // HOST: the props a hook drags, streamed while they move
@@ -375,6 +376,7 @@ void Install(coop::net::Session& session) {
     coop::verb_lanes::Install(session);  // drone console, doors, light groups, keypads: each on its own verbs
     coop::broom_push::Install(&session);  // a host's broom push streams what it moves
     coop::trash_collect_sync::Install(&session);  // the chipPile grab observer (the use-press PRE observer, then a PropDestroy by eid)
+    coop::clump_birth::Install();  // the watcher family: a clump born of no pile gets its id and its roll in its birth frame (HOST)
     coop::garbage_sync::SetSession(&session);
     coop::garbage_sync::Install();  // garbage
     coop::dev::dev_lanes::Install(session);  // [dev] the drills', probes' and selftests' installs (each a no-op unless its knob is set)

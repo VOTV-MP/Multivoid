@@ -12,6 +12,7 @@
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
 
+#include <chrono>
 #include <cstdint>
 #include <vector>
 
@@ -27,24 +28,42 @@ struct Swept {
     void*    clump = nullptr;
     int32_t  idx   = -1;
     uint32_t eid   = 0;
+    bool     born  = false;   // opened by NoteBorn: counted against kMaxBirthRows, closed at kBirthRowMaxMs
+    int64_t  openedMs = 0;    // steady-clock ms at the open, read for a birth row only
 };
 std::vector<Swept> g_pending;   // born of a sweep since the last tick, not opened yet
 std::vector<Swept> g_pushed;    // pushed by a stroke since the last tick
+std::vector<Swept> g_born;      // born of no pile since the last tick, not opened yet
 std::vector<Swept> g_rolling;   // opened, streaming until the latch closes
 size_t             g_turn = 0;  // where the next tick's publishing starts, so no roll waits forever
+bool               g_birthCapSaid = false;   // the cap's refusal said for this burst
 
 // What the lane did this session, reported at its end.
 int g_noted = 0, g_opened = 0, g_reopened = 0, g_ended = 0;
+int g_bornNoted = 0, g_bornOpened = 0, g_bornNotOpened = 0, g_bornCapped = 0, g_bornTimedOut = 0;
+
+int64_t NowMs() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+               std::chrono::steady_clock::now().time_since_epoch()).count();
+}
 
 // An id already rolling moves onto the new clump: a rolling clump that re-piled and was swept again
-// within one tick is one roll whose actor changed, and the old actor is gone.
-void Roll(void* clump, int32_t idx) {
+// within one tick is one roll whose actor changed, and the old actor is gone. True when the id had
+// no row and a new one was added.
+bool Roll(void* clump, int32_t idx, bool born = false, int64_t nowMs = 0) {
     const coop::element::ElementId eid = coop::element::Registry::Get().EidForActor(clump);
-    if (eid == coop::element::kInvalidId) return;
+    if (eid == coop::element::kInvalidId) return false;
     for (Swept& r : g_rolling) {
-        if (r.eid == static_cast<uint32_t>(eid)) { r.clump = clump; r.idx = idx; return; }
+        if (r.eid == static_cast<uint32_t>(eid)) { r.clump = clump; r.idx = idx; return false; }
     }
-    g_rolling.push_back(Swept{clump, idx, static_cast<uint32_t>(eid)});
+    g_rolling.push_back(Swept{clump, idx, static_cast<uint32_t>(eid), born, nowMs});
+    return true;
+}
+
+size_t BirthRows() {
+    size_t n = 0;
+    for (const Swept& r : g_rolling) n += r.born ? 1 : 0;
+    return n;
 }
 
 }  // namespace
@@ -60,8 +79,15 @@ void NotePushed(void* clump) {
     g_pushed.push_back(Swept{clump, R::InternalIndexOf(clump), 0});
 }
 
+void NoteBorn(void* clump) {
+    if (!clump) return;
+    g_born.push_back(Swept{clump, R::InternalIndexOf(clump), 0});
+    ++g_bornNoted;
+}
+
 void Tick(coop::net::Session& s, void* localPlayer) {
-    if (g_pending.empty() && g_pushed.empty() && g_rolling.empty()) return;
+    if (g_pending.empty() && g_pushed.empty() && g_born.empty() && g_rolling.empty()) return;
+    const int64_t nowMs = NowMs();
     for (const Swept& p : g_pending) {
         if (!R::IsLiveByIndex(p.clump, p.idx)) continue;   // gone before it was placed; its own destroy spoke
         if (coop::trash_channel::OpenBornCarry(s, p.clump, "SWEEP OPEN") != coop::trash_channel::BornCarry::Opened)
@@ -88,6 +114,32 @@ void Tick(coop::net::Session& s, void* localPlayer) {
     }
     g_pushed.clear();
 
+    // A clump the game birthed of no pile: it has its id and generation (clump_birth expressed it), so it
+    // opens as a pushed carry, with no convert. Past the cap it keeps its id and spawn and does not roll.
+    if (!g_born.empty()) {
+        size_t rows = BirthRows();
+        if (rows < static_cast<size_t>(kMaxBirthRows)) g_birthCapSaid = false;
+        for (const Swept& p : g_born) {
+            if (!R::IsLiveByIndex(p.clump, p.idx)) continue;   // gone before its turn; its own destroy spoke
+            if (rows >= static_cast<size_t>(kMaxBirthRows)) {
+                ++g_bornCapped;
+                if (!g_birthCapSaid) {
+                    g_birthCapSaid = true;
+                    UE_LOGW("[TRASH-ROLL] HOST birth rows at the cap %d -- clump %p keeps its id and spawn and does not "
+                            "roll (said once per burst)", kMaxBirthRows, p.clump);
+                }
+                continue;
+            }
+            if (!coop::trash_channel::OpenPushedCarry(p.clump)) { ++g_bornNotOpened; continue; }
+            if (Roll(p.clump, p.idx, /*born=*/true, nowMs)) {
+                ++rows;
+                if (++g_bornOpened <= 3)
+                    UE_LOGI("[TRASH-ROLL] HOST born clump %p opened -- its roll streams until it lands or rests", p.clump);
+            }
+        }
+        g_born.clear();
+    }
+
     // The local hand now, not as the last pump pass saw it: a clump the host grabbed this tick
     // streams on the hand's channel from here, and on this one no longer.
     E::MainPlayerGrabState hand{};
@@ -99,6 +151,13 @@ void Tick(coop::net::Session& s, void* localPlayer) {
             !R::IsLiveByIndex(it->clump, it->idx) ||
             it->clump == hand.grabbingActor || it->clump == hand.holdingActor) {
             ++g_ended;
+            it = g_rolling.erase(it);
+        } else if (it->born && nowMs - it->openedMs >= kBirthRowMaxMs) {
+            // A clump that jitters for 30 s never rests: its roll is closed here, and the latch closes by
+            // its own rest rule whenever it does.
+            ++g_bornTimedOut;
+            UE_LOGW("[TRASH-ROLL] HOST birth row eid=%u still moving after %d ms -- its roll is closed (a "
+                    "pathological jitter)", it->eid, kBirthRowMaxMs);
             it = g_rolling.erase(it);
         } else {
             ++it;
@@ -132,11 +191,18 @@ void OnDisconnect() {
     if (g_noted > 0 || g_reopened > 0)
         UE_LOGI("[TRASH-ROLL] session tally -- %d swept clump(s) noted, %d opened, %d resting clump(s) "
                 "pushed back into a roll, %d rolls ended", g_noted, g_opened, g_reopened, g_ended);
+    if (g_bornNoted > 0)
+        UE_LOGI("[TRASH-ROLL] session tally -- %d born clump(s) noted, %d opened, %d not opened (a carry already open, "
+                "held, or no generation), %d past the cap, %d closed at the time limit", g_bornNoted, g_bornOpened,
+                g_bornNotOpened, g_bornCapped, g_bornTimedOut);
     g_pending.clear();
     g_pushed.clear();
+    g_born.clear();
     g_rolling.clear();
     g_turn = 0;
+    g_birthCapSaid = false;
     g_noted = g_opened = g_reopened = g_ended = 0;
+    g_bornNoted = g_bornOpened = g_bornNotOpened = g_bornCapped = g_bornTimedOut = 0;
 }
 
 }  // namespace coop::trash_roll

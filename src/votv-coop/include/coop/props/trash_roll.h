@@ -1,6 +1,5 @@
-// coop/props/trash_roll.h -- HOST: the clumps a broom stroke sets rolling cross to every peer as
-// clumps, under the ids they had, and roll there as they roll here.
-//
+// coop/props/trash_roll.h -- HOST: the clumps a broom stroke sets rolling, a push moves or the game
+// births in flight cross to every peer as clumps, under the ids they had, and roll there as here.
 // The broom copies the pile's to-clump body into its own graph, so the clump is born of the broom's
 // bytecode and no verb of the pile's runs. The deferred-spawn seam reads which pile the stroke was
 // on out of the broom's frame, moves that pile's id onto the clump at its birth (the husk then dies
@@ -9,7 +8,10 @@
 // the host-originated clump stream until the carry latch closes, which the clump's own re-pile, its
 // rest or its death decide in trash_channel. A stroke's push also moves clumps lying at rest whose
 // carry had closed; their latch opens again with no convert, since they are clumps everywhere
-// already. A clump that enters a hand leaves this stream for the hand's. Game thread.
+// already. A clump that enters a hand leaves this stream for the hand's. A clump the game births
+// of no pile (a creature's graph, an event) is the third opener: clump_birth gives it its id and
+// its PropSpawn in its birth frame and notes it here, and it opens as a pushed carry, since it is
+// tracked with a generation. Game thread.
 
 #pragma once
 
@@ -23,6 +25,16 @@ void NoteSwept(void* clump);
 
 // Host, from the broom's push: `clump` was pushed by a stroke. Game thread.
 void NotePushed(void* clump);
+
+// Host, from clump_birth's drain and the census's express: `clump` was born of no pile and now has its
+// element id and its generation. Its roll opens at the next Tick as a pushed carry. At most
+// kMaxBirthRows such rolls are live at once: past it the clump keeps its id and its spawn and does not
+// roll, said once per burst. A birth row still moving after kBirthRowMaxMs is closed and said.
+// Game thread.
+void NoteBorn(void* clump);
+
+constexpr int kMaxBirthRows  = 128;
+constexpr int kBirthRowMaxMs = 30000;
 
 // Host, per gameplay tick after trash_channel::TickCarry: open the carry of each clump swept since
 // the last tick and of each resting clump pushed, and publish the pose of every clump still rolling

@@ -1,0 +1,117 @@
+// coop/props/clump_birth.cpp -- see coop/props/clump_birth.h.
+
+#include "coop/props/clump_birth.h"
+
+#include "coop/element/element.h"
+#include "coop/player/level_visit.h"
+#include "coop/props/host_spawn_watcher.h"
+#include "coop/props/prop_element_tracker.h"
+#include "coop/props/prop_snapshot.h"
+#include "coop/props/trash_channel.h"
+#include "coop/props/trash_roll.h"
+#include "ue_wrap/actors/prop.h"
+#include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/hot_path_guard.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/engine/world_identity.h"
+
+#include <cstddef>
+#include <unordered_map>
+#include <vector>
+
+namespace coop::clump_birth {
+namespace {
+
+namespace R  = ue_wrap::reflection;
+namespace PT = coop::prop_element_tracker;
+
+// The family's own bound on its queue, the watcher's own number for its prop queue. Past it a clump stays unbound, and
+// the census takes it at its next pass: degraded, never lost.
+constexpr size_t kMaxQueuedBirths = 128;
+// The watcher's drain size for its own queue.
+constexpr size_t kDrainPerTick = 8;
+
+std::vector<ue_wrap::CachedObjRef> g_queue;   // finished clump spawns, awaiting their drain
+bool g_capSaid = false;                       // the queue's refusal said for this burst
+size_t g_capRefused = 0;
+bool g_listening = false;
+
+// The verdict per UClass, so the SuperStruct walk runs once per class. Kept only while the clump base is resolved: a
+// verdict taken before it is not final.
+std::unordered_map<void*, bool> g_classVerdict;
+
+void OnWorldChange() noexcept {
+    g_queue.clear();
+    g_classVerdict.clear();
+    g_capSaid = false;
+}
+
+bool IsClumpClass(void* cls) {
+    if (!cls) return false;
+    if (const auto it = g_classVerdict.find(cls); it != g_classVerdict.end()) return it->second;
+    void* const base = ue_wrap::prop::GarbageClumpClass();
+    const bool is = base && ue_wrap::prop::WalksToBase(cls, base);
+    if (base) g_classVerdict.emplace(cls, is);
+    return is;
+}
+
+void OnBirth(void* actor) {
+    if (!actor) return;
+    // A visited map's own clump is that machine's and goes with the map (the watcher's prop filter says the same).
+    if (coop::level_visit::InVisitedMap(actor)) return;
+    // Born of a pile: its pile's id was moved onto it at the deferred spawn, and its birth is the pile's convert.
+    if (PT::GetPropElementIdForActor(actor) != coop::element::kInvalidId) return;
+    if (g_queue.size() >= kMaxQueuedBirths) {
+        ++g_capRefused;
+        if (!g_capSaid) {
+            g_capSaid = true;
+            UE_LOGW("clump_birth: %zu births queued -- clump %p stays unbound and the census expresses it at its next "
+                    "pass (said once per burst)", kMaxQueuedBirths, actor);
+        }
+        return;
+    }
+    g_queue.emplace_back().Set(actor);
+}
+
+void OnDrain(coop::net::Session* /*session*/) {
+    UE_ASSERT_GAME_THREAD("clump_birth::OnDrain");
+    if (g_queue.empty()) { g_capSaid = false; return; }
+    const size_t take = g_queue.size() < kDrainPerTick ? g_queue.size() : kDrainPerTick;
+    for (size_t i = 0; i < take; ++i) {
+        void* const actor = g_queue[i].Get();
+        if (!actor) continue;   // dead before its drain: nothing was minted and nothing is sent
+        coop::element::ElementId eid = PT::GetPropElementIdForActor(actor);
+        if (eid == coop::element::kInvalidId) {
+            PT::MarkPropElement(actor, L"", R::ClassNameOf(actor), PT::EnrollSource::kExpressSeam);
+            eid = PT::GetPropElementIdForActor(actor);
+        }
+        if (eid == coop::element::kInvalidId) continue;   // no id could be had: the census's
+        // A clump that already has a generation was expressed in this frame by the census, with its spawn. One that is
+        // bound with none (a seed walk's mark) was never expressed: ExpressIncrementalSpawn sends its spawn and its
+        // generation together.
+        if (coop::trash_channel::CtxForEid(eid) == 0) coop::prop_snapshot::ExpressIncrementalSpawn(actor);
+        coop::trash_roll::NoteBorn(actor);
+    }
+    g_queue.erase(g_queue.begin(), g_queue.begin() + static_cast<std::ptrdiff_t>(take));
+}
+
+}  // namespace
+
+void Install() {
+    coop::host_spawn_watcher::RegisterFamily(&IsClumpClass, &OnBirth, &OnDrain);
+    if (!g_listening) {
+        ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
+        g_listening = true;
+    }
+}
+
+void OnDisconnect() {
+    if (g_capRefused > 0)
+        UE_LOGI("clump_birth: session tally -- %zu birth(s) refused at the queue's cap (the census took them)",
+                g_capRefused);
+    g_capRefused = 0;
+    OnWorldChange();
+}
+
+}  // namespace coop::clump_birth
