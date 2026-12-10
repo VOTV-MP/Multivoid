@@ -23,6 +23,7 @@ set(VOTVCOOP_SOURCES
     src/loader/cppmod_entry.cpp
     src/loader/cppmod_stubs.asm
     ${VOTVCOOP_SOURCES_UE_WRAP_1}
+    src/coop/items/fishing_sync.cpp
     ${VOTVCOOP_SOURCES_UE_WRAP_2}
     src/coop/player/movement_ledger.cpp
     src/coop/player/puppet_gravgun.cpp

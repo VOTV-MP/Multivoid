@@ -289,6 +289,32 @@ inline constexpr const wchar_t* FireExtThrusterProp = L"PhysicsThruster";
 inline constexpr const wchar_t* HandUseRmbFn = L"playerHandUse_RMB";
 inline constexpr const wchar_t* HandReleaseRmbFn = L"playerHandRelease_RMB";
 inline constexpr const wchar_t* HandUsePlayerParam = L"player";
+inline constexpr const wchar_t* FishingRodClass = L"prop_fishingRod_C";
+inline constexpr const wchar_t* FishingStringClass = L"fishingRodString_C";
+inline constexpr const wchar_t* FishingRodStringProperty = L"String";
+inline constexpr const wchar_t* FishingRodLengthProperty = L"Length";
+inline constexpr const wchar_t* FishingRodPlayerProperty = L"Player";
+inline constexpr const wchar_t* FishingRodBaitProperty = L"bait";
+inline constexpr const wchar_t* FishingRodEndProperty = L"End";
+inline constexpr const wchar_t* FishingStringBuoyProperty = L"buoyComp";
+inline constexpr const wchar_t* FishingStringHookProperty = L"hookComp";
+inline constexpr const wchar_t* FishingStringBaitMeshProperty = L"baitMesh";
+inline constexpr const wchar_t* FishingStringCableProperty = L"cEndToBuoy";
+inline constexpr const wchar_t* FishingStringCatchedProperty = L"catched";
+inline constexpr const wchar_t* FishingStringBaitProperty = L"bait";
+inline constexpr const wchar_t* FishingStringRodProperty = L"rod";
+inline constexpr const wchar_t* FishingRodLmbFn = L"playerHandUse_LMB";
+inline constexpr const wchar_t* FishingRodRmbFn = L"playerHandUse_RMB";
+inline constexpr const wchar_t* FishingRodBindFn = L"bind";
+inline constexpr const wchar_t* FishingRodUpFn = L"Up";
+inline constexpr const wchar_t* FishingRodDownFn = L"Down";
+inline constexpr const wchar_t* FishingRodUpdateFn = L"upd";
+inline constexpr const wchar_t* FishingStringLengthFn = L"setLength";
+inline constexpr const wchar_t* FishingStringTickFn = L"ReceiveTick";
+inline constexpr const wchar_t* FishingStringDropsFn = L"processDrops";
+inline constexpr const wchar_t* MainPlayerMouseWheelFn = L"playerHandMouseWheel";
+inline constexpr const wchar_t* GetMainPlayerFn = L"getMainPlayer";
+inline constexpr const wchar_t* GetMainPlayerOutParam = L"AsMain Player";
 
 // AmainPlayer_C::arm(customLength, out start, out end, out rotation): the reach segment every
 // held-tool trace aims along, from the camera of player index 0.
