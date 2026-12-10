@@ -54,6 +54,7 @@ struct Counts {
     uint32_t asked = 0;     // CLIENT: a pick cancelled here and asked of the host
     uint32_t shown = 0;     // CLIENT: a host's name painted on a copy
     uint32_t held = 0;      // CLIENT: names held for copies not bound yet
+    uint32_t ownRefused = 0;  // CLIENT: a pick of a picture of its own folder, refused here (the hint said, nothing asked)
 };
 Counts Read();
 

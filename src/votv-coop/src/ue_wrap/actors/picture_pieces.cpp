@@ -172,6 +172,22 @@ bool WriteTexture(void* obj, void* texture) {
     return Call(mat, f);
 }
 
+bool ReadTexture(void* obj, void*& texture) {
+    texture = nullptr;
+    Piece piece = Piece::Poster;
+    if (!PieceOf(obj, piece)) return false;
+    void* const mat = ObjectField(obj, L"dynmat");
+    void* const cls = R::FindClass(L"MaterialInstanceDynamic");
+    void* const fn = cls ? R::FindFunction(cls, L"K2_GetTextureParameterValue") : nullptr;
+    if (!mat || !fn || !fname_utils::Resolved()) return false;
+    ParamFrame f(fn);
+    if (!f.valid() || f.ParamOffset(L"ParameterName") < 0 || f.ParamOffset(L"ReturnValue") < 0) return false;
+    f.Set<R::FName>(L"ParameterName", fname_utils::StringToFName(L"tex"));
+    if (!Call(mat, f)) return false;
+    texture = f.Get<void*>(L"ReturnValue");
+    return true;
+}
+
 bool DefaultTexture(void* obj, void*& texture) {
     texture = nullptr;
     Piece piece = Piece::Poster;

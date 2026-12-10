@@ -51,16 +51,33 @@ std::string Format(const char* fmt, va_list ap) {
     return buf;
 }
 
-void End(RV::Outcome outcome, const std::string& text) {
-    RV::Say(kTag, outcome, "%s", text.c_str());
-    if (g_session) DM::Send(*g_session, DM::Tag::kPicture, kEnded);
-    g_ended = true;
+// The verdict's tag: the drill's name and the arm's, `picture-cross`.
+std::string TagOf() {
+    switch (CurrentArm()) {
+    case Arm::Frame: return "picture-frame";
+    case Arm::Poster: return "picture-poster";
+    case Arm::Rug: return "picture-rug";
+    case Arm::Flag: return "picture-flag";
+    case Arm::Ownpick: return "picture-ownpick";
+    case Arm::Join: return "picture-join";
+    case Arm::Forged: return "picture-forged";
+    case Arm::Record: return "picture-record";
+    case Arm::Off: break;
+    }
+    return "picture";
 }
 
-const PieceKind kFrame{L"prop_picture_h_C", L"mvdrill_frame", L"mvdrill_host_frame"};
-const PieceKind kPoster{L"prop_poster_C_C", L"mvdrill_poster", L"mvdrill_host_poster"};
-const PieceKind kRug{L"prop_rug_c_C", L"mvdrill_rug", L"mvdrill_host_rug"};
-const PieceKind kFlag{L"prop_flag_C", L"mvdrill_flag", L"mvdrill_host_flag"};
+void End(RV::Outcome outcome, const std::string& text) {
+    RV::Say(TagOf().c_str(), outcome, "%s", text.c_str());
+    if (g_session) DM::Send(*g_session, DM::Tag::kPicture, kEnded);
+    g_ended = true;
+    fixture::End();   // the host's picture files go on every verdict path; a no-op where none were written
+}
+
+const PieceKind kFrame{L"prop_picture_h_C", L"mvdrill_host_frame"};
+const PieceKind kPoster{L"prop_poster_C_C", L"mvdrill_host_poster"};
+const PieceKind kRug{L"prop_rug_c_C", L"mvdrill_host_rug"};
+const PieceKind kFlag{L"prop_flag_C", L"mvdrill_host_flag"};
 
 }  // namespace
 
@@ -73,6 +90,16 @@ const PieceKind& KindOf(Arm arm) {
     }
 }
 
+ue_wrap::main_gamemode_pictures::List ListOfArm(Arm arm) {
+    using L = ue_wrap::main_gamemode_pictures::List;
+    switch (arm) {
+    case Arm::Poster: return L::Posters;
+    case Arm::Rug: return L::Rugs;
+    case Arm::Flag: return L::Flags;
+    default: return L::PicsH;
+    }
+}
+
 Arm CurrentArm() {
     static const Arm arm = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::picture_drill);
@@ -80,12 +107,18 @@ Arm CurrentArm() {
                : v == "poster" ? Arm::Poster
                : v == "rug"    ? Arm::Rug
                : v == "flag"   ? Arm::Flag
+               : v == "ownpick" ? Arm::Ownpick
                : v == "join"   ? Arm::Join
                : v == "forged" ? Arm::Forged
                : v == "record" ? Arm::Record
                                : Arm::Off;
     }();
     return arm;
+}
+
+bool IsPickArm() {
+    const Arm a = CurrentArm();
+    return a == Arm::Frame || a == Arm::Poster || a == Arm::Rug || a == Arm::Flag;
 }
 
 bool On() { return CurrentArm() != Arm::Off; }
@@ -199,6 +232,7 @@ void Tick(coop::net::Session* session) {
     if (PeerSaid(kEnded)) {
         Fact("the other peer said its verdict -- this one stops");
         g_ended = true;
+        fixture::End();
         return;
     }
     if (g_isHost) HostTick(*session);

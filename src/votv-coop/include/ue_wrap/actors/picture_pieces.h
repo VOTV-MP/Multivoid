@@ -59,6 +59,10 @@ bool Paint(void* obj, Piece piece);
 // material yet or the engine call did not run.
 bool WriteTexture(void* obj, void* texture);
 
+// The texture parameter "tex" of the piece's dynamic material as it reads now, null when none is set. False when the piece has no
+// material yet or the engine call did not run. Game thread.
+bool ReadTexture(void* obj, void*& texture);
+
 // The piece's DEFAULT texture: the value of "tex" in the PARENT of its dynamic material, as a fresh dynamic material made from
 // that parent reads it (the piece's own material holds an override once it has painted). `texture` is null when the parent's
 // default is none. False when the piece has no material or parent, or a call did not run. The default is of the piece's

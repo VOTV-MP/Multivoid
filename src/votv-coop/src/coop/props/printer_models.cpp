@@ -98,6 +98,8 @@ bool IsPlainName(const std::wstring& name) {
     return !u.empty() && u.size() <= 95;
 }
 
+std::wstring AssetFolderPath() { return AssetFolder().wstring(); }
+
 bool HasModel(const std::wstring& name) {
     if (!IsPlainName(name)) return false;
     const fs::path root = AssetFolder();

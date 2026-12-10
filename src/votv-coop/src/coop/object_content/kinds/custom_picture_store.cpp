@@ -178,6 +178,11 @@ Took Take(const Id& id, void* texture) {
 
 bool Has(const Id& id) { return Find(id) != nullptr; }
 
+void* TextureOf(const Id& id) {
+    const Held* const h = Find(id);
+    return h ? h->texture : nullptr;
+}
+
 bool NameOf(const Id& id, R::FName& out) {
     const Held* const h = Find(id);
     if (!h) return false;

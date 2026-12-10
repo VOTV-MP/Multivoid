@@ -322,6 +322,9 @@ Took Take(const Id& id, void* texture);
 
 bool Has(const Id& id);
 
+// The texture a held picture is held as, null for an id that is not held. The store owns it: the caller keeps no pointer across ticks.
+void* TextureOf(const Id& id);
+
 // The FName a held picture is listed under (`mv_<16 hex>`). False when the id is not held.
 bool NameOf(const Id& id, ue_wrap::reflection::FName& out);
 

@@ -1,18 +1,23 @@
 // coop/dev/picture_drill_client.cpp -- the client's steps of the picture drill: the director walk to its copy and the pick as the
-// picker makes it, a joiner's judgement of its bound copies, and the forged arm's ask sent by hand past the gate. Each verdict is
-// said where the host's word is applied. See coop/dev/picture_drill.h.
+// picker makes it (of a picture it holds, listed as `mv_<16 hex>`), a pick of its own file that is refused here, a joiner's judgement
+// of its bound copies, and the forged arm's ask sent by hand past the gate. Each verdict is said where the host's word is applied.
+// See coop/dev/picture_drill.h.
 
 #include "picture_drill_detail.h"
 
+#include "coop/content_policy/policy.h"
 #include "coop/dev/director/director.h"
 #include "coop/dev/drill_marker.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/object_content/kinds/custom_picture_dev.h"
+#include "coop/object_content/kinds/custom_picture_names.h"
 #include "coop/props/prop_save_data.h"
 #include "coop/player/players_registry.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"
 
+#include "ue_wrap/actors/picture_pieces.h"
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/reflection_props.h"
@@ -23,18 +28,23 @@
 
 namespace coop::dev::picture_drill::detail {
 
-namespace DM = coop::dev::drill_marker;
-namespace E  = ue_wrap::engine;
-namespace N  = coop::net;
+namespace DM  = coop::dev::drill_marker;
+namespace CP  = coop::object_content::custom_picture;
+namespace CPD = coop::object_content::custom_picture::dev;
+namespace E   = ue_wrap::engine;
+namespace N   = coop::net;
+namespace PP  = ue_wrap::picture_pieces;
 
 namespace {
 
-enum class CSt { WaitStart, WaitPiece, Walk, Pick, WaitAnswer, WaitAll, Finished };
+enum class CSt { WaitStart, WaitPiece, Walk, WaitHeld, Pick, OwnPick, WaitAnswer, WaitAll, Finished };
 CSt g_c = CSt::WaitStart;
 std::shared_ptr<coop::director::BackgroundWalk> g_walk;
 uint32_t g_eid = 0;
 uint64_t g_stepAt = 0;
+CPD::Row g_picked;   // the pick arms: the row of picture 1, which the client picks
 const wchar_t* const kForgedName = L"mvdrill_forged";
+const wchar_t* const kOwnName = L"mvdrill_own_picture";   // a picture of the client's own folder: not an `mv_` entry
 
 void Go(CSt s) {
     g_c = s;
@@ -52,7 +62,7 @@ bool MayStart() {
 }
 
 const PieceKind& Kind() {
-    return KindOf(CurrentArm() == Arm::Forged || CurrentArm() == Arm::Record ? Arm::Frame : CurrentArm());
+    return KindOf(CurrentArm() == Arm::Forged || CurrentArm() == Arm::Record || CurrentArm() == Arm::Ownpick ? Arm::Frame : CurrentArm());
 }
 
 void* Copy() { return PieceOf(g_eid); }
@@ -67,8 +77,19 @@ void StartWalk() {
     Go(CSt::Walk);
 }
 
-// The pick arms' and the forged arm's verdict, at the host's second word: its piece holds `want`, and so must this copy.
-void JudgeAnswer(const std::wstring& want, const char* pass) {
+// The row of picture `n` of the host's run in `list`: the host's name for it is mvdrill_<its process id>_<n>.png.
+bool FixtureRow(uint8_t list, int n, CPD::Row& out) {
+    const std::wstring tail = L"_" + std::to_wstring(n) + L".png";
+    for (size_t i = 0; CPD::RowAt(i, out); ++i) {
+        if (out.list != list || out.name.compare(0, 8, L"mvdrill_") != 0) continue;
+        if (out.name.size() >= tail.size() && out.name.compare(out.name.size() - tail.size(), tail.size(), tail) == 0) return true;
+    }
+    return false;
+}
+
+// The pick arms' and the forged arm's verdict, at the host's second word: its piece holds `want`, and so must this copy. With
+// `picture`, the copy must also show that picture's texture (held here).
+void JudgeAnswer(const std::wstring& want, const char* pass, const CPD::Row* picture = nullptr) {
     const uint32_t word = DataWordAt(1);
     std::wstring have;
     if (!ReadName(Copy(), have)) return Invalid("the copy left this client's world");
@@ -76,6 +97,13 @@ void JudgeAnswer(const std::wstring& want, const char* pass) {
          NameHash(want), have.c_str());
     if (HashOfWord(word) != NameHash(want)) return Fail("the host's piece does not hold '%ls'", want.c_str());
     if (have != want) return Fail("the client's copy shows '%ls', not the host's '%ls'", have.c_str(), want.c_str());
+    if (picture) {
+        void* tex = nullptr;
+        void* const held = CPD::HeldTexture(picture->id);
+        if (!PP::ReadTexture(Copy(), tex)) return Invalid("the copy's material does not read");
+        Fact("the copy's texture is %p, the picture's held texture %p", tex, held);
+        if (!held || tex != held) return Fail("the client's copy shows a texture other than the picked picture's");
+    }
     Pass(pass);
 }
 
@@ -128,6 +156,9 @@ void ClientTick(N::Session& s) {
     switch (g_c) {
     case CSt::WaitStart:
         if (!MayStart()) return;
+        // The pictures cross only for a client that fetches them: the rig sets `content.custom=all` on its client.
+        if (IsPickArm() && coop::content_policy::CurrentMode() != coop::content_policy::Mode::All)
+            return Invalid("the client's content.custom is not all (run with --client-config content.custom=all)");
         DM::Send(s, DM::Tag::kPicture, kReady);
         Fact("joined -- told the host");
         return Go(CurrentArm() == Arm::Join ? CSt::WaitAll : CSt::WaitPiece);
@@ -147,6 +178,7 @@ void ClientTick(N::Session& s) {
             Late("the host's piece was never bound here", kBoundMs);
             return;
         }
+        if (CurrentArm() == Arm::Ownpick) return Go(CSt::OwnPick);
         if (CurrentArm() != Arm::Forged && CurrentArm() != Arm::Record) return StartWalk();
         std::wstring have;
         ReadName(Copy(), have);
@@ -166,19 +198,56 @@ void ClientTick(N::Session& s) {
         return Go(CSt::WaitAnswer);
     }
     case CSt::Walk:
-        if (g_walk && g_walk->state.load() == 1) return Go(CSt::Pick);
+        if (g_walk && g_walk->state.load() == 1) return Go(CSt::WaitHeld);
         if (g_walk && g_walk->state.load() == 2) return Invalid("the walk to the copy did not arrive");
         Late("the walk to the copy did not end", kWalkBoundMs);
         return;
+    case CSt::WaitHeld: {
+        // Both of the host's pictures are held here, the gate has repainted what they landed on, and the copy shows picture 0: only
+        // then is there an `mv_` entry of picture 1 to pick, and a texture on the copy for the pick to change.
+        void* const c = Copy();
+        if (!c) return Invalid("the copy left this client's world");
+        const uint8_t list = static_cast<uint8_t>(ListOfArm(CurrentArm()));
+        CPD::Row r0;
+        if (!FixtureRow(list, 0, r0) || !FixtureRow(list, 1, g_picked) || !CPD::Held(r0.id) || !CPD::Held(g_picked.id) ||
+            CPD::RepaintsQueued() != 0) {
+            Late("the host's two pictures were never both held here", kBoundMs);
+            return;
+        }
+        void* tex = nullptr;
+        if (!PP::ReadTexture(c, tex) || tex != CPD::HeldTexture(r0.id)) {
+            Late("the copy never showed picture 0's texture", kBoundMs);
+            return;
+        }
+        return Go(CSt::Pick);
+    }
     case CSt::Pick: {
+        void* const c = Copy();
+        std::wstring before, after, mv;
+        if (!c || !ReadName(c, before)) return Invalid("the copy left this client's world");
+        if (!CPD::MvName(g_picked.id, mv)) return Invalid("picture 1 is held but listed under no mv_ name");
+        if (!CallPick(c, mv)) return Invalid("the pick did not reach the copy's apply");
+        ReadName(c, after);
+        DM::Send(s, DM::Tag::kPicture, kPicked);
+        Fact("picked '%ls' (the host's '%ls') on the copy (it showed '%ls', now '%ls') -- told the host", mv.c_str(),
+             g_picked.name.c_str(), before.c_str(), after.c_str());
+        return Go(CSt::WaitAnswer);
+    }
+    case CSt::OwnPick: {
+        // A picture of the client's own folder: refused here (the hint said), nothing asked, the copy's name as it was.
         void* const c = Copy();
         std::wstring before, after;
         if (!c || !ReadName(c, before)) return Invalid("the copy left this client's world");
-        if (!CallPick(c, Kind().pick)) return Invalid("the pick did not reach the copy's apply");
+        const CP::Counts was = CP::Read();
+        if (!CallPick(c, kOwnName)) return Invalid("the pick did not reach the copy's apply");
+        const CP::Counts now = CP::Read();
         ReadName(c, after);
-        DM::Send(s, DM::Tag::kPicture, kPicked);
-        Fact("picked '%ls' on the copy (it showed '%ls', now '%ls') -- told the host", Kind().pick, before.c_str(), after.c_str());
-        return Go(CSt::WaitAnswer);
+        Fact("picked '%ls' on the copy: asked %u -> %u, refused here %u -> %u, the copy showed '%ls', now '%ls'", kOwnName, was.asked,
+             now.asked, was.ownRefused, now.ownRefused, before.c_str(), after.c_str());
+        if (now.asked != was.asked) return Fail("a pick of the client's own picture was asked of the host");
+        if (now.ownRefused != was.ownRefused + 1) return Fail("a pick of the client's own picture was not refused here");
+        if (after != before) return Fail("a pick of the client's own picture changed the copy's name to '%ls'", after.c_str());
+        return Pass("a pick of the client's own picture was refused here, the hint said and nothing asked");
     }
     case CSt::WaitAnswer:
         if (DataCount() < 2) {
@@ -197,7 +266,8 @@ void ClientTick(N::Session& s) {
             }
             return JudgeAnswer(Kind().host, "the forged record's picture was kept out on the host and the copy shows the host's name");
         }
-        return JudgeAnswer(Kind().pick, "the client's pick was asked of the host, written there and shown on the copy");
+        return JudgeAnswer(g_picked.name, "the client's pick of picture 1 was asked of the host, written there and shown on the copy",
+                           &g_picked);
     case CSt::Finished:
         return;
     }

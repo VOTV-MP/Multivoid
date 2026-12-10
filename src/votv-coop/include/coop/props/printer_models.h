@@ -18,6 +18,10 @@ namespace coop::printer_models {
 // hash reads the model's files on the game thread, bounded by one folder.
 uint64_t ModelHash(const std::wstring& name);
 
+// The asset folder this machine's game reads its custom files from (lib_C's GetAssetFolder: the gamemode's `assetFolder`, else
+// %LOCALAPPDATA%\VotV\Assets), no trailing separator; empty when it cannot be found. Game thread.
+std::wstring AssetFolderPath();
+
 // Whether the folder <asset folder>\meshes\printer\<name> holds <name>.obj on this machine: what the game's selectMesh
 // needs to load a model. Reads no bytes; unaffected by the dev knob that fakes a hash.
 bool HasModel(const std::wstring& name);

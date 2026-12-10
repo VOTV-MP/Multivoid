@@ -176,9 +176,9 @@ back when it refuses.
 
 ### Drill
 
-`[dev] picture_drill` (`coop/dev/picture_drill`, both peers): arms `frame`, `poster`, `rug` and `flag` (the client's
-director walks to the host's piece and picks a name as the picker does; reds `picture_ask_off` on the client and
-`picture_publish_off` on the host), `join` (the host names four pieces before the client joins: the prop lane's records,
+`[dev] picture_drill` (`coop/dev/picture_drill`, both peers): arms `frame`, `poster`, `rug` and `flag` (the host writes three PNGs into its own Assets folder and paints two pieces with them; the client's
+director walks to the host's piece and picks the second picture's `mv_` entry as the picker does; reds `picture_ask_off` on the client and
+`picture_publish_off` on the host), `ownpick` (a pick of the client's own file is refused here, the hint said and nothing asked), `join` (the host names four pieces before the client joins: the prop lane's records,
 no red of this lane), `forged` (a hand-sent ask for a frame 25 m away is refused and answered; red `picture_reach_off`) and
 `record` (a client's own record with another name leaves the host's; red `picture_claim_off`). Each says
-`rig: VERDICT picture PASS|FAIL|INVALID` at the word that decides it.
+`rig: VERDICT picture-<arm> PASS|FAIL|INVALID` at the word that decides it.

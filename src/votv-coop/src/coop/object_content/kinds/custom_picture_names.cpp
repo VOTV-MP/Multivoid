@@ -263,6 +263,7 @@ sg::Verdict OnApplyPre(const sg::Call& c) {
     if (name == L"None") name.clear();
     const Pick pick = TranslatePick(c.object, name);
     if (pick != Pick::Host) {
+        if (pick == Pick::Own) ++g_counts.ownRefused;
         SayNotShared(pick);
         return sg::Verdict::Cancel;   // never applied here, never asked of the host
     }
