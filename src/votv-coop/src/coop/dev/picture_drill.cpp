@@ -59,7 +59,10 @@ std::string TagOf() {
     case Arm::Rug: return "picture-rug";
     case Arm::Flag: return "picture-flag";
     case Arm::Ownpick: return "picture-ownpick";
+    case Arm::Cross: return "picture-cross";
     case Arm::Join: return "picture-join";
+    case Arm::Deny: return "picture-deny";
+    case Arm::Policyoff: return "picture-policyoff";
     case Arm::Forged: return "picture-forged";
     case Arm::Record: return "picture-record";
     case Arm::Off: break;
@@ -108,7 +111,10 @@ Arm CurrentArm() {
                : v == "rug"    ? Arm::Rug
                : v == "flag"   ? Arm::Flag
                : v == "ownpick" ? Arm::Ownpick
+               : v == "cross"  ? Arm::Cross
                : v == "join"   ? Arm::Join
+               : v == "deny"   ? Arm::Deny
+               : v == "policyoff" ? Arm::Policyoff
                : v == "forged" ? Arm::Forged
                : v == "record" ? Arm::Record
                                : Arm::Off;
@@ -174,6 +180,25 @@ uint32_t DataWordAt(uint32_t n) {
         if ((t & kData) && n-- == 0) return t;
     }
     return 0;
+}
+
+uint32_t IdWordAt(uint32_t n) {
+    for (uint32_t k = 0; k < MarkersSince(); ++k) {
+        const uint32_t t = MarkerToken(k);
+        if ((t & 0xC0000000u) == kIdWord && n-- == 0) return t;
+    }
+    return 0;
+}
+
+// The first 30 bits of an id: enough to tell the id the host announced from another, in a word the lane carries.
+uint32_t IdBitsOf(const std::array<uint8_t, 32>& id) {
+    return ((static_cast<uint32_t>(id[0]) << 22) | (static_cast<uint32_t>(id[1]) << 14) | (static_cast<uint32_t>(id[2]) << 6) |
+            (static_cast<uint32_t>(id[3]) >> 2)) &
+           0x3FFFFFFFu;
+}
+
+bool IdMatches(uint32_t word, const std::array<uint8_t, 32>& id) {
+    return (word & 0xC0000000u) == kIdWord && (word & 0x3FFFFFFFu) == IdBitsOf(id);
 }
 
 uint64_t Now() { return ::GetTickCount64(); }

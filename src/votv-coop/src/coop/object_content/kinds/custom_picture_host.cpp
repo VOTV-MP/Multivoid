@@ -539,6 +539,12 @@ size_t Cached() { return g_cache.size(); }
 
 bool IsAnnounced(names::List list, const std::wstring& name) { return RowOf(KeyOf(list, name)) != nullptr; }
 
+bool IdOf(names::List list, const std::wstring& name, Id& out) {
+    const Announced* const a = RowOf(KeyOf(list, name));
+    if (a) out = a->row.id;
+    return a != nullptr;
+}
+
 void Clear() {
     g_cache.clear();
     g_queue.clear();

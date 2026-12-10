@@ -156,6 +156,12 @@ bool Current(uint32_t generation);
 
 size_t Count();
 
+// What the drill reads: the Wants that left this client (counted at the send), the host's denials this client took, and the denials
+// the host owes (counted where it decides to send one). Game thread.
+uint32_t WantsSent();
+uint32_t DenialsTaken();
+uint32_t DenialsOwed();
+
 // The streams refused at Admit since the last call, for the lane's refusal tally (game thread). Any thread counts.
 uint32_t TakeRefused();
 
@@ -239,6 +245,8 @@ void Note(void* piece, int kind, names::List list, const std::wstring& name, int
 void Forget(void* piece);
 size_t Indexed();
 size_t RepaintsQueued();
+// The host's name the index holds for `piece` (empty when the piece names none). False when the piece is not indexed.
+bool NameOf(void* piece, std::wstring& out);
 
 // A world change: the index, the frames, the queue and the classes' defaults go.
 void OnWorldChange();
@@ -265,6 +273,8 @@ size_t Cached();
 // Whether the host has a row for (list, name), warm or cold: a picture the host shows, or showed and still keeps. A string
 // compare on the name (without regard to case); no FName is made for a name the host does not have. Game thread.
 bool IsAnnounced(names::List list, const std::wstring& name);
+// The id the host announced (or announced and kept) for (list, name). False when it has no row of that name.
+bool IdOf(names::List list, const std::wstring& name, Id& out);
 
 // The host's picture work, each tick (a no-op on a client): the session-start sweep once the host's world has settled, the
 // finished encodes drained and announced, and the next queued picture read back (one a frame, one encode in flight).

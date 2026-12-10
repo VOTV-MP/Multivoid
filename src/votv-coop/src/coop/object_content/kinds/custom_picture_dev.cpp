@@ -41,6 +41,14 @@ void Fill(const names::Row& r, Row& out) {
 
 }  // namespace
 
+bool RowOf(uint8_t list, const std::wstring& name, Row& out) {
+    names::List l = names::List::Posters;
+    names::Row r;
+    if (!ListOf(list, l) || !names::Find(l, name, r)) return false;
+    Fill(r, out);
+    return true;
+}
+
 bool RowAt(size_t index, Row& out) {
     const std::vector<names::Row>& rows = names::Rows();
     if (index >= rows.size()) return false;
@@ -61,9 +69,26 @@ bool MvName(const Id& id, std::wstring& out) {
 
 size_t RepaintsQueued() { return gate::RepaintsQueued(); }
 
+bool Gated(void* piece, std::wstring& name) { return gate::NameOf(piece, name); }
+
+size_t Outstanding() { return want::Count(); }
+size_t Waiting() { return want::Queued(); }
+uint32_t WantsSent() { return want::WantsSent(); }
+uint32_t DenialsTaken() { return want::DenialsTaken(); }
+
 bool Announced(uint8_t list, const std::wstring& name) {
     names::List l = names::List::Posters;
     return ListOf(list, l) && host::IsAnnounced(l, name);
 }
+
+bool AnnouncedId(uint8_t list, const std::wstring& name, Id& out) {
+    names::List l = names::List::Posters;
+    custom_picture::Id id{};
+    if (!ListOf(list, l) || !host::IdOf(l, name, id)) return false;
+    out = ToDev(id);
+    return true;
+}
+
+uint32_t DenialsOwed() { return want::DenialsOwed(); }
 
 }  // namespace coop::object_content::custom_picture::dev

@@ -1,12 +1,13 @@
 // coop/dev/picture_drill_detail.h -- IMPLEMENTATION-PRIVATE (src tree, not include/): what the picture drill's files share.
 // picture_drill.cpp holds the arm, the verdict, the words, the piece reads and the tick; picture_drill_host.cpp the host's
-// states and judgements; picture_drill_client.cpp the client's walk, pick and judgements; picture_drill_fixtures.cpp the host's
-// picture files. Game thread only.
+// states and judgements; picture_drill_client.cpp the client's walk, pick and judgements; picture_drill_shown.cpp the client's
+// reading of what its copies show; picture_drill_fixtures.cpp the host's picture files. Game thread only.
 
 #pragma once
 
 #include "ue_wrap/actors/main_gamemode_pictures.h"
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -15,17 +16,22 @@ namespace coop::net { class Session; }
 
 namespace coop::dev::picture_drill::detail {
 
-enum class Arm : uint8_t { Off, Frame, Poster, Rug, Flag, Ownpick, Join, Forged, Record };
+enum class Arm : uint8_t { Off, Frame, Poster, Rug, Flag, Ownpick, Cross, Join, Deny, Policyoff, Forged, Record };
 
 // The words of the DevDrillMarker lane (tag kPicture). Control words are below kControlMax; a data word has the high bit set
-// and carries a piece: its host element id (16 bits) and a 15-bit hash of the name its host holds (0 for none).
+// and carries a piece: its host element id (16 bits) and a 15-bit hash of the name its host holds (0 for none). An id word has
+// bit 30 set (and bit 31 clear) and carries the first 30 bits of the id of the picture the host announced for the piece before it.
 inline constexpr uint32_t kEnded = 1;    // either peer: it said its verdict, the other stops
 inline constexpr uint32_t kReady = 2;    // client to host: this client's join is over, go on
 inline constexpr uint32_t kPicked = 3;   // client to host: the pick ran on the copy (its ask, if any, went before this)
 inline constexpr uint32_t kForged = 4;   // client to host: the forged ask, or the forged record, is sent
-inline constexpr uint32_t kAllSent = 5;  // host to client: the join arm's pieces are all named
+inline constexpr uint32_t kAllSent = 5;  // host to client: the pieces are all named
+inline constexpr uint32_t kRowSeen = 6;  // client to host (deny): picture 0's row is in the table and its Want is parked
+inline constexpr uint32_t kRetired = 7;  // host to client (deny): picture 1 is shown, picture 0 is no longer kept
+inline constexpr uint32_t kServed = 8;   // host to client (deny): the host decided its answer to picture 0's Want
 inline constexpr uint32_t kControlMax = 16;
 inline constexpr uint32_t kData = 0x80000000u;
+inline constexpr uint32_t kIdWord = 0x40000000u;
 
 inline constexpr float kSpawnAheadCm = 250.f;
 inline constexpr float kForgedAwayCm = 2500.f;  // the forged arm's frame, behind the host's player
@@ -34,13 +40,12 @@ inline constexpr int kWalkDeadlineS = 120;
 inline constexpr uint64_t kBoundMs = 60000;     // every wait that ends on no event says INVALID after this
 inline constexpr uint64_t kWalkBoundMs = static_cast<uint64_t>(kWalkDeadlineS) * 1000 + 30000;
 
-// One piece kind of the drill: the class spawned and the name the host picks in the join and forged arms.
+// One piece kind of the drill: the class spawned and the name the host picks in the forged and record arms.
 struct PieceKind {
     const wchar_t* cls;
     const wchar_t* host;
 };
 const PieceKind& KindOf(Arm arm);
-inline constexpr Arm kJoinPieces[] = {Arm::Frame, Arm::Poster, Arm::Rug, Arm::Flag};
 
 // The list a pick arm's pieces read (a frame spawned with dim 0 reads the H list).
 ue_wrap::main_gamemode_pictures::List ListOfArm(Arm arm);
@@ -65,6 +70,10 @@ bool PeerSaid(uint32_t word);
 // The `n`th data word (0-based) the other peer sent in this life, or 0 before it came.
 uint32_t DataWordAt(uint32_t n);
 uint32_t DataCount();
+// The `n`th id word the other peer sent in this life, or 0 before it came; the id bits of a picture; whether a word carries them.
+uint32_t IdWordAt(uint32_t n);
+uint32_t IdBitsOf(const std::array<uint8_t, 32>& id);
+bool IdMatches(uint32_t word, const std::array<uint8_t, 32>& id);
 
 uint32_t NameHash(const std::wstring& name);
 uint32_t PieceWord(uint32_t eid, const std::wstring& name);
@@ -83,6 +92,18 @@ void HostTick(coop::net::Session& s);
 void HostOnDisconnect();
 void ClientTick(coop::net::Session& s);
 void ClientOnDisconnect();
+
+// ---- the client's reading of what its copies show (picture_drill_shown.cpp) ----
+
+// Whether a copy shows the texture the store holds for a row: Wait until the picture is held and the gate's repaint of it has run,
+// then Yes, or No with `why` said.
+enum class Shows : uint8_t { Wait, Yes, No };
+// The list the copy's kind reads (a frame's by its own size). False when it does not read.
+bool ListOfCopy(void* copy, uint8_t& list);
+// `id` is the host's id for the name the copy holds, as this client's table has it.
+Shows ShowsHeld(void* copy, const std::array<uint8_t, 32>& id, char (&why)[160]);
+// The cross and join arms' verdict over the `count` pieces the host named, decided where a picture lands: each tick until it says.
+void JudgePieces(uint32_t count);
 
 // ---- the host's picture files (picture_drill_fixtures.cpp) ----
 namespace fixture {

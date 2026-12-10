@@ -1,7 +1,8 @@
 // coop/dev/picture_drill_client.cpp -- the client's steps of the picture drill: the director walk to its copy and the pick as the
-// picker makes it (of a picture it holds, listed as `mv_<16 hex>`), a pick of its own file that is refused here, a joiner's judgement
-// of its bound copies, and the forged arm's ask sent by hand past the gate. Each verdict is said where the host's word is applied.
-// See coop/dev/picture_drill.h.
+// picker makes it (of a picture it holds, listed as `mv_<16 hex>`), a pick of its own file that is refused here, the cross and join
+// arms' judgement of its copies (picture_drill_shown.cpp), the deny arm's answer to the content prompt and the policy-off arm's
+// check that nothing was asked, and the forged arm's ask sent by hand past the gate. Each verdict is said where the host's word is
+// applied. See coop/dev/picture_drill.h.
 
 #include "picture_drill_detail.h"
 
@@ -31,18 +32,19 @@ namespace coop::dev::picture_drill::detail {
 namespace DM  = coop::dev::drill_marker;
 namespace CP  = coop::object_content::custom_picture;
 namespace CPD = coop::object_content::custom_picture::dev;
+namespace CPO = coop::content_policy;
 namespace E   = ue_wrap::engine;
 namespace N   = coop::net;
 namespace PP  = ue_wrap::picture_pieces;
 
 namespace {
 
-enum class CSt { WaitStart, WaitPiece, Walk, WaitHeld, Pick, OwnPick, WaitAnswer, WaitAll, Finished };
+enum class CSt { WaitStart, WaitPiece, Walk, WaitHeld, Pick, OwnPick, WaitAnswer, WaitAll, Judge, DenyRow, DenyRetired, DenyJudge, OffJudge, Finished };
 CSt g_c = CSt::WaitStart;
 std::shared_ptr<coop::director::BackgroundWalk> g_walk;
 uint32_t g_eid = 0;
 uint64_t g_stepAt = 0;
-CPD::Row g_picked;   // the pick arms: the row of picture 1, which the client picks
+CPD::Row g_picked;   // the pick arms and the deny arm: the row of picture 1
 const wchar_t* const kForgedName = L"mvdrill_forged";
 const wchar_t* const kOwnName = L"mvdrill_own_picture";   // a picture of the client's own folder: not an `mv_` entry
 
@@ -107,27 +109,6 @@ void JudgeAnswer(const std::wstring& want, const char* pass, const CPD::Row* pic
     Pass(pass);
 }
 
-// The join arm's verdict, once every piece the host named is bound here: each copy shows the host's name.
-void JudgeJoin() {
-    const uint32_t n = DataCount();
-    for (uint32_t i = 0; i < n; ++i)
-        if (!PieceOf(EidOfWord(DataWordAt(i)))) {
-            Late("a named piece's copy was never bound here", kBoundMs);
-            return;
-        }
-    for (uint32_t i = 0; i < n; ++i) {
-        const uint32_t word = DataWordAt(i);
-        std::wstring have;
-        ReadName(PieceOf(EidOfWord(word)), have);
-        Fact("eid %u: the host's name hashes %u; this copy shows '%ls' (%u)", EidOfWord(word), HashOfWord(word), have.c_str(),
-             NameHash(have));
-        if (HashOfWord(word) == 0) return Invalid("the host's piece eid %u holds no name", EidOfWord(word));
-        if (NameHash(have) != HashOfWord(word))
-            return Fail("the joiner's copy of eid %u shows '%ls', not the host's name", EidOfWord(word), have.c_str());
-    }
-    Pass("every frame, poster, rug and flag the host named shows its name on the joiner");
-}
-
 // The record arm: this copy's name written by hand and its record sent to the host as the client's own, which the host's
 // claim of the field must keep out.
 bool SendForgedRecord(N::Session& s) {
@@ -149,6 +130,15 @@ bool SendForged(N::Session& s) {
     return s.SendReliable(N::ReliableKind::PictureAsk, &p, sizeof(p));
 }
 
+// What each arm needs of this client's content.custom (the rig sets it with --client-config), said INVALID when it is another.
+const char* PolicyWanted(CPO::Mode mode) {
+    const Arm a = CurrentArm();
+    if ((IsPickArm() || a == Arm::Cross || a == Arm::Join) && mode != CPO::Mode::All) return "all";
+    if (a == Arm::Deny && mode != CPO::Mode::Ask) return "ask";
+    if (a == Arm::Policyoff && mode != CPO::Mode::Off) return "off";
+    return nullptr;
+}
+
 }  // namespace
 
 void ClientTick(N::Session& s) {
@@ -156,18 +146,19 @@ void ClientTick(N::Session& s) {
     switch (g_c) {
     case CSt::WaitStart:
         if (!MayStart()) return;
-        // The pictures cross only for a client that fetches them: the rig sets `content.custom=all` on its client.
-        if (IsPickArm() && coop::content_policy::CurrentMode() != coop::content_policy::Mode::All)
-            return Invalid("the client's content.custom is not all (run with --client-config content.custom=all)");
+        if (const char* const want = PolicyWanted(CPO::CurrentMode()))
+            return Invalid("the client's content.custom is not %s (run with --client-config content.custom=%s)", want, want);
         DM::Send(s, DM::Tag::kPicture, kReady);
         Fact("joined -- told the host");
-        return Go(CurrentArm() == Arm::Join ? CSt::WaitAll : CSt::WaitPiece);
+        return Go(CurrentArm() == Arm::Join || CurrentArm() == Arm::Cross ? CSt::WaitAll : CSt::WaitPiece);
     case CSt::WaitAll:
         if (!PeerSaid(kAllSent)) {
             Late("the host never named its pieces", kBoundMs);
             return;
         }
-        return JudgeJoin();
+        return Go(CSt::Judge);
+    case CSt::Judge:
+        return JudgePieces(DataCount());   // every piece, each tick, until a verdict: it is decided where a picture lands
     case CSt::WaitPiece: {
         if (DataCount() < 1) {
             Late("the host never named its piece", kBoundMs);
@@ -179,6 +170,8 @@ void ClientTick(N::Session& s) {
             return;
         }
         if (CurrentArm() == Arm::Ownpick) return Go(CSt::OwnPick);
+        if (CurrentArm() == Arm::Deny) return Go(CSt::DenyRow);
+        if (CurrentArm() == Arm::Policyoff) return Go(CSt::OffJudge);
         if (CurrentArm() != Arm::Forged && CurrentArm() != Arm::Record) return StartWalk();
         std::wstring have;
         ReadName(Copy(), have);
@@ -248,6 +241,68 @@ void ClientTick(N::Session& s) {
         if (now.ownRefused != was.ownRefused + 1) return Fail("a pick of the client's own picture was not refused here");
         if (after != before) return Fail("a pick of the client's own picture changed the copy's name to '%ls'", after.c_str());
         return Pass("a pick of the client's own picture was refused here, the hint said and nothing asked");
+    }
+    case CSt::DenyRow: {
+        // The policy is ask and the prompt stays unanswered: picture 0's row is in the table and its Want waits, unsent.
+        CPD::Row r0;
+        if (!FixtureRow(static_cast<uint8_t>(ListOfArm(CurrentArm())), 0, r0) || CPD::Waiting() < 1) {
+            Late("picture 0's row never reached this client", kBoundMs);
+            return;
+        }
+        if (CPD::WantsSent() != 0 || CPD::Outstanding() != 0) return Invalid("a Want left before the prompt was answered");
+        DM::Send(s, DM::Tag::kPicture, kRowSeen);
+        Fact("picture 0's row is here and its Want is parked (%zu waiting) -- told the host", CPD::Waiting());
+        return Go(CSt::DenyRetired);
+    }
+    case CSt::DenyRetired: {
+        // The host shows picture 1 now and no longer keeps picture 0: the prompt is answered, so both Wants go out.
+        const uint8_t list = static_cast<uint8_t>(ListOfArm(CurrentArm()));
+        if (!PeerSaid(kRetired) || !FixtureRow(list, 1, g_picked)) {
+            Late("the host never retired picture 0, or picture 1's row never came", kBoundMs);
+            return;
+        }
+        const CPO::server_memory::Answer choices[CPO::kKindCount] = {CPO::server_memory::Answer::Yes};
+        if (!CPO::ApplyAnswer(CPO::HostKey(), "picture drill", choices, false)) return Invalid("the answer was not taken (no host key)");
+        Fact("answered all at the prompt: %zu Want(s) waiting", CPD::Waiting());
+        return Go(CSt::DenyJudge);
+    }
+    case CSt::DenyJudge: {
+        // After the host decided its denial of picture 0's Want (its word comes behind the denial on the one ordered stream) and
+        // picture 1 landed and was painted: every ask has ended.
+        const uint8_t list = static_cast<uint8_t>(ListOfArm(CurrentArm()));
+        void* const c = Copy();
+        if (!c) return Invalid("the copy left this client's world");
+        if (!PeerSaid(kServed) || !FixtureRow(list, 1, g_picked) || !CPD::Held(g_picked.id) || CPD::RepaintsQueued() != 0) {
+            Late("picture 1 never landed here, or the host never answered picture 0's Want", kBoundMs);
+            return;
+        }
+        const size_t out = CPD::Outstanding(), waiting = CPD::Waiting();
+        const uint32_t denied = CPD::DenialsTaken();
+        Fact("picture 1 landed: %zu ask(s) outstanding, %zu waiting, %u denial(s) taken, %u Want(s) sent", out, waiting, denied, CPD::WantsSent());
+        if (out != 0 || waiting != 0) return Fail("an ask is still outstanding after picture 1 landed (%zu out, %zu waiting)", out, waiting);
+        void* tex = nullptr;
+        if (!PP::ReadTexture(c, tex)) return Invalid("the copy's material does not read");
+        if (!tex || tex != CPD::HeldTexture(g_picked.id)) return Fail("the copy does not show picture 1's texture");
+        return Pass(denied ? "the host's denial of picture 0's Want ended its ask, every ask has ended and the piece shows picture 1"
+                           : "picture 0 was never asked for, every ask has ended and the piece shows picture 1");
+    }
+    case CSt::OffJudge: {
+        // The policy is off: the host's row arrives and the copy's paint passes the gate under the host's name; nothing is asked and
+        // the copy shows the base material (its texture parameter null).
+        void* const c = Copy();
+        CPD::Row r0;
+        std::wstring gated;
+        if (!c || !FixtureRow(static_cast<uint8_t>(ListOfArm(CurrentArm())), 0, r0) || !CPD::Gated(c, gated) || gated != r0.name) {
+            Late("the host's row, or the copy's paint under the host's name, never came", kBoundMs);
+            return;
+        }
+        void* tex = nullptr;
+        if (!PP::ReadTexture(c, tex)) return Invalid("the copy's material does not read");
+        Fact("the row is here (%zu waiting), the paint passed the gate: %u Want(s) sent, the copy's texture is %p", CPD::Waiting(),
+             CPD::WantsSent(), tex);
+        if (CPD::WantsSent() != 0) return Fail("a Want left the client under content.custom=off");
+        if (tex != nullptr) return Fail("the copy shows a texture under content.custom=off (%p), not the base material", tex);
+        return Pass("no Want was sent and the copy shows the base material (its texture parameter is null)");
     }
     case CSt::WaitAnswer:
         if (DataCount() < 2) {

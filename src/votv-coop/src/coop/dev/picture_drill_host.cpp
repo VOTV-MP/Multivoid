@@ -18,6 +18,7 @@
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/engine/engine.h"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -28,19 +29,32 @@ namespace CP  = coop::object_content::custom_picture;
 namespace CPD = coop::object_content::custom_picture::dev;
 namespace CR  = ue_wrap::class_resolve;
 namespace E   = ue_wrap::engine;
+namespace MGP = ue_wrap::main_gamemode_pictures;
 namespace R   = ue_wrap::reflection;
 
 namespace {
 
-enum class HSt { Begin, FixtureWatch, FixtureImport, WaitReady, Spawned, Painted, JoinWait, WaitPick, WaitServe, WaitForge, WaitForgeServe, WaitRecord, Finished };
+enum class HSt {
+    Begin, FixtureWatch, FixtureImport, WaitReady, Spawned, Painted, JoinWait, WaitPick, WaitServe, WaitForge, WaitForgeServe,
+    WaitRecord, DenyRow, DenyRepainted, DenyGone, DenyServed, Finished
+};
 HSt g_h = HSt::Begin;
 uint64_t g_stepAt = 0;
 CP::Counts g_base;
 uint32_t g_republishBase = 0;  // the record arm: the host's re-publishes of a kept record before the forged one
-uint32_t g_importBase = 0;     // the fixtures' import: the POSTs before the call
+uint32_t g_importBase = 0;     // an import: the POSTs before the call
+uint32_t g_owedBase = 0;       // the deny arm: the denials the host owed before the client's answer
+
+// One piece the arm spawns: its kind, a frame's size (0..3, else -1) and the list its kind reads.
+struct Spec {
+    Arm kind;
+    int dim;
+    MGP::List list;
+};
 
 struct Piece {
     Arm arm = Arm::Off;
+    MGP::List list = MGP::List::PicsH;
     ue_wrap::CachedObjRef ref;
     uint32_t eid = 0;
 };
@@ -57,18 +71,40 @@ bool Late(const char* why, uint64_t boundMs) {
     return true;
 }
 
-uint8_t ListByte() { return static_cast<uint8_t>(ListOfArm(CurrentArm())); }
+std::vector<Spec> SpecsOf(Arm cur) {
+    using L = MGP::List;
+    switch (cur) {
+    case Arm::Cross:
+        return {{Arm::Frame, 0, L::PicsH}, {Arm::Frame, 1, L::PicsS}, {Arm::Frame, 2, L::PicsV}, {Arm::Frame, 3, L::PicsT},
+                {Arm::Poster, -1, L::Posters}, {Arm::Rug, -1, L::Rugs}, {Arm::Flag, -1, L::Flags}};
+    case Arm::Join: return {{Arm::Frame, 0, L::PicsH}, {Arm::Poster, -1, L::Posters}, {Arm::Rug, -1, L::Rugs}};
+    case Arm::Frame: return {{cur, 0, L::PicsH}, {cur, 0, L::PicsH}};
+    case Arm::Poster: return {{cur, -1, L::Posters}, {cur, -1, L::Posters}};
+    case Arm::Rug: return {{cur, -1, L::Rugs}, {cur, -1, L::Rugs}};
+    case Arm::Flag: return {{cur, -1, L::Flags}, {cur, -1, L::Flags}};
+    default: return {{Arm::Frame, 0, L::PicsH}};   // ownpick, deny, policyoff, forged, record: one frame
+    }
+}
 
-// A custom piece: its `custom` flag set before its begin play, where it has one.
-void SetCustom(void*, void* actor) {
+// The arms whose pieces the host paints with its own pictures.
+bool PaintsFixtures(Arm cur) { return cur != Arm::Off && cur != Arm::Ownpick && cur != Arm::Forged && cur != Arm::Record; }
+
+// The picture a piece is painted with: a pick arm's two pieces take picture 0 and 1, every other arm's take picture 0.
+int PictureOf(size_t piece) { return IsPickArm() ? static_cast<int>(piece) : 0; }
+
+// A custom piece: its `custom` flag set before its begin play, where it has one, and a frame's size.
+void PreBegin(void* ctx, void* actor) {
     int32_t off = -1;
     uint8_t mask = 0;
     if (R::FindBoolProperty(R::ClassOf(actor), L"custom", off, mask) && off >= 0) *(static_cast<uint8_t*>(actor) + off) |= mask;
+    const int dim = ctx ? *static_cast<const int*>(ctx) : -1;
+    const int32_t dimOff = dim >= 0 ? R::FindPropertyOffset(R::ClassOf(actor), L"dim") : -1;
+    if (dimOff >= 0) *reinterpret_cast<int32_t*>(static_cast<uint8_t*>(actor) + dimOff) = dim;
 }
 
-void* Spawn(const PieceKind& k, const ue_wrap::FVector& at) {
+void* Spawn(const PieceKind& k, const ue_wrap::FVector& at, int dim) {
     const CR::Resolved rc = CR::ResolveClass(k.cls, CR::AnyFamily(), CR::Load::Immediate);
-    return rc.cls ? E::SpawnActor(rc.cls, at, false, &SetCustom, nullptr) : nullptr;
+    return rc.cls ? E::SpawnActor(rc.cls, at, false, &PreBegin, &dim) : nullptr;
 }
 
 // The pieces of the arm, `dist` cm along the host player's facing, side by side.
@@ -77,23 +113,19 @@ bool SpawnPieces(float dist) {
     ue_wrap::FVector at{};
     if (!me || !E::TryGetActorLocation(me, at)) return false;
     const ue_wrap::FVector fwd = E::GetActorForwardVector(me);
-    std::vector<Arm> arms;
-    const Arm cur = CurrentArm();
-    if (cur == Arm::Join) arms.assign(std::begin(kJoinPieces), std::end(kJoinPieces));
-    else if (IsPickArm()) arms = {cur, cur};
-    else arms.push_back(cur == Arm::Forged || cur == Arm::Record || cur == Arm::Ownpick ? Arm::Frame : cur);
-    float side = -60.f * static_cast<float>(arms.size() - 1);
-    for (const Arm a : arms) {
-        const ue_wrap::FVector to{at.X + fwd.X * dist - fwd.Y * side, at.Y + fwd.Y * dist + fwd.X * side,
-                                  at.Z};
+    const std::vector<Spec> specs = SpecsOf(CurrentArm());
+    float side = -60.f * static_cast<float>(specs.size() - 1);
+    for (const Spec& spec : specs) {
+        const ue_wrap::FVector to{at.X + fwd.X * dist - fwd.Y * side, at.Y + fwd.Y * dist + fwd.X * side, at.Z};
         side += 120.f;
-        void* const p = Spawn(KindOf(a), to);
+        void* const p = Spawn(KindOf(spec.kind), to, spec.dim);
         if (!p) return false;
         Piece pc;
-        pc.arm = a;
+        pc.arm = spec.kind;
+        pc.list = spec.list;
         pc.ref.Set(p);
         g_pieces.push_back(std::move(pc));
-        Fact("spawned %ls at (%.0f, %.0f, %.0f)", KindOf(a).cls, to.X, to.Y, to.Z);
+        Fact("spawned %ls at (%.0f, %.0f, %.0f), list %u", KindOf(spec.kind).cls, to.X, to.Y, to.Z, static_cast<unsigned>(spec.list));
     }
     return true;
 }
@@ -120,37 +152,64 @@ void SendWords(coop::net::Session& s, size_t count) {
     }
 }
 
+// Each piece's word and, after it, the id of the picture the host announced for what it shows (the first bits of it).
+void SendBatch(coop::net::Session& s) {
+    for (const Piece& p : g_pieces) {
+        std::wstring name;
+        ReadName(p.ref.Get(), name);
+        DM::Send(s, DM::Tag::kPicture, PieceWord(p.eid, name));
+        CPD::Id id{};
+        const bool known = CPD::AnnouncedId(static_cast<uint8_t>(p.list), name, id);
+        DM::Send(s, DM::Tag::kPicture, kIdWord | (known ? IdBitsOf(id) : 0u));
+        Fact("%ls eid %u list %u holds '%ls' (announced: %s) -- told the client", KindOf(p.arm).cls, p.eid, static_cast<unsigned>(p.list),
+             name.c_str(), known ? "yes" : "no");
+    }
+    DM::Send(s, DM::Tag::kPicture, kAllSent);
+}
+
+bool AllAnnounced() {
+    for (size_t i = 0; i < g_pieces.size(); ++i)
+        if (!CPD::Announced(static_cast<uint8_t>(g_pieces[i].list), fixture::Name(PictureOf(i)))) return false;
+    return true;
+}
+
 }  // namespace
 
 void HostTick(coop::net::Session& s) {
     switch (g_h) {
-    case HSt::Begin:
-        if (!IsPickArm()) return Go(HSt::WaitReady);
+    case HSt::Begin: {
+        if (!PaintsFixtures(CurrentArm())) return Go(HSt::WaitReady);
         // The host's world is up and settled before its gamemode is asked to import.
         if (!coop::players::Registry::Get().Local() || !coop::host_world_settle::Settled()) return;
         fixture::ArmWatch();
         return Go(HSt::FixtureWatch);
-    case HSt::FixtureWatch:
+    }
+    case HSt::FixtureWatch: {
         if (!fixture::WatchReady()) {
             Late("the watch on importAssets never settled", kBoundMs);
             return;
         }
-        if (!fixture::Write({ListOfArm(CurrentArm())})) return Invalid("the picture files could not be written");
+        std::vector<MGP::List> lists;
+        for (const Spec& spec : SpecsOf(CurrentArm()))
+            if (std::find(lists.begin(), lists.end(), spec.list) == lists.end()) lists.push_back(spec.list);
+        if (!fixture::Write(lists)) return Invalid("the picture files could not be written");
         g_importBase = fixture::Posts();
         if (!fixture::Import()) return Invalid("the game's importAssets did not run");
         return Go(HSt::FixtureImport);
+    }
     case HSt::FixtureImport:
         // The call is synchronous: the POST is in the count by this tick.
         if (fixture::Posts() == g_importBase) {
             Late("importAssets never posted", kBoundMs);
             return;
         }
-        for (int n = 0; n < fixture::kPerList; ++n)
-            if (!fixture::Listed(ListOfArm(CurrentArm()), n)) return Invalid("the game's list does not hold picture %d after the import", n);
-        Fact("the game imported the drill's %d pictures into list %u", fixture::kPerList, static_cast<unsigned>(ListByte()));
+        for (const Spec& spec : SpecsOf(CurrentArm()))
+            for (int n = 0; n < fixture::kPerList; ++n)
+                if (!fixture::Listed(spec.list, n)) return Invalid("the game's list %u does not hold picture %d after the import", static_cast<unsigned>(spec.list), n);
+        Fact("the game imported the drill's pictures");
         return Go(HSt::WaitReady);
     case HSt::WaitReady:
-        // The join arm's pieces stand and are named before the client joins; the others wait for its join to end.
+        // The join arm's pieces stand and are painted before the client joins; the others wait for its join to end.
         if (CurrentArm() == Arm::Join ? coop::players::Registry::Get().Local() == nullptr : !PeerSaid(kReady)) return;
         if (!SpawnPieces(CurrentArm() == Arm::Forged ? -kForgedAwayCm : kSpawnAheadCm)) return Invalid("the pieces did not spawn");
         Go(HSt::Spawned);
@@ -160,37 +219,43 @@ void HostTick(coop::net::Session& s) {
             Late("a spawned piece took no element id", kBoundMs);
             return;
         }
-        if (IsPickArm()) {
+        if (PaintsFixtures(CurrentArm())) {
             for (size_t i = 0; i < g_pieces.size(); ++i)
-                if (!CallPick(g_pieces[i].ref.Get(), fixture::Name(static_cast<int>(i)))) return Invalid("the host's own pick did not run");
+                if (!CallPick(g_pieces[i].ref.Get(), fixture::Name(PictureOf(i)))) return Invalid("the host's own pick did not run");
             return Go(HSt::Painted);
         }
         if (CurrentArm() == Arm::Ownpick) {
             SendWords(s, 1);
             return Go(HSt::Finished);
         }
-        if (CurrentArm() == Arm::Join || CurrentArm() == Arm::Forged || CurrentArm() == Arm::Record)
-            for (const Piece& p : g_pieces)
-                if (!CallPick(p.ref.Get(), KindOf(p.arm).host)) return Invalid("the host's own pick did not run");
-        if (CurrentArm() == Arm::Join) return Go(HSt::JoinWait);
+        for (const Piece& p : g_pieces)   // forged, record: the host names its frame
+            if (!CallPick(p.ref.Get(), KindOf(p.arm).host)) return Invalid("the host's own pick did not run");
         SendWords(s, g_pieces.size());
         g_base = CP::Read();
         g_republishBase = coop::prop_save_data::dev::RepublishedOwn();
-        return Go(CurrentArm() == Arm::Forged ? HSt::WaitForge : CurrentArm() == Arm::Record ? HSt::WaitRecord : HSt::WaitPick);
+        return Go(CurrentArm() == Arm::Forged ? HSt::WaitForge : HSt::WaitRecord);
     case HSt::Painted:
-        // Both pictures are encoded and announced: the client's table can hold them before it is told which piece to pick on.
-        for (size_t i = 0; i < g_pieces.size(); ++i)
-            if (!CPD::Announced(ListByte(), fixture::Name(static_cast<int>(i)))) {
-                Late("a picture the host painted was never announced", kBoundMs);
-                return;
-            }
-        SendWords(s, 1);
-        g_base = CP::Read();
-        return Go(HSt::WaitPick);
+        // Every picture is encoded and announced: the client's table can hold it before it is told what to judge.
+        if (!AllAnnounced()) {
+            Late("a picture the host painted was never announced", kBoundMs);
+            return;
+        }
+        switch (CurrentArm()) {
+        case Arm::Cross: SendBatch(s); return Go(HSt::Finished);
+        case Arm::Join:
+            // The pieces stand painted and announced: the rig launches the joiner on this line.
+            Fact("join: every piece is painted and announced -- the joiner may come");
+            return Go(HSt::JoinWait);
+        case Arm::Deny: SendWords(s, 1); return Go(HSt::DenyRow);
+        case Arm::Policyoff: SendWords(s, 1); return Go(HSt::Finished);
+        default:
+            SendWords(s, 1);
+            g_base = CP::Read();
+            return Go(HSt::WaitPick);
+        }
     case HSt::JoinWait:
-        if (!PeerSaid(kReady)) return;  // the joiner's snapshot is applied by its ready word: no bound, the join is the rig's
-        SendWords(s, g_pieces.size());
-        DM::Send(s, DM::Tag::kPicture, kAllSent);
+        if (!PeerSaid(kReady)) return;  // the joiner's world is ready: its table and its copies' names come after
+        SendBatch(s);
         return Go(HSt::Finished);
     case HSt::WaitPick:
         if (!PeerSaid(kPicked)) {
@@ -213,6 +278,45 @@ void HostTick(coop::net::Session& s) {
         SendWords(s, 1);
         return Go(HSt::Finished);
     }
+    case HSt::DenyRow:
+        // The client holds picture 0's row and has parked its Want (the policy is still ask): the host shows picture 1 instead.
+        if (!PeerSaid(kRowSeen)) {
+            Late("the client never parked picture 0's row", kBoundMs);
+            return;
+        }
+        if (!CallPick(g_pieces[0].ref.Get(), fixture::Name(1))) return Invalid("the host's repaint with picture 1 did not run");
+        return Go(HSt::DenyRepainted);
+    case HSt::DenyRepainted:
+        if (!CPD::Announced(static_cast<uint8_t>(g_pieces[0].list), fixture::Name(1))) {
+            Late("picture 1 was never announced", kBoundMs);
+            return;
+        }
+        // Picture 0's key retired when the piece let it go; its row stays, cold, until the host's own refresh drops it.
+        g_importBase = fixture::Posts();
+        if (!fixture::Import()) return Invalid("the host's refresh (importAssets) did not run");
+        return Go(HSt::DenyGone);
+    case HSt::DenyGone:
+        if (fixture::Posts() == g_importBase) {
+            Late("the host's refresh never posted", kBoundMs);
+            return;
+        }
+        if (CPD::Announced(static_cast<uint8_t>(g_pieces[0].list), fixture::Name(0))) {
+            Late("the host still keeps picture 0 after its refresh", kBoundMs);
+            return;
+        }
+        g_owedBase = CPD::DenialsOwed();
+        DM::Send(s, DM::Tag::kPicture, kRetired);
+        Fact("picture 0 is no longer kept: the client may answer");
+        return Go(HSt::DenyServed);
+    case HSt::DenyServed:
+        // The client's Want for picture 0 reached the host and was decided (denied, or its denial withheld by the red).
+        if (CPD::DenialsOwed() == g_owedBase) {
+            Late("the client never asked for picture 0 after its answer", kBoundMs);
+            return;
+        }
+        Fact("the host decided %u denial(s) of picture 0's Want", CPD::DenialsOwed() - g_owedBase);
+        DM::Send(s, DM::Tag::kPicture, kServed);
+        return Go(HSt::Finished);
     case HSt::WaitForge:
         if (!PeerSaid(kForged)) {
             Late("the client's forged word never came", kBoundMs);

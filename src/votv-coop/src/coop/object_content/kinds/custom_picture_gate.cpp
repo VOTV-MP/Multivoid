@@ -299,6 +299,13 @@ void RepaintAll() {
 
 size_t RepaintsQueued() { return g_repaint.size(); }
 
+bool NameOf(void* piece, std::wstring& out) {
+    const auto it = g_index.find(piece);
+    if (it == g_index.end()) return false;
+    out = it->second.name;
+    return true;
+}
+
 void Tick() {
     EnsureInstalled();
     SettleWatches();

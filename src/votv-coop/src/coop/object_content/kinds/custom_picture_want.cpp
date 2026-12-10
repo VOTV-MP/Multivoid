@@ -14,6 +14,8 @@
 
 #include "custom_picture_detail.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"   // the picture drill's red
 #include "coop/content_policy/policy.h"
 #include "coop/content_policy/transfer_hud.h"
 #include "coop/net/session.h"
@@ -55,6 +57,8 @@ struct Queued_ {
     uint32_t bytes = 0;
 };
 std::deque<Queued_> g_queue;   // game thread
+uint32_t g_wantsSent = 0;      // game thread: the Wants that left this client
+uint32_t g_denialsTaken = 0;   // game thread: the host's denials that ended an ask
 
 // The transfer line follows the counts: a refusal is never shown as a download, a failed id is counted failed. Game thread.
 void Publish() {
@@ -149,6 +153,7 @@ void Cancel(const Id& id) {
 
 bool Denied(const Id& id) {
     if (!EraseUnstarted(id)) return false;
+    ++g_denialsTaken;
     Publish();
     Withdraw(id);
     return true;
@@ -210,7 +215,9 @@ namespace {
 bool SendWant(coop::net::Session& session, const Id& id) {
     coop::net::PictureWantPayload w{};
     std::copy(id.begin(), id.end(), w.id);
-    return session.SendReliable(coop::net::ReliableKind::PictureWant, &w, sizeof(w));
+    const bool sent = session.SendReliable(coop::net::ReliableKind::PictureWant, &w, sizeof(w));
+    if (sent) ++g_wantsSent;
+    return sent;
 }
 
 }  // namespace
@@ -302,9 +309,16 @@ void Refill(Slot& s, uint64_t nowMs) {
     s.refillAt = s.tokens >= kRepeatBurst ? 0 : s.refillAt + back * kRepeatRefillMs;
 }
 
+// The picture drill's red (a developer knob, off): the host decides to deny a Want and sends no denial, so the ask stays outstanding.
+bool NoDenySent() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::picture_drill_no_deny);
+    return s;
+}
+
 // The host will not answer this slot's Want: it is told, so its ask ends (Source's INetChannel::DenyFile, inetchannel.h:48).
 void Deny(int slot, const Id& id, coop::net::PictureDenyWhy why) {
     ++g_denied[static_cast<size_t>(why)];
+    if (NoDenySent()) return;
     coop::net::Session* const session = D::Sess();
     if (!session || !session->connected()) return;
     coop::net::PictureDenyPayload p{};
@@ -437,6 +451,15 @@ void OnPeerLeft(int slot) {
 
 void ClearServed() {
     for (int slot = 1; slot < coop::players::kMaxPeers; ++slot) OnPeerLeft(slot);
+}
+
+uint32_t WantsSent() { return g_wantsSent; }
+uint32_t DenialsTaken() { return g_denialsTaken; }
+
+uint32_t DenialsOwed() {
+    uint32_t n = 0;
+    for (const uint32_t d : g_denied) n += d;
+    return n;
 }
 
 size_t ServedQueued(int slot) { return Valid(slot) ? g_slots[slot].queue.size() : 0; }

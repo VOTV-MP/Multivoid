@@ -25,6 +25,8 @@ struct Row {
 
 // ---- CLIENT ----
 
+// The row the host announced for (list, name); the name compares without regard to case. False when none.
+bool RowOf(uint8_t list, const std::wstring& name, Row& out);
 // The rows in the order the first of each arrived; false past the last.
 bool RowAt(size_t index, Row& out);
 
@@ -35,10 +37,23 @@ bool MvName(const Id& id, std::wstring& out);
 
 // Pieces waiting for the gate's repaint of a landed picture.
 size_t RepaintsQueued();
+// The host's name the paint gate holds for `piece` (empty for none): the piece has been through the gate's paint under it. False
+// when the gate has not indexed the piece.
+bool Gated(void* piece, std::wstring& name);
+
+// The asks outstanding (sent, not ended), the ids queued and not yet asked, the Wants that left this client, and the host's
+// denials that ended an ask.
+size_t Outstanding();
+size_t Waiting();
+uint32_t WantsSent();
+uint32_t DenialsTaken();
 
 // ---- HOST ----
 
-// Whether the host has a row for (list, name): the picture it shows, or showed and still keeps.
+// Whether the host has a row for (list, name): the picture it shows, or showed and still keeps; and the id it announced for it.
 bool Announced(uint8_t list, const std::wstring& name);
+bool AnnouncedId(uint8_t list, const std::wstring& name, Id& out);
+// The denials the host has decided to send (counted where it decides, so a denial the red withholds still counts).
+uint32_t DenialsOwed();
 
 }  // namespace coop::object_content::custom_picture::dev
