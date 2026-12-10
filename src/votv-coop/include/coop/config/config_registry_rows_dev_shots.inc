@@ -90,7 +90,7 @@ CFG_FLAG(shots_effect_apply_off, "shots_effect_apply_off", "dev", false, "VOTVCO
     "is not cooked).")
 CFG_ENUM(shots_drill, "shots_drill", "dev", "off",
     "off|pistol|crossbow|rpg|shotgun|sticky|not_holder|impact_over|join|forged_key|extra_hits|flare|fireball|kavotia|igetis|doohickey"
-    "|sonic|erie|hosted_forged|plunger|hosted_rate|hosted_hit|hosted_dir|hosted_wall|hosted_noready",
+    "|sonic|erie|hosted_forged|plunger|hosted_rate|hosted_hit|hosted_dir|hosted_wall|hosted_noready|hosted_cook|hosted_zerog|hosted_disint|hosted_effect_dir",
     "VOTVCOOP_SHOTS_DRILL",
     "Drill, the shot mechanism's arms, on THREE peers (--observer): the host, the client in slot 1 that shoots and the client "
     "in slot 2 that watches. Set on every peer; each reads its role from its slot. The host holds the gamemode's gun rule and "
@@ -133,4 +133,5 @@ CFG_ENUM(shots_drill, "shots_drill", "dev", "off",
     "holds the pistol and reports one shot with two entries against it, of which the host must apply one and refuse the "
     "other as 'hits over the shot'. Both are decided at the host's entry counters. Lines are tagged [SHOTS-DRILL]; a "
     "FAIL is '[SHOTS-DRILL] FAIL <role>', an unjudged bound 'ABANDONED INVALID'. "
+    "hosted_cook, hosted_zerog and hosted_disint are the effect rows (coop/shots/shot_effect.h): the shooter uses the item once at a target the host staged (a raw patty, a box); its own effect is refused by what the call means and the host makes it. hosted_zerog's watcher must take the look and hold no component; hosted_effect_dir reports the zero-g row with its aim reversed (refused 'not facing'). Reds: shots_effect_refuse_off (the shooter's own effect runs), shots_effect_apply_off (the host makes none). "
     "The reds are the shots_* rows of this file.")

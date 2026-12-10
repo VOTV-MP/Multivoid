@@ -15,11 +15,15 @@
 #include "coop/shots/shot_counters.h"
 #include "coop/shots/shot_rows.h"
 
+#include "ue_wrap/actors/spawner_stamp.h"
 #include "ue_wrap/core/asset_load.h"
+#include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/class_resolve.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/types.h"
+#include "ue_wrap/engine/component_template.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"
 #include "ue_wrap/engine/hit_result.h"
@@ -47,6 +51,9 @@ constexpr int kBonksBefore = 99;
 // The sonic arm's box: 2 m ahead of the shooter's puppet at its height, inside the gun's own radius.
 constexpr float kBoxAheadCm = 200.f;
 constexpr const wchar_t* kBoxPath = L"/Game/objects/prop_box.prop_box_C";
+
+// The target the host staged for the arm (an effect arm's box or raw food, the sonic arm's box), by its slot's serial.
+ue_wrap::CachedObjRef g_target;
 
 }  // namespace
 
@@ -99,6 +106,12 @@ const char* HostedShooterFault(const Spec& sp, const coop::shots::LaneCounters& 
         std::snprintf(text, n, "the blast's overlap ran on this client (%llu)", U(now.hostedReachRan - base.hostedReachRan));
         return text;
     }
+    // An effect row's own effect, refused here by what the call means: the red lets it run, and the counter says so.
+    if (now.effectRefuseRan > base.effectRefuseRan) {
+        std::snprintf(text, n, "the item's own effect ran on this client (%llu refused effect(s) let through)",
+                      U(now.effectRefuseRan - base.effectRefuseRan));
+        return text;
+    }
     return nullptr;
 }
 
@@ -128,25 +141,60 @@ Held HeldCheck(const Spec& sp, const coop::shots::LaneCounters& now, const coop:
     return now.hostedDissolved - base.hostedDissolved >= held ? Held::Ok : Held::Pending;
 }
 
-bool StageBox(const Spec& sp) {
+bool StageTarget(const Spec& sp) {
     coop::RemotePlayer* rp     = coop::players::Registry::Get().Puppet(kShooterSlot);
     void*               puppet = rp ? rp->GetActor() : nullptr;
     Vec                 at{};
     ue_wrap::FRotator   facing{};
-    void* cls = ue_wrap::asset_load::LoadObjectByPath(kBoxPath);
+    // An effect arm's target is made as the ported families' drill makes its props (a class row's stamp), so the prop lanes give it
+    // an element id and the shooter finds its mirror; the sonic arm's box is a plain spawn, no mirror of it is looked for.
+    namespace CR = ue_wrap::class_resolve;
+    const CR::Resolved effectCls = sp.targetClass ? CR::ResolveClass(sp.targetClass, CR::AnyFamily(), CR::Load::Immediate) : CR::Resolved{};
+    void* cls = sp.targetClass ? effectCls.cls : ue_wrap::asset_load::LoadObjectByPath(kBoxPath);
     if (!cls || !puppet || !E::TryGetActorLocation(puppet, at) || !E::TryGetActorRotation(puppet, facing)) {
-        Invalid("host", sp, "the box's class or the shooter's puppet pose could not be read");
+        Invalid("host", sp, "the target's class or the shooter's puppet pose could not be read");
         return false;
     }
     const float yaw = facing.Yaw * 0.01745329252f;
     at.X += std::cos(yaw) * kBoxAheadCm;
     at.Y += std::sin(yaw) * kBoxAheadCm;
-    if (!E::SpawnActor(cls, at)) {
-        Invalid("host", sp, "the box was not made");
+    void* made = nullptr;
+    if (sp.targetClass) {
+        made = E::BeginDeferredSpawn(cls, at, ue_wrap::FRotator{});
+        if (made) {
+            ue_wrap::spawner_stamp::Stamp(cls, made);
+            if (!E::FinishDeferredSpawn(made, at, ue_wrap::FRotator{})) made = nullptr;
+        }
+    } else {
+        made = E::SpawnActor(cls, at);
+    }
+    if (!made) {
+        Invalid("host", sp, "the target was not made");
         return false;
     }
-    Info("host staged the sonic arm's box at (%.0f,%.0f,%.0f)", at.X, at.Y, at.Z);
+    g_target.Set(made);
+    Info("host staged the arm's target at (%.0f,%.0f,%.0f)", at.X, at.Y, at.Z);
     return true;
+}
+
+const char* EffectWorldFault(const Spec& sp, char* text, size_t n) {
+    const coop::shots::Row* row = coop::shots::FindRow(sp.rowId);
+    if (!row || row->hosted != coop::shots::HostedMode::Effect || !row->effect || sp.refuses) return nullptr;
+    void* const target = g_target.Get();
+    if (row->effect->kind == coop::shots::EffectKind::Cook) {
+        if (target) {
+            std::snprintf(text, n, "the raw food still stands after the host's cook");
+            return text;
+        }
+        return nullptr;
+    }
+    // The disintegrator's component ends its owner at about 2 s: a target gone has done its work, one standing must carry it.
+    if (!target) return nullptr;
+    if (ue_wrap::component_template::Has(target, row->effect->componentClass) != ue_wrap::component_template::Presence::Present) {
+        std::snprintf(text, n, "the host's target carries no %ls after the shot's effect", row->effect->componentClass);
+        return text;
+    }
+    return nullptr;
 }
 
 const char* HostedHostFault(const Spec& sp, const coop::shots::LaneCounters& now, const coop::shots::LaneCounters& base,
@@ -155,6 +203,18 @@ const char* HostedHostFault(const Spec& sp, const coop::shots::LaneCounters& now
     if (made != judged) {
         std::snprintf(text, n, "judged %llu hosted shot(s) and made %llu", U(judged), U(made));
         return text;
+    }
+    // An effect row: each judged shot found a target the row's gate took and the effect was made (the red that makes none leaves the
+    // count short, and a shot that struck nothing is counted apart so the text names which).
+    const coop::shots::Row* effectRow = coop::shots::FindRow(sp.rowId);
+    if (effectRow && effectRow->hosted == coop::shots::HostedMode::Effect && !sp.refuses) {
+        const uint64_t applied = now.effectApplied - base.effectApplied;
+        if (applied != judged) {
+            std::snprintf(text, n, "judged %llu effect shot(s) and made %llu (hit nothing %llu, gate refused %llu, apply off %llu)", U(judged),
+                          U(applied), U(now.effectNoTarget - base.effectNoTarget), U(now.effectGated - base.effectGated),
+                          U(now.effectApplyOff - base.effectApplyOff));
+            return text;
+        }
     }
     // A shot that leaves a world actor: the world-actor lane holds each one the host made, or no mirror reaches a watcher.
     const uint64_t enrolled = now.hostedEnrolled - base.hostedEnrolled;

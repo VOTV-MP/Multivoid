@@ -59,7 +59,11 @@ enum class Use : uint8_t { Gun, Hand, Hit, Throw };
 // shooter's READY off, so its shot plays locally.
 enum class Arm : uint8_t { Pistol, Crossbow, Rpg, Shotgun, Sticky, NotHolder, ImpactOver, Join, ForgedKey, ExtraHits, Flare,
                            Fireball, Kavotia, Igetis, Doohickey, Sonic, Erie, HostedForged, Plunger, HostedHit, HostedRate, HostedDir, HostedWall,
-                           HostedNoReady };
+                           HostedNoReady, HostedCook, HostedZerog, HostedDisint, HostedEffectDir };
+
+// hosted_cook, hosted_zerog and hosted_disint are the effect rows (coop/shots/shot_effect.h): the shooter uses the item once at a
+// target the host staged (a raw patty, a box), its own effect is refused and the host makes it. hosted_effect_dir forges a report of
+// the zero-g row whose aim is reversed, which the judge must refuse.
 
 // One arm: the gun the shooter holds (the game's hand row, class and asset path; null for an arm that holds none), the shot
 // table's row id the host's judge counts it under (a forged arm: the row its report names), how many fire bodies the shooter
@@ -84,6 +88,10 @@ struct Spec {
     bool           victim = false;         // the watcher's own player is the target: it must take the hit once
     bool           landsBlast = false;     // the host's shot actor blasts natively: the host must capture it and the watcher apply it
     bool           localOnly = false;      // the shooter asks nothing of the host: its shot plays locally and the host makes nothing
+    // An effect arm's target: the prop the host stages ahead of the shooter's puppet (its asset path and class name), which the
+    // shooter finds as a mirror and aims at; null for an arm with none.
+    const wchar_t* targetPath = nullptr;
+    const wchar_t* targetClass = nullptr;
 };
 
 // ---- the hosted arms (shots_drill_hosted.cpp) ----
@@ -104,8 +112,16 @@ Held HeldCheck(const Spec& sp, const coop::shots::LaneCounters& now, const coop:
 const char* HostedShooterFault(const Spec& sp, const coop::shots::LaneCounters& now, const coop::shots::LaneCounters& base, char* text,
                                size_t n);
 
-// HOST: the sonic arm's box, staged ahead of the shooter's puppet before the ready line. False (said INVALID) when not made.
-bool StageBox(const Spec& sp);
+// HOST: the arm's target (the sonic arm's box, an effect arm's box or raw food), staged ahead of the shooter's puppet before the
+// ready line. False (said INVALID) when not made.
+bool StageTarget(const Spec& sp);
+
+// Whether the arm stages a target on the host.
+inline bool StagesTarget(const Spec& sp) { return sp.arm == Arm::Sonic || sp.targetPath != nullptr; }
+
+// HOST, an effect arm: the fault in what the effect did to the staged target, or null (the row's component stands on it or its work
+// is done, the raw food is cooked); null for an arm that is no effect arm. Game thread.
+const char* EffectWorldFault(const Spec& sp, char* text, size_t n);
 
 // HOST: what the host made of the hosted shots it judged since `base`, as the FAIL's text, or null when it made each one
 // (the sonic arm: and its blast pushed a prop).

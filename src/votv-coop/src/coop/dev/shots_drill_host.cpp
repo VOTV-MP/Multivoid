@@ -69,7 +69,7 @@ struct Host {
     uint64_t                 flares0 = 0;    // the flare arm: the flare births accepted before the baseline
     int                      rockets0 = 0;   // a blast arm: the host's own live rockets before the shooter fired
     bool                     targetMade = false;  // a hit arm's creature is spawned
-    bool                     boxMade = false;     // the sonic arm's box is staged
+    bool                     boxMade = false;     // the arm's target (the sonic arm's box, an effect arm's box or food) is staged
     bool                     armed = false;  // the chat history is being recorded
     bool                     subscribed = false;  // the flare arm's birth subscriber is in
     int                      life = 1;       // the join arm's second life is the second watcher's
@@ -225,8 +225,8 @@ void Stage(coop::net::Session& s, const Spec& sp) {
         if (!SpawnTarget(sp)) return Finish();
         h.targetMade = true;
     }
-    if (sp.arm == Arm::Sonic && !h.boxMade) {
-        if (!StageBox(sp)) return Finish();
+    if (StagesTarget(sp) && !h.boxMade) {
+        if (!StageTarget(sp)) return Finish();
         h.boxMade = true;
     }
     // The shooter fires on this line, so every baseline is taken before it is said.
@@ -449,6 +449,8 @@ void Judge(const Spec& sp) {
         char text[200];
         if (const char* hostedFault = HostedHostFault(sp, sh, h.sh0, judged, text, sizeof(text)))
             return HostFail(sp, "%s", hostedFault);
+        // An effect arm: what the effect did to the staged target (its component stands, or the raw food is cooked).
+        if (const char* worldFault = EffectWorldFault(sp, text, sizeof(text))) return HostFail(sp, "%s", worldFault);
     }
     // A shot actor that blasts by itself (the fireball): its native explosion is the event, captured here before the verdict.
     if (sp.landsBlast && coop::explosion_sync::GetCounters().captured <= h.captured0) {

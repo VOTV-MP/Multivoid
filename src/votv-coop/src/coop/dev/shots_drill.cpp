@@ -104,6 +104,21 @@ constexpr Spec kSpecs[] = {
     {"hosted_hit", Arm::HostedHit, 9, nullptr, L"prop_funGun_kavotia_C",
      L"/Game/objects/prop_funGun_kavotia.prop_funGun_kavotia_C", 1, Show::Cue, nullptr, false, false, nullptr, false, nullptr,
      Use::Gun, true, true},
+    // The effect rows (coop/shots/shot_effect.h): the shooter uses the item once at a target the host staged ahead of its puppet
+    // (a raw patty, a box). Its own effect is refused (counted per row) and the host's is made on the host's target. The zero-g
+    // arm's watcher takes the look (the emitter) and its mirror holds no component; the disintegrator's box ends by its component.
+    {"hosted_cook", Arm::HostedCook, 16, nullptr, L"prop_cookinator_C", L"/Game/objects/prop_cookinator.prop_cookinator_C", 1,
+     Show::Cue, nullptr, false, false, nullptr, false, nullptr, Use::Hand, true, false, false, false,
+     L"/Game/objects/prop_cookingFood_rawPatty.prop_cookingFood_rawPatty_C", L"prop_cookingFood_rawPatty_C"},
+    {"hosted_zerog", Arm::HostedZerog, 17, nullptr, L"prop_zerogun_C", L"/Game/objects/prop_zerogun.prop_zerogun_C", 1, Show::Cue,
+     nullptr, false, false, nullptr, false, nullptr, Use::Hand, true, false, false, false, L"/Game/objects/prop_box.prop_box_C",
+     L"prop_box_C"},
+    {"hosted_disint", Arm::HostedDisint, 18, nullptr, L"prop_arirDisint_C", L"/Game/objects/prop_arirDisint.prop_arirDisint_C", 1,
+     Show::Cue, nullptr, false, false, nullptr, false, nullptr, Use::Hand, true, false, false, false,
+     L"/Game/objects/prop_box.prop_box_C", L"prop_box_C"},
+    // The zero-g gun's row reported with its aim reversed: refused 'not facing', so the host makes no effect.
+    {"hosted_effect_dir", Arm::HostedEffectDir, 17, nullptr, L"prop_zerogun_C", L"/Game/objects/prop_zerogun.prop_zerogun_C", 0,
+     Show::Cue, nullptr, false, false, "not facing", false, nullptr, Use::Hand, true},
 };
 
 void Say(bool warn, const char* fmt, va_list ap) {

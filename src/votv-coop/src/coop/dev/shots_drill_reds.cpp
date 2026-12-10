@@ -67,7 +67,7 @@ bool SendForged(coop::net::Session& s, const Spec& sp, const Vec& origin, const 
     // 3 m under the shooter's eye, inside reach and behind the floor. Each is the single fault its arm's reason names.
     Vec at = end;
     Vec from = origin;
-    if (sp.arm == Arm::HostedDir) at = {2.f * origin.X - end.X, 2.f * origin.Y - end.Y, 2.f * origin.Z - end.Z};
+    if (sp.arm == Arm::HostedDir || sp.arm == Arm::HostedEffectDir) at = {2.f * origin.X - end.X, 2.f * origin.Y - end.Y, 2.f * origin.Z - end.Z};
     if (sp.arm == Arm::HostedWall) from.Z -= kWallDropCm;
     p.origin[0] = from.X; p.origin[1] = from.Y; p.origin[2] = from.Z;
     p.end[0] = at.X; p.end[1] = at.Y; p.end[2] = at.Z;
