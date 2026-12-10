@@ -109,6 +109,11 @@ bool Admit(Key key, uint32_t totalBytes, Expected& expected) {
             return true;
         }
     }
+    if (red::WantcheckOff()) {   // picture_red_wantcheck_off, the red of the hostile=begin arm: a stream no ask names is admitted
+        expected.set = true;
+        expected.generation = g_generation;
+        return true;
+    }
     g_refused.fetch_add(1, std::memory_order_relaxed);
     return false;
 }

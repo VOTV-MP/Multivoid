@@ -38,7 +38,9 @@ CFG_ENUM(picture_drill, "picture_drill", "dev", "off", "off|frame|poster|rug|fla
     "paint refuse without it): both peers say INVALID at the start when it is off (start the host with "
     "new_game_rules=customContent=1). Each verdict is 'rig: VERDICT picture-<arm> PASS|FAIL|INVALID'; a bound "
     "passing says INVALID. Reds: picture_ask_off on the client (frame..flag), picture_publish_off (frame..flag), "
-    "picture_reach_off (forged), picture_claim_off (record) and picture_drill_no_deny (deny) on the host.")
+    "picture_reach_off (forged), picture_claim_off (record) and picture_drill_no_deny (deny) on the host; picture_red_gate_off (join), "
+    "picture_red_reappend_off (clientrefresh), picture_red_idcheck_off (hostile, wrongid) and picture_red_wantcheck_off (hostile, begin) "
+    "on the client.")
 CFG_FLAG(picture_ask_off, "picture_ask_off", "dev", false, "VOTVCOOP_PICTURE_ASK_OFF",
     "Developer red arm of the picture drill's pick arms (the CLIENT): never set. A client's pick runs on its own copy and asks "
     "nothing of the host, so the host's piece keeps its name and the drill must say FAIL (the pick never reached the host).")
@@ -60,3 +62,15 @@ CFG_ENUM(picture_forge, "picture_forge", "dev", "off", "off|begin|wrongid|ihdr|b
     "never asked. wrongid: another valid picture's bytes answer the row's id. ihdr: the row names a PNG whose IHDR says 2048 x 2048. "
     "bomb: the row names a PNG whose IDAT inflates past what its IHDR announces. filter: the row names a PNG with a filter byte of 5 "
     "on one row. rows: 300 more rows nothing names. ids: 40 rows, each with a picture, for 40 pieces placed under those names.")
+CFG_FLAG(picture_red_gate_off, "picture_red_gate_off", "dev", false, "VOTVCOOP_PICTURE_RED_GATE_OFF",
+    "Developer red arm of the picture drill's join arm (the CLIENT): never set. The paint gate neither swaps nor cancels a paint, so "
+    "a joiner's copy shows its own file of the host's name, and the drill must say FAIL.")
+CFG_FLAG(picture_red_reappend_off, "picture_red_reappend_off", "dev", false, "VOTVCOOP_PICTURE_RED_REAPPEND_OFF",
+    "Developer red arm of the picture drill's clientrefresh arm (the CLIENT): never set. The importAssets POST does not list the held "
+    "pictures under their mv_ names again, and the drill must say FAIL.")
+CFG_FLAG(picture_red_idcheck_off, "picture_red_idcheck_off", "dev", false, "VOTVCOOP_PICTURE_RED_IDCHECK_OFF",
+    "Developer red arm of the picture drill's hostile arm with picture_forge=wrongid (the CLIENT): never set. The bytes of a picture "
+    "are not hashed against the id asked for, so another picture's bytes apply, and the drill must say FAIL.")
+CFG_FLAG(picture_red_wantcheck_off, "picture_red_wantcheck_off", "dev", false, "VOTVCOOP_PICTURE_RED_WANTCHECK_OFF",
+    "Developer red arm of the picture drill's hostile arm with picture_forge=begin (the CLIENT): never set. A stream no ask names is "
+    "admitted, and the drill must say FAIL.")

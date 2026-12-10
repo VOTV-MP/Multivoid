@@ -48,6 +48,16 @@ namespace dev {
 void Emit(Event event, const char* what);
 }
 
+// The picture drill's reds: developer knobs (never set in play), each disabling exactly one check of a client. Read once at Install
+// (Prime, game thread), so the net thread and the bulk worker read a settled value.
+namespace red {
+bool GateOff();       // custom_picture_gate.cpp: the paint gate neither swaps nor cancels
+bool ReappendOff();   // custom_picture_store.cpp: the importAssets POST does not list the held pictures again
+bool IdcheckOff();    // custom_picture.cpp Format: the SHA-256 of the bytes is not compared with the id asked for
+bool WantcheckOff();  // custom_picture_want.cpp Admit: a stream no ask names is admitted
+void Prime();
+}  // namespace red
+
 // A refusal of what the host sent or what a peer asked, for the lane's tally (said once per window, summed). `why` is a static
 // string; `slot` is the sender (the host is slot 0). Game thread.
 void NoteRefusal(uint8_t slot, const char* why);

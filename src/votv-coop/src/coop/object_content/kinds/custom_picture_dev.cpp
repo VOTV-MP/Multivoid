@@ -1,9 +1,12 @@
 // coop/object_content/kinds/custom_picture_dev.cpp -- see coop/object_content/kinds/custom_picture_dev.h. Reads of the kind's own
-// tables for the [dev] picture drill; nothing here changes them.
+// tables for the [dev] picture drill, its event watcher, and the drill's four reds (the knobs that disable one client check each).
 
 #include "coop/object_content/kinds/custom_picture_dev.h"
 
 #include "custom_picture_detail.h"
+
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 
 #include <algorithm>
 #include <tuple>
@@ -125,3 +128,34 @@ bool AnnouncedId(uint8_t list, const std::wstring& name, Id& out) {
 uint32_t DenialsOwed() { return want::DenialsOwed(); }
 
 }  // namespace coop::object_content::custom_picture::dev
+
+namespace coop::object_content::custom_picture::red {
+
+bool GateOff() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::picture_red_gate_off);
+    return s;
+}
+
+bool ReappendOff() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::picture_red_reappend_off);
+    return s;
+}
+
+bool IdcheckOff() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::picture_red_idcheck_off);
+    return s;
+}
+
+bool WantcheckOff() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::picture_red_wantcheck_off);
+    return s;
+}
+
+void Prime() {
+    (void)GateOff();
+    (void)ReappendOff();
+    (void)IdcheckOff();
+    (void)WantcheckOff();
+}
+
+}  // namespace coop::object_content::custom_picture::red

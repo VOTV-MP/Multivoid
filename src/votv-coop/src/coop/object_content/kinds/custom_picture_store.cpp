@@ -113,6 +113,7 @@ void TakeOffLists(const Held& h) {
 // POST of mainGamemode_C::importAssets: the game cleared every list and refilled it from the player's own folders, which
 // dropped every entry this store appended. A piece painted from now on finds its `mv_` name again.
 void OnImportAssetsPost(const SG::Call&) {
+    if (red::ReappendOff()) return;   // picture_red_reappend_off, the red of the clientrefresh arm: nothing is listed again
     int relisted = 0, failed = 0;
     for (const Held& h : g_held) {
         for (size_t i = 0; i < MGP::kListCount; ++i) {

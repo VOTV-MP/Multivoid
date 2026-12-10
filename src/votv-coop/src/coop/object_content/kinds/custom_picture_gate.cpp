@@ -185,6 +185,7 @@ void WriteDefault(void* obj, PP::Piece piece) {
 
 SG::Verdict OnPre(const SG::Call& c) {
     if (!Active()) return SG::Verdict::Run;
+    if (red::GateOff()) return SG::Verdict::Run;   // picture_red_gate_off, the red of the join arm: no index, no swap, no cancel
     Frame f;
     f.obj = c.object;
     names::List list = names::List::Posters;

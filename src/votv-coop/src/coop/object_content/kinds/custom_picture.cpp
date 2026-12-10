@@ -150,7 +150,8 @@ FormatResult Format(Key key, const uint8_t* bytes, size_t len, const ObjectFacts
     if (w < 1 || h < 1 || w > PD::kMaxSide || h > PD::kMaxSide) return reject(FormatResult::Dimensions, "a side outside 1 to 1024");
     uint8_t digest[kIdBytes];
     if (!coop::net::Sha256(bytes, len, digest)) return reject(FormatResult::Grammar, "the hash did not run");
-    if (std::memcmp(digest, expected.id, kIdBytes) != 0) return reject(FormatResult::Grammar, "the bytes do not hash to the id asked for");
+    // picture_red_idcheck_off, the red of the hostile=wrongid arm: the compare is skipped
+    if (!red::IdcheckOff() && std::memcmp(digest, expected.id, kIdBytes) != 0) return reject(FormatResult::Grammar, "the bytes do not hash to the id asked for");
     PD::Image image;
     const PD::Refusal why = PD::Decode(bytes, len, image);
     if (why != PD::Refusal::None) return reject(ResultOf(why), PD::RefusalName(why));
@@ -292,6 +293,7 @@ void OnPolicyChange(coop::content_policy::Kind kind) {
 }  // namespace
 
 void Install() {
+    red::Prime();   // the drill's reds are read here, on the game thread, before the net thread and the worker can ask
     Adapter a;
     a.kind = kKind;
     a.name = "custom picture";

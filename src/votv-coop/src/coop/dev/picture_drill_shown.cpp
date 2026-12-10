@@ -13,6 +13,7 @@
 #include "coop/object_content/kinds/custom_picture_dev.h"
 
 #include "ue_wrap/actors/picture_pieces.h"
+#include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/script_gate.h"
 
@@ -62,14 +63,29 @@ void JudgeCopy(uint32_t i, void* copy, bool atPaint) {
     std::wstring name;
     uint8_t list = 0;
     CPD::Row row;
-    if (!CPD::Gated(copy, name) || NameHash(name) != HashOfWord(word) || !ListOfCopy(copy, list) || !CPD::RowOf(list, name, row))
-        return;   // not through the gate under the host's name, or its row not here yet
+    // A copy the gate has indexed holds the host's name there. One it has not (its paint never passed the gate: the red of the join arm)
+    // holds it in its `filename`, which no swap has touched.
+    const bool gated = CPD::Gated(copy, name);
+    if ((!gated && !ReadName(copy, name)) || NameHash(name) != HashOfWord(word) || !ListOfCopy(copy, list) || !CPD::RowOf(list, name, row))
+        return;   // not under the host's name, or its row not here yet
     if (g_second && IdMatches(IdWordAt(i), row.id) && !IdMatches(idWord, row.id)) return;   // the row the refresh replaces: not replaced yet
     if (!IdMatches(idWord, row.id))
         return Fail("piece %u (eid %u, '%ls'): the row's id is not the one the host announced", i, EidOfWord(word), name.c_str());
     void* const held = CPD::HeldTexture(row.id);
     void* tex = nullptr;
-    if (!held || !PP::ReadTexture(copy, tex)) return;   // the picture has not landed, or the copy has no material yet
+    if (!held) return;   // the picture has not landed
+    if (!gated) {
+        // The picture landed and the copy's paint is no paint the gate saw: a gate that repaints what lands knows nothing of it, so
+        // none is owed, and the copy shows whatever the game's own lookup of the host's name found in this client's own list.
+        PP::ReadTexture(copy, tex);
+        return Fail("piece %u (eid %u, '%ls', list %u): the picture landed but the copy's paint never passed the gate -- it shows texture %p "
+                    "(this client's own file of that name: %p), the store holds %p",
+                    i, EidOfWord(word), name.c_str(), static_cast<unsigned>(list), tex,
+                    ue_wrap::main_gamemode_pictures::TextureOf(static_cast<ue_wrap::main_gamemode_pictures::List>(list),
+                                                               ue_wrap::fname_utils::StringToFName(name)),
+                    held);
+    }
+    if (!PP::ReadTexture(copy, tex)) return;   // the copy has no material yet
     if (tex != held) {
         if (atPaint)
             Fail("piece %u (eid %u, '%ls', list %u) landed and shows another texture: it shows texture %p, the store holds %p", i,
@@ -81,6 +97,15 @@ void JudgeCopy(uint32_t i, void* copy, bool atPaint) {
         Fact("piece %u (eid %u, '%ls', list %u) shows the texture its store holds for the host's id", i, EidOfWord(word), name.c_str(),
              static_cast<unsigned>(list));
     }
+}
+
+// A picture landed (the lane's event, after its own handling): each piece is judged again. A gated copy whose picture landed is
+// repainted by the gate and judged at that paint's POST; one the gate never saw cannot be, so it is judged here.
+void OnLaneEvent(CPD::Event e, const char*) {
+    if (e != CPD::Event::Held || !g_count || Ended()) return;
+    for (uint32_t i = 0; i < g_count; ++i)
+        if (void* const copy = PieceOf(EidOfWord(g_second ? g_word2 : DataWordAt(i)))) JudgeCopy(i, copy, false);
+    Settle();
 }
 
 void OnPaintPost(const SG::Call& c) {
@@ -106,6 +131,7 @@ bool ListOfCopy(void* copy, uint8_t& list) {
 void ArmPaintWatch() {
     if (g_armed) return;
     g_armed = true;
+    CPD::Watch(&OnLaneEvent);
     for (size_t i = 0; i < PP::kPieceCount; ++i)
         if (!SG::WatchName(PP::PaintRow(static_cast<PP::Piece>(i)), kTagBase + static_cast<int>(i), nullptr, &OnPaintPost))
             UE_LOGE("picture drill: the watch on piece kind %zu's paint was refused -- its copies cannot be judged", i);
