@@ -218,8 +218,9 @@ void RepaintAll();
 // Whether an indexed piece names a row of this id: the store's probe for an id it may evict.
 bool References(const Id& id);
 
-// The index, by piece pointer: a piece's kind, list and the host's name it holds. Removed when the piece dies.
-void Note(void* piece, int kind, names::List list, const std::wstring& name);
+// The index, by piece pointer: a piece's kind, list and the host's name it holds, and its internal index (a delete event for another
+// index is a successor's at the same address). Removed when the piece dies.
+void Note(void* piece, int kind, names::List list, const std::wstring& name, int32_t index = -1);
 void Forget(void* piece);
 size_t Indexed();
 size_t RepaintsQueued();

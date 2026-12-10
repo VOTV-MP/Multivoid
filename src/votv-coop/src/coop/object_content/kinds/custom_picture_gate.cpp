@@ -49,6 +49,7 @@ struct Entry {
     names::List  list = names::List::Posters;
     std::wstring name;        // the host's name as the piece holds it (empty: none)
     bool         queued = false;
+    int32_t      index = -1;  // the piece's internal index when entered: a delete event for another index is its successor's
 };
 std::unordered_map<void*, Entry> g_index;
 
@@ -198,6 +199,7 @@ SG::Verdict OnPre(const SG::Call& c) {
             e.piece = f.piece;
             e.list = list;
             e.name = name;
+            e.index = R::InternalIndexOf(c.object);
             if (!name.empty() && names::Find(list, name, row)) {
                 s.held = store::Has(row.id);
                 if (!s.held && !store::Refused(row.id)) want::Queue(row.id, row.bytes);   // named and not held (a join, an eviction)
@@ -233,10 +235,13 @@ void OnPost(const SG::Call& c) {
     }
 }
 
-// A piece died: it shows nothing of the host's any more.
-void OnDeleted(void*, void* obj, void*, int32_t) {
+// A piece died: it shows nothing of the host's any more. The drain lags the engine, so the address may be its successor's already:
+// the event acts only for the index the piece was entered under, and only when that slot no longer holds it live.
+void OnDeleted(void*, void* obj, void*, int32_t index) {
     if (g_index.empty()) return;
-    g_index.erase(obj);
+    const auto it = g_index.find(obj);
+    if (it == g_index.end() || it->second.index != index || !OI::IsDeadTenant(obj, index)) return;
+    g_index.erase(it);
 }
 
 void EnsureInstalled() {
@@ -273,11 +278,12 @@ bool References(const Id& id) {
 
 size_t Indexed() { return g_index.size(); }
 
-void Note(void* piece, int kind, names::List list, const std::wstring& name) {
+void Note(void* piece, int kind, names::List list, const std::wstring& name, int32_t index) {
     Entry& e = g_index[piece];
     e.piece = static_cast<PP::Piece>(kind);
     e.list = list;
     e.name = name;
+    e.index = index;
 }
 
 void Forget(void* piece) { g_index.erase(piece); }
@@ -394,6 +400,12 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     frames = {fb};
     check(!Unwind(frames, &pc, out, [&](const Frame&) { ++staleCount; }) && frames.size() == 1 && staleCount == 1,
           "a POST with no frame of its own pops nothing");
+
+    // A delete event of another index than the piece was entered under is its successor's at the same address: the entry stays.
+    Note(&one, static_cast<int>(PP::Piece::Poster), names::List::Posters, L"a.png", 3);
+    OnDeleted(nullptr, &one, nullptr, 4);
+    check(Indexed() == 1, "a delete event for another index than the piece's own leaves its entry");
+    OnWorldChange();
 }
 
 }  // namespace coop::object_content::custom_picture::gate

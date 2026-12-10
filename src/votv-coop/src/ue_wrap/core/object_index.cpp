@@ -215,10 +215,12 @@ bool Unlink(int32_t index) {
 // recycled slot; this index drains a queue a tick or more later, so it checks.
 enum class Tenant { Named, Gone, Recycled };
 Tenant TenantOf(int32_t index, void* obj, void* cls) {
-    if (R::ObjectAt(index) != obj) return Tenant::Gone;
-    if (R::SlotFlags(index) & R::slot_flags::Unreachable) return Tenant::Gone;
+    if (IsDeadTenant(obj, index)) return Tenant::Gone;
     return R::ClassOf(obj) == cls ? Tenant::Named : Tenant::Recycled;
 }
+
+// Pure: `obj` is gone from a slot whose holder is `held` unless the slot holds it and it is not unreachable.
+bool GoneFromSlot(void* held, bool unreachable, void* obj) { return held != obj || unreachable; }
 
 void ApplyCreated(const Event& ev) {
     // A birth whose object died before this drain is skipped, and so is one whose slot and address
@@ -414,6 +416,11 @@ bool RemoveListener(const Listener& l) {
             return true;
         }
     return false;
+}
+
+bool IsDeadTenant(void* obj, int32_t index) {
+    void* const held = R::ObjectAt(index);
+    return GoneFromSlot(held, held == obj && (R::SlotFlags(index) & R::slot_flags::Unreachable) != 0, obj);
 }
 
 bool IsSeeded() { return g_seeded; }
@@ -612,6 +619,12 @@ bool RunSelftest() {
     ok(ClassListingId(a) == newer, "unlisting the older slot leaves the newer listing's id");
     UnlistClassName(kSlotA2);
     ok(ClassListingId(a) == 0, "unlisting the newer slot leaves the address unlisted");
+
+    // A delete event's object is the dead tenant unless the slot still holds it, reachable: that is its successor at the address.
+    static char fakeOther;
+    ok(!GoneFromSlot(a, false, a), "a slot that still holds the object, reachable, is a successor's: not dead");
+    ok(GoneFromSlot(a, true, a), "a slot that holds the object unreachable is dying: dead");
+    ok(GoneFromSlot(&fakeOther, false, a) && GoneFromSlot(nullptr, false, a), "a slot another object or none holds: dead");
 
     // Nothing of the fakes stays: the log is append-only for every other reader, and nothing has read the
     // entries added here, so they are cut off again. The unlist number stays moved, as after any unlisting.

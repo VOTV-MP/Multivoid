@@ -142,25 +142,39 @@ bool Queued(const std::wstring& key) {
 // another over a session keeps announcing them. The map is keyed by the piece's pointer and emptied by the object index's
 // delete event, never by a walk.
 
-std::unordered_map<void*, std::wstring> g_pieceKey;
+// What a piece names, and the internal index it had when it was entered: a delete event for a recycled address is told from the
+// successor's by that index (object_index::IsDeadTenant).
+struct PieceUse {
+    std::wstring key;
+    int32_t      index = -1;
+};
+std::unordered_map<void*, PieceUse>     g_pieceKey;
 std::unordered_map<std::wstring, int>   g_uses;
 
-// `piece` now names `key` (empty: no picture). True, and the key in `retired`, when that was the last piece of another key.
-bool Move(void* piece, const std::wstring& key, std::wstring& retired) {
+// `piece` (at internal index `index`) now names `key` (empty: no picture). True, and the key in `retired`, when that was the last
+// piece of another key.
+bool Move(void* piece, const std::wstring& key, std::wstring& retired, int32_t index = -1) {
     const auto it = g_pieceKey.find(piece);
-    if (it != g_pieceKey.end() && it->second == key) return false;
+    if (it != g_pieceKey.end() && it->second.key == key) {
+        if (index >= 0) it->second.index = index;   // a successor at the same address: its own index
+        return false;
+    }
     bool gone = false;
     if (it != g_pieceKey.end()) {
-        const std::wstring old = it->second;
+        const std::wstring old = it->second.key;
         if (--g_uses[old] <= 0) {
             g_uses.erase(old);
             retired = old;
             gone = true;
         }
-        if (key.empty()) g_pieceKey.erase(it);
-        else g_pieceKey[piece] = key;
+        if (key.empty()) {
+            g_pieceKey.erase(it);
+        } else {
+            it->second.key = key;
+            if (index >= 0) it->second.index = index;
+        }
     } else if (!key.empty()) {
-        g_pieceKey[piece] = key;
+        g_pieceKey[piece] = PieceUse{key, index};
     }
     if (!key.empty()) ++g_uses[key];
     return gone;
@@ -238,9 +252,12 @@ void Release(void* piece) {
     if (Move(piece, std::wstring(), retired)) RetireKey(retired);
 }
 
-// A piece died.
-void OnDeleted(void*, void* obj, void*, int32_t) {
+// A piece died. The drain lags the engine, so the address may be its successor's already: the event acts only for the index the
+// piece was entered under, and only when that slot no longer holds it live (a successor that paints is its own entry).
+void OnDeleted(void*, void* obj, void*, int32_t index) {
     if (g_pieceKey.empty()) return;
+    const auto it = g_pieceKey.find(obj);
+    if (it == g_pieceKey.end() || it->second.index != index || !OI::IsDeadTenant(obj, index)) return;
     Release(obj);
 }
 
@@ -316,9 +333,10 @@ void DrainWaiting() {
 
 // A piece names (list, name): its count moves, the key it left retires when it was the last piece, and the key it names is asked
 // for. The old key is let go before the new one is asked for, so the cap counts the pictures in use at once.
-void Observe(void* piece, names::List list, const std::wstring& name, R::FName fname, bool front, FileFn isFile = &IsHostFile) {
+void Observe(void* piece, int32_t index, names::List list, const std::wstring& name, R::FName fname, bool front,
+             FileFn isFile = &IsHostFile) {
     std::wstring retired;
-    if (Move(piece, KeyOf(list, name), retired)) RetireKey(retired);
+    if (Move(piece, KeyOf(list, name), retired, index)) RetireKey(retired);
     Request(list, name, fname, front, isFile);
 }
 
@@ -336,7 +354,7 @@ void OnPaint(void* piece, bool front) {
         Release(piece);
         return;
     }
-    Observe(piece, list, name, fname, front);
+    Observe(piece, R::InternalIndexOf(piece), list, name, fname, front);
 }
 
 void OnPaintPost(const SG::Call& c) {
@@ -668,6 +686,10 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     check(g_uses.find(kx) == g_uses.end() && g_uses[ky] == 1, "a piece that dies lets its key go");
     Release(&p2);
     check(g_uses.empty() && g_pieceKey.empty(), "the last piece of a key ends it");
+    Move(&p1, kx, gone, 7);
+    OnDeleted(nullptr, &p1, nullptr, 8);
+    check(g_pieceKey.size() == 1 && g_uses[kx] == 1, "a delete event for another index than the piece's own is its successor's: ignored");
+    Release(&p1);
     Clear();
     // 33 pieces at once, through OnPaint's own wiring (Observe): the 33rd key waits, and is asked for when a piece lets one go.
     ue_wrap::log::Capture held;   // the warnings and drops below say so on purpose
@@ -675,7 +697,7 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     auto posterKey = [](size_t n) { return KeyOf(names::List::Posters, std::to_wstring(n) + L".png"); };
     std::vector<int> pieces(kCacheMax + 1);
     auto paintAll = [&]() {
-        for (size_t n = 0; n < pieces.size(); ++n) Observe(&pieces[n], names::List::Posters, std::to_wstring(n) + L".png", R::FName{}, false, anyFile);
+        for (size_t n = 0; n < pieces.size(); ++n) Observe(&pieces[n], -1, names::List::Posters, std::to_wstring(n) + L".png", R::FName{}, false, anyFile);
     };
     paintAll();
     check(g_known.size() == kCacheMax && g_waiting.size() == 1 && g_queue.size() == kCacheMax && !IsKnown(posterKey(kCacheMax)),
@@ -706,7 +728,7 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     want::OnWant(4, hot.row.id);
     check(want::ServedQueued(4) == 1, "a Want for a cold id is still answered");
     want::ClearServed();
-    Observe(&p1, names::List::Posters, L"hot.png", R::FName{}, false, anyFile);
+    Observe(&p1, -1, names::List::Posters, L"hot.png", R::FName{}, false, anyFile);
     check(!g_rows[0].cold && IsKnown(khot) && g_queue.empty() && BytesOf(hot.row.id), "a re-paint of a cold key warms its row again, with no read");
     g_rows[0].cold = true;
     check(IsAnnounced(names::List::Posters, L"HOT.png") && !IsAnnounced(names::List::Rugs, L"hot.png") &&
