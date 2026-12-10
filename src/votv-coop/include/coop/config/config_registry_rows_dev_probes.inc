@@ -231,3 +231,18 @@ CFG_FLAG(flesh_rain_now, "flesh_rain_now", "dev", false, "VOTVCOOP_FLESH_RAIN_NO
     "event_fleshRain_C as the game's own day-night roll does (at the origin, no field written), which then drops 400 "
     "garbage clumps about the camera, one per 0.2 s after a 5 s intro. Says `clump_probe: flesh rain spawned at <x y z>` "
     "and, 90 s later, `clump_probe: DONE`, the end of the measure and no verdict.")
+
+CFG_ENUM(clump_drill, "clump_drill", "dev", "off", "off|rain_roll|mid_join", "VOTVCOOP_CLUMP_DRILL",
+    "Drill (BOTH peers; run with flesh_rain_now on the host): a garbage clump the game births of no pile has its id in its "
+    "birth frame and rolls on every peer. The client says rig: VERDICT clump_<arm> PASS, FAIL or INVALID, a FAIL where it is "
+    "decided. rain_roll: a rain clump (chip type 5) whose host move to its ToPile is at least 250 cm is frozen when its "
+    "mirror got no roll pose before it; a flesh pile that arrives by a PropSpawn is the census route; a rest mark whose "
+    "mirror stands over 100 cm from the host's place fails; PASS at the rain's end with 20 judged. mid_join: the same "
+    "judgement of the clumps a joiner's snapshot materialises, PASS at 5 judged; the host says `clump_drill: rain "
+    "judged-ready` for the rig's rejoin marker.")
+CFG_FLAG(clump_birth_off, "clump_birth_off", "dev", false, "VOTVCOOP_CLUMP_BIRTH_OFF",
+    "Developer red arm (HOST) of clump_drill=rain_roll, never set: the clump family takes no birth, so a rain clump comes by "
+    "the census, late, and the drill must say FAIL.")
+CFG_FLAG(clump_snapshot_gen_off, "clump_snapshot_gen_off", "dev", false, "VOTVCOOP_CLUMP_SNAPSHOT_GEN_OFF",
+    "Developer red arm (HOST) of clump_drill=mid_join, never set: a join snapshot row of a clump leaves out the clump's "
+    "generation, so the joiner holds every roll pose of it, and the drill must say FAIL.")

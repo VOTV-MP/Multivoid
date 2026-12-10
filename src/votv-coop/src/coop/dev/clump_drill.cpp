@@ -1,0 +1,311 @@
+// coop/dev/clump_drill.cpp -- see coop/dev/clump_drill.h.
+
+#include "coop/dev/clump_drill.h"
+
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/net/session.h"
+#include "coop/props/remote_prop.h"
+#include "coop/props/trash_roll.h"
+#include "coop/session/join_progress.h"
+#include "coop/session/rig_verdict.h"
+#include "coop/net/protocol.h"
+
+#include "harness/autotest/peer_signal.h"
+
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/engine/engine.h"
+#include "ue_wrap/core/types.h"
+
+#include <windows.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdarg>
+#include <cstdio>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+namespace coop::dev::clump_drill {
+namespace {
+
+namespace PS = harness::autotest::peer_signal;
+namespace E  = ue_wrap::engine;
+namespace RV = coop::rig_verdict;
+
+enum class Arm : uint8_t { Off, RainRoll, MidJoin };
+
+constexpr uint8_t  kFleshChip = 5;           // the rain's chip type
+constexpr float    kJudgedHostCm = 250.f;    // a clump that moved less on the host is no flight to judge
+constexpr float    kRestMirrorCm = 100.f;    // a rest mark's mirror must stand this near the host's place
+constexpr int      kRainRollJudged = 20;
+constexpr int      kMidJoinJudged = 5;
+constexpr int      kReadyRows = 10;
+constexpr int      kMaxRestMarks = 5;
+constexpr size_t   kMaxRecs = 1024;
+constexpr uint64_t kClientCadenceMs = 1000;
+constexpr uint64_t kRestSettleMs = 1000;     // a rest mark is judged this long after the client first read it
+
+Arm ArmOf() {
+    static const Arm a = [] {
+        const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::clump_drill);
+        if (v == "rain_roll") return Arm::RainRoll;
+        if (v == "mid_join") return Arm::MidJoin;
+        return Arm::Off;
+    }();
+    return a;
+}
+
+const char* Tag() { return ArmOf() == Arm::MidJoin ? "clump_mid_join" : "clump_rain_roll"; }
+
+bool g_begun = false, g_isClient = false, g_isHost = false;
+bool g_done = false;   // the verdict is said; nothing after it runs
+
+// ---- the client's records, one per materialised trash mirror ---------------------------------------------------------
+struct Rec {
+    uint64_t matAt = 0;
+    float    mx = 0, my = 0, mz = 0;     // the host's place it was made at
+    uint8_t  chip = 0;
+    bool     clump = false;
+    bool     inBracket = false;          // made while the join's snapshot was being taken in
+    uint32_t poses = 0;
+    uint64_t firstPoseAt = 0;
+    bool     judged = false;
+};
+std::unordered_map<uint32_t, Rec> g_recs;
+std::vector<uint64_t> g_lagsMs;          // PropSpawn arrival to first roll pose; information only
+bool     g_rainStarted = false;
+int      g_judged = 0;
+
+struct RestMark { uint32_t eid = 0; float x = 0, y = 0, z = 0; uint64_t readAt = 0; bool judged = false; };
+RestMark g_rest[kMaxRestMarks];
+bool     g_restRead[kMaxRestMarks] = {};
+int      g_restJudged = 0;
+
+uint64_t g_nextClientAt = 0;
+
+// ---- the host's ----------------------------------------------------------------------------------------------------------
+bool     g_readySaid = false;
+int      g_restMarked = 0;
+double   g_costUs = 0;
+uint64_t g_costSince = 0;
+LARGE_INTEGER g_qpcFreq{};
+
+void Verdict(RV::Outcome o, const char* fmt, ...) {
+    g_done = true;
+    char text[320];
+    va_list ap;
+    va_start(ap, fmt);
+    std::vsnprintf(text, sizeof(text), fmt, ap);
+    va_end(ap);
+    RV::Say(Tag(), o, "%s", text);
+}
+
+float Dist(float ax, float ay, float az, float bx, float by, float bz) {
+    const float dx = ax - bx, dy = ay - by, dz = az - bz;
+    return std::sqrt(dx * dx + dy * dy + dz * dz);
+}
+
+void OnHostRest(uint32_t eid, float x, float y, float z) {
+    if (g_restMarked >= kMaxRestMarks) return;
+    char name[24], text[96];
+    std::snprintf(name, sizeof(name), "clump_rest_%d", g_restMarked + 1);
+    std::snprintf(text, sizeof(text), "%u %.1f %.1f %.1f", eid, x, y, z);
+    PS::Mark(name, std::string(text));
+    ++g_restMarked;
+    UE_LOGI("clump_drill: rest mark %d eid=%u at %.0f %.0f %.0f", g_restMarked, eid, x, y, z);
+}
+
+// A rest mark the client has had a second with: the mirror of its eid must stand near the host's place.
+void JudgeRest(RestMark& m) {
+    m.judged = true;
+    const auto it = g_recs.find(m.eid);
+    void* const mirror = it == g_recs.end() ? nullptr : coop::remote_prop::ResolveLiveActorByEid(m.eid);
+    ue_wrap::FVector at{};
+    if (!mirror || !E::TryGetActorLocation(mirror, at)) {
+        UE_LOGI("clump_drill: rest mark eid=%u has no live mirror here (information)", m.eid);
+        return;
+    }
+    const float d = Dist(at.X, at.Y, at.Z, m.x, m.y, m.z);
+    ++g_restJudged;
+    UE_LOGI("clump_drill: rest eid=%u mirror %.0f cm from the host's place", m.eid, d);
+    if (d > kRestMirrorCm)
+        Verdict(RV::Outcome::Fail, "rest: the mirror of eid=%u stands %.0f cm from the host's place (over %.0f)", m.eid, d,
+                kRestMirrorCm);
+}
+
+void SayLag() {
+    if (g_lagsMs.empty()) return;
+    std::vector<uint64_t> v = g_lagsMs;
+    std::nth_element(v.begin(), v.begin() + static_cast<std::ptrdiff_t>(v.size() / 2), v.end());
+    UE_LOGI("clump_drill: PropSpawn to first roll pose, median %llu ms over %zu clumps (information)",
+            static_cast<unsigned long long>(v[v.size() / 2]), v.size());
+}
+
+void ClientTick() {
+    if (g_done) return;
+    const uint64_t now = ::GetTickCount64();
+    if (now < g_nextClientAt) return;
+    g_nextClientAt = now + kClientCadenceMs;
+    std::string text;
+    if (!g_rainStarted && PS::Peek("clump_rain", text)) g_rainStarted = true;
+    // mp.py reads --rejoin-marker from the rejoining CLIENT's log, so the client says the host's ready line itself.
+    if (ArmOf() == Arm::MidJoin && !g_readySaid && PS::Peek("clump_ready", text)) {
+        g_readySaid = true;
+        UE_LOGI("clump_drill: rain judged-ready (the host's ten birth rows are open)");
+    }
+    for (int i = 0; i < kMaxRestMarks; ++i) {
+        if (!g_restRead[i]) {
+            char name[24];
+            std::snprintf(name, sizeof(name), "clump_rest_%d", i + 1);
+            RestMark m;
+            if (PS::Peek(name, text) && sscanf_s(text.c_str(), "%u %f %f %f", &m.eid, &m.x, &m.y, &m.z) == 4) {
+                m.readAt = now;
+                g_rest[i] = m;
+                g_restRead[i] = true;
+            }
+        } else if (!g_rest[i].judged && now - g_rest[i].readAt >= kRestSettleMs) {
+            JudgeRest(g_rest[i]);
+            if (g_done) return;
+        }
+    }
+    // The rain's end is the host's mark; nothing changes after it, so the verdict is decided here.
+    if (PS::Peek("clump_done", text)) {
+        SayLag();
+        const int need = ArmOf() == Arm::MidJoin ? kMidJoinJudged : kRainRollJudged;
+        if (g_judged >= need)
+            Verdict(RV::Outcome::Pass, "%d clumps judged, none frozen; %d rest mark(s) judged", g_judged, g_restJudged);
+        else
+            Verdict(RV::Outcome::Invalid, "the rain ended with %d clump(s) judged (need %d)", g_judged, need);
+    }
+}
+
+void HostTick() {
+    if (ArmOf() == Arm::MidJoin && !g_readySaid && coop::trash_roll::dev::BirthRowsOpened() >= kReadyRows) {
+        g_readySaid = true;
+        PS::Mark("clump_ready");
+        UE_LOGI("clump_drill: rain judged-ready (%d birth rows opened)", coop::trash_roll::dev::BirthRowsOpened());
+    }
+}
+
+}  // namespace
+
+void Install(coop::net::Session& session) {
+    if (ArmOf() == Arm::Off || g_begun) return;
+    g_isHost = session.role() == coop::net::Role::Host;
+    g_isClient = session.role() == coop::net::Role::Client;
+    if (!PS::Begin(Tag())) return;
+    g_begun = true;
+    if (g_isHost) coop::trash_roll::dev::SetRestCloseObserver(&OnHostRest);
+    UE_LOGI("clump_drill: armed (%s, %s)", ArmOf() == Arm::MidJoin ? "mid_join" : "rain_roll", g_isHost ? "host" : "client");
+}
+
+void Tick(coop::net::Session& /*session*/) {
+    if (!g_begun) return;
+    if (g_isHost) HostTick();
+    if (g_isClient) ClientTick();
+}
+
+void OnDisconnect() {
+    g_recs.clear();
+    g_lagsMs.clear();
+    g_judged = g_restJudged = 0;
+    g_rainStarted = false;
+    g_done = false;
+    g_readySaid = false;
+    for (bool& r : g_restRead) r = false;
+}
+
+void OnMaterialised(uint32_t eid, uint8_t chipType, bool isClump, bool convert, float x, float y, float z) {
+    if (!g_begun || !g_isClient || g_done || convert) return;
+    const bool inBracket = coop::join_progress::Active();
+    if (!isClump) {
+        // A flesh pile that comes by its own PropSpawn after the rain began, outside the join's snapshot, is the census route:
+        // a clump that landed before it was rolling was never a clump here.
+        if (ArmOf() == Arm::RainRoll && g_rainStarted && !inBracket && chipType == kFleshChip &&
+            g_recs.find(eid) == g_recs.end())
+            Verdict(RV::Outcome::Fail, "pile route: a flesh pile eid=%u arrived by a PropSpawn (the census route)", eid);
+        return;
+    }
+    if (g_recs.size() >= kMaxRecs) return;
+    Rec r;
+    r.matAt = ::GetTickCount64();
+    r.mx = x; r.my = y; r.mz = z;
+    r.chip = chipType;
+    r.clump = true;
+    r.inBracket = inBracket;
+    g_recs.emplace(eid, r);
+}
+
+void OnRollPose(uint32_t eid) {
+    if (!g_begun || !g_isClient || g_done) return;
+    const auto it = g_recs.find(eid);
+    if (it == g_recs.end()) return;
+    Rec& r = it->second;
+    if (++r.poses == 1) {
+        r.firstPoseAt = ::GetTickCount64();
+        g_lagsMs.push_back(r.firstPoseAt - r.matAt);
+    }
+}
+
+void OnConvert(uint32_t eid, uint8_t kind, float x, float y, float z) {
+    if (!g_begun || !g_isClient || g_done || kind != coop::net::propconvert_kind::kToPile) return;
+    const auto it = g_recs.find(eid);
+    if (it == g_recs.end()) return;
+    Rec& r = it->second;
+    if (r.judged || !r.clump || r.chip != kFleshChip) return;
+    // The arm's population: rain_roll the clumps that came with the rain, mid_join the ones a snapshot made.
+    if (r.inBracket != (ArmOf() == Arm::MidJoin)) return;
+    const float host = Dist(r.mx, r.my, r.mz, x, y, z);
+    if (host < kJudgedHostCm) return;
+    r.judged = true;
+    void* const mirror = coop::remote_prop::ResolveLiveActorByEid(eid);
+    ue_wrap::FVector at{};
+    float moved = -1.f;
+    if (mirror && E::TryGetActorLocation(mirror, at)) moved = Dist(r.mx, r.my, r.mz, at.X, at.Y, at.Z);
+    ++g_judged;
+    UE_LOGI("clump_drill: judged eid=%u host move %.0f cm, mirror move %.0f cm (information), %u roll pose(s) -> %s", eid, host,
+            moved, r.poses, r.poses == 0 ? "FROZEN" : "rolled");
+    if (r.poses == 0) {
+        Verdict(RV::Outcome::Fail, "frozen: eid=%u moved %.0f cm on the host and its mirror took no roll pose", eid, host);
+        return;
+    }
+    if (ArmOf() == Arm::MidJoin && g_judged >= kMidJoinJudged)
+        Verdict(RV::Outcome::Pass, "%d snapshot clumps judged, none frozen", g_judged);
+}
+
+void OnRainSpawned() {
+    if (!g_begun || !g_isHost) return;
+    PS::Mark("clump_rain");
+}
+
+void OnRainDone() {
+    if (!g_begun || !g_isHost) return;
+    PS::Mark("clump_done");
+}
+
+CostScope::CostScope() {
+    if (!g_begun || !g_isHost) return;
+    if (g_qpcFreq.QuadPart == 0) ::QueryPerformanceFrequency(&g_qpcFreq);
+    LARGE_INTEGER t;
+    ::QueryPerformanceCounter(&t);
+    t0_ = t.QuadPart;
+}
+
+CostScope::~CostScope() {
+    if (t0_ == 0) return;
+    LARGE_INTEGER t;
+    ::QueryPerformanceCounter(&t);
+    g_costUs += static_cast<double>(t.QuadPart - t0_) * 1.0e6 / static_cast<double>(g_qpcFreq.QuadPart);
+    const uint64_t now = ::GetTickCount64();
+    if (g_costSince == 0) g_costSince = now;
+    if (now - g_costSince < 1000) return;
+    const int rows = coop::trash_roll::dev::BirthRowsLive();
+    if (rows > 0)
+        UE_LOGI("clump_drill: cost tickcarry+roll %.0f us rows %d", g_costUs, rows);
+    g_costUs = 0;
+    g_costSince = now;
+}
+
+}  // namespace coop::dev::clump_drill

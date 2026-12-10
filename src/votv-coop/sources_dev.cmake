@@ -514,6 +514,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/pi3_arms.cpp
     src/coop/dev/pi3_drill.cpp
     src/coop/dev/native_spawn_probe.cpp
+    src/coop/dev/clump_drill.cpp
     src/coop/dev/clump_probe.cpp
     src/coop/dev/clump_probe_rain.cpp
     src/coop/dev/deskaudio_probe.cpp

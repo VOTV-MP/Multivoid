@@ -1,6 +1,7 @@
 // coop/dev/clump_probe_rain.cpp -- the flesh rain knob of the clump probe; see coop/dev/clump_probe.h (TickRain).
 
 #include "coop/dev/clump_probe.h"
+#include "coop/dev/clump_drill.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -57,6 +58,7 @@ void SpawnRain() {
     E::TryGetActorLocation(actor, at);
     UE_LOGI("clump_probe: flesh rain spawned at %.1f %.1f %.1f", at.X, at.Y, at.Z);
     g_phase = Phase::Raining;
+    coop::dev::clump_drill::OnRainSpawned();
     g_phaseAt = ::GetTickCount64();
 }
 
@@ -85,6 +87,7 @@ void TickRain(coop::net::Session& session) {
         if (now - g_phaseAt < kRainWatchMs) return;
         g_phase = Phase::Done;
         UE_LOGI("clump_probe: DONE");
+        coop::dev::clump_drill::OnRainDone();
         return;
     case Phase::Done:
         return;

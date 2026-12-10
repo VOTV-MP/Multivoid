@@ -13,6 +13,7 @@
 #include "coop/player/item_activate.h"
 #include "coop/props/container_break.h"
 #include "coop/session/join_progress.h"
+#include "coop/dev/clump_drill.h"  // OnConvert: the clump birth drill's judge
 #include "coop/dev/dronesack_drill.h"  // NoteWirePropDestroy (the drone sack drill's record)
 #include "coop/dev/letgo_release_delay.h"  // Release: remote_prop::OnRelease, held first on a client when the knob is set
 #include "coop/creatures/npc_mirror.h"
@@ -320,6 +321,7 @@ bool HandleEntityEvent(net::Session& session,
         // resolves its eid. A null return is a failed spawn (a transient class miss), logged since
         // the re-grab destroy would not propagate -- unless the convert was held for its eid's
         // deferred bind (bind_wait), which replays it at the bind: that is no failure.
+        coop::dev::clump_drill::OnConvert(p.oldEid, p.kind, p.locX, p.locY, p.locZ);   // [dev] the clump drill's judge, a latched read when off
         if (!remote_prop::OnConvert(p, localPlayer, msg.senderPeerSlot) &&
             !coop::element::bind_wait::Holds(p.newEid, static_cast<uint16_t>(net::ReliableKind::PropConvert))) {
             UE_LOGW("event_feed: PropConvert newEid=%u pile spawn FAILED -- a re-grab of this "

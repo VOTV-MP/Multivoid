@@ -3,6 +3,8 @@
 #include "ue_wrap/core/gc_pin.h"
 #include "coop/props/trash_mirror.h"
 
+#include "coop/dev/clump_drill.h"  // [dev] the clump birth drill's record of a made mirror
+#include "coop/dev/clump_probe.h"  // [dev] the clump probe's reading of a made mirror
 #include "coop/dev/pile_defer_drill.h"  // [dev] the pile deferral drill counts a deferred eid's mirrors
 #include "coop/element/element.h"
 #include "coop/element/element_deleter.h"
@@ -140,6 +142,10 @@ void* Materialize(coop::element::ElementId eid, const std::wstring& className, u
     // collision would be right.
     const bool isClump = ue_wrap::prop::IsGarbageClump(native);
     if (isClump) E::SetActorEnableCollision(native, false);
+    // [dev] the clump probe's mirror reading and the clump drill's record, both latched reads when off. A clump re-skinned in
+    // place by a convert is no new mirror.
+    if (isClump && !rebindInPlace) coop::dev::clump_probe::OnMirrorApplied(native, eid);
+    coop::dev::clump_drill::OnMaterialised(eid, chipType, isClump, rebindInPlace, loc.X, loc.Y, loc.Z);
 
     if (!skipBind) {
         coop::remote_prop::RegisterPropMirror(eid, native, L"", className, senderSlot, rebindInPlace);

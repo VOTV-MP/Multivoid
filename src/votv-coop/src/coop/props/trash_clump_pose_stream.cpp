@@ -2,6 +2,7 @@
 
 #include "coop/props/trash_clump_pose_stream.h"
 
+#include "coop/dev/clump_drill.h"           // [dev] the clump birth drill counts a mirror's roll poses
 #include "coop/props/active_drive.h"        // ActiveDrive + BeginLerpToPose / AdvanceLerp (the shared interp)
 #include "coop/net/protocol.h"        // TrashClumpPoseSnapshot
 #include "coop/net/session.h"         // TakeRemoteTrashCarryBatch
@@ -63,6 +64,7 @@ void TickApplyAndDrive(coop::net::Session& s) {
             }
             AD::BeginLerpToPose(d, ue_wrap::FVector{snap.x, snap.y, snap.z},
                                 ue_wrap::FRotator{snap.pitch, snap.yaw, snap.roll}, nowMs);
+            coop::dev::clump_drill::OnRollPose(snap.eid);   // [dev] a latched read when the drill is off
             const uint32_t n = ++g_applyCount;
             if (n <= 3 || (n % 60) == 0)
                 UE_LOGI("[TRASH-CARRY] CLIENT APPLY eid=%u ctx=%u -> target(%.1f,%.1f,%.1f) (per-eid carry drive)",

@@ -2,6 +2,8 @@
 
 #include "coop/props/clump_birth.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/element/element.h"
 #include "coop/player/level_visit.h"
 #include "coop/props/host_spawn_watcher.h"
@@ -56,8 +58,14 @@ bool IsClumpClass(void* cls) {
     return is;
 }
 
+// [dev] the red arm of clump_drill=rain_roll: the family takes no birth, so the census is the only route.
+bool BirthOff() {
+    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::clump_birth_off);
+    return off;
+}
+
 void OnBirth(void* actor) {
-    if (!actor) return;
+    if (!actor || BirthOff()) return;
     // A visited map's own clump is that machine's and goes with the map (the watcher's prop filter says the same).
     if (coop::level_visit::InVisitedMap(actor)) return;
     // Born of a pile: its pile's id was moved onto it at the deferred spawn, and its birth is the pile's convert.

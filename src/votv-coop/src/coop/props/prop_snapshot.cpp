@@ -443,7 +443,9 @@ bool SendPropBirthToSlot(void* actor, int slot) {
     const bool taken = s->SendReliableToSlot(slot, coop::net::ReliableKind::PropSpawn, &p, sizeof(p));
     // A clump's row says what the actor is; its carry generation rides behind it, on the same
     // lane, or the joiner holds every pose of it for good.
-    if (ue_wrap::prop::IsGarbageClump(actor))
+    // [dev] clump_snapshot_gen_off, the red of the clump drill's mid_join arm, leaves the generation out.
+    static const bool genOff = coop::config::ResolveFlag(coop::config_registry::rows::clump_snapshot_gen_off);
+    if (ue_wrap::prop::IsGarbageClump(actor) && !genOff)
         coop::trash_channel::ExpressClumpGeneration(*s, eid, actor, slot);
     // The prop's own save record to the same slot, behind its spawn row: a prop whose state
     // changed after the transferred save was written is not in that save.

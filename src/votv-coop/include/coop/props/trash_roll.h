@@ -15,6 +15,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 namespace coop::net { class Session; }
 
 namespace coop::trash_roll {
@@ -44,5 +46,14 @@ void Tick(coop::net::Session& s, void* localPlayer);
 
 // Session end: forget the pending and rolling clumps and zero the tally. Game thread.
 void OnDisconnect();
+
+namespace dev {   // read by the clump birth drill (coop/dev/clump_drill); inert unless set
+// Told of each birth row that ended by the rest rule: its eid and the clump's place. Null by default.
+using RestCloseFn = void (*)(uint32_t eid, float x, float y, float z);
+void SetRestCloseObserver(RestCloseFn fn);
+// Birth rows opened this session, and live now.
+int BirthRowsOpened();
+int BirthRowsLive();
+}  // namespace dev
 
 }  // namespace coop::trash_roll
