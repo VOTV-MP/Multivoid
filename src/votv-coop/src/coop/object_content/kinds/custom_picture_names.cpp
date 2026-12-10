@@ -315,7 +315,7 @@ uint32_t HeldKey(const N::CustomPicturePayload& p) { return p.eid; }
 
 // ---- the host's judge --------------------------------------------------------------------------------------------------
 
-enum class Why : uint8_t { Dead, QueueFull, NoPiece, NotPictured, OutOfReach, NoTarget, NotRun };
+enum class Why : uint8_t { Dead, QueueFull, NoPiece, NotPictured, OutOfReach, NoTarget, NotRun, NotShared };
 
 const char* WhyName(Why w) {
     switch (w) {
@@ -326,6 +326,7 @@ const char* WhyName(Why w) {
     case Why::OutOfReach:  return "the piece is out of the sender's reach";
     case Why::NoTarget:    return "the piece's place does not read, so its reach cannot be measured";
     case Why::NotRun:      return "the piece's own paint left its name as it was";
+    case Why::NotShared:   return "the name is not a picture the host shows";
     }
     return "?";
 }
@@ -389,6 +390,16 @@ bool Execute(N::Session& s, uint8_t slot, const N::CustomPicturePayload& p) {
         return true;
     }
     const std::wstring want = TakeName(p);
+    // A client names only what the host shows (an announced row), or none: the host never takes a client's value on the strength of
+    // the client's UI (MTA's server keeps a whitelist of what a client may change, CGame.cpp:2740-2750). A refused name makes no FName.
+    ue_wrap::picture_pieces::Piece shown = ue_wrap::picture_pieces::Piece::Poster;
+    coop::object_content::custom_picture::names::List shownList = coop::object_content::custom_picture::names::List::Posters;
+    if (!want.empty() && !(ue_wrap::picture_pieces::PieceOf(subject.actor, shown) &&
+                           ue_wrap::picture_pieces::ListOf(subject.actor, shown, shownList) &&
+                           coop::object_content::custom_picture::host::IsAnnounced(shownList, want))) {
+        RefuseAsk(slot, p, Why::NotShared);
+        return true;
+    }
     std::wstring have;
     {
         RF::Scope scope(slot, 0);  // the paint's own hints and sounds, if any, are the asker's

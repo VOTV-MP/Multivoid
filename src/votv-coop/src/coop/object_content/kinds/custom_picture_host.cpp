@@ -556,6 +556,8 @@ BytesPtr BytesOf(const Id& id) {
 
 size_t Cached() { return g_cache.size(); }
 
+bool IsAnnounced(names::List list, const std::wstring& name) { return RowOf(KeyOf(list, name)) != nullptr; }
+
 void Clear() {
     g_cache.clear();
     g_queue.clear();
@@ -706,6 +708,11 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     want::ClearServed();
     Observe(&p1, names::List::Posters, L"hot.png", R::FName{}, false, anyFile);
     check(!g_rows[0].cold && IsKnown(khot) && g_queue.empty() && BytesOf(hot.row.id), "a re-paint of a cold key warms its row again, with no read");
+    g_rows[0].cold = true;
+    check(IsAnnounced(names::List::Posters, L"HOT.png") && !IsAnnounced(names::List::Rugs, L"hot.png") &&
+              !IsAnnounced(names::List::Posters, L"cold.png"),
+          "a row warm or cold is announced, in its own list and whatever the case; another name is not");
+    g_rows[0].cold = false;
     Release(&p1);
     Job again;
     again.name = L"hot.png";

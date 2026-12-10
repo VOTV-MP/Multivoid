@@ -246,6 +246,10 @@ void Offer(const Id& id, BytesPtr bytes);
 BytesPtr BytesOf(const Id& id);
 size_t Cached();
 
+// Whether the host has a row for (list, name), warm or cold: a picture the host shows, or showed and still keeps. A string
+// compare on the name (without regard to case); no FName is made for a name the host does not have. Game thread.
+bool IsAnnounced(names::List list, const std::wstring& name);
+
 // The host's picture work, each tick (a no-op on a client): the session-start sweep once the host's world has settled, the
 // finished encodes drained and announced, and the next queued picture read back (one a frame, one encode in flight).
 void Tick();
