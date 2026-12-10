@@ -1,4 +1,4 @@
-// coop/props/prop_act_self.cpp -- the Self family (208 of prop_act's registry): a client's verb whose target is its own player, run
+// coop/props/prop_act_self.cpp -- the Self family (family 31 of prop_act's registry): a client's verb whose target is its own player, run
 // by the host. See coop/props/prop_act_self.h.
 //
 // 0.9.0n. A bunny egg's last bite (`eaten`) starts the easter bunny's anger, a bunnySpawner_C, if none runs; an eaten banana's
@@ -29,7 +29,9 @@
 #include "coop/props/prop_act_families.h"
 #include "coop/props/prop_act_judge.h"
 #include "coop/props/prop_act_request.h"
+#include "coop/props/prop_act_run.h"
 
+#include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
@@ -52,6 +54,8 @@ namespace sg = ue_wrap::script_gate;
 namespace RQ = coop::prop_act_request;
 namespace PF = coop::prop_act_families;
 namespace K  = coop::prop_act_kit;
+namespace RU = coop::prop_act_run;
+namespace CC = ue_wrap::component_calls;
 using coop::prop_act_host::Tally;
 
 UE_FACT_FN(kRowEggEaten, "prop_act_self", L"prop_easteregg_bunnyOwn_C", L"eaten", Declared);
@@ -174,7 +178,7 @@ void* GamemodeCar() {
 
 void SoundCar(void* car) {
     g_alarmReplay = true;
-    K::Run0(car, L"alarm");
+    CC::CallParamlessNamed(car, L"alarm");
     g_alarmReplay = false;
 }
 
@@ -233,7 +237,7 @@ std::optional<Tally> Judge(N::Session&, uint8_t slot, const N::PropActRequestPay
     if (op == 0 || op >= kOpEnd || !K::ZeroFrom(req.verb, op == kOpLeftover ? 6 : 1)) return Tally::FitFamilyArg;
     // The player the ask names is the sender's own; the red takes any player's.
     const EL::Player* const own = coop::players::Registry::Get().GetPlayerElement(slot);
-    if (!AnyPlayer() && (!own || static_cast<uint32_t>(own->GetId()) != req.eid || player != K::BodyOf(slot))) return Tally::FitFamilyArg;
+    if (!AnyPlayer() && (!own || static_cast<uint32_t>(own->GetId()) != req.eid || player != RU::BodyOf(slot))) return Tally::FitFamilyArg;
     if (op == kOpLeftover) {
         const Leftover l = LeftoverOf(req);
         if (l.food != kBanana && l.food != kFoodBox) return Tally::FitFamilyArg;
@@ -248,7 +252,7 @@ std::optional<Tally> Judge(N::Session&, uint8_t slot, const N::PropActRequestPay
 // The leftover where the world food stands, or at the eater's feet for a hand's food and for a world food the eat's commit has
 // ended already (the commit is taken at its arrival, this ask in the slot's queue).
 bool MakeLeftover(uint8_t slot, const Leftover& l) {
-    void* const body = K::BodyOf(slot);
+    void* const body = RU::BodyOf(slot);
     ue_wrap::FVector by{}, at{};
     if (!body || !E::TryGetActorLocation(body, by)) return false;
     at = by;
@@ -289,8 +293,8 @@ bool ApplyHostRun(N::Session& s, uint8_t slot, const N::PropActRequestPayload& r
         ok = true;
         break;
     case kOpAltar:
-        if (void* const altar = AltarNear(K::BodyOf(slot))) {
-            K::Run0(altar, L"check");
+        if (void* const altar = AltarNear(RU::BodyOf(slot))) {
+            CC::CallParamlessNamed(altar, L"check");
             ok = true;
         }
         break;

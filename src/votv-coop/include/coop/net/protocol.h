@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 353;
+inline constexpr uint16_t kProtocolVersion = 354;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -2679,13 +2679,13 @@ struct PhotoFlashAskPayload {
 static_assert(sizeof(PhotoFlashAskPayload) == 16, "PhotoFlashAskPayload must be 16 bytes");
 
 // A state family's prop (PropActState): its element id, the family's state kind (1 a treasure chest, 2 a bee box, 3 a switch, 4 a
-// butter churn's crank, 5 its level, 6 a vending machine, 7 a wasp nest, 8 a dodecahedron, 9 a rune, 10 fire, 11 an arir crate's alarm, 12 a stock prop (six bytes, coop/props/prop_act_kit), 13 a kitchen machine (ten) and the
+// butter churn's crank, 5 its level, 6 a vending machine, 7 a wasp nest, 8 a dodecahedron, 9 a rune, 10 fire, 11 an arir crate's alarm, 12 a stock prop (six bytes, coop/props/prop_act_kit), 13 a kitchen machine (ten), 14 a gadget (six)) and the
 // family's own bytes of
 // state, `len` of them (a chest's one byte of flags; a hive's flags byte and its honey; a switch's on byte and its level byte; a
 // churn's crank one byte, its level the milk as a float and a butter byte; a vending machine's balance as an int32, a count byte and
 // that many int16 stocks; a nest's active byte; a dodecahedron's isActive byte; a rune's active byte; a crate's alarm byte; a stock
 // prop's class byte, flags byte and int32 value; a kitchen machine's the same six and then a float, a running microwave's seconds
-// left: ten).
+// left: ten; a gadget's the same six, a tripod's angles or a clock's alarm packed in the int32).
 // The wire carries the 8 bytes before `bytes` and `len` bytes after them (the ShotReport shape). `join` is 1 for a joiner's
 // snapshot, which plays no transition. `pad` is zero, and a receiver refuses a message that sets it; the family's own `valid`
 // demands its exact length.
@@ -3706,13 +3706,14 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      // coop/props/prop_act_hostact) carries its kind in verb[0], 1..4, and no state kind.
                                      HostAction = 27,
                                      // Gadget (a tripod's turn, a table clock's alarm, coop/props/prop_act_gadget) carries the
-                                     // state it wants after its op.
-                                     Gadget = 204,
-                                     // Touch (a press on a prop of no state family, coop/props/prop_act_touch) takes no argument.
-                                     Touch = 206,
+                                     // state it wants after its op; its state kind is 14.
+                                     Gadget = 29,
+                                     // Touch (a press on a prop of no state family, coop/props/prop_act_touch) takes no argument
+                                     // and keeps no state kind.
+                                     Touch = 30,
                                      // Self (a verb on the asker's own player: its keys, its eat's leftover,
-                                     // coop/props/prop_act_self) names that player.
-                                     Self = 208 };
+                                     // coop/props/prop_act_self) names that player and keeps no state kind.
+                                     Self = 31 };
 enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5, Dead = 6 };
 inline constexpr uint8_t kPropActReasons = 7;   // Granted..Dead: the per-reason counter width
 

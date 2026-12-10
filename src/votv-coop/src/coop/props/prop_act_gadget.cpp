@@ -1,4 +1,4 @@
-// coop/props/prop_act_gadget.cpp -- the gadgets (family 204 of prop_act's registry, state kind 204): a camcorder tripod's angles and
+// coop/props/prop_act_gadget.cpp -- the gadgets (family 29 of prop_act's registry, state kind 14): a camcorder tripod's angles and
 // a table clock's alarm, a client's turn or setting asked as the state it wants and set by the host; and a Lambert's heal, kept to
 // each machine's own player.
 //
@@ -24,6 +24,7 @@
 #include "coop/props/prop_act_request.h"
 #include "coop/props/prop_act_state.h"
 
+#include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
@@ -45,6 +46,7 @@ namespace sg = ue_wrap::script_gate;
 namespace RQ = coop::prop_act_request;
 namespace PF = coop::prop_act_families;
 namespace K  = coop::prop_act_kit;
+namespace CC = ue_wrap::component_calls;
 using coop::prop_act_host::Tally;
 
 UE_FACT_FN(kRowTripodAngle, "prop_act_gadget", L"prop_vidcamTripod_C", L"setAngle", Declared);
@@ -120,7 +122,7 @@ void TurnTo(void* tripod, uint32_t v) {
     *ay = y;
     *az = z;
     g_applying = tripod;
-    K::Run0(tripod, L"setAngle");
+    CC::CallParamlessNamed(tripod, L"setAngle");
     g_applying = nullptr;
 }
 
@@ -139,8 +141,8 @@ void WriteClock(void* o, uint32_t v) {
     K::SetBool(o, L"alarm", (v & kAlarmSet) != 0);
     K::SetBool(o, L"ringing", (v & kRinging) != 0);
     g_applying = o;
-    K::Run0(o, L"setAlarmed");
-    K::Run0(o, L"upd");
+    CC::CallParamlessNamed(o, L"setAlarmed");
+    CC::CallParamlessNamed(o, L"upd");
     g_applying = nullptr;
 }
 
@@ -299,7 +301,7 @@ const PF::Family kFamily = {
     .ignoresReservation = true,   // a turn or a setting holds nothing and moves nothing of another's
     .ignoresHold = true,
     .onReply = &K::OnReply,
-    .stateKind = 204,
+    .stateKind = 14,
     .stateClasses = kClasses,
     .read = &Read,
     .write = &Write,

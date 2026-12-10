@@ -1,4 +1,4 @@
-// coop/props/prop_act_touch.cpp -- the Touch family (206 of prop_act's registry): a client's press on a prop of no state family,
+// coop/props/prop_act_touch.cpp -- the Touch family (family 30 of prop_act's registry): a client's press on a prop of no state family,
 // run by the host; and the bodies of the host's alone that a client's copy never runs.
 //
 // 0.9.0n. A spatula's right use adds (0, 0, 300) cm/s and a spin of its player's facing times 300 deg/s to what its trace hits; a
@@ -23,9 +23,11 @@
 #include "coop/props/prop_act_families.h"
 #include "coop/props/prop_act_judge.h"
 #include "coop/props/prop_act_request.h"
+#include "coop/props/prop_act_run.h"
 
 #include "ue_wrap/actors/prop_use.h"
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
@@ -47,6 +49,8 @@ namespace EL = coop::element;
 namespace sg = ue_wrap::script_gate;
 namespace PF = coop::prop_act_families;
 namespace K  = coop::prop_act_kit;
+namespace RU = coop::prop_act_run;
+namespace CC = ue_wrap::component_calls;
 using coop::prop_act_host::Tally;
 
 UE_FACT_FN(kRowSpatula, "prop_act_touch", L"prop_spatula_C", L"playerHandUse_RMB", Declared);
@@ -132,7 +136,7 @@ sg::Verdict PreTio(const sg::Call& c) {
     if (!K::IsClient() || AskOff() || !PF::SharedTarget(c.object, EL::ElementType::Prop, eid)) return sg::Verdict::Run;
     coop::hit_intent::Swing swing;
     if (coop::hit_intent::ReadLocalSwing(c, swing)) {
-        K::Sound(c.object, L"shitlog", true);
+        CC::Activate(K::Comp(c.object, L"shitlog"), true);
         K::Ask(c.object, EL::ElementType::Prop, N::PropActFamily::Touch, kOpTio);
     }
     return sg::Verdict::Cancel;
@@ -189,7 +193,7 @@ bool Flip(void* prop, void* body) {
 bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload& req, void* prop) {
     const K::HostRunScope running;
     const uint8_t op = static_cast<uint8_t>(req.verb[0]);
-    void* const body = K::BodyOf(slot);
+    void* const body = RU::BodyOf(slot);
     bool ok = false;
     switch (op) {
     case kOpFlip: ok = Flip(prop, body); break;
@@ -203,13 +207,13 @@ bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload& req
         // Its own take, as that player's: the Halloween master counts it and the pumpkin ends (its destroy crosses).
         ok = ue_wrap::prop_use::CallActionOptionIndex(prop, body, nullptr, {}, kActTake, nullptr);
         break;
-    case kOpSlice: K::Run0(prop, L"slice"); ok = true; break;   // its pieces host-born, its end the host's destroy
+    case kOpSlice: CC::CallParamlessNamed(prop, L"slice"); ok = true; break;   // its pieces host-born, its end the host's destroy
     case kOpSafe:
         // Unlocked and opened once: the loot is the host's births.
         g_opened.insert(EidOf(prop));
         K::SetBool(prop, L"locked", false);
-        K::Run0(prop, L"opened");
-        K::Run0(prop, L"updLock");
+        CC::CallParamlessNamed(prop, L"opened");
+        CC::CallParamlessNamed(prop, L"updLock");
         ok = true;
         break;
     default: break;

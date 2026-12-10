@@ -1,6 +1,6 @@
 // coop/props/prop_act_kit.h -- IMPLEMENTATION-PRIVATE (src tree, not include/): what the families ported from Ghezra/Multivoid's prop
 // verb lane share (prop_act_curio and its kin): a property by name as a pointer into a
-// prop, a component, a watched call's action, the session's role, a family's ask, and the six bytes their states are (the
+// prop, a component, a watched call's action and object parameter, the session's role, a family's ask, and the six bytes their states are (the
 // prop's place in its family's class list, a byte of flags and an int32 value; the kitchen's adds a float after them, ten bytes,
 // and packs those itself). A property's offset and a prop's place in a class
 // list are asked of the class once and kept per class object (the names are string literals: a pointer stands for its text).
@@ -42,6 +42,8 @@ bool PropNameIs(void* o, const wchar_t* want);
 void* Comp(void* o, const wchar_t* name);
 // A watched call's `action` byte (0 when it has none).
 uint8_t ActionOf(const ue_wrap::script_gate::Call& c);
+// A watched call's object parameter by name, or null.
+void* ObjectParam(const ue_wrap::script_gate::Call& c, const wchar_t* name);
 // The gamemode's own spawn of a prop row at `at`, as the spawn menu makes one: the host's, so it reaches every player.
 void* SpawnRow(const wchar_t* row, const ue_wrap::FVector& at);
 

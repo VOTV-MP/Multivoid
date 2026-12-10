@@ -45,7 +45,7 @@ struct MemoKeyHash {
     }
 };
 using MemoMap = std::unordered_map<MemoKey, Memo, MemoKeyHash>;
-MemoMap g_fields, g_bools, g_kinds;
+MemoMap g_fields, g_bools, g_kinds, g_params;
 
 // The entry for (cls, what), `fresh` when it must be asked anew (new, or its class object is not the one it was asked of).
 Memo& Entry(MemoMap& map, void* cls, const void* what, bool& fresh) {
@@ -171,6 +171,15 @@ uint8_t ActionOf(const ue_wrap::script_gate::Call& c) {
     static R::ParamOffset s_action(L"action");
     const int32_t off = c.function && c.locals ? s_action.Of(c.function) : -1;
     return off >= 0 ? static_cast<uint8_t>(c.locals[off]) : 0;
+}
+
+void* ObjectParam(const ue_wrap::script_gate::Call& c, const wchar_t* name) {
+    void* const fn = c.function && c.locals ? c.function : nullptr;
+    if (!fn) return nullptr;
+    bool fresh = false;
+    Memo& m = Entry(g_params, fn, name, fresh);   // asked of each function once: the same parameter of the function that comes again
+    if (fresh) m.off = R::FindParamOffset(fn, name);
+    return m.off >= 0 ? *reinterpret_cast<void* const*>(c.locals + m.off) : nullptr;
 }
 
 void* SpawnRow(const wchar_t* row, const ue_wrap::FVector& at) {
