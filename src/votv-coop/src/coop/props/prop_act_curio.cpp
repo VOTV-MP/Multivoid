@@ -69,6 +69,9 @@ using coop::prop_act_host::Tally;
 UE_FACT_FN(kRowObeliskWalk, "prop_act_curio", L"prop_obelisk_C",
            L"BndEvt__obelisk_walk_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature", Declared);
 UE_FACT_FN(kRowObeliskHook, "prop_act_curio", L"prop_obelisk_C", L"hookTension", Declared);
+// The waking's own body runs on in the obelisk's ubergraph: the walk box's overlap shuts the box and starts Delay(10), whose resume
+// (entry 15) turns the hum on, and nothing but this graph call says so.
+UE_FACT_FN(kRowObeliskGraph, "prop_act_curio", L"prop_obelisk_C", L"ExecuteUbergraph_prop_obelisk", Declared);
 UE_FACT_FN(kRowSkyUse, "prop_act_curio", L"prop_skypiece_C", L"actionOptionIndex", Declared);
 UE_FACT_FN(kRowToyUse, "prop_act_curio", L"prop_watoy_C", L"actionOptionIndex", Declared);
 UE_FACT_FN(kRowToyStart, "prop_act_curio", L"prop_watoy_C", L"Activate", Declared);
@@ -388,6 +391,22 @@ void Tell(void* prop) {
 }
 void PostTell(const sg::Call& c) { Tell(c.object); }
 
+// HOST: the obelisk's wake ends with the resume of its Delay(10) (the ubergraph's entry 15: `obelisk_loop` and `obelisk_on`
+// activated, then the billboard's flicker through the 0.05 s resumes), which no other watch sees; its POST tells the state, which
+// reads the loop active. The entry is kept at the call's PRE, by nesting depth, since a nested entry of the same graph overwrites the
+// frame's value before the POST.
+constexpr int32_t kWakeResumeEntry = 15;
+constexpr int kMaxDepth = 16;
+sg::EntryReader g_graphEntry;
+int32_t g_depthEntry[kMaxDepth] = {};
+sg::Verdict PreObeliskGraph(const sg::Call& c) {
+    if (c.depth >= 0 && c.depth < kMaxDepth) g_depthEntry[c.depth] = g_graphEntry.Of(c);
+    return sg::Verdict::Run;
+}
+void PostObeliskGraph(const sg::Call& c) {
+    if (c.depth >= 0 && c.depth < kMaxDepth && g_depthEntry[c.depth] == kWakeResumeEntry) Tell(c.object);
+}
+
 // CLIENT: a knife's blood is asked once a knife, after its own upd bloodied this copy (the stab is this player's own); HOST: told.
 void PostKnife(const sg::Call& c) {
     if (K::IsHost()) return Tell(c.object);
@@ -500,6 +519,7 @@ const PF::WatchDef kWatches[] = {
     {kRowFurSlot1, kTagBase + 17, &PreHostOnly, "furfur altar slot", kGateDead, &PostTell},
     {kRowFurSlot2, kTagBase + 18, &PreHostOnly, "furfur altar slot", kGateDead, &PostTell},
     {kRowFurTick, kTagBase + 19, &PreHostOnly, "furfur altar waking", kGateDead, &PostTell},
+    {kRowObeliskGraph, kTagBase + 20, &PreObeliskGraph, "obelisk waking's hum", kTellDead, &PostObeliskGraph},
 };
 
 const PF::Family kFamily = {

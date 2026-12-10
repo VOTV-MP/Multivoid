@@ -135,7 +135,7 @@ void OnRan(uint8_t slot, const coop::net::PropActRequestPayload& req, void* targ
     size_t n = 0;
     const Step* const steps = Steps(n);
     for (size_t i = 0; i < n; ++i) {
-        if (g_ran[i] || steps[i].commit || steps[i].family != req.family) continue;
+        if (g_ran[i] || steps[i].commit || steps[i].outcome || steps[i].family != req.family) continue;
         // A step on no prop of the drill's, or whose ask names the asker's player, is the first of its family not run.
         if (steps[i].cls && !steps[i].ownPlayer && target != g_raw[i]) continue;
         if (steps[i].refused)
@@ -273,6 +273,19 @@ void RunPolls() {
             return Finish(RV::Outcome::Invalid, "step %zu (%s) ran on the host and its leftover never counted", i, steps[i].what);
         }
     }
+    // An outcome step: its prop's own outcome, whoever's ask or overlap caused it. The witness is sent the word once it holds, after the
+    // state the host's change told, and says whether its copy shows it; the walk's own bound (plus the wake's) says INVALID.
+    for (size_t i = 0; i < n; ++i) {
+        if (!steps[i].outcome || g_ran[i]) continue;
+        void* const prop = g_props[i].Get();
+        if (prop && steps[i].outcome(prop)) {
+            g_ran[i] = g_answered[i] = true;
+            Fact("step %zu (%s): the host's copy holds its outcome", i, steps[i].what);
+            SendWord(*g_s, Data(static_cast<uint32_t>(i), kOutcomeFlag, 0));
+        } else if (Now() - g_at > kBoundMs + static_cast<uint64_t>(kWalkDeadlineS) * 1000) {
+            return Finish(RV::Outcome::Invalid, "step %zu (%s): the host's copy never held its outcome", i, steps[i].what);
+        }
+    }
     // A commit taken: the step it answers is the first client-use step not run yet (the asker asks one at a time).
     const uint32_t commits = PAH::CommitsOf(kAskerSlot, PAH::internal::CommitStep::FamilyApply) - g_commitBase;
     while (g_committed < commits) {
@@ -290,7 +303,7 @@ void RunPolls() {
     const Kind kind = CurrentKind();
     if (kind == Kind::Gate || kind == Kind::Forged || kind == Kind::Join) return;
     for (size_t i = 0; i < n; ++i)
-        if (!g_ran[i] || (kind != Kind::Tell && !g_answered[i]) || ((steps[i].state || steps[i].leftCount) && !g_took[i])) return;
+        if (!g_ran[i] || (kind != Kind::Tell && !g_answered[i]) || ((steps[i].state || steps[i].leftCount || steps[i].outcome) && !g_took[i])) return;
     Finish(RV::Outcome::Pass, "every step ran on the host%s",
            kind == Kind::Tell ? " and the witness's copy took it" : ", the witness's copies took each state");
 }

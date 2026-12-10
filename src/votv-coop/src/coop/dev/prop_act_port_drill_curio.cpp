@@ -6,27 +6,27 @@
 
 #include "coop/net/protocol.h"
 
+#include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/reflection.h"
-#include "ue_wrap/engine/engine.h"
 
 namespace coop::dev::prop_act_port_drill::detail {
 namespace {
 
 namespace R = ue_wrap::reflection;
-namespace E = ue_wrap::engine;
+namespace CC = ue_wrap::component_calls;
 
 constexpr uint8_t kCurio = static_cast<uint8_t>(coop::net::PropActFamily::Curio);
 constexpr Press kAct = Press::Action, kCall = Press::Call;
 
 void Coal(void* varg) { SeedState(varg, 1, 0); }   // the varg is coal
 
-// An obelisk's walk sphere shuts as the game's own waking begins (walk->SetCollisionEnabled(0), before its 10 s delay): what the
-// host's copy leaves once the wake ran for the asker.
+// An obelisk is awake when its hum plays: the game's own waking activates `obelisk_loop` ten seconds after the walk sphere's overlap.
 constexpr float kObeliskAheadUU = 1500.f;   // past the walk sphere's 1000 uu: the host's own player wakes none at the spawn
-bool WalkShut(void* obelisk) {
-    const int32_t off = obelisk ? R::FindPropertyOffset(R::ClassOf(obelisk), L"walk") : -1;
-    void* const walk = off >= 0 ? *reinterpret_cast<void* const*>(static_cast<const char*>(obelisk) + off) : nullptr;
-    return walk && R::IsLive(walk) && E::GetComponentCollisionEnabled(walk) == 0;
+bool ObeliskAwake(void* obelisk) {
+    const int32_t off = obelisk ? R::FindPropertyOffset(R::ClassOf(obelisk), L"obelisk_loop") : -1;
+    void* const loop = off >= 0 ? *reinterpret_cast<void* const*>(static_cast<const char*>(obelisk) + off) : nullptr;
+    bool active = false;
+    return loop && R::IsLive(loop) && CC::IsActive(loop, active) && active;
 }
 
 // A verb the host runs for the asker (HostRun) is judged at its run, and the witness's copy at the state the host tells.
@@ -34,12 +34,12 @@ const Step kVerbs[] = {
     {"sky piece capture", L"prop_skypiece_C", kCurio, false, kAct, 4, nullptr, nullptr, nullptr, true},
     {"water toy start", L"prop_watoy_C", kCurio, false, kAct, 4, nullptr, nullptr, nullptr, true},
 };
-// The wake is the asker's walk into the obelisk's sphere, which the game raises its own overlap for; the host runs the wake for its
-// body and the sphere shuts. No state is judged: the awake the host's wake leads to comes 10 s later, by a body no watch tells.
+// The wake is the asker's walk into the obelisk's sphere, which the game raises its own overlap for. It is judged by its outcome, not
+// by the ask: the host's copy wakes (for the asker's ask, or for its puppet's overlap, which is as legitimate) and the witness's copy
+// shows it awake, which the host's tell at the wake's end brings.
 const Step kWake[] = {
     {.what = "obelisk waking", .cls = L"prop_obelisk_C", .family = kCurio, .commit = false, .press = Press::Custom, .action = 0,
-     .fn = nullptr, .hold = nullptr, .holdCls = nullptr, .state = false, .holds = &WalkShut, .askFollows = true, .walkAsks = true,
-     .aheadUU = kObeliskAheadUU},
+     .fn = nullptr, .hold = nullptr, .holdCls = nullptr, .state = false, .outcome = &ObeliskAwake, .aheadUU = kObeliskAheadUU},
 };
 const Step kTell[] = {
     {"host's own sky piece capture", L"prop_skypiece_C", kCurio, false, kAct, 4, nullptr, nullptr, nullptr, true},

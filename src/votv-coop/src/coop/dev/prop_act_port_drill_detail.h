@@ -75,14 +75,17 @@ struct Step {
     // What the step leaves in the world, counted (null: nothing). The host reads it at its seeds and again at the step's run, which
     // must have raised it; the witness's count must come to the host's.
     int32_t (*leftCount)() = nullptr;
-    // ASKER: the step's press is the walk to its prop (a body entering a sphere the game raises its own verb for): the asks and
-    // replies are counted from the walk's start, and nothing is pressed after it.
-    bool walkAsks = false;
+    // The step's verdict is its prop's own outcome, not the ask's answer (the host's copy may run the same body for the asker's
+    // puppet): the asker's press is its walk to the prop (a body entering a sphere the game raises its own verb for) and it asks
+    // nothing more. HOST: the step passes its half once `outcome` holds of its copy, and the witness is sent a word. WITNESS: its
+    // copy must hold `outcome` when the word comes (after the host's state, on the one ordered stream): else FAIL.
+    bool (*outcome)(void* prop) = nullptr;
     // HOST: how far ahead of its own player the step's prop is spawned (0: kAheadCm), for a prop whose own overlap would run its body
     // for the host's player at the spawn.
     float aheadUU = 0.f;
 };
 inline constexpr uint8_t kBornFlag = 0x80;   // a data word's flags that name the host's count of what a step left (leftCount)
+inline constexpr uint8_t kOutcomeFlag = 0x81;   // ... that say the host's copy of an outcome step holds its outcome
 
 // An arm: its name in the drill's row (its verdict is rig: VERDICT actport-<name>), its kind and its steps, in the order the asker
 // walks them. A family's drill file registers its arms at load; the join arms of every family run together as the one arm "join".

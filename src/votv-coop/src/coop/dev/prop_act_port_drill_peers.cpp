@@ -123,15 +123,16 @@ void AskerStep(coop::net::Session& s) {
         if (st.state && (!ReadState(copy, f, v) || f != g_flags0[g_step] || (v & 0xFFFF) != (g_value0[g_step] & 0xFFFF)))
             return void(Late("a step's copy never took the host's state before its press"));
         if (kind == Kind::Gate || !st.cls) return Go(2);
-        if (st.walkAsks) {   // the ask comes from the walk itself, so it is counted from the walk's start
-            g_seenBefore = KD::Read();
-            g_refusedBefore = RefusedTotal();
-        }
         if (!Walk(copy)) return Finish(RV::Outcome::Invalid, "the walk to step %zu did not start", g_step);
         return Go(1);
     }
     case 1:
         if (WalkState() == 2) return Finish(RV::Outcome::Invalid, "the walk to step %zu (%s) did not arrive", g_step, st.what);
+        if (WalkState() == 1 && st.outcome) {   // the walk is the press: the host judges what it leaves, and the asker asks nothing more
+            Fact("step %zu (%s): the walk is the press, it has arrived", g_step, st.what);
+            ++g_step;
+            return Go(0);
+        }
         if (WalkState() == 1) Go(2);
         return;
     case 2:   // a hand's item, when the step needs one
@@ -146,10 +147,8 @@ void AskerStep(coop::net::Session& s) {
                 return void(Late("the hand never showed its item"));
         }
         if (st.ready && !st.ready(copy)) return void(Late("a step's copy never showed what its press stands on"));
-        if (!st.walkAsks) {
-            g_seenBefore = KD::Read();
-            g_refusedBefore = RefusedTotal();
-        }
+        g_seenBefore = KD::Read();
+        g_refusedBefore = RefusedTotal();
         if (kind == Kind::Gate) {
             if (!PressStep(st, copy, g_eids[g_step])) return Finish(RV::Outcome::Invalid, "%s could not be run on its copy", st.what);
             uint8_t f = 0;
@@ -162,14 +161,10 @@ void AskerStep(coop::net::Session& s) {
         uint8_t f0 = 0;
         if (st.presses > 1 && !ReadState(copy, f0, g_pressV0))
             return Finish(RV::Outcome::Invalid, "step %zu (%s): the copy's count does not read", g_step, st.what);
-        if (st.walkAsks) {
-            Fact("step %zu (%s): the walk to its prop is the press", g_step, st.what);
-        } else {
-            for (uint8_t p = 0; p < st.presses; ++p)
-                if (!PressStep(st, copy, g_eids[g_step]))
-                    return Finish(RV::Outcome::Invalid, "step %zu (%s) could not be pressed", g_step, st.what);
-            Fact("step %zu (%s) pressed %u time(s)", g_step, st.what, static_cast<unsigned>(st.presses));
-        }
+        for (uint8_t p = 0; p < st.presses; ++p)
+            if (!PressStep(st, copy, g_eids[g_step]))
+                return Finish(RV::Outcome::Invalid, "step %zu (%s) could not be pressed", g_step, st.what);
+        Fact("step %zu (%s) pressed %u time(s)", g_step, st.what, static_cast<unsigned>(st.presses));
         if (st.presses > 1) {
             // The presses ran in one go, so no state of the host's can have reached the copy: a count that moved is the game's own
             // body run on the copy.
@@ -322,6 +317,21 @@ void OnWord(coop::net::Session& s, Who who, uint32_t w) {
             Fact("the host named %zu steps: eids %u %u %u %u", n, g_eids[0], n > 1 ? g_eids[1] : 0u, n > 2 ? g_eids[2] : 0u,
                  n > 3 ? g_eids[3] : 0u);
         }
+        return;
+    }
+    if (IsData(w) && who == Who::Witness && FlagsOf(w) == kOutcomeFlag) {
+        // The host's copy holds the step's outcome, its state told ahead of this word: this copy must hold it now.
+        size_t steps = 0;
+        const Step* const all = Steps(steps);
+        const uint32_t i = StepOf(w);
+        void* const copy = i < kMaxSteps ? Copy(i) : nullptr;
+        if (i >= steps || !all[i].outcome) return;
+        if (!copy) return Finish(RV::Outcome::Invalid, "the witness's copy of step %u does not exist", i);
+        if (!all[i].outcome(copy))
+            return Finish(RV::Outcome::Fail, "step %u (%s): the host's copy holds its outcome and the witness's copy does not show it", i,
+                          all[i].what);
+        Fact("step %u (%s): the witness's copy shows what the host's holds", i, all[i].what);
+        SendWord(s, kTook | i);
         return;
     }
     if (IsData(w) && who == Who::Witness && FlagsOf(w) == kBornFlag) {
