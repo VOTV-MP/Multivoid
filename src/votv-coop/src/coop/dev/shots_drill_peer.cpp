@@ -32,8 +32,6 @@
 #include "coop/shots/shot_rows.h"
 #include "coop/world/explosion_sync.h"
 
-#include "ue_wrap/engine/component_template.h"
-
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile_names.h"
@@ -176,46 +174,6 @@ bool FindTarget(Shooter& s) {
         return true;
     }
     return false;
-}
-
-// An effect arm's target on this peer: the mirror of the prop the host staged, by its class, the only one the drill makes. Null
-// until it has bound here.
-void* PropMirrorOf(const Spec& sp) {
-    static std::vector<coop::element::Prop*> scratch;
-    coop::element::PropMirrors().Snapshot(scratch);
-    for (coop::element::Prop* p : scratch) {
-        void* actor = p ? p->LiveActor() : nullptr;
-        if (actor && ue_wrap::reflection::ClassNameOf(actor) == sp.targetClass) return actor;
-    }
-    return nullptr;
-}
-
-// An effect arm's target as the shooter aims at it: the centre of the mirror's bounds, read once the mirror is bound.
-bool FindPropTarget(Shooter& s, const Spec& sp) {
-    void* actor = PropMirrorOf(sp);
-    Vec   origin{}, extent{};
-    if (!actor || !E::GetActorBounds(actor, true, origin, extent)) return false;
-    s.aim = origin;
-    return true;
-}
-
-// What an effect arm's own use did on this client, read when the host is done: its own effect was refused once per use (counted
-// per row), and the mirror of the target holds none of the row's component. Null when sound, else the FAIL's text.
-const char* EffectShooterFault(const Spec& sp, const SH::LaneCounters& now, const SH::LaneCounters& base, char* text, size_t n) {
-    const SH::Row* row = SH::FindRow(sp.rowId);
-    if (!row || row->hosted != SH::HostedMode::Effect || !row->effect || sp.refuses || sp.rowId >= SH::kRowIdSpace) return nullptr;
-    const uint64_t refused = now.effectRefusedBy[sp.rowId] - base.effectRefusedBy[sp.rowId];
-    if (refused != static_cast<uint64_t>(sp.shots)) {
-        std::snprintf(text, n, "the item's own effect was refused %llu time(s) for %d use(s)", U(refused), sp.shots);
-        return text;
-    }
-    void* mirror = sp.targetClass ? PropMirrorOf(sp) : nullptr;
-    if (row->effect->kind == SH::EffectKind::AddComponent && mirror &&
-        ue_wrap::component_template::Has(mirror, row->effect->componentClass) == ue_wrap::component_template::Presence::Present) {
-        std::snprintf(text, n, "the target's mirror here carries %ls: the item's own add ran", row->effect->componentClass);
-        return text;
-    }
-    return nullptr;
 }
 
 // The shooter's own lane after its first press: a message dropped unsent or a fire body that never ended is the lane's fault.
@@ -435,7 +393,7 @@ void ShooterTick(coop::net::Session& net, const Spec& sp) {
         return;
     case SP::Target:
         // The host spawned the creature before its ready line; its mirror reaches this peer a few ticks later.
-        if (sp.targetClass ? FindPropTarget(s, sp) : FindTarget(s)) {
+        if (sp.targetClass ? FindPropTarget(sp, s.aim) : FindTarget(s)) {
             Info("shooter arm=%s aims at the target eid=%u at (%.0f,%.0f,%.0f)", sp.name, static_cast<unsigned>(s.targetEid),
                  s.aim.X, s.aim.Y, s.aim.Z);
             return Enter(SP::Aim);
@@ -664,19 +622,10 @@ void Judge(const Spec& sp, const SH::LaneCounters& c, bool hostDone, bool cueOff
             if (cosm != shots)
                 return WatcherFail(sp, "the host is done after %llu shots and %llu cues were played", U(shots), U(cosm));
             if (victim == VictimState::Wait) return;   // the host says it delivered the hit: it is in flight, the event is its apply
-            // An effect row with a look (the zero-g gun's): the look follows the cue on the one stream, and the copy takes the
-            // emitter alone, never the component (a copy follows the host's stream).
-            const SH::Row* effectRow = SH::FindRow(sp.rowId);
-            if (effectRow && effectRow->hosted == SH::HostedMode::Effect && effectRow->effect && effectRow->effect->lookEmitter) {
-                if (c.effectLookDropped > b.effectLookDropped)
-                    return WatcherFail(sp, "%llu look(s) were dropped here (%s)", U(c.effectLookDropped - b.effectLookDropped),
-                                       RisenReason(c, b));
-                if (c.effectLookTaken - b.effectLookTaken < shots) return;
-                void* mirror = PropMirrorOf(sp);
-                if (mirror && ue_wrap::component_template::Has(mirror, effectRow->effect->componentClass) ==
-                                  ue_wrap::component_template::Presence::Present)
-                    return WatcherFail(sp, "this copy carries %ls: the look must be the emitter alone", effectRow->effect->componentClass);
-            }
+            char            lookText[200];
+            const LookState look = EffectLookCheck(sp, c, b, lookText, sizeof(lookText));
+            if (look == LookState::Fail) return WatcherFail(sp, "%s", lookText);
+            if (look == LookState::Wait) return;
             return Pending("cosmetic=%llu muzzle=%llu%s", U(cosm), U(c.showMuzzle - b.showMuzzle),
                            sp.victim ? " victim_hit_once=1" : "");
         }

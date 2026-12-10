@@ -1,7 +1,7 @@
 // coop/dev/shots_drill_detail.h -- what the shots drill's files share: the arm table, the verdict lines and the lobby-chat
 // lines the three peers say to each other. Private to coop/dev: shots_drill.cpp (the table, the lines, the tick),
-// shots_drill_host.cpp (the host's half), shots_drill_peer.cpp (the shooter's and the watcher's) and shots_drill_reds.cpp
-// (the forged reports of the judge's reds). See coop/dev/shots_drill.h.
+// shots_drill_host.cpp (the host's half), shots_drill_peer.cpp (the shooter's and the watcher's), shots_drill_effect.cpp (the effect
+// arms' judges on a client) and shots_drill_reds.cpp (the forged reports of the judge's reds). See coop/dev/shots_drill.h.
 
 #pragma once
 
@@ -122,6 +122,25 @@ inline bool StagesTarget(const Spec& sp) { return sp.arm == Arm::Sonic || sp.tar
 // HOST, an effect arm: the fault in what the effect did to the staged target, or null (the row's component stands on it or its work
 // is done, the raw food is cooked); null for an arm that is no effect arm. Game thread.
 const char* EffectWorldFault(const Spec& sp, char* text, size_t n);
+
+// ---- the effect arms' judges on a client (shots_drill_effect.cpp) ----
+
+// This peer's mirror of the prop the arm's host staged, by its class; null until it has bound here.
+void* PropMirrorOf(const Spec& sp);
+
+// SHOOTER: the centre of that mirror's bounds as the aim, true once the mirror is bound.
+bool FindPropTarget(const Spec& sp, ue_wrap::FVector& aim);
+
+// SHOOTER: what an effect arm's own use did on this client since `base` (refused once per use, the mirror holding none of the row's
+// component), read when the host is done. Null when sound or the arm is no effect arm, else the FAIL's text.
+const char* EffectShooterFault(const Spec& sp, const coop::shots::LaneCounters& now, const coop::shots::LaneCounters& base,
+                               char* text, size_t n);
+
+// WATCHER, an effect row with a look: Fail names the look dropped or the copy carrying the component in `text`; Wait is the look
+// not yet taken; Ok for a row with no look or a look taken whole.
+enum class LookState : uint8_t { Ok, Wait, Fail };
+LookState EffectLookCheck(const Spec& sp, const coop::shots::LaneCounters& now, const coop::shots::LaneCounters& base, char* text,
+                          size_t n);
 
 // HOST: what the host made of the hosted shots it judged since `base`, as the FAIL's text, or null when it made each one
 // (the sonic arm: and its blast pushed a prop).
