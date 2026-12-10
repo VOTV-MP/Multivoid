@@ -7,9 +7,9 @@
 // A bare key is the game's when any row is on it. A key with modifiers is the game's when a row is on the key and
 // either asks for exactly those modifiers, or asks for fewer and one of the extra modifiers is itself a key the game
 // binds (the player holds Shift to run, so Shift+E is a press the game would have taken as "use"). A modifier the game
-// does not bind frees the combination. A key name the table of engine key names does not know is logged once and makes
-// the whole table unreadable (it could be any key); the names of mouse, gamepad and other non-keyboard keys are known
-// and ignored.
+// does not bind frees the combination. The names of the rows' keys are the engine's own (the table in game_key_use.cpp,
+// taken from the names in the game's executable): a character key such as Asterix is resolved through the keyboard layout
+// in use; the names of mouse, gamepad, touch and motion keys are skipped as not a keyboard key.
 
 #pragma once
 
@@ -39,8 +39,8 @@ struct Verdict {
 };
 
 // The game's keys as a table of rows, each on a Windows virtual-key code with the modifiers it requires. One read serves
-// every key judged against it. `readable` is false when the settings, a row of them, or a key name this build does not
-// know could not be read: such a table judges every key Unreadable, never Free.
+// every key judged against it. `readable` is false only when the settings or a row of them could not be read: such a table
+// judges every key Unreadable, never Free.
 struct Row {
     uint16_t vk = 0;       // a keyboard key (rows on mouse or gamepad keys are left out)
     uint8_t need = 0;      // kCtrl | kShift | kAlt the row requires

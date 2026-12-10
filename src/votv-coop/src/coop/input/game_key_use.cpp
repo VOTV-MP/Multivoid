@@ -23,8 +23,13 @@ std::string Lower(const std::string& s) {
     return o;
 }
 
-// The engine's names for the keyboard keys (EKeys), against the virtual-key code a press of each arrives as. The names
-// are compared without case, as the game's own saved table does not keep one (a name is re-cased on save).
+// The engine's names for the keys of a keyboard (EKeys), against the virtual-key code a press of each arrives as. The names
+// come from the game itself: the engine's key-name literals sit as one run of strings in the game's executable (checked in
+// VotV-Win64-Shipping.exe, game 0.9.0n: Zero..Nine, the letters, NumPadZero..NumPadNine, Decimal, F1..F12, NumLock,
+// ScrollLock, the Left/Right Shift, Control, Alt and Command keys, Semicolon, Equals, Comma, Hyphen, Period, Slash, Tilde,
+// LeftBracket, Backslash, RightBracket, Apostrophe, then the character keys below, then the Gamepad_* block); the engine has
+// no F13..F24 key. They are compared without case, as the game's own saved table does not keep one (a name is re-cased on
+// save). The VK of each is the Windows one a press of it arrives as.
 struct NamedKey {
     const char* name;
     uint16_t vk;
@@ -49,11 +54,10 @@ constexpr NamedKey kKeyboard[] = {
     {"NumLock", VK_NUMLOCK}, {"ScrollLock", VK_SCROLL},
     {"LeftShift", VK_SHIFT}, {"RightShift", VK_SHIFT},
     {"LeftControl", VK_CONTROL}, {"RightControl", VK_CONTROL},
-    {"LeftAlt", VK_MENU}, {"RightAlt", VK_MENU},
+    {"LeftAlt", VK_MENU}, {"RightAlt", VK_MENU}, {"LeftCommand", VK_LWIN}, {"RightCommand", VK_RWIN},
     {"Semicolon", VK_OEM_1}, {"Equals", VK_OEM_PLUS}, {"Comma", VK_OEM_COMMA}, {"Hyphen", VK_OEM_MINUS},
-    {"Underscore", VK_OEM_MINUS}, {"Period", VK_OEM_PERIOD}, {"Slash", VK_OEM_2}, {"Tilde", VK_OEM_3},
+    {"Period", VK_OEM_PERIOD}, {"Slash", VK_OEM_2}, {"Tilde", VK_OEM_3},
     {"LeftBracket", VK_OEM_4}, {"Backslash", VK_OEM_5}, {"RightBracket", VK_OEM_6}, {"Apostrophe", VK_OEM_7},
-    {"Quote", VK_OEM_7},
 };
 
 // What the table's modifier keys arrive as in a press: the left and right keys both set the one generic modifier state.
@@ -64,11 +68,28 @@ struct Modifier {
 };
 constexpr Modifier kModifiers[] = {{kCtrl, "Ctrl", VK_CONTROL}, {kShift, "Shift", VK_SHIFT}, {kAlt, "Alt", VK_MENU}};
 
-// Keys that are not on the keyboard. Their rows can never be a keyboard press, so they are known and skipped.
+// The engine's character keys (the same run of names in the game's executable, after Apostrophe): each is a character a
+// layout produces, not a position, so the key that makes it is asked of the layout in use (VkKeyScanW), with the shift
+// state that makes it: on a US layout Asterix is Shift+8, on others a key of its own. The engine's own spellings
+// (Asterix, LeftParantheses) are kept. A character the layout cannot type is on no key of this keyboard.
+struct CharKey {
+    const char* name;
+    wchar_t ch;
+};
+constexpr CharKey kCharKeys[] = {
+    {"Ampersand", L'&'}, {"Asterix", L'*'}, {"Caret", L'^'}, {"Colon", L':'}, {"Dollar", L'$'},
+    {"Exclamation", L'!'}, {"LeftParantheses", L'('}, {"RightParantheses", L')'}, {"Quote", L'"'},
+    {"Underscore", L'_'}, {"A_AccentGrave", L'à'}, {"C_Cedille", L'ç'}, {"E_AccentGrave", L'è'},
+    {"E_AccentAigu", L'é'}, {"Section", L'§'},
+};
+
+// Keys that cannot be a press of a keyboard: the mouse, the gamepad, touch, motion and the headsets' controllers. Their
+// rows can never collide with a virtual-key code, so they are known and skipped.
 bool NonKeyboard(const std::string& lower) {
-    static const char* const kPrefixes[] = {"none", "mouse", "leftmouse", "rightmouse", "middlemouse", "thumbmouse", "gamepad",
-                                            "steam", "vive", "oculus", "mixedreality", "motioncontroller", "tilt", "gesture",
-                                            "touch", "invalid"};
+    static const char* const kPrefixes[] = {"none", "mouse", "leftmouse", "rightmouse", "middlemouse", "thumbmouse",
+                                            "gamepad", "steam", "vive", "valveindex", "oculus", "mixedreality",
+                                            "motioncontroller", "tilt", "rotationrate", "gravity", "acceleration", "gesture",
+                                            "touch", "android", "invalid"};
     for (const char* p : kPrefixes)
         if (lower.rfind(p, 0) == 0) return true;
     return false;
@@ -83,19 +104,35 @@ const std::unordered_map<std::string, uint16_t>& KeyboardByName() {
     return table;
 }
 
-// The virtual-key a row's key is: 0 when it is not a keyboard key, -1 when the table does not know its name (said once). A
-// name the table does not know could be any key, so it makes the whole table unreadable rather than free.
-int VkOf(const std::string& keyName) {
+// What a row's key is as a press: `vk` the virtual-key code (0 when no press of this keyboard is that key), `need` the
+// modifiers that press carries beyond the row's own (a character key made with Shift).
+struct Resolved {
+    uint16_t vk = 0;
+    uint8_t need = 0;
+};
+
+// A row's key as a press. A name that is not a keyboard key is skipped; so is one this table does not know (said once),
+// since a name no keyboard names cannot be matched by a press; the table stays readable.
+Resolved ResolveKey(const std::string& keyName) {
     const std::string lower = Lower(keyName);
     const auto& table = KeyboardByName();
     const auto it = table.find(lower);
-    if (it != table.end()) return it->second;
-    if (NonKeyboard(lower)) return 0;
+    if (it != table.end()) return {it->second, 0};
+    for (const CharKey& c : kCharKeys) {
+        if (Lower(c.name) != lower) continue;
+        const SHORT scan = ::VkKeyScanW(c.ch);
+        if (scan == -1) return {};
+        const uint8_t state = static_cast<uint8_t>((scan >> 8) & 0xFF);   // 1 Shift, 2 Ctrl, 4 Alt
+        return {static_cast<uint16_t>(scan & 0xFF), static_cast<uint8_t>(((state & 1) ? kShift : 0) |
+                                                                          ((state & 2) ? kCtrl : 0) |
+                                                                          ((state & 4) ? kAlt : 0))};
+    }
+    if (NonKeyboard(lower)) return {};
     static std::set<std::string> said;
     if (said.insert(lower).second)
-        UE_LOGW("game_key_use: the game binds a key named '%s' that this table does not know; the game's keys are treated "
-                "as unreadable", keyName.c_str());
-    return -1;
+        UE_LOGW("game_key_use: the game binds a key named '%s' that is not in the engine's key names this table lists; "
+                "it is skipped as not a keyboard key", keyName.c_str());
+    return {};
 }
 
 // The game's action names on one key, each once, in table order.
@@ -136,12 +173,8 @@ Table ReadTable() {
     if (!IS::ReadMappings(rows)) return t;
     t.rows.reserve(rows.size());
     for (const IS::KeyUse& u : rows) {
-        const int vk = VkOf(u.key);
-        if (vk < 0) {   // a key this build does not know: it could be any key, so the table is not trusted
-            t.rows.clear();
-            return t;
-        }
-        if (vk != 0) t.rows.push_back({static_cast<uint16_t>(vk), RowMods(u), u.action});
+        const Resolved key = ResolveKey(u.key);
+        if (key.vk != 0) t.rows.push_back({key.vk, static_cast<uint8_t>(RowMods(u) | key.need), u.action});
     }
     t.readable = true;
     return t;

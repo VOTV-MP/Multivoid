@@ -21,7 +21,6 @@
 #include "coop/dev/world_singleton_parity.h"
 #include "coop/input/game_window_proc.h"
 #include "coop/input/input_owner.h"
-#include "ui/cheat_event_binds.h"
 #include "coop/player/death_revive.h"
 #include "coop/player/nameplate.h"
 #include "coop/player/revive_protection.h"
@@ -31,6 +30,7 @@
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"
 #include "coop/session/shutdown.h"
+#include "ui/cheat_event_binds.h"
 
 #include <windows.h>
 
