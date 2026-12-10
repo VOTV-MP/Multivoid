@@ -280,6 +280,7 @@ set(VOTVCOOP_SOURCES
     src/coop/object_content/formats/png.cpp
     src/coop/object_content/formats/png_decode.cpp
     src/coop/object_content/kinds/custom_picture.cpp
+    src/coop/object_content/kinds/custom_picture_names.cpp
     src/coop/object_content/kinds/custom_picture_store.cpp
     src/coop/object_content/kinds/custom_picture_want.cpp
     src/coop/object_content/kinds/whiteboard.cpp

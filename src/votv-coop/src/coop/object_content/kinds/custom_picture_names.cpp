@@ -1,5 +1,8 @@
-// coop/props/custom_picture_sync.cpp -- see coop/props/custom_picture_sync.h.
+// coop/object_content/kinds/custom_picture_names.cpp -- see coop/object_content/kinds/custom_picture_names.h. Two halves: the
+// picture NAMES of a piece (PictureState, PictureAsk: which file a piece shows), and the host's picture TABLE a client holds
+// (PictureId: which id each (list, name) is).
 //
+// The names half:
 // 0.9.0n. prop_picture_h_C (and _s, _t, _v, which inherit it): action 4 with lib's iscustom opens the gamemode's picker
 // over the frame's size's pictures; intComs_texturePickerApply(texture, index, pickedfilename) sets `filename` and the
 // texture; `upd` loads the custom picture of that `filename` (lib's get custom pic) onto `dynmat`. prop_poster_C: its RMB
@@ -11,8 +14,11 @@
 // (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:2715-2790, Packet_CustomData); the judge is the project's
 // own (a per-sender IntentQueue, IntentTarget::Resolve), as coop/props/prop_act_switch.
 
-#include "coop/props/custom_picture_sync.h"
+#include "coop/object_content/kinds/custom_picture.h"
+#include "coop/object_content/kinds/custom_picture_names.h"
+#include "custom_picture_detail.h"
 
+#include "coop/net/bulk/picture_encode.h"  // kEncodeMaxBytes
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"  // the picture drill's red arms
 #include "coop/element/element.h"
@@ -36,6 +42,7 @@
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/facts/function_row.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -443,3 +450,211 @@ Counts Read() {
 }
 
 }  // namespace coop::custom_picture_sync
+
+// ---- the host's picture table, as a client holds it (PictureId) ----
+//
+// A row says that the host shows the picture of `id` under `name` in `list`. The table is the client's map from what a piece
+// names to what to ask for: it is filled by the host alone (a client's row is refused at the host's receive edge and at the
+// dispatcher), holds at most kMaxRows rows, and goes at a world change. A row of a (list, name) held already replaces it, so
+// a host that reloaded its files and re-sent the row moves the pieces to the new id. Two rows whose ids share their first 8
+// bytes are never both held: the stream's key and the `mv_` name are those 8 bytes (SHEET D2, K8).
+
+namespace coop::object_content::custom_picture {
+
+namespace {
+using coop::net::PictureIdPayload;
+
+std::vector<names::Row> g_rows;   // game thread
+
+wchar_t Lower(wchar_t c) { return c >= L'A' && c <= L'Z' ? static_cast<wchar_t>(c + (L'a' - L'A')) : c; }
+
+bool SameName(const std::wstring& a, const std::wstring& b) {
+    if (a.size() != b.size()) return false;
+    for (size_t i = 0; i < a.size(); ++i)
+        if (Lower(a[i]) != Lower(b[i])) return false;
+    return true;
+}
+
+bool EndsPng(const std::wstring& n) {
+    static const wchar_t kExt[] = L".png";
+    if (n.size() < 4) return false;
+    for (size_t i = 0; i < 4; ++i)
+        if (Lower(n[n.size() - 4 + i]) != kExt[i]) return false;
+    return true;
+}
+
+names::Row* FindRow(names::List list, const std::wstring& name) {
+    for (names::Row& r : g_rows)
+        if (r.list == list && SameName(r.name, name)) return &r;
+    return nullptr;
+}
+}  // namespace
+
+namespace names {
+
+bool Decode(const PictureIdPayload& p, Row& out) {
+    if (p.list >= ue_wrap::main_gamemode_pictures::kListCount) return false;
+    if (p.bytes == 0 || p.bytes > coop::net::bulk::kEncodeMaxBytes) return false;
+    size_t len = 0;
+    while (len < coop::net::kPictureNameMax && p.name[len] != 0) ++len;
+    if (len == 0) return false;
+    for (size_t i = len; i < coop::net::kPictureNameMax; ++i)
+        if (p.name[i] != 0) return false;   // the padding is zero to the end: one spelling of a name
+    std::wstring name;
+    for (size_t i = 0; i < len; ++i) {
+        const uint16_t c = p.name[i];
+        if (c < 32 || c > 126 || c == L'\\' || c == L'/' || c == L':') return false;
+        if (c == L'.' && i + 1 < len && p.name[i + 1] == L'.') return false;
+        name.push_back(static_cast<wchar_t>(c));
+    }
+    if (!EndsPng(name)) return false;
+    out.list = static_cast<List>(p.list);
+    out.name = std::move(name);
+    std::copy(p.id, p.id + kIdBytes, out.id.begin());
+    out.bytes = p.bytes;
+    return true;
+}
+
+Took Take(const Row& row) {
+    Row* const same = FindRow(row.list, row.name);
+    // Another row's id may not share this id's first 8 bytes unless it is this id.
+    for (const Row& other : g_rows) {
+        if (&other == same) continue;
+        if (other.id != row.id && PrefixOf(other.id) == PrefixOf(row.id)) return Took::Collides;
+    }
+    if (same) {
+        if (same->id == row.id && same->bytes == row.bytes) return Took::Same;
+        same->id = row.id;
+        same->bytes = row.bytes;
+        return Took::Replaced;
+    }
+    if (g_rows.size() >= kMaxRows) return Took::Full;
+    g_rows.push_back(row);
+    return Took::Added;
+}
+
+bool Find(List list, const std::wstring& name, Row& out) {
+    const Row* const r = FindRow(list, name);
+    if (!r) return false;
+    out = *r;
+    return true;
+}
+
+const std::vector<Row>& Rows() { return g_rows; }
+
+size_t Count() { return g_rows.size(); }
+
+void Clear() { g_rows.clear(); }
+
+namespace {
+
+PictureIdPayload SelfPayload(const char* name, uint8_t list, uint8_t idByte, uint32_t bytes = 1000) {
+    PictureIdPayload p{};
+    p.list = list;
+    for (size_t i = 0; name[i] != 0 && i < coop::net::kPictureNameMax; ++i) p.name[i] = static_cast<uint8_t>(name[i]);
+    p.id[0] = idByte;
+    p.id[7] = 0x11;
+    p.bytes = bytes;
+    return p;
+}
+
+}  // namespace
+
+void SelfTest(const std::function<void(bool, const char*)>& check) {
+    const std::vector<Row> saved = g_rows;
+    g_rows.clear();
+    Row r;
+    check(Decode(SelfPayload("a.png", 0, 1), r) && r.name == L"a.png" && r.list == List::Posters && r.bytes == 1000,
+          "a row of a name ending .png in a list of the seven is read");
+    check(Decode(SelfPayload("Photo.PNG", 6, 1), r) && r.list == List::PicsT, "the extension is read without regard to case, and the seventh list is a list");
+    check(!Decode(SelfPayload("a.png", 7, 1), r), "a list past the seventh is refused");
+    check(!Decode(SelfPayload("", 0, 1), r), "a name of no units is refused");
+    check(!Decode(SelfPayload("a.jpg", 0, 1), r) && !Decode(SelfPayload("a.png.txt", 0, 1), r), "a name not ending .png is refused");
+    check(!Decode(SelfPayload("a\\b.png", 0, 1), r) && !Decode(SelfPayload("a/b.png", 0, 1), r) && !Decode(SelfPayload("c:a.png", 0, 1), r),
+          "a name with a backslash, a slash or a colon is refused");
+    check(!Decode(SelfPayload("a..png", 0, 1), r) && !Decode(SelfPayload("..a.png", 0, 1), r), "a name with two dots in a row is refused");
+    check(!Decode(SelfPayload("a\tb.png", 0, 1), r), "a name with a control unit is refused");
+    PictureIdPayload hole = SelfPayload("a.png", 0, 1);
+    hole.name[20] = L'x';
+    check(!Decode(hole, r), "a name with a unit after its padding began is refused: one spelling of a name");
+    PictureIdPayload sixty = SelfPayload("", 0, 1);
+    for (size_t i = 0; i < 56; ++i) sixty.name[i] = L'a';
+    sixty.name[56] = L'.';
+    sixty.name[57] = L'p';
+    sixty.name[58] = L'n';
+    sixty.name[59] = L'g';
+    check(Decode(sixty, r) && r.name.size() == 60, "a name of all sixty units is read");
+    check(!Decode(SelfPayload("a.png", 0, 1, 0), r) && !Decode(SelfPayload("a.png", 0, 1, 1900001), r) && Decode(SelfPayload("a.png", 0, 1, 1900000), r),
+          "a size of 0 or over what the host sends is refused");
+
+    Row a, b;
+    Decode(SelfPayload("a.png", 0, 1), a);
+    Decode(SelfPayload("b.png", 0, 2), b);
+    check(Take(a) == Took::Added && Take(b) == Took::Added && Count() == 2, "two rows are held");
+    check(Take(a) == Took::Same && Count() == 2, "the same row again changes nothing");
+    Row a2 = a;
+    a2.id[0] = 9;
+    check(Take(a2) == Took::Replaced && Count() == 2 && Rows()[0].id[0] == 9, "a row of a held (list, name) with another id replaces it");
+    Row shout;
+    Decode(SelfPayload("A.PNG", 0, 9), shout);
+    check(Take(shout) == Took::Same && Count() == 2, "a name is the same name without regard to case");
+    Row other;
+    Decode(SelfPayload("a.png", 1, 5), other);
+    check(Take(other) == Took::Added && Count() == 3, "the same name in another list is another row");
+    Row twin;
+    Decode(SelfPayload("c.png", 0, 2), twin);   // b's first 8 bytes
+    twin.id[31] = 7;
+    check(Take(twin) == Took::Collides && Count() == 3, "a row whose id shares its first 8 bytes with another id is refused");
+    Row sameId;
+    Decode(SelfPayload("d.png", 0, 2), sameId);   // b's whole id under another name
+    check(Take(sameId) == Took::Added && Count() == 4, "a row of an id held under another name is no collision");
+    Row at;
+    check(Find(List::Posters, L"B.png", at) && at.id[0] == 2 && !Find(List::Rugs, L"b.png", at), "a row is found by its list and its name");
+    g_rows.clear();
+    for (size_t i = 0; i < kMaxRows; ++i) {
+        Row f;
+        Decode(SelfPayload("f.png", 0, 1), f);
+        f.name = std::to_wstring(i) + L".png";
+        f.id = Id{};
+        f.id[0] = static_cast<uint8_t>(i);
+        f.id[1] = static_cast<uint8_t>(i >> 8);
+        f.id[2] = 0x55;
+        if (Take(f) != Took::Added) {
+            check(false, "the table holds kMaxRows rows");
+            break;
+        }
+    }
+    Row past;
+    Decode(SelfPayload("past.png", 0, 1), past);
+    past.id[2] = 0x66;
+    Row replace = Rows()[3];
+    replace.bytes += 1;
+    check(Count() == kMaxRows && Take(past) == Took::Full && Take(replace) == Took::Replaced && Count() == kMaxRows,
+          "a row past the cap is refused, and a row replacing one is not past it");
+    Clear();
+    check(Count() == 0, "a world change empties the table");
+    g_rows = saved;
+}
+
+}  // namespace names
+
+// One row off the wire, on a client: shape, then the table's rules. A refusal is tallied; the rest is the lane's.
+void OnPictureId(const PictureIdPayload& p) {
+    names::Row row;
+    if (!names::Decode(p, row)) {
+        NoteRefusal(0, "a picture table row of a shape the rules refuse (its list, name or size)");
+        return;
+    }
+    switch (names::Take(row)) {
+    case names::Took::Added:
+    case names::Took::Replaced:
+        UE_LOGI("custom_picture: the host's table now holds '%ls' (list %u, %u bytes)", row.name.c_str(), static_cast<unsigned>(row.list),
+                row.bytes);
+        break;
+    case names::Took::Same: break;
+    case names::Took::Full: NoteRefusal(0, "a picture table row past the most a client holds"); break;
+    case names::Took::Collides: NoteRefusal(0, "a picture table row whose id shares its first 8 bytes with another row's"); break;
+    }
+}
+
+}  // namespace coop::object_content::custom_picture

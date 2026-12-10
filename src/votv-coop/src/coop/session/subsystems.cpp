@@ -54,7 +54,7 @@
 #include "coop/props/prop_act_switch.h"  // a beacon whose copy did not take the host's state is offered it again
 #include "coop/props/prop_act_vending.h"  // a vending class listed after the install is declared the state kind's
 #include "coop/props/prop_act_curio.h"  // a woken furfur altar's light goes out after its flash
-#include "coop/props/custom_picture_sync.h"  // a custom picture's file name is the host's
+#include "coop/object_content/kinds/custom_picture_names.h"  // a custom picture's file name is the host's
 #include "coop/props/roomba_sync.h"           // the robot cleaner: the host drives it and owns its switch
 #include "coop/props/fireext_thrust_sync.h"  // an extinguisher in runaway thrust: the host's
 #include "coop/props/dingus_sync.h"            // the dingus found once for every player

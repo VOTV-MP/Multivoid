@@ -1,4 +1,4 @@
-// coop/config/config_registry_rows_dev_picture.inc -- the [dev] rows of the custom picture drill (coop/props/custom_picture_sync):
+// coop/config/config_registry_rows_dev_picture.inc -- the [dev] rows of the custom picture drill (coop/object_content/kinds/custom_picture_names):
 // its arms and its reds. Included by config_registry_rows_dev_siblings.inc after the switch rows, so each row keeps its place in
 // every expansion of the list. The entry forms are config_registry_rows.inc's.
 

@@ -1790,13 +1790,20 @@ enum class ReliableKind : uint16_t {
     // state arrives by its own lanes. ShotEffectPayload.
     ShotEffect = 385,
     // HOST->ALL: a picture frame's, held poster's, held custom rug's or flag's custom picture, by its file name
-    // (coop/props/custom_picture_sync), when the host's own pick or a client's asked one landed; to a joiner, every named
+    // (coop/object_content/kinds/custom_picture_names), when the host's own pick or a client's asked one landed; to a joiner, every named
     // piece at its ready edge; to one asker, the host's name after a refusal. Never relayed; not pre-world.
     // CustomPicturePayload.
     PictureState = 440,
     // CLIENT->HOST: this client's pick on such a piece, cancelled on its copy and asked of the host, which
     // judges the sender's reach and writes its own piece, whose state answers every peer. Never relayed. CustomPicturePayload.
     PictureAsk = 441,
+    // HOST->CLIENTS: one custom picture the host shows, as a row of the host's picture table: the list and file name it
+    // lives under on the host, the SHA-256 of its normalised PNG and that PNG's size (coop/object_content/kinds/
+    // custom_picture_names). Sent when the host's encode of the entry lands, and to a joiner at its world-ready, never
+    // while it loads (not pre-world). A row of an existing list and name replaces it (the host's refresh). A client keeps at
+    // most 256 rows. Host authored: a client's copy is refused at the host's receive edge; never relayed. Late join: the
+    // rows are the answer. PictureIdPayload.
+    PictureId = 442,
 };
 
 #pragma pack(push, 1)
@@ -6188,6 +6195,18 @@ struct CustomPicturePayload {
     uint16_t name[kPictureNameMax];
 };
 static_assert(sizeof(CustomPicturePayload) == 128, "CustomPicturePayload must be 128 bytes");
+
+// A row of the host's custom picture table (PictureId): `list` is the game mode's list (0 posters, 1 rugs, 2 flags, 3..6 the
+// frame sizes H, S, V, T), `name` the file name under it as UTF-16 (printable ASCII, then zero units to the end), `id` the
+// SHA-256 of the picture's bytes and `bytes` their length.
+struct PictureIdPayload {
+    uint8_t  list;
+    uint16_t name[kPictureNameMax];
+    uint8_t  id[32];
+    uint32_t bytes;
+};
+static_assert(sizeof(PictureIdPayload) == 157, "PictureIdPayload must be 157 bytes");
+static_assert(sizeof(PictureIdPayload) <= 256 - 20 - 8, "PictureIdPayload must fit in one reliable datagram");
 
 #pragma pack(pop)
 

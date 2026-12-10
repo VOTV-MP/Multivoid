@@ -174,9 +174,12 @@ void Tick(uint64_t) {
     g_tally.Flush(now);
 }
 
+void NoteRefusal(uint8_t slot, const char* why) { g_tally.Note(slot, why, coop::net::RefusalTally::Clock::now()); }
+
 void OnWorldChange() {
     want::Clear();
     store::Clear();
+    names::Clear();
 }
 
 // ---- the boot selftest: the format pipeline on a picture the host's own encoder made ----
@@ -283,6 +286,7 @@ void TestFormat(const std::function<void(bool, const char*)>& check) {
 }  // namespace
 
 void SelfTest(const std::function<void(bool, const char*)>& check) {
+    names::SelfTest(check);
     want::SelfTest(check);
     store::SelfTest(check);
     TestFormat(check);

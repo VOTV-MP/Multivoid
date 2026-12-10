@@ -152,7 +152,7 @@ which loads the custom picture of that name; a held poster and a flag through `s
 
 ### How it works
 
-The picker's apply is watched by name, class-declared, on the four classes (`coop/props/custom_picture_sync`). A client's
+The picker's apply is watched by name, class-declared, on the four classes (`coop/object_content/kinds/custom_picture_names`). A client's
 pick is refused where the apply enters, before its copy changes, and asked of the host (`PictureAsk`): the piece's element
 id and the picked file name, never the picture. The host queues a sender's asks (8 at most, 4 a second) and judges each
 with the intent authority: the player is not dead, the piece's element is live and takes a picture, and the sender's body,

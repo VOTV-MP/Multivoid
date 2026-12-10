@@ -7,7 +7,7 @@
 #include "coop/dev/drill_marker.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
-#include "coop/props/custom_picture_sync.h"
+#include "coop/object_content/kinds/custom_picture_names.h"
 #include "coop/props/prop_save_data.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"

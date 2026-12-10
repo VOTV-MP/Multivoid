@@ -23,7 +23,7 @@
 #include "coop/props/prop_key_index.h"     // CanAnswer at the world-ready gate
 #include "coop/props/join_membership_sweep.h"  // OnClientWorldReadyResetSweep
 #include "coop/props/prop_act_state.h"  // OnClientWorldReady: the prop states held
-#include "coop/props/custom_picture_sync.h"  // OnClientWorldReady: the picture names held
+#include "coop/object_content/kinds/custom_picture_names.h"  // OnClientWorldReady: the picture names held
 #include "coop/props/roomba_sync.h"  // OnClientWorldReady: the cleaners bound and the states held
 #include "coop/player/peer_ragdoll_asset.h"  // PrepareForSession: the fallen peer's body asset
 #include "coop/session/rig_ready.h"

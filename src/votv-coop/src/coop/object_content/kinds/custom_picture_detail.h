@@ -1,9 +1,11 @@
 // coop/object_content/kinds/custom_picture_detail.h -- what the custom picture kind's files share (see
-// coop/object_content/kinds/custom_picture.h): the id of a picture and the table of the asks a client has outstanding.
+// coop/object_content/kinds/custom_picture.h): the id of a picture, the host's picture table as a client holds it, the table
+// of the asks a client has outstanding, and the textures it holds.
 // Private to coop/object_content/kinds. Game thread unless a member says otherwise.
 
 #pragma once
 
+#include "coop/net/protocol.h"
 #include "coop/object_content/content_adapter.h"
 #include "ue_wrap/actors/main_gamemode_pictures.h"
 
@@ -11,6 +13,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <string>
+#include <vector>
 
 namespace coop::object_content::custom_picture {
 
@@ -28,6 +32,53 @@ inline Key PrefixOf(const Id& id) {
 struct IdHash {
     size_t operator()(const Id& id) const { return static_cast<size_t>(PrefixOf(id) * 0x9E3779B97F4A7C15ull); }
 };
+
+// A refusal of what the host sent or what a peer asked, for the lane's tally (said once per window, summed). `why` is a static
+// string; `slot` is the sender (the host is slot 0). Game thread.
+void NoteRefusal(uint8_t slot, const char* why);
+
+// ---- custom_picture_names: the host's picture table, as a client holds it ----
+namespace names {
+
+using List = ue_wrap::main_gamemode_pictures::List;
+
+// A client keeps at most this many rows; a row of a (list, name) it already holds replaces it and costs no room.
+inline constexpr size_t kMaxRows = 256;
+
+// One row of the host's table: the picture the host shows under `name` in `list`, by its id.
+struct Row {
+    List         list = List::Posters;
+    std::wstring name;        // as the host sent it: printable ASCII, 1 to 60 units, ending ".png"
+    Id           id{};
+    uint32_t     bytes = 0;   // the PNG's length
+};
+
+// The shape of a row off the wire (the rules of SHEET D2): the list is one of the seven, the name is NUL-padded with nothing
+// after the padding began, 1 to 60 printable ASCII units without `\`, `/`, `:` or `..` and ending ".png" in any case, and
+// the size is 1 to the most the host sends. Pure.
+bool Decode(const coop::net::PictureIdPayload& p, Row& out);
+
+enum class Took : uint8_t {
+    Added,       // a row of a new (list, name)
+    Replaced,    // a row of a (list, name) held already, with another id or size: the host's refresh
+    Same,        // the very row held already
+    Full,        // kMaxRows rows are held and this (list, name) is not one of them
+    Collides,    // another row's id has the same first 8 bytes as this id and is not it
+};
+Took Take(const Row& row);
+
+// The row held for (list, name); the name compares without regard to case, as the game's own FName compare does. False when none.
+bool Find(List list, const std::wstring& name, Row& out);
+// Every row, in the order the first of each arrived.
+const std::vector<Row>& Rows();
+size_t Count();
+
+// A world change: the table goes.
+void Clear();
+
+void SelfTest(const std::function<void(bool, const char*)>& check);
+
+}  // namespace names
 
 // ---- custom_picture_want: the asks a client has outstanding ----
 namespace want {

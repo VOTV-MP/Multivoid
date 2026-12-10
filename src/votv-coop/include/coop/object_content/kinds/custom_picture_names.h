@@ -1,4 +1,5 @@
-// coop/props/custom_picture_sync.h -- a custom picture's choice is the host's, by its file name.
+// coop/object_content/kinds/custom_picture_names.h -- a custom picture's choice is the host's, by its file name. (The
+// namespace keeps its name, coop::custom_picture_sync; the host's picture table, PictureId, is in custom_picture_names.cpp too.)
 //
 // A picture frame (prop_picture_h_C and its sizes), a held poster (prop_poster_C), a held custom rug (prop_rug_c_C) and a
 // flag (prop_flag_C) take a custom picture from the picker, whose pick (intComs_texturePickerApply) sets the piece's
@@ -8,8 +9,8 @@
 // piece's own function inside the asker's feedback scope, and the name goes to every client (PictureState). The host's own
 // pick goes the same way. A refusal is answered with the host's name to the asker alone. A client paints the host's name,
 // holding it for a copy not bound yet. A joiner's copies take their names with their records (the prop lane's), whose
-// `filename` field is this lane's (prop_record_claims): a client's record never writes it on the host. Every player is taken
-// to have the same picture files. Game thread.
+// `filename` field is this lane's (prop_record_claims): a client's record never writes it on the host. The name is the host's:
+// the picture it stands for crosses as bytes by the custom picture kind (custom_picture.h). Game thread.
 
 #pragma once
 

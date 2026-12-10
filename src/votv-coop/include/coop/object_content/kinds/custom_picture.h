@@ -4,8 +4,9 @@
 // the id it asked for, decodes them on the bulk worker and keeps the texture in a store that the game's own picture lists
 // point at. A client never applies a stream it did not ask for.
 //
-// Files: custom_picture.cpp (the adapter the lane calls, the lifecycle), custom_picture_want.cpp (the asks a client has
-// outstanding), custom_picture_store.cpp (the textures a client holds), custom_picture_detail.h (what they share).
+// Files: custom_picture.cpp (the adapter the lane calls, the lifecycle), custom_picture_names.cpp (a piece's picture name, and
+// the host's picture table), custom_picture_want.cpp (the asks a client has outstanding), custom_picture_store.cpp (the
+// textures a client holds), custom_picture_detail.h (what they share).
 
 #pragma once
 
@@ -13,6 +14,8 @@
 
 #include <cstdint>
 #include <functional>
+
+namespace coop::net { struct PictureIdPayload; }
 
 namespace coop::object_content::custom_picture {
 
@@ -28,7 +31,11 @@ void Tick(uint64_t nowMs);
 // The kind's pure cases, run by the lane's boot selftest: `check(ok, what)` is called once per case.
 void SelfTest(const std::function<void(bool, const char*)>& check);
 
-// The world the pictures named is gone: what this peer asked for and held of them goes.
+// The world the pictures named is gone: what this peer asked for and held of them goes, and so does the host's table.
 void OnWorldChange();
+
+// CLIENT, from the dispatcher: one row of the host's picture table (PictureId), its length checked. The row's own rules
+// (list, name, size, the table's cap and the id's first 8 bytes) are judged here; a row that breaks one is refused, tallied.
+void OnPictureId(const coop::net::PictureIdPayload& p);
 
 }  // namespace coop::object_content::custom_picture

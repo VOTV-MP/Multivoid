@@ -40,7 +40,7 @@
 #include "coop/props/prop_act_state.h"
 #include "coop/props/prop_act_fire.h"
 #include "coop/props/prop_act_fire_ask.h"
-#include "coop/props/custom_picture_sync.h"
+#include "coop/object_content/kinds/custom_picture_names.h"
 #include "coop/props/roomba_sync.h"
 #include "coop/props/snack_act.h"
 #include "coop/props/trash_channel.h"
