@@ -116,6 +116,10 @@ struct Listener {
 };
 bool AddListener(const Listener& l);
 
+// Take back a listener added with the same three fields: false when none matches, and inside a drain (a callback may not
+// change the list the drain is walking). For a short-lived reader, such as a drill waiting on one birth. Game thread.
+bool RemoveListener(const Listener& l);
+
 // Apply every event the engine has announced, past the per-drain budget: after it the index holds every birth
 // and death up to this call, so a reader whose "not there" must be true at this instant asks for it. It lands
 // a level load's backlog on one task, which the budget exists to spread, so it answers a miss, never a tick.

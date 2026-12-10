@@ -404,6 +404,18 @@ bool AddListener(const Listener& l) {
     return true;
 }
 
+bool RemoveListener(const Listener& l) {
+    UE_ASSERT_GAME_THREAD("object_index::RemoveListener");
+    if (g_draining) return false;   // the drain walks the list by position
+    for (size_t i = 0; i < g_listeners.size(); ++i)
+        if (g_listeners[i].ctx == l.ctx && g_listeners[i].OnCreated == l.OnCreated &&
+            g_listeners[i].OnDeleted == l.OnDeleted) {
+            g_listeners.erase(g_listeners.begin() + static_cast<ptrdiff_t>(i));
+            return true;
+        }
+    return false;
+}
+
 bool IsSeeded() { return g_seeded; }
 
 size_t Backlog() { return g_pending.size() - g_pendingHead; }
