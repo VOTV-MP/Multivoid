@@ -175,13 +175,18 @@ void SendFx(coop::net::Session* s, uint8_t op, uint8_t comp, const char* cue) {
 // full within 5 m, audible to 155 m), so another player's key press, button, ping or deny, replayed here, was heard across
 // the base. The component takes the near falloff for the replayed play only and is given back what it held: the player at
 // this desk hears exactly what single player plays (Ghezra/Multivoid#29). The play reads the falloff as it starts.
+// [I] UE 4.27's UAudioComponent::PlayInternal copies the attenuation settings into the new FActiveSound at play start, so
+// a property write afterwards does not reach a playing sound; the restore is that write, never SetAttenuationSettings,
+// which would push an update to it (engine source, not in our tree).
 class ScopedNearFalloff {
 public:
     explicit ScopedNearFalloff(int comp) : m_comp(comp) {
         // [dev red] deskaudio_att_off: the replay plays through the game's falloff, as before the lane.
         static const bool attOff = coop::config::ResolveFlag(::coop::config_registry::rows::deskaudio_att_off);
         if (attOff) return;
-        m_held = DA::SwapAttenuation(comp, coop::prop_sound::NearFieldAttenuation(), m_prev);
+        void* const nearFalloff = coop::prop_sound::NearFieldAttenuation();
+        if (!nearFalloff) return;   // not built: said once there; the component keeps its own settings, nothing is written
+        m_held = DA::SwapAttenuation(comp, nearFalloff, m_prev);
         if (!m_held) {
             static bool s_said = false;
             if (!s_said) {
@@ -223,11 +228,11 @@ bool ApplyFxOp(uint8_t op, uint8_t comp, const char* cue) {
     }
 }
 
-// The replay under the near falloff; the observer (a dev probe) reads the component while it holds it.
+// The replay under the near falloff; the observer (a dev probe) is told how it went while the component holds it.
 bool ApplyFx(uint8_t op, uint8_t comp, const char* cue) {
     ScopedNearFalloff falloff(comp);
     const bool ok = ApplyFxOp(op, comp, cue);
-    if (ok && g_replayObserver) g_replayObserver(comp);
+    if (g_replayObserver) g_replayObserver(op, comp, ok);
     return ok;
 }
 
@@ -349,6 +354,8 @@ void OnDeskSndFx(const DeskSndFxPayload& p, uint8_t senderSlot) {
         if (isLoop) {  // loops are STATE -- park + retry; one-shots are missable
             g_pendingLoop[p.comp - coop::net::kDeskSndFirstLoop] =
                 (static_cast<DeskSndOp>(p.op) == DeskSndOp::LoopOn) ? 1 : 0;
+        } else if (g_replayObserver) {
+            g_replayObserver(p.op, p.comp, false);   // dropped: no desk here to replay on
         }
         return;
     }

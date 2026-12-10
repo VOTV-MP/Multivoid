@@ -213,7 +213,8 @@ bool PlaySwitchClick(void* prop) {
 
 void* NearFieldAttenuation() {
     static void* sNear = nullptr;
-    if (!sNear) {
+    static bool sFailed = false;   // a failed build is said once and not retried
+    if (!sNear && !sFailed) {
         ue_wrap::engine::SoundAttenuationConfig cfg{};   // sphere, as att_default is
         cfg.distanceAlgorithm = 0;                       // linear, as att_default is
         // Two chosen numbers, not measured ones. 3 m: a player standing at the device, arm's reach of a desk or a switch,
@@ -224,16 +225,22 @@ void* NearFieldAttenuation() {
         sNear = ue_wrap::engine::SpawnSoundAttenuation(cfg);
         if (sNear) UE_LOGI("prop_sound: near-field attenuation built (full within %.0f cm, silent past %.0f cm)",
                            cfg.extents[0], cfg.extents[0] + cfg.falloffDistance);
-        else UE_LOGW("prop_sound: near-field attenuation could not be built -- att_default is used");
+        else {
+            sFailed = true;
+            UE_LOGE("prop_sound: the near-field attenuation could not be built (SpawnSoundAttenuation returned null) -- "
+                    "desk and device replays keep their own falloff and 2D sounds are not placed; said once, not retried");
+        }
     }
-    return sNear ? sNear : ResolveAttenuation();
+    return sNear;
 }
 
 bool PlaySoundAtActor(void* actor, void* sound, float volume, float pitch) {
     if (!actor || !sound || !R::IsLive(actor)) return false;
+    void* const nearFalloff = NearFieldAttenuation();
+    if (!nearFalloff) return false;   // not built (said once there): no sound rather than one with no falloff
     ue_wrap::FVector loc{};
     if (!ue_wrap::engine::TryGetActorLocation(actor, loc)) return false;
-    ue_wrap::engine::PlaySoundAtLocation(actor, sound, loc, NearFieldAttenuation(), volume, pitch);
+    ue_wrap::engine::PlaySoundAtLocation(actor, sound, loc, nearFalloff, volume, pitch);
     return true;
 }
 

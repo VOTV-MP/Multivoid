@@ -41,7 +41,7 @@ namespace E  = ue_wrap::engine;
 namespace RV = coop::rig_verdict;
 
 constexpr const char* kTag = "deskaudio";
-// The peers and the desk come with the world; the bound only says INVALID, it never decides a verdict.
+// The peers and the desk come with the world; the bound only says INVALID, for a press that never reached the host.
 constexpr uint64_t kBoundMs = 300000;
 // The press: the ping channel's one-shot with its own cue, the shape playPingSound plays.
 constexpr int kPressComp = static_cast<int>(coop::net::DeskSndComp::PingSound);
@@ -89,10 +89,17 @@ bool ReadFalloff(void* att, float& inner, float& falloff) {
     return gotInner && gotFalloff;
 }
 
-// The host's replay of a peer's desk sound: the played component, judged as the engine will start it.
-void OnReplay(int comp) {
-    if (g_done) return;
+// The host's apply of a peer's desk sound: the press's own op on its own component is judged, any other (a loop's edge, a
+// teardown, a real click) is not. A press that was dropped or did not play is a FAIL here, at its own event; the played
+// component is judged as the engine will start it.
+void OnReplay(uint8_t op, int comp, bool played) {
+    if (g_done || op != static_cast<uint8_t>(coop::net::DeskSndOp::Play) || comp != kPressComp) return;
     g_done = true;
+    if (!played) {
+        RV::Say(kTag, RV::Outcome::Fail, "the host's replay of the client's press (comp %d, %s) did not play: the desk did not "
+                "resolve there, or the component did not play", comp, kPressCue);
+        return;
+    }
     void* const desk = CD::Instance();
     void* const c = DA::Component(comp);
     if (!desk || !c) {
