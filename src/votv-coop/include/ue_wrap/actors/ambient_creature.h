@@ -26,8 +26,12 @@ bool Destroy(void* creature);
 // The deer's own dissolve; it ends in the deer's destroy.
 bool Dissolve(void* deer);
 
-// The walking mannequins.
+// The walking mannequins and the classes descending from prop_wMannequin_C (the wAlien walkers).
 void ListWalkers(std::vector<void*>& out);
+
+// Test hook for coop/dev/mannequin_kind_drill's red: while on, ListWalkers and IsWalker answer for prop_wMannequin_C alone, as
+// they did before they took its subclasses. Any thread.
+void DebugWalkerExactOnly(bool on);
 
 // Writes its anim's stand: the pose it holds while its `looking` is true. False when the walker has no anim or its class has no
 // such field.

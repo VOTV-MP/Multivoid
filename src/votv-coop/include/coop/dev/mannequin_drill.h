@@ -23,8 +23,9 @@ void TickFrame();
 // pane names no drill module: the dev side adds its own button. Once per session start, idempotent.
 void Install();
 
-// The [dev] mannequin_drill row's baseline phases (`spawn`, `red`); a single enum read for any other value, the two-peer walker
-// drill's (coop/dev/mannequin_walker_drill.h) included. Game thread.
+// The [dev] mannequin_drill row's baseline phases (`spawn`, `red`), and the one-actor arm `kind` / `kind_exact`
+// (coop/dev/mannequin_kind_drill.h); a single enum read for any other value, the two-peer walker drill's
+// (coop/dev/mannequin_walker_drill.h) included. Game thread.
 void Tick(coop::net::Session* session);
 
 // The local session's last link dropped: the client's samples start over. The host's half runs

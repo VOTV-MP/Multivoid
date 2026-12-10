@@ -6,6 +6,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/creatures/walker_target.h"
 #include "coop/dev/dev_gate.h"
+#include "coop/dev/mannequin_kind_drill.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/roster.h"
@@ -135,7 +136,7 @@ void ListWalkers(std::vector<void*>& out) {
     void* cls = OI::ClassByName(L"prop_wMannequin_C");
     if (!cls) return;
     ListCtx c{&out, WI::CurrentWorld()};
-    OI::ForEachInstance(cls, OnWalker, &c);
+    OI::ForEachInstanceOfKind(cls, OnWalker, &c);   // the game's own cull above four counts the wAlien walkers too
 }
 
 size_t CountWalkers() {
@@ -406,6 +407,11 @@ void TickFrame() {
 void Tick(coop::net::Session* session) {
     static const std::string s_mode =
         coop::config::ResolveEnum(::coop::config_registry::rows::mannequin_drill);
+    // `kind` and `kind_exact` are the host's one-actor arm (coop/dev/mannequin_kind_drill).
+    if (s_mode == "kind" || s_mode == "kind_exact") {
+        coop::dev::mannequin_kind_drill::Tick(session, s_mode == "kind_exact");
+        return;
+    }
     // The other values are the two-peer walker drill's (coop/dev/mannequin_walker_drill): it spawns through SpawnWalker itself.
     if ((s_mode != "spawn" && s_mode != "red") || !session) return;
     if (coop::roster::LocalIsHost()) TickHost(*session, s_mode);

@@ -13,6 +13,7 @@
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
 
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <optional>
@@ -28,6 +29,9 @@ namespace P = ue_wrap::profile;
 void KeepLive(void* ctx, void* obj, int32_t) {
     if (R::IsLive(obj) && !R::NameStartsWith(R::NameOf(obj), L"Default__")) static_cast<std::vector<void*>*>(ctx)->push_back(obj);
 }
+
+// The walkers' red (coop/dev/mannequin_kind_drill): list and recognise them by their exact class, as before the subclasses.
+std::atomic<bool> g_walkerExactOnly{false};
 
 // The live instances of exactly the class named: the lists below are of one class each (deer_ded_C, a subclass of deer_C,
 // has a BeginPlay and a tick of its own, so it is not a deer here).
@@ -181,8 +185,13 @@ bool Dissolve(void* deer) {
     return fn && component_calls::CallParamless(deer, fn);
 }
 
+void DebugWalkerExactOnly(bool on) { g_walkerExactOnly.store(on, std::memory_order_relaxed); }
+
 // prop_wAlien_C, prop_wAlien1_C and prop_wAlien2_C are walkers with no body of their own: they run the mannequin's graph.
-void ListWalkers(std::vector<void*>& out) { CollectKind(L"prop_wMannequin_C", out); }
+void ListWalkers(std::vector<void*>& out) {
+    if (g_walkerExactOnly.load(std::memory_order_relaxed)) Collect(L"prop_wMannequin_C", out);
+    else CollectKind(L"prop_wMannequin_C", out);
+}
 
 bool WriteWalkerStanding(void* walker, bool standing) {
     void* anim = WalkerAnim(walker);
@@ -287,7 +296,9 @@ bool IsWalker(void* actor) {
         s_cls = WalkerClass();
         s_listing = s_cls ? OI::ClassListingId(s_cls) : 0;
     }
-    return s_cls && R::IsDescendantOfAny(R::ClassOf(actor), &s_cls, 1, 8);   // the wAlien subclasses too
+    if (!s_cls) return false;
+    if (g_walkerExactOnly.load(std::memory_order_relaxed)) return R::ClassOf(actor) == s_cls;
+    return R::IsDescendantOfAny(R::ClassOf(actor), &s_cls, 1, 8);   // the wAlien subclasses too
 }
 
 void ListHoles(std::vector<void*>& out) { Collect(L"susDirtHole_C", out); }
