@@ -82,7 +82,7 @@ struct Step {
     // stream): else FAIL; the asker answers the host with kGranted, the witness with kTook.
     bool (*outcome)(void* prop) = nullptr;
     // EACH CLIENT, of an outcome step: how many times the game's own body ran on the client's copy, read every tick; any run is a FAIL at
-    // once (the client's cancel of the body is what keeps the host the one writer).
+    // once (a body that only the host runs, which a client's watch cancels or asks).
     uint32_t (*localRuns)() = nullptr;
     // ASKER, of an outcome step: its own press after the walk and the hand, a process of many ticks (an aim, a throw, a walk away).
     // Called every tick until it returns true, `fresh` on its first call of the arm; it may Finish. Null: the asker presses nothing.

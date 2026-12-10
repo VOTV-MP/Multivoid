@@ -1,7 +1,6 @@
 // coop/props/prop_act_curio.cpp -- the curios (family 33 of prop_act's registry, state kind 16): six props whose look the
-// host keeps, and the client verbs on them the host runs. See coop/props/prop_act_curio.h. The wasp nest, the arir crate's
-// alarm, the arir lamp, the rune and the dodecahedron are upstream's (its WaspNest, Crate, Rune and Dodec families and the
-// switch's lamp kind).
+// host keeps, and the client verbs on them the host runs. See coop/props/prop_act_curio.h. Upstream's own are the wasp nest, the arir
+// crate's alarm and lamp, the rune and the dodecahedron (its WaspNest, Crate, Rune and Dodec families, the switch's lamp kind).
 //
 // 0.9.0n. An obelisk wakes for a body's step into its walk box, and a hook's pull past 350 frees it; a sky piece's action 4 captures,
 // a water toy's starts its flight, a sauce upside down pours a drop at a time. A varg lit
@@ -9,7 +8,9 @@
 // the machine that touched it. Now a client's verb is cancelled and asked (Apply::HostRun): the host runs it on its copy for the
 // asker's body, inside its feedback scope. A client's copy runs none of the host's own bodies (a sauce's pour, a varg's change,
 // the altar's slots), nor an obelisk's waking: the host's own copy wakes at the overlap of every player's body (its puppet's too), and
-// its end, the hum, is told. The host's bodies that move the state are watched and tell it (coop/props/prop_act_state); a joiner takes
+// its hum is told. No client copy has its walk sphere on (obelisk.cpp arms only the prop its own landing births, which coop/world/
+// obelisk_sync ends; the copy that stays is the host's fresh mirror), so no watch cancels the overlap.
+// The host's bodies that move the state are watched and tell it (coop/props/prop_act_state); a joiner takes
 // it in the snapshot. The state is six bytes (prop_act_kit): the prop's place in kClasses, its flags, a value.
 // Ported from Ghezra/Multivoid's prop verb lane (#312-#349), whose 250 ms host sweep these watches replace.
 
@@ -68,8 +69,6 @@ namespace RU = coop::prop_act_run;
 namespace CC = ue_wrap::component_calls;
 using coop::prop_act_host::Tally;
 
-UE_FACT_FN(kRowObeliskWalk, "prop_act_curio", L"prop_obelisk_C",
-           L"BndEvt__obelisk_walk_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature", Declared);
 UE_FACT_FN(kRowObeliskHook, "prop_act_curio", L"prop_obelisk_C", L"hookTension", Declared);
 // The waking's own body runs on in the obelisk's ubergraph: the walk box's overlap shuts the box and starts Delay(10), whose resume
 // (entry 15) turns the hum on, and nothing but this graph call says so.
@@ -126,10 +125,6 @@ bool TellOff() {
 }
 bool GateOff() {
     static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::prop_act_port_gate_off);
-    return s;
-}
-bool CancelOff() {
-    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::prop_act_curio_cancel_off);
     return s;
 }
 
@@ -438,14 +433,8 @@ sg::Verdict PreObeliskHook(const sg::Call& c) {
 // tick therefore sees only ticks that run: the host's, and a client's copy that is no shared element (the sauce in its own hand).
 sg::Verdict PreHostOnly(const sg::Call& c) { return ClientOwn(c) && !GateOff() ? sg::Verdict::Cancel : sg::Verdict::Run; }
 
-// CLIENT: an obelisk's waking is the host's (its own copy wakes at the overlap of every player's body and tells the hum), so a
-// shared copy's own walk-sphere overlap is cancelled; the red lets it run, and its POST counts the runs (the drill reads them).
-uint32_t g_localWakes = 0;
+// CLIENT: how many times a pull's body ran on a copy by itself (the pull's red lets it); the drill reads it.
 uint32_t g_localPulls = 0;
-sg::Verdict PreWalk(const sg::Call& c) { return ClientOwn(c) && !CancelOff() ? sg::Verdict::Cancel : sg::Verdict::Run; }
-void PostWalk(const sg::Call& c) {
-    if (ClientOwn(c)) ++g_localWakes;
-}
 
 // ---- the host's watches: a body that moved the state tells it ----
 
@@ -585,7 +574,6 @@ void OnDisconnect() {
 // ---- the registry's entry ----
 
 const PF::WatchDef kWatches[] = {
-    {kRowObeliskWalk, kTagBase + 7, &PreWalk, "obelisk waking", kGateDead, &PostWalk},
     {kRowObeliskHook, kTagBase + 8, &PreObeliskHook, "obelisk pull", kDead, &PostHook},
     {kRowSkyUse, kTagBase + 9, &PreUse, "sky piece capture", kDead, &PostTell},
     {kRowToyUse, kTagBase + 10, &PreUse, "water toy start", kDead, nullptr},
@@ -640,7 +628,6 @@ void Tick() {
 }
 
 namespace dev {
-uint32_t LocalWakeRuns() { return g_localWakes; }
 uint32_t LocalPullRuns() { return g_localPulls; }
 bool HostCableTension(uint8_t slot, uint32_t eid, float& tension) {
     void* const hook = coop::hook_sync::BitingMirrorFrom(slot, eid);

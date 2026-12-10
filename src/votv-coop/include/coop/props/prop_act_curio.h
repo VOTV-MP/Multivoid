@@ -14,9 +14,6 @@ inline constexpr uint8_t kStateKind = 16;
 void Tick();
 
 namespace dev {
-// CLIENT: how many times the game's own waking body ran on a copy of an obelisk the host owns (the drill's count; 0 while the
-// client's cancel holds).
-uint32_t LocalWakeRuns();
 // CLIENT: how many times the game's own hookTension body ran on a copy of an obelisk the host owns (0 while the pull is asked).
 uint32_t LocalPullRuns();
 // HOST: the tension its mirror of peer `slot`'s hook, bitten into the prop `eid`, gives (the tick's own formula over the mirror's
