@@ -564,7 +564,7 @@ bool Decode(const PictureIdPayload& p, Row& out) {
     return true;
 }
 
-Took Take(const Row& row, Id* replaced) {
+Took Take(const Row& row, Id* replaced, ReferencedFn referenced, Id* evicted) {
     Row* const same = FindRow(row.list, row.name);
     // Another row's id may not share this id's first 8 bytes unless it is this id.
     for (const Row& other : g_rows) {
@@ -578,7 +578,18 @@ Took Take(const Row& row, Id* replaced) {
         same->bytes = row.bytes;
         return Took::Replaced;
     }
-    if (g_rows.size() >= kMaxRows) return Took::Full;
+    if (g_rows.size() >= kMaxRows) {
+        // A long session names more pictures than the table holds: the oldest row no piece references makes room.
+        if (!referenced) return Took::Full;
+        for (auto it = g_rows.begin(); it != g_rows.end(); ++it) {
+            if (referenced(it->id)) continue;
+            if (evicted) *evicted = it->id;
+            g_rows.erase(it);
+            g_rows.push_back(row);
+            return Took::Evicted;
+        }
+        return Took::Full;
+    }
     g_rows.push_back(row);
     return Took::Added;
 }
@@ -615,6 +626,12 @@ bool ParseMvName(const std::wstring& name, Key& prefix) {
     return true;
 }
 
+bool IdListed(const Id& id) {
+    for (const Row& r : g_rows)
+        if (r.id == id) return true;
+    return false;
+}
+
 const std::vector<Row>& Rows() { return g_rows; }
 
 size_t Count() { return g_rows.size(); }
@@ -632,6 +649,11 @@ PictureIdPayload SelfPayload(const char* name, uint8_t list, uint8_t idByte, uin
     p.bytes = bytes;
     return p;
 }
+
+Id   g_selfFree{};                  // the one id the probe says no piece references
+bool g_selfAllReferenced = false;   // true: the probe says every id is referenced
+
+bool SelfFreeProbe(const Id& id) { return g_selfAllReferenced ? true : id != g_selfFree; }
 
 }  // namespace
 
@@ -715,6 +737,20 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     replace.bytes += 1;
     check(Count() == kMaxRows && Take(past) == Took::Full && Take(replace) == Took::Replaced && Count() == kMaxRows,
           "a row past the cap is refused, and a row replacing one is not past it");
+    // A full table makes room by dropping the oldest row no piece references; with every row referenced the new one is refused.
+    const Id first = Rows()[0].id;
+    g_selfFree = first;
+    g_selfAllReferenced = false;
+    Id dropped{};
+    check(Take(past, nullptr, &SelfFreeProbe, &dropped) == Took::Evicted && dropped == first && Count() == kMaxRows &&
+              !IdListed(first) && Rows().back().name == past.name,
+          "a 257th row takes the place of the oldest row no piece references");
+    Row past2;
+    Decode(SelfPayload("past2.png", 0, 1), past2);
+    past2.id[2] = 0x67;
+    g_selfAllReferenced = true;
+    check(Take(past2, nullptr, &SelfFreeProbe, &dropped) == Took::Full && Count() == kMaxRows,
+          "with every row referenced the 257th is refused, and nothing is dropped");
     Clear();
     check(Count() == 0, "a world change empties the table");
     g_rows = saved;
@@ -729,11 +765,14 @@ void OnPictureId(const PictureIdPayload& p) {
         NoteRefusal(0, "a picture table row of a shape the rules refuse (its list, name or size)");
         return;
     }
-    Id old{};
-    switch (names::Take(row, &old)) {
+    Id old{}, gone{};
+    const names::Took took = names::Take(row, &old, &gate::References, &gone);
+    // A picture the table no longer names is not wanted any more if it was waiting to be asked.
+    if (took == names::Took::Replaced && old != row.id && !names::IdListed(old)) want::Withdraw(old);
+    if (took == names::Took::Evicted && !names::IdListed(gone)) want::Withdraw(gone);
+    switch (took) {
     case names::Took::Replaced:
-        if (old != row.id) want::Withdraw(old);   // the old picture is not wanted any more if it was waiting to be asked
-        [[fallthrough]];
+    case names::Took::Evicted:
     case names::Took::Added:
         UE_LOGI("custom_picture: the host's table now holds '%ls' (list %u, %u bytes)", row.name.c_str(), static_cast<unsigned>(row.list),
                 row.bytes);
@@ -741,7 +780,7 @@ void OnPictureId(const PictureIdPayload& p) {
         want::Queue(row.id, row.bytes);   // asked for when the policy lets a fetch go
         break;
     case names::Took::Same: break;
-    case names::Took::Full: NoteRefusal(0, "a picture table row past the most a client holds"); break;
+    case names::Took::Full: NoteRefusal(0, "a picture table row past the most a client holds, every one referenced by a piece"); break;
     case names::Took::Collides: NoteRefusal(0, "a picture table row whose id shares its first 8 bytes with another row's"); break;
     }
 }

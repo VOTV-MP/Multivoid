@@ -173,6 +173,15 @@ coop::content_policy::offer::Tally OfferedTally() {
 // What this client may fetch changed (the row, an answer, a join, a disconnect): the asks go and the generation moves on, so a
 // stream admitted before is dropped at its apply, and the queue is asked again when a fetch may go (SHEET F2-CORE E5, E11).
 bool g_mayFetch = false;   // seeded as the policy's own gates are: fetch nothing until it says so
+bool g_mayShow = false;
+
+// The edge of a gate: true when `last` was open and `now` is shut. The policy notifies on every set, not on every change.
+bool ClosedNow(bool& last, bool now) {
+    const bool closed = last && !now;
+    last = now;
+    return closed;
+}
+
 void OnPolicyChange(coop::content_policy::Kind kind) {
     if (kind != coop::content_policy::Kind::Pictures) return;
     const bool fetch = coop::content_policy::MayFetch(kind);
@@ -180,6 +189,9 @@ void OnPolicyChange(coop::content_policy::Kind kind) {
         g_mayFetch = fetch;
         want::Clear();
     }
+    // Pictures stop showing: the held textures leave the lists and are unrooted (a later show asks for them again), and the
+    // pieces paint again to the class default below.
+    if (ClosedNow(g_mayShow, coop::content_policy::MayShow(kind))) store::DropAll();
     gate::RepaintAll();   // a change of what may show: every piece paints again, 16 a tick, through the gate (E11)
 }
 
@@ -350,6 +362,9 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     store::SelfTest(check);
     host::SelfTest(check);
     gate::SelfTest(check);
+    bool shown = false;
+    check(!ClosedNow(shown, true) && ClosedNow(shown, false), "show then hide is one closing edge");
+    check(!ClosedNow(shown, false) && !ClosedNow(shown, false), "hide then hide does nothing");
     g_tally.Clear();   // the selftest's refusals are not the session's
     TestFormat(check);
 }

@@ -29,7 +29,10 @@
 #include <algorithm>
 #include <cmath>
 #include <deque>
+#include <iterator>
 #include <memory>
+#include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -113,6 +116,69 @@ bool Queued(const std::wstring& key) {
     return false;
 }
 
+// ---- which pictures are in use ----
+// A key is IN USE while at least one of the host's live pieces names it: the count is the pieces, not the paints (a piece
+// repainted from X to Y moves one count). At zero the key retires, so a host that shows more than kCacheMax pictures one after
+// another over a session keeps announcing them. The map is keyed by the piece's pointer and emptied by the object index's
+// delete event, never by a walk.
+
+std::unordered_map<void*, std::wstring> g_pieceKey;
+std::unordered_map<std::wstring, int>   g_uses;
+
+// `piece` now names `key` (empty: no picture). True, and the key in `retired`, when that was the last piece of another key.
+bool Move(void* piece, const std::wstring& key, std::wstring& retired) {
+    const auto it = g_pieceKey.find(piece);
+    if (it != g_pieceKey.end() && it->second == key) return false;
+    bool gone = false;
+    if (it != g_pieceKey.end()) {
+        const std::wstring old = it->second;
+        if (--g_uses[old] <= 0) {
+            g_uses.erase(old);
+            retired = old;
+            gone = true;
+        }
+        if (key.empty()) g_pieceKey.erase(it);
+        else g_pieceKey[piece] = key;
+    } else if (!key.empty()) {
+        g_pieceKey[piece] = key;
+    }
+    if (!key.empty()) ++g_uses[key];
+    return gone;
+}
+
+void EraseCache(const Id& id) {
+    for (auto it = g_cache.begin(); it != g_cache.end(); ++it) {
+        if (it->first != id) continue;
+        g_cache.erase(it);
+        return;
+    }
+}
+
+// A key no piece names: out of the known keys, the queue, the announced rows and the cache (unless another row has the same id).
+void RetireKey(const std::wstring& key) {
+    Unlearn(key);
+    for (auto it = g_queue.begin(); it != g_queue.end();) it = KeyOf(it->list, it->name) == key ? g_queue.erase(it) : std::next(it);
+    for (auto it = g_rows.begin(); it != g_rows.end(); ++it) {
+        if (KeyOf(it->row.list, it->row.name) != key) continue;
+        const Id id = it->row.id;
+        g_rows.erase(it);
+        const bool shared = std::any_of(g_rows.begin(), g_rows.end(), [&id](const Announced& a) { return a.row.id == id; });
+        if (!shared) EraseCache(id);
+        break;
+    }
+}
+
+void Release(void* piece) {
+    std::wstring retired;
+    if (Move(piece, std::wstring(), retired)) RetireKey(retired);
+}
+
+// A piece died.
+void OnDeleted(void*, void* obj, void*, int32_t) {
+    if (g_pieceKey.empty()) return;
+    Release(obj);
+}
+
 void PutFront(const std::wstring& key) {
     for (auto it = g_queue.begin(); it != g_queue.end(); ++it) {
         if (KeyOf(it->list, it->name) != key) continue;
@@ -136,7 +202,8 @@ void Request(names::List list, const std::wstring& name, R::FName fname, bool fr
         static bool said = false;
         if (!said) {
             said = true;
-            UE_LOGW("custom_picture: the host shows more than %u pictures -- the rest are not announced", static_cast<unsigned>(kCacheMax));
+            UE_LOGW("custom_picture: the host shows more than %u pictures at once -- the rest are not announced until a piece lets one go",
+                    static_cast<unsigned>(kCacheMax));
         }
         return;
     }
@@ -154,10 +221,18 @@ void OnPaint(void* piece, bool front) {
     PP::Piece kind = PP::Piece::Poster;
     names::List list = names::List::Posters;
     R::FName fname{};
-    if (!PP::PieceOf(piece, kind) || !PP::TakesCustom(piece, kind) || !PP::ListOf(piece, kind, list) || !PP::ReadFilename(piece, fname))
+    if (!PP::PieceOf(piece, kind) || !PP::TakesCustom(piece, kind) || !PP::ListOf(piece, kind, list) || !PP::ReadFilename(piece, fname)) {
+        Release(piece);   // it shows no custom picture now
         return;
+    }
     const std::wstring name = R::ToString(fname);
-    if (name == L"None") return;
+    if (name == L"None") {
+        Release(piece);
+        return;
+    }
+    // The old key is let go before the new one is asked for, so the host's cap counts the pictures in use at once.
+    std::wstring retired;
+    if (Move(piece, KeyOf(list, name), retired)) RetireKey(retired);
     Request(list, name, fname, front);
 }
 
@@ -199,6 +274,7 @@ void Sweep() {
 void EnsureInstalled() {
     if (g_installed) return;
     g_installed = true;
+    OI::AddListener(OI::Listener{nullptr, nullptr, &OnDeleted});   // a piece's end lets its picture go
     for (size_t i = 0; i < PP::kPieceCount; ++i)
         if (!SG::WatchName(PP::PaintRow(static_cast<PP::Piece>(i)), kTagBase + static_cast<int>(i), nullptr, &OnPaintPost))
             UE_LOGE("custom_picture: the host's watch on piece %zu's paint was refused -- a picture it names later is not announced", i);
@@ -296,6 +372,7 @@ void Announce(const Job& job, const B::EncodeResult& res) {
     names::Row accepted;
     if (!ToPayload(made.row, p) || !names::Decode(p, accepted)) return Drop(job, "its name cannot cross (the table's rules for a name)");
     const std::wstring key = KeyOf(job.list, job.name);
+    if (!IsKnown(key)) return;   // no piece names it any more (it retired while it was read): nothing to announce
     if (CollidesWith(g_rows, key, made.row.id)) return Drop(job, "its id shares its first 8 bytes with another picture's");
     for (Announced& a : g_rows) {
         if (KeyOf(a.row.list, a.row.name) != key) continue;
@@ -352,6 +429,8 @@ void Clear() {
     g_queue.clear();
     g_known.clear();
     g_rows.clear();
+    g_pieceKey.clear();
+    g_uses.clear();
     g_flight = Flight{};
     g_swept = false;
     g_dropped = 0;
@@ -436,6 +515,50 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     check(CollidesWith(rows, KeyOf(names::List::Posters, L"c.png"), twin), "an id sharing another picture's first 8 bytes collides");
     check(!CollidesWith(rows, KeyOf(names::List::Posters, L"a.png"), twin), "a picture's changed id does not collide with the one it replaces");
     check(!CollidesWith(rows, KeyOf(names::List::Posters, L"c.png"), rows[0].row.id), "the same id under another name is no collision");
+
+    // The pictures in use: a key lives while a piece names it.
+    Clear();
+    int p1 = 0, p2 = 0;
+    const std::wstring kx = KeyOf(names::List::Posters, L"x.png"), ky = KeyOf(names::List::Posters, L"y.png");
+    std::wstring gone;
+    check(!Move(&p1, kx, gone) && g_uses[kx] == 1, "a piece naming a key uses it");
+    check(!Move(&p1, kx, gone) && g_uses[kx] == 1, "a repaint of the same key is not a second use: the count is the pieces");
+    check(Move(&p1, ky, gone) && gone == kx && g_uses.find(kx) == g_uses.end() && g_uses[ky] == 1,
+          "a piece repainted to another key retires the first, which no piece names");
+    Move(&p2, ky, gone);
+    check(g_uses[ky] == 2 && !Move(&p1, kx, gone) && g_uses[ky] == 1, "a key on two pieces survives the end of one");
+    Release(&p1);
+    check(g_uses.find(kx) == g_uses.end() && g_uses[ky] == 1, "a piece that dies lets its key go");
+    Release(&p2);
+    check(g_uses.empty() && g_pieceKey.empty(), "the last piece of a key ends it");
+    Clear();
+    for (int n = 0; n < static_cast<int>(kCacheMax) + 1; ++n) {
+        const std::wstring key = KeyOf(names::List::Posters, std::to_wstring(n) + L".png");
+        Move(&p1, key, gone);
+        g_known.push_back(key);   // what Request does for a key the host's list holds
+        if (n > 0) RetireKey(KeyOf(names::List::Posters, std::to_wstring(n - 1) + L".png"));
+    }
+    check(g_known.size() == 1, "33 pictures painted in turn on one piece are never more than one in use: none is refused");
+    Clear();
+
+    // A retired key leaves the queue, the announced rows and the cache; a row's id another row shares stays cached.
+    Announced one, two;
+    one.row.list = two.row.list = names::List::Posters;
+    one.row.name = L"one.png";
+    two.row.name = L"two.png";
+    one.row.id[0] = two.row.id[0] = 5;   // the same picture under two names
+    g_rows = {one, two};
+    Offer(one.row.id, blob);
+    g_known = {KeyOf(names::List::Posters, L"one.png"), KeyOf(names::List::Posters, L"two.png")};
+    Job queued;
+    queued.name = L"one.png";
+    g_queue.push_back(queued);
+    RetireKey(KeyOf(names::List::Posters, L"one.png"));
+    check(g_rows.size() == 1 && g_queue.empty() && g_known.size() == 1 && BytesOf(one.row.id),
+          "a retired key leaves the queue, the rows and the known keys, and an id another row has stays cached");
+    RetireKey(KeyOf(names::List::Posters, L"two.png"));
+    check(g_rows.empty() && !BytesOf(one.row.id), "the last row of an id takes its bytes out of the cache");
+    Clear();
 }
 
 }  // namespace coop::object_content::custom_picture::host

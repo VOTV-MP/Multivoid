@@ -42,7 +42,7 @@ void OnWorldChange();
 void OnPictureId(const coop::net::PictureIdPayload& p);
 
 // HOST, from the dispatcher: slot `slot` asks for the picture of an id (PictureWant), its length checked. It is answered from
-// the host's cache, once per (slot, id), two streams at a time, or refused and tallied (want.h's rules in custom_picture_want.cpp).
+// the host's cache, two streams at a time, or refused and tallied (want.h's rules in custom_picture_want.cpp).
 void OnPictureWant(int slot, const coop::net::PictureWantPayload& p);
 
 // HOST: the slot left: what it was owed and what it was sent go.

@@ -1805,7 +1805,7 @@ enum class ReliableKind : uint16_t {
     // rows are the answer. PictureIdPayload.
     PictureId = 442,
     // CLIENT->HOST: the id of a picture the client lacks and asks for; the host answers with its bytes on the Picture
-    // bulk type, kind 4, to that slot alone, each (slot, id) at most once, two streams in flight and 32 waiting per slot
+    // bulk type, kind 4, to that slot alone, a Want for an id already queued or in flight for the slot refused, two streams in flight and 32 waiting per slot
     // (coop/object_content/kinds/custom_picture_want). A client has at most 4 outstanding. Never relayed; not pre-world.
     // PictureWantPayload.
     PictureWant = 443,

@@ -119,6 +119,13 @@ void OnImportAssetsPost(const SG::Call&) {
         UE_LOGI("custom_picture: importAssets cleared the lists; %d entries listed again, %d could not be", relisted, failed);
 }
 
+// Every entry goes off the lists first (they hold a raw pointer the collector does not follow) and then its root is let go,
+// by the entry's destruction. The tombstones stay.
+void DropAllOf(std::vector<Held>& held) {
+    for (const Held& h : held) TakeOffLists(h);
+    held.clear();
+}
+
 void EnsureWatch() {
     if (g_watched) return;
     g_watched = SG::WatchName(MGP::ImportAssetsRow(), kTag, nullptr, &OnImportAssetsPost);
@@ -189,6 +196,8 @@ void Clear() {
     g_held.clear();
     g_stones.clear();
 }
+
+void DropAll() { DropAllOf(g_held); }
 
 // ---- the boot selftest: the rules of eviction and of the tombstones, on entries that hold no engine object ----
 
@@ -269,6 +278,16 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     for (size_t i = 0; i < kMaxTombstones; ++i) PushStone(stones, SelfId(i));
     check(stones.size() == kMaxTombstones && Stand(std::vector<Held>(), stones, SelfId(0)) == Standing::Refused,
           "as many refused ids are remembered as a row can name: the first is still refused");
+
+    // A policy that stops showing pictures drops every held id off the lists and unroots it; the ids are named again, the refused
+    // ones stay refused.
+    v = SelfFull();
+    DropAllOf(v);
+    check(v.empty(), "dropping every held picture empties the store");
+    check(Stand(v, refused, SelfId(500)) == Standing::Refused && Stand(v, refused, SelfId(3)) == Standing::Free,
+          "a dropped id is named again, not refused; a refused id stays refused");
+    DropAllOf(v);
+    check(v.empty(), "dropping an empty store does nothing");
 
     check(NameText(SelfId(0x0102)).size() == 19 && NameText(SelfId(0x0102)).compare(0, 3, L"mv_") == 0 &&
               NameText(SelfId(0x0102)).compare(3, 4, L"0201") == 0,

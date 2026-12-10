@@ -61,15 +61,21 @@ bool Decode(const coop::net::PictureIdPayload& p, Row& out);
 enum class Took : uint8_t {
     Added,       // a row of a new (list, name)
     Replaced,    // a row of a (list, name) held already, with another id or size: the host's refresh
+    Evicted,     // a row of a new (list, name), taken in the place of the oldest row no piece references
     Same,        // the very row held already
-    Full,        // kMaxRows rows are held and this (list, name) is not one of them
+    Full,        // kMaxRows rows are held, every one referenced by a piece (or no probe said otherwise), and this is not one of them
     Collides,    // another row's id has the same first 8 bytes as this id and is not it
 };
-// `replaced`, when given, receives the id a Replaced row had.
-Took Take(const Row& row, Id* replaced = nullptr);
+// Whether an indexed piece references the id: a full table makes room only by dropping a row whose id none does.
+using ReferencedFn = bool (*)(const Id& id);
+// `replaced`, when given, receives the id a Replaced row had; `evicted`, the id of the row an Evicted row took the place of.
+// With no `referenced` probe a full table evicts nothing (fail closed).
+Took Take(const Row& row, Id* replaced = nullptr, ReferencedFn referenced = nullptr, Id* evicted = nullptr);
 
 // The row held for (list, name); the name compares without regard to case, as the game's own FName compare does. False when none.
 bool Find(List list, const std::wstring& name, Row& out);
+// Whether any row holds this id.
+bool IdListed(const Id& id);
 // Every row, in the order the first of each arrived.
 const std::vector<Row>& Rows();
 size_t Count();
@@ -163,8 +169,8 @@ Counts CountsNow();
 inline constexpr int kStreamsPerSlot = 2;
 inline constexpr size_t kQueuePerSlot = 32;
 
-// HOST: slot `slot` asks for `id`. Answered with the bytes the host's cache holds for it, to that slot alone and at most once
-// per (slot, id) this session. A Want for an id the host never announced, a repeat, and a Want past the slot's queue are
+// HOST: slot `slot` asks for `id`. Answered with the bytes the host's cache holds for it, to that slot alone. An id may be asked
+// for again (an evicted picture, a policy switched off and on); a Want for an id the host never announced, one queued or in flight, and one past the slot's queue are
 // refused and tallied. Game thread.
 void OnWant(int slot, const Id& id);
 // HOST, each tick: each slot's queue is started, two streams at a time, under the lane's egress budget.
@@ -283,6 +289,10 @@ using ReferencedFn = bool (*)(const Id& id);
 void SetReferencedProbe(ReferencedFn fn);
 
 size_t HeldCount();
+
+// Every held picture goes off the lists and is unrooted, and its id is named again (a later Want may fetch it); the refused ids
+// stay refused. For a policy that stopped showing pictures. Game thread.
+void DropAll();
 
 // A world change: every held picture is unrooted and dropped and the tombstones go. The game mode that listed them goes
 // with the world, so the lists are not touched.

@@ -8,7 +8,7 @@
 // change clears the table and bumps a generation; a stream admitted before it is dropped at its apply by the generation.
 //
 // The client's Wants are paced: ids wait in a queue and go out only while the content policy lets a fetch go (MayFetch) and
-// fewer than kMaxOutstanding asks are out. The host's half answers each (slot, id) once, two streams at a time to a slot,
+// fewer than kMaxOutstanding asks are out. The host's half answers each Want (a repeat only while the same id is queued or on its way), two streams at a time to a slot,
 // from a queue of 32 per slot, under the lane's egress budget: MTA sends a resource's files to a client that asked for what
 // its checksum says it lacks (CPacketHandler.cpp:5280-5296), and Source's server serves a download the client requested.
 
@@ -25,10 +25,12 @@
 #include <algorithm>
 #include <atomic>
 #include <deque>
+#include <iterator>
 #include <memory>
 #include <mutex>
 #include <unordered_map>
 #include <unordered_set>
+#include <vector>
 
 namespace coop::object_content::custom_picture::want {
 namespace {
@@ -223,15 +225,42 @@ void Pump() {
 
 namespace {
 
+// A client may ask for an id again (it evicted the picture, or switched its policy off and on): a Want is refused as a repeat only
+// while the same id is queued or in flight for the slot. What a repeat costs is what bounds every answer: the slot's queue, its
+// two streams and the lane's egress budget. The repeats are counted and told once, when the slot leaves.
 struct Slot {
     std::deque<Id>                       queue;       // Wants accepted, waiting for a stream
-    std::unordered_set<Id, IdHash>       answered;    // every id this slot was accepted a Want for this session
+    std::vector<Id>                      flying;      // the ids whose streams are on their way (at most kStreamsPerSlot)
+    std::unordered_set<Id, IdHash>       sent;        // ids a stream was started for: a Want for one is a repeat (counted)
+    uint32_t                             repeats = 0;
     int                                  inFlight = 0;
     uint32_t                             epoch = 0;   // moves on when the slot's occupant leaves: a late stream end is not its successor's
 };
 Slot g_slots[coop::players::kMaxPeers];
 
+// The sent set is a count of repeats and nothing else: it keeps only ids the host still holds bytes for, so it never outgrows
+// what the cache can name.
+constexpr size_t kSentMax = 4 * host::kCacheMax;
+
 bool Valid(int slot) { return slot >= 1 && slot < coop::players::kMaxPeers; }
+
+bool IsQueued(const Slot& s, const Id& id) { return std::find(s.queue.begin(), s.queue.end(), id) != s.queue.end(); }
+bool IsFlying(const Slot& s, const Id& id) { return std::find(s.flying.begin(), s.flying.end(), id) != s.flying.end(); }
+
+void MarkStarted(Slot& s, const Id& id) {
+    s.flying.push_back(id);
+    ++s.inFlight;
+    if (s.sent.size() >= kSentMax) {
+        for (auto it = s.sent.begin(); it != s.sent.end();) it = host::BytesOf(*it) ? std::next(it) : s.sent.erase(it);
+    }
+    s.sent.insert(id);
+}
+
+void MarkEnded(Slot& s, const Id& id) {
+    const auto it = std::find(s.flying.begin(), s.flying.end(), id);
+    if (it != s.flying.end()) s.flying.erase(it);
+    if (s.inFlight > 0) --s.inFlight;
+}
 
 }  // namespace
 
@@ -243,15 +272,15 @@ void OnWant(int slot, const Id& id) {
         return;
     }
     Slot& s = g_slots[slot];
-    if (!s.answered.insert(id).second) {
-        NoteRefusal(from, "a Want for a picture already answered to this peer");
+    if (IsQueued(s, id) || IsFlying(s, id)) {
+        NoteRefusal(from, "a Want for a picture already queued or on its way to this peer");
         return;
     }
     if (s.queue.size() >= kQueuePerSlot) {
-        s.answered.erase(id);   // not accepted: it was not answered
         NoteRefusal(from, "a Want past the peer's queue");
         return;
     }
+    if (s.sent.find(id) != s.sent.end()) ++s.repeats;   // asked for again after a stream ended: answered again
     s.queue.push_back(id);
 }
 
@@ -272,9 +301,9 @@ void ServeTick(uint64_t nowMs) {
             if (!D::budget::Allows(nowMs, board, slot, bytes->size())) break;   // the lane's egress bound: the next tick asks again
             const uint32_t epoch = s.epoch;
             const coop::net::bulk::Handle h = D::send::SendTo(
-                slot, board, 0, bytes, [slot, epoch](coop::net::bulk::Handle, const coop::net::bulk::SendStatus&) {
+                slot, board, 0, bytes, [slot, epoch, id](coop::net::bulk::Handle, const coop::net::bulk::SendStatus&) {
                     Slot& done = g_slots[slot];
-                    if (done.epoch == epoch && done.inFlight > 0) --done.inFlight;
+                    if (done.epoch == epoch) MarkEnded(done, id);
                 });
             s.queue.pop_front();
             if (!h.Valid()) {
@@ -282,7 +311,7 @@ void ServeTick(uint64_t nowMs) {
                 continue;
             }
             D::budget::Spend(nowMs, board, slot, bytes->size(), false);   // a repair to one peer: it does not mark the picture busy
-            ++s.inFlight;
+            MarkStarted(s, id);
         }
     }
 }
@@ -290,8 +319,13 @@ void ServeTick(uint64_t nowMs) {
 void OnPeerLeft(int slot) {
     if (!Valid(slot)) return;
     Slot& s = g_slots[slot];
+    if (s.repeats != 0)
+        UE_LOGI("custom_picture: slot %d asked again for %u picture(s) it had been sent this session (answered each time)", slot,
+                s.repeats);
     s.queue.clear();
-    s.answered.clear();
+    s.flying.clear();
+    s.sent.clear();
+    s.repeats = 0;
     s.inFlight = 0;
     ++s.epoch;
 }
@@ -411,16 +445,26 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     OnWant(1, a);
     check(ServedQueued(1) == 1, "a Want for an announced id waits for a stream");
     OnWant(1, a);
-    check(ServedQueued(1) == 1, "a second Want of the same id from the same slot is refused");
+    check(ServedQueued(1) == 1, "a second Want while the first is queued is refused");
+    {   // the stream starts (the queue's head moves to the flying list), as ServeTick does
+        Slot& s = g_slots[1];
+        s.queue.pop_front();
+        MarkStarted(s, a);
+    }
+    OnWant(1, a);
+    check(ServedQueued(1) == 0 && ServedInFlight(1) == 1, "a Want while the first is in flight is refused");
+    MarkEnded(g_slots[1], a);
+    OnWant(1, a);
+    check(ServedQueued(1) == 1 && g_slots[1].repeats == 1, "a Want after the first stream ended is answered again, and counted");
     OnWant(2, a);
-    check(ServedQueued(2) == 1 && ServedQueued(1) == 1, "another slot is answered its own");
+    check(ServedQueued(2) == 1 && ServedQueued(1) == 1 && g_slots[2].repeats == 0, "another slot is answered its own, and its first is no repeat");
     OnWant(0, a);
     OnWant(coop::players::kMaxPeers, a);
     check(ServedQueued(0) == 0, "the host's own slot and a slot past the last are no peer");
     OnPeerLeft(1);
     check(ServedQueued(1) == 0 && ServedInFlight(1) == 0, "a slot that left is owed nothing");
     OnWant(1, a);
-    check(ServedQueued(1) == 1, "its successor may ask for the same id: the once-rule left with it");
+    check(ServedQueued(1) == 1 && g_slots[1].repeats == 0, "its successor's first Want for the id is no repeat");
     ClearServed();
     host::Clear();
     for (size_t i = 0; i < kQueuePerSlot; ++i) {
