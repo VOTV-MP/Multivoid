@@ -281,6 +281,35 @@ bool IsAnnounced(names::List list, const std::wstring& name);
 // The id the host announced (or announced and kept) for (list, name). False when it has no row of that name.
 bool IdOf(names::List list, const std::wstring& name, Id& out);
 
+// ---- custom_picture_cache holds the announced table and the bytes; custom_picture_host reads and edits them through these ----
+
+// One announced picture: its row, the FName its list holds it under, and whether no piece names it (kept for a Want and a
+// re-paint, not sent to a joiner).
+struct Announced {
+    names::Row                  row;
+    ue_wrap::reflection::FName  fname{};
+    bool                        cold = false;
+};
+// A (list, name) as one string: the list's digit, then the name without regard to case (the game compares FNames so).
+std::wstring KeyOf(names::List list, const std::wstring& name);
+// The picture table, as announced, oldest first.
+std::vector<Announced>& Rows();
+Announced* RowOf(const std::wstring& key);
+// Whether a row of any warmth names the id.
+bool IdNamed(const Id& id);
+// The row of `key` goes, and its bytes unless another row has the same id.
+void EraseRow(const std::wstring& key);
+// The oldest cold row goes to make room for a new one, and its bytes with it unless another row names them or a slot's Want waits
+// for them. False when no cold row can go.
+bool EvictColdRow();
+// The bytes of `id` leave the cache.
+void EraseCache(const Id& id);
+// The cache and the table go (a world change).
+void ClearCache();
+void SelfTestCache(const std::function<void(bool, const char*)>& check);
+// custom_picture_host: the oldest waiting keys are asked again while there is room (the cache calls it as room comes).
+void DrainWaiting();
+
 // The host's picture work, each tick (a no-op on a client): the session-start sweep once the host's world has settled, the
 // finished encodes drained and announced, and the next queued picture read back (one a frame, one encode in flight).
 void Tick();

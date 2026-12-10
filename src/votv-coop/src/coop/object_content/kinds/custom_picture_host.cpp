@@ -1,6 +1,6 @@
 // coop/object_content/kinds/custom_picture_host.cpp -- the host's side of its custom pictures (see
 // coop/object_content/kinds/custom_picture.h): which pictures its pieces show, their normalised bytes and ids, the rows that
-// announce them, and the cache a client's Want is answered from.
+// announce them (the table and the cache a client's Want is answered from are custom_picture_cache.cpp's).
 //
 // Which: every (list, name) a custom piece names (the session-start sweep, the POST of each piece's paint function, a picker's
 // pick at the queue's front), queued once; the host's own importAssets queues every announced one in use again. How: one readback
@@ -57,23 +57,14 @@ constexpr int kDrainPerTick = 4;
 constexpr int kDropSaid = 8;             // a dropped picture is said this many times, then counted
 constexpr size_t kBarredMax = 256;       // the keys remembered as unreadable
 
-std::vector<std::pair<Id, BytesPtr>> g_cache;   // oldest first
-
 // One picture to read: where the host's list holds it.
 struct Job {
     names::List list = names::List::Posters;
     std::wstring name;
     R::FName fname{};
 };
-struct Announced {
-    names::Row row;
-    R::FName   fname{};
-    bool       cold = false;   // no piece names it: kept for a Want and a re-paint, not sent to a joiner
-};
-
 std::deque<Job>               g_queue;   // waiting for the next readback
 std::vector<std::wstring>     g_known;   // the keys queued, in flight or announced warm: a paint of one is not queued again
-std::vector<Announced>        g_rows;    // the picture table, as announced, oldest first
 std::vector<Job>              g_waiting; // keys the cap refused, oldest first: asked again as room comes
 std::vector<std::wstring>     g_barred;  // keys dropped for a reason that cannot change: not read again until importAssets
 struct Flight {
@@ -87,15 +78,6 @@ bool     g_installed = false;
 bool     g_settled = false;
 int      g_dropped = 0;
 
-wchar_t Lower(wchar_t c) { return c >= L'A' && c <= L'Z' ? static_cast<wchar_t>(c + (L'a' - L'A')) : c; }
-
-// A (list, name) as one string: the list's digit, then the name without regard to case (the game compares FNames so).
-std::wstring KeyOf(names::List list, const std::wstring& name) {
-    std::wstring key(1, static_cast<wchar_t>(L'0' + static_cast<int>(list)));
-    for (const wchar_t c : name) key.push_back(Lower(c));
-    return key;
-}
-
 bool ActiveHost() {
     coop::net::Session* const s = D::Sess();
     return s && s->running() && D::IsHost();
@@ -108,7 +90,6 @@ void Unlearn(const std::wstring& key) {
     if (it != g_known.end()) g_known.erase(it);
 }
 
-void DrainWaiting();
 void SendRow(const names::Row& row, int slot);
 
 bool IsBarred(const std::wstring& key) { return std::find(g_barred.begin(), g_barred.end(), key) != g_barred.end(); }
@@ -137,54 +118,6 @@ bool Queued(const std::wstring& key) {
 }
 
 // ---- which pictures are in use: custom_picture_uses holds the ledger ----
-
-void EraseCache(const Id& id) {
-    for (auto it = g_cache.begin(); it != g_cache.end(); ++it) {
-        if (it->first != id) continue;
-        g_cache.erase(it);
-        return;
-    }
-}
-
-Announced* RowOf(const std::wstring& key) {
-    for (Announced& a : g_rows)
-        if (KeyOf(a.row.list, a.row.name) == key) return &a;
-    return nullptr;
-}
-
-// Whether a row of any warmth names the id, and whether a warm one does: a cached entry no warm row names is cold.
-bool IdNamed(const Id& id) {
-    return std::any_of(g_rows.begin(), g_rows.end(), [&id](const Announced& a) { return a.row.id == id; });
-}
-bool IdWarm(const Id& id) {
-    return std::any_of(g_rows.begin(), g_rows.end(), [&id](const Announced& a) { return !a.cold && a.row.id == id; });
-}
-
-// The row of `key` goes, and its bytes unless another row has the same id.
-void EraseRow(const std::wstring& key) {
-    for (auto it = g_rows.begin(); it != g_rows.end(); ++it) {
-        if (KeyOf(it->row.list, it->row.name) != key) continue;
-        const Id id = it->row.id;
-        g_rows.erase(it);
-        if (!IdNamed(id)) EraseCache(id);
-        return;
-    }
-}
-
-// The oldest cold row goes to make room for a new one, and its bytes with it unless another row names them or a slot's Want waits
-// for them. False when no cold row can go.
-bool EvictColdRow() {
-    for (const Announced& a : g_rows) {
-        if (!a.cold) continue;
-        const Id id = a.row.id;
-        const auto named = std::count_if(g_rows.begin(), g_rows.end(), [&id](const Announced& o) { return o.row.id == id; });
-        if (named == 1 && want::IsServing(id)) continue;
-        EraseRow(KeyOf(a.row.list, a.row.name));
-        DrainWaiting();
-        return true;
-    }
-    return false;
-}
 
 bool QueuedOrFlying(const std::wstring& key) {
     return Queued(key) || (g_flight.on && KeyOf(g_flight.job.list, g_flight.job.name) == key);
@@ -283,7 +216,9 @@ void Request(names::List list, const std::wstring& name, R::FName fname, bool fr
 // A waiting key was checked to be a file of the host's when it began to wait.
 bool CheckedFile(names::List, R::FName) { return true; }
 
-// The oldest waiting keys are asked again while there is room.
+}  // namespace
+
+// The oldest waiting keys are asked again while there is room (declared in custom_picture_detail.h: the cache calls it).
 void DrainWaiting() {
     while (!g_waiting.empty() && g_known.size() < kCacheMax) {
         Job job = std::move(g_waiting.front());
@@ -291,6 +226,8 @@ void DrainWaiting() {
         Request(job.list, job.name, job.fname, false, &CheckedFile);
     }
 }
+
+namespace {
 
 // A piece names (list, name): its count moves, the key it left retires when it was the last piece, and the key it names is asked
 // for. The old key is let go before the new one is asked for, so the cap counts the pictures in use at once.
@@ -327,14 +264,14 @@ void OnPaintPost(const SG::Call& c) {
 void OnImportPost(const SG::Call&) {
     if (!ActiveHost()) return;
     g_barred.clear();
-    for (size_t i = 0; i < g_rows.size();) {
-        if (!g_rows[i].cold) {
+    for (size_t i = 0; i < Rows().size();) {
+        if (!Rows()[i].cold) {
             ++i;
             continue;
         }
-        EraseRow(KeyOf(g_rows[i].row.list, g_rows[i].row.name));
+        EraseRow(KeyOf(Rows()[i].row.list, Rows()[i].row.name));
     }
-    for (const Announced& a : g_rows) {
+    for (const Announced& a : Rows()) {
         const std::wstring key = KeyOf(a.row.list, a.row.name);
         if (Queued(key) || (g_flight.on && KeyOf(g_flight.job.list, g_flight.job.name) == key)) continue;
         Job job;
@@ -466,8 +403,8 @@ void Announce(const Job& job, const B::EncodeResult& res) {
         return Drop(job, "its name cannot cross (the wire's rules for a name: printable ASCII, 1 to 60 units, ending .png)", true);
     const std::wstring key = KeyOf(job.list, job.name);
     if (!IsKnown(key)) return;   // no piece names it any more (it retired while it was read): nothing to announce
-    if (CollidesWith(g_rows, key, made.row.id)) return Drop(job, "its id shares its first 8 bytes with another picture's");
-    for (Announced& a : g_rows) {
+    if (CollidesWith(Rows(), key, made.row.id)) return Drop(job, "its id shares its first 8 bytes with another picture's");
+    for (Announced& a : Rows()) {
         if (KeyOf(a.row.list, a.row.name) != key) continue;
         if (a.row.id == made.row.id && a.row.bytes == made.row.bytes) {
             Offer(made.row.id, res.png);   // read again and unchanged: nothing to tell
@@ -480,13 +417,13 @@ void Announce(const Job& job, const B::EncodeResult& res) {
         SendRow(made.row, -1);
         return;
     }
-    if (g_rows.size() >= kCacheMax && !EvictColdRow()) {   // every cold row is being served: the key waits for one to end
+    if (Rows().size() >= kCacheMax && !EvictColdRow()) {   // every cold row is being served: the key waits for one to end
         Unlearn(key);
         Wait(job.list, job.name, job.fname);
         return;
     }
     Offer(made.row.id, res.png);
-    g_rows.push_back(made);
+    Rows().push_back(made);
     SendRow(made.row, -1);
     UE_LOGI("custom_picture: the host announced '%ls' (list %u, %u bytes)", job.name.c_str(), static_cast<unsigned>(job.list), made.row.bytes);
 }
@@ -505,55 +442,12 @@ void Drain() {
 
 }  // namespace
 
-// Room for one more: the oldest COLD entry (no warm row names it) goes with its cold rows, a warm one only when all are warm. Bytes
-// a slot's queue or stream names are never dropped, so when each is named the cache is one over its bound until a Want ends.
-void Offer(const Id& id, BytesPtr bytes) {
-    if (!bytes) return;
-    for (auto it = g_cache.begin(); it != g_cache.end(); ++it) {
-        if (it->first != id) continue;
-        g_cache.erase(it);   // announced again: it is the newest
-        break;
-    }
-    if (g_cache.size() >= kCacheMax) {
-        auto victim = g_cache.end();
-        for (auto it = g_cache.begin(); it != g_cache.end() && victim == g_cache.end(); ++it)
-            if (!IdWarm(it->first) && !want::IsServing(it->first)) victim = it;
-        for (auto it = g_cache.begin(); it != g_cache.end() && victim == g_cache.end(); ++it)
-            if (!want::IsServing(it->first)) victim = it;
-        if (victim != g_cache.end()) {
-            const Id gone = victim->first;
-            g_cache.erase(victim);
-            g_rows.erase(std::remove_if(g_rows.begin(), g_rows.end(), [&gone](const Announced& a) { return a.cold && a.row.id == gone; }),
-                         g_rows.end());
-            DrainWaiting();
-        }
-    }
-    g_cache.emplace_back(id, std::move(bytes));
-}
-
-BytesPtr BytesOf(const Id& id) {
-    for (const auto& e : g_cache)
-        if (e.first == id) return e.second;
-    return nullptr;
-}
-
-size_t Cached() { return g_cache.size(); }
-
-bool IsAnnounced(names::List list, const std::wstring& name) { return RowOf(KeyOf(list, name)) != nullptr; }
-
-bool IdOf(names::List list, const std::wstring& name, Id& out) {
-    const Announced* const a = RowOf(KeyOf(list, name));
-    if (a) out = a->row.id;
-    return a != nullptr;
-}
-
 void Clear() {
-    g_cache.clear();
+    ClearCache();
     g_queue.clear();
     g_known.clear();
     g_waiting.clear();
     g_barred.clear();
-    g_rows.clear();
     uses::Clear();
     g_flight = Flight{};
     g_swept = false;
@@ -575,11 +469,12 @@ void OnPick(void* piece) {
 
 void OnPeerWorldReady(int slot) {
     if (!ActiveHost()) return;
-    for (const Announced& a : g_rows)
+    for (const Announced& a : Rows())
         if (!a.cold) SendRow(a.row, slot);   // a cold row names no piece of the host's: the joiner's save has none to show it
 }
 
 void SelfTest(const std::function<void(bool, const char*)>& check) {
+    SelfTestCache(check);
     Clear();
     const BytesPtr blob = std::make_shared<const coop::net::bulk::Bytes>(coop::net::bulk::Bytes(4, 1));
     auto idOf = [](size_t n) {
@@ -588,19 +483,6 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
         id[1] = static_cast<uint8_t>(n >> 8);
         return id;
     };
-    check(!BytesOf(idOf(1)), "an id never announced has no bytes");
-    Offer(idOf(1), blob);
-    check(BytesOf(idOf(1)) == blob && Cached() == 1, "an announced id's bytes are kept");
-    Offer(idOf(1), blob);
-    check(Cached() == 1, "an id announced again is kept once");
-    for (size_t i = 2; i <= kCacheMax + 1; ++i) Offer(idOf(i), blob);
-    check(Cached() == kCacheMax && !BytesOf(idOf(1)) && BytesOf(idOf(kCacheMax + 1)),
-          "past kCacheMax the oldest id is forgotten");
-    Offer(idOf(2), blob);
-    Offer(idOf(1000), blob);
-    check(BytesOf(idOf(2)) && !BytesOf(idOf(3)), "an id announced again is the newest, not the next forgotten");
-    Clear();
-    check(Cached() == 0, "a world change empties the cache");
 
     check(KeyOf(names::List::Posters, L"A.PNG") == KeyOf(names::List::Posters, L"a.png") &&
               KeyOf(names::List::Posters, L"a.png") != KeyOf(names::List::Rugs, L"a.png"),
@@ -689,22 +571,22 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     hot.row.id[0] = 9;
     hot.row.bytes = 4;
     const std::wstring khot = KeyOf(names::List::Posters, L"hot.png");
-    g_rows = {hot};
+    Rows() = {hot};
     Offer(hot.row.id, blob);
     g_known = {khot};
     uses::Move(&p1, khot, gone);
     Release(&p1);
-    check(g_rows.size() == 1 && g_rows[0].cold && g_known.empty() && BytesOf(hot.row.id), "a key no piece names goes cold: its row and bytes stay");
+    check(Rows().size() == 1 && Rows()[0].cold && g_known.empty() && BytesOf(hot.row.id), "a key no piece names goes cold: its row and bytes stay");
     want::OnWant(4, hot.row.id);
     check(want::ServedQueued(4) == 1, "a Want for a cold id is still answered");
     want::ClearServed();
     Observe(&p1, -1, names::List::Posters, L"hot.png", R::FName{}, false, anyFile);
-    check(!g_rows[0].cold && IsKnown(khot) && g_queue.empty() && BytesOf(hot.row.id), "a re-paint of a cold key warms its row again, with no read");
-    g_rows[0].cold = true;
+    check(!Rows()[0].cold && IsKnown(khot) && g_queue.empty() && BytesOf(hot.row.id), "a re-paint of a cold key warms its row again, with no read");
+    Rows()[0].cold = true;
     check(IsAnnounced(names::List::Posters, L"HOT.png") && !IsAnnounced(names::List::Rugs, L"hot.png") &&
               !IsAnnounced(names::List::Posters, L"cold.png"),
           "a row warm or cold is announced, in its own list and whatever the case; another name is not");
-    g_rows[0].cold = false;
+    Rows()[0].cold = false;
     Release(&p1);
     Job again;
     again.name = L"hot.png";
@@ -712,32 +594,7 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     uses::Move(&p1, khot, gone);
     g_known = {khot};
     Release(&p1);
-    check(g_rows.empty() && !BytesOf(hot.row.id), "a row whose read is pending is dropped with its bytes, not kept cold");
-    Clear();
-
-    // The cache drops cold entries first, oldest first, a warm one only when every entry is warm, and never bytes a Want waits for.
-    for (size_t i = 0; i < kCacheMax; ++i) {
-        Announced a;
-        a.row.list = names::List::Posters;
-        a.row.name = std::to_wstring(i) + L".png";
-        a.row.id = idOf(i + 1);
-        a.cold = i == 3;
-        g_rows.push_back(a);
-        Offer(a.row.id, blob);
-    }
-    Offer(idOf(100), blob);
-    check(Cached() == kCacheMax && BytesOf(idOf(1)) && !BytesOf(idOf(4)) && g_rows.size() == kCacheMax - 1,
-          "a full cache drops a cold entry and its cold row before the oldest warm one");
-    Announced extra;
-    extra.row.list = names::List::Posters;
-    extra.row.name = L"100.png";
-    extra.row.id = idOf(100);
-    g_rows.push_back(extra);
-    g_rows[0].cold = true;
-    want::OnWant(4, idOf(1));
-    Offer(idOf(101), blob);
-    check(BytesOf(idOf(1)) && !BytesOf(idOf(2)), "bytes a slot's queue names are not dropped: the oldest unserved entry goes");
-    want::ClearServed();
+    check(Rows().empty() && !BytesOf(hot.row.id), "a row whose read is pending is dropped with its bytes, not kept cold");
     Clear();
 
     // A refresh that changes a file takes the old id's bytes out of the cache, unless another row has the id.
@@ -754,7 +611,7 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     Id first{}, second{};
     first[0] = 1;
     second[0] = 2;
-    check(g_rows.size() == 1 && g_rows[0].row.id == second && !BytesOf(first) && BytesOf(second),
+    check(Rows().size() == 1 && Rows()[0].row.id == second && !BytesOf(first) && BytesOf(second),
           "a host refresh that changes a file's id drops the old id's bytes");
     Clear();
 
@@ -765,7 +622,7 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
         a.row.name = std::to_wstring(i) + L".png";
         a.row.id = idOf(i + 1);
         a.cold = true;
-        g_rows.push_back(a);
+        Rows().push_back(a);
         Offer(a.row.id, blob);
         want::OnWant(4, a.row.id);
     }
@@ -775,7 +632,7 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     g_known = {kcapped};
     res.sha256[0] = 200;
     Announce(capped, res);
-    check(g_rows.size() == kCacheMax && g_waiting.size() == 1 && !IsKnown(kcapped) && g_waiting[0].name == capped.name,
+    check(Rows().size() == kCacheMax && g_waiting.size() == 1 && !IsKnown(kcapped) && g_waiting[0].name == capped.name,
           "a row refused by the cap while every cold row is served waits for room");
     want::ClearServed();
     Clear();
@@ -785,7 +642,7 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     odd.name = L"caf\x00e9.png";
     Announce(odd, res);
     const std::wstring kodd = KeyOf(names::List::Posters, odd.name);
-    check(IsBarred(kodd) && g_rows.empty(), "a name no row can carry is remembered as unreadable");
+    check(IsBarred(kodd) && Rows().empty(), "a name no row can carry is remembered as unreadable");
     Request(names::List::Posters, odd.name, R::FName{}, false, anyFile);
     check(g_queue.empty() && !IsKnown(kodd), "a remembered name is not read again");
     Clear();
