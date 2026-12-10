@@ -116,6 +116,15 @@ struct LaneCounters {
     uint64_t    effectUnresolved = 0;
     uint64_t    effectScopeLeaked = 0;
     uint64_t    effectRefuseRan = 0;
+    // The reasons an effect was neither made nor refused as asked. CLIENT: effects held back without a report to the host (the host
+    // could not judge yet, its view unread, its refusal not in place) and the windows opened for an item whose refusing hook is not
+    // live, so its effect ran; item classes that did not resolve; windows past the stack's depth. HOST: hits whose component
+    // presence the engine could not answer (never counted as gated).
+    uint64_t    effectHeld = 0;
+    uint64_t    effectUnheld = 0;
+    uint64_t    effectClassUnresolved = 0;
+    uint64_t    effectWindowOverflow = 0;
+    uint64_t    effectUnknown = 0;
     // The look of an effect (ShotEffect). HOST: looks sent (one per peer told), and effects made on a prop that has no element id
     // to name. CLIENT: looks taken (added to the copy), and looks dropped for a reason the receiver counts (a target not here, one
     // that does not pass the row's gate).

@@ -1,8 +1,8 @@
-// coop/shots/shot_wire.h -- where a shot's three messages land once the receive boundary
-// (coop/dispatch/event_dispatch_shots.cpp) has passed them: ShotReport and ShotHit on the host, from a client, and ShotCue on
-// a client, from the host, and ShotEffect, the look of an effect the host made. It counts what it is given and what the boundary refused; a report or a hit goes on to the
-// host's judge (coop/shots/shot_judge.h), and a cue goes on to the show (coop/shots/shot_show.h), whose own tests a refused
-// cue is counted under. Game thread.
+// coop/shots/shot_wire.h -- where a shot's four messages land once the receive boundary (coop/dispatch/event_dispatch_shots.cpp) has
+// passed them: ShotReport and ShotHit on the host, from a client; ShotCue on a client, from the host; and ShotEffect on a client, from
+// the host, the look of an effect it made. It counts what it is given and what the boundary refused; a report or a hit goes on to the
+// host's judge (coop/shots/shot_judge.h), and a cue goes on to the show (coop/shots/shot_show.h), whose own tests a refused cue is
+// counted under. Game thread.
 
 #pragma once
 

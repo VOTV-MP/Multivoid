@@ -475,16 +475,18 @@ const char* Make(uint8_t slot, uint16_t seq, const Row& row, const float origin[
     if (MakeOff()) return nullptr;
     const char* why = nullptr;
     int         pushed = -1;
+    bool        made   = true;   // an Effect row that found nothing to take, or whose gate refused, made none
     if (row.hosted == HostedMode::Reach) {
         why = SonicBlast(slot, origin, dir, pushed);
     } else if (row.hosted == HostedMode::Effect) {
         // The third arm: no actor is made, the shot's effect is the world's (coop/shots/shot_effect.h).
         void* const puppet = PuppetActor(slot);
-        why = puppet ? effect::Make(slot, seq, puppet, row, origin, dir) : "no puppet";
+        why = puppet ? effect::Make(slot, seq, puppet, row, origin, dir, made) : "no puppet";
     } else {
         why = MakeActor(slot, row, origin, dir);
     }
     if (why) return why;
+    if (!made) return nullptr;
     ++detail::MutCounters().hostedMade;
     if (pushed > 0) detail::MutCounters().hostedPushed += static_cast<uint64_t>(pushed);
     if (g_madeSaid >= 20) return nullptr;

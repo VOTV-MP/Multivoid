@@ -182,10 +182,10 @@ const coop::shots::Row* RowOfBody(const sg::Call& c) {
 // and closes the window the mechanism's refusal is armed in (coop/shots/shot_effect.h), as a client's fire body does. The
 // refusal itself, and its count per row, are the mechanism's.
 sg::Verdict OnLmbPre(const sg::Call& c) {
-    if (const coop::shots::Row* row = RowOfBody(c)) coop::shots::effect::Open(*row, c.function);
+    if (const coop::shots::Row* row = RowOfBody(c)) coop::shots::effect::Open(*row, c.function, nullptr);
     return sg::Verdict::Run;
 }
-void OnLmbPost(const sg::Call&) { coop::shots::effect::Close(); }
+void OnLmbPost(const sg::Call& c) { coop::shots::effect::Close(c.function); }
 
 // The row resolved, its native bit read, the post hook installed and the pre hook tried once. False while the row is not there yet.
 bool InstallHooks() {

@@ -24,6 +24,7 @@
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/core/ufunction_hook.h"
 #include "ue_wrap/engine/component_template.h"
+#include "ue_wrap/engine/emitter_attach.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/facts/function_row.h"
 
@@ -60,49 +61,87 @@ bool    g_cookRegistered = false, g_cookLive = false, g_cookGaveUp = false;
 int     g_preTries = 0, g_cookTries = 0, g_cookRounds = 0;
 uint64_t g_nextTryMs = 0;
 
-// The window one body of an effect row's item opens.
+// The windows the bodies of effect rows' items open, a small stack: one body can run inside another (an item used from a
+// Blueprint that is itself an item's body). Past the depth a body opens none and is counted. heldWhy is null for a body whose shot
+// was reported to the host, else the reason no report could go: its effect is refused all the same and counted as held.
 struct Window {
-    bool        open = false;
     const Row*  row = nullptr;
     void*       bodyFn = nullptr;
+    const char* heldWhy = nullptr;
 };
-Window g_win;
+constexpr int kMaxDepth = 4;
+Window        g_wins[kMaxDepth];
+int           g_depth = 0;
 
-uint32_t g_refusedSaid = 0, g_appliedSaid = 0;
+uint32_t g_refusedSaid = 0, g_appliedSaid = 0, g_unresolvedSaid = 0, g_classSaid = 0, g_unheldSaid = 0, g_overflowSaid = 0;
+bool     g_unknownSaid[kRowCount] = {};
 
-// The class each row's item is, found once: a pointer compare against a frame's class and its parents.
+// The class each row's item is, found lazily and kept: a pointer compare against a frame's class and its parents. A kept class
+// that is no longer live is found again; the table is cleared with the world (OnDisconnect).
+void* g_rowClass[kRowCount] = {};
+
 void* RowClass(const Row& row) {
-    static void* s_cls[kRowCount] = {};
-    void*& c = s_cls[RowIndex(row)];
+    void*& c = g_rowClass[RowIndex(row)];
+    if (c && !R::IsLive(c)) c = nullptr;
     if (!c) c = R::FindClass(row.heldClass);
     return c;
 }
 
-bool FrameIsRowItem(void* frameFunction, const Row& row) {
-    void* const owner = frameFunction ? R::OuterOf(frameFunction) : nullptr;
-    void* cls = RowClass(row);
-    return owner && cls && R::IsDescendantOfAny(owner, &cls, 1);
-}
-
 LaneCounters& Counters() { return detail::MutCounters(); }
 
-void NoteRefused(const Row& row, const char* what) {
+SG::Verdict OnAddPre(void* context, void* source, const uint8_t* parms);
+
+// The native pre hook is armed while any open window is an AddComponent row's.
+void Rearm() {
+    if (!g_preLive) return;
+    bool any = false;
+    for (int i = 0; i < g_depth; ++i) any = any || g_wins[i].row->effect->kind == EffectKind::AddComponent;
+    UH::SetArmed(g_addFn, &OnAddPre, any);
+}
+
+void NoteRefused(const Window& w, const char* what) {
     LaneCounters& lane = Counters();
-    ++lane.effectRefused;
-    if (row.id < kRowIdSpace) ++lane.effectRefusedBy[row.id];
+    if (w.heldWhy) {
+        ++lane.effectHeld;
+    } else {
+        ++lane.effectRefused;
+        if (w.row->id < kRowIdSpace) ++lane.effectRefusedBy[w.row->id];
+    }
     if (g_refusedSaid >= kSaidCap) return;
     ++g_refusedSaid;
-    UE_LOGI("shots: effect refused row=%u (%s)", static_cast<unsigned>(row.id), what);
+    if (w.heldWhy)
+        UE_LOGI("shots: effect held row=%u (%s) with no report to the host: %s", static_cast<unsigned>(w.row->id), what, w.heldWhy);
+    else
+        UE_LOGI("shots: effect refused row=%u (%s)", static_cast<unsigned>(w.row->id), what);
 }
 
 // The native pre hook on Actor.AddComponent, armed only while an AddComponent row's body runs (Open). It refuses what the call
 // MEANS: an add made from a frame of the row's item whose template is the row's component class. Any other add runs.
 SG::Verdict OnAddPre(void* context, void* /*source*/, const uint8_t* parms) {
-    if (!g_win.open || !g_win.row || !g_win.row->effect || g_win.row->effect->kind != EffectKind::AddComponent) return SG::Verdict::Run;
-    const Row&        row = *g_win.row;
-    const EffectSpec& e   = *row.effect;
+    if (!g_depth) return SG::Verdict::Run;
     const UH::CallerFrame frame = UH::CurrentCallerFrame();
-    if (!FrameIsRowItem(frame.function, row)) return SG::Verdict::Run;
+    void* const owner = frame.function ? R::OuterOf(frame.function) : nullptr;
+    if (!owner) return SG::Verdict::Run;
+    const Window* w = nullptr;
+    for (int i = g_depth - 1; i >= 0 && !w; --i) {
+        const Row& row = *g_wins[i].row;
+        if (row.effect->kind != EffectKind::AddComponent) continue;
+        void* cls = RowClass(row);
+        if (!cls) {
+            // The window is open and the item's class does not resolve: whether this add is the item's cannot be told.
+            ++Counters().effectClassUnresolved;
+            if (g_classSaid < kSaidCap) {
+                ++g_classSaid;
+                UE_LOGW("shots: the class %ls of row %u does not resolve: an add from its body is not told from another's", row.heldClass,
+                        static_cast<unsigned>(row.id));
+            }
+            continue;
+        }
+        if (R::IsDescendantOfAny(owner, &cls, 1)) w = &g_wins[i];
+    }
+    if (!w) return SG::Verdict::Run;
+    const Row&        row = *w->row;
+    const EffectSpec& e   = *row.effect;
     R::FName want{};
     void*    templateContext = nullptr;
     std::memcpy(&want, parms + g_offTemplateName, sizeof(want));
@@ -110,8 +149,11 @@ SG::Verdict OnAddPre(void* context, void* /*source*/, const uint8_t* parms) {
     void* const tmpl = CT::Find(templateContext && R::IsLive(templateContext) ? templateContext : context, want);
     if (!tmpl) {
         ++Counters().effectUnresolved;
-        UE_LOGW("shots: the template '%ls' of an add from a body of row %u did not resolve", R::ToString(want).c_str(),
-                static_cast<unsigned>(row.id));
+        if (g_unresolvedSaid < kSaidCap) {
+            ++g_unresolvedSaid;
+            UE_LOGW("shots: the template '%ls' of an add from a body of row %u did not resolve", R::ToString(want).c_str(),
+                    static_cast<unsigned>(row.id));
+        }
         return SG::Verdict::Run;
     }
     if (R::ClassNameOf(tmpl) != e.componentClass) return SG::Verdict::Run;
@@ -119,18 +161,21 @@ SG::Verdict OnAddPre(void* context, void* /*source*/, const uint8_t* parms) {
         ++Counters().effectRefuseRan;
         return SG::Verdict::Run;
     }
-    NoteRefused(row, "its add of the item's own component");
+    NoteRefused(*w, "its add of the item's own component");
     return SG::Verdict::Cancel;
 }
 
 // The cookinator's `fired` while its left use runs: the cook is the host's.
 SG::Verdict OnFiredPre(const SG::Call&) {
-    if (!g_win.open || !g_win.row || !g_win.row->effect || g_win.row->effect->kind != EffectKind::Cook) return SG::Verdict::Run;
+    const Window* w = nullptr;
+    for (int i = g_depth - 1; i >= 0 && !w; --i)
+        if (g_wins[i].row->effect->kind == EffectKind::Cook) w = &g_wins[i];
+    if (!w) return SG::Verdict::Run;
     if (RefuseOff()) {
         ++Counters().effectRefuseRan;
         return SG::Verdict::Run;
     }
-    NoteRefused(*g_win.row, "its cook");
+    NoteRefused(*w, "its cook");
     return SG::Verdict::Cancel;
 }
 
@@ -143,17 +188,36 @@ int RootCollisionType(void* actor) {
     return f.valid() && ue_wrap::Call(root, f) ? static_cast<int>(f.Get<uint8_t>(L"ReturnValue")) : -1;
 }
 
-// Whether the hit actor, struck at `component`, passes the row's gate: what the Blueprint's own nodes ask of it after its trace.
-bool Gate(const EffectSpec& e, void* actor, void* component) {
-    if (e.needsSimulating && !E::IsComponentSimulatingPhysics(component)) return false;
+// What the row's gate says of the hit actor, struck at `component`: what the Blueprint's own nodes ask of it after its trace. Unknown
+// is the engine unable to say whether the actor already holds the component (a dead actor, an unloaded class, a lookup that did not
+// run): its own answer, never a gate's refusal.
+enum class GateResult : uint8_t { Pass, Fail, Unknown };
+
+GateResult Gate(const EffectSpec& e, void* actor, void* component) {
+    if (e.needsSimulating && !E::IsComponentSimulatingPhysics(component)) return GateResult::Fail;
     if (e.rootTypes) {
         const int type = RootCollisionType(actor);
-        if (type < 0 || type > 15 || !((e.rootTypes >> type) & 1u)) return false;
+        if (type < 0 || type > 15 || !((e.rootTypes >> type) & 1u)) return GateResult::Fail;
     }
-    if (e.hitClass && !coop::hand_item::ClassNameIsA(R::ClassNameOf(actor), e.hitClass)) return false;
+    if (e.hitClass && !coop::hand_item::ClassNameIsA(R::ClassNameOf(actor), e.hitClass)) return GateResult::Fail;
     // An add that makes a component the actor already holds is the Blueprint's own early return.
-    if (e.kind == EffectKind::AddComponent && CT::Has(actor, e.componentClass) != CT::Presence::Absent) return false;
-    return true;
+    if (e.kind == EffectKind::AddComponent) {
+        const CT::Presence has = CT::Has(actor, e.componentClass);
+        if (has == CT::Presence::Unknown) return GateResult::Unknown;
+        if (has == CT::Presence::Present) return GateResult::Fail;
+    }
+    return GateResult::Pass;
+}
+
+// One hit whose gate the engine could not answer: counted, and said once for the row with why.
+void NoteUnknown(const Row& row) {
+    ++Counters().effectUnknown;
+    bool& said = g_unknownSaid[RowIndex(row)];
+    if (said) return;
+    said = true;
+    UE_LOGW("shots: row %u: whether the hit actor holds %ls could not be told (the actor was dead, the class not loaded or the "
+            "lookup did not run)",
+            static_cast<unsigned>(row.id), row.effect->componentClass ? row.effect->componentClass : L"?");
 }
 
 // ---- the look, where the component is not made ----
@@ -168,57 +232,12 @@ constexpr size_t kMaxLooks = 16;
 Look             g_looks[kMaxLooks];
 uint32_t         g_lookSaid = 0;
 
-// The bounds' centre of `component` in the component's own space, where the zero-g component attaches its emitter
-// (comp_zerog.cpp: InverseTransformLocation(K2_GetComponentToWorld, GetComponentBounds' origin)). False when a call did not run.
-bool BoundsCentreLocal(void* component, FVector& out) {
-    ue_wrap::ParamFrame toWorld(R::FindDispatchFunctionCached(R::ClassOf(component), L"K2_GetComponentToWorld"));
-    if (!toWorld.valid() || !ue_wrap::Call(component, toWorld)) return false;
-    const ue_wrap::FTransform xf = toWorld.Get<ue_wrap::FTransform>(L"ReturnValue");
-    void* const ksl = R::FindClassDefaultObject(L"KismetSystemLibrary");
-    ue_wrap::ParamFrame bounds(ksl ? R::FindDispatchFunctionCached(R::ClassOf(ksl), L"GetComponentBounds") : nullptr);
-    if (!bounds.valid() || !bounds.Set<void*>(L"Component", component) || !ue_wrap::Call(ksl, bounds)) return false;
-    const FVector origin = bounds.Get<FVector>(L"Origin");
-    void* const math = R::FindClassDefaultObject(L"KismetMathLibrary");
-    ue_wrap::ParamFrame inverse(math ? R::FindDispatchFunctionCached(R::ClassOf(math), L"InverseTransformLocation") : nullptr);
-    if (!inverse.valid() || !inverse.SetRaw(L"T", &xf, sizeof(xf)) || !inverse.Set<FVector>(L"Location", origin) ||
-        !ue_wrap::Call(math, inverse))
-        return false;
-    out = inverse.Get<FVector>(L"ReturnValue");
-    return true;
-}
-
-// GameplayStatics::SpawnEmitterAttached of the row's emitter on the copy's root, as comp_zerog's own Blueprint makes it.
-void* SpawnLook(void* actor, const wchar_t* emitterPath) {
-    void* const root = E::RootComponentOf(actor);
-    void* const tmpl = ue_wrap::asset_load::LoadObjectByPath(emitterPath);
-    void* const statics = R::FindClassDefaultObject(ue_wrap::profile::name::GameplayStaticsClass);
-    FVector at{};
-    if (!root || !tmpl || !statics || !BoundsCentreLocal(root, at)) return nullptr;
-    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(statics), L"SpawnEmitterAttached"));
-    if (!f.valid()) return nullptr;
-    const ue_wrap::FRotator none{};
-    const FVector one{1.f, 1.f, 1.f};
-    f.Set<void*>(L"EmitterTemplate", tmpl);
-    f.Set<void*>(L"AttachToComponent", root);
-    f.SetRaw(L"Location", &at, sizeof(at));
-    f.SetRaw(L"Rotation", &none, sizeof(none));
-    f.SetRaw(L"Scale", &one, sizeof(one));
-    f.Set<uint8_t>(L"LocationType", 0);   // EAttachLocation::KeepRelativeOffset
-    f.Set<bool>(L"bAutoDestroy", true);
-    f.Set<uint8_t>(L"PoolingMethod", 0);  // EPSCPoolMethod::None
-    f.Set<bool>(L"bAutoActivate", true);
-    return ue_wrap::Call(statics, f) ? f.Get<void*>(L"ReturnValue") : nullptr;
-}
-
 void DeactivateLooks(bool all) {
     const uint64_t now = coop::net::NowMs();
     for (Look& l : g_looks) {
         if (!l.emitter.Raw()) continue;
         if (!all && now < l.endMs) continue;
-        if (void* const em = l.emitter.Get()) {
-            ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(em), L"Deactivate"));
-            if (f.valid()) ue_wrap::Call(em, f);
-        }
+        if (void* const em = l.emitter.Get()) ue_wrap::emitter::Deactivate(em);
         l.emitter.Reset();
     }
 }
@@ -309,35 +328,69 @@ void Install(coop::net::Session* s) {
     }
 }
 
-void Open(const Row& row, void* bodyFunction) {
+void Open(const Row& row, void* bodyFunction, const char* heldWhy) {
     if (!row.effect) return;
-    g_win = Window{true, &row, bodyFunction};
-    if (row.effect->kind == EffectKind::AddComponent && g_preLive) UH::SetArmed(g_addFn, &OnAddPre, true);
+    LaneCounters& lane = Counters();
+    // The refusing mechanism is not in place for this row's effect: nothing can refuse it, and the use runs its effect here. Counted,
+    // never silent.
+    const bool live = row.effect->kind == EffectKind::AddComponent ? g_preLive : g_cookLive;
+    if (!live) {
+        ++lane.effectUnheld;
+        if (g_unheldSaid < kSaidCap) {
+            ++g_unheldSaid;
+            UE_LOGW("shots: row %u's body runs with no refusal in place (its hook is not live): its effect is not held here",
+                    static_cast<unsigned>(row.id));
+        }
+        return;
+    }
+    if (g_depth >= kMaxDepth) {
+        ++lane.effectWindowOverflow;
+        if (g_overflowSaid < kSaidCap) {
+            ++g_overflowSaid;
+            UE_LOGW("shots: row %u's body is nested past %d windows: its effect is not held here", static_cast<unsigned>(row.id),
+                    kMaxDepth);
+        }
+        return;
+    }
+    g_wins[g_depth++] = Window{&row, bodyFunction, heldWhy};
+    Rearm();
 }
 
-void Close() {
-    if (g_win.open && g_win.row && g_win.row->effect && g_win.row->effect->kind == EffectKind::AddComponent && g_preLive)
-        UH::SetArmed(g_addFn, &OnAddPre, false);
-    g_win = Window{};
+void Close(void* bodyFunction) {
+    for (int i = g_depth - 1; i >= 0; --i) {
+        if (g_wins[i].bodyFn != bodyFunction) continue;
+        for (int j = i; j + 1 < g_depth; ++j) g_wins[j] = g_wins[j + 1];
+        g_wins[--g_depth] = Window{};
+        Rearm();
+        return;
+    }
 }
 
-// A body that ended without its post (an aborted one) leaves the window open: it is closed here, so a refusal is never armed
+// A body that ended without its post (an aborted one) leaves its window open: it is closed here, so a refusal is never armed
 // outside a body of the item.
 void Tick() {
     DeactivateLooks(/*all=*/false);
-    if (!g_win.open) return;
-    if (g_win.bodyFn && SG::IsBodyActive(g_win.bodyFn)) return;
-    ++Counters().effectScopeLeaked;
-    Close();
+    for (int i = g_depth - 1; i >= 0; --i) {
+        if (g_wins[i].bodyFn && SG::IsBodyActive(g_wins[i].bodyFn)) continue;
+        ++Counters().effectScopeLeaked;
+        Close(g_wins[i].bodyFn);
+    }
 }
 
+// A world's change and a session's end both land here: the windows close, the looks end, and what was found of the world (the
+// items' classes) is forgotten.
 void OnDisconnect() {
-    Close();
+    for (Window& w : g_wins) w = Window{};
+    g_depth = 0;
+    Rearm();
     DeactivateLooks(/*all=*/true);
-    g_refusedSaid = g_appliedSaid = g_lookSaid = 0;
+    for (void*& c : g_rowClass) c = nullptr;
+    for (bool& s : g_unknownSaid) s = false;
+    g_refusedSaid = g_appliedSaid = g_lookSaid = g_unresolvedSaid = g_classSaid = g_unheldSaid = g_overflowSaid = 0;
 }
 
-const char* Make(uint8_t slot, uint16_t seq, void* puppet, const Row& row, const float origin[3], const float dir[3]) {
+const char* Make(uint8_t slot, uint16_t seq, void* puppet, const Row& row, const float origin[3], const float dir[3], bool& made) {
+    made = false;
     if (!row.effect) return "effect row without a spec";
     const EffectSpec& e = *row.effect;
     LaneCounters&     lane = Counters();
@@ -362,12 +415,18 @@ const char* Make(uint8_t slot, uint16_t seq, void* puppet, const Row& row, const
         ++lane.effectNoTarget;
         return nullptr;
     }
-    if (!Gate(e, hit.actor, hit.component)) {
+    const GateResult gate = Gate(e, hit.actor, hit.component);
+    if (gate == GateResult::Fail) {
         ++lane.effectGated;
+        return nullptr;
+    }
+    if (gate == GateResult::Unknown) {
+        NoteUnknown(row);
         return nullptr;
     }
     const char* why = e.kind == EffectKind::Cook ? CookEffect(hit.actor) : AddComponentEffect(e, hit.actor, unit);
     if (why) return why;
+    made = true;
     ++lane.effectApplied;
     if (row.id < kRowIdSpace) ++lane.effectAppliedBy[row.id];
     if (g_appliedSaid < kSaidCap) {
@@ -397,7 +456,13 @@ const char* OnLook(const coop::net::ShotEffectPayload& p) {
     }
     // The copy's own gate: it simulates (a prop's mirror does) and holds none of the row's component yet. A copy that does not
     // pass is no place for the look.
-    if (!Gate(*row->effect, actor, E::RootComponentOf(actor))) {
+    const GateResult gate = Gate(*row->effect, actor, E::RootComponentOf(actor));
+    if (gate == GateResult::Unknown) {
+        NoteUnknown(*row);
+        ++lane.effectLookDropped;
+        return "ShotEffect target's component presence could not be told";
+    }
+    if (gate == GateResult::Fail) {
         ++lane.effectLookDropped;
         return "ShotEffect target does not take the look";
     }
@@ -411,7 +476,7 @@ const char* OnLook(const coop::net::ShotEffectPayload& p) {
         ++lane.effectLookDropped;
         return "ShotEffect looks at their cap";
     }
-    void* const emitter = SpawnLook(actor, row->effect->lookEmitter);
+    void* const emitter = ue_wrap::emitter::SpawnAttachedAtBoundsCentre(actor, ue_wrap::asset_load::LoadObjectByPath(row->effect->lookEmitter));
     if (!emitter) {
         ++lane.effectLookDropped;
         return "ShotEffect look did not spawn";

@@ -33,17 +33,21 @@ void Install(coop::net::Session* s);
 // Whether the native pre hook and the `fired` watch are both in place.
 bool Ready();
 
-// A body of an effect row's item opens the window its effect is refused in: `bodyFunction` is the body's function, so a body that
-// ended without its post (an aborted one) is told from one still running. Close ends the window. Tick, every tick, closes a window
-// whose body is no longer running and counts it, and deactivates the looks (OnLook) that have run their span. Game thread.
-void Open(const Row& row, void* bodyFunction);
-void Close();
+// CLIENT: a body of an effect row's item opens the window its effect is refused in: `bodyFunction` is the body's function, so a body
+// that ended without its post (an aborted one) is told from one still running. The windows are a small stack, nested bodies each with
+// their own; Close(bodyFunction) ends that body's. `heldWhy` is null when the body's shot was reported to the host, else the reason
+// none could be (a static string): the effect is refused all the same and counted as held. A window whose refusing hook is not live,
+// or one past the stack's depth, is not opened and is counted. Tick, every tick, closes the windows whose body is no longer running
+// and counts them, and deactivates the looks (OnLook) that have run their span. Game thread.
+void Open(const Row& row, void* bodyFunction, const char* heldWhy);
+void Close(void* bodyFunction);
 void Tick();
 
 // HOST: make the effect of the judged report `seq` of `slot` (its puppet `puppet`) of `row`: trace from `origin` along the unit `dir`,
-// gate the hit, do the effect. Null when the effect was made OR the shot found nothing for its gate to take (counted in the lane's
+// gate the hit, do the effect. Null when the shot was dealt with: `made` says whether an effect was made, false when the shot found
+// nothing for its gate to take, the gate refused or could not be answered, or the red skipped it (each counted in the lane's
 // counters, as the Blueprint's own body returns on a miss); else the refusal's reason, a static string. Game thread.
-const char* Make(uint8_t slot, uint16_t seq, void* puppet, const Row& row, const float origin[3], const float dir[3]);
+const char* Make(uint8_t slot, uint16_t seq, void* puppet, const Row& row, const float origin[3], const float dir[3], bool& made);
 
 // CLIENT: the host's look of the effect it made on the prop `p.targetEid`: the receiver's own tests (the prop is here and its
 // copy passes the row's gate), then the look is added to the copy -- the row's emitter attached to the copy's root, never the
@@ -54,7 +58,7 @@ const char* OnLook(const coop::net::ShotEffectPayload& p);
 bool RefuseOff();
 bool ApplyOff();
 
-// A session's end: the window is closed.
+// A world's change and a session's end: the windows are closed, the looks end, and the item classes found are forgotten.
 void OnDisconnect();
 
 }  // namespace coop::shots::effect

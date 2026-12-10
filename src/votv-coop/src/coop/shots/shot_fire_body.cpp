@@ -331,7 +331,7 @@ void SendShot(Body& b, const FVector& end) {
 void CloseOrphan(Body& b) {
     b.open = false;
     ++coop::shots::detail::MutCounters().orphaned;
-    if (b.row && b.row->hosted == HostedMode::Effect && b.ask) effect::Close();   // its report went at its start
+    if (b.row && b.row->hosted == HostedMode::Effect) effect::Close(b.fn.Get());   // its report, if any, went at its start
     else if (IsClient() && b.row) {
         SettleOrigin(b);
         SendShot(b, b.viewRead ? EndOf(b) : FVector{});
@@ -369,6 +369,14 @@ SG::Verdict CancelHosted(Body& b) {
     return SG::Verdict::Cancel;
 }
 
+// Why a client's body of an effect row reports nothing to the host, so its effect is refused with no host to make it: the host
+// cannot judge yet, the aim was not read, or the refusing hooks are not both in place.
+const char* HeldWhy(const Body& b) {
+    if (!hosted::HostWillJudge()) return "the host cannot judge yet (world not settled, join cover up, or ready off)";
+    if (!b.viewRead) return "no peer was ready or the aim could not be read";
+    return "the effect rows' hooks are not both live";
+}
+
 template <int B>
 SG::Verdict OnFirePre(const SG::Call& call) {
     static_assert(B >= 0 && B < kBodies, "a body's instantiation is a place of the per-body arrays");
@@ -403,30 +411,33 @@ SG::Verdict OnFirePre(const SG::Call& call) {
     // A hosted row's shot is the host's only when the host will judge it AND a report will be sent (the view read): that one
     // decision cancels a cancel body, holds a dissolve body's actor and cuts a reach body's overlap. Otherwise the body runs as
     // the game made it and reports nothing: the shot plays locally and is not lost, and no judged copy is made beside it.
-    b.ask = b.row->kind == Kind::Hosted && IsClient() && hosted::HostWillJudge() && b.viewRead;
+    b.ask = b.row->kind == Kind::Hosted && IsClient() && hosted::HostWillJudge() && b.viewRead &&
+            (b.row->hosted != HostedMode::Effect || effect::Ready());
     if (b.ask && b.row->hosted == HostedMode::Cancel) {
         if (!hosted::CancelOff()) return CancelHosted(b);
         ++coop::shots::detail::MutCounters().hostedOwnRan;   // the red: the body runs here
     }
-    // An effect row's body runs here as the game made it (its sound, its arm); the shot is reported now and its effect is refused
-    // by what the call means while the body runs (the window closes at the body's post).
-    if (b.ask && b.row->hosted == HostedMode::Effect) {
-        SendShot(b, EndOf(b));
-        effect::Open(*b.row, call.function);
+    // An effect row's body runs here as the game made it (its sound, its arm); its effect is refused by what the call means while
+    // the body runs (the window closes at the body's post). A client in a session never runs a world-changing effect itself: when
+    // the host cannot be asked the effect is refused all the same and counted as held, and only with no session does the body
+    // run as the game made it (the Running test above).
+    if (b.row->hosted == HostedMode::Effect && IsClient()) {
+        if (b.ask) SendShot(b, EndOf(b));
+        effect::Open(*b.row, call.function, b.ask ? nullptr : HeldWhy(b));
     }
     return SG::Verdict::Run;
 }
 
 template <int B>
-void OnFirePost(const SG::Call&) {
+void OnFirePost(const SG::Call& call) {
     static_assert(B >= 0 && B < kBodies, "a body's instantiation is a place of the per-body arrays");
     Body& b = g_body[B];
     if (!b.open) return;
     b.open = false;
     ++g_counters.bodies;
-    // An effect row's report went at the body's start: its window closes and nothing more is sent.
-    if (b.row->hosted == HostedMode::Effect && b.ask) {
-        effect::Close();
+    // An effect row's report, if any, went at the body's start: its window closes and nothing more is sent.
+    if (b.row->hosted == HostedMode::Effect && IsClient()) {
+        effect::Close(call.function);
         return;
     }
     // A dissolve row's local actor is finished now: it is hidden and its tick off before the engine ticks it.
