@@ -148,7 +148,8 @@ void Seed() {
     size_t n = 0;
     const Step* const steps = Steps(n);
     for (size_t i = 0; i < n; ++i) {
-        if (void* const p = g_props[i].Get(); p && steps[i].seed) steps[i].seed(p);
+        // A step on no prop of the drill's is seeded too (null): it sets up what its press stands on in the world itself.
+        if (void* const p = g_props[i].Get(); steps[i].seed && (p || !steps[i].cls)) steps[i].seed(p);
         if (Ended()) return;
     }
     for (size_t i = 0; i < n; ++i) {
