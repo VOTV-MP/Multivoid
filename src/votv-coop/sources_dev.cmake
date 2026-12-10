@@ -421,6 +421,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/chipscrap_drill.cpp
     src/coop/dev/chipscrap_drill_client.cpp
     src/coop/dev/chipscrap_drill_host.cpp
+    src/coop/dev/chipscrap_kind_drill.cpp
     src/coop/dev/craft_drill.cpp
     src/coop/dev/craft_drill_client.cpp
     src/coop/dev/craft_drill_host.cpp

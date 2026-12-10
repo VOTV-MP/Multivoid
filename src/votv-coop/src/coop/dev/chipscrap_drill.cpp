@@ -2,6 +2,7 @@
 // peer words and the verdict; the halves are chipscrap_drill_host.cpp and chipscrap_drill_client.cpp.
 
 #include "coop/dev/chipscrap_drill.h"
+#include "coop/dev/chipscrap_kind_drill.h"
 
 #include "chipscrap_drill_detail.h"  // co-located private header (src tree, not include/)
 
@@ -166,6 +167,12 @@ bool EndedByPeer() {
 }  // namespace detail
 
 void Tick(coop::net::Session* session) {
+    // `kind`, `kind_exact` and `kind_all` are the host's one-actor arm (coop/dev/chipscrap_kind_drill), not the scoop drill's.
+    static const std::string s_row = coop::config::ResolveEnum(::coop::config_registry::rows::chipscrap_drill);
+    if (s_row == "kind" || s_row == "kind_exact" || s_row == "kind_all") {
+        coop::dev::chipscrap_kind_drill::Tick(session, s_row.c_str());
+        return;
+    }
     if (detail::ArmOf() == detail::Arm::Off || !session || !session->running() || !session->connected()) return;
     if (!detail::Begun()) return;
     if (coop::roster::LocalIsHost()) detail::HostTick(*session);
