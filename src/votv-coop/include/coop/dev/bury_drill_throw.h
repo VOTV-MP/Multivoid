@@ -32,6 +32,15 @@ void OnHoleBorn();
 // into, so the end line says whether it ended with the ball.
 bool ThrowSeen();
 uint32_t ThrowRequestId();
+
+// What the swing's dig notify left on the client's shovel, read when the notify's body had run: the dig took ground and loaded dirt, or took
+// none (the game then plays the miss section of the montage, which ends the swing's first montage with no 'dirt' notify and no throw). Pending
+// until that body has run; Unread when the shovel's component did not read.
+enum class Dig : uint8_t { Pending, Dirt, NoDirt, Unread };
+Dig DigResult();
+
+// The swing's montage said 'end' and the game never called throwShovelItem on a loaded shovel: nothing is coming.
+bool SwingEndedUnthrown();
 bool ThrowRefused(uint8_t& reason);
 bool BallBorn();
 bool EndMark(bool& targetEnded, std::string& text);

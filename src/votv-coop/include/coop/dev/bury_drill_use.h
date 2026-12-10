@@ -23,10 +23,10 @@ enum class Mode : uint8_t { Bury, PileFill, ShovelFill };
 //             Red bury_trash_throw_refuse (host): the host denies the throw; the host marks it and the client says FAIL with the hole standing.
 //             A throw that misses ends neither and the arm's bound says INVALID.
 
-// shovel_fill the host digs a hole beside the mound (no item); the client takes a shovel, stands a metre from it, faces it and swings: the
-//             dig swing's own thrown dirt (bury_drill_throw) must end the hole. PASS at its end on both peers; INVALID at the host ball's end with
-//             the hole standing; the swing's other hole is logged. Red bury_throw_ask_off: no ball is born, and at the answer to a far Dig ask
-//             sent after the throw (refused after any grant) the arm says FAIL.
+// shovel_fill the host digs a hole beside the mound; the client takes a shovel, stands 131 cm (the swing's measured carry) past the hole from
+//             the mound, aims its dig at ground 40 to 70 cm ahead (short of the hole) and swings: the thrown dirt must end the hole. PASS at its
+//             end; INVALID at once when the dig took no ground or the host refused it, and at the ball's end with the hole standing. Red
+//             bury_throw_ask_off: no ball is born, and the answer to a far Dig ask sent after the throw says FAIL.
 
 // bury: a paper (an ordinary world prop the hole's filterItems lets through), taken as the other arms' items are, used on the hole. The
 // host's burial (the copy, the grab mound, buryItem) crosses as the prop lane's and a MoundRow, and bury_drill's own pulled arm continues:

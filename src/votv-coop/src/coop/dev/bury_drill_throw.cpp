@@ -22,6 +22,7 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/dirthole_hole.h"
+#include "ue_wrap/world/shovel_dirt.h"
 
 #include <algorithm>
 #include <cmath>
@@ -39,6 +40,7 @@ namespace E   = ue_wrap::engine;
 namespace R   = ue_wrap::reflection;
 namespace OI  = ue_wrap::object_index;
 namespace H   = ue_wrap::dirthole_hole;
+namespace SD  = ue_wrap::shovel_dirt;
 namespace DS  = coop::element::death_seam;
 namespace sg  = ue_wrap::script_gate;
 namespace BTC = coop::bury_throw_client;
@@ -74,7 +76,8 @@ uint64_t g_swingMs = 0;
 struct Notify { std::wstring name; uint64_t ms; };
 Notify g_notifies[kNotifyMax];
 size_t g_notifyCount = 0;
-bool g_endSeen = false, g_throwSeen = false, g_refused = false;
+bool g_endSeen = false, g_throwSeen = false, g_refused = false, g_digOpen = false;
+Dig g_dig = Dig::Pending;
 uint8_t g_refusedReason = 0;
 uint32_t g_requestId = 0;
 float g_place[3] = {}, g_vel[3] = {};
@@ -95,8 +98,22 @@ sg::Verdict OnNotifyPre(const sg::Call& call) {
     const uint64_t at = coop::net::NowMs() - g_swingMs;
     if (g_notifyCount < kNotifyMax) g_notifies[g_notifyCount++] = {name, at};
     if (name == L"end") g_endSeen = true;
+    if (name == L"dig") g_digOpen = true;
     UE_LOGI("bury-drill: throw_measure: notify '%ls' %llu ms after the swing", name.c_str(), static_cast<unsigned long long>(at));
     return sg::Verdict::Run;
+}
+
+// The dig notify's body has run (its trace, the hole it makes and the dirt it loads are all in the one call): the shovel holds dirt or it does
+// not. A dig that takes no ground loads none and the game's miss section ends the swing's montage, so no 'dirt' notify follows.
+void OnNotifyPost(const sg::Call& call) {
+    if (!g_digOpen || !call.object || call.object != coop::players::Registry::Get().Local()) return;
+    g_digOpen = false;
+    SD::Load load;
+    const SD::State state = SD::Read(call.object, load);
+    g_dig = state == SD::State::Loaded ? Dig::Dirt : state == SD::State::Empty ? Dig::NoDirt : Dig::Unread;
+    UE_LOGI("bury-drill: throw_measure: the dig notify ran: the shovel %s, %llu ms after the swing",
+            g_dig == Dig::Dirt ? "holds dirt" : g_dig == Dig::NoDirt ? "holds no dirt (the dig took no ground)" : "did not read",
+            static_cast<unsigned long long>(coop::net::NowMs() - g_swingMs));
 }
 
 void OnThrow(uint32_t requestId, const float (&place)[3], const float (&vel)[3]) {
@@ -323,7 +340,7 @@ bool Arm() {
         BTC::SetThrowHook(&OnThrow);
         BTC::SetAnswerHook(&OnAnswer);
     }
-    if (!g_watched) g_watched = sg::WatchName(kRowNotify, kTagNotify, &OnNotifyPre, nullptr);
+    if (!g_watched) g_watched = sg::WatchName(kRowNotify, kTagNotify, &OnNotifyPre, &OnNotifyPost);
     if (!g_watched || !sg::NameWatchLive(kRowNotify, kTagNotify)) return false;
     g_swingMs = coop::net::NowMs();
     g_phase = Phase::Wait;   // the notify watch and the throw hook read from the swing on
@@ -338,7 +355,7 @@ void TickClient() {
         std::snprintf(why, sizeof(why), "the host refused the throw, request %u, reason %u", g_requestId, static_cast<unsigned>(g_refusedReason));
         return Say(RV::Outcome::Invalid, why);
     }
-    if (g_endSeen && !g_throwSeen) return Say(RV::Outcome::Invalid, "the swing ended and the game never called throwShovelItem on a loaded shovel");
+    if (SwingEndedUnthrown()) return Say(RV::Outcome::Invalid, "the swing ended and the game never called throwShovelItem on a loaded shovel");
     if (g_throwSeen && g_requestId == 0) return Say(RV::Outcome::Invalid, "the throw was taken and not asked of the host (the red, or a read that failed)");
     std::string host;
     if (g_throwSeen && PS::Peek(kRestMark, host)) SayMeasured(host);
@@ -351,6 +368,10 @@ void OnHoleBorn() {
 bool ThrowSeen() { return g_throwSeen; }
 
 uint32_t ThrowRequestId() { return g_requestId; }
+
+Dig DigResult() { return g_dig; }
+
+bool SwingEndedUnthrown() { return g_endSeen && !g_throwSeen; }
 
 bool ThrowRefused(uint8_t& reason) {
     reason = g_refusedReason;
@@ -418,7 +439,8 @@ void OnDisconnect() {
     g_phase = Phase::Start;
     g_swingMs = 0;
     g_notifyCount = 0;
-    g_endSeen = g_throwSeen = g_refused = false;
+    g_endSeen = g_throwSeen = g_refused = g_digOpen = false;
+    g_dig = Dig::Pending;
     g_refusedReason = 0;
     g_requestId = 0;
     std::memset(g_place, 0, sizeof(g_place));

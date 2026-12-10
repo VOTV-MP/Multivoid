@@ -82,7 +82,9 @@ constexpr float kItemStillCm = 1.f;                // the mirror moved less than
 constexpr float kItemReachCm = 70.f;               // the director stops this far from the item: a hand's reach
 constexpr float kBackReachCm = 50.f;               // and this far from the stand: the host's reach to the hole is 300 cm and its puppet trails the body
 constexpr int kItemWalkDeadlineS = 120;            // a walk of a few metres; a bound only says INVALID
-constexpr float kThrowReachCm = 100.f;             // the dig swing's dirt flies about this far forward of the player (measured: 99 cm)
+constexpr float kCarryCm = 131.f;                  // the dig swing's dirt lands this far horizontally ahead of the thrower (measured, throw_measure: 131 cm)
+constexpr float kStandReachCm = 30.f;              // the walk to the shovel_fill stand ends this near it: the landing is as far off as the stand is
+constexpr float kDigAheadCm[] = {40.f, 50.f, 60.f, 70.f};   // where the swing's dig trace is aimed, ahead of the stand: nearest first, so it is short of the hole
 constexpr float kBarrierFarCm = 20000.f;           // the barrier's Dig ask names a place this far off: past any reach, so the host refuses it
 
 enum class Step { WaitReady, Pick, Walk, WaitHole, Item, Fetch, HoldWait, Hand, Return, Aim, Act, Wait, Done };
@@ -118,7 +120,9 @@ ue_wrap::FVector g_stand{};                // where the client stood beside the 
 std::shared_ptr<DR::BackgroundWalk> g_walk;   // the director's walk to the item, or back to the stand
 ue_wrap::CachedObjRef g_targetActor;
 ue_wrap::FVector g_targetAt{};
-MW::MoundWalk g_mounds;                    // the director's walk up to a mound, whose ground the dig takes
+ue_wrap::FVector g_digPoint{};             // shovel_fill: the ground the swing's dig is aimed at
+bool g_digPointSet = false;
+MW::MoundWalk g_mounds;                   // the director's walk up to a mound, whose ground the dig takes
 
 const char* ArmName() { return g_mode == Mode::PileFill ? "pile_fill" : g_mode == Mode::ShovelFill ? "shovel_fill" : "bury"; }
 
@@ -213,11 +217,20 @@ void OnAnswer(uint32_t requestId, bool consumed, uint8_t reason) {
     Say(RV::Outcome::Invalid, why);
 }
 
-// shovel_fill: the answer to the barrier's Dig ask. The host refuses it (a far place) after judging the throw ask that went before it on the
-// ordered lane, so a grant has been made by now. No born mark and the hole standing: the throw made no ball, the red's FAIL.
+// shovel_fill: the host's answers to a Dig ask that no other lane of the client owns. Before the barrier is sent, that is the swing's own dig
+// (the game's dig notify asks the host for the hole it made): a refusal of it is known now, and the swing's dirt is not one the host will
+// take. The barrier's own answer: the host refuses it (a far place) after judging the throw ask that went before it on the ordered lane, so a
+// grant has been made by now. No born mark and the hole standing: the throw made no ball, the red's FAIL.
 void OnBarrierAnswer(uint32_t requestId, uint8_t reason) {
     uint8_t refusedReason = 0;
-    if (g_step == Step::Done || g_barrierId == 0 || requestId != g_barrierId || BDT::ThrowRefused(refusedReason)) return;
+    if (g_step == Step::Done) return;
+    if (g_barrierId == 0 && g_acted) {
+        char why[160];
+        std::snprintf(why, sizeof(why), "the host refused the swing's own dig (request %u) as %s, so its dirt is not one the host takes", requestId,
+                      ReasonName(reason));
+        return Say(RV::Outcome::Invalid, why);
+    }
+    if (g_barrierId == 0 || requestId != g_barrierId || BDT::ThrowRefused(refusedReason)) return;
     const bool born = BDT::BallBorn();
     UE_LOGI("bury-drill: shovel_fill: the barrier's Dig ask was refused as %s: the host's ball %s, the hole %s", ReasonName(reason),
             born ? "was born" : "was not born", g_goneSeen ? "has ended" : "stands");
@@ -359,19 +372,20 @@ void HoldWait() {
 // The item is in the hand and the hand lane has told the host (the hold goes to the host ahead of the ask): the client walks back to its stand,
 // the hole within its reach, carrying it.
 void Hand() {
-    if (g_mode == Mode::ShovelFill) {   // the shovel comes into the hand, and the client walks to a metre from the hole on its stand's side
+    if (g_mode == Mode::ShovelFill) {   // the shovel comes into the hand, and the client walks to the carry's distance from the hole, past it from the mound
         if (!g_handTaken) {
             g_handTaken = true;
             if (!coop::dev::drill_hand::TakeIntoHandNow(L"shovel", L"prop_shovel_C")) Say(RV::Outcome::Invalid, "a shovel did not come into the hand");
             return;
         }
-        const float dx = g_stand.X - g_targetAt.X, dy = g_stand.Y - g_targetAt.Y;
+        const ue_wrap::FVector mound = g_mounds.At();
+        const float dx = g_targetAt.X - mound.X, dy = g_targetAt.Y - mound.Y;
         const float len = std::sqrt(dx * dx + dy * dy);
-        if (!(len > 1.f)) return Say(RV::Outcome::Invalid, "the client's stand is on the hole");
-        const ue_wrap::FVector place{g_targetAt.X + dx / len * kThrowReachCm, g_targetAt.Y + dy / len * kThrowReachCm, g_stand.Z};
-        StartWalk(place, kBackReachCm, true, nullptr);
-        UE_LOGI("bury-drill: shovel_fill: the client walks to %.0f %.0f %.0f, %.0f cm from the hole, shovel in hand", static_cast<double>(place.X),
-                static_cast<double>(place.Y), static_cast<double>(place.Z), static_cast<double>(kThrowReachCm));
+        if (!(len > 1.f)) return Say(RV::Outcome::Invalid, "the hole stands on its mound's centre");
+        const ue_wrap::FVector place{g_targetAt.X + dx / len * kCarryCm, g_targetAt.Y + dy / len * kCarryCm, g_stand.Z};
+        StartWalk(place, kStandReachCm, true, nullptr);
+        UE_LOGI("bury-drill: shovel_fill: the client walks to %.0f %.0f %.0f, %.0f cm from the hole's centre on the side away from its mound, shovel in hand",
+                static_cast<double>(place.X), static_cast<double>(place.Y), static_cast<double>(place.Z), static_cast<double>(kCarryCm));
         return Go(Step::Return);
     }
     if (g_mode == Mode::PileFill) {   // the clump is the host's, in its puppet's hand: the client's own hand holds nothing, and the walk keeps the carry
@@ -399,18 +413,61 @@ void Return() {
     Go(g_mode == Mode::Bury ? Step::Act : Step::Aim);
 }
 
-// shovel_fill: faces the hole, then swings once the shovel's hold is announced and the throw's hooks are live. The swing digs and throws; the
-// dirt leaves about a metre ahead of where the client stands, along the way it faces.
+// shovel_fill: the ground the swing's dig takes, 40 to 70 cm ahead of the client's own place on the line to the hole's centre, nearest first so
+// it lies as far short of the hole as the range allows. Each point is judged by the host's own read of the dig's ground (the game's trace
+// conditions): the hole itself is no such ground, which is why a swing aimed at its centre took none. False with the verdict said.
+bool PickDigPoint(const ue_wrap::FVector& mine) {
+    const float dx = g_targetAt.X - mine.X, dy = g_targetAt.Y - mine.Y;
+    const float away = std::sqrt(dx * dx + dy * dy);
+    if (!(away > 1.f)) {
+        Say(RV::Outcome::Invalid, "the client stands on the hole's centre");
+        return false;
+    }
+    ue_wrap::FVector origin{}, extent{};
+    const bool bounds = E::GetActorBounds(g_targetActor.Get(), false, origin, extent);
+    UE_LOGI("bury-drill: shovel_fill: the client stands %.0f cm from the hole's centre (the swing's measured carry is %.0f cm); the hole's bounds reach "
+            "%.0f x %.0f cm%s", static_cast<double>(away), static_cast<double>(kCarryCm), static_cast<double>(extent.X), static_cast<double>(extent.Y),
+            bounds ? "" : " (unread)");
+    int unreadable = 0, refused = 0;
+    for (const float ahead : kDigAheadCm) {
+        const ue_wrap::FVector at{mine.X + dx / away * ahead, mine.Y + dy / away * ahead, g_targetAt.Z};
+        const H::GroundRead ground = H::GroundAt(at);
+        if (ground.verdict == H::Ground::Takes) {
+            g_digPoint = ground.point;
+            g_digPointSet = true;
+            UE_LOGI("bury-drill: shovel_fill: the dig's ground %.0f cm ahead is taken, at %.0f %.0f %.0f, %.0f cm from the hole's centre",
+                    static_cast<double>(ahead), static_cast<double>(ground.point.X), static_cast<double>(ground.point.Y),
+                    static_cast<double>(ground.point.Z), static_cast<double>(Dist({ground.point.X, ground.point.Y, g_targetAt.Z}, g_targetAt)));
+            return true;
+        }
+        UE_LOGI("bury-drill: shovel_fill: the dig's ground %.0f cm ahead (%.0f %.0f %.0f) is %s", static_cast<double>(ahead), static_cast<double>(at.X),
+                static_cast<double>(at.Y), static_cast<double>(at.Z), ground.verdict == H::Ground::Refused ? "refused" : "unreadable");
+        if (ground.verdict == H::Ground::Refused) ++refused;
+        else ++unreadable;
+    }
+    char why[200];
+    std::snprintf(why, sizeof(why), "no point 40 to 70 cm ahead of the stand is ground the dig takes (%d refused, %d unreadable)", refused, unreadable);
+    Say(RV::Outcome::Invalid, why);
+    return false;
+}
+
+// shovel_fill: aims the view at that ground, then swings once the shovel's hold is announced and the throw's hooks are live. The swing digs
+// there and throws: the dirt it loaded lands about 131 cm ahead of the client, along its yaw, which is toward the hole.
 void AimShovel(void* me) {
     if (!g_targetActor.Alive()) return Say(RV::Outcome::Invalid, "the hole is gone before the swing");
-    BD::FaceTowards(me, g_targetAt);
-    if (!BD::ViewOn(g_targetAt) || !coop::hand_item::OwnAnnounced(L"prop_shovel_C") || !BDT::Arm()) return;
     ue_wrap::FVector mine{};
-    const double away = E::TryGetActorLocation(me, mine) ? static_cast<double>(Dist({mine.X, mine.Y, g_targetAt.Z}, g_targetAt)) : -1.0;
+    if (!E::TryGetActorLocation(me, mine)) return Say(RV::Outcome::Invalid, "the client's own place does not read at the stand");
+    if (!g_digPointSet && !PickDigPoint(mine)) return;
+    BD::FaceTowards(me, g_digPoint);
+    if (!BD::ViewOn(g_digPoint) || !coop::hand_item::OwnAnnounced(L"prop_shovel_C") || !BDT::Arm()) return;
+    void* const hit = E::ReadMainPlayerHitActor(me);
+    UE_LOGI("bury-drill: shovel_fill: the view is on the dig's ground %.0f cm from the hole's centre; the player's look trace names %ls%s",
+            static_cast<double>(Dist({g_digPoint.X, g_digPoint.Y, g_targetAt.Z}, g_targetAt)),
+            hit && R::IsLive(hit) ? R::ClassNameOf(hit).c_str() : L"nothing", hit && hit == g_targetActor.Get() ? " (the target hole itself)" : "");
     g_acted = true;
     if (!coop::dev::bury_drill_dig::SwingShovel(me)) return Say(RV::Outcome::Invalid, "the shovel's playerHandUse_RMB did not resolve or its use was refused");
-    UE_LOGI("bury-drill: shovel_fill: the client swung at hole %u from %.0f cm away (the dirt flies about %.0f cm)", g_target, away,
-            static_cast<double>(kThrowReachCm));
+    UE_LOGI("bury-drill: shovel_fill: the client swung at hole %u from %.0f cm away (the dirt lands about %.0f cm ahead)", g_target,
+            static_cast<double>(Dist({mine.X, mine.Y, g_targetAt.Z}, g_targetAt)), static_cast<double>(kCarryCm));
     Go(Step::Wait);
 }
 
@@ -446,7 +503,7 @@ void WaitPile() {
     if (g_goneSeen) return Say(RV::Outcome::Pass, "the client's thrown clump ended the hole on both peers by the host's overlap");
 }
 
-// shovel_fill: the arm's events. The throw refused is INVALID with the host's reason. The throw taken is followed on the ordered lane by the
+// shovel_fill: the arm's events. The throw refused is INVALID with the host's reason, and so is a swing whose dig took no ground. The throw taken is followed on the ordered lane by the
 // barrier, a Dig ask for a far place the host refuses. The hole's end with the host's ball born is the PASS; the host's mark of its ball's
 // end with the target hole standing is INVALID (the dirt did not enter the box), and its text says how far the ball ended from the hole.
 void WaitShovel(void* me) {
@@ -456,6 +513,14 @@ void WaitShovel(void* me) {
         std::snprintf(why, sizeof(why), "the host refused the throw as %s", ReasonName(reason));
         return Say(RV::Outcome::Invalid, why);
     }
+    // The swing's dig took no ground (the shovel holds no dirt once the dig notify ran): the game plays its miss section, no 'dirt' notify comes
+    // and nothing is thrown. Known at the dig notify, so said now, never after the bound.
+    switch (BDT::DigResult()) {
+    case BDT::Dig::NoDirt: return Say(RV::Outcome::Invalid, "the swing's dig took no ground, so it threw nothing");
+    case BDT::Dig::Unread: return Say(RV::Outcome::Invalid, "the shovel's dirt did not read after the swing's dig notify");
+    default: break;
+    }
+    if (BDT::SwingEndedUnthrown()) return Say(RV::Outcome::Invalid, "the swing's montage ended and the game never threw the dirt on the shovel");
     if (BDT::ThrowSeen() && g_barrierId == 0) {
         ue_wrap::FVector mine{};
         if (!E::TryGetActorLocation(me, mine)) return Say(RV::Outcome::Invalid, "the client's own place does not read for the barrier ask");
@@ -529,7 +594,8 @@ void OnDisconnect() {
     g_stepMs = 0;
     g_target = g_restTicks = g_itemEid = g_barrierId = 0;
     g_ownCount = 0;
-    g_itemLast = g_stand = ue_wrap::FVector{};
+    g_itemLast = g_stand = g_digPoint = ue_wrap::FVector{};
+    g_digPointSet = false;
     detail::ResetHost();
     g_targetActor.Reset();
 }
