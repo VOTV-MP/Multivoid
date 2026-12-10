@@ -36,8 +36,10 @@ void Install(coop::net::Session* session);
 // DETECT is a poll because every enter and exit dispatch is an EX_LocalVirtualFunction, which
 // ProcessEvent cannot see; the rising and falling edges of mainPlayer.activeInterface are read each
 // pump tick and classified only on an edge. RELEASE rides the falling edge, which covers every exit
-// cause -- ESC, ragdoll, death -- since ragdollMode leaves through the same field; the host also
-// clears a leaver's claims on its disconnect edge.
+// cause -- ESC, ragdoll, death -- since ragdollMode leaves through the same field; a fall that left the
+// field set is dropped by the tick's own read of the player's ragdoll state, and the host ends a fallen
+// player's claims on the fall's edge (desk_fsm_hold). The host also clears a leaver's claims on its
+// disconnect edge.
 void Tick();
 
 // Wire ingest, both roles. HOST: arbitrate a claim or release request and broadcast the verdict,

@@ -8,7 +8,6 @@
 #include "coop/interactables/device_occupancy.h"
 #include "coop/net/protocol.h"
 
-#include <chrono>
 #include <cstdint>
 #include <string>
 
@@ -71,8 +70,9 @@ GrantResult Grant(coop::net::Session* s, const std::wstring& key, uint8_t slot, 
 // free carries the revision of the key's class provider. A cooldown marker for the class follows an end the host asked
 // for: the bound's end, and the holder's release after the end request. False: no row.
 bool End(coop::net::Session* s, const std::wstring& key, EndWhy why);
-// HOST: end every physical claim (not an FSM-hold) whose holder has been knocked down or dead since `downSince[slot]`.
-void EndKnockedDown(coop::net::Session* s, const std::chrono::steady_clock::time_point* downSince);
+// HOST: end every physical claim (not an FSM-hold) `slot` holds, for its fall (a ragdoll or a death): the ended verdict
+// goes out and, for the host's own slot, the local record and lanes take it too.
+void EndKnockedDown(coop::net::Session* s, uint8_t slot);
 // HOST: ask the holder of `key` to end its claim (op 2 for the row's generation); the host's own claim ends on the spot.
 void RequestEnd(coop::net::Session* s, const std::wstring& key);
 // HOST, each tick: ask the holder of a row older than its class's age cap to end it; end a client's row whose end
@@ -120,7 +120,9 @@ void Clear();
 void ForgetSlot(int slot);   // a slot left: it no longer lies dead
 void ForgetAllDead();
 void ResetOnDisconnect();
-void InstallLifeListener();
+void InstallListeners();
+// HOST's own fall (a ragdoll or a death), raised by the local half of the tick: its claims end at the next reconcile.
+void NoteLocalFell();
 }  // namespace desk_fsm_hold
 
 // The use-input deny gate, its aim memo and the busy line (claim_deny_gate.cpp).

@@ -445,7 +445,7 @@ void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
     claim_deny_gate::InstallObservers();
     WatchConsoleEnter();
-    desk_fsm_hold::InstallLifeListener();
+    desk_fsm_hold::InstallListeners();
 }
 
 void Tick() {
@@ -472,13 +472,18 @@ void Tick() {
 
     // A ragdolled or dead player cannot stay seated in a device even if the game's ragdoll path left
     // activeInterface set: drop the interface claim and force-exit once on entry, and suppress any
-    // rising-edge claim while down.
+    // rising-edge claim while down. The host's own fall is also raised for its reconcile, which ends the
+    // host's other claims (a lane's) as it ends a client's. The dev red occupancy_knockdown_off skips this
+    // whole half and the host's end, as before the lane.
+    static const bool knockdownOff =
+        coop::config::ResolveFlag(coop::config_registry::rows::occupancy_knockdown_off);
     bool isRagdoll = false, dead = false;
-    const bool down =
-        ue_wrap::engine::ReadMainPlayerRagdollState(local, isRagdoll, dead) && (isRagdoll || dead);
+    const bool down = !knockdownOff && ue_wrap::engine::ReadMainPlayerRagdollState(local, isRagdoll, dead) &&
+                      (isRagdoll || dead);
     if (down) {
         if (!g_ifaceKey.empty()) DropDriver(std::wstring(g_ifaceKey), kInterface, false);
         if (!g_localDown) {
+            if (s->role() == coop::net::Role::Host) desk_fsm_hold::NoteLocalFell();
             if (void* const widget = DS::ReadActiveInterface(local)) {
                 if (N::IsEditorWidget(widget)) N::CallQuit(widget, false);
                 DS::ForceExitInterface(local);

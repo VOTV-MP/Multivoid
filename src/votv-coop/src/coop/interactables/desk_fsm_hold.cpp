@@ -1,4 +1,5 @@
-// coop/interactables/desk_fsm_hold.cpp -- the host's desk FSM-hold and the dead-client record it reads.
+// coop/interactables/desk_fsm_hold.cpp -- the host's desk FSM-hold, the dead-client record it reads, and the end of a
+// fallen player's claims.
 // See coop/interactables/device_occupancy.h.
 
 #include "coop/interactables/device_occupancy.h"
@@ -10,7 +11,7 @@
 #include "coop/interactables/desk_input_sync.h"  // PingActiveSlot, the desk FSM-hold
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
-#include "coop/player/puppet_events.h"   // AddLifeListener: a client pinger dead
+#include "coop/player/puppet_events.h"   // AddLifeListener, AddPoseListener: a client pinger dead, a client's fall
 #include "coop/player/remote_player.h"  // IsRagdollDisplayed: a client pinger knocked down
 
 #include "ue_wrap/core/log.h"
@@ -34,7 +35,6 @@ namespace {
 bool g_deskFsmHold = false;
 uint8_t g_pingerDownSlot = 0xFF;  // the pinger latched down for the current ping run; cleared when no ping runs or another slot pings
 std::chrono::steady_clock::time_point g_nextFsmHoldPoll{};
-std::chrono::steady_clock::time_point g_downSince[coop::net::kMaxPeers] = {};
 uint32_t g_reconcilePasses = 0;  // passes the host's reconcile has run (a drill's no-change point)
 // The refusal of the hold the log has been told of in this ping run (cooldown has its marker's own notice): said once,
 // not at every 250 ms pass. Cleared when no ping holds the desk.
@@ -46,10 +46,30 @@ uint8_t g_saidRefusal = 0;
 // its slot leaves, so the next occupant of the slot starts alive. Written by the life edge: a first pose raises one only
 // when dead (a join mid-death), so a revive is the only other writer.
 bool g_deadSlot[coop::players::kMaxPeers] = {};
+
+// The falls the host has been told of and has not yet ended the claims of. A fall is announced, never polled: a client's
+// ragdoll by the rising edge of the pose stream's ragdoll bit (g_ragBit holds the bit each slot's last pose carried), its
+// death by the life edge above, the host's own by the local half of the tick (NoteLocalFell). The listeners only record;
+// the reconcile's tick ends the claims. The bit is repeated by every pose, so a dropped pose delays the edge and never
+// loses it. A claim granted AFTER the edge is no fall's: a stale pose still showing the fall to a player who has stood
+// and claimed again raises no edge, and a claim sent before the fall that lands after it is released by its own sender
+// (its tick drops the interface driver at the fall; the release follows the claim on the reliable stream), or by its
+// lane's own bound.
+bool g_ragBit[coop::players::kMaxPeers] = {};
+bool g_fell[coop::players::kMaxPeers] = {};
+
 void OnPuppetLife(uint8_t slot, bool alive) {
     if (slot >= coop::players::kMaxPeers) return;
     g_deadSlot[slot] = !alive;
+    if (!alive) g_fell[slot] = true;
     UE_LOGI("device_occupancy: slot %u %s (the pose stream's life edge)", static_cast<unsigned>(slot), alive ? "revived" : "died");
+}
+
+void OnPuppetPose(uint8_t slot, const coop::net::PoseSnapshot& pose) {
+    if (slot >= coop::players::kMaxPeers) return;
+    const bool bit = (pose.stateBits & coop::net::kStateBitRagdoll) != 0;
+    if (bit && !g_ragBit[slot]) g_fell[slot] = true;
+    g_ragBit[slot] = bit;
 }
 
 // HOST: the player of `slot` lies in its ragdoll or is dead. Read at the decision, inside the reconcile poll, which
@@ -75,19 +95,22 @@ bool PlayerDown(uint8_t slot) {
 namespace desk_fsm_hold {
 
 void ReconcileDeskFsmHold(coop::net::Session* s) {
-    if (s->role() != coop::net::Role::Host || !s->connected()) return;
+    if (s->role() != coop::net::Role::Host) return;
+    // The falls the listeners recorded: every physical claim of the fallen slot ends, each tick the edge is taken, so no
+    // fall waits on the 250 ms pass below. Taken while unconnected too: a solo host's own fall is spent here, never
+    // kept to end a claim of a later joiner.
+    static const bool s_knockdownOff =
+        coop::config::ResolveFlag(coop::config_registry::rows::occupancy_knockdown_off);
+    for (uint8_t slot = 0; slot < coop::players::kMaxPeers; ++slot) {
+        if (!g_fell[slot]) continue;
+        g_fell[slot] = false;
+        if (!s_knockdownOff) claim_table::EndKnockedDown(s, slot);
+    }
+    if (!s->connected()) return;
     const auto now = std::chrono::steady_clock::now();
     if (now < g_nextFsmHoldPoll) return;
     g_nextFsmHoldPoll = now + std::chrono::milliseconds(250);
     ++g_reconcilePasses;
-
-    for (uint8_t slot = 0; slot < coop::net::kMaxPeers; ++slot) {
-        if (PlayerDown(slot)) {
-            if (g_downSince[slot] == std::chrono::steady_clock::time_point{}) g_downSince[slot] = now;
-        } else {
-            g_downSince[slot] = std::chrono::steady_clock::time_point{};
-        }
-    }
 
     // The drill's red: a knocked-down pinger keeps the desk, as before the lane.
     static const bool s_pingerDownOff =
@@ -136,10 +159,6 @@ void ReconcileDeskFsmHold(coop::net::Session* s) {
                     static_cast<unsigned>(held));
         }
     }
-
-    // Physical claims whose holder is knocked down or dead must not stay locked even if the client
-    // failed to clear activeInterface or send a release.
-    claim_table::EndKnockedDown(s, g_downSince);
 }
 
 bool Active() { return g_deskFsmHold; }
@@ -147,24 +166,33 @@ bool Active() { return g_deskFsmHold; }
 void Clear() { g_deskFsmHold = false; }
 
 void ForgetSlot(int slot) {
-    if (slot >= 0 && slot < coop::players::kMaxPeers) g_deadSlot[slot] = false;
-    if (slot >= 0 && slot < coop::net::kMaxPeers) g_downSince[slot] = {};
+    if (slot < 0 || slot >= coop::players::kMaxPeers) return;
+    g_deadSlot[slot] = false;
+    g_ragBit[slot] = false;
+    g_fell[slot] = false;
 }
 
 void ForgetAllDead() {
     for (bool& dead : g_deadSlot) dead = false;
-    for (auto& t : g_downSince) t = {};
+    for (bool& bit : g_ragBit) bit = false;
+    for (bool& fell : g_fell) fell = false;
 }
 
 void ResetOnDisconnect() {
     g_deskFsmHold = false;
     g_saidRefusalSlot = 0xFF;
     g_nextFsmHoldPoll = {};
-    for (auto& t : g_downSince) t = {};
+    for (bool& fell : g_fell) fell = false;
 }
 
-void InstallLifeListener() {
+void InstallListeners() {
     coop::puppet_events::AddLifeListener(&OnPuppetLife);
+    coop::puppet_events::AddPoseListener(&OnPuppetPose);
+}
+
+void NoteLocalFell() {
+    const uint8_t slot = LocalSlot();
+    if (slot < coop::players::kMaxPeers) g_fell[slot] = true;
 }
 
 }  // namespace desk_fsm_hold
