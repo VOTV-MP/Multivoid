@@ -121,8 +121,6 @@ void ForgetSlot(int slot);   // a slot left: it no longer lies dead
 void ForgetAllDead();
 void ResetOnDisconnect();
 void InstallListeners();
-// HOST's own fall (a ragdoll or a death), raised by the local half of the tick: its claims end at the next reconcile.
-void NoteLocalFell();
 }  // namespace desk_fsm_hold
 
 // The use-input deny gate, its aim memo and the busy line (claim_deny_gate.cpp).

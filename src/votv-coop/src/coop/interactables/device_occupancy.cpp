@@ -210,6 +210,21 @@ void CloseAll(coop::net::Session* s, bool sendReleases) {
     }
 }
 
+// The local player fell: each lane that holds a driver on a record is told the claim is to end (Requested), as when the host
+// asks for it. A lane finishes what it owes and Drops, so the release of the claim follows the claim on the reliable
+// stream; one that still waits for the host's answer keeps its driver until the answer or its own bound. The
+// interface driver is not asked: the tick drops it. An EndFn may Drop, so the keys are copied first.
+void AskLanesToEndOnFall() {
+    struct Held {
+        std::wstring key;
+        uint16_t drivers;
+    };
+    std::vector<Held> held;
+    for (const Record& r : g_records)
+        if (r.drivers & ~Mask(kInterface)) held.push_back({r.key, r.drivers});
+    for (const Held& h : held) TellLanes(h.drivers, h.key, EndCause::Requested);
+}
+
 // Force the local player out of its current interface, with the deny click and the chat line of `why` (`quiet`: with
 // neither). The record is gone already (a quiet exit is the exception: the record still stands and its falling edge
 // drops the interface driver), so the resulting falling edge (next tick) sees no interface claim and sends no release.
@@ -471,26 +486,27 @@ void Tick() {
     }
 
     // A ragdolled or dead player cannot stay seated in a device even if the game's ragdoll path left
-    // activeInterface set: drop the interface claim and force-exit once on entry, and suppress any
-    // rising-edge claim while down. The host's own fall is also raised for its reconcile, which ends the
-    // host's other claims (a lane's) as it ends a client's. The dev red occupancy_knockdown_off skips this
-    // whole half and the host's end, as before the lane.
+    // activeInterface set: while down, every tick exits an interface that shows (an editor's own quit first, while
+    // its record still stands for the text to ship), drops the interface driver, and keeps the baseline null, so no
+    // rising edge is taken while down and an interface that outlived its exit meets the stand-up as a rising edge,
+    // which claims it. On the tick of the fall each lane is told its claim is to end, the claim's release following
+    // its claim on the reliable stream. The host's own fall is raised by the ragdollMode watch for its reconcile
+    // (desk_fsm_hold), which ends the host's claims as it ends a client's. The dev red occupancy_knockdown_off skips
+    // this whole half and the host's end, as before the lane.
     static const bool knockdownOff =
         coop::config::ResolveFlag(coop::config_registry::rows::occupancy_knockdown_off);
     bool isRagdoll = false, dead = false;
     const bool down = !knockdownOff && ue_wrap::engine::ReadMainPlayerRagdollState(local, isRagdoll, dead) &&
                       (isRagdoll || dead);
     if (down) {
-        if (!g_ifaceKey.empty()) DropDriver(std::wstring(g_ifaceKey), kInterface, false);
-        if (!g_localDown) {
-            if (s->role() == coop::net::Role::Host) desk_fsm_hold::NoteLocalFell();
-            if (void* const widget = DS::ReadActiveInterface(local)) {
-                if (N::IsEditorWidget(widget)) N::CallQuit(widget, false);
-                DS::ForceExitInterface(local);
-            }
+        if (void* const widget = DS::ReadActiveInterface(local)) {
+            if (N::IsEditorWidget(widget)) N::CallQuit(widget, false);
+            DS::ForceExitInterface(local);
         }
+        if (!g_ifaceKey.empty()) DropDriver(std::wstring(g_ifaceKey), kInterface, false);
+        if (!g_localDown) AskLanesToEndOnFall();
         g_laterExit = LaterExit{};
-        g_localWidget = DS::ReadActiveInterface(local);
+        g_localWidget = nullptr;
         g_localDown = true;
         return;
     }
