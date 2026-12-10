@@ -467,11 +467,12 @@ void OnMenuTick(void* menu, void* switcher) {
     // the game clears only on its own ESC path) can move ActiveWidgetIndex off ours, and then we
     // were closed, whoever did it; and if it comes back to ours we are on screen again, which is
     // how the input screens hand the browser back.
-    const bool indexIsOurs = g_root && g_ourIndex >= 0 &&
-                             NS::ActiveIndex() == g_ourIndex;
-    if (g_shown && !indexIsOurs) {
+    const int32_t liveIdx = NS::ActiveIndex();
+    const bool indexIsOurs = g_root && g_ourIndex >= 0 && liveIdx == g_ourIndex;
+    if (g_shown && liveIdx >= 0 && !indexIsOurs) {
         g_shown = false;
-        UE_LOGI("server_browser_native: the switcher moved off our index -- treating as closed");
+        UE_LOGI("server_browser_native: the switcher moved off our index (%d != %d) -- treating as closed",
+                liveIdx, g_ourIndex);
         return;
     }
     if (!g_shown) {
