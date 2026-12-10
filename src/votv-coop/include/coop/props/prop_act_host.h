@@ -13,11 +13,8 @@
 #include "coop/element/intent_authority.h"
 #include "coop/net/protocol.h"
 
-#include "ue_wrap/core/types.h"
-
 #include <cstdint>
 #include <optional>
-#include <string>
 
 namespace coop::net { class Session; }
 
@@ -29,10 +26,6 @@ void OnDisconnect();                              // the session ended: tallies,
 void OnPeerGone(uint8_t slot);                    // the DisconnectSlot fan-out; host only, self-gated
 void OnRequest(const coop::net::PropActRequestPayload& p, uint8_t senderSlot);
 void OnCommit(const coop::net::PropActCommitPayload& p, uint8_t senderSlot);
-// The prop a committed use of `slot` ended on the host with element id `eid`, among the last four: its class name and the place it
-// stood. True when the slot's commits ended it. For a family verb the client asks after the use, which arrives behind the commit
-// (an eaten food's leftover). Host, game thread.
-bool DestroyedFor(uint8_t slot, uint32_t eid, std::wstring& cls, ue_wrap::FVector& at);
 void NoteBadSender();                             // the dispatcher saw a sender outside 1..kMaxPeers-1
 void NoteShortPayload(uint8_t senderSlot);        // the dispatcher saw a payload of the wrong length
 void RunSelftest();                               // the pure decisions, once per start; NOT the game thread

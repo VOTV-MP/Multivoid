@@ -29,6 +29,7 @@
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
+#include "coop/props/prop_act_destroyed.h"
 #include "coop/props/prop_act_families.h"
 #include "coop/props/prop_act_host.h"
 #include "coop/props/prop_act_judge.h"
@@ -263,7 +264,7 @@ Leftover LeftoverOf(const N::PropActRequestPayload& req) {
 
 // The world food a leftover names, resolved as the game's own eat finds it: a food of the named kind within the eater's use reach
 // of the sender's body, live or, once the eat's commit destroyed it (the commit is taken at its arrival, this ask is queued), the
-// one the host's own commit destroyed for this slot (prop_act_host::DestroyedFor). `at` is where it stood. False, `why` saying which
+// one the host's own commit destroyed for this slot (prop_act_destroyed::DestroyedFor). `at` is where it stood. False, `why` saying which
 // test it failed.
 bool WorldFood(uint8_t slot, const Leftover& l, ue_wrap::FVector& at, const char*& why) {
     void* const food = EL::LiveActorOfType(static_cast<EL::ElementId>(l.world), EL::ElementType::Prop);
@@ -277,7 +278,7 @@ bool WorldFood(uint8_t slot, const Leftover& l, ue_wrap::FVector& at, const char
         else if (!E::TryGetActorLocation(food, at)) why = "its place is unread";
     } else {
         std::wstring cls;
-        if (!coop::prop_act_host::DestroyedFor(slot, l.world, cls, at)) why = "no live prop has that element id, and none this slot's eat ended";
+        if (!coop::prop_act_destroyed::DestroyedFor(slot, l.world, cls, at)) why = "no live prop has that element id, and none this slot's eat ended";
         else if (!coop::hand_item::ClassNameIsA(cls, kFoodBase) || !coop::hand_item::ClassNameIsA(cls, kFoodClass[l.food]))
             why = "the prop this slot's eat ended was not that food";
     }

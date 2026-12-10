@@ -14,6 +14,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"
 #include "coop/props/host_spawn_watcher.h"
+#include "coop/props/prop_act_destroyed.h"
 #include "coop/props/prop_act_families.h"
 #include "coop/props/prop_act_judge.h"
 #include "coop/props/prop_act_lines.h"
@@ -72,8 +73,6 @@ struct Queued {
 constexpr int kWaitCauses = static_cast<int>(WaitCause::kCount);
 constexpr int kCommitSteps = 7;
 
-constexpr size_t kEndedRing = 4;   // the props a slot's commits ended that DestroyedFor still answers for
-
 struct Slot {
     coop::net::IntentQueue<Queued> queue;
     uint32_t answered[coop::net::kPropActReasons] = {};
@@ -85,15 +84,6 @@ struct Slot {
     bool hostRunWaiting = false;   // the head waits for the feedback seams (a HostRun family); the stamp is its own
     uint64_t hostRunSinceMs = 0;
     bool hostRunSaid = false;      // the bound's refusal, said once for the slot
-    // The props the slot's own committed uses ended on the host, newest over oldest (DestroyedFor): what a family's verb that
-    // follows the commit in the slot's queue names after the prop is gone.
-    struct Ended {
-        uint32_t eid = 0;
-        std::wstring cls;
-        ue_wrap::FVector at{};
-    };
-    Ended ended[kEndedRing];
-    uint8_t endedNext = 0;
 };
 
 coop::net::Session* g_session = nullptr;
@@ -536,24 +526,6 @@ void LogCommit(uint8_t slot, const coop::net::PropActCommitPayload& p, const cha
             static_cast<unsigned>(p.eid), outcome);
 }
 
-// A committed use is about to end the prop `actor` (element `eid`): its class and place are kept for the slot (a ring of
-// kEndedRing), since the family verb the client asks after the use (an eaten food's leftover) arrives behind the commit.
-void NoteEnded(uint8_t slot, uint32_t eid, void* actor) {
-    ue_wrap::FVector at{};
-    if (!actor || !ue_wrap::engine::TryGetActorLocation(actor, at)) return;
-    Slot& sl = g_slots[slot];
-    Slot::Ended& e = sl.ended[sl.endedNext];
-    sl.endedNext = static_cast<uint8_t>((sl.endedNext + 1) % kEndedRing);
-    e.eid = eid;
-    e.cls = R::ToString(R::NameOf(R::ClassOf(actor)));
-    e.at = at;
-}
-
-void ClearEnded(uint8_t slot) {
-    for (Slot::Ended& e : g_slots[slot].ended) e = Slot::Ended{};
-    g_slots[slot].endedNext = 0;
-}
-
 }  // namespace
 
 void Install(coop::net::Session* session) {
@@ -617,17 +589,6 @@ void OnRequest(const coop::net::PropActRequestPayload& p, uint8_t senderSlot) {
     q.req = p;
     sl.queue.Push(std::move(q), cap);   // room was checked above
     sl.maxDepth = std::max<uint32_t>(sl.maxDepth, static_cast<uint32_t>(sl.queue.size()));
-}
-
-bool DestroyedFor(uint8_t slot, uint32_t eid, std::wstring& cls, ue_wrap::FVector& at) {
-    if (!InRoster(slot)) return false;
-    for (const Slot::Ended& e : g_slots[slot].ended)
-        if (e.eid == eid && eid != 0) {
-            cls = e.cls;
-            at = e.at;
-            return true;
-        }
-    return false;
 }
 
 void OnCommit(const coop::net::PropActCommitPayload& p, uint8_t senderSlot) {
@@ -712,7 +673,7 @@ void OnCommit(const coop::net::PropActCommitPayload& p, uint8_t senderSlot) {
     // The eid alone names the prop (no key), so the key fallback can never pick a sibling.
     ue_wrap::CachedObjRef before;
     before.Set(actor);
-    NoteEnded(senderSlot, p.eid, actor);
+    coop::prop_act_destroyed::Note(senderSlot, p.eid, actor);   // a verb the client asks after the use names the prop gone
     coop::net::PropDestroyPayload dp{};
     dp.elementId = p.eid;
     coop::remote_prop::DestroyJudged(dp, senderSlot, static_cast<PropActFamily>(g_slots[senderSlot].grantedFamily));
@@ -736,7 +697,7 @@ void OnPeerGone(uint8_t slot) {
     if (!IsHostRole() || !InRoster(slot)) return;
     g_slots[slot].hostRunWaiting = false;   // the leaver's head is gone with it, and its bound with the stamp
     g_slots[slot].hostRunSaid = false;
-    ClearEnded(slot);
+    coop::prop_act_destroyed::Clear(slot);
     coop::prop_act_families::OnPeerGone(slot);
     coop::prop_act_judge::ResetBudgetsOf(slot);
     if (!coop::prop_hold::ReservationCount(slot)) return;
@@ -785,7 +746,7 @@ void OnDisconnect() {
         ReleaseFor(slot);
         g_slots[slot].hostRunWaiting = false;
         g_slots[slot].hostRunSaid = false;
-        ClearEnded(static_cast<uint8_t>(slot));
+        coop::prop_act_destroyed::Clear(static_cast<uint8_t>(slot));
     }
     coop::prop_act_families::OnDisconnect();
     coop::prop_act_judge::ResetBudgets();
