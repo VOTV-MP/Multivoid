@@ -37,7 +37,6 @@ using coop::net::PropActReason;
 namespace {
 
 constexpr uint32_t kBound = 0x7F;   // the witness's word that its copies are bound (the tell arm), as a step
-float g_hostTension = -1.f;   // ASKER: the tension the host last told (kTensionFlag)
 bool g_driveStarted = false;   // ASKER: the step's drive has been called this arm
 
 uint32_t g_eids[kMaxSteps] = {};
@@ -332,10 +331,6 @@ void OnWord(coop::net::Session& s, Who who, uint32_t w) {
         }
         return;
     }
-    if (IsData(w) && FlagsOf(w) == kTensionFlag) {   // what the host derives for the step's hook: the asker's lines carry it
-        if (who == Who::Asker) g_hostTension = static_cast<float>(ValueOf(w));
-        return;
-    }
     if (IsData(w) && FlagsOf(w) == kOutcomeFlag) {
         // The host's copy holds the step's outcome, its state told ahead of this word: this client's copy must hold it now, and its
         // own run of the game's body must never have happened.
@@ -372,8 +367,6 @@ void OnWord(coop::net::Session& s, Who who, uint32_t w) {
 }
 
 }  // namespace
-
-float HostTensionSeen() { return g_hostTension; }
 
 void PeerTick(coop::net::Session& s, Who who) {
     if (!g_clocked) {   // a bound counts from the session's start, never from zero
@@ -437,7 +430,6 @@ void PeerArmReset() {
 
 void PeerReset() {
     g_clocked = false;
-    g_hostTension = -1.f;
     g_driveStarted = false;
     if (g_walk) coop::director::CancelBackgroundWalk(*g_walk);
     g_walk.reset();

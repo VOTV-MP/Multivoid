@@ -587,13 +587,6 @@ uint32_t BittenEidFrom(int ownerSlot) {
     return 0;
 }
 
-void* BitingMirrorFrom(int ownerSlot, uint32_t eid) {
-    if (!GT::IsGameThread() || ownerSlot < 0 || ownerSlot >= coop::players::kMaxPeers || eid == 0) return nullptr;
-    for (const auto& kv : Mirrors())
-        if (SlotOf(kv.first) == static_cast<uint8_t>(ownerSlot) && kv.second.biteEid == eid) return kv.second.ref.Get();
-    return nullptr;
-}
-
 void OnPeerLeftSlot(int slot) {
     if (!GT::IsGameThread() || slot < 0 || slot >= coop::players::kMaxPeers) return;
     size_t dropped = 0;

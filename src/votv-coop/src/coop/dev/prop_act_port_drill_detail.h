@@ -88,7 +88,7 @@ struct Step {
     // Called every tick until it returns true, `fresh` on its first call of the arm; it may Finish. Null: the asker presses nothing.
     bool (*drive)(void* copy, uint32_t eid, bool fresh) = nullptr;
     // HOST: called every tick of the arm's run with the step's prop (`fresh` on the arm's first): an observer that logs and may send
-    // words of what the host reads (kTensionFlag).
+    // words of what the host reads.
     void (*hostWatch)(coop::net::Session& s, void* prop, uint32_t step, bool fresh) = nullptr;
     // HOST: how far ahead of its own player the step's prop is spawned (0: kAheadCm), for a prop whose own overlap would run its body
     // for the host's player at the spawn.
@@ -96,7 +96,6 @@ struct Step {
 };
 inline constexpr uint8_t kBornFlag = 0x80;   // a data word's flags that name the host's count of what a step left (leftCount)
 inline constexpr uint8_t kOutcomeFlag = 0x81;   // ... that say the host's copy of an outcome step holds its outcome
-inline constexpr uint8_t kTensionFlag = 0x82;   // ... that carry the tension the host derives for a step's hook, in uu (the value word)
 
 // An arm: its name in the drill's row (its verdict is rig: VERDICT actport-<name>), its kind and its steps, in the order the asker
 // walks them. A family's drill file registers its arms at load; the join arms of every family run together as the one arm "join".
@@ -194,8 +193,6 @@ void HostTick(coop::net::Session& s);
 void HostReset();
 void HostArmReset();   // a batch's next arm: the host's steps start over from its peers
 // ---- prop_act_port_drill_peers.cpp ----
-// ASKER: the tension in uu the host last told for the step's hook (kTensionFlag), or -1 before its first word.
-float HostTensionSeen();
 void PeerTick(coop::net::Session& s, Who who);
 void PeerReset();
 void PeerArmReset();   // a batch's next arm: a client's steps start over

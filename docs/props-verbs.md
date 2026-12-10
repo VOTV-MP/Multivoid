@@ -109,7 +109,7 @@ it), the reply's count for the drill, and the six-byte state.
   the asker.
 - **Curio** (`prop_act_curio`, family 33, state kind 16, HostRun): an obelisk's waking at a step into its box and its freeing by a hook's pull
   past 350; a sky piece's capture, a water toy's flight; a sauce's pour, a varg's coal and water, a furfur altar's slots and
-  waking (the host's bodies alone, refused on a client's copy). A wake is the host's own overlap with each player's body, told when its hum starts; the host proves a pull by the asker's hook, bitten into it, whose cable it reads past 350 itself. [?]
+  waking (the host's bodies alone, refused on a client's copy). A wake is the host's own overlap with each player's body, told when its hum starts. A pull is the host's own hook's: once both ends are tied the anchor handover builds the real hook on the host, whose tick calls the obelisk's hookTension natively and whose POST is told; a client's copy only cancels its own call and nothing is asked. [?]
 - **Critter** (`prop_act_critter`, family 34, state kind 17, HostRun): a duck's hops and quacks (counted on the host, quacked on every copy), a
   llama's scare, a dream plush's evil and its sphere (each machine's own player), a motion light, an argm's take, a radiant
   argem's and an unwise arir's feeds and slaps, a fillable pot's dirt, an Arg2's size.

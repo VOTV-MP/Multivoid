@@ -13,12 +13,4 @@ inline constexpr uint8_t kStateKind = 16;
 // Per frame: a CLIENT puts out a woken furfur altar's light after its flash. It reads only the few it holds.
 void Tick();
 
-namespace dev {
-// CLIENT: how many times the game's own hookTension body ran on a copy of an obelisk the host owns (0 while the pull is asked).
-uint32_t LocalPullRuns();
-// HOST: the tension its mirror of peer `slot`'s hook, bitten into the prop `eid`, gives (the tick's own formula over the mirror's
-// ends and cable); false when no such mirror stands.
-bool HostCableTension(uint8_t slot, uint32_t eid, float& tension);
-}  // namespace dev
-
 }  // namespace coop::prop_act_curio
