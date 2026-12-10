@@ -246,3 +246,10 @@ CFG_FLAG(clump_birth_off, "clump_birth_off", "dev", false, "VOTVCOOP_CLUMP_BIRTH
 CFG_FLAG(clump_snapshot_gen_off, "clump_snapshot_gen_off", "dev", false, "VOTVCOOP_CLUMP_SNAPSHOT_GEN_OFF",
     "Developer red arm (HOST) of clump_drill=mid_join, never set: a join snapshot row of a clump leaves out the clump's "
     "generation, so the joiner holds every roll pose of it, and the drill must say FAIL.")
+CFG_FLAG(probe_add_component, "probe_add_component", "dev", false, "VOTVCOOP_PROBE_ADD_COMPONENT",
+    "Probe (the HOST): does the native-function seam see a gun's AddComponent? A post hook on Actor.AddComponent logs one "
+    "`add_component_probe:` line per distinct caller function and result class, the pre hook is tried once and its install "
+    "verdict logged, and once the host's world has settled the host holds the zero-g gun and the disintegrator in turn, aimed "
+    "at a fresh box, and presses each one's own left use. `rig: VERDICT addcomp-probe` PASS when the hook fired from a frame of "
+    "each gun's own class, FAIL when a gun's component stands on the box and the hook never fired, INVALID on a bound or when "
+    "the function is not native. It MUTATES the world (a box, the host's hand).")
