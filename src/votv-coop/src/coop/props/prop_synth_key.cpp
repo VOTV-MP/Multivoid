@@ -118,8 +118,8 @@ std::wstring RandomKeyString() {
     return buf;
 }
 
-std::wstring MintFreshKeyForDuplicate(void* self) {
-    if (!self) return L"";
+bool SetKey(void* self, const std::wstring& key) {
+    if (!self) return false;
     void* cls = R::ClassOf(self);
     // ResolveSetKeyFn climbs to the nearest declaring ancestor itself: the leaf for
     // actorChipPile and prop_garbageClump, actor_save_C for trashBitsPile, Aprop_C for
@@ -128,29 +128,33 @@ std::wstring MintFreshKeyForDuplicate(void* self) {
     if (!setKeyFn) {
         UE_LOGW("synth-key: rekey -- setKey UFunction not found on '%ls' (nor any SuperStruct ancestor) -- cannot re-key duplicate",
                 R::ClassNameOf(self).c_str());
-        return L"";
+        return false;
     }
-    const std::wstring fresh = RandomKeyString();
-    const wchar_t* buf = fresh.c_str();
+    const wchar_t* buf = key.c_str();
     const R::FName keyFName = ue_wrap::fname_utils::StringToFName(buf);
     if (keyFName.ComparisonIndex == 0) {
         UE_LOGW("synth-key: rekey StringToFName('%ls') -> NAME_None; cannot re-key", buf);
-        return L"";
+        return false;
     }
     ue_wrap::ParamFrame sk(setKeyFn);
     if (!sk.SetRaw(L"Key", &keyFName, sizeof(keyFName))) {
         UE_LOGW("synth-key: rekey setKey 'Key' param not found on '%ls'",
                 R::ClassNameOf(self).c_str());
-        return L"";
+        return false;
     }
     if (!ue_wrap::Call(self, sk)) {
         UE_LOGW("synth-key: rekey setKey ProcessEvent call failed on '%ls'",
                 R::ClassNameOf(self).c_str());
-        return L"";
+        return false;
     }
-    // Confirm by re-read: return the actual live key (L"" if the write did not take).
-    const std::wstring got = ue_wrap::prop::GetInteractableKeyString(self);
-    return (got == buf) ? got : L"";
+    // Confirm by re-read: true only when the write took.
+    return ue_wrap::prop::GetInteractableKeyString(self) == key;
+}
+
+std::wstring MintFreshKeyForDuplicate(void* self) {
+    if (!self) return L"";
+    const std::wstring fresh = RandomKeyString();
+    return SetKey(self, fresh) ? fresh : L"";
 }
 
 }  // namespace coop::prop_synth_key

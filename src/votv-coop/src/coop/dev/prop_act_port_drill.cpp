@@ -238,14 +238,14 @@ bool ReadState(void* prop, uint8_t& flags, int32_t& value) {
     if (!fam || !fam->read(prop, bytes, len)) return false;
     flags = len >= 2 ? bytes[1] : len >= 1 ? bytes[0] : 0;
     value = 0;
-    if (len == 6) std::memcpy(&value, bytes + 2, sizeof(value));
+    if (len >= 6) std::memcpy(&value, bytes + 2, sizeof(value));   // the Kv's value; a longer state (the kitchen's) follows it
     return true;
 }
 
 bool SeedState(void* prop, uint8_t flags, int32_t value) {
     const PF::Family* const fam = prop ? PF::StateFamilyOf(prop) : nullptr;
     uint8_t bytes[PF::kMaxStateBytes] = {}, len = 0;
-    if (fam && fam->read(prop, bytes, len) && len == 6) {
+    if (fam && fam->read(prop, bytes, len) && len >= 6) {
         bytes[1] = flags;
         std::memcpy(bytes + 2, &value, sizeof(value));
         if (coop::prop_act_state::dev::Seed(prop, bytes, len)) return true;

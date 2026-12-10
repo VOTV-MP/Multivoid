@@ -47,6 +47,11 @@ std::wstring EnsureKeyForBroadcast(void* self, const std::wstring& currentKey,
 // only.
 std::wstring MintFreshKeyForDuplicate(void* self);
 
+// `key` written onto `self` through its setKey (resolved as MintFreshKeyForDuplicate resolves it), and confirmed by a re-read: true
+// only when the live key is `key` after it. For a caller that gave a copy a key of its own for a while and puts the old one back.
+// Game thread only.
+bool SetKey(void* self, const std::wstring& key);
+
 // The setKey UFunction that `cls` reaches: the nearest ancestor that declares it, since FindFunction matches the
 // exact owner and a subclass of actor_save (the trash pile, a building piece) takes actor_save's. Cached per
 // starting class, a null included. A caller that writes a key on a class of that lineage calls it. Game thread.

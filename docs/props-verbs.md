@@ -60,7 +60,8 @@ it), the reply's count for the drill, and the six-byte state.
   bucket's level (eaten on the host alone), a copper wire's uses, a Firetank gas tank's fuel, a disc box's list, a pumpkin
   pie's and a shrimp bowl's counts, a gamer yogurt, a librarian candle's light, a pizza's lid and slices and a vaccine's `used`.
 - **Kitchen** (`prop_act_kitchen`, family 24, state kind 13, HostRun, a wanted state): a microwave's timer and start, a mini oven's dial and
-  switch, a grill's fire put out and lit; the grill's lid and coals are the Consume family's.
+  switch, a grill's fire put out and lit; the grill's lid and coals are the Consume family's. Its state is the six bytes and
+  the seconds a running microwave has left (ten bytes), which a joiner takes as they stand and the change test leaves out.
 - **Consume** (`prop_act_consume`, family 25, AtCommit): a client's own use that feeds or hands it something and spends a count:
   a vaccine's shot, a pizza's bite, a pie's slice, a shrimp, a gamer yogurt, a disc box's take and put, a gas can's fill
   from a Firetank tank, a grill's lid and coals. The asker's copy replays the use and commits whether the count moved;

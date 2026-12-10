@@ -88,7 +88,7 @@ uint32_t RefusedTotal() {
 void OnWrite(void* prop, uint8_t /*kind*/, const uint8_t* bytes, uint8_t len, bool join) {
     if (!join) return;
     Wrote w{true, len >= 2 ? bytes[1] : (len ? bytes[0] : static_cast<uint8_t>(0)), 0};
-    if (len == 6) std::memcpy(&w.value, bytes + 2, sizeof(w.value));
+    if (len >= 6) std::memcpy(&w.value, bytes + 2, sizeof(w.value));
     g_wrote[EidOf(prop)] = w;
 }
 

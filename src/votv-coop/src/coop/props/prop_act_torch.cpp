@@ -27,7 +27,9 @@
 
 #include "prop_act_kit.h"  // co-located private header: the families' ask
 
+#include "ue_wrap/actors/prop.h"
 #include "ue_wrap/actors/prop_use.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
@@ -39,6 +41,7 @@
 
 #include <cstring>
 #include <optional>
+#include <string>
 
 namespace coop::prop_act_torch {
 namespace {
@@ -166,24 +169,53 @@ sg::Verdict PreBegin(const sg::Call& c) {
 // the torch (its destroy is the replay's). The take spawns the hand's torch from the mounted one's save data, key and
 // all, and that torch's own end on going into the hand is sent as a destroy of its key: with the host's key it ended the
 // host's mounted torch ahead of the commit. The copy is re-keyed first, so the hand's torch carries a key of its own.
+// What the replay changed on the copy before the take, kept to put back when the copy stands after it (the take bailed, or could
+// not run): the copy's own key, the holder and what its `torch` held. A copy the take ended needs none of it, and the commit of 1
+// is the host's.
+ue_wrap::CachedObjRef g_rekeyed, g_rekeyedHolder;
+std::wstring g_keyBefore;
+void* g_slotBefore = nullptr;
+
+// The copy stands with the host's key and the holder with its own `torch` again, so a destroy of the host's torch by key finds the
+// copy (a copy left with the key of its own is a ghost no destroy reaches).
+void PutBack() {
+    void* const torch = g_rekeyed.Get();
+    void* const holder = g_rekeyedHolder.Get();
+    if (torch && !g_keyBefore.empty() && !coop::prop_synth_key::SetKey(torch, g_keyBefore))
+        UE_LOGW("prop_act: a client's copy of a mounted torch could not be given its key back");
+    void** const slot = holder ? Field<void*>(holder, L"torch") : nullptr;
+    if (slot && *slot == torch) *slot = g_slotBefore;
+    g_rekeyed.Set(nullptr);
+    g_rekeyedHolder.Set(nullptr);
+}
+
 bool RunTake(void* torch, void* local, const PF::Verb&) {
     void* const holder = HolderOf(torch, false);
     void** const slot = Field<void*>(holder, L"torch");
     if (!holder || !slot || !local) return false;
+    g_keyBefore = ue_wrap::prop::GetInteractableKeyString(torch);
     if (coop::prop_synth_key::MintFreshKeyForDuplicate(torch).empty()) {
         UE_LOGW("prop_act: a client's copy of a mounted torch could not be re-keyed -- its take is not run");
         return false;
     }
+    g_slotBefore = *slot;
+    g_rekeyed.Set(torch);
+    g_rekeyedHolder.Set(holder);
     *slot = torch;
     g_replaying = holder;
     const bool ran = ue_wrap::prop_use::CallActionOptionIndex(holder, local, nullptr, {}, kTake, nullptr);
     g_replaying = nullptr;
     UE_LOGI("prop_act: CLIENT took the torch from a torch holder (ran=%d)", ran ? 1 : 0);
+    if (!ran) PutBack();   // no commit word follows a take that did not run
     return ran;
 }
 
-// The take left the torch standing: nothing was taken.
-uint8_t TakeCommit(void*, const PF::Verb&) { return 0; }
+// The take left the torch standing: nothing was taken, and the copy is put back as it was. (A take that ended the copy commits 1
+// without this word; the host then ends its own mounted torch.)
+uint8_t TakeCommit(void*, const PF::Verb&) {
+    PutBack();
+    return 0;
+}
 
 // ---- the host's half ----
 
@@ -220,6 +252,8 @@ void OnPeerGone(uint8_t slot) {
 void OnDisconnect() {
     for (N::IntentBucket& b : g_budget) b.Reset();
     g_replaying = nullptr;
+    g_rekeyed.Set(nullptr);
+    g_rekeyedHolder.Set(nullptr);
 }
 
 // ---- the registry's entry ----
