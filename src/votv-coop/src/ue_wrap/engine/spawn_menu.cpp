@@ -93,8 +93,7 @@ void ArmCloseWatch() {
     static bool sArmed = false;
     if (sArmed) return;
     sArmed = true;
-    if (!ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange, "spawn_menu"))
-        UE_LOGE("spawn_menu: the world-change list is full -- a menu left open across a world change stays owed a close");
+    ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
     if (!sg::WatchName(kRowQRelease, kTagQRelease, nullptr, &OnQRelease))
         UE_LOGE("spawn_menu: the watch on %ls::%ls was refused -- the menu stays owed a close until Q is pressed",
                 kRowQRelease.Class(), kRowQRelease.Name());

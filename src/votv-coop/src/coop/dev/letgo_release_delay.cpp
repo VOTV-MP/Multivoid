@@ -51,8 +51,7 @@ void Release(int senderSlot, const coop::net::PropReleasePayload& payload, void*
     static bool s_listening = false;
     if (!s_listening) {
         s_listening = true;
-        if (!ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange, "letgo_release_delay"))
-            UE_LOGE("[LETGO-DELAY] the world-change list is full -- held releases are dropped at the session's end only");
+        ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
     }
     if (g_held.size() >= kMaxHeld) {
         const Held& oldest = g_held.front();

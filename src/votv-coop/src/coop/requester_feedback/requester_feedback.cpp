@@ -84,6 +84,7 @@ Counts g_counts;
 bool   g_saidSoundMissing = false;
 bool   g_saidSoundRefused = false;
 bool   g_saidHostScope = false;
+uint32_t g_lastHintSeq = 0;   // the request number of the last hint this machine showed from the host: HintShownFor
 
 // Never set in a shipped run: a Scope does nothing, so the host shows its own feedback again (the red arm).
 bool Off() {
@@ -303,6 +304,8 @@ uint8_t CurrentSlot() { return g_open ? g_slot : 0xFF; }
 
 uint32_t CurrentSeq() { return g_open ? g_seq : 0; }
 
+bool HintShownFor(uint32_t seq) { return seq != 0 && g_lastHintSeq == seq; }
+
 void ForwardInBody(void* bodyFn, uint8_t slot, uint32_t seq) {
     g_bodyFn = slot == 0xFF ? nullptr : bodyFn;
     g_bodySlot = slot;
@@ -339,6 +342,7 @@ void OnFeedback(const RequesterFeedbackPayload& p) {
             UE_LOGW("[REQUESTER-FEEDBACK] the host's hint (#%u) did not run here", p.seq);
             return;
         }
+        g_lastHintSeq = p.seq;
         if (++g_counts.hintsShown <= kLinesPerKind)
             UE_LOGI("[REQUESTER-FEEDBACK] showed hint \"%ls\" type=%u (#%u)", text.c_str(),
                     static_cast<unsigned>(p.hintType), p.seq);
@@ -424,6 +428,7 @@ void OnDisconnect() {
     g_saidSoundMissing = false;
     g_saidSoundRefused = false;
     g_saidHostScope = false;
+    g_lastHintSeq = 0;
     g_open = false;
     g_slot = 0;
     g_seq = 0;

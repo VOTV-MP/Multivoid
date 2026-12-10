@@ -51,6 +51,8 @@ BoolField g_closed{L"isClosed"};
 BoolField g_lookingHandle{L"lookingAt_handle"};
 BoolField g_lookingValve{L"lookingAt_valve"};
 BoolField g_doorOpened{L"opened"};
+BoolField g_pouring{L"pouring"};
+BoolField g_nozzleInCan{L"isNozzleInGasCan"};
 
 R::InstanceOffset g_windup{L"windup"};
 R::InstanceOffset g_gas{L"gasAmount"};
@@ -60,6 +62,7 @@ R::InstanceOffset g_door{L"swingerDoor"};
 R::InstanceOffset g_firebox{L"firebox"};
 R::InstanceOffset g_burning{L"burning"};
 R::InstanceOffset g_handle{L"handle"};
+R::InstanceOffset g_gasTrigger{L"trigger"};
 
 bool ReadBoolOn(void* obj, void* cls, BoolField& f, bool& out) {
     if (!obj || !cls) return false;
@@ -122,8 +125,36 @@ bool ReadClosed(void* c, bool& v) { return ReadFlag(c, g_closed, v); }
 bool ReadLookingAtHandle(void* c, bool& v) { return ReadFlag(c, g_lookingHandle, v); }
 bool ReadLookingAtValve(void* c, bool& v) { return ReadFlag(c, g_lookingValve, v); }
 bool WriteLookingAtHandle(void* c, bool v) { return WriteFlag(c, g_lookingHandle, v); }
+bool WriteLookingAtValve(void* c, bool v) { return WriteFlag(c, g_lookingValve, v); }
+bool ReadNozzleInGasCan(void* c, bool& v) { return ReadFlag(c, g_nozzleInCan, v); }
+bool WriteNozzleInGasCan(void* c, bool v) { return WriteFlag(c, g_nozzleInCan, v); }
 bool ReadWindup(void* c, float& v) { return ReadFloat(c, g_windup, v); }
 bool ReadGasAmount(void* c, float& v) { return ReadFloat(c, g_gas, v); }
+bool ReadPouring(void* c, bool& v) { return ReadFlag(c, g_pouring, v); }
+bool WritePouring(void* c, bool v) { return WriteFlag(c, g_pouring, v); }
+bool WriteGasAmount(void* c, float v) {
+    if (!IsCremator(c)) return false;
+    const int32_t o = g_gas.Of(c);
+    if (o < 0) return false;
+    std::memcpy(static_cast<char*>(c) + o, &v, sizeof(v));
+    return true;
+}
+bool CallUpdPour(void* c) {
+    if (!IsCremator(c)) return false;
+    void* fn = R::FindDispatchFunctionCached(R::ClassOf(c), L"updPour");
+    if (!fn) return false;
+    ParamFrame f(fn);
+    return f.valid() && Call(c, f);
+}
+
+int32_t ReadActorCount(void* c) {
+    if (!IsCremator(c)) return -1;
+    const int32_t off = g_actors.Of(c);
+    if (off < 0) return -1;
+    int32_t n = 0;
+    std::memcpy(&n, static_cast<const char*>(c) + off + sizeof(void*), sizeof(n));
+    return n;
+}
 
 Machine ReadMachine(void* c) {
     Machine m;
@@ -146,6 +177,11 @@ void* Door(void* c) { return ReadObject(c, g_door); }
 void* Firebox(void* c) { return ReadObject(c, g_firebox); }
 void* BurnVolume(void* c) { return ReadObject(c, g_burning); }
 void* Handle(void* c) { return ReadObject(c, g_handle); }
+
+bool GasTriggerLocation(void* c, FVector& at) {
+    void* trigger = ReadObject(c, g_gasTrigger);
+    return trigger && engine::TryGetComponentLocation(trigger, at);
+}
 
 bool HandleLocation(void* c, FVector& at) {
     void* handle = Handle(c);

@@ -24,4 +24,10 @@ bool IsActorClass(void* cls);
 // level load can be missing for a few batches after the world appears, as for world_singleton::Find.
 int32_t Find(const wchar_t* className, void** out, int32_t cap);
 
+// The same instances with no cap: `fn` is called with each takeable instance of exactly the loaded class named `className`, in no
+// particular order; returns the count visited. Zero while the class is not loaded. Game thread; `fn` must not create or destroy
+// objects.
+using VisitFn = void (*)(void* ctx, void* obj);
+int32_t ForEach(const wchar_t* className, VisitFn fn, void* ctx);
+
 }  // namespace ue_wrap::world_instances

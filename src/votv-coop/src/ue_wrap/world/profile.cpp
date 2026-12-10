@@ -8,6 +8,8 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/world/world_singleton.h"
 
+#include <cwchar>
+
 namespace ue_wrap::profile {
 namespace {
 
@@ -120,6 +122,57 @@ bool AddStat(std::wstring_view name, int32_t n) {
     int32_t* v = stat ? StatOf(Profile(), *stat) : nullptr;
     if (!v) return false;
     *v += n;
+    return true;
+}
+
+// The byte holding save_main.settings.autoGetup and its bit mask. The member's name carries a recook GUID, so it is found by
+// its prefix among the struct's own fields and then asked for by its whole name.
+static bool AutoGetupBit(uint8_t*& byte, uint8_t& mask) {
+    static int32_t s_off = -1;
+    static uint8_t s_mask = 0;
+    static bool s_missing = false;
+    void* p = Profile();
+    if (!p || s_missing) return false;
+    if (s_off < 0) {
+        void* cls = R::ClassOf(p);
+        const int32_t settingsOff = R::FindPropertyOffset(cls, L"settings");
+        void* settings = settingsOff >= 0 ? R::PropertyInnerStruct(cls, L"settings") : nullptr;
+        int32_t inner = -1;
+        uint8_t m = 0;
+        if (settings) {
+            for (const R::StructFieldInfo& f : R::EnumerateStructFields(settings))
+                if (::_wcsnicmp(f.name.c_str(), L"autoGetup_", 10) == 0) {
+                    if (!R::FindBoolProperty(settings, f.name.c_str(), inner, m)) inner = -1;
+                    break;
+                }
+        }
+        if (inner < 0) {
+            s_missing = true;
+            UE_LOGW("profile: save_main_C has no settings.autoGetup (settings@%d) -- the auto get-up setting is out of reach",
+                    settingsOff);
+            return false;
+        }
+        s_off = settingsOff + inner;
+        s_mask = m;
+    }
+    byte = static_cast<uint8_t*>(p) + s_off;
+    mask = s_mask;
+    return true;
+}
+
+bool ReadSettingsAutoGetup(bool& on) {
+    uint8_t* b = nullptr;
+    uint8_t mask = 0;
+    if (!AutoGetupBit(b, mask)) return false;
+    on = (*b & mask) != 0;
+    return true;
+}
+
+bool SetSettingsAutoGetup(bool on) {
+    uint8_t* b = nullptr;
+    uint8_t mask = 0;
+    if (!AutoGetupBit(b, mask)) return false;
+    if (on) *b |= mask; else *b &= static_cast<uint8_t>(~mask);
     return true;
 }
 

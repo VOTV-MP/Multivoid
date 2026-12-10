@@ -228,13 +228,8 @@ void Install() {
     if (!g_listening) {
         g_raw.reserve(kCap);
         g_ready.reserve(kCap);
-        g_listening = OI::AddListener(OI::Listener{nullptr, &OnCreated, nullptr});
-        if (!g_listening) {
-            static bool said = false;
-            if (!said) UE_LOGE("ambient_births: the object index's listener list is full -- no ambient actor is announced");
-            said = true;
-            return;
-        }
+        OI::AddListener(OI::Listener{nullptr, &OnCreated, nullptr});
+        g_listening = true;
     }
     g_raw.clear();
     g_ready.clear();

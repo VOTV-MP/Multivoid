@@ -4,6 +4,7 @@
 #include "coop/props/container_act_host_internal.h"
 
 #include "coop/element/registry.h"
+#include "coop/items/item_contents.h"
 #include "coop/net/blob_chunks.h"
 #include "coop/net/intent_queue.h"
 #include "coop/net/net_clock.h"
@@ -660,8 +661,13 @@ void OnCommitChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot) {
     // Done: an escrow's record is the client's now. A reservation inserts the record the client's container stored. The
     // container is then free of the hold, so the overlap puts that waited on it are judged again.
     const uint32_t freed = closed->eid;
-    if (closed->kind == cas::HoldKind::Reservation) PlaceTimelyDone(std::move(*closed), c);
-    else ArmAfterTake(*closed);
+    if (closed->kind == cas::HoldKind::Reservation) {
+        PlaceTimelyDone(std::move(*closed), c);
+    } else {
+        // The escrowed record is the host's own and is now the taker's: a counted item in it starts the taker's count.
+        coop::item_contents::SeedFromContainerTake(closed->slot, closed->record);
+        ArmAfterTake(*closed);
+    }
     Freed(freed);
 }
 

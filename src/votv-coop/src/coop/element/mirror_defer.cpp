@@ -11,6 +11,7 @@
 #include "ue_wrap/core/reflection.h"      // InternalIndexOf + IsLiveByIndex
 
 #include <cstdint>
+#include <string>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -34,9 +35,6 @@ struct HiddenRec {
     const char* fallbackWhy; bool hold;
 };
 
-// The most primitives a PhysicsOnly hide takes; an actor with more falls back to Off.
-constexpr int kMaxHiddenComps = 16;
-
 // eid -> hidden record. This IS the authoritative hidden set: a mirror is hidden ONLY via
 // OnMirrorSpawned, which records here, so walking this map at quiescence reveals everything we
 // hid and nothing can be left stuck hidden -- by construction, not by a sweep that looks for
@@ -53,16 +51,15 @@ LiftHold g_liftHold = nullptr;
 bool g_liftWaiting = false;
 bool g_quiescenceWaiting = false;
 
-// The reveal listeners: a plain fixed array, game thread only.
-constexpr int kMaxRevealListeners = 2;
-void (*g_revealListeners[kMaxRevealListeners])(uint32_t) = {};
-int g_revealListenerCount = 0;
-bool g_revealFullSaid = false;
+// The reveal listeners, game thread only.
+// Unbounded, as the object index keeps its listeners (Source's entity list, entitylist.h:82): a fixed table refuses its
+// next consumer at boot.
+std::vector<void (*)(uint32_t)> g_revealListeners;
 
 // Tells every listener, once per eid, that the eids were revealed. Called after the caller's erase or clear.
 void NotifyRevealed(const std::vector<uint32_t>& eids) {
     for (const uint32_t eid : eids)
-        for (int i = 0; i < g_revealListenerCount; ++i) g_revealListeners[i](eid);
+        for (size_t i = 0; i < g_revealListeners.size(); ++i) g_revealListeners[i](eid);
 }
 
 // Reveal one record: Show + restore what the hide changed of collision (Off: the actor flag back on;
@@ -85,21 +82,35 @@ void RevealRec(const HiddenRec& r) {
 }
 
 // PhysicsOnly for all of an actor's own primitives, or nothing: every primitive is read first, and the hide
-// changes none unless all read, the root has the physics facet and they fit the bound. A component with the
+// changes none unless all read, the root has the physics facet and the walk was whole. A component with the
 // physics bit (2, 3) becomes 2, a query-only one (1) becomes 0, one with none stays. `why` names the refusal
 // (null on success); a write that fails is undone.
-bool HidePhysicsOnly(void* actor, std::vector<CompRec>& changed, int& primitives, const char*& why) {
-    void* comps[kMaxHiddenComps];
-    const int n = ue_wrap::engine::OwnPrimitiveComponents(actor, comps, kMaxHiddenComps);
+// The refusal for a root with no physics facet; the fallback line tells a root that does not simulate (expected)
+// from one that does (a defect) by comparing against this one string.
+constexpr const char kWhyNoPhysicsFacet[] = "the root has no physics facet";
+
+// `walk` says which bound a refused walk reached (WalkBound::None for any other refusal).
+bool HidePhysicsOnly(void* actor, std::vector<CompRec>& changed, int& primitives, const char*& why,
+                     ue_wrap::engine::OwnWalkStop& walk) {
+    std::vector<void*> comps;
+    const int n = ue_wrap::engine::OwnPrimitiveComponents(actor, comps, walk);
     primitives = n > 0 ? n : 0;
-    if (n < 0) { why = "more primitives than the cap, or the walk's bound"; return false; }
+    if (n < 0) {
+        switch (walk.bound) {
+        case ue_wrap::engine::WalkBound::ComponentsVisited:      why = "the walk's bound of components visited"; break;
+        case ue_wrap::engine::WalkBound::ChildrenPerComponent:   why = "the walk's bound of children per component"; break;
+        case ue_wrap::engine::WalkBound::PendingStack:           why = "the walk's bound of pending components"; break;
+        case ue_wrap::engine::WalkBound::None:                   why = "the walk refused without naming a bound"; break;
+        }
+        return false;
+    }
     if (n == 0) { why = "the root is not a primitive"; return false; }
-    int prev[kMaxHiddenComps];
+    std::vector<int> prev(static_cast<size_t>(n));
     for (int i = 0; i < n; ++i) {
         prev[i] = ue_wrap::engine::GetComponentCollisionEnabled(comps[i]);
         if (prev[i] < 0) { why = "a primitive's collision did not read"; return false; }
     }
-    if ((prev[0] & 2) == 0) { why = "the root has no physics facet"; return false; }
+    if ((prev[0] & 2) == 0) { why = kWhyNoPhysicsFacet; return false; }
     for (int i = 0; i < n; ++i) {
         const int target = (prev[i] & 2) ? 2 : 0;
         if (target == prev[i]) continue;
@@ -123,16 +134,9 @@ bool HidePhysicsOnly(void* actor, std::vector<CompRec>& changed, int& primitives
 bool OnReveal(void (*fn)(uint32_t eid)) {
     UE_ASSERT_GAME_THREAD("mirror_defer::OnReveal");
     if (!fn) return false;
-    for (int i = 0; i < g_revealListenerCount; ++i)
+    for (size_t i = 0; i < g_revealListeners.size(); ++i)
         if (g_revealListeners[i] == fn) return true;
-    if (g_revealListenerCount >= kMaxRevealListeners) {
-        if (!g_revealFullSaid) {
-            g_revealFullSaid = true;
-            UE_LOGW("mirror_defer: the reveal listener list is full (%d) -- a listener was refused", kMaxRevealListeners);
-        }
-        return false;
-    }
-    g_revealListeners[g_revealListenerCount++] = fn;
+    g_revealListeners.push_back(fn);
     return true;
 }
 
@@ -184,9 +188,22 @@ void OnMirrorSpawned(uint32_t eid, void* actor, HideCollision collision, bool ho
     std::vector<CompRec> comps;
     int primitives = 0;
     const char* fallbackWhy = nullptr;
-    if (collision == HideCollision::PhysicsOnly && !HidePhysicsOnly(actor, comps, primitives, fallbackWhy)) {
+    ue_wrap::engine::OwnWalkStop walk;
+    if (collision == HideCollision::PhysicsOnly && !HidePhysicsOnly(actor, comps, primitives, fallbackWhy, walk)) {
         // The actor-level Off, today's hide: nothing of PhysicsOnly was applied, and the reveal restores the flag.
-        UE_LOGW("mirror_defer: eid=%u fell back to Off: %s (%d primitives walked)", eid, fallbackWhy, primitives);
+        const std::wstring cls = R::ClassNameOf(actor);
+        if (walk.bound != ue_wrap::engine::WalkBound::None) {
+            UE_LOGW("mirror_defer: eid=%u (%ls) fell back to Off: %s (bound %d); the walk visited %d components, "
+                    "%d primitives found, the largest child count %d",
+                    eid, cls.c_str(), fallbackWhy, walk.limit, walk.visited, walk.primitives, walk.largestChildren);
+        } else if (fallbackWhy == kWhyNoPhysicsFacet && !ue_wrap::engine::IsActorRootSimulatingPhysics(actor)) {
+            // A root that does not simulate has no floor to keep: the hide without collision is what it is meant to get.
+            UE_LOGI("mirror_defer: eid=%u (%ls) has no simulated root: hidden without collision until revealed",
+                    eid, cls.c_str());
+        } else {
+            UE_LOGW("mirror_defer: eid=%u (%ls) fell back to Off: %s (%d primitives walked)", eid, cls.c_str(), fallbackWhy,
+                    primitives);
+        }
         collision = HideCollision::Off;
     }
     if (collision == HideCollision::Off) ue_wrap::engine::SetActorEnableCollision(actor, false);

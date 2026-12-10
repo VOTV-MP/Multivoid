@@ -29,6 +29,11 @@ FVector GetCameraLocation();
 
 FRotator GetCameraRotation();
 
+// The camera manager ACTOR's own world location and rotation, not its POV cache: what a Blueprint's
+// GetPlayerCameraManager->K2_GetActorLocation / GetActorForwardVector reads (the whiteboard's lineTrace). False when no
+// camera manager is found or a read did not run; both are then zero. Game thread.
+bool TryGetCameraActorPose(FVector& loc, FRotator& rot);
+
 // What MakePawnInert did: Made (the pawn was written), NotAPawn (null or a non-pawn actor; nothing written),
 // Unresolved (the Pawn class could not be looked up, so no actor could be judged; nothing written).
 enum class PawnInertResult { Made, NotAPawn, Unresolved };

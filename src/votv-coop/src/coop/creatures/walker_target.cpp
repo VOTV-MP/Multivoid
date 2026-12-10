@@ -56,9 +56,6 @@ constexpr int            kSites = 2;
 
 // The host holds up to five walkers.
 constexpr size_t kMaxWalkers = 8;
-// Six: the target-changed list holds the module's own log line, the served record, the walker state sender and the walker drill's
-// loss reading, and the graph list its consumers, with room left for one more of either.
-constexpr size_t kMaxSubs = 6;
 
 // The host holds up to five walkers and the tick drains every frame, so a full queue is a defect: said once, and the walker
 // is not claimed (no retry: a retry is a crutch, the sweep at the class resolve covers only what the class missed).
@@ -98,8 +95,9 @@ struct Walker {
 Walker            g_walkers[kMaxWalkers];
 size_t            g_walkerCount = 0;
 bool              g_fullSaid = false;
-TargetChangedFn   g_subs[kMaxSubs];
-size_t            g_subCount = 0;
+// Unbounded, as the object index keeps its listeners (Source's entity list, entitylist.h:82): a fixed table refuses its
+// next consumer at boot.
+std::vector<TargetChangedFn> g_subs;
 
 // The hook: installed once for the process, armed while a walker is held and its graph is pinned. `g_ubergraph` is what the
 // hook's one pointer compare reads; `g_ends` are the offsets the two pinned calls end at.
@@ -111,12 +109,13 @@ bool               g_armed = false;
 bool               g_endSubscribed = false;
 
 // What the graph subscribers were last told: the pinned graph while a walker is held, else null.
-GraphFn g_graphSubs[kMaxSubs];
-size_t  g_graphSubCount = 0;
+// Unbounded, as the object index keeps its listeners (Source's entity list, entitylist.h:82): a fixed table refuses its
+// next consumer at boot.
+std::vector<GraphFn> g_graphSubs;
 void*   g_graphNotified = nullptr;
 
 void Notify(void* walker, uint8_t slot) {
-    for (size_t i = 0; i < g_subCount; ++i) g_subs[i](walker, slot);
+    for (size_t i = 0; i < g_subs.size(); ++i) g_subs[i](walker, slot);
 }
 
 // The module's own subscriber: every change in the log, the drill's marker (slot -1 is none).
@@ -160,7 +159,7 @@ void Rearm() {
     void* const held = want ? graph : nullptr;
     if (held != g_graphNotified) {
         g_graphNotified = held;
-        for (size_t i = 0; i < g_graphSubCount; ++i) g_graphSubs[i](held);
+        for (size_t i = 0; i < g_graphSubs.size(); ++i) g_graphSubs[i](held);
     }
     if (!g_hookInstalled || want == g_armed) return;
     if (UH::SetArmed(g_cameraFn, &OnCameraManagerPost, want)) g_armed = want;
@@ -392,20 +391,20 @@ uint8_t TargetOf(void* walker) {
 }
 
 bool SubscribeTargetChanged(TargetChangedFn fn) {
+    UE_ASSERT_GAME_THREAD("walker_target::SubscribeTargetChanged");
     if (!fn) return false;
-    for (size_t i = 0; i < g_subCount; ++i)
+    for (size_t i = 0; i < g_subs.size(); ++i)
         if (g_subs[i] == fn) return false;
-    if (g_subCount >= kMaxSubs) return false;
-    g_subs[g_subCount++] = fn;
+    g_subs.push_back(fn);
     return true;
 }
 
 bool SubscribeGraph(GraphFn fn) {
+    UE_ASSERT_GAME_THREAD("walker_target::SubscribeGraph");
     if (!fn) return false;
-    for (size_t i = 0; i < g_graphSubCount; ++i)
+    for (size_t i = 0; i < g_graphSubs.size(); ++i)
         if (g_graphSubs[i] == fn) return false;
-    if (g_graphSubCount >= kMaxSubs) return false;
-    g_graphSubs[g_graphSubCount++] = fn;
+    g_graphSubs.push_back(fn);
     // A subscriber that arrives while a walker is held is told at once.
     if (g_graphNotified) fn(g_graphNotified);
     return true;

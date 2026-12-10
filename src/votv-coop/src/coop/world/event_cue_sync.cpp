@@ -27,6 +27,7 @@
 #include "coop/world/wanderer_sync.h"
 #include "coop/world/fridge_knock_sync.h"
 #include "coop/world/skele_chair_sync.h"
+#include "coop/props/craft_sync.h"
 #include "coop/world/world_sound_sync.h"
 
 #include "ue_wrap/core/asset_load.h"
@@ -116,7 +117,6 @@ struct Born { void* psc; int32_t index; };
 std::vector<Born> g_born;                 // game thread: filled by the listener, emptied by DrainBorn
 void* g_pscClass = nullptr;
 bool g_listening = false;
-bool g_listenRefused = false;
 R::FName g_cueNames[kCueCount] = {};      // a born cue's template name, resolved once
 bool g_cueNamesResolved = false;
 
@@ -198,15 +198,11 @@ void OnBornCreated(void*, void* obj, void* cls, int32_t index) {
 }
 
 void EnsureBornListener() {
-    if (g_listening || g_listenRefused) return;
+    if (g_listening) return;
     if (!g_pscClass) g_pscClass = ue_wrap::object_index::ClassByName(L"ParticleSystemComponent");
     if (!g_pscClass) return;
-    g_listening = ue_wrap::object_index::AddListener(
-        ue_wrap::object_index::Listener{ nullptr, &OnBornCreated, nullptr });
-    if (!g_listening) {
-        g_listenRefused = true;
-        UE_LOGE("event_cue: the object index has no free listener slot -- born cues are not sent");
-    }
+    ue_wrap::object_index::AddListener(ue_wrap::object_index::Listener{ nullptr, &OnBornCreated, nullptr });
+    g_listening = true;
 }
 
 // HOST, each pump tick: the components born since the last one, each a born cue's emitter or not. With no
@@ -303,6 +299,7 @@ void OnReliable(const coop::net::EventCuePayload& payload) {
     if (coop::skele_chair_sync::OnCue(payload)) return;  // the skeleton in the centre chair
     if (coop::woodchipper_chip_sync::OnCue(payload)) return;  // a woodchipper's chipping
     if (coop::photo_flash_sync::OnCue(payload)) return;  // a camera's shutter and flash
+    if (coop::craft_sync::OnCue(payload)) return;  // a workbench's craft sound
     if (payload.cueId >= static_cast<uint32_t>(kCueCount)) {
         UE_LOGW("event_cue: OnReliable unknown cueId=%u (have %d cues) -- dropping (newer host?)",
                 payload.cueId, kCueCount);

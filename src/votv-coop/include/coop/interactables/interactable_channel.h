@@ -16,6 +16,7 @@
 #include "coop/element/object_scan_hub.h"      // the shared sliced scan pass
 #include "coop/element/portable_identity.h"  // the cross-peer name, when one exists
 #include "coop/session/net_pump.h"             // IsInAnnouncedWorld: a client's own load is not sent
+#include "coop/world/sound_relay.h"            // a replayed apply's 2D sounds, played at the device
 #include "ue_wrap/engine/world_identity.h"     // the world generation the index is stamped with
 #include "ue_wrap/engine/engine.h"            // TryGetActorLocation, for the probe
 
@@ -548,9 +549,21 @@ private:
                 return;
             }
         }
+        // The apply runs the game's own function, whose 2D sounds the presser alone hears in single player: played here
+        // they would be heard at full volume wherever this player stands. They are cancelled and played at the device.
+        bool ok = false;
+        int cancelled = 0, placed = 0;
         echo_.store(true, std::memory_order_release);
-        const bool ok = a_.ApplyState(actor, want);
+        {
+            coop::sound_relay::ScopedSuppress2D quiet;
+            ok = a_.ApplyState(actor, want);
+            cancelled = quiet.Cancelled();
+            if (cancelled > 0) placed = quiet.PlaceAt(actor);
+        }
         echo_.store(false, std::memory_order_release);
+        if (cancelled > 0)
+            UE_LOGI("%s: applied key='%ls' -- %d 2D sound(s) cancelled, %d played at the device", a_.name, key.c_str(),
+                    cancelled, placed);
         // The baseline is what the device reads now: one that refused the state (a locked lid) is no
         // delta for the poll to send back over the author's change.
         bool now = want;

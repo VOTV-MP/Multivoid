@@ -24,10 +24,11 @@ constexpr const char* kDead =
 // Whether the game lets a unit move from a bag of `fromUnits` to one of `toUnits` with cap `toMax`.
 bool Moves(int32_t fromUnits, int32_t toUnits, int32_t toMax) { return fromUnits > 0 && toUnits < toMax; }
 
-// Whether the slot's held bag, by its ledger, can give a unit (direction 0) or has room for one (1); `max` is the bags' cap.
+// Whether the slot's held bag, by the host's count, can give a unit (direction 0) or has room for one (1); `max` is the bags' cap.
 bool HeldMoves(uint8_t slot, int32_t dir, int32_t max) {
-    const int32_t units = coop::bucket_hold::BagUnits(slot);
-    return dir == 0 ? units > 0 : units < max;
+    float units = 0.f;
+    if (!coop::item_contents::PeekHeldOrDefault(slot, L"prop_cementBag_C", units)) return false;   // no count to move a unit by
+    return dir == 0 ? units > 0.f : units < static_cast<float>(max);
 }
 
 // ---- the client's half ----
@@ -60,13 +61,14 @@ std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRe
     std::wstring cls;
     if (!HandHolds(session, slot, L"prop_cementBag_C", cls)) return Tally::FitFamilyHand;
     if (dir == 0 ? wu >= wm : wu <= 0) return Tally::FitFamilyRule;
-    if (!HeldMoves(slot, dir, wm)) return Tally::FitFamilyHand;   // the held bag's ledger cannot give, or has no room
-    if (!BudgetOf(N::PropActFamily::BagTransfer, slot).Take(kTransferBudget, N::NowMs())) return Tally::FitFamilyBudget;
+    if (const std::optional<Tally> wait = HeldKeyWait(slot)) return wait;
+    if (!HeldMoves(slot, dir, wm)) return Tally::FitFamilyHand;   // the held bag's count cannot give, or has no room
+    if (!coop::prop_act_judge::TakeBudget(static_cast<uint8_t>(N::PropActFamily::BagTransfer), slot)) return Tally::FitFamilyBudget;
     g_judged[slot] = Judged{true, req.family, dir, cls};
     return std::nullopt;
 }
 
-// A transfer's commit of 1: the world bag's units read again on the host's copy, the held bag's ledger moved (the client's replay
+// A transfer's commit of 1: the world bag's units read again on the host's copy, the held bag's count moved (the client's replay
 // moved the bag), then a unit more or less.
 std::optional<Tally> Apply(uint8_t slot, void* world) {
     if (!InRoster(slot) || !g_judged[slot].valid || g_judged[slot].family != static_cast<uint8_t>(N::PropActFamily::BagTransfer))
@@ -76,7 +78,9 @@ std::optional<Tally> Apply(uint8_t slot, void* world) {
     int32_t wu = 0, wm = 0;
     if (!B::ReadBag(world, wu, wm)) return FailedApply(slot, world, "transfer", Tally::FitFamilyUnread);
     if (!HeldMoves(slot, dir, wm)) return FailedApply(slot, world, "transfer", Tally::FitFamilyHand);
-    coop::bucket_hold::SetBagUnits(slot, coop::bucket_hold::BagUnits(slot) + (dir == 0 ? -1 : 1));
+    float held = 0.f;
+    coop::item_contents::PeekHeld(slot, held);   // HeldMoves made the count
+    coop::item_contents::SetHeld(slot, held + (dir == 0 ? -1.f : 1.f));
     if (dir == 0 ? wu >= wm : wu <= 0) return FailedApply(slot, world, "transfer", Tally::FitFamilyRule);
     B::WriteBagUnits(world, dir == 0 ? wu + 1 : wu - 1);
     coop::bucket_sync::Note(coop::bucket_sync::Count::FamilyApplies);
@@ -91,7 +95,7 @@ std::optional<Tally> Apply(uint8_t slot, void* world) {
 const PF::WatchDef kTransferWatch[] = {{kRowBagRmb, kTagBagRmb, &PreBagRmb, "bag transfer from a world bag", kDead}};
 const PF::Family kTransfer = {
     static_cast<uint8_t>(N::PropActFamily::BagTransfer), "bag transfer", EL::ElementType::Prop, PF::Apply::AtCommit, kTransferWatch, 1,
-    &RunTransfer, &SpentCommit, &Judge, nullptr, &Apply, &NoteAborted, nullptr, nullptr, nullptr};
+    &RunTransfer, &SpentCommit, &Judge, nullptr, &Apply, &NoteAborted, nullptr, nullptr, nullptr, kTransferBudget};
 const PF::Registrar kRegisterTransfer(kTransfer);
 
 }  // namespace

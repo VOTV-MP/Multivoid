@@ -65,8 +65,8 @@ bool HandleCrematorEvent(net::Session& session,
             coop::cremator_intent::CountDropped(coop::cremator_intent::Drop::Key);
             break;
         }
-        // The action is the state the press wants: only 0 and 1 are meaningful.
-        if (p.action != 0 && p.action != 1) {
+        // The action is the state the press wants: 0 and 1 the lever's off and on, 2 and 3 the fuel valve open and shut.
+        if (p.action > 3) {
             coop::cremator_intent::CountDropped(coop::cremator_intent::Drop::Wanted);
             break;
         }
@@ -88,13 +88,13 @@ bool HandleCrematorEvent(net::Session& session,
         }
         net::CrematorHitPayload p{};
         std::memcpy(&p, msg.payload, sizeof(p));
-        // The trust boundary: two verbs, and the key is bounded by the wire. The host never sends an empty key
-        // (cremator_hit::Deliver refuses it), so one that arrives empty is not the host's.
+        // The trust boundary: two verbs, and the key is bounded by the wire. The host sends an empty key for an ignite alone (a
+        // fire's; cremator_hit::Deliver refuses it for a damage), so a damage that arrives with none is not the host's.
         if (p.verb != net::kCrematorHitVerbDamage && p.verb != net::kCrematorHitVerbIgnite) {
             UE_LOGW("event_feed: CrematorHit verb=%u out of range -- dropping", static_cast<unsigned>(p.verb));
             break;
         }
-        if (p.key.len == 0 || p.key.len > sizeof(p.key.data)) {
+        if ((p.key.len == 0 && p.verb != net::kCrematorHitVerbIgnite) || p.key.len > sizeof(p.key.data)) {
             UE_LOGW("event_feed: CrematorHit key length %u out of range -- dropping", static_cast<unsigned>(p.key.len));
             break;
         }

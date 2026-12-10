@@ -63,8 +63,6 @@ using ue_wrap::FVector;
 constexpr int   kToolboxHoldS = 30;    // the toolbox fixes while the key is held, for the ATV's own fix time
 constexpr int   kSlotS = 15;           // the upgrades screen's module slot exists within this of the verb
 constexpr int   kAnswerS = 6;          // the game answers a fire press within this, or it did not
-constexpr float kCanFuel = 100.f;      // a gas can's hold record loads empty without it
-constexpr const wchar_t* kCanClass = L"prop_gascan_C";
 constexpr const wchar_t* kToolboxClass = L"prop_toolbox_C";
 constexpr const wchar_t* kModuleRow = L"atvup_lights";
 constexpr const wchar_t* kModuleClass = L"prop_atvUpgrade_bigLights_C";
@@ -109,9 +107,9 @@ bool HandEmpty() {
 }
 
 // The item in the local hand as a pick leaves it (drill_hand), waited for. Null `cls` empties the hand.
-bool TakeHand(const wchar_t* row, const wchar_t* cls, const float* fuel = nullptr) {
+bool TakeHand(const wchar_t* row, const wchar_t* cls, const float* fuel = nullptr, const wchar_t* key = nullptr) {
     bool took = false;
-    OnGt([&] { took = coop::dev::drill_hand::TakeIntoHandNow(row, cls, fuel); });
+    OnGt([&] { took = coop::dev::drill_hand::TakeIntoHandNow(row, cls, fuel, key); });
     if (!took) return false;
     return PS::WaitFor("the hand's item", 20, [&] { return cls ? HandIs(cls) : HandEmpty(); }, false);
 }
@@ -231,8 +229,10 @@ bool HoldFire(AG::Row row, int boundS, std::string& why) {
     return answered;
 }
 
-bool PourCan(const std::wstring& key, std::string& why) {
-    if (!TakeHand(L"gascan", kCanClass, &kCanFuel)) {
+std::wstring StagedCanKey(const std::string& stepId) { return L"drillcan_atv_" + std::wstring(stepId.begin(), stepId.end()); }
+
+bool PourCan(const std::wstring& key, const std::wstring& stagedKey, std::string& why) {
+    if (!TakeHand(L"gascan", kStagedCanClass, &kStagedCanFuel, stagedKey.c_str())) {
         why = "the gas can did not reach the hand";
         return false;
     }

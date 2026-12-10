@@ -63,6 +63,20 @@ bool RunIntentQueueSelftest() {
         q.Serve(oneThenNone, at1000, done);
         check(q.empty(), "a value-initialised instance is empty and its first Take succeeds");
     }
+    {
+        IntentQueue<Entry> q;
+        check(q.Front() == nullptr, "an empty queue has no head");
+        q.Push(Entry{1, 10}, 4);
+        q.Push(Entry{2, 20}, 4);
+        check(q.Front() && q.Front()->val == 10, "the head is the first pushed");
+        IntentBucket own, other;
+        q.Serve(own, oneThenNone, at1000, done);
+        check(q.size() == 1 && q.Front()->val == 20, "a serve from a given bucket serves the head");
+        q.Serve(own, oneThenNone, at1000, done);
+        check(q.size() == 1, "the given bucket is the one spent: with no token in it a serve does nothing");
+        q.Serve(other, oneThenNone, at1000, done);
+        check(q.empty(), "another bucket's own token serves the head");
+    }
     if (pass == total) {
         UE_LOGI("intent_queue selftest: ALL PASS (%d checks)", total);
         return true;

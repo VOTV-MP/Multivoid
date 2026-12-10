@@ -100,7 +100,7 @@ below a rate that is already succeeding and fights its own climb. Measured, an u
 from 5 s under no control at all to 13 s under a law wired that way, never reaching the ceiling.
 
 Neither estimate is trusted before its own time constant has passed. The first sample of a transfer
-is the worst case there is -- the save pump has already filled the buffer while the delivery
+is the worst case there is -- the bulk pump has already filled the buffer while the delivery
 estimate is one reading old -- and without that warm-up the opening second took one spurious brake
 to the floor on a link with megabytes of headroom.
 
@@ -108,7 +108,7 @@ A link opens at 145 KB/s, about 1% of the ceiling: measured reaching the ceiling
 where the headroom exists, and inside a thin link's capacity rather than the 17x outside it that
 was measured costing 71% of a thin uplink. The exact value is the rung the refuted ladder happened
 to open on, kept because two runs measured it and nothing argues for moving it. The envelope runs
-from 32 KB/s -- an honest minimum, where a join is slow rather than broken -- to the save pump's
+from 32 KB/s -- an honest minimum, where a join is slow rather than broken -- to the bulk pump's
 own output, which is the largest producer in the tree; a rate above that paces nothing that exists.
 
 ### Who may fill the buffer
@@ -124,7 +124,7 @@ of room: the transport re-queues a NACKed segment with no admission check, so on
 pending passes the buffer size from outside while the mod adds nothing.
 
 A send the rule holds back is never lost. It enters the per-lane backlog (`coop/net/send_backlog`),
-or it is the save pump's pacing signal, which is what a full buffer already meant to it.
+or it is the bulk pump's pacing signal, which is what a full buffer already meant to it.
 
 ### The second bound, in time
 
@@ -166,7 +166,7 @@ while GameNetworkingSockets does, so the mod bounds the depth directly and has n
 | The rate a connection is paced at | the peer that sends on it. Nothing is negotiated, and a peer never paces another peer's link |
 | The delivery and round trip of a link | the sending end, which measures both; the receiving end counts the same reliable bytes independently, so the estimate is checkable against a second measurement |
 | Admission into a send buffer | the sender, per slot, re-anchored on the transport's own pending total at each link sample |
-| The save pump's pacing | the send path's refusals, which the pump reads as backpressure rather than as an error |
+| The bulk pump's pacing | the send path's refusals, which the pump reads as backpressure rather than as an error |
 
 ## Wire messages
 

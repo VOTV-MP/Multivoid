@@ -203,8 +203,9 @@ bool Npc::ApplyToEngine() {
     const bool moved = E::SetActorLocation(actor, curPos_);
     const bool turned = E::SetActorRotation(actor, ue_wrap::FRotator{0.f, curYaw_, 0.f});
     if (refreshesFloor_ && moved) RefreshFloor(actor);
-    // Drive the mirror's OWN CMC so its AnimBP reads the right Velocity + MovementMode (the native
-    // locomotion path -- the same fields the host NPC's possessed CMC carries). Reconstruct planar
+    // Drive the mirror's OWN CMC so its AnimBP reads the right Velocity (the native locomotion
+    // path -- the same fields the host NPC's possessed CMC carries; the AnimBP reads no
+    // MovementMode, which is written beside it). Reconstruct planar
     // velocity from the streamed body-yaw + speed magnitude.
     const float yawRad = curYaw_ * 0.01745329252f;  // PI/180
     const ue_wrap::FVector vel{ std::cos(yawRad) * curSpeed_, std::sin(yawRad) * curSpeed_, 0.f };

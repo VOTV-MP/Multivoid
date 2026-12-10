@@ -4,6 +4,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/items/item_contents.h"
 #include "coop/items/save_record_wire.h"
 #include "coop/net/blob_chunks.h"
 #include "coop/net/intent_bucket.h"
@@ -15,6 +16,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"
 #include "ue_wrap/actors/container_inventory.h"
+#include "ue_wrap/actors/food.h"         // PaintLooks: a food mirror's steam from its record
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/actors/save_record.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -95,6 +97,15 @@ struct Stored {
     ue_wrap::class_reask::Latch ask;
 };
 coop::roster_ledger::PerSlotState<Stored> g_hand;
+
+// HOST: the key each client slot's hand record named for the item it holds, as the record arrived: the one key of a held item the host
+// observed (the stored copy drops it: the key is no part of what a mirror shows). Its only reader is the item-contents ledger
+// (coop/items/item_contents::HeldKey), which counts what the hold spends by it. Set with the stored record, cleared with it.
+coop::roster_ledger::PerSlotState<std::wstring> g_heldKey;
+// The hold identity generation (hand_item::HoldIdentityGeneration) the key was set under: a hold announce moves it (a merged-away
+// empty does not, the same item taken up again), and the key of the
+// hold before it is then no key (two cans of one class swapped never pay from the first's).
+coop::roster_ledger::PerSlotState<uint32_t> g_heldKeyGen;
 
 // HOST: a client's newest record, waiting for its pacing token (raw: nothing of it is decoded before the token), and
 // then, decoded, for every class it names to resolve.
@@ -261,6 +272,7 @@ void Keep(uint8_t slot, SR::SaveRecord&& rec) {
 // the copy drops them and every peer is sent a re-encode of it, never the sender's bytes (MTA:
 // CPlayerPuresyncPacket.cpp:218-268 parses, stores and re-sends from its own state).
 void StoreAndEmit(uint8_t slot, SR::SaveRecord&& rec) {
+    const std::wstring heldKey = rec.key;   // the key the record named, before the copy drops it (g_heldKey)
     rec.xform = {};
     rec.key.clear();
     rec.nested.clear();
@@ -286,6 +298,11 @@ void StoreAndEmit(uint8_t slot, SR::SaveRecord&& rec) {
     Stored& h = g_hand[slot];
     h.blob = blob;
     EmitToPeers(blob, slot);
+    if (slot != OwnSlot()) {
+        g_heldKey[slot] = heldKey;
+        g_heldKeyGen[slot] = coop::hand_item::HoldIdentityGeneration(slot);
+        coop::item_contents::OnHeldKeyChanged(slot);
+    }
 }
 
 // HOST: a client's decoded record against the hand its owner announced and the host applied.
@@ -375,6 +392,10 @@ void ClearAndEmpty(uint8_t slot, const char* why) {
             g_hand[slot].rec.className.c_str(), why);
     g_hand[slot] = Stored{};
     ++g_cleared[slot];
+    if (!g_heldKey[slot].empty()) {
+        g_heldKey[slot].clear();
+        coop::item_contents::OnHeldKeyChanged(slot);
+    }
     // [dev] the clear drill's red arm (hand_record_clear_off): the host clears its copy and tells nobody.
     static const bool clearOff = coop::config::ResolveFlag(::coop::config_registry::rows::hand_record_clear_off);
     if (clearOff) {
@@ -459,6 +480,10 @@ void TickOwner() {
 // goes, and the parked record is judged against the hand now.
 void OnHandApplied(uint8_t slot) {
     if (slot >= N::kMaxPeers) return;
+    if (!g_heldKey[slot].empty() && coop::hand_item::HoldIdentityGeneration(slot) != g_heldKeyGen[slot]) {
+        g_heldKey[slot].clear();   // another hold than the one the key was named for
+        coop::item_contents::OnHeldKeyChanged(slot);
+    }
     const Stored& h = g_hand[slot];
     if (h.have && !coop::hand_item::HoldsItem(slot)) ClearAndEmpty(slot, "the hand is empty");
     else if (h.have && !coop::hand_item::HeldClassIs(slot, h.rec.className.c_str())) ClearAndEmpty(slot, "the class changed");
@@ -501,6 +526,10 @@ void TickMirrors() {
         // view's placings and hangs in the air when it is put back. The write leaves it a display again.
         static const bool redoOff = coop::config::ResolveFlag(::coop::config_registry::rows::hand_display_redo_off);  // [dev] red arm
         if (!redoOff) coop::hand_item::MakeDisplay(mirror);
+        // A food mirror's tick is refused, so nothing paints what the record's temperature means: its steam stayed off in
+        // another player's hand until the holder's next FoodHand (the food drill's steps 12 and 16, three peers). The
+        // looks are painted from the record as the tick would.
+        if (ok && ue_wrap::food::IsFood(mirror)) ue_wrap::food::PaintLooks(mirror);
         h.appliedTo.Set(mirror);
         h.dirty = false;
         ++g_written[s];
@@ -531,9 +560,7 @@ size_t RecordCeilingBytes() { return kMaxRecordBytes; }
 
 void Install(coop::net::Session* session) {
     g_session = session;
-    if (!coop::hand_item::SubscribeHandApplied(&OnHandApplied))
-        UE_LOGE("hand_record: the hand lane's subscriber table is full -- a record waiting for its hand state is "
-                "judged at the next tick instead");
+    coop::hand_item::SubscribeHandApplied(&OnHandApplied);
     if (g_reg != Reg::Pending) return;
     g_reg = sg::WatchName(kRowUpdateHold, kTag, nullptr, &OnUpdateHoldPost) ? Reg::Registered : Reg::Refused;
 }
@@ -659,11 +686,15 @@ void OnChunk(const coop::net::BlobChunkPayload& c, uint8_t senderSlot) {
 void OnPeerLeft(uint8_t slot) {
     if (slot >= N::kMaxPeers) return;
     g_asm.ClearSlot(slot);
+    g_heldKey[slot].clear();
 }
+
+std::wstring HeldKey(uint8_t slot) { return slot < N::kMaxPeers ? g_heldKey[slot] : std::wstring(); }
 
 void OnDisconnect() {
     for (uint8_t s = 0; s < N::kMaxPeers; ++s) {
         g_hand[s] = Stored{};
+        g_heldKey[s].clear();
         g_parked[s] = Parked{};
         g_bucket[s] = coop::net::IntentBucket{};
         g_snapshotOwed[s] = 0;

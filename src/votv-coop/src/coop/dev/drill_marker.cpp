@@ -2,6 +2,7 @@
 
 #include "coop/dev/drill_marker.h"
 
+#include "coop/interactables/grime_judge.h"
 #include "coop/net/session.h"
 #include "ue_wrap/core/log.h"
 
@@ -11,12 +12,14 @@ namespace coop::dev::drill_marker {
 namespace {
 
 constexpr size_t kTags = static_cast<size_t>(Tag::kCount);
+constexpr uint32_t kRing = 32;   // the last tokens kept per tag, by the absolute index of the marker (16 tags x 32 x 4 B = 2 KiB)
 
 std::atomic<bool> g_enabled{false};
 std::atomic<bool> g_offSaid{false};
 std::atomic<bool> g_badTagSaid{false};
 std::atomic<uint32_t> g_last[kTags];
 std::atomic<uint32_t> g_count[kTags];
+std::atomic<uint32_t> g_ring[kTags][kRing];
 
 bool Pack(Tag tag, uint32_t token, coop::net::DevDrillMarkerPayload& p) {
     if (static_cast<size_t>(tag) >= kTags) return false;
@@ -52,8 +55,13 @@ void OnMarker(int senderSlot, const coop::net::DevDrillMarkerPayload& p) {
                     senderSlot, static_cast<unsigned>(p.tag));
         return;
     }
+    const uint32_t index = g_count[p.tag].load(std::memory_order_relaxed);
+    g_ring[p.tag][index % kRing].store(p.token, std::memory_order_release);
     g_last[p.tag].store(p.token, std::memory_order_release);
     g_count[p.tag].fetch_add(1, std::memory_order_acq_rel);
+    // The one marker a lane acts on: the grime judge's fence (the marker is behind the asks, so it fences them).
+    if (p.tag == static_cast<uint16_t>(Tag::kGrime) && p.token == kGrimeStrokes && senderSlot > 0)
+        coop::grime_judge::OnStrokesMarker(static_cast<uint8_t>(senderSlot));
 }
 
 uint32_t Last(Tag tag) {
@@ -64,6 +72,13 @@ uint32_t Last(Tag tag) {
 uint32_t Count(Tag tag) {
     const size_t i = static_cast<size_t>(tag);
     return i < kTags ? g_count[i].load(std::memory_order_acquire) : 0u;
+}
+
+uint32_t TokenAt(Tag tag, uint32_t index) {
+    const size_t i = static_cast<size_t>(tag);
+    if (i >= kTags) return 0u;
+    const uint32_t count = g_count[i].load(std::memory_order_acquire);
+    return index < count && count - index <= kRing ? g_ring[i][index % kRing].load(std::memory_order_acquire) : 0u;
 }
 
 }  // namespace coop::dev::drill_marker

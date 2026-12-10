@@ -9,6 +9,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_1
     src/ue_wrap/core/caller_locals.cpp
     src/ue_wrap/core/scan_ledger.cpp
     src/ue_wrap/core/sig_scan.cpp
+    src/ue_wrap/core/safe_read.cpp
     src/ue_wrap/core/gc_pin.cpp
     src/ue_wrap/core/reflection.cpp
     src/ue_wrap/core/reflection_call.cpp
@@ -75,8 +76,11 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/engine/scs_rig.cpp
     src/ue_wrap/engine/engine_playerragdoll.cpp
     src/ue_wrap/engine/engine_attach.cpp
+    src/ue_wrap/engine/engine_physics_asset.cpp
+    src/ue_wrap/engine/engine_skel_physics.cpp
     src/ue_wrap/devices/door.cpp
     src/ue_wrap/devices/cord.cpp
+    src/ue_wrap/devices/kitchen.cpp
     src/ue_wrap/devices/base_window.cpp
     src/ue_wrap/devices/window_canvas.cpp
     src/ue_wrap/devices/video_camera.cpp
@@ -103,7 +107,9 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/devices/generator_panel.cpp
     src/ue_wrap/devices/atv.cpp
     src/ue_wrap/devices/cargo_lift.cpp
+    src/ue_wrap/devices/metal_detector.cpp
     src/ue_wrap/devices/atv_condition.cpp
+    src/ue_wrap/devices/atv_engine.cpp
     src/ue_wrap/devices/atv_parts.cpp
     src/ue_wrap/devices/drone.cpp
     src/ue_wrap/devices/drone_console.cpp
@@ -157,6 +163,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/engine/engine_physics.cpp
     src/ue_wrap/engine/world_identity.cpp
     src/ue_wrap/engine/engine_nav.cpp
+    src/ue_wrap/engine/engine_cvar.cpp
     src/ue_wrap/engine/engine_widget.cpp
     src/ue_wrap/engine/umg_build.cpp
     src/ue_wrap/engine/save_browser.cpp
@@ -170,6 +177,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/desk/signal_dynamic.cpp
     src/ue_wrap/desk/meadow_store.cpp
     src/ue_wrap/desk/saved_signals.cpp
+    src/ue_wrap/actors/anim_state_machine.cpp
     src/ue_wrap/actors/puppet.cpp
     src/ue_wrap/actors/character_base.cpp
     src/ue_wrap/actors/character_floor.cpp
@@ -214,4 +222,5 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/engine/spawn_menu.cpp
     src/ue_wrap/actors/ground_hose.cpp
     src/ue_wrap/actors/grime_spill.cpp
+    src/ue_wrap/actors/whiteboard.cpp
 )

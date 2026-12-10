@@ -17,6 +17,8 @@
 #include "coop/player/roster_ledger.h"
 #include "coop/props/prop_snapshot.h"
 #include "coop/save/join_window_baseline.h"
+#include "coop/shots/shot_counters.h"
+#include "coop/shots/shot_ring.h"
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -32,18 +34,21 @@ namespace {
 
 namespace XD = coop::dev::explosion_drill::detail;
 namespace ER = coop::explosion_request;
+namespace SH = coop::shots;
 namespace R  = ue_wrap::reflection;
 namespace GM = ue_wrap::game_mode;
 using Refusal = ER::Refusal;
 constexpr size_t kReasons = static_cast<size_t>(Refusal::Count);
-// The table's cap of judged shots: a shot past it evicts the oldest.
-constexpr uint32_t kShotsMax = 64;
+// The shots judge's refusal texts the tolerant arms count apart (coop/shots/shot_judge.cpp).
+constexpr const char* kRateWhy = "rate";
+constexpr const char* kQueueFullWhy = "queue full";
 // A hand that "held nothing this session" is read over this window, past the longest any judge asks (a grenade's 5 s).
 constexpr uint64_t kNoneHeldWindowMs = 10000;
 
 enum class HStep { Begin, WaitReady, Judge, Done };
 HStep             g_step = HStep::Begin;
 ER::Counters      g_base{};
+SH::LaneCounters  g_shotsBase{};
 Clock::time_point g_armAt{}, g_judgeAt{};
 bool              g_prepared = false;
 const char*       g_waiting = "the slot's world-ready";
@@ -166,15 +171,31 @@ void WaitReady(coop::net::Session* s, const Spec& sp) {
 
 // ---- the judge ----
 
+constexpr size_t kWants = 3;   // Spec::shotWants
+
+// What the two lanes counted since the baseline: the shots judge's reports judged and refused (each reason by text, the
+// ones the arm names, the rate bucket's and the queue's apart), its ring's evictions, and the explosion lane's.
 struct Delta {
-    uint64_t shots = 0, req[3] = {}, refused[kReasons] = {}, evicted = 0, sum = 0;
+    uint64_t    judged = 0, shotRefused = 0, ringEvicted = 0, wanted[kWants] = {}, rate = 0, queueFull = 0, waitedOnShot = 0;
+    uint64_t    req[3] = {}, refused[kReasons] = {}, sum = 0;
+    std::string shotReasons;   // every shots-lane reason that moved, for the verdict line
 };
 
-Delta Diff(const ER::Counters& now) {
+Delta Diff(const Spec& sp, const ER::Counters& now, const SH::LaneCounters& shots) {
     Delta d;
-    d.shots = now.shotsAccepted - g_base.shotsAccepted;
-    d.evicted = now.evicted - g_base.evicted;
-    d.sum = d.shots;
+    d.judged      = shots.judged - g_shotsBase.judged;
+    d.shotRefused = shots.refused - g_shotsBase.refused;
+    d.ringEvicted = shots.ringEvicted - g_shotsBase.ringEvicted;
+    d.waitedOnShot = shots.waitedOnShot - g_shotsBase.waitedOnShot;
+    d.sum        = d.judged + d.shotRefused;
+    for (size_t i = 0; i < kWants && sp.shotWants[i].why; ++i)
+        d.wanted[i] = SH::RefusedFor(shots, sp.shotWants[i].why) - SH::RefusedFor(g_shotsBase, sp.shotWants[i].why);
+    d.rate      = SH::RefusedFor(shots, kRateWhy) - SH::RefusedFor(g_shotsBase, kRateWhy);
+    d.queueFull = SH::RefusedFor(shots, kQueueFullWhy) - SH::RefusedFor(g_shotsBase, kQueueFullWhy);
+    for (size_t i = 0; i < shots.nReasons; ++i) {
+        const uint64_t n = shots.reasons[i].n - SH::RefusedFor(g_shotsBase, shots.reasons[i].why);
+        if (n) d.shotReasons += std::string(" \"") + shots.reasons[i].why + "\"=" + std::to_string(n);
+    }
     for (int k = 0; k < 3; ++k) {
         d.req[k] = now.requestsAccepted[k] - g_base.requestsAccepted[k];
         d.sum += d.req[k];
@@ -187,9 +208,10 @@ Delta Diff(const ER::Counters& now) {
 }
 
 std::string Summary(const Delta& d) {
-    std::string out = "shots " + std::to_string(d.shots) + ", requests " + std::to_string(d.req[0]) + "/" +
-                      std::to_string(d.req[1]) + "/" + std::to_string(d.req[2]) + ", evicted " +
-                      std::to_string(d.evicted) + ", refused";
+    std::string out = "reports judged " + std::to_string(d.judged) + ", requests " + std::to_string(d.req[0]) + "/" +
+                      std::to_string(d.req[1]) + "/" + std::to_string(d.req[2]) + ", ring evicted " +
+                      std::to_string(d.ringEvicted) + ", shot refusals" + (d.shotReasons.empty() ? " none" : d.shotReasons) +
+                      ", request refusals";
     bool any = false;
     for (size_t r = 0; r < kReasons; ++r) {
         if (!d.refused[r]) continue;
@@ -199,30 +221,47 @@ std::string Summary(const Delta& d) {
     return any ? out : out + " none";
 }
 
-// What does not match the arm's table, or empty. The flood's table is its own shape: accepted and queue_full add to
-// the messages sent, queue_full is at least 1, and the shots past the table's cap evicted the oldest.
+// What does not match the arm's table, or empty. The flood's and the evicted arm's tables are their own shape: the
+// rate bucket of the rocket row refuses the reports past its burst (more as it refills), so the reports judged are not a
+// fixed number, but every report that is not judged is refused for the rate or, in the flood, the full queue, and every
+// one that reached the judge is kept in the ring, so the ring evicts what passes its cap.
 std::string Mismatch(const Spec& sp, const Delta& d) {
     const size_t want = static_cast<size_t>(sp.refusal);
-    const bool flood = sp.mode == Mode::Flood;
+    const bool tolerant = sp.mode == Mode::Flood || sp.mode == Mode::Evicted;
     std::string bad;
     for (size_t r = 0; r < kReasons; ++r) {
-        const uint64_t w = r == want && !flood ? sp.refused : 0;
-        if (flood && r == want) {
-            if (d.refused[r] < 1) bad += " queue_full is 0 (the cap never refused);";
-        } else if (d.refused[r] != w) {
+        const uint64_t w = r == want ? sp.refused : 0;
+        if (d.refused[r] != w)
             bad += std::string(" ") + ER::RefusalName(static_cast<Refusal>(r)) + " " + std::to_string(d.refused[r]) +
                    " (wanted " + std::to_string(w) + ");";
-        }
     }
     for (int k = 0; k < 3; ++k)
         if (d.req[k] != sp.requests[k]) bad += " requestsAccepted[" + std::to_string(k) + "] " + std::to_string(d.req[k]) + " (wanted " + std::to_string(sp.requests[k]) + ");";
-    if (flood) {
-        const uint64_t wantEvicted = d.shots > kShotsMax ? d.shots - kShotsMax : 0;
-        if (d.evicted != wantEvicted) bad += " evicted " + std::to_string(d.evicted) + " (wanted " + std::to_string(wantEvicted) + ");";
-    } else {
-        if (d.shots != sp.shots) bad += " shots " + std::to_string(d.shots) + " (wanted " + std::to_string(sp.shots) + ");";
-        if (d.evicted != sp.evicted) bad += " evicted " + std::to_string(d.evicted) + " (wanted " + std::to_string(sp.evicted) + ");";
+    if (!tolerant) {
+        if (d.judged != sp.judged) bad += " reports judged " + std::to_string(d.judged) + " (wanted " + std::to_string(sp.judged) + ");";
+        uint64_t named = 0;
+        for (size_t i = 0; i < kWants && sp.shotWants[i].why; ++i) {
+            named += sp.shotWants[i].n;
+            if (d.wanted[i] != sp.shotWants[i].n)
+                bad += std::string(" \"") + sp.shotWants[i].why + "\" " + std::to_string(d.wanted[i]) + " (wanted " +
+                       std::to_string(sp.shotWants[i].n) + ");";
+        }
+        if (d.shotRefused != named) bad += " shot refusals " + std::to_string(d.shotRefused) + " (wanted " + std::to_string(named) + ");";
+        if (d.ringEvicted != 0) bad += " ring evicted " + std::to_string(d.ringEvicted) + " (wanted 0);";
+        // The blast that names the sixteenth report, sent behind it, must have waited for it: a pass without the wait proves
+        // nothing of the queue's order.
+        if (sp.arm == Arm::WaitBehindShot && d.waitedOnShot < 1) bad += " the blast never waited behind its report (waitedOnShot 0);";
+        return bad;
     }
+    if (d.judged < 1) bad += " no report was judged;";
+    if (d.shotRefused != d.rate + d.queueFull)
+        bad += " shot refusals " + std::to_string(d.shotRefused) + " are not all rate or queue full (" + std::to_string(d.rate) + " + " + std::to_string(d.queueFull) + ");";
+    if (sp.mode == Mode::Flood && d.queueFull < 1) bad += " queue full is 0 (the cap never refused);";
+    if (sp.mode == Mode::Evicted && d.queueFull != 0) bad += " queue full " + std::to_string(d.queueFull) + " (wanted 0, one report per tick);";
+    const uint64_t kept = d.judged + d.rate;   // what reached the ring: the judged and the rate-refused, never the queue's
+    const uint64_t wantEvicted = kept > coop::shots::ring::kCap ? kept - coop::shots::ring::kCap : 0;
+    if (d.ringEvicted != wantEvicted) bad += " ring evicted " + std::to_string(d.ringEvicted) + " (wanted " + std::to_string(wantEvicted) + ");";
+    if (sp.mode == Mode::Evicted && wantEvicted < 1) bad += " the run never passed the ring's cap;";
     return bad;
 }
 
@@ -235,7 +274,7 @@ bool RejoinPhases(coop::net::Session* s, const Spec& sp, const Delta& d) {
             if (Clock::now() - g_judgeAt > kFailBound) Finish(sp, "FAIL", "the first life's shot never reached the host");
             return true;
         }
-        if (d.sum != 1 || d.shots != 1) {
+        if (d.sum != 1 || d.judged != 1) {
             Finish(sp, "FAIL", "the first life's shot was not accepted once: " + Summary(d));
             return true;
         }
@@ -266,7 +305,7 @@ bool RejoinPhases(coop::net::Session* s, const Spec& sp, const Delta& d) {
 }
 
 void Judge(coop::net::Session* s, const Spec& sp) {
-    const Delta d = Diff(ER::GetCounters());
+    const Delta d = Diff(sp, ER::GetCounters(), SH::GetCounters());
     const bool rejoin = sp.mode == Mode::Rejoin;
     if (rejoin && RejoinPhases(s, sp, d)) return;
     // The per-slot state resets when the slot's occupant changes, so a replaced occupant is not judged on it (the
@@ -295,6 +334,7 @@ void HostTick(coop::net::Session* s, const Spec& sp) {
         // The baseline is the session's start: every counter reads from here, the not_ready arm's included, which has
         // no ready line and no slot yet.
         g_base = ER::GetCounters();
+        g_shotsBase = SH::GetCounters();
         g_armAt = Clock::now();
         if (sp.mode == Mode::NotReady) {
             g_judgeAt = g_armAt;
@@ -313,6 +353,7 @@ void HostReset() {
     RestoreStory();
     g_step = HStep::Begin;
     g_base = ER::Counters{};
+    g_shotsBase = SH::LaneCounters{};
     g_armAt = g_judgeAt = {};
     g_prepared = false;
     g_waiting = "the slot's world-ready";

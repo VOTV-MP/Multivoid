@@ -27,7 +27,7 @@ namespace coop::dev::hostile_drill::ignite::detail {
 namespace {
 
 namespace DC  = coop::dev::drill_chat;
-namespace SRI = coop::salt_rocket_ignite;
+namespace SRI = coop::prop_act_fire_ask;
 using Refusal = SRI::Refusal;
 constexpr size_t kReasons = static_cast<size_t>(Refusal::Count);
 

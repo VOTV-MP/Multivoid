@@ -66,9 +66,13 @@ bool ReplaySetActive(int compIdx, bool on);
 // A one-shot fired as the native site fires it: Activate(bReset=true), the component's own sound.
 bool ReplayActivate(int compIdx);
 
-// Component `toIdx` given component `fromIdx`'s AttenuationSettings (the falloff a play starts with) when it has none of
-// its own. True when it then holds one; false when unresolved or the source has none either.
-bool LendAttenuation(int fromIdx, int toIdx);
+// Component `compIdx`'s AttenuationSettings (the falloff a play starts with) set to `att`, null allowed, the value it held
+// in `prev`. True when it was written; false (prev null) when the desk is unresolved or the property did not resolve. The
+// caller puts `prev` back with the same call.
+bool SwapAttenuation(int compIdx, void* att, void*& prev);
+
+// The desk's component `compIdx` as the cache holds it; null when the desk is unresolved or dead.
+void* Component(int compIdx);
 
 // Session-end / level-change cleanup of the instance-pointer cache (class
 // offsets and UFunctions persist -- they are engine/class-level).

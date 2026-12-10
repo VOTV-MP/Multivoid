@@ -13,7 +13,7 @@
 #include "coop/net/refusal_tally.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
-#include "coop/props/prop_act_host.h"
+#include "coop/props/prop_act_judge.h"
 
 #include "ue_wrap/actors/kerfur.h"
 #include "ue_wrap/actors/kerfur_dress.h"
@@ -346,7 +346,7 @@ void OnPatAsk(int senderSlot, const N::KerfurDressPatPayload& p) {
     else if (coop::players::Registry::Get().LifeOf(slot) != coop::players::PuppetLife::Alive) { why = "sender not alive"; term = &g_patView.dead; }
     else if (!g_pats[slot].Take(kPatBudget, nowMs)) { why = "over the pat budget"; term = &g_patView.budget; }
     else if (!(omega = ActorOf(p.elementId))) { why = "no Omega by that id"; term = &g_patView.noOmega; }
-    else if (const auto subject = EL::IntentTarget::ForClientIntent(*s, slot, coop::prop_act_host::kActReachUU).Authorize(omega);
+    else if (const auto subject = EL::IntentTarget::ForClientIntent(*s, slot, coop::prop_act_judge::kActReachUU).Authorize(omega);
              !subject) { why = EL::OutcomeName(subject.outcome); term = &g_patView.unreachable; }
     else if (!KD::CanPat(omega)) { why = "the Omega's state plays no pat"; term = &g_patView.noPat; }
     if (why) {

@@ -700,6 +700,24 @@ bool ReadMainPlayerCanRagdoll(void* mainPlayer, bool& allowed) {
     return true;
 }
 
+static bool ResolveAutoGetup(void* mp, uint8_t*& p, uint8_t& mask) {
+    static int32_t sByte = -1; static uint8_t sMask = 0;
+    if (!mp || !R::IsLive(mp) || (sByte < 0 && !R::FindBoolProperty(R::ClassOf(mp), L"AutoRagdollGetup", sByte, sMask))) return false;
+    p = reinterpret_cast<uint8_t*>(mp) + sByte; mask = sMask;
+    return true;
+}
+bool ReadMainPlayerAutoRagdollGetup(void* mainPlayer, bool& on) {
+    uint8_t* p = nullptr; uint8_t mask = 0;
+    if (!ResolveAutoGetup(mainPlayer, p, mask)) return false;
+    on = (*p & mask) != 0;
+    return true;
+}
+bool SetMainPlayerAutoRagdollGetup(void* mainPlayer, bool on) {
+    uint8_t* p = nullptr; uint8_t mask = 0;
+    if (!ResolveAutoGetup(mainPlayer, p, mask)) return false;
+    if (on) *p |= mask; else *p &= static_cast<uint8_t>(~mask);
+    return true;
+}
 
 bool ReadMainPlayerArm(void* player, FVector& start, FVector& end) {
     if (!player || !R::IsLive(player)) return false;

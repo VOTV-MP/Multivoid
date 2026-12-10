@@ -176,6 +176,14 @@ inline constexpr const wchar_t* kWorldActorAllowlist[] = {
                                    // EX_CallMath, so this entry alone does nothing: prop_coingun_C in
                                    // kExSpawnSourceClasses lets the Func-thunk drain reach
                                    // world_actor_sync::HostEnrollExSpawn, which allocates the eid.
+    L"waspSwarm_C",                // a wasp nest's swarm, minted by the nest's loop (prop_waspnest_C)
+    L"doohickeyLazer_C",           // a woken dodecahedron's laser, minted by its shot timer (prop_dodec_C)
+    L"wendigoDreamer_C",           // the wend skull's wendigo, minted by its ignite (prop_wendSkull_C)
+    L"wendussy_C",                 // and its ten
+    L"puffballExplosion_C",        // a mature puffball's burst, minted by its break (prop_puffballMature_C)
+    L"mushroomSpore_C",            // and the spores the burst throws
+    L"fire_C",                     // a ground fire: a bomb bottle's break mints two (prop_bombBottle_C), a lit cigarette in a bed one
+                                   // (cig_C); its box, size and rate ride the birth blob (coop/world/world_actor_fire)
 };
 inline constexpr size_t kWorldActorAllowlistSize =
     sizeof(kWorldActorAllowlist) / sizeof(kWorldActorAllowlist[0]);
@@ -317,6 +325,17 @@ inline constexpr const wchar_t* MainPlayerArmEndParam = L"end";
 // The kerfur AnimBP generated class (the asset AnimBlueprint_kerfurOmega_regular plus the '_C'
 // suffix of BP-generated classes).
 inline constexpr const wchar_t* AnimBPKerfurRegularClass = L"AnimBlueprint_kerfurOmega_regular_C";
+// That AnimBP has a state machine of two states, normalState and atvState; atvState plays the sit pose a kerfur and
+// the puppet ride in. The engine's own UAnimInstance getters (AnimGetter natives) report a machine's state by the index
+// ue_wrap/actors/anim_state_machine derives from the class's anim nodes (the node types it walks are the two structs below).
+inline constexpr const wchar_t* AnimInstanceClass = L"AnimInstance";
+inline constexpr const wchar_t* AnimBPKerfurNormalState = L"normalState";
+inline constexpr const wchar_t* AnimBPKerfurAtvState = L"atvState";
+inline constexpr const wchar_t* AnimNodeBaseStruct = L"AnimNode_Base";
+inline constexpr const wchar_t* AnimNodeStateMachineStruct = L"AnimNode_StateMachine";
+inline constexpr const wchar_t* GetCurrentStateNameFn = L"GetCurrentStateName";                        // (MachineIndex)->FName
+inline constexpr const wchar_t* GetCurrentStateElapsedFn = L"GetInstanceCurrentStateElapsedTime";      // (MachineIndex)->float s
+inline constexpr const wchar_t* GetTransitionCrossfadeFn = L"GetInstanceTransitionCrossfadeDuration";  // (MachineIndex, TransitionIndex)->float s
 
 // The dev freecam: a spawned ACameraActor the view is pointed at (SetViewTargetWithBlend), look
 // from the game's own control rotation, moved by WASD per frame.

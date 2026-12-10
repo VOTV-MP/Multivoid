@@ -152,6 +152,13 @@ FRotator GetCameraRotation() {
     return rot;
 }
 
+bool TryGetCameraActorPose(FVector& loc, FRotator& rot) {
+    loc = FVector{};
+    rot = FRotator{};
+    void* const mgr = CamMgr();
+    return mgr && TryGetActorLocation(mgr, loc) && TryGetActorRotation(mgr, rot);
+}
+
 PawnInertResult MakePawnInert(void* deferredPawn) {
     if (!deferredPawn) return PawnInertResult::NotAPawn;
     if (!g_pawnClass) g_pawnClass = R::FindClass(P::name::PawnClassName);

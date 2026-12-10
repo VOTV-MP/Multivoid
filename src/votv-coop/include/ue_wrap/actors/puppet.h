@@ -65,6 +65,29 @@ bool SetNpcOnAtv(void* npcActor, bool on);
 // False, `out` untouched, when neither body's AnimInstance reads. Game thread.
 bool GetOnAtv(void* puppetActor, bool& out);
 
+// Where one body's AnimBP state machine stands on the seat pose (`isOnAtv` only asks for it; the machine's update takes
+// it and blends into it): the engine's own UAnimInstance getters, read on the AnimInstance of `skelMeshComp` (a puppet's
+// mesh_playerVisible or ACharacter::Mesh, or a kerfur NPC's ACharacter::Mesh). `inAtvState` is the
+// machine's current state being atvState (it turns true when the blend starts), `inStateSec` the time the machine has spent in
+// that state, and `crossfadeSec` the longer crossfade of its two transitions. The pose has applied when inAtvState and
+// inStateSec >= crossfadeSec. False, `out` untouched, when the AnimInstance is not a kerfur AnimBP, no state machine of its class
+// reports normalState or atvState (ue_wrap/actors/anim_state_machine), or a getter does not
+// resolve. Game thread.
+struct SeatPoseState {
+    bool inAtvState = false;
+    float inStateSec = 0.f, crossfadeSec = 0.f;
+};
+bool ReadSeatPoseState(void* skelMeshComp, SeatPoseState& out);
+
+// The kerfur AnimBP variables beside the seat pose, as one body's AnimInstance holds them: `isOnAtv`, the leg-IK gate and the
+// IK floor offset added to bone `center`. False, `out` untouched, when the component's AnimInstance is not a kerfur AnimBP or
+// a field does not resolve. Game thread.
+struct BodyAnimVars {
+    bool isOnAtv = false, useLegIK = false;
+    FVector offsetCenter{};
+};
+bool ReadBodyAnimVars(void* skelMeshComp, BodyAnimVars& out);
+
 // A read-only probe of the puppet's head-look state: the LookAt clamps and alphas, the AnimBP
 // gate flags, and the world rotation of the head and neck bones. The LookAt nodes live inside
 // the AnimBP state `lookAtPlayer`, exited when lookingAtPlayer flips false, so with the
@@ -96,9 +119,9 @@ void DumpAnimState(const wchar_t* label, void* skeletalMeshComponent);
 void DumpKerfurHeadGraph(void* skeletalMeshComponent);
 
 // Write the puppet's CharacterMovement state (Velocity and MovementMode) from a streamed pose:
-// the AnimBP's update pulls velocity from the pawn's movement component for the locomotion
-// blend, the foot-IK alpha and the falling state, so a puppet with no velocity written stays in
-// idle. A direct memory write, no dispatch on the per-tick interp. `inAir` selects MOVE_Falling
+// the AnimBP's update pulls Velocity from the pawn's movement component for the locomotion
+// blend, so a puppet with no velocity written stays in idle (the AnimBP reads no MovementMode).
+// A direct memory write, no dispatch on the per-tick interp. `inAir` selects MOVE_Falling
 // or MOVE_Walking. No-op on a null or dead actor or CMC.
 void DriveCharacterMovement(void* puppetActor,
                             const FVector& worldVelocity,

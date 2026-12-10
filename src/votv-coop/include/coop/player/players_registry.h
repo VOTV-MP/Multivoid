@@ -84,9 +84,9 @@ public:
     // The peer session id for `actor`, or unknown if not in the registry.
     uint8_t PeerIdOfActor(void* actor);
 
-    // True if `actor` is a puppet's actor (IsPuppet) or the ragdoll display body of a registered puppet
-    // (RemotePlayer::RagdollBody, non-null, and live at its recorded object-array index, so a recycled
-    // address reads false). False for null. The puppet actor arm is a pointer compare, as IsPuppet; the
+    // True if `actor` is a puppet's actor (IsPuppet) or the displayed fall of a registered puppet: the plush actor, or under
+    // a body the puppet's `Mesh` (RemotePlayer::OwnsBody; a plush is a slot- and world-checked reference, so a
+    // recycled address reads false). False for null. The puppet actor arm is a pointer compare, as IsPuppet; the
     // ragdoll arm also checks liveness. The extent is the puppet actor and its ragdoll display body: a
     // vehicle the puppet drives (the ATV) or a prop it carries is NOT a body, as MTA tests a vehicle as its
     // own element (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:2505-2510).

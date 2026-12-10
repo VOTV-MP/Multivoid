@@ -17,6 +17,30 @@ bool CallAttemptIgnite(void* prop);
 // or the call could not run. Game thread.
 bool CallIgnite(void* prop, float fuel);
 
+// The prop's `extinguishFire()`, resolved on its own class as above: the game's own end of a prop's fire, which puts the flame
+// component out and destroys it. True when it ran, or when the prop has no flame to put out. False when the function does not
+// resolve or the call could not run. Game thread.
+bool CallExtinguishFire(void* prop);
+
+// Whether the prop is a class that keeps its fire in a field of its own and not in a flame component: the torch (prop_torch_C,
+// its `burning`). Game thread.
+bool HasOwnFlame(void* prop);
+
+// The fire a prop carries now: its flame component (`flameBase`, live) reads `isBurning`, or for a class with its own flame
+// (HasOwnFlame) that field. False for a prop whose flame is gone or that declares none. Game thread.
+bool PropBurning(void* prop);
+
+// Whether `obj` is a flammable component (comp_flammable_C), by its class's name. Game thread.
+bool IsFlammableComponent(void* obj);
+
+// The actor a flammable component (comp_flammable_C) burns, its `owner`; null when the component has none. Game thread.
+void* FlammableOwner(void* component);
+
+// Calls `visit(ctx, actor)` for each entry of the gamemode's `allBurningObjects`, the actors with a burning flammable (a copy of
+// the list is walked, so the visit may change it). A stale entry stays until its owner's extinguish removes it, so the caller reads
+// the state it wants of the actor. Nothing is called when the gamemode or the list is not there. Game thread.
+void ForEachBurningObject(void (*visit)(void* ctx, void* actor), void* ctx);
+
 // The health of the prop's `physicsImpact` component, the figure its fire damage and its impacts take from before the
 // component destroys the prop (comp_physicsImpact_C: the burning prop's `fireDamage` subtracts 4 to 5 each hit). Read, and
 // written in place with no call and none of the component's own side effects. False, nothing written, when the prop has no

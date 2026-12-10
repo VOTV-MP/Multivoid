@@ -52,6 +52,11 @@ bool ReadSpill(void* decal, Spill& out);
 // The live decal of `className` within `toleranceCm` of `location`, or null.
 void* FindSpill(const std::wstring& className, const FVector& location, float toleranceCm);
 
+// The same search, taking the first such decal `accept` answers true for (a caller that holds some of the decals there apart
+// from the rest). `accept` runs on the game thread and must not create or destroy objects.
+using SpillFilter = bool (*)(void* ctx, void* decal);
+void* FindSpillWhere(const std::wstring& className, const FVector& location, float toleranceCm, SpillFilter accept, void* ctx);
+
 // A decal as `s` describes it: deferred so its scale, dirt and type stand before its begin play paints it, then its
 // decal turned. Null when the class is not a loaded grime class or the spawn failed.
 void* SpawnSpill(const Spill& s);

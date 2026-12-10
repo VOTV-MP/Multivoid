@@ -6,9 +6,9 @@
 // driver seated, which step 7's host seat takes):
 //   0 the host sits in the driver's first join window and the driver's hidden kerfur mirror rides at its reveal (the values
 //     on, bind_ride_off and reveal_ride_off only)
-//   1 the driver sits: the body is attached on the host and the observer      2 the host's kerfur rides on every peer
-//   4 the observer takes the host's re-sent blocks with the rider's word      3 the driver drives 600 cm; both stay seated, rigid
-//   5 the observer leaves and rejoins mid-ride: the stamp comes first, the birth and the bind apply it
+//   1 the driver sits: the body is attached on the host and the watcher      2 the host's kerfur rides on every peer
+//   4 the watcher takes the host's re-sent blocks with the rider's word      3 the driver drives 600 cm; both stay seated, rigid
+//   5 the watcher leaves and rejoins mid-ride: the stamp comes first, the birth and the bind apply it
 //   6 the driver leaves by the game's own key: the body and the ride end      8 the driver sits again and ragdolls: the stop restores it
 //   7 the host sits: its body is seated on the clients                        9 the host's ATV is destroyed: every seat and ride ends
 // Each peer decides on its own events; the first FAIL or INVALID is said at once, marked for the others, and no later step runs.
@@ -58,7 +58,7 @@ std::wstring g_key;
 uint32_t g_eid = 0;
 float g_attachCm = 0.f;
 
-const char* RoleName(Role r) { return r == kHost ? "host" : r == kObserver ? "observer" : "driver"; }
+const char* RoleName(Role r) { return r == kHost ? "host" : r == kWatcher ? "watcher" : "driver"; }
 Role MyRole() { return g_me; }
 int32_t Tag() { return DE::KeyTag(g_key); }
 
@@ -171,7 +171,7 @@ bool ClientArrive(Role me) {
         coop::dev::atv_riders_join_hold::ReleaseLift();
         if (!decided) return false;
     }
-    PS::Mark(me == kObserver ? "o_ready" : "c_ready");
+    PS::Mark(me == kWatcher ? "o_ready" : "c_ready");
     if (!AwaitMark("atv-key", t, kSignalS)) return false;
     g_key.assign(t.begin(), t.end());
     if (!coop::dev::atv_gate_drill::detail::CopyResolves(g_key)) return false;
@@ -179,12 +179,13 @@ bool ClientArrive(Role me) {
     uint32_t eid = 0;
     if (!ParseMark(t, "kerfur-eid", eid)) return false;
     if (!PollFn("the host's kerfur mirror", kSignalS, [&] { return KerfurMirrorUp(eid) ? 1 : 0; })) return false;
-    PS::Mark(me == kObserver ? "o_has" : "c_has");
+    PS::Mark(me == kWatcher ? "o_has" : "c_has");
     return true;
 }
 
 bool RunHost() {
     std::string t, why;
+    HostSetsNoon();   // before any join window: a joiner loads into the host's day
     if (coop::dev::atv_riders_arm::RunsFirstJoin() && !HostFirstJoin()) return false;
     if (!AwaitMark("c_ready", t, kJoinS) || !AwaitMark("o_ready", t, kJoinS)) return false;
     if (g_key.empty()) g_key = coop::dev::atv_gate_drill::detail::ChooseAtv();   // step 0 chose it when it ran
@@ -195,12 +196,15 @@ bool RunHost() {
     UE_LOGI("atv-riders: the host's ATV key='%ls'", g_key.c_str());
     PS::Mark("atv-key", Narrow(g_key));
     if (!HostFixture()) return false;
-    if (!AwaitMark("c_has", t, kSignalS) || !AwaitMark("o_has", t, kSignalS) || !AwaitMark("c_at_atv", t, kWalkS)) return false;
+    if (!AwaitMark("c_has", t, kSignalS) || !AwaitMark("o_has", t, kSignalS)) return false;
+    // The host reaches the ATV first, so the driver's walk after it is staged beside the host (the director's peer anchor)
+    // instead of walking from the bed anchor too.
     if (!AD::WalkToAtv(g_key, why)) {
         Invalid(why);
         return false;
     }
     PS::Mark("h_at_atv");
+    if (!AwaitMark("c_at_atv", t, kWalkS)) return false;
 
     Cur cur = Snap();
     if (!Barrier("arm1") || !HostRide(cur) || !HostDrive() || !HostRejoin()) return false;
@@ -220,22 +224,21 @@ bool RunHost() {
 
 bool RunDriver() {
     std::string t, why;
-    if (!ClientArrive(kDriver)) return false;
+    if (!ClientArrive(kDriver) || !AwaitMark("h_at_atv", t, kWalkS)) return false;
     if (!AD::WalkToAtv(g_key, why)) {
         Invalid(why);
         return false;
     }
     PS::Mark("c_at_atv");
-    if (!AwaitMark("h_at_atv", t, kWalkS)) return false;
 
     Cur cur = Snap();
     if (!Barrier("arm1") || !DriverSit(cur)) return false;
     if (!AwaitMark("rider-sat", t, kRideS) || !ParseMark(t, "rider-sat", g_eid)) return false;
     if (!ClientRide(kDriver, cur) || !DriverDrive()) return false;
     cur = Snap();
-    // The observer reads the driver's `arm6` mark in its second life, and a mark written before that life began reads as absent
-    // (peer_signal::Peek). So the driver marks it only after the observer's step 5 mark, the first thing that life writes after
-    // the rejoin: the wait spans the observer's leaving, restart, boot and join.
+    // The watcher reads the driver's `arm6` mark in its second life, and a mark written before that life began reads as absent
+    // (peer_signal::Peek). So the driver marks it only after the watcher's step 5 mark, the first thing that life writes after
+    // the rejoin: the wait spans the watcher's leaving, restart, boot and join.
     if (!AwaitMark("o2_s5", t, kRejoinS + kSignalS) || !Barrier("arm6") || !DriverLeave() || !LeaveWatch(kDriver, cur)) return false;
     cur = Snap();
     if (!Barrier("arm8") || !DriverRagdoll()) return false;
@@ -247,41 +250,41 @@ bool RunDriver() {
     return true;
 }
 
-// The observer's later steps, in either life: its key and the rider's eid are known.
-bool ObserverLateSteps() {
+// The watcher's later steps, in either life: its key and the rider's eid are known.
+bool WatcherLateSteps() {
     Cur cur = Snap();
-    if (!Barrier("arm6") || !LeaveWatch(kObserver, cur)) return false;
+    if (!Barrier("arm6") || !LeaveWatch(kWatcher, cur)) return false;
     cur = Snap();
-    if (!Barrier("arm8") || !RagdollWatch(kObserver, cur)) return false;
+    if (!Barrier("arm8") || !RagdollWatch(kWatcher, cur)) return false;
     cur = Snap();
-    if (!Barrier("arm7") || !WatchHostSeat(kObserver, cur)) return false;
+    if (!Barrier("arm7") || !WatchHostSeat(kWatcher, cur)) return false;
     cur = Snap();
-    if (!Barrier("arm9") || !WatchExit(kObserver, cur)) return false;
+    if (!Barrier("arm9") || !WatchExit(kWatcher, cur)) return false;
     PS::Mark("o_done");
     return true;
 }
 
-bool RunObserver() {
+bool RunWatcher() {
     std::string t;
-    if (coop::dev::atv_riders_join_hold::RejoinedLife()) return RejoinedObserver() && ObserverLateSteps();
-    if (!ClientArrive(kObserver) || !AwaitMark("h_at_atv", t, kWalkS)) return false;
+    if (coop::dev::atv_riders_join_hold::RejoinedLife()) return RejoinedWatcher() && WatcherLateSteps();
+    if (!ClientArrive(kWatcher) || !AwaitMark("h_at_atv", t, kWalkS)) return false;
     Cur cur = Snap();
-    if (!Barrier("arm1") || !ObserverSeat(cur)) return false;
+    if (!Barrier("arm1") || !WatcherSeat(cur)) return false;
     if (!AwaitMark("rider-sat", t, kRideS) || !ParseMark(t, "rider-sat", g_eid)) return false;
-    if (!ClientRide(kObserver, cur)) return false;
+    if (!ClientRide(kWatcher, cur)) return false;
     PS::Mark("o_drive_ready");
     if (!WatchDrive()) return false;
     // The rig restarts this client at the marker; the next life judges step 5 and the rest.
-    UE_LOGI("atv-riders: REJOIN the observer leaves and is restarted by the rig");
+    UE_LOGI("atv-riders: REJOIN the watcher leaves and is restarted by the rig");
     PS::Mark("o_leaving");
-    PollFn("the rig's restart of the observer", kSignalS, [] { return 0; });
+    PollFn("the rig's restart of the watcher", kSignalS, [] { return 0; });
     return false;
 }
 
 }  // namespace
 
 DWORD WINAPI Thread(LPVOID /*arg*/) {
-    // The drill is the host's, slot 1's (the observer, which rejoins) and slot 2's (the driver). A client learns its slot at its join.
+    // The drill is the host's, slot 1's (the watcher, which rejoins) and slot 2's (the driver). A client learns its slot at its join.
     detail::Role role = detail::kHost;
     if (harness::autotest::IsClientRole()) {
         uint8_t slot = coop::players::kPeerIdUnknown;
@@ -294,7 +297,7 @@ DWORD WINAPI Thread(LPVOID /*arg*/) {
             UE_LOGI("atv-riders: this client is slot %d: it takes no part", static_cast<int>(slot));
             return 0;
         }
-        role = slot == detail::kSlotO ? detail::kObserver : detail::kDriver;
+        role = slot == detail::kSlotO ? detail::kWatcher : detail::kDriver;
     }
     if (!PS::Begin(kTag)) {
         coop::dev::atv_riders_join_hold::ReleaseLift();   // a drill that does not run holds nothing
@@ -304,7 +307,7 @@ DWORD WINAPI Thread(LPVOID /*arg*/) {
     UE_LOGI("atv-riders: the %s starts (%s)", detail::RoleName(role), coop::dev::atv_riders_arm::Value().c_str());
     if (role == detail::kHost) RunHost();
     else if (role == detail::kDriver) RunDriver();
-    else RunObserver();
+    else RunWatcher();
     return 0;
 }
 

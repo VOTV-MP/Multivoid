@@ -26,6 +26,18 @@ bool ReadAmount(void* can, float& amount) {
     return true;
 }
 
+bool ReadMaxFuel(void* can, float& maxFuel) {
+    static R::InstanceOffset sMax{L"maxFuel"};
+    if (!can || !R::IsLive(can)) return false;
+    const int32_t off = sMax.Of(can);
+    if (off < 0) return false;
+    float v = 0.f;
+    std::memcpy(&v, static_cast<const uint8_t*>(can) + off, sizeof(v));
+    if (!std::isfinite(v)) return false;
+    maxFuel = v;
+    return true;
+}
+
 bool WriteAmount(void* can, float amount) {
     static R::InstanceOffset sAmount{L"amount"};
     float before = 0.f;

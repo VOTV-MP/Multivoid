@@ -6,6 +6,8 @@
 
 #include "ue_wrap/devices/atv.h"
 
+#include "atv_internal.h"  // AtvClass, ReadObj, Field -- shared with atv_engine.cpp
+
 #include "ue_wrap/actors/item_spawn.h"  // LoadedClass -- the battery prop's class, loaded when this process has not
 #include "ue_wrap/actors/kerfur.h"   // the kerfur's own ATV functions (InviteKerfurs, ReleaseKerfurs)
 #include "ue_wrap/actors/save_record.h"  // ReadArr / ReplaceArray -- the Modules and allKerfuros arrays
@@ -29,9 +31,39 @@
 #include <vector>
 
 namespace ue_wrap::atv {
+
+namespace internal {
+
+// ATV_C as the object index holds it, looked up where it is used -- one lookup that walks nothing --
+// and never kept: a Blueprint class can come back as a new object after a world change (127 did in
+// a same-process rejoin, ATV_C not among them), and one still loading answers null here.
+void* AtvClass() { return object_index::ClassByName(L"ATV_C"); }
+
+void* ReadObj(void* atv, int32_t off) {
+    if (!atv || off < 0) return nullptr;
+    void* o = *reinterpret_cast<void* const*>(static_cast<const char*>(atv) + off);
+    return o && reflection::IsLive(o) ? o : nullptr;
+}
+
+int32_t Field::Get() {
+    if (!tried) {
+        void* cls = AtvClass();
+        if (!cls) return -1;
+        off = reflection::FindPropertyOffset(cls, name);
+        tried = true;
+        if (off < 0) UE_LOGW("atv: ATV_C has no `%ls`", name);
+    }
+    return off;
+}
+
+}  // namespace internal
+
 namespace {
 
 namespace R = reflection;
+using internal::AtvClass;
+using internal::Field;
+using internal::ReadObj;
 
 std::atomic<bool> g_resolved{false};
 int32_t g_keyOff      = -1;       // Key      (Alpha 0.9.0-n: 0x0618, FName)
@@ -59,6 +91,10 @@ int32_t g_inputAltOff = -1;
 uint8_t g_inputAltMask = 0;
 int32_t g_flyOff      = -1;
 uint8_t g_flyMask     = 0;
+int32_t g_forwardOff  = -1;       // input_forward, input_back: the driver's throttle keys, bool bits (the stream's driveBits)
+uint8_t g_forwardMask = 0;
+int32_t g_backOff     = -1;
+uint8_t g_backMask    = 0;
 int32_t g_modulesOff  = -1;       // Modules (TArray<byte>), upgradesNames (TArray<FName>)
 int32_t g_namesOff    = -1;
 
@@ -75,11 +111,8 @@ int32_t ResolveOff(void* cls, const wchar_t* name, int32_t fallback) {
     return o;
 }
 
-// ATV_C as the object index holds it, looked up where it is used -- one lookup that walks nothing --
-// and never kept: a Blueprint class can come back as a new object after a world change (127 did in
-// a same-process rejoin, ATV_C not among them), and one still loading answers null here. The field
-// offsets above are its layout, the same in every world, so they are resolved once.
-void* AtvClass() { return object_index::ClassByName(L"ATV_C"); }
+// The field offsets above are the layout of ATV_C, the same in every world, so they are resolved once; the class itself is
+// looked up where it is used (internal::AtvClass) and never kept.
 
 // A class is an ATV when it descends from ATV_C (a skin subclass included).
 bool IsAtvClass(void* cls) {
@@ -146,6 +179,12 @@ bool EnsureResolved() {
             *b.off = -1;
             UE_LOGW("atv: %ls offset not found -- the host's copy of it is not carried", b.name);
         }
+    // No fallback: a miss leaves the throttle unread, so a block carries none and a copy sounds none, said once.
+    if (!R::FindBoolProperty(cls, L"input_forward", g_forwardOff, g_forwardMask) || g_forwardOff < 0 || g_forwardMask == 0 ||
+        !R::FindBoolProperty(cls, L"input_back", g_backOff, g_backMask) || g_backOff < 0 || g_backMask == 0) {
+        g_forwardOff = g_backOff = -1;
+        UE_LOGW("atv: input_forward or input_back offset not found -- the driver's throttle is not carried");
+    }
     g_modulesOff = R::FindPropertyOffset(cls, L"modules");
     g_namesOff = R::FindPropertyOffset(cls, L"upgradesNames");
     if (g_modulesOff < 0 || g_namesOff < 0) UE_LOGW("atv: modules offsets not found -- an ATV's modules are not carried");
@@ -284,6 +323,24 @@ bool SetBroken(void* atv, bool v) {
 }
 
 bool CallUpdHealth(void* atv) { return atv && component_calls::CallParamlessNamed(atv, L"updHealth"); }
+
+bool GetApril1st(void* atv, bool& out) {
+    static R::BoolOffset s_april{L"april1st"};
+    int32_t off = -1;
+    uint8_t mask = 0;
+    if (!atv || !s_april.Of(atv, off, mask)) return false;
+    out = ReadBit(atv, off, mask);
+    return true;
+}
+
+bool SetApril1st(void* atv, bool v) {
+    static R::BoolOffset s_april{L"april1st"};
+    int32_t off = -1;
+    uint8_t mask = 0;
+    if (!atv || !s_april.Of(atv, off, mask)) return false;
+    WriteBit(atv, off, mask, v);
+    return true;
+}
 
 bool BatteryResolved() { return g_batteryOff >= 0; }
 
@@ -555,32 +612,9 @@ bool DestroyMirror(void* atv) {
 
 namespace {
 
-// A field of ATV_C by name, resolved once per field: the layout is the same in every world. -1 while ATV_C is not loaded
-// (asked again) or when it has no such field.
-struct Field {
-    const wchar_t* name;
-    int32_t off = -1;
-    bool tried = false;
-    int32_t Get() {
-        if (!tried) {
-            void* cls = AtvClass();
-            if (!cls) return -1;
-            off = R::FindPropertyOffset(cls, name);
-            tried = true;
-            if (off < 0) UE_LOGW("atv: ATV_C has no `%ls`", name);
-        }
-        return off;
-    }
-};
 Field g_camera{L"Camera"}, g_sitarrow{L"sitarrow"}, g_playerHit{L"playerHit"}, g_sittingKerfuro{L"sittingKerfuro"},
     g_allKerfuros{L"allKerfuros"}, g_billboard4{L"Billboard4"}, g_lookAtTire{L"lookAtTire"},
     g_lookAtTireSocket{L"lookAtTireSocket"};
-
-void* ReadObj(void* atv, int32_t off) {
-    if (!atv || off < 0) return nullptr;
-    void* o = *reinterpret_cast<void* const*>(static_cast<const char*>(atv) + off);
-    return o && R::IsLive(o) ? o : nullptr;
-}
 
 bool WriteKerfurList(void* atv, const std::vector<void*>& list) {
     const int32_t off = g_allKerfuros.Get();
@@ -593,10 +627,44 @@ bool WriteKerfurList(void* atv, const std::vector<void*>& list) {
 
 bool GetSeatTransform(void* atv, FVector& loc, FRotator& rot) {
     if (!atv || !R::IsLive(atv)) return false;
+    // The ATV's own sit attaches its player at `playerHit` and hides it: `playerHit` carries only the hidden capsule,
+    // about 1.15 m above the seat and 1 m behind the handlebars, over the passenger's place, so a body there floated
+    // behind the driver's seat (issue 46). The body sits forward of the camera, at the handlebars, on the seat: the
+    // placement the passenger's (ue_wrap/devices/atv_passenger_seat) is tuned to sit behind.
+    void* camera = ReadObj(atv, g_camera.Get());
+    void* sit = ReadObj(atv, g_sitarrow.Get());
+    FVector eye{}, seat{};
+    if (!camera || !sit || !engine::TryGetComponentLocation(camera, eye) || !engine::TryGetComponentLocation(sit, seat) ||
+        !engine::TryGetComponentWorldRotation(sit, rot))
+        return false;
+    constexpr float kForwardCm = 100.f;
+    constexpr float kUpCm = 25.f;  // on the seat, not in it
+    constexpr float kDeg2Rad = 0.01745329252f;
+    const float yaw = rot.Yaw * kDeg2Rad, pitch = rot.Pitch * kDeg2Rad;
+    loc = FVector{eye.X + std::cos(pitch) * std::cos(yaw) * kForwardCm, eye.Y + std::cos(pitch) * std::sin(yaw) * kForwardCm,
+                  seat.Z + std::sin(pitch) * kForwardCm + kUpCm};
+    return true;
+}
+
+bool GetPlayerHitTransform(void* atv, FVector& loc, FRotator& rot) {
+    if (!atv || !R::IsLive(atv)) return false;
     // The ATV's own sit attaches the player to the ATV and sets its location and rotation to the world transform of
-    // `playerHit` (in its `playerHitWith` event), so the body of a remote driver goes to the same place.
+    // `playerHit` (in its `playerHitWith` event).
     void* hit = ReadObj(atv, g_playerHit.Get());
     return hit && engine::TryGetComponentLocation(hit, loc) && engine::TryGetComponentWorldRotation(hit, rot);
+}
+
+bool GetThrottle(void* atv) {
+    return atv && R::IsLive(atv) && g_forwardOff >= 0 &&
+           (ReadBit(atv, g_forwardOff, g_forwardMask) || ReadBit(atv, g_backOff, g_backMask));
+}
+
+bool ReadIsDown(void* atv, bool& down) {
+    void* const fn = atv && R::IsLive(atv) ? R::FindDispatchFunctionCached(R::ClassOf(atv), L"isDown") : nullptr;
+    ParamFrame p(fn);
+    if (!fn || !p.valid() || !Call(atv, p)) return false;
+    down = p.Get<bool>(L"ReturnValue");
+    return true;
 }
 
 bool GetSitArrowLocation(void* atv, FVector& loc) {

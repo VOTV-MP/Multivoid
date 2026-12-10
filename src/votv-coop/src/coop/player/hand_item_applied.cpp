@@ -14,6 +14,7 @@
 #include "coop/player/roster_ledger.h"
 #include "coop/props/remote_prop.h"
 #include "ue_wrap/actors/gas_can.h"
+#include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 
@@ -72,7 +73,10 @@ namespace {
 // Host: the hand states applied for a slot's occupant (StatesApplied).
 coop::roster_ledger::PerSlotState<uint32_t> g_statesApplied;
 
-HandAppliedFn g_appliedSubs[kMaxHandSubscribers];  // GT-only, added once at install
+// GT-only, added once at install.
+// Unbounded, as the object index keeps its listeners (Source's entity list, entitylist.h:82): a fixed table refuses its
+// next consumer at boot.
+std::vector<HandAppliedFn> g_appliedSubs;
 
 // Host: per slot, the newest changed hand state and its pace (coop/net/latest_wins.h); one struct, so both clear with the
 // occupant.
@@ -92,14 +96,14 @@ bool SameHeld(const SlotHand& a, const SlotHand& b) {
 void ApplyHandState(coop::net::Session& session, uint8_t slot, const SlotHand& in) {
     SlotHand& h = g_hands[slot];
     h.has = in.has; h.cls = in.cls; h.name = in.name; h.item = in.item;
-    if (in.has) { h.lastCls = in.cls; ++h.holdGen; }
+    if (in.has) { h.lastCls = in.cls; ++h.holdGen; ++h.identityGen; }
     std::memcpy(h.relPos, in.relPos, sizeof(h.relPos));
     std::memcpy(h.relRot, in.relRot, sizeof(h.relRot));
     h.haveRel = in.has;
     coop::hand_history::Note(slot, in.has, in.cls, coop::net::NowMs());
     SendState(session, slot, h);
     ++g_statesApplied[slot];
-    for (HandAppliedFn fn : g_appliedSubs) if (fn) fn(slot);
+    for (size_t i = 0; i < g_appliedSubs.size(); ++i) g_appliedSubs[i](slot);
 }
 
 }  // namespace
@@ -111,7 +115,7 @@ bool Settles(uint8_t slot, const SlotHand& in) {
     // item. The empty is merged away and never applied, so the generation it would have started is counted here.
     if (pend.pace.Owed() && !pend.value.has && in.has) ++g_hands[slot].holdGen;
     pend.pace.Withdraw();
-    for (HandAppliedFn fn : g_appliedSubs) if (fn) fn(slot);   // an owed state that settles is an edge too
+    for (size_t i = 0; i < g_appliedSubs.size(); ++i) g_appliedSubs[i](slot);   // an owed state that settles is an edge too
     return true;
 }
 
@@ -155,9 +159,18 @@ bool SenderHasGasCan(uint8_t slot) {
 
 bool CarriedGasCanContent(uint8_t slot, float& content) {
     constexpr const wchar_t* kCanClass = L"prop_gascan_C";
-    if (HeldClassIsA(slot, kCanClass)) return false;   // a held can's content is the holder's own: see the header
+    if (HeldClassIsA(slot, kCanClass)) return false;   // a held can's content is the host's count of its key: see the header
     void* const carried = coop::remote_prop::CarriedActorOfClassA(slot, kCanClass);
     return carried && ue_wrap::gas_can::ReadAmount(carried, content);
+}
+
+bool SpendCarriedGasCan(uint8_t slot, float amount) {
+    constexpr const wchar_t* kCanClass = L"prop_gascan_C";
+    float have = 0.f;
+    if (HeldClassIsA(slot, kCanClass) || !(amount >= 0.f)) return false;
+    void* const carried = coop::remote_prop::CarriedActorOfClassA(slot, kCanClass);
+    return carried && ue_wrap::gas_can::ReadAmount(carried, have) &&
+           ue_wrap::gas_can::WriteAmount(carried, have > amount ? have - amount : 0.f);
 }
 
 bool LastHeldClassIs(uint8_t slot, const wchar_t* cls) {
@@ -200,14 +213,15 @@ bool HoldsItem(uint8_t slot) {
 }
 
 uint32_t HoldGeneration(uint8_t slot) { return slot < coop::players::kMaxPeers ? g_hands[slot].holdGen : 0; }
+uint32_t HoldIdentityGeneration(uint8_t slot) { return slot < coop::players::kMaxPeers ? g_hands[slot].identityGen : 0; }
 
 bool SubscribeHandApplied(HandAppliedFn fn) {
+    UE_ASSERT_GAME_THREAD("hand_item::SubscribeHandApplied");
     if (!fn) return false;
-    for (HandAppliedFn& s : g_appliedSubs) {
-        if (s == fn) return true;
-        if (!s) { s = fn; return true; }
-    }
-    return false;
+    for (size_t i = 0; i < g_appliedSubs.size(); ++i)
+        if (g_appliedSubs[i] == fn) return true;
+    g_appliedSubs.push_back(fn);
+    return true;
 }
 
 bool HandStateOwed(uint8_t slot) {

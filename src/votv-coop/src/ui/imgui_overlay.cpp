@@ -41,6 +41,7 @@
 #include "coop/voice/voice_chat.h"
 #include "ui/join_curtain.h"  // instant-world: the short curtain (full-viewport alpha-fade cover)
 #include "coop/session/join_progress.h"
+#include "coop/dev/frame_gaps.h"
 #include "coop/dev/perf_probe.h"
 #include "coop/dev/input_focus_probe.h"
 #include "coop/dev/worldless_frames.h"
@@ -304,6 +305,8 @@ void OverlayFrame(const overlay_backend::FrameTarget& t) {
     // bool load when off. It is also the instrument that shows a present seam unlinked (fps=0 while
     // everything else ticks), so it stays on this path.
     coop::dev::perf_probe::NoteFrame();
+    // The frame clock a drill arms: the gap to the previous present (one bool load when no drill runs it).
+    coop::dev::frame_gaps::NoteFrame();
     // Time the whole detour body up to, not including, the engine's own present, into the
     // OverlayPresent bucket; a perf_probe::Scope would fire after the present returns and swallow
     // the vsync wait.

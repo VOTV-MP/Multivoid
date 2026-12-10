@@ -4,8 +4,8 @@
 
 #include "coop/config/config.h"
 #include "coop/net/session.h"
+#include "coop/props/prop_sound.h"   // NearFieldAttenuation
 
-#include "ue_wrap/desk/console_desk.h"
 #include "ue_wrap/desk/desk_audio.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/ufunction_hook.h"
@@ -20,8 +20,10 @@ namespace {
 
 namespace DA = ue_wrap::desk_audio;
 
-void* g_attenuatedDesk = nullptr;   // the desk whose cursor loop was given the falloff
-void* g_attemptedDesk = nullptr;     // the desk whose cursor loop was tried for, whether it took or not
+static_assert(DA::kCompCount == static_cast<int>(coop::net::DeskSndComp::Count),
+              "the wire's component table and the desk's cached components are one list");
+
+ReplayObserver g_replayObserver = nullptr;
 
 UE_FACT_FN(kRowPlay, "desk_snd_fx", L"AudioComponent", L"Play", Declared);
 UE_FACT_FN(kRowSetActive, "desk_snd_fx", L"ActorComponent", L"SetActive", Declared);
@@ -168,8 +170,47 @@ void SendFx(coop::net::Session* s, uint8_t op, uint8_t comp, const char* cue) {
     }
 }
 
+// While one lives, a desk sound component holds the near-field falloff in place of the game's own. The desk's sounds are
+// the presser's in single player and carry falloffs no near sound has (the cursor loop none at all, the rest att_default:
+// full within 5 m, audible to 155 m), so another player's key press, button, ping or deny, replayed here, was heard across
+// the base. The component takes the near falloff for the replayed play only and is given back what it held: the player at
+// this desk hears exactly what single player plays (Ghezra/Multivoid#29). The play reads the falloff as it starts.
+// [I] UE 4.27's UAudioComponent::PlayInternal copies the attenuation settings into the new FActiveSound at play start, so
+// a property write afterwards does not reach a playing sound; the restore is that write, never SetAttenuationSettings,
+// which would push an update to it (engine source, not in our tree).
+class ScopedNearFalloff {
+public:
+    explicit ScopedNearFalloff(int comp) : m_comp(comp) {
+        // [dev red] deskaudio_att_off: the replay plays through the game's falloff, as before the lane.
+        static const bool attOff = coop::config::ResolveFlag(::coop::config_registry::rows::deskaudio_att_off);
+        if (attOff) return;
+        void* const nearFalloff = coop::prop_sound::NearFieldAttenuation();
+        if (!nearFalloff) return;   // not built: said once there; the component keeps its own settings, nothing is written
+        m_held = DA::SwapAttenuation(comp, nearFalloff, m_prev);
+        if (!m_held) {
+            static bool s_said = false;
+            if (!s_said) {
+                s_said = true;
+                UE_LOGW("desk_snd: the desk's sounds could NOT be given the near-field falloff -- a replay plays through "
+                        "the game's (log-once)");
+            }
+        }
+    }
+    ~ScopedNearFalloff() {
+        void* ignored = nullptr;
+        if (m_held) DA::SwapAttenuation(m_comp, m_prev, ignored);
+    }
+    ScopedNearFalloff(const ScopedNearFalloff&) = delete;
+    ScopedNearFalloff& operator=(const ScopedNearFalloff&) = delete;
+
+private:
+    int m_comp;
+    bool m_held = false;
+    void* m_prev = nullptr;
+};
+
 // Apply ONE fx locally (wire-caused: guard held by the caller).
-bool ApplyFx(uint8_t op, uint8_t comp, const char* cue) {
+bool ApplyFxOp(uint8_t op, uint8_t comp, const char* cue) {
     switch (static_cast<DeskSndOp>(op)) {
     case DeskSndOp::Play:
         return DA::ReplayPlay(comp, cue);
@@ -187,9 +228,19 @@ bool ApplyFx(uint8_t op, uint8_t comp, const char* cue) {
     }
 }
 
+// The replay under the near falloff; the observer (a dev probe) is told how it went while the component holds it.
+bool ApplyFx(uint8_t op, uint8_t comp, const char* cue) {
+    ScopedNearFalloff falloff(comp);
+    const bool ok = ApplyFxOp(op, comp, cue);
+    if (g_replayObserver) g_replayObserver(op, comp, ok);
+    return ok;
+}
+
 }  // namespace
 
-void* CursorLoopDesk() { return g_attemptedDesk; }
+void SetReplayObserver(ReplayObserver fn) { g_replayObserver = fn; }
+
+bool SeamsForwarding() { return g_hooksInstalled && g_armed.load(std::memory_order_relaxed); }
 
 bool InWireApply() { return g_wireApplyDepth > 0; }
 ScopedWireApply::ScopedWireApply()  { ++g_wireApplyDepth; }
@@ -216,25 +267,6 @@ void Tick() {
         g_hooksInstalled = true;  // latch (InstallPostHook is idempotent + process-lifetime)
         UE_LOGI("desk_snd: audio seams installed (Play=%d SetActive=%d Activate=%d)",
                 a ? 1 : 0, b ? 1 : 0, c ? 1 : 0);
-    }
-
-    // The cursor's loop (corrds_loop) is the one desk sound component the game gives no attenuation: in single player
-    // it plays only under the player at the desk, so it was never heard elsewhere, but a peer's replay of another
-    // player's cursor played it at full volume across the whole map. It takes the ping loop's falloff (att_default,
-    // the falloff of every other desk sound), once per desk (Ghezra/Multivoid#29).
-    if (void* const desk = ue_wrap::console_desk::Instance(); desk && desk != g_attenuatedDesk && DA::EnsureResolved()) {
-        // [dev red] deskaudio_att_off: the loop is left without it, as before the lane.
-        static const bool attOff = coop::config::ResolveFlag(::coop::config_registry::rows::deskaudio_att_off);
-        const bool lent = !attOff && DA::LendAttenuation(static_cast<int>(coop::net::DeskSndComp::PingLoop),
-                                                         static_cast<int>(coop::net::DeskSndComp::CorrdsLoop));
-        // Latched once it took (or was left without on purpose); a failed attempt is tried again on this desk's next
-        // pass. The first attempt per desk is said, and is the probe's event whether it took or not.
-        if (lent || attOff) g_attenuatedDesk = desk;
-        if (desk != g_attemptedDesk) {
-            g_attemptedDesk = desk;
-            if (lent || attOff) UE_LOGI("desk_snd: the cursor loop %s the desk's falloff", lent ? "holds" : "is left without");
-            else UE_LOGW("desk_snd: the cursor loop could NOT be given the desk's falloff; tried again each pass");
-        }
     }
 
     // Dev self-test arming (per-session: OnDisconnect clears the latch).
@@ -322,6 +354,8 @@ void OnDeskSndFx(const DeskSndFxPayload& p, uint8_t senderSlot) {
         if (isLoop) {  // loops are STATE -- park + retry; one-shots are missable
             g_pendingLoop[p.comp - coop::net::kDeskSndFirstLoop] =
                 (static_cast<DeskSndOp>(p.op) == DeskSndOp::LoopOn) ? 1 : 0;
+        } else if (g_replayObserver) {
+            g_replayObserver(p.op, p.comp, false);   // dropped: no desk here to replay on
         }
         return;
     }
@@ -404,7 +438,6 @@ void OnDisconnect() {
     // quiet on running()==false via the session gate in Tick + the wire gate
     // here is unnecessary: with no session, SendFx never runs (ring dropped).
     ue_wrap::desk_audio::ResetCache();
-    g_attenuatedDesk = g_attemptedDesk = nullptr;   // a desk of the next session may stand where this one did
 }
 
 }  // namespace coop::desk_snd_fx

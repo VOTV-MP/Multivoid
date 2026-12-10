@@ -196,14 +196,13 @@ DestroyApply DestroyJudged(const coop::net::PropDestroyPayload& payload, int sen
 // `key` its key string (empty when the actor has none); After, with `actor` null, the same `key`, and `destroyed` whether the
 // actor died (false: the actor stands after the call, whether the destroy was dispatched and failed or was not dispatched
 // at all, which only DestroyJudged's own answer tells apart). A destroy whose eid names no live actor announces
-// nothing. The announce carries what is true at that point and no policy. The table is fixed
-// (kMaxJudgedDestroySubscribers) and called in registration order; a subscriber is added once at install and never
+// nothing. The announce carries what is true at that point and no policy. The list is
+// called in registration order; a subscriber is added once at install and never
 // removed, and a second Subscribe of the same function is a no-op. A subscriber only reads: it must not subscribe or
-// unsubscribe inside a call, and must not destroy, spawn or call DestroyJudged. False when the table is full (said in the log).
+// unsubscribe inside a call, and must not destroy, spawn or call DestroyJudged. False only for a null function.
 enum class JudgedPhase : uint8_t { Before, After };
 using JudgedDestroyFn = void (*)(int slot, coop::net::PropActFamily family, coop::element::ElementId eid, void* actor,
                                  const std::wstring& key, bool destroyed, JudgedPhase phase);
-constexpr size_t kMaxJudgedDestroySubscribers = 4;
 bool SubscribeJudgedDestroy(JudgedDestroyFn fn);
 
 // Clear every slot's kinematic-drive cache entry for `actor`, so nothing drives a destroyed

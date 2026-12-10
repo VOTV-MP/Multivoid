@@ -293,6 +293,11 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/explosion_drill_source.cpp
     src/coop/dev/explosion_drill_source_verbs.cpp
     src/coop/dev/explosion_drill_source_measure.cpp
+    src/coop/dev/explosion_drill_source_shots.cpp
+    src/coop/dev/shots_drill.cpp
+    src/coop/dev/shots_drill_host.cpp
+    src/coop/dev/shots_drill_peer.cpp
+    src/coop/dev/shots_drill_reds.cpp
     src/coop/dev/fire_ignite_drill.cpp
     src/coop/dev/cord_drill.cpp
     src/coop/dev/cord_drill_cast.cpp
@@ -359,6 +364,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/fireext_drill.cpp
     src/coop/dev/fireext_drill_runaway.cpp
     src/coop/dev/fireext_drill_foam.cpp
+    src/coop/dev/fireext_drill_foam_join.cpp
     src/coop/dev/level_ground.cpp
     src/coop/dev/body_push_drill.cpp
     src/coop/dev/body_push_drill_client.cpp
@@ -390,6 +396,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/puppet_head_probe.cpp
     src/coop/dev/puppet_reg_probe.cpp
     src/coop/dev/pi0_selftest.cpp
+    src/coop/dev/frame_gaps.cpp
     src/coop/dev/perf_probe.cpp
     src/coop/dev/input_focus_probe.cpp
     src/coop/dev/leak_probe.cpp
@@ -409,6 +416,27 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/chipscrap_drill.cpp
     src/coop/dev/chipscrap_drill_client.cpp
     src/coop/dev/chipscrap_drill_host.cpp
+    src/coop/dev/craft_drill.cpp
+    src/coop/dev/craft_drill_client.cpp
+    src/coop/dev/craft_drill_host.cpp
+    src/coop/dev/content_measure.cpp
+    src/coop/dev/content_measure_boards.cpp
+    src/coop/dev/content_measure_firstdraw.cpp
+    src/coop/dev/content_measure_formats.cpp
+    src/coop/dev/content_measure_formats_walk.cpp
+    src/coop/dev/content_measure_pixels.cpp
+    src/coop/dev/content_measure_ready.cpp
+    src/coop/dev/content_measure_replay.cpp
+    src/coop/dev/content_measure_watch.cpp
+    src/coop/dev/content_proof.cpp
+    src/coop/dev/content_proof_board.cpp
+    src/coop/dev/content_proof_host.cpp
+    src/coop/dev/content_proof_host_legs.cpp
+    src/coop/dev/content_proof_client.cpp
+    src/coop/dev/content_proof_forge.cpp
+    src/coop/dev/content_proof_hostile.cpp
+    src/coop/dev/content_proof_noise.cpp
+    src/coop/dev/content_proof_share.cpp
     src/coop/dev/client_model_probe.cpp
     src/coop/dev/atv_eject_drill.cpp
     src/coop/dev/atv_gate_drill.cpp
@@ -424,8 +452,10 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/atv_riders_drill_late.cpp
     src/coop/dev/atv_riders_drill_drive.cpp
     src/coop/dev/atv_riders_drill_seat_offset.cpp
+    src/coop/dev/atv_riders_drill_seat_shot.cpp
     src/coop/dev/atv_riders_join_hold.cpp
     src/coop/dev/atv_part_drill.cpp
+    src/coop/dev/atv_engine_drill.cpp
     src/coop/dev/atv_probe.cpp
     src/coop/dev/atv_seat.cpp
     src/coop/dev/atv_tire_probe.cpp
@@ -442,6 +472,10 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/director/player_context.cpp
     src/coop/dev/director/control_manager.cpp
     src/coop/dev/director/stage.cpp
+    src/coop/dev/director/peer_stand.cpp
+    src/coop/dev/director/goal_stand.cpp
+    src/coop/dev/director/stand_check.cpp
+    src/coop/dev/director/stuck_watch.cpp
     src/coop/dev/director/detour.cpp
     src/coop/dev/director/leg_blocker.cpp
     src/coop/dev/director/blocker_delete.cpp
@@ -529,6 +563,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/kdress_drill_client_arms.cpp
     src/coop/dev/bucket_drill.cpp
     src/coop/dev/bucket_drill_stage.cpp
+    src/coop/dev/bucket_drill_calendar.cpp
     src/coop/dev/bucket_drill_spots.cpp
     src/coop/dev/bucket_drill_walk.cpp
     src/coop/dev/bucket_drill_verbs.cpp
@@ -538,12 +573,59 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/bucket_drill_join.cpp
     src/coop/dev/bucket_drill_alc.cpp
     src/coop/dev/bucket_drill_watch.cpp
+    src/coop/dev/ragdoll_body_drill.cpp
+    src/coop/dev/ragdoll_body_drill_asset.cpp
+    src/coop/dev/ragdoll_body_drill_cost.cpp
+    src/coop/dev/ragdoll_body_drill_drive.cpp
+    src/coop/dev/ragdoll_body_drill_hostile.cpp
+    src/coop/dev/ragdoll_body_drill_joints.cpp
+    src/coop/dev/ragdoll_body_drill_join.cpp
+    src/coop/dev/ragdoll_body_drill_push.cpp
+    src/coop/dev/ragdoll_body_drill_rounds.cpp
+    src/coop/dev/ragdoll_body_drill_stand.cpp
+    src/coop/dev/ragdoll_body_drill_view.cpp
     src/coop/dev/sound_drill.cpp
     src/coop/dev/generator_drill.cpp
+    src/coop/dev/item_contents_drill.cpp
+    src/coop/dev/item_contents_drill_carried.cpp
+    src/coop/dev/item_contents_drill_claims.cpp
+    src/coop/dev/item_contents_drill_common.cpp
+    src/coop/dev/item_contents_drill_hand.cpp
+    src/coop/dev/item_contents_drill_refile.cpp
     src/coop/dev/blackfog_probe.cpp
     src/coop/dev/event_cue_drill.cpp
     src/coop/dev/event_cue_drill_arms.cpp
     src/coop/dev/puppet_gravgun_drill.cpp
+    src/coop/dev/bulk_drill.cpp
+    src/coop/dev/bulk_drill_sink.cpp
+    src/coop/dev/bulk_drill_legs.cpp
+    src/coop/dev/bulk_drill_host.cpp
+    src/coop/dev/bulk_drill_client.cpp
+    src/coop/dev/detector_drill.cpp
+    src/coop/dev/vending_drill.cpp
+    src/coop/dev/vending_drill_client.cpp
+    src/coop/dev/vending_drill_host.cpp
+    src/coop/dev/cremator_fuel_drill.cpp
+    src/coop/dev/cremator_fuel_drill_client.cpp
+    src/coop/dev/cremator_fuel_drill_host.cpp
+    src/coop/dev/claims_drill.cpp
+    src/coop/dev/claims_drill_client.cpp
+    src/coop/dev/claims_drill_host.cpp
+    src/coop/dev/holiday_drill.cpp
+    src/coop/dev/prop_act_verb_drill.cpp
+    src/coop/dev/prop_act_verb_drill_host.cpp
+    src/coop/dev/prop_act_verb_drill_peers.cpp
+    src/coop/dev/prop_act_verb_drill_crate.cpp
+    src/coop/dev/prop_act_fire_drill.cpp
+    src/coop/dev/prop_act_port_drill.cpp
+    src/coop/dev/prop_act_port_drill_host.cpp
+    src/coop/dev/prop_act_port_drill_peers.cpp
+    src/coop/dev/prop_act_port_drill_consume.cpp
+    src/coop/dev/prop_act_port_drill_kitchen.cpp
+    src/coop/dev/prop_act_port_drill_stock.cpp
+    src/coop/dev/prop_act_port_drill_usedon.cpp
+    src/coop/dev/prop_act_port_drill_hostact.cpp
+    src/coop/dev/pd_measure.cpp
 )
 # Per-developer local sources: a gitignored file on this box may append its own entries to
 # VOTVCOOP_DEV_SOURCES and add its own include root. Absent from the public tree; a no-op without it.

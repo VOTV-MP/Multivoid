@@ -92,7 +92,7 @@ inline constexpr size_t   kSidecarHeaderBytes     = 12u;  // magic(4) + version(
 inline constexpr size_t   kSidecarFixedEntryBytes = 23u;  // index(4)+eid(4)+family(1)+savePos 3xf32(12)+keyLen(2)
 
 // HOST: serialize `map` into `out` (cleared first) as the framed sidecar -- always writes the 12-byte header,
-// even for an empty map. `out.size()` == the value the host stamps into SaveTransferBeginPayload.sidecarBytes.
+// even for an empty map. `out.size()` == the value the host stamps into the Save Begin's meta (sidecarBytes).
 void SerializeSidecar(const IdMap& map, std::vector<uint8_t>& out);
 
 // CLIENT: parse a framed sidecar from the first `len` bytes of `data`. On success fills `outMap`, sets

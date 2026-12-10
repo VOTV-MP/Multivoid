@@ -77,6 +77,7 @@ SetResult SetValue(const config_registry::StringRow& row, const char* value);
 SetResult SetForSession(const config_registry::FlagRow& row, const char* value);
 SetResult SetForSession(const config_registry::IntRow& row, const char* value);
 SetResult SetForSession(const config_registry::EnumRow& row, const char* value);
+SetResult SetForSession(const config_registry::StringRow& row, const char* value);
 
 // Return a row to its default while the game runs: the runtime layer forgets it, its line leaves
 // multivoid.ini (an environment twin, if set, answers again; on the host in a session, a
@@ -141,6 +142,10 @@ void SessionLayerBegin(bool host);
 // running, is dropped with a warning. True when the value was held, false for either refusal. Game
 // thread (the receiver's).
 bool SessionLayerPut(const config_registry::Row* row, const std::string& text);
+// A string row's value as the SESSION layer holds it, and nothing below it: true with `out` the value when a session runs and
+// its layer holds the row (on a client, once the host's row arrived), false otherwise. For a consumer that must act only on
+// what the host sent, never on this install's own runtime, environment or ini value. Any thread.
+bool SessionLayerValue(const config_registry::StringRow& row, std::string& out);
 // The session ended: the layer empties and the role is none, logged `config: SESSION cleared`;
 // every row it held tells its subscribers, so a consumer resolves the install's own value again.
 // Any thread. Idempotent: with nothing held and no role it logs nothing.

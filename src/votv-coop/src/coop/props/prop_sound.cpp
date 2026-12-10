@@ -211,6 +211,39 @@ bool PlaySwitchClick(void* prop) {
     return true;
 }
 
+void* NearFieldAttenuation() {
+    static void* sNear = nullptr;
+    static bool sFailed = false;   // a failed build is said once and not retried
+    if (!sNear && !sFailed) {
+        ue_wrap::engine::SoundAttenuationConfig cfg{};   // sphere, as att_default is
+        cfg.distanceAlgorithm = 0;                       // linear, as att_default is
+        // Two chosen numbers, not measured ones. 3 m: a player standing at the device, arm's reach of a desk or a switch,
+        // hears it as the presser does. 20 m: past the room the device stands in, so the same press is not heard across
+        // the base. The game's own att_default is full within 5 m and audible to 155 m.
+        cfg.extents[0] = kNearFullCm;                    // full volume within 3 m
+        cfg.falloffDistance = kNearSilentCm - kNearFullCm;   // silent 17 m further out, 20 m from the source
+        sNear = ue_wrap::engine::SpawnSoundAttenuation(cfg);
+        if (sNear) UE_LOGI("prop_sound: near-field attenuation built (full within %.0f cm, silent past %.0f cm)",
+                           cfg.extents[0], cfg.extents[0] + cfg.falloffDistance);
+        else {
+            sFailed = true;
+            UE_LOGE("prop_sound: the near-field attenuation could not be built (SpawnSoundAttenuation returned null) -- "
+                    "desk and device replays keep their own falloff and 2D sounds are not placed; said once, not retried");
+        }
+    }
+    return sNear;
+}
+
+bool PlaySoundAtActor(void* actor, void* sound, float volume, float pitch) {
+    if (!actor || !sound || !R::IsLive(actor)) return false;
+    void* const nearFalloff = NearFieldAttenuation();
+    if (!nearFalloff) return false;   // not built (said once there): no sound rather than one with no falloff
+    ue_wrap::FVector loc{};
+    if (!ue_wrap::engine::TryGetActorLocation(actor, loc)) return false;
+    ue_wrap::engine::PlaySoundAtLocation(actor, sound, loc, nearFalloff, volume, pitch);
+    return true;
+}
+
 bool PlayShutterAt(void* worldCtx, const ue_wrap::FVector& loc) {
     if (!worldCtx || !R::IsLive(worldCtx)) return false;
     void* const sound = Found(sShutter);

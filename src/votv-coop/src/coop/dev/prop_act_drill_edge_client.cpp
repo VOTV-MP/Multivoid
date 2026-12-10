@@ -26,6 +26,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
 
+#include <cstdio>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -180,8 +181,21 @@ void WindowTake(const EdgeRow& r, void* player) {
         Fail(r, why);
         return;
     }
-    if (!held.Alive() || PAR::dev::PendingId() != 0 || InventoryCount(leaf.c_str()) != before) {
-        Fail(r, "the take was not cancelled at the call: the prop is gone, a request is open or the inventory changed");
+    // Each failure names its own condition and the prop it picked, so a run tells them apart.
+    char why[256];
+    if (!held.Alive()) {
+        std::snprintf(why, sizeof(why), "the take was not cancelled: the prop (%ls) is gone", leaf.c_str());
+        Fail(r, why);
+        return;
+    }
+    if (const uint32_t pending = PAR::dev::PendingId(); pending != 0) {
+        std::snprintf(why, sizeof(why), "the take was not cancelled: request %u is open (prop %ls)", pending, leaf.c_str());
+        Fail(r, why);
+        return;
+    }
+    if (const int now = InventoryCount(leaf.c_str()); now != before) {
+        std::snprintf(why, sizeof(why), "the take was not cancelled: the inventory of %ls went %d -> %d", leaf.c_str(), before, now);
+        Fail(r, why);
         return;
     }
     // The first "not ready" of the session is never limited, so a take that was cancelled for it has shown the line.

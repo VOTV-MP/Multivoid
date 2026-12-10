@@ -331,8 +331,9 @@ void* WorldPtrGT() { return ue_wrap::world_identity::CurrentWorld(); }
 // The host arm (VOTVCOOP_RELOAD_HOST=1 with VOTVCOOP_SAVE: the save hosted again each cycle, as the Host button does it)
 // measures the grime lane. After each rehost's world has been indexed, the decals the lane lowered are counted for the
 // cycles whose save replay ran with the session live (the lane saw it): `rig: VERDICT reload-churn PASS` when none of
-// those lowered one, FAIL with the count when one did, INVALID when a step never came or no cycle was counted. It waits
-// on the lane's own tally, not on a dwell.
+// those lowered one, FAIL with the count when one did, INVALID when a step never came, when no cycle was counted, or, with
+// grime_replay_watch_off (the red), when the counted live replays lowered nothing (the instrument heard no end, so nothing was
+// measured). It waits on the lane's own tally, not on a dwell.
 constexpr const char* kVerdictTag = "reload-churn";
 // Index passes in a world: the first can run before the end events of its replay are drained, and the one after lowers what
 // they floored, so a third is the margin.
@@ -610,6 +611,12 @@ void RunProbe() {
             coop::rig_verdict::Say(kVerdictTag, coop::rig_verdict::Outcome::Invalid,
                                    "no cycle replayed with the session live: the order this defect needs did not occur "
                                    "(%d cycle(s))", cycles);
+        else if (coop::config::ResolveFlag(coop::config_registry::rows::grime_replay_watch_off))
+            // The red: with the replay watch off the elements stay held, so the replay's deletes end them and the window counts
+            // each. A live replay that lowered nothing here heard no end: it measured nothing, which is no pass.
+            coop::rig_verdict::Say(kVerdictTag, coop::rig_verdict::Outcome::Invalid,
+                                   "the red's %d live replay(s) of %d cycle(s) counted no end of the save's decals: the "
+                                   "instrument heard nothing, so nothing was measured", counted, cycles);
         else
             coop::rig_verdict::Say(kVerdictTag, coop::rig_verdict::Outcome::Pass,
                                    "%d of %d rehost cycle(s) replayed with the session live and lowered no decal", counted,

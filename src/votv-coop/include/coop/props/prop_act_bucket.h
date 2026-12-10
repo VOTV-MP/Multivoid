@@ -4,7 +4,7 @@
 // A client's PRE (on its own action, not our replay) lets the game refuse where the BP would refuse or do nothing; a verb it cannot
 // form from the copy, the hold or the amount it reads is cancelled and said once, never run unasked on a host-owned copy;
 // otherwise it announces the hold, asks the host and cancels. The host judges against its own copy, the hand lane's record of the
-// hold and the held item's ledger (coop/props/bucket_hold_ledger), RECORDS what the commit will apply, and grants; the target is
+// hold and the host's count of the held item (coop/items/item_contents), RECORDS what the commit will apply, and grants; the target is
 // reserved for the slot until its commit. The client replays its half (the game's verb, or a spend of the held item for the mix,
 // the trowel and the transfer) and commits 0 or 1; at 1 the host re-reads the judge's condition and writes the recorded value, and
 // bucket_sync tells every peer; at 0 the asker's copy is put back. The shape is MTA's vehicle in/out request: a request judged on
@@ -23,9 +23,10 @@
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
-#include "coop/props/bucket_hold_ledger.h"
+#include "coop/items/item_contents.h"
 #include "coop/props/bucket_sync.h"
 #include "coop/props/prop_act_families.h"
+#include "coop/props/prop_act_judge.h"
 #include "coop/props/prop_act_request.h"
 
 #include "ue_wrap/actors/bucket.h"
@@ -72,15 +73,13 @@ struct Judged {
 inline Judged g_judged[N::kMaxPeers];
 
 // A family's per-slot budget of asks that spend nothing the host sees: `{burst, per second}`. Soap and jar are bounded by the hand
-// lane's use count (hand_spend::Spend) instead. A bucket per family and slot, reset with the slot.
+// lane's use count (hand_spend::Spend) instead. Each is the budget field of its family's entry; the buckets are prop_act_judge's.
 inline constexpr N::IntentBudget kDipBudget{4.0f, 2.0f};
 inline constexpr N::IntentBudget kMixBudget{4.0f, 1.0f};
 inline constexpr N::IntentBudget kTrowelBudget{4.0f, 2.0f};
 inline constexpr N::IntentBudget kTransferBudget{8.0f, 4.0f};
-inline N::IntentBucket g_budget[6][N::kMaxPeers];   // by family byte - 6
 
 inline bool InRoster(uint8_t slot) { return slot >= 1 && slot < N::kMaxPeers; }
-inline N::IntentBucket& BudgetOf(N::PropActFamily f, uint8_t slot) { return g_budget[static_cast<uint8_t>(f) - 6][slot]; }
 
 // The wire's verb word: the first bytes little-endian, every byte after them zero.
 inline bool VerbZeroFrom(const PF::Verb& v, size_t from) {
@@ -172,6 +171,16 @@ inline bool HandHolds(N::Session& session, uint8_t slot, const wchar_t* base, st
     return !cls.empty() && coop::hand_item::HeldClassIsA(slot, base);
 }
 
+// The held bag's key, waited for: FitFamilyWait while item_contents's window for the slot is open (the request stays at its queue
+// head), FitFamilyHand at its bound, nothing once the key is observed (or none is owed).
+inline std::optional<Tally> HeldKeyWait(uint8_t slot) {
+    switch (coop::item_contents::WaitForHeldKey(slot)) {
+    case coop::item_contents::KeyWait::Waiting: return Tally::FitFamilyWait;
+    case coop::item_contents::KeyWait::Expired: return Tally::FitFamilyHand;
+    default: return std::nullopt;
+    }
+}
+
 // A commit of 1 on a target the host's own player or tick changed inside the round trip: counted, the host's row sent to the asker
 // alone, and the term that refused returned. The asker's spent held side stays spent (an Omega's put-on has the same cost); the
 // host's value is the truth. MTA corrects the source of a refused write alone (CGame.cpp:2775-2793, `pSourcePlayer->Send`): the
@@ -204,7 +213,7 @@ inline void NoteAborted(uint8_t slot, void* target) {
     coop::bucket_sync::SendRowTo(slot, target);
 }
 
-// The slot's reservation ended, the slot left, the session ended: the judged records and the budgets go (one entry carries them
+// The slot's reservation ended, the slot left, the session ended: the judged records go (one entry carries them
 // for the six, as the six share the records).
 void OnRelease(uint8_t slot);
 void OnPeerGone(uint8_t slot);

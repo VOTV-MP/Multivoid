@@ -10,6 +10,8 @@
 
 #include "coop/element/registry.h"
 #include "coop/props/photo_flash_sync.h"  // a camera's shutter and flash, every player's
+#include "coop/items/item_contents.h"      // the host's count of a held item, set on its holder
+#include "coop/interactables/cremator_fuel.h"  // the cremator's fuel, valve and nozzle, the host's
 #include "coop/world/plant_edit_gate.h"
 #include "coop/world/plant_sync.h"
 #include "coop/props/printer_sync.h"
@@ -33,6 +35,7 @@
 #include "coop/props/container_break.h"
 #include "coop/world/ground_hose_sync.h"
 #include "coop/world/spill_sync.h"
+#include "coop/props/craft_sync.h"
 #include "coop/props/chip_scrap_sync.h"
 #include "coop/world/sus_hole_intent.h"
 #include "ue_wrap/core/log.h"
@@ -268,6 +271,49 @@ bool HandlePropDriveEvent(net::Session& session,
         net::PhotoFlashAskPayload p{};
         std::memcpy(&p, msg.payload, sizeof(p));
         ::coop::photo_flash_sync::OnAsk(msg.senderPeerSlot, p);
+        break;
+    }
+    case net::ReliableKind::CraftRecipe: {
+        // HOST->ALL a recipe the host's save learned (coop/props/craft_sync).
+        if (session.role() == net::Role::Host || msg.senderPeerSlot != 0 ||
+            msg.payloadLen != sizeof(net::CraftRecipePayload)) {
+            UE_LOGW("event_feed: a learned recipe the wrong way or of %zu bytes from slot %d -- dropping",
+                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
+            break;
+        }
+        net::CraftRecipePayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        p.name[sizeof(p.name) - 1] = 0;
+        ::coop::craft_sync::OnRecipe(p);
+        break;
+    }
+    case net::ReliableKind::CraftAsk: {
+        // CLIENT->HOST a craft its player picked at a workbench (coop/props/craft_sync).
+        if (session.role() != net::Role::Host || msg.payloadLen != sizeof(net::CraftAskPayload)) {
+            UE_LOGW("event_feed: a craft ask the wrong way or of %zu bytes from slot %d -- dropping",
+                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
+            break;
+        }
+        net::CraftAskPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        p.result[sizeof(p.result) - 1] = 0;
+        ::coop::craft_sync::OnAsk(msg.senderPeerSlot, p);
+        break;
+    }
+    case net::ReliableKind::CrematorFuel: {
+        // HOST->ALL (coop/interactables/cremator_fuel). Exact length.
+        net::CrematorFuelPayload p{};
+        if (session.role() == net::Role::Host || msg.payloadLen != sizeof(p)) {
+            UE_LOGW("event_feed: a cremator fuel row the wrong way or of %zu bytes -- dropping",
+                    static_cast<size_t>(msg.payloadLen));
+            break;
+        }
+        std::memcpy(&p, msg.payload, sizeof(p));
+        if (p.key.len > sizeof(p.key.data) || p.pouring > 1 || p.nozzleInCan > 1 || !std::isfinite(p.gas)) {
+            UE_LOGW("event_feed: a cremator fuel row malformed -- dropping");
+            break;
+        }
+        ::coop::cremator_fuel::OnCrematorFuel(p);
         break;
     }
     case net::ReliableKind::FloodState:
@@ -562,6 +608,24 @@ bool HandlePropDriveEvent(net::Session& session,
         std::memcpy(&c, msg.payload, sizeof(c));
         if (intent) ::coop::ground_hose_sync::OnIntentChunk(c, msg.senderPeerSlot);
         else ::coop::ground_hose_sync::OnStateChunk(c, msg.senderPeerSlot);
+        break;
+    }
+    case net::ReliableKind::ItemContentState: {
+        // HOST->HOLDER (coop/items/item_contents). Exact length.
+        net::ItemContentStatePayload p{};
+        if (session.role() == net::Role::Host || msg.payloadLen != sizeof(p)) {
+            UE_LOGW("event_feed: an item content state the wrong way or of %zu bytes from slot %d -- dropping",
+                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
+            break;
+        }
+        std::memcpy(&p, msg.payload, sizeof(p));
+        const bool keyed = p.key.len > 0 && p.key.len <= sizeof(p.key.data);
+        if (p.op > net::kItemContentOpRestore || p.pad[0] != 0 || p.pad[1] != 0 || p.pad[2] != 0 || !std::isfinite(p.value) ||
+            p.value < 0.f || (p.op == net::kItemContentOpRestore) == keyed) {
+            UE_LOGW("event_feed: an item content state malformed -- dropping");
+            break;
+        }
+        ::coop::item_contents::OnState(p);
         break;
     }
     default:

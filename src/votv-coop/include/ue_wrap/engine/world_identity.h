@@ -36,6 +36,12 @@ void* CurrentWorld();
 // dereferences it.
 void* WorldOf(void* obj);
 
+// Whether `obj` belongs to a gameplay world (the untitled map, WorldKind::Gameplay) rather than the menu, the preload or
+// a tutorial map, by the world its own outer chain names, not the current world's refreshed answer: a watch inside a level
+// load asks it of the object being loaded. False when `obj` is not world-scoped or its world is not live. `obj` must be live
+// at the call. Game thread.
+bool IsGameplayWorldOf(void* obj);
+
 // Which of the game's worlds is current, the question every world gate actually asks,
 // answered by the one reader a dying world cannot hold alive. Computed inside the refresh, at
 // the instant the pointer comes out of the engine's own field, because the identity above
@@ -62,13 +68,9 @@ uint32_t Generation();
 // that belongs to one world and must forget it at once, where Generation is a poll. It runs with the refresh's
 // re-entrancy brake held, so it may call into the engine but must not wait on the world being resolved. A plain
 // function, not a closure, and it must not throw (noexcept: a throw would skip the other listeners of this edge, whose
-// refresh clock has already moved on); at most kMaxWorldChangeListeners, none removed. Registering one twice is one
-// entry. `who` names the registrant for the log. False when the list is full, with one Error naming `who`. Game thread.
+// refresh clock has already moved on); any number, none removed. Registering one twice is one entry. False only for a null function. Game thread.
 using WorldChangeFn = void (*)() noexcept;
-// The roster is 9 registrants (building_lifecycle, item_catalog, letgo_release_delay, drive_rack_sync, oven_progress_sync,
-// dingus_sync, prop_drive_stream, world_actor_connect, spawn_menu); the cap leaves room for three times as many.
-inline constexpr int kMaxWorldChangeListeners = 32;
-bool AddWorldChangeListener(WorldChangeFn fn, const char* who);
+bool AddWorldChangeListener(WorldChangeFn fn);
 
 // True when the reflection lookups this module needs could not be resolved (a recook renamed
 // the owning-world, player-controller or local-players property, or either of the two classes

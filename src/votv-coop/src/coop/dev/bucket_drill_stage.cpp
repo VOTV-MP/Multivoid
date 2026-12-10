@@ -51,6 +51,7 @@ std::wstring g_bKey[kMaxPlains], g_iKey[kMaxItems];
 int g_calm[kMaxPlains + kMaxItems] = {};
 float g_lastHeight[kMaxPlains] = {};   // each bucket's water at the stage's previous read (-1 none yet, set by StageReset)
 PlaceJob g_job;
+bool g_thawWaiting = false;   // the stage found only frozen water and waits for the thaw (its bound starts at the first such read)
 
 void* ClassOfProp(const wchar_t* name) {
     const std::wstring cls = std::wstring(name) + L"_C";
@@ -88,23 +89,59 @@ bool BoolOf(void* o, const wchar_t* name) {
     return o && R::FindBoolProperty(R::ClassOf(o), name, off, mask) && (static_cast<const uint8_t*>(o)[off] & mask) != 0;
 }
 
-// The nearest live water volume that is not frozen to `who`: its centre, the Z of its top and of its bottom. False when the world has none.
-bool NearestWater(void* who, ue_wrap::FVector& centre, float& topZ, float& bottomZ) {
+// What NearestWater found, and when it found none, which of the four cases it was: the class does not resolve, the anchor has no
+// location, the world has no live volume, or every live volume was rejected (frozen, or its bounds unreadable).
+struct WaterRead {
+    enum class Case { Found, NoClass, NoAnchorLocation, NoVolume, AllRejected } what = Case::NoClass;
+    int live = 0, frozen = 0, noBounds = 0;   // the live volumes seen, those frozen, those whose bounds could not be read
+};
+
+// Why no water was found, for the INVALID line and for the line said once while the drill waits for the thaw.
+std::string WaterWhy(const WaterRead& w) {
+    char buf[300];
+    switch (w.what) {
+    case WaterRead::Case::NoClass: return "the waterVolume_C class does not resolve";
+    case WaterRead::Case::NoAnchorLocation: return "the anchor's location cannot be read";
+    case WaterRead::Case::NoVolume: return "the world has no live waterVolume_C";
+    default:
+        std::snprintf(buf, sizeof(buf), "%d of the world's %d live water volumes are frozen (the game's winter: a Dec 5-31 date or a holiday set), %d have unreadable bounds",
+                      w.frozen, w.live, w.noBounds);
+        return buf;
+    }
+}
+
+// The nearest live water volume that is not frozen to `who`: its centre, the Z of its top and of its bottom. `Found` when the world has one.
+WaterRead NearestWater(void* who, ue_wrap::FVector& centre, float& topZ, float& bottomZ) {
+    WaterRead out;
     ue_wrap::FVector me{};
     void* const cls = OI::ClassByName(L"waterVolume_C");
-    if (!who || !cls || !E::TryGetActorLocation(who, me)) return false;
+    if (!cls) return out;
+    if (!who || !E::TryGetActorLocation(who, me)) {
+        out.what = WaterRead::Case::NoAnchorLocation;
+        return out;
+    }
     struct Ctx {
         bool found = false;
         float bestD = 0.f;
         ue_wrap::FVector me, centre;
         float top = 0.f, bottom = 0.f;
+        WaterRead* read = nullptr;
     } ctx;
     ctx.me = me;
+    ctx.read = &out;
     OI::ForEachInstance(cls, [](void* c, void* obj, int32_t) {
         auto* x = static_cast<Ctx*>(c);
-        if (!obj || !R::IsLive(obj) || R::NameStartsWith(R::NameOf(obj), L"Default__") || BoolOf(obj, L"frozen")) return;
+        if (!obj || !R::IsLive(obj) || R::NameStartsWith(R::NameOf(obj), L"Default__")) return;
+        ++x->read->live;
+        if (BoolOf(obj, L"frozen")) {
+            ++x->read->frozen;
+            return;
+        }
         ue_wrap::FVector origin{}, extent{};
-        if (!E::GetActorBounds(obj, false, origin, extent)) return;
+        if (!E::GetActorBounds(obj, false, origin, extent)) {
+            ++x->read->noBounds;
+            return;
+        }
         const float d = DG::Dist(origin, x->me);
         if (x->found && d >= x->bestD) return;
         x->found = true;
@@ -116,7 +153,9 @@ bool NearestWater(void* who, ue_wrap::FVector& centre, float& topZ, float& botto
     centre = ctx.centre;
     topZ = ctx.top;
     bottomZ = ctx.bottom;
-    return ctx.found;
+    if (ctx.found) out.what = WaterRead::Case::Found;
+    else out.what = out.live == 0 ? WaterRead::Case::NoVolume : WaterRead::Case::AllRejected;
+    return out;
 }
 
 // Each staged bucket's z and water, for a verdict that names where a bucket stood.
@@ -404,6 +443,7 @@ void StageReset() {
     for (int& c : g_calm) c = 0;
     for (float& h : g_lastHeight) h = -1.f;
     g_job = PlaceJob{};
+    g_thawWaiting = false;
 }
 
 void StageSetPlains(int n) {
@@ -422,6 +462,7 @@ std::wstring StageItemKey(int i) { return g_iKey[i]; }
 bool StageStep(coop::net::Session& s) {
     switch (g_ph) {
     case 0: {   // the places the stage needs: the client's puppet joined, or the host's own player
+        CalendarForce();   // the host's date must not freeze the water the stage fills buckets in
         void* const anchor = Anchor();
         if (!g_spec.nearHost && !HostMayStart(s)) return false;
         if (!anchor || !Local()) {
@@ -430,9 +471,26 @@ bool StageStep(coop::net::Session& s) {
         }
         ue_wrap::FVector water{};
         float top = 0.f;
-        if (!NearestWater(anchor, water, top, g_waterBottom)) {
-            Invalid("the world has no water volume that is not frozen: no bucket can be filled by the game's tick");
+        const WaterRead found = NearestWater(anchor, water, top, g_waterBottom);
+        if (found.what != WaterRead::Case::Found) {
+            // A frozen volume thaws on its own: the gamemode holds no holiday now (CalendarForce), and Update Season's 1 s loop writes
+            // the season again. Only frozen water is waited on, from the first frozen read, until the step's own bound; any other case
+            // can never change, so it says INVALID at once.
+            if (found.what != WaterRead::Case::AllRejected || found.frozen == 0) {
+                Invalid(("no bucket can be filled by the game's tick: " + WaterWhy(found)).c_str());
+                return false;
+            }
+            if (!g_thawWaiting) {
+                g_thawWaiting = true;
+                Go();
+                Fact("waiting for the water to thaw: %s", WaterWhy(found).c_str());
+            }
+            Late(("the water never thawed within the step's bound: " + WaterWhy(found)).c_str());
             return false;
+        }
+        if (g_thawWaiting) {
+            g_thawWaiting = false;
+            Fact("the water thawed: a volume stands that is not frozen");
         }
         for (int i = 0; i < g_spec.nItems; ++i) {   // an item beside a candidate place would block the game's place there
             const float side = (static_cast<float>(i) - 1.f) * g_spec.itemSpreadCm;

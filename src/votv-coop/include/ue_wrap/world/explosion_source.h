@@ -18,10 +18,6 @@ const wchar_t* ClassName(Kind k);
 // any other class, and for null. Game thread.
 Kind KindOfClass(void* cls);
 
-// The same, for the two projectile classes only: Rocket, Sticky, or None for any other class and for null. Reads
-// two classes, not seven, for the per-spawn test of a client. Game thread.
-Kind KindOfProjectileClass(void* cls);
-
 // Each class by object_index::ClassByName once the index backlog is empty, re-resolved when the index's listing
 // changes (a class unlisted since the last call is looked up again); never a walk. Cheap once all are held.
 // Game thread.

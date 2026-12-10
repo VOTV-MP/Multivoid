@@ -26,9 +26,16 @@ namespace coop::desk_snd_fx {
 
 void Install(coop::net::Session* session);
 
-// The desk whose cursor loop's falloff Tick has tried for (it took, or the dev red row left it without, or the attempt
-// failed and is repeated), null before any and after a session ends. For the desk audio probe, which judges at that event.
-void* CursorLoopDesk();
+// Called with the DeskSndOp and DeskSndComp index of a peer's desk sound once it was applied here, and whether it played:
+// false when the desk did not resolve or the replay did not play. A replay that played is reported while the component still
+// holds the falloff it plays through (the near-field one, or the game's own on the dev red row deskaudio_att_off). One
+// observer, game thread, null for none; for the desk audio probe, which judges what the replay played through.
+using ReplayObserver = void (*)(uint8_t op, int comp, bool played);
+void SetReplayObserver(ReplayObserver fn);
+
+// True once the audio seams are installed and the session is wired: a desk sound played now is forwarded to the peers.
+// For the desk audio probe's press, which must not fire before the seam can see it.
+bool SeamsForwarding();
 
 // Per net-pump tick (GT): lazy hook install (latched), instance-cache
 // refresh, ring flush -> wire, pending loop-apply retry, fires/sec counters

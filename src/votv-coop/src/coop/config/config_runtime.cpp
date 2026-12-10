@@ -235,6 +235,11 @@ SetResult SetForSessionAt(const Row* row, const char* value) {
         UE_LOGW("config: SESSION-SET %s REFUSED -- not a server setting, or not a valid value", row->key);
         return SetResult::Refused;
     }
+    if (config_registry::IsReplicated(row) && v.size() > config_registry::kServerSettingTextMax) {
+        UE_LOGW("config: SESSION-SET %s REFUSED -- longer than a server setting may be (%zu bytes)", row->key,
+                config_registry::kServerSettingTextMax);
+        return SetResult::Refused;
+    }
     {
         std::lock_guard<std::mutex> setLock(g_setMutex);
         if (internal::SessionRole() != 1) {
@@ -253,6 +258,7 @@ SetResult SetForSessionAt(const Row* row, const char* value) {
 SetResult SetForSession(const config_registry::FlagRow& row, const char* value) { return SetForSessionAt(row.row, value); }
 SetResult SetForSession(const config_registry::IntRow& row, const char* value) { return SetForSessionAt(row.row, value); }
 SetResult SetForSession(const config_registry::EnumRow& row, const char* value) { return SetForSessionAt(row.row, value); }
+SetResult SetForSession(const config_registry::StringRow& row, const char* value) { return SetForSessionAt(row.row, value); }
 
 SetResult SetValue(const config_registry::FlagRow& row, const char* value) {
     return internal::SetValueAt(internal::LiveIniPath(), row.row, value);

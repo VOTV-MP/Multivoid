@@ -41,27 +41,16 @@ bool Finite3(const float v[3]) { return std::isfinite(v[0]) && std::isfinite(v[1
 
 bool Zero3(const float v[3]) { return v[0] == 0.0f && v[1] == 0.0f && v[2] == 0.0f; }
 
-// A projectile class with the launcher that fires it: the only pairs the game's Blueprints produce.
-bool LegalPair(uint8_t projClass, uint8_t launcher) {
-    const auto rpg    = static_cast<uint8_t>(RC::Launcher::Rpg);
-    const auto sticky = static_cast<uint8_t>(RC::Launcher::StickyLauncher);
-    const auto witch  = static_cast<uint8_t>(RC::Launcher::WitchCar);
-    if (projClass == static_cast<uint8_t>(RC::ProjClass::Rocket)) return launcher == rpg || launcher == witch;
-    if (projClass == static_cast<uint8_t>(RC::ProjClass::Sticky)) return launcher == sticky;
-    return false;
-}
-
-bool FiredWellFormed(const coop::net::ProjectileFiredPayload& p) {
-    return p.shotId != 0 && LegalPair(p.projClass, p.launcher) && Finite3(p.origin);
-}
-
-// A kind with the source classes that cause it, the ids it carries, and the fields it leaves zero.
+// A kind with the source classes that cause it, the ids it carries, and the fields it leaves zero. A projectile's shotId
+// is its ShotReport's number, a u16 that is never 0; the shot's row must have this srcClass as its blast, which the judge
+// reads from the row once it has found the shot.
 bool RequestWellFormed(const coop::net::ExplosionRequestPayload& p) {
     if (!std::isfinite(p.pillLevel) || !Finite3(p.loc)) return false;
     const XS::Kind src = RC::KindOfSrcClass(p.srcClass);
     switch (static_cast<RC::RequestKind>(p.kind)) {
         case RC::RequestKind::Projectile:
-            return (src == XS::Kind::Rocket || src == XS::Kind::Sticky) && p.shotId != 0 && p.pillLevel == 0.0f;
+            return (src == XS::Kind::Rocket || src == XS::Kind::Sticky) && p.shotId != 0 &&
+                   p.shotId <= detail::kMaxShotId && p.pillLevel == 0.0f;
         case RC::RequestKind::Hand:
             return (src == XS::Kind::Grenade || src == XS::Kind::Pipebomb || src == XS::Kind::PoopGrenade ||
                     src == XS::Kind::SoapGrenade) && p.shotId == 0 && p.pillLevel == 0.0f;
@@ -73,37 +62,13 @@ bool RequestWellFormed(const coop::net::ExplosionRequestPayload& p) {
     return false;
 }
 
-// A rocket's life is 30 s and 2 s more are allowed; an entry past that can no longer be asked for. A sticky waits
-// for its launcher's RMB or destruction, so it has no age.
-constexpr uint64_t kRocketLifeMs = 32000;
-
-void ExpireRockets(detail::Slot& sl) {
-    if (sl.count == 0) return;
-    const uint64_t now = coop::net::NowMs();
-    for (size_t i = 0; i < sl.count;) {
-        const detail::Shot& sh = sl.shots[i];
-        if (sh.projClass == static_cast<uint8_t>(RC::ProjClass::Rocket) && now > sh.recvMs + kRocketLifeMs) {
-            for (size_t j = i + 1; j < sl.count; ++j) sl.shots[j - 1] = sl.shots[j];
-            --sl.count;
-            ++g_counters.expired;
-        } else {
-            ++i;
-        }
-    }
-}
-
 }  // namespace
 
 const char* RefusalName(Refusal r) {
     switch (r) {
         case Refusal::Malformed:     return "malformed";
-        case Refusal::DuplicateShot: return "duplicate_shot";
         case Refusal::QueueFull:     return "queue_full";
         case Refusal::NotWorldReady: return "not_world_ready";
-        case Refusal::NoLauncher:    return "no_launcher";
-        case Refusal::FungunRule:    return "fungun_rule";
-        case Refusal::NotSeated:     return "not_seated";
-        case Refusal::OriginBound:   return "origin_bound";
         case Refusal::UnknownShot:   return "unknown_shot";
         case Refusal::Reach:         return "reach";
         case Refusal::NoExplosive:   return "no_explosive";
@@ -151,19 +116,14 @@ void Install(coop::net::Session* s) {
 }
 
 void Tick() {
-    if (coop::spawn_authority::IsActiveClientSession()) {  // only a client reads a source class
-        XS::Resolve();
-        detail::TickClient();
-    }
+    if (coop::spawn_authority::IsActiveClientSession()) XS::Resolve();  // only a client reads a source class
     g_refusals.Flush(coop::net::RefusalTally::Clock::now());
     coop::net::Session* s = detail::SessionPtr();
     if (!s || !s->running() || s->role() != coop::net::Role::Host) return;
-    // Per slot, in order: its shots, then the blasts of those shots, then the blasts of its body, then its ATV's.
+    // Per slot, in order: the blasts of its shots (the shots lane served the shots before this tick), then the blasts of its
+    // body, then its ATV's.
     for (uint8_t slot = 1; slot < coop::net::kMaxPeers; ++slot) {
         detail::Slot& sl = g_slots[slot];
-        sl.fired.Serve(detail::kFired, coop::net::NowMs, [&](const detail::FiredItem& it) {
-            return detail::JudgeShot(slot, sl, it);
-        });
         sl.shotBlast.Serve(detail::kShotBlast, coop::net::NowMs, [&](const detail::RequestItem& it) {
             return detail::JudgeShotBlast(slot, sl, it);
         });
@@ -173,13 +133,11 @@ void Tick() {
         sl.atvBlast.Serve(detail::kAtvBlast, coop::net::NowMs, [&](const detail::AtvItem& it) {
             return detail::JudgeAtvBlast(slot, it);
         });
-        ExpireRockets(sl);
     }
 }
 
 void OnWorldChange() {
     for (int i = 0; i < g_slots.size(); ++i) g_slots[i] = detail::Slot{};
-    detail::ClearClientWorld();
 }
 
 void OnDisconnect() {
@@ -193,53 +151,25 @@ void OnDisconnect() {
                                     static_cast<unsigned long long>(g_counters.refused[r]));
         if (w > 0) n += static_cast<size_t>(w);
     }
-    // The accepted shots by launcher, the launchers that took one only; the label prints only when one did.
-    char   by[128];
-    size_t nb = 0;
-    by[0] = '\0';
-    for (size_t l = 0; l < RC::kLauncherSlots; ++l) {
-        if (g_counters.shotsAcceptedBy[l] == 0 || nb >= sizeof(by)) continue;
-        const int w = std::snprintf(by + nb, sizeof(by) - nb, " launcher%zu=%llu", l,
-                                    static_cast<unsigned long long>(g_counters.shotsAcceptedBy[l]));
-        if (w > 0) nb += static_cast<size_t>(w);
-    }
     const Counters& c = g_counters;
     const auto u = [](uint64_t v) { return static_cast<unsigned long long>(v); };
-    const bool hostSaw = n > 0 || c.shotsAccepted || c.evicted || c.expired || c.waited || c.lateAccepted ||
-                         c.requestsAccepted[0] || c.requestsAccepted[1] || c.requestsAccepted[2] ||
-                         c.requestsAccepted[3];
+    const bool hostSaw = n > 0 || c.waited || c.lateAccepted || c.requestsAccepted[0] || c.requestsAccepted[1] ||
+                         c.requestsAccepted[2] || c.requestsAccepted[3];
     if (hostSaw)
-        UE_LOGI("[EXPLOSION] request lane at disconnect: shots=%llu requests=%llu/%llu/%llu/%llu evicted=%llu "
-                "expired=%llu waited=%llu lateAccepted=%llu%s%s refused%s", u(c.shotsAccepted),
-                u(c.requestsAccepted[0]), u(c.requestsAccepted[1]), u(c.requestsAccepted[2]),
-                u(c.requestsAccepted[3]), u(c.evicted), u(c.expired), u(c.waited), u(c.lateAccepted),
-                nb > 0 ? " shotsBy" : "", by, line);
-    if (c.shotsSent || c.requestsSent[0] || c.requestsSent[1] || c.requestsSent[2] || c.requestsSent[3] ||
-        c.pendingDropped || c.pendingDead || c.pendingOrphaned || c.clientDropped || c.unmappedProjectile ||
-        c.shotNotAnnounced || c.atvBirthUnowned)
-        UE_LOGI("[EXPLOSION] request lane at disconnect (client): shotsSent=%llu requestsSent=%llu/%llu/%llu/%llu "
-                "pendingDropped=%llu pendingDead=%llu pendingOrphaned=%llu clientDropped=%llu "
-                "unmappedProjectile=%llu shotNotAnnounced=%llu atvBirthUnowned=%llu", u(c.shotsSent),
-                u(c.requestsSent[0]), u(c.requestsSent[1]), u(c.requestsSent[2]), u(c.requestsSent[3]),
-                u(c.pendingDropped), u(c.pendingDead), u(c.pendingOrphaned), u(c.clientDropped),
-                u(c.unmappedProjectile), u(c.shotNotAnnounced), u(c.atvBirthUnowned));
+        UE_LOGI("[EXPLOSION] request lane at disconnect: requests=%llu/%llu/%llu/%llu waited=%llu lateAccepted=%llu "
+                "refused%s", u(c.requestsAccepted[0]), u(c.requestsAccepted[1]), u(c.requestsAccepted[2]),
+                u(c.requestsAccepted[3]), u(c.waited), u(c.lateAccepted), line);
+    if (c.requestsSent[0] || c.requestsSent[1] || c.requestsSent[2] || c.requestsSent[3] || c.clientDropped ||
+        c.unmappedProjectile || c.atvBirthUnowned)
+        UE_LOGI("[EXPLOSION] request lane at disconnect (client): requestsSent=%llu/%llu/%llu/%llu clientDropped=%llu "
+                "unmappedProjectile=%llu atvBirthUnowned=%llu", u(c.requestsSent[0]), u(c.requestsSent[1]),
+                u(c.requestsSent[2]), u(c.requestsSent[3]), u(c.clientDropped), u(c.unmappedProjectile),
+                u(c.atvBirthUnowned));
     for (int i = 0; i < g_slots.size(); ++i) g_slots[i] = detail::Slot{};
     detail::ClearClient();
     detail::ClearAtvClient();
     g_counters = Counters{};
     g_refusals.Clear();
-}
-
-void OnFiredReceived(int senderSlot, const uint8_t* bytes, uint16_t len) {
-    if (!detail::ValidSenderSlot(senderSlot)) return;  // the dispatch's own guard, kept at this lane's edge
-    const auto slot = static_cast<uint8_t>(senderSlot);
-    coop::net::ProjectileFiredPayload p{};
-    if (!detail::SenderWorldReady(slot)) return detail::Refuse(slot, Refusal::NotWorldReady);
-    if (!bytes || len != sizeof(p)) return detail::Refuse(slot, Refusal::Malformed);
-    std::memcpy(&p, bytes, sizeof(p));
-    if (!FiredWellFormed(p)) return detail::Refuse(slot, Refusal::Malformed);
-    if (!detail::SlotOf(slot).fired.Push(detail::FiredItem{p, coop::net::NowMs()}, detail::kFiredCap))
-        detail::Refuse(slot, Refusal::QueueFull);
 }
 
 void OnRequestReceived(int senderSlot, const uint8_t* bytes, uint16_t len) {

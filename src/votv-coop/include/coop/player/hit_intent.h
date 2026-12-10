@@ -26,6 +26,7 @@ struct HitIntentPayload;
 
 namespace ue_wrap::script_gate {
 struct Call;
+enum class Verdict : uint8_t;
 }  // namespace ue_wrap::script_gate
 
 namespace coop::hit_intent {
@@ -48,6 +49,13 @@ struct Swing {
 // whoever called (the drill's reflected call too). False when the call's parameters did not resolve (said once) or
 // when another actor is the damager.
 bool ReadLocalSwing(const ue_wrap::script_gate::Call& c, Swing& out);
+
+// A router for the addDamage calls a gun makes (coop/shots): asked first on a client, before any melee claim. It returns
+// true when the call is a gun's, with `verdict` the one to give, and then no melee intent is made of it; false leaves the
+// call to the swing claims below. It runs inside the watch, on the game thread, and is installed once at the shots'
+// own install, so this lane never includes the shots.
+using ShotRouter = bool (*)(const ue_wrap::script_gate::Call& c, ue_wrap::script_gate::Verdict& verdict);
+void SetShotRouter(ShotRouter router);
 
 // Cache the session; a client takes the addDamage watch (once per process). Called each time the install fanout runs.
 void Install(coop::net::Session* session);

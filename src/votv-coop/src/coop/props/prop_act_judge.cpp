@@ -1,0 +1,83 @@
+// coop/props/prop_act_judge.cpp -- see coop/props/prop_act_judge.h.
+
+#include "coop/props/prop_act_judge.h"
+
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/element/intent_authority.h"
+#include "coop/element/registry.h"
+#include "coop/net/intent_bucket.h"
+#include "coop/net/net_clock.h"
+#include "coop/net/session.h"
+#include "coop/props/prop_act_families.h"
+#include "coop/props/prop_hold.h"
+
+namespace coop::prop_act_judge {
+namespace {
+
+namespace EL = coop::element;
+namespace PF = coop::prop_act_families;
+
+// A bucket per registered family and slot, by the family's place in the table (an id is a wire byte and bounds nothing).
+coop::net::IntentBucket g_buckets[PF::kMaxFamilies][coop::net::kMaxPeers];
+
+// The state families' drill reds (config_registry_rows_dev_prop_act_verb.inc), each read once: the reach step skipped, and the
+// reservation check skipped, so a second ask of a reserved target is granted too.
+bool ReachOff() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::prop_act_reach_off);
+    return s;
+}
+bool GrantTwice() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::prop_act_grant_twice);
+    return s;
+}
+
+}  // namespace
+
+bool ReadTarget(coop::net::Session& session, uint8_t slot, const coop::net::PropActRequestPayload& req,
+                coop::prop_act_host::internal::ActInputs& in, void*& actor, float& dist, float& allowed) {
+    const PF::Family* const fam = PF::Find(req.family);
+    const auto tok = EL::IntentTarget::ForClientIntent(session, slot, fam && fam->reachUU > 0.0f ? fam->reachUU : kActReachUU);
+    in.hasBody = tok.HasBody();
+    if (!in.hasBody) return false;
+    actor = fam ? EL::LiveActorOfType(req.eid, fam->target) : EL::LivePropActor(req.eid);
+    in.live = actor != nullptr;
+    if (!in.live) return false;
+    in.classOk = !fam || PF::InStateClasses(*fam, actor);
+    if (!in.classOk) return false;
+    // A family that ignores reservations (a crank beside a pour) is judged beside another slot's reservation, and one that ignores
+    // holds (a switch's toggle) beside a drive, a hook or the host's own grab.
+    if (!GrantTwice()) {
+        const coop::prop_hold::Holder who = coop::prop_hold::WhoHolds(actor, slot);
+        const bool ignored = who == coop::prop_hold::Holder::None ||
+                             (who == coop::prop_hold::Holder::Reservation ? fam && fam->ignoresReservation : fam && fam->ignoresHold);
+        in.heldByOther = !ignored;
+    }
+    if (in.heldByOther) return false;
+    const EL::IntentSubject sub = tok.Authorize(actor);
+    in.reach = sub.outcome;
+    dist = sub.distUU;
+    allowed = sub.reachUU;
+    if (in.reach == EL::IntentOutcome::OutOfReach && ReachOff()) in.reach = EL::IntentOutcome::Ok;
+    return in.reach == EL::IntentOutcome::Ok;
+}
+
+bool TakeBudget(uint8_t family, uint8_t slot) {
+    const size_t i = PF::IndexOf(family);
+    if (i >= PF::kMaxFamilies || slot >= coop::net::kMaxPeers) return false;
+    const coop::net::IntentBudget& budget = PF::Find(family)->budget;
+    if (budget.burst == 0.0f && budget.perSecond == 0.0f) return true;   // a family with no budget charges nothing, by contract
+    return g_buckets[i][slot].Take(budget, coop::net::NowMs());
+}
+
+void ResetBudgetsOf(uint8_t slot) {
+    if (slot >= coop::net::kMaxPeers) return;
+    for (auto& family : g_buckets) family[slot].Reset();
+}
+
+void ResetBudgets() {
+    for (auto& family : g_buckets)
+        for (coop::net::IntentBucket& b : family) b.Reset();
+}
+
+}  // namespace coop::prop_act_judge

@@ -116,7 +116,7 @@ One connection carries two kinds of traffic, split by reliability rather than by
   and vehicle lanes). Routing is `coop/dispatch/`: one drain and eleven family routers, each owning
   its kinds.
 
-Reliable traffic rides three lanes (high, default, transfer). Every kind that names an element or the world rides the one ordered default lane, the save stream rides the lowest, so a join's bulk stream never delays a teleport. A joiner's default-lane sends are held behind its snapshot until it completes. `[?]`
+Reliable traffic rides three lanes (high, default, transfer). Every kind that names an element or the world rides the one ordered default lane, the bulk transfer (the world save among it) rides the lowest, so a join's bulk stream never delays a teleport. A joiner's default-lane sends are held behind its snapshot until it completes. `[?]`
 A reliable send either enters the stream, enters a per-lane backlog, or the connection
 dies; it is never warned about and dropped (`coop/net/send_backlog`). The wire format is
 semantic: names, keys and positions, never engine addresses. Every message kind and the build

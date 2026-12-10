@@ -20,11 +20,6 @@ namespace coop::net { class Session; }
 
 namespace coop::prop_act_host {
 
-// The reach a take or use is allowed beyond the target's bounds and the pose-staleness ball. A lenient bound on the
-// sender's last-synced place, not its exact range: the shape of MTA's server cutoff (CGame.cpp:3113). A client's pat of an
-// Omega is judged by the same reach.
-inline constexpr float kActReachUU = 200.0f;
-
 void Install(coop::net::Session* session);
 void Tick();                                      // serves every slot's queue; flushes the refusal tally
 void OnDisconnect();                              // the session ended: tallies, refusals and reservations cleared
@@ -42,16 +37,21 @@ enum class Tally : uint8_t { TargetGone, BadCommit, HeldAtDisconnect, DestroyFai
                              GrantUnsent, UnpackRollFailed, ConvertFailed, FitUnread, FitBadFamily, FitTrash, FitNotProp, FitDenied, FitNoUseRow,
                              FitCollectRefused, FitPickupRefused, FitIgnoreSave, FitChild, FitPhysics, FitCanCollect,
                              FitCanHold, FitHeavy, FitMeshRoot, FitVolume, FitSaveClass, FitEquipRow, FitNotEdible,
-                             FitFamilyArg, FitFamilyRule, FitFamilyHand, FitFamilyBudget, FitFamilyUnread,
+                             FitFamilyArg, FitFamilyRule, FitFamilyHand, FitFamilyBudget, FitFamilyUnread, FitFamilyWait,
                              kCount };
-const char* TallyName(Tally t);   // "target_gone" ... "fit_family_unread"; "" past kCount
+// FitFamilyWait is no refusal and is never counted: a family's judge returns it for a verb on the held item whose key the host has
+// not observed yet, and the request stays at its queue head (WaitCause::HeldKey) inside item_contents's bounded window. That head
+// blocks the slot's later requests for up to the window's five seconds; at the bound the judge refuses as any other fit.
+const char* TallyName(Tally t);   // "target_gone" ... "fit_family_wait"; "" past kCount
 
 namespace internal {   // pure, no engine call: prop_act_selftest drives these (NOT the game thread)
-enum class ActVerdict : uint8_t { Wait, Gone, WrongFamily, Held, Reach, Grant };
+enum class ActVerdict : uint8_t { Wait, Gone, WrongFamily, Held, Reach, Grant, Dead };
 // Decide's inputs in the order Decide reads them. familyFits is read last: a request is refused for its act only
-// once everything cheaper (the body, the prop, the hold, the reach) has passed.
+// once everything cheaper (the body, the prop, the hold, the reach) has passed. `askerDead` is the sender's life, for every verb;
+// `classOk` is false for a target whose class is none of a state family's.
 struct ActInputs {
-    bool worldReady = false, holdsReservation = false, hasBody = false, live = false, heldByOther = false;
+    bool worldReady = false, holdsReservation = false, askerDead = false, hasBody = false, live = false, classOk = true,
+         heldByOther = false;
     coop::element::IntentOutcome reach = coop::element::IntentOutcome::NoBody;
     bool familyFits = false;
 };
@@ -67,7 +67,7 @@ struct ActTraits {
 bool PocketFits(const ActTraits& t);   // putObjectInventory2 and addObject
 bool HoldFits(const ActTraits& t);     // Hold Object and updateHold
 bool UseFits(const ActTraits& t);      // the use verbs the lane carries
-bool KnownFamily(uint8_t family);      // 1..3 and every family coop/props/prop_act_families registers
+bool KnownFamily(uint8_t family);      // 1..3 and every family coop/props/prop_act_families registers with a verb (not Apply::None)
 bool IsPropFamily(uint8_t family);     // 1..3: the verbs the prop census judges; a registered family judges itself
 // The first term of the verb's fit that is false, in the order the fit reads them; none when the act fits.
 std::optional<Tally> FirstRefusal(uint8_t family, const ActTraits& t);
@@ -82,11 +82,11 @@ CommitStep DecideCommit(bool matched, uint8_t committed, bool liveAndSame, bool 
                         bool familyApply = false);
 enum class AfterStep : uint8_t { DestroyFailed, FanOut };
 AfterStep AfterDestroy(bool destroyed);
-const char* VerdictName(ActVerdict v);   // "wait" "gone" "wrong-family" "held" "reach" "grant"
+const char* VerdictName(ActVerdict v);   // "wait" "gone" "wrong-family" "held" "reach" "grant" "dead"
 const char* CommitName(CommitStep s);    // "bad" "abort" "target-gone" "destroy" "snack-ended" "snack-applied" "family-apply"
 }  // namespace internal
 
-enum class WaitCause : uint8_t { NotReady, Reservation, NoBody, kCount };
+enum class WaitCause : uint8_t { NotReady, Reservation, NoBody, HeldKey, Feedback, kCount };   // Feedback: a HostRun verb waits for the asker's feedback seams
 
 // The counters the drills judge by. A slot outside 1..kMaxPeers-1 reads 0.
 uint32_t AnsweredFor(int slot, coop::net::PropActReason reason);   // replies sent per reason (Granted = grants)
@@ -105,6 +105,9 @@ bool CensusFits(void* actor, uint8_t family, Tally* first);
 // Called from OnPeerGone with the leaver's slot and the eid it held, after its reservation is released; null by default. The
 // departure's own event: the session-wide tally the same tick's DisconnectAll clears is not a place to read it from.
 void SetOnHeldAtDeparture(void (*fn)(uint8_t slot, uint32_t eid));
+// Called after a HostRun family's applyHostRun returned true (the verb ran on the host's copy for `slot`), with the request and the
+// target, before the grant is answered; null by default. The host's own event of a verb it ran for a client.
+void SetOnHostRun(void (*fn)(uint8_t slot, const coop::net::PropActRequestPayload& req, void* target));
 }  // namespace dev
 
 }  // namespace coop::prop_act_host

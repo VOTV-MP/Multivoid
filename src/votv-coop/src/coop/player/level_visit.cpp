@@ -665,8 +665,10 @@ void Install(coop::net::Session* session) {
     }
     if (!g_quitHooked) HookQuitGame();
     static bool s_listening = false;
-    if (!s_listening && !(s_listening = coop::puppet_events::AddPoseListener(&OnPose)))
-        UE_LOGW("level_visit: the pose listener list is full -- a visitor's copy is not hidden");
+    if (!s_listening) {
+        s_listening = true;
+        coop::puppet_events::AddPoseListener(&OnPose);
+    }
 }
 
 void OnPeerLeft(uint8_t slot) {

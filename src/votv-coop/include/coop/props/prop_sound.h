@@ -20,6 +20,22 @@
 
 namespace coop::prop_sound {
 
+// The falloff for a sound only the ones near its source should hear: full within 3 m, silent past 20 m, linear between.
+// att_default, the game's own world falloff, is full within 5 m and still audible at 155 m, which on one base is
+// everywhere. It serves ONLY the replay of another peer's desk or device sound; the presser's own sounds keep the game's
+// falloffs, as in single player. Built once, rooted for the process; null when it could not be built (an error, said once
+// and never retried): a caller then leaves its component's own settings as they are. Game thread.
+void* NearFieldAttenuation();
+
+// The near falloff's two distances, in cm from the source (chosen, not measured; the reasons are in prop_sound.cpp).
+inline constexpr float kNearFullCm = 300.f;      // full volume within it
+inline constexpr float kNearSilentCm = 2000.f;   // silent past it
+
+// A sound the game plays 2D for its own player, played at `actor`'s place through the near-field falloff, for a peer that
+// is not the one who caused it (coop/world/sound_relay's ScopedSuppress2D). False when the actor, the sound or the
+// actor's place did not resolve, or the near falloff could not be built (no sound then, rather than one without a falloff).
+bool PlaySoundAtActor(void* actor, void* sound, float volume, float pitch);
+
 // The FIXED E-action click (`use`, natively 2D grabber-only at 0.25)
 // spatialized at the grabbed prop -- the dominant "I grabbed something"
 // feedback every grab plays. Pairs with PlayGrabSound at the GRAB-IN edge.
@@ -30,7 +46,7 @@ void PlayUseClick(void* propActor);
 bool PlayFaucetClick(void* faucet);
 
 // A light switch's click (lightswitch, vol 0.25 / pitch 1.0, att_default -- the lamps' and the spotlight's own action plays
-// it at the prop), at a prop another player's press switched (coop/props/prop_switch_sync). The asset is found once a
+// it at the prop), at a prop another player's press switched (coop/props/prop_act_switch). The asset is found once a
 // world; a miss is said once and not asked again until the world changes. True when the play call was made.
 bool PlaySwitchClick(void* prop);
 

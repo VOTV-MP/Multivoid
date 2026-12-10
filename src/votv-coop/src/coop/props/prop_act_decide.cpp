@@ -18,8 +18,10 @@ namespace internal {
 ActVerdict Decide(const ActInputs& in) {
     if (!in.worldReady) return ActVerdict::Wait;
     if (in.holdsReservation) return ActVerdict::Wait;
+    if (in.askerDead) return ActVerdict::Dead;
     if (!in.hasBody) return ActVerdict::Wait;
     if (!in.live) return ActVerdict::Gone;
+    if (!in.classOk) return ActVerdict::WrongFamily;
     if (in.heldByOther) return ActVerdict::Held;
     // Authorize answers NoBody for the state HasBody reads, so this is the defence for a body lost between the two.
     if (in.reach == coop::element::IntentOutcome::NoBody) return ActVerdict::Wait;
@@ -29,7 +31,9 @@ ActVerdict Decide(const ActInputs& in) {
 }
 
 bool KnownFamily(uint8_t family) {
-    return IsPropFamily(family) || coop::prop_act_families::Find(family) != nullptr;
+    if (IsPropFamily(family)) return true;
+    const auto* const fam = coop::prop_act_families::Find(family);
+    return fam && fam->apply != coop::prop_act_families::Apply::None;   // a state-only family has no verb to ask
 }
 
 bool IsPropFamily(uint8_t family) {
@@ -86,6 +90,7 @@ std::optional<coop::net::PropActReplyPayload> ReplyFor(ActVerdict v, uint16_t id
     case ActVerdict::WrongFamily: return coop::net::PropActReplyPayload{id, 0, 2};
     case ActVerdict::Held:        return coop::net::PropActReplyPayload{id, 0, 3};
     case ActVerdict::Reach:       return coop::net::PropActReplyPayload{id, 0, 4};
+    case ActVerdict::Dead:        return coop::net::PropActReplyPayload{id, 0, 6};
     case ActVerdict::Wait:        break;
     }
     return std::nullopt;
@@ -114,6 +119,7 @@ const char* VerdictName(ActVerdict v) {
     case ActVerdict::Held:        return "held";
     case ActVerdict::Reach:       return "reach";
     case ActVerdict::Grant:       return "grant";
+    case ActVerdict::Dead:        return "dead";
     }
     return "";
 }

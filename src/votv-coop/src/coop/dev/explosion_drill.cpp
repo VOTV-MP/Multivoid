@@ -72,6 +72,7 @@ Arm ArmOf() {
         if (v == "spawn_malformed") return Arm::SpawnMalformed;
         if (v == "source_host") return Arm::SourceHost;
         if (v == "source_client") return Arm::SourceClient;
+        if (v == "source_shots") return Arm::SourceShots;
         if (v == "request_witch") return Arm::RequestWitch;
         Arm request{};
         if (detail::RequestArmFromName(v, request)) return request;

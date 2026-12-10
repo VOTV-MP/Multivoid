@@ -1,7 +1,7 @@
 // coop/player/puppet_seat.h -- the one owner of a remote driver's body sitting in its ATV's seat.
 //
 // The seat table (coop/interactables/atv_seat_table) says which ATV a peer sits on; this owner keeps that as a target per
-// peer slot and acts on it at the events that can change the answer: the seat change, the body's birth, a ragdoll stop.
+// peer slot and acts on it at the events that can change the answer: the seat change, the body's birth, a ragdoll rise or stop.
 // With a live ATV and a body it attaches the body to the ATV once (K2_AttachToActor, KeepWorld), so the engine carries the
 // body with the ATV and nothing writes it per frame, sets the AnimBP's seat pose (`isOnAtv`) and turns collision off. When
 // the target goes it detaches, restores the pose and collision, and tells the RemotePlayer to re-base its yaw.
@@ -26,7 +26,8 @@ void SetResolver(Resolver fn);
 // What the owner did for a slot, told to the observer after each outcome: released, attached, held (a target and no body yet)
 // or failed (no live ATV, no seat transform, or an attach that did not run). `offsetCm` is the body's distance from the ATV's
 // root at an attach, `onAtv` its AnimBP's seat pose and `collision` its collision, read after the outcome's own writes.
-enum Outcome : int { kReleased = 0, kAttached = 1, kHeldNoBody = 2, kResolveFailed = 3 };
+// kReleasedForFall: ReleaseForFall let go of a seated or attached body as its fall began (the body style of PeerRagdoll).
+enum Outcome : int { kReleased = 0, kAttached = 1, kHeldNoBody = 2, kResolveFailed = 3, kReleasedForFall = 4 };
 using Observer = void (*)(uint8_t slot, int outcome, const std::wstring& key, float offsetCm, bool onAtv, bool collision);
 // Null = no call, and none of the reads. Game thread.
 void SetObserver(Observer fn);
@@ -44,6 +45,12 @@ void OnPuppetSpawned(uint8_t slot);
 
 // The slot's body came back from a ragdoll display (the attachment the display made is gone): a stored target is applied.
 void OnBodyChanged(uint8_t slot);
+
+// The slot's body is about to fall as a body display: when it is carried (an ATV seat held by this owner, or any attach
+// parent) it is detached keeping its world transform and its collision is turned back on, so the simulating Mesh is not
+// fought. The seat target stays; the fall's end (OnBodyChanged) seats it again or releases its pose. A no-op for a body
+// that is not carried. Game thread.
+void ReleaseForFall(uint8_t slot);
 
 // True while the slot's body is attached to a live ATV by this owner: its pose is the ATV's, and the stream's pose is not
 // written. A memory test, no engine call.

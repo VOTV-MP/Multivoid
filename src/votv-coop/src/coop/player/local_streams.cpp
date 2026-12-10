@@ -3,6 +3,7 @@
 // coop/player/local_streams.h.
 
 #include "coop/player/local_streams.h"
+#include "coop/player/local_streams_ragdoll.h"
 
 #include "coop/dev/perf_probe.h"
 #include "coop/dev/swinger_drill.h"  // NoteReleased
@@ -69,10 +70,6 @@ coop::element::ElementId g_lastHeldEid = coop::element::kInvalidId;
 uint16_t g_holdGen = 0;
 uint64_t g_propEmitCount = 0;
 
-// The ragdoll-physics edge state, file scope for the same reason; cleared by OnSessionStart.
-bool g_wasRagdolling = false;
-uint64_t g_ragdollEmitCount = 0;
-
 // The release branch below re-enters EVERY pump tick for the whole flight of a thrown clump --
 // it deliberately keeps the held cache so the stream continues -- while its verdict stays
 // constant across that window. These remember the verdict already reported so the branch logs
@@ -112,9 +109,9 @@ bool ReadLocalPose(void* local, void* controller, coop::net::PoseSnapshot& out) 
     // AnimBP head look-at reads it so the head turns where the source's camera looks.
     out.headYawDelta = ue_wrap::NormalizeAxis(ctlRot.Yaw - actorRot.Yaw);
     out.speed = std::sqrt(vel.X * vel.X + vel.Y * vel.Y);
-    // The airborne bit: the receiver clears the puppet's leg IK for the airborne window so the foot
-    // trace does not plant its feet while the source jumps or falls. Read through the wrapper,
-    // which guards the actor and the movement component.
+    // The airborne bit: the receiver writes the puppet's MovementMode (falling or walking) from it. The
+    // AnimBP reads Velocity only and useLegIK is never written, so the mode changes no pose. Read
+    // through the wrapper, which guards the actor and the movement component.
     out.stateBits = 0;
     if (ue_wrap::puppet::ReadCharacterIsFalling(local)) {
         out.stateBits |= coop::net::kStateBitInAir;
@@ -429,8 +426,7 @@ void OnSessionStart() {
     g_stillFromRot = {};
     g_lastHeldEid = coop::element::kInvalidId;
     g_propEmitCount = 0;
-    g_wasRagdolling = false;
-    g_ragdollEmitCount = 0;
+    ResetRagdollStream();
     g_relEdgeLoggedEid = coop::element::kInvalidId;
     g_relEdgeLoggedSkip = -1;
     g_gapLoggedEid = coop::element::kInvalidId;
@@ -755,37 +751,7 @@ void Tick(coop::net::Session& session, void* local, void* controller) {
         }
     }
 
-    // The ragdoll physics stream: while the native ragdoll exists (the C key, a faint, a KO) the
-    // pelvis world transform and velocities are published so each peer's mirror slaves its pelvis
-    // to the real ragdoll instead of simulating its own flop; the read returns false when not
-    // ragdolling, so the active-to-idle transition is the recover edge.
-    {
-        ue_wrap::FVector rdLoc{}, rdLin{}, rdAng{};
-        ue_wrap::FRotator rdRot{};
-        if (ue_wrap::engine::ReadLocalRagdollPelvisPhysics(local, rdLoc, rdRot, rdLin, rdAng)) {
-            coop::net::RagdollPoseSnapshot rp{};
-            rp.x = rdLoc.X; rp.y = rdLoc.Y; rp.z = rdLoc.Z;
-            // The rotation normalised at the wire boundary; the velocities go raw.
-            rp.pitch = ue_wrap::NormalizeAxis(rdRot.Pitch);
-            rp.yaw   = ue_wrap::NormalizeAxis(rdRot.Yaw);
-            rp.roll  = ue_wrap::NormalizeAxis(rdRot.Roll);
-            rp.linVelX = rdLin.X; rp.linVelY = rdLin.Y; rp.linVelZ = rdLin.Z;
-            rp.angVelX = rdAng.X; rp.angVelY = rdAng.Y; rp.angVelZ = rdAng.Z;
-            session.SetLocalRagdollPose(true, rp);
-            g_wasRagdolling = true;
-            const uint64_t n = ++g_ragdollEmitCount;
-            if (n <= 3 || (n % 60) == 0) {
-                const float linMag = std::sqrt(rdLin.X * rdLin.X + rdLin.Y * rdLin.Y + rdLin.Z * rdLin.Z);
-                UE_LOGI("net: RagdollPose emit #%llu -> pelvis(%.0f, %.0f, %.0f) rot(%.0f, %.0f, %.0f) |linVel|=%.0f cm/s",
-                        static_cast<unsigned long long>(n),
-                        rp.x, rp.y, rp.z, rp.pitch, rp.yaw, rp.roll, linMag);
-            }
-        } else if (g_wasRagdolling) {
-            session.SetLocalRagdollPose(false, {});
-            g_wasRagdolling = false;
-            UE_LOGI("net: RagdollPose stream STOP (local player recovered)");
-        }
-    }
+    TickRagdollStream(session, local);
 }
 
 }  // namespace coop::local_streams

@@ -21,6 +21,7 @@
 #include "coop/props/prop_wire_parity.h"         // PhysFlagsOf (frozen, static and sleep)
 #include "coop/props/remote_prop_spawn.h"
 #include "coop/session/host_world_settle.h"  // Settled: the host's start-up births are not live edits
+#include "coop/shots/shot_rows.h"            // HasShowCopy: a shot actor the watchers are cued to, never expressed
 #include "coop/props/join_membership_sweep.h"  // the join claim and sweep
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/game_thread.h"
@@ -272,6 +273,8 @@ void OnFinishSpawnFunc(void* /*context*/, void* /*srcObj*/, void* result) {
         return;
     }
     if (!ue_wrap::prop::IsDescendantOfProp(actor)) return;  // KEYED Aprop_C lineage only
+    // The host's own rocket is shown to a client by its cue (coop/shots/shot_cue), never expressed as a world prop.
+    if (coop::shots::HasShowCopy(R::ClassOf(actor))) return;
     if (coop::level_visit::InVisitedMap(actor)) return;    // a visited map's own prop
     // An actor the init seam already tracked has its row out; only a fall and a container's contents
     // are left to give it, so it is queued when it can fall (a spawn-menu barrel takes that route) or

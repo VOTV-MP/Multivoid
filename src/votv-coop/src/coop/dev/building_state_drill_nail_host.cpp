@@ -103,10 +103,7 @@ void HostTick(N::Session& session) {
             return;
         }
         PD::SetEndListener(&OnEnd);
-        if (!coop::element::death_seam::Subscribe(coop::element::ElementType::Building, &OnNailEnd)) {
-            End(Outcome::Invalid, "the death seam's table for building pieces is full: n6 cannot hear the nail's end");
-            return;
-        }
+        coop::element::death_seam::Subscribe(coop::element::ElementType::Building, &OnNailEnd);
         Enter(Phase::MoveHost);
         return;
 

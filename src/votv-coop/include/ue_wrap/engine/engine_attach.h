@@ -9,6 +9,7 @@
 #include "ue_wrap/core/types.h"
 
 #include <cstdint>
+#include <vector>
 
 namespace ue_wrap::engine {
 
@@ -77,11 +78,36 @@ int GetActorRootCollisionEnabled(void* actor);
 int GetComponentCollisionEnabled(void* component);
 bool SetComponentCollisionEnabled(void* component, uint8_t collisionType);
 
+// UPrimitiveComponent::GetCollisionObjectType, the ECollisionChannel the component answers as (0 WorldStatic, 1 WorldDynamic,
+// 2 Pawn, 3 Visibility, 4 Camera, 5 PhysicsBody...); -1 for anything that is not a live primitive component or when the call did not run.
+int GetComponentCollisionObjectType(void* component);
+
+// UPrimitiveComponent::SetCollisionObjectType (Engine.hpp:17390, param `Channel`): the channel the component answers as. The
+// component's responses are kept; false for anything that is not a live primitive component or when the call did not run.
+bool SetComponentCollisionObjectType(void* component, uint8_t channel);
+
 // `actor`'s OWN primitive components, root first: the root and every component below it in the attach tree, at any
 // depth, that the actor owns (OuterOf == actor). A component another actor owns (an attached actor's) is neither
-// listed nor descended. Up to `max` into `out`; returns the count, 0 for a dead actor or a root that is not a
-// primitive, and -1 when `max` or the walk's bound would leave the list partial. Game thread.
-int OwnPrimitiveComponents(void* actor, void** out, int max);
+// listed nor descended. `out` is cleared and filled; returns the count, 0 for a dead actor or a root that is not a
+// primitive, and -1 when one of the walk's bounds would leave the list partial. The list holds every primitive the
+// walk found: the walk's bound of components visited limits it. Game thread.
+// `stop` says why the walk ended: which bound a -1 reached (None for a complete walk, a dead actor or a root that is not
+// a primitive), that bound's value, and the counts at the moment it was reached: primitives listed, components
+// visited, and the largest AttachChildren count read.
+enum class WalkBound : uint8_t {
+    None,
+    ComponentsVisited,    // the walk's bound of components visited
+    ChildrenPerComponent, // one AttachChildren count past the bound, which is not a count
+    PendingStack,         // more components waiting than the walk's stack holds
+};
+struct OwnWalkStop {
+    WalkBound bound = WalkBound::None;
+    int limit = 0;
+    int primitives = 0;
+    int visited = 0;
+    int largestChildren = 0;
+};
+int OwnPrimitiveComponents(void* actor, std::vector<void*>& out, OwnWalkStop& stop);
 
 // SetNotifyRigidBodyCollision on the root; false keeps the collision but silences the
 // OnComponentHit BP events (a mirror clump's landing handler would spawn a second pile).

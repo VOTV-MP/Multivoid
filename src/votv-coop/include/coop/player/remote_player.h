@@ -2,9 +2,9 @@
 // state (the streamed pose, the interpolation, the vitals) and a pointer to the engine actor it
 // renders through: a mainPlayer_C orphan spawned inert, its per-screen systems stripped, its
 // GameMode pointer nulled and its actor and movement ticks disabled. The puppet's AnimBP reads
-// its own movement component's Velocity and MovementMode for locomotion and leg IK, and
-// ApplyToEngine writes those fields each tick from the streamed pose, as the local player's
-// possessed component does. Engine memory is reached only through ue_wrap.
+// its own movement component's Velocity for locomotion, and ApplyToEngine writes that field
+// (and MovementMode, which the AnimBP does not read) each tick from the streamed pose, as the
+// local player's possessed component does. Engine memory is reached only through ue_wrap.
 
 #pragma once
 
@@ -15,7 +15,7 @@
 #include "coop/player/puppet_body_yaw.h"
 #include "coop/player/players_registry.h"  // kPeerIdUnknown
 #include "coop/player/puppet_footsteps.h"
-#include "coop/player/remote_player_ragdoll.h"
+#include "coop/player/peer_ragdoll.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/types.h"
 
@@ -64,9 +64,9 @@ public:
 
     void Tick();
 
-    // Ragdoll physics sync, on each fresh RagdollPose packet while the peer ragdolls: slaves the
-    // mirror body's pelvis velocity to the sender's ragdoll and stamps the streamed pelvis rotation
-    // the next ApplyToEngine drives. A no-op until a ragdoll body exists. Game thread only.
+    // Ragdoll physics sync, on each fresh RagdollPose packet while the peer ragdolls: the first one after the
+    // wire bit's edge completes the display's rise, later ones drive it (the plush's pelvis velocity, or the
+    // body's follow of the streamed pelvis). A no-op until a rise is pending or shown. Game thread only.
     void SetRagdollPose(const coop::net::RagdollPoseSnapshot& snap);
 
     // Tear down the puppet (DestroyActor on the engine actor) and its nameplate. Called on peer
@@ -82,6 +82,14 @@ public:
 
     // The engine-reported location; false when the puppet is not valid or the read failed.
     bool TryGetLocation(ue_wrap::FVector& out) const;
+
+    // Where the pose stream has put the puppet (the interpolated pose, a base's offset resolved), read from this object and
+    // not asked of the engine: no dispatch. False before the first pose, when it stands at its spawn placeholder. For a test
+    // that only needs the place to within the interpolation's trail (a near list). Game thread.
+    bool TryGetStreamedLocation(ue_wrap::FVector& out) const {
+        out = hasPose_ ? WorldPos() : ue_wrap::FVector{};
+        return hasPose_;
+    }
 
     // The world point the nameplate and the voice speaker anchor to: the head bone of the mesh the
     // peer is rendered by (the ragdoll body while ragdolled, the skin mesh otherwise), lifted above
@@ -125,14 +133,20 @@ public:
     // True while the hurt-flash window is active (a test seam).
     bool IsHurtFlashing() const { return hurtFlashActive_; }
 
-    // True while a ragdoll display body is spawned: the peer is ragdolled (fainted, fell, died).
+    // True from the wire bit's edge while the peer's fall is displayed or its rise is pending; false after a failed rise.
     bool IsRagdollDisplayed() const { return ragdoll_.Active(); }
-    // The spawned playerRagdoll_C body and its GUObjectArray index, for a liveness-guarded deref in
-    // tests.
-    void* RagdollBody() const { return ragdoll_.Body(); }
-    int32_t RagdollBodyIdx() const { return ragdoll_.BodyIdx(); }
-    // True if `actor` is this puppet's actor (a pointer compare) or its ragdoll display body while that body
-    // is live at its recorded index. False for null.
+    // The simulating skeletal mesh that renders the fallen peer (the puppet's `Mesh`, or the plush's mesh); null unless
+    // the display is shown. Slot-validated, so a test may deref it at once.
+    void* FlopComponent() const { return ragdoll_.FlopComponent(); }
+    // The puppet's own `Mesh` while a body fall is shown (the voice speaker attaches to it), else null.
+    void* OwnFallenMesh() const { return ragdoll_.OwnMesh(); }
+    void* PlushActor() const { return ragdoll_.PlushActor(); }
+    PeerRagdoll::Streamed LastStreamed() const { return ragdoll_.LastStreamed(); }
+    PeerRagdoll::RisePlacement RisePlaced() const { return ragdoll_.RisePlaced(); }
+    void SayRagdollFollowEnd() { ragdoll_.SayFollowEnd(); }
+    const std::string& AppliedSkin() const { return appliedSkin_; }
+    // True if `actor` is this puppet's actor (a pointer compare) or its displayed fall: the `Mesh` under a body, the
+    // live plush actor under the plush. False for null.
     bool OwnsBody(void* actor) const;
 
     void* actor() const { return actor_; }
@@ -206,6 +220,9 @@ private:
     ue_wrap::CachedObjRef refusedBase_;
     // Judges the base `snap` names and rides it or leaves it (one attach attempt per change of base).
     void UpdateBase(const coop::net::PoseSnapshot& snap);
+    // Tells the seat owner this puppet's ragdoll display stopped (the end, a death under it, a failed rise): a stored seat is
+    // applied. The riders drill's red `ragdoll_restore_off` makes it say nothing.
+    void NoteRagdollStopped();
     // The base `snap` names that this puppet may ride now: none for a pose naming none or one this peer does not resolve, one
     // refused, and while the body is ragdolled or seated (those attachments own its transform).
     BaseClaim ClaimOf(const coop::net::PoseSnapshot& snap);
@@ -287,13 +304,13 @@ private:
     coop::puppet_footsteps::Stride footsteps_{};
     // The state bits (in air, ragdolled, burning), snapped on every SetTargetPose, never
     // interpolated. ApplyToEngine drives the movement mode from bit 0: set is falling, clear is
-    // walking, which the AnimBP reads to gate the foot IK.
+    // walking; the AnimBP reads no MovementMode (its foot IK lives in normalState's cached pose).
     uint8_t          curStateBits_ = 0;
-    // The ragdoll display. Its whole lifecycle (the wire-bit edge spawning an invisible
-    // playerRagdoll_C attached at the pelvis, the pelvis stream, the attached-transform drive, the
-    // teardown) lives in coop/player/remote_player_ragdoll.h; the glue here keys off its returns
+    // The ragdoll display. Its whole lifecycle (the wire-bit edge arming a rise, the first pose
+    // packet completing it as the puppet's own body or the plush, the pose stream, the drive, the
+    // teardown) lives in coop/player/peer_ragdoll.h; the glue here keys off its returns
     // (a stop resets bodyYaw_, an applied pose sets dirty_). Torn down in Destroy.
-    RagdollDisplay   ragdoll_;
+    PeerRagdoll      ragdoll_;
     // The flame shown on this puppet, from the owner's burning bit: only the body's burningEffect
     // component, switched on and off; never ignite, its damage loop, its 2D pain sound or its camera
     // turn, which are the owner's. Re-asserted while the bit holds, so a respawned body shows it again.

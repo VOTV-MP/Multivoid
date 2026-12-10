@@ -10,7 +10,9 @@ namespace coop::dev::drill_hand {
 // `L"None"` and no class. False when there is no local player or either write fails. Game thread only: a drill on
 // another thread runs it through game_thread::RunAndWait, which itself refuses to be called from the game thread.
 // `fuel`, when given, is the amount a gas can in the hand loads with (ue_wrap/actors/inventory::WriteHeldItem).
-bool TakeIntoHandNow(const wchar_t* item, const wchar_t* cls, const float* fuel = nullptr);
+// `key`, when given, is the key the item in the hand carries: the host can name it, and count what it holds (item_contents::dev::
+// SeedStaged) as it would have counted the take of an item a player picked up.
+bool TakeIntoHandNow(const wchar_t* item, const wchar_t* cls, const float* fuel = nullptr, const wchar_t* key = nullptr);
 
 // The held-subclass arms' items (explosion_drill=request_rocket_rapid, flood_drill=mend_tape, atv_gate_drill=tape_repair): each
 // has nothing of its own beside its parent, so the constants are the hand-write row and the class, and for the rapid launcher

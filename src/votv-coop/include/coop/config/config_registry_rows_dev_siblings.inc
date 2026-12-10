@@ -35,6 +35,8 @@
 
 // The cremator probe's and lever lane's rows: their own file, one concept, included as _dev_vulkan.inc is above.
 #include "coop/config/config_registry_rows_dev_cremator.inc"
+// The cremator's fuel lane: its red arms, their own file, one concept.
+#include "coop/config/config_registry_rows_dev_cremator_fuel.inc"
 
 // The woodchipper lane's drill and red arms: their own file, one concept, included as _dev_cremator.inc is above.
 #include "coop/config/config_registry_rows_dev_woodchipper.inc"
@@ -91,6 +93,33 @@
 #include "coop/config/config_registry_rows_dev_event_cue.inc"
 // The puppet gravity gun drill and its red arm: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_puppet_gravgun.inc"
+// The metal detector drill and its red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_detector.inc"
 // The butter churn drill's red arms and its knob: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_churn.inc"
+// The state families' drill red arms (the treasure chest, the bee box): their own file, one concept.
+#include "coop/config/config_registry_rows_dev_prop_act_verb.inc"
 #include "coop/config/config_registry_rows_dev_printer.inc"  // the 3D printer lane's model seam and its stand-in red arm: their own file
+
+// The director stuck watchdog's drill knob and red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_director.inc"
+// The bulk transfer's drill, its misbehaving sender and its red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_bulk.inc"
+// The vending machine lane's drill red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_vending.inc"
+// The shot mechanism's red arms (the host's judge and the receive boundary): their own file, one concept.
+#include "coop/config/config_registry_rows_dev_shots.inc"
+// The claims base's drill, its end trigger and its red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_claims.inc"
+// The holidays drill and its two red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_holidays.inc"
+// The object-content lane's drill rows (the hostile arm, the cap knob and the red arms): their own file, one concept.
+#include "coop/config/config_registry_rows_dev_content.inc"
+// The fallen peer's body: the anatomical limits of its physics asset's joints: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_ragdoll.inc"
+// The fallen peer's drill: its arm and eleven red knobs: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_ragdoll_drill.inc"
+// The fire drill's red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_prop_act_fire.inc"
+// The families ported from the prop verb lane onto prop_act, their drill and its red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_prop_act_port.inc"

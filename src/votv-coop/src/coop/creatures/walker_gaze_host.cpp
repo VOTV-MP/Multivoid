@@ -335,11 +335,8 @@ void Install(coop::net::Session& session) {
     UE_ASSERT_GAME_THREAD("walker_gaze_host::Install");
     if (session.role() != coop::net::Role::Host || g_subscribed) return;
     g_subscribed = true;
-    const bool target = WT::SubscribeTargetChanged(&OnTargetChanged);
-    const bool graph = WT::SubscribeGraph(&OnGraph);
-    if (!target || !graph)
-        UE_LOGE("walker_gaze_host: the target module's subscriber table is full (target %d, graph %d) -- a client's gaze does not "
-                "freeze its walker", target ? 1 : 0, graph ? 1 : 0);
+    WT::SubscribeTargetChanged(&OnTargetChanged);
+    WT::SubscribeGraph(&OnGraph);
 }
 
 void OnSeen(const coop::net::WalkerSeenPayload& p, uint8_t senderSlot) {

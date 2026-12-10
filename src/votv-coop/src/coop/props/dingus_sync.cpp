@@ -347,8 +347,7 @@ void Install(N::Session* session) {
         g_taken = sg::WatchName(kRowTouch, kTagTouch, nullptr, &OnTouchPost);
         g_watched = true;
         if (!g_taken) UE_LOGE("dingus_sync: the watch on prop_dingus_C's touch was refused");
-        if (!ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange, "dingus_sync"))
-            UE_LOGE("dingus_sync: the world-change list is full -- the found set is dropped at the session's end only");
+        ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
     }
     if (!g_subscribed && session && session->role() == N::Role::Host) {
         g_subscribed = coop::prop_element_tracker::SubscribeHostPropExpressed(&OnExpressed);

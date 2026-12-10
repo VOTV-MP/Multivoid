@@ -80,7 +80,7 @@ inheritance: of the 87 classes that register an event, 21 implement it, eleven t
 `actor_save_C`, seven through `prop_C`, and `ATV`, `kerfurOmega` and `firetank` directly. A mirror
 lane that owns such a class already refuses its local spawn on a client; for the rest the joiner
 runs the event's own actor from its saved state. Neither has been measured per class.
-The host then streams the file on the transfer lane in chunks paced by send-buffer backpressure (`coop/save/save_transfer`). The game
+The host then sends the file as one bulk transfer of the Save type on the transfer lane, up to 128 MiB, paced by send-buffer backpressure (`coop/net/bulk`, `coop/save/save_transfer`); a world past the bound ends that join with MV-H36 and tells the host's player why, and a host whose own sender refuses the stream ends it at once with MV-H38. The game
 writes a save in place, with no rename, so the file is trusted only when its size and timestamp
 hold across two polls and two full reads agree. A joiner that asks while the host is still loading its
 world -- a quick rejoin after a rehost lands seconds after the host is up -- waits for that world, the
@@ -89,7 +89,7 @@ against; a host world that never comes in ends that join as the host never prepa
 capture cannot run otherwise, at the menu or with the world identity unreadable, the host streams its
 slot file as it is on disk (the stale fallback; the reconcile in step 6 owns the difference, and the
 meadow, signal and email seeds are skipped).
-If the host has no save at all, the header says so and the joiner boots a fresh world.
+If the host has no save at all, it sends an empty stream and the joiner boots a fresh world.
 
 Prepended to the blob, under the same checksum, is the identity sidecar: the map from the save's
 array index to the host's element id for the objects the save keeps without a key (chip piles and
@@ -130,8 +130,9 @@ are the client's own rebuild churn, and broadcasting them would destroy the host
 (a bare client join would strip the host of most of its keyed props), so the destroy seam runs
 inside a world-load episode that suppresses the broadcast
 (`coop/session/world_load_episode`). The loader's last step is the gamemode's `loadObjects`, the
-world's save replay. It deletes the map's own grime decals and spawns the save's at the same keys; those deletes are
-no wipe, so the grime lane's index forgets everything as the replay begins (`coop/interactables/grime_sync`). A rehost
+world's save replay. It deletes the map's own grime decals and spawns the save's at the same places; those deletes are
+no end, so the host retires every grime element without an end as the replay begins and mints the save's decals anew
+(`coop/interactables/grime_decal_host`). A rehost
 in one game process had read them as wipes to zero and lowered 889 of the save's decals with them
 (Ghezra/Multivoid#36) `[V]` (the reload-churn autotest's host arm, `VOTVCOOP_RUN_RELOAD_CHURN=1 VOTVCOOP_RELOAD_HOST=1`,
 build 4be79d00: a rehost whose replay ran with the session live lowered none, and with the lane's watch of the replay off
@@ -398,6 +399,10 @@ travel, the player is told so (`MV-J31`), unless the reason the session ended is
 | `MV-H33` | This client asked the host for its world a second time in one visit, which the game never does |
 | `MV-H34` | This client announced its world ready far more often than a join does (a flood past the host's replay burst) |
 | `MV-H35` | The host's `/cremate` sent this player to the crematorium and the burn killed it |
+| `MV-H36` | The host's world is past the bulk transfer's bound for a save (128 MiB), so it was never sent; the joiner ends with this code |
+| `MV-H37` | This client sent the host a bulk transfer an honest sender never makes (a wrong stream id, length or field) |
+| `MV-H38` | The host's own transfer refused to send the world (its worker did not start, the Save type was not registered, or its wire form passed the bound), so the joiner ends at once instead of waiting out the phase watchdog |
+| `MV-H39` | This client sent the host three pictures an honest sender never makes (a structure the game's encoder never writes, a size that is not the object's, a meta that is not canonical, or pictures the decoder keeps rejecting) |
 | `MV-T01` | No answer from the host, at the dial or later |
 | `MV-T02` | No route to the host through its firewall or router |
 | `MV-T03` | The signaling server could not reach the host |
@@ -462,7 +467,7 @@ and it is the reason the relay's own silence stays.
 | `AssignPeerSlot` | host to client | the slot and the host's element id; means admitted |
 | `Join` | each peer | element id, nickname, skin, preferences, game target, build claim, game build |
 | `RosterRow` | host to all | who occupies a slot, zero meaning empty, and the host's number for that occupancy; re-sent as state |
-| `SaveTransferRequest`, `SaveTransferBegin`, `SaveTransferChunk` | client, then host | the request; total bytes, sidecar bytes, checksum, game mode; the chunks |
+| `SaveTransferRequest`, `BulkBegin`, `BulkChunk`, `BulkEnd` | client, then host | the request; then the world as one bulk stream of the Save type (its Begin names the stream, its meta the game mode and the sidecar bytes; the receiver answers with one End) |
 | `PlayerInventoryBlob` | both | the per-player profile, pre-world |
 | `ClientWorldReady` | client to host | once per world, after its save replay, at quiescence |
 | `JoinPhaseNote` | host to one client | once a second while the host is working a phase of this join, or its link is delivering the bracket (`Draining`, `done` = KiB delivered): which phase, and how far in |
@@ -492,8 +497,8 @@ has nothing to send when someone joins. Two residuals are accepted by design: on
 not raise the game's own active-event counter, whose save and pause blocks the mod holds anyway.
 
 The fallen leaves of an autumn are a **replay**: the host keeps them in a record of their own, apart from the spills, and
-sends it again with the spills to a joiner, who makes each at the host's place; a leaf's end reaches a joiner by the grime
-lane's snapshot of ended keys, and no other message. The `leaves_join` arm of the clean drill proves it (a client rejoins
+sends it again with the spills to a joiner, who makes each at the host's place; a leaf's end reaches a joiner that holds
+its bind as the host's `kEnd` of the leaf's grime element, and no other message. The `leaves_join` arm of the clean drill proves it (a client rejoins
 after the leaves fell and must hold the host's at the host's places) `[?]`: built, not yet run.
 
 ## Known limits

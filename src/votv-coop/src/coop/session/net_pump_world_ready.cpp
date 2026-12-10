@@ -21,9 +21,9 @@
 #include "coop/world/daily_task_sync.h"  // OnClientWorldReady: a task kept from the world left behind
 #include "coop/props/prop_key_index.h"     // CanAnswer at the world-ready gate
 #include "coop/props/join_membership_sweep.h"  // OnClientWorldReadyResetSweep
-#include "coop/props/butter_churn_sync.h"  // OnClientWorldReady: the churn states held
-#include "coop/props/prop_switch_sync.h"  // OnClientWorldReady: the switches held and seen
+#include "coop/props/prop_act_state.h"  // OnClientWorldReady: the prop states held
 #include "coop/props/roomba_sync.h"  // OnClientWorldReady: the cleaners bound and the states held
+#include "coop/player/peer_ragdoll_asset.h"  // PrepareForSession: the fallen peer's body asset
 #include "coop/session/rig_ready.h"
 #include "coop/props/prop_element_tracker.h"
 #include "coop/session/world_load_episode.h"  // the announce waits on the load-tail quiescence latch
@@ -79,12 +79,23 @@ void ForgetWorldReadyAnnounce() {
     coop::world_load_episode::ClearBaselineWorld();
 }
 
-// The announce axis' one owner; registry_reaper only requests through here. No-op on the host.
+// The announce axis' one owner; registry_reaper only requests through here. On the host it announces nothing, and tells
+// the bulk transfer when its world changed (a different world at the reaper's re-seed edge, the host's one signal).
 // MTA never re-announces: the server owns a map change, and a repeated in-game notice is a
 // disconnect (reference/mtasa-blue/Server/mods/deathmatch/logic/CRPCFunctions.cpp:94-122). A level
 // travel here is local to the client, so the client says it and the host caps the repeat.
 void MaybeRequestReAnnounce(coop::net::Session& session, void* reapWorld) {
-    if (session.role() == coop::net::Role::Host) return;
+    if (session.role() == coop::net::Role::Host) {
+        // The host holds the baseline too, as the world its streams were judged in: only a different world ends a
+        // client's stream of a type that is not pre-world. A same-world re-seed (the join's menu-shadow drain, a small
+        // transition) is not a world change. The first pass after the baseline was cleared stamps it and notes the
+        // change, which is safe: no such stream can be open before a joiner's own world-ready, after those passes.
+        // A pass that read no world (a null read mid-travel, registry_reaper) is no world to compare, so it ends nothing.
+        if (!reapWorld || WLE::IsBaselineWorld(reapWorld)) return;
+        WLE::SetBaselineWorld(reapWorld);
+        session.NoteBulkWorldChange();
+        return;
+    }
     // A world is the same only when the same address holds the same live object. Without a baseline
     // world there is nothing to compare: the join's own announce covers it.
     if (!WLE::HasBaselineWorld()) {
@@ -109,6 +120,7 @@ void MaybeRequestReAnnounce(coop::net::Session& session, void* reapWorld) {
         // destroy seam and the drop intent stay suppressed through the re-replay. InEpisode is not
         // raised: the lane parks' reload semantics are unmeasured.
         coop::world_load_episode::RaiseReconcileForReload();
+        session.NoteBulkWorldChange();  // a stream of a type that is not pre-world cannot outlive its world
         UE_LOGI("net_pump: world change -- re-announce owed (%p)", reapWorld);
     } else {
         UE_LOGI("net_pump: world change while the join waits on its replay -- the join covers it (%p)",
@@ -215,9 +227,9 @@ const char* TickWorldReadyAnnounce(coop::net::Session& session, void* localNow, 
                 coop::building_nail::OnClientWorldReady();  // the nails the game built before the session: no constraint between two props
                 coop::dev::building_join_drill::NoteWorldReady();  // [dev] the rejoined client reads what the host lost (a latched read when off)
                 coop::kerfur_prop_adoption::OnClientWorldReady();  // drop the stale prop-kerfur pending set
-                coop::butter_churn_sync::OnClientWorldReady();  // the churn states held for the old world go
-                coop::prop_switch_sync::OnClientWorldReady();  // the light switches held and seen for the old world go
+                coop::prop_act_state::OnClientWorldReady();  // the prop states held for the old world go
                 coop::roomba_sync::OnClientWorldReady();  // the cleaners bound and the states held for the old world go
+                coop::peer_ragdoll_asset::PrepareForSession();  // the fallen peer's body asset: loaded, checked, patched and pinned for this world
                 coop::element::bind_wait::Clear("the world changed");  // the messages held for the old world's binds
                 coop::props::bracket_position_wait::Reset();  // and the spawns a bracket of the old world kept
                 coop::event_fire_sync::OnClientWorldReady();  // the fires queued in the join window replay now

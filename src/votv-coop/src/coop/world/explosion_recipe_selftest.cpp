@@ -59,10 +59,6 @@ void RunNames(Tally& check) {
     }
     check(named, "class name: a kind has no class name");
     check(ue_wrap::explosion_source::ClassName(Kind::None) == nullptr, "class name: None has one");
-    check(LauncherClassName(1) != nullptr && LauncherClassName(2) != nullptr && LauncherClassName(3) != nullptr,
-          "launcher: a value 1-3 has no class name");
-    check(LauncherClassName(0) == nullptr, "launcher: 0 has a class name");
-    check(LauncherClassName(4) == nullptr, "launcher: 4 has a class name");
 }
 
 void RunClamp(Tally& check, const Leveler& level) {

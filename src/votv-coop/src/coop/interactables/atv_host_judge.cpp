@@ -2,6 +2,8 @@
 
 #include "coop/interactables/atv_host_judge.h"
 
+#include "coop/items/item_contents.h"
+
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/interactables/atv_drill_events.h"
@@ -67,6 +69,7 @@ constexpr N::IntentBudget kBudget{4.0f, 4.0f};
 constexpr size_t kMaxPending = 8;
 constexpr int kMaxModules = 16;
 constexpr const wchar_t* kToolboxClass = L"prop_toolbox_C";
+constexpr const wchar_t* kCanClass = L"prop_gascan_C";
 constexpr const wchar_t* kBatteryClass = L"prop_atvcarbattery_C";
 constexpr const wchar_t* kUpgradeClass = L"prop_atvUpgrade_C";
 constexpr uint32_t kModuleUses = 1;     // a module is consumed by its fit
@@ -248,12 +251,18 @@ void Applied(N::Session& s, uint8_t slot, const Payload& p, const std::wstring& 
     Answer(s, slot, p, why::kOk, atv);
 }
 
+// A refuel held for the count of the can in the hand: not a verdict, so nothing is answered until the count arrives or the wait ends.
+constexpr uint8_t kHeldForCount = 255;
+uint64_t g_resumeSince = 0;   // while a held refuel is judged again: when it first waited
+N::Served Execute(N::Session& s, const Payload& p, uint8_t slot);
+void ResumeRefuel(uint8_t slot, const coop::item_contents::PourAsk& ask, coop::item_contents::Resume why);
+
 // Fuelling: fuelUp's own body is fuel += the gain, and the empty mark cleared when the tank rose.
 uint8_t Refuel(N::Session& s, uint8_t slot, const Payload& p, const std::wstring& key, void* atv, const H::Vitals& v) {
     if (!JudgeOff() && !coop::hand_item::SenderHasGasCan(slot)) return why::kNoItem;
     // The client's copy ran the pour as the game wrote it, so the amount is the fuel its own can gave. A carried can is the
-    // host's own copy of a prop, and bounds it; a can in the hand is the holder's own and is bounded by the tank's room alone
-    // (hand_item::CarriedGasCanContent says why). The judge's red arm (atv_judge_off) skips the can's checks as it skips the can.
+    // host's own copy of a prop, and bounds it; a can in the hand is paid from the host's count of its key, below. The judge's
+    // red arm (atv_judge_off) skips the can's checks as it skips the can.
     float add = p.amount;
     float content = 0.f;
     if (!JudgeOff() && coop::hand_item::CarriedGasCanContent(slot, content)) {
@@ -262,12 +271,35 @@ uint8_t Refuel(N::Session& s, uint8_t slot, const Payload& p, const std::wstring
     }
     const float room = kMax - v.fuel;
     if (!(room > 0.f)) return why::kFull;
-    const float taken = std::fmin(add, room);
+    float taken = std::fmin(add, room);
+    const bool held = !JudgeOff() && coop::hand_item::HeldClassIsA(slot, kCanClass) && !coop::item_contents::ReportsTrusted();
+    float before = 0.f;
+    if (held) {
+        float paid = 0.f;
+        coop::item_contents::PeekHeld(slot, before);
+        if (!coop::item_contents::SpendUpToHeld(slot, taken, p.amount, paid)) {
+            coop::item_contents::PourAsk ask;
+            ask.target = key;
+            ask.amount = p.amount;
+            ask.reqId = p.reqId;
+            ask.sinceMs = g_resumeSince;
+            coop::item_contents::HoldPour(slot, ask, &ResumeRefuel);
+            return kHeldForCount;
+        }
+        if (!(paid > 0.f)) return why::kNoItem;
+        taken = paid;
+    }
+    bool wrote = false;
     {
         H::ApplyScope applying;
-        A::SetFuel(atv, v.fuel + taken);
-        A::SetEmpty(atv, false);
+        wrote = A::SetFuel(atv, v.fuel + taken);
+        if (wrote) A::SetEmpty(atv, false);
     }
+    if (!wrote) {
+        if (held) coop::item_contents::RestoreHeld(slot, before);
+        return why::kNotReady;
+    }
+    if (!held && !JudgeOff()) coop::hand_item::SpendCarriedGasCan(slot, taken);
     Applied(s, slot, p, key, atv, v, "refuelled");
     return why::kOk;
 }
@@ -443,7 +475,10 @@ N::Served Execute(N::Session& s, const Payload& p, uint8_t slot) {
     else verdict = handVerdict;
     if (verdict == why::kOk) {
         switch (p.op) {
-        case op::kRefuel: verdict = Refuel(s, slot, p, key, atv, v); break;
+        case op::kRefuel:
+            verdict = Refuel(s, slot, p, key, atv, v);
+            if (verdict == kHeldForCount) return N::Served::Done;   // answered when the count arrives or the wait ends
+            break;
         case op::kRepair: verdict = Repair(s, slot, p, key, atv, v); break;
         case op::kFit: verdict = Fit(s, slot, p, key, atv, v); break;
         case op::kBatteryIn: verdict = BatteryIn(s, slot, p, key, atv, v); break;
@@ -459,6 +494,30 @@ N::Served Execute(N::Session& s, const Payload& p, uint8_t slot) {
     if (spent) RefundHeld(slot, p, atv);
     Answer(s, slot, p, verdict, atv);
     return N::Served::Done;
+}
+
+// A held refuel's count arrived (Retry: judged again from the top, under the time it first waited), or never did (Refuse: the
+// asker is answered `no_item` with the host's state, which sets its copy back; the can is given back by the ledger).
+void ResumeRefuel(uint8_t slot, const coop::item_contents::PourAsk& ask, coop::item_contents::Resume why) {
+    N::Session* const s = H::LiveSession();
+    if (!s || s->role() != N::Role::Host) return;
+    Payload p{};
+    N::WireKeyFromString(ask.target, p.key);
+    p.op = op::kRefuel;
+    p.amount = ask.amount;
+    p.reqId = ask.reqId;
+    coop::atv_sync::TableView t;
+    void* const atv = coop::atv_sync::ReadTable(ask.target, t) ? t.actor : nullptr;
+    if (why == coop::item_contents::Resume::Refuse) {
+        Answer(*s, slot, p, why::kNoItem, atv);
+        return;
+    }
+    g_resumeSince = ask.sinceMs;
+    if (Execute(*s, p, slot) == N::Served::Wait) {
+        coop::item_contents::PourAsk again = ask;
+        coop::item_contents::HoldPour(slot, again, &ResumeRefuel);
+    }
+    g_resumeSince = 0;
 }
 
 // The hand lane applied a hold state for `slot`: a request parked for the hand state it was owed is judged again.
@@ -502,8 +561,7 @@ void Install() {
     static bool subscribed = false;
     if (subscribed) return;
     subscribed = true;
-    if (!coop::hand_item::SubscribeHandApplied(&OnHandApplied))
-        UE_LOGE("atv_host: the hand lane's subscriber table is full -- a request parked for its hand state is not released");
+    coop::hand_item::SubscribeHandApplied(&OnHandApplied);
 }
 
 void OnSlotReady(int slot) {

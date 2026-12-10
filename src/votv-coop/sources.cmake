@@ -9,8 +9,9 @@
 # Order follows the principle-7 split -- bootstrap and loader, then src/ue_wrap/ (engine
 # wrapper), then src/coop/ (gameplay and network), then src/ui/ and src/harness/, with the
 # resource scripts last. The developer drills and probes of src/coop/dev/ are a list of their
-# own (sources_dev.cmake), as are the cheat tools (sources_cheats.cmake) and the props lanes
-# (sources_props.cmake), appended at the end.
+# own (sources_dev.cmake), as are the cheat tools (sources_cheats.cmake), the props lanes
+# (sources_props.cmake), the world lanes (sources_world.cmake), the items lanes (sources_items.cmake) and the shot
+# mechanism (sources_shots.cmake), appended at the end.
 # The src/ue_wrap/ lines are two lists in sources_ue_wrap.cmake, expanded in place.
 
 include(${CMAKE_CURRENT_LIST_DIR}/sources_ue_wrap.cmake)
@@ -22,14 +23,7 @@ set(VOTVCOOP_SOURCES
     src/loader/cppmod_entry.cpp
     src/loader/cppmod_stubs.asm
     ${VOTVCOOP_SOURCES_UE_WRAP_1}
-    src/coop/items/hook_sync.cpp
     src/coop/items/fishing_sync.cpp
-    src/coop/items/hook_anchor.cpp
-    src/coop/items/hook_retrieve.cpp
-    src/coop/items/hook_prop_claim.cpp
-    src/coop/items/hook_constraint.cpp
-    src/coop/items/broom_stroke.cpp
-    src/coop/items/broom_push.cpp
     ${VOTVCOOP_SOURCES_UE_WRAP_2}
     src/coop/player/movement_ledger.cpp
     src/coop/player/puppet_gravgun.cpp
@@ -37,16 +31,16 @@ set(VOTVCOOP_SOURCES
     src/coop/player/pose_bases.cpp
     src/coop/player/puppet_seat.cpp
     src/coop/player/remote_player_based.cpp
-    src/coop/player/remote_player_ragdoll.cpp
+    src/coop/player/peer_ragdoll.cpp
+    src/coop/player/peer_ragdoll_follow.cpp
+    src/coop/player/remote_player_ragdoll_seams.cpp
+    src/coop/player/peer_ragdoll_asset.cpp
     src/coop/player/client_model.cpp
     src/coop/player/skin_effects.cpp
     src/coop/player/skin_registry.cpp
     src/coop/player/local_body.cpp
     src/coop/requester_feedback/requester_feedback.cpp
     src/coop/save/save_guard.cpp
-    src/coop/world/arir_tower_ship_sync.cpp
-    src/coop/world/balance_sync.cpp
-    src/coop/world/daily_task_sync.cpp
     src/coop/save/save_block.cpp
     src/coop/save/save_button_disable.cpp
     src/coop/save/save_notice.cpp
@@ -86,17 +80,8 @@ set(VOTVCOOP_SOURCES
     src/coop/comms/chat_rate.cpp
     src/coop/interactables/turbine_sync.cpp
     src/coop/interactables/woodchipper_sync.cpp
-    src/coop/world/event_box_authority.cpp
-    src/coop/world/flood_sync.cpp
     src/coop/creatures/kerfur_dress_sync.cpp
     src/coop/props/chip_scrap_sync.cpp
-    src/coop/world/soltomia_sync.cpp
-    src/coop/world/flyover_sync.cpp
-    src/coop/world/sirenpost_sync.cpp
-    src/coop/world/wanderer_sync.cpp
-    src/coop/world/sound_relay.cpp
-    src/coop/world/sound_catalog.cpp
-    src/coop/world/sound_judge.cpp
     src/coop/interactables/generator_sync.cpp
     src/coop/interactables/woodchipper_gate.cpp
     src/coop/interactables/generator_gate.cpp
@@ -131,27 +116,10 @@ set(VOTVCOOP_SOURCES
     src/coop/interactables/keypad_sync.cpp
     src/coop/interactables/keypad_verbs.cpp
     src/coop/interactables/sleepingbag_sync.cpp
-    src/coop/world/host_event_presence.cpp
-    src/coop/world/obelisk_sync.cpp
-    src/coop/world/time_sync.cpp
-    src/coop/world/ufo_sync.cpp
-    src/coop/world/day_edge.cpp
-    src/coop/world/sky_sync.cpp
-    src/coop/world/power_decay.cpp
-    src/coop/world/power_grid.cpp
-    src/coop/world/power_grid_install.cpp
-    src/coop/world/power_grid_rows.cpp
-    src/coop/world/power_panel.cpp
-    src/coop/world/power_puzzle.cpp
-    src/coop/world/power_upgrade.cpp
-    src/coop/world/fuse_tower_ops.cpp
-    src/coop/world/fuse_tower_host.cpp
-    src/coop/world/fuse_tower_rows.cpp
-    src/coop/world/fuse_tower_kind.cpp
-    src/coop/world/fuse_tower_stolen.cpp
     src/coop/interactables/atv_sync.cpp
     src/coop/interactables/atv_stamp.cpp
     src/coop/interactables/atv_seat_table.cpp
+    src/coop/interactables/atv_engine.cpp
     src/coop/interactables/atv_stream_gates.cpp
     src/coop/interactables/atv_authority.cpp
     src/coop/interactables/atv_body.cpp
@@ -165,34 +133,6 @@ set(VOTVCOOP_SOURCES
     src/coop/interactables/atv_hit_guard.cpp
     src/coop/interactables/atv_damage_gate.cpp
     src/coop/interactables/drone_sync.cpp
-    src/coop/items/coingun_sync.cpp
-    src/coop/items/coingun_arbiter.cpp
-    src/coop/items/coingun_collect.cpp
-    src/coop/items/point_sack_intent.cpp
-    src/coop/items/order_sync.cpp
-    src/coop/items/order_queue_sync.cpp
-    src/coop/world/firefly_sync.cpp
-    src/coop/world/spawn_authority.cpp
-    src/coop/world/plant_gate.cpp
-    src/coop/world/explosion_sync.cpp
-    src/coop/world/explosion_request.cpp
-    src/coop/world/explosion_request_atv.cpp
-    src/coop/world/explosion_request_host.cpp
-    src/coop/world/explosion_request_client.cpp
-    src/coop/world/salt_rocket_flight.cpp
-    src/coop/world/salt_rocket_ignite.cpp
-    src/coop/world/salt_rocket_ignite_host.cpp
-    src/coop/world/explosion_recipe.cpp
-    src/coop/world/explosion_recipe_selftest.cpp
-    src/coop/world/explosion_parking.cpp
-    src/coop/world/event_cue_sync.cpp
-    src/coop/world/event_fire_policy.cpp
-    src/coop/world/event_fire_sync.cpp
-    src/coop/world/event_active_sync.cpp
-    src/coop/world/creature_event_relay.cpp
-    src/coop/world/creature_event_relay_host.cpp
-    src/coop/world/creature_event_relay_client.cpp
-    src/coop/world/alarm_sync.cpp
     src/coop/interactables/serverbox_sync.cpp
     src/coop/interactables/server_upgrade_sync.cpp
     src/coop/interactables/sat_console_table.cpp
@@ -201,6 +141,12 @@ set(VOTVCOOP_SOURCES
     src/coop/interactables/sat_console_sync.cpp
     src/coop/interactables/window_sync.cpp
     src/coop/interactables/window_stroke_sync.cpp
+    src/coop/interactables/decal_end_tally.cpp
+    src/coop/interactables/grime_census.cpp
+    src/coop/interactables/grime_decal_client.cpp
+    src/coop/interactables/grime_decal_drain.cpp
+    src/coop/interactables/grime_decal_host.cpp
+    src/coop/interactables/grime_decal_wire.cpp
     src/coop/interactables/grime_sync.cpp
     src/coop/interactables/grime_judge.cpp
     src/coop/session/boot_selftests.cpp
@@ -229,7 +175,6 @@ set(VOTVCOOP_SOURCES
     src/coop/player/vidcam_hint.cpp
     src/coop/player/skin_preview.cpp
     src/coop/player/flashlight_click_sound.cpp
-    src/coop/items/inventory_pickup_sync.cpp
     src/coop/session/shutdown.cpp
     src/coop/player/players_registry.cpp
     src/coop/player/puppet_identity.cpp
@@ -264,46 +209,20 @@ set(VOTVCOOP_SOURCES
     src/coop/creatures/geom_octa_relay.cpp
     src/coop/creatures/roach_sync.cpp
     src/coop/creatures/ambient_creature_sync.cpp
-    src/coop/world/ambient_births.cpp
-    src/coop/world/ambient_fixture_sync.cpp
     src/coop/creatures/owner_entity_sync.cpp
-    src/coop/world/world_actor_sync.cpp
-    src/coop/world/world_actor_mirror.cpp
-    src/coop/world/world_actor_connect.cpp
     src/coop/interactables/garbage_bin_sync.cpp
-    src/coop/world/vent_crawler_sync.cpp
     src/coop/player/hand_record_sync.cpp
-    src/coop/world/cover_sync.cpp
-    src/coop/world/cover_judge.cpp
     src/ue_wrap/actors/food.cpp
-    src/coop/world/plant_sync.cpp
     src/coop/interactables/desk_short_sync.cpp
     src/coop/interactables/cargo_lift.cpp
-    src/coop/world/media_device_sync.cpp
     src/ue_wrap/world/media_device.cpp
-    src/coop/world/plant_edit_gate.cpp
     src/coop/interactables/atv_riders.cpp
     src/coop/interactables/atv_rider_watch.cpp
     src/ue_wrap/actors/growing_plant.cpp
-    src/coop/world/world_sound_sync.cpp
     src/coop/session/world_load_episode.cpp
     src/coop/session/save_replay_watch.cpp
     src/coop/interactables/garbage_sync.cpp
     src/coop/player/puppet_carry_drive.cpp
-    src/coop/world/weather_sync.cpp
-    src/coop/world/ground_hose_sync.cpp
-    src/coop/world/ground_hose_judge.cpp
-    src/coop/world/ground_hose_wire.cpp
-    src/coop/world/ground_hose_host.cpp
-    src/coop/world/ground_hose_client.cpp
-    src/coop/world/spill_sync.cpp
-    src/coop/world/sus_hole_intent.cpp
-    src/coop/world/weather_fog.cpp
-    src/coop/world/weather_lightning.cpp
-    src/coop/world/weather_rain.cpp
-    src/coop/world/weather_event_births.cpp
-    src/coop/world/weather_redsky.cpp
-    src/coop/world/weather_badsun.cpp
     src/coop/config/config_player.cpp
     src/coop/config/config_selftest.cpp
     src/coop/config/config_review.cpp
@@ -342,9 +261,25 @@ set(VOTVCOOP_SOURCES
     src/ue_wrap/core/kismet_timer.cpp
     src/coop/save/join_capture.cpp
     src/coop/save/join_window_baseline.cpp
+    src/coop/save/save_receive.cpp
     src/coop/save/save_transfer.cpp
+    src/coop/save/save_transfer_selftest.cpp
     src/coop/save/slot_file_read.cpp
     src/coop/save/save_indicator_suppress.cpp
+    src/coop/object_content/content.cpp
+    src/coop/object_content/content_adapter.cpp
+    src/coop/object_content/content_budget.cpp
+    src/coop/object_content/content_dev.cpp
+    src/coop/object_content/content_selftest.cpp
+    src/coop/object_content/content_join.cpp
+    src/coop/object_content/content_send.cpp
+    src/coop/object_content/content_sink.cpp
+    src/coop/object_content/content_state.cpp
+    src/coop/object_content/formats/png.cpp
+    src/coop/object_content/kinds/whiteboard.cpp
+    src/coop/object_content/kinds/whiteboard_index.cpp
+    src/coop/object_content/kinds/whiteboard_lane.cpp
+    src/coop/object_content/kinds/whiteboard_reach.cpp
     src/coop/session/session_join.cpp
     src/coop/session/session_manager.cpp
     src/coop/session/join_beacon.cpp
@@ -369,7 +304,13 @@ set(VOTVCOOP_SOURCES
     src/coop/session/world_event_subsystems.cpp
     src/coop/session/world_ready_answer.cpp
     src/coop/player/local_streams.cpp
+    src/coop/player/local_streams_ragdoll.cpp
     src/coop/interactables/device_occupancy.cpp
+    src/coop/interactables/claim_table.cpp
+    src/coop/interactables/desk_fsm_hold.cpp
+    src/coop/interactables/claim_deny_gate.cpp
+    src/coop/interactables/claim_classes.cpp
+    src/coop/interactables/device_classes.cpp
     src/coop/interactables/notebook_sync.cpp
     src/coop/interactables/console_state_sync.cpp
     src/coop/interactables/desk_cursor_sync.cpp
@@ -404,6 +345,7 @@ set(VOTVCOOP_SOURCES
     src/coop/interactables/cremator_state.cpp
     src/coop/interactables/cremator_occupancy.cpp
     src/coop/interactables/cremator_intent.cpp
+    src/coop/interactables/cremator_fuel.cpp
     src/coop/interactables/cremator_client_guard.cpp
     src/coop/interactables/laptop_sync.cpp
     src/coop/interactables/laptop_tab.cpp
@@ -423,7 +365,6 @@ set(VOTVCOOP_SOURCES
     src/coop/creatures/wisp_attack_sync.cpp
     src/coop/creatures/wisp_grab_hold.cpp
     src/coop/creatures/wisp_tear_mirror.cpp
-    src/coop/items/player_inventory_sync.cpp
     src/coop/player/player_profile_store.cpp
     src/coop/player/stat_orders.cpp
     src/coop/player/stat_orders_wire.cpp
@@ -432,14 +373,9 @@ set(VOTVCOOP_SOURCES
     src/coop/build_trust/build_trust_selftest.cpp
     src/coop/build_trust/self_identity.cpp
     src/coop/game_build/game_build.cpp
-    src/coop/items/inventory_wire.cpp
-    src/coop/items/save_record_wire.cpp
     src/ue_wrap/actors/inventory.cpp
     src/ue_wrap/hotbar/icons.cpp
-    src/coop/items/hotbar_icon_edge.cpp
     src/ue_wrap/actors/save_record.cpp
-    src/coop/world/email_sync.cpp
-    src/coop/world/skele_chair_sync.cpp
     src/coop/interactables/signal_wire.cpp
     src/coop/interactables/meadow_db_sync.cpp
     src/coop/interactables/meadow_db_join.cpp
@@ -566,6 +502,7 @@ set(VOTVCOOP_SOURCES
     src/coop/commands/command_sync.cpp
     src/harness/harness.cpp
     src/harness/session_runtime.cpp
+    src/harness/session_selftests.cpp
     src/harness/join_leave.cpp
     src/harness/pump.cpp
     src/harness/world_boot.cpp
@@ -641,7 +578,16 @@ set(VOTVCOOP_SOURCES
     src/harness/autotest/autotest_world_sound.cpp
     src/harness/autotest/autotest_saveui.cpp
     src/harness/autotest/autotest_spill.cpp
+    src/harness/autotest/autotest_grime_class.cpp
+    src/harness/autotest/autotest_grime_fence.cpp
+    src/harness/autotest/autotest_grime_join.cpp
+    src/harness/autotest/autotest_grime_twin.cpp
     src/harness/autotest/autotest_spill_blood.cpp
+    src/harness/autotest/autotest_spill_keywalk.cpp
+    src/harness/autotest/autotest_spill_load.cpp
+    src/harness/autotest/autotest_spill_sponge.cpp
+    src/harness/autotest/autotest_spill_poo.cpp
+    src/harness/autotest/autotest_spill_world.cpp
     src/harness/autotest/autotest_drone_hover.cpp
     src/harness/autotest/autotest_desk_short.cpp
     src/harness/autotest/autotest_hacksaw.cpp
@@ -672,6 +618,7 @@ set(VOTVCOOP_SOURCES
     src/harness/autotest/autotest_container_gaps_bin.cpp
     src/harness/autotest/autotest_media.cpp
     src/harness/autotest/autotest_switch.cpp
+    src/harness/autotest/autotest_switch_arms.cpp
     src/harness/autotest/autotest_switch_join.cpp
     src/harness/autotest/autotest_switch_smoke.cpp
     src/harness/autotest/autotest_churn.cpp
@@ -699,7 +646,6 @@ set(VOTVCOOP_SOURCES
     src/coop/props/printer_job_client.cpp
     src/coop/props/printer_job_host.cpp
     src/coop/props/printer_sync.cpp
-    src/coop/world/fridge_knock_sync.cpp
 )
 
 include(${CMAKE_CURRENT_LIST_DIR}/sources_dev.cmake)
@@ -708,6 +654,12 @@ include(${CMAKE_CURRENT_LIST_DIR}/sources_cheats.cmake)
 list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_CHEATS_SOURCES})
 include(${CMAKE_CURRENT_LIST_DIR}/sources_props.cmake)
 list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_PROPS_SOURCES})
+include(${CMAKE_CURRENT_LIST_DIR}/sources_world.cmake)
+list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_WORLD_SOURCES})
+include(${CMAKE_CURRENT_LIST_DIR}/sources_items.cmake)
+list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_ITEMS_SOURCES})
+include(${CMAKE_CURRENT_LIST_DIR}/sources_shots.cmake)
+list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_SHOTS_SOURCES})
 
 # The net library's translation units (coop-net, CMakeLists.txt): the session and what its closure
 # stands on, which reaches no engine object -- the game-side calls of the session are NetHooks the
@@ -736,9 +688,11 @@ set(VOTVCOOP_NET_SOURCES
     src/coop/net/session_serial.cpp
     src/coop/net/session_status.cpp
     src/coop/net/session_teardown.cpp
+    src/coop/net/session_bulk.cpp
     src/coop/net/link_kind.cpp
     src/coop/net/session_relay.cpp
     src/coop/net/origin_context.cpp
+    src/coop/net/ragdoll_pose_clamp.cpp
     src/coop/net/stream_refusals.cpp
     src/coop/net/stream_slot_selftest.cpp
     src/coop/net/apply_pause_selftest.cpp
@@ -763,6 +717,15 @@ set(VOTVCOOP_NET_SOURCES
     src/coop/net/endpoint_log.cpp
     src/coop/net/master_slots.cpp
     src/coop/net/blob_chunks.cpp
+    src/coop/net/crc32.cpp
+    src/coop/net/bulk/bulk_types.cpp
+    src/coop/net/bulk/picture_type.cpp
+    src/coop/net/bulk/bulk_receive.cpp
+    src/coop/net/bulk/bulk_receive_drain.cpp
+    src/coop/net/bulk/bulk_send.cpp
+    src/coop/net/bulk/bulk_worker.cpp
+    src/coop/net/bulk/bulk_selftest.cpp
+    src/coop/net/bulk/bulk_selftest_send.cpp
     src/coop/net/session_voice.cpp
     src/coop/net/join_wire.cpp
     src/ue_wrap/core/log.cpp

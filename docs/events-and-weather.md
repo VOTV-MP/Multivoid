@@ -90,6 +90,21 @@ Fireflies are the one peer-symmetric weather: the spawner rolls a ring around th
 so every peer keeps its own and shares each spawn, and the union is fireflies near everyone
 (`coop/world/firefly_sync`).
 
+### Holidays
+
+The game decides its four holiday flags (`isHalloween`, `isChristmas`, `isEaster`, `april1st`) once per level load from the
+machine's own date, in the gamemode's `setJolly`, and each ATV writes an `april1st` of its own at its begin play. A joiner
+whose clock says another day would load the host's save into another holiday: a witch broom that ends itself, a tree that is
+not there, a winter that is not. The host's server row `world.holidays` (`auto`, `none`, or a comma-separated set of halloween,
+christmas, easter and april1st; `/set world.holidays <set>`) is the world's set: on its session's first tick the host resolves
+`auto` from the four flags its own world loaded with and puts that set into the row, so every joiner is sent a set, never
+`auto`; an explicit set is written into the host's gamemode, and a `/set world.holidays auto` mid-session runs the game's own date logic again and puts the resulting set into the row. A client's `setJolly` is cancelled in a gameplay world and writes
+the held set instead, before the objects the save loads, and each of its ATVs takes the set's `april1st` at its begin play
+(`coop/world/holiday_sync`). What the host's world decided at its own load keeps the date-based flags, since the game decides
+holidays once per load and the host's load comes before its session; everything after the session starts, and every client,
+holds the row's set. A client that joins with the row still `auto`, or a text that names no holiday, runs the game's own
+date logic and says so once. `[?]` the rig's drill (`coop/dev/holiday_drill`: join, broom, atv) has not run on this build.
+
 ### Who rolls
 
 A connected client ticks no shared-world spawner and rolls no shared-world spawn
@@ -513,7 +528,7 @@ bit and the flood's level are sent to the joiner at its ready edge, and the host
 | The alien sounds are each player's own: the event is replayed, and each peer's three noisers walk around its own player, sound and leave when that player sees one. A player does not hear the noisers around another. A joiner whose world is up while the host's noisers are out is sent the event once at its ready edge (the join snapshot, one row for the three noisers) and gets noisers of its own | `[?]` `harness/autotest/autotest_world_sound.cpp`: three noisers on each peer, and on a rejoined client (the rewritten drill has not run yet) |
 | Another player's harvest sounds here: the plant's own `harvestSound` is called on a copy whose crop ends or whose bush empties in a `PlantState`, and on the host's copy of a bush a client emptied; no cue crosses, and a join's snapshot sounds nothing (it carries no end) | `[?]` `harness/autotest/autotest_farm_harvest.cpp` counts the calls (`GetHarvestCounts().sounds`: one for the host's take and one for the client's asked crop on the client, one for the client's bush on the host); red `plant_harvest_sound_off`; a ripe crop that ends otherwise sounds as a harvest too, since a `PlantState` end does not name its cause |
 | A joiner who arrives during a black fog gets a whole one, from its fade-in | `[?]` `coop/world/weather_fog` |
-| The eyes a black fog spawns on the host are not mirrored to clients | `[RD]` the fork's first log probe of `coop/dev/blackfog_probe` (host 4, client 0), which the verdict drill no longer logs |
+| The eyes a black fog spawns on the host are not mirrored to clients | `[RD]` the fork's first log probe of `coop/dev/blackfog_probe` (host 4, client 0), which the verdict drill does not log |
 | The flesh rain is rolled by every peer's own hour pulse and is not mirrored (the sky eye and the jellyfish are not: `SkyState` carries the eye, the world-actor lane the host's fish, and a client's own `setEye` and path spawn are refused) | `[RD]` the clock's hour roll; the jellyfish is on the world-actor mirror's list, but its spawn happens inside a Blueprint where the mirror's catch does not see it |
 | A decorated Christmas tree spawns its gifts on each peer whose player sleeps through midnight, and a client's gifts are its own | `[RD]` the tree's own check of the local player's sleep at hour 0 |
 | Several rolls are still per peer: the rare gamemode rolls (the one-percent forced quit), the server break-minigame variant, the underground loot mounds, the signal scramble and the radio-tower shuffle | `[V]` no lane under `coop/world` carries them; `coop/interactables/garbage_sync` names the mounds |
@@ -532,6 +547,7 @@ bit and the flood's level are sent to the joiner at its ready edge, and the host
 |---|---|
 | the clock and the sky | `coop/world/time_sync`, `coop/world/day_edge`, `coop/world/sky_sync`, `ue_wrap/world/daynightcycle`, `ue_wrap/world/profile`, `ue_wrap/world/event_list`, `ue_wrap/world/skysphere` |
 | weather | `coop/world/weather_sync`, `coop/world/weather_rain`, `coop/world/weather_fog`, `coop/world/weather_lightning`, `coop/world/weather_redsky`, `coop/world/weather_badsun`, `coop/world/weather_event_births`, `ue_wrap/world/directionalwind`, `ue_wrap/world/bad_sun` |
+| the world's holidays | `coop/world/holiday_sync`, `ue_wrap/world/game_mode` (the four flags), `ue_wrap/devices/atv` (an ATV's `april1st`); `coop/dev/holiday_drill` |
 | fireflies and the spawners | `coop/world/firefly_sync`, `coop/world/spawn_authority` |
 | events | `coop/world/event_fire_sync`, `coop/world/event_active_sync`, `coop/world/creature_event_relay`, `coop/world/event_cue_sync`, `coop/world/vent_crawler_sync`, `coop/dev/event_trigger` |
 | event actors and the pyramid | `coop/world/world_actor_sync`, `coop/world/world_actor_mirror`, `coop/creatures/piramid_sync` |

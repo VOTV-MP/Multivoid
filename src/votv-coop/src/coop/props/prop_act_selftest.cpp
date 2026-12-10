@@ -3,9 +3,11 @@
 // verdict sends, the commit's rows and the client's reply decision, each from a stated input -- states no honest run
 // lines up.
 
+#include "coop/props/prop_act_families.h"
 #include "coop/props/prop_act_host.h"
 #include "coop/props/prop_act_omega.h"
 #include "coop/props/prop_act_request.h"
+#include "coop/props/prop_act_vending.h"
 #include "coop/props/snack_act.h"
 
 #include "ue_wrap/core/log.h"
@@ -41,6 +43,14 @@ bool SameReply(const std::optional<PropActReplyPayload>& r, uint16_t id, uint8_t
 constexpr uint8_t kPocket = static_cast<uint8_t>(coop::net::PropActFamily::Pocket);
 constexpr uint8_t kUse = static_cast<uint8_t>(coop::net::PropActFamily::Use);
 constexpr uint8_t kHold = static_cast<uint8_t>(coop::net::PropActFamily::Hold);
+// The last wire byte of a family with a verb: the registry holds a verb family for every byte up to it and none past it, except
+// the state-only families (Apply::None), which sit between the vending machine and the rune and are no verb.
+constexpr uint8_t kLastFamily = static_cast<uint8_t>(coop::net::PropActFamily::Rune);
+constexpr uint8_t kVendingFamily = static_cast<uint8_t>(coop::net::PropActFamily::Vending);
+constexpr uint8_t kNestFamily = static_cast<uint8_t>(coop::net::PropActFamily::WaspNest);
+constexpr uint8_t kDodecFamily = static_cast<uint8_t>(coop::net::PropActFamily::Dodec);
+constexpr uint8_t kFireFamily = static_cast<uint8_t>(coop::net::PropActFamily::Fire);
+constexpr uint8_t kCrateFamily = static_cast<uint8_t>(coop::net::PropActFamily::Crate);
 
 // An act the game would perform: every read passed and every term of the three fits holds.
 H::ActTraits Fitting() {
@@ -182,6 +192,25 @@ void RunSelftest() {
         check(H::Decide(in) == H::ActVerdict::Wait, "decide: a reach that finds no body, with a body read, waits");
     }
 
+    {
+        H::ActInputs in = Ready();
+        in.askerDead = true;
+        check(H::Decide(in) == H::ActVerdict::Dead, "decide: a dead asker is answered dead, for every verb");
+        in.hasBody = false;
+        in.live = false;
+        check(H::Decide(in) == H::ActVerdict::Dead, "decide: a dead asker is answered before its body and the prop are read");
+        in.worldReady = false;
+        check(H::Decide(in) == H::ActVerdict::Wait, "decide: a world not ready waits before a dead asker is answered");
+    }
+    {
+        H::ActInputs in = Ready();
+        in.classOk = false;
+        in.heldByOther = true;
+        check(H::Decide(in) == H::ActVerdict::WrongFamily, "decide: a target of no class of the family is refused before the hold");
+        in.live = false;
+        check(H::Decide(in) == H::ActVerdict::Gone, "decide: a dead prop is gone before its class is read");
+    }
+
     // The act is read last: a hold or a reach that refuses is answered before the family.
     {
         H::ActInputs in = Ready();
@@ -290,17 +319,122 @@ void RunSelftest() {
     check(H::KnownFamily(1) && H::KnownFamily(2) && H::KnownFamily(3), "family: 1..3 are verbs");
     check(H::KnownFamily(4) && H::KnownFamily(5), "family: 4 and 5 are the Omega verbs");
     check(H::KnownFamily(6) && H::KnownFamily(11), "family: 6 and 11 are bucket verbs");
-    check(!H::KnownFamily(12), "family: 12 is not a verb");
+    check(H::KnownFamily(kVendingFamily - 1) && H::KnownFamily(kVendingFamily), "family: the churn's pour and take and the vending machine are verbs");
+    check(H::KnownFamily(kLastFamily), "family: the rune's grab is a verb");
+    // A family whose entry the registrar refused is silently absent (a pointer null, a cap passed): every one of the state and host-run
+    // families, the chest to the rune, must be in the table.
+    for (uint8_t id = static_cast<uint8_t>(coop::net::PropActFamily::Chest); id <= kLastFamily; ++id)
+        check(coop::prop_act_families::Find(id) != nullptr, "family: every family from the chest to the rune is registered");
+    check(!H::KnownFamily(kLastFamily + 1), "family: the byte past the last family is no verb");
+    // The two families past the rune: the fire aspect (state only) and the arir crate's alarm (a host-run verb) are in the table too.
+    check(coop::prop_act_families::Find(kFireFamily) != nullptr && coop::prop_act_families::Find(kCrateFamily) != nullptr,
+          "family: the fire aspect and the arir crate are registered");
+    check(H::KnownFamily(kCrateFamily), "family: the arir crate's alarm is a verb");
+    check(!H::KnownFamily(kNestFamily) && !H::KnownFamily(kDodecFamily) && !H::KnownFamily(kFireFamily),
+          "family: a state-only family (the wasp nest, the dodecahedron, the fire aspect) is no verb a peer may ask");
+    // An aspect (a state of any element beside its class's own family) and the registrar's refusals of its malformed forms.
+    {
+        namespace PF = coop::prop_act_families;
+        static const wchar_t* const kClassOne[] = {L"prop_aspect_selftest_C", nullptr};
+        const auto read = [](void*, uint8_t*, uint8_t&) { return false; };
+        const auto write = [](void*, const uint8_t*, uint8_t, bool) { return false; };
+        const auto valid = [](const uint8_t*, uint8_t) { return true; };
+        const auto visit = [](void (*)(void*, void*), void*) {};
+        PF::Family classFam{};
+        classFam.id = 200;
+        classFam.name = "selftest class";
+        classFam.apply = PF::Apply::None;
+        classFam.stateKind = 200;
+        classFam.stateClasses = kClassOne;
+        classFam.read = read;
+        classFam.write = write;
+        classFam.valid = valid;
+        PF::Family aspect{};
+        aspect.id = 201;
+        aspect.name = "selftest aspect";
+        aspect.apply = PF::Apply::None;
+        aspect.stateKind = 201;
+        aspect.aspect = true;
+        aspect.read = read;
+        aspect.write = write;
+        aspect.valid = valid;
+        aspect.snapshotVisit = visit;
+        check(PF::IsComplete(classFam) && PF::IsComplete(aspect), "aspect: a class family and an aspect are each complete");
+        PF::Family beside = aspect;
+        beside.stateClasses = kClassOne;   // an aspect stands beside the class family of its element's class and names none itself
+        check(!PF::IsComplete(beside), "aspect: an aspect that names a class is refused (it never enters the class map)");
+        beside = aspect;
+        beside.snapshotVisit = nullptr;
+        check(!PF::IsComplete(beside), "aspect: an aspect with no snapshot of its own is refused (the class sweep never reaches it)");
+        beside = aspect;
+        beside.event = true;
+        check(!PF::IsComplete(beside), "aspect: an aspect is a level, never an event");
+        beside = aspect;
+        beside.apply = PF::Apply::AtGrant;
+        check(!PF::IsComplete(beside), "aspect: an aspect is state only, with no verb a peer asks");
+        beside = classFam;
+        beside.snapshotVisit = visit;
+        check(!PF::IsComplete(beside), "aspect: a class family has no snapshot of its own");
+        beside = aspect;
+        beside.read = nullptr;
+        check(!PF::IsComplete(beside), "aspect: an aspect with no read is refused");
+    }
+    // The registered table: an aspect stands beside the class families (fire beside a prop's own family) and never enters the class
+    // map. Covered without a world: each state family is found by its byte and by its kind, an aspect names no class, resolves to
+    // none, holds no event and carries its own snapshot, and the fire aspect is registered. Not covered here (it needs a live
+    // element): the state engine's resolve of an aspect's actor by the element's own type, a Prop or a WorldActor, which the fire
+    // drill's `fire` and `firec` arms read on a client.
+    {
+        namespace PF = coop::prop_act_families;
+        bool found = true, aspectsOwn = true, fire = false;
+        for (size_t i = 0; i < PF::StateFamilyCount(); ++i) {
+            const PF::Family& f = PF::StateFamilyAt(i);
+            if (PF::FindState(f.stateKind) != &f || PF::Find(f.id) != &f) found = false;
+            if (!f.aspect) continue;
+            if (f.stateClasses || f.event || !f.snapshotVisit || !PF::ResolvedClassNames(f).empty()) aspectsOwn = false;
+            if (f.id == kFireFamily) fire = true;
+        }
+        check(found, "aspect: every state family is found by its byte and by its kind, an aspect beside the class families");
+        check(aspectsOwn, "aspect: every registered aspect names no class, holds no event and carries its own snapshot");
+        check(fire, "aspect: the fire aspect is registered");
+    }
     check(H::IsPropFamily(3) && !H::IsPropFamily(4) && !H::IsPropFamily(5) && !H::IsPropFamily(0),
           "family: the prop census judges 1..3 only");
     check(H::FirstRefusal(4, Fitting()) == Tally::FitBadFamily, "refusal: an Omega verb is no prop verb");
     check(H::FirstRefusal(0, Fitting()) == Tally::FitBadFamily, "refusal: a byte that is no verb is named");
     // A bad verb byte that reached the fit would be refused whatever the traits say (the judge's second defence).
-    constexpr uint8_t kBadVerbs[] = {0, 12, 255};
+    constexpr uint8_t kBadVerbs[] = {0, kNestFamily, kDodecFamily, kLastFamily + 1, 255};
     for (const uint8_t bad : kBadVerbs) {
-        check(!H::KnownFamily(bad), "family: a byte outside 1..11 is no verb");
+        check(!H::KnownFamily(bad), "family: a byte outside 1..the last family is no verb");
         check(H::FirstRefusal(bad, Fitting()) == Tally::FitBadFamily,
               "refusal: a fitting trait set does not rescue a bad verb");
+    }
+
+    // The vending family's verbs as the client builds them: each of the three is a shape its host judge takes, a coin keeps its number
+    // whatever name is at hand (the item name once overwrote it), and a verb of the wrong shape is refused.
+    {
+        namespace V = coop::prop_act_vending::internal;
+        char coin[coop::net::kPropActVerbBytes], buy[coop::net::kPropActVerbBytes], change[coop::net::kPropActVerbBytes];
+        V::MakeVerb(V::kOpCoin, L"pmoney_c_1", 0x04030201u, coin);
+        V::MakeVerb(V::kOpBuy, L"sn_chips_0", 0, buy);
+        V::MakeVerb(V::kOpChange, L"", 0, change);
+        check(V::VerbFits(coin) && V::VerbFits(buy) && V::VerbFits(change), "vending: a coin, a buy and a change verb are each a shape the judge takes");
+        check(coin[1] == 1 && coin[2] == 2 && coin[3] == 3 && coin[4] == 4, "vending: a coin's verb carries its number, not the name at hand");
+        check(std::strcmp(buy + 1, "sn_chips_0") == 0, "vending: a buy's verb carries the item's name");
+        char bad[coop::net::kPropActVerbBytes];
+        std::memcpy(bad, buy, sizeof(bad));
+        bad[0] = static_cast<char>(V::kOpCoin);
+        check(!V::VerbFits(bad), "vending: a coin's verb that names more than a coin is refused");
+        std::memcpy(bad, buy, sizeof(bad));
+        bad[0] = static_cast<char>(V::kOpChange);
+        check(!V::VerbFits(bad), "vending: a change's verb that names more than the op is refused");
+        std::memcpy(bad, coin, sizeof(bad));
+        bad[0] = static_cast<char>(V::kOpBuy);
+        bad[1] = 0;
+        check(!V::VerbFits(bad), "vending: a buy's verb that names no item is refused");
+        std::memcpy(bad, coin, sizeof(bad));
+        bad[0] = 9;
+        check(!V::VerbFits(bad), "vending: an op past the three is refused");
     }
 
     // ReplyFor: Wait sends nothing; every other verdict sends one reply with its reason.
@@ -310,6 +444,7 @@ void RunSelftest() {
     check(SameReply(H::ReplyFor(H::ActVerdict::WrongFamily, 9), 9, 0, 2), "reply: wrong family is reason 2");
     check(SameReply(H::ReplyFor(H::ActVerdict::Held, 10), 10, 0, 3), "reply: held is reason 3");
     check(SameReply(H::ReplyFor(H::ActVerdict::Reach, 11), 11, 0, 4), "reply: reach is reason 4");
+    check(SameReply(H::ReplyFor(H::ActVerdict::Dead, 12), 12, 0, 6), "reply: dead is reason 6");
 
     // DecideCommit: (matched, committed byte, liveAndSame, a snack, flags).
     check(H::DecideCommit(false, 1, true, false, 0) == H::CommitStep::BadCommit, "commit: no matching grant is a bad commit");
@@ -412,14 +547,14 @@ void RunSelftest() {
           "decide-reply: a foreign id is stale");
     check(R::DecideReply(true, 5, PropActReplyPayload{5, 1, 0}) == R::ReplyAction::Granted,
           "decide-reply: a matching grant is granted");
-    for (uint8_t reason = 1; reason <= 5; ++reason) {
+    for (uint8_t reason = 1; reason <= 6; ++reason) {
         check(R::DecideReply(true, 5, PropActReplyPayload{5, 0, reason}) == R::ReplyAction::Refused,
-              "decide-reply: a refusal with reason 1..5 is refused");
+              "decide-reply: a refusal with reason 1..6 is refused");
     }
     check(R::DecideReply(true, 5, PropActReplyPayload{5, 0, 0}) == R::ReplyAction::BadReason,
           "decide-reply: not granted with reason 0 is a bad reason");
-    check(R::DecideReply(true, 5, PropActReplyPayload{5, 0, 6}) == R::ReplyAction::BadReason,
-          "decide-reply: reason 6 is a bad reason");
+    check(R::DecideReply(true, 5, PropActReplyPayload{5, 0, 7}) == R::ReplyAction::BadReason,
+          "decide-reply: reason 7 is a bad reason");
     check(R::DecideReply(true, 5, PropActReplyPayload{5, 1, 3}) == R::ReplyAction::BadReason,
           "decide-reply: granted with a reason is a bad reason");
 

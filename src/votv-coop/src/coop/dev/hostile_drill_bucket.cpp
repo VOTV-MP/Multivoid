@@ -143,6 +143,7 @@ const char* g_waiting = "the stage";
 void Finish(const char* what, const std::string& why) {
     Verdict(what, why);
     g_h = HStep::Done;
+    D::CalendarRestore();
 }
 
 // A phase begins: its counters' baseline, and its bound (INCONCLUSIVE, never a verdict) counts from here, not from the arm.
@@ -613,6 +614,7 @@ void TickClient(coop::net::Session* s, Arm a) {
 }
 
 void OnDisconnect() {
+    D::CalendarRestore();
     g_h = HStep::Begin;
     g_base = Tally{};
     g_waitBase = g_answeredBase = 0;

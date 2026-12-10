@@ -83,13 +83,16 @@ std::optional<Tally> JudgeMix(N::Session& session, uint8_t slot, const N::PropAc
     std::wstring cls;
     if (!HandHolds(session, slot, L"prop_cementBag_C", cls)) return Tally::FitFamilyHand;
     if (!p.canConcrete || MixNeed(p) != need) return Tally::FitFamilyRule;
-    if (coop::bucket_hold::BagUnits(slot) < need) return Tally::FitFamilyHand;   // the held bag cannot pay it
-    if (!BudgetOf(N::PropActFamily::BucketMix, slot).Take(kMixBudget, N::NowMs())) return Tally::FitFamilyBudget;
+    if (const std::optional<Tally> wait = HeldKeyWait(slot)) return wait;
+    float held = 0.f;
+    if (!coop::item_contents::PeekHeldOrDefault(slot, L"prop_cementBag_C", held) || held < static_cast<float>(need))
+        return Tally::FitFamilyHand;   // the held bag cannot pay it
+    if (!coop::prop_act_judge::TakeBudget(static_cast<uint8_t>(N::PropActFamily::BucketMix), slot)) return Tally::FitFamilyBudget;
     g_judged[slot] = Judged{true, req.family, need, cls};
     return std::nullopt;
 }
 
-// A mix's commit of 1: the water read again on the host's copy, the held bag's ledger spent (the client's replay spent the bag), then
+// A mix's commit of 1: the water read again on the host's copy, the held bag's count spent (the client's replay spent the bag), then
 // a concrete bucket of the recorded units in place of the bucket.
 std::optional<Tally> ApplyMix(uint8_t slot, void* bucket) {
     if (!InRoster(slot) || !g_judged[slot].valid || g_judged[slot].family != static_cast<uint8_t>(N::PropActFamily::BucketMix))
@@ -98,9 +101,8 @@ std::optional<Tally> ApplyMix(uint8_t slot, void* bucket) {
     if (ApplySkippedByRed(slot, "mix")) return std::nullopt;
     B::Plain p;
     if (!B::ReadPlain(bucket, p)) return FailedApply(slot, bucket, "mix", Tally::FitFamilyUnread);
-    const int32_t units = coop::bucket_hold::BagUnits(slot);
-    if (units < need) return FailedApply(slot, bucket, "mix", Tally::FitFamilyHand);
-    coop::bucket_hold::SetBagUnits(slot, units - need);
+    if (!coop::item_contents::SpendAllHeld(slot, static_cast<float>(need)))
+        return FailedApply(slot, bucket, "mix", Tally::FitFamilyHand);
     if (!p.canConcrete || MixNeed(p) != need) return FailedApply(slot, bucket, "mix", Tally::FitFamilyRule);
     void* const made = B::ReplaceProp(bucket, L"concreteBucket", bucket);
     if (!made || B::KindOf(made) != B::Kind::Concrete) return FailedApply(slot, bucket, "mix", Tally::FitFamilyUnread);
@@ -124,7 +126,7 @@ std::optional<Tally> JudgeTrowel(N::Session& session, uint8_t slot, const N::Pro
     std::wstring cls;
     if (!HandHolds(session, slot, L"prop_wallfixer_C", cls)) return Tally::FitFamilyHand;
     if (cb.dry) return Tally::FitFamilyRule;
-    if (!BudgetOf(N::PropActFamily::BucketTrowel, slot).Take(kTrowelBudget, N::NowMs())) return Tally::FitFamilyBudget;
+    if (!coop::prop_act_judge::TakeBudget(static_cast<uint8_t>(N::PropActFamily::BucketTrowel), slot)) return Tally::FitFamilyBudget;
     g_judged[slot] = Judged{true, req.family, 0, cls};
     return std::nullopt;
 }
@@ -155,10 +157,10 @@ const PF::WatchDef kMixWatch[] = {{kRowBagLmb, kTagBagLmb, &PreBagLmb, "mix or t
 const PF::WatchDef kTrowelWatch[] = {{kRowFixerLmb, kTagFixerLmb, &PreFixerLmb, "trowel", kDeadTrowel}};
 const PF::Family kMix = {
     static_cast<uint8_t>(N::PropActFamily::BucketMix), "bucket mix", EL::ElementType::Prop, PF::Apply::AtCommit, kMixWatch, 1,
-    &RunMix, &SpentCommit, &JudgeMix, nullptr, &ApplyMix, &NoteAborted, nullptr, nullptr, nullptr};
+    &RunMix, &SpentCommit, &JudgeMix, nullptr, &ApplyMix, &NoteAborted, nullptr, nullptr, nullptr, kMixBudget};
 const PF::Family kTrowel = {
     static_cast<uint8_t>(N::PropActFamily::BucketTrowel), "bucket trowel", EL::ElementType::Prop, PF::Apply::AtCommit, kTrowelWatch, 1,
-    &RunTrowel, &SpentCommit, &JudgeTrowel, nullptr, &ApplyTrowel, &NoteAborted, nullptr, nullptr, nullptr};
+    &RunTrowel, &SpentCommit, &JudgeTrowel, nullptr, &ApplyTrowel, &NoteAborted, nullptr, nullptr, nullptr, kTrowelBudget};
 const PF::Registrar kRegisterMix(kMix);
 const PF::Registrar kRegisterTrowel(kTrowel);
 

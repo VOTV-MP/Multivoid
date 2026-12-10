@@ -1,5 +1,5 @@
 // harness/autotest/autotest_churn_detail.h -- IMPLEMENTATION-PRIVATE (src tree, not include/): what the butter churn drill's
-// files share. autotest_churn.cpp holds the helpers, the shared prelude and the churn, take, return and race arms;
+// files share (the churn is coop/props/prop_act_churn: two families of prop_act). autotest_churn.cpp holds the helpers, the shared prelude and the churn, take, return and race arms;
 // autotest_churn_pour.cpp the pour, nohand and far arms. Game thread for every read of the engine; the runners are on the
 // drill's own thread.
 
@@ -29,6 +29,8 @@ inline constexpr float kStopSlackCm = 300.f;  // a walk may stop this far short 
 inline constexpr float kMinAwayCm = 1500.f;   // and must end at least this far: past the judge's reach 200, the churn's radius, pose pad 600
 inline constexpr float kSeedMilk = 0.05f;     // the milk a seeded churn holds: a press or two turns it to butter at once
 inline constexpr uint32_t kMarkChurn = 1, kMarkTake = 2;  // the tokens of the drill's markers
+inline constexpr uint16_t kForgedId = 0x7C01, kForgedId2 = 0x7C02;  // the ids of the requests and the commit the client forges
+inline constexpr uint8_t kOpPour = 1, kOpTake = 2;  // the pour and take family's ops, in a request's verb[0]
 
 // A churn's own fields as they read here.
 struct Churn {
@@ -44,6 +46,12 @@ bool PressAction(void* churn, uint8_t action);   // the churn's own verb on a co
 bool PressUsedOn(void* churn);                   // its playerUsedOn with the local player, as a pour is made
 int ButterInInventory();                         // the local inventory's records named butter; -1 when it cannot be read
 int ButterPropsInWorld();                        // the world's props named butter (prop_food_C and prop_C)
+
+// CLIENT: a PropActRequest of the churn's crank family (op 1), or of its pour and take family (op `op`), as no press of the game
+// would send it, and a PropActCommit no grant asked for. Their replies match no pending ask, so the stale-reply seam holds them.
+bool ForgeCrank(uint32_t eid, uint16_t id);
+bool ForgeAsk(uint32_t eid, uint8_t op, uint16_t id);
+bool ForgeCommit(uint32_t eid, uint16_t id, uint8_t committed);
 
 // The run decided: the verdict, and the word that ends the other peer's waits.
 void Decide(const char* tag, coop::rig_verdict::Outcome o, const char* fmt, ...);

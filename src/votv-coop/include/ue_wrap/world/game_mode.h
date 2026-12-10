@@ -61,4 +61,30 @@ bool CheatsAllowed(bool& allowed);
 // leaves the three flags still read. Read, never the gate called: it force-drops the gun. Game thread.
 bool FungunHoldAllowed();
 
+// The four holiday flags of the game's gamemode, which mainGamemode_C::setJolly writes from the machine's date, once per
+// level load (mainGamemode.cpp:17083-17162): isHalloween, isChristmas, isEaster and april1st.
+struct Holidays {
+    bool halloween = false;
+    bool christmas = false;
+    bool easter = false;
+    bool april1st = false;
+    bool operator==(const Holidays& o) const {
+        return halloween == o.halloween && christmas == o.christmas && easter == o.easter && april1st == o.april1st;
+    }
+    bool operator!=(const Holidays& o) const { return !(*this == o); }
+};
+
+// The four flags of `gamemode` (an AmainGamemode_C), each read as the bit a Blueprint bool is. False, with `out` unchanged,
+// on null or when any of the four does not resolve. Game thread.
+bool ReadHolidays(void* gamemode, Holidays& out);
+
+// The four flags written to `gamemode` as setJolly leaves them. False, with nothing written, on null or when any of the four
+// does not resolve. Game thread.
+bool WriteHolidays(void* gamemode, const Holidays& h);
+
+// The gamemode's own setJolly, which writes the four flags from the machine's date (and hints "Holidays DISABLED" and leaves them
+// as they are when the game rules turn holidays off). A reflected call of the Blueprint function: any watch on it fires. False on
+// null or when the call does not dispatch. Game thread.
+bool CallSetJolly(void* gamemode);
+
 }  // namespace ue_wrap::game_mode

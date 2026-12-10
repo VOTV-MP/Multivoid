@@ -32,6 +32,7 @@ struct SlotHand {
     std::wstring item;  // the hold slot's item name, which the game's item tables are keyed by
     std::wstring lastCls;  // the class held last: `cls` while it holds one, the one before once empty
     uint32_t holdGen = 0;  // host: the hold announces applied for this occupant (HoldGeneration)
+    uint32_t identityGen = 0;  // host: the hold announces applied, the merged-away ones not (HoldIdentityGeneration)
     // The measured view-relative hold transform, owner-authored and wire-carried.
     float relPos[3] = {kFallbackRelPos[0], kFallbackRelPos[1], kFallbackRelPos[2]};
     float relRot[3] = {0.f, 0.f, 0.f};  // item rotator {pitch,yaw,roll} in the view frame

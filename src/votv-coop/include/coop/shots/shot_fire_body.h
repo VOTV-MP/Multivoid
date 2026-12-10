@@ -1,0 +1,54 @@
+// coop/shots/shot_fire_body.h -- a gun's fire body, watched on both roles. Each body the local player's gun runs is a
+// numbered shot: its row, a shot number, the origin and direction the gun reads for itself, and the shot actors born
+// while it ran (shot_registry.h). A host's body is cued at its POST (shot_cue.h); a client's is reported.
+//   - The body is found at the script gate (prop_funGun_C::fireBulletPrimary, which the pistol, the shotgun and the
+//     minigun inherit, the crossbow's own override, the rpg's and the sticky launcher's overrides, and the witch car's
+//     left mouse input event). Its PRE opens the shot and its POST closes it; "is my body running" is asked of the gate's
+//     own scope, never of a counter.
+//   - A launcher's damage is its blast: a body of the rpg, the sticky launcher or the witch car reports only when it
+//     spawned a rocket or a sticky bomb, and the blast ask the explosion lane makes later names the shot by SeqOf. Its
+//     report's origin is the first projectile's place. A client sends a RETIRE for a sticky bomb that died with no blast.
+//   - A client claims the addDamage calls of the shot through hit_intent's router: those its gun makes inside the body and
+//     those a registered shot actor makes later. One entry per target counts the hits, sums damage and impulse, and keeps
+//     the first point and the last swing a prop minted. The POST sends the report with five entries, the rest as ShotHits.
+//   - A body whose PRE found no POST is closed on the next tick, and what it collected is sent. A deferred spawn of a shot
+//     actor class while a body runs is the shot's actor (OnBirth, fed by the explosion lane's spawn seam). Game thread.
+
+#pragma once
+
+#include <cstdint>
+
+namespace coop::net {
+class Session;
+}  // namespace coop::net
+
+namespace coop::shots {
+
+// Store the session and register the body watches; idempotent, called every load tick. A watch the gate refuses is
+// retried once a second, at most 30 times, then said once.
+void Install(coop::net::Session* s);
+
+// Close the bodies that began and never ended, retire the sticky bombs that died without a blast, and close the receive
+// boundary's refusal window (coop/shots/shot_wire.h); then the watchers' side, the host's own rockets still unspent and
+// the show copies this peer holds. Game thread, every tick.
+void Tick();
+
+// Every Blueprint deferred spawn: `sourceObject` is the spawning Blueprint, `born` the unfinished actor. A shot actor
+// class born inside a running body is recorded under that body's shot.
+void OnBirth(void* sourceObject, void* born);
+
+// The shot number a shot actor of this peer's own gun was recorded under, or 0 for an actor no body of this peer spawned (a
+// host's copy, a world's). The explosion lane names a blast by it.
+uint16_t SeqOf(void* actor);
+
+// The number of the latest shot this peer's own gun body opened, 0 before the first of the session: a drill reads it before
+// and after a press to learn which numbers the press made.
+uint16_t LastSeq();
+
+// A new world: the held shot actors and the open bodies belong to the world that ended.
+void OnWorldChange();
+
+// Say what the session saw, then forget it all, the shot numbering included.
+void OnDisconnect();
+
+}  // namespace coop::shots

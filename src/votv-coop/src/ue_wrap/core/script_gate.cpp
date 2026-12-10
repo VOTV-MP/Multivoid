@@ -553,11 +553,20 @@ Stats GetStats() {
     s.watches = g_fnWatches.load(std::memory_order_relaxed);
     // Live name watches: the enabled count less the placeholders still waiting for their name.
     s.nameWatches = g_nameWatches.load(std::memory_order_relaxed) - g_namesPending.load(std::memory_order_relaxed);
+    s.nameKeyed = g_nameKeyed;     // written on the game thread only, read there by the perf probe
+    s.nameKeyedCap = kMaxKeyed;
     s.enabled = g_enabled.load(std::memory_order_relaxed);
     s.installed = g_installed.load(std::memory_order_relaxed);
     return s;
 }
 
 void SetPerfCounting(bool on) { g_countOn.store(on, std::memory_order_relaxed); }
+
+int32_t EntryReader::Of(const Call& call) {
+    const int32_t off = off_.Of(call.function);
+    int32_t entry = -1;
+    if (off >= 0 && call.locals) std::memcpy(&entry, call.locals + off, sizeof(entry));
+    return entry;
+}
 
 }  // namespace ue_wrap::script_gate

@@ -4,7 +4,8 @@
 // (ue_wrap/actors/grime_spill). Each peer would land its own at its own spot, so:
 //   - HOST: a decal its projectile leaves is sent where it landed, with its turn and its dirt (SpillState).
 //   - CLIENT: a decal its own projectile leaves is removed. When that liquid was in this player's hand, the decal is
-//     sent to the host first (SpillIntent); the host checks its class and reach, makes it and sends it back.
+//     sent to the host first (SpillIntent); the host checks its class (only the lane's table names one), its slot's budget, its
+//     reach and, for a poo's splat, a poo near it, makes it and sends it back.
 // A decal is made at the same transform on every peer, so grime_sync carries its cleaning as a saved decal's. A joiner gets
 // every live spill again. A spill that just landed carries its splash, which every peer whose own flight did not land
 // it plays. A pour's sound is sent too (SpillPour; a client's from a bottle in hand, SpillPourIntent). A bleeding body's
@@ -13,6 +14,8 @@
 // UNTESTED LIMIT: no drill stages an NPC bleed, so that refusal has never run on a rig. Game thread.
 
 #pragma once
+
+#include "coop/session/subsystems.h"  // DisconnectEdge
 
 #include <cstdint>
 
@@ -29,8 +32,13 @@ void Install(coop::net::Session* session);
 // The hook's install, the decals the hook saw, the inboxes.
 void Tick();
 
-// A client's receiver of the host's decal.
+// A client's receiver of the host's decal: the word joins the decal inbox (coop/world/decal_inbox), which the tick applies in
+// the order it arrived.
 void OnState(const coop::net::SpillPayload& p);
+
+// HOST: whether the lane holds `decal` for a later Broadcast: it has landed, and its word is not sent yet. The grime lane mints
+// such a decal's element quietly (a bind goes out behind the word, at the Broadcast), whoever indexes it first.
+bool HoldsForBroadcast(void* decal);
 
 // The host's receiver of a client's spill.
 void OnIntent(int senderSlot, const coop::net::SpillPayload& p);
@@ -38,7 +46,13 @@ void OnIntent(int senderSlot, const coop::net::SpillPayload& p);
 // Every live spill again, to a joiner.
 void QueueConnectBroadcastForSlot(int slot);
 
-void OnDisconnect();
+// SessionEnd drops everything; LastPeerLeft, a host whose session lives on, drops what the departed peers held and keeps
+// the host's replay records and its own flights.
+void OnDisconnect(coop::subsystems::DisconnectEdge edge);
+
+// HOST: a slot left; its next occupant starts with full budgets (what its leaver spent is not charged to it), and a spill
+// its hold drove here, still waiting on its word, stays the host's own.
+void OnPeerLeft(int slot);
 
 // A client's receiver of a pour the host heard or relays.
 void OnPour(const coop::net::SpillPourPayload& p);
@@ -65,16 +79,38 @@ struct LeafTally {
 };
 LeafTally Leaves();
 
-// DEV-DRILL ONLY: the blood part of the lane, read by the spill drill's blood step. `pending` is the blood marks the lane's
-// hook has seen that its tick has not yet taken, `taken` the ones it has taken (the host sent each, a client queued each for
-// the host) and `made` the ones this peer made from another peer's word (the host from a client's intent, a client from
-// the host's state). Counts only ever rise. Game thread.
+// DEV-DRILL ONLY: the blood and poo part of the lane, read by the spill drill's world steps. `pending` is the marks the
+// lane's hook has seen that its tick has not yet taken (blood and poo), and each kind is counted apart: `taken` the marks
+// it has taken (the host sent each, a client queued each for the host), `made` the ones this peer made from another peer's
+// word (the host from a client's intent, a client from the host's state), `removed` the ones of this peer's own copies it
+// removed, and `refused` the words of the host a client did not make (a class not loaded here). The blood kind carries no
+// prefix and the poo kind `poo_`. `refused_all` is the words of another peer this peer did not make or took no further, of
+// any kind (a class, a reach, a budget); `met` the host's words a client's tick has finished with (made, refused, or already
+// here); `classes_loaded` the decal classes this process had not met and the lane loaded from its table; `unrouted` the
+// decals the hook saw past the pending list's cap, which no lane took; `inbox_dropped` the host's words dropped at the door
+// past the inbox's cap; `replayable` the words a joiner is sent now; `intents_dropped` the intents lost at a queue's cap before they were judged or sent. Counts only ever rise (all but `pending`, `replayable`). Game thread.
 struct BloodTally {
     uint32_t pending;
     uint32_t taken;
     uint32_t made;
     uint32_t foreign;   // CLIENT: blood drops of another source (an NPC, a fish) the lane refused to let fall here
+    uint32_t removed;
+    uint32_t refused;
+    uint32_t poo_taken;
+    uint32_t poo_made;
+    uint32_t poo_removed;
+    uint32_t poo_refused;
+    uint32_t refused_all;
+    uint32_t met;
+    uint32_t classes_loaded;
+    uint32_t unrouted;
+    uint32_t inbox_dropped;
+    uint32_t replayable;   // HOST: the live rows a joiner would be sent now (the blood_replay_off arm sends no mark)
+    uint32_t intents_dropped;   // HOST: a client's intents past the queue cap; CLIENT: this player's past the outbox cap
 };
 BloodTally Blood();
+
+// DEV-DRILL ONLY: whether the lane loaded this decal class from its table (this process had not met it). Game thread.
+bool LoadedFromTable(const wchar_t* className);
 
 }  // namespace coop::spill_sync

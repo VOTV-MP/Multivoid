@@ -8,6 +8,7 @@
 #include "coop/dev/container_route_census.h"   // IsEnabled -- the dev read of the last place spawn is kept only while it runs
 #include "coop/dev/prop_birth_key_probe.h"   // the seam's key-timing and drain-exit instrumentation
 #include "coop/element/registry.h"          // EidForActor (drain: tracked/mirror exclusion)
+#include "coop/items/item_contents.h"        // a key another player's entry owns is refused at the drop
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"          // LocalHandActor (place detect: exclude the hand display)
@@ -75,7 +76,9 @@ float    g_lastLaunch = 0.f;
 uint32_t g_intentsSent = 0;
 
 // The consumers of the accepted births (SubscribeBirthAccepted); added once at install, game thread.
-BirthAcceptedFn g_birthSubs[kMaxBirthSubscribers];
+// Unbounded, as the object index keeps its listeners (Source's entity list, entitylist.h:82): a fixed table refuses its
+// next consumer at boot.
+std::vector<BirthAcceptedFn> g_birthSubs;
 
 UE_FACT_FN(kRowFinishSpawningActor, "prop_drop_intent", L"GameplayStatics", L"FinishSpawningActor", Declared);
 
@@ -615,12 +618,10 @@ void NoteClientKeyedDestroy(const std::wstring& key) {
 bool SubscribeBirthAccepted(BirthAcceptedFn fn) {
     UE_ASSERT_GAME_THREAD("prop_drop_intent::SubscribeBirthAccepted");
     if (!fn) return false;
-    for (BirthAcceptedFn& s : g_birthSubs) {
-        if (s == fn) return true;
-        if (!s) { s = fn; return true; }
-    }
-    UE_LOGW("[PROP-DROP] the birth-accepted table is full (%zu) -- the subscriber is refused", kMaxBirthSubscribers);
-    return false;
+    for (size_t i = 0; i < g_birthSubs.size(); ++i)
+        if (g_birthSubs[i] == fn) return true;
+    g_birthSubs.push_back(fn);
+    return true;
 }
 
 namespace {
@@ -641,6 +642,8 @@ void ApplyIntent(coop::net::Session& session, const coop::net::PropDropIntentPay
         UE_LOGW("[PROP-DROP] HOST drop intent from slot=%u missing key/class -- dropping", senderSlot);
         return;
     }
+    // A key another player's item entry owns is no item of the sender's to put into the world (the ledger says why, once).
+    if (coop::item_contents::RefusesDrop(senderSlot, key)) return;
     // The duplicate guard: if the host somehow still has this key live (the grab destroy did not
     // cross), do not spawn a second one. The park-set invariant normally guarantees the host has
     // no copy here.
@@ -664,8 +667,7 @@ void ApplyIntent(coop::net::Session& session, const coop::net::PropDropIntentPay
         // The seams drill's red arm (never set): the birth is not announced.
         static const bool redSkips = coop::config::ResolveEnum(coop::config_registry::rows::seams_red) == "drop";
         if (redSkips) return;
-        for (const BirthAcceptedFn fn : g_birthSubs)
-            if (fn) fn(senderSlot, source, key, cls, actor);
+        for (size_t i = 0; i < g_birthSubs.size(); ++i) g_birthSubs[i](senderSlot, source, key, cls, actor);
     }
 }
 

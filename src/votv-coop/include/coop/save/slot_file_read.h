@@ -1,7 +1,7 @@
 // coop/save/slot_file_read.h -- a save slot's file, read whole only once it holds still. VOTV's saveToSlot
 // writes the .sav in place, with no rename, so a join landing mid-write would read a torn blob: the file
 // is trusted only when its size and time hold across two polls 300 ms apart and two consecutive full
-// reads are CRC-identical (the torn-read guard). The CRC is the save stream's, both sides of the wire.
+// reads are CRC-identical (the torn-read guard).
 
 #pragma once
 
@@ -11,9 +11,6 @@
 #include <vector>
 
 namespace coop::slot_file_read {
-
-// CRC-32 (IEEE, table-driven).
-uint32_t Crc32(const uint8_t* data, size_t len);
 
 // The whole file into `out`; false when it cannot be opened or is empty.
 bool ReadWholeFile(const std::filesystem::path& p, std::vector<uint8_t>& out);

@@ -1,7 +1,10 @@
 #include "ue_wrap/actors/puppet.h"
 #include "puppet_internal.h"  // offset templates, g_meshComp, LiveAnimInstance
 
+#include "ue_wrap/actors/anim_state_machine.h"
+
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -38,9 +41,10 @@ namespace {
 
 // The puppet's animation is driven by writing Velocity + MovementMode on its OWN
 // CharacterMovement each tick; the CMC tick is parked, so those fields are ours to own. The
-// AnimBP's BlueprintUpdateAnimation reads them through Pawn -> Pawn.CMC on its own, exactly as
-// it does for the possessed local player, so speed and the IK gate behave the same with no
-// AnimInstance pointer plumbing.
+// AnimBP's BlueprintUpdateAnimation reads Velocity through Pawn -> Pawn.CMC on its own, exactly
+// as it does for the possessed local player, so the speed behaves the same with no AnimInstance
+// pointer plumbing. It does not read MovementMode: the leg IK and the `center` ModifyBone live
+// only in normalState's cached pose, and atvState plays the sit animation directly.
 
 // ---- kerfur head-look --------------------------------------------------------
 // Guard for every lookAt / customLookAt access: is this AnimInstance a kerfur-family AnimBP?
@@ -331,6 +335,57 @@ bool GetOnAtv(void* puppetActor, bool& out) {
     }
     if (any) out = all;
     return any;
+}
+
+bool ReadBodyAnimVars(void* skelMeshComp, BodyAnimVars& out) {
+    void* const anim = skelMeshComp && R::IsLive(skelMeshComp) ? LiveAnimInstance(skelMeshComp) : nullptr;
+    if (!anim || !IsKerfurAnimBP(anim)) return false;
+    const int32_t atvOff = ue_wrap::reflected_offset::AnimBP_kerfur_isOnAtv();
+    const int32_t ikOff = ue_wrap::reflected_offset::AnimBP_kerfur_useLegIK();
+    const int32_t centerOff = ue_wrap::reflected_offset::AnimBP_kerfur_offsetCenter();
+    if (atvOff < 0 || ikOff < 0 || centerOff < 0) return false;
+    out.isOnAtv = ReadAt<bool>(anim, atvOff);
+    out.useLegIK = ReadAt<bool>(anim, ikOff);
+    out.offsetCenter = ReadAt<FVector>(anim, centerOff);
+    return true;
+}
+
+bool ReadSeatPoseState(void* skelMeshComp, SeatPoseState& out) {
+    void* const anim = skelMeshComp && R::IsLive(skelMeshComp) ? LiveAnimInstance(skelMeshComp) : nullptr;
+    if (!anim || !IsKerfurAnimBP(anim)) return false;
+    static void* s_nameFn = nullptr, *s_elapsedFn = nullptr, *s_fadeFn = nullptr;
+    if (!s_nameFn || !s_elapsedFn || !s_fadeFn) {
+        void* const cls = R::FindClass(P::name::AnimInstanceClass);
+        if (!cls) return false;
+        s_nameFn = R::FindFunction(cls, P::name::GetCurrentStateNameFn);
+        s_elapsedFn = R::FindFunction(cls, P::name::GetCurrentStateElapsedFn);
+        s_fadeFn = R::FindFunction(cls, P::name::GetTransitionCrossfadeFn);
+        if (!s_nameFn || !s_elapsedFn || !s_fadeFn) return false;
+    }
+    // atvState's machine, by the index its class's anim nodes give it (never a guessed one); its two
+    // transitions are to and from atvState.
+    const int32_t machine = anim_state_machine::MachineIndexInState(anim, P::name::AnimBPKerfurNormalState,
+                                                                     P::name::AnimBPKerfurAtvState);
+    if (machine < 0) return false;
+    constexpr int32_t kTransitions = 2;
+    ParamFrame nf(s_nameFn);
+    nf.Set<int32_t>(L"MachineIndex", machine);
+    ParamFrame ef(s_elapsedFn);
+    ef.Set<int32_t>(L"MachineIndex", machine);
+    if (!Call(anim, nf) || !Call(anim, ef)) return false;
+    float fade = 0.f;
+    for (int32_t t = 0; t < kTransitions; ++t) {
+        ParamFrame ff(s_fadeFn);
+        ff.Set<int32_t>(L"MachineIndex", machine);
+        ff.Set<int32_t>(L"TransitionIndex", t);
+        if (!Call(anim, ff)) return false;
+        const float d = ff.Get<float>(L"ReturnValue");
+        if (d > fade) fade = d;
+    }
+    out.inAtvState = R::ToString(nf.Get<R::FName>(L"ReturnValue")) == P::name::AnimBPKerfurAtvState;
+    out.inStateSec = ef.Get<float>(L"ReturnValue");
+    out.crossfadeSec = fade;
+    return true;
 }
 
 bool ReadPuppetHeadLookProbe(void* puppetActor, PuppetHeadLookProbe& out) {

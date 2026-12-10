@@ -18,58 +18,67 @@ child actor, its `lighhead`, which names the tripod back as its `tripod`, and it
 `toggleLight`. The beacon (`prop_beacon_C`) sets `isActive` through `open`, which its action and its right click both
 call and which also lights its radar point. The smoke detector (`prop_smokeDetec_C`) sets `isActive` through
 `alarm(activate)`: its once-a-second timer runs `check`, which sounds it when `checkFire` finds a fire in its sphere,
-and its action 5 silences it. No lane carried any of these, so each peer's press was its own.
+and its action 5 silences it. The arir lamp (`prop_arirLamp_C`) flips `opened` in its action 4 and runs `open`, which plays its
+timeline toward `opened` (it slides open or shut); its `inst` snaps the timeline there. No lane carried any of these, so each
+peer's press was its own.
 
 ## How it works
 
-Every one of those bodies ends in `upd`, `open` or `alarm`, which the script-body gate watches by name, class-declared, at their
-end (`coop/props/prop_switch_sync`). The host keeps the last state it sent per prop and sends each change
-(`PropSwitchState`): the prop's element id, or a tripod head's tripod's with the head flag, whether it is on, and the
-hot plate's level. A client's press is refused where it enters (the action menu's function, the lamps' right click, the
-head's `toggleLight`, the beacon's `open`) and asked of the host (`PropSwitchIntent`), so nothing of it runs on the
-copy until the host's state comes back; two presses before it asks for the next state each. The host queues a sender's
-asks (8 at most, 4 a second) and judges each with the intent authority: the player is not dead, the prop's element is
-live, and the sender's body, once it has taken a pose, is within the use trace's 2 m of the prop's bounds plus the
-allowance for a lagging pose. It then switches its own copy through the prop's own body (the fields written and `upd`
-run, or `open(condition)`), whose end sends the state to every client. A refused ask, or one for the state the host
-already has or whose body changed nothing (the beacon's `open` while it animates), is answered with the host's state to
-the asker alone wherever the prop resolves. A client takes a state through the same body, and holds the newest state per
-prop whose copy is not bound yet, or whose body did nothing, until it is taken. The desk lamp's, floor lamp's, wall
-lights', spotlight head's, tripod's and beacon's save records carry the switch too, at the first bool of their own
-level; the lane declares that bit as its own, so a client's record intent never writes it on the host (the rest of
-each record, the desk lamp's neck aim and the tripod's angle, is the record lane's). The hot plate's record carries
-no switch. The shape is MTA's: the server judges a
-client's change to a synced element and sends the authoritative value back to the source when it refuses.
+The switches are the Switch family of `prop_act` (`coop/props/prop_act_switch`, wire byte 14, state kind 3). Every one of
+those bodies ends in `upd`, `open` or `alarm`, which the script-body gate watches by name, class-declared, at their end.
+The host tells each change through the state engine (`PropActState`, `coop/props/prop_act_state`): the prop's element id
+(a spotlight head's tripod's), and two bytes, whether it is on and the hot plate's level; the engine sends it when it
+differs from what the clients were last told. A client's press is cancelled where it enters (the action menu's function,
+the lamps' right click, the head's `toggleLight`, the beacon's `open`) and asked of the host (`PropActRequest`) as the
+state it wants, so nothing of it runs on the copy until the host's state comes back; a second press before the answer
+asks for the state past the first, and the newest ask's answer is the one taken. The arir lamp's copy takes a live state through
+`open` (the slide plays) and a joiner's through `inst` (the snap), and its press plays no click `[?]`. The host queues a sender's asks (8 at
+most, 4 a second) and judges each: the player is not dead, the prop's element is live, and the
+sender's body, once it has taken a pose, is within the use trace's 2 m of the prop's bounds plus the allowance for a
+lagging pose. It then switches its own copy through the prop's own body (the fields written and `upd` run, or
+`open(condition)`), whose end tells every client. A refusal reaches the asker as the game's own refusal (a hint and the
+`use_deny` cue) and the asker is sent the host's state, and its copy shows the host's. An ask for the state the host
+already has is answered with the host's state to the asker alone, and one whose body changed nothing (the beacon's `open`
+while it animates) is refused. A switch is toggled beside a hold or a reservation: the host carrying a lamp, a hook pulling it or
+another player holding it does not stop a press, which moves nothing. A press on a switch with no shared element id is cancelled
+and said once, never run on the copy alone. A client takes a state through the same
+body, and holds the newest state per prop whose copy is not bound yet, or whose body did nothing, until it is taken: the
+tripod's head is made in `initSpotlight`, whose end writes the state held for the tripod, and a beacon that did not take
+a state is offered it again at its next `open` and then for five seconds at a quarter second `[?]`. The desk lamp's, floor
+lamp's, wall lights', spotlight head's, tripod's, beacon's and arir lamp's save records carry the switch too, at the first bool of their
+own level; the family declares that bit as its own on every peer, so a record never writes it (the rest of each record,
+the desk lamp's neck aim and the tripod's angle, is the record lane's). The hot plate's record carries no switch. The
+shape is MTA's: the server judges a client's change to a synced element and sends the authoritative value back.
 
 A client refuses the smoke detector's own `check`, since the fires are the host's (each refusal is counted, the first is
-said), and may only ask it silenced: a press asks it off whatever the copy reads, and an ask to sound it is refused and
-answered with the host's state.
+said), and may only ask it silenced: a press asks it off whatever the copy reads, and an ask to sound it is refused.
 
 ## The butter churn
 
 The butter churn (`prop_butterchurn_C`) takes a held milk carton poured on it (its `playerUsedOn`: the carton destroyed,
 `milkPercent` 100), is cranked by its action 4 (`speed` raised, its tick on), turns the milk to butter in its own tick
 (`hasButter`), and its action 7 puts the butter in the taker's inventory. Each peer ran that alone, so a client's churn
-made butter on its machine only and two players could each take one. It is the host's (`coop/props/butter_churn_sync`):
-a client's crank, pour and take are refused at the script-body gate and asked of the host (`ButterChurnAsk`), which
-judges them as it judges a switch (a queue per sender, the sender's reach of the churn, a body that has taken a pose, a
-living sender). A crank the host runs on its own churn. A pour and a take are two phases: the host reserves the churn
-for the asker and grants (`ButterChurnState`), the asker's copy runs its own body, the carton destroyed or the butter
-pocketed into its own inventory, and answers what came of it; only then does the host change the churn, and a peer that
-answers without holding the reservation is refused. A pour needs a carton of milk in the asker's hand, which the host
-reads from the hand lane and spends at the answer. A butter that did not fit the asker's inventory is returned, and the
-host keeps its butter. The butter a take makes is spawned on the asker and pocketed, never an element. Each change goes
-to every client, which writes the host's milk and butter and replays a crank through its copy's own action 4, so its
-crank turns and its sound plays; the butter the host's own tick makes is announced as its edge, and a client's copy keeps
-the host's milk and butter across its own tick. A joiner gets every churn at its ready edge. A reservation ends with its
-holder's answer or its leaving.
+made butter on its machine only and two players could each take one. It is the host's, as two families of prop_act
+(`coop/props/prop_act_churn`): a client's crank, pour and take are cancelled where they enter and asked of the host, which
+judges them as prop_act judges any verb (the sender's reach of the churn, a body that has taken a pose, a living sender). The
+crank family runs the crank on the host's own churn, beside whatever the asker has reserved, and tells every peer as an event
+state: each copy runs its own action 4, so its crank turns and its sound plays. A joiner mid-crank sees the milk fall in steps of ten
+on the host's level (told at each crank) while its own copy's crank, whose speed is visual and per copy, stands still until the next crank `[?]`. The pour and take
+family has two phases: the host reserves the churn for the asker and grants, the asker's copy replays its own body, the carton
+destroyed or the butter pocketed into its own inventory, and commits what came of it; only then does the host change the
+churn, and a commit with no reservation behind it is refused as a bad commit. A pour needs a carton of milk in the asker's
+hand, which the host reads from the hand lane and spends at the commit. A butter that did not fit the asker's inventory is
+returned, and the host keeps its butter. The butter a take makes is spawned on the asker and pocketed, never an element. The
+churn's level (its milk and whether it holds butter) is the pour and take family's state kind, told at a pour, a take, each crank and the
+butter edge of the host's own tick; a client's copy keeps the host's milk and butter across its own tick. A joiner gets every
+churn's level at its ready edge. A reservation ends with its holder's commit or its leaving.
 
 ## Who owns what
 
 | State | Owner | How it crosses |
 |---|---|---|
 | a lamp's, wall light's, spotlight's, beacon's, hot plate's or smoke alarm's switch, and the plate's heat level | the host | each change sent; a client's press is a request the host judges |
-| a butter churn's milk, speed and butter | the host | a client's crank, pour and take are asked; a take is granted to one asker |
+| a butter churn's milk and butter | the host | a client's crank, pour and take are asked; a take is granted to one asker, and the level is told |
 | the cord's power under it | the cord lane | each peer's `upd` reads its own cord's plug, which the cord lane carries |
 | the food cooked on a hot plate | the host | its own food lane; the host's plate is on when any peer switched it on |
 
@@ -77,16 +86,17 @@ holder's answer or its leaving.
 
 | Kind | Direction | Carries |
 |---|---|---|
-| `PropSwitchState` | the host to all, or a joiner or a refused asker alone | the prop's id (a tripod's, for its head), whether it is on, the plate's heat level |
-| `PropSwitchIntent` | a client to the host | the same, as the press would leave the prop |
-| `ButterChurnState`, `ButterChurnAsk` | the host to all, a grant or a refusal to its asker alone; a client to the host | a churn's speed, milk and butter, and a pour or take granted; a client's crank, pour or take, and its answer to a grant |
+| `PropActRequest` (family 14) | a client to the host | the prop's id (a tripod's, for its head) and the state the press wants: on, and the plate's heat level |
+| `PropActState` (kind 3), `PropActReply` | the host to all, or a joiner or an asker alone; the host to the asker | the prop's id, whether it is on and the plate's heat level; the ask's grant or refusal |
+| `PropActRequest` (families 15 and 16), `PropActCommit` | a client to the host | the churn's id and the crank, the pour or the take; the commit of a granted pour or take |
+| `PropActState` (kinds 4 and 5) | the host to all, or a joiner or an asker alone | the crank event; the churn's milk (a float) and whether it holds butter |
 
 ## Late join
 
-At a joiner's ready edge the host sends every butter churn's state, and every switched prop's state, to that slot, apart from the prop's own birth: the
-hot plate's switch is in no save record, and a lamp's record is applied at the prop lane's pace. One whose copy is not
-bound yet is held by element id, the newest per prop, up to 4096, until its bind; a state past that is dropped, said and
-counted.
+At a joiner's ready edge the host sends every butter churn's level, and every switched prop's state (the state engine's snapshot, which
+plays no transition), to that slot, apart from the prop's own birth: the hot plate's switch is in no save record, and a lamp's
+record is applied at the prop lane's pace. One whose copy is not bound yet is held by element id, the newest per prop, up to 4096,
+until its bind; a state past that is dropped, said and counted.
 
 ## Measured
 
@@ -94,13 +104,17 @@ Nothing is measured on this tree yet `[?]`. The drills: `churn_drill` (`harness/
 churn's crank, take, return, race, pour, empty-hand pour and far crank, and `switch_drill=smoke` the smoke detector's
 legs. The switch drill (`harness/autotest/autotest_switch`, the row `switch_drill`) has the
 client press seven props the host dropped, judges that the host's copy changed once and both copies read alike, has a
-client far from a lamp forge an ask the host must refuse and answer, has a rejoined client read the cast the host
+client far from a lamp forge a request the host must refuse as out of reach, has a rejoined client read the cast the host
 switched on after the cut of its world, and has a client publish its lamp's record switched on, which must leave the
 host's lamp off. The press arm also counts the clicks (one on each peer for a lamp that clicks, none for the others, red
-`prop_switch_click_off`), and the join arm counts none for the joiner's states (red `prop_switch_click_in_join`).
+`prop_switch_click_off`), and the join arm counts none for the joiner's states (red `prop_switch_click_in_join`) and counts the switch
+states of the snapshot alone. Three more arms: `toggle` (two presses in one frame end the host on the second, red
+`prop_switch_toggle_copy_base`), `level` (a forged level of 9 is kept to 4 on the plate and dropped on a lamp, red
+`prop_switch_level_noclamp`) and `bindquiet` (a live state held for an unbound copy is written at the bind with no click, red
+`prop_act_bind_live`).
 
 The smoke detector: a client's own check is cancelled and counted, its silence press turns the host's alarm off on
-every peer, and a forged ask to sound it is refused and answered `[?]`.
+every peer, and a forged ask to sound it is refused `[?]`.
 
 ## Known limits
 
@@ -108,9 +122,9 @@ The churn's take is confirmed by the taker's word: a forged "returned" keeps the
 and a forged "poured" fills the churn without the carton's own spend being the host's to see. A reservation has no expiry: the
 answer or the holder's leaving ends it. Both are retired when the host reads the taker's inventory and hand itself
 (HELD-ITEM-HOST-KEY) `[?]`. The click (`lightswitch`, which the floor lamp's, the wall lights' and the spotlight's own
-action plays at the prop) is played by the lane for a press another player made: on the host for the press it took from a
-client, on a client for a state it takes as it arrives, through `coop/props/prop_sound`. A state held for a copy not bound
-yet and every state taken while the join's reconcile window is up, which holds the host's snapshot, play none, so a joiner
+action plays at the prop) is played by the family for a press another player made: on the host for the press it took from a
+client, on a client for a state it takes as it arrives, through `coop/props/prop_sound`. A joiner's snapshot state, a state offered
+again after its copy could not take it, and every state taken while the join's reconcile window is up play none, so a joiner
 hears no burst of switches it never saw pressed `[?]`. The desk lamp, the hot plate and the smoke alarm have no click of their
 own, and the beacon's `open` plays its own. The salt lamp's action is a lick, not a light; the UV light,
 the neon sign and the motion light have no switch of their own and follow their cord.
@@ -119,5 +133,5 @@ the neon sign and the motion light have no switch of their own and follow their 
 
 | Concept | Files |
 |---|---|
-| the switches | `coop/props/prop_switch_sync` |
-| the butter churn | `coop/props/butter_churn_sync` |
+| the switches | `coop/props/prop_act_switch` |
+| the butter churn | `coop/props/prop_act_churn` |

@@ -21,8 +21,27 @@ enum class Tag : uint16_t {
     kSwitchSmoke = 2,  // the switch drill's smoke arm
     kDoorDent = 3,     // the door drill's dent arms: the host's leaves at the hit, in the token
     kDoorDentJoin = 4, // the same drill's joiner leg: the host's leaves, sent after the joiner's snapshot
-    kCount = 5,
+    kBulk = 5,         // the bulk transfer's drill
+    kCraft = 6,        // the craft drill: the workbench's bench, ask, done and ended words
+    kDetector = 7,     // the metal detector drill: the client's counts, behind its checks
+    kVending = 8,      // the vending drill: the machine and coin the host names, the reds it says, the client's legs
+    kCrematorFuel = 9, // the cremator fuel drill: the machine or can the host names, what it holds, the client's press and forged records
+    kClaims = 10,       // the claims drill: the lane's drop word, the verdict's end word, the flood's parts
+    kPropActVerb = 11,  // the chest and hive drill: the props the host names, the asks the clients press, the host's states and verdicts
+    kGrime = 12,       // the grime twin drill: a client's strokes, sent behind its asks (kGrimeStrokes); the host's judge fences on it; and a joiner's armed word
+    kRagdoll = 13,     // the fallen peer's drill: the viewer's go, rise, enough and done words, the sender's get-up and stand words
+    kHolidays = 14,     // the holidays drill: the host's word that the set is forced, the client's ready word, the verdict's end word
+    kPropActDrill = 15, // the act drill's client-to-host step words: upright, grabbed and the verdict of a step
+    kContent = 16,      // the content drill: the host's commands, the clients' reports of the object-content lane's events and the CRCs behind them
+    kPropActFire = 17,  // the fire drill: the prop the host names, the words that say the copy is bound, lit and judged
+    kPropActPort = 18,  // the ported families' drill: the props the host names, each step's answer, the host's states
+    kCount = 19,
 };
+
+// kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream
+// (kGrimeStrokes); the client's world is announced and its sweep armed (kGrimeArmed, the join arms).
+inline constexpr uint32_t kGrimeStrokes = 1;
+inline constexpr uint32_t kGrimeArmed = 2;
 
 // Turn the door on. A drill calls it when it starts; nothing else reads a marker.
 void Enable();
@@ -38,5 +57,8 @@ void OnMarker(int senderSlot, const coop::net::DevDrillMarkerPayload& p);
 // The last token received under `tag` (0 before any) and how many markers of it have been received.
 uint32_t Last(Tag tag);
 uint32_t Count(Tag tag);
+// The token of the marker received at `index` under `tag` (0-based, in arrival order): 0 before it arrived or once more than
+// 32 later ones have.
+uint32_t TokenAt(Tag tag, uint32_t index);
 
 }  // namespace coop::dev::drill_marker

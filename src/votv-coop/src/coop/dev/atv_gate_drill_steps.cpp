@@ -15,6 +15,7 @@
 #include "coop/interactables/atv_gate.h"
 #include "coop/interactables/atv_host_judge.h"
 #include "coop/interactables/atv_host_sync.h"
+#include "coop/items/item_contents.h"
 #include "coop/net/protocol.h"
 
 #include "ue_wrap/core/log.h"
@@ -58,6 +59,16 @@ bool Parse(const std::string& t, Facts& f) {
 bool Seed20(Ctx& c, std::string& why) { return SeedHost(c.key, 20.f, 50.f, why); }
 bool Seed30(Ctx& c, std::string& why) { return SeedHost(c.key, 30.f, 100.f, why); }
 
+// The client stages its can by its own hold record, so the host saw no take of it: its count is made before the act, as the take's.
+bool SeedCan(Ctx& c, std::string& why) {
+    bool counted = false;
+    OnGt([&] { counted = coop::item_contents::dev::SeedStaged(kClient, StagedCanKey(c.id), kStagedCanClass, kStagedCanFuel); });
+    if (!counted) why = "the host could not count the can the client stages";
+    return counted;
+}
+bool Seed20Can(Ctx& c, std::string& why) { return Seed20(c, why) && SeedCan(c, why); }
+bool Seed30Can(Ctx& c, std::string& why) { return Seed30(c, why) && SeedCan(c, why); }
+
 // The host fits the module itself: its copy and every client's hold it before the step's barrier.
 bool HostFitsModule(Ctx& c, std::string& why) {
     const int before = ReadVitals(c.key).modules;
@@ -69,7 +80,7 @@ bool HostFitsModule(Ctx& c, std::string& why) {
     return true;
 }
 
-bool ActPour(Ctx& c, std::string& why) { return PourCan(c.key, why); }
+bool ActPour(Ctx& c, std::string& why) { return PourCan(c.key, StagedCanKey(c.id), why); }
 bool ActToolbox(Ctx& c, std::string& why) { return UseToolbox(c.key, why); }
 bool ActFit(Ctx& c, std::string& why) { return FitModule(c.key, why); }
 bool ActTake(Ctx& c, std::string& why) { return TakeModuleOff(c.key, why); }
@@ -634,7 +645,7 @@ Result D15(Ctx& c) {
 }  // namespace
 
 const Step kSteps[] = {
-    {"1", kClient, "a client's refuel", &Seed20, nullptr, &ActPour, &D1, nullptr},
+    {"1", kClient, "a client's refuel", &Seed20Can, nullptr, &ActPour, &D1, nullptr},
     {"2", kClient, "a client's repair", nullptr, nullptr, &ActToolbox, &D2, nullptr},
     {"3", kClient, "a client's module fitted", nullptr, nullptr, &ActFit, &D3, nullptr},
     {"4", kClient, "a client's module taken off", nullptr, nullptr, &ActTake, &D4, nullptr},
@@ -655,7 +666,7 @@ const Step kSteps[] = {
     {"9", kHost, "the host's burn reaches the clients", nullptr, nullptr, &ActHostDrives, &D9, &TearDownHostDrive},
     {"11", kClient, "a forged refuel with an empty hand", nullptr, nullptr, &ActForgeRefuel, &D11, nullptr},
     {"12", kClient, "a forged duplicate fit", &HostFitsModule, &SetupModuleInHand, &ActForgeFit, &D12, nullptr},
-    {"15", kClient, "a host state crossing a client's open refuel", &Seed30, &SetupHoldRequests, &ActPour, &D15, nullptr},
+    {"15", kClient, "a host state crossing a client's open refuel", &Seed30Can, &SetupHoldRequests, &ActPour, &D15, nullptr},
     {"10", kHost, "a joiner's mirror adopted after the host's state for it", &SpawnSecondAtv, nullptr, &ActNone, &D10, nullptr},
 };
 const int kStepCount = static_cast<int>(sizeof(kSteps) / sizeof(kSteps[0]));

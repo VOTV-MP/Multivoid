@@ -1,13 +1,14 @@
 // coop/dev/explosion_drill_internal.h -- what the explosion drill's files share: the arm, the fixture and rest helpers
 // (coop/dev/explosion_drill_fixture.cpp), the host's half (coop/dev/explosion_drill_host.cpp) and the client's half
 // (coop/dev/explosion_drill_client.cpp), the source arms' legs both roles run (coop/dev/explosion_drill_source.cpp,
-// its measure legs in coop/dev/explosion_drill_source_measure.cpp), the request arms' two halves
-// (coop/dev/explosion_drill_request.cpp, coop/dev/explosion_drill_request_host.cpp) and the witch car arm
-// (coop/dev/explosion_drill_witch.cpp).
+// its measure legs in coop/dev/explosion_drill_source_measure.cpp, the shots arm's in
+// coop/dev/explosion_drill_source_shots.cpp), the request arms' two halves (coop/dev/explosion_drill_request.cpp,
+// coop/dev/explosion_drill_request_host.cpp) and the witch car arm (coop/dev/explosion_drill_witch.cpp).
 // Dev only; game thread.
 
 #pragma once
 
+#include "coop/shots/shot_counters.h"
 #include "coop/world/explosion_request.h"
 #include "coop/world/explosion_sync.h"
 
@@ -25,8 +26,8 @@ using Clock = std::chrono::steady_clock;
 using Vec = ue_wrap::FVector;
 
 constexpr auto kBound = std::chrono::seconds(60);  // a step's bound, never a wait; what it says is each arm's own (the request arms: INVALID)
-// The request arms' judging window, each half: the client's legs come first, and request_expiry's host half waits the shot
-// table's life of a shot (30 s) and its slack (2 s) on top of them. One bound for both halves. A count still short at it
+// The request arms' judging window, each half: the client's legs come first, and request_expiry's host half waits the ring's
+// life of a rocket's shot (32 s) and its slack (1 s) on top of them. One bound for both halves. A count still short at it
 // says INVALID (a count past its want is the FAIL, at once), the witch arm's two halves included.
 constexpr auto kJudgeBound = std::chrono::seconds(120);
 constexpr float kFlyDistance = 100.f;
@@ -36,11 +37,11 @@ constexpr float kFlyDistance = 100.f;
 constexpr int kMinFlown = 2;
 constexpr int   kPapers = 4;
 
-enum class Arm : uint8_t { Off, Dissolve, Apply, Coast, SpawnMalformed, SourceHost, SourceClient,
+enum class Arm : uint8_t { Off, Dissolve, Apply, Coast, SpawnMalformed, SourceHost, SourceClient, SourceShots,
                            RequestRocket, RequestSticky, RequestDetonate, RequestDetonateSwitch, RequestHand,
                            RequestHandPoop, RequestHandSoap, RequestPipe, RequestSelf, RequestThrown, RequestSwitch,
                            RequestExpiry, RequestRocketEarly, RequestWitch, RequestRocketRapid };
-inline bool IsSource(Arm a) { return a == Arm::SourceHost || a == Arm::SourceClient; }
+inline bool IsSource(Arm a) { return a == Arm::SourceHost || a == Arm::SourceClient || a == Arm::SourceShots; }
 inline bool IsRequest(Arm a) { return a >= Arm::RequestRocket; }
 
 // ---- the fixture and the rest helpers (explosion_drill_fixture.cpp) ----
@@ -104,16 +105,16 @@ void SourceReset();
 // its PASS only once its counters equal their wants and the arm's own rockets and sticky bombs are gone, so a second
 // blast after the first is read; a counter past its want fails at once, one short of it at the bound says INVALID.
 
-// What an arm's half must count. Client: shots and requests SENT, blasts APPLIED, own births dissolved (-1 = not
-// asserted). Host: shots and requests ACCEPTED, blasts CAPTURED, shots expired unrequested, and the least ticks a
+// What an arm's half must count. Client: shots (ShotReports) and requests SENT, blasts APPLIED, own births dissolved (-1 = not
+// asserted). Host: shots JUDGED and requests ACCEPTED, blasts CAPTURED, and the least ticks a
 // judge waited on a hand state it was owed (0 = no floor).
 struct RequestWant {
     uint32_t shots;
     uint32_t kind[3];  // by the request's kind less one: projectile, hand, self
     uint32_t blasts;
     int      born;
-    uint32_t expired;
     uint32_t waitedMin;
+    uint32_t expired = 0;  // host: ring entries whose life passed (request_expiry's one shot, which no blast names)
 };
 const RequestWant& RequestWantOf(Arm a);
 
@@ -134,10 +135,10 @@ inline void Compare(Miss& first, const char* name, uint64_t got, uint64_t want) 
     else if (got < want && !first.name) first = Miss{name, got, want, false};
 }
 
-// The client's half: one Tick, true once it has printed its final line. `sync0` and `req0` are the counters at the
+// The client's half: one Tick, true once it has printed its final line. `sync0`, `req0` and `shots0` are the counters at the
 // world-ready edge. Back to the start puts back what the arm changed (the guard, the hand, the pill).
 bool RequestClientTick(Arm arm, const coop::explosion_sync::Counters& sync0,
-                       const coop::explosion_request::Counters& req0);
+                       const coop::explosion_request::Counters& req0, const coop::shots::LaneCounters& shots0);
 void RequestClientReset();
 
 // The host's half. Begin takes the baseline once and holds the gamemode's fungun rule (the client's launcher runs

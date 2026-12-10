@@ -47,6 +47,13 @@ FVector GetComponentRelativeLocation(void* component);
 // is null or the call does not dispatch. Game thread.
 bool SetComponentRelativeLocation(void* sceneComponent, const FVector& location);
 
+// USceneComponent::RelativeRotation, read raw at the sdk_profile.h offset. False on a null component, `out` then zero.
+bool TryGetComponentRelativeRotation(void* component, FRotator& out);
+
+// USceneComponent::bAbsoluteRotation: whether the component's rotation ignores its parent's. The bit's place is
+// reflected once. False on a null component or when the property does not resolve, `out` then untouched.
+bool TryGetComponentRotationAbsolute(void* component, bool& out);
+
 // A UParticleSystemComponent's `Template`, read raw at a reflection-resolved offset; the cue sync
 // matches a live PSC to its cue by it, because the EX_CallMath spawn that created it is invisible
 // to the detour. nullptr if unresolved.

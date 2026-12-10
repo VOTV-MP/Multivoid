@@ -591,8 +591,7 @@ void Install(coop::net::Session* session) {
     static bool s_listening = false;
     if (!s_listening) {
         s_listening = true;
-        if (!ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange, "drive_rack_sync"))
-            UE_LOGE("drive_rack: the world-change list is full -- the pocketed boxes' tables are forgotten at the session's end only");
+        ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
     }
     // Verb matchers live in drive_sync (one-callback-per-verb-name; putDriveIn
     // is shared slot/rack ctx) -- it forwards rack marks via MarkDirtyFromVerb.

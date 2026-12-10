@@ -73,7 +73,7 @@ struct Spec {
 };
 const Spec* SpecOf(Arm a);
 
-// The decal one arm acts on: its key, its place and its dirt when the host picked it.
+// The decal one arm acts on: its key (the host's element id and generation), its place and its dirt when the host picked it.
 struct Target {
     std::string      key;
     ue_wrap::FVector at{};
@@ -81,6 +81,11 @@ struct Target {
 };
 std::string FormatTarget(const Target& t);
 bool ParseTarget(const std::string& text, Target& out);
+
+// A decal named in a target: its element id and generation as "<eid>:<gen>" (empty when the host holds no element for it), and
+// the two numbers back from it.
+std::string KeyOfDecal(void* decal);
+bool ParseKey(const std::string& key, uint32_t& eid, uint32_t& gen);
 
 // `<what>` lines of one arm: "hostile-drill <name> <what> ", the prefix a reader matches and takes the rest of.
 std::string Line(Arm a, const char* what);

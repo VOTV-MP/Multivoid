@@ -85,7 +85,7 @@ int               g_passSlices = 0;
 // Cross-pass state.
 bool                     g_everFull      = false;
 int                      g_sinceFull     = 0;    // completed passes since the last full one
-bool                     g_forceFullOnce = false;  // dev drill: ONE forced full, settle untouched
+bool                     g_forceFullOnce = false;  // ONE forced full, settle untouched (a drill's, or a consumer's RequestFullPass)
 steady_clock::time_point g_nextPassDue = steady_clock::time_point::min();
 
 bool ScanDiagOn() {
@@ -366,6 +366,8 @@ void Tick() {
     if (steady_clock::now() < g_nextPassDue) return;
     if (StartPass()) RunSlice();
 }
+
+void RequestFullPass() { g_forceFullOnce = true; }
 
 void ForceSyncFullPass() {
     // Parity drill mode A: one complete FULL pass inside this game-thread call, unsliced, so the

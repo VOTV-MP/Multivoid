@@ -6,7 +6,7 @@
 // streams the pose through the flight. A claimed row stays open, probed at 4 Hz while the body rests, until the
 // rocket is destroyed or a hand takes it (coop/props/prop_drive_host.cpp, the rest rule in Tick). On a client the
 // same watch only counts a fire() that ran on its own copy, which never fuses: its light is the host's to perform
-// (coop/world/salt_rocket_ignite.h); the count is the drill's proof.
+// (coop/props/prop_act_fire_ask.h); the count is the drill's proof.
 // MTA's unoccupied-vehicle syncer is the precedent (reference/mtasa-blue/Server/mods/deathmatch/logic/
 // CUnoccupiedVehicleSync.cpp). Here the host is always the syncer (MTA picks a client by a 500 ms scan, :36-42,
 // :171-192) and the set is fed by the fire() PRE, never by a scan; the set is capped at 32 (MTA iterates every

@@ -9,6 +9,8 @@
 // A leg ends on a readiness edge (the birth, the attach, the rest) or on its own failure bound and prints one
 // measurement line (a note line may come before it); a verb the Blueprint refuses ends that leg alone ("abandoned",
 // never the run's dead marker). The run ends on a DONE line that carries a count, never a verdict.
+// The shots arm (source_shots, explosion_drill_source_shots.cpp) is the one source arm with a verdict and with both
+// roles acting: it walks three legs (the minigun, the pistol, the host's rocket) and ends on DONE PASS or INVALID.
 
 #include "coop/dev/explosion_drill_internal.h"
 
@@ -61,12 +63,21 @@ constexpr LegDef kLegs[] = {
     {"sticky_parent", Kind::StickyParent, L"fungun_sticky", L"prop_funGun_stickyLauncher_C",
      L"/Game/objects/prop_funGun_stickyLauncher.prop_funGun_stickyLauncher_C"},
     {"selfpill", Kind::SelfPill, nullptr, nullptr, nullptr},
+    // The shots arm's legs: two guns that the hand fires through the game's own verbs, and the rpg again.
+    {"shots_rate", Kind::ShotsMinigun, L"fungun_minigun", L"prop_funGun_minigun_C",
+     L"/Game/objects/prop_funGun_minigun.prop_funGun_minigun_C"},
+    {"shots_rate", Kind::ShotsPistol, L"fungun_pistol", L"prop_funGun_pistol_C",
+     L"/Game/objects/prop_funGun_pistol.prop_funGun_pistol_C"},
+    {"shots_host_rocket", Kind::ShotsRocket, L"fungun_rpg", L"prop_funGun_rpg_C",
+     L"/Game/objects/prop_funGun_rpg.prop_funGun_rpg_C"},
 };
 
 // The legs each role walks, as indices into kLegs: the acting role is the arm's (Arm::SourceHost acts on the host).
 // A client's salt rocket is the host's to light on the client's word, so the client's walk has no salt leg.
 constexpr int kHostLegs[] = {0, 1, 2, 3, 4, 5, 6, 7};
 constexpr int kClientLegs[] = {0, 1, 2, 3, 6, 7};
+// source_shots: both roles walk the two guns, then the rocket (the host fires it, the client watches it cross).
+constexpr int kShotsLegs[] = {8, 9, 10};
 
 struct LegList {
     const int* idx;
@@ -74,6 +85,7 @@ struct LegList {
 };
 
 LegList LegsOf(bool host) {
+    if (g_src.shots) return LegList{kShotsLegs, static_cast<int>(sizeof(kShotsLegs) / sizeof(kShotsLegs[0]))};
     return host ? LegList{kHostLegs, static_cast<int>(sizeof(kHostLegs) / sizeof(kHostLegs[0]))}
                 : LegList{kClientLegs, static_cast<int>(sizeof(kClientLegs) / sizeof(kClientLegs[0]))};
 }
@@ -81,7 +93,9 @@ LegList LegsOf(bool host) {
 // Every projectile a leg can leave in the world, swept at its end (only what the drill's start did not find).
 constexpr const wchar_t* kSwept[] = {L"prop_grenade_C", L"prop_pipebomb_C", L"prop_rocket_C", L"prop_stickybomb_C"};
 
-const char* ArmName(Arm a) { return a == Arm::SourceHost ? "source_host" : "source_client"; }
+const char* ArmName(Arm a) {
+    return a == Arm::SourceHost ? "source_host" : a == Arm::SourceShots ? "source_shots" : "source_client";
+}
 
 }  // namespace
 
@@ -274,6 +288,8 @@ void Emit(const LegDef& d, bool host) {
     if (d.kind == Kind::SaltAttached) std::snprintf(var, sizeof(var), "variant=attached parent_sim=%d ", r.parentSim);
     else if (d.kind == Kind::SaltFree) std::snprintf(var, sizeof(var), "variant=free ");
     else if (d.kind == Kind::StickyParent) std::snprintf(var, sizeof(var), "parent_sim=%d ", r.parentSim);
+    else if (d.kind == Kind::ShotsMinigun) std::snprintf(var, sizeof(var), "gun=minigun ");
+    else if (d.kind == Kind::ShotsPistol) std::snprintf(var, sizeof(var), "gun=pistol ");
     if (r.skip) {
         Info("source leg=%s role=%s %sabandoned reason=%s", d.name, role, var, r.skip);
         return;
@@ -314,6 +330,9 @@ void Emit(const LegDef& d, bool host) {
     }
     case Kind::StickyParent:
     case Kind::SelfPill: EmitMeasure(d, host); break;
+    case Kind::ShotsMinigun:
+    case Kind::ShotsPistol:
+    case Kind::ShotsRocket: EmitShots(d, host); break;
     }
 }
 
@@ -417,6 +436,7 @@ void Cleanup(const LegDef& d, bool host) {
     const int rain = PutBackRain();
     if (rain >= 0) Info("source leg=%s role=%s raining restored to %d", d.name, RoleName(host), rain);
     CleanupMeasure(d, host);
+    CleanupShots(d, host);
     // The bombs first: a launcher that leaves the hand blows the bombs it still holds.
     SweepNew(host);
     if (IsHeld(d.kind)) coop::dev::drill_hand::TakeIntoHandNow(L"None", nullptr);
@@ -437,6 +457,7 @@ void LegTick(Arm arm, bool host) {
         if (IsSalt(d.kind)) return SaltBegin(d);
         if (d.kind == Kind::StickyParent) return CrateBegin();
         if (d.kind == Kind::SelfPill) return PillIgnite(player);
+        if (IsShots(d.kind)) return ShotsBegin(d, host);
         return BeginItem(d);
     case LStep::Held:
         if (HeldOf(player, d.cls)) return Enter(LStep::Aim);
@@ -448,12 +469,13 @@ void LegTick(Arm arm, bool host) {
         }
         return;
     case LStep::Aim: return Aim(player);
-    case LStep::Act: return Act(d, player);
+    case LStep::Act: return IsGun(d.kind) ? ShotsAct(d, player) : Act(d, player);
+    case LStep::ShotsFire: return ShotsFire(d, player);
     case LStep::Act2: return Act2(d, player);
     case LStep::AwaitBomb: return AwaitBomb(d);
     case LStep::AwaitAttach: return d.kind == Kind::StickyParent ? AwaitAttachCrate() : AwaitAttach();
     case LStep::Detonate: return Detonate(player);
-    case LStep::Birth: return Birth(d, host);
+    case LStep::Birth: return d.kind == Kind::ShotsRocket ? ShotsBirth(host) : Birth(d, host);
     case LStep::SaltRest: return SaltRest(d);
     case LStep::SaltIgnite: return SaltIgnite(d);
     case LStep::SaltWait: return SaltWait(host);
@@ -467,7 +489,8 @@ void LegTick(Arm arm, bool host) {
         Cleanup(d, host);
         if (++g_src.leg >= LegsOf(g_src.host).count) {
             Unguard();
-            Info("source DONE arm=%s legs=%d measured=%d", ArmName(arm), LegsOf(g_src.host).count, g_src.measured);
+            if (g_src.shots) ShotsFinish(host, g_src.measured, LegsOf(g_src.host).count);
+            else Info("source DONE arm=%s legs=%d measured=%d", ArmName(arm), LegsOf(g_src.host).count, g_src.measured);
             g_src.phase = SP::Done;
             return;
         }
@@ -549,7 +572,9 @@ void Refused(const char* why) {
 
 void SourceTick(Arm arm, bool isHost) {
     g_src.host = isHost;
-    if ((arm == Arm::SourceHost) == isHost) ActTick(arm, isHost);
+    g_src.shots = arm == Arm::SourceShots;
+    if (g_src.shots) ShotsPump(isHost);
+    if (g_src.shots || (arm == Arm::SourceHost) == isHost) ActTick(arm, isHost);
     else Passive(arm, isHost);
 }
 
@@ -559,6 +584,9 @@ void SourceReset() {
     // A disconnect inside the selfpill leg leaves the player lit and the pill written: the leg's own put-back.
     if (g_src.phase == SP::Legs && kLegs[LegsOf(g_src.host).idx[g_src.leg]].kind == Kind::SelfPill)
         CleanupMeasure(kLegs[LegsOf(g_src.host).idx[g_src.leg]], g_src.host);
+    // A disconnect inside a shots leg leaves a gun pressed and the spawn record armed.
+    if (g_src.shots && g_src.phase == SP::Legs) CleanupShots(kLegs[LegsOf(g_src.host).idx[g_src.leg]], g_src.host);
+    ShotsReset();
     Remove(g_src.rocket.Get(), g_src.host);
     Remove(g_src.parent.Get(), g_src.host);
     // The host that only read holds a mirror of whatever of the client's crossed; none of it is the host's own.

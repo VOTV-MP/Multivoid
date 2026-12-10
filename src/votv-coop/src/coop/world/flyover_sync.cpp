@@ -22,6 +22,7 @@
 #include "coop/player/remote_player.h"
 
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
@@ -113,12 +114,11 @@ void* Field(void* obj, const wchar_t* name) {
     return v && R::IsLive(v) ? v : nullptr;
 }
 
-// A function of `obj` (its own or an ancestor's) with no parameters, or with its one bool parameter `bReset`.
-bool Run(void* obj, const wchar_t* fnName, int reset = -1) {
+// A function of `obj` (its own or an ancestor's) with no parameters.
+bool Run(void* obj, const wchar_t* fnName) {
     void* const fn = obj ? R::FindDispatchFunction(R::ClassOf(obj), fnName, nullptr) : nullptr;
     ue_wrap::ParamFrame f(fn);
     if (!f.valid()) return false;
-    if (reset >= 0) f.Set<bool>(L"bReset", reset != 0);
     return ue_wrap::Call(obj, f);
 }
 
@@ -288,7 +288,7 @@ void Deploy(const N::EventCuePayload& p) {
     }
     // As its box's run shows it: itself, its particles and its timeline; its tick on for the lights' blink.
     ue_wrap::engine::SetActorHiddenInGame(saucer, false);
-    Run(Field(saucer, L"ParticleSystem"), L"Activate", 1);
+    ue_wrap::component_calls::Activate(Field(saucer, L"ParticleSystem"), true);
     const bool played = Run(Field(saucer, L"Timeline_0"), L"PlayFromStart");
     ue_wrap::engine::SetActorTickEnabled(saucer, true);
     UE_LOGI("flyover: the host's %ls deploys here too, at (%.0f,%.0f,%.0f) (timeline=%d)",

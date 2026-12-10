@@ -103,6 +103,12 @@ bool HandleAtvPartEvent(net::Session& session,
 bool HandleKerfurCommandEvent(net::Session& session,
                               const net::Session::ReliableMessage& msg);
 
+// Shots family: a client's gun shot and its hits (ShotReport, ShotHit), client to host, and the host's cue for a judged shot
+// (ShotCue), host to clients. Each case checks the role, the sender slot, the length and every field here and counts what
+// it drops (coop/shots/shot_wire); the receivers behind it are in coop/shots.
+bool HandleShotsEvent(net::Session& session,
+                      const net::Session::ReliableMessage& msg);
+
 // Economy family: the delivery order with its queue, the coin gun's sale and collect, the laptop
 // upgrade purchase and the point sack. OrderRequest, CoinGunSell and CoinCollect check the slot here
 // and leave the role gate to the module they call; UpgradeIntent and PointSackRedeem check role()==Host
@@ -120,7 +126,8 @@ bool HandleEconomyEvent(net::Session& session,
 // PropHoldRefused the host's refusal of a second hold, to every client; SusHoleIntent a client's sus hole for the host
 // to make, dropped on a client; ChipScrapAsk a client's shovel or rake scoop of a trash pile, for the host to judge
 // and run; GroundHoseState a laid garden hose's record or its end, host to all, and GroundHoseIntent a client's hose
-// route or take-up for the host to judge (both chunked blobs, the wrong way dropped here).
+// route or take-up for the host to judge (both chunked blobs, the wrong way dropped here); ItemContentState what the host
+// counts of one item a player owns, host to that player, applied to its held item and its inventory record.
 bool HandlePropDriveEvent(net::Session& session,
                           const net::Session::ReliableMessage& msg);
 
@@ -143,11 +150,11 @@ bool HandleDevEvent(net::Session& session,
 
 // Device family: the machines a player runs, each a host state to all and a client's ask to the host. The
 // extinguisher (FireExtState, FireExtIntent), the mining rig (MinerState, MinerIntent), the robot cleaner
-// (RoombaState, RoombaIntent), the woodchipper (WoodchipperState, WoodchipperIntent), the portable generator
-// (GeneratorState, GeneratorIntent), a light or the hot plate switch (PropSwitchState, PropSwitchIntent) and a butter
-// churn (ButterChurnState, ButterChurnAsk) each check the direction against role() and the length here, then hand the
+// (RoombaState, RoombaIntent), the woodchipper (WoodchipperState, WoodchipperIntent) and the portable generator
+// (GeneratorState, GeneratorIntent) each check the direction against role() and the length here, then hand the
 // payload to the device's own module. A placed radio or TV (MediaDeviceState) is one kind both ways, so the module reads
-// the role and this checks the slot and the fields.
+// the role and this checks the slot and the fields. A player's metal detector check (DetectorPulse) is also one kind both
+// ways, a client's to the host and the host's to the others: the module reads the role and the slot.
 bool HandlePropDeviceEvent(net::Session& session,
                            const net::Session::ReliableMessage& msg);
 

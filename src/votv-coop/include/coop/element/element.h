@@ -47,6 +47,10 @@ enum class ElementType : uint8_t {
     // with its own identity row, kept apart from Prop so no prop path resolves it by eid (see
     // coop/element/building.h).
     Building = 6,
+    // A grime decal (a wall, floor or ceiling stain, a spill's mark): a host-range id of its own for every decal of the
+    // host's world, which a client binds to the decal of its own world standing at the same class and place (see
+    // coop/interactables/grime_decal_host). The last type: the death seam's tables hold eight.
+    Decal = 7,
 };
 
 class Element {

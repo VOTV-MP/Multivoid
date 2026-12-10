@@ -31,7 +31,7 @@ bool ApplyState(void* cremator, bool on);
 // same finish that sends the edge on the wire). Raised on the host only. A listener only records.
 using HostRunFn = void (*)(void* cremator, bool active);
 
-// Adds a listener once (the same function again adds nothing). False when the fixed list is full. Game thread.
+// Adds a listener once (the same function again adds nothing). False only for a null function. Game thread.
 bool AddHostRunListener(HostRunFn fn);
 
 // The cremator whose door `door` is, when this client holds a want for it, and what that want is. False for any other

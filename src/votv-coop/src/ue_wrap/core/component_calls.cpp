@@ -5,7 +5,9 @@
 
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/ftext_utils.h"
+#include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/types.h"
 
 namespace ue_wrap::component_calls {
@@ -49,13 +51,13 @@ bool SetSound(void* comp, void* sound) {
     return ue_wrap::Call(comp, f);
 }
 
-bool Activate(void* comp) {
+bool Activate(void* comp, bool reset) {
     // Declared on UActorComponent, which no component class a caller holds is.
     void* fn = comp ? R::FindDispatchFunctionCached(R::ClassOf(comp), L"Activate") : nullptr;
     if (!fn) return false;
     ue_wrap::ParamFrame f(fn);
     if (!f.valid()) return false;
-    f.Set<bool>(L"bReset", true);
+    f.Set<bool>(L"bReset", reset);
     return ue_wrap::Call(comp, f);
 }
 
@@ -69,6 +71,29 @@ bool SetActive(void* comp, bool value, bool reset) {
     return ue_wrap::Call(comp, f);
 }
 
+bool IsActive(void* comp, bool& active) {
+    active = false;
+    if (!comp) return false;
+    // Game thread only: the latches below are plain statics.
+    static int32_t sOff = -1;
+    static uint8_t sMask = 0;
+    static bool sSaid = false;
+    if (sOff < 0) {
+        void* const cls = R::FindClass(L"ActorComponent");
+        if (!cls || !R::FindBoolProperty(cls, L"bIsActive", sOff, sMask)) {
+            sOff = -1;
+            if (!sSaid) {
+                sSaid = true;
+                UE_LOGW("component_calls: UActorComponent::bIsActive did not resolve -- every component activity read is "
+                        "unavailable (retried on each read, said once)");
+            }
+            return false;
+        }
+    }
+    active = (*(static_cast<const uint8_t*>(comp) + sOff) & sMask) != 0;
+    return true;
+}
+
 bool SetVolumeMultiplier(void* comp, float mult) {
     if (!comp) return false;
     static void* sFn = nullptr;
@@ -80,6 +105,16 @@ bool SetVolumeMultiplier(void* comp, float mult) {
     ue_wrap::ParamFrame f(sFn);
     if (!f.valid()) return false;
     f.Set<float>(L"NewVolumeMultiplier", mult);
+    return ue_wrap::Call(comp, f);
+}
+
+bool SetPitchMultiplier(void* comp, float mult) {
+    if (!comp) return false;
+    void* const fn = R::FindDispatchFunctionCached(R::ClassOf(comp), L"SetPitchMultiplier");
+    if (!fn) return false;
+    ue_wrap::ParamFrame f(fn);
+    if (!f.valid()) return false;
+    f.Set<float>(L"NewPitchMultiplier", mult);
     return ue_wrap::Call(comp, f);
 }
 

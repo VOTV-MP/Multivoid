@@ -44,13 +44,20 @@ PutOutcome Put(const std::string& guid, std::vector<uint8_t> blob, const std::st
 // first reads it (Put, Get, Quarantine, AnythingPending, MarkWorldGathered or CutToDisk), after the profiles and quarantines
 // of the world before are dropped and the store counts the serial as its own. Two serials between two store calls announce
 // once, with the newest; a world no store call follows announces nothing, and a late subscriber is told nothing of a world
-// before it (it reads save_transfer::HostSlotSerial() at its install). The table is fixed (kMaxWorldSubscribers) and called
+// before it (it reads save_transfer::HostSlotSerial() at its install). The list is called
 // in registration order; a subscriber is added once at install and never removed, and a second Subscribe of the same
 // function is a no-op. A subscriber only reads: it must not subscribe or unsubscribe inside a call, and must not call this
-// store back. False when the table is full.
+// store back. False only for a null function.
 using WorldChangedFn = void (*)(uint32_t serial);
-constexpr size_t kMaxWorldSubscribers = 4;
 bool SubscribeWorldChanged(WorldChangedFn fn);
+
+// The amender: a function that knows what a profile's items hold and rewrites a blob to the host's numbers. It is applied to a
+// copy of the blob at each place bytes LEAVE the store, the cut to disk and Get, and nowhere else: a Put that completes after
+// a leave-time amend would replace it with the client's own claim. The store never reads inside the blob. A GUID that is
+// quarantined or not valid is never amended. The function returns whether it changed the blob. One amender at most; a second
+// function is refused (false), the same one again is a no-op (true). Game thread.
+using AmendFn = bool (*)(const std::string& guid, std::vector<uint8_t>& blob);
+bool SetAmender(AmendFn fn);
 
 // The newest profile of `guid`: the one held in memory, else the file (FNV-verified, falling back
 // to the .bak of the last good file). A corrupt file never yields unverified bytes, and it is NOT

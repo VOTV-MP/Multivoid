@@ -19,6 +19,7 @@
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
@@ -98,12 +99,11 @@ void* Field(void* obj, const wchar_t* name) {
     return v && R::IsLive(v) ? v : nullptr;
 }
 
-// A function of `obj` (its own or an ancestor's) with no parameters, or with its one bool parameter `bReset`.
-bool Run(void* obj, const wchar_t* fnName, int reset = -1) {
+// A function of `obj` (its own or an ancestor's) with no parameters.
+bool Run(void* obj, const wchar_t* fnName) {
     void* const fn = obj ? R::FindDispatchFunction(R::ClassOf(obj), fnName, nullptr) : nullptr;
     ue_wrap::ParamFrame f(fn);
     if (!f.valid()) return false;
-    if (reset >= 0) f.Set<bool>(L"bReset", reset != 0);
     return ue_wrap::Call(obj, f);
 }
 
@@ -260,9 +260,9 @@ void Show(const N::EventCuePayload& p) {
         return;
     }
     // As its box's run shows it: its squeak, itself, its dust, `active` and its talk.
-    Run(Field(copy, L"squeak"), L"Activate", 0);
+    ue_wrap::component_calls::Activate(Field(copy, L"squeak"), false);
     ue_wrap::engine::SetActorHiddenInGame(copy, false);
-    Run(Field(copy, L"ParticleSystem"), L"Activate", 1);
+    ue_wrap::component_calls::Activate(Field(copy, L"ParticleSystem"), true);
     WriteBool(copy, L"active", true);
     Run(copy, L"talking");
     UE_LOGI("soltomia: the host's Soltomia shows here too, at (%.0f,%.0f,%.0f) yaw %.0f (copy %p)", p.x, p.y, p.z, g_yaw,

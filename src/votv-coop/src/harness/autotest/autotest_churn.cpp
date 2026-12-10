@@ -1,13 +1,14 @@
-// harness/autotest/autotest_churn.cpp -- TEST-ONLY: the butter churn's milk, speed and butter are the host's
-// (coop/props/butter_churn_sync). Armed by churn_drill on both peers (VOTVCOOP_CAN_DIR); the host drops a churn in front of
-// itself and the client walks to it with the director. A verdict is an event; a bound passing is INVALID. Verdicts:
+// harness/autotest/autotest_churn.cpp -- TEST-ONLY: the butter churn's crank, pour and take are the host's
+// (coop/props/prop_act_churn, two families of prop_act). Armed by churn_drill on both peers (VOTVCOOP_CAN_DIR); the host drops a
+// churn in front of itself and the client walks to it with the director. A verdict is an event; a bound passing is INVALID. Verdicts:
 // `rig: VERDICT churn|churn-take|churn-return|churn-race|churn-pour|churn-nohand|churn-far PASS|FAIL|INVALID`.
 //   churn   The host seeds milk; the client presses its crank once: asked, run on no copy (FAIL at a run ungated), and the
 //         host's butter state lands before the host's marker (FAIL where it does not). Reds: churn_tick_send_off, churn_gate_off.
-//   take    After the crank the client takes the butter: granted, pocketed into its own inventory, confirmed; the host's butter
-//         is clear and its world holds no new butter prop. return: the same with churn_pocket_refuse on the client.
-//   race    A forged answer with no reservation is refused; two takes asked together make one grant and one refusal. Reds:
-//         churn_holder_off, churn_grant_twice.
+//   take    After the crank the client takes the butter: granted, replayed and pocketed into its own inventory, committed; the
+//         host's butter is clear and its world holds no new butter prop. return: the same with churn_pocket_refuse on the client.
+//   race    A commit forged with no reservation is refused by prop_act's own commit check (prop_hold::Match, a bad commit: base code,
+//         proven by prop_act_selftest and hostile_drill_act's ActBadCommit arm, not churn code, so no red here); the arm reads
+//         that the butter is kept. A take asked beside a real one makes one grant, one commit and one refusal. Red: churn_grant_twice.
 //   pour, nohand, far   autotest_churn_pour.cpp.
 
 #include "harness/autotest.h"
@@ -23,9 +24,13 @@
 #include "coop/dev/drill_marker.h"
 #include "coop/dev/drill_props.h"
 #include "coop/element/registry.h"
+#include "coop/net/protocol.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
-#include "coop/props/butter_churn_sync.h"
+#include "coop/props/prop_act_churn.h"
+#include "coop/props/prop_act_host.h"
+#include "coop/props/prop_act_request.h"
+#include "coop/props/prop_act_state.h"
 #include "ue_wrap/actors/inventory.h"
 #include "ue_wrap/actors/item_spawn.h"
 #include "ue_wrap/actors/save_record.h"
@@ -51,7 +56,10 @@ namespace E  = ue_wrap::engine;
 namespace EL = coop::element;
 namespace PS = harness::autotest::peer_signal;
 namespace RV = coop::rig_verdict;
-namespace BC = coop::butter_churn_sync;
+namespace CH = coop::prop_act_churn;
+namespace AH = coop::prop_act_host;
+namespace AS = coop::prop_act_state;
+namespace RQ = coop::prop_act_request;
 namespace DM = coop::dev::drill_marker;
 using disc_drill::OnGameThread;
 
@@ -87,6 +95,31 @@ bool PressUsedOn(void* churn) {
     if (!f.valid()) return false;
     f.Set<void*>(L"player", coop::players::Registry::Get().Local());
     return ue_wrap::Call(churn, f);
+}
+
+namespace {
+
+bool ForgeRequest(uint32_t eid, coop::net::PropActFamily family, uint8_t op, uint16_t id) {
+    coop::net::PropActRequestPayload p{};
+    p.id = id;
+    p.family = static_cast<uint8_t>(family);
+    p.eid = eid;
+    p.verb[0] = static_cast<char>(op);
+    return harness::session_runtime::Session().SendReliableToSlot(0, coop::net::ReliableKind::PropActRequest, &p, sizeof(p));
+}
+
+}  // namespace
+
+bool ForgeCrank(uint32_t eid, uint16_t id) { return ForgeRequest(eid, coop::net::PropActFamily::ChurnCrank, 1, id); }
+
+bool ForgeAsk(uint32_t eid, uint8_t op, uint16_t id) { return ForgeRequest(eid, coop::net::PropActFamily::ChurnPour, op, id); }
+
+bool ForgeCommit(uint32_t eid, uint16_t id, uint8_t committed) {
+    coop::net::PropActCommitPayload p{};
+    p.id = id;
+    p.committed = committed;
+    p.eid = eid;
+    return harness::session_runtime::Session().SendReliableToSlot(0, coop::net::ReliableKind::PropActCommit, &p, sizeof(p));
 }
 
 int ButterInInventory() {
@@ -227,7 +260,7 @@ bool ClientStart(const char* tag, bool walkTo, uint32_t& eid) {
 
 bool HostCrankLeg(const char* tag, uint32_t eid) {
     bool seeded = false;
-    OnGameThread([&] { seeded = BC::dev::SeedMilk(ChurnOf(eid), kSeedMilk); });
+    OnGameThread([&] { seeded = CH::dev::SeedMilk(ChurnOf(eid), kSeedMilk); });
     if (!seeded) {
         Decide(tag, RV::Outcome::Invalid, "the host's churn could not be seeded with milk");
         return false;
@@ -247,17 +280,17 @@ bool ClientCrankLeg(const char* tag, uint32_t eid) {
             return c.ok && c.milk > 0.f;
         }))
         return false;
-    // The press, as the use key ends it, on the client's copy: the lane refuses it and asks the host.
-    BC::Counts c0, c1;
+    // The press, as the use key ends it, on the client's copy: the family cancels it and asks the host.
+    CH::Counts c0, c1;
     bool ran = false;
     Churn before, after;
     OnGameThread([&] {
         void* const copy = ChurnOf(eid);
         before = ReadChurn(copy);
-        c0 = BC::Read();
+        c0 = CH::Read();
         ran = copy && PressAction(copy, 4);
         after = ReadChurn(copy);
-        c1 = BC::Read();
+        c1 = CH::Read();
     });
     if (!ran || !before.ok || !after.ok) {
         Decide(tag, RV::Outcome::Invalid, "the churn's crank could not be run on its copy (ran=%d)", ran ? 1 : 0);
@@ -268,9 +301,9 @@ bool ClientCrankLeg(const char* tag, uint32_t eid) {
                before.speed, after.speed, c1.gateRan);
         return false;
     }
-    if (c1.askedByOp[1] - c0.askedByOp[1] != 1 || after.speed != before.speed) {
+    if (c1.askedCrank - c0.askedCrank != 1 || after.speed != before.speed) {
         Decide(tag, RV::Outcome::Invalid, "the crank asked the host %u times and changed the copy's speed %.2f -> %.2f",
-               c1.askedByOp[1] - c0.askedByOp[1], before.speed, after.speed);
+               c1.askedCrank - c0.askedCrank, before.speed, after.speed);
         return false;
     }
     PS::Mark("pressed");
@@ -292,8 +325,8 @@ void RunChurnHost() {
     PS::Mark("marked");
     std::string text;
     if (!Await(kTagChurn, "done", kStepSec, text)) return;
-    BC::Counts c;
-    OnGameThread([&] { c = BC::Read(); });
+    CH::Counts c;
+    OnGameThread([&] { c = CH::Read(); });
     Decide(kTagChurn, RV::Outcome::Pass, "the client's one crank was asked and ran on no copy, and the host's tick sent the butter before the marker: %s (tick sent %u)",
            text.c_str(), c.tickSent);
     UE_LOGI("churn-drill: DONE on host");
@@ -309,18 +342,18 @@ void RunChurnClient() {
         return;
     }
     // The marker rides the lane the host's states do, in order: a butter state sent before it has landed.
-    BC::Counts c;
+    uint32_t received = 0;
     Churn copy;
     OnGameThread([&] {
-        c = BC::Read();
+        received = AS::Read().received;
         copy = ReadChurn(ChurnOf(eid));
     });
     if (!copy.butter) {
         Decide(kTagChurn, RV::Outcome::Fail,
-               "the host's marker arrived and no butter state had: the client's copy reads butter=%d after %u states", copy.butter ? 1 : 0, c.received);
+               "the host's marker arrived and no butter state had: the client's copy reads butter=%d after %u states", copy.butter ? 1 : 0, received);
         return;
     }
-    PS::Mark("done", "the butter state landed first (" + std::to_string(c.received) + " states received)");
+    PS::Mark("done", "the butter state landed first (" + std::to_string(received) + " states received)");
     UE_LOGI("churn-drill: DONE on client");
 }
 
@@ -343,10 +376,10 @@ void RunTakeHost() {
     uint32_t eid = 0;
     if (!HostStart(tag, eid) || !HostCrankLeg(tag, eid)) return;
     int props0 = 0;
-    BC::Counts c0;
+    CH::Counts c0;
     OnGameThread([&] {
         props0 = ButterPropsInWorld();
-        c0 = BC::Read();
+        c0 = CH::Read();
     });
     PS::Mark("butter");
     std::string text;
@@ -356,13 +389,13 @@ void RunTakeHost() {
         Decide(tag, RV::Outcome::Invalid, "the client's word '%s' does not parse", text.c_str());
         return;
     }
-    // The client's marker, sent after its answer on the one ordered stream: once it has landed the answer is judged.
+    // The client's marker, sent after its commit on the one ordered stream: once it has landed the commit is judged.
     if (!WaitGT("the client's marker on the host", kStepSec, [&] { return DM::Last(DM::Tag::kChurn) == kMarkTake; })) return;
-    BC::Counts c1;
+    CH::Counts c1;
     Churn host;
     int props1 = 0;
     OnGameThread([&] {
-        c1 = BC::Read();
+        c1 = CH::Read();
         host = ReadChurn(ChurnOf(eid));
         props1 = ButterPropsInWorld();
     });
@@ -372,7 +405,7 @@ void RunTakeHost() {
     }
     if (ret) {
         if (c1.taken > c0.taken) {
-            Decide(tag, RV::Outcome::Fail, "the take was confirmed (op 4) though the client's pocket was refused");
+            Decide(tag, RV::Outcome::Fail, "the take was committed though the client's pocket was refused");
             return;
         }
         if (c1.returned - c0.returned != 1 || !host.butter) {
@@ -400,9 +433,9 @@ void RunTakeHost() {
         return;
     }
     if (ret)
-        Decide(tag, RV::Outcome::Pass, "the pocket was refused, op 5 answered it, the host kept its butter and the client's inventory stayed at %d", inv1);
+        Decide(tag, RV::Outcome::Pass, "the pocket was refused, the commit was 0, the host kept its butter and the client's inventory stayed at %d", inv1);
     else
-        Decide(tag, RV::Outcome::Pass, "the take was granted once, pocketed into the client's own inventory (%d -> %d) and confirmed; the host's butter is clear and its world holds no new butter prop", inv0, inv1);
+        Decide(tag, RV::Outcome::Pass, "the take was granted once, pocketed into the client's own inventory (%d -> %d) and committed; the host's butter is clear and its world holds no new butter prop", inv0, inv1);
     UE_LOGI("churn-drill: TAKE DONE on host");
 }
 
@@ -419,43 +452,43 @@ void RunTakeClient() {
     std::string text;
     if (!Await(tag, "butter", kStepSec, text)) return;
     int inv0 = -1;
-    BC::Counts c0, c1;
+    CH::Counts c0, c1;
     bool ran = false;
     OnGameThread([&] {
         inv0 = ButterInInventory();
-        c0 = BC::Read();
+        c0 = CH::Read();
         void* const copy = ChurnOf(eid);
         ran = copy && PressAction(copy, 7);
-        c1 = BC::Read();
+        c1 = CH::Read();
     });
     if (inv0 < 0 || !ran) {
         Decide(tag, RV::Outcome::Invalid, "the take could not be run on the client's copy (inventory=%d ran=%d)", inv0, ran ? 1 : 0);
         return;
     }
-    if (c1.askedByOp[3] - c0.askedByOp[3] != 1) {
-        Decide(tag, RV::Outcome::Invalid, "the take asked the host %u times: the lane's gate missed it", c1.askedByOp[3] - c0.askedByOp[3]);
+    if (c1.askedTake - c0.askedTake != 1) {
+        Decide(tag, RV::Outcome::Invalid, "the take asked the host %u times: the family's PRE missed it", c1.askedTake - c0.askedTake);
         return;
     }
-    // The host grants (the copy's own action 7 runs and answers with op 4 or 5: the pocket's end is the event) or refuses with
-    // a state alone, which lands with no answer.
-    bool answered = false;
-    if (!WaitGT("the host's grant or refusal of the take", kStepSec, [&] {
-            const BC::Counts c = BC::Read();
-            answered = c.askedByOp[4] + c.askedByOp[5] > c0.askedByOp[4] + c0.askedByOp[5];
-            return answered || c.received > c0.received;
-        })) {
-        PS::Mark("end", "I the host answered the take with neither a grant nor a refusal");
+    // The host's reply closes the ask: a grant replays the copy's own action 7 inside it (its pocket's end is the replay's, and
+    // its commit follows at once), a refusal closes it with no replay.
+    if (!WaitGT("the host's reply to the take", kStepSec, [&] { return RQ::dev::PendingId() == 0; })) {
+        PS::Mark("end", "I the host answered the take with no reply");
         return;
     }
-    if (!answered) {
-        Decide(tag, RV::Outcome::Fail, "the host refused the take of its butter (a state with no grant)");
+    const CH::Counts c2 = [&] {
+        CH::Counts c;
+        OnGameThread([&] { c = CH::Read(); });
+        return c;
+    }();
+    if (c2.pocketed + c2.pocketFailed == c0.pocketed + c0.pocketFailed) {
+        Decide(tag, RV::Outcome::Fail, "the host refused the take of its butter (the reply closed the ask with no replay)");
         return;
     }
     int inv1 = -1, pocketed = 0;
     bool marked = false;
     OnGameThread([&] {
         inv1 = ButterInInventory();
-        pocketed = BC::Read().pocketed - c0.pocketed;
+        pocketed = CH::Read().pocketed - c0.pocketed;
         marked = DM::Send(harness::session_runtime::Session(), DM::Tag::kChurn, kMarkTake);
     });
     if (!marked) {
@@ -471,55 +504,61 @@ void RunTakeClient() {
 void RunRaceHost() {
     uint32_t eid = 0;
     if (!HostStart(kTagRace, eid) || !HostCrankLeg(kTagRace, eid)) return;
-    BC::Counts c0;
-    OnGameThread([&] { c0 = BC::Read(); });
+    CH::Counts c0;
+    uint32_t bad0 = 0;
+    OnGameThread([&] {
+        c0 = CH::Read();
+        bad0 = AH::TallyOf(AH::Tally::BadCommit);
+    });
     PS::Mark("butter");
     std::string text;
-    // The forged answer: no reservation stands, so the host refuses it and keeps its butter.
+    // The forged commit: no reservation stands, so prop_act's own check (prop_hold::Match, not churn code) counts it a bad commit; this
+    // reads that the butter is kept, which the base's selftest and the hostile drill's ActBadCommit arm prove at the check itself.
     if (!Await(kTagRace, "forged", kStepSec, text)) return;
-    if (!WaitGT("the host's judgement of the forged answer", kStepSec, [&] {
-            const BC::Counts c = BC::Read();
-            return c.refusedBy[static_cast<int>(BC::Why::NotHolder)] > c0.refusedBy[static_cast<int>(BC::Why::NotHolder)] || c.taken > c0.taken;
-        }))
+    if (!WaitGT("the host's judgement of the forged commit", kStepSec,
+                [&] { return AH::TallyOf(AH::Tally::BadCommit) > bad0 || CH::Read().taken > c0.taken; }))
         return;
-    BC::Counts c1;
+    CH::Counts c1;
     Churn host;
     OnGameThread([&] {
-        c1 = BC::Read();
+        c1 = CH::Read();
         host = ReadChurn(ChurnOf(eid));
     });
     if (c1.taken > c0.taken || !host.butter) {
-        Decide(kTagRace, RV::Outcome::Fail, "a forged answer with no reservation cleared the host's butter (taken %u, butter=%d)",
+        Decide(kTagRace, RV::Outcome::Fail, "a forged commit with no reservation cleared the host's butter (taken %u, butter=%d)",
                c1.taken - c0.taken, host.butter ? 1 : 0);
         return;
     }
     PS::Mark("forgedOk");
-    // The race: two takes asked back to back, one queue, one grant and one refusal.
+    // The race: a take asked beside the real one, one queue, one grant and one refusal.
+    uint32_t granted1 = 0, answered1 = 0;
+    OnGameThread([&] {
+        granted1 = AH::AnsweredFor(1, coop::net::PropActReason::Granted);
+        answered1 = AH::AnsweredTotal(1);
+    });
     if (!Await(kTagRace, "raced", kStepSec, text)) return;
-    if (!WaitGT("the host's judgement of the two takes", kStepSec, [&] {
-            const BC::Counts c = BC::Read();
-            return c.grantedTake > c1.grantedTake && (c.grantedTake - c1.grantedTake >= 2 ||
-                                                       c.refusedBy[static_cast<int>(BC::Why::Reserved)] > c1.refusedBy[static_cast<int>(BC::Why::Reserved)]);
-        }))
+    if (!WaitGT("the host's judgement of the two takes", kStepSec,
+                [&] { return AH::AnsweredTotal(1) >= answered1 + 2 && CH::Read().taken > c1.taken; }))
         return;
-    BC::Counts c2;
-    OnGameThread([&] { c2 = BC::Read(); });
-    if (c2.grantedTake - c1.grantedTake != 1) {
-        Decide(kTagRace, RV::Outcome::Fail, "the host granted the same butter %u times to two asks", c2.grantedTake - c1.grantedTake);
+    CH::Counts c2;
+    uint32_t granted2 = 0, answered2 = 0;
+    OnGameThread([&] {
+        c2 = CH::Read();
+        host = ReadChurn(ChurnOf(eid));
+        granted2 = AH::AnsweredFor(1, coop::net::PropActReason::Granted);
+        answered2 = AH::AnsweredTotal(1);
+    });
+    if (granted2 - granted1 != 1) {
+        Decide(kTagRace, RV::Outcome::Fail, "the host granted the same butter %u times to two asks", granted2 - granted1);
         return;
     }
-    if (!WaitGT("the host's confirmation of the one take", kStepSec, [&] { return BC::Read().taken > c1.taken; })) return;
-    OnGameThread([&] {
-        c2 = BC::Read();
-        host = ReadChurn(ChurnOf(eid));
-    });
-    if (host.butter || c2.taken - c1.taken != 1 || c2.refusedBy[static_cast<int>(BC::Why::Reserved)] - c1.refusedBy[static_cast<int>(BC::Why::Reserved)] != 1) {
-        Decide(kTagRace, RV::Outcome::Fail, "two takes asked together ended with butter=%d, %u confirmed, %u refused as reserved (wanted clear, 1, 1)",
-               host.butter ? 1 : 0, c2.taken - c1.taken, c2.refusedBy[static_cast<int>(BC::Why::Reserved)] - c1.refusedBy[static_cast<int>(BC::Why::Reserved)]);
+    if (host.butter || c2.taken - c1.taken != 1 || answered2 - answered1 - (granted2 - granted1) != 1) {
+        Decide(kTagRace, RV::Outcome::Fail, "two takes asked together ended with butter=%d, %u committed, %u refused (wanted clear, 1, 1)",
+               host.butter ? 1 : 0, c2.taken - c1.taken, answered2 - answered1 - (granted2 - granted1));
         return;
     }
     Decide(kTagRace, RV::Outcome::Pass,
-           "a forged answer with no reservation was refused and the butter kept; two takes asked together made one grant, one refusal as reserved and one confirmation");
+           "a forged commit with no reservation was refused and the butter kept; two takes asked together made one grant, one commit and one refusal");
     UE_LOGI("churn-drill: RACE DONE on host");
 }
 
@@ -529,36 +568,32 @@ void RunRaceClient() {
     if (!WaitGT("the host's butter on the client's copy", kStepSec, [&] { return ReadChurn(ChurnOf(eid)).butter; })) return;
     std::string text;
     if (!Await(kTagRace, "butter", kStepSec, text)) return;
-    uint32_t received0 = 0;
     bool forged = false;
-    OnGameThread([&] {
-        received0 = BC::Read().received;
-        forged = BC::dev::ForgeAsk(ChurnOf(eid), 4);
-    });
+    OnGameThread([&] { forged = ForgeCommit(eid, kForgedId, 1); });
     if (!forged) {
-        Decide(kTagRace, RV::Outcome::Invalid, "the forged answer could not be sent");
-        return;
-    }
-    // The host's answer to it lands as a state for this churn: the forged ask has been judged.
-    if (!WaitGT("the host's answer to the forged answer", kStepSec, [&] { return BC::Read().received > received0; })) {
-        PS::Mark("end", "I the host answered nothing for the forged answer");
+        Decide(kTagRace, RV::Outcome::Invalid, "the forged commit could not be sent");
         return;
     }
     PS::Mark("forged");
     if (!Await(kTagRace, "forgedOk", kStepSec, text)) return;
-    BC::Counts c0, c1;
-    bool ran = false;
+    CH::Counts c0, c1;
+    bool ran = false, second = false;
     OnGameThread([&] {
-        c0 = BC::Read();
+        c0 = CH::Read();
         void* const copy = ChurnOf(eid);
-        ran = copy && PressAction(copy, 7) && PressAction(copy, 7);
-        c1 = BC::Read();
+        // The real take is asked first; the forged ask for the same butter follows it on the one ordered stream.
+        ran = copy && PressAction(copy, 7);
+        second = ran && ForgeAsk(eid, kOpTake, kForgedId2);
+        c1 = CH::Read();
     });
-    if (!ran || c1.askedByOp[3] - c0.askedByOp[3] != 2) {
-        Decide(kTagRace, RV::Outcome::Invalid, "the two takes could not be asked together (ran=%d, asked %u)", ran ? 1 : 0, c1.askedByOp[3] - c0.askedByOp[3]);
+    if (!ran || !second || c1.askedTake - c0.askedTake != 1) {
+        Decide(kTagRace, RV::Outcome::Invalid, "the two takes could not be asked together (ran=%d, second=%d, asked %u)", ran ? 1 : 0,
+               second ? 1 : 0, c1.askedTake - c0.askedTake);
         return;
     }
     PS::Mark("raced");
+    // The real take's commit ends its ask; the drill ends with it.
+    if (!WaitGT("the host's reply to the real take", kStepSec, [&] { return RQ::dev::PendingId() == 0; })) return;
     UE_LOGI("churn-drill: RACE DONE on client");
 }
 

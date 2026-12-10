@@ -7,7 +7,7 @@
 #include "ue_wrap/devices/cremator.h"
 #include "ue_wrap/facts/function_row.h"
 
-#include <array>
+#include <vector>
 #include <cstdint>
 #include <cstring>
 
@@ -23,13 +23,13 @@ UE_FACT_FN(kRowBurningOverlap, "cremator_occupancy", L"cremator_C",
            Declared);
 constexpr int kTagOverlap = 0x43444F43;  // 'CDOC'
 
-constexpr int kMaxListeners = 4;
-std::array<OverlapFn, kMaxListeners> g_listeners{};
-int g_count = 0;
+// Unbounded, as the object index keeps its listeners (Source's entity list, entitylist.h:82): a fixed table refuses its
+// next consumer at boot.
+std::vector<OverlapFn> g_listeners;
 
 // Post, on the game thread: the body has run, so the cremator's own begin-overlap handling is done.
 void OnOverlapPost(const sg::Call& c) {
-    if (g_count == 0 || !c.object || !c.function || !c.locals) return;
+    if (g_listeners.empty() || !c.object || !c.function || !c.locals) return;
     static void*   sFn = nullptr;
     static int32_t sOtherOff = -1;
     if (c.function != sFn) {
@@ -39,7 +39,7 @@ void OnOverlapPost(const sg::Call& c) {
     if (sOtherOff < 0) return;
     void* other = nullptr;
     std::memcpy(&other, c.locals + sOtherOff, sizeof(other));
-    for (int i = 0; i < g_count; ++i) g_listeners[i](c.object, other);
+    for (size_t i = 0; i < g_listeners.size(); ++i) g_listeners[i](c.object, other);
 }
 
 }  // namespace
@@ -47,11 +47,8 @@ void OnOverlapPost(const sg::Call& c) {
 bool AddListener(OverlapFn fn) {
     if (!fn) return false;
     bool known = false;
-    for (int i = 0; i < g_count; ++i) known = known || g_listeners[i] == fn;
-    if (!known) {
-        if (g_count == kMaxListeners) return false;
-        g_listeners[g_count++] = fn;
-    }
+    for (OverlapFn f : g_listeners) known = known || f == fn;
+    if (!known) g_listeners.push_back(fn);
     static bool sWatching = false;
     if (!sWatching) sWatching = sg::WatchName(kRowBurningOverlap, kTagOverlap, nullptr, &OnOverlapPost);
     return sWatching;

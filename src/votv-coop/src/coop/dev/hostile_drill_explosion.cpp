@@ -24,26 +24,27 @@ namespace {
 using Refusal = coop::explosion_request::Refusal;
 constexpr Refusal kNone = Refusal::Count;
 
-// The arms: the messages each sends, then the host's expected deltas (shots, requests by kind, the one reason and its
-// count, evicted).
+// The arms: the messages each sends, then the host's expected deltas (reports judged, requests by kind, the shots lane's
+// refusals by reason, the explosion lane's one reason and its count). The reasons are the shots judge's own texts.
 const Spec kSpecs[] = {
-    {"explosion_malformed",        Arm::Malformed,      Hand::Empty,   Mode::Plain,    4,   0,  {0, 0, 0}, Refusal::Malformed,     4, 0, false},
-    {"explosion_duplicate",        Arm::Duplicate,      Hand::Rpg,     Mode::Plain,    2,   1,  {0, 0, 0}, Refusal::DuplicateShot, 1, 0, false},
-    {"explosion_unknown_shot",     Arm::UnknownShot,    Hand::Empty,   Mode::Plain,    1,   0,  {0, 0, 0}, Refusal::UnknownShot,   1, 0, false},
-    {"explosion_consumed",         Arm::Consumed,       Hand::Rpg,     Mode::Plain,    3,   1,  {1, 0, 0}, Refusal::UnknownShot,   1, 0, false},
-    {"explosion_no_launcher",      Arm::NoLauncher,     Hand::Empty,   Mode::Plain,    1,   0,  {0, 0, 0}, Refusal::NoLauncher,    1, 0, false},
-    {"explosion_origin",           Arm::Origin,         Hand::Rpg,     Mode::Plain,    1,   0,  {0, 0, 0}, Refusal::OriginBound,   1, 0, false},
-    {"explosion_reach",            Arm::Reach,          Hand::Rpg,     Mode::Plain,    2,   1,  {0, 0, 0}, Refusal::Reach,         1, 0, false},
-    {"explosion_not_seated",       Arm::NotSeated,      Hand::Empty,   Mode::Plain,    1,   0,  {0, 0, 0}, Refusal::NotSeated,     1, 0, false},
-    {"explosion_no_explosive",     Arm::NoExplosive,    Hand::Empty,   Mode::Plain,    1,   0,  {0, 0, 0}, Refusal::NoExplosive,   1, 0, false},
-    {"explosion_hand_bound",       Arm::HandBound,      Hand::Grenade, Mode::Plain,    1,   0,  {0, 0, 0}, Refusal::HandBound,     1, 0, false},
-    {"explosion_story",            Arm::Story,          Hand::Rpg,     Mode::Story,    1,   0,  {0, 0, 0}, Refusal::FungunRule,    1, 0, false},
-    {"explosion_wait_behind_shot", Arm::WaitBehindShot, Hand::Rpg,     Mode::Plain,    41,  40, {1, 0, 0}, kNone,                  0, 0, false},
-    {"explosion_not_ready",        Arm::NotReady,       Hand::Empty,   Mode::NotReady, 1,   0,  {0, 0, 0}, Refusal::NotWorldReady, 1, 0, false},
-    {"explosion_evicted",          Arm::Evicted,        Hand::Sticky,  Mode::Plain,    65,  65, {0, 0, 0}, kNone,                  0, 1, false},
-    {"explosion_flood",            Arm::Flood,          Hand::Rpg,     Mode::Flood,    100, 0,  {0, 0, 0}, Refusal::QueueFull,     0, 0, false},
-    {"explosion_rejoin",           Arm::Rejoin,         Hand::Sticky,  Mode::Rejoin,   2,   1,  {0, 0, 0}, Refusal::UnknownShot,   1, 0, false},
-    {"explosion_self_clamp",       Arm::SelfClamp,      Hand::Empty,   Mode::Plain,    1,   0,  {0, 0, 1}, kNone,                  0, 0, true},
+    {"explosion_malformed",        Arm::Malformed,      Hand::Empty,   Mode::Plain,    5,   0, {0, 0, 0}, {{"ShotReport seq of 0", 1}, {"ShotReport row not in the table", 1}, {"ShotReport point out of range", 1}}, Refusal::Malformed, 2, false},
+    {"explosion_duplicate",        Arm::Duplicate,      Hand::Rpg,     Mode::Plain,    2,   1, {0, 0, 0}, {{"duplicate shot", 1}},       kNone,                0, false},
+    {"explosion_unknown_shot",     Arm::UnknownShot,    Hand::Empty,   Mode::Plain,    1,   0, {0, 0, 0}, {},                            Refusal::UnknownShot, 1, false},
+    {"explosion_consumed",         Arm::Consumed,       Hand::Rpg,     Mode::Plain,    3,   1, {1, 0, 0}, {},                            Refusal::UnknownShot, 1, false},
+    {"explosion_no_launcher",      Arm::NoLauncher,     Hand::Empty,   Mode::Plain,    1,   0, {0, 0, 0}, {{"gun not held", 1}},         kNone,                0, false},
+    {"explosion_origin",           Arm::Origin,         Hand::Rpg,     Mode::Plain,    1,   0, {0, 0, 0}, {{"origin out of reach", 1}},  kNone,                0, false},
+    {"explosion_reach",            Arm::Reach,          Hand::Rpg,     Mode::Plain,    2,   1, {0, 0, 0}, {},                            Refusal::Reach,       1, false},
+    {"explosion_not_seated",       Arm::NotSeated,      Hand::Empty,   Mode::Plain,    1,   0, {0, 0, 0}, {{"not seated", 1}},           kNone,                0, false},
+    {"explosion_no_explosive",     Arm::NoExplosive,    Hand::Empty,   Mode::Plain,    1,   0, {0, 0, 0}, {},                            Refusal::NoExplosive, 1, false},
+    {"explosion_hand_bound",       Arm::HandBound,      Hand::Grenade, Mode::Plain,    1,   0, {0, 0, 0}, {},                            Refusal::HandBound,   1, false},
+    {"explosion_story",            Arm::Story,          Hand::Rpg,     Mode::Story,    1,   0, {0, 0, 0}, {{"fungun rule", 1}},          kNone,                0, false},
+    {"explosion_wait_behind_shot", Arm::WaitBehindShot, Hand::Rpg,     Mode::Plain,    17,  16, {1, 0, 0}, {},                           kNone,                0, false},
+    {"explosion_not_ready",        Arm::NotReady,       Hand::Empty,   Mode::NotReady, 1,   0, {0, 0, 0}, {{"slot not world-ready", 1}}, kNone,                0, false},
+    {"explosion_evicted",          Arm::Evicted,        Hand::Rpg,     Mode::Evicted,  131, 0, {0, 0, 0}, {},                            Refusal::UnknownShot, 1, false},
+    {"explosion_flood",            Arm::Flood,          Hand::Rpg,     Mode::Flood,    200, 0, {0, 0, 0}, {},                            kNone,                0, false},
+    {"explosion_rejoin",           Arm::Rejoin,         Hand::Sticky,  Mode::Rejoin,   2,   1, {0, 0, 0}, {},                            Refusal::UnknownShot, 1, false},
+    {"explosion_self_clamp",       Arm::SelfClamp,      Hand::Empty,   Mode::Plain,    1,   0, {0, 0, 1}, {},                            kNone,                0, true},
+    {"explosion_sticky_cap",       Arm::StickyCap,      Hand::Sticky,  Mode::Paced,    17,  16, {0, 0, 0}, {{"sticky cap", 1}},          kNone,                0, false},
 };
 
 bool g_holdSet = false;

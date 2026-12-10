@@ -327,6 +327,11 @@ msgstr ""
 msgid "%s (you)"
 msgstr ""
 
+#: src/coop/interactables/claim_deny_gate.cpp
+#, c-format
+msgid "%s can't be used now."
+msgstr ""
+
 #: src/ui/cheat_items_pane.cpp
 msgid "(Q closes it too)"
 msgstr ""
@@ -806,6 +811,10 @@ msgstr ""
 msgid "Exchanging identities with the host"
 msgstr ""
 
+#: include/coop/config/config_registry_rows.inc
+msgid "Fallen players fall as the plush Kel"
+msgstr ""
+
 #: src/ui/bug_report_pane.cpp
 msgid "Files that will be included"
 msgstr ""
@@ -817,6 +826,10 @@ msgstr ""
 #: src/ui/loading_screen.cpp
 #, c-format
 msgid "Finding a route to %s"
+msgstr ""
+
+#: src/coop/object_content/kinds/whiteboard_lane.cpp
+msgid "Finish saving your other board first."
 msgstr ""
 
 #: src/ui/player_tools_pane.cpp
@@ -1185,6 +1198,10 @@ msgstr ""
 
 #: src/ui/net_stats_panel.cpp
 msgid "Off by default; persists across sessions."
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Off: a fallen player falls in their own body. On: as the plush Kel, the single-player look. Applies from the next fall."
 msgstr ""
 
 #: src/ui/admin_panel.cpp
@@ -1621,6 +1638,10 @@ msgstr ""
 msgid "Someone else has that item."
 msgstr ""
 
+#: src/coop/object_content/kinds/whiteboard_lane.cpp
+msgid "Someone else is drawing on this board."
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 msgid "Something was sent before the identity was proved."
 msgstr ""
@@ -1883,6 +1904,10 @@ msgid "The host could not send its challenge."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
+msgid "The host could not send its world to this machine."
+msgstr ""
+
+#: src/coop/net/end_reason.cpp
 msgid "The host did not answer through the signaling server. It may be offline, or reconnecting -- try again in a minute."
 msgstr ""
 
@@ -1908,6 +1933,11 @@ msgstr ""
 
 #: src/coop/net/end_reason.cpp
 msgid "The host ended the session."
+msgstr ""
+
+#: src/coop/interactables/claim_deny_gate.cpp
+#, c-format
+msgid "The host ended your use of %s."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
@@ -1999,6 +2029,10 @@ msgid "The host's world arrived damaged and could not be used."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
+msgid "The host's world is too large to download."
+msgstr ""
+
+#: src/coop/net/end_reason.cpp
 msgid "The host's world would not load on this machine."
 msgstr ""
 
@@ -2069,6 +2103,10 @@ msgstr ""
 msgid "This Multivoid (b%1$s) is made for VOTV %2$s. Your game is a version it has not been tested on."
 msgstr ""
 
+#: src/coop/object_content/kinds/whiteboard_lane.cpp
+msgid "This board is still being saved."
+msgstr ""
+
 #: src/ui/config_review_panel.cpp
 msgid "This key holds your body skin -- if the winning value is not the one you expect, keep the other line."
 msgstr ""
@@ -2087,7 +2125,15 @@ msgid "This machine has no working connection to the signaling server, so the ho
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
+msgid "This machine sent the host a malformed transfer."
+msgstr ""
+
+#: src/coop/net/end_reason.cpp
 msgid "This machine sent the host more than a player can. Wait ten minutes before joining again."
+msgstr ""
+
+#: src/coop/net/end_reason.cpp
+msgid "This machine sent the host pictures an honest sender never makes."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
@@ -2350,6 +2396,10 @@ msgstr ""
 msgid "Voice volume"
 msgstr ""
 
+#: src/coop/object_content/kinds/whiteboard_lane.cpp
+msgid "Wait a moment before drawing on this board again."
+msgstr ""
+
 #: src/coop/interactables/atv_spawn_ask.cpp
 msgid "Wait a moment before placing another."
 msgstr ""
@@ -2437,11 +2487,19 @@ msgid "You can play anyway. This message will not show again for this game versi
 msgstr ""
 
 #: src/coop/props/prop_act_lines.cpp
+msgid "You can't do that while you are down."
+msgstr ""
+
+#: src/coop/props/prop_act_lines.cpp
 msgid "You can't do that with this item."
 msgstr ""
 
 #: src/coop/props/prop_tool_flags.cpp src/coop/props/remover_request.cpp
 msgid "You can't see that from there"
+msgstr ""
+
+#: src/coop/object_content/kinds/whiteboard_lane.cpp
+msgid "You cannot draw on this board from here."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
@@ -2521,6 +2579,15 @@ msgstr ""
 
 #: src/ui/cheat_access_pane.cpp
 msgid "Your players now see Items, Economy and Events under Player tools. Each use is a request you check and run: it is logged on your machine and shown in your chat. Players are offered only the safe events and no explosives; story events and anything that moves players stay yours alone."
+msgstr ""
+
+#: src/coop/object_content/kinds/whiteboard_lane.cpp
+msgid "Your turn on this board has ended."
+msgstr ""
+
+#: src/coop/save/save_transfer.cpp
+#, c-format
+msgid "Your world's save is too large for a friend to download (%1$u MB; the limit is 128 MB). Players can't join this world. Remove some placed objects or start a new world to host."
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
@@ -2999,6 +3066,10 @@ msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
 msgid "thick rolling fog NOW (weatherFogController_C, 5-20 min)"
+msgstr ""
+
+#: src/coop/interactables/claim_deny_gate.cpp
+msgid "this device"
 msgstr ""
 
 #: src/ui/admin_panel.cpp

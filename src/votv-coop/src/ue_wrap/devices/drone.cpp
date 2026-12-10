@@ -10,6 +10,7 @@
 
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"  // SetActorSimulatePhysics: the mirror's root sphere
 #include "ue_wrap/core/fname_utils.h"
@@ -44,10 +45,6 @@ bool    g_fxTried      = false;  // one attempt once the class is loaded: what i
 int32_t g_canTakeOffOff = -1;  // Adrone_C::canTakeOff @0x0500 (arrival edge)
 int32_t g_dustOff       = -1;  // Adrone_C::eff_droneDust @0x0278 (UParticleSystemComponent*)
 int32_t g_audioAlarmOff = -1;  // Adrone_C::audio_alarm  @0x0230 (UAudioComponent*)
-void*   g_setActiveFn   = nullptr;  // UActorComponent::SetActive(bool bNewActive, bool bReset)
-void*   g_activateFn    = nullptr;  // UActorComponent::Activate(bool bReset)
-int32_t g_activeByteOff  = -1;      // UActorComponent::bIsActive, a bitfield byte (what IsActive returns)
-uint8_t g_activeMask     = 0;
 int32_t g_lightAlarmOff = -1;       // Adrone_C::light_alarm @0x0240 (UPointLightComponent*) -- arrival signal light
 void*   g_setFloatParamFn = nullptr;// UFXSystemComponent::SetFloatParameter(FName, float) -- dust intensity
 void*   g_setVisFn        = nullptr;// USceneComponent::SetVisibility(bool, bool) -- the signal light
@@ -87,24 +84,12 @@ bool EnsureFxResolved() {
     if (g_hasSackOff < 0) g_hasSackOff = kHasSackFallback;
     g_containerOff = R::FindPropertyOffset(g_cls, L"container");
     if (g_containerOff < 0) g_containerOff = kContainerFallback;
-    // SetActive/Activate and bIsActive are declared on UActorComponent (the components' base); resolve
-    // them there and dispatch on the concrete component instance (ProcessEvent resolves the impl).
-    if (void* acCls = R::FindClass(L"ActorComponent")) {
-        g_setActiveFn = R::FindFunction(acCls, L"SetActive");
-        g_activateFn  = R::FindFunction(acCls, L"Activate");
-        R::FindBoolProperty(acCls, L"bIsActive", g_activeByteOff, g_activeMask);
-    }
-    if (!g_setActiveFn || !g_activateFn || g_activeByteOff < 0) {
-        UE_LOGW("drone: FX component members incomplete (SetActive=%p Activate=%p bIsActive@%d) -- "
-                "FX mirror disabled", g_setActiveFn, g_activateFn, g_activeByteOff);
-        return false;
-    }
     // Best-effort FX-polish UFunctions (dust intensity + the signal light) -- not required for the
     // core mirror, so they don't gate g_fxResolved; logged if absent.
     // SetFloatParameter is declared on UFXSystemComponent (the PARENT of UParticleSystemComponent),
     // NOT on UParticleSystemComponent itself -- and FindFunction does NOT climb the super chain, so
-    // it MUST be resolved on the owning class (the same gotcha SetActive->ActorComponent handles
-    // above + engine_widget's SetVisibility->Widget). Resolving on ParticleSystemComponent returns
+    // it MUST be resolved on the owning class (the same gotcha as engine_widget's
+    // SetVisibility->Widget). Resolving on ParticleSystemComponent returns
     // null -> the 'dust' param is never set -> the emitter stays at rate 0 -> NO dust (the bug).
     if (void* fxCls = R::FindClass(L"FXSystemComponent"))
         g_setFloatParamFn = R::FindFunction(fxCls, L"SetFloatParameter");
@@ -128,29 +113,6 @@ void* ReadComp(void* drone, int32_t off) {
     if (!drone || off < 0) return nullptr;
     void* c = *reinterpret_cast<void**>(reinterpret_cast<char*>(drone) + off);
     return (c && R::IsLive(c)) ? c : nullptr;
-}
-
-// UActorComponent::IsActive returns bIsActive, so the bit is read where it lives.
-bool ComponentIsActive(void* comp) {
-    if (!comp || g_activeByteOff < 0) return false;
-    return (*(reinterpret_cast<const uint8_t*>(comp) + g_activeByteOff) & g_activeMask) != 0;
-}
-
-void SetComponentActive(void* comp, bool on) {
-    if (!comp || !g_setActiveFn) return;
-    ParamFrame f(g_setActiveFn);
-    if (!f.valid()) return;
-    f.Set<bool>(L"bNewActive", on);
-    f.Set<bool>(L"bReset", false);
-    Call(comp, f);
-}
-
-void ActivateComponent(void* comp) {
-    if (!comp || !g_activateFn) return;
-    ParamFrame f(g_activateFn);
-    if (!f.valid()) return;
-    f.Set<bool>(L"bReset", true);  // restart the cue from the top each arrival
-    Call(comp, f);
 }
 
 }  // namespace
@@ -244,8 +206,8 @@ uint8_t ReadFxBits(void* drone) {
     bool leaveAfter5min = false;
     if (ReadLeaveAfter5min(drone, leaveAfter5min) && leaveAfter5min) bits |= kFxLeaveAfter5min;
     if (!EnsureFxResolved()) return bits;
-    if (void* dust = ReadComp(drone, g_dustOff))
-        if (ComponentIsActive(dust)) bits |= kFxDust;
+    bool dustOn = false;
+    if (component_calls::IsActive(ReadComp(drone, g_dustOff), dustOn) && dustOn) bits |= kFxDust;
     auto rb = [drone](int32_t off) -> bool {
         return off >= 0 && *reinterpret_cast<const bool*>(reinterpret_cast<const char*>(drone) + off);
     };
@@ -271,7 +233,9 @@ void ApplyDustMirror(void* drone, bool on, const FVector& anchor) {
     // 1. The blueprint's own edge form: SetActive(want, bReset=false) only when IsActive() != want.
     //    Load-bearing both ways -- it deactivates on leaving the ground AND re-arms the one-loop
     //    system after it self-completes mid-hover, which a latched rising-edge replay cannot do.
-    if (ComponentIsActive(dust) != on) SetComponentActive(dust, on);
+    bool dustOn = false;
+    component_calls::IsActive(dust, dustOn);
+    if (dustOn != on) component_calls::SetActive(dust, on, false);
     if (!on) return;
     // 2. Pin the component to the host's ground-trace hit. eff_droneDust is bAbsoluteLocation with
     //    NO relative offset, so unmoved it renders at WORLD ORIGIN and its fixed relative bounding
@@ -312,7 +276,7 @@ void ApplyDustMirror(void* drone, bool on, const FVector& anchor) {
 void PlayArrivalCue(void* drone) {
     if (!drone || !EnsureFxResolved()) return;
     // audio_alarm.Activate(true) = the "items ready" ding. Fire-and-forget on the arrival edge.
-    if (void* audio = ReadComp(drone, g_audioAlarmOff)) ActivateComponent(audio);
+    if (void* audio = ReadComp(drone, g_audioAlarmOff)) component_calls::Activate(audio);   // restart the cue from the top each arrival
 }
 
 void SetSignalLight(void* drone, bool on) {

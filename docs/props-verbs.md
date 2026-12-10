@@ -1,0 +1,132 @@
+# Prop verbs
+
+A verb a client does to a prop whose state lives in the prop itself (a flag, a count, a fill) is the host's, family by
+family: the host judges the client's ask, runs the verb or has the asker's copy replay it, and tells every client the
+prop's state. The first two families are the treasure chest and the bee box. They are two entries of prop_act's family
+registry (`coop/props/prop_act_families`), the front end every client-asked verb on a prop shares. The identity, birth and
+drop of the props themselves are on [props.md](props.md); the light, hot plate, beacon and smoke detector switches, a third
+entry of the registry that runs on the host the same way the chest does, and the butter churn, whose crank, pour and take are two more entries, are
+on [props-switches.md](props-switches.md). A vending machine's coin, buy and change are one more entry that runs on the host, with the machine's
+balance and stock as its state ([props-buckets.md](props-buckets.md)).
+
+## What the game does
+
+The treasure chest (`prop_treasureChest_C`) takes its key when a `prop_treasureKey_C` touches its sphere (the key
+destroyed, `hasKey` set), opens on action 4 when it has the key and is shut (`opened`, its sound and lid timeline; the
+timeline's end sets `hasGold`), and on action 7 clears `hasGold` and adds 5000 points to the balance with a hint. The bee
+box (`prop_beebox_C`) takes bees from a held `bhive` on `playerUsedOn` (`hasBees`); while it has bees its tick runs
+`pollinate`, which half the time adds one to `honey` and past 100 sets `full`; with an empty jar (`cleanjar`) held and
+`full` set, `playerUsedOn` destroys the jar, puts a jar of honey in the player's inventory, empties `full` and `honey` and
+spawns a wasp swarm. Each ran on the machine that did it: every player's chest and hive stood apart, and a client's gold
+added points to a balance the host overwrites.
+
+## How it works
+
+A client's verb is refused where it enters (the chest's `actionOptionIndex`, the hive's `playerUsedOn`) and asked of the
+host as a prop_act request (`PropActRequest`, family 12 for the chest, 13 for the hive, the op in the first byte of the
+verb word), so nothing of it runs on the copy until the host answers. The key's touch and the hive's rolls are refused on a
+client outright. The host judges the request as every prop_act verb is judged: the sender's world, its life (a dead asker is
+answered `Dead`), the prop by element id and its class, nobody else holding or reserving it, the sender's reach, and then the
+family's own conditions on the prop's state and, for a verb that takes an item, the item in the sender's hand.
+
+The chest's open and gold are run by the host (`Apply::HostRun`): the open with the sender's puppet as the player, the
+gold by clearing it and adding the points to the shared balance, the hint raised inside the asker's requester-feedback
+scope so it shows for the asker alone. The verb waits at the head of the sender's queue until that feedback is ready (up
+to five seconds), and the reservation ends with the run. The hive's bees and honey read and fill the asker's own hand, which
+on the host is a puppet's, so the host cannot run them: they are `Apply::AtCommit`. The host judges, reserves the hive for
+the asker and grants; the asker's copy replays its own `playerUsedOn`, the bees or the jar leaving its hand (the jar of honey
+into its own inventory), and commits whether the item went; the host then re-reads the hive, spends the item through the hand
+lane's record (`coop/player/hand_spend`), changes its hive and tells every client. A second ask on a reserved hive and the
+host player's own use of a reserved hive are refused; a peer that leaves holding a grant spends nothing.
+
+Both props carry a state kind (`coop/props/prop_act_state`): the chest's key, open and gold bits, the hive's bees and full
+bits and its honey. Every change of such a prop (a verb, the key's touch, the host's own play, a roll that moves the honey by
+ten) is sent to every client when it differs from what they were last told (`PropActState`, the family's own bytes), and a client writes
+it through the family's own `write`: a live open runs the chest's own `open()`, a joiner's open chest is written open. The
+fields the state owns of each class's save record are declared owned on every peer (`coop/props/prop_record_claims`), so no
+record writes them. A refusal the host decides reaches the asker as a hint with the line and the game's refusal cue, sent ahead of the reply; the asker's own chat line shows only when that hint did not come.
+
+## Ghezra/Multivoid's families
+
+Ghezra/Multivoid carried about forty more props on a lane of its own (#312-#349), with its own judge and a 250 ms host sweep
+of every swept prop. They come over as prop_act families, each a file of `coop/props/` with an entry in the registry, a byte
+from the registry's next free numbers (23 on) and, where the prop keeps state, a state kind of the next free number (12 on) whose six bytes
+(`coop/props/prop_act_kit`) are the prop's class in its family's list, a flags byte and an int32. No sweep reads them: the
+host's bodies that move a state are watched and tell it, and a joiner takes it in the snapshot. `prop_act_kit` holds what the
+families share: a field or component by name, a family's ask (its op in the first byte of the verb word, its argument after
+it), the reply's count for the drill, and the six-byte state.
+
+- **Stock** (`prop_act_stock`, family 23, state kind 12, HostRun): a scuba mask's tank, a brick stack's bricks, a toilet roll's sheets, a compost
+  bucket's level (eaten on the host alone), a copper wire's uses, a Firetank gas tank's fuel, a disc box's list, a pumpkin
+  pie's and a shrimp bowl's counts, a gamer yogurt, a librarian candle's light, a pizza's lid and slices and a vaccine's `used`.
+- **Kitchen** (`prop_act_kitchen`, family 24, state kind 13, HostRun, a wanted state): a microwave's timer and start, a mini oven's dial and
+  switch, a grill's fire put out and lit; the grill's lid and coals are the Consume family's. Its state is the six bytes and
+  the seconds a running microwave has left (ten bytes), which a joiner takes as they stand and the change test leaves out.
+- **Consume** (`prop_act_consume`, family 25, AtCommit): a client's own use that feeds or hands it something and spends a count:
+  a vaccine's shot, a pizza's bite, a pie's slice, a shrimp, a gamer yogurt, a disc box's take and put, a gas can's fill
+  from a Firetank tank, a grill's lid and coals. The asker's copy replays the use and commits whether the count moved;
+  the host spends it (a can's amount is read off the host's copy of the asker's hand). A commit the host refuses, or an abort,
+  sends the asker's copy the host's state.
+- **UsedOn** (`prop_act_usedon`, family 26, AtCommit): a held item used on a prop that turns it into another. Cookie dough on a
+  baking tray, a dough ball on a bread mold, fries on a meatball, scrap paper on a full compost bucket (its fertilizer at the
+  asker), flour on a water bucket of 30 or more (a dough ball), a scuba tank on a mask with none, a torch in a holder and a
+  camcorder on its tripod. The asker's replay ends its own held item; at the commit the host spends the hold and makes the
+  result, so the result and the old prop's end reach every player. Its op is the kind (1..8); a tank's fuel is the host's read of
+  its copy of the asker's tank.
+- **TorchTake** (`prop_act_torch`, family 28, AtCommit): a client's take of the torch a holder holds, asked naming the mounted
+  torch. A client's copy of a holder never learns the host's torch, so it is found standing at the copy's `hold`; the replay
+  re-keys that copy first, since the game's take spawns the hand's torch from its save data, key and all, and that torch's end
+  in the hand would otherwise end the host's mounted torch by key ahead of the commit. A holder's own begin play mounts a torch;
+  a client's copy is refused its own. A holder spawned in play shows the host's begin-play torch on no client (it is not
+  sent), so only a torch a player put in is taken by a client `[?]`.
+- **HostAction** (`prop_act_hostact`, family 27, HostRun): a client's action 4 on a bandage bag (opened, a bandage made), a scuba
+  mask with a tank (the tank taken off), a toilet roll (a sheet torn off) or a brick stack (a brick taken). The host runs the
+  prop's own action 4 with the asker's body, so what it makes is the host's and reaches every player, and the count moves on
+  the host alone (the stock carries it). A brick stack's brick is spawned at its socket for the asker to pick up: the host
+  cannot put an item in a client's hands. Its op is the kind (1..4).
+
+## Who owns what
+
+| State | Owner |
+|---|---|
+| a chest's `hasKey`, `opened`, `hasGold` and a hive's `hasBees`, `full`, `honey` | the host; the state kind is their only writer on every peer |
+| a hive reserved for a grant | the host, until its holder commits, aborts or leaves |
+| a Ghezra/Multivoid family's state (a flag, a count) | the host; the family's state kind is its writer on every client |
+| the item a grant takes (the bees, the jar) | its holder's hand, spent on the host at the commit |
+
+## Wire messages
+
+| Kind | Direction | Carries |
+|---|---|---|
+| `PropActRequest` | a client to the host | family 12 or 13, the prop's element id, the op in the first byte of the verb word (1 open, 2 gold, 3 bees, 4 honey); a kit family's byte (23 to 28), its op and its argument |
+| `PropActReply`, `PropActCommit` | the host to the asker, the asker to the host | prop_act's own: granted or a reason (one is `Dead`), and the hive's commit |
+| `PropActState` | the host to all, or to one asker | the prop's element id, its family's kind, its own bytes of state (at most 200: the chest's one byte of flags, the hive's flags and honey), and whether it is a joiner's snapshot |
+
+## Late join
+
+At a joiner's world-ready edge the host sends every live chest and hive (`join` set), and the joiner's copies write them
+with no transition played; a state for a copy not bound yet is held, the newest per prop, and written at its bind, and
+dropped at a world change. A prop the host expresses after the world is ready with a state past its class's default is
+told once. A joiner that arrives while a client holds a hive grant receives the state before the commit; the commit's
+change then reaches it live.
+
+## Known limits
+
+- The swarm a honey take spawns is the collecting client's own copy's: no lane carries a wasp swarm yet `[?]`.
+- A hive's `full` is not in its save record; a loaded hive is full again only by its rolls.
+- The chest sets `hasGold` when its lid timeline ends (`op__FinishedFunc`); the chest family watches that end on the host, so
+  the gold reaches every copy as a state and not only by the copy running the same timeline `[?]`.
+- Not yet measured on the rig `[?]`: the chest and hive drill (`coop/dev/prop_act_verb_drill`) is the proof.
+
+## Code map
+
+| What | Where |
+|---|---|
+| the front end: queue, judge, reservations, HostRun and AtCommit applies | `coop/props/prop_act_host`, `prop_act_judge`, `prop_act_families` |
+| the state engine: told states, snapshot, held states, births | `coop/props/prop_act_state` |
+| the chest family | `coop/props/prop_act_chest.cpp` |
+| the hive family | `coop/props/prop_act_hive.cpp` |
+| the arir crate family (its alarm is the host's, its user leg the presser's) | `coop/props/prop_act_crate.cpp` |
+| the drill | `coop/dev/prop_act_verb_drill*.cpp` and its reds |
+| Ghezra/Multivoid's families and what they share | `coop/props/prop_act_kit`, `prop_act_stock`, `prop_act_kitchen`, `prop_act_consume`, `prop_act_usedon`, `prop_act_torch`, `prop_act_hostact` |
+| their drill (each family's arms in `prop_act_port_drill_<family>.cpp`) | `coop/dev/prop_act_port_drill*.cpp` and its reds (`config_registry_rows_dev_prop_act_port.inc`) |

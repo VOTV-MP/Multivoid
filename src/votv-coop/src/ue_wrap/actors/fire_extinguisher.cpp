@@ -4,6 +4,7 @@
 
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
@@ -30,7 +31,6 @@ struct Field {
     bool    tried = false;
 };
 Field g_mountHeld, g_charge, g_spraying, g_thrusting;
-Field g_compActive;  // UActorComponent::bIsActive, the bit a component's IsActive returns; one place for every component class
 
 // The member components by property name: each one's offset is kept per class, for the next instance of that class.
 struct MemberSlot {
@@ -160,9 +160,7 @@ void* Member(void* ext, const wchar_t* name) {
 
 bool ReadThrusterOn(void* ext, bool& out) {
     void* const thruster = Member(ext, P::name::FireExtThrusterProp);
-    if (!thruster || !Resolve(g_compActive, thruster, L"bIsActive", /*isBool=*/true)) return false;
-    out = (reinterpret_cast<const uint8_t*>(thruster)[g_compActive.offset] & g_compActive.mask) != 0;
-    return true;
+    return component_calls::IsActive(thruster, out);
 }
 
 bool CastExtinguishRay(void* ext, const FVector& start, const FVector& end, float radius) {

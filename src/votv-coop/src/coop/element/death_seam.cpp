@@ -4,6 +4,7 @@
 
 #include "coop/element/registry.h"
 #include "ue_wrap/core/fname_utils.h"
+#include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/actor_end_play.h"
@@ -17,20 +18,22 @@ namespace {
 namespace R  = ue_wrap::reflection;
 namespace EP = ue_wrap::actor_end_play;
 
-// One table per element type, indexed by the enum's value; the types fit in eight.
+// One table per element type, indexed by the enum's value; the types fit in eight, Decal the last.
 constexpr int kTypes = 8;
-static_assert(static_cast<int>(ElementType::Building) < kTypes,
+static_assert(static_cast<int>(ElementType::Decal) < kTypes,
               "death_seam indexes its handler tables by the element type's value; a type past eight needs a wider table");
-Handler g_handlers[kTypes][kMaxHandlersPerType] = {};
-int     g_handlerCount[kTypes] = {};
-bool    g_anyElementHandler = false;
+// Unbounded, as the object index keeps its listeners (Source's entity list, entitylist.h:82): a fixed table refuses its
+// next consumer at boot.
+std::vector<Handler> g_handlers[kTypes];
+bool                 g_anyElementHandler = false;
 
 struct ClassSub {
     R::FName     name;
     ClassHandler handler;
 };
-ClassSub g_classSubs[kMaxClassHandlers] = {};
-int      g_classSubCount = 0;
+// Unbounded, as the object index keeps its listeners (Source's entity list, entitylist.h:82): a fixed table refuses its
+// next consumer at boot.
+std::vector<ClassSub> g_classSubs;
 
 int g_holders = 0;
 
@@ -63,7 +66,7 @@ void RecordByClass(void* actor, int32_t index, int32_t serial, bool streamedOut,
     R::FName chain[16];
     int depth = 0;
     for (void* cls = R::ClassOf(actor); cls && depth < 16; cls = R::SuperStructOf(cls)) chain[depth++] = R::NameOf(cls);
-    for (int i = 0; i < g_classSubCount; ++i) {
+    for (size_t i = 0; i < g_classSubs.size(); ++i) {
         for (int d = 0; d < depth; ++d) {
             if (!SameName(chain[d], g_classSubs[i].name)) continue;
             if (g_classQueue.size() >= kQueueCap) {
@@ -81,18 +84,18 @@ void RecordByClass(void* actor, int32_t index, int32_t serial, bool streamedOut,
 void OnEndPlay(void* actor, EP::Reason reason) {
     if (g_holders == 0) return;
     if (reason != EP::Reason::Destroyed && reason != EP::Reason::RemovedFromWorld) return;
-    if (g_classSubCount == 0 && !g_anyElementHandler) return;
+    if (g_classSubs.empty() && !g_anyElementHandler) return;
     const bool streamedOut = reason == EP::Reason::RemovedFromWorld;
     const int32_t index = R::InternalIndexOf(actor);
     const int32_t serial = R::SlotSerial(index);
     const uint32_t gen = ue_wrap::world_identity::Generation();
-    if (g_classSubCount > 0) RecordByClass(actor, index, serial, streamedOut, gen);
+    if (!g_classSubs.empty()) RecordByClass(actor, index, serial, streamedOut, gen);
     if (!g_anyElementHandler) return;
     Registry& reg = Registry::Get();
     const ElementId eid = reg.EidForActor(actor);
     if (eid == kInvalidId) return;
     const Element* e = reg.Get(eid);
-    if (!e || g_handlerCount[TypeIndex(e->GetType())] == 0) return;
+    if (!e || g_handlers[TypeIndex(e->GetType())].empty()) return;
     if (g_queue.size() >= kQueueCap) {
         ++g_droppedInBatch;
         return;
@@ -109,30 +112,24 @@ void ClearQueues() {
 }  // namespace
 
 bool Subscribe(ElementType type, Handler handler) {
+    UE_ASSERT_GAME_THREAD("death_seam::Subscribe");
     if (!handler) return false;
     const int t = TypeIndex(type);
-    for (int i = 0; i < g_handlerCount[t]; ++i)
+    for (size_t i = 0; i < g_handlers[t].size(); ++i)
         if (g_handlers[t][i] == handler) return true;
-    if (g_handlerCount[t] >= kMaxHandlersPerType) {
-        UE_LOGW("death_seam: the handler table of element type %d is full", t);
-        return false;
-    }
-    g_handlers[t][g_handlerCount[t]++] = handler;
+    g_handlers[t].push_back(handler);
     g_anyElementHandler = true;
     return true;
 }
 
 bool SubscribeClass(const wchar_t* className, ClassHandler handler) {
+    UE_ASSERT_GAME_THREAD("death_seam::SubscribeClass");
     if (!className || !handler) return false;
     const R::FName name = ue_wrap::fname_utils::StringToFName(className);
     if (name.ComparisonIndex == 0 && name.Number == 0) return false;  // the engine cannot name it yet
-    for (int i = 0; i < g_classSubCount; ++i)
+    for (size_t i = 0; i < g_classSubs.size(); ++i)
         if (SameName(g_classSubs[i].name, name) && g_classSubs[i].handler == handler) return true;
-    if (g_classSubCount >= kMaxClassHandlers) {
-        UE_LOGW("death_seam: the class handler table is full -- '%ls' is not heard", className);
-        return false;
-    }
-    g_classSubs[g_classSubCount++] = ClassSub{name, handler};
+    g_classSubs.push_back(ClassSub{name, handler});
     return true;
 }
 
@@ -182,7 +179,7 @@ void Drain() {
             continue;
         }
         const int t = TypeIndex(r.death.type);
-        for (int i = 0; i < g_handlerCount[t]; ++i) g_handlers[t][i](r.death);
+        for (size_t i = 0; i < g_handlers[t].size(); ++i) g_handlers[t][i](r.death);
     }
     for (const ClassRec& r : classBatch) {
         if (r.gen != gen) {

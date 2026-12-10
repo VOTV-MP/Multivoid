@@ -435,7 +435,7 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
   harvest of a ripe crop ran on its own copy, so its yield stayed on its screen alone, and a white mushroom was held off the wire, so
   a client never saw one. Kept as written: a client sends its harvest of a ripe crop to the host as a plant edit, which the host
   checks and runs as the plant's own harvest, and the white mushroom crosses as any prop, only the host's turning into a puffball;
-  his harvest drill. On top: the harvest bit moves the build, a harvest of a plant the host no longer holds is refused,
+  his harvest drill. On top: the harvest bit moves the build, a harvest of a plant the host does not hold is refused,
   never read as a planting, and answered with that plant's end, a client clears a white mushroom's timer at its own BeginPlay
   instead of a poll, and the drills decide on events, each with a red.
 - **The mushrooms measured** ([#107](https://github.com/VOTV-MP/Multivoid/pull/107)): his drill reads the mushroom spawner, a
@@ -469,7 +469,7 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
   the beacon and the hot plate flipped their switch on the presser's machine alone. Kept as written: the host sends each
   change with the plate's heat level, and every switch to a joiner. On top: a client's press is refused where it enters and
   asked of the host, judged by the project's intent queue and reach, a refusal answered with the host's state; the lamps'
-  save records no longer write the switch on the host; and a drill presses seven props, refuses a far ask, keeps a forged
+  save records do not write the switch on the host; and a drill presses seven props, refuses a far ask, keeps a forged
   record and rejoins, each with a red.
 - **A laid garden hose on every peer** ([#91](https://github.com/VOTV-MP/Multivoid/pull/91)), brought over from Watchers of the
   Void (ElvardFIC, MIT; see `THIRD-PARTY-NOTICES.md`): a hose laid from a faucet to a sprinkler stood on its layer's copy alone.
@@ -479,3 +479,15 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
   points and ends (reach, the faucet's connector, the step, the sprinkler at the end, a length cap), with a budget and live
   caps, and answers every refusal with its own hose; a joiner is sent the host's hoses and the removals since its save was
   cut; and a drill lays, runs, cuts, forges and rejoins, each with a red.
+- **A metal detector on every peer** ([#292](https://github.com/VOTV-MP/Multivoid/pull/292), its detector half): a detector's check, its beep and its pulse showed on
+  its holder's screen alone. Kept as written: the check crosses as its own message (renumbered to kind 356 and this
+  tree's build), and every player sees and hears every detector. On top: the check is read from the game's own
+  checkRadius after it runs, not a poll; the host bounds a client's found check by its reach and a rate budget and
+  passes the rest on; a remote holder's beep is one kept sound restarted as the game's is; and a drill sends a near
+  and a forged far check, each with a red. The PR's dig, hole and spawner half waits for its own lane.
+- **A monster's or a body's blood, and a poo's splat, on every peer** ([#259](https://github.com/VOTV-MP/Multivoid/pull/259), [#269](https://github.com/VOTV-MP/Multivoid/pull/269)): the world's blood marks and
+  a poo's splat landed on each peer by itself. Kept as written: the host's marks cross on the spill lane, and a client's
+  step on a poo is told to the host. On top: every mark is matched to one decal on a joiner, so the twin marks the game's
+  save collapses come back; the host keeps its marks for a rejoiner when its last client leaves; a decal class a joiner
+  lacks is loaded from the lane's own table; and a drill lays blood, poo and a step and rejoins, each with a red, and
+  measures one cleaned twin on both peers.

@@ -5,11 +5,14 @@
 #include "coop/building/building_join.h"  // the building pieces standing at the cut
 #include "coop/dev/building_join_drill.h"
 #include "coop/dev/building_state_drill.h"
+#include "coop/dev/craft_drill.h"  // [dev] the craft drill's host crafts after the cut, on the rejoin
 #include "coop/dev/pile_orphan_drill.h"  // [dev] the orphan drill's host half, right after the capture
+#include "coop/dev/vending_drill.h"  // [dev] the vending drill's host changes the machine after the cut, on the rejoin
 #include "coop/interactables/download_arm_sync.h"  // the armed state at the capture
 #include "coop/interactables/meadow_db_sync.h"  // the join-seed multiset snapshot at the blob instant
 #include "coop/interactables/signal_sync.h"  // the seed snapshot capture and cancel
 #include "coop/items/hook_retrieve.h"  // the anchored hooks standing at the cut
+#include "coop/object_content/content.h"  // the picture revisions standing at the cut
 #include "coop/save/join_window_baseline.h"  // the capture instant's baselines and their flush
 #include "coop/world/email_sync.h"  // the seed snapshot capture and cancel
 #include "coop/world/ground_hose_sync.h"  // the hoses standing at the cut
@@ -23,6 +26,8 @@ void TakeAtCut(int peerSlot) {
     coop::building_join::CaptureJoinPieces(peerSlot);  // the walls, nails and posters this blob holds, for the join's removes
     coop::dev::building_join_drill::NoteCaptured(peerSlot);  // [dev] the host loses a poster after the cut, on the rejoin (a latched bool read when off)
     coop::dev::building_state_drill::NoteCaptured(peerSlot);  // [dev] the host builds and damages a wall after the cut, on the rejoin (a latched read when off)
+    coop::dev::craft_drill::NoteCaptured(peerSlot);  // [dev] the host crafts a second recipe after the cut, on the rejoin (a latched enum read when off)
+    coop::dev::vending_drill::NoteCaptured(peerSlot);  // [dev] the host changes a vending machine after the cut, on the rejoin (a latched enum read when off)
     // The meadow-DB content-hash multiset; the ready-edge seed diffs it against the
     // then-live store. The stale fallback leaves it invalid, so no seed.
     coop::meadow_db_sync::CaptureJoinSnapshot(peerSlot);
@@ -31,11 +36,13 @@ void TakeAtCut(int peerSlot) {
     coop::email_sync::CaptureJoinSnapshot(peerSlot);
     coop::download_arm_sync::CaptureJoinSnapshot(peerSlot);
     coop::ground_hose_sync::CaptureJoinKeys(peerSlot);  // the garden hoses this blob holds, for the join's gones
+    coop::object_content::CaptureJoinSnapshot(peerSlot);  // the boards' revisions this blob holds, for what the joiner is owed
 }
 
 void NoteStale(int peerSlot) {
     coop::building_join::ClearJoinPieces(peerSlot);  // a stale join is named no piece gone
     coop::ground_hose_sync::ClearJoinKeys(peerSlot);  // nor a hose
+    coop::object_content::NoteStaleJoin(peerSlot);  // its pictures are those of the last disk save, which the stale slot holds
 }
 
 }  // namespace coop::join_capture

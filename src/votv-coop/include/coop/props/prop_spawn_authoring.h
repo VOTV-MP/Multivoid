@@ -31,6 +31,10 @@ void Install(bool isClient);
 // calling frame (ue_wrap::ufunction_hook::CurrentCallerFrame) and this thread's open menu
 // bracket, both of which mean nothing outside one. False when neither verb is on the stack, which
 // is every ambient spawn the world makes for itself. Game thread.
+// A fun gun's own bullet function (prop_funGun_C's fireBulletPrimary or fireBulletSecondary, or a gun of its family that
+// overrides one) is a spawn verb too: the prop it fires (the flare gun's flare, the nerf gun's dart, the prop gun's prop)
+// is a player's birth. A shot actor of the shots lane (the rocket, the sticky bomb, the crossbow's bolt) is not: it
+// stays the shooter's own and watchers see a show copy (coop/shots).
 // `born` is the actor that callback is looking at: while an ATV's unscrew of its battery runs (below), the battery prop it
 // spawns is recorded and still reported as no player's birth. Game thread.
 bool BirthIsPlayerAuthored(void* born);
@@ -46,9 +50,9 @@ void NoteAtvUnscrewBranch(void* unscrewFn, bool batteryBranch);
 // record and the branch cleared. Called from coop/interactables/atv_gate's post callback. Game thread.
 void* TakeAtvUnscrewBattery();
 
-// Session teardown: a battery prop still recorded is destroyed (no destroy sent); report both columns of the caller tally -- the menu's calls, which crossed as
-// intents, and every other caller's, which stayed local -- and zero it. The watch and the resolved
-// UFunctions stay: they name the game's own classes, not this session's world. Game thread.
+// Session teardown: a battery prop still recorded is destroyed (no destroy sent); report both columns of the caller tally --
+// the menu's calls, which crossed as intents, and every other caller's, which stayed local -- and zero it. The watch and the
+// resolved UFunctions stay: they name the game's own classes, not this session's world. Game thread.
 void Reset();
 
 }  // namespace coop::prop_spawn_authoring

@@ -21,6 +21,7 @@ namespace coop::dev::explosion_drill::detail {
 
 namespace ES = coop::explosion_sync;
 namespace ER = coop::explosion_request;
+namespace SH = coop::shots;
 
 namespace {
 
@@ -31,6 +32,7 @@ struct Host {
     bool              began = false, guarded = false, said = false;
     ES::Counters      sync0{};
     ER::Counters      req0{};
+    SH::LaneCounters  shots0{};
     Clock::time_point at{};
 };
 Host g_h;
@@ -45,6 +47,7 @@ bool RequestHostBegin() {
         h.began = true;
         h.sync0 = ES::GetCounters();
         h.req0 = ER::GetCounters();
+        h.shots0 = SH::GetCounters();
         SnapshotPre();  // the projectiles the arm's PASS waits out are the ones born after this
     }
     if (!h.guarded) {
@@ -59,6 +62,7 @@ bool RequestHostTick(Arm arm) {
     const RequestWant& w = RequestWantOf(arm);
     const ES::Counters s = ES::GetCounters();
     const ER::Counters c = ER::GetCounters();
+    const SH::LaneCounters sh = SH::GetCounters();
     if (h.at == Clock::time_point{}) h.at = Clock::now();
     // The client's hand names the rapid launcher: the host says whether it lists that class (nothing is staged for it).
     if (arm == Arm::RequestRocketRapid && !h.said && coop::hand_item::HeldClassIs(1, coop::dev::drill_hand::kRapidCls)) {
@@ -67,7 +71,7 @@ bool RequestHostTick(Arm arm) {
     }
     uint64_t accepted = 0;
     Miss     m;
-    Compare(m, "shotsAccepted", c.shotsAccepted - h.req0.shotsAccepted, w.shots);
+    Compare(m, "shotsJudged", sh.judged - h.shots0.judged, w.shots);
     for (int k = 0; k < 3; ++k) {
         const uint64_t in = c.requestsAccepted[k] - h.req0.requestsAccepted[k];
         accepted += in;
@@ -75,8 +79,9 @@ bool RequestHostTick(Arm arm) {
     }
     const uint64_t captured = s.captured - h.sync0.captured;
     Compare(m, "captured", captured, w.blasts);
-    Compare(m, "expired", c.expired - h.req0.expired, w.expired);
-    Compare(m, "evicted", c.evicted - h.req0.evicted, 0);
+    Compare(m, "ringEvicted", sh.ringEvicted - h.shots0.ringEvicted, 0);
+    Compare(m, "ringExpired", sh.ringExpired - h.shots0.ringExpired, w.expired);
+    Compare(m, "shotsRefused", sh.refused - h.shots0.refused, 0);
     for (int r = 0; r < static_cast<int>(ER::Refusal::Count); ++r)
         Compare(m, ER::RefusalName(static_cast<ER::Refusal>(r)), c.refused[r] - h.req0.refused[r], 0);
     // Equal counters are not the end: the arm's rockets and sticky bombs must be gone too, so a second blast after the
@@ -99,7 +104,7 @@ bool RequestHostTick(Arm arm) {
         return true;
     }
     if (m.name) return false;
-    const uint64_t waited = c.waited - h.req0.waited;
+    const uint64_t waited = (c.waited - h.req0.waited) + (sh.waited - h.shots0.waited);
     if (waited < w.waitedMin) {
         // The hand lane kept up with the client's swaps, so the shot never had to wait: the arm showed nothing.
         Warn("ABANDONED INCONCLUSIVE arm=%s waited=%llu want>=%u (the hand lane kept up)", name, U(waited),

@@ -451,9 +451,9 @@ copies armed, the client's not, and the host's turn leaves puffballs on both.
 A world food takes the first shape (`coop/props/prop_food_sync`). Its tick rolls temperature and spoilage and, at the
 ends of the range, spawns a burnt or frozen copy and destroys itself, so a client's copy is refused its tick at the
 script gate (`coop/props/food_tick_gate`: `prop_food_C.ReceiveTick` and the five subclasses that declare their own, a
-switch on the actor's tick being undone by the food's `init` and the coffee cup's BeginPlay) and takes the host's
-temperature, ripeness and uses, sent when they move, and the two poison fields a bite reads (written only by an MRE's
-`spawn`, on the content it poisons; every FoodState carries them, so a content's birth, a change and a join all deliver them
+switch on the actor's tick being undone by the food's `init` and the coffee cup's BeginPlay; the beer's tick, its spill,
+has the same row, which the wine, declaring no ReceiveTick under the beer, inherits [V]) and takes the host's
+temperature, ripeness and uses, sent when they move, and the two poison fields a bite reads (written only by an MRE's `spawn`, on the content it poisons; every FoodState carries them, so a content's birth, a change and a join all deliver them
 and the SP save record, which holds none, is not their carrier). A client's bite runs on its copy, for its own hunger and effects, and goes to the host as `FoodBite`; the host
 judges it within 400 uu of the sender's body (the door's and the coffee's reach) and takes at most one bite per 200 ms
 from a slot, and its count answers. A bite it refuses changes nothing there and is answered with the food's own
@@ -591,7 +591,7 @@ prop resolves.
 | the robot cleaner | `coop/props/roomba_sync`; `harness/autotest/autotest_roomba.cpp` (`roomba_drill`) |
 | containers | `coop/props/container_contents_sync`, `coop/items/save_record_wire`, `coop/interactables/interactable_sync`; a break, `coop/props/container_break`; nested contents, `ue_wrap/actors/container_inventory` |
 | a world food's condition | `coop/props/prop_food_sync`, `ue_wrap/actors/food` |
-| a world bucket, a concrete bucket and a cement bag | `coop/props/bucket_sync`, `bucket_pin`, `bucket_record_gate`, `bucket_hold_ledger`, `prop_act_bucket*`; `ue_wrap/actors/bucket` |
+| a world bucket, a concrete bucket and a cement bag | `coop/props/bucket_sync`, `bucket_pin`, `bucket_record_gate`, `prop_act_bucket*`, `coop/items/item_contents` (the held bag and bucket counts); `ue_wrap/actors/bucket` |
 | a record that changes in place | `coop/props/prop_record_refresh` (the drive box, the reel case), `coop/props/prop_can_state` (the canned food) |
 | notebook sync | `coop/interactables/notebook_sync`, `coop/props/prop_save_data`, `ue_wrap/actors/notebook` |
 | the pocket blip | `coop/items/inventory_pickup_sync` |

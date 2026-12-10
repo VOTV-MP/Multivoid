@@ -151,7 +151,9 @@ void Apply(const coop::net::CrematorHitPayload& p) {
 
 bool Deliver(coop::net::Session& session, uint8_t slot, const std::wstring& key, uint8_t verb, float igniteSeconds) {
     if (slot == 0 || slot >= coop::net::kMaxPeers) return Refused(RefusedWhy::BadSlot, slot);
-    if (key.empty() || key.size() > sizeof(coop::net::WireKey::data)) return Refused(RefusedWhy::BadKey, slot);
+    // A cremator's hit names its machine by its key; a fire's ignite has none (its apply never reads one for an ignite).
+    const bool keyless = key.empty() && verb == coop::net::kCrematorHitVerbIgnite;
+    if ((key.empty() && !keyless) || key.size() > sizeof(coop::net::WireKey::data)) return Refused(RefusedWhy::BadKey, slot);
     coop::net::CrematorHitPayload p{};
     coop::net::WireKeyFromString(key, p.key);
     p.verb = verb;

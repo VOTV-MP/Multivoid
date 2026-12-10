@@ -122,8 +122,7 @@ void Install(coop::net::Session& session) {
     g_session = &session;
     if (g_installAsked) return;
     g_installAsked = true;
-    const bool subscribed = coop::walker_state_client::SubscribeHunt(&OnHunt);
-    if (!subscribed) UE_LOGE("walker_gaze: the walker state table's subscriber list is full -- this player's gaze is not sent");
+    coop::walker_state_client::SubscribeHunt(&OnHunt);
 }
 
 void Tick() {

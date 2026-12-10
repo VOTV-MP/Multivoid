@@ -170,6 +170,35 @@ void WriteFNameField(void* dst, const std::wstring& leaf) {
     std::memcpy(dst, &n, sizeof(n));
 }
 
+std::wstring ReadRecordKeyAt(const void* base) { return ReadFNameAt(base, kSave_key); }
+
+namespace {
+
+// The element at group[outer][first] of the value group at `groupOff`, whose elements are `size` bytes; null when it is not there.
+uint8_t* GroupElement(void* base, int32_t groupOff, size_t outer, size_t first, size_t size) {
+    const Arr groups = ReadArr(base, groupOff);
+    if (outer >= static_cast<size_t>(groups.num)) return nullptr;
+    const Arr inner = ReadArr(groups.data + outer * kMxStride, 0);
+    if (first >= static_cast<size_t>(inner.num)) return nullptr;
+    return const_cast<uint8_t*>(inner.data) + first * size;
+}
+
+}  // namespace
+
+bool WriteFloatAt(void* base, size_t outer, size_t first, float value) {
+    uint8_t* const at = GroupElement(base, kSave_floats, outer, first, sizeof(float));
+    if (!at) return false;
+    std::memcpy(at, &value, sizeof(value));
+    return true;
+}
+
+bool WriteIntAt(void* base, size_t outer, size_t first, int32_t value) {
+    uint8_t* const at = GroupElement(base, kSave_ints, outer, first, sizeof(int32_t));
+    if (!at) return false;
+    std::memcpy(at, &value, sizeof(value));
+    return true;
+}
+
 void ReadSaveRecord(const void* base, SaveRecord& rec, bool withImage) {
     rec.className = ReadClassNameAt(base, kSave_class);
     rec.xform     = ReadXformAt(base, kSave_transform);

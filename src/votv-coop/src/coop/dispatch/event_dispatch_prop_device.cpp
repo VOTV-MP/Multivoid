@@ -1,21 +1,21 @@
 // coop/dispatch/event_dispatch_prop_device.cpp -- the devices a player runs, each a host state to all and a client's ask
 // to the host: the fire extinguisher (FireExtState, FireExtIntent), the GPU mining rig (MinerState, MinerIntent), the robot
 // cleaner (RoombaState, RoombaIntent), the portable generator (GeneratorState, GeneratorIntent), the woodchipper
-// (WoodchipperState, WoodchipperIntent), a light or the hot plate switch (PropSwitchState, PropSwitchIntent), a butter
-// churn (ButterChurnState, ButterChurnAsk) and a placed radio or TV (MediaDeviceState, one kind both ways). Each case
+// (WoodchipperState, WoodchipperIntent), a state family's prop (PropActState: the chest, the bee box, the switches, the butter churn), a placed radio or TV (MediaDeviceState, one kind both ways) and a player's metal
+// detector check (DetectorPulse, one kind both ways: a client's to the host, the host's to the others). Each case
 // validates at the trust boundary and hands off to its module. The switch below is the family's membership declaration; nothing re-lists it.
 // Family contract per coop/dispatch/event_dispatch.h: returns true iff msg.kind is in this family.
 
 #include "event_dispatch.h"  // co-located private header (src tree, not include/)
 
 #include "coop/element/element.h"  // kInvalidId: an element id the wire never carries
-#include "coop/props/prop_switch_sync.h"  // a light's or the hot plate's switch, the host's
-#include "coop/props/butter_churn_sync.h"  // a butter churn's milk, speed and butter, the host's
+#include "coop/props/prop_act_state.h"  // a state family's prop (a chest, a hive), the host's
 #include "coop/props/roomba_sync.h"  // a robot cleaner's switch, the host's
 #include "coop/interactables/generator_sync.h"  // a portable generator's fuel and switch, the host's
 #include "coop/interactables/woodchipper_sync.h"
 #include "coop/props/miner_bounds.h"  // what a mining rig can hold
 #include "coop/props/miner_sync.h"   // a GPU mining rig's counts and points, the host's
+#include "coop/props/detector_sync.h"  // a player's metal detector check, shown to the others
 #include "coop/props/fireext_sync.h"  // an extinguisher's thrust and a player's spray
 #include "coop/world/media_device_sync.h"  // a placed radio's or TV's track and play state
 
@@ -77,6 +77,33 @@ void DropFireExt(const net::Session::ReliableMessage& msg) {
                 static_cast<unsigned long long>(n));
 }
 
+// A detector check's fields, checked before the lane sees them. An empty check is flags 0 with every field 0; a found one has
+// flags kDetectorFound, a hit within the world's bounds, a normal whose axes are -127..127 and whose length is a unit's
+// (the sender rounds each axis to 1/127), and a strength byte. `slot` is not read here: the host takes the sender's own, a
+// client's lane bounds-checks the one the host wrote.
+bool DetectorWellFormed(const net::DetectorPulsePayload& p) {
+    if (p.flags & ~net::kDetectorFound) return false;
+    if (!(p.flags & net::kDetectorFound))
+        return p.x == 0.f && p.y == 0.f && p.z == 0.f && p.nx == 0 && p.ny == 0 && p.nz == 0 && p.powr == 0;
+    if (!(std::fabs(p.x) <= net::kMaxCoord && std::fabs(p.y) <= net::kMaxCoord && std::fabs(p.z) <= net::kMaxCoord)) return false;
+    if (p.nx < -127 || p.ny < -127 || p.nz < -127) return false;
+    // A unit normal is 127 long in these units; the sender's rounding of each axis moves that by under one, so 2 % either way.
+    constexpr float kLoLen = 127.f * 0.98f, kHiLen = 127.f * 1.02f;
+    const float len2 = static_cast<float>(p.nx * p.nx + p.ny * p.ny + p.nz * p.nz);
+    return len2 >= kLoLen * kLoLen && len2 <= kHiLen * kHiLen;
+}
+
+// Every detector check the dispatcher drops (the wrong length or malformed) is counted on one counter, logged at the first
+// and each power of two.
+void DropDetector(const net::Session::ReliableMessage& msg) {
+    static uint64_t s_dropped = 0;
+    const uint64_t n = ++s_dropped;
+    if ((n & (n - 1)) == 0)
+        UE_LOGW("event_feed: a detector check dropped (of %zu bytes or malformed), from slot %d: %llu so far",
+                static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot,
+                static_cast<unsigned long long>(n));
+}
+
 }  // namespace
 
 bool HandlePropDeviceEvent(net::Session& session,
@@ -118,62 +145,29 @@ bool HandlePropDeviceEvent(net::Session& session,
         else ::coop::miner_sync::OnState(p);
         break;
     }
-    case net::ReliableKind::PropSwitchState:
-    case net::ReliableKind::PropSwitchIntent: {
-        // PropSwitchState HOST->ALL, PropSwitchIntent CLIENT->HOST (coop/props/prop_switch_sync). Exact length.
-        const bool intent = msg.kind == net::ReliableKind::PropSwitchIntent;
-        net::PropSwitchPayload p{};
-        if (intent != (session.role() == net::Role::Host) || msg.payloadLen != sizeof(p)) {
-            UE_LOGW("event_feed: a light switch message the wrong way or of %zu bytes from slot %d -- dropping",
+    case net::ReliableKind::PropActState: {
+        // HOST->ALL (coop/props/prop_act_state). The wire carries the 8-byte head and `len` bytes after it, so the length is
+        // the head's plus `len` (the ShotReport precedent) and `len` is within the cap, and a zero pad; a kind no family
+        // owns, or bytes its family refuses, is dropped by the engine.
+        constexpr size_t kHead = offsetof(net::PropActStatePayload, bytes);
+        net::PropActStatePayload p{};
+        if (session.role() == net::Role::Host || msg.payloadLen < kHead) {
+            UE_LOGW("event_feed: a prop state the wrong way or of %zu bytes from slot %d -- dropping",
                     static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
             break;
         }
-        std::memcpy(&p, msg.payload, sizeof(p));
-        if (p.on > 1 || p.head > 1 || p.level > 4 || p.pad != 0 || p.eid == 0) {
-            UE_LOGW("event_feed: a light switch message malformed -- dropping");
+        std::memcpy(&p, msg.payload, kHead);
+        if (p.len > net::kPropActStateMaxBytes || msg.payloadLen != kHead + p.len) {
+            UE_LOGW("event_feed: a prop state of %zu bytes does not match its length byte %u from slot %d -- dropping",
+                    static_cast<size_t>(msg.payloadLen), static_cast<unsigned>(p.len), msg.senderPeerSlot);
             break;
         }
-        if (intent) ::coop::prop_switch_sync::OnIntent(msg.senderPeerSlot, p);
-        else ::coop::prop_switch_sync::OnState(p);
-        break;
-    }
-    case net::ReliableKind::ButterChurnState: {
-        // HOST->ALL (coop/props/butter_churn_sync). Exact length.
-        net::ButterChurnStatePayload p{};
-        if (session.role() == net::Role::Host || msg.payloadLen != sizeof(p)) {
-            UE_LOGW("event_feed: a butter churn state the wrong way or of %zu bytes from slot %d -- dropping",
-                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
+        std::memcpy(p.bytes, msg.payload + kHead, p.len);
+        if (p.eid == 0 || p.eid == ::coop::element::kInvalidId || p.join > 1 || p.pad != 0) {
+            UE_LOGW("event_feed: a prop state malformed -- dropping");
             break;
         }
-        std::memcpy(&p, msg.payload, sizeof(p));
-        // Milk is a percent; the host sends a churn at rest as speed 0 (its residue under 0 is clamped at the send).
-        // Milk is a percent. `speed` gains 4 a press and decays, so an honest value is a few tens at the most: 1000 is
-        // far past anything played, and a state beyond it is a forged one.
-        constexpr float kMaxChurnSpeed = 1000.f;
-        if (p.eid == 0 || p.eid == ::coop::element::kInvalidId || p.hasButter > 1 || p.granted > 2 || p.pad[0] != 0 ||
-            p.pad[1] != 0 || !std::isfinite(p.speed) || !std::isfinite(p.milk) || p.milk < 0.f || p.milk > 100.f ||
-            p.speed < 0.f || p.speed > kMaxChurnSpeed) {
-            UE_LOGW("event_feed: a butter churn state malformed -- dropping");
-            break;
-        }
-        ::coop::butter_churn_sync::OnState(p);
-        break;
-    }
-    case net::ReliableKind::ButterChurnAsk: {
-        // CLIENT->HOST (coop/props/butter_churn_sync). Exact length.
-        net::ButterChurnAskPayload p{};
-        if (session.role() != net::Role::Host || msg.payloadLen != sizeof(p)) {
-            UE_LOGW("event_feed: a butter churn ask the wrong way or of %zu bytes from slot %d -- dropping",
-                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
-            break;
-        }
-        std::memcpy(&p, msg.payload, sizeof(p));
-        if (p.eid == 0 || p.eid == ::coop::element::kInvalidId || p.pad[0] != 0 || p.pad[1] != 0 || p.pad[2] != 0) {
-            // (an op the lane does not know is its own refusal, answered)
-            UE_LOGW("event_feed: a butter churn ask malformed -- dropping");
-            break;
-        }
-        ::coop::butter_churn_sync::OnAsk(msg.senderPeerSlot, p);
+        ::coop::prop_act_state::OnState(p);
         break;
     }
     case net::ReliableKind::RoombaState:
@@ -257,6 +251,21 @@ bool HandlePropDeviceEvent(net::Session& session,
             break;
         }
         ::coop::media_device_sync::OnState(msg.senderPeerSlot, p);
+        break;
+    }
+    case net::ReliableKind::DetectorPulse: {
+        // CLIENT->HOST its detector's check; HOST->ALL one it passed on (coop/props/detector_sync).
+        if (msg.payloadLen != sizeof(net::DetectorPulsePayload)) {
+            DropDetector(msg);
+            break;
+        }
+        net::DetectorPulsePayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        if (!DetectorWellFormed(p)) {
+            DropDetector(msg);
+            break;
+        }
+        ::coop::detector_sync::OnPulse(msg.senderPeerSlot, p);
         break;
     }
     default:

@@ -1,0 +1,149 @@
+// coop/shots/shot_rows.h -- the guns of the shot mechanism, one constexpr row each, and the one owner of the classes
+// their shots are made of. A row says how a gun fires (a trace in the gun, or a shot actor the gun spawns), how fast it
+// may fire, how far its origin and its hits may lie from the shooter, and what its blast is. Every number is the game
+// Blueprint's own default, read from the gun's class, never a claimed field. Engine reads only through the class
+// predicates (IsShotActorClass, HasShowCopy). Game thread.
+
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <cwchar>
+
+namespace coop::shots {
+
+// hitscan: the gun's own trace is the shot. spawn: a shot actor the gun spawns, whose hits are its own. launcher: a shot
+// actor whose damage is its blast, which the explosion request lane carries.
+enum class Kind : uint8_t { Hitscan, Spawn, Launcher };
+
+// How the host bounds a blast's place by the shot: none (no blast), flight (the rocket's speed times its flight time),
+// fixed (a sticky bomb rides what it struck, so only the world bounds it).
+enum class BlastModel : uint8_t { None, Flight, Fixed };
+
+// entryLifeMs of a row whose judged shot lives until its blast.
+inline constexpr uint32_t kUntilBlast = UINT32_MAX;
+
+struct Row {
+    uint8_t        id;           // the wire value, fixed by hand
+    const wchar_t* heldClass;    // the base class, matched as a class or any class below it (the rapid rpg is an rpg)
+    bool           seat;         // the shooter sits in it instead of holding it: the witch car
+    Kind           kind;
+    bool           fungunRule;   // the gamemode's gun gate applies (a car is no gun)
+    float          bulletReload; // seconds between shots, the class default
+    uint8_t        burst;        // shots a bucket holds, at most the magazine and 30
+    float          reachCm;      // how far the origin may lie from the shooter (from the car for a seat row)
+    float          rangeCm;      // hitscan: the trace length; spawn: the shot's whole flight
+    float          coneDeg;      // hitscan: the spread over the trace length, plus 5 degrees of slack
+    uint8_t        hitsPerShot;  // the most hits one shot may count in all; 0 for a launcher, whose damage is the blast
+    float          damageCap;    // the most damage per counted hit; above it is clamped
+    float          speedCmS;     // spawn and launcher: the firing Blueprint's speed, never the shot class's own
+    uint32_t       entryLifeMs;  // how long a judged shot may be named by a hit or a blast
+    uint32_t       maxLifeMs;    // how long a show copy lives
+    uint32_t       maxFlightMs;  // spawn: how long the shot actor flies and may still hit; 0 where no flight is judged
+    const wchar_t* shotClass;    // the exact class the gun's body spawns, or null
+    const wchar_t* shotClassAlt; // the same gun's second class (the crossbow's zeus bolt), or null
+    uint8_t        blastSrc;     // the explosion request's srcClass: 1 rocket, 2 sticky bomb, 0 none
+    BlastModel     blastModel;
+
+    // A bucket of `burst` shots refills 1.5 shots a reload: a gun fires 1 / reload shots a second, and the bucket
+    // grants 1.5 times that, so a steady shooter never starves and an autoclicker still meets the class's pace.
+    constexpr float RefillPerS() const { return 1.5f / bulletReload; }
+};
+
+// Reload and burst are the class defaults: the pistol 0.05 s and a 16 round magazine, the shotgun 0.5 s and 2, the
+// minigun 0.0333 s and 400 rounds capped at 30. The plain rpg reloads in 1 s and the rapid one in 0.5 s: one row covers
+// both through the class-or-below match, so it takes the faster. The crossbow, the sticky launcher and the witch car
+// carry a press floor where their Blueprint has no refire field of its own (the crossbow 1 s, the car 0.5 s).
+//
+// A cone is the gun's own spread over its 10000 cm trace, as an angle, plus 5 degrees: the pistol's 250 and the
+// minigun's 1000 are atan(250 / 10000) = 1.4 and 5.7 degrees, the shotgun's 2000 is 11.3, so 2, 6 and 12.
+//
+// The crossbow's range is its bolt's speed times its 4 s of life, 15000 * 4 = 60000 cm, and its flight is those 4 s; the
+// show copy lives as long (maxLifeMs), a separate number since a copy's life and a hit's window are two rules. The bolt's
+// damage is
+// |velocity| / 10000 * 50 * lerp(1, 5, temp), whose most is 375 at the top speed and the full charge.
+inline constexpr Row kRows[] = {
+    {.id = 1, .heldClass = L"prop_funGun_pistol_C", .seat = false, .kind = Kind::Hitscan, .fungunRule = true,
+     .bulletReload = 0.05f, .burst = 16, .reachCm = 400.f, .rangeCm = 10000.f, .coneDeg = 2.f,
+     .hitsPerShot = 1, .damageCap = 15.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0,
+     .maxFlightMs = 0,
+     .shotClass = nullptr, .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None},
+    // MTA CClientPlayer.cpp:285-289: a receiver takes at most 7 damage events of a shotgun packet. Ours is the 24 pellets the
+    // gun's own Blueprint counts, since the host applies the damage the shooter's body counted and no receiver re-fires.
+    {.id = 2, .heldClass = L"prop_funGun_shotgun_C", .seat = false, .kind = Kind::Hitscan, .fungunRule = true,
+     .bulletReload = 0.5f, .burst = 2, .reachCm = 400.f, .rangeCm = 10000.f, .coneDeg = 12.f,
+     .hitsPerShot = 24, .damageCap = 7.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0,
+     .maxFlightMs = 0,
+     .shotClass = nullptr, .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None},
+    {.id = 3, .heldClass = L"prop_funGun_minigun_C", .seat = false, .kind = Kind::Hitscan, .fungunRule = true,
+     .bulletReload = 0.0333f, .burst = 30, .reachCm = 400.f, .rangeCm = 10000.f, .coneDeg = 6.f,
+     .hitsPerShot = 1, .damageCap = 10.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0,
+     .maxFlightMs = 0,
+     .shotClass = nullptr, .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None},
+    {.id = 4, .heldClass = L"prop_funGun_crossbow_C", .seat = false, .kind = Kind::Spawn, .fungunRule = true,
+     .bulletReload = 1.0f, .burst = 4, .reachCm = 400.f, .rangeCm = 60000.f, .coneDeg = 0.f,
+     .hitsPerShot = 1, .damageCap = 375.f, .speedCmS = 15000.f, .entryLifeMs = 4000, .maxLifeMs = 4000,
+     .maxFlightMs = 4000,
+     .shotClass = L"crossbowBolt_C", .shotClassAlt = L"crossbowBolt_zeus_C", .blastSrc = 0,
+     .blastModel = BlastModel::None},
+    {.id = 5, .heldClass = L"prop_funGun_rpg_C", .seat = false, .kind = Kind::Launcher, .fungunRule = true,
+     .bulletReload = 0.5f, .burst = 16, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
+     .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 5000.f, .entryLifeMs = 32000, .maxLifeMs = 32000,
+     .maxFlightMs = 0,
+     .shotClass = L"prop_rocket_C", .shotClassAlt = nullptr, .blastSrc = 1, .blastModel = BlastModel::Flight},
+    {.id = 6, .heldClass = L"prop_funGun_stickyLauncher_C", .seat = false, .kind = Kind::Launcher, .fungunRule = true,
+     .bulletReload = 0.5f, .burst = 12, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
+     .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 2500.f, .entryLifeMs = kUntilBlast, .maxLifeMs = 0,
+     .maxFlightMs = 0,
+     .shotClass = L"prop_stickybomb_C", .shotClassAlt = nullptr, .blastSrc = 2, .blastModel = BlastModel::Fixed},
+    {.id = 7, .heldClass = L"car1_witch_C", .seat = true, .kind = Kind::Launcher, .fungunRule = false,
+     .bulletReload = 0.5f, .burst = 4, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
+     .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 10000.f, .entryLifeMs = 32000, .maxLifeMs = 32000,
+     .maxFlightMs = 0,
+     .shotClass = L"prop_rocket_C", .shotClassAlt = nullptr, .blastSrc = 1, .blastModel = BlastModel::Flight},
+};
+inline constexpr size_t kRowCount = sizeof(kRows) / sizeof(kRows[0]);
+
+// The row whose wire id is `id`, or null.
+inline const Row* FindRow(uint8_t id) {
+    for (const Row& row : kRows)
+        if (row.id == id) return &row;
+    return nullptr;
+}
+
+// The row's place in kRows, for a table kept per row.
+inline size_t RowIndex(const Row& row) { return static_cast<size_t>(&row - kRows); }
+
+// The three predicates below are a pointer compare against the class each row's name resolved to, once per index listing
+// (shot_classes.cpp), as ue_wrap/world/explosion's ClassIdOf compares its resolved classes. None renders a name.
+//
+// Whether `cls` is the exact class a shot of `row` is made of, never a class-or-below test: prop_moabRocket_C derives
+// from prop_rocket_C and belongs to the radar lane.
+bool ShotClassMatches(const Row& row, void* cls);
+
+// Whether `cls` is the exact class of the row's second shot class (the crossbow's zeus bolt).
+bool ShotClassIsAlt(const Row& row, void* cls);
+
+// Whether `cls` is the exact class of any row's shot actor: the rocket, the sticky bomb, the bolt and the zeus bolt. Every
+// Blueprint deferred spawn of a session asks it, so it costs a few pointer compares; a class that is not a shot's is the
+// common answer.
+bool IsShotActorClass(void* cls);
+
+// The classes a watcher shows a shot with: the rocket, the bolt and the zeus bolt. The sticky bomb has none in W0, as on
+// main: it is invisible to a watcher in flight and once planted. Exact names, never a class-or-below test, since
+// prop_moabRocket_C derives from prop_rocket_C and belongs to the radar lane.
+inline constexpr const wchar_t* kShowCopyClasses[] = {L"prop_rocket_C", L"crossbowBolt_C", L"crossbowBolt_zeus_C"};
+
+// Whether `cls` is the exact class of a shot that a watcher shows by a copy of it. The host's own real rocket is one: it
+// reaches a client by its cue, never as a world prop (coop/props/host_spawn_watcher).
+bool HasShowCopy(void* cls);
+
+// Whether a shot of `row` is shown by a copy of its actor: the rocket rows and the crossbow, not the sticky launcher.
+inline bool RowHasShowCopy(const Row& row) {
+    if (!row.shotClass) return false;
+    for (const wchar_t* shown : kShowCopyClasses)
+        if (std::wcscmp(row.shotClass, shown) == 0) return true;
+    return false;
+}
+
+}  // namespace coop::shots

@@ -31,7 +31,7 @@ enum class Lane : int {
     Count = 3,
 };
 
-// The FIFO exceptions: the save stream is taken by a bulk sink on receipt, before the inbox (nothing waits on
+// The FIFO exceptions: the bulk transfer is taken by its receiver on receipt, before the inbox (nothing waits on
 // its order), and the admission kinds are sent raw on lane 0 (SendRawReliableToConn), outside the send backlog.
 //
 // A divergence from MTA, which sends explosions, damage and element RPCs at HIGH priority on its DEFAULT
@@ -50,6 +50,17 @@ inline bool IsAdmissionKind(ReliableKind k) {
     return k == ReliableKind::AuthHello || k == ReliableKind::AuthChallenge ||
            k == ReliableKind::AuthProof;
 }
+
+// The bulk transfer's three kinds: the receive path hands each to the bulk receiver on the net thread, before the
+// inbox, since a chunk is far larger than an inbox slot and the table's one mutex orders all three.
+inline bool IsBulkKind(ReliableKind k) {
+    return k == ReliableKind::BulkBegin || k == ReliableKind::BulkChunk || k == ReliableKind::BulkEnd;
+}
+
+// The kinds a pump paces straight into the transport (TrySendReliableToSlot), never through the backlog: a Begin or End
+// that waited in the backlog would be overtaken by the chunks that bypass it on the same lane. The bulk transfer's pump;
+// a stray caller of the backlog paths is routed to the paced one.
+inline bool IsPacedStreamKind(ReliableKind k) { return IsBulkKind(k); }
 
 // The reliable kinds exempt from the send buffer's headroom reserve. That reserve exists to keep
 // the unreliable pose and voice datagrams flowing while a bulk stream holds the buffer, and the
@@ -87,16 +98,17 @@ inline Lane LaneForKind(ReliableKind k) {
     // what the host is doing now.
     case ReliableKind::JoinPhaseNote:  return Lane::High;
     case ReliableKind::RestoreVitals:  return Lane::High;
-    // The save stream and the drill filler: the transfers that can exceed the blob ceiling. The filler's lane is
+    // The bulk transfer and the drill filler: the transfers that can exceed the blob ceiling. The filler's lane is
     // the drill knob's (LoadFillerOnDefault above), so a red arm can stand it on Default.
-    // The lane is built, MTA's latent shape is not: the save stream is paced by save_transfer's pump, and only
-    // the dev filler rides it beside. The first Transfer kind to take that shape owes five properties the lane
-    // does not enforce: dispatch on completion, dropped if its element is gone or not yet added
-    // (CLatentReceiver.cpp:160-186); an owner token cancelled when the peer leaves or the owner is destroyed
-    // (CLatentTransferManager.cpp:85-115,188-210); one transfer in flight per peer (CLatentReceiver.cpp:121-123);
-    // a size bound (:121-126); and its own rate cap (CLatentSendQueue.cpp:62-70).
-    case ReliableKind::SaveTransferBegin: return Lane::Transfer;
-    case ReliableKind::SaveTransferChunk: return Lane::Transfer;
+    // MTA's latent shape is the bulk transfer's (coop/net/bulk): it applies a stream on completion
+    // (CLatentReceiver.cpp:160-186), ends the streams of a peer that leaves (CLatentTransferManager.cpp:85-100,
+    // RemoveRemote), bounds a stream's size (CLatentReceiver.cpp:128-129) and paces the chunks through its pump
+    // (CLatentSendQueue.cpp:62-83). It keeps ONE stream in flight per peer (CLatentReceiver.cpp:126-127); ours is one per
+    // (connection, type), so a picture is not held behind the world save on the same link, and each type has its own
+    // budget. The dev filler rides beside.
+    case ReliableKind::BulkBegin:         return Lane::Transfer;
+    case ReliableKind::BulkChunk:         return Lane::Transfer;
+    case ReliableKind::BulkEnd:           return Lane::Transfer;
     case ReliableKind::DevLoadFiller:     return Lane::Transfer;
     // These four rode High and now name an element, so they ride Default behind its spawn: a player
     // (ItemActivate, TeleportClient), a creature's Npc eid (PlayerHit) and an ignoreId (ExplosionSpawn).
@@ -197,8 +209,10 @@ inline bool IsPreWorldSendableKind(ReliableKind k) {
     // The nick colour: the same family, a per-slot atomic store.
     case ReliableKind::NickColorChange:
     case ReliableKind::SaveTransferRequest:
-    case ReliableKind::SaveTransferBegin:
-    case ReliableKind::SaveTransferChunk:
+    // The bulk transfer's three kinds: its receiver judges each type's own pre-world rule at the Begin.
+    case ReliableKind::BulkBegin:
+    case ReliableKind::BulkChunk:
+    case ReliableKind::BulkEnd:
     // The per-player inventory blob is pre-world by design: the joiner must hold it before the save
     // object is ready, the one window to substitute the inventory. The receiver only deserialises
     // and stores it.

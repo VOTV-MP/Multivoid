@@ -6,6 +6,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"   // the seams drill's red arm
 #include "coop/items/inventory_wire.h"
+#include "coop/items/item_contents.h"
 #include "coop/items/player_profile.h"
 #include "coop/player/player_profile_store.h"
 #include "coop/player/players_registry.h"
@@ -59,7 +60,9 @@ uint32_t g_profilesReceived  = 0;
 uint32_t g_worldSavesWritten = 0;
 
 // The consumers of the received profiles (SubscribeProfileArrived); added once at install, game thread.
-ProfileArrivedFn g_arrivedSubs[kMaxProfileSubscribers];
+// Unbounded, as the object index keeps its listeners (Source's entity list, entitylist.h:82): a fixed table refuses its
+// next consumer at boot.
+std::vector<ProfileArrivedFn> g_arrivedSubs;
 
 constexpr auto kClientPoll  = std::chrono::seconds(1);
 // The vitals drain every second and the player walks, so they would re-send the whole profile
@@ -502,18 +505,17 @@ void OnReliable(const coop::net::BlobChunkPayload& p, uint8_t senderPeerSlot) {
     // Held in memory, by GUID; the disk copy is cut with the host's world save (the store's header
     // says why no other moment will do).
     // The store takes the bytes by value: moved in, unless a subscriber is registered, whose announce below reads them after
-    // the Put (a copy of about 2 KB, once per received profile, only while a drill listens).
+    // the Put (a copy of about 2 KB, once per received profile, whenever a subscriber is registered).
     const std::string nickJson =
         coop::player_profile_store::NickForJson(coop::player_handshake::NicknameForSlot(senderPeerSlot));
     const coop::player_profile_store::PutOutcome outcome =
-        g_arrivedSubs[0] ? coop::player_profile_store::Put(guid, std::vector<uint8_t>(blob), nickJson)
+        !g_arrivedSubs.empty() ? coop::player_profile_store::Put(guid, std::vector<uint8_t>(blob), nickJson)
                          : coop::player_profile_store::Put(guid, std::move(blob), nickJson);
     ++g_profilesReceived;
     // The seams drill's red arm (never set): the arrival is not announced.
     static const bool redSkips = coop::config::ResolveEnum(coop::config_registry::rows::seams_red) == "profile";
     if (redSkips) return;
-    for (const ProfileArrivedFn fn : g_arrivedSubs)
-        if (fn) fn(senderPeerSlot, guid, outcome, blob);
+    for (size_t i = 0; i < g_arrivedSubs.size(); ++i) g_arrivedSubs[i](senderPeerSlot, guid, outcome, blob);
 }
 
 uint32_t ProfilesReceived() { return g_profilesReceived; }
@@ -521,12 +523,10 @@ uint32_t ProfilesReceived() { return g_profilesReceived; }
 bool SubscribeProfileArrived(ProfileArrivedFn fn) {
     UE_ASSERT_GAME_THREAD("player_inventory::SubscribeProfileArrived");
     if (!fn) return false;
-    for (ProfileArrivedFn& s : g_arrivedSubs) {
-        if (s == fn) return true;
-        if (!s) { s = fn; return true; }
-    }
-    UE_LOGW("player_inventory: the profile-arrived table is full (%zu) -- the subscriber is refused", kMaxProfileSubscribers);
-    return false;
+    for (size_t i = 0; i < g_arrivedSubs.size(); ++i)
+        if (g_arrivedSubs[i] == fn) return true;
+    g_arrivedSubs.push_back(fn);
+    return true;
 }
 
 uint32_t WorldSavesWritten() { return g_worldSavesWritten; }
@@ -634,6 +634,9 @@ bool SendInventoryToSlot(int peerSlot) {
         UE_LOGI("player_inventory: slot %d guid=%s -- first join, %s (inventory=%zu equip-slots=%zu)",
                 peerSlot, guid.c_str(), kit ? "seeding the starter kit" : "starter kit unavailable, EMPTY",
                 first.items.inventory.size(), first.items.equipment.size());
+    } else {
+        // The bytes the joiner is handed are the host's own (the store's, amended): what they count is the host's to start from.
+        coop::item_contents::SeedFromStoredProfile(static_cast<uint8_t>(peerSlot), guid, blob);
     }
     if (coop::blob_chunks::SendBlobToSlot(s, peerSlot, coop::net::ReliableKind::PlayerInventoryBlob,
                                           ++g_hostSendSeq[peerSlot], blob)) {

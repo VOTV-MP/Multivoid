@@ -64,7 +64,7 @@ std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRe
     std::wstring cls;
     if (!HandHolds(session, slot, L"prop_sponge_C", cls)) return Tally::FitFamilyHand;
     if (!(p.height > kDipMinHeight) || (p.soap > 0) != (branch == 1)) return Tally::FitFamilyRule;
-    if (!BudgetOf(N::PropActFamily::BucketDip, slot).Take(kDipBudget, N::NowMs())) return Tally::FitFamilyBudget;
+    if (!coop::prop_act_judge::TakeBudget(static_cast<uint8_t>(N::PropActFamily::BucketDip), slot)) return Tally::FitFamilyBudget;
     g_judged[slot] = Judged{true, req.family, branch, cls};
     return std::nullopt;
 }
@@ -99,7 +99,7 @@ std::optional<Tally> ApplyDip(uint8_t slot, void* bucket) {
 const PF::WatchDef kDipWatch[] = {{kRowDipped, kTagDipped, &PreDipped, "dip", kDead}};
 const PF::Family kDip = {
     static_cast<uint8_t>(N::PropActFamily::BucketDip), "bucket dip", EL::ElementType::Prop, PF::Apply::AtCommit, kDipWatch, 1,
-    &RunDip, &DipCommit, &Judge, nullptr, &ApplyDip, &NoteAborted, nullptr, nullptr, nullptr};
+    &RunDip, &DipCommit, &Judge, nullptr, &ApplyDip, &NoteAborted, nullptr, nullptr, nullptr, kDipBudget};
 const PF::Registrar kRegisterDip(kDip);
 
 }  // namespace

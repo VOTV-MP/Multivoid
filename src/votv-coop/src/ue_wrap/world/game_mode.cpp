@@ -2,6 +2,7 @@
 
 #include "ue_wrap/world/game_mode.h"
 
+#include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/world/world_singleton.h"
 
@@ -26,19 +27,20 @@ int32_t ModeOffset(void* gameInstance) {
     return s_mode.Of(gameInstance);
 }
 
-// A bool member of the gamemode, read as the byte a Blueprint bool is.
-bool GamemodeBool(void* gm, R::InstanceOffset& member, bool& out) {
-    const int32_t off = member.Of(gm);
-    if (off < 0) return false;
-    out = *(static_cast<const uint8_t*>(gm) + off) != 0;
+// A bool member of the gamemode, read as the bit a Blueprint bool is: several share a byte, so a whole-byte read answers for its neighbours.
+bool GamemodeBool(void* gm, R::BoolOffset& member, bool& out) {
+    int32_t off = -1;
+    uint8_t mask = 0;
+    if (!member.Of(gm, off, mask)) return false;
+    out = (*(static_cast<const uint8_t*>(gm) + off) & mask) != 0;
     return true;
 }
 
 }  // namespace
 
 bool CheatsAllowed(bool& allowed) {
-    static R::InstanceOffset s_hasWeapon{L"hasWeapon"};
-    static R::InstanceOffset s_isFlying{L"isFlying"};
+    static R::BoolOffset s_hasWeapon{L"hasWeapon"};
+    static R::BoolOffset s_isFlying{L"isFlying"};
     void* gm = world_singleton::Gamemode();
     bool flying = false, weapon = false;
     if (!gm || !GamemodeBool(gm, s_isFlying, flying) || flying || !GamemodeBool(gm, s_hasWeapon, weapon)) return false;
@@ -47,9 +49,9 @@ bool CheatsAllowed(bool& allowed) {
 }
 
 bool FungunHoldAllowed() {
-    static R::InstanceOffset s_christmas{L"isChristmas"};
-    static R::InstanceOffset s_halloween{L"isHalloween"};
-    static R::InstanceOffset s_unlock{L"unlockFungunsInStory"};
+    static R::BoolOffset s_christmas{L"isChristmas"};
+    static R::BoolOffset s_halloween{L"isHalloween"};
+    static R::BoolOffset s_unlock{L"unlockFungunsInStory"};
     const int mode = ReadLocal();
     if (IsValid(mode) && mode != kStory && mode != kInfinite) return true;
     void* gm = world_singleton::Gamemode();
@@ -59,6 +61,46 @@ bool FungunHoldAllowed() {
     if (GamemodeBool(gm, s_halloween, v) && v) return true;
     return GamemodeBool(gm, s_unlock, v) && v;
 }
+
+namespace {
+
+// The four holiday members of the gamemode as bits: the byte and the mask the class declares each with, found by name per
+// class object (isHalloween, isChristmas, isEaster, april1st, in that order).
+bool HolidayPlaces(void* gm, uint8_t* (&b)[4], uint8_t (&m)[4]) {
+    static R::BoolOffset s_member[4] = {R::BoolOffset{L"isHalloween"}, R::BoolOffset{L"isChristmas"},
+                                        R::BoolOffset{L"isEaster"}, R::BoolOffset{L"april1st"}};
+    if (!gm) return false;
+    for (int i = 0; i < 4; ++i) {
+        int32_t off = -1;
+        if (!s_member[i].Of(gm, off, m[i])) return false;
+        b[i] = static_cast<uint8_t*>(gm) + off;
+    }
+    return true;
+}
+
+}  // namespace
+
+bool ReadHolidays(void* gamemode, Holidays& out) {
+    uint8_t* b[4];
+    uint8_t m[4];
+    if (!HolidayPlaces(gamemode, b, m)) return false;
+    out.halloween = (*b[0] & m[0]) != 0;
+    out.christmas = (*b[1] & m[1]) != 0;
+    out.easter = (*b[2] & m[2]) != 0;
+    out.april1st = (*b[3] & m[3]) != 0;
+    return true;
+}
+
+bool WriteHolidays(void* gamemode, const Holidays& h) {
+    uint8_t* b[4];
+    uint8_t m[4];
+    if (!HolidayPlaces(gamemode, b, m)) return false;
+    const bool v[4] = {h.halloween, h.christmas, h.easter, h.april1st};
+    for (int i = 0; i < 4; ++i) *b[i] = v[i] ? static_cast<uint8_t>(*b[i] | m[i]) : static_cast<uint8_t>(*b[i] & ~m[i]);
+    return true;
+}
+
+bool CallSetJolly(void* gamemode) { return gamemode && component_calls::CallParamlessNamed(gamemode, L"setJolly"); }
 
 const wchar_t* Name(int ord) { return IsValid(ord) ? kNames[ord] : nullptr; }
 

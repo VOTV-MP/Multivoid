@@ -127,11 +127,13 @@ bool SenderHasGasCan(uint8_t slot);
 // What the host holds of the gas can `slot` pours from, for the judges that share SenderHasGasCan. A can CARRIED by the grab is a
 // prop the host has its own live copy of, so its `amount` is the host's fact and bounds a pour (true, `content` the amount;
 // the copy trails a drain or a refill the client's own game made, until the prop lane's record follows). A can in the HAND is
-// the holder's own: the hand lane carries its class and, once, the client's announced record, and the host holds no number of
-// its own to bound a pour by (the held-item problem), so a held can's pour is bounded by the tank's room
-// alone and this answers false. MTA takes a client's reported ammo as sent after a weapon-type match
-// (CPlayerPuresyncPacket.cpp:268-276), as the held can's pour is taken here. Game thread only.
+// the holder's own and this answers false: its pour is paid from the host's count of its key (coop/items/item_contents), which
+// the judges ask themselves. Game thread only.
 bool CarriedGasCanContent(uint8_t slot, float& content);
+
+// The carried can's host copy lowered by `amount` (not below zero), once a judge's target took that much of it. False when the
+// slot carries no gas can, or holds it in the hand. Game thread only.
+bool SpendCarriedGasCan(uint8_t slot, float amount);
 
 // Whether this peer's own announce of a hand item of the class named `cls` has been queued, and the
 // hand has not emptied or changed class since: true from the TickOwner statement that announces it. A
@@ -168,13 +170,15 @@ bool HeldClassExactForDrill();
 // on the pose stream. A verb that consumes the held item records the number it spent, and a later request counts the hold
 // only when this is newer (hand_spend). Game thread only.
 uint32_t HoldGeneration(uint8_t slot);
+// Host: HoldGeneration without the merges: only the hold announces the lane applied, so it does not move when an owed empty merged
+// away and the same item is taken up again. The key of a hold stays while this holds and goes when it moves. Game thread only.
+uint32_t HoldIdentityGeneration(uint8_t slot);
 
 // Host: a consumer of the hand states the lane applied. Called on the game thread, after the state is applied and re-sent,
 // or when a state owed for the slot is withdrawn because it equals the one applied (HandStateOwed then reads false), with
-// the slot it was for; it calls nothing of this lane back. The table is fixed (kMaxHandSubscribers); a subscriber is
-// added once at install and never removed, and a second Subscribe of the same function is a no-op. False when it is full.
+// the slot it was for; it calls nothing of this lane back. A subscriber is added once at install and
+// never removed, and a second Subscribe of the same function is a no-op. False only for a null function.
 using HandAppliedFn = void (*)(uint8_t slot);
-constexpr size_t kMaxHandSubscribers = 4;
 bool SubscribeHandApplied(HandAppliedFn fn);
 
 // The item `slot`'s hand holds, as its owner last announced: the name its hold slot holds it under,

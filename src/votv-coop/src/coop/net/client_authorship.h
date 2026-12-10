@@ -43,9 +43,9 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::PlantEdit:
     case ReliableKind::HandRecord:
     case ReliableKind::RoombaIntent:
-    case ReliableKind::PropSwitchIntent:
-    case ReliableKind::ButterChurnAsk:
     case ReliableKind::PhotoFlashAsk:
+    case ReliableKind::CraftAsk:
+    case ReliableKind::DetectorPulse:  // a client's own detector; the host's passes them on
     case ReliableKind::CoverIntent:
     case ReliableKind::FireExtIntent:
     case ReliableKind::PrintAsk:
@@ -68,6 +68,11 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::OrderRequest:
     case ReliableKind::FireflySpawn:
     case ReliableKind::SaveTransferRequest:
+    // The bulk transfer runs both ways: a client sends a stream (a picture) and the receiver's End for the host's.
+    // The host's receiver bounds what a client may send (types, direction, size, budget, flood buckets).
+    case ReliableKind::BulkBegin:
+    case ReliableKind::BulkChunk:
+    case ReliableKind::BulkEnd:
     case ReliableKind::ClientWorldReady:
     case ReliableKind::TrashPileState:
     case ReliableKind::InventoryPickup:
@@ -163,7 +168,6 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::CargoLiftIntent:
     case ReliableKind::RemoverRequest:
     case ReliableKind::HitIntent:
-    case ReliableKind::ProjectileFired:
     case ReliableKind::ExplosionRequest:
     case ReliableKind::AtvExplodeRequest:
     case ReliableKind::PropIgniteIntent:
@@ -192,6 +196,8 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::PryAsk:
     case ReliableKind::ChipScrapAsk:
     case ReliableKind::OvenProgressState:
+    case ReliableKind::ShotReport:
+    case ReliableKind::ShotHit:
         return ClientAuthorship::Client;
     // The Host row matches MTA's protected element data, which a client may not write: opt-in there
     // (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:2743-2755), the only mode here.
@@ -216,8 +222,6 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::SkyState:
     case ReliableKind::DroneState:
     case ReliableKind::PropConvert:
-    case ReliableKind::SaveTransferBegin:
-    case ReliableKind::SaveTransferChunk:
     case ReliableKind::TurbineState:
     case ReliableKind::WoodchipperState:
     case ReliableKind::FloodState:
@@ -289,8 +293,9 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::FoodState:
     case ReliableKind::PlantState:
     case ReliableKind::RoombaState:
-    case ReliableKind::PropSwitchState:
-    case ReliableKind::ButterChurnState:
+    case ReliableKind::PropActState:
+    case ReliableKind::CraftRecipe:
+    case ReliableKind::CrematorFuel:
     case ReliableKind::CoverState:
     case ReliableKind::FireExtState:
     case ReliableKind::DeskShortState:
@@ -320,6 +325,10 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::BuildingSnapshot:
     case ReliableKind::BuildingState:
     case ReliableKind::GroundHoseState:
+    case ReliableKind::ItemContentState:
+    case ReliableKind::ShotCue:
+    case ReliableKind::DecalBind:
+    case ReliableKind::DecalDrainDone:
         return ClientAuthorship::Host;
     }
     return ClientAuthorship::NotAKind;  // a value that names no kind: refused like Host

@@ -126,6 +126,7 @@ VC_DEFINE_OFFSET(AnimBP_kerfur_kerfur,              P::name::AnimBPKerfurRegular
 VC_DEFINE_OFFSET(AnimBP_kerfur_walkSpeedMultiplier, P::name::AnimBPKerfurRegularClass, L"walkSpeedMultiplier")
 VC_DEFINE_OFFSET(AnimBP_kerfur_spd,                 P::name::AnimBPKerfurRegularClass, L"spd")
 VC_DEFINE_OFFSET(AnimBP_kerfur_useLegIK,            P::name::AnimBPKerfurRegularClass, L"useLegIK")
+VC_DEFINE_OFFSET(AnimBP_kerfur_offsetCenter,        P::name::AnimBPKerfurRegularClass, L"offsetCenter")
 VC_DEFINE_OFFSET(AnimBP_kerfur_removeArms,          P::name::AnimBPKerfurRegularClass, L"removeArms")
 VC_DEFINE_OFFSET(AnimBP_kerfur_isFace,              P::name::AnimBPKerfurRegularClass, L"isFace")
 VC_DEFINE_OFFSET(AnimBP_kerfur_isOnAtv,             P::name::AnimBPKerfurRegularClass, L"isOnAtv")

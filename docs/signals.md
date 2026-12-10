@@ -52,14 +52,16 @@ The eight enterable devices admit one peer at a time. Entering dispatches inside
 so each peer polls the player's active-interface field for the edge; the host arbitrates a
 first-wins claim table, a client claims optimistically and force-exits if the host answers that
 another slot holds the device, and a second peer's press is denied with the game's own denied
-sound (`coop/interactables/device_occupancy`). The claim engages only on the screen edge; the
+sound (`coop/interactables/device_occupancy`). The open screen claims on its edge, and a lane (a feature
+that must keep a claim after the screen closes, as a notebook does until the host has its text) may hold it too, and
+the host may end a claim whose holder does not answer its request; the
 desk's physical buttons never set it, which is why the input lane below is claim-free. Nor are they denied: the
 desk is one actor for every console on it, and only its coordinates button enters the screen, so a press is refused
 only on that button, and the import and export, processing and analyzer buttons work while another player is in the
 coordinates view `[V]` (by hand, on the rig).
 While a peer's ping runs, the host keeps the desk claimed for that peer after it leaves, so no
 other aim moves the dots its machine is consuming. A pinger knocked down (a faint, a KO, a death)
-holds it no longer: its ragdoll left the desk as any exit does, and the next player can sit while the
+stops holding it: its ragdoll left the desk as any exit does, and the next player can sit while the
 machine runs on `[?]` (`harness/autotest/autotest_seat_ragdoll.cpp`: the host faints mid-ping, or a client faints or
 is killed, and the desk's hold reads free once the host's reconcile has run twice after it saw the knock-down; before
 the change the next player was force-exited until the ping ended, 13 s; an exit mid-ping keeps the desk to the ping
@@ -159,15 +161,16 @@ interpolated on the mirror and written as a pure memcpy the widget repaints
 (`coop/interactables/desk_cursor_sync`). The sounds the presser hears (key clicks, verb beeps,
 the fail tone, the cursor and ping loops) are forwarded at the native audio seam, the component's
 play and activate calls, as effect events (`coop/interactables/desk_snd_fx`); the two loops are
-state and are re-sent to a joiner from the components' ground truth. Each plays on the desk's own component, so it is
-heard from the desk with the component's falloff, the game's `att_default` (full within 5 m, fading over 150 m). The
-cursor's loop (`corrds_loop`) is the one the game gives none: it plays only under the player at the desk in single
-player, but another player's replay of it played at full volume across the whole map, so each peer gives it the
-ping loop's falloff once per desk `[V]` (`coop/dev/deskaudio_probe`, row `deskaudio_probe`: every component
-read `att_default` but that loop, which read none; after the change it reads `att_default` too). The probe now
-says `rig: VERDICT deskaudio PASS` when the loop holds the ping loop's settings and `FAIL` when it holds none, once
-the lane has tried the loop's falloff for the desk; its red is `deskaudio_att_off` `[?]`. That the fade is heard
-with distance stays for a listener's ears `[?]`.
+state and are re-sent to a joiner from the components' ground truth. Each plays on the desk's own component, so the
+player at the desk hears exactly what single player plays, through the component's own falloff, the game's `att_default`
+(full within 5 m, fading over 150 m; the cursor loop `corrds_loop` has none). That falloff is no use to another player's
+replay of the same sound: it was heard across the whole base, the cursor loop across the whole map. So a replay of a
+peer's desk sound holds a near falloff (full within 3 m, silent past 20 m, `coop/props/prop_sound`) for that play only
+and the component is given back what it held (`coop/interactables/desk_snd_fx`, `ScopedNearFalloff`) `[?]`. The probe
+(`coop/dev/deskaudio_probe`, row `deskaudio_probe`, both peers) has the client press a desk button; the host reads the
+replayed component at the replay and says `rig: VERDICT deskaudio PASS` when it is spatialized at the desk and holds
+the near falloff, `FAIL` otherwise; its red is `deskaudio_att_off` `[?]`. That the fade is heard with distance stays
+for a listener's ears `[?]`.
 
 A liquid on the desk shorts it: a thrown liquid's projectile (`grimeProjectile_C`) that strikes it and a sponge
 bucket's pour that overlaps it call the desk's own `shortCircuit`, which sparks for about ten seconds and then puts
@@ -372,7 +375,7 @@ measured). Nine of the ten have a row on the laptop's panel, since no widget car
 
 | Kind | Direction | Carries |
 |---|---|---|
-| `DeviceClaim` | a client to the host; the host to all | a claim, a release, the busy table |
+| `DeviceClaim` | a client to the host; the host to all, or to one peer | a claim, a release, the busy table; the host's end request, its ended verdict and its refusal; a free of a class with a revision provider carries the board revision, and the host's announce of one (an op 0 with no holder) tells a joiner's lane |
 | `DeskInput`, `DeskScanEvent`, `DeskState`, `DeskLogLine` | the presser, relayed | a field delta (a dial's stopped offset among them); a quick-scan; the desk scalars; a one-shot log line |
 | `DeskSimPose` (stream), `DeskCursorPose` (stream) | the host to all; the mover to all | the simulation outputs; the cursor |
 | `DeskSndFx` | the presser, relayed | an audio effect event |

@@ -28,8 +28,9 @@ namespace E = ue_wrap::engine;
 
 RemotePlayer::BaseClaim RemotePlayer::ClaimOf(const coop::net::PoseSnapshot& snap) {
     BaseClaim claim;
-    // A ragdolled body is pelvis-attached to its display (ApplyToEngine's Attached drive) and a seated one to its ATV
-    // (puppet_seat::HoldsBody): those attachments own its transform, and a second parent would replace one of them.
+    // A fallen puppet's actor is placed by its display (the plush's pelvis attach, or the body follow's SetActorLocation) and a
+    // seated one's by its ATV (puppet_seat::HoldsBody): those own its transform, and a second parent would replace the plush's or
+    // the seat's attach.
     if (ragdoll_.Active() || (snap.stateBits & coop::net::kStateBitRagdoll) != 0 || coop::puppet_seat::HoldsBody(slot_))
         return claim;
     coop::pose_bases::Resolved at;

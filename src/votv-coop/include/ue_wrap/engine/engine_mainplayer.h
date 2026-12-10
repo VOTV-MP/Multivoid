@@ -284,6 +284,12 @@ bool SetMainPlayerRagdollMode(void* mainPlayer, bool ragdoll, bool passOut, bool
 // puppet's flop ends by destroying its spawned body instead).
 bool ForceMainPlayerGetUp(void* mainPlayer);
 
+// AmainPlayer_C::AutoRagdollGetup, the bool the game copies from its settings (its `autoGetup`): on, a ragdolled player stands
+// up by itself after the auto-wake delay; off, only forceGetUp ends the fall. Resolved by property name, then a masked write.
+// False, `on` untouched, while unresolved or the player is not live. Game thread.
+bool ReadMainPlayerAutoRagdollGetup(void* mainPlayer, bool& on);
+bool SetMainPlayerAutoRagdollGetup(void* mainPlayer, bool on);
+
 // AmainPlayer_C::forceWakeup(): the unconditional stand-up (the ubergraph block @25800 restores
 // movement, capsule collision, the camera and input, reading no gate); the KO recovery's verb.
 // Possessed players only.
@@ -316,7 +322,7 @@ bool BroadcastMainPlayerMouseXY(void* mainPlayer, float x, float y, int* deliver
 // A puppet never runs ragdollMode: its playerRagdoll_C's lifecycle assumes a possessed, ticking
 // player, and on a tickless orphan the actor is never reaped and its PhysX keeps simulating. The
 // display spawns the ragdoll body directly (SpawnPlayerRagdollBody), hides the puppet's meshes and
-// pelvis-attaches the puppet (RagdollDisplay in coop/player/remote_player_ragdoll).
+// pelvis-attaches the puppet (the plush style of PeerRagdoll in coop/player/peer_ragdoll).
 
 // ---- The reach segment ----
 // AmainPlayer_C::arm, the segment a held tool traces along: from the camera of player index 0 --

@@ -172,6 +172,11 @@ const char* Tag(Level l) {
     }
 }
 
+// The Capture alive on this thread, if any: the one TLS read a Write makes.
+thread_local Capture* t_capture = nullptr;
+
+int SlotOf(Level level) { return level == Level::Info ? 0 : level == Level::Warn ? 1 : 2; }
+
 }  // namespace
 
 void Flush() {
@@ -237,7 +242,27 @@ std::string Addr(std::string_view value) {
     return out;
 }
 
-void Write(Level level, const char* fmt, ...) {
+// The line the formatter would write, as a string, for the capture that holds it instead. A line the formatter cannot
+// finish is its format string with a marker.
+static std::string FormatV(const char* fmt, va_list args) {
+    va_list measure;
+    va_copy(measure, args);
+    const _locale_t loc = Utf8Locale();
+    // The non-secure locale variants, for the reason WriteV gives: a malformed specifier must not fast-fail the process.
+#pragma warning(suppress : 4996)
+    const int need = loc ? ::_vscprintf_l(fmt, loc, measure) : std::vsnprintf(nullptr, 0, fmt, measure);
+    va_end(measure);
+    if (need < 0) return std::string(fmt) + " [args unformattable]";
+    std::string out(static_cast<size_t>(need) + 1, '\0');
+#pragma warning(suppress : 4996)
+    const int wrote = loc ? ::_vsnprintf_l(out.data(), out.size(), fmt, loc, args)
+                          : std::vsnprintf(out.data(), out.size(), fmt, args);
+    out.resize(wrote < 0 ? 0 : static_cast<size_t>(wrote < need ? wrote : need));
+    return out;
+}
+
+// The write itself, file and sink: never held.
+static void EmitV(Level level, const char* fmt, va_list args0) {
     EnsureOpen();
     if (!g_file) return;
 
@@ -256,7 +281,7 @@ void Write(Level level, const char* fmt, ...) {
     // uninitialised stack whenever the formatter returns without writing.
     msg[0] = '\0';
     va_list args;
-    va_start(args, fmt);
+    va_copy(args, args0);
     // Two copies, taken before the first format consumes the list: one to measure a line that did
     // not fit, one to format it again at its real length.
     va_list measure;
@@ -362,6 +387,50 @@ void Write(Level level, const char* fmt, ...) {
     // Mirror to the sink outside our critical section, so the console's own lock can never be
     // held under ours (no lock-order inversion). The sink must not log.
     if (Sink s = g_sink.load(std::memory_order_acquire)) s(level, line);
+}
+
+void Write(Level level, const char* fmt, ...) {
+    va_list args;
+    va_start(args, fmt);
+    if (Capture* const held = t_capture) {
+        // Formatted in the log's own UTF-8 locale, so a wide string of a non-ASCII path reads the same held as written.
+        std::string line = FormatV(fmt, args);
+        ++held->counts_[SlotOf(level)];
+        held->held_.emplace_back(std::move(line));
+        if (held->held_.size() > Capture::kHeldLines) held->held_.pop_front();
+    } else {
+        EmitV(level, fmt, args);
+    }
+    va_end(args);
+}
+
+void WriteUncaptured(Level level, const char* fmt, ...) {
+    va_list args;
+    va_start(args, fmt);
+    EmitV(level, fmt, args);
+    va_end(args);
+}
+
+Capture::Capture() : previous_(t_capture) { t_capture = this; }
+
+Capture::~Capture() { t_capture = previous_; }
+
+void Capture::Clear() {
+    for (int& c : counts_) c = 0;
+    held_.clear();
+}
+
+int Capture::Count(Level level) const { return counts_[SlotOf(level)]; }
+
+bool Capture::Holds(const char* text) const {
+    for (const std::string& l : held_)
+        if (l.find(text) != std::string::npos) return true;
+    return false;
+}
+
+void Capture::PrintHeld(const char* heading) const {
+    WriteUncaptured(Level::Error, "%s (the last %zu muted line(s)):", heading, held_.size());
+    for (const std::string& l : held_) WriteUncaptured(Level::Error, "  | %s", l.c_str());
 }
 
 }  // namespace ue_wrap::log

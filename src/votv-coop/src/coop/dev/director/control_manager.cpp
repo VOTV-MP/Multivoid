@@ -12,6 +12,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <memory>
 #include <utility>
@@ -26,6 +27,26 @@ constexpr int kTickMs      = 4;     // near frame rate: AddMovementInput must re
                                     // -- a 20 ms tick gave ~5 cm/s). The game-thread round trip paces
                                     // the real rate; this just removes the extra sleep between frames.
 std::atomic<uint32_t> g_walkEpoch{0};  // EndWalks moves it; a run ends when it passes the run's own
+
+// A walk that covers more ground than this, or takes longer, is a long walk: the stage should have placed it.
+constexpr float kLongWalkCm = 6000.f;
+constexpr float kLongWalkS  = 30.f;
+// One tick moves a walker a few centimetres: a step this far is a teleport (the stuck watchdog's, a revive), not walking.
+constexpr float kJumpCm = 300.f;
+
+// The one line a long walk leaves, at its end. With the stage on it is a warning, naming where the stage put the
+// walker and why it did not place it; with the stage off (VOTVCOOP_DRILL_PLACE=0, or a walk that opts out) the length
+// is the run's own measurement and the line is information.
+void SayLongWalk(const DirectorGoal& goal, float walkedCm, float seconds) {
+    if (walkedCm <= kLongWalkCm && seconds <= kLongWalkS) return;
+    const bool off = goal.stagedAt == "off";
+    if (off)
+        UE_LOGI("director: LONG WALK (staging off) %.0f m / %.0f s for %s (%s)", walkedCm / 100.f, seconds,
+                goal.why.c_str(), goal.stageNote.c_str());
+    else
+        UE_LOGW("director: LONG WALK %.0f m / %.0f s for %s (staged: %s, reason: %s)", walkedCm / 100.f, seconds,
+                goal.why.c_str(), goal.stagedAt.c_str(), goal.stageNote.empty() ? "it did place" : goal.stageNote.c_str());
+}
 }  // namespace
 
 uint32_t WalkEpoch() { return g_walkEpoch.load(std::memory_order_acquire); }
@@ -43,6 +64,7 @@ bool ControlManager::Run(DirectorGoal& goal, int maxSeconds) {
                       goal.targetPos.Z);
     if (!StageWalk(goal, why)) return false;
     const bool done = Drive(goal, maxSeconds);
+    SayLongWalk(goal, walkedCm_, walkedS_);
     // However the run ended, the process that drove its last tick loses control: a key it holds is
     // let go on the game thread, as a person lets go of it when the walk is over.
     if (inControl_) {
@@ -60,7 +82,12 @@ bool ControlManager::Drive(DirectorGoal& goal, int maxSeconds) {
     // milliseconds and never the four the pace alone suggests. Counting `maxSeconds * 1000 /
     // kTickMs` ticks therefore ran a 60 s deadline for about 150 s, long enough for a caller's
     // own run to be killed while the walk it gave up on was still grinding.
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(maxSeconds);
+    const auto started = std::chrono::steady_clock::now();
+    const auto deadline = started + std::chrono::seconds(maxSeconds);
+    walkedCm_ = 0.f;
+    walkedS_ = 0.f;
+    bool havePrev = false;
+    ue_wrap::FVector prev{};
     const uint32_t epoch = goal.epoch.value_or(WalkEpoch());
     const char* lastDriver = "";
     // Each tick waits until its closure has run or faulted (GT::RunAndWait), so no closure outlives
@@ -77,7 +104,8 @@ bool ControlManager::Drive(DirectorGoal& goal, int maxSeconds) {
             if (!goal.failed) { goal.failed = true; goal.failReason = "cancelled"; }
             return false;
         }
-        const int r = GT::RunAndWait([this, &goal, &lastDriver](std::atomic<int>& d) {
+        walkedS_ = std::chrono::duration<float>(std::chrono::steady_clock::now() - started).count();
+        const int r = GT::RunAndWait([this, &goal, &lastDriver, &havePrev, &prev](std::atomic<int>& d) {
             PlayerContext ctx;
             if (!ctx.Refresh()) {
                 // A location read that fails is a faulted dispatch, and it repeats: the run ends on it
@@ -85,6 +113,12 @@ bool ControlManager::Drive(DirectorGoal& goal, int maxSeconds) {
                 if (ctx.posUnread) { goal.failed = true; goal.failReason = "player_location_unread"; d.store(1); return; }
                 d.store(2); return;   // no possessed player this tick -- retry
             }
+            if (havePrev) {
+                const float step = std::hypot(ctx.pos.X - prev.X, ctx.pos.Y - prev.Y);
+                if (step < kJumpCm) walkedCm_ += step;
+            }
+            prev = ctx.pos;
+            havePrev = true;
             // Highest-priority ACTIVE process wins control this tick (the arbiter).
             IProcess* active = nullptr;
             for (auto& up : procs_)

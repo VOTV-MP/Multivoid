@@ -53,4 +53,25 @@ int32_t Find(const wchar_t* className, void** out, int32_t cap) {
     return f.n;
 }
 
+int32_t ForEach(const wchar_t* className, VisitFn fn, void* ctx) {
+    UE_ASSERT_GAME_THREAD("world_instances::ForEach");
+    if (!className || !fn) return 0;
+    void* cls = object_index::ClassByName(className);
+    if (!cls) return 0;
+    struct Visit {
+        VisitFn fn;
+        void*   ctx;
+        int32_t n;
+        bool    actor;
+        void*   world;
+    } v{fn, ctx, 0, IsActorClass(cls), world_identity::CurrentWorld()};
+    object_index::ForEachInstance(cls, [](void* c, void* obj, int32_t index) {
+        Visit& v = *static_cast<Visit*>(c);
+        if (!IsTakeable(obj, index, v.actor, v.world)) return;
+        ++v.n;
+        v.fn(v.ctx, obj);
+    }, &v);
+    return v.n;
+}
+
 }  // namespace ue_wrap::world_instances

@@ -30,15 +30,6 @@ void Over(ue_wrap::explosion::Params& p, float force, float damage, float radius
 
 }  // namespace
 
-const wchar_t* LauncherClassName(uint8_t launcher) {
-    switch (static_cast<Launcher>(launcher)) {
-        case Launcher::Rpg:            return L"prop_funGun_rpg_C";
-        case Launcher::StickyLauncher: return L"prop_funGun_stickyLauncher_C";
-        case Launcher::WitchCar:       return L"car1_witch_C";
-    }
-    return nullptr;
-}
-
 Kind KindOfSrcClass(uint8_t srcClass) {
     switch (srcClass) {
         case 1: return Kind::Rocket;

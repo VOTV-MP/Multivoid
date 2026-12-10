@@ -766,9 +766,7 @@ DWORD WINAPI LevelVisitThread(LPVOID /*arg*/) {
     const std::string arm = coop::config::ResolveEnum(coop::config_registry::rows::level_visit_drill);
     if (!PS::Begin(kTag)) return 0;
     if (arm != "close")
-        OnGameThread([] {
-            if (!coop::puppet_events::AddPoseListener(&OnPose)) UE_LOGW("level-visit: the pose listener list is full");
-        });
+        OnGameThread([] { coop::puppet_events::AddPoseListener(&OnPose); });
     if (arm == "close") {
         if (IsClientRole()) RunCloseClient();
         else RunCloseHost();

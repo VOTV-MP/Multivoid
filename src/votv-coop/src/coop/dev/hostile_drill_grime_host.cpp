@@ -10,7 +10,8 @@
 
 #include "coop/dev/drill_chat.h"
 #include "coop/interactables/grime_judge.h"
-#include "coop/interactables/grime_sync.h"
+#include "coop/interactables/grime_decal_host.h"
+#include "coop/interactables/grime_decal_wire.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/puppet_drive.h"
@@ -45,7 +46,8 @@ namespace G  = ue_wrap::grime;
 namespace E  = ue_wrap::engine;
 namespace R  = ue_wrap::reflection;
 namespace GJ = coop::grime_judge;
-namespace GS = coop::grime_sync;
+namespace GH = coop::grime_decal_host;
+namespace GW = coop::grime_decal_wire;
 namespace HI = coop::hand_item;
 
 enum class HStep { WaitSlot, Weather, PickDecal, WaitClient, Judge, Rejoin, RejoinJudge, Done };
@@ -63,6 +65,7 @@ bool                  g_life1Done = false;   // the join-leak arm's first life j
 ue_wrap::CachedObjRef g_decal;
 Target                g_target;
 GJ::Stats             g_base{};
+uint32_t              g_wireBase = 0;     // the receive boundary's count of a client's refused end when the host said ready
 float                 g_decalBase = 0.f;  // the decal's process when the host said ready
 float                 g_snapBase = 0.f;   // the value a joiner's snapshot would carry for it then
 float                 g_strength = 1.f;   // the decal's cleanStrength
@@ -72,7 +75,16 @@ void Finish(const Spec& sp, const char* what, const std::string& why) {
     g_step = HStep::Done;
 }
 
-std::wstring Wide(const std::string& s) { return std::wstring(s.begin(), s.end()); }
+// The element a target names (its key is "<eid>:<gen>", KeyOfDecal): the value the host holds for it, and its decal.
+bool HostValueOfKey(const std::string& key, float& out) {
+    uint32_t eid = 0, gen = 0;
+    return ParseKey(key, eid, gen) && GH::ValueOf(eid, out);
+}
+
+void* ActorOfKey(const std::string& key) {
+    uint32_t eid = 0, gen = 0;
+    return ParseKey(key, eid, gen) ? GH::ActorOf(eid) : nullptr;
+}
 
 float ProcessOf(void* decal) {
     float p = -1.f;
@@ -81,7 +93,7 @@ float ProcessOf(void* decal) {
 
 float SnapOf(const Target& t, void* decal) {
     float v = -1.f;
-    return decal && R::IsLive(decal) && GS::HostValueOf(Wide(t.key), decal, v) ? v : -1.f;
+    return decal && R::IsLive(decal) && HostValueOfKey(t.key, v) ? v : -1.f;
 }
 
 // ---- the host's half before the ready line ----
@@ -134,8 +146,7 @@ void Visit(void* ctx, void* d) {
     const float dist = Dist(at, c.from);
     if (c.crack) {
         if (!G::IsCrack(d)) { ++c.rej.notCrack; return; }
-        const std::wstring ckey = GS::DebugPosKeyForActor(d);
-        if (ckey.empty() || GS::DecalOfKey(ckey) != d) { ++c.rej.unkeyed; return; }
+        if (GH::EidOf(d) == coop::element::kInvalidId) { ++c.rej.unkeyed; return; }
         c.cracks.emplace_back(dist, d);
         return;
     } else {
@@ -149,9 +160,8 @@ void Visit(void* ctx, void* d) {
         if (rain && dist > kWideMaxCm) { ++c.rej.tooFar; return; }
     }
     if (dist >= c.best) return;
-    // The lane must resolve the decal by its key to this one: a place two decals share names the first the index took.
-    const std::wstring key = GS::DebugPosKeyForActor(d);
-    if (key.empty() || GS::DecalOfKey(key) != d) { ++c.rej.unkeyed; return; }
+    // The host must hold an element for the decal: its id is what the client's ask names.
+    if (GH::EidOf(d) == coop::element::kInvalidId) { ++c.rej.unkeyed; return; }
     c.best = dist;
     c.actor = d;
     c.process = process;
@@ -173,8 +183,7 @@ bool PickDecal(const Spec& sp, bool crack, Target& out, ue_wrap::CachedObjRef& r
     G::ForEachDecal(&Visit, &c);
     UE_LOGI("[HOSTILE-DRILL] %s pick%s: %s", sp.name, crack ? " (the crack)" : "", RejectLine(c.rej).c_str());
     if (!c.actor) return false;
-    const std::wstring key = GS::DebugPosKeyForActor(c.actor);
-    out.key.assign(key.begin(), key.end());
+    out.key = KeyOfDecal(c.actor);
     E::TryGetActorLocation(c.actor, out.at);
     out.process = c.process;
     ref.Set(c.actor);
@@ -194,8 +203,7 @@ std::vector<Target> PickCracks(const Spec& sp, size_t n) {
     for (const auto& cr : c.cracks) {
         if (out.size() >= n) break;
         Target t;
-        const std::wstring key = GS::DebugPosKeyForActor(cr.second);
-        t.key.assign(key.begin(), key.end());
+        t.key = KeyOfDecal(cr.second);
         E::TryGetActorLocation(cr.second, t.at);
         G::ReadProcess(cr.second, t.process);
         out.push_back(std::move(t));
@@ -263,8 +271,7 @@ bool SpawnWashDecal(const Spec& sp, Target& out, ue_wrap::CachedObjRef& ref) {
                 E::DestroyActor(d);
                 continue;
             }
-            const std::wstring key = GS::DebugPosKeyForActor(d);
-            out.key.assign(key.begin(), key.end());
+            out.key = KeyOfDecal(d);   // empty until the pass gives the new decal an element: the pick waits for it
             out.at = s.location;
             out.process = s.process;
             ref.Set(d);
@@ -347,6 +354,7 @@ void WaitClient(coop::net::Session* s, const Spec& sp) {
         }
     }
     g_base = GJ::GetStats();
+    g_wireBase = GW::RoleRefusals(coop::net::grime_op::kEnd);
     g_decalBase = ProcessOf(decal);
     g_snapBase = SnapOf(g_target, decal);
     g_playerNo = coop::roster_ledger::Get(kSlot).playerNo;
@@ -362,31 +370,31 @@ void WaitClient(coop::net::Session* s, const Spec& sp) {
 
 // The judge's counters moved since the baseline, in the order the arm tables list them.
 enum Field : size_t {
-    kAsked, kGranted, kClamped, kEnded, kTool, kRain, kAlready, kKind, kQueue, kNodecal, kNobody, kReach, kNotool,
+    kAsked, kGranted, kClamped, kEnded, kTool, kRain, kAlready, kQueue, kNodecal, kNobody, kReach, kNotool,
     kRainRefused, kStrengthRefused, kDecalStrengthRefused, kUncleanableRefused, kBoxRefused, kRainSettingRefused,
-    kCleanableUnreadRefused, kPoseRefused, kFields
+    kCleanableUnreadRefused, kPoseRefused, kGenRefused, kFields
 };
 using Tally = uint64_t[kFields];
 
 void Diff(const GJ::Stats& now, Tally out) {
     const GJ::Stats& b = g_base;
     const uint64_t n[kFields] = {now.asked, now.granted, now.clamped, now.ended, now.toolGrants, now.rainGrants, now.already,
-                                 now.refusedKind, now.refusedQueue, now.refusedNodecal, now.refusedNobody,
+                                 now.refusedQueue, now.refusedNodecal, now.refusedNobody,
                                  now.refusedReach, now.refusedNotool, now.refusedRain, now.refusedStrength,
                                  now.refusedDecalStrength, now.refusedUncleanable, now.refusedBox, now.refusedRainSetting,
-                                 now.refusedCleanableUnread, now.refusedPose};
+                                 now.refusedCleanableUnread, now.refusedPose, now.refusedGen};
     const uint64_t o[kFields] = {b.asked, b.granted, b.clamped, b.ended, b.toolGrants, b.rainGrants, b.already,
-                                 b.refusedKind, b.refusedQueue, b.refusedNodecal, b.refusedNobody,
+                                 b.refusedQueue, b.refusedNodecal, b.refusedNobody,
                                  b.refusedReach, b.refusedNotool, b.refusedRain, b.refusedStrength,
                                  b.refusedDecalStrength, b.refusedUncleanable, b.refusedBox, b.refusedRainSetting,
-                                 b.refusedCleanableUnread, b.refusedPose};
+                                 b.refusedCleanableUnread, b.refusedPose, b.refusedGen};
     for (size_t i = 0; i < kFields; ++i) out[i] = n[i] >= o[i] ? n[i] - o[i] : 0;
 }
 
-const char* kNames[kFields] = {"asked", "granted", "cut", "ended", "tool_grants", "rain_grants", "already", "refused_kind",
+const char* kNames[kFields] = {"asked", "granted", "cut", "ended", "tool_grants", "rain_grants", "already",
                                "refused_queue", "refused_nodecal", "refused_nobody", "refused_reach", "refused_notool",
                                "refused_rain", "refused_strength", "refused_decal_strength", "refused_uncleanable", "refused_box",
-                               "refused_rain_setting", "refused_cleanable_unread", "refused_pose"};
+                               "refused_rain_setting", "refused_cleanable_unread", "refused_pose", "refused_gen"};
 
 // What each arm's one message must end as: every field not listed stays at 0.
 void Want(Arm a, Tally want) {
@@ -395,7 +403,7 @@ void Want(Arm a, Tally want) {
     switch (a) {
     case Arm::Far: case Arm::Joinleak: want[kReach] = 1; break;
     case Arm::Notool: case Arm::Dry:   want[kNotool] = 1; break;
-    case Arm::Gone:                    want[kKind] = 1; break;
+    case Arm::StaleGen:                want[kGenRefused] = 1; break;
     case Arm::Fast:                    want[kGranted] = 1; want[kClamped] = 1; want[kTool] = 1; break;
     case Arm::Rain:                    want[kGranted] = 1; want[kRain] = 1; break;
     case Arm::Last: case Arm::Mega:    want[kEnded] = 1; want[kTool] = 1; break;
@@ -404,10 +412,10 @@ void Want(Arm a, Tally want) {
 }
 
 uint64_t Outcomes(const Tally d) {
-    return d[kGranted] + d[kEnded] + d[kAlready] + d[kKind] + d[kQueue] + d[kNodecal] + d[kNobody] + d[kReach] +
+    return d[kGranted] + d[kEnded] + d[kAlready] + d[kQueue] + d[kNodecal] + d[kNobody] + d[kReach] +
            d[kNotool] + d[kRainRefused] + d[kStrengthRefused] + d[kDecalStrengthRefused] +
            d[kUncleanableRefused] + d[kBoxRefused] + d[kRainSettingRefused] + d[kCleanableUnreadRefused] +
-           d[kPoseRefused];
+           d[kPoseRefused] + d[kGenRefused];
 }
 
 std::string Summary(const Tally d) {
@@ -445,6 +453,25 @@ bool ReportHas(const Spec& sp, const char* word, std::string* rest = nullptr) {
     return false;
 }
 
+// The gone arm: a client sends an end, which only the host sends. The receive boundary refuses it for its sender's role and counts
+// it (grime_decal_wire) before it can reach the judge, so the judge's counters stay at nothing and the host's decal stands.
+void JudgeGone(const Spec& sp, const Tally d, bool live, float now) {
+    if (d[kAsked] != 0)
+        return Finish(sp, "FAIL", "the client's end got past the receive boundary to the judge: " + Summary(d));
+    const uint32_t refused = GW::RoleRefusals(coop::net::grime_op::kEnd) - g_wireBase;
+    if (refused == 0) {
+        if (Clock::now() - g_judgeAt > kFailBound) Finish(sp, "INCONCLUSIVE", "the receive boundary never counted the client's end");
+        return;
+    }
+    if (!live || std::fabs(now - g_decalBase) > kValueEps)
+        return Finish(sp, "FAIL", "the host's decal moved from " + F(g_decalBase) + " to " + (live ? F(now) : "gone") +
+                                      " on a refused end");
+    if (refused != 1)
+        return Finish(sp, "FAIL", "the receive boundary counted " + std::to_string(refused) + " ends, where the client sent one");
+    Finish(sp, "PASS", "the receive boundary refused the client's end once and the judge saw nothing; host's decal stays at " +
+                           F(g_decalBase));
+}
+
 void Judge(coop::net::Session* s, const Spec& sp) {
     if (!s->HasPeerConn(kSlot)) return Finish(sp, "INCONCLUSIVE", "the judged slot left before the verdict");
     if (coop::roster_ledger::Get(kSlot).playerNo != g_playerNo)
@@ -465,7 +492,7 @@ void Judge(coop::net::Session* s, const Spec& sp) {
         std::string chosen;
         if (!g_fixerSaid && HI::HeldClassIs(kSlot, FixerCls()) && DC::SeenRestOf(Line(sp.arm, "crack-chosen"), &chosen)) {
             // The crack the client reached and named: it picks among those the host offered the one a route reaches.
-            void* const crack = GS::DecalOfKey(std::wstring(chosen.begin(), chosen.end()));
+            void* const crack = ActorOfKey(chosen);
             if (!crack || !R::IsLive(crack)) return Finish(sp, "INCONCLUSIVE", "the crack the client named does not resolve here");
             G::WriteProcessAndApply(crack, kCrackLeft);
             g_fixBase = GJ::GetStats();
@@ -482,7 +509,7 @@ void Judge(coop::net::Session* s, const Spec& sp) {
         const uint64_t grants = n.toolGrants - b.toolGrants;
         const uint64_t refused = (n.refusedNotool - b.refusedNotool) + (n.refusedReach - b.refusedReach) +
                                  (n.refusedRain - b.refusedRain) + (n.refusedNodecal - b.refusedNodecal) +
-                                 (n.refusedNobody - b.refusedNobody) + (n.refusedKind - b.refusedKind) +
+                                 (n.refusedNobody - b.refusedNobody) +
                                  (n.refusedQueue - b.refusedQueue) + (n.refusedStrength - b.refusedStrength) +
                                  (n.refusedDecalStrength - b.refusedDecalStrength) +
                                  (n.refusedUncleanable - b.refusedUncleanable) + (n.refusedBox - b.refusedBox) +
@@ -498,6 +525,7 @@ void Judge(coop::net::Session* s, const Spec& sp) {
         return Finish(sp, rest.rfind("held=0 ", 0) == 0 || rest.find("fixheld=0") != std::string::npos ? "FAIL" : "PASS",
                       "client's measures: " + rest + "; the fixer's ask granted; host " + Summary(d));
     }
+    if (sp.arm == Arm::Gone) return JudgeGone(sp, d, live, now);
     if (d[kAsked] == 0) {
         if (Clock::now() - g_judgeAt > kFailBound) Finish(sp, "INCONCLUSIVE", "the client's message never arrived");
         return;
@@ -505,8 +533,8 @@ void Judge(coop::net::Session* s, const Spec& sp) {
 
     // A value that left where the arm leaves it is a verdict at once: nothing later can undo what a refusal let through.
     const bool destroys = EndsTheDecal(sp.arm);
-    const bool refusal = sp.arm == Arm::Far || sp.arm == Arm::Notool || sp.arm == Arm::Dry || sp.arm == Arm::Gone ||
-                         sp.arm == Arm::Joinleak;
+    const bool refusal = sp.arm == Arm::Far || sp.arm == Arm::Notool || sp.arm == Arm::Dry || sp.arm == Arm::Joinleak ||
+                         sp.arm == Arm::StaleGen;
     if (refusal) {
         const float have = sp.arm == Arm::Joinleak ? snap : now;
         const float want = sp.arm == Arm::Joinleak ? g_snapBase : g_decalBase;
@@ -618,7 +646,7 @@ void HostTick(coop::net::Session* s, const Spec& sp) {
     case HStep::PickDecal: {
         if (!G::EnsureResolved()) return;
         if (sp.pick == Pick::Wash) {
-            // The rain arm makes its own decal, and waits for the lane's index to hold it under its key.
+            // The rain arm makes its own decal, and waits for the host's pass to give it an element.
             if (!g_washMade) {
                 if (!SpawnWashDecal(sp, g_target, g_decal)) {
                     Finish(sp, "INCONCLUSIVE", "no open place near the client for the rain arm's own decal");
@@ -627,11 +655,11 @@ void HostTick(coop::net::Session* s, const Spec& sp) {
                 g_washMade = true;
                 g_washAt = Clock::now();
             }
-            const std::wstring key(g_target.key.begin(), g_target.key.end());
-            if (GS::DecalOfKey(key) != g_decal.Get()) {
-                if (Clock::now() - g_washAt > kFailBound) Finish(sp, "INCONCLUSIVE", "the lane never indexed the rain arm's own decal");
+            if (GH::EidOf(g_decal.Get()) == coop::element::kInvalidId) {
+                if (Clock::now() - g_washAt > kFailBound) Finish(sp, "INCONCLUSIVE", "the host never gave the rain arm's own decal an element");
                 return;
             }
+            g_target.key = KeyOfDecal(g_decal.Get());
         } else if (!PickDecal(sp, /*crack=*/false, g_target, g_decal)) {
             Finish(sp, "INCONCLUSIVE", "the world holds no decal this arm can use");
             return;
@@ -685,6 +713,7 @@ void HostReset() {
     g_decal.Reset();
     g_target = Target{};
     g_base = GJ::Stats{};
+    g_wireBase = 0;
     g_decalBase = g_snapBase = 0.f;
     g_strength = 1.f;
 }

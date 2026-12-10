@@ -35,11 +35,6 @@ using detail::g_atvs;
 
 uint8_t  g_lastSeq      = 0;      // this client's one request counter (1..255, wrapping to 1)
 
-// True if this peer's player is seated in `actor`, per the local engine.
-bool IsLocalOccupant(void* actor, void* localPlayer) {
-    return localPlayer && A::IsDriven(actor) && A::GetOccupantPlayer(actor) == localPlayer;
-}
-
 // The next request number: one counter per client for its sits, leaves and takeovers.
 uint8_t NextSeq() {
     g_lastSeq = g_lastSeq >= 255 ? uint8_t{1} : static_cast<uint8_t>(g_lastSeq + 1);
@@ -115,6 +110,11 @@ void SendTakeover(coop::net::Session& s, AtvEntry& e, const std::wstring& key) {
 }
 
 }  // namespace
+
+// True if this peer's player is seated in `actor`, per the local engine.
+bool IsLocalOccupant(void* actor, void* localPlayer) {
+    return localPlayer && A::IsDriven(actor) && A::GetOccupantPlayer(actor) == localPlayer;
+}
 
 void ResetRequestSeq() { g_lastSeq = 0; }
 

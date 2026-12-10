@@ -372,7 +372,7 @@ void DrawRagdollBones() {
             (L.x1 > io.DisplaySize.x + m && L.x2 > io.DisplaySize.x + m) ||
             (L.y1 > io.DisplaySize.y + m && L.y2 > io.DisplaySize.y + m)) continue;
         const ImU32 col = (L.kind == 0) ? IM_COL32(255, 170, 64, 235)    // local native ragdoll
-                                        : IM_COL32(110, 205, 255, 235);  // remote mirror body
+                                        : IM_COL32(110, 205, 255, 235);  // a fallen peer's body
         dl->AddLine(ImVec2(L.x1, L.y1), ImVec2(L.x2, L.y2), col, S(1.6f));
         dl->AddCircleFilled(ImVec2(L.x1, L.y1), S(2.2f), col);
         dl->AddCircleFilled(ImVec2(L.x2, L.y2), S(2.2f), col);

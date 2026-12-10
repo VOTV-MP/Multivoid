@@ -7,8 +7,8 @@
 // joint dots as an ImGui overlay: the game thread publishes under a mutex, ui/hud.cpp draws it.
 //
 // Two targets per update: the local player's own native ragdoll (mainPlayer.ragdollActor), drawn
-// from the ragdoll's own head-camera view, and every remote peer's mirror body
-// (RemotePlayer::RagdollBody); each is lit while that body is ragdolling. The mirror body's only coupled bone is the pelvis, and extending that is the point.
+// from the ragdoll's own head-camera view, and every remote peer's displayed fall
+// (RemotePlayer::FlopComponent); each is lit while that fall is shown.
 //
 // Off by default; the host's grant decides (coop/session/local_grants). Off is one atomic load per tick; on with no active
 // ragdoll, a few cheap reads and a controller call at 30 Hz; the per-bone GetSocketLocation and
@@ -23,7 +23,7 @@ inline constexpr int kMaxLines = 512;  // ~bones per body x active bodies; kel r
 
 struct Line {
     float   x1, y1, x2, y2;  // screen-space bone -> parent segment
-    uint8_t kind;            // 0 = LOCAL native ragdoll, 1 = remote peer's mirror body
+    uint8_t kind;            // 0 = LOCAL native ragdoll, 1 = a fallen peer's body (its own Mesh, or the plush)
 };
 
 struct Snapshot {

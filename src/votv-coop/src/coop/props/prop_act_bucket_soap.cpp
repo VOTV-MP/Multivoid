@@ -178,15 +178,11 @@ void OnRelease(uint8_t slot) {
 void OnPeerGone(uint8_t slot) {
     if (!InRoster(slot)) return;
     g_judged[slot] = Judged{};
-    for (auto& family : g_budget) family[slot].Reset();
 }
 
 void OnDisconnect() {
     for (const char*& said : g_unreadSaid) said = nullptr;
-    coop::bucket_hold::OnDisconnect();
     for (Judged& j : g_judged) j = Judged{};
-    for (auto& family : g_budget)
-        for (N::IntentBucket& b : family) b.Reset();
     g_replayHeld.Reset();
 }
 

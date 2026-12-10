@@ -217,6 +217,7 @@ void Install(coop::net::Session* session) {
         ue_wrap::atv_condition::Resolve();
         coop::atv_hit_guard::InstallHitGuard();      // the seven ComponentHit interceptors -- Tick refuses to run without them
         SubscribeDepartures();  // a departed peer must not hold an ATV hostage
+        InstallEngineSound();   // the engine's sound on every peer's copy follows the seat table's announced changes
         g_installed = true;
     }
 }
@@ -252,6 +253,7 @@ void OnReliable(const coop::net::AtvStatePayload& payload, uint8_t senderPeerSlo
         coop::atv_drill_events::NotePoseApplied(key, e.actor, true, 0, false);
         coop::atv_condition_sync::ApplyPayload(e, payload, /*fromHost*/ false);
         TakeControls(e, payload.stateBits);
+        TakeThrottle(e, payload.driveBits);
         NoteSyncerHealth(e, senderPeerSlot, A::GetHealth(e.actor));
         coop::net::AtvStatePayload out = payload;
         // Fuel and health are the host's copy's (atv_host_sync.h), as the syncer's block left them, and the ack is the
@@ -268,6 +270,9 @@ void OnReliable(const coop::net::AtvStatePayload& payload, uint8_t senderPeerSlo
             static_cast<uint8_t>((payload.stateBits & coop::net::kAtvControlBits) | coop::net::kAtvFromSyncer);
         StampHostTrap(e, out);
         out.adopt = 0;
+        // The throttle is the one drive bit a client may set; the rest of the byte and the pad are the host's to zero.
+        out.driveBits = static_cast<uint8_t>(payload.driveBits & coop::net::kAtvThrottle);
+        std::memset(out.drivePad, 0, sizeof(out.drivePad));
         if (coop::atv_drill_events::On())
             coop::atv_drill_events::Note(coop::atv_drill_events::kStampBuilt, coop::atv_drill_events::KeyTag(key),
                                          static_cast<int32_t>(out.riderEid), 1);
@@ -277,7 +282,8 @@ void OnReliable(const coop::net::AtvStatePayload& payload, uint8_t senderPeerSlo
 
     // A client takes the host's table FIRST, before any return: the stamp is what the host decided.
     const uint8_t localSlot = coop::players::Registry::Get().LocalPeerId();
-    coop::atv_seat_table::SetSeat(e, payload.occupantSlot, payload.syncerSlot, "stamp", /*forgetHorn*/false);
+    coop::atv_seat_table::SetSeat(e, payload.occupantSlot, payload.syncerSlot,
+                                 payload.adopt != 0 ? coop::atv_seat_table::kWhyAdopt : "stamp", /*forgetHorn*/false);
     coop::atv_seat_table::SetRider(e, payload.riderEid, nullptr, "stamp");
     // The trap rides every block the host sends, so it is taken before the authority return like the rest of the stamp.
     // The blocks that carry it are counted first, as the host sent them (the drill's event that the bit arrived).
@@ -306,6 +312,7 @@ void OnReliable(const coop::net::AtvStatePayload& payload, uint8_t senderPeerSlo
     // host's, and its presence is consumed only for the host's own copy (atv_condition_sync.h).
     coop::atv_condition_sync::ApplyPayload(e, payload, /*fromHost*/ true);
     TakeControls(e, payload.stateBits);
+    TakeThrottle(e, payload.driveBits);
 }
 
 // The mirror half (atv_runtime_mirror.cpp) reaches the map through these (atv_sync_internal.h);
@@ -504,6 +511,7 @@ void Tick() {
     g_blockRefusals.Flush(std::chrono::steady_clock::now());
     if (!A::EnsureResolved()) return;
     RegisterWithScanHub();  // safety net for any order where Tick precedes Install
+    SettleEngineWatch();
     if (!IndexCurrent()) return;  // index belongs to a dead world -- wait for the hub's next pass
     auto* s = g_session.load(std::memory_order_acquire);
 

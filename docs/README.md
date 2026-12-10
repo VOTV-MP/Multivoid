@@ -62,6 +62,7 @@ messages, the late-join answer, the known limits with their evidence, and the co
 | [props-buckets.md](props-buckets.md) | Buckets and cement bags: the host's water and concrete, the rows, a client's verbs as asked families, a dropped item's record gate |
 | [radio-and-tv.md](radio-and-tv.md) | Radios and TVs: the placed radio, the TV and the ATV's radio keep the host's track, time and picture on every peer |
 | [props-printer.md](props-printer.md) | The 3D printer: the host's print, the job a client's copy follows, the printed object and its stand-in, a client's ask and the host's node |
+| [props-verbs.md](props-verbs.md) | Prop verbs, family by family (the treasure chest, the bee box): a client's verb asked and judged, a two-phase verb's grant, the host's state on every copy |
 | [prop-coasting.md](prop-coasting.md) | Props in motion with no hand on them: the host's drive set, its feeders (a hook, a broom, a birth, a let-go, a body's push), the cap and the rest rule |
 | [deployables.md](deployables.md) | The tools that leave an actor behind: the grappling hook, rope and fishing rod, host-owned casts, the anchor handoff and the hook's host-side tie |
 | [piles.md](piles.md) | Trash piles: the host's id across pile and clump, the client's grab as an intent, the dispenser piles |

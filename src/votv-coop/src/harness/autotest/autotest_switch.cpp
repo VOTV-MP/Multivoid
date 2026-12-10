@@ -1,13 +1,13 @@
 // harness/autotest/autotest_switch.cpp -- TEST-ONLY: a light's and the hot plate's switch are the host's
-// (coop/props/prop_switch_sync). A verdict is decided by an event; a bound passing with none is INVALID. Armed by
+// (coop/props/prop_act_switch, a family of prop_act). A verdict is decided by an event; a bound passing with none is INVALID. Armed by
 // switch_drill on both peers (VOTVCOOP_CAN_DIR); the host drops a desk lamp, a floor lamp, a wall light, a spotlight head,
-// a hot plate, a beacon and a spotlight tripod by the game's own spawn, in a row in front of itself.
+// a hot plate, a beacon, a spotlight tripod and an arir lamp by the game's own spawn, in a row in front of itself.
 //   press   The client walks to each prop with the director and presses its switch by the prop's own verb, the one the use
-//         key ends in (the plate's switch, then its heat level; the tripod head's "use" by name). The lane refuses the
+//         key ends in (the plate's switch, then its heat level; the tripod head's "use" by name). The family cancels the
 //         press on the client's copy and asks the host: the copy must not change and the press must be asked once (FAIL
 //         where it changed, INVALID, naming the class, where the verb neither asks nor changes anything). The client's
-//         fence is the host's answer; the host then judges: its own copy holds the asked state (FAIL where it does not:
-//         the host refused), landed exactly one change for the press, and the client's copy reads the host's state.
+//         fence is the host's reply; the host then judges: its own copy holds the asked state (FAIL where it does not:
+//         the host refused), told exactly one change for the press, and the client's copy reads the host's state.
 //         `rig: VERDICT switch PASS|FAIL|INVALID`. Red: prop_switch_host_refuse.
 //   refuse, record, join   autotest_switch_join.cpp.
 
@@ -24,9 +24,12 @@
 #include "coop/dev/drill_marker.h"
 #include "coop/dev/drill_props.h"
 #include "coop/element/registry.h"
+#include "coop/net/protocol.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
-#include "coop/props/prop_switch_sync.h"
+#include "coop/props/prop_act_host.h"
+#include "coop/props/prop_act_state.h"
+#include "coop/props/prop_act_switch.h"
 #include "ue_wrap/actors/item_spawn.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
@@ -51,10 +54,37 @@ namespace E  = ue_wrap::engine;
 namespace EL = coop::element;
 namespace PS = harness::autotest::peer_signal;
 namespace RV = coop::rig_verdict;
-namespace SW = coop::prop_switch_sync;
+namespace SW = coop::prop_act_switch;
+namespace AH = coop::prop_act_host;
+namespace AS = coop::prop_act_state;
 using disc_drill::OnGameThread;
 
 // ---- the cast ----
+
+HostCount ReadHost(uint32_t eid) {
+    HostCount h;
+    h.granted = AH::AnsweredFor(1, coop::net::PropActReason::Granted);
+    h.refused = AH::AnsweredTotal(1) - h.granted;
+    const AS::Counts s = AS::Read();
+    h.changes = s.changes;
+    h.told = eid ? AS::dev::ToldOf(eid, SW::kStateKind) : 0;
+    h.resent = s.resent;
+    const SW::Counts c = SW::Read();
+    h.clicks = c.clicks;
+    h.ran = c.ran;
+    h.unlanded = c.unlanded;
+    return h;
+}
+
+bool ForgeAsk(uint32_t eid, bool on, uint16_t id, uint8_t level) {
+    coop::net::PropActRequestPayload p{};
+    p.id = id;
+    p.family = static_cast<uint8_t>(coop::net::PropActFamily::Switch);
+    p.eid = eid;
+    p.verb[0] = on ? 1 : 0;
+    p.verb[1] = static_cast<char>(level);
+    return harness::session_runtime::Session().SendReliableToSlot(0, coop::net::ReliableKind::PropActRequest, &p, sizeof(p));
+}
 
 void* PropOf(uint32_t eid) { return EL::LiveActorOfType(static_cast<EL::ElementId>(eid), EL::ElementType::Prop); }
 
@@ -239,21 +269,20 @@ void RunHost() {
         if (!Await(kTag, Sig("ready", k).c_str(), kWalkSec, text)) return;
         // Before the go, so the client's press cannot land first: the host's copy as it stands and the lane's count.
         Sw was;
-        uint32_t landed0 = 0, clicks0 = 0;
+        HostCount h0;
         OnGameThread([&] {
             was = ReadSw(SwitchedOf(eids[pr.prop], pr.prop), pr.prop);
-            landed0 = SW::Read().landed;
-            clicks0 = SW::Read().clicks;
+            h0 = ReadHost(eids[pr.prop]);
         });
         PS::Mark(Sig("go", k).c_str());
         std::string said;
         if (!Await(kTag, Sig("pressed", k).c_str(), kStepSec, said)) return;
-        // The client's fence is the host's answer, so the host's copy and its lane's count are settled here.
+        // The client's fence is the host's reply, so the host's copy and its counts are settled here.
         Sw host;
-        SW::Counts c1;
+        HostCount h1;
         OnGameThread([&] {
             host = ReadSw(SwitchedOf(eids[pr.prop], pr.prop), pr.prop);
-            c1 = SW::Read();
+            h1 = ReadHost(eids[pr.prop]);
         });
         Sw client;
         if (!host.ok || !ParseSw(said, client)) {
@@ -268,14 +297,15 @@ void RunHost() {
         if (!was.ok || !(host == want)) {
             Decide(kTag, RV::Outcome::Fail,
                    "the client's press of %s did not switch the host's copy: it read on=%d level=%d, then on=%d level=%d, wanted on=%d "
-                   "level=%d (asks taken=%u refused=%u unlanded=%u)",
-                   pr.what, was.on ? 1 : 0, was.level, host.on ? 1 : 0, host.level, want.on ? 1 : 0, want.level, c1.taken,
-                   c1.refused, c1.unlanded);
+                   "level=%d (asks granted=%u refused=%u unlanded=%u)",
+                   pr.what, was.on ? 1 : 0, was.level, host.on ? 1 : 0, host.level, want.on ? 1 : 0, want.level,
+                   h1.granted - h0.granted, h1.refused - h0.refused, h1.unlanded - h0.unlanded);
             return;
         }
-        if (c1.landed - landed0 != 1) {
-            Decide(kTag, RV::Outcome::Fail, "the host's copy landed %u changes for the client's one press of %s",
-                   c1.landed - landed0, pr.what);
+        // This lamp's own count: `changes` is every prop's, and a lamp's birth is told in the same window.
+        if (h1.told - h0.told != 1) {
+            Decide(kTag, RV::Outcome::Fail, "the host told %u states of its %s for the client's one press of %s", h1.told - h0.told,
+                   c.name, pr.what);
             return;
         }
         if (!(client == host)) {
@@ -292,23 +322,23 @@ void RunHost() {
             if (sscanf_s(said.c_str(), "%d %d %d", &on, &level, &clientClicks) != 3) clientClicks = -1;
         }
         const uint32_t wantClicks = c.click ? 1u : 0u;
-        const uint32_t hostClicks = c1.clicks - clicks0;
+        const uint32_t hostClicks = h1.clicks - h0.clicks;
         if (clientClicks < 0 || hostClicks != wantClicks || static_cast<uint32_t>(clientClicks) != wantClicks) {
             Decide(kTag, RV::Outcome::Fail,
                    "the client's press of %s was heard as %u click(s) on the host and %d on the client, wanted %u on each",
                    pr.what, hostClicks, clientClicks, wantClicks);
             return;
         }
-        UE_LOGI("switch-drill: HOST press %zu (%s) held: on=%d level=%d, one change landed, %u click(s) on each peer", k, pr.what,
+        UE_LOGI("switch-drill: HOST press %zu (%s) held: on=%d level=%d, one change told, %u click(s) on each peer", k, pr.what,
                 host.on ? 1 : 0, host.level, wantClicks);
         PS::Mark(Sig("ok", k).c_str());
     }
-    SW::Counts c;
-    OnGameThread([&] { c = SW::Read(); });
+    HostCount total;
+    OnGameThread([&] { total = ReadHost(); });
     Decide(kTag, RV::Outcome::Pass,
-           "the client's %zu presses were each refused on its copy and asked, switched the host's copy once, and the client's copy "
-           "read the host's state (%u asks taken)",
-           kPressCount, c.taken);
+           "the client's %zu presses were each cancelled on its copy and asked, switched the host's copy once, and the client's copy "
+           "read the host's state (%u asks granted)",
+           kPressCount, total.granted);
     UE_LOGI("switch-drill: DONE on host");
 }
 
@@ -357,7 +387,7 @@ void RunClient() {
         PS::Mark(Sig("ready", k).c_str());
         if (!Await(kTag, Sig("go", k).c_str(), kStepSec, text)) return;
 
-        // The press, as the use key ends it, on the client's copy: the lane refuses it and asks the host, so the copy
+        // The press, as the use key ends it, on the client's copy: the family cancels it and asks the host, so the copy
         // stays as it was until the host's state comes back.
         Sw before, after;
         SW::Counts c0, c1;
@@ -386,14 +416,15 @@ void RunClient() {
             // Nothing changed and nothing was asked: the verb does not reach the switch, or the lane's gate missed it. The
             // run cannot tell which, so it is not a verdict on the lane.
             Decide(kTag, RV::Outcome::Invalid,
-                   "the %s's own verb (%s) asked the host %u times and changed nothing: it does not reach this switch, or the lane's "
+                   "the %s's own verb (%s) asked the host %u times and changed nothing: it does not reach this switch, or the family's "
                    "press watch missed it",
                    c.name, pr.what, asked);
             return;
         }
-        // The fence: the host's answer to the ask, its state for this prop, whether it switched or refused.
-        if (!WaitGT("the host's state for the pressed prop", kStepSec,
-                    [&] { return SW::Read().received > c0.received && SW::Read().lastEid == eids[pr.prop]; })) {
+        // The fence: the host's reply to the ask, which follows the state it told on the one ordered stream, whether it
+        // switched or refused.
+        if (!WaitGT("the host's reply for the pressed prop", kStepSec,
+                    [&] { return SW::Read().replies > c0.replies && SW::Read().lastReplyEid == eids[pr.prop]; })) {
             PS::Mark("end", std::string("I the host answered nothing for ") + pr.what);
             return;
         }
@@ -416,14 +447,20 @@ namespace harness::autotest {
 DWORD WINAPI SwitchDrillThread(LPVOID /*arg*/) {
     namespace D = switch_drill;
     const std::string arm = coop::config::ResolveEnum(coop::config_registry::rows::switch_drill);
-    const bool join = arm == "join", refuse = arm == "refuse", record = arm == "record", smoke = arm == "smoke";
+    const bool join = arm == "join", refuse = arm == "refuse", record = arm == "record", smoke = arm == "smoke",
+               toggle = arm == "toggle", level = arm == "level", bind = arm == "bindquiet";
     if (smoke) coop::dev::drill_marker::Enable();
-    if (!peer_signal::Begin(join ? D::kTagJoin : refuse ? D::kTagRefuse : record ? D::kTagRecord : smoke ? D::kTagSmoke : D::kTag)) return 0;
+    const char* const tag = join ? D::kTagJoin : refuse ? D::kTagRefuse : record ? D::kTagRecord : smoke ? D::kTagSmoke
+                          : toggle ? D::kTagToggle : level ? D::kTagLevel : bind ? D::kTagBind : D::kTag;
+    if (!peer_signal::Begin(tag)) return 0;
     if (!IsClientRole()) {
         if (smoke) D::RunSmokeHost();
         else if (join) D::RunJoinHost();
         else if (refuse) D::RunRefuseHost();
         else if (record) D::RunRecordHost();
+        else if (toggle) D::RunToggleHost();
+        else if (level) D::RunLevelHost();
+        else if (bind) D::RunBindHost();
         else D::RunHost();
     } else if (smoke) {
         D::RunSmokeClient();
@@ -434,6 +471,12 @@ DWORD WINAPI SwitchDrillThread(LPVOID /*arg*/) {
         D::RunRefuseClient();
     } else if (record) {
         D::RunRecordClient();
+    } else if (toggle) {
+        D::RunToggleClient();
+    } else if (level) {
+        D::RunLevelClient();
+    } else if (bind) {
+        D::RunBindClient();
     } else {
         D::RunClient();
     }

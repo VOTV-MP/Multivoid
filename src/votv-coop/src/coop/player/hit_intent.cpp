@@ -46,6 +46,9 @@ constexpr int kTag = 0x43484954;  // 'CHIT'
 std::atomic<coop::net::Session*> g_session{nullptr};
 coop::net::Session* LoadSession() { return g_session.load(std::memory_order_acquire); }
 
+// Set once at the shots' install, before the watch can fire a client's call.
+ShotRouter g_shotRouter = nullptr;
+
 float Dist(const FVector& a, const FVector& b) {
     const float dx = a.X - b.X, dy = a.Y - b.Y, dz = a.Z - b.Z;
     return std::sqrt(dx * dx + dy * dy + dz * dz);
@@ -98,6 +101,11 @@ FVector HitPoint(const sg::Call& c, const ParamLayout& layout) {
 sg::Verdict OnAddDamagePre(const sg::Call& c) {
     coop::net::Session* s = LoadSession();
     if (!s || !s->connected() || s->role() != coop::net::Role::Client) return sg::Verdict::Run;
+    // A gun's hit is the shots' to send and to answer for: the swing claims below would make a melee intent of it.
+    if (g_shotRouter) {
+        sg::Verdict verdict = sg::Verdict::Run;
+        if (g_shotRouter(c, verdict)) return verdict;
+    }
     // The targets are asked in turn; a claim has read the swing as this machine's own player's, and hands it back.
     Swing swing;
     bool byProp = false;
@@ -284,6 +292,8 @@ bool ReadLocalSwing(const sg::Call& c, Swing& out) {
     std::memcpy(&out.impact, impactAt, sizeof(out.impact));
     return true;
 }
+
+void SetShotRouter(ShotRouter router) { g_shotRouter = router; }
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);

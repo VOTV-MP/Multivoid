@@ -24,6 +24,7 @@ const char* TypeName(ElementType t) {
     case ElementType::Kerfur:     return "kerfur";
     case ElementType::WorldActor: return "world-actor";
     case ElementType::Building:   return "building";
+    case ElementType::Decal:      return "decal";
     default:                      return "unknown";
     }
 }
@@ -45,7 +46,7 @@ void Tick() {
     if (!s_on || s_subscribed) return;
     if (!DS::Install()) return;
     for (ElementType t : {ElementType::Player, ElementType::Prop, ElementType::Npc, ElementType::Kerfur,
-                          ElementType::WorldActor, ElementType::Building})
+                          ElementType::WorldActor, ElementType::Building, ElementType::Decal})
         DS::Subscribe(t, &OnDeath);
     s_subscribed = true;
     UE_LOGI("[DEATH] census armed on every element type");

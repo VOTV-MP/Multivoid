@@ -366,6 +366,12 @@ SendRateControl::Published SendRateControl::PublishedFor(int slot) const {
     return out;
 }
 
+int64_t SendRateControl::GoodputSumBps() const {
+    int64_t sum = 0;
+    for (int i = 0; i < kSlots; ++i) sum += slots_[i].pubGoodputBps.load(std::memory_order_relaxed);
+    return sum;
+}
+
 void SendRateControl::Sample(int slot, const LinkSample& in, uint64_t nowMs) {
     if (slot < 0 || slot >= kSlots) return;
     Measured& m = Take_(slot);
@@ -403,6 +409,17 @@ void SendRateControl::Sample(int slot, const LinkSample& in, uint64_t nowMs) {
                              static_cast<int64_t>(in.sentUnackedReliable) +
                              static_cast<int64_t>(in.backlogBytes),
                          std::memory_order_relaxed);
+        // The goodput over the last kGoodputSamples published deliveries, before the stamp that tells a reader the
+        // sample is whole: this sample against the oldest still in the window, per second.
+        const int64_t now = s.pubDelivered.load(std::memory_order_relaxed);
+        m.gpMs[m.gpNext] = nowMs;
+        m.gpDelivered[m.gpNext] = now;
+        m.gpNext = (m.gpNext + 1) % kGoodputSamples;
+        if (m.gpCount < kGoodputSamples) ++m.gpCount;
+        const int oldest = m.gpCount < kGoodputSamples ? 0 : m.gpNext;
+        const uint64_t span = nowMs - m.gpMs[oldest];
+        s.pubGoodputBps.store(m.gpCount >= 2 && span > 0 ? (now - m.gpDelivered[oldest]) * 1000 / static_cast<int64_t>(span) : 0,
+                              std::memory_order_relaxed);
         s.pubSampleMs.store(static_cast<int64_t>(nowMs), std::memory_order_release);
     }
     // Busy in EITHER direction. A link with queued work of its own is busy, and so is one merely

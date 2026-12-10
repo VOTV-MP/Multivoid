@@ -74,6 +74,7 @@
 #include "coop/props/hacksaw_cut.h"
 #include "coop/props/prop_food_sync.h"
 #include "coop/player/hand_record_sync.h"  // a held item's own record on its hand mirrors
+#include "coop/items/item_contents.h"  // the host's count of the items a player owns
 #include "coop/world/cover_sync.h"  // the desk's back plates and the stations' doors are the host's
 #include "coop/world/plant_gate.h"  // the plant bodies a client refuses: its counts end with the session
 #include "coop/interactables/woodchipper_gate.h"  // the chipper bodies a client refuses: its counts end with the session
@@ -81,6 +82,7 @@
 #include "coop/world/media_device_sync.h"
 #include "coop/dev/dev_lanes.h"  // the developer drills, probes and selftests, wired in one place
 #include "coop/save/save_transfer.h"
+#include "coop/object_content/content.h"  // the object-content lane
 #include "coop/session/join_beacon.h"
 #include "coop/interactables/interactable_sync.h"
 #include "coop/interactables/atv_part_intent.h"  // a client's work on an ATV's wheels and spare
@@ -166,6 +168,9 @@
 #include "coop/world/skele_chair_sync.h"   // the skeleton in the centre chair for every player
 #include "coop/interactables/woodchipper_chip_sync.h"
 #include "coop/props/photo_flash_sync.h"
+#include "coop/props/craft_sync.h"  // a workbench's crafting is the host's
+#include "coop/props/detector_sync.h"  // a metal detector's beep and pulse, every player's
+#include "coop/interactables/cremator_fuel.h"  // the cremator's fuel, valve and nozzle are the host's
 
 namespace coop::subsystems {
 
@@ -225,6 +230,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::cremator_hit::OnDisconnect();  // say the cremator hits sent and applied, forget the once-per-session latches
     coop::vent_crawler_sync::OnDisconnect();
     coop::hand_record_sync::OnDisconnect();  // the hands' records and half-assemblies
+    coop::item_contents::OnDisconnect();  // the held pours are dropped; the counts stay with the world
     coop::cover_sync::OnDisconnect();  // the covers sent, the asks and states queued
     coop::sound_relay::OnDisconnect();
     coop::desk_short_sync::OnDisconnect();
@@ -237,7 +243,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::sleepingbag_sync::OnDisconnect();
     coop::item_activate::OnDisconnect();
     coop::weather_sync::OnDisconnect();
-    coop::explosion_sync::OnDisconnect();  // the class table and the counters, and the request lane's queues, shot tables and client state
+    coop::explosion_sync::OnDisconnect();  // the class table, the counters, the request lane's queues, the shots lane's tables
     coop::explosion_parking::OnDisconnect();  // the counters, after a summary
     coop::interactable_sync::OnDisconnect();
     coop::keypad_sync::OnDisconnect();
@@ -321,18 +327,22 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::prop_park::OnDisconnect();  // after both receivers gave their props back: the holds a park still has
     coop::rider_hold::OnDisconnect();  // last: any movement still held ticks again
     coop::balance_sync::OnDisconnect();  // reset the balance broadcast dedup
-    coop::spill_sync::OnDisconnect();
+    coop::spill_sync::OnDisconnect(edge);
     coop::ground_hose_sync::OnDisconnect();
     // Last, after every element drain: the client's transfer state, its received identity map (whose binds resolve
     // against Elements, so it must outlive their drain) and the ephemeral zcoop_<pid> slot the join wrote, which the
     // boot sweep's one-hour cutoff would otherwise collect. On a host this clears its own per-slot streams only.
     coop::save_transfer::OnDisconnect();
+    coop::object_content::OnDisconnect();  // the picture lane's tables
     coop::save_notice::OnDisconnect();  // drop the save count and the once-said latch
     coop::fridge_knock_sync::OnDisconnect();
     coop::skele_chair_sync::OnDisconnect();
     coop::woodchipper_chip_sync::OnDisconnect();
     coop::photo_flash_sync::OnDisconnect();
     coop::door_dent_sync::OnDisconnect();
+    coop::craft_sync::OnDisconnect();
+    coop::detector_sync::OnDisconnect();
+    coop::cremator_fuel::OnDisconnect();  // the values sent and known
     coop::element::Registry::Get().ReportBandPeaksAtSessionEnd();  // the drains above freed their ids: say each id band's peak
     // Every pin on a world-scoped object is session-scoped, so after a full teardown the
     // world-scoped pin count must be zero. A non-zero answer names the module still anchoring the

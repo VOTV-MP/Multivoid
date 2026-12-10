@@ -1,12 +1,12 @@
 // harness/autotest/autotest_switch_join.cpp -- TEST-ONLY: the switch drill's refuse, record and join arms (see autotest_switch.cpp).
 //   refuse  The host drops a lamp beside itself and the client walks away from it with the director, past what the judge
-//         allows; there it sets its own copy on and forges the ask: the host must refuse it (out of reach), keep its lamp off,
-//         answer, and the client's copy must read off again. Red: prop_switch_reach_off.
+//         allows; there it forges a PropActRequest of the Switch family asking the lamp on: the host must refuse it once (out of
+//         reach), grant none, keep its lamp off, and the client must be told the refusal's reason. Red: prop_act_reach_off.
 //   record  A client writes its lamp's switch on and publishes the copy's save record: at the record's land the host's lamp
-//         must still be off and no state sent, the bit being the lane's. Red: fieldmask_off, the record lane's keep.
+//         must still be off and no state told, the bit being the state kind's. Red: fieldmask_off, the record lane's keep.
 //   join    With the rig's --rejoin. The host cuts the returning client a world and only then switches the cast on, so the
 //         snapshot alone carries it; FAIL at the ready edge where it sent fewer states than the cast, else each copy must
-//         read the host's (VOTVCOOP_SWITCH_DRILL_REJOIN=1 for the second life). Red: prop_switch_snapshot_off.
+//         read the host's (VOTVCOOP_SWITCH_DRILL_REJOIN=1 for the second life). Red: prop_act_snapshot_off.
 //   Verdicts: `rig: VERDICT switch-refuse|switch-record|switch-join PASS|FAIL|INVALID`.
 
 #include "harness/autotest.h"
@@ -22,7 +22,9 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/props/prop_save_data.h"
-#include "coop/props/prop_switch_sync.h"
+#include "coop/props/prop_act_request.h"
+#include "coop/props/prop_act_state.h"
+#include "coop/props/prop_act_switch.h"
 #include "coop/save/save_transfer.h"
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/log.h"
@@ -41,7 +43,9 @@ namespace harness::autotest::switch_drill {
 namespace PS = harness::autotest::peer_signal;
 namespace RV = coop::rig_verdict;
 namespace E  = ue_wrap::engine;
-namespace SW = coop::prop_switch_sync;
+namespace SW = coop::prop_act_switch;
+namespace RQ = coop::prop_act_request;
+namespace AS = coop::prop_act_state;
 using disc_drill::OnGameThread;
 
 // ---- refuse ----
@@ -68,11 +72,11 @@ void RunRefuseHost() {
     }
     ue_wrap::FVector lamp{};
     bool placed = false;
-    SW::Counts c0;
+    HostCount h0;
     OnGameThread([&] {
         void* const p = PropOf(eid);
         placed = p && E::TryGetActorLocation(p, lamp);
-        c0 = SW::Read();
+        h0 = ReadHost();
     });
     if (!placed) {
         Decide(kTagRefuse, RV::Outcome::Invalid, "the dropped lamp could not be placed");
@@ -98,32 +102,35 @@ void RunRefuseHost() {
     PS::Mark("far");
     std::string said;
     if (!Await(kTagRefuse, "answered", kStepSec, said)) return;
+    // The client's word: its copy's state, then the reply it took to the forged ask (granted, PropActReason).
     Sw host, client;
-    SW::Counts c1;
+    int granted = -1, reason = -1;
+    HostCount h1;
     OnGameThread([&] {
         host = ReadSw(SwitchedOf(eid, 0), 0);
-        c1 = SW::Read();
+        h1 = ReadHost();
     });
-    if (!host.ok || !ParseSw(said, client)) {
+    if (!host.ok || !ParseSw(said, client) || sscanf_s(said.c_str(), "%*d %*d %d %d", &granted, &reason) != 2) {
         Decide(kTagRefuse, RV::Outcome::Invalid, "the lamp's switch could not be read on the host or from the client's word '%s'", said.c_str());
         return;
     }
     if (host.on) {
         Decide(kTagRefuse, RV::Outcome::Fail,
-               "the forged ask from %.0f cm away switched the host's lamp on (asks taken=%u)", puppetCm, c1.taken - c0.taken);
+               "the forged ask from %.0f cm away switched the host's lamp on (asks granted=%u)", puppetCm, h1.granted - h0.granted);
         return;
     }
-    if (c1.refused - c0.refused != 1 || c1.answered - c0.answered != 1) {
-        Decide(kTagRefuse, RV::Outcome::Fail, "the forged ask was refused %u times and answered %u times (wanted once each)",
-               c1.refused - c0.refused, c1.answered - c0.answered);
+    if (h1.refused - h0.refused != 1 || h1.granted != h0.granted) {
+        Decide(kTagRefuse, RV::Outcome::Fail, "the forged ask was refused %u times and granted %u times (wanted once and never)",
+               h1.refused - h0.refused, h1.granted - h0.granted);
         return;
     }
-    if (client.on) {
-        Decide(kTagRefuse, RV::Outcome::Fail, "the host refused and answered, and the client's copy still reads on");
+    if (granted != 0 || reason != static_cast<int>(coop::net::PropActReason::Reach)) {
+        Decide(kTagRefuse, RV::Outcome::Fail, "the host refused the forged ask and the client was told granted=%d reason=%d (wanted 0 and reach)",
+               granted, reason);
         return;
     }
     Decide(kTagRefuse, RV::Outcome::Pass,
-           "the forged ask from %.0f cm away was refused once and answered, the host's lamp stayed off and the client's copy read off again",
+           "the forged ask from %.0f cm away was refused once as out of reach, the client was told so, and the host's lamp stayed off",
            puppetCm);
     UE_LOGI("switch-drill: REFUSE DONE on host");
 }
@@ -189,35 +196,25 @@ void RunRefuseClient() {
     UE_LOGI("switch-drill: CLIENT stands %s cm from the lamp", away);
     PS::Mark("away", away);
     if (!Await(kTagRefuse, "far", kStepSec, text)) return;
-    // The copy's own switch written, so it differs from the host's: what the refusal's answer must put right.
-    bool forced = false;
-    uint32_t received0 = 0;
-    OnGameThread([&] {
-        void* const copy = SwitchedOf(eid, 0);
-        forced = ForceSw(copy, 0, true) && ReadSw(copy, 0).on;
-        received0 = SW::Read().received;
-    });
-    if (!forced) {
-        Decide(kTagRefuse, RV::Outcome::Invalid, "the client's copy of the lamp could not be switched on to differ from the host's");
+    // The ask no press made, forged as a raw request: its reply matches no pending ask, so the stale-reply seam holds it.
+    uint32_t stale0 = 0;
+    OnGameThread([&] { stale0 = RQ::dev::LastStaleReply().count; });
+    if (!ForgeAsk(eid, true, kForgedId)) {
+        Decide(kTagRefuse, RV::Outcome::Invalid, "the forged PropActRequest could not be sent");
         return;
     }
-    coop::net::PropSwitchPayload p{};
-    p.eid = eid;
-    p.on = 1;
-    const bool sent = harness::session_runtime::Session().SendReliable(coop::net::ReliableKind::PropSwitchIntent, &p, sizeof(p));
-    if (!sent) {
-        Decide(kTagRefuse, RV::Outcome::Invalid, "the forged PropSwitchIntent could not be sent");
-        return;
-    }
-    UE_LOGI("switch-drill: CLIENT forged a PropSwitchIntent on for eid %u", eid);
-    if (!WaitGT("the host's answer to the forged ask", kStepSec,
-                [&] { return SW::Read().received > received0 && SW::Read().lastEid == eid; })) {
+    UE_LOGI("switch-drill: CLIENT forged a PropActRequest on for eid %u", eid);
+    RQ::dev::LastReply reply;
+    if (!WaitGT("the host's answer to the forged ask", kStepSec, [&] {
+            reply = RQ::dev::LastStaleReply();
+            return reply.count > stale0 && reply.id == kForgedId;
+        })) {
         PS::Mark("end", "I the host answered nothing for the forged ask");
         return;
     }
     Sw now;
     OnGameThread([&] { now = ReadSw(SwitchedOf(eid, 0), 0); });
-    PS::Mark("answered", SwText(now));
+    PS::Mark("answered", SwText(now) + " " + std::to_string(static_cast<int>(reply.granted)) + " " + std::to_string(static_cast<int>(reply.reason)));
     UE_LOGI("switch-drill: REFUSE DONE on client");
 }
 
@@ -256,12 +253,13 @@ void RunRecordHost() {
         return;
     }
     Sw was;
-    SW::Counts c0;
+    HostCount h0;
     const LandObserverScope observer;
     OnGameThread([&] {
         void* const lamp = SwitchedOf(eid, 0);
         was = ReadSw(lamp, 0);
-        c0 = SW::Read();
+        AS::Changed(lamp);   // the lamp's off is told once, so a later `upd` of the record's load tells nothing new
+        h0 = ReadHost();
         g_recordKey = ue_wrap::prop::GetKeyString(lamp);
         g_recordLanded = false;
         coop::prop_save_data::dev::SetLandObserver(&OnRecordLand);
@@ -279,14 +277,14 @@ void RunRecordHost() {
         PS::Mark("end", "I the client's record never landed on the host");
         return;
     }
-    SW::Counts c1;
-    OnGameThread([&] { c1 = SW::Read(); });
+    HostCount h1;
+    OnGameThread([&] { h1 = ReadHost(); });
     if (g_recordAtLand.on) {
-        Decide(kTagRecord, RV::Outcome::Fail, "the client's record switched the host's lamp on: the record lane wrote the lane's own bit");
+        Decide(kTagRecord, RV::Outcome::Fail, "the client's record switched the host's lamp on: the record lane wrote the switch's own bit");
         return;
     }
-    if (c1.landed != c0.landed) {
-        Decide(kTagRecord, RV::Outcome::Fail, "the host's lamp changed %u time(s) with the client's record, though it reads off", c1.landed - c0.landed);
+    if (h1.changes != h0.changes) {
+        Decide(kTagRecord, RV::Outcome::Fail, "the host told %u state(s) of its lamp with the client's record, though it reads off", h1.changes - h0.changes);
         return;
     }
     Decide(kTagRecord, RV::Outcome::Pass, "the client's record, which carried its lamp switched on, left the host's lamp off and sent no state");
@@ -334,7 +332,7 @@ void RunJoinHost() {
     uint32_t captures0 = 0, snap0 = 0;
     OnGameThread([&] {
         captures0 = coop::save_transfer::WorldCapturesFor(1);
-        snap0 = SW::Read().snapshot;
+        snap0 = AS::SnapshotSentOf(SW::kStateKind);
     });
     PS::Mark("host_ack");
     // The returning client's world is cut before the cast is switched on, so no save carries the change: it reaches the
@@ -375,7 +373,7 @@ void RunJoinHost() {
     }
     UE_LOGI("switch-drill: HOST switched the cast on after the cut of the returning client's world: %s", states.c_str());
     uint32_t atEdge = 0;
-    if (!rejoin::AwaitNextLifeReady(gen, [&] { atEdge = SW::Read().snapshot - snap0; })) return;
+    if (!rejoin::AwaitNextLifeReady(gen, [&] { atEdge = AS::SnapshotSentOf(SW::kStateKind) - snap0; })) return;
     UE_LOGI("switch-drill: HOST the rejoined client's world is up; %u switch state(s) sent at its edge", atEdge);
     // Decided at the edge: the cast on at the ready edge and fewer than its size told to the joiner cannot change later.
     if (atEdge < kCastCount) {
@@ -424,10 +422,10 @@ void RunRejoin() {
         Decide(kTagJoin, RV::Outcome::Invalid, "the host's edge text '%s' does not parse", text.c_str());
         return;
     }
-    // The ordered channel brought the snapshot: every state the host sent at the edge has arrived and none waits for a copy.
+    // The ordered channel brought the snapshot: every switch state the host sent at the edge has arrived as a joiner's and none waits
+    // for a copy (the counts are the switch kind's alone: a chest or a bee box in the world is no term of it).
     if (!WaitGT("the host's snapshot received and none held", kStepSec, [&] {
-            const SW::Counts c = SW::Read();
-            return c.received >= sent && c.held == 0;
+            return AS::SnapshotTakenOf(SW::kStateKind) >= sent && AS::HeldOf(SW::kStateKind) == 0;
         }) ||
         !CopiesUp(eids)) {
         PS::Mark("end", "I the snapshot or the copies did not come");

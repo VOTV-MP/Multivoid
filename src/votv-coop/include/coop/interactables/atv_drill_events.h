@@ -3,7 +3,7 @@
 // Each ATV mechanism that a drill judges says, at the point where its outcome is decided, one record: a request opened or
 // not, an answer arriving, a state applied, a block admitted, a request judged or refused, a module refunded, a battery spawned, a seat or a rider changed,
 // a body seated, a kerfur riding. The drill reads the records and decides on them, never on a clock; a time bound in the
-// drill can only call a run INVALID. The records are kept only while the `atv_gate_drill` or the `atv_riders_drill` row is on
+// drill can only call a run INVALID. The records are kept only while the `atv_gate_drill`, `atv_riders_drill` or `atv_engine_drill` row is on
 // (a static compare at each emit point), 256 per event, newest over oldest.
 // Written on the game thread, read from the drill's thread under one lock.
 //
@@ -38,7 +38,7 @@ enum Event : int {
     kPark,         // HOST: a request's turn. i0 slot, i1 phase (0 parked for the slot's world, 1 answered after a park, 2 answered with the slot not ready)
     kPoseApplied,  // a pose block corrected the copy. i0 KeyTag, i1 role (0 the host, applying the syncing client's block; 1 a client, taking a placed block), i2 the actor's object slot, f0 the block's riderEid, f1 1 when it came from the ATV's syncer
     kSeatChange,   // a seat or rider change of an entry was announced. i0 occupantBefore<<8|occupantAfter, i1 riderAfter, i2 subscribers that ran, i3 KeyTag, f0 riderBefore
-    kBodySeat,     // a body owner's outcome for a slot. i0 slot, i1 (0 released, 1 attached, 2 held no body, 3 resolve failed), i2 KeyTag, f0 the body's distance from the ATV root (cm, at an attach), f1 isOnAtv (0/1), f2 collision (0/1)
+    kBodySeat,     // a body owner's outcome for a slot. i0 slot, i1 (0 released, 1 attached, 2 held no body, 3 resolve failed, 4 released for a fall), i2 KeyTag, f0 the body's distance from the ATV root (cm, at an attach), f1 isOnAtv (0/1), f2 collision (0/1)
     kRide,         // a ride owner's outcome for an eid. i0 eid, i1 (0 off, 1 rides, 2 held unbound, 3 held hidden, 4 held no atv, 5 refused class), i2 KeyTag, f0 the kerfur's distance to sitarrow (cm, at a ride), f1 at an off: the mirror was still attached when the clear began (1/0)
     kStampBuilt,   // HOST: a block was built. i0 KeyTag, i1 riderEid, i2 1 = the re-send of a syncer's block
     kInvite,       // HOST: the kerfur steps of a client's seat edge. i0 KeyTag, i1 (1 invited, 0 released, 2 turned back), i2 kerfur count
@@ -49,6 +49,8 @@ enum Event : int {
     kRefused,      // HOST: a request answered with a refusal. i0 op, i1 reason, i2 slot
     kBatteryBound, // a prop_atvcarbattery_C mirror bound by the prop lane (a client's arrival of a host-spawned battery). i0 the actor's object slot
     kBatteryCharged, // a save record applied onto a prop_atvcarbattery_C (a client's mirror takes the charge only from it). i0 the actor's object slot, f0 its charge after
+    kThrottle,     // a block's throttle edge was taken by this copy (atv_engine). i0 1 down / 0 up, i1 1 when this copy shows the engine (the drive sound is steered), i2 the drive-start component's IsActive read after the steer (1 active, 0 inactive, -1 not read: no engine shown or the call failed), i3 KeyTag
+    kEngine,       // a copy's engine sound was started or stopped for a seat change (atv_engine), after its calls ran. i0 0 start / 1 stop, i1 1 when every call ran, i2 1 when a start played the start cue, i3 KeyTag
     kEventCount
 };
 

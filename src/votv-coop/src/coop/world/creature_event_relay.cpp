@@ -9,6 +9,7 @@
 #include "coop/world/creature_event_relay.h"
 #include "creature_event_relay_internal.h"  // co-located private header (src tree, not include/)
 
+#include "coop/net/net_clock.h"
 #include "coop/net/session.h"
 
 #include "ue_wrap/core/call.h"
@@ -44,9 +45,9 @@ UE_FACT_FN(kRowSetEvent, "creature_event_relay", nullptr, L"setEvent", AnyClass)
 bool g_watchInstalled = false;
 bool g_watchLive = false;
 bool g_subscribed = false;
+bool g_installWarned = false;
+uint64_t g_installRetryAtMs = 0;
 bool g_announced = false;
-int  g_subscribeRetry = 0;
-bool g_subscribeWarned = false;
 int  g_libCdoRetry = 0;
 bool g_libCdoWarned = false;
 
@@ -211,18 +212,16 @@ void Install(coop::net::Session* session) {
             }
         }
     }
-    // A refused Subscribe is said once, then retried quietly on every 120th call.
-    if (!g_subscribed) {
-        if (g_subscribeRetry > 0) {
-            --g_subscribeRetry;
-        } else if (EL::death_seam::Install()) {
-            g_subscribed = EL::death_seam::Subscribe(EL::ElementType::Npc, &OnNpcEnd);
-            if (!g_subscribed) {
-                if (!g_subscribeWarned) {
-                    g_subscribeWarned = true;
-                    UE_LOGW("creature_event_relay: the death seam took no subscription for creatures -- retried");
-                }
-                g_subscribeRetry = 120;
+    // The seam's install can fail until the engine hook is armed: said once, asked again at most once a second.
+    if (!g_subscribed && coop::net::NowMs() >= g_installRetryAtMs) {
+        if (EL::death_seam::Install()) {
+            EL::death_seam::Subscribe(EL::ElementType::Npc, &OnNpcEnd);
+            g_subscribed = true;
+        } else {
+            g_installRetryAtMs = coop::net::NowMs() + 1000;
+            if (!g_installWarned) {
+                g_installWarned = true;
+                UE_LOGW("creature_event_relay: the death seam did not install -- retried each second");
             }
         }
     }

@@ -60,8 +60,8 @@ public:
     // ---- The control law's constants ----
 
     // The envelope. The floor is an honest minimum -- a join on a link that thin is slow, not
-    // broken. The ceiling is the save pump's own output, the biggest producer in the tree:
-    // kChunksPerTick (coop/save/save_transfer.cpp) x kSaveChunkBytes (coop/net/protocol.h) at
+    // broken. The ceiling is the bulk pump's own output, the biggest producer in the tree:
+    // BulkSender::kChunksPerTick x kBulkChunkBytes (coop/net/bulk) at
     // 60 Hz. A rate above it paces nothing that exists.
     static constexpr int64_t kFloorBps   = 32 * 1024;
     static constexpr int64_t kCeilingBps = 4LL * 56 * 1024 * 60;
@@ -176,6 +176,12 @@ public:
     };
     Published PublishedFor(int slot) const;
 
+    // What the host's links DELIVER together per second, each over its last kGoodputSamples samples (about two seconds),
+    // reliable bytes only, from the published `deliveredBytes`: a delivery measurement, so it holds under any send-rate
+    // law. A link adds 0 until its window holds two samples, and again after its teardown. Any thread.
+    int64_t GoodputSumBps() const;
+    static constexpr int kGoodputSamples = 20;
+
     // The probe this slot owes, if one is due; false when the link is idle or a probe went out
     // within the cadence. Net thread. The caller sends `out` and, if the send fails, says so.
     bool NextProbe(int slot, uint64_t nowMs, LinkProbePayload& out);
@@ -289,6 +295,10 @@ private:
         // overdrive bound pulled back, which is the number that says whether it is load-bearing.
         int      climbCount = 0, brakeCount = 0, anchorCount = 0, deadCount = 0, holdCount = 0;
         int      rateWrites = 0;
+        // The goodput window: the last kGoodputSamples (sample time, delivered bytes) pairs, a ring.
+        uint64_t gpMs[kGoodputSamples]{};
+        int64_t  gpDelivered[kGoodputSamples]{};
+        int      gpCount = 0, gpNext = 0;
     };
 
     struct Slot {
@@ -302,7 +312,9 @@ private:
         std::atomic<int64_t> pubDelivered{0};
         std::atomic<int64_t> pubQueue{0};
         std::atomic<int64_t> pubSampleMs{0};
+        std::atomic<int64_t> pubGoodputBps{0};
         void ClearPublished() {
+            pubGoodputBps.store(0, std::memory_order_relaxed);
             pubSampleMs.store(0, std::memory_order_relaxed);
             pubDelivered.store(0, std::memory_order_relaxed);
             pubQueue.store(0, std::memory_order_relaxed);

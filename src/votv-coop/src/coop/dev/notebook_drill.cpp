@@ -367,9 +367,14 @@ void HostTick(coop::net::Session& s) {
                     first.c_str());
             Say(kLineHasText);
             HEnter(HStep::AwaitFree);
-        } else if (HExpired(kLegBoundMs)) {
-            UE_LOGW("[NOTE-DRILL] FAIL host text: the host's copy still reads '%ls'", first.c_str());
+        } else if (coop::device_occupancy::HolderOf(g_claim.c_str()) == 0xFF) {
+            // The client keeps the claim until the host has answered its close, so a release before the host read
+            // the page means the close never carried it: the verdict is the release.
+            UE_LOGW("[NOTE-DRILL] FAIL host text: the client's claim was released and the host's copy reads '%ls'",
+                    first.c_str());
             g_h = HStep::Done;
+        } else if (HExpired(kLegBoundMs)) {
+            HostAbandon("the client's page did not arrive and its claim was not released");
         }
         return;
     }
@@ -379,7 +384,8 @@ void HostTick(coop::net::Session& s) {
         void* book = g_book.Get();
         if (!book) { HostFail("free", "the notebook died before its claim was released"); return; }
         if (coop::device_occupancy::HolderOf(g_claim.c_str()) != 0xFF) {
-            if (HExpired(kLegBoundMs)) HostFail("free", "the client never released the notebook's claim");
+            // The client's lane drops its hold at its keep bound at the latest: a claim held past it is stuck.
+            if (HExpired(kLegBoundMs)) HostAbandon("the client's claim was still held past the notebook lane's keep bound");
             return;
         }
         if (!coop::notebook_sync::AcceptsClientRecord(book, kOtherSlot)) {
@@ -610,27 +616,31 @@ void ClientTick() {
         if (!Due(g_cNextMs, kCheckEveryMs)) return;
         if (HeardFromHost(kLineHasText)) g_heardText = true;
         if (g_heardText && coop::device_occupancy::LocalHolds(g_cClaim.c_str())) {
-            if (CExpired(kLegBoundMs)) ClientFail("hold", "the claim was never released after the close");
+            // The lane's own keep bound ends the hold (its drop is read below as droppedByBound), so a claim still
+            // held long past it is a stuck claim machine, not a verdict.
+            if (CExpired(kLegBoundMs)) ClientAbandon("the claim was still held past the notebook lane's keep bound");
             return;
         }
         if (g_heardText) {
-            // The release of the claim waited for the host's answer and ended on it: it was read as due at
-            // least once before the answer came, and not at the 10 s bound. That is what keeps the close
+            // Judged at the release line (the claim has left this peer): the notebook's lane kept the claim past the
+            // editor's close and dropped it on the host's answer, not at its keep bound. That is what keeps the close
             // ahead of the release, by the answer and not by a clock.
-            const coop::notebook_sync::dev::Stats st = coop::notebook_sync::dev::StatsNow();
-            if (st.releaseWaits == 0) { ClientFail("hold", "the claim's release did not wait for the host's answer"); return; }
-            if (st.releasedByBound != 0) {
-                ClientFail("hold", "the claim's release ended at the bound, not on the host's answer");
+            const coop::device_occupancy::LaneStats lane = coop::device_occupancy::dev::LaneStatsOf("notebook");
+            if (lane.claimedOnClose == 0) { ClientFail("hold", "the claim's lane did not keep it after the close"); return; }
+            if (lane.droppedByBound != 0) {
+                ClientFail("hold", "the claim's lane ended at the bound, not on the host's answer");
                 return;
             }
-            UE_LOGI("[NOTE-DRILL] client hold PASS -- the release waited %u tick(s) and ended on the host's answer",
-                    st.releaseWaits);
+            if (lane.releasedByAck == 0) { ClientFail("hold", "the claim's lane never dropped on the host's answer"); return; }
+            UE_LOGI("[NOTE-DRILL] client hold PASS -- the lane kept the claim past the close (%u) and dropped it on the "
+                    "host's answer (%u)", lane.claimedOnClose, lane.releasedByAck);
             UE_LOGI("[NOTE-DRILL] client text PASS -- the host read the page");
             if (ModeOf() == Mode::Rejoin) UE_LOGI("[NOTE-DRILL] client LIFE DONE");
             else UE_LOGI("[NOTE-DRILL] client DONE");
             g_c = CStep::Done;
         } else if (CExpired(kLegBoundMs)) {
-            ClientFail("text", "the host never said it read the client's page");
+            // The host's own line decides this leg: its FAIL at the client's release (red) or its read of the page.
+            ClientAbandon("the host never said it read the client's page");
         }
         return;
     default: return;

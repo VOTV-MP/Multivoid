@@ -2,7 +2,7 @@
 // M-b moves the target by the host's TeleportClient order: the `/cremate` verb under test, not a drill's
 // convenience teleport (the director rule binds drills; the admin verb's own move is what is measured).
 //   =1 (CLIENT): opens the nearest cremator's door, walks to the firebox with the director (which places a long
-//     walk at the base bed's anchor first, `director: PLACED at the bed anchor`), steps in until the begin-overlap
+//     walk at an anchor first, the base bed or a stand beside another player: `director: PLACED ...`), steps in until the begin-overlap
 //     fires, shuts the door, pulls the lever on its own copy, logs a line a second.
 //   =host (HOST): once slot 1's join settled, opens the nearest door, sends slot 1 a TeleportClient to the firebox
 //     (landing = the begin-overlap for the puppet, 600 ticks bound), shuts the door, pulls the lever.

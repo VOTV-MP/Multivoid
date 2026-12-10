@@ -1,5 +1,5 @@
 // coop/dev/explosion_drill.h -- [dev] the explosion lane's drill (ini explosion_drill=off|dissolve|apply|coast|
-// spawn_malformed|source_host|source_client|request_* / env VOTVCOOP_EXPLOSION_DRILL). Each arm runs the roles named.
+// spawn_malformed|source_host|source_client|source_shots|request_* / env VOTVCOOP_EXPLOSION_DRILL). Each arm runs the roles named.
 // dissolve (CLIENT acts): a bomb barrel is broken in the world load (the dissolve comes by class name) and in the
 // loaded world (by class); its explosion must never reach begin-play, and the dissolved actor must be gone.
 // apply, coast, spawn_malformed (HOST and CLIENT; nobody walks): a blast point B near the client; apply blasts the
@@ -24,6 +24,8 @@ namespace coop::dev::explosion_drill {
 // string compare when off. request_witch is the one request arm with a seat for a launcher: the host spawns a witch
 // car, the client walks to it with the director, sits in it and fires its rocket at a crate the host puts on its camera's
 // line, and the host judges the shot and the blast apart (an expired rocket leaves the blast half INCONCLUSIVE).
+// source_shots is the source arm both roles act on: each peer's minigun and pistol fire body counted per shot, then the
+// host's rocket seen from the client; "DONE PASS arm=source_shots" once every leg measured, else "ABANDONED INVALID".
 void Tick(coop::net::Session* s);
 
 // The load half of dissolve. Game thread, once per pump tick, the world load included.

@@ -5,12 +5,13 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/element/intent_authority.h"
-#include "coop/interactables/grime_sync.h"
+#include "coop/interactables/grime_decal_wire.h"
+#include "coop/interactables/grime_decal_drain.h"
+#include "coop/interactables/grime_decal_host.h"
 #include "coop/net/intent_bucket.h"
 #include "coop/net/intent_queue.h"
 #include "coop/net/refusal_tally.h"
 #include "coop/net/session.h"
-#include "coop/net/wire_key_util.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"  // PerSlotState
@@ -85,13 +86,21 @@ constexpr float kReachSlackCm = 100.0f;
 // A fall that lands within this of the host's value minus the step is no cut: float arithmetic on both sides.
 constexpr float kStepEps = 0.01f;
 
-// A sender's asks run from one ordered queue at a bounded rate. The measure run read about 3.3 asks a second per decal (the
-// drill's own 300 ms stroke; the game's sponge loop is 4 a second, prop_sponge dump line 87) and one decal under a sponge's
-// overlap, so 16 a second with a burst of 16 holds several decals at once; a human's sponge over a cluster of decals is the
-// reading still to take.
-constexpr coop::net::IntentBudget kBudget{16.0f, 16.0f};
-// The keys one sender may have queued; an ask of a key already queued is folded into it.
-constexpr size_t kMaxPending = 64;
+// A sender's asks run from one ordered queue at a bounded rate, sized per DECAL: a sponge stroke lowers every cleanable decal in
+// its sphere, and each is an element of its own with an ask of its own. A stroke's decals, as measured: the client_sponge arm's
+// layered spot queued at most 6 decals at once (its `grime-judge: queue peak=` line, read on the rig). The game's sponge loop
+// strikes 4 a second (prop_sponge dump line 87; the measure run read 3.3 a second per decal), so a player stroking such a spot asks
+// 4 x 6 = 24 a second. The budget is twice that, 48 a second with a burst of 48 (eight strokes of 6 at once), and a tick serves
+// every head the bucket holds a token for, so the rate served is the budget's and no frame rate's. A human's sponge over a wider
+// cluster is the reading still to take: the peak line says what any drill's strokes needed.
+constexpr size_t kStrokeDecals = 6;
+constexpr float kStrokesPerSecond = 4.0f;
+constexpr float kAsksPerSecond = 2.0f * kStrokesPerSecond * static_cast<float>(kStrokeDecals);
+constexpr coop::net::IntentBudget kBudget{kAsksPerSecond, kAsksPerSecond};
+// The decals one sender may have queued; an ask of a decal already queued is folded into it. A second of strokes names at most 4
+// strokes x 6 decals at each of 5 places (a sweep of the sponge along a wall) = 120, so 128: a client's frame hitch that delivers
+// that second at once is queued whole, and only a rain pass's hundreds (answered with the host's value) pass it.
+constexpr size_t kMaxPending = 128;
 // How long a head waits for its sender's first pose before it is refused.
 constexpr uint64_t kNoBodyBoundMs = 10000;
 
@@ -111,32 +120,35 @@ uint64_t NowMs() {
         std::chrono::steady_clock::now().time_since_epoch()).count());
 }
 
-// One queued key of one sender; its lowest asked value waits in the slot's map, since a later ask of the key lowers it.
+// What a sender asked of one decal: the lowest value asked (a later ask of the decal lowers it) and the generation of the
+// element's id the ask named.
+struct Ask {
+    float   value = 0.f;
+    uint8_t gen = 0;
+};
+
+// One queued decal of one sender; its ask waits in the slot's map.
 struct Item {
-    std::wstring key;
-    uint64_t     waitSinceMs = 0;  // since when the head waits for its sender's body; 0 = not waiting
+    uint16_t eid = 0;
+    uint64_t waitSinceMs = 0;  // since when the head waits for its sender's body; 0 = not waiting
 };
 
 struct Slot {
     coop::net::IntentQueue<Item> queue;
-    std::unordered_map<std::wstring, float> asked;
+    std::unordered_map<uint16_t, Ask> asked;
     uint64_t lastAskMs = 0;  // when this sender's previous ask arrived: the grime_log line's stroke cadence
-    std::unordered_set<std::wstring> owed;   // keys the queue could not take: each is answered with the host's value
+    std::unordered_set<uint16_t> owed;   // decals the queue could not take: each is answered with the host's value
     uint64_t windowStartMs = 0;
     uint32_t windowAsks = 0;
     size_t   windowPeak = 0;
     size_t   windowOwed = 0;
+    size_t   strokePeak = 0;  // the most decals queued at once since the last drill fence: the bound is sized from it
+    uint32_t fenceOwed = 0;   // drill markers of this sender's strokes that wait for its queue to empty
 };
 coop::roster_ledger::PerSlotState<Slot> g_slots;
 
-// The last rain grant per key, so a key is washed at most once in the rain's own period.
-std::unordered_map<std::wstring, uint64_t> g_rainLast;
-
-// The dev red arm of the judge: the host applies a client's fall as it came, as before the judge. Resolved once.
-bool JudgeOff() {
-    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::grime_judge_off);
-    return s;
-}
+// The last rain grant per decal, so a decal is washed at most once in the rain's own period.
+std::unordered_map<uint16_t, uint64_t> g_rainLast;
 
 // The dev red arm of the rain route: its checks are skipped, so an ask the host's own weather would refuse is granted.
 bool RainOpen() {
@@ -148,6 +160,18 @@ bool RainOpen() {
 // own was read, so a stronger kind's stroke is cut. Resolved once.
 bool SpongeBase() {
     static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::grime_sponge_base);
+    return s;
+}
+
+// The dev red arm of the generation check: an ask is judged whatever generation of its element's id it names.
+bool GenIgnored() {
+    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::grime_gen_off);
+    return s;
+}
+
+// The dev row of client_refused: every ask on a known decal is refused and answered with the host's value.
+bool RefuseAll() {
+    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::grime_judge_refuse);
     return s;
 }
 
@@ -245,7 +269,7 @@ Roof RoofOf(void* decal) {
 
 // The rain route: the host is itself raining, and the decal is one the rain's pass would wash on the host's copy and the
 // sender's body is within the rain's radius. `applicable` says the host rains, so a refusal names the rain.
-Route RainRoute(coop::net::Session& s, uint8_t slot, const std::wstring& key, void* decal,
+Route RainRoute(coop::net::Session& s, uint8_t slot, uint16_t eid, void* decal,
                 const ue_wrap::FVector& centre, bool& applicable) {
     Route r;
     bool found = false;
@@ -284,7 +308,7 @@ Route RainRoute(coop::net::Session& s, uint8_t slot, const std::wstring& key, vo
     r.dist = subject.distUU;
     r.allowed = subject.reachUU;
     if (!subject) { r.why = coop::element::OutcomeName(subject.outcome); return r; }
-    const auto last = g_rainLast.find(key);
+    const auto last = g_rainLast.find(eid);
     if (last != g_rainLast.end() && NowMs() - last->second + kRainPeriodSlackMs < kRainPeriodMs) {
         r.why = "washed by the rain a moment ago";
         return r;
@@ -301,16 +325,18 @@ void Refuse(uint8_t slot, const char* why) {
 // False keeps the head at its sender's queue: the host has no body for the sender yet, so its reach cannot be measured,
 // and the head waits for the body, up to a bound. Everything else is granted or refused, and consumed.
 bool Execute(coop::net::Session& s, Slot& sl, Item& it, uint8_t slot) {
-    const auto asked = sl.asked.find(it.key);
-    if (asked == sl.asked.end()) return true;  // every queued key has its entry; nothing to judge without one
-    const float value = asked->second;
-    const auto consume = [&]() { sl.asked.erase(it.key); return true; };
+    const auto asked = sl.asked.find(it.eid);
+    if (asked == sl.asked.end()) return true;  // every queued decal has its entry; nothing to judge without one
+    const float value = asked->second.value;
+    const auto consume = [&]() { sl.asked.erase(it.eid); return true; };
 
-    void* decal = coop::grime_sync::DecalOfKey(it.key);
+    // The decal's element may have ended, or its id been reissued, since the ask was queued.
+    void* decal = coop::grime_decal_host::ActorOf(it.eid);
     float host = 0.f;
-    if (!decal || !coop::grime_sync::HostValueOf(it.key, decal, host)) {
+    if (!decal || (!GenIgnored() && coop::grime_decal_host::GenOf(it.eid) != asked->second.gen) ||
+        !coop::grime_decal_host::ValueOf(it.eid, host)) {
         ++g_stats.refusedNodecal;
-        Refuse(slot, "refused nodecal: a key naming no decal the host holds");
+        Refuse(slot, "refused nodecal: an element the host no longer holds, or holds under another generation");
         return consume();
     }
     // A player who is not alive cleans nothing and is not answered: judged before reach and the routes, as the coffee and
@@ -327,7 +353,12 @@ bool Execute(coop::net::Session& s, Slot& sl, Item& it, uint8_t slot) {
         return consume();
     }
     // A refused ask on a known decal is answered with the host's value, which raises the asker's optimistic copy back.
-    const auto answerHost = [&]() { coop::grime_sync::AnswerAsker(s, it.key, host, slot); };
+    const auto answerHost = [&]() { coop::grime_decal_host::AnswerAsker(slot, it.eid, host); };
+    if (RefuseAll()) {
+        Refuse(slot, "refused by the dev row grime_judge_refuse");
+        answerHost();
+        return consume();
+    }
     if (!coop::element::IntentTarget::ForClientIntent(s, slot, kArmLengthCm).HasBody()) {
         const uint64_t now = NowMs();
         if (!it.waitSinceMs) it.waitSinceMs = now;
@@ -350,7 +381,7 @@ bool Execute(coop::net::Session& s, Slot& sl, Item& it, uint8_t slot) {
     const Route tool = ToolRoute(s, slot, decal, centre, halfDiag, inHand);
     // The rain's step never exceeds a tool's, so its roof trace runs only when the tool route did not hold.
     Route rain;
-    if (!tool.ok || RainOpen()) rain = RainRoute(s, slot, it.key, decal, centre, raining);
+    if (!tool.ok || RainOpen()) rain = RainRoute(s, slot, it.eid, decal, centre, raining);
     if (RainOpen() && !rain.ok) {  // the red arm: the rain route skips its checks
         rain.ok = true;
         rain.step = kRainSub * kCleanFactor;
@@ -395,8 +426,8 @@ bool Execute(coop::net::Session& s, Slot& sl, Item& it, uint8_t slot) {
             break;
         }
         if (ProbeLog())
-            UE_LOGI("grime_judge: DENY slot=%u key='%ls' asked %.2f of %.2f -- tool: %s (%.0f uu); rain: %s (%.0f uu)",
-                    static_cast<unsigned>(slot), it.key.c_str(), value, host, tool.why ? tool.why : "-", tool.dist,
+            UE_LOGI("grime_judge: DENY slot=%u eid=%u asked %.2f of %.2f -- tool: %s (%.0f uu); rain: %s (%.0f uu)",
+                    static_cast<unsigned>(slot), static_cast<unsigned>(it.eid), value, host, tool.why ? tool.why : "-", tool.dist,
                     rain.why ? rain.why : "-", rain.dist);
         answerHost();
         return consume();
@@ -406,23 +437,23 @@ bool Execute(coop::net::Session& s, Slot& sl, Item& it, uint8_t slot) {
     const bool cut = value < floorValue - kStepEps;
     const float granted = cut ? floorValue : value;
     if (tool.ok) ++g_stats.toolGrants;
-    else { ++g_stats.rainGrants; g_rainLast[it.key] = NowMs(); }
+    else { ++g_stats.rainGrants; g_rainLast[it.eid] = NowMs(); }
     if (cut) ++g_stats.clamped;
     if (granted <= 0.f) {
         // The game destroys one past zero (lines 236-241 of the grime_C dump); a stroke that reports zero is its last, so zero is the end.
         ++g_stats.ended;
-        coop::grime_sync::GrantEnd(decal);
+        coop::grime_decal_host::GrantEnd(it.eid);
     } else {
         ++g_stats.granted;
-        coop::grime_sync::GrantFall(s, it.key, decal, granted, slot, cut);
+        coop::grime_decal_host::GrantFall(it.eid, granted);
     }
     // The distance each grant was measured at, with the reach allowed for it: the first of a session's grants always, the rest
     // under grime_log, so the reach slack reads from any run.
     static uint32_t s_grantsSaid = 0;
     if (ProbeLog() || s_grantsSaid < 64) {
         ++s_grantsSaid;
-        UE_LOGI("grime_judge: GRANT slot=%u key='%ls' asked %.2f of %.2f -> %.2f%s (step %.2f; tool %.0f of %.0f uu, rain %.0f of "
-                "%.0f uu)", static_cast<unsigned>(slot), it.key.c_str(), value, host, granted, cut ? " cut" : "", step,
+        UE_LOGI("grime_judge: GRANT slot=%u eid=%u asked %.2f of %.2f -> %.2f%s (step %.2f; tool %.0f of %.0f uu, rain %.0f of "
+                "%.0f uu)", static_cast<unsigned>(slot), static_cast<unsigned>(it.eid), value, host, granted, cut ? " cut" : "", step,
                 tool.dist, tool.allowed, rain.dist, rain.allowed);
     }
     return consume();
@@ -439,7 +470,7 @@ bool Execute(coop::net::Session& s, Slot& sl, Item& it, uint8_t slot) {
 // a session and holds the destroy of any grime decal in an announced world, except the lane's own (the host's end applied
 // here, a spill the lane removes: AllowDestroy). A destroy inside a clean or a wallFixer_fix is a player's or the
 // rain's fall, which the host judges: the lane's POST asks zero for it. Any other is no ask, and the host's world decides:
-// its own end of the decal reaches this peer as kGrimeGone. The verb's frame is read from the scope the lane marks on the
+// its own end of the decal reaches this peer as the kEnd of its element. The verb's frame is read from the scope the lane marks on the
 // body (the script gate's RAII mark), never from a counter a fault could leave raised.
 UE_FACT_FN(kRowK2Destroy, "grime_judge", L"Actor", L"K2_DestroyActor", Declared);
 
@@ -533,26 +564,26 @@ bool TakeHeld(void* decal) {
 
 bool HoldIsOff() { return g_seamSettled && !g_seamFn; }
 
-// The keys a sender's queue could not take, answered with the host's value, a few a tick: a refusal of a known decal is never
-// silent, so the asker's lowered copy is raised back, and a key refused again before its answer is one answer (a set).
+
+// The decals a sender's queue could not take, answered with the host's value, a few a tick: a refusal of a known decal is never
+// silent, so the asker's lowered copy is raised back, and a decal refused again before its answer is one answer (a set).
 constexpr size_t kOwedPerTick = 32;
 
-void AnswerOwed(coop::net::Session& s, uint8_t slot, Slot& sl) {
+void AnswerOwed(uint8_t slot, Slot& sl) {
     size_t sent = 0;
     for (auto it = sl.owed.begin(); it != sl.owed.end() && sent < kOwedPerTick;) {
-        void* const decal = coop::grime_sync::DecalOfKey(*it);
         float host = 0.f;
-        if (decal && coop::grime_sync::HostValueOf(*it, decal, host)) {
-            coop::grime_sync::AnswerAsker(s, *it, host, slot);
+        if (coop::grime_decal_host::ValueOf(*it, host)) {
+            coop::grime_decal_host::AnswerAsker(slot, *it, host);
             ++sent;
         }
         it = sl.owed.erase(it);
     }
 }
 
-// What one sender asked in a window of the rain's own period: how many asks, and the most keys its queue held at once. A
-// rain pass washes a random share of every decal near the client's camera in one tick, so this is the number the queue's cap
-// and the budget are sized on.
+// What one sender asked in a window of the rain's own period: how many asks, and the most decals its queue held at once. A
+// rain pass washes a random share of every decal near the client's camera in one tick, so a window may pass the queue's cap, and
+// the asks past it are counted as answered unqueued.
 constexpr uint64_t kWindowMs = kRainPeriodMs;
 
 void SayWindow(uint8_t slot, Slot& sl, uint64_t now) {
@@ -560,13 +591,25 @@ void SayWindow(uint8_t slot, Slot& sl, uint64_t now) {
     sl.windowPeak = std::max(sl.windowPeak, sl.asked.size());
     if (now - sl.windowStartMs < kWindowMs) return;
     if (sl.windowAsks >= 4)
-        UE_LOGI("grime_judge: slot %u asked %u time(s) in the last %llu ms; its queue held at most %zu key(s) (cap %zu), %zu "
+        UE_LOGI("grime_judge: slot %u asked %u time(s) in the last %llu ms; its queue held at most %zu decal(s) (cap %zu), %zu "
                 "answered unqueued", static_cast<unsigned>(slot), sl.windowAsks, static_cast<unsigned long long>(now - sl.windowStartMs),
                 sl.windowPeak, kMaxPending, sl.windowOwed);
     sl.windowStartMs = now;
     sl.windowAsks = 0;
     sl.windowPeak = sl.asked.size();
     sl.windowOwed = 0;
+}
+
+// A sender's asks are all judged: nothing queued, nothing coalesced into a queued ask, no answer owed.
+bool Drained(const Slot& sl) { return sl.queue.empty() && sl.asked.empty() && sl.owed.empty(); }
+
+void SayFences(uint8_t slot, Slot& sl) {
+    UE_LOGI("grime-judge: queue peak=%zu slot=%u (cap %zu)", sl.strokePeak, static_cast<unsigned>(slot), kMaxPending);
+    sl.strokePeak = 0;
+    for (; sl.fenceOwed > 0; --sl.fenceOwed) {
+        ++g_stats.fences;
+        UE_LOGI("grime-judge: fence slot=%u", static_cast<unsigned>(slot));
+    }
 }
 
 void Tick(coop::net::Session& session) {
@@ -577,15 +620,24 @@ void Tick(coop::net::Session& session) {
     const uint64_t now = NowMs();
     for (uint8_t slot = 1; slot < coop::net::kMaxPeers; ++slot) {
         Slot& sl = g_slots[slot];
-        sl.queue.Serve(kBudget, NowMs, [&](Item& it) {
-            return Execute(session, sl, it, slot) ? coop::net::Served::Done : coop::net::Served::Wait;
-        });
-        if (!sl.owed.empty()) AnswerOwed(session, slot, sl);
+        // Every head the bucket holds a token for, not one a tick: the budget's rate does not fall with the host's frame rate. Source
+        // serves every queued command of a tick the same way and clamps the excess to a count: the commandsToRun loop and
+        // sv_maxusrcmdprocessticks of reference/source-sdk-2013/src/game/server/player.cpp:3392-3414; here the bucket is the clamp.
+        // A head that waits (its sender's body is unread) or a dry bucket leaves the queue as it was, which ends the loop.
+        for (size_t before = sl.queue.size(); !sl.queue.empty();) {
+            sl.queue.Serve(kBudget, NowMs, [&](Item& it) {
+                return Execute(session, sl, it, slot) ? coop::net::Served::Done : coop::net::Served::Wait;
+            });
+            if (sl.queue.size() == before) break;
+            before = sl.queue.size();
+        }
+        if (!sl.owed.empty()) AnswerOwed(slot, sl);
+        if (sl.fenceOwed > 0 && Drained(sl)) SayFences(slot, sl);
         SayWindow(slot, sl, now);
     }
 }
 
-void OnAsk(coop::net::Session& session, const coop::net::KeyedScalarPayload& payload, uint8_t senderSlot) {
+void OnAsk(coop::net::Session& session, const coop::net::GrimeChange& change, uint8_t senderSlot) {
     if (session.role() != coop::net::Role::Host) return;
     if (senderSlot < 1 || senderSlot >= coop::net::kMaxPeers) return;
     ++g_stats.asked;
@@ -595,55 +647,67 @@ void OnAsk(coop::net::Session& session, const coop::net::KeyedScalarPayload& pay
         // decals asks each in one burst, so a gap near 0 is the same stroke).
         const uint64_t now = NowMs();
         Slot& from = g_slots[senderSlot];
-        UE_LOGI("grime_judge: ask slot=%u value %.2f, %llu ms after its previous ask", static_cast<unsigned>(senderSlot),
-                payload.value, static_cast<unsigned long long>(from.lastAskMs ? now - from.lastAskMs : 0));
+        UE_LOGI("grime_judge: ask slot=%u eid=%u value %.2f, %llu ms after its previous ask", static_cast<unsigned>(senderSlot),
+                static_cast<unsigned>(change.eid), change.value,
+                static_cast<unsigned long long>(from.lastAskMs ? now - from.lastAskMs : 0));
         from.lastAskMs = now;
     }
-    // The red arm: the host takes a client's message as it came, as the lane did before the judge.
-    if (JudgeOff()) {
-        coop::grime_sync::OnReliable(payload, senderSlot);
+    // An ask for an element the host does not hold, that the sender holds no bind of, or under another generation of its
+    // id is no ask of a decal this sender knows: refused unanswered and counted. It never creates state.
+    if (!coop::grime_decal_host::Has(change.eid)) {
+        ++g_stats.refusedNodecal;
+        Refuse(senderSlot, "refused nodecal: an element the host does not hold");
         return;
     }
-    std::wstring key = coop::net::StringFromWireKey(payload.key);
-    // Only the host ends a decal or sets a value as it is: a client's message of either kind, or naming nothing, is no fall.
-    if (key.empty() || payload.adopt != 0 || payload.value == coop::net::kGrimeGone) {
-        ++g_stats.refusedKind;
-        Refuse(senderSlot, "refused kind: an ended mark, a snapshot or no key (only the host sends those)");
+    if (!coop::grime_decal_drain::Holds(senderSlot, change.eid)) {
+        ++g_stats.refusedUnbound;
+        Refuse(senderSlot, "refused unbound: a decal the sender holds no bind of");
+        return;
+    }
+    if (!GenIgnored() && coop::grime_decal_host::GenOf(change.eid) != change.gen) {
+        ++g_stats.refusedGen;
+        Refuse(senderSlot, "refused gen: another generation of the element's id");
         return;
     }
     Slot& sl = g_slots[senderSlot];
-    const auto queued = sl.asked.find(key);
+    const auto queued = sl.asked.find(change.eid);
     if (queued != sl.asked.end()) {
-        // A later ask of a queued key is the decal's newer value: the lowest stands, and the one queue entry serves it.
-        queued->second = std::min(queued->second, payload.value);
+        // A later ask of a queued decal is its newer value: the lowest stands, and the one queue entry serves it.
+        queued->second.value = std::min(queued->second.value, change.value);
         ++g_stats.coalesced;
         return;
     }
-    if (!sl.queue.Push(Item{key, 0}, kMaxPending)) {
+    if (!sl.queue.Push(Item{change.eid, 0}, kMaxPending)) {
         ++g_stats.refusedQueue;
-        Refuse(senderSlot, "refused queue: the sender has the most keys queued it may");
-        // Its copy of the decal stands lowered: the key is owed the host's value (a key the host holds no decal for is not).
-        if (coop::grime_sync::DecalOfKey(key)) {
-            sl.owed.insert(std::move(key));
-            ++sl.windowOwed;
-        }
+        Refuse(senderSlot, "refused queue: the sender has the most decals queued it may");
+        // Its copy of the decal stands lowered: the decal is owed the host's value.
+        sl.owed.insert(change.eid);
+        ++sl.windowOwed;
         return;
     }
-    sl.asked.emplace(std::move(key), payload.value);
+    sl.asked.emplace(change.eid, Ask{change.value, change.gen});
+    sl.strokePeak = std::max(sl.strokePeak, sl.asked.size());
+}
+
+void OnStrokesMarker(uint8_t senderSlot) {
+    if (senderSlot < 1 || senderSlot >= coop::net::kMaxPeers) return;
+    Slot& sl = g_slots[senderSlot];
+    ++sl.fenceOwed;
+    if (Drained(sl)) SayFences(senderSlot, sl);   // no ask came, or every one is judged: the fence stands at once
 }
 
 void OnDisconnect() {
     const Stats& t = g_stats;
     if (t.asked || t.held || t.heldOff)
         UE_LOGI("grime_judge: session end -- asked=%llu coalesced=%llu granted=%llu cut=%llu ended=%llu (tool=%llu rain=%llu) "
-                "already=%llu refused: kind=%llu queue=%llu nodecal=%llu nobody=%llu reach=%llu notool=%llu rain=%llu; "
+                "already=%llu refused: queue=%llu nodecal=%llu nobody=%llu reach=%llu notool=%llu rain=%llu; "
                 "dead=%llu strength=%llu decalstrength=%llu uncleanable=%llu box=%llu rainsetting=%llu cleanableunread=%llu pose=%llu; "
                 "client destroys held=%llu left to run=%llu",
                 static_cast<unsigned long long>(t.asked), static_cast<unsigned long long>(t.coalesced),
                 static_cast<unsigned long long>(t.granted), static_cast<unsigned long long>(t.clamped),
                 static_cast<unsigned long long>(t.ended), static_cast<unsigned long long>(t.toolGrants),
                 static_cast<unsigned long long>(t.rainGrants), static_cast<unsigned long long>(t.already),
-                static_cast<unsigned long long>(t.refusedKind), static_cast<unsigned long long>(t.refusedQueue),
+                static_cast<unsigned long long>(t.refusedQueue),
                 static_cast<unsigned long long>(t.refusedNodecal), static_cast<unsigned long long>(t.refusedNobody),
                 static_cast<unsigned long long>(t.refusedReach), static_cast<unsigned long long>(t.refusedNotool),
                 static_cast<unsigned long long>(t.refusedRain), static_cast<unsigned long long>(t.refusedDead),
@@ -654,8 +718,10 @@ void OnDisconnect() {
                 static_cast<unsigned long long>(t.held),
                 static_cast<unsigned long long>(t.heldOff));
     g_stats = Stats{};
+    for (uint8_t slot = 1; slot < coop::net::kMaxPeers; ++slot) g_slots[slot].fenceOwed = 0;
     g_rainLast.clear();
     g_refusals.Clear();
+    coop::grime_decal_wire::Clear();
     g_heldInVerb = nullptr;   // a verb the session ended inside holds nothing for the next; Tick disarms the seam
 }
 

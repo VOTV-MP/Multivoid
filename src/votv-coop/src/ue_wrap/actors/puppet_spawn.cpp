@@ -246,10 +246,10 @@ static void* SpawnPuppetMainPlayer(const FVector& loc,
 
     // The AnimBP seeds: removeArms on (no grab-pose arm flail), walkSpeedMultiplier 1, and
     // lookingAtPlayer true (the two LookAt nodes live inside state lookAtPlayer and this flag gates
-    // its transitions; false exits the state and the head snaps to neutral). useLegIK is not
-    // written: the BP derives it each tick from MovementMode, which the anim drive mirrors from the
-    // source's airborne state. The seed alone cannot hold, since the BP recomputes the flag every
-    // update; the post-update hook re-asserts it. Both anim instances are seeded, since the puppet
+    // its transitions; false exits the state and the head snaps to neutral). useLegIK is never
+    // written, by the BP or by us: the leg IK lives only in normalState's cached pose. The seed
+    // alone cannot hold lookingAtPlayer, since the BP recomputes it every update; the post-update
+    // hook re-asserts it. Both anim instances are seeded, since the puppet
     // renders two bodies (mesh_playerVisible and the ACharacter::Mesh slot), each with its own
     // instance of the same class, and the look drive must hit both; the Mesh slot's instance is set
     // to `animClass` by construction, and a foreign or failed instance is skipped, since the

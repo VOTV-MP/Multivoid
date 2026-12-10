@@ -72,6 +72,10 @@ uint32_t CurrentSeq();
 // Its hints and sounds are not forwarded (only a Scope's are). A slot of 0xFF ends it. Game thread.
 void ForwardInBody(void* bodyFn, uint8_t slot, uint32_t seq);
 
+// CLIENT: whether the last hint this machine showed from the host was for request number `seq` (never for 0): the asker's own
+// refusal line need not show when the host's hint for the request came first. Game thread.
+bool HintShownFor(uint32_t seq);
+
 // CLIENT: the host's feedback for a verb this machine asked for: made here, as the verb would have made it. Game
 // thread.
 void OnFeedback(const coop::net::RequesterFeedbackPayload& p);

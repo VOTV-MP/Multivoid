@@ -277,9 +277,9 @@ std::mt19937& Rng() {
 }
 
 // The game's own extinguishing ray for another player's spray, cast from this peer's mirror of its hand along the sprayer's
-// synced aim each frame, as the sprayer's tick casts it along its camera. Every peer casts it: while fire runs on every
-// peer separately, this peer's own ray is the only way this peer's fire goes out. Transitional until fire itself is the
-// host's (the header says what that change deletes).
+// synced aim each frame, as the sprayer's tick casts it along its camera. The HOST alone casts it: fire is the host's
+// (coop/props/prop_act_fire), so its ray is the extinguish of every player's spray, and a client's copy of the fire goes
+// out when the host's does.
 void CastRays() {
     if (MirrorRayOff()) return;
     const uint8_t own = OwnSlot();
@@ -556,9 +556,7 @@ void OnSprayAsk(uint8_t s, const N::FireExtPayload& p) {
 
 void Install(coop::net::Session* session) {
     g_session = session;
-    if (!coop::hand_item::SubscribeHandApplied(&OnHandApplied))
-        UE_LOGE("fireext_sync: the hand lane's subscriber table is full -- a hold that stops being an extinguisher does not end "
-                "its spray");
+    coop::hand_item::SubscribeHandApplied(&OnHandApplied);
     if (g_watched) return;
     g_watched = true;
     const bool f = sg::WatchName(kRowFire, kTagFire, nullptr, &OnFirePost);
@@ -570,7 +568,7 @@ void Tick() {
     if (g_session && g_session->running() && g_session->connected()) {
         if (IsHost()) DrainCharges();
         else if (IsClient()) TickPending();
-        CastRays();
+        if (IsHost()) CastRays();
         TendSprays();
     }
     if (!g_watched || g_settled) return;

@@ -86,6 +86,11 @@ bool  GetBroken(void* atv);
 bool  SetBroken(void* atv, bool v);
 bool  CallUpdHealth(void* atv);
 
+// The ATV's own april1st: its begin play writes it from the machine's date (ATV.cpp:2795-2808), and the gamemode keeps one
+// of its own. False, `out` unchanged or nothing written, on null or a class without the property. Game thread.
+bool  GetApril1st(void* atv, bool& out);
+bool  SetApril1st(void* atv, bool v);
+
 // The battery: `battery`, a float charge, kNoBattery when none is fitted (the game's unscrewPanel writes -1, and a
 // fit takes the held battery's charge). `CallUpdBattery` is the game's repaint of it (the back lights, the lights).
 // GetBattery reads kNoBattery on null or an unresolved field; BatteryResolved says which. Game thread.
@@ -188,9 +193,40 @@ bool DestroyMirror(void* atv);
 // and nothing done, on a null or dead actor, an unresolved function or a call that did not dispatch. Game thread.
 bool Dismount(void* atv);
 
-// Where a seated driver's body goes: the world transform of the ATV's `playerHit`, where the ATV's own sit puts its
-// player (location and rotation). False on null, an unresolved ATV_C or component, or an unreadable transform. Game thread.
+// Where a seated driver's body goes: behind the handlebars, 100 cm ahead of the driver's `Camera` along the ATV's facing
+// and 25 cm above `sitarrow`, so it rides on the seat; turned as `sitarrow` is. The ATV's own sit puts its hidden player
+// at `playerHit` instead, about 1.15 m higher and 1 m back, over the passenger's place. False on null, an unresolved ATV_C
+// or component, or an unreadable transform. Game thread.
 bool GetSeatTransform(void* atv, FVector& loc, FRotator& rot);
+
+// The world transform of the ATV's `playerHit`, where the ATV's own sit puts its hidden player (location and rotation).
+// False on null, an unresolved ATV_C or component, or an unreadable transform. Game thread.
+bool GetPlayerHitTransform(void* atv, FVector& loc, FRotator& rot);
+
+// The engine's sound on a copy no local player drives. The game switches it only in its own sit (the start cue, the drive
+// loop and the exhaust on, ATV.cpp:542-558), its dismount (all off, the stop cue played, :584-644) and the driver's keys
+// (sound_drive: the drive or the brake sound and the loop's volume and pitch eased). A copy gets the SOUND side of each and
+// never the game's state: sound_drive also writes `isDrive`, which the tick reads for the fuel burn, the battery drain and
+// the wheels' damping (:3270, :3475, :4219), so a copy nobody sits in would burn and drain.
+// The six components the sound is made of, in the order the reads and the drive take them.
+enum class EngineComponent : uint8_t { StartCue, DriveLoop, DriveStart, DriveBrake, Exhaust, Stop };
+// GetThrottle: the driver's forward or back key is down on this copy (false when the fields did not resolve).
+// ReadIsDown: the game's own isDown() (fuel, battery or health at 0, underwater, zapped), a pure function; false when the
+// call did not run. EngineStart: the sit's tail, the loop and the exhaust on and the start cue too when `withCue`; the game
+// starts nothing on a down ATV, and neither does this (true). `anyOn` is true once a component switched on, so a start that
+// failed part way is still something to stop. EngineStop: the dismount's, every sound off, the drive sound
+// eased back when `wasDriving`, the stop cue unless down. EngineStopCueOff: the stop cue alone off, for a copy the game's own
+// dismount just played it on while another peer's engine runs on. DriveSound: the sound branch of sound_drive, the drive
+// sound and the volume timeline's Play on, or the brake sound and its Reverse off; nothing on a down ATV (true). Each
+// returns false on null, an unresolved field or a failed call. ReadEngineComponentActive: UActorComponent::IsActive of one
+// component; false when it could not be read, `active` then untouched. Game thread.
+bool GetThrottle(void* atv);
+bool ReadIsDown(void* atv, bool& down);
+bool EngineStart(void* atv, bool withCue, bool& anyOn);
+bool EngineStop(void* atv, bool wasDriving);
+bool EngineStopCueOff(void* atv);
+bool DriveSound(void* atv, bool on);
+bool ReadEngineComponentActive(void* atv, EngineComponent c, bool& active);
 
 // The world location of the ATV's `sitarrow`, the point a riding kerfur's pivot goes. False on null, an unresolved ATV_C or
 // an unreadable component. Game thread.

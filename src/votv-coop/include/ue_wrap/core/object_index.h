@@ -101,8 +101,8 @@ void SetObserver(const Observer& o);
 // unlink for a death, which carries the class the slot was listed under (a tenant replaced before its own
 // death drained is reported dead too). Seeded objects are not reported, so a listener enumerates what it
 // needs with ForEachInstance when it starts. A death's object may already be freed: compare its pointer,
-// never read through it. A callback must not create or destroy objects. At most four, a second add of the
-// same callbacks a no-op; false when full. Game thread. Source keeps entity listeners the same way
+// never read through it. A callback must not create or destroy objects. Any number; a second add of the
+// same callbacks is a no-op; false only for a listener with no callback. Game thread. Source keeps entity listeners the same way
 // (reference/source-sdk-2013/src/game/server/entitylist.h:343, IEntityListener).
 struct Listener {
     void* ctx;

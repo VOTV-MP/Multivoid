@@ -5,8 +5,11 @@
 
 #include "atv_riders_drill_detail.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/dev/atv_riders_arm.h"
 #include "coop/player/players_registry.h"
+#include "coop/player/puppet_seat.h"
 #include "coop/player/remote_player.h"
 
 #include "ue_wrap/core/log.h"
@@ -65,18 +68,18 @@ bool LeaveHost(const Cur& cur) {
     });
 }
 
-// On a client: the kerfur's ride ends and, on the observer, the driver's body is released; on the driver also its own dismount
+// On a client: the kerfur's ride ends and, on the watcher, the driver's body is released; on the driver also its own dismount
 // ran the game's getOffCar on the riding mirror and the gate cancelled it. The release is judged on the state the rider
 // subscriber left when the stamp's apply cleared the rider (DE::kRideCleared), read at that event and never later: the eid has
 // no ride row, its pose is not held by the ride owner, and the mirror is attached to nothing.
 bool LeaveWatch(Role me, const Cur& cur) {
     const int32_t tag = Tag();
     const uint32_t eid = g_eid;
-    bool off = false, body = me != kObserver, released = false;
+    bool off = false, body = me != kWatcher, released = false;
     return PollFn("the driver's leaving on a client", kEventS, [&]() -> int {
         const auto seats = Recs(cur, DE::kSeatChange);
         if (SeatSilent(seats)) return -1;
-        if (me == kObserver && !body &&
+        if (me == kWatcher && !body &&
             Find(seats, [&](const DE::Rec& r) { return r.i3 == tag && OccBefore(r) == kSlotC && OccAfter(r) != kSlotC; }) &&
             ReadBody(kSlotC).parentIsAtv) {
             Fail(6, "release_seat_off", "the driver's seat ended and its body is still attached to the ATV");
@@ -138,7 +141,7 @@ bool LeaveWatch(Role me, const Cur& cur) {
 
 // ---- step 8: the driver ragdolls while seated ----
 
-// The driver sits again; once the host and the observer show the body seated it ragdolls, and it gets up when both have shown
+// The driver sits again; once the host and the watcher show the body seated it ragdolls, and it gets up when both have shown
 // the flop.
 bool DriverRagdoll() {
     std::string t;
@@ -159,7 +162,7 @@ bool DriverRagdoll() {
     return true;
 }
 
-// The host and the observer: the re-sat body, then the flop and its stop. At the stop the body must be released, by the seat's
+// The host and the watcher: the re-sat body, then the flop and its stop. At the stop the body must be released, by the seat's
 // end when it came before the flop or by the stop's restore when it came during it; the order is logged.
 bool RagdollWatch(Role me, const Cur& cur) {
     const int32_t tag = Tag();
@@ -192,6 +195,14 @@ bool RagdollWatch(Role me, const Cur& cur) {
         return false;
     PS::Mark((who + "_flop").c_str());
 
+    // The plush display never lets go of a seated puppet (it attaches to the plush and the seat owner is not asked), so the
+    // released-for-a-fall record exists only for the body display, the default.
+    bool plush = false;
+    OnGt([&] { plush = ::coop::config::ResolveFlag(::coop::config_registry::rows::world_ragdoll_plush); });
+    if (plush)
+        UE_LOGI("atv-riders: step 8 on the %s: world.ragdoll_plush is on, so the released-for-a-fall record is not checked",
+                RoleName(me));
+
     return PollFn("the flop's stop", kEventS * 2, [&]() -> int {
         const BodyRead b = ReadBody(kSlotC);
         if (b.ragdoll) return 0;
@@ -200,6 +211,14 @@ bool RagdollWatch(Role me, const Cur& cur) {
                 return r.i3 == tag && OccBefore(r) == kSlotC && OccAfter(r) != kSlotC;
             }))
             return 0;
+        // A fall that began while the driver was still seated let go of the body at the rise (the default body style): the seat
+        // owner's "slot N released for a fall". A seat end before the flop leaves nothing to release at the rise.
+        if (!plush && !endFirst && !Find(Recs(c8, DE::kBodySeat), [&](const DE::Rec& r) {
+                return r.i0 == kSlotC && r.i1 == coop::puppet_seat::kReleasedForFall && r.i2 == tag;
+            })) {
+            Fail(8, "", "the driver fell while seated and the puppet was not released for the fall at the rise");
+            return -1;
+        }
         // The red's mechanism only leaves the body seated when the seat end arrives during the flop; after it the seat's own
         // end has released the body, so a PASS would prove nothing about the stop.
         if (redRestore && endFirst) {
@@ -234,6 +253,8 @@ static std::string Reading(const KerfurRead& k, bool withSitarrow) {
 }
 
 bool JudgeKerfurSeat(char leg, const char* when) {
+    // The kerfur's body is measured once, at the first read after its seat: the reference a seated puppet body must match.
+    if (leg == 'a' && !SayKerfurSeat(g_eid)) return false;
     const uint32_t eid = g_eid;
     const KerfurRead k = ReadKerfur(eid);
     if (!k.exists || k.sitarrowCm < 0.f) {

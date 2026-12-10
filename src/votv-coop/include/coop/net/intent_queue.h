@@ -1,5 +1,6 @@
-// coop/net/intent_queue.h -- one client's intents of one kind, queued on the host in arrival order and served one
-// head per tick at the lane's budget: a client past its budget costs the host no work beyond a queue of `cap`
+// coop/net/intent_queue.h -- one client's intents of one kind, queued on the host in arrival order and served at the
+// lane's budget, `Serve` taking one head per call (a lane serves one head per tick, or calls it again for each token its
+// bucket holds, as the grime judge does): a client past its budget costs the host no work beyond a queue of `cap`
 // entries, and what the lane cannot yet do (a target not ready, a line still being said) waits at the head without
 // spending the budget. Past `cap` the push is refused, and the lane counts it and answers as it does today. One
 // instance per slot and kind, inside the lane's PerSlotState, so the queue and its bucket clear with the occupant;
@@ -38,19 +39,29 @@ public:
         return true;
     }
 
-    // At most one head, at `now()`, a steady clock's milliseconds read only once the queue holds something: nothing
+    // At most one head per call, at `now()`, a steady clock's milliseconds read only once the queue holds something: nothing
     // when empty; else one token is taken, and with it `fn(head)` answers Done (the head leaves) or Wait (the token
     // returns, the head stays for the next call).
     template <class NowFn, class Fn>
     void Serve(const IntentBudget& b, NowFn&& now, Fn&& fn) {
+        Serve(bucket_, b, now, fn);
+    }
+
+    // The same, the token taken from `bucket` instead of the queue's own: for a lane whose heads are of kinds with budgets of
+    // their own, which picks the bucket by the head (Front) and keeps one per kind.
+    template <class NowFn, class Fn>
+    void Serve(IntentBucket& bucket, const IntentBudget& b, NowFn&& now, Fn&& fn) {
         if (q_.empty()) return;
-        if (!bucket_.Take(b, now())) return;
+        if (!bucket.Take(b, now())) return;
         if (fn(q_.front()) == Served::Done) {
             q_.pop_front();
         } else {
-            bucket_.Refund(b);
+            bucket.Refund(b);
         }
     }
+
+    // The head, or null when empty.
+    const T* Front() const { return q_.empty() ? nullptr : &q_.front(); }
 
     size_t size() const { return q_.size(); }
     bool   empty() const { return q_.empty(); }

@@ -56,19 +56,6 @@ void* Music(void* actor, int ci) {
     return ws1 && R::IsLive(ws1) ? ws1 : nullptr;
 }
 
-bool ReadBool(void* obj, const wchar_t* name) {
-    int32_t off = -1;
-    uint8_t mask = 0;
-    if (!R::FindBoolProperty(R::ClassOf(obj), name, off, mask)) return false;
-    return (static_cast<const uint8_t*>(obj)[off] & mask) != 0;
-}
-
-bool HasBool(void* obj, const wchar_t* name) {
-    int32_t off = -1;
-    uint8_t mask = 0;
-    return R::FindBoolProperty(R::ClassOf(obj), name, off, mask);
-}
-
 // The attenuation asset, loaded when it is not held live and the class set has moved since the last try, so a load that failed is
 // not repeated until a class loads. Called from RefreshClasses only, never from a walk or a mark.
 void ResolveAttenuation(uint64_t classSet) {
@@ -146,8 +133,9 @@ int ReadMusicOn(void* actor) {
     const int ci = ClassIndexOf(actor);
     if (ci < 0) return -1;
     void* const ws1 = Music(actor, ci);
-    if (!ws1 || !HasBool(ws1, L"bIsActive")) return -1;
-    return ReadBool(ws1, L"bIsActive") ? 1 : 0;
+    bool on = false;
+    if (!component_calls::IsActive(ws1, on)) return -1;
+    return on ? 1 : 0;
 }
 
 bool MarkFound(void* actor) {

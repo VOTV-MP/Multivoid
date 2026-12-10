@@ -19,6 +19,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "ue_wrap/actors/ambient_creature.h"
+#include "ue_wrap/actors/prop_fire.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
@@ -140,16 +141,17 @@ constexpr int kIgniteTag = 0x49474E54;  // 'IGNT'
 bool g_igniteWatchDone = false;
 std::atomic<uint32_t> g_igniteCanceled{0};
 
-// HOST: a cancelled addDamage or ignite whose caller is a cremator is the machine's hit on a peer, delivered to that
-// peer's machine as a CrematorHit (defined with the hit verbs below). True when the caller is a cremator.
-bool DeliverFromCremator(const sg::Call& c, uint8_t verb);
+// HOST: a cancelled addDamage or ignite whose caller is a cremator, or an ignite whose caller is a fire's flammable component,
+// is the host's hit on a peer, delivered to that peer's machine as a CrematorHit (defined with the hit verbs below). True when the
+// caller is one of the two.
+bool DeliverMachineHit(const sg::Call& c, uint8_t verb);
 
 sg::Verdict OnIgnitePre(const sg::Call& c) {
     // IsPuppet alone: no session or local-pawn early-out in front of it, since the local pawn reads
     // null for a whole death or travel window, and one call let through then burns for the session.
     if (!c.object || !coop::players::Registry::Get().IsPuppet(c.object))
         return sg::Verdict::Run;
-    DeliverFromCremator(c, coop::net::kCrematorHitVerbIgnite);
+    DeliverMachineHit(c, coop::net::kCrematorHitVerbIgnite);
     const uint32_t n = ++g_igniteCanceled;
     if (n <= 5 || (n % 100) == 0)
         UE_LOGI("player_damage: refused setting a peer's puppet %p alight (#%u) -- its fire is its owner's",
@@ -166,7 +168,7 @@ sg::Verdict OnIgnitePre(const sg::Call& c) {
 //     puppet's peer, rebuilt from the call's parameters. A parked family's mirror makes no hit of its own, so
 //     this is the only one; any other caller, and a call routed through ProcessEvent (no caller object), is
 //     only refused. A cremator's addDamage and ignite are delivered the same way, as a CrematorHit
-//     (DeliverFromCremator). Source's delivery with MTA's ownership: Source's NPC runs and hits on the server
+//     (DeliverMachineHit). Source's delivery with MTA's ownership: Source's NPC runs and hits on the server
 //     (reference/source-sdk-2013/src/game/server/hl2/npc_BaseZombie.cpp:1267), MTA's player owns its health
 //     on its own client (reference/mtasa-blue/Client/mods/deathmatch/logic/CNetAPI.cpp:1189).
 //   - CLIENT, a call on this machine's own player whose caller is a parked creature's mirror, outside the
@@ -177,6 +179,7 @@ constexpr int kRagdollTag   = 0x50445247;  // 'PDRG'
 constexpr int kAchievementTag = 0x50444143;  // 'PDAC'
 bool g_hitWatchesDone = false;
 std::atomic<uint32_t> g_delivered{0};
+std::atomic<uint32_t> g_fireDelivered{0};   // a fire's ignite on a puppet delivered to its owner
 std::atomic<uint32_t> g_mirrorHits{0};
 
 constexpr size_t kSeenMax = 16;
@@ -266,8 +269,10 @@ bool FirstUnkeyed(void* cremator) {
     return true;
 }
 
-// HOST: the cremator's hit on a puppet. The machine's ubergraph calls addDamage and ignite on the player it burns
-// (its tick, once a second per collected actor), so the caller of the cancelled call is the cremator. Its owner's
+// HOST: the cremator's hit on a puppet, and a fire's. The machine's ubergraph calls addDamage and ignite on the player it burns
+// (its tick, once a second per collected actor), so the caller of the cancelled call is the cremator; a fire's spread calls
+// ignite on the puppet from the flammable component, which is MTA's server setting an element on fire and telling its owner
+// (CStaticFunctionDefinitions.cpp:970, CElementRPCs.cpp:861). Its owner's
 // machine applies the hit to its own player (coop/player/cremator_hit): the health is the owner's as in MTA
 // (reference/mtasa-blue/Client/mods/deathmatch/logic/CNetAPI.cpp:1189, applied at CClientGame.cpp:4543), the hit
 // is made where the machine runs as Source's NPC does (reference/source-sdk-2013/src/game/server/hl2/
@@ -275,7 +280,7 @@ bool FirstUnkeyed(void* cremator) {
 // CStaticFunctionDefinitions.cpp:1771). Beside PlayerHit and not through it: that kind names its source by an Npc
 // element id and resolves it only through the Npc mirrors.
 // A call that carries no caller frame cannot be told from any other, so it delivers nothing; said once per verb.
-bool DeliverFromCremator(const sg::Call& c, uint8_t verb) {
+bool DeliverMachineHit(const sg::Call& c, uint8_t verb) {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->connected() || s->role() != coop::net::Role::Host) return false;
     if (!c.callerObject) {
@@ -288,25 +293,34 @@ bool DeliverFromCremator(const sg::Call& c, uint8_t verb) {
         }
         return false;
     }
-    if (!ue_wrap::cremator::IsCremator(c.callerObject)) return false;
+    // A fire lights a puppet by its flammable's own `ignite` on it (the spread), so an ignite whose caller is the component is the
+    // host's fire reaching the body: the same word to the owner, with no cremator's key (its apply never reads one for an ignite).
+    const bool cremator = ue_wrap::cremator::IsCremator(c.callerObject);
+    const bool fire = !cremator && verb == coop::net::kCrematorHitVerbIgnite && ue_wrap::prop::IsFlammableComponent(c.callerObject);
+    if (!cremator && !fire) return false;
     const uint8_t slot = coop::players::Registry::Get().PeerIdOfActor(c.object);
     if (slot == coop::players::kPeerIdHost || slot >= coop::players::kMaxPeers) return true;
     static const bool sOff = coop::config::ResolveFlag(coop::config_registry::rows::cremator_hit_off);
-    if (sOff) {
-        static bool sOffSaid = false;
-        if (!sOffSaid) {
-            sOffSaid = true;
-            UE_LOGW("player_damage: DRILL -- a cremator's hit on a peer's puppet is NOT delivered "
-                    "(dev.cremator_hit_off); the peer takes none");
+    static const bool sFireOff = coop::config::ResolveFlag(coop::config_registry::rows::fire_player_off);
+    if (fire ? sFireOff : sOff) {
+        static bool sOffSaid[2] = {};
+        bool& said = sOffSaid[fire ? 1 : 0];
+        if (!said) {
+            said = true;
+            UE_LOGW("player_damage: DRILL -- a %s's hit on a peer's puppet is NOT delivered (dev.%s); the peer takes none",
+                    fire ? "fire" : "cremator", fire ? "fire_player_off" : "cremator_hit_off");
         }
         return true;
     }
-    const std::wstring key = coop::interactable_sync::CrematorKey(c.callerObject);
-    if (key.empty()) {
-        if (FirstUnkeyed(c.callerObject))
-            UE_LOGW("player_damage: cremator %p has no lane key -- its hit on a peer's puppet is not delivered "
-                    "(said once per cremator)", c.callerObject);
-        return true;
+    std::wstring key;
+    if (cremator) {
+        key = coop::interactable_sync::CrematorKey(c.callerObject);
+        if (key.empty()) {
+            if (FirstUnkeyed(c.callerObject))
+                UE_LOGW("player_damage: cremator %p has no lane key -- its hit on a peer's puppet is not delivered "
+                        "(said once per cremator)", c.callerObject);
+            return true;
+        }
     }
     float seconds = 0.f;
     if (verb == coop::net::kCrematorHitVerbIgnite) {
@@ -314,6 +328,7 @@ bool DeliverFromCremator(const sg::Call& c, uint8_t verb) {
         seconds = ReadFloat(c, sFuel);
     }
     if (!coop::cremator_hit::Deliver(*s, slot, key, verb, seconds)) return true;   // Deliver says and counts it
+    if (fire) g_fireDelivered.fetch_add(1, std::memory_order_relaxed);
     void* const cls = R::ClassOf(c.callerObject);
     if (FirstSent(cls, verb)) {
         const std::wstring caller = c.callerFunction ? R::ToString(R::NameOf(c.callerFunction)) : L"none";
@@ -325,7 +340,7 @@ bool DeliverFromCremator(const sg::Call& c, uint8_t verb) {
 }
 
 // A walker tests its victim's isRagdoll (pwm 5763) and spares a ragdolled one, but a puppet's own flag is never written (the
-// ragdoll display is death-free: ue_wrap/engine/engine_playerragdoll.cpp:15, coop/player/remote_player_ragdoll.h:11-12). The
+// ragdoll display is death-free: ue_wrap/engine/engine_playerragdoll.cpp:15, coop/player/peer_ragdoll.h). The
 // read that shows a peer lying down is the remote player's displayed ragdoll state, RemotePlayer::IsRagdollDisplayed.
 // Game thread.
 bool WalkerSparesPuppet(void* caller, uint8_t slot) {
@@ -338,7 +353,7 @@ bool WalkerSparesPuppet(void* caller, uint8_t slot) {
 void DeliverToOwner(const sg::Call& c, bool punch) {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->connected() || s->role() != coop::net::Role::Host) return;
-    if (!punch && DeliverFromCremator(c, coop::net::kCrematorHitVerbDamage)) return;
+    if (!punch && DeliverMachineHit(c, coop::net::kCrematorHitVerbDamage)) return;
     if (!coop::creature_hit::IsDelivered(c.callerObject)) return;
     const uint8_t slot = coop::players::Registry::Get().PeerIdOfActor(c.object);
     if (slot == coop::players::kPeerIdHost || slot >= coop::players::kMaxPeers) return;
@@ -394,7 +409,7 @@ void HushWalker(void* walker) {
 // HOST: a walker's hit names the damage verb itself, not addDamage, with no actor to carry. The peer runs its addDamage with
 // no source, as a nameless hit, and the punch that follows is delivered as any other. The walker's hit lands on
 // Array_Get(overlap, 0) (pwm 5655), which may not be its target: the damage goes to whichever puppet the game's own choice hit,
-// and the walker's served record (walker_target) does not decide it. The delivery itself is the one DeliverFromCremator cites
+// and the walker's served record (walker_target) does not decide it. The delivery itself is the one DeliverMachineHit cites
 // above: the hit is made where the walker runs (Source's NPC, ClawAttack through its hull trace, npc_BaseZombie.cpp:1267-1320)
 // and its victim's machine applies it (MTA's owner, CNetAPI.cpp:1189). Game thread (a script-gate watch).
 void DeliverWalkerDamage(const sg::Call& c) {
@@ -478,6 +493,7 @@ uint32_t RefusedDamage() { return g_verbCanceled.load(std::memory_order_relaxed)
 uint32_t RefusedIgnites() { return g_igniteCanceled.load(std::memory_order_relaxed); }
 uint32_t RefusedAchievements() { return g_achievementRefused.load(std::memory_order_relaxed); }
 uint32_t DeliveredCount() { return g_delivered.load(std::memory_order_relaxed); }
+uint32_t FireHitsDelivered() { return g_fireDelivered.load(std::memory_order_relaxed); }
 uint32_t MirrorHitCount() { return g_mirrorHits.load(std::memory_order_relaxed); }
 
 void Tick() {

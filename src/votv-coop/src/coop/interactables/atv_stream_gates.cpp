@@ -94,6 +94,7 @@ void TakeControls(AtvEntry& e, uint8_t stateBits) {
     if ((changed & coop::net::kAtvBrake) && brake != A::GetBrake(e.actor)) {
         A::SetBrake(e.actor, brake);
         written |= coop::net::kAtvBrake;
+        SteerDriveSound(e);   // the brake key re-runs sound_drive (ATV.cpp:888-895); the copy's SetBrake does not
     }
     if ((changed & coop::net::kAtvTurbo) && turbo != A::GetTurbo(e.actor)) {
         A::SetTurbo(e.actor, turbo);

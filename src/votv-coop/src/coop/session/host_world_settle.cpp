@@ -6,6 +6,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/session.h"
+#include "coop/player/peer_ragdoll_asset.h"
 #include "coop/session/rig_ready.h"
 #include "ue_wrap/actors/container_inventory.h"
 #include "ue_wrap/actors/prop_processor.h"
@@ -163,6 +164,8 @@ void Tick(coop::net::Session& session) {
     if (!g_readySaid && Settled()) {
         g_readySaid = true;
         coop::rig_ready::Say("hosting");
+        // The fallen peer's body asset, patched and pinned for this world; a host world change ends the session, so this fires again.
+        coop::peer_ragdoll_asset::PrepareForSession();
     }
 }
 

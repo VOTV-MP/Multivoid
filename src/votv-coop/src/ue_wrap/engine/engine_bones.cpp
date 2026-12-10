@@ -168,8 +168,13 @@ bool GetBoneWorldLocationByName(void* skelMeshComp, const wchar_t* boneName, FVe
         if (fn.ComparisonIndex == 0 && fn.Number == 0) return false;  // GNames not ready -- retry next call
         sNames.emplace(boneName, fn);
     }
+    return GetBoneWorldLocation(skelMeshComp, fn, outLoc);
+}
+
+bool GetBoneWorldLocation(void* skelMeshComp, const R::FName& bone, FVector& outLoc) {
+    if (!skelMeshComp || !ResolveBoneFns()) return false;
     ParamFrame lf(g_socketLocFn);
-    lf.SetRaw(L"InSocketName", &fn, sizeof(fn));
+    lf.SetRaw(L"InSocketName", &bone, sizeof(bone));
     if (!Call(skelMeshComp, lf)) return false;
     outLoc = lf.Get<FVector>(L"ReturnValue");
     return true;

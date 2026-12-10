@@ -23,6 +23,7 @@
 #include <system_error>
 #include <unordered_map>
 #include <unordered_set>
+#include <vector>
 
 namespace coop::player_profile_store {
 namespace {
@@ -54,7 +55,18 @@ std::wstring g_setSlot;
 uint32_t g_heldForSerial = 0;
 
 // The consumers of a new world (SubscribeWorldChanged); added once at install, game thread.
-WorldChangedFn g_worldSubs[kMaxWorldSubscribers];
+// Unbounded, as the object index keeps its listeners (Source's entity list, entitylist.h:82): a fixed table refuses its
+// next consumer at boot.
+std::vector<WorldChangedFn> g_worldSubs;
+
+// The amender (SetAmender), applied at the places bytes leave the store.
+AmendFn g_amender = nullptr;
+
+// A copy of `blob` as it leaves the store: amended when an amender is set and the GUID is one the store may hold.
+void Amended(const std::string& guid, std::vector<uint8_t>& blob) {
+    if (!g_amender || g_quarantined.count(guid) || !coop::player_handshake::IsValidGuid(guid)) return;
+    g_amender(guid, blob);
+}
 
 void DropHeldOfAnotherWorld() {
     const uint32_t serial = coop::save_transfer::HostSlotSerial();
@@ -70,8 +82,7 @@ void DropHeldOfAnotherWorld() {
     // The seams drill's red arm (never set): the new world is not announced.
     static const bool redSkips = coop::config::ResolveEnum(coop::config_registry::rows::seams_red) == "world";
     if (redSkips) return;
-    for (const WorldChangedFn fn : g_worldSubs)
-        if (fn) fn(serial);
+    for (size_t i = 0; i < g_worldSubs.size(); ++i) g_worldSubs[i](serial);
 }
 
 // <mod data dir>/coop_players/<slot>, empty if a piece is missing. The slot name is the game's and
@@ -355,12 +366,10 @@ std::string NickForJson(const std::wstring& nick) {
 bool SubscribeWorldChanged(WorldChangedFn fn) {
     UE_ASSERT_GAME_THREAD("player_profile::SubscribeWorldChanged");
     if (!fn) return false;
-    for (WorldChangedFn& s : g_worldSubs) {
-        if (s == fn) return true;
-        if (!s) { s = fn; return true; }
-    }
-    UE_LOGW("player_profile: the world-changed table is full (%zu) -- the subscriber is refused", kMaxWorldSubscribers);
-    return false;
+    for (size_t i = 0; i < g_worldSubs.size(); ++i)
+        if (g_worldSubs[i] == fn) return true;
+    g_worldSubs.push_back(fn);
+    return true;
 }
 
 PutOutcome Put(const std::string& guid, std::vector<uint8_t> blob, const std::string& nickJson) {
@@ -377,11 +386,29 @@ PutOutcome Put(const std::string& guid, std::vector<uint8_t> blob, const std::st
     return PutOutcome::Stored;
 }
 
+bool SetAmender(AmendFn fn) {
+    UE_ASSERT_GAME_THREAD("player_profile::SetAmender");
+    if (!fn) return false;
+    if (g_amender && g_amender != fn) {
+        UE_LOGW("player_profile: the store already has an amender -- a second one is refused");
+        return false;
+    }
+    g_amender = fn;
+    return true;
+}
+
 Found Get(const std::string& guid, std::vector<uint8_t>& outBlob) {
     DropHeldOfAnotherWorld();
     const auto it = g_held.find(guid);
-    if (it != g_held.end()) { outBlob = it->second.blob; return Found::Yes; }
-    if (ReadFile(guid, outBlob)) return Found::Yes;
+    if (it != g_held.end()) {
+        outBlob = it->second.blob;
+        Amended(guid, outBlob);
+        return Found::Yes;
+    }
+    if (ReadFile(guid, outBlob)) {
+        Amended(guid, outBlob);
+        return Found::Yes;
+    }
     const fs::path file = PlayerFilePath(guid);
     std::error_code ec;
     const bool onDisk = !file.empty() &&
@@ -456,7 +483,9 @@ size_t CutToDisk(const std::wstring& writtenSlot) {
                 }
                 dirReady = true;
             }
-            if (WriteFile(it->first, h.atGather, h.nickAtGather)) {
+            std::vector<uint8_t> cut = h.atGather;   // the copy that leaves: the host's numbers, the held bytes untouched
+            Amended(it->first, cut);
+            if (WriteFile(it->first, cut, h.nickAtGather)) {
                 h.uncut = false;
                 h.atGather = {};
                 ++written;

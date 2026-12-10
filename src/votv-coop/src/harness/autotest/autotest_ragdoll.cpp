@@ -17,7 +17,7 @@
 #include "coop/player/puppet_drive.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
-#include "ue_wrap/core/call.h"
+#include "ue_wrap/engine/engine_skel_physics.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/game_thread.h"
@@ -49,26 +49,18 @@ bool WaitDone(const std::shared_ptr<std::atomic<int>>& d, int timeoutMs) {
     return d->load() != 0;
 }
 
-// Whether the slot-1 puppet has a live ragdoll display body whose mesh is physically
-// simulating (the visible flop is a separate ragdoll body, not the puppet's own mesh). The
-// rigid-body-awake query on the body's mesh confirms it is actually flopping: true while
-// falling, false once settled. False on a missing or dead body.
+// Whether the slot-1 puppet has a live ragdoll display whose mesh is physically simulating
+// (the puppet's own Mesh under a body, the plush's mesh under the plush). The rigid-body-awake
+// query on that mesh confirms it is actually flopping: true while falling, false once settled.
+// False when no display is shown.
 bool PuppetHasFloppingRagdollBody() {
     auto done = std::make_shared<std::atomic<int>>(0);
     auto ok = std::make_shared<int>(0);
     GT::Post([done, ok] {
         coop::RemotePlayer& rp = coop::puppet_drive::Puppet(1);
-        void* body = rp.RagdollBody();
-        if (body && R::IsLiveByIndex(body, rp.RagdollBodyIdx())) {  // recycle-proof
-            // The ragdoll body's mesh component.
-            void* mesh = *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(body) + 0x0230);
-            if (mesh && R::IsLive(mesh)) {
-                if (void* awakeFn = R::FindFunction(R::FindClass(L"PrimitiveComponent"), L"IsAnyRigidBodyAwake")) {
-                    ue_wrap::ParamFrame f(awakeFn);
-                    if (ue_wrap::Call(mesh, f) && f.Get<bool>(L"ReturnValue")) *ok = 1;
-                }
-            }
-        }
+        void* const mesh = rp.FlopComponent();  // slot-validated, null unless shown
+        bool awake = false;
+        if (mesh && E::ReadAnyBodyAwake(mesh, awake) && awake) *ok = 1;
         done->store(1);
     });
     WaitDone(done, 8000);
@@ -205,16 +197,22 @@ void ObserveOnHost() {
     for (int attempt = 0; attempt < 120 && phase < 3; ++attempt) {
         auto done = std::make_shared<std::atomic<int>>(0);
         auto isRag = std::make_shared<int>(-1);  // -1 = no puppet, 0 = up, 1 = ragdoll-displayed
-        GT::Post([done, isRag] {
+        auto isActive = std::make_shared<int>(-1);  // -1 = no puppet, 0 = no fall armed or shown, 1 = a fall armed or shown
+        GT::Post([done, isRag, isActive] {
             coop::RemotePlayer& rp = coop::puppet_drive::Puppet(1);
-            if (!rp.valid()) { *isRag = -1; done->store(1); return; }
-            // A spawned ragdoll display body is the authoritative sign that this puppet is
-            // ragdolled; the puppet's own ragdoll field is not driven.
-            *isRag = rp.IsRagdollDisplayed() ? 1 : 0;
+            if (!rp.valid()) { *isRag = -1; *isActive = -1; done->store(1); return; }
+            // A SHOWN ragdoll display (its rise completed on the first pose packet after the wire
+            // edge) is the authoritative sign that this puppet is ragdolled; the puppet's own
+            // ragdoll field is not driven. The falling edge reads the display's own latch instead: it
+            // holds from the wire edge to the end, so a display that has not risen yet, or whose
+            // component is momentarily unreadable, is not read as the recover.
+            *isRag = rp.FlopComponent() ? 1 : 0;
+            *isActive = rp.IsRagdollDisplayed() ? 1 : 0;
             done->store(1);
         });
         WaitDone(done, 8000);
         const int r = *isRag;
+        const int active = *isActive;
 
         if (phase == 0) {
             if (r >= 0 && !sawPuppet) {
@@ -242,20 +240,20 @@ void ObserveOnHost() {
         } else if (phase == 1 && positioned) {
             AimHostAtPuppet();  // keep the standing puppet framed until it flops
             if (r == 1) {
-                // Confirm the separate ragdoll display body is physically flopping (not just the
-                // display latch): the rigid-body-awake query on the body mesh, true while it falls,
-                // false once it settles.
+                // Confirm the display's simulating mesh is physically flopping (not just the display
+                // latch): the rigid-body-awake query on it, true while it falls, false once it settles.
+                // The mesh is the puppet's own under a body, the plush's under the plush.
                 sawFlop = PuppetHasFloppingRagdollBody();
                 UE_LOGI("ragdoll_test[host]: observed RISING edge -- puppet ragdoll-displayed over the "
-                        "wire; separate playerRagdoll_C body physically flopping=%d", sawFlop ? 1 : 0);
+                        "wire; its display mesh physically flopping=%d", sawFlop ? 1 : 0);
                 phase = 2;
             }
         }
         if (phase == 2 && r == 1) {
             AimHostAtPuppet();  // track the puppet (anchored over the flopping body)
         }
-        if (phase == 2 && r == 0) {
-            UE_LOGI("ragdoll_test[host]: observed FALLING edge -- puppet ragdoll body destroyed (recovered)");
+        if (phase == 2 && active == 0) {
+            UE_LOGI("ragdoll_test[host]: observed FALLING edge -- puppet ragdoll display ended (recovered)");
             phase = 3;
         }
         ::Sleep(1000);
@@ -263,8 +261,8 @@ void ObserveOnHost() {
 
     if (phase >= 3) {
         UE_LOGI("ragdoll_test[host]: VERDICT ragdoll e2e %s -- a client's local ragdoll "
-                "propagated to its host puppet (rising + falling) purely via the pose stream; the puppet "
-                "spawned a SEPARATE playerRagdoll_C body that physically flopped=%d (death-free, no host kill)",
+                "propagated to its host puppet (rising + falling) purely via the pose stream; the puppet's "
+                "display mesh (its own Mesh, or the plush) physically flopped=%d (death-free, no host kill)",
                 sawFlop ? "PASS" : "PARTIAL (no flop)", sawFlop ? 1 : 0);
     } else if (!sawPuppet) {
         UE_LOGW("ragdoll_test[host]: VERDICT INCONCLUSIVE -- slot-1 puppet never resolved "

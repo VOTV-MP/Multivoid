@@ -273,7 +273,9 @@ bool AllowIntent(uint8_t senderSlot, bool* firstRefusal = nullptr) {
 // intent keeps the host's own values at the fields a lane owns of the class (prop_record_claims). The record the host
 // awaits from that very slot (ExpectRecordFor) is exempt: it births a NEW prop from what the dropper held. MTA drops a
 // client's change to a protected key whole and sends nothing back (CGame.cpp:2745-2752); this splices the owned
-// fields out of a record that also carries fields the client may set, and the re-publish heals the author's copy.
+// fields out of a record that also carries fields the client may set, and the re-publish heals the author's copy. A CLIENT's
+// apply of the host's record keeps the client copy's own value at the fields a lane owns on every peer (KeepScope::EveryPeer):
+// the lane's state kind is their one writer there.
 // `refused` is set when the keep could not be made: the record was not applied and is not to wait.
 bool TryApply(void* actor, const std::wstring& key, const SR::SaveRecord& rec, int intentSlot = -1,
               bool* refused = nullptr) {
@@ -289,22 +291,30 @@ bool TryApply(void* actor, const std::wstring& key, const SR::SaveRecord& rec, i
     SR::RecordKeep keep;
     static const bool s_keepOff = coop::config::ResolveFlag(coop::config_registry::rows::fieldmask_off);   // [dev] the red
     static const bool s_maskDrop = coop::config::ResolveFlag(coop::config_registry::rows::fieldmask_mask_drop);   // [dev] the drop red
+    static const bool s_clientKeepOff = coop::config::ResolveFlag(coop::config_registry::rows::fieldmask_client_keep_off);   // [dev] the client red
     if (host && !s_keepOff && intentSlot >= 0) {
         keep.fields = coop::prop_record_claims::OwnedFieldsFor(actor);   // empty for almost every class: asked first
         if (!keep.fields.empty() && !s_maskDrop && coop::prop_record_awaits::AwaitsRecordFrom(key, static_cast<uint8_t>(intentSlot)))
             keep.fields.clear();
+    } else if (!host && !s_clientKeepOff) {
+        // MTA's client applies the server's element data unconditionally (CElementRPCs.cpp:84-100) and never sends a key it does not
+        // sync (CGame.cpp:2745-2780); here the record is the game's opaque getData blob, which carries fields another lane owns, so
+        // the receiver splices its own value in.
+        keep.fields = coop::prop_record_claims::EveryPeerFieldsFor(actor);   // empty for almost every class: asked first
     }
     const bool masked = !keep.fields.empty();
+    const uint8_t fromSlot = host ? static_cast<uint8_t>(intentSlot) : 0;   // a client's record is from the host, slot 0
     if (!SR::ApplyRecord(actor, rec, load, masked ? &keep : nullptr)) {
         if (keep.refused) {
-            if (coop::prop_record_claims::NoteCaptureFailed(actor, static_cast<uint8_t>(intentSlot)))
-                UE_LOGW("prop_save_data: slot %d's record for key '%ls' is refused -- the host's own value of a field a lane owns "
-                        "could not be read, and a record is never applied unkept (said once per slot and class)", intentSlot, key.c_str());
+            if (coop::prop_record_claims::NoteCaptureFailed(actor, fromSlot))
+                UE_LOGW("prop_save_data: slot %u's record for key '%ls' is refused -- this peer's own value of a field a lane owns "
+                        "could not be read, and a record is never applied unkept (said once per slot and class)",
+                        static_cast<unsigned>(fromSlot), key.c_str());
             if (refused) *refused = true;
         }
         return false;
     }
-    if (masked) coop::prop_record_claims::NoteKept(actor, static_cast<uint8_t>(intentSlot), keep.replaced);
+    if (masked) coop::prop_record_claims::NoteKept(actor, fromSlot, keep.replaced);
     ++g_appliedTotal;
     coop::dev::food_clock_probe::NoteApply(actor, key, rec);
     coop::atv_drill_events::NoteRecordLanded(actor);   // [dev] the ATV drill's charge of a battery mirror; one compare with the row off
@@ -322,7 +332,7 @@ bool TryApply(void* actor, const std::wstring& key, const SR::SaveRecord& rec, i
 // Apply to the live actor if there is one, park by Key if there is not. Both arrival paths land
 // here, so the predecessor rule is kept in one place. True when the record was applied.
 // `budgeted` spends the per-frame apply budget; the host's take of a client intent does not, its
-// rate being bounded per sender at the door. `keepRefused` is set when the host could not keep its own owned fields: the record
+// rate being bounded per sender at the door. `keepRefused` is set when the keep could not be made (either side): the record
 // was dropped.
 bool LandRecord(const std::wstring& key, SR::SaveRecord&& rec, uint8_t senderSlot, size_t bytes,
                 bool budgeted, bool intent, bool* keepRefused = nullptr) {
@@ -353,7 +363,7 @@ bool LandRecord(const std::wstring& key, SR::SaveRecord&& rec, uint8_t senderSlo
         if (budgeted) --g_applyBudget;
         return true;
     }
-    if (refused) {   // the host could not keep its own values: the record is dropped, not parked
+    if (refused) {   // the keep could not be made: the record is dropped, not parked
         if (keepRefused) *keepRefused = true;
         return false;
     }

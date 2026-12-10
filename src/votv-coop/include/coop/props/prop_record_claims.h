@@ -5,8 +5,13 @@
 // can hold the field properly: it has the compare-and-swap, the conflict window and the per-verb dirty mark that a
 // record cannot have. Declared at the owner, so a lane that gains a field says so where it lives. Two sizes of claim:
 //   - the WHOLE CLASS: the record lane neither captures nor applies it;
-//   - FIELDS of a class's record: the record lane carries the class, and a client's record intent never writes those
-//     fields on the host (prop_save_data keeps the host's own values there).
+//   - FIELDS of a class's record: the record lane carries the class, and a KeepScope says who keeps their own values:
+//       HostOnly: the record carries the field to the clients, and the host keeps its own value against a client's
+//                 record intent (prop_save_data's keep);
+//       EveryPeer: another lane carries the field (a state kind), and no record writes it anywhere but at its owner: the
+//                 host keeps its value against a client's intent, and a client keeps its own against the host's record.
+//                 A record that BIRTHS a new client actor keeps the class default there (the keep captures the newborn's own
+//                 getData), so the declaring lane delivers the field itself at every birth and at a join.
 // One table, one resolved answer per UClass (a claim covers the class and its descendants). Game thread.
 
 #pragma once
@@ -23,18 +28,28 @@ namespace coop::prop_record_claims {
 // every tick, and only a NEW claim clears the resolved answers.
 void DeclareClassOwnedElsewhere(const wchar_t* className);
 
-// These fields of the class's record are the lane's. Idempotent the same way; fields declared in separate calls add up.
-void DeclareFieldsOwnedElsewhere(const wchar_t* className, std::initializer_list<ue_wrap::save_record::RecordField> fields);
+// Who keeps their own value of a declared field against a record that names it.
+enum class KeepScope : uint8_t { HostOnly, EveryPeer };
+
+// These fields of the class's record are the lane's. Idempotent the same way; fields declared in separate calls add up. A
+// declaration with a field no record can address (a group past the record's ten, an empty count) is refused whole, with one
+// error line naming the class and the field, and holds nothing. An EveryPeer declaration is a promise: the record never carries
+// the field to a client actor born from it, so the declaring lane delivers the field at every birth and at a join.
+void DeclareFieldsOwnedElsewhere(const wchar_t* className, std::initializer_list<ue_wrap::save_record::RecordField> fields,
+                                 KeepScope scope = KeepScope::HostOnly);
 
 // True when `cls` is a whole-class claim or descends from one. Cheap after the first call per class.
 bool ClassOwned(void* cls);
 
-// The fields of `actor`'s class that some lane owns; empty for most classes. Cheap after the first call per class.
+// The fields of `actor`'s class that some lane owns, of either scope; empty for most classes. Cheap after the first call per class.
 std::vector<ue_wrap::save_record::RecordField> OwnedFieldsFor(void* actor);
+// Only the EveryPeer ones: what a client keeps against the host's record.
+std::vector<ue_wrap::save_record::RecordField> EveryPeerFieldsFor(void* actor);
 
-// The host's keep of a lane's own fields against a client's record intent (prop_save_data::TryApply) reports here: the
-// keep replaced `replaced` elements of `slot`'s record for `actor`'s class (counted per class, one log line per
-// (slot, class) pair, at most 32 pairs), or could not be made for want of the host's own value (a refused record).
+// A peer's keep of a lane's own fields against a record (prop_save_data::TryApply) reports here: the keep replaced `replaced`
+// elements of `slot`'s record for `actor`'s class (`slot` is the sender: a client's, or 0 for the host's record on a client;
+// counted per class, one log line per (slot, class) pair, at most 32 pairs), or could not be made for want of this peer's own
+// value (a refused record).
 // OnDisconnect prints the session's counts.
 void NoteKept(void* actor, uint8_t slot, uint32_t replaced);
 // True the first time `slot` is refused for this class (the caller says it once per pair, at most 32 pairs).

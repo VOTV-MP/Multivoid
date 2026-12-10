@@ -44,7 +44,12 @@ bool CopyResolves(const std::wstring& key);                       // this peer's
 using coop::dev::atv_drive::WalkToAtv;                            // the director walks the player beside the ATV
 
 // ---- the acts ----
-bool PourCan(const std::wstring& key, std::string& why);          // a gas can in the hand, the fire key held on the ATV
+// A gas can in the hand under `stagedKey`, the fire key held on the ATV. The staged can's key names the step (StagedCanKey) so the host
+// can count it before the act (item_contents::dev::SeedStaged): the drill writes the hold slot itself, so no take of it is observed.
+bool PourCan(const std::wstring& key, const std::wstring& stagedKey, std::string& why);
+inline constexpr const wchar_t* kStagedCanClass = L"prop_gascan_C";
+inline constexpr float kStagedCanFuel = 100.f;   // a gas can's hold record loads empty without it
+std::wstring StagedCanKey(const std::string& stepId);
 bool UseToolbox(const std::wstring& key, std::string& why);       // a toolbox in the hand, the fire key held on the ATV
 bool UseDuctTape(const std::wstring& key, std::string& why);      // a roll of duct tape (a toolbox subclass) in the hand, the same
 bool FitModule(const std::wstring& key, std::string& why);        // a module in the hand, the fire key on the ATV

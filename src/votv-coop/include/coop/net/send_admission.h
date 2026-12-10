@@ -8,7 +8,7 @@
 // delivery, because bytes inside the transport can be neither retracted nor reordered. Neither
 // guarantees room: a NACKed segment is re-queued into pending with no admission check, so on a
 // lossy link it passes the buffer size from outside while we add nothing. A send this rule refuses
-// is never lost -- it goes to the backlog, or it is the save pump's pacing signal.
+// is never lost -- it goes to the backlog, or it is the bulk pump's pacing signal.
 //
 // The occupancy compared is an estimate, re-anchored on the transport's own pending total at each
 // link sample: high when a drain went unseen, which is the safe direction, and low by a bounded

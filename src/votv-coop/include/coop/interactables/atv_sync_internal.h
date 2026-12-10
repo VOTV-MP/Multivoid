@@ -70,6 +70,13 @@ struct AtvEntry {
     // one due at once, ControlsDue), and the horn key (the honk rows, NoteHorn): down on this seated copy, and a press no
     // block has carried yet, which the block that carries it clears.
     uint8_t  sentControlBits = 0;
+    // The engine's sound on this copy while another peer drives it (atv_engine.cpp): shown; its drive sound on; and the
+    // driver's throttle as of the last block this peer took it from (on the host, a client syncer's, which the host's own
+    // blocks carry on).
+    bool     engineShown  = false;
+    bool     driveSounding = false;
+    bool     driveSaid    = false;   // its drive sound has been logged once (never reset: a line per ATV)
+    bool     throttle     = false;
     bool     hornHeld     = false;
     bool     hornLatch    = false;
     // Host: this ATV's syncer reported its explosion and the host has accepted the request; no second one is taken
@@ -212,6 +219,16 @@ void SendStamps(coop::net::Session& s, uint64_t nowMs);
 void StampHostTrap(const AtvEntry& e, coop::net::AtvStatePayload& p);
 void TakeStampTrap(AtvEntry& e, bool stamped, bool owns);
 void TakeControls(AtvEntry& e, uint8_t stateBits);
+// atv_engine.cpp: the engine's sound on a copy another peer drives (the seat table's announced changes and the game's own
+// dismount settle it; the driver's throttle and the brake steer its drive sound). TakeThrottle takes the throttle of a block
+// (driveBits). SteerDriveSound re-decides the drive sound after the brake bit changed. InstallEngineSound subscribes and
+// watches, once; SettleEngineWatch says once if the watch settled dead. Game thread.
+void TakeThrottle(AtvEntry& e, uint8_t driveBits);
+void SteerDriveSound(AtvEntry& e);
+void InstallEngineSound();
+void SettleEngineWatch();
+// atv_body.cpp: the local player sits in `actor` per the engine's own fields (never the entry's last read).
+bool IsLocalOccupant(void* actor, void* localPlayer);
 uint8_t BlockControlBits(AtvEntry& e, bool host);
 bool ControlsDue(AtvEntry& e);
 void NoteControlsSent(AtvEntry& e, uint8_t stateBits);

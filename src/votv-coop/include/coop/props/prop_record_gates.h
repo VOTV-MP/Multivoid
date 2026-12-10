@@ -17,6 +17,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 namespace ue_wrap::save_record { struct SaveRecord; }
 
@@ -31,6 +32,14 @@ using ApplyGate  = bool (*)(void* actor);
 void RegisterIntentGate(const wchar_t* className, IntentGate fn);
 void RegisterIntentRecordGate(const wchar_t* className, IntentRecordGate fn);
 void RegisterApplyGate(const wchar_t* className, ApplyGate fn);
+
+// The refusal every record gate that answers it makes: the record `senderSlot` sent for `key` is final-refused, so the wait
+// for it ends (prop_record_awaits::EndAwaitFrom: the awaited record of THAT sender and key), and the sender's copy is set right
+// by the host's own row, which `sendRow` puts on the wire for the gate's class (each class has its own row). Returns what
+// `sendRow` returned, so a gate that owes the row to a copy with no element id yet owes it itself. A gate that only
+// refuses (a class with no row of its own to send) does not call this. Host, game thread.
+using RowSender = bool (*)(int senderSlot, void* actor);
+bool RefuseAndAnswer(void* actor, uint8_t senderSlot, const std::wstring& key, RowSender sendRow);
 
 // Every gate of a class the actor belongs to must agree. True when none names it.
 bool IntentAllows(void* actor, uint8_t senderSlot);

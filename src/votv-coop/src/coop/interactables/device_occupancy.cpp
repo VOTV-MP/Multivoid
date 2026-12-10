@@ -1,283 +1,219 @@
-// coop/interactables/device_occupancy.cpp -- see coop/interactables/device_occupancy.h.
+// coop/interactables/device_occupancy.cpp -- the local lifecycle of the device claim: the claim records and their
+// drivers (the interface edge, the lanes), the three verbs that end a record, the force-exit and the SAT later-exit.
+// See coop/interactables/device_occupancy.h.
 
 #include "coop/interactables/device_occupancy.h"
 
-#include "coop/comms/peer_action_feed.h"  // the busy-notice chat line (AnnounceDirect)
+#include "device_occupancy_internal.h"  // co-located private header (src tree, not include/)
+
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
-#include "coop/interactables/atv_sync.h"  // IsOccupiedByOther -> ATV seating deny gate
-#include "coop/interactables/desk_input_sync.h"  // PingActiveSlot, the desk FSM-hold
 #include "coop/net/session.h"
-#include "coop/net/wire_key_util.h"
 #include "coop/player/players_registry.h"
-#include "coop/player/puppet_events.h"   // AddLifeListener: a client pinger dead
-#include "coop/player/remote_player.h"  // IsRagdollDisplayed: a client pinger knocked down
 #include "coop/props/prop_sound.h"
 #include "coop/session/net_pump.h"  // TickSerial: the aim memo's freshness clock
 
+#include "ue_wrap/actors/notebook.h"  // a notebook's open text is committed before the host's end
 #include "ue_wrap/desk/device_screen.h"
-#include "ue_wrap/devices/atv.h"          // EnsureResolved / IsAtv
-#include "ue_wrap/engine/engine.h"
-#include "ue_wrap/engine/engine_mainplayer.h"  // ReadMainPlayerRagdollState: the host pinger knocked down
-#include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
-#include "ue_wrap/core/sdk_profile.h"
-#include "ue_wrap/desk/dish.h"         // a SAT console named by its dish
-#include "ue_wrap/desk/sat_console.h"  // the dish a SAT console's panel controls
 #include "ue_wrap/facts/function_row.h"
 
 #include <atomic>
 #include <chrono>
-#include <mutex>
 #include <string>
-#include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace coop::device_occupancy {
+
+using claim_table::SendClaim;
+using claim_table::BusyByOther;
+
 namespace {
 
-UE_FACT_FN(kRowUseInput, "device_occupancy", L"mainPlayer_C", L"InpActEvt_use_K2Node_InputActionEvent_41", Declared);
 // The SAT terminal's own enter, which panel_SATconsole_C calls three frames after it enters the player's interface.
 UE_FACT_FN(kRowConsoleEnter, "device_occupancy", L"ui_console_C", L"Enter", Declared);
 constexpr int kTagConsoleEnter = 0x44434E45;  // 'DCNE'
 
-namespace R  = ue_wrap::reflection;
-namespace P  = ue_wrap::profile;
 namespace DS = ue_wrap::device_screen;
-namespace GT = ue_wrap::game_thread;
 namespace sg = ue_wrap::script_gate;
-
-using coop::net::WireKeyFromString;
-using coop::net::StringFromWireKey;
+namespace N  = ue_wrap::notebook;
+using Clock = std::chrono::steady_clock;
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 
-// The SAT console drill's red arm: every console claims the one key "sat", as before each had its own (a developer knob,
-// off). Both places a claim key is made go through it, so the table never holds a per-console key while it is on.
-std::wstring ConsoleKey(std::wstring key) {
-    static const bool oneKey = coop::config::ResolveFlag(coop::config_registry::rows::sat_console_one_key);
-    return oneKey && key.rfind(L"sat_", 0) == 0 ? std::wstring(L"sat") : key;
-}
+// The lanes (RegisterLane): a lane's id is its index. They outlive a session, as the registry of ClaimEnded does.
+struct Lane {
+    std::string name;
+    EndFn end = nullptr;
+    uint32_t keepMaxMs = 0;
+    LaneStats stats;
+};
+std::vector<Lane> g_lanes;
 
-// The busy table: claim key to holding peer slot. On the host this is the authoritative
-// arbitration table; on a client it is the host-broadcast mirror the deny gate reads. All
-// access is game-thread serial (the pump tick, the feed drain, the observers); the mutex is
-// defensive.
-std::mutex g_mutex;
-std::unordered_map<std::wstring, uint8_t> g_busy;
+// The local claim of one key (game thread only): which drivers hold it, and the host's grant it carries. A peer may
+// hold several keys. The record exists while a driver holds it; the last Drop removes it. `sendPending` holds a
+// claim that could not ship yet (slot unassigned, send refused), retried each tick and gone with the record, so a
+// stale claim never ships after exit. `endPending`: the host asked this peer to end the claim; the interface does not
+// re-enter it meanwhile (Claim answers Busy), a lane may still join it. `name`: the device's display name, from the
+// aim memo of the press that entered it, for the lines said when the host ends the claim.
+struct Record {
+    std::wstring key;
+    std::wstring name;
+    uint8_t gen = 0;
+    uint16_t drivers = 0;   // bit 0 the interface, bit 1 + id a lane
+    bool endPending = false;
+    bool sendPending = false;
+    Clock::time_point laneSince[kMaxLanes] = {};
+};
+std::vector<Record> g_records;
 
-// The local claim edge state (game thread only). The widget is the active interface pointer
-// last seen (the edge detector); the key is the claim we currently hold or requested (empty:
-// none). The pending flag holds a claim that could not ship yet (slot unassigned, send
-// refused), retried each tick and cleared by the falling edge so a stale claim never ships
-// after exit.
+// The claim the interface driver holds, and the widget the edge poll saw last (the edge detector).
+std::wstring g_ifaceKey;
 void* g_localWidget = nullptr;
-std::wstring g_localKey;
-bool g_pendingSend = false;
 
-// The deny-gate dispatch state (game thread only; a pre and post pair within one dispatch).
-bool g_denyPending = false;
-std::wstring g_denyKey;   // log + the busy-line cooldown key
-uint8_t g_denyHolder = 0xFF;  // holder slot captured in PRE (drives the busy line's nick)
-std::wstring g_denyName;      // the aimed unit's native object name captured in PRE
-std::chrono::steady_clock::time_point g_lastDenySound{};
-constexpr auto kDenyDebounce = std::chrono::milliseconds(300);  // press+release double-fire
+constexpr uint16_t Mask(Driver d) { return static_cast<uint16_t>(1u << d.bit); }
+constexpr bool IsLane(Driver d) { return d.bit >= 1 && d.bit <= kMaxLanes; }
+constexpr LaneId LaneOf(Driver d) { return static_cast<LaneId>(d.bit - 1); }
 
-// The aim memo (game thread only): the last use-press device classification. The individual
-// unit is only knowable at the aim seam (several device families render one shared widget
-// instance, so widget to owning unit is underivable at the force-exit surfaces), so capture
-// the native name and key at every device aim, unconditionally, so the rising-edge and
-// lost-race denies can name the unit the player just entered. A freshness bound limits
-// staleness, in session ticks (five seconds of play), since the deny that reads it runs on a tick; a
-// miss falls back to the claim-key text (cosmetic only).
-std::wstring g_memoName;
-std::wstring g_memoKey;
-uint64_t g_memoLastTick = 0;
-constexpr uint64_t kMemoFreshTicks = 300;
-
-// The per-key busy-line cooldown: a masher keeps the deny click cadence but must not flood
-// the chat feed (one line per device per few seconds).
-std::wstring g_lastLineKey;
-std::chrono::steady_clock::time_point g_lastLineTime{};
-constexpr auto kLineCooldown = std::chrono::seconds(3);
-
-// Push the local-only busy notice ("<nick> is using <device>"). Rides the feed's direct
-// announce, ungated by the cosmetic peer-actions chat toggle: deny feedback is functional,
-// since without it the deny is a bare click. An empty device name falls back to the claim
-// key.
-// A SAT console by the dish its panel controls, as its terminal's title names it; the ROOT console has none.
-std::wstring SatConsoleName(void* panel) {
-    void* dish = ue_wrap::sat_console::PanelDish(panel);
-    const int32_t i = dish ? ue_wrap::dish::IndexOf(dish) : -1;
-    return i >= 0 ? L"the SAT console " + ue_wrap::dish::TechName(i) : std::wstring(L"the ROOT SAT console");
+Record* FindRecord(const std::wstring& key) {
+    for (Record& r : g_records)
+        if (r.key == key) return &r;
+    return nullptr;
 }
-
-void PushBusyLine(const std::wstring& key, const std::wstring& deviceName, uint8_t holder) {
-    const auto now = std::chrono::steady_clock::now();
-    if (key == g_lastLineKey && now - g_lastLineTime < kLineCooldown) return;
-    g_lastLineKey = key;
-    g_lastLineTime = now;
-    // A SAT console's key is a hash: without the aimed panel's name the line says what it is.
-    const std::wstring fallback = key.rfind(L"sat_", 0) == 0 ? std::wstring(L"a SAT console") : key;
-    coop::peer_action_feed::AnnounceDirect(holder, coop::peer_action_feed::Action::UsingDevice,
-                                           deviceName.empty() ? fallback : deviceName);
-}
-
-bool g_observersInstalled = false;
-
-// The lanes that ask a release of the local claim to wait (RegisterReleaseHold).
-std::vector<ReleaseHoldFn> g_releaseHolds;
-bool ReleaseHeld(const std::wstring& key) {
-    bool held = false;
-    for (ReleaseHoldFn fn : g_releaseHolds) held = fn(key.c_str()) || held;
-    return held;
-}
-// True while a release waits on a hold: the old claim is still ours and the edge is read again next tick.
-bool g_holdPending = false;
 
 // The lanes told that the local claim `key` is over, whichever way it ended (RegisterClaimEnded).
 std::vector<ClaimEndedFn> g_claimEnded;
-void ClaimEnded(const std::wstring& key) {
-    g_holdPending = false;
+void FireClaimEnded(const std::wstring& key) {
     for (ClaimEndedFn fn : g_claimEnded) fn(key.c_str());
 }
 
-// The desk FSM-hold (host-authored). While a peer's ping state machine runs, the desk is
-// functionally that peer's even after it physically dismounts (the machine keeps consuming
-// the committed dots for tens of seconds), so the host keeps a real busy-table entry for
-// the pinger, and every existing surface then does the work: the local immediate deny and
-// force-exit, the arbitration's held-by deny, the dish aim's holder gate (a non-holder's aim
-// never ships, so the presser's dots cannot be stomped mid-machine). The hold flag marks the
-// entry as machine-authored: a physical grant of the desk clears it (the entry now belongs
-// to the sitting player); a physical release mid-machine is re-asserted by the reconciler
-// on the next tick. A pinger knocked down (a faint, a KO, a death) holds nothing for the rest of
-// that run: its ragdoll left the desk as any exit does, and the machine runs on for the next player.
-const wchar_t* const kDeskClaim = L"desk";
-bool g_deskFsmHold = false;
-uint8_t g_pingerDownSlot = 0xFF;  // the pinger latched down for the current ping run; cleared when no ping runs or another slot pings
-std::chrono::steady_clock::time_point g_nextFsmHoldPoll{};
-uint32_t g_reconcilePasses = 0;  // passes the host's reconcile has run (a drill's no-change point)
+// The lanes told of a free that carries a revision (RegisterFreeRev).
+std::vector<FreeRevFn> g_freeRev;
 
-void SendClaim(coop::net::Session* s, const std::wstring& key, uint8_t slot, bool busy);  // fwd
-uint8_t LocalSlot();                                                                     // fwd
+// The lane told of the host's end or refusal of a claim of a key of its prefix (RegisterHostVerdict): one per prefix.
+struct VerdictLane {
+    std::wstring prefix;
+    HostVerdictFn fn;
+};
+std::vector<VerdictLane> g_hostVerdict;
 
-// The clients that lie dead, recorded by the pose stream's death edge (puppet_events: a listener only records). The
-// ragdoll bit leaves a death out (`isRagdoll && !dead`), so a client dying mid-ping is read from here. Cleared when
-// its slot leaves, so the next occupant of the slot starts alive. Written by the life edge: a first pose raises one only
-// when dead (a join mid-death), so a revive is the only other writer.
-bool g_deadSlot[coop::players::kMaxPeers] = {};
-void OnPuppetLife(uint8_t slot, bool alive) {
-    if (slot >= coop::players::kMaxPeers) return;
-    g_deadSlot[slot] = !alive;
-    UE_LOGI("device_occupancy: slot %u %s (the pose stream's life edge)", static_cast<unsigned>(slot), alive ? "revived" : "died");
+// Each lane that holds a driver in `drivers` is told `cause` and the host's `reason` byte (0: none); an EndFn may Drop,
+// so the mask is a copy.
+void TellLanes(uint16_t drivers, const std::wstring& key, EndCause cause, uint8_t reason = 0) {
+    for (size_t id = 0; id < g_lanes.size(); ++id)
+        if ((drivers & (1u << (1 + id))) && g_lanes[id].end) g_lanes[id].end(key.c_str(), cause, reason);
 }
 
-// HOST: the player of `slot` lies in its ragdoll or is dead. Read at the decision, inside the reconcile poll, which
-// stays a poll: the ping attribution it runs on (PingActiveSlot) is itself polled off the desk machine's flag, so a
-// faint that lands before that attribution does must still be seen, which an edge cannot give. What is read is state
-// the announcements already wrote: a client's from its puppet, whose display the pose stream's ragdoll bit drives
-// (RemotePlayer::IsRagdollDisplayed), and from the death edge recorded above; the host's from its own flags.
-// ragdollMode announces the host's fall, and no watchable function announces its stand-up: the Blueprint dump of
-// mainPlayer_C clears isRagdoll inside its ExecuteUbergraph, so a flag fed by that watch would stay down after a
-// recovery.
-bool PlayerDown(uint8_t slot) {
-    if (slot == LocalSlot()) {
-        void* local = coop::players::Registry::Get().Local();
-        bool ragdoll = false, dead = false;
-        return local && ue_wrap::engine::ReadMainPlayerRagdollState(local, ragdoll, dead) && (ragdoll || dead);
+// Remove the record of `key`; the drivers it held (0 when it was not there).
+uint16_t TakeRecord(const std::wstring& key) {
+    for (size_t i = 0; i < g_records.size(); ++i) {
+        if (g_records[i].key != key) continue;
+        const uint16_t drivers = g_records[i].drivers;
+        g_records.erase(g_records.begin() + static_cast<std::ptrdiff_t>(i));
+        return drivers;
     }
-    coop::RemotePlayer* rp = coop::players::Registry::Get().Puppet(slot);
-    return (slot < coop::players::kMaxPeers && g_deadSlot[slot]) || (rp && rp->valid() && rp->IsRagdollDisplayed());
+    return 0;
 }
 
-void ReconcileDeskFsmHold(coop::net::Session* s) {
-    if (s->role() != coop::net::Role::Host || !s->connected()) return;
-    const auto now = std::chrono::steady_clock::now();
-    if (now < g_nextFsmHoldPoll) return;
-    g_nextFsmHoldPoll = now + std::chrono::milliseconds(250);
-    ++g_reconcilePasses;
-
-    // The drill's red: a knocked-down pinger keeps the desk, as before the lane.
-    static const bool s_pingerDownOff =
-        coop::config::ResolveFlag(coop::config_registry::rows::occupancy_pinger_down_off);
-    uint8_t pinger = coop::desk_input_sync::PingActiveSlot();
-    if (pinger == 0xFF || pinger != g_pingerDownSlot) g_pingerDownSlot = 0xFF;
-    if (pinger != 0xFF && g_pingerDownSlot == 0xFF && !s_pingerDownOff && PlayerDown(pinger)) {
-        g_pingerDownSlot = pinger;
-        UE_LOGI("device_occupancy: pinging slot %u is knocked down -- its ping holds the desk no longer",
-                static_cast<unsigned>(pinger));
-    }
-    if (g_pingerDownSlot != 0xFF) pinger = 0xFF;  // the branch below frees a machine-held entry
-    if (pinger != 0xFF) {
-        bool inserted = false;
-        {
-            std::lock_guard<std::mutex> lk(g_mutex);
-            auto it = g_busy.find(kDeskClaim);
-            if (it == g_busy.end()) {
-                g_busy[kDeskClaim] = pinger;
-                inserted = true;
-            }
-            // Held by someone else: a physical holder won a race window; leave it (never force-exit
-            // a sitting player from here).
-        }
-        if (inserted) {
-            g_deskFsmHold = true;
-            SendClaim(s, kDeskClaim, pinger, true);
-            UE_LOGI("device_occupancy: desk FSM-hold asserted for pinging slot %u",
-                    static_cast<unsigned>(pinger));
-        }
-    } else if (g_deskFsmHold) {
-        // The ping ended (or its setter left) while our machine entry stands: release it. A
-        // physical grant in between cleared the hold flag, so a sitting player's claim is never
-        // torn down here.
-        uint8_t held = 0xFF;
-        {
-            std::lock_guard<std::mutex> lk(g_mutex);
-            auto it = g_busy.find(kDeskClaim);
-            if (it != g_busy.end()) { held = it->second; g_busy.erase(it); }
-        }
-        g_deskFsmHold = false;
-        if (held != 0xFF) {
-            SendClaim(s, kDeskClaim, held, false);
-            UE_LOGI("device_occupancy: desk FSM-hold released (ping ended, slot %u)",
-                    static_cast<unsigned>(held));
-        }
-    }
+// The display name the aim memo holds for `key` while it is fresh (the press that enters a device writes it), else none.
+std::wstring FreshMemoName(const std::wstring& key) {
+    const bool fresh = !claim_deny_gate::MemoKey().empty() && claim_deny_gate::MemoKey() == key &&
+                       coop::net_pump::TickSerial() <= claim_deny_gate::MemoLastTick();
+    return fresh ? claim_deny_gate::MemoName() : std::wstring();
 }
 
-uint8_t LocalSlot() {
-    return coop::players::Registry::Get().LocalPeerId();
-}
-
-bool BusyByOther(const std::wstring& key, uint8_t mySlot, uint8_t* holder) {
-    std::lock_guard<std::mutex> lk(g_mutex);
-    auto it = g_busy.find(key);
-    if (it == g_busy.end()) return false;
-    if (holder) *holder = it->second;
-    return it->second != mySlot;
-}
-
-void SendClaim(coop::net::Session* s, const std::wstring& key, uint8_t slot, bool busy) {
-    coop::net::DeviceClaimPayload p{};
-    WireKeyFromString(key, p.key);
-    p.slot = slot;
-    p.busy = busy ? 1 : 0;
-    if (s->role() == coop::net::Role::Host) {
-        s->SendReliable(coop::net::ReliableKind::DeviceClaim, &p, sizeof(p));  // broadcast
+void AddDriver(Record& r, Driver d) {
+    const uint16_t m = Mask(d);
+    if (r.drivers & m) return;
+    r.drivers |= m;
+    if (IsLane(d)) {
+        r.laneSince[LaneOf(d)] = Clock::now();
+        ++g_lanes[LaneOf(d)].stats.claimedOnClose;
     } else {
-        s->SendReliableToSlot(0, coop::net::ReliableKind::DeviceClaim, &p, sizeof(p));
+        g_ifaceKey = r.key;
+        if (r.name.empty()) r.name = FreshMemoName(r.key);
     }
 }
 
-// Force the local player out of its current interface, with the deny click. Clears the local
-// claim state first so the resulting falling edge (next tick) sees an empty key and does not
-// send a release for a claim we never owned.
-void ForceExitLocal(void* local, const std::wstring& key, uint8_t holder) {
-    g_localKey.clear();
-    g_pendingSend = false;
-    ClaimEnded(key);
+// The last driver is gone: the claim ends. The release goes out (the host erases its row whether or not it is
+// connected, and tells the peers when it is), ClaimEnded fires once.
+void ReleaseRecord(coop::net::Session* s, const std::wstring& key) {
+    TakeRecord(key);
+    UE_LOGI("device_occupancy: local EXIT '%ls' -- releasing", key.c_str());
+    if (s) {
+        if (s->role() == coop::net::Role::Host) {
+            claim_table::End(s, key, claim_table::EndWhy::Release);
+        } else if (s->connected()) {
+            SendClaim(s, key, LocalSlot(), coop::net::claim_op::kRelease, 0);
+        }
+    }
+    FireClaimEnded(key);
+}
+
+void DropDriver(const std::wstring& key, Driver d, bool byBound) {
+    if (d.bit > kMaxLanes) return;  // kNoLane's driver: nothing holds it
+    Record* r = FindRecord(key);
+    if (!r || !(r->drivers & Mask(d))) return;
+    r->drivers = static_cast<uint16_t>(r->drivers & ~Mask(d));
+    if (IsLane(d) && !byBound) ++g_lanes[LaneOf(d)].stats.releasedByAck;
+    if (!IsLane(d) && g_ifaceKey == key) g_ifaceKey.clear();
+    // The drill's red arm (never set in play): only the open interface holds the claim, a lane's driver does not.
+    static const bool laneOff = coop::config::ResolveFlag(coop::config_registry::rows::claims_lane_off);
+    if (laneOff ? (r->drivers & Mask(kInterface)) != 0 : r->drivers != 0) return;
+    ReleaseRecord(ActiveSession(), key);
+}
+
+// A lane's driver that outlived its keepMaxMs is dropped, told Expired and counted. Cheap when no claim is held.
+void ScanLanes() {
+    if (g_records.empty()) return;
+    const auto now = Clock::now();
+    struct Due {
+        std::wstring key;
+        LaneId lane;
+    };
+    std::vector<Due> due;
+    for (const Record& r : g_records)
+        for (size_t id = 0; id < g_lanes.size(); ++id)
+            if ((r.drivers & (1u << (1 + id))) &&
+                now - r.laneSince[id] >= std::chrono::milliseconds(g_lanes[id].keepMaxMs))
+                due.push_back({r.key, static_cast<LaneId>(id)});
+    for (const Due& d : due) {
+        Lane& lane = g_lanes[d.lane];
+        ++lane.stats.droppedByBound;
+        if (lane.end) lane.end(d.key.c_str(), EndCause::Expired, 0);
+        DropDriver(d.key, LaneDriver(d.lane), true);
+    }
+}
+
+// Every record ends without a verb of its own: the world is gone (the release of each still goes out, the host's
+// own row erased whether or not it is connected: gating that on the connection let a solo host strand its claim
+// across a world transition, and the stale row then shipped in the connect snapshot and denied every later joiner
+// until session end) or the session is (nothing to send). Lanes are told Closed, ClaimEnded fires.
+void CloseAll(coop::net::Session* s, bool sendReleases) {
+    std::vector<Record> records;
+    records.swap(g_records);
+    g_ifaceKey.clear();
+    for (const Record& r : records) {
+        if (sendReleases && s) {
+            if (s->role() == coop::net::Role::Host) {
+                claim_table::End(s, r.key, claim_table::EndWhy::WorldDown);
+            } else if (s->connected()) {
+                SendClaim(s, r.key, LocalSlot(), coop::net::claim_op::kRelease, 0);
+            }
+        }
+        TellLanes(r.drivers, r.key, EndCause::Closed);
+        FireClaimEnded(r.key);
+    }
+}
+
+// Force the local player out of its current interface, with the deny click and the chat line of `why` (`quiet`: with
+// neither). The record is gone already (a quiet exit is the exception: the record still stands and its falling edge
+// drops the interface driver), so the resulting falling edge (next tick) sees no interface claim and sends no release.
+// `name` is the device's display name, the record's when it had one.
+void ForceExitLocal(void* local, const std::wstring& key, uint8_t holder, LoseWhy why, const std::wstring& name,
+                    bool quiet) {
     if (DS::ForceExitInterface(local)) {
         UE_LOGI("device_occupancy: FORCE-EXIT local from '%ls' (held by slot %u)",
                 key.c_str(), static_cast<unsigned>(holder));
@@ -286,29 +222,12 @@ void ForceExitLocal(void* local, const std::wstring& key, uint8_t holder) {
                 "the screen until its own exit (claim stays with slot %u)",
                 key.c_str(), static_cast<unsigned>(holder));
     }
+    if (quiet) return;
     coop::prop_sound::PlayDenyClick(local);
-    // The busy notice for both force-exit surfaces (the rising-edge immediate deny and the
-    // lost-race verdict). The unit name comes from the aim memo: the loser's own press wrote it
-    // moments ago; a miss degrades to the claim-key text.
-    const bool fresh = !g_memoKey.empty() && g_memoKey == key &&
-                       coop::net_pump::TickSerial() <= g_memoLastTick;
-    PushBusyLine(key, fresh ? g_memoName : std::wstring(), holder);
-}
-
-// Whether a press at `aimed` would open the device's screen. The signal desk (analogDScreenTest_C, the "desk" claim) is
-// one actor for every console on it, and only its coordinates button (`button_coords`) enters the screen: its
-// actionOptionIndex compares the pressed component with each button. Its other buttons -- the import and export, the
-// processing and analyzer controls -- are plain presses, so they stay usable while another player is in the
-// coordinates view. Every other device is entered by any press on it. Game thread.
-bool PressOpensScreen(void* self, void* aimed, const std::wstring& key) {
-    if (key != kDeskClaim) return true;
-    static int32_t s_offLookComp = -2, s_offCoords = -2;
-    if (s_offLookComp == -2) s_offLookComp = R::FindPropertyOffset(R::ClassOf(self), L"lookAtComponent");
-    if (s_offCoords == -2) s_offCoords = R::FindPropertyOffset(R::ClassOf(aimed), L"button_coords");
-    if (s_offLookComp < 0 || s_offCoords < 0) return true;  // unread: the whole desk stays guarded, as before
-    void* const pressed = *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(self) + s_offLookComp);
-    void* const coords = *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(aimed) + s_offCoords);
-    return pressed && pressed == coords;
+    // The notice for every force-exit surface (the rising-edge immediate deny, the lost-race verdict, the host's end
+    // and its refusal). The unit name is the record's, or the aim memo's while the loser's own press wrote it moments
+    // ago; with neither the line names no device.
+    claim_deny_gate::PushLoseLine(why, key, name.empty() ? FreshMemoName(key) : name, holder);
 }
 
 // A SAT console's refusal waits for the panel's own enter before it exits the player: the panel's use enters the
@@ -337,14 +256,18 @@ struct LaterExit {
     uint8_t holder = 0xFF;
     void* widget = nullptr;     // the interface the refusal is of
     uint32_t edgeSerial = 0;    // the enter count when that interface was entered
+    LoseWhy why = LoseWhy::Race;
+    std::wstring name;
+    bool quiet = false;
 };
 LaterExit g_laterExit;
 
 // Exit the local player from `key`, which `holder` holds: now, or a SAT console's once its panel's enter has run.
-void DenyExit(void* local, const std::wstring& key, uint8_t holder) {
+// `quiet` is the host's end request: the exit has no click and no line, and g_localWidget is left as it is, so the
+// falling edge of the interface drops its driver from the record that still stands.
+void DenyExit(void* local, const std::wstring& key, uint8_t holder, LoseWhy why, const std::wstring& name,
+              bool quiet) {
     if (key.rfind(L"sat_", 0) == 0) {
-        g_localKey.clear();
-        g_pendingSend = false;
         // A watch that is not live would never see the enter: the player is exited now, as at any other device.
         if (!sg::NameWatchLive(kRowConsoleEnter, kTagConsoleEnter)) {
             static bool said = false;
@@ -352,143 +275,194 @@ void DenyExit(void* local, const std::wstring& key, uint8_t holder) {
                 said = true;
                 UE_LOGW("device_occupancy: the SAT terminal's Enter watch is not live -- a refused console exits at once");
             }
-            ForceExitLocal(local, key, holder);
-            g_localWidget = DS::ReadActiveInterface(local);
+            ForceExitLocal(local, key, holder, why, name, quiet);
+            if (!quiet) g_localWidget = DS::ReadActiveInterface(local);
             return;
         }
-        if (void* const widget = DS::ReadActiveInterface(local)) g_laterExit = LaterExit{key, holder, widget, g_edgeSerial};
+        if (void* const widget = DS::ReadActiveInterface(local))
+            g_laterExit = LaterExit{key, holder, widget, g_edgeSerial, why, name, quiet};
         return;
     }
-    ForceExitLocal(local, key, holder);
-    g_localWidget = DS::ReadActiveInterface(local);
-}
-
-// The use-input deny gate (pre clears the aim, post restores). Both roles: any peer aiming
-// the use key at a device the wire says another peer holds gets the native chain no-opped
-// and the deny click. The door's discipline: leak-restore first in pre (a faulted dispatch
-// skips post), restore first on every post path.
-
-void OnUseInputPre(void* self, void*, void*) {
-    if (DS::HasClearedAim()) DS::RestoreAim();  // leak-heal
-    if (!self) return;
-    auto* s = g_session.load(std::memory_order_acquire);
-    if (!s || !s->connected()) return;
-
-    // Only the local player processes input (puppets are unpossessed), so `self` is the local
-    // pawn by construction.
-    void* aimed = ue_wrap::engine::ReadMainPlayerLookAtActor(self);
-    if (!aimed) return;
-
-    // The ATV occupancy gate: if another peer is already seated on this ATV, deny seating.
-    if (ue_wrap::atv::EnsureResolved() && ue_wrap::atv::IsAtv(aimed)) {
-        uint8_t holder = 0xFF;
-        if (coop::atv_sync::IsOccupiedByOther(aimed, &holder)) {
-            g_memoName = L"the ATV";
-            g_memoKey = L"atv";
-            g_memoLastTick = coop::net_pump::TickSerial() + kMemoFreshTicks;
-            if (DS::ClearAimForDispatch(self)) {
-                g_denyPending = true;
-                g_denyKey = L"atv";
-                g_denyHolder = holder;
-                g_denyName = L"the ATV";
-            }
-            return;
-        }
-    }
-
-    if (!DS::EnsureResolved()) return;
-    const std::wstring key = ConsoleKey(DS::ClassifyDeviceActorClaimKey(aimed));
-    if (key.empty()) return;  // not aiming at an enterable device
-    // The aim memo is written unconditionally, before the busy check: the rising-edge and
-    // lost-race denies see the table free at this press, so a deny-gated write would leave
-    // exactly those surfaces nameless.
-    g_memoName = key.rfind(L"sat_", 0) == 0 ? SatConsoleName(aimed) : R::ToString(R::NameOf(aimed));
-    g_memoKey = key;
-    g_memoLastTick = coop::net_pump::TickSerial() + kMemoFreshTicks;
-    uint8_t holder = 0xFF;
-    if (!BusyByOther(key, LocalSlot(), &holder)) return;  // free or our own
-    if (!PressOpensScreen(self, aimed, key)) return;  // a desk button beside the screen: a plain press
-    if (DS::ClearAimForDispatch(self)) {
-        g_denyPending = true;
-        g_denyKey = key;
-        g_denyHolder = holder;
-        g_denyName = g_memoName;
-    }
-}
-
-void OnUseInputPost(void* self, void*, void*) {
-    // Restore first: every exit path must leave the aim fields intact.
-    if (DS::HasClearedAim()) DS::RestoreAim();
-    if (!g_denyPending) return;
-    g_denyPending = false;
-    const auto now = std::chrono::steady_clock::now();
-    if (now - g_lastDenySound < kDenyDebounce) return;  // press+release = one click
-    g_lastDenySound = now;
-    UE_LOGI("device_occupancy: DENIED E at busy device '%ls' ('%ls' held by slot %u)",
-            g_denyKey.c_str(), g_denyName.c_str(), static_cast<unsigned>(g_denyHolder));
-    if (self) coop::prop_sound::PlayDenyClick(self);
-    PushBusyLine(g_denyKey, g_denyName, g_denyHolder);
-}
-
-void InstallObservers() {
-    if (g_observersInstalled) return;
-    void* playerCls = R::FindClass(P::name::MainPlayerClass);
-    if (!playerCls) return;  // retry until mainPlayer_C loads
-    const ue_wrap::facts::Resolved fn = ue_wrap::facts::Resolve(kRowUseInput);
-    if (!fn) {
-        UE_LOGW("device_occupancy: InpActEvt_use UFunction not found -- busy devices "
-                "cannot be denied on this peer");
-        g_observersInstalled = true;  // don't retry forever
-        return;
-    }
-    if (!GT::RegisterPreObserver(fn, &OnUseInputPre)) {
-        UE_LOGW("device_occupancy: InpActEvt_use PRE observer register failed");
-        return;
-    }
-    if (!GT::RegisterPostObserver(fn, &OnUseInputPost)) {
-        UE_LOGW("device_occupancy: InpActEvt_use POST observer register failed");
-        return;
-    }
-    g_observersInstalled = true;
-    UE_LOGI("device_occupancy: InpActEvt_use PRE+POST deny gate installed (both roles)");
+    ForceExitLocal(local, key, holder, why, name, quiet);
+    if (!quiet) g_localWidget = DS::ReadActiveInterface(local);
 }
 
 }  // namespace
 
+coop::net::Session* ActiveSession() {
+    return g_session.load(std::memory_order_acquire);
+}
+
+uint8_t LocalSlot() {
+    return coop::players::Registry::Get().LocalPeerId();
+}
+
+// The SAT console drill's red arm: every console claims the one key "sat", as before each had its own (a developer knob,
+// off). Both places a claim key is made go through it, so the table never holds a per-console key while it is on.
+std::wstring ConsoleKey(std::wstring key) {
+    static const bool oneKey = coop::config::ResolveFlag(coop::config_registry::rows::sat_console_one_key);
+    return oneKey && key.rfind(L"sat_", 0) == 0 ? std::wstring(L"sat") : key;
+}
+
+LaneId RegisterLane(const char* name, EndFn end, uint32_t keepMaxMs) {
+    if (!name || !end) return kNoLane;
+    for (size_t i = 0; i < g_lanes.size(); ++i)
+        if (g_lanes[i].name == name) return static_cast<LaneId>(i);
+    if (g_lanes.size() >= static_cast<size_t>(kMaxLanes)) {
+        UE_LOGW("device_occupancy: lane '%s' not registered -- the lane table is full", name);
+        return kNoLane;
+    }
+    Lane lane;
+    lane.name = name;
+    lane.end = end;
+    lane.keepMaxMs = keepMaxMs;
+    g_lanes.push_back(std::move(lane));
+    return static_cast<LaneId>(g_lanes.size() - 1);
+}
+
+ClaimResult Claim(const wchar_t* keyW, Driver d, uint8_t* holderOut, uint8_t* refusalOut) {
+    if (holderOut) *holderOut = 0xFF;
+    if (refusalOut) *refusalOut = coop::net::claim_refusal::kNone;
+    const std::wstring key = keyW ? keyW : L"";
+    auto* s = ActiveSession();
+    if (!s || key.empty() || d.bit > kMaxLanes || (IsLane(d) && LaneOf(d) >= g_lanes.size()))
+        return ClaimResult::Busy;
+    // A key this peer already holds: the driver joins the record. While the host's end of it is pending a lane may
+    // still join, which is how a notebook's close flushes its text first; the interface may not enter a device that is
+    // being ended.
+    if (Record* r = FindRecord(key)) {
+        if (r->endPending && !IsLane(d) && !(r->drivers & Mask(d))) return ClaimResult::Busy;
+        AddDriver(*r, d);
+        return ClaimResult::Granted;
+    }
+    const uint8_t mySlot = LocalSlot();
+    Record rec;
+    rec.key = key;
+    if (s->role() == coop::net::Role::Host) {
+        // The host arbitrates its own claim directly.
+        const claim_table::GrantResult g = claim_table::Grant(s, key, mySlot, claim_table::GrantCause::Claim);
+        if (!g.granted) {
+            // The host's own claim is held to the same classes as a client's: a refusal is seen here at once.
+            if (g.refusal != coop::net::claim_refusal::kNone)
+                UE_LOGI("claims: refused '%ls' -- %s", key.c_str(), claim_table::RefusalName(g.refusal));
+            if (holderOut) *holderOut = g.holder;
+            if (refusalOut) *refusalOut = g.refusal;
+            return ClaimResult::Busy;
+        }
+        rec.gen = claim_table::GenOf(key);
+        UE_LOGI("device_occupancy: HOST claimed '%ls'", key.c_str());
+    } else {
+        uint8_t holder = 0xFF;
+        if (BusyByOther(key, mySlot, &holder)) {
+            // Known busy locally: lose immediately, no round-trip.
+            if (holderOut) *holderOut = holder;
+            return ClaimResult::Busy;
+        }
+        if (mySlot != 0xFF && s->connected()) {
+            SendClaim(s, key, mySlot, coop::net::claim_op::kClaim, 0);  // optimistic: stay in, host arbitrates
+            UE_LOGI("device_occupancy: CLIENT claim '%ls' requested (slot %u, optimistic)",
+                    key.c_str(), static_cast<unsigned>(mySlot));
+        } else {
+            rec.sendPending = true;  // slot unassigned / not connected yet -- retried by the tick
+        }
+    }
+    AddDriver(rec, d);
+    g_records.push_back(std::move(rec));
+    return ClaimResult::Granted;
+}
+
+void Drop(const wchar_t* key, Driver d) {
+    if (key) DropDriver(key, d, false);
+}
+
+void Lose(const std::wstring& keyIn, LoseWhy why, uint8_t holder, uint8_t reason) {
+    const std::wstring key = keyIn;  // the caller's may be the record's own
+    const Record* found = FindRecord(key);
+    if (!found) return;
+    const std::wstring name = found->name;
+    const uint16_t drivers = TakeRecord(key);
+    const bool onInterface = (drivers & Mask(kInterface)) != 0;
+    if (g_ifaceKey == key) g_ifaceKey.clear();
+    TellLanes(drivers, key, EndCause::Lost, reason);
+    FireClaimEnded(key);
+    if (!onInterface) return;
+    void* local = coop::players::Registry::Get().Local();
+    if (!local) return;  // world down -- nothing to exit
+    UE_LOGI("device_occupancy: lost '%ls' (%s, slot %u) -- force-exiting", key.c_str(),
+            why == LoseWhy::Race ? "another holds it" : why == LoseWhy::EndedByHost ? "the host ended it" : "refused",
+            static_cast<unsigned>(holder));
+    DenyExit(local, key, holder, why, name, false);
+}
+
+void EndLocal(const std::wstring& keyIn) {
+    const std::wstring key = keyIn;
+    Record* r = FindRecord(key);
+    if (!r) return;
+    if ((r->drivers & Mask(kInterface)) && g_ifaceKey == key) {
+        if (void* local = coop::players::Registry::Get().Local()) {
+            // The interface is closed by the game's own forced exit: no click, and ClaimEnded is not told here (the
+            // falling edge Drops the driver, g_localWidget being left as it is). An open notebook editor runs its
+            // own quit first, so the text typed since its last commit reaches the record. A SAT console's exit waits
+            // for its panel's own enter, as a refusal's does (DenyExit), and is as quiet.
+            void* const widget = DS::ReadActiveInterface(local);
+            if (widget && N::IsEditorWidget(widget)) N::CallQuit(widget, false);
+            if (key.rfind(L"sat_", 0) == 0)
+                DenyExit(local, key, 0xFF, LoseWhy::EndedByHost, std::wstring(), true);
+            else if (!DS::ForceExitInterface(local))
+                UE_LOGW("device_occupancy: the interface of '%ls' did not close at the host's end request", key.c_str());
+        }
+    }
+    r = FindRecord(key);  // the quit may have claimed a lane on the record
+    if (!r) return;
+    r->endPending = true;
+    UE_LOGI("device_occupancy: the host ended '%ls' -- told the open interface and the lanes", key.c_str());
+    TellLanes(r->drivers, key, EndCause::Requested);
+}
+
+void NoteGrant(const std::wstring& key, uint8_t gen) {
+    if (Record* r = FindRecord(key)) r->gen = gen;
+}
+
+bool GenIs(const std::wstring& key, uint8_t gen) {
+    const Record* r = FindRecord(key);
+    return r && gen != 0 && r->gen == gen;
+}
+
+void Refused(const std::wstring& key, uint8_t reason) {
+    // A refusal answers a claim the host did not grant; a record that already carries a generation is a granted
+    // claim, and the refusal is of an older one.
+    const Record* r = FindRecord(key);
+    if (!r || r->gen != 0) return;
+    UE_LOGI("claims: refused '%ls' -- %s", key.c_str(), claim_table::RefusalName(reason));
+    claim_table::Note(dev::Seen::RefusedHere, key, 0xFF, 0, reason);
+    Lose(key, LoseWhy::Refused, 0xFF, reason);
+}
+
 void Install(coop::net::Session* session) {
+    device_classes::Register();
     g_session.store(session, std::memory_order_release);
-    InstallObservers();
+    claim_deny_gate::InstallObservers();
     WatchConsoleEnter();
-    if (!coop::puppet_events::AddLifeListener(&OnPuppetLife))
-        UE_LOGW("device_occupancy: the life listener list is full -- a client that dies mid-ping keeps the desk");
+    desk_fsm_hold::InstallLifeListener();
 }
 
 void Tick() {
-    auto* s = g_session.load(std::memory_order_acquire);
+    auto* s = ActiveSession();
     if (!s || !s->running()) return;
+    // The lanes' keep bounds first, so no early return below can skip them.
+    ScanLanes();
+    claim_table::FlushTally();
+    claim_table::HostTick(s);
+    TickHeldRows();
     // The desk FSM-hold reconciler runs regardless of the widget layer (a remote ping needs no
     // local screen resolved).
-    ReconcileDeskFsmHold(s);
+    desk_fsm_hold::ReconcileDeskFsmHold(s);
     if (!DS::EnsureResolved()) return;
     void* local = coop::players::Registry::Get().Local();
     if (!local) {
-        // World down (a level transition or a flee). If we held a claim, release it: the screen is
-        // gone with the world. The host's table erase is unconditional (gating it on the connection
-        // let a solo host strand its own claim across a world transition; the stale entry then
-        // shipped in the connect snapshot and denied every later joiner until session end); only
-        // the send needs a connection.
-        if (!g_localKey.empty()) {
-            if (s->role() == coop::net::Role::Host) {
-                std::lock_guard<std::mutex> lk(g_mutex);
-                g_busy.erase(g_localKey);
-            }
-            if (s->connected()) SendClaim(s, g_localKey, LocalSlot(), false);
-            ClaimEnded(g_localKey);
-        }
-        g_localKey.clear();
+        // World down (a level transition or a flee): the screens are gone with the world.
+        CloseAll(s, true);
         g_localWidget = nullptr;
-        g_pendingSend = false;
-        g_holdPending = false;
         g_laterExit = LaterExit{};
         return;
     }
@@ -506,49 +480,31 @@ void Tick() {
         const LaterExit e = std::move(g_laterExit);
         g_laterExit = LaterExit{};
         if (same) {
-            ForceExitLocal(local, e.key, e.holder);
-            g_localWidget = DS::ReadActiveInterface(local);
+            ForceExitLocal(local, e.key, e.holder, e.why, e.name, e.quiet);
+            if (!e.quiet) g_localWidget = DS::ReadActiveInterface(local);
             return;
         }
     }
 
     // The pending claim retry: the rising edge fired before the slot was assigned or before the
-    // channel accepted the send (a menu-window client). The falling edge clears this, so a retry
+    // channel accepted the send (a menu-window client). A record's end clears this, so a retry
     // can never ship a stale claim.
-    if (g_pendingSend && !g_localKey.empty() && mySlot != 0xFF && s->connected()) {
-        SendClaim(s, g_localKey, mySlot, true);
-        g_pendingSend = false;
-        UE_LOGI("device_occupancy: pending claim '%ls' sent (slot %u)",
-                g_localKey.c_str(), static_cast<unsigned>(mySlot));
+    if (mySlot != 0xFF && s->connected()) {
+        for (Record& r : g_records) {
+            if (!r.sendPending) continue;
+            SendClaim(s, r.key, mySlot, coop::net::claim_op::kClaim, 0);
+            r.sendPending = false;
+            UE_LOGI("device_occupancy: pending claim '%ls' sent (slot %u)",
+                    r.key.c_str(), static_cast<unsigned>(mySlot));
+        }
     }
 
     void* w = DS::ReadActiveInterface(local);
-    if (w == g_localWidget && !g_holdPending) return;  // no edge -- the per-tick steady state
+    if (w == g_localWidget) return;  // no edge -- the per-tick steady state
 
-    // The falling edge (or a direct widget switch): release what we held, unless a lane asks the release to
-    // wait. g_localWidget stays, so the edge is read again on the next tick; the claim stays ours meanwhile.
-    // An interface that is up again while a release waits (one widget serves every notebook, so it is the
-    // same pointer) finishes the hold first: the old claim goes, and the open is handled as a rising edge.
-    if (!g_localKey.empty()) {
-        if (!(g_holdPending && w) && ReleaseHeld(g_localKey)) {
-            g_holdPending = true;
-            return;
-        }
-        UE_LOGI("device_occupancy: local EXIT '%ls' -- releasing", g_localKey.c_str());
-        if (s->role() == coop::net::Role::Host) {
-            {
-                std::lock_guard<std::mutex> lk(g_mutex);
-                g_busy.erase(g_localKey);
-            }
-            if (s->connected()) SendClaim(s, g_localKey, mySlot, false);
-        } else if (s->connected()) {
-            SendClaim(s, g_localKey, mySlot, false);
-        }
-        ClaimEnded(g_localKey);
-        g_localKey.clear();
-        g_pendingSend = false;
-    }
-    g_holdPending = false;
+    // The falling edge (or a direct widget switch): the interface driver drops. A lane that still holds the key keeps
+    // the claim; otherwise it is released.
+    if (!g_ifaceKey.empty()) DropDriver(std::wstring(g_ifaceKey), kInterface, false);
 
     // The rising edge: classify and claim.
     if (w) {
@@ -556,140 +512,18 @@ void Tick() {
         const std::wstring key = ConsoleKey(DS::ClassifyWidgetClaimKey(w));
         if (!key.empty()) {
             uint8_t holder = 0xFF;
-            if (BusyByOther(key, mySlot, &holder)) {
+            if (Claim(key.c_str(), kInterface, &holder) == ClaimResult::Busy) {
                 // Known busy locally: lose immediately, no round-trip.
-                UE_LOGI("device_occupancy: entered '%ls' but slot %u holds it -- immediate deny",
-                        key.c_str(), static_cast<unsigned>(holder));
-                DenyExit(local, key, holder);
+                if (holder != 0xFF)
+                    UE_LOGI("device_occupancy: entered '%ls' but slot %u holds it -- immediate deny",
+                            key.c_str(), static_cast<unsigned>(holder));
+                DenyExit(local, key, holder, holder != 0xFF ? LoseWhy::Race : LoseWhy::Refused, std::wstring(), false);
                 if (!g_laterExit.key.empty()) g_localWidget = w;  // the exit comes later; this is no new edge
                 return;
-            }
-            g_localKey = key;
-            if (s->role() == coop::net::Role::Host) {
-                // The host arbitrates its own claim directly. A physical self-grant of the desk
-                // supersedes an FSM-hold entry, reachable only when the host itself is the pinger
-                // (otherwise the busy check above already denied).
-                if (key == kDeskClaim) g_deskFsmHold = false;
-                {
-                    std::lock_guard<std::mutex> lk(g_mutex);
-                    g_busy[key] = mySlot;
-                }
-                if (s->connected()) SendClaim(s, key, mySlot, true);
-                UE_LOGI("device_occupancy: HOST claimed '%ls'", key.c_str());
-            } else if (mySlot != 0xFF && s->connected()) {
-                SendClaim(s, key, mySlot, true);  // optimistic: stay in, host arbitrates
-                UE_LOGI("device_occupancy: CLIENT claim '%ls' requested (slot %u, optimistic)",
-                        key.c_str(), static_cast<unsigned>(mySlot));
-            } else {
-                g_pendingSend = true;  // slot unassigned / not connected yet -- retry above
             }
         }
     }
     g_localWidget = w;
-}
-
-void OnReliable(const coop::net::DeviceClaimPayload& p, uint8_t senderSlot) {
-    auto* s = g_session.load(std::memory_order_acquire);
-    if (!s) return;
-    const std::wstring key = StringFromWireKey(p.key);
-    if (key.empty()) return;
-    if (p.busy != 0 && p.busy != 1) return;
-
-    if (s->role() == coop::net::Role::Host) {
-        // Arbitration. Trust the transport sender slot, not the payload slot (a client cannot claim
-        // on another's behalf).
-        if (senderSlot < 1 || senderSlot >= coop::net::kMaxPeers) {
-            UE_LOGW("device_occupancy: claim from invalid senderSlot=%u -- dropping",
-                    static_cast<unsigned>(senderSlot));
-            return;
-        }
-        if (p.busy) {
-            uint8_t cur = 0xFF;
-            bool free = true;
-            {
-                std::lock_guard<std::mutex> lk(g_mutex);
-                auto it = g_busy.find(key);
-                if (it != g_busy.end()) { cur = it->second; free = false; }
-                if (free || cur == senderSlot) g_busy[key] = senderSlot;
-            }
-            if (free || cur == senderSlot) {
-                // A physical grant of the desk supersedes an FSM-hold entry (the pinger sat back
-                // down): the entry is theirs now.
-                if (g_deskFsmHold && key == kDeskClaim) g_deskFsmHold = false;
-                UE_LOGI("device_occupancy: HOST grants '%ls' to slot %u",
-                        key.c_str(), static_cast<unsigned>(senderSlot));
-                SendClaim(s, key, senderSlot, true);  // broadcast the verdict (acks the winner)
-            } else {
-                // Held by someone else: a point-to-point loss notice to the requester only (the
-                // table is unchanged for everyone else).
-                UE_LOGI("device_occupancy: HOST denies '%ls' to slot %u (held by %u)",
-                        key.c_str(), static_cast<unsigned>(senderSlot),
-                        static_cast<unsigned>(cur));
-                coop::net::DeviceClaimPayload reply{};
-                WireKeyFromString(key, reply.key);
-                reply.slot = cur;
-                reply.busy = 1;
-                s->SendReliableToSlot(senderSlot, coop::net::ReliableKind::DeviceClaim,
-                                      &reply, sizeof(reply));
-            }
-        } else {
-            bool held = false;
-            {
-                std::lock_guard<std::mutex> lk(g_mutex);
-                auto it = g_busy.find(key);
-                if (it != g_busy.end() && it->second == senderSlot) {
-                    g_busy.erase(it);
-                    held = true;
-                }
-            }
-            if (held) {
-                UE_LOGI("device_occupancy: slot %u released '%ls'",
-                        static_cast<unsigned>(senderSlot), key.c_str());
-                SendClaim(s, key, senderSlot, false);  // broadcast the release
-            }
-        }
-        return;
-    }
-
-    // The client mirrors the host's verdicts. Trust-gated to the host (slot 0): claims are never
-    // client-relayed, so any other sender is bogus.
-    if (senderSlot != 0) {
-        UE_LOGW("device_occupancy: DeviceClaim from non-host senderSlot=%u -- dropping",
-                static_cast<unsigned>(senderSlot));
-        return;
-    }
-    const uint8_t mySlot = LocalSlot();
-    if (p.busy) {
-        {
-            std::lock_guard<std::mutex> lk(g_mutex);
-            g_busy[key] = p.slot;
-        }
-        // Lost the race: we are inside that device but the verdict names another slot, so the
-        // game's own forced exit and the deny click.
-        if (p.slot != mySlot && g_localKey == key) {
-            void* local = coop::players::Registry::Get().Local();
-            if (local) {
-                UE_LOGI("device_occupancy: lost '%ls' to slot %u -- force-exiting",
-                        key.c_str(), static_cast<unsigned>(p.slot));
-                DenyExit(local, key, p.slot);
-            } else {
-                ClaimEnded(g_localKey);
-                g_localKey.clear();  // world down -- nothing to exit
-                g_pendingSend = false;
-            }
-        }
-    } else {
-        std::lock_guard<std::mutex> lk(g_mutex);
-        auto it = g_busy.find(key);
-        if (it != g_busy.end() && it->second == p.slot) g_busy.erase(it);
-    }
-}
-
-void RegisterReleaseHold(ReleaseHoldFn fn) {
-    if (!fn) return;
-    for (ReleaseHoldFn f : g_releaseHolds)
-        if (f == fn) return;
-    g_releaseHolds.push_back(fn);
 }
 
 void RegisterClaimEnded(ClaimEndedFn fn) {
@@ -699,89 +533,78 @@ void RegisterClaimEnded(ClaimEndedFn fn) {
     g_claimEnded.push_back(fn);
 }
 
-bool LocalHolds(const wchar_t* key) {
-    return !g_localKey.empty() && g_localKey == key;
+void RegisterFreeRev(FreeRevFn fn) {
+    if (!fn) return;
+    for (FreeRevFn f : g_freeRev)
+        if (f == fn) return;
+    g_freeRev.push_back(fn);
 }
 
-uint8_t HolderOf(const wchar_t* key) {
-    std::lock_guard<std::mutex> lk(g_mutex);
-    auto it = g_busy.find(key);
-    return it == g_busy.end() ? 0xFF : it->second;
+void NoteFreeRev(const std::wstring& key, uint32_t rev, uint8_t endingSlot) {
+    for (FreeRevFn fn : g_freeRev) fn(key.c_str(), rev, endingSlot);
+}
+
+void RegisterHostVerdict(const wchar_t* prefix, HostVerdictFn fn) {
+    if (!prefix || !*prefix || !fn) return;
+    for (const VerdictLane& v : g_hostVerdict) {
+        if (v.prefix != prefix) continue;
+        if (v.fn != fn) UE_LOGE("device_occupancy: the prefix '%ls' already has a host-verdict hook -- the second is refused", prefix);
+        return;
+    }
+    if (g_hostVerdict.size() >= static_cast<size_t>(kMaxLanes)) {
+        UE_LOGE("device_occupancy: no host-verdict slot left for the prefix '%ls'", prefix);
+        return;
+    }
+    g_hostVerdict.push_back(VerdictLane{prefix, fn});
+}
+
+void NoteHostVerdict(const std::wstring& key, uint8_t slot, uint8_t op, uint8_t reason) {
+    for (const VerdictLane& v : g_hostVerdict) {
+        if (key.compare(0, v.prefix.size(), v.prefix) != 0) continue;
+        v.fn(key.c_str(), slot, op, reason);
+        return;
+    }
+}
+
+bool AnnounceRev(int peerSlot, const wchar_t* key, uint32_t rev) {
+    auto* s = ActiveSession();
+    if (!s || !key || s->role() != coop::net::Role::Host || !s->connected()) return false;
+    if (peerSlot < 1 || peerSlot >= coop::net::kMaxPeers) return false;   // a client's slot: never the host's own
+    return claim_table::SendAnnounce(s, peerSlot, key, rev);
+}
+
+bool LocalHolds(const wchar_t* key) {
+    return key && FindRecord(key) != nullptr;
 }
 
 std::wstring SatClaimKey(void* panel) {
     return panel && DS::EnsureResolved() ? ConsoleKey(DS::ClassifyDeviceActorClaimKey(panel)) : std::wstring();
 }
 
-bool KnockedDown(uint8_t slot) { return PlayerDown(slot); }
+namespace dev {
 
-uint32_t ReconcilePasses() { return g_reconcilePasses; }
-
-void QueueConnectBroadcastForSlot(int peerSlot) {
-    auto* s = g_session.load(std::memory_order_acquire);
-    if (!s || s->role() != coop::net::Role::Host) return;
-    std::vector<std::pair<std::wstring, uint8_t>> items;
-    {
-        std::lock_guard<std::mutex> lk(g_mutex);
-        items.reserve(g_busy.size());
-        for (auto& kv : g_busy) items.emplace_back(kv.first, kv.second);
-    }
-    for (auto& it : items) {
-        coop::net::DeviceClaimPayload p{};
-        WireKeyFromString(it.first, p.key);
-        p.slot = it.second;
-        p.busy = 1;
-        s->SendReliableToSlot(peerSlot, coop::net::ReliableKind::DeviceClaim, &p, sizeof(p));
-    }
-    if (!items.empty())
-        UE_LOGI("device_occupancy: connect-snapshot -- %zu live claim(s) to slot %d",
-                items.size(), peerSlot);
+LaneStats LaneStatsOf(const char* lane) {
+    for (const Lane& l : g_lanes)
+        if (lane && l.name == lane) return l.stats;
+    return LaneStats{};
 }
 
-void OnDisconnectForSlot(int slot) {
-    auto* s = g_session.load(std::memory_order_acquire);
-    if (slot >= 0 && slot < coop::players::kMaxPeers) g_deadSlot[slot] = false;
-    std::vector<std::wstring> dropped;
-    {
-        std::lock_guard<std::mutex> lk(g_mutex);
-        for (auto it = g_busy.begin(); it != g_busy.end();) {
-            if (it->second == static_cast<uint8_t>(slot)) {
-                dropped.push_back(it->first);
-                it = g_busy.erase(it);
-            } else {
-                ++it;
-            }
-        }
-    }
-    if (dropped.empty()) return;
-    UE_LOGI("device_occupancy: slot %d left -- released %zu claim(s)", slot, dropped.size());
-    if (s && s->role() == coop::net::Role::Host && s->connected()) {
-        for (auto& key : dropped) SendClaim(s, key, static_cast<uint8_t>(slot), false);
-    }
+uint16_t DriversOf(const wchar_t* key) {
+    const Record* r = key ? FindRecord(key) : nullptr;
+    return r ? r->drivers : uint16_t{0};
 }
+
+}  // namespace dev
 
 void OnDisconnect() {
-    for (bool& dead : g_deadSlot) dead = false;
-    {
-        std::lock_guard<std::mutex> lk(g_mutex);
-        g_busy.clear();
-    }
-    if (!g_localKey.empty()) ClaimEnded(g_localKey);
-    g_holdPending = false;
-    g_localKey.clear();
+    desk_fsm_hold::ForgetAllDead();
+    claim_table::Clear();
+    CloseAll(nullptr, false);
     g_localWidget = nullptr;
-    g_pendingSend = false;
-    g_denyPending = false;
     g_laterExit = LaterExit{};
-    g_denyHolder = 0xFF;
-    g_denyName.clear();
-    g_memoName.clear();      // busy-notice aim memo (session-end full teardown)
-    g_memoKey.clear();
-    g_memoLastTick = 0;
-    g_lastLineKey.clear();
-    g_lastLineTime = {};
-    g_deskFsmHold = false;
-    g_nextFsmHoldPoll = {};
+    for (Lane& lane : g_lanes) lane.stats = LaneStats{};
+    claim_deny_gate::ResetOnDisconnect();
+    desk_fsm_hold::ResetOnDisconnect();
 }
 
 }  // namespace coop::device_occupancy

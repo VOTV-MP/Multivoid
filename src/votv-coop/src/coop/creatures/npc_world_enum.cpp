@@ -171,7 +171,26 @@ constexpr const wchar_t* kGamemodeOutputs[] = {L"geomOcta_C",   L"eg_C",       L
 // The super fog mints its Thunder Wisp; the signal screen, among its other births, the TriFO.
 constexpr const wchar_t* kSuperFogOutputs[] = {L"HoelUfo_C", nullptr};
 constexpr const wchar_t* kSignalScreenOutputs[] = {L"ufo_trifo_C", nullptr};
+// A wasp nest's loop mints its swarms; the nest's client copy never runs it (coop/props/prop_act_nest).
+constexpr const wchar_t* kWaspNestOutputs[] = {L"waspSwarm_C", nullptr};
+// A woken dodecahedron's shot timer mints its lasers; its client copy never runs the tick that arms it.
+constexpr const wchar_t* kDodecOutputs[] = {L"doohickeyLazer_C", nullptr};
+// The wend skull's ignite mints its wendigo and ten; a mature puffball's break mints its burst, and the burst its spores. Each one's
+// client copy is refused that body (coop/world/spawn_authority).
+constexpr const wchar_t* kWendSkullOutputs[] = {L"wendigoDreamer_C", L"wendussy_C", nullptr};
+constexpr const wchar_t* kPuffballOutputs[] = {L"puffballExplosion_C", nullptr};
+constexpr const wchar_t* kPuffBurstOutputs[] = {L"mushroomSpore_C", nullptr};
+// A bomb bottle's break mints two ground fires; a lit cigarette left burning in a bed mints one. A client's bottle copy is refused that
+// body (coop/world/spawn_authority); a client's own cigarette keeps its own fire, as an owner with no element does.
+constexpr const wchar_t* kFireOutputs[] = {L"fire_C", nullptr};
 constexpr ExSpawnSource kExSpawnSources[] = {
+    {L"prop_bombBottle_C",       kFireOutputs},       // a bomb bottle's ground fires
+    {L"cig_C",                   kFireOutputs},       // a cigarette's fire in the bed
+    {L"prop_waspnest_C",         kWaspNestOutputs},   // a wasp nest's swarms
+    {L"prop_dodec_C",            kDodecOutputs},      // a woken dodecahedron's lasers
+    {L"prop_wendSkull_C",        kWendSkullOutputs},  // the wend skull's wendigo
+    {L"prop_puffballMature_C",   kPuffballOutputs},   // a mature puffball's burst
+    {L"puffballExplosion_C",     kPuffBurstOutputs},  // the burst's spores
     {L"trigger_wispSwarm_C",     nullptr},          // the wisps event swarm
     {L"piramidSpawner_C",        nullptr},          // the piramid event chain
     {L"ticker_wispSpawner_C",    nullptr},          // the ambient sky wisps

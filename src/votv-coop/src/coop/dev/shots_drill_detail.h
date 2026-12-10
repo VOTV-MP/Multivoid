@@ -1,0 +1,150 @@
+// coop/dev/shots_drill_detail.h -- what the shots drill's files share: the arm table, the verdict lines and the lobby-chat
+// lines the three peers say to each other. Private to coop/dev: shots_drill.cpp (the table, the lines, the tick),
+// shots_drill_host.cpp (the host's half), shots_drill_peer.cpp (the shooter's and the watcher's) and shots_drill_reds.cpp
+// (the forged reports of the judge's reds). See coop/dev/shots_drill.h.
+
+#pragma once
+
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace coop::net { class Session; }
+namespace coop::shots { struct LaneCounters; }
+namespace ue_wrap { struct FVector; }
+
+namespace coop::dev::shots_drill::detail {
+
+using Clock = std::chrono::steady_clock;
+
+// The two clients' slots, as `mp.py smoke --observer` joins them: the first is the shooter, the second the watcher.
+constexpr uint8_t kShooterSlot = 1;
+constexpr uint8_t kWatcherSlot = 2;
+
+// A step's bound, never a wait: what a bound passing says is INVALID.
+constexpr auto kBound = std::chrono::seconds(120);
+constexpr auto kStepBound = std::chrono::seconds(10);
+// The join arm's second life waits on a relaunched client's boot, its load and its join: still a bound, never a wait.
+constexpr auto kRejoinBound = std::chrono::seconds(300);
+
+// How far from a shot's origin a puppet is told of it (the cue's near list, coop/shots/shot_cue.cpp).
+constexpr float kCueRangeCm = 40000.f;
+
+// What the shot's show looks like on a watcher: a muzzle flash, a copy of the shot actor, nothing (the sticky bomb), or the
+// prop the gun fired (the flare), which crosses as a prop and is no shot.
+enum class Show : uint8_t { Trace, Copy, Planted, Prop };
+
+// The first five are the honest arms. not_holder and impact_over are the judge's reds: the shooter FORGES a report the host
+// must refuse (no gun in the hand; an entry whose impulse is 1e9), and the host decides on the refusal. join is the crossbow
+// twice, the watcher leaving and a new one joining between the two shots.
+//
+// forged_key and extra_hits are the judge's reds on a REAL target: the host spawns a creature, the shooter finds its mirror,
+// aims at it and forges what the judge's entry rules refuse. forged_key reports a pistol shot it holds no gun for and then
+// names that shot in a ShotHit: the entry is refused as the refused shot's. extra_hits holds the pistol and reports one shot
+// with one entry more than the row counts: the first is applied and the others are refused as over the shot.
+//
+// flare is the flare gun, which the shot table has no row for: its flare is a prop a player's own spawn made, so it crosses
+// as a player's birth (coop/props/prop_spawn_authoring). The host decides at the birth it accepts, the watcher at the prop.
+enum class Arm : uint8_t { Pistol, Crossbow, Rpg, Shotgun, Sticky, NotHolder, ImpactOver, Join, ForgedKey, ExtraHits, Flare };
+
+// One arm: the gun the shooter holds (the game's hand row, class and asset path; null for an arm that holds none), the shot
+// table's row id the host's judge counts it under (a forged arm: the row its report names), how many fire bodies the shooter
+// runs, and what the watcher must see. The class a show copy must be is the drill's own literal, never the lane's table.
+struct Spec {
+    const char*    name;
+    Arm            arm;
+    uint8_t        rowId;
+    const wchar_t* handRow;
+    const wchar_t* cls;
+    const wchar_t* path;
+    int            shots;
+    Show           show;
+    const wchar_t* copyClass;  // the show copy's exact class (Copy), else null
+    bool           blast;      // the shot's blast is asked of the host (the rpg)
+    bool           ground;     // aimed at the ground 20 m ahead rather than level 15 m ahead
+    const char*    refuses;    // a forged arm: the reason the host must refuse the forged report with, else null
+    bool           join;       // two lives of the watcher: it leaves after the first shot and a new one joins for the second
+    const char*    entryReason = nullptr;  // a hit arm: the reason the host must refuse the forged entry(ies) with, else null
+};
+
+// Whether the arm strikes a real target the host spawned (the forged entries name its element).
+inline bool HitsTarget(const Spec& sp) { return sp.entryReason != nullptr; }
+
+// Whether the arm fires a real gun that the lane's fire body reports (the table's rows): the shooter then says when its last
+// report is sent, and the host decides at that line. A forged arm sends its own message; the flare is no row's shot.
+inline bool FiresRows(const Spec& sp) { return sp.cls && sp.rowId != 0 && !sp.refuses && !HitsTarget(sp); }
+
+// The armed row's spec, or null while the drill is off. Latched on first use.
+const Spec* Active();
+
+// ---- the lines ----
+
+void Info(const char* fmt, ...);
+void Warn(const char* fmt, ...);
+
+// A failure (the fail marker's line) and a bound passing (the dead marker's line), each naming the role and the arm.
+void Fail(const char* role, const Spec& sp, const char* fmt, ...);
+void Invalid(const char* role, const Spec& sp, const char* fmt, ...);
+
+bool Past(Clock::time_point t, std::chrono::seconds bound);
+
+// ---- the lobby-chat lines ----
+
+// The watcher says it is ready (its guard held, its counters taken); the host says it is, once both clients are in and stand
+// within the cue's range; the shooter says its last shot is sent; the host says it is done, once that line is in and the
+// judge has every shot, the rest of its line `cue=on|off judged=<n>`.
+//
+// The join arm has two lives. Its watcher says its ready line with a tail of its own (a clock reading), so the host tells a
+// new occupant's line from the first one's; the host's ready and done lines name their life (1, then 2) for the shooter, who
+// lives through both. The other arms' lines carry no life.
+std::string WatcherReadyLine(const Spec& sp);
+std::vector<std::string> WatcherReadyTails(const Spec& sp);
+std::string HostReadyPrefix(const Spec& sp);
+std::string HostReadyLine(const Spec& sp, int life);
+std::string HostDonePrefix(const Spec& sp);
+std::string HostDoneLife(const Spec& sp, int life);
+// What the host's DONE line says after its prefix before the verdict's own words: the life, for the join arm.
+std::string HostDoneHead(const Spec& sp, int life);
+// The shooter says its last shot is sent (FiresRows arms): the prefix, for the host to read, and the whole line, which tells
+// how many shots the arm fires and how many reports the lane sent. The join arm's names its life.
+std::string ShooterDonePrefix(const Spec& sp, int life);
+std::string ShooterDoneLine(const Spec& sp, int life, uint64_t sent);
+
+// The first refusal reason of this peer's lane that rose since `base`, for a line.
+const char* RisenReason(const coop::shots::LaneCounters& now, const coop::shots::LaneCounters& base);
+
+// ---- the three halves ----
+
+void HostTick(coop::net::Session& s, const Spec& sp);
+void HostReset();
+
+void ShooterTick(coop::net::Session& s, const Spec& sp);
+void ShooterReset();
+
+void WatcherTick(const Spec& sp);
+void WatcherReset();
+
+// ---- the forged arms (shots_drill_reds.cpp) ----
+
+// SHOOTER: the arm's forged ShotReport, sent on the session's own send (the lane's outbox would never make one). `origin` and
+// `end` are where the shot begins and ends; a hit arm's entries name element `targetEid` at `end`, and forged_key's follow in
+// a ShotHit of the reported shot. False when the session took no message.
+bool SendForged(coop::net::Session& s, const Spec& sp, const ue_wrap::FVector& origin, const ue_wrap::FVector& end,
+                uint32_t targetEid);
+
+// What the host's counters say of the forged report since `base`: still nothing, refused for the arm's reason, refused for
+// another, or judged. `text` (of `n` bytes) says why for the last two.
+enum class Forged : uint8_t { Waiting, Refused, WrongReason, Judged };
+Forged ForgedOutcome(const Spec& sp, const coop::shots::LaneCounters& now, const coop::shots::LaneCounters& base, char* text,
+                     size_t n);
+
+// What the host's entry counters say of a hit arm's forged entries since `base`: not all counted yet, refused for the arm's
+// reason as the arm wants (forged_key: one refused and none applied; extra_hits: exactly one applied and the others refused),
+// applied beyond what the arm allows, or refused for another reason. `text` says why for the last two.
+enum class Entries : uint8_t { Waiting, Held, Applied, WrongReason };
+Entries EntriesOutcome(const Spec& sp, const coop::shots::LaneCounters& now, const coop::shots::LaneCounters& base, char* text,
+                       size_t n);
+
+}  // namespace coop::dev::shots_drill::detail

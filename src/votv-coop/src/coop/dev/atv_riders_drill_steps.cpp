@@ -177,6 +177,12 @@ KerfurRead ReadKerfur(uint32_t eid) {
     return k;
 }
 
+void* KerfurActorGt(uint32_t eid) {
+    coop::element::Npc* npc = coop::element::NpcMirrors().Get(eid);
+    void* actor = npc ? npc->LiveActor() : nullptr;
+    return actor && K::IsKerfurActor(actor) ? actor : nullptr;
+}
+
 bool KerfurMirrorUp(uint32_t eid) {
     bool up = false;
     OnGt([&] {
@@ -322,9 +328,9 @@ bool HostRide(const Cur& cur) {
     });
 }
 
-// Step 1 on the observer: the driver's body attached, no seat change announced to nobody.
-bool ObserverSeat(const Cur& cur) {
-    return PollFn("the driver's body on the observer", kRideS, [&]() -> int {
+// Step 1 on the watcher: the driver's body attached, no seat change announced to nobody.
+bool WatcherSeat(const Cur& cur) {
+    return PollFn("the driver's body on the watcher", kRideS, [&]() -> int {
         if (SeatSilent(Recs(cur, DE::kSeatChange))) return -1;
         const auto bodies = Recs(cur, DE::kBodySeat);
         if (Find(bodies, [&](const DE::Rec& r) { return r.i0 == kSlotC && r.i1 == 3; })) {
@@ -368,11 +374,11 @@ bool DriverSit(const Cur& cur) {
     return true;
 }
 
-// Steps 2 (the ride) and 4 (the observer's first re-sent block with the rider) on a client, for the kerfur the host named.
+// Steps 2 (the ride) and 4 (the watcher's first re-sent block with the rider) on a client, for the kerfur the host named.
 bool ClientRide(Role me, const Cur& cur) {
     const int32_t tag = Tag();
     const uint32_t eid = g_eid;
-    bool s2 = false, s4 = me != kObserver;
+    bool s2 = false, s4 = me != kWatcher;
     return PollFn("the kerfur's ride on a client", kRideS, [&]() -> int {
         const auto seats = Recs(cur, DE::kSeatChange);
         if (SeatSilent(seats)) return -1;
@@ -524,6 +530,9 @@ bool HostFirstJoin() {
         }))
         return false;
     UE_LOGI("atv-riders: step 0: the host sits with its kerfur eid %u; waiting for the driver's reveal", eid);
+    // The game's own kerfur, seated by its own occupyCar, is the reference a seated body must match; it is said here, before
+    // step 1's verdict can end the run.
+    if (!SayKerfurSeat(eid)) return false;
     std::string t, why;
     if (!AwaitMark("s0_done", t, kJoinS, "the driver decides at its reveal")) return false;
     if (!AD::Brake(g_key, why) || !AD::Leave(g_key, why)) {
@@ -577,9 +586,9 @@ bool DriverFirstJoin() {
     return true;
 }
 
-// ---- step 5: the observer's second life ----
+// ---- step 5: the watcher's second life ----
 
-// The host's side: it waits the observer's leaving and return, and names the key and the rider again for the new life.
+// The host's side: it waits the watcher's leaving and return, and names the key and the rider again for the new life.
 bool HostRejoin() {
     std::string t;
     if (!AwaitMark("o_leaving", t, kSignalS) || !AwaitMark("o2_up", t, kRejoinS)) return false;
@@ -588,9 +597,9 @@ bool HostRejoin() {
     return AwaitMark("o2_s5", t, kRejoinS);
 }
 
-// The observer's second life. Its birth and bind holds (coop/dev/atv_riders_join_hold) are on from the start; they are released by its
+// The watcher's second life. Its birth and bind holds (coop/dev/atv_riders_join_hold) are on from the start; they are released by its
 // first applied ATV stamp, so the stamp is applied first and the owners' birth and bind are what take it.
-bool RejoinedObserver() {
+bool RejoinedWatcher() {
     std::string t;
     if (!WorldUp()) return false;
     PS::Mark("o2_up");

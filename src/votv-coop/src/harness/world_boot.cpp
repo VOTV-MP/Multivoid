@@ -312,10 +312,12 @@ void DriveMenuModeJoinWorldBoot() {
                              "the engine did not reach gameplay with a fresh world");
         return;
     }
-    // ClientState::Failed: the blob arrived damaged (a CRC mismatch or a slot write that failed).
-    // This used to fresh-boot too, under a log line that blamed the host.
+    // ClientState::Failed: the Save stream ended without the slot written -- a refused Begin, a CRC mismatch, a failed
+    // slot write, an abort (the save_transfer line above names which). A stream ended by the link or the session never
+    // reaches here: the link-close notice or the stop ends the join. This used to fresh-boot too, under a log line that
+    // blamed the host.
     FailJoinNoWorld_(coop::net::EndReason::WorldUnusable,
-                     "the world arrived damaged: the CRC or the slot write failed");
+                     "the world did not arrive in a usable state (the save_transfer log line names the cause)");
 }
 
 void DriveHostBootIfPending() {

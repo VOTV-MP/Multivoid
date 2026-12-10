@@ -15,7 +15,9 @@
 #include "coop/net/master_slots.h"       // an empty relay is the chosen master's
 #include "coop/net/peer_admission.h"
 #include "coop/net/peer_identity.h"
+#include "coop/net/ragdoll_pose_clamp.h"
 #include "coop/net/session_serial.h"
+#include "session_bulk.h"                // co-located: the bulk hub Start builds and Stop parks
 #include "coop/text/case_fold.h"
 #include "coop/text/name_filter.h"
 #include "coop/text/repertoire.h"
@@ -130,6 +132,7 @@ bool Session::Start(const Config& cfg, const NetHooks& hooks, Refusal* why) {
     cfg_ = cfg;
     hooks_ = hooks;
     net_stats::ResetSession();  // a new session's traffic totals start at zero
+    coop::net::ragdoll_pose_clamp::ResetSession();  // its clamp counters and said-once slots too
     // The measured-rate controller, unless the drill has pinned a fixed rate -- that knob is an
     // instrument, and an instrument that the controller overrides measures the controller.
     {
@@ -274,6 +277,7 @@ bool Session::Start(const Config& cfg, const NetHooks& hooks, Refusal* why) {
     aggregateDue_.store(false);
     state_.store(ConnState::Handshaking);
     for (auto& r : rttMsBySlot_) r.store(-1, std::memory_order_relaxed);  // per-slot RTT reset
+    bulk_->Start(*this);  // before the net thread: its first message may be a Begin
     running_.store(true);
     thread_ = std::thread(&Session::NetThread, this);
     UE_LOGI("net: session started role=%s topology=%s sendHz=%d",
@@ -597,6 +601,11 @@ void Session::DoStop_() {
     { std::lock_guard<std::mutex> lk(voiceInboxMutex_);
       for (VoiceSlotRing& r : voiceRings_) r.head = r.tail = 0; }
 
+    // The bulk worker stops and its state is parked, the net thread long gone. This may be the timeline or shutdown
+    // thread, so the streams still open are NOT ended here: the game thread's next TickBulk does it (the sinks and the
+    // sender are game-thread-only), and the teardown that follows every stop runs one.
+    bulk_->Stop();
+
     state_.store(ConnState::Disconnected);
     linkStage_.store(static_cast<uint8_t>(LinkStage::Idle), std::memory_order_release);
     g_session.store(nullptr, std::memory_order_release);
@@ -606,6 +615,10 @@ void Session::DoStop_() {
     UE_LOGI("net: session stopped (sent=%llu recv=%llu)",
             static_cast<unsigned long long>(net_stats::PacketsSent()),
             static_cast<unsigned long long>(net_stats::PacketsRecv()));
+    using ragdoll_pose_clamp::Cap;
+    const uint32_t linClamped = ragdoll_pose_clamp::Clamped(Cap::Linear), angClamped = ragdoll_pose_clamp::Clamped(Cap::Angular);
+    if (linClamped != 0 || angClamped != 0)
+        UE_LOGW("net: ragdoll poses scaled down to a velocity cap this session: %u linear, %u angular", linClamped, angClamped);
 }
 
 }  // namespace coop::net

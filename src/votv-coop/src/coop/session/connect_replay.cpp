@@ -22,6 +22,7 @@
 #include "coop/interactables/sat_console_sync.h"  // the SAT console's shared commands run on the host
 #include "coop/world/daily_task_sync.h"
 #include "coop/interactables/device_occupancy.h"
+#include "coop/object_content/content.h"
 #include "coop/world/email_sync.h"
 #include "coop/interactables/laptop_sync.h"  // the stationary PC lane
 #include "coop/interactables/laptop_tab.h"  // the tab the PC's user is on
@@ -36,7 +37,6 @@
 #include "coop/session/rig_ready.h"
 #include "coop/voice/voice_chat.h"
 #include "coop/save/join_window_baseline.h"  // the connect edge's removes and position corrections
-#include "coop/interactables/grime_sync.h"
 #include "coop/interactables/interactable_sync.h"
 #include "coop/interactables/desk_short_sync.h"
 #include "coop/interactables/atv_sync.h"
@@ -61,6 +61,7 @@
 #include "coop/world/fridge_knock_sync.h"
 #include "coop/world/skele_chair_sync.h"
 #include "coop/interactables/woodchipper_chip_sync.h"
+#include "coop/props/craft_sync.h"
 #include "coop/interactables/woodchipper_sync.h"
 #include "coop/interactables/atv_host_sync.h"
 #include "coop/interactables/keypad_sync.h"
@@ -91,6 +92,7 @@
 #include "coop/props/prop_snapshot.h"
 #include "coop/props/prop_nametag.h"  // the tags put on this session, again
 #include "coop/player/hand_record_sync.h"  // every held item's own record
+#include "coop/items/item_contents.h"  // the keys the host corrected for the joiner
 #include "coop/world/cover_sync.h"  // the desk's plates and every station's door
 #include "coop/props/fireext_sync.h"  // every spray, thrust and partly spent extinguisher
 #include "coop/props/miner_sync.h"   // every mining rig's counts and points
@@ -106,10 +108,11 @@
 #include "coop/world/event_active_sync.h"  // the native activeEvents registry probe
 #include "coop/world/creature_event_relay.h"  // the host's creature events, carried to every client's count
 #include "coop/world/ufo_sync.h"  // the paths of the UFOs still flying, and the Midas run
-#include "coop/props/butter_churn_sync.h"  // every butter churn's milk, speed and butter
-#include "coop/props/prop_switch_sync.h"  // every light's and hot plate's switch
+#include "coop/interactables/cremator_fuel.h"  // every cremator's fuel, valve and nozzle
+#include "coop/props/prop_act_state.h"  // every prop of the state families (a chest, a hive)
 #include "coop/props/roomba_sync.h"  // every robot cleaner's switch
 #include "coop/world/ground_hose_sync.h"
+#include "coop/interactables/grime_decal_drain.h"
 #include "coop/world/spill_sync.h"
 #include "coop/world/vent_crawler_sync.h"
 #include "coop/world/weather_sync.h"
@@ -179,8 +182,10 @@ void ConnectReplayForSlot(int slot) {
     coop::printer_sync::SendJoin(slot);                          // and every printed object
     coop::skele_chair_sync::SendJoin(slot);                      // and the skeleton in the centre chair
     coop::fridge_knock_sync::SendJoin(slot);                     // and the basement fridge, while it is mid-knock
+    coop::craft_sync::SendJoin(slot);                            // and every recipe the host's save learned
     coop::atv_host_sync::QueueConnectBroadcastForSlot(slot);  // every ATV's host state again
     coop::device_occupancy::QueueConnectBroadcastForSlot(slot);  // live device claims (busy table)
+    coop::object_content::OnPeerWorldReady(slot);  // the boards newer than its save: their revisions, then their pictures, after the claims they gate
     coop::download_arm_sync::QueueConnectResetForSlot(slot);  // a reset since the capture, ahead of the desk's seed: the game's order is reset, catch, arm
     coop::console_state_sync::QueueConnectBroadcastForSlot(slot);  // sky-signal snapshot + desk adopt
     coop::desk_input_sync::SendDialHoldersToSlot(slot);  // who holds each dial, with its speed: a joiner mid-turn must refuse the second hand
@@ -211,7 +216,6 @@ void ConnectReplayForSlot(int slot) {
     coop::comp_sync::QueueConnectBroadcastForSlot(slot);  // the refiner's seed (CompState + CompData)
     coop::voice_chat::ReplayPeerStatesToSlot(slot);  // voice mute/disabled states -> joiner
     coop::window_sync::QueueConnectBroadcastForSlot(slot);  // base-window clean (adopt=1)
-    coop::grime_sync::QueueConnectBroadcastForSlot(slot);  // surface grime process (adopt=1)
     coop::trash_pile_sync::QueueConnectBroadcastForSlot(slot);  // pile counters (adopt=1) + depleted-key replay
     coop::npc_world_enum::RegisterExistingWorldNpcs(slot);  // pre-existing/level-load NPCs (the save's kerfur) -> the peers already in; the joiner (slot) is skipped, its connect broadcast below sends it and it adopts its twin
     coop::building_enrol::EnrolLivePieces();  // the level's and the save's walls, nails and posters get rows (after the join's deletes above, which read the world, never rows)
@@ -240,14 +244,16 @@ void ConnectReplayForSlot(int slot) {
     coop::creature_event_relay::SendJoinSnapshotForSlot(slot);
     // Every held item's own record, for its hand mirrors.
     coop::hand_record_sync::SendJoinSnapshotForSlot(slot);
+    // The keys of the joiner's own items whose number the host corrected, again: its profile may have been built before them.
+    coop::item_contents::SendJoinSnapshotForSlot(slot);
     // The rolled path of each ambient UFO still flying, after its world-actor spawn; the Midas run while it flies.
     coop::ufo_sync::SendJoinSnapshotForSlot(slot);
     // Every robot cleaner's switch; one that runs is followed through the drive stream.
     coop::roomba_sync::SendJoinSnapshotForSlot(slot);
-    // Every lamp's, wall light's, spotlight's, beacon's and hot plate's switch.
-    coop::prop_switch_sync::SendJoinSnapshotForSlot(slot);
-    // Every butter churn's milk, speed and butter.
-    coop::butter_churn_sync::SendJoinSnapshotForSlot(slot);
+    // Every cremator's fuel, valve and nozzle.
+    coop::cremator_fuel::SendJoinSnapshotForSlot(slot);
+    // Every treasure chest's and bee box's state, as a snapshot.
+    coop::prop_act_state::SendJoinSnapshotForSlot(slot);
     // The desk's back plates and every transformer station's door.
     coop::cover_sync::SendJoinSnapshotForSlot(slot);
     // Every spray, every thrusting extinguisher and every partly spent charge.
@@ -280,6 +286,7 @@ void ConnectReplayForSlot(int slot) {
     // you were not in across your screen; it is there when you open the chat.
     coop::chat_sync::QueueConnectBroadcastForSlot(slot);
     coop::spill_sync::QueueConnectBroadcastForSlot(slot);  // every live spill again
+    coop::grime_decal_drain::OnResetEdge(slot);  // and the slot's drain of every grime decal's bind begins, behind the words above (a re-announce is this edge again)
     coop::ground_hose_sync::QueueConnectBroadcastForSlot(slot);  // every hose again
     coop::vent_crawler_sync::QueueConnectBroadcastForSlot(slot);  // the vent crawl's state, when one began in this world
     coop::desk_short_sync::SendCurrentToSlot(slot);  // the base computer, when the host's is shorting at this ready edge

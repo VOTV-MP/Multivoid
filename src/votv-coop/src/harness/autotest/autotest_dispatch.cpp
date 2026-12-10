@@ -11,6 +11,7 @@
 #include "coop/session/join_seed.h"  // the inline seed selftest
 #include "coop/config/config.h"
 #include "coop/dev/atv_gate_drill.h"
+#include "coop/dev/atv_engine_drill.h"
 #include "coop/dev/atv_riders_drill.h"
 #include "coop/dev/cremator_drill.h"
 #include "coop/dev/drive_box_drill.h"
@@ -18,6 +19,7 @@
 #include "coop/dev/roach_drill.h"
 #include "coop/dev/a1_drill.h"
 #include "coop/dev/generator_drill.h"
+#include "coop/dev/item_contents_drill.h"
 #include "coop/dev/director/director.h"
 #include "coop/dev/mannequin_walker_drill.h"
 #include "ue_wrap/core/log.h"
@@ -310,6 +312,8 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     SpawnIfEnum(coop::config_registry::rows::woodchipper_drill, "woodchipper drill", &WoodchipperThread, role);
     // The portable generator: the client's pour from a hand and from a carried can, and its switch, judged by the host.
     SpawnIfEnum(coop::config_registry::rows::generator_drill, "generator drill", &coop::dev::generator_drill::Thread, role);
+    // The item-contents drill: a client forges what its held gas can holds; the host's count decides what is paid.
+    SpawnIfEnum(coop::config_registry::rows::item_contents_drill, "item contents drill", &coop::dev::item_contents_drill::Thread, role);
     // The prop-properties tool: the host presses it on a prop it laid, the client takes a toolgun into its hand.
     SpawnIf("VOTVCOOP_RUN_PROP_PROPS", "prop-properties drill", &PropPropsThread, role);
     // The nightmare lane: both peers, or a staging value (sleeper, dreamer) for one.
@@ -332,6 +336,8 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     SpawnIfEnum(coop::config_registry::rows::atv_gate_drill, "ATV drill", &coop::dev::atv_gate_drill::Thread, role);
     // The ATV's riders: the driver's body and the host's kerfur on every peer, green and fifteen reds, three peers and a rejoin.
     SpawnIfEnum(coop::config_registry::rows::atv_riders_drill, "ATV riders drill", &coop::dev::atv_riders_drill::Thread, role);
+    // The ATV's engine: the client drives, and the host's copy of the ATV must sound it from the seat to the dismount.
+    SpawnIfEnum(coop::config_registry::rows::atv_engine_drill, "ATV engine drill", &coop::dev::atv_engine_drill::Thread, role);
     SpawnIfEnum(coop::config_registry::rows::media_device_drill, "media device drill", &MediaDeviceDrillThread, role);
     // A light's and the hot plate's switch: the client's press is asked of the host, a joiner is sent every switch.
     SpawnIfEnum(coop::config_registry::rows::switch_drill, "switch drill", &SwitchDrillThread, role);

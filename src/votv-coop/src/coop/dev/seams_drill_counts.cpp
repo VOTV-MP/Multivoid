@@ -133,12 +133,12 @@ bool SecondLife() {
 
 void Subscribe() {
     if (!coop::config::ResolveFlag(coop::config_registry::rows::seams_drill)) return;
-    const bool ok = RP::SubscribeJudgedDestroy(&OnJudgedDestroy) &&
-                    coop::player_inventory_sync::SubscribeProfileArrived(&OnProfileArrived) &&
-                    PS::SubscribeWorldChanged(&OnWorldChanged) &&
-                    coop::prop_drop_intent::SubscribeBirthAccepted(&OnBirthAccepted) &&
-                    coop::net_pump::SubscribeSlotDeparted(&OnSlotDeparted);
-    UE_LOGI("%s armed: the five subscribers are %s", kTag, ok ? "in" : "NOT all in (a table was full)");
+    RP::SubscribeJudgedDestroy(&OnJudgedDestroy);
+    coop::player_inventory_sync::SubscribeProfileArrived(&OnProfileArrived);
+    PS::SubscribeWorldChanged(&OnWorldChanged);
+    coop::prop_drop_intent::SubscribeBirthAccepted(&OnBirthAccepted);
+    coop::net_pump::SubscribeSlotDeparted(&OnSlotDeparted);
+    UE_LOGI("%s armed: the five subscribers are in", kTag);
 }
 
 }  // namespace coop::dev::seams_drill

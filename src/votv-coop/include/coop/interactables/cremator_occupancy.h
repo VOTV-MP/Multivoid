@@ -15,7 +15,7 @@ namespace coop::cremator_occupancy {
 using OverlapFn = void (*)(void* cremator, void* other);
 
 // Adds a listener once (the same function again adds nothing) and makes sure the watch on the cremator's begin-overlap
-// is registered. False while the list is full or the script gate refuses the registration, so a caller may retry on
+// is registered. False while the script gate refuses the registration, so a caller may retry on
 // its next tick; true once the listener is in and the watch is registered.
 bool AddListener(OverlapFn fn);
 

@@ -92,6 +92,10 @@ constexpr Row kRows[] = {
     {EndReason::RepeatedRequest,         {"MV-H33", L10N_MARK("This machine asked the host for its world a second time in one visit, which this game never does.")}},
     {EndReason::RepeatedWorldReady,      {"MV-H34", L10N_MARK("This machine told the host its world was ready far more often than a join does.")}},
     {EndReason::Cremated,                {"MV-H35", L10N_MARK("You were sent to the crematorium.")}},
+    {EndReason::WorldTooLarge,           {"MV-H36", L10N_MARK("The host's world is too large to download.")}},
+    {EndReason::MalformedTransfer,       {"MV-H37", L10N_MARK("This machine sent the host a malformed transfer.")}},
+    {EndReason::WorldNotSent,            {"MV-H38", L10N_MARK("The host could not send its world to this machine.")}},
+    {EndReason::MalformedPicture,        {"MV-H39", L10N_MARK("This machine sent the host pictures an honest sender never makes.")}},
     // T -- the transport decided
     {EndReason::Timeout,            {"MV-T01", L10N_MARK("No answer from the host.")}},
     {EndReason::NoRoute,            {"MV-T02", L10N_MARK("No route to the host through its firewall or router.")}},

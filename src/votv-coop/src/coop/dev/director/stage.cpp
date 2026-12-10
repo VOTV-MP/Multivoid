@@ -3,6 +3,10 @@
 #include "coop/dev/director/stage.h"
 
 #include "coop/config/config.h"
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/dev/director/goal_stand.h"
+#include "coop/dev/director/peer_stand.h"
 #include "coop/dev/director/routes.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/shelter_spot.h"
@@ -16,6 +20,7 @@
 #include <windows.h>
 
 #include <atomic>
+#include <cstdarg>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -30,8 +35,8 @@ namespace R  = ue_wrap::reflection;
 namespace SS = coop::shelter_spot;
 namespace PN = ue_wrap::profile::name;
 
-constexpr float kStageMinRouteCm = 10000.f;   // a walk this short is walked
-constexpr float kStageSavingCm   = 5000.f;    // an anchor must beat the walker's route by more than this
+constexpr float kStageMinRouteCm = 3000.f;    // a walk this short is walked
+constexpr float kStageSavingCm   = 2000.f;    // an anchor must beat the walker's route by more than this
 // How near the pawn must read to the anchor for the teleport to count as landed, and how long it is polled:
 // the game's teleport call may land a tick later.
 constexpr float kLandedCm  = 150.f;
@@ -86,24 +91,45 @@ bool Hop(DirectorGoal& goal, uint32_t epoch, const char* what, F&& body) {
 }
 
 struct Anchor {
-    const char*      name;
+    std::string      name;
     ue_wrap::FVector at;
     bool             routed = false;
     float            route  = 0.f;
+    enum class Kind { Fixed, Beside, NearGoal };
+    Kind             kind   = Kind::Fixed;   // a spot of the map, a stand beside another player, or one near the goal
 };
+
+// How the log names where an anchor is: "at the bed anchor", "beside slot 0 (Name)".
+std::string Where(const Anchor& a) {
+    return a.kind == Anchor::Kind::Beside ? "beside " + a.name
+           : a.kind == Anchor::Kind::NearGoal ? "near the goal" : "at the " + a.name + " anchor";
+}
+
+// The stage leaves the walker where it stands: said once, and kept on the goal for the long-walk line (ControlManager::Run).
+void Stay(DirectorGoal& goal, const char* why, const char* fmt, ...) {
+    char note[160];
+    va_list args;
+    va_start(args, fmt);
+    std::vsnprintf(note, sizeof note, fmt, args);
+    va_end(args);
+    goal.stageNote = note;
+    UE_LOGI("director: walking from here for %s: %s", why, note);
+}
 
 }  // namespace
 
 bool StageWalk(DirectorGoal& goal, const char* why) {
     if (goal.staged) return true;
     goal.staged = true;
+    goal.why = why;
     // A straight walk is not judged by a NavMesh route (the baked mesh may not know the opening it walks
     // through), so there is no route to shorten and the stage has nothing to compare.
     if (PlacingOff() || goal.walkFromHere || goal.straight) {
-        UE_LOGI("director: walking from here for %s: %s", why,
-                PlacingOff()        ? "VOTVCOOP_DRILL_PLACE=0"
-                : goal.walkFromHere ? "this walk opts out (a carry, or a walk that is the measurement)"
-                                    : "a straight walk has no route to shorten");
+        Stay(goal, why, "%s",
+             PlacingOff()        ? "VOTVCOOP_DRILL_PLACE=0"
+             : goal.walkFromHere ? "this walk opts out (a carry, or a walk that is the measurement)"
+                                 : "a straight walk has no route to shorten");
+        goal.stagedAt = "off";
         return true;
     }
     const uint32_t epoch = goal.epoch.value_or(WalkEpoch());
@@ -134,26 +160,41 @@ bool StageWalk(DirectorGoal& goal, const char* why) {
         why = whyBuf;
     }
     if (!pawnRead || !goalRead || there) {
-        UE_LOGI("director: walking from here for %s: %s", why,
-                !pawnRead ? "the walker's place does not read"
-                : !goalRead ? "the goal's place does not read" : "already within reach");
+        Stay(goal, why, "%s",
+             !pawnRead ? "the walker's place does not read"
+             : !goalRead ? "the goal's place does not read" : "already within reach");
         return true;
     }
     if (pawnRouted && pawnRoute <= kStageMinRouteCm) {
-        UE_LOGI("director: walking from here for %s: route %.0f m", why, pawnRoute / 100.f);
+        Stay(goal, why, "route %.0f m", pawnRoute / 100.f);
         return true;
     }
 
-    // The anchors: the bed spot where the base has one, and the KPP gate.
+    // The anchors: the bed spot where the base has one, the KPP gate, a stand beside each other player, and a stand near
+    // the goal. The fixed spots come first, so an equal route (a goal both are within reach of) is the spot the game has
+    // always accepted.
     std::vector<Anchor> anchors;
-    if (!Hop(goal, epoch, "bed", [&] {
+    std::vector<PeerStand> peers;
+    ue_wrap::FVector nearGoal{};
+    bool haveNearGoal = false;
+    const char* nearGoalWhy = "";
+    // dev.director_stuck_inject: the walk must be left short but real, for the stand-still the drill proves the hop with.
+    const bool inject = coop::config::ResolveFlag(coop::config_registry::rows::director_stuck_inject);
+    if (!Hop(goal, epoch, "anchors", [&] {
             void* const me = LivePawn();
             if (!me) return;
             const SS::Target bed = SS::Choose(me);
             if (bed.kind == SS::Kind::Bed) anchors.push_back({"bed", {bed.x, bed.y, bed.z}});
+            peers = PeerStands(me, from, to);
+            haveNearGoal = GoalStand(me, from, to, &nearGoal, &nearGoalWhy);
+            // The inject wants a stand 10-20 m of route short of the goal: when the 10 m one found none, one at 15 m.
+            if (inject && !haveNearGoal) haveNearGoal = GoalStand(me, from, to, &nearGoal, &nearGoalWhy, 1500.f);
         }))
         return false;
     anchors.push_back({"KPP", {PN::kKPPSpawnX, PN::kKPPSpawnY, PN::kKPPSpawnZ}});
+    for (const PeerStand& s : peers) anchors.push_back({s.label, s.at, false, 0.f, Anchor::Kind::Beside});
+    if (haveNearGoal) anchors.push_back({"the goal", nearGoal, false, 0.f, Anchor::Kind::NearGoal});
+    else UE_LOGI("director: no stand near the goal for %s: %s", why, nearGoalWhy);
     for (Anchor& a : anchors) {
         // An anchor already within reach of the goal is the goal itself: a route of nothing, which RouteInLegs does not
         // answer (it asks the NavMesh for a way, and there is none to take). Without this a walk TO the KPP gate never
@@ -176,15 +217,24 @@ bool StageWalk(DirectorGoal& goal, const char* why) {
     // A walker with no route (or one past the leg cap) is judged by its straight distance, a floor of its
     // true way: an anchor must still be both worth the hop and nearer than that line.
     const float walkerCm = pawnRouted ? pawnRoute : Flat(from, to);
-    const bool place = best && walkerCm > kStageMinRouteCm && walkerCm - best->route > kStageSavingCm;
+    // The inject's choice: the stand near the goal, whatever stands beside a player or the saving rule would pick, so the
+    // walk that remains is the 10-20 m one it stands still on. Only when it is nearer than the walker's own way.
+    bool injectPlace = false;
+    if (inject)
+        for (const Anchor& a : anchors)
+            if (a.kind == Anchor::Kind::NearGoal && a.routed && a.route > 0.f && a.route < walkerCm) {
+                best = &a;
+                injectPlace = true;
+            }
+    const bool place = injectPlace || (best && walkerCm > kStageMinRouteCm && walkerCm - best->route > kStageSavingCm);
     if (!place) {
-        if (pawnRouted) UE_LOGI("director: walking from here for %s: route %.0f m", why, pawnRoute / 100.f);
+        if (pawnRouted) Stay(goal, why, "route %.0f m, %s", pawnRoute / 100.f,
+                             !best ? "no anchor has a route" : "no anchor's route is shorter by enough");
         else
-            UE_LOGI("director: walking from here for %s: no route from the walker, %.0f m away, and %s", why,
-                    walkerCm / 100.f,
-                    !best                            ? "no anchor has a route"
-                    : walkerCm <= kStageMinRouteCm   ? "the line is short"
-                                                     : "no anchor's route is shorter by enough");
+            Stay(goal, why, "no route from the walker, %.0f m away, and %s", walkerCm / 100.f,
+                 !best                            ? "no anchor has a route"
+                 : walkerCm <= kStageMinRouteCm   ? "the line is short"
+                                                  : "no anchor's route is shorter by enough");
         return true;
     }
 
@@ -208,18 +258,22 @@ bool StageWalk(DirectorGoal& goal, const char* why) {
         ::Sleep(kLandPollMs);
     }
     if (!teleported || off < 0.f || off > kLandedCm) {
-        UE_LOGW("director: the stage's teleport to the %s anchor for %s %s", best->name, why,
+        UE_LOGW("director: the stage's teleport %s for %s %s", Where(*best).c_str(), why,
                 teleported ? "did not land: the pawn does not read at it" : "reported failure");
         goal.failed = true;
         goal.failReason = "the stage's teleport did not land";
         return false;
     }
-    if (pawnRouted)
-        UE_LOGI("director: PLACED at the %s anchor for %s: route %.0f m instead of %.0f m", best->name, why,
+    goal.stagedAt = Where(*best);
+    if (injectPlace)
+        UE_LOGI("director: PLACED at the near-goal stand for the stuck inject: route %.0f m instead of %.0f m (%s)",
+                best->route / 100.f, walkerCm / 100.f, why);
+    else if (pawnRouted)
+        UE_LOGI("director: PLACED %s for %s: route %.0f m instead of %.0f m", Where(*best).c_str(), why,
                 best->route / 100.f, pawnRoute / 100.f);
     else
-        UE_LOGI("director: PLACED at the %s anchor for %s: route %.0f m instead of a straight %.0f m with no route",
-                best->name, why, best->route / 100.f, walkerCm / 100.f);
+        UE_LOGI("director: PLACED %s for %s: route %.0f m instead of a straight %.0f m with no route",
+                Where(*best).c_str(), why, best->route / 100.f, walkerCm / 100.f);
     return true;
 }
 

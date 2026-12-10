@@ -42,6 +42,7 @@
 #include "coop/session/world_ready_answer.h"  // the host's answer to ClientWorldReady
 #include "coop/session/grants_sync.h"  // HostTick: the local dev grants to a proved slot
 #include "coop/session/server_settings_sync.h"  // HostTick: the snapshot to a ready slot
+#include "coop/world/holiday_sync.h"  // HostTick: world.holidays resolved before the first snapshot
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/player/roster_ledger.h"
@@ -165,6 +166,8 @@ void Update(net::Session& session, void* localPlayer) {
                 session, slot, joinPayload, joinPayloadBuilt);
         }
     }
+    // The host's holidays settle into their row first, so no snapshot below carries `auto`.
+    coop::holiday_sync::HostTick(session);
     // The host's server-scope settings follow the Join: the snapshot to each slot that is ready.
     coop::server_settings_sync::HostTick(session);
     // The local dev grants follow: each proved client's own bits, and the host's own.
@@ -194,10 +197,6 @@ void Update(net::Session& session, void* localPlayer) {
             }
             break;
         }
-        // SaveTransferBegin is not handled here: it is diverted to the net thread beside the chunks
-        // it announces (save_transfer's begin sink), since draining the announce on the game thread
-        // while the payload landed on the net thread let a hostile host accumulate bytes with no
-        // announced size.
         case net::ReliableKind::ClientWorldReady: {
             // The joiner's world is up and registry-coherent. The first announce completes the join
             // (marks the slot world-ready and runs the connect replay); a later one runs under a
@@ -488,6 +487,7 @@ void Update(net::Session& session, void* localPlayer) {
             if (HandleCheatEvent(session, msg)) break;
             if (HandleAtvPartEvent(session, msg)) break;
             if (HandleKerfurCommandEvent(session, msg)) break;
+            if (HandleShotsEvent(session, msg)) break;
             if (HandleEconomyEvent(session, msg, localPlayer)) break;
             if (HandlePropDriveEvent(session, msg)) break;
             if (HandlePropDeviceEvent(session, msg)) break;

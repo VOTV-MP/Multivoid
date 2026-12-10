@@ -3,15 +3,19 @@
 
 #include "coop/interactables/atv_seat_table.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/dev/atv_riders_arm.h"
 #include "coop/interactables/atv_drill_events.h"
 #include "coop/interactables/atv_rider_watch.h"
 #include "coop/interactables/atv_sync_internal.h"
 #include "coop/net/session.h"
 
-#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/devices/atv.h"
+
+#include <vector>
 
 namespace coop::atv_seat_table {
 
@@ -20,9 +24,9 @@ using coop::atv_sync::AtvEntry;
 
 namespace {
 
-constexpr int kMaxSubscribers = 4;
-Subscriber g_subscribers[kMaxSubscribers] = {};
-int g_subscriberCount = 0;
+// Unbounded, as the object index keeps its listeners (Source's entity list, entitylist.h:82): a fixed table refuses its
+// next consumer at boot.
+std::vector<Subscriber> g_subscribers;
 
 bool IsHost() {
     const coop::net::Session* s = coop::atv_sync::LaneSession();
@@ -36,7 +40,7 @@ void Announce(const Change& c) {
     static const bool s_redAnnounce = coop::dev::atv_riders_arm::Is("seat_announce_off");
     int ran = 0;
     if (!s_redAnnounce)
-        for (int i = 0; i < g_subscriberCount; ++i, ++ran) g_subscribers[i](c);
+        for (size_t i = 0; i < g_subscribers.size(); ++i, ++ran) g_subscribers[i](c);
     namespace DE = coop::atv_drill_events;
     if (DE::On())
         DE::Note(DE::kSeatChange, (c.occupantBefore << 8) | c.occupantAfter, static_cast<int32_t>(c.riderAfter), ran,
@@ -46,17 +50,11 @@ void Announce(const Change& c) {
 }  // namespace
 
 bool OnChange(Subscriber fn) {
+    UE_ASSERT_GAME_THREAD("atv_seat_table::OnChange");
     if (!fn) return false;
-    for (int i = 0; i < g_subscriberCount; ++i)
+    for (size_t i = 0; i < g_subscribers.size(); ++i)
         if (g_subscribers[i] == fn) return true;
-    if (g_subscriberCount >= kMaxSubscribers) {
-        static bool sSaid = false;
-        if (!sSaid) { sSaid = true;
-            UE_LOGW("atv_seat_table: the subscriber list is full (%d) -- a subscriber was refused (said once)",
-                    kMaxSubscribers); }
-        return false;
-    }
-    g_subscribers[g_subscriberCount++] = fn;
+    g_subscribers.push_back(fn);
     return true;
 }
 
@@ -108,7 +106,11 @@ bool ResolveSeat(const std::wstring& key, uint8_t seatIndex, void*& atv, int32_t
                  ue_wrap::FRotator& rot) {
     if (seatIndex != 0) return false;
     void* actor = ResolveAtv(key, atvIdx);
-    if (!actor || !ue_wrap::atv::GetSeatTransform(actor, loc, rot)) return false;
+    if (!actor) return false;
+    // The red `atv_driver_seat_playerhit` seats the body where the game parks its hidden player, over the passenger's place.
+    static const bool s_playerHit = coop::config::ResolveFlag(coop::config_registry::rows::atv_driver_seat_playerhit);
+    if (!(s_playerHit ? ue_wrap::atv::GetPlayerHitTransform(actor, loc, rot) : ue_wrap::atv::GetSeatTransform(actor, loc, rot)))
+        return false;
     atv = actor;
     return true;
 }

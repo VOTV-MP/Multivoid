@@ -1,15 +1,15 @@
 // harness/autotest/autotest_churn_pour.cpp -- TEST-ONLY: the butter churn drill's pour, nohand and far arms (the churn,
 // take, return and race arms: autotest_churn.cpp). A verdict is decided by an event; a bound passing with none is INVALID.
 //   pour    The client's hand takes a carton of milk (the hand's own pick: drill_hand) and it presses the churn's pour
-//         where it stands: asked, granted, the copy's own playerUsedOn runs and the carton is gone, the answer is op 6 and
-//         the host's milk-100 state lands. FAIL at the answer "not poured" or at a state that never changes the milk.
-//         `rig: VERDICT churn-pour`.
-//   nohand  With an empty hand the client forges a pour, a liar that answers a grant "poured": the ask is refused for the
-//         carton. Red churn_pour_nohand (the host checks neither the hand nor the spend): the pour is granted, the lie
-//         pours, and the drill FAILS when the host's milk rises. `rig: VERDICT churn-nohand`.
-//   far     The client walks to a navmesh point past the judge's reach of the churn and forges a crank there: refused,
-//         answered with the host's state, with a cue, and the host's speed stays. Red churn_reach_off: the crank runs and
-//         the drill FAILS at the host's speed rising. `rig: VERDICT churn-far`.
+//         where it stands: asked, granted, the copy's own playerUsedOn runs and the carton is gone, the commit is 1 and the
+//         host's milk-100 state lands. FAIL at a carton that is still in the hand when the host's reply has closed the ask, or
+//         at a state that never changes the milk. `rig: VERDICT churn-pour`.
+//   nohand  With an empty hand the client forges a pour request: the churn family's judge refuses it for the carton, and the host's
+//         milk stays. Red churn_pour_nohand (the host checks neither the hand nor the spend): the pour is granted, the client's
+//         forged commit of 1 (sent only after a grant) pours, and the drill FAILS when the host's milk rises. `rig: VERDICT churn-nohand`.
+//   far     The client walks to a navmesh point past the judge's reach of the churn and forges a crank request there: refused
+//         for reach, and the host's speed stays. Red prop_act_reach_off: the crank runs and the drill FAILS at the host's
+//         speed rising. `rig: VERDICT churn-far`.
 
 #include "harness/autotest.h"
 #include "disc_drills.h"      // co-located private headers (src tree, not include/)
@@ -21,8 +21,12 @@
 
 #include "coop/dev/drill_hand.h"
 #include "coop/player/players_registry.h"
+#include "coop/net/protocol.h"
 #include "coop/player/remote_player.h"
-#include "coop/props/butter_churn_sync.h"
+#include "coop/props/prop_act_churn.h"
+#include "coop/props/prop_act_host.h"
+#include "coop/props/prop_act_request.h"
+#include "coop/props/prop_act_state.h"
 #include "ue_wrap/actors/miner.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
@@ -44,7 +48,10 @@ namespace E  = ue_wrap::engine;
 namespace M  = ue_wrap::miner;
 namespace PS = harness::autotest::peer_signal;
 namespace RV = coop::rig_verdict;
-namespace BC = coop::butter_churn_sync;
+namespace CH = coop::prop_act_churn;
+namespace AH = coop::prop_act_host;
+namespace AS = coop::prop_act_state;
+namespace RQ = coop::prop_act_request;
 using disc_drill::OnGameThread;
 
 namespace {
@@ -76,6 +83,21 @@ Hand ReadHand() {
     return h;
 }
 
+// The state engine's write of a level onto the pour's copy: the event the milk is judged at (the replay's own body had set it already).
+void* g_levelProp = nullptr;
+uint32_t g_levelWrites = 0;
+void OnLevelWrite(void* prop, uint8_t kind, const uint8_t*, uint8_t, bool) {
+    if (prop == g_levelProp && kind == CH::kLevelKind) ++g_levelWrites;
+}
+struct LevelWriteScope {
+    ~LevelWriteScope() {
+        OnGameThread([] {
+            AS::dev::SetOnWrite(nullptr);
+            g_levelProp = nullptr;
+        });
+    }
+};
+
 }  // namespace
 
 // ---- pour ----
@@ -83,23 +105,23 @@ Hand ReadHand() {
 void RunPourHost() {
     uint32_t eid = 0;
     if (!HostStart(kTagPour, eid)) return;
-    BC::Counts c0;
-    OnGameThread([&] { c0 = BC::Read(); });
+    CH::Counts c0;
+    OnGameThread([&] { c0 = CH::Read(); });
     PS::Mark("go");
     std::string text;
     if (!Await(kTagPour, "done", kStepSec, text)) return;
-    BC::Counts c1;
+    CH::Counts c1;
     Churn host;
     OnGameThread([&] {
-        c1 = BC::Read();
+        c1 = CH::Read();
         host = ReadChurn(ChurnOf(eid));
     });
     if (c1.poured - c0.poured != 1 || host.milk < kPouredMilk) {
-        Decide(kTagPour, RV::Outcome::Fail, "the host's churn reads milk %.1f after %u confirmed pours (wanted 100 and 1; not poured %u, refused %u)",
-               host.milk, c1.poured - c0.poured, c1.notPoured - c0.notPoured, c1.refused - c0.refused);
+        Decide(kTagPour, RV::Outcome::Fail, "the host's churn reads milk %.1f after %u committed pours (wanted 100 and 1; aborted %u)",
+               host.milk, c1.poured - c0.poured, c1.notPoured - c0.notPoured);
         return;
     }
-    Decide(kTagPour, RV::Outcome::Pass, "the pour was granted once, ran on the client's copy and was confirmed; the host's churn holds milk %.0f: %s",
+    Decide(kTagPour, RV::Outcome::Pass, "the pour was granted once, ran on the client's copy and was committed; the host's churn holds milk %.0f: %s",
            host.milk, text.c_str());
     UE_LOGI("churn-drill: POUR DONE on host");
 }
@@ -122,58 +144,42 @@ void RunPourClient() {
                h0.carton ? 1 : 0);
         return;
     }
-    BC::Counts c0;
+    CH::Counts c0, c1;
+    const LevelWriteScope levelScope;
     bool ran = false;
     OnGameThread([&] {
-        c0 = BC::Read();
+        c0 = CH::Read();
+        g_levelProp = ChurnOf(eid);
+        g_levelWrites = 0;
+        AS::dev::SetOnWrite(&OnLevelWrite);
         void* const copy = ChurnOf(eid);
         ran = copy && PressUsedOn(copy);
+        c1 = CH::Read();
     });
-    BC::Counts c1;
-    OnGameThread([&] { c1 = BC::Read(); });
-    if (!ran || c1.askedByOp[2] - c0.askedByOp[2] != 1) {
+    if (!ran || c1.askedPour - c0.askedPour != 1) {
         Decide(kTagPour, RV::Outcome::Invalid, "the pour could not be pressed on the copy (ran=%d, asked %u times)", ran ? 1 : 0,
-               c1.askedByOp[2] - c0.askedByOp[2]);
+               c1.askedPour - c0.askedPour);
         return;
     }
-    // The host answers the ask with a grant (the copy's own body runs and answers) or with a refusal's state alone: either
-    // landing is the event, and a bound passing is INVALID.
-    bool answered = false;
-    if (!WaitGT("the host's grant or refusal of the pour", kStepSec, [&] {
-            const BC::Counts c = BC::Read();
-            answered = c.askedByOp[6] + c.askedByOp[7] > c0.askedByOp[6] + c0.askedByOp[7];
-            return answered || c.received > c0.received;
-        })) {
-        PS::Mark("end", "I the host answered the pour with neither a grant nor a refusal");
+    // The host's reply closes the ask: a grant replays the copy's own playerUsedOn inside it, and its commit follows at once; a
+    // refusal closes it with no replay. The carton gone from the hand is the replay's end.
+    if (!WaitGT("the host's reply to the pour", kStepSec, [&] { return RQ::dev::PendingId() == 0; })) {
+        PS::Mark("end", "I the host answered the pour with no reply");
         return;
     }
-    OnGameThread([&] { c1 = BC::Read(); });
-    if (!answered) {
-        Decide(kTagPour, RV::Outcome::Fail, "the host refused the pour with a carton in the hand (a state with no grant)");
-        return;
-    }
-    if (c1.askedByOp[7] > c0.askedByOp[7]) {
-        Decide(kTagPour, RV::Outcome::Fail, "the granted pour ran on the copy and the carton did not go (answered not poured)");
-        return;
-    }
-    // The grant was one state and the host's confirmation of the answer is the next: its landing is the event the milk is
-    // judged at.
-    if (!WaitGT("the host's confirmation of the pour", kStepSec, [&] { return BC::Read().received >= c0.received + 2; })) {
-        PS::Mark("end", "I the pour was answered as poured and the host confirmed nothing");
-        return;
-    }
-    Churn copy;
     bool cartonAlive = true;
-    OnGameThread([&] {
-        copy = ReadChurn(ChurnOf(eid));
-        cartonAlive = cartonRef.Alive();
-    });
-    if (!copy.ok || copy.milk < kPouredMilk) {
-        Decide(kTagPour, RV::Outcome::Fail, "the pour was answered as poured and the host's confirmation left the client's copy at milk %.1f", copy.milk);
+    OnGameThread([&] { cartonAlive = cartonRef.Alive(); });
+    if (cartonAlive) {
+        Decide(kTagPour, RV::Outcome::Fail, "the pour with a carton in the hand left the carton in it (the host refused it, or the replay did not take it)");
         return;
     }
-    if (cartonAlive) {
-        Decide(kTagPour, RV::Outcome::Fail, "the pour was answered as poured and the carton in the client's hand is still alive");
+    // The commit is the host's last word: its level state, applied to this copy, is the event the milk is judged at, and a bound
+    // passing without it is INVALID (WaitGT's own verdict).
+    if (!WaitGT("the host's level applied to the pour's copy", kStepSec, [&] { return g_levelWrites > 0; })) return;
+    Churn copy;
+    OnGameThread([&] { copy = ReadChurn(ChurnOf(eid)); });
+    if (!copy.ok || copy.milk < kPouredMilk) {
+        Decide(kTagPour, RV::Outcome::Fail, "the pour was committed and the host's level left the client's copy at milk %.1f", copy.milk);
         return;
     }
     PS::Mark("done", "the carton went and the milk-100 state landed on the copy");
@@ -185,46 +191,50 @@ void RunPourClient() {
 void RunNoHandHost() {
     uint32_t eid = 0;
     if (!HostStart(kTagNoHand, eid)) return;
-    BC::Counts c0;
-    OnGameThread([&] { c0 = BC::Read(); });
+    CH::Counts c0;
+    uint32_t answered0 = 0, granted0 = 0, hand0 = 0;
+    OnGameThread([&] {
+        c0 = CH::Read();
+        answered0 = AH::AnsweredTotal(1);
+        granted0 = AH::AnsweredFor(1, coop::net::PropActReason::Granted);
+        hand0 = AH::TallyOf(AH::Tally::FitFamilyHand);
+    });
     PS::Mark("go");
     std::string text;
     if (!Await(kTagNoHand, "forged", kStepSec, text)) return;
     // The forged ask is refused for the carton it lacks; where the host does not look at the hand it is granted, the liar's
-    // copy answers "poured" and the host's milk rises: the end of either is the event.
-    const BC::Why no0 = BC::Why::NoCarton;
-    if (!WaitGT("the host's judgement of the forged pour", kStepSec, [&] {
-            const BC::Counts c = BC::Read();
-            return c.refusedBy[static_cast<int>(no0)] > c0.refusedBy[static_cast<int>(no0)] || c.grantedPour > c0.grantedPour;
-        }))
-        return;
+    // commit of 1 follows and the host's milk rises: the end of either is the event.
+    if (!WaitGT("the host's judgement of the forged pour", kStepSec, [&] { return AH::AnsweredTotal(1) > answered0; })) return;
     bool granted = false;
-    OnGameThread([&] { granted = BC::Read().grantedPour > c0.grantedPour; });
+    OnGameThread([&] { granted = AH::AnsweredFor(1, coop::net::PropActReason::Granted) > granted0; });
     if (granted &&
         !WaitGT("the host's end of the granted pour", kStepSec, [&] {
-            const BC::Counts c = BC::Read();
+            const CH::Counts c = CH::Read();
             return c.poured > c0.poured || c.notPoured > c0.notPoured;
         }))
         return;
-    BC::Counts c1;
+    CH::Counts c1;
     Churn host;
+    uint32_t answered1 = 0, granted1 = 0, hand1 = 0;
     OnGameThread([&] {
-        c1 = BC::Read();
+        c1 = CH::Read();
         host = ReadChurn(ChurnOf(eid));
+        answered1 = AH::AnsweredTotal(1);
+        granted1 = AH::AnsweredFor(1, coop::net::PropActReason::Granted);
+        hand1 = AH::TallyOf(AH::Tally::FitFamilyHand);
     });
     if (c1.poured > c0.poured || host.milk > 0.f) {
-        Decide(kTagNoHand, RV::Outcome::Fail, "a pour with an empty hand filled the host's churn: milk %.1f after %u confirmed pours (granted %u)",
-               host.milk, c1.poured - c0.poured, c1.grantedPour - c0.grantedPour);
+        Decide(kTagNoHand, RV::Outcome::Fail, "a pour with an empty hand filled the host's churn: milk %.1f after %u committed pours (granted %u)",
+               host.milk, c1.poured - c0.poured, granted1 - granted0);
         return;
     }
-    const BC::Why no = BC::Why::NoCarton;
-    if (c1.refusedBy[static_cast<int>(no)] - c0.refusedBy[static_cast<int>(no)] != 1 || c1.answered <= c0.answered) {
-        Decide(kTagNoHand, RV::Outcome::Fail, "the forged pour was refused %u times as '%s' and answered %u times (wanted once and answered)",
-               c1.refusedBy[static_cast<int>(no)] - c0.refusedBy[static_cast<int>(no)], BC::WhyName(no), c1.answered - c0.answered);
+    if (hand1 - hand0 != 1 || answered1 - answered0 != 1 || granted1 != granted0) {
+        Decide(kTagNoHand, RV::Outcome::Fail, "the forged pour was refused %u times as '%s' and answered %u times, granted %u (wanted once, answered once, never granted)",
+               hand1 - hand0, AH::TallyName(AH::Tally::FitFamilyHand), answered1 - answered0, granted1 - granted0);
         return;
     }
     Decide(kTagNoHand, RV::Outcome::Pass, "a pour with an empty hand was refused (%s) and the host's milk stayed %.1f",
-           BC::WhyName(no), host.milk);
+           AH::TallyName(AH::Tally::FitFamilyHand), host.milk);
     UE_LOGI("churn-drill: NOHAND DONE on host");
 }
 
@@ -234,14 +244,12 @@ void RunNoHandClient() {
     std::string text;
     if (!Await(kTagNoHand, "go", kStepSec, text)) return;
     Hand h;
-    BC::Counts c0;
+    uint32_t stale0 = 0;
     bool forged = false;
     OnGameThread([&] {
         h = ReadHand();
-        c0 = BC::Read();
-        void* const copy = ChurnOf(eid);
-        BC::dev::LiePoured(true);
-        forged = copy && BC::dev::ForgeAsk(copy, 2);
+        stale0 = RQ::dev::LastStaleReply().count;
+        forged = ForgeAsk(eid, kOpPour, kForgedId);
     });
     if (!h.ok || h.carton) {
         Decide(kTagNoHand, RV::Outcome::Invalid, "the client's hand is not empty (read=%d, carton=%d)", h.ok ? 1 : 0, h.carton ? 1 : 0);
@@ -250,6 +258,23 @@ void RunNoHandClient() {
     if (!forged) {
         Decide(kTagNoHand, RV::Outcome::Invalid, "the forged pour could not be sent");
         return;
+    }
+    RQ::dev::LastReply reply;
+    if (!WaitGT("the host's answer to the forged pour", kStepSec, [&] {
+            reply = RQ::dev::LastStaleReply();
+            return reply.count > stale0 && reply.id == kForgedId;
+        })) {
+        PS::Mark("end", "I the host answered nothing for the forged pour");
+        return;
+    }
+    // The liar: a grant is answered with a commit of 1, whatever the copy's hand did.
+    if (reply.granted) {
+        bool lied = false;
+        OnGameThread([&] { lied = ForgeCommit(eid, kForgedId, 1); });
+        if (!lied) {
+            Decide(kTagNoHand, RV::Outcome::Invalid, "the liar's commit could not be sent");
+            return;
+        }
     }
     PS::Mark("forged");
     UE_LOGI("churn-drill: NOHAND DONE on client");
@@ -261,14 +286,17 @@ void RunFarHost() {
     uint32_t eid = 0;
     if (!HostStart(kTagFar, eid)) return;
     ue_wrap::FVector churnAt{};
-    BC::Counts c0;
+    CH::Counts c0;
     Churn was;
     bool placed = false;
+    uint32_t reach0 = 0, granted0 = 0;
     OnGameThread([&] {
         void* const p = ChurnOf(eid);
         placed = p && E::TryGetActorLocation(p, churnAt);
-        c0 = BC::Read();
+        c0 = CH::Read();
         was = ReadChurn(p);
+        reach0 = AH::AnsweredFor(1, coop::net::PropActReason::Reach);
+        granted0 = AH::AnsweredFor(1, coop::net::PropActReason::Granted);
     });
     if (!placed || !was.ok) {
         Decide(kTagFar, RV::Outcome::Invalid, "the host's churn could not be placed or read");
@@ -293,31 +321,31 @@ void RunFarHost() {
     PS::Mark("far");
     std::string text;
     if (!Await(kTagFar, "answered", kStepSec, text)) return;
-    BC::Counts c1;
+    CH::Counts c1;
     Churn host;
+    uint32_t reach1 = 0, granted1 = 0;
     OnGameThread([&] {
-        c1 = BC::Read();
+        c1 = CH::Read();
         host = ReadChurn(ChurnOf(eid));
+        reach1 = AH::AnsweredFor(1, coop::net::PropActReason::Reach);
+        granted1 = AH::AnsweredFor(1, coop::net::PropActReason::Granted);
     });
     if (!host.ok) {
         Decide(kTagFar, RV::Outcome::Invalid, "the host's churn could not be read");
         return;
     }
-    if (host.speed > was.speed || c1.churned > c0.churned) {
+    if (host.speed > was.speed || c1.cranked > c0.cranked) {
         Decide(kTagFar, RV::Outcome::Fail, "the forged crank from %.0f cm away ran on the host's churn: speed %.2f -> %.2f, %u cranks run",
-               puppetCm, was.speed, host.speed, c1.churned - c0.churned);
+               puppetCm, was.speed, host.speed, c1.cranked - c0.cranked);
         return;
     }
-    const BC::Why reachWhy = BC::Why::OutOfReach;
-    if (c1.refusedBy[static_cast<int>(reachWhy)] - c0.refusedBy[static_cast<int>(reachWhy)] != 1 || c1.answered - c0.answered != 1 ||
-        c1.cues - c0.cues != 1) {
-        Decide(kTagFar, RV::Outcome::Fail, "the forged crank was refused %u times as '%s', answered %u times, cued %u times (wanted once each)",
-               c1.refusedBy[static_cast<int>(reachWhy)] - c0.refusedBy[static_cast<int>(reachWhy)], BC::WhyName(reachWhy), c1.answered - c0.answered,
-               c1.cues - c0.cues);
+    if (reach1 - reach0 != 1 || granted1 != granted0) {
+        Decide(kTagFar, RV::Outcome::Fail, "the forged crank was answered %u times as out of reach and granted %u times (wanted once and never)",
+               reach1 - reach0, granted1 - granted0);
         return;
     }
-    Decide(kTagFar, RV::Outcome::Pass, "the forged crank from %.0f cm away was refused once (%s), answered and cued, and the host's speed stayed %.2f",
-           puppetCm, BC::WhyName(reachWhy), host.speed);
+    Decide(kTagFar, RV::Outcome::Pass, "the forged crank from %.0f cm away was refused once for reach, and the host's speed stayed %.2f",
+           puppetCm, host.speed);
     UE_LOGI("churn-drill: FAR DONE on host");
 }
 
@@ -376,18 +404,21 @@ void RunFarClient() {
     UE_LOGI("churn-drill: CLIENT stands %s cm from the churn", away);
     PS::Mark("away", away);
     if (!Await(kTagFar, "far", kStepSec, text)) return;
-    uint32_t received0 = 0;
+    uint32_t stale0 = 0;
     bool forged = false;
     OnGameThread([&] {
-        received0 = BC::Read().received;
-        forged = BC::dev::ForgeAsk(ChurnOf(eid), 1);
+        stale0 = RQ::dev::LastStaleReply().count;
+        forged = ForgeCrank(eid, kForgedId);
     });
     if (!forged) {
         Decide(kTagFar, RV::Outcome::Invalid, "the forged crank could not be sent");
         return;
     }
-    // Refused, the host puts its own state on the copy; run, it announces the crank's: either lands as a state.
-    if (!WaitGT("the host's answer to the forged crank", kStepSec, [&] { return BC::Read().received > received0; })) {
+    // Refused or run, the host answers the request: its reply matches no pending ask, so the stale-reply seam holds it.
+    if (!WaitGT("the host's answer to the forged crank", kStepSec, [&] {
+            const RQ::dev::LastReply r = RQ::dev::LastStaleReply();
+            return r.count > stale0 && r.id == kForgedId;
+        })) {
         PS::Mark("end", "I the host answered nothing for the forged crank");
         return;
     }

@@ -15,16 +15,24 @@ bool SetText(void* textBlock, const wchar_t* text);
 // UAudioComponent::SetSound(USoundBase*).
 bool SetSound(void* comp, void* sound);
 
-// UActorComponent::Activate(bReset=true).
-bool Activate(void* comp);
+// UActorComponent::Activate(bReset): a cue restarts from the top by default; a caller whose original call left bReset false passes false.
+bool Activate(void* comp, bool reset = true);
 
 // UActorComponent::SetActive(bNewActive, bReset), resolved on the component's class through the dispatch cache,
 // which climbs to UActorComponent, where the function is declared.
 bool SetActive(void* comp, bool value, bool reset);
 
+// Whether the component is active: UActorComponent::bIsActive, the bit its IsActive returns, read where it lives (the field is
+// declared on UActorComponent, so one offset answers for every component class; no dispatch, no frame, any tick). The result is
+// true when it read; `active` is false when it did not (a null component, or the field did not resolve).
+bool IsActive(void* comp, bool& active);
+
 // UAudioComponent::SetVolumeMultiplier(float). The caller owns any clamping
 // semantics (e.g. the desk's FClamp(v/10, 0.1, 5)).
 bool SetVolumeMultiplier(void* comp, float mult);
+
+// UAudioComponent::SetPitchMultiplier(float), resolved on the component's class through the dispatch cache.
+bool SetPitchMultiplier(void* comp, float mult);
 
 // USceneComponent::SetWorldScale3D(FVector) with the same scale on all three axes.
 bool SetWorldScale3D(void* comp, float uniformScale);

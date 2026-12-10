@@ -9,6 +9,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/drill_chat.h"
+#include "coop/interactables/grime_decal_host.h"
 #include "ue_wrap/core/log.h"
 
 #include <cstdio>
@@ -30,7 +31,9 @@ const Spec kSpecs[] = {
     {"grime_far",      Arm::Far,      Pick::Far,  false, true,  Weather::Dry},
     // A raw fall on a decal within reach, an empty hand, the host dry: refused, no tool.
     {"grime_notool",   Arm::Notool,   Pick::Near, true,  false, Weather::Dry},
-    // A raw ended mark from a client: refused as no fall, and the host's decal stands.
+    // A raw end of a decal's element from a client, which only the host sends: the receive boundary refuses it and counts it
+    // (grime_decal_wire::RoleRefusals) before the judge sees it, and the host's decal stands. The red is grime_role_check_off, which
+    // lets it through to the judge.
     {"grime_gone",     Arm::Gone,     Pick::Any,  false, false, Weather::Any},
     // A raw fall to zero from a full decal within reach, a sponge in hand: granted cut to one step, and the asker reads the
     // host's value.
@@ -47,6 +50,9 @@ const Spec kSpecs[] = {
     // One real stroke of a prop_sponge_mega_C on a fresh decal, which takes it past its end: granted to the end at the mega's
     // own strength (ended, no cut), where the base sponge's step would cut it. The red is grime_sponge_base.
     {"grime_mega",     Arm::Mega,     Pick::Near, true,  true,  Weather::Any},
+    // A raw ask for a bound decal under the NEXT generation of its element's id, a sponge in hand within reach, the host's weather
+    // free: refused and counted by generation, the host's decal unmoved. The red is grime_gen_off, which grants it.
+    {"grime_stale_gen", Arm::StaleGen, Pick::Near, true,  true,  Weather::Any},
 };
 
 }  // namespace
@@ -104,6 +110,22 @@ bool ParseTarget(const std::string& text, Target& out) {
     out.at = {x, y, z};
     out.process = p;
     return !out.key.empty();
+}
+
+std::string KeyOfDecal(void* decal) {
+    const coop::element::ElementId eid = coop::grime_decal_host::EidOf(decal);
+    if (eid == coop::element::kInvalidId) return std::string();
+    char b[32];
+    std::snprintf(b, sizeof(b), "%u:%u", static_cast<unsigned>(eid), static_cast<unsigned>(coop::grime_decal_host::GenOf(eid)));
+    return b;
+}
+
+bool ParseKey(const std::string& key, uint32_t& eid, uint32_t& gen) {
+    unsigned e = 0, g = 0;
+    if (sscanf_s(key.c_str(), "%u:%u", &e, &g) != 2) return false;
+    eid = e;
+    gen = g;
+    return true;
 }
 
 }  // namespace detail

@@ -7,6 +7,7 @@
 #include "coop/player/movement_ledger.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/prop_drive_stream.h"
+#include "coop/session/net_pump.h"
 #include "ue_wrap/core/types.h"
 
 namespace coop::session_hooks {
@@ -30,7 +31,8 @@ bool BanCheck(const char* playerId, const char* address, char* whyOut, int whyLe
 
 const coop::net::NetHooks& Game(coop::net::Role role) {
     static const coop::net::NetHooks host{&HostElementId, &ClientPose, &DriveMerged, &BanCheck};
-    static const coop::net::NetHooks client{&HostElementId, &ClientPose, &DriveMerged, nullptr};
+    static const coop::net::NetHooks client{&HostElementId, &ClientPose, &DriveMerged, nullptr,
+                                            &coop::net_pump::IsWorldSettled};
     return role == coop::net::Role::Host ? host : client;
 }
 

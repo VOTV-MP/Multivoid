@@ -16,15 +16,16 @@
 namespace coop::dev::prop_act_drill {
 
 enum class CStep : uint8_t { Arm, AwaitReady, Resolve, Fill, Walk, AwaitGather, ClearHand, Grab, AwaitDriven,
-                             AwaitReply, AwaitContents, AwaitPoison, AwaitCopy, AwaitUpright, AwaitDrop, AwaitBlast, Say, Finale, Done };
+                             AwaitReply, AwaitContents, AwaitPoison, AwaitCopy, AwaitUpright, AwaitDrop, AwaitBlast, HoldTilt, Say,
+                             Finale, Done };
 
 constexpr uint64_t kCopyBoundMs = 30000;   // a snack arm: the act's end to this client's copies showing the host's state
+constexpr uint64_t kHoldBoundMs = 30000;   // the mirror-spill arm: the hang to enough refused ticks (bound: INVALID)
 constexpr uint64_t kDropBoundMs = 30000;   // a drop row: the call to the hand being empty and the intent being sent
 constexpr uint64_t kStandBoundMs = 60000;  // a step's end to the player standing again (a bound only says INVALID)
 
 extern CStep g_cstep;                                   // the machine's step
 extern uint64_t g_cNextMs;                              // the next poll of the step that waits
-extern uint64_t g_nextSayMs;                            // the next chat line this client may say
 extern size_t g_crow;                                   // the row the machine is on
 extern coop::element::ElementId g_ceid;                 // the step's target's eid
 extern ue_wrap::CachedObjRef g_mirror;                  // the step's target
@@ -44,6 +45,8 @@ void ClientPass(const detail::Row& row, const char* what);
 void StepAwaitContents(const detail::Row& row, void* player, uint64_t now);
 void StepAwaitPoison(const detail::Row& row, void* player, uint64_t now);
 void StepAwaitCopy(const detail::Row& row, void* player, uint64_t now);
+// The mirror-spill row: its hung mirror's own tick is refused and none ran, for enough ticks.
+void StepHoldTilt(const detail::Row& row);
 // A drop row: the hand is empty and the drop's intent has gone to the host, which ends the step.
 void StepAwaitDrop(const detail::Row& row, void* player, uint64_t now);
 // An Exploded row: BlastBaseline takes the explosion lane's applied and dropped counts just before the use's call; the step
@@ -52,6 +55,6 @@ void BlastBaseline();
 void StepAwaitBlast(const detail::Row& row, void* player, uint64_t now);
 // After a step's verdict went out and another row follows: waits for mainPlayer.isRagdoll to clear, then says the line the host
 // waits on before it places the next row, and moves to it.
-void StepAwaitUpright(const detail::Row& row, void* player, uint64_t now);
+void StepAwaitUpright(const detail::Row& row, void* player);
 
 }  // namespace coop::dev::prop_act_drill

@@ -35,9 +35,10 @@ void Reset();
 //                attached actor's are its own) keeps only its physics facet: no query trace reaches the
 //                mirror, but a simulating one still lands and rests on the floor as the host's copy did.
 //                A primitive with physics becomes PhysicsOnly, a query-only one None, one with none stays;
-//                the values found are put back at the reveal. An actor with more than 16 primitives, a
-//                primitive that does not read or write, or a root with no physics facet is hidden as Off
-//                instead, with nothing of PhysicsOnly applied.
+//                the values found are put back at the reveal. A walk that reaches one of its bounds
+//                (components visited, children per component, pending components), a primitive that does not
+//                read or write, or a root with no physics facet is hidden as Off instead, with nothing of
+//                PhysicsOnly applied.
 enum class HideCollision : uint8_t { Keep, Off, PhysicsOnly };
 
 // What a hide did, for a drill's evidence: the mode applied, the primitives a PhysicsOnly hide walked, and why it
@@ -58,8 +59,8 @@ void OnMirrorSpawned(uint32_t eid, void* actor, HideCollision collision, bool ho
 
 // Registers `fn`, called once per eid a reveal shows: at Arm and Reset (their stale records), at the curtain lift and
 // at the quiescence backstop, each AFTER the record left the hidden set. Not called where an eid's old actor is shown
-// only so its new one can be hidden. Capacity 2; the same function again is ignored (true); a full list returns false
-// and says so once. Arm and Reset never clear the list. Game thread.
+// only so its new one can be hidden. Any number; the same function again is ignored (true); false only for a null
+// function. Arm and Reset never clear the list. Game thread.
 bool OnReveal(void (*fn)(uint32_t eid));
 
 // Curtain-lift reveal ("primary world assembled" = SnapshotComplete + spawn-drain, NOT

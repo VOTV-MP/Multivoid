@@ -44,10 +44,10 @@ bool                                     g_installed = false;
 bool                                     g_seeded = false;
 bool                                     g_draining = false;  // a drain's callbacks run inside it
 Observer                                 g_observer{};
-// The listeners: few, registered at boot, called in registration order. Game thread.
-constexpr size_t                         kMaxListeners = 4;
-Listener                                 g_listeners[kMaxListeners]{};
-size_t                                   g_listenerCount = 0;
+// The listeners, called in registration order. Game thread. Unbounded, as Source's entity list keeps its
+// listeners (reference/source-sdk-2013/src/game/server/entitylist.h:82, a CUtlVector): a fixed table of four
+// refused the fifth consumer at boot, and a refused consumer silently stops seeing births.
+std::vector<Listener>                    g_listeners;
 size_t                                   g_linked = 0;
 // The 60 s summary's counters. `recycled`: births whose slot and pointer a new object of another
 // class had taken by the drain; `refused`: entries ForEachInstance skipped, gone or recycled.
@@ -236,7 +236,7 @@ void ApplyCreated(const Event& ev) {
         ++g_relinked;
         void* const gone = s.cls;
         void* const goneObj = s.obj;
-        for (size_t i = 0; i < g_listenerCount; ++i)
+        for (size_t i = 0; i < g_listeners.size(); ++i)
             if (g_listeners[i].OnDeleted) g_listeners[i].OnDeleted(g_listeners[i].ctx, goneObj, gone, ev.index);
         if (Unlink(ev.index) && g_observer.OnClassGone) g_observer.OnClassGone(g_observer.ctx, gone);
     }
@@ -246,7 +246,7 @@ void ApplyCreated(const Event& ev) {
         g_observer.OnClassAppeared(g_observer.ctx, ev.cls, ev.obj);
     if (g_observer.OnObjectCreated)
         g_observer.OnObjectCreated(g_observer.ctx, ev.obj, ev.cls, ev.index);
-    for (size_t i = 0; i < g_listenerCount; ++i)
+    for (size_t i = 0; i < g_listeners.size(); ++i)
         if (g_listeners[i].OnCreated) g_listeners[i].OnCreated(g_listeners[i].ctx, ev.obj, ev.cls, ev.index);
 }
 
@@ -256,7 +256,7 @@ void ApplyDeleted(const Event& ev) {
     if (s.obj != ev.obj) { ++g_stale; return; }   // never linked, or already replaced by the seed
     void* cls = s.cls;
     ++g_deaths;
-    for (size_t i = 0; i < g_listenerCount; ++i)
+    for (size_t i = 0; i < g_listeners.size(); ++i)
         if (g_listeners[i].OnDeleted) g_listeners[i].OnDeleted(g_listeners[i].ctx, ev.obj, cls, ev.index);
     if (Unlink(ev.index) && g_observer.OnClassGone) g_observer.OnClassGone(g_observer.ctx, cls);
 }
@@ -396,12 +396,11 @@ size_t DrainAll() {
 bool AddListener(const Listener& l) {
     UE_ASSERT_GAME_THREAD("object_index::AddListener");
     if (!l.OnCreated && !l.OnDeleted) return false;
-    for (size_t i = 0; i < g_listenerCount; ++i)
+    for (size_t i = 0; i < g_listeners.size(); ++i)
         if (g_listeners[i].ctx == l.ctx && g_listeners[i].OnCreated == l.OnCreated &&
             g_listeners[i].OnDeleted == l.OnDeleted)
             return true;  // registered already
-    if (g_listenerCount >= kMaxListeners) return false;
-    g_listeners[g_listenerCount++] = l;
+    g_listeners.push_back(l);
     return true;
 }
 

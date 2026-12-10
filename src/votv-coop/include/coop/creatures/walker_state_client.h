@@ -33,8 +33,8 @@ void OnBound(void* actor, const std::wstring& key);
 
 // Told whenever a copy's row is applied (a state arrived for a copy that is here, or the copy was bound under a held state) with
 // the slot the walker hunts (0xFF none), and once more with `ended` when the copy ends, whatever its target was. `copy` is the
-// copy's actor (live except at `ended`, when it is never to be read through). At most two subscribers; false when full or when
-// `fn` is already subscribed. Game thread.
+// copy's actor (live except at `ended`, when it is never to be read through). False for a null `fn` or one already
+// subscribed. Game thread.
 using HuntFn = void (*)(const coop::net::WireKey& key, void* copy, uint8_t target, bool ended);
 bool SubscribeHunt(HuntFn fn);
 

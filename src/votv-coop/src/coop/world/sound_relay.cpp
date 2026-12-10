@@ -7,6 +7,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
+#include "coop/props/prop_sound.h"        // ScopedSuppress2D::PlaceAt plays a cancelled sound at its actor
 #include "coop/world/sound_catalog.h"
 #include "coop/world/sound_judge.h"
 
@@ -231,7 +232,29 @@ bool KnownNotListed(void* sound, const R::FName& name) {
     return false;
 }
 
+int g_suppress2DDepth = 0;       // ScopedSuppress2D's live count (game thread)
+int g_suppress2DCancelled = 0;   // 2D sounds cancelled under it, since the process began
+
+// The 2D sounds cancelled under a scope, kept so the scope's owner can play them at a place. A replay plays a handful at
+// most; one past the cap is cancelled and not kept.
+struct CancelledSound {
+    void* sound;
+    float volume;
+    float pitch;
+};
+constexpr int kKeptCancelled = 8;
+CancelledSound g_kept[kKeptCancelled];
+int g_keptCount = 0;
+
 Verdict OnPlaySound2DPre(void* /*context*/, void* source, const uint8_t* parms) {
+    if (g_suppress2DDepth > 0) {
+        ++g_suppress2DCancelled;
+        void* const sound = g_off2DSound >= 0 ? *reinterpret_cast<void* const*>(parms + g_off2DSound) : nullptr;
+        if (sound && g_keptCount < kKeptCancelled)
+            g_kept[g_keptCount++] = {sound, g_off2DVol >= 0 ? *reinterpret_cast<const float*>(parms + g_off2DVol) : 1.f,
+                                     g_off2DPitch >= 0 ? *reinterpret_cast<const float*>(parms + g_off2DPitch) : 1.f};
+        return Verdict::Cancel;
+    }
     N::Session* const s = g_session.load(std::memory_order_acquire);
     if (!s || !s->connected() || !source) return Verdict::Run;
     void* const me = coop::players::Registry::Get().Local();
@@ -301,6 +324,20 @@ const char* RefusalName(Refusal r) {
 }
 
 Counts GetCounts() { return g_counts; }
+
+ScopedSuppress2D::ScopedSuppress2D() : m_before(g_suppress2DCancelled), m_keptBase(g_keptCount) { ++g_suppress2DDepth; }
+ScopedSuppress2D::~ScopedSuppress2D() {
+    if (--g_suppress2DDepth == 0) g_keptCount = 0;
+}
+int ScopedSuppress2D::Cancelled() const { return g_suppress2DCancelled - m_before; }
+
+int ScopedSuppress2D::PlaceAt(void* actor) {
+    int played = 0;
+    for (int i = m_keptBase; i < g_keptCount; ++i)
+        if (coop::prop_sound::PlaySoundAtActor(actor, g_kept[i].sound, g_kept[i].volume, g_kept[i].pitch)) ++played;
+    g_keptCount = m_keptBase;
+    return played;
+}
 
 void Install(N::Session* session) {
     g_session.store(session, std::memory_order_release);

@@ -9,22 +9,21 @@
 #include "ue_wrap/core/log.h"
 
 #include <array>
+#include <vector>
 
 namespace coop::puppet_events {
 namespace {
 
-constexpr int kMaxListeners = 4;
-
+// Unbounded, as the object index keeps its listeners (Source's entity list, entitylist.h:82): a fixed table refuses its
+// next consumer at boot.
 template <typename Fn>
 struct List {
-    std::array<Fn, kMaxListeners> fn{};
-    int count = 0;
+    std::vector<Fn> fn;
 
     bool Add(Fn f) {
-        for (int i = 0; i < count; ++i)
-            if (fn[i] == f) return true;
-        if (count == kMaxListeners) return false;
-        fn[count++] = f;
+        for (Fn known : fn)
+            if (known == f) return true;
+        fn.push_back(f);
         return true;
     }
 };
@@ -65,7 +64,7 @@ void Announce(uint8_t slot, const coop::net::PoseSnapshot& pose, bool worldReady
     const LifeStep step = StepLife(g_seen[slot], pose.healthFrac, worldReady);
     g_seen[slot] = step.now;
     if (step.raise)
-        for (int i = 0; i < g_life.count; ++i) g_life.fn[i](slot, step.alive);
+        for (size_t i = 0; i < g_life.fn.size(); ++i) g_life.fn[i](slot, step.alive);
     if (!worldReady && !g_heldSaid[slot]) {
         // The premise of the gate, measured once per slot: the sender sends full health (255) until its save resolves
         // (coop/player/local_streams.cpp), which reads alive; this line shows what a pre-ready pose really carried.
@@ -73,7 +72,7 @@ void Announce(uint8_t slot, const coop::net::PoseSnapshot& pose, bool worldReady
         UE_LOGI("puppet_events: slot %u's first pose before its world is ready carries healthFrac %u -- held as unknown",
                 static_cast<unsigned>(slot), static_cast<unsigned>(pose.healthFrac));
     }
-    for (int i = 0; i < g_pose.count; ++i) g_pose.fn[i](slot, pose);
+    for (size_t i = 0; i < g_pose.fn.size(); ++i) g_pose.fn[i](slot, pose);
 }
 
 void ForgetSlot(uint8_t slot) {
