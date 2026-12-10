@@ -142,8 +142,9 @@ void AskerStep(coop::net::Session& s) {
             return Finish(RV::Outcome::Invalid, "the hand did not take a %ls", st.hold);
         return Go(3);
     case 3: {
-        // The hand shows the step's class (the item it was given), not merely something.
-        if (st.hold) {
+        // The hand shows the step's class (the item it was given), not merely something. Before the step's drive starts only: a drive's
+        // own press may change the hand (the hook it plants stays in it, but that is the drive's to judge, not a bound on the step).
+        if (st.hold && !g_driveStarted) {
             void* const hand = coop::hand_item::LocalHandActor();
             if (!hand || !coop::hand_item::ClassNameIsA(ue_wrap::reflection::ClassNameOf(hand), st.holdCls))
                 return void(Late("the hand never showed its item"));

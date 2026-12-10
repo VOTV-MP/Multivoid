@@ -7,14 +7,18 @@
 #include "coop/net/protocol.h"
 #include "coop/props/prop_act_curio.h"
 
+#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/engine/engine.h"
 
 namespace coop::dev::prop_act_port_drill::detail {
 namespace {
 
 namespace R = ue_wrap::reflection;
 namespace CC = ue_wrap::component_calls;
+namespace E = ue_wrap::engine;
+namespace RV = coop::rig_verdict;
 
 constexpr uint8_t kCurio = static_cast<uint8_t>(coop::net::PropActFamily::Curio);
 constexpr Press kAct = Press::Action, kCall = Press::Call;
@@ -40,7 +44,7 @@ const Step kVerbs[] = {
 // host's tell at the wake's end brings. A client's copy that runs the waking itself (the cancel_off red) fails at the run.
 const Step kWake[] = {
     {.what = "obelisk waking", .cls = L"prop_obelisk_C", .family = kCurio, .commit = false, .press = Press::Custom, .action = 0,
-     .fn = nullptr, .hold = nullptr, .holdCls = nullptr, .state = false, .outcome = &ObeliskAwake,
+     .fn = nullptr, .hold = nullptr, .holdCls = nullptr, .state = false, .seed = &ArmWalkSphere, .outcome = &ObeliskAwake,
      .localRuns = &coop::prop_act_curio::dev::LocalWakeRuns, .aheadUU = kObeliskAheadUU},
 };
 const Step kTell[] = {
@@ -63,4 +67,17 @@ const ArmRegistrar kArms[] = {
 };
 
 }  // namespace
+
+void ArmWalkSphere(void* obelisk) {
+    const int32_t off = obelisk ? R::FindPropertyOffset(R::ClassOf(obelisk), L"walk") : -1;
+    void* const walk = off >= 0 ? *reinterpret_cast<void* const*>(static_cast<const char*>(obelisk) + off) : nullptr;
+    if (!walk || !R::IsLive(walk)) return Finish(RV::Outcome::Invalid, "the spawned obelisk has no walk sphere to turn on");
+    const int before = E::GetComponentCollisionEnabled(walk);
+    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(walk), L"SetCollisionEnabled"));
+    const bool ran = f.valid() && f.Set<uint8_t>(L"NewType", 1) && ue_wrap::Call(walk, f);
+    Fact("obelisk spawn: the walk sphere's collision %d -> %d after SetCollisionEnabled(1) (%s)", before, E::GetComponentCollisionEnabled(walk),
+         ran ? "ran" : "did not run");
+    if (!ran) Finish(RV::Outcome::Invalid, "the walk sphere's SetCollisionEnabled did not run");
+}
+
 }  // namespace coop::dev::prop_act_port_drill::detail

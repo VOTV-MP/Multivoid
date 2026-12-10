@@ -116,7 +116,8 @@ void StartStep(void* player, void* copy) {
         if (len < 1.f) return Finish(RV::Outcome::Invalid, "pull: no direction away from the obelisk");
     }
     const Vec to{me.X + dx / len * kStepUU, me.Y + dy / len * kStepUU, me.Z};
-    g.walk = coop::director::StartBackgroundWalk(to, kStepReachCm, kStepDeadlineS);
+    // The carry walk: the hook item stays in the hand (the plain walk-to set runs ClearHand first, which put it down at the first step).
+    g.walk = coop::director::StartBackgroundWalk(to, kStepReachCm, kStepDeadlineS, /*carry=*/true);
     if (!g.walk) Finish(RV::Outcome::Invalid, "pull: the step away did not start");
 }
 
@@ -247,7 +248,7 @@ void PullHostWatch(coop::net::Session& s, void* prop, uint32_t step, bool fresh)
 // The host's obelisk, a hook item in the asker's hand, the asker's walk to the obelisk the framework makes before the drive.
 const Step kPull[] = {
     {.what = "obelisk pull", .cls = L"prop_obelisk_C", .family = kCurio, .commit = false, .press = Press::Custom, .action = 0,
-     .fn = nullptr, .hold = L"hook", .holdCls = L"prop_hook_C", .state = false, .outcome = &ObeliskLoose,
+     .fn = nullptr, .hold = L"hook", .holdCls = L"prop_hook_C", .state = false, .seed = &ArmWalkSphere, .outcome = &ObeliskLoose,
      .localRuns = &coop::prop_act_curio::dev::LocalPullRuns, .drive = &PullDrive, .hostWatch = &PullHostWatch, .aheadUU = kAheadUU},
 };
 

@@ -182,6 +182,10 @@ bool SeedState(void* prop, uint8_t flags, int32_t value);
 bool SetBoolField(void* o, const wchar_t* name, bool v);
 // `o`'s function `fn` with no parameters run; false when it has none.
 bool CallNoArgs(void* o, const wchar_t* fn);
+// HOST: an obelisk made as the game's own birth leaves it: its walk sphere turned on, which the world obelisk's spawner does to each prop it
+// makes (obelisk_C: walk->SetCollisionEnabled(1)); a fresh prop's sphere is off and nothing would overlap it. The collision before and
+// after is said once. An arm's step seeds with it.
+void ArmWalkSphere(void* obelisk);
 // The step pressed on `copy` by this machine's own player: its action, its call or its own press.
 bool PressStep(const Step& st, void* copy, uint32_t eid);
 
