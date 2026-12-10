@@ -5,6 +5,7 @@
 #include "prop_act_port_drill_detail.h"
 
 #include "coop/net/protocol.h"
+#include "coop/props/prop_act_curio.h"
 
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/reflection.h"
@@ -34,12 +35,13 @@ const Step kVerbs[] = {
     {"sky piece capture", L"prop_skypiece_C", kCurio, false, kAct, 4, nullptr, nullptr, nullptr, true},
     {"water toy start", L"prop_watoy_C", kCurio, false, kAct, 4, nullptr, nullptr, nullptr, true},
 };
-// The wake is the asker's walk into the obelisk's sphere, which the game raises its own overlap for. It is judged by its outcome, not
-// by the ask: the host's copy wakes (for the asker's ask, or for its puppet's overlap, which is as legitimate) and the witness's copy
-// shows it awake, which the host's tell at the wake's end brings.
+// The wake is the asker's walk into the obelisk's sphere, which the game raises its own overlap for; no ask carries it. It is judged
+// by its outcome: the host's copy wakes at its puppet's overlap, and the asker's copy and the witness's show it awake, which the
+// host's tell at the wake's end brings. A client's copy that runs the waking itself (the cancel_off red) fails at the run.
 const Step kWake[] = {
     {.what = "obelisk waking", .cls = L"prop_obelisk_C", .family = kCurio, .commit = false, .press = Press::Custom, .action = 0,
-     .fn = nullptr, .hold = nullptr, .holdCls = nullptr, .state = false, .outcome = &ObeliskAwake, .aheadUU = kObeliskAheadUU},
+     .fn = nullptr, .hold = nullptr, .holdCls = nullptr, .state = false, .outcome = &ObeliskAwake,
+     .localRuns = &coop::prop_act_curio::dev::LocalWakeRuns, .aheadUU = kObeliskAheadUU},
 };
 const Step kTell[] = {
     {"host's own sky piece capture", L"prop_skypiece_C", kCurio, false, kAct, 4, nullptr, nullptr, nullptr, true},

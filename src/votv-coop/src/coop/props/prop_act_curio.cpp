@@ -129,6 +129,10 @@ bool GateOff() {
     static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::prop_act_port_gate_off);
     return s;
 }
+bool CancelOff() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::prop_act_curio_cancel_off);
+    return s;
+}
 
 uint32_t EidOf(void* prop) {
     const EL::ElementId eid = EL::Registry::Get().EidForActor(prop);
@@ -424,6 +428,14 @@ sg::Verdict PreObeliskHook(const sg::Call& c) {
 // tick therefore sees only ticks that run: the host's, and a client's copy that is no shared element (the sauce in its own hand).
 sg::Verdict PreHostOnly(const sg::Call& c) { return ClientOwn(c) && !GateOff() ? sg::Verdict::Cancel : sg::Verdict::Run; }
 
+// CLIENT: an obelisk's waking is the host's (its own copy wakes at the overlap of every player's body and tells the hum), so a
+// shared copy's own walk-sphere overlap is cancelled; the red lets it run, and its POST counts the runs (the drill reads them).
+uint32_t g_localWakes = 0;
+sg::Verdict PreWalk(const sg::Call& c) { return ClientOwn(c) && !CancelOff() ? sg::Verdict::Cancel : sg::Verdict::Run; }
+void PostWalk(const sg::Call& c) {
+    if (ClientOwn(c)) ++g_localWakes;
+}
+
 // ---- the host's watches: a body that moved the state tells it ----
 
 void Tell(void* prop) {
@@ -569,7 +581,7 @@ void OnDisconnect() {
 // ---- the registry's entry ----
 
 const PF::WatchDef kWatches[] = {
-    {kRowObeliskWalk, kTagBase + 7, &PreHostOnly, "obelisk waking", kGateDead, nullptr},
+    {kRowObeliskWalk, kTagBase + 7, &PreWalk, "obelisk waking", kGateDead, &PostWalk},
     {kRowObeliskHook, kTagBase + 8, &PreObeliskHook, "obelisk pull", kDead, &PostTell},
     {kRowSkyUse, kTagBase + 9, &PreUse, "sky piece capture", kDead, &PostTell},
     {kRowToyUse, kTagBase + 10, &PreUse, "water toy start", kDead, nullptr},
@@ -623,5 +635,9 @@ void Tick() {
         g_flashes.erase(g_flashes.begin() + static_cast<std::ptrdiff_t>(i));
     }
 }
+
+namespace dev {
+uint32_t LocalWakeRuns() { return g_localWakes; }
+}  // namespace dev
 
 }  // namespace coop::prop_act_curio

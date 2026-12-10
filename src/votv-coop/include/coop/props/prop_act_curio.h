@@ -13,4 +13,10 @@ inline constexpr uint8_t kStateKind = 16;
 // Per frame: a CLIENT puts out a woken furfur altar's light after its flash. It reads only the few it holds.
 void Tick();
 
+namespace dev {
+// CLIENT: how many times the game's own waking body ran on a copy of an obelisk the host owns (the drill's count; 0 while the
+// client's cancel holds).
+uint32_t LocalWakeRuns();
+}  // namespace dev
+
 }  // namespace coop::prop_act_curio

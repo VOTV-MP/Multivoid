@@ -319,19 +319,21 @@ void OnWord(coop::net::Session& s, Who who, uint32_t w) {
         }
         return;
     }
-    if (IsData(w) && who == Who::Witness && FlagsOf(w) == kOutcomeFlag) {
-        // The host's copy holds the step's outcome, its state told ahead of this word: this copy must hold it now.
+    if (IsData(w) && FlagsOf(w) == kOutcomeFlag) {
+        // The host's copy holds the step's outcome, its state told ahead of this word: this client's copy must hold it now, and its
+        // own run of the game's body must never have happened.
         size_t steps = 0;
         const Step* const all = Steps(steps);
         const uint32_t i = StepOf(w);
         void* const copy = i < kMaxSteps ? Copy(i) : nullptr;
         if (i >= steps || !all[i].outcome) return;
-        if (!copy) return Finish(RV::Outcome::Invalid, "the witness's copy of step %u does not exist", i);
+        const char* const me = who == Who::Asker ? "asker's" : "witness's";
+        if (!copy) return Finish(RV::Outcome::Invalid, "the %s copy of step %u does not exist", me, i);
         if (!all[i].outcome(copy))
-            return Finish(RV::Outcome::Fail, "step %u (%s): the host's copy holds its outcome and the witness's copy does not show it", i,
-                          all[i].what);
-        Fact("step %u (%s): the witness's copy shows what the host's holds", i, all[i].what);
-        SendWord(s, kTook | i);
+            return Finish(RV::Outcome::Fail, "step %u (%s): the host's copy holds its outcome and the %s copy does not show it", i,
+                          all[i].what, me);
+        Fact("step %u (%s): the %s copy shows what the host's holds", i, all[i].what, me);
+        SendWord(s, (who == Who::Asker ? kGranted : kTook) | i);
         return;
     }
     if (IsData(w) && who == Who::Witness && FlagsOf(w) == kBornFlag) {
@@ -366,6 +368,15 @@ void PeerTick(coop::net::Session& s, Who who) {
         OnWord(s, who, w);
     }
     if (Ended()) return;
+    {
+        // The game's own body run on a client's copy is known the moment it runs: FAIL at once, ahead of any word.
+        size_t n = 0;
+        const Step* const steps = Steps(n);
+        for (size_t i = 0; i < n; ++i)
+            if (steps[i].localRuns && steps[i].localRuns() != 0)
+                return Finish(RV::Outcome::Fail, "step %zu (%s): the game's own body ran on this client's copy, which the host alone runs", i,
+                              steps[i].what);
+    }
     const Kind kind = CurrentKind();
     if (kind == Kind::Join) {
         if (who == Who::Witness && g_judge) JoinerJudge();

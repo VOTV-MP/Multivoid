@@ -279,7 +279,7 @@ void RunPolls() {
         if (!steps[i].outcome || g_ran[i]) continue;
         void* const prop = g_props[i].Get();
         if (prop && steps[i].outcome(prop)) {
-            g_ran[i] = g_answered[i] = true;
+            g_ran[i] = true;   // answered by the asker's word, once its own copy shows it too
             Fact("step %zu (%s): the host's copy holds its outcome", i, steps[i].what);
             SendWord(*g_s, Data(static_cast<uint32_t>(i), kOutcomeFlag, 0));
         } else if (Now() - g_at > kBoundMs + static_cast<uint64_t>(kWalkDeadlineS) * 1000) {

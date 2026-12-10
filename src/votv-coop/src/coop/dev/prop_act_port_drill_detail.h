@@ -77,9 +77,13 @@ struct Step {
     int32_t (*leftCount)() = nullptr;
     // The step's verdict is its prop's own outcome, not the ask's answer (the host's copy may run the same body for the asker's
     // puppet): the asker's press is its walk to the prop (a body entering a sphere the game raises its own verb for) and it asks
-    // nothing more. HOST: the step passes its half once `outcome` holds of its copy, and the witness is sent a word. WITNESS: its
-    // copy must hold `outcome` when the word comes (after the host's state, on the one ordered stream): else FAIL.
+    // nothing more. HOST: the step passes its half once `outcome` holds of its copy, and every client is sent a word. EACH CLIENT: its
+    // copy (the asker's and the witness's) must hold `outcome` when the word comes (after the host's state, on the one ordered
+    // stream): else FAIL; the asker answers the host with kGranted, the witness with kTook.
     bool (*outcome)(void* prop) = nullptr;
+    // EACH CLIENT, of an outcome step: how many times the game's own body ran on the client's copy, read every tick; any run is a FAIL at
+    // once (the client's cancel of the body is what keeps the host the one writer).
+    uint32_t (*localRuns)() = nullptr;
     // HOST: how far ahead of its own player the step's prop is spawned (0: kAheadCm), for a prop whose own overlap would run its body
     // for the host's player at the spawn.
     float aheadUU = 0.f;

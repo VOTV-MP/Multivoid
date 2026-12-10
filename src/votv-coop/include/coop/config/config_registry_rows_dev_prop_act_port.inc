@@ -23,6 +23,10 @@ CFG_FLAG(prop_act_self_any, "prop_act_self_any", "dev", false, "VOTVCOOP_PROP_AC
     "Developer red arm of the ported families' drill's forged arm (the HOST): never set. A Self ask (a verb on the asker's own "
     "player) is judged without the check that the player it names is the sender's own, so a forged ask naming another player "
     "runs and the drill must say FAIL (the forged ask ran).")
+CFG_FLAG(prop_act_curio_cancel_off, "prop_act_curio_cancel_off", "dev", false, "VOTVCOOP_PROP_ACT_CURIO_CANCEL_OFF",
+    "Developer red arm of the ported families' drill's obelisk arm (the CLIENT): never set. A client's copy of an obelisk runs its own "
+    "walk-sphere waking instead of cancelling it, so the asker's copy wakes by itself ahead of the host's word and the drill must say "
+    "FAIL (the asker's copy ran the waking).")
 CFG_STRING(prop_act_port_drill, "prop_act_port_drill", "dev", "off", "VOTVCOOP_PROP_ACT_PORT_DRILL", false,
     "Drill (the host and BOTH clients, the same value): an arm a ported family's drill file registers (each family's own name, and "
     "the kinds below), or a comma list of them run one after another in one session (a batch: each arm its own props, the arm "
