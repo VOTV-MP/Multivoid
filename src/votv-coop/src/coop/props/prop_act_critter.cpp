@@ -12,6 +12,8 @@
 // prop_act_state); a joiner takes it in the snapshot. The state is six bytes (prop_act_kit). Every peer runs a dream plush's sphere
 // for its own player alone. Ported from Ghezra/Multivoid's prop verb lane (#312-#349), whose 250 ms host sweep these replace.
 
+#include "coop/props/prop_act_critter.h"
+
 #include "prop_act_kit.h"  // co-located private header
 
 #include "coop/config/config.h"
@@ -320,7 +322,8 @@ sg::Verdict AskHost(void* prop, uint8_t op) {
 
 // A duck's hops are the host's: its begin play's loop comes back from each delay with no Blueprint frame calling (the latent
 // resume), and its tick's fall-out teleport runs per frame; both are cancelled here, so only the host's copy hops (and crosses as
-// the prop's motion).
+// the prop's motion). The hop is taken while the duck is not recently rendered (the BP's WasRecentlyRendered test): the camera that
+// decides it is the host's, and a client's view sees the hop, so a duck in a client's view hops when the host's is looking away.
 sg::Verdict PreDucGraph(const sg::Call& c) { return ClientOwn(c) && !c.callerObject && !GateOff() ? sg::Verdict::Cancel : sg::Verdict::Run; }
 sg::Verdict PreDucUse(const sg::Call& c) {
     return ClientOwn(c) && K::ActionOf(c) == kActUse ? AskHost(c.object, kOpQuack) : sg::Verdict::Run;
@@ -455,7 +458,7 @@ const PF::Family kFamily = {
     .reachUU = 400.0f,     // a press at the use trace's length past the prop's bounds
     .ignoresHold = true,   // a quack or a take does not move its prop
     .onReply = &K::OnReply,
-    .stateKind = 17,
+    .stateKind = kStateKind,
     .stateClasses = kClasses,
     .read = &Read,
     .write = &Write,
