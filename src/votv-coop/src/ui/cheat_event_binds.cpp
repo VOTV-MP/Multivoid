@@ -369,6 +369,26 @@ bool ValidateLoadedBinds() {
     return true;
 }
 
+// Judge the binds again from the next frame tail: the retry state starts over. Game thread.
+void RestartValidation() {
+    g_validateTries = 0;
+    g_validateNextAt = 0;
+    g_validateGaveUp.store(false, std::memory_order_release);
+    g_validatePending.store(true, std::memory_order_release);
+}
+
+// A voice key row changed (voice.ptt_key, voice.whisper_key, voice.mute_key): the saved binds are judged again, so a bind on
+// the key voice now takes is removed rather than both firing on one press. The config notifier calls this on the game
+// thread, where a SetValue made synchronously from a subscriber is refused (config.h, Subscribe), and the judgement saves,
+// so it is posted. When the game's key table does not read, the binds are off until the retry has judged them.
+void OnVoiceKeyRowChanged() {
+    GT::Post([] {
+        if (!g_hasBinds.load(std::memory_order_acquire) || ValidateLoadedBinds()) return;
+        g_validated.store(false, std::memory_order_release);
+        RestartValidation();
+    });
+}
+
 void EnsureBindsLoaded() {
     std::call_once(g_bindsLoadedOnce, [] {
         unsigned refused = 0;
@@ -382,6 +402,11 @@ void EnsureBindsLoaded() {
             g_binds = std::move(parsed);
             g_hasBinds.store(any, std::memory_order_release);
         }
+        // A voice key that changes under a saved bind judges the binds again (OnVoiceKeyRowChanged).
+        namespace CR = coop::config_registry;
+        coop::config::Subscribe(CR::rows::voice_ptt_key, &OnVoiceKeyRowChanged);
+        coop::config::Subscribe(CR::rows::voice_whisper_key, &OnVoiceKeyRowChanged);
+        coop::config::Subscribe(CR::rows::voice_mute_key, &OnVoiceKeyRowChanged);
         // Nothing saved is nothing to judge; saved binds wait for the frame tail's read of the game's keys.
         if (any) g_validatePending.store(true, std::memory_order_release);
         else g_validated.store(true, std::memory_order_release);
@@ -415,6 +440,9 @@ void CommitCapturedBind(const std::string& eventName, const KeyBind& b) {
     }
     ++g_nAccepted;
     SaveSerializedBinds(serialized);
+    // A bind accepted while the saved ones are still unjudged proves the table reads now: judge them again, even after the
+    // retry gave up, or this bind would never fire.
+    if (!g_validated.load(std::memory_order_acquire)) RestartValidation();
 }
 
 // The fire of a bound key, on the game thread: the same call the event's own button makes (a volume-gated event
