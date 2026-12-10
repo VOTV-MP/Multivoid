@@ -41,7 +41,9 @@ namespace CH = coop::cheats;
 namespace CP = ui::cheat_panes;
 using coop::net::CheatReason;
 
-// Not events the other arms fire. F7 and F8 are free in the game's own key table, E is its "use" key.
+// Not events the other arms fire. F7, F8 and F9 are free in the game's own key table, E is its "use" key. The story event is
+// Dangerous too, so its key is a Ctrl combination (Ctrl+F7): the press then matches the bind and the client's open-to-players
+// question is what stops it.
 constexpr const char* kHostEvent = "arirGraff_4";
 constexpr const char* kClientEvent = "arirGraff_6";
 constexpr const char* kStoryEvent = "obelisk";
@@ -72,9 +74,9 @@ bool Capture(const char* eventName, uint16_t vk, uint8_t mods = 0) {
     return taken;
 }
 
-bool Press(uint16_t vk) {
+bool Press(uint16_t vk, uint8_t mods = 0) {
     bool taken = false;
-    OnOtherThread([&] { taken = CP::PressEventBindKey(vk, 0, false); });
+    OnOtherThread([&] { taken = CP::PressEventBindKey(vk, mods, false); });
     return taken;
 }
 
@@ -284,12 +286,12 @@ bool LocalHalf(bool host) {
     }
     case kCaptureStory:
         Rebase();
-        if (!Capture(kStoryEvent, kStoryKey)) { Fail(host, "the capture did not take the key it was handed"); return false; }
+        if (!Capture(kStoryEvent, kStoryKey, coop::input::game_key_use::kCtrl)) { Fail(host, "the capture did not take the key it was handed"); return false; }
         g.stage = kWaitStory;
         g.stepAt = Now();
         return false;
     case kWaitStory:
-        if (st.refused > g.bindBase[1]) { Fail(host, "F7, a key the game does not bind, was refused"); return false; }
+        if (st.refused > g.bindBase[1]) { Fail(host, "Ctrl+F7, a key the game does not bind, was refused for the story event"); return false; }
         if (st.accepted <= g.bindBase[0]) {
             if (Timed(kEffectBoundMs)) Bad(host, "the game thread never took the key");
             return false;
@@ -298,7 +300,7 @@ bool LocalHalf(bool host) {
         return false;
     case kPressStory:
         Rebase();
-        if (Press(kStoryKey)) { Fail(host, "a press of a key bound to the story event was taken by a client"); return false; }
+        if (Press(kStoryKey, coop::input::game_key_use::kCtrl)) { Fail(host, "a press of a key bound to the story event was taken by a client"); return false; }
         if (CP::ReadEventBindStats().fired != g.bindBase[2]) { Fail(host, "a press of a story event's key fired it for a client"); return false; }
         UE_LOGI("%s client M: the key bound to the story event %s was not taken", kTag, kStoryEvent);
         g.stage = kCleanup;
