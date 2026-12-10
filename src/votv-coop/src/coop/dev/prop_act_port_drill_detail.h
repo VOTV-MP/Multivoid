@@ -81,15 +81,6 @@ struct Step {
     // copy (the asker's and the witness's) must hold `outcome` when the word comes (after the host's state, on the one ordered
     // stream): else FAIL; the asker answers the host with kGranted, the witness with kTook.
     bool (*outcome)(void* prop) = nullptr;
-    // EACH CLIENT, of an outcome step: how many times the game's own body ran on the client's copy, read every tick; any run is a FAIL at
-    // once (a body that only the host runs, which a client's watch cancels or asks).
-    uint32_t (*localRuns)() = nullptr;
-    // ASKER, of an outcome step: its own press after the walk and the hand, a process of many ticks (an aim, a throw, a walk away).
-    // Called every tick until it returns true, `fresh` on its first call of the arm; it may Finish. Null: the asker presses nothing.
-    bool (*drive)(void* copy, uint32_t eid, bool fresh) = nullptr;
-    // HOST: called every tick of the arm's run with the step's prop (`fresh` on the arm's first): an observer that logs and may send
-    // words of what the host reads.
-    void (*hostWatch)(coop::net::Session& s, void* prop, uint32_t step, bool fresh) = nullptr;
     // HOST: how far ahead of its own player the step's prop is spawned (0: kAheadCm), for a prop whose own overlap would run its body
     // for the host's player at the spawn.
     float aheadUU = 0.f;

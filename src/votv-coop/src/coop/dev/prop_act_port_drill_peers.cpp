@@ -37,7 +37,6 @@ using coop::net::PropActReason;
 namespace {
 
 constexpr uint32_t kBound = 0x7F;   // the witness's word that its copies are bound (the tell arm), as a step
-bool g_driveStarted = false;   // ASKER: the step's drive has been called this arm
 
 uint32_t g_eids[kMaxSteps] = {};
 uint8_t g_flags0[kMaxSteps] = {};
@@ -129,7 +128,7 @@ void AskerStep(coop::net::Session& s) {
     }
     case 1:
         if (WalkState() == 2) return Finish(RV::Outcome::Invalid, "the walk to step %zu (%s) did not arrive", g_step, st.what);
-        if (WalkState() == 1 && st.outcome && !st.drive) {   // the walk is the press: the host judges what it leaves, and the asker asks nothing more
+        if (WalkState() == 1 && st.outcome) {   // the walk is the press: the host judges what it leaves, and the asker asks nothing more
             Fact("step %zu (%s): the walk is the press, it has arrived", g_step, st.what);
             ++g_step;
             return Go(0);
@@ -141,24 +140,13 @@ void AskerStep(coop::net::Session& s) {
             return Finish(RV::Outcome::Invalid, "the hand did not take a %ls", st.hold);
         return Go(3);
     case 3: {
-        // The hand shows the step's class (the item it was given), not merely something. Before the step's drive starts only: a drive's
-        // own press may change the hand (the hook it plants stays in it, but that is the drive's to judge, not a bound on the step).
-        if (st.hold && !g_driveStarted) {
+        // The hand shows the step's class (the item it was given), not merely something.
+        if (st.hold) {
             void* const hand = coop::hand_item::LocalHandActor();
             if (!hand || !coop::hand_item::ClassNameIsA(ue_wrap::reflection::ClassNameOf(hand), st.holdCls))
                 return void(Late("the hand never showed its item"));
         }
         if (st.ready && !st.ready(copy)) return void(Late("a step's copy never showed what its press stands on"));
-        if (st.drive) {   // the step's own press, over many ticks; the host's outcome word ends the arm
-            const bool done = st.drive(copy, g_eids[g_step], !g_driveStarted);
-            g_driveStarted = true;
-            if (done && !Ended()) {
-                g_driveStarted = false;
-                ++g_step;
-                return Go(0);
-            }
-            return;
-        }
         g_seenBefore = KD::Read();
         g_refusedBefore = RefusedTotal();
         if (kind == Kind::Gate) {
@@ -380,15 +368,6 @@ void PeerTick(coop::net::Session& s, Who who) {
         OnWord(s, who, w);
     }
     if (Ended()) return;
-    {
-        // The game's own body run on a client's copy is known the moment it runs: FAIL at once, ahead of any word.
-        size_t n = 0;
-        const Step* const steps = Steps(n);
-        for (size_t i = 0; i < n; ++i)
-            if (steps[i].localRuns && steps[i].localRuns() != 0)
-                return Finish(RV::Outcome::Fail, "step %zu (%s): the game's own body ran on this client's copy, which the host alone runs", i,
-                              steps[i].what);
-    }
     const Kind kind = CurrentKind();
     if (kind == Kind::Join) {
         if (who == Who::Witness && g_judge) JoinerJudge();
@@ -430,7 +409,6 @@ void PeerArmReset() {
 
 void PeerReset() {
     g_clocked = false;
-    g_driveStarted = false;
     if (g_walk) coop::director::CancelBackgroundWalk(*g_walk);
     g_walk.reset();
     g_eidCount = g_initCount = g_expected = 0;
