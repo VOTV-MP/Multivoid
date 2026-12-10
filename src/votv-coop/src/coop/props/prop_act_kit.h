@@ -1,6 +1,6 @@
 // coop/props/prop_act_kit.h -- IMPLEMENTATION-PRIVATE (src tree, not include/): what the families ported from Ghezra/Multivoid's prop
 // verb lane share (prop_act_curio and its kin): a property by name as a pointer into a
-// prop, a component's state, a parameterless call, a sound, a watched call's parameters, the session's role, a family's ask, and
+// prop, a component's visibility, a sound asset, a watched call's parameters, the session's role, a family's ask, and
 // the six bytes most of their states are (the prop's place in its family's class list, a byte of flags and an int32 value).
 // Each reads the class by name at the call; a family that reads the same field every frame keeps an offset of its own. Game
 // thread.
@@ -38,15 +38,10 @@ void SetBool(void* o, const wchar_t* name, bool v);
 bool HasBool(void* o, const wchar_t* name);
 // The prop's row name (prop_C::name) is `want`.
 bool PropNameIs(void* o, const wchar_t* want);
-// `o`'s function `fn` with no parameters (upd, init, set).
-void Run0(void* o, const wchar_t* fn);
-// A component property of `o`, live, or null; whether it is active or visible; its visibility set.
+// A component property of `o`, live, or null; whether it is visible; its visibility set.
 void* Comp(void* o, const wchar_t* name);
-bool CompActive(void* o, const wchar_t* name);
 bool CompVisible(void* o, const wchar_t* name);
 void SetVisible(void* o, const wchar_t* name, bool v);
-// A sound or particle component of `o` activated (from its start) or deactivated.
-void Sound(void* o, const wchar_t* name, bool on);
 // A sound asset by name, played at `o`, or for this machine's own player alone (2D) at a volume and a pitch.
 void PlayAt(void* o, const wchar_t* sound);
 void Play2D(void* ctx, const wchar_t* sound, float volume, float pitch);
@@ -55,8 +50,6 @@ uint8_t ActionOf(const ue_wrap::script_gate::Call& c);
 void* ObjectParam(const ue_wrap::script_gate::Call& c, const wchar_t* name);
 // The gamemode's own spawn of a prop row at `at`, as the spawn menu makes one: the host's, so it reaches every player.
 void* SpawnRow(const wchar_t* row, const ue_wrap::FVector& at);
-// The sender's body on the host, or null.
-void* BodyOf(uint8_t slot);
 
 // HOST: a ported family's verb runs for a client now (its applyHostRun): the game's body it calls is the host's own run, which
 // another family's watch on the same prop lets through (the verb's reservation is the asker's, not another's).

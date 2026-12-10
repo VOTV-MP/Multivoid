@@ -50,33 +50,33 @@ record writes them. A refusal the host decides reaches the asker as a hint with 
 
 Ghezra/Multivoid carried about forty more props on a lane of its own (#312-#349), with its own judge and a 250 ms host sweep
 of every swept prop. They come over as prop_act families, each a file of `coop/props/` with an entry in the registry, a byte
-from 201 on (clear of upstream's) and, where the prop keeps state, a state kind of the same number whose six bytes
+from the registry's next free numbers (23 on) and, where the prop keeps state, a state kind of the next free number (12 on) whose six bytes
 (`coop/props/prop_act_kit`) are the prop's class in its family's list, a flags byte and an int32. No sweep reads them: the
 host's bodies that move a state are watched and tell it, and a joiner takes it in the snapshot. `prop_act_kit` holds what the
 families share: a field or component by name, a family's ask (its op in the first byte of the verb word, its argument after
 it), the reply's count for the drill, and the six-byte state.
 
-- **Stock** (`prop_act_stock`, 203, HostRun): a scuba mask's tank, a brick stack's bricks, a toilet roll's sheets, a compost
+- **Stock** (`prop_act_stock`, family 23, state kind 12, HostRun): a scuba mask's tank, a brick stack's bricks, a toilet roll's sheets, a compost
   bucket's level (eaten on the host alone), a copper wire's uses, a Firetank gas tank's fuel, a disc box's list, a pumpkin
   pie's and a shrimp bowl's counts, a gamer yogurt, a librarian candle's light and a pizza's lid and slices.
-- **Kitchen** (`prop_act_kitchen`, 209, HostRun, a wanted state): a microwave's timer and start, a mini oven's dial and
+- **Kitchen** (`prop_act_kitchen`, family 24, state kind 13, HostRun, a wanted state): a microwave's timer and start, a mini oven's dial and
   switch, a grill's fire put out and lit; the grill's lid and coals are the Consume family's.
-- **Consume** (`prop_act_consume`, 205, AtCommit): a client's own use that feeds or hands it something and spends a count:
+- **Consume** (`prop_act_consume`, family 25, AtCommit): a client's own use that feeds or hands it something and spends a count:
   a vaccine's shot, a pizza's bite, a pie's slice, a shrimp, a gamer yogurt, a disc box's take and put, a gas can's fill
   from a Firetank tank, a grill's lid and coals. The asker's copy replays the use and commits whether the count moved;
   the host spends it.
-- **UsedOn** (`prop_act_usedon`, 210, AtCommit): a held item used on a prop that turns it into another. Cookie dough on a
+- **UsedOn** (`prop_act_usedon`, family 26, AtCommit): a held item used on a prop that turns it into another. Cookie dough on a
   baking tray, a dough ball on a bread mold, fries on a meatball, scrap paper on a full compost bucket (its fertilizer at the
   asker), flour on a water bucket of 30 or more (a dough ball), a scuba tank on a mask with none, a torch in a holder and a
   camcorder on its tripod. The asker's replay ends its own held item; at the commit the host spends the hold and makes the
   result, so the result and the old prop's end reach every player. Its op is the kind (1..8); a tank's fuel follows it.
-- **TorchTake** (`prop_act_torch`, 212, AtCommit): a client's take of the torch a holder holds, asked naming the mounted
+- **TorchTake** (`prop_act_torch`, family 28, AtCommit): a client's take of the torch a holder holds, asked naming the mounted
   torch. A client's copy of a holder never learns the host's torch, so it is found standing at the copy's `hold`; the replay
   re-keys that copy first, since the game's take spawns the hand's torch from its save data, key and all, and that torch's end
   in the hand would otherwise end the host's mounted torch by key ahead of the commit. A holder's own begin play mounts a torch;
   a client's copy is refused its own. A holder spawned in play shows the host's begin-play torch on no client (it is not
   sent), so only a torch a player put in is taken by a client `[?]`.
-- **HostAction** (`prop_act_hostact`, 211, HostRun): a client's action 4 on a bandage bag (opened, a bandage made), a scuba
+- **HostAction** (`prop_act_hostact`, family 27, HostRun): a client's action 4 on a bandage bag (opened, a bandage made), a scuba
   mask with a tank (the tank taken off), a toilet roll (a sheet torn off) or a brick stack (a brick taken). The host runs the
   prop's own action 4 with the asker's body, so what it makes is the host's and reaches every player, and the count moves on
   the host alone (the stock carries it). A brick stack's brick is spawned at its socket for the asker to pick up: the host
@@ -95,7 +95,7 @@ it), the reply's count for the drill, and the six-byte state.
 
 | Kind | Direction | Carries |
 |---|---|---|
-| `PropActRequest` | a client to the host | family 12 or 13, the prop's element id, the op in the first byte of the verb word (1 open, 2 gold, 3 bees, 4 honey); a Ghezra/Multivoid family's byte (201 on), its op and its argument |
+| `PropActRequest` | a client to the host | family 12 or 13, the prop's element id, the op in the first byte of the verb word (1 open, 2 gold, 3 bees, 4 honey); a kit family's byte (23 to 28), its op and its argument |
 | `PropActReply`, `PropActCommit` | the host to the asker, the asker to the host | prop_act's own: granted or a reason (one is `Dead`), and the hive's commit |
 | `PropActState` | the host to all, or to one asker | the prop's element id, its family's kind, its own bytes of state (at most 200: the chest's one byte of flags, the hive's flags and honey), and whether it is a joiner's snapshot |
 

@@ -1,4 +1,4 @@
-// coop/props/prop_act_kitchen.cpp -- the kitchen machines (family 209 of prop_act's registry, state kind 209): a microwave's timer
+// coop/props/prop_act_kitchen.cpp -- the kitchen machines (family 24 of prop_act's registry, state kind 13): a microwave's timer
 // and start, a mini oven's dial and switch, a grill's fire put out and lit, a client's press asked as the state it wants and set by
 // the host; the grill's lid and coals, which come and go through a player's hand, are the Consume family's (prop_act_consume).
 //
@@ -25,6 +25,7 @@
 #include "coop/props/prop_act_request.h"
 #include "coop/props/prop_act_state.h"
 
+#include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/devices/kitchen.h"
@@ -43,6 +44,7 @@ namespace RQ = coop::prop_act_request;
 namespace PF = coop::prop_act_families;
 namespace K  = coop::prop_act_kit;
 namespace KM = ue_wrap::kitchen;
+namespace CC = ue_wrap::component_calls;
 using coop::prop_act_host::Tally;
 
 UE_FACT_FN(kRowWaveAction, "prop_act_kitchen", L"prop_microwave_C", L"actionOptionIndex", Declared);
@@ -231,7 +233,7 @@ bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload& req
     if (kind != kGrill && s.mode != mode) KM::ApplyMode(prop, mode);
     if (on != s.active) {
         if (kind == kMicrowave) KM::ApplyActive(prop, true, 0.f);            // its own Wave, its power and door judged above
-        else if (kind == kGrill && on) K::Run0(prop, L"attemptIgnite");       // its own ignite, with its sound
+        else if (kind == kGrill && on) CC::CallParamlessNamed(prop, L"attemptIgnite");       // its own ignite, with its sound
         else KM::ApplyActive(prop, on, s.remaining);
     }
     g_applying = nullptr;
@@ -273,7 +275,7 @@ const PF::Family kFamily = {
     .ignoresReservation = true,   // a press holds nothing and moves nothing of another's
     .ignoresHold = true,
     .onReply = &K::OnReply,
-    .stateKind = 209,
+    .stateKind = 13,
     .stateClasses = kClasses,
     .read = &Read,
     .write = &Write,

@@ -7,8 +7,8 @@
 
 namespace coop::prop_act_stock {
 
-// The wire kind of the stock's state (a fork-only kind, clear of upstream's own).
-inline constexpr uint8_t kStateKind = 203;
+// The wire kind of the stock's state.
+inline constexpr uint8_t kStateKind = 12;
 
 // A disc box's list of USB stick kinds (each 0..kMaxDiscKind, at most 20): read off `box` into `kinds`, and written from them (its
 // own gen redraws it). False for a prop with no list.

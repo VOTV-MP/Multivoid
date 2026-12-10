@@ -1,4 +1,4 @@
-// coop/props/prop_act_stock.cpp -- the stock (family 203 of prop_act's registry, state kind 203): twelve props that hold a count, a
+// coop/props/prop_act_stock.cpp -- the stock (family 23 of prop_act's registry, state kind 12): twelve props that hold a count, a
 // fill or a list the host keeps, and the two client presses on them the host runs.
 //
 // 0.9.0n. A scuba mask holds a tank (`fuel`, -1 without); a brick stack its `bricks`, a toilet roll its `sheets` (the host action
@@ -24,9 +24,10 @@
 #include "coop/net/session.h"
 #include "coop/props/prop_act_families.h"
 #include "coop/props/prop_act_judge.h"
+#include "coop/props/prop_act_run.h"
 #include "coop/props/prop_act_state.h"
 
-#include "ue_wrap/core/call.h"
+#include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
@@ -46,6 +47,8 @@ namespace EL = coop::element;
 namespace sg = ue_wrap::script_gate;
 namespace PF = coop::prop_act_families;
 namespace K  = coop::prop_act_kit;
+namespace CC = ue_wrap::component_calls;
+namespace RU = coop::prop_act_run;
 using coop::prop_act_host::Tally;
 
 UE_FACT_FN(kRowScubaUse, "prop_act_stock", L"prop_equipment_scuba_C", L"actionOptionIndex", Declared);
@@ -159,7 +162,7 @@ bool WriteDiscs(void* box, const int32_t* kinds, int32_t n) {
     }
     for (int32_t i = 0; i < n; ++i) a->data[i] = kinds[i];
     a->num = n;
-    K::Run0(box, L"gen");
+    CC::CallParamlessNamed(box, L"gen");
     return true;
 }
 
@@ -281,7 +284,7 @@ bool Write(void* prop, const uint8_t* buf, uint8_t len, bool /*join: each is its
     if (const wchar_t* const f = CountField(kv.kind)) {
         if (int32_t* const n = K::IntAt(prop, f); n && *n != kv.value) {
             *n = kv.value;
-            if (kv.kind == kPie || kv.kind == kShrimp) K::Run0(prop, L"upd");
+            if (kv.kind == kPie || kv.kind == kShrimp) CC::CallParamlessNamed(prop, L"upd");
         }
         g_applying = nullptr;
         return true;
@@ -292,7 +295,7 @@ bool Write(void* prop, const uint8_t* buf, uint8_t len, bool /*join: each is its
         const float fuel = (kv.flags & kHasTank) != 0 ? static_cast<float>(kv.value) / 100.f : -1.f;
         if (f && *f != fuel) {
             *f = fuel;
-            K::Run0(prop, L"init");
+            CC::CallParamlessNamed(prop, L"init");
         }
         break;
     }
@@ -300,7 +303,7 @@ bool Write(void* prop, const uint8_t* buf, uint8_t len, bool /*join: each is its
         if (float* const acc = K::FloatAt(prop, L"accumulate")) *acc = static_cast<float>(kv.value) / 1000.f;
         if (int32_t* const lv = K::IntAt(prop, L"level"); lv && *lv != kv.flags) {
             *lv = kv.flags;
-            K::Run0(prop, L"upd");
+            CC::CallParamlessNamed(prop, L"upd");
         }
         break;
     }
@@ -327,7 +330,7 @@ bool Write(void* prop, const uint8_t* buf, uint8_t len, bool /*join: each is its
             K::SetBool(prop, L"open", o1);
             K::SetBool(prop, L"cap", c1);
             if (n) *n = kv.value;
-            K::Run0(prop, L"set");
+            CC::CallParamlessNamed(prop, L"set");
         }
         break;
     }
@@ -336,7 +339,7 @@ bool Write(void* prop, const uint8_t* buf, uint8_t len, bool /*join: each is its
         const bool lit = (kv.flags & kLit) != 0;
         if (K::HasBool(prop, L"lig") && K::GetBool(prop, L"lig") != lit) {
             K::SetBool(prop, L"lig", lit);
-            K::Run0(prop, L"upd");
+            CC::CallParamlessNamed(prop, L"upd");
         }
         if (int32_t* const secs = K::IntAt(prop, L"secs"); secs && lit) *secs = kv.value;
         break;
@@ -345,11 +348,11 @@ bool Write(void* prop, const uint8_t* buf, uint8_t len, bool /*join: each is its
         const bool open = (kv.flags & 1) != 0;
         if (K::HasBool(prop, L"open") && K::GetBool(prop, L"open") != open) {
             K::SetBool(prop, L"open", open);
-            K::Run0(prop, L"openAnim");
+            CC::CallParamlessNamed(prop, L"openAnim");
         }
         if (int32_t* const h = K::IntAt(prop, L"health"); h && *h != kv.value) {
             *h = kv.value;
-            K::Run0(prop, L"updSlices");
+            CC::CallParamlessNamed(prop, L"updSlices");
         }
         break;
     }
@@ -406,11 +409,9 @@ bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload& req
     const uint8_t op = static_cast<uint8_t>(req.verb[0]);
     if (op == kOpLid) {
         // The box's own lid verb, as that player's press: `open` flips and the lid plays.
-        ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(prop), L"actionOptionIndex"));
-        if (!f.valid() || !f.Set<void*>(L"player", K::BodyOf(slot)) || !f.Set<uint8_t>(L"action", kActLid) || !ue_wrap::Call(prop, f))
-            return false;
+        if (!RU::RunAction(prop, kActLid, RU::BodyOf(slot))) return false;
     } else {
-        K::Run0(prop, L"attemptIgnite");   // its own light on the host's copy
+        CC::CallParamlessNamed(prop, L"attemptIgnite");   // its own light on the host's copy
     }
     UE_LOGI("prop_act_stock: HOST slot %u's %s of eid %u ran", static_cast<unsigned>(slot), kOpName[op], EidOf(prop));
     coop::prop_act_state::Changed(prop);

@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 353;
+inline constexpr uint16_t kProtocolVersion = 352;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -2679,10 +2679,12 @@ struct PhotoFlashAskPayload {
 static_assert(sizeof(PhotoFlashAskPayload) == 16, "PhotoFlashAskPayload must be 16 bytes");
 
 // A state family's prop (PropActState): its element id, the family's state kind (1 a treasure chest, 2 a bee box, 3 a switch, 4 a
-// butter churn's crank, 5 its level, 6 a vending machine, 7 a wasp nest, 8 a dodecahedron, 9 a rune, 10 fire, 11 an arir crate's alarm; 201 and up Ghezra/Multivoid's families, six bytes each, coop/props/prop_act_kit) and the family's own bytes of
+// butter churn's crank, 5 its level, 6 a vending machine, 7 a wasp nest, 8 a dodecahedron, 9 a rune, 10 fire, 11 an arir crate's alarm, 12 a stock prop, 13 a kitchen machine; the last two six bytes each, coop/props/prop_act_kit) and the
+// family's own bytes of
 // state, `len` of them (a chest's one byte of flags; a hive's flags byte and its honey; a switch's on byte and its level byte; a
 // churn's crank one byte, its level the milk as a float and a butter byte; a vending machine's balance as an int32, a count byte and
-// that many int16 stocks; a nest's active byte; a dodecahedron's isActive byte; a rune's active byte; a crate's alarm byte).
+// that many int16 stocks; a nest's active byte; a dodecahedron's isActive byte; a rune's active byte; a crate's alarm byte; a stock
+// prop's or a kitchen machine's class byte, flags byte and int32 value).
 // The wire carries the 8 bytes before `bytes` and `len` bytes after them (the ShotReport shape). `join` is 1 for a joiner's
 // snapshot, which plays no transition. `pad` is zero, and a receiver refuses a message that sets it; the family's own `valid`
 // demands its exact length.
@@ -3683,25 +3685,25 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      BucketDip = 8, BucketMix = 9, BucketTrowel = 10, BagTransfer = 11, Chest = 12, Hive = 13,
                                      Switch = 14, ChurnCrank = 15, ChurnPour = 16, Vending = 17, WaspNest = 18, Dodec = 19, Rune = 20, Fire = 21,
                                      Crate = 22,
-                                     // Ghezra/Multivoid's families, from 201, each built on coop/props/prop_act_kit: its op in
-                                     // verb[0] and its argument after it, the rest zero; a state kind of the same number, six
-                                     // bytes (the prop's class in the family, a flags byte, an int32).
+                                     // The families built on coop/props/prop_act_kit carry their op in verb[0] and its argument
+                                     // after it, the rest zero; a state they keep is six bytes (the prop's class in the family,
+                                     // a flags byte, an int32).
                                      // Stock (a pizza's lid, a librarian candle's light, coop/props/prop_act_stock) takes no
-                                     // argument.
-                                     Stock = 203,
+                                     // argument; its state kind is 12.
+                                     Stock = 23,
                                      // Kitchen (a microwave's, a mini oven's or a grill's control, asked as the state it wants,
-                                     // coop/props/prop_act_kitchen).
-                                     Kitchen = 209,
+                                     // coop/props/prop_act_kitchen); its state kind is 13.
+                                     Kitchen = 24,
                                      // Consume (a client's own use that spends a count, replayed on its copy and committed,
-                                     // coop/props/prop_act_consume) takes no argument.
-                                     Consume = 205,
+                                     // coop/props/prop_act_consume) takes no argument and keeps no state kind.
+                                     Consume = 25,
                                      // UsedOn (a held item used on a world prop that turns it into another,
                                      // coop/props/prop_act_usedon) carries its kind in verb[0], 1..8; TorchTake (a client's take
                                      // of a holder's torch, coop/props/prop_act_torch) nothing. Neither keeps a state kind.
-                                     UsedOn = 210, TorchTake = 212,
+                                     UsedOn = 26, TorchTake = 28,
                                      // HostAction (a client's action 4 on a bandage bag, scuba mask, toilet roll or brick stack,
                                      // coop/props/prop_act_hostact) carries its kind in verb[0], 1..4, and no state kind.
-                                     HostAction = 211 };
+                                     HostAction = 27 };
 enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5, Dead = 6 };
 inline constexpr uint8_t kPropActReasons = 7;   // Granted..Dead: the per-reason counter width
 

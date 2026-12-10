@@ -79,7 +79,11 @@ inline constexpr uint32_t kEnded = 0x800;      // either peer: the arm (its batc
 inline constexpr uint32_t kArmReady = 0xA00;   // client to host (a batch): it moved on to the arm of the low byte
 inline constexpr uint32_t kArmStart = 0xB00;   // host to all (a batch): the arm of the low byte starts; words before it are stale
 inline constexpr uint32_t kInit = 0x900;       // host to all: the data words that follow are each step's state before its press
-inline constexpr uint32_t kControlMax = 0x1000;
+inline constexpr uint32_t kControlMax = 0x1000;   // a control word's kind is below this (bits 8..11)
+// A batch's ready word: kArmReady, the arm in the low byte (kMaxArms at most), the client's slot (three bits) from kReadySlotShift.
+inline constexpr uint32_t kReadySlotShift = 12;
+inline constexpr size_t kMaxArms = 0xFF;
+static_assert(kMaxArms <= 0xFF, "a batch index rides the low byte of the ready word");
 inline constexpr uint32_t kData = 0x80000000u;
 
 inline constexpr float kWalkReachCm = 150.f;
@@ -93,7 +97,7 @@ constexpr uint32_t Data(uint32_t step, uint8_t flags, int32_t value) {
 }
 constexpr bool IsData(uint32_t w) { return (w & kData) != 0; }
 constexpr uint32_t StepOf(uint32_t w) { return IsData(w) ? (w >> 24) & 0x7Fu : w & 0xFFu; }
-constexpr uint32_t ControlOf(uint32_t w) { return w & 0xFF00u; }
+constexpr uint32_t ControlOf(uint32_t w) { return w & 0xF00u; }
 constexpr uint8_t FlagsOf(uint32_t w) { return static_cast<uint8_t>((w >> 16) & 0xFFu); }
 constexpr int32_t ValueOf(uint32_t w) { return static_cast<int32_t>(w & 0xFFFFu); }
 

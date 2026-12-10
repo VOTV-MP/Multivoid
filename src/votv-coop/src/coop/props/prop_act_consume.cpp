@@ -1,4 +1,4 @@
-// coop/props/prop_act_consume.cpp -- the Consume family (205 of prop_act's registry): a client's own use of a shared prop that
+// coop/props/prop_act_consume.cpp -- the Consume family (family 25 of prop_act's registry): a client's own use of a shared prop that
 // feeds or hands something to that player and spends a count the host keeps. Two-phase: reserved, granted, replayed on the
 // asker's copy, committed, and written at the commit (Apply::AtCommit).
 //
@@ -34,6 +34,7 @@
 #include "coop/props/prop_act_stock.h"
 
 #include "ue_wrap/actors/prop_use.h"
+#include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
@@ -60,6 +61,7 @@ namespace RQ = coop::prop_act_request;
 namespace PF = coop::prop_act_families;
 namespace PS = coop::prop_act_stock;
 namespace K  = coop::prop_act_kit;
+namespace CC = ue_wrap::component_calls;
 using coop::prop_act_host::Tally;
 
 UE_FACT_FN(kRowVaccine, "prop_act_consume", L"prop_vaccine_C", L"actionOptionIndex", Declared);
@@ -209,7 +211,7 @@ bool RunVerb(void* target, void* local, const PF::Verb& verb) {
         // The coal's own left use adds it and destroys the held coal: the add replayed, the coal let go as the game's use does.
         E::MainPlayerGrabState g{};
         if (!E::ReadMainPlayerGrabState(local, g) || !g.holdingActor) return false;
-        K::Run0(target, L"addCoal");
+        CC::CallParamlessNamed(target, L"addCoal");
         if (Count(target, L"coals") > g_before.count) E::DestroyActor(g.holdingActor);
         return true;
     }
@@ -316,7 +318,7 @@ void Spend(void* o, const wchar_t* field, const wchar_t* upd, bool endsAtNone) {
     int32_t* const n = K::IntAt(o, field);
     if (!n) return;
     *n = *n > 0 ? *n - 1 : 0;
-    if (upd) K::Run0(o, upd);
+    if (upd) CC::CallParamlessNamed(o, upd);
     if (endsAtNone && *n <= 0) E::DestroyActor(o);
 }
 
@@ -327,7 +329,7 @@ std::optional<Tally> Apply(uint8_t slot, void* target) {
     switch (j.op) {
     case kOpVaccine:
         K::SetBool(target, L"used", true);
-        K::Run0(target, L"Init");   // its own look, empty
+        CC::CallParamlessNamed(target, L"Init");   // its own look, empty
         break;
     case kOpPizza:  Spend(target, L"health", L"updSlices", false); break;
     case kOpPie:    Spend(target, L"piecesLeft", L"upd", true); break;
@@ -337,7 +339,7 @@ std::optional<Tally> Apply(uint8_t slot, void* target) {
             // Opened, its cap the host's own roll (the asker's copy takes it with the state).
             K::SetBool(target, L"open", true);
             K::SetBool(target, L"cap", (std::rand() % 2) == 0);
-            K::Run0(target, L"set");
+            CC::CallParamlessNamed(target, L"set");
         } else {
             Spend(target, L"uses", L"set", false);
         }

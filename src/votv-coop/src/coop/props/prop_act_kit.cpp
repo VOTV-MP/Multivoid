@@ -6,12 +6,11 @@
 
 #include "coop/element/registry.h"
 #include "coop/net/session.h"
-#include "coop/player/players_registry.h"
-#include "coop/player/remote_player.h"
 #include "coop/props/prop_act_request.h"
 
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/fname_utils.h"
+#include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/engine/engine.h"
@@ -41,11 +40,12 @@ bool CallBool(void* c, const wchar_t* fn) {
     return f.valid() && ue_wrap::Call(c, f) && f.Get<bool>(L"ReturnValue");
 }
 
-// A sound asset by name (a cue, else a wave), found once and kept: a sound is played at a verb, never on a timed path.
+// A sound asset by name (a cue, else a wave), found once and kept, a miss too (null in the cache): a sound is played at a verb,
+// never on a timed path, and a name the game has none of is not searched for again. A hit whose object died is searched anew.
 void* SoundAsset(const wchar_t* name) {
     static std::unordered_map<std::wstring, void*> cache;
     const auto it = cache.find(name);
-    if (it != cache.end() && it->second && R::IsLive(it->second)) return it->second;
+    if (it != cache.end() && (!it->second || R::IsLive(it->second))) return it->second;
     void* found = nullptr;
     for (const wchar_t* cls : {L"SoundCue", L"SoundWave"}) {
         for (void* o : R::FindObjectsByClass(cls))
@@ -55,6 +55,7 @@ void* SoundAsset(const wchar_t* name) {
             }
         if (found) break;
     }
+    if (!found && it == cache.end()) UE_LOGW("prop_act_kit: sound '%ls' not found -- the verb plays none", name);
     cache[name] = found;
     return found;
 }
@@ -119,29 +120,15 @@ bool PropNameIs(void* o, const wchar_t* want) {
     return off >= 0 && R::ToString(*reinterpret_cast<const R::FName*>(static_cast<const char*>(o) + off)) == want;
 }
 
-void Run0(void* o, const wchar_t* fn) {
-    ue_wrap::ParamFrame f(o && R::IsLive(o) ? R::FindDispatchFunctionCached(R::ClassOf(o), fn) : nullptr);
-    if (f.valid()) ue_wrap::Call(o, f);
-}
-
 void* Comp(void* o, const wchar_t* name) {
     void* const* const c = FieldAt<void*>(o, name);
     return c && *c && R::IsLive(*c) ? *c : nullptr;
 }
-bool CompActive(void* o, const wchar_t* name) { return CallBool(Comp(o, name), L"IsActive"); }
 bool CompVisible(void* o, const wchar_t* name) { return CallBool(Comp(o, name), L"IsVisible"); }
 void SetVisible(void* o, const wchar_t* name, bool v) {
     void* const c = Comp(o, name);
     ue_wrap::ParamFrame f(c ? R::FindDispatchFunctionCached(R::ClassOf(c), L"SetVisibility") : nullptr);
     if (f.valid() && f.Set<bool>(L"bNewVisibility", v) && f.Set<bool>(L"bPropagateToChildren", true)) ue_wrap::Call(c, f);
-}
-
-void Sound(void* o, const wchar_t* name, bool on) {
-    void* const c = Comp(o, name);
-    ue_wrap::ParamFrame f(c ? R::FindDispatchFunctionCached(R::ClassOf(c), on ? L"Activate" : L"Deactivate") : nullptr);
-    if (!f.valid()) return;
-    if (on) f.Set<bool>(L"bReset", true);
-    ue_wrap::Call(c, f);
 }
 
 void PlayAt(void* o, const wchar_t* sound) {
@@ -174,11 +161,6 @@ void* SpawnRow(const wchar_t* row, const ue_wrap::FVector& at) {
         !f.Set<int32_t>(L"Amount", 1) || !ue_wrap::Call(gamemode, f))
         return nullptr;
     return f.Get<void*>(L"actor ");
-}
-
-void* BodyOf(uint8_t slot) {
-    coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(slot);
-    return rp && rp->valid() ? rp->GetActor() : nullptr;
 }
 
 N::Session* Linked() { return RQ::internal::LinkedSession(); }

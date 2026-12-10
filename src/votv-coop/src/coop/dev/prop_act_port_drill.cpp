@@ -81,7 +81,7 @@ const std::vector<Resolved>& Arms() {
         std::vector<Resolved> out;
         const std::string v = coop::config::ResolveString(::coop::config_registry::rows::prop_act_port_drill);
         size_t at = 0;
-        while (at <= v.size() && out.size() < 31) {   // a batch index rides five bits of the ready word
+        while (at <= v.size() && out.size() < kMaxArms) {   // a batch index rides the low byte of the ready word
             const size_t comma = v.find(',', at);
             const std::string name = v.substr(at, comma == std::string::npos ? std::string::npos : comma - at);
             if (name == "join") {
@@ -175,9 +175,9 @@ void NextArm() {
         HostArmReset();
     } else {
         PeerArmReset();
-        // The ready word names the arm (low five bits) and the client's slot (the three above them).
+        // The ready word names the arm (the low byte) and the client's slot (three bits from kReadySlotShift).
         const uint32_t slot = coop::players::Registry::Get().LocalPeerId() == kWitnessSlot ? kWitnessSlot : kAskerSlot;
-        if (g_session) DM::Send(*g_session, DM::Tag::kPropActPort, kArmReady | static_cast<uint32_t>(g_armIdx) | (slot << 5));
+        if (g_session) DM::Send(*g_session, DM::Tag::kPropActPort, kArmReady | static_cast<uint32_t>(g_armIdx) | (slot << kReadySlotShift));
     }
     Fact("the batch moves on to arm %zu of %zu", g_armIdx + 1, Arms().size());
 }
@@ -211,8 +211,8 @@ bool NextWord(uint32_t& word) {
             continue;
         }
         if (c == kArmReady && host) {
-            const uint32_t slot = (word >> 5) & 0x7u;
-            if (g_syncing && (word & 0x1Fu) == g_armIdx && slot < 3) g_readyFrom[slot] = true;
+            const uint32_t slot = (word >> kReadySlotShift) & 0x7u;
+            if (g_syncing && arm == g_armIdx && slot < 3) g_readyFrom[slot] = true;
             continue;
         }
         if (c == kArmStart && !host) {
