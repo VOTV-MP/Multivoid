@@ -12,6 +12,7 @@
 #include "coop/element/registry.h"
 #include "coop/player/hand_item.h"  // CollectHandAxisActors: the local hand and the remote mirrors
 #include "coop/props/prop_snapshot.h"      // DeliverLateRegisteredProps (per drained chunk)
+#include "coop/props/trash_roll.h"         // NoteBorn: a clump the census expresses rolls
 #include "coop/shots/shot_rows.h"          // HasShowCopy: a rocket or a bolt is no world prop
 #include "ue_wrap/engine/engine.h"  // IsChildActor
 #include "ue_wrap/engine/world_identity.h"  // the queue's world generation and the per-item world term
@@ -136,12 +137,13 @@ SeedCounts SeedWalk_(std::vector<void*>* outNewActors) {
             // A keyless trash actor's cross-peer identity is its ElementId, so the HOST mints an
             // Element here, which puts its world piles into the connect snapshot (the keyless skip
             // in the drain routes them down the eid-only receiver lane); a client mints none and
-            // binds the host's id to its own native (MarkPropElement). A garbage clump is the same entity
-            // in its other resting form -- one the save loaded, one thrown and at rest on a box,
-            // one a creature made of no pile -- and had no identity at all until it was counted
-            // here: each peer carried its own copy. (A clump in a hand already owns its pile's
-            // eid, and the enrolment is idempotent.) Every other keyless actor (a pre-Init prop) is
-            // not expressible and stays untracked, symmetric with the sweep's universe test.
+            // binds the host's id to its own native (MarkPropElement). A garbage clump is the same
+            // entity in its other resting form -- one the save loaded, one thrown and at rest on a
+            // box -- and is counted here as a pile is: each peer would carry its own copy. A clump a
+            // creature or an event births of no pile has its id at its birth (coop/props/clump_birth);
+            // this is the backstop for one that family refused. (A clump in a hand already owns its
+            // pile's eid, and the enrolment is idempotent.) Every other keyless actor (a pre-Init
+            // prop) is not expressible and stays untracked, symmetric with the sweep's universe test.
             if (ue_wrap::prop::IsTrashActor(obj)) {
                 MarkPropElement(obj, L"", cls, EnrollSource::kPassiveCensus);
                 if (GetPropElementIdForActor(obj) != coop::element::kInvalidId) ++c.keylessPiles;  // a client mints none
@@ -486,6 +488,11 @@ void DrainReseedQueue() {
             // routing owner.
             void* one[1] = {it.obj};
             coop::prop_snapshot::DeliverLateRegisteredProps(std::vector<void*>(one, one + 1));
+            // A clump caught here is one the birth family did not take (its queue refused it, it was born before
+            // the session, or the save loaded it): it rolls from here, and at rest its row closes in 0.75 s. Host only,
+            // since a client's express sends nothing.
+            if (coop::prop_snapshot::ExpressWouldBroadcast() && ue_wrap::prop::IsGarbageClump(it.obj))
+                coop::trash_roll::NoteBorn(it.obj);
             ++adoptedThisTick;
         }
     }
