@@ -432,6 +432,7 @@ sg::Verdict PreHostOnly(const sg::Call& c) { return ClientOwn(c) && !GateOff() ?
 // CLIENT: an obelisk's waking is the host's (its own copy wakes at the overlap of every player's body and tells the hum), so a
 // shared copy's own walk-sphere overlap is cancelled; the red lets it run, and its POST counts the runs (the drill reads them).
 uint32_t g_localWakes = 0;
+uint32_t g_localPulls = 0;
 sg::Verdict PreWalk(const sg::Call& c) { return ClientOwn(c) && !CancelOff() ? sg::Verdict::Cancel : sg::Verdict::Run; }
 void PostWalk(const sg::Call& c) {
     if (ClientOwn(c)) ++g_localWakes;
@@ -443,6 +444,12 @@ void Tell(void* prop) {
     if (K::IsHost() && prop && !TellOff()) coop::prop_act_state::Changed(prop);
 }
 void PostTell(const sg::Call& c) { Tell(c.object); }
+
+// A pull's body ran: on the host its state is told; on a client's shared copy it ran by itself (the red lets it), and is counted.
+void PostHook(const sg::Call& c) {
+    if (K::IsHost()) return Tell(c.object);
+    if (ClientOwn(c)) ++g_localPulls;
+}
 
 // HOST: the water toy's flight is told at its transitions. Its start is `activate` (the zero-g component added, the tick enabled); its
 // end is the tick's own branch where the component is gone (it deactivates the audio and disables the tick), so each tick's POST tells
@@ -570,7 +577,7 @@ void OnDisconnect() {
 
 const PF::WatchDef kWatches[] = {
     {kRowObeliskWalk, kTagBase + 7, &PreWalk, "obelisk waking", kGateDead, &PostWalk},
-    {kRowObeliskHook, kTagBase + 8, &PreObeliskHook, "obelisk pull", kDead, &PostTell},
+    {kRowObeliskHook, kTagBase + 8, &PreObeliskHook, "obelisk pull", kDead, &PostHook},
     {kRowSkyUse, kTagBase + 9, &PreUse, "sky piece capture", kDead, &PostTell},
     {kRowToyUse, kTagBase + 10, &PreUse, "water toy start", kDead, nullptr},
     {kRowToyStart, kTagBase + 11, nullptr, "water toy flight", kTellDead, &PostToyStart},
@@ -625,6 +632,11 @@ void Tick() {
 
 namespace dev {
 uint32_t LocalWakeRuns() { return g_localWakes; }
+uint32_t LocalPullRuns() { return g_localPulls; }
+bool HostCableTension(uint8_t slot, uint32_t eid, float& tension) {
+    void* const hook = coop::hook_sync::BitingMirrorFrom(slot, eid);
+    return hook && CableTension(hook, tension);
+}
 }  // namespace dev
 
 }  // namespace coop::prop_act_curio

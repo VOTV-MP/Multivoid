@@ -37,6 +37,8 @@ using coop::net::PropActReason;
 namespace {
 
 constexpr uint32_t kBound = 0x7F;   // the witness's word that its copies are bound (the tell arm), as a step
+float g_hostTension = -1.f;   // ASKER: the tension the host last told (kTensionFlag)
+bool g_driveStarted = false;   // ASKER: the step's drive has been called this arm
 
 uint32_t g_eids[kMaxSteps] = {};
 uint8_t g_flags0[kMaxSteps] = {};
@@ -128,7 +130,7 @@ void AskerStep(coop::net::Session& s) {
     }
     case 1:
         if (WalkState() == 2) return Finish(RV::Outcome::Invalid, "the walk to step %zu (%s) did not arrive", g_step, st.what);
-        if (WalkState() == 1 && st.outcome) {   // the walk is the press: the host judges what it leaves, and the asker asks nothing more
+        if (WalkState() == 1 && st.outcome && !st.drive) {   // the walk is the press: the host judges what it leaves, and the asker asks nothing more
             Fact("step %zu (%s): the walk is the press, it has arrived", g_step, st.what);
             ++g_step;
             return Go(0);
@@ -147,6 +149,16 @@ void AskerStep(coop::net::Session& s) {
                 return void(Late("the hand never showed its item"));
         }
         if (st.ready && !st.ready(copy)) return void(Late("a step's copy never showed what its press stands on"));
+        if (st.drive) {   // the step's own press, over many ticks; the host's outcome word ends the arm
+            const bool done = st.drive(copy, g_eids[g_step], !g_driveStarted);
+            g_driveStarted = true;
+            if (done && !Ended()) {
+                g_driveStarted = false;
+                ++g_step;
+                return Go(0);
+            }
+            return;
+        }
         g_seenBefore = KD::Read();
         g_refusedBefore = RefusedTotal();
         if (kind == Kind::Gate) {
@@ -319,6 +331,10 @@ void OnWord(coop::net::Session& s, Who who, uint32_t w) {
         }
         return;
     }
+    if (IsData(w) && FlagsOf(w) == kTensionFlag) {   // what the host derives for the step's hook: the asker's lines carry it
+        if (who == Who::Asker) g_hostTension = static_cast<float>(ValueOf(w));
+        return;
+    }
     if (IsData(w) && FlagsOf(w) == kOutcomeFlag) {
         // The host's copy holds the step's outcome, its state told ahead of this word: this client's copy must hold it now, and its
         // own run of the game's body must never have happened.
@@ -355,6 +371,8 @@ void OnWord(coop::net::Session& s, Who who, uint32_t w) {
 }
 
 }  // namespace
+
+float HostTensionSeen() { return g_hostTension; }
 
 void PeerTick(coop::net::Session& s, Who who) {
     if (!g_clocked) {   // a bound counts from the session's start, never from zero
@@ -418,6 +436,8 @@ void PeerArmReset() {
 
 void PeerReset() {
     g_clocked = false;
+    g_hostTension = -1.f;
+    g_driveStarted = false;
     if (g_walk) coop::director::CancelBackgroundWalk(*g_walk);
     g_walk.reset();
     g_eidCount = g_initCount = g_expected = 0;

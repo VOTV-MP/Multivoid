@@ -44,6 +44,7 @@ uint32_t g_refusedTaken = 0;   // the refusals the arm's steps expected and the 
 int32_t g_leftBase[kMaxSteps] = {};   // each leftCount step's count before the press
 bool g_leftWait[kMaxSteps] = {};      // a leftCount step ran and its count has not risen yet
 uint64_t g_leftAt[kMaxSteps] = {};    // when it ran
+bool g_watchFresh[kMaxSteps] = {true, true, true, true, true, true};   // a hostWatch step's observer has not run yet this arm
 
 // A family's refusals of a fit or an apply, summed: a commit counts as taken before its family's apply runs, so a step whose apply
 // made nothing is told by these rising.
@@ -160,6 +161,7 @@ void Seed() {
 }
 
 void Setup(coop::net::Session& s) {
+    for (bool& f : g_watchFresh) f = true;
     Seed();
     if (Ended()) return;
     PAH::dev::SetOnHostRun(&OnRan);
@@ -273,6 +275,14 @@ void RunPolls() {
             return Finish(RV::Outcome::Invalid, "step %zu (%s) ran on the host and its leftover never counted", i, steps[i].what);
         }
     }
+    // A step's observer (a log, a word of what the host reads), called every tick of the run with the step's prop.
+    for (size_t i = 0; i < n; ++i) {
+        void* const prop = steps[i].hostWatch ? g_props[i].Get() : nullptr;
+        if (!prop) continue;
+        steps[i].hostWatch(*g_s, prop, static_cast<uint32_t>(i), g_watchFresh[i]);
+        g_watchFresh[i] = false;
+        if (Ended()) return;
+    }
     // An outcome step: its prop's own outcome, whoever's ask or overlap caused it. The witness is sent the word once it holds, after the
     // state the host's change told, and says whether its copy shows it; the walk's own bound (plus the wake's) says INVALID.
     for (size_t i = 0; i < n; ++i) {
@@ -372,6 +382,7 @@ void HostArmReset() {
         g_leftBase[i] = 0;
         g_leftWait[i] = false;
         g_ran[i] = g_took[i] = g_answered[i] = false;
+        g_watchFresh[i] = true;
     }
     g_commitBase = g_committed = g_wrongBase = g_refusedBase = g_refusedTaken = 0;
     g_witnessReady = g_judgeSent = g_pressed = false;
