@@ -187,7 +187,7 @@ CFG_ENUM(building_state_drill, "building_state_drill", "dev", "off",
     "nail, n6 FAILs. nail_pin_break: a nail pinned to the world is unconstrained too, n8 FAILs. nail_hold_off: the link "
     "does not wait for its ends, the boot selftest FAILs (no rig arm). nail_replay_state_off: the join replay sends no "
     "state, n9 FAILs. Lines tagged building-state; the host ends on rig: VERDICT building-state PASS.")
-CFG_ENUM(content_drill, "content_drill", "dev", "off", "off|measure|firstdraw|formats|custompic|board|claim|cross|claimjoin|handoff|cap|share|hostile_wb", "VOTVCOOP_CONTENT_DRILL",
+CFG_ENUM(content_drill, "content_drill", "dev", "off", "off|measure|firstdraw|formats|board|claim|cross|claimjoin|handoff|cap|share|hostile_wb", "VOTVCOOP_CONTENT_DRILL",
     "Drill with the measure modes and the whiteboard's proof legs. The legs (every peer, the same value; the HOST says the "
     "verdict as rig: VERDICT content PASS|FAIL|INVALID, a bound says only INVALID): board (two clients: one draws, its "
     "capture and the host's and the other client's picture agree, and the observer's bytes are the host's re-encode), claim (a "
@@ -212,16 +212,7 @@ CFG_ENUM(content_drill, "content_drill", "dev", "off", "off|measure|firstdraw|fo
     "formats (the HOST alone): the measure drill's fresh-board arms and one game stroke, then MEASURE fmt.* lines: the board's "
     "render target as a PNG at quality 1 and 100 (sizes, byte-equality, chunk list, header), as a JPEG at quality 90 (size, "
     "segment list), the bay window's getCode bytes by their JPEG segments (fmt.jpeg.window = none found when no window is "
-    "loaded), and initDraw(false) run twice on the stroked board (fmt.double_end). Ends on rig: VERDICT measure DONE, or INVALID. "
-    "custompic (the HOST alone): up to four photo-sized textures (the gamemode's first poster, then cooked photographs of 1024 "
-    "px or more on the long side) each drawn into render targets of 512 to 2048 px on the long side and encoded by the "
-    "whiteboard's capture (MEASURE cp.src<i>.S<n>.bytes, .ms_draw, .ms_encode, .crc, .crc2, .walk, .fits2mib, and "
-    "cp.src<i>.fitS, .stream; for a stable source at 1024 and 2048 px also the raw pixel read, a miniz PNG encode on a worker "
-    "thread and its LowEntry decode: .ms_readback, .ms_miniz, .miniz_bytes, .miniz_walk, .miniz_vs_lowentry, .ms_decode), "
-    "then the first source's 1024 px bytes decoded, appended to the gamemode's posters as mv_measure0 and "
-    "painted on a spawned poster, the poster's tex read back (cp.apply.tex), importAssets called and the entry's fate read "
-    "(cp.refresh.kept, cp.refresh.restored), then on that poster a script_gate watch on poster_C::setPoster is read as a cancel, a name swap and a repaint from its POST (cp.gate.*), and cp.rawtex names any UFUNCTION that makes a texture from raw pixels, or none. A step that cannot run says cp.<step> = skipped (<why>). Ends on MEASURE "
-    "cp.done = yes and rig: VERDICT custompic DONE.")
+    "loaded), and initDraw(false) run twice on the stroked board (fmt.double_end). Ends on rig: VERDICT measure DONE, or INVALID.")
 CFG_FLAG(content_prewarm, "content_prewarm", "dev", false, "VOTVCOOP_CONTENT_PREWARM",
     "Drill arm (content_drill=firstdraw, the client): before the first draws, one segment is drawn with each pen material onto "
     "a 16x16 render target made by CreateRenderTarget2D and never shown, to see whether a material's first draw on a board then "

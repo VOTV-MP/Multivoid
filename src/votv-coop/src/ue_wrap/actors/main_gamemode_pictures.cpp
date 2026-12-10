@@ -53,15 +53,6 @@ FIO::TArrayView* ViewAt(void* gm, int32_t off) {
 
 }  // namespace
 
-bool CountsOf(List list, Counts& out) {
-    out = Counts{};
-    Arrays a;
-    if (!Resolve(list, a)) return false;
-    out.textures = ViewAt(a.gm, a.textures)->num;
-    out.names = ViewAt(a.gm, a.names)->num;
-    return true;
-}
-
 int32_t FindName(List list, R::FName name) {
     Arrays a;
     if (!Resolve(list, a)) return -1;

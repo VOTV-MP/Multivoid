@@ -25,14 +25,6 @@ inline constexpr size_t kListCount = 7;
 // the names (`filenames_posters`, `filenames_rugs`, `filenames_flags`, `filenames_picsH`, `filenames_picsS`, `filenames_picsV`,
 // `filenames_picsT`).
 
-// The element counts of a list's two arrays, for a gamemode that is live. A list the game built holds as many names as
-// textures. False when the gamemode or either array does not resolve.
-struct Counts {
-    int32_t textures = 0;
-    int32_t names = 0;
-};
-bool CountsOf(List list, Counts& out);
-
 // The index of `name` in the list's name array (the index of its texture too), or -1 when it is absent or the list does not
 // resolve. Compares the FName's two ints, byte for byte.
 int32_t FindName(List list, reflection::FName name);

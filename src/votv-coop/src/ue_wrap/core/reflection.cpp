@@ -544,20 +544,6 @@ void* FindFunction(void* owningClass, const wchar_t* funcName) {
     return nullptr;
 }
 
-std::vector<void*> FunctionsOf(void* owningClass) {
-    std::vector<void*> out;
-    if (!owningClass) return out;
-    uint64_t fnHash = 0;
-    void* fnCls = BeginClassWalk(L"Function", fnHash);
-    constexpr int32_t kMaxChildren = 65536;
-    void* f = *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(owningClass) + O::UStruct_Children);
-    for (int32_t hops = 0; f && hops < kMaxChildren; ++hops) {
-        if (ObjClassMatches(f, L"Function", fnHash, fnCls)) out.push_back(f);
-        f = *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(f) + O::UField_Next);
-    }
-    return out;
-}
-
 void* FindObjectByClass(const wchar_t* className) {
     if (!className) return nullptr;
     uint64_t hash = 0;
