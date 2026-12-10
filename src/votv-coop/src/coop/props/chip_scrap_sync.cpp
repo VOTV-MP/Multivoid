@@ -31,6 +31,7 @@
 #include "coop/requester_feedback/requester_feedback.h"
 
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
@@ -43,6 +44,7 @@
 #include <cmath>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace coop::chip_scrap_sync {
 namespace {
@@ -122,12 +124,39 @@ bool IsClient() {
     return s && s->role() == N::Role::Client;
 }
 
-// A chip pile or one of its subclasses (erie, leaves, wetConcrete): none has a turnIntoScrap of its own, so the scoop the
-// hook catches on the base class runs on theirs.
+// [dev red] chipscrap_drill=kind_exact: the lane takes the base class alone, as before its subclasses. kind_all: it takes
+// every subclass, as the adopted walk did. Read once.
+enum class KindRed : uint8_t { None, Exact, All };
+KindRed KindRedOf() {
+    static const KindRed k = [] {
+        const std::string v = coop::config::ResolveEnum(coop::config_registry::rows::chipscrap_drill);
+        return v == "kind_exact" ? KindRed::Exact : v == "kind_all" ? KindRed::All : KindRed::None;
+    }();
+    return k;
+}
+
+// Whether `cls` is the chip pile class, or a subclass that adds no behaviour of its own. A subclass that declares the
+// engine's BeginPlay or Tick runs a graph the base does not: actorChipPile_erie_C waits 5 s, plays a restore timeline, then
+// destroys itself and spawns a dingus; actorChipPile_wetConcrete_C counts dryTimer to 120 s, then destroys itself and spawns
+// a stone. Such a pile is its own thing and a place-only scoop ask must not take it. actorChipPile_leaves_C declares
+// nothing but its fields (chipType, pile, clump), so it is the base's pile. None of the three declares turnIntoScrap.
+bool IsPileClass(void* cls, void* base) {
+    if (!cls || !base) return false;
+    if (cls == base) return true;
+    const KindRed red = KindRedOf();
+    if (red == KindRed::Exact || !R::IsDescendantOfAny(cls, &base, 1, 8)) return false;
+    if (red == KindRed::All) return true;
+    for (const wchar_t* event : {L"ReceiveBeginPlay", L"ReceiveTick"}) {
+        void* declarer = nullptr;
+        R::FindDispatchFunction(cls, event, &declarer);
+        if (declarer && !R::IsDescendantOfAny(base, &declarer, 1, 8)) return false;   // declared below the base: its own graph
+    }
+    return true;
+}
+
 bool IsPile(void* obj) {
     if (!obj || !R::IsLive(obj)) return false;
-    void* const base = OI::ClassByName(kPileClass);
-    return base && R::IsDescendantOfAny(R::ClassOf(obj), &base, 1, 8);
+    return IsPileClass(R::ClassOf(obj), OI::ClassByName(kPileClass));
 }
 
 float Dist2(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
@@ -192,21 +221,27 @@ void ConsiderPile(void* ctx, void* obj, int32_t) {
 // HOST: the pile the ask names. An ask that names an element gets that element's live pile or none: a pile the host has
 // already scooped, or that became a clump, is gone, and a neighbour is never put in its place (MTA's element that does
 // not resolve is a failed attempt, CGame.cpp:3038-3045). Only an ask with no element (a pile the client holds that has
-// none) is found by place: the nearest pile within kPlaceCm, over every live pile (one walk of the class's instances per
-// such ask, which the budget holds to a few a second, never per tick).
+// none) is found by place: the nearest pile within kPlaceCm, over every live pile of the pile classes (IsPileClass; one
+// walk of those classes per such ask, which the budget holds to a few a second, never per tick).
 void* Resolve(const N::ChipScrapAskPayload& p) {
     if (p.elementId != EL::kInvalidId) {
         void* const a = EL::LiveActorOfType(static_cast<EL::ElementId>(p.elementId), EL::ElementType::Prop);
         // The drill's red: a named pile that is gone is looked for by place, as an ask with no element is.
         if (IsPile(a) || JudgeOffOf() != JudgeOff::Gone) return IsPile(a) ? a : nullptr;
     }
-    void* const cls = OI::ClassByName(kPileClass);
-    if (!cls) return nullptr;
+    void* const base = OI::ClassByName(kPileClass);
+    if (!base) return nullptr;
     OI::DrainAll();
+    // The pile classes first (the instance walk does not run from inside the class walk), each judged once.
+    struct Classes { void* base; std::vector<void*> list; } classes{base, {}};
+    OI::ForEachClass([](void* c, void* cls, void*) {
+        auto& k = *static_cast<Classes*>(c);
+        if (IsPileClass(cls, k.base)) k.list.push_back(cls);
+    }, &classes);
     Nearest n;
     n.at = ue_wrap::FVector{p.x, p.y, p.z};
     n.bestD = kPlaceCm * kPlaceCm;
-    OI::ForEachInstanceOfKind(cls, &ConsiderPile, &n);
+    for (void* cls : classes.list) OI::ForEachInstance(cls, &ConsiderPile, &n);
     return n.best;
 }
 
@@ -316,6 +351,16 @@ const char* WhyName(Why w) {
 }
 
 void Install(N::Session* session) { g_session.store(session, std::memory_order_release); }
+
+void* DebugResolvePlace(float x, float y, float z) {
+    UE_ASSERT_GAME_THREAD("chip_scrap_sync::DebugResolvePlace");
+    N::ChipScrapAskPayload p{};
+    p.elementId = EL::kInvalidId;
+    p.x = x;
+    p.y = y;
+    p.z = z;
+    return Resolve(p);
+}
 
 void Tick() {
     N::Session* const s = g_session.load(std::memory_order_acquire);

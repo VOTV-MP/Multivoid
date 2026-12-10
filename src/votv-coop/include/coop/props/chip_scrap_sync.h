@@ -31,6 +31,10 @@ void OnAsk(uint8_t senderSlot, const coop::net::ChipScrapAskPayload& p);
 
 void OnDisconnect();
 
+// Test hook of coop/dev/chipscrap_kind_drill: the pile the host would give an ask with no element at this place (the
+// nearest within reach, over the pile classes), or null. Game thread.
+void* DebugResolvePlace(float x, float y, float z);
+
 // Why the host refused an ask: each reason is counted under its own name.
 enum class Why : uint8_t {
     BadPlace, QueueFull, NotWorldReady, Dead, SeamsRefused, NoPile, OutOfReach, NoTarget, NoTool, DevRefuse, NotRun, kCount
