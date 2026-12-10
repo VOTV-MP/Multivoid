@@ -60,6 +60,13 @@ struct Step {
     // ASKER: whether the step's copy shows what the press stands on, read each tick before the press (null: always). The press
     // waits for it, and the step's bound says INVALID when it never does.
     bool (*ready)(void* copy) = nullptr;
+    // The host must refuse this step's ask by its family's judge (a proof the game's own body would refuse): a grant or a run is a
+    // FAIL, and the host's prop must still satisfy `holds` after the refusal.
+    bool refused = false;
+    // What the step leaves true of its prop, read on the host's copy after the step ran (or was refused) and on the witness's copy
+    // when it took the state (null: nothing beyond the state's own bytes). A state's value word keeps 16 bits, so a state's exact
+    // meaning is read here.
+    bool (*holds)(void* prop) = nullptr;
 };
 
 // An arm: its name in the drill's row (its verdict is rig: VERDICT actport-<name>), its kind and its steps, in the order the asker

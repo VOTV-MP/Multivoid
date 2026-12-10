@@ -40,6 +40,7 @@ uint8_t g_flags0[kMaxSteps] = {};     // each state step's state before the aske
 int32_t g_value0[kMaxSteps] = {};
 bool g_ran[kMaxSteps] = {}, g_took[kMaxSteps] = {}, g_answered[kMaxSteps] = {};
 uint32_t g_commitBase = 0, g_committed = 0, g_wrongBase = 0, g_refusedBase = 0;
+uint32_t g_refusedTaken = 0;   // the refusals the arm's steps expected and the family's judge made
 
 // A family's refusals of a fit or an apply, summed: a commit counts as taken before its family's apply runs, so a step whose apply
 // made nothing is told by these rising.
@@ -98,6 +99,8 @@ void StepRan(size_t i, void* prop) {
     size_t n = 0;
     const Step& st = Steps(n)[i];
     g_ran[i] = true;
+    if (st.holds && !st.holds(prop))
+        return Finish(RV::Outcome::Fail, "step %zu (%s) ran on the host and its prop does not hold what the step should leave", i, st.what);
     if (!st.state) {
         Fact("step %zu (%s) ran on the host", i, st.what);
         return;
@@ -123,6 +126,8 @@ void OnRan(uint8_t slot, const coop::net::PropActRequestPayload& req, void* targ
     for (size_t i = 0; i < n; ++i) {
         if (g_ran[i] || steps[i].commit || steps[i].family != req.family) continue;
         if (steps[i].cls && target != g_raw[i]) continue;   // a step on no prop of the drill's is the first of its family not run
+        if (steps[i].refused)
+            return Finish(RV::Outcome::Fail, "step %zu (%s): the host ran an ask whose proof is wrong", i, steps[i].what);
         return StepRan(i, target);
     }
 }
@@ -205,9 +210,21 @@ void OnWord(uint32_t w) {
                 return Finish(RV::Outcome::Invalid, "the forged ask was refused, but not by the family's judge");
             return Finish(RV::Outcome::Pass, "an ask naming another player was refused by its family's judge and ran nothing");
         }
+        if (steps[i].refused) {
+            // Refused by its family's judge (a family refusal rose), and the prop left as it stood.
+            if (FamilyRefusals() < g_refusedBase + g_refusedTaken + 1)
+                return Finish(RV::Outcome::Invalid, "step %u (%s) was refused, but not by its family's judge", i, steps[i].what);
+            ++g_refusedTaken;
+            if (steps[i].holds && !steps[i].holds(g_props[i].Get()))
+                return Finish(RV::Outcome::Fail, "step %u (%s): the refused ask moved the host's prop", i, steps[i].what);
+            g_ran[i] = g_answered[i] = true;
+            Fact("step %u (%s) refused by its family's judge, the host's prop unmoved", i, steps[i].what);
+            break;
+        }
         return Finish(RV::Outcome::Fail, "step %u (%s): the host refused the asker's ask", i, steps[i].what);
     case kGranted:
         if (CurrentKind() == Kind::Forged) return Finish(RV::Outcome::Fail, "the forged ask was granted");
+        if (steps[i].refused) return Finish(RV::Outcome::Fail, "step %u (%s): an ask whose proof is wrong was granted", i, steps[i].what);
         if (!g_ran[i]) return Finish(RV::Outcome::Fail, "step %u (%s): the ask was granted and the host never ran it", i, steps[i].what);
         g_answered[i] = true;
         break;
@@ -234,7 +251,7 @@ void RunPolls() {
         ++g_committed;
         for (size_t i = 0; i < n; ++i)
             if (steps[i].commit && !g_ran[i]) {
-                if (FamilyRefusals() != g_refusedBase)
+                if (FamilyRefusals() != g_refusedBase + g_refusedTaken)
                     return Finish(RV::Outcome::Fail, "step %zu (%s): its commit came and its family refused the apply", i,
                                   steps[i].what);
                 StepRan(i, g_props[i].Get());
@@ -313,7 +330,7 @@ void HostArmReset() {
         g_value0[i] = 0;
         g_ran[i] = g_took[i] = g_answered[i] = false;
     }
-    g_commitBase = g_committed = g_wrongBase = g_refusedBase = 0;
+    g_commitBase = g_committed = g_wrongBase = g_refusedBase = g_refusedTaken = 0;
     g_witnessReady = g_judgeSent = g_pressed = false;
 }
 

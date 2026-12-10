@@ -216,6 +216,8 @@ void WitnessData(uint32_t w) {
     if (((f ^ FlagsOf(w)) & (i < n ? steps[i].judgeFlags : 0xFF)) != 0 || ((i >= n || steps[i].judgeValue) && (v & 0xFFFF) != ValueOf(w)))
         return Finish(RV::Outcome::Fail, "the witness's copy of step %u (flags %u, value %d) did not take the host's state (flags %u, value %d)",
                       i, static_cast<unsigned>(f), v & 0xFFFF, static_cast<unsigned>(FlagsOf(w)), ValueOf(w));
+    if (i < n && steps[i].holds && !steps[i].holds(copy))
+        return Finish(RV::Outcome::Fail, "the witness's copy of step %u took the host's state but does not hold what the step leaves", i);
 }
 
 // The state lane holds nothing for the copy's class: a state that came for it before it was bound has landed at the bind (and is a
