@@ -1,18 +1,16 @@
 // coop/object_content/kinds/custom_picture_gate.cpp -- the paint gate of a client's custom pictures (see
 // coop/object_content/kinds/custom_picture.h): the one choke point every picture a piece shows passes through.
 //
-// A piece (a poster, a rug, a flag, a frame) keeps only the FName `filename` and finds its texture by that name in the game
-// mode's list when it paints. Each piece's own paint function is watched (script_gate sees the Blueprint-internal calls too),
-// so every route that paints reaches PRE and POST here. On a CLIENT:
-//   held and shown   PRE writes the `mv_<16 hex>` name the store listed the host's picture under, so the body finds it; POST
-//                    writes the host's name back, so every other reader of `filename` (the record lane, the names lane)
-//                    sees the host's.
-//   otherwise        the body runs on the host's name (a name no list of this client holds), and POST writes the class's
-//                    DEFAULT texture over what it did: never the client's own file of the same name, never a stale host
-//                    picture while the policy hides them. A default that cannot be read is written as a null: fail closed.
-// The gate sets nothing on the host, which shows its own files. The index (piece -> list and name) is what a landed picture and
-// a policy change repaint through, at most kRepaintPerTick pieces a tick, and what the store asks to know an id is shown.
-// Source asks its spray-disable cvar at draw time, not at download (c_te_playerdecal.cpp:208); the gate does the same.
+// A piece keeps only the FName `filename` and finds its texture by that name in the game mode's list when it paints. Each
+// piece's own paint function is watched (script_gate sees the Blueprint-internal calls too), so every route that paints reaches
+// PRE and POST here. On a CLIENT, Decide says what PRE does with a paint:
+//   Swap    held and may show: PRE writes the `mv_<16 hex>` name the store listed it under; POST writes the host's name back.
+//   Cancel  not held (unknown, wanted, refused, evicted): the body does not run, the piece keeps its material, and the client's
+//           own file of that name is never looked up; the picture's landing repaints the piece.
+//   Hide    names none, or the policy hides pictures: the body runs and POST writes the class's DEFAULT texture (null if unread).
+//   Pass    not a custom piece, or a nested paint of an `mv_` name: the body runs untouched.
+// The gate sets nothing on the host. The index (piece -> list and name) is what a landed picture and a policy change repaint
+// through, at most kRepaintPerTick pieces a tick. Source asks its spray-disable cvar at draw time too (c_te_playerdecal.cpp:208).
 
 #include "custom_picture_detail.h"
 
@@ -20,12 +18,14 @@
 #include "coop/net/session.h"
 #include "coop/object_content/content_detail.h"   // Sess, IsHost
 #include "ue_wrap/actors/picture_pieces.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 
 #include <deque>
+#include <functional>
 #include <unordered_map>
 #include <vector>
 
@@ -41,7 +41,7 @@ namespace D = coop::object_content::detail;
 
 constexpr int kTagBase = 0x43504700;   // 'CPG' and the piece's number
 constexpr size_t kRepaintPerTick = 16;
-constexpr int kDefaultTries = 3;       // a class's default is read at its first paints; a class that never yields one is null
+constexpr int kDefaultTries = 3;       // a class's default is read at its first hides; a class that never yields one writes null
 
 // What a piece shows, as of its last paint.
 struct Entry {
@@ -57,21 +57,76 @@ struct Frame {
     void*     obj = nullptr;
     PP::Piece piece = PP::Piece::Poster;
     R::FName  host{};
-    bool      acts = false;      // the piece shows a custom picture: POST writes its name back or its default
-    bool      swapped = false;
+    bool      acts = false;      // PRE decided the paint: POST writes the host's name back (swapped) or the class default
+    bool      swapped = false;   // PRE wrote the `mv_` name
 };
 std::vector<Frame> g_frames;
 
+// A class's default texture: held as a checked reference, per CLASS (the four frame classes each have their own parent material).
 struct Default {
-    int   tries = 0;
-    bool  have = false;
-    void* texture = nullptr;
+    int                  tries = 0;
+    bool                 have = false;
+    bool                 said = false;   // a hide that could not be done as asked was said for this class
+    ue_wrap::CachedObjRef texture;
 };
-Default g_default[PP::kPieceCount];
+std::unordered_map<void*, Default> g_default;
 
 std::deque<void*> g_repaint;
 bool g_installed = false;
 bool g_settled = false;
+bool g_staleSaid = false;
+
+// ---- the decision, pure ----
+
+// What PRE knows of one paint, as values.
+struct Seen {
+    bool acts = false;       // the piece shows a custom picture at all
+    bool nestedMv = false;   // a frame of this object is open and the name the piece holds is an `mv_` one: a nested paint
+    bool unnamed = false;    // the piece names no picture
+    bool mayShow = false;    // the policy lets a held picture show
+    bool held = false;       // the picture its name stands for is held
+};
+enum class Plan : uint8_t { Pass, Swap, Cancel, Hide };
+
+Plan Decide(const Seen& s) {
+    if (!s.acts || s.nestedMv) return Plan::Pass;
+    if (s.unnamed || !s.mayShow) return Plan::Hide;
+    return s.held ? Plan::Swap : Plan::Cancel;
+}
+
+// What POST does for a frame.
+enum class Post : uint8_t { Nothing, Restore, Default };
+
+Post PostOf(const Frame& f) { return !f.acts ? Post::Nothing : f.swapped ? Post::Restore : Post::Default; }
+
+// The frame PRE pushes when the body runs under `plan`. A cancelled body has no POST, so Cancel pushes none.
+Frame FrameFor(Plan plan, const Frame& base) {
+    Frame f = base;
+    f.acts = plan == Plan::Swap || plan == Plan::Hide;
+    f.swapped = plan == Plan::Swap;
+    return f;
+}
+
+// POST of `obj`'s paint: the frames above its own are ones whose POST never came (handed to `stale`, newest first); its own is
+// returned in `out`. False when no frame of `obj` is open.
+bool Unwind(std::vector<Frame>& frames, void* obj, Frame& out, const std::function<void(const Frame&)>& stale) {
+    size_t at = frames.size();
+    for (size_t i = frames.size(); i-- > 0;) {
+        if (frames[i].obj != obj) continue;
+        at = i;
+        break;
+    }
+    if (at == frames.size()) return false;
+    while (frames.size() > at + 1) {
+        stale(frames.back());
+        frames.pop_back();
+    }
+    out = frames.back();
+    frames.pop_back();
+    return true;
+}
+
+// ---- the watch ----
 
 // Pieces are gated on a client in a session, and nowhere else.
 bool Active() {
@@ -90,16 +145,37 @@ void Enqueue(void* obj, Entry& e) {
     g_repaint.push_back(obj);
 }
 
-// POST of a body that was not shown a held picture: the class's default texture over whatever the body set.
+bool HasFrame(void* obj) {
+    for (const Frame& f : g_frames)
+        if (f.obj == obj) return true;
+    return false;
+}
+
+// POST of a hidden paint: the class's default texture over whatever the body set. A default that cannot be read, or a write that
+// does not take, writes a null texture instead (fail closed), and the class says so once.
 void WriteDefault(void* obj, PP::Piece piece) {
-    Default& d = g_default[static_cast<size_t>(piece)];
+    Default& d = g_default[R::ClassOf(obj)];
+    if (d.have && d.texture.Raw() && !d.texture.Get()) {   // the texture it held is gone: read it again
+        d.have = false;
+        d.tries = 0;
+        d.texture.Reset();
+    }
     if (!d.have && d.tries < kDefaultTries) {
         ++d.tries;
-        d.have = PP::DefaultTexture(obj, d.texture);
-        if (!d.have && d.tries == kDefaultTries)
-            UE_LOGW("custom_picture: a piece's default picture could not be read -- a hidden piece shows nothing (a null texture)");
+        void* read = nullptr;
+        if (PP::DefaultTexture(obj, read)) {
+            d.texture.Set(read);
+            d.have = true;
+        }
     }
-    PP::WriteTexture(obj, d.have ? d.texture : nullptr);
+    void* const texture = d.have ? d.texture.Get() : nullptr;
+    bool wrote = PP::WriteTexture(obj, texture);
+    if (!wrote && texture) wrote = PP::WriteTexture(obj, nullptr);
+    if ((!d.have || !wrote) && !d.said) {
+        d.said = true;
+        UE_LOGW("custom_picture: a hidden piece's default picture %s -- it shows a null texture (piece kind %d)",
+                d.have ? "could not be written" : "could not be read", static_cast<int>(piece));
+    }
 }
 
 SG::Verdict OnPre(const SG::Call& c) {
@@ -107,44 +183,54 @@ SG::Verdict OnPre(const SG::Call& c) {
     Frame f;
     f.obj = c.object;
     names::List list = names::List::Posters;
-    if (!PP::PieceOf(c.object, f.piece) || !PP::TakesCustom(c.object, f.piece)) {
-        g_index.erase(c.object);   // a piece showing the game's own picture holds none of the host's
-    } else if (!PP::ListOf(c.object, f.piece, list) || !PP::ReadFilename(c.object, f.host)) {
-        g_index.erase(c.object);
-    } else {
-        f.acts = true;
-    }
-    if (!f.acts) {
-        g_frames.push_back(f);   // every watched body of an active gate has its frame, so a nested one pops its own
-        return SG::Verdict::Run;
-    }
-    Entry& e = g_index[c.object];
-    e.piece = f.piece;
-    e.list = list;
-    e.name = NameText(f.host);
     names::Row row;
-    if (!e.name.empty() && names::Find(list, e.name, row)) {
-        if (store::Has(row.id)) {
-            R::FName mv{};
-            // Shown only while the policy lets a held picture show; the list it is read from holds the entry.
-            if (CP::MayShow(CP::Kind::Pictures) && store::NameOf(row.id, mv) && store::Enlist(row.id, list) &&
-                PP::WriteFilename(c.object, mv))
-                f.swapped = true;
-        } else if (!store::Refused(row.id)) {
-            want::Queue(row.id, row.bytes);   // named and not held (a join, an eviction): asked for when the policy lets it
+    Seen s;
+    if (PP::PieceOf(c.object, f.piece) && PP::TakesCustom(c.object, f.piece) && PP::ListOf(c.object, f.piece, list) &&
+        PP::ReadFilename(c.object, f.host)) {
+        s.acts = true;
+        const std::wstring name = NameText(f.host);
+        Key prefix = 0;
+        s.nestedMv = HasFrame(c.object) && names::ParseMvName(name, prefix);
+        s.unnamed = name.empty();
+        s.mayShow = CP::MayShow(CP::Kind::Pictures);
+        if (!s.nestedMv) {
+            Entry& e = g_index[c.object];
+            e.piece = f.piece;
+            e.list = list;
+            e.name = name;
+            if (!name.empty() && names::Find(list, name, row)) {
+                s.held = store::Has(row.id);
+                if (!s.held && !store::Refused(row.id)) want::Queue(row.id, row.bytes);   // named and not held (a join, an eviction)
+            }
         }
+    } else {
+        g_index.erase(c.object);   // a piece showing the game's own picture holds none of the host's
     }
-    g_frames.push_back(f);
+    const Plan plan = Decide(s);
+    if (plan == Plan::Cancel) return SG::Verdict::Cancel;
+    if (plan == Plan::Swap) {
+        R::FName mv{};
+        // Held but not listed under its name: the body would look up a name no list holds, so it does not run.
+        if (!store::NameOf(row.id, mv) || !store::Enlist(row.id, list) || !PP::WriteFilename(c.object, mv)) return SG::Verdict::Cancel;
+    }
+    g_frames.push_back(FrameFor(plan, f));   // every watched body that runs has its frame, so a nested one pops its own
     return SG::Verdict::Run;
 }
 
 void OnPost(const SG::Call& c) {
-    if (g_frames.empty() || g_frames.back().obj != c.object) return;
-    const Frame f = g_frames.back();
-    g_frames.pop_back();
-    if (!f.acts) return;
-    if (f.swapped) PP::WriteFilename(f.obj, f.host);
-    else WriteDefault(f.obj, f.piece);
+    Frame f;
+    const bool found = Unwind(g_frames, c.object, f, [](const Frame& stale) {
+        if (stale.swapped) PP::WriteFilename(stale.obj, stale.host);   // its POST never came: the host's name goes back
+        if (g_staleSaid) return;
+        g_staleSaid = true;
+        UE_LOGW("custom_picture: a watched paint's POST never came -- its frame was dropped and its name put back");
+    });
+    if (!found) return;   // no frame of this object's: the paint was cancelled, or its PRE ran with the gate off
+    switch (PostOf(f)) {
+    case Post::Restore: PP::WriteFilename(f.obj, f.host); break;
+    case Post::Default: WriteDefault(f.obj, f.piece); break;
+    case Post::Nothing: break;
+    }
 }
 
 // A piece died: it shows nothing of the host's any more.
@@ -226,7 +312,7 @@ void OnWorldChange() {
     g_index.clear();
     g_frames.clear();
     g_repaint.clear();
-    for (Default& d : g_default) d = Default{};
+    g_default.clear();
 }
 
 void SelfTest(const std::function<void(bool, const char*)>& check) {
@@ -254,6 +340,60 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     OnWorldChange();
     names::Clear();
     check(Indexed() == 0 && RepaintsQueued() == 0, "a world change empties the index and its queue");
+
+    // The paint's decision, over every combination of what PRE knows.
+    Seen shown;
+    shown.acts = shown.mayShow = shown.held = true;
+    check(Decide(shown) == Plan::Swap && PostOf(FrameFor(Plan::Swap, Frame{})) == Post::Restore,
+          "a held picture that may show is swapped in, and POST puts the host's name back");
+    Seen unheld = shown;
+    unheld.held = false;
+    check(Decide(unheld) == Plan::Cancel, "a picture not held (unknown, wanted, refused, evicted) is cancelled: its body never runs");
+    Seen hidden = shown;
+    hidden.mayShow = false;
+    Seen blank = shown;
+    blank.unnamed = true;
+    check(Decide(hidden) == Plan::Hide && Decide(blank) == Plan::Hide && PostOf(FrameFor(Plan::Hide, Frame{})) == Post::Default,
+          "a piece the policy hides, or one that names none, shows the class default");
+    Seen nested = shown;
+    nested.nestedMv = true;
+    Seen plain;
+    check(Decide(nested) == Plan::Pass && Decide(plain) == Plan::Pass && PostOf(FrameFor(Plan::Pass, Frame{})) == Post::Nothing,
+          "a nested paint of an mv_ name, and a piece that is not a custom one, run untouched");
+    bool restores = true, defaultsOnlyHidden = true, cancelsWrite = false;
+    for (unsigned bits = 0; bits < 32; ++bits) {
+        Seen s;
+        s.acts = (bits & 1) != 0;
+        s.nestedMv = (bits & 2) != 0;
+        s.unnamed = (bits & 4) != 0;
+        s.mayShow = (bits & 8) != 0;
+        s.held = (bits & 16) != 0;
+        const Plan plan = Decide(s);
+        const Frame frame = FrameFor(plan, Frame{});
+        if (frame.swapped && PostOf(frame) != Post::Restore) restores = false;
+        if (PostOf(frame) == Post::Default && plan != Plan::Hide) defaultsOnlyHidden = false;
+        if (plan == Plan::Cancel && PostOf(frame) != Post::Nothing) cancelsWrite = true;
+    }
+    check(restores, "every swapped frame is restored at POST, on every combination");
+    check(defaultsOnlyHidden && !cancelsWrite, "the default is written only for a hide, and a cancelled paint writes nothing");
+
+    // POST finds its own frame; the frames above it are ones whose POST never came.
+    int pa = 0, pb = 0, pc = 0;
+    Frame fa, fb, fc;
+    fa.obj = &pa;
+    fa.swapped = fa.acts = true;
+    fb.obj = &pb;
+    fc.obj = &pa;   // a nested paint of the same object
+    std::vector<Frame> frames = {fa, fb, fc};
+    int staleCount = 0;
+    Frame out;
+    check(Unwind(frames, &pa, out, [&](const Frame&) { ++staleCount; }) && out.obj == &pa && !out.swapped && staleCount == 0 && frames.size() == 2,
+          "a nested paint of the same object pops its own frame, not the outer one");
+    check(Unwind(frames, &pa, out, [&](const Frame&) { ++staleCount; }) && out.swapped && staleCount == 1 && frames.empty(),
+          "the frames above a POST's own are dropped as stale, and its own is found");
+    frames = {fb};
+    check(!Unwind(frames, &pc, out, [&](const Frame&) { ++staleCount; }) && frames.size() == 1 && staleCount == 1,
+          "a POST with no frame of its own pops nothing");
 }
 
 }  // namespace coop::object_content::custom_picture::gate
