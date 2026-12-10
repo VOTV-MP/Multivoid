@@ -33,7 +33,7 @@ const wchar_t* const kCompNames[kCompCount] = {
 
 // ---- class-level resolves (persist across level reloads) ----
 void*   g_deskCls = nullptr;
-int32_t g_compOff[kCompCount] = {-1, -1, -1, -1, -1, -1};
+int32_t g_compOff[kCompCount] = {-1, -1, -1, -1, -1, -1, -1};   // one per kCompNames entry: an unresolved one reads < 0
 bool    g_offsetsResolved = false;
 
 void*   g_playFn = nullptr;       // AudioComponent:Play(StartTime)
