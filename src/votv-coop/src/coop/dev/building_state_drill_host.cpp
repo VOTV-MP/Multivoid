@@ -23,6 +23,7 @@
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include <vector>
 
 namespace coop::dev::building_state_drill::detail {
 namespace {
@@ -75,7 +76,8 @@ bool Bounded(uint64_t now, const char* what) {
 // Both clients have posted `base`-<their slot>.
 bool ClientsSaid(const char* base) {
     std::string text;
-    for (int slot = 1; slot <= kClients; ++slot) {
+    const int clients = coop::dev::building_state_drill::CurrentArm() == coop::dev::building_state_drill::Arm::Poster ? 1 : kClients;
+    for (int slot = 1; slot <= clients; ++slot) {
         const std::string name = std::string(base) + "-" + std::to_string(slot);
         if (!PS::Peek(name.c_str(), text)) return false;
     }
@@ -148,7 +150,10 @@ bool Damage(void* wall) {
 
 void* SpawnPoster(int lane) {
     ue_wrap::FVector at;
-    void* const cls = ue_wrap::asset_load::LoadObjectByPath(kPosterPath);
+    // The class the level's own posters and the poster item put (poster_C, which the engine reads back as "poster_c"),
+    // not the poster_c_C subclass: the host's own birth of that spelling was once refused as outside the family.
+    const std::vector<void*> level = R::FindObjectsByClass(L"poster_C");
+    void* const cls = level.empty() ? ue_wrap::asset_load::LoadObjectByPath(kPosterPath) : R::ClassOf(level.front());
     if (!cls || !Spot(lane, at)) return nullptr;
     const ue_wrap::FVector scale{1.f, 1.f, 1.f};
     const ue_wrap::FRotator rot{0.f, 90.f, 0.f};
@@ -325,11 +330,14 @@ void HostTick(coop::net::Session& session) {
     WatchSends();
     switch (g_phase) {
     case Phase::WaitClients:
-        if (!session.IsSlotWorldReady(1) || !session.IsSlotWorldReady(2) || !ClientsSaid("bsd-ready")) {
+        // The poster arm has one client and the host's poster alone.
+        if (!session.IsSlotWorldReady(1) || (CurrentArm() != Arm::Poster && !session.IsSlotWorldReady(2)) ||
+            !ClientsSaid("bsd-ready")) {
             Bounded(now, "no word that both clients' replays settled");
             return;
         }
-        StageH1();
+        if (CurrentArm() == Arm::Poster) StageH3();
+        else StageH1();
         return;
     case Phase::H1Sent:
         g_unfinishedEid = EidOf(g_unfinished.Get());
@@ -367,7 +375,9 @@ void HostTick(coop::net::Session& session) {
         if (SayMark(g_posterEid, MarkOf(kStepPoster, g_poster.Get()))) Enter(Phase::H3Ok);
         return;
     case Phase::H3Ok:
-        if (ClientsSaid("bsd-ok4")) StageH5();
+        if (ClientsSaid("bsd-ok4") && CurrentArm() == Arm::Poster)
+            End(Outcome::Pass, "a poster the host placed, of the class the level's posters have, reached the client and stands");
+        else if (ClientsSaid("bsd-ok4")) StageH5();
         else Bounded(now, "h3: no word of both clients judging the mark and their own damage call");
         return;
     case Phase::H5Sent: {

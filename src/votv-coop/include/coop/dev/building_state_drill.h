@@ -36,7 +36,7 @@ namespace coop::dev::building_state_drill {
 
 // The drill's setting, read once: Off, Green (judge the lane as built), or a red that skips one step of it.
 enum class Arm : uint8_t { Off, Green, BirthOff, XformOff, RecordOff, CrackOff, InertOff, DestroyOff, ReplayStateOff,
-                           SwapDestroyOff, DupeOnRejoin, ClientBuildOff, BuildHintOff,
+                           SwapDestroyOff, DupeOnRejoin, ClientBuildOff, BuildHintOff, Poster,
                            Nail, NailBirthOff, NailUnconstrainOff, NailAttachOff, NailStateOff, NailInertOff,
                            NailDcancelOff, NailDestroyOff, NailPinBreak, NailHoldOff, NailReplayStateOff,
                            Count };
