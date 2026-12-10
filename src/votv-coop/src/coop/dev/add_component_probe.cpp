@@ -433,7 +433,7 @@ void RunCdo() {
     if (!c1 || !c2)
         return RV::Say(kHostTag, RV::Outcome::Fail, "the call with the gun class's default object as the template context returned null for the %s",
                        !c1 && !c2 ? "zero-g gun and the disintegrator" : !c1 ? "zero-g gun" : "disintegrator");
-    RV::Say(kHostTag, RV::Outcome::Pass, "both components were born from the gun class's default object as the template context");
+    UE_LOGI("add_component_probe: M-CDO PASS -- both components were born from the gun class's default object as the template context (the run ends on the client's line)");
 }
 
 void LogHostTarget(const char* when) {
