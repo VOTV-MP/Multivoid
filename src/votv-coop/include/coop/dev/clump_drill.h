@@ -3,13 +3,12 @@
 // is coop/dev/clump_probe_rain's). Game thread; plain statics. The CLIENT judges what it sees itself (its mirror's roll poses
 // and its places) and says `rig: VERDICT clump_<arm> PASS|FAIL|INVALID` -- a FAIL where it is decided; nothing after it runs.
 //   A rain clump (chip type 5) whose host move to its ToPile is at least 250 cm is JUDGED; it is FROZEN when its mirror took no
-//   roll pose before the ToPile. A flesh pile that arrives by a PropSpawn after the rain began is the census route. A birth
-//   row the host closed by the rest rule is judged by its mark: the mirror must stand within 100 cm of the host's place (a
-//   mark whose clump the client never made is a FAIL, and one whose clump landed as a pile since is information).
+//   roll pose before the ToPile. A flesh pile that arrives by a PropSpawn after the rain began is the census route. Every
+//   rain clump lands as a pile, so a rest close is not judged here: the rest of a thrown clump is the bury lane's.
 //   The red differs in LATENCY: the host times a clump's finish to its NoteBorn and marks `clump_lag <median> <p90> <n>` at
 //   the 20th; a median over 250 ms is a FAIL, and a DONE with no mark read is INVALID. rain_roll: PASS at the rain's end
 //   with 20 judged and the lag in bounds. mid_join: the clumps a join snapshot materialises are judged, PASS at 5.
-// The HOST marks the rain's start and end, its first five rest closes and (mid_join) ten birth rows opened since the rain through
+// The HOST marks the rain's start and end and (mid_join) ten birth rows opened since the rain through
 // the probe store (harness/autotest/peer_signal); the client says `clump_drill: rain judged-ready` for that last mark in its
 // own log, where the rig reads --rejoin-marker. The host says once a second while birth rows are open what the tick cost.
 // Reds: clump_birth_off (no birth) for rain_roll, clump_snapshot_gen_off (no snapshot generation) for mid_join: FAIL.

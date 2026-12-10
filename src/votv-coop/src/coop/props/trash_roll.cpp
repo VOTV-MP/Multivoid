@@ -38,7 +38,6 @@ std::vector<Swept> g_born;      // born of no pile since the last tick, not open
 std::vector<Swept> g_rolling;   // opened, streaming until the latch closes
 size_t             g_turn = 0;  // where the next tick's publishing starts, so no roll waits forever
 bool               g_birthCapSaid = false;   // the cap's refusal said for this burst
-dev::RestCloseFn    g_restObserver = nullptr;  // [dev] the drill's: told of each birth row that ended by rest
 dev::BornFn         g_bornObserver = nullptr;  // [dev] the drill's: told of each NoteBorn
 
 // What the lane did this session, reported at its end.
@@ -156,11 +155,6 @@ void Tick(coop::net::Session& s, void* localPlayer) {
         const bool alive = R::IsLiveByIndex(it->clump, it->idx);
         const bool inHand = it->clump == hand.grabbingActor || it->clump == hand.holdingActor;
         if (latchClosed || !alive || inHand) {
-            // A birth row whose latch closed with its clump alive and out of every hand ended by the rest rule.
-            if (g_restObserver && it->born && latchClosed && alive && !inHand) {
-                ue_wrap::FVector at{};
-                if (E::TryGetActorLocation(it->clump, at)) g_restObserver(it->eid, at.X, at.Y, at.Z);
-            }
             ++g_ended;
             it = g_rolling.erase(it);
         } else if (it->born && nowMs - it->openedMs >= kBirthRowMaxMs) {
@@ -202,7 +196,6 @@ void Tick(coop::net::Session& s, void* localPlayer) {
 }
 
 namespace dev {
-void SetRestCloseObserver(RestCloseFn fn) { g_restObserver = fn; }
 void SetBornObserver(BornFn fn) { g_bornObserver = fn; }
 int BirthRowsOpened() { return g_bornOpened; }
 int BirthRowsLive() { return static_cast<int>(BirthRows()); }
