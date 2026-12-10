@@ -146,6 +146,14 @@ SlotMask SendJudged(uint8_t shooter, const Row& row, uint16_t seq, bool alt, con
         mask.Set(kHostSlot);
         show::Play(p);
     }
+    // A dissolve row's shooter is also told, whatever the near list: its own copy of the cue is the host's CONFIRM that the
+    // shot was judged and made, and its local body is dissolved on it (shot_hosted.h, Confirm). MTA's shooter keeps its own
+    // shot and is told nothing; here the confirm is what lets an unconfirmed shot play out locally instead of being lost.
+    if (row.hosted == HostedMode::Dissolve && shooter != kHostSlot &&
+        s->SendReliableToSlot(shooter, coop::net::ReliableKind::ShotCue, &p, static_cast<int>(sizeof(p)))) {
+        ++lane.cueMsgs;
+        ++lane.hostedConfirmsSent;
+    }
     if (mask.None()) return mask;
     ++lane.cuesSent;
     if (g_sentSaid < kSaidCap) {

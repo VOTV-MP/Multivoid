@@ -388,7 +388,9 @@ SG::Verdict OnFirePre(const SG::Call& call) {
     b.viewRead  = AnyPeerReady() && (b.row->hosted == HostedMode::Dissolve ? ItemView(call.object, b.origin, b.dir)
                                                                           : ReadView(call.object, b.origin, b.dir));
     if (IsClient() && b.row->kind == Kind::Launcher) coop::shots::outbox::BodyOpened(b.seq);
-    if (IsClient() && b.row->hosted == HostedMode::Cancel) {
+    // A cancel row's body is cancelled only while the host will judge the shot (hosted::HostWillJudge): before that the
+    // gun's own shot plays, and nothing is lost for want of a judge.
+    if (IsClient() && b.row->hosted == HostedMode::Cancel && hosted::HostWillJudge()) {
         if (!hosted::CancelOff()) return CancelHosted(b);
         ++coop::shots::detail::MutCounters().hostedOwnRan;   // the red: the body runs here
     }
@@ -647,8 +649,14 @@ bool OnBirth(void* sourceObject, void* born) {
             if (b.nBorn < UINT8_MAX) ++b.nBorn;
             if (!IsClient()) return false;
             if (b.row->hosted == HostedMode::Dissolve && !hosted::DissolveOff()) {
-                ++coop::shots::detail::MutCounters().hostedDissolved;
-                return true;
+                // The red: dissolved at its birth, before any cue.
+                if (hosted::DissolveEarly()) {
+                    ++coop::shots::detail::MutCounters().hostedDissolvedEarly;
+                    return true;
+                }
+                // The shooter's own shot plays out until the host's confirm dissolves it (hosted::Confirm).
+                hosted::HoldLocal(b.seq, born);
+                return false;
             }
             ++coop::shots::detail::MutCounters().hostedOwnMade;
             return false;
@@ -689,6 +697,7 @@ uint16_t SeqOf(void* actor) {
 }
 
 void OnWorldChange() {
+    hosted::Forget();
     registry::Clear();
     ForgetBodies();
     outbox::OnWorldChange();
@@ -706,6 +715,7 @@ void OnDisconnect() {
                 static_cast<unsigned long long>(g_counters.unrowed),
                 static_cast<unsigned long long>(g_counters.claimed),
                 static_cast<unsigned long long>(g_counters.lost));
+    hosted::Forget();
     registry::Clear();
     ForgetBodies();
     outbox::OnDisconnect();

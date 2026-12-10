@@ -10,11 +10,14 @@
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
+#include "coop/session/join_progress.h"
+#include "coop/session/net_pump.h"
 #include "coop/shots/shot_counters.h"
 #include "coop/shots/shot_fire_body.h"
 #include "coop/shots/shot_rows.h"
 #include "coop/world/world_actor_sync.h"
 
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/class_resolve.h"
 #include "ue_wrap/core/log.h"
@@ -25,6 +28,7 @@
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"
+#include "ue_wrap/engine/engine_pawn.h"
 #include "ue_wrap/facts/function_row.h"
 
 #include <atomic>
@@ -48,6 +52,20 @@ constexpr int kTagReach = 0x53485248;  // 'SHRH'
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 
+// A dissolve row's local shot actors held until the host's confirm (HoldLocal): the shot number and the actor by its slot's serial.
+struct Held {
+    uint16_t              seq = 0;
+    ue_wrap::CachedObjRef ref;
+};
+constexpr int kHeldCap = 4;
+Held          g_held[kHeldCap];
+
+// The shot actors made for judged reports (Make), by their object slot's serial, the latest few: a laser lives about two
+// seconds and a shot actor its begin play, so a handful holds every one that can still hit.
+constexpr int         kMadeCap = 16;
+ue_wrap::CachedObjRef g_made[kMadeCap];
+int                   g_madeNext = 0;
+
 constexpr uint64_t kResolveRetryMs  = 1000;
 constexpr int      kMaxResolveTries = 30;
 bool     g_registered = false, g_live = false, g_gaveUp = false;
@@ -63,7 +81,7 @@ bool IsClient() {
 }
 
 SG::Verdict OnDynPhysPre(const SG::Call&) {
-    if (!IsClient() || !HostedReachBodyActive()) return SG::Verdict::Run;
+    if (!IsClient() || !HostWillJudge() || !HostedReachBodyActive()) return SG::Verdict::Run;
     if (ReachOff()) {
         ++detail::MutCounters().hostedReachRan;
         return SG::Verdict::Run;
@@ -124,11 +142,15 @@ const char* MakeActor(uint8_t slot, const Row& row, const float origin[3], const
     const FRotator rot = FacingOf(dir);
     void* actor = E::BeginDeferredSpawn(cls, at, rot);
     if (!actor) return "hosted spawn refused";
+    // Noted before the finish: its begin play traces and damages, and that damage must find the actor judged.
+    g_made[g_madeNext].Set(actor);
+    g_madeNext = (g_madeNext + 1) % kMadeCap;
     WriteBeforeFinish(actor, row, dir);
     if (row.hosted != HostedMode::Dissolve) SetOwner(actor, owner);
     if (!E::FinishDeferredSpawn(actor, at, rot)) return "hosted spawn did not finish";
-    // A world actor's mirror on every peer: the enrol dedupes against the lane's own interceptor.
-    if (row.hosted == HostedMode::Dissolve) coop::world_actor_sync::HostEnrollExSpawn(actor);
+    // A world actor's mirror on every peer, and a joiner's: the enrol dedupes against the lane's own interceptor and is 0
+    // for a class the allowlist does not name (the kavotia and Igetis shots end in their begin play).
+    coop::world_actor_sync::HostEnrollExSpawn(actor);
     return nullptr;
 }
 
@@ -187,6 +209,57 @@ const char* SonicBlast(const float origin[3], const float dir[3], int& pushed) {
 }
 
 }  // namespace
+
+bool HostWillJudge() {
+    // The join cover is down (`joined`) and the world's announce stands (`world-ready`, not waiting on a re-announce):
+    // the host marks this slot world-ready on that announce, and a shot it holds judged is one it can make.
+    return IsClient() && coop::net_pump::IsWorldSettled() && !coop::join_progress::Active();
+}
+
+bool DissolveEarly() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::shots_hosted_dissolve_early);
+    return s;
+}
+
+void HoldLocal(uint16_t seq, void* actor) {
+    if (!actor) return;
+    // A free place, or the first whose actor ended; else the one after the last taken (the oldest hold plays out).
+    static int s_next = 0;
+    int        at    = -1;
+    for (int i = 0; i < kHeldCap && at < 0; ++i)
+        if (!g_held[i].ref.Get()) at = i;
+    if (at < 0) {
+        at     = s_next;
+        s_next = (s_next + 1) % kHeldCap;
+    }
+    g_held[at].seq = seq;
+    g_held[at].ref.Set(actor);
+}
+
+bool IsMadeActor(void* actor) {
+    if (!actor) return false;
+    for (const ue_wrap::CachedObjRef& r : g_made)
+        if (r.Is(actor)) return true;
+    return false;
+}
+
+void Forget() {
+    for (Held& h : g_held) h = Held{};
+    for (ue_wrap::CachedObjRef& r : g_made) r.Reset();
+}
+
+bool Confirm(uint16_t seq) {
+    for (Held& h : g_held) {
+        if (h.seq != seq) continue;
+        void* const actor = h.ref.Get();
+        h = Held{};
+        if (!actor) return false;
+        E::DestroyActor(actor);
+        ++detail::MutCounters().hostedDissolved;
+        return true;
+    }
+    return false;
+}
 
 bool CancelOff() {
     static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::shots_hosted_cancel_off);

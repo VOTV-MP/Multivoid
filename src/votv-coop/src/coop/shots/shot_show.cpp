@@ -11,6 +11,7 @@
 #include "coop/player/roster_ledger.h"
 #include "coop/props/prop_echo_suppress.h"
 #include "coop/shots/shot_counters.h"
+#include "coop/shots/shot_hosted.h"
 #include "coop/shots/shot_rows.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -572,7 +573,7 @@ bool Play(const coop::net::ShotCuePayload& p) {
     if (p.flags & coop::net::kShotCueSpent) return EndBySpent(p.slot, p.shotSeq);
     // A hosted shot's actor is the host's, mirrored where it is a world actor: its cue is the shooter's flash and sound, and
     // an item that is no gun (the sonic gun, the Erie hold) has neither, so its cue is counted and nothing is played.
-    if (row->kind == Kind::Hosted && !row->fungunRule) {
+    if (row->kind == Kind::Hosted && !row->heldIsGun) {
         ++detail::MutCounters().showCosmetic;
         return true;
     }
@@ -584,7 +585,16 @@ bool Play(const coop::net::ShotCuePayload& p) {
 }
 
 const char* OnCue(const coop::net::ShotCuePayload& p) {
-    if (p.slot == coop::players::Registry::Get().LocalPeerId()) return "ShotCue names this peer's own slot";
+    if (p.slot == coop::players::Registry::Get().LocalPeerId()) {
+        // The host's confirm of a dissolve row's shot, sent to its shooter with the cue (shot_cue.cpp): the shooter's held
+        // local body is dissolved and no second copy is shown. Any other cue naming this peer is no peer's to send.
+        const Row* own = FindRow(p.row);
+        if (!own || own->hosted != HostedMode::Dissolve || (p.flags & coop::net::kShotCueSpent))
+            return "ShotCue names this peer's own slot";
+        ++detail::MutCounters().hostedConfirmsTaken;
+        hosted::Confirm(p.shotSeq);
+        return nullptr;
+    }
     // A SPENT that finds no copy is no refusal. It is late when its shot's copy ended on its own (impact, life, evicted) in the
     // last kLateSpentMs, the end it asks for having happened; else the shot had no copy to end (a sticky bomb's).
     if (p.flags & coop::net::kShotCueSpent) {

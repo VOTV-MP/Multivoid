@@ -66,6 +66,11 @@ bool SlotAlive(int slot, const char*& why);
 // Game thread.
 bool LineOfSight(int slot, const ue_wrap::FVector& from, const ue_wrap::FVector& to, void* target, const char*& why);
 
+// The same line over WorldStatic alone, nothing exempt but the slack at `to`: the test of a point a shot is made from (a
+// hosted shot's origin from the puppet's eye), where a prop or the held item on the line is no cover. `why` as LineOfSight's.
+// Game thread.
+bool StaticSight(int slot, const ue_wrap::FVector& from, const ue_wrap::FVector& to, const char*& why);
+
 // `hitLoc` lies within `radiusCm` of `target`'s location. False with `why` "target unreadable" or "not on target". A
 // NaN fails. Game thread.
 bool TargetNear(int slot, void* target, const ue_wrap::FVector& hitLoc, float radiusCm, const char*& why);

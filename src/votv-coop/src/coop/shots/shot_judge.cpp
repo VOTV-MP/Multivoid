@@ -198,6 +198,15 @@ bool Facing(const Look& look, const float p[3]) {
     return coop::hit_judge::FacingCosine(look.aim, look.eye, at) >= coop::hit_judge::kFacingCosine;
 }
 
+// Whether the shot's aim `dir`, taken from its origin, lies in front of the puppet's newest streamed aim by the same bound
+// and test as Facing (the point a metre along `dir` is the one asked). A NaN fails.
+bool FacingAlong(const Look& look, const float origin[3], const float dir[3]) {
+    constexpr float kProbeCm = 100.0f;   // the length of a hosted report's end hint (shot_fire_body.cpp EndOf)
+    const FVector   from{origin[0], origin[1], origin[2]};
+    const FVector   to{origin[0] + dir[0] * kProbeCm, origin[1] + dir[1] * kProbeCm, origin[2] + dir[2] * kProbeCm};
+    return coop::hit_judge::FacingCosine(look.aim, from, to) >= coop::hit_judge::kFacingCosine;
+}
+
 // A bucket of the row's burst, refilled at its pace: a report spends one token of it, and so does each ShotHit.
 coop::net::IntentBudget BudgetOf(const Row& row) {
     return coop::net::IntentBudget{static_cast<float>(row.burst), row.RefillPerS()};
@@ -259,11 +268,22 @@ const char* CheckReport(uint8_t slot, SlotState& st, const Row& row, const Item&
         if (!(Length3(to) <= row.rangeCm * kDirMaxLen)) return "end out of range";
         if (row.kind == Kind::Hitscan && !WithinCone(row, it.dir, to)) return "end off the aim";
     }
-    // A trace is made along the aim the shooter's puppet streamed: its end must lie in front of that aim from its eye. So is
-    // an aimed hosted shot, which the host makes along it; the Erie hold's drag-off leaves where the hold stands instead.
-    if (row.kind == Kind::Hitscan || (row.kind == Kind::Hosted && row.hosted != HostedMode::Dissolve)) {
+    // A trace is made along the aim the shooter's puppet streamed: its end must lie in front of that aim from its eye.
+    if (row.kind == Kind::Hitscan) {
         if (!it.look.have) return "no eye";
         if (!Facing(it.look, it.end)) return "not facing";
+    }
+    // A hosted shot is made by the host from the claimed origin along the claimed dir, so both are held to the puppet: dir
+    // lies in front of the streamed aim by the judge's own Facing bound, measured from the ORIGIN (the report's end is only
+    // a hint built from dir, so a test from the eye would be satisfied by construction), and the origin is seen from the
+    // eye over WorldStatic, so no shot is made from behind a wall. Every hosted row, a dissolve row's included. coneDeg and
+    // rangeCm stay 0 for the rows: Facing is the one aim bound.
+    if (row.kind == Kind::Hosted) {
+        if (!it.look.have) return "no eye";
+        if (!FacingAlong(it.look, it.origin, it.dir)) return "not facing";
+        const char* sight = nullptr;
+        const FVector origin{it.origin[0], it.origin[1], it.origin[2]};
+        if (!coop::hit_judge::StaticSight(slot, it.look.eye, origin, sight)) return sight;
     }
     return nullptr;
 }

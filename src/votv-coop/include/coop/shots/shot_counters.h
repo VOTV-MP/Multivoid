@@ -87,6 +87,11 @@ struct LaneCounters {
     uint64_t    hostedOwnRan = 0;
     uint64_t    hostedOwnMade = 0;
     uint64_t    hostedReachRan = 0;
+    // A dissolve row's confirm: sent by the host to the shooter with the judged cue, taken by the shooter (its held local body
+    // dissolved), and the red's early dissolve (a local body dissolved at its birth, before any confirm).
+    uint64_t    hostedConfirmsSent = 0;
+    uint64_t    hostedConfirmsTaken = 0;
+    uint64_t    hostedDissolvedEarly = 0;
     // The same peers: hitscan cues played on a shooter's mirror and, of those, the ones whose muzzle flash played; and the
     // class of the latest show copy spawned and why the latest one ended (static strings, null before the first), for a
     // drill to read.

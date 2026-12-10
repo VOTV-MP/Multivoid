@@ -35,10 +35,35 @@ void Install(coop::net::Session* s);
 // reason (a static string): the class not loaded, the spawn refused, no puppet.
 const char* Make(uint8_t slot, const Row& row, const float origin[3], const float dir[3]);
 
+// CLIENT: this client's own truth that the host will judge its shots: it announced ClientWorldReady for this world and its
+// join is over (rig_ready's `world-ready`, then `joined`). A cancel row's body is cancelled and a reach row's overlap cut
+// only then; before it the local shot plays untouched, so a shot the host cannot judge is not lost. False on a host.
+// Game thread.
+bool HostWillJudge();
+
+// CLIENT, a dissolve row: the shot actor born in the shooter's own body is held, not dissolved. It is the MTA shooter's own
+// shot: it plays out locally until the host says the shot was judged and made. HoldLocal keeps the actor by its object slot's
+// serial for shot `seq`; a table of a few holds the latest, and an evicted one simply plays out. Game thread.
+void HoldLocal(uint16_t seq, void* actor);
+
+// CLIENT: the host's confirm for shot `seq` (its judged ShotCue, sent to the shooter too): the held actor is dissolved, and
+// the host's own reaches every peer by the world-actor lane. True when a held actor ended; a confirm of no held body (its
+// actor ended already, or it was never made here) is nothing to do. Game thread.
+bool Confirm(uint16_t seq);
+
+// A world's end or a session's: the held bodies are forgotten, their shot numbers restart. Game thread.
+void Forget();
+
+// HOST: whether `actor` is a shot actor this module made for a judged report (kavotia, Igetis, the doohickey's laser), still
+// alive. A held actor of the same class that no judged report made (the host's own gun's) is none: the player damage lane
+// delivers a puppet's hit to its owner only for the first. Game thread.
+bool IsMadeActor(void* actor);
+
 // The [dev] reds of the mechanism (config_registry_rows_dev_shots.inc): a client's cancel body runs, its dissolve shot is
 // kept, its reach body's overlap runs; the host judges and cues a hosted shot and makes nothing.
 bool CancelOff();
 bool DissolveOff();
+bool DissolveEarly();
 bool ReachOff();
 bool MakeOff();
 

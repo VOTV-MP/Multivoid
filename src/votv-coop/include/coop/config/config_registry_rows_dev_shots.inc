@@ -51,6 +51,11 @@ CFG_FLAG(shots_hosted_dissolve_off, "shots_hosted_dissolve_off", "dev", false, "
     "Developer red arm of the shots drill: set on the SHOOTER, never in play. The Erie hold's drag-off born in a client's "
     "own hit is kept, so it stands on the client beside the host's, and the drill's erie arm must say '[SHOTS-DRILL] FAIL "
     "shooter arm=erie a hosted shot was made on this client (1)'.")
+CFG_FLAG(shots_hosted_dissolve_early, "shots_hosted_dissolve_early", "dev", false, "VOTVCOOP_SHOTS_HOSTED_DISSOLVE_EARLY",
+    "Developer red arm of the shots drill: set on the SHOOTER, never in play. The Erie hold's drag-off born in a client's "
+    "own hit is dissolved at its birth, as before the host's confirm existed, instead of when the host's cue for the shot "
+    "arrives, so a shot the host refuses would be lost, and the drill's erie arm must say '[SHOTS-DRILL] FAIL shooter "
+    "arm=erie a shot's local body was dissolved before the host's cue (1)'.")
 CFG_FLAG(shots_hosted_reach_off, "shots_hosted_reach_off", "dev", false, "VOTVCOOP_SHOTS_HOSTED_REACH_OFF",
     "Developer red arm of the shots drill: set on the SHOOTER, never in play. The sonic gun's overlap runs on a client, so "
     "its blast pushes the client's copies of the host's props, and the drill's sonic arm must say '[SHOTS-DRILL] FAIL "
@@ -59,6 +64,11 @@ CFG_FLAG(shots_hosted_make_off, "shots_hosted_make_off", "dev", false, "VOTVCOOP
     "Developer red arm of the shots drill: set on the HOST, never in play. A judged hosted shot is cued and not made, so "
     "the drill's kavotia, igetis, doohickey, sonic and erie arms must say '[SHOTS-DRILL] FAIL host arm=<arm> judged 1 "
     "hosted shot(s) and made 0'.")
+CFG_FLAG(shots_fireball_badname, "shots_fireball_badname", "dev", false, "VOTVCOOP_SHOTS_FIREBALL_BADNAME",
+    "Developer red arm of the shots drill: set on the HOST, never in play. The fireball class's `Force` is looked up by a "
+    "misspelt name, so its default does not read: the host logs an [ERROR] naming it and refuses the fireball's blast "
+    "(no recipe stands in), and the drill's fireball arm must say '[SHOTS-DRILL] FAIL host arm=fireball the explosion "
+    "lane refused a request (unresolved)'.")
 CFG_ENUM(shots_drill, "shots_drill", "dev", "off",
     "off|pistol|crossbow|rpg|shotgun|sticky|not_holder|impact_over|join|forged_key|extra_hits|flare|fireball|kavotia|igetis|doohickey"
     "|sonic|erie|hosted_forged",

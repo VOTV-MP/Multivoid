@@ -18,6 +18,7 @@
 #include "coop/player/player_hit.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
+#include "coop/shots/shot_hosted.h"
 #include "ue_wrap/actors/ambient_creature.h"
 #include "ue_wrap/actors/prop_fire.h"
 #include "ue_wrap/core/game_thread.h"
@@ -166,9 +167,10 @@ sg::Verdict OnIgnitePre(const sg::Call& c) {
 // Beside the refusal:
 //   - HOST, a cancelled addDamage or punch whose caller is a creature of a parked family is delivered to the
 //     puppet's peer, rebuilt from the call's parameters. A parked family's mirror makes no hit of its own, so
-//     this is the only one; any other caller, and a call routed through ProcessEvent (no caller object), is
-//     only refused. A cremator's addDamage and ignite are delivered the same way, as a CrematorHit
-//     (DeliverMachineHit). Source's delivery with MTA's ownership: Source's NPC runs and hits on the server
+//     this is the creatures' only one; any other caller, and a call routed through ProcessEvent (no caller object), is
+//     only refused. A shot actor the host made for a judged hosted report (coop/shots/shot_hosted, IsMadeActor) is
+//     the one other caller of an addDamage delivered, as a nameless hit. A cremator's addDamage and ignite are delivered
+//     the same way, as a CrematorHit (DeliverMachineHit). Source's delivery with MTA's ownership: Source's NPC runs and hits on the server
 //     (reference/source-sdk-2013/src/game/server/hl2/npc_BaseZombie.cpp:1267), MTA's player owns its health
 //     on its own client (reference/mtasa-blue/Client/mods/deathmatch/logic/CNetAPI.cpp:1189).
 //   - CLIENT, a call on this machine's own player whose caller is a parked creature's mirror, outside the
@@ -354,11 +356,17 @@ void DeliverToOwner(const sg::Call& c, bool punch) {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->connected() || s->role() != coop::net::Role::Host) return;
     if (!punch && DeliverMachineHit(c, coop::net::kCrematorHitVerbDamage)) return;
-    if (!coop::creature_hit::IsDelivered(c.callerObject)) return;
+    // A shot actor the host made for a judged report (coop/shots/shot_hosted) is a hitter beside the creatures: its own
+    // begin play calls addDamage on what it traces, and a puppet it strikes is a peer's body. Its `actor` is itself, which
+    // no mirror resolves, so the hit travels as a nameless one (a null source), as the walker's does. Any other caller of
+    // the class, the host's own gun's, is refused as every non-creature caller is.
+    const bool hostedShot = !punch && coop::shots::hosted::IsMadeActor(c.callerObject);
+    if (!hostedShot && !coop::creature_hit::IsDelivered(c.callerObject)) return;
     const uint8_t slot = coop::players::Registry::Get().PeerIdOfActor(c.object);
     if (slot == coop::players::kPeerIdHost || slot >= coop::players::kMaxPeers) return;
     if (WalkerSparesPuppet(c.callerObject, slot)) return;
-    const coop::net::PlayerHitPayload p = punch ? BuildPunch(c) : BuildAddDamage(c);
+    coop::net::PlayerHitPayload p = punch ? BuildPunch(c) : BuildAddDamage(c);
+    if (hostedShot) p.sourceEid = 0;
     if (!coop::player_hit::Deliver(slot, p)) return;   // not sent: not delivered (Deliver says and counts it)
     ++g_delivered;
     void* const cls = R::ClassOf(c.callerObject);

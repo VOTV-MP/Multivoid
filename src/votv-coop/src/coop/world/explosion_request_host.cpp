@@ -5,6 +5,8 @@
 
 #include "explosion_request_internal.h"  // co-located private header (src tree, not include/)
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/net/peer_lag.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_history.h"
@@ -94,6 +96,8 @@ void NoteAccepted(uint8_t slot, RC::RequestKind kind, XS::Kind src, const float 
 // axes), which its Blueprint writes onto the explosion it spawns. All four names are confirmed in its bytecode; one that
 // does not read says an [ERROR] naming it, once per name, and the blast is refused: no recipe stands in for it.
 bool FireballDefaults(X::Params& params, float scale[3]) {
+    // Developer red arm (config_registry_rows_dev_shots.inc): `Force` is looked up misspelt, so its read fails as a missing name does.
+    static const bool s_badName = coop::config::ResolveFlag(::coop::config_registry::rows::shots_fireball_badname);
     static bool s_said[5] = {};   // the class's own object, then Force, Radius, Damage, Scale
     const auto  fail      = [](int which, const wchar_t* what) {
         if (!s_said[which]) {
@@ -111,7 +115,7 @@ bool FireballDefaults(X::Params& params, float scale[3]) {
         return true;
     };
     float sc = 1.0f;
-    if (!read(L"Force", params.force)) return fail(1, L"Force");
+    if (!read(s_badName ? L"Forcee" : L"Force", params.force)) return fail(1, L"Force");
     if (!read(L"Radius", params.radius)) return fail(2, L"Radius");
     if (!read(L"Damage", params.damage)) return fail(3, L"Damage");
     if (!read(L"Scale", sc)) return fail(4, L"Scale");

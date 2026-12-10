@@ -83,6 +83,11 @@ const char* HostedShooterFault(const coop::shots::LaneCounters& now, const coop:
         std::snprintf(text, n, "a hosted shot was made on this client (%llu)", U(now.hostedOwnMade - base.hostedOwnMade));
         return text;
     }
+    if (now.hostedDissolvedEarly > base.hostedDissolvedEarly) {
+        std::snprintf(text, n, "a shot's local body was dissolved before the host's cue (%llu)",
+                      U(now.hostedDissolvedEarly - base.hostedDissolvedEarly));
+        return text;
+    }
     if (now.hostedOwnRan > base.hostedOwnRan) {
         std::snprintf(text, n, "a hosted body ran on this client (%llu)", U(now.hostedOwnRan - base.hostedOwnRan));
         return text;

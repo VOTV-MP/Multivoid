@@ -36,6 +36,7 @@ struct Row {
     bool           seat;         // the shooter sits in it instead of holding it: the witch car
     Kind           kind;
     bool           fungunRule;   // the gamemode's gun gate applies (a car is no gun)
+    bool           heldIsGun;    // a gun with a muzzle: a hosted row's cue plays the shooter's flash, any other item's none
     float          bulletReload; // seconds between shots, the class default
     uint8_t        burst;        // shots a bucket holds, at most the magazine and 30
     float          reachCm;      // how far the origin may lie from the shooter (from the car for a seat row)
@@ -49,7 +50,7 @@ struct Row {
     uint32_t       maxFlightMs;  // spawn: how long the shot actor flies and may still hit; 0 where no flight is judged
     const wchar_t* shotClass;    // the exact class the gun's body spawns, or null
     const wchar_t* shotClassAlt; // the same gun's second class (the crossbow's zeus bolt), or null
-    uint8_t        blastSrc;     // the explosion request's srcClass: 1 rocket, 2 sticky bomb, 0 none
+    uint8_t        blastSrc;     // the explosion request's srcClass: 1 rocket, 2 sticky bomb, 8 fireball, 0 none
     BlastModel     blastModel;
     HostedMode     hosted;       // a hosted row's: how the client's own is kept from being made
     const wchar_t* hostFlag;     // a hosted shot actor's bool its item's own spawn sets true before the finish, or null
@@ -73,40 +74,40 @@ struct Row {
 // damage is
 // |velocity| / 10000 * 50 * lerp(1, 5, temp), whose most is 375 at the top speed and the full charge.
 inline constexpr Row kRows[] = {
-    {.id = 1, .heldClass = L"prop_funGun_pistol_C", .seat = false, .kind = Kind::Hitscan, .fungunRule = true,
+    {.id = 1, .heldClass = L"prop_funGun_pistol_C", .seat = false, .kind = Kind::Hitscan, .fungunRule = true, .heldIsGun = true,
      .bulletReload = 0.05f, .burst = 16, .reachCm = 400.f, .rangeCm = 10000.f, .coneDeg = 2.f,
      .hitsPerShot = 1, .damageCap = 15.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0,
      .maxFlightMs = 0,
      .shotClass = nullptr, .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None},
     // MTA CClientPlayer.cpp:285-289: a receiver takes at most 7 damage events of a shotgun packet. Ours is the 24 pellets the
     // gun's own Blueprint counts, since the host applies the damage the shooter's body counted and no receiver re-fires.
-    {.id = 2, .heldClass = L"prop_funGun_shotgun_C", .seat = false, .kind = Kind::Hitscan, .fungunRule = true,
+    {.id = 2, .heldClass = L"prop_funGun_shotgun_C", .seat = false, .kind = Kind::Hitscan, .fungunRule = true, .heldIsGun = true,
      .bulletReload = 0.5f, .burst = 2, .reachCm = 400.f, .rangeCm = 10000.f, .coneDeg = 12.f,
      .hitsPerShot = 24, .damageCap = 7.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0,
      .maxFlightMs = 0,
      .shotClass = nullptr, .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None},
-    {.id = 3, .heldClass = L"prop_funGun_minigun_C", .seat = false, .kind = Kind::Hitscan, .fungunRule = true,
+    {.id = 3, .heldClass = L"prop_funGun_minigun_C", .seat = false, .kind = Kind::Hitscan, .fungunRule = true, .heldIsGun = true,
      .bulletReload = 0.0333f, .burst = 30, .reachCm = 400.f, .rangeCm = 10000.f, .coneDeg = 6.f,
      .hitsPerShot = 1, .damageCap = 10.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0,
      .maxFlightMs = 0,
      .shotClass = nullptr, .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None},
-    {.id = 4, .heldClass = L"prop_funGun_crossbow_C", .seat = false, .kind = Kind::Spawn, .fungunRule = true,
+    {.id = 4, .heldClass = L"prop_funGun_crossbow_C", .seat = false, .kind = Kind::Spawn, .fungunRule = true, .heldIsGun = true,
      .bulletReload = 1.0f, .burst = 4, .reachCm = 400.f, .rangeCm = 60000.f, .coneDeg = 0.f,
      .hitsPerShot = 1, .damageCap = 375.f, .speedCmS = 15000.f, .entryLifeMs = 4000, .maxLifeMs = 4000,
      .maxFlightMs = 4000,
      .shotClass = L"crossbowBolt_C", .shotClassAlt = L"crossbowBolt_zeus_C", .blastSrc = 0,
      .blastModel = BlastModel::None},
-    {.id = 5, .heldClass = L"prop_funGun_rpg_C", .seat = false, .kind = Kind::Launcher, .fungunRule = true,
+    {.id = 5, .heldClass = L"prop_funGun_rpg_C", .seat = false, .kind = Kind::Launcher, .fungunRule = true, .heldIsGun = true,
      .bulletReload = 0.5f, .burst = 16, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
      .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 5000.f, .entryLifeMs = 32000, .maxLifeMs = 32000,
      .maxFlightMs = 0,
      .shotClass = L"prop_rocket_C", .shotClassAlt = nullptr, .blastSrc = 1, .blastModel = BlastModel::Flight},
-    {.id = 6, .heldClass = L"prop_funGun_stickyLauncher_C", .seat = false, .kind = Kind::Launcher, .fungunRule = true,
+    {.id = 6, .heldClass = L"prop_funGun_stickyLauncher_C", .seat = false, .kind = Kind::Launcher, .fungunRule = true, .heldIsGun = true,
      .bulletReload = 0.5f, .burst = 12, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
      .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 2500.f, .entryLifeMs = kUntilBlast, .maxLifeMs = 0,
      .maxFlightMs = 0,
      .shotClass = L"prop_stickybomb_C", .shotClassAlt = nullptr, .blastSrc = 2, .blastModel = BlastModel::Fixed},
-    {.id = 7, .heldClass = L"car1_witch_C", .seat = true, .kind = Kind::Launcher, .fungunRule = false,
+    {.id = 7, .heldClass = L"car1_witch_C", .seat = true, .kind = Kind::Launcher, .fungunRule = false, .heldIsGun = false,
      .bulletReload = 0.5f, .burst = 4, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
      .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 10000.f, .entryLifeMs = 32000, .maxLifeMs = 32000,
      .maxFlightMs = 0,
@@ -114,7 +115,7 @@ inline constexpr Row kRows[] = {
     // The fireball gun's fireball flies at the 2500 cm/s its fire body sets and blasts as a rocket does, with its own class's
     // force, damage and radius (explosion_request_host.cpp); its body overrides the base's and spawns a fireball_C. It
     // reloads in 1 s and its magazine holds 1.
-    {.id = 8, .heldClass = L"prop_funGun_fireballgun_C", .seat = false, .kind = Kind::Launcher, .fungunRule = true,
+    {.id = 8, .heldClass = L"prop_funGun_fireballgun_C", .seat = false, .kind = Kind::Launcher, .fungunRule = true, .heldIsGun = true,
      .bulletReload = 1.0f, .burst = 1, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
      .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 2500.f, .entryLifeMs = 32000, .maxLifeMs = 0,
      .maxFlightMs = 0,
@@ -122,30 +123,39 @@ inline constexpr Row kRows[] = {
     // The hosted rows. The kavotia gun's and the Igetis gun's shots trace 50000 cm from their actor and blast at what they
     // strike; the doohickey's laser shoots in its begin play. Each gun's body is its own override of the base's fire. Their
     // bulletReload is 0 (a shot a press, magazines of 100, 100 and 13): 0.5 s is a press floor, as the crossbow's is.
-    {.id = 9, .heldClass = L"prop_funGun_kavotia_C", .seat = false, .kind = Kind::Hosted, .fungunRule = true,
+    // The judge bounds a hosted shot by Facing from its origin against the streamed aim and by the origin's sight from the
+    // eye (shot_judge.cpp), so coneDeg and rangeCm stay 0 and mean nothing here.
+    // Join: rows 9 and 10 are instants (the begin play traces, damages, blasts and ends), so there is nothing to replay; a
+    // blast they make is the explosion lane's, which no joiner is sent either. Row 11's laser is a world actor on the
+    // allowlist: the host's is enrolled when made, and a joiner is sent every enrolled actor; its mirror runs no begin play.
+    {.id = 9, .heldClass = L"prop_funGun_kavotia_C", .seat = false, .kind = Kind::Hosted, .fungunRule = true, .heldIsGun = true,
      .bulletReload = 0.5f, .burst = 4, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
      .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0, .maxFlightMs = 0,
      .shotClass = L"kavotiaShot_C", .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None,
      .hosted = HostedMode::Cancel},
-    {.id = 10, .heldClass = L"prop_funGun_igetis_C", .seat = false, .kind = Kind::Hosted, .fungunRule = true,
+    {.id = 10, .heldClass = L"prop_funGun_igetis_C", .seat = false, .kind = Kind::Hosted, .fungunRule = true, .heldIsGun = true,
      .bulletReload = 0.5f, .burst = 4, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
      .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0, .maxFlightMs = 0,
      .shotClass = L"tentacleBallShot_C", .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None,
      .hosted = HostedMode::Cancel},
-    {.id = 11, .heldClass = L"prop_funGun_doohickey_C", .seat = false, .kind = Kind::Hosted, .fungunRule = true,
+    {.id = 11, .heldClass = L"prop_funGun_doohickey_C", .seat = false, .kind = Kind::Hosted, .fungunRule = true, .heldIsGun = true,
      .bulletReload = 0.5f, .burst = 4, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
      .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0, .maxFlightMs = 0,
      .shotClass = L"doohickeyLazer_C", .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None,
      .hosted = HostedMode::Cancel},
     // The sonic gun is no fun gun: its left use pushes and damages the physics props around its holder's camera. Its
     // holder's own wave, sound and knockback stay the holder's; the push is the host's. One blast a second at most.
-    {.id = 12, .heldClass = L"prop_sonicGun_C", .seat = false, .kind = Kind::Hosted, .fungunRule = false,
+    // Join: an instant on the host's props; where they went is the prop lane's, and there is no actor to replay.
+    {.id = 12, .heldClass = L"prop_sonicGun_C", .seat = false, .kind = Kind::Hosted, .fungunRule = false, .heldIsGun = false,
      .bulletReload = 1.0f, .burst = 2, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
      .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0, .maxFlightMs = 0,
      .shotClass = nullptr, .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None,
      .hosted = HostedMode::Reach},
     // The evil Erie hold's 100th hit drags it off: an erieDrag_C, a world actor, at the hold's place, and the hold is gone.
-    {.id = 13, .heldClass = L"prop_erieHold_evil_C", .seat = false, .kind = Kind::Hosted, .fungunRule = false,
+    // The host does not see the hold's hit count, so the bound is the holder check of the judge and this row's bucket.
+    // Join: the drag-off is a world actor the host enrols; a joiner is sent every enrolled actor (world_actor_sync.h,
+    // QueueConnectBroadcastForSlot), so one mid-flight or landed is mirrored for it.
+    {.id = 13, .heldClass = L"prop_erieHold_evil_C", .seat = false, .kind = Kind::Hosted, .fungunRule = false, .heldIsGun = false,
      .bulletReload = 1.0f, .burst = 2, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
      .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0, .maxFlightMs = 0,
      .shotClass = L"erieDrag_C", .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None,
