@@ -161,7 +161,13 @@ void TestRevisions(Checker& check) {
     check(!S::GateBlocked(b, t0 + 6, 1), "the author of a revision is never blocked by it");
     S::NoteAnnounced(b, 8, 2, 1, t0 + 7);
     check(S::GateBlocked(b, t0 + 8, 1), "the next announce closes it again");
-    check(!S::GateBlocked(b, t0 + 7 + 60'000, 1), "a copy whose fate never arrived is waited for only to the liveness bound");
+    {
+        // The gate says it opened by the bound, on purpose: the line is held, not logged, and asserted as said.
+        ue_wrap::log::Capture held;
+        check(!S::GateBlocked(b, t0 + 7 + 60'000, 1), "a copy whose fate never arrived is waited for only to the liveness bound");
+        check(held.Count(ue_wrap::log::Level::Warn) == 1 && held.Holds("opened by its liveness bound"),
+              "the gate opened by the liveness bound says so");
+    }
     S::Clear();
 }
 
@@ -222,8 +228,14 @@ void TestAnnounceHold(Checker& check) {
     J::Hold(HostCopy(c, 5, small), J::Why::WaitAnnounce);
     J::TickHeld(t0 + J::kAnnounceWaitMs - 1);
     check(WaitsFor(c, J::Why::WaitAnnounce), "a copy waits for its announce up to the bound");
-    J::TickHeld(coop::net::NowMs() + J::kAnnounceWaitMs + 1);
-    check(J::HeldCount() == 0 && !S::Heard(c, 5), "a copy whose announce never came is dropped at the bound");
+    {
+        // The drop at the bound says so, on purpose: the line is held, not logged, and asserted as said.
+        ue_wrap::log::Capture held;
+        J::TickHeld(coop::net::NowMs() + J::kAnnounceWaitMs + 1);
+        check(J::HeldCount() == 0 && !S::Heard(c, 5), "a copy whose announce never came is dropped at the bound");
+        check(held.Count(ue_wrap::log::Level::Warn) == 1 && held.Holds("did not announce revision 5"),
+              "a copy dropped at the bound says the announce never came");
+    }
 
     // A board's death drops its copy and what was heard of it.
     const BoardKey d{kKind, 103};
