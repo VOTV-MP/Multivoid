@@ -216,8 +216,11 @@ void* NearFieldAttenuation() {
     if (!sNear) {
         ue_wrap::engine::SoundAttenuationConfig cfg{};   // sphere, as att_default is
         cfg.distanceAlgorithm = 0;                       // linear, as att_default is
-        cfg.extents[0] = 300.f;                          // full volume within 3 m
-        cfg.falloffDistance = 1700.f;                    // silent 17 m further out, 20 m from the source
+        // Two chosen numbers, not measured ones. 3 m: a player standing at the device, arm's reach of a desk or a switch,
+        // hears it as the presser does. 20 m: past the room the device stands in, so the same press is not heard across
+        // the base. The game's own att_default is full within 5 m and audible to 155 m.
+        cfg.extents[0] = kNearFullCm;                    // full volume within 3 m
+        cfg.falloffDistance = kNearSilentCm - kNearFullCm;   // silent 17 m further out, 20 m from the source
         sNear = ue_wrap::engine::SpawnSoundAttenuation(cfg);
         if (sNear) UE_LOGI("prop_sound: near-field attenuation built (full within %.0f cm, silent past %.0f cm)",
                            cfg.extents[0], cfg.extents[0] + cfg.falloffDistance);

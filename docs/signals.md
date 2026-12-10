@@ -161,15 +161,16 @@ interpolated on the mirror and written as a pure memcpy the widget repaints
 (`coop/interactables/desk_cursor_sync`). The sounds the presser hears (key clicks, verb beeps,
 the fail tone, the cursor and ping loops) are forwarded at the native audio seam, the component's
 play and activate calls, as effect events (`coop/interactables/desk_snd_fx`); the two loops are
-state and are re-sent to a joiner from the components' ground truth. Each plays on the desk's own component, so it is
-heard from the desk with the component's falloff, the game's `att_default` (full within 5 m, fading over 150 m). The
-cursor's loop (`corrds_loop`) is the one the game gives none: it plays only under the player at the desk in single
-player, but another player's replay of it played at full volume across the whole map, so each peer gives it the
-ping loop's falloff once per desk `[V]` (`coop/dev/deskaudio_probe`, row `deskaudio_probe`: every component
-read `att_default` but that loop, which read none; after the change it reads `att_default` too). The probe now
-says `rig: VERDICT deskaudio PASS` when the loop holds the ping loop's settings and `FAIL` when it holds none, once
-the lane has tried the loop's falloff for the desk; its red is `deskaudio_att_off` `[?]`. That the fade is heard
-with distance stays for a listener's ears `[?]`.
+state and are re-sent to a joiner from the components' ground truth. Each plays on the desk's own component, so the
+player at the desk hears exactly what single player plays, through the component's own falloff, the game's `att_default`
+(full within 5 m, fading over 150 m; the cursor loop `corrds_loop` has none). That falloff is no use to another player's
+replay of the same sound: it was heard across the whole base, the cursor loop across the whole map. So a replay of a
+peer's desk sound holds a near falloff (full within 3 m, silent past 20 m, `coop/props/prop_sound`) for that play only
+and the component is given back what it held (`coop/interactables/desk_snd_fx`, `ScopedNearFalloff`) `[?]`. The probe
+(`coop/dev/deskaudio_probe`, row `deskaudio_probe`, both peers) has the client press a desk button; the host reads the
+replayed component at the replay and says `rig: VERDICT deskaudio PASS` when it is spatialized at the desk and holds
+the near falloff, `FAIL` otherwise; its red is `deskaudio_att_off` `[?]`. That the fade is heard with distance stays
+for a listener's ears `[?]`.
 
 A liquid on the desk shorts it: a thrown liquid's projectile (`grimeProjectile_C`) that strikes it and a sponge
 bucket's pour that overlaps it call the desk's own `shortCircuit`, which sparks for about ten seconds and then puts

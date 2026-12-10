@@ -8,6 +8,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 
+#include <array>
 #include <chrono>
 #include <cstring>
 #include <string>
@@ -21,7 +22,7 @@ namespace R = ue_wrap::reflection;
 using Clock = std::chrono::steady_clock;
 
 // The frozen wire-order component name table (protocol.h DeskSndComp).
-const wchar_t* const kCompNames[kCompCount] = {
+constexpr const wchar_t* kCompNames[] = {
     L"audio_coordKeyPress",     // 0
     L"audio_coordFail",         // 1
     L"audio_coordButtonSound",  // 2
@@ -30,10 +31,18 @@ const wchar_t* const kCompNames[kCompCount] = {
     L"audio_coord_pingLoop",    // 5 (loop)
     L"deny",                    // 6 (the refiner's refusal, fired by Activate)
 };
+// A name short of kCompCount would leave a component resolved at offset 0, the desk's vtable pointer: the count is held.
+static_assert(sizeof(kCompNames) / sizeof(kCompNames[0]) == kCompCount, "one name per desk sound component");
 
 // ---- class-level resolves (persist across level reloads) ----
 void*   g_deskCls = nullptr;
-int32_t g_compOff[kCompCount] = {-1, -1, -1, -1, -1, -1, -1};   // one per kCompNames entry: an unresolved one reads < 0
+// One per component, each -1 until resolved (a zero would read as the desk's first word): sized from kCompCount, filled
+// at construction, so a count that moves cannot leave an entry at zero.
+std::array<int32_t, kCompCount> g_compOff = [] {
+    std::array<int32_t, kCompCount> a{};
+    a.fill(-1);
+    return a;
+}();
 bool    g_offsetsResolved = false;
 
 void*   g_playFn = nullptr;       // AudioComponent:Play(StartTime)
@@ -234,8 +243,9 @@ bool ReplaySetActive(int compIdx, bool on) {
     return component_calls::SetActive(g_comps[compIdx], on, on);
 }
 
-bool SetAttenuation(int compIdx, void* att) {
-    if (compIdx < 0 || compIdx >= kCompCount || !att || !g_compsValid) return false;
+bool SwapAttenuation(int compIdx, void* att, void*& prev) {
+    prev = nullptr;
+    if (compIdx < 0 || compIdx >= kCompCount || !g_compsValid) return false;
     if (!R::IsLiveByIndex(g_desk, g_deskIdx)) { g_compsValid = false; return false; }
     static int32_t s_attOff = -2;
     if (s_attOff == -2) {
@@ -243,8 +253,16 @@ bool SetAttenuation(int compIdx, void* att) {
         s_attOff = audioCls ? R::FindPropertyOffset(audioCls, L"AttenuationSettings") : -1;
     }
     if (s_attOff < 0) return false;
-    *reinterpret_cast<void**>(static_cast<uint8_t*>(g_comps[compIdx]) + s_attOff) = att;
+    void** const slot = reinterpret_cast<void**>(static_cast<uint8_t*>(g_comps[compIdx]) + s_attOff);
+    prev = *slot;
+    *slot = att;
     return true;
+}
+
+void* Component(int compIdx) {
+    if (compIdx < 0 || compIdx >= kCompCount || !g_compsValid) return nullptr;
+    if (!R::IsLiveByIndex(g_desk, g_deskIdx)) { g_compsValid = false; return nullptr; }
+    return g_comps[compIdx];
 }
 
 bool ReplayActivate(int compIdx) {

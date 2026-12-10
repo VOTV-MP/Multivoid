@@ -58,7 +58,8 @@ void OnDisconnect();
 // While one lives, a 2D sound the game plays (GameplayStatics::PlaySound2D) is cancelled, counted and kept. A peer's replay
 // of another player's action runs the game's own function, whose 2D sound is heard by the presser alone in single player:
 // here it would play at full volume wherever the listener stands. PlaceAt plays the kept sounds at an actor instead, with
-// the world's falloff (att_default), so they are heard near it and nowhere else.
+// the near falloff (prop_sound::NearFieldAttenuation), so they are heard near it and nowhere else. Only a replay of
+// another peer's action holds one; the sounds of this player's own action are never cancelled.
 class ScopedSuppress2D {
 public:
     ScopedSuppress2D();

@@ -1,7 +1,8 @@
-// coop/dev/deskaudio_probe.h -- [dev] whether the signal desk's sound components are heard in space
-// (row deskaudio_probe, env VOTVCOOP_DESKAUDIO_PROBE), for Ghezra/Multivoid issue 29: each component's spatialization
-// and attenuation, and its sound's, logged once, then `rig: VERDICT deskaudio PASS|FAIL|INVALID` (PASS: the cursor loop
-// holds the ping loop's attenuation settings; FAIL: none or others). Red: deskaudio_att_off.
+// coop/dev/deskaudio_probe.h -- [dev] whether a desk sound a peer pressed is heard in space, not across the base
+// (row deskaudio_probe, env VOTVCOOP_DESKAUDIO_PROBE), for Ghezra/Multivoid issue 29. Set on both peers: the client
+// presses a desk button, the host reads the played component at its replay and says `rig: VERDICT deskaudio
+// PASS|FAIL|INVALID` (PASS: spatialized at the desk, holding the near falloff, full within 3 m and silent past 20 m).
+// Red: deskaudio_att_off.
 #pragma once
 
 namespace coop::net { class Session; }

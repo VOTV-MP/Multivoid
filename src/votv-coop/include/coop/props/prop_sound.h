@@ -22,8 +22,14 @@ namespace coop::prop_sound {
 
 // The falloff for a sound only the ones near its source should hear: full within 3 m, silent past 20 m, linear between.
 // att_default, the game's own world falloff, is full within 5 m and still audible at 155 m, which on one base is
-// everywhere. Built once, rooted for the process; the game's att_default when it could not be built (said). Game thread.
+// everywhere. It serves ONLY the replay of another peer's desk or device sound; the presser's own sounds keep the game's
+// falloffs, as in single player. Built once, rooted for the process; the game's att_default when it could not be built
+// (said). Game thread.
 void* NearFieldAttenuation();
+
+// The near falloff's two distances, in cm from the source (chosen, not measured; the reasons are in prop_sound.cpp).
+inline constexpr float kNearFullCm = 300.f;      // full volume within it
+inline constexpr float kNearSilentCm = 2000.f;   // silent past it
 
 // A sound the game plays 2D for its own player, played at `actor`'s place through the near-field falloff, for a peer that
 // is not the one who caused it (coop/world/sound_relay's ScopedSuppress2D). False when the actor, the sound or the
