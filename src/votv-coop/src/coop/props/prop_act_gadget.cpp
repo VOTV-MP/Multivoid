@@ -24,6 +24,7 @@
 #include "coop/props/prop_act_request.h"
 #include "coop/props/prop_act_state.h"
 
+#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -41,6 +42,7 @@ namespace {
 
 namespace N  = coop::net;
 namespace E  = ue_wrap::engine;
+namespace R  = ue_wrap::reflection;
 namespace EL = coop::element;
 namespace sg = ue_wrap::script_gate;
 namespace RQ = coop::prop_act_request;
@@ -192,10 +194,11 @@ bool Valid(const uint8_t* buf, uint8_t len) {
 bool Write(void* prop, const uint8_t* buf, uint8_t len, bool /*join: an angle or an alarm is its look either way*/) {
     K::Kv kv;
     if (!K::Unpack(buf, len, kv) || static_cast<int>(kv.kind) != KindOf(prop)) return false;
+    // Run whatever the copy's fields hold: the asker's own hold the wanted state while its mesh never turned (its setAngle or
+    // setAlarmed was cancelled), and both bodies are idempotent.
     if (kv.kind == kTripod) {
-        uint32_t now = 0;
-        if (kv.value >= 0 && !(PackAngles(prop, now) && now == static_cast<uint32_t>(kv.value))) TurnTo(prop, static_cast<uint32_t>(kv.value));
-    } else if (PackClock(prop) != static_cast<uint32_t>(kv.value)) {
+        if (kv.value >= 0) TurnTo(prop, static_cast<uint32_t>(kv.value));
+    } else {
         WriteClock(prop, static_cast<uint32_t>(kv.value));
     }
     if (kv.value >= 0) g_known[EidOf(prop)] = static_cast<uint32_t>(kv.value);
@@ -247,14 +250,23 @@ sg::Verdict PreClockSet(const sg::Call& c) {
     return FromLoad(c) || Known(c.object, now) ? sg::Verdict::Run : AskWanted(c.object, kOpAlarm, now, 2);
 }
 
+// The Lambert's beam hidden as its own body hides it when no one stands in range (`beam->SetVisibility(overlap, false)`): the
+// cancelled body would leave it lit and aimed from anywhere.
+void HideBeam(void* lambert) {
+    void* const beam = K::Comp(lambert, L"beam");
+    ue_wrap::ParamFrame f(beam ? R::FindDispatchFunctionCached(R::ClassOf(beam), L"SetVisibility") : nullptr);
+    if (f.valid() && f.Set<bool>(L"bNewVisibility", false) && f.Set<bool>(L"bPropagateToChildren", false)) ue_wrap::Call(beam, f);
+}
+
 // EVERY PEER: a Lambert heals this machine's own player only while that player's capsule is in the Lambert's sphere, the test
 // the game's own body makes of every player it finds.
 sg::Verdict PreLambert(const sg::Call& c) {
     if (!K::Linked() || !c.object) return sg::Verdict::Run;
     void* const me = coop::players::Registry::Get().Local();
     ue_wrap::FVector at{};
-    if (!me || !E::TryGetActorLocation(c.object, at)) return sg::Verdict::Cancel;
-    return K::CapsuleNear(me, at, kHealSphereCm) ? sg::Verdict::Run : sg::Verdict::Cancel;
+    if (me && E::TryGetActorLocation(c.object, at) && K::CapsuleNear(me, at, kHealSphereCm)) return sg::Verdict::Run;
+    HideBeam(c.object);
+    return sg::Verdict::Cancel;
 }
 
 // ---- the host's half ----

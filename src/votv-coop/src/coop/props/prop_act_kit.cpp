@@ -9,8 +9,10 @@
 #include "coop/props/prop_act_request.h"
 
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/actors/character_base.h"
 #include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/fname_utils.h"
+#include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/engine/engine.h"
@@ -177,12 +179,28 @@ void* Comp(void* o, const wchar_t* name) {
     return c && *c && R::IsLive(*c) ? *c : nullptr;
 }
 
+namespace {
+// A capsule component's own scaled size, as the game's overlap test sees it (the component's `GetScaled...` read).
+bool ScaledRead(void* capsule, const wchar_t* fn, float& out) {
+    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(capsule), fn));
+    if (!f.valid() || !ue_wrap::Call(capsule, f)) return false;
+    out = f.Get<float>(L"ReturnValue");
+    return true;
+}
+}  // namespace
+
 bool CapsuleNear(void* body, const ue_wrap::FVector& point, float reach) {
+    static bool said = false;
     ue_wrap::FVector at{};
-    if (!body || !R::IsLive(body) || !ue_wrap::engine::TryGetActorLocation(body, at)) return false;
-    const float r = ue_wrap::engine::GetActorCharacterRadius(body);
-    const float half = ue_wrap::engine::GetActorCharacterHalfHeight(body) - r;   // the axis the capsule's radius is swept along
-    if (r <= 0.f || half < 0.f) return false;
+    float r = 0.f, half = 0.f;
+    void* const capsule = body && R::IsLive(body) ? ue_wrap::character_base::CapsuleComponent(body) : nullptr;   // live, or null
+    if (!capsule || !ue_wrap::engine::TryGetActorLocation(body, at) || !ScaledRead(capsule, L"GetScaledCapsuleRadius", r) ||
+        !ScaledRead(capsule, L"GetScaledCapsuleHalfHeight", half) || r <= 0.f || half < r) {
+        if (!said) UE_LOGW("prop_act_kit: a character's capsule could not be read -- the overlap test it stands for answers no");
+        said = true;
+        return false;
+    }
+    half -= r;   // the axis the capsule's radius is swept along
     float dz = point.Z - at.Z;
     dz = dz > half ? dz - half : (dz < -half ? dz + half : 0.f);
     const float dx = point.X - at.X, dy = point.Y - at.Y;

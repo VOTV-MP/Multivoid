@@ -86,7 +86,8 @@ it), the reply's count for the drill, and the six-byte state.
   cannot put an item in a client's hands. Its op is the kind (1..4).
 - **Gadget** (`prop_act_gadget`, family 29, state kind 14, HostRun, a wanted state): a camcorder tripod's angles (each turn asked as the angles
   it leaves) and a table clock's alarm (its menu's setting and its switch; a want may stop a ringing, never start one); and a
-  Lambert's heal, kept to each machine's own player while that player's capsule is in the Lambert's 250 cm sphere.
+  Lambert's heal, kept to each machine's own player while that player's (scaled) capsule is in the Lambert's 250 cm sphere, its beam hidden otherwise as the game's own body hides
+  it. A copy runs the host's told angles or alarm whatever its own fields hold.
 - **Touch** (`prop_act_touch`, family 30, HostRun): a spatula's flip (the asker holds a spatula), a spooky pumpkin's take, a food's slice, a
   safe's opening (the safe is locked on the host's copy and the ask carries the typed code, which the host compares with the safe's
   own, or none with a hacksaw in the asker's hand: what the game's entry and its hack require); and the host's bodies a client's

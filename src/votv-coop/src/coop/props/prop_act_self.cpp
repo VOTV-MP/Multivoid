@@ -392,10 +392,6 @@ bool ApplyHostRun(N::Session& s, uint8_t slot, const N::PropActRequestPayload& r
 }
 
 void OnDisconnect() {
-    // The session's asks of the ported families (prop_act_kit counts them, every family's), said once at its end.
-    const K::dev::Seen seen = K::dev::Read();
-    if (seen.asked) UE_LOGI("prop_act_kit: session end -- %u asks of the ported families, %u answered (%u granted)", seen.asked,
-                            seen.replies, seen.granted);
     g_spawnedAt = 0;
     g_leftFor.clear();
     std::memset(g_handLeft, 0, sizeof(g_handLeft));
