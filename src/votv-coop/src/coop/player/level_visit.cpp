@@ -544,8 +544,8 @@ void RemoveWorldDuplicates() {
         void* cls = OI::ClassByName(name);
         std::vector<void*> found;
         struct Ctx { void* level; std::vector<void*>* out; } c{g_level, &found};
-        if (cls)
-            OI::ForEachInstance(cls, [](void* ctx, void* o, int32_t) {
+        if (cls)   // the ATV lane counts the family (ATV_Child_C and the car1_ cars), so the map's copy may be any of them
+            OI::ForEachInstanceOfKind(cls, [](void* ctx, void* o, int32_t) {
                 auto* k = static_cast<Ctx*>(ctx);
                 if (R::IsLive(o) && R::OuterOf(o) == k->level) k->out->push_back(o);
             }, &c);

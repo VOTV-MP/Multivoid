@@ -306,8 +306,8 @@ void OnPrinterEnd(const coop::element::death_seam::ActorEnd& end) {
 void SendJobs(int slot) {
     N::Session* const s = Live();
     if (!s) return;
-    if (void* const cls = OI::ClassByName(L"3dPrinterAnim_C"))
-        OI::ForEachInstance(cls, [](void*, void* obj, int32_t) {
+    if (void* const cls = OI::ClassByName(L"3dPrinterAnim_C"))   // 3dPrinter_desktop_C prints too
+        OI::ForEachInstanceOfKind(cls, [](void*, void* obj, int32_t) {
             if (obj && R::IsLive(obj) && !R::NameStartsWith(R::NameOf(obj), L"Default__") && !g_jobs.count(obj) &&
                 Get<uint8_t>(obj, L"active", 0) && BeginJob(obj, -1))
                 UE_LOGI("printer_sync: printer eid=%u was printing before any peer joined -- its job is recorded now",

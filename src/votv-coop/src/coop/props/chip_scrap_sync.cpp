@@ -122,7 +122,13 @@ bool IsClient() {
     return s && s->role() == N::Role::Client;
 }
 
-bool IsPile(void* obj) { return obj && R::IsLive(obj) && R::NameEquals(R::NameOf(R::ClassOf(obj)), kPileClass); }
+// A chip pile or one of its subclasses (erie, leaves, wetConcrete): none has a turnIntoScrap of its own, so the scoop the
+// hook catches on the base class runs on theirs.
+bool IsPile(void* obj) {
+    if (!obj || !R::IsLive(obj)) return false;
+    void* const base = OI::ClassByName(kPileClass);
+    return base && R::IsDescendantOfAny(R::ClassOf(obj), &base, 1, 8);
+}
 
 float Dist2(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
     const float dx = a.X - b.X, dy = a.Y - b.Y, dz = a.Z - b.Z;
@@ -174,7 +180,8 @@ struct Nearest {
 void ConsiderPile(void* ctx, void* obj, int32_t) {
     Nearest& n = *static_cast<Nearest*>(ctx);
     ue_wrap::FVector q{};
-    if (!IsPile(obj) || !E::TryGetActorLocation(obj, q)) return;
+    // The walk lists the pile classes only, each with its default object, which is no pile in the world.
+    if (!R::IsLive(obj) || R::NameStartsWith(R::NameOf(obj), L"Default__") || !E::TryGetActorLocation(obj, q)) return;
     const float d = Dist2(q, n.at);
     if (d < n.bestD) {
         n.bestD = d;
@@ -199,7 +206,7 @@ void* Resolve(const N::ChipScrapAskPayload& p) {
     Nearest n;
     n.at = ue_wrap::FVector{p.x, p.y, p.z};
     n.bestD = kPlaceCm * kPlaceCm;
-    OI::ForEachInstance(cls, &ConsiderPile, &n);
+    OI::ForEachInstanceOfKind(cls, &ConsiderPile, &n);
     return n.best;
 }
 

@@ -160,7 +160,8 @@ void* PrintedClass() {
 }
 bool IsPrinter(void* actor) {
     if (!g_printerClass || !R::IsLive(g_printerClass)) g_printerClass = OI::ClassByName(L"3dPrinterAnim_C");
-    return actor && g_printerClass && R::ClassOf(actor) == g_printerClass;
+    // 3dPrinter_desktop_C has no function of its own: it is a printer, and its job is the lane's like the base's.
+    return actor && g_printerClass && R::IsDescendantOfAny(R::ClassOf(actor), &g_printerClass, 1, 8);
 }
 
 std::vector<void*> AllPrinted() {
