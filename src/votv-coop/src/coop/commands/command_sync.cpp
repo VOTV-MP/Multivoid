@@ -378,6 +378,10 @@ void Install(coop::net::Session* s) { g_session.store(s, std::memory_order_relea
 coop::commands::Registry& Commands() {
     UE_ASSERT_GAME_THREAD("command_sync::Commands");
     static RegistryHolder holder;
+    // RegistryHolder's constructor is the only place a command or node is registered and the server
+    // settings the snapshot lists are a constant table, so the command set is complete when it
+    // returns: this one build is the whole set and never needs a refresh. A registration added
+    // anywhere else would have to publish again.
     static const bool published = [&] {
         PublishCompletionCatalog(holder.registry);
         return true;

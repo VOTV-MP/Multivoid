@@ -6,6 +6,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/text/case_fold.h"
 #include "coop/text/utf8_codec.h"
+#include "l10n/mark.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -250,12 +251,13 @@ void SuggestPlayers(std::string_view prefix,
     for (auto& it : items) out.push_back(std::move(it.c));
 
     if (allowSelectors && !hashMode) {
+        // The descriptions are msgids: the chat input translates a hint where it draws it.
         struct Sel { const char* tok; const char* desc; };
         constexpr Sel kSelectors[] = {
-            {"@s", "yourself"},
-            {"@p", "nearest player"},
-            {"@a", "all players"},
-            {"@r", "random player"},
+            {"@s", L10N_MARK("yourself")},
+            {"@p", L10N_MARK("nearest player")},
+            {"@a", L10N_MARK("all players")},
+            {"@r", L10N_MARK("random player")},
         };
         for (const Sel& s : kSelectors) {
             if (prefix.empty() || std::string_view(s.tok).rfind(prefix, 0) == 0) {
@@ -444,7 +446,7 @@ CompletionResult CompleteCommandLine(const CompletionCatalog& catalog,
             SuggestChoices({"true", "false"}, activeWord, arg.name, res.candidates);
             break;
         case ArgKind::Duration:
-            SuggestChoices({"5m", "30m", "1h", "1d"}, activeWord, "duration", res.candidates);
+            SuggestChoices({"5m", "30m", "1h", "1d"}, activeWord, L10N_MARK("duration"), res.candidates);
             break;
         default:
             break;

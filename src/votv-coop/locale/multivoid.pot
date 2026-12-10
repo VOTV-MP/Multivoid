@@ -7,6 +7,11 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
+#: src/ui/chat_input.cpp
+#, c-format
+msgid "  ... (%1$d/%2$d)"
+msgstr ""
+
 #: src/ui/voice_panel.cpp
 #, c-format
 msgid "%.0f cm"
@@ -1774,6 +1779,10 @@ msgstr ""
 msgid "Sun position"
 msgstr ""
 
+#: src/ui/chat_input.cpp
+msgid "Tab = complete, Up/Down = choose, click = pick"
+msgstr ""
+
 #: src/ui/server_settings_pane.cpp
 msgid "Takes effect at the next session."
 msgstr ""
@@ -2688,6 +2697,10 @@ msgstr ""
 msgid "[volume-gated]"
 msgstr ""
 
+#: src/coop/commands/command_complete.cpp
+msgid "all players"
+msgstr ""
+
 #: src/ui/cheat_events_pane.cpp
 msgid "ambient"
 msgstr ""
@@ -2846,6 +2859,10 @@ msgstr ""
 msgid "drops sushi + the enasus note"
 msgstr ""
 
+#: src/coop/commands/command_complete.cpp
+msgid "duration"
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "event_crys"
 msgstr ""
@@ -2956,6 +2973,10 @@ msgstr ""
 msgid "n/a"
 msgstr ""
 
+#: src/coop/commands/command_complete.cpp
+msgid "nearest player"
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "noiser_C x3 (alien noises)"
 msgstr ""
@@ -3032,6 +3053,10 @@ msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
 msgid "push-to-talk"
+msgstr ""
+
+#: src/coop/commands/command_complete.cpp
+msgid "random player"
 msgstr ""
 
 #: src/ui/admin_panel.cpp
@@ -3250,6 +3275,10 @@ msgstr ""
 
 #: src/ui/browser_input_screens.cpp
 msgid "your name"
+msgstr ""
+
+#: src/coop/commands/command_complete.cpp
+msgid "yourself"
 msgstr ""
 
 #: src/ui/scoreboard.cpp

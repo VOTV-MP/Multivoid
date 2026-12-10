@@ -71,4 +71,8 @@ bool IsForeground();
 // can type at the console and chat.
 bool MayTakeKey(unsigned vk);
 
+// MayTakeKey without the foreground term: only whether the game or a menu text widget owns `vk` right
+// now. A dev drill running in a window nobody has focused asks this to learn every other gate holds.
+bool KeyFreeOfTextOwner(unsigned vk);
+
 }  // namespace coop::input::input_owner

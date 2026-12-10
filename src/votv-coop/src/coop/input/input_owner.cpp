@@ -565,8 +565,9 @@ bool KeyCouldBeConsumedByText(unsigned vk) {
     }
 }
 
-bool MayTakeKey(unsigned vk) {
-    if (!IsForeground()) return false;
+bool MayTakeKey(unsigned vk) { return IsForeground() && KeyFreeOfTextOwner(vk); }
+
+bool KeyFreeOfTextOwner(unsigned vk) {
     // A key the game cannot turn into text is ours whoever owns the keyboard; F1 works inside the
     // console.
     if (!KeyCouldBeConsumedByText(vk)) return true;

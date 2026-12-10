@@ -9,6 +9,10 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 #, c-format
+msgid "  ... (%1$d/%2$d)"
+msgstr "[[  ... (%1$d/%2$d)]]"
+
+#, c-format
 msgid "%.0f cm"
 msgstr "[[%.0f cm]]"
 
@@ -1420,6 +1424,9 @@ msgstr "[[Story]]"
 msgid "Sun position"
 msgstr "[[Sun position]]"
 
+msgid "Tab = complete, Up/Down = choose, click = pick"
+msgstr "[[Tab = complete, Up/Down = choose, click = pick]]"
+
 msgid "Takes effect at the next session."
 msgstr "[[Takes effect at the next session.]]"
 
@@ -2118,6 +2125,9 @@ msgstr "[[[volume ?]]]"
 msgid "[volume-gated]"
 msgstr "[[[volume-gated]]]"
 
+msgid "all players"
+msgstr "[[all players]]"
+
 msgid "ambient"
 msgstr "[[ambient]]"
 
@@ -2237,6 +2247,9 @@ msgstr "[[drops a croissant + the enacros note]]"
 msgid "drops sushi + the enasus note"
 msgstr "[[drops sushi + the enasus note]]"
 
+msgid "duration"
+msgstr "[[duration]]"
+
 msgid "event_crys"
 msgstr "[[event_crys]]"
 
@@ -2326,6 +2339,9 @@ msgstr "[[muting the microphone]]"
 msgid "n/a"
 msgstr "[[n/a]]"
 
+msgid "nearest player"
+msgstr "[[nearest player]]"
+
 msgid "noiser_C x3 (alien noises)"
 msgstr "[[noiser_C x3 (alien noises)]]"
 
@@ -2384,6 +2400,9 @@ msgstr "[[places the picnic props]]"
 
 msgid "push-to-talk"
 msgstr "[[push-to-talk]]"
+
+msgid "random player"
+msgstr "[[random player]]"
 
 msgid "reason (shown in the Banned list)"
 msgstr "[[reason (shown in the Banned list)]]"
@@ -2548,6 +2567,9 @@ msgstr "[[written by a build with another log format]]"
 
 msgid "your name"
 msgstr "[[your name]]"
+
+msgid "yourself"
+msgstr "[[yourself]]"
 
 msgctxt "cremate"
 msgid "Send to the crematorium"

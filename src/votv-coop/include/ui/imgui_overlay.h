@@ -75,5 +75,12 @@ void ForceScoreboardOpen();
 // This exists so the next reading is one log line rather than a bisect.
 std::string CaptureOwners();
 
+// Why T would not open the chat bar this moment, in words ("a surface holds input (console)", "this process's
+// window is not the foreground window", "no coop session is active"), or "" when nothing blocks it. The window
+// procedure opens the bar on the same answer, so it never differs from what a pressed T does. With
+// `ignoreForeground` the foreground-window gate is left out: a dev drill in a window nobody has focused asks
+// whether every OTHER gate holds. Any thread.
+std::string ChatOpenBlocker(bool ignoreForeground = false);
+
 
 }  // namespace ui::imgui_overlay

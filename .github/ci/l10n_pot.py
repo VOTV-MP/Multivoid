@@ -52,6 +52,7 @@ ALLOWLIST = [
     "src/coop/building/building_inert.cpp",
     "src/coop/cheats/cheat_request.cpp",
     "src/coop/cheats/self_teleport.cpp",
+    "src/coop/commands/command_complete.cpp",
     "src/coop/commands/command_sync.cpp",
     "src/coop/comms/peer_action_feed.cpp",
     "src/coop/creatures/kerfur_command_answer.cpp",

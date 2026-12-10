@@ -359,6 +359,30 @@ bool BringUpFromSeam(const overlay_backend::FrameTarget& t) {
 // the run: no hotkey opens a surface and CaptureActive() is false, so no input is swallowed for a UI that no
 // longer draws.
 void OverlayDown() { g_imguiReady.store(false, std::memory_order_release); }
+
+namespace {
+// The gate that keeps T from opening the chat bar, in the order the hotkey asks them; null when none does.
+// The window procedure opens the bar on exactly this answer, so a name it gives is the gate in the way.
+const char* ChatOpenGate(bool ignoreForeground) {
+    if (!g_imguiReady.load(std::memory_order_acquire)) return "ImGui is not up";
+    if (CaptureActive()) return "a surface holds input";
+    if (PauseMenuOpen()) return "the pause menu is open";
+    if (!ignoreForeground && !coop::input::input_owner::IsForeground())
+        return "this process's window is not the foreground window";
+    if (!coop::input::input_owner::KeyFreeOfTextOwner(ui::overlay_hotkeys::kChatVk)) return "the game or a menu owns text input";
+    if (!coop::chat_sync::SessionActive()) return "no coop session is active";
+    return nullptr;
+}
+}  // namespace
+
+std::string ChatOpenBlocker(bool ignoreForeground) {
+    const char* gate = ChatOpenGate(ignoreForeground);
+    if (!gate) return std::string();
+    std::string out = gate;
+    if (CaptureActive()) out += " (" + CaptureOwners() + ")";
+    return out;
+}
+
 bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t lParam,
                          intptr_t& result) {
     HWND hwnd = static_cast<HWND>(hwndRaw);
@@ -428,8 +452,7 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
     // start with a "t". Known gap: !CaptureActive() means the loading screen and the host
     // scoreboard, which own input but no text, still swallow T, so chat is unreachable during a
     // join; curing it means splitting CaptureActive by whether the surface takes typed text.
-    if (msg == WM_KEYDOWN && wParam == ui::overlay_hotkeys::kChatVk && imguiUp && !CaptureActive() && !PauseMenuOpen() &&
-        coop::input::input_owner::MayTakeKey(ui::overlay_hotkeys::kChatVk) && coop::chat_sync::SessionActive()) {
+    if (msg == WM_KEYDOWN && wParam == ui::overlay_hotkeys::kChatVk && imguiUp && ChatOpenGate(false) == nullptr) {
         ProbeKeyMsg(msg, wParam, "SWALLOWED by the T-chat hotkey");
         ui::chat_input::Open();
         result = 0;
