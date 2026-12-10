@@ -19,6 +19,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/element/element.h"
+#include "coop/element/intent_authority.h"
 #include "coop/element/registry.h"
 #include "coop/items/hook_sync.h"
 #include "coop/net/net_clock.h"
@@ -99,6 +100,14 @@ constexpr uint8_t kOn = 1;                            // the one flag of a toy, 
 constexpr uint8_t kAwake = 1, kLoose = 2;             // an obelisk
 constexpr uint8_t kFurHas1 = 1, kFurHas2 = 2, kFurActive = 4;
 constexpr float kPullTension = 350.f;                 // a hook's pull past this frees an obelisk
+// Each verb's own reach, from the asker's body to the prop's bounds as every family's reachUU is read (the authority adds its pose slack
+// to each): the walk sphere's radius (the obelisk Blueprint's template) and a body's capsule for the wake, hook_C's maxDist for the
+// pull, and the use trace's 400 for the presses. The family's reachUU is the widest of them; the judge holds each op to its own.
+constexpr float kWalkSphereUU = 1000.f;
+constexpr float kCapsuleUU = 100.f;
+constexpr float kWakeReachUU = kWalkSphereUU + kCapsuleUU;
+constexpr float kPullReachUU = 500.f;
+constexpr float kPressReachUU = 400.f;
 constexpr int32_t kMaxDrops = 0xFFFF;                 // a sauce's drops (64 in a full one), bounded for the receive check
 constexpr uint64_t kFlashMs = 2000;                   // a woken furfur altar's light shows this long
 constexpr const char* kDead = "a client's verb on a curio runs on its own copy alone, unasked, and the copies diverge";
@@ -367,6 +376,9 @@ sg::Verdict PreObeliskHook(const sg::Call& c) {
 }
 
 // CLIENT: the host's bodies alone: a sauce's pour, a varg's coal and water, a furfur altar's slots and its waking.
+// A SHARED sauce's tick is cancelled here: its drops, and the ignite they cause on what they fall on, are the host's (its own tick
+// pours and ignites, and fire is the host's aspect); the count comes back in this family's state. prop_act_fire_ask's row on the same
+// tick therefore sees only ticks that run: the host's, and a client's copy that is no shared element (the sauce in its own hand).
 sg::Verdict PreHostOnly(const sg::Call& c) { return ClientOwn(c) && !GateOff() ? sg::Verdict::Cancel : sg::Verdict::Run; }
 
 // ---- the host's watches: a body that moved the state tells it ----
@@ -406,7 +418,12 @@ bool InWalkBox(void* prop, uint8_t slot) {
 // asker's hook that it could judge by (hook_C computes it in its own tick), so the tie is what the host proves.
 bool PulledByAskersHook(void* prop, uint8_t slot) { return coop::hook_sync::PlayerHookHolders(prop).Has(slot); }
 
-std::optional<Tally> Judge(N::Session&, uint8_t slot, const N::PropActRequestPayload& req, void* prop) {
+// Whether the asker's body is within `reach` of the prop, as the family's own reach gate reads it (prop_act_judge::ReadTarget).
+bool WithinReach(N::Session& session, uint8_t slot, void* prop, float reach) {
+    return EL::IntentTarget::ForClientIntent(session, slot, reach).Authorize(prop).outcome == EL::IntentOutcome::Ok;
+}
+
+std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRequestPayload& req, void* prop) {
     const Op op = OpOf(req);
     if (op == 0 || op >= kOpEnd || !K::ZeroFrom(req.verb, 1) || KindOf(prop) != kOpKind[op]) return Tally::FitFamilyArg;
     const uint32_t eid = EidOf(prop);
@@ -418,6 +435,7 @@ std::optional<Tally> Judge(N::Session&, uint8_t slot, const N::PropActRequestPay
     if (!now) return Tally::FitFamilyRule;
     if (op == kOpWake && !InWalkBox(prop, slot)) return Tally::FitFamilyRule;
     if (op == kOpPull && !PulledByAskersHook(prop, slot)) return Tally::FitFamilyRule;
+    if (op != kOpWake && !WithinReach(session, slot, prop, op == kOpPull ? kPullReachUU : kPressReachUU)) return Tally::FitFamilyRule;
     if (!coop::prop_act_judge::TakeBudget(static_cast<uint8_t>(N::PropActFamily::Curio), slot)) return Tally::FitFamilyBudget;
     return std::nullopt;
 }
@@ -495,10 +513,7 @@ const PF::Family kFamily = {
     .onDisconnect = &OnDisconnect,
     .budget = {4.0f, 2.0f},
     .applyHostRun = &ApplyHostRun,
-    // An obelisk's walk sphere is 1000 uu in radius (its Blueprint's template) and a hook's cable runs past 400; the box and the tie
-    // are the judge's own tests (InWalkBox, PulledByAskersHook), so this bounds the asker's distance only. The curios' other verbs
-    // are presses at the use trace's length.
-    .reachUU = 1500.0f,
+    .reachUU = kWakeReachUU,   // the widest verb's; the judge holds each op to its own (WithinReach, InWalkBox)
     .ignoresHold = true,   // a verb on a curio does not move it, which the host may carry
     .onReply = &K::OnReply,
     .stateKind = kStateKind,

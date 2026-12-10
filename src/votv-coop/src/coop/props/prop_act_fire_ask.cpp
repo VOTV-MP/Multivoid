@@ -48,6 +48,9 @@ UE_FACT_FN(kRowFlamethrower, "prop_act_fire_ask", L"prop_flamethrower_C", L"fire
 UE_FACT_FN(kRowToolIgnite, "prop_act_fire_ask", L"tool_ignite_C", L"init", Declared);
 UE_FACT_FN(kRowFlare, "prop_act_fire_ask", L"prop_flare_C",
            L"BndEvt__prop_flare_fire_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature", Declared);
+// The sauce's tick pours and ignites. Its row only records the tool and never cancels; a SHARED sauce's tick on a client is
+// cancelled by prop_act_curio (the drops and their ignite are the host's), so this row sees the host's ticks and the client's
+// non-shared copy (the sauce in its own hand), whose ignite is the one asked of the host.
 UE_FACT_FN(kRowSauce, "prop_act_fire_ask", L"prop_sauce_C", L"ReceiveTick", Declared);
 
 constexpr int kTagIgnite = 0x53524947;  // 'SRIG'
