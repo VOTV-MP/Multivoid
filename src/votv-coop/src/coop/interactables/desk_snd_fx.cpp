@@ -4,6 +4,7 @@
 
 #include "coop/config/config.h"
 #include "coop/net/session.h"
+#include "coop/props/prop_sound.h"   // NearFieldAttenuation
 
 #include "ue_wrap/desk/console_desk.h"
 #include "ue_wrap/desk/desk_audio.h"
@@ -218,22 +219,24 @@ void Tick() {
                 a ? 1 : 0, b ? 1 : 0, c ? 1 : 0);
     }
 
-    // The cursor's loop (corrds_loop) is the one desk sound component the game gives no attenuation: in single player
-    // it plays only under the player at the desk, so it was never heard elsewhere, but a peer's replay of another
-    // player's cursor played it at full volume across the whole map. It takes the ping loop's falloff (att_default,
-    // the falloff of every other desk sound), once per desk (Ghezra/Multivoid#29).
+    // The desk's sounds carry the game's own falloffs, and none of them is near: the cursor loop (corrds_loop) has none
+    // at all, so a peer's replay of another player's cursor played it at full volume across the whole map, and the
+    // others hold att_default, full within 5 m and audible to 155 m, so another player's key press, button or deny was
+    // heard across the whole base. Every desk sound component takes the near-field falloff (full within 3 m, silent past
+    // 20 m) instead, once per desk (Ghezra/Multivoid#29).
     if (void* const desk = ue_wrap::console_desk::Instance(); desk && desk != g_attenuatedDesk && DA::EnsureResolved()) {
-        // [dev red] deskaudio_att_off: the loop is left without it, as before the lane.
+        // [dev red] deskaudio_att_off: the components keep the game's falloffs, as before the lane.
         static const bool attOff = coop::config::ResolveFlag(::coop::config_registry::rows::deskaudio_att_off);
-        const bool lent = !attOff && DA::LendAttenuation(static_cast<int>(coop::net::DeskSndComp::PingLoop),
-                                                         static_cast<int>(coop::net::DeskSndComp::CorrdsLoop));
+        void* const nearAtt = attOff ? nullptr : coop::prop_sound::NearFieldAttenuation();
+        bool took = nearAtt != nullptr;
+        for (int c = 0; took && c < DA::kCompCount; ++c) took = DA::SetAttenuation(c, nearAtt);
         // Latched once it took (or was left without on purpose); a failed attempt is tried again on this desk's next
         // pass. The first attempt per desk is said, and is the probe's event whether it took or not.
-        if (lent || attOff) g_attenuatedDesk = desk;
+        if (took || attOff) g_attenuatedDesk = desk;
         if (desk != g_attemptedDesk) {
             g_attemptedDesk = desk;
-            if (lent || attOff) UE_LOGI("desk_snd: the cursor loop %s the desk's falloff", lent ? "holds" : "is left without");
-            else UE_LOGW("desk_snd: the cursor loop could NOT be given the desk's falloff; tried again each pass");
+            if (took || attOff) UE_LOGI("desk_snd: the desk's sounds %s the near-field falloff", took ? "hold" : "are left without");
+            else UE_LOGW("desk_snd: the desk's sounds could NOT be given the near-field falloff; tried again each pass");
         }
     }
 

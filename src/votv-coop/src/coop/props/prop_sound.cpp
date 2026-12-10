@@ -211,6 +211,29 @@ bool PlaySwitchClick(void* prop) {
     return true;
 }
 
+void* NearFieldAttenuation() {
+    static void* sNear = nullptr;
+    if (!sNear) {
+        ue_wrap::engine::SoundAttenuationConfig cfg{};   // sphere, as att_default is
+        cfg.distanceAlgorithm = 0;                       // linear, as att_default is
+        cfg.extents[0] = 300.f;                          // full volume within 3 m
+        cfg.falloffDistance = 1700.f;                    // silent 17 m further out, 20 m from the source
+        sNear = ue_wrap::engine::SpawnSoundAttenuation(cfg);
+        if (sNear) UE_LOGI("prop_sound: near-field attenuation built (full within %.0f cm, silent past %.0f cm)",
+                           cfg.extents[0], cfg.extents[0] + cfg.falloffDistance);
+        else UE_LOGW("prop_sound: near-field attenuation could not be built -- att_default is used");
+    }
+    return sNear ? sNear : ResolveAttenuation();
+}
+
+bool PlaySoundAtActor(void* actor, void* sound, float volume, float pitch) {
+    if (!actor || !sound || !R::IsLive(actor)) return false;
+    ue_wrap::FVector loc{};
+    if (!ue_wrap::engine::TryGetActorLocation(actor, loc)) return false;
+    ue_wrap::engine::PlaySoundAtLocation(actor, sound, loc, NearFieldAttenuation(), volume, pitch);
+    return true;
+}
+
 bool PlayShutterAt(void* worldCtx, const ue_wrap::FVector& loc) {
     if (!worldCtx || !R::IsLive(worldCtx)) return false;
     void* const sound = Found(sShutter);
