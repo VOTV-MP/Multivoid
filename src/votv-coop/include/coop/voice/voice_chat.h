@@ -64,6 +64,13 @@ PeerVoiceState PeerVoiceStateFor(int slot);
 VoiceIcon IconForSlot(int slot);   // remote-player priority chain
 VoiceIcon LocalHudIcon();          // local priority chain (PTT shows no muted icon)
 bool  Enabled();
+
+// The keys the voice rows name now (voice.ptt_key, voice.whisper_key, voice.mute_key) as Windows key codes; 0 when none.
+// Any thread.
+int PttKey();
+int WhisperKey();
+int MuteKey();
+
 bool  Muted();
 void  SetMuted(bool m);
 float MicLevelDb();

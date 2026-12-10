@@ -176,6 +176,11 @@ msgstr ""
 msgid "%1$s deleted an email: %2$s"
 msgstr ""
 
+#: src/ui/cheat_events_pane.cpp
+#, c-format
+msgid "%1$s is Multivoid's own key for %2$s."
+msgstr ""
+
 #: src/coop/player/sleep_sync.cpp
 #, c-format
 msgid "%1$s is asleep -- sleeping does not speed the world up"
@@ -590,7 +595,7 @@ msgid "Clear keybind"
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
-msgid "Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, is refused, so a bound key never takes one of your own controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination. Right-click a bound key to clear it."
+msgid "Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination. Right-click a bound key to clear it."
 msgstr ""
 
 #: src/ui/world_rules_panel.cpp
@@ -2771,6 +2776,10 @@ msgstr ""
 msgid "breaks the Victor servers"
 msgstr ""
 
+#: src/ui/cheat_events_pane.cpp
+msgid "chat"
+msgstr ""
+
 #: src/coop/bug_report/report_files.cpp
 msgid "could not be read"
 msgstr ""
@@ -2919,6 +2928,10 @@ msgid ""
 "them. This notice returns next launch while anything is still off."
 msgstr ""
 
+#: src/ui/cheat_events_pane.cpp
+msgid "muting the microphone"
+msgstr ""
+
 #: src/ui/link_format.cpp
 msgid "n/a"
 msgstr ""
@@ -2942,6 +2955,10 @@ msgstr ""
 
 #: src/ui/scoreboard.cpp
 msgid "offline"
+msgstr ""
+
+#: src/ui/cheat_events_pane.cpp
+msgid "opening this menu"
 msgstr ""
 
 #: src/ui/admin_panel.cpp
@@ -2991,6 +3008,10 @@ msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
 msgid "places the picnic props"
+msgstr ""
+
+#: src/ui/cheat_events_pane.cpp
+msgid "push-to-talk"
 msgstr ""
 
 #: src/ui/admin_panel.cpp
@@ -3121,6 +3142,14 @@ msgstr ""
 msgid "the host"
 msgstr ""
 
+#: src/ui/cheat_events_pane.cpp
+msgid "the player list"
+msgstr ""
+
+#: src/ui/cheat_events_pane.cpp
+msgid "the voice panel"
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "thick rolling fog NOW (weatherFogController_C, 5-20 min)"
 msgstr ""
@@ -3189,6 +3218,10 @@ msgstr ""
 #: src/ui/scoreboard.cpp src/ui/voice_panel_players.cpp
 #, c-format
 msgid "volume %.2fx"
+msgstr ""
+
+#: src/ui/cheat_events_pane.cpp
+msgid "whispering"
 msgstr ""
 
 #: src/coop/bug_report/report_files.cpp

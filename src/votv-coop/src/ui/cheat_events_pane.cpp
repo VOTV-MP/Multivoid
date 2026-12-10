@@ -25,6 +25,7 @@
 #include "l10n/l10n.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
+#include "ui/overlay_hotkeys.h"
 #include "ui/scale.h"
 
 #include "imgui.h"
@@ -68,7 +69,9 @@ struct KeyBind {
 
 // Why the last key was not bound, kept as data for the pane to word (the pane's language is the render thread's).
 struct Refusal {
-    GK::Kind kind = GK::Kind::Free;   // Free: nothing refused
+    GK::Kind kind = GK::Kind::Free;   // the game's key refused; Free: not that
+    ui::overlay_hotkeys::Function ours = ui::overlay_hotkeys::Function::None;   // a Multivoid key refused; None: not that
+    bool Active() const { return kind != GK::Kind::Free || ours != ui::overlay_hotkeys::Function::None; }
     bool wasSaved = false;            // a saved bind removed at load, not a key just pressed
     std::string eventName;
     std::string keyText;
@@ -298,23 +301,31 @@ std::unordered_map<std::string, KeyBind> ParseBinds(const std::string& raw, unsi
     return out;
 }
 
-// What the game's own keys say of `b` for `eventName`. The dev row skips the question (the cheat drill's red arm).
+// What Multivoid's own keys and the game's say of `b` for `eventName`. Multivoid's are asked first and always: those keys
+// ignore modifiers, so no combination on one is free. The dev row skips the game's question (the cheat drill's red arm).
 Refusal Judge(const std::string& eventName, const KeyBind& b, bool wasSaved) {
     Refusal r;
     r.eventName = eventName;
     r.wasSaved = wasSaved;
+    r.keyText = FormatBind(b);
+    r.baseKeyText = VkShortName(b.vk);
+    r.ours = ui::overlay_hotkeys::FunctionOnKey(b.vk);
+    if (r.ours != ui::overlay_hotkeys::Function::None) return r;
     if (ConflictCheckOff()) return r;
     const GK::Verdict v = GK::Check(b.vk, b.mods);
     if (v.kind == GK::Kind::Free) return r;
     r.kind = v.kind;
     r.why = v;
-    r.keyText = FormatBind(b);
-    r.baseKeyText = VkShortName(b.vk);
     return r;
 }
 
 void LogRefusal(const Refusal& r) {
     const char* const what = r.wasSaved ? "removed the saved bind of" : "did not bind";
+    if (r.ours != ui::overlay_hotkeys::Function::None) {
+        UE_LOGI("event_binds: %s %s on %s: it is Multivoid's key for %s", what, r.eventName.c_str(), r.keyText.c_str(),
+                ui::overlay_hotkeys::Name(r.ours));
+        return;
+    }
     if (r.kind == GK::Kind::Unreadable) {
         UE_LOGW("event_binds: %s %s: the game's own key table could not be read", what, r.eventName.c_str());
         return;
@@ -337,7 +348,7 @@ void ValidateLoadedBinds() {
     Refusal first;
     for (const auto& [name, b] : snap) {
         const Refusal r = Judge(name, b, true);
-        if (r.kind == GK::Kind::Free) continue;
+        if (!r.Active()) continue;
         LogRefusal(r);
         if (r.kind == GK::Kind::Unreadable) {
             std::lock_guard<std::mutex> lk(g_bindMutex);
@@ -345,7 +356,7 @@ void ValidateLoadedBinds() {
             return;
         }
         drop.push_back(name);
-        if (first.kind == GK::Kind::Free) first = r;
+        if (!first.Active()) first = r;
     }
     std::string serialized;
     {
@@ -384,7 +395,7 @@ void EnsureBindsLoaded() {
 // refused and the pane says which action it would have taken; any other is bound, taking the key from another event.
 void CommitCapturedBind(const std::string& eventName, const KeyBind& b) {
     const Refusal r = Judge(eventName, b, false);
-    if (r.kind != GK::Kind::Free) {
+    if (r.Active()) {
         LogRefusal(r);
         ++g_nRefused;
         std::lock_guard<std::mutex> lk(g_bindMutex);
@@ -447,22 +458,37 @@ const char* TimeText(const char* t) {
 // The refusal as one line in the player's language (the render thread's: it holds no engine pointer).
 std::string RefusalText(const Refusal& r) {
     char body[320];
-    switch (r.kind) {
-        case GK::Kind::KeyUsed:
-            l10n::Fmt(body, sizeof(body), l10n::T("%1$s is the game's key for \"%2$s\"."), r.keyText.c_str(),
-                      r.why.actions.c_str());
-            break;
-        case GK::Kind::ModifierUsed:
-            l10n::Fmt(body, sizeof(body),
-                      l10n::T("%1$s would take the game's key %2$s (\"%3$s\") whenever you hold %4$s (\"%5$s\")."),
-                      r.keyText.c_str(), r.baseKeyText.c_str(), r.why.actions.c_str(), r.why.modifier.c_str(),
-                      r.why.modActions.c_str());
-            break;
-        case GK::Kind::Unreadable:
-            std::snprintf(body, sizeof(body), "%s", l10n::T("The game's own key list could not be read."));
-            break;
-        default:
-            return {};
+    if (r.ours != ui::overlay_hotkeys::Function::None) {
+        const char* what = "";
+        switch (r.ours) {
+            case ui::overlay_hotkeys::Function::Menu: what = l10n::T("opening this menu"); break;
+            case ui::overlay_hotkeys::Function::PlayerList: what = l10n::T("the player list"); break;
+            case ui::overlay_hotkeys::Function::Chat: what = l10n::T("chat"); break;
+            case ui::overlay_hotkeys::Function::VoicePanel: what = l10n::T("the voice panel"); break;
+            case ui::overlay_hotkeys::Function::PushToTalk: what = l10n::T("push-to-talk"); break;
+            case ui::overlay_hotkeys::Function::Whisper: what = l10n::T("whispering"); break;
+            case ui::overlay_hotkeys::Function::MicMute: what = l10n::T("muting the microphone"); break;
+            default: break;
+        }
+        l10n::Fmt(body, sizeof(body), l10n::T("%1$s is Multivoid's own key for %2$s."), r.baseKeyText.c_str(), what);
+    } else {
+        switch (r.kind) {
+            case GK::Kind::KeyUsed:
+                l10n::Fmt(body, sizeof(body), l10n::T("%1$s is the game's key for \"%2$s\"."), r.keyText.c_str(),
+                          r.why.actions.c_str());
+                break;
+            case GK::Kind::ModifierUsed:
+                l10n::Fmt(body, sizeof(body),
+                          l10n::T("%1$s would take the game's key %2$s (\"%3$s\") whenever you hold %4$s (\"%5$s\")."),
+                          r.keyText.c_str(), r.baseKeyText.c_str(), r.why.actions.c_str(), r.why.modifier.c_str(),
+                          r.why.modActions.c_str());
+                break;
+            case GK::Kind::Unreadable:
+                std::snprintf(body, sizeof(body), "%s", l10n::T("The game's own key list could not be read."));
+                break;
+            default:
+                return {};
+        }
     }
     char line[640];
     if (r.wasSaved)
@@ -591,7 +617,8 @@ std::string EventBindText(const char* eventName) {
 
 std::string EventBindRefusedActions() {
     std::lock_guard<std::mutex> lk(g_bindMutex);
-    return g_refusal.kind == GK::Kind::Free ? std::string() : g_refusal.why.actions;
+    if (!g_refusal.Active()) return {};
+    return g_refusal.ours != ui::overlay_hotkeys::Function::None ? ui::overlay_hotkeys::Name(g_refusal.ours) : g_refusal.why.actions;
 }
 
 void RenderEvents() {
@@ -612,8 +639,9 @@ void RenderEvents() {
         ImGui::PushTextWrapPos(S(420.0f));
         ImGui::TextUnformatted(l10n::T(
             "Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, "
-            "is refused, so a bound key never takes one of your own controls away; Ctrl, Shift or Alt with a key is "
-            "allowed only when the game does not use that combination. Right-click a bound key to clear it."));
+            "or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your "
+            "controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination. "
+            "Right-click a bound key to clear it."));
         ImGui::PopTextWrapPos();
         ImGui::EndTooltip();
     }
@@ -630,7 +658,7 @@ void RenderEvents() {
         std::lock_guard<std::mutex> lk(g_bindMutex);
         refusal = g_refusal;
     }
-    if (refusal.kind != GK::Kind::Free) {
+    if (refusal.Active()) {
         ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.55f, 0.45f, 1.0f));
         ImGui::TextWrapped("%s", RefusalText(refusal).c_str());
         ImGui::PopStyleColor();

@@ -15,6 +15,7 @@
 #include "overlay_backend_internal.h"  // FrameTarget, Rhi
 
 #include "ui/cheat_panes.h"
+#include "ui/overlay_hotkeys.h"
 #include "ui/dev_menu.h"
 #include "ui/scoreboard.h"
 #include "ui/server_browser.h"
@@ -382,8 +383,8 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
     }
     // F1 toggles the menu; the key is consumed. State, not the ShowCursor counter, drives the
     // cursor: VOTV shows the OS cursor during play, and the SetCursorPos no-op lets it track.
-    if (msg == WM_KEYDOWN && wParam == VK_F1 && imguiUp &&
-        (MenuOpen() || coop::input::input_owner::MayTakeKey(VK_F1))) {
+    if (msg == WM_KEYDOWN && wParam == ui::overlay_hotkeys::kMenuVk && imguiUp &&
+        (MenuOpen() || coop::input::input_owner::MayTakeKey(ui::overlay_hotkeys::kMenuVk))) {
         const bool next = !g_visible.load(std::memory_order_relaxed);
         g_visible.store(next, std::memory_order_relaxed);
         if (!next) ui::cheat_panes::CancelEventBindCapture();
@@ -394,8 +395,8 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
     // toggles the interactive board, a client holds to peek. Swallowed from the game and from
     // ImGui. Not TAB, which is the game's inventory key. On a fresh install this key also opens
     // UE4's developer console (DefaultInput.ini ConsoleKeys=Tilde), which the swallow takes away.
-    if (msg == WM_KEYDOWN && wParam == VK_OEM_3 && imguiUp &&
-        (ScoreOpen() || coop::input::input_owner::MayTakeKey(VK_OEM_3))) {
+    if (msg == WM_KEYDOWN && wParam == ui::overlay_hotkeys::kPlayerListVk && imguiUp &&
+        (ScoreOpen() || coop::input::input_owner::MayTakeKey(ui::overlay_hotkeys::kPlayerListVk))) {
         if (ui::scoreboard::LocalIsHost()) {
             if ((lParam & (1 << 30)) == 0)  // ignore auto-repeat while held
                 g_scoreboard.store(!g_scoreboard.load(std::memory_order_relaxed), std::memory_order_relaxed);
@@ -405,8 +406,8 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
         result = 0;
         return true;
     }
-    if (msg == WM_KEYUP && wParam == VK_OEM_3 && imguiUp &&
-        (ScoreOpen() || coop::input::input_owner::MayTakeKey(VK_OEM_3))) {
+    if (msg == WM_KEYUP && wParam == ui::overlay_hotkeys::kPlayerListVk && imguiUp &&
+        (ScoreOpen() || coop::input::input_owner::MayTakeKey(ui::overlay_hotkeys::kPlayerListVk))) {
         if (!ui::scoreboard::LocalIsHost()) g_scoreboard.store(false, std::memory_order_relaxed);
         result = 0;
         return true;
@@ -426,8 +427,8 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
     // start with a "t". Known gap: !CaptureActive() means the loading screen and the host
     // scoreboard, which own input but no text, still swallow T, so chat is unreachable during a
     // join; curing it means splitting CaptureActive by whether the surface takes typed text.
-    if (msg == WM_KEYDOWN && wParam == 'T' && imguiUp && !CaptureActive() && !PauseMenuOpen() &&
-        coop::input::input_owner::MayTakeKey('T') && coop::chat_sync::SessionActive()) {
+    if (msg == WM_KEYDOWN && wParam == ui::overlay_hotkeys::kChatVk && imguiUp && !CaptureActive() && !PauseMenuOpen() &&
+        coop::input::input_owner::MayTakeKey(ui::overlay_hotkeys::kChatVk) && coop::chat_sync::SessionActive()) {
         ProbeKeyMsg(msg, wParam, "SWALLOWED by the T-chat hotkey");
         ui::chat_input::Open();
         result = 0;
@@ -436,9 +437,9 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
     // V toggles the voice settings panel: opens only while voice runs and no surface owns typed
     // input, closes whenever the panel is up; both edges are swallowed. Surfaces with text fields
     // never coexist with the panel, so the close path cannot eat a typed letter.
-    if (msg == WM_KEYDOWN && wParam == 'V' && imguiUp && (lParam & (1 << 30)) == 0) {
+    if (msg == WM_KEYDOWN && wParam == ui::overlay_hotkeys::kVoicePanelVk && imguiUp && (lParam & (1 << 30)) == 0) {
         if (VoiceOpen()) { ui::voice_panel::Close(); result = 0; return true; }
-        if (!CaptureActive() && coop::input::input_owner::MayTakeKey('V') &&
+        if (!CaptureActive() && coop::input::input_owner::MayTakeKey(ui::overlay_hotkeys::kVoicePanelVk) &&
             coop::voice_chat::Enabled()) {
             ui::voice_panel::Toggle();
             result = 0;

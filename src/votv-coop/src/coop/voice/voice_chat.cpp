@@ -110,10 +110,8 @@ void StartDevices() {
     // _THRESHOLD_DB / _TEST_TONE / _LOOPBACK -- the autonomous tone smoke's
     // overrides) ride the registry rows inside Resolve*.
     cc.activationMode = CFG::ResolveEnum(coop::config_registry::rows::voice_mode) == "activation";
-    // Default PTT 'G'; X clashes with the game's own binds. An explicit voice.ptt_key in the
-    // ini still wins.
-    cc.pttVk = ParseKey(CFG::ResolveString(coop::config_registry::rows::voice_ptt_key), 'G');
-    cc.whisperVk = ParseKey(CFG::ResolveString(coop::config_registry::rows::voice_whisper_key), 0);
+    cc.pttVk = PttKey();
+    cc.whisperVk = WhisperKey();
     cc.thresholdDb = CFG::ResolveFloat(coop::config_registry::rows::voice_threshold_db);
     cc.gainDb = CFG::ResolveFloat(coop::config_registry::rows::voice_mic_gain_db);
     cc.device = CFG::ResolveString(coop::config_registry::rows::voice_mic_device);
@@ -121,7 +119,7 @@ void StartDevices() {
     cc.toneHz = static_cast<int>(CFG::ResolveInt(coop::config_registry::rows::voice_engine_tone_hz));
     cc.toneOnMs = static_cast<int>(CFG::ResolveInt(coop::config_registry::rows::voice_engine_tone_on_ms));
     cc.toneOffMs = static_cast<int>(CFG::ResolveInt(coop::config_registry::rows::voice_engine_tone_off_ms));
-    g_muteVk = ParseKey(CFG::ResolveString(coop::config_registry::rows::voice_mute_key), 0);
+    g_muteVk = MuteKey();
     g_loopback = CFG::ResolveFlag(coop::config_registry::rows::voice_loopback);
 
     coop::voice::PlaybackConfig pc;
@@ -215,6 +213,12 @@ void OnVoiceRangeRowChanged() {
 }
 
 }  // namespace
+
+// The voice keys as the config rows say now. Default push-to-talk is G; X clashes with the game's own binds. An explicit
+// voice.ptt_key in the ini still wins.
+int PttKey() { return ParseKey(CFG::ResolveString(coop::config_registry::rows::voice_ptt_key), 'G'); }
+int WhisperKey() { return ParseKey(CFG::ResolveString(coop::config_registry::rows::voice_whisper_key), 0); }
+int MuteKey() { return ParseKey(CFG::ResolveString(coop::config_registry::rows::voice_mute_key), 0); }
 
 void SubscribeRows() {
     CFG::Subscribe(::coop::config_registry::rows::voice_mode, &OnVoiceDeviceRowChanged);

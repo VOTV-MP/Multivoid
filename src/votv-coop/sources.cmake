@@ -400,6 +400,7 @@ set(VOTVCOOP_SOURCES
     src/ui/imgui_overlay.cpp
     src/ui/overlay_seams.cpp
     src/ui/overlay_diag.cpp
+    src/ui/overlay_hotkeys.cpp
     src/ui/overlay_test_arm.cpp
     src/ui/overlay_cursor.cpp
     src/ui/style.cpp
