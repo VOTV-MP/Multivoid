@@ -90,9 +90,9 @@ bool ReadTargetPixels(void* rt, std::vector<uint8_t>& out, int32_t& width, int32
 // LowEntry's PixelsToTexture2D: a texture made from `width` x `height` FColor pixels (B, G, R, A in memory), `bgra` read and
 // not kept. Null with `*why` set when a step did not run. The texture is referenced by nothing afterwards.
 void* PixelsToTexture(const uint8_t* bgra, int32_t width, int32_t height, const char** why = nullptr);
-// UTexture::UpdateResource on `texture`, as the game's importAssets calls it on each texture it loads: the render resource is
-// made again from the object's pixels and settings (the Filter set on a texture PixelsToTexture made takes effect here). False
-// when the texture is not live or the function did not run.
+// LowEntry's static TextureUpdateResource on `texture`, the call the game's importAssets makes on each texture it loads after
+// setting its Filter (UTexture reflects no UpdateResource of its own): the render resource is made again from the object's
+// pixels and settings. False when the texture is not live, the function does not resolve or it did not run.
 bool TextureUpdateResource(void* texture);
 // The texture's Filter set to TF_Nearest, as importAssets does on each texture it loads (the picture is then drawn texel by
 // texel, with no smoothing). Takes effect at the next TextureUpdateResource. False when the texture is not live or has no Filter.

@@ -46,6 +46,13 @@ struct Table {
         int32_t obj = -1, arr = -1, w = -1, h = -1, ret = -1;
         bool arrOut = false;
     } toPixels, fromPixels;
+    // LowEntry's TextureUpdateResource(UTexture2D*): the call the game makes after it sets a loaded picture's Filter
+    // (mainGamemode importAssets); UTexture reflects no UpdateResource of its own.
+    struct UpdateFn {
+        bool tried = false;
+        void* fn = nullptr;
+        int32_t obj = -1;
+    } update;
 };
 Table g;
 
@@ -386,10 +393,26 @@ bool ReadImage(void* surface, Image& out, uint8_t encoding) {
 }
 
 bool TextureUpdateResource(void* texture) {
-    if (!texture || !R::IsLive(texture)) return false;
-    void* const fn = R::FindDispatchFunctionCached(R::ClassOf(texture), L"UpdateResource");
-    ParamFrame f(fn);
-    return fn && f.valid() && Call(texture, f);
+    if (!texture || !R::IsLive(texture) || !Resolve1() || !g.leCdo) return false;
+    Table::UpdateFn& u = g.update;
+    if (!u.tried) {
+        u.tried = true;
+        void* const le = R::FindClass(L"LowEntryExtendedStandardLibrary");
+        u.fn = le ? R::FindFunction(le, L"TextureUpdateResource") : nullptr;
+        if (u.fn) {
+            for (const R::ParamInfo& p : R::FunctionParams(u.fn)) {
+                int32_t off = -1;
+                std::wstring cls;
+                R::PropertyOffsetAndClass(u.fn, p.name.c_str(), off, cls);
+                if (cls == L"ObjectProperty" && !IsOutput(p.flags)) u.obj = p.offset;
+            }
+        }
+    }
+    if (!u.fn || u.obj < 0) return false;
+    ParamFrame f(u.fn);
+    if (!f.valid() || !FrameHas(f, u.obj, sizeof(texture))) return false;
+    std::memcpy(Bytes(f) + u.obj, &texture, sizeof(texture));
+    return Call(g.leCdo, f);
 }
 
 bool TextureSetFilterNearest(void* texture) {

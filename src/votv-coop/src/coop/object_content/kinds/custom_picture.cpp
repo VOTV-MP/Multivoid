@@ -162,9 +162,12 @@ ApplyOutcome Land(const Id& id, const Decoded& d) {
     if (store::Has(id)) return ApplyOutcome::Applied;   // held already: the append is idempotent by the full id
     const char* why = nullptr;
     void* const texture = WB::PixelsToTexture(d.pixels.data(), d.width, d.height, &why);
-    if (!texture || !WB::TextureSetFilterNearest(texture) || !WB::TextureUpdateResource(texture)) {
+    if (texture && !WB::TextureSetFilterNearest(texture)) why = "its Filter property did not resolve";
+    else if (texture && !WB::TextureUpdateResource(texture)) why = "LowEntry's TextureUpdateResource did not run";
+    else if (texture) why = nullptr;
+    if (!texture || why) {
         UE_LOGW("custom_picture: a decoded picture did not become a texture (%s) -- refused for the session",
-                texture ? "its filter or its resource" : (why ? why : "no texture"));
+                why ? why : "no texture");
         store::Refuse(id);
         return ApplyOutcome::DecodeFailed;
     }
