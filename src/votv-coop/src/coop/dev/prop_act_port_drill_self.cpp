@@ -66,7 +66,8 @@ const Step kVerbs[] = {
     {.what = "eaten world banana's husk", .cls = L"prop_food_banana_C", .family = kSelf, .commit = false, .press = Press::Action,
      .action = 4, .fn = nullptr, .hold = nullptr, .holdCls = nullptr, .state = false, .ownPlayer = true, .askFollows = true,
      .leftCount = &HuskCount},
-    {"car keys", nullptr, kSelf, false, Press::Custom, 0, nullptr, nullptr, nullptr, false, &CarKeys},
+    // The keys' own use (the game's alarm) is a held item's: the asker holds them, as the judge asks of the hand.
+    {"car keys", nullptr, kSelf, false, Press::Custom, 0, nullptr, L"carkeys", L"prop_carKeys_C", false, &CarKeys},
     {"eaten banana's husk", nullptr, kSelf, false, Press::Custom, 0, nullptr, L"banana", L"prop_food_banana_C", false, &HandEat},
 };
 const Step kForged[] = {

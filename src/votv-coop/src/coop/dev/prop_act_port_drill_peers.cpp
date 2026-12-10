@@ -135,7 +135,12 @@ void AskerStep(coop::net::Session& s) {
             return Finish(RV::Outcome::Invalid, "the hand did not take a %ls", st.hold);
         return Go(3);
     case 3: {
-        if (st.hold && !coop::hand_item::LocalHandActor()) return void(Late("the hand never showed its item"));
+        // The hand shows the step's class (the item it was given), not merely something.
+        if (st.hold) {
+            void* const hand = coop::hand_item::LocalHandActor();
+            if (!hand || !coop::hand_item::ClassNameIsA(ue_wrap::reflection::ClassNameOf(hand), st.holdCls))
+                return void(Late("the hand never showed its item"));
+        }
         if (st.ready && !st.ready(copy)) return void(Late("a step's copy never showed what its press stands on"));
         g_seenBefore = KD::Read();
         g_refusedBefore = RefusedTotal();

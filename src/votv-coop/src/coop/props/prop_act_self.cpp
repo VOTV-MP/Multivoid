@@ -130,6 +130,7 @@ uint32_t EidOf(void* actor) {
 
 uint64_t g_spawnedAt = 0;                // HOST: when the last bunny spawner started
 std::unordered_set<uint32_t> g_leftFor;  // HOST: the world foods whose leftover was made
+bool g_refusalSaid[N::kMaxPeers][kOpEnd] = {};   // HOST: per slot and verb, whether its first refusal was said
 uint32_t g_handLeft[N::kMaxPeers] = {};  // HOST: per slot, the hold (HoldGeneration + 1) whose hand-food leftover was made; 0 none
 bool g_alarmReplay = false;              // the host's car alarm replayed here: no press
 
@@ -302,7 +303,7 @@ bool HoldsForVerb(N::Session& session, uint8_t slot, uint8_t op) {
     }
 }
 
-std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRequestPayload& req, void* player) {
+std::optional<Tally> JudgeAsk(N::Session& session, uint8_t slot, const N::PropActRequestPayload& req, void* player) {
     const uint8_t op = static_cast<uint8_t>(req.verb[0]);
     if (op == 0 || op >= kOpEnd || !K::ZeroFrom(req.verb, op == kOpLeftover ? 6 : 1)) return Tally::FitFamilyArg;
     // The player the ask names is the sender's own; the red takes any player's.
@@ -331,6 +332,18 @@ std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRe
     if (op == kOpCar && !GamemodeCar()) return Tally::FitFamilyRule;
     if (!coop::prop_act_judge::TakeBudget(static_cast<uint8_t>(N::PropActFamily::Self), slot)) return Tally::FitFamilyBudget;
     return std::nullopt;
+}
+
+// The judge, with each slot's first refusal of each op said by its term, so a refusal reads off the log.
+std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRequestPayload& req, void* player) {
+    const std::optional<Tally> refused = JudgeAsk(session, slot, req, player);
+    const uint8_t op = static_cast<uint8_t>(req.verb[0]);
+    if (refused && slot < N::kMaxPeers && op < kOpEnd && !g_refusalSaid[slot][op]) {
+        g_refusalSaid[slot][op] = true;
+        UE_LOGI("prop_act_self: HOST slot %u's %s ask refused: %s (said once per slot and verb)", static_cast<unsigned>(slot),
+                kOpName[op], coop::prop_act_host::TallyName(*refused));
+    }
+    return refused;
 }
 
 // The leftover where the world food stands, or at the eater's feet for a hand's food.
@@ -394,13 +407,16 @@ bool ApplyHostRun(N::Session& s, uint8_t slot, const N::PropActRequestPayload& r
 
 // A slot that left takes its hold with it: its next occupant's first leftover is its own.
 void OnPeerGone(uint8_t slot) {
-    if (slot < N::kMaxPeers) g_handLeft[slot] = 0;
+    if (slot >= N::kMaxPeers) return;
+    g_handLeft[slot] = 0;
+    std::memset(g_refusalSaid[slot], 0, sizeof(g_refusalSaid[slot]));
 }
 
 void OnDisconnect() {
     g_spawnedAt = 0;
     g_leftFor.clear();
     std::memset(g_handLeft, 0, sizeof(g_handLeft));
+    std::memset(g_refusalSaid, 0, sizeof(g_refusalSaid));
     g_alarmReplay = false;
 }
 
