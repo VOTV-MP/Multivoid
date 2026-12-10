@@ -109,10 +109,10 @@ it), the reply's count for the drill, and the six-byte state.
   the asker.
 - **Curio** (`prop_act_curio`, family 33, state kind 16, HostRun): an obelisk's waking at a step into its box and its freeing by a hook's pull
   past 350; a sky piece's capture, a water toy's flight; a sauce's pour, a varg's coal and water, a furfur altar's slots and
-  waking (the host's bodies alone, refused on a client's copy); a ritual knife's blood.
+  waking (the host's bodies alone, refused on a client's copy); a ritual knife's blood. The host proves a wake by the asker's body in the obelisk's walk sphere and a pull by the asker's hook on it. [?]
 - **Critter** (`prop_act_critter`, family 34, state kind 17, HostRun): a duck's hops and quacks (counted on the host, quacked on every copy), a
   llama's scare, a dream plush's evil and its sphere (each machine's own player), a motion light, an argm's take, a radiant
-  argem's and an unwise arir's feeds and slaps, a fillable pot's dirt, an Arg2's size, a vaccine's `used`.
+  argem's and an unwise arir's feeds and slaps, a fillable pot's dirt, an Arg2's size.
 
 ## Who owns what
 

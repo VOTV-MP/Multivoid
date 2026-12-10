@@ -20,6 +20,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
+#include "coop/items/hook_sync.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -311,12 +312,14 @@ bool Write(void* prop, const uint8_t* buf, uint8_t len, bool join) {
 
 // ---- the client's half ----
 
-// CLIENT: the verb is asked of the host and cancelled here; the red lets it run on this copy, unasked.
+// CLIENT: the verb on a shared copy is asked of the host and cancelled here, whether or not the ask was sent (a refused ask is the
+// host's refusal, never a verb that runs on this copy); the red lets it run on this copy, unasked. Every caller has tested the
+// target is a shared element (ClientOwn).
 sg::Verdict AskHost(void* prop, uint8_t op) {
     if (AskOff()) return sg::Verdict::Run;
     const bool ok = K::Ask(prop, EL::ElementType::Prop, N::PropActFamily::Curio, op);
     UE_LOGI("prop_act_curio: CLIENT %s of eid %u asked of the host (ok=%d)", kOpName[op], EidOf(prop), ok ? 1 : 0);
-    return ok ? sg::Verdict::Cancel : sg::Verdict::Run;
+    return sg::Verdict::Cancel;
 }
 
 // Whether a call is a client's own on a shared copy (not the host's state being written, not a replay of ours).
@@ -384,6 +387,25 @@ void PostKnife(const sg::Call& c) {
 
 Op OpOf(const N::PropActRequestPayload& req) { return static_cast<Op>(static_cast<uint8_t>(req.verb[0])); }
 
+// The obelisk's waking is its walk sphere's begin-overlap, which the engine raises only while the sphere's collision is on (the
+// waking turns it off) and only for a body inside it: the asker's body must be in the sphere, as the game's own overlap test sees
+// the capsule.
+bool InWalkBox(void* prop, uint8_t slot) {
+    void* const walk = K::Comp(prop, L"walk");
+    void* const body = RU::BodyOf(slot);
+    ue_wrap::FVector at{};
+    if (!walk || !body || E::GetComponentCollisionEnabled(walk) <= 0 || !E::TryGetComponentLocation(walk, at)) return false;
+    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(walk), L"GetScaledSphereRadius"));
+    if (!f.valid() || !ue_wrap::Call(walk, f)) return false;
+    const float radius = f.Get<float>(L"ReturnValue");
+    return radius > 0.f && K::CapsuleNear(body, at, radius);
+}
+
+// The pull is a hook's: the host's hook of the asker, pulling this prop (the tie lives on the host, coop/items/hook_constraint). The
+// cable's tension past 350, which the game's own hookTension tests, is the asker's own reading: the host reads no tension of the
+// asker's hook that it could judge by (hook_C computes it in its own tick), so the tie is what the host proves.
+bool PulledByAskersHook(void* prop, uint8_t slot) { return coop::hook_sync::PlayerHookHolders(prop).Has(slot); }
+
 std::optional<Tally> Judge(N::Session&, uint8_t slot, const N::PropActRequestPayload& req, void* prop) {
     const Op op = OpOf(req);
     if (op == 0 || op >= kOpEnd || !K::ZeroFrom(req.verb, 1) || KindOf(prop) != kOpKind[op]) return Tally::FitFamilyArg;
@@ -394,6 +416,8 @@ std::optional<Tally> Judge(N::Session&, uint8_t slot, const N::PropActRequestPay
                    : op == kOpBlood  ? !K::GetBool(prop, L"bloody")
                                      : true;
     if (!now) return Tally::FitFamilyRule;
+    if (op == kOpWake && !InWalkBox(prop, slot)) return Tally::FitFamilyRule;
+    if (op == kOpPull && !PulledByAskersHook(prop, slot)) return Tally::FitFamilyRule;
     if (!coop::prop_act_judge::TakeBudget(static_cast<uint8_t>(N::PropActFamily::Curio), slot)) return Tally::FitFamilyBudget;
     return std::nullopt;
 }
@@ -471,8 +495,9 @@ const PF::Family kFamily = {
     .onDisconnect = &OnDisconnect,
     .budget = {4.0f, 2.0f},
     .applyHostRun = &ApplyHostRun,
-    // An obelisk's walk box is wide and a hook's line long (Ghezra/Multivoid's lane allowed 15 m); the curios' other verbs are presses at
-    // the use trace's length, which bounds the asker's own call.
+    // An obelisk's walk sphere is 1000 uu in radius (its Blueprint's template) and a hook's cable runs past 400; the box and the tie
+    // are the judge's own tests (InWalkBox, PulledByAskersHook), so this bounds the asker's distance only. The curios' other verbs
+    // are presses at the use trace's length.
     .reachUU = 1500.0f,
     .ignoresHold = true,   // a verb on a curio does not move it, which the host may carry
     .onReply = &K::OnReply,

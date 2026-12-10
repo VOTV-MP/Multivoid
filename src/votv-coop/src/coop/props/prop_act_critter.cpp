@@ -1,4 +1,4 @@
-// coop/props/prop_act_critter.cpp -- the critters (family 34 of prop_act's registry, state kind 17): ten props whose own ticks,
+// coop/props/prop_act_critter.cpp -- the critters (family 34 of prop_act's registry, state kind 17): nine props whose own ticks,
 // rolls and touches the host's copy alone runs, their look told to every peer, and two client verbs the host runs.
 //
 // 0.9.0n. A duck hops unseen to a random point and quacks on a 60-300 s loop (and when it falls out of the world), and quacks at
@@ -6,7 +6,7 @@
 // dream odds of whoever enters it, and fire and water set or clear `isevil`; a motion light shows its light for any body that moves
 // past. An argm's use sets `taken`; a shrimp's hit feeds a radiant argem (`i`, a pulse, a hidden one revealed) and an unwise arir
 // (`i`, a `shrimp_e`, by its odds a slap: `i` to none and a punch within 2 m); a dirt clump fills a pot (`dirtlevel`, at 5 its full
-// kind); a shrimp's hit feeds an Arg2 (`size`, an egg past 25). A vaccine's `used` is the Consume family's verb. Each ran on every
+// kind); a shrimp's hit feeds an Arg2 (`size`, an egg past 25). A vaccine's `used` is the stock family's (state kind 12). Each ran on every
 // copy, each its own roll. Now a client's copy runs none of these bodies; a client's quack and argm take are asked (Apply::HostRun)
 // and run on the host's copy for the asker's body. The host's bodies that move the state are watched and tell it (coop/props/
 // prop_act_state); a joiner takes it in the snapshot. The state is six bytes (prop_act_kit). Every peer runs a dream plush's sphere
@@ -84,14 +84,14 @@ constexpr int kTagBase = 0x504D4B00;   // "PMK" + the watch's place
 
 // The classes of the state, in the order a prop's kind byte names them. The argem and the arir are found before the argm: a class
 // beneath the argm that is one of them is theirs.
-enum Kind : uint8_t { kDuc, kLlama, kDream, kMotion, kRad, kUnwise, kPot, kArgm, kArg2, kVaccine, kKinds };
+enum Kind : uint8_t { kDuc, kLlama, kDream, kMotion, kRad, kUnwise, kPot, kArgm, kArg2, kKinds };
 constexpr const wchar_t* kClasses[] = {L"prop_duc_C", L"prop_llama_C", L"prop_dreamplush_C", L"prop_motionLight_C",
                                        L"prop_radArgem_C", L"prop_unwiseArir_C", L"prop_emptyFillablePot_C", L"prop_argm_C",
-                                       L"prop_arg2_C", L"prop_vaccine_C", nullptr};
+                                       L"prop_arg2_C", nullptr};
 enum Op : uint8_t { kOpQuack = 1, kOpArgm, kOpEnd };   // verb[0]; neither takes an argument
 constexpr const char* kOpName[] = {"", "duck quack", "argm take"};
 constexpr uint8_t kActUse = 4;
-constexpr uint8_t kOn = 1;              // a llama's `h`, a plush's `isevil`, a motion light shown, an argm taken, a vaccine used
+constexpr uint8_t kOn = 1;              // a llama's `h`, a plush's `isevil`, a motion light shown, an argm taken
 constexpr int32_t kRadShown = 1 << 30;  // a hidden argem's reveal, in the radiant argem's value
 constexpr uint8_t kPotFull = 5;         // the dirt level at which a pot turns into its full kind
 constexpr int32_t kMaxSize = 0xFFFF;    // an Arg2's size, bounded for the receive check
@@ -171,7 +171,6 @@ bool ReadKv(void* prop, K::Kv& kv) {
         kv.flags = static_cast<uint8_t>(kv.value & 0xFF);
         return true;
     }
-    case kVaccine: kv.flags = K::GetBool(prop, L"used") ? kOn : 0; return true;
     default: return false;
     }
 }
@@ -296,12 +295,6 @@ bool Write(void* prop, const uint8_t* buf, uint8_t len, bool join) {
             CC::CallParamlessNamed(prop, L"upd");
         }
         break;
-    case kVaccine:
-        if (on && !K::GetBool(prop, L"used")) {
-            K::SetBool(prop, L"used", true);
-            CC::CallParamlessNamed(prop, L"Init");
-        }
-        break;
     default: break;
     }
     g_applying = nullptr;
@@ -315,11 +308,14 @@ bool ClientOwn(const sg::Call& c) {
     return K::IsClient() && c.object && c.object != g_applying && PF::SharedTarget(c.object, EL::ElementType::Prop, eid);
 }
 
+// CLIENT: the verb on a shared copy is asked of the host and cancelled here, whether or not the ask was sent (a refused ask is the
+// host's refusal, never a verb that runs on this copy); the red lets it run on this copy, unasked. Every caller has tested the
+// target is a shared element (ClientOwn).
 sg::Verdict AskHost(void* prop, uint8_t op) {
     if (AskOff()) return sg::Verdict::Run;
     const bool ok = K::Ask(prop, EL::ElementType::Prop, N::PropActFamily::Critter, op);
     UE_LOGI("prop_act_critter: CLIENT %s of eid %u asked of the host (ok=%d)", kOpName[op], EidOf(prop), ok ? 1 : 0);
-    return ok ? sg::Verdict::Cancel : sg::Verdict::Run;
+    return sg::Verdict::Cancel;
 }
 
 // A duck's hops are the host's: its begin play's loop comes back from each delay with no Blueprint frame calling (the latent
@@ -335,8 +331,9 @@ sg::Verdict PreArgm(const sg::Call& c) {
 // A body of the host's alone: a duck's tick, a llama's scare, a plush's fire and water, a light's sensor, the hits and touches.
 sg::Verdict PreHostOnly(const sg::Call& c) { return ClientOwn(c) && !GateOff() ? sg::Verdict::Cancel : sg::Verdict::Run; }
 
-// EVERY PEER: a dream plush's sphere sets this machine's dream odds for whoever enters it; only this machine's own player's entry
-// and leaving count (another player's body sets its own machine's).
+// EVERY PEER, not a host's body: the sphere's overlap writes this machine's own gamemode's dreamProbability, the odds of the dream
+// this machine's player has, so every peer runs it for its own player alone and none asks the host. Only this machine's own
+// player's entry and leaving count; another player's body (a puppet) sets its own machine's.
 sg::Verdict PreDream(const sg::Call& c) {
     if (!K::Linked()) return sg::Verdict::Run;
     void* const other = K::ObjectParam(c, L"OtherActor");
