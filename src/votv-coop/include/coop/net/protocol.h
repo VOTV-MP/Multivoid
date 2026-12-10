@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 355;
+inline constexpr uint16_t kProtocolVersion = 356;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1754,6 +1754,13 @@ enum class ReliableKind : uint16_t {
     // edge; the client may sweep the decals the host no longer holds (coop/interactables/grime_decal_client). Never relayed;
     // not pre-world. DecalDrainDonePayload.
     DecalDrainDone = 380,
+    // HOST->CLIENTS: a hosted effect's look (coop/shots/shot_effect.h): the host made an effect row's effect on the prop
+    // `targetEid` (the zero-g gun's floating component), and the prop's component exists only where it is added, so each peer
+    // adds its look to its own copy: the row, the shooter's slot, the shot's number and the prop's element id. Host authored: a
+    // client's copy is refused at the host's receive edge. Sent to the clients whose puppet is near the shot's origin and to the
+    // shooter, whose own add was refused. Never relayed; not pre-world. Late join: none, the look is transient and the prop's
+    // state arrives by its own lanes. ShotEffectPayload.
+    ShotEffect = 385,
 };
 
 #pragma pack(push, 1)
@@ -5974,6 +5981,17 @@ struct ShotCuePayload {
 };
 static_assert(sizeof(ShotCuePayload) == 41, "ShotCuePayload must be 41 bytes");
 static_assert(sizeof(ShotCuePayload) <= 256 - 20 - 8, "ShotCuePayload must fit in one reliable datagram");
+
+// A hosted effect's look (ShotEffect): `row` is an effect row of the shot table, `shooterSlot` and `shotSeq` name the shot the
+// host judged, `targetEid` the prop its effect was made on.
+struct ShotEffectPayload {
+    uint8_t  row;
+    uint8_t  shooterSlot;
+    uint16_t shotSeq;
+    uint32_t targetEid;
+};
+static_assert(sizeof(ShotEffectPayload) == 8, "ShotEffectPayload must be 8 bytes");
+static_assert(sizeof(ShotEffectPayload) <= 256 - 20 - 8, "ShotEffectPayload must fit in one reliable datagram");
 
 #pragma pack(pop)
 

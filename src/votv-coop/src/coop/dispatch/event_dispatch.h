@@ -104,7 +104,8 @@ bool HandleKerfurCommandEvent(net::Session& session,
                               const net::Session::ReliableMessage& msg);
 
 // Shots family: a client's gun shot and its hits (ShotReport, ShotHit), client to host, and the host's cue for a judged shot
-// (ShotCue), host to clients. Each case checks the role, the sender slot, the length and every field here and counts what
+// (ShotCue) and the look of an effect it made on a prop (ShotEffect), host to clients. Each case checks the role, the sender slot,
+// the length and every field here and counts what
 // it drops (coop/shots/shot_wire); the receivers behind it are in coop/shots.
 bool HandleShotsEvent(net::Session& session,
                       const net::Session::ReliableMessage& msg);

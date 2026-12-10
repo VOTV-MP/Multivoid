@@ -40,6 +40,11 @@ coop::players::SlotMask SendJudged(uint8_t shooter, const Row& row, uint16_t seq
 // HOST: the host's own fire body of `row` ended with shot `seq`: cue it and keep who got it. `alt` as for SendJudged.
 void SendOwn(const Row& row, uint16_t seq, bool alt, const float origin[3], const float dir[3], const float end[3]);
 
+// HOST: the effect of the shooter's judged shot `seq` of the effect row `row` was made on the prop `targetEid`: its look goes to the
+// clients whose puppet is within the cue's range of the shot's `origin` (the same near list as a cue) and to the shooter, whose
+// own add was refused. Nothing when the cue is off or this is not a host. Counted in the lane's effectLookSent.
+void SendEffect(uint8_t shooter, const Row& row, uint16_t seq, uint32_t targetEid, const float origin[3]);
+
 // HOST: shot `seq` of `slot` blasted: SPENT to the peers its cue reached, once; nothing for a shot with no cue or no show
 // copy to end.
 void SendSpent(uint8_t slot, uint16_t seq);

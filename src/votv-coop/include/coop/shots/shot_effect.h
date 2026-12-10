@@ -17,6 +17,7 @@
 
 namespace coop::net {
 class Session;
+struct ShotEffectPayload;
 }  // namespace coop::net
 
 namespace coop::shots {
@@ -34,15 +35,20 @@ bool Ready();
 
 // A body of an effect row's item opens the window its effect is refused in: `bodyFunction` is the body's function, so a body that
 // ended without its post (an aborted one) is told from one still running. Close ends the window. Tick, every tick, closes a window
-// whose body is no longer running and counts it. Game thread.
+// whose body is no longer running and counts it, and deactivates the looks (OnLook) that have run their span. Game thread.
 void Open(const Row& row, void* bodyFunction);
 void Close();
 void Tick();
 
-// HOST: make the effect of the judged report of `slot` (its puppet `puppet`) of `row`: trace from `origin` along the unit `dir`,
+// HOST: make the effect of the judged report `seq` of `slot` (its puppet `puppet`) of `row`: trace from `origin` along the unit `dir`,
 // gate the hit, do the effect. Null when the effect was made OR the shot found nothing for its gate to take (counted in the lane's
 // counters, as the Blueprint's own body returns on a miss); else the refusal's reason, a static string. Game thread.
-const char* Make(uint8_t slot, void* puppet, const Row& row, const float origin[3], const float dir[3]);
+const char* Make(uint8_t slot, uint16_t seq, void* puppet, const Row& row, const float origin[3], const float dir[3]);
+
+// CLIENT: the host's look of the effect it made on the prop `p.targetEid`: the receiver's own tests (the prop is here and its
+// copy passes the row's gate), then the look is added to the copy -- the row's emitter attached to the copy's root, never the
+// component, which a copy that follows the host's stream must not carry. The refusal's reason (a static string), or null.
+const char* OnLook(const coop::net::ShotEffectPayload& p);
 
 // The [dev] reds (config_registry_rows_dev_shots.inc): a client's refused effect runs, the host makes no effect.
 bool RefuseOff();

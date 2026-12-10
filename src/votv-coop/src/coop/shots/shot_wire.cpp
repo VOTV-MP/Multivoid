@@ -5,6 +5,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/refusal_tally.h"
 #include "coop/shots/shot_counters.h"
+#include "coop/shots/shot_effect.h"
 #include "coop/shots/shot_judge.h"
 #include "coop/shots/shot_show.h"
 
@@ -19,6 +20,7 @@ struct Counters {
     uint64_t reports = 0;
     uint64_t hitMsgs = 0;
     uint64_t cues    = 0;
+    uint64_t looks   = 0;  // effect looks received
     uint64_t spent   = 0;  // of the cues, those that say the blast happened
     uint64_t refused = 0;
 };
@@ -41,6 +43,12 @@ void OnCue(const coop::net::ShotCuePayload& p) {
     if (p.flags & coop::net::kShotCueSpent) ++g_counters.spent;
     // The receiver's own tests: a cue of its own slot, one not newer than its slot's last.
     if (const char* why = show::OnCue(p)) NoteRefused(0, why);   // the host's connection is slot 0
+}
+
+void OnEffect(const coop::net::ShotEffectPayload& p) {
+    ++g_counters.looks;
+    // The receiver's own tests: a prop that is not here, one that does not take the look.
+    if (const char* why = effect::OnLook(p)) NoteRefused(0, why);   // the host's connection is slot 0
 }
 
 void NoteRefused(uint8_t slot, const char* why) {

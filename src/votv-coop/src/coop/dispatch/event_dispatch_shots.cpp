@@ -124,6 +124,19 @@ const char* ReadCue(const net::Session::ReliableMessage& msg, net::ShotCuePayloa
     return nullptr;
 }
 
+// Reads a ShotEffect into `p`; the refusal, or null. The row must be an effect row whose effect is an add with a look to show.
+const char* ReadEffectLook(const net::Session::ReliableMessage& msg, net::ShotEffectPayload& p) {
+    if (msg.payloadLen != sizeof(p)) return "ShotEffect length is not its size";
+    std::memcpy(&p, msg.payload, sizeof(p));
+    if (p.shotSeq == 0) return "ShotEffect seq of 0";
+    const shots::Row* row = shots::FindRow(p.row);
+    if (!row || row->hosted != shots::HostedMode::Effect || !row->effect) return "ShotEffect row is not an effect row";
+    if (row->effect->kind != shots::EffectKind::AddComponent || !row->effect->lookEmitter) return "ShotEffect row has no look to show";
+    if (p.shooterSlot >= net::kMaxPeers) return "ShotEffect shooter slot out of range";
+    if (p.targetEid == coop::element::kInvalidId) return "ShotEffect names no target";
+    return nullptr;
+}
+
 }  // namespace
 
 bool HandleShotsEvent(net::Session& session,
@@ -181,6 +194,24 @@ bool HandleShotsEvent(net::Session& session,
             break;
         }
         shots::OnCue(p);
+        break;
+    }
+    case net::ReliableKind::ShotEffect: {
+        // HOST->CLIENTS: the look of an effect the host made on a prop. Never relayed. coop::shots.
+        if (session.role() != net::Role::Client) {
+            shots::NoteRefused(SlotOf(msg), "ShotEffect received on the host");
+            break;
+        }
+        if (msg.senderPeerSlot != 0) {
+            shots::NoteRefused(SlotOf(msg), "ShotEffect not from the host's connection");
+            break;
+        }
+        net::ShotEffectPayload p{};
+        if (const char* why = ReadEffectLook(msg, p)) {
+            shots::NoteRefused(SlotOf(msg), why);
+            break;
+        }
+        shots::OnEffect(p);
         break;
     }
     default:

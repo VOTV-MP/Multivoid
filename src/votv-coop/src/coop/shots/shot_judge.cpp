@@ -479,7 +479,7 @@ Served ServeReport(uint8_t slot, SlotState& st, const Item& it) {
     // could not make is refused for that reason.
     if (!why && row->kind == Kind::Hosted) {
         coop::requester_feedback::Scope scope(slot, it.seq);
-        why = hosted::Make(slot, *row, it.origin, it.dir);
+        why = hosted::Make(slot, it.seq, *row, it.origin, it.dir);
     }
     if (why) {
         // A hosted shot's asker could not foresee the refusal: the game's deny sound plays for it alone.

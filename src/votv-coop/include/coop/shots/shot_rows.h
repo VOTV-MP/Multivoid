@@ -50,6 +50,11 @@ struct EffectSpec {
     const wchar_t* componentClass;
     bool           deferred;
     bool           writesForce;
+    // The look of the effect on a copy that does not make it: the particle system the component attaches to its owner's root, as the
+    // component's own Blueprint attaches it, never the component itself (a copy follows the host's stream, and a force on it would
+    // fight that). Null: the row has no look and the host sends none. lookMs: how long the look lasts before it is deactivated.
+    const wchar_t* lookEmitter;
+    uint32_t       lookMs;
 };
 
 // How the host bounds a blast's place by the shot: none (no blast), flight (the rocket's speed times its flight time),
@@ -103,17 +108,22 @@ struct Row {
 inline constexpr EffectSpec kEffectCook = {
     .sphere = false, .radiusCm = 0.f, .lengthCm = 5000.f, .objectTypes = {0, 1, 3}, .nObjectTypes = 3, .kind = EffectKind::Cook,
     .needsSimulating = false, .rootTypes = 0, .hitClass = L"prop_cookingFood_C",
-    .templateName = nullptr, .contextClass = nullptr, .componentClass = nullptr, .deferred = false, .writesForce = false};
+    .templateName = nullptr, .contextClass = nullptr, .componentClass = nullptr, .deferred = false, .writesForce = false,
+    .lookEmitter = nullptr, .lookMs = 0};
 inline constexpr EffectSpec kEffectZeroGravity = {
     .sphere = false, .radiusCm = 0.f, .lengthCm = 10000.f, .objectTypes = {0, 1, 3}, .nObjectTypes = 3, .kind = EffectKind::AddComponent,
     .needsSimulating = true, .rootTypes = 0, .hitClass = nullptr,
     .templateName = L"NODE_AddzerogComponent-0", .contextClass = L"prop_zerogun_C", .componentClass = L"comp_zerog_C",
-    .deferred = false, .writesForce = false};
+    .deferred = false, .writesForce = false, .lookEmitter = L"/Game/particles/eff_zgrav.eff_zgrav", .lookMs = 12000};
+// The disintegrator has no look: its component destroys its owner from its own tick at about 2 s, and a Prop mirror the game
+// itself destroys reaches no counted teardown (coop/element/death_seam.cpp records the end and only coop/props/bucket_sync.cpp subscribes
+// for a Prop),
+// so its component on a copy would race the host's destroy. The prop's own destroy and motion reach every copy by their lanes.
 inline constexpr EffectSpec kEffectDisintegrate = {
     .sphere = true, .radiusCm = 1.f, .lengthCm = 5000.f, .objectTypes = {0, 1, 3}, .nObjectTypes = 3, .kind = EffectKind::AddComponent,
     .needsSimulating = false, .rootTypes = (1u << 1) | (1u << 5), .hitClass = nullptr,
     .templateName = L"NODE_Adddisintegrate-0", .contextClass = L"prop_arirDisint_C", .componentClass = L"comp_disintegrate_C",
-    .deferred = true, .writesForce = true};
+    .deferred = true, .writesForce = true, .lookEmitter = nullptr, .lookMs = 0};
 
 // Reload and burst are the class defaults: the pistol 0.05 s and a 16 round magazine, the shotgun 0.5 s and 2, the
 // minigun 0.0333 s and 400 rounds capped at 30. The plain rpg reloads in 1 s and the rapid one in 0.5 s: one row covers

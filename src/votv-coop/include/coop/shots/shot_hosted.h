@@ -32,9 +32,9 @@ namespace coop::shots::hosted {
 // reach body so its sphere overlap finds nothing). Idempotent; every load tick, retried once a second, 30 tries at most.
 void Install(coop::net::Session* s);
 
-// HOST: make the slot's judged shot of `row` from its origin and its unit aim. Null when it was made, else the refusal's
+// HOST: make the slot's judged shot `seq` of `row` from its origin and its unit aim. Null when it was made, else the refusal's
 // reason (a static string): the class not loaded, the spawn refused, no puppet.
-const char* Make(uint8_t slot, const Row& row, const float origin[3], const float dir[3]);
+const char* Make(uint8_t slot, uint16_t seq, const Row& row, const float origin[3], const float dir[3]);
 
 // CLIENT: this client's own truth that the host will judge its shots: it announced ClientWorldReady for this world and its
 // join is over (rig_ready's `world-ready`, then `joined`). A cancel row's body is cancelled and a reach row's overlap cut

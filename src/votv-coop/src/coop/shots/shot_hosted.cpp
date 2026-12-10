@@ -471,7 +471,7 @@ void Install(coop::net::Session* s) {
 
 // MTA has a projectile packet a client sends and the server relays (CGame.cpp:2953-3016): the shooter makes its projectile
 // and the others are told. A hosted shot departs from it: its actor's begin play is its damage, so the host makes it.
-const char* Make(uint8_t slot, const Row& row, const float origin[3], const float dir[3]) {
+const char* Make(uint8_t slot, uint16_t seq, const Row& row, const float origin[3], const float dir[3]) {
     if (MakeOff()) return nullptr;
     const char* why = nullptr;
     int         pushed = -1;
@@ -480,7 +480,7 @@ const char* Make(uint8_t slot, const Row& row, const float origin[3], const floa
     } else if (row.hosted == HostedMode::Effect) {
         // The third arm: no actor is made, the shot's effect is the world's (coop/shots/shot_effect.h).
         void* const puppet = PuppetActor(slot);
-        why = puppet ? effect::Make(slot, puppet, row, origin, dir) : "no puppet";
+        why = puppet ? effect::Make(slot, seq, puppet, row, origin, dir) : "no puppet";
     } else {
         why = MakeActor(slot, row, origin, dir);
     }

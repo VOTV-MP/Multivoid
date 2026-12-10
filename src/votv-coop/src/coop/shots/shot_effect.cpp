@@ -4,16 +4,22 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/element/registry.h"
 #include "coop/net/net_clock.h"
+#include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
 #include "coop/shots/shot_counters.h"
+#include "coop/shots/shot_cue.h"
 #include "coop/shots/shot_rows.h"
 
+#include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
+#include "ue_wrap/core/sdk_profile_names.h"
 #include "ue_wrap/core/trace.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/core/ufunction_hook.h"
@@ -137,17 +143,84 @@ int RootCollisionType(void* actor) {
     return f.valid() && ue_wrap::Call(root, f) ? static_cast<int>(f.Get<uint8_t>(L"ReturnValue")) : -1;
 }
 
-// Whether the hit passes the row's gate: what the Blueprint's own nodes ask of it after its trace.
-bool Gate(const EffectSpec& e, const ue_wrap::trace::Hit& hit) {
-    if (e.needsSimulating && !E::IsComponentSimulatingPhysics(hit.component)) return false;
+// Whether the hit actor, struck at `component`, passes the row's gate: what the Blueprint's own nodes ask of it after its trace.
+bool Gate(const EffectSpec& e, void* actor, void* component) {
+    if (e.needsSimulating && !E::IsComponentSimulatingPhysics(component)) return false;
     if (e.rootTypes) {
-        const int type = RootCollisionType(hit.actor);
+        const int type = RootCollisionType(actor);
         if (type < 0 || type > 15 || !((e.rootTypes >> type) & 1u)) return false;
     }
-    if (e.hitClass && !coop::hand_item::ClassNameIsA(R::ClassNameOf(hit.actor), e.hitClass)) return false;
+    if (e.hitClass && !coop::hand_item::ClassNameIsA(R::ClassNameOf(actor), e.hitClass)) return false;
     // An add that makes a component the actor already holds is the Blueprint's own early return.
-    if (e.kind == EffectKind::AddComponent && CT::Has(hit.actor, e.componentClass) != CT::Presence::Absent) return false;
+    if (e.kind == EffectKind::AddComponent && CT::Has(actor, e.componentClass) != CT::Presence::Absent) return false;
     return true;
+}
+
+// ---- the look, where the component is not made ----
+
+// A look in its span: the particle system component the emitter made, deactivated when its span ends (the component's own
+// Blueprint deactivates its emitter at its end).
+struct Look {
+    ue_wrap::CachedObjRef emitter;
+    uint64_t              endMs = 0;
+};
+constexpr size_t kMaxLooks = 16;
+Look             g_looks[kMaxLooks];
+uint32_t         g_lookSaid = 0;
+
+// The bounds' centre of `component` in the component's own space, where the zero-g component attaches its emitter
+// (comp_zerog.cpp: InverseTransformLocation(K2_GetComponentToWorld, GetComponentBounds' origin)). False when a call did not run.
+bool BoundsCentreLocal(void* component, FVector& out) {
+    ue_wrap::ParamFrame toWorld(R::FindDispatchFunctionCached(R::ClassOf(component), L"K2_GetComponentToWorld"));
+    if (!toWorld.valid() || !ue_wrap::Call(component, toWorld)) return false;
+    const ue_wrap::FTransform xf = toWorld.Get<ue_wrap::FTransform>(L"ReturnValue");
+    void* const ksl = R::FindClassDefaultObject(L"KismetSystemLibrary");
+    ue_wrap::ParamFrame bounds(ksl ? R::FindDispatchFunctionCached(R::ClassOf(ksl), L"GetComponentBounds") : nullptr);
+    if (!bounds.valid() || !bounds.Set<void*>(L"Component", component) || !ue_wrap::Call(ksl, bounds)) return false;
+    const FVector origin = bounds.Get<FVector>(L"Origin");
+    void* const math = R::FindClassDefaultObject(L"KismetMathLibrary");
+    ue_wrap::ParamFrame inverse(math ? R::FindDispatchFunctionCached(R::ClassOf(math), L"InverseTransformLocation") : nullptr);
+    if (!inverse.valid() || !inverse.SetRaw(L"T", &xf, sizeof(xf)) || !inverse.Set<FVector>(L"Location", origin) ||
+        !ue_wrap::Call(math, inverse))
+        return false;
+    out = inverse.Get<FVector>(L"ReturnValue");
+    return true;
+}
+
+// GameplayStatics::SpawnEmitterAttached of the row's emitter on the copy's root, as comp_zerog's own Blueprint makes it.
+void* SpawnLook(void* actor, const wchar_t* emitterPath) {
+    void* const root = E::RootComponentOf(actor);
+    void* const tmpl = ue_wrap::asset_load::LoadObjectByPath(emitterPath);
+    void* const statics = R::FindClassDefaultObject(ue_wrap::profile::name::GameplayStaticsClass);
+    FVector at{};
+    if (!root || !tmpl || !statics || !BoundsCentreLocal(root, at)) return nullptr;
+    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(statics), L"SpawnEmitterAttached"));
+    if (!f.valid()) return nullptr;
+    const ue_wrap::FRotator none{};
+    const FVector one{1.f, 1.f, 1.f};
+    f.Set<void*>(L"EmitterTemplate", tmpl);
+    f.Set<void*>(L"AttachToComponent", root);
+    f.SetRaw(L"Location", &at, sizeof(at));
+    f.SetRaw(L"Rotation", &none, sizeof(none));
+    f.SetRaw(L"Scale", &one, sizeof(one));
+    f.Set<uint8_t>(L"LocationType", 0);   // EAttachLocation::KeepRelativeOffset
+    f.Set<bool>(L"bAutoDestroy", true);
+    f.Set<uint8_t>(L"PoolingMethod", 0);  // EPSCPoolMethod::None
+    f.Set<bool>(L"bAutoActivate", true);
+    return ue_wrap::Call(statics, f) ? f.Get<void*>(L"ReturnValue") : nullptr;
+}
+
+void DeactivateLooks(bool all) {
+    const uint64_t now = coop::net::NowMs();
+    for (Look& l : g_looks) {
+        if (!l.emitter.Raw()) continue;
+        if (!all && now < l.endMs) continue;
+        if (void* const em = l.emitter.Get()) {
+            ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(em), L"Deactivate"));
+            if (f.valid()) ue_wrap::Call(em, f);
+        }
+        l.emitter.Reset();
+    }
 }
 
 // HitActor->AddComponent(template, false, identity, <the item class's default object>, deferred), and FinishAddComponent when the
@@ -251,15 +324,20 @@ void Close() {
 // A body that ended without its post (an aborted one) leaves the window open: it is closed here, so a refusal is never armed
 // outside a body of the item.
 void Tick() {
+    DeactivateLooks(/*all=*/false);
     if (!g_win.open) return;
     if (g_win.bodyFn && SG::IsBodyActive(g_win.bodyFn)) return;
     ++Counters().effectScopeLeaked;
     Close();
 }
 
-void OnDisconnect() { Close(); g_refusedSaid = g_appliedSaid = 0; }
+void OnDisconnect() {
+    Close();
+    DeactivateLooks(/*all=*/true);
+    g_refusedSaid = g_appliedSaid = g_lookSaid = 0;
+}
 
-const char* Make(uint8_t slot, void* puppet, const Row& row, const float origin[3], const float dir[3]) {
+const char* Make(uint8_t slot, uint16_t seq, void* puppet, const Row& row, const float origin[3], const float dir[3]) {
     if (!row.effect) return "effect row without a spec";
     const EffectSpec& e = *row.effect;
     LaneCounters&     lane = Counters();
@@ -284,7 +362,7 @@ const char* Make(uint8_t slot, void* puppet, const Row& row, const float origin[
         ++lane.effectNoTarget;
         return nullptr;
     }
-    if (!Gate(e, hit)) {
+    if (!Gate(e, hit.actor, hit.component)) {
         ++lane.effectGated;
         return nullptr;
     }
@@ -296,6 +374,55 @@ const char* Make(uint8_t slot, void* puppet, const Row& row, const float origin[
         ++g_appliedSaid;
         UE_LOGI("shots: effect applied slot=%u row=%u on %ls", static_cast<unsigned>(slot), static_cast<unsigned>(row.id),
                 R::ClassNameOf(hit.actor).c_str());
+    }
+    // The component's look exists only where it is added: the near watchers and the shooter are told which prop.
+    if (e.lookEmitter) {
+        const coop::element::ElementId eid = coop::element::Registry::Get().EidForActor(hit.actor);
+        if (eid == coop::element::kInvalidId)
+            ++lane.effectLookNoTarget;
+        else
+            coop::shots::cue::SendEffect(slot, row, seq, static_cast<uint32_t>(eid), origin);
+    }
+    return nullptr;
+}
+
+const char* OnLook(const coop::net::ShotEffectPayload& p) {
+    const Row* row = FindRow(p.row);
+    if (!row || !row->effect || !row->effect->lookEmitter) return "ShotEffect row has no look";
+    LaneCounters& lane = Counters();
+    void* const actor = coop::element::LivePropActor(static_cast<coop::element::ElementId>(p.targetEid));
+    if (!actor) {
+        ++lane.effectLookDropped;
+        return "ShotEffect target is not here";
+    }
+    // The copy's own gate: it simulates (a prop's mirror does) and holds none of the row's component yet. A copy that does not
+    // pass is no place for the look.
+    if (!Gate(*row->effect, actor, E::RootComponentOf(actor))) {
+        ++lane.effectLookDropped;
+        return "ShotEffect target does not take the look";
+    }
+    Look* place = nullptr;
+    for (Look& l : g_looks)
+        if (!l.emitter.Get()) {
+            place = &l;
+            break;
+        }
+    if (!place) {
+        ++lane.effectLookDropped;
+        return "ShotEffect looks at their cap";
+    }
+    void* const emitter = SpawnLook(actor, row->effect->lookEmitter);
+    if (!emitter) {
+        ++lane.effectLookDropped;
+        return "ShotEffect look did not spawn";
+    }
+    place->emitter.Set(emitter);
+    place->endMs = coop::net::NowMs() + row->effect->lookMs;
+    ++lane.effectLookTaken;
+    if (g_lookSaid < kSaidCap) {
+        ++g_lookSaid;
+        UE_LOGI("shots: effect look taken row=%u shooter=%u seq=%u target=%u", static_cast<unsigned>(p.row),
+                static_cast<unsigned>(p.shooterSlot), static_cast<unsigned>(p.shotSeq), static_cast<unsigned>(p.targetEid));
     }
     return nullptr;
 }
