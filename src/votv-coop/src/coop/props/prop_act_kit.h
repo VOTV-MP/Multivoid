@@ -1,7 +1,8 @@
 // coop/props/prop_act_kit.h -- IMPLEMENTATION-PRIVATE (src tree, not include/): what the families ported from Ghezra/Multivoid's prop
 // verb lane share (prop_act_curio and its kin): a property by name as a pointer into a
-// prop, a component, a watched call's action, the session's role, a family's ask, and the six bytes most of their states are (the
-// prop's place in its family's class list, a byte of flags and an int32 value). A property's offset and a prop's place in a class
+// prop, a component, a watched call's action, the session's role, a family's ask, and the six bytes their states are (the
+// prop's place in its family's class list, a byte of flags and an int32 value; the kitchen's adds a float after them, ten bytes,
+// and packs those itself). A property's offset and a prop's place in a class
 // list are asked of the class once and kept per class object (the names are string literals: a pointer stands for its text).
 // Game thread.
 

@@ -124,6 +124,10 @@ bool ApplyActive(void* actor, bool active, float remaining) {
     return component_calls::CallParamlessNamed(actor, L"upd");
 }
 
+bool SetRemaining(void* actor, float seconds) {
+    return KindOf(actor) == Kind::Microwave && seconds >= 0.f && Put(g_time, actor, seconds);
+}
+
 bool ApplyLid(void* actor, bool lid) {
     uint8_t* byte = nullptr;
     uint8_t mask = 0;

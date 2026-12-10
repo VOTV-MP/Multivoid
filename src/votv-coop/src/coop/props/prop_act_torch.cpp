@@ -181,7 +181,14 @@ void* g_slotBefore = nullptr;
 void PutBack() {
     void* const torch = g_rekeyed.Get();
     void* const holder = g_rekeyedHolder.Get();
-    if (torch && !g_keyBefore.empty() && !coop::prop_synth_key::SetKey(torch, g_keyBefore))
+    if (torch && g_keyBefore.empty()) {
+        // The copy had no key to give back: it stays as it is, in its holder, rather than the holder alone being put back.
+        UE_LOGW("prop_act: a client's copy of a mounted torch had no key before its take -- left as it is");
+        g_rekeyed.Set(nullptr);
+        g_rekeyedHolder.Set(nullptr);
+        return;
+    }
+    if (torch && !coop::prop_synth_key::SetKey(torch, g_keyBefore))
         UE_LOGW("prop_act: a client's copy of a mounted torch could not be given its key back");
     void** const slot = holder ? Field<void*>(holder, L"torch") : nullptr;
     if (slot && *slot == torch) *slot = g_slotBefore;

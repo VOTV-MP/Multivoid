@@ -126,11 +126,14 @@ bool Valid(const uint8_t* buf, uint8_t len) {
 uint64_t Signature(const uint8_t* buf, uint8_t len) { return len == kStateLen ? K::Signature(buf, K::kKvLen, false) : 0; }
 
 // The microwave's start is its own Wave, which a copy whose cord has not been told yet would refuse: the host's run stands, so the
-// copy is powered for the call. Its time is the host's, when the host's has run some already (a joiner's).
+// copy is powered for the call. Its time is the host's, whatever it is (a joiner caught in the last tick has 0, which the copy's
+// tick ends with the ding as the host's did, never a full timer).
 void StartMicrowave(void* prop, float remaining) {
     const bool powered = K::GetBool(prop, L"powered");
     if (!powered) K::SetBool(prop, L"powered", true);
-    KM::ApplyActive(prop, true, remaining);
+    KM::ApplyActive(prop, true, 0.f);
+    KM::State started;
+    if (KM::Read(prop, started) && started.active) KM::SetRemaining(prop, remaining);   // its own Wave may have refused
     if (!powered) K::SetBool(prop, L"powered", false);
 }
 

@@ -2679,12 +2679,13 @@ struct PhotoFlashAskPayload {
 static_assert(sizeof(PhotoFlashAskPayload) == 16, "PhotoFlashAskPayload must be 16 bytes");
 
 // A state family's prop (PropActState): its element id, the family's state kind (1 a treasure chest, 2 a bee box, 3 a switch, 4 a
-// butter churn's crank, 5 its level, 6 a vending machine, 7 a wasp nest, 8 a dodecahedron, 9 a rune, 10 fire, 11 an arir crate's alarm, 12 a stock prop, 13 a kitchen machine; the last two six bytes each, coop/props/prop_act_kit) and the
+// butter churn's crank, 5 its level, 6 a vending machine, 7 a wasp nest, 8 a dodecahedron, 9 a rune, 10 fire, 11 an arir crate's alarm, 12 a stock prop (six bytes, coop/props/prop_act_kit), 13 a kitchen machine (ten) and the
 // family's own bytes of
 // state, `len` of them (a chest's one byte of flags; a hive's flags byte and its honey; a switch's on byte and its level byte; a
 // churn's crank one byte, its level the milk as a float and a butter byte; a vending machine's balance as an int32, a count byte and
 // that many int16 stocks; a nest's active byte; a dodecahedron's isActive byte; a rune's active byte; a crate's alarm byte; a stock
-// prop's or a kitchen machine's class byte, flags byte and int32 value).
+// prop's class byte, flags byte and int32 value; a kitchen machine's the same six and then a float, a running microwave's seconds
+// left: ten).
 // The wire carries the 8 bytes before `bytes` and `len` bytes after them (the ShotReport shape). `join` is 1 for a joiner's
 // snapshot, which plays no transition. `pad` is zero, and a receiver refuses a message that sets it; the family's own `valid`
 // demands its exact length.
@@ -3687,7 +3688,7 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      Crate = 22,
                                      // The families built on coop/props/prop_act_kit carry their op in verb[0] and its argument
                                      // after it, the rest zero; a state they keep is six bytes (the prop's class in the family,
-                                     // a flags byte, an int32).
+                                     // a flags byte, an int32); the kitchen's adds a float after them, ten bytes.
                                      // Stock (a pizza's lid, a librarian candle's light, coop/props/prop_act_stock) takes no
                                      // argument; its state kind is 12.
                                      Stock = 23,

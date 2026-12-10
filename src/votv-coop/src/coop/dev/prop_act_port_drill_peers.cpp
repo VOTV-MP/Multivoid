@@ -218,7 +218,7 @@ void WitnessData(uint32_t w) {
 }
 
 // The state lane holds nothing for the copy's class: a state that came for it before it was bound has landed at the bind (and is a
-// write seen), and none is on its way.
+// write seen). One not arrived yet is held by no one; the caller waits out the snapshot for that.
 bool StateLaneEmptyFor(void* copy) {
     const PF::Family* const fam = PF::StateFamilyOf(copy);
     return fam && PAS::HeldOf(fam->stateKind) == 0;
@@ -245,7 +245,8 @@ void JoinerJudge() {
         }
         const auto it = g_wrote.find(g_eids[i]);
         if (it == g_wrote.end() || !it->second.seen) {
-            if (copy && StateLaneEmptyFor(copy))
+            // Nothing held is no proof the state is not on its way: the snapshot is applied once the sweep after it has run.
+            if (copy && StateLaneEmptyFor(copy) && coop::join_membership_sweep::HasLoadTailQuiesced())
                 return Finish(RV::Outcome::Fail, "the joiner's copy of step %zu took no snapshot of the host's state", i);
             waiting = true;
             continue;

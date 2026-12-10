@@ -41,6 +41,10 @@ bool ApplyMode(void* actor, int32_t mode);
 // grill's without its ignite sound, and `remaining` is the grill's burn. Game thread.
 bool ApplyActive(void* actor, bool active, float remaining);
 
+// The microwave's seconds left, written as given, 0 included: its tick ends a run whose time is at most 0 with the ding, as it ends
+// one that counted down to it. False for any other machine or a negative value. Game thread.
+bool SetRemaining(void* actor, float seconds);
+
 // The grill's lid, as its setLid leaves it, without the lid prop its press makes. Game thread.
 bool ApplyLid(void* actor, bool lid);
 
