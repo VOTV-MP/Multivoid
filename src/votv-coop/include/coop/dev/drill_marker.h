@@ -35,8 +35,8 @@ enum class Tag : uint16_t {
     kContent = 16,      // the content drill: the host's commands, the clients' reports of the object-content lane's events and the CRCs behind them
     kPropActFire = 17,  // the fire drill: the prop the host names, the words that say the copy is bound, lit and judged
     kPropActPort = 18,  // the ported families' drill: the props the host names, each step's answer, the host's states
-    kAddComponentProbe = 19,  // the AddComponent probe's measure mode: the host's word naming the box its client measures
-    kCount = 20,
+    kAddComponentProbe = 20,  // the AddComponent probe's measure mode: the host's word naming the box its client measures
+    kCount = 21,
 };
 
 // kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream
