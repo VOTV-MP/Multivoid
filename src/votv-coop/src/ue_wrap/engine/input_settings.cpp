@@ -78,20 +78,33 @@ std::string Narrow(const std::wstring& w) {
     return s;
 }
 
-// An FName from a row's bytes, rendered; false for one that cannot be a name (a negative index or number, or one the
-// engine renders as nothing), so a row whose name cannot be read is never taken as a row that binds nothing.
+// An FName from a row's bytes, rendered; false for one that cannot be a name (a negative index or number, one the engine
+// renders as nothing, or one the engine faults on), so a row whose name cannot be read is never taken as a row that binds
+// nothing.
 bool ReadName(const uint8_t* row, int32_t at, std::string& out) {
     R::FName n{};
     std::memcpy(&n, row + at, sizeof(n));
     if (n.ComparisonIndex < 0 || n.Number < 0) return false;
-    out = Narrow(R::ToString(n));
+    std::wstring w;
+    if (!R::TryToString(n, w)) return false;
+    out = Narrow(w);
     return !out.empty();
 }
 
 bool ReadRows(void* settings, void* cls, const wchar_t* arrayProp, const wchar_t* nameProp, bool axis,
               std::vector<KeyUse>& out) {
-    RowLayout L;
-    if (!ResolveLayout(cls, arrayProp, nameProp, !axis, L)) return false;
+    // The two row layouts are facts of the engine's structs: kept once they resolve, a failed resolve tried again at the
+    // next read. Game thread.
+    static RowLayout sLayout[2];
+    static bool sResolved[2] = {false, false};
+    const int which = axis ? 1 : 0;
+    if (!sResolved[which]) {
+        RowLayout fresh;
+        if (!ResolveLayout(cls, arrayProp, nameProp, !axis, fresh)) return false;
+        sLayout[which] = fresh;
+        sResolved[which] = true;
+    }
+    const RowLayout& L = sLayout[which];
     const int32_t off = R::FindPropertyOffset(cls, arrayProp);
     if (off < 0) {
         UE_LOGW("input_settings: %ls is not on the game's InputSettings class", arrayProp);

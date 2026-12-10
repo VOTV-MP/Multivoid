@@ -329,6 +329,27 @@ std::wstring ToString(const FName& name) {
     return std::wstring(s, s + len);
 }
 
+namespace {
+// Only plain values inside the __try, so no object with a destructor is unwound by the handler.
+bool RenderNameGuarded(const FName& name, const wchar_t** sOut, int* lenOut) {
+    __try {
+        *sOut = RenderNameToScratch(name, *lenOut);
+        return *sOut != nullptr;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+}  // namespace
+
+bool TryToString(const FName& name, std::wstring& out) {
+    out.clear();
+    const wchar_t* s = nullptr;
+    int len = 0;
+    if (!RenderNameGuarded(name, &s, &len)) return false;
+    out.assign(s, s + len);
+    return true;
+}
+
 // Name comparisons are case-insensitive: engine FNames compare by ComparisonIndex, and the
 // rendered string carries whatever casing was registered first in the process, so a
 // case-sensitive compare would make by-name lookups depend on package load order (a

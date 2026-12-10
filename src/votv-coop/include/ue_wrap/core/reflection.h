@@ -267,6 +267,11 @@ std::wstring ClassNameOf(void* uobject);
 // FName to wide string through the engine's FName::ToString.
 std::wstring ToString(const FName& name);
 
+// The same render, for a name read out of memory nobody validated (a row of an engine table): false, `out` empty, when the
+// name renders as nothing or the engine faults on an index past its name table. There is no count of the name table to
+// bound the index against in ue_wrap (the pool is not resolved), so the engine's own fault is what is caught. Any thread.
+bool TryToString(const FName& name, std::wstring& out);
+
 // Free an engine-allocated buffer through FMalloc::Free (GMalloc): only for memory the engine
 // allocated (an FString or FText buffer an engine UFunction wrote into our frame), never CRT or
 // `new` memory. A no-op until Resolve has located GMalloc. Any thread; FMalloc::Free is
