@@ -225,3 +225,9 @@ CFG_FLAG(clump_probe, "clump_probe", "dev", false, "VOTVCOOP_CLUMP_PROBE",
     "oldest in flight, the probe's own cost) and each clump's end (converted to a pile, or destroyed). A client logs each "
     "PropSpawn'd clump it applies (root class, simulates, held by the load catch, place) and its displacement a second "
     "later. At most 512 clumps are probed on the host.")
+
+CFG_FLAG(flesh_rain_now, "flesh_rain_now", "dev", false, "VOTVCOOP_FLESH_RAIN_NOW",
+    "Dev knob (HOST; the burst clump_probe measures): ten seconds after the first joined peer's world is ready, spawns "
+    "event_fleshRain_C as the game's own day-night roll does (at the origin, no field written), which then drops 400 "
+    "garbage clumps about the camera, one per 0.2 s after a 5 s intro. Says `clump_probe: flesh rain spawned at <x y z>` "
+    "and, 90 s later, `clump_probe: DONE`, the end of the measure and no verdict.")

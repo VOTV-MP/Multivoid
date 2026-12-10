@@ -31,6 +31,12 @@ void Tick();
 // finished and stamped. A latched read when off.
 void OnMirrorApplied(void* actor, uint32_t elementId);
 
+// The flesh rain knob (ini flesh_rain_now=1, HOST), the burst the probe measures. Game thread, once per tick: 10 s after
+// the first joined peer's world is ready it spawns event_fleshRain_C the way daynightCycle does, says "clump_probe:
+// flesh rain spawned at <x y z>", and 90 s later says "clump_probe: DONE", the end of the measure and no verdict. A
+// latched read when off, and nothing on a client.
+void TickRain(coop::net::Session& session);
+
 // Session end: the totals are said and the sets cleared.
 void OnDisconnect();
 

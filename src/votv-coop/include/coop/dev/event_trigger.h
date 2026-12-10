@@ -59,9 +59,10 @@ enum class Dispatch : uint8_t {
                    // verb table in the .cpp) -- the exact UFunction the game's own timer/RNG calls.
                    // NOT exposed (documented, deliberate): superFogEvent (a literal 5%% roll inside --
                    // a deterministic lever needs the superFog_C spawn transform, follow-up),
-                   // fleshRain/spawnErrorObject (need a spawn transform); the sky's setEye and
+                   // spawnErrorObject (needs a spawn transform); the sky's setEye and
                    // the jellyfish path's spawn are driven by the world roll drill
-                   // (coop/dev/world_roll_drill) instead.
+                   // (coop/dev/world_roll_drill) instead. fleshRain is not in this table either: the
+                   // dev knob flesh_rain_now (coop/dev/clump_probe_rain) spawns the event as the game does.
 };
 
 struct EventInfo {
