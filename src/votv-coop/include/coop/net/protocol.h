@@ -1809,6 +1809,12 @@ enum class ReliableKind : uint16_t {
     // (coop/object_content/kinds/custom_picture_want). A client has at most 4 outstanding. Never relayed; not pre-world.
     // PictureWantPayload.
     PictureWant = 443,
+    // HOST->ONE CLIENT: the host will not answer that client's PictureWant (never announced, no longer kept, its queue full, the
+    // sender could not start, or a repeat past the slot's bucket), with the id and why (PictureDenyWhy). The client ends the ask
+    // and takes the id back out of its queue; the id stays named, so a later paint may ask again. Source's INetChannel::DenyFile
+    // (inetchannel.h:48), delivered as FileDenied (inetmsghandler.h:41) beside FileReceived. Host authored: a client's copy is refused
+    // at the host's receive edge; never relayed; not pre-world. PictureDenyPayload.
+    PictureDeny = 444,
 };
 
 #pragma pack(push, 1)
@@ -6218,6 +6224,23 @@ struct PictureWantPayload {
     uint8_t id[32];
 };
 static_assert(sizeof(PictureWantPayload) == 32, "PictureWantPayload must be 32 bytes");
+
+// Why the host denies a PictureWant (PictureDeny).
+enum class PictureDenyWhy : uint8_t {
+    NotAnnounced = 0,   // the host never announced the id
+    NoLongerKept = 1,   // it did, and its bytes are gone
+    QueueFull = 2,      // the slot's queue of Wants is full
+    SendFailed = 3,     // the sender could not start the stream
+    Repeat = 4,         // a repeat Want and the slot's bucket of repeats is empty
+};
+inline constexpr uint8_t kPictureDenyWhyMax = static_cast<uint8_t>(PictureDenyWhy::Repeat);
+
+// PictureDeny: the id of a Want the host will not answer, and why.
+struct PictureDenyPayload {
+    uint8_t id[32];
+    uint8_t why;   // a PictureDenyWhy, 0..kPictureDenyWhyMax
+};
+static_assert(sizeof(PictureDenyPayload) == 33, "PictureDenyPayload must be 33 bytes");
 
 #pragma pack(pop)
 

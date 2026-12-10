@@ -20,6 +20,7 @@
 namespace coop::net {
 struct PictureIdPayload;
 struct PictureWantPayload;
+struct PictureDenyPayload;
 }  // namespace coop::net
 
 namespace coop::object_content::custom_picture {
@@ -51,6 +52,11 @@ void OnPictureId(const coop::net::PictureIdPayload& p);
 // HOST, from the dispatcher: slot `slot` asks for the picture of an id (PictureWant), its length checked. It is answered from
 // the host's cache, two streams at a time, or refused and tallied (want.h's rules in custom_picture_want.cpp).
 void OnPictureWant(int slot, const coop::net::PictureWantPayload& p);
+
+// CLIENT, from the dispatcher: the host will not answer a Want (PictureDeny), its length and reason checked. The ask for the id ends
+// (the outstanding count drops) and the id leaves the Want queue; the id stays named, so a later paint may ask again. A denial of an
+// id this client has no unstarted ask for is dropped and tallied.
+void OnPictureDeny(const coop::net::PictureDenyPayload& p);
 
 // HOST: the slot left: what it was owed and what it was sent go.
 void OnPeerLeft(int slot);

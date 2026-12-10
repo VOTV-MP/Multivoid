@@ -8,9 +8,11 @@
 // change clears the table and bumps a generation; a stream admitted before it is dropped at its apply by the generation.
 //
 // The client's Wants are paced: ids wait in a queue and go out only while the content policy lets a fetch go (MayFetch) and
-// fewer than kMaxOutstanding asks are out. The host's half answers each Want (a repeat only while the same id is queued or on its way), two streams at a time to a slot,
-// from a queue of 32 per slot, under the lane's egress budget: MTA sends a resource's files to a client that asked for what
-// its checksum says it lacks (CPacketHandler.cpp:5280-5296), and Source's server serves a download the client requested.
+// fewer than kMaxOutstanding asks are out. The host's half answers each Want (a repeat only while the same id is queued or on its
+// way, and past the first answer for a token), two streams at a time to a slot, from a queue of 32 per slot, under the lane's
+// egress budget; a Want it will not answer is DENIED on the wire, so no ask is left waiting: MTA sends a resource's files to a
+// client that asked for what its checksum says it lacks (CPacketHandler.cpp:5280-5296), and Source's server serves a download the
+// client requested or denies it.
 
 #include "custom_picture_detail.h"
 
@@ -126,17 +128,31 @@ void End(const Id& id, uint32_t generation, bool landed) {
     Publish();
 }
 
+namespace {
+
+// The ask of `id` leaves the table and the counts as if it had never been made, unless its stream was admitted already.
+bool EraseUnstarted(const Id& id) {
+    std::lock_guard<std::mutex> lk(g_mu);
+    const auto it = g_asks.find(id);
+    if (it == g_asks.end() || it->second.streaming) return false;
+    --g_counts.asked;
+    g_counts.bytesAsked -= it->second.bytes;
+    g_asks.erase(it);
+    g_byPrefix.erase(PrefixOf(id));
+    return true;
+}
+
+}  // namespace
+
 void Cancel(const Id& id) {
-    {
-        std::lock_guard<std::mutex> lk(g_mu);
-        const auto it = g_asks.find(id);
-        if (it == g_asks.end()) return;
-        --g_counts.asked;
-        g_counts.bytesAsked -= it->second.bytes;
-        g_asks.erase(it);
-        g_byPrefix.erase(PrefixOf(id));
-    }
+    if (EraseUnstarted(id)) Publish();
+}
+
+bool Denied(const Id& id) {
+    if (!EraseUnstarted(id)) return false;
     Publish();
+    Withdraw(id);
+    return true;
 }
 
 void Clear() {
@@ -190,6 +206,27 @@ size_t Queued() { return g_queue.size(); }
 
 void ClearQueued() { g_queue.clear(); }
 
+namespace {
+
+bool SendWant(coop::net::Session& session, const Id& id) {
+    coop::net::PictureWantPayload w{};
+    std::copy(id.begin(), id.end(), w.id);
+    return session.SendReliable(coop::net::ReliableKind::PictureWant, &w, sizeof(w));
+}
+
+}  // namespace
+
+void Reask(const Id& id) {
+    coop::net::Session* const session = D::Sess();
+    if (!session || D::IsHost() || !session->connected()) return;
+    {
+        std::lock_guard<std::mutex> lk(g_mu);
+        const auto it = g_asks.find(id);
+        if (it == g_asks.end() || it->second.streaming) return;
+    }
+    SendWant(*session, id);   // a lost send is the next announce's to repeat
+}
+
 void Pump() {
     if (g_queue.empty() || !CP::MayFetch(CP::Kind::Pictures)) return;   // parked until the policy lets a fetch go
     coop::net::Session* const session = D::Sess();
@@ -198,9 +235,7 @@ void Pump() {
         const Queued_ next = g_queue.front();
         switch (Add(next.id, next.bytes)) {
         case Added::New: {
-            coop::net::PictureWantPayload w{};
-            std::copy(next.id.begin(), next.id.end(), w.id);
-            if (!session->SendReliable(coop::net::ReliableKind::PictureWant, &w, sizeof(w))) {
+            if (!SendWant(*session, next.id)) {
                 Cancel(next.id);   // it could not leave: it stays queued for the next tick
                 return;
             }
@@ -226,23 +261,57 @@ void Pump() {
 namespace {
 
 // A client may ask for an id again (it evicted the picture, or switched its policy off and on): a Want is refused as a repeat only
-// while the same id is queued or in flight for the slot. What a repeat costs is what bounds every answer: the slot's queue, its
-// two streams and the lane's egress budget. The repeats are counted and told once, when the slot leaves.
+// while the same id is queued or in flight for the slot. The first answer of an id to a slot is free; a repeat costs a token from
+// the slot's bucket (kRepeatBurst, one back every kRepeatRefillMs, refilled in ServeTick) and past it is denied, so one client
+// cannot hold the lane's egress. MTA bounds a peer's requests by a rate too (CHTTPD.cpp:40, CConnectHistory: 20 per 10 s).
+// Beyond that a repeat is bounded by what bounds every answer: the slot's queue, its two streams and the lane's egress budget.
 struct Slot {
     std::deque<Id>                       queue;       // Wants accepted, waiting for a stream
     std::vector<Id>                      flying;      // the ids whose streams are on their way (at most kStreamsPerSlot)
-    std::unordered_set<Id, IdHash>       sent;        // ids a stream was started for: a Want for one is a repeat (counted)
-    uint32_t                             repeats = 0;
+    std::unordered_set<Id, IdHash>       sent;        // ids a stream was started for: a Want for one is a repeat
+    uint32_t                             tokens = kRepeatBurst;   // what a repeat costs one of
+    uint64_t                             refillAt = 0;            // when the next token comes back (0: not running)
     int                                  inFlight = 0;
     uint32_t                             epoch = 0;   // moves on when the slot's occupant leaves: a late stream end is not its successor's
 };
 Slot g_slots[coop::players::kMaxPeers];
 
-// The sent set is a count of repeats and nothing else: it keeps only ids the host still holds bytes for, so it never outgrows
+// A denial sent, by reason: the host's own tally, which the selftest reads (the wire is not standing there).
+uint32_t g_denied[coop::net::kPictureDenyWhyMax + 1];
+
+// The sent set only tells a repeat from a first answer: it keeps only ids the host still holds bytes for, so it never outgrows
 // what the cache can name.
 constexpr size_t kSentMax = 4 * host::kCacheMax;
 
 bool Valid(int slot) { return slot >= 1 && slot < coop::players::kMaxPeers; }
+
+// A token back for each kRepeatRefillMs since the last one, up to the burst.
+void Refill(Slot& s, uint64_t nowMs) {
+    if (s.tokens >= kRepeatBurst) {
+        s.refillAt = 0;
+        return;
+    }
+    if (s.refillAt == 0) {
+        s.refillAt = nowMs;
+        return;
+    }
+    if (nowMs <= s.refillAt) return;
+    const uint64_t back = (nowMs - s.refillAt) / kRepeatRefillMs;
+    if (back == 0) return;
+    s.tokens = static_cast<uint32_t>(std::min<uint64_t>(kRepeatBurst, s.tokens + back));
+    s.refillAt = s.tokens >= kRepeatBurst ? 0 : s.refillAt + back * kRepeatRefillMs;
+}
+
+// The host will not answer this slot's Want: it is told, so its ask ends (Source's INetChannel::DenyFile, inetchannel.h:48).
+void Deny(int slot, const Id& id, coop::net::PictureDenyWhy why) {
+    ++g_denied[static_cast<size_t>(why)];
+    coop::net::Session* const session = D::Sess();
+    if (!session || !session->connected()) return;
+    coop::net::PictureDenyPayload p{};
+    std::copy(id.begin(), id.end(), p.id);
+    p.why = static_cast<uint8_t>(why);
+    session->SendReliableToSlot(static_cast<uint8_t>(slot), coop::net::ReliableKind::PictureDeny, &p, sizeof(p));
+}
 
 bool IsQueued(const Slot& s, const Id& id) { return std::find(s.queue.begin(), s.queue.end(), id) != s.queue.end(); }
 bool IsFlying(const Slot& s, const Id& id) { return std::find(s.flying.begin(), s.flying.end(), id) != s.flying.end(); }
@@ -269,19 +338,34 @@ void OnWant(int slot, const Id& id) {
     const uint8_t from = static_cast<uint8_t>(slot);
     if (!host::BytesOf(id)) {
         NoteRefusal(from, "a Want for a picture the host never announced");
+        Deny(slot, id, coop::net::PictureDenyWhy::NotAnnounced);
         return;
     }
     Slot& s = g_slots[slot];
     if (IsQueued(s, id) || IsFlying(s, id)) {
-        NoteRefusal(from, "a Want for a picture already queued or on its way to this peer");
+        NoteRefusal(from, "a Want for a picture already queued or on its way to this peer");   // its stream answers the first
         return;
     }
     if (s.queue.size() >= kQueuePerSlot) {
         NoteRefusal(from, "a Want past the peer's queue");
+        Deny(slot, id, coop::net::PictureDenyWhy::QueueFull);
         return;
     }
-    if (s.sent.find(id) != s.sent.end()) ++s.repeats;   // asked for again after a stream ended: answered again
+    if (s.sent.find(id) != s.sent.end()) {   // asked for again after a stream ended: answered again, for a token
+        if (s.tokens == 0) {
+            NoteRefusal(from, "a repeat Want past the peer's bucket of repeats");
+            Deny(slot, id, coop::net::PictureDenyWhy::Repeat);
+            return;
+        }
+        --s.tokens;
+    }
     s.queue.push_back(id);
+}
+
+bool IsServing(const Id& id) {
+    for (const Slot& s : g_slots)
+        if (IsQueued(s, id) || IsFlying(s, id)) return true;
+    return false;
 }
 
 void ServeTick(uint64_t nowMs) {
@@ -289,12 +373,14 @@ void ServeTick(uint64_t nowMs) {
     if (!session || !D::IsHost()) return;
     for (int slot = 1; slot < coop::players::kMaxPeers; ++slot) {
         Slot& s = g_slots[slot];
+        Refill(s, nowMs);
         while (!s.queue.empty() && s.inFlight < kStreamsPerSlot) {
             const Id id = s.queue.front();
             const host::BytesPtr bytes = host::BytesOf(id);
             if (!bytes) {   // the host forgot it (its cache moved on): nothing to send
                 s.queue.pop_front();
                 NoteRefusal(static_cast<uint8_t>(slot), "a Want for a picture the host no longer keeps");
+                Deny(slot, id, coop::net::PictureDenyWhy::NoLongerKept);
                 continue;
             }
             const D::BoardKey board{kKind, PrefixOf(id)};
@@ -308,6 +394,7 @@ void ServeTick(uint64_t nowMs) {
             s.queue.pop_front();
             if (!h.Valid()) {
                 NoteRefusal(static_cast<uint8_t>(slot), "a picture stream the sender could not start");
+                Deny(slot, id, coop::net::PictureDenyWhy::SendFailed);
                 continue;
             }
             D::budget::Spend(nowMs, board, slot, bytes->size(), false);   // a repair to one peer: it does not mark the picture busy
@@ -319,13 +406,11 @@ void ServeTick(uint64_t nowMs) {
 void OnPeerLeft(int slot) {
     if (!Valid(slot)) return;
     Slot& s = g_slots[slot];
-    if (s.repeats != 0)
-        UE_LOGI("custom_picture: slot %d asked again for %u picture(s) it had been sent this session (answered each time)", slot,
-                s.repeats);
     s.queue.clear();
     s.flying.clear();
     s.sent.clear();
-    s.repeats = 0;
+    s.tokens = kRepeatBurst;
+    s.refillAt = 0;
     s.inFlight = 0;
     ++s.epoch;
 }
@@ -439,8 +524,10 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     ClearServed();
     host::Clear();
     const host::BytesPtr blob = std::make_shared<const coop::net::bulk::Bytes>(coop::net::bulk::Bytes(10, 7));
+    const uint32_t unannounced = g_denied[static_cast<size_t>(coop::net::PictureDenyWhy::NotAnnounced)];
     OnWant(1, a);
-    check(ServedQueued(1) == 0, "a Want for an id the host never announced is refused");
+    check(ServedQueued(1) == 0 && g_denied[static_cast<size_t>(coop::net::PictureDenyWhy::NotAnnounced)] == unannounced + 1,
+          "a Want for an id the host never announced is denied, not queued");
     host::Offer(a, blob);
     OnWant(1, a);
     check(ServedQueued(1) == 1, "a Want for an announced id waits for a stream");
@@ -455,18 +542,77 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     check(ServedQueued(1) == 0 && ServedInFlight(1) == 1, "a Want while the first is in flight is refused");
     MarkEnded(g_slots[1], a);
     OnWant(1, a);
-    check(ServedQueued(1) == 1 && g_slots[1].repeats == 1, "a Want after the first stream ended is answered again, and counted");
+    check(ServedQueued(1) == 1 && g_slots[1].tokens == kRepeatBurst - 1, "a Want after the first stream ended is answered again, for a token");
     OnWant(2, a);
-    check(ServedQueued(2) == 1 && ServedQueued(1) == 1 && g_slots[2].repeats == 0, "another slot is answered its own, and its first is no repeat");
+    check(ServedQueued(2) == 1 && ServedQueued(1) == 1 && g_slots[2].tokens == kRepeatBurst,
+          "another slot is answered its own, and its first is no repeat");
     OnWant(0, a);
     OnWant(coop::players::kMaxPeers, a);
     check(ServedQueued(0) == 0, "the host's own slot and a slot past the last are no peer");
     OnPeerLeft(1);
     check(ServedQueued(1) == 0 && ServedInFlight(1) == 0, "a slot that left is owed nothing");
     OnWant(1, a);
-    check(ServedQueued(1) == 1 && g_slots[1].repeats == 0, "its successor's first Want for the id is no repeat");
+    check(ServedQueued(1) == 1 && g_slots[1].tokens == kRepeatBurst, "its successor's first Want for the id is no repeat");
     ClearServed();
     host::Clear();
+
+    // The bucket of repeats: the first answer is free, each repeat costs a token, the 9th quick repeat is denied, tokens come back.
+    host::Offer(a, blob);
+    uint32_t repeatDenied = g_denied[static_cast<size_t>(coop::net::PictureDenyWhy::Repeat)];
+    {
+        Slot& s = g_slots[3];
+        OnWant(3, a);
+        s.queue.pop_front();
+        MarkStarted(s, a);
+        MarkEnded(s, a);
+        check(s.tokens == kRepeatBurst, "the first answer of an id costs no token");
+        for (uint32_t i = 0; i < kRepeatBurst; ++i) {
+            OnWant(3, a);
+            s.queue.pop_front();
+            MarkStarted(s, a);
+            MarkEnded(s, a);
+        }
+        check(s.tokens == 0 && g_denied[static_cast<size_t>(coop::net::PictureDenyWhy::Repeat)] == repeatDenied,
+              "a slot's first kRepeatBurst repeats are all answered");
+        OnWant(3, a);
+        check(ServedQueued(3) == 0 && g_denied[static_cast<size_t>(coop::net::PictureDenyWhy::Repeat)] == repeatDenied + 1,
+              "the repeat past the bucket is denied, not queued");
+        Refill(s, 5000);
+        check(s.tokens == 0, "the bucket's clock starts at the first tick that finds it short");
+        Refill(s, 5000 + kRepeatRefillMs - 1);
+        check(s.tokens == 0, "a token is not back before kRepeatRefillMs");
+        Refill(s, 5000 + kRepeatRefillMs);
+        check(s.tokens == 1, "a token is back after kRepeatRefillMs");
+        OnWant(3, a);
+        check(ServedQueued(3) == 1 && s.tokens == 0, "a repeat is answered again once a token is back");
+        check(IsServing(a) && !IsServing(MakeId(200)), "an id a slot's queue names is being served, another is not");
+        Refill(s, 5000 + 1000 * kRepeatRefillMs);
+        check(s.tokens == kRepeatBurst, "tokens return up to the burst and no further");
+    }
+    ClearServed();
+    host::Clear();
+
+    // A denial ends an ask: the outstanding count falls below the cap and Pump asks the next queued id.
+    Clear();
+    ClearQueued();
+    for (size_t i = 0; i < kMaxOutstanding; ++i) {
+        Id id = MakeId(static_cast<uint8_t>(40 + i));
+        Add(id, 10);
+    }
+    check(Count() == kMaxOutstanding, "four asks are outstanding: Pump asks no more");
+    Queue(MakeId(60), 10);
+    check(Denied(MakeId(41)) && Count() == kMaxOutstanding - 1 && Count() < kMaxOutstanding,
+          "a denial ends the ask: the outstanding count drops, so Pump sends the next");
+    check(!Denied(MakeId(41)) && !Denied(MakeId(99)), "a denial for an id with no ask is not taken");
+    Expected streamed;
+    check(Admit(PrefixOf(MakeId(42)), 10, streamed) && !Denied(MakeId(42)) && Count() == kMaxOutstanding - 1,
+          "a denial for an ask whose stream was admitted is not taken");
+    Queue(MakeId(70), 10);
+    Add(MakeId(70), 10);
+    check(Denied(MakeId(70)) && Queued() == 1, "a denied id leaves the queue and stays askable");
+    check(CountsNow().asked == kMaxOutstanding - 1, "a denied ask is counted nowhere");
+    Clear();
+    ClearQueued();
     for (size_t i = 0; i < kQueuePerSlot; ++i) {
         Id id{};
         id[0] = static_cast<uint8_t>(i);
@@ -478,8 +624,10 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     Id beyond{};
     beyond[2] = 0x62;
     host::Offer(beyond, blob);
+    const uint32_t queueFull = g_denied[static_cast<size_t>(coop::net::PictureDenyWhy::QueueFull)];
     OnWant(1, beyond);
-    check(ServedQueued(1) == kQueuePerSlot, "a Want past the queue is refused");
+    check(ServedQueued(1) == kQueuePerSlot && g_denied[static_cast<size_t>(coop::net::PictureDenyWhy::QueueFull)] == queueFull + 1,
+          "a Want past the queue is denied, not queued");
     ClearServed();
     host::Clear();
     check(held.Count(ue_wrap::log::Level::Warn) >= 1, "the first refusal of a burst said so");

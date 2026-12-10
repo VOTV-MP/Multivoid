@@ -4,8 +4,11 @@
 // The stream is admitted only for an ask this peer made (custom_picture_want), tagged with the id it asked for. On the bulk
 // worker the bytes pass the strict walk, the header's pin (a side of 1 to 1024), the id (their SHA-256 must equal the id asked
 // for), and a bounded decode to pixels; on the game thread the pixels become a texture, which the store holds. A client never
-// ends the session over a picture: a failure refuses the id for the session and the pieces keep the game's own material
-// (MTA logs a checksum mismatch of a downloaded file and goes on, CResourceFileDownloadManager.cpp:313-327).
+// ends the session over a picture, and the pieces keep the game's own material on a failure. A CONTENT fault (the format
+// rejected the bytes: not the picture the id names) refuses the id for the session; a TRANSPORT fault (the stream ended with no
+// verdict of the format) only ends the ask, and the id stays named for its next paint. MTA retries a file whose checksum fails on
+// another source and gives up only when none is left (CResourceFileDownloadManager.cpp:316-322, :354); the host is the one source
+// here, so a hash that fails against it is final, while a stream that merely ended is retried by the next paint.
 
 #include "coop/object_content/kinds/custom_picture.h"
 #include "custom_picture_detail.h"
@@ -26,6 +29,7 @@
 #include <algorithm>
 #include <cstring>
 #include <memory>
+#include <mutex>
 #include <vector>
 
 namespace coop::object_content::custom_picture {
@@ -60,6 +64,30 @@ FormatResult Reject(FormatResult r, const char* rule) {
     return r;
 }
 
+// The ids whose bytes the format rejected, written by the worker and read by the game thread when the stream's end comes: a
+// stream that ended with an id in here failed on its CONTENT, any other end is the transport's. Bounded, oldest dropped.
+std::mutex      g_rejectedMu;
+std::vector<Id> g_rejected;
+constexpr size_t kRejectedMax = 16;
+
+void NoteRejected(const Expected& e) {
+    if (!e.set) return;
+    const Id id = IdOf(e);
+    std::lock_guard<std::mutex> lk(g_rejectedMu);
+    if (std::find(g_rejected.begin(), g_rejected.end(), id) != g_rejected.end()) return;
+    if (g_rejected.size() >= kRejectedMax) g_rejected.erase(g_rejected.begin());
+    g_rejected.push_back(id);
+}
+
+// True, and the id forgotten, when the format rejected its bytes.
+bool TakeRejected(const Id& id) {
+    std::lock_guard<std::mutex> lk(g_rejectedMu);
+    const auto it = std::find(g_rejected.begin(), g_rejected.end(), id);
+    if (it == g_rejected.end()) return false;
+    g_rejected.erase(it);
+    return true;
+}
+
 FormatResult ResultOf(PD::Refusal why) {
     switch (why) {
     case PD::Refusal::Header: return FormatResult::AllowList;
@@ -83,17 +111,22 @@ void* Resolve(Key) { return &g_store; }
 FormatResult Format(Key key, const uint8_t* bytes, size_t len, const ObjectFacts& facts, const Expected& expected,
                     DecodedPtr& decoded) {
     if (!expected.set || PrefixOf(IdOf(expected)) != key) return Reject(FormatResult::Grammar, "no ask of this peer's names the stream");
+    // From here on the stream is an ask's, and a rejection is a verdict on its content: it is noted for the stream's end.
+    const auto reject = [&expected](FormatResult r, const char* rule) {
+        NoteRejected(expected);
+        return Reject(r, rule);
+    };
     const FormatResult walk = formats::WalkPng(bytes, len, facts);
-    if (walk != FormatResult::Ok) return Reject(walk, "the structure walk");
+    if (walk != FormatResult::Ok) return reject(walk, "the structure walk");
     // The walk passed: the IHDR is the first chunk and its 13 bytes lie inside the bytes.
     const uint32_t w = Be32(bytes + kIhdrWidthAt), h = Be32(bytes + kIhdrWidthAt + 4);
-    if (w < 1 || h < 1 || w > PD::kMaxSide || h > PD::kMaxSide) return Reject(FormatResult::Dimensions, "a side outside 1 to 1024");
+    if (w < 1 || h < 1 || w > PD::kMaxSide || h > PD::kMaxSide) return reject(FormatResult::Dimensions, "a side outside 1 to 1024");
     uint8_t digest[kIdBytes];
-    if (!coop::net::Sha256(bytes, len, digest)) return Reject(FormatResult::Grammar, "the hash did not run");
-    if (std::memcmp(digest, expected.id, kIdBytes) != 0) return Reject(FormatResult::Grammar, "the bytes do not hash to the id asked for");
+    if (!coop::net::Sha256(bytes, len, digest)) return reject(FormatResult::Grammar, "the hash did not run");
+    if (std::memcmp(digest, expected.id, kIdBytes) != 0) return reject(FormatResult::Grammar, "the bytes do not hash to the id asked for");
     PD::Image image;
     const PD::Refusal why = PD::Decode(bytes, len, image);
-    if (why != PD::Refusal::None) return Reject(ResultOf(why), PD::RefusalName(why));
+    if (why != PD::Refusal::None) return reject(ResultOf(why), PD::RefusalName(why));
     for (size_t i = 0; i + 3 < image.rgba.size(); i += 4) std::swap(image.rgba[i], image.rgba[i + 2]);   // RGBA to BGRA
     auto out = std::make_shared<Decoded>();
     out->width = image.width;
@@ -147,13 +180,30 @@ ApplyOutcome Apply(void*, const Landing& in) {
     return outcome;
 }
 
-// The stream ended without landing: the id is refused for the session and the ask is over.
+// The stream ended without landing, and the ask is over. A content fault (the format rejected the bytes) refuses the id for the
+// session; a transport fault (the stream ended with no verdict of the format) leaves it named, for the next paint to ask again.
 void OnStreamFailed(Key, const Expected& expected) {
-    if (!want::Current(expected.generation)) return;   // a world change ended it already
     const Id id = IdOf(expected);
-    store::Refuse(id);
+    const bool content = TakeRejected(id);
+    if (!want::Current(expected.generation)) return;   // a world change ended it already
     want::End(id, expected.generation, false);
-    UE_LOGW("custom_picture: a picture's stream ended before it landed -- its id is refused for the session");
+    if (content) {
+        store::Refuse(id);
+        UE_LOGW("custom_picture: a picture's bytes failed their checks -- its id is refused for the session");
+    } else {
+        UE_LOGW("custom_picture: a picture's stream ended before it landed -- its id stays named for its next paint");
+    }
+}
+
+const char* DenyWhyName(uint8_t why) {
+    switch (static_cast<coop::net::PictureDenyWhy>(why)) {
+    case coop::net::PictureDenyWhy::NotAnnounced: return "the host never announced it";
+    case coop::net::PictureDenyWhy::NoLongerKept: return "the host no longer keeps it";
+    case coop::net::PictureDenyWhy::QueueFull:    return "the host's queue for this peer is full";
+    case coop::net::PictureDenyWhy::SendFailed:   return "the host could not start the stream";
+    case coop::net::PictureDenyWhy::Repeat:       return "a repeat past the host's bucket";
+    }
+    return "?";
 }
 
 // What this client's picture table offers that it does not hold, for the offer window: each distinct id once, with the bytes
@@ -247,6 +297,16 @@ void OnPictureWant(int slot, const coop::net::PictureWantPayload& p) {
     Id id{};
     std::copy(p.id, p.id + kIdBytes, id.begin());
     want::OnWant(slot, id);
+}
+
+void OnPictureDeny(const coop::net::PictureDenyPayload& p) {
+    Id id{};
+    std::copy(p.id, p.id + kIdBytes, id.begin());
+    if (!want::Denied(id)) {
+        NoteRefusal(0, "a denial of a Want this client has no unstarted ask for");
+        return;
+    }
+    UE_LOGI("custom_picture: the host denied a Want (%s) -- the ask is over, the id stays named", DenyWhyName(p.why));
 }
 
 void OnPeerLeft(int slot) { want::OnPeerLeft(slot); }
@@ -354,6 +414,36 @@ void TestFormat(const std::function<void(bool, const char*)>& check) {
     check(held.Count(ue_wrap::log::Level::Warn) == 6, "each of the six refusals said its rule once");
 }
 
+// How an ask's stream ending is told: a transport fault leaves the id named, a content fault refuses it.
+void TestStreamEnd(const std::function<void(bool, const char*)>& check) {
+    want::Clear();
+    store::Clear();
+    {
+        std::lock_guard<std::mutex> lk(g_rejectedMu);
+        g_rejected.clear();   // TestFormat's rejections are not an ask's
+    }
+    ue_wrap::log::Capture held;   // the failures below say so on purpose
+    Id a{};
+    a[0] = 0x31;
+    a[7] = 0x22;
+    Expected e;
+    check(want::Add(a, 100) == want::Added::New && want::Admit(PrefixOf(a), 100, e), "a stream is admitted for an ask");
+    OnStreamFailed(PrefixOf(a), e);
+    check(want::Count() == 0 && !store::Refused(a) && want::CountsNow().failed == 1,
+          "a stream that ended with no verdict of the format ends the ask failed and leaves the id named");
+    check(want::Add(a, 100) == want::Added::New && want::Admit(PrefixOf(a), 100, e), "the id may be asked for again after a transport fault");
+    NoteRejected(e);
+    OnStreamFailed(PrefixOf(a), e);
+    check(want::Count() == 0 && store::Refused(a) && want::Add(a, 100) == want::Added::Refused,
+          "a stream whose bytes the format rejected refuses the id for the session");
+    {
+        std::lock_guard<std::mutex> lk(g_rejectedMu);
+        g_rejected.clear();
+    }
+    store::Clear();
+    want::Clear();
+}
+
 }  // namespace
 
 void SelfTest(const std::function<void(bool, const char*)>& check) {
@@ -367,6 +457,7 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     check(!ClosedNow(shown, false) && !ClosedNow(shown, false), "hide then hide does nothing");
     g_tally.Clear();   // the selftest's refusals are not the session's
     TestFormat(check);
+    TestStreamEnd(check);
 }
 
 }  // namespace coop::object_content::custom_picture

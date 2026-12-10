@@ -222,6 +222,24 @@ bool HandlePropDeviceEvent(net::Session& session,
         ::coop::object_content::custom_picture::OnPictureWant(msg.senderPeerSlot, p);
         break;
     }
+    case net::ReliableKind::PictureDeny: {
+        // HOST->ONE CLIENT (coop/object_content/kinds/custom_picture_want). Exact length; `why` is one of the five reasons. An id the
+        // client has no ask for is dropped and tallied by the table that ends the ask.
+        net::PictureDenyPayload p{};
+        if (session.role() != net::Role::Client || msg.payloadLen != sizeof(p)) {
+            UE_LOGW("event_feed: a picture denial the wrong way or of %zu bytes from slot %d -- dropping",
+                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
+            break;
+        }
+        std::memcpy(&p, msg.payload, sizeof(p));
+        if (p.why > net::kPictureDenyWhyMax) {
+            UE_LOGW("event_feed: a picture denial of an unknown reason %u from slot %d -- dropping", static_cast<unsigned>(p.why),
+                    msg.senderPeerSlot);
+            break;
+        }
+        ::coop::object_content::custom_picture::OnPictureDeny(p);
+        break;
+    }
     case net::ReliableKind::RoombaState:
     case net::ReliableKind::RoombaIntent: {
         // RoombaState HOST->ALL, RoombaIntent CLIENT->HOST (coop/props/roomba_sync). Exact length.

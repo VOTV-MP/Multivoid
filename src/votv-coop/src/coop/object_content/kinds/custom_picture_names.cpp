@@ -779,7 +779,7 @@ void OnPictureId(const PictureIdPayload& p) {
         coop::content_policy::offer::NoteOffered(coop::content_policy::Kind::Pictures);
         want::Queue(row.id, row.bytes);   // asked for when the policy lets a fetch go
         break;
-    case names::Took::Same: break;
+    case names::Took::Same: want::Reask(row.id); break;   // an ask not streaming yet may have been refused or lost: ask again
     case names::Took::Full: NoteRefusal(0, "a picture table row past the most a client holds, every one referenced by a piece"); break;
     case names::Took::Collides: NoteRefusal(0, "a picture table row whose id shares its first 8 bytes with another row's"); break;
     }

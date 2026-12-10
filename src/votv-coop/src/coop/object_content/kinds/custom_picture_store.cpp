@@ -4,7 +4,8 @@
 //
 // A held texture is the picture of one id. At most kMaxHeld are held (4 MiB each at the largest side); when one more is wanted
 // the oldest that no piece references goes, off the lists first and then unrooted, and when every one is referenced the new id
-// is refused. A refused id is remembered (a tombstone, at most kMaxTombstones) and never asked for again this session.
+// is not held (it stays named: a later paint asks again). A refused id (its bytes failed, its texture or name could not be made,
+// or its name collides) is remembered (a tombstone, at most kMaxTombstones) and never asked for again this session.
 //
 // The root is ue_wrap::GcPin, held BY VALUE in each entry: erasing the entry unroots the texture whatever path erased it.
 
@@ -154,9 +155,10 @@ Took Take(const Id& id, void* texture) {
     Held evicted;
     const Room room = MakeRoom(g_held, g_referenced, evicted);
     if (room == Room::Full) {
-        UE_LOGW("custom_picture: all %u pictures held are shown by a piece -- a new one is refused for the session",
+        // Transient: a piece that dies or repaints frees a place. The id is not tombstoned, so it stays named and the paint gate's
+        // next paint of a piece that needs it asks again; a decode failure or a prefix collision is permanent, this is not.
+        UE_LOGW("custom_picture: all %u pictures held are shown by a piece -- a new one is not held until a piece lets one go",
                 static_cast<unsigned>(kMaxHeld));
-        PushStone(g_stones, id);
         return Took::Full;   // `entry` goes out of scope: its pin releases
     }
     if (room == Room::Evicted) TakeOffLists(evicted);   // `evicted` goes out of scope: its pin releases

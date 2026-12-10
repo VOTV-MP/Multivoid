@@ -107,8 +107,8 @@ enum class Added : uint8_t {
     Full,       // kMaxWants asks are held
 };
 
-// An ask for `id`, whose bytes the host announced as `bytes` long. A client asks for an id once; the ask ends at End, at a
-// world change, or never (an ask the host never answers is held until the world goes). Game thread (it reads the store).
+// An ask for `id`, whose bytes the host announced as `bytes` long. The ask ends at End, at the host's denial (Denied), or at a
+// world change: every way the host ends a Want is on the wire. Game thread (it reads the store).
 Added Add(const Id& id, uint32_t bytes);
 
 // NET THREAD, under the receiver's table lock (no log, no engine object): whether a stream tagged `key`, `totalBytes` long,
@@ -123,6 +123,15 @@ void End(const Id& id, uint32_t generation, bool landed);
 
 // The ask was never sent (the Want could not leave): it is forgotten and counted nowhere.
 void Cancel(const Id& id);
+
+// The host denied the Want (PictureDeny): the ask ends the way a cancelled one does (counted nowhere, the outstanding count drops)
+// and the id leaves the queue. True when an ask that had not started streaming was ended; false for an id with no such ask,
+// which the caller tallies. The id stays named: the paint gate may queue it again. Game thread.
+bool Denied(const Id& id);
+
+// The host announced this row again (a joiner's replay, a re-warmed key) while the ask for its id has not started streaming: the
+// Want is sent again, since the first may have been refused or lost (the host's dedupe makes a duplicate free). Game thread.
+void Reask(const Id& id);
 
 // The asks go and what was admitted before is a past generation's (Any thread reads Current): at a world change, and when
 // what the policy lets this client fetch changes. What waits to be asked is the world's alone (ClearQueued).
@@ -170,10 +179,17 @@ Counts CountsNow();
 inline constexpr int kStreamsPerSlot = 2;
 inline constexpr size_t kQueuePerSlot = 32;
 
-// HOST: slot `slot` asks for `id`. Answered with the bytes the host's cache holds for it, to that slot alone. An id may be asked
-// for again (an evicted picture, a policy switched off and on); a Want for an id the host never announced, one queued or in flight, and one past the slot's queue are
-// refused and tallied. Game thread.
+// A slot may ask for an id it was sent already (it evicted the picture, or switched its policy off and on): the first answer of an
+// id is free, a repeat costs a token from the slot's bucket, kRepeatBurst of them and one back every kRepeatRefillMs.
+inline constexpr uint32_t kRepeatBurst = 8;
+inline constexpr uint64_t kRepeatRefillMs = 30000;
+
+// HOST: slot `slot` asks for `id`. Answered with the bytes the host's cache holds for it, to that slot alone. A Want for an id
+// the host never announced, one past the slot's queue and a repeat with no token left are denied (PictureDeny) and tallied; one
+// queued or in flight already is refused and tallied (its stream answers it). Game thread.
 void OnWant(int slot, const Id& id);
+// HOST: whether any slot's queue or in-flight stream names `id`: its cached bytes are not evicted meanwhile.
+bool IsServing(const Id& id);
 // HOST, each tick: each slot's queue is started, two streams at a time, under the lane's egress budget.
 void ServeTick(uint64_t nowMs);
 // HOST: the slot left: what it was owed and what it was sent go.
@@ -223,7 +239,8 @@ using BytesPtr = coop::net::bulk::BytesPtr;
 // The host keeps the encoded bytes of at most this many pictures; a Want is answered from them.
 inline constexpr size_t kCacheMax = 32;
 
-// The picture of `id` is announced: its bytes are kept, the oldest forgotten past kCacheMax. Game thread.
+// The picture of `id` is announced: its bytes are kept. Past kCacheMax the oldest COLD entry (no piece of the host's shows it) is
+// forgotten, a warm one only when all are, and never one a slot's queue or stream names. Game thread.
 void Offer(const Id& id, BytesPtr bytes);
 // The bytes of an announced id, null for one the host never announced (or no longer keeps).
 BytesPtr BytesOf(const Id& id);
@@ -234,7 +251,7 @@ size_t Cached();
 void Tick();
 // A picker's pick landed on `piece`: its picture goes to the head of the queue.
 void OnPick(void* piece);
-// A joiner's world is ready: it is sent every row announced so far (its save has the pieces; the rows and bytes follow).
+// A joiner's world is ready: it is sent every warm row announced so far (its save has the pieces; the rows and bytes follow).
 void OnPeerWorldReady(int slot);
 
 // A world change: the cache, the queue, the announced rows and the encode in flight go.
@@ -255,12 +272,12 @@ inline constexpr size_t kMaxTombstones = 256;
 enum class Took : uint8_t {
     Held,      // the texture is rooted and held under its id
     Present,   // the id is held already: nothing changed (the append is idempotent by the full id)
-    Full,      // all kMaxHeld ids are referenced by a piece: the id is refused
+    Full,      // all kMaxHeld ids are referenced by a piece: not held now, and the id stays named (a full store is no refusal)
     Failed,    // the texture could not be rooted or its name made, or another held or refused id shares its name: refused
 };
 
 // The made texture `texture` of the picture `id` is rooted against collection and held: the oldest held id no piece
-// references is evicted (off the lists, then unrooted) when kMaxHeld are held. Refused ids (Full, Failed) are tombstoned.
+// references is evicted (off the lists, then unrooted) when kMaxHeld are held. A Failed id is tombstoned; a Full one is not.
 // Game thread.
 Took Take(const Id& id, void* texture);
 
