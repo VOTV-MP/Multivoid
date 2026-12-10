@@ -68,6 +68,17 @@ int32_t FindName(List list, R::FName name) {
     return FIO::FindInArrayField(a.gm, a.names, &name, static_cast<int32_t>(sizeof(name)));
 }
 
+void* TextureOf(List list, R::FName name) {
+    Arrays a;
+    if (!Resolve(list, a)) return nullptr;
+    const int32_t i = FIO::FindInArrayField(a.gm, a.names, &name, static_cast<int32_t>(sizeof(name)));
+    const FIO::TArrayView* const textures = ViewAt(a.gm, a.textures);
+    if (i < 0 || i >= textures->num || !textures->data) return nullptr;
+    void* texture = nullptr;
+    std::memcpy(&texture, textures->data + static_cast<size_t>(i) * sizeof(texture), sizeof(texture));
+    return texture && R::IsLive(texture) ? texture : nullptr;
+}
+
 bool Append(List list, void* texture, R::FName name) {
     Arrays a;
     if (!texture || !Resolve(list, a)) return false;

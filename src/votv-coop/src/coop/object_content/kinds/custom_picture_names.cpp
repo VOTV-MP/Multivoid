@@ -209,6 +209,7 @@ bool SendState(void* obj, int slot) {
 // HOST: a pick landed on the host's own piece: its name goes to every client.
 void Publish(void* obj) {
     ++g_counts.landed;
+    coop::object_content::custom_picture::host::OnPick(obj);   // its picture is read and announced first
     if (!PublishOff()) SendState(obj, -1);
 }
 

@@ -119,4 +119,11 @@ private:
     std::atomic<bool>       startFailed_{false};
 };
 
+// The worker the session runs, for the game thread's customers (the host's picture encode): Set by the session when it
+// starts a run and cleared when it stops one. Submit is false when no worker is running or it failed to start; Take is the
+// oldest finished result, false when none. Game thread.
+void SetCurrentWorker(BulkWorker* worker);
+bool SubmitEncode(EncodeJob&& job);
+bool TakeEncoded(EncodeResult& out);
+
 }  // namespace coop::net::bulk

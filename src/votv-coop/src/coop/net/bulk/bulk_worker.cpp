@@ -290,4 +290,25 @@ void BulkWorker::Loop_() {
     }
 }
 
+// The worker the session runs: the game thread submits a picture's encode to it and takes the results (the sender's own
+// SetCurrentSender is the same shape). The state that holds the worker outlives every game-thread call until the tick that
+// retires it.
+namespace {
+std::atomic<BulkWorker*> g_currentWorker{nullptr};
+}
+
+void SetCurrentWorker(BulkWorker* worker) { g_currentWorker.store(worker); }
+
+bool SubmitEncode(EncodeJob&& job) {
+    BulkWorker* const w = g_currentWorker.load();
+    if (!w || w->Failed()) return false;
+    w->SubmitEncode(std::move(job));
+    return true;
+}
+
+bool TakeEncoded(EncodeResult& out) {
+    BulkWorker* const w = g_currentWorker.load();
+    return w && w->TakeEncoded(out);
+}
+
 }  // namespace coop::net::bulk

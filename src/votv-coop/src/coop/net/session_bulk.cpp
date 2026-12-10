@@ -118,6 +118,7 @@ void Session::BulkHub::Start(Session& s) {
     // busy and the sender every Send, so no stream is left waiting on a thread that is not there.
     b->worker.Start();
     bulk::SetCurrentSender(&b->sender);
+    bulk::SetCurrentWorker(&b->worker);
     bulk::SetCurrentReceiver(&b->receiver);
     {
         std::lock_guard<std::mutex> lk(mu_);
@@ -138,6 +139,7 @@ void Session::BulkHub::Stop() {
     }
     if (!state) return;
     bulk::SetCurrentSender(nullptr);
+    bulk::SetCurrentWorker(nullptr);
     bulk::SetCurrentReceiver(nullptr);
     state->worker.Stop();
     {

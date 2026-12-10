@@ -216,6 +216,16 @@ void Offer(const Id& id, BytesPtr bytes);
 // The bytes of an announced id, null for one the host never announced (or no longer keeps).
 BytesPtr BytesOf(const Id& id);
 size_t Cached();
+
+// The host's picture work, each tick (a no-op on a client): the session-start sweep once the host's world has settled, the
+// finished encodes drained and announced, and the next queued picture read back (one a frame, one encode in flight).
+void Tick();
+// A picker's pick landed on `piece`: its picture goes to the head of the queue.
+void OnPick(void* piece);
+// A joiner's world is ready: it is sent every row announced so far (its save has the pieces; the rows and bytes follow).
+void OnPeerWorldReady(int slot);
+
+// A world change: the cache, the queue, the announced rows and the encode in flight go.
 void Clear();
 
 void SelfTest(const std::function<void(bool, const char*)>& check);

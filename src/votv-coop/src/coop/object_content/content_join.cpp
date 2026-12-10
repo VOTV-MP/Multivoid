@@ -327,6 +327,7 @@ void ClearHeld() {
 
 void OnPeerWorldReady(int slot) {
     if (!detail::IsHost() || slot < 1 || slot >= coop::players::kMaxPeers) return;
+    custom_picture::OnPeerWorldReady(slot);   // the host's picture table, behind its save
     std::vector<detail::state::Owed> owed;
     detail::state::OwedTo(slot, owed);
     for (const detail::state::Owed& o : owed) {

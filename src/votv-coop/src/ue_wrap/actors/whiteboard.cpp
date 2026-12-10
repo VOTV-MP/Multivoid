@@ -480,4 +480,38 @@ bool FlushRenderThread() {
     return f.valid() && Call(g.krlCdo, f);
 }
 
+bool TextureSize(void* texture, int32_t& width, int32_t& height) {
+    if (!texture || !R::IsLive(texture)) return false;
+    struct Pair {
+        const wchar_t* x;
+        const wchar_t* y;
+        bool isFloat;   // UTexture's GetSurfaceWidth and GetSurfaceHeight answer a float
+    };
+    static const Pair kPairs[] = {{L"Blueprint_GetSizeX", L"Blueprint_GetSizeY", false}, {L"GetSurfaceWidth", L"GetSurfaceHeight", true}};
+    for (const wchar_t* className : {L"Texture2D", L"Texture"}) {
+        void* const cls = R::FindClass(className);
+        if (!cls) continue;
+        for (const Pair& p : kPairs) {
+            void* const fx = R::FindFunction(cls, p.x);
+            void* const fy = R::FindFunction(cls, p.y);
+            if (!fx || !fy) continue;
+            double v[2] = {0, 0};
+            bool ran = true;
+            for (int k = 0; k < 2 && ran; ++k) {
+                ParamFrame f(k ? fy : fx);
+                if (!f.valid() || !Call(texture, f)) {
+                    ran = false;
+                    break;
+                }
+                v[k] = p.isFloat ? static_cast<double>(f.Get<float>(L"ReturnValue")) : static_cast<double>(f.Get<int32_t>(L"ReturnValue"));
+            }
+            if (!ran || v[0] < 1 || v[1] < 1) continue;
+            width = static_cast<int32_t>(v[0]);
+            height = static_cast<int32_t>(v[1]);
+            return true;
+        }
+    }
+    return false;
+}
+
 }  // namespace ue_wrap::whiteboard_draw

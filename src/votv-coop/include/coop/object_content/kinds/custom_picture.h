@@ -48,4 +48,7 @@ void OnPictureWant(int slot, const coop::net::PictureWantPayload& p);
 // HOST: the slot left: what it was owed and what it was sent go.
 void OnPeerLeft(int slot);
 
+// HOST: the slot's world is ready: it is sent the picture table (a PictureId row for each picture the host has announced).
+void OnPeerWorldReady(int slot);
+
 }  // namespace coop::object_content::custom_picture

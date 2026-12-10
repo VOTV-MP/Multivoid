@@ -37,6 +37,10 @@ bool CountsOf(List list, Counts& out);
 // resolve. Compares the FName's two ints, byte for byte.
 int32_t FindName(List list, reflection::FName name);
 
+// The texture the list holds under `name` (the texture at the name's index), or null when the list does not resolve, holds no
+// such name or the pointer is not a live object. The list owns it: the caller keeps no pointer across ticks.
+void* TextureOf(List list, reflection::FName name);
+
 // `texture` and `name` onto the ends of the list's two arrays, so the index the game finds the name at is the texture's.
 // The texture first, then the name. False, with the list untouched, when the list does not resolve, holds a different
 // number of names than textures (a name found there would index the wrong texture), or `texture` is null. The

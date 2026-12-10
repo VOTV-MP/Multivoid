@@ -34,6 +34,8 @@ const facts::Function& PaintRow(Piece piece);
 
 // The kind of a live object, descendants included. False for an object that is none of the six.
 bool PieceOf(void* obj, Piece& out);
+// The same for a class: it is one of the six or descends from one.
+bool PieceOfClass(void* cls, Piece& out);
 
 // The piece's `filename`. False when `obj` is not live or its class does not declare it.
 bool ReadFilename(void* obj, reflection::FName& out);

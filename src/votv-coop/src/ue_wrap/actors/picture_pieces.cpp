@@ -77,8 +77,12 @@ const facts::Function& PaintRow(Piece piece) {
 
 bool PieceOf(void* obj, Piece& out) {
     if (!obj || !R::IsLive(obj)) return false;
+    return PieceOfClass(R::ClassOf(obj), out);
+}
+
+bool PieceOfClass(void* cls, Piece& out) {
+    if (!cls) return false;
     RefreshBases();
-    void* const cls = R::ClassOf(obj);
     for (size_t i = 0; i < kPieceCount; ++i) {
         if (g_defs[i].base && R::IsDescendantOfAny(cls, &g_defs[i].base, 1)) {
             out = static_cast<Piece>(i);

@@ -203,8 +203,12 @@ void Install() {
 
 void Tick(uint64_t nowMs) {
     gate::Tick();
-    if (detail::IsHost()) want::ServeTick(nowMs);
-    else want::Pump();
+    if (detail::IsHost()) {
+        host::Tick();
+        want::ServeTick(nowMs);
+    } else {
+        want::Pump();
+    }
     const auto now = coop::net::RefusalTally::Clock::now();
     // The refusals since the last tick are summed into `g_owed` and told at most kNotesPerTick a tick: a flood of Begins costs
     // the game thread a bounded loop, and the tally's window sums what it is told.
@@ -234,6 +238,8 @@ void OnPictureWant(int slot, const coop::net::PictureWantPayload& p) {
 }
 
 void OnPeerLeft(int slot) { want::OnPeerLeft(slot); }
+
+void OnPeerWorldReady(int slot) { host::OnPeerWorldReady(slot); }
 
 // ---- the boot selftest: the format pipeline on a picture the host's own encoder made ----
 

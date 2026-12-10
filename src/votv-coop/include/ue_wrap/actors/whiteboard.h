@@ -122,6 +122,10 @@ DrawResult DrawImage(void* surface, const uint8_t* bytes, size_t len, int32_t wi
 void* DecodeImage(const uint8_t* bytes, size_t len);
 DrawResult DrawTexture(void* worldContext, void* rt, void* texture, int32_t width, int32_t height);
 
+// A texture's size in pixels by whichever accessor the live class exposes (UTexture2D's Blueprint_GetSizeX and Y, else UTexture's
+// GetSurfaceWidth and Height). False when the texture is not live or no accessor resolved and ran. Game thread.
+bool TextureSize(void* texture, int32_t& width, int32_t& height);
+
 // KismetRenderingLibrary's FlushRenderingCommands, called when the class exposes it as a UFunction; false when it does not.
 bool FlushRenderThread();
 
