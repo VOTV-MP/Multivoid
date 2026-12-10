@@ -116,16 +116,12 @@ void OnResizeRelease() { ReleaseRTV(); }
 
 void OnResizeRecreate(const FrameTarget& t) { CreateRTV(t.dxgi); }
 
-void* CreateTextureFromImageFile(const wchar_t* path, int* outW, int* outH) {
+void* CreateTextureFromBgra(const uint8_t* bgra, unsigned w, unsigned h) {
     // RENDER THREAD ONLY (call from a surface's Render() -- the Present detour
-    // thread that owns g_device). The WIC decode is the RHI-agnostic shared
-    // helper (overlay_backend.cpp); this half is the D3D11 upload: an
-    // immutable texture + SRV. The returned SRV is the ImTextureID; the caller
+    // thread that owns g_device). This is the D3D11 upload: an immutable
+    // texture + SRV. The returned SRV is the ImTextureID; the caller
     // caches it and returns it via DestroyTexture.
-    if (!g_device || !path) return nullptr;
-    std::vector<uint8_t> px;
-    unsigned w = 0, h = 0;
-    if (!detail::DecodeImageFileBgra(path, px, w, h)) return nullptr;
+    if (!g_device || !bgra || w == 0 || h == 0 || w > 4096 || h > 4096) return nullptr;
     ID3D11Texture2D* tex = nullptr;
     ID3D11ShaderResourceView* srv = nullptr;
     D3D11_TEXTURE2D_DESC td{};
@@ -134,10 +130,21 @@ void* CreateTextureFromImageFile(const wchar_t* path, int* outW, int* outH) {
     td.SampleDesc.Count = 1;
     td.Usage = D3D11_USAGE_IMMUTABLE;
     td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-    D3D11_SUBRESOURCE_DATA sd{px.data(), w * 4u, 0};
+    D3D11_SUBRESOURCE_DATA sd{bgra, w * 4u, 0};
     if (FAILED(g_device->CreateTexture2D(&td, &sd, &tex)) || !tex) return nullptr;
     g_device->CreateShaderResourceView(tex, nullptr, &srv);
     tex->Release();  // the SRV holds its own reference
+    return srv;
+}
+
+void* CreateTextureFromImageFile(const wchar_t* path, int* outW, int* outH) {
+    // The WIC decode is the RHI-agnostic shared helper (overlay_backend.cpp); the upload is
+    // CreateTextureFromBgra.
+    if (!g_device || !path) return nullptr;
+    std::vector<uint8_t> px;
+    unsigned w = 0, h = 0;
+    if (!detail::DecodeImageFileBgra(path, px, w, h)) return nullptr;
+    void* srv = CreateTextureFromBgra(px.data(), w, h);
     if (srv) {
         if (outW) *outW = static_cast<int>(w);
         if (outH) *outH = static_cast<int>(h);
@@ -155,7 +162,7 @@ const BackendOps& Ops() {
     static const BackendOps ops = {
         &CaptureDevice, &AbandonCapture, &InitRenderer, &NewFrame, &EnsureTarget, &RenderDrawData,
         &InvalidateDeviceObjects, &OnResizeRelease, &OnResizeRecreate,
-        &CreateTextureFromImageFile, &DestroyTexture, "DX11"};
+        &CreateTextureFromImageFile, &CreateTextureFromBgra, &DestroyTexture, "DX11"};
     return ops;
 }
 

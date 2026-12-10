@@ -69,15 +69,20 @@ void OnResizeRecreate(const FrameTarget& t);
 // handle and MUST return it through DestroyTexture when done (a dropped handle leaks the texture).
 void* CreateTextureFromImageFile(const wchar_t* path, int* outW, int* outH);
 
-// The ImGui texture reference to draw a handle from CreateTextureFromImageFile with, asked again on
-// every frame it is drawn: a backend that rebuilds its device objects (the Vulkan re-init) gives the
-// texture a new device id behind the same handle, and the reference follows it. A handle this backend
-// does not hold yields an empty reference. Render thread only.
+// Upload a raw 32bpp BGRA pixel buffer into a device texture. Render thread only. The handle is the
+// same kind CreateTextureFromImageFile returns: draw it through TextureRef, release it through
+// DestroyTexture.
+void* CreateTextureFromBgra(const uint8_t* bgra, unsigned w, unsigned h);
+
+// The ImGui texture reference to draw a handle from CreateTextureFromImageFile or
+// CreateTextureFromBgra with, asked again on every frame it is drawn: a backend that rebuilds its
+// device objects (the Vulkan re-init) gives the texture a new device id behind the same handle, and
+// the reference follows it. A handle this backend does not hold yields an empty reference. Render
+// thread only.
 ImTextureRef TextureRef(void* handle);
 
-// Release a texture returned by CreateTextureFromImageFile. Render thread
-// only. DX11: releases the SRV (the texture rides its refcount). null is a
-// no-op.
+// Release a texture returned by CreateTextureFromImageFile or CreateTextureFromBgra. Render thread
+// only. DX11: releases the SRV (the texture rides its refcount). null is a no-op.
 void DestroyTexture(void* handle);
 
 // Install the swapchain-creation timing probe (the DX12 stage-1 measurement:

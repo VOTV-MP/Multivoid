@@ -575,11 +575,10 @@ void OnResizeRecreate(const FrameTarget& t) {
     ReinitBackendIfDescChanged(oldCount, oldFormat);
 }
 
-void* CreateTextureFromImageFile(const wchar_t* path, int* outW, int* outH) {
-    if (!g_live || g_disabled || !path) return nullptr;
-    std::vector<uint8_t> px;
-    unsigned w = 0, h = 0;
-    if (!detail::DecodeImageFileBgra(path, px, w, h)) return nullptr;
+void* CreateTextureFromBgra(const uint8_t* bgra, unsigned w, unsigned h) {
+    if (!g_live || g_disabled || !g_device || !g_queue || !bgra || w == 0 || h == 0 ||
+        w > 4096 || h > 4096)
+        return nullptr;
 
     // A slot whose release is still pending must not be handed out: that would overwrite a
     // shader-visible descriptor under an in-flight draw and then be wiped by
@@ -632,7 +631,7 @@ void* CreateTextureFromImageFile(const wchar_t* path, int* outW, int* outH) {
     }
     for (UINT y = 0; y < h; ++y)
         std::memcpy(mapped + static_cast<size_t>(fp.Footprint.RowPitch) * y,
-                    px.data() + static_cast<size_t>(w) * 4 * y, static_cast<size_t>(w) * 4);
+                    bgra + static_cast<size_t>(w) * 4 * y, static_cast<size_t>(w) * 4);
     upload->Unmap(0, nullptr);
 
     // Queue-ordered upload: this list goes to the same queue before the frame's draw list, so no
@@ -680,9 +679,20 @@ void* CreateTextureFromImageFile(const wchar_t* path, int* outW, int* outH) {
     g_tex[slot].res    = tex;
     g_tex[slot].gpuPtr = gpu.ptr;
     g_tex[slot].owner  = TexSlot::Owner::Ours;
-    if (outW) *outW = static_cast<int>(w);
-    if (outH) *outH = static_cast<int>(h);
     return reinterpret_cast<void*>(static_cast<uintptr_t>(gpu.ptr));
+}
+
+void* CreateTextureFromImageFile(const wchar_t* path, int* outW, int* outH) {
+    if (!g_live || g_disabled || !path) return nullptr;
+    std::vector<uint8_t> px;
+    unsigned w = 0, h = 0;
+    if (!detail::DecodeImageFileBgra(path, px, w, h)) return nullptr;
+    void* id = CreateTextureFromBgra(px.data(), w, h);
+    if (id) {
+        if (outW) *outW = static_cast<int>(w);
+        if (outH) *outH = static_cast<int>(h);
+    }
+    return id;
 }
 
 void DestroyTexture(void* id) {
@@ -704,7 +714,7 @@ const BackendOps& Ops() {
     static const BackendOps ops = {
         &CaptureDevice, &AbandonCapture, &InitRenderer, &NewFrame, &EnsureTarget, &RenderDrawData,
         &InvalidateDeviceObjects, &OnResizeRelease, &OnResizeRecreate,
-        &CreateTextureFromImageFile, &DestroyTexture, "DX12"};
+        &CreateTextureFromImageFile, &CreateTextureFromBgra, &DestroyTexture, "DX12"};
     return ops;
 }
 

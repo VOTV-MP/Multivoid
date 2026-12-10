@@ -56,9 +56,11 @@ struct BackendOps {
     void  (*resizeRelease)();
     void  (*resizeRecreate)(const FrameTarget&);
     void* (*textureFromFile)(const wchar_t*, int*, int*);
+    void* (*textureFromBgra)(const uint8_t*, unsigned, unsigned);
     void  (*destroyTexture)(void*);
     const char* name;
-    // Null: the handle textureFromFile returned is the ImTextureID itself (the DX backends).
+    // Null: the handle textureFromFile or textureFromBgra returned is the ImTextureID itself (the DX
+    // backends).
     ImTextureRef (*textureRef)(void*);
 };
 

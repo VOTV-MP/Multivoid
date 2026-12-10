@@ -561,8 +561,10 @@ void NewFrame() {
 // The ImGui backend rebuilds the atlas texture itself (RendererHasTextures): nothing to drop here.
 void InvalidateDeviceObjects() {}
 
-void* CreateTextureFromImageFile(const wchar_t* path, int* outW, int* outH) {
-    if (!path || g_down.load(std::memory_order_relaxed) || !ImGui::GetCurrentContext()) return nullptr;
+void* CreateTextureFromBgra(const uint8_t* bgra, unsigned w, unsigned h) {
+    if (!bgra || w == 0 || h == 0 || w > 4096 || h > 4096 ||
+        g_down.load(std::memory_order_relaxed) || !ImGui::GetCurrentContext())
+        return nullptr;
     UserTexture* slot = nullptr;
     for (UserTexture& u : g_textures)
         if (!u.tex) { slot = &u; break; }
@@ -570,15 +572,12 @@ void* CreateTextureFromImageFile(const wchar_t* path, int* outW, int* outH) {
         static bool s_said = false;  // the render thread only
         if (!s_said) {
             s_said = true;
-            UE_LOGW("[VK-OVERLAY] a skin preview was refused: all %zu texture slots are in use (the overlay keeps "
+            UE_LOGW("[VK-OVERLAY] a texture was refused: all %zu texture slots are in use (the overlay keeps "
                     "running without it)",
                     kMaxTextures);
         }
         return nullptr;
     }
-    std::vector<uint8_t> bgra;
-    unsigned w = 0, h = 0;
-    if (!detail::DecodeImageFileBgra(path, bgra, w, h)) return nullptr;
     ImTextureData* tex = IM_NEW(ImTextureData)();
     tex->Create(ImTextureFormat_RGBA32, static_cast<int>(w), static_cast<int>(h));
     for (size_t i = 0; i < static_cast<size_t>(w) * h; ++i) {
@@ -596,11 +595,22 @@ void* CreateTextureFromImageFile(const wchar_t* path, int* outW, int* outH) {
         return nullptr;
     }
     *slot = {tex, false};
-    if (outW) *outW = static_cast<int>(w);
-    if (outH) *outH = static_cast<int>(h);
     // The handle is the ImTextureData itself: its device id changes when a re-init rebuilds the backend, so
     // callers draw through TextureRef and never keep the id.
     return tex;
+}
+
+void* CreateTextureFromImageFile(const wchar_t* path, int* outW, int* outH) {
+    if (!path || g_down.load(std::memory_order_relaxed) || !ImGui::GetCurrentContext()) return nullptr;
+    std::vector<uint8_t> bgra;
+    unsigned w = 0, h = 0;
+    if (!detail::DecodeImageFileBgra(path, bgra, w, h)) return nullptr;
+    void* handle = CreateTextureFromBgra(bgra.data(), w, h);
+    if (handle) {
+        if (outW) *outW = static_cast<int>(w);
+        if (outH) *outH = static_cast<int>(h);
+    }
+    return handle;
 }
 
 ImTextureRef TextureRef(void* handle) {
@@ -665,7 +675,8 @@ uint32_t Uploads() { return g_uploads; }
 const BackendOps& Ops() {
     static const BackendOps ops = {
         &Capture, &Abandon, &InitRenderer, &NewFrame, &EnsureTarget, &Render, &InvalidateDeviceObjects,
-        nullptr, nullptr, &CreateTextureFromImageFile, &DestroyTexture, "Vulkan", &TextureRef};
+        nullptr, nullptr, &CreateTextureFromImageFile, &CreateTextureFromBgra, &DestroyTexture,
+        "Vulkan", &TextureRef};
     return ops;
 }
 

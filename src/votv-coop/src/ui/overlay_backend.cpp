@@ -102,6 +102,10 @@ void* CreateTextureFromImageFile(const wchar_t* path, int* outW, int* outH) {
     return g_ops ? g_ops->textureFromFile(path, outW, outH) : nullptr;
 }
 
+void* CreateTextureFromBgra(const uint8_t* bgra, unsigned w, unsigned h) {
+    return (g_ops && g_ops->textureFromBgra) ? g_ops->textureFromBgra(bgra, w, h) : nullptr;
+}
+
 ImTextureRef TextureRef(void* handle) {
     if (g_ops && g_ops->textureRef) return g_ops->textureRef(handle);
     return ImTextureRef(static_cast<ImTextureID>(reinterpret_cast<std::uintptr_t>(handle)));
