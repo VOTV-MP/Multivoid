@@ -71,6 +71,17 @@ size_t RepaintsQueued() { return gate::RepaintsQueued(); }
 
 bool Gated(void* piece, std::wstring& name) { return gate::NameOf(piece, name); }
 
+const char* LastGateDecision(void* piece) {
+    switch (gate::LastDecisionOf(piece)) {
+    case gate::Decision::Hide: return "hide";
+    case gate::Decision::Cancel: return "cancel";
+    case gate::Decision::Swap: return "swap";
+    case gate::Decision::Run: return "run";
+    case gate::Decision::None: break;
+    }
+    return "none";
+}
+
 size_t Outstanding() { return want::Count(); }
 size_t Waiting() { return want::Queued(); }
 uint32_t WantsSent() { return want::WantsSent(); }

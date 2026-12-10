@@ -74,10 +74,14 @@ void End(RV::Outcome outcome, const std::string& text) {
     RV::Say(TagOf().c_str(), outcome, "%s", text.c_str());
     if (g_session) DM::Send(*g_session, DM::Tag::kPicture, kEnded);
     g_ended = true;
-    fixture::End();   // the host's picture files go on every verdict path; a no-op where none were written
+    if (g_isHost) HostEnd();   // the host's pieces, then its picture files, on every verdict path
 }
 
+// A frame's size is its class: h is dim 0, s 1, v 2, t 3 (each subclass carries its `dim` as the class default).
 const PieceKind kFrame{L"prop_picture_h_C", L"mvdrill_host_frame"};
+const PieceKind kFrameS{L"prop_picture_s_C", L"mvdrill_host_frame"};
+const PieceKind kFrameV{L"prop_picture_v_C", L"mvdrill_host_frame"};
+const PieceKind kFrameT{L"prop_picture_t_C", L"mvdrill_host_frame"};
 const PieceKind kPoster{L"prop_poster_C_C", L"mvdrill_host_poster"};
 const PieceKind kRug{L"prop_rug_c_C", L"mvdrill_host_rug"};
 const PieceKind kFlag{L"prop_flag_C", L"mvdrill_host_flag"};
@@ -89,6 +93,15 @@ const PieceKind& KindOf(Arm arm) {
     case Arm::Poster: return kPoster;
     case Arm::Rug: return kRug;
     case Arm::Flag: return kFlag;
+    default: return kFrame;
+    }
+}
+
+const PieceKind& FrameKind(int dim) {
+    switch (dim) {
+    case 1: return kFrameS;
+    case 2: return kFrameV;
+    case 3: return kFrameT;
     default: return kFrame;
     }
 }
@@ -257,7 +270,7 @@ void Tick(coop::net::Session* session) {
     if (PeerSaid(kEnded)) {
         Fact("the other peer said its verdict -- this one stops");
         g_ended = true;
-        fixture::End();
+        if (g_isHost) HostEnd();
         return;
     }
     if (g_isHost) HostTick(*session);

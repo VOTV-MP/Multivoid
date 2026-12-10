@@ -45,7 +45,7 @@ uint32_t g_republishBase = 0;  // the record arm: the host's re-publishes of a k
 uint32_t g_importBase = 0;     // an import: the POSTs before the call
 uint32_t g_owedBase = 0;       // the deny arm: the denials the host owed before the client's answer
 
-// One piece the arm spawns: its kind, a frame's size (0..3, else -1) and the list its kind reads.
+// One piece the arm spawns: its kind, a frame's size (0..3, else -1; the size picks the frame's class) and the list its kind reads.
 struct Spec {
     Arm kind;
     int dim;
@@ -53,7 +53,7 @@ struct Spec {
 };
 
 struct Piece {
-    Arm arm = Arm::Off;
+    const PieceKind* kind = nullptr;
     MGP::List list = MGP::List::PicsH;
     ue_wrap::CachedObjRef ref;
     uint32_t eid = 0;
@@ -92,19 +92,16 @@ bool PaintsFixtures(Arm cur) { return cur != Arm::Off && cur != Arm::Ownpick && 
 // The picture a piece is painted with: a pick arm's two pieces take picture 0 and 1, every other arm's take picture 0.
 int PictureOf(size_t piece) { return IsPickArm() ? static_cast<int>(piece) : 0; }
 
-// A custom piece: its `custom` flag set before its begin play, where it has one, and a frame's size.
-void PreBegin(void* ctx, void* actor) {
+// A custom piece: its `custom` flag set before its begin play, where it has one.
+void PreBegin(void*, void* actor) {
     int32_t off = -1;
     uint8_t mask = 0;
     if (R::FindBoolProperty(R::ClassOf(actor), L"custom", off, mask) && off >= 0) *(static_cast<uint8_t*>(actor) + off) |= mask;
-    const int dim = ctx ? *static_cast<const int*>(ctx) : -1;
-    const int32_t dimOff = dim >= 0 ? R::FindPropertyOffset(R::ClassOf(actor), L"dim") : -1;
-    if (dimOff >= 0) *reinterpret_cast<int32_t*>(static_cast<uint8_t*>(actor) + dimOff) = dim;
 }
 
-void* Spawn(const PieceKind& k, const ue_wrap::FVector& at, int dim) {
+void* Spawn(const PieceKind& k, const ue_wrap::FVector& at) {
     const CR::Resolved rc = CR::ResolveClass(k.cls, CR::AnyFamily(), CR::Load::Immediate);
-    return rc.cls ? E::SpawnActor(rc.cls, at, false, &PreBegin, &dim) : nullptr;
+    return rc.cls ? E::SpawnActor(rc.cls, at, false, &PreBegin, nullptr) : nullptr;
 }
 
 // The pieces of the arm, `dist` cm along the host player's facing, side by side.
@@ -118,14 +115,15 @@ bool SpawnPieces(float dist) {
     for (const Spec& spec : specs) {
         const ue_wrap::FVector to{at.X + fwd.X * dist - fwd.Y * side, at.Y + fwd.Y * dist + fwd.X * side, at.Z};
         side += 120.f;
-        void* const p = Spawn(KindOf(spec.kind), to, spec.dim);
+        const PieceKind& kind = spec.kind == Arm::Frame ? FrameKind(spec.dim) : KindOf(spec.kind);
+        void* const p = Spawn(kind, to);
         if (!p) return false;
         Piece pc;
-        pc.arm = spec.kind;
+        pc.kind = &kind;
         pc.list = spec.list;
         pc.ref.Set(p);
         g_pieces.push_back(std::move(pc));
-        Fact("spawned %ls at (%.0f, %.0f, %.0f), list %u", KindOf(spec.kind).cls, to.X, to.Y, to.Z, static_cast<unsigned>(spec.list));
+        Fact("spawned %ls at (%.0f, %.0f, %.0f), list %u", kind.cls, to.X, to.Y, to.Z, static_cast<unsigned>(spec.list));
     }
     return true;
 }
@@ -148,7 +146,7 @@ void SendWords(coop::net::Session& s, size_t count) {
         std::wstring name;
         ReadName(p.ref.Get(), name);
         DM::Send(s, DM::Tag::kPicture, PieceWord(p.eid, name));
-        Fact("%ls eid %u holds '%ls' -- told the client", KindOf(p.arm).cls, p.eid, name.c_str());
+        Fact("%ls eid %u holds '%ls' -- told the client", p.kind->cls, p.eid, name.c_str());
     }
 }
 
@@ -161,7 +159,7 @@ void SendBatch(coop::net::Session& s) {
         CPD::Id id{};
         const bool known = CPD::AnnouncedId(static_cast<uint8_t>(p.list), name, id);
         DM::Send(s, DM::Tag::kPicture, kIdWord | (known ? IdBitsOf(id) : 0u));
-        Fact("%ls eid %u list %u holds '%ls' (announced: %s) -- told the client", KindOf(p.arm).cls, p.eid, static_cast<unsigned>(p.list),
+        Fact("%ls eid %u list %u holds '%ls' (announced: %s) -- told the client", p.kind->cls, p.eid, static_cast<unsigned>(p.list),
              name.c_str(), known ? "yes" : "no");
     }
     DM::Send(s, DM::Tag::kPicture, kAllSent);
@@ -229,7 +227,7 @@ void HostTick(coop::net::Session& s) {
             return Go(HSt::Finished);
         }
         for (const Piece& p : g_pieces)   // forged, record: the host names its frame
-            if (!CallPick(p.ref.Get(), KindOf(p.arm).host)) return Invalid("the host's own pick did not run");
+            if (!CallPick(p.ref.Get(), p.kind->host)) return Invalid("the host's own pick did not run");
         SendWords(s, g_pieces.size());
         g_base = CP::Read();
         g_republishBase = coop::prop_save_data::dev::RepublishedOwn();
@@ -359,6 +357,13 @@ void HostTick(coop::net::Session& s) {
     }
 }
 
-void HostOnDisconnect() { fixture::End(); }
+void HostEnd() {
+    for (Piece& p : g_pieces)
+        if (void* const a = p.ref.Get()) E::DestroyActor(a);
+    g_pieces.clear();
+    fixture::End();
+}
+
+void HostOnDisconnect() { HostEnd(); }
 
 }  // namespace coop::dev::picture_drill::detail

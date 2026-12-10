@@ -40,6 +40,8 @@ size_t RepaintsQueued();
 // The host's name the paint gate holds for `piece` (empty for none): the piece has been through the gate's paint under it. False
 // when the gate has not indexed the piece.
 bool Gated(void* piece, std::wstring& name);
+// What the gate's PRE last decided for `piece`: "hide", "cancel", "swap", "run" (the body ran untouched) or "none" (not indexed).
+const char* LastGateDecision(void* piece);
 
 // The asks outstanding (sent, not ended), the ids queued and not yet asked, the Wants that left this client, and the host's
 // denials that ended an ask.

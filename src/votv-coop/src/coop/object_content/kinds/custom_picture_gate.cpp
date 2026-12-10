@@ -50,6 +50,7 @@ struct Entry {
     std::wstring name;        // the host's name as the piece holds it (empty: none)
     bool         queued = false;
     int32_t      index = -1;  // the piece's internal index when entered: a delete event for another index is its successor's
+    Decision     last = Decision::None;   // what PRE last decided for this piece (read by the dev drill only)
 };
 std::unordered_map<void*, Entry> g_index;
 
@@ -186,6 +187,7 @@ SG::Verdict OnPre(const SG::Call& c) {
     names::List list = names::List::Posters;
     names::Row row;
     Seen s;
+    Entry* entry = nullptr;   // this paint's index entry, where it is not a nested one
     if (PP::PieceOf(c.object, f.piece) && PP::TakesCustom(c.object, f.piece) && PP::ListOf(c.object, f.piece, list) &&
         PP::ReadFilename(c.object, f.host)) {
         s.acts = true;
@@ -196,6 +198,7 @@ SG::Verdict OnPre(const SG::Call& c) {
         s.mayShow = CP::MayShow(CP::Kind::Pictures);
         if (!s.nestedMv) {
             Entry& e = g_index[c.object];
+            entry = &e;
             e.piece = f.piece;
             e.list = list;
             e.name = name;
@@ -209,11 +212,20 @@ SG::Verdict OnPre(const SG::Call& c) {
         g_index.erase(c.object);   // a piece showing the game's own picture holds none of the host's
     }
     const Plan plan = Decide(s);
+    if (entry) {
+        entry->last = plan == Plan::Cancel ? Decision::Cancel
+                      : plan == Plan::Swap ? Decision::Swap
+                      : plan == Plan::Hide ? Decision::Hide
+                                           : Decision::Run;
+    }
     if (plan == Plan::Cancel) return SG::Verdict::Cancel;
     if (plan == Plan::Swap) {
         R::FName mv{};
         // Held but not listed under its name: the body would look up a name no list holds, so it does not run.
-        if (!store::NameOf(row.id, mv) || !store::Enlist(row.id, list) || !PP::WriteFilename(c.object, mv)) return SG::Verdict::Cancel;
+        if (!store::NameOf(row.id, mv) || !store::Enlist(row.id, list) || !PP::WriteFilename(c.object, mv)) {
+            if (entry) entry->last = Decision::Cancel;
+            return SG::Verdict::Cancel;
+        }
     }
     g_frames.push_back(FrameFor(plan, f));   // every watched body that runs has its frame, so a nested one pops its own
     return SG::Verdict::Run;
@@ -304,6 +316,11 @@ bool NameOf(void* piece, std::wstring& out) {
     if (it == g_index.end()) return false;
     out = it->second.name;
     return true;
+}
+
+Decision LastDecisionOf(void* piece) {
+    const auto it = g_index.find(piece);
+    return it == g_index.end() ? Decision::None : it->second.last;
 }
 
 void Tick() {

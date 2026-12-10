@@ -8,7 +8,7 @@
 //   cross     -- a frame of each size, a held poster, a held rug and a flag each show the texture the store holds for their row.
 //   join      -- three pieces painted before the client joins each show their held texture on the joiner.
 //   deny      -- content.custom ask, unanswered: a picture the host stops keeping is denied; every ask ends once the client answers.
-//   policyoff -- content.custom off: no Want is sent and the copy shows the base material.
+//   policyoff -- content.custom off: no Want is sent and the copy shows its class's default texture.
 //   forged, record -- a client's forged ask for a frame 25 m away, and its own record of a renamed frame, change nothing.
 
 #pragma once

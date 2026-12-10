@@ -248,6 +248,11 @@ size_t RepaintsQueued();
 // The host's name the index holds for `piece` (empty when the piece names none). False when the piece is not indexed.
 bool NameOf(void* piece, std::wstring& out);
 
+// What the gate's PRE last decided for `piece` (dev reads it; nothing in the lane does): Hide, Cancel, Swap, or Run (the body ran
+// untouched). None when the piece is not indexed or none of its paints has run through PRE yet.
+enum class Decision : uint8_t { None, Hide, Cancel, Run, Swap };
+Decision LastDecisionOf(void* piece);
+
 // A world change: the index, the frames, the queue and the classes' defaults go.
 void OnWorldChange();
 

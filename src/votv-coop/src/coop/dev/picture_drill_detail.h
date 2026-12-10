@@ -46,6 +46,8 @@ struct PieceKind {
     const wchar_t* host;
 };
 const PieceKind& KindOf(Arm arm);
+// The frame class of size `dim` (0 h, 1 s, 2 v, 3 t): a frame's size is its class, never a value written on an instance.
+const PieceKind& FrameKind(int dim);
 
 // The list a pick arm's pieces read (a frame spawned with dim 0 reads the H list).
 ue_wrap::main_gamemode_pictures::List ListOfArm(Arm arm);
@@ -90,6 +92,9 @@ bool CallPick(void* piece, const std::wstring& name);
 
 void HostTick(coop::net::Session& s);
 void HostOnDisconnect();
+// The host's end, on every verdict and on a disconnect: the pieces it spawned are destroyed first, then its picture files are
+// removed and the game imports once more, so no piece names a file that is gone. Idempotent.
+void HostEnd();
 void ClientTick(coop::net::Session& s);
 void ClientOnDisconnect();
 
@@ -127,8 +132,8 @@ bool Import();
 // Whether the game's list holds picture `n` after an import.
 bool Listed(ue_wrap::main_gamemode_pictures::List list, int n);
 
-// Removes the files this run wrote (those names, in those folders) and has the game import once more. Idempotent: a verdict, the
-// other peer's verdict and a disconnect each call it.
+// Removes the files this run wrote (those names, in those folders) and has the game import once more. Idempotent: called by
+// HostEnd only, after the pieces are destroyed.
 void End();
 
 }  // namespace fixture

@@ -1,7 +1,7 @@
 // coop/dev/picture_drill_client.cpp -- the client's steps of the picture drill: the director walk to its copy and the pick as the
 // picker makes it (of a picture it holds, listed as `mv_<16 hex>`), a pick of its own file that is refused here, the cross and join
 // arms' judgement of its copies (picture_drill_shown.cpp), the deny arm's answer to the content prompt and the policy-off arm's
-// check that nothing was asked, and the forged arm's ask sent by hand past the gate. Each verdict is said where the host's word is
+// check that nothing was asked and that the copy shows the class default, and the forged arm's ask sent by hand past the gate. Each verdict is said where the host's word is
 // applied. See coop/dev/picture_drill.h.
 
 #include "picture_drill_detail.h"
@@ -34,6 +34,7 @@ namespace CP  = coop::object_content::custom_picture;
 namespace CPD = coop::object_content::custom_picture::dev;
 namespace CPO = coop::content_policy;
 namespace E   = ue_wrap::engine;
+namespace MGP = ue_wrap::main_gamemode_pictures;
 namespace N   = coop::net;
 namespace PP  = ue_wrap::picture_pieces;
 
@@ -288,7 +289,7 @@ void ClientTick(N::Session& s) {
     }
     case CSt::OffJudge: {
         // The policy is off: the host's row arrives and the copy's paint passes the gate under the host's name; nothing is asked and
-        // the copy shows the base material (its texture parameter null).
+        // the copy shows the class's default texture, as the gate's own hide reads it (picture_pieces' DefaultTexture).
         void* const c = Copy();
         CPD::Row r0;
         std::wstring gated;
@@ -297,12 +298,21 @@ void ClientTick(N::Session& s) {
             return;
         }
         void* tex = nullptr;
+        void* def = nullptr;
+        uint8_t list = 0;
         if (!PP::ReadTexture(c, tex)) return Invalid("the copy's material does not read");
-        Fact("the row is here (%zu waiting), the paint passed the gate: %u Want(s) sent, the copy's texture is %p", CPD::Waiting(),
-             CPD::WantsSent(), tex);
+        // A default the gate cannot read is written as null (fail closed): the same null is the default here.
+        const bool defRead = PP::DefaultTexture(c, def);
+        if (!ListOfCopy(c, list)) return Invalid("the copy's list does not read");
+        // The client's own list holds a texture of the host's name when host and client share one folder: read only, to tell it
+        // from the default.
+        void* const own = MGP::TextureOf(static_cast<MGP::List>(list), ue_wrap::fname_utils::StringToFName(gated));
+        Fact("the row is here (%zu waiting), the paint passed the gate: %u Want(s) sent", CPD::Waiting(), CPD::WantsSent());
+        Fact("piece eid %u '%ls': the copy's texture %p, the class default %p (read: %s), the client's own list holds %p, the gate's last decision: %s",
+             g_eid, gated.c_str(), tex, def, defRead ? "yes" : "no", own, CPD::LastGateDecision(c));
         if (CPD::WantsSent() != 0) return Fail("a Want left the client under content.custom=off");
-        if (tex != nullptr) return Fail("the copy shows a texture under content.custom=off (%p), not the base material", tex);
-        return Pass("no Want was sent and the copy shows the base material (its texture parameter is null)");
+        if (tex != def) return Fail("the copy shows a texture under content.custom=off (%p), not the class default (%p)", tex, def);
+        return Pass("no Want was sent and the copy shows the class default texture the gate writes for a hidden piece");
     }
     case CSt::WaitAnswer:
         if (DataCount() < 2) {
