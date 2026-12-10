@@ -640,7 +640,6 @@ inline constexpr RefFn kRefFns[] = {
     {L"prop_notebook_busterspawner_c", L"actionoptionindex", L"prop_notebook_busterspawner_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0xb5bc7bb4c8a30acfull},
     {L"prop_notebook_c", L"playerusedon", L"prop_notebook_c.playerusedon", 0x2c4f0c15ebdccee4ull, 0x3ef6e3b793e10020ull},
     {L"prop_obelisk_c", L"executeubergraph_prop_obelisk", L"prop_obelisk_c.executeubergraph_prop_obelisk", 0xd3c93c9d2749b427ull, 0x77baa1d5c4cd662full},
-    {L"prop_obelisk_c", L"hooktension", L"prop_obelisk_c.hooktension", 0x9881b29bb68cb4abull, 0xc05ecc4ead1f35a1ull},
     {L"prop_opencontainer_c", L"checkpickup", L"prop_opencontainer_c.checkpickup", 0x6a2d5d90ab51fa2dull, 0x34075bd10415c633ull},
     {L"prop_physgun_soft_c", L"microwaveelec", L"prop_physgun_soft_c.microwaveelec", 0x6a2d5d90ab51fa2dull, 0x3f6c3f84fb986ab6ull},
     {L"prop_physgun_soft_c", L"receivetick", L"prop_physgun_soft_c.receivetick", 0x6082ffdfa2cda429ull, 0xd13122f5a04fa25bull},
