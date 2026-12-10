@@ -6,7 +6,7 @@
 // the native seam on the velocity setter -- from the broom's graph only -- and each pushed prop
 // coasts on the driven-prop channel (coop/props/prop_drive_host), streaming while it slides and
 // closing when it rests; a prop a verb already holds stays that verb's. A pushed clump is trash,
-// not a prop, and goes to the trash lane (coop/props/trash_sweep), which streams its roll.
+// not a prop, and goes to the trash lane (coop/props/trash_roll), which streams its roll.
 //
 // The trash the stroke knocks out of a dispenser pile falls from where the pile's bounds put it,
 // and every peer let its own copy tumble to wherever its physics left it. Its spawn is caught at the

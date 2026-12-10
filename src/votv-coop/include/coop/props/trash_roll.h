@@ -1,4 +1,4 @@
-// coop/props/trash_sweep.h -- HOST: the clumps a broom stroke sets rolling cross to every peer as
+// coop/props/trash_roll.h -- HOST: the clumps a broom stroke sets rolling cross to every peer as
 // clumps, under the ids they had, and roll there as they roll here.
 //
 // The broom copies the pile's to-clump body into its own graph, so the clump is born of the broom's
@@ -15,7 +15,7 @@
 
 namespace coop::net { class Session; }
 
-namespace coop::trash_sweep {
+namespace coop::trash_roll {
 
 // Host, from the deferred-spawn seam: `clump` was born of a broom stroke and already carries the
 // swept pile's certificate (trash_channel::NoteClumpBorn has run). Game thread.
@@ -33,4 +33,4 @@ void Tick(coop::net::Session& s, void* localPlayer);
 // Session end: forget the pending and rolling clumps and zero the tally. Game thread.
 void OnDisconnect();
 
-}  // namespace coop::trash_sweep
+}  // namespace coop::trash_roll

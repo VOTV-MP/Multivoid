@@ -4,7 +4,7 @@
 
 #include "coop/net/session.h"
 #include "coop/props/prop_drive_host.h"
-#include "coop/props/trash_sweep.h"
+#include "coop/props/trash_roll.h"
 #include "ue_wrap/actors/broom.h"          // IsBroom
 #include "ue_wrap/actors/prop.h"           // IsGarbageClump / IsDescendantOfProp
 #include "ue_wrap/core/game_thread.h"      // IsGameThread
@@ -137,7 +137,7 @@ void Tick() {
         // A clump is trash, not a prop: its roll rides the clump stream. A prop coasts on the
         // driven-prop channel until it rests; one a verb holds stays that verb's.
         if (ue_wrap::prop::IsGarbageClump(p.actor))
-            coop::trash_sweep::NotePushed(p.actor);
+            coop::trash_roll::NotePushed(p.actor);
         else
             coop::prop_drive_host::Coast(p.actor, "broom push");
     }

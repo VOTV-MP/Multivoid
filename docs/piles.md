@@ -181,7 +181,7 @@ The chip piles a stroke turns into clumps keep their ids. The spawn is issued by
 bytecode rather than the pile's, so the host's deferred-spawn seam (`coop/props/trash_collect_sync`)
 reads the pile the stroke loop is on out of the broom's own frame (`ue_wrap/actors/broom`) and moves
 that pile's id onto the clump at its birth. A tick later, once the finish has placed the clump and
-the push has launched it, the clump opens a carry nobody holds (`coop/props/trash_sweep`): one
+the push has launched it, the clump opens a carry nobody holds (`coop/props/trash_roll`): one
 to-clump convert, then its pose on the host-originated clump stream, and the clump's own re-pile
 lands it through the settle a throw uses. One host stroke on a heap of ten piles showed the client
 all ten clumps 31 to 47 ms after the host over two runs; every one rolled there along the host's
@@ -285,7 +285,7 @@ the host may have moved or removed the pile since.
 
 | Concept | Files |
 |---|---|
-| identity and the transitions | `coop/props/trash_channel`, `coop/props/trash_grab_intent.cpp`, `coop/props/trash_sweep` (a broom stroke's clumps) |
+| identity and the transitions | `coop/props/trash_channel`, `coop/props/trash_grab_intent.cpp`, `coop/props/trash_roll` (a broom stroke's clumps) |
 | the mirrors, in both forms | `coop/props/trash_mirror`, and `coop/props/trash_morph_gate` for the verbs a client refuses |
 | the client's grab and throw | `coop/props/trash_use_intercept`, `coop/player/puppet_carry_drive`, `coop/props/trash_clump_pose_stream`, `coop/props/active_drive` |
 | the dispenser piles | `coop/props/trash_pile_sync`, `coop/props/trash_collect_sync` |

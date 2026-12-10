@@ -1,6 +1,6 @@
-// coop/props/trash_sweep.cpp -- see coop/props/trash_sweep.h.
+// coop/props/trash_roll.cpp -- see coop/props/trash_roll.h.
 
-#include "coop/props/trash_sweep.h"
+#include "coop/props/trash_roll.h"
 
 #include "coop/element/element.h"
 #include "coop/element/registry.h"      // the clump's eid, read back after the carry opened
@@ -15,7 +15,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace coop::trash_sweep {
+namespace coop::trash_roll {
 namespace {
 
 namespace R = ue_wrap::reflection;
@@ -68,7 +68,7 @@ void Tick(coop::net::Session& s, void* localPlayer) {
             continue;
         Roll(p.clump, p.idx);
         if (++g_opened <= 3)
-            UE_LOGI("[TRASH-SWEEP] HOST swept clump %p opened -- its roll streams until it re-piles",
+            UE_LOGI("[TRASH-ROLL] HOST swept clump %p opened -- its roll streams until it re-piles",
                     p.clump);
     }
     g_pending.clear();
@@ -130,7 +130,7 @@ void Tick(coop::net::Session& s, void* localPlayer) {
 
 void OnDisconnect() {
     if (g_noted > 0 || g_reopened > 0)
-        UE_LOGI("[TRASH-SWEEP] session tally -- %d swept clump(s) noted, %d opened, %d resting clump(s) "
+        UE_LOGI("[TRASH-ROLL] session tally -- %d swept clump(s) noted, %d opened, %d resting clump(s) "
                 "pushed back into a roll, %d rolls ended", g_noted, g_opened, g_reopened, g_ended);
     g_pending.clear();
     g_pushed.clear();
@@ -139,4 +139,4 @@ void OnDisconnect() {
     g_noted = g_opened = g_reopened = g_ended = 0;
 }
 
-}  // namespace coop::trash_sweep
+}  // namespace coop::trash_roll

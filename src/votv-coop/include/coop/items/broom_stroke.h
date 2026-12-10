@@ -10,7 +10,7 @@
 // speed. MTA runs the game's code for a remote ped the same way, with that ped's pad and camera
 // switched in (reference/mtasa-blue/Client/multiplayer_sa/multiplayer_keysync.cpp, SwitchContext).
 // What the stroke then does leaves the host on the channels that already carry it: the swept clumps
-// (coop/props/trash_sweep), the dispensed trash and the pushed bodies (coop/items/broom_push), and
+// (coop/props/trash_roll), the dispensed trash and the pushed bodies (coop/items/broom_push), and
 // the dispenser piles' counters and deaths (coop/props/trash_pile_sync). Game thread.
 
 #pragma once

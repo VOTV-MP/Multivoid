@@ -22,7 +22,7 @@
 #include "coop/props/remote_prop_spawn.h"
 #include "coop/props/join_membership_sweep.h"  // the sweep's candidate and claim queries
 #include "coop/props/trash_channel.h"      // NoteClumpBorn, the clump's birth certificate
-#include "coop/props/trash_sweep.h"        // NoteSwept, a broom stroke's clumps
+#include "coop/props/trash_roll.h"        // NoteSwept, a broom stroke's clumps
 #include "coop/props/trash_use_intercept.h"
 #include "coop/props/trash_morph_gate.h"  // OnDisconnect: the session the refusals read
 #include "coop/props/trash_native_hold.h"  // OnDisconnect: the load catch's cached session
@@ -172,7 +172,7 @@ void OnBeginDeferredSpawnObserve(void* /*context*/, void* srcObj, void* newActor
         // broom's frame; the clump is opened a tick later, when nobody's hand will adopt it.
         void* pile = ue_wrap::broom::SweptChipPile(srcObj, ue_wrap::ufunction_hook::CurrentCallerFrame());
         if (pile && R::IsLive(pile) && ue_wrap::prop::IsChipPile(pile)) {
-            if (NoteClumpBornOfPile(pile, newActor)) coop::trash_sweep::NoteSwept(newActor);
+            if (NoteClumpBornOfPile(pile, newActor)) coop::trash_roll::NoteSwept(newActor);
             return;
         }
         std::wstring source = R::ClassNameOf(srcObj);
