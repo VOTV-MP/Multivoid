@@ -99,6 +99,7 @@ constexpr const char* kOpName[] = {"", "sky piece capture", "water toy start"};
 constexpr uint8_t kActUse = 4;
 constexpr uint8_t kOn = 1;                            // the one flag of a toy, a varg
 constexpr uint8_t kAwake = 1, kLoose = 2;             // an obelisk
+constexpr int kMaxDepth = 16;                         // nesting depths a watch's PRE keeps something for its POST
 constexpr uint8_t kFurHas1 = 1, kFurHas2 = 2, kFurActive = 4;
 constexpr float kPullTension = 350.f;                 // a hook's pull past this frees an obelisk
 // The presses' reach, from the asker's body to the prop's bounds as every family's reachUU is read (the authority adds its pose slack):
@@ -134,9 +135,13 @@ bool CompActive(void* o, const wchar_t* name) {
     return CC::IsActive(K::Comp(o, name), active) && active;
 }
 
+// An obelisk is loose once the game's free branch has run: hookTension past 350 calls setPropProps(false, false, false, false), which
+// writes the prop's `static` off (prop_C), and the obelisk is born static (obelisk.cpp sets it on each prop it makes; prop_C saves it).
+// Read off the prop, so one freed before hosting, or loaded so, is told as it stands.
+bool ObeliskLoose(void* o) { return K::HasBool(o, L"static") && !K::GetBool(o, L"static"); }
+
 // ---- what each side keeps ----
 
-std::unordered_set<uint32_t> g_loose;              // HOST: obelisks a hook freed; CLIENT: the ones it let go
 std::unordered_map<uint32_t, uint8_t> g_captures;  // HOST: each sky piece's captures; CLIENT: the count it last showed
 std::unordered_map<uint32_t, bool> g_toyTold;      // CLIENT: each water toy's flight as the host told it
 std::unordered_map<uint32_t, bool> g_toyFlying;    // HOST: each water toy's flight as its last told transition left it
@@ -160,7 +165,7 @@ bool ReadKv(void* prop, K::Kv& kv) {
     kv = K::Kv{static_cast<uint8_t>(kind), 0, 0};
     switch (kind) {
     case kObelisk:
-        kv.flags = static_cast<uint8_t>((CompActive(prop, L"obelisk_loop") ? kAwake : 0) | (g_loose.count(EidOf(prop)) ? kLoose : 0));
+        kv.flags = static_cast<uint8_t>((CompActive(prop, L"obelisk_loop") ? kAwake : 0) | (ObeliskLoose(prop) ? kLoose : 0));
         return true;
     case kSky: {
         const auto it = g_captures.find(EidOf(prop));
@@ -211,10 +216,19 @@ bool Valid(const uint8_t* buf, uint8_t len) {
 
 uint64_t Signature(const uint8_t* buf, uint8_t len) { return K::Signature(buf, len, true); }
 
+// Said once: the obelisk's walk sphere could not be set or its class default not read, so a copy told asleep keeps the sphere it has.
+void WalkSaid(const char* why) {
+    static bool said = false;
+    if (!said) UE_LOGW("prop_act_curio: an obelisk's walk sphere is left as it stands -- %s", why);
+    said = true;
+}
+
 bool SetWalk(void* prop, uint8_t collision) {
     void* const w = K::Comp(prop, L"walk");
     ue_wrap::ParamFrame f(w ? R::FindDispatchFunctionCached(R::ClassOf(w), L"SetCollisionEnabled") : nullptr);
-    return f.valid() && f.Set<uint8_t>(L"NewType", collision) && ue_wrap::Call(w, f);
+    const bool ok = f.valid() && f.Set<uint8_t>(L"NewType", collision) && ue_wrap::Call(w, f);
+    if (!ok) WalkSaid("its SetCollisionEnabled did not run");
+    return ok;
 }
 
 // CLIENT: an obelisk freed by the host's pull, as its hookTension's body leaves it (the body itself needs a hook this copy has no
@@ -255,7 +269,8 @@ void WriteAwake(void* prop, bool awake) {
     }
     const auto it = g_rest.find(eid);
     const int restWalk = it != g_rest.end() ? it->second.walk : ClassDefaultWalk();
-    if (restWalk >= 0) SetWalk(prop, static_cast<uint8_t>(restWalk));   // unread: the sphere is left as it stands, no number is guessed
+    if (restWalk >= 0) SetWalk(prop, static_cast<uint8_t>(restWalk));
+    else WalkSaid("the class default's collision did not read");   // no number is guessed
     CC::CallParamlessNamed(K::Comp(prop, L"obelisk_loop"), L"Deactivate");
     CC::CallParamlessNamed(K::Comp(prop, L"obelisk_on"), L"Deactivate");
     if (it != g_rest.end()) K::SetVisible(prop, L"billboard", it->second.billboard);
@@ -292,8 +307,8 @@ bool Write(void* prop, const uint8_t* buf, uint8_t len, bool join) {
     g_applying = prop;
     switch (kv.kind) {
     case kObelisk:
-        if (kv.flags & kLoose) {
-            if (g_loose.insert(eid).second) Loosen(prop, !join);
+        if (kv.flags & kLoose) {   // looseness is the prop's own `static`, so the look is played once (a copy loosened has neither)
+            if (K::GetBool(prop, L"static") || CompActive(prop, L"obelisk_loop")) Loosen(prop, !join);
         } else if (((kv.flags & kAwake) != 0) != CompActive(prop, L"obelisk_loop")) {
             WriteAwake(prop, (kv.flags & kAwake) != 0);
         }
@@ -385,16 +400,19 @@ sg::Verdict PreUse(const sg::Call& c) {
 sg::Verdict PreHostOnly(const sg::Call& c) { return ClientOwn(c) && !GateOff() ? sg::Verdict::Cancel : sg::Verdict::Run; }
 
 // An obelisk's pull is the host's own hook's: once both ends are tied the anchor handover builds the real hook on the host, whose tick
-// calls hookTension on its obelisk natively (past 350 it frees the prop). The host's call is noted here, as its state; a client's copy
+// calls hookTension on its obelisk natively (past 350 it frees the prop). The host's call is told as its state (below); a client's copy
 // never runs it (the owner-phase window and a parked mirror's timer must not loosen a copy), and nothing is asked.
 float TensionOf(const sg::Call& c) {
     void* const hook = K::ObjectParam(c, L"hook");
     const float* const t = hook && R::IsLive(hook) ? K::FloatAt(hook, L"tensionLinear") : nullptr;
     return t ? *t : 0.f;
 }
+// The tension the hook carried is kept at the call's PRE, by nesting depth, for its POST: the state is told only for a call that passed
+// the threshold (the branch that frees the prop); every other call of the hook's tick does nothing.
+bool g_overDepth[kMaxDepth] = {};
 sg::Verdict PreObeliskHook(const sg::Call& c) {
     if (!K::IsHost()) return PreHostOnly(c);
-    if (const uint32_t eid = c.object ? EidOf(c.object) : 0u; eid && TensionOf(c) > kPullTension) g_loose.insert(eid);
+    if (c.depth >= 0 && c.depth < kMaxDepth) g_overDepth[c.depth] = TensionOf(c) > kPullTension;
     return sg::Verdict::Run;
 }
 
@@ -404,6 +422,11 @@ void Tell(void* prop) {
     if (K::IsHost() && prop && !TellOff()) coop::prop_act_state::Changed(prop);
 }
 void PostTell(const sg::Call& c) { Tell(c.object); }
+
+// HOST: a hookTension call that passed the threshold freed the obelisk: its state, now loose, is told.
+void PostObeliskHook(const sg::Call& c) {
+    if (c.depth >= 0 && c.depth < kMaxDepth && g_overDepth[c.depth]) Tell(c.object);
+}
 
 // HOST: the water toy's flight is told at its transitions. Its start is `activate` (the zero-g component added, the tick enabled); its
 // end is the tick's own branch where the component is gone (it deactivates the audio and disables the tick), so each tick's POST tells
@@ -429,7 +452,6 @@ void PostToyTick(const sg::Call& c) {
 // reads the loop active. The entry is kept at the call's PRE, by nesting depth, since a nested entry of the same graph overwrites the
 // frame's value before the POST.
 constexpr int32_t kWakeResumeEntry = 15;
-constexpr int kMaxDepth = 16;
 sg::EntryReader g_graphEntry;
 int32_t g_depthEntry[kMaxDepth] = {};
 sg::Verdict PreObeliskGraph(const sg::Call& c) {
@@ -478,7 +500,6 @@ bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload& req
 }
 
 void OnDisconnect() {
-    g_loose.clear();
     g_captures.clear();
     g_toyTold.clear();
     g_toyFlying.clear();
@@ -490,7 +511,7 @@ void OnDisconnect() {
 // ---- the registry's entry ----
 
 const PF::WatchDef kWatches[] = {
-    {kRowObeliskHook, kTagBase + 8, &PreObeliskHook, "obelisk pull", kGateDead, &PostTell},
+    {kRowObeliskHook, kTagBase + 8, &PreObeliskHook, "obelisk pull", kGateDead, &PostObeliskHook},
     {kRowSkyUse, kTagBase + 9, &PreUse, "sky piece capture", kDead, &PostTell},
     {kRowToyUse, kTagBase + 10, &PreUse, "water toy start", kDead, nullptr},
     {kRowToyStart, kTagBase + 11, nullptr, "water toy flight", kTellDead, &PostToyStart},

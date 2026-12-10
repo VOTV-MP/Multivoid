@@ -3718,9 +3718,9 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      // SafeLock (a safe's lock and its code, coop/props/prop_act_touch beside Touch, whose safe
                                      // opening it judges) is state only: no verb names it, its state kind is 15.
                                      SafeLock = 32,
-                                     // Curio (an obelisk's wake or pull, a sky piece's capture, a water toy's start, a ritual knife's
-                                     // blood, which the host runs on its own copy, coop/props/prop_act_curio) takes no argument;
-                                     // its state kind is 16.
+                                     // Curio (coop/props/prop_act_curio) asks a sky piece's capture and a water toy's start, which the host
+                                     // runs on its own copy; they take no argument. It tells an obelisk's waking and its looseness, and
+                                     // the other curios' state, as state kind 16.
                                      Curio = 33,
                                      // Critter (a duck's quack, an argm's take, coop/props/prop_act_critter) takes no argument;
                                      // its state kind is 17.

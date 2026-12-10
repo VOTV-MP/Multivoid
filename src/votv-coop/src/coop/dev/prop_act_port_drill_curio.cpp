@@ -5,7 +5,6 @@
 #include "prop_act_port_drill_detail.h"
 
 #include "coop/net/protocol.h"
-#include "coop/props/prop_act_curio.h"
 
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/component_calls.h"
@@ -77,7 +76,12 @@ void ArmWalkSphere(void* obelisk) {
     const bool ran = f.valid() && f.Set<uint8_t>(L"NewType", 1) && ue_wrap::Call(walk, f);
     Fact("obelisk spawn: the walk sphere's collision %d -> %d after SetCollisionEnabled(1) (%s)", before, E::GetComponentCollisionEnabled(walk),
          ran ? "ran" : "did not run");
-    if (!ran) Finish(RV::Outcome::Invalid, "the walk sphere's SetCollisionEnabled did not run");
+    if (!ran) return Finish(RV::Outcome::Invalid, "the walk sphere's SetCollisionEnabled did not run");
+    // And born static, as obelisk_C sets it on each prop it makes (SetBoolPropertyByName "static"): a prop that is not static reads as a loose
+    // obelisk, which the curios' state tells. The prop's own init applies it, as setPropProps does.
+    const bool stat = SetBoolField(obelisk, L"static", true) && CallNoArgs(obelisk, L"init");
+    Fact("obelisk spawn: born static (%s)", stat ? "set and init run" : "could not be set");
+    if (!stat) Finish(RV::Outcome::Invalid, "the spawned obelisk could not be made static");
 }
 
 }  // namespace coop::dev::prop_act_port_drill::detail
