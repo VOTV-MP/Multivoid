@@ -18,7 +18,7 @@
 #include "coop/net/session.h"
 #include "coop/world/event_fire_sync.h"
 #include "ue_wrap/core/log.h"
-#include "ui/cheat_panes.h"
+#include "ui/cheat_event_binds.h"
 
 #include <windows.h>
 

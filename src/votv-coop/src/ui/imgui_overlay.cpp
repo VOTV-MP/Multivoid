@@ -14,7 +14,7 @@
 #include "overlay_seams.h"
 #include "overlay_backend_internal.h"  // FrameTarget, Rhi
 
-#include "ui/cheat_panes.h"
+#include "ui/cheat_event_binds.h"
 #include "ui/overlay_hotkeys.h"
 #include "ui/dev_menu.h"
 #include "ui/scoreboard.h"
@@ -414,7 +414,7 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
     }
     // A press of a user-bound event key is taken when no overlay surface captures input and the game
     // does not own text input. Only the press is recorded here; the event fires from a task posted
-    // to the game thread (ui/cheat_panes.h).
+    // to the game thread (ui/cheat_event_binds.h).
     if ((msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN) && imguiUp && !CaptureActive() &&
         !PauseMenuOpen() && (lParam & (1 << 30)) == 0 &&
         coop::input::input_owner::MayTakeKey(static_cast<unsigned>(wParam)) &&
