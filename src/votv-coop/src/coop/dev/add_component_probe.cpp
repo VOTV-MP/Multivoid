@@ -30,6 +30,7 @@
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <string>
 
 namespace coop::dev::add_component_probe {
@@ -43,8 +44,20 @@ namespace CR = ue_wrap::class_resolve;
 namespace P  = ue_wrap::profile;
 
 UE_FACT_FN(kRowAddComponent, "dev.add_component_probe", L"Actor", L"AddComponent", Declared);
+// Mode 2 arms its refusal only while a gun's own body runs: the guns' left use, watched by name.
+UE_FACT_FN(kRowZeroLmb, "dev.add_component_probe", L"prop_zerogun_C", L"playerHandUse_LMB", Declared);
+UE_FACT_FN(kRowDisintLmb, "dev.add_component_probe", L"prop_arirDisint_C", L"playerHandUse_LMB", Declared);
+const ue_wrap::facts::Function* const kLmbRows[] = {&kRowZeroLmb, &kRowDisintLmb};
+constexpr int kLmbTag = 0x41434C42;   // 'ACLB'
 
-constexpr const char* kTag = "addcomp-probe";
+namespace sg = ue_wrap::script_gate;
+
+// 1: the post hook's measure (addcomp-probe). 2: the pre hook refuses the guns' own adds (addcomp-refuse).
+int Mode() {
+    static const int m = static_cast<int>(coop::config::ResolveInt(::coop::config_registry::rows::probe_add_component));
+    return m;
+}
+const char* Tag() { return Mode() == 2 ? "addcomp-refuse" : "addcomp-probe"; }
 constexpr const wchar_t* kBoxPath = L"/Game/objects/prop_box.prop_box_C";   // the control box of body_push_drill
 constexpr float kAheadCm = 220.f, kRaiseCm = 60.f;
 constexpr uint64_t kBoundMs = 30000;
@@ -87,6 +100,15 @@ uint32_t g_fired = 0;
 void* g_callerFn = nullptr;
 int32_t g_callerOffset = -1;
 
+// Mode 2. The pre hook's parameters (their offsets in the stepped frame), the refusals it made per gun, the adds it could not
+// resolve, and the control: the box's own add seen by the post hook while the box is made.
+int32_t g_offTemplateName = -1, g_offTemplateContext = -1;
+uint32_t g_refused[kGunCount] = {};
+uint32_t g_unresolved = 0;
+bool g_spawning = false;
+uint32_t g_control = 0;
+void* g_gunCls[kGunCount] = {};
+
 std::wstring Name(void* o) { return o ? R::ToString(R::NameOf(o)) : std::wstring(L"-"); }
 std::wstring OwnerOf(void* fn) { return fn ? Name(R::OuterOf(fn)) : std::wstring(L"-"); }
 
@@ -97,7 +119,7 @@ void Go(St s) {
 
 bool Late(const char* why) {
     if (coop::net::NowMs() - g_at <= kBoundMs) return false;
-    RV::Say(kTag, RV::Outcome::Invalid, "%s", why);
+    RV::Say(Tag(), RV::Outcome::Invalid, "%s", why);
     g_st = St::Done;
     return true;
 }
@@ -108,7 +130,7 @@ void Invalid(const char* fmt, ...) {
     va_start(ap, fmt);
     std::vsnprintf(buf, sizeof(buf), fmt, ap);
     va_end(ap);
-    RV::Say(kTag, RV::Outcome::Invalid, "%s", buf);
+    RV::Say(Tag(), RV::Outcome::Invalid, "%s", buf);
     g_st = St::Done;
 }
 
@@ -124,6 +146,8 @@ void OnPost(void* context, void* /*source*/, void* result) {
         g_callerFn = f.function;
         g_callerOffset = f.codeOffset;
     }
+    // The control of mode 2: the box's own bytecode adds its BoxComponent as the box is made.
+    if (g_spawning && OwnerOf(f.function) == L"prop_box_C") ++g_control;
     for (size_t i = 0; i < g_nSeen; ++i)
         if (g_seen[i].fn == f.function && g_seen[i].resultCls == resultCls) return;
     if (g_nSeen >= kMaxLines) return;
@@ -134,8 +158,84 @@ void OnPost(void* context, void* /*source*/, void* result) {
             f.codeOffset);
 }
 
-// The pre hook is installed disarmed, only to log its install verdict (a function returning an object pointer is accepted).
-ue_wrap::script_gate::Verdict OnPre(void*, void*, const uint8_t*) { return ue_wrap::script_gate::Verdict::Run; }
+// Mode 1's pre hook is installed disarmed, only to log its install verdict (a function returning an object pointer is accepted).
+sg::Verdict OnPre(void*, void*, const uint8_t*) { return sg::Verdict::Run; }
+
+// The gun (an index of kGuns) whose body the frame `fn` belongs to, or -1: the frame's class is the gun's class or below it.
+int GunOfFrame(void* fn) {
+    void* const owner = fn ? R::OuterOf(fn) : nullptr;
+    if (!owner) return -1;
+    for (size_t i = 0; i < kGunCount; ++i) {
+        if (!g_gunCls[i]) g_gunCls[i] = R::FindClass(kGuns[i].cls);
+        if (g_gunCls[i] && R::IsDescendantOfAny(owner, &g_gunCls[i], 1)) return static_cast<int>(i);
+    }
+    return -1;
+}
+
+// The component template an AddComponent names, as AActor::AddComponent finds it: the call's template context (else the actor it
+// runs on) names a Blueprint class, and the class's ComponentTemplates (UBlueprintGeneratedClass::ComponentTemplates, a
+// TArray<UActorComponent*>) holds the template of that name; a parent Blueprint class is asked in turn. Null when none.
+void* TemplateOf(void* contextObject, const R::FName& want) {
+    static int32_t s_off = -1;
+    static void* s_bpgc = nullptr;   // the class object of Blueprint classes, whose property the offset is
+    constexpr int32_t kMaxTemplates = 4096;
+    void* cls = contextObject ? R::ClassOf(contextObject) : nullptr;
+    for (int hop = 0; cls && hop < 16; ++hop, cls = R::SuperStructOf(cls)) {
+        void* const kind = R::ClassOf(cls);
+        if (!s_bpgc) {
+            const int32_t off = kind ? R::FindPropertyOffset(kind, L"ComponentTemplates") : -1;
+            if (off < 0) continue;   // a native class: no templates of its own
+            s_off = off;
+            s_bpgc = kind;
+        }
+        if (kind != s_bpgc) continue;
+        void** const data = *reinterpret_cast<void** const*>(static_cast<const uint8_t*>(cls) + s_off);
+        const int32_t num = *reinterpret_cast<const int32_t*>(static_cast<const uint8_t*>(cls) + s_off + sizeof(void*));
+        for (int32_t i = 0; data && i < num && i < kMaxTemplates; ++i) {
+            void* const t = data[i];
+            if (!t || !R::IsLive(t)) continue;
+            const R::FName& n = R::NameOf(t);
+            if (n.ComparisonIndex == want.ComparisonIndex && n.Number == want.Number) return t;
+        }
+    }
+    return nullptr;
+}
+
+// Mode 2's pre hook, armed only while a gun's own body runs. It refuses what the call MEANS: the add is made from a frame of a
+// gun's class and its template is that gun's component class. Any other add (another caller, or another template of the same
+// body) runs.
+sg::Verdict OnAddPre(void* context, void* /*source*/, const uint8_t* parms) {
+    const UH::CallerFrame f = UH::CurrentCallerFrame();
+    const int gun = GunOfFrame(f.function);
+    if (gun < 0) return sg::Verdict::Run;
+    R::FName want{};
+    void* templateContext = nullptr;
+    std::memcpy(&want, parms + g_offTemplateName, sizeof(want));
+    std::memcpy(&templateContext, parms + g_offTemplateContext, sizeof(templateContext));
+    void* const tmpl = TemplateOf(templateContext && R::IsLive(templateContext) ? templateContext : context, want);
+    if (!tmpl) {
+        ++g_unresolved;
+        UE_LOGW("add_component_probe: the template '%ls' of an add from %ls.%ls did not resolve", R::ToString(want).c_str(),
+                OwnerOf(f.function).c_str(), Name(f.function).c_str());
+        return sg::Verdict::Run;
+    }
+    if (R::ClassNameOf(tmpl) != kGuns[gun].compCls) return sg::Verdict::Run;
+    ++g_refused[gun];
+    const bool refuse = !coop::config::ResolveFlag(::coop::config_registry::rows::probe_add_component_refuse_off);
+    UE_LOGI("add_component_probe: %s the add of '%ls' (template class %ls) from %ls.%ls at code offset %d, context %ls",
+            refuse ? "refused" : "would refuse (red arm: runs)", R::ToString(want).c_str(), kGuns[gun].compCls,
+            OwnerOf(f.function).c_str(), Name(f.function).c_str(), f.codeOffset,
+            templateContext && R::IsLive(templateContext) ? R::ClassNameOf(templateContext).c_str() : L"-");
+    return refuse ? sg::Verdict::Cancel : sg::Verdict::Run;
+}
+
+// A gun's own body (its left use) opens and closes the window the refusal is armed in. The post does not fire for a body the
+// pre refused, and this pre never refuses.
+sg::Verdict OnLmbPre(const sg::Call&) {
+    UH::SetArmed(g_fn, &OnAddPre, true);
+    return sg::Verdict::Run;
+}
+void OnLmbPost(const sg::Call&) { UH::SetArmed(g_fn, &OnAddPre, false); }
 
 // The row resolved, its native bit read, the post hook installed and the pre hook tried once. False while the row is not there yet.
 bool InstallHooks() {
@@ -153,8 +253,23 @@ bool InstallHooks() {
         Invalid("the post hook on Actor.AddComponent did not install");
         return true;
     }
-    const bool pre = UH::InstallPreHook(fn, &OnPre);
+    const bool mode2 = Mode() == 2;
+    const bool pre = UH::InstallPreHook(fn, mode2 ? &OnAddPre : &OnPre, /*armed=*/false);
     UE_LOGI("add_component_probe: pre-hook on AddComponent: %s", pre ? "installed" : "refused");
+    if (!mode2) return true;
+    g_offTemplateName = R::FindParamOffset(g_fn, L"TemplateName");
+    g_offTemplateContext = R::FindParamOffset(g_fn, L"ComponentTemplateContext");
+    if (!pre || g_offTemplateName < 0 || g_offTemplateContext < 0) {
+        Invalid("the pre hook on Actor.AddComponent is not usable (installed %d, TemplateName at %d, ComponentTemplateContext at %d)",
+                pre ? 1 : 0, g_offTemplateName, g_offTemplateContext);
+        return true;
+    }
+    for (const ue_wrap::facts::Function* row : kLmbRows) {
+        if (!sg::WatchName(*row, kLmbTag, &OnLmbPre, &OnLmbPost)) {
+            Invalid("the script gate took no watch on a gun's playerHandUse_LMB");
+            return true;
+        }
+    }
     return true;
 }
 
@@ -176,8 +291,30 @@ bool CallLmb(void* gun, void* player) {
     return f.valid() && f.Set<void*>(L"player", player) && ue_wrap::Call(gun, f);
 }
 
-// The gun's press returned: judged now. A FAIL or INVALID ends the probe; a gun that held moves on to the next.
-void Judge(const Gun& g, void* box) {
+// Mode 2, the gun's press returned: the refusal held when the pre refused the gun's own add, no component of the gun's class
+// stands on the box, and the control add (the box's own) was still seen by the post hook.
+void JudgeRefuse(const Gun& g, size_t gun, void* box) {
+    if (g_unresolved) return Invalid("%ls: %u add(s) of the gun's body named a template that did not resolve", g.cls, g_unresolved);
+    const Look comp = FindComponent(box, g.compCls);
+    if (comp == Look::Found) {
+        RV::Say(Tag(), RV::Outcome::Fail, "%ls: %ls stands on the box after the press (the pre hook decided %u refusal(s), the post hook fired %u time(s))",
+                g.cls, g.compCls, g_refused[gun], g_fired);
+        g_st = St::Done;
+        return;
+    }
+    if (comp == Look::NoClass) return Invalid("%ls: %ls could not be looked for on the box", g.cls, g.compCls);
+    if (!g_refused[gun]) return Invalid("%ls: the press made no add of %ls for the pre hook to refuse", g.cls, g.compCls);
+    if (!g_control) {
+        RV::Say(Tag(), RV::Outcome::Fail, "%ls: the control failed, the box's own add was never seen by the post hook as it was made", g.cls);
+        g_st = St::Done;
+        return;
+    }
+    UE_LOGI("add_component_probe: %ls: %u add(s) refused, no %ls on the box, the post hook fired %u time(s) in the press, the control add "
+            "seen %u time(s)", g.cls, g_refused[gun], g.compCls, g_fired, g_control);
+}
+
+// Mode 1, the gun's press returned: judged now. A FAIL or INVALID ends the probe; a gun that held moves on to the next.
+void JudgePost(const Gun& g, void* box) {
     const std::wstring owner = OwnerOf(g_callerFn);
     if (g_fired && owner == g.cls) {
         char line[160];
@@ -190,7 +327,7 @@ void Judge(const Gun& g, void* box) {
         return Invalid("%ls: the post hook fired from %ls.%ls, outside the gun's own class", g.cls, owner.c_str(), Name(g_callerFn).c_str());
     const Look comp = FindComponent(box, g.compCls);
     if (comp == Look::Found) {
-        RV::Say(kTag, RV::Outcome::Fail, "%ls: %ls stands on the box and the post hook on Actor.AddComponent never fired: the native seam is blind to this call",
+        RV::Say(Tag(), RV::Outcome::Fail, "%ls: %ls stands on the box and the post hook on Actor.AddComponent never fired: the native seam is blind to this call",
                 g.cls, g.compCls);
         g_st = St::Done;
         return;
@@ -202,8 +339,7 @@ void Judge(const Gun& g, void* box) {
 }  // namespace
 
 void Tick(coop::net::Session* session) {
-    static const bool on = coop::config::ResolveFlag(::coop::config_registry::rows::probe_add_component);
-    if (!on || !session || session->role() != coop::net::Role::Host || g_st == St::Done) return;
+    if (Mode() < 1 || !session || session->role() != coop::net::Role::Host || g_st == St::Done) return;
     void* const player = coop::players::Registry::Get().Local();
     switch (g_st) {
     case St::Install:
@@ -224,7 +360,10 @@ void Tick(coop::net::Session* session) {
         if (!player || !cls || !E::TryGetActorLocation(player, at)) return Invalid("the box's class or the host's pose could not be read");
         const ue_wrap::FVector fwd = E::GetActorForwardVector(player);
         const ue_wrap::FVector to{at.X + fwd.X * kAheadCm, at.Y + fwd.Y * kAheadCm, at.Z + kRaiseCm};
+        g_control = 0;
+        g_spawning = true;
         void* const box = E::SpawnActor(cls, to);
+        g_spawning = false;
         if (!box) return Invalid("the box was not made");
         g_box.Set(box);
         g_fan = coop::director::AimFan();
@@ -241,6 +380,11 @@ void Tick(coop::net::Session* session) {
         }
         void* const hand = coop::hand_item::LocalHandActor();
         if (!hand || R::ClassNameOf(hand) != g.cls) return void(Late("the hand never showed the gun"));
+        if (Mode() == 2) {
+            // The watch on the gun's body resolves once its class is loaded, which holding it did.
+            sg::ResolvePendingNames();
+            if (!sg::NameWatchLive(*kLmbRows[g_gun], kLmbTag)) return void(Late("the watch on the gun's left use never went live"));
+        }
         Go(St::Aim);
         return;
     }
@@ -264,13 +408,18 @@ void Tick(coop::net::Session* session) {
         const bool ran = CallLmb(hand, player);
         g_pressing = false;
         if (!ran) return Invalid("%ls's playerHandUse_LMB could not be called", g.cls);
-        Judge(g, box);
+        if (Mode() == 2) JudgeRefuse(g, g_gun, box);
+        else JudgePost(g, box);
         if (g_st == St::Done) return;
         E::DestroyActor(box);
         g_box.Reset();
         if (++g_gun < kGunCount) return Go(St::Spawn);
         coop::dev::drill_hand::TakeIntoHandNow(L"None", nullptr);
-        RV::Say(kTag, RV::Outcome::Pass, "Actor.AddComponent's post hook saw both guns' calls from a frame of the gun's own class");
+        if (Mode() == 2)
+            RV::Say(Tag(), RV::Outcome::Pass, "both guns' own adds were refused (%u and %u), neither component stands on its box, and the box's own add was still seen",
+                    g_refused[0], g_refused[1]);
+        else
+            RV::Say(Tag(), RV::Outcome::Pass, "Actor.AddComponent's post hook saw both guns' calls from a frame of the gun's own class");
         g_st = St::Done;
         return;
     }

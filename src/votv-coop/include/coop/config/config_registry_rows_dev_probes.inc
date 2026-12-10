@@ -246,10 +246,18 @@ CFG_FLAG(clump_birth_off, "clump_birth_off", "dev", false, "VOTVCOOP_CLUMP_BIRTH
 CFG_FLAG(clump_snapshot_gen_off, "clump_snapshot_gen_off", "dev", false, "VOTVCOOP_CLUMP_SNAPSHOT_GEN_OFF",
     "Developer red arm (HOST) of clump_drill=mid_join, never set: a join snapshot row of a clump leaves out the clump's "
     "generation, so the joiner holds every roll pose of it, and the drill must say FAIL.")
-CFG_FLAG(probe_add_component, "probe_add_component", "dev", false, "VOTVCOOP_PROBE_ADD_COMPONENT",
-    "Probe (the HOST): does the native-function seam see a gun's AddComponent? A post hook on Actor.AddComponent logs one "
+CFG_INT(probe_add_component, "probe_add_component", "dev", 0, 0, 2, "VOTVCOOP_PROBE_ADD_COMPONENT",
+    "Probe (the HOST): does the native-function seam see a gun's AddComponent? 1 -- a post hook on Actor.AddComponent logs one "
     "`add_component_probe:` line per distinct caller function and result class, the pre hook is tried once and its install "
     "verdict logged, and once the host's world has settled the host holds the zero-g gun and the disintegrator in turn, aimed "
     "at a fresh box, and presses each one's own left use. `rig: VERDICT addcomp-probe` PASS when the hook fired from a frame of "
     "each gun's own class, FAIL when a gun's component stands on the box and the hook never fired, INVALID on a bound or when "
-    "the function is not native. It MUTATES the world (a box, the host's hand).")
+    "the function is not native. 2 -- the same presses with the pre hook armed while a gun's own left use runs: it refuses an "
+    "add made from a frame of that gun's class whose template class is the gun's component (the zero-g gun's comp_zerog_C, the "
+    "disintegrator's comp_disintegrate_C) and runs every other add. `rig: VERDICT addcomp-refuse` PASS when both guns were "
+    "pressed, neither component stands on its box, and the box's own add was still seen by the post hook as the box was made; "
+    "FAIL when a component stands or that control add was not seen; INVALID on a bound or an aim failure. It MUTATES the "
+    "world (a box, the host's hand).")
+CFG_FLAG(probe_add_component_refuse_off, "probe_add_component_refuse_off", "dev", false, "VOTVCOOP_PROBE_ADD_COMPONENT_REFUSE_OFF",
+    "Developer red arm of probe_add_component=2 (the HOST): never set. The pre hook decides to refuse as ever but lets the add "
+    "run, so the gun's component is born and the arm must say FAIL.")
