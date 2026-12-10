@@ -39,6 +39,7 @@ std::vector<Swept> g_rolling;   // opened, streaming until the latch closes
 size_t             g_turn = 0;  // where the next tick's publishing starts, so no roll waits forever
 bool               g_birthCapSaid = false;   // the cap's refusal said for this burst
 dev::RestCloseFn    g_restObserver = nullptr;  // [dev] the drill's: told of each birth row that ended by rest
+dev::BornFn         g_bornObserver = nullptr;  // [dev] the drill's: told of each NoteBorn
 
 // What the lane did this session, reported at its end.
 int g_noted = 0, g_opened = 0, g_reopened = 0, g_ended = 0;
@@ -83,6 +84,7 @@ void NotePushed(void* clump) {
 
 void NoteBorn(void* clump, const char* why) {
     if (!clump) return;
+    if (g_bornObserver) g_bornObserver(clump, why);
     g_born.push_back(Swept{clump, R::InternalIndexOf(clump), 0, false, 0, why});
     ++g_bornNoted;
 }
@@ -199,6 +201,7 @@ void Tick(coop::net::Session& s, void* localPlayer) {
 
 namespace dev {
 void SetRestCloseObserver(RestCloseFn fn) { g_restObserver = fn; }
+void SetBornObserver(BornFn fn) { g_bornObserver = fn; }
 int BirthRowsOpened() { return g_bornOpened; }
 int BirthRowsLive() { return static_cast<int>(BirthRows()); }
 }  // namespace dev

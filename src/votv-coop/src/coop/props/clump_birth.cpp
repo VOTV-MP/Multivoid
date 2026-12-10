@@ -48,6 +48,7 @@ std::vector<Queued> g_queue;                  // finished clump spawns, awaiting
 bool g_capSaid = false;                       // the queue's refusal said for this burst
 size_t g_capRefused = 0;
 bool g_listening = false;
+dev::BirthFn g_birthObserver = nullptr;       // [dev] the drill's: told of each pileless clump at its finish
 
 // The verdict per UClass, so the SuperStruct walk runs once per class. Kept only while the clump base is resolved: a
 // verdict taken before it is not final.
@@ -75,11 +76,13 @@ bool BirthOff() {
 }
 
 void OnBirth(void* actor) {
-    if (!actor || BirthOff()) return;
+    if (!actor) return;
     // A visited map's own clump is that machine's and goes with the map (the watcher's prop filter says the same).
     if (coop::level_visit::InVisitedMap(actor)) return;
     // Born of a pile: its pile's id was moved onto it at the deferred spawn, and its birth is the pile's convert.
     if (PT::GetPropElementIdForActor(actor) != coop::element::kInvalidId) return;
+    if (g_birthObserver) g_birthObserver(actor);   // [dev] before the red's refusal, so the census route is timed from here
+    if (BirthOff()) return;
     if (g_queue.size() >= kMaxQueuedBirths) {
         ++g_capRefused;
         if (!g_capSaid) {
@@ -135,6 +138,10 @@ void Install() {
         g_listening = true;
     }
 }
+
+namespace dev {
+void SetBirthObserver(BirthFn fn) { g_birthObserver = fn; }
+}  // namespace dev
 
 void OnDisconnect() {
     if (g_capRefused > 0)

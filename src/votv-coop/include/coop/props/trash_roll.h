@@ -54,6 +54,9 @@ void SetRestCloseObserver(RestCloseFn fn);
 // Birth rows opened this session, and live now.
 int BirthRowsOpened();
 int BirthRowsLive();
+// Told of each NoteBorn: the clump and its route ("birth" or "census"). Null by default.
+using BornFn = void (*)(void* clump, const char* why);
+void SetBornObserver(BornFn fn);
 }  // namespace dev
 
 }  // namespace coop::trash_roll

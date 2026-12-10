@@ -26,4 +26,10 @@ void Install();
 // it. Game thread.
 void OnDisconnect();
 
+namespace dev {   // read by the clump birth drill (coop/dev/clump_drill); inert unless set
+// Told of each pileless clump at the finish of its spawn, before the family's own gates. Null by default.
+using BirthFn = void (*)(void* actor);
+void SetBirthObserver(BirthFn fn);
+}  // namespace dev
+
 }  // namespace coop::clump_birth

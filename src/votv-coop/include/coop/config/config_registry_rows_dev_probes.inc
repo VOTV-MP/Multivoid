@@ -237,9 +237,10 @@ CFG_ENUM(clump_drill, "clump_drill", "dev", "off", "off|rain_roll|mid_join", "VO
     "birth frame and rolls on every peer. The client says rig: VERDICT clump_<arm> PASS, FAIL or INVALID, a FAIL where it is "
     "decided. rain_roll: a rain clump (chip type 5) whose host move to its ToPile is at least 250 cm is frozen when its "
     "mirror got no roll pose before it; a flesh pile that arrives by a PropSpawn is the census route; a rest mark whose "
-    "mirror stands over 100 cm from the host's place fails; PASS at the rain's end with 20 judged. mid_join: the same "
-    "judgement of the clumps a joiner's snapshot materialises, PASS at 5 judged; the host says `clump_drill: rain "
-    "judged-ready` for the rig's rejoin marker.")
+    "mirror stands over 100 cm from the host's place fails, as does one whose clump never reached the client; PASS at the "
+    "rain's end with 20 judged, and fails when the host's median from a clump's birth to its express is over 250 ms (the "
+    "census route, not the birth frame). mid_join: the same judgement of the clumps a joiner's snapshot materialises, PASS at 5 "
+    "judged; the client says `clump_drill: rain judged-ready` for the rig's rejoin marker.")
 CFG_FLAG(clump_birth_off, "clump_birth_off", "dev", false, "VOTVCOOP_CLUMP_BIRTH_OFF",
     "Developer red arm (HOST) of clump_drill=rain_roll, never set: the clump family takes no birth, so a rain clump comes by "
     "the census, late, and the drill must say FAIL.")

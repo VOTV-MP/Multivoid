@@ -5,6 +5,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/net/session.h"
+#include "coop/props/clump_birth.h"
 #include "coop/props/remote_prop.h"
 #include "coop/props/trash_roll.h"
 #include "coop/session/join_progress.h"
@@ -14,6 +15,7 @@
 #include "harness/autotest/peer_signal.h"
 
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/core/types.h"
 
@@ -46,6 +48,8 @@ constexpr int      kMaxRestMarks = 5;
 constexpr size_t   kMaxRecs = 1024;
 constexpr uint64_t kClientCadenceMs = 1000;
 constexpr uint64_t kRestSettleMs = 1000;     // a rest mark is judged this long after the client first read it
+constexpr size_t   kLagSample = 20;          // the host marks the birth-to-express lag once it has matched this many clumps
+constexpr float    kLagFailMs = 250.f;       // a median over this is the census route (a 2 s pass), not the birth frame
 
 Arm ArmOf() {
     static const Arm a = [] {
@@ -72,6 +76,7 @@ struct Rec {
     uint32_t poses = 0;
     uint64_t firstPoseAt = 0;
     bool     judged = false;
+    bool     landed = false;             // a ToPile reached it: the clump is a pile here now
 };
 std::unordered_map<uint32_t, Rec> g_recs;
 std::vector<uint64_t> g_lagsMs;          // PropSpawn arrival to first roll pose; information only
@@ -83,6 +88,10 @@ RestMark g_rest[kMaxRestMarks];
 bool     g_restRead[kMaxRestMarks] = {};
 int      g_restJudged = 0;
 
+bool     g_lagRead = false;              // the host's clump_lag mark was read and parsed
+bool     g_lagOk = false;                // ... and its median was within kLagFailMs
+float    g_lagMedianMs = 0;
+
 uint64_t g_nextClientAt = 0;
 
 // ---- the host's ----------------------------------------------------------------------------------------------------------
@@ -91,6 +100,22 @@ int      g_restMarked = 0;
 double   g_costUs = 0;
 uint64_t g_costSince = 0;
 LARGE_INTEGER g_qpcFreq{};
+
+// A pileless clump's birth, keyed by its pointer and held with its object-array index (a freed address can be recycled).
+struct BirthAt { int32_t idx = -1; double ms = 0; };
+std::unordered_map<void*, BirthAt> g_births;
+std::vector<double> g_expressLagsMs;     // birth to express, per matched clump, until the mark is written
+bool     g_rainSpawned = false;
+int      g_rowsAtRain = 0;               // BirthRowsOpened() when the rain spawned: the boot's own birth rows are not its
+bool     g_lagMarked = false;
+
+// Milliseconds on the high-resolution counter: the lag is one or two ticks in the design, under GetTickCount64's step.
+double QpcMs() {
+    if (g_qpcFreq.QuadPart == 0) ::QueryPerformanceFrequency(&g_qpcFreq);
+    LARGE_INTEGER t;
+    ::QueryPerformanceCounter(&t);
+    return static_cast<double>(t.QuadPart) * 1000.0 / static_cast<double>(g_qpcFreq.QuadPart);
+}
 
 void Verdict(RV::Outcome o, const char* fmt, ...) {
     g_done = true;
@@ -117,11 +142,20 @@ void OnHostRest(uint32_t eid, float x, float y, float z) {
     UE_LOGI("clump_drill: rest mark %d eid=%u at %.0f %.0f %.0f", g_restMarked, eid, x, y, z);
 }
 
-// A rest mark the client has had a second with: the mirror of its eid must stand near the host's place.
+// A rest mark the client has had a second with: the mirror of its eid must stand near the host's place. A mark comes only
+// of a birth row, whose PropSpawn the host sent, so an eid the client never made a record of never reached it.
 void JudgeRest(RestMark& m) {
     m.judged = true;
     const auto it = g_recs.find(m.eid);
-    void* const mirror = it == g_recs.end() ? nullptr : coop::remote_prop::ResolveLiveActorByEid(m.eid);
+    if (it == g_recs.end()) {
+        Verdict(RV::Outcome::Fail, "rest: the host's born clump eid=%u never reached the client", m.eid);
+        return;
+    }
+    if (it->second.landed) {
+        UE_LOGI("clump_drill: rest mark eid=%u landed here as a pile since the mark (information)", m.eid);
+        return;
+    }
+    void* const mirror = coop::remote_prop::ResolveLiveActorByEid(m.eid);
     ue_wrap::FVector at{};
     if (!mirror || !E::TryGetActorLocation(mirror, at)) {
         UE_LOGI("clump_drill: rest mark eid=%u has no live mirror here (information)", m.eid);
@@ -133,6 +167,34 @@ void JudgeRest(RestMark& m) {
     if (d > kRestMirrorCm)
         Verdict(RV::Outcome::Fail, "rest: the mirror of eid=%u stands %.0f cm from the host's place (over %.0f)", m.eid, d,
                 kRestMirrorCm);
+}
+
+// HOST, clump_birth's finish seam: a pileless clump was born. Its time is kept until the express notes it.
+void OnHostBirth(void* actor) {
+    if (!g_rainSpawned || g_lagMarked || !actor || g_births.size() >= kMaxRecs) return;
+    g_births.insert_or_assign(actor, BirthAt{ue_wrap::reflection::InternalIndexOf(actor), QpcMs()});
+}
+
+// HOST, trash_roll::NoteBorn: the clump was expressed, by the family in its birth tick or by the census at its pass. The lag
+// is what tells the two apart, and the host holds both ends of it, so no clock crosses a process.
+void OnHostExpress(void* clump, const char* /*why*/) {
+    const auto it = g_births.find(clump);
+    if (it == g_births.end()) return;
+    const bool same = it->second.idx == ue_wrap::reflection::InternalIndexOf(clump);
+    const double lag = QpcMs() - it->second.ms;
+    g_births.erase(it);
+    if (!same || g_lagMarked) return;
+    g_expressLagsMs.push_back(lag);
+    if (g_expressLagsMs.size() < kLagSample) return;
+    std::vector<double> v = g_expressLagsMs;
+    std::sort(v.begin(), v.end());
+    const double median = v[v.size() / 2], p90 = v[v.size() * 9 / 10];
+    char text[64];
+    std::snprintf(text, sizeof(text), "%.1f %.1f %zu", median, p90, v.size());
+    PS::Mark("clump_lag", std::string(text));
+    g_lagMarked = true;
+    g_births.clear();
+    UE_LOGI("clump_drill: birth-to-express median %.1f ms p90 %.1f ms over %zu", median, p90, v.size());
 }
 
 void SayLag() {
@@ -153,9 +215,28 @@ void ClientTick() {
     // mp.py reads --rejoin-marker from the rejoining CLIENT's log, so the client says the host's ready line itself.
     if (ArmOf() == Arm::MidJoin && !g_readySaid && PS::Peek("clump_ready", text)) {
         g_readySaid = true;
-        UE_LOGI("clump_drill: rain judged-ready (the host's ten birth rows are open)");
+        UE_LOGI("clump_drill: rain judged-ready (the host's ten rain birth rows are open)");
     }
-    for (int i = 0; i < kMaxRestMarks; ++i) {
+    // The host's birth-to-express lag is rain_roll's verdict: the design expresses a clump in its birth tick, the census's pass
+    // is up to 2 s behind it.
+    if (ArmOf() == Arm::RainRoll && !g_lagRead && PS::Peek("clump_lag", text)) {
+        float median = 0, p90 = 0;
+        int n = 0;
+        if (sscanf_s(text.c_str(), "%f %f %d", &median, &p90, &n) == 3) {
+            g_lagRead = true;
+            g_lagMedianMs = median;
+            UE_LOGI("clump_drill: host birth-to-express median %.1f ms p90 %.1f ms over %d", median, p90, n);
+            if (median > kLagFailMs) {
+                Verdict(RV::Outcome::Fail,
+                        "the rain's clumps reached the wire %.0f ms after birth (median over %d); the census route, not the "
+                        "birth frame", median, n);
+                return;
+            }
+            g_lagOk = true;
+        }
+    }
+    // Rest marks are rain_roll's: a rejoined client reads marks made before its join, for clumps it never saw.
+    for (int i = 0; ArmOf() == Arm::RainRoll && i < kMaxRestMarks; ++i) {
         if (!g_restRead[i]) {
             char name[24];
             std::snprintf(name, sizeof(name), "clump_rest_%d", i + 1);
@@ -174,18 +255,25 @@ void ClientTick() {
     if (PS::Peek("clump_done", text)) {
         SayLag();
         const int need = ArmOf() == Arm::MidJoin ? kMidJoinJudged : kRainRollJudged;
-        if (g_judged >= need)
-            Verdict(RV::Outcome::Pass, "%d clumps judged, none frozen; %d rest mark(s) judged", g_judged, g_restJudged);
-        else
+        if (g_judged < need)
             Verdict(RV::Outcome::Invalid, "the rain ended with %d clump(s) judged (need %d)", g_judged, need);
+        else if (ArmOf() == Arm::RainRoll && !g_lagOk)
+            Verdict(RV::Outcome::Invalid, "no latency measured");
+        else if (ArmOf() == Arm::RainRoll)
+            Verdict(RV::Outcome::Pass, "%d clumps judged, none frozen; %d rest mark(s) judged; birth to express median %.1f ms",
+                    g_judged, g_restJudged, g_lagMedianMs);
+        else
+            Verdict(RV::Outcome::Pass, "%d clumps judged, none frozen; %d rest mark(s) judged", g_judged, g_restJudged);
     }
 }
 
 void HostTick() {
-    if (ArmOf() == Arm::MidJoin && !g_readySaid && coop::trash_roll::dev::BirthRowsOpened() >= kReadyRows) {
+    // Ten of the RAIN's birth rows: the boot phase's pile-born clumps opened ten by themselves, 70 s before the rain, and the
+    // client (armed before the rain) reads only marks written after its Begin.
+    if (ArmOf() == Arm::MidJoin && !g_readySaid && g_rainSpawned &&
+        coop::trash_roll::dev::BirthRowsOpened() - g_rowsAtRain >= kReadyRows) {
         g_readySaid = true;
-        PS::Mark("clump_ready");
-        UE_LOGI("clump_drill: rain judged-ready (%d birth rows opened)", coop::trash_roll::dev::BirthRowsOpened());
+        PS::Mark("clump_ready");   // the client reads it and says the ready line the rig waits on
     }
 }
 
@@ -215,6 +303,14 @@ void OnDisconnect() {
     g_done = false;
     g_readySaid = false;
     for (bool& r : g_restRead) r = false;
+    g_lagRead = g_lagOk = false;
+    g_lagMedianMs = 0;
+    g_births.clear();
+    g_expressLagsMs.clear();
+    g_rainSpawned = g_lagMarked = false;
+    g_rowsAtRain = 0;
+    coop::clump_birth::dev::SetBirthObserver(nullptr);
+    coop::trash_roll::dev::SetBornObserver(nullptr);
 }
 
 void OnMaterialised(uint32_t eid, uint8_t chipType, bool isClump, bool convert, float x, float y, float z) {
@@ -235,7 +331,7 @@ void OnMaterialised(uint32_t eid, uint8_t chipType, bool isClump, bool convert, 
     r.chip = chipType;
     r.clump = true;
     r.inBracket = inBracket;
-    g_recs.emplace(eid, r);
+    g_recs.insert_or_assign(eid, r);
 }
 
 void OnRollPose(uint32_t eid) {
@@ -254,6 +350,7 @@ void OnConvert(uint32_t eid, uint8_t kind, float x, float y, float z) {
     const auto it = g_recs.find(eid);
     if (it == g_recs.end()) return;
     Rec& r = it->second;
+    r.landed = true;
     if (r.judged || !r.clump || r.chip != kFleshChip) return;
     // The arm's population: rain_roll the clumps that came with the rain, mid_join the ones a snapshot made.
     if (r.inBracket != (ArmOf() == Arm::MidJoin)) return;
@@ -278,6 +375,13 @@ void OnConvert(uint32_t eid, uint8_t kind, float x, float y, float z) {
 void OnRainSpawned() {
     if (!g_begun || !g_isHost) return;
     PS::Mark("clump_rain");
+    g_rainSpawned = true;
+    g_rowsAtRain = coop::trash_roll::dev::BirthRowsOpened();
+    // The lag is measured from the rain's spawn on and costs nothing before it or in any other arm.
+    if (ArmOf() == Arm::RainRoll) {
+        coop::clump_birth::dev::SetBirthObserver(&OnHostBirth);
+        coop::trash_roll::dev::SetBornObserver(&OnHostExpress);
+    }
 }
 
 void OnRainDone() {
