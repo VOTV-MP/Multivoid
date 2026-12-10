@@ -118,7 +118,7 @@ bool LocalHalf(bool host) {
         // mouse (cooked DefaultInput.ini lines 162-163: mouseY on MouseY, mouseX on MouseX). Read at the action row's key
         // offset they come out as "None" or nothing, so the table would not read at all.
         std::vector<ue_wrap::input_settings::KeyUse> rows;
-        if (!ue_wrap::input_settings::ReadMappings(rows)) { Fail(host, "the game's key table does not read"); return false; }
+        if (!ue_wrap::input_settings::ReadMappings(rows)) { Bad(host, "the game's key table does not read"); return false; }
         int axes = 0;
         for (const auto& u : rows) {
             if (!u.axis) continue;
