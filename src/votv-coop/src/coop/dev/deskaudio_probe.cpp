@@ -2,9 +2,10 @@
 // (row deskaudio_probe), for Ghezra/Multivoid issue 29. Once the desk exists and the desk_snd lane has tried
 // the cursor loop's falloff for it: for each of the desk's audio components the desk_snd lane replays, and its signal
 // sound, the component's bAllowSpatialization, bOverrideAttenuation and AttenuationSettings, and its sound's own
-// AttenuationSettings (`[DESKAUDIO]`), then the verdict `rig: VERDICT deskaudio PASS|FAIL|INVALID`: PASS when the cursor
-// loop (corrds_loop) holds the same attenuation settings as the ping loop, FAIL when it holds none or others, INVALID when
-// the ping loop has none to compare or the desk never came.
+// AttenuationSettings (`[DESKAUDIO]`), then the verdict `rig: VERDICT deskaudio PASS|FAIL|INVALID`: PASS when all seven
+// desk sound components hold one attenuation asset whose reach is near (full within its radius, silent within 50 m), FAIL
+// when one holds none, they differ, or the reach is the game's own 155 m, INVALID when the radius and falloff did not read
+// or the desk never came.
 
 #include "coop/dev/deskaudio_probe.h"
 
@@ -51,21 +52,58 @@ std::wstring NameOf(void* obj) { return obj ? R::ToString(R::NameOf(obj)) : std:
 uint64_t g_startAt = 0;
 bool g_done = false;
 
-// The cursor loop's attenuation settings against the ping loop's, said as the verdict.
+// An attenuation asset's sphere radius and falloff distance as the engine reflects them; false when they do not read.
+bool ReadFalloff(void* att, float& inner, float& falloff) {
+    void* const st = att ? R::PropertyInnerStruct(R::ClassOf(att), L"Attenuation") : nullptr;
+    const int32_t at = att ? R::FindPropertyOffset(R::ClassOf(att), L"Attenuation") : -1;
+    if (!st || at < 0) return false;
+    const uint8_t* const base = static_cast<const uint8_t*>(att) + at;
+    bool gotInner = false, gotFalloff = false;
+    for (void* s = st; s; s = R::SuperStructOf(s))
+        for (const R::StructFieldInfo& f : R::EnumerateStructFields(s)) {
+            if (f.name == L"AttenuationShapeExtents" && f.size >= 12) {
+                inner = *reinterpret_cast<const float*>(base + f.offset);
+                gotInner = true;
+            } else if (f.name == L"FalloffDistance" && f.size >= 4) {
+                falloff = *reinterpret_cast<const float*>(base + f.offset);
+                gotFalloff = true;
+            }
+        }
+    return gotInner && gotFalloff;
+}
+
+// The farthest a desk sound may still be heard from, the verdict's bound: the near-field falloff is silent past 2000 cm; the
+// game's own att_default reaches 15500.
+constexpr float kHeardWithinCm = 5000.f;
+
+// Every desk sound component's attenuation settings: one shared asset, whose reach is near.
 void Judge(void* desk) {
-    void* const ping = Obj(Obj(desk, L"audio_coord_pingLoop"), L"AttenuationSettings");
-    void* const cursor = Obj(Obj(desk, L"corrds_loop"), L"AttenuationSettings");
-    if (!ping)
-        RV::Say(kTag, RV::Outcome::Invalid, "the ping loop holds no attenuation settings to compare the cursor loop's with");
-    else if (!cursor)
-        RV::Say(kTag, RV::Outcome::Fail, "the cursor loop (corrds_loop) holds no attenuation settings: it is heard at full "
-                "volume across the map");
-    else if (cursor != ping)
-        RV::Say(kTag, RV::Outcome::Fail, "the cursor loop holds %ls, not the ping loop's %ls", NameOf(cursor).c_str(),
-                NameOf(ping).c_str());
+    void* shared = nullptr;
+    for (const wchar_t* field : {L"audio_coordKeyPress", L"audio_coordFail", L"audio_coordButtonSound",
+                                 L"audio_coord_pingSound", L"corrds_loop", L"audio_coord_pingLoop", L"deny"}) {
+        void* const att = Obj(Obj(desk, field), L"AttenuationSettings");
+        if (!att) {
+            RV::Say(kTag, RV::Outcome::Fail, "%ls holds no attenuation settings: it is heard at full volume across the map", field);
+            return;
+        }
+        if (shared && att != shared) {
+            RV::Say(kTag, RV::Outcome::Fail, "%ls holds %ls, not the %ls the others hold", field, NameOf(att).c_str(),
+                    NameOf(shared).c_str());
+            return;
+        }
+        shared = att;
+    }
+    float inner = 0.f, falloff = 0.f;
+    if (!ReadFalloff(shared, inner, falloff)) {
+        RV::Say(kTag, RV::Outcome::Invalid, "%ls's radius and falloff did not read", NameOf(shared).c_str());
+        return;
+    }
+    if (inner + falloff > kHeardWithinCm)
+        RV::Say(kTag, RV::Outcome::Fail, "the desk's sounds hold %ls, audible to %.0f cm: heard across the base",
+                NameOf(shared).c_str(), inner + falloff);
     else
-        RV::Say(kTag, RV::Outcome::Pass, "the cursor loop holds the ping loop's attenuation settings (%ls)",
-                NameOf(ping).c_str());
+        RV::Say(kTag, RV::Outcome::Pass, "all seven desk sounds hold %ls: full within %.0f cm, silent past %.0f cm",
+                NameOf(shared).c_str(), inner, inner + falloff);
 }
 
 }  // namespace

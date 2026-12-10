@@ -55,4 +55,23 @@ void OnSoundAt(int senderSlot, const coop::net::SoundAtPayload& p);
 
 void OnDisconnect();
 
+// While one lives, a 2D sound the game plays (GameplayStatics::PlaySound2D) is cancelled, counted and kept. A peer's replay
+// of another player's action runs the game's own function, whose 2D sound is heard by the presser alone in single player:
+// here it would play at full volume wherever the listener stands. PlaceAt plays the kept sounds at an actor instead, with
+// the world's falloff (att_default), so they are heard near it and nowhere else.
+class ScopedSuppress2D {
+public:
+    ScopedSuppress2D();
+    ~ScopedSuppress2D();
+    ScopedSuppress2D(const ScopedSuppress2D&) = delete;
+    ScopedSuppress2D& operator=(const ScopedSuppress2D&) = delete;
+    int Cancelled() const;
+    // Plays the sounds cancelled under this scope at `actor`; returns how many played.
+    int PlaceAt(void* actor);
+
+private:
+    int m_before;
+    int m_keptBase;
+};
+
 }  // namespace coop::sound_relay

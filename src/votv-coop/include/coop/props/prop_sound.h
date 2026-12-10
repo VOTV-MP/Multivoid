@@ -20,6 +20,16 @@
 
 namespace coop::prop_sound {
 
+// The falloff for a sound only the ones near its source should hear: full within 3 m, silent past 20 m, linear between.
+// att_default, the game's own world falloff, is full within 5 m and still audible at 155 m, which on one base is
+// everywhere. Built once, rooted for the process; the game's att_default when it could not be built (said). Game thread.
+void* NearFieldAttenuation();
+
+// A sound the game plays 2D for its own player, played at `actor`'s place through the near-field falloff, for a peer that
+// is not the one who caused it (coop/world/sound_relay's ScopedSuppress2D). False when the actor, the sound or the
+// actor's place did not resolve.
+bool PlaySoundAtActor(void* actor, void* sound, float volume, float pitch);
+
 // The FIXED E-action click (`use`, natively 2D grabber-only at 0.25)
 // spatialized at the grabbed prop -- the dominant "I grabbed something"
 // feedback every grab plays. Pairs with PlayGrabSound at the GRAB-IN edge.
