@@ -13,6 +13,7 @@
 #include <atomic>
 #include <cstdint>
 #include <cstring>
+#include <string>
 #include <utility>
 
 namespace ue_wrap::ufunction_hook {
@@ -47,6 +48,8 @@ struct Slot {
     int     paramCount = 0;
     int16_t paramOffsets[kMaxPreParams] = {};
     bool    streamMismatchLogged = false;
+    // A pre hook's function returns an object pointer: a refused call leaves null in its result storage.
+    bool    returnsObject = false;
 };
 
 // This facility is the STANDARD seam for every dispatch our ProcessEvent detour cannot see
@@ -189,7 +192,8 @@ void __fastcall PreThunk(void* context, void* stack, void* result) {
     const uint8_t* parms;
     if (entry) {
         // FFrame::Step once per parameter, the frame's own object as the context, as the original's
-        // P_GET steps make them; the end-of-parameters opcode must then be next.
+        // P_GET_* steps make them; the end-of-parameters opcode must then be next (the thunk's P_FINISH). The
+        // same stepping of a native's parameters out of the caller's stream: RE-UE4SS LuaMod.cpp:128-200.
         std::memset(frame, 0, sizeof(frame));
         void* const frameObject = ReadPtr(stack, P::off::FFrame_Object);
         for (int i = 0; i < s.paramCount; ++i) {
@@ -227,6 +231,8 @@ void __fastcall PreThunk(void* context, void* stack, void* result) {
     }
     if (verdict == Verdict::Cancel) {
         if (entry) ++code;   // P_FINISH: the original would have stepped over the end of parameters
+        // The original's RESULT_PARAM is never written: an object return reads as null, not as what the frame held.
+        if (s.returnsObject && result) *reinterpret_cast<void**>(result) = nullptr;
         return;
     }
     if (entry) code = entry;
@@ -272,11 +278,22 @@ NativeFuncPtr* FuncSlotOf(void* ufunction) {
 // The parameters a pre hook steps, into `into`; false with one line naming the first one it cannot.
 bool ReadPreSignature(void* ufunction, Slot& into) {
     int count = 0;
+    into.returnsObject = false;
     for (const auto& p : R::FunctionParams(ufunction)) {
         const char* why = nullptr;
         const int32_t written = p.size > 4 ? p.size : 4;   // a bool is written as four bytes
-        if (p.flags & P::cpf::ReturnParm) why = "a return value, which a refused call would leave unwritten";
-        else if ((p.flags & P::cpf::OutParm) && (p.flags & kConstRef) != kConstRef)
+        if (p.flags & P::cpf::ReturnParm) {
+            // The return value is no parameter on the caller's stream (the thunk's P_GET steps never read it, and LuaMod.cpp:
+            // 173-177 skips it among the parameters the same way). An object
+            // pointer is the one return a refusal can answer, with null; any other type has no value to give.
+            int32_t returnOffset = -1;
+            std::wstring returnType;
+            if (R::PropertyOffsetAndClass(ufunction, p.name.c_str(), returnOffset, returnType) && returnType == L"ObjectProperty") {
+                into.returnsObject = true;
+                continue;
+            }
+            why = "a return value that is not an object pointer, which a refused call would leave unwritten";
+        } else if ((p.flags & P::cpf::OutParm) && (p.flags & kConstRef) != kConstRef)
             why = "an out parameter, or a reference that is not const";
         else if (!(p.flags & P::cpf::NoDestructor))
             why = "a parameter the engine destroys (a raw frame cannot)";

@@ -134,7 +134,7 @@ void OnPost(void* context, void* /*source*/, void* result) {
             f.codeOffset);
 }
 
-// The pre hook is installed only to log its verdict: the facility refuses a function with a return value.
+// The pre hook is installed disarmed, only to log its install verdict (a function returning an object pointer is accepted).
 ue_wrap::script_gate::Verdict OnPre(void*, void*, const uint8_t*) { return ue_wrap::script_gate::Verdict::Run; }
 
 // The row resolved, its native bit read, the post hook installed and the pre hook tried once. False while the row is not there yet.
@@ -154,7 +154,7 @@ bool InstallHooks() {
         return true;
     }
     const bool pre = UH::InstallPreHook(fn, &OnPre);
-    UE_LOGI("add_component_probe: pre-hook on AddComponent: %s", pre ? "installed" : "refused (returns a value)");
+    UE_LOGI("add_component_probe: pre-hook on AddComponent: %s", pre ? "installed" : "refused");
     return true;
 }
 
