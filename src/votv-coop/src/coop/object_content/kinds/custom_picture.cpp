@@ -116,6 +116,8 @@ ApplyOutcome Land(const Id& id, const Decoded& d) {
     }
     switch (store::Take(id, texture)) {
     case store::Took::Held:
+        gate::OnLanded(id);   // every piece that names it shows it, a tick later through the gate
+        return ApplyOutcome::Applied;
     case store::Took::Present: return ApplyOutcome::Applied;
     case store::Took::Full:
     case store::Took::Failed:  return ApplyOutcome::Refused;
@@ -174,9 +176,11 @@ bool g_mayFetch = false;   // seeded as the policy's own gates are: fetch nothin
 void OnPolicyChange(coop::content_policy::Kind kind) {
     if (kind != coop::content_policy::Kind::Pictures) return;
     const bool fetch = coop::content_policy::MayFetch(kind);
-    if (fetch == g_mayFetch) return;
-    g_mayFetch = fetch;
-    want::Clear();
+    if (fetch != g_mayFetch) {
+        g_mayFetch = fetch;
+        want::Clear();
+    }
+    gate::RepaintAll();   // a change of what may show: every piece paints again, 16 a tick, through the gate (E11)
 }
 
 }  // namespace
@@ -198,6 +202,7 @@ void Install() {
 }
 
 void Tick(uint64_t nowMs) {
+    gate::Tick();
     if (detail::IsHost()) want::ServeTick(nowMs);
     else want::Pump();
     const auto now = coop::net::RefusalTally::Clock::now();
@@ -219,6 +224,7 @@ void OnWorldChange() {
     store::Clear();
     names::Clear();
     host::Clear();
+    gate::OnWorldChange();
 }
 
 void OnPictureWant(int slot, const coop::net::PictureWantPayload& p) {
@@ -337,6 +343,7 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     want::SelfTest(check);
     store::SelfTest(check);
     host::SelfTest(check);
+    gate::SelfTest(check);
     g_tally.Clear();   // the selftest's refusals are not the session's
     TestFormat(check);
 }

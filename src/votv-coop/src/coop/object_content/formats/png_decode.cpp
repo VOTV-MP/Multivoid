@@ -139,7 +139,6 @@ Refusal Decode(const uint8_t* png, size_t len, Image& out) {
         case TINFL_STATUS_DONE: break;
         case TINFL_STATUS_ADLER32_MISMATCH: return Refusal::Adler;
         case TINFL_STATUS_HAS_MORE_OUTPUT: return Refusal::Bomb;
-        case TINFL_STATUS_NEEDS_MORE_INPUT: return Refusal::Short;
         default: return Refusal::Zlib;
         }
         if (outLen != rawBytes) return Refusal::Short;

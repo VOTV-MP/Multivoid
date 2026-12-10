@@ -176,6 +176,33 @@ void SelfTest(const std::function<void(bool, const char*)>& check);
 
 }  // namespace want
 
+// ---- custom_picture_gate: the paint gate of a client's pieces ----
+namespace gate {
+
+// Each tick: the watches are installed and settled on the first runs, and at most 16 indexed pieces are repainted. Game thread.
+void Tick();
+
+// The picture of `id` landed: every piece that shows it is repainted (through the gate, a tick later).
+void OnLanded(const Id& id);
+// What a piece may show changed (the content policy): every indexed piece is repainted.
+void RepaintAll();
+
+// Whether an indexed piece names a row of this id: the store's probe for an id it may evict.
+bool References(const Id& id);
+
+// The index, by piece pointer: a piece's kind, list and the host's name it holds. Removed when the piece dies.
+void Note(void* piece, int kind, names::List list, const std::wstring& name);
+void Forget(void* piece);
+size_t Indexed();
+size_t RepaintsQueued();
+
+// A world change: the index, the frames, the queue and the classes' defaults go.
+void OnWorldChange();
+
+void SelfTest(const std::function<void(bool, const char*)>& check);
+
+}  // namespace gate
+
 // ---- custom_picture_host: what the host has encoded and announced ----
 namespace host {
 
@@ -217,6 +244,9 @@ Took Take(const Id& id, void* texture);
 
 bool Has(const Id& id);
 
+// The FName a held picture is listed under (`mv_<16 hex>`). False when the id is not held.
+bool NameOf(const Id& id, ue_wrap::reflection::FName& out);
+
 // How an id stands against what is held and refused: Held and Refused are that very id; Collides is another id, held or
 // refused, with the same first 8 bytes (the `mv_` name and the stream's key could not tell the two apart).
 enum class Standing : uint8_t { Free, Held, Refused, Collides };
@@ -232,8 +262,8 @@ bool Enlist(const Id& id, ue_wrap::main_gamemode_pictures::List list);
 void Refuse(const Id& id);
 bool Refused(const Id& id);
 
-// Whether a piece references the id (the paint gate's index): an id none does is evictable. With no probe set nothing is
-// referenced.
+// Whether a piece references the id (the paint gate's index): an id none does is evictable. With no probe set nothing can be
+// known unreferenced, so nothing is evicted (fail closed).
 using ReferencedFn = bool (*)(const Id& id);
 void SetReferencedProbe(ReferencedFn fn);
 

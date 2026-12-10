@@ -3,6 +3,7 @@
 #include "ue_wrap/actors/picture_pieces.h"
 
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
@@ -137,6 +138,60 @@ bool Paint(void* obj, Piece piece) {
     void* const fn = R::FindDispatchFunctionCached(R::ClassOf(obj), d->paint);
     ParamFrame f(fn);
     return fn && f.valid() && Call(obj, f);
+}
+
+namespace {
+
+// A live object held in a property of `obj`, or null.
+void* ObjectField(void* obj, const wchar_t* name) {
+    if (!obj) return nullptr;
+    const int32_t off = R::FindPropertyOffset(R::ClassOf(obj), name);
+    void* p = nullptr;
+    if (off < 0) return nullptr;
+    std::memcpy(&p, static_cast<const uint8_t*>(obj) + off, sizeof(p));
+    return p && R::IsLive(p) ? p : nullptr;
+}
+
+}  // namespace
+
+bool WriteTexture(void* obj, void* texture) {
+    Piece piece = Piece::Poster;
+    if (!PieceOf(obj, piece)) return false;
+    void* const mat = ObjectField(obj, L"dynmat");
+    void* const cls = R::FindClass(L"MaterialInstanceDynamic");
+    void* const fn = cls ? R::FindFunction(cls, L"SetTextureParameterValue") : nullptr;
+    if (!mat || !fn || !fname_utils::Resolved()) return false;
+    ParamFrame f(fn);
+    if (!f.valid() || f.ParamOffset(L"ParameterName") < 0 || f.ParamOffset(L"Value") < 0) return false;
+    f.Set<R::FName>(L"ParameterName", fname_utils::StringToFName(L"tex"));
+    f.Set<void*>(L"Value", texture);
+    return Call(mat, f);
+}
+
+bool DefaultTexture(void* obj, void*& texture) {
+    texture = nullptr;
+    Piece piece = Piece::Poster;
+    if (!PieceOf(obj, piece)) return false;
+    void* const parent = ObjectField(ObjectField(obj, L"dynmat"), L"Parent");
+    void* const library = R::FindClassDefaultObject(L"KismetMaterialLibrary");
+    void* const libraryClass = R::FindClass(L"KismetMaterialLibrary");
+    void* const create = libraryClass ? R::FindFunction(libraryClass, L"CreateDynamicMaterialInstance") : nullptr;
+    void* const midClass = R::FindClass(L"MaterialInstanceDynamic");
+    void* const read = midClass ? R::FindFunction(midClass, L"K2_GetTextureParameterValue") : nullptr;
+    if (!parent || !library || !create || !read || !fname_utils::Resolved()) return false;
+    ParamFrame make(create);
+    if (!make.valid() || make.ParamOffset(L"Parent") < 0 || make.ParamOffset(L"ReturnValue") < 0) return false;
+    if (make.ParamOffset(L"WorldContextObject") >= 0) make.Set<void*>(L"WorldContextObject", obj);
+    make.Set<void*>(L"Parent", parent);
+    if (!Call(library, make)) return false;
+    void* const fresh = make.Get<void*>(L"ReturnValue");
+    if (!fresh) return false;
+    ParamFrame get(read);
+    if (!get.valid() || get.ParamOffset(L"ParameterName") < 0 || get.ParamOffset(L"ReturnValue") < 0) return false;
+    get.Set<R::FName>(L"ParameterName", fname_utils::StringToFName(L"tex"));
+    if (!Call(fresh, get)) return false;
+    texture = get.Get<void*>(L"ReturnValue");
+    return true;
 }
 
 }  // namespace ue_wrap::picture_pieces

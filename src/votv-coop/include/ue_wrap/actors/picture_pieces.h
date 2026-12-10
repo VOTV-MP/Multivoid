@@ -52,4 +52,15 @@ bool TakesCustom(void* obj, Piece piece);
 // own, its base's runs). False when it does not resolve or did not run. Re-enters any watch on the row, as any paint does.
 bool Paint(void* obj, Piece piece);
 
+// The texture parameter "tex" of the piece's dynamic material (`dynmat`, which a piece's own paint makes on its first run):
+// set to `texture`, null included (a null texture parameter shows nothing of the picture). False when the piece has no
+// material yet or the engine call did not run.
+bool WriteTexture(void* obj, void* texture);
+
+// The piece's DEFAULT texture: the value of "tex" in the PARENT of its dynamic material, as a fresh dynamic material made from
+// that parent reads it (the piece's own material holds an override once it has painted). `texture` is null when the parent's
+// default is none. False when the piece has no material or parent, or a call did not run. The default is of the piece's
+// class, not of the instance. Game thread.
+bool DefaultTexture(void* obj, void*& texture);
+
 }  // namespace ue_wrap::picture_pieces

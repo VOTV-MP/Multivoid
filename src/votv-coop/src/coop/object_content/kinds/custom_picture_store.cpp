@@ -63,11 +63,12 @@ std::wstring NameText(const Id& id) {
 enum class Room : uint8_t { Roomy, Evicted, Full };
 
 // Pure. With kMaxHeld held, the oldest entry no piece references is moved into `evicted` and erased; with every one
-// referenced nothing changes.
+// referenced nothing changes. With no probe set nothing can be known unreferenced, so nothing is evicted (fail closed).
 Room MakeRoom(std::vector<Held>& held, ReferencedFn referenced, Held& evicted) {
     if (held.size() < kMaxHeld) return Room::Roomy;
+    if (!referenced) return Room::Full;
     for (auto it = held.begin(); it != held.end(); ++it) {
-        if (referenced && referenced(it->id)) continue;
+        if (referenced(it->id)) continue;
         evicted = std::move(*it);
         held.erase(it);
         return Room::Evicted;
@@ -159,6 +160,13 @@ Took Take(const Id& id, void* texture) {
 
 bool Has(const Id& id) { return Find(id) != nullptr; }
 
+bool NameOf(const Id& id, R::FName& out) {
+    const Held* const h = Find(id);
+    if (!h) return false;
+    out = h->name;
+    return true;
+}
+
 Standing StandingOf(const Id& id) { return Stand(g_held, g_stones, id); }
 
 bool Enlist(const Id& id, MGP::List list) {
@@ -232,7 +240,8 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
           "when every id is referenced the new one is refused and nothing is evicted");
 
     v = SelfFull();
-    check(MakeRoom(v, nullptr, out) == Room::Evicted && out.id == SelfId(0), "with no reference probe nothing is referenced");
+    check(MakeRoom(v, nullptr, out) == Room::Full && v.size() == kMaxHeld && v.front().id == SelfId(0),
+          "with no reference probe set nothing is evicted: the store fails closed");
 
     std::vector<Id> stones;
     for (size_t i = 0; i < kMaxTombstones; ++i) PushStone(stones, SelfId(i));
