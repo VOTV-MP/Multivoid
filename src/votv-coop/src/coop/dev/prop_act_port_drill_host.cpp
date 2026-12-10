@@ -77,6 +77,15 @@ void* Spawn(const wchar_t* cls, size_t i) {
     return E::FinishDeferredSpawn(a, to, ue_wrap::FRotator{}) ? a : nullptr;
 }
 
+// A step's element id to every peer (slot below zero) or to one, as the two data words no control word can be read out of.
+void SendEid(coop::net::Session& s, int slot, size_t step, uint32_t eid) {
+    for (const bool high : {false, true}) {
+        const uint32_t w = EidWord(static_cast<uint32_t>(step), eid, high);
+        if (slot < 0) SendWord(s, w);
+        else SendWordTo(s, slot, w);
+    }
+}
+
 void StateWord(size_t i, void* prop) {
     uint8_t f = 0;
     int32_t v = 0;
@@ -143,8 +152,8 @@ void Setup(coop::net::Session& s) {
         // The forged arm's one step names the witness's player as the host knows it, which the asker's ask then names.
         const coop::element::Player* const other = coop::players::Registry::Get().GetPlayerElement(kWitnessSlot);
         for (size_t i = 0; i < n; ++i)
-            SendWord(s, CurrentKind() == Kind::Forged ? (other ? static_cast<uint32_t>(other->GetId()) : 0u)
-                                                    : g_props[i].Get() ? EidOf(g_props[i].Get()) : 0u);
+            SendEid(s, -1, i, CurrentKind() == Kind::Forged ? (other ? static_cast<uint32_t>(other->GetId()) : 0u)
+                                                            : g_props[i].Get() ? EidOf(g_props[i].Get()) : 0u);
         SendWord(s, kInit);
         for (size_t i = 0; i < n; ++i) SendWord(s, Data(static_cast<uint32_t>(i), g_flags0[i], g_value0[i]));
     }
@@ -158,7 +167,7 @@ void JoinLife(coop::net::Session& s) {
     if (g_st != St::Run || g_judgeSent || !s.IsSlotWorldReady(kWitnessSlot)) return;
     size_t n = 0;
     Steps(n);
-    for (size_t i = 0; i < n; ++i) SendWordTo(s, kWitnessSlot, EidOf(g_props[i].Get()));
+    for (size_t i = 0; i < n; ++i) SendEid(s, kWitnessSlot, i, EidOf(g_props[i].Get()));
     SendWordTo(s, kWitnessSlot, kJudge);
     for (size_t i = 0; i < n; ++i) {
         uint8_t f = 0;

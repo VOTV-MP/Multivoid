@@ -43,6 +43,16 @@ struct Step {
     // HOST: what the step's prop is given before the press, past its class default (null: nothing). A seed that cannot land says
     // its verdict (SeedState does).
     void (*seed)(void* prop) = nullptr;
+    // WITNESS: the flag bits its copy must hold as the host's state, and whether its value too. A state a copy's own tick moves on
+    // (a candle's seconds) is judged by the bits that tick leaves alone.
+    uint8_t judgeFlags = 0xFF;
+    bool judgeValue = true;
+    // JOINER (the join arm): the step's own test of the joiner's copy, for a prop whose look no state carries. The arm says PASS
+    // once it holds, and FAIL when it does not once the joiner's snapshot is applied. Null: the copy's state is judged.
+    bool (*joinHas)(void* copy) = nullptr;
+    // ASKER: how many times its press is made in a row before the first answer; the count the copy holds must then move only by
+    // the host's state, one spend per ask the host granted.
+    uint8_t presses = 1;
 };
 
 // An arm: its name in the drill's row (its verdict is rig: VERDICT actport-<name>), its kind and its steps, in the order the asker
@@ -65,9 +75,11 @@ constexpr ArmDef MakeArm(const char* name, Kind kind, const Step (&steps)[N]) {
 inline constexpr size_t kMaxSteps = 6;
 const Step* Steps(size_t& n);
 
-// The words of the DevDrillMarker lane (tag kPropActPort). The host's first words are the steps' element ids, one a step (0 for a
-// step on no prop), then kInit and each step's state before its press (a step of no state reads 0, 0). A control word is below
-// kControlMax, its step in the low byte; a data word has the high bit: kData | step << 24 | flags << 16 | value & 0xFFFF.
+// The words of the DevDrillMarker lane (tag kPropActPort). The host's first words are the steps' element ids, each two data words
+// (EidWord: the low half, then the high half; 0 for a step on no prop), then kInit and each step's state before its press (a step
+// of no state reads 0, 0). A control word is below kControlMax, its step in the low byte; a data word has the high bit:
+// kData | step << 24 | flags << 16 | value & 0xFFFF. No element id is sent as a word of its own: its bits 8..11 would read as a
+// control word.
 inline constexpr uint32_t kGranted = 0x100;    // asker to host: the step's ask was answered granted (or its commit sent)
 inline constexpr uint32_t kRefused = 0x200;    // asker to host: the step's ask was answered refused
 inline constexpr uint32_t kNotAsked = 0x300;   // asker to host: the press sent no ask (its copy ran it alone)
@@ -94,6 +106,10 @@ inline constexpr uint64_t kArmLimitMs = 200000;    // HOST: an arm of a batch th
 
 constexpr uint32_t Data(uint32_t step, uint8_t flags, int32_t value) {
     return kData | ((step & 0x7Fu) << 24) | (static_cast<uint32_t>(flags) << 16) | (static_cast<uint32_t>(value) & 0xFFFFu);
+}
+// A step's element id as two data words, the flags byte naming the half (0 low, 1 high).
+constexpr uint32_t EidWord(uint32_t step, uint32_t eid, bool high) {
+    return Data(step, high ? 1 : 0, static_cast<int32_t>(high ? (eid >> 16) : (eid & 0xFFFFu)));
 }
 constexpr bool IsData(uint32_t w) { return (w & kData) != 0; }
 constexpr uint32_t StepOf(uint32_t w) { return IsData(w) ? (w >> 24) & 0x7Fu : w & 0xFFu; }

@@ -11,6 +11,8 @@
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
+#include "coop/props/join_membership_sweep.h"
+#include "coop/props/prop_act_families.h"
 #include "coop/props/prop_act_port_dev.h"
 #include "coop/props/prop_act_request.h"
 #include "coop/props/prop_act_state.h"
@@ -29,6 +31,7 @@ namespace E   = ue_wrap::engine;
 namespace KD  = coop::prop_act_kit::dev;
 namespace PAR = coop::prop_act_request;
 namespace PAS = coop::prop_act_state;
+namespace PF  = coop::prop_act_families;
 using coop::net::PropActReason;
 
 namespace {
@@ -55,6 +58,8 @@ struct Wrote {
 std::unordered_map<uint32_t, Wrote> g_wrote;   // the join arm: the last snapshot write onto each copy, by element id
 uint32_t g_expect[kMaxSteps] = {};
 size_t g_expected = 0;
+int32_t g_pressV0 = 0;   // a step of several presses: the copy's value before them
+uint32_t g_sent = 0;     // and the asks they sent
 
 void Go(int phase) {
     g_phase = phase;
@@ -140,9 +145,24 @@ void AskerStep(coop::net::Session& s) {
             SendWord(s, (held ? kHeld : kMoved) | static_cast<uint32_t>(g_step));
             return Go(9);
         }
-        if (!PressStep(st, copy, g_eids[g_step])) return Finish(RV::Outcome::Invalid, "step %zu (%s) could not be pressed", g_step, st.what);
-        Fact("step %zu (%s) pressed", g_step, st.what);
-        if (KD::Read().asked == g_seenBefore.asked) {
+        uint8_t f0 = 0;
+        if (st.presses > 1 && !ReadState(copy, f0, g_pressV0))
+            return Finish(RV::Outcome::Invalid, "step %zu (%s): the copy's count does not read", g_step, st.what);
+        for (uint8_t p = 0; p < st.presses; ++p)
+            if (!PressStep(st, copy, g_eids[g_step]))
+                return Finish(RV::Outcome::Invalid, "step %zu (%s) could not be pressed", g_step, st.what);
+        Fact("step %zu (%s) pressed %u time(s)", g_step, st.what, static_cast<unsigned>(st.presses));
+        if (st.presses > 1) {
+            // The presses ran in one go, so no state of the host's can have reached the copy: a count that moved is the game's own
+            // body run on the copy.
+            int32_t v = 0;
+            if (!ReadState(copy, f0, v)) return Finish(RV::Outcome::Invalid, "step %zu (%s): the copy's count does not read", g_step, st.what);
+            if (v != g_pressV0)
+                return Finish(RV::Outcome::Fail, "step %zu (%s): a press ran the game's body on the copy, its count moved %d -> %d with no host state",
+                              g_step, st.what, g_pressV0, v);
+        }
+        g_sent = KD::Read().asked - g_seenBefore.asked;
+        if (g_sent == 0) {
             SendWord(s, kNotAsked | static_cast<uint32_t>(g_step));
             return Go(9);
         }
@@ -155,10 +175,22 @@ void AskerStep(coop::net::Session& s) {
             granted = RefusedTotal() == g_refusedBefore;
         } else {
             const KD::Seen now = KD::Read();
-            done = now.replies > g_seenBefore.replies;
-            granted = now.granted > g_seenBefore.granted;
+            const uint32_t need = st.presses > 1 ? g_sent : 1;   // each ask sent has its own answer
+            done = now.replies - g_seenBefore.replies >= need;
+            granted = now.granted - g_seenBefore.granted >= need;
         }
         if (!done) return void(Late("a step's answer never came"));
+        if (st.presses > 1) {
+            // Every ask the host granted spent one: the copy holds the host's count after them and no other.
+            int32_t v = 0;
+            uint8_t f = 0;
+            const int32_t spent = static_cast<int32_t>(KD::Read().granted - g_seenBefore.granted);
+            if (!ReadState(copy, f, v)) return Finish(RV::Outcome::Invalid, "step %zu (%s): the copy's count does not read", g_step, st.what);
+            if (v < g_pressV0 - spent)
+                return Finish(RV::Outcome::Fail, "step %zu (%s): the copy holds %d after %d granted ask(s) of %u sent, below the host's %d",
+                              g_step, st.what, v, spent, g_sent, g_pressV0 - spent);
+            if (v > g_pressV0 - spent) return void(Late("the host's count never reached the copy"));   // its state is behind the answer
+        }
         SendWord(s, (granted ? kGranted : kRefused) | static_cast<uint32_t>(g_step));
         Fact("step %zu (%s) answered %s", g_step, st.what, granted ? "granted" : "refused");
         ++g_step;
@@ -178,23 +210,61 @@ void WitnessData(uint32_t w) {
     if (!copy || !ReadState(copy, f, v)) return Finish(RV::Outcome::Invalid, "the witness's copy of step %u does not read", i);
     Fact("step %u: the host's state flags %u value %d; this copy flags %u value %d", i, static_cast<unsigned>(FlagsOf(w)), ValueOf(w),
          static_cast<unsigned>(f), v & 0xFFFF);
-    if (f != FlagsOf(w) || (v & 0xFFFF) != ValueOf(w))
+    size_t n = 0;
+    const Step* const steps = Steps(n);
+    if (((f ^ FlagsOf(w)) & (i < n ? steps[i].judgeFlags : 0xFF)) != 0 || ((i >= n || steps[i].judgeValue) && (v & 0xFFFF) != ValueOf(w)))
         return Finish(RV::Outcome::Fail, "the witness's copy of step %u (flags %u, value %d) did not take the host's state (flags %u, value %d)",
                       i, static_cast<unsigned>(f), v & 0xFFFF, static_cast<unsigned>(FlagsOf(w)), ValueOf(w));
 }
 
+// The state lane holds nothing for the copy's class: a state that came for it before it was bound has landed at the bind (and is a
+// write seen), and none is on its way.
+bool StateLaneEmptyFor(void* copy) {
+    const PF::Family* const fam = PF::StateFamilyOf(copy);
+    return fam && PAS::HeldOf(fam->stateKind) == 0;
+}
+
+// Each step is judged when its own event is in: a snapshot write seen on its copy (a state), the copy showing what the step looks
+// for, or, with the copy bound and nothing held for it, the snapshot's absence. A step not yet decided waits; the bound says
+// INVALID.
 void JoinerJudge() {
-    if (g_expected < StepCount()) return void(Late("the joiner never had the host's words"));
-    for (size_t i = 0; i < g_expected; ++i) {
+    size_t n = 0;
+    const Step* const steps = Steps(n);
+    if (g_expected < n) return void(Late("the joiner never had the host's words"));
+    bool waiting = false;
+    for (size_t i = 0; i < n; ++i) {
+        void* const copy = Copy(i);
+        if (steps[i].joinHas) {
+            if (copy && steps[i].joinHas(copy)) continue;
+            // The sweep that follows the snapshot's end has run: every spawn the snapshot carried is applied.
+            if (copy && coop::join_membership_sweep::HasLoadTailQuiesced())
+                return Finish(RV::Outcome::Fail, "the joiner's copy of step %zu (%s) shows nothing of the host's once its snapshot is applied", i,
+                              steps[i].what);
+            waiting = true;
+            continue;
+        }
         const auto it = g_wrote.find(g_eids[i]);
-        if (it == g_wrote.end() || !it->second.seen)
-            return Finish(RV::Outcome::Fail, "the joiner's copy of step %zu took no snapshot of the host's state", i);
-        if (it->second.flags != FlagsOf(g_expect[i]) || (it->second.value & 0xFFFF) != ValueOf(g_expect[i]))
+        if (it == g_wrote.end() || !it->second.seen) {
+            if (copy && StateLaneEmptyFor(copy))
+                return Finish(RV::Outcome::Fail, "the joiner's copy of step %zu took no snapshot of the host's state", i);
+            waiting = true;
+            continue;
+        }
+        const bool flagsDiffer = ((it->second.flags ^ FlagsOf(g_expect[i])) & steps[i].judgeFlags) != 0;
+        if (flagsDiffer || (steps[i].judgeValue && (it->second.value & 0xFFFF) != ValueOf(g_expect[i])))
             return Finish(RV::Outcome::Fail, "the joiner's step %zu snapshot (flags %u, value %d) is not the host's (flags %u, value %d)", i,
                           static_cast<unsigned>(it->second.flags), it->second.value & 0xFFFF, static_cast<unsigned>(FlagsOf(g_expect[i])),
                           ValueOf(g_expect[i]));
     }
+    if (waiting) return void(Late("a joiner's copy was never bound, or its snapshot never settled"));
     Finish(RV::Outcome::Pass, "the joiner's copies took the host's exact state of every step in the snapshot");
+}
+
+// The host names each step's prop by two data words, the low half of its element id and then the high (EidWord).
+void TakeEidWord(uint32_t w) {
+    if (!IsData(w)) return;
+    if (FlagsOf(w) == 0) g_eids[g_eidCount] = static_cast<uint32_t>(ValueOf(w));
+    else if (FlagsOf(w) == 1) g_eids[g_eidCount++] |= static_cast<uint32_t>(ValueOf(w)) << 16;
 }
 
 void OnWord(coop::net::Session& s, Who who, uint32_t w) {
@@ -202,7 +272,7 @@ void OnWord(coop::net::Session& s, Who who, uint32_t w) {
     if (CurrentKind() == Kind::Join) {
         if (!g_judge) {
             if (w == kJudge) g_judge = true;
-            else if (g_eidCount < n) g_eids[g_eidCount++] = w;
+            else if (g_eidCount < n) TakeEidWord(w);
         } else if (IsData(w) && g_expected < n) {
             g_expect[g_expected++] = w;
             g_at = Now();   // the joiner's wait counts from the host's words
@@ -210,7 +280,7 @@ void OnWord(coop::net::Session& s, Who who, uint32_t w) {
         return;
     }
     if (g_eidCount < n) {
-        g_eids[g_eidCount++] = w;
+        TakeEidWord(w);
         return;
     }
     if (w == kInit) {

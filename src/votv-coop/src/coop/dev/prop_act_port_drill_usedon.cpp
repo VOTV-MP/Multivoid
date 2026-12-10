@@ -1,6 +1,6 @@
 // coop/dev/prop_act_port_drill_usedon.cpp -- the UsedOn and TorchTake families' arms of the ported families' drill
 // (coop/dev/prop_act_port_drill): a held item used on a prop, each step judged at the asker's commit, and a torch holder's take
-// and put. See coop/props/prop_act_usedon and coop/props/prop_act_torch.
+// and put, and the join arm's torch holder. See coop/props/prop_act_usedon and coop/props/prop_act_torch.
 
 #include "prop_act_port_drill_detail.h"
 
@@ -69,13 +69,14 @@ bool FlourOn(void* copy, uint32_t) {
 }
 bool TankOn(void* copy, uint32_t) { return HandLmbAt(copy, true); }
 
-// The holder's take (action 7), as its action menu runs it; the hold's place and the nearest torch to it said first.
-bool TakeTorch(void* copy, uint32_t) {
-    void* const me = coop::players::Registry::Get().Local();
-    const int32_t ho = copy ? R::FindPropertyOffset(R::ClassOf(copy), L"hold") : -1;
-    void* const hold = ho >= 0 ? *reinterpret_cast<void**>(static_cast<char*>(copy) + ho) : nullptr;
-    ue_wrap::FVector at{};
-    if (!me || !hold || !E::TryGetComponentLocation(hold, at)) return false;
+constexpr float kNoHold = -2.f;      // NearestTorchCm: the holder has no hold to measure from
+constexpr float kMountedCm = 40.f;   // a torch this near a holder's hold is the one it mounts (prop_act_torch)
+
+// The nearest prop_torch_C to `holder`'s hold in cm, -1 with none, kNoHold without a hold; `at` is where the hold stands.
+float NearestTorchCm(void* holder, ue_wrap::FVector& at) {
+    const int32_t ho = holder ? R::FindPropertyOffset(R::ClassOf(holder), L"hold") : -1;
+    void* const hold = ho >= 0 ? *reinterpret_cast<void**>(static_cast<char*>(holder) + ho) : nullptr;
+    if (!hold || !E::TryGetComponentLocation(hold, at)) return kNoHold;
     float best = -1.f;
     for (void* t : R::FindObjectsByClass(L"prop_torch_C")) {
         ue_wrap::FVector q{};
@@ -83,6 +84,15 @@ bool TakeTorch(void* copy, uint32_t) {
         const float d = std::sqrt((q.X - at.X) * (q.X - at.X) + (q.Y - at.Y) * (q.Y - at.Y) + (q.Z - at.Z) * (q.Z - at.Z));
         if (best < 0.f || d < best) best = d;
     }
+    return best;
+}
+
+// The holder's take (action 7), as its action menu runs it; the hold's place and the nearest torch to it said first.
+bool TakeTorch(void* copy, uint32_t) {
+    void* const me = coop::players::Registry::Get().Local();
+    ue_wrap::FVector at{};
+    const float best = NearestTorchCm(copy, at);
+    if (!me || best == kNoHold) return false;
     Fact("the holder's hold stands at (%.0f, %.0f, %.0f); the nearest torch is %.0f cm from it", at.X, at.Y, at.Z, best);
     return ue_wrap::prop_use::CallActionOptionIndex(copy, me, nullptr, at, 7, nullptr);
 }
@@ -129,6 +139,36 @@ void HolderRemounted(void* p) {
         return Finish(coop::rig_verdict::Outcome::Invalid, "the host's putTorch did not run on the holder");
 }
 
+// A holder's own `torch`, live, or null.
+void* OwnTorch(void* holder) {
+    const int32_t off = R::FindPropertyOffset(R::ClassOf(holder), L"torch");
+    void* const torch = off >= 0 ? *reinterpret_cast<void**>(static_cast<char*>(holder) + off) : nullptr;
+    return torch && R::IsLive(torch) && R::NameEquals(R::NameOf(R::ClassOf(torch)), L"prop_torch_C") ? torch : nullptr;
+}
+// A copy of a holder shows a torch: its own `torch`, or a prop_torch_C standing at its hold.
+bool HolderShowsTorch(void* copy) {
+    if (OwnTorch(copy)) return true;
+    ue_wrap::FVector at{};
+    const float d = NearestTorchCm(copy, at);
+    return d >= 0.f && d <= kMountedCm;
+}
+// HOST: the holder's own begin play mounted a torch at its hold (no player's put did). The mounted torch is an actor of its own
+// that does not follow a holder that falls, so the holder is pinned with its hold back at the torch: what a joiner's copy is
+// judged against is a holder that shows the torch.
+void HolderHasTorch(void* p) {
+    void* const torch = OwnTorch(p);
+    ue_wrap::FVector holderAt{}, holdAt{}, torchAt{};
+    const int32_t ho = R::FindPropertyOffset(R::ClassOf(p), L"hold");
+    void* const hold = ho >= 0 ? *reinterpret_cast<void**>(static_cast<char*>(p) + ho) : nullptr;
+    if (!torch || !hold || !E::TryGetActorLocation(p, holderAt) || !E::TryGetComponentLocation(hold, holdAt) ||
+        !E::TryGetActorLocation(torch, torchAt))
+        return Finish(coop::rig_verdict::Outcome::Invalid, "the host's torch holder holds no torch to carry to a joiner");
+    E::SetActorSimulatePhysics(p, false);
+    E::SetActorLocation(p, ue_wrap::FVector{holderAt.X + torchAt.X - holdAt.X, holderAt.Y + torchAt.Y - holdAt.Y,
+                                            holderAt.Z + torchAt.Z - holdAt.Z});
+    if (!HolderShowsTorch(p)) Finish(coop::rig_verdict::Outcome::Invalid, "the host's own torch holder shows no torch at its hold");
+}
+
 const Step kHeld[] = {
     {"dough on a baking tray", L"prop_bakingtray_C", kUsedOn, true, Press::Custom, 0, nullptr, L"cookiedough",
      L"prop_cookingFood_cookiedough_C", false, &UseOnHeld},
@@ -155,7 +195,15 @@ const Step kTorch[] = {
      &TakeTorch, &HolderRemounted},
 };
 
+// The join arm's part: a holder that mounts a torch on the host, whose copy on a joiner has its own `spawnTorch` cleared, so the
+// torch it shows is the host's, carried by the snapshot alone. Decided once the snapshot is applied (JoinerJudge).
+const Step kJoinTorch[] = {
+    {"a torch holder's own torch", L"prop_torchHolder_C", kTorchTake, false, Press::Action, 0, nullptr, nullptr, nullptr, false, nullptr,
+     &HolderHasTorch, 0xFF, true, &HolderShowsTorch},
+};
+
 const ArmRegistrar kArms[] = {
+    ArmRegistrar(MakeArm("join", Kind::Join, kJoinTorch)),
     ArmRegistrar(MakeArm("usedon", Kind::Verbs, kHeld)),
     ArmRegistrar(MakeArm("usedon_aim", Kind::Verbs, kAimed)),
     ArmRegistrar(MakeArm("torch", Kind::Verbs, kTorch)),
