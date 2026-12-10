@@ -411,8 +411,9 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
         result = 0;
         return true;
     }
-    // User-bound event hotkeys run when no overlay surface captures input and the game does not
-    // own text input.
+    // A press of a user-bound event key is taken when no overlay surface captures input and the game
+    // does not own text input. Only the press is recorded here; the event fires from a task posted
+    // to the game thread (ui/cheat_panes.h).
     if ((msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN) && imguiUp && !CaptureActive() &&
         !PauseMenuOpen() && (lParam & (1 << 30)) == 0 &&
         coop::input::input_owner::MayTakeKey(static_cast<unsigned>(wParam)) &&

@@ -233,7 +233,10 @@ CFG_STRING(game_build_ack, "game_build_ack", "ui", "", nullptr, false,
     "The game build the version popup was last answered for, written by its 'Continue anyway': the popup "
     "is asked once per game build, not per launch. Empty: never answered.")
 CFG_STRING(ui_event_binds, "ui.event_binds", "ui", "", nullptr, false,
-    "Keybinds for triggering events from the Events cheat pane (name=mods:vk,...).")
+    "The keys bound to events in the Events cheat pane, written by its Bind buttons: name=vk or name=mods:vk items "
+    "separated by commas (mods 1 Ctrl, 2 Shift, 4 Alt; vk a Windows key code). Read with bounds: a value past 8192 "
+    "characters, an item past 96, an unknown event, F1, a bare modifier, or a key two events claim is ignored, and a key "
+    "the game binds itself is removed when the game's own key table is read. Empty: no event is bound.")
 // The composed font family, per-role enum rows. The default family per role: the menus, chat
 // and the toast use fixedsys, the net overlay and the nameplates use roboto; the family index
 // order is the font family token list.

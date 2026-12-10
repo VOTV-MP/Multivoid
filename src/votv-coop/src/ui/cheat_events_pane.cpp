@@ -5,6 +5,12 @@
 // and every client replays it), asked of the host by a client. A player is offered only the events that do not move
 // players or advance the story. On the host, an event that arms a level volume also gets a NOW! button that completes
 // it, and a dangerous event asks for Ctrl+click.
+//
+// Each event can also be bound to a key (saved in multivoid.ini as ui.event_binds). The window procedure only records a
+// press: it captures a key for a Bind click and recognises a press of a bound key, and everything that touches the
+// game -- judging a new bind against the game's own keys, and firing the event -- runs on the game thread, posted
+// through ue_wrap/core/game_thread Post. A key the game binds itself is refused (coop/input/game_key_use), so a bound
+// key never takes the player's own control away.
 
 #include "ui/cheat_panes.h"
 
@@ -15,7 +21,10 @@
 #include "coop/dev/dev_gate.h"
 #include "coop/dev/event_force.h"
 #include "coop/dev/event_trigger.h"
+#include "coop/input/game_key_use.h"
 #include "l10n/l10n.h"
+#include "ue_wrap/core/game_thread.h"
+#include "ue_wrap/core/log.h"
 #include "ui/scale.h"
 
 #include "imgui.h"
@@ -26,11 +35,11 @@
 #include <cctype>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <mutex>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 namespace ui::cheat_panes {
 namespace {
@@ -39,12 +48,17 @@ using ui::scale::S;
 namespace ET = coop::dev::event_trigger;
 namespace EF = coop::dev::event_force;
 namespace CH = coop::cheats;
+namespace GK = coop::input::game_key_use;
+namespace GT = ue_wrap::game_thread;
 
-enum ModBits : uint8_t {
-    kModCtrl  = 1u << 0,
-    kModShift = 1u << 1,
-    kModAlt   = 1u << 2,
-};
+constexpr uint8_t kModCtrl = GK::kCtrl;
+constexpr uint8_t kModShift = GK::kShift;
+constexpr uint8_t kModAlt = GK::kAlt;
+
+// ui.event_binds is read from a file a person can edit: its whole length and each item's are bounded, and nothing past
+// them is looked at.
+constexpr size_t kBindsMaxChars = 8192;
+constexpr size_t kBindItemMaxChars = 96;
 
 struct KeyBind {
     uint16_t vk = 0;
@@ -52,12 +66,42 @@ struct KeyBind {
     bool operator==(const KeyBind& o) const { return vk == o.vk && mods == o.mods; }
 };
 
+// Why the last key was not bound, kept as data for the pane to word (the pane's language is the render thread's).
+struct Refusal {
+    GK::Kind kind = GK::Kind::Free;   // Free: nothing refused
+    bool wasSaved = false;            // a saved bind removed at load, not a key just pressed
+    std::string eventName;
+    std::string keyText;
+    std::string baseKeyText;
+    GK::Verdict why;
+};
+
 std::mutex g_bindMutex;
 std::unordered_map<std::string, KeyBind> g_binds;  // guarded by g_bindMutex
 std::string g_captureEvent;                        // guarded by g_bindMutex
+Refusal g_refusal;                                 // guarded by g_bindMutex
 std::atomic<bool> g_capturing{false};
 std::atomic<bool> g_hasBinds{false};
+// The saved binds were judged against the game's keys and none is taken until they were: a bind the game's table
+// refuses must not fire in the meantime.
+std::atomic<bool> g_validated{false};
 std::once_flag g_bindsLoadedOnce;
+
+std::atomic<uint32_t> g_nAccepted{0};
+std::atomic<uint32_t> g_nRefused{0};
+std::atomic<uint32_t> g_nFired{0};
+std::atomic<uint32_t> g_nFiredOffGameThread{0};
+std::atomic<uint32_t> g_nSaveRefused{0};
+
+// Developer red arms (dev rows, BOTH peers), read once: the cheat drill must FAIL under each.
+bool ConflictCheckOff() {
+    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::event_bind_conflict_check_off);
+    return off;
+}
+bool FireInPlace() {
+    static const bool inPlace = coop::config::ResolveFlag(coop::config_registry::rows::event_bind_direct_fire);
+    return inPlace;
+}
 
 const ET::EventInfo* FindEventByName(const std::string& name) {
     for (const auto& ev : ET::Events()) {
@@ -156,6 +200,8 @@ std::string SerializeBindsLocked() {
     std::string out;
     for (const auto& [name, b] : g_binds) {
         if (b.vk == 0) continue;
+        // The item grammar's own separators cannot be inside a name; the table's names never hold them.
+        if (name.find_first_of(",=") != std::string::npos) continue;
         if (!out.empty()) out.push_back(',');
         char buf[32];
         if (b.mods != 0)
@@ -170,83 +216,210 @@ std::string SerializeBindsLocked() {
 }
 
 void SaveSerializedBinds(const std::string& s) {
-    coop::config::SetValue(coop::config_registry::rows::ui_event_binds, s.c_str());
+    if (s.size() > kBindsMaxChars) {
+        ++g_nSaveRefused;
+        UE_LOGW("event_binds: %zu characters of binds is past the %zu a ui.event_binds value may hold; not saved",
+                s.size(), kBindsMaxChars);
+        return;
+    }
+    const coop::config::SetResult r = coop::config::SetValue(coop::config_registry::rows::ui_event_binds, s.c_str());
+    if (r == coop::config::SetResult::Refused) {
+        ++g_nSaveRefused;
+        UE_LOGW("event_binds: the config refused the ui.event_binds value; the binds hold for this run only");
+    } else if (r == coop::config::SetResult::HeldNotSaved) {
+        UE_LOGW("event_binds: multivoid.ini could not be written; the binds hold for this run only");
+    }
+}
+
+// All of `s` as a decimal number of at most `maxDigits` digits.
+bool ParseDigits(const std::string& s, size_t maxDigits, unsigned& out) {
+    if (s.empty() || s.size() > maxDigits) return false;
+    unsigned v = 0;
+    for (const char c : s) {
+        if (c < '0' || c > '9') return false;
+        v = v * 10u + static_cast<unsigned>(c - '0');
+    }
+    out = v;
+    return true;
+}
+
+// One saved item, "name=vk" or "name=mods:vk" (mods 1..7, vk 1..254). False for anything this build cannot hold: a name
+// that is not an event, a number out of range, F1 (the menu's own key) or a bare modifier.
+bool ParseBindItem(const std::string& item, std::string& name, KeyBind& b) {
+    const size_t eq = item.find('=');
+    if (eq == std::string::npos || eq == 0) return false;
+    name = item.substr(0, eq);
+    if (!FindEventByName(name)) return false;
+    const std::string val = item.substr(eq + 1);
+    const size_t colon = val.find(':');
+    unsigned mods = 0;
+    unsigned vk = 0;
+    if (colon != std::string::npos) {
+        if (!ParseDigits(val.substr(0, colon), 1, mods) || mods == 0 || mods > 7) return false;
+        if (!ParseDigits(val.substr(colon + 1), 3, vk)) return false;
+    } else if (!ParseDigits(val, 3, vk)) {
+        return false;
+    }
+    if (vk == 0 || vk > 0xFEu || vk == VK_F1 || IsBareModifierVk(static_cast<uint16_t>(vk))) return false;
+    b.vk = static_cast<uint16_t>(vk);
+    b.mods = static_cast<uint8_t>(mods);
+    return true;
+}
+
+// The saved binds of a ui.event_binds value. A value past kBindsMaxChars is refused whole; an item past
+// kBindItemMaxChars, a bad item, a repeated event or a key two events claim is skipped and counted in `refused`.
+std::unordered_map<std::string, KeyBind> ParseBinds(const std::string& raw, unsigned& refused) {
+    std::unordered_map<std::string, KeyBind> out;
+    if (raw.size() > kBindsMaxChars) {
+        ++refused;
+        return out;
+    }
+    size_t pos = 0;
+    while (pos < raw.size()) {
+        size_t comma = raw.find(',', pos);
+        if (comma == std::string::npos) comma = raw.size();
+        const std::string item = raw.substr(pos, comma - pos);
+        pos = comma + 1;
+        if (item.empty()) continue;
+        std::string name;
+        KeyBind b{};
+        bool taken = false;
+        if (item.size() <= kBindItemMaxChars && ParseBindItem(item, name, b)) {
+            taken = out.find(name) != out.end();
+            for (const auto& kv : out)
+                if (kv.second == b) taken = true;
+        }
+        if (item.size() > kBindItemMaxChars || name.empty() || b.vk == 0 || taken) {
+            ++refused;
+            continue;
+        }
+        out[name] = b;
+    }
+    return out;
+}
+
+// What the game's own keys say of `b` for `eventName`. The dev row skips the question (the cheat drill's red arm).
+Refusal Judge(const std::string& eventName, const KeyBind& b, bool wasSaved) {
+    Refusal r;
+    r.eventName = eventName;
+    r.wasSaved = wasSaved;
+    if (ConflictCheckOff()) return r;
+    const GK::Verdict v = GK::Check(b.vk, b.mods);
+    if (v.kind == GK::Kind::Free) return r;
+    r.kind = v.kind;
+    r.why = v;
+    r.keyText = FormatBind(b);
+    r.baseKeyText = VkShortName(b.vk);
+    return r;
+}
+
+void LogRefusal(const Refusal& r) {
+    const char* const what = r.wasSaved ? "removed the saved bind of" : "did not bind";
+    if (r.kind == GK::Kind::Unreadable) {
+        UE_LOGW("event_binds: %s %s: the game's own key table could not be read", what, r.eventName.c_str());
+        return;
+    }
+    std::string detail = r.why.actions;
+    if (!r.why.modifier.empty()) detail += " (and holding " + r.why.modifier + " is the game's [" + r.why.modActions + "])";
+    UE_LOGI("event_binds: %s %s on %s: the game binds [%s]", what, r.eventName.c_str(), r.keyText.c_str(), detail.c_str());
+}
+
+// The binds read from the ini, judged once on the game thread against the game's keys: one the game binds is removed
+// (and said), and until this has run none fires. A table that cannot be read leaves them all off for the run, unchanged
+// in the file.
+void ValidateLoadedBinds() {
+    std::unordered_map<std::string, KeyBind> snap;
+    {
+        std::lock_guard<std::mutex> lk(g_bindMutex);
+        snap = g_binds;
+    }
+    std::vector<std::string> drop;
+    Refusal first;
+    for (const auto& [name, b] : snap) {
+        const Refusal r = Judge(name, b, true);
+        if (r.kind == GK::Kind::Free) continue;
+        LogRefusal(r);
+        if (r.kind == GK::Kind::Unreadable) {
+            std::lock_guard<std::mutex> lk(g_bindMutex);
+            g_refusal = r;
+            return;
+        }
+        drop.push_back(name);
+        if (first.kind == GK::Kind::Free) first = r;
+    }
+    std::string serialized;
+    {
+        std::lock_guard<std::mutex> lk(g_bindMutex);
+        for (const std::string& n : drop) g_binds.erase(n);
+        g_hasBinds.store(!g_binds.empty(), std::memory_order_release);
+        if (!drop.empty()) {
+            g_refusal = first;
+            serialized = SerializeBindsLocked();
+        }
+    }
+    if (!drop.empty()) SaveSerializedBinds(serialized);
+    g_validated.store(true, std::memory_order_release);
 }
 
 void EnsureBindsLoaded() {
     std::call_once(g_bindsLoadedOnce, [] {
-        const std::string raw = coop::config::ResolveString(coop::config_registry::rows::ui_event_binds);
-        if (raw.empty()) return;
-
-        std::unordered_map<std::string, KeyBind> parsed;
-        size_t pos = 0;
-        while (pos < raw.size()) {
-            size_t comma = raw.find(',', pos);
-            if (comma == std::string::npos) comma = raw.size();
-            const std::string item = raw.substr(pos, comma - pos);
-            pos = comma + 1;
-
-            const size_t eq = item.find('=');
-            if (eq == std::string::npos || eq == 0) continue;
-            const std::string name = item.substr(0, eq);
-            const std::string val  = item.substr(eq + 1);
-            if (!FindEventByName(name) || val.empty()) continue;
-
-            KeyBind b{};
-            const size_t colon = val.find(':');
-            char* endp = nullptr;
-            if (colon != std::string::npos) {
-                if (colon == 0 || colon + 1 >= val.size()) continue;
-                const unsigned long m = std::strtoul(val.substr(0, colon).c_str(), &endp, 10);
-                if (!endp || *endp != '\0') continue;
-                const unsigned long v = std::strtoul(val.substr(colon + 1).c_str(), &endp, 10);
-                if (!endp || *endp != '\0' || v == 0 || v > 0xFFFFu) continue;
-                b.mods = static_cast<uint8_t>(m & (kModCtrl | kModShift | kModAlt));
-                b.vk   = static_cast<uint16_t>(v);
-            } else {
-                const unsigned long v = std::strtoul(val.c_str(), &endp, 10);
-                if (!endp || *endp != '\0' || v == 0 || v > 0xFFFFu) continue;
-                b.vk = static_cast<uint16_t>(v);
-            }
-            if (b.vk == VK_F1 || IsBareModifierVk(b.vk)) continue;
-            parsed[name] = b;
+        unsigned refused = 0;
+        auto parsed = ParseBinds(coop::config::ResolveString(coop::config_registry::rows::ui_event_binds), refused);
+        if (refused > 0)
+            UE_LOGW("event_binds: ui.event_binds held %u item(s) that are not a bind this build can take; they are ignored",
+                    refused);
+        const bool any = !parsed.empty();
+        {
+            std::lock_guard<std::mutex> lk(g_bindMutex);
+            g_binds = std::move(parsed);
+            g_hasBinds.store(any, std::memory_order_release);
         }
-
-        std::lock_guard<std::mutex> lk(g_bindMutex);
-        g_binds = std::move(parsed);
-        g_hasBinds.store(!g_binds.empty(), std::memory_order_release);
+        // Nothing saved is nothing to judge; saved binds wait for the game thread's read of the game's keys.
+        if (any) GT::Post([] { ValidateLoadedBinds(); });
+        else g_validated.store(true, std::memory_order_release);
     });
 }
 
-void StartOrToggleCapture(const char* eventName) {
-    EnsureBindsLoaded();
-    std::lock_guard<std::mutex> lk(g_bindMutex);
-    if (g_capturing.load(std::memory_order_relaxed) && g_captureEvent == eventName) {
-        g_captureEvent.clear();
-        g_capturing.store(false, std::memory_order_release);
+// The game thread's half of a Bind click: the key was only recorded by the window procedure. A key the game binds is
+// refused and the pane says which action it would have taken; any other is bound, taking the key from another event.
+void CommitCapturedBind(const std::string& eventName, const KeyBind& b) {
+    const Refusal r = Judge(eventName, b, false);
+    if (r.kind != GK::Kind::Free) {
+        LogRefusal(r);
+        ++g_nRefused;
+        std::lock_guard<std::mutex> lk(g_bindMutex);
+        g_refusal = r;
         return;
     }
-    g_captureEvent = eventName;
-    g_capturing.store(true, std::memory_order_release);
-}
-
-void ClearBind(const char* eventName) {
-    EnsureBindsLoaded();
     std::string serialized;
-    bool changed = false;
     {
         std::lock_guard<std::mutex> lk(g_bindMutex);
-        if (g_binds.erase(eventName) > 0) {
-            changed = true;
-            g_hasBinds.store(!g_binds.empty(), std::memory_order_release);
-            serialized = SerializeBindsLocked();
+        for (auto it = g_binds.begin(); it != g_binds.end();) {
+            if (it->first != eventName && it->second == b)
+                it = g_binds.erase(it);
+            else
+                ++it;
         }
-        if (g_capturing.load(std::memory_order_relaxed) && g_captureEvent == eventName) {
-            g_captureEvent.clear();
-            g_capturing.store(false, std::memory_order_release);
-        }
+        g_binds[eventName] = b;
+        g_refusal = Refusal{};
+        g_hasBinds.store(true, std::memory_order_release);
+        serialized = SerializeBindsLocked();
     }
-    if (changed) SaveSerializedBinds(serialized);
+    ++g_nAccepted;
+    SaveSerializedBinds(serialized);
+}
+
+// The fire of a bound key, on the game thread: the same call the event's own button makes (a volume-gated event
+// completes in one press on the host). The counters are the cheat drill's measurement.
+void FireBoundEvent(const std::string& eventName) {
+    ++g_nFired;
+    if (!GT::IsGameThread()) ++g_nFiredOffGameThread;
+    const ET::EventInfo* ev = FindEventByName(eventName);
+    if (!ev) return;
+    if (coop::dev_gate::Allowed() && EF::StatusFor(ev->name).hasBox)
+        EF::ForceNow(ev->name);
+    else
+        CH::FireEvent(ev->name);
 }
 
 bool ContainsI(const char* hay, const char* needle) {
@@ -271,45 +444,61 @@ const char* TimeText(const char* t) {
     return t;
 }
 
+// The refusal as one line in the player's language (the render thread's: it holds no engine pointer).
+std::string RefusalText(const Refusal& r) {
+    char body[320];
+    switch (r.kind) {
+        case GK::Kind::KeyUsed:
+            l10n::Fmt(body, sizeof(body), l10n::T("%1$s is the game's key for \"%2$s\"."), r.keyText.c_str(),
+                      r.why.actions.c_str());
+            break;
+        case GK::Kind::ModifierUsed:
+            l10n::Fmt(body, sizeof(body),
+                      l10n::T("%1$s would take the game's key %2$s (\"%3$s\") whenever you hold %4$s (\"%5$s\")."),
+                      r.keyText.c_str(), r.baseKeyText.c_str(), r.why.actions.c_str(), r.why.modifier.c_str(),
+                      r.why.modActions.c_str());
+            break;
+        case GK::Kind::Unreadable:
+            std::snprintf(body, sizeof(body), "%s", l10n::T("The game's own key list could not be read."));
+            break;
+        default:
+            return {};
+    }
+    char line[640];
+    if (r.wasSaved)
+        l10n::Fmt(line, sizeof(line), l10n::T("Saved keybind for %1$s removed: %2$s"), r.eventName.c_str(), body);
+    else
+        l10n::Fmt(line, sizeof(line), l10n::T("Not bound to %1$s: %2$s Pick another key."), r.eventName.c_str(), body);
+    return line;
+}
+
 }  // namespace
 
-bool HandleEventBindCapture(unsigned msg, uintptr_t wParam, intptr_t lParam) {
-    if (!g_capturing.load(std::memory_order_acquire)) return false;
-    if (msg != WM_KEYDOWN && msg != WM_SYSKEYDOWN) return false;
+void BeginEventBindCapture(const char* eventName) {
+    EnsureBindsLoaded();
+    std::lock_guard<std::mutex> lk(g_bindMutex);
+    g_captureEvent = eventName;
+    g_refusal = Refusal{};
+    g_capturing.store(true, std::memory_order_release);
+}
 
-    const uint16_t vk = static_cast<uint16_t>(wParam);
-    if (vk == VK_F1) {
-        CancelEventBindCapture();
-        return false;
-    }
-    if ((lParam & (1 << 30)) != 0) return true;
-
-    if (vk == VK_ESCAPE) {
-        CancelEventBindCapture();
-        return true;
-    }
-    if (IsBareModifierVk(vk)) return true;
-
-    const KeyBind newBind{vk, ReadCurrentMods()};
+void ClearEventBind(const char* eventName) {
+    EnsureBindsLoaded();
     std::string serialized;
+    bool changed = false;
     {
         std::lock_guard<std::mutex> lk(g_bindMutex);
-        if (!g_capturing.load(std::memory_order_relaxed) || g_captureEvent.empty()) return false;
-
-        for (auto it = g_binds.begin(); it != g_binds.end();) {
-            if (it->first != g_captureEvent && it->second == newBind)
-                it = g_binds.erase(it);
-            else
-                ++it;
+        if (g_binds.erase(eventName) > 0) {
+            changed = true;
+            g_hasBinds.store(!g_binds.empty(), std::memory_order_release);
+            serialized = SerializeBindsLocked();
         }
-        g_binds[g_captureEvent] = newBind;
-        g_captureEvent.clear();
-        g_capturing.store(false, std::memory_order_release);
-        g_hasBinds.store(true, std::memory_order_release);
-        serialized = SerializeBindsLocked();
+        if (g_capturing.load(std::memory_order_relaxed) && g_captureEvent == eventName) {
+            g_captureEvent.clear();
+            g_capturing.store(false, std::memory_order_release);
+        }
     }
-    SaveSerializedBinds(serialized);
-    return true;
+    if (changed) SaveSerializedBinds(serialized);
 }
 
 void CancelEventBindCapture() {
@@ -319,12 +508,45 @@ void CancelEventBindCapture() {
     g_capturing.store(false, std::memory_order_release);
 }
 
-bool TryTriggerEventBind(uint16_t vk) {
+bool RecordEventBindKey(uint16_t vk, uint8_t mods) {
+    if (!g_capturing.load(std::memory_order_acquire)) return false;
+    if (vk == VK_F1) {
+        CancelEventBindCapture();
+        return false;
+    }
+    if (vk == VK_ESCAPE) {
+        CancelEventBindCapture();
+        return true;
+    }
+    if (vk == 0 || IsBareModifierVk(vk)) return true;
+    std::string eventName;
+    {
+        std::lock_guard<std::mutex> lk(g_bindMutex);
+        if (!g_capturing.load(std::memory_order_relaxed) || g_captureEvent.empty()) return false;
+        eventName = std::move(g_captureEvent);
+        g_captureEvent.clear();
+        g_capturing.store(false, std::memory_order_release);
+    }
+    // Only the press is recorded here: whether the game binds the key is read from its tables on the game thread.
+    const KeyBind b{vk, static_cast<uint8_t>(mods & (kModCtrl | kModShift | kModAlt))};
+    GT::Post([eventName = std::move(eventName), b] { CommitCapturedBind(eventName, b); });
+    return true;
+}
+
+bool HandleEventBindCapture(unsigned msg, uintptr_t wParam, intptr_t lParam) {
+    if (!g_capturing.load(std::memory_order_acquire)) return false;
+    if (msg != WM_KEYDOWN && msg != WM_SYSKEYDOWN) return false;
+    const uint16_t vk = static_cast<uint16_t>(wParam);
+    if (vk != VK_F1 && (lParam & (1 << 30)) != 0) return true;   // a held key repeating
+    return RecordEventBindKey(vk, ReadCurrentMods());
+}
+
+bool PressEventBindKey(uint16_t vk, uint8_t mods) {
     if (vk == 0 || vk == VK_F1 || IsBareModifierVk(vk)) return false;
     EnsureBindsLoaded();
-    if (!g_hasBinds.load(std::memory_order_acquire)) return false;
+    if (!g_hasBinds.load(std::memory_order_acquire) || !g_validated.load(std::memory_order_acquire)) return false;
 
-    const KeyBind pressed{vk, ReadCurrentMods()};
+    const KeyBind pressed{vk, mods};
     std::string eventName;
     {
         std::lock_guard<std::mutex> lk(g_bindMutex);
@@ -342,11 +564,34 @@ bool TryTriggerEventBind(uint16_t vk) {
     const bool authority = coop::dev_gate::Allowed();
     if (!authority && !CH::OpenToPlayers(*ev)) return false;
     if (!CH::CanAsk()) return true;
-    if (authority && EF::StatusFor(ev->name).hasBox)
-        EF::ForceNow(ev->name);
+    // Posted to the game thread: the window procedure only records the press. The dev row (red arm) fires in place.
+    if (FireInPlace())
+        FireBoundEvent(eventName);
     else
-        CH::FireEvent(ev->name);
+        GT::Post([eventName = std::move(eventName)] { FireBoundEvent(eventName); });
     return true;
+}
+
+bool TryTriggerEventBind(uint16_t vk) { return PressEventBindKey(vk, ReadCurrentMods()); }
+
+EventBindStats ReadEventBindStats() {
+    EventBindStats s;
+    s.accepted = g_nAccepted.load(std::memory_order_relaxed);
+    s.refused = g_nRefused.load(std::memory_order_relaxed);
+    s.fired = g_nFired.load(std::memory_order_relaxed);
+    s.firedOffGameThread = g_nFiredOffGameThread.load(std::memory_order_relaxed);
+    return s;
+}
+
+std::string EventBindText(const char* eventName) {
+    std::lock_guard<std::mutex> lk(g_bindMutex);
+    const auto it = g_binds.find(eventName);
+    return it == g_binds.end() ? std::string() : FormatBind(it->second);
+}
+
+std::string EventBindRefusedActions() {
+    std::lock_guard<std::mutex> lk(g_bindMutex);
+    return g_refusal.kind == GK::Kind::Free ? std::string() : g_refusal.why.actions;
 }
 
 void RenderEvents() {
@@ -359,6 +604,19 @@ void RenderEvents() {
     if (authority)
         ImGui::TextDisabled("%s", l10n::T("An event with a level volume only arms it: walk in, or press NOW! to complete it. "
                                           "Red events can wreck a save: Ctrl+click."));
+    ImGui::TextDisabled("%s", l10n::T("Bind puts an event on a key of your keyboard."));
+    ImGui::SameLine();
+    ImGui::TextDisabled("(?)");
+    if (ImGui::IsItemHovered()) {
+        ImGui::BeginTooltip();
+        ImGui::PushTextWrapPos(S(420.0f));
+        ImGui::TextUnformatted(l10n::T(
+            "Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, "
+            "is refused, so a bound key never takes one of your own controls away; Ctrl, Shift or Alt with a key is "
+            "allowed only when the game does not use that combination. Right-click a bound key to clear it."));
+        ImGui::PopTextWrapPos();
+        ImGui::EndTooltip();
+    }
     static char filter[32] = {};
     ImGui::SetNextItemWidth(S(180.f));
     ImGui::InputTextWithHint("##evfilter", l10n::T("Search events..."), filter, sizeof(filter));
@@ -366,6 +624,16 @@ void RenderEvents() {
     if (!status.empty()) {
         ImGui::SameLine();
         ImGui::TextDisabled("%s", status.c_str());
+    }
+    Refusal refusal;
+    {
+        std::lock_guard<std::mutex> lk(g_bindMutex);
+        refusal = g_refusal;
+    }
+    if (refusal.kind != GK::Kind::Free) {
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.55f, 0.45f, 1.0f));
+        ImGui::TextWrapped("%s", RefusalText(refusal).c_str());
+        ImGui::PopStyleColor();
     }
     ImGui::Separator();
     ImGui::BeginChild("##evlist", ImVec2(0, 0), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar);
@@ -423,9 +691,12 @@ void RenderEvents() {
             std::snprintf(bindLabel, sizeof(bindLabel), "%s##bind", l10n::T("Bind"));
         }
 
-        if (ImGui::Button(bindLabel, ImVec2(S(78.f), 0))) StartOrToggleCapture(ev.name);
+        if (ImGui::Button(bindLabel, ImVec2(S(78.f), 0))) {
+            if (isCap) CancelEventBindCapture();
+            else BeginEventBindCapture(ev.name);
+        }
         if (isCap || hasBind) ImGui::PopStyleColor(2);
-        if (hasBind && ImGui::IsItemClicked(ImGuiMouseButton_Right)) ClearBind(ev.name);
+        if (hasBind && ImGui::IsItemClicked(ImGuiMouseButton_Right)) ClearEventBind(ev.name);
         if (ImGui::IsItemHovered()) {
             if (isCap) {
                 ImGui::SetTooltip("%s", l10n::T("Press any key (or Ctrl/Shift/Alt + key). Esc to cancel."));
@@ -441,7 +712,7 @@ void RenderEvents() {
         ImGui::SameLine(0.0f, S(2.0f));
         const float clearW = S(18.0f);
         if (hasBind) {
-            if (ImGui::Button("x##clear", ImVec2(clearW, 0))) ClearBind(ev.name);
+            if (ImGui::Button("x##clear", ImVec2(clearW, 0))) ClearEventBind(ev.name);
             if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", l10n::T("Clear keybind"));
         } else {
             ImGui::Dummy(ImVec2(clearW, 0));

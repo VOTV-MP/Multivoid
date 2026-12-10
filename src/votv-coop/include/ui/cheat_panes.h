@@ -9,6 +9,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 namespace ui::cheat_panes {
 
@@ -30,10 +31,32 @@ void RenderEconomy();
 // Events: every game event, triggered from here.
 void RenderEvents();
 
-// Event keybinds (driven from ui/imgui_overlay.cpp's WndProc handler).
+// Event keybinds. The window procedure's two entries (ui/imgui_overlay.cpp) only RECORD a press, on whatever thread it
+// runs: HandleEventBindCapture takes the key a Bind click waits for, TryTriggerEventBind recognises a press of a bound
+// key. True means the key is taken (not passed on). Judging a new key against the game's own keys, and the event's
+// fire, run on the game thread (ue_wrap/core/game_thread Post).
 bool HandleEventBindCapture(unsigned msg, uintptr_t wParam, intptr_t lParam);
 void CancelEventBindCapture();
 bool TryTriggerEventBind(uint16_t vk);
+
+// The same two with the key and its modifiers (coop/input/game_key_use kCtrl | kShift | kAlt) given, which the two above
+// read from the keyboard: the Bind button, the right-click clear, and the cheat drill's injected presses call these.
+void BeginEventBindCapture(const char* eventName);
+void ClearEventBind(const char* eventName);
+bool RecordEventBindKey(uint16_t vk, uint8_t mods);
+bool PressEventBindKey(uint16_t vk, uint8_t mods);
+
+// What the event keybinds have done, for the cheat drill: binds taken and refused, bound-key fires and how many of them
+// ran off the game thread; the key an event is bound to ("" when none); the game's actions the last refused key is on.
+struct EventBindStats {
+    uint32_t accepted = 0;
+    uint32_t refused = 0;
+    uint32_t fired = 0;
+    uint32_t firedOffGameThread = 0;
+};
+EventBindStats ReadEventBindStats();
+std::string EventBindText(const char* eventName);
+std::string EventBindRefusedActions();
 
 // Entities: the creatures the host can spawn (host only).
 void RenderEntities();

@@ -163,6 +163,10 @@ msgid "%1$s is connecting to the game..."
 msgstr "[[%1$s is connecting to the game...]]"
 
 #, c-format
+msgid "%1$s is the game's key for \"%2$s\"."
+msgstr "[[%1$s is the game's key for \"%2$s\".]]"
+
+#, c-format
 msgid "%1$s is using %2$s"
 msgstr "[[%1$s is using %2$s]]"
 
@@ -219,6 +223,10 @@ msgstr "[[%1$s was turned away: official build %2$s [%3$s]]]"
 #, c-format
 msgid "%1$s was turned away: unofficial build %2$s [%3$s]"
 msgstr "[[%1$s was turned away: unofficial build %2$s [%3$s]]]"
+
+#, c-format
+msgid "%1$s would take the game's key %2$s (\"%3$s\") whenever you hold %4$s (\"%5$s\")."
+msgstr "[[%1$s would take the game's key %2$s (\"%3$s\") whenever you hold %4$s (\"%5$s\").]]"
 
 #, c-format
 msgid "%1$u / %2$u objects"
@@ -421,8 +429,18 @@ msgstr "[[Ban player]]"
 msgid "Banned"
 msgstr "[[Banned]]"
 
+msgid "Bind"
+msgstr "[[Bind]]"
+
+msgid "Bind puts an event on a key of your keyboard."
+msgstr "[[Bind puts an event on a key of your keyboard.]]"
+
 msgid "Body skin not saved"
 msgstr "[[Body skin not saved]]"
+
+#, c-format
+msgid "Bound to %s. Click to rebind, right-click to clear."
+msgstr "[[Bound to %s. Click to rebind, right-click to clear.]]"
 
 msgid "Building is done by the host for now."
 msgstr "[[Building is done by the host for now.]]"
@@ -450,8 +468,17 @@ msgstr "[[Cheats]]"
 msgid "Check for an update"
 msgstr "[[Check for an update]]"
 
+msgid "Clear keybind"
+msgstr "[[Clear keybind]]"
+
+msgid "Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, is refused, so a bound key never takes one of your own controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination. Right-click a bound key to clear it."
+msgstr "[[Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, is refused, so a bound key never takes one of your own controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination. Right-click a bound key to clear it.]]"
+
 msgid "Click on the name of the rule to see its description."
 msgstr "[[Click on the name of the rule to see its description.]]"
+
+msgid "Click to assign a keybind to this event."
+msgstr "[[Click to assign a keybind to this event.]]"
 
 msgid "Click to mute your mic"
 msgstr "[[Click to mute your mic]]"
@@ -918,6 +945,10 @@ msgstr "[[No tools here yet -- coming soon.]]"
 msgid "Nobody in the registry yet (players are recorded when they join)."
 msgstr "[[Nobody in the registry yet (players are recorded when they join).]]"
 
+#, c-format
+msgid "Not bound to %1$s: %2$s Pick another key."
+msgstr "[[Not bound to %1$s: %2$s Pick another key.]]"
+
 msgid "Not changeable right now"
 msgstr "[[Not changeable right now]]"
 
@@ -1069,6 +1100,12 @@ msgstr "[[Position and camera readout]]"
 msgid "Position readout: the host has not allowed this."
 msgstr "[[Position readout: the host has not allowed this.]]"
 
+msgid "Press any key (or Ctrl/Shift/Alt + key). Esc to cancel."
+msgstr "[[Press any key (or Ctrl/Shift/Alt + key). Esc to cancel.]]"
+
+msgid "Press key..."
+msgstr "[[Press key...]]"
+
 msgid "Preview tile = <skin name>.png/.bmp beside the pak."
 msgstr "[[Preview tile = <skin name>.png/.bmp beside the pak.]]"
 
@@ -1174,6 +1211,10 @@ msgstr "[[Rules]]"
 
 msgid "Save report"
 msgstr "[[Save report]]"
+
+#, c-format
+msgid "Saved keybind for %1$s removed: %2$s"
+msgstr "[[Saved keybind for %1$s removed: %2$s]]"
 
 msgid ""
 "Saved to multivoid.ini (ui.font.menu/chat/net/nameplate/toast,\n"
@@ -1475,6 +1516,9 @@ msgstr "[[The game refused it.]]"
 
 msgid "The game's item list is still loading -- it fills a little after the world is up."
 msgstr "[[The game's item list is still loading -- it fills a little after the world is up.]]"
+
+msgid "The game's own key list could not be read."
+msgstr "[[The game's own key list could not be read.]]"
 
 msgid "The game's spawn menu (Q) in story mode"
 msgstr "[[The game's spawn menu (Q) in story mode]]"
