@@ -44,6 +44,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::HandRecord:
     case ReliableKind::RoombaIntent:
     case ReliableKind::PictureAsk:
+    case ReliableKind::PictureWant:   // a client asks for the picture of an id the host announced
     case ReliableKind::PhotoFlashAsk:
     case ReliableKind::CraftAsk:
     case ReliableKind::DetectorPulse:  // a client's own detector; the host's passes them on

@@ -194,7 +194,7 @@ constexpr bool IsClientRelayableReliableKind(ReliableKind k) {
     // SoundAt is not relayable: a client's sound is an ask the host judges (sound_judge), and the host sends the sound
     // itself to every client but the asker.
     // PictureId is not relayable: the host's picture table is the host's alone, and a client's copy is refused at the host's
-    // receive edge.
+    // receive edge. PictureWant likewise: it is addressed to the host, which answers the sender's slot alone.
     case ReliableKind::DeskLogLine:      // producer-symmetric
     case ReliableKind::ReelSlot:          // presser-authored
     case ReliableKind::MeadowAppend:      // presser-symmetric
@@ -256,7 +256,7 @@ inline bool IsPreWorldSendableKind(ReliableKind k) {
     // BuryState stays gated: its rows name mounds and holes of a world the joiner has only once it is up, and the slot's drain starts at
     // its world-ready edge.
     // PictureId stays gated: a joiner is sent the host's rows at its world-ready, never while it loads (a row names pieces
-    // of a world that is not there yet).
+    // of a world that is not there yet). PictureWant needs the rows, so it is gated the same way.
         return true;
     default:
         return false;

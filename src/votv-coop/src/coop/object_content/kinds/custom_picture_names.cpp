@@ -18,6 +18,7 @@
 #include "coop/object_content/kinds/custom_picture_names.h"
 #include "custom_picture_detail.h"
 
+#include "coop/content_policy/offer.h"     // NoteOffered
 #include "coop/net/bulk/picture_encode.h"  // kEncodeMaxBytes
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"  // the picture drill's red arms
@@ -515,7 +516,7 @@ bool Decode(const PictureIdPayload& p, Row& out) {
     return true;
 }
 
-Took Take(const Row& row) {
+Took Take(const Row& row, Id* replaced) {
     Row* const same = FindRow(row.list, row.name);
     // Another row's id may not share this id's first 8 bytes unless it is this id.
     for (const Row& other : g_rows) {
@@ -524,6 +525,7 @@ Took Take(const Row& row) {
     }
     if (same) {
         if (same->id == row.id && same->bytes == row.bytes) return Took::Same;
+        if (replaced) *replaced = same->id;
         same->id = row.id;
         same->bytes = row.bytes;
         return Took::Replaced;
@@ -645,11 +647,16 @@ void OnPictureId(const PictureIdPayload& p) {
         NoteRefusal(0, "a picture table row of a shape the rules refuse (its list, name or size)");
         return;
     }
-    switch (names::Take(row)) {
-    case names::Took::Added:
+    Id old{};
+    switch (names::Take(row, &old)) {
     case names::Took::Replaced:
+        if (old != row.id) want::Withdraw(old);   // the old picture is not wanted any more if it was waiting to be asked
+        [[fallthrough]];
+    case names::Took::Added:
         UE_LOGI("custom_picture: the host's table now holds '%ls' (list %u, %u bytes)", row.name.c_str(), static_cast<unsigned>(row.list),
                 row.bytes);
+        coop::content_policy::offer::NoteOffered(coop::content_policy::Kind::Pictures);
+        want::Queue(row.id, row.bytes);   // asked for when the policy lets a fetch go
         break;
     case names::Took::Same: break;
     case names::Took::Full: NoteRefusal(0, "a picture table row past the most a client holds"); break;

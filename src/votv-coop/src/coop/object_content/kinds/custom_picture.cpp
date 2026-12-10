@@ -11,10 +11,13 @@
 #include "custom_picture_detail.h"
 
 #include "coop/net/bulk/bulk_types.h"
+#include "coop/content_policy/offer.h"
+#include "coop/content_policy/policy.h"
 #include "coop/net/bulk/picture_encode.h"
 #include "coop/net/crc32.h"
 #include "coop/net/refusal_tally.h"
 #include "coop/net/sha256.h"
+#include "coop/object_content/content_detail.h"   // IsHost
 #include "coop/object_content/formats/png.h"
 #include "coop/object_content/formats/png_decode.h"
 #include "ue_wrap/actors/whiteboard.h"
@@ -23,6 +26,7 @@
 #include <algorithm>
 #include <cstring>
 #include <memory>
+#include <vector>
 
 namespace coop::object_content::custom_picture {
 namespace {
@@ -124,18 +128,21 @@ ApplyOutcome Land(const Id& id, const Decoded& d) {
 struct EndsAsk {
     const Id&      id;
     const uint32_t generation;
-    ~EndsAsk() { want::End(id, generation); }
+    bool           landed = false;   // the transfer line counts it done, else failed
+    ~EndsAsk() { want::End(id, generation, landed); }
 };
 
 ApplyOutcome Apply(void*, const Landing& in) {
     if (!in.expected || !in.expected->set) return ApplyOutcome::Refused;   // no ask of this peer's: nothing was consumed
     const Id id = IdOf(*in.expected);
-    const EndsAsk ends{id, in.expected->generation};
+    EndsAsk ends{id, in.expected->generation};
     if (!in.decoded || in.decoded->width <= 0 || in.decoded->height <= 0 ||
         in.decoded->pixels.size() != static_cast<size_t>(in.decoded->width) * static_cast<size_t>(in.decoded->height) * 4)
         return ApplyOutcome::Refused;
     if (!want::Current(ends.generation)) return ApplyOutcome::Refused;   // admitted in a world that has gone since
-    return Land(id, *in.decoded);
+    const ApplyOutcome outcome = Land(id, *in.decoded);
+    ends.landed = outcome == ApplyOutcome::Applied;
+    return outcome;
 }
 
 // The stream ended without landing: the id is refused for the session and the ask is over.
@@ -143,8 +150,33 @@ void OnStreamFailed(Key, const Expected& expected) {
     if (!want::Current(expected.generation)) return;   // a world change ended it already
     const Id id = IdOf(expected);
     store::Refuse(id);
-    want::End(id, expected.generation);
+    want::End(id, expected.generation, false);
     UE_LOGW("custom_picture: a picture's stream ended before it landed -- its id is refused for the session");
+}
+
+// What this client's picture table offers that it does not hold, for the offer window: each distinct id once, with the bytes
+// the host announced. An id refused for the session is not offered.
+coop::content_policy::offer::Tally OfferedTally() {
+    coop::content_policy::offer::Tally t;
+    std::vector<Id> seen;
+    for (const names::Row& r : names::Rows()) {
+        if (store::Has(r.id) || store::Refused(r.id) || std::find(seen.begin(), seen.end(), r.id) != seen.end()) continue;
+        seen.push_back(r.id);
+        ++t.count;
+        t.bytes += r.bytes;
+    }
+    return t;
+}
+
+// What this client may fetch changed (the row, an answer, a join, a disconnect): the asks go and the generation moves on, so a
+// stream admitted before is dropped at its apply, and the queue is asked again when a fetch may go (SHEET F2-CORE E5, E11).
+bool g_mayFetch = false;   // seeded as the policy's own gates are: fetch nothing until it says so
+void OnPolicyChange(coop::content_policy::Kind kind) {
+    if (kind != coop::content_policy::Kind::Pictures) return;
+    const bool fetch = coop::content_policy::MayFetch(kind);
+    if (fetch == g_mayFetch) return;
+    g_mayFetch = fetch;
+    want::Clear();
 }
 
 }  // namespace
@@ -161,9 +193,13 @@ void Install() {
     a.apply = &Apply;
     a.hooks.onStreamFailed = &OnStreamFailed;
     Register(a);   // no capture, no claim key: the host sends these pictures from its own encoded bytes
+    coop::content_policy::offer::RegisterProvider(coop::content_policy::Kind::Pictures, &OfferedTally);
+    coop::content_policy::OnChange(&OnPolicyChange);
 }
 
-void Tick(uint64_t) {
+void Tick(uint64_t nowMs) {
+    if (detail::IsHost()) want::ServeTick(nowMs);
+    else want::Pump();
     const auto now = coop::net::RefusalTally::Clock::now();
     // The refusals since the last tick are summed into `g_owed` and told at most kNotesPerTick a tick: a flood of Begins costs
     // the game thread a bounded loop, and the tally's window sums what it is told.
@@ -178,9 +214,20 @@ void NoteRefusal(uint8_t slot, const char* why) { g_tally.Note(slot, why, coop::
 
 void OnWorldChange() {
     want::Clear();
+    want::ClearQueued();
+    want::ClearServed();
     store::Clear();
     names::Clear();
+    host::Clear();
 }
+
+void OnPictureWant(int slot, const coop::net::PictureWantPayload& p) {
+    Id id{};
+    std::copy(p.id, p.id + kIdBytes, id.begin());
+    want::OnWant(slot, id);
+}
+
+void OnPeerLeft(int slot) { want::OnPeerLeft(slot); }
 
 // ---- the boot selftest: the format pipeline on a picture the host's own encoder made ----
 
@@ -289,6 +336,8 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     names::SelfTest(check);
     want::SelfTest(check);
     store::SelfTest(check);
+    host::SelfTest(check);
+    g_tally.Clear();   // the selftest's refusals are not the session's
     TestFormat(check);
 }
 

@@ -19,6 +19,7 @@
 #include "coop/net/net_clock.h"
 #include "coop/net/refusal_tally.h"
 #include "coop/object_content/content_dev.h"
+#include "coop/object_content/kinds/custom_picture.h"   // OnPeerLeft
 #include "coop/player/slot_count.h"  // kMaxPeers
 #include "coop/net/session.h"
 #include "ue_wrap/core/log.h"
@@ -358,6 +359,7 @@ void NoteStaleJoin(int slot) {
 }
 
 void OnPeerLeft(int slot) {
+    custom_picture::OnPeerLeft(slot);
     detail::join::ClearSlot(slot);
     detail::state::ForgetSnapshot(slot);
 }

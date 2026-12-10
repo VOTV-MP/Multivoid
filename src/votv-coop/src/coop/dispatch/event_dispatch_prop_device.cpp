@@ -1,7 +1,7 @@
 // coop/dispatch/event_dispatch_prop_device.cpp -- the devices a player runs, each a host state to all and a client's ask
 // to the host: the fire extinguisher (FireExtState, FireExtIntent), the GPU mining rig (MinerState, MinerIntent), the robot
 // cleaner (RoombaState, RoombaIntent), the portable generator (GeneratorState, GeneratorIntent), the woodchipper
-// (WoodchipperState, WoodchipperIntent), a state family's prop (PropActState: the chest, the bee box, the switches, the butter churn), a custom picture's name (PictureState, PictureAsk) and the host's picture table (PictureId), a placed radio or TV (MediaDeviceState, one kind both ways) and a player's metal
+// (WoodchipperState, WoodchipperIntent), a state family's prop (PropActState: the chest, the bee box, the switches, the butter churn), a custom picture's name (PictureState, PictureAsk) and the host's picture table (PictureId, PictureWant), a placed radio or TV (MediaDeviceState, one kind both ways) and a player's metal
 // detector check (DetectorPulse, one kind both ways: a client's to the host, the host's to the others). Each case
 // validates at the trust boundary and hands off to its module. The switch below is the family's membership declaration; nothing re-lists it.
 // Family contract per coop/dispatch/event_dispatch.h: returns true iff msg.kind is in this family.
@@ -207,6 +207,19 @@ bool HandlePropDeviceEvent(net::Session& session,
         }
         std::memcpy(&p, msg.payload, sizeof(p));
         ::coop::object_content::custom_picture::OnPictureId(p);
+        break;
+    }
+    case net::ReliableKind::PictureWant: {
+        // CLIENT->HOST (coop/object_content/kinds/custom_picture_want). Exact length; any 32 bytes are an id, and an id the host
+        // never announced is refused and tallied by the table that answers it.
+        net::PictureWantPayload p{};
+        if (session.role() != net::Role::Host || msg.payloadLen != sizeof(p)) {
+            UE_LOGW("event_feed: a picture Want the wrong way or of %zu bytes from slot %d -- dropping",
+                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
+            break;
+        }
+        std::memcpy(&p, msg.payload, sizeof(p));
+        ::coop::object_content::custom_picture::OnPictureWant(msg.senderPeerSlot, p);
         break;
     }
     case net::ReliableKind::RoombaState:

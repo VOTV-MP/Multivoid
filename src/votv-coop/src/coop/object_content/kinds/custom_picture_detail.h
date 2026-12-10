@@ -65,7 +65,8 @@ enum class Took : uint8_t {
     Full,        // kMaxRows rows are held and this (list, name) is not one of them
     Collides,    // another row's id has the same first 8 bytes as this id and is not it
 };
-Took Take(const Row& row);
+// `replaced`, when given, receives the id a Replaced row had.
+Took Take(const Row& row, Id* replaced = nullptr);
 
 // The row held for (list, name); the name compares without regard to case, as the game's own FName compare does. False when none.
 bool Find(List list, const std::wstring& name, Row& out);
@@ -105,10 +106,14 @@ Added Add(const Id& id, uint32_t bytes);
 bool Admit(Key key, uint32_t totalBytes, Expected& expected);
 
 // The ask has ended (its picture landed, or its stream failed), unless a world change has ended it already: `generation` is
-// the one the stream was admitted in.
-void End(const Id& id, uint32_t generation);
+// the one the stream was admitted in. The transfer line counts it as done when `landed`, as failed when not.
+void End(const Id& id, uint32_t generation, bool landed);
 
-// A world change: every ask goes, and what was admitted before it is a past generation's. Any thread reads Current.
+// The ask was never sent (the Want could not leave): it is forgotten and counted nowhere.
+void Cancel(const Id& id);
+
+// The asks go and what was admitted before is a past generation's (Any thread reads Current): at a world change, and when
+// what the policy lets this client fetch changes. What waits to be asked is the world's alone (ClearQueued).
 void Clear();
 uint32_t Generation();
 bool Current(uint32_t generation);
@@ -118,9 +123,77 @@ size_t Count();
 // The streams refused at Admit since the last call, for the lane's refusal tally (game thread). Any thread counts.
 uint32_t TakeRefused();
 
+// ---- the client's Wants: paced, parked while the policy does not let a fetch go ----
+
+// A client has at most this many Wants outstanding at once to its host, so at most this many decoded pictures are in flight
+// (about 17 MiB at the largest side), whatever the game thread does (SHEET M1).
+inline constexpr size_t kMaxOutstanding = 4;
+
+// The picture of `id`, `bytes` long, is wanted: queued once, asked for by Pump when the policy lets a fetch go. `Withdraw`
+// takes a queued id back (a row the host replaced). Game thread.
+void Queue(const Id& id, uint32_t bytes);
+void Withdraw(const Id& id);
+size_t Queued();
+
+// Each tick, on a client: while the policy lets a fetch go (MayFetch) and fewer than kMaxOutstanding asks are out, the next
+// queued id is asked of the host. Game thread.
+void Pump();
+
+// The world is gone: what waited to be asked goes too.
+void ClearQueued();
+
+// What the transfer line shows: the ids asked for this session, how many landed and failed, and their announced bytes.
+struct Counts {
+    uint32_t asked = 0;
+    uint32_t landed = 0;
+    uint32_t failed = 0;
+    uint64_t bytesAsked = 0;
+    uint64_t bytesLanded = 0;
+};
+Counts CountsNow();
+
+// ---- the host's answers ----
+
+// At most this many streams of this kind are in flight to one slot, and at most this many Wants wait for one.
+inline constexpr int kStreamsPerSlot = 2;
+inline constexpr size_t kQueuePerSlot = 32;
+
+// HOST: slot `slot` asks for `id`. Answered with the bytes the host's cache holds for it, to that slot alone and at most once
+// per (slot, id) this session. A Want for an id the host never announced, a repeat, and a Want past the slot's queue are
+// refused and tallied. Game thread.
+void OnWant(int slot, const Id& id);
+// HOST, each tick: each slot's queue is started, two streams at a time, under the lane's egress budget.
+void ServeTick(uint64_t nowMs);
+// HOST: the slot left: what it was owed and what it was sent go.
+void OnPeerLeft(int slot);
+// HOST: a world change.
+void ClearServed();
+// The Wants waiting for `slot`, and the streams in flight to it.
+size_t ServedQueued(int slot);
+int ServedInFlight(int slot);
+
 void SelfTest(const std::function<void(bool, const char*)>& check);
 
 }  // namespace want
+
+// ---- custom_picture_host: what the host has encoded and announced ----
+namespace host {
+
+using BytesPtr = coop::net::bulk::BytesPtr;
+
+// The host keeps the encoded bytes of at most this many pictures; a Want is answered from them.
+inline constexpr size_t kCacheMax = 32;
+
+// The picture of `id` is announced: its bytes are kept, the oldest forgotten past kCacheMax. Game thread.
+void Offer(const Id& id, BytesPtr bytes);
+// The bytes of an announced id, null for one the host never announced (or no longer keeps).
+BytesPtr BytesOf(const Id& id);
+size_t Cached();
+void Clear();
+
+void SelfTest(const std::function<void(bool, const char*)>& check);
+
+}  // namespace host
 
 // ---- custom_picture_store: the textures a client holds ----
 namespace store {

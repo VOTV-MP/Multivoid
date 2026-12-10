@@ -1804,6 +1804,11 @@ enum class ReliableKind : uint16_t {
     // most 256 rows. Host authored: a client's copy is refused at the host's receive edge; never relayed. Late join: the
     // rows are the answer. PictureIdPayload.
     PictureId = 442,
+    // CLIENT->HOST: the id of a picture the client lacks and asks for; the host answers with its bytes on the Picture
+    // bulk type, kind 4, to that slot alone, each (slot, id) at most once, two streams in flight and 32 waiting per slot
+    // (coop/object_content/kinds/custom_picture_want). A client has at most 4 outstanding. Never relayed; not pre-world.
+    // PictureWantPayload.
+    PictureWant = 443,
 };
 
 #pragma pack(push, 1)
@@ -6207,6 +6212,12 @@ struct PictureIdPayload {
 };
 static_assert(sizeof(PictureIdPayload) == 157, "PictureIdPayload must be 157 bytes");
 static_assert(sizeof(PictureIdPayload) <= 256 - 20 - 8, "PictureIdPayload must fit in one reliable datagram");
+
+// PictureWant: the picture of an id the host announced, by that id alone.
+struct PictureWantPayload {
+    uint8_t id[32];
+};
+static_assert(sizeof(PictureWantPayload) == 32, "PictureWantPayload must be 32 bytes");
 
 #pragma pack(pop)
 

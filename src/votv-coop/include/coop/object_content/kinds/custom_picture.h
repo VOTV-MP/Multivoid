@@ -15,7 +15,10 @@
 #include <cstdint>
 #include <functional>
 
-namespace coop::net { struct PictureIdPayload; }
+namespace coop::net {
+struct PictureIdPayload;
+struct PictureWantPayload;
+}  // namespace coop::net
 
 namespace coop::object_content::custom_picture {
 
@@ -37,5 +40,12 @@ void OnWorldChange();
 // CLIENT, from the dispatcher: one row of the host's picture table (PictureId), its length checked. The row's own rules
 // (list, name, size, the table's cap and the id's first 8 bytes) are judged here; a row that breaks one is refused, tallied.
 void OnPictureId(const coop::net::PictureIdPayload& p);
+
+// HOST, from the dispatcher: slot `slot` asks for the picture of an id (PictureWant), its length checked. It is answered from
+// the host's cache, once per (slot, id), two streams at a time, or refused and tallied (want.h's rules in custom_picture_want.cpp).
+void OnPictureWant(int slot, const coop::net::PictureWantPayload& p);
+
+// HOST: the slot left: what it was owed and what it was sent go.
+void OnPeerLeft(int slot);
 
 }  // namespace coop::object_content::custom_picture
