@@ -11,6 +11,7 @@
 #pragma once
 
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/types.h"
 
 namespace ue_wrap::component_template {
 
@@ -33,6 +34,11 @@ bool Finish(void* actor, void* component);
 // class is not loaded or the call did not run. The class is loaded outside a budget when the world has it listed. Game thread.
 enum class Presence : uint8_t { Unknown, Absent, Present };
 Presence Has(void* actor, const wchar_t* componentClass);
+
+// KismetSystemLibrary::SetVectorPropertyByName on `object`: the vector property `propertyName` written through reflection, as a
+// Blueprint node writes a field of an object it just made (the disintegrator sets its component's `force` between the add and the
+// finish). False when the object is dead or the call did not run. Game thread.
+bool SetVectorProperty(void* object, const wchar_t* propertyName, const FVector& value);
 
 // The class named `className` loaded, then its class default object (null when the class is not found). The object stands as the
 // template context of an add the class's own Blueprint makes. Game thread.

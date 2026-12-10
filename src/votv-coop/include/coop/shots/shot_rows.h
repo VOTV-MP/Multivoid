@@ -110,11 +110,13 @@ inline constexpr EffectSpec kEffectCook = {
     .needsSimulating = false, .rootTypes = 0, .hitClass = L"prop_cookingFood_C",
     .templateName = nullptr, .contextClass = nullptr, .componentClass = nullptr, .deferred = false, .writesForce = false,
     .lookEmitter = nullptr, .lookMs = 0};
+// The zero-g look's life is its emitter's in the component's Blueprint: BeginPlay spawns eff_zgrav, then `Delay(10)` and
+// `eff->Deactivate()` (comp_zerog.cpp: ExecuteUbergraph_comp_zerog, Label_565 then Label_15), so a copy's emitter lives 10000 ms.
 inline constexpr EffectSpec kEffectZeroGravity = {
     .sphere = false, .radiusCm = 0.f, .lengthCm = 10000.f, .objectTypes = {0, 1, 3}, .nObjectTypes = 3, .kind = EffectKind::AddComponent,
     .needsSimulating = true, .rootTypes = 0, .hitClass = nullptr,
     .templateName = L"NODE_AddzerogComponent-0", .contextClass = L"prop_zerogun_C", .componentClass = L"comp_zerog_C",
-    .deferred = false, .writesForce = false, .lookEmitter = L"/Game/particles/eff_zgrav.eff_zgrav", .lookMs = 12000};
+    .deferred = false, .writesForce = false, .lookEmitter = L"/Game/particles/eff_zgrav.eff_zgrav", .lookMs = 10000};
 // The disintegrator has no look: its component destroys its owner from its own tick at about 2 s, and a Prop mirror the game
 // itself destroys reaches no counted teardown (coop/element/death_seam.cpp records the end and only coop/props/bucket_sync.cpp subscribes
 // for a Prop),
@@ -246,8 +248,12 @@ inline constexpr Row kRows[] = {
     // world, which only the host makes. The item's own body runs on the client (its sound, its arm), and the effect it would have is
     // refused there by what the call means; the host traces from the report's origin along its aim and does what the Blueprint does.
     // None is a fun gun and none can hit a player: the traces exclude pawns and the disintegrator's root gate wants type 1 or 5.
-    // Bucket: a left use at the item's own press floor, as the sonic gun's. Join: a cook is an instant, the zero-g component's float
-    // lasts about 12 s and a disintegration about 2 s; a joiner takes the bodies' place, motion and existence from their own lanes.
+    // Bucket: none of the three Blueprints has a cooldown or a magazine (the game's pace is the click), so bulletReload 0.5 and burst
+    // 4 are a FLOOD BOUND of this lane, not a game rule: a held-down click is two uses a second at most and a quick run of four is
+    // allowed, the press floor the crossbow and the car carry where their Blueprint has no refire field of its own. A bound of the
+    // host's work (one trace and one add or cook per report), not a limit on how the item plays.
+    // Join: a cook is an instant, the zero-g component's float lasts about 12 s (1 s up, Delay 10, 1 s down; its emitter 10 s) and a
+    // disintegration about 2 s; a joiner takes the bodies' place, motion and existence from their own lanes.
     {.id = 16, .heldClass = L"prop_cookinator_C", .seat = false, .kind = Kind::Hosted, .fungunRule = false, .heldIsGun = false,
      .bulletReload = 0.5f, .burst = 4, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
      .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0, .maxFlightMs = 0,

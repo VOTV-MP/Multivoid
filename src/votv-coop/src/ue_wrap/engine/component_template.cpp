@@ -14,6 +14,7 @@ namespace ue_wrap::component_template {
 
 namespace R = ue_wrap::reflection;
 using ue_wrap::FTransform;
+using ue_wrap::FVector;
 using ue_wrap::ParamFrame;
 using ue_wrap::Call;
 namespace fname_utils = ue_wrap::fname_utils;
@@ -84,6 +85,15 @@ Presence Has(void* actor, const wchar_t* componentClass) {
     ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(actor), L"GetComponentByClass"));
     if (!f.valid() || !f.Set<void*>(L"ComponentClass", c.cls) || !Call(actor, f)) return Presence::Unknown;
     return f.Get<void*>(L"ReturnValue") ? Presence::Present : Presence::Absent;
+}
+
+bool SetVectorProperty(void* object, const wchar_t* propertyName, const FVector& value) {
+    if (!object || !R::IsLive(object)) return false;
+    void* const ksl = R::FindClassDefaultObject(L"KismetSystemLibrary");
+    ParamFrame f(ksl ? R::FindDispatchFunctionCached(R::ClassOf(ksl), L"SetVectorPropertyByName") : nullptr);
+    const R::FName name = fname_utils::StringToFName(propertyName);
+    return f.valid() && f.Set<void*>(L"Object", object) && f.SetRaw(L"PropertyName", &name, sizeof(name)) &&
+           f.Set<FVector>(L"Value", value) && Call(ksl, f);
 }
 
 }  // namespace ue_wrap::component_template

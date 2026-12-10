@@ -252,6 +252,20 @@ constexpr size_t kMaxLooks = 16;
 Look             g_looks[kMaxLooks];
 uint32_t         g_lookSaid = 0;
 
+// The emitter template of each look row, loaded once when the hooks settle (Install) and kept by identity: a look does not load an
+// asset. One that was freed since is loaded again.
+ue_wrap::CachedObjRef g_lookTemplate[kRowCount];
+
+void* LookTemplate(const Row& row) {
+    ue_wrap::CachedObjRef& slot = g_lookTemplate[RowIndex(row)];
+    void* tmpl = slot.Get();
+    if (!tmpl && row.effect && row.effect->lookEmitter) {
+        tmpl = ue_wrap::asset_load::LoadObjectByPath(row.effect->lookEmitter);
+        if (tmpl) slot.Set(tmpl);
+    }
+    return tmpl;
+}
+
 void DeactivateLooks(bool all) {
     const uint64_t now = coop::net::NowMs();
     for (Look& l : g_looks) {
@@ -271,12 +285,11 @@ const char* AddComponentEffect(const EffectSpec& e, void* actor, const float dir
     void* const comp = CT::Add(actor, e.templateName, context, e.deferred, ran);
     if (!ran) return "effect add did not run";
     if (!comp) return "effect add made no component";
-    if (e.writesForce) {
-        const int32_t off = R::FindPropertyOffset(R::ClassOf(comp), L"force");
-        if (off >= 0) *reinterpret_cast<FVector*>(static_cast<uint8_t*>(comp) + off) = FVector{dir[0], dir[1], dir[2]};
-    }
+    // The Blueprint writes the field through SetVectorPropertyByName with the aim, then finishes. The finish runs either way: a
+    // deferred component left unfinished would stand inert on the target.
+    const bool forced = !e.writesForce || CT::SetVectorProperty(comp, L"force", FVector{dir[0], dir[1], dir[2]});
     if (e.deferred && !CT::Finish(actor, comp)) return "effect finish did not run";
-    return nullptr;
+    return forced ? nullptr : "effect force did not write";
 }
 
 // prop_cookingFood_C::cookItem, which is all the cookinator's `fired` does to what it hit.
@@ -314,6 +327,8 @@ void Install(coop::net::Session* s) {
                 g_offTemplateName = name;
                 g_offTemplateContext = ctx;
                 g_preLive = true;
+                for (const Row& r : kRows)
+                    if (r.effect && r.effect->lookEmitter) LookTemplate(r);
                 UE_LOGI("shots: the effect rows' pre hook on Actor.AddComponent is installed");
                 return;
             }
@@ -536,7 +551,7 @@ const char* OnLook(const coop::net::ShotEffectPayload& p) {
         ++lane.effectLookDropped;
         return "ShotEffect looks at their cap";
     }
-    void* const emitter = ue_wrap::emitter::SpawnAttachedAtBoundsCentre(actor, ue_wrap::asset_load::LoadObjectByPath(row->effect->lookEmitter));
+    void* const emitter = ue_wrap::emitter::SpawnAttachedAtBoundsCentre(actor, LookTemplate(*row));
     if (!emitter) {
         ++lane.effectLookDropped;
         return "ShotEffect look did not spawn";
