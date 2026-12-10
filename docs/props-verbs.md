@@ -87,10 +87,12 @@ it), the reply's count for the drill, and the six-byte state.
 - **Gadget** (`prop_act_gadget`, family 29, state kind 14, HostRun, a wanted state): a camcorder tripod's angles (each turn asked as the angles
   it leaves) and a table clock's alarm (its menu's setting and its switch; a want may stop a ringing, never start one); and a
   Lambert's heal, kept to each machine's own player while that player's capsule is in the Lambert's 250 cm sphere.
-- **Touch** (`prop_act_touch`, family 30, HostRun): a spatula's flip (the asker holds a spatula), a Tio's hit, a spooky pumpkin's take, a food's slice, a
+- **Touch** (`prop_act_touch`, family 30, HostRun): a spatula's flip (the asker holds a spatula), a spooky pumpkin's take, a food's slice, a
   safe's opening (the safe is locked on the host's copy and the ask carries the typed code, which the host compares with the safe's
-  own, or none with a hacksaw in the asker's hand: what the game's entry and its hack require); and the host's bodies a client's copy never runs (a dirty jar's wash, a soft physgun's tick and charge,
-  an IGP's and a gravity gun's microwave, a gray boar's drive and punch, a popcorn bag's pops, the time clock's speed).
+  own, or none with a hacksaw in the asker's hand: what the game's entry and its hack require); and the host's bodies a client's
+  copy of a shared prop never runs (a dirty jar's wash, a soft physgun's tick and charge, an IGP's and a gravity gun's microwave,
+  a gray boar's drive and punch, a popcorn bag's pops; a copy of the client's own keeps its body). A client's swing at a Tio is
+  the hit lane's (`coop/player/hit_intent`).
 - **SafeLock** (`prop_act_touch`, family 32, state kind 15, state only): a safe's `locked` and `password`, which the host holds
   and every copy takes (a copy's own door otherwise unlocks it on a code typed there, and each copy rolls its own password). The
   flags are `locked` and the password's digit count, the int32 its digits. A refused safe opening sends the asker this state, so
@@ -98,8 +100,11 @@ it), the reply's count for the drill, and the six-byte state.
 - **Self** (`prop_act_self`, family 31, HostRun): a verb whose target is the asker's own player (the judge reads a Player target
   as its puppet's body and refuses one naming another): a bunny egg's last bite, an eaten banana's or food box's leftover,
   the car keys' alarm (every other peer's car sounds by event cue 144), a rune altar's check (the knife's own 20 cm test around
-  the asker, against the altar's bounds). A leftover naming a world food is refused unless the host's copy of that food is live,
-  of that kind and within reach of the asker.
+  the asker, against the altar's bounds, with 60 cm for the puppet's lag), and the held time clock's press (run on the host's
+  mirror of the asker's clock). Each is a held item's own use: the judge asks the asker's hand for it (the egg and a hand's food
+  were eaten, so the hand's last; one leftover to each hold). A leftover naming a world food is refused unless that food is live
+  on the host, or the host's own eat commit ended it for that slot (the last four are kept), of that kind and within reach of
+  the asker.
 
 ## Who owns what
 

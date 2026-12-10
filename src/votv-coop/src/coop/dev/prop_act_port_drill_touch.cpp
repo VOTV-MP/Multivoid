@@ -27,7 +27,7 @@ constexpr uint8_t kTouch = static_cast<uint8_t>(coop::net::PropActFamily::Touch)
 constexpr const wchar_t* kCode = L"48271950";        // the code of the host's safes
 constexpr const wchar_t* kOtherCode = L"05917284";   // a code the host's safes do not hold
 
-constexpr uint8_t kOpSafe = 5;   // prop_act_touch's op of a safe's opening: its verb[1] the code's length, the code after it
+constexpr uint8_t kOpSafe = 4;   // prop_act_touch's op of a safe's opening: its verb[1] the code's length, the code after it
 
 std::wstring Password(void* safe) {
     const int32_t off = safe ? R::FindPropertyOffset(R::ClassOf(safe), L"password") : -1;

@@ -50,7 +50,22 @@ bool AskForged(void*, uint32_t other) {
     return ok;
 }
 
+// The husks banana leftovers are born as (the row banana_p is this class): what an eaten banana leaves is counted in the world.
+int32_t HuskCount() {
+    void* const cls = ue_wrap::object_index::ClassByName(L"prop_bananaHusk_C");
+    int32_t n = 0;
+    if (cls)
+        ue_wrap::object_index::ForEachInstance(
+            cls, [](void* ctx, void* o, int32_t) { if (R::IsLive(o)) ++*static_cast<int32_t*>(ctx); }, &n);
+    return n;
+}
+
 const Step kVerbs[] = {
+    // A WORLD banana eaten through the game's own eat (the Use family's replay and commit): the host's commit ends the banana
+    // before the leftover's ask is served, and the leftover is the host's birth, on the host and on the witness's world.
+    {.what = "eaten world banana's husk", .cls = L"prop_food_banana_C", .family = kSelf, .commit = false, .press = Press::Action,
+     .action = 4, .fn = nullptr, .hold = nullptr, .holdCls = nullptr, .state = false, .ownPlayer = true, .askFollows = true,
+     .leftCount = &HuskCount},
     {"car keys", nullptr, kSelf, false, Press::Custom, 0, nullptr, nullptr, nullptr, false, &CarKeys},
     {"eaten banana's husk", nullptr, kSelf, false, Press::Custom, 0, nullptr, L"banana", L"prop_food_banana_C", false, &HandEat},
 };

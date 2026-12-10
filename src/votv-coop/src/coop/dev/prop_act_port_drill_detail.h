@@ -67,7 +67,16 @@ struct Step {
     // when it took the state (null: nothing beyond the state's own bytes). A state's value word keeps 16 bits, so a state's exact
     // meaning is read here.
     bool (*holds)(void* prop) = nullptr;
+    // The step's ask names the asker's own player (a Self family verb), not the step's prop: the host's run of it is matched by its
+    // family alone, the step's prop being what the press stands on.
+    bool ownPlayer = false;
+    // The step's ask follows its press by the game's own flow (a use's replay asks a verb of its own): the asker waits for it.
+    bool askFollows = false;
+    // What the step leaves in the world, counted (null: nothing). The host reads it at its seeds and again at the step's run, which
+    // must have raised it; the witness's count must come to the host's.
+    int32_t (*leftCount)() = nullptr;
 };
+inline constexpr uint8_t kBornFlag = 0x80;   // a data word's flags that name the host's count of what a step left (leftCount)
 
 // An arm: its name in the drill's row (its verdict is rig: VERDICT actport-<name>), its kind and its steps, in the order the asker
 // walks them. A family's drill file registers its arms at load; the join arms of every family run together as the one arm "join".

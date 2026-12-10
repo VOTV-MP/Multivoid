@@ -60,6 +60,8 @@ uint32_t g_expect[kMaxSteps] = {};
 size_t g_expected = 0;
 int32_t g_pressV0 = 0;   // a step of several presses: the copy's value before them
 uint32_t g_sent = 0;     // and the asks they sent
+int32_t g_bornTarget[kMaxSteps] = {};   // the witness: the host's count of what each leftCount step left, once said
+bool g_bornPending[kMaxSteps] = {};
 
 void Go(int phase) {
     g_phase = phase;
@@ -163,12 +165,17 @@ void AskerStep(coop::net::Session& s) {
                               g_step, st.what, g_pressV0, v);
         }
         g_sent = KD::Read().asked - g_seenBefore.asked;
+        if (g_sent == 0 && st.askFollows) return Go(5);
         if (g_sent == 0) {
             SendWord(s, kNotAsked | static_cast<uint32_t>(g_step));
             return Go(9);
         }
         return Go(4);
     }
+    case 5:   // a press whose ask follows by the game's own flow (a use's replay): the ask is waited for
+        g_sent = KD::Read().asked - g_seenBefore.asked;
+        if (g_sent == 0) return void(Late("the press's own flow never asked the host"));
+        return Go(4);
     case 4: {   // the answer: a HostRun family's reply, or a client use's closed record (committed or refused)
         bool done = false, granted = false;
         if (st.commit) {
@@ -302,6 +309,18 @@ void OnWord(coop::net::Session& s, Who who, uint32_t w) {
         }
         return;
     }
+    if (IsData(w) && who == Who::Witness && FlagsOf(w) == kBornFlag) {
+        // What a step left on the host, counted: the witness's count must come to it.
+        size_t steps = 0;
+        const Step* const all = Steps(steps);
+        const uint32_t i = StepOf(w);
+        if (i < steps && all[i].leftCount) {
+            g_bornTarget[i] = ValueOf(w);
+            g_bornPending[i] = true;
+            g_at = Now();
+        }
+        return;
+    }
     if (IsData(w) && who == Who::Witness) {
         WitnessData(w);
         if (!Ended()) SendWord(s, kTook | StepOf(w));
@@ -336,6 +355,19 @@ void PeerTick(coop::net::Session& s, Who who) {
         g_boundSaid = true;
         SendWord(s, kTook | kBound);
     }
+    // What a step left on the host reaches this copy of the world: its count comes to the host's, and the host is told.
+    size_t n = 0;
+    const Step* const steps = Steps(n);
+    for (size_t i = 0; i < n && i < kMaxSteps; ++i) {
+        if (!g_bornPending[i]) continue;
+        if (steps[i].leftCount() >= g_bornTarget[i]) {
+            g_bornPending[i] = false;
+            Fact("step %zu: this copy of the world holds what the host's step left (%d)", i, steps[i].leftCount());
+            SendWord(s, kTook | static_cast<uint32_t>(i));
+        } else if (Late("what the host's step left never reached the witness's copy of the world")) {
+            return;
+        }
+    }
 }
 
 void PeerArmReset() {
@@ -357,6 +389,7 @@ void PeerReset() {
     g_step = 0;
     g_phase = 0;
     g_wrote.clear();
+    for (size_t i = 0; i < kMaxSteps; ++i) g_bornPending[i] = false;
 }
 
 }  // namespace coop::dev::prop_act_port_drill::detail

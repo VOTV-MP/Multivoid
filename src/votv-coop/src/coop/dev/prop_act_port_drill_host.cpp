@@ -41,6 +41,7 @@ int32_t g_value0[kMaxSteps] = {};
 bool g_ran[kMaxSteps] = {}, g_took[kMaxSteps] = {}, g_answered[kMaxSteps] = {};
 uint32_t g_commitBase = 0, g_committed = 0, g_wrongBase = 0, g_refusedBase = 0;
 uint32_t g_refusedTaken = 0;   // the refusals the arm's steps expected and the family's judge made
+int32_t g_leftBase[kMaxSteps] = {};   // each leftCount step's count before the press
 
 // A family's refusals of a fit or an apply, summed: a commit counts as taken before its family's apply runs, so a step whose apply
 // made nothing is told by these rising.
@@ -101,6 +102,14 @@ void StepRan(size_t i, void* prop) {
     g_ran[i] = true;
     if (st.holds && !st.holds(prop))
         return Finish(RV::Outcome::Fail, "step %zu (%s) ran on the host and its prop does not hold what the step should leave", i, st.what);
+    if (st.leftCount) {
+        const int32_t now = st.leftCount();
+        if (now <= g_leftBase[i])
+            return Finish(RV::Outcome::Fail, "step %zu (%s) ran on the host and left nothing: the count stayed %d", i, st.what, now);
+        Fact("step %zu (%s) ran on the host: it left %d -> %d", i, st.what, g_leftBase[i], now);
+        SendWord(*g_s, Data(static_cast<uint32_t>(i), kBornFlag, now));
+        return;
+    }
     if (!st.state) {
         Fact("step %zu (%s) ran on the host", i, st.what);
         return;
@@ -125,7 +134,8 @@ void OnRan(uint8_t slot, const coop::net::PropActRequestPayload& req, void* targ
     const Step* const steps = Steps(n);
     for (size_t i = 0; i < n; ++i) {
         if (g_ran[i] || steps[i].commit || steps[i].family != req.family) continue;
-        if (steps[i].cls && target != g_raw[i]) continue;   // a step on no prop of the drill's is the first of its family not run
+        // A step on no prop of the drill's, or whose ask names the asker's player, is the first of its family not run.
+        if (steps[i].cls && !steps[i].ownPlayer && target != g_raw[i]) continue;
         if (steps[i].refused)
             return Finish(RV::Outcome::Fail, "step %zu (%s): the host ran an ask whose proof is wrong", i, steps[i].what);
         return StepRan(i, target);
@@ -140,8 +150,10 @@ void Seed() {
         if (void* const p = g_props[i].Get(); p && steps[i].seed) steps[i].seed(p);
         if (Ended()) return;
     }
-    for (size_t i = 0; i < n; ++i)
+    for (size_t i = 0; i < n; ++i) {
         if (steps[i].state && g_props[i].Get()) ReadState(g_props[i].Get(), g_flags0[i], g_value0[i]);
+        g_leftBase[i] = steps[i].leftCount ? steps[i].leftCount() : 0;
+    }
 }
 
 void Setup(coop::net::Session& s) {
@@ -262,7 +274,7 @@ void RunPolls() {
     const Kind kind = CurrentKind();
     if (kind == Kind::Gate || kind == Kind::Forged || kind == Kind::Join) return;
     for (size_t i = 0; i < n; ++i)
-        if (!g_ran[i] || (kind != Kind::Tell && !g_answered[i]) || (steps[i].state && !g_took[i])) return;
+        if (!g_ran[i] || (kind != Kind::Tell && !g_answered[i]) || ((steps[i].state || steps[i].leftCount) && !g_took[i])) return;
     Finish(RV::Outcome::Pass, "every step ran on the host%s",
            kind == Kind::Tell ? " and the witness's copy took it" : ", the witness's copies took each state");
 }
@@ -328,6 +340,7 @@ void HostArmReset() {
         g_raw[i] = nullptr;
         g_flags0[i] = 0;
         g_value0[i] = 0;
+        g_leftBase[i] = 0;
         g_ran[i] = g_took[i] = g_answered[i] = false;
     }
     g_commitBase = g_committed = g_wrongBase = g_refusedBase = g_refusedTaken = 0;
