@@ -281,6 +281,24 @@ void SelfTest(const std::function<void(bool, const char*)>& check);
 
 }  // namespace host
 
+// ---- custom_picture_uses: which pictures the host's live pieces name ----
+namespace uses {
+
+// `piece` (at internal index `index`; -1 when unknown) now names `key` (empty: no picture). True, and the key in `retired`, when
+// that was the last piece of another key. A piece that already names `key` is no second use; with an `index` it takes it.
+bool Move(void* piece, const std::wstring& key, std::wstring& retired, int32_t index = -1);
+// Whether `piece` is entered under this internal index: a delete event for another index is its successor's at the same address.
+bool EnteredAt(void* piece, int32_t index);
+// The pieces that name `key`, and the pieces entered at all.
+size_t Count(const std::wstring& key);
+size_t Pieces();
+// A world change.
+void Clear();
+
+void SelfTest(const std::function<void(bool, const char*)>& check);
+
+}  // namespace uses
+
 // ---- custom_picture_store: the textures a client holds ----
 namespace store {
 

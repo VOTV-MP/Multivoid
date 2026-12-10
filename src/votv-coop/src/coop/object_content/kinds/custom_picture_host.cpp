@@ -35,7 +35,6 @@
 #include <iterator>
 #include <memory>
 #include <string>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -136,48 +135,7 @@ bool Queued(const std::wstring& key) {
     return false;
 }
 
-// ---- which pictures are in use ----
-// A key is IN USE while at least one of the host's live pieces names it: the count is the pieces, not the paints (a piece
-// repainted from X to Y moves one count). At zero the key retires, so a host that shows more than kCacheMax pictures one after
-// another over a session keeps announcing them. The map is keyed by the piece's pointer and emptied by the object index's
-// delete event, never by a walk.
-
-// What a piece names, and the internal index it was entered under (a delete event for another index is a successor's).
-struct PieceUse {
-    std::wstring key;
-    int32_t      index = -1;
-};
-std::unordered_map<void*, PieceUse>     g_pieceKey;
-std::unordered_map<std::wstring, int>   g_uses;
-
-// `piece` (at internal index `index`) now names `key` (empty: no picture). True, and the key in `retired`, when that was the last
-// piece of another key.
-bool Move(void* piece, const std::wstring& key, std::wstring& retired, int32_t index = -1) {
-    const auto it = g_pieceKey.find(piece);
-    if (it != g_pieceKey.end() && it->second.key == key) {
-        if (index >= 0) it->second.index = index;   // a successor at the same address: its own index
-        return false;
-    }
-    bool gone = false;
-    if (it != g_pieceKey.end()) {
-        const std::wstring old = it->second.key;
-        if (--g_uses[old] <= 0) {
-            g_uses.erase(old);
-            retired = old;
-            gone = true;
-        }
-        if (key.empty()) {
-            g_pieceKey.erase(it);
-        } else {
-            it->second.key = key;
-            if (index >= 0) it->second.index = index;
-        }
-    } else if (!key.empty()) {
-        g_pieceKey[piece] = PieceUse{key, index};
-    }
-    if (!key.empty()) ++g_uses[key];
-    return gone;
-}
+// ---- which pictures are in use: custom_picture_uses holds the ledger ----
 
 void EraseCache(const Id& id) {
     for (auto it = g_cache.begin(); it != g_cache.end(); ++it) {
@@ -247,15 +205,13 @@ void RetireKey(const std::wstring& key) {
 
 void Release(void* piece) {
     std::wstring retired;
-    if (Move(piece, std::wstring(), retired)) RetireKey(retired);
+    if (uses::Move(piece, std::wstring(), retired)) RetireKey(retired);
 }
 
 // A piece died: the drain lags, so the event acts only for the index the piece was entered under and only when that slot no
 // longer holds the piece's own class live (a successor at the address that paints is its own entry).
 void OnDeleted(void*, void* obj, void* cls, int32_t index) {
-    if (g_pieceKey.empty()) return;
-    const auto it = g_pieceKey.find(obj);
-    if (it == g_pieceKey.end() || it->second.index != index || !OI::IsDeadTenant(obj, index, cls)) return;
+    if (!uses::EnteredAt(obj, index) || !OI::IsDeadTenant(obj, index, cls)) return;
     Release(obj);
 }
 
@@ -340,7 +296,7 @@ void DrainWaiting() {
 void Observe(void* piece, int32_t index, names::List list, const std::wstring& name, R::FName fname, bool front,
              FileFn isFile = &IsHostFile) {
     std::wstring retired;
-    if (Move(piece, KeyOf(list, name), retired, index)) RetireKey(retired);
+    if (uses::Move(piece, KeyOf(list, name), retired, index)) RetireKey(retired);
     Request(list, name, fname, front, isFile);
 }
 
@@ -590,8 +546,7 @@ void Clear() {
     g_waiting.clear();
     g_barred.clear();
     g_rows.clear();
-    g_pieceKey.clear();
-    g_uses.clear();
+    uses::Clear();
     g_flight = Flight{};
     g_swept = false;
     g_dropped = 0;
@@ -683,24 +638,20 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     int p1 = 0, p2 = 0;
     const std::wstring kx = KeyOf(names::List::Posters, L"x.png"), ky = KeyOf(names::List::Posters, L"y.png");
     std::wstring gone;
-    check(!Move(&p1, kx, gone) && g_uses[kx] == 1, "a piece naming a key uses it");
-    check(!Move(&p1, kx, gone) && g_uses[kx] == 1, "a repaint of the same key is not a second use: the count is the pieces");
-    check(Move(&p1, ky, gone) && gone == kx && g_uses.find(kx) == g_uses.end() && g_uses[ky] == 1,
-          "a piece repainted to another key retires the first, which no piece names");
-    Move(&p2, ky, gone);
-    check(g_uses[ky] == 2 && !Move(&p1, kx, gone) && g_uses[ky] == 1, "a key on two pieces survives the end of one");
+    uses::Move(&p1, kx, gone);
+    uses::Move(&p2, ky, gone);
     Release(&p1);
-    check(g_uses.find(kx) == g_uses.end() && g_uses[ky] == 1, "a piece that dies lets its key go");
+    check(uses::Count(kx) == 0 && uses::Count(ky) == 1, "a piece that dies lets its key go");
     Release(&p2);
-    check(g_uses.empty() && g_pieceKey.empty(), "the last piece of a key ends it");
-    Move(&p1, kx, gone, 7);
+    check(uses::Pieces() == 0 && uses::Count(ky) == 0, "the last piece of a key ends it");
+    uses::Move(&p1, kx, gone, 7);
     OnDeleted(nullptr, &p1, nullptr, 8);
-    check(g_pieceKey.size() == 1 && g_uses[kx] == 1, "a delete event for another index than the piece's own is its successor's: ignored");
+    check(uses::Pieces() == 1 && uses::Count(kx) == 1, "a delete event for another index than the piece's own is its successor's: ignored");
     Release(&p1);
     constexpr int32_t kGoneSlot = 0x7FFF0001;   // a slot the object array does not hold: the piece is dead there
-    Move(&p1, kx, gone, kGoneSlot);
+    uses::Move(&p1, kx, gone, kGoneSlot);
     OnDeleted(nullptr, &p1, nullptr, kGoneSlot);
-    check(g_pieceKey.empty() && g_uses.empty(), "a delete event for the piece's own index, with its slot dead, lets its key go");
+    check(uses::Pieces() == 0 && uses::Count(kx) == 0, "a delete event for the piece's own index, with its slot dead, lets its key go");
     Clear();
     // 33 pieces at once, through OnPaint's own wiring (Observe): the 33rd key waits, and is asked for when a piece lets one go.
     ue_wrap::log::Capture held;   // the warnings and drops below say so on purpose
@@ -733,7 +684,7 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     g_rows = {hot};
     Offer(hot.row.id, blob);
     g_known = {khot};
-    Move(&p1, khot, gone);
+    uses::Move(&p1, khot, gone);
     Release(&p1);
     check(g_rows.size() == 1 && g_rows[0].cold && g_known.empty() && BytesOf(hot.row.id), "a key no piece names goes cold: its row and bytes stay");
     want::OnWant(4, hot.row.id);
@@ -750,7 +701,7 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     Job again;
     again.name = L"hot.png";
     g_queue.push_back(again);
-    Move(&p1, khot, gone);
+    uses::Move(&p1, khot, gone);
     g_known = {khot};
     Release(&p1);
     check(g_rows.empty() && !BytesOf(hot.row.id), "a row whose read is pending is dropped with its bytes, not kept cold");

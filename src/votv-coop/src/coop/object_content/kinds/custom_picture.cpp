@@ -519,6 +519,7 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     want::SelfTest(check);
     store::SelfTest(check);
     host::SelfTest(check);
+    uses::SelfTest(check);
     gate::SelfTest(check);
     SelfTestHeld(check);
     bool shown = false;
