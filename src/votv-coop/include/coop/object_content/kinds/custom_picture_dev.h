@@ -31,8 +31,10 @@ void Arm(bool on);
 
 // Tally: a refusal the lane tallies (`what` is its text). Row: one picture table row was taken or turned away (`what`: added, replaced,
 // evicted, same, full or collides). Failed: an ask's stream ended without landing, or its picture could not be held (`what` is the
-// rule or the reason). Held: a picture was made a texture and held. All on the game thread, after the lane's own handling.
-enum class Event : uint8_t { Tally, Row, Failed, Held };
+// rule or the reason). Held: a picture was made a texture and held. Evicted: the store dropped a held picture to hold another
+// (`what`: "referenced" or "unreferenced", the lane's own answer for the dropped id; the id is LastEvicted's); it comes before the
+// Held of the picture that took its place. All on the game thread, after the lane's own handling.
+enum class Event : uint8_t { Tally, Row, Failed, Held, Evicted };
 using EventFn = void (*)(Event event, const char* what);
 // The one watcher (null: none); Arm(false) clears it.
 void Watch(EventFn fn);
@@ -42,6 +44,8 @@ inline constexpr size_t kRowBound = 256;
 inline constexpr size_t kHeldBound = 32;
 size_t RowCount();
 size_t HeldCount();
+// The id the last Evicted event dropped, and the lane's answer for it. False before the first eviction of this armed life.
+bool LastEvicted(Id& out, bool& referenced);
 
 // What the forging host (the picture_forge knob) announces beyond a real row: this many rows nothing names, or this many pictures
 // for pieces the drill places under ForgedName(k), k below kForgedIds.

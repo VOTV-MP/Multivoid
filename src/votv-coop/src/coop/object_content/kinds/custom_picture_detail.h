@@ -46,6 +46,9 @@ inline bool g_drillArmed = false;
 // The lane's events for the drill's watcher (custom_picture_dev.h): one pointer test while the drill is not armed. Game thread.
 namespace dev {
 void Emit(Event event, const char* what);
+// The store evicted `id` (its pictures' oldest unreferenced one) to hold another; `referenced` is the probe's answer for it at that
+// moment. Kept for LastEvicted and emitted as Event::Evicted, only while the drill is armed.
+void Evicted(const custom_picture::Id& id, bool referenced);
 }
 
 // The picture drill's reds: developer knobs (never set in play), each disabling exactly one check of a client. Read once at Install

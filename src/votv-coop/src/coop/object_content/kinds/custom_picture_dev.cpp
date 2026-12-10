@@ -46,12 +46,16 @@ void Fill(const names::Row& r, Row& out) {
 
 namespace {
 EventFn g_watcher = nullptr;
+bool    g_haveEvicted = false;
+Id      g_evictedId{};
+bool    g_evictedReferenced = false;
 }  // namespace
 
 static_assert(kRowBound == names::kMaxRows && kHeldBound == store::kMaxHeld, "the drill holds the lane to the lane's own bounds");
 
 void Arm(bool on) {
     g_drillArmed = on;
+    g_haveEvicted = false;
     if (!on) g_watcher = nullptr;
 }
 
@@ -59,6 +63,21 @@ void Watch(EventFn fn) { g_watcher = fn; }
 
 void Emit(Event event, const char* what) {
     if (g_drillArmed && g_watcher) g_watcher(event, what);
+}
+
+void Evicted(const custom_picture::Id& id, bool referenced) {
+    if (!g_drillArmed) return;
+    g_haveEvicted = true;
+    g_evictedId = ToDev(id);
+    g_evictedReferenced = referenced;
+    Emit(Event::Evicted, referenced ? "referenced" : "unreferenced");
+}
+
+bool LastEvicted(Id& out, bool& referenced) {
+    if (!g_haveEvicted) return false;
+    out = g_evictedId;
+    referenced = g_evictedReferenced;
+    return true;
 }
 
 size_t RowCount() { return names::Count(); }

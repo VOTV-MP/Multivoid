@@ -38,6 +38,18 @@ bool g_first = false;    // the first look is done: the piece showed the texture
 bool g_second = false;
 uint32_t g_word2 = 0, g_idw2 = 0;
 
+// Why piece i last waited (0 none): a Fact says it once per change, so a look that never finishes shows where each piece stands
+// without a line per event. Cleared when a look begins.
+constexpr uint32_t kWhyPieces = 32;
+enum Why : uint8_t { kNoWait, kNoCopy, kNotUnderName, kNotReplaced, kNotLanded, kNoMaterial, kOtherTexture };
+uint8_t g_why[kWhyPieces] = {};
+
+bool NewWhy(uint32_t i, Why why) {
+    if (i >= kWhyPieces || g_why[i] == why) return false;
+    g_why[i] = why;
+    return true;
+}
+
 uint32_t Popcount(uint32_t v) {
     uint32_t n = 0;
     for (; v; v &= v - 1) ++n;
@@ -66,14 +78,25 @@ void JudgeCopy(uint32_t i, void* copy, bool atPaint) {
     // A copy the gate has indexed holds the host's name there. One it has not (its paint never passed the gate: the red of the join arm)
     // holds it in its `filename`, which no swap has touched.
     const bool gated = CPD::Gated(copy, name);
-    if ((!gated && !ReadName(copy, name)) || NameHash(name) != HashOfWord(word) || !ListOfCopy(copy, list) || !CPD::RowOf(list, name, row))
-        return;   // not under the host's name, or its row not here yet
-    if (g_second && IdMatches(IdWordAt(i), row.id) && !IdMatches(idWord, row.id)) return;   // the row the refresh replaces: not replaced yet
+    if ((!gated && !ReadName(copy, name)) || NameHash(name) != HashOfWord(word) || !ListOfCopy(copy, list) || !CPD::RowOf(list, name, row)) {
+        // not under the host's name, or its row not here yet
+        if (NewWhy(i, kNotUnderName))
+            Fact("piece %u (eid %u) waits: its copy is not under the host's name '%ls' with a row here (%s)", i, EidOfWord(word), name.c_str(),
+                 gated ? "the gate indexed it" : "the gate has not indexed it");
+        return;
+    }
+    if (g_second && IdMatches(IdWordAt(i), row.id) && !IdMatches(idWord, row.id)) {   // the row the refresh replaces: not replaced yet
+        if (NewWhy(i, kNotReplaced)) Fact("piece %u (eid %u, '%ls') waits: the row the refresh replaces is not replaced yet", i, EidOfWord(word), name.c_str());
+        return;
+    }
     if (!IdMatches(idWord, row.id))
         return Fail("piece %u (eid %u, '%ls'): the row's id is not the one the host announced", i, EidOfWord(word), name.c_str());
     void* const held = CPD::HeldTexture(row.id);
     void* tex = nullptr;
-    if (!held) return;   // the picture has not landed
+    if (!held) {   // the picture has not landed
+        if (NewWhy(i, kNotLanded)) Fact("piece %u (eid %u, '%ls') waits: its picture has not landed", i, EidOfWord(word), name.c_str());
+        return;
+    }
     if (!gated) {
         // The picture landed and the copy's paint is no paint the gate saw: a gate that repaints what lands knows nothing of it, so
         // none is owed, and the copy shows whatever the game's own lookup of the host's name found in this client's own list.
@@ -85,11 +108,17 @@ void JudgeCopy(uint32_t i, void* copy, bool atPaint) {
                                                                ue_wrap::fname_utils::StringToFName(name)),
                     held);
     }
-    if (!PP::ReadTexture(copy, tex)) return;   // the copy has no material yet
+    if (!PP::ReadTexture(copy, tex)) {   // the copy has no material yet
+        if (NewWhy(i, kNoMaterial)) Fact("piece %u (eid %u, '%ls') waits: its copy has no material that reads", i, EidOfWord(word), name.c_str());
+        return;
+    }
     if (tex != held) {
         if (atPaint)
             Fail("piece %u (eid %u, '%ls', list %u) landed and shows another texture: it shows texture %p, the store holds %p", i,
                  EidOfWord(word), name.c_str(), static_cast<unsigned>(list), tex, held);
+        else if (NewWhy(i, kOtherTexture))
+            Fact("piece %u (eid %u, '%ls') waits: it shows texture %p, the store holds %p -- the next paint of it is judged", i, EidOfWord(word),
+                 name.c_str(), tex, held);
         return;
     }
     if ((g_shown & (1u << i)) == 0) {
@@ -150,8 +179,12 @@ bool PaintWatchReady() {
 void JudgeBegin() {
     g_count = DataCount();
     g_since = Now();
-    for (uint32_t i = 0; i < g_count; ++i)
+    for (uint8_t& w : g_why) w = kNoWait;
+    Fact("first look began: the host named %u piece(s)", g_count);
+    for (uint32_t i = 0; i < g_count; ++i) {
         if (void* const copy = PieceOf(EidOfWord(DataWordAt(i)))) JudgeCopy(i, copy, false);
+        else if (NewWhy(i, kNoCopy)) Fact("piece %u (eid %u) waits: no copy of it is bound here yet", i, EidOfWord(DataWordAt(i)));
+    }
     Settle();
 }
 
@@ -167,6 +200,7 @@ void JudgeSecond() {
     g_idw2 = IdWordAt(g_count);
     g_second = true;
     g_shown = 0;
+    for (uint8_t& w : g_why) w = kNoWait;
     g_since = Now();   // the second look has its own bound
     for (uint32_t i = 0; i < g_count; ++i)
         if (void* const copy = PieceOf(EidOfWord(g_word2))) JudgeCopy(i, copy, false);

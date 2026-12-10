@@ -169,11 +169,20 @@ Took Take(const Id& id, void* texture) {
                 static_cast<unsigned>(kMaxHeld));
         return Took::Full;   // `entry` goes out of scope: its pin releases
     }
-    if (room == Room::Evicted) TakeOffLists(evicted);   // `evicted` goes out of scope: its pin releases
+    bool evictedReferenced = false;
+    if (room == Room::Evicted) {
+        if (g_drillArmed) {   // the probe's answer for the dropped id, which the drill's event carries (custom_picture_dev.h)
+            IdSet used;
+            g_referenced(used);
+            evictedReferenced = used.count(evicted.id) != 0;
+        }
+        TakeOffLists(evicted);   // `evicted` goes out of scope: its pin releases
+    }
     g_held.push_back(std::move(entry));
     EnsureWatch();
     for (const names::Row& r : names::Rows())   // listed in every list a row of it names, the moment it is held (SHEET D6)
         if (r.id == id) Enlist(id, r.list);
+    if (room == Room::Evicted) dev::Evicted(evicted.id, evictedReferenced);
     return Took::Held;
 }
 

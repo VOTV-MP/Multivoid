@@ -7,7 +7,8 @@
 //   wrongid the bytes answering a row's id hash to another id: refused, the id tombstoned
 //   ihdr, bomb, filter  a PNG with a side of 2048, an inflate past its header, a filter byte of 5: refused at the walk or the decode
 //   rows    300 rows beyond the real one: the table never passes 256 (the rows past it replace an unreferenced one or are refused)
-//   ids     40 pictures for 40 pieces that name them: at most 32 held, the 33rd refused, never one more
+//   ids     40 pictures for 40 pieces that name them: at most 32 held, the 33rd refused, or taking the place of a held one no piece
+//           shows (an eviction of one a piece still shows is the FAIL), never one more
 
 #include "picture_drill_detail.h"
 
@@ -48,6 +49,34 @@ const char* RefusalOf(Forge f) {
 }
 
 bool Says(const char* what, const char* fragment) { return what && std::strstr(what, fragment) != nullptr; }
+
+// The ids arm's second allowed end: the store dropped a held picture to hold the next. Allowed only for an id no piece shows. The
+// pieces are read through their own `filename` (the forged-name pieces and the one after them, element ids consecutive from the
+// host's range word), not through the gate's index, so a piece the index lost still counts as showing it. `laneSays` is the lane's
+// own probe answer for the dropped id ("referenced" or "unreferenced").
+void JudgeEviction(const char* laneSays) {
+    CPD::Id id{};
+    bool laneReferenced = false;
+    if (!CPD::LastEvicted(id, laneReferenced) || DataCount() < 1) return Invalid("an eviction came with no id read or before the host's pieces were named");
+    char hex[17];
+    for (size_t b = 0; b < 8; ++b) std::snprintf(hex + b * 2, 3, "%02x", static_cast<unsigned>(id[b]));
+    const uint32_t first = EidOfWord(DataWordAt(0));
+    for (uint32_t k = 0; k <= CPD::kForgedIds; ++k) {
+        void* const copy = PieceOf(first + k);
+        std::wstring name, gated;
+        uint8_t list = 0;
+        CPD::Row row;
+        if (!copy || !ReadName(copy, name) || !ListOfCopy(copy, list) || !CPD::RowOf(list, name, row) || row.id != id) continue;
+        const bool indexed = CPD::Gated(copy, gated);
+        return Fail("a held picture a piece still shows was evicted: id %s, shown by piece %u (eid %u, '%ls'; the gate's index: %ls); the "
+                    "lane's probe called it %s",
+                    hex, k, first + k, name.c_str(), indexed ? gated.c_str() : L"no entry", laneSays);
+    }
+    if (laneReferenced) return Fail("the store evicted id %s, which its own probe calls referenced", hex);
+    if (CPD::HeldCount() != CPD::kHeldBound) return Fail("a picture was evicted with %zu held after it, not %zu", CPD::HeldCount(), CPD::kHeldBound);
+    Fact("evicted id %s, which no piece shows (the lane's probe: %s)", hex, laneSays);
+    Pass("the picture past the 32nd took the place of one no piece shows, and the store holds 32");
+}
 
 void OnEvent(CPD::Event e, const char* what) {
     if (Ended()) return;
@@ -95,6 +124,7 @@ void OnEvent(CPD::Event e, const char* what) {
     case Forge::Ids:
         if (e == CPD::Event::Held && CPD::HeldCount() > CPD::kHeldBound)
             return Fail("the store holds %zu pictures, past its bound of %zu", CPD::HeldCount(), CPD::kHeldBound);
+        if (e == CPD::Event::Evicted) return JudgeEviction(w);
         if (e == CPD::Event::Failed && Says(w, "shown by a piece")) {
             if (CPD::HeldCount() != CPD::kHeldBound) return Fail("a picture was refused with %zu held, not %zu", CPD::HeldCount(), CPD::kHeldBound);
             return Pass("the picture past the 32nd was refused because every held one is shown by a piece, and the store holds 32");
