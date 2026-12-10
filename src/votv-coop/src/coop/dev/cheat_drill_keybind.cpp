@@ -1,7 +1,8 @@
 // coop/dev/cheat_drill_keybind.cpp -- the cheat drill's arm M (see coop/dev/cheat_drill.h): a key bound to an event in the
 // Events pane. Each peer records its presses from a thread of its own (the window procedure's seam: it records a press
 // and does nothing else), so the arm measures what the pane promises of any thread:
-//   * a key the game binds itself (E, "use") is refused, and the refusal names the game's action;
+//   * a key the game binds itself (E, "use") is refused, and the refusal names the game's action; so is one of
+//     Multivoid's own (T, chat), the refusal naming that function;
 //   * a free key (F8) is bound, and its press fires the event once, on the game thread;
 //   * the client's press of a Safe event reaches the host through the request path and is run there (answered Ok), and its
 //     press of a key bound to a story event is not taken: a player is never offered that event.
@@ -37,11 +38,12 @@ constexpr const char* kHostEvent = "arirGraff_4";
 constexpr const char* kClientEvent = "arirGraff_6";
 constexpr const char* kStoryEvent = "obelisk";
 constexpr uint16_t kGameKey = 'E';
+constexpr uint16_t kOurKey = 'T';   // Multivoid's chat key
 constexpr uint16_t kFreeKey = VK_F8;
 constexpr uint16_t kStoryKey = VK_F7;
 
 enum Stage : int {
-    kCaptureGameKey = 0, kWaitRefused, kCaptureFreeKey, kWaitAccepted, kPress, kWaitFire,
+    kCaptureGameKey = 0, kWaitRefused, kCaptureOurKey, kWaitOurRefused, kCaptureFreeKey, kWaitAccepted, kPress, kWaitFire,
     kCaptureStory, kWaitStory, kPressStory, kCleanup
 };
 
@@ -119,6 +121,28 @@ bool LocalHalf(bool host) {
         }
         if (!CP::EventBindText(ev).empty()) { Fail(host, "a refused key is bound all the same"); return false; }
         UE_LOGI("%s %s M: E was refused, naming the game's actions [%s]", kTag, host ? "host" : "client", actions.c_str());
+        g.stage = kCaptureOurKey;
+        return false;
+    }
+    case kCaptureOurKey:
+        Rebase();
+        if (!Capture(ev, kOurKey)) { Fail(host, "the capture did not take the key it was handed"); return false; }
+        g.stage = kWaitOurRefused;
+        g.stepAt = Now();
+        return false;
+    case kWaitOurRefused: {
+        if (st.accepted > g.bindBase[0]) {
+            Fail(host, std::string("Multivoid's own chat key T was bound to ") + ev);
+            return false;
+        }
+        if (st.refused <= g.bindBase[1]) {
+            if (Timed(kEffectBoundMs)) Bad(host, "the game thread never judged the key");
+            return false;
+        }
+        const std::string actions = CP::EventBindRefusedActions();
+        if (actions != "chat") { Fail(host, "the refusal does not name Multivoid's chat: '" + actions + "'"); return false; }
+        if (!CP::EventBindText(ev).empty()) { Fail(host, "a refused key is bound all the same"); return false; }
+        UE_LOGI("%s %s M: T was refused, naming Multivoid's %s", kTag, host ? "host" : "client", actions.c_str());
         g.stage = kCaptureFreeKey;
         return false;
     }
