@@ -37,12 +37,18 @@ struct Machine {
     uint32_t offered = 0;       // a provider said the host offers this kind
     uint32_t listed = 0;        // the window or the HUD line has named this kind once
 
-    // `asking`: the policy is `ask` for a client. `unasked`: the kinds this host has no answer for.
-    Step Evaluate(bool asking, uint32_t unasked) {
+    // `asking`: the policy is `ask` for a client. `unasked`: the kinds this host has no answer for. `shown`: the window is on
+    // screen: a kind that first shows up after the player clicked (the answer not applied yet) is not merged into a window that
+    // is gone, it arms a NEW window with every kind still unasked, and the click, now of a past window, is discarded.
+    Step Evaluate(bool asking, uint32_t unasked, bool shown = true) {
         if (!worldReady || !joined || !asking) return {};
         const uint32_t fresh = offered & unasked & ~listed;
         if (!fresh) return {};
         listed |= fresh;
+        if (open && !shown) {
+            listed |= offered & unasked;
+            return {Act::Arm, offered & unasked};
+        }
         if (open) return {Act::Merge, fresh};
         if (!answered) {
             open = true;
@@ -59,6 +65,7 @@ struct Machine {
 Machine           g_machine;
 TallyFn           g_provider[kKindCount] = {};
 std::atomic<bool> g_more{false};
+uint64_t          g_token = 0;   // bumped at each Arm: a click carries the one of the window it was made in
 
 uint32_t UnaskedMask() {
     uint32_t mask = 0;
@@ -82,13 +89,13 @@ std::vector<Entry> EntriesOf(uint32_t mask) {
 std::string HostNick() { return coop::text::ToUtf8(coop::roster_ledger::DisplayName(0)); }
 
 void Run() {
-    const Machine::Step step = g_machine.Evaluate(Asking(), UnaskedMask());
+    const Machine::Step step = g_machine.Evaluate(Asking(), UnaskedMask(), ui::content_offer_dialog::IsOpen());
     if (step.act == Machine::Act::None) return;
     const std::vector<Entry> entries = EntriesOf(step.kinds);
     switch (step.act) {
         case Machine::Act::Arm:
             g_more.store(false, std::memory_order_relaxed);
-            ui::content_offer_dialog::Arm(HostKey(), HostNick(), entries.data(), entries.size());
+            ui::content_offer_dialog::Arm(++g_token, HostKey(), HostNick(), entries.data(), entries.size());
             break;
         case Machine::Act::Merge:
             ui::content_offer_dialog::Merge(entries.data(), entries.size());
@@ -129,6 +136,14 @@ void OnJoined() {
     Run();
 }
 
+void Recheck() {
+    // The player asked to be asked again (Forget, or `ask` chosen while connected): a window answered or listed before does
+    // not hold the kinds still unasked back.
+    g_machine.answered = false;
+    g_machine.listed &= ~UnaskedMask();
+    Run();
+}
+
 void OnDisconnect() {
     g_machine = Machine{};
     g_more.store(false, std::memory_order_relaxed);
@@ -140,15 +155,21 @@ bool Reopen() {
     const std::vector<Entry> entries = EntriesOf(g_machine.offered);
     g_more.store(false, std::memory_order_relaxed);
     g_machine.open = true;
-    ui::content_offer_dialog::Arm(HostKey(), HostNick(), entries.data(), entries.size());
+    ui::content_offer_dialog::Arm(++g_token, HostKey(), HostNick(), entries.data(), entries.size());
     return true;
 }
 
-void SubmitAnswer(const std::string& hostKey, const std::string& nick, const Answer (&choices)[kKindCount],
+void SubmitAnswer(uint64_t token, const std::string& hostKey, const std::string& nick, const Answer (&choices)[kKindCount],
                   bool remember) {
     std::array<Answer, kKindCount> copy{};
     for (size_t i = 0; i < kKindCount; ++i) copy[i] = choices[i];
-    ue_wrap::game_thread::Post([hostKey, nick, copy, remember] {
+    ue_wrap::game_thread::Post([token, hostKey, nick, copy, remember] {
+        // A click of a window that is gone (a newer one was armed since): its answers were for the kinds that window listed,
+        // and the newer window lists every kind still unasked.
+        if (token != g_token) {
+            UE_LOGI("content_policy: a click of a window that was replaced since was discarded");
+            return;
+        }
         Answer local[kKindCount];
         for (size_t i = 0; i < kKindCount; ++i) local[i] = copy[i];
         // A reconnect between the window's arming and the click: another host is connected, and the answer was given
@@ -195,6 +216,16 @@ bool RunSelftest() {
             check(m.Evaluate(true, k0).act == Act::None, "no offer, no window");
             m.offered |= k0;
             check(m.Evaluate(true, k0).act == Act::Arm, "the first offer is the last event: the window opens");
+        }
+        // A kind that first shows up after the click, before its answer is applied, arms a new window of every kind unasked.
+        {
+            Machine m;
+            m.worldReady = m.joined = true;
+            m.offered = k0;
+            m.Evaluate(true, k0 | k1);   // the window opens for k0
+            m.offered |= k1;
+            const Machine::Step later = m.Evaluate(true, k0 | k1, false);   // the player clicked: the window is not on screen
+            check(later.act == Act::Arm && later.kinds == (k0 | k1), "a kind offered after the click arms a new window of every unasked kind");
         }
         // The policy and the answers gate it.
         {

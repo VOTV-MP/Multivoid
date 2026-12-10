@@ -7,6 +7,7 @@
 
 #include "coop/net/protocol.h"
 #include "coop/object_content/content_adapter.h"
+#include "coop/object_content/kinds/custom_picture.h"
 #include "ue_wrap/actors/main_gamemode_pictures.h"
 
 #include <array>
@@ -248,7 +249,7 @@ namespace store {
 
 // The most ids held at once (4 MiB each at the largest side, 128 MiB in all), and the most refused ids remembered: the
 // PictureId row cap, so no refused id is forgotten while a row can still name it.
-inline constexpr size_t kMaxHeld = 32;
+inline constexpr size_t kMaxHeld = kMaxHeldPictures;
 inline constexpr size_t kMaxTombstones = 256;
 
 enum class Took : uint8_t {

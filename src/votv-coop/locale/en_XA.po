@@ -1861,8 +1861,9 @@ msgstr "[[The world clock is not available yet -- enter a world.]]"
 msgid "Their identity is not proved yet."
 msgstr "[[Their identity is not proved yet.]]"
 
-msgid "These are the host's own files. At most 32 pictures are taken, each of at most 1.9 MB; more that arrive later follow your choice."
-msgstr "[[These are the host's own files. At most 32 pictures are taken, each of at most 1.9 MB; more that arrive later follow your choice.]]"
+#, c-format
+msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s; more that arrive later follow your choice."
+msgstr "[[These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s; more that arrive later follow your choice.]]"
 
 #, c-format
 msgid "This Multivoid (b%1$s) is made for VOTV %2$s. Your game is VOTV %3$s, a newer version."

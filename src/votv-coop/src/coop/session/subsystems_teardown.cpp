@@ -336,7 +336,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     // boot sweep's one-hour cutoff would otherwise collect. On a host this clears its own per-slot streams only.
     coop::save_transfer::OnDisconnect();
     coop::object_content::OnDisconnect();  // the picture lane's tables
-    coop::content_policy::OnDisconnect();  // the host's key and this session's answers go; the gates open for a process that serves its own
+    coop::content_policy::OnDisconnect();  // the host's key and this session's answers go; the gates are shut until the next connect
     coop::content_policy::offer::OnDisconnect();  // what the host offered, and the window about it
     coop::save_notice::OnDisconnect();  // drop the save count and the once-said latch
     coop::fridge_knock_sync::OnDisconnect();

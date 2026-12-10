@@ -2352,7 +2352,8 @@ msgid "Their identity is not proved yet."
 msgstr ""
 
 #: src/ui/content_offer_dialog.cpp
-msgid "These are the host's own files. At most 32 pictures are taken, each of at most 1.9 MB; more that arrive later follow your choice."
+#, c-format
+msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s; more that arrive later follow your choice."
 msgstr ""
 
 #: src/ui/game_build_dialog.cpp

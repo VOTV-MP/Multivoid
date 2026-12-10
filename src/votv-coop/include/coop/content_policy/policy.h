@@ -19,9 +19,9 @@
 
 namespace coop::content_policy {
 
-// Until the first resolve, and for a client the gates have not yet read, both are false. A host and a solo player do
-// not apply the policy: its world's content is what it loaded and accepted, and hiding it would make one player's
-// display setting change the shared world, so its gates are open.
+// Until the first resolve, and for a process that is not a connected client, both are false: a host and a solo player do
+// not apply the policy (its world's content is what it loaded and accepted) and never ask a gate, and a client's stay shut
+// from boot until the connect edge has read its host's key.
 // Consumers never read the row: a Want asks MayFetch, a paint asks MayShow, and a consumer that must act on a change
 // (bump a generation, repaint) registers with OnChange.
 bool MayFetch(Kind kind);
@@ -37,7 +37,7 @@ void Init();
 
 // The game thread, on the client's connect edge to the host (its proof of identity is done): this process is a client
 // now, and the host's key is read. A disconnect (the aggregate teardown) is the reverse: the key and every session
-// answer go, and the gates open again for a process that serves its own content.
+// answer go, and the gates are shut again.
 void OnClientConnected();
 void OnDisconnect();
 

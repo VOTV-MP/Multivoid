@@ -244,10 +244,12 @@ void RenderContentPref() {
     const char* shown = mode == CP::Mode::Closed ? l10n::T("The saved value cannot be read -- pick one")
                                                  : l10n::T(kChoices[static_cast<size_t>(mode)].label);
     if (ImGui::BeginCombo(l10n::Label(l10n::T("Custom content"), "custom_content_mode"), shown)) {
-        for (size_t i = 0; i < sizeof(kChoices) / sizeof(kChoices[0]); ++i)
-            if (ImGui::Selectable(l10n::Label(l10n::T(kChoices[i].label), kChoices[i].id),
-                                  mode != CP::Mode::Closed && i == static_cast<size_t>(mode)))
+        for (size_t i = 0; i < sizeof(kChoices) / sizeof(kChoices[0]); ++i) {
+            const bool current = mode != CP::Mode::Closed && i == static_cast<size_t>(mode);
+            // Choosing the value already in force sets nothing: a set notifies every subscriber, changed or not.
+            if (ImGui::Selectable(l10n::Label(l10n::T(kChoices[i].label), kChoices[i].id), current) && !current)
                 coop::config::SetValue(::coop::config_registry::rows::content_custom, kChoices[i].token);
+        }
         ImGui::EndCombo();
     }
     ImGui::SameLine();

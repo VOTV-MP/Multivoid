@@ -51,9 +51,14 @@ void OnDisconnect();
 // is nothing to show it for: not a client under `ask`, or no kind offered yet.
 bool Reopen();
 
+// The player asked to be asked again (the settings' Forget, or `ask` chosen while connected): the kinds offered that this host
+// has no answer for open the window, even when one was armed or answered before. Game thread.
+void Recheck();
+
 // The window's click, from the render thread: `choices` is Yes or No for each kind the window offered and Unasked for
-// the rest. The answer is applied on the game thread, and discarded when a different host is connected by then.
-void SubmitAnswer(const std::string& hostKey, const std::string& nick,
+// the rest, `token` the arming token of the window it was made in (the one Arm was given). The answer is applied on the game
+// thread, and discarded when a different host is connected by then or a newer window was armed since.
+void SubmitAnswer(uint64_t token, const std::string& hostKey, const std::string& nick,
                   const server_memory::Answer (&choices)[kKindCount], bool remember);
 
 // True while a kind was offered after the session's answer: the passive HUD line. Any thread.

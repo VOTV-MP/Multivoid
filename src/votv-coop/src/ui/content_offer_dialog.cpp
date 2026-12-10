@@ -2,6 +2,7 @@
 
 #include "ui/content_offer_dialog.h"
 
+#include "coop/object_content/kinds/custom_picture.h"   // the ceilings the tooltip says
 #include "l10n/l10n.h"
 #include "ui/menu_sfx.h"
 #include "ui/scale.h"
@@ -25,21 +26,21 @@ using ui::scale::S;
 
 namespace {
 
-// What the game thread hands the window: the offered kinds, the host it was armed for and a serial that moves on each
-// Arm. Held behind a mutex that is taken for a copy only, never across a draw, so a fault inside a frame cannot leave
+// What the game thread hands the window: the offered kinds, the host it was armed for and the arming token of the window (the
+// counter moves on at each Arm). Held behind a mutex taken for a copy only, never across a draw, so a fault inside a frame cannot leave
 // it locked for the game thread.
 struct Shared {
     bool        present[kKindCount] = {};
     Entry       entry[kKindCount];
     std::string hostKey;
     std::string nick;
-    uint64_t    serial = 0;
+    uint64_t    token = 0;   // the arming counter's value (Arm is given it)
 };
 std::mutex        g_mu;
 Shared            g_shared;
 std::atomic<bool> g_open{false};
 
-// The render thread's own: the ticks and the Remember box, reset when a new Arm's serial is seen.
+// The render thread's own: the ticks and the Remember box, reset when a new Arm's token is seen.
 struct Choices {
     bool     seen[kKindCount] = {};
     bool     ticked[kKindCount] = {};
@@ -69,13 +70,12 @@ void Put(const Entry& e) {
 
 }  // namespace
 
-void Arm(const std::string& hostKey, const std::string& nick, const Entry* entries, size_t count) {
+void Arm(uint64_t token, const std::string& hostKey, const std::string& nick, const Entry* entries, size_t count) {
     std::lock_guard<std::mutex> lk(g_mu);
     g_shared = Shared{};
     g_shared.hostKey = hostKey;
     g_shared.nick = nick;
-    static uint64_t armed = 0;
-    g_shared.serial = ++armed;
+    g_shared.token = token;
     for (size_t i = 0; i < count; ++i) Put(entries[i]);
     g_open.store(true, std::memory_order_release);
 }
@@ -99,9 +99,9 @@ void Render() {
         snap = g_shared;
     }
     // A new Arm is a new window: the ticks and the Remember box start over.
-    static uint64_t seenSerial = 0;
-    if (seenSerial != snap.serial) {
-        seenSerial = snap.serial;
+    static uint64_t seenToken = 0;
+    if (seenToken != snap.token) {
+        seenToken = snap.token;
         g_choices = Choices{};
     }
     for (size_t i = 0; i < kKindCount; ++i) {
@@ -165,8 +165,13 @@ void Render() {
                       size.c_str());
             const std::string label = std::string(line) + "###offer_" + kKindTokens[i];
             ImGui::Checkbox(label.c_str(), &g_choices.ticked[i]);
-            Help(l10n::T("These are the host's own files. At most 32 pictures are taken, each of at most 1.9 MB; "
-                         "more that arrive later follow your choice."));
+            char ceiling[320];
+            const std::string most = coop::content_policy::offer::BytesText(coop::object_content::custom_picture::kMaxPictureBytes);
+            l10n::Fmt(ceiling, sizeof(ceiling),
+                      l10n::T("These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s; "
+                              "more that arrive later follow your choice."),
+                      static_cast<unsigned long long>(coop::object_content::custom_picture::kMaxHeldPictures), most.c_str());
+            Help(ceiling);
         }
         ImGui::Spacing();
         ImGui::Checkbox(l10n::Label(l10n::T("Remember for this server"), "coop_offer_remember"), &g_choices.remember);
@@ -196,7 +201,7 @@ void Render() {
         for (size_t i = 0; i < kKindCount; ++i)
             if (snap.present[i]) choices[i] = (download && g_choices.ticked[i]) ? Answer::Yes : Answer::No;
         g_open.store(false, std::memory_order_release);
-        coop::content_policy::offer::SubmitAnswer(snap.hostKey, snap.nick, choices, g_choices.remember);
+        coop::content_policy::offer::SubmitAnswer(snap.token, snap.hostKey, snap.nick, choices, g_choices.remember);
     }
 }
 

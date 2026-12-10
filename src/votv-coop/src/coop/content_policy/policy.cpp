@@ -25,12 +25,13 @@ struct Gates {
     bool show = false;
 };
 
-// The truth table. A process that is not a client serves its own content, so its gates are open. For a client: `all`
+// The truth table. Only a client that has read its host's key (the connect edge) has gates that open: before that, and
+// after a disconnect, both are shut (a host or a solo player never asks them, so nothing is lost). For a client: `all`
 // fetches and shows; `cached` shows what is held and fetches nothing; `off` and Closed do neither; `ask` follows this
 // host's answer: this session's first (a click made in this session, remembered or not), else the remembered one, and an
 // unasked host is a no.
 Gates Compute(Mode mode, bool client, Answer remembered, Answer session) {
-    if (!client) return {true, true};
+    if (!client) return {};
     switch (mode) {
         case Mode::All: return {true, true};
         case Mode::Cached: return {false, true};
@@ -82,12 +83,19 @@ std::atomic<Mode>                 g_mode{Mode::Closed};
 std::atomic<bool>                 g_client{false};
 std::string                       g_hostKey;  // the proved host's, "" while not a client
 Answer                            g_session[kKindCount] = {};
+std::string                       g_sessionKey;   // the host key g_session was answered for
 std::vector<void (*)(Kind)>       g_listeners;
+
+// This session's answer for a kind, only while the host connected now is the one it was given for: another key's never applies.
+Answer KeyedAnswer(const std::string& answeredFor, const std::string& host, Answer answer) {
+    return answeredFor == host ? answer : Answer::Unasked;
+}
+Answer SessionAnswer(size_t kind) { return KeyedAnswer(g_sessionKey, g_hostKey, g_session[kind]); }
 
 void Publish() {
     Gates next[kKindCount];
     for (size_t i = 0; i < kKindCount; ++i)
-        next[i] = Compute(g_mode, g_client, server_memory::Remembered(g_hostKey, static_cast<Kind>(i)), g_session[i]);
+        next[i] = Compute(g_mode, g_client, server_memory::Remembered(g_hostKey, static_cast<Kind>(i)), SessionAnswer(i));
     const uint32_t changed = Store(g_published, next);
     for (size_t i = 0; i < kKindCount; ++i) {
         if (!(changed & (1u << i))) continue;
@@ -102,9 +110,12 @@ void Publish() {
 // The content.custom row changed, or is read for the first time: resolve it (fail-closed) and publish.
 void OnRowChanged() {
     std::string token;
+    const Mode before = g_mode;
     const config::FailClosedRead read = config::ResolveFailClosed(config_registry::rows::content_custom, token);
     g_mode = read == config::FailClosedRead::Value ? ModeFromToken(token) : Mode::Closed;
     Publish();
+    // A switch to `ask` while connected: the kinds already offered that this host has no answer for open the window (E7).
+    if (g_client && g_mode == Mode::Ask && before != Mode::Ask) offer::Recheck();
 }
 
 }  // namespace
@@ -125,6 +136,8 @@ void Init() {
 
 void OnClientConnected() {
     g_client = true;
+    for (Answer& a : g_session) a = Answer::Unasked;   // an answer of an earlier connection never carries over
+    g_sessionKey.clear();
     g_hostKey = net::peer_admission::ProvedHostKey();
     if (g_hostKey.empty())
         UE_LOGW("content_policy: the host's key is not proved yet -- no remembered answer applies to this session");
@@ -138,18 +151,20 @@ bool Asking() { return g_client && g_mode == Mode::Ask; }
 void ForgetRemembered() {
     if (!server_memory::ForgetAll()) UE_LOGW("content_policy: the remembered servers are forgotten for this run only");
     Publish();
+    offer::Recheck();   // a kind this host was remembered for is unasked again: the window may open for it (E7)
 }
 
 std::string HostKey() { return g_hostKey; }
 
 bool Unasked(Kind kind) {
     const size_t i = static_cast<size_t>(kind);
-    return server_memory::Remembered(g_hostKey, kind) == Answer::Unasked && g_session[i] == Answer::Unasked;
+    return server_memory::Remembered(g_hostKey, kind) == Answer::Unasked && SessionAnswer(i) == Answer::Unasked;
 }
 
 bool ApplyAnswer(const std::string& hostKey, const std::string& nick, const Answer (&choices)[kKindCount],
                  bool remember) {
     if (!g_client || hostKey != g_hostKey) return false;
+    g_sessionKey = hostKey;
     for (size_t i = 0; i < kKindCount; ++i)
         if (choices[i] != Answer::Unasked) g_session[i] = choices[i];
     // An empty key is no memory: Remember refuses it, and the answer still holds for this session.
@@ -162,6 +177,7 @@ bool ApplyAnswer(const std::string& hostKey, const std::string& nick, const Answ
 void OnDisconnect() {
     g_client = false;
     g_hostKey.clear();
+    g_sessionKey.clear();
     for (Answer& a : g_session) a = Answer::Unasked;
     Publish();
 }
@@ -207,13 +223,20 @@ bool RunSelftest() {
                 check(!closed.fetch && !closed.show, "a row that cannot be read fetches and shows nothing");
             }
         }
-        // A host or a solo player serves its own content: open under every value.
-        bool served = true;
-        for (const Mode m : kModes) {
-            const Gates g = Compute(m, false, Answer::No, Answer::No);
-            served = served && g.fetch && g.show;
-        }
-        check(served, "a process that is not a client has its gates open");
+        // A process that is not a connected client (booting, joining, a host, a solo player) has both gates shut under every
+        // value and every answer: nothing opens before the connect edge has read the host's key.
+        bool allShut = true;
+        for (const Mode m : kModes)
+            for (const Answer a : kAnswers) {
+                const Gates g = Compute(m, false, a, a);
+                allShut = allShut && !g.fetch && !g.show;
+            }
+        check(allShut, "a process that is not a connected client has its gates shut");
+
+        // An answer is for the host it was given to: another key's never applies.
+        check(KeyedAnswer("gen:a", "gen:a", Answer::Yes) == Answer::Yes && KeyedAnswer("gen:a", "gen:b", Answer::Yes) == Answer::Unasked &&
+                  KeyedAnswer("", "gen:b", Answer::No) == Answer::Unasked,
+              "a session answer applies only to the host it was given for");
 
         check(ModeFromToken("ask") == Mode::Ask && ModeFromToken("all") == Mode::All &&
                   ModeFromToken("cached") == Mode::Cached && ModeFromToken("off") == Mode::Off,

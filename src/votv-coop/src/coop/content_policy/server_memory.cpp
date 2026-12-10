@@ -5,12 +5,14 @@
 #include "coop/atomic_file/atomic_file.h"
 #include "coop/text/name_filter.h"
 #include "coop/text/utf8_codec.h"
+#include "ue_wrap/core/hot_path_guard.h"   // UE_ASSERT_GAME_THREAD
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/paths.h"
 
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <ctime>
 #include <filesystem>
 #include <fstream>
@@ -111,9 +113,18 @@ bool ParseAnswers(std::string_view field, Answer (&out)[kKindCount]) {
     return any;
 }
 
+constexpr const char* kWhyTooLong = "longer than a line may be";
+
+// Whether any kind has an answer: a Remember of none would write a line that says nothing (and a date).
+bool AnyAnswered(const Answer (&answers)[kKindCount]) {
+    for (const Answer a : answers)
+        if (a != Answer::Unasked) return true;
+    return false;
+}
+
 // One line to a row, or the rule it broke.
 const char* ParseLine(std::string_view line, Row& row) {
-    if (line.size() > kMaxLineBytes) return "longer than a line may be";
+    if (line.size() > kMaxLineBytes) return kWhyTooLong;
     std::string_view f[4];
     size_t from = 0;
     for (int i = 0; i < 4; ++i) {
@@ -262,6 +273,7 @@ bool IsHostKey(const std::string& key) {
 }
 
 void Load() {
+    UE_ASSERT_GAME_THREAD("server_memory::Load");
     static const bool kSelftestOk = RunSelftest();
     (void)kSelftestOk;
     g_rows.clear();
@@ -289,18 +301,22 @@ void Load() {
 }
 
 Answer Remembered(const std::string& hostKey, Kind kind) {
+    UE_ASSERT_GAME_THREAD("server_memory::Remembered");
     if (static_cast<size_t>(kind) >= kKindCount) return Answer::Unasked;
     const Row* r = Find(g_rows, hostKey);
     return r ? r->answers[static_cast<size_t>(kind)] : Answer::Unasked;
 }
 
 bool Remember(const std::string& hostKey, const std::string& nick, const Answer (&answers)[kKindCount]) {
+    UE_ASSERT_GAME_THREAD("server_memory::Remember");
     if (!IsHostKey(hostKey)) return false;
+    if (!AnyAnswered(answers)) return true;   // nothing was answered: nothing to write, and no line of the file is touched
     ApplyRemember(g_rows, hostKey, CleanNick(nick), answers, Today());
     return WriteFile();
 }
 
 bool ForgetAll() {
+    UE_ASSERT_GAME_THREAD("server_memory::ForgetAll");
     g_rows.clear();
     return WriteFile();
 }
@@ -362,11 +378,30 @@ bool RunSelftest() {
             {"a date in words", a + "|pictures=yes|n|yesterday"},
             {"three fields", a + "|pictures=yes|n"},
             {"five fields", a + "|pictures=yes" + tail + "|x"},
-            {"a line past 512 bytes", a + "|pictures=yes" + tail + std::string(500, ' ')},
         };
         for (const Bad& bad : bads) {
             Report rep;
             check(Parse(bad.line + "\n", rep).empty() && rep.skipped == 1, bad.what);
+        }
+        {
+            Answer none[kKindCount] = {}, some[kKindCount] = {};
+            some[0] = Answer::No;
+            check(!AnyAnswered(none) && AnyAnswered(some), "a Remember with every kind unasked has nothing to write");
+        }
+        {
+            // A valid line cannot reach 512 bytes (a key, one kind, a 32-character nick and a date make about 220), so the cap
+            // is shown by its own reason: a line made long by its nick and kinds is skipped as too long, before any field
+            // is read, whatever the fields then hold.
+            Report rep;
+            const std::string longLine = a + "|pictures=yes,pictures=no|" + std::string(500, 'n') + "|" + d1;
+            check(longLine.size() > kMaxLineBytes && Parse(longLine + "\n", rep).empty() && rep.skipped == 1 &&
+                      std::strcmp(rep.firstWhy, kWhyTooLong) == 0,
+                  "a line past 512 bytes is skipped for its length");
+            Report ok;
+            const std::string atCap = a + "|pictures=yes|" + std::string(kMaxLineBytes - (a.size() + 14 + 1 + d1.size()), 'n') + "|" + d1;
+            check(atCap.size() == kMaxLineBytes && Parse(atCap + "\n", ok).empty() && ok.skipped == 1 &&
+                      std::strcmp(ok.firstWhy, kWhyTooLong) != 0,
+                  "a line of exactly 512 bytes is not skipped for its length");
         }
         {
             Report rep;

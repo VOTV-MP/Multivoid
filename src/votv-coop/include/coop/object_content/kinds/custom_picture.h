@@ -10,8 +10,10 @@
 
 #pragma once
 
+#include "coop/net/bulk/picture_encode.h"
 #include "coop/object_content/content_adapter.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 
@@ -24,6 +26,11 @@ namespace coop::object_content::custom_picture {
 
 // The kind's number in the picture meta.
 inline constexpr Kind kKind = 4;
+
+// The ceilings a client takes of this kind, which the offer window's tooltip says: the most pictures it holds at once, and the
+// most bytes one is on the wire (the host's encoder keeps under it).
+inline constexpr size_t kMaxHeldPictures = 32;
+inline constexpr size_t kMaxPictureBytes = coop::net::bulk::kEncodeMaxBytes;
 
 // Once at boot, from the lane's Install: the adapter. A host sends this kind nothing and a client admits only what it asked for.
 void Install();

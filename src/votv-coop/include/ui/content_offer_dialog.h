@@ -20,9 +20,10 @@
 
 namespace ui::content_offer_dialog {
 
-// Opens the window for `hostKey` / `nick` with the offered kinds as they stand now. Replaces a window already up.
-void Arm(const std::string& hostKey, const std::string& nick, const coop::content_policy::offer::Entry* entries,
-         size_t count);
+// Opens the window for `hostKey` / `nick` with the offered kinds as they stand now. Replaces a window already up. `token` is
+// the arming counter's value (it moves on at each Arm): a click is submitted with the token of the window it was made in.
+void Arm(uint64_t token, const std::string& hostKey, const std::string& nick,
+         const coop::content_policy::offer::Entry* entries, size_t count);
 
 // A kind that first showed up while the window is open: added ticked, the others' ticks kept.
 void Merge(const coop::content_policy::offer::Entry* entries, size_t count);
