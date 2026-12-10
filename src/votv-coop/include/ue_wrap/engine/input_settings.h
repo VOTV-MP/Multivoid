@@ -1,6 +1,8 @@
 // ue_wrap/engine/input_settings.h -- the keys the game itself binds: every row of its UInputSettings object's
 // ActionMappings and AxisMappings (the player-writable key table the game's own rebind screen edits). A read of the
-// class default object's two arrays, by reflected offset; no gameplay or network logic.
+// class default object's two arrays, the arrays' offsets and each row's size and member offsets all read from the engine's
+// own property and struct tables (never constants), so a row that does not read makes the table unreadable; no gameplay
+// or network logic.
 
 #pragma once
 

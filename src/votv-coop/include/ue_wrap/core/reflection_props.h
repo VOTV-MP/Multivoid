@@ -138,6 +138,13 @@ int32_t FindPropertyOffsetByPrefix(void* owningStruct, const wchar_t* prefix);
 // if the property is not found or no slot validates.
 void* PropertyInnerStruct(void* owningClass, const wchar_t* propName);
 
+// The element UScriptStruct* of a TArray-of-struct instance property (FArrayProperty::Inner, an FStructProperty, then its
+// Struct): the way to reach a native row struct's type object -- its size, its members' offsets -- for an array the engine
+// declares (the input settings' mapping rows). Both slots are the boundary FStructProperty::Struct sits at, so the
+// same two candidates are tried and each is validated through the second read landing on a live script struct. Null if the
+// property is not found, is not an array of structs, or no candidate validates. Cache the result.
+void* PropertyArrayInnerStruct(void* owningClass, const wchar_t* propName);
+
 // The UEnum* behind a byte-typed enum property (FByteProperty::Enum), e.g. a blueprint struct's
 // TEnumAsByte member: the object to ask for an enumerator's display name. It is the first payload
 // member after the FProperty base, the same boundary as FStructProperty::Struct, so both slots are

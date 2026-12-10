@@ -13,20 +13,62 @@ namespace R = ue_wrap::reflection;
 namespace ue_wrap::input_settings {
 namespace {
 
-// UE 4.27, engine-stable: FInputActionKeyMapping and FInputAxisKeyMapping are both 0x28 bytes, the row's name an FName at
-// 0 and its FKey at 0x10 (the FKey's own first member is the key's FName). An action row's four modifier flags are bits
-// 0..3 of the byte at 8, in the order Shift, Ctrl, Alt, Cmd (the engine declares them as four one-bit fields).
-constexpr int32_t kRowSize = 0x28;
-constexpr int32_t kKeyAt = 0x10;
-constexpr int32_t kFlagsAt = 8;
 // A bound on the rows read: the game's table holds under a hundred, and a header that claims more is not a table.
 constexpr int32_t kMaxRows = 2048;
+// A bound on one row's size: the two engine row structs are 0x28 bytes.
+constexpr int32_t kMaxRowBytes = 128;
 
 struct ArrayHeader {
     uint8_t* data;
     int32_t num;
     int32_t max;
 };
+
+// Where a row's members are, read from the engine's own row struct (FInputActionKeyMapping or FInputAxisKeyMapping): the
+// element size, the row's name, the key's FName (the row's Key member's offset plus FKey::KeyName's), and for an action
+// row the three modifier flags. The two structs differ -- the axis row's Key sits ahead of its Scale -- so each is read
+// on its own.
+struct RowLayout {
+    int32_t size = 0;
+    int32_t nameAt = -1;
+    int32_t keyAt = -1;
+    int32_t flagByte[3] = {-1, -1, -1};   // bShift, bCtrl, bAlt
+    uint8_t flagMask[3] = {0, 0, 0};
+};
+
+bool ResolveLayout(void* cls, const wchar_t* arrayProp, const wchar_t* nameProp, bool withFlags, RowLayout& out) {
+    void* const row = R::PropertyArrayInnerStruct(cls, arrayProp);
+    if (!row) {
+        UE_LOGW("input_settings: the row struct of %ls does not resolve", arrayProp);
+        return false;
+    }
+    out.size = R::StructSize(row);
+    out.nameAt = R::FindPropertyOffset(row, nameProp);
+    const int32_t keyMember = R::FindPropertyOffset(row, L"Key");
+    void* const keyStruct = R::PropertyInnerStruct(row, L"Key");
+    const int32_t keyName = keyStruct ? R::FindPropertyOffset(keyStruct, L"KeyName") : -1;
+    if (out.size <= 0 || out.size > kMaxRowBytes || out.nameAt < 0 || keyMember < 0 || keyName < 0) {
+        UE_LOGW("input_settings: %ls row layout unreadable (size %d, %ls at %d, Key at %d, KeyName at %d)", arrayProp, out.size,
+                nameProp, out.nameAt, keyMember, keyName);
+        return false;
+    }
+    out.keyAt = keyMember + keyName;
+    if (out.nameAt + static_cast<int32_t>(sizeof(R::FName)) > out.size ||
+        out.keyAt + static_cast<int32_t>(sizeof(R::FName)) > out.size) {
+        UE_LOGW("input_settings: %ls members run past the row's %d bytes", arrayProp, out.size);
+        return false;
+    }
+    if (!withFlags) return true;
+    static const wchar_t* const kFlags[3] = {L"bShift", L"bCtrl", L"bAlt"};
+    for (int i = 0; i < 3; ++i) {
+        if (!R::FindBoolProperty(row, kFlags[i], out.flagByte[i], out.flagMask[i]) || out.flagByte[i] < 0 ||
+            out.flagByte[i] >= out.size) {
+            UE_LOGW("input_settings: %ls of the action row does not resolve", kFlags[i]);
+            return false;
+        }
+    }
+    return true;
+}
 
 // A name for logs and compares: ASCII as it is, anything else '?'.
 std::string Narrow(const std::wstring& w) {
@@ -36,33 +78,44 @@ std::string Narrow(const std::wstring& w) {
     return s;
 }
 
-bool ReadRows(void* settings, void* cls, const wchar_t* prop, bool axis, std::vector<KeyUse>& out) {
-    const int32_t off = R::FindPropertyOffset(cls, prop);
+// An FName from a row's bytes, rendered; false for one that cannot be a name (a negative index or number, or one the
+// engine renders as nothing), so a row whose name cannot be read is never taken as a row that binds nothing.
+bool ReadName(const uint8_t* row, int32_t at, std::string& out) {
+    R::FName n{};
+    std::memcpy(&n, row + at, sizeof(n));
+    if (n.ComparisonIndex < 0 || n.Number < 0) return false;
+    out = Narrow(R::ToString(n));
+    return !out.empty();
+}
+
+bool ReadRows(void* settings, void* cls, const wchar_t* arrayProp, const wchar_t* nameProp, bool axis,
+              std::vector<KeyUse>& out) {
+    RowLayout L;
+    if (!ResolveLayout(cls, arrayProp, nameProp, !axis, L)) return false;
+    const int32_t off = R::FindPropertyOffset(cls, arrayProp);
     if (off < 0) {
-        UE_LOGW("input_settings: %ls is not on the game's InputSettings class", prop);
+        UE_LOGW("input_settings: %ls is not on the game's InputSettings class", arrayProp);
         return false;
     }
     ArrayHeader a{};
     if (!ue_wrap::SafeReadBytes(static_cast<const uint8_t*>(settings) + off, &a, sizeof(a))) return false;
-    if (a.num < 0 || a.num > kMaxRows || (a.num > 0 && !a.data)) {
-        UE_LOGW("input_settings: %ls reads as %d rows -- not a table", prop, a.num);
+    if (a.num < 0 || a.num > kMaxRows || a.max < a.num || (a.num > 0 && !a.data)) {
+        UE_LOGW("input_settings: %ls reads as %d of %d rows -- not a table", arrayProp, a.num, a.max);
         return false;
     }
     for (int32_t i = 0; i < a.num; ++i) {
-        uint8_t row[kRowSize];
-        if (!ue_wrap::SafeReadBytes(a.data + static_cast<size_t>(i) * kRowSize, row, kRowSize)) return false;
-        R::FName name{};
-        R::FName key{};
-        std::memcpy(&name, row, sizeof(name));
-        std::memcpy(&key, row + kKeyAt, sizeof(key));
+        uint8_t row[kMaxRowBytes];
+        if (!ue_wrap::SafeReadBytes(a.data + static_cast<size_t>(i) * L.size, row, static_cast<size_t>(L.size))) return false;
         KeyUse u;
-        u.action = Narrow(R::ToString(name));
-        u.key = Narrow(R::ToString(key));
         u.axis = axis;
+        if (!ReadName(row, L.nameAt, u.action) || !ReadName(row, L.keyAt, u.key)) {
+            UE_LOGW("input_settings: row %d of %ls has a name that does not read; the table is not trusted", i, arrayProp);
+            return false;
+        }
         if (!axis) {
-            u.shift = (row[kFlagsAt] & 1u) != 0;
-            u.ctrl = (row[kFlagsAt] & 2u) != 0;
-            u.alt = (row[kFlagsAt] & 4u) != 0;
+            u.shift = (row[L.flagByte[0]] & L.flagMask[0]) != 0;
+            u.ctrl = (row[L.flagByte[1]] & L.flagMask[1]) != 0;
+            u.alt = (row[L.flagByte[2]] & L.flagMask[2]) != 0;
         }
         out.push_back(std::move(u));
     }
@@ -79,7 +132,8 @@ bool ReadMappings(std::vector<KeyUse>& out) {
         UE_LOGW("input_settings: the game's InputSettings object is not found");
         return false;
     }
-    return ReadRows(settings, cls, L"ActionMappings", false, out) && ReadRows(settings, cls, L"AxisMappings", true, out);
+    return ReadRows(settings, cls, L"ActionMappings", L"ActionName", false, out) &&
+           ReadRows(settings, cls, L"AxisMappings", L"AxisName", true, out);
 }
 
 }  // namespace ue_wrap::input_settings

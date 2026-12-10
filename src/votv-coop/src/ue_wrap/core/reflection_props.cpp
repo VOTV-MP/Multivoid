@@ -7,6 +7,7 @@
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/safe_read.h"
 #include "ue_wrap/core/sdk_profile.h"
 
 #include <cwchar>
@@ -242,6 +243,23 @@ void* PropertyInnerStruct(void* owningClass, const wchar_t* propName) {
                     cand, propName, ToString(NameOf(p)).c_str());
             return p;
         }
+    }
+    return nullptr;
+}
+
+void* PropertyArrayInnerStruct(void* owningClass, const wchar_t* propName) {
+    uint8_t* field = FindPropertyField(owningClass, propName);
+    if (!field) return nullptr;
+    // FArrayProperty::Inner is the first member after the FProperty base, the same boundary as FStructProperty::Struct, and
+    // the inner FStructProperty carries its Struct at that boundary too: so one candidate slot serves both reads, and a
+    // candidate passes only when the second read lands on a live script struct.
+    for (int32_t cand : { 0x70, 0x78 }) {
+        if (g_structPropSlot >= 0 && cand != g_structPropSlot) continue;
+        void* inner = nullptr;
+        if (!SafeReadBytes(field + cand, &inner, sizeof(inner)) || !PlausibleHeapPtr(inner)) continue;
+        void* st = nullptr;
+        if (!SafeReadBytes(static_cast<uint8_t*>(inner) + cand, &st, sizeof(st)) || !LooksLikeScriptStruct(st)) continue;
+        return st;
     }
     return nullptr;
 }
