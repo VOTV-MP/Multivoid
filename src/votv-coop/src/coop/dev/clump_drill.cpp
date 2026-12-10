@@ -79,6 +79,7 @@ struct Rec {
     bool     landed = false;             // a ToPile reached it: the clump is a pile here now
 };
 std::unordered_map<uint32_t, Rec> g_recs;
+bool g_recsCapped = false;               // a materialised clump was dropped at kMaxRecs: a missing record is then no verdict
 std::vector<uint64_t> g_lagsMs;          // PropSpawn arrival to first roll pose; information only
 bool     g_rainStarted = false;
 int      g_judged = 0;
@@ -148,7 +149,11 @@ void JudgeRest(RestMark& m) {
     m.judged = true;
     const auto it = g_recs.find(m.eid);
     if (it == g_recs.end()) {
-        Verdict(RV::Outcome::Fail, "rest: the host's born clump eid=%u never reached the client", m.eid);
+        if (g_recsCapped)
+            Verdict(RV::Outcome::Invalid, "rest: the client's records were capped at %zu, eid=%u cannot be judged", kMaxRecs,
+                    m.eid);
+        else
+            Verdict(RV::Outcome::Fail, "rest: the host's born clump eid=%u never reached the client", m.eid);
         return;
     }
     if (it->second.landed) {
@@ -285,7 +290,6 @@ void Install(coop::net::Session& session) {
     g_isClient = session.role() == coop::net::Role::Client;
     if (!PS::Begin(Tag())) return;
     g_begun = true;
-    if (g_isHost) coop::trash_roll::dev::SetRestCloseObserver(&OnHostRest);
     UE_LOGI("clump_drill: armed (%s, %s)", ArmOf() == Arm::MidJoin ? "mid_join" : "rain_roll", g_isHost ? "host" : "client");
 }
 
@@ -297,6 +301,7 @@ void Tick(coop::net::Session& /*session*/) {
 
 void OnDisconnect() {
     g_recs.clear();
+    g_recsCapped = false;
     g_lagsMs.clear();
     g_judged = g_restJudged = 0;
     g_rainStarted = false;
@@ -324,7 +329,10 @@ void OnMaterialised(uint32_t eid, uint8_t chipType, bool isClump, bool convert, 
             Verdict(RV::Outcome::Fail, "pile route: a flesh pile eid=%u arrived by a PropSpawn (the census route)", eid);
         return;
     }
-    if (g_recs.size() >= kMaxRecs) return;
+    if (g_recs.size() >= kMaxRecs) {
+        g_recsCapped = true;
+        return;
+    }
     Rec r;
     r.matAt = ::GetTickCount64();
     r.mx = x; r.my = y; r.mz = z;
@@ -377,7 +385,9 @@ void OnRainSpawned() {
     PS::Mark("clump_rain");
     g_rainSpawned = true;
     g_rowsAtRain = coop::trash_roll::dev::BirthRowsOpened();
-    // The lag is measured from the rain's spawn on and costs nothing before it or in any other arm.
+    // The rest marks are the rain's rows: the boot phase's own birth rows close before the client's Begin and would be marks
+    // for clumps it never saw. The lag is measured from the rain's spawn on and costs nothing in any other arm.
+    coop::trash_roll::dev::SetRestCloseObserver(&OnHostRest);
     if (ArmOf() == Arm::RainRoll) {
         coop::clump_birth::dev::SetBirthObserver(&OnHostBirth);
         coop::trash_roll::dev::SetBornObserver(&OnHostExpress);
@@ -387,6 +397,9 @@ void OnRainSpawned() {
 void OnRainDone() {
     if (!g_begun || !g_isHost) return;
     PS::Mark("clump_done");
+    g_births.clear();
+    coop::clump_birth::dev::SetBirthObserver(nullptr);
+    coop::trash_roll::dev::SetBornObserver(nullptr);
 }
 
 CostScope::CostScope() {

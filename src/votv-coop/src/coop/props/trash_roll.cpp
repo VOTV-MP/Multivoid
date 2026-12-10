@@ -169,7 +169,9 @@ void Tick(coop::net::Session& s, void* localPlayer) {
             ++g_bornTimedOut;
             UE_LOGW("[TRASH-ROLL] HOST birth row eid=%u still moving after %d ms -- its roll is closed (a "
                     "pathological jitter)", it->eid, kBirthRowMaxMs);
-            coop::trash_channel::CloseCarry(static_cast<coop::element::ElementId>(it->eid));
+            // A clump a client's puppet holds keeps its latch: the hold is that player's, not this roll's.
+            const auto held = static_cast<coop::element::ElementId>(it->eid);
+            if (!coop::trash_channel::IsHeld(held)) coop::trash_channel::CloseCarry(held);
             it = g_rolling.erase(it);
         } else {
             ++it;

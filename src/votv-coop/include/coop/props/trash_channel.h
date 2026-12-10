@@ -164,6 +164,9 @@ void ForgetEid(coop::element::ElementId E);
 // later push can open the clump again. Idempotent. Game thread.
 void CloseCarry(coop::element::ElementId E);
 
+// Host: is E held by a client's puppet right now (a client-initiated grab)? Game thread.
+bool IsHeld(coop::element::ElementId E);
+
 // E's current sync-time context, for the local streams to stamp on each carry pose. 0 means
 // untracked or non-trash: no enforcement.
 uint8_t CtxForEid(coop::element::ElementId E);

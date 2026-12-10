@@ -47,6 +47,8 @@ struct Queued {
 std::vector<Queued> g_queue;                  // finished clump spawns, awaiting their drain
 bool g_capSaid = false;                       // the queue's refusal said for this burst
 size_t g_capRefused = 0;
+bool g_divSaid = false;                       // the first divergence of this burst said; the rest are counted
+size_t g_divFurther = 0;
 bool g_listening = false;
 dev::BirthFn g_birthObserver = nullptr;       // [dev] the drill's: told of each pileless clump at its finish
 
@@ -58,6 +60,16 @@ void OnWorldChange() noexcept {
     g_queue.clear();
     g_classVerdict.clear();
     g_capSaid = false;
+    g_divSaid = false;
+    g_divFurther = 0;
+}
+
+// The burst's divergences past the first, said once when it ends.
+void SayDivergenceTally() {
+    if (g_divFurther > 0)
+        UE_LOGW("clump_birth: %zu further DIVERGENCE(s) in this burst, the census's next pass is their route", g_divFurther);
+    g_divSaid = false;
+    g_divFurther = 0;
 }
 
 bool IsClumpClass(void* cls) {
@@ -97,7 +109,7 @@ void OnBirth(void* actor) {
 
 void OnDrain(coop::net::Session* /*session*/) {
     UE_ASSERT_GAME_THREAD("clump_birth::OnDrain");
-    if (g_queue.empty()) { g_capSaid = false; return; }
+    if (g_queue.empty()) { g_capSaid = false; SayDivergenceTally(); return; }
     const size_t take = g_queue.size() < kDrainPerTick ? g_queue.size() : kDrainPerTick;
     size_t kept = 0;   // the drained prefix compacts in place: an entry whose express sent nothing stays for a retry
     for (size_t i = 0; i < take; ++i) {
@@ -117,9 +129,14 @@ void OnDrain(coop::net::Session* /*session*/) {
                 if (kept != i) g_queue[kept] = std::move(g_queue[i]);
                 ++kept;
             } else {
-                UE_LOGW("clump_birth: DIVERGENCE eid=%u clump %p bound, no PropSpawn after %u tries -- the census's "
-                        "next pass is its only route", static_cast<unsigned>(eid), actor,
-                        static_cast<unsigned>(kMaxExpressTries));
+                if (!g_divSaid) {
+                    g_divSaid = true;
+                    UE_LOGW("clump_birth: DIVERGENCE eid=%u clump %p bound, no PropSpawn after %u tries -- the census's "
+                            "next pass is its only route (said once per burst)", static_cast<unsigned>(eid), actor,
+                            static_cast<unsigned>(kMaxExpressTries));
+                } else {
+                    ++g_divFurther;
+                }
             }
             continue;
         }
@@ -127,6 +144,7 @@ void OnDrain(coop::net::Session* /*session*/) {
     }
     g_queue.erase(g_queue.begin() + static_cast<std::ptrdiff_t>(kept),
                   g_queue.begin() + static_cast<std::ptrdiff_t>(take));
+    if (kept == 0) SayDivergenceTally();   // nothing is left to retry: this burst's divergences are all in
 }
 
 }  // namespace

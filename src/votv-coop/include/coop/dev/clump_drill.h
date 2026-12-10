@@ -1,7 +1,7 @@
 // coop/dev/clump_drill.h -- [dev] the clump birth drill: a garbage clump the game births of no pile has its id in its birth
 // frame and rolls on every peer. Ini clump_drill=rain_roll|mid_join, both peers, with flesh_rain_now on the host (the rain
-// is coop/dev/clump_probe_rain's). Game thread; plain statics. The CLIENT judges, from what it sees itself (its mirror's roll poses and its places), and says
-// `rig: VERDICT clump_<arm> PASS|FAIL|INVALID` -- a FAIL where it is decided, and nothing after it runs.
+// is coop/dev/clump_probe_rain's). Game thread; plain statics. The CLIENT judges what it sees itself (its mirror's roll poses
+// and its places) and says `rig: VERDICT clump_<arm> PASS|FAIL|INVALID` -- a FAIL where it is decided; nothing after it runs.
 //   A rain clump (chip type 5) whose host move to its ToPile is at least 250 cm is JUDGED; it is FROZEN when its mirror took no
 //   roll pose before the ToPile. A flesh pile that arrives by a PropSpawn after the rain began is the census route. A birth
 //   row the host closed by the rest rule is judged by its mark: the mirror must stand within 100 cm of the host's place (a
@@ -22,7 +22,7 @@ namespace coop::net { class Session; }
 
 namespace coop::dev::clump_drill {
 
-// Per session: the verdict tag's folder and, on the host, the rest observer. A latched read when the drill is off.
+// Per session: the verdict tag's folder. A latched read when the drill is off.
 void Install(coop::net::Session& session);
 
 // Once per pump tick, both roles: the host's ready line, the client's marks. A latched read when off.

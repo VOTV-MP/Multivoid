@@ -76,6 +76,7 @@ struct CarryLane {
     int      deadTicks = 0;  // consecutive ticks the Registry actor for this eid read dead
     int      restTicks = 0;  // ticks the clump lay free (un-held) below the rest speed, counted in steps of 3
     bool     isClump   = false;  // the lane's actor was a garbage clump when the lane opened
+    bool     bornRow   = false;  // opened by a birth or census row (OpenPushedCarry's why is not "push")
 };
 std::unordered_map<uint32_t, CarryLane> g_carry;
 struct LandSettle {
@@ -395,6 +396,7 @@ bool OpenPushedCarry(void* clump, const char* why) {
     // A push is said each time; a birth or a census open comes in bursts, so it is said for the first three and then
     // every 64th, as the sweep's own counters are.
     const bool push = std::strcmp(why, "push") == 0;
+    lane.bornRow = !push;
     int& seen = std::strcmp(why, "birth") == 0 ? g_reopenBirthSeen : g_reopenCensusSeen;
     if (push || ++seen <= 3 || seen % 64 == 0)
         UE_LOGI("[TRASH-CH] HOST carry REOPEN eid=%u ctx=%u why=%s -- the clump's roll streams until the land",
@@ -530,8 +532,13 @@ void TickCarry(coop::net::Session& s, void* localHeldActor) {
                 // The clump was consumed, destroyed with no re-pile rebind. Close the lane and
                 // broadcast a destroy for the eid so every peer drains its row: positive evidence,
                 // never a silent wedge.
-                UE_LOGW("[TRASH-CH] HOST carry eid=%u actor DIED with no re-pile -- lane CLOSED + "
-                        "PropDestroy(eid) broadcast (consumed clump; peers drain the row)", eid);
+                // A birth or census row's clump the game consumes is a normal end; a carried one dying unexpectedly is not.
+                if (lane.bornRow)
+                    UE_LOGI("[TRASH-CH] HOST carry eid=%u born clump DIED with no re-pile -- lane CLOSED + "
+                            "PropDestroy(eid) broadcast (consumed clump; peers drain the row)", eid);
+                else
+                    UE_LOGW("[TRASH-CH] HOST carry eid=%u actor DIED with no re-pile -- lane CLOSED + "
+                            "PropDestroy(eid) broadcast (consumed clump; peers drain the row)", eid);
                 coop::net::PropDestroyPayload dp{};
                 dp.key.len   = 0;
                 dp.elementId = eid;
@@ -577,6 +584,8 @@ void CloseCarry(coop::element::ElementId E) {
         UE_LOGI("[TRASH-CH] HOST CloseCarry eid=%u -- the latch closed by its roll's time limit; a settle, if any, stays",
                 static_cast<unsigned>(E));
 }
+
+bool IsHeld(coop::element::ElementId E) { return HeldByAny(static_cast<uint32_t>(E)); }
 
 void ForgetEid(coop::element::ElementId E) {
     const uint32_t eid = static_cast<uint32_t>(E);
