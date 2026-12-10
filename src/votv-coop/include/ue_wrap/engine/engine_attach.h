@@ -89,7 +89,24 @@ bool SetComponentCollisionObjectType(void* component, uint8_t channel);
 // depth, that the actor owns (OuterOf == actor). A component another actor owns (an attached actor's) is neither
 // listed nor descended. Up to `max` into `out`; returns the count, 0 for a dead actor or a root that is not a
 // primitive, and -1 when `max` or the walk's bound would leave the list partial. Game thread.
-int OwnPrimitiveComponents(void* actor, void** out, int max);
+// `stop` says why the walk ended: which bound a -1 reached (None for a complete walk, a dead actor or a root that is not
+// a primitive), that bound's value, and the counts at the moment it was reached: primitives listed (the one that tripped
+// the cap is not counted), components visited, and the largest AttachChildren count read.
+enum class WalkBound : uint8_t {
+    None,
+    PrimitiveCap,         // more primitives than `max`; `limit` is `max`
+    ComponentsVisited,    // the walk's bound of components visited
+    ChildrenPerComponent, // one AttachChildren count past the bound, which is not a count
+    PendingStack,         // more components waiting than the walk's stack holds
+};
+struct OwnWalkStop {
+    WalkBound bound = WalkBound::None;
+    int limit = 0;
+    int primitives = 0;
+    int visited = 0;
+    int largestChildren = 0;
+};
+int OwnPrimitiveComponents(void* actor, void** out, int max, OwnWalkStop& stop);
 
 // SetNotifyRigidBodyCollision on the root; false keeps the collision but silences the
 // OnComponentHit BP events (a mirror clump's landing handler would spawn a second pile).

@@ -295,7 +295,8 @@ void ClientOnBound(uint32_t eid, void* actor) {
     t.eid = eid;
     t.key = KeyOf(actor);
     void* comps[kMaxBindComps];
-    const int n = E::OwnPrimitiveComponents(actor, comps, kMaxBindComps);
+    E::OwnWalkStop walk;
+    const int n = E::OwnPrimitiveComponents(actor, comps, kMaxBindComps, walk);
     for (int i = 0; i < n; ++i) {
         BindComp b;
         b.ref.Set(comps[i]);
