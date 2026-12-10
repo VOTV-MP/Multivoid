@@ -24,6 +24,7 @@
 #include "coop/props/pile_look.h"
 #include "coop/props/pile_spawn_bind.h"  // the pile's spawn-time twin destroy and adopt
 #include "coop/props/join_membership_sweep.h"  // the claim set and the divergence sweep
+#include "coop/dev/bury_drill_throw.h"   // [dev] the swing_pile arm's pile applies
 #include "coop/dev/spawn_order_probe.h"  // the keyless load-spawn coverage probe
 #include "coop/dev/join_window_pos_trace.h"  // the keyed-prop join-window position trace
 #include "coop/dev/spawn_match_probe.h"  // the fuzzy-match candidate set and the adoption watch
@@ -367,6 +368,7 @@ void OnSpawn(const coop::net::PropSpawnPayload& payload, int senderSlot,
             coop::mirror_defer::OnMirrorSpawned(payload.elementId, mirror, coop::mirror_defer::HideCollision::Keep,
                                                 /*holdUntilQuiescence=*/payload.hasMatchPos != 0);
         }
+        if (!isClump && !skipBind) coop::dev::bury_drill_throw::NotePileApplied(coop::dev::bury_drill_throw::PileRoute::Spawn, payload.elementId, mirror);   // [dev]
         if (outSpawned) *outSpawned = mirror;
         return;
     }

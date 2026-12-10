@@ -7,7 +7,9 @@
 // one). The HOST logs the ball's place at its birth and at every poll, and says how its ball ended, as a mark the client reads: the end of
 // play the engine reported (destroyed, or streamed out), whether a dirthole_C ended within two pump ticks of it and which, and whether a
 // chip pile new since the grant stands within 100 cm of the ball's last place. The arm ends on the client's line 'throw_measure:
-// measured:' or INVALID. Game thread.
+// measured:' or INVALID. The swing_pile arm runs the same swing and judges the swing's chip pile: the host leaves the ball's last place and
+// whether a pile stands near it, the client keeps each chip pile it applies, and the first within 100 cm of that place decides: a PropConvert
+// is PASS (the ball's identity named the pile), a PropSpawn FAIL (the census did). Game thread.
 
 #pragma once
 
@@ -25,6 +27,12 @@ void TickClient();
 
 // CLIENT: a hole of the host's was born here (any), told by the dig arm's hook; one born after the swing is counted.
 void OnHoleBorn();
+
+// CLIENT, the swing_pile arm: judges the swing's pile (set once, before the swing). The receive path tells each chip pile it applies: by a
+// PropConvert (the clump's land on its id), or a PropSpawn (a pile of the host's the client had no id for). A no-op while no swing is measured.
+void SetJudgePile();
+enum class PileRoute : uint8_t { Convert, Spawn };
+void NotePileApplied(PileRoute route, uint32_t eid, void* actor);
 
 // The shovel_fill arm (coop/dev/bury_drill_use) reads the same measure. CLIENT, after Arm(): whether the throw was taken, its request id
 // (0: not asked), and whether the host refused it (with the reason); whether the host left its born mark (it granted the throw and its ball

@@ -11,6 +11,7 @@
 #include "coop/props/remote_prop.h"
 #include "remote_prop_internal.h"  // ResolveLiveActorByEid + DestroyEchoSuppressed (impl-private seam)
 
+#include "coop/dev/bury_drill_throw.h"        // [dev] the swing_pile arm's pile applies
 #include "coop/dev/pile_defer_drill.h"        // [dev] the converts that meet a deferred eid
 #include "coop/element/bind_wait.h"           // Hold: a convert for an eid whose twin is pending
 #include "coop/props/trash_mirror.h"         // Materialize / RepositionBoundNative
@@ -123,6 +124,7 @@ void* OnConvert(const coop::net::PropConvertPayload& payload, void* /*localPlaye
                 loc.X, loc.Y, loc.Z, drift);
         coop::prop_sound::PlayLandSound(cur);
         coop::trash_channel::NoteClientConvertObserved(E, false);
+        coop::dev::bury_drill_throw::NotePileApplied(coop::dev::bury_drill_throw::PileRoute::Convert, E, cur);   // [dev]
         return cur;
     }
 
@@ -163,6 +165,7 @@ void* OnConvert(const coop::net::PropConvertPayload& payload, void* /*localPlaye
             cur ? " [SYNC-MIRROR OK]" : " [no local mirror of E existed -- materialised fresh]");
     if (!wantClump) coop::prop_sound::PlayLandSound(next);  // the host-authoritative LAND thud
     coop::trash_channel::NoteClientConvertObserved(E, wantClump);
+    if (!wantClump) coop::dev::bury_drill_throw::NotePileApplied(coop::dev::bury_drill_throw::PileRoute::Convert, E, next);   // [dev]
     return next;
 }
 

@@ -27,6 +27,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -55,6 +56,8 @@ constexpr uint32_t kEndTicks = 2;                       // an end within this ma
 constexpr uint32_t kSettleTicks = kEndTicks + 1;        // the ticks the host waits after the ball's end for the ends that go with it
 constexpr float kPileNearCm = 100.f;                    // a chip pile this near the ball's last place is the ball's
 constexpr size_t kNotifyMax = 12;
+constexpr size_t kAppliedMax = 16;                      // the swing_pile arm's pile applies kept until the host says where its ball ended
+constexpr const char* kPlaceMark = "bury_throw_place";  // the host's: where its ball last stood, and whether a chip pile new since the grant stands near it
 
 // The dig montage's notify body, watched on the local player for the order of the swing's notifies (the lane's own watch of it is
 // coop/world/bury/bury_dig_client, which reads only "dig").
@@ -83,9 +86,35 @@ uint32_t g_requestId = 0;
 float g_place[3] = {}, g_vel[3] = {};
 uint32_t g_holesAfter = 0;
 
+// The swing_pile arm judges the swing's pile on this same measure: the pile's applies since the swing, and the host's mark of where its ball ended.
+bool g_judgePile = false, g_placeKnown = false, g_hostPile = false;
+ue_wrap::FVector g_hostPlace{};
+struct PileApply { PileRoute route; uint32_t eid; ue_wrap::FVector at; };
+PileApply g_applied[kAppliedMax];
+size_t g_appliedCount = 0;
+
 void Say(RV::Outcome o, const char* text) {
     g_phase = Phase::Done;
-    RV::Say(kTag, o, "throw_measure: %s", text);
+    RV::Say(kTag, o, "%s: %s", g_judgePile ? "swing_pile" : "throw_measure", text);
+}
+
+// A chip pile the client applied after the swing is the swing's own when it stands within kPileNearCm of where the host's ball ended. Decided
+// at the first such apply: by a PropConvert, the ball's identity named the pile at its birth (the arm's PASS); by a PropSpawn, no seam did and the
+// census carried it (the red's FAIL). True when it decided.
+bool JudgeApply(const PileApply& a) {
+    const float cm = Dist(a.at, g_hostPlace);
+    if (cm > kPileNearCm) return false;
+    char text[260];
+    if (a.route == PileRoute::Convert) {
+        std::snprintf(text, sizeof(text), "the client applied the swing's chip pile as a PropConvert of element %u, %.0f cm from the host ball's last place: "
+                      "the ball's identity named it at the landing", a.eid, static_cast<double>(cm));
+        Say(RV::Outcome::Pass, text);
+    } else {
+        std::snprintf(text, sizeof(text), "the client applied the swing's chip pile as a PropSpawn of element %u, %.0f cm from the host ball's last place: "
+                      "no seam named it at the landing, so it came by the census", a.eid, static_cast<double>(cm));
+        Say(RV::Outcome::Fail, text);
+    }
+    return true;
 }
 
 sg::Verdict OnNotifyPre(const sg::Call& call) {
@@ -326,6 +355,9 @@ void MarkRest(const char* how, const std::string& cause) {
                   std::sqrt(static_cast<double>(dx) * dx + static_cast<double>(dy) * dy));
     const std::string line = std::string(head) + "; " + cause + TargetText();
     UE_LOGI("bury-drill: throw_measure: the host's ball: %s", line.c_str());
+    char place[96];
+    std::snprintf(place, sizeof(place), "%.2f %.2f %.2f %d", static_cast<double>(g_last.X), static_cast<double>(g_last.Y), static_cast<double>(g_last.Z), g_pile ? 1 : 0);
+    PS::Mark(kPlaceMark, place);   // before the rest mark, so a reader of that one finds this
     PS::Mark(kRestMark, line);
     g_marked = true;
 }
@@ -360,8 +392,47 @@ void TickClient() {
     if (const char* const why = DigInvalidWhy()) return Say(RV::Outcome::Invalid, why);
     if (SwingEndedUnthrown()) return Say(RV::Outcome::Invalid, "the swing ended and the game never called throwShovelItem on a loaded shovel");
     if (g_throwSeen && g_requestId == 0) return Say(RV::Outcome::Invalid, "the throw was taken and not asked of the host (the red, or a read that failed)");
+    if (g_judgePile) {
+        std::string mark;
+        if (!g_throwSeen || g_placeKnown || !PS::Peek(kPlaceMark, mark)) return;
+        const char* s = mark.c_str();
+        char* stop = nullptr;
+        const float x = std::strtof(s, &stop);
+        const float y = std::strtof(stop, &stop);
+        const float z = std::strtof(stop, &stop);
+        const char* const flagAt = stop;
+        const long pile = std::strtol(flagAt, &stop, 10);
+        if (stop == flagAt) return Say(RV::Outcome::Invalid, "the host's mark of where its ball ended does not parse");
+        g_placeKnown = true;
+        g_hostPlace = ue_wrap::FVector{x, y, z};
+        g_hostPile = pile != 0;
+        UE_LOGI("bury-drill: swing_pile: the host's ball ended at %.0f %.0f %.0f, %s; %zu chip pile apply(ies) wait on it", static_cast<double>(x),
+                static_cast<double>(y), static_cast<double>(z), g_hostPile ? "a chip pile new since the grant stands within 100 cm" : "no chip pile new since the grant stands near it",
+                g_appliedCount);
+        if (!g_hostPile) return Say(RV::Outcome::Invalid, "the host's ball made no chip pile (it filled a hole, or came to rest): nothing for the client to see");
+        for (size_t i = 0; i < g_appliedCount; ++i)
+            if (JudgeApply(g_applied[i])) return;
+        return;
+    }
     std::string host;
     if (g_throwSeen && PS::Peek(kRestMark, host)) SayMeasured(host);
+}
+
+void SetJudgePile() { g_judgePile = true; }
+
+void NotePileApplied(PileRoute route, uint32_t eid, void* actor) {
+    if (!g_judgePile || g_phase != Phase::Wait || !actor) return;
+    ue_wrap::FVector at{};
+    if (!E::TryGetActorLocation(actor, at)) return;
+    UE_LOGI("bury-drill: swing_pile: the client applied a chip pile by a %s: element %u at %.0f %.0f %.0f, %llu ms after the swing",
+            route == PileRoute::Convert ? "PropConvert" : "PropSpawn", eid, static_cast<double>(at.X), static_cast<double>(at.Y), static_cast<double>(at.Z),
+            static_cast<unsigned long long>(coop::net::NowMs() - g_swingMs));
+    const PileApply a{route, eid, at};
+    if (g_placeKnown) {
+        JudgeApply(a);
+        return;
+    }
+    if (g_appliedCount < kAppliedMax) g_applied[g_appliedCount++] = a;
 }
 
 void OnHoleBorn() {
@@ -455,6 +526,9 @@ void OnDisconnect() {
     std::memset(g_place, 0, sizeof(g_place));
     std::memset(g_vel, 0, sizeof(g_vel));
     g_holesAfter = 0;
+    g_judgePile = g_placeKnown = g_hostPile = false;
+    g_hostPlace = ue_wrap::FVector{};
+    g_appliedCount = 0;
     g_ball.Reset();
     g_born = g_last = ue_wrap::FVector{};
     g_marked = false;

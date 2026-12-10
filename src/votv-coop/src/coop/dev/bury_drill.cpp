@@ -66,7 +66,7 @@ constexpr const char* kJoinReport = "bury_join_report";
 constexpr const char* kPulledHidden = "bury_pulled_hidden";
 constexpr const wchar_t* kBoxPath = L"/Game/objects/prop_box.prop_box_C";
 
-enum class Arm : uint8_t { Off, MoundCross, Sweep, Join, Pulled, DigReveal, Bury, ThrowMeasure, ShovelFill, PileFill };
+enum class Arm : uint8_t { Off, MoundCross, Sweep, Join, Pulled, DigReveal, Bury, ThrowMeasure, ShovelFill, PileFill, SwingPile };
 
 Arm ArmOfRow() {
     static const Arm a = [] {
@@ -80,6 +80,7 @@ Arm ArmOfRow() {
         if (v == "throw_measure") return Arm::ThrowMeasure;
         if (v == "shovel_fill") return Arm::ShovelFill;
         if (v == "pile_fill") return Arm::PileFill;
+        if (v == "swing_pile") return Arm::SwingPile;
         return Arm::Off;
     }();
     return a;
@@ -100,11 +101,15 @@ coop::dev::bury_drill_use::Mode UseModeOfRow() {
                                 : coop::dev::bury_drill_use::Mode::Bury;
 }
 
-// The arms whose client half is the dig's (coop/dev/bury_drill_dig): the dig_reveal arm, and the throw_measure arm, which digs first.
-bool IsDigArm() {
+// The arms whose swing is the throw (coop/dev/bury_drill_throw): throw_measure, which measures it, and swing_pile, which judges its pile. The dig's
+// swing is theirs, and the host measures the ball's end for both.
+bool IsSwingThrowArm() {
     const Arm a = ArmOfRow();
-    return a == Arm::DigReveal || a == Arm::ThrowMeasure;
+    return a == Arm::ThrowMeasure || a == Arm::SwingPile;
 }
+
+// The arms whose client half is the dig's (coop/dev/bury_drill_dig): the dig_reveal arm, and the arms that dig first to throw.
+bool IsDigArm() { return ArmOfRow() == Arm::DigReveal || IsSwingThrowArm(); }
 
 bool ForceWaitRow() {
     static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::bury_force_wait);
@@ -122,6 +127,7 @@ const char* ArmName(Arm a) {
     case Arm::ThrowMeasure: return "throw_measure";
     case Arm::ShovelFill: return "shovel_fill";
     case Arm::PileFill: return "pile_fill";
+    case Arm::SwingPile: return "swing_pile";
     default: return "off";
     }
 }
@@ -605,6 +611,7 @@ void SetHooks(bool host) {
         coop::bury_host::SetDrainHook(&OnHostDrain);
         if (join) coop::bury_hole_host::SetDrainHook(&coop::dev::bury_drill_dig::OnHostHoleDrain);
     } else {
+        if (ArmOfRow() == Arm::SwingPile) coop::dev::bury_drill_throw::SetJudgePile();
         coop::bury_client::SetRowHook(&OnClientRow);
         coop::bury_client::SetBuriedHook(&OnClientBuried);
         coop::bury_client::SetGoneHook(&OnClientGone);
@@ -619,7 +626,7 @@ void SetHooks(bool host) {
 
 void HostTick(coop::net::Session& s, uint64_t now) {
     if (ArmOfRow() == Arm::Join && !coop::dev::bury_drill_dig::HostHoleStaged() && !g_hostLive) return coop::dev::bury_drill_dig::StageHostHole();
-    if (ArmOfRow() == Arm::ThrowMeasure) {   // the client says the measure; the host measures the ball and marks where it ended
+    if (IsSwingThrowArm()) {   // the client says the measure; the host measures the ball and marks where it ended
         if (coop::dev::bury_drill_throw::TickHost(now)) g_over = true;
         return;
     }
@@ -733,8 +740,8 @@ void Tick(coop::net::Session* s) {
     SetHooks(host);
     const uint64_t now = coop::net::NowMs();
     if (!host) ClientTick(now);
-    if (!host && IsDigArm()) coop::dev::bury_drill_dig::TickClient(now, ArmOfRow() == Arm::ThrowMeasure);
-    if (host && (ArmOfRow() == Arm::ThrowMeasure || ArmOfRow() == Arm::ShovelFill)) coop::dev::bury_drill_throw::PumpHost();   // these arms place the ball's end in pump ticks
+    if (!host && IsDigArm()) coop::dev::bury_drill_dig::TickClient(now, IsSwingThrowArm());
+    if (host && (IsSwingThrowArm() || ArmOfRow() == Arm::ShovelFill)) coop::dev::bury_drill_throw::PumpHost();   // these arms place the ball's end in pump ticks
     if (!host && IsUseArm())
         coop::dev::bury_drill_use::TickClient(UseModeOfRow(), now);
     if (!Due(now)) return;
