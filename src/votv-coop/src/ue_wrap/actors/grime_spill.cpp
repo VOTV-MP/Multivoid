@@ -108,6 +108,7 @@ void* FindSpillWhere(const std::wstring& className, const FVector& location, flo
         void* ctx;
         void* found;
     } find{location, toleranceCm * toleranceCm, accept, ctx, nullptr};
+    // Exact by design: the caller names the decal class it matches, and the grime family's 24 classes are each their own spill.
     object_index::ForEachInstance(cls, [](void* self, void* obj, int32_t) {
         auto* f = static_cast<Find*>(self);
         FVector l{};

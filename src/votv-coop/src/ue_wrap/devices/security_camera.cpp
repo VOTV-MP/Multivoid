@@ -60,7 +60,8 @@ std::wstring DefaultKeyOf(void* cam) {
     void* cls = R::ClassOf(cam);
     for (int i = 0; i < g_defaultCount; ++i)
         if (g_defaults[i].cls.Is(cls)) return g_defaults[i].key;
-    // The class's default object is among its listed instances: found there, with no walk of the object array.
+    // The class's default object is among its listed instances: found there, with no walk of the object array. The
+    // camera's own class by design: a subclass has a default object (and a default key) of its own.
     void* cdo = nullptr;
     object_index::ForEachInstance(cls,
         [](void* ctx, void* obj, int32_t) {

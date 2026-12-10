@@ -159,6 +159,7 @@ void ResolvePending() {
         for (const Pending& e : g_pending) {
             if (!e.actorClass || std::find(walked.begin(), walked.end(), e.actorClass) != walked.end()) continue;
             walked.push_back(e.actorClass);
+            // Exact by design: the pending entry names the host's class, and a twin is a copy of that class only.
             ue_wrap::object_index::ForEachInstance(e.actorClass, &ConsiderCandidate, &sink);
         }
     }
