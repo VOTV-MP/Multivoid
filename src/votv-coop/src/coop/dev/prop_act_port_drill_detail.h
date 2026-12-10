@@ -75,6 +75,12 @@ struct Step {
     // What the step leaves in the world, counted (null: nothing). The host reads it at its seeds and again at the step's run, which
     // must have raised it; the witness's count must come to the host's.
     int32_t (*leftCount)() = nullptr;
+    // ASKER: the step's press is the walk to its prop (a body entering a sphere the game raises its own verb for): the asks and
+    // replies are counted from the walk's start, and nothing is pressed after it.
+    bool walkAsks = false;
+    // HOST: how far ahead of its own player the step's prop is spawned (0: kAheadCm), for a prop whose own overlap would run its body
+    // for the host's player at the spawn.
+    float aheadUU = 0.f;
 };
 inline constexpr uint8_t kBornFlag = 0x80;   // a data word's flags that name the host's count of what a step left (leftCount)
 

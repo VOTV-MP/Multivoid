@@ -67,14 +67,15 @@ bool Late(const char* why) {
 
 bool NeedsWitness() { return CurrentKind() != Kind::Join; }
 
-void* Spawn(const wchar_t* cls, size_t i) {
+void* Spawn(const wchar_t* cls, size_t i, float aheadUU) {
     void* const me = coop::players::Registry::Get().Local();
     const CR::Resolved r = CR::ResolveClass(cls, CR::AnyFamily(), CR::Load::Immediate);
     ue_wrap::FVector at{};
     if (r.state != CR::ClassState::Found || !r.cls || !me || !E::TryGetActorLocation(me, at)) return nullptr;
     const ue_wrap::FVector fwd = E::GetActorForwardVector(me);
     const float aside = (static_cast<float>(i) - 1.f) * kApartCm;
-    const ue_wrap::FVector to{at.X + fwd.X * kAheadCm - fwd.Y * aside, at.Y + fwd.Y * kAheadCm + fwd.X * aside, at.Z + 30.f};
+    const float ahead = aheadUU > 0.f ? aheadUU : kAheadCm;
+    const ue_wrap::FVector to{at.X + fwd.X * ahead - fwd.Y * aside, at.Y + fwd.Y * ahead + fwd.X * aside, at.Z + 30.f};
     void* const a = E::BeginDeferredSpawn(r.cls, to, ue_wrap::FRotator{});
     if (!a) return nullptr;
     ue_wrap::spawner_stamp::Stamp(r.cls, a);
@@ -318,7 +319,7 @@ void HostTick(coop::net::Session& s) {
         const Step* const steps = Steps(n);
         for (size_t i = 0; i < n; ++i) {
             if (!steps[i].cls) continue;
-            g_raw[i] = Spawn(steps[i].cls, i);
+            g_raw[i] = Spawn(steps[i].cls, i, steps[i].aheadUU);
             g_props[i].Set(g_raw[i]);
             if (!g_raw[i]) return Finish(RV::Outcome::Invalid, "the host could not spawn a %ls", steps[i].cls);
         }
