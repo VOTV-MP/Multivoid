@@ -180,7 +180,7 @@ enum class H : int {
     CSay, CWaitArmed, CWaitFire, CWaitPass,
     DSay, DWaitPass, DJudge,
     EOn, EWaitOn, ESay, EWaitPass, EJudge,
-    Arms,
+    Arms, Bind,
     FOff, FWaitOff, FSay, FWaitPass, FJudge,
     Finish
 };
@@ -371,6 +371,11 @@ void HostTick(coop::net::Session* s) {
         if (HostArms(*s)) Next();
         return;
 
+    // M: a key bound to an event in the Events pane (cheat_drill_keybind), with the setting still on.
+    case H::Bind:
+        if (HostBindArm(*s)) { g.sub = 0; g.stage = 0; Next(); }
+        return;
+
     // F: the host resets the setting; the client's next request is answered Off again.
     case H::FOff:
         g.answered[0] = CH::AnsweredFor(1, CheatReason::Off);
@@ -397,7 +402,8 @@ void HostTick(coop::net::Session* s) {
         Verdict("host", true, "A host item spawn, points and event reached the client; the client's requests were refused with "
                               "the setting off; with it on (E) four were run (Ok x4) and the story event and an unknown prop were "
                               "refused; arms G..L held (raw requests, the bucket, the removal clamp, two requests in flight, a "
-                              "withheld right, Unstuck); refused again once reset");
+                              "withheld right, Unstuck); M a key bound to an event (the game's own key refused, a free key fired the "
+                              "event once on the game thread, a client's press reached the host); refused again once reset");
         DC::Say("cheatdrill done");
         return;
     }
@@ -412,7 +418,7 @@ enum class C : int {
     CWait, CArm, CWaitReplay,
     DWait, DReqPoints, DReqSpawn, DReqEvent, DPass,
     EWait, EWaitOn, EPanes, EReqPoints, EReqSpawn, EReqAt, EReqEvent, EReqStory, EReqBad, ESent, EWaitMirror,
-    Arms,
+    Arms, Bind,
     FWait, FWaitOff, FReq, FPass,
     Finish
 };
@@ -611,6 +617,11 @@ void ClientTick(coop::net::Session& session) {
     // G..L: the hostile arms, with the setting on and this client's right held until K.
     case C::Arms:
         if (ClientArms(session)) Next();
+        return;
+
+    // M: a key bound to an event in the Events pane.
+    case C::Bind:
+        if (ClientBindArm(session)) { g.sub = 0; g.stage = 0; Next(); }
         return;
 
     // F: the setting reset; the next request is Off.

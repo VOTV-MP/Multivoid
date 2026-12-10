@@ -1,6 +1,6 @@
-// coop/dev/cheat_drill_shared.h -- what the cheat drill's two files share: coop/dev/cheat_drill (the panes and arms A..F,
-// the ticks) and coop/dev/cheat_drill_arms (the hostile arms G..L). The drill's state, the verdict calls, and the one
-// way a client sends a request and waits for its answer. Private to the two; nothing else includes it.
+// coop/dev/cheat_drill_shared.h -- what the cheat drill's files share: coop/dev/cheat_drill (the panes and arms A..F,
+// the ticks), coop/dev/cheat_drill_arms (the hostile arms G..L) and coop/dev/cheat_drill_keybind (arm M). The drill's state, the verdict calls, and the one
+// way a client sends a request and waits for its answer. Private to the three; nothing else includes it.
 
 #pragma once
 
@@ -34,6 +34,7 @@ struct State {
     unsigned replays = 0;
     float liftStartZ = 0.f, liftedZ = 0.f;   // arm L: the body's height before the lift, and read back after it
     uint32_t answered[4] = {};
+    uint32_t bindBase[4] = {};   // arm M: the event keybinds' counts (accepted, refused, fired, fired off the game thread) at its stage
     bool sent = false;
     int resultIdx = 0;
     // the hostile arms (G..L): which, and where in it
@@ -75,6 +76,10 @@ int Ask(SendFn send, Result* r, const char* arm) {
     if (Timed(kEffectBoundMs)) ClientInvalid(arm, "the host never answered the request");
     return 0;
 }
+
+// Arm M (cheat_drill_keybind): a key bound to an event, judged on both peers. True once it has passed on this peer.
+bool HostBindArm(coop::net::Session& s);
+bool ClientBindArm(coop::net::Session& s);
 
 // The hostile arms G..L, one tick each. True once every arm has passed on this peer.
 bool HostArms(coop::net::Session& s);
