@@ -5671,8 +5671,8 @@ static_assert(sizeof(ExplosionSpawnPayload) <= 256 - 20 - 8,
 // An explosion a client's own player caused (ExplosionRequest), which the host performs.
 struct ExplosionRequestPayload {
     uint8_t  kind;        // 1 projectile, 2 hand, 3 self
-    uint8_t  srcClass;    // 1 rocket, 2 sticky bomb, 3 grenade, 4 pipe bomb, 5 the player, 6 poop grenade, 7 soap grenade, 8 the fireball
-    uint32_t shotId;     // projectile: the ShotReport's number, 1..0xFFFF; 0 otherwise
+    uint8_t  srcClass;    // 1 rocket, 2 sticky bomb, 3 grenade, 4 pipe bomb, 5 the player, 6 poop grenade, 7 soap grenade
+    uint32_t shotId;      // projectile: the ShotReport's number, 1..0xFFFF; 0 otherwise
     float    pillLevel;   // self; 0 otherwise
     float    loc[3];      // projectile, hand; 0 for self
 };

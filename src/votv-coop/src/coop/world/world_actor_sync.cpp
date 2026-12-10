@@ -42,6 +42,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>   // memcpy
+#include <cwchar>    // wcscmp
 #include <memory>
 #include <mutex>
 #include <string>
@@ -51,6 +52,14 @@
 
 namespace coop::world_actor_sync {
 namespace {
+
+// The lane's per-actor lines (a spawn, a bind, a destroy) are said for the first sixty of a session: a hosted shot enrols one a
+// press, so they would otherwise pass 1 Hz.
+bool WaLineSaid() {
+    static uint32_t n = 0;
+    return ++n <= 60;
+}
+
 
 namespace P  = ue_wrap::profile;
 namespace R  = ue_wrap::reflection;
@@ -107,20 +116,27 @@ struct PendingWaSpawn {
 };
 thread_local PendingWaSpawn t_pendingWa{coop::element::kInvalidId, nullptr};
 
+// Developer red arm (config_registry_rows_dev_shots.inc): fireball_C is off the allowlist, so the host's fireball is never
+// enrolled and no mirror of it reaches a peer. The flag is read once and the test runs only after a class-name match.
+bool AllowlistEntryOff(const wchar_t* entry) {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::shots_fireball_enrol_off);
+    return s && std::wcscmp(entry, L"fireball_C") == 0;
+}
+
 // The exact class-name allowlist match for the host interceptor: no allocation, no array walk,
 // no race. The class name is the leaf name, the FindClass key.
 bool IsAllowlistedClass(void* cls) {
     if (!cls) return false;
     const auto& nm = R::NameOf(cls);
     for (size_t i = 0; i < P::name::kWorldActorAllowlistSize; ++i)
-        if (R::NameEquals(nm, P::name::kWorldActorAllowlist[i])) return true;
+        if (R::NameEquals(nm, P::name::kWorldActorAllowlist[i]) && !AllowlistEntryOff(P::name::kWorldActorAllowlist[i])) return true;
     return false;
 }
 
 // The wire class-name trust gate for the client receiver.
 bool IsAllowlistedClassNameW(const std::wstring& nm) {
     for (size_t i = 0; i < P::name::kWorldActorAllowlistSize; ++i)
-        if (nm == P::name::kWorldActorAllowlist[i]) return true;
+        if (nm == P::name::kWorldActorAllowlist[i] && !AllowlistEntryOff(P::name::kWorldActorAllowlist[i])) return true;
     return false;
 }
 
@@ -220,7 +236,7 @@ void WorldActorSpawn_POST(void* /*self*/, void* /*function*/, void* params) {
         std::lock_guard<std::mutex> lk(g_actorToWaIdMutex);
         g_actorToWaId[spawnedActor] = eid;
     }
-    UE_LOGI("world-actor[host POST]: bound actor=%p to WorldActor eid=%u typeName='%s'",
+    if (WaLineSaid()) UE_LOGI("world-actor[host POST]: bound actor=%p to WorldActor eid=%u typeName='%s'",
             spawnedActor, eid, el->GetTypeName().c_str());
 }
 
@@ -237,7 +253,7 @@ void WorldActorDestroy_PRE(void* self, void* /*function*/, void* /*params*/) {
         g_actorToWaId.erase(it);
     }
     coop::element::RetireMirror(eid);
-    UE_LOGI("world-actor[host destroy PRE]: actor=%p WorldActor eid=%u released (deferred)", self, eid);
+    if (WaLineSaid()) UE_LOGI("world-actor[host destroy PRE]: actor=%p WorldActor eid=%u released (deferred)", self, eid);
     auto* s = LoadSession();
     if (!s || !s->connected() || s->role() != coop::net::Role::Host) return;
     coop::net::EntityDestroyPayload p{};
@@ -293,7 +309,7 @@ bool WorldActorSuppress_Interceptor(void* self, void* params) {
         }
         p.elementId = static_cast<uint32_t>(eid);
         t_pendingWa = {eid, params};  // for the matching POST (same thread, same call)
-        UE_LOGI("world-actor[host]: tracked WorldActorSpawn class='%ls' eid=%u loc=(%.0f,%.0f,%.0f) "
+        if (WaLineSaid()) UE_LOGI("world-actor[host]: tracked WorldActorSpawn class='%ls' eid=%u loc=(%.0f,%.0f,%.0f) "
                 "rot=(p=%.1f y=%.1f r=%.1f)", cls.c_str(), p.elementId, p.locX, p.locY, p.locZ,
                 p.rotPitch, p.rotYaw, p.rotRoll);
         // Alone-host spawns are delivered by the join connect-snapshot instead.
@@ -657,12 +673,12 @@ unsigned int HostEnrollExSpawn(void* actor) {
         int32_t pts = -1;
         std::wstring mat;
         coop::coingun_sync::DescribeCoin(actor, pts, mat);
-        UE_LOGI("world-actor[host ex-enroll]: '%ls' eid=%u at (%.0f,%.0f,%.0f) scale=(%.2f,%.2f,%.2f) "
+        if (WaLineSaid()) UE_LOGI("world-actor[host ex-enroll]: '%ls' eid=%u at (%.0f,%.0f,%.0f) scale=(%.2f,%.2f,%.2f) "
                 "birthLen=%u points=%d mat='%ls' (EX_CallMath BeginDeferred, source-gated catch)",
                 clsW.c_str(), eid, loc.X, loc.Y, loc.Z, scl.X, scl.Y, scl.Z, p.birthLen, pts,
                 mat.empty() ? L"<unresolved>" : mat.c_str());
     } else {
-        UE_LOGI("world-actor[host ex-enroll]: '%ls' eid=%u at (%.0f,%.0f,%.0f) scale=(%.2f,%.2f,%.2f) "
+        if (WaLineSaid()) UE_LOGI("world-actor[host ex-enroll]: '%ls' eid=%u at (%.0f,%.0f,%.0f) scale=(%.2f,%.2f,%.2f) "
                 "(EX_CallMath BeginDeferred, source-gated catch)", clsW.c_str(), eid, loc.X, loc.Y,
                 loc.Z, scl.X, scl.Y, scl.Z);
     }

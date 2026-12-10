@@ -186,6 +186,10 @@ inline constexpr const wchar_t* kWorldActorAllowlist[] = {
                                    // (cig_C); its box, size and rate ride the birth blob (coop/world/world_actor_fire)
     L"plungerProjectile_C",        // a thrown plunger's flight (coop/shots/shot_hosted); a host thrower's caught as an
                                    // ex-spawn of prop_plunger_C (npc_world_enum)
+    L"fireball_C",                 // the fireball gun's fireball: the host's (coop/shots/shot_hosted), a host shooter's caught as an
+                                   // ex-spawn of prop_funGun_fireballgun_C (npc_world_enum). The krampus's throwFireball, the
+                                   // asmodena's fireball and the dev pawn's fire spawn it too, from brains a mirror does not run
+                                   // (npc_mirror.cpp), so on the host alone: enrolled here as the gun's are
     L"erieDrag_C",                 // the evil Erie hold's drag-off at its 100th hit: the host's (coop/shots/shot_hosted),
                                    // a host holder's caught as an ex-spawn of prop_erieHold_evil_C (npc_world_enum)
 };

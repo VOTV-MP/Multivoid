@@ -5,8 +5,6 @@
 
 #include "explosion_request_internal.h"  // co-located private header (src tree, not include/)
 
-#include "coop/config/config.h"
-#include "coop/config/config_registry.h"
 #include "coop/net/peer_lag.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_history.h"
@@ -20,8 +18,6 @@
 #include "coop/world/explosion_sync.h"
 
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/reflection.h"
-#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/world/explosion.h"
 #include "ue_wrap/world/explosion_source.h"
@@ -34,7 +30,6 @@ namespace {
 namespace RC = coop::explosion_recipe;
 namespace XS = ue_wrap::explosion_source;
 namespace X  = ue_wrap::explosion;
-namespace R  = ue_wrap::reflection;
 using ue_wrap::FVector;
 using coop::net::Served;
 namespace PL = coop::net::peer_lag;
@@ -92,40 +87,9 @@ void NoteAccepted(uint8_t slot, RC::RequestKind kind, XS::Kind src, const float 
 
 }  // namespace
 
-// A fireball's blast takes its class's own defaults (fireball_C's force, radius and damage, and its scale on all three
-// axes), which its Blueprint writes onto the explosion it spawns. All four names are confirmed in its bytecode; one that
-// does not read says an [ERROR] naming it, once per name, and the blast is refused: no recipe stands in for it.
-bool FireballDefaults(X::Params& params, float scale[3]) {
-    // Developer red arm (config_registry_rows_dev_shots.inc): `Force` is looked up misspelt, so its read fails as a missing name does.
-    static const bool s_badName = coop::config::ResolveFlag(::coop::config_registry::rows::shots_fireball_badname);
-    static bool s_said[5] = {};   // the class's own object, then Force, Radius, Damage, Scale
-    const auto  fail      = [](int which, const wchar_t* what) {
-        if (!s_said[which]) {
-            s_said[which] = true;
-            UE_LOGE("[EXPLOSION] fireball_C: '%ls' did not read, so a fireball's blast is refused", what);
-        }
-        return false;
-    };
-    void* const cdo = R::FindClassDefaultObject(XS::ClassName(XS::Kind::Fireball));
-    if (!cdo) return fail(0, L"the class default object");
-    const auto read = [cdo](const wchar_t* name, float& out) {
-        const int32_t off = R::FindPropertyOffset(R::ClassOf(cdo), name);
-        if (off < 0) return false;
-        out = *reinterpret_cast<const float*>(static_cast<const char*>(cdo) + off);
-        return true;
-    };
-    float sc = 1.0f;
-    if (!read(s_badName ? L"Forcee" : L"Force", params.force)) return fail(1, L"Force");
-    if (!read(L"Radius", params.radius)) return fail(2, L"Radius");
-    if (!read(L"Damage", params.damage)) return fail(3, L"Damage");
-    if (!read(L"Scale", sc)) return fail(4, L"Scale");
-    if (sc > 0.0f) scale[0] = scale[1] = scale[2] = sc;
-    return true;
-}
-
 // The blast itself: the host's own parameters for the source, spawned natively inside the lane's scope so the birth
 // seam leaves it alone; the host's capture of its begin-play carries it to every peer. Refuses and counts only its
-// own failures; the caller counts and says the accept.
+// own two failures; the caller counts and says the accept.
 bool HostSpawn(uint8_t slot, XS::Kind src, const float loc[3], float level) {
     if (!X::ResolveNow(X::Cls::Explosion)) {
         Refuse(slot, Refusal::Unresolved);
@@ -134,10 +98,6 @@ bool HostSpawn(uint8_t slot, XS::Kind src, const float loc[3], float level) {
     X::Params params{};
     float scale[3];
     RC::RecipeFor(src, level, params, scale);
-    if (src == XS::Kind::Fireball && !FireballDefaults(params, scale)) {
-        Refuse(slot, Refusal::Unresolved);
-        return false;
-    }
     const float rot[3] = {0.0f, 0.0f, 0.0f};
     void* actor = nullptr;
     {

@@ -183,6 +183,8 @@ constexpr const wchar_t* kPuffBurstOutputs[] = {L"mushroomSpore_C", nullptr};
 // A bomb bottle's break mints two ground fires; a lit cigarette left burning in a bed mints one. A client's bottle copy is refused that
 // body (coop/world/spawn_authority); a client's own cigarette keeps its own fire, as an owner with no element does.
 constexpr const wchar_t* kFireOutputs[] = {L"fire_C", nullptr};
+// The fireball gun's fire spawns a fireball_C; a client's is the host's to make (coop/shots/shot_hosted).
+constexpr const wchar_t* kFireballGunOutputs[] = {L"fireball_C", nullptr};
 // The evil Erie hold's 100th hit leaves its drag-off; a client's is the host's to make (coop/shots/shot_hosted).
 constexpr const wchar_t* kEvilErieOutputs[] = {L"erieDrag_C", nullptr};
 // A thrown plunger's projectile; a client's is the host's to make (coop/shots/shot_hosted).
@@ -212,6 +214,7 @@ constexpr ExSpawnSource kExSpawnSources[] = {
     {L"analogDScreenTest_C",     kSignalScreenOutputs},  // the signal screen: spawn_trifo mints the TriFO
     {L"blackballSpawner_C",      nullptr},          // the orb event: its ubergraph mints npc_orborb_C
     {L"prop_notebook_busterSpawner_C", kBusterNoteOutputs},  // the lantern prank's notepad: arirSlapper_C
+    {L"prop_funGun_fireballgun_C", kFireballGunOutputs},  // the fireball gun's fireball
     {L"prop_erieHold_evil_C",    kEvilErieOutputs}, // the evil Erie hold's drag-off at its 100th hit
     {L"prop_plunger_C",          kPlungerOutputs},  // a thrown plunger's flight
 };

@@ -46,8 +46,8 @@ namespace SG = ue_wrap::script_gate;
 using ue_wrap::FRotator;
 using ue_wrap::FVector;
 
-// The twelve bodies: the base class's, which the pistol, the shotgun and the minigun run, the crossbow's own, the four
-// launchers' and the six hosted rows'. The rpg, the sticky launcher, the fireball gun, the kavotia gun, the Igetis gun
+// The twelve bodies: the base class's, which the pistol, the shotgun and the minigun run, the crossbow's own, the three
+// launchers' and the seven hosted rows' (the fireball gun's among them). The rpg, the sticky launcher, the fireball gun, the kavotia gun, the Igetis gun
 // and the doohickey each override the base's fire function without calling it; the witch car has no gun, its left mouse button spawns the
 // rocket inline in its input event.
 UE_FACT_FN(kRowFireGun,      "shots", L"prop_funGun_C",          L"fireBulletPrimary", Declared);
@@ -118,6 +118,7 @@ struct Body {
     bool                  open = false;
     uint16_t              seq  = 0;
     bool                  viewRead = false;
+    bool                  ask = false;     // a hosted row: the host will judge this body's shot, so it is cancelled or held and reported
     FVector               origin{};
     FVector               dir{};
     coop::net::ShotHitEntry entries[kMaxEntries] = {};
@@ -279,6 +280,7 @@ FVector EndOf(const Body& b) {
 // A launcher's body that spawned nothing (a press the game refused) fired nothing, and cues nothing.
 void CueOwnShot(const Body& b, const FVector& end) {
     if (b.row->kind == Kind::Launcher && b.nBorn == 0) return;
+    if (b.row->hosted == HostedMode::Dissolve && b.nBorn == 0) return;   // a press or a hit that fired nothing
     const float origin[3] = {b.origin.X, b.origin.Y, b.origin.Z};
     const float dir[3]    = {b.dir.X, b.dir.Y, b.dir.Z};
     const float to[3]     = {end.X, end.Y, end.Z};
@@ -294,6 +296,7 @@ void SendShot(Body& b, const FVector& end) {
     b.nEntries     = 0;
     if (b.row->kind == Kind::Launcher && b.nBorn == 0) return;
     if (b.row->hosted == HostedMode::Dissolve && b.nBorn == 0) return;
+    if (b.row->kind == Kind::Hosted && !b.ask) return;   // the body ran as the game made it: nothing is asked of the host
     if (!b.viewRead) {
         coop::shots::outbox::Abandon(b.seq, b.entries, n);
         return;
@@ -385,13 +388,16 @@ SG::Verdict OnFirePre(const SG::Call& call) {
     b.altBorn   = false;
     b.first.Reset();
     // A shot is told to a peer or to the host; with none world-ready it is told to no one, so its view is not read.
-    // A dissolved shot's actor is made where the item stands, facing its way: the Erie hold's drag-off at its transform.
-    b.viewRead  = AnyPeerReady() && (b.row->hosted == HostedMode::Dissolve ? ItemView(call.object, b.origin, b.dir)
-                                                                          : ReadView(call.object, b.origin, b.dir));
+    // A dissolved shot of an item that is no gun is made where the item stands, facing its way: the Erie hold's drag-off at its
+    // transform. A gun's is made where its own Blueprint makes it, at its view: the fireball at the camera.
+    const bool fromItem = b.row->hosted == HostedMode::Dissolve && !b.row->heldIsGun;
+    b.viewRead  = AnyPeerReady() && (fromItem ? ItemView(call.object, b.origin, b.dir) : ReadView(call.object, b.origin, b.dir));
     if (IsClient() && b.row->kind == Kind::Launcher) coop::shots::outbox::BodyOpened(b.seq);
-    // A cancel row's body is cancelled only while the host will judge the shot (hosted::HostWillJudge): before that the
-    // gun's own shot plays, and nothing is lost for want of a judge.
-    if (IsClient() && b.row->hosted == HostedMode::Cancel && hosted::HostWillJudge()) {
+    // A hosted row's shot is the host's only when the host will judge it AND a report will be sent (the view read): that one
+    // decision cancels a cancel body, holds a dissolve body's actor and cuts a reach body's overlap. Otherwise the body runs as
+    // the game made it and reports nothing: the shot plays locally and is not lost, and no judged copy is made beside it.
+    b.ask = b.row->kind == Kind::Hosted && IsClient() && hosted::HostWillJudge() && b.viewRead;
+    if (b.ask && b.row->hosted == HostedMode::Cancel) {
         if (!hosted::CancelOff()) return CancelHosted(b);
         ++coop::shots::detail::MutCounters().hostedOwnRan;   // the red: the body runs here
     }
@@ -405,6 +411,8 @@ void OnFirePost(const SG::Call&) {
     if (!b.open) return;
     b.open = false;
     ++g_counters.bodies;
+    // A dissolve row's local actor is finished now: it is hidden and its tick off before the engine ticks it.
+    if (IsClient() && b.row->hosted == HostedMode::Dissolve && b.nBorn > 0) hosted::PrepareHeld(b.seq);
     const bool say = g_bodiesSaid < kSaidCap;
     if (say) ++g_bodiesSaid;
     SettleOrigin(b);
@@ -629,6 +637,7 @@ void Tick() {
         }
     }
     SendRetired();
+    hosted::TickHeld();
     // A client lets go what the hand announce held; the host serves its senders' queues. Each is idle on the other role.
     outbox::Tick();
     judge::Tick();
@@ -645,19 +654,20 @@ bool OnBirth(void* sourceObject, void* born) {
         if (!b.open || !b.row) continue;
         void* fn = b.fn.Get();
         if (!fn || !SG::IsBodyActive(fn) || !ShotClassMatches(*b.row, cls)) continue;
-        // A hosted shot is the host's to make: a client's own birth is dissolved (a dissolve row) or counted as one this
-        // client made (a cancel row whose cancel the red turned off); the host's own is its world's, held by no registry.
+        // A hosted shot is the host's to make: a client's own birth is held for the confirm (a dissolve row) or counted as
+        // one this client made (a cancel row whose cancel the red turned off, or a body that asked nothing of the host); the
+        // host's own is its world's, held by no registry.
         if (b.row->kind == Kind::Hosted) {
             if (b.nBorn < UINT8_MAX) ++b.nBorn;
             if (!IsClient()) return false;
-            if (b.row->hosted == HostedMode::Dissolve && !hosted::DissolveOff()) {
+            if (b.row->hosted == HostedMode::Dissolve && b.ask && !hosted::DissolveOff()) {
                 // The red: dissolved at its birth, before any cue.
                 if (hosted::DissolveEarly()) {
                     ++coop::shots::detail::MutCounters().hostedDissolvedEarly;
                     return true;
                 }
-                // The shooter's own shot plays out until the host's confirm dissolves it (hosted::Confirm).
-                hosted::HoldLocal(b.seq, born);
+                // The body waits, hidden, for the host's confirm (hosted::Confirm), or its row's lifetime bound.
+                hosted::HoldLocal(b.seq, born, b.row->maxLifeMs);
                 return false;
             }
             ++coop::shots::detail::MutCounters().hostedOwnMade;
@@ -684,7 +694,7 @@ bool OnBirth(void* sourceObject, void* born) {
 
 bool HostedReachBodyActive() {
     for (const Body& b : g_body) {
-        if (!b.open || !b.row || b.row->hosted != HostedMode::Reach) continue;
+        if (!b.open || !b.row || b.row->hosted != HostedMode::Reach || !b.ask) continue;
         void* fn = b.fn.Get();
         if (fn && SG::IsBodyActive(fn)) return true;
     }

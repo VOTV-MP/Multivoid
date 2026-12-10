@@ -79,6 +79,10 @@ constexpr float kDegToRad = 3.14159265358979f / 180.0f;
 enum Log : int { kJudged, kRefused, kApplied, kEntryRefused, kRetired, kLogKinds };
 constexpr uint32_t kSaidCap = 20;
 
+// A refused hosted report plays the deny sound for its asker at most this often: the sound is an engine call and a send, and a
+// flood of refused reports must stay one cheap refusal each.
+constexpr uint64_t kDenyEveryMs = 500;
+
 static_assert(coop::net::kShotHitMaxHits >= coop::net::kShotReportMaxHits, "an Item holds either message's entries");
 
 // The puppet's eye and its newest streamed aim as the host held them when the message arrived: a hitscan shot is judged
@@ -111,6 +115,7 @@ struct SlotState {
     coop::net::IntentBucket  buckets[kRowCount];
     uint32_t                 said[kLogKinds]  = {};
     uint32_t                 total[kLogKinds] = {};
+    uint64_t                 denyAtMs = 0;   // when the asker last heard the deny sound
 };
 
 coop::roster_ledger::PerSlotState<SlotState> g_slots;
@@ -478,7 +483,10 @@ Served ServeReport(uint8_t slot, SlotState& st, const Item& it) {
     }
     if (why) {
         // A hosted shot's asker could not foresee the refusal: the game's deny sound plays for it alone.
-        if (row->kind == Kind::Hosted && s) coop::requester_feedback::Deny(*s, slot);
+        if (row->kind == Kind::Hosted && s && now - st.denyAtMs >= kDenyEveryMs) {
+            st.denyAtMs = now;
+            coop::requester_feedback::Deny(*s, slot);
+        }
         // A refused shot is kept, so a hit that names it is refused as that shot's; a seq already in the ring is not
         // overwritten. The report's entries are not judged, but a prop they strike is converged to the host's own pose.
         if (!st.ring.Find(it.seq)) {

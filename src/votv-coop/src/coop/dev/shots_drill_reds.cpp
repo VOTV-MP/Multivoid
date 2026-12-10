@@ -37,6 +37,10 @@ namespace {
 
 // A shot number the shooter's own fire bodies never reach: these arms fire no gun.
 constexpr uint16_t kForgedSeq = 4000;
+// hosted_rate's reports: one more than the Erie row's bucket (burst 2) holds.
+constexpr int kRateReports = 3;
+// hosted_wall's origin lies this far under the shooter's eye: within the row's reach (400 cm) and behind the floor it stands on.
+constexpr float kWallDropCm = 300.f;
 // The element id the forged entry names: one no element holds, so a report that reaches the judge cannot strike anything.
 constexpr uint32_t kForgedTarget = 0x7FFFFFFEu;
 // The forged entry's impulse: past the receive boundary's bound of 1e7.
@@ -59,9 +63,15 @@ bool SendForged(coop::net::Session& s, const Spec& sp, const Vec& origin, const 
     coop::net::ShotReportPayload p{};
     p.row = sp.rowId;
     p.shotSeq = kForgedSeq;
-    p.origin[0] = origin.X; p.origin[1] = origin.Y; p.origin[2] = origin.Z;
-    p.end[0] = end.X; p.end[1] = end.Y; p.end[2] = end.Z;
-    const float dx = end.X - origin.X, dy = end.Y - origin.Y, dz = end.Z - origin.Z;
+    // hosted_dir: the aim reported is the opposite of the one the shooter looks along; hosted_wall: the origin reported is
+    // 3 m under the shooter's eye, inside reach and behind the floor. Each is the single fault its arm's reason names.
+    Vec at = end;
+    Vec from = origin;
+    if (sp.arm == Arm::HostedDir) at = {2.f * origin.X - end.X, 2.f * origin.Y - end.Y, 2.f * origin.Z - end.Z};
+    if (sp.arm == Arm::HostedWall) from.Z -= kWallDropCm;
+    p.origin[0] = from.X; p.origin[1] = from.Y; p.origin[2] = from.Z;
+    p.end[0] = at.X; p.end[1] = at.Y; p.end[2] = at.Z;
+    const float dx = at.X - origin.X, dy = at.Y - origin.Y, dz = at.Z - origin.Z;
     const float len = std::sqrt(dx * dx + dy * dy + dz * dz);
     if (len > 1.f) {
         p.dir[0] = dx / len; p.dir[1] = dy / len; p.dir[2] = dz / len;
@@ -85,6 +95,16 @@ bool SendForged(coop::net::Session& s, const Spec& sp, const Vec& origin, const 
         for (uint8_t i = 0; i < n && i < coop::net::kShotReportMaxHits; ++i) p.hits[p.nHits++] = EntryAt(targetEid, end);
         bytes += sizeof(coop::net::ShotHitEntry) * p.nHits;
     }
+    if (sp.arm == Arm::HostedRate) {
+        // hosted_rate: three reports of the Erie hold's row from an empty hand, the row's bucket holding two. The bucket's token
+        // is taken before the holder is asked, so the first two are refused 'gun not held' and the third 'rate'.
+        // Sent in one tick, so the three reach the judge's queue together and the bucket sees them back to back.
+        for (int i = 0; i < kRateReports; ++i) {
+            p.shotSeq = static_cast<uint16_t>(kForgedSeq + i);
+            if (!s.SendReliable(coop::net::ReliableKind::ShotReport, &p, static_cast<int>(bytes))) return false;
+        }
+        return true;
+    }
     if (!s.SendReliable(coop::net::ReliableKind::ShotReport, &p, static_cast<int>(bytes))) return false;
     if (sp.arm != Arm::ForgedKey) return true;
     // The same tick, so the report is queued before the hit that names it: the entry reaches a refused shot's ring entry.
@@ -104,6 +124,8 @@ Forged ForgedOutcome(const Spec& sp, const SH::LaneCounters& now, const SH::Lane
         return Forged::Judged;
     }
     if (now.refused == base.refused) return Forged::Waiting;
+    // The bucket's arm decides once every report has its verdict: the first two are refused for the holder, the third for 'rate'.
+    if (sp.arm == Arm::HostedRate && now.refused - base.refused < static_cast<uint64_t>(kRateReports)) return Forged::Waiting;
     if (SH::RefusedFor(now, sp.refuses) > SH::RefusedFor(base, sp.refuses)) return Forged::Refused;
     std::snprintf(text, n, "the report was refused for '%s', wanted '%s'", RisenReason(now, base), sp.refuses);
     return Forged::WrongReason;

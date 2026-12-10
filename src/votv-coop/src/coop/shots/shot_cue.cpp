@@ -114,6 +114,12 @@ void CloseRocket(uint16_t seq) {
     }
 }
 
+// Developer red arm (config_registry_rows_dev_shots.inc): the host sends no confirm.
+bool ConfirmOff() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::shots_hosted_confirm_off);
+    return s;
+}
+
 }  // namespace
 
 void Install(coop::net::Session* s) { g_session.store(s, std::memory_order_release); }
@@ -147,9 +153,10 @@ SlotMask SendJudged(uint8_t shooter, const Row& row, uint16_t seq, bool alt, con
         show::Play(p);
     }
     // A dissolve row's shooter is also told, whatever the near list: its own copy of the cue is the host's CONFIRM that the
-    // shot was judged and made, and its local body is dissolved on it (shot_hosted.h, Confirm). MTA's shooter keeps its own
-    // shot and is told nothing; here the confirm is what lets an unconfirmed shot play out locally instead of being lost.
-    if (row.hosted == HostedMode::Dissolve && shooter != kHostSlot &&
+    // shot was judged and made, and its held placeholder is destroyed on it (shot_hosted.h, Confirm). MTA's shooter is told
+    // nothing; Source's predicted entity is acknowledged by the real one's arrival (c_baseentity.cpp:2091-2106), where here the
+    // acknowledgement is a ShotCue by seq beside the host's actor, and a placeholder no confirm reaches ends at its bound.
+    if (row.hosted == HostedMode::Dissolve && shooter != kHostSlot && !ConfirmOff() &&
         s->SendReliableToSlot(shooter, coop::net::ReliableKind::ShotCue, &p, static_cast<int>(sizeof(p)))) {
         ++lane.cueMsgs;
         ++lane.hostedConfirmsSent;

@@ -18,7 +18,7 @@ namespace coop::shots {
 enum class Kind : uint8_t { Hitscan, Spawn, Launcher, Hosted };
 
 // How a client's own hosted shot is kept from being made on its machine: cancel (its body is cancelled at the gate and
-// the report is sent from its PRE), dissolve (its body runs and the shot actor born in it is dissolved at its birth; a
+// the report is sent from its PRE), dissolve (its body runs and the shot actor born in it is held hidden until the host's confirm; a
 // body that made none reports nothing), reach (its body runs with its world reach cut: the sonic gun's overlap finds
 // nothing, and the host runs the push). None for every other kind.
 enum class HostedMode : uint8_t { None, Cancel, Dissolve, Reach };
@@ -26,6 +26,10 @@ enum class HostedMode : uint8_t { None, Cancel, Dissolve, Reach };
 // How the host bounds a blast's place by the shot: none (no blast), flight (the rocket's speed times its flight time),
 // fixed (a sticky bomb rides what it struck, so only the world bounds it).
 enum class BlastModel : uint8_t { None, Flight, Fixed };
+
+// A dissolve row's local body is held for the host's confirm and destroyed at its row's maxLifeMs when none comes (the host
+// refused, and says nothing): one round trip at its worst plus the host's judge queue and slack. A bound on a product object.
+inline constexpr uint32_t kHeldLifeMs = 2000;
 
 // entryLifeMs of a row whose judged shot lives until its blast.
 inline constexpr uint32_t kUntilBlast = UINT32_MAX;
@@ -46,11 +50,11 @@ struct Row {
     float          damageCap;    // the most damage per counted hit; above it is clamped
     float          speedCmS;     // spawn and launcher: the firing Blueprint's speed, never the shot class's own
     uint32_t       entryLifeMs;  // how long a judged shot may be named by a hit or a blast
-    uint32_t       maxLifeMs;    // how long a show copy lives
+    uint32_t       maxLifeMs;    // how long a show copy lives; a dissolve row's held body, how long it waits for the confirm
     uint32_t       maxFlightMs;  // spawn: how long the shot actor flies and may still hit; 0 where no flight is judged
     const wchar_t* shotClass;    // the exact class the gun's body spawns, or null
     const wchar_t* shotClassAlt; // the same gun's second class (the crossbow's zeus bolt), or null
-    uint8_t        blastSrc;     // the explosion request's srcClass: 1 rocket, 2 sticky bomb, 8 fireball, 0 none
+    uint8_t        blastSrc;     // the explosion request's srcClass: 1 rocket, 2 sticky bomb, 0 none
     BlastModel     blastModel;
     HostedMode     hosted;       // a hosted row's: how the client's own is kept from being made
     const wchar_t* hostFlag;     // a hosted shot actor's bool its item's own spawn sets true before the finish, or null
@@ -112,14 +116,22 @@ inline constexpr Row kRows[] = {
      .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 10000.f, .entryLifeMs = 32000, .maxLifeMs = 32000,
      .maxFlightMs = 0,
      .shotClass = L"prop_rocket_C", .shotClassAlt = nullptr, .blastSrc = 1, .blastModel = BlastModel::Flight},
-    // The fireball gun's fireball flies at the 2500 cm/s its fire body sets and blasts as a rocket does, with its own class's
-    // force, damage and radius (explosion_request_host.cpp); its body overrides the base's and spawns a fireball_C. It
-    // reloads in 1 s and its magazine holds 1.
-    {.id = 8, .heldClass = L"prop_funGun_fireballgun_C", .seat = false, .kind = Kind::Launcher, .fungunRule = true, .heldIsGun = true,
-     .bulletReload = 1.0f, .burst = 1, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
-     .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 2500.f, .entryLifeMs = 32000, .maxLifeMs = 0,
-     .maxFlightMs = 0,
-     .shotClass = L"fireball_C", .shotClassAlt = nullptr, .blastSrc = 8, .blastModel = BlastModel::Flight},
+    // The fireball gun's fireball is the host's, as the plunger's projectile is: the client's own fireball (born at the camera
+    // with Velocity set to the aim times 2500) is held until the host's confirm and dissolved, and the host makes a
+    // fireball_C from the report's origin and aim, owned by the shooter's puppet, enrolled on the world-actor lane. Its own
+    // begin play flies it as a physics sphere (it falls: 31 m in 2.5 s measured) and its own tick blasts at what it strikes,
+    // a native explosion the host's capture carries to every peer. Its body overrides the base's and spawns a fireball_C.
+    // Join: the fireball is a world actor, re-sent to a joiner in flight (world_actor_sync.h, QueueConnectBroadcastForSlot);
+    // its mirror runs no begin play (spawn_authority) and no tick. A blast already made is an instant nothing replays.
+    // Bucket, by the arc's formula (refill = 1.5 / max(reload, 0.1 s press floor), burst = min(magazine, 30)): the gun's base
+    // class has reload 1 s and a magazine of 1 (prop_funGun.cpp:12,15), and the floor is the arc's for a press-gated row, so
+    // an honest press is never refused by rate. Other fireball spawners (the krampus's, the asmodena's, the dev pawn's) run
+    // their brains on the host only (a mirror's AI is off, npc_mirror.cpp), so their fireballs are the host's as this one is.
+    {.id = 8, .heldClass = L"prop_funGun_fireballgun_C", .seat = false, .kind = Kind::Hosted, .fungunRule = true, .heldIsGun = true,
+     .bulletReload = 0.1f, .burst = 1, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
+     .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 2500.f, .entryLifeMs = 500, .maxLifeMs = kHeldLifeMs, .maxFlightMs = 0,
+     .shotClass = L"fireball_C", .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None,
+     .hosted = HostedMode::Dissolve, .hostFlag = nullptr, .hostVelocity = L"Velocity"},
     // The hosted rows. The kavotia gun's and the Igetis gun's shots trace 50000 cm from their actor and blast at what they
     // strike; the doohickey's laser shoots in its begin play. Each gun's body is its own override of the base's fire. Their
     // bulletReload is 0 (a shot a press, magazines of 100, 100 and 13): 0.5 s is a press floor, as the crossbow's is.
@@ -157,15 +169,17 @@ inline constexpr Row kRows[] = {
     // QueueConnectBroadcastForSlot), so one mid-flight or landed is mirrored for it.
     {.id = 13, .heldClass = L"prop_erieHold_evil_C", .seat = false, .kind = Kind::Hosted, .fungunRule = false, .heldIsGun = false,
      .bulletReload = 1.0f, .burst = 2, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
-     .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0, .maxFlightMs = 0,
+     .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = kHeldLifeMs, .maxFlightMs = 0,
      .shotClass = L"erieDrag_C", .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None,
      .hosted = HostedMode::Dissolve, .hostFlag = L"followVelocity"},
     // A thrown plunger: its right use spawns a plungerProjectile_C at the plunger, leaving along the aim at 2500 cm/s (its
     // `vel`), and the plunger is gone from the hand; the projectile flies and, landed, leaves a frozen plunger where it
     // struck. The projectile is the host's, a world actor every peer mirrors; the frozen plunger is the host's prop.
+    // Join: the projectile is enrolled when made and re-sent to a joiner with every enrolled world actor
+    // (world_actor_sync.h, QueueConnectBroadcastForSlot); the plunger it leaves is a prop the join's snapshot carries.
     {.id = 15, .heldClass = L"prop_plunger_C", .seat = false, .kind = Kind::Hosted, .fungunRule = false, .heldIsGun = false,
      .bulletReload = 0.5f, .burst = 4, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
-     .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 2500.f, .entryLifeMs = 500, .maxLifeMs = 0, .maxFlightMs = 0,
+     .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 2500.f, .entryLifeMs = 500, .maxLifeMs = kHeldLifeMs, .maxFlightMs = 0,
      .shotClass = L"plungerProjectile_C", .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None,
      .hosted = HostedMode::Dissolve, .hostFlag = nullptr, .hostVelocity = L"vel"},
 };

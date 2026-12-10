@@ -117,6 +117,7 @@ UE_FACT_FN(kRowMicrowaveWendSkull, "spawn_authority", L"prop_wendSkull_C", L"mic
 UE_FACT_FN(kRowAttemptExplodePuffball, "spawn_authority", L"prop_puffballMature_C", L"attemptExplode", Declared);
 UE_FACT_FN(kRowBeginPlayPuffBurst, "spawn_authority", L"puffballExplosion_C", L"ReceiveBeginPlay", Declared);
 UE_FACT_FN(kRowBeginPlayLaser, "spawn_authority", L"doohickeyLazer_C", L"ReceiveBeginPlay", Declared);
+UE_FACT_FN(kRowBeginPlayFireball, "spawn_authority", L"fireball_C", L"ReceiveBeginPlay", Declared);
 UE_FACT_FN(kRowSpawnTotemWendussy, "spawn_authority", L"wendussy_C", L"spawnTotem", Declared);
 UE_FACT_FN(kRowDisappearWendussy, "spawn_authority", L"wendussy_C", L"disappear", Declared);
 
@@ -249,6 +250,10 @@ constexpr Row kRows[] = {
     // the host. Its scare, its owner (player 0) and its camera reads stay the local player's own. A wasp swarm only chases and
     // stings player 0, the local player, and the dreamer and spore bodies hold no other world effect, so they run.
     {&kRowBeginPlayLaser,                 "doohickeyLazer.ReceiveBeginPlay"},
+    // A fireball flies from its begin play (its physics sphere takes the Velocity) and blasts at what its tick strikes: the host's
+    // crosses on the world-actor lane and its blast with the explosion capture, so a client's copy, a mirror or the shooter's
+    // own held one, flies and blasts none.
+    {&kRowBeginPlayFireball,              "fireball.ReceiveBeginPlay"},
     {&kRowSpawnTotemWendussy,             "wendussy.spawnTotem"},
     {&kRowDisappearWendussy,              "wendussy.disappear"},
 

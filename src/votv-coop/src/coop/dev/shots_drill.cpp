@@ -60,10 +60,11 @@ constexpr Spec kSpecs[] = {
     // crosses as a player's birth. No judged shot, no cue; the host counts the birth it accepts and the watcher the prop.
     {"flare", Arm::Flare, 0, L"fungun_flaregun", L"prop_funGun_flaregun_C",
      L"/Game/objects/prop_funGun_flaregun.prop_funGun_flaregun_C", 1, Show::Prop, nullptr, false, false, nullptr, false},
-    // The fireball gun level 15 m ahead: its fireball is the shooter's, no copy is shown, its blast where it strikes the host's.
+    // The fireball gun level 15 m ahead: the host makes the fireball, a world actor the watcher sees as a mirror in flight, and
+    // its own blast, captured on the host and applied on the watcher; the shooter's own is dissolved at the host's confirm.
     {"fireball", Arm::Fireball, 8, L"fungun_fireballgun", L"prop_funGun_fireballgun_C",
-     L"/Game/objects/prop_funGun_fireballgun.prop_funGun_fireballgun_C", 1, Show::Planted, nullptr, true, false, nullptr, false,
-     nullptr, Use::Gun, false, L"fireball_C"},
+     L"/Game/objects/prop_funGun_fireballgun.prop_funGun_fireballgun_C", 1, Show::Made, L"fireball_C", false, false, nullptr,
+     false, nullptr, Use::Gun, true, false, true},
     // The hosted arms (coop/shots/shot_hosted.h). Each item's hand row is its class default's own name.
     {"kavotia", Arm::Kavotia, 9, nullptr, L"prop_funGun_kavotia_C", L"/Game/objects/prop_funGun_kavotia.prop_funGun_kavotia_C",
      1, Show::Cue, nullptr, false, false, nullptr, false, nullptr, Use::Gun, true},
@@ -82,6 +83,27 @@ constexpr Spec kSpecs[] = {
     // The shooter holds nothing and reports the Erie hold's drag-off: refused as no item held, and the host makes nothing.
     {"hosted_forged", Arm::HostedForged, 13, nullptr, nullptr, nullptr, 0, Show::Made, L"erieDrag_C", false, false, "gun not held",
      false, nullptr, Use::Hit, true},
+    // The shooter reports the Erie hold's row three times from an empty hand, one more than its bucket holds: the first two
+    // are refused as no item held and the third as 'rate', the bucket's check coming before the holder's.
+    {"hosted_rate", Arm::HostedRate, 13, nullptr, nullptr, nullptr, 0, Show::Made, L"erieDrag_C", false, false, "rate",
+     false, nullptr, Use::Hit, true},
+    // Forged reports of the kavotia row from a shooter that holds the gun: its aim reversed (refused 'not facing'), its origin
+    // behind the floor (refused 'no sight'). Each is the single fault its reason names; the host judges and makes nothing.
+    {"hosted_dir", Arm::HostedDir, 9, nullptr, L"prop_funGun_kavotia_C",
+     L"/Game/objects/prop_funGun_kavotia.prop_funGun_kavotia_C", 0, Show::Cue, nullptr, false, false, "not facing", false,
+     nullptr, Use::Gun, true},
+    {"hosted_wall", Arm::HostedWall, 9, nullptr, L"prop_funGun_kavotia_C",
+     L"/Game/objects/prop_funGun_kavotia.prop_funGun_kavotia_C", 0, Show::Cue, nullptr, false, false, "no sight", false,
+     nullptr, Use::Gun, true},
+    // The kavotia gun fired while the shooter's READY is off (shots_hosted_ready_off): its body is not cancelled, the shot plays
+    // here, nothing is reported and the host judges and makes nothing.
+    {"hosted_noready", Arm::HostedNoReady, 9, nullptr, L"prop_funGun_kavotia_C",
+     L"/Game/objects/prop_funGun_kavotia.prop_funGun_kavotia_C", 1, Show::Cue, nullptr, false, false, nullptr, false, nullptr,
+     Use::Gun, true, false, false, true},
+    // The kavotia gun fired at the watcher's own player, which must take the host-made shot's hit once.
+    {"hosted_hit", Arm::HostedHit, 9, nullptr, L"prop_funGun_kavotia_C",
+     L"/Game/objects/prop_funGun_kavotia.prop_funGun_kavotia_C", 1, Show::Cue, nullptr, false, false, nullptr, false, nullptr,
+     Use::Gun, true, true},
 };
 
 void Say(bool warn, const char* fmt, va_list ap) {

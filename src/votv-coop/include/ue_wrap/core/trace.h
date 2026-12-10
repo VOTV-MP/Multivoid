@@ -54,4 +54,11 @@ bool LineHitForObjects(void* worldCtx, const FVector& start, const FVector& end,
 // False when unresolvable (as -1 above); `out->blocked` false on a clear line. Game thread only.
 bool LineHitStatDyn(void* worldCtx, const FVector& start, const FVector& end, Hit* out);
 
+// The actors whose components overlap the sphere (`center`, `radius`) over the object types `objectTypes[0..nTypes)`, as the
+// engine's own KismetSystemLibrary::SphereOverlapActors answers (one call for the whole ball), skipping `ignore[0..nIgnore)`.
+// At most `maxOut` are copied to `out`; `*count` is how many were copied and the engine's own answer buffer is released.
+// False when unresolvable. Game thread only.
+bool SphereOverlapActors(void* worldCtx, const FVector& center, float radius, const uint8_t* objectTypes, int32_t nTypes,
+                         void* const* ignore, int32_t nIgnore, void** out, int32_t maxOut, int32_t* count);
+
 }  // namespace ue_wrap::trace

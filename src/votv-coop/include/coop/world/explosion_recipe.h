@@ -16,8 +16,8 @@ namespace coop::explosion_recipe {
 // receive refuses it there as malformed.
 enum class RequestKind : uint8_t { Projectile = 1, Hand = 2, Self = 3, Atv = 4 };
 
-// srcClass: 1 rocket, 2 sticky bomb, 3 grenade, 4 pipe bomb, 5 the player, 6 poop grenade, 7 soap grenade,
-// 8 the fireball gun's fireball; anything else maps to None.
+// srcClass: 1 rocket, 2 sticky bomb, 3 grenade, 4 pipe bomb, 5 the player, 6 poop grenade, 7 soap grenade;
+// anything else maps to None.
 ue_wrap::explosion_source::Kind KindOfSrcClass(uint8_t srcClass);
 uint8_t SrcClassOf(ue_wrap::explosion_source::Kind k);
 
@@ -25,9 +25,7 @@ uint8_t SrcClassOf(ue_wrap::explosion_source::Kind k);
 // refused before it gets here.
 float ClampLevel(float pillLevel);
 
-// explosion_C's own defaults with the source's own values over them (None gets the defaults alone). A fireball's
-// force, damage and radius are its class's own defaults, which the host reads over these (explosion_request_host);
-// its fire is the recipe's.
+// explosion_C's own defaults with the source's own values over them (None gets the defaults alone).
 // scale: the player's Lerp(0.2, 1, level/100) on all three axes; 1 for every other source.
 void RecipeFor(ue_wrap::explosion_source::Kind k, float clampedLevel, ue_wrap::explosion::Params& out,
                float scale[3]);

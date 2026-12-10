@@ -13,6 +13,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/shots/shot_counters.h"
+#include "coop/shots/shot_rows.h"
 
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/call.h"
@@ -78,9 +79,10 @@ bool UseItem(const Spec& sp, void* player, void* held) {
            f.Set<void*>(L"player", player) && ue_wrap::Call(held, f);
 }
 
-const char* HostedShooterFault(const coop::shots::LaneCounters& now, const coop::shots::LaneCounters& base, char* text,
+const char* HostedShooterFault(const Spec& sp, const coop::shots::LaneCounters& now, const coop::shots::LaneCounters& base, char* text,
                                size_t n) {
-    if (now.hostedOwnMade > base.hostedOwnMade) {
+    // A shot the shooter fires with its READY off plays here: that it was made here is the arm.
+    if (!sp.localOnly && now.hostedOwnMade > base.hostedOwnMade) {
         std::snprintf(text, n, "a hosted shot was made on this client (%llu)", U(now.hostedOwnMade - base.hostedOwnMade));
         return text;
     }
@@ -98,6 +100,32 @@ const char* HostedShooterFault(const coop::shots::LaneCounters& now, const coop:
         return text;
     }
     return nullptr;
+}
+
+Held HeldCheck(const Spec& sp, const coop::shots::LaneCounters& now, const coop::shots::LaneCounters& base, char* text, size_t n) {
+    const coop::shots::Row* row = coop::shots::FindRow(sp.rowId);
+    if (!row || row->hosted != coop::shots::HostedMode::Dissolve || sp.shots <= 0 || sp.refuses || sp.localOnly) return Held::Ok;
+    const uint64_t held = now.hostedHeld - base.hostedHeld;
+    const uint64_t prepared = now.hostedHeldPrepared - base.hostedHeldPrepared;
+    if (prepared < held) return Held::Pending;   // the body's post is a few lines on
+    const uint64_t hidden = now.hostedHeldHidden - base.hostedHeldHidden;
+    const uint64_t off    = now.hostedHeldTickOff - base.hostedHeldTickOff;
+    if (hidden < held || off < held) {
+        std::snprintf(text, n, "%llu of %llu held bodies were hidden and %llu tickless", U(hidden), U(held), U(off));
+        return Held::Fail;
+    }
+    if (now.hostedHeldTicked > base.hostedHeldTicked) {
+        std::snprintf(text, n, "a held body's own tick ran (%llu, refused)", U(now.hostedHeldTicked - base.hostedHeldTicked));
+        return Held::Fail;
+    }
+    // The body ends by the host's confirm: one that ended at its row's lifetime bound was never confirmed, an honest judged shot's
+    // confirm having failed to arrive or to match its seq.
+    const uint64_t expired = now.hostedHeldExpired - base.hostedHeldExpired;
+    if (expired) {
+        std::snprintf(text, n, "a held body expired for want of the host's confirm (%llu)", U(expired));
+        return Held::Fail;
+    }
+    return now.hostedDissolved - base.hostedDissolved >= held ? Held::Ok : Held::Pending;
 }
 
 bool StageBox(const Spec& sp) {
@@ -126,6 +154,12 @@ const char* HostedHostFault(const Spec& sp, const coop::shots::LaneCounters& now
     const uint64_t made = now.hostedMade - base.hostedMade;
     if (made != judged) {
         std::snprintf(text, n, "judged %llu hosted shot(s) and made %llu", U(judged), U(made));
+        return text;
+    }
+    // A shot that leaves a world actor: the world-actor lane holds each one the host made, or no mirror reaches a watcher.
+    const uint64_t enrolled = now.hostedEnrolled - base.hostedEnrolled;
+    if (sp.show == Show::Made && sp.copyClass && enrolled != made) {
+        std::snprintf(text, n, "made %llu hosted shot(s) and enrolled %llu on the world-actor lane", U(made), U(enrolled));
         return text;
     }
     if (sp.arm == Arm::Sonic && now.hostedPushed == base.hostedPushed) {

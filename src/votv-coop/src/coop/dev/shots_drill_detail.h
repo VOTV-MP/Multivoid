@@ -1,7 +1,7 @@
 // coop/dev/shots_drill_detail.h -- what the shots drill's files share: the arm table, the verdict lines and the lobby-chat
 // lines the three peers say to each other. Private to coop/dev: shots_drill.cpp (the table, the lines, the tick),
-// shots_drill_host.cpp (the host's half), shots_drill_peer.cpp (the shooter's and the watcher's), shots_drill_flight.cpp
-// (the fireball's flight, measured) and shots_drill_reds.cpp (the forged reports of the judge's reds). See coop/dev/shots_drill.h.
+// shots_drill_host.cpp (the host's half), shots_drill_peer.cpp (the shooter's and the watcher's) and shots_drill_reds.cpp
+// (the forged reports of the judge's reds). See coop/dev/shots_drill.h.
 
 #pragma once
 
@@ -53,11 +53,13 @@ enum class Use : uint8_t { Gun, Hand, Hit, Throw };
 //
 // flare is the flare gun, which the shot table has no row for: its flare is a prop a player's own spawn made, so it crosses
 // as a player's birth (coop/props/prop_spawn_authoring). The host decides at the birth it accepts, the watcher at the prop.
-//
-// fireball is the fireball gun, a launcher whose fireball the watcher sees no copy of: its blast is the host's on request.
-// The hosted arms from kavotia on are shots_drill_hosted.cpp's.
+// The hosted arms from kavotia on are shots_drill_hosted.cpp's; hosted_hit fires at the watcher's own player (shots_drill_victim.cpp),
+// hosted_rate forges three reports of the Erie hold's row, one more than its bucket holds (shots_drill_reds.cpp); hosted_dir
+// one of the kavotia's with its dir against its aim, hosted_wall one from behind the floor; hosted_noready fires with the
+// shooter's READY off, so its shot plays locally.
 enum class Arm : uint8_t { Pistol, Crossbow, Rpg, Shotgun, Sticky, NotHolder, ImpactOver, Join, ForgedKey, ExtraHits, Flare,
-                           Fireball, Kavotia, Igetis, Doohickey, Sonic, Erie, HostedForged, Plunger };
+                           Fireball, Kavotia, Igetis, Doohickey, Sonic, Erie, HostedForged, Plunger, HostedHit, HostedRate, HostedDir, HostedWall,
+                           HostedNoReady };
 
 // One arm: the gun the shooter holds (the game's hand row, class and asset path; null for an arm that holds none), the shot
 // table's row id the host's judge counts it under (a forged arm: the row its report names), how many fire bodies the shooter
@@ -79,7 +81,9 @@ struct Spec {
     const char*    entryReason = nullptr;  // a hit arm: the reason the host must refuse the forged entry(ies) with, else null
     Use            use = Use::Gun;         // how the shooter uses its item
     bool           hosted = false;         // the row is a hosted one: the host must make what it judged
-    const wchar_t* blastCls = L"prop_rocket_C";  // a blast arm: the projectile the host must hold none of its own of
+    bool           victim = false;         // the watcher's own player is the target: it must take the hit once
+    bool           landsBlast = false;     // the host's shot actor blasts natively: the host must capture it and the watcher apply it
+    bool           localOnly = false;      // the shooter asks nothing of the host: its shot plays locally and the host makes nothing
 };
 
 // ---- the hosted arms (shots_drill_hosted.cpp) ----
@@ -91,7 +95,13 @@ const wchar_t* HandRowOf(const Spec& sp);
 bool UseItem(const Spec& sp, void* player, void* held);
 
 // SHOOTER: what a hosted red let through on this client since `base`, as the FAIL's text, or null.
-const char* HostedShooterFault(const coop::shots::LaneCounters& now, const coop::shots::LaneCounters& base, char* text,
+// SHOOTER, a dissolve row's arm: what became of its held local bodies (hosted::HoldLocal). Held one per shot; each hidden and
+// with its tick off (hosted::PrepareHeld), the fireball's own tick refused none; then gone by the confirm or the row's lifetime
+// bound. Fail names the first fault in `text`; Pending is a body still standing, to be waited on by the step's bound.
+enum class Held : uint8_t { Ok, Pending, Fail };
+Held HeldCheck(const Spec& sp, const coop::shots::LaneCounters& now, const coop::shots::LaneCounters& base, char* text, size_t n);
+
+const char* HostedShooterFault(const Spec& sp, const coop::shots::LaneCounters& now, const coop::shots::LaneCounters& base, char* text,
                                size_t n);
 
 // HOST: the sonic arm's box, staged ahead of the shooter's puppet before the ready line. False (said INVALID) when not made.
@@ -110,7 +120,7 @@ inline bool HitsTarget(const Spec& sp) { return sp.entryReason != nullptr; }
 
 // Whether the arm fires a real gun that the lane's fire body reports (the table's rows): the shooter then says when its last
 // report is sent, and the host decides at that line. A forged arm sends its own message; the flare is no row's shot.
-inline bool FiresRows(const Spec& sp) { return sp.cls && sp.rowId != 0 && !sp.refuses && !HitsTarget(sp); }
+inline bool FiresRows(const Spec& sp) { return sp.cls && sp.rowId != 0 && !sp.refuses && !HitsTarget(sp) && !sp.localOnly; }
 
 // The armed row's spec, or null while the drill is off. Latched on first use.
 const Spec* Active();
@@ -162,13 +172,21 @@ void ShooterReset();
 void WatcherTick(const Spec& sp);
 void WatcherReset();
 
-// ---- the fireball arm's measure of its fireball's flight (shots_drill_flight.cpp) ----
+// ---- the hit arm (shots_drill_victim.cpp) ----
 
-// SHOOTER, every tick of the fireball arm: once the press has fired (`fired`), find the shooter's own fireball_C, sample its
-// place until it is gone and say one summary line `flight fireball DONE ... straight=YES|NO`. It decides nothing about the
-// arm; a flight never seen, or one past its bound, says INVALID. FlightReset forgets it for the next life.
-void FlightTick(const Spec& sp, bool fired);
-void FlightReset();
+enum class StageResult : uint8_t { Waiting, Ready, Failed };
+
+// SHOOTER, each tick until Ready: beside the victim's puppet (already near, or put there by the director's stand beside a
+// peer through the game's own teleport), with `aim` the puppet's place. Failed names the step in `why`; Waiting is the step's
+// own bound to judge, `why` saying what it waits on.
+StageResult StageBesideVictim(void* player, ue_wrap::FVector& aim, const char*& why);
+
+// WATCHER, the victim: its baseline, and the fault of what its own machine took since: more than one hit is a fault at once,
+// and at the host's DONE (`done`) so is no hit or a health that did not fall. Null while sound.
+void VictimBase();
+enum class VictimState : uint8_t { Ok, Wait, Fail };
+VictimState VictimCheck(bool done, bool hostRefused, char* text, size_t n);
+void VictimReset();
 
 // ---- the forged arms (shots_drill_reds.cpp) ----
 

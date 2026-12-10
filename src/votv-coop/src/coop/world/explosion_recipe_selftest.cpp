@@ -41,20 +41,20 @@ struct Leveler {
 
 void RunSrcClass(Tally& check) {
     bool roundTrip = true;
-    for (uint8_t c = 1; c <= 8; ++c) {
+    for (uint8_t c = 1; c <= 7; ++c) {
         const Kind k = KindOfSrcClass(c);
         roundTrip = roundTrip && k != Kind::None && SrcClassOf(k) == c;
     }
-    check(roundTrip, "srcClass: a value 1-8 does not round-trip");
+    check(roundTrip, "srcClass: a value 1-7 does not round-trip");
     check(KindOfSrcClass(0) == Kind::None, "srcClass: 0 does not map to None");
-    check(KindOfSrcClass(9) == Kind::None, "srcClass: 9 does not map to None");
+    check(KindOfSrcClass(8) == Kind::None, "srcClass: 8 does not map to None");
     check(KindOfSrcClass(255) == Kind::None, "srcClass: 255 does not map to None");
     check(SrcClassOf(Kind::None) == 0, "srcClass: None does not map to 0");
 }
 
 void RunNames(Tally& check) {
     bool named = true;
-    for (uint8_t c = 1; c <= 8; ++c) {
+    for (uint8_t c = 1; c <= 7; ++c) {
         named = named && ue_wrap::explosion_source::ClassName(KindOfSrcClass(c)) != nullptr;
     }
     check(named, "class name: a kind has no class name");
@@ -83,10 +83,6 @@ void RunRows(Tally& check) {
     check(Row(Kind::Pipebomb, 2500, 100, 1500), "row: pipe bomb");
     check(Row(Kind::PoopGrenade, 2000, 25, 1000), "row: poop grenade");
     check(Row(Kind::SoapGrenade, 2000, 25, 1000), "row: soap grenade");
-    Params fire{};
-    float  fireScale[3];
-    RecipeFor(Kind::Fireball, 0.0f, fire, fireScale);
-    check(Near(fire.fireStrength, 1.0f) && Near(fire.fireFuel, 15.0f), "row: the fireball's fire");
 }
 
 void RunDefaults(Tally& check) {

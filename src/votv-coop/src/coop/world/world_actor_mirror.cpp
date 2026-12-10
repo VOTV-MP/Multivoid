@@ -42,6 +42,13 @@
 namespace coop::world_actor_sync {
 namespace {
 
+// A mirror's spawn and destroy lines are said for the first sixty of a session (a hosted shot makes one a press).
+bool WaLineSaid() {
+    static uint32_t n = 0;
+    return ++n <= 60;
+}
+
+
 namespace R = ue_wrap::reflection;
 namespace E = ue_wrap::engine;
 namespace D = coop::world_actor_sync::detail;
@@ -271,7 +278,7 @@ void OnWorldActorSpawn(const coop::net::WorldActorSpawnPayload& payload) {
     // host's transform. The coin simulates with its sphere and the jellyfish with its capsule, each its
     // root; whatever component a mirrored class simulates with is stopped, found from its members.
     if (const int stopped = E::StopActorSimulating(spawned))
-        UE_LOGI("world-actor[client OnSpawn]: eid=%u '%ls' -- %d simulating component(s) stopped, the pose "
+        if (WaLineSaid()) UE_LOGI("world-actor[client OnSpawn]: eid=%u '%ls' -- %d simulating component(s) stopped, the pose "
                 "drive moves it", payload.elementId, classW.c_str(), stopped);
     coop::world_actor_sync::NoteMirrorActor(spawned, /*add=*/true);
     // The instrument. This line fires once per mirror, keyed by eid, so the birth seam is where
@@ -285,13 +292,13 @@ void OnWorldActorSpawn(const coop::net::WorldActorSpawnPayload& payload) {
         int32_t pts = -1;
         std::wstring mat;
         coop::coingun_sync::DescribeCoin(spawned, pts, mat);
-        UE_LOGI("world-actor[client OnSpawn]: materialized mirror eid=%u class='%ls' actor=%p "
+        if (WaLineSaid()) UE_LOGI("world-actor[client OnSpawn]: materialized mirror eid=%u class='%ls' actor=%p "
                 "loc=(%.0f,%.0f,%.0f) scale=(%.2f,%.2f,%.2f) birthLen=%u points=%d mat='%ls'",
                 payload.elementId, classW.c_str(), spawned, payload.locX, payload.locY, payload.locZ,
                 xform.SX, xform.SY, xform.SZ, payload.birthLen, pts,
                 mat.empty() ? L"<unresolved>" : mat.c_str());
     } else {
-        UE_LOGI("world-actor[client OnSpawn]: materialized mirror eid=%u class='%ls' actor=%p loc=(%.0f,%.0f,%.0f) "
+        if (WaLineSaid()) UE_LOGI("world-actor[client OnSpawn]: materialized mirror eid=%u class='%ls' actor=%p loc=(%.0f,%.0f,%.0f) "
                 "scale=(%.2f,%.2f,%.2f)", payload.elementId, classW.c_str(), spawned,
                 payload.locX, payload.locY, payload.locZ, xform.SX, xform.SY, xform.SZ);
     }
@@ -327,10 +334,10 @@ void OnWorldActorDestroy(const coop::net::EntityDestroyPayload& payload) {
         coop::ufo_sync::OnMirrorEnding(actor);
         coop::flyover_sync::OnMirrorEnding(actor);
         R::CallFunction(actor, sp.k2DestroyFn, nullptr);
-        UE_LOGI("world-actor[client OnDestroy]: K2_DestroyActor on mirror eid=%u actor=%p",
+        if (WaLineSaid()) UE_LOGI("world-actor[client OnDestroy]: K2_DestroyActor on mirror eid=%u actor=%p",
                 payload.elementId, actor);
     } else if (actor && !R::IsLiveByIndex(actor, drained->GetInternalIdx())) {
-        UE_LOGI("world-actor[client OnDestroy]: mirror eid=%u actor already not-live -- skipping K2",
+        if (WaLineSaid()) UE_LOGI("world-actor[client OnDestroy]: mirror eid=%u actor already not-live -- skipping K2",
                 payload.elementId);
     }
     // The drained row's destructor unregisters the mirror eid here.

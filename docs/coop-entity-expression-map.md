@@ -483,21 +483,20 @@ registry recycled that id. `[V]`
   `[RD]`
 - **Late join.** None: a one-shot cue, not re-sent; a request's state clears with its session. `[V]`
 
-## Shots the host makes (shot rows 8 to 13; the plunger's row 15 follows)
+## Shots the host makes (shot rows 8 to 13 and 15)
 
 A hosted row's actor is the HOST's, made from a judged `ShotReport`; its begin play traces, damages and blasts
 (`coop/shots/shot_hosted`). The client's own is never made: a cancel row's body is cancelled, a reach row's overlap cut
-(both only after its `world-ready` and `joined`), a dissolve row's held actor dissolved at the host's confirm. `[?]`
+(both only after its `world-ready` and `joined`), a dissolve row's held actor dissolved at the host's confirm. A hosted actor's `addDamage` on a puppet reaches the puppet's owner as a nameless hit (`player_damage`). `[?]`
 
 | Row | Host makes | Identity | Expression | Join |
 |---|---|---|---|---|
-| 8 fireball gun | nothing: the client's fireball flies, its blast is the host's | shot number | the explosion lane | an instant, no replay `[?]` |
+| 8 fireball gun | `fireball_C`, enrolled; its own tick blasts | world actor | mirrors on every peer in flight with no begin play; the blast by the explosion capture | re-sent to a joiner in flight `[?]` |
 | 9, 10 kavotia, Igetis | `kavotiaShot_C`, `tentacleBallShot_C` | none | flash by the cue, blast by the explosion lane | instants, no replay `[?]` |
 | 11 doohickey | `doohickeyLazer_C`, enrolled | world actor | mirrors with no begin play (`spawn_authority`) | re-sent to a joiner `[?]` |
 | 12 sonic gun | a push of the host's props | none | the props' own lane | an instant `[?]` |
 | 13 evil Erie hold | `erieDrag_C`, enrolled | world actor | mirrors on every peer, the shooter's too | re-sent to a joiner `[?]` |
-
-A hosted actor's `addDamage` on a puppet is delivered to the puppet's owner as a nameless hit (`player_damage`). `[?]`
+| 15 plunger | `plungerProjectile_C`, enrolled; the frozen plunger is a prop | world actor, then a prop | mirrors on every peer, then the prop lane | re-sent, then the prop snapshot `[?]` |
 
 ## The ATV
 

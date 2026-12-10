@@ -1,6 +1,6 @@
 // coop/shots/shot_hosted.h -- the hosted rows (shot_rows.h, Kind::Hosted): a shot only the host makes. A client's own is
-// never made on its machine (its body cancelled at the gate, its shot actor dissolved at its birth, or its body's reach
-// cut) and its report is the ask; the judge (shot_judge.h) bounds it as any report (a new number, the row's bucket, the
+// never made on its machine (its body cancelled at the gate, its shot actor held hidden until the host's confirm, or its
+// body's reach cut), once the host will judge it, and its report is the ask; the judge (shot_judge.h) bounds it as any report (a new number, the row's bucket, the
 // shooter alive, the item held, the origin within reach, an aimed row's end in front of its aim), then the host makes it:
 //   - a shot actor (the kavotia shot, the Igetis shot, the doohickey's laser) is spawned facing the aim and owned by the
 //     shooter's puppet, so its own trace leaves the shooter's body out as the game's own leaves its player out; its begin
@@ -42,10 +42,20 @@ const char* Make(uint8_t slot, const Row& row, const float origin[3], const floa
 // Game thread.
 bool HostWillJudge();
 
-// CLIENT, a dissolve row: the shot actor born in the shooter's own body is held, not dissolved. It is the MTA shooter's own
-// shot: it plays out locally until the host says the shot was judged and made. HoldLocal keeps the actor by its object slot's
-// serial for shot `seq`; a table of a few holds the latest, and an evicted one simply plays out. Game thread.
-void HoldLocal(uint16_t seq, void* actor);
+// CLIENT, a dissolve row: the shot actor born in the shooter's own body is held, not dissolved. It is an INVISIBLE placeholder,
+// not a local shot: the shooter sees the host's world-actor mirror, and the placeholder is destroyed at the host's confirm, or
+// at its row's lifetime bound when none comes. Every birth under shot `seq` is held, by its object slot's serial, in a list
+// that grows as shots come. Game thread.
+void HoldLocal(uint16_t seq, void* actor, uint32_t lifeMs);
+
+// CLIENT: the body that held shot `seq` has ended its fire function, so its actor is finished: it is hidden, its tick, physics and
+// collision are off, before the engine's first tick of it. A held fireball never ran its begin play, so its tick (which traces
+// from where it never read) must not run, and a held projectile is no second one beside the host's mirror. Game thread.
+void PrepareHeld(uint16_t seq);
+
+// CLIENT, every tick: a held body no confirm came for within its row's maxLifeMs is destroyed (the host refused and says
+// nothing). A bound on the body, not a verdict. Game thread.
+void TickHeld();
 
 // CLIENT: the host's confirm for shot `seq` (its judged ShotCue, sent to the shooter too): the held actor is dissolved, and
 // the host's own reaches every peer by the world-actor lane. True when a held actor ended; a confirm of no held body (its
@@ -65,6 +75,8 @@ bool IsMadeActor(void* actor);
 bool CancelOff();
 bool DissolveOff();
 bool DissolveEarly();
+bool HoldVisible();
+bool FamilyOff();
 bool ReachOff();
 bool MakeOff();
 

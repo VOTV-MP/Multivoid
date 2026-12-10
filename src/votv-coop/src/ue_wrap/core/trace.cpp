@@ -114,4 +114,40 @@ bool LineHitStatDyn(void* worldCtx, const FVector& start, const FVector& end, Hi
     return LineHitForObjects(worldCtx, start, end, kStatDyn, 2, nullptr, 0, out);
 }
 
+bool SphereOverlapActors(void* worldCtx, const FVector& center, float radius, const uint8_t* objectTypes, int32_t nTypes,
+                         void* const* ignore, int32_t nIgnore, void** out, int32_t maxOut, int32_t* count) {
+    if (count) *count = 0;
+    if (!worldCtx || !objectTypes || nTypes <= 0 || !out || maxOut <= 0 || !count || nIgnore < 0 ||
+        (nIgnore > 0 && !ignore))
+        return false;
+    static void* s_overlapFn = nullptr;
+    if (!g_kslCdo) g_kslCdo = R::FindClassDefaultObject(L"KismetSystemLibrary");
+    if (!s_overlapFn)
+        if (void* kc = R::FindClass(L"KismetSystemLibrary")) s_overlapFn = R::FindFunction(kc, L"SphereOverlapActors");
+    if (!s_overlapFn || !g_kslCdo) return false;
+    ParamFrame f(s_overlapFn);
+    if (!f.valid()) return false;
+    f.Set<void*>(L"WorldContextObject", worldCtx);
+    f.Set<ue_wrap::FVector>(L"SpherePos", center);
+    f.Set<float>(L"SphereRadius", radius);
+    TArrayControl types{const_cast<uint8_t*>(objectTypes), nTypes, nTypes};
+    f.SetRaw(L"ObjectTypes", &types, sizeof(types));
+    if (nIgnore > 0) {
+        TArrayControl ignored{const_cast<void**>(ignore), nIgnore, nIgnore};
+        f.SetRaw(L"ActorsToIgnore", &ignored, sizeof(ignored));
+    }
+    if (!ue_wrap::Call(g_kslCdo, f)) return false;
+    // OutActors is the engine's own array, filled on the engine heap: read it and release it there.
+    TArrayControl got{};
+    if (!f.GetRaw(L"OutActors", &got, sizeof(got))) return false;
+    if (got.data && got.num > 0) {
+        void* const* actors = static_cast<void* const*>(got.data);
+        const int32_t n = got.num < maxOut ? got.num : maxOut;
+        for (int32_t i = 0; i < n; ++i) out[i] = actors[i];
+        *count = n;
+    }
+    if (got.data) R::EngineFree(got.data);
+    return true;
+}
+
 }  // namespace ue_wrap::trace

@@ -152,6 +152,7 @@ void DescribeRoot(void* actor, char* out, size_t cap) {
                   rel, scale.X, scale.Y, scale.Z, scaleFailed ? "?" : "");
 }
 
+// [dev] Only the shots_hosted_dissolve_early red reaches this: the live hold path keeps the actor (shot_hosted HoldLocal).
 // A client's own shot of a hosted row (the Erie hold's drag-off) is dissolved as a client's explosion is: the result
 // nulled, the unfinished actor destroyed by a posted task. Its report asks the host, which makes it (coop/shots).
 void DissolveShot(void* result) {

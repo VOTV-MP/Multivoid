@@ -76,10 +76,11 @@ struct LaneCounters {
     uint64_t    spentLate = 0;
     uint64_t    spentNoCopy = 0;
     // HOSTED ROWS (shot_hosted.h). HOST: the shots the host made from a judged report, and the props its sonic blasts
-    // pushed. CLIENT: bodies cancelled at their PRE, shot actors dissolved at their birth, the overlaps a reach body's blast
+    // pushed. CLIENT: bodies cancelled at their PRE, shot actors held until the confirm and dissolved, the overlaps a reach body's blast
     // had refused, and what the reds let through: a cancel body run here, a hosted shot actor made here, a reach body's
     // overlap run here.
     uint64_t    hostedMade = 0;
+    uint64_t    hostedEnrolled = 0;   // of those, the actors the world-actor lane holds (its allowlist names their class)
     uint64_t    hostedPushed = 0;
     uint64_t    hostedCancelled = 0;
     uint64_t    hostedDissolved = 0;
@@ -92,6 +93,15 @@ struct LaneCounters {
     uint64_t    hostedConfirmsSent = 0;
     uint64_t    hostedConfirmsTaken = 0;
     uint64_t    hostedDissolvedEarly = 0;
+    // A dissolve row's held local bodies: held, finished and prepared, hidden, with the tick off, their own ticks refused, and
+    // the ones destroyed at the row's lifetime bound for want of a confirm (the confirmed are hostedDissolved).
+    uint64_t    hostedHeld = 0;
+    uint64_t    hostedHeldPrepared = 0;
+    uint64_t    hostedHeldHidden = 0;
+    uint64_t    hostedHeldTickOff = 0;
+    uint64_t    hostedHeldTicked = 0;
+    uint64_t    hostedHeldExpired = 0;
+    uint64_t    hostedCapRefused = 0;   // a hosted shot refused for want of room in its slot's live actors
     // The same peers: hitscan cues played on a shooter's mirror and, of those, the ones whose muzzle flash played; and the
     // class of the latest show copy spawned and why the latest one ended (static strings, null before the first), for a
     // drill to read.

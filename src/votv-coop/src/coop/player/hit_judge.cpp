@@ -70,7 +70,8 @@ static bool Sight(int slot, const FVector& from, const FVector& to, void* target
     }
     // A block within kBlockedSlackCm of the point still reaches it: a hit point at a creature's feet sits in the floor.
     // Written so that a NaN blocks.
-    if (blocker.blocked && blocker.actor != target &&
+    // A hit whose actor does not read (a component with no owner) is a block: only a named `target` is exempt.
+    if (blocker.blocked && (!target || blocker.actor != target) &&
         !(Dist(from, blocker.point) >= Dist(from, to) - kBlockedSlackCm)) {
         why = "no sight";
         return false;
