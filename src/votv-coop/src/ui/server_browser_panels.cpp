@@ -4,11 +4,14 @@
 
 #include "l10n/l10n.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/net/lobby_client.h"
 #include "coop/game_build/game_build.h"
 #include "coop/net/master_slots.h"      // the list the alarm names, and whether another exists
 #include "coop/net/protocol.h"            // kProtocolVersion -- which side must update
 #include "coop/session/session_manager.h"
+#include "coop/text/profanity_filter.h"
 #include "coop/text/utf8_codec.h"         // the one owner of text encoding; names and status sentences arrive as UTF-8
 #include "ui/native_screen.h"
 #include "ui/server_browser_actions.h"    // LastOutcome -- the sentence a click reached
@@ -255,11 +258,15 @@ void Sync(bool force) {
         g_dConn.Set("");
         g_dSeen.Set("");
     } else {
+        const coop::text::CensorMode censorMode = coop::text::ParseCensorMode(
+            coop::config::ResolveEnum(::coop::config_registry::rows::browser_censor_server_names));
         g_dName.SetColor(kText);
-        g_dName.Set(r.name);
+        g_dName.Set(coop::text::CensorText(r.name, censorMode));
         char world[256];
-        l10n::Fmt(world, sizeof(world), l10n::T("World: %s"),
-                  r.world.empty() ? l10n::T("(unnamed)") : r.world.c_str());
+        const std::string worldShown = r.world.empty()
+            ? std::string(l10n::T("(unnamed)"))
+            : coop::text::CensorText(r.world, censorMode);
+        l10n::Fmt(world, sizeof(world), l10n::T("World: %s"), worldShown.c_str());
         g_dWorld.Set(world);
 
         // The version line says which side must update, because a bare mismatch leaves the player

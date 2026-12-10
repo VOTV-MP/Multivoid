@@ -1,3 +1,4 @@
+
 // ue_wrap/world/game_rules.cpp -- see ue_wrap/world/game_rules.h.
 
 #include "ue_wrap/world/game_rules.h"
@@ -6,10 +7,11 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/world/world_singleton.h"
-#include "ue_wrap/world/game_mode.h"  // the mode byte: a GI member, not one of the rules
+#include "ue_wrap/world/game_mode.h"
 
 #include <cerrno>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <cwctype>
@@ -19,9 +21,6 @@ namespace {
 
 namespace R = ue_wrap::reflection;
 
-// The member name with its blueprint tail cut: "fallDamage_8_AEEA..." -> "fallDamage". The cut is
-// at the first "_<digit>", which is where the tail always starts; a human sub-word such as
-// "enableMG_math" keeps its "_". Unique within the struct, so it is the key a rule is known by.
 std::string TrimmedKey(const std::wstring& name) {
     size_t cut = name.size();
     for (size_t i = 0; i + 1 < name.size(); ++i) {
@@ -33,11 +32,6 @@ std::string TrimmedKey(const std::wstring& name) {
     return out;
 }
 
-// Trim a GUID-mangled BP member name to its stable human prefix + light prettify:
-// "fallDamage_8_AEEA..." -> "Fall damage". The member name is unique within the
-// struct (BP enforces it), so the trimmed prefix is a unique key; prettify is
-// cosmetic. Cut at the first "_<digit>" (the BP index/GUID tail always starts
-// that way; a human sub-word like "enableMG_math" keeps its non-digit "_").
 std::string PrettyLabel(const std::wstring& name) {
     size_t cut = name.size();
     for (size_t i = 0; i + 1 < name.size(); ++i) {
@@ -53,7 +47,6 @@ std::string PrettyLabel(const std::wstring& name) {
             out.push_back(static_cast<char>(std::towupper(c)));
             first = false;
         } else if (std::iswupper(c)) {
-            // camelCase word break -> " lowercased".
             out.push_back(' ');
             out.push_back(static_cast<char>(std::towlower(c)));
         } else {
@@ -64,8 +57,6 @@ std::string PrettyLabel(const std::wstring& name) {
     return out;
 }
 
-// The game's display name of one enumerator, through the same library function its rules pane
-// fills its combo boxes with. Empty when the library or the enum is not there.
 std::string EnumValueName(void* enumObj, uint8_t value) {
     static void* sCdo = nullptr;
     static void* sFn = nullptr;
@@ -80,15 +71,10 @@ std::string EnumValueName(void* enumObj, uint8_t value) {
     if (!f.GetRaw(L"ReturnValue", &ret, sizeof(ret)) || !ret.Data) return {};
     std::string out;
     for (int32_t i = 0; i + 1 < ret.Num; ++i) out.push_back(static_cast<char>(ret.Data[i]));
-    R::EngineFree(ret.Data);  // the returned string is ours: the frame is freed raw, not destructed
+    R::EngineFree(ret.Data);
     return out;
 }
 
-// The rules struct at `owner.<prop>`, member by member. The struct is all bool + TEnumAsByte(1) +
-// float(4) (no int32/FName), so: FindBoolProperty -> Bool; else size==4 -> Float; else 1-byte ->
-// Enum. A future recook that adds an int32 member would render as Float, caught at the next
-// struct re-RE. `withNames` also asks the game for each enum value's display name, one UFunction
-// call per enum member: for a reader that shows the rules, not for the boot path's compare.
 bool ReadRulesAt(void* owner, const wchar_t* prop, std::vector<RuleField>& out, bool withNames) {
     out.clear();
     void* cls = owner ? R::ClassOf(owner) : nullptr;
@@ -134,9 +120,6 @@ bool ReadLocal(Snapshot& out) {
     out.fields.clear();
     out.saved.clear();
 
-    // The GameInstance through the world singleton, whose hold is revalidated by slot and serial,
-    // never by reading the object: a teardown or rehost that freed it reads as gone. Null until it
-    // boots.
     void* gi = world_singleton::GameInstance();
     if (!gi) return false;
     void* giClass = R::ClassOf(gi);
@@ -147,13 +130,104 @@ bool ReadLocal(Snapshot& out) {
 
     out.valid = ReadRulesAt(gi, L"gameRules", out.fields, /*withNames=*/true);
 
-    // The saved copy, off the save object the GameInstance holds for this world.
     const int32_t saveOff = R::FindPropertyOffset(giClass, L"save_gameInst");
     if (saveOff >= 0) {
         void* save = *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(gi) + saveOff);
         if (save && R::IsLive(save)) out.savedValid = ReadRulesAt(save, L"localGameRules", out.saved, /*withNames=*/true);
     }
     return out.valid;
+}
+
+bool ReadFromSaveObject(void* saveObj, std::vector<RuleField>& out) {
+    if (!saveObj || !R::IsLive(saveObj)) {
+        out.clear();
+        return false;
+    }
+    return ReadRulesAt(saveObj, L"localGameRules", out, /*withNames=*/true);
+}
+
+bool ReadDefaultSavedRules(std::vector<RuleField>& out) {
+    void* cdo = R::FindClassDefaultObject(L"saveSlot_C");
+    return ReadFromSaveObject(cdo, out);
+}
+
+std::vector<EnumChoice> EnumChoicesForRule(const std::string& key) {
+    std::vector<EnumChoice> out;
+    void* cdo = R::FindClassDefaultObject(L"saveSlot_C");
+    void* cls = cdo ? R::ClassOf(cdo) : nullptr;
+    void* structObj = cls ? R::PropertyInnerStruct(cls, L"localGameRules") : nullptr;
+    if (!structObj) return out;
+
+    void* enumObj = nullptr;
+    for (const R::StructFieldInfo& fi : R::EnumerateStructFields(structObj)) {
+        if (TrimmedKey(fi.name) == key) {
+            enumObj = R::PropertyEnum(structObj, fi.name.c_str());
+            break;
+        }
+    }
+    if (!enumObj) return out;
+
+    for (int v = 0; v < 16; ++v) {
+        const std::string name = EnumValueName(enumObj, static_cast<uint8_t>(v));
+        if (name.empty() || name == "Invalid" || name == "(INVALID)" || name == "None" ||
+            name.find("_MAX") != std::string::npos) {
+            break;
+        }
+        bool dup = false;
+        for (const EnumChoice& existing : out) {
+            if (existing.name == name) { dup = true; break; }
+        }
+        if (dup) break;
+        out.push_back(EnumChoice{v, name});
+    }
+    return out;
+}
+
+std::string SerializeRuleValue(const RuleField& rf) {
+    switch (rf.kind) {
+        case Kind::Bool:
+            return rf.bval ? "1" : "0";
+        case Kind::Enum:
+            return std::to_string(rf.ival);
+        case Kind::Float: {
+            char buf[32];
+            std::snprintf(buf, sizeof(buf), "%.3f", rf.fval);
+            return std::string(buf);
+        }
+    }
+    return {};
+}
+
+void ReadUnlockProgress(UnlockProgress& out) {
+    out = UnlockProgress{};
+    void* saveMain = R::FindObjectByClass(L"save_main_C");
+    if (!saveMain || !R::IsLive(saveMain)) return;
+    void* cls = R::ClassOf(saveMain);
+    if (!cls) return;
+
+    const auto* base = reinterpret_cast<const uint8_t*>(saveMain);
+    const int32_t daysOff = R::FindPropertyOffset(cls, L"maxDays");
+    if (daysOff >= 0) {
+        out.maxDays = *reinterpret_cast<const int32_t*>(base + daysOff);
+    }
+
+    const int32_t namesOff = R::FindPropertyOffset(cls, L"achievementsNames");
+    const int32_t compOff  = R::FindPropertyOffset(cls, L"achievementsCompleted");
+    if (namesOff >= 0 && compOff >= 0) {
+        struct RawFNameArr { const R::FName* Data; int32_t Num; int32_t Max; };
+        struct RawBoolArr  { const uint8_t*  Data; int32_t Num; int32_t Max; };
+        const auto* names = reinterpret_cast<const RawFNameArr*>(base + namesOff);
+        const auto* comp  = reinterpret_cast<const RawBoolArr*>(base + compOff);
+        if (names->Data && names->Num > 0 && names->Num < 4096 &&
+            comp->Data && comp->Num >= names->Num) {
+            for (int32_t i = 0; i < names->Num; ++i) {
+                if (R::NameEquals(names->Data[i], L"alphaFinish") && comp->Data[i] != 0) {
+                    out.alphaFinish = true;
+                    break;
+                }
+            }
+        }
+    }
 }
 
 int ReadDifficulty() {
@@ -170,7 +244,6 @@ int ReadDifficulty() {
         sOff = -1;
         for (const R::StructFieldInfo& fi : R::EnumerateStructFields(rules))
             if (TrimmedKey(fi.name) == "difficulty") {
-                // One byte, as the rules classify it (ReadRulesAt); a recook that widened it reads as absent.
                 if (fi.size == 1) sOff = rulesOff + fi.offset;
                 else UE_LOGW("game_rules: gameRules.difficulty is %d bytes, not one -- latched OFF; game version "
                              "mismatch?", fi.size);
@@ -198,12 +271,10 @@ int ApplySavedToProcess(void* gameInstance, void* save) {
     void* dstStruct = R::PropertyInnerStruct(giClass, L"gameRules");
     void* srcStruct = R::PropertyInnerStruct(saveClass, L"localGameRules");
     const int32_t size = R::StructSize(dstStruct);
-    // One struct type on both sides, or the bytes do not mean the same thing.
     if (dstOff < 0 || srcOff < 0 || !dstStruct || dstStruct != srcStruct || size <= 0) return -1;
 
     uint8_t* dst = reinterpret_cast<uint8_t*>(gameInstance) + dstOff;
     const uint8_t* src = reinterpret_cast<const uint8_t*>(save) + srcOff;
-    // The boot loop re-asserts this on every poll: equal bytes are the common case and cost nothing.
     if (std::memcmp(dst, src, static_cast<size_t>(size)) == 0) return 0;
 
     std::vector<RuleField> before, saved;
@@ -215,7 +286,6 @@ int ApplySavedToProcess(void* gameInstance, void* save) {
         const RuleField& b = saved[i];
         if (a.bval != b.bval || a.ival != b.ival || a.fval != b.fval) ++changed;
     }
-    // The members are bools, bytes and one float: a plain value copy is the whole assignment.
     std::memcpy(dst, src, static_cast<size_t>(size));
     return changed;
 }

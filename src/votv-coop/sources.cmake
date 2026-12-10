@@ -1,3 +1,4 @@
+
 # votv-coop/sources.cmake -- the DLL's translation units, one per line, and at the end the net
 # library's (VOTVCOOP_NET_SOURCES).
 #
@@ -392,7 +393,7 @@ set(VOTVCOOP_SOURCES
     src/ui/voice_icons.cpp
     src/ui/voice_panel.cpp
     src/ui/voice_panel_players.cpp
-  src/coop/dev/floppy_selftest.cpp
+    src/coop/dev/floppy_selftest.cpp
     src/coop/input/game_window_proc.cpp
     src/coop/input/input_owner.cpp
     src/coop/session/teleport_client.cpp
@@ -425,6 +426,7 @@ set(VOTVCOOP_SOURCES
     src/ui/host_session_choices.cpp
     src/ui/host_session_settings.cpp
     src/ui/browser_input_screens.cpp
+    src/ui/browser_settings_drawer.cpp
     src/ui/server_browser_actions.cpp
     src/ui/server_browser_native.cpp
     src/ui/server_browser_panels.cpp
@@ -737,6 +739,7 @@ set(VOTVCOOP_NET_SOURCES
     src/coop/text/case_fold.cpp
     src/coop/text/repertoire.cpp
     src/coop/text/name_filter.cpp
+    src/coop/text/profanity_filter.cpp
     src/coop/config/config.cpp
     src/coop/config/config_census.cpp
     src/coop/config/config_ini_read.cpp
