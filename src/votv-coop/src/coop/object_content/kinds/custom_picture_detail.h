@@ -38,6 +38,10 @@ struct IdHash {
 // A set of ids: what a probe of references fills once, and is then asked of.
 using IdSet = std::unordered_set<Id, IdHash>;
 
+// Whether the [dev] picture drill is armed on this peer (custom_picture_dev Arm): the gate's last decision per piece and the counters
+// only the drill reads are kept while it is. One byte, read once per paint, per send and per pick. Game thread.
+inline bool g_drillArmed = false;
+
 // A refusal of what the host sent or what a peer asked, for the lane's tally (said once per window, summed). `why` is a static
 // string; `slot` is the sender (the host is slot 0). Game thread.
 void NoteRefusal(uint8_t slot, const char* why);

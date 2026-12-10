@@ -13,6 +13,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/dev/drill_marker.h"
 #include "coop/dev/rig_asset_folder.h"
+#include "coop/object_content/kinds/custom_picture_dev.h"
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
 #include "coop/net/session.h"
@@ -75,6 +76,7 @@ void End(RV::Outcome outcome, const std::string& text) {
     RV::Say(TagOf().c_str(), outcome, "%s", text.c_str());
     if (g_session) DM::Send(*g_session, DM::Tag::kPicture, kEnded);
     g_ended = true;
+    coop::object_content::custom_picture::dev::Arm(false);
     if (g_isHost) HostEnd();   // the host's pieces, then its picture files, on every verdict path
 }
 
@@ -274,11 +276,13 @@ void Tick(coop::net::Session* session) {
         g_started = true;
         DM::Enable();
         MarkBase();
+        coop::object_content::custom_picture::dev::Arm(true);
     }
     if (g_ended) return;
     if (PeerSaid(kEnded)) {
         Fact("the other peer said its verdict -- this one stops");
         g_ended = true;
+        coop::object_content::custom_picture::dev::Arm(false);
         if (g_isHost) HostEnd();
         return;
     }

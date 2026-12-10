@@ -215,7 +215,8 @@ SG::Verdict OnPre(const SG::Call& c) {
         g_index.erase(c.object);   // a piece showing the game's own picture holds none of the host's
     }
     const Plan plan = Decide(s);
-    if (entry) {
+    const bool record = entry && g_drillArmed;   // the drill's reading of the decision: kept only while it is armed
+    if (record) {
         entry->last = plan == Plan::Cancel ? Decision::Cancel
                       : plan == Plan::Swap ? Decision::Swap
                       : plan == Plan::Hide ? Decision::Hide
@@ -226,7 +227,7 @@ SG::Verdict OnPre(const SG::Call& c) {
         R::FName mv{};
         // Held but not listed under its name: the body would look up a name no list holds, so it does not run.
         if (!store::NameOf(row.id, mv) || !store::Enlist(row.id, list) || !PP::WriteFilename(c.object, mv)) {
-            if (entry) entry->last = Decision::Cancel;
+            if (record) entry->last = Decision::Cancel;
             return SG::Verdict::Cancel;
         }
     }

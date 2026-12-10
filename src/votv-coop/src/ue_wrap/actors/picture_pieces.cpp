@@ -176,10 +176,14 @@ bool ReadTexture(void* obj, void*& texture) {
     texture = nullptr;
     Piece piece = Piece::Poster;
     if (!PieceOf(obj, piece)) return false;
-    void* const mat = ObjectField(obj, L"dynmat");
-    void* const cls = R::FindClass(L"MaterialInstanceDynamic");
-    void* const fn = cls ? R::FindFunction(cls, L"K2_GetTextureParameterValue") : nullptr;
-    if (!mat || !fn || !fname_utils::Resolved()) return false;
+    // The offset and the function are looked up once per class, as the paint's are (R::InstanceOffset, FindDispatchFunctionCached).
+    static R::InstanceOffset s_dynmat(L"dynmat");
+    const int32_t matOff = s_dynmat.Of(obj);
+    void* mat = nullptr;
+    if (matOff >= 0) std::memcpy(&mat, static_cast<const uint8_t*>(obj) + matOff, sizeof(mat));
+    if (!mat || !R::IsLive(mat)) return false;
+    void* const fn = R::FindDispatchFunctionCached(R::ClassOf(mat), L"K2_GetTextureParameterValue");
+    if (!fn || !fname_utils::Resolved()) return false;
     ParamFrame f(fn);
     if (!f.valid() || f.ParamOffset(L"ParameterName") < 0 || f.ParamOffset(L"ReturnValue") < 0) return false;
     f.Set<R::FName>(L"ParameterName", fname_utils::StringToFName(L"tex"));

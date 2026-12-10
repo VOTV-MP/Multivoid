@@ -76,7 +76,8 @@ uint64_t g_nextTag = 1;
 bool     g_swept = false;
 bool     g_installed = false;
 bool     g_settled = false;
-int      g_dropped = 0;
+int      g_dropped = 0;       // the drops said at WARN
+int      g_droppedGone = 0;   // the drops said at INFO: each counts against its own cap
 
 bool ActiveHost() {
     coop::net::Session* const s = D::Sess();
@@ -96,7 +97,8 @@ bool IsBarred(const std::wstring& key) { return std::find(g_barred.begin(), g_ba
 
 // A picture that could not be made: forgotten, so a later paint of it tries again. A reason that cannot change (`final`: the name
 // rules refuse the name, no encode fits) is said once and remembered, so no paint reads it again until the next importAssets.
-// `gone`: its list no longer holds it (the host removed the file and imported), the host's own act, so said at INFO.
+// `gone`: its list holds no entry of that name (the host removed the file and imported), the host's own act, so said at INFO; an
+// entry whose texture is null or dead is a fault and stays a WARN.
 void Drop(const Job& job, const char* why, bool final = false, bool gone = false) {
     const std::wstring key = KeyOf(job.list, job.name);
     Unlearn(key);
@@ -104,9 +106,11 @@ void Drop(const Job& job, const char* why, bool final = false, bool gone = false
         g_barred.push_back(key);
         UE_LOGW("custom_picture: the host's picture '%ls' (list %u) is not announced and is not read again until its next importAssets -- %s",
                 job.name.c_str(), static_cast<unsigned>(job.list), why);
+    } else if (gone) {
+        if (++g_droppedGone <= kDropSaid)
+            UE_LOGI("custom_picture: the host's picture '%ls' (list %u) was not announced -- %s", job.name.c_str(), static_cast<unsigned>(job.list), why);
     } else if (++g_dropped <= kDropSaid) {
-        if (gone) UE_LOGI("custom_picture: the host's picture '%ls' (list %u) was not announced -- %s", job.name.c_str(), static_cast<unsigned>(job.list), why);
-        else UE_LOGW("custom_picture: the host's picture '%ls' (list %u) was not announced -- %s", job.name.c_str(), static_cast<unsigned>(job.list), why);
+        UE_LOGW("custom_picture: the host's picture '%ls' (list %u) was not announced -- %s", job.name.c_str(), static_cast<unsigned>(job.list), why);
     }
     DrainWaiting();
 }
@@ -339,7 +343,10 @@ void StartNext() {
     g_queue.pop_front();
     void* const texture = MGP::TextureOf(job.list, job.fname);
     int32_t sw = 0, sh = 0, w = 0, h = 0;
-    if (!texture) return Drop(job, "its list no longer holds it", false, true);
+    if (!texture) {
+        if (MGP::FindName(job.list, job.fname) < 0) return Drop(job, "its list no longer holds it", false, true);
+        return Drop(job, "its list holds the name but no live texture");
+    }
     if (!WB::TextureSize(texture, sw, sh)) return Drop(job, "its texture's size did not read");
     TargetSize(sw, sh, w, h);
     void* const rt = WB::CreateTarget(world, w, h);
@@ -452,6 +459,7 @@ void Clear() {
     g_flight = Flight{};
     g_swept = false;
     g_dropped = 0;
+    g_droppedGone = 0;
 }
 
 void Tick() {

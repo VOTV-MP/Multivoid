@@ -23,6 +23,10 @@ struct Row {
     uint32_t     bytes = 0;
 };
 
+// The drill's arm and its end: while armed the paint gate keeps its last decision per piece and the lane counts the Wants sent, the
+// denials taken and the client's own picks refused; the readers below say 0 or "none" otherwise. Game thread.
+void Arm(bool on);
+
 // ---- CLIENT ----
 
 // The row the host announced for (list, name); the name compares without regard to case. False when none.

@@ -153,7 +153,7 @@ void Cancel(const Id& id) {
 
 bool Denied(const Id& id) {
     if (!EraseUnstarted(id)) return false;
-    ++g_denialsTaken;
+    if (g_drillArmed) ++g_denialsTaken;
     Publish();
     Withdraw(id);
     return true;
@@ -216,7 +216,7 @@ bool SendWant(coop::net::Session& session, const Id& id) {
     coop::net::PictureWantPayload w{};
     std::copy(id.begin(), id.end(), w.id);
     const bool sent = session.SendReliable(coop::net::ReliableKind::PictureWant, &w, sizeof(w));
-    if (sent) ++g_wantsSent;
+    if (sent && g_drillArmed) ++g_wantsSent;
     return sent;
 }
 
@@ -361,7 +361,7 @@ void OnWant(int slot, const Id& id) {
     if (!Valid(slot)) return;
     const uint8_t from = static_cast<uint8_t>(slot);
     if (!host::BytesOf(id)) {
-        NoteRefusal(from, "a Want for a picture the host never announced");
+        NoteRefusal(from, "a Want for a picture: the host does not announce it now (retired, or never announced)");
         Deny(slot, id, coop::net::PictureDenyWhy::NotAnnounced);
         return;
     }

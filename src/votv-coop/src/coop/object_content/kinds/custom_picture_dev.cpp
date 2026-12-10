@@ -41,6 +41,8 @@ void Fill(const names::Row& r, Row& out) {
 
 }  // namespace
 
+void Arm(bool on) { g_drillArmed = on; }
+
 bool RowOf(uint8_t list, const std::wstring& name, Row& out) {
     names::List l = names::List::Posters;
     names::Row r;
