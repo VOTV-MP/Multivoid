@@ -1,28 +1,36 @@
 // coop/dev/cheat_drill_keybind.cpp -- the cheat drill's arm M (see coop/dev/cheat_drill.h): a key bound to an event in the
 // Events pane. Each peer records its presses from a thread of its own (the window procedure's seam: it records a press
 // and does nothing else), so the arm measures what the pane promises of any thread:
+//   * the game's axis rows read from their own struct (the cooked mouseX and mouseY: no keyboard key is bound only as an
+//     axis in this game, so the axis read is judged on the rows themselves);
 //   * a key the game binds itself (E, "use") is refused, and the refusal names the game's action; so is one of
 //     Multivoid's own (T, chat), the refusal naming that function;
+//   * a dangerous event is bound only with Ctrl held;
 //   * a free key (F8) is bound, and its press fires the event once, on the game thread;
 //   * the client's press of a Safe event reaches the host through the request path and is run there (answered Ok), and its
 //     press of a key bound to a story event is not taken: a player is never offered that event.
 // The host judges what reached its world from its own counts; the client judges what it was answered. The red arms (dev
 // rows, BOTH peers): event_bind_conflict_check_off binds E (the first check must FAIL), event_bind_direct_fire fires in the
-// thread that recorded the press (the game-thread check must FAIL).
+// thread that recorded the press (the game-thread check must FAIL), event_bind_open_check_off lets a client's press of the
+// story event's key through (the story check must FAIL).
 
 #include "cheat_drill_shared.h"
 
 #include "coop/cheats/cheat_request.h"
 #include "coop/dev/drill_chat.h"
+#include "coop/input/game_key_use.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/session.h"
 #include "coop/world/event_fire_sync.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/engine/input_settings.h"
 #include "ui/cheat_event_binds.h"
 
 #include <windows.h>
 
+#include <cstring>
 #include <string>
+#include <vector>
 #include <thread>
 
 namespace coop::dev::cheat_drill::detail {
@@ -41,9 +49,12 @@ constexpr uint16_t kGameKey = 'E';
 constexpr uint16_t kOurKey = 'T';   // Multivoid's chat key
 constexpr uint16_t kFreeKey = VK_F8;
 constexpr uint16_t kStoryKey = VK_F7;
+constexpr const char* kDangerEvent = "begos";   // Risk::Dangerous: its button asks for Ctrl+click
+constexpr uint16_t kDangerKey = VK_F9;
 
 enum Stage : int {
-    kCaptureGameKey = 0, kWaitRefused, kCaptureOurKey, kWaitOurRefused, kCaptureFreeKey, kWaitAccepted, kPress, kWaitFire,
+    kReadAxisRows = 0, kCaptureGameKey, kWaitRefused, kCaptureOurKey, kWaitOurRefused, kCaptureDanger, kWaitDanger,
+    kCaptureDangerCtrl, kWaitDangerCtrl, kCaptureFreeKey, kWaitAccepted, kPress, kWaitFire,
     kCaptureStory, kWaitStory, kPressStory, kCleanup
 };
 
@@ -54,16 +65,16 @@ void OnOtherThread(Fn fn) {
 }
 
 // The Bind click, then the key recorded from another thread. True when the capture took the key.
-bool Capture(const char* eventName, uint16_t vk) {
+bool Capture(const char* eventName, uint16_t vk, uint8_t mods = 0) {
     CP::BeginEventBindCapture(eventName);
     bool taken = false;
-    OnOtherThread([&] { taken = CP::RecordEventBindKey(vk, 0); });
+    OnOtherThread([&] { taken = CP::RecordEventBindKey(vk, mods); });
     return taken;
 }
 
 bool Press(uint16_t vk) {
     bool taken = false;
-    OnOtherThread([&] { taken = CP::PressEventBindKey(vk, 0); });
+    OnOtherThread([&] { taken = CP::PressEventBindKey(vk, 0, false); });
     return taken;
 }
 
@@ -80,6 +91,7 @@ void CleanUp() {
     CP::ClearEventBind(kHostEvent);
     CP::ClearEventBind(kClientEvent);
     CP::ClearEventBind(kStoryEvent);
+    CP::ClearEventBind(kDangerEvent);
 }
 
 // A FAIL is decided by an event and said at once; a bound says INVALID.
@@ -99,6 +111,28 @@ bool LocalHalf(bool host) {
     const char* const ev = host ? kHostEvent : kClientEvent;
     const CP::EventBindStats st = CP::ReadEventBindStats();
     switch (static_cast<Stage>(g.stage)) {
+    case kReadAxisRows: {
+        // The game's axis rows are read from their own struct, not the action rows': this game declares exactly two, the
+        // mouse (cooked DefaultInput.ini lines 162-163: mouseY on MouseY, mouseX on MouseX). Read at the action row's key
+        // offset they come out as "None" or nothing, so the table would not read at all.
+        std::vector<ue_wrap::input_settings::KeyUse> rows;
+        if (!ue_wrap::input_settings::ReadMappings(rows)) { Fail(host, "the game's key table does not read"); return false; }
+        int axes = 0;
+        for (const auto& u : rows) {
+            if (!u.axis) continue;
+            ++axes;
+            const bool y = _stricmp(u.action.c_str(), "mouseY") == 0;
+            const bool x = _stricmp(u.action.c_str(), "mouseX") == 0;
+            if ((!x && !y) || _stricmp(u.key.c_str(), x ? "MouseX" : "MouseY") != 0) {
+                Fail(host, "an axis row reads as " + u.action + " on key '" + u.key + "', not the cooked mouseX/mouseY rows");
+                return false;
+            }
+        }
+        if (axes != 2) { Fail(host, "the game's table has " + std::to_string(axes) + " axis rows, not the cooked two"); return false; }
+        UE_LOGI("%s %s M: the axis rows read as the cooked mouseX and mouseY", kTag, host ? "host" : "client");
+        g.stage = kCaptureGameKey;
+        return false;
+    }
     case kCaptureGameKey:
         Rebase();
         if (!Capture(ev, kGameKey)) { Fail(host, "the capture did not take the key it was handed"); return false; }
@@ -143,9 +177,47 @@ bool LocalHalf(bool host) {
         if (actions != "chat") { Fail(host, "the refusal does not name Multivoid's chat: '" + actions + "'"); return false; }
         if (!CP::EventBindText(ev).empty()) { Fail(host, "a refused key is bound all the same"); return false; }
         UE_LOGI("%s %s M: T was refused, naming Multivoid's %s", kTag, host ? "host" : "client", actions.c_str());
-        g.stage = kCaptureFreeKey;
+        g.stage = kCaptureDanger;
         return false;
     }
+    case kCaptureDanger:
+        Rebase();
+        if (!Capture(kDangerEvent, kDangerKey)) { Fail(host, "the capture did not take the key it was handed"); return false; }
+        g.stage = kWaitDanger;
+        g.stepAt = Now();
+        return false;
+    case kWaitDanger:
+        if (st.accepted > g.bindBase[0]) { Fail(host, "a dangerous event was bound to a key held without Ctrl"); return false; }
+        if (st.refused <= g.bindBase[1]) {
+            if (Timed(kEffectBoundMs)) Bad(host, "the game thread never judged the key");
+            return false;
+        }
+        if (!CP::EventBindText(kDangerEvent).empty()) { Fail(host, "a refused key is bound all the same"); return false; }
+        g.stage = kCaptureDangerCtrl;
+        return false;
+    case kCaptureDangerCtrl:
+        Rebase();
+        if (!Capture(kDangerEvent, kDangerKey, coop::input::game_key_use::kCtrl)) {
+            Fail(host, "the capture did not take the key it was handed");
+            return false;
+        }
+        g.stage = kWaitDangerCtrl;
+        g.stepAt = Now();
+        return false;
+    case kWaitDangerCtrl:
+        if (st.refused > g.bindBase[1]) {
+            Fail(host, "Ctrl+F9 for a dangerous event was refused naming [" + CP::EventBindRefusedActions() + "]");
+            return false;
+        }
+        if (st.accepted <= g.bindBase[0]) {
+            if (Timed(kEffectBoundMs)) Bad(host, "the game thread never took the key");
+            return false;
+        }
+        if (CP::EventBindText(kDangerEvent) != "Ctrl+F9") { Fail(host, "the dangerous event is not bound to Ctrl+F9"); return false; }
+        CP::ClearEventBind(kDangerEvent);
+        UE_LOGI("%s %s M: a dangerous event took Ctrl+F9 only", kTag, host ? "host" : "client");
+        g.stage = kCaptureFreeKey;
+        return false;
     case kCaptureFreeKey:
         Rebase();
         if (!Capture(ev, kFreeKey)) { Fail(host, "the capture did not take the key it was handed"); return false; }

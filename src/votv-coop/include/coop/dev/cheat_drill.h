@@ -8,8 +8,9 @@
 // Unstuck onto the NavMesh; M a key bound to an event (cheat_drill_keybind: the game's own key refused, a free key fires the
 // event once on the game thread, a client's press reaches the host); F the host resets the setting and the next request is
 // Off. A FAIL is decided by an event and said to the peer at once; a time bound only says INVALID. Reds, [dev] rows on the
-// HOST (the last three on both peers): cheat_node_check_off (arm K must FAIL), cheat_open_check_off (E's story event must FAIL), cheat_count_cost_off (H must
-// FAIL), event_bind_conflict_check_off (M must FAIL), event_bind_direct_fire (M must FAIL). Lines tagged [CHEAT-DRILL]; the
+// HOST (the last four on both peers): cheat_node_check_off (arm K must FAIL), cheat_open_check_off (E's story event must
+// FAIL), cheat_count_cost_off (H must FAIL), event_bind_conflict_check_off, event_bind_direct_fire and
+// event_bind_open_check_off (M must FAIL). Lines tagged [CHEAT-DRILL]; the
 // host's line is the verdict. Nothing here ships enabled.
 
 #pragma once
