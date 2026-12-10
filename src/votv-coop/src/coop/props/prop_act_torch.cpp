@@ -39,6 +39,7 @@
 #include "ue_wrap/engine/engine_pawn.h"
 #include "ue_wrap/facts/function_row.h"
 
+#include <cmath>
 #include <cstring>
 #include <optional>
 #include <string>
@@ -196,10 +197,36 @@ void PutBack() {
     g_rekeyedHolder.Set(nullptr);
 }
 
+// The distance from `torch` to the nearest live holder's hold in uu, -1 with none: said when no holder matched the torch.
+float NearestHoldUU(void* torch) {
+    ue_wrap::FVector q{};
+    if (!E::TryGetActorLocation(torch, q)) return -1.f;
+    float best = -1.f;
+    for (void* h : R::FindObjectsByClass(kHolderClass)) {
+        ue_wrap::FVector at{};
+        if (!IsClass(h, kHolderClass) || !HoldAt(h, at)) continue;
+        const float d = std::sqrt(DistSq(q, at));
+        if (best < 0.f || d < best) best = d;
+    }
+    return best;
+}
+
+bool g_noRunSaid = false;   // the replay's first guard said once a session
+
 bool RunTake(void* torch, void* local, const PF::Verb&) {
     void* const holder = HolderOf(torch, false);
     void** const slot = Field<void*>(holder, L"torch");
-    if (!holder || !slot || !local) return false;
+    if (!holder || !slot || !local) {
+        if (!g_noRunSaid) {
+            g_noRunSaid = true;
+            if (!holder)
+                UE_LOGW("prop_act: a client's torch take could not run: no holder matches the torch (the nearest hold is %.0f uu from it, "
+                        "the match is %.0f)", NearestHoldUU(torch), kMountedUU);
+            else
+                UE_LOGW("prop_act: a client's torch take could not run: %s", !slot ? "the holder has no torch field" : "no local player");
+        }
+        return false;
+    }
     g_keyBefore = ue_wrap::prop::GetInteractableKeyString(torch);
     if (coop::prop_synth_key::MintFreshKeyForDuplicate(torch).empty()) {
         UE_LOGW("prop_act: a client's copy of a mounted torch could not be re-keyed -- its take is not run");
@@ -259,6 +286,7 @@ void OnPeerGone(uint8_t slot) {
 void OnDisconnect() {
     for (N::IntentBucket& b : g_budget) b.Reset();
     g_replaying = nullptr;
+    g_noRunSaid = false;
     g_rekeyed.Set(nullptr);
     g_rekeyedHolder.Set(nullptr);
 }

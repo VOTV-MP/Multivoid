@@ -60,6 +60,13 @@ bool HandLmbAt(void* copy, bool hit) {
     ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(hand), L"playerHandUse_LMB"));
     return f.valid() && f.Set<void*>(L"player", me) && ue_wrap::Call(hand, f);
 }
+// The press waits for the asker's copy to hold the water the host filled (the flour's own `Takes` reads 30 or more): a copy still at
+// 0 is not asked of the host, and the step would measure that.
+constexpr float kFlourWaterCm = 30.f;
+bool FlourReady(void* copy) {
+    ue_wrap::bucket::Plain b;
+    return ue_wrap::bucket::ReadPlain(copy, b) && b.height >= kFlourWaterCm;
+}
 bool FlourOn(void* copy, uint32_t) {
     ue_wrap::bucket::Plain b;
     const bool read = ue_wrap::bucket::ReadPlain(copy, b);
@@ -85,6 +92,23 @@ float NearestTorchCm(void* holder, ue_wrap::FVector& at) {
         if (best < 0.f || d < best) best = d;
     }
     return best;
+}
+
+// The asker's copy of the holder stands still (its place is the one the tick before read) and its hold is within the match distance
+// of a torch copy: the test the take's own holder match makes (prop_act_torch), read on the copy. A pose that ends under the press
+// moves the holder, and a take pressed then finds no holder to run on.
+bool HolderReady(void* copy) {
+    static void* s_copy = nullptr;
+    static ue_wrap::FVector s_at{};
+    ue_wrap::FVector now{};
+    if (!copy || !E::TryGetActorLocation(copy, now)) return false;
+    const bool still = s_copy == copy && std::fabs(now.X - s_at.X) < 0.5f && std::fabs(now.Y - s_at.Y) < 0.5f &&
+                       std::fabs(now.Z - s_at.Z) < 0.5f;
+    s_copy = copy;
+    s_at = now;
+    ue_wrap::FVector hold{};
+    const float d = NearestTorchCm(copy, hold);
+    return still && d >= 0.f && d <= kMountedCm;
 }
 
 // The holder's take (action 7), as its action menu runs it; the hold's place and the nearest torch to it said first.
@@ -188,14 +212,14 @@ const Step kAimed[] = {
     {"a camcorder on its tripod", L"prop_vidcamTripod_C", kUsedOn, true, Press::Custom, 0, nullptr, L"vidcam", L"prop_vidcam_C",
      false, &UseOnHeld},
     {"flour on a water bucket", L"prop_bucket_C", kUsedOn, true, Press::Custom, 0, nullptr, L"flour", L"prop_flour_C", false,
-     &FlourOn, &BucketFilled},
+     &FlourOn, &BucketFilled, 0xFF, true, nullptr, 1, nullptr, &FlourReady},
 };
 // The put is of a holder emptied, the take of one the host mounted (HolderRemounted).
 const Step kTorch[] = {
     {"a torch put in an empty holder", L"prop_torchHolder_C", kUsedOn, true, Press::Custom, 0, nullptr, L"torch", L"prop_torch_C",
      false, &UseOnHeld, &HolderEmptied},
     {"a torch taken from its holder", L"prop_torchHolder_C", kTorchTake, true, Press::Custom, 0, nullptr, nullptr, nullptr, false,
-     &TakeTorch, &HolderRemounted},
+     &TakeTorch, &HolderRemounted, 0xFF, true, nullptr, 1, nullptr, &HolderReady},
 };
 
 // The join arm's part: a holder that mounts a torch on the host, whose copy on a joiner has its own `spawnTorch` cleared, so the

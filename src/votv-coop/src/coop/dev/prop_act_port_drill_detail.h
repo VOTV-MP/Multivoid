@@ -57,6 +57,9 @@ struct Step {
     // HOST (the join arm): the value of the step's word at the judge, read off the host's prop then (16 bits), in place of its
     // state's value. Null: the state's value.
     int32_t (*joinValue)(void* prop) = nullptr;
+    // ASKER: whether the step's copy shows what the press stands on, read each tick before the press (null: always). The press
+    // waits for it, and the step's bound says INVALID when it never does.
+    bool (*ready)(void* copy) = nullptr;
 };
 
 // An arm: its name in the drill's row (its verdict is rig: VERDICT actport-<name>), its kind and its steps, in the order the asker
