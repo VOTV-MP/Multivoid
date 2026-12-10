@@ -158,8 +158,8 @@ sg::Verdict Ask(void* prop, uint8_t mode, bool on) {
 
 bool Pressable(const sg::Call& c) { return K::IsClient() && c.object && c.object != g_applying && !K::InHostRun(); }
 
-// A microwave's timer steps its mode; its start runs it. A start its own body would refuse (no power, the door open, running
-// already) is left to run and show it.
+// A microwave's timer steps its mode; its start runs it. A start its own body would refuse (no power, the door open) is left to
+// run and show it; one on a copy that shows it running is cancelled, never run.
 sg::Verdict PreMicrowave(const sg::Call& c) {
     if (!Pressable(c)) return sg::Verdict::Run;
     const uint8_t a = K::ActionOf(c);
@@ -168,7 +168,13 @@ sg::Verdict PreMicrowave(const sg::Call& c) {
     bool on = false;
     Base(c.object, mode, on);
     if (a == kActUse) return Ask(c.object, static_cast<uint8_t>((mode + 1) % KM::kModes), on);
-    if (on || !K::GetBool(c.object, L"powered") || K::GetBool(c.object, L"opened")) return sg::Verdict::Run;
+    if (on) {
+        // Running already, or a start asked and not answered: the host's machine is the one that runs, so the copy's own Wave
+        // never does (no ask: the state wanted is the one pending or told).
+        EL::ElementId eid = EL::kInvalidId;
+        return AskOff() || !PF::SharedTarget(c.object, EL::ElementType::Prop, eid) ? sg::Verdict::Run : sg::Verdict::Cancel;
+    }
+    if (!K::GetBool(c.object, L"powered") || K::GetBool(c.object, L"opened")) return sg::Verdict::Run;
     return Ask(c.object, mode, true);
 }
 

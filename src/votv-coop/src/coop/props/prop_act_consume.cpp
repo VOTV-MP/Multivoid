@@ -2,15 +2,17 @@
 // feeds or hands something to that player and spends a count the host keeps. Two-phase: reserved, granted, replayed on the
 // asker's copy, committed, and written at the commit (Apply::AtCommit).
 //
-// 0.9.0n, at actionOptionIndex: a vaccine's action 4 is its shot and leaves it `used`; an open pizza's action 4 feeds and takes a
-// `health` (slice); a pumpkin pie hands a slice and a shrimp bowl drops a shrimp (`piecesLeft`, `shrimps`); a gamer yogurt's
-// first opens it (`open`, a rolled `cap`), each later one feeds and spends a `uses`; a disc box's action 7 takes its last USB
+// 0.9.0n, at actionOptionIndex: a vaccine's action 4 is its shot and leaves it `used`; a pizza whose lid is `opened` (its
+// animation done) feeds and takes a `health` (slice) at action 4; a pumpkin pie hands a slice and a shrimp bowl drops a shrimp
+// (`piecesLeft`, `shrimps`); a gamer yogurt's first opens it (`open`, a rolled `cap`), each later one feeds and spends a `uses`; a disc box's action 7 takes its last USB
 // stick into the hand. At playerUsedOn: a held USB stick goes into a disc box (`discs`, at most 20), a held gas can fills from a
 // Firetank gas tank (min(its fuel, 1000, 100 - the can's amount)). A grill's action 7 takes its lid into the hand (`hasLid`), its
 // playerUsedOn puts a held lid back, its addCoal adds one of its `coals` (at most 16); its state is the kitchen family's. A
 // client's use is cancelled and asked: the host reserves the prop, the asker's copy replays the game's own use under prop_act's
 // latch and commits whether the count moved; at the commit the host spends the count on its copy and the stock family tells it
-// (coop/props/prop_act_stock). An abort puts the asker's copy back. Ported from Ghezra/Multivoid's prop verb lane.
+// (coop/props/prop_act_stock; a vaccine's `used` is its state too). An abort, or a commit the host refuses, sends the asker's copy the
+// host's state, which puts it back; the host's judge reads the host's own copy of the asker's hand for the amount a gas can holds.
+// Ported from Ghezra/Multivoid's prop verb lane.
 
 #include "prop_act_kit.h"  // co-located private header
 
@@ -33,6 +35,7 @@
 #include "coop/props/prop_act_state.h"
 #include "coop/props/prop_act_stock.h"
 
+#include "ue_wrap/actors/gas_can.h"
 #include "ue_wrap/actors/prop_use.h"
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/log.h"
@@ -77,8 +80,8 @@ UE_FACT_FN(kRowLidPut, "prop_act_consume", L"prop_bbq_C", L"playerUsedOn", Decla
 UE_FACT_FN(kRowCoal, "prop_act_consume", L"prop_bbq_C", L"addCoal", Declared);
 constexpr int kTagBase = 0x504D4E00;   // "PMN" + the watch's place
 
-// The ops (verb[0]). A disc put carries the held stick's kind (byte 1, 0..2); a gas fill the held can's amount (bytes 1..4, a
-// little-endian float, 0..100); the others carry nothing.
+// The ops (verb[0]). A disc put carries the held stick's kind (byte 1, 0..2); the others carry nothing (a gas fill's amount is
+// what the host reads off its copy of the asker's can).
 enum Op : uint8_t { kOpVaccine = 1, kOpPizza, kOpPie, kOpShrimp, kOpYogurt, kOpDiscTake, kOpDiscPut, kOpFill, kOpLidTake, kOpLidPut,
                    kOpCoal, kOpEnd };
 constexpr const char* kOpName[] = {"", "vaccine shot", "pizza bite", "pumpkin pie slice", "shrimp", "gamer yogurt", "disc box take",
@@ -133,7 +136,7 @@ uint8_t OpOf(const sg::Call& c, void* held) {
     if (Is(o, L"prop_discBox_C")) return a == kActDisc && Discs(o) > 0 ? kOpDiscTake : 0;
     if (a != kActUse) return 0;
     if (Is(o, L"prop_vaccine_C")) return !K::GetBool(o, L"used") ? kOpVaccine : 0;
-    if (Is(o, L"prop_pizza_C")) return K::GetBool(o, L"open") && Count(o, L"health") > 0 ? kOpPizza : 0;
+    if (Is(o, L"prop_pizza_C")) return K::GetBool(o, L"opened") && Count(o, L"health") > 0 ? kOpPizza : 0;   // the flag the bite's body reads
     if (Is(o, L"prop_pumpkinpie_C")) return Count(o, L"piecesLeft") > 0 ? kOpPie : 0;
     if (Is(o, L"prop_food_shrimp_C")) return Count(o, L"shrimps") > 0 ? kOpShrimp : 0;
     if (Is(o, L"prop_arirGamerYogur_C")) return !K::GetBool(o, L"open") || Count(o, L"uses") > 0 ? kOpYogurt : 0;
@@ -166,11 +169,6 @@ sg::Verdict PreUse(const sg::Call& c) {
     std::memset(p.verb, 0, sizeof(p.verb));
     p.verb[0] = static_cast<char>(op);
     if (op == kOpDiscPut) p.verb[1] = static_cast<char>(StickKind(held));
-    if (op == kOpFill) {
-        const float* const amount = K::FloatAt(held, L"amount");
-        const float a = amount ? std::clamp(*amount, 0.f, kCanMax) : kCanMax;
-        std::memcpy(p.verb + 1, &a, sizeof(a));
-    }
     if (op == kOpDiscPut || op == kOpFill || op == kOpLidPut || op == kOpCoal) coop::hand_item::AnnounceHeldNow(*s, local, held);   // the hold goes ahead of the ask
     const bool ok = RQ::Ask(p, N::PropActFamily::Consume);
     if (ok) K::dev::NoteAsked();
@@ -260,7 +258,7 @@ std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRe
     g_judged[slot] = Judged{};
     const uint8_t op = static_cast<uint8_t>(req.verb[0]);
     if (op < kOpVaccine || op >= kOpEnd) return Tally::FitFamilyArg;
-    const size_t argEnd = op == kOpFill ? 5 : op == kOpDiscPut ? 2 : 1;
+    const size_t argEnd = op == kOpDiscPut ? 2 : 1;
     if (!K::ZeroFrom(req.verb, argEnd)) return Tally::FitFamilyArg;
     const wchar_t* const want = op == kOpVaccine ? L"prop_vaccine_C" : op == kOpPizza ? L"prop_pizza_C" : op == kOpPie ? L"prop_pumpkinpie_C"
                               : op == kOpShrimp ? L"prop_food_shrimp_C" : op == kOpYogurt ? L"prop_arirGamerYogur_C"
@@ -269,7 +267,7 @@ std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRe
     Judged j{true, op};
     switch (op) {
     case kOpVaccine:  if (K::GetBool(target, L"used")) return Tally::FitFamilyRule; break;
-    case kOpPizza:    if (!K::GetBool(target, L"open") || Count(target, L"health") <= 0) return Tally::FitFamilyRule; break;
+    case kOpPizza:    if (!K::GetBool(target, L"opened") || Count(target, L"health") <= 0) return Tally::FitFamilyRule; break;
     case kOpPie:      if (Count(target, L"piecesLeft") <= 0) return Tally::FitFamilyRule; break;
     case kOpShrimp:   if (Count(target, L"shrimps") <= 0) return Tally::FitFamilyRule; break;
     case kOpYogurt:   if (K::GetBool(target, L"open") && Count(target, L"uses") <= 0) return Tally::FitFamilyRule; break;
@@ -285,12 +283,13 @@ std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRe
         break;
     }
     case kOpFill: {
-        float amount = 0.f;
-        std::memcpy(&amount, req.verb + 1, sizeof(amount));
         const float* const fuel = K::FloatAt(target, L"fuel");
-        if (!(amount >= 0.f && amount <= kCanMax)) return Tally::FitFamilyArg;
         coop::hand_item::ApplyOwedNow(session, slot);
         if (!coop::hand_item::HeldClassIsA(slot, kGasCan)) return Tally::FitFamilyHand;
+        // The can's amount is the host's read of its copy of the asker's can, never a number the client says.
+        float amount = 0.f;
+        if (!ue_wrap::gas_can::ReadAmount(coop::hand_item::MirrorActorForSlot(slot), amount)) return Tally::FitFamilyHand;
+        if (!(amount >= 0.f && amount <= kCanMax)) return Tally::FitFamilyRule;
         j.take = fuel ? std::min({*fuel, kTakeMax, kCanMax - amount}) : 0.f;
         if (!(j.take > 0.f)) return Tally::FitFamilyRule;   // an empty tank, or a full can
         break;
@@ -364,9 +363,11 @@ std::optional<Tally> Apply(uint8_t slot, void* target) {
     case kOpLidTake: ue_wrap::kitchen::ApplyLid(target, false); break;
     case kOpLidPut:
     case kOpCoal:
+        // The room is read before the hold is spent: no refusal follows the spend.
+        if (j.op == kOpLidPut ? K::GetBool(target, L"hasLid") : Count(target, L"coals") >= kMaxCoals) return Tally::FitFamilyRule;
         if (!coop::hand_spend::Spend(slot, j.cls.c_str(), 1)) return Tally::FitFamilyHand;
         if (j.op == kOpLidPut) ue_wrap::kitchen::ApplyLid(target, true);
-        else if (Count(target, L"coals") < kMaxCoals) ue_wrap::kitchen::ApplyMode(target, Count(target, L"coals") + 1);
+        else ue_wrap::kitchen::ApplyMode(target, Count(target, L"coals") + 1);
         break;
     default: return Tally::FitFamilyArg;
     }
@@ -375,8 +376,11 @@ std::optional<Tally> Apply(uint8_t slot, void* target) {
     return std::nullopt;
 }
 
-// An abort: the asker's copy did not move the count (its own use refused); the host's state puts it back (prop_act sends it).
-void Aborted(uint8_t, void*) {}
+// An abort: the asker's copy did not move the count (its own use refused), or moved it and could not commit: the host's state is sent
+// to the asker alone, which puts the copy back.
+void Aborted(uint8_t slot, void* target) {
+    if (InRoster(slot) && target) coop::prop_act_state::SendStateTo(slot, target);
+}
 
 void OnRelease(uint8_t slot) {
     if (InRoster(slot)) g_judged[slot] = Judged{};
@@ -387,7 +391,7 @@ void OnDisconnect() {
     g_before = Before{};
 }
 
-// HOST: its own player's shot used a vaccine: the critter family's state tells it.
+// HOST: its own player's shot used a vaccine: the stock family's state (prop_act_stock, its `used` flag) tells it.
 void PostVaccine(const sg::Call& c) {
     if (K::IsHost() && c.object) coop::prop_act_state::Changed(c.object);
 }

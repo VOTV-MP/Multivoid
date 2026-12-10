@@ -639,9 +639,9 @@ void OnCommit(const coop::net::PropActCommitPayload& p, uint8_t senderSlot) {
         LogCommit(senderSlot, p, internal::CommitName(step));
         return;
     case internal::CommitStep::FamilyApply: {
-        // The apply reads the family's record of the judge, which the release then drops.
+        // The apply reads the family's record of the judge, which the release then drops; a refused one puts the asker's copy back.
         const auto refused = fam->applyAtCommit(senderSlot, actor);
-        if (refused) ++g_tally[static_cast<int>(*refused)];
+        if (refused) { ++g_tally[static_cast<int>(*refused)]; coop::prop_act_state::SendStateTo(senderSlot, actor); }
         ReleaseFor(senderSlot);
         LogCommit(senderSlot, p, refused ? "family-refused" : internal::CommitName(step));
         return;

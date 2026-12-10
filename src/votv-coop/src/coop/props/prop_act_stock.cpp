@@ -1,11 +1,12 @@
-// coop/props/prop_act_stock.cpp -- the stock (family 23 of prop_act's registry, state kind 12): twelve props that hold a count, a
-// fill or a list the host keeps, and the two client presses on them the host runs.
+// coop/props/prop_act_stock.cpp -- the stock (family 23 of prop_act's registry, state kind 12): thirteen props that hold a count, a
+// fill, a list or a flag the host keeps, and the two client presses on them the host runs.
 //
 // 0.9.0n. A scuba mask holds a tank (`fuel`, -1 without); a brick stack its `bricks`, a toilet roll its `sheets` (the host action
 // family's, coop/props/prop_act_hostact); a compost bucket builds `level` 0..5 as it eats, and empties at a harvest (the used-on
 // family's); a copper wire's `uses` fall as crafts spend it; a Firetank gas tank's `fuel` fills a gas can; a disc box's `discs` list
 // its USB sticks; a pumpkin pie's `piecesLeft`, a shrimp bowl's `shrimps`, a gamer yogurt's `uses`, `open` and `cap`, a pizza's
-// `open` and `health` (its slices) fall as a player takes or eats; a librarian candle burns 4-5 minutes once lit (`lig`, `secs`).
+// `open` and `health` (its slices) fall as a player takes or eats; a librarian candle burns 4-5 minutes once lit (`lig`, `secs`);
+// a vaccine syringe is `used` once shot (the Consume family's shot).
 // Each count was the machine's own. Now the host's copy is the count every peer takes (coop/props/prop_act_state): the verbs that
 // move one are the host's (the host action and used-on families' applies, the Consume family's commits) and tell it, as the host's
 // own bodies do, watched here; a joiner takes it in the snapshot. A pizza's lid and a librarian's light are a client's presses the
@@ -69,11 +70,12 @@ UE_FACT_FN(kRowLibrarianLight, "prop_act_stock", L"prop_librarian_C", L"attemptI
 UE_FACT_FN(kRowPizzaUse, "prop_act_stock", L"prop_pizza_C", L"actionOptionIndex", Declared);
 constexpr int kTagBase = 0x504D4F00;   // "PMO" + the watch's place
 
-enum Kind : uint8_t { kScuba, kStack, kRoll, kCompost, kWire, kTank, kDiscs, kPie, kShrimp, kYogurt, kLibrarian, kPizza, kKinds };
+enum Kind : uint8_t { kScuba, kStack, kRoll, kCompost, kWire, kTank, kDiscs, kPie, kShrimp, kYogurt, kLibrarian, kPizza, kVaccine,
+                      kKinds };
 constexpr const wchar_t* kClasses[] = {L"prop_equipment_scuba_C", L"prop_container_brickstack_C", L"prop_toiletPaperRoll_C",
                                        L"prop_compostBucket_C", L"prop_copperwire_C", L"prop_firetankGastank_C", L"prop_discBox_C",
                                        L"prop_pumpkinpie_C", L"prop_food_shrimp_C", L"prop_arirGamerYogur_C", L"prop_librarian_C",
-                                       L"prop_pizza_C", nullptr};
+                                       L"prop_pizza_C", L"prop_vaccine_C", nullptr};
 enum Op : uint8_t { kOpLid = 1, kOpLight, kOpEnd };   // verb[0]; neither takes an argument
 constexpr const char* kOpName[] = {"", "pizza lid", "librarian light"};
 constexpr uint8_t kActLid = 10;                 // the pizza box's lid (10 or 11 flip `open`)
@@ -237,6 +239,10 @@ bool ReadKv(void* prop, K::Kv& kv) {
         kv.flags = static_cast<uint8_t>((K::GetBool(prop, L"open") ? 1 : 0) | ((kv.value & kMaxHealth) << 1));
         return true;
     }
+    case kVaccine:
+        // Whether the syringe is spent: its flag, no value.
+        kv.flags = K::GetBool(prop, L"used") ? 1 : 0;
+        return K::HasBool(prop, L"used");
     default: return false;
     }
 }
@@ -270,6 +276,7 @@ bool Valid(const uint8_t* buf, uint8_t len) {
     case kYogurt:    return kv.value >= 0 && kv.value <= kMaxUses && (kv.flags >> 2) == (kv.value & 0x3F);
     case kLibrarian: return kv.value >= 0 && kv.value <= kMaxSecs && (kv.flags >> 1) == kv.value / kSecsStep;
     case kPizza:     return kv.value >= 0 && kv.value <= kMaxHealth && (kv.flags >> 1) == kv.value;
+    case kVaccine:   return kv.flags <= 1 && kv.value == 0;
     default:         return false;
     }
 }
@@ -356,6 +363,15 @@ bool Write(void* prop, const uint8_t* buf, uint8_t len, bool /*join: each is its
         }
         break;
     }
+    case kVaccine: {
+        // Its own init redraws the syringe (the item's name follows `used`).
+        const bool used = (kv.flags & 1) != 0;
+        if (K::HasBool(prop, L"used") && K::GetBool(prop, L"used") != used) {
+            K::SetBool(prop, L"used", used);
+            CC::CallParamlessNamed(prop, L"init");
+        }
+        break;
+    }
     default: break;
     }
     g_applying = nullptr;
@@ -373,7 +389,9 @@ sg::Verdict AskHost(void* prop, uint8_t op) {
     if (AskOff()) return sg::Verdict::Run;
     const bool ok = K::Ask(prop, EL::ElementType::Prop, N::PropActFamily::Stock, op);
     UE_LOGI("prop_act_stock: CLIENT %s of eid %u asked of the host (ok=%d)", kOpName[op], EidOf(prop), ok ? 1 : 0);
-    return ok ? sg::Verdict::Cancel : sg::Verdict::Run;
+    // ClientOwn said the copy is the host's: its body never runs here, whatever the ask came to (a refused ask is answered with the
+    // host's state).
+    return sg::Verdict::Cancel;
 }
 
 // A pizza box's lid (action 10 or 11); its bite is the Consume family's.
@@ -412,6 +430,7 @@ bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload& req
         if (!RU::RunAction(prop, kActLid, RU::BodyOf(slot))) return false;
     } else {
         CC::CallParamlessNamed(prop, L"attemptIgnite");   // its own light on the host's copy
+        if (!K::GetBool(prop, L"lig")) return false;       // the flag the call raises is read after it, as the crate's alarm is
     }
     UE_LOGI("prop_act_stock: HOST slot %u's %s of eid %u ran", static_cast<unsigned>(slot), kOpName[op], EidOf(prop));
     coop::prop_act_state::Changed(prop);

@@ -92,9 +92,12 @@ sg::Verdict PreAction(const sg::Call& c) {
     const uint8_t kind = KindOf(c.object);
     // Nothing to give: the game's own verb does nothing (or shows its hint) and runs.
     if (!kind || !Gives(kind, c.object)) return sg::Verdict::Run;
+    // A copy the host does not own is the game's own; a shared one never runs the body here, whatever the ask came to.
+    EL::ElementId eid = EL::kInvalidId;
+    if (!PF::SharedTarget(c.object, EL::ElementType::Prop, eid)) return sg::Verdict::Run;
     const bool ok = K::Ask(c.object, EL::ElementType::Prop, N::PropActFamily::HostAction, kind);
-    UE_LOGI("prop_act_hostact: CLIENT %s asked of the host (ok=%d)", kWhat[kind], ok ? 1 : 0);
-    return ok ? sg::Verdict::Cancel : sg::Verdict::Run;
+    UE_LOGI("prop_act_hostact: CLIENT %s of eid %u asked of the host (ok=%d)", kWhat[kind], static_cast<unsigned>(eid), ok ? 1 : 0);
+    return sg::Verdict::Cancel;
 }
 
 // ---- the host's half ----

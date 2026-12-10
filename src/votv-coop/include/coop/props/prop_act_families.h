@@ -155,7 +155,7 @@ public:
     explicit Registrar(const Family& family);
 };
 inline constexpr size_t kMaxFamilies = 48;
-inline constexpr size_t kMaxStateClasses = 12;   // the class names one family may give (stateClasses or targetClasses)
+inline constexpr size_t kMaxStateClasses = 16;   // the class names one family may give (stateClasses or targetClasses)
 inline constexpr size_t kMaxStateBytes = coop::net::kPropActStateMaxBytes;   // the bytes of a family's state
 
 // Whether the registrar takes the entry: every pointer its apply mode or its state needs is set, and nothing a mode refuses is.

@@ -9,8 +9,8 @@
 // (coop/props/prop_act_families); granted, the client's replay destroys its own held item, as the game's verb does, and commits;
 // at the commit the host spends the hold (coop/player/hand_spend) and makes the result on its copy, the gamemode's own spawn by
 // row name or the library's replace, so the result and the old prop's end reach every player. Flour's left click on a water
-// bucket of 30 or more (its water to 5, a dough ball 25 cm above) and a scuba tank's on a mask with no tank (the fuel into the
-// mask, its init) act on what the player looks at; the host writes the bucket (bucket_sync) or the mask (prop_act_stock). A
+// bucket of 30 or more (its water to 5, a dough ball 25 cm above) and a scuba tank's on a mask with no tank (the fuel the host reads off
+// its copy of the tank goes into the mask, its init) act on what the player looks at; the host writes the bucket (bucket_sync) or the mask (prop_act_stock). A
 // torch in a holder and a camcorder on its tripod are mounted by the host's putTorch and putCamOn on its mirror of the asker's
 // hand (a new item when it is gone); scrap paper on a compost bucket at level 5 empties it and gives fertilizer, at the asker.
 
@@ -48,6 +48,7 @@
 #include <cstring>
 #include <optional>
 #include <string>
+#include <unordered_set>
 
 #include <wchar.h>
 
@@ -77,7 +78,7 @@ constexpr int kTagTray = 0x50555330, kTagMold = 0x50555331, kTagMeatball = 0x505
 constexpr const char* kDead =
     "a client's held item used on a tray, a mold, a meatball, a bucket or a scuba mask makes its result on that client alone";
 constexpr float kFlourWater = 30.f, kFlourLeaves = 5.f, kFlourInterp = 10.f, kDoughLift = 25.f;
-constexpr float kTankFuelMax = 100000.f;   // a bound on the fuel a client says its tank holds
+constexpr float kTankFuelMax = 100000.f;   // a bound on the fuel the host reads off the asker's tank
 
 // The conversions, by the verb's kind byte: the target's class, the held item's name the game asks for, and what the host makes.
 enum Kind : uint8_t { kTray = 1, kMold = 2, kMeatball = 3, kFlour = 4, kTank = 5, kTorch = 6, kCam = 7, kCompost = 8 };
@@ -128,18 +129,11 @@ uint8_t KindOf(void* target) {
         if (IsClass(target, kConversions[k].targetClass)) return k;
     return 0;
 }
-// The verb: the kind's byte, and for a tank its fuel (a float after it); every other byte zero.
-bool KindByte(const PF::Verb& v, uint8_t& out, float* fuel = nullptr) {
-    const size_t from = v[0] == kTank ? 5 : 1;
-    for (size_t i = from; i < sizeof(PF::Verb); ++i)
+// The verb: the kind's byte; every other byte zero. What a tank holds is the host's read of the hand, never a client's number.
+bool KindByte(const PF::Verb& v, uint8_t& out) {
+    for (size_t i = 1; i < sizeof(PF::Verb); ++i)
         if (v[i] != 0) return false;
     out = static_cast<uint8_t>(v[0]);
-    if (out == kTank) {
-        float f = 0.f;
-        std::memcpy(&f, v + 1, sizeof(f));
-        if (!(f >= 0.f && f <= kTankFuelMax)) return false;
-        if (fuel) *fuel = f;
-    }
     return out >= kTray && out <= kCompost;
 }
 float FloatField(void* o, const wchar_t* name, float fallback) {
@@ -173,16 +167,16 @@ bool AskOff() {
     return s;
 }
 
-// Why a PRE let the game's own verb run on a shared copy, said once each per session.
-bool g_unaskedSaid[3] = {};
-sg::Verdict RunUnasked(int why) {
+// Why a PRE refused a client's press on a shared copy, said once each per (element, reason) per session. The copy is the host's:
+// its body never runs here, so a press that cannot be asked does nothing.
+std::unordered_set<uint64_t> g_refusedSaid;
+sg::Verdict RefuseUnasked(uint32_t eid, int why) {
     static const char* const kText[] = {"the player's hold cannot be read", "the hold is not the hand view's actor",
                                         "the target's kind is not known"};
-    if (!g_unaskedSaid[why]) {
-        g_unaskedSaid[why] = true;
-        UE_LOGW("prop_act: a client's held item on a shared tray, mold or meatball ran the game's own verb, unasked (%s)", kText[why]);
-    }
-    return sg::Verdict::Run;
+    if (g_refusedSaid.insert((static_cast<uint64_t>(eid) << 8) | static_cast<uint64_t>(why)).second)
+        UE_LOGW("prop_act: a client's held item on a shared prop (eid %u) was not asked of the host and its use is cancelled (%s)",
+                static_cast<unsigned>(eid), kText[why]);
+    return sg::Verdict::Cancel;
 }
 
 sg::Verdict PreUsedOn(const sg::Call& c) {
@@ -194,15 +188,15 @@ sg::Verdict PreUsedOn(const sg::Call& c) {
     EL::ElementId eid = EL::kInvalidId;
     if (!PF::SharedTarget(c.object, EL::ElementType::Prop, eid)) return sg::Verdict::Run;
     const uint8_t kind = KindOf(c.object);
-    if (!kind) return RunUnasked(2);
+    if (!kind) return RefuseUnasked(static_cast<uint32_t>(eid), 2);
     void* const local = coop::players::Registry::Get().Local();
     std::wstring name;
     void* held = nullptr;
-    if (!local || !ue_wrap::miner::ReadHold(local, name, held)) return RunUnasked(0);
+    if (!local || !ue_wrap::miner::ReadHold(local, name, held)) return RefuseUnasked(static_cast<uint32_t>(eid), 0);
     // Another held item does nothing in the game's verb: it runs as it would (nothing happens).
     if (!held || (HeldClassOf(kind) ? !IsKindOf(held, HeldClassOf(kind)) : !SameName(name, kConversions[kind].heldName)))
         return sg::Verdict::Run;
-    if (!coop::hand_item::IsLocalHandViewActor(held)) return RunUnasked(1);
+    if (!coop::hand_item::IsLocalHandViewActor(held)) return RefuseUnasked(static_cast<uint32_t>(eid), 1);
     coop::hand_item::AnnounceHeldNow(*s, local, held);   // the hold goes ahead of the ask on the one ordered lane
     coop::prop_act_kit::Ask(c.object, EL::ElementType::Prop, N::PropActFamily::UsedOn, kind);
     return sg::Verdict::Cancel;
@@ -230,10 +224,8 @@ sg::Verdict PreHandLmb(const sg::Call& c) {
     EL::ElementId eid = EL::kInvalidId;
     if (!target || KindOf(target) != kind || !Takes(kind, target) || !PF::SharedTarget(target, EL::ElementType::Prop, eid))
         return sg::Verdict::Run;
-    const float fuel = kind == kTank ? FloatField(c.object, L"fuel", 0.f) : 0.f;   // a tank's fuel after the kind byte
     coop::hand_item::AnnounceHeldNow(*s, local, c.object);
-    coop::prop_act_kit::Ask(target, EL::ElementType::Prop, N::PropActFamily::UsedOn, kind, kind == kTank ? &fuel : nullptr,
-                            kind == kTank ? sizeof(fuel) : 0);
+    coop::prop_act_kit::Ask(target, EL::ElementType::Prop, N::PropActFamily::UsedOn, kind);
     return sg::Verdict::Cancel;
 }
 
@@ -269,7 +261,7 @@ std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRe
     g_judged[slot] = Judged{};
     uint8_t kind = 0;
     float fuel = 0.f;
-    if (!KindByte(req.verb, kind, &fuel) || KindOf(target) != kind) return Tally::FitFamilyArg;
+    if (!KindByte(req.verb, kind) || KindOf(target) != kind) return Tally::FitFamilyArg;
     if (!Takes(kind, target)) return Tally::FitFamilyRule;
     coop::hand_item::ApplyOwedNow(session, slot);
     const std::wstring item = coop::hand_item::HeldItem(slot);
@@ -277,20 +269,56 @@ std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRe
     const bool holds = HeldClassOf(kind) ? coop::hand_item::HeldClassIsA(slot, HeldClassOf(kind))
                                          : SameName(item, kConversions[kind].heldName);
     if (cls.empty() || !holds) return Tally::FitFamilyHand;
+    if (kind == kTank) {
+        // The mask takes what the host's copy of the asker's tank holds, not a number the client says.
+        void* const tank = coop::hand_item::MirrorActorForSlot(slot);
+        const float* const f = IsKindOf(tank, HeldClassOf(kTank)) ? coop::prop_act_kit::FloatAt(tank, L"fuel") : nullptr;
+        if (!f || !(*f >= 0.f && *f <= kTankFuelMax)) return Tally::FitFamilyHand;
+        fuel = *f;
+    }
     g_judged[slot] = Judged{true, kind, fuel, cls};
     return std::nullopt;
 }
 
 using coop::prop_act_kit::SpawnRow;
 
-// A commit of 1: the hold spent, the result made on the host's copy and the old prop ended where the game ends it.
+// A commit of 1: everything the result reads is read first, the hold is spent, and the result is made on the host's copy and the old
+// prop ended where the game ends it. No read can refuse after the spend; a call of the game's that fails after it is the
+// residual (the asker's own copy of the item is gone already, the replay destroyed it).
 std::optional<Tally> Apply(uint8_t slot, void* target) {
     if (!InRoster(slot) || !g_judged[slot].valid) return Tally::FitFamilyArg;
     const Judged j = g_judged[slot];
     if (KindOf(target) != j.kind || !Takes(j.kind, target)) return Tally::FitFamilyRule;
-    if (!coop::hand_spend::Spend(slot, j.cls.c_str(), 1)) return Tally::FitFamilyHand;
     ue_wrap::FVector at{};
     E::TryGetActorLocation(target, at);
+    ue_wrap::bucket::Plain plain;
+    int32_t levelOff = -1;
+    void* item = nullptr;
+    void* itemClass = nullptr;
+    void* putFn = nullptr;
+    switch (j.kind) {
+    case kFlour:
+        if (!ue_wrap::bucket::ReadPlain(target, plain)) return Tally::FitFamilyUnread;
+        break;
+    case kCompost:
+        levelOff = R::FindPropertyOffset(R::ClassOf(target), L"level");
+        if (levelOff < 0) return Tally::FitFamilyUnread;
+        break;
+    case kTorch:
+    case kCam:
+        // The host's mirror of the asker's hand carries the item's record; when it is gone already, a new item of the class.
+        item = coop::hand_item::MirrorActorForSlot(slot);
+        if (!IsKindOf(item, HeldClassOf(j.kind))) {
+            item = nullptr;
+            itemClass = ue_wrap::object_index::ClassByName(HeldClassOf(j.kind));
+            if (!itemClass) return Tally::FitFamilyUnread;
+        }
+        putFn = R::FindDispatchFunctionCached(R::ClassOf(target), j.kind == kTorch ? L"putTorch" : L"putCamOn");
+        if (!putFn) return Tally::FitFamilyUnread;
+        break;
+    default: break;
+    }
+    if (!coop::hand_spend::Spend(slot, j.cls.c_str(), 1)) return Tally::FitFamilyHand;
     void* made = nullptr;
     switch (j.kind) {
     case kTray:
@@ -304,35 +332,24 @@ std::optional<Tally> Apply(uint8_t slot, void* target) {
     case kMeatball:
         made = SpawnRow(L"streamerbait", ue_wrap::FVector{at.X, at.Y, at.Z + 50.f});
         break;
-    case kFlour: {
-        ue_wrap::bucket::Plain p;
-        if (!ue_wrap::bucket::ReadPlain(target, p)) break;
+    case kFlour:
         SetFloatField(target, L"height_interp", kFlourInterp);
-        ue_wrap::bucket::WritePlain(target, kFlourLeaves, p.soap, p.alcoholP, p.alcohol, p.alcReady);
+        ue_wrap::bucket::WritePlain(target, kFlourLeaves, plain.soap, plain.alcoholP, plain.alcohol, plain.alcReady);
         coop::bucket_sync::MarkDirty(target);
         made = SpawnRow(L"doughball", ue_wrap::FVector{at.X, at.Y, at.Z + kDoughLift});
         break;
-    }
     case kTorch:
     case kCam: {
-        // The host's mirror of the asker's hand carries the item's record; when it is gone already, a new item of the class.
-        void* item = coop::hand_item::MirrorActorForSlot(slot);
-        if (!IsKindOf(item, HeldClassOf(j.kind))) {
-            void* const cls = ue_wrap::object_index::ClassByName(HeldClassOf(j.kind));
-            item = cls ? E::SpawnActor(cls, at) : nullptr;
-        }
-        ue_wrap::ParamFrame f(item ? R::FindDispatchFunctionCached(R::ClassOf(target), j.kind == kTorch ? L"putTorch" : L"putCamOn")
-                                   : nullptr);
+        if (!item) item = E::SpawnActor(itemClass, at);
+        ue_wrap::ParamFrame f(item ? putFn : nullptr);
         if (f.valid() && f.Set<void*>(j.kind == kTorch ? L"InputPin" : L"cam", item) && ue_wrap::Call(target, f)) made = target;
         break;
     }
     case kCompost: {
-        const int32_t off = R::FindPropertyOffset(R::ClassOf(target), L"level");
         coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(slot);
         ue_wrap::FVector by = at;
         if (rp && rp->valid()) E::TryGetActorLocation(rp->GetActor(), by);
-        if (off < 0) break;
-        *reinterpret_cast<int32_t*>(static_cast<char*>(target) + off) = 0;
+        *reinterpret_cast<int32_t*>(static_cast<char*>(target) + levelOff) = 0;
         ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(target), L"upd"));
         if (f.valid()) ue_wrap::Call(target, f);
         made = SpawnRow(L"fertilizer", by);   // at the asker: the host cannot put it in a client's inventory
@@ -353,8 +370,11 @@ std::optional<Tally> Apply(uint8_t slot, void* target) {
     return made ? std::nullopt : std::optional<Tally>(Tally::FitFamilyUnread);
 }
 
-// An abort changed nothing on the asker's copy: its target stands as the host's does.
-void NoteAborted(uint8_t, void*) {}
+// An abort: the asker's replay did not run on its copy. A target with a state of its own (a mask's tank, a compost bucket's level) is
+// sent to the asker as the host holds it, so a copy the replay moved is put back.
+void NoteAborted(uint8_t slot, void* target) {
+    if (InRoster(slot) && target) coop::prop_act_state::SendStateTo(slot, target);
+}
 
 void OnRelease(uint8_t slot) {
     if (InRoster(slot)) g_judged[slot] = Judged{};
@@ -362,7 +382,7 @@ void OnRelease(uint8_t slot) {
 void OnPeerGone(uint8_t slot) { OnRelease(slot); }
 void OnDisconnect() {
     for (Judged& j : g_judged) j = Judged{};
-    for (bool& b : g_unaskedSaid) b = false;
+    g_refusedSaid.clear();
     g_replayHeld.Set(nullptr);
 }
 
