@@ -1,5 +1,5 @@
 // coop/props/prop_act_curio.h -- the curios (a family of prop_act, coop/props/prop_act_families): an obelisk, a sky piece, a water
-// toy, a sauce, a varg plush, a ritual knife and a furfur altar, whose state the host keeps and whose client verbs the host runs.
+// toy, a sauce, a varg plush and a furfur altar, whose state the host keeps and whose client verbs the host runs.
 // Game thread.
 #pragma once
 

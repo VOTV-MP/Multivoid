@@ -1,11 +1,11 @@
-// coop/props/prop_act_curio.cpp -- the curios (family 33 of prop_act's registry, state kind 16): seven props whose look the
+// coop/props/prop_act_curio.cpp -- the curios (family 33 of prop_act's registry, state kind 16): six props whose look the
 // host keeps, and the client verbs on them the host runs. See coop/props/prop_act_curio.h. The wasp nest, the arir crate's
 // alarm, the arir lamp, the rune and the dodecahedron are upstream's (its WaspNest, Crate, Rune and Dodec families and the
 // switch's lamp kind).
 //
 // 0.9.0n. An obelisk wakes for a body's step into its walk box, and a hook's pull past 350 frees it; a sky piece's action 4 captures,
 // a water toy's starts its flight, a sauce upside down pours a drop at a time. A varg lit
-// turns to coal and back in water; a ritual knife's stab bloodies it; a furfur altar takes its two pieces and wakes. Each ran on
+// turns to coal and back in water; a furfur altar takes its two pieces and wakes. Each ran on
 // the machine that touched it. Now a client's verb is cancelled and asked (Apply::HostRun): the host runs it on its copy for the
 // asker's body, inside its feedback scope. A client's copy runs none of the host's own bodies (a sauce's pour, a varg's change,
 // the altar's slots), nor an obelisk's waking: the host's own copy wakes at the overlap of every player's body (its puppet's too), and
@@ -83,7 +83,6 @@ UE_FACT_FN(kRowSauceTick, "prop_act_curio", L"prop_sauce_C", L"ReceiveTick", Dec
 UE_FACT_FN(kRowVargCoal, "prop_act_curio", L"prop_varg_C",
            L"BndEvt__prop_varg_joleMonkeMode_K2Node_ComponentBoundEvent_0_OnAudioFinished__DelegateSignature", Declared);
 UE_FACT_FN(kRowVargWater, "prop_act_curio", L"prop_varg_C", L"enteredTheWater", Declared);
-UE_FACT_FN(kRowKnifeUpd, "prop_act_curio", L"prop_ritualKnife_C", L"upd", Declared);
 UE_FACT_FN(kRowFurSlot1, "prop_act_curio", L"prop_furfurPAltar_C",
            L"BndEvt__prop_furfurPAltar_1_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature", Declared);
 UE_FACT_FN(kRowFurSlot2, "prop_act_curio", L"prop_furfurPAltar_C",
@@ -92,19 +91,20 @@ UE_FACT_FN(kRowFurTick, "prop_act_curio", L"prop_furfurPAltar_C", L"ReceiveTick"
 constexpr int kTagBase = 0x504D4300;   // "PMC" + the watch's place
 
 // The classes of the state, in the order a prop's kind byte names them.
-enum Kind : uint8_t { kObelisk, kSky, kToy, kSauce, kVarg, kKnife, kFur, kKinds };
+enum Kind : uint8_t { kObelisk, kSky, kToy, kSauce, kVarg, kFur, kKinds };
 constexpr const wchar_t* kClasses[] = {L"prop_obelisk_C", L"prop_skypiece_C", L"prop_watoy_C", L"prop_sauce_C",
-                                       L"prop_varg_C", L"prop_ritualKnife_C", L"prop_furfurPAltar_C", nullptr};
+                                       L"prop_varg_C", L"prop_furfurPAltar_C", nullptr};
 // The ops a client asks (verb[0]), each of one kind; none takes an argument.
-enum Op : uint8_t { kOpPull = 1, kOpSky, kOpToy, kOpBlood, kOpEnd };
-constexpr Kind kOpKind[] = {kKinds, kObelisk, kSky, kToy, kKnife};
-constexpr const char* kOpName[] = {"", "obelisk pull", "sky piece capture", "water toy start", "ritual knife blood"};
+enum Op : uint8_t { kOpPull = 1, kOpSky, kOpToy, kOpEnd };
+constexpr Kind kOpKind[] = {kKinds, kObelisk, kSky, kToy};
+constexpr const char* kOpName[] = {"", "obelisk pull", "sky piece capture", "water toy start"};
 
 constexpr uint8_t kActUse = 4;
-constexpr uint8_t kOn = 1;                            // the one flag of a toy, a varg, a knife
+constexpr uint8_t kOn = 1;                            // the one flag of a toy, a varg
 constexpr uint8_t kAwake = 1, kLoose = 2;             // an obelisk
 constexpr uint8_t kFurHas1 = 1, kFurHas2 = 2, kFurActive = 4;
 constexpr float kPullTension = 350.f;                 // a hook's pull past this frees an obelisk
+constexpr uint64_t kPullRetryMs = 500;                // a refused pull is asked again no sooner than this (a pace, not a verdict)
 // Each verb's own reach, from the asker's body to the prop's bounds as every family's reachUU is read (the authority adds its pose slack
 // to each): hook_C's maxDist for the pull and the use trace's 400 for the presses. The family's reachUU is the widest of them (the
 // pull's); the judge holds the presses to their own.
@@ -148,8 +148,13 @@ bool CompActive(void* o, const wchar_t* name) {
 // ---- what each side keeps ----
 
 std::unordered_set<uint32_t> g_loose;              // HOST: obelisks a hook freed; CLIENT: the ones it let go
-std::unordered_set<uint32_t> g_pullAsked;          // CLIENT: obelisks whose pull it asked
-std::unordered_set<uint32_t> g_bloodAsked;         // CLIENT: knives whose blood it asked
+// CLIENT: each obelisk whose pull it asked. An ask asked and not answered, or granted, is asked no more; a refused one (or an ask not
+// sent) is asked again at most once per kPullRetryMs, and at once when the host's next state of that obelisk arrives.
+struct PullAsk {
+    bool refused = false;
+    uint64_t retryAt = 0;
+};
+std::unordered_map<uint32_t, PullAsk> g_pullAsks;
 std::unordered_map<uint32_t, uint8_t> g_captures;  // HOST: each sky piece's captures; CLIENT: the count it last showed
 std::unordered_map<uint32_t, bool> g_toyTold;      // CLIENT: each water toy's flight as the host told it
 std::unordered_map<uint32_t, bool> g_toyFlying;    // HOST: each water toy's flight as its last told transition left it
@@ -195,7 +200,6 @@ bool ReadKv(void* prop, K::Kv& kv) {
         return true;
     }
     case kVarg:  kv.flags = K::PropNameIs(prop, L"coal") ? kOn : 0; return true;
-    case kKnife: kv.flags = K::GetBool(prop, L"bloody") ? kOn : 0; return true;
     case kFur:
         kv.flags = static_cast<uint8_t>((K::GetBool(prop, L"has_1") ? kFurHas1 : 0) | (K::GetBool(prop, L"has_2") ? kFurHas2 : 0) |
                                         (K::GetBool(prop, L"activated") ? kFurActive : 0));
@@ -296,6 +300,8 @@ bool Write(void* prop, const uint8_t* buf, uint8_t len, bool join) {
     g_applying = prop;
     switch (kv.kind) {
     case kObelisk:
+        // The host's next state of an obelisk lifts the wait of a refused pull (it may be asked again at once).
+        if (const auto it = g_pullAsks.find(eid); it != g_pullAsks.end() && it->second.refused) g_pullAsks.erase(it);
         if (kv.flags & kLoose) {
             if (g_loose.insert(eid).second) Loosen(prop, !join);
         } else if (((kv.flags & kAwake) != 0) != CompActive(prop, L"obelisk_loop")) {
@@ -345,15 +351,6 @@ bool Write(void* prop, const uint8_t* buf, uint8_t len, bool join) {
             }
         }
         break;
-    case kKnife:
-        if (K::HasBool(prop, L"bloody") && K::GetBool(prop, L"bloody") != on) {
-            K::SetBool(prop, L"bloody", on);
-            // The host's word: its upd here asks nothing back while bloody, and a knife the host washed may be asked again.
-            if (on) g_bloodAsked.insert(eid);
-            else g_bloodAsked.erase(eid);
-            CC::CallParamlessNamed(prop, L"upd");
-        }
-        break;
     case kFur: WriteSlots(prop, kv.flags, join); break;
     default: break;
     }
@@ -363,10 +360,11 @@ bool Write(void* prop, const uint8_t* buf, uint8_t len, bool join) {
 
 // ---- the client's half ----
 
-// The once-a-prop latches of the asks that wait on a state the copy will not otherwise show: a verb's ask refused or unsent frees its latch.
-void Unlatch(uint8_t op, uint32_t eid) {
-    if (op == kOpPull) g_pullAsked.erase(eid);
-    else if (op == kOpBlood) g_bloodAsked.erase(eid);
+// A pull refused (or not sent) waits out the retry pace; the host's next state of the obelisk lifts the wait (Write).
+void PullRefused(uint32_t eid) {
+    PullAsk& a = g_pullAsks[eid];
+    a.refused = true;
+    a.retryAt = N::NowMs() + kPullRetryMs;
 }
 
 // CLIENT: the verb on a shared copy is asked of the host and cancelled here, whether or not the ask was sent (a refused ask is the
@@ -376,14 +374,14 @@ sg::Verdict AskHost(void* prop, uint8_t op) {
     if (AskOff()) return sg::Verdict::Run;
     const bool ok = K::Ask(prop, EL::ElementType::Prop, N::PropActFamily::Curio, op);
     UE_LOGI("prop_act_curio: CLIENT %s of eid %u asked of the host (ok=%d)", kOpName[op], EidOf(prop), ok ? 1 : 0);
-    if (!ok) Unlatch(op, EidOf(prop));
+    if (!ok && op == kOpPull) PullRefused(EidOf(prop));
     return sg::Verdict::Cancel;
 }
 
-// A refused answer lets the verb be asked again (the answer for a granted one is the host's state); an ask not sent never was.
+// A refused answer lets the pull be asked again at the retry pace (a granted one's answer is the host's state).
 void OnReply(uint32_t eid, const PF::Verb& verb, bool granted) {
     K::OnReply(eid, verb, granted);
-    if (!granted) Unlatch(static_cast<uint8_t>(verb[0]), eid);
+    if (!granted && static_cast<uint8_t>(verb[0]) == kOpPull) PullRefused(eid);
 }
 
 // Whether a call is a client's own on a shared copy (not the host's state being written, not a replay of ours).
@@ -418,8 +416,11 @@ sg::Verdict PreObeliskHook(const sg::Call& c) {
         return sg::Verdict::Run;
     }
     if (!ClientOwn(c) || GateOff()) return sg::Verdict::Run;
-    if (eid && TensionOf(c) > kPullTension && g_pullAsked.insert(eid).second) AskHost(c.object, kOpPull);
-    return sg::Verdict::Cancel;
+    if (!eid || TensionOf(c) <= kPullTension) return sg::Verdict::Cancel;
+    const auto it = g_pullAsks.find(eid);
+    if (it != g_pullAsks.end() && (!it->second.refused || N::NowMs() < it->second.retryAt)) return sg::Verdict::Cancel;   // asked, or waiting
+    g_pullAsks[eid] = PullAsk{};   // asked now: nothing more until it is answered
+    return AskHost(c.object, kOpPull);
 }
 
 // CLIENT: the host's bodies alone: a sauce's pour, a varg's coal and water, a furfur altar's slots and its waking.
@@ -478,13 +479,6 @@ void PostObeliskGraph(const sg::Call& c) {
     if (c.depth >= 0 && c.depth < kMaxDepth && g_depthEntry[c.depth] == kWakeResumeEntry) Tell(c.object);
 }
 
-// CLIENT: a knife's blood is asked once a knife, after its own upd bloodied this copy (the stab is this player's own); HOST: told.
-void PostKnife(const sg::Call& c) {
-    if (K::IsHost()) return Tell(c.object);
-    if (!ClientOwn(c) || !K::GetBool(c.object, L"bloody")) return;
-    if (const uint32_t eid = EidOf(c.object); eid && g_bloodAsked.insert(eid).second) AskHost(c.object, kOpBlood);
-}
-
 // ---- the host's half ----
 
 Op OpOf(const N::PropActRequestPayload& req) { return static_cast<Op>(static_cast<uint8_t>(req.verb[0])); }
@@ -521,7 +515,6 @@ std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRe
     const uint32_t eid = EidOf(prop);
     const bool now = op == kOpPull   ? !g_loose.count(eid)                        // loose already
                    : op == kOpToy    ? !K::Comp(prop, L"a")                       // flying already
-                   : op == kOpBlood  ? !K::GetBool(prop, L"bloody")
                                      : true;
     if (!now) return Tally::FitFamilyRule;
     if (op == kOpPull && !PullingHook(prop, slot)) return Tally::FitFamilyRule;   // its reach is the family's
@@ -555,10 +548,6 @@ bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload& req
         CC::CallParamlessNamed(prop, L"Capture");
         ++g_captures[eid];
         break;
-    case kOpBlood:
-        K::SetBool(prop, L"bloody", true);
-        CC::CallParamlessNamed(prop, L"upd");
-        break;
     default: return false;
     }
     UE_LOGI("prop_act_curio: HOST slot %u's %s of eid %u ran", static_cast<unsigned>(slot), kOpName[op], eid);
@@ -568,8 +557,7 @@ bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload& req
 
 void OnDisconnect() {
     g_loose.clear();
-    g_pullAsked.clear();
-    g_bloodAsked.clear();
+    g_pullAsks.clear();
     g_captures.clear();
     g_toyTold.clear();
     g_toyFlying.clear();
@@ -590,7 +578,6 @@ const PF::WatchDef kWatches[] = {
     {kRowSauceTick, kTagBase + 13, &PreHostOnly, "sauce pour", kGateDead, &PostTell},
     {kRowVargCoal, kTagBase + 14, &PreHostOnly, "varg to coal", kGateDead, &PostTell},
     {kRowVargWater, kTagBase + 15, &PreHostOnly, "varg in water", kGateDead, &PostTell},
-    {kRowKnifeUpd, kTagBase + 16, nullptr, "ritual knife blood", kDead, &PostKnife},
     {kRowFurSlot1, kTagBase + 17, &PreHostOnly, "furfur altar slot", kGateDead, &PostTell},
     {kRowFurSlot2, kTagBase + 18, &PreHostOnly, "furfur altar slot", kGateDead, &PostTell},
     {kRowFurTick, kTagBase + 19, &PreHostOnly, "furfur altar waking", kGateDead, &PostTell},
