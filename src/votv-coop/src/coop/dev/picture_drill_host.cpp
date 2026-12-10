@@ -390,11 +390,10 @@ void HostTick(coop::net::Session& s) {
         return Go(HSt::Finished);
     case HSt::RefreshWait: {
         // The client's first look is done. hostrefresh: the host rewrites picture 0's file under the same name and has the game import
-        // (its importAssets POST re-reads every announced picture in use). clientrefresh: the host repaints the piece with picture 1.
-        if (!PeerSaid(CurrentArm() == Arm::Hostrefresh ? kShown : kImported)) {
-            Late(CurrentArm() == Arm::Hostrefresh ? "the client never sent kShown (its first look)"
-                                                  : "the client never sent kImported (its first look and then its own import)",
-                 kBoundMs);
+        // (its importAssets POST re-reads every announced picture in use). clientrefresh: the host repaints the piece with picture 1,
+        // so the client holds picture 0 with no piece showing it and imports then.
+        if (!PeerSaid(kShown)) {
+            Late("the client never sent kShown (its first look)", kBoundMs);
             return;
         }
         const uint8_t list = static_cast<uint8_t>(g_pieces[0].list);

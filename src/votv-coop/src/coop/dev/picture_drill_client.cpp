@@ -134,54 +134,38 @@ bool JudgesAtPaint() { return CurrentArm() == Arm::Join || CurrentArm() == Arm::
 // lists were loaded at boot, before the host wrote the fixture files: the import is how this client comes to hold the file).
 bool ImportsHere() { return CurrentArm() == Arm::Clientrefresh || CurrentArm() == Arm::Policyoff; }
 
-// The refresh arms after their first look (the piece shows the texture its store holds): hostrefresh tells the host, which rewrites
-// its file and imports; clientrefresh imports on this client (its own lists reload) and checks that the importAssets POST listed the held
-// picture again, then tells the host, which repaints the piece. The second look runs when the host's refreshed words have come.
-int g_refresh = 0;   // 0 first look, 1 imported (clientrefresh), 2 told the host, 3 second look
+// The refresh arms after their first look (the piece shows the texture its store holds): both tell the host. hostrefresh: the host
+// rewrites picture 0's file and imports. clientrefresh: the host repaints the piece with picture 1, so this client holds picture 0
+// and no piece shows it; once the second look is done it imports on this client (its own lists reload) and checks that the
+// importAssets POST listed picture 0 again. The scout's finding (scout-ks6-reappend.md): a shown piece's own BeginPlay Delay(0.2)
+// and upd re-list its picture through the paint gate before any check, so only a picture no piece shows tests the re-append, and it
+// is the picture the picker (which reads the list with no paint before it) offers.
+int g_refresh = 0;   // 0 first look, 2 told the host, 3 second look, 4 imported (clientrefresh)
 uint32_t g_importBase = 0;
 bool g_offImported = false;   // policyoff: this client's importAssets ran after the host's row came
+std::wstring g_heldMv;        // clientrefresh: picture 0's `mv_` name, and the list its piece reads
+uint8_t g_heldList = 0;
 
-// Whether the game's list the copy reads holds the held picture of the copy's row under its `mv_` name; `listed` says it. False when
-// the copy, its row or its `mv_` name does not read.
-bool ListedMv(bool& listed) {
+bool HeldListed() {
+    return MGP::FindName(static_cast<MGP::List>(g_heldList), ue_wrap::fname_utils::StringToFName(g_heldMv)) >= 0;
+}
+
+// The copy's picture as the store holds it: its `mv_` name and its list. False when the copy, its row or its `mv_` name does not read.
+bool ReadHeldMv() {
     void* const c = Copy();
-    std::wstring name, mv;
-    uint8_t list = 0;
+    std::wstring name;
     CPD::Row row;
-    if (!c || !ReadName(c, name) || !ListOfCopy(c, list) || !CPD::RowOf(list, name, row) || !CPD::MvName(row.id, mv)) return false;
-    listed = MGP::FindName(static_cast<MGP::List>(list), ue_wrap::fname_utils::StringToFName(mv)) >= 0;
-    return true;
+    return c && ReadName(c, name) && ListOfCopy(c, g_heldList) && CPD::RowOf(g_heldList, name, row) && CPD::MvName(row.id, g_heldMv);
 }
 
 void RefreshTick(N::Session& s) {
     switch (g_refresh) {
     case 0: {
         if (!FirstLookDone()) return JudgeTick();   // the first look is judged at the POST of the copy's paint
-        if (CurrentArm() == Arm::Hostrefresh) {
-            DM::Send(s, DM::Tag::kPicture, kShown);
-            Fact("the copy shows its held texture -- told the host, which rewrites picture 0's file and imports");
-            g_refresh = 2;
-            return Go(CSt::Judge);
-        }
-        bool listed = false;
-        if (!ListedMv(listed)) return Invalid("the held copy's picture is not listed under an mv_ name");
-        if (!listed) return Invalid("the held picture is not listed under its mv_ name before the import: the re-append is not tested");
-        g_importBase = fixture::Posts();
-        if (!fixture::Import()) return Invalid("this client's importAssets did not run");
-        g_refresh = 1;
-        return Go(CSt::Judge);
-    }
-    case 1: {
-        // The call is synchronous: its POST (which re-lists what the store holds) is in the count by this tick.
-        if (fixture::Posts() == g_importBase) {
-            Late("this client's importAssets never posted", kBoundMs);
-            return;
-        }
-        bool listed = false;
-        if (!ListedMv(listed)) return Invalid("the held copy's picture is not listed under an mv_ name");
-        if (!listed) return Fail("importAssets cleared this client's lists and its POST did not list the held picture again");
-        DM::Send(s, DM::Tag::kPicture, kImported);
-        Fact("importAssets posted and the held picture is listed again -- told the host, which repaints the piece");
+        if (CurrentArm() == Arm::Clientrefresh && !ReadHeldMv()) return Invalid("the held copy's picture is not listed under an mv_ name");
+        DM::Send(s, DM::Tag::kPicture, kShown);
+        Fact("the copy shows its held texture -- told the host, which %s", CurrentArm() == Arm::Hostrefresh ? "rewrites picture 0's file and imports"
+                                                                                                        : "repaints the piece with picture 1");
         g_refresh = 2;
         return Go(CSt::Judge);
     }
@@ -193,8 +177,24 @@ void RefreshTick(N::Session& s) {
         g_refresh = 3;
         JudgeSecond();
         return Go(CSt::Judge);
+    case 3:
+        if (CurrentArm() != Arm::Clientrefresh) return JudgeTick();   // hostrefresh: the second look is judged at the POST of the copy's paint
+        if (!SecondLookDone()) return JudgeTick();
+        // Picture 0 is held and no piece shows it: nothing but the import's POST can list it again.
+        if (!HeldListed()) return Invalid("the unshown held picture was never listed: the re-append is not tested");
+        g_importBase = fixture::Posts();
+        if (!fixture::Import()) return Invalid("this client's importAssets did not run");
+        g_refresh = 4;
+        return Go(CSt::Judge);
     default:
-        return JudgeTick();   // the second look is judged at the POST of the copy's paint: only its bound runs here
+        // The call is synchronous: its POST (which re-lists what the store holds) is in the count by this tick.
+        if (fixture::Posts() == g_importBase) {
+            Late("this client's importAssets never posted", kBoundMs);
+            return;
+        }
+        if (!HeldListed()) return Fail("the import dropped a held picture no piece shows and nothing listed it again");
+        return Pass("the piece shows the texture its store holds for the id the host announced, and the import listed the held picture no piece "
+                    "shows again");
     }
 }
 

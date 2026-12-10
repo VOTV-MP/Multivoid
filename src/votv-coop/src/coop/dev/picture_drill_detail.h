@@ -30,8 +30,7 @@ inline constexpr uint32_t kAllSent = 5;  // host to client: the pieces are all n
 inline constexpr uint32_t kRowSeen = 6;  // client to host (deny): picture 0's row is in the table and its Want is parked
 inline constexpr uint32_t kRetired = 7;  // host to client (deny): picture 1 is shown, picture 0 is no longer kept
 inline constexpr uint32_t kServed = 8;   // host to client (deny): the host decided its answer to picture 0's Want
-inline constexpr uint32_t kShown = 9;      // client to host (hostrefresh): the copy shows the held texture of picture 0
-inline constexpr uint32_t kImported = 10;  // client to host (clientrefresh): its own importAssets ran and the held picture is listed again
+inline constexpr uint32_t kShown = 9;      // client to host (the refresh arms): the copy shows the held texture of picture 0
 inline constexpr uint32_t kRefreshed = 11; // host to client (the refresh arms): the piece word and the id word of the refreshed picture are sent
 inline constexpr uint32_t kPiecesIn = 12;  // client to host (hostile, ids): every forged-name piece's copy has been through the gate
 inline constexpr uint32_t kControlMax = 16;
@@ -63,7 +62,7 @@ Arm CurrentArm();
 // The pick arms (frame, poster, rug, flag): the host paints the piece the client picks on with picture 0 and a second piece of the
 // kind with picture 1, so the client's pick of picture 1 is a picture the host shows.
 bool IsPickArm();
-// The refresh pair: hostrefresh (the host rewrites picture 0's file and imports) and clientrefresh (the client imports).
+// The refresh pair: hostrefresh (the host rewrites picture 0's file and imports) and clientrefresh (the client holds a second picture no piece shows, then imports).
 bool IsRefreshArm();
 bool On();
 bool IsHostRole();
@@ -140,9 +139,11 @@ void JudgeTick();
 // The refresh arms judge twice. The first look is done when the one piece shows the texture its store holds (no verdict is said then).
 // The second look (JudgeSecond, once the host's kRefreshed has come) judges the piece against the piece word and the id word the host
 // sent after its refresh: PASS at the POST that shows the texture the store holds for that id, FAIL at one that shows another after
-// the id landed.
+// the id landed. In clientrefresh the second look says no PASS: SecondLookDone says the piece shows the texture its store holds for the
+// announced id, and the client's tick goes on to its own import and the check of the held picture no piece shows.
 bool FirstLookDone();
 void JudgeSecond();
+bool SecondLookDone();
 
 // ---- the host's picture files (picture_drill_fixtures.cpp) ----
 namespace fixture {

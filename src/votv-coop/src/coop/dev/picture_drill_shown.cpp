@@ -62,6 +62,7 @@ void Settle() {
         g_first = true;   // the first look of a refresh arm is no verdict: the client's tick goes on to the refresh
         return;
     }
+    if (g_second && CurrentArm() == Arm::Clientrefresh) return;   // its verdict follows the client's own import (SecondLookDone)
     Pass(g_second ? "the piece shows the texture its store holds for the id the host announced after its refresh"
                   : "every piece the host painted shows the texture its store holds for the id the host announced");
 }
@@ -194,6 +195,8 @@ void JudgeTick() {
 }
 
 bool FirstLookDone() { return g_first; }
+
+bool SecondLookDone() { return g_second && g_count && Popcount(g_shown) == g_count; }
 
 void JudgeSecond() {
     g_word2 = DataWordAt(g_count);
