@@ -171,7 +171,8 @@ constexpr const wchar_t* kGamemodeOutputs[] = {L"geomOcta_C",   L"eg_C",       L
 // The super fog mints its Thunder Wisp; the signal screen, among its other births, the TriFO.
 constexpr const wchar_t* kSuperFogOutputs[] = {L"HoelUfo_C", nullptr};
 constexpr const wchar_t* kSignalScreenOutputs[] = {L"ufo_trifo_C", nullptr};
-// A wasp nest's loop mints its swarms; the nest's client copy never runs it (coop/props/prop_act_nest).
+// A wasp nest's loop mints its swarms; the nest's client copy never runs it (coop/props/prop_act_nest). A bee box's honey
+// take mints one; a client's replay of it undoes its own (coop/props/prop_act_hive).
 constexpr const wchar_t* kWaspNestOutputs[] = {L"waspSwarm_C", nullptr};
 // A woken dodecahedron's shot timer mints its lasers; its client copy never runs the tick that arms it.
 constexpr const wchar_t* kDodecOutputs[] = {L"doohickeyLazer_C", nullptr};
@@ -187,6 +188,7 @@ constexpr ExSpawnSource kExSpawnSources[] = {
     {L"prop_bombBottle_C",       kFireOutputs},       // a bomb bottle's ground fires
     {L"cig_C",                   kFireOutputs},       // a cigarette's fire in the bed
     {L"prop_waspnest_C",         kWaspNestOutputs},   // a wasp nest's swarms
+    {L"prop_beebox_C",           kWaspNestOutputs},   // a bee box's swarm at a honey take
     {L"prop_dodec_C",            kDodecOutputs},      // a woken dodecahedron's lasers
     {L"prop_wendSkull_C",        kWendSkullOutputs},  // the wend skull's wendigo
     {L"prop_puffballMature_C",   kPuffballOutputs},   // a mature puffball's burst
@@ -272,6 +274,9 @@ void OnBeginDeferredExSpawn(void* /*context*/, void* srcObj, void* spawned) {
     // [dev] prop_act_ariral_off, the act drill's red arm: the notepad's row is left out of the catch.
     static const bool s_noNotepadSource = coop::config::ResolveFlag(::coop::config_registry::rows::prop_act_ariral_off);
     if (s_noNotepadSource && _wcsicmp(srcName.c_str(), L"prop_notebook_busterSpawner_C") == 0) return;
+    // [dev] prop_act_hive_swarm_off, the verb drill's red arm: the bee box's row is left out of the catch.
+    static const bool s_noHiveSource = coop::config::ResolveFlag(::coop::config_registry::rows::prop_act_hive_swarm_off);
+    if (s_noHiveSource && _wcsicmp(srcName.c_str(), L"prop_beebox_C") == 0) return;
     void* cls = R::ClassOf(spawned);
     if (!cls) return;
     // A scoped source's outputs first: one render, before the world-actor list's per-entry renders.
@@ -308,7 +313,8 @@ void InstallExSpawnCatch() {
                 "mainGamemode_C -> geomOcta_C + eg_C + the four ambient UFOs, ticker_deerSpawner_C -> deer_C, "
                 "ticker_treeSpawner_C -> walkingTree_C, "
                 "tentacleBallsFollower_C -> tentacleBall_C, superFog_C -> HoelUfo_C, analogDScreenTest_C -> ufo_trifo_C, "
-                "blackballSpawner_C -> npc_orborb_C, prop_notebook_busterSpawner_C -> arirSlapper_C; EX_CallMath spawns "
+                "blackballSpawner_C -> npc_orborb_C, prop_notebook_busterSpawner_C -> arirSlapper_C, prop_beebox_C -> waspSwarm_C; "
+                "EX_CallMath spawns "
                 "now enroll)");
     } else {
         UE_LOGW("npc-sync[ex-spawn]: InstallPostHook FAILED -- EX_CallMath creature spawns will "

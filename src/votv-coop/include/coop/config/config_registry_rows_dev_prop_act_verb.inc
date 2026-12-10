@@ -32,13 +32,19 @@ CFG_FLAG(prop_act_client_writers_on, "prop_act_client_writers_on", "dev", false,
     "a dodecahedron or an arir crate runs the bodies that write the host's state (the nest's hitted and enterWater, the "
     "dodecahedron's activate, the crate's entry 2269), so its own call wakes it or sets its alarm and the drill must say FAIL (the "
     "client's own call was not cancelled).")
-CFG_ENUM(prop_act_verb_drill, "prop_act_verb_drill", "dev", "off", "off|chest|hive|race|far|census|join|nest|dodec|rune|crate", "VOTVCOOP_PROP_ACT_VERB_DRILL",
+CFG_FLAG(prop_act_hive_swarm_off, "prop_act_hive_swarm_off", "dev", false, "VOTVCOOP_PROP_ACT_HIVE_SWARM_OFF",
+    "Developer red arm of the chest and hive drill's hive and hiveown arms (the HOST): never set. A client's committed honey "
+    "sends no wasp swarm from the host's bee box, and the swarm of the host's own honey take is left out of the spawn catch, so "
+    "no swarm is mirrored to the witness and the drill must say FAIL (the host's swarm never reached the witness).")
+CFG_ENUM(prop_act_verb_drill, "prop_act_verb_drill", "dev", "off", "off|chest|hive|race|far|census|join|nest|dodec|rune|crate|hiveown", "VOTVCOOP_PROP_ACT_VERB_DRILL",
     "Drill (the host and BOTH clients, the same value; run with the rig's --observer, the join arm with --rejoin): a treasure "
     "chest's and a bee box's verbs and state are the host's, on prop_act. The host spawns a chest and a bee box ahead of its "
     "player; the first client (the asker) is walked to them by the director and presses the game's own verbs, the second (the "
     "witness) is the copy that is judged. chest: the asker's open and gold run on the host (its lid open, its gold gone, the "
     "shared points up by 5000) and the witness's copy equals the host's: rig: VERDICT actverb-chest. hive: the asker's bees and "
-    "honey are granted, replayed and committed, the witness's copy equal to the host's after each: actverb-hive. race: the "
+    "honey are granted, replayed and committed, the witness's copy equal to the host's after each, and the honey's one wasp "
+    "swarm is the host's, mirrored to the witness, the asker making none of its own: actverb-hive. hiveown: the host takes "
+    "the honey of its own full bee box, and the witness's copy takes the host's state and its one swarm: actverb-hiveown. race: the "
     "asker's grant is kept unanswered while the witness asks the same hive: refused as reserved, the grant run once: "
     "actverb-race. far: the asker, 2000 cm away, asks for an open: refused for reach, the lid shut: actverb-far. census: the "
     "host changes each state family's prop once and the witness's copies equal its own, live: actverb-census. join: the host "
@@ -52,7 +58,7 @@ CFG_ENUM(prop_act_verb_drill, "prop_act_verb_drill", "dev", "off", "off|chest|hi
     "spawns an arir crate; the asker presses it at the director's stand, its own entry 2269 is cancelled and its user leg "
     "(resume 1066) runs on its copy, the host runs the alarm (entry 1955: its alarm set, a slapper or tank shooter born), the "
     "copy takes alarm 1 with its cue on and, at the host's clear, 0 with the cue off and the stop sound played: actverb-crate. Reds: "
-    "prop_act_hostrun_pre_off (chest, rune, crate), prop_act_commit_off (hive), prop_act_grant_twice (race), prop_act_reach_off "
+    "prop_act_hostrun_pre_off (chest, rune, crate), prop_act_commit_off (hive), prop_act_hive_swarm_off (hive, hiveown), prop_act_grant_twice (race), prop_act_reach_off "
     "(far), prop_act_state_off (census, nest, dodec, crate), prop_act_snapshot_off (join), prop_act_client_writers_on (nest, "
     "dodec, crate).")
 CFG_ENUM(pd_measure, "pd_measure", "dev", "off", "off|nest|bottle|skull|bench", "VOTVCOOP_PD_MEASURE",

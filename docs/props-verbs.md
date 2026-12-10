@@ -39,6 +39,11 @@ into its own inventory), and commits whether the item went; the host then re-rea
 lane's record (`coop/player/hand_spend`), changes its hive and tells every client. A second ask on a reserved hive and the
 host player's own use of a reserved hive are refused; a peer that leaves holding a grant spends nothing.
 
+A honey take angers the hive, and its wasp swarm (`waspSwarm_C`) is the host's. At a client's commit the host sends a swarm
+from its hive for a minute; the host's own take sends the game's, caught at its spawn with the bee box as its source
+(`coop/creatures/npc_world_enum`). Either crosses as a world actor every peer mirrors. The asker's replay runs the same body,
+which sends a swarm on its copy too: the replay destroys any swarm born inside it, so the asker has the host's one.
+
 Both props carry a state kind (`coop/props/prop_act_state`): the chest's key, open and gold bits, the hive's bees and full
 bits and its honey. Every change of such a prop (a verb, the key's touch, the host's own play, a roll that moves the honey by
 ten) is sent to every client when it differs from what they were last told (`PropActState`, the family's own bytes), and a client writes
@@ -72,7 +77,6 @@ change then reaches it live.
 
 ## Known limits
 
-- The swarm a honey take spawns is the collecting client's own copy's: no lane carries a wasp swarm yet `[?]`.
 - A hive's `full` is not in its save record; a loaded hive is full again only by its rolls.
 - The chest sets `hasGold` when its lid timeline ends (`op__FinishedFunc`); the chest family watches that end on the host, so
   the gold reaches every copy as a state and not only by the copy running the same timeline `[?]`.
