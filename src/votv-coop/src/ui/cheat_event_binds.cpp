@@ -63,6 +63,14 @@ std::atomic<bool> g_hasBinds{false};
 // The saved binds were judged against the game's keys and none is taken until they were: a bind the game's table
 // refuses must not fire in the meantime.
 std::atomic<bool> g_validated{false};
+// Saved binds wait for TickEventBinds to judge them (the game's key table has no signal for when it can be read, so it is
+// tried each second, bounded); pending until judged or given up. The retry state is the game thread's.
+std::atomic<bool> g_validatePending{false};
+std::atomic<bool> g_validateGaveUp{false};
+int g_validateTries = 0;
+uint64_t g_validateNextAt = 0;
+constexpr int kValidateMaxTries = 10;
+constexpr uint64_t kValidateEveryMs = 1000;
 std::once_flag g_bindsLoadedOnce;
 
 std::atomic<uint32_t> g_nAccepted{0};
@@ -74,6 +82,10 @@ std::atomic<uint32_t> g_nSaveRefused{0};
 // Developer red arms (dev rows, BOTH peers), read once: the cheat drill must FAIL under each.
 bool ConflictCheckOff() {
     static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::event_bind_conflict_check_off);
+    return off;
+}
+bool OpenCheckOff() {
+    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::event_bind_open_check_off);
     return off;
 }
 bool FireInPlace() {
@@ -276,18 +288,25 @@ std::unordered_map<std::string, KeyBind> ParseBinds(const std::string& raw, unsi
     return out;
 }
 
-// What Multivoid's own keys and the game's say of `b` for `eventName`. Multivoid's are asked first and always: those keys
-// ignore modifiers, so no combination on one is free. The dev row skips the game's question (the cheat drill's red arm).
-Refusal Judge(const std::string& eventName, const KeyBind& b, bool wasSaved) {
+// What Multivoid's own keys, the event's own rules and the game's say of `b` for `eventName`, in that order, the game's
+// from `table` (read once by the caller). Multivoid's keys ignore modifiers, so no combination on one is free, and Alt+F4 is
+// Windows'. A dangerous event's button asks for Ctrl+click, so its key must be a Ctrl combination (a press of it then
+// holds Ctrl: the same rule). The dev row skips the game's question (the cheat drill's red arm).
+Refusal Judge(const std::string& eventName, const KeyBind& b, bool wasSaved, const GK::Table& table) {
     Refusal r;
     r.eventName = eventName;
     r.wasSaved = wasSaved;
     r.keyText = FormatBind(b);
     r.baseKeyText = VkShortName(b.vk);
-    r.ours = ui::overlay_hotkeys::FunctionOnKey(b.vk);
+    r.ours = ui::overlay_hotkeys::FunctionOnKey(b.vk, b.mods);
     if (r.ours != ui::overlay_hotkeys::Function::None) return r;
+    const ET::EventInfo* const ev = FindEventByName(eventName);
+    if (ev && ev->risk == ET::Risk::Dangerous && (b.mods & kModCtrl) == 0) {
+        r.needsCtrl = true;
+        return r;
+    }
     if (ConflictCheckOff()) return r;
-    const GK::Verdict v = GK::Check(b.vk, b.mods);
+    const GK::Verdict v = GK::Check(table, b.vk, b.mods);
     if (v.kind == GK::Kind::Free) return r;
     r.kind = v.kind;
     r.why = v;
@@ -301,6 +320,11 @@ void LogRefusal(const Refusal& r) {
                 ui::overlay_hotkeys::Name(r.ours));
         return;
     }
+    if (r.needsCtrl) {
+        UE_LOGI("event_binds: %s %s on %s: a dangerous event is bound only with Ctrl held", what, r.eventName.c_str(),
+                r.keyText.c_str());
+        return;
+    }
     if (r.kind == GK::Kind::Unreadable) {
         UE_LOGW("event_binds: %s %s: the game's own key table could not be read", what, r.eventName.c_str());
         return;
@@ -310,10 +334,12 @@ void LogRefusal(const Refusal& r) {
     UE_LOGI("event_binds: %s %s on %s: the game binds [%s]", what, r.eventName.c_str(), r.keyText.c_str(), detail.c_str());
 }
 
-// The binds read from the ini, judged once on the game thread against the game's keys: one the game binds is removed
-// (and said), and until this has run none fires. A table that cannot be read leaves them all off for the run, unchanged
-// in the file.
-void ValidateLoadedBinds() {
+// One attempt at judging the binds read from the ini, on the game thread, against the game's keys (the table read once for
+// all of them): one the game or Multivoid binds is removed (and said), and until this has judged none fires. False when
+// the game's key table could not be read, the saved binds untouched in the file and in memory.
+bool ValidateLoadedBinds() {
+    const GK::Table table = GK::ReadTable();
+    if (!table.readable && !ConflictCheckOff()) return false;
     std::unordered_map<std::string, KeyBind> snap;
     {
         std::lock_guard<std::mutex> lk(g_bindMutex);
@@ -322,14 +348,9 @@ void ValidateLoadedBinds() {
     std::vector<std::string> drop;
     Refusal first;
     for (const auto& [name, b] : snap) {
-        const Refusal r = Judge(name, b, true);
+        const Refusal r = Judge(name, b, true, table);
         if (!r.Active()) continue;
         LogRefusal(r);
-        if (r.kind == GK::Kind::Unreadable) {
-            std::lock_guard<std::mutex> lk(g_bindMutex);
-            g_refusal = r;
-            return;
-        }
         drop.push_back(name);
         if (!first.Active()) first = r;
     }
@@ -345,6 +366,7 @@ void ValidateLoadedBinds() {
     }
     if (!drop.empty()) SaveSerializedBinds(serialized);
     g_validated.store(true, std::memory_order_release);
+    return true;
 }
 
 void EnsureBindsLoaded() {
@@ -360,16 +382,16 @@ void EnsureBindsLoaded() {
             g_binds = std::move(parsed);
             g_hasBinds.store(any, std::memory_order_release);
         }
-        // Nothing saved is nothing to judge; saved binds wait for the game thread's read of the game's keys.
-        if (any) GT::Post([] { ValidateLoadedBinds(); });
+        // Nothing saved is nothing to judge; saved binds wait for the frame tail's read of the game's keys.
+        if (any) g_validatePending.store(true, std::memory_order_release);
         else g_validated.store(true, std::memory_order_release);
     });
 }
 
-// The game thread's half of a Bind click: the key was only recorded by the window procedure. A key the game binds is
-// refused and the pane says which action it would have taken; any other is bound, taking the key from another event.
+// The game thread's half of a Bind click: the key was only recorded by the window procedure. A key Multivoid or the game
+// binds is refused and the pane says which; any other is bound, taking the key from another event.
 void CommitCapturedBind(const std::string& eventName, const KeyBind& b) {
-    const Refusal r = Judge(eventName, b, false);
+    const Refusal r = Judge(eventName, b, false, GK::ReadTable());
     if (r.Active()) {
         LogRefusal(r);
         ++g_nRefused;
@@ -477,10 +499,30 @@ bool HandleEventBindCapture(unsigned msg, uintptr_t wParam, intptr_t lParam) {
     return RecordEventBindKey(vk, ReadCurrentMods());
 }
 
-bool PressEventBindKey(uint16_t vk, uint8_t mods) {
-    if (vk == 0 || vk == VK_F1 || IsBareModifierVk(vk)) return false;
+bool EventBindsLive() {
     EnsureBindsLoaded();
-    if (!g_hasBinds.load(std::memory_order_acquire) || !g_validated.load(std::memory_order_acquire)) return false;
+    return g_hasBinds.load(std::memory_order_acquire) && g_validated.load(std::memory_order_acquire);
+}
+
+void TickEventBinds() {
+    if (!g_validatePending.load(std::memory_order_acquire)) return;
+    const uint64_t now = ::GetTickCount64();
+    if (now < g_validateNextAt) return;
+    g_validateNextAt = now + kValidateEveryMs;
+    if (ValidateLoadedBinds()) {
+        g_validatePending.store(false, std::memory_order_release);
+        return;
+    }
+    if (++g_validateTries < kValidateMaxTries) return;
+    g_validatePending.store(false, std::memory_order_release);
+    g_validateGaveUp.store(true, std::memory_order_release);
+    UE_LOGE("event_binds: the game's key table did not read in %d tries; the saved binds stay off for this run",
+            kValidateMaxTries);
+}
+
+bool PressEventBindKey(uint16_t vk, uint8_t mods, bool repeat) {
+    if (vk == 0 || vk == VK_F1 || IsBareModifierVk(vk)) return false;
+    if (!EventBindsLive()) return false;
 
     const KeyBind pressed{vk, mods};
     std::string eventName;
@@ -498,7 +540,10 @@ bool PressEventBindKey(uint16_t vk, uint8_t mods) {
     const ET::EventInfo* ev = FindEventByName(eventName);
     if (!ev) return false;
     const bool authority = coop::dev_gate::Allowed();
-    if (!authority && !CH::OpenToPlayers(*ev)) return false;
+    // A player is offered only the events OpenToPlayers allows (the host judges the request again); the dev row (red arm)
+    // skips this client-side question.
+    if (!authority && !OpenCheckOff() && !CH::OpenToPlayers(*ev)) return false;
+    if (repeat) return true;   // a held bound key: taken, and fired only by its first press
     if (!CH::CanAsk()) return true;
     // Posted to the game thread: the window procedure only records the press. The dev row (red arm) fires in place.
     if (FireInPlace())
@@ -508,7 +553,7 @@ bool PressEventBindKey(uint16_t vk, uint8_t mods) {
     return true;
 }
 
-bool TryTriggerEventBind(uint16_t vk) { return PressEventBindKey(vk, ReadCurrentMods()); }
+bool TryTriggerEventBind(uint16_t vk, bool repeat) { return PressEventBindKey(vk, ReadCurrentMods(), repeat); }
 
 EventBindStats ReadEventBindStats() {
     EventBindStats s;
@@ -539,6 +584,8 @@ BindView ReadBindView() {
         if (b.vk != 0) v.keyText.emplace(name, FormatBind(b));
     if (g_capturing.load(std::memory_order_relaxed)) v.capturing = g_captureEvent;
     v.refusal = g_refusal;
+    v.checking = !g_binds.empty() && !g_validated.load(std::memory_order_acquire) && !g_validateGaveUp.load(std::memory_order_acquire);
+    v.unavailable = !g_binds.empty() && g_validateGaveUp.load(std::memory_order_acquire);
     return v;
 }
 

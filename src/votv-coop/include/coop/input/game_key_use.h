@@ -7,13 +7,15 @@
 // A bare key is the game's when any row is on it. A key with modifiers is the game's when a row is on the key and
 // either asks for exactly those modifiers, or asks for fewer and one of the extra modifiers is itself a key the game
 // binds (the player holds Shift to run, so Shift+E is a press the game would have taken as "use"). A modifier the game
-// does not bind frees the combination. A key name the table of engine key names below does not know is logged once and
-// cannot be matched; the names of mouse, gamepad and other non-keyboard keys are known and ignored.
+// does not bind frees the combination. A key name the table of engine key names does not know is logged once and makes
+// the whole table unreadable (it could be any key); the names of mouse, gamepad and other non-keyboard keys are known
+// and ignored.
 
 #pragma once
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace coop::input::game_key_use {
 
@@ -26,7 +28,7 @@ enum class Kind : uint8_t {
     Free,          // the game binds nothing this press would take
     KeyUsed,       // a row is on the key with the same modifiers
     ModifierUsed,  // a row is on the key, and a modifier of the combination is a key the game binds too
-    Unreadable,    // the game's table could not be read: unknown, so the key is not offered as free
+    Unreadable,    // the game's table, or a row of it, could not be read: unknown, so the key is not offered as free
 };
 
 struct Verdict {
@@ -36,7 +38,23 @@ struct Verdict {
     std::string modActions;  // ModifierUsed: the game's actions on that modifier
 };
 
-// Judge the press `vk` (a Windows virtual-key code) held with `mods` (kCtrl | kShift | kAlt). Game thread.
-Verdict Check(uint16_t vk, uint8_t mods);
+// The game's keys as a table of rows, each on a Windows virtual-key code with the modifiers it requires. One read serves
+// every key judged against it. `readable` is false when the settings, a row of them, or a key name this build does not
+// know could not be read: such a table judges every key Unreadable, never Free.
+struct Row {
+    uint16_t vk = 0;       // a keyboard key (rows on mouse or gamepad keys are left out)
+    uint8_t need = 0;      // kCtrl | kShift | kAlt the row requires
+    std::string action;
+};
+struct Table {
+    bool readable = false;
+    std::vector<Row> rows;
+};
+
+// Read the game's input settings once. Game thread.
+Table ReadTable();
+
+// Judge the press `vk` (a Windows virtual-key code) held with `mods` (kCtrl | kShift | kAlt) against `table`. Any thread.
+Verdict Check(const Table& table, uint16_t vk, uint8_t mods);
 
 }  // namespace coop::input::game_key_use

@@ -16,11 +16,13 @@ constexpr unsigned kPlayerListVk = 0xC0;  // VK_OEM_3, the tilde key: the player
 constexpr unsigned kChatVk = 'T';         // opens the chat input
 constexpr unsigned kVoicePanelVk = 'V';   // toggles the voice panel
 
-enum class Function : uint8_t { None, Menu, PlayerList, Chat, VoicePanel, PushToTalk, Whisper, MicMute };
+enum class Function : uint8_t { None, Menu, PlayerList, Chat, VoicePanel, PushToTalk, Whisper, MicMute, CloseWindow };
 
-// The Multivoid function `vk` is, whatever modifiers are held (the overlay's keys ignore them); None when it is free.
+// The Multivoid function `vk` is, with `mods` held (coop/input/game_key_use kCtrl | kShift | kAlt): the overlay's keys
+// ignore the modifiers, and Alt+F4 is the window's own close, which Windows takes and a swallowed press would stop; None
+// when it is free.
 // Reads the voice rows, so game thread or any thread that may read config.
-Function FunctionOnKey(uint16_t vk);
+Function FunctionOnKey(uint16_t vk, uint8_t mods);
 
 // The function's plain English name, for logs and the drill ("chat", "player list").
 const char* Name(Function f);

@@ -403,6 +403,9 @@ msgstr "[[Also refuse their address]]"
 msgid "Also refuses anyone connecting from the same address -- people who share their router or their provider's address are refused too. It only works on a direct connection: a player who comes through a relay is refused by their identity alone."
 msgstr "[[Also refuses anyone connecting from the same address -- people who share their router or their provider's address are refused too. It only works on a direct connection: a player who comes through a relay is refused by their identity alone.]]"
 
+msgid "Alt+F4 closes the game window, so it cannot be an event key."
+msgstr "[[Alt+F4 closes the game window, so it cannot be an event key.]]"
+
 msgid "Amount"
 msgstr "[[Amount]]"
 
@@ -472,11 +475,14 @@ msgstr "[[Cheats]]"
 msgid "Check for an update"
 msgstr "[[Check for an update]]"
 
+msgid "Checking your saved keybinds against the game's keys..."
+msgstr "[[Checking your saved keybinds against the game's keys...]]"
+
 msgid "Clear keybind"
 msgstr "[[Clear keybind]]"
 
-msgid "Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination. Right-click a bound key to clear it."
-msgstr "[[Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination. Right-click a bound key to clear it.]]"
+msgid "Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination, and an event that can wreck a save takes only a Ctrl combination. Right-click a bound key to clear it."
+msgstr "[[Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination, and an event that can wreck a save takes only a Ctrl combination. Right-click a bound key to clear it.]]"
 
 msgid "Click on the name of the rule to see its description."
 msgstr "[[Click on the name of the rule to see its description.]]"
@@ -948,6 +954,9 @@ msgstr "[[No tools here yet -- coming soon.]]"
 
 msgid "Nobody in the registry yet (players are recorded when they join)."
 msgstr "[[Nobody in the registry yet (players are recorded when they join).]]"
+
+msgid "Not active: this key has not been checked against the game's keys."
+msgstr "[[Not active: this key has not been checked against the game's keys.]]"
 
 #, c-format
 msgid "Not bound to %1$s: %2$s Pick another key."
@@ -1718,6 +1727,9 @@ msgstr "[[This Multivoid (b%1$s) is made for VOTV %2$s. Your game is a version i
 msgid "This board is still being saved."
 msgstr "[[This board is still being saved.]]"
 
+msgid "This event can wreck a save, so only a Ctrl combination can be bound to it."
+msgstr "[[This event can wreck a save, so only a Ctrl combination can be bound to it.]]"
+
 msgid "This key holds your body skin -- if the winning value is not the one you expect, keep the other line."
 msgstr "[[This key holds your body skin -- if the winning value is not the one you expect, keep the other line.]]"
 
@@ -2083,6 +2095,9 @@ msgstr "[[Your player id %s]]"
 
 msgid "Your players now see Items, Economy and Events under Player tools. Each use is a request you check and run: it is logged on your machine and shown in your chat. Players are offered only the safe events and no explosives; story events and anything that moves players stay yours alone."
 msgstr "[[Your players now see Items, Economy and Events under Player tools. Each use is a request you check and run: it is logged on your machine and shown in your chat. Players are offered only the safe events and no explosives; story events and anything that moves players stay yours alone.]]"
+
+msgid "Your saved keybinds are off: the game's own key list could not be read."
+msgstr "[[Your saved keybinds are off: the game's own key list could not be read.]]"
 
 msgid "Your turn on this board has ended."
 msgstr "[[Your turn on this board has ended.]]"

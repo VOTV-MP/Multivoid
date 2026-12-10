@@ -499,6 +499,10 @@ msgstr ""
 msgid "Also refuses anyone connecting from the same address -- people who share their router or their provider's address are refused too. It only works on a direct connection: a player who comes through a relay is refused by their identity alone."
 msgstr ""
 
+#: src/ui/cheat_events_pane.cpp
+msgid "Alt+F4 closes the game window, so it cannot be an event key."
+msgstr ""
+
 #: src/ui/cheat_economy_pane.cpp
 msgid "Amount"
 msgstr ""
@@ -591,11 +595,15 @@ msgid "Check for an update"
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
+msgid "Checking your saved keybinds against the game's keys..."
+msgstr ""
+
+#: src/ui/cheat_events_pane.cpp
 msgid "Clear keybind"
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
-msgid "Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination. Right-click a bound key to clear it."
+msgid "Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination, and an event that can wreck a save takes only a Ctrl combination. Right-click a bound key to clear it."
 msgstr ""
 
 #: src/ui/world_rules_panel.cpp
@@ -1195,6 +1203,10 @@ msgstr ""
 
 #: src/ui/admin_panel.cpp
 msgid "Nobody in the registry yet (players are recorded when they join)."
+msgstr ""
+
+#: src/ui/cheat_events_pane.cpp
+msgid "Not active: this key has not been checked against the game's keys."
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
@@ -2169,6 +2181,10 @@ msgstr ""
 msgid "This board is still being saved."
 msgstr ""
 
+#: src/ui/cheat_events_pane.cpp
+msgid "This event can wreck a save, so only a Ctrl combination can be bound to it."
+msgstr ""
+
 #: src/ui/config_review_panel.cpp
 msgid "This key holds your body skin -- if the winning value is not the one you expect, keep the other line."
 msgstr ""
@@ -2641,6 +2657,10 @@ msgstr ""
 
 #: src/ui/cheat_access_pane.cpp
 msgid "Your players now see Items, Economy and Events under Player tools. Each use is a request you check and run: it is logged on your machine and shown in your chat. Players are offered only the safe events and no explosives; story events and anything that moves players stay yours alone."
+msgstr ""
+
+#: src/ui/cheat_events_pane.cpp
+msgid "Your saved keybinds are off: the game's own key list could not be read."
 msgstr ""
 
 #: src/coop/object_content/kinds/whiteboard_lane.cpp

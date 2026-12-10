@@ -83,8 +83,9 @@ const std::unordered_map<std::string, uint16_t>& KeyboardByName() {
     return table;
 }
 
-// The virtual-key a row's key is, 0 when it is not a keyboard key or the table does not know its name (said once).
-uint16_t VkOf(const std::string& keyName) {
+// The virtual-key a row's key is: 0 when it is not a keyboard key, -1 when the table does not know its name (said once). A
+// name the table does not know could be any key, so it makes the whole table unreadable rather than free.
+int VkOf(const std::string& keyName) {
     const std::string lower = Lower(keyName);
     const auto& table = KeyboardByName();
     const auto it = table.find(lower);
@@ -92,9 +93,9 @@ uint16_t VkOf(const std::string& keyName) {
     if (NonKeyboard(lower)) return 0;
     static std::set<std::string> said;
     if (said.insert(lower).second)
-        UE_LOGW("game_key_use: the game binds a key named '%s' that this table does not know; a press of it cannot be "
-                "matched", keyName.c_str());
-    return 0;
+        UE_LOGW("game_key_use: the game binds a key named '%s' that this table does not know; the game's keys are treated "
+                "as unreadable", keyName.c_str());
+    return -1;
 }
 
 // The game's action names on one key, each once, in table order.
@@ -129,42 +130,55 @@ uint8_t RowMods(const IS::KeyUse& u) {
 
 }  // namespace
 
-Verdict Check(uint16_t vk, uint8_t mods) {
-    Verdict v;
+Table ReadTable() {
+    Table t;
     std::vector<IS::KeyUse> rows;
-    if (!IS::ReadMappings(rows)) {
+    if (!IS::ReadMappings(rows)) return t;
+    t.rows.reserve(rows.size());
+    for (const IS::KeyUse& u : rows) {
+        const int vk = VkOf(u.key);
+        if (vk < 0) {   // a key this build does not know: it could be any key, so the table is not trusted
+            t.rows.clear();
+            return t;
+        }
+        if (vk != 0) t.rows.push_back({static_cast<uint16_t>(vk), RowMods(u), u.action});
+    }
+    t.readable = true;
+    return t;
+}
+
+Verdict Check(const Table& table, uint16_t vk, uint8_t mods) {
+    Verdict v;
+    if (!table.readable) {
         v.kind = Kind::Unreadable;
         return v;
     }
-    std::vector<uint16_t> rowVk;
-    rowVk.reserve(rows.size());
-    for (const IS::KeyUse& u : rows) rowVk.push_back(VkOf(u.key));
+    const std::vector<Row>& rows = table.rows;
 
     // A row on the key whose modifiers this press holds takes the press when the press holds nothing more, or when a
     // modifier it holds beyond the row's is itself a key the game binds (held for the game's own use, then this press).
     NameList hard, soft;
     const Modifier* softMod = nullptr;
     NameList softModActions;
-    for (size_t i = 0; i < rows.size(); ++i) {
-        if (rowVk[i] != vk) continue;
-        const uint8_t need = RowMods(rows[i]);
-        if ((need & ~mods) != 0) continue;   // the row asks for a modifier this press does not hold
-        const uint8_t extra = static_cast<uint8_t>(mods & ~need);
+    for (const Row& row : rows) {
+        if (row.vk != vk) continue;
+        if ((row.need & ~mods) != 0) continue;   // the row asks for a modifier this press does not hold
+        const uint8_t extra = static_cast<uint8_t>(mods & ~row.need);
         if (extra == 0) {
-            hard.Add(rows[i].action);
+            hard.Add(row.action);
             continue;
         }
         for (const Modifier& m : kModifiers) {
             if ((extra & m.bit) == 0) continue;
             NameList onModifier;
-            for (size_t j = 0; j < rows.size(); ++j)
-                if (rowVk[j] == m.vk) onModifier.Add(rows[j].action);
+            for (const Row& other : rows)
+                if (other.vk == m.vk) onModifier.Add(other.action);
             if (onModifier.Empty()) continue;
             if (!softMod) {
                 softMod = &m;
                 softModActions = onModifier;
             }
-            soft.Add(rows[i].action);
+            soft.Add(row.action);
         }
     }
     if (!hard.Empty()) {

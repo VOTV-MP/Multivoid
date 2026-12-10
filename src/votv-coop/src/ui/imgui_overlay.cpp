@@ -413,12 +413,13 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
         return true;
     }
     // A press of a user-bound event key is taken when no overlay surface captures input and the game
-    // does not own text input. Only the press is recorded here; the event fires from a task posted
-    // to the game thread (ui/cheat_event_binds.h).
-    if ((msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN) && imguiUp && !CaptureActive() &&
-        !PauseMenuOpen() && (lParam & (1 << 30)) == 0 &&
+    // does not own text input; its auto-repeats are taken too and fire nothing. Only the press is
+    // recorded here; the event fires from a task posted to the game thread (ui/cheat_event_binds.h).
+    // The cheap question first: with no bound key live, nothing below is asked.
+    if ((msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN) && imguiUp && ui::cheat_panes::EventBindsLive() &&
+        !CaptureActive() && !PauseMenuOpen() &&
         coop::input::input_owner::MayTakeKey(static_cast<unsigned>(wParam)) &&
-        ui::cheat_panes::TryTriggerEventBind(static_cast<uint16_t>(wParam))) {
+        ui::cheat_panes::TryTriggerEventBind(static_cast<uint16_t>(wParam), (lParam & (1 << 30)) != 0)) {
         result = 0;
         return true;
     }

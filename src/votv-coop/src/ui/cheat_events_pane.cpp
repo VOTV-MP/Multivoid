@@ -63,7 +63,9 @@ const char* TimeText(const char* t) {
 // The refusal as one line in the player's language (the render thread's: it holds no engine pointer).
 std::string RefusalText(const Refusal& r) {
     char body[320];
-    if (r.ours != ui::overlay_hotkeys::Function::None) {
+    if (r.ours == ui::overlay_hotkeys::Function::CloseWindow) {
+        std::snprintf(body, sizeof(body), "%s", l10n::T("Alt+F4 closes the game window, so it cannot be an event key."));
+    } else if (r.ours != ui::overlay_hotkeys::Function::None) {
         const char* what = "";
         switch (r.ours) {
             case ui::overlay_hotkeys::Function::Menu: what = l10n::T("opening this menu"); break;
@@ -76,6 +78,9 @@ std::string RefusalText(const Refusal& r) {
             default: break;
         }
         l10n::Fmt(body, sizeof(body), l10n::T("%1$s is Multivoid's own key for %2$s."), r.baseKeyText.c_str(), what);
+    } else if (r.needsCtrl) {
+        std::snprintf(body, sizeof(body), "%s",
+                      l10n::T("This event can wreck a save, so only a Ctrl combination can be bound to it."));
     } else {
         switch (r.kind) {
             case GK::Kind::KeyUsed:
@@ -124,7 +129,8 @@ void RenderEvents() {
         ImGui::TextUnformatted(l10n::T(
             "Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, "
             "or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your "
-            "controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination. "
+            "controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination, and "
+            "an event that can wreck a save takes only a Ctrl combination. "
             "Right-click a bound key to clear it."));
         ImGui::PopTextWrapPos();
         ImGui::EndTooltip();
@@ -136,6 +142,12 @@ void RenderEvents() {
     if (!status.empty()) {
         ImGui::SameLine();
         ImGui::TextDisabled("%s", status.c_str());
+    }
+    if (binds.checking) ImGui::TextDisabled("%s", l10n::T("Checking your saved keybinds against the game's keys..."));
+    if (binds.unavailable) {
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.55f, 0.45f, 1.0f));
+        ImGui::TextWrapped("%s", l10n::T("Your saved keybinds are off: the game's own key list could not be read."));
+        ImGui::PopStyleColor();
     }
     if (binds.refusal.Active()) {
         ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.55f, 0.45f, 1.0f));
@@ -199,6 +211,8 @@ void RenderEvents() {
         if (ImGui::IsItemHovered()) {
             if (isCap) {
                 ImGui::SetTooltip("%s", l10n::T("Press any key (or Ctrl/Shift/Alt + key). Esc to cancel."));
+            } else if (hasBind && (binds.checking || binds.unavailable)) {
+                ImGui::SetTooltip("%s", l10n::T("Not active: this key has not been checked against the game's keys."));
             } else if (hasBind) {
                 char btip[128];
                 l10n::Fmt(btip, sizeof(btip), l10n::T("Bound to %s. Click to rebind, right-click to clear."),

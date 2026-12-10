@@ -32,3 +32,7 @@ CFG_FLAG(event_bind_direct_fire, "event_bind_direct_fire", "dev", false, "VOTVCO
     "Developer red arm: never set (BOTH peers). 1 makes the press of a key bound to an event fire it on the thread "
     "that recorded the press instead of posting it to the game thread, and the cheat drill's keybind arm, which "
     "records the press from another thread, must FAIL.")
+CFG_FLAG(event_bind_open_check_off, "event_bind_open_check_off", "dev", false, "VOTVCOOP_EVENT_BIND_OPEN_CHECK_OFF",
+    "Developer red arm: never set (BOTH peers). 1 makes a client's press of a key bound to an event skip the question of "
+    "whether a player is offered that event, so a key bound to a story event is taken and its request sent to the host, "
+    "and the cheat drill's keybind arm must FAIL.")
