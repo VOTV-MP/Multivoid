@@ -2079,11 +2079,11 @@ msgstr "[[You can't do that with this item.]]"
 msgid "You can't see that from there"
 msgstr "[[You can't see that from there]]"
 
-msgid "You have dug too many holes already."
-msgstr "[[You have dug too many holes already.]]"
-
 msgid "You cannot draw on this board from here."
 msgstr "[[You cannot draw on this board from here.]]"
+
+msgid "You have dug too many holes already."
+msgstr "[[You have dug too many holes already.]]"
 
 msgid "You were sent to the crematorium."
 msgstr "[[You were sent to the crematorium.]]"

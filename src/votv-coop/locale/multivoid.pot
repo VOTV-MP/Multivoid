@@ -2637,12 +2637,12 @@ msgstr ""
 msgid "You can't see that from there"
 msgstr ""
 
-#: src/coop/world/bury/bury_dig_client.cpp
-msgid "You have dug too many holes already."
-msgstr ""
-
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
 msgid "You cannot draw on this board from here."
+msgstr ""
+
+#: src/coop/world/bury/bury_dig_client.cpp
+msgid "You have dug too many holes already."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
