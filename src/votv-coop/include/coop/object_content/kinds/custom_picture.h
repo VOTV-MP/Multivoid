@@ -4,9 +4,10 @@
 // the id it asked for, decodes them on the bulk worker and keeps the texture in a store that the game's own picture lists
 // point at. A client never applies a stream it did not ask for.
 //
-// Files: custom_picture.cpp (the adapter the lane calls, the lifecycle), custom_picture_names.cpp (a piece's picture name, and
-// the host's picture table), custom_picture_want.cpp (the asks a client has outstanding), custom_picture_store.cpp (the
-// textures a client holds), custom_picture_detail.h (what they share).
+// Files: custom_picture.cpp (the adapter the lane calls, the lifecycle), custom_picture_names.cpp (a piece's picture name),
+// custom_picture_rows.cpp (the host's picture table as a client holds it), custom_picture_want.cpp (the asks a client has
+// outstanding, and the host's answers), custom_picture_store.cpp (the textures a client holds), custom_picture_gate.cpp (the
+// client's paint gate), custom_picture_host.cpp (what the host encoded and announced), custom_picture_detail.h (what they share).
 
 #pragma once
 
@@ -57,6 +58,11 @@ void OnPictureWant(int slot, const coop::net::PictureWantPayload& p);
 // (the outstanding count drops) and the id leaves the Want queue; the id stays named, so a later paint may ask again. A denial of an
 // id this client has no unstarted ask for is dropped and tallied.
 void OnPictureDeny(const coop::net::PictureDenyPayload& p);
+
+// From the dispatcher: a picture message that came the wrong way (a PictureId from a client, a Want or a denial to the wrong
+// side), at the wrong length or with an unknown reason. It is dropped and counted in the lane's tally, said once per window,
+// never a log line per message. `why` is a static string; `senderSlot` is the sender's.
+void NoteWireRefusal(int senderSlot, const char* why);
 
 // HOST: the slot left: what it was owed and what it was sent go.
 void OnPeerLeft(int slot);

@@ -22,7 +22,7 @@
 namespace coop::dev::picture_drill::detail {
 
 namespace DM = coop::dev::drill_marker;
-namespace CP = coop::custom_picture_sync;
+namespace CP = coop::object_content::custom_picture;
 namespace CR = ue_wrap::class_resolve;
 namespace E  = ue_wrap::engine;
 namespace R  = ue_wrap::reflection;

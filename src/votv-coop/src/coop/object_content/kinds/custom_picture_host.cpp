@@ -142,8 +142,7 @@ bool Queued(const std::wstring& key) {
 // another over a session keeps announcing them. The map is keyed by the piece's pointer and emptied by the object index's
 // delete event, never by a walk.
 
-// What a piece names, and the internal index it had when it was entered: a delete event for a recycled address is told from the
-// successor's by that index (object_index::IsDeadTenant).
+// What a piece names, and the internal index it was entered under (a delete event for another index is a successor's).
 struct PieceUse {
     std::wstring key;
     int32_t      index = -1;
@@ -232,9 +231,8 @@ bool QueuedOrFlying(const std::wstring& key) {
     return Queued(key) || (g_flight.on && KeyOf(g_flight.job.list, g_flight.job.name) == key);
 }
 
-// A key no piece names: out of the known keys, the waiting keys and the encode queue; its row and bytes go COLD and stay, so a
-// Want is still answered and a re-paint finds them. A row a read is still pending for (a refresh re-reads it) is dropped instead:
-// its bytes may be stale.
+// A key no piece names: out of the known and waiting keys and the encode queue; its row and bytes go COLD and stay, so a Want is
+// still answered and a re-paint finds them. A row with a read pending (a refresh re-reads it) is dropped: its bytes may be stale.
 void RetireKey(const std::wstring& key) {
     Unlearn(key);
     for (auto it = g_waiting.begin(); it != g_waiting.end();) it = KeyOf(it->list, it->name) == key ? g_waiting.erase(it) : std::next(it);
@@ -252,8 +250,8 @@ void Release(void* piece) {
     if (Move(piece, std::wstring(), retired)) RetireKey(retired);
 }
 
-// A piece died. The drain lags the engine, so the address may be its successor's already: the event acts only for the index the
-// piece was entered under, and only when that slot no longer holds it live (a successor that paints is its own entry).
+// A piece died: the drain lags, so the event acts only for the index the piece was entered under and only when that slot no
+// longer holds it live (a successor at the address that paints is its own entry).
 void OnDeleted(void*, void* obj, void*, int32_t index) {
     if (g_pieceKey.empty()) return;
     const auto it = g_pieceKey.find(obj);
@@ -275,8 +273,8 @@ void PutFront(const std::wstring& key) {
 using FileFn = bool (*)(names::List, R::FName);
 bool IsHostFile(names::List list, R::FName fname) { return MGP::FindName(list, fname) >= 0; }
 
-// A piece names this picture: queued once, or its cold row warmed again with no read. A picker's pick (`front`) goes to the head of
-// the queue. A key the cap refuses waits, and is asked again by RetireKey when a piece lets one go.
+// A piece names this picture: queued once (a pick, `front`, at the head), or its cold row warmed with no read. A key the cap
+// refuses waits, and is asked again when a piece lets one go.
 void Request(names::List list, const std::wstring& name, R::FName fname, bool front, FileFn isFile = &IsHostFile) {
     if (name.empty()) return;
     const std::wstring key = KeyOf(list, name);
@@ -539,9 +537,8 @@ void Drain() {
 
 }  // namespace
 
-// Room for one more entry: the oldest COLD entry (no warm row names it) goes, and the cold rows that named it; a warm entry goes
-// only when every entry is warm. Bytes a slot's queue or stream names are never dropped, so when each is named the cache is one
-// over its bound until a Want ends.
+// Room for one more: the oldest COLD entry (no warm row names it) goes with its cold rows, a warm one only when all are warm. Bytes
+// a slot's queue or stream names are never dropped, so when each is named the cache is one over its bound until a Want ends.
 void Offer(const Id& id, BytesPtr bytes) {
     if (!bytes) return;
     for (auto it = g_cache.begin(); it != g_cache.end(); ++it) {

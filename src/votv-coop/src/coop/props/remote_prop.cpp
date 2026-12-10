@@ -485,7 +485,7 @@ void RegisterPropMirror(coop::element::ElementId eid,
         coop::drive_payload_sync::OnBound(static_cast<uint32_t>(eid), actor, senderSlot);  // a data drive's row, by its author
         coop::walker_state_client::OnBound(actor, key);  // a walker copy takes the host's held pose and hunt
         coop::prop_act_state::Retry(actor, static_cast<uint32_t>(eid));  // a state family copy takes the state held for it
-        coop::custom_picture_sync::OnBound(static_cast<uint32_t>(eid), actor);  // a frame, poster, rug or flag copy takes its held name
+        coop::object_content::custom_picture::OnBound(static_cast<uint32_t>(eid), actor);  // a frame, poster, rug or flag copy takes its held name
         coop::roomba_sync::OnBound(static_cast<uint32_t>(eid), actor, cls.c_str());  // a cleaner copy joins the brush list and takes its held state
         coop::miner_sync::OnBound(static_cast<uint32_t>(eid), actor);  // a mining rig copy takes the state the host sent before it was here
         coop::bucket_sync::OnBound(static_cast<uint32_t>(eid), actor);  // a bucket or bag copy takes the row the host sent before it was here

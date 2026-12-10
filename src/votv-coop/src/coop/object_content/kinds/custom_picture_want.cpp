@@ -1,18 +1,16 @@
 // coop/object_content/kinds/custom_picture_want.cpp -- the asks a client has outstanding for custom pictures (see
 // coop/object_content/kinds/custom_picture.h). A client is sent a picture only after it asked for that id: the stream's
 // admit finds the ask by the stream's key (the id's first 8 bytes) and CONSUMES it, so a stream nobody asked for, and a
-// second stream for one ask, never reach the decoder. MTA's resource downloads are answered to the one request that named
-// them (CResourceFileDownloadManager.cpp), and Source's downloads likewise (cl_downloadfilter); ours is one ask per id.
+// second stream for one ask, never reach the decoder. The Want is Source's shape (RequestFile and DenyFile, inetchannel.h:70
+// and :48): MTA's client fetches over HTTP and compares the checksums itself (CResourceFileDownloadManager.cpp:111-125).
 //
 // One mutex: the game thread writes the table (Add, End, Clear) and the net thread's admit reads and consumes. A world
 // change clears the table and bumps a generation; a stream admitted before it is dropped at its apply by the generation.
 //
 // The client's Wants are paced: ids wait in a queue and go out only while the content policy lets a fetch go (MayFetch) and
-// fewer than kMaxOutstanding asks are out. The host's half answers each Want (a repeat only while the same id is queued or on its
-// way, and past the first answer for a token), two streams at a time to a slot, from a queue of 32 per slot, under the lane's
-// egress budget; a Want it will not answer is DENIED on the wire, so no ask is left waiting: MTA sends a resource's files to a
-// client that asked for what its checksum says it lacks (CPacketHandler.cpp:5280-5296), and Source's server serves a download the
-// client requested or denies it.
+// fewer than kMaxOutstanding asks are out. The host's half answers each Want (a repeat only while the same id is queued or on
+// its way, and past the first answer for a token), two streams at a time to a slot, from a queue of 32 per slot, under the
+// lane's egress budget; a Want it will not answer is DENIED on the wire, so no ask is left waiting.
 
 #include "custom_picture_detail.h"
 
@@ -77,7 +75,8 @@ void Publish() {
 }  // namespace
 
 Added Add(const Id& id, uint32_t bytes) {
-    // The store is the game thread's alone: asked before the net thread's lock is taken.
+    // The per-session cache is by design: F1's store goes here, one lookup in front of the Want (MTA CPacketHandler.cpp:5279, Source
+    // c_te_playerdecal.cpp:175). The store is the game thread's alone: asked before the net thread's lock is taken.
     const store::Standing standing = store::StandingOf(id);
     std::lock_guard<std::mutex> lk(g_mu);
     if (g_asks.find(id) != g_asks.end()) return Added::Known;

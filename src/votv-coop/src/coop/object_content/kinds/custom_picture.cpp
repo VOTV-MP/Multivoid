@@ -207,13 +207,14 @@ const char* DenyWhyName(uint8_t why) {
 }
 
 // What this client's picture table offers that it does not hold, for the offer window: each distinct id once, with the bytes
-// the host announced. An id refused for the session is not offered.
+// the host announced. An id refused for the session is not offered, and neither is a row no piece of this client names (the host
+// never tells a client that it retired a picture, so a row nothing names may be one the host no longer keeps).
 coop::content_policy::offer::Tally OfferedTally() {
     coop::content_policy::offer::Tally t;
-    std::vector<Id> seen;
+    IdSet named, seen;
+    Referenced(named);
     for (const names::Row& r : names::Rows()) {
-        if (store::Has(r.id) || store::Refused(r.id) || std::find(seen.begin(), seen.end(), r.id) != seen.end()) continue;
-        seen.push_back(r.id);
+        if (named.count(r.id) == 0 || store::Has(r.id) || store::Refused(r.id) || !seen.insert(r.id).second) continue;
         ++t.count;
         t.bytes += r.bytes;
     }
@@ -297,6 +298,10 @@ void OnPictureWant(int slot, const coop::net::PictureWantPayload& p) {
     Id id{};
     std::copy(p.id, p.id + kIdBytes, id.begin());
     want::OnWant(slot, id);
+}
+
+void NoteWireRefusal(int senderSlot, const char* why) {
+    NoteRefusal(static_cast<uint8_t>(senderSlot >= 0 && senderSlot <= UINT8_MAX ? senderSlot : 0), why);
 }
 
 void OnPictureDeny(const coop::net::PictureDenyPayload& p) {
@@ -452,6 +457,7 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     store::SelfTest(check);
     host::SelfTest(check);
     gate::SelfTest(check);
+    SelfTestHeld(check);
     bool shown = false;
     check(!ClosedNow(shown, true) && ClosedNow(shown, false), "show then hide is one closing edge");
     check(!ClosedNow(shown, false) && !ClosedNow(shown, false), "hide then hide does nothing");

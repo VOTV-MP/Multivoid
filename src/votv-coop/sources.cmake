@@ -283,6 +283,7 @@ set(VOTVCOOP_SOURCES
     src/coop/object_content/kinds/custom_picture_gate.cpp
     src/coop/object_content/kinds/custom_picture_host.cpp
     src/coop/object_content/kinds/custom_picture_names.cpp
+    src/coop/object_content/kinds/custom_picture_rows.cpp
     src/coop/object_content/kinds/custom_picture_store.cpp
     src/coop/object_content/kinds/custom_picture_want.cpp
     src/coop/object_content/kinds/whiteboard.cpp

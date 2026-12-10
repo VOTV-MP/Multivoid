@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 namespace coop::object_content::custom_picture {
@@ -34,9 +35,20 @@ struct IdHash {
     size_t operator()(const Id& id) const { return static_cast<size_t>(PrefixOf(id) * 0x9E3779B97F4A7C15ull); }
 };
 
+// A set of ids: what a probe of references fills once, and is then asked of.
+using IdSet = std::unordered_set<Id, IdHash>;
+
 // A refusal of what the host sent or what a peer asked, for the lane's tally (said once per window, summed). `why` is a static
 // string; `slot` is the sender (the host is slot 0). Game thread.
 void NoteRefusal(uint8_t slot, const char* why);
+
+// ---- custom_picture_names (a piece's name) and custom_picture_rows read each other through these ----
+// A name held for a copy not bound yet (PictureState) names a row of its id in any list: those ids join `into`.
+void HeldReferenced(IdSet& into);
+// Every id a piece names a row of: the indexed pieces' and the held names'. What the table's eviction and the offer window ask.
+void Referenced(IdSet& into);
+// The held names' own cases.
+void SelfTestHeld(const std::function<void(bool, const char*)>& check);
 
 // ---- custom_picture_names: the host's picture table, as a client holds it ----
 namespace names {
@@ -67,8 +79,9 @@ enum class Took : uint8_t {
     Full,        // kMaxRows rows are held, every one referenced by a piece (or no probe said otherwise), and this is not one of them
     Collides,    // another row's id has the same first 8 bytes as this id and is not it
 };
-// Whether an indexed piece references the id: a full table makes room only by dropping a row whose id none does.
-using ReferencedFn = bool (*)(const Id& id);
+// Fills `into` with the ids a piece references (an indexed piece's, or a held name for a copy not bound yet): built ONCE per
+// Take, so a full table makes room only by dropping the oldest row whose id is not in it, found by a plain scan.
+using ReferencedFn = void (*)(IdSet& into);
 // `replaced`, when given, receives the id a Replaced row had; `evicted`, the id of the row an Evicted row took the place of.
 // With no `referenced` probe a full table evicts nothing (fail closed).
 Took Take(const Row& row, Id* replaced = nullptr, ReferencedFn referenced = nullptr, Id* evicted = nullptr);
@@ -77,6 +90,8 @@ Took Take(const Row& row, Id* replaced = nullptr, ReferencedFn referenced = null
 bool Find(List list, const std::wstring& name, Row& out);
 // Whether any row holds this id.
 bool IdListed(const Id& id);
+// The ids of the rows named `name` in any list (the name compares without regard to case): a held name does not know its list.
+void IdsNamed(const std::wstring& name, IdSet& into);
 // Every row, in the order the first of each arrived.
 const std::vector<Row>& Rows();
 size_t Count();
@@ -215,8 +230,8 @@ void OnLanded(const Id& id);
 // What a piece may show changed (the content policy): every indexed piece is repainted.
 void RepaintAll();
 
-// Whether an indexed piece names a row of this id: the store's probe for an id it may evict.
-bool References(const Id& id);
+// The ids the indexed pieces name a row of: the store's probe for an id it may evict, once per Take.
+void ReferencedIds(IdSet& into);
 
 // The index, by piece pointer: a piece's kind, list and the host's name it holds, and its internal index (a delete event for another
 // index is a successor's at the same address). Removed when the piece dies.
@@ -270,7 +285,8 @@ void SelfTest(const std::function<void(bool, const char*)>& check);
 namespace store {
 
 // The most ids held at once (4 MiB each at the largest side, 128 MiB in all), and the most refused ids remembered: the
-// PictureId row cap, so no refused id is forgotten while a row can still name it.
+// PictureId row cap. A BOUND, not an invariant: a row replaced by refused ids leaves one tombstone each, so a full table forgets
+// a tombstone no row names first and the oldest only when every one is named.
 inline constexpr size_t kMaxHeld = kMaxHeldPictures;
 inline constexpr size_t kMaxTombstones = 256;
 
@@ -301,14 +317,14 @@ Standing StandingOf(const Id& id);
 // or the append did not land.
 bool Enlist(const Id& id, ue_wrap::main_gamemode_pictures::List list);
 
-// An id whose bytes failed or could not be held is refused for the session; at most kMaxTombstones are remembered, the
-// oldest forgotten first.
+// An id whose bytes failed or could not be held is refused for the session; at most kMaxTombstones are remembered, one no row
+// names forgotten first, else the oldest.
 void Refuse(const Id& id);
 bool Refused(const Id& id);
 
-// Whether a piece references the id (the paint gate's index): an id none does is evictable. With no probe set nothing can be
-// known unreferenced, so nothing is evicted (fail closed).
-using ReferencedFn = bool (*)(const Id& id);
+// The ids the pieces reference (the paint gate's index), filled once per Take: an id none does is evictable. With no probe set
+// nothing can be known unreferenced, so nothing is evicted (fail closed).
+using ReferencedFn = void (*)(IdSet& into);
 void SetReferencedProbe(ReferencedFn fn);
 
 size_t HeldCount();

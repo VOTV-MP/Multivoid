@@ -192,17 +192,16 @@ bool HandlePropDeviceEvent(net::Session& session,
             UE_LOGW("event_feed: a custom picture message malformed from slot %d -- dropping", msg.senderPeerSlot);
             break;
         }
-        if (ask) ::coop::custom_picture_sync::OnAsk(msg.senderPeerSlot, p);
-        else ::coop::custom_picture_sync::OnState(p);
+        if (ask) ::coop::object_content::custom_picture::OnAsk(msg.senderPeerSlot, p);
+        else ::coop::object_content::custom_picture::OnState(p);
         break;
     }
     case net::ReliableKind::PictureId: {
         // HOST->CLIENTS (coop/object_content/kinds/custom_picture). Exact length; the row's own rules (its list, name, size and
-        // id) are the table's, which refuses a row that breaks one.
+        // id) are the table's, which refuses a row that breaks one. A wrong way or length is dropped and tallied, never logged.
         net::PictureIdPayload p{};
         if (session.role() != net::Role::Client || msg.payloadLen != sizeof(p)) {
-            UE_LOGW("event_feed: a picture table row the wrong way or of %zu bytes from slot %d -- dropping",
-                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
+            ::coop::object_content::custom_picture::NoteWireRefusal(msg.senderPeerSlot, "a picture table row the wrong way or of the wrong length");
             break;
         }
         std::memcpy(&p, msg.payload, sizeof(p));
@@ -211,11 +210,10 @@ bool HandlePropDeviceEvent(net::Session& session,
     }
     case net::ReliableKind::PictureWant: {
         // CLIENT->HOST (coop/object_content/kinds/custom_picture_want). Exact length; any 32 bytes are an id, and an id the host
-        // never announced is refused and tallied by the table that answers it.
+        // never announced is denied and tallied by the table that answers it. A wrong way or length is dropped and tallied.
         net::PictureWantPayload p{};
         if (session.role() != net::Role::Host || msg.payloadLen != sizeof(p)) {
-            UE_LOGW("event_feed: a picture Want the wrong way or of %zu bytes from slot %d -- dropping",
-                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
+            ::coop::object_content::custom_picture::NoteWireRefusal(msg.senderPeerSlot, "a picture Want the wrong way or of the wrong length");
             break;
         }
         std::memcpy(&p, msg.payload, sizeof(p));
@@ -224,17 +222,15 @@ bool HandlePropDeviceEvent(net::Session& session,
     }
     case net::ReliableKind::PictureDeny: {
         // HOST->ONE CLIENT (coop/object_content/kinds/custom_picture_want). Exact length; `why` is one of the five reasons. An id the
-        // client has no ask for is dropped and tallied by the table that ends the ask.
+        // client has no ask for is dropped and tallied by the table that ends the ask; a wrong way, length or reason likewise.
         net::PictureDenyPayload p{};
         if (session.role() != net::Role::Client || msg.payloadLen != sizeof(p)) {
-            UE_LOGW("event_feed: a picture denial the wrong way or of %zu bytes from slot %d -- dropping",
-                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
+            ::coop::object_content::custom_picture::NoteWireRefusal(msg.senderPeerSlot, "a picture denial the wrong way or of the wrong length");
             break;
         }
         std::memcpy(&p, msg.payload, sizeof(p));
         if (p.why > net::kPictureDenyWhyMax) {
-            UE_LOGW("event_feed: a picture denial of an unknown reason %u from slot %d -- dropping", static_cast<unsigned>(p.why),
-                    msg.senderPeerSlot);
+            ::coop::object_content::custom_picture::NoteWireRefusal(msg.senderPeerSlot, "a picture denial of an unknown reason");
             break;
         }
         ::coop::object_content::custom_picture::OnPictureDeny(p);

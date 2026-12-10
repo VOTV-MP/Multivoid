@@ -230,7 +230,7 @@ const char* TickWorldReadyAnnounce(coop::net::Session& session, void* localNow, 
                 coop::dev::building_join_drill::NoteWorldReady();  // [dev] the rejoined client reads what the host lost (a latched read when off)
                 coop::kerfur_prop_adoption::OnClientWorldReady();  // drop the stale prop-kerfur pending set
                 coop::prop_act_state::OnClientWorldReady();  // the prop states held for the old world go
-                coop::custom_picture_sync::OnClientWorldReady();  // the picture names held for the old world go
+                coop::object_content::custom_picture::OnClientWorldReady();  // the picture names held for the old world go
                 coop::content_policy::offer::OnWorldReady();  // one of the three events that open the custom-content window
                 coop::roomba_sync::OnClientWorldReady();  // the cleaners bound and the states held for the old world go
                 coop::peer_ragdoll_asset::PrepareForSession();  // the fallen peer's body asset: loaded, checked, patched and pinned for this world

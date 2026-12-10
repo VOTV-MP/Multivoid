@@ -247,7 +247,7 @@ void OnDeleted(void*, void* obj, void*, int32_t index) {
 void EnsureInstalled() {
     if (g_installed) return;
     g_installed = true;
-    store::SetReferencedProbe(&References);
+    store::SetReferencedProbe(&ReferencedIds);
     OI::AddListener(OI::Listener{nullptr, nullptr, &OnDeleted});
     for (size_t i = 0; i < PP::kPieceCount; ++i)
         if (!SG::WatchName(PP::PaintRow(static_cast<PP::Piece>(i)), kTagBase + static_cast<int>(i), &OnPre, &OnPost))
@@ -269,11 +269,10 @@ void SettleWatches() {
 
 }  // namespace
 
-bool References(const Id& id) {
+void ReferencedIds(IdSet& into) {
     names::Row row;
     for (const auto& kv : g_index)
-        if (names::Find(kv.second.list, kv.second.name, row) && row.id == id) return true;
-    return false;
+        if (names::Find(kv.second.list, kv.second.name, row)) into.insert(row.id);
 }
 
 size_t Indexed() { return g_index.size(); }
@@ -331,12 +330,17 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     a.bytes = 10;
     names::Take(a);
     int one = 0, two = 0;
-    check(!References(a.id), "with no piece indexed no id is referenced");
+    const auto refs = [](const Id& id) {
+        IdSet set;
+        ReferencedIds(set);
+        return set.count(id) != 0;
+    };
+    check(!refs(a.id), "with no piece indexed no id is referenced");
     Note(&one, static_cast<int>(PP::Piece::Poster), names::List::Posters, L"A.PNG");
     Note(&two, static_cast<int>(PP::Piece::Flag), names::List::Flags, L"a.png");
-    check(Indexed() == 2 && References(a.id), "a piece naming a row's (list, name) references its id, whatever the case");
+    check(Indexed() == 2 && refs(a.id), "a piece naming a row's (list, name) references its id, whatever the case");
     Forget(&one);
-    check(!References(a.id) && Indexed() == 1, "a piece that died references nothing: a flag's name is another list's");
+    check(!refs(a.id) && Indexed() == 1, "a piece that died references nothing: a flag's name is another list's");
     Note(&one, static_cast<int>(PP::Piece::Poster), names::List::Posters, L"a.png");
     OnLanded(a.id);
     OnLanded(a.id);

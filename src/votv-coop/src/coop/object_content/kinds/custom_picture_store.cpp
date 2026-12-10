@@ -68,8 +68,10 @@ enum class Room : uint8_t { Roomy, Evicted, Full };
 Room MakeRoom(std::vector<Held>& held, ReferencedFn referenced, Held& evicted) {
     if (held.size() < kMaxHeld) return Room::Roomy;
     if (!referenced) return Room::Full;
+    IdSet used;
+    referenced(used);
     for (auto it = held.begin(); it != held.end(); ++it) {
-        if (referenced(it->id)) continue;
+        if (used.count(it->id) != 0) continue;
         evicted = std::move(*it);
         held.erase(it);
         return Room::Evicted;
@@ -90,10 +92,15 @@ Standing Stand(const std::vector<Held>& held, const std::vector<Id>& stones, con
     return Standing::Free;
 }
 
-// Pure. `id` joins the tombstones unless it is one; past kMaxTombstones the oldest is forgotten.
-void PushStone(std::vector<Id>& stones, const Id& id) {
+// Pure over `named`. `id` joins the tombstones unless it is one; past kMaxTombstones a tombstone no row names is forgotten first
+// (oldest of them), and the oldest of all only when every one is named.
+using NamedFn = bool (*)(const Id& id);
+void PushStone(std::vector<Id>& stones, const Id& id, NamedFn named = &names::IdListed) {
     if (std::find(stones.begin(), stones.end(), id) != stones.end()) return;
-    if (stones.size() >= kMaxTombstones) stones.erase(stones.begin());
+    if (stones.size() >= kMaxTombstones) {
+        const auto unnamed = std::find_if(stones.begin(), stones.end(), [named](const Id& s) { return !named(s); });
+        stones.erase(unnamed != stones.end() ? unnamed : stones.begin());
+    }
     stones.push_back(id);
 }
 
@@ -164,6 +171,8 @@ Took Take(const Id& id, void* texture) {
     if (room == Room::Evicted) TakeOffLists(evicted);   // `evicted` goes out of scope: its pin releases
     g_held.push_back(std::move(entry));
     EnsureWatch();
+    for (const names::Row& r : names::Rows())   // listed in every list a row of it names, the moment it is held (SHEET D6)
+        if (r.id == id) Enlist(id, r.list);
     return Took::Held;
 }
 
@@ -207,7 +216,13 @@ namespace {
 
 std::vector<Id> g_selfReferenced;
 
-bool SelfReferenced(const Id& id) { return std::find(g_selfReferenced.begin(), g_selfReferenced.end(), id) != g_selfReferenced.end(); }
+Id SelfId(size_t n);
+
+bool NamedNone(const Id&) { return false; }
+bool NamedFirstTwo(const Id& id) { return id == SelfId(0) || id == SelfId(1); }
+bool NamedAll(const Id&) { return true; }
+
+void SelfReferenced(IdSet& into) { into.insert(g_selfReferenced.begin(), g_selfReferenced.end()); }
 
 Id SelfId(size_t n) {
     Id id{};
@@ -262,6 +277,15 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     check(stones.size() == kMaxTombstones && stones.front() == SelfId(1) && stones.back() == SelfId(1000) &&
               std::find(stones.begin(), stones.end(), SelfId(0)) == stones.end(),
           "past the bound the oldest tombstone is forgotten");
+    stones.clear();
+    for (size_t i = 0; i < kMaxTombstones; ++i) PushStone(stones, SelfId(i), &NamedNone);
+    PushStone(stones, SelfId(2000), &NamedFirstTwo);
+    check(stones.size() == kMaxTombstones && stones[0] == SelfId(0) && stones[1] == SelfId(1) && stones[2] == SelfId(3) &&
+              stones.back() == SelfId(2000),
+          "a full table of tombstones forgets the oldest one no row names, and keeps the named ones");
+    PushStone(stones, SelfId(2001), &NamedAll);
+    check(stones.size() == kMaxTombstones && stones.front() == SelfId(1) && stones.back() == SelfId(2001),
+          "when every tombstone is named the oldest is forgotten: a bound, not an invariant");
 
     // An id stands against the held and the refused by its full id, and by the name its first 8 bytes make.
     v = SelfFull();
