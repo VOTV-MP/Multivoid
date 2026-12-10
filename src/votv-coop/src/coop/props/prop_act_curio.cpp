@@ -1,4 +1,4 @@
-// coop/props/prop_act_curio.cpp -- the curios (family 201 of prop_act's registry, state kind 201): seven props whose look the
+// coop/props/prop_act_curio.cpp -- the curios (family 33 of prop_act's registry, state kind 16): seven props whose look the
 // host keeps, and the client verbs on them the host runs. See coop/props/prop_act_curio.h. The wasp nest, the arir crate's
 // alarm, the arir lamp, the rune and the dodecahedron are upstream's (its WaspNest, Crate, Rune and Dodec families and the
 // switch's lamp kind).
@@ -27,11 +27,13 @@
 #include "coop/props/prop_act_families.h"
 #include "coop/props/prop_act_judge.h"
 #include "coop/props/prop_act_request.h"
+#include "coop/props/prop_act_run.h"
 #include "coop/props/prop_act_state.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/class_resolve.h"
+#include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -58,6 +60,8 @@ namespace RQ = coop::prop_act_request;
 namespace PF = coop::prop_act_families;
 namespace CR = ue_wrap::class_resolve;
 namespace K  = coop::prop_act_kit;
+namespace RU = coop::prop_act_run;
+namespace CC = ue_wrap::component_calls;
 using coop::prop_act_host::Tally;
 
 UE_FACT_FN(kRowObeliskWalk, "prop_act_curio", L"prop_obelisk_C",
@@ -118,6 +122,11 @@ uint32_t EidOf(void* prop) {
     return eid == EL::kInvalidId ? 0u : static_cast<uint32_t>(eid);
 }
 int KindOf(void* o) { return K::KindIndex(o, kClasses); }
+// The component `name` of `o` is active (UActorComponent::bIsActive); false for none.
+bool CompActive(void* o, const wchar_t* name) {
+    bool active = false;
+    return CC::IsActive(K::Comp(o, name), active) && active;
+}
 
 // ---- what each side keeps ----
 
@@ -141,7 +150,7 @@ bool ReadKv(void* prop, K::Kv& kv) {
     kv = K::Kv{static_cast<uint8_t>(kind), 0, 0};
     switch (kind) {
     case kObelisk:
-        kv.flags = static_cast<uint8_t>((K::CompActive(prop, L"obelisk_loop") ? kAwake : 0) | (g_loose.count(EidOf(prop)) ? kLoose : 0));
+        kv.flags = static_cast<uint8_t>((CompActive(prop, L"obelisk_loop") ? kAwake : 0) | (g_loose.count(EidOf(prop)) ? kLoose : 0));
         return true;
     case kSky: {
         const auto it = g_captures.find(EidOf(prop));
@@ -195,9 +204,9 @@ uint64_t Signature(const uint8_t* buf, uint8_t len) { return K::Signature(buf, l
 
 // An obelisk freed: a loose prop, its hum and its glow put out.
 void Loosen(void* o) {
-    K::Run0(o, L"setPropProps");
-    K::Sound(o, L"obelisk_loop", false);
-    K::Sound(o, L"obelisk_on", false);
+    CC::CallParamlessNamed(o, L"setPropProps");
+    CC::CallParamlessNamed(K::Comp(o, L"obelisk_loop"), L"Deactivate");
+    CC::CallParamlessNamed(K::Comp(o, L"obelisk_on"), L"Deactivate");
     K::SetVisible(o, L"billboard", false);
 }
 
@@ -234,12 +243,12 @@ bool Write(void* prop, const uint8_t* buf, uint8_t len, bool join) {
     case kObelisk:
         if ((kv.flags & kLoose) && g_loose.insert(eid).second) {
             Loosen(prop);
-        } else if ((kv.flags & kAwake) && !(kv.flags & kLoose) && !K::CompActive(prop, L"obelisk_loop")) {
+        } else if ((kv.flags & kAwake) && !(kv.flags & kLoose) && !CompActive(prop, L"obelisk_loop")) {
             void* const w = K::Comp(prop, L"walk");
             ue_wrap::ParamFrame f(w ? R::FindDispatchFunctionCached(R::ClassOf(w), L"SetCollisionEnabled") : nullptr);
             if (f.valid() && f.Set<uint8_t>(L"NewType", 0)) ue_wrap::Call(w, f);
-            K::Sound(prop, L"obelisk_loop", true);
-            K::Sound(prop, L"obelisk_on", true);
+            CC::Activate(K::Comp(prop, L"obelisk_loop"));
+            CC::Activate(K::Comp(prop, L"obelisk_on"));
             K::SetVisible(prop, L"billboard", true);
         }
         break;
@@ -248,7 +257,7 @@ bool Write(void* prop, const uint8_t* buf, uint8_t len, bool join) {
         const auto it = g_captures.find(eid);
         const bool fresh = !join && (it == g_captures.end() ? kv.flags != 0 : it->second != kv.flags);
         g_captures[eid] = kv.flags;
-        if (fresh) K::Run0(prop, L"Capture");
+        if (fresh) CC::CallParamlessNamed(prop, L"Capture");
         break;
     }
     case kToy: {
@@ -271,7 +280,7 @@ bool Write(void* prop, const uint8_t* buf, uint8_t len, bool join) {
         if (!d || kv.value > *d) break;
         const bool poured = kv.value < *d;
         *d = kv.value;
-        if (poured && !join) K::Run0(K::Comp(prop, L"audio"), L"Play");
+        if (poured && !join) CC::CallParamlessNamed(K::Comp(prop, L"audio"), L"Play");
         break;
     }
     case kVarg:
@@ -282,7 +291,7 @@ bool Write(void* prop, const uint8_t* buf, uint8_t len, bool join) {
             if (off >= 0) {
                 *reinterpret_cast<R::FName*>(static_cast<char*>(prop) + off) =
                     ue_wrap::fname_utils::StringToFName(on ? L"coal" : L"varg");
-                K::Run0(prop, L"init");
+                CC::CallParamlessNamed(prop, L"init");
             }
         }
         break;
@@ -290,7 +299,7 @@ bool Write(void* prop, const uint8_t* buf, uint8_t len, bool join) {
         if (K::HasBool(prop, L"bloody") && K::GetBool(prop, L"bloody") != on) {
             K::SetBool(prop, L"bloody", on);
             g_bloodAsked.insert(eid);   // the host's word: its upd here asks nothing back
-            K::Run0(prop, L"upd");
+            CC::CallParamlessNamed(prop, L"upd");
         }
         break;
     case kFur: WriteSlots(prop, kv.flags, join); break;
@@ -332,7 +341,7 @@ sg::Verdict PreUse(const sg::Call& c) {
 sg::Verdict PreObeliskWalk(const sg::Call& c) {
     if (!ClientOwn(c) || GateOff()) return sg::Verdict::Run;
     void* const other = K::ObjectParam(c, L"OtherActor");
-    if (other && other == coop::players::Registry::Get().Local() && !K::CompActive(c.object, L"obelisk_loop")) AskHost(c.object, kOpWake);
+    if (other && other == coop::players::Registry::Get().Local() && !CompActive(c.object, L"obelisk_loop")) AskHost(c.object, kOpWake);
     return sg::Verdict::Cancel;
 }
 
@@ -379,7 +388,7 @@ std::optional<Tally> Judge(N::Session&, uint8_t slot, const N::PropActRequestPay
     const Op op = OpOf(req);
     if (op == 0 || op >= kOpEnd || !K::ZeroFrom(req.verb, 1) || KindOf(prop) != kOpKind[op]) return Tally::FitFamilyArg;
     const uint32_t eid = EidOf(prop);
-    const bool now = op == kOpWake   ? !K::CompActive(prop, L"obelisk_loop") && !g_loose.count(eid)
+    const bool now = op == kOpWake   ? !CompActive(prop, L"obelisk_loop") && !g_loose.count(eid)
                    : op == kOpPull   ? !g_loose.count(eid)                        // loose already
                    : op == kOpToy    ? !K::Comp(prop, L"a")                       // flying already
                    : op == kOpBlood  ? !K::GetBool(prop, L"bloody")
@@ -389,11 +398,6 @@ std::optional<Tally> Judge(N::Session&, uint8_t slot, const N::PropActRequestPay
     return std::nullopt;
 }
 
-bool RunAction(void* o, uint8_t action, void* player) {
-    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(o), L"actionOptionIndex"));
-    return f.valid() && f.Set<void*>(L"player", player) && f.Set<uint8_t>(L"action", action) && ue_wrap::Call(o, f);
-}
-
 // The verb on the host's copy, as the asker's press would have run it, inside its feedback scope (the engine holds it).
 bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload& req, void* prop) {
     const K::HostRunScope running;
@@ -401,12 +405,12 @@ bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload& req
     const uint32_t eid = EidOf(prop);
     switch (op) {
     case kOpToy:
-        if (!RunAction(prop, kActUse, K::BodyOf(slot))) return false;
+        if (!RU::RunAction(prop, kActUse, RU::BodyOf(slot))) return false;
         break;
     case kOpWake: {
         // Its walk box's touch, as that player's body: the box shuts and the 10 s wake runs here.
         ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(prop), kRowObeliskWalk.Name()));
-        if (!f.valid() || !f.Set<void*>(L"OtherActor", K::BodyOf(slot)) || !ue_wrap::Call(prop, f)) return false;
+        if (!f.valid() || !f.Set<void*>(L"OtherActor", RU::BodyOf(slot)) || !ue_wrap::Call(prop, f)) return false;
         break;
     }
     case kOpPull:
@@ -414,12 +418,12 @@ bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload& req
         Loosen(prop);
         break;
     case kOpSky:
-        K::Run0(prop, L"Capture");
+        CC::CallParamlessNamed(prop, L"Capture");
         ++g_captures[eid];
         break;
     case kOpBlood:
         K::SetBool(prop, L"bloody", true);
-        K::Run0(prop, L"upd");
+        CC::CallParamlessNamed(prop, L"upd");
         break;
     default: return false;
     }

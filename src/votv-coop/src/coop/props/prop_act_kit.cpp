@@ -16,16 +16,19 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_audio.h"
 #include "ue_wrap/world/world_singleton.h"
 
 #include <cstring>
 #include <functional>
+#include <string>
 #include <unordered_map>
 
 namespace coop::prop_act_kit {
 namespace {
 
 namespace R  = ue_wrap::reflection;
+namespace E  = ue_wrap::engine;
 namespace N  = coop::net;
 namespace RQ = coop::prop_act_request;
 
@@ -98,6 +101,31 @@ T* FieldAt(void* o, const wchar_t* name) {
     return off >= 0 ? reinterpret_cast<T*>(static_cast<char*>(o) + off) : nullptr;
 }
 
+bool CallBool(void* c, const wchar_t* fn) {
+    ue_wrap::ParamFrame f(c ? R::FindDispatchFunctionCached(R::ClassOf(c), fn) : nullptr);
+    return f.valid() && ue_wrap::Call(c, f) && f.Get<bool>(L"ReturnValue");
+}
+
+// A sound asset by name (a cue, else a wave), found once and kept, a miss too (null in the cache): a sound is played at a verb,
+// never on a timed path, and a name the game has none of is not searched for again. A hit whose object died is searched anew.
+void* SoundAsset(const wchar_t* name) {
+    static std::unordered_map<std::wstring, void*> cache;
+    const auto it = cache.find(name);
+    if (it != cache.end() && (!it->second || R::IsLive(it->second))) return it->second;
+    void* found = nullptr;
+    for (const wchar_t* cls : {L"SoundCue", L"SoundWave"}) {
+        for (void* o : R::FindObjectsByClass(cls))
+            if (o && R::IsLive(o) && R::NameEquals(R::NameOf(o), name)) {
+                found = o;
+                break;
+            }
+        if (found) break;
+    }
+    if (!found && it == cache.end()) UE_LOGW("prop_act_kit: sound '%ls' not found -- the verb plays none", name);
+    cache[name] = found;
+    return found;
+}
+
 dev::Seen g_seen;
 bool g_hostRun = false;
 
@@ -142,6 +170,7 @@ int KindIndex(void* o, const wchar_t* const* classes) {
 
 int32_t* IntAt(void* o, const wchar_t* name) { return FieldAt<int32_t>(o, name); }
 float* FloatAt(void* o, const wchar_t* name) { return FieldAt<float>(o, name); }
+uint8_t* ByteAt(void* o, const wchar_t* name) { return FieldAt<uint8_t>(o, name); }
 std::wstring StringAt(void* o, const wchar_t* name) {
     const int32_t off = OffsetOf(o, name);
     return off >= 0 ? ue_wrap::field_io::ReadFStringAt(o, off) : std::wstring();
@@ -177,6 +206,22 @@ bool PropNameIs(void* o, const wchar_t* want) {
 void* Comp(void* o, const wchar_t* name) {
     void* const* const c = FieldAt<void*>(o, name);
     return c && *c && R::IsLive(*c) ? *c : nullptr;
+}
+bool CompVisible(void* o, const wchar_t* name) { return CallBool(Comp(o, name), L"IsVisible"); }
+void SetVisible(void* o, const wchar_t* name, bool v) {
+    void* const c = Comp(o, name);
+    ue_wrap::ParamFrame f(c ? R::FindDispatchFunctionCached(R::ClassOf(c), L"SetVisibility") : nullptr);
+    if (f.valid() && f.Set<bool>(L"bNewVisibility", v) && f.Set<bool>(L"bPropagateToChildren", true)) ue_wrap::Call(c, f);
+}
+
+void PlayAt(void* o, const wchar_t* sound) {
+    void* const snd = SoundAsset(sound);
+    ue_wrap::FVector at{};
+    if (snd && E::TryGetActorLocation(o, at)) E::PlaySoundAtLocation(o, snd, at, nullptr);
+}
+
+void Play2D(void* ctx, const wchar_t* sound, float volume, float pitch) {
+    if (void* const snd = SoundAsset(sound)) E::PlaySound2D(ctx, snd, volume, pitch, 0.f, false);
 }
 
 namespace {

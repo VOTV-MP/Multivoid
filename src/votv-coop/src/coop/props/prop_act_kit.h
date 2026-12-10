@@ -32,6 +32,7 @@ int KindIndex(void* o, const wchar_t* const* classes);
 // A property of `o` by name, as a pointer into it; null when the class has none.
 int32_t* IntAt(void* o, const wchar_t* name);
 float* FloatAt(void* o, const wchar_t* name);
+uint8_t* ByteAt(void* o, const wchar_t* name);
 // A bool property by name, through its byte and mask (a Blueprint's bools may share a byte): read, and written; HasBool is
 // whether the class has it.
 bool GetBool(void* o, const wchar_t* name);
@@ -46,8 +47,13 @@ bool SetString(void* o, const wchar_t* name, const std::wstring& s);
 bool CapsuleNear(void* body, const ue_wrap::FVector& point, float reach);
 // The prop's row name (prop_C::name) is `want`.
 bool PropNameIs(void* o, const wchar_t* want);
-// A component property of `o`, live, or null.
+// A component property of `o`, live, or null; whether it is visible; its visibility set.
 void* Comp(void* o, const wchar_t* name);
+bool CompVisible(void* o, const wchar_t* name);
+void SetVisible(void* o, const wchar_t* name, bool v);
+// A sound asset by name (found once, a miss too), played at `o`, or for this machine's own player alone (2D) at a volume and a pitch.
+void PlayAt(void* o, const wchar_t* sound);
+void Play2D(void* ctx, const wchar_t* sound, float volume, float pitch);
 // A watched call's `action` byte (0 when it has none).
 uint8_t ActionOf(const ue_wrap::script_gate::Call& c);
 // A watched call's object parameter by name, or null.

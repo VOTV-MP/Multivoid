@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 354;
+inline constexpr uint16_t kProtocolVersion = 355;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -2679,14 +2679,14 @@ struct PhotoFlashAskPayload {
 static_assert(sizeof(PhotoFlashAskPayload) == 16, "PhotoFlashAskPayload must be 16 bytes");
 
 // A state family's prop (PropActState): its element id, the family's state kind (1 a treasure chest, 2 a bee box, 3 a switch, 4 a
-// butter churn's crank, 5 its level, 6 a vending machine, 7 a wasp nest, 8 a dodecahedron, 9 a rune, 10 fire, 11 an arir crate's alarm, 12 a stock prop (six bytes, coop/props/prop_act_kit), 13 a kitchen machine (ten), 14 a gadget (six), 15 a safe's lock and code (six)) and the
+// butter churn's crank, 5 its level, 6 a vending machine, 7 a wasp nest, 8 a dodecahedron, 9 a rune, 10 fire, 11 an arir crate's alarm, 12 a stock prop (six bytes, coop/props/prop_act_kit), 13 a kitchen machine (ten), 14 a gadget (six), 15 a safe's lock and code (six), 16 a curio (six), 17 a critter (six)) and the
 // family's own bytes of
 // state, `len` of them (a chest's one byte of flags; a hive's flags byte and its honey; a switch's on byte and its level byte; a
 // churn's crank one byte, its level the milk as a float and a butter byte; a vending machine's balance as an int32, a count byte and
 // that many int16 stocks; a nest's active byte; a dodecahedron's isActive byte; a rune's active byte; a crate's alarm byte; a stock
 // prop's class byte, flags byte and int32 value; a kitchen machine's the same six and then a float, a running microwave's seconds
 // left: ten; a gadget's the same six, a tripod's angles or a clock's alarm packed in the int32; a safe's the same six, its flags bit 0 `locked` and bits 1..4 the password's digit count, the int32 the
-// digits).
+// digits; a curio's and a critter's the same six, the prop's place in the family's class list, its flags and an int32 value).
 // The wire carries the 8 bytes before `bytes` and `len` bytes after them (the ShotReport shape). `join` is 1 for a joiner's
 // snapshot, which plays no transition. `pad` is zero, and a receiver refuses a message that sets it; the family's own `valid`
 // demands its exact length.
@@ -3718,11 +3718,13 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      // SafeLock (a safe's lock and its code, coop/props/prop_act_touch beside Touch, whose safe
                                      // opening it judges) is state only: no verb names it, its state kind is 15.
                                      SafeLock = 32,
-                                     // or pull, a sky piece's capture, a water toy's start, a ritual knife's blood, which the
-                                     // host runs on its own copy, coop/props/prop_act_curio) takes no argument.
-                                     Curio = 201,
-                                     // Critter (a duck's quack, an argm's take, coop/props/prop_act_critter) takes no argument.
-                                     Critter = 202 };
+                                     // Curio (an obelisk's wake or pull, a sky piece's capture, a water toy's start, a ritual knife's
+                                     // blood, which the host runs on its own copy, coop/props/prop_act_curio) takes no argument;
+                                     // its state kind is 16.
+                                     Curio = 33,
+                                     // Critter (a duck's quack, an argm's take, coop/props/prop_act_critter) takes no argument;
+                                     // its state kind is 17.
+                                     Critter = 34 };
 enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5, Dead = 6 };
 inline constexpr uint8_t kPropActReasons = 7;   // Granted..Dead: the per-reason counter width
 

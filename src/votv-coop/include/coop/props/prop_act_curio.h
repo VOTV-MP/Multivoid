@@ -7,8 +7,8 @@
 
 namespace coop::prop_act_curio {
 
-// The wire kind of the curios' state (a kind of Ghezra/Multivoid's, clear of upstream's own).
-inline constexpr uint8_t kStateKind = 201;
+// The wire kind of the curios' state (protocol.h's state-kind list).
+inline constexpr uint8_t kStateKind = 16;
 
 // Per frame: a CLIENT puts out a woken furfur altar's light after its flash. It reads only the few it holds.
 void Tick();

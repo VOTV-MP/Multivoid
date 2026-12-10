@@ -107,10 +107,10 @@ it), the reply's count for the drill, and the six-byte state.
   were eaten, so the hand's last; one leftover to each hold). A leftover naming a world food is refused unless that food is live
   on the host, or the host's own eat commit ended it for that slot (the last four are kept), of that kind and within reach of
   the asker.
-- **Curio** (`prop_act_curio`, 201, HostRun): an obelisk's waking at a step into its box and its freeing by a hook's pull
+- **Curio** (`prop_act_curio`, family 33, state kind 16, HostRun): an obelisk's waking at a step into its box and its freeing by a hook's pull
   past 350; a sky piece's capture, a water toy's flight; a sauce's pour, a varg's coal and water, a furfur altar's slots and
   waking (the host's bodies alone, refused on a client's copy); a ritual knife's blood.
-- **Critter** (`prop_act_critter`, 202, HostRun): a duck's hops and quacks (counted on the host, quacked on every copy), a
+- **Critter** (`prop_act_critter`, family 34, state kind 17, HostRun): a duck's hops and quacks (counted on the host, quacked on every copy), a
   llama's scare, a dream plush's evil and its sphere (each machine's own player), a motion light, an argm's take, a radiant
   argem's and an unwise arir's feeds and slaps, a fillable pot's dirt, an Arg2's size, a vaccine's `used`.
 

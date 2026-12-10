@@ -1,4 +1,4 @@
-// coop/props/prop_act_critter.cpp -- the critters (family 202 of prop_act's registry, state kind 202): ten props whose own ticks,
+// coop/props/prop_act_critter.cpp -- the critters (family 34 of prop_act's registry, state kind 17): ten props whose own ticks,
 // rolls and touches the host's copy alone runs, their look told to every peer, and two client verbs the host runs.
 //
 // 0.9.0n. A duck hops unseen to a random point and quacks on a 60-300 s loop (and when it falls out of the world), and quacks at
@@ -26,6 +26,7 @@
 #include "coop/props/prop_act_state.h"
 
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -48,6 +49,7 @@ namespace EL = coop::element;
 namespace sg = ue_wrap::script_gate;
 namespace PF = coop::prop_act_families;
 namespace K  = coop::prop_act_kit;
+namespace CC = ue_wrap::component_calls;
 using coop::prop_act_host::Tally;
 
 UE_FACT_FN(kRowDucGraph, "prop_act_critter", L"prop_duc_C", L"ExecuteUbergraph_prop_duc", Declared);
@@ -226,21 +228,21 @@ bool Write(void* prop, const uint8_t* buf, uint8_t len, bool join) {
         const auto it = g_quacks.find(eid);
         const bool fresh = !join && (it == g_quacks.end() ? kv.flags != 0 : it->second != kv.flags);
         g_quacks[eid] = kv.flags;
-        if (fresh) K::Sound(prop, L"qwak", true);
+        if (fresh) CC::Activate(K::Comp(prop, L"qwak"));
         break;
     }
     case kLlama:
         // The host's scare: its cry and its light while `h`.
         if (K::GetBool(prop, L"h") != on) {
             K::SetBool(prop, L"h", on);
-            if (on && !join) K::Sound(prop, L"audio", true);
+            if (on && !join) CC::Activate(K::Comp(prop, L"audio"));
             K::SetVisible(prop, L"pointlight", on);
         }
         break;
     case kDream:
         if (K::GetBool(prop, L"isevil") != on) {
             K::SetBool(prop, L"isevil", on);
-            K::Run0(prop, L"upd");
+            CC::CallParamlessNamed(prop, L"upd");
         }
         break;
     case kMotion:
@@ -250,7 +252,7 @@ bool Write(void* prop, const uint8_t* buf, uint8_t len, bool join) {
         if (kv.value & kRadShown)
             if (K::HasBool(prop, L"b") && !K::GetBool(prop, L"b")) {
                 K::SetBool(prop, L"b", true);
-                K::Run0(prop, L"set");
+                CC::CallParamlessNamed(prop, L"set");
             }
         // The host's feed: its count, a pulse of its light and its eat (once, where the host's plays ten).
         const int32_t count = kv.value & ~kRadShown;
@@ -258,7 +260,7 @@ bool Write(void* prop, const uint8_t* buf, uint8_t len, bool join) {
         const bool fed = i && count > *i && !join;
         if (i) *i = count;
         if (fed) {
-            if (void* const a = K::Comp(prop, L"a")) K::Run0(a, L"PlayFromStart");
+            if (void* const a = K::Comp(prop, L"a")) CC::CallParamlessNamed(a, L"PlayFromStart");
             K::PlayAt(prop, L"eat");
         }
         break;
@@ -274,7 +276,7 @@ bool Write(void* prop, const uint8_t* buf, uint8_t len, bool join) {
         if (int32_t* const i = K::IntAt(prop, L"i")) *i = kv.value & 0xFFFF;
         if (fed) K::PlayAt(prop, L"eat");
         if (slapped) {
-            K::Sound(prop, L"s", true);
+            CC::Activate(K::Comp(prop, L"s"));
             SlapMe(prop);
         }
         break;
@@ -282,7 +284,7 @@ bool Write(void* prop, const uint8_t* buf, uint8_t len, bool join) {
     case kPot:
         if (uint8_t* const d = K::ByteAt(prop, L"dirtlevel"); d && *d != kv.flags) {
             *d = kv.flags;
-            K::Run0(prop, L"updateDirt");
+            CC::CallParamlessNamed(prop, L"updateDirt");
         }
         break;
     case kArgm:
@@ -291,13 +293,13 @@ bool Write(void* prop, const uint8_t* buf, uint8_t len, bool join) {
     case kArg2:
         if (int32_t* const n = K::IntAt(prop, L"size"); n && *n != kv.value) {
             *n = kv.value;
-            K::Run0(prop, L"upd");
+            CC::CallParamlessNamed(prop, L"upd");
         }
         break;
     case kVaccine:
         if (on && !K::GetBool(prop, L"used")) {
             K::SetBool(prop, L"used", true);
-            K::Run0(prop, L"Init");
+            CC::CallParamlessNamed(prop, L"Init");
         }
         break;
     default: break;
@@ -353,7 +355,8 @@ void PostDuc(const sg::Call& c) {
     if (!K::IsHost() || !c.object) return;
     const uint32_t eid = EidOf(c.object);
     if (!eid) return;
-    const bool on = K::CompActive(c.object, L"qwak");
+    bool on = false;
+    CC::IsActive(K::Comp(c.object, L"qwak"), on);
     bool& was = g_quacking[eid];
     if (on && !was) ++g_quacks[eid];
     was = on;
@@ -397,7 +400,7 @@ bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload& req
     const uint8_t op = static_cast<uint8_t>(req.verb[0]);
     if (op == kOpQuack) {
         // Its own quack, and its count told.
-        K::Sound(prop, L"qwak", true);
+        CC::Activate(K::Comp(prop, L"qwak"));
         const uint32_t eid = EidOf(prop);
         ++g_quacks[eid];
         g_quacking[eid] = true;
@@ -455,7 +458,7 @@ const PF::Family kFamily = {
     .reachUU = 400.0f,     // a press at the use trace's length past the prop's bounds
     .ignoresHold = true,   // a quack or a take does not move its prop
     .onReply = &K::OnReply,
-    .stateKind = 202,
+    .stateKind = 17,
     .stateClasses = kClasses,
     .read = &Read,
     .write = &Write,
