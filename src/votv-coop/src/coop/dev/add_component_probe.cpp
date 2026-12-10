@@ -28,6 +28,7 @@
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/core/ufunction_hook.h"
+#include "ue_wrap/engine/component_template.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/facts/function_row.h"
 
@@ -176,35 +177,6 @@ int GunOfFrame(void* fn) {
     return -1;
 }
 
-// The component template an AddComponent names, as AActor::AddComponent finds it: the call's template context (else the actor it
-// runs on) names a Blueprint class, and the class's ComponentTemplates (UBlueprintGeneratedClass::ComponentTemplates, a
-// TArray<UActorComponent*>) holds the template of that name; a parent Blueprint class is asked in turn. Null when none.
-void* TemplateOf(void* contextObject, const R::FName& want) {
-    static int32_t s_off = -1;
-    static void* s_bpgc = nullptr;   // the class object of Blueprint classes, whose property the offset is
-    constexpr int32_t kMaxTemplates = 4096;
-    void* cls = contextObject ? R::ClassOf(contextObject) : nullptr;
-    for (int hop = 0; cls && hop < 16; ++hop, cls = R::SuperStructOf(cls)) {
-        void* const kind = R::ClassOf(cls);
-        if (!s_bpgc) {
-            const int32_t off = kind ? R::FindPropertyOffset(kind, L"ComponentTemplates") : -1;
-            if (off < 0) continue;   // a native class: no templates of its own
-            s_off = off;
-            s_bpgc = kind;
-        }
-        if (kind != s_bpgc) continue;
-        void** const data = *reinterpret_cast<void** const*>(static_cast<const uint8_t*>(cls) + s_off);
-        const int32_t num = *reinterpret_cast<const int32_t*>(static_cast<const uint8_t*>(cls) + s_off + sizeof(void*));
-        for (int32_t i = 0; data && i < num && i < kMaxTemplates; ++i) {
-            void* const t = data[i];
-            if (!t || !R::IsLive(t)) continue;
-            const R::FName& n = R::NameOf(t);
-            if (n.ComparisonIndex == want.ComparisonIndex && n.Number == want.Number) return t;
-        }
-    }
-    return nullptr;
-}
-
 // Mode 2's pre hook, armed only while a gun's own body runs. It refuses what the call MEANS: the add is made from a frame of a
 // gun's class and its template is that gun's component class. Any other add (another caller, or another template of the same
 // body) runs.
@@ -216,7 +188,7 @@ sg::Verdict OnAddPre(void* context, void* /*source*/, const uint8_t* parms) {
     void* templateContext = nullptr;
     std::memcpy(&want, parms + g_offTemplateName, sizeof(want));
     std::memcpy(&templateContext, parms + g_offTemplateContext, sizeof(templateContext));
-    void* const tmpl = TemplateOf(templateContext && R::IsLive(templateContext) ? templateContext : context, want);
+    void* const tmpl = ue_wrap::component_template::Find(templateContext && R::IsLive(templateContext) ? templateContext : context, want);
     if (!tmpl) {
         ++g_unresolved;
         UE_LOGW("add_component_probe: the template '%ls' of an add from %ls.%ls did not resolve", R::ToString(want).c_str(),
