@@ -107,6 +107,9 @@ struct BirthAt { int32_t idx = -1; double ms = 0; };
 std::unordered_map<void*, BirthAt> g_births;
 std::vector<double> g_expressLagsMs;     // birth to express, per matched clump, until the mark is written
 bool     g_rainSpawned = false;
+bool     g_rainDone = false;             // the host marked clump_done
+std::string g_armedSeen;                 // the newest clump_armed mark the host has answered
+uint64_t g_armedPeekAt = 0;              // the host reads the folder once a second, never per tick
 int      g_rowsAtRain = 0;               // BirthRowsOpened() when the rain spawned: the boot's own birth rows are not its
 bool     g_lagMarked = false;
 
@@ -273,6 +276,17 @@ void ClientTick() {
 }
 
 void HostTick() {
+    // A client that arms after the rain's end began after clump_done was written, and a signal counts only when written
+    // after the reader's Begin (peer_signal.h): its clump_armed mark is answered with the end again, so it says INVALID.
+    const uint64_t now = ::GetTickCount64();
+    if (g_rainDone && now >= g_armedPeekAt) {
+        g_armedPeekAt = now + 1000;
+        std::string armed;
+        if (PS::Peek("clump_armed", armed) && armed != g_armedSeen) {
+            g_armedSeen = armed;
+            PS::Mark("clump_done");
+        }
+    }
     // Ten of the RAIN's birth rows: the boot phase's pile-born clumps opened ten by themselves, 70 s before the rain, and the
     // client (armed before the rain) reads only marks written after its Begin.
     if (ArmOf() == Arm::MidJoin && !g_readySaid && g_rainSpawned &&
@@ -291,6 +305,7 @@ void Install(coop::net::Session& session) {
     if (!PS::Begin(Tag())) return;
     g_begun = true;
     UE_LOGI("clump_drill: armed (%s, %s)", ArmOf() == Arm::MidJoin ? "mid_join" : "rain_roll", g_isHost ? "host" : "client");
+    if (g_isClient) PS::Mark("clump_armed", std::to_string(::GetTickCount64()));   // the host answers a client armed after the rain with its end
 }
 
 void Tick(coop::net::Session& /*session*/) {
@@ -397,6 +412,7 @@ void OnRainSpawned() {
 void OnRainDone() {
     if (!g_begun || !g_isHost) return;
     PS::Mark("clump_done");
+    g_rainDone = true;
     g_births.clear();
     coop::clump_birth::dev::SetBirthObserver(nullptr);
     coop::trash_roll::dev::SetBornObserver(nullptr);
