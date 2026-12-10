@@ -609,6 +609,7 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
         Refill(s, 5000 + 1000 * kRepeatRefillMs);
         check(s.tokens == kRepeatBurst, "tokens return up to the burst and no further");
         s.queue.pop_front();
+        MarkStarted(s, a);   // the earlier repeat's stream starts, as ServeTick does: it leaves `paid` and its token stays spent
         MarkEnded(s, a);
         OnWant(3, a);
         check(s.tokens == kRepeatBurst - 1 && s.paid.size() == 1, "a queued repeat has paid its token");

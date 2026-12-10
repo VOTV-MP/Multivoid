@@ -525,7 +525,15 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     bool shown = false;
     check(!ClosedNow(shown, true) && ClosedNow(shown, false), "show then hide is one closing edge");
     check(!ClosedNow(shown, false) && !ClosedNow(shown, false), "hide then hide does nothing");
-    g_tally.Clear();   // the selftest's refusals are not the session's
+    {
+        // The refusals the selftests above made are summed in an open window, and closing it says so on purpose: the line is held,
+        // not logged, and asserted as said. (They are not the session's.)
+        ue_wrap::log::Capture held;
+        g_tally.Clear();
+        check(held.Count(ue_wrap::log::Level::Warn) == 1 && held.Holds("before the session ended") &&
+                  held.Holds("a Want past the peer's queue"),
+              "the selftests' refusals are summed into one line when the window is closed");
+    }
     TestFormat(check);
     TestStreamEnd(check);
     TestDeny(check);
