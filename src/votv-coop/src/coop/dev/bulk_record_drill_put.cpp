@@ -1,7 +1,8 @@
 // coop/dev/bulk_record_drill_put.cpp -- the bulk record drill's bigput arm (see coop/dev/bulk_record_drill.h). The host fills a
 // basket past the blob ceiling; a client puts one more drive into it by the game's own put (the verbs the container intent drill's
 // putrecord arm drives: the pocket, openPropInv, the screen's em_take with the own drive selected). The host says the verdict at
-// its judgment of that put: granted is PASS, NoSpace for the byte cap is FAIL (the red: put_chunk_ceiling).
+// its judgment of that put: PASS is the put's effect (the host's insert, the basket one record more), NoSpace for the byte cap is
+// FAIL (the red: put_chunk_ceiling).
 
 #include "bulk_record_drill_detail.h"
 #include "container_route_drill_detail.h"
@@ -18,6 +19,8 @@
 #include "coop/player/players_registry.h"
 #include "coop/props/container_act_host.h"
 #include "coop/props/container_contents_sync.h"
+#include "coop/props/container_record_edit.h"
+#include "coop/props/container_slice_wire.h"
 #include "coop/props/prop_act_request.h"
 #include "coop/props/record_feeder.h"
 #include "ue_wrap/actors/container_view.h"
@@ -32,6 +35,7 @@
 #include <cstring>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace coop::dev::bulk_record_drill::detail {
 
@@ -51,6 +55,8 @@ namespace DPR = coop::dev::drill_props;
 namespace CC  = coop::props::container_contents_sync;
 namespace RF  = coop::props::record_feeder;
 namespace AH  = coop::props::container_act_host;
+namespace CRE = coop::props::container_record_edit;
+namespace CSW = coop::props::container_slice_wire;
 
 constexpr float kItemFromBasketCm = 120.f;   // the drive the client takes, this far from the basket toward the host
 constexpr int kWalkDeadlineS = 150;
@@ -59,21 +65,40 @@ constexpr int kStepBoundS = 20;              // the pocket's grant, the screen o
 // The drive the host spawns for the client to take and put.
 ue_wrap::CachedObjRef g_item;
 
-// HOST, on the game thread at the judgment of a client's put into the basket: the verdict, said once.
+// HOST: the client's put was granted (set at the judgment), the basket's records and slice bytes then, and the put's slot.
+std::atomic<bool> g_granted{false};
+std::atomic<uint32_t> g_before{0};
+std::atomic<size_t> g_bytes{0};
+std::atomic<uint8_t> g_slot{0};
+
+// HOST, on the game thread at the judgment of a client's put into the basket: the basket's slice, as the host's publish packs
+// it, must be past the chunk ceiling and within the stream cap, else the fixture is not what the verdict is about (INVALID).
+// A refusal for the byte cap is the verdict there (FAIL); a grant is only noted, and RunPutHost says PASS at the put's effect.
 void OnDecision(const AH::dev::PutDecision& d) {
     if (d.slot == 0 || d.eid != g_eid.load()) return;
-    PS::Mark("judged");
     uint64_t hash = 0;
     uint32_t n = 0;
     CC::ContentHashOf(d.eid, hash, n);
-    if (d.verdict == AH::internal::Verdict::Grant) {
-        Say(RV::Outcome::Pass, "the host granted a client's put into a basket of %u record(s) past the %zu B chunk ceiling", n,
-            coop::blob_chunks::MaxBlobBytes());
+    std::vector<ue_wrap::save_record::SaveRecord> recs;
+    const bool read = CRE::ReadRecords(d.eid, recs, /*neuterNested=*/true) == CRE::EditResult::Done;
+    const size_t bytes = read ? CSW::SliceBytes(recs) : 0;
+    if (!read || bytes <= coop::blob_chunks::MaxBlobBytes() || bytes > RF::kMaxRawBytes) {
+        PS::Mark("judged");
+        Say(RV::Outcome::Invalid, "the basket's slice is %zu B (%s): not past the %zu B chunk ceiling and within the %u B a stream "
+            "carries", bytes, read ? "read" : "unreadable", coop::blob_chunks::MaxBlobBytes(), RF::kMaxRawBytes);
         return;
     }
+    if (d.verdict == AH::internal::Verdict::Grant) {
+        g_before.store(n);
+        g_bytes.store(bytes);
+        g_slot.store(d.slot);
+        g_granted.store(true);
+        return;
+    }
+    PS::Mark("judged");
     if (d.verdict == AH::internal::Verdict::NoSpace && d.bytesOver && !d.countAtCap) {
-        Say(RV::Outcome::Fail, "the host refused a client's put as NoSpace (byte cap): the basket's %u record(s) pass the %zu B chunk "
-            "ceiling and are within the %u B a stream carries", n, coop::blob_chunks::MaxBlobBytes(), RF::kMaxRawBytes);
+        Say(RV::Outcome::Fail, "the host refused a client's put as NoSpace (byte cap): the basket's %u record(s), %zu B, pass the %zu B "
+            "chunk ceiling and are within the %u B a stream carries", n, bytes, coop::blob_chunks::MaxBlobBytes(), RF::kMaxRawBytes);
         return;
     }
     Say(RV::Outcome::Invalid, "the host judged the client's put %s%s, not a grant or a byte-cap refusal",
@@ -172,13 +197,31 @@ bool SelectAndPut(void* basket, std::string& why) {
 
 void RunPutHost() {
     if (!HostWorldUp()) return;
-    OnGT([] { AH::dev::SetPutDecisionObserver(&OnDecision); });
+    OnGT([] {
+        AH::dev::CountPutJudgements(true);   // the ring the put's inserted commit is read from
+        AH::dev::SetPutDecisionObserver(&OnDecision);
+    });
     if (!PS::Await("client_ready", 480)) return;
     if (!WaitGT("the client's slot world-ready", kStepSec, [] { return harness::session_runtime::Session().IsSlotWorldReady(1); })) return;
     if (!PlaceBasket() || !SpawnItem()) return;
     if (!PS::Await("client_has", kStepSec)) return;
     if (!FillBasket(/*markFinal=*/true)) return;
-    PS::WaitFor("the host's judgment of the client's put", 300, [] { return PutEnded(); });
+    if (!PS::WaitFor("the host's judgment of the client's put", 300, [] { return g_said.load() || g_granted.load(); })) return;
+    if (!g_granted.load()) return;
+    // A grant opens a reservation: the verdict is the put's effect, the host's own insert and the basket's count one more.
+    const uint32_t eid = g_eid.load();
+    const uint8_t slot = g_slot.load();
+    uint32_t after = 0;
+    if (!WaitGT("the host's insert of the client's put", 120, [&] {
+            uint64_t hash = 0;
+            return AH::dev::OrderSeq(eid, slot, /*grant=*/false) != 0 && CC::ContentHashOf(eid, hash, after) &&
+                   after == g_before.load() + 1;
+        }))
+        return;
+    PS::Mark("judged");
+    Say(RV::Outcome::Pass, "the host granted a client's put and inserted it: the basket went from %u to %u record(s), its slice %zu B "
+        "past the %zu B chunk ceiling and within the %u B a stream carries", g_before.load(), after, g_bytes.load(),
+        coop::blob_chunks::MaxBlobBytes(), RF::kMaxRawBytes);
 }
 
 void RunPutClient() {

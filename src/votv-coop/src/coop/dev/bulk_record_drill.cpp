@@ -60,7 +60,7 @@ using namespace detail;
 
 namespace {
 
-namespace R= ue_wrap::reflection;
+namespace R   = ue_wrap::reflection;
 namespace E   = ue_wrap::engine;
 namespace DC  = ue_wrap::drive_chain;
 namespace SD  = ue_wrap::signal_dynamic;
@@ -82,7 +82,7 @@ enum class Arm { Off, BigRecord, BigOrder, BigJoin, BigDrop, BigPut };
 Arm g_arm = Arm::Off;
 std::atomic<bool> g_reduced{false};      // bigorder: the host took the items out as the stream began
 std::atomic<bool> g_bulkSeen{false};     // bigorder: the stream landed on this client
-std::wstring g_boxKey;                 // bigdrop: the box's key
+std::wstring g_boxKey;                   // bigdrop: the box's key
 std::atomic<bool> g_boxKeySet{false};
 std::atomic<bool> g_streamOk{false};     // bigrecord: this client took the host's stream with its hash
 std::atomic<size_t> g_streamBytes{0};
