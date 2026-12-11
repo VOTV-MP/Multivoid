@@ -431,7 +431,9 @@ void EndLocal(const std::wstring& keyIn) {
             // for its panel's own enter, as a refusal's does (DenyExit), and is as quiet.
             void* const widget = DS::ReadActiveInterface(local);
             if (widget && N::IsEditorWidget(widget)) N::CallQuit(widget, false);
-            // A paper's drawing is read by its own lane, with no quit call, before the screen is forced shut.
+            // A paper's drawing is read by its own lane, with no quit call, before the screen is forced shut. A stroke still in
+            // progress at a forced close (the mouse down) is not on the paper's target yet: the widget commits it at its own
+            // mouse-up or quit, so it is not read and not sent (the fall below is the same).
             if (widget && N::IsPaperDrawWidget(widget))
                 coop::object_content::paper_drawable::OnClose(N::PaperOf(widget), "the host's end request");
             if (key.rfind(L"sat_", 0) == 0)

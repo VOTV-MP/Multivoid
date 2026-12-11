@@ -15,8 +15,9 @@
 // THE ADAPTER'S MEMBERS (each is set, or null with its reason), the first half:
 //   kind, name, directions   2, "paper", both ways: a client sends its drawing, the host sends its copy.
 //   facts                    SET: the constant 210 x 128 and its PNG bound, for any key, on every role and thread; no table.
-//   reaches                  null: the reach is judged on the game thread, in mayWrite and in the claim's validate, from the
-//                            paper's own location; the net thread has no paper to measure.
+//   reaches                  SET (HoldsClaim): the admit refuses a client that does not hold the paper's `draw_` claim in the host's
+//                            table (a mutex-guarded read); the reach itself is judged on the game thread, in mayWrite and in the
+//                            claim's validate, from the paper's own location, which the net thread cannot read.
 //   admit                    null: no stream answers an ask of this peer's; every stream is held by its bound and direction.
 //   format                   SET: the PNG walk (formats::WalkPng) under the constant facts.
 //   resolve                  SET: the paper by its key, the class checked, and only once its BeginPlay draw is behind it.
@@ -41,6 +42,19 @@
 // The kind's Tick holds the index's wake and the lane's baseline latch; OnWorldChange clears the index and the lane.
 
 namespace coop::object_content::paper_drawable {
+
+// WHERE THE KIND DEPARTS FROM ITS BUILD SHEET (each the builder's choice, to be ratified in the sheet):
+//   - A per-kind paper index (paper_drawable_index.cpp) where the sheet says "no index": the wire key is a 64-bit hash of the prop's
+//     key string (device_screen::PropKey), which cannot be turned back into the string prop_key_index::Find takes, so the kind
+//     keeps the papers of the world and reads each one's hash. It is the whiteboard index's shape.
+//   - device_occupancy::RegisterClaimBegan (the claims base tells the lane the interface took the claim, where the lane takes the
+//     picture's baseline), Hooks::unchangedSinceOpen (the core asks after the capture whether the picture is the open's, so a read
+//     with no stroke sends nothing) and Seen::NoInk, where the sheet asks for an explicit "nothing to send" outcome of capture.
+//   - kBirthFrames = 8 where the sheet says "born in the last two frames": a paper resolves once its render target exists or after
+//     those frames, and ValidateClaim therefore depends on the paper being known, where the sheet says validate does not depend on rt.
+//   - The paper_stale red is `content_rev_off` on the clients (the revision gate off), where the sheet names `content_gate_open_off`,
+//     which keeps the gate shut and cannot open it.
+//   - The claim-ended backstop (ClaimEnded in the lane): a screen that closed with no quit and no forced exit still writes.
 
 // The kind's number in the picture meta.
 inline constexpr Kind kKind = 2;

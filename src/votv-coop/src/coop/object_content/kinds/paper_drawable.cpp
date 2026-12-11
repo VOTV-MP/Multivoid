@@ -31,9 +31,11 @@ namespace WB = ue_wrap::whiteboard_draw;
 namespace N  = ue_wrap::notebook;
 namespace DO = coop::device_occupancy;
 
-// The claim class, the notebook's numbers: no cap on the rows a peer holds, no age cap (a drawer may take its time), the host
-// asks a holder to end and waits 10 s, no cooldown. The picture's wait behind an earlier picture is covered by the lane's keep
-// bound (kKeepMaxMs in paper_drawable_lane.cpp): the host ends the row only when the holder stays silent after its request.
+// The claim class: no cap on the rows a peer holds and no cooldown (the notebook's), the whiteboard's age cap and its end bound. A
+// peer in reach of a paper may claim it without opening any screen (the validator judges existence and reach only), so the row
+// ends by age: at the cap the host asks the holder to end, and a holder that stays silent for the bound loses the row. The
+// picture's wait behind an earlier picture is covered by the lane's keep bound (kKeepMaxMs in paper_drawable_lane.cpp).
+constexpr uint32_t kAgeCapSec = 300;
 constexpr uint32_t kEndBoundSec = 10;
 
 // A PNG of 8-bit RGBA, 210 x 128, is at most (210 * 4 + 1) * 128 bytes of rows (each row a filter byte and four bytes a pixel,
@@ -74,6 +76,15 @@ bool MayWrite(Key key, int slot) {
     return impl::Reaches(slot, key);
 }
 
+// HOST, the net thread, under the receiver's table lock: whether `slot` holds the paper's claim in the host's table. The claims
+// table is mutex-guarded, so the read is safe off the game thread, and a client that holds nothing is refused at the stream's Begin
+// before a byte is buffered or walked. The reach is judged at the apply (MayWrite), where the paper's place can be read.
+bool HoldsClaim(int slot, Key key) {
+    if (dev::Red().holderOff) return true;   // the drill's red (never set in play): the holder is not asked
+    wchar_t claimKey[impl::kClaimKeyCap];
+    return slot >= 0 && impl::ClaimKeyOf(key, claimKey, impl::kClaimKeyCap) && DO::HolderOf(claimKey) == static_cast<uint8_t>(slot);
+}
+
 // The paper is still the one the stream was admitted for: a live drawable paper and the size the stream was held to.
 bool Judge(void* obj, const ObjectFacts& admitted) {
     return N::IsDrawablePaper(obj) && admitted.width == kWidth && admitted.height == kHeight;
@@ -106,12 +117,13 @@ ApplyOutcome Apply(void* obj, const Landing& in) {
     if (!N::PaperRt(obj) && !N::PaperSetupRt(obj)) return ApplyOutcome::Refused;
     void* const rt = N::PaperRt(obj);
     if (!rt) return ApplyOutcome::Refused;
-    if (!N::PaperMaterial(obj)) {
+    // A paper whose BeginPlay never reached the material gets it as the BeginPlay makes it, so the mesh shows the picture.
+    if (!N::PaperMaterial(obj) && !N::PaperSetupMaterial(obj)) {
         static bool said = false;
         if (!said) {
             said = true;
-            UE_LOGW("object_content: a paper has a render target and no material: the picture lands on it and the mesh shows none "
-                    "(said once)");
+            UE_LOGW("object_content: a paper has a render target and no material, and its material could not be made: the picture "
+                    "lands on the target and the mesh shows none (said once)");
         }
     }
     void* const texture = WB::DecodeImage(in.bytes, in.len);
@@ -142,7 +154,7 @@ void Install() {
     rule.word = L"draw";
     rule.match = C::Match::Prefix;
     rule.maxPerSlot = 0;
-    rule.ageCapSec = 0;
+    rule.ageCapSec = kAgeCapSec;
     rule.endBoundSec = kEndBoundSec;
     rule.cooldownSec = 0;
     rule.revisionOf = &RevisionOfClaim;
@@ -159,6 +171,7 @@ void Install() {
     a.name = "paper";
     a.directions = coop::net::bulk::kHostToClient | coop::net::bulk::kClientToHost;
     a.facts = &Facts;
+    a.reaches = &HoldsClaim;
     a.format = &Format;
     a.resolve = &Resolve;
     a.mayWrite = &MayWrite;

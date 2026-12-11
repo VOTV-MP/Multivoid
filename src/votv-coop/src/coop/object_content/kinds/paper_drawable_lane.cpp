@@ -30,6 +30,7 @@
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/script_gate.h"
+#include "ue_wrap/desk/device_screen.h"
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/votv_lib.h"
 
@@ -57,6 +58,9 @@ constexpr int kWatchTag = 0x5044;   // "PD": the tag of this lane's watch
 constexpr uint32_t kKeepMaxMs = (10 + 5) * 1000;
 // The game's own refusal hint type (the colour the other lanes' refusals use).
 constexpr uint8_t kRefusalHint = 1;
+// The reads of a picture that fails with the render target in place, before the baseline is given up (the encode fails for a
+// reason that stays, so a read each tick would only repeat it).
+constexpr uint8_t kBaselineTries = 8;
 
 DO::LaneId g_lane = DO::kNoLane;
 bool g_quitWatched = false;
@@ -69,6 +73,7 @@ struct Held {
     bool     closed = false;        // OnClose ran for this opening
     bool     hasBaseline = false;
     uint64_t baseline = 0;
+    uint8_t  baselineTries = 0;     // reads of the paper's picture that failed with its target there (kBaselineTries ends them)
 };
 std::vector<Held> g_held;
 
@@ -109,6 +114,25 @@ bool HashPaper(void* paper, uint64_t& out) {
     return true;
 }
 
+// Whether a drawing of this opening goes down with its claim: a picture already on its way (its capture differed from the open's), or
+// a write armed over a paper that is no longer as its screen opened. Without a baseline the armed write would have sent.
+bool DrawingLost(Key key, bool inFlight) {
+    if (inFlight) return true;
+    const Held* const h = FindHeld(key);
+    void* const paper = PaperOfKey(key);
+    if (!h || !paper) return false;
+    if (!h->hasBaseline) return true;
+    uint64_t now = 0;
+    return HashPaper(paper, now) && now != h->baseline;
+}
+
+// The screen of this peer shows `paper` now.
+bool ScreenShows(void* paper) {
+    void* const local = coop::players::Registry::Get().Local();
+    void* const widget = local ? ue_wrap::device_screen::ReadActiveInterface(local) : nullptr;
+    return widget && N::PaperOf(widget) == paper;
+}
+
 // The driver goes when nothing is armed or on its way: the picture's end was reached, or the write was never armed.
 void MaybeDrop(Key key) {
     if (WriteBusy(kKind, key)) return;
@@ -119,20 +143,23 @@ void MaybeDrop(Key key) {
 
 // ---- the close ----
 
-// The one close: the paper's screen is closing on this peer. `reclaim`: the claim's record has ended already (the claim-ended
-// backstop), so the lane takes the claim anew for the write.
+// The one close: the paper's screen is closing on this peer. `reclaim`: the screen closed on its own and its claim's record ended
+// with it (the claim-ended backstop), so the lane takes the claim anew for the write.
 void Close(void* paper, const char* why, bool reclaim) {
     if (!paper || !Live() || g_lane == DO::kNoLane) return;
     Key key = 0;
     wchar_t claimKey[kClaimKeyCap];
     if (!KeyOfPaper(paper, key) || !ClaimKeyOf(key, claimKey, kClaimKeyCap)) return;
+    Held* h = FindHeld(key);
+    if (h && h->closed) return;       // one close per opening: the watch and a forced exit may both run, said once
     // MEASURE: whether the interface's claim still stands at each way the screen closes.
     const bool holds = DO::LocalHolds(claimKey);
     UE_LOGI("object_content: paper %016llx closes (%s): the claim %s", static_cast<unsigned long long>(key), why,
             holds ? "stands" : "does not stand");
-    if (!holds && !reclaim) return;   // no claim, no write: a refused claim, or a paper this peer never opened
-    Held* h = FindHeld(key);
-    if (h && h->closed) return;       // one close per opening: the watch and a forced exit may both run
+    if (!holds && !reclaim) {         // no claim, no write: a refused claim, or a paper this peer never opened
+        if (h) EraseHeld(key);        // and the opening ends here
+        return;
+    }
     if (!h) {
         g_held.push_back(Held{key});
         h = &g_held.back();
@@ -172,20 +199,28 @@ void ClaimBegan(const wchar_t* claimKey) {
     h->opened = true;
     h->closed = false;
     h->hasBaseline = false;
+    h->baselineTries = 0;
     if (void* const paper = PaperOfKey(key)) h->hasBaseline = HashPaper(paper, h->baseline);
     dev::Note(dev::Event(dev::Seen::PenGranted, kKind, key));   // the screen's claim stands and its baseline is taken
 }
 
-// device_occupancy: the local claim `claimKey` is over, whichever way. A screen that opened and ended with no close (nothing ran quit
-// and nothing forced it shut) is closed here; a claim lost to another peer is not re-taken (Claim answers Busy).
+// device_occupancy: the local claim `claimKey` is over, whichever way. A screen that opened and closed on its own (nothing ran quit and
+// nothing forced it shut) is closed here, and the claim is taken anew for its write. A claim taken from a screen that still shows
+// the paper (the host refused it, another peer holds it, the host ended it) is not: the claims base forces that screen shut with
+// the same call, nothing was drawn under a claim, and a second claim would only be refused again.
 void ClaimEnded(const wchar_t* claimKey) {
     Key key = 0;
     if (!ParseClaimKey(claimKey, key)) return;
     Held* const h = FindHeld(key);
     if (!h || !h->opened || h->closed) return;
-    h->opened = false;   // once: a refusal that ends the re-taken claim finds the screen no longer open
+    h->opened = false;   // once per opening
     // A paper destroyed under its screen (the crumple) has no live object: PaperOfKey answers null and nothing is armed.
-    Close(PaperOfKey(key), "the claim ended", true);
+    void* const paper = PaperOfKey(key);
+    if (paper && ScreenShows(paper)) {
+        EraseHeld(key);
+        return;
+    }
+    Close(paper, "the claim ended", true);
 }
 
 // ---- the claim's end ----
@@ -204,13 +239,19 @@ void PaperEnd(const wchar_t* claimKey, DO::EndCause cause, uint8_t) {
         MaybeDrop(key);
         return;
     case DO::EndCause::Lost:
-    case DO::EndCause::Expired:
+    case DO::EndCause::Expired: {
+        // A write still armed is cancelled; a picture already on its way is not (the host judges it and answers).
+        const bool armed = WriteBusy(kKind, key);
         CancelWrite(kKind, key);
+        const bool inFlight = WriteBusy(kKind, key);
+        const bool lost = armed && DrawingLost(key, inFlight);
         EraseHeld(key);
-        UE_LOGI("object_content: paper %016llx: the claim is %s -- nothing is sent", static_cast<unsigned long long>(key),
-                cause == DO::EndCause::Lost ? "lost" : "expired");
-        if (cause == DO::EndCause::Lost) Hint(l10n::T("Your drawing on this paper was not saved."));
+        UE_LOGI("object_content: paper %016llx: the claim is %s -- %s", static_cast<unsigned long long>(key),
+                cause == DO::EndCause::Lost ? "lost" : "expired",
+                inFlight ? "the picture on its way is judged by the host" : lost ? "the drawing is not sent" : "nothing is owed");
+        if (lost) Hint(l10n::T("Your drawing on this paper was not saved."));
         return;
+    }
     case DO::EndCause::Closed:
         // The world or the session went down: the paper may be dead, so no engine call.
         CancelWrite(kKind, key);
@@ -255,8 +296,13 @@ void LaneTick() {
     }
     // A screen opened on a paper that had no render target yet (it was just made): its baseline is taken once the target is there.
     for (Held& h : g_held) {
-        if (!h.opened || h.closed || h.hasBaseline) continue;
-        if (void* const paper = PaperOfKey(h.key)) h.hasBaseline = HashPaper(paper, h.baseline);
+        if (!h.opened || h.closed || h.hasBaseline || h.baselineTries >= kBaselineTries) continue;
+        void* const paper = PaperOfKey(h.key);
+        if (!paper || !N::PaperRt(paper)) continue;   // no target yet: nothing is read and nothing counted
+        h.hasBaseline = HashPaper(paper, h.baseline);
+        if (!h.hasBaseline && ++h.baselineTries == kBaselineTries)
+            UE_LOGW("object_content: paper %016llx: its picture could not be read at its open -- its write sends whatever the screen holds",
+                    static_cast<unsigned long long>(h.key));
     }
 }
 

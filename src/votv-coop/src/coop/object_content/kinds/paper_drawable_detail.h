@@ -23,7 +23,7 @@ inline constexpr float kReachCm = 800.f;
 inline constexpr uint32_t kFramingBytes = 1024;
 // The frames a paper born without a render target is given before one is made for it: its own BeginPlay makes `rt` three
 // latent resumes after the birth (prop_paper_drawable.cpp, Delay x3), and a draw before that is overwritten by its redraw of the
-// saved picture.
+// saved picture. Our ticks, not game time: the bound exists because a paper born with no index is never signalled (see the index).
 inline constexpr uint64_t kBirthFrames = 8;
 
 // The claim key string of a key and back.
