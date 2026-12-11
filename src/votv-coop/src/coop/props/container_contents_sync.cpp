@@ -300,7 +300,7 @@ Ingest ParseAndApply(const std::vector<uint8_t>& blob, uint32_t& outEid, uint8_t
         if (auto* s = g_session.load(std::memory_order_acquire)) {
             std::vector<uint8_t> relayed = blob;
             cw::SetFlags(relayed, hostFlags);
-            internal::RelayToOthers(s, senderSlot, relayed);
+            internal::RelayToOthers(s, senderSlot, outEid, relayed);
         }
     }
     return outcome;

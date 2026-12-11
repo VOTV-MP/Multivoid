@@ -39,7 +39,11 @@ namespace ca  = coop::props::container_arming;
 
 using coop::element::LivePropActor;
 
+namespace RF = coop::props::record_feeder;
+
 uint32_t g_nextSeq = 1;
+uint32_t NextSeq() { return g_nextSeq++; }
+std::set<uint32_t> g_overBoundSaid;   // containers whose over-bound slice was said, one line each
 
 // Containers marked dirty by a writer watch, drained on the next sweep, keyed by element id rather
 // than the component pointer: IsLive cannot detect an address recycled by a new object between the
@@ -117,9 +121,9 @@ Capture CaptureContainer(uint32_t eid, void* inv, bool fanout, bool force, Captu
 // excludes the author from the relay, and the native take path does not call updateVolumesAndMass, so the mutator's own
 // displayed volume went stale while every other peer converged. A targeted send -- a joiner's seed, the truth re-sent to a
 // refused author -- changed nothing on this peer, so it re-derives nothing; the seed sends every container in the world in one frame.
-void NoteShipped(uint32_t eid, void* inv, bool fanout, const Seen& seen, size_t records, size_t bytes, bool birth) {
+void NoteShipped(uint32_t eid, void* inv, bool fanout, bool baseline, const Seen& seen, size_t records, size_t bytes, bool birth) {
     if (fanout) cb::FirstSent(eid);
-    if (fanout) g_sent[eid] = seen;  // only a FAN-OUT establishes what every peer has
+    if (fanout && baseline) g_sent[eid] = seen;  // only a FAN-OUT establishes what every peer has
     if (fanout && !IsHostRole()) coop::dev::container_route_census::NoteSliceSent(eid);   // dev: the route census
     if (fanout) ci::RederiveShownState(ci::OwnerOf(inv), inv);
     UE_LOGI("container_contents: eid=%u shipped %zu records (%zu B)%s%s%s",
@@ -138,6 +142,8 @@ void NoteShipped(uint32_t eid, void* inv, bool fanout, const Seen& seen, size_t 
 // < 0 fans out; on a client the same call reaches the host alone, the author-to-arbiter edge.
 
 bool BroadcastContainer(coop::net::Session* s, uint32_t eid, void* inv, int toSlot, bool force) {
+    // Every slot it would reach already holds the container in its feeder: marked again, captured at its turn, not read twice.
+    if (s && RF::AllHeld(s, toSlot, RF::ContentsKey(eid), toSlot < 0)) return true;
     Captured c;
     switch (CaptureContainer(eid, inv, toSlot < 0, force, c)) {
         case Capture::Nothing: return true;
@@ -145,9 +151,13 @@ bool BroadcastContainer(coop::net::Session* s, uint32_t eid, void* inv, int toSl
         case Capture::Ready:   break;
     }
     const std::vector<uint8_t>& blob = c.blob;
-    if (blob.size() > coop::blob_chunks::MaxBlobBytes()) {
-        UE_LOGW("container_contents: eid=%u blob %zu B exceeds the transport ceiling -- dropped "
-                "(contents stay diverged; there is no bulk path)", eid, blob.size());
+    // Past the blob ceiling the slice is a stream, bounded by direction (a client's to the host is the smaller): over that it is
+    // not sent, and said once per container.
+    const size_t cap = IsHostRole() ? RF::kMaxRawBytes : RF::kClientMaxRawBytes;
+    if (blob.size() > cap) {
+        if (g_overBoundSaid.insert(eid).second)
+            UE_LOGW("container_contents: eid=%u blob %zu B is over the %zu B a stream may carry -- not sent (said once per "
+                    "container); its contents stay diverged", eid, blob.size(), cap);
         return true;
     }
     if (toSlot < 0 && s && !s->AnyWorldReadyPeer()) {
@@ -167,18 +177,15 @@ bool BroadcastContainer(coop::net::Session* s, uint32_t eid, void* inv, int toSl
         ++g_noReadyRetries;
         return false;
     }
-    const bool ok = (toSlot < 0)
-        ? coop::blob_chunks::SendBlob(s, coop::net::ReliableKind::ContainerContents,
-                                      g_nextSeq++, blob)
-        : coop::blob_chunks::SendBlobToSlot(s, toSlot, coop::net::ReliableKind::ContainerContents,
-                                            g_nextSeq++, blob);
-    if (ok) NoteShipped(eid, inv, toSlot < 0, c.seen, c.records, c.blob.size(), c.birth);
-    return ok;
+    // A slot whose feeder holds the container, or a slice past the blob ceiling, goes through the feeder; the rest as ever.
+    const RF::SendResult r = RF::Send(s, toSlot, RF::ContentsKey(eid), blob, coop::net::ReliableKind::ContainerContents,
+                                      &NextSeq, toSlot < 0);
+    // The baseline of what every peer has is claimed only when no slot is still waiting on its feeder: the feeder's own send claims it.
+    if (r.smallSent || (r.ok && !r.routed)) NoteShipped(eid, inv, toSlot < 0, !r.routed, c.seen, c.records, c.blob.size(), c.birth);
+    return r.ok;
 }
 
 namespace {
-
-namespace RF = coop::props::record_feeder;
 
 coop::net::Session* g_laneSession = nullptr;
 
@@ -210,7 +217,7 @@ bool LaneSendSmall(int slot, const RF::FeedKey&, const std::vector<uint8_t>& bod
 void LaneSent(int, const RF::FeedKey& k, const std::vector<uint8_t>& body, const RF::SendHead& head, bool) {
     uint32_t eid = 0;
     void* const inv = RF::ContentsEid(k, eid) ? LiveWorldInventory(eid) : nullptr;
-    if (inv) NoteShipped(eid, inv, head.fanout, Seen{head.hash, head.flags}, head.records, body.size(), head.birth);
+    if (inv) NoteShipped(eid, inv, head.fanout, /*baseline=*/true, Seen{head.hash, head.flags}, head.records, body.size(), head.birth);
 }
 
 bool LaneAlive(const RF::FeedKey& k) {
@@ -236,12 +243,18 @@ void RegisterFeederLane(coop::net::Session* s) {
 // Host: an accepted client-authored slice on to every other peer, never back to the author:
 // echoing a peer's own state reverts a newer local value and primes the baseline over it,
 // silently eating that player's next action.
-void RelayToOthers(coop::net::Session* s, uint8_t authorSlot, const std::vector<uint8_t>& blob) {
+void RelayToOthers(coop::net::Session* s, uint8_t authorSlot, uint32_t eid, const std::vector<uint8_t>& blob) {
     if (!s || !IsHostRole()) return;
     size_t sent = 0;
     for (int slot = 1; slot < coop::net::kMaxPeers; ++slot) {
         if (slot == static_cast<int>(authorSlot)) continue;   // NEVER back to the author
         if (!s->IsSlotConnected(slot)) continue;
+        // A slice past the blob ceiling, or for a container the slot's feeder holds, is sent from the container as it is at the
+        // feeder's turn: the host applied the author's slice, so its live contents are what this relay carries.
+        if (RF::Get().Take(RF::ContentsKey(eid), slot, blob.size(), /*fanout=*/false)) {
+            ++sent;
+            continue;
+        }
         if (coop::blob_chunks::SendBlobToSlot(s, slot, coop::net::ReliableKind::ContainerContents,
                                               g_nextSeq++, blob)) {
             ++sent;
@@ -313,6 +326,7 @@ void ResetPublish() {
     g_noReadyRefusals = 0;
     g_noReadyRetries = 0;
     g_noReadyEids.clear();
+    g_overBoundSaid.clear();
     g_sent.clear();
 }
 

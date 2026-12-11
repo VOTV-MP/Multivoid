@@ -22,6 +22,13 @@ Feeder g_feeder;
 
 }  // namespace
 
+FeedKey ContentsKey(uint32_t eid) {
+    FeedKey k;
+    k.lane = static_cast<uint8_t>(Lane::Contents);
+    k.key = std::to_wstring(eid);
+    return k;
+}
+
 bool ContentsEid(const FeedKey& k, uint32_t& eid) {
     if (k.key.empty() || k.key.size() > 10) return false;
     uint64_t v = 0;
@@ -274,6 +281,53 @@ void Feeder::Tick() {
 }
 
 Feeder& Get() { return g_feeder; }
+
+namespace {
+
+// The slots a publish reaches: the broadcast's own predicate (a connection and a world that is up), or the one slot named.
+int TargetSlots(coop::net::Session* s, int toSlot, int (&out)[coop::players::kMaxPeers]) {
+    if (toSlot >= 0) { out[0] = toSlot; return 1; }
+    int n = 0;
+    for (int i = 0; i < coop::players::kMaxPeers; ++i)
+        if (s->IsSlotConnected(i) && s->IsSlotWorldReady(i)) out[n++] = i;
+    return n;
+}
+
+}  // namespace
+
+SendResult Send(coop::net::Session* s, int toSlot, const FeedKey& key, const std::vector<uint8_t>& body,
+                coop::net::ReliableKind kind, uint32_t (*nextSeq)(), bool fanout, const Kept* kept) {
+    SendResult r;
+    const Lane lane = static_cast<Lane>(key.lane);
+    int slots[coop::players::kMaxPeers];
+    const int n = TargetSlots(s, toSlot, slots);
+    bool anyFeeder = body.size() > g_feeder.Ceiling(lane);
+    for (int i = 0; i < n && !anyFeeder; ++i) anyFeeder = g_feeder.Held(key, slots[i]);
+    if (!anyFeeder) {   // nothing is held and nothing is big: the broadcast, as it always was
+        const bool ok = toSlot < 0 ? coop::blob_chunks::SendBlob(s, kind, nextSeq(), body)
+                                   : coop::blob_chunks::SendBlobToSlot(s, toSlot, kind, nextSeq(), body);
+        r.ok = r.smallSent = ok;
+        if (!ok) r.refused[r.refusedCount++] = toSlot;
+        return r;
+    }
+    for (int i = 0; i < n; ++i) {
+        if (g_feeder.Take(key, slots[i], body.size(), fanout, kept)) { r.routed = true; continue; }
+        if (coop::blob_chunks::SendBlobToSlot(s, slots[i], kind, nextSeq(), body)) { r.smallSent = true; continue; }
+        r.ok = false;
+        r.refused[r.refusedCount++] = slots[i];
+    }
+    return r;
+}
+
+bool AllHeld(coop::net::Session* s, int toSlot, const FeedKey& key, bool fanout) {
+    int slots[coop::players::kMaxPeers];
+    const int n = TargetSlots(s, toSlot, slots);
+    if (n == 0) return false;
+    for (int i = 0; i < n; ++i)
+        if (!g_feeder.Held(key, slots[i])) return false;
+    for (int i = 0; i < n; ++i) g_feeder.Take(key, slots[i], 0, fanout);
+    return true;
+}
 
 void Install(coop::net::Session* session) {
     Env env;

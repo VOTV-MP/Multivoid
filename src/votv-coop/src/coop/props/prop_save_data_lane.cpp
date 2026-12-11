@@ -12,6 +12,8 @@
 #include "coop/props/prop_record_awaits.h"
 #include "ue_wrap/core/log.h"
 
+#include <set>
+
 namespace coop::prop_save_data {
 namespace {
 
@@ -19,6 +21,17 @@ namespace PT = coop::prop_element_tracker;
 namespace RF = coop::props::record_feeder;
 
 coop::net::Session* g_session = nullptr;
+
+// The keys whose over-bound record was said, one line each.
+constexpr size_t kMaxOverBoundSaid = 256;
+std::set<std::wstring> g_overBoundSaid;
+
+RF::FeedKey RecordKey(const std::wstring& key) {
+    RF::FeedKey k;
+    k.lane = static_cast<uint8_t>(RF::Lane::Record);
+    k.key = key;
+    return k;
+}
 
 coop::net::ReliableKind KindNow() {
     return PT::SessionIsHost() ? coop::net::ReliableKind::PropSaveData : coop::net::ReliableKind::PropSaveDataIntent;
@@ -50,6 +63,7 @@ size_t LaneCeiling() { return coop::disc_record::MaxBodyBytes(); }
 
 void Install(coop::net::Session* session) {
     g_session = session;
+    g_overBoundSaid.clear();
     RF::LaneOps ops;
     ops.capture = &LaneCapture;
     ops.sendSmall = &LaneSendSmall;
@@ -60,20 +74,25 @@ void Install(coop::net::Session* session) {
 
 namespace internal {
 
-bool SendBody(coop::net::Session* s, int peerSlot, const std::wstring& key, const std::vector<uint8_t>& body) {
-    if (body.size() > coop::disc_record::MaxBodyBytes()) {
-        UE_LOGW("prop_save_data: record for key '%ls' is %zu B, over the %zu cap -- REFUSED, not "
-                "truncated; that prop's state stays where it is. If this fires on a legitimate "
-                "prop the cap is wrong, not the prop.",
-                key.c_str(), body.size(), coop::disc_record::MaxBodyBytes());
+bool SendBody(coop::net::Session* s, int peerSlot, const std::wstring& key, const std::vector<uint8_t>& body,
+              const RF::Kept* kept) {
+    // The lane's bound is the stream's, by direction (a client's to the host is the smaller): a body over it is not sent, and
+    // not cut either, since half a record through loadData is worse than none. One line per key.
+    const size_t cap = PT::SessionIsHost() ? RF::kMaxRawBytes : RF::kClientMaxRawBytes;
+    if (body.size() > cap) {
+        if (g_overBoundSaid.size() >= kMaxOverBoundSaid) g_overBoundSaid.clear();   // turns over, never quiet
+        if (g_overBoundSaid.insert(key).second)
+            UE_LOGW("prop_save_data: record for key '%ls' is %zu B, over the %zu B a stream may carry -- not sent (said once per "
+                    "key); that prop's state stays where it is", key.c_str(), body.size(), cap);
         return false;
     }
-    const coop::net::ReliableKind kind = KindNow();
-    const bool ok = (peerSlot < 0)
-        ? coop::blob_chunks::SendBlob(s, kind, NextBlobSeq(), body)
-        : coop::blob_chunks::SendBlobToSlot(s, peerSlot, kind, NextBlobSeq(), body);
-    if (!ok) NoteRefused(key, peerSlot);
-    return ok;
+    const RF::SendResult r = RF::Send(s, peerSlot, RecordKey(key), body, KindNow(), &NextBlobSeq, peerSlot < 0, kept);
+    for (int i = 0; i < r.refusedCount; ++i) NoteRefused(key, r.refused[i]);
+    return r.ok;
+}
+
+bool AllHeld(coop::net::Session* s, int peerSlot, const std::wstring& key) {
+    return RF::AllHeld(s, peerSlot, RecordKey(key), peerSlot < 0);
 }
 
 }  // namespace internal

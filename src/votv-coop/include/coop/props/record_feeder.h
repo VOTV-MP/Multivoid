@@ -15,6 +15,7 @@
 
 #include "coop/net/bulk/bulk_send.h"
 #include "coop/net/protocol.h"
+#include "coop/player/slot_mask.h"   // kMaxPeers
 
 #include <cstddef>
 #include <cstdint>
@@ -39,6 +40,7 @@ struct FeedKey {
     bool operator==(const FeedKey& o) const { return lane == o.lane && key == o.key; }
 };
 // The contents lane's key is its container's element id as decimal text; false when the text is not one.
+FeedKey ContentsKey(uint32_t eid);
 bool ContentsEid(const FeedKey& k, uint32_t& eid);
 
 
@@ -130,6 +132,8 @@ public:
     bool Streaming(int slot, Lane lane) const;
     bool Latched(int slot, const FeedKey& key) const;
     size_t Feeders() const { return peers_.size(); }
+    // The largest blob the lane's small path sends (0 when the lane is not registered).
+    size_t Ceiling(Lane lane) const { const auto f = ops_[static_cast<size_t>(lane)].smallCeiling; return f ? f() : 0; }
 
 private:
     struct Entry {
@@ -178,6 +182,26 @@ private:
 Feeder& Get();
 // A lane registers its operations once, when it installs.
 void RegisterLane(Lane lane, const LaneOps& ops);
+
+// What a lane's publish of one body to its target slots came to. `ok`: no small send was refused (a key the feeder took counts as
+// accepted: it is sent at its turn). `refused` names each slot whose small send was refused, -1 for a whole broadcast.
+struct SendResult {
+    bool ok = true;
+    bool smallSent = false;   // at least one small send took
+    bool routed = false;      // at least one slot's feeder took the key
+    int  refused[coop::players::kMaxPeers] = {};
+    int  refusedCount = 0;
+};
+
+// The one routing both lanes publish through. The target slots are the broadcast's own: every slot connected and world-ready for
+// toSlot < 0, else that slot. A key the feeder holds for a slot, or a body over the lane's ceiling, goes to that slot's feeder;
+// every other slot gets the small blob as today, and with no feeder entry anywhere the broadcast is unchanged. `fanout`: the
+// publish was to every peer; `kept`: a body that cannot be rebuilt from live state.
+SendResult Send(coop::net::Session* s, int toSlot, const FeedKey& key, const std::vector<uint8_t>& body,
+                coop::net::ReliableKind kind, uint32_t (*nextSeq)(), bool fanout, const Kept* kept = nullptr);
+
+// True when every target slot already holds the key: it is marked dirty again in each, and the caller need not capture it.
+bool AllHeld(coop::net::Session* s, int toSlot, const FeedKey& key, bool fanout);
 
 // The session's wiring: the connection handles, the backlog test, the bulk sender. Once per session, from the props subsystem.
 void Install(coop::net::Session* session);

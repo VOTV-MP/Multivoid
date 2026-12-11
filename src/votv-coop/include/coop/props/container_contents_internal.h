@@ -33,7 +33,7 @@ struct Seen { uint64_t records = 0; uint8_t flags = 0; };
 bool BroadcastContainer(coop::net::Session* s, uint32_t eid, void* inv, int toSlot, bool force);
 
 // Host: an accepted client-authored slice on to every other peer, never back to its author.
-void RelayToOthers(coop::net::Session* s, uint8_t authorSlot, const std::vector<uint8_t>& blob);
+void RelayToOthers(coop::net::Session* s, uint8_t authorSlot, uint32_t eid, const std::vector<uint8_t>& blob);
 
 // The sweep's drain of the dirty set (and of the refused sends it retries).
 void DrainDirty(coop::net::Session* s);

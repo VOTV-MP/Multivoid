@@ -26,8 +26,14 @@ std::wstring HeadKey(const std::vector<uint8_t>& b);
 // A refused send goes on the retry register under (key, slot): -1 is a refused broadcast.
 void NoteRefused(const std::wstring& key, int peerSlot);
 
-// Sends the body to every ready peer (peerSlot < 0) or to one slot, small or through the feeder. False when the transport refused
+// Sends the body to every ready peer (peerSlot < 0) or to one slot, small or through the feeder (`kept`: a body to send as it is, not
+// rebuilt from the live prop). False when the transport refused
 // a send (it is on the retry register then) or the body is over the lane's bound.
-bool SendBody(coop::net::Session* s, int peerSlot, const std::wstring& key, const std::vector<uint8_t>& body);
+bool SendBody(coop::net::Session* s, int peerSlot, const std::wstring& key, const std::vector<uint8_t>& body,
+              const coop::props::record_feeder::Kept* kept = nullptr);
+
+// True when every slot a publish of this key would reach already holds it in its feeder (it is marked dirty again there): the
+// caller need not capture it.
+bool AllHeld(coop::net::Session* s, int peerSlot, const std::wstring& key);
 
 }  // namespace coop::prop_save_data::internal

@@ -387,7 +387,13 @@ void RepublishLanded(coop::net::Session* s, void* actor, const std::wstring& key
         ++g_republishedOwn;
         if (!s_raw) { Publish(s, actor, key); return; }
     }
-    internal::SendBody(s, -1, key, BuildBody(key, rec));
+    // The one publish that is not rebuilt from live state: the client's bytes, relayed. A peer whose feeder takes the key is sent
+    // these bytes at its turn, the newest relayed for the key; a later publish rebuilt from the prop supersedes them.
+    const std::vector<uint8_t> body = BuildBody(key, rec);
+    coop::props::record_feeder::Kept kept;
+    kept.body = &body;
+    kept.head.kind = coop::net::ReliableKind::PropSaveData;
+    internal::SendBody(s, -1, key, body, &kept);
 }
 
 }  // namespace
@@ -441,6 +447,7 @@ bool Publish(coop::net::Session* s, void* actor, const std::wstring& key, size_t
     if (coop::prop_record_awaits::StillAwaited(key)) return false;       // the author's own record is still in flight
     g_session = s;
     if (!Covers(actor)) { coop::dev::food_clock_probe::NoteRefused(actor); return false; }
+    if (internal::AllHeld(s, -1, key)) return true;   // every peer's feeder holds it: marked again, captured at its turn
     std::vector<uint8_t> body;
     if (!internal::CaptureBody(actor, key, body)) {
         UE_LOGW("prop_save_data: getData failed on the prop keyed '%ls' -- no record published",
@@ -474,6 +481,7 @@ bool PublishToSlot(coop::net::Session* s, int peerSlot, void* actor, const std::
     if (coop::prop_record_awaits::StillAwaited(key)) return false;       // the author's own record is still in flight
     g_session = s;
     if (!Covers(actor)) { coop::dev::food_clock_probe::NoteRefused(actor); return false; }
+    if (internal::AllHeld(s, peerSlot, key)) return true;   // this slot's feeder holds it: marked again, captured at its turn
     std::vector<uint8_t> body;
     if (!internal::CaptureBody(actor, key, body)) return false;
     return internal::SendBody(s, peerSlot, key, body);
