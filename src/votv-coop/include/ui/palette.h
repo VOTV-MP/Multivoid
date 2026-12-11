@@ -48,6 +48,12 @@ inline constexpr ImVec4 kNavBarHover = ImVec4(0.26f, 0.30f, 0.38f, 1.00f);
 inline constexpr ImVec4 kNavBarActive = ImVec4(0.30f, 0.35f, 0.45f, 1.00f);
 
 // ---- the control a search result lands on (its alpha is the flash's fade) ---------------------------
+// ---- a developer tool (shown only with the dev keys on): violet, a hue no player-facing state uses --------
+inline constexpr ImVec4 kDevText = ImVec4(0.80f, 0.64f, 1.00f, 1.00f);
+inline constexpr ImVec4 kDevBar = ImVec4(0.24f, 0.17f, 0.32f, 1.00f);
+inline constexpr ImVec4 kDevBarHover = ImVec4(0.32f, 0.23f, 0.42f, 1.00f);
+inline constexpr ImVec4 kDevBarActive = ImVec4(0.38f, 0.27f, 0.50f, 1.00f);
+
 inline constexpr ImVec4 kAnchorFlash = ImVec4(1.00f, 0.85f, 0.30f, 1.00f);
 
 // ---- the network-stats overlay (draw-list colours, packed) ------------------------------------------

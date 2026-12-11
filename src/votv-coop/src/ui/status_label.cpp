@@ -15,6 +15,7 @@ void StatusLabel(Status status, const char* translatedWord) {
         case Status::Quiet: ImGui::TextDisabled("%s", translatedWord); return;
         case Status::Danger: ImGui::TextColored(ui::palette::kErrorText, "%s", translatedWord); return;
         case Status::Locked: ImGui::TextColored(ui::palette::kErrorTextSoft, "%s", translatedWord); return;
+        case Status::Dev: ImGui::TextColored(ui::palette::kDevText, "%s", translatedWord); return;
     }
 }
 

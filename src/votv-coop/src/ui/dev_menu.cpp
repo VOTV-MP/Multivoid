@@ -25,6 +25,7 @@
 #include "ui/world_rules_panel.h"  // F1 > World > Rules (shown to everyone)
 #include "ui/net_stats_panel.h"
 #include "ui/help_marker.h"
+#include "ui/status_label.h"
 #include "ui/palette.h"
 #include "ui/pane_state.h"
 #include "ui/scale.h"
@@ -452,8 +453,27 @@ void RefreshOffered(const Viewer& v, const std::vector<Cat>& tree) {
     g_offeredValid = true;
 }
 
-// What the tree shows for an entry: a player entry translated, a developer entry as it is.
-const char* Name(const char* name, bool dev) { return dev ? name : l10n::T(name); }
+// What the tree shows for an entry: a player entry translated, a developer entry as it is, with "(dev)" after it,
+// so the word carries the mark and the violet only repeats it (palette kDevText).
+const char* Name(const char* name, bool dev) {
+    if (!dev) return l10n::T(name);
+    // Two buffers in turn: the content header asks for a category's and a sub's name in one call.
+    static thread_local char buf[2][96];
+    static thread_local int next = 0;
+    char* out = buf[next];
+    next ^= 1;
+    std::snprintf(out, sizeof(buf[0]), "%s (dev)", name);
+    return out;
+}
+
+// The line a developer tool's controls sit under: the word, in violet, and why a player never sees it.
+void DevToolLine() {
+    ui::status_label::StatusLabel(ui::status_label::Status::Dev, "Developer tool");
+    ImGui::SameLine();
+    ui::help_marker::HelpMarker("Shown because the dev keys are on ([dev] devkeys in multivoid.ini). A player never "
+                                "sees it: it is for testing the mod, and it may change the game in ways normal play "
+                                "does not.");
+}
 
 // The tree: category bars with their subs under them.
 void DrawNavTree(const std::vector<Cat>& tree, const Viewer& viewer) {
@@ -462,10 +482,10 @@ void DrawNavTree(const std::vector<Cat>& tree, const Viewer& viewer) {
         if (!Offered(cat, viewer)) continue;
         if (!firstCat) ImGui::Spacing();
         firstCat = false;
-        ImGui::PushStyleColor(ImGuiCol_Header,        ui::palette::kNavBar);
-        ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ui::palette::kNavBarHover);
-        ImGui::PushStyleColor(ImGuiCol_HeaderActive,  ui::palette::kNavBarActive);
-        ImGui::PushStyleColor(ImGuiCol_Text,          ui::palette::kAccentText);
+        ImGui::PushStyleColor(ImGuiCol_Header,        cat.dev ? ui::palette::kDevBar : ui::palette::kNavBar);
+        ImGui::PushStyleColor(ImGuiCol_HeaderHovered, cat.dev ? ui::palette::kDevBarHover : ui::palette::kNavBarHover);
+        ImGui::PushStyleColor(ImGuiCol_HeaderActive,  cat.dev ? ui::palette::kDevBarActive : ui::palette::kNavBarActive);
+        ImGui::PushStyleColor(ImGuiCol_Text,          cat.dev ? ui::palette::kDevText : ui::palette::kAccentText);
         ImGui::PushID(&cat);   // two entries may share a name (a category and a sub), never an id
         const bool open = ImGui::TreeNodeEx(l10n::Label(Name(cat.name, cat.dev), cat.name),
             ImGuiTreeNodeFlags_Framed | ImGuiTreeNodeFlags_DefaultOpen |
@@ -478,10 +498,13 @@ void DrawNavTree(const std::vector<Cat>& tree, const Viewer& viewer) {
             if (!Offered(sub, viewer)) continue;
             const bool selected = (g_selSub == &sub);
             ImGui::PushID(&sub);
+            const bool devEntry = sub.dev || cat.dev;
+            if (devEntry) ImGui::PushStyleColor(ImGuiCol_Text, ui::palette::kDevText);
             if (ImGui::Selectable(l10n::Label(Name(sub.name, sub.dev), sub.name), selected)) {
                 g_selCat = &cat;
                 g_selSub = &sub;
             }
+            if (devEntry) ImGui::PopStyleColor();
             ImGui::PopID();
         }
         ImGui::Unindent(S(14.0f));
@@ -639,8 +662,18 @@ void Render() {
         ImGui::Separator();
         int shown = 0;
         ImGui::PushTextWrapPos(0.0f);
+        // A developer page says so at its top; a developer control inside a player page gets the same line above the
+        // first one, set apart by a separator.
+        const bool devPage = g_selCat->dev || g_selSub->dev;
+        if (devPage) DevToolLine();
+        bool devLineDrawn = devPage;
         for (const auto& it : g_selSub->items) {
             if (it.dev && !devMode) continue;
+            if (it.dev && !devLineDrawn && it.render) {
+                if (shown > 0) ImGui::Separator();
+                DevToolLine();
+                devLineDrawn = true;
+            }
             if (it.render) { it.render(); ++shown; }
         }
         ImGui::PopTextWrapPos();
