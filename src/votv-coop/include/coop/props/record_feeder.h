@@ -108,6 +108,8 @@ struct Env {
     std::function<uint32_t(int slot, Lane, const std::vector<uint8_t>& body, EndFn onEnd)> bulkSend;
     // The selftest's model feeder: no log line and no drill event, so a model key never reads as a real stream.
     bool quiet = false;
+    // The drill's red record_feeder_off: no stickiness. Set by Install from the config row; the selftest's model keeps it off.
+    bool redFeederOff = false;
 };
 
 class Feeder {

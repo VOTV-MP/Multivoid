@@ -98,7 +98,7 @@ const Feeder::PeerFeed* Feeder::Find_(int slot, Lane lane) const {
 
 bool Feeder::Held(const FeedKey& key, int slot) const {
     const PeerFeed* pf = Find_(slot, static_cast<Lane>(key.lane));
-    return !RedFeederOff() && pf && (pf->dirty.count(key) != 0 || (pf->inflight && pf->inKey == key));
+    return !env_.redFeederOff && pf && (pf->dirty.count(key) != 0 || (pf->inflight && pf->inKey == key));
 }
 
 bool Feeder::Take(const FeedKey& key, int slot, size_t bodyBytes, bool fanout, const Kept* kept) {
@@ -109,7 +109,7 @@ bool Feeder::Take(const FeedKey& key, int slot, size_t bodyBytes, bool fanout, c
     if (conn == 0) return false;
     const PeerKey pk{conn, key.lane};
     const auto found = peers_.find(pk);
-    const bool sticky = !RedFeederOff() && found != peers_.end() &&
+    const bool sticky = !env_.redFeederOff && found != peers_.end() &&
                         (found->second.dirty.count(key) != 0 || (found->second.inflight && found->second.inKey == key));
     if (!sticky && bodyBytes <= ops.smallCeiling()) return false;
     PeerFeed& pf = peers_[pk];
@@ -445,6 +445,7 @@ void Install(coop::net::Session* session) {
         meta[0] = static_cast<uint8_t>(lane);
         return B::Send(slot, B::kTypeRecord, meta, std::make_shared<const B::Bytes>(body), opts).value;
     };
+    env.redFeederOff = RedFeederOff();
     g_feeder.SetEnv(std::move(env));
 }
 

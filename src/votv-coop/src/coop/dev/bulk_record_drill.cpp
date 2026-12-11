@@ -79,6 +79,8 @@ std::atomic<bool> g_bulkSeen{false};     // bigorder: the stream landed on this 
 ue_wrap::CachedObjRef g_actor;           // the host's basket or box
 std::wstring g_boxKey;                   // bigdrop: the box's key
 std::atomic<bool> g_boxKeySet{false};
+std::atomic<bool> g_streamOk{false};     // bigrecord: this client took the host's stream with its hash
+std::atomic<size_t> g_streamBytes{0};
 
 Arm ArmOf(const std::string& s) {
     if (s == "bigrecord") return Arm::BigRecord;
@@ -337,6 +339,30 @@ void* BoxByKey(const std::wstring& key) {
 }
 
 // The bulk sink's events, on the process that receives.
+// CLIENT, bigrecord: the box of `key` holds the two photos the host marked, read after the host's stream landed.
+void JudgeBoxPhotos(void* box, const std::wstring& key) {
+    std::string t;
+    unsigned long long want0 = 0, want1 = 0;
+    uint64_t got[2] = {0, 0};
+    if (!PS::Peek("photos", t) || sscanf_s(t.c_str(), "%llx %llx", &want0, &want1) != 2) return;
+    if (!PhotoHashes(box, got)) { Say(RV::Outcome::Fail, "this client's box of key '%ls' does not read after the host's stream", key.c_str()); return; }
+    if (got[0] != want0 || got[1] != want1) {
+        Say(RV::Outcome::Fail, "this client's box holds photo hashes %s and %s after the host's %zu B record, the host wrote %s and %s",
+            Hex(got[0]).c_str(), Hex(got[1]).c_str(), g_streamBytes.load(), Hex(want0).c_str(), Hex(want1).c_str());
+        return;
+    }
+    Say(RV::Outcome::Pass, "the %zu B record for key '%ls' crossed as a stream, landed with the host's hash and the box holds both photos",
+        g_streamBytes.load(), key.c_str());
+}
+
+// CLIENT, bigrecord: a parked record's land. Only after the stream was taken: an earlier small record of the box is not it.
+void OnRecordLand(void* actor, const std::wstring& key) {
+    if (g_arm != Arm::BigRecord || !g_streamOk.load()) return;
+    std::string t;
+    if (!PS::Peek("hash", t) || t.substr(0, t.find(' ')) != Narrow(key)) return;
+    JudgeBoxPhotos(actor, key);
+}
+
 void OnSink(BS::dev::Stage stage, uint8_t lane, const std::wstring& key, uint32_t eid, size_t bytes, uint64_t hash, int slot, bool ok) {
     const bool record = lane == static_cast<uint8_t>(RF::Lane::Record);
     if (g_arm == Arm::BigRecord && record && stage == BS::dev::Stage::After) {
@@ -352,17 +378,15 @@ void OnSink(BS::dev::Stage stage, uint8_t lane, const std::wstring& key, uint32_
             Say(RV::Outcome::Fail, "the record for key '%ls' landed on this client with hash %s, the host streamed %s", key.c_str(), Hex(hash).c_str(), t.c_str() + sp + 1);
             return;
         }
-        // The effect: the box on this client holds the two photos the host put in it.
-        unsigned long long want0 = 0, want1 = 0;
-        uint64_t got[2] = {0, 0};
-        if (!PS::Peek("photos", t) || sscanf_s(t.c_str(), "%llx %llx", &want0, &want1) != 2) return;
-        if (!PhotoHashes(BoxByKey(key), got)) { Say(RV::Outcome::Fail, "this client's box of key '%ls' does not read after the host's stream", key.c_str()); return; }
-        if (got[0] != want0 || got[1] != want1) {
-            Say(RV::Outcome::Fail, "this client's box holds photo hashes %s and %s after the host's %zu B record, the host wrote %s and %s",
-                Hex(got[0]).c_str(), Hex(got[1]).c_str(), bytes, Hex(want0).c_str(), Hex(want1).c_str());
+        // The effect: the box on this client holds the two photos the host put in it. A joining client may still be
+        // parking records for props not yet here: then the record is judged at its land, not now.
+        g_streamBytes.store(bytes);
+        g_streamOk.store(true);
+        if (coop::prop_save_data::dev::Unsettled(key)) {
+            UE_LOGI("bulk-record: CLIENT took the stream for key '%ls'; its record is parked, judged at its land", key.c_str());
             return;
         }
-        Say(RV::Outcome::Pass, "the %zu B record for key '%ls' crossed as a stream, landed with the host's hash %s and the box holds both photos", bytes, key.c_str(), Hex(hash).c_str());
+        JudgeBoxPhotos(BoxByKey(key), key);
         return;
     }
     if (g_arm == Arm::BigDrop && record && stage == BS::dev::Stage::After && g_boxKeySet.load() && key == g_boxKey) {
@@ -456,9 +480,11 @@ void RunRecordHost() {
     WaitVerdict("the client's verdict on the record", 300);
 }
 void RunRecordClient() {
+    OnGT([] { coop::prop_save_data::dev::SetLandObserver(&OnRecordLand); });
     if (!ClientJoined()) return;
     PS::Mark("client_ready");
     WaitVerdict("a record past the blob ceiling landing on this client", 480 + 2 * kStepSec);
+    OnGT([] { coop::prop_save_data::dev::SetLandObserver(nullptr); });
 }
 
 void RunOrderHost() {
