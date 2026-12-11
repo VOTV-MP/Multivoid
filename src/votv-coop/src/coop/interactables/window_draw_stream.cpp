@@ -225,9 +225,20 @@ void SendHostDraws(N::Session* s) {
 
 // A client's dab is drawn on the host's window through its own canvas session; the hook numbers the draw and the Tick sends it.
 void DrainIntents() {
+    static bool s_saidHeld = false, s_saidUnnumbered = false;
     if (g_intents.empty()) return;
     void* const win = ResolveWindow();
-    if (!win || WC::IsSignalPlaying()) return;
+    const bool signalPlaying = win && WC::IsSignalPlaying();
+    if (!win || signalPlaying) {
+        // Held, not dropped: the dabs wait in the queue for the window or for the signal to end. Said once per hold.
+        if (!s_saidHeld) {
+            s_saidHeld = true;
+            UE_LOGI("window_draw_stream: HOST holds %zu client dab(s): %s", g_intents.size(),
+                    win ? "a signal is playing, the game's own draw refuses" : "the window is not resolved");
+        }
+        return;
+    }
+    s_saidHeld = false;
     for (int drawn = 0; drawn < kDrainPerTick && !g_intents.empty(); ++drawn) {
         const HostIntent in = g_intents.front();
         g_intents.pop_front();
@@ -239,11 +250,18 @@ void DrainIntents() {
         dab.col = in.p.col;
         detail::g_replayOrigin = in.slot;
         detail::g_replayClientSeq = in.p.clientSeq;
+        const uint32_t numberedBefore = detail::g_hostSeq;
         ++detail::g_applyDepth;
         const bool ok = WC::DrawDab(win, dab);
         --detail::g_applyDepth;
         detail::g_replayOrigin = 0;
         detail::g_replayClientSeq = 0;
+        if (ok && detail::g_hostSeq == numberedBefore && !s_saidUnnumbered) {
+            // The draw ran and the pre hook numbered nothing, so no client would ever get it: said once.
+            s_saidUnnumbered = true;
+            UE_LOGW("window_draw_stream: HOST replayed slot %u's dab #%u and the draw hook numbered no draw -- it is not streamed",
+                    static_cast<unsigned>(in.slot), static_cast<unsigned>(in.p.clientSeq));
+        }
         if (!ok) {
             // One attempt, not one per queued dab: a draw fails because something it needs did not
             // resolve, and that answer will not differ for the dab behind it in the same frame.
@@ -427,15 +445,26 @@ void OnPictureApplied(uint32_t seq) {
 }
 
 void OnIntent(const coop::net::WindowStrokePayload& payload, uint8_t senderPeerSlot) {
-    if (!detail::IsHost() || senderPeerSlot == 0 || senderPeerSlot >= N::kMaxPeers) return;
+    static bool s_saidRefused = false, s_saidFirst = false;
+    if (!detail::IsHost() || senderPeerSlot == 0 || senderPeerSlot >= N::kMaxPeers) {
+        if (!s_saidRefused) {
+            s_saidRefused = true;
+            UE_LOGW("window_draw_stream: a client dab #%u from slot %u is refused: %s", static_cast<unsigned>(payload.clientSeq),
+                    static_cast<unsigned>(senderPeerSlot), detail::IsHost() ? "the sender is no seated client" : "this peer is not the host");
+        }
+        return;
+    }
     if (g_intents.size() >= kMaxQueued) {
         g_intents.pop_front();
-        ++g_intentsRefused;
+        if (++g_intentsRefused == 1)
+            UE_LOGW("window_draw_stream: HOST has %zu client dabs queued: the oldest is dropped", kMaxQueued);
     }
     g_intents.push_back(HostIntent{senderPeerSlot, payload});
-    if (Verbose())
+    if (Verbose() || !s_saidFirst) {
+        s_saidFirst = true;
         UE_LOGI("window_draw_stream: HOST received dab #%u (%.1f,%.1f) from slot %u", static_cast<unsigned>(payload.clientSeq),
                 payload.x, payload.y, static_cast<unsigned>(senderPeerSlot));
+    }
 }
 
 void OnDraw(const coop::net::WindowDrawPayload& payload) {

@@ -2,8 +2,8 @@
 // UCanvas::K2_DrawMaterial, gated first by a class-pointer compare of the calling frame against d_window_C, and the client's refusal of
 // the window's own dirt timer.
 //
-// HOST: every draw the window makes -- the splotch `dirty` rolls, a sponge's dab held or thrown, the replay of a client's dab -- is
-// numbered here and appended to the stream; only a pre hook can read the draw's own place, size and rotation, and the brush's scalars
+// HOST: every draw the window makes -- the splotch `dirty` rolls, a sponge's dab held or thrown, the replay of a client's dab (named by
+// the replay's scope, since it reaches the canvas with no Blueprint frame) -- is numbered here and appended to the stream; only a pre hook can read the draw's own place, size and rotation, and the brush's scalars
 // are read out of its parameter array with plain loads (a call into the engine from inside a hook is not allowed).
 // CLIENT: a draw of a sponge this client's physics owns stays and goes to the host as an intent; every other draw on the window is
 // cancelled, since the host's stream carries it (the dirt timer's, a sponge another peer owns).
@@ -94,7 +94,9 @@ void PredictOwn(const WC::DrawCall& c) {
 }
 
 sg::Verdict OnDrawPre(void* /*canvas*/, void* sourceObject, const uint8_t* parms) {
-    if (!WC::IsWindowFrame(sourceObject)) return sg::Verdict::Run;   // the game's other callers: untouched
+    // A draw of the window's own Blueprint has the window as its calling frame. Our replay (DrawDab) calls the canvas straight through
+    // ProcessEvent, whose frame is the canvas's own, so a replay in progress is named by its scope and not by the frame.
+    if (g_applyDepth == 0 && !WC::IsWindowFrame(sourceObject)) return sg::Verdict::Run;   // the game's other callers: untouched
     WC::DrawCall c;
     if (!WC::ReadDrawCall(parms, c)) return sg::Verdict::Run;
     if (IsHost()) {
