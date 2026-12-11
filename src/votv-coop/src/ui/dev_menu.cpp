@@ -7,6 +7,7 @@
 
 #include "coop/cheats/cheat_request.h"  // ReadClientRights -- the Player tools' cheat subs
 #include "coop/dev/dev_gate.h"
+#include "coop/dev/f1_search_drill.h"
 #include "coop/dev/f1_tour_drill.h"
 #include "coop/permissions/grants_core.h"
 #include "coop/session/local_grants.h"
@@ -678,6 +679,7 @@ void Render() {
     ImGui::End();
     ui::f1_search::EndFrame(drawnCat, drawnSub);
     ::coop::dev::f1_tour_drill::Tick();
+    ::coop::dev::f1_search_drill::Tick();
 }
 
 }  // namespace ui::dev_menu

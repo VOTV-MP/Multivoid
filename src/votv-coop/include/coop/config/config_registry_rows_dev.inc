@@ -704,6 +704,14 @@ CFG_ENUM(f1_tour_drill, "f1_tour_drill", "dev", "off", "off|on|red_skip", "VOTVC
     "'rig: VERDICT f1-tour': PASS when every offered pane was shot, FAIL naming a pane offered but not toured, "
     "INVALID when a pane never draws or the rig's file never comes. 'red_skip' (developer red arm, never set) "
     "leaves the last pane out and expects FAIL. The developer's own categories are not toured. Opens the menu.")
+CFG_ENUM(f1_search_drill, "f1_search_drill", "dev", "off", "off|green|red_missing", "VOTVCOOP_F1_SEARCH_DRILL",
+    "Drill (the host, the client or both): after the peer's readiness line (hosting, joined or solo-world) and once its "
+    "offered panes hold still, it opens the F1 menu and, for each of six player queries the peer is offered, types it "
+    "into the settings search box, judges that the expected result is listed, clicks it, and judges that the pane is "
+    "drawn and that the control's anchor is drawn, flashed and in view, logging 'f1-search: QUERY <q>' and "
+    "'f1-search: FOUND|LANDED <q> ...'. 'rig: VERDICT f1-search': PASS when every query held, FAIL naming the query and "
+    "the step, INVALID when a pane never draws or no query is offered to this peer. 'red_missing' (developer red arm, "
+    "never set) removes the first query's entry from the index at run time and expects FAIL on that query. Opens the menu.")
 CFG_FLAG(world_rules_layout_fail, "world_rules_layout_fail", "dev", false, "VOTVCOOP_WORLD_RULES_LAYOUT_FAIL",
     "Forcing row for the F1 tour's shot of World > Rules: makes the read of the game's rules-pane layout fail, so "
     "the panel shows the flat fallback it shows when the game's widget class is not found. Read on the game "
