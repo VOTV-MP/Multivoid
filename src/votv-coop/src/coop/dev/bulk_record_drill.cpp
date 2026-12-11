@@ -16,6 +16,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/props/container_contents_sync.h"
+#include "coop/props/disc_record_ceiling.h"
 #include "coop/props/prop_save_data.h"
 #include "coop/props/record_bulk_sink.h"
 #include "coop/props/record_feeder.h"
@@ -403,18 +404,43 @@ bool WaitVerdict(const char* what, int seconds) {
     });
 }
 
+uint64_t FillPhotoSlot(void* box, int slot, uint8_t seed, bool publish);
+
+// HOST: a fresh game holds no record past the ceiling, so the arm makes one: a box with two 30 KB photos, published once the
+// client is in. Its record crosses as a stream; the client says the verdict at its apply. A record that stayed under the ceiling
+// is said INVALID at the publish, not after a bound.
 void RunRecordHost() {
     if (!HostWorldUp()) return;
-    PS::Mark("host_ready");
     if (!PS::Await("client_ready", 480)) return;
-    // The join seed streams the record; the observer marked its hash. The client says the verdict; a refusal is said here.
-    WaitVerdict("the client's verdict on the record", 600);
+    if (!WaitGT("the client's slot world-ready", kStepSec, [] { return harness::session_runtime::Session().IsSlotWorldReady(1); })) return;
+    void* box = nullptr;
+    if (!DropProp(kBoxPath, &box)) return;
+    g_actor.Set(box);
+    std::wstring key;
+    if (!WaitGT("the box enrolled with a key", 60, [&] {
+            key = ue_wrap::prop::GetInteractableKeyString(g_actor.Get());
+            return !key.empty() && key != L"None" && EL::Registry::Get().EidForActor(g_actor.Get()) != EL::kInvalidId;
+        }))
+        return;
+    if (!FillPhotoSlot(box, 0, 1, /*publish=*/false) || !FillPhotoSlot(box, 1, 2, /*publish=*/false)) {
+        Say(RV::Outcome::Invalid, "the host could not put two photo drives into the box");
+        return;
+    }
+    size_t bytes = 0;
+    bool sent = false;
+    OnGT([&] { sent = coop::prop_save_data::Publish(&harness::session_runtime::Session(), box, key, &bytes); });
+    UE_LOGI("bulk-record: HOST publishes the box of key '%ls' with two photos: %zu B, %s", key.c_str(), bytes, sent ? "taken" : "refused");
+    if (g_said.load()) return;   // the red's refusal already said FAIL
+    if (bytes <= coop::disc_record::MaxBodyBytes()) {
+        Say(RV::Outcome::Invalid, "the box's record is %zu B, not past the %zu B ceiling: no stream to judge", bytes, coop::disc_record::MaxBodyBytes());
+        return;
+    }
+    WaitVerdict("the client's verdict on the record", 300);
 }
-
 void RunRecordClient() {
     if (!ClientJoined()) return;
     PS::Mark("client_ready");
-    WaitVerdict("a record past the blob ceiling landing on this client", 600);
+    WaitVerdict("a record past the blob ceiling landing on this client", 480 + 2 * kStepSec);
 }
 
 void RunOrderHost() {

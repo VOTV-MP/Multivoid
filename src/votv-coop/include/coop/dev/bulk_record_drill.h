@@ -2,8 +2,8 @@
 // as the sender's newest state (the bulk_record_drill row, VOTVCOOP_BULK_RECORD_DRILL, every peer, VOTVCOOP_CAN_DIR on all;
 // MUTATES the world: the host drops a basket or a box).
 //
-// bigrecord: the join on a world whose save holds a record past the ceiling (the rig's drive box, 60,766 B). The host's feeder streams
-// it at the join; the client's apply of it must carry the host's hash. bigorder: the host fills a basket past the ceiling with
+// bigrecord: once the client is in, the host fills a box with two 30 KB photos and publishes its record, past the ceiling (a
+// fresh game holds none). The feeder streams it; the client's apply of it must carry the host's hash. bigorder: the host fills a basket past the ceiling with
 // photo-bearing drives, and as its stream begins takes all but one out with the game's extract and publishes the small contents;
 // the client must take the stream first and the small contents after it. bigjoin: a second client joins while the host fills;
 // each client's copy equals the host's at its stream's apply. bigdrop: a client fills a drive box with two photos and publishes
