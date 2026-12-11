@@ -14,6 +14,7 @@
 #include "coop/props/container_contents_sync.h"
 #include "coop/props/container_record_edit.h"
 #include "coop/props/container_slice_wire.h"
+#include "coop/props/record_feeder.h"
 
 #include "ue_wrap/actors/container_inventory.h"
 #include "ue_wrap/actors/floppy_disc.h"
@@ -58,8 +59,10 @@ OrderEvent g_order[kOrderRing];
 uint32_t g_orderSeq = 0;
 
 // The container's room for one more record of `rec`'s size plus `flagBytes` (the fridge flag the container will add to a
-// record asked; none to a record it already stored): the lane's record cap and the slice's byte ceiling, the one SendBlob enforces on what the container publishes. Done unless the
-// container moved under the read; a count past the cap does not read at all, and is the cap.
+// record asked; none to a record it already stored): the lane's record cap and the slice's byte ceiling, the host's stream
+// cap that container_contents_publish enforces on what the container publishes (record_feeder::kMaxRawBytes), not the
+// 56 KB chunk ceiling (Ghezra/Multivoid issue 42, issue 47: the drone storage capped a client near 250 records). Done unless
+// the container moved under the read; a count past the cap does not read at all, and is the cap.
 cre::EditResult ReadFit(uint32_t eid, const SR::SaveRecord& rec, size_t flagBytes, bool& countAtCap, bool& bytesOver) {
     countAtCap = bytesOver = false;
     std::vector<SR::SaveRecord> recs;
@@ -70,8 +73,7 @@ cre::EditResult ReadFit(uint32_t eid, const SR::SaveRecord& rec, size_t flagByte
     }
     if (r != cre::EditResult::Done) return r;
     countAtCap = recs.size() >= csw::kMaxRecords;
-    bytesOver = csw::SliceBytes(recs) + prw::RecordBytes(rec) + flagBytes >
-                coop::blob_chunks::MaxBlobBytes();
+    bytesOver = csw::SliceBytes(recs) + prw::RecordBytes(rec) + flagBytes > coop::props::record_feeder::kMaxRawBytes;
     return cre::EditResult::Done;
 }
 
