@@ -100,6 +100,8 @@ struct Env {
     std::function<size_t(int slot)>                 bulkCap;        // the raw bytes a stream to this slot may carry
     // Starts a stream of `body` for the lane to the slot; returns its handle's value. `onEnd` reports how it ended.
     std::function<uint32_t(int slot, Lane, const std::vector<uint8_t>& body, EndFn onEnd)> bulkSend;
+    // The selftest's model feeder: no log line and no drill event, so a model key never reads as a real stream.
+    bool quiet = false;
 };
 
 class Feeder {

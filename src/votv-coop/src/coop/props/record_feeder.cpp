@@ -166,7 +166,7 @@ void Feeder::Backoff_(PeerFeed& pf, const FeedKey& k, uint64_t now, const char* 
     if (it == pf.dirty.end()) return;
     Entry& e = it->second;
     if (++e.tries > kMaxTries) {
-        UE_LOGW("record_feeder: gave up feeding the %s for key '%ls' to slot %d after %d attempts (%s) -- that peer's copy "
+        if (!env_.quiet) UE_LOGW("record_feeder: gave up feeding the %s for key '%ls' to slot %d after %d attempts (%s) -- that peer's copy "
                 "stays divergent until the key is published again",
                 LaneName(k.lane), k.key.c_str(), pf.slot, kMaxTries, why);
         pf.dirty.erase(it);
@@ -179,7 +179,7 @@ void Feeder::Latch_(PeerFeed& pf, const FeedKey& k, uint64_t hash, const char* w
     if (pf.latch.size() >= kMaxLatched && pf.latch.count(k) == 0) pf.latch.clear();
     pf.latch[k] = hash;
     if (pf.warned.size() >= kMaxLatched) pf.warned.clear();
-    if (pf.warned.insert(k).second)
+    if (pf.warned.insert(k).second && !env_.quiet)
         UE_LOGW("record_feeder: the %s for key '%ls' is refused for slot %d (%s) -- not fed again until its content changes",
                 LaneName(k.lane), k.key.c_str(), pf.slot, why);
 }
@@ -197,8 +197,8 @@ void Feeder::DrainEnds_(uint64_t now) {
         const FeedKey k = pf.inKey;
         switch (Classify(n.state, n.reason)) {
         case EndClass::Done:
-            UE_LOGI("record_feeder: slot %d %s key '%ls' done", pf.slot, LaneName(k.lane), k.key.c_str());
-            Notify(dev::Event::Done, k, pf.slot, 0, pf.inHash);
+            if (!env_.quiet) UE_LOGI("record_feeder: slot %d %s key '%ls' done", pf.slot, LaneName(k.lane), k.key.c_str());
+            if (!env_.quiet) Notify(dev::Event::Done, k, pf.slot, 0, pf.inHash);
             break;
         case EndClass::Transient: {
             const auto ins = pf.dirty.try_emplace(k);   // a newer publish that already marked the key stays as it is
@@ -275,9 +275,9 @@ void Feeder::Turn_(const PeerKey& pk, PeerFeed& pf, uint64_t now) {
             pf.inFanout = e.fanout;
             pf.dirty.erase(k);
             if (ops.sent) ops.sent(pf.slot, k, body, head, true);
-            UE_LOGI("record_feeder: slot %d %s key '%ls' streams %zu B hash %016llx", pf.slot, LaneName(k.lane), k.key.c_str(),
+            if (!env_.quiet) UE_LOGI("record_feeder: slot %d %s key '%ls' streams %zu B hash %016llx", pf.slot, LaneName(k.lane), k.key.c_str(),
                     body.size(), static_cast<unsigned long long>(h));
-            Notify(dev::Event::Streamed, k, pf.slot, body.size(), h);
+            if (!env_.quiet) Notify(dev::Event::Streamed, k, pf.slot, body.size(), h);
             return;
         }
         if (ops.sendSmall(pf.slot, k, body, head)) {

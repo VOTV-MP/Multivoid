@@ -73,6 +73,7 @@ void Setup(Feeder& f) {
     env.connectionOf = [](int slot) { const auto it = g_w.conn.find(slot); return it == g_w.conn.end() ? uint32_t{0} : it->second; };
     env.crossingClear = [](int) { return g_w.crossingClear; };
     env.bulkCap = [](int) { return g_w.cap; };
+    env.quiet = true;
     env.bulkSend = [](int slot, Lane, const std::vector<uint8_t>& body, EndFn) {
         g_w.streams.push_back({slot, body, g_w.nextHandle});
         return g_w.nextHandle++;
@@ -89,7 +90,7 @@ void Setup(Feeder& f) {
 
 }  // namespace
 
-bool RunSelftest() {
+static bool RunChecks() {
     int pass = 0, total = 0;
     auto check = [&](bool ok, const char* what) {
         ++total;
@@ -262,6 +263,12 @@ bool RunSelftest() {
 
     UE_LOGI("record_feeder selftest: %d/%d", pass, total);
     return pass == total;
+}
+
+// Once per process: the props subsystems call it from their install block, which runs again every tick.
+bool RunSelftest() {
+    static const bool s_passed = RunChecks();
+    return s_passed;
 }
 
 }  // namespace coop::props::record_feeder
