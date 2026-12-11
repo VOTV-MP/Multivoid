@@ -612,16 +612,14 @@ void OfferedPanes(std::vector<PaneRef>& out) { out = g_offered; }
 void Render() {
     const bool devMode = DevMode();
     const bool authority = ::coop::dev_gate::Allowed();   // the host or a solo game (lock-free, render-thread safe)
-    // The cheat settings, read once for the frame and handed to the panes: a client reads the host's switch and its own
-    // right; the host's pane reads the switch only in a hosted session (solo has no such pane, and its read is a file's).
+    // The cheat settings, read once for the frame and handed to the panes: only a client reads them (the host's switch
+    // and its own right); the host's switch is a server setting with a row of its own, read by that pane.
     ui::cheat_panes::CheatFrame cheats;
     const bool hostRole = coop::roster::LocalIsHost();
     if (!authority) {
         const auto rights = ::coop::cheats::ReadClientRights();
         cheats.hostAllows = rights.hostAllows;
         cheats.mayCheat = rights.Open();
-    } else if (hostRole) {
-        cheats.hostAllows = ::coop::cheats::PlayersMayCheat();
     }
     ui::cheat_panes::SetCheatFrame(cheats);
     const Viewer viewer{devMode, hostRole, authority, !authority, cheats.mayCheat};
