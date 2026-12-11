@@ -360,6 +360,44 @@ bool SendRateControl::RunSelftest() {
     check(r.count == kBaseHistMinutes && r.Min() == 50,
           "the eleventh push drops the oldest minute");
 
+    // The law against a link with no admitted probe, driven by Steer_ with a hand-built block: 1 MB/s
+    // delivered, so each 1000 B unacknowledged is one millisecond in flight.
+    auto steered = [](SendRateControl::Measured& m, int pingMs, int inflightMs) {
+        NotePingFloor_(m, pingMs);
+        m.last.gnsPingMs = pingMs;
+        m.last.sentUnackedReliable = inflightMs * 1000;
+        return Steer_(m);
+    };
+    auto warm = []() {
+        Measured m{};
+        m.demand = 4 * kIdleDemandBytes;
+        m.servedSamples = kServedWarmupSamples;
+        m.servedBps = m.relBps = 1'000'000;
+        for (int64_t& v : m.servedRing) v = 1'000'000;
+        m.rateBps = StartRateBps();
+        return m;
+    };
+    Measured idle = warm();
+    NotePingFloor_(idle, -1);
+    NotePingFloor_(idle, 0);
+    check(BaseMs_(idle) == -1, "a link that has shown no ping has no base");
+    Measured q = warm();
+    check(steered(q, 200, 10) == LawKind::Climb && BaseMs_(q) == 200,
+          "no admitted probe, first ping 200 ms with little in flight: the base is 200");
+    check(steered(q, 600, 650) == LawKind::Brake && BaseMs_(q) == 200 && q.queueMs == 450,
+          "the ping rising to 600 with 650 ms in flight is a 450 ms queue over the 200 floor, and brakes");
+    check(steered(q, 150, 160) == LawKind::Climb && BaseMs_(q) == 150,
+          "a lower ping lowers the floor");
+    Measured p = warm();
+    steered(p, 200, 10);
+    check(steered(p, 200, 240) == LawKind::Climb && p.queueMs == 40,
+          "the same link at 240 ms in flight and ping 200 is a 40 ms queue and climbs: the dead band is left");
+    Measured w = warm();
+    steered(w, 200, 10);
+    w.base.Note(100);
+    check(BaseMs_(w) == 100 && steered(w, 200, 350) == LawKind::Dead && w.queueMs == 250,
+          "an admitted base of 100 wins over the ping floor of 200: 350 ms in flight is 250 over it, the dead band");
+
     const bool ok = (pass == total);
     if (ok) UE_LOGI("send_rate_control selftest: PASS (%d/%d cases)", pass, total);
     else    UE_LOGE("send_rate_control selftest: FAIL (%d/%d cases)", pass, total);
