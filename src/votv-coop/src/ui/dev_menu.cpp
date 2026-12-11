@@ -365,11 +365,6 @@ void RenderWorldRules() { ui::world_rules_panel::Render(); }
 // Session is the one empty (dev-only) sub.
 const std::vector<Cat>& Tree() {
     static const std::vector<Cat> kTree = {
-        // The developer's diagnostics: hidden unless [dev] devkeys is on. What a host or a player uses is below.
-        { "Diagnostics", {
-            { "Vitals", { { &ui::dev_panes::RenderStaminaLow, true } }, true },
-            { "HUD",    { { &ui::dev_panes::RenderObjectOverlay, true }, { &ui::dev_panes::RenderRagdollBones, true } }, true },
-        }, true },
         // The host's tools (and a solo player's): the panes that write the shared world. Not a dev category: the host
         // sees it with no switch. A client never sees this category.
         { L10N_MARK("Host tools"), {
@@ -418,6 +413,12 @@ const std::vector<Cat>& Tree() {
         { L10N_MARK("Report a bug"), {
             { L10N_MARK("Report"), { { &ui::bug_report_pane::Render, false } }, false },
         }, false },
+        // The developer's diagnostics: hidden unless the dev keys are on, and last, so the pages a player uses come
+        // first. A developer sub inside a player category is last in its category (Network's Session).
+        { "Diagnostics", {
+            { "Vitals", { { &ui::dev_panes::RenderStaminaLow, true } }, true },
+            { "HUD",    { { &ui::dev_panes::RenderObjectOverlay, true }, { &ui::dev_panes::RenderRagdollBones, true } }, true },
+        }, true },
     };
     return kTree;
 }
@@ -471,9 +472,9 @@ const char* Name(const char* name, bool dev) {
 void DevToolLine() {
     ui::status_label::StatusLabel(ui::status_label::Status::Dev, "Developer tool");
     ImGui::SameLine();
-    ui::help_marker::HelpMarker("Shown because the dev keys are on ([dev] devkeys in multivoid.ini). A player never "
-                                "sees it: it is for testing the mod, and it may change the game in ways normal play "
-                                "does not.");
+    ui::help_marker::HelpMarker("Shown because the dev keys are on (the devkeys setting in multivoid.ini). A player "
+                                "never sees it: it is for testing the mod, and it may change the game in ways normal "
+                                "play does not.");
 }
 
 // The tree: category bars with their subs under them.
