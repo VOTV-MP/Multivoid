@@ -17,7 +17,8 @@ namespace coop::net { class Session; }
 
 namespace coop::dev::picture_drill::detail {
 
-enum class Arm : uint8_t { Off, Frame, Poster, Rug, Flag, Ownpick, Cross, Join, Deny, Policyoff, Forged, Record, Hostrefresh, Clientrefresh, Hostile };
+enum class Arm : uint8_t { Off, Frame, Poster, Rug, Flag, Ownpick, Cross, Join, Deny, Policyoff, Forged, Record, Hostrefresh, Clientrefresh, Hostile,
+                           RecordClient, Birth };
 
 // The words of the DevDrillMarker lane (tag kPicture). Control words are below kControlMax; a data word has the high bit set
 // and carries a piece: its host element id (16 bits) and a 15-bit hash of the name its host holds (0 for none). An id word has
@@ -33,6 +34,8 @@ inline constexpr uint32_t kServed = 8;   // host to client (deny): the host deci
 inline constexpr uint32_t kShown = 9;      // client to host (the refresh arms): the copy shows the held texture of picture 0
 inline constexpr uint32_t kRefreshed = 11; // host to client (the refresh arms): the piece word and the id word of the refreshed picture are sent
 inline constexpr uint32_t kPiecesIn = 12;  // client to host (hostile, ids): every forged-name piece's copy has been through the gate
+inline constexpr uint32_t kBound = 13;     // client to host (birth): its copy of the host's new piece is here
+inline constexpr uint32_t kRecordSent = 14;  // host to client (record_client): the blank record is sent to the client's copy
 inline constexpr uint32_t kControlMax = 16;
 inline constexpr uint32_t kData = 0x80000000u;
 inline constexpr uint32_t kIdWord = 0x40000000u;
@@ -62,6 +65,9 @@ Arm CurrentArm();
 // The pick arms (frame, poster, rug, flag): the host paints the piece the client picks on with picture 0 and a second piece of the
 // kind with picture 1, so the client's pick of picture 1 is a picture the host shows.
 bool IsPickArm();
+// The arms whose two pieces take picture 0 and 1: the pick arms and the forged arm (its far frame holds picture 0, and the request
+// names picture 1 by its real id prefix).
+bool UsesTwoPictures();
 // The refresh pair: hostrefresh (the host rewrites picture 0's file and imports) and clientrefresh (the client holds a second picture no piece shows, then imports).
 bool IsRefreshArm();
 bool On();
@@ -126,6 +132,14 @@ void HostileTick(coop::net::Session& s);
 
 // The list the copy's kind reads (a frame's by its own size). False when it does not read.
 bool ListOfCopy(void* copy, uint8_t& list);
+// The watch on the family's writes on this client's copies (prop_act_state's write seam): each write of a name is kept with the
+// copy it reached and whether its row was here. Arm it before the client tells the host it is ready.
+void ArmWriteWatch();
+// The last name the family wrote onto `copy`, in `name`; false when none was written. The verdicts that name the copy's own name
+// arriving anchor on it, so nothing is judged before it.
+bool WroteName(void* copy, std::wstring& name);
+// Whether any copy was written a name before its row was in this client's table (the join arm's coverage).
+bool SawNameBeforeRow();
 // The cross, join and refresh arms' judgement is the event of a copy's paint: a script-gate POST watch on the six paint rows. ArmPaintWatch
 // registers it (once); PaintWatchReady says it is live. Both before the client tells the host it is ready.
 void ArmPaintWatch();

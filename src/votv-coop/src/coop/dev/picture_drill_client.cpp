@@ -40,12 +40,15 @@ namespace PP  = ue_wrap::picture_pieces;
 
 namespace {
 
-enum class CSt { WaitStart, WaitWatch, WaitPiece, Walk, WaitHeld, Pick, OwnPick, WaitAnswer, WaitAll, Judge, DenyRow, DenyRetired, DenyJudge, OffImport, OffJudge, Hostile, Finished };
+enum class CSt { WaitStart, WaitWatch, WaitPiece, Walk, WaitHeld, Pick, OwnPick, WaitAnswer, WaitAll, Judge, DenyRow, DenyRetired, DenyJudge, OffImport, OffJudge, Hostile,
+                 ForgeRow, RecordWrite, RecordWait, BirthBound, Finished };
 CSt g_c = CSt::WaitStart;
 std::shared_ptr<coop::director::BackgroundWalk> g_walk;
 uint32_t g_eid = 0;
 uint64_t g_stepAt = 0;
-CPD::Row g_picked;   // the pick arms and the deny arm: the row of picture 1
+CPD::Row g_picked;   // the pick arms, the forged arm and the deny arm: the row of picture 1
+CPD::Row g_row0;     // the forged arm: the row of picture 0, the name the host's far frame keeps
+bool g_recordLanded = false;   // the record_client arm: a record landed on the copy after this client said its name was written
 const wchar_t* const kForgedName = L"mvdrill_forged";
 const wchar_t* const kOwnName = L"mvdrill_own_picture";   // a picture of the client's own folder: not an `mv_` entry
 
@@ -61,7 +64,10 @@ bool Late(const char* why, uint64_t boundMs) {
 }
 
 const PieceKind& Kind() {
-    return KindOf(CurrentArm() == Arm::Forged || CurrentArm() == Arm::Record || CurrentArm() == Arm::Ownpick ? Arm::Frame : CurrentArm());
+    return KindOf(CurrentArm() == Arm::Forged || CurrentArm() == Arm::Record || CurrentArm() == Arm::RecordClient ||
+                          CurrentArm() == Arm::Ownpick
+                      ? Arm::Frame
+                      : CurrentArm() == Arm::Birth ? Arm::Flag : CurrentArm());
 }
 
 void* Copy() { return PieceOf(g_eid); }
@@ -118,21 +124,28 @@ bool SendForgedRecord(N::Session& s) {
     return coop::prop_save_data::Publish(&s, c, key);
 }
 
-// The forged ask: a family request for the far frame, sent by hand past the client's PRE. Op 1 and a prefix no row of the host
-// holds (the forged name's hash), so the host's reach check is the first that refuses it.
-bool SendForged(N::Session& s) {
+// The forged ask: a family request for the far frame, sent by hand past the client's PRE. Op 1 and the first 8 bytes of the id of
+// picture 1, a picture the host announced for that frame's list: only the sender's reach stands between it and the host's write.
+bool SendForged(N::Session& s, const CPD::Id& id) {
     N::PropActRequestPayload p{};
     p.id = 0x7C01;
     p.family = static_cast<uint8_t>(N::PropActFamily::PictureName);
     p.eid = g_eid;
     p.verb[0] = 1;
-    uint64_t prefix = NameHash(kForgedName);
-    for (size_t i = 0; i < 8; ++i) p.verb[1 + i] = static_cast<char>((prefix >> (8 * (7 - i))) & 0xFF);
+    for (size_t i = 0; i < 8; ++i) p.verb[1 + i] = static_cast<char>(id[i]);
     return s.SendReliableToSlot(0, N::ReliableKind::PropActRequest, &p, sizeof(p));
 }
 
+// The record_client arm's event: a record landed on this client's copy (after the client said its copy shows the host's name).
+void OnRecordLand(void* actor, const std::wstring&) {
+    if (actor && actor == PieceOf(g_eid)) g_recordLanded = true;
+}
+
 // The arms whose copies are judged at the POST of their paint (picture_drill_shown.cpp).
-bool JudgesAtPaint() { return CurrentArm() == Arm::Join || CurrentArm() == Arm::Cross || IsRefreshArm(); }
+bool JudgesAtPaint() { return CurrentArm() == Arm::Join || CurrentArm() == Arm::Cross || CurrentArm() == Arm::Birth || IsRefreshArm(); }
+
+// The arms that read the family's writes on this client's copies (picture_drill_shown.cpp's write seam).
+bool WatchesWrites() { return JudgesAtPaint() || CurrentArm() == Arm::RecordClient; }
 
 // The arms in which this client runs the game's importAssets itself, and so counts its POSTs: clientrefresh, and policyoff (whose
 // lists were loaded at boot, before the host wrote the fixture files: the import is how this client comes to hold the file).
@@ -205,7 +218,10 @@ void RefreshTick(N::Session& s) {
 // What each arm needs of this client's content.custom (the rig sets it with --client-config), said INVALID when it is another.
 const char* PolicyWanted(CPO::Mode mode) {
     const Arm a = CurrentArm();
-    if ((IsPickArm() || a == Arm::Cross || a == Arm::Join || a == Arm::Hostile || IsRefreshArm()) && mode != CPO::Mode::All) return "all";
+    if ((IsPickArm() || a == Arm::Cross || a == Arm::Join || a == Arm::Hostile || a == Arm::Forged || a == Arm::RecordClient ||
+         a == Arm::Birth || IsRefreshArm()) &&
+        mode != CPO::Mode::All)
+        return "all";
     if (a == Arm::Deny && mode != CPO::Mode::Ask) return "ask";
     if (a == Arm::Policyoff && mode != CPO::Mode::Off) return "off";
     return nullptr;
@@ -225,6 +241,7 @@ void ClientTick(N::Session& s) {
                 return Invalid("the hostile arm needs picture_forge (begin, wrongid, ihdr, bomb, filter, rows or ids) on both peers");
             HostileArm();   // the watcher on the lane's events is live before the host is told to forge
         }
+        if (WatchesWrites()) ArmWriteWatch();   // the family's write on a copy is the anchor of the verdicts that name its arrival
         if (JudgesAtPaint()) ArmPaintWatch();   // live before the host is told to paint
         if (ImportsHere()) fixture::ArmWatch();   // this client's own importAssets is counted
         return Go(CSt::WaitWatch);
@@ -239,7 +256,10 @@ void ClientTick(N::Session& s) {
         }
         DM::Send(s, DM::Tag::kPicture, kReady);
         Fact("joined -- told the host");
-        return Go(CurrentArm() == Arm::Hostile ? CSt::Hostile : JudgesAtPaint() ? CSt::WaitAll : CSt::WaitPiece);
+        return Go(CurrentArm() == Arm::Hostile ? CSt::Hostile
+                  : CurrentArm() == Arm::Birth ? CSt::BirthBound
+                  : JudgesAtPaint()            ? CSt::WaitAll
+                                               : CSt::WaitPiece);
     case CSt::WaitAll:
         if (!PeerSaid(kAllSent)) {
             Late("the host never named its pieces", kBoundMs);
@@ -266,23 +286,74 @@ void ClientTick(N::Session& s) {
         if (CurrentArm() == Arm::Ownpick) return Go(CSt::OwnPick);
         if (CurrentArm() == Arm::Deny) return Go(CSt::DenyRow);
         if (CurrentArm() == Arm::Policyoff) return Go(CSt::OffJudge);
-        if (CurrentArm() != Arm::Forged && CurrentArm() != Arm::Record) return StartWalk();
+        if (CurrentArm() == Arm::Forged) return Go(CSt::ForgeRow);
+        if (CurrentArm() == Arm::RecordClient) return Go(CSt::RecordWrite);
+        if (CurrentArm() != Arm::Record) return StartWalk();
         std::wstring have;
         ReadName(Copy(), have);
         if (NameHash(have) != HashOfWord(DataWordAt(0))) {
             Late("the copy never showed the host's own pick", kBoundMs);
             return;
         }
-        if (CurrentArm() == Arm::Record) {
-            if (!SendForgedRecord(s)) return Invalid("the forged record could not be sent");
-            DM::Send(s, DM::Tag::kPicture, kForged);
-            Fact("wrote '%ls' on the frame eid %u copy and sent its record to the host", kForgedName, g_eid);
-            return Go(CSt::WaitAnswer);
-        }
-        if (!SendForged(s)) return Invalid("the forged picture request could not be sent");
+        if (!SendForgedRecord(s)) return Invalid("the forged record could not be sent");
         DM::Send(s, DM::Tag::kPicture, kForged);
-        Fact("forged a picture request naming '%ls' for the frame eid %u 25 m away", kForgedName, g_eid);
+        Fact("wrote '%ls' on the frame eid %u copy and sent its record to the host", kForgedName, g_eid);
         return Go(CSt::WaitAnswer);
+    }
+    case CSt::ForgeRow: {
+        // The copy shows the host's picture 0 (the family's state reached it) and the table holds both pictures' rows: picture 1 is a
+        // real announced picture, so only the sender's reach (the frame is 25 m away) stands between the request and the host's write.
+        const uint8_t list = static_cast<uint8_t>(ListOfArm(CurrentArm()));
+        std::wstring have;
+        if (!Copy() || !ReadName(Copy(), have) || !FixtureRow(list, 0, g_row0) || !FixtureRow(list, 1, g_picked) || have != g_row0.name) {
+            Late("the far copy never showed picture 0, or the rows of both pictures never came", kBoundMs);
+            return;
+        }
+        if (!SendForged(s, g_picked.id)) return Invalid("the forged picture request could not be sent");
+        DM::Send(s, DM::Tag::kPicture, kForged);
+        Fact("forged a request for picture 1 ('%ls') on the far frame eid %u, 25 m away", g_picked.name.c_str(), g_eid);
+        return Go(CSt::WaitAnswer);
+    }
+    case CSt::RecordWrite: {
+        // The host's name reached this copy through the family's write: only then is a blank record sent to it, so the keep is the
+        // only thing that can hold the name.
+        std::wstring wrote;
+        if (!Copy() || !WroteName(Copy(), wrote) || NameHash(wrote) != HashOfWord(DataWordAt(0))) {
+            Late("the host's name never reached the copy through the family's write", kBoundMs);
+            return;
+        }
+        g_recordLanded = false;
+        coop::prop_save_data::dev::SetLandObserver(&OnRecordLand);
+        DM::Send(s, DM::Tag::kPicture, kShown);
+        Fact("the family wrote '%ls' on the copy eid %u -- told the host, which sends it a record with a blank name", wrote.c_str(), g_eid);
+        return Go(CSt::RecordWait);
+    }
+    case CSt::RecordWait: {
+        if (!PeerSaid(kRecordSent) || !g_recordLanded) {
+            Late("the host's record with a blank name never landed on the copy", kBoundMs);
+            return;
+        }
+        coop::prop_save_data::dev::SetLandObserver(nullptr);
+        std::wstring have;
+        if (!ReadName(Copy(), have)) return Invalid("the copy left this client's world");
+        if (NameHash(have) != HashOfWord(DataWordAt(0)))
+            return Fail("a record with a blank name landed on the copy and it names '%ls' now: the client did not keep its own value", have.c_str());
+        return Pass("a record with a blank name landed on the copy and it still names the host's picture");
+    }
+    case CSt::BirthBound: {
+        // The host's piece, born by the game's own drop with its name in the record, is named by its word; this copy of it is here.
+        if (DataCount() < 1) {
+            Late("the host never named its new piece", kBoundMs);
+            return;
+        }
+        g_eid = EidOfWord(DataWordAt(0));
+        if (!Copy()) {
+            Late("the host's new piece was never bound here", kBoundMs);
+            return;
+        }
+        DM::Send(s, DM::Tag::kPicture, kBound);
+        Fact("the copy of the host's new piece eid %u is bound -- told the host", g_eid);
+        return Go(CSt::WaitAll);
     }
     case CSt::Walk:
         if (g_walk && g_walk->state.load() == 1) return Go(CSt::WaitHeld);
@@ -442,7 +513,7 @@ void ClientTick(N::Session& s) {
             return;
         }
         if (CurrentArm() == Arm::Forged)
-            return JudgeAnswer(Kind().host, "the forged out-of-reach pick was refused and the copy shows the host's name");
+            return JudgeAnswer(g_row0.name, "the forged out-of-reach pick of an announced picture was refused and the copy shows the host's name");
         if (CurrentArm() == Arm::Record) {
             // The host's re-published record rides the record lane, which applies its park at a bounded rate: the copy
             // takes the host's name some frames after the word. A host that took the forged name says FAIL itself.
@@ -461,6 +532,7 @@ void ClientTick(N::Session& s) {
 }
 
 void ClientOnDisconnect() {
+    coop::prop_save_data::dev::SetLandObserver(nullptr);
     if (g_walk) coop::director::CancelBackgroundWalk(*g_walk);
     g_walk.reset();
 }

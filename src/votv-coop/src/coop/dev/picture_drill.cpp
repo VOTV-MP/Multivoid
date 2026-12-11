@@ -74,6 +74,8 @@ std::string TagOf() {
     case Arm::Hostrefresh: return "picture-hostrefresh";
     case Arm::Clientrefresh: return "picture-clientrefresh";
     case Arm::Hostile: return "picture-hostile";
+    case Arm::RecordClient: return "picture-record_client";
+    case Arm::Birth: return "picture-birth";
     case Arm::Off: break;
     }
     return "picture";
@@ -146,6 +148,8 @@ Arm CurrentArm() {
                : v == "hostrefresh" ? Arm::Hostrefresh
                : v == "clientrefresh" ? Arm::Clientrefresh
                : v == "hostile" ? Arm::Hostile
+               : v == "record_client" ? Arm::RecordClient
+               : v == "birth" ? Arm::Birth
                                : Arm::Off;
     }();
     return arm;
@@ -155,6 +159,8 @@ bool IsPickArm() {
     const Arm a = CurrentArm();
     return a == Arm::Frame || a == Arm::Poster || a == Arm::Rug || a == Arm::Flag;
 }
+
+bool UsesTwoPictures() { return IsPickArm() || CurrentArm() == Arm::Forged; }
 
 bool IsRefreshArm() { return CurrentArm() == Arm::Hostrefresh || CurrentArm() == Arm::Clientrefresh; }
 

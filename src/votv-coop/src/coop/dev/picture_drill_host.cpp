@@ -15,8 +15,11 @@
 #include "coop/props/prop_save_data.h"
 #include "coop/text/utf8_codec.h"
 
+#include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/class_resolve.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
@@ -42,6 +45,7 @@ namespace {
 
 enum class HSt {
     Begin, FixtureWatch, FixtureImport, WaitReady, Spawned, Painted, JoinWait, WaitPick, WaitServe, WaitForge, WaitForgeServe,
+    JoinAnnounce, RecordClientWait, BirthHold, BirthDrop, BirthFind, BirthBound,
     WaitRecord, DenyRow, DenyRepainted, DenyGone, DenyServed, RefreshWait, RefreshImport, RefreshAnnounce, HostileIn, HostileTrigger, Finished
 };
 HSt g_h = HSt::Begin;
@@ -105,6 +109,10 @@ std::vector<Spec> SpecsOf(Arm cur) {
                 // hold no copy of it at all; whether it should is a question for the lane, not for this arm.
                 {Arm::Poster, -1, L::Posters, true}};
     case Arm::Join: return {{Arm::Frame, 0, L::PicsH}, {Arm::Poster, -1, L::Posters}, {Arm::Rug, -1, L::Rugs}};
+    // forged: the far frame the request names and a second one painted with picture 1, so the picture the request asks for is a real
+    // announced one of the frame's list
+    case Arm::Forged: return {{Arm::Frame, 0, L::PicsH}, {Arm::Frame, 0, L::PicsH}};
+    case Arm::Birth: return {{Arm::Flag, -1, L::Flags}};
     // hostile: one frame the host's own file paints; the ids forge adds the pieces the forged rows name, and a last one that paints
     // with the file, which is the announce the forge rides on
     case Arm::Hostile: return std::vector<Spec>(CurrentForge() == Forge::Ids ? CPD::kForgedIds + 1 : 1, Spec{Arm::Frame, 0, L::PicsH});
@@ -112,7 +120,7 @@ std::vector<Spec> SpecsOf(Arm cur) {
     case Arm::Poster: return {{cur, -1, L::Posters}, {cur, -1, L::Posters}};
     case Arm::Rug: return {{cur, -1, L::Rugs}, {cur, -1, L::Rugs}};
     case Arm::Flag: return {{cur, -1, L::Flags}, {cur, -1, L::Flags}};
-    default: return {{Arm::Frame, 0, L::PicsH}};   // ownpick, deny, policyoff, forged, record: one frame
+    default: return {{Arm::Frame, 0, L::PicsH}};   // ownpick, deny, policyoff, record, record_client: one frame
     }
 }
 
@@ -125,10 +133,10 @@ std::vector<MGP::List> ListsOfArm() {
 }
 
 // The arms whose pieces the host paints with its own pictures.
-bool PaintsFixtures(Arm cur) { return cur != Arm::Off && cur != Arm::Ownpick && cur != Arm::Forged && cur != Arm::Record; }
+bool PaintsFixtures(Arm cur) { return cur != Arm::Off && cur != Arm::Ownpick && cur != Arm::Record; }
 
 // The picture a piece is painted with: a pick arm's two pieces take picture 0 and 1, every other arm's take picture 0.
-int PictureOf(size_t piece) { return IsPickArm() ? static_cast<int>(piece) : 0; }
+int PictureOf(size_t piece) { return UsesTwoPictures() ? static_cast<int>(piece) : 0; }
 
 // A custom piece: its `custom` flag set before its begin play, where it has one.
 void PreBegin(void*, void* actor) {
@@ -236,6 +244,15 @@ bool AllAnnounced() {
     return true;
 }
 
+// Every piece holds the name of its picture: the host's own pick (or its placement) has painted it.
+bool AllPainted() {
+    for (size_t i = 0; i < g_pieces.size(); ++i) {
+        std::wstring name;
+        if (!ReadName(g_pieces[i].ref.Get(), name) || name != fixture::Name(PictureOf(i))) return false;
+    }
+    return true;
+}
+
 }  // namespace
 
 void HostTick(coop::net::Session& s) {
@@ -312,25 +329,31 @@ void HostTick(coop::net::Session& s) {
             SendWords(s, 1);
             return Go(HSt::Finished);
         }
-        for (const Piece& p : g_pieces)   // forged, record: the host names its frame
+        for (const Piece& p : g_pieces)   // record: the host names its frame
             if (!CallPick(p.ref.Get(), p.kind->host)) return Invalid("the host's own pick did not run");
         SendWords(s, g_pieces.size());
         MarkServeBase();
         g_republishBase = coop::prop_save_data::dev::RepublishedOwn();
-        return Go(CurrentArm() == Arm::Forged ? HSt::WaitForge : HSt::WaitRecord);
+        return Go(HSt::WaitRecord);
     }
     case HSt::Painted:
-        // Every picture is encoded and announced: the client's table can hold it before it is told what to judge.
-        if (!AllAnnounced()) {
-            Late("a picture the host painted was never announced", kBoundMs);
+        // Every picture is encoded and announced: the client's table can hold it before it is told what to judge. The join arm's pieces
+        // are painted before any client exists, and the host encodes only for a peer, so its readiness is the paint: the encodes and
+        // the announces follow the joiner's world-ready, and the names reach its copies before their rows (the family's snapshot).
+        if (CurrentArm() == Arm::Join ? !AllPainted() : !AllAnnounced()) {
+            Late(CurrentArm() == Arm::Join ? "a piece the host painted does not hold its picture's name" : "a picture the host painted was never announced",
+                 kBoundMs);
             return;
         }
         switch (CurrentArm()) {
         case Arm::Cross: SendBatch(s); return Go(HSt::Finished);
         case Arm::Join:
-            // The pieces stand painted and announced: the rig launches the joiner on this line.
-            Fact("join: every piece is painted and announced -- the joiner may come");
+            // The pieces stand painted: the rig launches the joiner on this line.
+            Fact("join: every piece is painted -- the joiner may come");
             return Go(HSt::JoinWait);
+        case Arm::Forged: SendWords(s, 1); MarkServeBase(); return Go(HSt::WaitForge);
+        case Arm::RecordClient: SendWords(s, 1); return Go(HSt::RecordClientWait);
+        case Arm::Birth: return Go(HSt::BirthHold);
         case Arm::Hostrefresh:
         case Arm::Clientrefresh: SendBatch(s); return Go(HSt::RefreshWait);   // the first look: the piece and the id it shows
         case Arm::Hostile: return Go(HSt::Finished);   // the announce is the forge's trigger: the client's watcher says the verdict
@@ -342,7 +365,14 @@ void HostTick(coop::net::Session& s) {
             return Go(HSt::WaitPick);
         }
     case HSt::JoinWait:
-        if (!PeerSaid(kReady)) return;  // the joiner's world is ready: its table and its copies' names come after
+        if (!PeerSaid(kReady)) return;  // the joiner's world is ready: its copies' names come now, its table's rows as the encodes land
+        return Go(HSt::JoinAnnounce);
+    case HSt::JoinAnnounce:
+        // The host encoded nothing before this peer: the announce of each picture is the word's id, so the words wait for it.
+        if (!AllAnnounced()) {
+            Late("a picture the host painted was never announced after the joiner came", kBoundMs);
+            return;
+        }
         SendBatch(s);
         return Go(HSt::Finished);
     case HSt::WaitPick:
@@ -477,9 +507,84 @@ void HostTick(coop::net::Session& s) {
         }
         if (CPH::AnsweredFor(1, N::PropActReason::Reach) == g_reachBase)
             return Fail("the forged out-of-reach ask was refused, but not for its reach: the host's frame holds '%ls'", name.c_str());
-        if (name != KindOf(Arm::Frame).host) return Fail("the host's frame holds '%ls' after the refusal", name.c_str());
-        Fact("the forged ask was refused and answered; the frame keeps '%ls'", name.c_str());
-        SendWords(s, g_pieces.size());
+        if (name != fixture::Name(0)) return Fail("the host's frame holds '%ls' after the refusal", name.c_str());
+        Fact("the forged ask was refused for its reach and answered; the frame keeps '%ls'", name.c_str());
+        SendWords(s, 1);
+        return Go(HSt::Finished);
+    }
+    case HSt::RecordClientWait: {
+        // The client's copy took the host's name through the family's write (its word): the host sends that copy a record with a
+        // blank name, the one thing the client's keep must hold against. The host's own name is put back at once; no paint runs.
+        if (!PeerSaid(kShown)) {
+            Late("the client's copy never took the host's name", kBoundMs);
+            return;
+        }
+        void* const piece = g_pieces[0].ref.Get();
+        const std::wstring key = piece ? ue_wrap::prop::GetKeyString(piece) : std::wstring();
+        const int32_t off = piece ? R::FindPropertyOffset(R::ClassOf(piece), L"filename") : -1;
+        if (key.empty() || key == L"None" || off < 0) return Invalid("the host's frame has no record key or no filename to blank");
+        R::FName* const field = reinterpret_cast<R::FName*>(static_cast<uint8_t*>(piece) + off);
+        const R::FName held = *field;
+        *field = ue_wrap::fname_utils::StringToFName(L"None");
+        const bool sent = coop::prop_save_data::PublishToSlot(&s, 1, piece, key);
+        *field = held;
+        if (!sent) return Invalid("the host's record with a blank name could not be sent");
+        DM::Send(s, DM::Tag::kPicture, kRecordSent);
+        Fact("sent the client's copy a record of '%ls' with a blank name", key.c_str());
+        return Go(HSt::Finished);
+    }
+    case HSt::BirthHold: {
+        // The host's player picks the named flag up with the game's own `Hold Object`, as its hand key does.
+        void* const me = coop::players::Registry::Get().Local();
+        void* const flag = g_pieces[0].ref.Get();
+        bool collected = false;
+        if (!me || !flag || !E::CallMainPlayerHoldObject(me, flag, collected)) return Invalid("the game's Hold Object did not run on the flag");
+        Fact("the host's player holds the named flag (Hold Object, collected=%d)", collected ? 1 : 0);
+        return Go(HSt::BirthDrop);
+    }
+    case HSt::BirthDrop: {
+        // And lets it go with the game's own drop (simulateDrop): the hold's record births a new flag with its name, no picker.
+        void* const me = coop::players::Registry::Get().Local();
+        void* const fn = me ? R::FindDispatchFunctionCached(R::ClassOf(me), L"simulateDrop") : nullptr;
+        ue_wrap::ParamFrame f(fn);
+        if (!fn || !f.valid() || !f.Set<bool>(L"dontCollect", true) || !ue_wrap::Call(me, f)) return Invalid("the game's drop (simulateDrop) did not run");
+        Fact("the host's player dropped the flag (simulateDrop, not into the inventory)");
+        return Go(HSt::BirthFind);
+    }
+    case HSt::BirthFind: {
+        // The new flag: the one live flag of this world that holds picture 0's name and is not the piece Hold Object took.
+        struct Find { void* found = nullptr; std::wstring name; } find;
+        find.name = fixture::Name(0);
+        void* const base = ue_wrap::object_index::ClassByName(L"prop_flag_C");
+        ue_wrap::object_index::ForEachInstanceOfKind(base, [](void* ctx, void* obj, int32_t) {
+            Find& f = *static_cast<Find*>(ctx);
+            std::wstring name;
+            if (!f.found && ReadName(obj, name) && name == f.name && EidOf(obj) != 0) f.found = obj;
+        }, &find);
+        if (!find.found) {
+            Late("the drop never gave a named flag with an element id", kBoundMs);
+            return;
+        }
+        g_pieces[0].ref.Set(find.found);
+        g_pieces[0].eid = EidOf(find.found);
+        Fact("the dropped flag is the new piece eid %u, born holding '%ls'", g_pieces[0].eid, find.name.c_str());
+        SendWords(s, 1);   // its word first: the client binds its copy, says so, and only then is the picture's id said
+        return Go(HSt::BirthBound);
+    }
+    case HSt::BirthBound: {
+        // The client's copy of the new piece is bound, so the host's tells of it (its birth drain, its paint's POST) are on the stream
+        // before this word: the id and the end word come now.
+        if (!PeerSaid(kBound)) {
+            Late("the client's copy of the new piece was never bound", kBoundMs);
+            return;
+        }
+        CPD::Id id{};
+        if (!CPD::AnnouncedId(static_cast<uint8_t>(g_pieces[0].list), fixture::Name(0), id)) {
+            Late("picture 0 is not announced", kBoundMs);
+            return;
+        }
+        DM::Send(s, DM::Tag::kPicture, kIdWord | IdBitsOf(id));
+        DM::Send(s, DM::Tag::kPicture, kAllSent);
         return Go(HSt::Finished);
     }
     case HSt::WaitRecord: {

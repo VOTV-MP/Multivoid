@@ -11,6 +11,7 @@
 #include "picture_drill_detail.h"
 
 #include "coop/object_content/kinds/custom_picture_dev.h"
+#include "coop/props/prop_act_state.h"
 
 #include "ue_wrap/actors/picture_pieces.h"
 #include "ue_wrap/core/fname_utils.h"
@@ -18,6 +19,7 @@
 #include "ue_wrap/core/script_gate.h"
 
 #include <string>
+#include <vector>
 
 namespace coop::dev::picture_drill::detail {
 
@@ -56,8 +58,37 @@ uint32_t Popcount(uint32_t v) {
     return n;
 }
 
+// ---- the family's writes on this client's copies (prop_act_state's write seam) ----
+
+constexpr uint8_t kNameKind = 18;   // the state kind of the picture name family
+
+struct Written {
+    void* copy;
+    std::wstring name;
+};
+std::vector<Written> g_written;   // the last name written on each copy; the drill's copies are a handful
+bool g_beforeRow = false;         // a copy was written a name before its row was in the table
+bool g_writeArmed = false;
+
+void OnWrite(void* prop, uint8_t kind, const uint8_t* bytes, uint8_t len, bool) {
+    if (kind != kNameKind) return;
+    std::wstring name;
+    for (uint8_t i = 0; i < len; ++i) name.push_back(static_cast<wchar_t>(bytes[i]));
+    uint8_t list = 0;
+    CPD::Row row;
+    if (!name.empty() && ListOfCopy(prop, list) && !CPD::RowOf(list, name, row)) g_beforeRow = true;
+    for (Written& w : g_written) {
+        if (w.copy != prop) continue;
+        w.name = name;
+        return;
+    }
+    if (g_written.size() < 64) g_written.push_back({prop, name});
+}
+
 void Settle() {
     if (Ended() || !g_count || Popcount(g_shown) != g_count) return;
+    if (CurrentArm() == Arm::Join && !g_beforeRow)
+        return Invalid("coverage: no copy was written its name before its row was in the table, so the name-before-row path was not run");
     if (IsRefreshArm() && !g_second) {
         g_first = true;   // the first look of a refresh arm is no verdict: the client's tick goes on to the refresh
         return;
@@ -78,6 +109,17 @@ void JudgeCopy(uint32_t i, void* copy, bool atPaint) {
     CPD::Row row;
     // A copy the gate has indexed holds the host's name there. One it has not (its paint never passed the gate: the red of the join arm)
     // holds it in its `filename`, which no swap has touched.
+    // The host's name reached this copy through the family's write, its picture landed, and this paint is under another name: the
+    // copy does not name the picture. Only a write that ran with the host's name arms it, so a copy the name has not reached yet is
+    // the bound's INVALID, never a FAIL.
+    std::wstring wrote;
+    if (atPaint && WroteName(copy, wrote) && NameHash(wrote) == HashOfWord(word)) {
+        std::wstring under;
+        if (!CPD::Gated(copy, under)) ReadName(copy, under);
+        if (NameHash(under) != HashOfWord(word) && ListOfCopy(copy, list) && CPD::RowOf(list, wrote, row) && CPD::Held(row.id))
+            return Fail("piece %u (eid %u, '%ls'): the picture landed and the copy does not name it: its paint is under '%ls'", i,
+                        EidOfWord(word), wrote.c_str(), under.c_str());
+    }
     const bool gated = CPD::Gated(copy, name);
     if ((!gated && !ReadName(copy, name)) || NameHash(name) != HashOfWord(word) || !ListOfCopy(copy, list) || !CPD::RowOf(list, name, row)) {
         // not under the host's name, or its row not here yet
@@ -150,6 +192,23 @@ void OnPaintPost(const SG::Call& c) {
 
 }  // namespace
 
+void ArmWriteWatch() {
+    if (g_writeArmed) return;
+    g_writeArmed = true;
+    coop::prop_act_state::dev::SetOnWrite(&OnWrite);
+}
+
+bool WroteName(void* copy, std::wstring& name) {
+    for (const Written& w : g_written) {
+        if (w.copy != copy) continue;
+        name = w.name;
+        return true;
+    }
+    return false;
+}
+
+bool SawNameBeforeRow() { return g_beforeRow; }
+
 bool ListOfCopy(void* copy, uint8_t& list) {
     PP::Piece kind = PP::Piece::Poster;
     ue_wrap::main_gamemode_pictures::List l = ue_wrap::main_gamemode_pictures::List::Posters;
@@ -185,6 +244,19 @@ void JudgeBegin() {
     for (uint32_t i = 0; i < g_count; ++i) {
         if (void* const copy = PieceOf(EidOfWord(DataWordAt(i)))) JudgeCopy(i, copy, false);
         else if (NewWhy(i, kNoCopy)) Fact("piece %u (eid %u) waits: no copy of it is bound here yet", i, EidOfWord(DataWordAt(i)));
+    }
+    // The birth arm: the host sent its word after this client said its copy was bound, and the host's tells of the new piece (its
+    // birth drain and its paint's POST) went before that, on the one ordered stream. A copy that is here and does not name the host's
+    // picture at its word was never told it.
+    if (CurrentArm() == Arm::Birth && !Ended()) {
+        for (uint32_t i = 0; i < g_count; ++i) {
+            void* const copy = PieceOf(EidOfWord(DataWordAt(i)));
+            std::wstring name;
+            if (!copy || (!CPD::Gated(copy, name) && !ReadName(copy, name))) continue;
+            if (NameHash(name) != HashOfWord(DataWordAt(i)))
+                return Fail("piece %u (eid %u): the host's word came after its tells and the copy born with a name does not name the host's "
+                            "picture (it names '%ls')", i, EidOfWord(DataWordAt(i)), name.c_str());
+        }
     }
     Settle();
 }
