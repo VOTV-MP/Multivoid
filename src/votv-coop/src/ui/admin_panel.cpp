@@ -148,10 +148,14 @@ void IdTooltip(const char* id) {
     ImGui::SetTooltip("%s", tip);
 }
 
-// The reason a menu item is off, on hover, while the person has no proved id yet. Called right after the item.
+// The reason a menu item is off, on hover, while the person has no proved id yet. Called right after the item. It is a
+// wait, not a failure (the id arrives with the handshake), so it is drawn in the warning colour, not the colour of the
+// red items it sits under.
 void NoIdTip(bool hasId) {
-    if (!hasId && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-        ImGui::SetTooltip("%s", l10n::T("Their identity is not proved yet."));
+    if (hasId || !ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) return;
+    ImGui::BeginTooltip();
+    ImGui::TextColored(ui::palette::kWarnText, "%s", l10n::T("Their identity is not proved yet."));
+    ImGui::EndTooltip();
 }
 
 // The width a button needs, from the label it shows: the text width, the button's own padding and the table cell's
@@ -394,7 +398,16 @@ void RenderActModal() {
     const bool pending = g_actId[0] != '\0';
     const bool kick = g_act == Act::Kick;
     const l10n::Label title(kick ? l10n::Tc("f1", "Kick") : l10n::Tc("f1", "Send to the crematorium"), "admin_act");
-    if (pending && !ImGui::IsPopupOpen(title))
+    if (!pending) {
+        // The pane was left with the modal open: Render cleared the request, and the popup is closed here so it does
+        // not come back asking about a player nobody chose.
+        if (ImGui::IsPopupOpen(title) && ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::CloseCurrentPopup();
+            ImGui::EndPopup();
+        }
+        return;
+    }
+    if (!ImGui::IsPopupOpen(title))
         ImGui::OpenPopup(title);
     const ImGuiIO& io = ImGui::GetIO();
     ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f),
@@ -425,6 +438,13 @@ void RenderActModal() {
 }  // namespace
 
 void Render() {
+    // A kick or cremate asked about belongs to the visit that opened it: a pane drawn after a frame without it (F1
+    // closed, another pane chosen, the role lost) starts with none, since the player may be gone by then.
+    static int s_lastFrame = -1;   // render thread only
+    const int frame = ImGui::GetFrameCount();
+    if (s_lastFrame != frame - 1) g_actId[0] = '\0';
+    s_lastFrame = frame;
+
     RefreshSnapshots();
 
     coop::roster::Snapshot rs;
