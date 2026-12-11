@@ -321,9 +321,14 @@ void Render() {
         if (!ImGui::CollapsingHeader(l10n::Label(cat.name.c_str(), cat.id.c_str()), ImGuiTreeNodeFlags_DefaultOpen))
             continue;
         if (cat.rows.empty()) continue;  // a category the game shows with nothing in it: header only
-        if (!ImGui::BeginTable(cat.id.c_str(), 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_PadOuterX)) continue;
+        if (!ImGui::BeginTable(cat.id.c_str(), 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_PadOuterX)) continue;
         ImGui::TableSetupColumn(l10n::Label(l10n::T("Rule"), "rule"), ImGuiTableColumnFlags_WidthStretch);
         ImGui::TableSetupColumn(l10n::Label(l10n::T("Value"), "value"), ImGuiTableColumnFlags_WidthFixed, S(150.f));
+        // The state word has a column of its own, as wide as the widest of its three words, so none is clipped.
+        const float stateW = std::max({ImGui::CalcTextSize(l10n::T("Lock unknown")).x, ImGui::CalcTextSize(l10n::T("Locked")).x,
+                                       ImGui::CalcTextSize(l10n::T("Disabled")).x}) +
+                             ImGui::GetStyle().CellPadding.x * 2.0f;
+        ImGui::TableSetupColumn("##state", ImGuiTableColumnFlags_WidthFixed, stateW);
         for (const ViewRow& row : cat.rows) {
             ImGui::TableNextRow();
             // The game lays one overlay image over the row, and only one: img_locked's red when the
@@ -346,16 +351,10 @@ void Render() {
             else                        ImGui::TextUnformatted(row.value.c_str());
             // The row's state in words beside its value: the wash and the grey text are only the second carrier.
             namespace SL = ui::status_label;
-            if (row.unverified) {
-                ImGui::SameLine();
-                SL::StatusLabel(SL::Status::Quiet, l10n::T("Lock unknown"));
-            } else if (row.locked) {
-                ImGui::SameLine();
-                SL::StatusLabel(SL::Status::Locked, l10n::T("Locked"));
-            } else if (row.greyed) {
-                ImGui::SameLine();
-                SL::StatusLabel(SL::Status::Quiet, l10n::T("Disabled"));
-            }
+            ImGui::TableSetColumnIndex(2);
+            if (row.unverified) SL::StatusLabel(SL::Status::Quiet, l10n::T("Lock unknown"));
+            else if (row.locked) SL::StatusLabel(SL::Status::Locked, l10n::T("Locked"));
+            else if (row.greyed) SL::StatusLabel(SL::Status::Quiet, l10n::T("Disabled"));
         }
         ImGui::EndTable();
     }
