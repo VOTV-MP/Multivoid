@@ -15,6 +15,7 @@
 #include "coop/input/input_owner.h"
 #include "ui/host_window_details.h"
 #include "ui/host_window_rows.h"
+#include "ui/native_pointer.h"
 #include "ui/native_screen.h"
 #include "ui/native_screen_page.h"
 #include "ui/server_browser_native.h"   // CloseNow, the sibling hand-over
@@ -141,6 +142,7 @@ bool  g_prevLmb   = false;
 bool  g_lmbPrimed = false;
 bool  g_prevEsc   = false;
 bool  g_escPrimed = false;
+uint32_t g_clicksHandled = 0;   // release edges the chrome has read, for a drill that waits on its own click
 
 std::vector<sb::SaveInfo> g_saves;
 uint64_t g_savesRev = 0;
@@ -495,23 +497,28 @@ NS::PageOwner::ShowResult Show();
 void Hide(const char* why);
 
 void PollChrome() {
-    if (!coop::input::input_owner::IsForeground()) return;
+    // A hand's click needs the window in front. A drill's held pointer (ui/native_pointer) is judged against the held
+    // pointer instead: a rig runs its peers in background windows, and the drill must not take the foreground from
+    // whoever is using the machine.
+    if (!ui::native_pointer::Held() && !coop::input::input_owner::IsForeground()) return;
 
     const bool esc = (::GetAsyncKeyState(VK_ESCAPE) & 0x8000) != 0;
     if (!g_escPrimed) { g_escPrimed = !esc; g_prevEsc = esc; }
     else if (g_prevEsc && !esc) { g_prevEsc = esc; Hide("ESC"); return; }
     else g_prevEsc = esc;
 
-    const bool lmb = (::GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+    const bool lmb = ui::native_pointer::LeftDown();   // the OS button, or a drill's posted one
     if (!g_lmbPrimed) { g_lmbPrimed = !lmb; g_prevLmb = lmb; return; }
     const bool released = g_prevLmb && !lmb;
     g_prevLmb = lmb;
     if (!released) return;
+    ++g_clicksHandled;
 
-    // Two mechanisms for two kinds of widget: a real UButton answers IsHovered, a hand-built UImage
-    // does not, and unifying both on geometry turned a passing close into a failing one.
-    if (g_backBtn  && E::WidgetIsHovered(g_backBtn))  { Hide("BACK"); return; }
-    if (g_hostBtn  && E::WidgetIsHovered(g_hostBtn))  { DoNext(); return; }
+    // Two mechanisms for two kinds of widget: a real UButton answers IsHovered (or, under a drill's held pointer,
+    // the geometry it is judged by), a hand-built UImage does not, and unifying both on geometry turned a passing
+    // close into a failing one.
+    if (g_backBtn  && NS::ButtonHovered(g_backBtn))  { Hide("BACK"); return; }
+    if (g_hostBtn  && NS::ButtonHovered(g_hostBtn))  { DoNext(); return; }
 
     long hx = 0, hy = 0;
     if (!NS::CursorInWidgetSpace(hx, hy)) return;
@@ -622,9 +629,29 @@ void* BackButton() { return g_backBtn; }
 void* NextButton() { return g_hostBtn; }
 bool  VersionWarningUp() { return !g_conflictLine.empty(); }
 
-int   SelectedSave()   { return SlotIndex(); }
-int   SaveRowCount()   { return g_visibleSaves; }   // shown, not the row vector's high-water mark
+std::wstring SelectedSlot() { return SlotIndex() < 0 ? std::wstring() : g_selectedSlot; }
+std::wstring TargetSlot() {
+    const int sel = SlotIndex();
+    return sel < 0 ? std::wstring() : HD::Target(g_saves[static_cast<size_t>(sel)])->slot;
+}
+uint32_t     ClicksHandled() { return g_clicksHandled; }
+int          BackupRowCount() { return HD::BackupRowCount(); }
+bool         BackupRow(int index, void*& box, std::wstring& slot, bool& isMain) {
+    return HD::BackupRow(index, box, slot, isMain);
+}
+int          SaveRowCount() { return g_visibleSaves; }   // shown, not the row vector's high-water mark
+void* SaveRowWidget(int index) {
+    if (index < 0 || index >= g_visibleSaves || index >= static_cast<int>(g_saveRows.size()))
+        return nullptr;
+    return g_saveRows[static_cast<size_t>(index)].box;
+}
+std::wstring SaveRowSlot(int index) {
+    if (index < 0 || index >= g_visibleSaves || index >= static_cast<int>(g_saves.size())) return {};
+    return g_saves[static_cast<size_t>(index)].slot;
+}
 void* SaveListWidget() { return g_list; }
+void* PreviewImage()   { return HD::PreviewImage(); }
+bool  PreviewSettled() { return HD::PreviewSettled(); }
 
 void OnMenuTick(void* menu, void* switcher) {
     if (!Armed() || !menu || !switcher) return;

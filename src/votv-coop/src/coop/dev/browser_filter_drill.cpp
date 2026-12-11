@@ -4,7 +4,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
-#include "coop/dev/game_window.h"
+#include "coop/dev/posted_click.h"
 #include "coop/game_build/game_build.h"
 #include "coop/net/lobby_client.h"
 #include "coop/net/protocol.h"
@@ -35,9 +35,8 @@ namespace {
 namespace RV   = coop::rig_verdict;
 namespace F    = ui::server_browser_filter;
 namespace Rows = ui::server_browser_rows;
-namespace NS   = ui::native_screen;
+namespace PC   = coop::dev::posted_click;
 namespace sm   = coop::session_manager;
-namespace U    = ue_wrap::umg;
 using Row = coop::net::lobby::LobbyRow;
 
 constexpr const char* kTag = "browser-filter";
@@ -102,14 +101,10 @@ Step     g_step = Step::WaitReady;
 uint64_t g_stepMs = 0;   // when the current step began
 int      g_leg = 0;
 bool     g_before = false;   // the pressed box's state before the press
-// The pointer is posted as window messages in the game window's client pixels, never moved on the OS: the box's centre
-// in widget space is not client pixels at every UI scale, so the post is corrected by what the screen's own conversion
-// reads back until it lands on the box.
-POINT    g_post{};           // the client pixel last posted
-bool     g_posted = false;   // a move to g_post was posted and not yet read back
+// The pointer is posted as window messages in the game window's client pixels, never moved on the OS
+// (coop/dev/posted_click, which also corrects the post until it lands on the box).
+PC::Aim  g_aim;
 bool     g_awayPosted = false;
-
-constexpr uintptr_t kMouse = ui::native_pointer::kInjected;   // wParam of every posted mouse message
 
 void Go(Step s) {
     g_step = s;
@@ -121,13 +116,6 @@ void Finish(RV::Outcome o, const char* what) {
     ui::native_pointer::Release();
     RV::Say(kTag, o, "%s", what);
     Go(Step::Done);
-}
-
-// Posts a move to client pixel `p` and remembers it, so the read-back is known to be of that post.
-bool PostMove(POINT p) {
-    g_post = p;
-    g_posted = true;
-    return coop::dev::game_window::PostMouse(WM_MOUSEMOVE, p.x, p.y, kMouse);
 }
 
 // The version pair's equality rule (game target, game build, build number), stated on the row's fields apart from the
@@ -284,34 +272,20 @@ void Tick(void* menu, bool shown) {
             return;
         }
         UE_LOGI("browser-filter: start ok -- the boxes come up unchecked and the list matches the master's rows");
-        g_posted = false;
+        PC::Forget(g_aim);
         Go(Step::Settle);
         return;
     }
 
-    case Step::Settle: {
+    case Step::Settle:
         // The click handler finds the box by the pointer in widget space, and a held pointer needs no foreground window:
         // the posted pointer is read back through that same conversion until it is on the box.
-        void* box = F::Box(legs[g_leg].box);
-        ue_wrap::FVector2D tl{}, sz{};
-        if (!box || !U::WidgetScreenRect(box, tl, sz) || sz.X < 1.f || sz.Y < 1.f) return;   // not laid out yet
-        const long cx = static_cast<long>(tl.X + sz.X * 0.5f), cy = static_cast<long>(tl.Y + sz.Y * 0.5f);
-        if (!ui::native_pointer::Held()) ui::native_pointer::Hold();
-        if (!g_posted) {
-            // The first guess takes widget space for client pixels, exact at UI scale 1.
-            if (!PostMove({cx, cy})) Finish(RV::Outcome::Invalid, "the game window was not found to post to");
-            return;
+        switch (PC::AimAtWidget(g_aim, F::Box(legs[g_leg].box))) {
+        case PC::Aimed::Wait:     return;
+        case PC::Aimed::NoWindow: Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return;
+        case PC::Aimed::On:       Go(Step::Hint); return;
         }
-        long px = 0, py = 0, hx = 0, hy = 0;
-        if (!ui::native_pointer::Client(px, py) || px != g_post.x || py != g_post.y) return;   // not delivered yet
-        if (!NS::CursorInWidgetSpace(hx, hy)) return;
-        if (NS::WidgetContains(box, hx, hy)) {
-            Go(Step::Hint);
-            return;
-        }
-        PostMove({g_post.x + (cx - hx), g_post.y + (cy - hy)});
         return;
-    }
 
     case Step::Hint: {
         // The status pane explains the box the pointer is on, in the same words as the fallback's tooltip. The hover pass
@@ -331,7 +305,7 @@ void Tick(void* menu, bool shown) {
 
     case Step::Down:
         g_before = F::Hides(legs[g_leg].box);
-        if (!coop::dev::game_window::PostMouse(WM_LBUTTONDOWN, g_post.x, g_post.y, kMouse | MK_LBUTTON)) {
+        if (!PC::PostDown(g_aim)) {
             Finish(RV::Outcome::Invalid, "the game window was not found to post to");
             return;
         }
@@ -346,7 +320,7 @@ void Tick(void* menu, bool shown) {
         return;
 
     case Step::Up:
-        if (!coop::dev::game_window::PostMouse(WM_LBUTTONUP, g_post.x, g_post.y, kMouse)) {
+        if (!PC::PostUp(g_aim)) {
             Finish(RV::Outcome::Invalid, "the game window was not found to post to");
             return;
         }
@@ -376,7 +350,7 @@ void Tick(void* menu, bool shown) {
             Go(Step::Away);
             return;
         }
-        g_posted = false;
+        PC::Forget(g_aim);
         Go(Step::Settle);
         return;
     }
@@ -385,7 +359,7 @@ void Tick(void* menu, bool shown) {
         // The pointer leaves the box: the pane drops the explanation it showed.
         if (!g_awayPosted) {
             g_awayPosted = true;
-            if (!PostMove({2, 2})) Finish(RV::Outcome::Invalid, "the game window was not found to post to");
+            if (!PC::Move(g_aim, 2, 2)) Finish(RV::Outcome::Invalid, "the game window was not found to post to");
             return;
         }
         if (ui::server_browser_panels::Hint()[0] != '\0') return;

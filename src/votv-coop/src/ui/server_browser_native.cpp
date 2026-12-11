@@ -25,6 +25,7 @@
 #include "ui/native_pointer.h"            // the left button the release edge reads
 #include "coop/dev/native_text_probe.h"   // the HALT rung: can a native field take text?
 #include "coop/dev/browser_filter_drill.h"  // dev drill: the two checkboxes
+#include "coop/dev/host_window_drill.h"     // dev drill: the hosting window
 #include "coop/dev/browser_state_drill.h"  // dev drill: the failed-read hold and the button block
 #include "ui/server_browser_selftest.h"  // the dev phase machine; ships dark
 #include "ui/server_browser_surface.h"   // the dev autoopen opens the way the button does
@@ -399,6 +400,7 @@ void OnMenuTick(void* menu, void* switcher) {
         ui::server_browser_tabs::Forget();
         ui::server_browser_filter::Forget();
         coop::dev::browser_filter_drill::OnMenuGone();   // a drill holding the pointer will get no more ticks
+        coop::dev::host_window_drill::OnMenuGone();
         panels::Forget();
         g_page.ForgetMenu(); g_buildAttempts = 0; g_toldTheUser = false;
         rows::Attach(nullptr);   // the panel died with the menu; drop it and the row ids
@@ -468,6 +470,8 @@ void OnMenuTick(void* menu, void* switcher) {
     bsd::Tick(menu, switcher, g_page.Shown());
     // The dev drill of the two checkboxes; off unless its row is set.
     coop::dev::browser_filter_drill::Tick(menu, g_page.Shown());
+    // The dev drill of the hosting window; off unless its row is set.
+    coop::dev::host_window_drill::Tick(menu, g_page.Shown());
 
     // Reconcile in both directions: a sibling screen (or ESC reaching a stale widgetEnter, which
     // the game clears only on its own ESC path) can move ActiveWidgetIndex off ours, and then we

@@ -16,6 +16,9 @@
 
 #pragma once
 
+#include <cstdint>
+#include <string>
+
 namespace ui::host_window_native {
 
 // Ask for the window. Safe from any thread; the intent is consumed on a main-menu tick and
@@ -51,16 +54,34 @@ void* BackButton();
 void* NextButton();
 
 // Called from the multiplayer menu's tick post-observer, main menu only; builds once per menu
-// instance, fail-closed on donors. Which world is chosen (-1 is New game), how many there
-// are, and the list widget itself: read-only, for the self-check to aim at and assert on.
-// The save rows are images inside a scroll box, where Slate's hover reads false even when
+// instance, fail-closed on donors. Which world is chosen (its slot; empty for New game) and which
+// save Next would host (the chosen backup when one is chosen), how many saves and backup rows
+// there are, a row's own widget, the save's screenshot image, and how many clicks the chrome has
+// read: read-only, for the host-window drill (coop/dev/host_window_drill) to aim at and assert
+// on. The save rows are boxes inside a scroll box, where Slate's hover reads false even when
 // the rect contains the cursor, so the hit test is by geometry; these exist so that is
 // measured rather than assumed.
-int   SelectedSave();
+std::wstring SelectedSlot();   // empty for New game
+std::wstring TargetSlot();     // empty for New game
+// Release edges the window has read, a pointer's click or a drill's posted one: a drill that
+// pressed a control waits for this to move before it judges what the press did.
+uint32_t ClicksHandled();
+// Backup row `index` of the chosen save's list: its box, its slot, and whether it is the main
+// save's own row. False for a row not shown.
+int  BackupRowCount();
+bool BackupRow(int index, void*& box, std::wstring& slot, bool& isMain);
 // True while the first Next on a save of another game version stands at its warning.
 bool  VersionWarningUp();
 int   SaveRowCount();
+// The box of save row `index` (a shown one), whose rect is the row as drawn; null otherwise.
+void* SaveRowWidget(int index);
+// Save row `index`'s slot (empty for a row not shown), and the scroll box that holds the rows.
+std::wstring SaveRowSlot(int index);
 void* SaveListWidget();
+// The screenshot image of the chosen save, and whether the window has answered its request for it:
+// the read happens off the game thread, so a check waits for this before it judges the image.
+void* PreviewImage();
+bool  PreviewSettled();
 
 void OnMenuTick(void* menu, void* switcher);
 

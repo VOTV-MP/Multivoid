@@ -109,25 +109,39 @@ DWORD WINAPI WatcherThread(LPVOID) {
 
 }  // namespace
 
-bool Capture(const wchar_t* label) {
+namespace {
+
+// The capture both entry points share: the file `fileName` in coop-screenshots/, beside the game exe
+// (the install-dir anchor).
+bool CaptureTo(const wchar_t* label, const std::wstring& fileName) {
     EnsureGdiPlus();
-    // Screenshots land beside the game exe (the install-dir anchor).
     const std::wstring dir = ue_wrap::paths::ExeDir() + L"\\coop-screenshots";
     ::CreateDirectoryW(dir.c_str(), nullptr);
 
     HWND h = FindGameWindow();
     if (!h) { UE_LOGW("screenshot: Capture('%ls') -- no game window found", label ? label : L""); return false; }
 
+    const std::wstring path = dir + L"\\" + fileName;
+    const bool ok = CapturePng(h, path);
+    UE_LOGI("screenshot: '%ls' -> %ls (%s)", label ? label : L"", path.c_str(), ok ? "ok" : "FAILED");
+    return ok;
+}
+
+}  // namespace
+
+bool Capture(const wchar_t* label) {
     SYSTEMTIME t{};
     ::GetLocalTime(&t);
     wchar_t name[96] = {};
     swprintf(name, 96, L"coop-%04d%02d%02d-%02d%02d%02d-%ls.png",
              t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond,
              (label && *label) ? label : L"shot");
-    const std::wstring path = dir + L"\\" + name;
-    const bool ok = CapturePng(h, path);
-    UE_LOGI("screenshot: '%ls' -> %ls (%s)", label ? label : L"", path.c_str(), ok ? "ok" : "FAILED");
-    return ok;
+    return CaptureTo(label, name);
+}
+
+bool CaptureNamed(const wchar_t* fileName) {
+    if (!fileName || !*fileName) return false;
+    return CaptureTo(fileName, fileName);
 }
 
 void StartHotkeyWatcher() {

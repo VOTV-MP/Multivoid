@@ -21,4 +21,9 @@ void StartHotkeyWatcher();
 // Returns true on success. This is the API the harness uses for autonomous shots.
 bool Capture(const wchar_t* label);
 
+// The same capture into coop-screenshots/<fileName>, a fixed name that a later capture of the same
+// name replaces: for a proof that names its picture (a drill's one picture per screen). `fileName`
+// is a bare file name, with its extension.
+bool CaptureNamed(const wchar_t* fileName);
+
 }  // namespace harness::screenshot

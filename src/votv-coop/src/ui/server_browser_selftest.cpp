@@ -1,6 +1,6 @@
 // ui/server_browser_selftest.cpp -- the native browser's driven self-check: a phase ladder that
 // scrolls the list, probes the scrim, presses ESC, clicks the action bar, a row, Back, HOST, the
-// world list, the hosting window's exits, the input windows and the session-settings step, each
+// hosting window's exits, the input windows and the session-settings step, each
 // verdict a log line the test rig asserts on. Runs only under the dev browser auto-open.
 
 #include "ui/server_browser_selftest.h"
@@ -122,19 +122,11 @@ constexpr int kHostMove       = 234;
 constexpr int kHostDown       = 244;
 constexpr int kHostUp         = 248;
 constexpr int kHostVerify     = 260;
-// Then the world list inside that window, a different screen's rows in a different ScrollBox:
-// its own phases, since a row hit test through IsHovered does not answer inside a ScrollBox.
-constexpr int kWorldMove      = 268;
-constexpr int kWorldRead      = 276;
-constexpr int kWorldDown      = 278;
-constexpr int kWorldUp        = 282;
-constexpr int kWorldVerify    = 292;
 // Then the hosting window's exits. No native VOTV window has an X, so neither does ours: Back and
 // ESC are the only ways out, and they fail independently (Back goes through the WidgetIsHovered
 // predicate and inherits the capture-starved pointer that makes every native widget read
-// not-hovered; ESC is a GetAsyncKeyState poll and survives that), so each gets a phase.
-constexpr int kHostWindowHold = 293;   // one frame of the hosting window, for the eye; kWorldVerify + 1,
-                                       // since the counter advances by one after a break
+// not-hovered; ESC is a GetAsyncKeyState poll and survives that), so each gets a phase. What the
+// window does with a click on a save is the host-window drill's (coop/dev/host_window_drill).
 constexpr int kHostBackMove   = 298;
 constexpr int kHostBackDown   = 306;
 constexpr int kHostBackUp     = 310;
@@ -247,15 +239,11 @@ void PlaceCursorOnAbsolute(float absX, float absY) {
 }
 
 int      g_rowHovered        = -1;   // ...and the same for the row the click phase aims at
-int      g_worldBefore       = -2;   // -2 = unsampled; -1 is New game, a real value
 
 // One row's height (server_browser_native's kRowH), a constant rather than measured: the aim only
 // has to land inside a row, and the verdict prints the index it got, so a drift shows as a
 // different index. Slate units, so an aim multiplies it by the list's scale (WidgetScreenRect).
 constexpr float kRowPx = 64.f;
-
-// The hosting window's rows are 56; one constant for both landed inside row 0 only by margin.
-constexpr float kHostRowPx = 56.f;
 
 // UWidget::GetDesiredSize, the non-visual proof that a hand-built widget lays out at all;
 // resolved lazily, since this runs only inside a dev self-check.
@@ -1014,61 +1002,6 @@ void Tick(void* scrim, void* list, void* exitBtn) {
             if (!hostUp) { g_selfCheckStep = -1; return; }   // no window: nothing to click in
             break;
         }
-        case kWorldMove: {
-            void* saveList = ui::host_window_native::SaveListWidget();
-            const int rows = ui::host_window_native::SaveRowCount();
-            ue_wrap::FVector2D tl{}, sz{};
-            float scale = 0.f;
-            if (rows <= 0 || !saveList || !U::WidgetScreenRect(saveList, tl, sz, &scale) ||
-                scale <= 0.f || sz.Y < kHostRowPx * scale) {
-                UE_LOGE("host_window_native: WORLD LIST SKIP -- %d save row(s), list rect "
-                        "%.0fx%.0f. This rig has no saves to pick, so whether the world list "
-                        "can be clicked is UNMEASURED -- not passing.", rows, sz.X, sz.Y);
-                g_selfCheckStep = -1;
-                return;
-            }
-            // Half a row down: the first save row, the one a player reaches for.
-            UE_LOGW("host_window_native: world list has %d row(s) at desktop (%.0f,%.0f) "
-                    "%.0fx%.0f -- aiming at the first", rows, tl.X, tl.Y, sz.X, sz.Y);
-            // kHostRowPx, not the browser's kRowPx: this window's rows are 56 px, and half of 64
-            // landed inside row 0 by margin, not by construction.
-            PlaceCursorOnAbsolute(tl.X + sz.X * 0.5f,
-                                tl.Y + kHostRowPx * scale * 0.5f);
-            break;
-        }
-        case kWorldRead:
-            g_worldBefore = ui::host_window_native::SelectedSave();
-            break;
-        case kWorldDown:
-            ::mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
-            break;
-        case kWorldUp:
-            ::mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
-            break;
-        case kWorldVerify: {
-            const int now = ui::host_window_native::SelectedSave();
-            // A change, not merely a non-negative value: `now >= 0` alone would pass a run where
-            // something was already selected and the click did nothing.
-            if (now >= 0 && now != g_worldBefore)
-                UE_LOGW("host_window_native: WORLD LIST PASS -- a real click on the first "
-                        "save row selected world %d (was %d). The world list is clickable, "
-                        "so HOST can start something other than a new game.", now,
-                        g_worldBefore);
-            else
-                UE_LOGE("host_window_native: WORLD LIST FAIL -- a real press-release on the "
-                        "first save row left SelectedSave() at %d (was %d). The rows draw "
-                        "and cannot be picked, so this window can only ever start a NEW "
-                        "game.", now, g_worldBefore);
-            // Hold, so the capture poll gets a frame of this window: its footer and its two lists
-            // are what a picture can judge, and the last defect in it was found by eye (misaligned
-            // footer buttons).
-            g_holdUntilMs = nowMs + kShotHoldMs;
-            break;
-        }
-        case kHostWindowHold:
-            if (nowMs < g_holdUntilMs) return;
-            g_selfCheckStep = kHostBackMove - 1;   // on to the hosting window's exits
-            return;
         case kHostBackMove: {
             void* b = ui::host_window_native::BackButton();
             ue_wrap::FVector2D tl{}, sz{};

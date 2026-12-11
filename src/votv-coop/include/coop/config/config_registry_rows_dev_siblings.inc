@@ -133,3 +133,5 @@
 #include "coop/config/config_registry_rows_dev_save_kit.inc"
 // The save backups selftest and its red arm: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_save_backups.inc"
+// The hosting window's drill: its own file, one concept.
+#include "coop/config/config_registry_rows_dev_host_window.inc"

@@ -244,6 +244,20 @@ void Forget() {
     g_previewShown  = g_previewWanted;
 }
 
+int BackupRowCount() { return g_visibleBackups; }
+bool BackupRow(int index, void*& box, std::wstring& slot, bool& isMain) {
+    if (index < 0 || index >= g_visibleBackups || index >= static_cast<int>(g_items.size()) ||
+        index >= static_cast<int>(g_backupRows.size()))
+        return false;
+    box    = g_backupRows[static_cast<size_t>(index)].box;
+    slot   = g_items[static_cast<size_t>(index)].slot;
+    isMain = g_items[static_cast<size_t>(index)].isMain;
+    return box != nullptr;
+}
+
+void* PreviewImage() { return g_previewImg; }
+bool  PreviewSettled() { return g_previewShown == g_previewWanted; }
+
 void Pump() {
     // Two atomic loads on a tick with nothing owed.
     if (g_previewShown == g_previewWanted ||

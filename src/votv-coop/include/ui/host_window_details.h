@@ -32,6 +32,16 @@ const ue_wrap::save_browser::SaveInfo* Target(const ue_wrap::save_browser::SaveI
 // nothing owed costs two atomic loads; a result for a save no longer chosen is dropped.
 void Pump();
 
+// The screenshot image, and whether the request for the chosen save's screenshot has been answered
+// (shown or found absent): for the window's self-check.
+void* PreviewImage();
+bool  PreviewSettled();
+
+// The backup rows shown, and one of them: its box, its slot, and whether it is the main save's own
+// row. False for a row not shown.
+int  BackupRowCount();
+bool BackupRow(int index, void*& box, std::wstring& slot, bool& isMain);
+
 // A different save was chosen: its backups start unchosen. Call before Sync.
 void SelectionChanged();
 

@@ -58,6 +58,8 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/spawn_match_probe.cpp
     src/coop/dev/native_text_probe.cpp
     src/coop/dev/browser_filter_drill.cpp
+    src/coop/dev/host_window_drill.cpp
+    src/coop/dev/posted_click.cpp
     src/coop/dev/browser_state_drill.cpp
     src/coop/dev/f1_tour_drill.cpp
     src/coop/dev/f1_search_drill.cpp
