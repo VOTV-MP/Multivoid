@@ -34,7 +34,7 @@ void RenderEvents();
 // Entities: the creatures the host can spawn (host only).
 void RenderEntities();
 
-// World: weather and the clock (host only).
+// Time and weather: the snow switch and the clock (host only).
 void RenderWorld();
 
 // Myself: moving and helping one's own body -- teleport to the host, unstuck, restore vitals (host only), and the local

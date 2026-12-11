@@ -1,4 +1,4 @@
-// ui/cheat_world_pane.cpp -- F1 > Host tools > World: the weather and the clock.
+// ui/cheat_world_pane.cpp -- F1 > Host tools > Time and weather: the weather and the clock.
 //
 // The host's own controls over the shared world, each a call into the module that owns it: the snow switch
 // (coop/dev/force_weather) and the world clock (coop/dev/set_clock). The host writes the world and every client

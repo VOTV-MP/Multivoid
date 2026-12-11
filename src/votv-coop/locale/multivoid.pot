@@ -2657,6 +2657,10 @@ msgstr ""
 msgid "Tidy up multivoid.ini"
 msgstr ""
 
+#: src/ui/dev_menu.cpp
+msgid "Time and weather"
+msgstr ""
+
 #: include/coop/config/config_registry_rows.inc
 msgid "Time speeds up while sleeping"
 msgstr ""

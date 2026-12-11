@@ -315,7 +315,7 @@ const std::vector<Cat>& Tree() {
             { L10N_MARK("Economy"),   { { &ui::cheat_panes::RenderEconomy, false } }, false },
             { L10N_MARK("Events"),    { { &ui::cheat_panes::RenderEvents, false } }, false },
             { L10N_MARK("Entities"),  { { &ui::cheat_panes::RenderEntities, false } }, false },
-            { L10N_MARK("World"),     { { &ui::cheat_panes::RenderWorld, false } }, false },
+            { L10N_MARK("Time and weather"), { { &ui::cheat_panes::RenderWorld, false } }, false },
             { L10N_MARK("Myself"),    { { &ui::cheat_panes::RenderMyself, false } }, false },
         }, false, Gate::Authority },
         // A client's tools: its own body and the local tools the host grants always; the same Items, Economy and

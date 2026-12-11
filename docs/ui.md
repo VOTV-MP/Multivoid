@@ -146,8 +146,8 @@ action lines) and the host's `chat.skin_changes` (a server setting) are on (Ghez
 The host, and a solo player, also see **Host tools**, with no developer switch: Items (every prop the
 game lists, from its own prop renderer's name table, searchable, with a count, spawned in front of the host
 or at any player in the session), Economy (the balance, preset steps and a custom amount, added or removed),
-Events (the game's events by kind; a red event, one that advances the story or moves players, needs a
-Ctrl+click), Entities (the game's creatures), World (snow and the clock) and Myself (restore vitals, the free
+Events (the game's events by kind; a Dangerous event, one that advances the story or moves players, needs a
+Ctrl+click), Entities (the game's creatures), Time and weather (snow and the clock) and Myself (restore vitals, the free
 camera and position readout the host grants itself). What the host's tools do to other players is in
 Administration > Players: restore vitals, bring to the host and go to a player, for one row or for everyone.
 A client sees

@@ -186,7 +186,7 @@ enum class H : int {
 };
 
 constexpr Pane kHostPanes[] = {{"Host tools", "Items"},  {"Host tools", "Economy"},  {"Host tools", "Events"},
-                               {"Host tools", "Entities"}, {"Host tools", "World"},  {"Host tools", "Myself"}};
+                               {"Host tools", "Entities"}, {"Host tools", "Time and weather"}, {"Host tools", "Myself"}};
 
 bool ClientFailed() { return DC::SeenHas("cheatdrill FAIL client"); }
 

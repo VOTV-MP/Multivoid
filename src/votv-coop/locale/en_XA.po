@@ -2067,6 +2067,9 @@ msgstr "[[Tidied: %1$d duplicate line(s) merged, %2$d setting(s) placed under th
 msgid "Tidy up multivoid.ini"
 msgstr "[[Tidy up multivoid.ini]]"
 
+msgid "Time and weather"
+msgstr "[[Time and weather]]"
+
 msgid "Time speeds up while sleeping"
 msgstr "[[Time speeds up while sleeping]]"
 
