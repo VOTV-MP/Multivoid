@@ -197,10 +197,10 @@ SendRateControl::LawKind SendRateControl::Steer_(Measured& m) {
     // The queue is what the in-flight bytes cost beyond the link's own base round trip. In-flight
     // time CONTAINS the round trip, so at a relay's 190-420 ms the raw number reads as queue where
     // there is none; the thresholds compare the part above the base. Before a base exists the
-    // queue is the transport's own ping: a min-filtered floor of the path, so no queue of ours stands in it. A link busy
-    // from its first second -- a joiner asks for the host's world as it connects -- admits no probe, and with no base
-    // at all the whole round trip read as queue: at 200 ms the law held a 20 MB world at 47 KB/s, never climbing. The
-    // measured base takes over once a probe is admitted.
+    // queue is read from the lowest transport ping the link has shown (BaseMs_). A link busy from
+    // its first second -- a joiner asks for the host's world as it connects -- admits no probe, and
+    // with no base at all the whole round trip read as queue: at 200 ms the law held a 20 MB world
+    // at 47 KB/s, never climbing. The measured base takes over once a probe is admitted.
     const int baseMs = BaseMs_(m);
     m.queueMs = baseMs >= 0 ? (m.inflightMs > baseMs ? m.inflightMs - baseMs : 0) : m.inflightMs;
 
@@ -248,15 +248,25 @@ SendRateControl::LawKind SendRateControl::Steer_(Measured& m) {
 }
 
 int SendRateControl::BaseMs_(const Measured& m) {
+    // The floor, not the ping itself. GNS's m_nPing is the average of the two best of the last three
+    // samples (steamnetworkingsockets_stats.cpp:164), each timed from the moment a datagram leaves GNS
+    // to its ack (steamnetworkingsockets_snp.cpp:1194), so it rises with any queue behind that point:
+    // as the base it would read a standing queue as zero. A minimum cannot rise with a queue, and the
+    // link's first sample is the handshake's round trip, taken before any transfer. The measured base
+    // takes over at the first admitted probe.
     const int measured = m.base.Min();
-    if (measured >= 0) return measured;
-    return m.last.gnsPingMs > 0 ? m.last.gnsPingMs : -1;
+    return measured >= 0 ? measured : m.pingFloorMs;
+}
+
+void SendRateControl::NotePingFloor_(Measured& m, int pingMs) {
+    if (pingMs <= 0) return;
+    if (m.pingFloorMs < 0 || pingMs < m.pingFloorMs) m.pingFloorMs = pingMs;
 }
 
 void SendRateControl::FormatBase_(const Measured& m, char* buf, size_t cap) {
     const int base = m.base.Min();
     if (base >= 0)                  snprintf(buf, cap, "%d ms", base);
-    else if (m.last.gnsPingMs > 0)  snprintf(buf, cap, "%d ms (ping)", m.last.gnsPingMs);
+    else if (m.pingFloorMs >= 0)    snprintf(buf, cap, "%d ms (ping floor)", m.pingFloorMs);
     else                            snprintf(buf, cap, "-");
 }
 
@@ -412,6 +422,7 @@ void SendRateControl::Sample(int slot, const LinkSample& in, uint64_t nowMs) {
                static_cast<int64_t>(in.pendingUnreliable) +
                static_cast<int64_t>(in.backlogBytes);
     m.last = in;
+    NotePingFloor_(m, in.gnsPingMs);
     // Published before any return below, so the game thread's view is never older than this pass.
     // The delivered count is clamped monotone: the header bias makes a sample read low, and the read
     // order (the status before `queued`, which a send between them raises) can make one read high,

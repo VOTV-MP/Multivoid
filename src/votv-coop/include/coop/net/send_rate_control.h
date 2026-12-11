@@ -265,6 +265,9 @@ private:
         int         rttBucketMin[kRttMinBuckets]{};
         uint64_t    rttBucketSec[kRttMinBuckets]{};
         BaseHistory base;
+        // The lowest transport ping this link has shown, -1 until a sample carried one: the base while
+        // `base` has no admitted probe (BaseMs_). Reset with the block.
+        int         pingFloorMs = -1;
 
         // ---- The law's state: two smoothed byte rates and what they decided ----
         // Acknowledged delivery, smoothed. The term `inflight` is divided by, so RELIABLE-ONLY:
@@ -331,9 +334,11 @@ private:
     // The smallest round trip in the rttMin window, or -1 with nothing measured yet.
     static int RttMinFor_(const Measured& m, uint64_t nowMs);
     static const char* LawName_(LawKind kind);
-    // "<n> ms", or "-" while there is no base: the text both log lines print after `base=`.
-    // The base the law compares against: the measured one, else the transport's ping, else -1.
+    // The base the law compares against: the measured one, else the lowest ping the link has shown, else -1.
     static int BaseMs_(const Measured& m);
+    // Keeps `pingFloorMs` the lowest positive ping seen; a ping that is not positive says nothing.
+    static void NotePingFloor_(Measured& m, int pingMs);
+    // "<n> ms", "<n> ms (ping floor)" or "-" while there is no base: the text both log lines print after `base=`.
     static void FormatBase_(const Measured& m, char* buf, size_t cap);
     // Retire outstanding probes older than kProbeLostMs, counting them lost.
     static void ExpireOutstanding_(Measured& m, uint64_t nowMs);
