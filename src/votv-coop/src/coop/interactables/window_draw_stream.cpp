@@ -98,7 +98,7 @@ std::deque<HostIntent>        g_intents;   // HOST
 std::deque<N::WindowDrawPayload> g_inbound;   // CLIENT
 
 uint64_t g_sent = 0, g_applied = 0, g_echoSkipped = 0, g_reordered = 0, g_wrongKey = 0, g_intentsRefused = 0, g_sendFailed = 0;
-uint64_t g_pictures = 0, g_devDropped = 0;
+uint64_t g_pictures = 0, g_devDropped = 0, g_heldDraws = 0;
 uint32_t g_lastSeq = 0;
 // CLIENT: the picture is awaited -- a joiner from its start, a peer that saw a gap or overflowed its queue -- and every draw of the stream
 // parks until it has landed. g_expect is the seq the stream must carry next.
@@ -475,7 +475,8 @@ void OnDraw(const coop::net::WindowDrawPayload& payload) {
         return;
     }
     // Held while the picture is awaited (the red: not held, and the stream's order unchecked). In stream, each draw is the one after the last.
-    if (!g_awaiting) {
+    if (g_awaiting) ++g_heldDraws;
+    else {
         if (Newer(g_expect, payload.seq)) {
             ++g_staleDraws;   // a draw the stream already carried
             return;
@@ -564,6 +565,7 @@ Stats StatsNow() {
     st.gaps = g_gaps;
     st.wantsSent = g_wantsSent;
     st.wantsSuppressed = g_wantsSuppressed;
+    st.heldDraws = g_heldDraws;
     return st;
 }
 
@@ -585,7 +587,7 @@ void OnDisconnect() {
     g_sent = g_applied = g_echoSkipped = g_reordered = g_wrongKey = g_intentsRefused = g_sendFailed = 0;
     g_lastSeq = 0;
     g_awaiting = true;
-    g_pictures = g_devDropped = 0;
+    g_pictures = g_devDropped = g_heldDraws = 0;
     g_expect = 0;
     g_awaitSinceMs = g_lastWantMs = 0;
     g_wantNow = false;

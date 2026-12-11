@@ -10,6 +10,9 @@
 // SIGNATURE, the mean of each colour channel over every 32x32 block, and the verdict is the growth of each block's difference past the
 // difference it had at the start (the client's first quiet point, against the host's window at that stream position). A missed draw
 // moves its blocks far past the JPEG's own noise; the margin is kMargin of 255 and the verdict says the growth it saw.
+// The join arm is judged on the difference itself: its start is taken after the picture and the held draws landed, so it holds them all.
+// Its host acts when its picture of the window is handed to the joiner's connection (the lane's StreamOut event), so the draws are
+// the stream's alone, and its client says INVALID unless draws reached it while the picture was awaited.
 
 #include "coop/dev/window_drill.h"
 
@@ -18,6 +21,8 @@
 #include "coop/dev/drill_marker.h"
 #include "coop/interactables/window_draw_stream.h"
 #include "coop/net/session.h"
+#include "coop/object_content/content_dev.h"
+#include "coop/object_content/kinds/window_grime.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/roster.h"
 #include "coop/session/join_progress.h"
@@ -56,6 +61,7 @@ namespace WC = ue_wrap::window_canvas;
 namespace WS = coop::window_draw_stream;
 namespace WB = ue_wrap::whiteboard_draw;
 namespace OI = ue_wrap::object_index;
+namespace OCD = coop::object_content::dev;
 
 constexpr const char* kTag = "window-drill";
 constexpr const wchar_t* kSpongePath = L"/Game/objects/prop_sponge.prop_sponge_C";
@@ -102,6 +108,8 @@ uint64_t g_phaseAt = 0;
 int g_acts = 0;                        // steps of the arm's action taken
 uint32_t g_markedSeq = 0;
 bool g_actedSeen = false;              // HOST: the client said its step is done
+bool g_pictureOut = false;             // HOST, join arm: the joiner's picture of the window was captured and handed to its connection
+bool g_observing = false;              // HOST, join arm: this drill holds the object-content observer
 void* g_sponge = nullptr;               // CLIENT: the sponge in the hand, once the equip made it
 bool g_pickedUp = false;               // CLIENT: the pickup call was made
 
@@ -200,6 +208,16 @@ bool WorldUp(coop::net::Session& s) {
     }
     return coop::net_pump::HasAnnouncedWorldReady() && coop::join_progress::CurrentPhase() == coop::join_progress::Phase::Idle;
 }
+
+// The object-content lane's own event for a picture handed to a slot's connection: the capture is taken, so the window's draws from
+// here on are not in the picture and the stream is what carries them.
+void OnContentEvent(const OCD::Event& e) {
+    if (e.what == OCD::Seen::StreamOut && e.kind == coop::object_content::window_grime::kKind && e.slot >= 1) g_pictureOut = true;
+}
+
+// HOST, join arm: the joiner's picture is out. The arm acts here and not at the world-up edge: the host's own world finishes its births
+// after the picture has landed, and a draw made then is made against a picture that already holds it.
+bool JoinPictureOut() { return g_pictureOut && WS::Window() && WS::WindowKey() != 0; }
 
 // The window's pixels folded to 32 bits: the exact read of the render target, FNV-1a over its bytes.
 bool HashWindow(uint32_t& out) {
@@ -309,7 +327,9 @@ void* HeldSponge() {
     return nullptr;
 }
 
-// The window's cleanAtPoint(sponge, point): the call a thrown sponge's cleanball makes, which is what a held sponge's use ends in.
+// The window's cleanAtPoint(sponge, point). No game code calls it: a held sponge's use runs cleanOnHit, whose cleanball flies from the
+// camera and calls cleanPhys with a face-indexed physics hit, which needs the player placed and aimed at the glass. It is kept because
+// the arm tests the draw (the sponge's own brush through K2_DrawMaterial from the window's frame, which the hook reads), not the aim.
 bool CleanAt(const ue_wrap::FVector& at) {
     void* const win = WS::Window();
     void* const fn = win ? R::FindFunction(R::ClassOf(win), L"cleanAtPoint") : nullptr;
@@ -339,14 +359,17 @@ const Sig* HostSigAt(uint32_t seq) {
 
 // A signature of the client's is whole: the verdict is the growth of each block's difference past its start.
 void JudgeSignature(uint32_t pos, const std::vector<uint32_t>& end) {
-    const Sig* const start = HostSigAt(g_basePos);
-    if (!g_baseGot || !start) {
+    // The join arm is judged on the difference itself: its client's start is taken after the picture and the parked draws have landed, so
+    // a start difference would hold every draw and measure nothing. Every other arm is judged on the growth past its start.
+    const bool absolute = CurrentArm() == Arm::Join;
+    const Sig* const start = absolute ? nullptr : HostSigAt(g_basePos);
+    if (!absolute && (!g_baseGot || !start)) {
         Invalid("the host held no window at stream position %u, where the client's picture stood (a draw the drill did not make came in)",
                 g_basePos);
         return;
     }
     const size_t blocks = g_hostFinal.blk.size();
-    if (pos != g_markedSeq || end.size() != blocks || g_baseBlk.size() != blocks || start->blk.size() != blocks) {
+    if (pos != g_markedSeq || end.size() != blocks || (!absolute && (g_baseBlk.size() != blocks || start->blk.size() != blocks))) {
         Invalid("the signatures do not line up (client position %u, mark %u, %zu/%zu blocks)", pos, g_markedSeq, end.size(), blocks);
         return;
     }
@@ -356,7 +379,7 @@ void JudgeSignature(uint32_t pos, const std::vector<uint32_t>& end) {
     std::vector<Over> over;
     int worstGrowth = -255, worstAt = 0, startMax = 0, endMax = 0;
     for (size_t b = 0; b < blocks; ++b) {
-        const int from = BlockDiff(start->blk[b], g_baseBlk[b]);
+        const int from = absolute ? 0 : BlockDiff(start->blk[b], g_baseBlk[b]);
         const int to = BlockDiff(g_hostFinal.blk[b], end[b]);
         startMax = (std::max)(startMax, from);
         endMax = (std::max)(endMax, to);
@@ -367,6 +390,13 @@ void JudgeSignature(uint32_t pos, const std::vector<uint32_t>& end) {
         if (to - from > kMargin) over.push_back({to - from, static_cast<int>(b), from, to});
     }
     const int cols = g_hostFinal.cols;
+    if (over.empty() && absolute) {
+        End(RV::Outcome::Pass,
+            "the joiner's window equals the host's at stream position %u: no block of the %dx%d grid (%d px blocks) differs by more than %d "
+            "of 255 (largest difference %d at block %d,%d)",
+            g_markedSeq, cols, g_hostFinal.rows, kBlock, kMargin, endMax, worstAt % cols, worstAt / cols);
+        return;
+    }
     if (over.empty()) {
         End(RV::Outcome::Pass,
             "the client's window follows the host's at stream position %u: no block of the %dx%d grid (%d px blocks) grew past its start by "
@@ -380,6 +410,13 @@ void JudgeSignature(uint32_t pos, const std::vector<uint32_t>& end) {
     for (size_t i = 0; i < over.size() && i < 3 && used < static_cast<int>(sizeof(worst)) - 60; ++i)
         used += std::snprintf(worst + used, sizeof(worst) - static_cast<size_t>(used), " (%d,%d) +%d [%d->%d]", over[i].at % cols,
                               over[i].at / cols, over[i].growth, over[i].from, over[i].to);
+    if (absolute) {
+        End(RV::Outcome::Fail,
+            "the joiner's window differs from the host's at stream position %u: %zu of %zu blocks differ by more than %d of 255; "
+            "worst blocks (col,row) +difference [0->difference]:%s",
+            g_markedSeq, over.size(), blocks, kMargin, worst);
+        return;
+    }
     End(RV::Outcome::Fail,
         "the client's window differs from the host's at stream position %u: %zu of %zu blocks grew past their start by more than %d of 255; "
         "worst blocks (col,row) +growth [start->end]:%s",
@@ -424,7 +461,8 @@ bool HostActs() {
     const uint32_t before = WS::StatsNow().hostSeq;
     int want = 0;
     switch (CurrentArm()) {
-    case Arm::Splotch: case Arm::Join: want = 3; break;
+    case Arm::Splotch: want = 3; break;
+    case Arm::Join: want = 4; break;   // a small splotch moves a block's mean little: four make a miss show
     case Arm::Gap: want = 2; break;
     default: return true;   // the client acts
     }
@@ -478,13 +516,13 @@ void TickHost(coop::net::Session& s) {
     if (g_ended) return;
     switch (g_st) {
     case St::WaitWorld:
-        if (WorldUp(s)) {
+        // The join arm draws once the joiner's picture is captured and out, while it is still on its way to the client.
+        if (CurrentArm() == Arm::Join ? JoinPictureOut() : WorldUp(s)) {
             Fact("armed: arm %s", ArmName());
             if (!RecordHostSig()) {   // the window at the stream's start, which the client's first picture is judged against
                 Invalid("the host's window did not read");
                 return;
             }
-            // The join arm draws from the world-ready edge on, while the client's picture is still on its way.
             Enter(CurrentArm() == Arm::Join ? St::Act : St::WaitUp);
         }
         break;
@@ -704,8 +742,15 @@ void TickClient(coop::net::Session& s) {
                     static_cast<unsigned long long>(st.wantsSent));
             return;
         }
-        Fact("stream position %u, end signature %dx%d blocks, reordered %llu, echoes skipped %llu", st.lastSeq, sig.cols, sig.rows,
-             static_cast<unsigned long long>(st.reordered), static_cast<unsigned long long>(st.echoSkipped));
+        // The window the arm forces: draws the host made after its picture's capture reached this client before the picture landed.
+        if (CurrentArm() == Arm::Join && st.heldDraws == 0) {
+            Invalid("no draw of the stream arrived while the picture was awaited: the picture landed before the host's draws (hold the "
+                    "client's copy with content_hold_copy_ms)");
+            return;
+        }
+        Fact("stream position %u, end signature %dx%d blocks, reordered %llu, echoes skipped %llu, draws held for the picture %llu",
+             st.lastSeq, sig.cols, sig.rows, static_cast<unsigned long long>(st.reordered),
+             static_cast<unsigned long long>(st.echoSkipped), static_cast<unsigned long long>(st.heldDraws));
         if (st.reordered > 0) Queue(kReorderedWord);
         else QueueSignature(kReport, st.lastSeq, sig);
         Enter(St::WaitReport);
@@ -728,6 +773,10 @@ void Tick(coop::net::Session* session) {
         g_session = session;
         g_isHost = coop::roster::LocalIsHost();
         DM::Enable();
+        if (g_isHost && CurrentArm() == Arm::Join) {   // before the joiner is world-ready: its picture's hand-off is the arm's cue
+            OCD::SetObserver(&OnContentEvent);
+            g_observing = true;
+        }
         g_markBase = DM::Count(DM::Tag::kWindow);
         g_read = 0;
         g_phaseAt = Now();
@@ -737,6 +786,9 @@ void Tick(coop::net::Session* session) {
 }
 
 void OnDisconnect() {
+    if (g_observing) OCD::SetObserver(nullptr);
+    g_observing = false;
+    g_pictureOut = false;
     g_started = false;
     g_ended = false;
     g_st = St::WaitWorld;

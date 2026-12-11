@@ -74,6 +74,7 @@ struct Stats {
     uint64_t gaps = 0;            // CLIENT: gaps seen in the stream (a draw whose seq skipped, or a hole behind a picture)
     uint64_t wantsSent = 0;       // CLIENT: asks for the picture sent
     uint64_t wantsSuppressed = 0; // CLIENT: asks the red arm left unsent
+    uint64_t heldDraws = 0;       // CLIENT: draws of the stream that arrived while a picture was awaited
 };
 Stats StatsNow();
 

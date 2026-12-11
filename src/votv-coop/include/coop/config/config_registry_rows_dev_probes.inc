@@ -288,8 +288,10 @@ CFG_ENUM(window_drill, "window_drill", "dev", "off", "off|splotch|dab_held|clien
     "the host sends none, FAIL at the host). dab_held -- the client holds a sponge and dabs the window three times through "
     "cleanAtPoint: its own dab stays, the host draws and numbers it, the echo is skipped. client_cancel -- the client's own dirtify is "
     "refused and its target is unchanged. gap -- with window_drop_one on the host, one draw is left out of the client's copy; the client "
-    "asks for the picture and converges (red window_gap_want_off: FAIL at the client). join -- the host draws three splotches one tick "
-    "apart from the client's world-ready edge, while its picture is on the way (red window_join_hold_off: FAIL).")
+    "asks for the picture and converges (red window_gap_want_off: FAIL at the client). join -- the host draws four splotches one tick "
+    "apart once its picture of the window is handed to the joiner, while the picture is on the way, and the joiner's window must equal "
+    "the host's (no block over the margin; INVALID unless draws reached the client before its picture landed: set "
+    "content_hold_copy_ms on the client; red window_join_hold_off: FAIL).")
 CFG_FLAG(window_stream_off, "window_stream_off", "dev", false, "VOTVCOOP_WINDOW_STREAM_OFF",
     "Developer red arm of the bay window's drill: never set; the host. The host's numbered draws of its window are not sent (a "
     "window_draw_stream that sends no WindowDraw), so a client's window differs from the host's after the host's next splotch.")
