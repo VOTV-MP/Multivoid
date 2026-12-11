@@ -20,7 +20,7 @@ inline constexpr ImVec4 kAccentText = ImVec4(0.55f, 0.82f, 1.00f, 1.00f);      /
 inline constexpr ImVec4 kErrorText = ImVec4(1.00f, 0.45f, 0.42f, 1.00f);       // a failure, a refusal, a destructive action's label
 inline constexpr ImVec4 kErrorTextSoft = ImVec4(1.00f, 0.55f, 0.45f, 1.00f);   // a refused keybind, a locked rule's word
 inline constexpr ImVec4 kCautionText = ImVec4(1.00f, 0.85f, 0.45f, 1.00f);     // an event that is risky but not dangerous
-inline constexpr ImVec4 kWarnText = ImVec4(1.00f, 0.80f, 0.30f, 1.00f);        // armed: waiting on the player
+inline constexpr ImVec4 kWarnText = ImVec4(1.00f, 0.80f, 0.30f, 1.00f);        // waiting: an armed control, an id not proved yet
 inline constexpr ImVec4 kWarnTextDim = ImVec4(1.00f, 0.82f, 0.35f, 0.85f);     // a peer running another build
 inline constexpr ImVec4 kAlertText = ImVec4(1.00f, 0.60f, 0.20f, 1.00f);       // the rules in force differ from the saved ones
 inline constexpr ImVec4 kOkText = ImVec4(0.50f, 0.90f, 0.50f, 1.00f);          // done: an event that fired
@@ -48,13 +48,13 @@ inline constexpr ImVec4 kNavBarHover = ImVec4(0.26f, 0.30f, 0.38f, 1.00f);
 inline constexpr ImVec4 kNavBarActive = ImVec4(0.30f, 0.35f, 0.45f, 1.00f);
 
 // ---- the control a search result lands on (its alpha is the flash's fade) ---------------------------
+inline constexpr ImVec4 kAnchorFlash = ImVec4(1.00f, 0.85f, 0.30f, 1.00f);
+
 // ---- a developer tool (shown only with the dev keys on): violet, a hue no player-facing state uses --------
 inline constexpr ImVec4 kDevText = ImVec4(0.80f, 0.64f, 1.00f, 1.00f);
 inline constexpr ImVec4 kDevBar = ImVec4(0.24f, 0.17f, 0.32f, 1.00f);
 inline constexpr ImVec4 kDevBarHover = ImVec4(0.32f, 0.23f, 0.42f, 1.00f);
 inline constexpr ImVec4 kDevBarActive = ImVec4(0.38f, 0.27f, 0.50f, 1.00f);
-
-inline constexpr ImVec4 kAnchorFlash = ImVec4(1.00f, 0.85f, 0.30f, 1.00f);
 
 // ---- the network-stats overlay (draw-list colours, packed) ------------------------------------------
 inline constexpr ImU32 kStatsRx = IM_COL32(110, 205, 255, 255);        // receive: the roster's sky blue
