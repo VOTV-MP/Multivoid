@@ -75,6 +75,9 @@ struct Stats {
     uint64_t wantsSent = 0;       // CLIENT: asks for the picture sent
     uint64_t wantsSuppressed = 0; // CLIENT: asks the red arm left unsent
     uint64_t heldDraws = 0;       // CLIENT: draws of the stream that arrived while a picture was awaited
+    uint64_t pictureRegressions = 0;  // CLIENT: pictures that landed at a position below a draw already drawn (a defect, never normal)
+    uint32_t regressedFrom = 0;   // CLIENT: the highest draw seq drawn when the first such picture landed
+    uint32_t regressedTo = 0;     // CLIENT: that first picture's stream position
 };
 Stats StatsNow();
 

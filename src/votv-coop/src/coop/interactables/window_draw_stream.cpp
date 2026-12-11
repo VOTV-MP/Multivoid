@@ -100,6 +100,9 @@ std::deque<N::WindowDrawPayload> g_inbound;   // CLIENT
 uint64_t g_sent = 0, g_applied = 0, g_echoSkipped = 0, g_reordered = 0, g_wrongKey = 0, g_intentsRefused = 0, g_sendFailed = 0;
 uint64_t g_pictures = 0, g_devDropped = 0, g_heldDraws = 0;
 uint32_t g_lastSeq = 0;
+// CLIENT: pictures that landed below a draw already drawn, and the first one's two positions.
+uint64_t g_pictureRegressions = 0;
+uint32_t g_regressedFrom = 0, g_regressedTo = 0;
 // CLIENT: the picture is awaited -- a joiner from its start, a peer that saw a gap or overflowed its queue -- and every draw of the stream
 // parks until it has landed. g_expect is the seq the stream must carry next.
 bool g_awaiting = true;
@@ -407,6 +410,13 @@ uint64_t WindowKey() { return KeyOfWindow(); }
 bool AwaitingPicture() { return g_awaiting && detail::IsClient(); }
 
 void OnPictureApplied(uint32_t seq) {
+    // A picture is taken after every draw the host had sent, so one at a position below a draw already drawn here overwrites that draw:
+    // never a normal path (a draw drawn ahead of its picture, as the join hold-off red does).
+    if (Newer(g_lastSeq, seq) && ++g_pictureRegressions == 1) {
+        g_regressedFrom = g_lastSeq;
+        g_regressedTo = seq;
+        UE_LOGW("window_draw_stream: the picture at stream position %u overwrote draws %u..%u already drawn", seq, seq + 1, g_lastSeq);
+    }
     g_lastSeq = seq;
     detail::g_predicted.clear();   // the picture replaced what the canvas held: a dab drawn before it is drawn again from its echo
     ++g_pictures;
@@ -566,6 +576,9 @@ Stats StatsNow() {
     st.wantsSent = g_wantsSent;
     st.wantsSuppressed = g_wantsSuppressed;
     st.heldDraws = g_heldDraws;
+    st.pictureRegressions = g_pictureRegressions;
+    st.regressedFrom = g_regressedFrom;
+    st.regressedTo = g_regressedTo;
     return st;
 }
 
@@ -586,6 +599,8 @@ void OnDisconnect() {
     detail::g_cancelled = detail::g_dirtifyRefused = detail::g_hostLost = detail::g_unreadOpac = 0;
     g_sent = g_applied = g_echoSkipped = g_reordered = g_wrongKey = g_intentsRefused = g_sendFailed = 0;
     g_lastSeq = 0;
+    g_pictureRegressions = 0;
+    g_regressedFrom = g_regressedTo = 0;
     g_awaiting = true;
     g_pictures = g_devDropped = g_heldDraws = 0;
     g_expect = 0;

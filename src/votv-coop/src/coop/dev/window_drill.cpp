@@ -3,8 +3,8 @@
 // answers the host's marker once its own stream has caught up.
 //
 // The words ride the drill marker (ReliableKind::DevDrillMarker, tag kWindow), which the ordered stream puts BEHIND every WindowDraw the host
-// sent before it: when the client reads the host's marker, the draws are in its queue. The client's picture of its target is read only
-// when its stream position equals the marker's, its queue is empty, no picture is awaited and no session is open on the window.
+// sent before it: when the client reads the host's marker, the draws are in its queue. The client reads its window once its queue is empty,
+// no picture is awaited and no session is open; a position below the marker's is the host's FAIL, a picture below a drawn draw the client's.
 //
 // The two windows can never match to the bit: a client's starts as the host's window through the game's JPEG. So a window is read as a
 // SIGNATURE, the mean of each colour channel over every 32x32 block, and the verdict is the growth of each block's difference past the
@@ -293,6 +293,12 @@ const Sig* HostSigAt(uint32_t seq) {
 void JudgeSignature(uint32_t pos, const std::vector<uint32_t>& end) {
     // The join arm is judged on the difference itself: its client's start is taken after the picture and the parked draws have landed, so
     // a start difference would hold every draw and measure nothing. Every other arm is judged on the growth past its start.
+    // A client whose queue is empty and whose position is below the mark is missing draws: no signature compare says it better.
+    if (static_cast<int32_t>(pos - g_markedSeq) < 0) {
+        End(RV::Outcome::Fail, "the client settled with an empty queue at stream position %u, below the host's mark %u: draws %u..%u never reached its window",
+            pos, g_markedSeq, pos + 1, g_markedSeq);
+        return;
+    }
     const bool absolute = CurrentArm() == Arm::Join;
     const Sig* const start = absolute ? nullptr : HostSigAt(g_basePos);
     if (!absolute && (!g_baseGot || !start)) {
@@ -600,6 +606,12 @@ void TickClient(coop::net::Session& s) {
         End(RV::Outcome::Fail, "the client saw a gap in the stream and sent no want (window_gap_want_off): it stays behind");
         return;
     }
+    // A picture taken at a position below a draw already drawn overwrote that draw: the window is wrong from here, whatever the arm.
+    if (st.pictureRegressions > 0) {
+        End(RV::Outcome::Fail, "the picture at stream position %u overwrote draws %u..%u already drawn", st.regressedTo, st.regressedTo + 1,
+            st.regressedFrom);
+        return;
+    }
     uint32_t token = 0;
     while (g_st != St::Done && NextToken(token)) {
         if (token == kEnded) {
@@ -642,7 +654,9 @@ void TickClient(coop::net::Session& s) {
         break;
     case St::Settle: {
         void* const win = WS::Window();
-        if (!win || !g_baseQueued || WS::AwaitingPicture() || !WS::Settled() || WC::SessionOpen(win) || st.lastSeq != g_markedSeq) break;
+        // The marker rides behind every draw the host sent, so a client whose queue is empty and whose position is not the mark's has
+        // lost draws: it reports where it stands and the host judges the difference.
+        if (!win || !g_baseQueued || WS::AwaitingPicture() || !WS::Settled() || WC::SessionOpen(win)) break;
         Sig sig;
         if (!ReadSig(sig)) {
             Invalid("the client's window did not read");
