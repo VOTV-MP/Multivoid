@@ -317,13 +317,14 @@ bool StepSyncing(coop::net::Session& s, uint32_t eid, Entry& e, void* actor, uin
     const bool moved = !e.everSent || rules::MovedPastEps(loc, rot, e.sentLoc, e.sentRot);
     if (moved) e.lastMoveMs = now;
     // The author's rest is the engine's: the End goes when the body has stood still for kRestMs AND is asleep. A body that
-    // keeps creeping (a prop leaning on a pawn settles for seconds) keeps streaming, and nothing forces an End on a timer.
+    // keeps creeping (a prop leaning on a pawn settles for seconds) keeps streaming; one the engine keeps awake while it
+    // stands still ends at kAwakeRestMs (prop_drive_host::RestsForEnd), as the host's coast does.
     // The still-time is not redundant: the awake flag is a dispatch, read only once the pose has stopped moving, so a moving
     // body costs it nothing; a body whose sleep cannot be read rests by the still-time alone. The engine announces the sleep
     // (UPrimitiveComponent::OnComponentSleep, a multicast no seam of ours sees), so it is polled here, for this one prop and
     // only while this row is open (the board's PHYSICS-HIT-SEAM package owns the announced form).
     if (now - e.lastMoveMs >= rules::kRestMs && now - e.lastInteractMs >= kInteractionHoldMs &&
-        coop::prop_drive_host::BodyAsleepForEnd(actor)) {
+        coop::prop_drive_host::RestsForEnd(actor, now - e.lastMoveMs)) {
         const coop::net::PropDriveEndPayload end = coop::prop_drive_host::EndFromBody(actor, eid, e.gen, loc, rot);
         if (!s.SendReliable(coop::net::ReliableKind::PropDriveEnd, &end, sizeof(end))) {
             Tally(Count::SendFailed, "rest End not sent: the reliable lane refused it", eid);

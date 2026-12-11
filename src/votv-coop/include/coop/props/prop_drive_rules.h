@@ -23,6 +23,11 @@ constexpr float kSendEpsCm  = 0.5f;
 constexpr float kSendEpsDeg = 0.5f;
 // A released prop that has not moved past the epsilons for this long has rested: the end edge.
 constexpr uint64_t kRestMs = 500;
+// The engine's sleep is the rest, except for a body it keeps awake while it stands still: a coffee maker plugged in with a
+// coffee bag lying on it read 0 cm/s and ~180 contact hits a second on the host and never slept, so its drive never ended
+// and every client's copy stayed parked with its records waiting (measured, coffee drill, three peers). A body that has not
+// moved past the epsilons for this long has rested, awake or asleep; a creeping one moves past them and keeps streaming.
+constexpr uint64_t kAwakeRestMs = 5000;
 // A prop that has rested that long is read at 4 Hz, the hook lane's own resting cadence, instead
 // of two dispatches per tick: an anchored tie holds a resting prop for as long as the hook stands.
 constexpr uint64_t kRestProbeMs = 250;
