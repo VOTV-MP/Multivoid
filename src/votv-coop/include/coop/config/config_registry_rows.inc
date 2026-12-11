@@ -212,7 +212,7 @@ CFG_STRING(nick_color, "nick_color", "player", "unset", nullptr, false,
 
 // The [ui] section. The scale range is the user-preference clamp; the scale module consumes
 // this row's range and default, a single source.
-CFG_FLOAT(ui_scale, "ui.scale", "ui", 1.25f, 0.75, 1.75, nullptr,
+CFG_FLOAT(ui_scale, "ui.scale", "ui", 1.25f, 0.75, 1.75, "VOTVCOOP_UI_SCALE",
     "Scale multiplier for the mod's UI panels.")
 CFG_FLAG(ui_netstats, "ui.netstats", "ui", false, nullptr,
     "Show the network statistics overlay.")
