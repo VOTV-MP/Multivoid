@@ -11,6 +11,7 @@
 #include "coop/session/teleport_client.h"
 #include "coop/moderation/ban_list.h"
 #include "coop/moderation/seen_players.h"
+#include "ui/f1_search.h"
 #include "ui/link_format.h"
 #include "ui/palette.h"
 #include "ui/scale.h"
@@ -89,13 +90,40 @@ void FormatUnix(long long unixTime, char* out, size_t outLen) {
                   local.tm_hour, local.tm_min);
 }
 
-void SectionHeader(const char* label) {
+void SectionHeader(const char* label, const char* anchor) {
     ImGui::Spacing();
     ImGui::PushStyleColor(ImGuiCol_Text, ui::palette::kAccentText);
     ImGui::TextUnformatted(label);
     ImGui::PopStyleColor();
+    ui::f1_search::Anchor(anchor);
     ImGui::Separator();
 }
+
+// What the search finds here. The actions on one online player are drawn per row, and there is no row with nobody
+// connected, so those results land on the Online header.
+const ui::f1_search::Entry kSearch[] = {
+    {"Administration", "Players", "restore_all", L10N_MARK("Restore everyone's vitals"), nullptr,
+     "refill heal hunger food sleep tired starving exhausted everybody all players top up"},
+    {"Administration", "Players", "tp_clients", L10N_MARK("Teleport everyone to me"), nullptr,
+     "bring players summon gather call clients here far away friend everybody"},
+    {"Administration", "Players", "players_online", L10N_MARK_C("f1", "Kick"), nullptr,
+     "remove throw out boot disconnect griefer griefing get rid player", "f1"},
+    {"Administration", "Players", "players_online", L10N_MARK_C("f1", "Ban..."), nullptr,
+     "griefer griefing permanent forever get rid remove block player", "f1"},
+    {"Administration", "Players", "players_online", L10N_MARK_C("f1", "Send to the crematorium"), nullptr,
+     "burn kill execute punish destroy player", "f1"},
+    {"Administration", "Players", "players_online", L10N_MARK_C("f1", "Teleport"), nullptr,
+     "bring player to me summon gather friend far away here", "f1"},
+    {"Administration", "Players", "players_online", L10N_MARK_C("f1", "Go to them"), nullptr,
+     "teleport me to player join friend travel", "f1"},
+    {"Administration", "Players", "players_online", L10N_MARK_C("f1", "Restore vitals"), nullptr,
+     "heal refill food sleep health one player", "f1"},
+    {"Administration", "Players", "players_offline", L10N_MARK("Offline (seen before)"), nullptr,
+     "ban past players left gone registry griefer who ever joined"},
+    {"Administration", "Players", "players_banned", L10N_MARK_C("f1", "Unban"), nullptr,
+     "forgive allow back banned list remove ban let in", "f1"},
+};
+const ui::f1_search::Registrar kSearchReg(kSearch);
 
 void OpenBanFor(bool online, const char* id, const char* nick) {
     g_banOnline = online;
@@ -143,7 +171,7 @@ float ButtonRowWidth(const char* const* labels, int count) {
 }
 
 void RenderOnlineSection(const coop::roster::Snapshot& rs) {
-    SectionHeader(l10n::T("Online"));
+    SectionHeader(l10n::T("Online"), "players_online");
     int shown = 0;
     const char* const teleportText = l10n::Tc("f1", "Teleport");
     const char* const kickText = l10n::Tc("f1", "Kick");
@@ -212,7 +240,7 @@ void RenderOnlineSection(const coop::roster::Snapshot& rs) {
 }
 
 void RenderOfflineSection() {
-    SectionHeader(l10n::T("Offline (seen before)"));
+    SectionHeader(l10n::T("Offline (seen before)"), "players_offline");
     if (ImGui::BeginTable("##admin_offline", 3,
                           ImGuiTableFlags_RowBg | ImGuiTableFlags_PadOuterX)) {
         ImGui::TableSetupColumn(l10n::Label(l10n::T("Player"), "player"), ImGuiTableColumnFlags_WidthStretch);
@@ -254,7 +282,7 @@ void RenderOfflineSection() {
 }
 
 void RenderBannedSection() {
-    SectionHeader(l10n::T("Banned"));
+    SectionHeader(l10n::T("Banned"), "players_banned");
     if (coop::ban_list::IsReadOnly())
         ImGui::TextDisabled("%s", l10n::T("The ban file has entries this version cannot read, so bans made now last until the "
                                           "server stops. See the log."));
@@ -400,9 +428,11 @@ void Render() {
                                       "remembers every player who ever joined this host."));
     // What acts on every player at once: the host's own switches, moved here from the World pane.
     if (ImGui::Button(l10n::Label(l10n::T("Restore everyone's vitals"), "restore_all"))) coop::dev::restore_vitals::Restore();
+    ui::f1_search::Anchor("restore_all");
     ImGui::SameLine();
     if (ImGui::Button(l10n::Label(l10n::T("Teleport everyone to me"), "tp_clients")))
         coop::teleport_client::TeleportClientsToHost();
+    ui::f1_search::Anchor("tp_clients");
 
     RenderOnlineSection(rs);
     RenderOfflineSection();

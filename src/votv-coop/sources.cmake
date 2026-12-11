@@ -436,6 +436,7 @@ set(VOTVCOOP_SOURCES
     src/ui/overlay_backend_vk.cpp
     src/ui/overlay_backend_vk_frame.cpp
     src/ui/dev_menu.cpp
+    src/ui/f1_search.cpp
     src/ui/dev_panes.cpp
     src/ui/player_tools_pane.cpp
     src/ui/skins_panel.cpp

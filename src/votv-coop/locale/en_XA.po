@@ -102,6 +102,10 @@ msgid "%1$s = '%2$s' -- not a known setting (typo, or a retired key)."
 msgstr "[[%1$s = '%2$s' -- not a known setting (typo, or a retired key).]]"
 
 #, c-format
+msgid "%1$s > %2$s: %3$s"
+msgstr "[[%1$s > %2$s: %3$s]]"
+
+#, c-format
 msgid "%1$s [MAIN]  (day %2$d, %3$d pts)"
 msgstr "[[%1$s [MAIN]  (day %2$d, %3$d pts)]]"
 
@@ -1185,6 +1189,9 @@ msgstr "[[Not removable right now]]"
 msgid "Nothing is downloaded until you choose. These are the server's own files."
 msgstr "[[Nothing is downloaded until you choose. These are the server's own files.]]"
 
+msgid "Nothing matches that."
+msgstr "[[Nothing matches that.]]"
+
 #, c-format
 msgid "Now: day %1$d, %2$02d:%3$02d"
 msgstr "[[Now: day %1$d, %2$02d:%3$02d]]"
@@ -1474,6 +1481,9 @@ msgstr "[[Search events...]]"
 
 msgid "Search items..."
 msgstr "[[Search items...]]"
+
+msgid "Search settings..."
+msgstr "[[Search settings...]]"
 
 msgid "Select a category on the left."
 msgstr "[[Select a category on the left.]]"
@@ -2105,6 +2115,9 @@ msgstr "[[Trigger a game event. 'day N' is the day it unlocks; the blue time is 
 
 msgid "Try again in a moment."
 msgstr "[[Try again in a moment.]]"
+
+msgid "Try fewer or shorter words."
+msgstr "[[Try fewer or shorter words.]]"
 
 msgid "Type /help for the commands."
 msgstr "[[Type /help for the commands.]]"

@@ -11,6 +11,7 @@
 #include "coop/dev/dev_gate.h"
 #include "coop/net/protocol.h"
 #include "l10n/l10n.h"
+#include "ui/f1_search.h"
 #include "ui/scale.h"
 
 #include "imgui.h"
@@ -21,6 +22,19 @@
 #include <string>
 
 namespace ui::cheat_panes {
+namespace {
+
+const ui::f1_search::Entry kSearch[] = {
+    {"Host tools", "Economy", "add_points", L10N_MARK("Add points"), nullptr,
+     "cash money give raise funds balance credit thousand rich low"},
+    {"Host tools", "Economy", "remove_points", L10N_MARK("Remove points"), nullptr, "take away spend lose money cash"},
+    {"Host tools", "Economy", "custom_amount", L10N_MARK("Custom amount"), nullptr,
+     "number type amount points cash money exact"},
+};
+const ui::f1_search::Registrar kSearchReg(kSearch);
+const ui::f1_search::Registrar kSearchRegPlayers(kSearch, "Player tools");
+
+}  // namespace
 
 void RenderEconomy() {
     using ui::scale::S;
@@ -37,6 +51,7 @@ void RenderEconomy() {
 
     ImGui::Spacing();
     ImGui::SeparatorText(l10n::Label(l10n::T("Add points"), "add_points"));
+    ui::f1_search::Anchor("add_points");
     static const int kSteps[] = {100, 1000, 10000, 100000};
     const bool canAsk = CH::CanAsk();   // a client's menu offers nothing the host would drop
     ImGui::BeginDisabled(!canAsk);
@@ -47,6 +62,7 @@ void RenderEconomy() {
     }
     ImGui::EndDisabled();
     ImGui::SeparatorText(l10n::Label(l10n::T("Remove points"), "remove_points"));
+    ui::f1_search::Anchor("remove_points");
     ImGui::BeginDisabled(!canAsk);
     for (size_t i = 0; i < sizeof(kSteps) / sizeof(kSteps[0]); ++i) {
         if (i) ImGui::SameLine();
@@ -56,6 +72,7 @@ void RenderEconomy() {
     ImGui::EndDisabled();
 
     ImGui::SeparatorText(l10n::Label(l10n::T("Custom amount"), "custom_amount"));
+    ui::f1_search::Anchor("custom_amount");
     static int amount = 500;
     const int limit = coop::dev_gate::Allowed() ? 1000000000 : coop::net::kCheatMaxPoints;
     ImGui::SetNextItemWidth(S(160.f));

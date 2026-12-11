@@ -18,6 +18,7 @@
 #include "coop/dev/event_trigger.h"
 #include "l10n/l10n.h"
 #include "ui/cheat_event_binds.h"
+#include "ui/f1_search.h"
 #include "ui/help_marker.h"
 #include "ui/overlay_hotkeys.h"
 #include "ui/palette.h"
@@ -41,6 +42,23 @@ namespace EF = coop::dev::event_force;
 namespace CH = coop::cheats;
 namespace GK = coop::input::game_key_use;
 using Refusal = BindRefusal;
+
+const ui::f1_search::Entry kSearch[] = {
+    {"Host tools", "Events", "event_search", L10N_MARK("Search events..."),
+     L10N_MARK("Trigger a game event. 'day N' is the day it unlocks; the blue time is when the game schedules it."),
+     "trigger spooky happening scheduled event early fire start story creature dream scare day unlock rain fog storm"},
+    {"Host tools", "Events", "event_bind", L10N_MARK("Bind"),
+     L10N_MARK("Bind puts an event on a key of your keyboard."), "key keybind hotkey shortcut assign press button"},
+};
+const ui::f1_search::Entry kSearchHost[] = {
+    {"Host tools", "Events", "force_now", L10N_MARK("Complete now"),
+     L10N_MARK("An event with a level volume only arms it: walk in, or press Complete now. Events marked Dangerous can "
+               "wreck a save: Ctrl+click."),
+     "force finish level volume armed fire walk in dangerous wreck save"},
+};
+const ui::f1_search::Registrar kSearchReg(kSearch);
+const ui::f1_search::Registrar kSearchRegPlayers(kSearch, "Player tools");
+const ui::f1_search::Registrar kSearchRegHost(kSearchHost);
 
 bool ContainsI(const char* hay, const char* needle) {
     if (!needle[0]) return true;
@@ -121,10 +139,13 @@ void RenderEvents() {
     if (authority) EF::RequestRefresh();   // keeps the ARMED badges live while the pane is open
     ImGui::TextDisabled("%s", l10n::T("Trigger a game event. 'day N' is the day it unlocks; the blue time is when the game "
                                       "schedules it."));
-    if (authority)
+    if (authority) {
         ImGui::TextDisabled("%s", l10n::T("An event with a level volume only arms it: walk in, or press Complete now. "
                                           "Events marked Dangerous can wreck a save: Ctrl+click."));
+        ui::f1_search::Anchor("force_now");
+    }
     ImGui::TextDisabled("%s", l10n::T("Bind puts an event on a key of your keyboard."));
+    ui::f1_search::Anchor("event_bind");
     ImGui::SameLine();
     ui::help_marker::HelpMarker(l10n::T(
         "Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, "
@@ -135,6 +156,7 @@ void RenderEvents() {
     static char filter[32] = {};
     ImGui::SetNextItemWidth(S(180.f));
     ImGui::InputTextWithHint("##evfilter", l10n::T("Search events..."), filter, sizeof(filter));
+    ui::f1_search::Anchor("event_search");
     const std::string status = CH::StatusLine(CH::LastStatus());
     if (!status.empty()) {
         ImGui::SameLine();

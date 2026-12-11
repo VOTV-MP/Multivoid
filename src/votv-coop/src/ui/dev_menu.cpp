@@ -29,6 +29,7 @@
 #include "ui/scale.h"
 #include "ui/bug_report_pane.h"
 #include "ui/cheat_panes.h"
+#include "ui/f1_search.h"
 #include "ui/server_settings_pane.h"
 #include "ui/skins_panel.h"
 
@@ -103,14 +104,28 @@ void RenderChatPref() {
     if (ImGui::Checkbox(l10n::Label(l10n::T("Peer action notifications"), "peer_action_notifications"), &on))
         coop::config::SetValue(::coop::config_registry::rows::ui_chat_peer_actions,
                                on ? "1" : "0");
+    ui::f1_search::Anchor("peer_action_notifications");
     ImGui::TextDisabled("%s", l10n::T("Show a chat line when another player does a shared action (e.g. deletes an "
                                       "email). Local preference; persists across sessions."));
     bool skins = coop::config::ResolveFlag(::coop::config_registry::rows::ui_chat_skin_changes);
     if (ImGui::Checkbox(l10n::Label(l10n::T("Skin change messages"), "skin_change_messages"), &skins))
         coop::config::SetValue(::coop::config_registry::rows::ui_chat_skin_changes, skins ? "1" : "0");
+    ui::f1_search::Anchor("skin_change_messages");
     ImGui::TextDisabled("%s", l10n::T("Show a chat line when another player changes their skin. Local preference; the "
                                       "host can also turn these off for everyone."));
 }
+
+const ui::f1_search::Entry kChatSearch[] = {
+    {"Interface", "Chat", "peer_action_notifications", L10N_MARK("Peer action notifications"),
+     L10N_MARK("Show a chat line when another player does a shared action (e.g. deletes an email). Local preference; "
+               "persists across sessions."),
+     "chat line message notification feed hide stop spam email deleted"},
+    {"Interface", "Chat", "skin_change_messages", L10N_MARK("Skin change messages"),
+     L10N_MARK("Show a chat line when another player changes their skin. Local preference; the host can also turn "
+               "these off for everyone."),
+     "chat line message outfit swap changes look hide stop spam"},
+};
+const ui::f1_search::Registrar kChatSearchReg(kChatSearch);
 
 // The local player's plate-visibility preference. SYNCED (a live NameplateChange plus the
 // Join prefs byte for late joiners) and persisted (multivoid.ini nameplate=).
@@ -118,6 +133,7 @@ void RenderNameplatePref() {
     bool on = coop::nameplate::LocalVisible();
     if (ImGui::Checkbox(l10n::Label(l10n::T("Show my nameplate to other players"), "show_my_nameplate_to_other_players"), &on))
         coop::config::SetValue(::coop::config_registry::rows::nameplate, on ? "1" : "0");
+    ui::f1_search::Anchor("nameplate");
     ImGui::TextDisabled("%s", l10n::T("Off = your floating name/health bar disappears on every peer's screen -- "
                                       "synced live and to late joiners; persists across sessions."));
 
@@ -127,6 +143,7 @@ void RenderNameplatePref() {
     // announces over the wire; the debounce and its reason are at the picker below.
     ImGui::Spacing();
     ImGui::SeparatorText(l10n::Label(l10n::T("Nickname color"), "nickname_color"));
+    ui::f1_search::Anchor("nickname_color");
     const uint32_t cur = coop::nick_color::LocalPacked();
     bool custom = coop::nick_color::IsCustom(cur);
     // The picker's WORKING color: re-seeded only when the live pref changes
@@ -180,6 +197,18 @@ void RenderNameplatePref() {
                                       "every peer's screen. Synced live and to late joiners; persists."));
 }
 
+const ui::f1_search::Entry kNameplateSearch[] = {
+    {"Appearance", "Nameplate", "nameplate", L10N_MARK("Show my nameplate to other players"),
+     L10N_MARK("Off = your floating name/health bar disappears on every peer's screen -- synced live and to late "
+               "joiners; persists across sessions."),
+     "floating tag name tag over head overhead hide stop health bar"},
+    {"Appearance", "Nameplate", "nickname_color", L10N_MARK("Nickname color"),
+     L10N_MARK("Colors your nick everywhere it shows -- nameplate, chat, player list -- on every peer's screen. Synced "
+               "live and to late joiners; persists."),
+     "name colour green bright custom paint tint nick"},
+};
+const ui::f1_search::Registrar kNameplateSearchReg(kNameplateSearch);
+
 // Overlay fonts -- GRANULAR per surface: chat, the net-stats widget, the nameplates
 // and the menu/panels each pick their OWN family. A combo sets the ui.font.<role> row; the
 // render thread applies it and rebuilds the atlas on its next frame.
@@ -189,6 +218,7 @@ void RenderFontPref() {
     for (int i = 0; i < F::kFamilyCount; ++i)
         famItems[i] = F::FamilyLabel(static_cast<F::Family>(i));
     ImGui::TextUnformatted(l10n::T("Overlay fonts (per surface):"));
+    ui::f1_search::Anchor("fonts");
     for (int r = 0; r < F::kRoleCount; ++r) {
         const auto role = static_cast<F::Role>(r);
         int cur = static_cast<int>(F::RoleFamily(role));
@@ -208,6 +238,7 @@ void RenderFontPref() {
     // one-frame ~100 ms hitch).
     ImGui::Spacing();
     ImGui::SeparatorText(l10n::Label(l10n::T("UI size"), "ui_size"));
+    ui::f1_search::Anchor("ui_size");
     // sPending is the handle while it is dragged; sSeen is the applied value it last mirrored. The
     // render thread applies the row on its next frame, so the slider follows the applied value.
     static float sPending = ui::scale::UserScale();
@@ -230,6 +261,17 @@ void RenderFontPref() {
                                         "resolution scale. Applies when you release the slider (the fonts re-bake)."));
     ImGui::TextDisabled("%s", l10n::T("Everything scales with the screen automatically; this is your extra zoom."));
 }
+
+const ui::f1_search::Entry kFontSearch[] = {
+    {"Interface", "Text and size", "fonts", L10N_MARK("Overlay fonts (per surface):"),
+     L10N_MARK("Each surface picks its own family; applies on the next frame."),
+     "font typeface text style letters family pixel roboto cascadia jetbrains fixedsys chat menu nameplate"},
+    {"Interface", "Text and size", "ui_size", L10N_MARK("UI size"),
+     L10N_MARK("Scales the whole overlay (menus, chat, nameplates) on top of the automatic resolution scale. Applies "
+               "when you release the slider (the fonts re-bake)."),
+     "text size bigger larger tiny small zoom scale readable writing menus magnify"},
+};
+const ui::f1_search::Registrar kFontSearchReg(kFontSearch);
 
 // F1 > Custom content: this client's own say over the custom content a host offers (content.custom, live), the way back
 // to the window about the server it is in, and the remembered servers. A local preference: the host serves its own
@@ -256,6 +298,8 @@ void RenderContentPref() {
         }
         ImGui::EndCombo();
     }
+    // The combo, closed: a result is clicked with the combo shut, and an open one is not what an anchor lands on.
+    ui::f1_search::Anchor("custom_content_mode");
     ImGui::SameLine();
     ui::help_marker::HelpMarker(l10n::T("Pictures and printed models a server's host made. Ask: a window on joining "
                                         "lists what the server offers, by kind; nothing downloads before you choose. "
@@ -267,6 +311,7 @@ void RenderContentPref() {
     if (ImGui::Button(l10n::Label(l10n::T("Custom content from this server..."), "custom_content_reopen")))
         ue_wrap::game_thread::Post([] { CP::offer::Reopen(); });
     ImGui::EndDisabled();
+    ui::f1_search::Anchor("custom_content_reopen");
     if (!asking)
         ImGui::TextDisabled("%s", l10n::T("Available while you are in someone else's game and the setting is \"Ask me\"."));
     ImGui::Spacing();
@@ -274,6 +319,7 @@ void RenderContentPref() {
     static bool confirming = false;
     if (!confirming) {
         if (ImGui::Button(l10n::Label(l10n::T("Forget remembered servers"), "custom_content_forget"))) confirming = true;
+        ui::f1_search::Anchor("custom_content_forget");
     } else {
         ImGui::TextUnformatted(l10n::T("Forget every server you answered for? You will be asked again on each."));
         if (ImGui::Button(l10n::Label(l10n::T("Yes, forget them"), "custom_content_forget_yes"))) {
@@ -284,6 +330,19 @@ void RenderContentPref() {
         if (ImGui::Button(l10n::Label(l10n::T("Keep them"), "custom_content_forget_no"))) confirming = false;
     }
 }
+
+const ui::f1_search::Entry kContentSearch[] = {
+    {"Custom content", "Content", "custom_content_mode", L10N_MARK("Custom content"),
+     L10N_MARK("Pictures and printed models a server's host made. Ask: a window on joining lists what the server "
+               "offers, by kind; nothing downloads before you choose. The host sees its own content whatever this says."),
+     "download pictures models 3d printed images host made server owner allow block decide files"},
+    {"Custom content", "Content", "custom_content_reopen", L10N_MARK("Custom content from this server..."),
+     L10N_MARK("Available while you are in someone else's game and the setting is \"Ask me\"."),
+     "window offer list reopen again pictures models"},
+    {"Custom content", "Content", "custom_content_forget", L10N_MARK("Forget remembered servers"), nullptr,
+     "answers ask again reset remembered servers"},
+};
+const ui::f1_search::Registrar kContentSearchReg(kContentSearch);
 
 // F1 > Administration > Players (host-role-gated; ui/admin_panel owns the pane).
 void RenderAdminPlayers() { ui::admin_panel::Render(); }
@@ -377,9 +436,11 @@ std::atomic<uint32_t> g_drawn{0};
 std::vector<PaneRef> g_offered;
 Viewer               g_offeredFor{};
 bool                 g_offeredValid = false;
+unsigned             g_offeredGen = 0;   // changes with g_offered: the search's cached rows are only good for one
 
 void RefreshOffered(const Viewer& v, const std::vector<Cat>& tree) {
     if (g_offeredValid && SameViewer(v, g_offeredFor)) return;
+    ++g_offeredGen;
     g_offered.clear();
     for (const auto& cat : tree) {
         if (cat.dev || !Offered(cat, v)) continue;
@@ -392,6 +453,39 @@ void RefreshOffered(const Viewer& v, const std::vector<Cat>& tree) {
 
 // What the tree shows for an entry: a player entry translated, a developer entry as it is.
 const char* Name(const char* name, bool dev) { return dev ? name : l10n::T(name); }
+
+// The tree: category bars with their subs under them.
+void DrawNavTree(const std::vector<Cat>& tree, const Viewer& viewer) {
+    bool firstCat = true;
+    for (const auto& cat : tree) {
+        if (!Offered(cat, viewer)) continue;
+        if (!firstCat) ImGui::Spacing();
+        firstCat = false;
+        ImGui::PushStyleColor(ImGuiCol_Header,        ui::palette::kNavBar);
+        ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ui::palette::kNavBarHover);
+        ImGui::PushStyleColor(ImGuiCol_HeaderActive,  ui::palette::kNavBarActive);
+        ImGui::PushStyleColor(ImGuiCol_Text,          ui::palette::kAccentText);
+        ImGui::PushID(&cat);   // two entries may share a name (a category and a sub), never an id
+        const bool open = ImGui::TreeNodeEx(l10n::Label(Name(cat.name, cat.dev), cat.name),
+            ImGuiTreeNodeFlags_Framed | ImGuiTreeNodeFlags_DefaultOpen |
+            ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_NoTreePushOnOpen);
+        ImGui::PopID();
+        ImGui::PopStyleColor(4);
+        if (!open) continue;
+        ImGui::Indent(S(14.0f));
+        for (const auto& sub : cat.subs) {
+            if (!Offered(sub, viewer)) continue;
+            const bool selected = (g_selSub == &sub);
+            ImGui::PushID(&sub);
+            if (ImGui::Selectable(l10n::Label(Name(sub.name, sub.dev), sub.name), selected)) {
+                g_selCat = &cat;
+                g_selSub = &sub;
+            }
+            ImGui::PopID();
+        }
+        ImGui::Unindent(S(14.0f));
+    }
+}
 
 // Dev switch, read ONCE at boot by Init() (off the render thread). devMode=false
 // -> only non-dev (Appearance) shows; the menu itself is always available.
@@ -518,35 +612,16 @@ void Render() {
     // bar (solid slate frame + light-blue label + taller row) so it clearly outranks
     // its plain, indented sub-category items below. NoTreePushOnOpen -> we own the
     // child indent explicitly (no TreePop bookkeeping).
+    // The search box heads the column; while it holds text its results stand in for the tree.
     ImGui::BeginChild("##nav", ImVec2(S(185.f), 0), ImGuiChildFlags_Borders);
-    bool firstCat = true;
-    for (const auto& cat : tree) {
-        if (!Offered(cat, viewer)) continue;
-        if (!firstCat) ImGui::Spacing();
-        firstCat = false;
-        ImGui::PushStyleColor(ImGuiCol_Header,        ui::palette::kNavBar);
-        ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ui::palette::kNavBarHover);
-        ImGui::PushStyleColor(ImGuiCol_HeaderActive,  ui::palette::kNavBarActive);
-        ImGui::PushStyleColor(ImGuiCol_Text,          ui::palette::kAccentText);
-        ImGui::PushID(&cat);   // two entries may share a name (a category and a sub), never an id
-        const bool open = ImGui::TreeNodeEx(l10n::Label(Name(cat.name, cat.dev), cat.name),
-            ImGuiTreeNodeFlags_Framed | ImGuiTreeNodeFlags_DefaultOpen |
-            ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_NoTreePushOnOpen);
-        ImGui::PopID();
-        ImGui::PopStyleColor(4);
-        if (!open) continue;
-        ImGui::Indent(S(14.0f));
-        for (const auto& sub : cat.subs) {
-            if (!Offered(sub, viewer)) continue;
-            const bool selected = (g_selSub == &sub);
-            ImGui::PushID(&sub);
-            if (ImGui::Selectable(l10n::Label(Name(sub.name, sub.dev), sub.name), selected)) {
-                g_selCat = &cat;
-                g_selSub = &sub;
-            }
-            ImGui::PopID();
-        }
-        ImGui::Unindent(S(14.0f));
+    if (ui::f1_search::DrawBox()) {
+        ImGui::Spacing();
+        ui::f1_search::DrawResults(g_offered, g_offeredGen);
+    } else {
+        ImGui::Spacing();
+        const Sub* const before = g_selSub;
+        DrawNavTree(tree, viewer);
+        if (g_selSub != before) ui::f1_search::Cancel();   // a manual choice drops an anchor a result had armed
     }
     ImGui::EndChild();
 
@@ -556,6 +631,8 @@ void Render() {
     // The pane's text wraps to the pane instead of running past its edge, and a row of controls wider than the pane
     // scrolls sideways: a line of this pane is never cut off with no way to read it.
     ImGui::BeginChild("##content", ImVec2(0, 0), ImGuiChildFlags_Borders, ImGuiWindowFlags_HorizontalScrollbar);
+    const char* drawnCat = nullptr;
+    const char* drawnSub = nullptr;
     if (g_selCat && g_selSub) {
         ImGui::TextDisabled("%s  >  %s", Name(g_selCat->name, g_selCat->dev), Name(g_selSub->name, g_selSub->dev));
         ImGui::Separator();
@@ -573,6 +650,8 @@ void Render() {
         const uint32_t cat = static_cast<uint32_t>(g_selCat - tree.data());
         const uint32_t sub = static_cast<uint32_t>(g_selSub - g_selCat->subs.data());
         g_drawn.store(((cat + 1) << 16) | (sub + 1), std::memory_order_release);
+        drawnCat = g_selCat->name;
+        drawnSub = g_selSub->name;
     } else {
         ImGui::TextDisabled("%s", l10n::T("Select a category on the left."));
         // Which graphics API this session is running on (the overlay knows
@@ -597,6 +676,7 @@ void Render() {
     ImGui::EndChild();
 
     ImGui::End();
+    ui::f1_search::EndFrame(drawnCat, drawnSub);
     ::coop::dev::f1_tour_drill::Tick();
 }
 

@@ -9,6 +9,7 @@
 #include "coop/dev/dev_gate.h"
 #include "coop/dev/spawn_npc.h"
 #include "l10n/l10n.h"
+#include "ui/f1_search.h"
 
 #include "imgui.h"
 
@@ -54,11 +55,24 @@ namespace {
 
 namespace SN = coop::dev::spawn_npc;
 
+// The creatures are the game's own names and are shown as they are, so a label here is a plain name, never a msgid.
+const ui::f1_search::Entry kSearch[] = {
+    {"Host tools", "Entities", "spawn_kerfur", "kerfurOmega", nullptr, "monster creature enemy robot kerfur omega spawn"},
+    {"Host tools", "Entities", "spawn_wisp", "killerWisp", nullptr, "monster creature enemy hostile wisp ghost light killer spawn"},
+    {"Host tools", "Entities", "spawn_crawler", "ventCrawler", nullptr, "monster creature enemy hostile vent crawler spawn"},
+    {"Host tools", "Entities", "spawn_octa", "geomOcta", nullptr, "monster creature enemy hostile octa beam blast spawn"},
+    {"Host tools", "Entities", "spawn_eyer", "Eyer", nullptr, "monster creature enemy hostile eye stalker spawn"},
+    {"Host tools", "Entities", "spawn_wisp_on_client", L10N_MARK("Spawn killerWisp on a client"),
+     L10N_MARK("(it goes for that player, not for you)"), "monster creature enemy hostile send attack someone player wisp"},
+};
+const ui::f1_search::Registrar kSearchReg(kSearch);
+
 // A spawn button named for the creature, with the note that says what to expect.
 void Spawn(const char* creature, const char* id, void (*fn)(), const char* note) {
     char text[128];
     l10n::Fmt(text, sizeof(text), l10n::T("Spawn %s in front of me"), creature);
     if (ImGui::Button(l10n::Label(text, id))) fn();
+    ui::f1_search::Anchor(id);
     if (note) {
         ImGui::SameLine();
         ImGui::TextDisabled("%s", note);
@@ -87,6 +101,7 @@ void RenderEntities() {
     ImGui::Spacing();
     if (ImGui::Button(l10n::Label(l10n::T("Spawn killerWisp on a client"), "spawn_wisp_on_client")))
         SN::SpawnKillerWispOnClient();
+    ui::f1_search::Anchor("spawn_wisp_on_client");
     ImGui::SameLine();
     ImGui::TextDisabled("%s", l10n::T("(it goes for that player, not for you)"));
 }

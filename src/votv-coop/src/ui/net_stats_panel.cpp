@@ -6,6 +6,7 @@
 
 #include "coop/net/net_stats.h"
 #include "coop/config/config.h"
+#include "ui/f1_search.h"
 #include "ui/fonts.h"
 #include "ui/help_marker.h"
 #include "ui/palette.h"
@@ -224,10 +225,26 @@ void Render() {
     ImGui::PopStyleVar(2);
 }
 
+namespace {
+
+const ui::f1_search::Entry kSearch[] = {
+    {"Network", "Stats", "show_network_stats_overlay", L10N_MARK("Show network stats overlay"),
+     L10N_MARK("A compact live panel in the top-right corner: receive/send rate right now (wire-level, includes "
+               "protocol overhead), total downloaded/uploaded this session, packets/s, peers + ping, and a 60 s rate "
+               "graph. Works for host and clients."),
+     "lag laggy ping latency connection link quality speed packets bandwidth traffic internet"},
+    {"Network", "Stats", "session", L10N_MARK("Session"), nullptr,
+     "ping peers download upload traffic packets rate worst link"},
+};
+const ui::f1_search::Registrar kSearchReg(kSearch);
+
+}  // namespace
+
 void RenderMenuPref() {
     bool on = Enabled();
     if (ImGui::Checkbox(l10n::Label(l10n::T("Show network stats overlay"), "show_network_stats_overlay"), &on))
         coop::config::SetValue(::coop::config_registry::rows::ui_netstats, on ? "1" : "0");
+    ui::f1_search::Anchor("show_network_stats_overlay");
     ImGui::SameLine();
     ui::help_marker::HelpMarker(l10n::T("A compact live panel in the top-right corner: receive/send rate right now "
                                         "(wire-level, includes protocol overhead), total downloaded/uploaded this "
@@ -245,6 +262,7 @@ void RenderMenuPref() {
     FmtBytes(s.bytesSent, totOut, sizeof(totOut));
     ImGui::Spacing();
     ImGui::SeparatorText(l10n::Label(l10n::T("Session"), "session"));
+    ui::f1_search::Anchor("session");
     if (!s.connected) ImGui::TextDisabled("%s", l10n::T("No active session."));
     char line[256];
     l10n::Fmt(line, sizeof(line),

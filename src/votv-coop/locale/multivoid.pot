@@ -120,6 +120,11 @@ msgstr ""
 msgid "%1$s = '%2$s' -- not a known setting (typo, or a retired key)."
 msgstr ""
 
+#: src/ui/f1_search.cpp
+#, c-format
+msgid "%1$s > %2$s: %3$s"
+msgstr ""
+
 #: src/ui/host_save_picker.cpp
 #, c-format
 msgid "%1$s [MAIN]  (day %2$d, %3$d pts)"
@@ -1519,6 +1524,10 @@ msgstr ""
 msgid "Nothing is downloaded until you choose. These are the server's own files."
 msgstr ""
 
+#: src/ui/f1_search.cpp
+msgid "Nothing matches that."
+msgstr ""
+
 #: src/ui/cheat_world_pane.cpp
 #, c-format
 msgid "Now: day %1$d, %2$02d:%3$02d"
@@ -1790,7 +1799,7 @@ msgstr ""
 msgid "Report"
 msgstr ""
 
-#: src/ui/dev_menu.cpp
+#: src/ui/bug_report_pane.cpp src/ui/dev_menu.cpp
 msgid "Report a bug"
 msgstr ""
 
@@ -1882,6 +1891,10 @@ msgstr ""
 
 #: src/ui/cheat_items_pane.cpp
 msgid "Search items..."
+msgstr ""
+
+#: src/ui/f1_search.cpp
+msgid "Search settings..."
 msgstr ""
 
 #: src/ui/dev_menu.cpp
@@ -1998,7 +2011,7 @@ msgstr ""
 msgid "Skin: %s"
 msgstr ""
 
-#: src/ui/dev_menu.cpp
+#: src/ui/dev_menu.cpp src/ui/skins_panel.cpp
 msgid "Skins"
 msgstr ""
 
@@ -2707,6 +2720,10 @@ msgstr ""
 
 #: src/coop/props/container_act_request.cpp
 msgid "Try again in a moment."
+msgstr ""
+
+#: src/ui/f1_search.cpp
+msgid "Try fewer or shorter words."
 msgstr ""
 
 #: include/coop/commands/command_dispatcher.h

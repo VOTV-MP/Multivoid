@@ -47,6 +47,9 @@ inline constexpr ImVec4 kNavBar = ImVec4(0.18f, 0.20f, 0.25f, 1.00f);
 inline constexpr ImVec4 kNavBarHover = ImVec4(0.26f, 0.30f, 0.38f, 1.00f);
 inline constexpr ImVec4 kNavBarActive = ImVec4(0.30f, 0.35f, 0.45f, 1.00f);
 
+// ---- the control a search result lands on (its alpha is the flash's fade) ---------------------------
+inline constexpr ImVec4 kAnchorFlash = ImVec4(1.00f, 0.85f, 0.30f, 1.00f);
+
 // ---- the network-stats overlay (draw-list colours, packed) ------------------------------------------
 inline constexpr ImU32 kStatsRx = IM_COL32(110, 205, 255, 255);        // receive: the roster's sky blue
 inline constexpr ImU32 kStatsTx = IM_COL32(255, 179, 64, 255);         // send: the host's amber

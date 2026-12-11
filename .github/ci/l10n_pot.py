@@ -98,6 +98,7 @@ ALLOWLIST = [
     "src/ui/content_offer_dialog.cpp",
     "src/ui/dev_menu.cpp",
     "src/ui/end_reason_dialog.cpp",
+    "src/ui/f1_search.cpp",
     "src/ui/fonts.cpp",
     "src/ui/game_build_dialog.cpp",
     "src/ui/host_save_picker.cpp",

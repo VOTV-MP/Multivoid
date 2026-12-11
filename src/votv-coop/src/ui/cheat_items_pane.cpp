@@ -15,6 +15,7 @@
 #include "coop/net/protocol.h"
 #include "l10n/l10n.h"
 #include "ui/cheat_player_picker.h"
+#include "ui/f1_search.h"
 #include "ui/scale.h"
 
 #include "imgui.h"
@@ -44,6 +45,23 @@ bool ContainsI(const std::string& hay, const char* needle) {
     }
     return false;
 }
+
+// What the search finds here: the controls both roles draw (filed under Player tools too) and the host's own.
+const ui::f1_search::Entry kSearch[] = {
+    {"Host tools", "Items", "item_search", L10N_MARK("Search items..."),
+     L10N_MARK("Pick an item from the list; a double-click spawns it in front of you."),
+     "crowbar spawn give item prop object create conjure find list"},
+    {"Host tools", "Items", "count", L10N_MARK("Count"), nullptr, "how many amount number quantity stack copies"},
+    {"Host tools", "Items", "spawn_front", L10N_MARK("Spawn in front of me"), nullptr,
+     "crowbar item spawn give appear feet drop create conjure object"},
+};
+const ui::f1_search::Entry kSearchHost[] = {
+    {"Host tools", "Items", "spawn_menu_q", L10N_MARK("The game's spawn menu (Q) in story mode"), nullptr,
+     "q menu sandbox cheat spawn menu story mode open"},
+};
+const ui::f1_search::Registrar kSearchReg(kSearch);
+const ui::f1_search::Registrar kSearchRegPlayers(kSearch, "Player tools");
+const ui::f1_search::Registrar kSearchRegHost(kSearchHost);
 
 // The names the filter keeps, rebuilt only when the filter or the list changes.
 struct Filtered {
@@ -75,6 +93,7 @@ void RenderItems() {
     char line[160];
     ImGui::SetNextItemWidth(S(220.f));
     ImGui::InputTextWithHint("##itemfilter", l10n::T("Search items..."), filterBuf, sizeof(filterBuf));
+    ui::f1_search::Anchor("item_search");
     if (cache.source != names || cache.filter != filterBuf || cache.authority != authority) {
         cache.source = names;
         cache.filter = filterBuf;
@@ -100,6 +119,7 @@ void RenderItems() {
     if (count > maxCount) count = maxCount;
     ImGui::SetNextItemWidth(S(160.f));
     ImGui::SliderInt(l10n::Label(l10n::T("Count"), "count"), &count, 1, maxCount);
+    ui::f1_search::Anchor("count");
 
     if (selected.empty()) {
         ImGui::TextDisabled("%s", l10n::T("Pick an item from the list; a double-click spawns it in front of you."));
@@ -112,6 +132,7 @@ void RenderItems() {
     ImGui::BeginDisabled(selected.empty() || !canAsk);
     if (ImGui::Button(l10n::Label(l10n::T("Spawn in front of me"), "spawn_front")))
         CH::SpawnItem(selected, count, coop::net::kCheatInFront);
+    ui::f1_search::Anchor("spawn_front");
     if (ui::cheat_picker::Count() > 1) {
         ImGui::SameLine();
         char nick[96] = "";
@@ -133,6 +154,7 @@ void RenderItems() {
         bool on = SM::IsEnabled();
         if (ImGui::Checkbox(l10n::Label(l10n::T("The game's spawn menu (Q) in story mode"), "spawn_menu_q"), &on))
             SM::SetEnabled(on);
+        ui::f1_search::Anchor("spawn_menu_q");
         ImGui::SameLine();
         // One button, two states: what opened the menu also closes it.
         if (SM::IsMenuOpen()) {

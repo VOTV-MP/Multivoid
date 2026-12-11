@@ -18,6 +18,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "l10n/l10n.h"
+#include "ui/f1_search.h"
 #include "ui/help_marker.h"
 #include "ui/scale.h"
 
@@ -29,6 +30,7 @@
 #include <string_view>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 namespace ui::server_settings_pane {
 namespace {
@@ -53,6 +55,37 @@ struct RowState {
 std::unordered_map<const CR::Row*, RowState> g_state;
 
 void SubmitLine(std::string line) { coop::command_sync::Submit(std::move(line)); }
+
+// The search finds a row by what the registry says of it (its label and its desc, the anchor its key) and by the words a
+// player would use, kept here by the row's key. A row with no entry in this list is still found by its label and desc.
+struct RowWords { const char* key; const char* keywords; };
+const RowWords kRowWords[] = {
+    {"voice.distance_cm", "voice range distance hear proximity loud mic quiet whisper far"},
+    {"chat.skin_changes", "chat line message outfit swap changes look hide everyone stop spam"},
+    {"net.allow_other_builds", "version build mismatch unofficial mod join compatible"},
+    {"net.max_players", "player limit cap slots seats maximum people four size full capacity"},
+    {"world.backrooms", "backrooms clip noclip secret maps wall"},
+    {"net.hunger_shared", "hunger food groups slower eat starving"},
+    {"world.sleep_speedup", "sleep speed days time bed skip everyone control who night"},
+    {"world.ragdoll_plush", "fall ragdoll plush kel fallen body faint"},
+    {"net.allow_player_cheats", "cheats visitors allow permission conjure spawn objects items players use"},
+};
+
+// The entries of the rows this pane draws, by the same rule Render uses to choose them.
+void SearchEntries(std::vector<ui::f1_search::Entry>& out) {
+    size_t count = 0;
+    const CR::Row* rows = CR::Rows(count);
+    for (size_t i = 0; i < count; ++i) {
+        const CR::Row* row = &rows[i];
+        const char* label = CR::RowLabel(row);
+        if (!CR::IsServerScope(row) || label == nullptr || CR::IsCredentialKey(row->key)) continue;
+        const char* keywords = nullptr;
+        for (const RowWords& w : kRowWords)
+            if (std::string_view(w.key) == row->key) keywords = w.keywords;
+        out.push_back({"Administration", "Server settings", row->key, label, row->desc, keywords});
+    }
+}
+const ui::f1_search::Registrar kSearchReg(&SearchEntries);
 
 // The row's default as the text its reader would resolve (the typed default of the registry row).
 std::string DefaultRaw(const CR::Row& row) {
@@ -169,6 +202,7 @@ void DrawRow(const CR::Row& row, const char* label) {
         // A labelled row is never Identity: config_registry.cpp static_asserts it.
         case CR::Kind::Identity: break;
     }
+    ui::f1_search::Anchor(row.key);
     ImGui::SameLine();
     // Off when the value in force already is the default, with the reason on hover: a grey button says why.
     ImGui::BeginDisabled(st.atDefault);

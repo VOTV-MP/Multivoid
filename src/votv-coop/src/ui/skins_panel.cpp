@@ -7,6 +7,7 @@
 #include "coop/player/local_body.h"
 #include "coop/player/skin_registry.h"
 #include "coop/player/skin_preview.h"  // the live in-world mannequin preview on hover
+#include "ui/f1_search.h"
 #include "ui/overlay_backend.h"
 #include "ui/palette.h"
 #include "ui/scale.h"
@@ -41,6 +42,16 @@ const Preview& PreviewFor(const coop::skins::SkinEntry& e) {
     return p;
 }
 
+const ui::f1_search::Entry kSearch[] = {
+    {"Appearance", "Skins", "skins", L10N_MARK("Skins"),
+     L10N_MARK("Your body skin -- what you see looking down and what others see. Your choice is saved and restored "
+               "when you rejoin."),
+     "character model body outfit costume appearance look clothes dress scientist pak mannequin change swap"},
+    {"Appearance", "Skins", "refresh_list", L10N_MARK("Refresh list"), nullptr,
+     "reload rescan paks skins mods new files"},
+};
+const ui::f1_search::Registrar kSearchReg(kSearch);
+
 }  // namespace
 
 // The catalog is OURS (render thread); the verdict is the game thread's. Hand it a COPY of
@@ -62,6 +73,7 @@ void Render() {
 
     ImGui::TextWrapped("%s", l10n::T("Your body skin -- what you see looking down and what others see. "
                                      "Your choice is saved and restored when you rejoin."));
+    ui::f1_search::Anchor("skins");
     ImGui::TextDisabled("%s", l10n::T("Skins come from .pak files under Content/Paks/LogicMods "
                                       "(any subfolder). One pak may carry several skins -- the four "
                                       "scientists ship together in scientists.pak."));
@@ -77,6 +89,7 @@ void Render() {
             ui::overlay_backend::DestroyTexture(pv.srv);
         g_previews.clear();
     }
+    ui::f1_search::Anchor("refresh_list");
     ImGui::SameLine();
     char currentLine[256];
     l10n::Fmt(currentLine, sizeof(currentLine), l10n::T("current: %s"), current.c_str());

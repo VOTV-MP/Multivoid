@@ -9,6 +9,7 @@
 #include "ue_wrap/world/game_rules_pane.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/engine/world_identity.h"
+#include "ui/f1_search.h"
 #include "ui/palette.h"
 #include "ui/pane_state.h"
 #include "ui/scale.h"
@@ -210,6 +211,13 @@ void RequestSnapshot() {
     GT::Post([] { BuildAndPublish(); });
 }
 
+const ui::f1_search::Entry kSearch[] = {
+    {"World", "Rules", "rules", L10N_MARK("Rules"), L10N_MARK("Read-only. The host's save sets the rules for everyone."),
+     "difficulty options chosen host world game gamemode settings season day speed rain fog permanent decay"},
+    {"World", "Rules", "refresh", L10N_MARK_C("f1", "Refresh"), nullptr, "reload read again update rules", "f1"},
+};
+const ui::f1_search::Registrar kSearchReg(kSearch);
+
 }  // namespace
 
 void Render() {
@@ -225,8 +233,10 @@ void Render() {
     s_worldGen = worldGen;
 
     if (ImGui::SmallButton(l10n::Label(l10n::Tc("f1", "Refresh"), "refresh"))) RequestSnapshot();
+    ui::f1_search::Anchor("refresh");
     ImGui::SameLine();
     ImGui::TextDisabled("%s", l10n::T("Read-only. The host's save sets the rules for everyone."));
+    ui::f1_search::Anchor("rules");
     ImGui::TextDisabled("%s", l10n::T("Coop settings (player limit, sleep speed-up, cheats) are under Administration > "
                                       "Server settings."));
 

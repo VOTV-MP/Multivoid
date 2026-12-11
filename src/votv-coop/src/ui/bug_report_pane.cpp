@@ -14,6 +14,7 @@
 #include "coop/bug_report/report_core.h"
 #include "coop/text/utf8_codec.h"
 #include "ue_wrap/core/log.h"
+#include "ui/f1_search.h"
 #include "ui/palette.h"
 #include "ui/scale.h"
 
@@ -38,6 +39,17 @@ using ui::scale::S;
 namespace BR = coop::bug_report;
 
 constexpr int kFieldLines = 6;
+
+const ui::f1_search::Entry kSearch[] = {
+    {"Report a bug", "Report", "report", L10N_MARK("Report a bug"),
+     L10N_MARK("Saves a report file on this PC. Nothing is sent."),
+     "bug problem broke broken crash error developers details log file feedback issue odd wrong"},
+    {"Report a bug", "Report", "happened", L10N_MARK("What happened"), nullptr,
+     "describe write what went wrong expected contact discord"},
+    {"Report a bug", "Report", "save_report", L10N_MARK("Save report"), nullptr,
+     "zip export logs developers hand send save file"},
+};
+const ui::f1_search::Registrar kSearchReg(kSearch);
 
 // Render thread only.
 char g_happened[BR::kFieldMaxBytes + 1] = {};
@@ -129,8 +141,10 @@ void Render() {
     g_lastFrame = frame;
 
     ImGui::TextWrapped("%s", l10n::T("Saves a report file on this PC. Nothing is sent."));
+    ui::f1_search::Anchor("report");
     ImGui::Spacing();
     DrawField(l10n::T("What happened"), "##happened", g_happened, sizeof(g_happened));
+    ui::f1_search::Anchor("happened");
     DrawField(l10n::T("What you expected"), "##expected", g_expected, sizeof(g_expected));
     ImGui::TextUnformatted(l10n::T("Contact (optional, e.g. a Discord name)"));
     ImGui::SetNextItemWidth(-FLT_MIN);
@@ -142,6 +156,7 @@ void Render() {
     const BR::Status st = BR::GetStatus();
     ImGui::BeginDisabled(st.phase == BR::Phase::Building);
     if (ImGui::Button(l10n::Label(l10n::T("Save report"), "save_report"))) OnSavePressed();
+    ui::f1_search::Anchor("save_report");
     ImGui::EndDisabled();
     if (g_formError) {
         ImGui::PushStyleColor(ImGuiCol_Text, ui::palette::kErrorText);
