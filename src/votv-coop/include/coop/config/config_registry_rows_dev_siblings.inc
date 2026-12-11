@@ -127,3 +127,5 @@
 #include "coop/config/config_registry_rows_dev_prop_act_port.inc"
 // The overlay texture probe and its red arm: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_overlay_texture.inc"
+// The save kit selftest and its red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_save_kit.inc"

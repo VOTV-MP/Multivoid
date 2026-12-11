@@ -520,6 +520,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/ragdoll_bone_overlay.cpp
     src/coop/dev/pi1_selftest.cpp
     src/coop/dev/pi2_selftest.cpp
+    src/coop/dev/save_kit_selftest.cpp
     src/coop/dev/pi3_observer.cpp
     src/coop/dev/pi3_arms.cpp
     src/coop/dev/pi3_drill.cpp
