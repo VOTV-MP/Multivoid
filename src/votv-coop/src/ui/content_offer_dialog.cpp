@@ -48,13 +48,27 @@ struct Choices {
 };
 Choices g_choices;
 
-// What each kind is called in the window, in Kind order.
-const char* KindLabel(Kind kind) {
-    static const char* const kLabels[kKindCount] = {
-        L10N_MARK("Pictures (posters, rugs, flags, paintings)"),
-    };
-    return l10n::T(kLabels[static_cast<size_t>(kind)]);
+// A picture's (?) line: the ceilings the store keeps.
+std::string PicturesHelp() {
+    char text[320];
+    const std::string most = coop::content_policy::offer::BytesText(coop::object_content::custom_picture::kMaxPictureBytes);
+    l10n::Fmt(text, sizeof(text),
+              l10n::T("These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s; "
+                      "more that arrive later follow your choice."),
+              static_cast<unsigned long long>(coop::object_content::custom_picture::kMaxHeldPictures), most.c_str());
+    return text;
 }
+
+// What each kind is called in the window and what its (?) says, in Kind order. A kind added to content_kind.h does not
+// build until it has both, so a remembered server's window names a new kind in its own words.
+struct KindText {
+    const char* label;
+    std::string (*help)();
+};
+constexpr KindText kKindText[] = {
+    {L10N_MARK("Pictures (posters, rugs, flags, paintings)"), &PicturesHelp},
+};
+static_assert(sizeof(kKindText) / sizeof(kKindText[0]) == kKindCount, "every content kind needs its label and its (?) text");
 
 void Help(const char* text) {
     ImGui::SameLine();
@@ -161,17 +175,11 @@ void Render() {
             const std::string size = coop::content_policy::offer::BytesText(snap.entry[i].tally.bytes);
             l10n::Fmt(line, sizeof(line),
                       l10n::Tn("%1$s -- %2$llu file, %3$s", "%1$s -- %2$llu files, %3$s", snap.entry[i].tally.count),
-                      KindLabel(snap.entry[i].kind), static_cast<unsigned long long>(snap.entry[i].tally.count),
+                      l10n::T(kKindText[static_cast<size_t>(snap.entry[i].kind)].label), static_cast<unsigned long long>(snap.entry[i].tally.count),
                       size.c_str());
             const std::string label = std::string(line) + "###offer_" + kKindTokens[i];
             ImGui::Checkbox(label.c_str(), &g_choices.ticked[i]);
-            char ceiling[320];
-            const std::string most = coop::content_policy::offer::BytesText(coop::object_content::custom_picture::kMaxPictureBytes);
-            l10n::Fmt(ceiling, sizeof(ceiling),
-                      l10n::T("These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s; "
-                              "more that arrive later follow your choice."),
-                      static_cast<unsigned long long>(coop::object_content::custom_picture::kMaxHeldPictures), most.c_str());
-            Help(ceiling);
+            Help(kKindText[static_cast<size_t>(snap.entry[i].kind)].help().c_str());
         }
         ImGui::Spacing();
         ImGui::Checkbox(l10n::Label(l10n::T("Remember for this server"), "coop_offer_remember"), &g_choices.remember);
