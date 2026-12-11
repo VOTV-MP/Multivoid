@@ -53,6 +53,19 @@ bool CloseNow();
 // every tick, so a sibling screen navigating away is observed rather than assumed.
 bool IsOpen();
 
+// What the browser-resize drill reads (coop/dev/browser_resize_drill), game thread: the resize grip's box (null before the screen
+// is built or when it could not be), and the window as the last drag left it: its size in Slate units, the widget-space pixels one
+// unit measures, the largest the drag may take it to, whether a drag is under way and how many times the drag has followed the
+// pointer in this run (a count that moves each menu tick the button is down, so a reader can wait for the window to have seen
+// the pointer where it is). ReadWindow is false before the frame has a laid-out rect.
+struct WindowReading {
+    float w = 0.f, h = 0.f, pxPerUnit = 0.f, maxW = 0.f, maxH = 0.f;
+    bool dragging = false;
+    uint32_t dragSteps = 0;
+};
+void* GripBox();
+bool ReadWindow(WindowReading& out);
+
 // Which row the pointer is on, and which row is chosen; -1 or empty when none. Read-only, and
 // it exists because those two facts had no observer outside the pixels: hover was silently
 // dead for as long as the screen existed (the walk was gated on Slate's hover of the list,

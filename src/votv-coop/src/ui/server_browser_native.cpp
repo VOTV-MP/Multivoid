@@ -25,6 +25,7 @@
 #include "ui/native_pointer.h"            // the left button the release edge reads
 #include "coop/dev/native_text_probe.h"   // the HALT rung: can a native field take text?
 #include "coop/dev/browser_filter_drill.h"  // dev drill: the two checkboxes
+#include "coop/dev/browser_resize_drill.h"  // dev drill: the corner grip
 #include "coop/dev/host_window_drill.h"     // dev drill: the hosting window
 #include "coop/dev/browser_state_drill.h"  // dev drill: the failed-read hold and the button block
 #include "ui/server_browser_selftest.h"  // the dev phase machine; ships dark
@@ -116,6 +117,7 @@ float g_winW = 0.f, g_winH = 0.f;
 // A drag of the grip: where it started (the cursor, in widget space; the window's size), and the
 // widget space's pixels per Slate unit, read off the frame when it started.
 bool  g_dragging = false;
+uint32_t g_dragSteps = 0;   // UpdateDrag runs, for the resize drill: it waits for one after the pointer's last stop
 long  g_dragX0 = 0, g_dragY0 = 0;
 float g_dragW0 = 0.f, g_dragH0 = 0.f, g_dragScale = 1.f;
 // LBUTTON edge state for the chrome poll, primed on Show so the release that opened the screen
@@ -253,6 +255,7 @@ void StartDrag(long cx, long cy) {
 void UpdateDrag() {
     long cx = 0, cy = 0;
     if (!NS::CursorInWidgetSpace(cx, cy) || g_dragScale <= 0.f) return;
+    ++g_dragSteps;
     float maxW = 0.f, maxH = 0.f;
     MaxWindowSize(maxW, maxH);
     const float w = std::clamp(g_dragW0 + 2.f * static_cast<float>(cx - g_dragX0) / g_dragScale,
@@ -510,6 +513,20 @@ bool CloseNow() {
 
 bool IsOpen() { return g_page.Shown(); }
 
+void* GripBox() { return g_grip; }
+
+bool ReadWindow(WindowReading& out) {
+    ue_wrap::FVector2D tl{}, sz{};
+    if (!g_frame || g_winW < 1.f || !U::WidgetScreenRect(g_frame, tl, sz) || sz.X < 1.f) return false;
+    out.w = g_winW;
+    out.h = g_winH;
+    out.pxPerUnit = sz.X / g_winW;
+    MaxWindowSize(out.maxW, out.maxH);
+    out.dragging = g_dragging;
+    out.dragSteps = g_dragSteps;
+    return true;
+}
+
 // The three list questions are the list's; this screen forwards them so a caller holding this
 // header need not learn a second one.
 int HoveredRow() { return rows::HoveredRow(); }
@@ -539,6 +556,7 @@ void OnMenuTick(void* menu, void* switcher) {
         ui::server_browser_filter::Forget();
         coop::dev::browser_filter_drill::OnMenuGone();   // a drill holding the pointer will get no more ticks
         coop::dev::host_window_drill::OnMenuGone();
+        coop::dev::browser_resize_drill::OnMenuGone();
         panels::Forget();
         g_page.ForgetMenu(); g_buildAttempts = 0; g_toldTheUser = false;
         rows::Attach(nullptr);   // the panel died with the menu; drop it and the row ids
@@ -610,6 +628,8 @@ void OnMenuTick(void* menu, void* switcher) {
     coop::dev::browser_filter_drill::Tick(menu, g_page.Shown());
     // The dev drill of the hosting window; off unless its row is set.
     coop::dev::host_window_drill::Tick(menu, g_page.Shown());
+    // The dev drill of the corner grip; off unless its row is set.
+    coop::dev::browser_resize_drill::Tick(menu, g_page.Shown());
 
     // Reconcile in both directions: a sibling screen (or ESC reaching a stale widgetEnter, which
     // the game clears only on its own ESC path) can move ActiveWidgetIndex off ours, and then we
