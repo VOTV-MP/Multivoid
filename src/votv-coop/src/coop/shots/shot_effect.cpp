@@ -282,6 +282,8 @@ void NoteUnknown(const Row& row) {
 // Blueprint deactivates its emitter at its end).
 struct Look {
     ue_wrap::CachedObjRef emitter;
+    ue_wrap::CachedObjRef target;   // the actor the emitter is attached to
+    const Row*            row = nullptr;
     uint64_t              endMs = 0;
 };
 constexpr size_t kMaxLooks = 16;
@@ -309,6 +311,8 @@ void DeactivateLooks(bool all) {
         if (!all && now < l.endMs) continue;
         if (void* const em = l.emitter.Get()) ue_wrap::emitter::Deactivate(em);
         l.emitter.Reset();
+        l.target.Reset();
+        l.row = nullptr;
     }
 }
 
@@ -605,14 +609,12 @@ const char* OnLook(const coop::net::ShotEffectPayload& p) {
     };
     void* const actor = coop::element::LivePropActor(static_cast<coop::element::ElementId>(p.targetEid));
     if (!actor) return dropped("ShotEffect target is not here");
-    // The copy's own gate: it simulates (a prop's mirror does) and holds none of the row's component yet. A copy that does not
-    // pass is no place for the look.
-    const GateResult gate = Gate(*row->effect, actor, E::RootComponentOf(actor));
-    if (gate == GateResult::Unknown) {
-        NoteUnknown(*row);
-        return dropped("ShotEffect target's component presence could not be told");
-    }
-    if (gate == GateResult::Fail) return dropped("ShotEffect target does not take the look");
+    // The copy's own test, not the host's gate (the host judged and applied): the element is a live prop, it is of a class the row's
+    // effect applies to (none named: any prop, which the host's gate admitted), and no look of this row is attached to it yet.
+    if (row->effect->hitClass && !coop::hand_item::ClassNameIsA(R::ClassNameOf(actor), row->effect->hitClass))
+        return dropped("ShotEffect target is not of a class the row applies to");
+    for (const Look& l : g_looks)
+        if (l.row == row && l.emitter.Get() && l.target.Get() == actor) return dropped("ShotEffect target already carries this look");
     Look* place = nullptr;
     for (Look& l : g_looks)
         if (!l.emitter.Get()) {
@@ -623,6 +625,8 @@ const char* OnLook(const coop::net::ShotEffectPayload& p) {
     void* const emitter = ue_wrap::emitter::SpawnAttachedAtBoundsCentre(actor, LookTemplate(*row));
     if (!emitter) return dropped("ShotEffect look did not spawn");
     place->emitter.Set(emitter);
+    place->target.Set(actor);
+    place->row = row;
     place->endMs = coop::net::NowMs() + row->effect->lookMs;
     ++lane.effectLookTaken;
     if (g_lookSaid < kSaidCap) {

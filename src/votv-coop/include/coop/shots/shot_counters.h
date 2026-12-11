@@ -129,8 +129,8 @@ struct LaneCounters {
     uint64_t    effectForceFailed = 0;
     // The look of an effect (ShotEffect). HOST: looks sent (one per peer told), and effects made on a prop that has no element id
     // to name or whose own shot's origin was not read. CLIENT: looks taken (added to the copy), and looks dropped for a reason the
-    // receiver counts (a target not here, one that does not pass the row's gate): a drop is no refusal of the message and is not
-    // counted in `refused`.
+    // receiver counts (a target not here, of another class, or already carrying the look): a drop is no refusal of the message and is
+    // not counted in `refused`.
     uint64_t    effectLookSent = 0;
     uint64_t    effectLookNoTarget = 0;
     uint64_t    effectLookTaken = 0;

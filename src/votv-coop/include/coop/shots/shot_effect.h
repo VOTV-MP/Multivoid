@@ -68,10 +68,11 @@ void CloseHost(void* bodyFunction, uint8_t slot, uint16_t seq, const float origi
 // counters, as the Blueprint's own body returns on a miss); else the refusal's reason, a static string. Game thread.
 const char* Make(uint8_t slot, uint16_t seq, void* puppet, const Row& row, const float origin[3], const float dir[3], bool& made);
 
-// CLIENT: the host's look of the effect it made on the prop `p.targetEid`: the receiver's own tests (the prop is here and its
-// copy passes the row's gate), then the look is added to the copy -- the row's emitter attached to the copy's root, never the
-// component, which a copy that follows the host's stream must not carry. A look the tests drop is counted (effectLookDropped, its
-// reason in effectLookDropWhy) and is no refusal: null. The refusal's reason (a static string) only for a message naming no look.
+// CLIENT: the host's look of the effect it made on the prop `p.targetEid`: the receiver's own tests (the prop is here, of a class
+// the row applies to, and carries no look of this row yet), then the look is added to the copy -- the row's emitter attached to the
+// copy's root, never the component, which a copy that follows the host's stream must not carry. A look the tests drop is counted
+// (effectLookDropped, its reason in effectLookDropWhy) and is no refusal: null. The refusal's reason (a static string) only for a
+// message naming no look.
 const char* OnLook(const coop::net::ShotEffectPayload& p);
 
 // The [dev] reds (config_registry_rows_dev_shots.inc): a client's refused effect runs, the host makes no effect.
