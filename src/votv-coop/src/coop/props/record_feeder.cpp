@@ -266,6 +266,7 @@ void Feeder::Turn_(const PeerKey& pk, PeerFeed& pf, uint64_t now) {
             const uint32_t handle = env_.bulkSend(pf.slot, lane, body, [this, conn, lane](uint32_t hd, B::SendState st, B::Reason r) {
                 NoteEnd(conn, lane, hd, st, r);
             });
+            if (handle == 0) { Backoff_(pf, k, now, "the bulk sender took no stream"); continue; }   // the key is still dirty
             pf.inflight = true;
             pf.inHandle = handle;
             pf.inKey = k;

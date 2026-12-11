@@ -53,7 +53,7 @@ constexpr size_t kMaxKeyChars = 31;
 
 // The record ceiling is disc_record::MaxBodyBytes(), the slot lane's too. A lower bound would be welcome (the codec
 // allocates engine memory per declared group), but a disc of sv.request rows costs 1.5 KB a row (24 rows, 36.8 KB)
-// and takes 32 writes, about 50 KB. A record over it is REFUSED and logged, never truncated: half a record
+// and takes 32 writes, about 50 KB. A record over it crosses as a bulk stream, never truncated: half a record
 // through loadData is worse than none.
 constexpr size_t kMaxOversizeLogged = 256;
 std::set<std::wstring> g_oversizeLogged;   // keys whose over-ceiling record was logged, one line each
