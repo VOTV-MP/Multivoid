@@ -108,6 +108,10 @@ bool EncodeTarget(void* rt, uint8_t format, int32_t quality, std::vector<uint8_t
 // canvas opened and the draw did not run.
 enum class DrawResult : uint8_t { Drawn, Unavailable, NoCanvas, NoDecode, DrawFailed };
 
+// K2_DrawTexture's blend byte: Opaque (0) replaces what the target held; Masked (1) is the blend the game's paper redraws its saved
+// picture with.
+enum class Blend : uint8_t { Opaque = 0, Masked = 1 };
+
 // Decodes a PNG with LowEntry's BytesToImage and draws it over the whole render target of `surface`, `width` x `height`
 // pixels, in one canvas (K2_DrawTexture, opaque blend: the picture replaces what the target held). The decoded texture is
 // referenced by nothing afterwards and goes to the next garbage collection. A fault inside the engine's decoder is
@@ -118,9 +122,10 @@ DrawResult DrawImage(void* surface, const uint8_t* bytes, size_t len, int32_t wi
 // unavailable or the decoder gave none; nothing references the texture afterwards, so the caller pins it or hands it to an
 // engine array before the next garbage collection. DrawTexture: `texture` drawn over the whole of the render target `rt`,
 // `width` x `height` pixels, in one canvas; `worldContext` is any live object of the world. Its results are DrawImage's but
-// NoDecode.
+// NoDecode. These, EncodeTarget, BeginCanvasOn, CreateTarget and the pixel calls use only the engine's and LowEntry's own functions:
+// none needs a whiteboard class loaded (the board's own members do).
 void* DecodeImage(const uint8_t* bytes, size_t len);
-DrawResult DrawTexture(void* worldContext, void* rt, void* texture, int32_t width, int32_t height);
+DrawResult DrawTexture(void* worldContext, void* rt, void* texture, int32_t width, int32_t height, Blend blend);
 
 // A texture's size in pixels by whichever accessor the live class exposes (UTexture2D's Blueprint_GetSizeX and Y, else UTexture's
 // GetSurfaceWidth and Height). False when the texture is not live or no accessor resolved and ran. Game thread.

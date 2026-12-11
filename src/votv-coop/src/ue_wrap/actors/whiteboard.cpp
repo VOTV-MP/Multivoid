@@ -33,11 +33,19 @@ struct Table {
     int32_t activeOff = -1;
     uint8_t activeMask = 0;
     void *initDraw = nullptr, *makeTris = nullptr, *lineTrace = nullptr, *transformPoint = nullptr;
+    Params pInit, pMake, pTrace, pXform;
+    bool failed = false;
+};
+Table g;
+
+// The canvas and pixel half: the engine's and LowEntry's own functions, which name no board and need none of the board classes
+// loaded. Resolved once, by ResolveEngine, from the engine's own classes (which a world never unloads).
+struct Engine {
     void *begin = nullptr, *end = nullptr, *draw = nullptr, *toBytes = nullptr;
     void *krlCdo = nullptr, *leCdo = nullptr, *flush = nullptr, *createRt = nullptr;
     void *toImage = nullptr, *drawTex = nullptr;
-    Params pInit, pMake, pTrace, pXform, pBegin, pEnd, pDraw, pBytes, pCreate, pImage, pDrawTex;
-    bool failed = false;
+    Params pBegin, pEnd, pDraw, pBytes, pCreate, pImage, pDrawTex;
+    bool resolved = false, failed = false;
     // LowEntry's pixel functions, resolved on first use (ResolvePixelFns): each one's parameter offsets, found by property class.
     struct PixelFn {
         bool tried = false;
@@ -54,12 +62,50 @@ struct Table {
         int32_t obj = -1;
     } update;
 };
-Table g;
+Engine e;
 
 bool Enough(const Params& p, size_t n) { return p.size() >= n; }
 
-// Resolve everything the surface needs; LowEntry's encode and image functions are optional (each caller checks its own).
+// The canvas and pixel functions: the render-target canvas calls the stroke and every picture draw need. LowEntry's encode and
+// image functions are optional (each caller checks its own). False while KismetRenderingLibrary or Canvas is not found; a
+// function the canvas needs that is missing latches the failure.
+bool ResolveEngine() {
+    if (e.resolved) return !e.failed;
+    void* const krl = R::FindClass(L"KismetRenderingLibrary");
+    void* const canvas = R::FindClass(L"Canvas");
+    if (!krl || !canvas) return false;
+    void* const le = R::FindClass(L"LowEntryExtendedStandardLibrary");
+    e.resolved = true;
+    e.krlCdo = R::FindClassDefaultObject(L"KismetRenderingLibrary");
+    e.leCdo = le ? R::FindClassDefaultObject(L"LowEntryExtendedStandardLibrary") : nullptr;
+    e.begin = R::FindFunction(krl, L"BeginDrawCanvasToRenderTarget");
+    e.end = R::FindFunction(krl, L"EndDrawCanvasToRenderTarget");
+    e.flush = R::FindFunction(krl, L"FlushRenderingCommands");
+    e.createRt = R::FindFunction(krl, L"CreateRenderTarget2D");
+    e.draw = R::FindFunction(canvas, L"K2_DrawMaterialTriangle");
+    e.drawTex = R::FindFunction(canvas, L"K2_DrawTexture");
+    if (le) e.toBytes = R::FindFunction(le, L"TextureRenderTarget2DToBytes");
+    if (le) e.toImage = R::FindFunction(le, L"BytesToImage");
+    if (e.begin) e.pBegin = R::FunctionParams(e.begin);
+    if (e.end) e.pEnd = R::FunctionParams(e.end);
+    if (e.draw) e.pDraw = R::FunctionParams(e.draw);
+    if (e.toBytes) e.pBytes = R::FunctionParams(e.toBytes);
+    if (e.createRt) e.pCreate = R::FunctionParams(e.createRt);
+    if (e.toImage) e.pImage = R::FunctionParams(e.toImage);
+    if (e.drawTex) e.pDrawTex = R::FunctionParams(e.drawTex);
+    if (!(e.krlCdo && e.begin && e.end && e.draw && Enough(e.pBegin, 5) && Enough(e.pEnd, 2) && Enough(e.pDraw, 2))) {
+        e.failed = true;
+        UE_LOGW("whiteboard_draw: the canvas calls INCOMPLETE (krl=%d begin=%d end=%d draw=%d)", e.krlCdo ? 1 : 0, e.begin ? 1 : 0,
+                e.end ? 1 : 0, e.draw ? 1 : 0);
+        return false;
+    }
+    UE_LOGI("whiteboard_draw: canvas calls resolved (toBytes=%s)", e.toBytes ? "yes" : "no");
+    return true;
+}
+
+// Resolve everything the board's surface needs, on top of the canvas calls.
 bool Resolve1() {
+    if (!ResolveEngine()) return false;
     void* const wb = OI::ClassByName(L"whiteboard_C");
     void* const prop = OI::ClassByName(L"prop_whiteboard_C");
     void* const pen = OI::ClassByName(L"prop_wbPen_R_C");
@@ -84,46 +130,22 @@ bool Resolve1() {
     g.transformPoint = R::FindFunction(wb, L"transformPoint");
     g.offCanvas = R::FindPropertyOffset(wb, L"canvas");
     R::FindBoolProperty(wb, L"active", g.activeOff, g.activeMask);
-    void* const krl = R::FindClass(L"KismetRenderingLibrary");
-    void* const canvas = R::FindClass(L"Canvas");
-    void* const le = R::FindClass(L"LowEntryExtendedStandardLibrary");
-    g.krlCdo = R::FindClassDefaultObject(L"KismetRenderingLibrary");
-    g.leCdo = le ? R::FindClassDefaultObject(L"LowEntryExtendedStandardLibrary") : nullptr;
-    if (krl) {
-        g.begin = R::FindFunction(krl, L"BeginDrawCanvasToRenderTarget");
-        g.end = R::FindFunction(krl, L"EndDrawCanvasToRenderTarget");
-        g.flush = R::FindFunction(krl, L"FlushRenderingCommands");
-        g.createRt = R::FindFunction(krl, L"CreateRenderTarget2D");
-    }
-    if (canvas) g.draw = R::FindFunction(canvas, L"K2_DrawMaterialTriangle");
-    if (canvas) g.drawTex = R::FindFunction(canvas, L"K2_DrawTexture");
-    if (le) g.toBytes = R::FindFunction(le, L"TextureRenderTarget2DToBytes");
-    if (le) g.toImage = R::FindFunction(le, L"BytesToImage");
     if (g.initDraw) g.pInit = R::FunctionParams(g.initDraw);
     if (g.makeTris) g.pMake = R::FunctionParams(g.makeTris);
     if (g.lineTrace) g.pTrace = R::FunctionParams(g.lineTrace);
     if (g.transformPoint) g.pXform = R::FunctionParams(g.transformPoint);
-    if (g.begin) g.pBegin = R::FunctionParams(g.begin);
-    if (g.end) g.pEnd = R::FunctionParams(g.end);
-    if (g.draw) g.pDraw = R::FunctionParams(g.draw);
-    if (g.toBytes) g.pBytes = R::FunctionParams(g.toBytes);
-    if (g.createRt) g.pCreate = R::FunctionParams(g.createRt);
-    if (g.toImage) g.pImage = R::FunctionParams(g.toImage);
-    if (g.drawTex) g.pDrawTex = R::FunctionParams(g.drawTex);
     const bool ok = g.offSurface >= 0 && g.offRt >= 0 && g.offPlane >= 0 && g.offRes >= 0 && g.offLast >= 0 &&
-                    g.offPoint >= 0 && g.offVec1 >= 0 && g.offVec2 >= 0 && g.offMat >= 0 && g.krlCdo && g.initDraw &&
-                    g.makeTris && g.lineTrace && g.transformPoint && g.offCanvas >= 0 && g.activeOff >= 0 && Enough(g.pTrace, 2) && Enough(g.pXform, 2) && g.begin && g.end && g.draw && Enough(g.pInit, 2) && Enough(g.pMake, 2) &&
-                    Enough(g.pBegin, 5) && Enough(g.pEnd, 2) && Enough(g.pDraw, 2);
+                    g.offPoint >= 0 && g.offVec1 >= 0 && g.offVec2 >= 0 && g.offMat >= 0 && g.initDraw &&
+                    g.makeTris && g.lineTrace && g.transformPoint && g.offCanvas >= 0 && g.activeOff >= 0 && Enough(g.pTrace, 2) && Enough(g.pXform, 2) && Enough(g.pInit, 2) && Enough(g.pMake, 2);
     if (!ok) {
         g.failed = true;
         UE_LOGW("whiteboard_draw: resolution INCOMPLETE (surface=0x%X rt=0x%X plane=0x%X res=0x%X last=0x%X point=0x%X "
-                "vec1=0x%X vec2=0x%X mat=0x%X krl=%d initDraw=%d makeTris=%d lineTrace=%d begin=%d end=%d draw=%d)",
+                "vec1=0x%X vec2=0x%X mat=0x%X initDraw=%d makeTris=%d lineTrace=%d)",
                 g.offSurface, g.offRt, g.offPlane, g.offRes, g.offLast, g.offPoint, g.offVec1, g.offVec2, g.offMat,
-                g.krlCdo ? 1 : 0, g.initDraw ? 1 : 0, g.makeTris ? 1 : 0, g.lineTrace ? 1 : 0, g.begin ? 1 : 0,
-                g.end ? 1 : 0, g.draw ? 1 : 0);
+                g.initDraw ? 1 : 0, g.makeTris ? 1 : 0, g.lineTrace ? 1 : 0);
         return false;
     }
-    UE_LOGI("whiteboard_draw: resolved (toBytes=%s)", g.toBytes ? "yes" : "no");
+    UE_LOGI("whiteboard_draw: resolved");
     return true;
 }
 
@@ -171,11 +193,11 @@ bool NameHas(const std::wstring& name, const wchar_t* part) {
 // One of LowEntry's pixel functions, its parameters found by property class (an object, an int named width or height, an array
 // whose element struct is FColor), once. Null when it is usable, else the reason it is not. `arrayOut`: the array is an
 // output (pixels read from a target) and not an input (pixels made into a texture).
-const char* ResolvePixelFn(Table::PixelFn& pf, const wchar_t* name, bool arrayOut) {
+const char* ResolvePixelFn(Engine::PixelFn& pf, const wchar_t* name, bool arrayOut) {
     if (pf.tried) return pf.why;
     pf.tried = true;
     void* const le = R::FindClass(L"LowEntryExtendedStandardLibrary");
-    if (!le || !g.leCdo) return pf.why = "LowEntryExtendedStandardLibrary is not loaded";
+    if (!le || !e.leCdo) return pf.why = "LowEntryExtendedStandardLibrary is not loaded";
     pf.fn = R::FindFunction(le, name);
     if (!pf.fn) return pf.why = "LowEntry declares no such function";
     for (const R::ParamInfo& p : R::FunctionParams(pf.fn)) {
@@ -300,26 +322,26 @@ bool BeginCanvas(void* surface, Canvas& out) { return BeginCanvasOn(surface, RtO
 
 bool BeginCanvasOn(void* worldContext, void* rt, Canvas& out) {
     out = Canvas{};
-    if (!Resolve1() || !rt || !worldContext) return false;
-    ParamFrame f(g.begin);
-    if (!f.valid() || !Put(f, g.pBegin, 0, &worldContext, sizeof(worldContext)) || !Put(f, g.pBegin, 1, &rt, sizeof(rt)) ||
-        !Call(g.krlCdo, f))
+    if (!ResolveEngine() || !rt || !worldContext) return false;
+    ParamFrame f(e.begin);
+    if (!f.valid() || !Put(f, e.pBegin, 0, &worldContext, sizeof(worldContext)) || !Put(f, e.pBegin, 1, &rt, sizeof(rt)) ||
+        !Call(e.krlCdo, f))
         return false;
-    if (!Take(f, g.pBegin, 2, &out.canvas, sizeof(out.canvas)) || !out.canvas) return false;
-    out.context.assign(Bytes(f) + g.pBegin[4].offset, Bytes(f) + g.pBegin[4].offset + g.pBegin[4].size);
+    if (!Take(f, e.pBegin, 2, &out.canvas, sizeof(out.canvas)) || !out.canvas) return false;
+    out.context.assign(Bytes(f) + e.pBegin[4].offset, Bytes(f) + e.pBegin[4].offset + e.pBegin[4].size);
     return true;
 }
 
 void* CreateTarget(void* worldContext, int32_t width, int32_t height) {
-    if (!Resolve1() || !g.createRt || !worldContext || !Enough(g.pCreate, 6)) return nullptr;
+    if (!ResolveEngine() || !e.createRt || !worldContext || !Enough(e.pCreate, 6)) return nullptr;
     // The arguments of the board's own makeRT: format 3, opaque black, no mips.
     const uint8_t format = 3;
     const float black[4] = {0.f, 0.f, 0.f, 1.f};
     const uint8_t mips = 0;
-    ParamFrame f(g.createRt);
-    if (!f.valid() || !Put(f, g.pCreate, 0, &worldContext, sizeof(worldContext)) || !Put(f, g.pCreate, 1, &width, sizeof(width)) ||
-        !Put(f, g.pCreate, 2, &height, sizeof(height)) || !Put(f, g.pCreate, 3, &format, 1) ||
-        !Put(f, g.pCreate, 4, black, sizeof(black)) || !Put(f, g.pCreate, 5, &mips, 1) || !Call(g.krlCdo, f))
+    ParamFrame f(e.createRt);
+    if (!f.valid() || !Put(f, e.pCreate, 0, &worldContext, sizeof(worldContext)) || !Put(f, e.pCreate, 1, &width, sizeof(width)) ||
+        !Put(f, e.pCreate, 2, &height, sizeof(height)) || !Put(f, e.pCreate, 3, &format, 1) ||
+        !Put(f, e.pCreate, 4, black, sizeof(black)) || !Put(f, e.pCreate, 5, &mips, 1) || !Call(e.krlCdo, f))
         return nullptr;
     void* const rt = f.Get<void*>(L"ReturnValue");
     return rt && R::IsLive(rt) ? rt : nullptr;
@@ -327,29 +349,29 @@ void* CreateTarget(void* worldContext, int32_t width, int32_t height) {
 
 bool DrawTris(const Canvas& canvas, void* material, const ue_wrap::field_io::TArrayView& tris) {
     if (!canvas.canvas || !R::IsLive(canvas.canvas)) return false;
-    ParamFrame f(g.draw);
-    return f.valid() && Put(f, g.pDraw, 0, &material, sizeof(material)) && Put(f, g.pDraw, 1, &tris, sizeof(tris)) &&
+    ParamFrame f(e.draw);
+    return f.valid() && Put(f, e.pDraw, 0, &material, sizeof(material)) && Put(f, e.pDraw, 1, &tris, sizeof(tris)) &&
            Call(canvas.canvas, f);
 }
 
 bool EndCanvas(void* surface, const Canvas& canvas) {
-    ParamFrame f(g.end);
-    return f.valid() && Put(f, g.pEnd, 0, &surface, sizeof(surface)) &&
-           Put(f, g.pEnd, 1, canvas.context.data(), canvas.context.size()) && Call(g.krlCdo, f);
+    ParamFrame f(e.end);
+    return f.valid() && Put(f, e.pEnd, 0, &surface, sizeof(surface)) &&
+           Put(f, e.pEnd, 1, canvas.context.data(), canvas.context.size()) && Call(e.krlCdo, f);
 }
 
 bool ReadTargetPixels(void* rt, std::vector<uint8_t>& out, int32_t& width, int32_t& height, const char** why) {
     out.clear();
     width = height = 0;
     if (!rt) return Why(why, "no render target"), false;
-    if (!Resolve1()) return Why(why, "the whiteboard class table does not resolve"), false;
+    if (!ResolveEngine()) return Why(why, "the canvas calls do not resolve"), false;
     if (!R::IsLive(rt)) return Why(why, "the render target is not live"), false;
-    if (const char* const reason = ResolvePixelFn(g.toPixels, L"TextureRenderTarget2DToPixels", true)) return Why(why, reason), false;
-    const Table::PixelFn& pf = g.toPixels;
+    if (const char* const reason = ResolvePixelFn(e.toPixels, L"TextureRenderTarget2DToPixels", true)) return Why(why, reason), false;
+    const Engine::PixelFn& pf = e.toPixels;
     ParamFrame f(pf.fn);
     if (!f.valid() || !FrameHas(f, pf.obj, sizeof(rt))) return Why(why, "TextureRenderTarget2DToPixels has no usable parameter frame"), false;
     std::memcpy(Bytes(f) + pf.obj, &rt, sizeof(rt));
-    if (!Call(g.leCdo, f)) return Why(why, "TextureRenderTarget2DToPixels did not run (the ProcessEvent firewall absorbed it)"), false;
+    if (!Call(e.leCdo, f)) return Why(why, "TextureRenderTarget2DToPixels did not run (the ProcessEvent firewall absorbed it)"), false;
     ue_wrap::field_io::TArrayView pixels{};
     if (!FrameHas(f, pf.arr, sizeof(pixels))) return Why(why, "TextureRenderTarget2DToPixels's pixel array is outside its frame"), false;
     std::memcpy(&pixels, Bytes(f) + pf.arr, sizeof(pixels));
@@ -367,9 +389,9 @@ bool ReadTargetPixels(void* rt, std::vector<uint8_t>& out, int32_t& width, int32
 
 void* PixelsToTexture(const uint8_t* bgra, int32_t width, int32_t height, const char** why) {
     if (!bgra || width <= 0 || height <= 0) return Why(why, "no pixels or no size"), nullptr;
-    if (!Resolve1()) return Why(why, "the whiteboard class table does not resolve"), nullptr;
-    if (const char* const reason = ResolvePixelFn(g.fromPixels, L"PixelsToTexture2D", false)) return Why(why, reason), nullptr;
-    const Table::PixelFn& pf = g.fromPixels;
+    if (!ResolveEngine()) return Why(why, "the canvas calls do not resolve"), nullptr;
+    if (const char* const reason = ResolvePixelFn(e.fromPixels, L"PixelsToTexture2D", false)) return Why(why, reason), nullptr;
+    const Engine::PixelFn& pf = e.fromPixels;
     // The array is ours and the call only reads it: a view of the caller's pixels, never freed by the engine.
     const int32_t count = width * height;
     const ue_wrap::field_io::TArrayView array{const_cast<uint8_t*>(bgra), count, count};
@@ -379,7 +401,7 @@ void* PixelsToTexture(const uint8_t* bgra, int32_t width, int32_t height, const 
     std::memcpy(Bytes(f) + pf.w, &width, sizeof(width));
     std::memcpy(Bytes(f) + pf.h, &height, sizeof(height));
     std::memcpy(Bytes(f) + pf.arr, &array, sizeof(array));
-    if (!Call(g.leCdo, f)) return Why(why, "PixelsToTexture2D did not run (the ProcessEvent firewall absorbed it)"), nullptr;
+    if (!Call(e.leCdo, f)) return Why(why, "PixelsToTexture2D did not run (the ProcessEvent firewall absorbed it)"), nullptr;
     void* texture = nullptr;
     if (!FrameHas(f, pf.ret, sizeof(texture))) return Why(why, "PixelsToTexture2D's returned texture is outside its frame"), nullptr;
     std::memcpy(&texture, Bytes(f) + pf.ret, sizeof(texture));
@@ -393,8 +415,8 @@ bool ReadImage(void* surface, Image& out, uint8_t encoding) {
 }
 
 bool TextureUpdateResource(void* texture) {
-    if (!texture || !R::IsLive(texture) || !Resolve1() || !g.leCdo) return false;
-    Table::UpdateFn& u = g.update;
+    if (!texture || !R::IsLive(texture) || !ResolveEngine() || !e.leCdo) return false;
+    Engine::UpdateFn& u = e.update;
     if (!u.tried) {
         u.tried = true;
         void* const le = R::FindClass(L"LowEntryExtendedStandardLibrary");
@@ -412,7 +434,7 @@ bool TextureUpdateResource(void* texture) {
     ParamFrame f(u.fn);
     if (!f.valid() || !FrameHas(f, u.obj, sizeof(texture))) return false;
     std::memcpy(Bytes(f) + u.obj, &texture, sizeof(texture));
-    return Call(g.leCdo, f);
+    return Call(e.leCdo, f);
 }
 
 bool TextureSetFilterNearest(void* texture) {
@@ -431,12 +453,12 @@ bool EncodeBoard(void* surface, uint8_t format, int32_t quality, std::vector<uin
 
 bool EncodeTarget(void* rt, uint8_t format, int32_t quality, std::vector<uint8_t>& out) {
     out.clear();
-    if (!rt || !Resolve1() || !R::IsLive(rt) || !g.toBytes || !g.leCdo || !Enough(g.pBytes, 4)) return false;
+    if (!rt || !ResolveEngine() || !R::IsLive(rt) || !e.toBytes || !e.leCdo || !Enough(e.pBytes, 4)) return false;
     // The game's own encoding of a board is whiteboard_C.TextureToString: format 1, quality 1.
-    ParamFrame f(g.toBytes);
+    ParamFrame f(e.toBytes);
     ue_wrap::field_io::TArrayView bytes{};
-    if (!f.valid() || !Put(f, g.pBytes, 0, &rt, sizeof(rt)) || !Put(f, g.pBytes, 1, &format, 1) ||
-        !Put(f, g.pBytes, 3, &quality, sizeof(quality)) || !Call(g.leCdo, f) || !Take(f, g.pBytes, 2, &bytes, sizeof(bytes)) ||
+    if (!f.valid() || !Put(f, e.pBytes, 0, &rt, sizeof(rt)) || !Put(f, e.pBytes, 1, &format, 1) ||
+        !Put(f, e.pBytes, 3, &quality, sizeof(quality)) || !Call(e.leCdo, f) || !Take(f, e.pBytes, 2, &bytes, sizeof(bytes)) ||
         bytes.num < 0)
         return false;
     if (bytes.data) out.assign(bytes.data, bytes.data + static_cast<size_t>(bytes.num));
@@ -445,7 +467,7 @@ bool EncodeTarget(void* rt, uint8_t format, int32_t quality, std::vector<uint8_t
 }
 
 void* DecodeImage(const uint8_t* bytes, size_t len) {
-    if (!Resolve1() || !g.toImage || !g.leCdo || !Enough(g.pImage, 4) || !bytes || len == 0 || len > static_cast<size_t>(INT32_MAX))
+    if (!ResolveEngine() || !e.toImage || !e.leCdo || !Enough(e.pImage, 4) || !bytes || len == 0 || len > static_cast<size_t>(INT32_MAX))
         return nullptr;
     // LowEntry's ELowEntryImageFormat: PNG is 1 (the format the board's own encoder writes, TextureRenderTarget2DToBytes).
     const uint8_t png = 1;
@@ -453,54 +475,55 @@ void* DecodeImage(const uint8_t* bytes, size_t len) {
     const int32_t length = static_cast<int32_t>(len);
     // The array is ours and the call only reads it: a view of the caller's bytes, never freed by the engine.
     const ue_wrap::field_io::TArrayView array{const_cast<uint8_t*>(bytes), length, length};
-    ParamFrame decode(g.toImage);
-    if (!decode.valid() || !Put(decode, g.pImage, 0, &array, sizeof(array)) || !Put(decode, g.pImage, 1, &png, 1) ||
-        !Put(decode, g.pImage, 2, &index, sizeof(index)) || !Put(decode, g.pImage, 3, &length, sizeof(length)) ||
-        !Call(g.leCdo, decode))
+    ParamFrame decode(e.toImage);
+    if (!decode.valid() || !Put(decode, e.pImage, 0, &array, sizeof(array)) || !Put(decode, e.pImage, 1, &png, 1) ||
+        !Put(decode, e.pImage, 2, &index, sizeof(index)) || !Put(decode, e.pImage, 3, &length, sizeof(length)) ||
+        !Call(e.leCdo, decode))
         return nullptr;
     void* const texture = decode.Get<void*>(L"ReturnValue");
     return texture && R::IsLive(texture) ? texture : nullptr;
 }
 
-DrawResult DrawTexture(void* worldContext, void* rt, void* texture, int32_t width, int32_t height) {
-    if (!Resolve1() || !g.drawTex || !Enough(g.pDrawTex, 9) || !worldContext || !R::IsLive(worldContext) || !rt || !texture)
+DrawResult DrawTexture(void* worldContext, void* rt, void* texture, int32_t width, int32_t height, Blend blend) {
+    if (!ResolveEngine() || !e.drawTex || !Enough(e.pDrawTex, 9) || !worldContext || !R::IsLive(worldContext) || !rt || !texture)
         return DrawResult::Unavailable;
     Canvas canvas;
     if (!BeginCanvasOn(worldContext, rt, canvas)) return DrawResult::NoCanvas;
     // The arguments of the game's own picture draws (prop_paper_drawable, d_window): the whole target, the texture's whole
-    // area, white, no rotation; the blend is opaque so the target takes the picture's pixels as they are.
+    // area, white, no rotation. The blend is the caller's: the paper's own redraw of its saved picture is Masked (1); Opaque
+    // (0) takes the picture's pixels as they are.
     const float origin[2] = {0.f, 0.f};
     const float size[2] = {static_cast<float>(width), static_cast<float>(height)};
     const float unit[2] = {1.f, 1.f};
     const float white[4] = {1.f, 1.f, 1.f, 1.f};
-    const uint8_t opaque = 0;
+    const uint8_t blendByte = static_cast<uint8_t>(blend);
     const float rotation = 0.f;
     const float pivot[2] = {0.5f, 0.5f};
-    ParamFrame f(g.drawTex);
-    const bool drawn = f.valid() && Put(f, g.pDrawTex, 0, &texture, sizeof(texture)) && Put(f, g.pDrawTex, 1, origin, sizeof(origin)) &&
-                       Put(f, g.pDrawTex, 2, size, sizeof(size)) && Put(f, g.pDrawTex, 3, origin, sizeof(origin)) &&
-                       Put(f, g.pDrawTex, 4, unit, sizeof(unit)) && Put(f, g.pDrawTex, 5, white, sizeof(white)) &&
-                       Put(f, g.pDrawTex, 6, &opaque, 1) && Put(f, g.pDrawTex, 7, &rotation, sizeof(rotation)) &&
-                       Put(f, g.pDrawTex, 8, pivot, sizeof(pivot)) && Call(canvas.canvas, f);
+    ParamFrame f(e.drawTex);
+    const bool drawn = f.valid() && Put(f, e.pDrawTex, 0, &texture, sizeof(texture)) && Put(f, e.pDrawTex, 1, origin, sizeof(origin)) &&
+                       Put(f, e.pDrawTex, 2, size, sizeof(size)) && Put(f, e.pDrawTex, 3, origin, sizeof(origin)) &&
+                       Put(f, e.pDrawTex, 4, unit, sizeof(unit)) && Put(f, e.pDrawTex, 5, white, sizeof(white)) &&
+                       Put(f, e.pDrawTex, 6, &blendByte, 1) && Put(f, e.pDrawTex, 7, &rotation, sizeof(rotation)) &&
+                       Put(f, e.pDrawTex, 8, pivot, sizeof(pivot)) && Call(canvas.canvas, f);
     EndCanvas(worldContext, canvas);  // the canvas opened is always closed
     return drawn ? DrawResult::Drawn : DrawResult::DrawFailed;
 }
 
 DrawResult DrawImage(void* surface, const uint8_t* bytes, size_t len, int32_t width, int32_t height) {
-    if (!Resolve1() || !g.toImage || !g.drawTex || !g.leCdo || !Enough(g.pImage, 4) || !Enough(g.pDrawTex, 9) || !surface ||
+    if (!Resolve1() || !e.toImage || !e.drawTex || !e.leCdo || !Enough(e.pImage, 4) || !Enough(e.pDrawTex, 9) || !surface ||
         !R::IsLive(surface) || !bytes || len == 0 || len > static_cast<size_t>(INT32_MAX))
         return DrawResult::Unavailable;
     void* const rt = RtOf(surface);
     if (!rt) return DrawResult::NoCanvas;
     void* const texture = DecodeImage(bytes, len);
     if (!texture) return DrawResult::NoDecode;
-    return DrawTexture(surface, rt, texture, width, height);
+    return DrawTexture(surface, rt, texture, width, height, Blend::Opaque);
 }
 
 bool FlushRenderThread() {
-    if (!Resolve1() || !g.flush) return false;
-    ParamFrame f(g.flush);
-    return f.valid() && Call(g.krlCdo, f);
+    if (!ResolveEngine() || !e.flush) return false;
+    ParamFrame f(e.flush);
+    return f.valid() && Call(e.krlCdo, f);
 }
 
 bool TextureSize(void* texture, int32_t& width, int32_t& height) {

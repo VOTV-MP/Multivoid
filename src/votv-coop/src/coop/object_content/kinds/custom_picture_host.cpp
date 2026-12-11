@@ -381,7 +381,7 @@ void StartNext() {
     g_lastReadMs = nowMs;
     void* const rt = TargetFor(world, w, h);
     if (!rt) return Drop(job, "its render target was not made");
-    if (WB::DrawTexture(world, rt, texture, w, h) != WB::DrawResult::Drawn) return Drop(job, "the texture did not draw");
+    if (WB::DrawTexture(world, rt, texture, w, h, WB::Blend::Opaque) != WB::DrawResult::Drawn) return Drop(job, "the texture did not draw");
     WB::FlushRenderThread();
     B::EncodeJob encode;
     int32_t rw = 0, rh = 0;
