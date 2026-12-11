@@ -51,6 +51,10 @@ bool IsSignalPlaying();
 // material instance this module owns. False when anything is unresolved. Game thread.
 bool DrawDab(void* window, const Dab& d);
 
+// The brush material instance this module owns (made on first use), for a caller that draws with it on a target of its own
+// (the dev probe's scratch target). Null when unresolved. Game thread.
+void* BrushMaterial(void* window);
+
 // Release the owned brush material (session teardown). Game thread.
 void ReleaseBrush();
 

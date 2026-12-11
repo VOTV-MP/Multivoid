@@ -272,6 +272,14 @@ CFG_FLAG(bury_probe, "bury_probe", "dev", false, "VOTVCOOP_BURY_PROBE",
     "SphereOverlapActors (radius 50, Pawn, class mainPlayer_C) at each puppet finds it. Reads only, nothing on the wire. "
     "Lines tagged bury-probe; the host says 'rig: VERDICT bury-probe DONE' once the spawner, the susDirtHole, two mounds "
     "and two overlap lines are said, or 'rig: VERDICT bury-probe INVALID -- <what is missing>' 300 s after its world-ready.")
+CFG_FLAG(window_probe, "window_probe", "dev", false, "VOTVCOOP_WINDOW_PROBE",
+    "Diagnostic probe (BOTH peers; each says DONE): 'window_probe:' lines. MEASURE 1 at world-ready counts the d_window_C "
+    "actors with their keys. MEASURE 2 (the host, 10 s on) draws two overlapping 75 px dabs both ways on a scratch copy of "
+    "rt_w and hashes the pixels. MEASURE 3 (60 s from world-ready, a pre hook on K2_DrawMaterial) logs every draw the window "
+    "makes: brush, place, size, rotation, the drawing BP function and the brush's opac read from its parameter array; the host "
+    "calls dirtify once at 20 s. MEASURE 4 says whether each brush is a sponge's dynmat and what this peer's prop code says "
+    "of that sponge. Reads only; nothing on the wire except the host's one dirtify, which splotches its window. Ends "
+    "'window_probe: DONE'.")
 CFG_ENUM(bury_drill, "bury_drill", "dev", "off", "off|mound_cross|sweep|join|pulled|dig_reveal|bury|throw_measure|shovel_fill|pile_fill|swing_pile", "VOTVCOOP_BURY_DRILL",
     "Drill, the host's mounds (coop/world/bury), TWO peers (the host and one client, mp.py --clients 1), VOTVCOOP_CAN_DIR on both, "
     "this row on BOTH. mound_cross -- after both peers are world-ready the host takes its next mound birth; the client reports its "

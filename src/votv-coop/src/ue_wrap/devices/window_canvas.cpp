@@ -275,6 +275,11 @@ bool DrawDab(void* window, const Dab& d) {
     return Call(canv, f);
 }
 
+void* BrushMaterial(void* window) {
+    if (!window || !R::IsLive(window) || !g_resolved.load(std::memory_order_acquire)) return nullptr;
+    return EnsureBrush(window);
+}
+
 void ReleaseBrush() {
     g_brush.Release();
 }

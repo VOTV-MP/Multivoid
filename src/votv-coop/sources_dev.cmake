@@ -627,6 +627,8 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/bury_drill_use_host.cpp
     src/coop/dev/bury_mound_walk.cpp
     src/coop/dev/bury_probe.cpp
+    src/coop/dev/window_probe.cpp
+    src/coop/dev/window_probe_order.cpp
     src/coop/dev/event_cue_drill.cpp
     src/coop/dev/event_cue_drill_arms.cpp
     src/coop/dev/puppet_gravgun_drill.cpp
