@@ -41,18 +41,18 @@ FLinearColor Srgb(int r, int g, int b, float a) {
     return FLinearColor{f(r), f(g), f(b), a};
 }
 
-FLinearColor Panel()  { return Srgb(0x1A, 0x1A, 0x1A); }
+FLinearColor Panel()  { return Srgb(0x16, 0x16, 0x18); }
 FLinearColor Border() { return Srgb(0x64, 0x64, 0x64); }
-FLinearColor RowBg()  { return Srgb(0x31, 0x31, 0x31); }
-FLinearColor RowSel() { return Srgb(0x40, 0x00, 0x40); }
+FLinearColor RowBg()  { return Srgb(0x24, 0x24, 0x26); }
+FLinearColor RowSel() { return Srgb(0x4A, 0x22, 0x05); }
 FLinearColor Text()   { return Srgb(0xFF, 0xFF, 0xFF); }
 FLinearColor Accent() { return Srgb(0xFF, 0x7C, 0x00); }
-FLinearColor Hover()  { return Srgb(0xFF, 0xFF, 0x00); }
-FLinearColor Amber()  { return Srgb(0xFF, 0xBC, 0x00); }
+FLinearColor Hover()  { return Srgb(0xFF, 0xBC, 0x00); }
+FLinearColor Amber()  { return Srgb(0xFF, 0xAA, 0x00); }
 FLinearColor Dim()    { return Srgb(0xA5, 0xA5, 0xA5); }
 FLinearColor Own()    { return Srgb(0x9E, 0xEA, 0xB3); }
-FLinearColor Bad()    { return Srgb(0xFF, 0x00, 0x00); }
-FLinearColor Black()  { return Srgb(0x00, 0x00, 0x00); }
+FLinearColor Bad()    { return Srgb(0xFF, 0x30, 0x30); }
+FLinearColor Black()  { return Srgb(0x0C, 0x0C, 0x0E); }
 
 void* ReadPtr(void* base, int32_t off) {
     return (base && off >= 0) ? *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(base) + off)
@@ -205,17 +205,18 @@ bool BuildWindowShell(void* switcher, float widthPx, float heightPx, const wchar
     *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(root) + P::off::UUserWidget_WidgetTree) = tree;
     *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(tree) + P::off::UWidgetTree_RootWidget) = ovl;
 
-    // The scrim, as the game does it: a full-screen UImage with tint (0, 0, 0, 0.5) and no
-    // ResourceObject, which dims the menu behind every native sub-screen; being Visible, it absorbs
-    // a click that misses the window.
+    // The scrim: a full-screen UImage with tint (0, 0, 0, 0.55) and no ResourceObject, which dims
+    // the menu behind every native sub-screen (the game's own is 0.5; a little darker keeps the
+    // darker window readable against a bright menu); being Visible, it absorbs a click that misses
+    // the window.
     void* scrim = Spawn(L"Image", ovl);
     if (!scrim) return false;
-    U::SetImageTintRaw(scrim, FLinearColor{0.f, 0.f, 0.f, 0.5f});
+    U::SetImageTintRaw(scrim, FLinearColor{0.f, 0.f, 0.f, 0.55f});
     E::SetWidgetVisibility(scrim, 0);
     if (void* s = U::AddChild(ovl, scrim))
         U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, kFill, kFill);
 
-    // The window is a framed box: the game's own inst_uiBorder 9-slice around a #1A1A1A fill with
+    // The window is a framed box: the game's own inst_uiBorder 9-slice around a Panel() fill with
     // sharp corners (AddFramedBox).
     void* winBox = Spawn(L"SizeBox", ovl);
     void* winOvl = winBox ? AddFramedBox(winBox, Panel(), kBorderPx) : nullptr;
@@ -225,32 +226,40 @@ bool BuildWindowShell(void* switcher, float widthPx, float heightPx, const wchar
     U::SetSizeBoxHeight(winBox, heightPx);
     if (void* s = U::AddChild(winOvl, col)) {
         U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, kFill, kFill);
-        SetSlotPadding(s, P::off::UOverlaySlot_Padding, kPadPx, kPadPx, kPadPx, kPadPx);
+        // Four more than the ring: the content sits clear of the frame's inner band.
+        SetSlotPadding(s, P::off::UOverlaySlot_Padding, kPadPx + 4.f, kPadPx + 4.f, kPadPx + 4.f,
+                       kPadPx + 4.f);
     }
     U::SetContent(winBox, winOvl);
     if (void* s = U::AddChild(ovl, winBox))
         U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign,
                         kCenter, kCenter);
 
-    // The title strip: centred, white, larger, on a bordered strip of its own. White is reserved
-    // for the title and body text; cyan appears in no VOTV menu.
+    // The title strip: centred, in the accent, on a black bordered strip of its own. Cyan appears
+    // in no VOTV menu.
+    void* titleRowPtr = nullptr;
     if (title) {
-        if (void* titleBox = AddFramedBox(col, Panel(), kBorderPx)) {
+        if (void* titleBox = AddFramedBox(col, Black(), kBorderPx)) {
             if (void* titleRow = Spawn(L"HorizontalBox", titleBox)) {
-                AddText(titleRow, title, 24, Text(), kJustCenter, 1.f);
-                if (void* s = U::AddChild(titleBox, titleRow))
+                titleRowPtr = titleRow;
+                AddText(titleRow, title, 22, Accent(), kJustCenter, 1.f);
+                if (void* s = U::AddChild(titleBox, titleRow)) {
                     U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign,
                                     kFill, kCenter);
+                    SetSlotPadding(s, P::off::UOverlaySlot_Padding, 8.f, 6.f, 8.f, 6.f);
+                }
             }
             if (void* s = U::AddChild(col, titleBox))
-                SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, 0.f, 0.f, 0.f, kPadPx);
+                SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, 0.f, 0.f, 0.f, 8.f);
         }
     }
 
-    out.box    = winBox;
-    out.root   = root;
-    out.scrim  = scrim;
-    out.column = col;
+    out.box      = winBox;
+    out.root     = root;
+    out.scrim    = scrim;
+    out.column   = col;
+    out.overlay  = winOvl;
+    out.titleRow = titleRowPtr;
     return true;
 }
 

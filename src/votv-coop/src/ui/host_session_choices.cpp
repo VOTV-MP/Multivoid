@@ -7,6 +7,7 @@
 
 #include "ui/host_session_choices.h"
 
+#include "ui/host_window_rows.h"   // kBorderPx, the one frame width
 #include "ui/native_screen.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
@@ -22,13 +23,13 @@ namespace E  = ue_wrap::engine;
 namespace U  = ue_wrap::umg;
 namespace P  = ue_wrap::profile;
 namespace NS = ui::native_screen;
+namespace HR = ui::host_window_rows;
 
 using ue_wrap::FLinearColor;
 
 // The row geometry every selector on the screen is built with. The screen's fixed-height
 // frame is measured against exactly this height, so changing it moves the frame.
 constexpr float kRowH     = 52.f;
-constexpr float kBorderPx = 2.f;
 // The label/detail split. No question has a reason to differ, so it is one constant here
 // rather than a parameter nobody varies.
 constexpr float kColA = 0.42f;
@@ -58,7 +59,7 @@ BuiltRow BuildRow(void* parent, float wA, float wB, float gapPx) {
     U::SetSizeBoxHeight(r.box, kRowH);
     E::SetWidgetVisibility(r.box, 0);   // Visible: it is the hit target
 
-    void* ovl = NS::AddFramedBox(r.box, kRowBg, kBorderPx);
+    void* ovl = NS::AddFramedBox(r.box, kRowBg, HR::kBorderPx);
     if (!ovl) return BuiltRow{};
 
     if (void* hb = NS::Spawn(L"HorizontalBox", ovl)) {

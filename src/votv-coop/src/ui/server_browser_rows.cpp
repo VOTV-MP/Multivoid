@@ -59,11 +59,11 @@ constexpr int   kMaxRows  = 64;
 const FLinearColor kRowBg  = NS::RowBg();   // a list row at rest; selected, the kit's skin fills it
 const FLinearColor kText   = NS::Text();    // the default: most text is white
 const FLinearColor kAccent = NS::Accent();  // orange -- the interactive accent
-const FLinearColor kHover  = NS::Hover();   // #FFFF00 -- hover, on the text AND the frame
+const FLinearColor kHover  = NS::Hover();   // hover, on the text AND the frame
 const FLinearColor kAmber  = NS::Amber();   // value emphasis; the mismatch tint
 const FLinearColor kDim    = NS::Dim();     // secondary text (measured, not guessed)
 const FLinearColor kOwn    = NS::Own();     // "your server" row
-const FLinearColor kBad    = NS::Bad();     // #FF0000 -- the join gate will refuse this one
+const FLinearColor kBad    = NS::Bad();     // red -- the join gate will refuse this one
 // A stale row is the same colours at 40% alpha, never a different hue (MTA's bMaybeOffline dims
 // rather than recolours): a confidence, not a category.
 FLinearColor Faded(const FLinearColor& c) { return FLinearColor{c.R, c.G, c.B, 0.40f}; }
@@ -106,7 +106,7 @@ uint64_t g_lastDataGen  = 0;   // the DATA generation the stamp above was taken 
 struct Cell { float weight; };
 constexpr Cell kCells[4] = {
     {0.40f},   // name        -- accent orange, left
-    {0.14f},   // mismatch    -- #FF0000, left, EMPTY unless the join gate would refuse
+    {0.14f},   // mismatch    -- red, left, EMPTY unless the join gate would refuse
     {0.16f},   // link        -- dim, left: "Relay", "Direct", "LAN", or "--" when the host reports no one
     {0.30f},   // "Players: n/m" -- white, right
 };

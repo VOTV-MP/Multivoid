@@ -37,6 +37,11 @@ The arithmetic is deliberate: `#400040` and `#400000` are one component moved be
 and the three greys are a clean ramp. This is a designed palette, not an accumulation; a value
 not on this list is a mistake.
 
+The native screens of the mod (`ui/native_screen`) paint a darker variant of this table: window
+`#161618`, row `#242426`, selected row `#4A2205`, hover `#FFBC00`, emphasis `#FFAA00`, red `#FF3030`
+and the black fill `#0C0C0E`. The measured values above are what the game paints; the kit's are
+tuned by eye against them `[?]`.
+
 ### Text
 
 | Role | Value |
