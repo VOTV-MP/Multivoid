@@ -4,6 +4,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/net/send_rate_control.h"
 
 #include "ue_wrap/core/log.h"
 
@@ -179,6 +180,10 @@ void ApplyRows() {
     if (lagMs > 0)
         UE_LOGW("net: FAKE LAG %ld ms on every outbound packet (drill knob net.fakelag_ms)",
                 lagMs);
+    const bool baseOff = coop::config::ResolveFlag(coop::config_registry::rows::net_rate_base_off);
+    SendRateControl::SetBaseAdmitOff(baseOff);
+    if (baseOff)
+        UE_LOGW("net: RATE BASE OFF -- no probe is admitted to a link's base (drill knob net.rate_base_off)");
     const long lossSend =
         coop::config::ResolveInt(coop::config_registry::rows::net_fakeloss_send_pct);
     WriteLossSendPct(static_cast<int>(lossSend));
