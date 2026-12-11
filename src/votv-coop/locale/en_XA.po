@@ -445,6 +445,9 @@ msgstr "[[Allow other builds]]"
 msgid "Allow the backrooms"
 msgstr "[[Allow the backrooms]]"
 
+msgid "Already at its default."
+msgstr "[[Already at its default.]]"
+
 msgid "Also refuse their address"
 msgstr "[[Also refuse their address]]"
 
@@ -1145,6 +1148,9 @@ msgstr "[[Nobody in the registry yet (players are recorded when they join).]]"
 msgid "Not active: this key has not been checked against the game's keys."
 msgstr "[[Not active: this key has not been checked against the game's keys.]]"
 
+msgid "Not available right now: the host is not ready for another request."
+msgstr "[[Not available right now: the host is not ready for another request.]]"
+
 #, c-format
 msgid "Not bound to %1$s: %2$s Pick another key."
 msgstr "[[Not bound to %1$s: %2$s Pick another key.]]"
@@ -1246,8 +1252,8 @@ msgstr "[[Pick a save to host, or start a New Game:]]"
 msgid "Pick a server from the list first."
 msgstr "[[Pick a server from the list first.]]"
 
-msgid "Pick an item from the list."
-msgstr "[[Pick an item from the list.]]"
+msgid "Pick an item from the list; a double-click spawns it in front of you."
+msgstr "[[Pick an item from the list; a double-click spawns it in front of you.]]"
 
 msgid "Pictures (posters, rugs, flags, paintings)"
 msgstr "[[Pictures (posters, rugs, flags, paintings)]]"
@@ -1399,6 +1405,10 @@ msgstr "[[Requires UDP port %ld forwarded to this PC. Friends join from]]"
 
 msgid "Rescan devices"
 msgstr "[[Rescan devices]]"
+
+#, c-format
+msgid "Resets to %s."
+msgstr "[[Resets to %s.]]"
 
 msgid "Restore everyone's vitals"
 msgstr "[[Restore everyone's vitals]]"
@@ -1685,6 +1695,9 @@ msgstr "[[That is not a model the host can print.]]"
 
 msgid "That is not available right now."
 msgstr "[[That is not available right now.]]"
+
+msgid "That is you."
+msgstr "[[That is you.]]"
 
 msgid "That item is gone."
 msgstr "[[That item is gone.]]"
@@ -2520,6 +2533,9 @@ msgstr "[[drops sushi + the enasus note]]"
 msgid "duration"
 msgstr "[[duration]]"
 
+msgid "empty"
+msgstr "[[empty]]"
+
 msgid "event_crys"
 msgstr "[[event_crys]]"
 
@@ -2914,6 +2930,10 @@ msgstr "[[Teleport]]"
 msgctxt "f1"
 msgid "Unban"
 msgstr "[[Unban]]"
+
+msgctxt "f1"
+msgid "x"
+msgstr "[[x]]"
 
 msgctxt "hud"
 msgid "Ban"

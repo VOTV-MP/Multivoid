@@ -102,7 +102,7 @@ void RenderItems() {
     ImGui::SliderInt(l10n::Label(l10n::T("Count"), "count"), &count, 1, maxCount);
 
     if (selected.empty()) {
-        ImGui::TextDisabled("%s", l10n::T("Pick an item from the list."));
+        ImGui::TextDisabled("%s", l10n::T("Pick an item from the list; a double-click spawns it in front of you."));
     } else {
         l10n::Fmt(line, sizeof(line), l10n::T("Selected: %s"), selected.c_str());
         ImGui::TextUnformatted(line);

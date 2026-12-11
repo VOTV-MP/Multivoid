@@ -105,11 +105,16 @@ void Players() {
     l10n::Fmt(text, sizeof(text), l10n::T("Teleport %s to me"), nick);
     if (ImGui::Button(l10n::Label(text, "tp_one_to_me"))) coop::command_sync::Submit(std::string("tphere ") + id);
     ImGui::EndDisabled();
+    // A grey button gives no reason by itself: the two ways it is off are told on hover.
+    if ((isHostSlot || id[0] == '\0') && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip("%s", isHostSlot ? l10n::T("That is you.") : l10n::T("Their identity is not proved yet."));
     ImGui::SameLine();
     ImGui::BeginDisabled(isHostSlot);
     l10n::Fmt(text, sizeof(text), l10n::T("Teleport me to %s"), nick);
     if (ImGui::Button(l10n::Label(text, "tp_me_to_one"))) coop::cheats::self_teleport::ToPlayer(target);
     ImGui::EndDisabled();
+    if (isHostSlot && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip("%s", l10n::T("That is you."));
 }
 
 }  // namespace

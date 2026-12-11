@@ -47,17 +47,38 @@ struct RowState {
     bool focused = false;       // the box was being typed in when last drawn
     int lastFrame = -1;         // the ImGui frame this row was last drawn on
     bool primed = false;        // `seen` and `edit` hold the row's value at least once
+    bool atDefault = false;     // the value in force is the row's default: Reset would change nothing
+    std::string defaultShown;   // the default as the Reset tooltip says it
 };
 std::unordered_map<const CR::Row*, RowState> g_state;
 
 void SubmitLine(std::string line) { coop::command_sync::Submit(std::move(line)); }
 
-void Sync(RowState& st, const std::string& now) {
+// The row's default as the text its reader would resolve (the typed default of the registry row).
+std::string DefaultRaw(const CR::Row& row) {
+    char buf[64];
+    switch (row.kind) {
+        case CR::Kind::Flag: return row.defB ? "1" : "0";
+        case CR::Kind::Int: std::snprintf(buf, sizeof(buf), "%ld", row.defI); return buf;
+        case CR::Kind::Float: std::snprintf(buf, sizeof(buf), "%.9g", static_cast<double>(row.defF)); return buf;
+        case CR::Kind::Enum:
+        case CR::Kind::String: return row.defS ? row.defS : "";
+        case CR::Kind::Identity: break;
+    }
+    return {};
+}
+
+// Runs only when the row's value moved, so the default's text is built then and never per frame.
+void Sync(RowState& st, const CR::Row& row, const std::string& now) {
     if (st.primed && now == st.seen) return;
     const bool first = !st.primed;
     st.primed = true;
     st.seen = now;
     if (first || !st.focused) std::snprintf(st.edit, sizeof(st.edit), "%s", now.c_str());
+    const std::string def = CFG::ResolvedText(row, DefaultRaw(row));
+    st.atDefault = CFG::ResolvedText(row, now) == def;
+    if (row.kind == CR::Kind::Flag) st.defaultShown = row.defB ? l10n::Tc("f1", "On") : l10n::Tc("f1", "Off");
+    else st.defaultShown = def.empty() ? l10n::T("empty") : def;
 }
 
 bool EqualNoCase(std::string_view a, std::string_view b) {
@@ -132,7 +153,7 @@ void DrawRow(const CR::Row& row, const char* label) {
     if (st.lastFrame != frame - 1) st.focused = false;
     st.lastFrame = frame;
     const std::string now = CFG::EffectiveText(row);
-    Sync(st, now);
+    Sync(st, row, now);
 
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted(l10n::T(label));
@@ -149,8 +170,17 @@ void DrawRow(const CR::Row& row, const char* label) {
         case CR::Kind::Identity: break;
     }
     ImGui::SameLine();
+    // Off when the value in force already is the default, with the reason on hover: a grey button says why.
+    ImGui::BeginDisabled(st.atDefault);
     if (ImGui::SmallButton(l10n::Label(l10n::Tc("f1", "Reset"), "reset")))
         SubmitLine(std::string("reset ") + row.key);
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+        char tip[kEditMax + 64];
+        if (st.atDefault) std::snprintf(tip, sizeof(tip), "%s", l10n::T("Already at its default."));
+        else l10n::Fmt(tip, sizeof(tip), l10n::T("Resets to %s."), st.defaultShown.c_str());
+        ImGui::SetTooltip("%s", tip);
+    }
     if (!CR::IsLive(&row)) ImGui::TextDisabled("%s", l10n::T("Takes effect at the next session."));
     ImGui::Spacing();
     ImGui::PopID();

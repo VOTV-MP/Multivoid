@@ -269,7 +269,7 @@ void Render() {
     ImGui::Spacing();
     ImGui::TextUnformatted(l10n::T("Gamemode:"));
     ImGui::SameLine();
-    ImGui::TextColored(ui::palette::kAccentText, "%s", s_view.gamemode.empty() ? "?" : s_view.gamemode.c_str());
+    ImGui::TextColored(ui::palette::kAccentText, "%s", s_view.gamemode.empty() ? l10n::T("unknown") : s_view.gamemode.c_str());
     // The two copies the game keeps must agree; when they do not, this peer is not under the rules
     // its world was saved with, and saying so beats showing either copy as the truth.
     if (s_view.differFromSaved > 0) {

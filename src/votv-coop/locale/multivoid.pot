@@ -557,6 +557,10 @@ msgstr ""
 msgid "Allow the backrooms"
 msgstr ""
 
+#: src/ui/server_settings_pane.cpp
+msgid "Already at its default."
+msgstr ""
+
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
 msgid "Also refuse their address"
 msgstr ""
@@ -1467,6 +1471,10 @@ msgid "Not active: this key has not been checked against the game's keys."
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
+msgid "Not available right now: the host is not ready for another request."
+msgstr ""
+
+#: src/ui/cheat_events_pane.cpp
 #, c-format
 msgid "Not bound to %1$s: %2$s Pick another key."
 msgstr ""
@@ -1600,7 +1608,7 @@ msgid "Pick a server from the list first."
 msgstr ""
 
 #: src/ui/cheat_items_pane.cpp
-msgid "Pick an item from the list."
+msgid "Pick an item from the list; a double-click spawns it in front of you."
 msgstr ""
 
 #: src/ui/content_offer_dialog.cpp
@@ -1797,6 +1805,11 @@ msgstr ""
 
 #: src/ui/voice_panel.cpp
 msgid "Rescan devices"
+msgstr ""
+
+#: src/ui/server_settings_pane.cpp
+#, c-format
+msgid "Resets to %s."
 msgstr ""
 
 #: src/ui/cheat_world_pane.cpp
@@ -2156,6 +2169,10 @@ msgstr ""
 
 #: src/coop/world/cover_sync.cpp
 msgid "That is not available right now."
+msgstr ""
+
+#: src/ui/cheat_world_pane.cpp
+msgid "That is you."
 msgstr ""
 
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
@@ -2520,7 +2537,7 @@ msgstr ""
 msgid "The world clock is not available yet -- enter a world."
 msgstr ""
 
-#: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
+#: src/ui/admin_panel.cpp src/ui/cheat_world_pane.cpp src/ui/scoreboard.cpp
 msgid "Their identity is not proved yet."
 msgstr ""
 
@@ -3253,6 +3270,10 @@ msgstr ""
 msgid "duration"
 msgstr ""
 
+#: src/ui/server_settings_pane.cpp
+msgid "empty"
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "event_crys"
 msgstr ""
@@ -3657,7 +3678,7 @@ msgstr ""
 msgid "unk!"
 msgstr ""
 
-#: src/ui/host_save_picker.cpp src/ui/server_browser_panels.cpp
+#: src/ui/host_save_picker.cpp src/ui/server_browser_panels.cpp src/ui/world_rules_panel.cpp
 msgid "unknown"
 msgstr ""
 
@@ -3730,12 +3751,12 @@ msgctxt "f1"
 msgid "Kick"
 msgstr ""
 
-#: src/ui/world_rules_panel.cpp
+#: src/ui/server_settings_pane.cpp src/ui/world_rules_panel.cpp
 msgctxt "f1"
 msgid "Off"
 msgstr ""
 
-#: src/ui/world_rules_panel.cpp
+#: src/ui/server_settings_pane.cpp src/ui/world_rules_panel.cpp
 msgctxt "f1"
 msgid "On"
 msgstr ""
@@ -3763,6 +3784,11 @@ msgstr ""
 #: src/ui/admin_panel.cpp
 msgctxt "f1"
 msgid "Unban"
+msgstr ""
+
+#: src/ui/cheat_events_pane.cpp
+msgctxt "f1"
+msgid "x"
 msgstr ""
 
 #: src/ui/scoreboard.cpp

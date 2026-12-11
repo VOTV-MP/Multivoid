@@ -227,7 +227,7 @@ void RenderEvents() {
         ImGui::SameLine(0.0f, S(2.0f));
         const float clearW = S(18.0f);
         if (hasBind) {
-            if (ImGui::Button("x##clear", ImVec2(clearW, 0))) ClearEventBind(ev.name);
+            if (ImGui::Button(l10n::Label(l10n::Tc("f1", "x"), "clear"), ImVec2(clearW, 0))) ClearEventBind(ev.name);
             if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", l10n::T("Clear keybind"));
         } else {
             ImGui::Dummy(ImVec2(clearW, 0));
@@ -275,7 +275,11 @@ void RenderEvents() {
                 l10n::Fmt(tip, sizeof(tip), l10n::T("%1$s  |  %2$s\nCan wreck a save: Ctrl+click to trigger."), catName, mech);
             else
                 l10n::Fmt(tip, sizeof(tip), l10n::T("%1$s  |  %2$s"), catName, mech);
-            ImGui::SetTooltip("%s", tip);
+            // The button is off when a client cannot ask yet; the tooltip says so, since a grey button gives no reason.
+            ImGui::BeginTooltip();
+            ImGui::TextUnformatted(tip);
+            if (!canAsk) ImGui::TextDisabled("%s", l10n::T("Not available right now: the host is not ready for another request."));
+            ImGui::EndTooltip();
         }
         if (clicked && (!danger || ImGui::GetIO().KeyCtrl)) CH::FireEvent(ev.name);
         if (forceClicked && (!danger || ImGui::GetIO().KeyCtrl)) EF::ForceNow(ev.name);
