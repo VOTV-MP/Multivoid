@@ -66,6 +66,7 @@ FnCache g_setClip    {L"Widget",         L"SetClipping",          nullptr, false
 FnCache g_scrollSet  {L"ScrollBox",      L"SetScrollOffset",      nullptr, false};
 FnCache g_scrollGet  {L"ScrollBox",      L"GetScrollOffset",      nullptr, false};
 FnCache g_scrollEnd  {L"ScrollBox",      L"GetScrollOffsetOfEnd", nullptr, false};
+FnCache g_scrollInto {L"ScrollBox",      L"ScrollWidgetIntoView", nullptr, false};
 FnCache g_scrollFrac {L"ScrollBox",      L"GetViewOffsetFraction", nullptr, false};
 FnCache g_cachedGeom {L"Widget",         L"GetCachedGeometry",    nullptr, false};
 FnCache g_getVis     {L"Widget",         L"GetVisibility",        nullptr, false};
@@ -395,6 +396,17 @@ bool WidgetLocalSize(void* widget, FVector2D& outSize) {
     std::vector<uint8_t> blob;
     if (!ReadCachedGeometry(widget, abs, blob)) return false;
     return GeometrySize(lib, g_localSize, blob, outSize);
+}
+
+// The parameter names are the engine's own (UScrollBox::ScrollWidgetIntoView(WidgetToFind, AnimateScroll,
+// ScrollDestination, Padding)); the destination and the padding stay at the zeroed frame's IntoView and 0. The frame
+// resolves by name, so a name the live class does not carry fails the Set here instead of scrolling nowhere.
+bool ScrollWidgetIntoView(void* scrollBox, void* widget, bool animate) {
+    void* fn = Resolve(g_scrollInto);
+    if (!scrollBox || !widget || !fn) return false;
+    ParamFrame f(fn);
+    if (!f.Set<void*>(L"WidgetToFind", widget) || !f.Set<bool>(L"AnimateScroll", animate)) return false;
+    return Call(scrollBox, f);
 }
 
 bool ViewOffsetFraction(void* scrollBox, float& out) {

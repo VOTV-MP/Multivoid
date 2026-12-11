@@ -173,13 +173,17 @@ std::string Narrow(const std::wstring& w) {
     return s;
 }
 
-// Where the chosen world currently sits, or -1 for New game; resolved by name on every read, so a
-// re-sort under an open window cannot move the selection to a different save.
-int SlotIndex() {
-    if (g_selectedSlot.empty()) return -1;
+// Where the chosen world currently sits, or -1 for New game. Resolved by name, so a re-sort under an
+// open window cannot move the selection to a different save, and resolved when the name or the list
+// changes (ResolveSelected), not on every read: the reads are per tick, the scan is a wstring compare
+// per save.
+int g_selIdx = -1;
+int SlotIndex() { return g_selIdx; }
+void ResolveSelected() {
+    g_selIdx = -1;
+    if (g_selectedSlot.empty()) return;
     for (size_t i = 0; i < g_saves.size(); ++i)
-        if (g_saves[i].slot == g_selectedSlot) return static_cast<int>(i);
-    return -1;
+        if (g_saves[i].slot == g_selectedSlot) { g_selIdx = static_cast<int>(i); return; }
 }
 
 // The save rows, parallel to g_saves. Index -1 is the New Game row, a permanent child that exists
@@ -190,16 +194,27 @@ std::vector<FramedRow> g_saveRows;
 // A runtime repaint, so every write dispatches: the raw variants write a property UMG already
 // baked into the Slate widget at attach and change nothing on screen (this window's hover
 // highlight never drew that way); Raw is correct at build time only.
+// One world row, `-1` the New Game row: a hover change repaints the rows it touched and no others.
+void PaintWorldRow(int i) {
+    if (i == -1) {
+        HR::PaintRow(g_newGameRow, g_selectedSlot.empty(), g_hoverRow == -1, false, /*accentA=*/true);
+        return;
+    }
+    if (i < 0 || i >= g_visibleSaves || i >= static_cast<int>(g_saveRows.size())) return;
+    HR::PaintRow(g_saveRows[static_cast<size_t>(i)], SlotIndex() == i, g_hoverRow == i,
+                 i < static_cast<int>(g_saves.size()) && g_saves[static_cast<size_t>(i)].versionConflict);
+}
+
+void PaintConnRow(int i) {
+    if (i >= 0 && i < kConnCount) HR::PaintRow(g_connRows[i], g_connMode == i, g_hoverConn == i);
+}
+
+// Every row: for a new list or a new choice, which change what several rows show.
 void RepaintAll() {
-    HR::PaintRow(g_newGameRow, g_selectedSlot.empty(), g_hoverRow == -1, false, /*accentA=*/true);
-    const int sel = SlotIndex();
-    for (int i = 0; i < g_visibleSaves && i < static_cast<int>(g_saveRows.size()); ++i)
-        HR::PaintRow(g_saveRows[static_cast<size_t>(i)], sel == i, g_hoverRow == i,
-                     i < static_cast<int>(g_saves.size()) &&
-                         g_saves[static_cast<size_t>(i)].versionConflict);
+    PaintWorldRow(-1);
+    for (int i = 0; i < g_visibleSaves; ++i) PaintWorldRow(i);
     HD::Repaint();
-    for (int i = 0; i < kConnCount; ++i)
-        HR::PaintRow(g_connRows[i], g_connMode == i, g_hoverConn == i);
+    for (int i = 0; i < kConnCount; ++i) PaintConnRow(i);
 }
 
 // The detail panel for the chosen world. A change of panel moves the footer, so the fit probe
@@ -368,6 +383,7 @@ void SyncSaves() {
     if (g_synced && sb::Revision() == g_savesRev) return;
     g_savesRev = sb::CopySaves(g_saves);
     g_synced   = true;
+    ResolveSelected();
 
     const int want = static_cast<int>(g_saves.size()) > kMaxSaveRows
                          ? kMaxSaveRows : static_cast<int>(g_saves.size());
@@ -440,8 +456,15 @@ void UpdateHover() {
         for (int i = 0; i < kConnCount; ++i)
             if (g_connRows[i].box && NS::WidgetContains(g_connRows[i].box, hx, hy)) { g_hoverConn = i; break; }
     }
+    const int prevBackup = HD::Hovered();
     const bool backupChanged = HD::ResolveHover(resolved && saveChosen);
-    if (g_hoverRow != prevRow || g_hoverConn != prevConn || backupChanged) RepaintAll();
+    // Only the rows the pointer left and entered: -2 is no row, -1 the New Game row.
+    if (g_hoverRow != prevRow) {
+        if (prevRow >= -1) PaintWorldRow(prevRow);
+        if (g_hoverRow >= -1) PaintWorldRow(g_hoverRow);
+    }
+    if (g_hoverConn != prevConn) { PaintConnRow(prevConn); PaintConnRow(g_hoverConn); }
+    if (backupChanged) { HD::RepaintRow(prevBackup); HD::RepaintRow(HD::Hovered()); }
 }
 
 // Next hands the two choices made here to step two, which owns the host call: a hosting path here
@@ -502,7 +525,10 @@ void PollChrome() {
     // whoever is using the machine.
     if (!ui::native_pointer::Held() && !coop::input::input_owner::IsForeground()) return;
 
-    const bool esc = (::GetAsyncKeyState(VK_ESCAPE) & 0x8000) != 0;
+    // The key is the physical one, whichever window is in front: under a drill's held pointer the window may be in the
+    // background, and an Escape pressed in another application is not this window's.
+    const bool escReadable = !ui::native_pointer::Held() || coop::input::input_owner::IsForeground();
+    const bool esc = escReadable && (::GetAsyncKeyState(VK_ESCAPE) & 0x8000) != 0;
     if (!g_escPrimed) { g_escPrimed = !esc; g_prevEsc = esc; }
     else if (g_prevEsc && !esc) { g_prevEsc = esc; Hide("ESC"); return; }
     else g_prevEsc = esc;
@@ -527,7 +553,7 @@ void PollChrome() {
             g_connMode = i; RepaintAll(); return;
         }
     if (g_newGameRow.box && NS::WidgetContains(g_newGameRow.box, hx, hy)) {
-        g_selectedSlot.clear(); HD::SelectionChanged(); DropConflictWarning();
+        g_selectedSlot.clear(); ResolveSelected(); HD::SelectionChanged(); DropConflictWarning();
         SyncDetails(); RepaintAll(); return;
     }
     // The row under the cursor is known from the hover pass (geometry, for the reason recorded
@@ -538,6 +564,7 @@ void PollChrome() {
         const std::wstring& clicked = g_saves[static_cast<size_t>(g_hoverRow)].slot;
         if (clicked != g_selectedSlot) {
             g_selectedSlot = clicked;
+            ResolveSelected();
             HD::SelectionChanged();
             DropConflictWarning();
             SyncDetails();

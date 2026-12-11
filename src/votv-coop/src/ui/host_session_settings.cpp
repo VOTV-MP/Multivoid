@@ -324,7 +324,10 @@ void PollChrome() {
     // ESC. A focused field owns it first, and this poll reads the physical key, so it asks the
     // field at the release edge (below) whether the Escape was its own; the field blurs on
     // WM_KEYDOWN, so a focus test here is always already false.
-    const bool esc = (::GetAsyncKeyState(VK_ESCAPE) & 0x8000) != 0;
+    // Under a drill's held pointer the window may be in the background, and an Escape pressed in another application
+    // is not this window's.
+    const bool escReadable = !ui::native_pointer::Held() || coop::input::input_owner::IsForeground();
+    const bool esc = escReadable && (::GetAsyncKeyState(VK_ESCAPE) & 0x8000) != 0;
     // Primed only once the key is up, or a window opening under a held Escape would close on the
     // release.
     if (!g_escPrimed) { g_escPrimed = !esc; g_prevEsc = esc; }

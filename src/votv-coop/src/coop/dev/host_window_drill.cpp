@@ -21,6 +21,7 @@
 #include "ue_wrap/engine/image_header.h"
 #include "ue_wrap/engine/save_browser.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/world_identity.h"
 
 #include <windows.h>
 
@@ -47,13 +48,14 @@ constexpr uint64_t kBoundMs = 90000;
 // a tick's changes after the tick. A margin for the picture, never a way to reach a milestone.
 constexpr int kShotLagTicks = 4;
 
-enum class Arm { Off, Green, RedRowShift };
+enum class Arm { Off, Green, RedRowShift, RedPreview };
 
 Arm WhichArm() {
     static const Arm a = [] {
         const std::string s = coop::config::ResolveEnum(::coop::config_registry::rows::host_window_drill);
         if (s == "green") return Arm::Green;
         if (s == "red_row_shift") return Arm::RedRowShift;
+        if (s == "red_preview") return Arm::RedPreview;
         return Arm::Off;
     }();
     return a;
@@ -119,8 +121,7 @@ After        g_after = After::OpenHost;
 int          g_rowIdx = -1;
 std::wstring g_rowSlot;
 int32_t      g_wantW = 0, g_wantH = 0;
-float        g_askedRowY = -1.f;     // where the row stood when the list was last asked to scroll
-bool         g_scrollAsked = false;
+bool         g_scrollAsked = false;  // the list was asked to bring the picked row into view
 std::wstring g_backupSlot;           // the backup row the drill pressed
 int          g_backupIdx = -1;
 int          g_nextPresses = 0;
@@ -202,16 +203,43 @@ int PickSaveWithPreview() {
     return -1;
 }
 
-// Whether `row` lies inside `list`, both as rects in the space WidgetScreenRect reports.
-bool RowInView(void* row, void* list, float& rowTop, float& deltaSlate) {
+// What the scroll step sees of the row and the list, the four things that say why a row does or does not come into
+// view: the list's own offset and its end (the scrollable travel, the box's last arranged extent), the row's rect against
+// the list's (the last PAINTED geometry: a row that was never inside the view has none, a zero rect), and whether each
+// was laid out at all.
+struct ScrollSeen {
+    float offset = 0.f, end = 0.f;
+    float rowTop = 0.f, rowBottom = 0.f, viewTop = 0.f, viewBottom = 0.f;
+    bool  rowLaidOut = false, listLaidOut = false, inView = false;
+};
+
+ScrollSeen SeeScroll(void* row, void* list) {
+    ScrollSeen s;
     ue_wrap::FVector2D rtl{}, rsz{}, ltl{}, lsz{};
-    float scale = 0.f;
-    if (!row || !list || !U::WidgetScreenRect(row, rtl, rsz, &scale) || !U::WidgetScreenRect(list, ltl, lsz) ||
-        rsz.Y < 1.f || lsz.Y < 1.f || scale <= 0.f)
-        return false;
-    rowTop = rtl.Y;
-    deltaSlate = (rtl.Y - ltl.Y) / scale;
-    return rtl.Y >= ltl.Y - 2.f && rtl.Y + rsz.Y <= ltl.Y + lsz.Y + 2.f;
+    s.rowLaidOut  = row && U::WidgetScreenRect(row, rtl, rsz) && rsz.Y >= 1.f;
+    s.listLaidOut = list && U::WidgetScreenRect(list, ltl, lsz) && lsz.Y >= 1.f;
+    if (list) { U::ScrollOffset(list, s.offset); U::ScrollOffsetOfEnd(list, s.end); }
+    s.rowTop = rtl.Y; s.rowBottom = rtl.Y + rsz.Y;
+    s.viewTop = ltl.Y; s.viewBottom = ltl.Y + lsz.Y;
+    s.inView = s.rowLaidOut && s.listLaidOut && s.rowTop >= s.viewTop - 2.f && s.rowBottom <= s.viewBottom + 2.f;
+    return s;
+}
+
+// One line each time what the step sees changes (to the pixel), so a run that fails to scroll says why.
+void LogScrollChange(const ScrollSeen& s) {
+    static long last[7] = {-1, -1, -1, -1, -1, -1, -1};
+    const long now[7] = {static_cast<long>(s.offset), static_cast<long>(s.end), static_cast<long>(s.rowTop),
+                         static_cast<long>(s.rowBottom), static_cast<long>(s.viewTop), static_cast<long>(s.viewBottom),
+                         (s.rowLaidOut ? 1 : 0) | (s.listLaidOut ? 2 : 0) | (g_scrollAsked ? 4 : 0)};
+    bool same = true;
+    for (int i = 0; i < 7; ++i) same = same && now[i] == last[i];
+    if (same) return;
+    for (int i = 0; i < 7; ++i) last[i] = now[i];
+    UE_LOGI("host-window: scroll -- list offset %.1f of %.1f; row y %.0f..%.0f against view y %.0f..%.0f; row laid out=%d "
+            "list laid out=%d in view=%d, asked=%d",
+            static_cast<double>(s.offset), static_cast<double>(s.end), static_cast<double>(s.rowTop),
+            static_cast<double>(s.rowBottom), static_cast<double>(s.viewTop), static_cast<double>(s.viewBottom),
+            s.rowLaidOut ? 1 : 0, s.listLaidOut ? 1 : 0, s.inView ? 1 : 0, g_scrollAsked ? 1 : 0);
 }
 
 // The first backup row of the chosen save, or -1: the rows are the game's folder order, the main save's own among them.
@@ -253,6 +281,13 @@ void RunAfter() {
 
 }  // namespace
 
+bool Disabled(Fix fix) {
+    switch (fix) {
+    case Fix::PreviewImport: return WhichArm() == Arm::RedPreview;
+    }
+    return false;
+}
+
 void OnMenuGone() {
     // Before the hold nothing leaks, and the run waits on its own bound; held, no tick will come to give it back.
     if (WhichArm() == Arm::Off || g_step == Step::Done || !ui::native_pointer::Held()) return;
@@ -260,8 +295,21 @@ void OnMenuGone() {
            (std::string("the menu was destroyed while waiting for ") + StepWaits(g_step, g_press)).c_str());
 }
 
+namespace {
+
+// A world loading under a held pointer: the menu is destroyed with no menu tick to say so, and the pointer would stay held
+// for the whole game that follows.
+void OnWorldChange() noexcept {
+    if (WhichArm() == Arm::Off || g_step == Step::Done || !ui::native_pointer::Held()) return;
+    Finish(RV::Outcome::Invalid, "the world changed while the drill held the pointer");
+}
+
+}  // namespace
+
 void Tick(void* menu, bool browserShown) {
     if (WhichArm() == Arm::Off || g_step == Step::Done || !menu) return;
+    static const bool listening = ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
+    (void)listening;
     if (g_stepMs == 0) g_stepMs = ::GetTickCount64();
     g_browserShown = browserShown;
 
@@ -321,25 +369,24 @@ void Tick(void* menu, bool browserShown) {
         return;
 
     case Step::Scroll: {
-        // The row may sit below the list's view. The list's own scroll call (UScrollBox::SetScrollOffset) brings it in: it is
-        // asked for the row's distance from the list's top, and asked again only when the row has moved since (a layout
-        // that has not caught up leaves it where it was).
+        // The row may sit below the list's view, where it has never been painted and so has no geometry to compute an
+        // offset from (a zero rect). The box's own ScrollWidgetIntoView works from the geometry it arranged, and holds the
+        // request until it can honour it: it is asked once, when the list itself is laid out, and the step then waits
+        // for the row to be painted inside the view.
         void* const row = HW::SaveRowWidget(g_rowIdx);
         void* const list = HW::SaveListWidget();
-        float rowTop = 0.f, delta = 0.f;
-        if (!LaidOut(row) || !LaidOut(list)) return;
-        if (RowInView(row, list, rowTop, delta)) {
+        const ScrollSeen seen = SeeScroll(row, list);
+        LogScrollChange(seen);
+        if (seen.inView) {
             BeginPress(Press::Row);
             return;
         }
-        if (g_scrollAsked && rowTop == g_askedRowY) return;
-        float now = 0.f;
-        if (!U::ScrollOffset(list, now) || !U::SetScrollOffset(list, now + delta)) {
-            Finish(RV::Outcome::Invalid, "the save list could not be scrolled to the picked row");
+        if (g_scrollAsked || !seen.listLaidOut) return;
+        if (!U::ScrollWidgetIntoView(list, row, false)) {
+            Finish(RV::Outcome::Invalid, "the save list could not be asked to scroll the picked row into view");
             return;
         }
         g_scrollAsked = true;
-        g_askedRowY = rowTop;
         return;
     }
 

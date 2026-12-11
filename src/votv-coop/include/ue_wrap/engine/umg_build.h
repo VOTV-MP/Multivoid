@@ -157,6 +157,13 @@ bool SetScrollOffset(void* scrollBox, float offset);
 bool ScrollOffset(void* scrollBox, float& out);
 bool ScrollOffsetOfEnd(void* scrollBox, float& out);
 
+// UScrollBox::ScrollWidgetIntoView: the box scrolls so that `widget`, one of its descendants, is in its view, by the
+// geometry the box arranged (not the one last painted). A row outside the view is never painted, so its cached geometry
+// is a zero rect and a caller that computes an offset from the row's rect has nothing to compute from; this is the way
+// to bring such a row in. The request is held by the box until it can be honoured, so the move shows a frame or two
+// later. GAME THREAD. False when the function or a parameter name did not resolve, or the call was refused.
+bool ScrollWidgetIntoView(void* scrollBox, void* widget, bool animate = false);
+
 // Where the view is, as a share of the CONTENT: 0 at the top, travel/content at the bottom
 // (0.4945 on a list about twice its viewport), never 1. Read this, not ScrollOffset, whenever the
 // question is "did it move": GetScrollOffset echoes the request (asked for a million it returns a

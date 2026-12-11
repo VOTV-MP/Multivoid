@@ -2,9 +2,11 @@
 
 #include "ui/host_window_details.h"
 
+#include "coop/dev/host_window_drill.h"   // the red arm that drops the screenshot
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
 #include "ui/host_window_rows.h"
+#include "ui/native_pointer.h"
 #include "ui/native_screen.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
@@ -66,6 +68,11 @@ NS::HoverTracker        g_backupHover;
 int                     g_visibleBackups = 0;
 int                     g_hoverBackup    = -1;
 
+// What PollHover remembers to spend a dispatch only when something could have changed.
+long g_hoverX = -1, g_hoverY = -1;
+int  g_hoverCount = -1;
+bool g_hoverOwed = true;   // the tracker owes a pass: the pointer moved, or the list was rebuilt
+
 // Empty is the main save (also an orphan backup's own single row).
 std::wstring g_selectedBackupSlot;
 
@@ -78,16 +85,22 @@ int g_panel = -1;
 std::wstring g_previewLoadedSlot;
 bool         g_previewKnown = false;
 
-// The screenshot's bytes travel from a reader thread to the game thread through one mailbox. Reading
-// a save for its screenshot parses the whole file (15 MB and more), which is no work for the menu
-// tick; the image import is an engine call and stays on the game thread. `seq` numbers the requests:
-// a reader that finds a newer one when it finishes drops its bytes, so a slot no longer chosen never
-// lands. Never destroyed: a reader may still be running when the module's statics are.
+// The screenshot's bytes travel from a reader thread to the game thread through one mailbox. The read
+// walks the save's property headers (seeking past every other property, a file read per header) and
+// takes one block of at most 8 MiB: file I/O the menu tick should not wait on; the image import is an
+// engine call and stays on the game thread. `seq` numbers the requests and the newest wins: a request
+// that arrives while the reader is busy replaces the one waiting, and the reader never starts a
+// read for a request that a newer one has replaced, so at most one thread exists and a slot no longer
+// chosen is neither read nor landed. Never destroyed: the reader may still be running when the
+// module's statics are.
 struct PreviewMail {
     std::mutex           mu;
     uint64_t             seq      = 0;   // the newest request
     uint64_t             readySeq = 0;   // the request whose bytes sit in `bytes` (empty: no screenshot)
     std::vector<uint8_t> bytes;
+    bool                 running  = false;   // a reader thread exists
+    uint64_t             waitSeq  = 0;       // the request the next read is for, 0 when none waits
+    std::wstring         waitPath;
 };
 PreviewMail& Mail() {
     static PreviewMail* m = new PreviewMail;
@@ -101,7 +114,32 @@ uint64_t NewPreviewRequest() {
     PreviewMail& m = Mail();
     std::lock_guard<std::mutex> lk(m.mu);
     m.bytes.clear();
+    m.waitSeq = 0;   // a waiting request is superseded: nothing is read for it
     return ++m.seq;
+}
+
+// The one reader: takes the waiting request, reads it, delivers it when it is still the newest, and
+// goes on to the next waiting one; it ends when none waits.
+void ReaderLoop() {
+    PreviewMail& m = Mail();
+    for (;;) {
+        uint64_t seq = 0;
+        std::wstring path;
+        {
+            std::lock_guard<std::mutex> lk(m.mu);
+            if (m.waitSeq == 0 || m.waitSeq != m.seq) { m.waitSeq = 0; m.running = false; return; }
+            seq = m.waitSeq;
+            path = std::move(m.waitPath);
+            m.waitSeq = 0;
+        }
+        std::vector<uint8_t> bytes;
+        if (!ue_wrap::gvas_meta::ReadSlotPreview(path, bytes)) bytes.clear();
+        std::lock_guard<std::mutex> lk(m.mu);
+        if (m.seq != seq) continue;   // a newer request took over while this one read
+        m.bytes.swap(bytes);
+        m.readySeq = seq;
+        g_previewReady.store(seq, std::memory_order_release);
+    }
 }
 
 void ShowPreview(void* tex) {
@@ -125,18 +163,16 @@ void SyncPreviewImage(const sb::SaveInfo* target) {
     if (!target) return;
 
     g_previewShown = 0;
-    const uint64_t seq = g_previewWanted;
-    std::wstring path = sb::SaveGamesDir() + target->slot + L".sav";
-    std::thread([path = std::move(path), seq] {
-        std::vector<uint8_t> bytes;
-        if (!ue_wrap::gvas_meta::ReadSlotPreview(path, bytes)) bytes.clear();
-        PreviewMail& m = Mail();
+    PreviewMail& m = Mail();
+    bool start = false;
+    {
         std::lock_guard<std::mutex> lk(m.mu);
-        if (m.seq != seq) return;   // a newer request took over while this one read
-        m.bytes.swap(bytes);
-        m.readySeq = seq;
-        g_previewReady.store(seq, std::memory_order_release);
-    }).detach();
+        m.waitSeq  = g_previewWanted;   // replaces a request that was still waiting
+        m.waitPath = sb::SaveGamesDir() + target->slot + L".sav";
+        start = !m.running;
+        m.running = true;
+    }
+    if (start) std::thread(&ReaderLoop).detach();
 }
 
 bool SetPanel(int which) {
@@ -235,11 +271,13 @@ void Forget() {
     g_backupHover.Reset();
     g_visibleBackups = 0;
     g_hoverBackup    = -1;
+    g_hoverCount     = -1;
+    g_hoverOwed      = true;
     g_selectedBackupSlot.clear();
     g_panel = -1;
     g_previewLoadedSlot.clear();
     g_previewKnown = false;
-    // A reader still running for the menu that went is answered by nobody.
+    // A reader still running for the menu that went is answered by nobody (and a waiting read is dropped).
     g_previewWanted = NewPreviewRequest();
     g_previewShown  = g_previewWanted;
 }
@@ -272,12 +310,15 @@ void Pump() {
     }
     g_previewShown = g_previewWanted;
     if (bytes.empty()) return;   // the save holds no screenshot: the placeholder stays
+    // The drill's red arm: the bytes are dropped, the request answered, and the image left without a texture.
+    if (coop::dev::host_window_drill::Disabled(coop::dev::host_window_drill::Fix::PreviewImport)) return;
     ShowPreview(U::CreateTextureFromImageBytes(bytes.data(), bytes.size()));
 }
 
 void BecameLive() {
     g_backupHover.Reset();
     g_hoverBackup = -1;
+    g_hoverOwed = true;
 }
 
 const sb::SaveInfo* Target(const sb::SaveInfo& parent) {
@@ -292,6 +333,7 @@ void SelectionChanged() {
     g_selectedBackupSlot.clear();
     g_backupHover.Reset();
     g_hoverBackup = -1;
+    g_hoverOwed = true;
 }
 
 bool Sync(const sb::SaveInfo* parent) {
@@ -377,18 +419,38 @@ bool Sync(const sb::SaveInfo* parent) {
     return true;
 }
 
-void Repaint() {
-    for (int i = 0; i < g_visibleBackups && i < static_cast<int>(g_items.size()) &&
-                    i < static_cast<int>(g_backupRows.size()); ++i) {
-        const BackupItem& it = g_items[static_cast<size_t>(i)];
-        const bool sel = it.isMain ? g_selectedBackupSlot.empty() : it.slot == g_selectedBackupSlot;
-        HR::PaintRow(g_backupRows[static_cast<size_t>(i)], sel, g_hoverBackup == i, it.conflict,
-                     it.isMain);
-    }
+void RepaintRow(int i) {
+    if (i < 0 || i >= g_visibleBackups || i >= static_cast<int>(g_items.size()) ||
+        i >= static_cast<int>(g_backupRows.size()))
+        return;
+    const BackupItem& it = g_items[static_cast<size_t>(i)];
+    const bool sel = it.isMain ? g_selectedBackupSlot.empty() : it.slot == g_selectedBackupSlot;
+    HR::PaintRow(g_backupRows[static_cast<size_t>(i)], sel, g_hoverBackup == i, it.conflict, it.isMain);
 }
 
+void Repaint() {
+    for (int i = 0; i < g_visibleBackups; ++i) RepaintRow(i);
+}
+
+int Hovered() { return g_hoverBackup; }
+
 bool PollHover(bool saveChosen) {
-    return saveChosen && g_backupHover.Poll(g_backupList, g_visibleBackups);
+    if (!saveChosen) { g_hoverOwed = false; return false; }
+    long x = 0, y = 0;
+    const bool have = ui::native_pointer::Client(x, y);
+    const bool moved = have && (x != g_hoverX || y != g_hoverY);
+    if (have) { g_hoverX = x; g_hoverY = y; }
+    // The tracker's idle tick is a dispatch. Rows that fit the view cannot scroll, so the pointer is the
+    // only thing that moves one under it: ask while it moves, and until the settling pass it owes after
+    // it stops; a list taller than its view can also scroll under a still pointer, and is asked every tick.
+    const bool canScroll = g_visibleBackups * (kBackupRowH + NS::kListGapPx) >
+                           kBackupListH - 2.f * NS::kNativeRingPx;
+    const bool countChanged = g_visibleBackups != g_hoverCount;
+    if (!(moved || g_hoverOwed || canScroll || countChanged)) return false;
+    g_hoverCount = g_visibleBackups;
+    const bool acted = g_backupHover.Poll(g_backupList, g_visibleBackups);
+    g_hoverOwed = acted || moved;
+    return acted;
 }
 
 bool ResolveHover(bool saveChosen) {
