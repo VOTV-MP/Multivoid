@@ -64,7 +64,11 @@ Bytes MakePng(const uint8_t* rgba, int32_t w, int32_t h) {
 
 }  // namespace
 
-EncodeResult ProcessEncode(const EncodeJob& job, const std::atomic<bool>* stopping) {
+EncodeResult ProcessEncode(EncodeJob job, const std::atomic<bool>* stopping) {
+    return ProcessEncodeSteps(job, stopping, YieldFn());
+}
+
+EncodeResult ProcessEncodeSteps(EncodeJob& job, const std::atomic<bool>* stopping, const YieldFn& yieldNow) {
     EncodeResult out;
     out.tag = job.tag;
     const auto halted = [stopping] { return stopping && stopping->load(std::memory_order_relaxed); };
@@ -79,13 +83,11 @@ EncodeResult ProcessEncode(const EncodeJob& job, const std::atomic<bool>* stoppi
             out.end = EncodeResult::End::Stopped;
             return out;
         }
-        // The readback's B, G, R, A to the R, G, B, A the PNG holds.
-        Bytes rgba(job.pixels.size());
-        for (size_t i = 0; i < rgba.size(); i += kChannels) {
-            rgba[i] = job.pixels[i + 2];
-            rgba[i + 1] = job.pixels[i + 1];
-            rgba[i + 2] = job.pixels[i];
-            rgba[i + 3] = job.pixels[i + 3];
+        // The readback's B, G, R, A to the R, G, B, A the PNG holds, in place and once: a run that carries on finds them swapped.
+        Bytes& rgba = job.pixels;
+        if (!job.swapped) {
+            for (size_t i = 0; i < rgba.size(); i += kChannels) std::swap(rgba[i], rgba[i + 2]);
+            job.swapped = true;
         }
         // The sizes tried: the picture's own long side, then every step of the ladder under it.
         const int32_t longSide = std::max(w, h);
@@ -95,7 +97,7 @@ EncodeResult ProcessEncode(const EncodeJob& job, const std::atomic<bool>* stoppi
         for (const int32_t s : kEncodeSides)
             if (s < longSide) sides[count++] = s;
         Bytes scaled;
-        for (size_t i = 0; i < count; ++i) {
+        for (size_t i = job.step; i < count; ++i) {
             if (halted()) {
                 out.end = EncodeResult::End::Stopped;
                 return out;
@@ -112,7 +114,14 @@ EncodeResult ProcessEncode(const EncodeJob& job, const std::atomic<bool>* stoppi
                 out.end = EncodeResult::End::Failed;
                 return out;
             }
-            if (png.size() > job.maxBytes) continue;
+            if (png.size() > job.maxBytes) {
+                job.step = i + 1;
+                if (job.step < count && yieldNow && yieldNow()) {
+                    out.end = EncodeResult::End::Yielded;
+                    return out;
+                }
+                continue;
+            }
             if (halted()) {
                 out.end = EncodeResult::End::Stopped;
                 return out;

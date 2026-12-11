@@ -272,7 +272,18 @@ bool BulkWorker::RunNext_(std::unique_lock<std::mutex>& lk) {
         encode_.pop_front();
         ++running_;
         lk.unlock();
-        EncodeResult out = ProcessEncode(job, &stopping_);
+        // Between ladder steps the job gives the thread up when a receive or send job has arrived (one lock, taken here, not held).
+        const YieldFn yieldNow = [this] {
+            std::lock_guard<std::mutex> peek(mu_);
+            return !receive_.empty() || !send_.empty();
+        };
+        EncodeResult out = ProcessEncodeSteps(job, &stopping_, yieldNow);
+        if (out.end == EncodeResult::End::Yielded) {   // back at the FRONT, its state kept in the job: it carries on after them
+            lk.lock();
+            encode_.push_front(std::move(job));
+            --running_;
+            return true;
+        }
         Bytes().swap(job.pixels);  // the readback is spent
         lk.lock();
         encoded_.push_back(std::move(out));

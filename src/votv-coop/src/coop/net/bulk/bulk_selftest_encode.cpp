@@ -97,6 +97,22 @@ void TestEncode(Checker& check) {
     check(tall.Ok() && tall.width == 1024 && down.Ok() && down.width < 1024 && down.png && down.png->size() <= tight.maxBytes,
           "a picture whose 1024 PNG is over the budget steps down to a smaller size that fits");
 
+    // A yield at every step leaves the result byte for byte what the run to the end made.
+    EncodeJob stepped = JobOf(Rows(1024, 1024), 1024, 1024, 15);
+    stepped.maxBytes = tight.maxBytes;
+    const YieldFn always = [] { return true; };
+    int yields = 0;
+    EncodeResult piecewise = ProcessEncodeSteps(stepped, nullptr, always);
+    while (piecewise.end == End::Yielded && yields < 8) {
+        ++yields;
+        piecewise = ProcessEncodeSteps(stepped, nullptr, always);
+    }
+    check(yields >= 1 && piecewise.Ok() && piecewise.width == down.width && piecewise.height == down.height && piecewise.png && down.png &&
+              *piecewise.png == *down.png && std::memcmp(piecewise.sha256, down.sha256, 32) == 0,
+          "an encode yielded at every ladder step ends with the bytes and the id of the one that ran straight through");
+    EncodeJob fits = JobOf(Flat(64, 64), 64, 64, 23);
+    check(ProcessEncodeSteps(fits, nullptr, always).Ok(), "a job whose first size fits has nothing to yield at");
+
     EncodeJob nothing = JobOf(Flat(64, 64), 64, 64, 16);
     nothing.maxBytes = 1;
     const EncodeResult none = ProcessEncode(nothing);

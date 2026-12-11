@@ -6,7 +6,8 @@
 // IEND) and steps down through the long sides {1024, 768, 512} -- a box-filter downscale of the pixels it already holds, never
 // a second read -- until the PNG fits `maxBytes`; a picture whose long side is already under a step starts at its own size.
 // The PNG's SHA-256 is its id. A 512 x 512 RGBA picture is at most about 1.05 MB, so the ladder always ends by 512 under the
-// default budget. Pure: no engine object, any thread. The worker runs it only when no receive or send job waits.
+// default budget. Pure: no engine object, any thread. The worker runs it only when no receive or send job waits, and
+// gives the thread up between ladder steps when one arrives (ProcessEncodeSteps).
 
 #pragma once
 
@@ -15,6 +16,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 
 namespace coop::net::bulk {
 
@@ -29,6 +31,10 @@ struct EncodeJob {
     int32_t  width = 0;
     int32_t  height = 0;
     size_t   maxBytes = kEncodeMaxBytes;
+    // The state a yielded run leaves, for the next run to take up: `pixels` already hold R, G, B, A and `step` is the next ladder
+    // step to try. A job nobody has run is {false, 0}.
+    bool     swapped = false;
+    size_t   step = 0;
 };
 
 struct EncodeResult {
@@ -38,6 +44,7 @@ struct EncodeResult {
         TooBig,     // no step of the ladder fits `maxBytes` (cannot happen under the default budget)
         Stopped,    // the worker was stopping
         Failed,     // an allocation or the hash failed
+        Yielded,    // not finished: the job holds its state and runs again where it left off (ProcessEncodeSteps only)
     };
     uint64_t tag = 0;
     End      end = End::Failed;
@@ -49,7 +56,13 @@ struct EncodeResult {
 };
 
 // The job's work, as a pure function so the worker and the selftest run the same code. `stopping` (the worker's flag) is read
-// before the swap and between size steps. Catches every exception.
-EncodeResult ProcessEncode(const EncodeJob& job, const std::atomic<bool>* stopping = nullptr);
+// before the swap and between size steps. Catches every exception. Runs to the end.
+EncodeResult ProcessEncode(EncodeJob job, const std::atomic<bool>* stopping = nullptr);
+
+// The same work in steps: after a PNG that is over the budget, and before the next downscale, `yieldNow` is asked whether another
+// job waits; when it says yes the run returns End::Yielded with the job's state kept in `job`, and the next call with the same
+// `job` carries on. The finished result is byte-identical to ProcessEncode's, however often it yielded.
+using YieldFn = std::function<bool()>;
+EncodeResult ProcessEncodeSteps(EncodeJob& job, const std::atomic<bool>* stopping, const YieldFn& yieldNow);
 
 }  // namespace coop::net::bulk
