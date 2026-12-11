@@ -2,6 +2,8 @@
 
 #include "coop/props/record_feeder.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/net/blob_chunks.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/session.h"
@@ -19,6 +21,22 @@ namespace {
 const char* LaneName(uint8_t lane) { return lane == static_cast<uint8_t>(Lane::Record) ? "record" : "contents"; }
 
 Feeder g_feeder;
+dev::Observer g_observer = nullptr;
+
+void Notify(dev::Event ev, const FeedKey& k, int slot, size_t bytes, uint64_t hash) {
+    if (g_observer) g_observer(ev, k, slot, bytes, hash);
+}
+
+// The drill's reds (never set in play): the feeder keeps no stickiness, so a small publish goes at once on Default behind a stream;
+// and a body over the blob ceiling is refused, as it was before the bulk path.
+bool RedFeederOff() {
+    static const bool v = coop::config::ResolveFlag(coop::config_registry::rows::record_feeder_off);
+    return v;
+}
+bool RedBulkOff() {
+    static const bool v = coop::config::ResolveFlag(coop::config_registry::rows::bulk_record_off);
+    return v;
+}
 
 }  // namespace
 
@@ -74,7 +92,7 @@ const Feeder::PeerFeed* Feeder::Find_(int slot, Lane lane) const {
 
 bool Feeder::Held(const FeedKey& key, int slot) const {
     const PeerFeed* pf = Find_(slot, static_cast<Lane>(key.lane));
-    return pf && (pf->dirty.count(key) != 0 || (pf->inflight && pf->inKey == key));
+    return !RedFeederOff() && pf && (pf->dirty.count(key) != 0 || (pf->inflight && pf->inKey == key));
 }
 
 bool Feeder::Take(const FeedKey& key, int slot, size_t bodyBytes, bool fanout, const Kept* kept) {
@@ -85,7 +103,7 @@ bool Feeder::Take(const FeedKey& key, int slot, size_t bodyBytes, bool fanout, c
     if (conn == 0) return false;
     const PeerKey pk{conn, key.lane};
     const auto found = peers_.find(pk);
-    const bool sticky = found != peers_.end() &&
+    const bool sticky = !RedFeederOff() && found != peers_.end() &&
                         (found->second.dirty.count(key) != 0 || (found->second.inflight && found->second.inKey == key));
     if (!sticky && bodyBytes <= ops.smallCeiling()) return false;
     PeerFeed& pf = peers_[pk];
@@ -180,6 +198,7 @@ void Feeder::DrainEnds_(uint64_t now) {
         switch (Classify(n.state, n.reason)) {
         case EndClass::Done:
             UE_LOGI("record_feeder: slot %d %s key '%ls' done", pf.slot, LaneName(k.lane), k.key.c_str());
+            Notify(dev::Event::Done, k, pf.slot, 0, pf.inHash);
             break;
         case EndClass::Transient: {
             const auto ins = pf.dirty.try_emplace(k);   // a newer publish that already marked the key stays as it is
@@ -255,7 +274,9 @@ void Feeder::Turn_(const PeerKey& pk, PeerFeed& pf, uint64_t now) {
             pf.inFanout = e.fanout;
             pf.dirty.erase(k);
             if (ops.sent) ops.sent(pf.slot, k, body, head, true);
-            UE_LOGI("record_feeder: slot %d %s key '%ls' streams %zu B", pf.slot, LaneName(k.lane), k.key.c_str(), body.size());
+            UE_LOGI("record_feeder: slot %d %s key '%ls' streams %zu B hash %016llx", pf.slot, LaneName(k.lane), k.key.c_str(),
+                    body.size(), static_cast<unsigned long long>(h));
+            Notify(dev::Event::Streamed, k, pf.slot, body.size(), h);
             return;
         }
         if (ops.sendSmall(pf.slot, k, body, head)) {
@@ -298,6 +319,12 @@ int TargetSlots(coop::net::Session* s, int toSlot, int (&out)[coop::players::kMa
 SendResult Send(coop::net::Session* s, int toSlot, const FeedKey& key, const std::vector<uint8_t>& body,
                 coop::net::ReliableKind kind, uint32_t (*nextSeq)(), bool fanout, const Kept* kept) {
     SendResult r;
+    if (RedBulkOff() && body.size() > g_feeder.Ceiling(static_cast<Lane>(key.lane))) {
+        UE_LOGW("record_feeder: refused: bulk_record_off -- the %s for key '%ls' is %zu B, over the blob ceiling, and is not sent",
+                LaneName(key.lane), key.key.c_str(), body.size());
+        Notify(dev::Event::Refused, key, toSlot, body.size(), coop::blob_chunks::Fnv64(body));
+        return r;   // said once per publish and not retried: the red is the old refusal
+    }
     const Lane lane = static_cast<Lane>(key.lane);
     int slots[coop::players::kMaxPeers];
     const int n = TargetSlots(s, toSlot, slots);
@@ -351,6 +378,7 @@ void Install(coop::net::Session* session) {
 void RegisterLane(Lane lane, const LaneOps& ops) { g_feeder.SetLane(lane, ops); }
 
 void Tick() { g_feeder.Tick(); }
+namespace dev { void SetObserver(Observer fn) { g_observer = fn; } }
 void OnPeerGone(int slot) { g_feeder.OnPeerGone(slot); }
 void OnDisconnect() { g_feeder.Clear(); }
 

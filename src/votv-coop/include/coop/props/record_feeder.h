@@ -209,6 +209,13 @@ void Tick();
 void OnPeerGone(int slot);
 void OnDisconnect();
 
+namespace dev {   // the bulk record drill (coop/dev/bulk_record_drill) reads the feeder at these events
+enum class Event : uint8_t { Streamed, Done, Refused };   // a stream begun, a stream the receiver applied, a body refused by the red
+// Called on the game thread, inside the feeder's tick or a lane's publish; `hash` is the body's Fnv64 and `bytes` its size (0 for Done).
+using Observer = void (*)(Event ev, const FeedKey& key, int slot, size_t bytes, uint64_t hash);
+void SetObserver(Observer fn);
+}  // namespace dev
+
 // A pure-model selftest (a fake world, no session): returns true when every check passed.
 bool RunSelftest();
 

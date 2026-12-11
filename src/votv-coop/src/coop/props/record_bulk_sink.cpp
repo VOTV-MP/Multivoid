@@ -2,6 +2,7 @@
 
 #include "coop/props/record_bulk_sink.h"
 
+#include "coop/net/blob_chunks.h"
 #include "coop/net/bulk/bulk_types.h"
 #include "coop/props/container_contents_sync.h"
 #include "coop/props/container_slice_wire.h"
@@ -30,6 +31,7 @@ coop::net::Session* g_session = nullptr;
 // bound it turns over, which only lets one stale record park, as it would have before.
 constexpr size_t kMaxDestroyed = 256;
 std::set<std::wstring> g_destroyed;
+dev::Observer g_observer = nullptr;
 
 bool LaneKnown(const uint8_t* meta) {
     if (meta[0] > static_cast<uint8_t>(RF::Lane::Contents)) return false;
@@ -67,15 +69,28 @@ public:
     bool Apply(const B::StreamRef& ref, B::Result& result) override {
         const B::Bytes* const body = static_cast<const B::Bytes*>(result.data.get());
         if (!body || !g_session || ref.slot < 0) return false;
-        const uint8_t slot = static_cast<uint8_t>(ref.slot);
-        if (ref.meta[0] != static_cast<uint8_t>(RF::Lane::Record)) return coop::props::container_contents_sync::OnBulkBlob(*body, slot);
-        const std::wstring key = coop::prop_save_data::internal::HeadKey(*body);
-        if (key.empty()) return false;
-        if (g_destroyed.count(key) != 0 && !coop::prop_key_index::Find(key)) {
+        const uint8_t lane = ref.meta[0];
+        const bool record = lane == static_cast<uint8_t>(RF::Lane::Record);
+        const std::wstring key = record ? coop::prop_save_data::internal::HeadKey(*body) : std::wstring();
+        if (record && key.empty()) return false;
+        uint32_t eid = 0;
+        if (!record) {
+            size_t o = 0;
+            uint16_t count = 0;
+            uint8_t flags = 0;
+            cw::ParseHeader(*body, o, eid, count, flags);
+        }
+        if (record && g_destroyed.count(key) != 0 && !coop::prop_key_index::Find(key)) {
             UE_LOGI("record_bulk_sink: the record for key '%ls' is for a prop destroyed here -- dropped, not parked", key.c_str());
             return true;
         }
-        return coop::prop_save_data::OnBulkBody(*g_session, *body, slot);
+        const uint64_t hash = g_observer ? coop::blob_chunks::Fnv64(*body) : 0;
+        if (g_observer) g_observer(dev::Stage::Before, lane, key, eid, body->size(), hash, ref.slot);
+        const uint8_t slot = static_cast<uint8_t>(ref.slot);
+        const bool ok = record ? coop::prop_save_data::OnBulkBody(*g_session, *body, slot)
+                               : coop::props::container_contents_sync::OnBulkBlob(*body, slot);
+        if (g_observer) g_observer(dev::Stage::After, lane, key, eid, body->size(), hash, ref.slot);
+        return ok;
     }
 
     void Aborted(const B::StreamRef& ref, B::Reason why, B::Result*) override {
@@ -119,6 +134,8 @@ bool Install(coop::net::Session* session) {
 }
 
 void NoteBorn(const std::wstring& key) { g_destroyed.erase(key); }
+
+namespace dev { void SetObserver(Observer fn) { g_observer = fn; } }
 
 void OnDisconnect() { g_destroyed.clear(); }
 

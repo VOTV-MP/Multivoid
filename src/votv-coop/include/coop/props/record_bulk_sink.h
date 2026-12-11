@@ -11,6 +11,8 @@
 
 #pragma once
 
+#include <cstddef>
+#include <cstdint>
 #include <string>
 
 namespace coop::net { class Session; }
@@ -24,5 +26,13 @@ bool Install(coop::net::Session* session);
 void NoteBorn(const std::wstring& key);
 
 void OnDisconnect();
+
+namespace dev {   // the bulk record drill (coop/dev/bulk_record_drill) reads the sink at a stream's apply
+enum class Stage : uint8_t { Before, After };   // just before the lane's ingest of the body, and just after it
+// Called on the game thread. `lane` is a record_feeder::Lane, `key` the record's key (empty for contents), `eid` the container's
+// (0 for a record), `hash` the body's Fnv64.
+using Observer = void (*)(Stage stage, uint8_t lane, const std::wstring& key, uint32_t eid, size_t bytes, uint64_t hash, int slot);
+void SetObserver(Observer fn);
+}  // namespace dev
 
 }  // namespace coop::props::record_bulk_sink
