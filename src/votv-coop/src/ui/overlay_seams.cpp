@@ -2,8 +2,8 @@
 // five engine-private functions and MinHooks them: the three per-RHI present choke points (the draw
 // seams, FD3D11Viewport::PresentChecked, FD3D12Viewport::PresentInternal and FVulkanViewport::Present)
 // and the two per-DX-RHI viewport Resize functions (the render-target release bracket). The DX present
-// detours hand each frame to imgui_overlay::OverlayFrame; the resize detours bracket the engine's own
-// resize with the backend's release and recreate. No DXGI vtable entry is patched, so RivaTuner has
+// detours hand each frame to the host through overlay_backend::Overlay().frame; the resize detours bracket
+// the engine's own resize with the backend's release and recreate. No DXGI vtable entry is patched, so RivaTuner has
 // nothing of ours to unlink and OBS's game capture sees our pixels (docs/ui.md). The Vulkan seam does not
 // run a frame itself: it brings the overlay up on its first call and swaps the loader's present and
 // destroy slots, and the frame runs inside the swapped vkQueuePresentKHR (overlay_backend_vk_frame.cpp),
@@ -134,7 +134,7 @@ HWND ReadOutputWindow(IDXGISwapChain* sc) {
 // The window is the bring-up's alone: it is read only while the overlay is not yet ready, as the
 // bring-up always did, and the target carries none afterwards.
 HWND BringUpWindow(IDXGISwapChain* sc) {
-    return imgui_overlay::ImguiReady() ? nullptr : ReadOutputWindow(sc);
+    return overlay_backend::Overlay().ready() ? nullptr : ReadOutputWindow(sc);
 }
 
 uintptr_t __fastcall D3D11PresentCheckedDetour(void* viewport, int32_t syncInterval) {
@@ -144,7 +144,7 @@ uintptr_t __fastcall D3D11PresentCheckedDetour(void* viewport, int32_t syncInter
                                                 g_lastOkSc11))
     {
         if (overlay_backend::SelectRhi(overlay_backend::Rhi::Dx11))
-            imgui_overlay::OverlayFrame({overlay_backend::Rhi::Dx11, BringUpWindow(sc), sc, nullptr});
+            overlay_backend::Overlay().frame({overlay_backend::Rhi::Dx11, BringUpWindow(sc), sc, nullptr});
     }
     return g_d3d11PresentTrampoline(viewport, syncInterval);
 }
@@ -156,7 +156,7 @@ uintptr_t __fastcall D3D12PresentInternalDetour(void* viewport, int32_t syncInte
                                                 g_lastOkSc12))
     {
         if (overlay_backend::SelectRhi(overlay_backend::Rhi::Dx12))
-            imgui_overlay::OverlayFrame({overlay_backend::Rhi::Dx12, BringUpWindow(sc), sc, nullptr});
+            overlay_backend::Overlay().frame({overlay_backend::Rhi::Dx12, BringUpWindow(sc), sc, nullptr});
     }
     return g_d3d12PresentTrampoline(viewport, syncInterval);
 }
@@ -195,9 +195,9 @@ void VulkanBringUp(void* viewport, void* presentQueue) {
     overlay_backend::VulkanFrame vf{viewport, nullptr, presentQueue, 0, nullptr};
     const overlay_backend::FrameTarget target{overlay_backend::Rhi::Vulkan, reinterpret_cast<HWND>(st.hwnd),
                                               nullptr, &vf};
-    if (!imgui_overlay::BringUpFromSeam(target)) return;
+    if (!overlay_backend::Overlay().bringUp(target)) return;
     if (!overlay_backend::vk::SwapSlots()) {
-        imgui_overlay::OverlayDown();
+        overlay_backend::Overlay().down();
         ue_wrap::log::Flush();
     }
 }
@@ -237,7 +237,7 @@ void EngineResizeBracket(const char* which, size_t scOff, overlay_backend::Rhi r
                          IDXGISwapChain*& lastOk,
                          void* viewport, const char* sizeNote) {
     IDXGISwapChain* sc = ValidatedSwapChain(viewport, scOff, which, lastOk);
-    if (sc && imgui_overlay::ImguiReady()) {
+    if (sc && overlay_backend::Overlay().ready()) {
         overlay_backend::OnResizeRecreate({rhi, nullptr, sc, nullptr});
         // Resizes are rare, so one line each is not spam, and it is the one line that says the
         // bracket ran, with or without RivaTuner in the process.

@@ -12,7 +12,6 @@
 #include "overlay_backend_vk.h"
 
 #include "ui/overlay_backend.h"
-#include "overlay_seams.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -670,7 +669,7 @@ void MarkDown(const char* why) {
             "untouched",
             why, g_lastResult.load());
     ue_wrap::log::Flush();
-    imgui_overlay::OverlayDown();
+    Overlay().down();
 }
 
 bool IsDown() { return g_down.load(std::memory_order_relaxed); }

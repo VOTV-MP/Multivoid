@@ -25,6 +25,8 @@
 namespace ui::overlay_backend {
 namespace {
 
+OverlayHooks g_hooks{};  // written once by the host's Init, before any seam is armed
+
 const BackendOps* OpsFor(Rhi rhi) {
     switch (rhi) {
         case Rhi::Dx11: return &dx11::Ops();
@@ -62,6 +64,10 @@ bool OnRenderThread(const char* what) {
 }
 
 }  // namespace
+
+void SetOverlayHooks(const OverlayHooks& hooks) { g_hooks = hooks; }
+
+const OverlayHooks& Overlay() { return g_hooks; }
 
 bool SelectRhi(Rhi rhi) {
     const BackendOps* want = OpsFor(rhi);

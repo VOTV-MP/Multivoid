@@ -19,7 +19,6 @@
 #include "overlay_backend_vk.h"
 
 #include "ui/overlay_backend.h"
-#include "overlay_seams.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -412,7 +411,7 @@ FrameResult RunFrameBody(void* viewport, VkQueue queue, const VkPresentInfoKHR* 
     g_cur.now = now;
     g_cur.vf = {viewport, const_cast<VkPresentInfoKHR*>(info), queue, image, nullptr};
     FrameTarget t{Rhi::Vulkan, reinterpret_cast<HWND>(st.hwnd), nullptr, &g_cur.vf};
-    imgui_overlay::OverlayFrame(t);
+    Overlay().frame(t);
     return {reinterpret_cast<VkSemaphore>(g_cur.vf.waitOut), g_cur.windows};
 }
 

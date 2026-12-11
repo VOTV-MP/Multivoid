@@ -28,6 +28,26 @@ struct FrameTarget;  // what one frame draws into; defined for the backends (ove
 // a frame; a once-only warning names both).
 bool SelectRhi(Rhi rhi);
 
+// The overlay host's four entry points, which the backend and the engine seams under it call. The host
+// (ui/imgui_overlay) hands them over once from its Init, before any seam can fire, so nothing in the
+// backend names the host and the include circle between them is gone: the dependency points down only.
+// `ready`: ImGui and the backend are live (any thread). `frame`: one frame of overlay work, on the thread
+// that runs the engine's present. `bringUp`: the bring-up for a target whose own engine seam owns it
+// (Vulkan), true once the overlay is ready. `down`: the backend went down after the bring-up, so the
+// overlay is not ready any more.
+struct OverlayHooks {
+    bool (*ready)();
+    void (*frame)(const FrameTarget& t);
+    bool (*bringUp)(const FrameTarget& t);
+    void (*down)();
+};
+
+// Once, from the host's Init and before the seams are installed. Not thread-safe against a frame.
+void SetOverlayHooks(const OverlayHooks& hooks);
+
+// The hooks the host handed over; every member is set from the first present on.
+const OverlayHooks& Overlay();
+
 // The selected RHI's name -- "DX11" / "DX12" / "Vulkan" -- non-null from the first present on (a seam selects
 // before the overlay is up, so this does not say bring-up committed), nullptr before. Feeds the RHI
 // indicator (F1 menu line + the bring-up log).

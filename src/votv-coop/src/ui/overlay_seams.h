@@ -1,27 +1,8 @@
-// ui/overlay_seams.h -- TU-private seam between imgui_overlay.cpp (the host: bring-up, the frame, the
-// window messages) and overlay_seams.cpp (the engine seams that deliver each present and each resize).
-// Nothing else includes this.
+// ui/overlay_seams.h -- the engine seams that deliver each present and each resize, as the host
+// (imgui_overlay.cpp) installs them. The seams reach the host's frame, bring-up and shutdown through
+// the hooks of ui/overlay_backend.h, never by name. Nothing else includes this.
 
 #pragma once
-
-#include "ui/imgui_overlay.h"  // ImguiReady, which this header used to declare
-
-namespace ui::overlay_backend { struct FrameTarget; }
-
-namespace ui::imgui_overlay {
-
-// One frame of overlay work; the target arrives from whichever present seam fired.
-void OverlayFrame(const overlay_backend::FrameTarget& t);
-
-// The bring-up for a target whose own engine seam owns it (Vulkan): ImGui, the Win32 backend and the RHI
-// backend come up behind the SEH guard, and the overlay is ready on true. Once only; the DX targets are
-// brought up from OverlayFrame itself.
-bool BringUpFromSeam(const overlay_backend::FrameTarget& t);
-
-// The backend went down after the bring-up: the overlay is not ready any more (imgui_overlay.cpp).
-void OverlayDown();
-
-}  // namespace ui::imgui_overlay
 
 namespace ui::overlay_seams {
 

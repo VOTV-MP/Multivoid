@@ -310,9 +310,9 @@ bool BringUpGuarded(const overlay_backend::FrameTarget& t) {
         return false;
     }
 }
-}  // namespace
 
-// One frame of overlay work; the swapchain arrives from whichever present seam fired.
+// One frame of overlay work; the swapchain arrives from whichever present seam fired. Handed to the backend
+// as a hook (ui/overlay_backend.h), so it is private to this file.
 void OverlayFrame(const overlay_backend::FrameTarget& t) {
     // The perf probe's frame count (the anchor for ms/frame): a relaxed increment when armed, a
     // bool load when off. It is also the instrument that shows a present seam unlinked (fps=0 while
@@ -361,8 +361,13 @@ void OverlayFrame(const overlay_backend::FrameTarget& t) {
     }
 }
 
+}  // namespace
+
 bool ImguiReady() { return g_imguiReady.load(std::memory_order_acquire); }
 
+namespace {
+
+// The bring-up for a target whose own engine seam owns it (Vulkan), as a backend hook.
 bool BringUpFromSeam(const overlay_backend::FrameTarget& t) {
     if (g_imguiReady.load(std::memory_order_acquire)) return true;
     if (!BringUpGuarded(t)) return false;
@@ -375,7 +380,6 @@ bool BringUpFromSeam(const overlay_backend::FrameTarget& t) {
 // longer draws.
 void OverlayDown() { g_imguiReady.store(false, std::memory_order_release); }
 
-namespace {
 // The gate that keeps T from opening the chat bar, in the order the hotkey asks them; null when none does.
 // The window procedure opens the bar on exactly this answer, so a name it gives is the gate in the way.
 const char* ChatOpenGate(bool ignoreForeground) {
@@ -562,6 +566,8 @@ bool Init() {
     coop::rig_ready::milestones.Add(&OnMilestone);
     if (g_installed.load(std::memory_order_acquire)) return true;
     if (!ue_wrap::hook::Init()) { UE_LOGE("imgui_overlay: hook::Init failed"); return false; }
+    // The backend and the seams under it reach this host only through these four hooks, set before any seam is armed.
+    ui::overlay_backend::SetOverlayHooks({&ImguiReady, &OverlayFrame, &BringUpFromSeam, &OverlayDown});
     int seamsArmed = 0, seamsTotal = 0;
     if (!ui::overlay_seams::Install(seamsArmed, seamsTotal)) return false;
     // Hook user32!SetCursorPos to neutralise UE4's cursor recentre while a surface captures;
