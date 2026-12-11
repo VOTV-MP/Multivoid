@@ -52,6 +52,24 @@ bool  g_dragging = false;
 uint32_t g_dragSteps = 0;   // UpdateDrag runs, for the resize drill: it waits for one after the pointer's last stop
 long  g_dragX0 = 0, g_dragY0 = 0;
 float g_dragW0 = 0.f, g_dragH0 = 0.f, g_dragScale = 1.f;
+float g_dragMaxW = 0.f, g_dragMaxH = 0.f;   // the screen's size, read once when the drag starts
+// The size has not been held to the screen since the window was built or shown: the screen's layout is not there to read on
+// the build tick or the first of a showing, so it is tried each tick until it measures.
+bool  g_screenPending = false;
+
+// The screen's size in Slate units: the scrim fills it. False when it has no laid-out rect to read.
+bool ScreenSize(float& w, float& h) {
+    ue_wrap::FVector2D sz{};
+    if (!g_scrimW || !U::WidgetLocalSize(g_scrimW, sz) || sz.X <= 0.f || sz.Y <= 0.f) return false;
+    w = sz.X; h = sz.Y;
+    return true;
+}
+
+// `v` held between the least and `ceiling`, the least giving way to a screen smaller than it: a window never outgrows the
+// screen on an axis, whatever the least says, or its corner and Back could not be reached.
+float Held(float v, float least, float ceiling) {
+    return std::clamp(v, (std::min)(least, ceiling), ceiling);
+}
 
 // The size in force: the frame, and the list's height, which takes every unit the window grew by.
 void ApplyWindowSize() {
@@ -124,6 +142,7 @@ void StartDrag(long cx, long cy) {
     g_dragScale = sz.X / g_winW;
     g_dragX0 = cx; g_dragY0 = cy;
     g_dragW0 = g_winW; g_dragH0 = g_winH;
+    MaxSize(g_dragMaxW, g_dragMaxH);
     g_dragging = true;
     UE_LOGI("server_browser_native: resize started at %.0f x %.0f (cursor %ld,%ld; frame %.0f,%.0f "
             "+%.0fx%.0f px, %.3f px a unit)", g_winW, g_winH, cx, cy, tl.X, tl.Y, sz.X, sz.Y,
@@ -134,12 +153,8 @@ void UpdateDrag() {
     long cx = 0, cy = 0;
     if (!NS::CursorInWidgetSpace(cx, cy) || g_dragScale <= 0.f) return;
     ++g_dragSteps;
-    float maxW = 0.f, maxH = 0.f;
-    MaxSize(maxW, maxH);
-    const float w = std::clamp(g_dragW0 + 2.f * static_cast<float>(cx - g_dragX0) / g_dragScale,
-                               kWindowW, maxW);
-    const float h = std::clamp(g_dragH0 + 2.f * static_cast<float>(cy - g_dragY0) / g_dragScale,
-                               kWindowH, maxH);
+    const float w = Held(g_dragW0 + 2.f * static_cast<float>(cx - g_dragX0) / g_dragScale, kWindowW, g_dragMaxW);
+    const float h = Held(g_dragH0 + 2.f * static_cast<float>(cy - g_dragY0) / g_dragScale, kWindowH, g_dragMaxH);
     // Whole units, and only on a change: each write is a reflected call and a layout pass.
     const float rw = std::floor(w), rh = std::floor(h);
     if (rw == g_winW && rh == g_winH) return;
@@ -166,6 +181,7 @@ void Build(void* shellOverlay, void* frame, void* listBox, void* scrim, NS::FitP
     g_scrimW = scrim;
     g_fit = &fit;
     g_grip = BuildGrip(shellOverlay);   // cosmetic if absent: the window keeps its size
+    g_screenPending = true;
     ApplyWindowSize();
 }
 
@@ -176,14 +192,27 @@ void Forget() {
 
 void* Box() { return g_grip; }
 
-// The largest the window may be: the screen it sits on, in the same Slate units (the scrim fills
-// the screen). Unmeasured, only the config row's own ceiling holds.
+// The largest the window may be: the screen it sits on, in the same Slate units. Unmeasured, only the config row's own
+// ceiling holds.
 void MaxSize(float& maxW, float& maxH) {
     maxW = 7680.f; maxH = 4320.f;
-    ue_wrap::FVector2D sz{};
-    if (g_scrimW && U::WidgetLocalSize(g_scrimW, sz) && sz.X > kWindowW && sz.Y > kWindowH) {
-        maxW = sz.X; maxH = sz.Y;
-    }
+    float sw = 0.f, sh = 0.f;
+    if (ScreenSize(sw, sh)) { maxW = sw; maxH = sh; }
+}
+
+void OnShown() { g_screenPending = true; }
+
+void Tick() {
+    // A drag holds the size itself, and a screen not yet laid out has nothing to hold it to.
+    float sw = 0.f, sh = 0.f;
+    if (!g_screenPending || g_dragging || !ScreenSize(sw, sh)) return;
+    g_screenPending = false;
+    const float w = Held(g_winW, kWindowW, sw), h = Held(g_winH, kWindowH, sh);
+    if (w == g_winW && h == g_winH) return;
+    UE_LOGI("server_browser_native: the saved size %.0f x %.0f is past the %.0f x %.0f screen -- window held to %.0f x %.0f "
+            "(the rows keep the saved size until the next drag)", g_winW, g_winH, sw, sh, w, h);
+    g_winW = w; g_winH = h;
+    ApplyWindowSize();
 }
 
 bool Dragging() { return g_dragging; }
@@ -195,13 +224,15 @@ bool TryPress() {
     return g_dragging;
 }
 
+void EndDrag() {
+    if (!g_dragging) return;
+    g_dragging = false;
+    SaveWindowSize();
+}
+
 void Follow(bool down) {
-    if (down) {
-        UpdateDrag();
-    } else {
-        g_dragging = false;
-        SaveWindowSize();
-    }
+    if (down) UpdateDrag();
+    else EndDrag();
 }
 
 }  // namespace ui::server_browser_grip

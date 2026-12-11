@@ -325,6 +325,7 @@ NS::PageOwner::ShowResult Show() {
     g_escPrimed = false;   // re-prime: an ESC held while the screen opens must not close it
     g_lmbPrimed = false;   // ...and the same for the release that OPENED us
     rows::OnShown();       // ...and the hover, for the same reason: nothing else re-asks
+    grip::OnShown();       // the window is held to the screen it is shown on
     ui::server_browser_tabs::Sync();
     ui::server_browser_filter::Sync();
     SyncRows();
@@ -332,7 +333,10 @@ NS::PageOwner::ShowResult Show() {
     return shown;
 }
 
-void Hide(const char* why) { g_page.Hide(g_switcher, why); }
+void Hide(const char* why) {
+    grip::EndDrag();   // a hide with the grip held ends the drag where it is, the size saved: no release will come to us
+    g_page.Hide(g_switcher, why);
+}
 
 bool Armed() {
     static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::browser_native);
@@ -498,14 +502,17 @@ void OnMenuTick(void* menu, void* switcher) {
     // how the input screens hand the browser back. A failed read of the index is no evidence of a
     // move (see the page owner), and a hide waiting on one takes the whole tick.
     switch (g_page.Tick(switcher, g_root != nullptr)) {
-    case NS::PageOwner::Step::Idle:
     case NS::PageOwner::Step::Closed:
+        grip::EndDrag();       // closed by a sibling with the grip held: the same end as our own hide
+        return;
+    case NS::PageOwner::Step::Idle:
     case NS::PageOwner::Step::Held:
         return;
     case NS::PageOwner::Step::Revived:
         g_escPrimed = false;   // the screen just became live -- see either hosting window's
         g_lmbPrimed = false;   // BecameLive for why a revive owes these two
         rows::OnShown();
+        grip::OnShown();
         ui::server_browser_tabs::Sync();
         ui::server_browser_filter::Sync();
         g_fit.Rearm();
@@ -513,6 +520,8 @@ void OnMenuTick(void* menu, void* switcher) {
     case NS::PageOwner::Step::Live:
         break;
     }
+
+    grip::Tick();   // holds the window to the screen once it has a laid-out rect; latched, nothing after that
 
     // ESC closes the screen. The game's own ESC handler is a no-op at our index
     // (ui_menu_C::OnKeyDown casts widgetEnter and tests ActiveWidgetIndex == 0, and both fail
@@ -550,7 +559,8 @@ void OnMenuTick(void* menu, void* switcher) {
         // from whoever is using the machine.
         const bool held = ui::native_pointer::Held();
         // A drag of the grip owns the button from its press to its release: the release is not a click on whatever the
-        // cursor ends over.
+        // cursor ends over. The rest of the tick (hover, the fetch timer, the repaint) waits out the drag: the browser pauses
+        // them while the grip is held, as the game's own drags do, and a fetch that lands meanwhile paints at the release.
         if (grip::Dragging()) {
             grip::Follow(down);
             return;

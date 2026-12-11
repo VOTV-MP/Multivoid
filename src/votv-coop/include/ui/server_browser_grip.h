@@ -34,8 +34,14 @@ void Forget();
 // The grip's box, what a press is tested against. Null before Build or when it could not be built.
 void* Box();
 
-// The largest the window may be: the screen it sits on, in Slate units. Unmeasured, only the config row's own ceiling holds.
+// The largest the window may be: the screen it sits on, in Slate units, per axis. Unmeasured, only the config row's own ceiling
+// holds. A screen smaller than the least size on an axis holds that axis to the screen.
 void MaxSize(float& maxW, float& maxH);
+
+// The screen was shown or came back: the size is held to the screen again (the saved one may be past it, as when the game moved
+// to a smaller window), by Tick, once the screen has a laid-out rect to read. The rows keep the saved size until a drag.
+void OnShown();
+void Tick();
 
 // A drag is under way, and how many times it has followed the pointer in this run.
 bool Dragging();
@@ -43,6 +49,9 @@ uint32_t DragSteps();
 
 // A press edge at the cursor: starts a drag when it landed on the grip. True when a drag is under way.
 bool TryPress();
+
+// The drag ends where it is and the size is saved: the screen was hidden with the button still down.
+void EndDrag();
 
 // One tick of a drag: the window follows the cursor while `down`; the release ends it and saves the size.
 void Follow(bool down);

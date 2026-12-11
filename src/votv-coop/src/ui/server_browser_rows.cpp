@@ -195,8 +195,8 @@ void* BuildRow(void* parent) {
     if (!ovl || !hb) return nullptr;
     if (void* s = U::AddChild(ovl, hb)) {
         U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, kFill, kFill);
-        // The row's inner gutter, left only: every weighted cell already carries AddText's 18 px
-        // right gutter, so a right pad would double-inset the player count.
+        // The row's inner gutter, left only: the name carries AddText's 18 px right gutter and each
+        // fixed cell its slot's (AddFixedText), so a right pad would double-inset the player count.
         NS::SetSlotPadding(s, P::off::UOverlaySlot_Padding, 10.f, 0.f, 0.f, 0.f);
     }
     // The lock cell comes first and is present on every row (hidden when the lobby is open): a cell
@@ -217,6 +217,8 @@ void* BuildRow(void* parent) {
 // (cached_obj_ref.h: the world stamp is inert for UMG, and a hand-spawned widget captures serial
 // 0). The panel's Slots is the authority.
 struct RowParts { void* box; void* edge; void* face; void* lock; void* text[kCellCount]; };
+// WARM: one GetContent dispatch per fixed cell (three) on top of the row's own, per row of a Sync (a fetch's arrival) and
+// per hover change, never per frame.
 bool RowPartsAt(int32_t i, RowParts& out) {
     out = RowParts{};
     void* box = U::ChildAt(g_list, i);
