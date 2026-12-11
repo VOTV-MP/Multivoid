@@ -8,8 +8,11 @@
 
 #include "coop/interactables/window_draw_stream.h"
 #include "coop/net/bulk/bulk_types.h"
+#include "coop/net/net_clock.h"
 #include "coop/object_content/content.h"
 #include "coop/object_content/formats/jpeg.h"
+#include "coop/player/roster.h"
+#include "coop/player/slot_count.h"
 #include "ue_wrap/actors/whiteboard.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/devices/window_canvas.h"
@@ -27,6 +30,8 @@ constexpr uint32_t kHeight = 512;
 // The game's getCode of a dirty window is about 260 KB (a noisy target at quality 90 is the worst case this has to hold): twice that, and
 // well under the lane's 2 MiB ceiling.
 constexpr uint32_t kBoundBytes = 512u * 1024u;
+// The least gap between two asks of one slot the host answers: each is a capture of the target and a picture on the wire.
+constexpr uint64_t kWantGapMs = 5000;
 
 ObjectFacts ConstantFacts() {
     ObjectFacts f;
@@ -70,6 +75,8 @@ uint32_t StreamRev(Key) { return WS::StatsNow().hostSeq; }
 
 ApplyOutcome Apply(void* obj, const Landing& in) {
     if (!WC::IsWindow(obj)) return ApplyOutcome::Refused;
+    // A picture the stream did not ask for (a duplicate of one that landed) is not drawn: it would replace exact pixels with its JPEG.
+    if (!WS::AcceptsPicture()) return ApplyOutcome::Applied;
     if (!WC::DrawPicture(obj, in.bytes, in.len)) return ApplyOutcome::DecodeFailed;
     WS::OnPictureApplied(in.rev);
     return ApplyOutcome::Applied;
@@ -107,6 +114,21 @@ void OnPeerWorldReady(int slot) {
         UE_LOGW("object_content: slot %d is world-ready and the window has no key yet: its picture is not queued", slot);
         return;
     }
+    QueueBoardTo(slot, kKind, key);
+}
+
+void OnWant(int slot, uint64_t key) {
+    static uint64_t s_lastMs[coop::players::kMaxPeers] = {};
+    static uint64_t s_refused = 0;
+    if (!coop::roster::LocalIsHost() || slot < 1 || slot >= coop::players::kMaxPeers) return;
+    const uint64_t now = coop::net::NowMs();
+    if (key == 0 || key != WS::WindowKey() || (s_lastMs[slot] != 0 && now - s_lastMs[slot] < kWantGapMs)) {
+        if (++s_refused <= 3 || s_refused % 20 == 0)
+            UE_LOGI("object_content: slot %d's ask for the window's picture refused (#%llu): a repeat inside %llu ms, or not this window's key", slot,
+                    static_cast<unsigned long long>(s_refused), static_cast<unsigned long long>(kWantGapMs));
+        return;
+    }
+    s_lastMs[slot] = now;
     QueueBoardTo(slot, kKind, key);
 }
 

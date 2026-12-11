@@ -30,6 +30,9 @@ void Tick(uint64_t nowMs);
 // are measured against).
 void OnPeerWorldReady(int slot);
 
+// HOST: slot `slot` asks for the window's picture (a gap in its stream): queued to it alone, at most one in kWantGapMs per slot, the rest dropped and counted.
+void OnWant(int slot, uint64_t key);
+
 // The kind's pure cases, run by the lane's boot selftest: `check(ok, what)` is called once per case.
 void SelfTest(const std::function<void(bool, const char*)>& check);
 

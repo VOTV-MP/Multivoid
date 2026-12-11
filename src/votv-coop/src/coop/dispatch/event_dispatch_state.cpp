@@ -33,6 +33,7 @@
 #include "coop/props/trash_pile_sync.h"
 #include "coop/interactables/turbine_sync.h"
 #include "coop/interactables/window_draw_stream.h"
+#include "coop/object_content/kinds/window_grime.h"  // WindowWant: the host answers with the window's picture
 #include "coop/interactables/window_sync.h"
 
 #include "ue_wrap/core/log.h"
@@ -328,6 +329,18 @@ bool HandleStateEvent(net::Session& session,
             break;
         }
         coop::window_draw_stream::OnDraw(dp);
+        break;
+    }
+    case net::ReliableKind::WindowWant: {
+        // A client behind the window's stream asks for its picture; the host answers that slot alone, paced per slot.
+        if (msg.payloadLen != sizeof(net::WindowWantPayload) || msg.senderPeerSlot < 1 || msg.senderPeerSlot >= net::kMaxPeers) {
+            UE_LOGW("event_feed: WindowWant of %zu bytes from slot %d refused", static_cast<size_t>(msg.payloadLen),
+                    static_cast<int>(msg.senderPeerSlot));
+            break;
+        }
+        net::WindowWantPayload wp{};
+        std::memcpy(&wp, msg.payload, sizeof(wp));
+        coop::object_content::window_grime::OnWant(msg.senderPeerSlot, wp.key);
         break;
     }
     case net::ReliableKind::GrimeState:

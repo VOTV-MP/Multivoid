@@ -49,6 +49,12 @@ bool AwaitingPicture();
 // CLIENT: the host's picture of the window, reflecting the stream up to `seq`, was drawn (the picture kind's apply).
 void OnPictureApplied(uint32_t seq);
 
+// CLIENT: whether a picture that has arrived is wanted (the stream is behind). A picture that arrives otherwise is a duplicate, and is not drawn.
+bool AcceptsPicture();
+
+// Nothing of the window's stream is waiting on this peer: no draw queued or unsent, and no picture awaited. A drill's quiet. Game thread.
+bool Settled();
+
 // What a drill reads. Game thread.
 struct Stats {
     uint32_t hostSeq = 0;         // HOST: the window's draw count
@@ -64,6 +70,9 @@ struct Stats {
     uint64_t wrongKey = 0;        // draws for a window other than this one's
     uint64_t intentsRefused = 0;  // HOST: client dabs dropped (queue full)
     uint64_t pictures = 0;        // CLIENT: pictures of the window drawn
+    uint64_t gaps = 0;            // CLIENT: gaps seen in the stream (a draw whose seq skipped, or a hole behind a picture)
+    uint64_t wantsSent = 0;       // CLIENT: asks for the picture sent
+    uint64_t wantsSuppressed = 0; // CLIENT: asks the red arm left unsent
 };
 Stats StatsNow();
 

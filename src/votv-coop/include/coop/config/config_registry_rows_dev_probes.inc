@@ -286,6 +286,12 @@ CFG_FLAG(window_stream_off, "window_stream_off", "dev", false, "VOTVCOOP_WINDOW_
 CFG_FLAG(window_drop_one, "window_drop_one", "dev", false, "VOTVCOOP_WINDOW_DROP_ONE",
     "Developer knob of the bay window's drill (the gap arm): never set; the host. The first numbered draw sent after a client is "
     "world-ready is left out of that client's copy alone, so its next draw shows a gap in the seq.")
+CFG_FLAG(window_gap_want_off, "window_gap_want_off", "dev", false, "VOTVCOOP_WINDOW_GAP_WANT_OFF",
+    "Developer red arm of the bay window's drill (the gap arm): never set; the client. A client that sees a gap in the window's stream "
+    "sends no WindowWant, so its picture is never repaired and the drill says FAIL at once.")
+CFG_FLAG(window_join_hold_off, "window_join_hold_off", "dev", false, "VOTVCOOP_WINDOW_JOIN_HOLD_OFF",
+    "Developer red arm of the bay window's drill (the join arm): never set; the client. A client awaiting the window's picture draws the "
+    "stream's draws as they arrive instead of parking them, and the older picture then overwrites them: FAIL at the host's compare.")
 CFG_ENUM(bury_drill, "bury_drill", "dev", "off", "off|mound_cross|sweep|join|pulled|dig_reveal|bury|throw_measure|shovel_fill|pile_fill|swing_pile", "VOTVCOOP_BURY_DRILL",
     "Drill, the host's mounds (coop/world/bury), TWO peers (the host and one client, mp.py --clients 1), VOTVCOOP_CAN_DIR on both, "
     "this row on BOTH. mound_cross -- after both peers are world-ready the host takes its next mound birth; the client reports its "

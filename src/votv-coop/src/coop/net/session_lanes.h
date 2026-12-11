@@ -197,6 +197,7 @@ constexpr bool IsClientRelayableReliableKind(ReliableKind k) {
     // receive edge. PictureWant likewise: it is addressed to the host, which answers the sender's slot alone.
     // PictureDeny likewise: the host's answer to one slot's Want, refused at a client's receive edge as an authored kind.
     // WindowDraw likewise: the host's numbered draw of its window, refused at a client's receive edge as an authored kind.
+    // WindowWant likewise: it is addressed to the host, which answers the sender's slot alone.
     case ReliableKind::DeskLogLine:     // producer-symmetric
     case ReliableKind::ReelSlot:          // presser-authored
     case ReliableKind::MeadowAppend:      // presser-symmetric

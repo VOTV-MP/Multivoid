@@ -1810,6 +1810,10 @@ enum class ReliableKind : uint16_t {
     // session, skipping its own predicted dab by {origin slot, client seq}; a gap in the seq asks for the window's picture.
     // Host authored: a client's copy is refused at the host's receive edge; never relayed; not pre-world. WindowDrawPayload.
     WindowDraw = 445,
+    // CLIENT->HOST: my window is behind its stream (a gap in the seq, or too many draws waiting): send me its picture (WindowWantPayload). The host
+    // answers on the picture lane (object-content kind 3) to that slot alone, at most one in 5 s per slot, a repeat dropped and counted. Never
+    // relayed; not pre-world. WindowWantPayload.
+    WindowWant = 446,
 };
 
 #pragma pack(push, 1)
@@ -4358,6 +4362,12 @@ struct WindowDrawPayload {
 };
 static_assert(sizeof(WindowDrawPayload) == 44, "WindowDrawPayload must be 44 bytes");
 static_assert(sizeof(WindowDrawPayload) <= 256 - 20 - 8, "WindowDrawPayload must fit in one reliable datagram");
+
+// A client's ask for the window's picture (WindowWant): the window's key, the same hash WindowDraw carries.
+struct WindowWantPayload {
+    uint64_t key;  // 8
+};
+static_assert(sizeof(WindowWantPayload) == 8, "WindowWantPayload must be 8 bytes");
 
 static_assert(sizeof(BroomStrokePayload) == 48, "BroomStrokePayload must be 48 bytes");
 static_assert(sizeof(BroomStrokePayload) <= 256 - 20 - 8,

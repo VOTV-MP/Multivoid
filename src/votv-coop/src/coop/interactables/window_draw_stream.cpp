@@ -8,6 +8,7 @@
 #include "coop/config/config.h"
 #include "coop/element/object_scan_hub.h"
 #include "coop/element/portable_identity.h"
+#include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
@@ -72,6 +73,15 @@ bool StreamOff() {
     static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::window_stream_off);
     return s;
 }
+// The drill's other reds: a client that sees a gap asks for nothing, and a joiner's draws are not held for its picture.
+bool GapWantOff() {
+    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::window_gap_want_off);
+    return s;
+}
+bool JoinHoldOff() {
+    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::window_join_hold_off);
+    return s;
+}
 bool DropOne() {
     static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::window_drop_one);
     return s;
@@ -90,7 +100,18 @@ std::deque<N::WindowDrawPayload> g_inbound;   // CLIENT
 uint64_t g_sent = 0, g_applied = 0, g_echoSkipped = 0, g_reordered = 0, g_wrongKey = 0, g_intentsRefused = 0, g_sendFailed = 0;
 uint64_t g_pictures = 0;
 uint32_t g_lastSeq = 0;
-bool g_awaiting = true;   // CLIENT: no picture has landed in this life yet
+// CLIENT: the picture is awaited -- a joiner from its start, a peer that saw a gap or overflowed its queue -- and every draw of the stream
+// parks until it has landed. g_expect is the seq the stream must carry next.
+bool g_awaiting = true;
+uint32_t g_expect = 0;
+uint64_t g_awaitSinceMs = 0, g_lastWantMs = 0;
+bool g_wantNow = false;   // a gap or an overflow: ask as soon as the pacing allows
+uint64_t g_gaps = 0, g_wantsSent = 0, g_wantsSuppressed = 0, g_staleDraws = 0, g_parkedDropped = 0;
+// The least gap between two asks, and how long a joiner waits for the picture the host pushes before it asks.
+constexpr uint64_t kWantGapMs = 5000;
+constexpr uint64_t kWantAfterMs = 15000;
+
+bool Newer(uint32_t a, uint32_t b) { return static_cast<int32_t>(a - b) > 0; }
 
 // ---- the window singleton, found by the shared scan ----
 void*    g_window = nullptr;
@@ -266,7 +287,42 @@ bool TakeOwnEcho(const N::WindowDrawPayload& e) {
     return false;
 }
 
+// The stream is behind: park everything and ask for the picture, as soon as the pacing allows.
+void BeginAwait(const char* why) {
+    if (!g_awaiting) {
+        g_awaiting = true;
+        g_awaitSinceMs = coop::net::NowMs();
+    }
+    g_wantNow = true;
+    UE_LOGI("window_draw_stream: the stream is behind (%s) -- draws park until the picture lands", why);
+}
+
+void SendWantIfDue(N::Session* s) {
+    if (!g_awaiting) return;
+    const uint64_t now = coop::net::NowMs();
+    if (g_awaitSinceMs == 0) g_awaitSinceMs = now;
+    // A joiner is pushed its picture at its world-ready edge; it asks only when that never came.
+    const bool stuck = now - g_awaitSinceMs >= kWantAfterMs && (g_lastWantMs == 0 || now - g_lastWantMs >= kWantAfterMs);
+    if (!g_wantNow && !stuck) return;
+    if (g_lastWantMs != 0 && now - g_lastWantMs < kWantGapMs) return;
+    if (GapWantOff()) {   // the drill's red
+        if (++g_wantsSuppressed == 1) UE_LOGI("window_draw_stream: [dev] the ask for the picture is not sent (window_gap_want_off)");
+        g_wantNow = false;
+        return;
+    }
+    const uint64_t key = KeyOfWindow();
+    if (key == 0) return;
+    N::WindowWantPayload p{};
+    p.key = key;
+    if (!s->SendReliable(N::ReliableKind::WindowWant, &p, sizeof(p))) return;
+    ++g_wantsSent;
+    g_lastWantMs = now;
+    g_wantNow = false;
+    UE_LOGI("window_draw_stream: asked the host for the window's picture (#%llu)", static_cast<unsigned long long>(g_wantsSent));
+}
+
 void ApplyInbound() {
+    if (g_awaiting && !JoinHoldOff()) return;   // parked until the picture lands
     if (g_inbound.empty()) return;
     void* const win = ResolveWindow();
     if (!win || WC::IsSignalPlaying()) return;
@@ -330,10 +386,40 @@ bool AwaitingPicture() { return g_awaiting && detail::IsClient(); }
 
 void OnPictureApplied(uint32_t seq) {
     g_lastSeq = seq;
-    g_awaiting = false;
     detail::g_predicted.clear();   // the picture replaced what the canvas held: a dab drawn before it is drawn again from its echo
     ++g_pictures;
-    UE_LOGI("window_draw_stream: the picture landed at stream position %u", seq);
+    g_wantNow = false;
+    g_expect = seq + 1;
+    if (JoinHoldOff()) {   // the drill's red: what was queued is drawn over the picture as it stands
+        g_awaiting = false;
+        return;
+    }
+    // The draws parked meanwhile: those the picture already holds go, the rest follow in order. A hole in them (a queue that overflowed)
+    // is another gap: the picture is asked for again.
+    std::deque<N::WindowDrawPayload> keep;
+    bool hole = false;
+    for (const N::WindowDrawPayload& e : g_inbound) {
+        if (!Newer(e.seq, seq)) {
+            ++g_parkedDropped;
+            continue;
+        }
+        if (e.seq != g_expect) {
+            hole = true;
+            break;
+        }
+        g_expect = e.seq + 1;
+        keep.push_back(e);
+    }
+    if (hole) {
+        g_inbound.clear();
+        ++g_gaps;
+        g_awaiting = true;
+        BeginAwait("a hole in the draws parked behind the picture");
+    } else {
+        g_inbound.swap(keep);
+        g_awaiting = false;
+    }
+    UE_LOGI("window_draw_stream: the picture landed at stream position %u (%zu draws parked behind it)", seq, g_inbound.size());
 }
 
 void OnIntent(const coop::net::WindowStrokePayload& payload, uint8_t senderPeerSlot) {
@@ -355,8 +441,32 @@ void OnDraw(const coop::net::WindowDrawPayload& payload) {
         ++g_wrongKey;
         return;
     }
-    if (g_inbound.size() >= kMaxQueued) g_inbound.pop_front();
+    // Held while the picture is awaited (the red: not held, and the stream's order unchecked). In stream, each draw is the one after the last.
+    if (!g_awaiting) {
+        if (Newer(g_expect, payload.seq)) {
+            ++g_staleDraws;   // a draw the stream already carried
+            return;
+        }
+        if (payload.seq != g_expect) {
+            ++g_gaps;
+            BeginAwait("a gap in the seq");   // this draw is not queued: the picture, taken after it, holds it
+            return;
+        }
+        g_expect = payload.seq + 1;
+    }
+    if (g_inbound.size() >= kMaxQueued) {   // no draw expires; a queue this long asks for the picture instead
+        g_inbound.clear();
+        BeginAwait("the queue is full");
+        return;
+    }
     g_inbound.push_back(payload);
+}
+
+bool AcceptsPicture() { return g_awaiting; }
+
+bool Settled() {
+    if (detail::IsHost()) return detail::g_hostOut.empty() && g_intents.empty();
+    return !g_awaiting && g_inbound.empty() && detail::g_intentOut.empty();
 }
 
 void Tick() {
@@ -397,6 +507,7 @@ void Tick() {
     } else {
         detail::RefreshOwned();
         SendIntents(s);
+        SendWantIfDue(s);
         ApplyInbound();
     }
 }
@@ -416,6 +527,9 @@ Stats StatsNow() {
     st.wrongKey = g_wrongKey;
     st.intentsRefused = g_intentsRefused;
     st.pictures = g_pictures;
+    st.gaps = g_gaps;
+    st.wantsSent = g_wantsSent;
+    st.wantsSuppressed = g_wantsSuppressed;
     return st;
 }
 
@@ -438,6 +552,10 @@ void OnDisconnect() {
     g_lastSeq = 0;
     g_awaiting = true;
     g_pictures = 0;
+    g_expect = 0;
+    g_awaitSinceMs = g_lastWantMs = 0;
+    g_wantNow = false;
+    g_gaps = g_wantsSent = g_wantsSuppressed = g_staleDraws = g_parkedDropped = 0;
     g_dropDone = false;
     WC::ReleaseBrush();
 }
