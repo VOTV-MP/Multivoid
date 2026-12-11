@@ -38,6 +38,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -515,40 +516,60 @@ void DrawNavTree(const std::vector<Cat>& tree, const Viewer& viewer) {
 // -> only non-dev (Appearance) shows; the menu itself is always available.
 bool g_devMode = false;
 
-// The window's size and place, in the pixels of the scale it was last fitted at. A size authored with S() is a
-// snapshot of the scale at that instant: the window was first sized when the overlay's scale was whatever it was
-// then, and a later change of the scale (the viewport settling, the UI size slider) or of the display left the
-// pixels where they were, so the window outgrew a smaller game window. It is refitted whenever the scale or the
-// display changes, and never otherwise, so a window the player moves or resizes is left alone.
-// Render thread only.
-constexpr float kFirstPos = 60.0f;   // ImGui's own place for a new window
+// The window's size and place. A size authored with S() is a snapshot of the scale at that instant, and the scale
+// moves after the first frame (the viewport settles, the UI size slider), so the window is refitted whenever the
+// scale or the display changes, and never otherwise: a window the player moves or resizes is left alone.
+// A window the player has not resized is refitted to its default: the authored size times the scale, or a share of
+// the display when that is bigger (the authored pixels are 1080p ones, and a smaller display must not shrink the
+// window below what it showed before the refit existed). A window the player resized keeps its proportion to the
+// scale. Either size is clamped into the usable rectangle: a margin on every side and the top clear of the game's
+// hotbar row. The place moves only when the clamp moves it. Render thread only.
+constexpr float kFirstPos = 60.0f;       // ImGui's own place for a new window
+constexpr float kDisplayShare = 0.80f;   // the default window's share of the display, each way
+constexpr float kHotbarShare = 0.075f;   // the top of the display the hotbar row takes
 ImVec2 g_winPos(kFirstPos, kFirstPos);
 ImVec2 g_winSize(0.0f, 0.0f);
+ImVec2 g_setSize(0.0f, 0.0f);            // what the last refit made the window, as Begin returned it
 ImVec2 g_fitDisplay(0.0f, 0.0f);
-float  g_fitScale = 0.0f;            // 0 = never fitted: the first use
+float  g_fitScale = 0.0f;                // 0 = never fitted: the first use
+bool   g_userSized = false;              // the player resized it since the last refit
+bool   g_justFit = false;                // the refit was this frame: Begin's size is the one to remember
 
 void PlaceWindow() {
     const ImVec2 display = ImGui::GetIO().DisplaySize;
     const float scale = ui::scale::Ui();
+    const float margin = S(8.f);
+    const ImVec2 lo(margin, std::max(margin, display.y * kHotbarShare));
+    const ImVec2 hi(display.x - margin, display.y - margin);
+    const ImVec2 room(std::max(hi.x - lo.x, 1.0f), std::max(hi.y - lo.y, 1.0f));
     // The minimum yields to a display smaller than it, so the window never exceeds what is on screen.
-    const ImVec2 minSize(std::min(S(720.f), display.x), std::min(S(320.f), display.y));
-    ImGui::SetNextWindowSizeConstraints(minSize, display);
+    const ImVec2 minSize(std::min(S(720.f), room.x), std::min(S(320.f), room.y));
+    ImGui::SetNextWindowSizeConstraints(minSize, room);
     if (g_fitScale == scale && g_fitDisplay.x == display.x && g_fitDisplay.y == display.y) return;
-    ImVec2 size = g_fitScale > 0.0f ? ImVec2(g_winSize.x * scale / g_fitScale, g_winSize.y * scale / g_fitScale)
-                                    : ImVec2(S(820.f), S(460.f));
-    size.x = std::clamp(size.x, minSize.x, display.x);
-    size.y = std::clamp(size.y, minSize.y, display.y);
-    const ImVec2 pos(std::clamp(g_winPos.x, 0.0f, display.x - size.x), std::clamp(g_winPos.y, 0.0f, display.y - size.y));
+    ImVec2 size(std::max(S(820.f), display.x * kDisplayShare), std::max(S(460.f), display.y * kDisplayShare));
+    if (g_userSized && g_fitScale > 0.0f)
+        size = ImVec2(g_winSize.x * scale / g_fitScale, g_winSize.y * scale / g_fitScale);
+    size.x = std::clamp(size.x, minSize.x, room.x);
+    size.y = std::clamp(size.y, minSize.y, room.y);
+    const ImVec2 pos(std::clamp(g_winPos.x, lo.x, hi.x - size.x), std::clamp(g_winPos.y, lo.y, hi.y - size.y));
     ImGui::SetNextWindowSize(size, ImGuiCond_Always);
     ImGui::SetNextWindowPos(pos, ImGuiCond_Always);
     g_fitScale = scale;
     g_fitDisplay = display;
+    g_userSized = false;
+    g_justFit = true;
 }
 
-// After Begin: what the window is now, for the next refit to scale from.
+// After Begin: what the window is now, for the next refit to start from, and whether the player resized it.
 void NoteWindow() {
     g_winPos = ImGui::GetWindowPos();
     g_winSize = ImGui::GetWindowSize();
+    if (g_justFit) {
+        g_setSize = g_winSize;
+        g_justFit = false;
+    } else if (std::fabs(g_winSize.x - g_setSize.x) > 1.5f || std::fabs(g_winSize.y - g_setSize.y) > 1.5f) {
+        g_userSized = true;
+    }
 }
 
 }  // namespace
