@@ -12,7 +12,7 @@
 #include "coop/text/utf8_codec.h"       // a looked-up (UTF-8) label, widened for the native widgets
 #include "ui/boot_warning_dialog.h"    // the loud failure surface for a donor that never appears
 #include "ui/browser_input_screens.h"  // IsOpen: the screen whose hide this one waits for
-#include "ui/input_focus.h"            // a click only counts while OUR window is foreground
+#include "coop/input/input_owner.h"    // a click only counts while OUR window is foreground
 #include "ui/native_screen.h"          // palette + widget primitives, shared with the host window
 #include "ui/native_screen_page.h"     // the page latch the screens share
 #include "ui/server_browser_actions.h"   // CONNECT / HOST / REFRESH, its own TU
@@ -525,7 +525,7 @@ void OnMenuTick(void* menu, void* switcher) {
         // held pointer instead: a rig runs its peers in background windows, and the drill must not take the foreground
         // from whoever is using the machine.
         const bool held = ui::native_pointer::Held();
-        if (releaseEdge && held && !ui::input_focus::IsOurWindowForeground()) {
+        if (releaseEdge && held && !coop::input::input_owner::IsForeground()) {
             static bool sSaid = false;
             if (!sSaid) {
                 sSaid = true;
@@ -533,7 +533,7 @@ void OnMenuTick(void* menu, void* switcher) {
                         "for this click; every other gate of a click holds");
             }
         }
-        if (releaseEdge && (held || ui::input_focus::IsOurWindowForeground())) {
+        if (releaseEdge && (held || coop::input::input_owner::IsForeground())) {
             // IsHovered is right here: a real UButton answers it, and a geometry test on the same
             // button once turned a passing close into a failing one.
             if (g_backBtn  && NS::ButtonHovered(g_backBtn))  { Hide("BACK"); return; }

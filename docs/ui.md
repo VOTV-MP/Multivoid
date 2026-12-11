@@ -127,7 +127,7 @@ the budget keeps refilling, and the arithmetic says the whole character set fits
 about 86% of it, with a detector watching for the packing failure that arithmetic would miss
 (`ui/atlas_watch`). While any interactive surface is up the overlay
 captures input, suppresses the game's cursor recentring and hands the pointer back on close
-(`ui/input_focus`, `ui/overlay_cursor`); a keystroke typed into a text field never also fires a
+(`coop/input/input_owner`, `ui/overlay_cursor`); a keystroke typed into a text field never also fires a
 game bind.
 
 F1 opens the menu: a category tree whose developer categories are hidden unless the developer
@@ -282,7 +282,7 @@ scoreboard fills as roster rows arrive; nameplates appear with each puppet's fir
 | the main menu and the native screens | `ui/multiplayer_menu`, `ui/server_browser_native` with `ui/server_browser_rows`, `ui/server_browser_tabs`, `ui/server_browser_actions`, `ui/server_browser_panels`, `ui/server_browser_surface`, `ui/host_window_native`, `ui/host_save_picker`, `ui/host_session_settings`, `ui/host_session_choices`, `ui/browser_input_screens`, `ui/native_screen`, `ui/native_text_field`, `ue_wrap/engine/umg_build` |
 | the fallback browser | `ui/server_browser` |
 | joining and failing | `ui/loading_screen`, `ui/join_curtain`, `ui/end_reason_dialog`, `ui/boot_warning_dialog`, `ui/console` |
-| the overlay host | `ui/imgui_overlay`, `ui/overlay_seams`, `ui/overlay_backend`, `ui/overlay_backend_dx11`, `ui/overlay_backend_dx12`, `ui/overlay_backend_dx12_textures`, `ui/overlay_backend_handles`, `ui/overlay_backend_vk`, `ui/overlay_backend_vk_frame`, `ui/overlay_cursor`, `ui/input_focus`, `ui/fonts`, `ui/atlas_watch`, `ui/overlay_texture_probe`, `ui/scale`, `ui/style` |
+| the overlay host | `ui/imgui_overlay`, `ui/overlay_seams`, `ui/overlay_backend`, `ui/overlay_backend_dx11`, `ui/overlay_backend_dx12`, `ui/overlay_backend_dx12_textures`, `ui/overlay_backend_handles`, `ui/overlay_backend_vk`, `ui/overlay_backend_vk_frame`, `ui/overlay_cursor`, `ui/fonts`, `ui/atlas_watch`, `ui/overlay_texture_probe`, `ui/scale`, `ui/style` |
 | the F1 panels | `ui/dev_menu`, `ui/skins_panel`, `ui/voice_panel`, `ui/world_rules_panel`, `ui/net_stats_panel`, `ui/admin_panel`, `ui/server_settings_pane`, `ui/bug_report_pane`, `ui/config_review_panel` |
 | the HUD | `ui/hud`, `ui/chat_input`, `ui/chat_view`, `ui/chat_emotes`, `ui/chat_emoji_popup`, `ui/chat_emoji_picker`, `ui/scoreboard`, `ui/voice_icons`, `ui/menu_sfx`, `ui/link_format`, `coop/player/vidcam_hint`, `ue_wrap/devices/video_camera` |
 | tests | the browser screenshot run and the four-peer scoreboard capture, both scripted on the rig |

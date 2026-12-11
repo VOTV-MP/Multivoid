@@ -6,7 +6,7 @@
 #include "ui/server_browser_selftest.h"
 
 #include "ui/server_browser_native.h"   // IsOpen()/Open() -- the click phases drive the real screen
-#include "ui/input_focus.h"            // synthesized input only lands in a FOREGROUND window
+#include "coop/input/input_owner.h"    // synthesized input only lands in a FOREGROUND window
 #include "ui/imgui_overlay.h"          // CaptureOwners() -- who is eating the mouse
 #include "ui/server_browser_actions.h"  // the HOST button this drives
 #include "ui/server_browser_tabs.h"     // the master tabs the TABS phases click
@@ -305,7 +305,7 @@ void Tick(void* scrim, void* list, void* exitBtn) {
     // bounded wait, then a loud disarm, never a silent one.
     HWND hwnd = ::GetForegroundWindow();
     RECT cr{};
-    if (!hwnd || !ui::input_focus::IsOurWindowForeground() || !::GetClientRect(hwnd, &cr)) {
+    if (!hwnd || !coop::input::input_owner::IsForeground() || !::GetClientRect(hwnd, &cr)) {
         if (!g_windowWaitStartMs) g_windowWaitStartMs = ::GetTickCount64();
         if (::GetTickCount64() - g_windowWaitStartMs >= kWindowWaitMs) {
             UE_LOGE("server_browser_native: SELFTEST DISARMED -- our window was not the "

@@ -2,7 +2,7 @@
 
 #include "coop/voice/voice_capture.h"
 
-#include "ui/input_focus.h"  // IsOurWindowForeground -- the cross-process PTT gate
+#include "coop/input/input_owner.h"  // IsForeground, OverlayOwnsText -- the cross-process PTT gate
 #include "ue_wrap/core/log.h"
 
 #include <Windows.h>
@@ -244,14 +244,14 @@ void Capture::ProcessFrame(const int16_t* samples) {
     // key read is gated on "the foreground window is OURS" -- cheap user32 calls, safe on this
     // mic thread -- and so is activation-mode capture, so there is no hot mic while alt-tabbed.
     // Tone mode is exempt: the headless smoke has no focused window at all.
-    const bool foreground = toneMode_ || ui::input_focus::IsOurWindowForeground();
+    const bool foreground = toneMode_ || coop::input::input_owner::IsForeground();
     // Text-capture gate: while OUR overlay is capturing typed text (chat input, a rebind box), a
     // physical KEY must not drive the mic. ImGui has already eaten the char for the field, so a
     // PTT or whisper poll here would double-fire -- typing T into chat and then G would open the
     // voice channel. KEY reads only; the activation-mode MIC path below is unaffected, since
     // typing does not change the mic level. Tone mode, headless and overlay-less, stays exempt.
     const bool keysLive = foreground &&
-        (toneMode_ || !ui::input_focus::IsOverlayCapturingText());
+        (toneMode_ || !coop::input::input_owner::OverlayOwnsText());
     const bool whisperHeld =
         keysLive && cfg_.whisperVk != 0 && (GetAsyncKeyState(cfg_.whisperVk) & 0x8000) != 0;
     bool wantActive = false;

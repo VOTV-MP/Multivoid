@@ -45,7 +45,6 @@
 #include "ui/style.h"
 #include "ui/voice_panel.h"
 #include "coop/comms/chat_sync.h"
-#include "ui/input_focus.h"  // SetOverlayCapturingText -- the hotkey-poller text-capture gate
 #include "ui/multiplayer_menu.h"
 #include "coop/voice/voice_chat.h"
 #include "ui/join_curtain.h"  // instant-world: the short curtain (full-viewport alpha-fade cover)
@@ -264,7 +263,6 @@ void RenderFrameGuarded(const overlay_backend::FrameTarget& t) {
         // the spawn menu), whose GetAsyncKeyState reads must not fire on a keystroke meant for a
         // field. WantTextInput, or the chat-open latch for the one focus-handoff frame.
         const bool overlayText = ImGui::GetIO().WantTextInput || ui::chat_input::IsOpen();
-        ui::input_focus::SetOverlayCapturingText(overlayText);
         coop::input::input_owner::PublishOverlayOwnsText(overlayText);
 
         // The cursor ownership transition (MTA's CLocalGUI::Draw shape), before the probe so it
@@ -300,7 +298,6 @@ void RenderFrameGuarded(const overlay_backend::FrameTarget& t) {
         // chat open at the fault every gated hotkey would stay dead. Close the field and publish
         // keys-live, the frame's normal end state.
         ui::chat_input::Close();
-        ui::input_focus::SetOverlayCapturingText(false);
         coop::input::input_owner::PublishOverlayOwnsText(false);
     }
 }

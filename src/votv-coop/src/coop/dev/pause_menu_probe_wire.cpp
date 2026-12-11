@@ -5,7 +5,6 @@
 
 #include "coop/input/input_owner.h"
 #include "coop/net/net_stats.h"
-#include "ui/input_focus.h"
 #include "ui/multiplayer_menu.h"  // IsPauseMenuOpen
 
 #include "ue_wrap/core/log.h"
@@ -39,7 +38,7 @@ void LogHotkeys(const char* who) {
     const bool t = coop::input::input_owner::MayTakeKey('T');
     UE_LOGI("pmprobe m2 %s hotkeys: pause_menu_open=%d may_take_F1=%d may_take_T=%d overlay_capturing_text=%d "
             "our_window_foreground=%d -> F1 %s, T chat %s", who, menu ? 1 : 0, f1 ? 1 : 0, t ? 1 : 0,
-            ui::input_focus::IsOverlayCapturingText() ? 1 : 0, ui::input_focus::IsOurWindowForeground() ? 1 : 0,
+            coop::input::input_owner::OverlayOwnsText() ? 1 : 0, coop::input::input_owner::IsForeground() ? 1 : 0,
             f1 ? "toggles the overlay" : "is left to the game", !menu && t ? "opens" : "does NOT open");
 }
 

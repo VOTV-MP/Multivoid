@@ -2,7 +2,7 @@
 
 #include "coop/voice/voice_chat.h"
 
-#include "ui/input_focus.h"  // IsOurWindowForeground -- the cross-process key gate
+#include "coop/input/input_owner.h"  // IsForeground, OverlayOwnsText -- the cross-process key gate
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
@@ -275,8 +275,8 @@ void Tick() {
     // global across processes, same hazard as the capture-thread PTT gate). Also
     // text-capture-gated: no mute toggle while typing the key into chat.
     if (g_muteVk != 0) {
-        const bool down = ui::input_focus::IsOurWindowForeground() &&
-                          !ui::input_focus::IsOverlayCapturingText() &&
+        const bool down = coop::input::input_owner::IsForeground() &&
+                          !coop::input::input_owner::OverlayOwnsText() &&
                           (GetAsyncKeyState(g_muteVk) & 0x8000) != 0;
         if (down && !g_muteKeyWasDown) g_capture.SetMuted(!g_capture.Muted());
         g_muteKeyWasDown = down;

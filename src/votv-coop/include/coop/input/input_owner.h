@@ -55,9 +55,8 @@ bool GameOwnsText();
 // One of our ImGui text fields has focus. Our own state; exact.
 bool OverlayOwnsText();
 
-// The foreground window belongs to this process. The same answer as the input-focus module's
-// foreground check, which still has its own call sites; two owners of one question, a
-// collapse not yet done.
+// The foreground window belongs to this process (true when it cannot be told, so a hotkey is not
+// broken). The one answer every caller reads, the voice threads and the ui surfaces included: any thread.
 bool IsForeground();
 
 // The composite every hotkey wants: may this key be taken away from the game? False whenever

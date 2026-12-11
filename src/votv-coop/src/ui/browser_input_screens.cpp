@@ -10,7 +10,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/session/session_manager.h"
 #include "coop/text/utf8_codec.h"
-#include "ui/input_focus.h"
+#include "coop/input/input_owner.h"
 #include "ui/native_screen.h"
 #include "ui/native_screen_page.h"
 #include "ui/native_text_field.h"
@@ -414,7 +414,7 @@ void PollChrome() {
     if (!g_lmbPrimed) { g_lmbPrimed = true; g_prevLmb = down; }
     const bool releaseEdge = !down && g_prevLmb;
     g_prevLmb = down;
-    if (releaseEdge && ui::input_focus::IsOurWindowForeground()) {
+    if (releaseEdge && coop::input::input_owner::IsForeground()) {
         // IsHovered: these are real UButtons and they answer. The field is a hand-built image frame
         // that hit-tests by geometry in its own Tick.
         if (s.backBtn && E::WidgetIsHovered(s.backBtn)) { BackToBrowser(); return; }

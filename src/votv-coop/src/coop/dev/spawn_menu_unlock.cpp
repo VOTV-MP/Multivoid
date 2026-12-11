@@ -5,7 +5,7 @@
 #include "coop/dev/dev_gate.h"
 #include "coop/player/players_registry.h"   // resolve the local pawn to inject into the engine-layer spawn menu
 #include "coop/config/config.h"
-#include "ui/input_focus.h"
+#include "coop/input/input_owner.h"
 #include "coop/session/shutdown.h"
 
 #include "ue_wrap/core/game_thread.h"
@@ -78,8 +78,8 @@ DWORD WINAPI KeyWatcherThread(LPVOID) {
             if (rawQ && !prevRawQ) {  // one event per physical Q press
                 // Foreground AND not typing: a 'Q' typed into the chat or a rebind field must not
                 // ALSO toggle the spawn menu.
-                const bool focused = ::ui::input_focus::IsOurWindowForeground() &&
-                                     !::ui::input_focus::IsOverlayCapturingText();
+                const bool focused = ::coop::input::input_owner::IsForeground() &&
+                                     !::coop::input::input_owner::OverlayOwnsText();
                 if (focused) {
                     UE_LOGI("spawn_menu_unlock: Q pressed (foreground) -- posting %s to the game thread",
                             enabled ? "the toggle" : "the close");

@@ -10,7 +10,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/session/session_manager.h"
 #include "ui/host_session_settings.h"   // step two, what Next opens
-#include "ui/input_focus.h"
+#include "coop/input/input_owner.h"
 #include "ui/native_screen.h"
 #include "ui/native_screen_page.h"
 #include "ui/server_browser_native.h"   // CloseNow, the sibling hand-over
@@ -460,7 +460,7 @@ NS::PageOwner::ShowResult Show();
 void Hide(const char* why);
 
 void PollChrome() {
-    if (!ui::input_focus::IsOurWindowForeground()) return;
+    if (!coop::input::input_owner::IsForeground()) return;
 
     const bool esc = (::GetAsyncKeyState(VK_ESCAPE) & 0x8000) != 0;
     if (!g_escPrimed) { g_escPrimed = !esc; g_prevEsc = esc; }

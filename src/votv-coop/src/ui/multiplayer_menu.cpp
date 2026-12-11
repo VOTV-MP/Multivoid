@@ -10,7 +10,7 @@
 
 #include "coop/config/config.h"
 #include "coop/game_build/game_build.h"
-#include "ui/input_focus.h"
+#include "coop/input/input_owner.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/session_manager.h"  // LatestVersionLine, DisplayVersion
 #include "coop/thanks/thanks_list.h"
@@ -277,7 +277,7 @@ void OnMenuTickPost(void* self, void* /*function*/, void* /*params*/) {
     // session runtime ask them too.
     if (clickBtn && !ui::server_browser_surface::IsOpen() &&
         !coop::join_progress::Active() &&  // suppress while connecting (the menu is hidden)
-        ui::input_focus::IsOurWindowForeground() && E::WidgetIsHovered(clickBtn)) {
+        coop::input::input_owner::IsForeground() && E::WidgetIsHovered(clickBtn)) {
         UE_LOGI("multiplayer_menu: MULTIPLAYER clicked -> opening server browser");
         ui::server_browser_surface::Open();
     }

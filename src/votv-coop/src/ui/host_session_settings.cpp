@@ -14,7 +14,7 @@
 #include "host_session_settings_state.h"  // the state the build half shares
 #include "ui/host_session_choices.h"     // the two-row selector these questions share
 #include "ui/host_window_native.h"      // step ONE -- what Back returns to
-#include "ui/input_focus.h"
+#include "coop/input/input_owner.h"
 #include "ui/native_screen.h"
 #include "ui/native_text_field.h"
 #include "ue_wrap/core/log.h"
@@ -316,7 +316,7 @@ void BackToHostWindow() {
 }
 
 void PollChrome() {
-    if (!ui::input_focus::IsOurWindowForeground()) return;
+    if (!coop::input::input_owner::IsForeground()) return;
 
     // ESC. A focused field owns it first, and this poll reads the physical key, so it asks the
     // field at the release edge (below) whether the Escape was its own; the field blurs on

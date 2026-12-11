@@ -6,7 +6,7 @@
 #include "coop/session/local_grants.h"
 #include "coop/session/shutdown.h"
 #include "coop/config/config.h"
-#include "ui/input_focus.h"
+#include "coop/input/input_owner.h"
 
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/engine/engine.h"
@@ -214,8 +214,8 @@ void MovementTick() {
     // the OTHER instance's window. Stop moving immediately when our window loses focus. Also stop
     // while OUR overlay is capturing typed text: WASD typed into the chat/rebind field must not
     // ALSO fly the camera.
-    if (!::ui::input_focus::IsOurWindowForeground() ||
-        ::ui::input_focus::IsOverlayCapturingText()) return;
+    if (!::coop::input::input_owner::IsForeground() ||
+        ::coop::input::input_owner::OverlayOwnsText()) return;
     // The level may have reloaded under us (the cached actors are then freed).
     // Bail without touching dead objects -- never SetActorLocation a freed actor.
     if (!g_camActor.Alive() || !g_pc.Alive()) {
@@ -276,7 +276,7 @@ LRESULT CALLBACK MouseProc(int code, WPARAM wParam, LPARAM lParam) {
     // -- else the wheel in another window (e.g. the other VOTV instance) would
     // change THIS instance's freecam speed. Foreground check is cheap.
     if (code == HC_ACTION && wParam == WM_MOUSEWHEEL && g_active.load() &&
-        ::ui::input_focus::IsOurWindowForeground()) {
+        ::coop::input::input_owner::IsForeground()) {
         const auto* ms = reinterpret_cast<const MSLLHOOKSTRUCT*>(lParam);
         const int delta = GET_WHEEL_DELTA_WPARAM(ms->mouseData);  // multiples of 120
         if (delta) g_wheelNotches.fetch_add(delta / WHEEL_DELTA);
@@ -318,8 +318,8 @@ DWORD WINAPI InputDriverThread(LPVOID) {
         // when OUR window is focused AND no overlay text field owns the keyboard -- HOME is a
         // caret-editing key, so typing in chat/rebind must never toggle the freecam. MovementTick
         // gates on both; this poller used to gate on focus alone.
-        const bool focused = ::ui::input_focus::IsOurWindowForeground() &&
-                             !::ui::input_focus::IsOverlayCapturingText();
+        const bool focused = ::coop::input::input_owner::IsForeground() &&
+                             !::coop::input::input_owner::OverlayOwnsText();
 
         const bool home = focused && KeyDown(VK_HOME);
         if (home && !prevHome) {
