@@ -8,30 +8,14 @@
 // reconnect is discarded by the policy. It captures input while open, as every dialog does, and is armed only after the
 // world is up (coop::content_policy::offer's events), so it never covers a world the player cannot yet move in.
 //
-// Threading: Arm and Merge on the game thread; IsOpen, Render and Clear on the render thread. One mutex holds the
-// snapshot, so a merge never meets a half-drawn frame.
+// The window holds no state of the offer: what is on offer and whether it is open are
+// coop::content_policy::offer_prompt's, which the policy writes and this window reads, and the click goes back through
+// offer_prompt::PostAnswer. Render thread.
 
 #pragma once
 
-#include "coop/content_policy/offer.h"
-
-#include <cstddef>
-#include <string>
-
 namespace ui::content_offer_dialog {
 
-// Opens the window for `hostKey` / `nick` with the offered kinds as they stand now. Replaces a window already up. `token` is
-// the arming counter's value (it moves on at each Arm): a click is submitted with the token of the window it was made in.
-void Arm(uint64_t token, const std::string& hostKey, const std::string& nick,
-         const coop::content_policy::offer::Entry* entries, size_t count);
-
-// A kind that first showed up while the window is open: added ticked, the others' ticks kept.
-void Merge(const coop::content_policy::offer::Entry* entries, size_t count);
-
-bool IsOpen();
 void Render();
-
-// Drops the window without an answer: the session ended, or the overlay's re-fault guard.
-void Clear();
 
 }  // namespace ui::content_offer_dialog

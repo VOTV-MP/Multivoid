@@ -7,7 +7,7 @@
 #include "coop/text/utf8_codec.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
-#include "ui/content_offer_dialog.h"
+#include "coop/content_policy/offer_prompt.h"
 
 #include <array>
 #include <atomic>
@@ -89,16 +89,16 @@ std::vector<Entry> EntriesOf(uint32_t mask) {
 std::string HostNick() { return coop::text::ToUtf8(coop::roster_ledger::DisplayName(0)); }
 
 void Run() {
-    const Machine::Step step = g_machine.Evaluate(Asking(), UnaskedMask(), ui::content_offer_dialog::IsOpen());
+    const Machine::Step step = g_machine.Evaluate(Asking(), UnaskedMask(), offer_prompt::IsOpen());
     if (step.act == Machine::Act::None) return;
     const std::vector<Entry> entries = EntriesOf(step.kinds);
     switch (step.act) {
         case Machine::Act::Arm:
             g_more.store(false, std::memory_order_relaxed);
-            ui::content_offer_dialog::Arm(++g_token, HostKey(), HostNick(), entries.data(), entries.size());
+            offer_prompt::Arm(++g_token, HostKey(), HostNick(), entries.data(), entries.size());
             break;
         case Machine::Act::Merge:
-            ui::content_offer_dialog::Merge(entries.data(), entries.size());
+            offer_prompt::Merge(entries.data(), entries.size());
             break;
         case Machine::Act::Passive:
             g_more.store(true, std::memory_order_relaxed);
@@ -147,7 +147,7 @@ void Recheck() {
 void OnDisconnect() {
     g_machine = Machine{};
     g_more.store(false, std::memory_order_relaxed);
-    ui::content_offer_dialog::Clear();
+    offer_prompt::Clear();
 }
 
 bool Reopen() {
@@ -155,7 +155,7 @@ bool Reopen() {
     const std::vector<Entry> entries = EntriesOf(g_machine.offered);
     g_more.store(false, std::memory_order_relaxed);
     g_machine.open = true;
-    ui::content_offer_dialog::Arm(++g_token, HostKey(), HostNick(), entries.data(), entries.size());
+    offer_prompt::Arm(++g_token, HostKey(), HostNick(), entries.data(), entries.size());
     return true;
 }
 

@@ -2,6 +2,7 @@
 
 #include "ui/content_offer_dialog.h"
 
+#include "coop/content_policy/offer_prompt.h"
 #include "coop/object_content/kinds/custom_picture.h"   // the ceilings the tooltip says
 #include "l10n/l10n.h"
 #include "ui/menu_sfx.h"
@@ -9,10 +10,8 @@
 
 #include "imgui.h"
 
-#include <atomic>
 #include <cstdint>
 #include <cstdio>
-#include <mutex>
 #include <string>
 
 namespace ui::content_offer_dialog {
@@ -20,25 +19,11 @@ namespace ui::content_offer_dialog {
 using coop::content_policy::Kind;
 using coop::content_policy::kKindCount;
 using coop::content_policy::kKindTokens;
-using coop::content_policy::offer::Entry;
 using coop::content_policy::server_memory::Answer;
+namespace offer_prompt = coop::content_policy::offer_prompt;
 using ui::scale::S;
 
 namespace {
-
-// What the game thread hands the window: the offered kinds, the host it was armed for and the arming token of the window (the
-// counter moves on at each Arm). Held behind a mutex taken for a copy only, never across a draw, so a fault inside a frame cannot leave
-// it locked for the game thread.
-struct Shared {
-    bool        present[kKindCount] = {};
-    Entry       entry[kKindCount];
-    std::string hostKey;
-    std::string nick;
-    uint64_t    token = 0;   // the arming counter's value (Arm is given it)
-};
-std::mutex        g_mu;
-Shared            g_shared;
-std::atomic<bool> g_open{false};
 
 // The render thread's own: the ticks and the Remember box, reset when a new Arm's token is seen.
 struct Choices {
@@ -76,42 +61,11 @@ void Help(const char* text) {
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", text);
 }
 
-void Put(const Entry& e) {
-    const size_t i = static_cast<size_t>(e.kind);
-    g_shared.entry[i] = e;
-    g_shared.present[i] = true;
-}
-
 }  // namespace
 
-void Arm(uint64_t token, const std::string& hostKey, const std::string& nick, const Entry* entries, size_t count) {
-    std::lock_guard<std::mutex> lk(g_mu);
-    g_shared = Shared{};
-    g_shared.hostKey = hostKey;
-    g_shared.nick = nick;
-    g_shared.token = token;
-    for (size_t i = 0; i < count; ++i) Put(entries[i]);
-    g_open.store(true, std::memory_order_release);
-}
-
-void Merge(const Entry* entries, size_t count) {
-    std::lock_guard<std::mutex> lk(g_mu);
-    for (size_t i = 0; i < count; ++i) Put(entries[i]);
-}
-
-bool IsOpen() { return g_open.load(std::memory_order_relaxed); }
-
-// No lock: the overlay's re-fault guard calls this after a fault inside Render, and the window's open flag is all it
-// must clear.
-void Clear() { g_open.store(false, std::memory_order_release); }
-
 void Render() {
-    if (!g_open.load(std::memory_order_acquire)) return;
-    Shared snap;
-    {
-        std::lock_guard<std::mutex> lk(g_mu);
-        snap = g_shared;
-    }
+    offer_prompt::Snapshot snap;
+    if (!offer_prompt::Read(snap)) return;
     // A new Arm is a new window: the ticks and the Remember box start over.
     static uint64_t seenToken = 0;
     if (seenToken != snap.token) {
@@ -208,8 +162,7 @@ void Render() {
         Answer choices[kKindCount] = {};
         for (size_t i = 0; i < kKindCount; ++i)
             if (snap.present[i]) choices[i] = (download && g_choices.ticked[i]) ? Answer::Yes : Answer::No;
-        g_open.store(false, std::memory_order_release);
-        coop::content_policy::offer::SubmitAnswer(snap.token, snap.hostKey, snap.nick, choices, g_choices.remember);
+        offer_prompt::PostAnswer(snap, choices, g_choices.remember);
     }
 }
 

@@ -23,6 +23,7 @@
 #include "ui/boot_warning_dialog.h"
 #include "ui/game_build_dialog.h"
 #include "ui/config_review_panel.h"
+#include "coop/content_policy/offer_prompt.h"
 #include "ui/content_offer_dialog.h"
 #include "ui/end_reason_dialog.h"
 #include "ui/host_save_picker.h"
@@ -106,7 +107,7 @@ inline bool EndReasonOpen() { return ui::end_reason_dialog::IsOpen(); }
 inline bool BootWarningOpen()   { return ui::boot_warning_dialog::IsOpen(); }
 inline bool GameBuildOpen()     { return ui::game_build_dialog::IsOpen(); }
 inline bool ConfigReviewOpen()  { return ui::config_review_panel::IsOpen(); }
-inline bool ContentOfferOpen()  { return ui::content_offer_dialog::IsOpen(); }
+inline bool ContentOfferOpen()  { return coop::content_policy::offer_prompt::IsOpen(); }
 // VOTV's native pause menu is up (a render-thread-safe atomic in multiplayer_menu); the passive HUD
 // and the chat never draw over it.
 inline bool PauseMenuOpen() { return coop::multiplayer_menu::IsPauseMenuOpen(); }
@@ -285,7 +286,7 @@ void RenderFrameGuarded(const overlay_backend::FrameTarget& t) {
         // The boot-warning modal's pending text is its open flag, the same guard.
         ui::boot_warning_dialog::Clear();
         ui::game_build_dialog::Clear();  // the same guard
-        ui::content_offer_dialog::Clear();
+        coop::content_policy::offer_prompt::Clear();
         // The picker too: left open, a faulted Render re-enters every frame.
         ui::host_save_picker::Close();
         // The loading screen (which also resets join_progress, so a faulted join does not stay

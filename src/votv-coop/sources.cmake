@@ -295,6 +295,7 @@ set(VOTVCOOP_SOURCES
     src/coop/object_content/kinds/whiteboard_lane.cpp
     src/coop/object_content/kinds/whiteboard_reach.cpp
     src/coop/content_policy/offer.cpp
+    src/coop/content_policy/offer_prompt.cpp
     src/coop/content_policy/policy.cpp
     src/coop/content_policy/server_memory.cpp
     src/coop/content_policy/transfer_hud.cpp
