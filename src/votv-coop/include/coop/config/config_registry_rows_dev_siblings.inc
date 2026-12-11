@@ -123,3 +123,5 @@
 #include "coop/config/config_registry_rows_dev_prop_act_fire.inc"
 // The families ported from the prop verb lane onto prop_act, their drill and its red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_prop_act_port.inc"
+// The overlay texture probe and its red arm: its own file, one concept.
+#include "coop/config/config_registry_rows_dev_overlay_texture.inc"

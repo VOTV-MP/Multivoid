@@ -27,6 +27,10 @@ ID3D11Device*           g_device  = nullptr;
 ID3D11DeviceContext*    g_context = nullptr;
 ID3D11RenderTargetView* g_rtv     = nullptr;
 
+// Texture SRVs DestroyTexture was handed, released after the frame's draw (render thread only).
+std::vector<ID3D11ShaderResourceView*> g_released;
+int g_liveTex = 0;  // texture SRVs created and not yet released from the device
+
 void CreateRTV(IDXGISwapChain* sc) {
     if (g_rtv || !g_device) return;
     ID3D11Texture2D* back = nullptr;
@@ -109,6 +113,10 @@ void RenderDrawData(const FrameTarget&) {
     if (g_rtv) {
         g_context->OMSetRenderTargets(1, &g_rtv, nullptr);
         ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
+        // The draw data of this frame names SRVs by pointer and takes no reference of its own, so a
+        // texture released while the frame was built is released only now, after its draws.
+        for (ID3D11ShaderResourceView* srv : g_released) { srv->Release(); --g_liveTex; }
+        g_released.clear();
     }
 }
 
@@ -116,12 +124,12 @@ void OnResizeRelease() { ReleaseRTV(); }
 
 void OnResizeRecreate(const FrameTarget& t) { CreateRTV(t.dxgi); }
 
-void* CreateTextureFromBgra(const uint8_t* bgra, unsigned w, unsigned h) {
+void* CreateTextureFromBgra(const uint8_t* bgra, size_t bytes, unsigned w, unsigned h) {
     // RENDER THREAD ONLY (call from a surface's Render() -- the Present detour
     // thread that owns g_device). This is the D3D11 upload: an immutable
     // texture + SRV. The returned SRV is the ImTextureID; the caller
     // caches it and returns it via DestroyTexture.
-    if (!g_device || !bgra || w == 0 || h == 0 || w > 4096 || h > 4096) return nullptr;
+    if (!g_device || !detail::BgraBlockOk(bgra, bytes, w, h)) return nullptr;
     ID3D11Texture2D* tex = nullptr;
     ID3D11ShaderResourceView* srv = nullptr;
     D3D11_TEXTURE2D_DESC td{};
@@ -134,6 +142,7 @@ void* CreateTextureFromBgra(const uint8_t* bgra, unsigned w, unsigned h) {
     if (FAILED(g_device->CreateTexture2D(&td, &sd, &tex)) || !tex) return nullptr;
     g_device->CreateShaderResourceView(tex, nullptr, &srv);
     tex->Release();  // the SRV holds its own reference
+    if (srv) ++g_liveTex;
     return srv;
 }
 
@@ -144,7 +153,7 @@ void* CreateTextureFromImageFile(const wchar_t* path, int* outW, int* outH) {
     std::vector<uint8_t> px;
     unsigned w = 0, h = 0;
     if (!detail::DecodeImageFileBgra(path, px, w, h)) return nullptr;
-    void* srv = CreateTextureFromBgra(px.data(), w, h);
+    void* srv = CreateTextureFromBgra(px.data(), px.size(), w, h);
     if (srv) {
         if (outW) *outW = static_cast<int>(w);
         if (outH) *outH = static_cast<int>(h);
@@ -153,8 +162,16 @@ void* CreateTextureFromImageFile(const wchar_t* path, int* outW, int* outH) {
 }
 
 void DestroyTexture(void* id) {
-    if (id) static_cast<ID3D11ShaderResourceView*>(id)->Release();
+    // Queued, not released: the frame being built may draw it (see RenderDrawData). Once per handle: a
+    // second call would release a freed SRV a frame later, far from its culprit.
+    if (!id) return;
+    ID3D11ShaderResourceView* srv = static_cast<ID3D11ShaderResourceView*>(id);
+    for (ID3D11ShaderResourceView* q : g_released)
+        if (q == srv) return;
+    g_released.push_back(srv);
 }
+
+TextureCounts Counts() { return {g_liveTex, static_cast<int>(g_released.size())}; }
 
 }  // namespace
 
@@ -162,7 +179,7 @@ const BackendOps& Ops() {
     static const BackendOps ops = {
         &CaptureDevice, &AbandonCapture, &InitRenderer, &NewFrame, &EnsureTarget, &RenderDrawData,
         &InvalidateDeviceObjects, &OnResizeRelease, &OnResizeRecreate,
-        &CreateTextureFromImageFile, &CreateTextureFromBgra, &DestroyTexture, "DX11"};
+        &CreateTextureFromImageFile, &CreateTextureFromBgra, &DestroyTexture, &Counts, "DX11"};
     return ops;
 }
 

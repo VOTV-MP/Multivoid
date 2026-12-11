@@ -7,6 +7,7 @@
 
 #include "ui/overlay_backend.h"
 
+#include "overlay_backend_dx12_internal.h"
 #include "overlay_backend_internal.h"
 #include "ue_wrap/core/log.h"
 
@@ -23,18 +24,25 @@
 
 namespace ui::overlay_backend::dx12 {
 
+// The state the texture half (overlay_backend_dx12_textures.cpp) shares; declared in
+// overlay_backend_dx12_internal.h.
+ID3D12CommandQueue* g_queue = nullptr;     // the CONFIRMED presenting queue (AddRef'd)
+ID3D12DescriptorHeap* g_srvHeap = nullptr;
+ID3D12Fence* g_fence = nullptr;
+UINT64 g_lastSignaled = 0;
+bool g_live = false;        // InitRenderer committed
+bool g_disabled = false;    // device-removed: stop drawing for the rest of the run
+ID3D12Device* g_device = nullptr;  // borrowed from dx12_capture (it owns the ref)
+
 namespace {
 
 constexpr UINT kMaxBackBuffers   = 8;
-constexpr UINT kTextureSlots     = 256;   // SRV heap: index 0 reserved (see g_tex), 1..N allocatable
 constexpr DWORD kFenceWaitMs     = 2000;  // the bound on every wait
 
-ID3D12CommandQueue* g_queue = nullptr;     // the CONFIRMED presenting queue (AddRef'd)
 IDXGISwapChain*     g_boundSc = nullptr;   // the swapchain our state belongs to (identity only)
 IDXGISwapChain3*    g_sc3 = nullptr;
 
 ID3D12DescriptorHeap* g_rtvHeap = nullptr;
-ID3D12DescriptorHeap* g_srvHeap = nullptr;
 D3D12_CPU_DESCRIPTOR_HANDLE g_rtvHandles[kMaxBackBuffers] = {};
 ID3D12Resource* g_backBuffers[kMaxBackBuffers] = {};
 UINT g_bufferCount = 0;
@@ -48,142 +56,16 @@ FrameContext g_frames[kMaxBackBuffers];
 UINT g_frameIndex = 0;
 
 ID3D12GraphicsCommandList* g_list = nullptr;
-ID3D12CommandAllocator*    g_uploadAlloc = nullptr;
-ID3D12GraphicsCommandList* g_uploadList  = nullptr;
-UINT64 g_uploadFence = 0;
 
-ID3D12Fence* g_fence = nullptr;
 HANDLE g_fenceEvent = nullptr;
-UINT64 g_lastSignaled = 0;
 
-bool g_live = false;        // InitRenderer committed
-bool g_disabled = false;    // device-removed: stop drawing for the rest of the run
 bool g_firstFrameLogged = false;
-ID3D12Device* g_device = nullptr;  // borrowed from dx12_capture (it owns the ref)
-
-// SRV slots: one pool shared by our preview textures and by ImGui's atlas textures, which
-// ImGui allocates through SrvAlloc and SrvFree below. A single privileged font slot cannot
-// describe ImGui's atlas, which keeps up to two textures alive across a repack. Index 0 is not
-// allocatable: it is the no-slot sentinel QueuePendingRelease uses for staging buffers, and
-// the descriptor handed out when the pool is exhausted (see SrvAlloc). The allocatable range
-// is 1..kTextureSlots.
-struct TexSlot {
-    // The owner is explicit rather than inferred from the resource and pointer fields: an
-    // ImGui-owned slot is occupied with a resource we must never release, a state those two
-    // fields cannot encode.
-    enum class Owner : uint8_t { Free, Ours, Imgui, Pending };
-    ID3D12Resource* res = nullptr;   // OUR resources only; ImGui owns its own
-    UINT64 gpuPtr = 0;
-    Owner  owner = Owner::Free;
-};
-TexSlot g_tex[kTextureSlots + 1];
 
 // ImGui's texture uploads run on their own queue. The game's presenting queue would serialise
 // them behind the game's frame work, and ImGui's UpdateTexture ends in an unbounded fence
 // wait, the one wait this file cannot bound (the probe below measures it); a separate queue
 // keeps the upload off the game's frame. Removing the wait itself needs our own servicing.
 ID3D12CommandQueue* g_imguiTexQueue = nullptr;
-
-// Deferred release: a resource may still be read by a submitted list, so it is freed once the
-// fence passes its recorded value; slots recycle then too.
-struct Pending {
-    ID3D12Resource* res = nullptr;
-    UINT slot = 0;          // 0 = nothing to recycle (staging buffers)
-    UINT64 fenceValue = 0;
-};
-
-// The queue has no fixed size on purpose: a texture slot is bounded by kTextureSlots, but every
-// CreateTexture also queues its staging buffer with slot 0, and N creates inside one fence
-// window are N entries whatever N is; a fixed array bounds the same set twice in two units, and
-// its overflow path would release a resource the GPU could still be reading. The only bound is
-// how many resources one fence window produces, which is what the queue is for. Growth is
-// self-limiting: ProcessPendingReleases compacts every frame, and a fence that stops advancing
-// stops production too (the wait in CreateTexture takes the device-removed path before
-// anything is queued).
-std::vector<Pending> g_pending;   // live entries only; compacted as fences pass
-
-void QueuePendingRelease(ID3D12Resource* res, UINT slot, UINT64 fenceValue) {
-    if (!res && !slot) return;
-    if (slot && slot <= kTextureSlots) g_tex[slot].owner = TexSlot::Owner::Pending;
-    g_pending.push_back(Pending{ res, slot, fenceValue });
-}
-
-// Descriptor arithmetic for a slot, in one place, so our textures and ImGui's agree about where
-// a slot lives.
-UINT SrvStride() {
-    return g_device ? g_device->GetDescriptorHandleIncrementSize(
-                          D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV) : 0;
-}
-D3D12_CPU_DESCRIPTOR_HANDLE SlotCpu(UINT slot) {
-    D3D12_CPU_DESCRIPTOR_HANDLE h = g_srvHeap->GetCPUDescriptorHandleForHeapStart();
-    h.ptr += static_cast<SIZE_T>(SrvStride()) * slot;
-    return h;
-}
-D3D12_GPU_DESCRIPTOR_HANDLE SlotGpu(UINT slot) {
-    D3D12_GPU_DESCRIPTOR_HANDLE h = g_srvHeap->GetGPUDescriptorHandleForHeapStart();
-    h.ptr += static_cast<UINT64>(SrvStride()) * slot;
-    return h;
-}
-
-// 0 means the pool is exhausted. A slot is reusable only once ProcessPendingReleases has
-// cleared it, never while pending: recycling a descriptor under an in-flight draw is a
-// correctness fault.
-UINT AllocSlot() {
-    for (UINT i = 1; i <= kTextureSlots; ++i)
-        if (g_tex[i].owner == TexSlot::Owner::Free) return i;
-    return 0;
-}
-
-void ProcessPendingReleases() {
-    if (!g_fence || g_pending.empty()) return;  // the common per-frame case
-    const UINT64 done = g_fence->GetCompletedValue();
-    size_t keep = 0;
-    for (size_t i = 0; i < g_pending.size(); ++i) {
-        const Pending p = g_pending[i];   // by value: the compaction writes behind i
-        if (p.fenceValue > done) { g_pending[keep++] = p; continue; }
-        if (p.res) p.res->Release();
-        // Only a slot still marked Pending is cleared, never a live entry reallocated in the
-        // meantime.
-        if (p.slot && p.slot <= kTextureSlots &&
-            g_tex[p.slot].owner == TexSlot::Owner::Pending)
-            g_tex[p.slot] = TexSlot{};
-    }
-    g_pending.resize(keep);
-}
-
-// ImGui's descriptor allocator, called from its UpdateTexture on create, and its Free
-// counterpart on destroy.
-void SrvAlloc(ImGui_ImplDX12_InitInfo*, D3D12_CPU_DESCRIPTOR_HANDLE* outCpu,
-              D3D12_GPU_DESCRIPTOR_HANDLE* outGpu) {
-    const UINT slot = AllocSlot();
-    if (!slot) {
-        // ImGui's callback has no failure channel and will write an SRV to whatever is returned.
-        // Index 0 exists for this: a real descriptor inside our heap, so an exhausted pool aliases
-        // a texture (visibly wrong) instead of scribbling outside the heap (a GPU fault).
-        UE_LOGE("imgui_overlay: dx12 SRV pool exhausted (%u slots) -- ImGui texture "
-                "aliases the reserve descriptor; some UI image will draw wrong",
-                kTextureSlots);
-        *outCpu = SlotCpu(0);
-        *outGpu = SlotGpu(0);
-        return;
-    }
-    g_tex[slot].owner  = TexSlot::Owner::Imgui;
-    g_tex[slot].res    = nullptr;      // ImGui owns the resource, we own the slot
-    g_tex[slot].gpuPtr = SlotGpu(slot).ptr;
-    *outCpu = SlotCpu(slot);
-    *outGpu = SlotGpu(slot);
-}
-
-void SrvFree(ImGui_ImplDX12_InitInfo*, D3D12_CPU_DESCRIPTOR_HANDLE,
-             D3D12_GPU_DESCRIPTOR_HANDLE gpu) {
-    for (UINT i = 1; i <= kTextureSlots; ++i)
-        if (g_tex[i].owner == TexSlot::Owner::Imgui && g_tex[i].gpuPtr == gpu.ptr) {
-            // Fence-deferred like ours: the descriptor may still be referenced by a submitted draw.
-            // No resource, since it is ImGui's.
-            QueuePendingRelease(nullptr, i, g_lastSignaled);
-            return;
-        }
-}
 
 // One place builds the InitInfo, so InitRenderer and the desc-change re-init agree. The struct
 // form of ImGui_ImplDX12_Init is what can describe the atlas with two live textures, and it
@@ -220,9 +102,19 @@ bool InitImguiBackend() {
     return true;
 }
 
+}  // namespace
+
+// The overlay stops submitting for the rest of the run, so nothing will stamp the releases waiting
+// for "the next submit": they are keyed to the last submission instead, which is everything that can
+// still read them, and ProcessPendingReleases frees them as the fence reaches it.
+void DisableOverlay() {
+    g_disabled = true;
+    StampNextSubmit(g_lastSignaled);
+}
+
 void NoteDeviceRemoved(const char* where) {
     if (g_disabled) return;
-    g_disabled = true;
+    DisableOverlay();
     const HRESULT reason = g_device ? g_device->GetDeviceRemovedReason() : E_FAIL;
     UE_LOGE("imgui_overlay: RHI = DX12: GPU wait timed out in %s (removed-reason=0x%08lX) -- "
             "overlay rendering disabled for this run; the game keeps presenting.", where, reason);
@@ -248,6 +140,8 @@ bool WaitFence(UINT64 value, const char* where) {
     NoteDeviceRemoved(where);
     return false;
 }
+
+namespace {
 
 bool WaitGpuIdle(const char* where) { return WaitFence(g_lastSignaled, where); }
 
@@ -303,8 +197,7 @@ void ReleaseRendererState() {
     for (auto& f : g_frames)
         if (f.allocator) { f.allocator->Release(); f.allocator = nullptr; }
     if (g_list) { g_list->Release(); g_list = nullptr; }
-    if (g_uploadList) { g_uploadList->Release(); g_uploadList = nullptr; }
-    if (g_uploadAlloc) { g_uploadAlloc->Release(); g_uploadAlloc = nullptr; }
+    ReleaseUploadRing();
     if (g_srvHeap) { g_srvHeap->Release(); g_srvHeap = nullptr; }
     if (g_fence) { g_fence->Release(); g_fence = nullptr; }
     if (g_fenceEvent) { ::CloseHandle(g_fenceEvent); g_fenceEvent = nullptr; }
@@ -325,7 +218,7 @@ void ReinitBackendIfDescChanged(UINT oldCount, DXGI_FORMAT oldFormat) {
     ImGui_ImplDX12_Shutdown();
     if (!InitImguiBackend()) {
         UE_LOGE("imgui_overlay: dx12 re-init after a desc change FAILED -- overlay disabled");
-        g_disabled = true;
+        DisableOverlay();
     }
 }
 
@@ -376,11 +269,7 @@ bool InitRenderer(const FrameTarget& t) {
             ReleaseRendererState();
             return false;
         }
-    if (FAILED(g_device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT,
-                                                IID_PPV_ARGS(&g_uploadAlloc))) ||
-        FAILED(g_device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, g_uploadAlloc,
-                                           nullptr, IID_PPV_ARGS(&g_uploadList))) ||
-        FAILED(g_uploadList->Close())) {
+    if (!CreateUploadRing()) {
         UE_LOGE("imgui_overlay: dx12 bring-up failed -- upload list");
         ReleaseRendererState();
         return false;
@@ -549,7 +438,10 @@ void RenderDrawData(const FrameTarget& t) {
     ID3D12CommandList* lists[] = {g_list};
     g_queue->ExecuteCommandLists(1, lists);
     const UINT64 value = ++g_lastSignaled;
-    if (SUCCEEDED(g_queue->Signal(g_fence, value))) fc.fenceValue = value;
+    if (SUCCEEDED(g_queue->Signal(g_fence, value))) {
+        fc.fenceValue = value;
+        StampNextSubmit(value);  // textures released while this frame was built die with its GPU work
+    }
     ProcessPendingReleases();
 
     if (!g_firstFrameLogged) {
@@ -575,146 +467,13 @@ void OnResizeRecreate(const FrameTarget& t) {
     ReinitBackendIfDescChanged(oldCount, oldFormat);
 }
 
-void* CreateTextureFromBgra(const uint8_t* bgra, unsigned w, unsigned h) {
-    if (!g_live || g_disabled || !g_device || !g_queue || !bgra || w == 0 || h == 0 ||
-        w > 4096 || h > 4096)
-        return nullptr;
-
-    // A slot whose release is still pending must not be handed out: that would overwrite a
-    // shader-visible descriptor under an in-flight draw and then be wiped by
-    // ProcessPendingReleases. AllocSlot answers Free only, from the same free list ImGui draws
-    // from.
-    const UINT slot = AllocSlot();
-    if (!slot) {
-        UE_LOGW("imgui_overlay: dx12 preview slots exhausted (%u) -- this image renders blank",
-                kTextureSlots);
-        return nullptr;
-    }
-
-    D3D12_HEAP_PROPERTIES hp{};
-    hp.Type = D3D12_HEAP_TYPE_DEFAULT;
-    D3D12_RESOURCE_DESC td{};
-    td.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
-    td.Width = w; td.Height = h; td.DepthOrArraySize = 1; td.MipLevels = 1;
-    td.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
-    td.SampleDesc.Count = 1;
-    td.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
-    ID3D12Resource* tex = nullptr;
-    if (FAILED(g_device->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &td,
-                                                 D3D12_RESOURCE_STATE_COPY_DEST, nullptr,
-                                                 IID_PPV_ARGS(&tex))) || !tex)
-        return nullptr;
-
-    D3D12_PLACED_SUBRESOURCE_FOOTPRINT fp{};
-    UINT numRows = 0; UINT64 rowBytes = 0, totalBytes = 0;
-    g_device->GetCopyableFootprints(&td, 0, 1, 0, &fp, &numRows, &rowBytes, &totalBytes);
-    D3D12_HEAP_PROPERTIES uhp{};
-    uhp.Type = D3D12_HEAP_TYPE_UPLOAD;
-    D3D12_RESOURCE_DESC ud{};
-    ud.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-    ud.Width = totalBytes; ud.Height = 1; ud.DepthOrArraySize = 1; ud.MipLevels = 1;
-    ud.Format = DXGI_FORMAT_UNKNOWN;
-    ud.SampleDesc.Count = 1;
-    ud.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-    ID3D12Resource* upload = nullptr;
-    if (FAILED(g_device->CreateCommittedResource(&uhp, D3D12_HEAP_FLAG_NONE, &ud,
-                                                 D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
-                                                 IID_PPV_ARGS(&upload))) || !upload) {
-        tex->Release();
-        return nullptr;
-    }
-    uint8_t* mapped = nullptr;
-    D3D12_RANGE noRead{0, 0};
-    if (FAILED(upload->Map(0, &noRead, reinterpret_cast<void**>(&mapped))) || !mapped) {
-        upload->Release(); tex->Release();
-        return nullptr;
-    }
-    for (UINT y = 0; y < h; ++y)
-        std::memcpy(mapped + static_cast<size_t>(fp.Footprint.RowPitch) * y,
-                    bgra + static_cast<size_t>(w) * 4 * y, static_cast<size_t>(w) * 4);
-    upload->Unmap(0, nullptr);
-
-    // Queue-ordered upload: this list goes to the same queue before the frame's draw list, so no
-    // CPU wait is needed for the copy to become visible.
-    if (!WaitFence(g_uploadFence, "texture-upload")) {
-        upload->Release(); tex->Release();
-        return nullptr;
-    }
-    if (FAILED(g_uploadAlloc->Reset()) || FAILED(g_uploadList->Reset(g_uploadAlloc, nullptr))) {
-        upload->Release(); tex->Release();
-        return nullptr;
-    }
-    D3D12_TEXTURE_COPY_LOCATION dst{};
-    dst.pResource = tex;
-    dst.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
-    dst.SubresourceIndex = 0;
-    D3D12_TEXTURE_COPY_LOCATION src{};
-    src.pResource = upload;
-    src.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
-    src.PlacedFootprint = fp;
-    g_uploadList->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
-    D3D12_RESOURCE_BARRIER tb{};
-    tb.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-    tb.Transition.pResource = tex;
-    tb.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-    tb.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_DEST;
-    tb.Transition.StateAfter = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-    g_uploadList->ResourceBarrier(1, &tb);
-    g_uploadList->Close();
-    ID3D12CommandList* ul[] = {g_uploadList};
-    g_queue->ExecuteCommandLists(1, ul);
-    g_uploadFence = ++g_lastSignaled;
-    g_queue->Signal(g_fence, g_uploadFence);
-    QueuePendingRelease(upload, 0, g_uploadFence);  // staging dies once the copy is done
-
-    const D3D12_CPU_DESCRIPTOR_HANDLE cpu = SlotCpu(slot);
-    const D3D12_GPU_DESCRIPTOR_HANDLE gpu = SlotGpu(slot);
-    D3D12_SHADER_RESOURCE_VIEW_DESC srvd{};
-    srvd.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
-    srvd.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
-    srvd.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-    srvd.Texture2D.MipLevels = 1;
-    g_device->CreateShaderResourceView(tex, &srvd, cpu);
-
-    g_tex[slot].res    = tex;
-    g_tex[slot].gpuPtr = gpu.ptr;
-    g_tex[slot].owner  = TexSlot::Owner::Ours;
-    return reinterpret_cast<void*>(static_cast<uintptr_t>(gpu.ptr));
-}
-
-void* CreateTextureFromImageFile(const wchar_t* path, int* outW, int* outH) {
-    if (!g_live || g_disabled || !path) return nullptr;
-    std::vector<uint8_t> px;
-    unsigned w = 0, h = 0;
-    if (!detail::DecodeImageFileBgra(path, px, w, h)) return nullptr;
-    void* id = CreateTextureFromBgra(px.data(), w, h);
-    if (id) {
-        if (outW) *outW = static_cast<int>(w);
-        if (outH) *outH = static_cast<int>(h);
-    }
-    return id;
-}
-
-void DestroyTexture(void* id) {
-    if (!id) return;
-    const UINT64 ptr = static_cast<UINT64>(reinterpret_cast<uintptr_t>(id));
-    for (UINT i = 1; i <= kTextureSlots; ++i)
-        if (g_tex[i].owner == TexSlot::Owner::Ours && g_tex[i].gpuPtr == ptr) {
-            // The GPU may still be reading it this frame: release and recycle the slot once the
-            // current work has passed the fence.
-            QueuePendingRelease(g_tex[i].res, i, g_lastSignaled);
-            g_tex[i].res = nullptr;  // the slot is freed by ProcessPendingReleases
-            return;
-        }
-}
-
 }  // namespace
 
 const BackendOps& Ops() {
     static const BackendOps ops = {
         &CaptureDevice, &AbandonCapture, &InitRenderer, &NewFrame, &EnsureTarget, &RenderDrawData,
         &InvalidateDeviceObjects, &OnResizeRelease, &OnResizeRecreate,
-        &CreateTextureFromImageFile, &CreateTextureFromBgra, &DestroyTexture, "DX12"};
+        &CreateTextureFromImageFile, &CreateTextureFromBgra, &DestroyTexture, &Counts, "DX12"};
     return ops;
 }
 

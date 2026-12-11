@@ -1,6 +1,6 @@
 // ui/overlay_backend_vk.cpp -- the Vulkan implementation of ui/overlay_backend.h, bring-up half: the
-// verification of what the engine seam read, the ImGui Vulkan backend and our render pass, the skin-preview
-// textures, the draw selftest, and the ops table. The swapped present and destroy, the per-swapchain
+// verification of what the engine seam read, the ImGui Vulkan backend and our render pass, user textures
+// (BGRA uploads, skin previews), the draw selftest, and the ops table. The swapped present and destroy, the per-swapchain
 // framebuffers and the ring live in overlay_backend_vk_frame.cpp.
 //
 // The game owns the Vulkan device, so everything here runs on its render thread inside the engine's own
@@ -38,7 +38,7 @@ constexpr DWORD    kVkFailure     = 0xE0564B01u;  // the SEH code Check raises
 constexpr uint32_t kMaxImages     = 16;           // the engine reader refuses more
 constexpr uint32_t kSelfTestSide  = 64;           // the selftest image is kSelfTestSide x kSelfTestSide
 constexpr uint64_t kSelfTestWaitNs = 2000000000ull;
-constexpr size_t   kMaxTextures   = 64;           // skin previews held at once
+constexpr size_t   kMaxTextures   = 64;           // user textures (BGRA uploads, skin previews) held at once
 // Combined-image-sampler descriptors of the backend's own pool: every preview, plus the font atlas (twice while
 // it is rebuilt) and spare, so a preview can never be what exhausts the pool.
 constexpr uint32_t kPoolHeadroom  = 8;
@@ -470,13 +470,14 @@ bool BuildBackend() {
     return true;
 }
 
-// ---- skin-preview textures ---------------------------------------------------------------------------
+// ---- user textures (BGRA uploads, skin previews) -----------------------------------------------------
 
 struct UserTexture {
     ImTextureData* tex;
     bool           retiring;
 };
 UserTexture g_textures[kMaxTextures];
+int g_liveTex = 0;  // textures pushed and not yet reaped: gone from the device when ImGui destroyed the image
 
 bool UploadGuarded(ImTextureData* tex) {
     __try {
@@ -484,12 +485,27 @@ bool UploadGuarded(ImTextureData* tex) {
         ImGui_ImplVulkan_UpdateTexture(tex);  // creates the image, uploads, sets TexID; waits on the queue once
         return tex->TexID != ImTextureID_Invalid;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
-        MarkDown("a skin preview texture could not be uploaded");
+        MarkDown("a user texture could not be uploaded");
         return false;
     }
 }
 
 // ---- the ops --------------------------------------------------------------------------------------
+
+// The guarded body of ServiceTextures: a function with no destructor-bearing local, as the file's rule asks.
+bool ServiceGuarded(ImDrawData* draw) {
+    __try {
+        for (ImTextureData* tex : *draw->Textures) {
+            if (tex->Status == ImTextureStatus_OK) continue;
+            if (tex->Status == ImTextureStatus_WantCreate || tex->Status == ImTextureStatus_WantUpdates)
+                NoteUploads(1);
+            ImGui_ImplVulkan_UpdateTexture(tex);
+        }
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
 
 // The dev red arm (vk_overlay_red), read once at the bring-up.
 Red ReadRedArm() {
@@ -554,6 +570,7 @@ void NewFrame() {
         ImGui::UnregisterUserTexture(u.tex);
         IM_DELETE(u.tex);
         u = {};
+        --g_liveTex;
     }
     ImGui_ImplVulkan_NewFrame();
 }
@@ -561,9 +578,9 @@ void NewFrame() {
 // The ImGui backend rebuilds the atlas texture itself (RendererHasTextures): nothing to drop here.
 void InvalidateDeviceObjects() {}
 
-void* CreateTextureFromBgra(const uint8_t* bgra, unsigned w, unsigned h) {
-    if (!bgra || w == 0 || h == 0 || w > 4096 || h > 4096 ||
-        g_down.load(std::memory_order_relaxed) || !ImGui::GetCurrentContext())
+void* CreateTextureFromBgra(const uint8_t* bgra, size_t bytes, unsigned w, unsigned h) {
+    if (g_down.load(std::memory_order_relaxed) || !ImGui::GetCurrentContext() ||
+        !detail::BgraBlockOk(bgra, bytes, w, h))
         return nullptr;
     UserTexture* slot = nullptr;
     for (UserTexture& u : g_textures)
@@ -595,6 +612,7 @@ void* CreateTextureFromBgra(const uint8_t* bgra, unsigned w, unsigned h) {
         return nullptr;
     }
     *slot = {tex, false};
+    ++g_liveTex;
     // The handle is the ImTextureData itself: its device id changes when a re-init rebuilds the backend, so
     // callers draw through TextureRef and never keep the id.
     return tex;
@@ -605,7 +623,7 @@ void* CreateTextureFromImageFile(const wchar_t* path, int* outW, int* outH) {
     std::vector<uint8_t> bgra;
     unsigned w = 0, h = 0;
     if (!detail::DecodeImageFileBgra(path, bgra, w, h)) return nullptr;
-    void* handle = CreateTextureFromBgra(bgra.data(), w, h);
+    void* handle = CreateTextureFromBgra(bgra.data(), bgra.size(), w, h);
     if (handle) {
         if (outW) *outW = static_cast<int>(w);
         if (outH) *outH = static_cast<int>(h);
@@ -629,6 +647,13 @@ void DestroyTexture(void* handle) {
     }
 }
 
+TextureCounts Counts() {
+    int releasing = 0;
+    for (const UserTexture& u : g_textures)
+        if (u.tex && u.retiring) ++releasing;
+    return {g_liveTex, releasing};
+}
+
 }  // namespace
 
 Context& Ctx() { return g_ctx; }
@@ -649,6 +674,11 @@ void MarkDown(const char* why) {
 }
 
 bool IsDown() { return g_down.load(std::memory_order_relaxed); }
+
+void ServiceTextures(ImDrawData* draw) {
+    if (!draw || !draw->Textures || IsDown()) return;
+    if (!ServiceGuarded(draw)) MarkDown("a fault while the ImGui Vulkan backend serviced its textures");
+}
 
 bool InitBackend() { return BuildBackend(); }
 
@@ -676,7 +706,7 @@ const BackendOps& Ops() {
     static const BackendOps ops = {
         &Capture, &Abandon, &InitRenderer, &NewFrame, &EnsureTarget, &Render, &InvalidateDeviceObjects,
         nullptr, nullptr, &CreateTextureFromImageFile, &CreateTextureFromBgra, &DestroyTexture,
-        "Vulkan", &TextureRef};
+        &Counts, "Vulkan", &TextureRef};
     return ops;
 }
 

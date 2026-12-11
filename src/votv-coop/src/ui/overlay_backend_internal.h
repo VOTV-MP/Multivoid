@@ -7,8 +7,11 @@
 
 #pragma once
 
+#include "ui/overlay_backend.h"  // TextureCounts
+
 #include <windows.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -56,8 +59,9 @@ struct BackendOps {
     void  (*resizeRelease)();
     void  (*resizeRecreate)(const FrameTarget&);
     void* (*textureFromFile)(const wchar_t*, int*, int*);
-    void* (*textureFromBgra)(const uint8_t*, unsigned, unsigned);
+    void* (*textureFromBgra)(const uint8_t*, size_t, unsigned, unsigned);
     void  (*destroyTexture)(void*);
+    TextureCounts (*textureCounts)();
     const char* name;
     // Null: the handle textureFromFile or textureFromBgra returned is the ImTextureID itself (the DX
     // backends).
@@ -70,6 +74,25 @@ namespace detail {
 // upload the same pixels their own way). false on any failure.
 bool DecodeImageFileBgra(const wchar_t* path, std::vector<uint8_t>& outBgra,
                          unsigned& outW, unsigned& outH);
+
+// The cap on a texture's side, the one number every backend's upload checks against.
+constexpr unsigned kMaxTextureSide = 4096;
+
+// The bounds of a BGRA upload, checked once for all three backends: a buffer, a side in 1..kMaxTextureSide
+// and a length of at least w*h*4. false (and one warning per process, unless the probe has asked for
+// quiet refusals) when the block cannot be uploaded.
+bool BgraBlockOk(const uint8_t* bgra, size_t bytes, unsigned w, unsigned h);
+
+// The handles the callers hold (overlay_backend_handles.cpp): an index and a generation, not the backend's
+// own handle, which a backend reuses. Render thread only.
+namespace handles {
+// A new live handle for a backend's own; null when `native` is null or the table is full.
+void* Issue(void* native);
+// The backend's own handle of a live handle; null for a stale, released, forged or null one.
+void* Native(void* handle);
+// Ends a live handle and returns the backend's own, once; null for anything that is not live.
+void* Retire(void* handle);
+}  // namespace handles
 
 }  // namespace detail
 

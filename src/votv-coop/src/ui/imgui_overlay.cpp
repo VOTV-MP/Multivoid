@@ -32,6 +32,7 @@
 #include "ui/atlas_watch.h"
 #include "ui/overlay_diag.h"
 #include "ui/overlay_test_arm.h"
+#include "ui/overlay_texture_probe.h"
 #include "ui/overlay_cursor.h"
 #include "ui/fonts.h"
 #include "ui/scale.h"
@@ -211,6 +212,7 @@ void RenderFrameGuarded(const overlay_backend::FrameTarget& t) {
         // the one site that watches it. Inside the frame, since an out-of-frame atlas query poisons
         // TexIsBuilt, and at the start, so it measures what the previous frame did.
         ui::atlas_watch::OnFrame();
+        ui::overlay_texture_probe::OnFrame();  // dev probe of CreateTextureFromBgra; silent unless armed
 
         // The always-on passive HUD (nameplates, the chat and event feed), drawn first so the
         // surfaces sit on top; it never captures input. Suppressed under the native pause menu,
@@ -335,8 +337,13 @@ void OverlayFrame(const overlay_backend::FrameTarget& t) {
     // published an input claim is followed by one more, which publishes its release and runs the cursor's
     // exit edge: without it a peer with no HUD and no curtain, once its last surface closed, would keep
     // the claim published (typed-text capture, the cursor's capture state) until the next surface opened.
-    if (g_imguiReady.load(std::memory_order_acquire) &&
-        (AnyOpen() || ui::hud::IsActive() || coop::join_curtain::IsActive() || g_lastFrameHeldInput)) {
+    // The probe's want is asked on its own, before the chain, so that it reads its arm on the first
+    // ready present whatever the other operands say (a short-circuited operand is never evaluated).
+    const bool imguiReady = g_imguiReady.load(std::memory_order_acquire);
+    const bool probeWantsFrame = imguiReady && ui::overlay_texture_probe::WantsFrame();
+    if (imguiReady &&
+        (AnyOpen() || ui::hud::IsActive() || coop::join_curtain::IsActive() || g_lastFrameHeldInput ||
+         probeWantsFrame)) {
         overlay_backend::EnsureTarget(t);  // recreate the render target after a resize
         RenderFrameGuarded(t);
     }

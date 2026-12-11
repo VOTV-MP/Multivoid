@@ -407,6 +407,8 @@ set(VOTVCOOP_SOURCES
     src/ui/overlay_backend.cpp
     src/ui/overlay_backend_dx11.cpp
     src/ui/overlay_backend_dx12.cpp
+    src/ui/overlay_backend_dx12_textures.cpp
+    src/ui/overlay_backend_handles.cpp
     src/ui/overlay_backend_dx12_capture.cpp
     src/ui/overlay_backend_vk.cpp
     src/ui/overlay_backend_vk_frame.cpp
@@ -449,6 +451,7 @@ set(VOTVCOOP_SOURCES
     src/coop/text/novelty_ledger.cpp
     src/ui/fonts.cpp
     src/ui/atlas_watch.cpp
+    src/ui/overlay_texture_probe.cpp
     src/ui/scale.cpp
     resources/fonts.rc
     src/coop/thanks/thanks_list.cpp

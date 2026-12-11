@@ -11,6 +11,8 @@
 
 #include <cstdint>
 
+struct ImDrawData;
+
 namespace ui::overlay_backend::vk {
 
 namespace rhi = ue_wrap::vulkan_rhi;
@@ -58,6 +60,12 @@ void RingReset();
 // work there, so the count says how often a run stalls the present on one.
 void NoteUploads(uint32_t n);
 uint32_t Uploads();
+
+// Runs the ImGui backend's texture work (create, update, destroy) for a frame that draws nothing: the
+// backend does it only inside its own RenderDrawData, which that frame never calls, so a texture a caller
+// released would sit in ImGui's list until something drew. The caller has checked that none of our
+// submissions is in flight. SEH-guarded; a fault takes the overlay down.
+void ServiceTextures(ImDrawData* draw);
 
 // ---- overlay_backend_vk_frame.cpp ----
 
