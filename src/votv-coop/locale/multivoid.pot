@@ -784,6 +784,10 @@ msgstr ""
 msgid "Continue anyway"
 msgstr ""
 
+#: src/ui/world_rules_panel.cpp
+msgid "Coop settings (player limit, sleep speed-up, cheats) are under Administration > Server settings."
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "Cosmetic"
 msgstr ""

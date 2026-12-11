@@ -617,6 +617,9 @@ msgstr "[[Content]]"
 msgid "Continue anyway"
 msgstr "[[Continue anyway]]"
 
+msgid "Coop settings (player limit, sleep speed-up, cheats) are under Administration > Server settings."
+msgstr "[[Coop settings (player limit, sleep speed-up, cheats) are under Administration > Server settings.]]"
+
 msgid "Cosmetic"
 msgstr "[[Cosmetic]]"
 

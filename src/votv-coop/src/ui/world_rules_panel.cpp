@@ -227,6 +227,8 @@ void Render() {
     if (ImGui::SmallButton(l10n::Label(l10n::Tc("f1", "Refresh"), "refresh"))) RequestSnapshot();
     ImGui::SameLine();
     ImGui::TextDisabled("%s", l10n::T("Read-only. The host's save sets the rules for everyone."));
+    ImGui::TextDisabled("%s", l10n::T("Coop settings (player limit, sleep speed-up, cheats) are under Administration > "
+                                      "Server settings."));
 
     static View s_view;       // render thread only
     static int  s_viewGen = 0;
