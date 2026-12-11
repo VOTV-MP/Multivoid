@@ -25,6 +25,7 @@
 #include "ui/config_review_panel.h"
 #include "coop/content_policy/offer_prompt.h"
 #include "coop/input/game_window_proc.h"
+#include "coop/session/session_ended.h"
 #include "ui/content_offer_dialog.h"
 #include "ui/end_reason_dialog.h"
 #include "ui/host_save_picker.h"
@@ -556,6 +557,9 @@ bool Init() {
     // First, before any early return: the native text fields and the hotkeys work without ImGui, so a failed
     // Init keeps them. Init runs before the first subclass of the window (harness::Start).
     coop::input::game_window_proc::SetMessageFilter(&HandleWindowMessage);
+    // The two panels that hold a session's text close when the session ends (coop::session_ended).
+    coop::session_ended::surfaces.Add(&ui::chat_input::Close);
+    coop::session_ended::surfaces.Add(&ui::voice_panel::Close);
     if (g_installed.load(std::memory_order_acquire)) return true;
     if (!ue_wrap::hook::Init()) { UE_LOGE("imgui_overlay: hook::Init failed"); return false; }
     int seamsArmed = 0, seamsTotal = 0;

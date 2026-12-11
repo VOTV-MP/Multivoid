@@ -11,8 +11,7 @@
 #include "coop/comms/chat_bubbles.h" // ResetSlots() on flee -- overhead bubbles are session UI too
 #include "coop/comms/chat_sync.h"   // Reset() -- the lobby's chat record dies with the session too
 #include "coop/player/nameplate.h"   // ResetSlots() on flee -- HasAny() keeps hud::IsActive() alive in the menu
-#include "ui/chat_input.h"           // Close() on flee -- an OPEN chat box must not survive into the menu
-#include "ui/voice_panel.h"          // Close() on flee -- don't leave the voice panel open across the transition
+#include "coop/session/session_ended.h"  // the session's surfaces close here: an OPEN chat box must not survive into the menu
 #include "coop/dev/dev_lanes.h"
 #include "coop/dev/wa_keep_drill.h"  // NoteHostAlone: the keep drill's host edge
 #include "coop/dev/host_keep_drill.h"  // NoteHostAlone: the host-keeps drill's host edge
@@ -316,8 +315,7 @@ void TearDownSession(coop::net::Session& session, const char* why) {
     coop::chat_sync::Reset();  // the record + the applied range die with the session
     coop::chat_bubbles::ResetSlots();
     coop::nameplate::ResetSlots();
-    ui::chat_input::Close();
-    ui::voice_panel::Close();
+    coop::session_ended::surfaces.Call();
     // The stop flipped every slot to disconnected, and the next event_feed::Update would read that as
     // "<X> left the game" into the just-cleared feed; the edge detectors are neutralised so the local
     // teardown posts no departure. The host-stays case never ends a session, so its toast survives.
