@@ -138,7 +138,7 @@ void Render() {
         ImGui::Spacing();
         ImGui::Checkbox(l10n::Label(l10n::T("Remember for this server"), "coop_offer_remember"), &g_choices.remember);
         Help(l10n::T("Kept in content_servers.txt in the game folder, under this server's key. Change it any time in "
-                     "Settings > Custom content."));
+                     "F1 > Custom content > From servers."));
         ImGui::Spacing();
         ImGui::Spacing();
 

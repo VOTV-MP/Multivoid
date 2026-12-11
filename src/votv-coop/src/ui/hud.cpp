@@ -338,7 +338,7 @@ void DrawContentLines() {
     char transfer[256];
     const char* lines[2] = {nullptr, nullptr};
     if (coop::content_policy::offer::MoreOffered())
-        lines[0] = l10n::T("More custom content is offered -- Settings > Custom content");
+        lines[0] = l10n::T("More custom content is offered -- F1 > Custom content > From servers");
     if (coop::content_policy::transfer_hud::Line(transfer, sizeof(transfer)) > 0) lines[1] = transfer;
     for (const char* line : lines) {
         if (!line) continue;

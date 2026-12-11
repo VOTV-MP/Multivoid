@@ -785,10 +785,6 @@ msgstr ""
 msgid "Contact (optional, e.g. a Discord name)"
 msgstr ""
 
-#: src/ui/dev_menu.cpp
-msgid "Content"
-msgstr ""
-
 #: src/ui/game_build_dialog.cpp
 msgid "Continue anyway"
 msgstr ""
@@ -1085,6 +1081,10 @@ msgstr ""
 msgid "Friends on your own network can join with no forwarding at all."
 msgstr ""
 
+#: src/ui/dev_menu.cpp
+msgid "From servers"
+msgstr ""
+
 #: src/ui/host_save_picker.cpp
 #, c-format
 msgid "Game: %s"
@@ -1182,7 +1182,7 @@ msgid "Keep them"
 msgstr ""
 
 #: src/ui/content_offer_dialog.cpp
-msgid "Kept in content_servers.txt in the game folder, under this server's key. Change it any time in Settings > Custom content."
+msgid "Kept in content_servers.txt in the game folder, under this server's key. Change it any time in F1 > Custom content > From servers."
 msgstr ""
 
 #: src/coop/creatures/kerfur_command_answer.cpp
@@ -1313,7 +1313,7 @@ msgid "Mode"
 msgstr ""
 
 #: src/ui/hud.cpp
-msgid "More custom content is offered -- Settings > Custom content"
+msgid "More custom content is offered -- F1 > Custom content > From servers"
 msgstr ""
 
 #: src/ui/player_tools_pane.cpp

@@ -333,14 +333,14 @@ void RenderContentPref() {
 }
 
 const ui::f1_search::Entry kContentSearch[] = {
-    {"Custom content", "Content", "custom_content_mode", L10N_MARK("Custom content"),
+    {"Custom content", "From servers", "custom_content_mode", L10N_MARK("Custom content"),
      L10N_MARK("Pictures and printed models a server's host made. Ask: a window on joining lists what the server "
                "offers, by kind; nothing downloads before you choose. The host sees its own content whatever this says."),
      "download pictures models 3d printed images host made server owner allow block decide files"},
-    {"Custom content", "Content", "custom_content_reopen", L10N_MARK("Custom content from this server..."),
+    {"Custom content", "From servers", "custom_content_reopen", L10N_MARK("Custom content from this server..."),
      L10N_MARK("Available while you are in someone else's game and the setting is \"Ask me\"."),
      "window offer list reopen again pictures models"},
-    {"Custom content", "Content", "custom_content_forget", L10N_MARK("Forget remembered servers"), nullptr,
+    {"Custom content", "From servers", "custom_content_forget", L10N_MARK("Forget remembered servers"), nullptr,
      "answers ask again reset remembered servers"},
 };
 const ui::f1_search::Registrar kContentSearchReg(kContentSearch);
@@ -411,7 +411,7 @@ const std::vector<Cat>& Tree() {
             { L10N_MARK("Text and size"), { { &RenderFontPref, false } }, false },
         }, false },
         { L10N_MARK("Custom content"), {
-            { L10N_MARK("Content"), { { &RenderContentPref, false } }, false },
+            { L10N_MARK("From servers"), { { &RenderContentPref, false } }, false },
         }, false },
         { L10N_MARK("Report a bug"), {
             { L10N_MARK("Report"), { { &ui::bug_report_pane::Render, false } }, false },

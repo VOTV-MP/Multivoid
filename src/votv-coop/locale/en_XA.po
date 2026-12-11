@@ -618,9 +618,6 @@ msgstr "[[Console]]"
 msgid "Contact (optional, e.g. a Discord name)"
 msgstr "[[Contact (optional, e.g. a Discord name)]]"
 
-msgid "Content"
-msgstr "[[Content]]"
-
 msgid "Continue anyway"
 msgstr "[[Continue anyway]]"
 
@@ -849,6 +846,9 @@ msgstr "[[Free camera: the host has not allowed this.]]"
 msgid "Friends on your own network can join with no forwarding at all."
 msgstr "[[Friends on your own network can join with no forwarding at all.]]"
 
+msgid "From servers"
+msgstr "[[From servers]]"
+
 #, c-format
 msgid "Game: %s"
 msgstr "[[Game: %s]]"
@@ -925,8 +925,8 @@ msgstr "[[Keep line %1$d: %2$s]]"
 msgid "Keep them"
 msgstr "[[Keep them]]"
 
-msgid "Kept in content_servers.txt in the game folder, under this server's key. Change it any time in Settings > Custom content."
-msgstr "[[Kept in content_servers.txt in the game folder, under this server's key. Change it any time in Settings > Custom content.]]"
+msgid "Kept in content_servers.txt in the game folder, under this server's key. Change it any time in F1 > Custom content > From servers."
+msgstr "[[Kept in content_servers.txt in the game folder, under this server's key. Change it any time in F1 > Custom content > From servers.]]"
 
 msgid "Kerfur commands are not available right now."
 msgstr "[[Kerfur commands are not available right now.]]"
@@ -1028,8 +1028,8 @@ msgstr "[[Microphone]]"
 msgid "Mode"
 msgstr "[[Mode]]"
 
-msgid "More custom content is offered -- Settings > Custom content"
-msgstr "[[More custom content is offered -- Settings > Custom content]]"
+msgid "More custom content is offered -- F1 > Custom content > From servers"
+msgstr "[[More custom content is offered -- F1 > Custom content > From servers]]"
 
 msgid "Move"
 msgstr "[[Move]]"
