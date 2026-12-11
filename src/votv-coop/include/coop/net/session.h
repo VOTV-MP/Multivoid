@@ -308,6 +308,17 @@ public:
     // thread. Not const: SendBacklog::DepthBytes is not.
     bool SlotReliableIdle(int slot);
 
+    // The slot's Default-lane backlog and join queue are both empty (SendBacklog::Clear): what a send made now cannot be
+    // overtaken by. False for a slot out of range. Game thread.
+    bool SlotBacklogClear(int slot) { return backlog_.Clear(slot); }
+
+    // The transport's handle of the connection held in this slot, 0 when none: the identity a per-peer table keys on, since
+    // a slot number is reused by the next occupant (peerGenerationForSlot is the host's alone). Any thread.
+    uint32_t PeerConnectionOf(int peerSlot) const {
+        if (peerSlot < 0 || peerSlot >= kMaxPeers) return 0;
+        return peerConns_[peerSlot].load();
+    }
+
     void OpenJoinGateForSnapshot(int slot);  // a re-snapshot, no announce: the slot's Default-lane sends wait behind it (SendBacklog::OpenJoinGateForSnapshot)
     void ReleaseAnnounceHold(int slot);      // the announce's replay has run: its hold on the gate ends (SendBacklog::ReleaseAnnounceHold)
     void CloseJoinGate(int slot);  // the snapshot completed: the held sends join the Default lane (SendBacklog::CloseJoinGate)

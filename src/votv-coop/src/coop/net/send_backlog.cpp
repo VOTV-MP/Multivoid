@@ -402,4 +402,11 @@ size_t SendBacklog::DepthBytes(int slot) {
     return s.totalBytes;
 }
 
+bool SendBacklog::Clear(int slot) {
+    if (slot < 0 || slot >= static_cast<int>(coop::players::kMaxPeers)) return false;
+    SlotQ& s = slots_[slot];
+    std::lock_guard<std::mutex> lk(s.mu);
+    return s.totalBytes == 0 && !s.joinGate && s.joinQ.empty();
+}
+
 }  // namespace coop::net

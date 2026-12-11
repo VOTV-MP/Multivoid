@@ -47,10 +47,12 @@ enum class Reason : uint8_t {
 };
 inline constexpr uint8_t kReasonMax = 12;
 
-// BulkBeginPayload::type, one number per customer; each registers its own row (bulk_types.h). 3 and 4 are reserved
-// for the record and bundle types and registered by nobody yet; 0 and 5 are unused.
+// BulkBeginPayload::type, one number per customer; each registers its own row (bulk_types.h). 3 is the record type: a
+// prop's save record or a container's contents past the blob lane's chunk ceiling, its lane named by meta byte 0
+// (coop/props/record_feeder.h). 4 is reserved for the bundle type and registered by nobody yet; 0 and 5 are unused.
 inline constexpr uint8_t kTypeSave = 1;
 inline constexpr uint8_t kTypePicture = 2;
+inline constexpr uint8_t kTypeRecord = 3;
 inline constexpr uint8_t kTypeDevHigh = 6;
 inline constexpr uint8_t kTypeDevLow = 7;
 

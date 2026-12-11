@@ -99,6 +99,10 @@ public:
     // counted: it is held by design and is not a link backlog.
     size_t DepthBytes(int slot);
 
+    // Nothing of the slot's is waiting in the transport's backlog or behind its join gate: a message sent now cannot be
+    // overtaken by an older one still queued. DepthBytes counts neither the join queue nor an open gate; this does. Any thread.
+    bool Clear(int slot);
+
     // The join gate: MTA's not-yet-joined player (CPlayerManager.cpp:159-172, BroadcastOnlyJoined). From
     // OpenJoinGate to CloseJoinGate, every Default-lane send to the slot is appended to the slot's join
     // queue in send order, except a send made inside a SnapshotSendScope for that slot. CloseJoinGate

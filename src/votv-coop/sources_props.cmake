@@ -109,6 +109,8 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/prop_spawn_authoring.cpp
     src/coop/props/prop_snapshot.cpp
     src/coop/props/prop_save_data.cpp
+    src/coop/props/record_feeder.cpp
+    src/coop/props/record_feeder_selftest.cpp
     src/coop/props/prop_birth_ledger.cpp
     src/coop/props/prop_nametag.cpp
     src/coop/props/disc_record_ceiling.cpp

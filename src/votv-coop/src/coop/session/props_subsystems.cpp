@@ -32,6 +32,7 @@
 #include "coop/props/prop_pry_sync.h"
 #include "coop/props/prop_record_refresh.h"
 #include "coop/props/prop_save_data.h"
+#include "coop/props/record_feeder.h"   // the per-peer feeder of a key too big for the blob lane
 #include "coop/props/prop_snapshot.h"
 #include "coop/props/prop_stick_sync.h"
 #include "coop/props/prop_throw.h"
@@ -61,6 +62,7 @@ void OnPeerLeft(int slot) {
     // A slot teardown is a roster row transition: the leaver's half assemblies and seed brackets
     // must not survive into a recycled occupant.
     COOP_CLEANUP_STEP("peer-left", coop::prop_save_data::OnPeerGone(static_cast<uint8_t>(slot)));
+    COOP_CLEANUP_STEP("peer-left", coop::props::record_feeder::OnPeerGone(slot));  // the keys it was being fed
     COOP_CLEANUP_STEP("peer-left", coop::props::container_birth::OnPeerGone(static_cast<uint8_t>(slot)));  // a container transfer it had in flight
     COOP_CLEANUP_STEP("peer-left", coop::props::container_act_host::OnPeerGone(static_cast<uint8_t>(slot)));  // a record it held in escrow goes back
     COOP_CLEANUP_STEP("peer-left", coop::prop_nametag::OnPeerGone(static_cast<uint8_t>(slot)));  // a nametag it had half sent
@@ -96,6 +98,7 @@ void OnDisconnect() {
     COOP_CLEANUP_STEP("disconnect", coop::bucket_sync::OnDisconnect());  // what it knew of the buckets, and its counters
     COOP_CLEANUP_STEP("disconnect", coop::glowstick_sync::OnDisconnect());
     COOP_CLEANUP_STEP("disconnect", coop::prop_save_data::OnDisconnect());
+    COOP_CLEANUP_STEP("disconnect", coop::props::record_feeder::OnDisconnect());  // every peer's feeder
     COOP_CLEANUP_STEP("disconnect", coop::props::container_contents_sync::OnDisconnect());  // dirty set + retry + parked + assembler
     COOP_CLEANUP_STEP("disconnect", coop::props::prop_record_refresh::OnDisconnect());  // session release, counters, the drill red's map
     COOP_CLEANUP_STEP("disconnect", coop::props::prop_can_state::OnDisconnect());  // its counters (what is known of every can goes with the world)

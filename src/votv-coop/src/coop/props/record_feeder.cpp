@@ -1,0 +1,289 @@
+// coop/props/record_feeder.cpp -- see coop/props/record_feeder.h.
+
+#include "coop/props/record_feeder.h"
+
+#include "coop/net/blob_chunks.h"
+#include "coop/net/net_clock.h"
+#include "coop/net/session.h"
+#include "ue_wrap/core/log.h"
+
+#include <algorithm>
+#include <memory>
+
+namespace coop::props::record_feeder {
+
+namespace B = coop::net::bulk;
+
+namespace {
+
+const char* LaneName(uint8_t lane) { return lane == static_cast<uint8_t>(Lane::Record) ? "record" : "contents"; }
+
+Feeder g_feeder;
+
+}  // namespace
+
+EndClass Classify(B::SendState state, B::Reason reason) {
+    if (state == B::SendState::Done) return EndClass::Done;
+    switch (reason) {
+    case B::Reason::Leaving:
+    case B::Reason::World:
+        return EndClass::PeerGone;
+    case B::Reason::UnknownType:
+    case B::Reason::Direction:
+    case B::Reason::Bound:
+    case B::Reason::Crc:
+    case B::Reason::Inflate:
+    case B::Reason::SinkRefused:
+    case B::Reason::Malformed:
+        return EndClass::Deterministic;
+    case B::Reason::Busy:
+    case B::Reason::PreWorld:
+    case B::Reason::Abort:
+    case B::Reason::Applied:
+        break;
+    }
+    return EndClass::Transient;
+}
+
+const Feeder::PeerFeed* Feeder::Find_(int slot, Lane lane) const {
+    if (!env_.connectionOf) return nullptr;
+    const uint32_t conn = env_.connectionOf(slot);
+    if (conn == 0) return nullptr;
+    const auto it = peers_.find(PeerKey{conn, static_cast<uint8_t>(lane)});
+    return it == peers_.end() ? nullptr : &it->second;
+}
+
+bool Feeder::Held(const FeedKey& key, int slot) const {
+    const PeerFeed* pf = Find_(slot, static_cast<Lane>(key.lane));
+    return pf && (pf->dirty.count(key) != 0 || (pf->inflight && pf->inKey == key));
+}
+
+bool Feeder::Take(const FeedKey& key, int slot, size_t bodyBytes, bool fanout, const Kept* kept) {
+    if (key.lane >= kLaneCount || !env_.connectionOf) return false;
+    const LaneOps& ops = ops_[key.lane];
+    if (!ops.smallCeiling) return false;
+    const uint32_t conn = env_.connectionOf(slot);
+    if (conn == 0) return false;
+    const PeerKey pk{conn, key.lane};
+    const auto found = peers_.find(pk);
+    const bool sticky = found != peers_.end() &&
+                        (found->second.dirty.count(key) != 0 || (found->second.inflight && found->second.inKey == key));
+    if (!sticky && bodyBytes <= ops.smallCeiling()) return false;
+    PeerFeed& pf = peers_[pk];
+    pf.slot = slot;
+    if (pf.dirty.size() >= kMaxDirtyPerPeer && pf.dirty.count(key) == 0) return false;
+    const auto ins = pf.dirty.try_emplace(key);
+    Entry& e = ins.first->second;
+    if (ins.second) {
+        e.order = pf.nextOrder++;
+        e.crossed = pf.inflight && pf.inKey == key;
+    }
+    if (bodyBytes) e.bytes = bodyBytes;
+    e.fanout = e.fanout || fanout;
+    e.tries = 0;
+    e.nextTryMs = 0;
+    if (kept && kept->body) {
+        e.keep = true;
+        e.kept = *kept->body;
+        e.keptHead = kept->head;
+    } else {
+        e.keep = false;
+        e.kept.clear();
+    }
+    return true;
+}
+
+void Feeder::NoteEnd(uint32_t connection, Lane lane, uint32_t handle, B::SendState st, B::Reason why) {
+    ends_.push_back(EndNote{connection, static_cast<uint8_t>(lane), handle, st, why});
+}
+
+void Feeder::OnPeerGone(int slot) {
+    for (auto it = peers_.begin(); it != peers_.end();) {
+        if (it->second.slot == slot) it = peers_.erase(it);
+        else ++it;
+    }
+}
+
+void Feeder::Clear() {
+    peers_.clear();
+    ends_.clear();
+}
+
+size_t Feeder::DirtyCount(int slot, Lane lane) const {
+    const PeerFeed* pf = Find_(slot, lane);
+    return pf ? pf->dirty.size() : 0;
+}
+
+bool Feeder::Streaming(int slot, Lane lane) const {
+    const PeerFeed* pf = Find_(slot, lane);
+    return pf && pf->inflight;
+}
+
+bool Feeder::Latched(int slot, const FeedKey& key) const {
+    const PeerFeed* pf = Find_(slot, static_cast<Lane>(key.lane));
+    return pf && pf->latch.count(key) != 0;
+}
+
+void Feeder::Backoff_(PeerFeed& pf, const FeedKey& k, uint64_t now, const char* why) {
+    const auto it = pf.dirty.find(k);
+    if (it == pf.dirty.end()) return;
+    Entry& e = it->second;
+    if (++e.tries > kMaxTries) {
+        UE_LOGW("record_feeder: gave up feeding the %s for key '%ls' to slot %d after %d attempts (%s) -- that peer's copy "
+                "stays divergent until the key is published again",
+                LaneName(k.lane), k.key.c_str(), pf.slot, kMaxTries, why);
+        pf.dirty.erase(it);
+        return;
+    }
+    e.nextTryMs = now + (kBackoffMs << (e.tries - 1));
+}
+
+void Feeder::Latch_(PeerFeed& pf, const FeedKey& k, uint64_t hash, const char* why) {
+    if (pf.latch.size() >= kMaxLatched && pf.latch.count(k) == 0) pf.latch.clear();
+    pf.latch[k] = hash;
+    if (pf.warned.size() >= kMaxLatched) pf.warned.clear();
+    if (pf.warned.insert(k).second)
+        UE_LOGW("record_feeder: the %s for key '%ls' is refused for slot %d (%s) -- not fed again until its content changes",
+                LaneName(k.lane), k.key.c_str(), pf.slot, why);
+}
+
+void Feeder::DrainEnds_(uint64_t now) {
+    if (ends_.empty()) return;
+    std::vector<EndNote> ends;
+    ends.swap(ends_);
+    for (const EndNote& n : ends) {
+        const auto it = peers_.find(PeerKey{n.connection, n.lane});
+        if (it == peers_.end()) continue;
+        PeerFeed& pf = it->second;
+        if (!pf.inflight || pf.inHandle != n.handle) continue;   // a callback of an older stream or connection
+        pf.inflight = false;
+        const FeedKey k = pf.inKey;
+        switch (Classify(n.state, n.reason)) {
+        case EndClass::Done:
+            UE_LOGI("record_feeder: slot %d %s key '%ls' done", pf.slot, LaneName(k.lane), k.key.c_str());
+            break;
+        case EndClass::Transient: {
+            const auto ins = pf.dirty.try_emplace(k);   // a newer publish that already marked the key stays as it is
+            if (ins.second) {
+                Entry& e = ins.first->second;
+                e.order = pf.nextOrder++;
+                e.crossed = true;
+                e.fanout = pf.inFanout;
+                e.tries = pf.inTries;
+            }
+            Backoff_(pf, k, now, B::ReasonName(n.reason));
+            break;
+        }
+        case EndClass::Deterministic:
+            Latch_(pf, k, pf.inHash, B::ReasonName(n.reason));
+            break;
+        case EndClass::PeerGone:
+            peers_.erase(it);
+            break;
+        }
+    }
+}
+
+void Feeder::Turn_(const PeerKey& pk, PeerFeed& pf, uint64_t now) {
+    const Lane lane = static_cast<Lane>(pk.second);
+    const LaneOps& ops = ops_[pk.second];
+    if (!ops.capture || !ops.sendSmall || !ops.alive || !ops.smallCeiling) return;
+    std::vector<std::pair<uint64_t, FeedKey>> due;
+    for (const auto& kv : pf.dirty)
+        if (kv.second.nextTryMs <= now) due.emplace_back(kv.second.order, kv.first);
+    std::sort(due.begin(), due.end(),
+              [](const auto& a, const auto& b) { return a.first < b.first; });
+    for (const auto& d : due) {
+        const FeedKey& k = d.second;
+        const auto it = pf.dirty.find(k);
+        if (it == pf.dirty.end()) continue;
+        if (!ops.alive(k)) { pf.dirty.erase(it); continue; }   // the prop or container is gone here
+        const Entry e = it->second;
+        if (!e.crossed && env_.crossingClear && !env_.crossingClear(pf.slot)) continue;   // an older small publish may still queue
+        std::vector<uint8_t> body;
+        SendHead head;
+        head.fanout = e.fanout;
+        if (e.keep) {
+            body = e.kept;
+            head = e.keptHead;
+            head.fanout = e.fanout;
+        } else if (!ops.capture(k, body, head)) {
+            Backoff_(pf, k, now, "not capturable now");
+            continue;
+        }
+        const uint64_t h = coop::blob_chunks::Fnv64(body);
+        const auto lt = pf.latch.find(k);
+        if (lt != pf.latch.end()) {
+            if (lt->second == h) { pf.dirty.erase(k); continue; }   // the content already refused: not fed again
+            pf.latch.erase(lt);
+        }
+        if (body.size() > ops.smallCeiling()) {
+            const size_t cap = env_.bulkCap ? env_.bulkCap(pf.slot) : 0;
+            if (body.size() > cap) {
+                pf.dirty.erase(k);
+                Latch_(pf, k, h, "over the stream's bound");
+                continue;
+            }
+            const uint32_t conn = pk.first;
+            const uint32_t handle = env_.bulkSend(pf.slot, lane, body, [this, conn, lane](uint32_t hd, B::SendState st, B::Reason r) {
+                NoteEnd(conn, lane, hd, st, r);
+            });
+            pf.inflight = true;
+            pf.inHandle = handle;
+            pf.inKey = k;
+            pf.inHash = h;
+            pf.inTries = e.tries;
+            pf.inFanout = e.fanout;
+            pf.dirty.erase(k);
+            ops.sent(pf.slot, k, body, head, true);
+            UE_LOGI("record_feeder: slot %d %s key '%ls' streams %zu B", pf.slot, LaneName(k.lane), k.key.c_str(), body.size());
+            return;
+        }
+        if (ops.sendSmall(pf.slot, k, body, head)) {
+            pf.dirty.erase(k);
+            ops.sent(pf.slot, k, body, head, false);
+            return;
+        }
+        Backoff_(pf, k, now, "the transport refused it");
+    }
+}
+
+void Feeder::Tick() {
+    if (peers_.empty() && ends_.empty()) return;
+    const uint64_t now = env_.nowMs ? env_.nowMs() : 0;
+    DrainEnds_(now);
+    for (auto it = peers_.begin(); it != peers_.end();) {
+        PeerFeed& pf = it->second;
+        if (!env_.connectionOf || env_.connectionOf(pf.slot) != it->first.first) { it = peers_.erase(it); continue; }   // its occupant left
+        if (!pf.inflight && !pf.dirty.empty()) Turn_(it->first, pf, now);
+        if (!pf.inflight && pf.dirty.empty() && pf.latch.empty()) it = peers_.erase(it);
+        else ++it;
+    }
+}
+
+Feeder& Get() { return g_feeder; }
+
+void Install(coop::net::Session* session) {
+    Env env;
+    env.nowMs = [] { return coop::net::NowMs(); };
+    env.connectionOf = [session](int slot) { return session ? session->PeerConnectionOf(slot) : uint32_t{0}; };
+    env.crossingClear = [session](int slot) { return session && session->SlotBacklogClear(slot); };
+    env.bulkCap = [session](int slot) {
+        (void)slot;
+        return static_cast<size_t>(session && session->role() == coop::net::Role::Host ? kMaxRawBytes : kClientMaxRawBytes);
+    };
+    env.bulkSend = [](int slot, Lane lane, const std::vector<uint8_t>& body, EndFn onEnd) {
+        B::SendOptions opts;
+        opts.onEnd = [onEnd](B::Handle h, const B::SendStatus& st) { onEnd(h.value, st.state, st.reason); };
+        uint8_t meta[B::kMetaBytes] = {};
+        meta[0] = static_cast<uint8_t>(lane);
+        return B::Send(slot, B::kTypeRecord, meta, std::make_shared<const B::Bytes>(body), opts).value;
+    };
+    g_feeder.SetEnv(std::move(env));
+}
+
+void Tick() { g_feeder.Tick(); }
+void OnPeerGone(int slot) { g_feeder.OnPeerGone(slot); }
+void OnDisconnect() { g_feeder.Clear(); }
+
+}  // namespace coop::props::record_feeder
