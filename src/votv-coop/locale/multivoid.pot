@@ -1613,6 +1613,14 @@ msgstr ""
 msgid "Now: day %1$d, %2$02d:%3$02d"
 msgstr ""
 
+#: src/ui/host_window_rules.cpp
+msgid "OFF"
+msgstr ""
+
+#: src/ui/host_window_rules.cpp
+msgid "ON"
+msgstr ""
+
 #: src/ui/nameplate_pane.cpp
 msgid "Off = other players no longer see the floating name and health bar over your head, including players who join later. Remembered for next time."
 msgstr ""
@@ -1649,7 +1657,7 @@ msgstr ""
 msgid "Open or join a world, then press Refresh."
 msgstr ""
 
-#: src/ui/world_rules_panel.cpp
+#: src/ui/host_window_rules.cpp src/ui/world_rules_panel.cpp
 msgid "Other"
 msgstr ""
 
@@ -1659,6 +1667,10 @@ msgstr ""
 
 #: src/ui/text_size_pane.cpp
 msgid "Overlay fonts (per surface):"
+msgstr ""
+
+#: src/ui/host_window_rules.cpp
+msgid "Overview"
 msgstr ""
 
 #: src/ui/scoreboard.cpp
@@ -1893,6 +1905,10 @@ msgstr ""
 msgid "Rescan devices"
 msgstr ""
 
+#: src/ui/host_window_rules.cpp
+msgid "Reset defaults"
+msgstr ""
+
 #: src/ui/server_settings_pane.cpp
 #, c-format
 msgid "Resets to %s."
@@ -1927,7 +1943,7 @@ msgstr ""
 msgid "Rule"
 msgstr ""
 
-#: src/ui/dev_menu.cpp src/ui/world_rules_panel.cpp
+#: src/ui/dev_menu.cpp src/ui/host_window_rules.cpp src/ui/world_rules_panel.cpp
 msgid "Rules"
 msgstr ""
 
@@ -3006,6 +3022,18 @@ msgstr ""
 msgid "WORLD"
 msgstr ""
 
+#: src/ui/host_window_rules.cpp
+msgid "WORLD RULES"
+msgstr ""
+
+#: src/ui/host_window_rules.cpp
+msgid "WORLD RULES (NEW)"
+msgstr ""
+
+#: src/ui/host_window_rules.cpp
+msgid "WORLD RULES: could not be read"
+msgstr ""
+
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
 msgid "Wait a moment before drawing on this board again."
 msgstr ""
@@ -3061,6 +3089,10 @@ msgstr ""
 
 #: src/coop/dev/event_trigger.cpp src/ui/dev_menu.cpp
 msgid "World"
+msgstr ""
+
+#: src/ui/host_window_rules.cpp
+msgid "World rules"
 msgstr ""
 
 #: src/ui/server_browser_panels.cpp
@@ -3468,6 +3500,15 @@ msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
 msgid "lights turn off (event_lightsTurnoffer_C)"
+msgstr ""
+
+#: src/ui/host_window_rules.cpp
+msgid "locked: achievement"
+msgstr ""
+
+#: src/ui/host_window_rules.cpp
+#, c-format
+msgid "locked: day %d"
 msgstr ""
 
 #: src/ui/cheat_world_pane.cpp

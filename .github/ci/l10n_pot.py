@@ -107,6 +107,7 @@ ALLOWLIST = [
     "src/ui/host_save_picker.cpp",
     "src/ui/host_window_details.cpp",
     "src/ui/host_window_native.cpp",
+    "src/ui/host_window_rules.cpp",
     "src/ui/hud.cpp",
     "src/ui/join_curtain.cpp",
     "src/ui/link_format.cpp",

@@ -16,7 +16,6 @@
 # The src/ue_wrap/ lines are two lists in sources_ue_wrap.cmake, expanded in place.
 
 include(${CMAKE_CURRENT_LIST_DIR}/sources_ue_wrap.cmake)
-
 set(VOTVCOOP_SOURCES
     src/bootstrap/dllmain.cpp
     src/bootstrap/boot.cpp
@@ -435,6 +434,7 @@ set(VOTVCOOP_SOURCES
     src/ui/host_window_native.cpp
     src/ui/host_window_details.cpp
     src/ui/host_window_rows.cpp
+    src/ui/host_window_rules.cpp
     src/ui/host_session_choices.cpp
     src/ui/host_session_settings.cpp
     src/ui/host_session_settings_build.cpp

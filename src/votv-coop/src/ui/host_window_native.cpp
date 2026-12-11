@@ -10,11 +10,13 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/session/session_manager.h"
+#include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
 #include "ui/host_session_settings.h"   // step two, what Next opens
 #include "coop/input/input_owner.h"
 #include "ui/host_window_details.h"
 #include "ui/host_window_rows.h"
+#include "ui/host_window_rules.h"
 #include "ui/native_pointer.h"
 #include "ui/native_screen.h"
 #include "ui/native_screen_page.h"
@@ -38,7 +40,6 @@
 namespace ui::host_window_native {
 namespace {
 
-namespace R  = ue_wrap::reflection;
 namespace E  = ue_wrap::engine;
 namespace U  = ue_wrap::umg;
 namespace P  = ue_wrap::profile;
@@ -47,6 +48,7 @@ namespace sm = coop::session_manager;
 namespace sb = ue_wrap::save_browser;
 namespace HR = ui::host_window_rows;
 namespace HD = ui::host_window_details;
+namespace HU = ui::host_window_rules;
 
 using ue_wrap::FLinearColor;
 using HR::FramedRow;
@@ -153,25 +155,9 @@ std::atomic<uint64_t> g_wantOpenMs{0};
 std::atomic<bool>     g_wantClose{false};
 constexpr uint64_t kIntentTtlMs = 20000;
 
-// Helpers.
-
-std::wstring Widen(const std::string& s) {
-    if (s.empty()) return {};
-    const int n = ::MultiByteToWideChar(CP_UTF8, 0, s.c_str(), -1, nullptr, 0);
-    if (n <= 1) return {};
-    std::wstring w(static_cast<size_t>(n - 1), L'\0');
-    ::MultiByteToWideChar(CP_UTF8, 0, s.c_str(), -1, w.data(), n);
-    return w;
-}
-
-std::string Narrow(const std::wstring& w) {
-    if (w.empty()) return {};
-    const int n = ::WideCharToMultiByte(CP_UTF8, 0, w.c_str(), -1, nullptr, 0, nullptr, nullptr);
-    if (n <= 1) return {};
-    std::string s(static_cast<size_t>(n - 1), '\0');
-    ::WideCharToMultiByte(CP_UTF8, 0, w.c_str(), -1, s.data(), n, nullptr, nullptr);
-    return s;
-}
+// Helpers: UTF-8 through coop/text, the one codec the sibling windows use.
+std::wstring Widen(const std::string& s) { return coop::text::FromUtf8Lossy(s.data(), s.size()); }
+std::string Narrow(const std::wstring& w) { return coop::text::ToUtf8(w); }
 
 // Where the chosen world currently sits, or -1 for New game. Resolved by name, so a re-sort under an
 // open window cannot move the selection to a different save, and resolved when the name or the list
@@ -214,14 +200,17 @@ void RepaintAll() {
     PaintWorldRow(-1);
     for (int i = 0; i < g_visibleSaves; ++i) PaintWorldRow(i);
     HD::Repaint();
+    HU::Repaint();
     for (int i = 0; i < kConnCount; ++i) PaintConnRow(i);
 }
 
-// The detail panel for the chosen world. A change of panel moves the footer, so the fit probe
-// measures again.
+// The detail panel for the chosen world, and the rules of the save Next would host. A change of
+// panel moves the footer, so the fit probe measures again.
 void SyncDetails() {
     const int sel = SlotIndex();
-    if (HD::Sync(sel < 0 ? nullptr : &g_saves[static_cast<size_t>(sel)])) g_fit.MarkDirty();
+    const sb::SaveInfo* save = sel < 0 ? nullptr : &g_saves[static_cast<size_t>(sel)];
+    if (HD::Sync(save)) g_fit.MarkDirty();
+    HU::Sync(save ? HD::Target(*save) : nullptr);
 }
 
 // Choosing another world answers a version warning with "return": the warning and its line go.
@@ -246,7 +235,8 @@ bool BuildScreen(void* switcher) {
                     "attempts -- NOT building", g_buildAttempts);
         return false;
     }
-    HD::Forget();   // a retry builds the panel afresh
+    HD::Forget();   // a retry builds the panels afresh
+    HU::Forget();
 
     // The shell (the switcher child, the widget tree, the scrim, the centred framed window, the
     // title strip) from the shared kit. No X: the exits are Back and ESC.
@@ -309,7 +299,9 @@ bool BuildScreen(void* switcher) {
     }
     if (void* s = NS::AddVFill(rightCol, detailFrame, 1.f, NS::kFill, NS::kFill))
         NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, 0.f, 0.f, 0.f, 6.f);
-    if (!HD::Build(detailCol)) return false;
+    // The tabs, the rules panel, and the overview column the details fill.
+    void* overview = HU::Build(detailCol);
+    if (!overview || !HD::Build(overview)) return false;
 
     // Bottom right: the connection, two stacked-line cards.
     void* connFrame = NS::AddFramedBox(rightCol, kPanel, kBorderPx);
@@ -432,10 +424,11 @@ void UpdateHover() {
     // what Next loads, stayed put; the browser had the same gate and its fix was not carried
     // across. The tracker also supplies the settling pass Slate's one-tick-late hover needs. The
     // backup list has its own, for the same reason.
-    const bool saveChosen = SlotIndex() >= 0;
+    const bool saveChosen = SlotIndex() >= 0 && !HU::Shown();   // the rules tab hides the backups
     const bool savesMoved = g_hover.Poll(g_list, g_visibleSaves);
     const bool backupsMoved = HD::PollHover(saveChosen);
-    if (!savesMoved && !backupsMoved) return;
+    const bool rulesMoved = HU::PollHover();
+    if (!savesMoved && !backupsMoved && !rulesMoved) return;
 
     const int prevRow = g_hoverRow, prevConn = g_hoverConn;
     g_hoverRow  = -2;
@@ -458,6 +451,7 @@ void UpdateHover() {
     }
     const int prevBackup = HD::Hovered();
     const bool backupChanged = HD::ResolveHover(resolved && saveChosen);
+    HU::ResolveHover(resolved, hx, hy);
     // Only the rows the pointer left and entered: -2 is no row, -1 the New Game row.
     if (g_hoverRow != prevRow) {
         if (prevRow >= -1) PaintWorldRow(prevRow);
@@ -482,6 +476,7 @@ void DoNext() {
         // picker (cbox_sboxLevel), which this window does not carry. Hosting an EXISTING save of
         // any mode works, and the joiner then comes up in it.
         c.mode    = ue_wrap::game_mode::kStory;
+        HU::FillChoice(nullptr, c);
     } else {
         // The save, or the backup chosen under it: what the details panel shows is what is hosted.
         const sb::SaveInfo& save = *HD::Target(g_saves[static_cast<size_t>(sel)]);
@@ -504,6 +499,7 @@ void DoNext() {
         }
         c.newGame = false;
         c.slot    = Narrow(save.slot);
+        HU::FillChoice(&save, c);
     }
     DropConflictWarning();
     // The name, derived rather than typed: the browser lists servers by name and "<nick>'s game"
@@ -511,8 +507,8 @@ void DoNext() {
     // the two halves of one decision travel together.
     const std::string name = sm::Nickname().empty() ? "Multivoid game"
                                                     : sm::Nickname() + "'s game";
-    UE_LOGI("host_window_native: NEXT -- world=%s conn=%d name='%s'",
-            c.newGame ? "<new game>" : c.slot.c_str(), g_connMode, name.c_str());
+    UE_LOGI("host_window_native: NEXT -- world=%s conn=%d name='%s' rules=%zu",
+            c.newGame ? "<new game>" : c.slot.c_str(), g_connMode, name.c_str(), c.gameRules.size());
     ui::host_session_settings::Open(c, name, g_connMode);
 }
 
@@ -548,6 +544,8 @@ void PollChrome() {
 
     long hx = 0, hy = 0;
     if (!NS::CursorInWidgetSpace(hx, hy)) return;
+    const HU::Click rulesClick = HU::HandleClick(hx, hy);   // the tabs and the rules list
+    if (rulesClick != HU::Click::None) { if (rulesClick == HU::Click::Relayout) g_fit.MarkDirty(); return; }
     for (int i = 0; i < kConnCount; ++i)
         if (g_connRows[i].box && NS::WidgetContains(g_connRows[i].box, hx, hy)) {
             g_connMode = i; RepaintAll(); return;
@@ -575,6 +573,7 @@ void PollChrome() {
     // A backup of the chosen save: what Next will host, and the details panel follows it.
     const int sel = SlotIndex();
     if (sel >= 0 && HD::HandleClick(g_saves[static_cast<size_t>(sel)])) {
+        HU::Sync(HD::Target(g_saves[static_cast<size_t>(sel)]));
         DropConflictWarning();
         g_fit.MarkDirty();
         RepaintAll();
@@ -591,6 +590,7 @@ void PollChrome() {
 void BecameLive() {
     g_hover.Reset();
     HD::BecameLive();
+    HU::BecameLive();
     g_hoverRow  = -2;
     g_hoverConn = -1;
     g_escPrimed = false;
@@ -691,7 +691,7 @@ void OnMenuTick(void* menu, void* switcher) {
         g_newGameRow = FramedRow{};
         g_saveRows.clear();
         for (int i = 0; i < kConnCount; ++i) g_connRows[i] = FramedRow{};
-        HD::Forget();
+        HD::Forget(); HU::Forget();
         g_page.ForgetMenu(); g_buildAttempts = 0; g_savesRev = 0; g_synced = false;
         g_lastStatus.clear();   // the widget it cached is gone with the menu
     }

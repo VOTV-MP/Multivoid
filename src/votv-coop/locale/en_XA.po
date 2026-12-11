@@ -1260,6 +1260,12 @@ msgstr "[[Nothing matches that.]]"
 msgid "Now: day %1$d, %2$02d:%3$02d"
 msgstr "[[Now: day %1$d, %2$02d:%3$02d]]"
 
+msgid "OFF"
+msgstr "[[OFF]]"
+
+msgid "ON"
+msgstr "[[ON]]"
+
 msgid "Off = other players no longer see the floating name and health bar over your head, including players who join later. Remembered for next time."
 msgstr "[[Off = other players no longer see the floating name and health bar over your head, including players who join later. Remembered for next time.]]"
 
@@ -1295,6 +1301,9 @@ msgstr "[[Output]]"
 
 msgid "Overlay fonts (per surface):"
 msgstr "[[Overlay fonts (per surface):]]"
+
+msgid "Overview"
+msgstr "[[Overview]]"
 
 msgid "PLAYERS"
 msgstr "[[PLAYERS]]"
@@ -1474,6 +1483,9 @@ msgstr "[[Requires UDP port %ld forwarded to this PC. Friends join from]]"
 
 msgid "Rescan devices"
 msgstr "[[Rescan devices]]"
+
+msgid "Reset defaults"
+msgstr "[[Reset defaults]]"
 
 #, c-format
 msgid "Resets to %s."
@@ -2340,6 +2352,15 @@ msgstr "[[Volume unknown]]"
 msgid "WORLD"
 msgstr "[[WORLD]]"
 
+msgid "WORLD RULES"
+msgstr "[[WORLD RULES]]"
+
+msgid "WORLD RULES (NEW)"
+msgstr "[[WORLD RULES (NEW)]]"
+
+msgid "WORLD RULES: could not be read"
+msgstr "[[WORLD RULES: could not be read]]"
+
 msgid "Wait a moment before drawing on this board again."
 msgstr "[[Wait a moment before drawing on this board again.]]"
 
@@ -2382,6 +2403,9 @@ msgstr "[[Whose sleep speeds the world up. host: only the host's sleep does, as 
 
 msgid "World"
 msgstr "[[World]]"
+
+msgid "World rules"
+msgstr "[[World rules]]"
 
 #, c-format
 msgid "World: %s"
@@ -2689,6 +2713,13 @@ msgstr "[[insomniac spawn attempt (internally gated -- may no-op)]]"
 
 msgid "lights turn off (event_lightsTurnoffer_C)"
 msgstr "[[lights turn off (event_lightsTurnoffer_C)]]"
+
+msgid "locked: achievement"
+msgstr "[[locked: achievement]]"
+
+#, c-format
+msgid "locked: day %d"
+msgstr "[[locked: day %d]]"
 
 msgid "m"
 msgstr "[[m]]"

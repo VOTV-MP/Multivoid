@@ -15,6 +15,7 @@
 #include <string>
 
 #include "coop/session/host_mode.h"
+#include <utility>
 #include <vector>
 
 namespace coop::session_manager {
@@ -96,6 +97,11 @@ struct SaveChoice {
     // intent, and refusing it made the second New Game a player ever hosted impossible. On the
     // choice rather than in the consumer, because only the surface knows which it produced.
     bool        nameIsDerived = false;   // true only when no human typed `newName`
+    // The world rules the player changed, (game_rules key, value text) as game_rules::WriteSavedRule takes
+    // them. A new game's go into its fresh save; an existing save's are written into that save at menu
+    // time, before the world loads from it, the way the game's own rules editor does. Only the rules that
+    // differ from what the save (or the new-game default) holds; empty leaves every rule as it is.
+    std::vector<std::pair<std::string, std::string>> gameRules;
 };
 
 // Host on a chosen save: the harness loads the world or creates the new save before starting the host session. The

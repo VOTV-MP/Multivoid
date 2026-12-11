@@ -8,7 +8,9 @@
 #include "ue_wrap/engine/gvas_meta.h"     // worker-thread .sav metadata reads (no LoadGameFromSlot)
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/world/game_mode.h"
+#include "ue_wrap/world/game_rules.h"
 
 #include <algorithm>
 #include <atomic>
@@ -30,6 +32,7 @@ namespace {
 
 namespace R = reflection;
 namespace GT = game_thread;
+namespace P = profile;
 
 std::wstring FStrToW(const R::FString& s) {
     // FString::Num counts the null terminator.
@@ -48,10 +51,11 @@ R::FString MakeFStr(std::wstring& buf) {
 }
 
 // ---- GameplayStatics save UFunctions (CreateSaveGameObject / SaveGameToSlot /
-//      DoesSaveGameExist), resolved once on the CDO. -----------------------------
+//      LoadGameFromSlot / DoesSaveGameExist), resolved once on the CDO. ----------
 void* g_gsCdo        = nullptr;
 void* g_createFn     = nullptr;
 void* g_saveToSlotFn = nullptr;
+void* g_loadSlotFn   = nullptr;
 void* g_doesExistFn  = nullptr;
 
 bool ResolveGs() {
@@ -60,9 +64,23 @@ bool ResolveGs() {
         void* c = R::ClassOf(g_gsCdo);
         if (c && !g_createFn)     g_createFn     = R::FindFunction(c, L"CreateSaveGameObject");
         if (c && !g_saveToSlotFn) g_saveToSlotFn = R::FindFunction(c, L"SaveGameToSlot");
+        if (c && !g_loadSlotFn)   g_loadSlotFn   = R::FindFunction(c, P::name::LoadGameFromSlotFn);
         if (c && !g_doesExistFn)  g_doesExistFn  = R::FindFunction(c, L"DoesSaveGameExist");
     }
     return g_gsCdo && g_createFn && g_saveToSlotFn && g_doesExistFn;
+}
+
+// The rules written into a save object's saved copy (`localGameRules`), the one the game's slot menu
+// edits; a rule that did not take is named. Game thread.
+void WriteRuleOverrides(void* save, const std::vector<std::pair<std::string, std::string>>& rules) {
+    if (!save || rules.empty()) return;
+    namespace GR = ue_wrap::game_rules;
+    int written = 0;
+    for (const auto& kv : rules) {
+        if (GR::WriteSavedRule(save, kv.first, kv.second) == GR::WriteResult::Written) ++written;
+        else UE_LOGW("save_browser: world rule '%s' = '%s' did not take", kv.first.c_str(), kv.second.c_str());
+    }
+    UE_LOGI("save_browser: applied %d/%zu world rule(s) to saveSlot_C %p", written, rules.size(), save);
 }
 
 // ---- saveSlot_C metadata offsets (reflection-resolved, recook-safe; cached). -----
@@ -458,7 +476,8 @@ bool SlotExists(const std::wstring& slot) {
     return f.Get<bool>(L"ReturnValue");
 }
 
-bool CreateNamedSave(const std::wstring& name, uint8_t mode, std::wstring& outSlot) {
+bool CreateNamedSave(const std::wstring& name, uint8_t mode, std::wstring& outSlot,
+                     const std::vector<std::pair<std::string, std::string>>& rules) {
     outSlot.clear();
     if (name.empty()) { UE_LOGW("save_browser: CreateNamedSave -- empty name"); return false; }
     if (!ResolveGs()) { UE_LOGW("save_browser: CreateNamedSave -- GameplayStatics not resolved"); return false; }
@@ -502,6 +521,10 @@ bool CreateNamedSave(const std::wstring& name, uint8_t mode, std::wstring& outSl
         UE_LOGI("save_browser: CreateNamedSave -- stamped Version '%ls'", FStrToW(ver).c_str());
     }
 
+    // The rules the player chose go into the fresh save before it is written, as the game's slot
+    // menu does for a new game (ui_saveSlots).
+    WriteRuleOverrides(save, rules);
+
     // SaveGameToSlot(save, "<prefix><name>", 0) -> writes <slot>.sav NOW (persist at create).
     std::wstring buf = slot;
     R::FString fs = MakeFStr(buf);
@@ -522,7 +545,8 @@ bool CreateNamedSave(const std::wstring& name, uint8_t mode, std::wstring& outSl
     return true;
 }
 
-bool CreateNamedSaveUnique(const std::wstring& baseName, uint8_t mode, std::wstring& outSlot) {
+bool CreateNamedSaveUnique(const std::wstring& baseName, uint8_t mode, std::wstring& outSlot,
+                           const std::vector<std::pair<std::string, std::string>>& rules) {
     outSlot.clear();
     if (baseName.empty()) {
         UE_LOGW("save_browser: CreateNamedSaveUnique -- empty base name");
@@ -542,11 +566,57 @@ bool CreateNamedSaveUnique(const std::wstring& baseName, uint8_t mode, std::wstr
         std::wstring name = baseName;
         if (n > 1) name += L" " + std::to_wstring(n);
         if (SlotExists(prefix + name)) continue;
-        return CreateNamedSave(name, mode, outSlot);
+        return CreateNamedSave(name, mode, outSlot, rules);
     }
     UE_LOGW("save_browser: CreateNamedSaveUnique -- '%ls' and 98 numbered variants all exist",
             baseName.c_str());
     return false;
+}
+
+namespace {
+// LoadGameFromSlot(slot), the game's own read of a save. Null when the call fails or the slot holds
+// nothing. Game thread.
+void* LoadSlotObject(const std::wstring& slot, R::FString& nameOut, std::wstring& nameBuf) {
+    nameBuf = slot;
+    nameOut = MakeFStr(nameBuf);
+    ParamFrame f(g_loadSlotFn);
+    f.SetRaw(L"SlotName", &nameOut, sizeof(nameOut));
+    f.Set<int32_t>(L"UserIndex", 0);
+    if (!Call(g_gsCdo, f)) return nullptr;
+    void* save = f.Get<void*>(L"ReturnValue");
+    return (save && R::IsLive(save)) ? save : nullptr;
+}
+}  // namespace
+
+bool ApplyRulesToSlot(const std::wstring& slot,
+                      const std::vector<std::pair<std::string, std::string>>& rules) {
+    if (rules.empty()) return true;
+    if (slot.empty() || !ResolveGs() || !g_loadSlotFn) return false;
+
+    // The game's own rules editor (ui_saveSlots.rulesSaved) sets the loaded save's localGameRules and
+    // saves it back to its slot; the same verbs here, at menu time, before the world loads from it.
+    R::FString fs{};
+    std::wstring buf;
+    void* save = LoadSlotObject(slot, fs, buf);
+    if (!save) return false;
+
+    WriteRuleOverrides(save, rules);
+
+    ParamFrame sf(g_saveToSlotFn);
+    sf.Set<void*>(L"SaveGameObject", save);
+    sf.SetRaw(L"SlotName", &fs, sizeof(fs));
+    sf.Set<int32_t>(L"UserIndex", 0);
+    if (!Call(g_gsCdo, sf)) return false;
+    return sf.Get<bool>(L"ReturnValue");
+}
+
+bool ReadSlotRules(const std::wstring& slot, std::vector<ue_wrap::game_rules::RuleField>& out) {
+    out.clear();
+    if (slot.empty() || !ResolveGs() || !g_loadSlotFn) return false;
+    R::FString fs{};
+    std::wstring buf;
+    void* save = LoadSlotObject(slot, fs, buf);
+    return save && ue_wrap::game_rules::ReadFromSaveObject(save, out);
 }
 
 bool RefreshAsync() {

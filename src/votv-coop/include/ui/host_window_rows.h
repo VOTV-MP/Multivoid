@@ -34,6 +34,10 @@ FramedRow BuildFramedRow(void* parent, float heightPx, float wA, float wB, float
 // A framed card of two stacked lines, a title over a detail.
 FramedRow BuildStackedCard(void* parent, float heightPx, float gapPx);
 
+// A framed box with one centred label: a tab, a small command button. `a` is the label; a box that
+// failed to build is all null.
+FramedRow BuildCenteredPill(void* parent, float heightPx, const wchar_t* label, int32_t fontPx);
+
 // The skin of a row the player picks from a set: selection is the fill, hover lights the frame and
 // the text, and a selected row is deaf to the pointer (native_screen's ApplySelectableSkin). The text
 // colours are applied by dispatch, since a raw write does not repaint a widget Slate already holds.

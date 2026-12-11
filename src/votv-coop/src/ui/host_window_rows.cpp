@@ -113,6 +113,29 @@ FramedRow BuildStackedCard(void* parent, float heightPx, float gapPx) {
     return r;
 }
 
+FramedRow BuildCenteredPill(void* parent, float heightPx, const wchar_t* label, int32_t fontPx) {
+    FramedRow r{};
+    r.box = NS::Spawn(L"SizeBox", parent);
+    if (!r.box) return r;
+    U::SetSizeBoxHeight(r.box, heightPx);
+    E::SetWidgetVisibility(r.box, 0);
+
+    void* ovl = NS::AddFramedBox(r.box, kRowBg, kBorderPx);
+    r.a = ovl ? NS::AddText(ovl, label, fontPx, kText, NS::kJustCenter, 0.f) : nullptr;
+    if (!ovl || !r.a) return FramedRow{};
+    U::SetClipping(r.a, 1);
+    if (void* ts = NS::SlotOf(r.a))
+        U::SetSlotAlign(ts, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign,
+                        NS::kCenter, NS::kCenter);
+
+    U::SetContent(r.box, ovl);
+    NS::FramedParts fp{};
+    if (!NS::FramedBoxParts(ovl, fp)) return FramedRow{};
+    r.edge = fp.edge;
+    r.face = fp.face;
+    return r;
+}
+
 void PaintRow(const FramedRow& r, bool selected, bool hovered, bool badC, bool accentA) {
     if (!r.box) return;
     NS::ApplySelectableSkin(r.face, r.edge, hovered, selected);

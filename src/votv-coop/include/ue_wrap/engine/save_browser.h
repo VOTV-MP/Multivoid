@@ -16,8 +16,11 @@
 
 #pragma once
 
+#include "ue_wrap/world/game_rules.h"
+
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace ue_wrap::save_browser {
@@ -59,8 +62,11 @@ bool EnumerateSaves(std::vector<SaveInfo>& out);
 // name ("<prefix><name>") in `outSlot`. `mode` is an enum_gamemode ordinal (story=0).
 // Returns false on name collision (slot already exists) or if the save system isn't
 // resolvable. Game thread only. The caller enters gameplay via the SAME path as any
-// existing save: engine::LoadStorySave(outSlot).
-bool CreateNamedSave(const std::wstring& name, uint8_t mode, std::wstring& outSlot);
+// existing save: engine::LoadStorySave(outSlot). `rules` (game_rules keys and value texts, as
+// game_rules::WriteSavedRule takes them) are written into the fresh save object before it is saved,
+// the way the game's slot menu does for a new game; empty leaves the game's defaults.
+bool CreateNamedSave(const std::wstring& name, uint8_t mode, std::wstring& outSlot,
+                     const std::vector<std::pair<std::string, std::string>>& rules = {});
 
 // The same creation, from a BASE name the caller does not need to have checked: probes
 // "<base>", "<base> 2", "<base> 3" ... and creates the first one free.
@@ -75,7 +81,21 @@ bool CreateNamedSave(const std::wstring& name, uint8_t mode, std::wstring& outSl
 // than by a picker filtering its save list: an enumeration a menu is holding can be
 // minutes old, and a name that was free when it was CHOSEN is exactly the failure this
 // closes. Game thread.
-bool CreateNamedSaveUnique(const std::wstring& baseName, uint8_t mode, std::wstring& outSlot);
+bool CreateNamedSaveUnique(const std::wstring& baseName, uint8_t mode, std::wstring& outSlot,
+                           const std::vector<std::pair<std::string, std::string>>& rules = {});
+
+// Change the world rules of an EXISTING save the way the game's own rules editor does at menu time
+// (ui_saveSlots.rulesSaved): LoadGameFromSlot, each rule into the loaded object's localGameRules,
+// SaveGameToSlot. True when `rules` is empty or the file was rewritten; false when the slot could not
+// be loaded or saved (nothing is then known to have changed). Run before the world loads from the
+// slot. Game thread.
+bool ApplyRulesToSlot(const std::wstring& slot,
+                      const std::vector<std::pair<std::string, std::string>>& rules);
+
+// The rules a save holds (`localGameRules` of LoadGameFromSlot's object), for showing them before a
+// host: one full deserialize of the slot, so ask on a player's action and keep the answer. `out` is
+// cleared; false when the slot could not be loaded or holds no readable rules. Game thread.
+bool ReadSlotRules(const std::wstring& slot, std::vector<ue_wrap::game_rules::RuleField>& out);
 
 // <ProjectSavedDir>/SaveGames/ with its trailing slash, as the ENGINE names it (the native GetProjectSavedDirectory, which
 // honours -saveddirsuffix). The engine is asked once, on the GAME thread, and the answer kept: any thread reads the kept
