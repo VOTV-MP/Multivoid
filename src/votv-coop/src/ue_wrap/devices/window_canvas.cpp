@@ -9,9 +9,8 @@
 #include "ue_wrap/core/gc_pin.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
-#include "ue_wrap/engine/engine_component.h"
-#include "ue_wrap/world/world_singleton.h"
 #include "ue_wrap/core/types.h"
+#include "ue_wrap/world/world_singleton.h"
 
 #include <atomic>
 #include <cstdint>
@@ -27,6 +26,7 @@ std::atomic<bool> g_resolved{false};
 void*   g_winCls      = nullptr;  // d_window_C
 int32_t g_offA        = -1;       // FVector2D A  -- the last dab's top-left corner
 int32_t g_offCanv     = -1;       // UCanvas* canv -- the world's shared render-target canvas
+int32_t g_offSize     = -1;       // FIntPoint size -- the render target's pixels
 int32_t g_cvByte      = -1;       // bool cv      -- a stroke session is open
 uint8_t g_cvMask      = 0;
 void*   g_canvasEvent = nullptr;  // d_window_C::Canvas -- opens/joins the session, re-arms its close
@@ -39,11 +39,18 @@ T ReadField(void* obj, int32_t off) {
     return v;
 }
 
+// ---- what a pre hook reads: K2_DrawMaterial's parameters and a material instance's scalar array ----
+constexpr int32_t kMaxScalars = 64;   // a corrupt TArray count never drives a runaway loop
+std::atomic<bool> g_drawReadOk{false};
+int32_t g_pMat = -1, g_pPos = -1, g_pSize = -1, g_pRot = -1;
+int32_t g_arrOff = -1, g_elemSize = 0, g_infoOff = -1, g_valOff = -1;
+void*   g_midCls = nullptr;       // MaterialInstanceDynamic
+void*   g_miCls  = nullptr;       // MaterialInstance: ScalarParameterValues is its member
+R::FName g_readOpac{0, 0};        // the names the raw read compares, converted once outside any hook
+R::FName g_readCol{0, 0};
+
 // ---- lazily resolved: sponge brush, material parameters, the signal-playback gate ----
 void*   g_spongeCls     = nullptr;  // prop_sponge_C (prop_mop_C derives from it)
-int32_t g_offSize       = -1;       // float size
-int32_t g_offStrength   = -1;       // float strength
-int32_t g_offSoap       = -1;       // float soapAmount
 int32_t g_offDynmat     = -1;       // MaterialInstanceDynamic* dynmat
 int32_t g_offDrawmat    = -1;       // MaterialInterface* drawmat (the brush parent material)
 void*   g_playerCls     = nullptr;
@@ -57,6 +64,7 @@ int32_t g_playingByte   = -1;
 uint8_t g_playingMask   = 0;
 bool    g_drawSigChecked = false;
 bool    g_drawSigOk      = false;
+void*   g_splotchMat    = nullptr;  // mat_cleanBrush_glassDirt, the window's own dirt material
 
 ue_wrap::GcPin g_brush;  // our brush MaterialInstanceDynamic (outer = transient package)
 
@@ -64,14 +72,10 @@ bool EnsureSponge() {
     if (g_spongeCls) return true;
     void* cls = R::FindClass(L"prop_sponge_C");
     if (!cls) return false;
-    g_offSize     = R::FindPropertyOffset(cls, L"size");
-    g_offStrength = R::FindPropertyOffset(cls, L"strength");
-    g_offSoap     = R::FindPropertyOffset(cls, L"soapAmount");
     g_offDynmat   = R::FindPropertyOffset(cls, L"dynmat");
     g_offDrawmat  = R::FindPropertyOffset(cls, L"drawmat");
     g_spongeCls = cls;
-    UE_LOGI("window_canvas: sponge resolved size@0x%X strength@0x%X soap@0x%X dynmat@0x%X drawmat@0x%X",
-            g_offSize, g_offStrength, g_offSoap, g_offDynmat, g_offDrawmat);
+    UE_LOGI("window_canvas: sponge resolved dynmat@0x%X drawmat@0x%X", g_offDynmat, g_offDrawmat);
     return true;
 }
 
@@ -84,8 +88,8 @@ bool EnsureMaterialFns() {
 }
 
 // The two parameter names, converted once. StringToFName DISPATCHES ProcessEvent, so converting a
-// literal per call would put an engine dispatch in front of every scalar read and write -- four per
-// dab replayed. The drone's dust parameter is cached the same way and for the same reason.
+// literal per call would put an engine dispatch in front of every scalar write -- two per dab
+// replayed. The drone's dust parameter is cached the same way and for the same reason.
 R::FName NameOnce(R::FName& slot, const wchar_t* name) {
     if (slot.ComparisonIndex == 0 && slot.Number == 0) slot = fname_utils::StringToFName(name);
     return slot;
@@ -132,6 +136,13 @@ void* EnsureBrush(void* worldContext) {
     return mid;
 }
 
+// The window's own dirt material, the constant instance its `dirty` draws with.
+void* SplotchMaterial() {
+    if (g_splotchMat && R::IsLive(g_splotchMat)) return g_splotchMat;
+    g_splotchMat = R::FindObject(L"mat_cleanBrush_glassDirt", L"MaterialInstanceConstant");
+    return g_splotchMat;
+}
+
 // K2_DrawMaterial is set up by name; refuse (once, loudly) if the engine's signature differs.
 bool DrawSignatureOk() {
     if (g_drawSigChecked) return g_drawSigOk;
@@ -157,24 +168,26 @@ bool EnsureResolved() {
     if (!winCls) return false;
     const int32_t offA    = R::FindPropertyOffset(winCls, L"A");
     const int32_t offCanv = R::FindPropertyOffset(winCls, L"canv");
+    const int32_t offSize = R::FindPropertyOffset(winCls, L"size");
     int32_t cvByte = -1;
     uint8_t cvMask = 0;
     const bool cvOk = R::FindBoolProperty(winCls, L"cv", cvByte, cvMask);
     void* canvasEvent = R::FindFunction(winCls, L"Canvas");
     void* canvasCls = R::FindClass(L"Canvas");
     void* drawFn = canvasCls ? R::FindFunction(canvasCls, L"K2_DrawMaterial") : nullptr;
-    if (offA < 0 || offCanv < 0 || !cvOk || !canvasEvent || !drawFn) {
+    if (offA < 0 || offCanv < 0 || offSize < 0 || !cvOk || !canvasEvent || !drawFn) {
         static bool warned = false;
         if (!warned) {
             warned = true;
-            UE_LOGW("window_canvas: d_window_C incomplete (A@%d canv@%d cv=%d Canvas=%p K2_DrawMaterial=%p)",
-                    offA, offCanv, cvOk ? 1 : 0, canvasEvent, drawFn);
+            UE_LOGW("window_canvas: d_window_C incomplete (A@%d canv@%d size@%d cv=%d Canvas=%p K2_DrawMaterial=%p)",
+                    offA, offCanv, offSize, cvOk ? 1 : 0, canvasEvent, drawFn);
         }
         return false;
     }
     g_winCls = winCls;
     g_offA = offA;
     g_offCanv = offCanv;
+    g_offSize = offSize;
     g_cvByte = cvByte;
     g_cvMask = cvMask;
     g_canvasEvent = canvasEvent;
@@ -185,6 +198,54 @@ bool EnsureResolved() {
     return true;
 }
 
+bool EnsureDrawRead() {
+    if (g_drawReadOk.load(std::memory_order_acquire)) return true;
+    if (!EnsureResolved()) return false;
+    void* const mi  = R::FindClass(L"MaterialInstance");
+    void* const mid = R::FindClass(L"MaterialInstanceDynamic");
+    if (!mi || !mid) return false;   // loading: the next try finds it
+    const int32_t pMat  = R::FindParamOffset(g_drawFn, L"RenderMaterial");
+    const int32_t pPos  = R::FindParamOffset(g_drawFn, L"ScreenPosition");
+    const int32_t pSize = R::FindParamOffset(g_drawFn, L"ScreenSize");
+    const int32_t pRot  = R::FindParamOffset(g_drawFn, L"Rotation");
+    const int32_t arrOff = R::FindPropertyOffset(mi, L"ScalarParameterValues");
+    int32_t elemSize = 0, infoOff = -1, valOff = -1;
+    if (void* const inner = R::PropertyArrayInnerStruct(mi, L"ScalarParameterValues")) {
+        elemSize = R::StructSize(inner);
+        for (const R::StructFieldInfo& f : R::EnumerateStructFields(inner)) {
+            if (f.name == L"ParameterInfo") infoOff = f.offset;
+            if (f.name == L"ParameterValue") valOff = f.offset;
+        }
+    }
+    if (pMat < 0 || pPos < 0 || pSize < 0 || pRot < 0 || arrOff < 0 || elemSize <= 0 || infoOff < 0 || valOff < 0) {
+        static bool warned = false;
+        if (!warned) {
+            warned = true;
+            UE_LOGW("window_canvas: the draw read did not resolve (RenderMaterial@%d ScreenPosition@%d ScreenSize@%d Rotation@%d "
+                    "ScalarParameterValues@%d element %d B info@%d value@%d)", pMat, pPos, pSize, pRot, arrOff, elemSize, infoOff,
+                    valOff);
+        }
+        return false;
+    }
+    g_pMat = pMat;
+    g_pPos = pPos;
+    g_pSize = pSize;
+    g_pRot = pRot;
+    g_arrOff = arrOff;
+    g_elemSize = elemSize;
+    g_infoOff = infoOff;
+    g_valOff = valOff;
+    g_miCls = mi;
+    g_midCls = mid;
+    g_readOpac = fname_utils::StringToFName(L"opac");
+    g_readCol = fname_utils::StringToFName(L"col");
+    g_drawReadOk.store(true, std::memory_order_release);
+    UE_LOGI("window_canvas: the draw read resolved: RenderMaterial@%d ScreenPosition@%d ScreenSize@%d Rotation@%d; "
+            "ScalarParameterValues@0x%X element %d B, ParameterInfo@%d ParameterValue@%d", pMat, pPos, pSize, pRot, arrOff,
+            elemSize, infoOff, valOff);
+    return true;
+}
+
 bool IsWindow(void* obj) {
     if (!obj || !g_resolved.load(std::memory_order_acquire)) return false;
     void* cls = R::ClassOf(obj);
@@ -192,47 +253,63 @@ bool IsWindow(void* obj) {
     return cls && R::IsDescendantOfAny(cls, bases, 1);
 }
 
-bool IsStrokeDraw(void* sourceObject) {
-    if (!sourceObject || !g_resolved.load(std::memory_order_acquire)) return false;
-    if (R::ClassOf(sourceObject) != g_winCls) return false;
-    const uint8_t b = ReadField<uint8_t>(sourceObject, g_cvByte);
-    return (b & g_cvMask) != 0;
+bool IsWindowFrame(void* sourceObject) {
+    return sourceObject && g_resolved.load(std::memory_order_acquire) && R::ClassOf(sourceObject) == g_winCls;
 }
 
-bool ReadStrokeCorner(void* window, float& x, float& y) {
-    if (!window || !g_resolved.load(std::memory_order_acquire)) return false;
-    const FVector2D a = ReadField<FVector2D>(window, g_offA);
-    x = a.X;
-    y = a.Y;
+bool ReadDrawCall(const uint8_t* parms, DrawCall& out) {
+    if (!parms || !g_drawReadOk.load(std::memory_order_acquire)) return false;
+    FVector2D pos{}, size{};
+    std::memcpy(&out.material, parms + g_pMat, sizeof(void*));
+    std::memcpy(&pos, parms + g_pPos, sizeof(pos));
+    std::memcpy(&size, parms + g_pSize, sizeof(size));
+    std::memcpy(&out.rot, parms + g_pRot, sizeof(float));
+    out.x = pos.X;
+    out.y = pos.Y;
+    out.w = size.X;
+    out.h = size.Y;
     return true;
 }
 
-bool ReadHeldBrush(void* mainPlayer, float& size, float& opac, float& col) {
-    if (!mainPlayer || !R::IsLive(mainPlayer) || !EnsureSponge()) return false;
+bool IsDynamicBrush(void* material) {
+    return material && g_drawReadOk.load(std::memory_order_acquire) && R::ClassOf(material) == g_midCls;
+}
+
+bool ReadBrushScalars(void* material, float& opac, float& col) {
+    opac = 0.f;
+    col = 0.f;
+    if (!material || !g_drawReadOk.load(std::memory_order_acquire)) return false;
+    void* const cls = R::ClassOf(material);
+    void* bases[1] = {g_miCls};
+    if (!cls || !R::IsDescendantOfAny(cls, bases, 1)) return false;
+    struct { const uint8_t* data; int32_t num, max; } arr{};
+    std::memcpy(&arr, static_cast<const uint8_t*>(material) + g_arrOff, sizeof(arr));
+    if (arr.num < 0 || arr.num > kMaxScalars || (arr.num > 0 && !arr.data)) return false;
+    for (int32_t i = 0; i < arr.num; ++i) {
+        const uint8_t* const e = arr.data + static_cast<size_t>(i) * static_cast<size_t>(g_elemSize);
+        R::FName n{};
+        std::memcpy(&n, e + g_infoOff, sizeof(n));
+        if (n.ComparisonIndex == g_readOpac.ComparisonIndex && n.Number == g_readOpac.Number)
+            std::memcpy(&opac, e + g_valOff, sizeof(opac));
+        else if (n.ComparisonIndex == g_readCol.ComparisonIndex && n.Number == g_readCol.Number)
+            std::memcpy(&col, e + g_valOff, sizeof(col));
+    }
+    return true;
+}
+
+void* SpongeBrush(void* sponge) {
+    if (!sponge || !R::IsLive(sponge) || !EnsureSponge() || g_offDynmat < 0) return nullptr;
+    void* const mid = ReadField<void*>(sponge, g_offDynmat);
+    return mid && R::IsLive(mid) ? mid : nullptr;
+}
+
+bool HoldsActor(void* mainPlayer, void* actor) {
+    if (!mainPlayer || !actor || !R::IsLive(mainPlayer)) return false;
     if (g_playerCls != R::ClassOf(mainPlayer)) {
         g_playerCls = R::ClassOf(mainPlayer);
         g_offHolding = R::FindPropertyOffset(g_playerCls, L"holding_actor");
     }
-    if (g_offHolding < 0 || g_offSize < 0) return false;
-    void* held = ReadField<void*>(mainPlayer, g_offHolding);
-    if (!held || !R::IsLive(held)) return false;
-    void* bases[1] = {g_spongeCls};
-    if (!R::IsDescendantOfAny(R::ClassOf(held), bases, 1)) return false;
-
-    size = ReadField<float>(held, g_offSize);
-    // The sponge rewrote its material's opac right before the dab; read it back. If the material
-    // cannot be read, fall back to the held-sponge formula: 0.4 x strength, doubled with soap.
-    void* mid = g_offDynmat >= 0 ? ReadField<void*>(held, g_offDynmat) : nullptr;
-    if (mid && R::IsLive(mid) &&
-        ue_wrap::engine::GetScalarParameterValue(mid, NameOnce(g_nOpac, L"opac"), opac) &&
-        ue_wrap::engine::GetScalarParameterValue(mid, NameOnce(g_nCol, L"col"), col)) {
-        return true;
-    }
-    const float strength = g_offStrength >= 0 ? ReadField<float>(held, g_offStrength) : 1.5f;
-    const float soap = g_offSoap >= 0 ? ReadField<float>(held, g_offSoap) : 0.f;
-    opac = 0.4f * strength * (soap > 0.f ? 2.f : 1.f);
-    col = 0.f;
-    return true;
+    return g_offHolding >= 0 && ReadField<void*>(mainPlayer, g_offHolding) == actor;
 }
 
 bool IsSignalPlaying() {
@@ -254,7 +331,7 @@ bool IsSignalPlaying() {
 bool DrawDab(void* window, const Dab& d) {
     if (!window || !R::IsLive(window) || !g_resolved.load(std::memory_order_acquire)) return false;
     if (!DrawSignatureOk() || !EnsureMaterialFns()) return false;
-    void* brush = EnsureBrush(window);
+    void* const brush = d.splotch ? SplotchMaterial() : EnsureBrush(window);
     if (!brush) return false;
 
     ParamFrame open(g_canvasEvent);
@@ -262,15 +339,17 @@ bool DrawDab(void* window, const Dab& d) {
     void* canv = ReadField<void*>(window, g_offCanv);
     if (!canv || !R::IsLive(canv)) return false;
 
-    SetScalar(brush, NameOnce(g_nOpac, L"opac"), d.opac);
-    SetScalar(brush, NameOnce(g_nCol, L"col"), d.col);
+    if (!d.splotch) {
+        SetScalar(brush, NameOnce(g_nOpac, L"opac"), d.opac);
+        SetScalar(brush, NameOnce(g_nCol, L"col"), d.col);
+    }
     ParamFrame f(g_drawFn);
     f.Set<void*>(L"RenderMaterial", brush);
     f.Set<FVector2D>(L"ScreenPosition", FVector2D{d.x, d.y});
-    f.Set<FVector2D>(L"ScreenSize", FVector2D{d.size, d.size});
+    f.Set<FVector2D>(L"ScreenSize", FVector2D{d.w, d.h});
     f.Set<FVector2D>(L"CoordinatePosition", FVector2D{0.f, 0.f});
     f.Set<FVector2D>(L"CoordinateSize", FVector2D{1.f, 1.f});
-    f.Set<float>(L"Rotation", 0.f);
+    f.Set<float>(L"Rotation", d.rot);
     f.Set<FVector2D>(L"PivotPoint", FVector2D{0.5f, 0.5f});
     return Call(canv, f);
 }

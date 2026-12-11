@@ -143,7 +143,8 @@ set(VOTVCOOP_SOURCES
     src/coop/interactables/sat_console_terminals.cpp
     src/coop/interactables/sat_console_sync.cpp
     src/coop/interactables/window_sync.cpp
-    src/coop/interactables/window_stroke_sync.cpp
+    src/coop/interactables/window_draw_hook.cpp
+    src/coop/interactables/window_draw_stream.cpp
     src/coop/interactables/decal_end_tally.cpp
     src/coop/interactables/grime_census.cpp
     src/coop/interactables/grime_decal_client.cpp

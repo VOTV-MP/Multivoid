@@ -1,0 +1,67 @@
+// coop/interactables/window_draw_stream_detail.h -- what window_draw_stream.cpp and window_draw_hook.cpp share. Private to
+// coop/interactables: nothing outside includes it. Game thread throughout, the hook included (it runs inside an engine call on it).
+
+#pragma once
+
+#include <atomic>
+#include <cstdint>
+#include <vector>
+
+namespace coop::net { class Session; }
+
+namespace coop::window_draw_stream::detail {
+
+// One draw of the window as the host's pre hook read it: the draw's own place, size and rotation, and the brush's scalars.
+struct Draw {
+    uint8_t  origin = 0;      // the slot whose dab the host replayed, 0 for a draw of the host's own
+    uint16_t clientSeq = 0;
+    uint8_t  brush = 0;       // 0 the window's constant dirt splotch, 1 a sponge's brush
+    float    x = 0.f, y = 0.f, w = 0.f, h = 0.f, rot = 0.f, opac = 0.f, col = 0.f;
+};
+struct HostDraw {
+    uint32_t seq = 0;
+    Draw     d;
+};
+
+// A dab of a sponge this client owns: drawn at once on the client, sent to the host as the intent.
+struct Intent {
+    uint16_t clientSeq = 0;
+    float    x = 0.f, y = 0.f, size = 0.f, opac = 0.f, col = 0.f;
+};
+
+// A predicted dab still on the client's canvas: its echo from the host is skipped while it is, and a foreign draw applied since
+// it was drawn made the order differ from the host's.
+struct Prediction {
+    uint16_t clientSeq = 0;
+    uint32_t foreignAtDraw = 0;
+};
+
+// The two sides' tables; defined in window_draw_stream.cpp. The hook fills them, Tick empties them.
+extern std::atomic<coop::net::Session*> g_session;
+extern int                  g_applyDepth;          // our own replay's draw is not a stroke of the local player
+extern uint8_t              g_replayOrigin;        // HOST: the slot whose intent the replay in progress draws
+extern uint16_t             g_replayClientSeq;
+extern std::vector<HostDraw>   g_hostOut;          // HOST: numbered draws the Tick sends
+extern std::vector<Intent>     g_intentOut;        // CLIENT: own dabs the Tick sends
+extern std::vector<Prediction> g_predicted;        // CLIENT: dabs drawn locally and not yet echoed
+extern uint32_t             g_hostSeq;             // HOST: the window's draw count
+extern uint16_t             g_nextClientSeq;
+extern uint32_t             g_foreignApplied;      // CLIENT: draws of others applied, a running count
+
+// Counters the 60 s line and the drill read (window_draw_stream.h Stats).
+extern uint64_t g_cancelled, g_dirtifyRefused, g_hostLost, g_unreadOpac;
+
+bool IsHost();
+bool IsClient();
+
+// ---- window_draw_hook.cpp ----
+// Install the K2_DrawMaterial pre hook once (idempotent), armed or not; false until it installs.
+bool EnsureHook(bool armed);
+void ArmHook(bool armed);
+// CLIENT, each tick: the brush materials of the sponges this client's physics owns (held, or thrown and simulated here).
+void RefreshOwned();
+// Register the client-side refusal of the window's own `dirtify` timer, until it is registered.
+void EnsureDirtifyWatch();
+void ClearOwned();
+
+}  // namespace coop::window_draw_stream::detail

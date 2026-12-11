@@ -280,6 +280,12 @@ CFG_FLAG(window_probe, "window_probe", "dev", false, "VOTVCOOP_WINDOW_PROBE",
     "calls dirtify once at 20 s. MEASURE 4 says whether each brush is a sponge's dynmat and what this peer's prop code says "
     "of that sponge. Reads only; nothing on the wire except the host's one dirtify, which splotches its window. Ends "
     "'window_probe: DONE'.")
+CFG_FLAG(window_stream_off, "window_stream_off", "dev", false, "VOTVCOOP_WINDOW_STREAM_OFF",
+    "Developer red arm of the bay window's drill: never set; the host. The host's numbered draws of its window are not sent (a "
+    "window_draw_stream that sends no WindowDraw), so a client's window differs from the host's after the host's next splotch.")
+CFG_FLAG(window_drop_one, "window_drop_one", "dev", false, "VOTVCOOP_WINDOW_DROP_ONE",
+    "Developer knob of the bay window's drill (the gap arm): never set; the host. The first numbered draw sent after a client is "
+    "world-ready is left out of that client's copy alone, so its next draw shows a gap in the seq.")
 CFG_ENUM(bury_drill, "bury_drill", "dev", "off", "off|mound_cross|sweep|join|pulled|dig_reveal|bury|throw_measure|shovel_fill|pile_fill|swing_pile", "VOTVCOOP_BURY_DRILL",
     "Drill, the host's mounds (coop/world/bury), TWO peers (the host and one client, mp.py --clients 1), VOTVCOOP_CAN_DIR on both, "
     "this row on BOTH. mound_cross -- after both peers are world-ready the host takes its next mound birth; the client reports its "

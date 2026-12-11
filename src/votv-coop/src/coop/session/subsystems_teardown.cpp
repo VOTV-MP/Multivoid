@@ -120,7 +120,7 @@
 #include "coop/interactables/keypad_sync.h"
 #include "coop/world/sky_sync.h"
 #include "coop/world/time_sync.h"
-#include "coop/interactables/window_stroke_sync.h"
+#include "coop/interactables/window_draw_stream.h"
 #include "coop/interactables/window_sync.h"
 #include "coop/session/rig_verdict.h"  // Rearm: after DisconnectAll the connection says its own verdicts
 #include "coop/props/pile_look.h"
@@ -318,7 +318,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::comp_sync::OnDisconnect();
     coop::voice_chat::OnDisconnect();
     coop::window_sync::OnDisconnect();
-    coop::window_stroke_sync::OnDisconnect();
+    coop::window_draw_stream::OnDisconnect();
     coop::broom_stroke::OnDisconnect();  // with no session the game's broom sweeps as written
     coop::verb_lanes::OnDisconnect();  // and each verb lane's counters and summary line (a sender's queue goes with its slot)
     coop::kerfus_lanes::OnDisconnect();  // and the Kerfus lanes' records and waiting states

@@ -1,0 +1,169 @@
+// coop/interactables/window_draw_hook.cpp -- the bay window's draw hook (see coop/interactables/window_draw_stream.h): a pre hook on
+// UCanvas::K2_DrawMaterial, gated first by a class-pointer compare of the calling frame against d_window_C, and the client's refusal of
+// the window's own dirt timer.
+//
+// HOST: every draw the window makes -- the splotch `dirty` rolls, a sponge's dab held or thrown, the replay of a client's dab -- is
+// numbered here and appended to the stream; only a pre hook can read the draw's own place, size and rotation, and the brush's scalars
+// are read out of its parameter array with plain loads (a call into the engine from inside a hook is not allowed).
+// CLIENT: a draw of a sponge this client's physics owns stays and goes to the host as an intent; every other draw on the window is
+// cancelled, since the host's stream carries it (the dirt timer's, a sponge another peer owns).
+//
+// The K2_DrawMaterial callers of the game are few (the window, the radar's path wipes), so the forwarder's parameter stepping on
+// every armed call is paid rarely; the hook is armed only while a session runs.
+
+#include "coop/interactables/window_draw_stream.h"
+#include "window_draw_stream_detail.h"
+
+#include "coop/net/session.h"
+#include "coop/player/players_registry.h"
+#include "coop/props/prop_syncer.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/script_gate.h"
+#include "ue_wrap/core/ufunction_hook.h"
+#include "ue_wrap/devices/window_canvas.h"
+#include "ue_wrap/engine/engine_mainplayer.h"
+#include "ue_wrap/facts/function_row.h"
+#include "ue_wrap/world/world_instances.h"
+
+#include <cstring>
+
+namespace coop::window_draw_stream::detail {
+namespace {
+
+namespace R  = ue_wrap::reflection;
+namespace WC = ue_wrap::window_canvas;
+namespace UH = ue_wrap::ufunction_hook;
+namespace sg = ue_wrap::script_gate;
+
+UE_FACT_FN(kRowDrawMaterial, "window_draw_stream", L"Canvas", L"K2_DrawMaterial", Declared);
+UE_FACT_FN(kRowDirtify, "window_draw_stream", L"d_window_C", L"dirtify", Declared);
+constexpr int kTagDirtify = 0x57444901;   // 'WDI'
+
+// The most draws the host holds between two ticks; past it a draw is still numbered (the clients see the gap) and counted lost.
+constexpr size_t kMaxHostOut = 1024;
+constexpr size_t kMaxIntentOut = 256;
+constexpr size_t kMaxPredicted = 256;
+constexpr int32_t kMaxOwned = 16;
+
+bool g_installed = false;
+bool g_hookArmed = false;
+ue_wrap::facts::Resolved g_drawHook;
+bool g_dirtifyWatched = false;
+std::vector<void*> g_owned;   // the brush materials of the sponges this client's physics owns, refreshed each tick
+
+bool Owned(void* material) {
+    for (void* m : g_owned)
+        if (m == material) return true;
+    return false;
+}
+
+// HOST: the draw is the window's, numbered and kept for the Tick.
+void RecordHost(const WC::DrawCall& c) {
+    const uint32_t seq = ++g_hostSeq;
+    if (g_hostOut.size() >= kMaxHostOut) {
+        ++g_hostLost;
+        return;
+    }
+    HostDraw h;
+    h.seq = seq;
+    h.d.origin = g_applyDepth > 0 ? g_replayOrigin : 0;
+    h.d.clientSeq = g_applyDepth > 0 ? g_replayClientSeq : 0;
+    h.d.brush = WC::IsDynamicBrush(c.material) ? 1 : 0;
+    if (!WC::ReadBrushScalars(c.material, h.d.opac, h.d.col)) ++g_unreadOpac;
+    h.d.x = c.x;
+    h.d.y = c.y;
+    h.d.w = c.w;
+    h.d.h = c.h;
+    h.d.rot = c.rot;
+    g_hostOut.push_back(h);
+}
+
+// CLIENT: a dab of this client's own sponge stays on its canvas and goes to the host.
+void PredictOwn(const WC::DrawCall& c) {
+    if (g_intentOut.size() >= kMaxIntentOut || g_predicted.size() >= kMaxPredicted) return;
+    Intent in;
+    in.clientSeq = g_nextClientSeq++;
+    if (g_nextClientSeq == 0) g_nextClientSeq = 1;   // 0 names no dab
+    in.x = c.x;
+    in.y = c.y;
+    in.size = c.w;
+    WC::ReadBrushScalars(c.material, in.opac, in.col);
+    g_intentOut.push_back(in);
+    g_predicted.push_back(Prediction{in.clientSeq, g_foreignApplied});
+}
+
+sg::Verdict OnDrawPre(void* /*canvas*/, void* sourceObject, const uint8_t* parms) {
+    if (!WC::IsWindowFrame(sourceObject)) return sg::Verdict::Run;   // the game's other callers: untouched
+    WC::DrawCall c;
+    if (!WC::ReadDrawCall(parms, c)) return sg::Verdict::Run;
+    if (IsHost()) {
+        RecordHost(c);
+        return sg::Verdict::Run;
+    }
+    if (g_applyDepth > 0) return sg::Verdict::Run;   // this client's own replay of the host's draw
+    if (WC::IsDynamicBrush(c.material) && Owned(c.material)) {
+        PredictOwn(c);
+        return sg::Verdict::Run;
+    }
+    ++g_cancelled;
+    return sg::Verdict::Cancel;
+}
+
+// CLIENT: the timer's splotch is the host's to draw, and the host's stream brings it.
+sg::Verdict OnDirtifyPre(const sg::Call&) {
+    if (!IsClient()) return sg::Verdict::Run;
+    ++g_dirtifyRefused;
+    return sg::Verdict::Cancel;
+}
+
+}  // namespace
+
+bool EnsureHook(bool armed) {
+    if (g_installed) return true;
+    if (!WC::EnsureDrawRead()) return false;
+    g_drawHook = ue_wrap::facts::Resolve(kRowDrawMaterial);
+    if (!UH::InstallPreHook(g_drawHook, &OnDrawPre, armed)) return false;
+    g_installed = true;
+    g_hookArmed = armed;
+    g_hostOut.reserve(kMaxHostOut);
+    g_intentOut.reserve(kMaxIntentOut);
+    g_predicted.reserve(kMaxPredicted);
+    g_owned.reserve(kMaxOwned);
+    UE_LOGI("window_draw_stream: K2_DrawMaterial pre-hook installed");
+    return true;
+}
+
+void ArmHook(bool armed) {
+    if (!g_installed || g_hookArmed == armed) return;
+    UH::SetArmed(g_drawHook.Fn(), &OnDrawPre, armed);
+    g_hookArmed = armed;
+}
+
+void RefreshOwned() {
+    g_owned.clear();
+    void* const me = coop::players::Registry::Get().Local();
+    if (!me) return;
+    void* found[kMaxOwned];
+    for (const wchar_t* cls : {L"prop_sponge_C", L"prop_mop_C"}) {
+        const int32_t n = ue_wrap::world_instances::Find(cls, found, kMaxOwned);
+        for (int32_t i = 0; i < n; ++i) {
+            void* const sponge = found[i];
+            // Held in the hand or by the physics grab, or thrown and simulated here (the syncer's table holds it): this client's
+            // physics is the sponge's, so its dab is this client's to draw.
+            if (!WC::HoldsActor(me, sponge) && !ue_wrap::engine::IsMainPlayerGrabbing(me, sponge) &&
+                !coop::prop_syncer::AuthorsActorHere(sponge))
+                continue;
+            if (void* const mat = WC::SpongeBrush(sponge)) g_owned.push_back(mat);
+        }
+    }
+}
+
+void ClearOwned() { g_owned.clear(); }
+
+void EnsureDirtifyWatch() {
+    if (g_dirtifyWatched) return;
+    g_dirtifyWatched = sg::WatchName(kRowDirtify, kTagDirtify, &OnDirtifyPre, nullptr);
+}
+
+}  // namespace coop::window_draw_stream::detail

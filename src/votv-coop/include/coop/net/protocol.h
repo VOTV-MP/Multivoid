@@ -885,14 +885,11 @@ enum class ReliableKind : uint16_t {
     // UpgradeIntentPayload.
     UpgradeIntent = 147,
 
-    // One sponge dab on the base's bay window (Ad_window_C), whose dirt is a render target wiped
-    // one dab at a time rather than a scalar like the small windows. Presser-authored and
-    // symmetric: the stroke runs only on the peer whose camera launched it, so that peer sends the
-    // dab's pixel, its edge and the brush's opacity and colour, every other peer draws the same dab
-    // through the window's own canvas session, and the host relays a client's dab so its world --
-    // and its save -- carries every peer's wipes. Trust: each field is range-checked at the
-    // receiver, since they land in a canvas draw. Late join: the window rides the host's
-    // transferred save, which stores the render target as an image.
+    // CLIENT to HOST: one sponge dab of a sponge this client owns, on the base's bay window (Ad_window_C), whose dirt is a render
+    // target wiped one dab at a time rather than a scalar like the small windows. The client has already drawn it (a prediction); the
+    // host draws it on its own window, numbers it, and sends every client the draw as a WindowDraw, so the host's world -- and its
+    // save -- carries every peer's wipes. The dab's pixel, its edge and the brush's opacity and colour travel with a client sequence
+    // the echo is matched by. Trust: each field is range-checked at the receiver, since they land in a canvas draw. Never relayed.
     // WindowStrokePayload.
     WindowStroke = 148,
 
@@ -1807,6 +1804,12 @@ enum class ReliableKind : uint16_t {
     // (inetchannel.h:48), delivered as FileDenied (inetmsghandler.h:41) beside FileReceived. Host authored: a client's copy is refused
     // at the host's receive edge; never relayed; not pre-world. PictureDenyPayload.
     PictureDeny = 444,
+    // HOST->CLIENTS: one draw on the bay window's dirt render target, numbered in the host's order (WindowDrawPayload): the dirt
+    // splotch the host's timer rolls, a dab of any sponge the host's window took (held, thrown or a client's, replayed there), each
+    // carrying the draw's own place, size, rotation and brush scalars. A client draws it in seq order inside the window's canvas
+    // session, skipping its own predicted dab by {origin slot, client seq}; a gap in the seq asks for the window's picture.
+    // Host authored: a client's copy is refused at the host's receive edge; never relayed; not pre-world. WindowDrawPayload.
+    WindowDraw = 445,
 };
 
 #pragma pack(push, 1)
@@ -4319,21 +4322,42 @@ struct BroomStrokePayload {
     float fwdX, fwdY, fwdZ;         // 12 -- the holder's actor forward, a unit vector
     float velX, velY, velZ;         // 12 -- the holder's velocity, cm/s
 };
-// One sponge dab on the bay window's 1645x512 dirt render target (WindowStroke). The window is a
+// One sponge dab on the bay window's 1645x512 dirt render target (WindowStroke), a client's intent. The window is a
 // singleton, so no identity travels. x/y is the dab's top-left pixel as the stroke computed it from
 // its own hit, size the dab's edge, and opac/col the brush material scalars the sponge set for that
-// dab (col 0 paints clean). A receiver draws the same dab through the window's canvas session.
+// dab (col 0 paints clean). clientSeq numbers the client's dabs: the host's WindowDraw echo carries it back.
 struct WindowStrokePayload {
     float    x;          // 4 -- dab top-left, render-target pixels
     float    y;          // 4
     float    size;       // 4 -- dab edge, pixels
     float    opac;       // 4 -- brush "opac"
     float    col;        // 4 -- brush "col"
-    uint8_t  _pad[4];    // 4 -- alignment / reserved
+    uint16_t clientSeq;  // 2 -- the sender's own count of its dabs, wrapping
+    uint8_t  _pad[2];    // 2 -- reserved, zero
 };
 static_assert(sizeof(WindowStrokePayload) == 24, "WindowStrokePayload must be 24 bytes");
 static_assert(sizeof(WindowStrokePayload) <= 256 - 20 - 8,
               "WindowStrokePayload must fit in one reliable datagram");
+
+// One draw on the bay window's dirt render target, in the host's order (WindowDraw). `key` is the window's portable identity hash
+// (the key of the picture kind), `seq` the host's count of the window's draws. originSlot and clientSeq name the client dab the
+// draw replays (0 and 0 for a draw of the host's own), so that client skips its echo. brush 0 is the window's constant dirt
+// splotch (x, y, w, h and rot place it; opac is informational), brush 1 a sponge's: opac and col are the scalars the brush
+// carried for that draw. A receiver draws the same draw through the window's canvas session.
+struct WindowDrawPayload {
+    uint32_t seq;         //  4
+    uint64_t key;         //  8
+    uint8_t  originSlot;  //  1
+    uint16_t clientSeq;   //  2
+    uint8_t  brush;       //  1 -- 0 splotch, 1 sponge
+    float    x, y;        //  8 -- the draw's top-left, render-target pixels
+    float    w, h;        //  8 -- its size
+    float    rot;         //  4 -- degrees
+    float    opac;        //  4
+    float    col;         //  4
+};
+static_assert(sizeof(WindowDrawPayload) == 44, "WindowDrawPayload must be 44 bytes");
+static_assert(sizeof(WindowDrawPayload) <= 256 - 20 - 8, "WindowDrawPayload must fit in one reliable datagram");
 
 static_assert(sizeof(BroomStrokePayload) == 48, "BroomStrokePayload must be 48 bytes");
 static_assert(sizeof(BroomStrokePayload) <= 256 - 20 - 8,

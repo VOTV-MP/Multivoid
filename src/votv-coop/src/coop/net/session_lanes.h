@@ -162,7 +162,7 @@ constexpr bool IsClientRelayableReliableKind(ReliableKind k) {
     // host as KeypadIntent. Nor are DrivePayload (the host authors a drive's row; a client's own rows go
     // to it alone) and DriveSlotState (the host relays only the slot lines it accepted).
     case ReliableKind::WindowCleanState:  // symmetric
-    case ReliableKind::WindowStroke:      // presser-authored
+    // WindowStroke is not relayable: a client's dab is an intent the host draws, numbers and sends on itself as a WindowDraw.
     // GrimeState is not relayable: a client's fall is an ask the host judges (grime_judge), and the host sends it on itself.
     // BuryState is not relayable: the host holds the mounds and the holes and sends every row itself; a client authors none.
     // BuryAsk is not relayable either: a dig, a use or a throw is an ask the host judges and runs itself; BuryAnswer is the host's, and
@@ -196,7 +196,8 @@ constexpr bool IsClientRelayableReliableKind(ReliableKind k) {
     // PictureId is not relayable: the host's picture table is the host's alone, and a client's copy is refused at the host's
     // receive edge. PictureWant likewise: it is addressed to the host, which answers the sender's slot alone.
     // PictureDeny likewise: the host's answer to one slot's Want, refused at a client's receive edge as an authored kind.
-    case ReliableKind::DeskLogLine:      // producer-symmetric
+    // WindowDraw likewise: the host's numbered draw of its window, refused at a client's receive edge as an authored kind.
+    case ReliableKind::DeskLogLine:     // producer-symmetric
     case ReliableKind::ReelSlot:          // presser-authored
     case ReliableKind::MeadowAppend:      // presser-symmetric
     case ReliableKind::MeadowDelete:      // player-symmetric
@@ -258,6 +259,8 @@ inline bool IsPreWorldSendableKind(ReliableKind k) {
     // its world-ready edge.
     // PictureId stays gated: a joiner is sent the host's rows at its world-ready, never while it loads (a row names pieces
     // of a world that is not there yet). PictureWant needs the rows, so it is gated the same way, and PictureDeny answers it.
+    // WindowDraw stays gated: a draw lands on a window the joiner has only once its world is up, and the window's picture, which
+    // carries the stream position the draws are held against, is sent to the slot at its world-ready edge.
         return true;
     default:
         return false;
