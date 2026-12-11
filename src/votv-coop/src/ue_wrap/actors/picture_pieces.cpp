@@ -165,14 +165,11 @@ void* DynMatOf(void* obj) {
     return mat && R::IsLive(mat) ? mat : nullptr;
 }
 
-// The material's texture parameter's name: an FName is process-stable, so it is made once, when the name table resolves.
+// The material's texture parameter's name: an FName is process-stable, so it is kept once a conversion has made one. A zero
+// result (the conversion failed) is not kept and is asked again on the next call; the callers refuse a zero name.
 R::FName TexName() {
     static R::FName s_tex{};
-    static bool s_made = false;
-    if (!s_made && fname_utils::Resolved()) {
-        s_tex = fname_utils::StringToFName(L"tex");
-        s_made = true;
-    }
+    if (s_tex.ComparisonIndex == 0 && fname_utils::Resolved()) s_tex = fname_utils::StringToFName(L"tex");
     return s_tex;
 }
 
@@ -186,7 +183,9 @@ bool WriteTexture(void* obj, void* texture) {
     if (!fn || !fname_utils::Resolved()) return false;
     ParamFrame f(fn);
     if (!f.valid() || f.ParamOffset(L"ParameterName") < 0 || f.ParamOffset(L"Value") < 0) return false;
-    f.Set<R::FName>(L"ParameterName", TexName());
+    const R::FName name = TexName();
+    if (name.ComparisonIndex == 0) return false;
+    f.Set<R::FName>(L"ParameterName", name);
     f.Set<void*>(L"Value", texture);
     return Call(mat, f);
 }
@@ -202,7 +201,9 @@ bool ReadTexture(void* obj, void*& texture) {
     if (!fn || !fname_utils::Resolved()) return false;
     ParamFrame f(fn);
     if (!f.valid() || f.ParamOffset(L"ParameterName") < 0 || f.ParamOffset(L"ReturnValue") < 0) return false;
-    f.Set<R::FName>(L"ParameterName", TexName());
+    const R::FName name = TexName();
+    if (name.ComparisonIndex == 0) return false;
+    f.Set<R::FName>(L"ParameterName", name);
     if (!Call(mat, f)) return false;
     texture = f.Get<void*>(L"ReturnValue");
     return true;
