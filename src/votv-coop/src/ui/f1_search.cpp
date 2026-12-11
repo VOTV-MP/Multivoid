@@ -123,6 +123,8 @@ bool HasText(const char* s) {
 struct Hit {
     size_t entry;     // into g_all
     char   text[192]; // the row as drawn, built when the filter ran
+    float  top = 0.0f;     // where the row starts below the first one, in the layout last measured
+    float  height = 0.0f;  // the wrapped text's height in that layout
 };
 
 char             g_buf[kQueryMax] = {};     // the box's own buffer
@@ -130,6 +132,13 @@ char             g_query[kQueryMax] = {};   // the text the hits were built for
 bool             g_valid = false;           // the hits are a pure function of the query, the entries and the offered set
 unsigned         g_gen = 0;
 std::vector<Hit> g_hits;
+
+// The layout the rows' top and height were measured for: the wrap width, the row gap and the font. A row's height
+// is its text wrapped, so it moves only when one of these does, and the rows are measured then, once, not per frame.
+float g_measuredWrap = -1.0f;
+float g_measuredGap = -1.0f;
+float g_measuredFont = -1.0f;
+float g_measuredTotal = 0.0f;   // the whole list's height in that layout
 
 bool Offered(const std::vector<ui::dev_menu::PaneRef>& offered, const Entry& e) {
     for (const auto& p : offered)
@@ -143,6 +152,7 @@ void Rebuild(const std::vector<ui::dev_menu::PaneRef>& offered, unsigned generat
     g_gen = generation;
     g_valid = true;
     g_hits.clear();
+    g_measuredWrap = -1.0f;   // the rows below are new: measure them on the next draw
     const Words words = Split(g_query);
     for (size_t i = 0; i < g_all.size(); ++i) {
         const Entry& e = g_all[i];
@@ -152,6 +162,21 @@ void Rebuild(const std::vector<ui::dev_menu::PaneRef>& offered, unsigned generat
         l10n::Fmt(h.text, sizeof(h.text), l10n::T("%1$s > %2$s: %3$s"), l10n::T(e.cat), l10n::T(e.sub), LabelOf(e));
         g_hits.push_back(h);
     }
+}
+
+// Measures every row for a wrap width: its wrapped height, and where it starts (the rows are as tall as their text, with
+// the style's gap between). The draw then reads these and touches only the rows in view.
+void Measure(float wrap, float gap, float font) {
+    float y = 0.0f;
+    for (Hit& h : g_hits) {
+        h.top = y;
+        h.height = ImGui::CalcTextSize(h.text, nullptr, false, wrap).y;
+        y += h.height + gap;
+    }
+    g_measuredTotal = y > gap ? y - gap : 0.0f;
+    g_measuredWrap = wrap;
+    g_measuredGap = gap;
+    g_measuredFont = font;
 }
 
 // ---- the landing ------------------------------------------------------------------------------------------------
@@ -245,14 +270,27 @@ void DrawResults(const std::vector<ui::dev_menu::PaneRef>& offered, unsigned gen
                                   l10n::T("Try fewer or shorter words."));
         return;
     }
-    // A row wraps to the column: the selectable is as tall as the wrapped text, and the text is drawn over it.
+    // A row wraps to the column: the selectable is as tall as the wrapped text, and the text is drawn over it. The
+    // heights are measured when the layout changes, and only the rows in the child's view are drawn: a broad query
+    // matches most of the index, and the rest of the rows are skipped by moving the cursor, as a clipper does.
     const float wrap = ImGui::GetContentRegionAvail().x;
-    for (size_t i = 0; i < g_hits.size(); ++i) {
+    const float gap = ImGui::GetStyle().ItemSpacing.y;
+    const float font = ImGui::GetFontSize();
+    if (wrap != g_measuredWrap || gap != g_measuredGap || font != g_measuredFont) Measure(wrap, gap, font);
+    const float listTop = ImGui::GetCursorPos().y;
+    const float viewTop = ImGui::GetScrollY() - listTop;
+    const float viewBottom = viewTop + ImGui::GetWindowHeight();
+    size_t first = 0;   // the first row that ends at or below the view's top
+    for (size_t hi = g_hits.size(); first < hi;) {
+        const size_t mid = first + (hi - first) / 2;
+        if (g_hits[mid].top + g_hits[mid].height < viewTop) first = mid + 1; else hi = mid;
+    }
+    for (size_t i = first; i < g_hits.size() && g_hits[i].top <= viewBottom; ++i) {
         const Hit& h = g_hits[i];
-        const ImVec2 size = ImGui::CalcTextSize(h.text, nullptr, false, wrap);
+        ImGui::SetCursorPosY(listTop + h.top);
         const ImVec2 start = ImGui::GetCursorScreenPos();
         ImGui::PushID(static_cast<int>(i));
-        const bool clicked = ImGui::Selectable("##result", false, 0, ImVec2(0.0f, size.y));
+        const bool clicked = ImGui::Selectable("##result", false, 0, ImVec2(0.0f, h.height));
         ImGui::PopID();
         const ImVec2 after = ImGui::GetCursorScreenPos();
         ImGui::SetCursorScreenPos(start);
@@ -265,6 +303,9 @@ void DrawResults(const std::vector<ui::dev_menu::PaneRef>& offered, unsigned gen
             return;   // the box is empty: the rows after this one belong to a query that is gone
         }
     }
+    // The list's full height, so the child's scrollbar spans every row and not just the ones drawn.
+    ImGui::SetCursorPosY(listTop + g_measuredTotal);
+    ImGui::Dummy(ImVec2(0.0f, 0.0f));
 }
 
 void Anchor(const char* id) {

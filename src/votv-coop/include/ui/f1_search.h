@@ -57,7 +57,8 @@ public:
 bool DrawBox();
 
 // The result rows, one per entry: `Category > Sub: Label`. Only the panes in `offered` are listed. A click selects the
-// pane and arms the anchor. `generation` changes whenever `offered` does.
+// pane and arms the anchor. `generation` changes whenever `offered` does. A row is measured when its wrap width changes
+// and drawn only while it is in the column's view.
 void DrawResults(const std::vector<ui::dev_menu::PaneRef>& offered, unsigned generation);
 
 // What a pane calls right after the control it declared as `id`. Cheap when nothing is armed.
