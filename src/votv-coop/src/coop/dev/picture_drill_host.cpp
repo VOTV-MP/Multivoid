@@ -54,6 +54,8 @@ uint64_t g_stepAt = 0;
 CP::Counts g_base;
 uint32_t g_refusedBase = 0;    // the engine's refusal replies to the drill's client before the arm's ask
 uint32_t g_reachBase = 0;      // and the ones among them for reach
+void* g_birthOld = nullptr;    // the birth arm: the flag Hold Object took, which the new flag's search skips
+uint32_t g_birthOldEid = 0;    // and its element id
 uint32_t g_republishBase = 0; // the record arm: the host's re-publishes of a kept record before the forged one
 uint32_t g_importBase = 0;     // an import: the POSTs before the call
 uint32_t g_owedBase = 0;       // the deny arm: the denials the host owed before the client's answer
@@ -541,6 +543,9 @@ void HostTick(coop::net::Session& s) {
         bool collected = false;
         if (!me || !flag || !E::CallMainPlayerHoldObject(me, flag, collected)) return Invalid("the game's Hold Object did not run on the flag");
         Fact("the host's player holds the named flag (Hold Object, collected=%d)", collected ? 1 : 0);
+        if (!collected) return Invalid("the game's Hold Object did not take the flag into the hand (collected=0)");
+        g_birthOld = flag;   // the new flag is any other: the pre-hold one is never the piece this arm judges
+        g_birthOldEid = g_pieces[0].eid;
         return Go(HSt::BirthDrop);
     }
     case HSt::BirthDrop: {
@@ -560,7 +565,9 @@ void HostTick(coop::net::Session& s) {
         ue_wrap::object_index::ForEachInstanceOfKind(base, [](void* ctx, void* obj, int32_t) {
             Find& f = *static_cast<Find*>(ctx);
             std::wstring name;
-            if (!f.found && ReadName(obj, name) && name == f.name && EidOf(obj) != 0) f.found = obj;
+            if (f.found || obj == g_birthOld) return;
+            const uint32_t eid = EidOf(obj);
+            if (ReadName(obj, name) && name == f.name && eid != 0 && eid != g_birthOldEid) f.found = obj;
         }, &find);
         if (!find.found) {
             Late("the drop never gave a named flag with an element id", kBoundMs);
