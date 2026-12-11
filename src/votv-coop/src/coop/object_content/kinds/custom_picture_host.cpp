@@ -25,6 +25,7 @@
 #include "ue_wrap/actors/picture_pieces.h"
 #include "ue_wrap/actors/whiteboard.h"
 #include "ue_wrap/core/fname_utils.h"
+#include "ue_wrap/core/gc_pin.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/script_gate.h"
@@ -338,6 +339,23 @@ void TargetSize(int32_t w, int32_t h, int32_t& tw, int32_t& th) {
 }
 
 // The next queued picture: its list texture drawn over a render target and read back, in this frame, and handed to the worker.
+// The one render target the readbacks share: made again only when the size changes or the held one is dead. DrawTexture's opaque
+// draw clears the whole target, so a reused one carries nothing of the last picture. Its pin is released when the world changes
+// (Clear): a target's outer is the world it was made in.
+ue_wrap::GcPin g_target;
+int32_t        g_targetW = 0;
+int32_t        g_targetH = 0;
+
+void* TargetFor(void* world, int32_t w, int32_t h) {
+    if (g_target.Held() && g_targetW == w && g_targetH == h && R::IsLive(g_target.Raw())) return g_target.Raw();
+    g_target.Release();
+    void* const rt = WB::CreateTarget(world, w, h);
+    if (!rt || !g_target.Pin(rt)) return nullptr;
+    g_targetW = w;
+    g_targetH = h;
+    return rt;
+}
+
 // With nobody connected or arriving the queue waits as it is (Tick calls this every tick, so it resumes by itself when a peer
 // comes); a pending peer counts, so a joiner's pictures warm while it downloads the save. A floor of kReadGapMs between two
 // readbacks bounds the hitch density whatever the encode takes.
@@ -360,7 +378,7 @@ void StartNext() {
     if (!WB::TextureSize(texture, sw, sh)) return Drop(job, "its texture's size did not read");
     TargetSize(sw, sh, w, h);
     g_lastReadMs = nowMs;
-    void* const rt = WB::CreateTarget(world, w, h);
+    void* const rt = TargetFor(world, w, h);
     if (!rt) return Drop(job, "its render target was not made");
     if (WB::DrawTexture(world, rt, texture, w, h) != WB::DrawResult::Drawn) return Drop(job, "the texture did not draw");
     WB::FlushRenderThread();
@@ -473,6 +491,7 @@ void Clear() {
     uses::Clear();
     g_flight = Flight{};
     g_swept = false;
+    g_target.Release();
     g_lastReadMs = 0;
     g_dropped = 0;
     g_droppedGone = 0;
