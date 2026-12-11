@@ -203,6 +203,7 @@
 #include "coop/dev/rollover_watch.h"  // [dev] the day rollover: its verbs, the pulses' consumers, the day numbers and the hash digest
 #include "coop/dev/roster_token_selftest.h"  // [dev] successor-ban drill (moderation token vs a recycled slot)
 #include "coop/dev/run_and_wait_selftest.h"  // [dev] the one game-thread wait's five endings, provoked
+#include "coop/dev/save_backups_selftest.h"  // [dev] the game's own backups listed under their main save, and an orphan on its own
 #include "coop/dev/save_kit_selftest.h"  // [dev] a real save's preview read, imported as a texture, and a cut copy refused
 #include "coop/dev/spawn_match_probe.h"  // the fuzzy-match candidate set and adoption watch
 #include "coop/dev/store_table_probe.h"  // which mechanism can read a list_store row
@@ -580,6 +581,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::pi1_selftest::Tick(&session);  // [dev] the substrate primitives' selftest, once (latched read when off)
     coop::dev::pi2_selftest::Tick(&session);  // [dev] the puppet-identity substrate's selftest, once (latched read when off)
     coop::dev::save_kit_selftest::Tick(&session);  // [dev] the save kit's preview read and texture import, once (latched read when off)
+    coop::dev::save_backups_selftest::Tick(&session);  // [dev] the save browser's backups grouping, once (latched read when off)
     coop::dev::pi3_drill::Tick(&session);  // [dev] the puppet-identity verb drill (a latched read when off)
     coop::dev::deskaudio_probe::Tick(&session);  // [dev] the desk's sound components (a latched read when off)
     coop::dev::dingus_drill::Tick(&session);  // [dev] the dingus drill (a latched enum read when off)

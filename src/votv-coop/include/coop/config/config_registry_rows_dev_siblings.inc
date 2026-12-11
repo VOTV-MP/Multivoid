@@ -129,3 +129,5 @@
 #include "coop/config/config_registry_rows_dev_overlay_texture.inc"
 // The save kit selftest and its red arm: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_save_kit.inc"
+// The save backups selftest and its red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_save_backups.inc"

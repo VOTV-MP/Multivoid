@@ -109,6 +109,14 @@ void OnWritten(void* saveObject, const wchar_t* slotName) {
     RestoreShot();
 }
 
+// The written-seam table has four places; this run's is given back the moment it is done with, whatever its ending.
+bool g_subscribed = false;
+void Release() {
+    if (!g_subscribed) return;
+    g_subscribed = false;
+    ue_wrap::save_to_slot_hook::RemoveWritten(&OnWritten);
+}
+
 bool ReadWhole(const std::wstring& path, std::vector<uint8_t>& out) {
     std::ifstream f(std::filesystem::path(path), std::ios::binary | std::ios::ate);
     if (!f.is_open()) return false;
@@ -424,6 +432,7 @@ void Arm() {
         RV::Say(kTag, RV::Outcome::Invalid, "the world-save written seam's table is full");
         return;
     }
+    g_subscribed = true;
     g_phase = Phase::Waiting;
     ue_wrap::ParamFrame f(fn);
     f.Set<bool>(L"quicksave", false);
@@ -431,6 +440,7 @@ void Arm() {
     f.Set<bool>(L"overwriteSubsave", false);
     if (!f.valid() || !ue_wrap::Call(gm, f)) {
         g_phase = Phase::Done;
+        Release();
         RestoreShot();
         RV::Say(kTag, RV::Outcome::Invalid, "mainGamemode_C::save did not run");
         return;
@@ -463,6 +473,7 @@ void Tick(coop::net::Session* session) {
         // A session that ends while the save is armed gives the setting back first; one that never runs is a bound.
         if (g_phase == Phase::Waiting) {
             g_phase = Phase::Done;
+            Release();
             RestoreShot();
             RV::Say(kTag, RV::Outcome::Invalid, "the session ended while the game's own save of '%ls' was awaited", g_ownSlot.c_str());
         } else if (now - g_startedAt > kReadyBoundMs) {
@@ -506,6 +517,7 @@ void Tick(coop::net::Session* session) {
     if (g_writes == 0) {
         if (::GetTickCount64() - g_since <= kBoundMs) return;
         g_phase = Phase::Done;
+        Release();
         RestoreShot();
         const char* why = coop::save_notice::RefusalNow();
         RV::Say(kTag, RV::Outcome::Invalid, "the game's own save of '%ls' wrote no world save in %llu ms (its readable tests now: %s); "
@@ -514,6 +526,7 @@ void Tick(coop::net::Session* session) {
         return;
     }
     g_phase = Phase::Done;
+    Release();
     Run(g_lastSlot);
 }
 
