@@ -22,7 +22,4 @@ bool NickOf(int slot, char* out, size_t outLen);
 // How many players are connected, this one included (1 in a solo game).
 int Count();
 
-// The proved player id of the player in `slot` (the name `/tphere <id>` takes), empty when not known. Host only.
-const char* PlayerIdOf(int slot);
-
 }  // namespace ui::cheat_picker

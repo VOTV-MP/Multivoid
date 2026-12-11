@@ -89,10 +89,4 @@ int Count() {
     return n > 0 ? n : 1;
 }
 
-const char* PlayerIdOf(int slot) {
-    Refresh();
-    const coop::roster::Row* r = Find(slot);
-    return r ? r->playerId : "";
-}
-
 }  // namespace ui::cheat_picker
