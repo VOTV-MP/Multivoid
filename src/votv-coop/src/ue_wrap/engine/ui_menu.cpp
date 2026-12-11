@@ -86,7 +86,7 @@ bool IsPauseInstance(void* menu) {
 
 void* PauseMenu() {
     // The gamemode's menu is the pause menu only in a game level, where the menu widget sets
-    // isPause at construction (ui_menu.cpp:301); in the "menu" level it is the main menu (:326).
+    // isPause at construction; in the "menu" level it is the main menu.
     void* menu = GamemodeMenu();
     return IsPauseInstance(menu) ? menu : nullptr;
 }

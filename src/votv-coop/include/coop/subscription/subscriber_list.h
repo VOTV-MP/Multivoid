@@ -3,7 +3,15 @@
 // function at install, and the owner calls the list where the event happens, so the lower layer
 // never names the higher one. Each list's own comment names its thread, its order and its Add
 // sites; this header owns only the mechanism.
-//
+
+#pragma once
+
+#include <atomic>
+
+#include "ue_wrap/core/log.h"
+
+namespace coop::subscription {
+
 // The contract:
 //   - constant-initialized and trivially destructible: a list is a namespace-scope or `inline`
 //     object with a constexpr constructor, so no static-init order exists and a call at process
@@ -18,15 +26,6 @@
 //
 // A subscriber returns nothing. A listener that must answer the owner (a consumed flag, a value)
 // is a single slot with its own comment, not a list.
-
-#pragma once
-
-#include <atomic>
-
-#include "ue_wrap/core/log.h"
-
-namespace coop::subscription {
-
 template <class... A>
 class SubscriberList {
 public:
