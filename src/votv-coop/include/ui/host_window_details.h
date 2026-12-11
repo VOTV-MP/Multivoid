@@ -27,6 +27,11 @@ bool Sync(const ue_wrap::save_browser::SaveInfo* parent);
 // What Next hosts: the chosen backup when one is chosen, else `parent` itself.
 const ue_wrap::save_browser::SaveInfo* Target(const ue_wrap::save_browser::SaveInfo& parent);
 
+// The chosen save's screenshot is read from its file on a reader thread (the read parses the whole
+// save), and the bytes are imported here: call this once per menu tick, game thread. A tick with
+// nothing owed costs two atomic loads; a result for a save no longer chosen is dropped.
+void Pump();
+
 // A different save was chosen: its backups start unchosen. Call before Sync.
 void SelectionChanged();
 

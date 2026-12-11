@@ -2,6 +2,8 @@
 
 #include "ui/host_window_details.h"
 
+#include "coop/text/utf8_codec.h"
+#include "l10n/l10n.h"
 #include "ui/host_window_rows.h"
 #include "ui/native_screen.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -9,9 +11,11 @@
 #include "ue_wrap/engine/gvas_meta.h"
 #include "ue_wrap/engine/umg_build.h"
 
+#include <atomic>
 #include <cstdint>
-#include <cstdio>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -69,10 +73,36 @@ std::wstring g_selectedBackupSlot;
 // panel from dispatching its visibility again.
 int g_panel = -1;
 
-// The slot whose screenshot the image shows now; empty is none. `g_previewKnown` separates "nothing
-// shown yet" from "no save chosen".
+// The slot whose screenshot the image shows now, or is being read for; empty is none.
+// `g_previewKnown` separates "nothing asked yet" from "no save chosen".
 std::wstring g_previewLoadedSlot;
 bool         g_previewKnown = false;
+
+// The screenshot's bytes travel from a reader thread to the game thread through one mailbox. Reading
+// a save for its screenshot parses the whole file (15 MB and more), which is no work for the menu
+// tick; the image import is an engine call and stays on the game thread. `seq` numbers the requests:
+// a reader that finds a newer one when it finishes drops its bytes, so a slot no longer chosen never
+// lands. Never destroyed: a reader may still be running when the module's statics are.
+struct PreviewMail {
+    std::mutex           mu;
+    uint64_t             seq      = 0;   // the newest request
+    uint64_t             readySeq = 0;   // the request whose bytes sit in `bytes` (empty: no screenshot)
+    std::vector<uint8_t> bytes;
+};
+PreviewMail& Mail() {
+    static PreviewMail* m = new PreviewMail;
+    return *m;
+}
+std::atomic<uint64_t> g_previewReady{0};   // readySeq, read without the lock on every tick
+uint64_t g_previewWanted = 0;              // the request this panel is waiting on (game thread)
+uint64_t g_previewShown  = 0;              // the request whose result is on screen (game thread)
+
+uint64_t NewPreviewRequest() {
+    PreviewMail& m = Mail();
+    std::lock_guard<std::mutex> lk(m.mu);
+    m.bytes.clear();
+    return ++m.seq;
+}
 
 void ShowPreview(void* tex) {
     if (g_previewImg) {
@@ -82,21 +112,31 @@ void ShowPreview(void* tex) {
     if (g_previewEmpty) E::SetWidgetVisibility(g_previewEmpty, tex ? 1 : 0);
 }
 
-// The screenshot the game stored in the save, if it stored one; latched on the slot, so a sync that
-// changes nothing reads no file.
+// The screenshot the game stored in the save, if it stored one. Latched on the slot, so a sync that
+// changes nothing asks for nothing; the placeholder shows until the reader's bytes land (Pump).
 void SyncPreviewImage(const sb::SaveInfo* target) {
     const std::wstring want = target ? target->slot : std::wstring();
     if (g_previewKnown && g_previewLoadedSlot == want) return;
     g_previewKnown      = true;
     g_previewLoadedSlot = want;
-    if (!target) { ShowPreview(nullptr); return; }
+    g_previewWanted     = NewPreviewRequest();
+    g_previewShown      = g_previewWanted;   // nothing is owed for no save: the placeholder is the answer
+    ShowPreview(nullptr);
+    if (!target) return;
 
-    std::vector<uint8_t> bytes;
-    void* tex = nullptr;
-    if (ue_wrap::gvas_meta::ReadSlotPreview(sb::SaveGamesDir() + target->slot + L".sav", bytes) &&
-        !bytes.empty())
-        tex = U::CreateTextureFromImageBytes(bytes.data(), bytes.size());
-    ShowPreview(tex);
+    g_previewShown = 0;
+    const uint64_t seq = g_previewWanted;
+    std::wstring path = sb::SaveGamesDir() + target->slot + L".sav";
+    std::thread([path = std::move(path), seq] {
+        std::vector<uint8_t> bytes;
+        if (!ue_wrap::gvas_meta::ReadSlotPreview(path, bytes)) bytes.clear();
+        PreviewMail& m = Mail();
+        std::lock_guard<std::mutex> lk(m.mu);
+        if (m.seq != seq) return;   // a newer request took over while this one read
+        m.bytes.swap(bytes);
+        m.readySeq = seq;
+        g_previewReady.store(seq, std::memory_order_release);
+    }).detach();
 }
 
 bool SetPanel(int which) {
@@ -114,7 +154,7 @@ bool Build(void* detailCol) {
     g_newWorldPanel = NS::Spawn(L"VerticalBox", detailCol);
     if (!g_newWorldPanel) return false;
     NS::AddVFill(detailCol, g_newWorldPanel, 1.f, NS::kFill, NS::kFill);
-    NS::AddText(g_newWorldPanel, L"NEW WORLD", 15, kAccent, NS::kJustLeft, 0.f);
+    NS::AddText(g_newWorldPanel, HR::Wide(l10n::T("NEW WORLD")).c_str(), 15, kAccent, NS::kJustLeft, 0.f);
 
     // Sub-panel B: a save's details, its 1:1 screenshot and its backups.
     g_saveInfoPanel = NS::Spawn(L"VerticalBox", detailCol);
@@ -132,7 +172,8 @@ bool Build(void* detailCol) {
     U::SetSizeBoxWidth(previewBox, kPreviewSide);
     U::SetSizeBoxHeight(previewBox, kPreviewSide);
     g_previewImg   = NS::Spawn(L"Image", previewOvl);
-    g_previewEmpty = NS::AddText(previewOvl, L"No preview", 13, kDim, NS::kJustCenter, 0.f);
+    g_previewEmpty = NS::AddText(previewOvl, HR::Wide(l10n::T("No preview")).c_str(), 13, kDim,
+                                 NS::kJustCenter, 0.f);
     if (!g_previewImg) return false;
     E::SetWidgetVisibility(g_previewImg, 1);
     if (void* s = U::AddChild(previewOvl, g_previewImg)) {
@@ -153,7 +194,7 @@ bool Build(void* detailCol) {
     void* metaCol = NS::Spawn(L"VerticalBox", infoTopRow);
     if (!metaCol) return false;
     NS::AddHFill(infoTopRow, metaCol, 1.f, NS::kFill, NS::kTop);
-    NS::AddText(metaCol, L"SAVE DETAILS", 14, kAccent, NS::kJustLeft, 0.f);
+    NS::AddText(metaCol, HR::Wide(l10n::T("SAVE DETAILS")).c_str(), 14, kAccent, NS::kJustLeft, 0.f);
     g_infoTitle   = NS::AddText(metaCol, L"", 16, kText, NS::kJustLeft, 0.f);
     g_infoMeta    = NS::AddText(metaCol, L"", 13, kDim,  NS::kJustLeft, 0.f);
     g_infoVersion = NS::AddText(metaCol, L"", 13, kDim,  NS::kJustLeft, 0.f);
@@ -161,7 +202,8 @@ bool Build(void* detailCol) {
     if (g_infoMeta)    U::SetAutoWrapText(g_infoMeta, true);
     if (g_infoVersion) U::SetAutoWrapText(g_infoVersion, true);
 
-    g_backupHeading = NS::AddText(g_saveInfoPanel, L"BACKUPS", 14, kAccent, NS::kJustLeft, 0.f);
+    g_backupHeading = NS::AddText(g_saveInfoPanel, HR::Wide(l10n::T("BACKUPS")).c_str(), 14, kAccent,
+                                  NS::kJustLeft, 0.f);
     if (void* hs = NS::SlotOf(g_backupHeading))
         NS::SetSlotPadding(hs, P::off::UVerticalBoxSlot_Padding, 0.f, 6.f, 0.f, 3.f);
 
@@ -197,6 +239,26 @@ void Forget() {
     g_panel = -1;
     g_previewLoadedSlot.clear();
     g_previewKnown = false;
+    // A reader still running for the menu that went is answered by nobody.
+    g_previewWanted = NewPreviewRequest();
+    g_previewShown  = g_previewWanted;
+}
+
+void Pump() {
+    // Two atomic loads on a tick with nothing owed.
+    if (g_previewShown == g_previewWanted ||
+        g_previewReady.load(std::memory_order_acquire) != g_previewWanted)
+        return;
+    std::vector<uint8_t> bytes;
+    {
+        PreviewMail& m = Mail();
+        std::lock_guard<std::mutex> lk(m.mu);
+        if (m.readySeq != g_previewWanted || m.seq != g_previewWanted) return;
+        bytes.swap(m.bytes);
+    }
+    g_previewShown = g_previewWanted;
+    if (bytes.empty()) return;   // the save holds no screenshot: the placeholder stays
+    ShowPreview(U::CreateTextureFromImageBytes(bytes.data(), bytes.size()));
 }
 
 void BecameLive() {
@@ -242,17 +304,23 @@ bool Sync(const sb::SaveInfo* parent) {
         title += L"  [" + (active->displayName.empty() ? active->slot : active->displayName) + L"]";
     HR::SetText(g_infoTitle, title, kAccent);
 
-    wchar_t metaBuf[256];
-    std::swprintf(metaBuf, 256, L"%ls  |  Day %d\n%d pts  |  HP %.0f/%.0f",
-                  active->modeLabel.empty() ? L"Unknown" : active->modeLabel.c_str(),
-                  active->day, active->points, active->health, active->maxHealth);
-    HR::SetText(g_infoMeta, metaBuf, kText);
+    char line[320];
+    const std::string mode = active->modeLabel.empty() ? std::string(l10n::T("Unknown"))
+                                                       : coop::text::ToUtf8(active->modeLabel);
+    l10n::Fmt(line, sizeof(line), l10n::T("%1$s  |  Day %2$d\n%3$d pts  |  HP %4$.0f/%5$.0f"),
+              mode.c_str(), active->day, active->points, active->health, active->maxHealth);
+    HR::SetText(g_infoMeta, HR::Wide(line), kText);
 
-    const std::wstring ver = active->version.empty() ? L"unknown" : active->version;
-    if (active->versionConflict)
-        HR::SetText(g_infoVersion, L"Version mismatch:\nsave " + ver + L" != game " + sb::GameVersion(), kBad);
-    else
-        HR::SetText(g_infoVersion, L"Version: " + ver + L" (ok)", kDim);
+    const std::string ver = active->version.empty() ? std::string(l10n::T("unknown"))
+                                                    : coop::text::ToUtf8(active->version);
+    if (active->versionConflict) {
+        l10n::Fmt(line, sizeof(line), l10n::T("Version mismatch:\nsave %1$s != game %2$s"), ver.c_str(),
+                  coop::text::ToUtf8(sb::GameVersion()).c_str());
+        HR::SetText(g_infoVersion, HR::Wide(line), kBad);
+    } else {
+        l10n::Fmt(line, sizeof(line), l10n::T("Version: %s (ok)"), ver.c_str());
+        HR::SetText(g_infoVersion, HR::Wide(line), kDim);
+    }
 
     // The folder's rows in the game's own order (the main row and its backups sorted by saved date).
     const std::vector<const sb::SaveInfo*> folder = sb::FolderRows(*parent);
@@ -264,9 +332,9 @@ bool Sync(const sb::SaveInfo* parent) {
         g_backupRows.push_back(HR::BuildFramedRow(g_backupList, kBackupRowH, 0.54f, 0.21f, 0.25f,
                                                   14, 13, NS::kJustRight, NS::kListGapPx));
 
-    wchar_t hdr[64];
-    std::swprintf(hdr, 64, L"BACKUPS (%zu)", parent->backups.size());
-    HR::SetText(g_backupHeading, hdr, kAccent);
+    l10n::Fmt(line, sizeof(line), l10n::T("BACKUPS (%llu)"),
+              static_cast<unsigned long long>(parent->backups.size()));
+    HR::SetText(g_backupHeading, HR::Wide(line), kAccent);
 
     for (int i = 0; i < static_cast<int>(g_backupRows.size()); ++i) {
         const bool live = i < want;
@@ -281,11 +349,16 @@ bool Sync(const sb::SaveInfo* parent) {
         g_items.push_back(std::move(it));
 
         const std::wstring name = r.displayName.empty() ? r.slot : r.displayName;
-        HR::SetText(row.a, (&r == parent && !parent->isBackup) ? L"[Main] Current save" : name, kText);
-        HR::SetText(row.b, L"day " + std::to_wstring(r.day), kDim);
-        HR::SetText(row.c, r.versionConflict ? (r.version.empty() ? L"unk!" : r.version)
-                                             : (std::to_wstring(r.points) + L" pts"),
-                    r.versionConflict ? kBad : kDim);
+        HR::SetText(row.a, (&r == parent && !parent->isBackup) ? HR::Wide(l10n::T("[Main] Current save"))
+                                                               : name, kText);
+        l10n::Fmt(line, sizeof(line), l10n::T("day %d"), r.day);
+        HR::SetText(row.b, HR::Wide(line), kDim);
+        if (r.versionConflict) {
+            HR::SetText(row.c, r.version.empty() ? HR::Wide(l10n::T("unk!")) : r.version, kBad);
+        } else {
+            l10n::Fmt(line, sizeof(line), l10n::T("%d pts"), r.points);
+            HR::SetText(row.c, HR::Wide(line), kDim);
+        }
     }
     return true;
 }

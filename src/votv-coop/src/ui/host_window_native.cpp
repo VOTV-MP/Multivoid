@@ -10,6 +10,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/session/session_manager.h"
+#include "l10n/l10n.h"
 #include "ui/host_session_settings.h"   // step two, what Next opens
 #include "coop/input/input_owner.h"
 #include "ui/host_window_details.h"
@@ -80,7 +81,7 @@ const FLinearColor kBad    = NS::Bad();
 
 // The connection modes, the product wording fixed once; each line says what the choice costs the
 // player.
-struct ConnMode { const wchar_t* title; const wchar_t* detail; };
+struct ConnMode { const char* title; const char* detail; };
 // Each description fits its card, a constraint on the writing: a card is a fixed-width two-line
 // box, and a sentence longer than about 50 characters clips mid-word. Two modes, not
 // three: LAN ONLY was never a third transport, it called the same StartLanDirect and bound the
@@ -88,10 +89,10 @@ struct ConnMode { const wchar_t* title; const wchar_t* detail; };
 // router's job (deleted) plus never listing, which is the server-list selector in step two (see
 // coop/session/host_mode.h). The names say what the player must do and what it costs them.
 constexpr ConnMode kConnModes[2] = {
-    {L"AUTOMATIC  (recommended)",
-     L"We introduce you. Nothing to set up."},
-    {L"DIRECT  (you forward a port)",
-     L"Friends reach your PC. No server involved."},
+    {L10N_MARK("AUTOMATIC  (recommended)"),
+     L10N_MARK("We introduce you. Nothing to set up.")},
+    {L10N_MARK("DIRECT  (you forward a port)"),
+     L10N_MARK("Friends reach your PC. No server involved.")},
 };
 
 // State, game thread only unless marked.
@@ -143,6 +144,7 @@ bool  g_escPrimed = false;
 
 std::vector<sb::SaveInfo> g_saves;
 uint64_t g_savesRev = 0;
+bool     g_synced   = false;   // g_saves holds a copy the rows were built from
 
 // Cross-thread open and close intents, as the browser's.
 std::atomic<uint64_t> g_wantOpenMs{0};
@@ -233,7 +235,7 @@ bool BuildScreen(void* switcher) {
     // title strip) from the shared kit. No X: the exits are Back and ESC.
     NS::WindowShell shell;
     if (!NS::BuildWindowShell(switcher, kWindowW, kWindowH,
-                              L"Multivoid  -  Host Game", shell))
+                              HR::Wide(l10n::T("Multivoid  -  Host Game")).c_str(), shell))
         return false;
     void* root = shell.root;
     void* col  = shell.column;
@@ -250,12 +252,12 @@ bool BuildScreen(void* switcher) {
     if (void* s = NS::AddHFill(body, leftCol, kLeftWeight, NS::kFill, NS::kFill))
         NS::SetSlotPadding(s, P::off::UHorizontalBoxSlot_Padding, 0.f, 0.f, 8.f, 0.f);
 
-    NS::AddText(leftCol, L"WORLD", 16, kAccent, NS::kJustLeft, 0.f);
+    NS::AddText(leftCol, HR::Wide(l10n::T("WORLD")).c_str(), 16, kAccent, NS::kJustLeft, 0.f);
     g_newGameRow = HR::BuildFramedRow(leftCol, kRowH, 0.48f, 0.52f, 0.f, 18, 14,
                                       NS::kJustRight, 4.f);
     if (!g_newGameRow.box) return false;
-    SetText(g_newGameRow.a, L"+  New game", kAccent);
-    SetText(g_newGameRow.b, L"Create fresh world", kDim);
+    SetText(g_newGameRow.a, HR::Wide(l10n::T("+  New game")), kAccent);
+    SetText(g_newGameRow.b, HR::Wide(l10n::T("Create fresh world")), kDim);
 
     void* listBox = NS::Spawn(L"SizeBox", leftCol);
     void* listOvl = listBox ? NS::AddFramedBox(listBox, kPanel, kBorderPx) : nullptr;
@@ -302,12 +304,12 @@ bool BuildScreen(void* switcher) {
         NS::SetSlotPadding(s, P::off::UOverlaySlot_Padding, 10.f, 8.f, 10.f, 8.f);
     }
     NS::AddVFill(rightCol, connFrame, 0.f, NS::kFill, NS::kBottom);
-    NS::AddText(connCol, L"CONNECTION", 16, kAccent, NS::kJustLeft, 0.f);
+    NS::AddText(connCol, HR::Wide(l10n::T("CONNECTION")).c_str(), 16, kAccent, NS::kJustLeft, 0.f);
     for (int i = 0; i < kConnCount; ++i) {
         g_connRows[i] = HR::BuildStackedCard(connCol, kConnRowH, i == 0 ? 4.f : 0.f);
         if (!g_connRows[i].box) return false;
-        SetText(g_connRows[i].a, kConnModes[i].title,  kText);
-        SetText(g_connRows[i].b, kConnModes[i].detail, kDim);
+        SetText(g_connRows[i].a, HR::Wide(l10n::T(kConnModes[i].title)),  kText);
+        SetText(g_connRows[i].b, HR::Wide(l10n::T(kConnModes[i].detail)), kDim);
     }
 
     // The footer: Back at the left, Next at the right, the status between, and no bordered strip
@@ -316,11 +318,13 @@ bool BuildScreen(void* switcher) {
     // commit in every native window that has both.
     if (void* footRow = NS::Spawn(L"HorizontalBox", col)) {
         // Sentence case: VOTV uppercases no button label anywhere.
-        g_backBtn = NS::BuildButton(footRow, backDonor, L"Back", NS::kBtnFontPx);
+        g_backBtn = NS::BuildButton(footRow, backDonor, HR::Wide(l10n::T("Back")).c_str(),
+                                    NS::kBtnFontPx);
         g_status  = NS::AddText(footRow, L"", 16, kText, NS::kJustCenter, 1.f);
         // "Next", not "Host": this window no longer hosts, and a label promising the last step
         // while a second one follows is a lie the player notices at once.
-        g_hostBtn = NS::BuildButton(footRow, backDonor, L"Next", NS::kBtnFontPx);
+        g_hostBtn = NS::BuildButton(footRow, backDonor, HR::Wide(l10n::T("Next")).c_str(),
+                                    NS::kBtnFontPx);
         if (!g_backBtn || !g_hostBtn) return false;
         // The status text carries all the fill weight, so it takes the slack and pushes the two
         // buttons to the ends.
@@ -356,9 +360,12 @@ bool BuildScreen(void* switcher) {
 }
 
 void SyncSaves() {
-    const uint64_t rev = sb::CopySaves(g_saves);
-    if (rev == g_savesRev && !g_saveRows.empty()) return;
-    g_savesRev = rev;
+    // The list is copied only when a scan has landed since the last copy: the menu ticks at about
+    // 117 Hz, and a copy is every save's strings and its backups'. The latch is `g_synced` as well as
+    // the revision, so a window with no saves at all (the first-run case) does not sync on every tick.
+    if (g_synced && sb::Revision() == g_savesRev) return;
+    g_savesRev = sb::CopySaves(g_saves);
+    g_synced   = true;
 
     const int want = static_cast<int>(g_saves.size()) > kMaxSaveRows
                          ? kMaxSaveRows : static_cast<int>(g_saves.size());
@@ -378,13 +385,21 @@ void SyncSaves() {
         const sb::SaveInfo& s = g_saves[static_cast<size_t>(i)];
         SetText(row.a, s.displayName.empty() ? s.slot : s.displayName, kText);
         // The save's mode, and how many backups sit under it.
+        char line[96];
         std::wstring mid = s.modeLabel;
-        if (!s.backups.empty()) mid += L"  (+" + std::to_wstring(s.backups.size()) + L" bkp)";
+        if (!s.backups.empty()) {
+            l10n::Fmt(line, sizeof(line), l10n::T("  (+%llu bkp)"),
+                      static_cast<unsigned long long>(s.backups.size()));
+            mid += HR::Wide(line);
+        }
         SetText(row.b, mid, kDim);
         // A save of another game version says so in its row, before the player commits to it.
-        const std::wstring day = L"day " + std::to_wstring(s.day);
-        if (s.versionConflict) SetText(row.c, day + L"  " + (s.version.empty() ? L"unk!" : s.version), kBad);
-        else                   SetText(row.c, day, kDim);
+        l10n::Fmt(line, sizeof(line), l10n::T("day %d"), s.day);
+        const std::wstring day = HR::Wide(line);
+        if (s.versionConflict)
+            SetText(row.c, day + L"  " + (s.version.empty() ? HR::Wide(l10n::T("unk!")) : s.version), kBad);
+        else
+            SetText(row.c, day, kDim);
     }
     // Nothing to repair: the selection is a slot name, so a re-sort, a shrink and a rescan leave it
     // on the same world, or on none if that save is gone.
@@ -453,9 +468,11 @@ void DoNext() {
             g_conflictWarnedSlot = save.slot;
             // Short on purpose: the footer's middle cell holds about sixty characters at this size,
             // and a longer line is clipped at both ends.
-            g_conflictLine = "Conflict version! " +
-                             (save.version.empty() ? std::string("unknown") : Narrow(save.version)) +
-                             ", game " + Narrow(sb::GameVersion()) + ". Next again to launch.";
+            char warn[200];
+            l10n::Fmt(warn, sizeof(warn), l10n::T("Conflict version! %1$s, game %2$s. Next again to launch."),
+                      save.version.empty() ? l10n::T("unknown") : Narrow(save.version).c_str(),
+                      Narrow(sb::GameVersion()).c_str());
+            g_conflictLine = warn;
             UE_LOGI("host_window_native: NEXT held -- save '%ls' is version '%ls', the game is '%ls'",
                     save.slot.c_str(), save.version.c_str(), sb::GameVersion().c_str());
             return;
@@ -621,7 +638,7 @@ void OnMenuTick(void* menu, void* switcher) {
         g_saveRows.clear();
         for (int i = 0; i < kConnCount; ++i) g_connRows[i] = FramedRow{};
         HD::Forget();
-        g_page.ForgetMenu(); g_buildAttempts = 0; g_savesRev = 0;
+        g_page.ForgetMenu(); g_buildAttempts = 0; g_savesRev = 0; g_synced = false;
         g_lastStatus.clear();   // the widget it cached is gone with the menu
     }
     if (!g_root) {
@@ -705,6 +722,7 @@ void OnMenuTick(void* menu, void* switcher) {
     }
 
     SyncSaves();
+    HD::Pump();
     g_fit.Tick(g_frame, g_backBtn, SlotIndex() < 0 ? "new game" : "save details");
     UpdateHover();
     PollChrome();

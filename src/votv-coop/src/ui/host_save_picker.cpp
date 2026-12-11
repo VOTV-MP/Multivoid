@@ -278,15 +278,19 @@ void Render() {
                 const sb::SaveInfo& parent = g_saves[static_cast<size_t>(g_selected)];
                 // What "Host selected save" hosts, laid out as the native window's details panel does.
                 if (const sb::SaveInfo* target = SelectedTarget()) {
-                    ImGui::TextColored(ImVec4(1.0f, 0.486f, 0.0f, 1.0f), "SAVE DETAILS");
+                    char line[200];
+                    ImGui::TextColored(ImVec4(1.0f, 0.486f, 0.0f, 1.0f), "%s", l10n::T("SAVE DETAILS"));
                     ImGui::TextUnformatted(W2U(target->displayName.empty() ? target->slot : target->displayName).c_str());
-                    ImGui::Text("Mode: %s  |  Day %d", W2U(target->modeLabel).c_str(), target->day);
-                    ImGui::Text("Points: %d  |  HP: %.0f/%.0f", target->points, target->health, target->maxHealth);
-                    if (target->versionConflict)
-                        ImGui::TextColored(ImVec4(1.0f, 0.25f, 0.25f, 1.0f), "Version: %s (conflict)",
-                                           target->version.empty() ? "unk!" : W2U(target->version).c_str());
-                    else
-                        ImGui::TextDisabled("Version: %s", W2U(target->version).c_str());
+                    l10n::Fmt(line, sizeof(line), l10n::T("Mode: %1$s  |  Day %2$d"),
+                              W2U(target->modeLabel).c_str(), target->day);
+                    ImGui::TextUnformatted(line);
+                    l10n::Fmt(line, sizeof(line), l10n::T("Points: %1$d  |  HP: %2$.0f/%3$.0f"), target->points,
+                              target->health, target->maxHealth);
+                    ImGui::TextUnformatted(line);
+                    l10n::Fmt(line, sizeof(line), l10n::T("Version: %s"),
+                              target->version.empty() ? l10n::T("unk!") : W2U(target->version).c_str());
+                    if (target->versionConflict) ImGui::TextColored(ImVec4(1.0f, 0.25f, 0.25f, 1.0f), "%s", line);
+                    else                         ImGui::TextDisabled("%s", line);
                     ImGui::Separator();
                 }
                 ImGui::TextUnformatted(l10n::T("BACKUPS"));

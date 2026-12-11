@@ -44,4 +44,7 @@ void PaintRow(const FramedRow& r, bool selected, bool hovered, bool badC = false
 // A text block's string and colour, both by dispatch.
 void SetText(void* block, const std::wstring& t, const ue_wrap::FLinearColor& col);
 
+// A UTF-8 line (an l10n lookup, or a formatted one) as the wide string a text block takes.
+std::wstring Wide(const char* utf8);
+
 }  // namespace ui::host_window_rows

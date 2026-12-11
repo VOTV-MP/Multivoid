@@ -2,6 +2,7 @@
 
 #include "ui/host_window_rows.h"
 
+#include "coop/text/utf8_codec.h"
 #include "ui/native_screen.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
@@ -32,6 +33,8 @@ void SetText(void* block, const std::wstring& t, const FLinearColor& col) {
     E::SetWidgetText(block, t.c_str());
     E::SetTextBlockColorDispatch(block, col);
 }
+
+std::wstring Wide(const char* utf8) { return coop::text::FromUtf8Lossy(utf8); }
 
 FramedRow BuildFramedRow(void* parent, float heightPx, float wA, float wB, float wC,
                          int32_t fontA, int32_t fontSub, uint8_t alignC, float gapPx) {

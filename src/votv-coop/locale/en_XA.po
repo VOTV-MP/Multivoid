@@ -9,6 +9,10 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 #, c-format
+msgid "  (+%llu bkp)"
+msgstr "[[  (+%llu bkp)]]"
+
+#, c-format
 msgid "  ... (%1$d/%2$d)"
 msgstr "[[  ... (%1$d/%2$d)]]"
 
@@ -42,6 +46,14 @@ msgid ""
 msgstr ""
 "[[%1$s  |  %2$s\n"
 "Can wreck a save: Ctrl+click to trigger.]]"
+
+#, c-format
+msgid ""
+"%1$s  |  Day %2$d\n"
+"%3$d pts  |  HP %4$.0f/%5$.0f"
+msgstr ""
+"[[%1$s  |  Day %2$d\n"
+"%3$d pts  |  HP %4$.0f/%5$.0f]]"
 
 #, c-format
 msgid "%1$s %2$llu/%3$llu (%4$s of %5$s)"
@@ -294,6 +306,10 @@ msgid "%d online"
 msgstr "[[%d online]]"
 
 #, c-format
+msgid "%d pts"
+msgstr "[[%d pts]]"
+
+#, c-format
 msgid "%d relayed"
 msgstr "[[%d relayed]]"
 
@@ -385,6 +401,9 @@ msgstr "[[(you)]]"
 msgid "(your server)"
 msgstr "[[(your server)]]"
 
+msgid "+  New game"
+msgstr "[[+  New game]]"
+
 msgid "2nd Victor server break"
 msgstr "[[2nd Victor server break]]"
 
@@ -424,6 +443,9 @@ msgstr "[[ATV boobytrap (car.trap = true)]]"
 
 msgid "ATV teleport"
 msgstr "[[ATV teleport]]"
+
+msgid "AUTOMATIC  (recommended)"
+msgstr "[[AUTOMATIC  (recommended)]]"
 
 msgid "AUTOMATIC (recommended)"
 msgstr "[[AUTOMATIC (recommended)]]"
@@ -494,8 +516,15 @@ msgstr "[[Available while you are in someone else's game and the setting is \"As
 msgid "BACKUPS"
 msgstr "[[BACKUPS]]"
 
+#, c-format
+msgid "BACKUPS (%llu)"
+msgstr "[[BACKUPS (%llu)]]"
+
 msgid "BLACK fog + eyer_C ghosts (mainGamemode)"
 msgstr "[[BLACK fog + eyer_C ghosts (mainGamemode)]]"
+
+msgid "Back"
+msgstr "[[Back]]"
 
 msgid "Backups"
 msgstr "[[Backups]]"
@@ -524,6 +553,9 @@ msgstr "[[Bound to %s. Click to rebind, right-click to clear.]]"
 
 msgid "Building is done by the host for now."
 msgstr "[[Building is done by the host for now.]]"
+
+msgid "CONNECTION"
+msgstr "[[CONNECTION]]"
 
 msgid "COULD NOT CONNECT"
 msgstr "[[COULD NOT CONNECT]]"
@@ -593,6 +625,10 @@ msgstr "[[Confirm ban]]"
 
 msgid "Conflict version!"
 msgstr "[[Conflict version!]]"
+
+#, c-format
+msgid "Conflict version! %1$s, game %2$s. Next again to launch."
+msgstr "[[Conflict version! %1$s, game %2$s. Next again to launch.]]"
 
 #, c-format
 msgid "Connecting to %1$s's game..."
@@ -675,6 +711,9 @@ msgstr "[[Could not write the report file.]]"
 msgid "Count"
 msgstr "[[Count]]"
 
+msgid "Create fresh world"
+msgstr "[[Create fresh world]]"
+
 msgid "Creature"
 msgstr "[[Creature]]"
 
@@ -695,6 +734,9 @@ msgstr "[[Custom nickname color]]"
 
 msgid "DIRECT"
 msgstr "[[DIRECT]]"
+
+msgid "DIRECT  (you forward a port)"
+msgstr "[[DIRECT  (you forward a port)]]"
 
 msgid "DIRECT (you forward a port)"
 msgstr "[[DIRECT (you forward a port)]]"
@@ -848,6 +890,9 @@ msgstr "[[Free camera: the host has not allowed this.]]"
 
 msgid "Friends on your own network can join with no forwarding at all."
 msgstr "[[Friends on your own network can join with no forwarding at all.]]"
+
+msgid "Friends reach your PC. No server involved."
+msgstr "[[Friends reach your PC. No server involved.]]"
 
 msgid "From servers"
 msgstr "[[From servers]]"
@@ -1031,6 +1076,10 @@ msgstr "[[Microphone]]"
 msgid "Mode"
 msgstr "[[Mode]]"
 
+#, c-format
+msgid "Mode: %1$s  |  Day %2$d"
+msgstr "[[Mode: %1$s  |  Day %2$d]]"
+
 msgid "More custom content is offered -- F1 > Custom content > From servers"
 msgstr "[[More custom content is offered -- F1 > Custom content > From servers]]"
 
@@ -1049,6 +1098,9 @@ msgstr "[[Multivoid  -  Change name]]"
 
 msgid "Multivoid  -  Direct connect"
 msgstr "[[Multivoid  -  Direct connect]]"
+
+msgid "Multivoid  -  Host Game"
+msgstr "[[Multivoid  -  Host Game]]"
 
 msgid "Multivoid  -  Password"
 msgstr "[[Multivoid  -  Password]]"
@@ -1086,6 +1138,9 @@ msgstr[1] "[[NET  %llu peers]]"
 msgid "NET  offline"
 msgstr "[[NET  offline]]"
 
+msgid "NEW WORLD"
+msgstr "[[NEW WORLD]]"
+
 msgid "Name"
 msgstr "[[Name]]"
 
@@ -1112,6 +1167,9 @@ msgstr "[[New Game & Host]]"
 
 msgid "New Game (Story):"
 msgstr "[[New Game (Story):]]"
+
+msgid "Next"
+msgstr "[[Next]]"
 
 msgid "Nickname color"
 msgstr "[[Nickname color]]"
@@ -1142,6 +1200,9 @@ msgstr "[[No output device -- you can't hear voice.]]"
 
 msgid "No players."
 msgstr "[[No players.]]"
+
+msgid "No preview"
+msgstr "[[No preview]]"
 
 msgid "No remote players connected."
 msgstr "[[No remote players connected.]]"
@@ -1315,6 +1376,10 @@ msgid "Please describe what happened (at least 20 characters)."
 msgstr "[[Please describe what happened (at least 20 characters).]]"
 
 #, c-format
+msgid "Points: %1$d  |  HP: %2$.0f/%3$.0f"
+msgstr "[[Points: %1$d  |  HP: %2$.0f/%3$.0f]]"
+
+#, c-format
 msgid "Points: %d"
 msgstr "[[Points: %d]]"
 
@@ -1448,6 +1513,9 @@ msgstr "[[Rule]]"
 
 msgid "Rules"
 msgstr "[[Rules]]"
+
+msgid "SAVE DETAILS"
+msgstr "[[SAVE DETAILS]]"
 
 msgid "Save report"
 msgstr "[[Save report]]"
@@ -2149,6 +2217,9 @@ msgstr "[[UI size]]"
 msgid "UNTESTED GAME VERSION"
 msgstr "[[UNTESTED GAME VERSION]]"
 
+msgid "Unknown"
+msgstr "[[Unknown]]"
+
 msgid "Unknown settings (nothing reads these)"
 msgstr "[[Unknown settings (nothing reads these)]]"
 
@@ -2188,6 +2259,14 @@ msgid "Version"
 msgstr "[[Version]]"
 
 #, c-format
+msgid ""
+"Version mismatch:\n"
+"save %1$s != game %2$s"
+msgstr ""
+"[[Version mismatch:\n"
+"save %1$s != game %2$s]]"
+
+#, c-format
 msgid "Version: %1$s%2$s"
 msgstr "[[Version: %1$s%2$s]]"
 
@@ -2206,6 +2285,14 @@ msgstr "[[Version: %1$s%2$s  -- the host's game is VOTV %3$s]]"
 #, c-format
 msgid "Version: %1$s%2$s  -- you must update"
 msgstr "[[Version: %1$s%2$s  -- you must update]]"
+
+#, c-format
+msgid "Version: %s"
+msgstr "[[Version: %s]]"
+
+#, c-format
+msgid "Version: %s (ok)"
+msgstr "[[Version: %s (ok)]]"
 
 msgid "Voice activation"
 msgstr "[[Voice activation]]"
@@ -2247,6 +2334,9 @@ msgstr "[[Voice volume]]"
 msgid "Volume unknown"
 msgstr "[[Volume unknown]]"
 
+msgid "WORLD"
+msgstr "[[WORLD]]"
+
 msgid "Wait a moment before drawing on this board again."
 msgstr "[[Wait a moment before drawing on this board again.]]"
 
@@ -2265,6 +2355,9 @@ msgstr "[[Waiting for the host's world]]"
 
 msgid "Waits for a volume"
 msgstr "[[Waits for a volume]]"
+
+msgid "We introduce you. Nothing to set up."
+msgstr "[[We introduce you. Nothing to set up.]]"
 
 msgid "Weather"
 msgstr "[[Weather]]"
@@ -2405,6 +2498,9 @@ msgstr "[[Your turn on this board has ended.]]"
 #, c-format
 msgid "Your world's save is too large for a friend to download (%1$u MB; the limit is 128 MB). Players can't join this world. Remove some placed objects or start a new world to host."
 msgstr "[[Your world's save is too large for a friend to download (%1$u MB; the limit is 128 MB). Players can't join this world. Remove some placed objects or start a new world to host.]]"
+
+msgid "[Main] Current save"
+msgstr "[[[Main] Current save]]"
 
 msgid "all players"
 msgstr "[[all players]]"
