@@ -26,6 +26,8 @@ namespace coop::net {
 
 class SendRateControl {
 public:
+    // Drill knob (net.rate_base_off): no probe is admitted to any link's base, so the base stays unmeasured. Any thread.
+    static void SetBaseAdmitOff(bool off);
     // Below this much work in flight, in either direction, a link counts as idle: it reports
     // nothing, and a rate is a ceiling, so with nothing queued it costs nothing to leave alone.
     static constexpr int64_t kIdleDemandBytes = 8 * 1024;

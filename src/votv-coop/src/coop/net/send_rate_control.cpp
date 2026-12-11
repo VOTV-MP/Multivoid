@@ -4,9 +4,16 @@
 
 #include "ue_wrap/core/log.h"
 
+#include <atomic>
 #include <cstdio>
 
 namespace coop::net {
+
+namespace {
+std::atomic<bool> g_baseAdmitOff{false};   // net.rate_base_off
+}  // namespace
+
+void SendRateControl::SetBaseAdmitOff(bool off) { g_baseAdmitOff.store(off, std::memory_order_relaxed); }
 
 void SendRateControl::Reset(bool controlEnabled, long pinnedKbs) {
     controlEnabled_ = controlEnabled;
@@ -590,7 +597,8 @@ bool SendRateControl::NextProbe(int slot, uint64_t nowMs, LinkProbePayload& out)
     m.out[free].sentMs = nowMs;
     // `m.last` is this very pass's status read: Sample ran just before, in the same net-thread
     // iteration (session.cpp), so it is the wire as this probe leaves.
-    m.out[free].admitted = m.last.sentUnackedReliable <= kBaseAdmitUnackedBytes;
+    m.out[free].admitted = !g_baseAdmitOff.load(std::memory_order_relaxed) &&
+                           m.last.sentUnackedReliable <= kBaseAdmitUnackedBytes;
     m.lastProbeMs = nowMs;
     ++m.probesSent;
     out.token = m.probeCounter;
