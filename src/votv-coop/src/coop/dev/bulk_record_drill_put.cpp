@@ -23,6 +23,7 @@
 #include "coop/props/container_slice_wire.h"
 #include "coop/props/prop_act_request.h"
 #include "coop/props/record_feeder.h"
+#include "ue_wrap/desk/drive_chain.h"
 #include "ue_wrap/actors/container_view.h"
 #include "ue_wrap/actors/inventory.h"
 #include "ue_wrap/core/reflection.h"
@@ -121,7 +122,7 @@ bool SpawnItem() {
     bool ok = false;
     OnGT([&] {
         void* const me = coop::players::Registry::Get().Local();
-        void* const cls = R::FindClass(RD::kDriveClass);
+        void* const cls = ue_wrap::drive_chain::DriveClass();   // loads the class: FindClass finds it only once something loaded it
         ue_wrap::FVector host{}, basket{};
         if (!me || !cls || !E::TryGetActorLocation(me, host) || !E::TryGetActorLocation(g_actor.Get(), basket)) return;
         float dx = host.X - basket.X, dy = host.Y - basket.Y;
