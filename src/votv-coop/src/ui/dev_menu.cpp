@@ -359,12 +359,12 @@ void RenderWorldRules() { ui::world_rules_panel::Render(); }
 // Organized by who uses it and then by the GAME'S OWN DOMAINS: Host tools (the host's cheats: items, economy,
 // events, entities, the world) ; Player tools (a client's own tools, and the same cheats when the host allows them) ;
 // World (the rules in force) ; Network ; Administration ; Appearance ; Interface ; Report a bug (the bug-report form) ; and the
-// developer's diagnostics under Player -- there is no catch-all category, per the folder-concept rule. Network's
+// developer's diagnostics under Diagnostics (dev only) -- there is no catch-all category, per the folder-concept rule. Network's
 // Session is the one empty (dev-only) sub.
 const std::vector<Cat>& Tree() {
     static const std::vector<Cat> kTree = {
         // The developer's diagnostics: hidden unless [dev] devkeys is on. What a host or a player uses is below.
-        { "Player", {
+        { "Diagnostics", {
             { "Vitals", { { &ui::dev_panes::RenderStaminaLow, true } }, true },
             { "HUD",    { { &ui::dev_panes::RenderObjectOverlay, true }, { &ui::dev_panes::RenderRagdollBones, true } }, true },
         }, true },
