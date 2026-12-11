@@ -125,15 +125,23 @@ bool AddStat(std::wstring_view name, int32_t n) {
     return true;
 }
 
-// The byte holding save_main.settings.autoGetup and its bit mask. The member's name carries a recook GUID, so it is found by
+// One bool of save_main.settings, resolved once: the byte offset from the profile object, its bit mask, and whether it is
+// known to be missing (said once).
+struct SettingBit {
+    const wchar_t* prefix;    // the member's name up to its recook GUID, with the trailing "_"
+    size_t         prefixLen;
+    const char*    label;     // for the one line said on a miss
+    int32_t        off;
+    uint8_t        mask;
+    bool           missing;
+};
+
+// The byte holding one save_main.settings bool and its bit mask. The member's name carries a recook GUID, so it is found by
 // its prefix among the struct's own fields and then asked for by its whole name.
-static bool AutoGetupBit(uint8_t*& byte, uint8_t& mask) {
-    static int32_t s_off = -1;
-    static uint8_t s_mask = 0;
-    static bool s_missing = false;
+static bool SettingByte(SettingBit& s, uint8_t*& byte, uint8_t& mask) {
     void* p = Profile();
-    if (!p || s_missing) return false;
-    if (s_off < 0) {
+    if (!p || s.missing) return false;
+    if (s.off < 0) {
         void* cls = R::ClassOf(p);
         const int32_t settingsOff = R::FindPropertyOffset(cls, L"settings");
         void* settings = settingsOff >= 0 ? R::PropertyInnerStruct(cls, L"settings") : nullptr;
@@ -141,40 +149,48 @@ static bool AutoGetupBit(uint8_t*& byte, uint8_t& mask) {
         uint8_t m = 0;
         if (settings) {
             for (const R::StructFieldInfo& f : R::EnumerateStructFields(settings))
-                if (::_wcsnicmp(f.name.c_str(), L"autoGetup_", 10) == 0) {
+                if (::_wcsnicmp(f.name.c_str(), s.prefix, s.prefixLen) == 0) {
                     if (!R::FindBoolProperty(settings, f.name.c_str(), inner, m)) inner = -1;
                     break;
                 }
         }
         if (inner < 0) {
-            s_missing = true;
-            UE_LOGW("profile: save_main_C has no settings.autoGetup (settings@%d) -- the auto get-up setting is out of reach",
+            s.missing = true;
+            UE_LOGW("profile: save_main_C has no settings.%s (settings@%d) -- that setting is out of reach", s.label,
                     settingsOff);
             return false;
         }
-        s_off = settingsOff + inner;
-        s_mask = m;
+        s.off = settingsOff + inner;
+        s.mask = m;
     }
-    byte = static_cast<uint8_t*>(p) + s_off;
-    mask = s_mask;
+    byte = static_cast<uint8_t*>(p) + s.off;
+    mask = s.mask;
     return true;
 }
 
-bool ReadSettingsAutoGetup(bool& on) {
+static SettingBit g_autoGetup{L"autoGetup_", 10, "autoGetup", -1, 0, false};
+static SettingBit g_autoScreenshot{L"autoscreenshot_", 15, "autoscreenshot", -1, 0, false};
+
+static bool ReadSetting(SettingBit& s, bool& on) {
     uint8_t* b = nullptr;
     uint8_t mask = 0;
-    if (!AutoGetupBit(b, mask)) return false;
+    if (!SettingByte(s, b, mask)) return false;
     on = (*b & mask) != 0;
     return true;
 }
 
-bool SetSettingsAutoGetup(bool on) {
+static bool WriteSetting(SettingBit& s, bool on) {
     uint8_t* b = nullptr;
     uint8_t mask = 0;
-    if (!AutoGetupBit(b, mask)) return false;
+    if (!SettingByte(s, b, mask)) return false;
     if (on) *b |= mask; else *b &= static_cast<uint8_t>(~mask);
     return true;
 }
+
+bool ReadSettingsAutoGetup(bool& on) { return ReadSetting(g_autoGetup, on); }
+bool SetSettingsAutoGetup(bool on) { return WriteSetting(g_autoGetup, on); }
+bool ReadSettingsAutoscreenshot(bool& on) { return ReadSetting(g_autoScreenshot, on); }
+bool SetSettingsAutoscreenshot(bool on) { return WriteSetting(g_autoScreenshot, on); }
 
 bool KeybindDisplayName(const wchar_t* name, std::wstring& out) {
     void* p = Profile();

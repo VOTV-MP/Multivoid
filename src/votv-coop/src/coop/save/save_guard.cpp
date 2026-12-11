@@ -3,6 +3,7 @@
 #include "coop/save/save_guard.h"
 
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/engine/save_browser.h"
 
 #include <windows.h>
 
@@ -16,13 +17,6 @@
 namespace fs = std::filesystem;
 
 namespace coop::save_guard {
-
-fs::path SaveGamesDir() {
-    wchar_t buf[MAX_PATH] = {};
-    const DWORD n = ::GetEnvironmentVariableW(L"LOCALAPPDATA", buf, MAX_PATH);
-    if (n == 0 || n >= MAX_PATH) return {};
-    return fs::path(buf) / L"VotV" / L"Saved" / L"SaveGames";
-}
 
 namespace {
 
@@ -64,14 +58,16 @@ void PruneOld(const fs::path& backupRoot) {
 }  // namespace
 
 void BackupSaveOnSessionStart() {
+    // The engine's answer, kept from its one game-thread ask at boot (this runs on the bringup thread). Unanswered, the
+    // backup is skipped and left for the next session start: the once-per-process latch is taken only with a directory.
+    const fs::path src = fs::path(ue_wrap::save_browser::SaveGamesDir());
+    if (src.empty()) {
+        UE_LOGW("save_guard: the SaveGames directory is not known yet -- skipping the pre-session save backup this start");
+        return;
+    }
     bool expected = false;
     if (!g_done.compare_exchange_strong(expected, true)) return;  // once per process
 
-    const fs::path src = SaveGamesDir();
-    if (src.empty()) {
-        UE_LOGW("save_guard: LOCALAPPDATA unresolved -- skipping pre-session save backup");
-        return;
-    }
     std::error_code ec;
     if (!fs::exists(src, ec) || !fs::is_directory(src, ec)) {
         UE_LOGW("save_guard: SaveGames dir '%ls' not found -- skipping backup "

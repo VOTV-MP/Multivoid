@@ -132,7 +132,8 @@ void GetProgress(uint32_t& doneBytes, uint32_t& totalBytes);
 uint8_t ReceivedGameMode();
 
 // Boot-time sweep: delete stale zcoop_* files (slots and bulk stage files) older than an hour (crash
-// leftovers), never a fresh one and never one named for a running process (a concurrent same-machine sibling's).
+// leftovers), never a fresh one and never one named for a running process (a concurrent same-machine sibling's). Game
+// thread, after the SaveGames directory has been asked of the engine (the harness posts both).
 void CleanupStaleSlotsAtBoot();
 
 // Full client-side reset and delete this instance's zcoop_<pid>.sav.

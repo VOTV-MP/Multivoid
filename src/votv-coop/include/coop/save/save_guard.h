@@ -11,15 +11,10 @@
 // the backup. The caller gates on role.
 #pragma once
 
-#include <filesystem>
 
 namespace coop::save_guard {
 
-// %LOCALAPPDATA%\VotV\Saved\SaveGames (empty path if LOCALAPPDATA is unset).
-// Shared with coop/save/save_transfer -- the one save-dir resolver.
-std::filesystem::path SaveGamesDir();
-
-// Snapshot %LOCALAPPDATA%\VotV\Saved\SaveGames into a timestamped
+// Snapshot the SaveGames directory (the one the engine names, ue_wrap/engine/save_browser's SaveGamesDir) into a timestamped
 // SaveGames\coop_backup\<YYYYMMDD_HHMMSS>\ directory, pruning to the newest few.
 // Idempotent per process (first call wins). Synchronous filesystem work; call it
 // off the game thread (the harness bringup thread) BEFORE the coop session starts

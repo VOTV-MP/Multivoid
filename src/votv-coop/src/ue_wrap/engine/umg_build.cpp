@@ -7,6 +7,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"  // GetWorldContext -- the Slate library calls are static
+#include "ue_wrap/engine/image_header.h"
 
 #include <windows.h>
 
@@ -74,6 +75,19 @@ FnCache g_localSize  {L"SlateBlueprintLibrary", L"GetLocalSize",   nullptr, fals
 FnCache g_absSize    {L"SlateBlueprintLibrary", L"GetAbsoluteSize", nullptr, false};
 FnCache g_localToAbs {L"SlateBlueprintLibrary", L"LocalToAbsolute", nullptr, false};
 FnCache g_screenToAbs{L"SlateBlueprintLibrary", L"ScreenToWidgetAbsolute", nullptr, false};
+// A new engine call that returned nothing says why, once per call site and step (game thread only):
+// the function it was and the step that failed, as the signature-drift errors above do. A function
+// that did not resolve is already said by Resolve.
+bool FirstTime(uint32_t& said, int step) {
+    const uint32_t bit = 1u << step;
+    if (said & bit) return false;
+    said |= bit;
+    return true;
+}
+
+// The largest image CreateTextureFromImageBytes hands the engine's decoder.
+constexpr size_t kMaxImportBytes = 16u * 1024u * 1024u;
+
 FnCache g_importTex  {L"KismetRenderingLibrary", L"ImportBufferAsTexture2D", nullptr, false};
 FnCache g_setContent {L"ContentWidget",  L"SetContent",           nullptr, false};
 
@@ -112,7 +126,10 @@ bool ClearChildren(void* panel) {
     void* fn = Resolve(g_clearChildren);
     if (!panel || !fn) return false;
     ParamFrame f(fn);
-    return Call(panel, f);
+    if (Call(panel, f)) return true;
+    static uint32_t said = 0;
+    if (FirstTime(said, 0)) UE_LOGE("umg: ClearChildren's dispatch was refused or faulted");
+    return false;
 }
 
 int32_t ChildCount(void* panel) {
@@ -441,11 +458,15 @@ std::optional<int32_t> SwitcherIndex(void* switcher) {
     return f.Get<int32_t>(L"ReturnValue");
 }
 
-bool WidgetIsEnabled(void* widget) {
+std::optional<bool> WidgetIsEnabled(void* widget) {
     void* fn = Resolve(g_getEnabled);
-    if (!widget || !fn) return false;
+    if (!widget || !fn) return std::nullopt;
     ParamFrame f(fn);
-    if (!Call(widget, f)) return false;
+    if (!Call(widget, f)) {
+        static uint32_t said = 0;
+        if (FirstTime(said, 0)) UE_LOGE("umg: WidgetIsEnabled (GetIsEnabled)'s dispatch was refused or faulted");
+        return std::nullopt;
+    }
     return f.Get<bool>(L"ReturnValue");
 }
 
@@ -487,42 +508,82 @@ bool SetImageTintRaw(void* image, const FLinearColor& tint) {
     return true;
 }
 
+static uint32_t g_importRefused = 0;
+uint32_t ImportRefusals() { return g_importRefused; }
+
 void* CreateTextureFromImageBytes(const uint8_t* data, size_t size) {
-    if (!data || size == 0 || size > 16u * 1024u * 1024u) return nullptr;
+    if (!data || size == 0 || size > kMaxImportBytes) return nullptr;
 
-    void* fn = Resolve(g_importTex);
-    static void* const sLib = R::FindClassDefaultObject(L"KismetRenderingLibrary");
-    void* ctx = ue_wrap::engine::GetWorldContext();
-    if (fn && sLib && ctx) {
-        ParamFrame f(fn);
-        if (f.valid() && f.ParamOffset(L"WorldContextObject") >= 0 &&
-            f.ParamOffset(L"Buffer") >= 0 && f.ParamOffset(L"ReturnValue") >= 0) {
-            struct RawByteArray { const uint8_t* Data; int32_t Num; int32_t Max; };
-            RawByteArray arr{data, static_cast<int32_t>(size), static_cast<int32_t>(size)};
-            f.Set<void*>(L"WorldContextObject", ctx);
-            f.SetRaw(L"Buffer", &arr, static_cast<int32_t>(sizeof(arr)));
-            if (Call(sLib, f)) {
-                void* tex = f.Get<void*>(L"ReturnValue");
-                if (tex) return tex;
-            }
-        }
+    static uint32_t said = 0;
+    int32_t w = 0, h = 0;
+    if (!image_header::PixelSize(data, size, w, h) || w > kMaxImportSide || h > kMaxImportSide ||
+        static_cast<int64_t>(w) * h > kMaxImportArea) {
+        ++g_importRefused;
+        if (FirstTime(said, 5))
+            UE_LOGW("umg: CreateTextureFromImageBytes refuses an image whose header names %dx%d (a PNG, BMP or JPEG up to "
+                    "%d on a side and %lld pixels is imported); said once, counted in ImportRefusals", w, h, kMaxImportSide,
+                    static_cast<long long>(kMaxImportArea));
+        return nullptr;
     }
+    void* fn = Resolve(g_importTex);
+    if (!fn) return nullptr;
+    static void* const sLib = R::FindClassDefaultObject(L"KismetRenderingLibrary");
+    if (!sLib) {
+        if (FirstTime(said, 0)) UE_LOGE("umg: ImportBufferAsTexture2D: the KismetRenderingLibrary default object is not there");
+        return nullptr;
+    }
+    void* ctx = ue_wrap::engine::GetWorldContext();
+    if (!ctx) {
+        if (FirstTime(said, 1)) UE_LOGE("umg: ImportBufferAsTexture2D: no world context object to call it with");
+        return nullptr;
+    }
+    ParamFrame f(fn);
+    if (!f.valid() || f.ParamOffset(L"WorldContextObject") < 0 || f.ParamOffset(L"Buffer") < 0 ||
+        f.ParamOffset(L"ReturnValue") < 0) {
+        if (FirstTime(said, 2))
+            UE_LOGE("umg: ImportBufferAsTexture2D has an unexpected signature (WorldContextObject@%d Buffer@%d "
+                    "ReturnValue@%d) -- refusing to guess the frame layout", f.ParamOffset(L"WorldContextObject"),
+                    f.ParamOffset(L"Buffer"), f.ParamOffset(L"ReturnValue"));
+        return nullptr;
+    }
+    struct RawByteArray { const uint8_t* Data; int32_t Num; int32_t Max; };
+    RawByteArray arr{data, static_cast<int32_t>(size), static_cast<int32_t>(size)};
+    f.Set<void*>(L"WorldContextObject", ctx);
+    f.SetRaw(L"Buffer", &arr, static_cast<int32_t>(sizeof(arr)));
+    if (!Call(sLib, f)) {
+        if (FirstTime(said, 3)) UE_LOGE("umg: ImportBufferAsTexture2D's dispatch was refused or faulted");
+        return nullptr;
+    }
+    void* tex = f.Get<void*>(L"ReturnValue");
+    if (!tex && FirstTime(said, 4))
+        UE_LOGW("umg: ImportBufferAsTexture2D returned no texture for %zu bytes (magic=%02X %02X %02X %02X): not an "
+                "image the engine decodes", size, data[0], size > 1 ? data[1] : 0, size > 2 ? data[2] : 0,
+                size > 3 ? data[3] : 0);
+    return tex;
+}
 
-    UE_LOGW("umg: CreateTextureFromImageBytes failed for %zu bytes (magic=%02X %02X %02X %02X)",
-            size,
-            size > 0 ? data[0] : 0, size > 1 ? data[1] : 0,
-            size > 2 ? data[2] : 0, size > 3 ? data[3] : 0);
-    return nullptr;
+void* ImageBrushTexture(void* image) {
+    if (!image) return nullptr;
+    return *reinterpret_cast<void* const*>(reinterpret_cast<const uint8_t*>(image) + P::off::UImage_Brush +
+                                           P::off::FSlateBrush_ResourceObject);
 }
 
 bool SetImageTexture(void* image, void* texture2D, bool matchSize) {
     void* fn = Resolve(g_imgSetTex);
     if (!image || !fn) return false;
+    static uint32_t said = 0;
     ParamFrame f(fn);
-    if (!f.valid() || f.ParamOffset(L"Texture") < 0) return false;
+    if (!f.valid() || f.ParamOffset(L"Texture") < 0) {
+        if (FirstTime(said, 0))
+            UE_LOGE("umg: SetBrushFromTexture has an unexpected signature (Texture@%d) -- refusing to guess the "
+                    "frame layout", f.valid() ? f.ParamOffset(L"Texture") : -1);
+        return false;
+    }
     f.Set<void*>(L"Texture", texture2D);
     if (f.ParamOffset(L"bMatchSize") >= 0) f.Set<bool>(L"bMatchSize", matchSize);
-    return Call(image, f);
+    if (Call(image, f)) return true;
+    if (FirstTime(said, 1)) UE_LOGE("umg: SetBrushFromTexture's dispatch was refused or faulted");
+    return false;
 }
 
 bool SetSizeBoxHeight(void* sizeBox, float height) {

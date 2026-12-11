@@ -8,12 +8,12 @@
 #include "coop/save/save_transfer.h"  // the public calls this file defines
 
 #include "coop/atomic_file/atomic_file.h"
+#include "ue_wrap/engine/save_browser.h"
 #include "ue_wrap/core/log.h"
 #include "coop/net/bulk/bulk_receive.h"  // ReceiveProgress, the join bar's bytes
 #include "coop/net/fake_link_steps.h"    // the `begin` origin of net.fakelink_steps
 #include "coop/net/session.h"
 #include "coop/props/save_identity_bind.h"  // the client's eid-range bind
-#include "coop/save/save_guard.h"
 #include "ue_wrap/world/game_mode.h"  // whether the Begin's mode names a game mode
 
 #include <windows.h>
@@ -60,7 +60,7 @@ std::wstring CoopSlotFileNameNoExt_() {
 
 // The stream's own staging file beside the slot, named by its connection and id so it never touches another join's.
 fs::path StagePath_(const B::StreamRef& ref) {
-    return coop::save_guard::SaveGamesDir() /
+    return fs::path(ue_wrap::save_browser::SaveGamesDir()) /
            (CoopSlotFileNameNoExt_() + L".bulk-" + std::to_wstring(ref.connection) + L"-" + std::to_wstring(ref.id) +
             L".stage");
 }
@@ -168,7 +168,7 @@ public:
             if (r && !r->empty) DeleteFileLogged(r->stage);
             return false;  // the arm's state is not this stream's to change
         }
-        dst = coop::save_guard::SaveGamesDir() / (CoopSlotFileNameNoExt_() + L".sav");
+        dst = fs::path(ue_wrap::save_browser::SaveGamesDir()) / (CoopSlotFileNameNoExt_() + L".sav");
         const atomic_file::Result cr = atomic_file::Commit(r->stage, dst, atomic_file::Mode::Replace);
         if (!cr.ok()) {
             UE_LOGE("save_transfer: slot write of '%ls' failed (%s)", dst.c_str(), atomic_file::Describe(cr).c_str());
@@ -303,7 +303,7 @@ void ResetClientState() {
 void ResetClient() {
     ResetClientState();
     coop::save_identity_bind::OnDisconnect();  // drop the received map and the bound-native set
-    const fs::path dir = coop::save_guard::SaveGamesDir();
+    const fs::path dir = fs::path(ue_wrap::save_browser::SaveGamesDir());
     if (!dir.empty()) DeleteFileLogged(dir / (CoopSlotFileNameNoExt_() + L".sav"));
 }
 
@@ -323,7 +323,7 @@ unsigned long PidOfSlotFile_(const std::wstring& name) {
 }  // namespace
 
 void CleanupStaleSlotsAtBoot() {
-    const fs::path dir = coop::save_guard::SaveGamesDir();
+    const fs::path dir = fs::path(ue_wrap::save_browser::SaveGamesDir());
     if (dir.empty()) return;
     std::error_code ec;
     const auto now = fs::file_time_type::clock::now();

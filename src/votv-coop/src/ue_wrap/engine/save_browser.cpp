@@ -172,23 +172,43 @@ struct SlotCdoDefaults {
 // Resolve <ProjectSavedDir>/SaveGames/ once through the native UFunction, which honors
 // -saveddirsuffix; never rebuild it from the environment. The returned FString's engine-side
 // buffer is read once and pinned.
+// The engine's answer is asked once, on the game thread, and kept: any thread reads the kept answer (the bulk worker that
+// stages a received save does), and a thread that is not the game thread before the answer exists gets an empty one. A
+// failed ask is final and said once, so nothing walks the object array again on every call.
+std::mutex g_dirLock;
+std::wstring g_dir;          // the kept answer, under g_dirLock
+bool g_dirFailed = false;    // the ask failed for good, under g_dirLock
+
 std::wstring ResolveSaveGamesDir() {
-    static std::wstring s_dir;
-    if (!s_dir.empty()) return s_dir;
+    {
+        std::lock_guard<std::mutex> hold(g_dirLock);
+        if (!g_dir.empty()) return g_dir;
+        if (g_dirFailed) return {};
+    }
+    if (!GT::IsGameThread()) return {};
+    const auto fail = [](const char* why) {
+        std::lock_guard<std::mutex> hold(g_dirLock);
+        g_dirFailed = true;
+        UE_LOGW("save_browser: the SaveGames directory is out of reach (%s); said once, not asked again", why);
+        return std::wstring();
+    };
     void* ksl = R::FindClassDefaultObject(L"KismetSystemLibrary");
     void* fn  = ksl ? R::FindFunction(R::ClassOf(ksl), L"GetProjectSavedDirectory") : nullptr;
-    if (!fn) { UE_LOGW("save_browser: GetProjectSavedDirectory unresolved"); return {}; }
+    if (!fn) return fail("GetProjectSavedDirectory did not resolve");
     ParamFrame f(fn);
-    if (!Call(ksl, f)) return {};
+    if (!Call(ksl, f)) return fail("its dispatch failed");
     R::FString ret{};
     f.GetRaw(L"ReturnValue", &ret, static_cast<int32_t>(sizeof(ret)));
     std::wstring dir = FStrToW(ret);
-    if (dir.empty()) return {};
+    if (dir.empty()) return fail("it returned an empty path");
     if (dir.back() != L'/' && dir.back() != L'\\') dir += L'/';
     dir += L"SaveGames/";
-    s_dir = dir;
-    UE_LOGI("save_browser: SaveGames dir = '%ls'", s_dir.c_str());
-    return s_dir;
+    {
+        std::lock_guard<std::mutex> hold(g_dirLock);
+        g_dir = dir;
+    }
+    UE_LOGI("save_browser: SaveGames dir = '%ls'", dir.c_str());
+    return dir;
 }
 
 // VOTV's own subsave classifier (lib_C CDO; pure string logic). False on resolve
@@ -346,6 +366,8 @@ bool EnumerateSaves(std::vector<SaveInfo>& out) {
     ParseScanList(items, def, out);  // synchronous convenience path (dev probe)
     return true;
 }
+
+std::wstring SaveGamesDir() { return ResolveSaveGamesDir(); }
 
 bool SlotExists(const std::wstring& slot) {
     if (slot.empty() || !ResolveGs() || !g_doesExistFn) return false;

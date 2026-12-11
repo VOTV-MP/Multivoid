@@ -75,6 +75,7 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/core/game_thread.h"
+#include "ue_wrap/engine/save_browser.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/paths.h"  // ModDataDir, named at boot
 #include "ue_wrap/actors/prop.h"
@@ -556,7 +557,12 @@ void Start() {
     coop::save_transfer::RunSelftest();  // before any join arms the client: it drives the sink and resets it
     coop::object_content::Install(&session_runtime::Session());  // the Picture type's sink; its kinds register from their own Install
     coop::join_window_baseline::Install(&session_runtime::Session());
-    coop::save_transfer::CleanupStaleSlotsAtBoot();
+    // The SaveGames directory the engine names is asked once, on the game thread, and every other thread (the bulk worker that
+    // stages a received save, the session-start backup) reads the kept answer; the sweep is posted behind that ask.
+    ue_wrap::game_thread::Post([] {
+        ue_wrap::save_browser::SaveGamesDir();
+        coop::save_transfer::CleanupStaleSlotsAtBoot();
+    });
     // The player-list scoreboard (a second overlay surface, on tilde); the roster reads this
     // session.
     coop::roster::SetSession(&session_runtime::Session());

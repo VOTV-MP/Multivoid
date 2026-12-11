@@ -66,6 +66,12 @@ bool CreateNamedSave(const std::wstring& name, uint8_t mode, std::wstring& outSl
 // closes. Game thread.
 bool CreateNamedSaveUnique(const std::wstring& baseName, uint8_t mode, std::wstring& outSlot);
 
+// <ProjectSavedDir>/SaveGames/ with its trailing slash, as the ENGINE names it (the native GetProjectSavedDirectory, which
+// honours -saveddirsuffix). The engine is asked once, on the GAME thread, and the answer kept: any thread reads the kept
+// answer, and a call from another thread before it exists returns empty. A failed ask is final, said once, and empty from
+// then on. A file for slot `s` is this + s + ".sav". The mod primes it with a game-thread call at boot.
+std::wstring SaveGamesDir();
+
 // True iff a save slot already exists on disk (UGameplayStatics::DoesSaveGameExist).
 // Game thread only. Used by the picker to validate a typed New-Game name live.
 bool SlotExists(const std::wstring& slot);

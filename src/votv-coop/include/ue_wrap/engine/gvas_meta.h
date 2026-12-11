@@ -15,6 +15,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -44,8 +45,30 @@ struct GvasSlotMeta {
 // reached.
 bool ReadSlotMeta(const std::wstring& savPath, GvasSlotMeta& out);
 
+// The largest preview block ReadSlotPreview accepts. The game writes the preview from a SQUARE render
+// target a quarter of the primary monitor's height on a side (mainGamemode::getShot), so an 8K monitor
+// (4320 px) gives 1080 x 1080: 4.7 MB even as raw RGBA, and the encoded image is smaller. 8 MiB covers
+// the largest screen with room for an encoder's overhead; a block above it is not a screenshot.
+constexpr int32_t kMaxPreviewBytes = 8 * 1024 * 1024;
+
 // Harvest only `saveSlot_C::preview` (TArray<uint8> raw PNG/JPG screenshot bytes) from a `.sav`
-// file without deserializing the save. Any thread.
+// file without deserializing the save. Any thread, and it NEVER reaches the engine: pure file I/O, so
+// it is safe off the game thread. A save whose preview equals the class default has no such property
+// in the file (delta-vs-CDO, above); a fallback that asks the live save CDO for it is
+// engine access and belongs to the caller on the GAME thread, never here.
+//
+// Returns false when the file does not open, is not a saveSlot_C, holds no `preview`, or the block is
+// refused: cut short inside the block (Truncated), above kMaxPreviewBytes (Oversized), or a count the
+// tag does not hold (Malformed). Each refusal is counted and the first of each kind said once.
 bool ReadSlotPreview(const std::wstring& savPath, std::vector<uint8_t>& outBytes);
+
+// The same read over a copy of the file already in memory (a dev check that cuts a copy short, or a
+// caller that holds the bytes). Same thread and bounds contract.
+bool ReadSlotPreview(const uint8_t* data, size_t size, std::vector<uint8_t>& outBytes);
+
+enum class PreviewRefusal : uint8_t { Truncated, Oversized, Malformed, kCount };
+
+// How many times ReadSlotPreview refused a block for `why`, since the process began. Any thread.
+uint32_t PreviewRefusals(PreviewRefusal why);
 
 }  // namespace ue_wrap::gvas_meta

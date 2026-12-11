@@ -46,6 +46,15 @@ bool KeybindDisplayName(const wchar_t* name, std::wstring& out);
 bool ReadSettingsAutoGetup(bool& on);
 bool SetSettingsAutoGetup(bool on);
 
+// save_main.settings' autoscreenshot, the setting the game's own save reads to store a screenshot as the slot's preview
+// (saveSlot_C::save stores `preview` only when it is on). A write is memory only, as autoGetup's is, EXCEPT that the game's own
+// save_main_C::save, which runs right after a world save in the same Blueprint flow (mainGamemode.cpp:1203-1210), writes the
+// profile to disk with whatever the setting holds then: a caller that turned it on for one save gives it back from the
+// world-save written notice (save_to_slot_hook), which fires BEFORE that profile write. False when there is no profile or a
+// member does not resolve (said once). Game thread.
+bool ReadSettingsAutoscreenshot(bool& on);
+bool SetSettingsAutoscreenshot(bool on);
+
 // save_main_C::progressAchievement(name, popup = true, autosave), which lib_C's own entry forwards to:
 // the achievement progresses on this machine's profile, with its popup. False when it does not resolve.
 // Game thread.

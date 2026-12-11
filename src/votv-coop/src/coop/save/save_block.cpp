@@ -9,6 +9,7 @@
 #include "ue_wrap/world/world_singleton.h"
 #include "ue_wrap/engine/save_to_slot_hook.h"
 #include "ue_wrap/engine/world_identity.h"
+#include "ue_wrap/world/save_refusal.h"
 
 #include <atomic>
 #include <cstdint>
@@ -24,11 +25,9 @@ std::atomic<coop::net::Session*> g_session{nullptr};
 
 // --- Part 3 state: the native save-cycle gate (see the header) ---
 // The gamemode disableSave is held on, by slot, serial and world, taken from the world singleton
-// again once that fails. disableSave is a BP BoolProperty -- resolved via FindBoolProperty (real
-// byte+mask; never a raw whole-byte guess).
+// again once that fails. The switch itself is ue_wrap/world/save_refusal's (a BP BoolProperty read
+// and written as its real byte and bit).
 ue_wrap::CachedObjRef g_gm;
-int32_t g_disableSaveOff = -1;        // disableSave byte offset within the gamemode
-uint8_t g_disableSaveMask = 0;        // ...and its bit mask inside that byte
 
 void LogBlockedSave(const wchar_t* slot) {
     // Throttle: the first few blocks + every 20th. Autosave fires every few
@@ -90,27 +89,16 @@ void Tick(coop::net::Session* session) {
         // and the gate stays open from then on.
         void* gm = ue_wrap::world_singleton::Gamemode();
         if (!gm) return;
-        if (g_disableSaveOff < 0) {
-            static bool sNoField = false;
-            if (sNoField) return;
-            if (!R::FindBoolProperty(R::ClassOf(gm), L"disableSave", g_disableSaveOff, g_disableSaveMask)) {
-                sNoField = true;
-                UE_LOGE("save_block: mainGamemode_C.disableSave did not resolve -- native "
-                        "save-cycle gate NOT held (disk write-block still active)");
-                return;
-            }
-        }
         g_gm.Set(gm);
     }
 
-    auto* p = reinterpret_cast<uint8_t*>(g_gm.Raw()) + g_disableSaveOff;
-    if ((*p & g_disableSaveMask) == 0) {
-        *p |= g_disableSaveMask;
-        UE_LOGI("save_block: client native save cycle OFF -- disableSave=true on gamemode %p "
-                "(+0x%X mask 0x%02X; saveSlot_C::save gates gather+write on it, disk hook "
-                "stays as the belt)",
-                g_gm.Raw(), static_cast<unsigned>(g_disableSaveOff), g_disableSaveMask);
-    }
+    // The reader says once, and stays out, when the member does not resolve: the gate stays open from then on and the
+    // disk write-block stays active.
+    bool on = false;
+    if (!ue_wrap::save_refusal::ReadDisableSave(g_gm.Raw(), on) || on) return;
+    if (!ue_wrap::save_refusal::SetDisableSave(g_gm.Raw(), true)) return;
+    UE_LOGI("save_block: client native save cycle OFF -- disableSave=true on gamemode %p "
+            "(saveSlot_C::save gates gather+write on it, disk hook stays as the belt)", g_gm.Raw());
 }
 
 }  // namespace coop::save_block

@@ -174,6 +174,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/engine/umg_build.cpp
     src/ue_wrap/engine/save_browser.cpp
     src/ue_wrap/engine/gvas_meta.cpp
+    src/ue_wrap/engine/image_header.cpp
     src/ue_wrap/core/reflected_offset.cpp
     src/ue_wrap/core/call.cpp
     src/ue_wrap/core/fname_utils.cpp
@@ -200,6 +201,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/world/votv_lib.cpp
     src/ue_wrap/world/economy.cpp
     src/ue_wrap/world/profile.cpp
+    src/ue_wrap/world/save_refusal.cpp
     src/ue_wrap/world/event_list.cpp
     src/ue_wrap/world/order_economy.cpp
     src/ue_wrap/world/store_catalog.cpp

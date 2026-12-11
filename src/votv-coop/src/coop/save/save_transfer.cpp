@@ -29,10 +29,10 @@
 #include "coop/session/host_world_settle.h"  // whether the host's world has finished starting
 #include "coop/save/join_window_baseline.h"  // the capture instant's baselines and their flush
 #include "coop/save/join_capture.h"  // everything the join's reconcile records at the cut
-#include "coop/save/save_guard.h"
 #include "coop/save/save_indicator_suppress.h"  // detect the SAVED HUD across the join scratch save
 #include "coop/save/slot_file_read.h"  // the torn-read guard
 #include "l10n/l10n.h"                  // the host's too-large notice
+#include "ue_wrap/engine/save_browser.h"
 #include "ue_wrap/engine/engine.h"      // the host's current prop position
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/actors/prop.h"        // IsChipPile: a grabbed clump belongs to the convert stream
@@ -152,7 +152,7 @@ void BeginStreamFromBlob_(int slot, HostStream& hs, std::vector<uint8_t>&& bytes
 // One stable-read attempt for a slot still capturing; true once the blob is captured.
 bool TryCaptureBlob_(int slot, HostStream& hs) {
     namespace SR = coop::slot_file_read;
-    const fs::path file = coop::save_guard::SaveGamesDir() / (g_hostSlot + L".sav");
+    const fs::path file = fs::path(ue_wrap::save_browser::SaveGamesDir()) / (g_hostSlot + L".sav");
     std::vector<uint8_t> bytes;
     uint32_t crc = 0;
     switch (SR::PollStable(hs.read, file, slot, bytes, crc)) {
@@ -347,7 +347,7 @@ void CaptureAndBegin_(int peerSlot, HostStream& hs) {
     coop::save_indicator_suppress::End();
     if (captured) {
         const fs::path scratchFile =
-            coop::save_guard::SaveGamesDir() / (std::wstring(kHostXferSlot) + L".sav");
+            fs::path(ue_wrap::save_browser::SaveGamesDir()) / (std::wstring(kHostXferSlot) + L".sav");
         std::vector<uint8_t> bytes;
         bool got = coop::slot_file_read::ReadWholeFile(scratchFile, bytes) && !bytes.empty();
         // A second opinion, not the primary check, which is the producer's: save_capture refuses a
@@ -357,7 +357,7 @@ void CaptureAndBegin_(int peerSlot, HostStream& hs) {
         if (got && !g_hostSlot.empty()) {
             std::error_code sizeEc;
             const uint64_t canonical =
-                fs::file_size(coop::save_guard::SaveGamesDir() / (g_hostSlot + L".sav"), sizeEc);
+                fs::file_size(fs::path(ue_wrap::save_browser::SaveGamesDir()) / (g_hostSlot + L".sav"), sizeEc);
             if (!sizeEc && canonical > 0 && bytes.size() * 8 < canonical) {
                 UE_LOGW("save_transfer: slot %d -- live capture produced %zu B against a canonical "
                         "'%ls.sav' of %llu B: the game had not finished writing it. REFUSING to "
