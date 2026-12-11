@@ -34,6 +34,10 @@ namespace coop::prop_save_data {
 // Cheap after the first call per class; safe to ask on a birth path.
 bool Covers(void* actor);
 
+// Once per session: gives the lane its session for the sends the feeder makes, and registers the lane with the per-peer feeder
+// (coop/props/record_feeder) that carries a record too big for one blob.
+void Install(coop::net::Session* session);
+
 // Publish `actor`'s record. On the host that is PropSaveData to every peer; on a client it is
 // PropSaveDataIntent to the host, whose re-publish is also the acknowledgement. False when the class
 // is not covered, no peer could receive it, the capture fails, or the send did not take every chunk.

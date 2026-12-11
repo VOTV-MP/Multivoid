@@ -9,6 +9,7 @@
 #include "coop/props/disc_record_ceiling.h"
 #include "coop/props/prop_birth_ledger.h"          // the host birth path's traffic ledger
 #include "coop/props/prop_record_awaits.h"          // the records the host owes a dropper
+#include "coop/props/prop_save_data_internal.h"    // the send half and the codec give each other these
 #include "coop/props/prop_record_claims.h"         // the classes a lane owns of the record
 #include "coop/props/prop_record_gates.h"          // a class's say over who writes its record and when it lands
 #include "coop/items/save_record_wire.h"
@@ -108,11 +109,11 @@ constexpr int    kRetriesPerFrame = 4;
 constexpr int    kMaxRetryTries   = 8;
 constexpr uint64_t kRetryBackoffMs = 250;   // doubled per attempt; the refusal is usually a full queue
 struct Refused {
-    int      peerSlot = -1;    // -1 = it was a broadcast
     int      tries    = 0;
     uint64_t nextTryMs = 0;
 };
-std::map<std::wstring, Refused> g_retry;
+// Per (key, slot): -1 is a refused broadcast, a slot is a refused send to that one peer, so two refused slots of one publish keep two retries.
+std::map<std::pair<std::wstring, int>, Refused> g_retry;
 coop::net::Session* g_session = nullptr;          // for the retry, which has no caller of its own
 
 
@@ -383,43 +384,6 @@ bool LandRecord(const std::wstring& key, SR::SaveRecord&& rec, uint8_t senderSlo
     return false;
 }
 
-bool SendBody(coop::net::Session* s, int peerSlot, const std::wstring& key,
-              const SR::SaveRecord& rec, size_t* bytesOut = nullptr) {
-    const std::vector<uint8_t> body = BuildBody(key, rec);
-    if (bytesOut) *bytesOut = body.size();
-    if (body.size() > coop::disc_record::MaxBodyBytes()) {
-        UE_LOGW("prop_save_data: record for key '%ls' is %zu B, over the %zu cap -- REFUSED, not "
-                "truncated; that prop's state stays where it is. If this fires on a legitimate "
-                "prop the cap is wrong, not the prop.",
-                key.c_str(), body.size(), coop::disc_record::MaxBodyBytes());
-        return false;
-    }
-    const bool host = PT::SessionIsHost();
-    const coop::net::ReliableKind kind = host ? coop::net::ReliableKind::PropSaveData
-                                              : coop::net::ReliableKind::PropSaveDataIntent;
-    const bool ok = (peerSlot < 0)
-        ? coop::blob_chunks::SendBlob(s, kind, g_blobSeq++, body)
-        : coop::blob_chunks::SendBlobToSlot(s, peerSlot, kind, g_blobSeq++, body);
-    if (!ok) {
-        // blob_chunks' own contract: a refused blob is retried whole under a fresh seq. Doing that
-        // is what makes the header's "a dropped record is a permanent divergence" false, so the
-        // key goes on the retry register rather than into a warning nobody can act on.
-        auto it = g_retry.find(key);
-        if (it != g_retry.end()) {
-            it->second.peerSlot = peerSlot;   // the same key refused again: keep its attempt count
-        } else if (g_retry.size() < kMaxRetry) {
-            Refused r;
-            r.peerSlot = peerSlot;
-            g_retry[key] = r;
-        } else {
-            UE_LOGW("prop_save_data: the retry register is full (%zu) -- the record for key "
-                    "'%ls' is dropped and that peer's copy of this prop stays divergent",
-                    kMaxRetry, key.c_str());
-        }
-    }
-    return ok;
-}
-
 // The host's re-publish of a client's record intent that landed: its OWN copy for a class whose fields a lane owns (the
 // client's bytes there carry values the keep did not take), the client's bytes for every other class.
 void RepublishLanded(coop::net::Session* s, void* actor, const std::wstring& key, const SR::SaveRecord& rec) {
@@ -428,10 +392,37 @@ void RepublishLanded(coop::net::Session* s, void* actor, const std::wstring& key
         ++g_republishedOwn;
         if (!s_raw) { Publish(s, actor, key); return; }
     }
-    SendBody(s, -1, key, rec);
+    internal::SendBody(s, -1, key, BuildBody(key, rec));
 }
 
 }  // namespace
+
+namespace internal {
+// The record lane's capture, split from its send: the actor's own getData, the body of it. False when the capture fails.
+bool CaptureBody(void* actor, const std::wstring& key, std::vector<uint8_t>& body) {
+    SR::SaveRecord rec;
+    if (!SR::CaptureRecord(actor, rec)) return false;
+    coop::dev::food_clock_probe::NotePublish(actor, key, rec);
+    body = BuildBody(key, rec);
+    return true;
+}
+
+uint32_t NextBlobSeq() { return g_blobSeq++; }
+
+// blob_chunks' own contract: a refused blob is retried whole under a fresh seq. Doing that is what makes the header's "a
+// dropped record is a permanent divergence" false, so the key goes on the retry register rather than into a warning nobody
+// can act on.
+void NoteRefused(const std::wstring& key, int peerSlot) {
+    if (g_retry.count({key, peerSlot})) return;   // the same key refused again: keeps its attempt count
+    if (g_retry.size() < kMaxRetry) {
+        g_retry[{key, peerSlot}] = Refused{};
+    } else {
+        UE_LOGW("prop_save_data: the retry register is full (%zu) -- the record for key "
+                "'%ls' is dropped and that peer's copy of this prop stays divergent",
+                kMaxRetry, key.c_str());
+    }
+}
+}  // namespace internal
 
 bool Covers(void* actor) {
     if (!actor) return false;
@@ -449,14 +440,14 @@ bool Publish(coop::net::Session* s, void* actor, const std::wstring& key, size_t
     if (coop::prop_record_awaits::StillAwaited(key)) return false;       // the author's own record is still in flight
     g_session = s;
     if (!Covers(actor)) { coop::dev::food_clock_probe::NoteRefused(actor); return false; }
-    SR::SaveRecord rec;
-    if (!SR::CaptureRecord(actor, rec)) {
+    std::vector<uint8_t> body;
+    if (!internal::CaptureBody(actor, key, body)) {
         UE_LOGW("prop_save_data: getData failed on the prop keyed '%ls' -- no record published",
                 key.c_str());
         return false;
     }
-    coop::dev::food_clock_probe::NotePublish(actor, key, rec);
-    return SendBody(s, -1, key, rec, bytesOut);
+    if (bytesOut) *bytesOut = body.size();
+    return internal::SendBody(s, -1, key, body);
 }
 
 bool PublishHostBirth(coop::net::Session* s, void* actor) {
@@ -482,10 +473,9 @@ bool PublishToSlot(coop::net::Session* s, int peerSlot, void* actor, const std::
     if (coop::prop_record_awaits::StillAwaited(key)) return false;       // the author's own record is still in flight
     g_session = s;
     if (!Covers(actor)) { coop::dev::food_clock_probe::NoteRefused(actor); return false; }
-    SR::SaveRecord rec;
-    if (!SR::CaptureRecord(actor, rec)) return false;
-    coop::dev::food_clock_probe::NotePublish(actor, key, rec);
-    return SendBody(s, peerSlot, key, rec);
+    std::vector<uint8_t> body;
+    if (!internal::CaptureBody(actor, key, body)) return false;
+    return internal::SendBody(s, peerSlot, key, body);
 }
 
 bool PublishWithSpawn(coop::net::Session* s, void* actor, const coop::net::WireKey& key,
@@ -625,7 +615,7 @@ void DriveRetries() {
     for (auto it = g_retry.begin(); it != g_retry.end() && sent < kRetriesPerFrame;) {
         if (now < it->second.nextTryMs) { ++it; continue; }
         void* actor = nullptr;
-        const auto read = coop::prop_key_index::Resolve(it->first, &actor);
+        const auto read = coop::prop_key_index::Resolve(it->first.first, &actor);
         if (read == coop::prop_key_index::Read::Pending) {  // cannot tell yet: ask again after the base wait
             it->second.nextTryMs = now + kRetryBackoffMs;
             ++it;
@@ -635,7 +625,7 @@ void DriveRetries() {
         if (it->second.tries >= kMaxRetryTries) {
             UE_LOGW("prop_save_data: gave up re-sending the record for key '%ls' after %d "
                     "attempts -- that peer's copy of this prop stays divergent",
-                    it->first.c_str(), kMaxRetryTries);
+                    it->first.first.c_str(), kMaxRetryTries);
             it = g_retry.erase(it);
             continue;
         }
@@ -647,8 +637,8 @@ void DriveRetries() {
         // state that produced the refusal.
         ++it->second.tries;
         it->second.nextTryMs = now + (kRetryBackoffMs << (it->second.tries - 1));
-        const int slot = it->second.peerSlot;
-        const std::wstring key = it->first;
+        const int slot = it->first.second;
+        const std::wstring key = it->first.first;
         ++sent;
         const bool ok = (slot < 0) ? Publish(g_session, actor, key)
                                    : PublishToSlot(g_session, slot, actor, key);
@@ -766,7 +756,10 @@ void OnPeerGone(uint8_t senderSlot) {
 }
 
 namespace dev {
-bool Unsettled(const std::wstring& key) { return g_parked.count(key) != 0 || g_retry.count(key) != 0; }
+bool Unsettled(const std::wstring& key) {
+    const auto it = g_retry.lower_bound({key, -2});   // every slot of the key, a refused broadcast (-1) first
+    return g_parked.count(key) != 0 || (it != g_retry.end() && it->first.first == key);
+}
 void SetLandObserver(LandObserver fn) { g_landObserver = fn; }
 const SR::SaveRecord* LandedRecord() { return g_landRecord; }
 

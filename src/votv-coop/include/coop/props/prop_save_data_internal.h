@@ -1,0 +1,30 @@
+// coop/props/prop_save_data_internal.h -- what the record lane's two files give each other: prop_save_data.cpp (the codec, the
+// park, the apply, the retry register) and prop_save_data_lane.cpp (the send half: the per-slot routing through the feeder, the
+// lane's operations for it, and the bulk sink). Not an API: only those files include it. Game thread unless said.
+
+#pragma once
+
+#include "coop/props/record_feeder.h"
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace coop::net { class Session; }
+
+namespace coop::prop_save_data::internal {
+
+// The record lane's capture, split from its send: the actor's own getData, built into the lane's body. False when it fails.
+bool CaptureBody(void* actor, const std::wstring& key, std::vector<uint8_t>& body);
+
+// The next assembly id of this sender's blobs.
+uint32_t NextBlobSeq();
+
+// A refused send goes on the retry register under (key, slot): -1 is a refused broadcast.
+void NoteRefused(const std::wstring& key, int peerSlot);
+
+// Sends the body to every ready peer (peerSlot < 0) or to one slot, small or through the feeder. False when the transport refused
+// a send (it is on the retry register then) or the body is over the lane's bound.
+bool SendBody(coop::net::Session* s, int peerSlot, const std::wstring& key, const std::vector<uint8_t>& body);
+
+}  // namespace coop::prop_save_data::internal

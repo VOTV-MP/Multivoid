@@ -171,6 +171,8 @@ private:
 
 // The process's feeder, and the lanes' calls into it.
 Feeder& Get();
+// A lane registers its operations once, when it installs.
+void RegisterLane(Lane lane, const LaneOps& ops);
 
 // The session's wiring: the connection handles, the backlog test, the bulk sender. Once per session, from the props subsystem.
 void Install(coop::net::Session* session);

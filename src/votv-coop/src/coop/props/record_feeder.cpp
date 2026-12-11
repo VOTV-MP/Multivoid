@@ -235,13 +235,13 @@ void Feeder::Turn_(const PeerKey& pk, PeerFeed& pf, uint64_t now) {
             pf.inTries = e.tries;
             pf.inFanout = e.fanout;
             pf.dirty.erase(k);
-            ops.sent(pf.slot, k, body, head, true);
+            if (ops.sent) ops.sent(pf.slot, k, body, head, true);
             UE_LOGI("record_feeder: slot %d %s key '%ls' streams %zu B", pf.slot, LaneName(k.lane), k.key.c_str(), body.size());
             return;
         }
         if (ops.sendSmall(pf.slot, k, body, head)) {
             pf.dirty.erase(k);
-            ops.sent(pf.slot, k, body, head, false);
+            if (ops.sent) ops.sent(pf.slot, k, body, head, false);
             return;
         }
         Backoff_(pf, k, now, "the transport refused it");
@@ -281,6 +281,8 @@ void Install(coop::net::Session* session) {
     };
     g_feeder.SetEnv(std::move(env));
 }
+
+void RegisterLane(Lane lane, const LaneOps& ops) { g_feeder.SetLane(lane, ops); }
 
 void Tick() { g_feeder.Tick(); }
 void OnPeerGone(int slot) { g_feeder.OnPeerGone(slot); }
