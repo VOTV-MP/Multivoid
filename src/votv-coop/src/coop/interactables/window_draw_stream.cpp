@@ -88,7 +88,9 @@ std::deque<HostIntent>        g_intents;   // HOST
 std::deque<N::WindowDrawPayload> g_inbound;   // CLIENT
 
 uint64_t g_sent = 0, g_applied = 0, g_echoSkipped = 0, g_reordered = 0, g_wrongKey = 0, g_intentsRefused = 0, g_sendFailed = 0;
+uint64_t g_pictures = 0;
 uint32_t g_lastSeq = 0;
+bool g_awaiting = true;   // CLIENT: no picture has landed in this life yet
 
 // ---- the window singleton, found by the shared scan ----
 void*    g_window = nullptr;
@@ -138,7 +140,7 @@ void* ResolveWindow() {
 }
 
 // The window's key: the hash of its portable identity, the same on every peer of one world.
-uint64_t WindowKey() {
+uint64_t KeyOfWindow() {
     if (g_windowKey != 0) return g_windowKey;
     void* const w = ResolveWindow();
     if (!w) return 0;
@@ -162,7 +164,7 @@ void SendHostDraws(N::Session* s) {
         detail::g_hostOut.clear();
         return;
     }
-    const uint64_t key = WindowKey();
+    const uint64_t key = KeyOfWindow();
     for (const detail::HostDraw& h : detail::g_hostOut) {
         N::WindowDrawPayload p{};
         p.seq = h.seq;
@@ -320,6 +322,20 @@ void Install(coop::net::Session* session) {
     RegisterWithScanHub();
 }
 
+void* Window() { return ResolveWindow(); }
+
+uint64_t WindowKey() { return KeyOfWindow(); }
+
+bool AwaitingPicture() { return g_awaiting && detail::IsClient(); }
+
+void OnPictureApplied(uint32_t seq) {
+    g_lastSeq = seq;
+    g_awaiting = false;
+    detail::g_predicted.clear();   // the picture replaced what the canvas held: a dab drawn before it is drawn again from its echo
+    ++g_pictures;
+    UE_LOGI("window_draw_stream: the picture landed at stream position %u", seq);
+}
+
 void OnIntent(const coop::net::WindowStrokePayload& payload, uint8_t senderPeerSlot) {
     if (!detail::IsHost() || senderPeerSlot == 0 || senderPeerSlot >= N::kMaxPeers) return;
     if (g_intents.size() >= kMaxQueued) {
@@ -399,6 +415,7 @@ Stats StatsNow() {
     st.unreadOpac = detail::g_unreadOpac;
     st.wrongKey = g_wrongKey;
     st.intentsRefused = g_intentsRefused;
+    st.pictures = g_pictures;
     return st;
 }
 
@@ -419,6 +436,8 @@ void OnDisconnect() {
     detail::g_cancelled = detail::g_dirtifyRefused = detail::g_hostLost = detail::g_unreadOpac = 0;
     g_sent = g_applied = g_echoSkipped = g_reordered = g_wrongKey = g_intentsRefused = g_sendFailed = 0;
     g_lastSeq = 0;
+    g_awaiting = true;
+    g_pictures = 0;
     g_dropDone = false;
     WC::ReleaseBrush();
 }

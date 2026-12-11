@@ -20,6 +20,7 @@
 #include "coop/net/refusal_tally.h"
 #include "coop/object_content/content_dev.h"
 #include "coop/object_content/kinds/custom_picture.h"   // OnPeerLeft
+#include "coop/object_content/kinds/window_grime.h"     // OnPeerWorldReady: the window's picture is owed every joiner
 #include "coop/player/slot_count.h"  // kMaxPeers
 #include "coop/net/session.h"
 #include "ue_wrap/core/log.h"
@@ -328,6 +329,7 @@ void ClearHeld() {
 void OnPeerWorldReady(int slot) {
     if (!detail::IsHost() || slot < 1 || slot >= coop::players::kMaxPeers) return;
     custom_picture::OnPeerWorldReady(slot);   // the host's picture table, behind its save
+    window_grime::OnPeerWorldReady(slot);     // the window's picture, which carries the stream position the joiner holds its draws against
     std::vector<detail::state::Owed> owed;
     detail::state::OwedTo(slot, owed);
     for (const detail::state::Owed& o : owed) {

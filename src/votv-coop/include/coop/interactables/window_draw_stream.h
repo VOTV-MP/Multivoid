@@ -39,6 +39,16 @@ void Tick();
 // Session teardown: drop queued draws and release the brush material.
 void OnDisconnect();
 
+// The window and the key (the portable identity's hash) the picture kind and the wire name it by; null and 0 until the scan has found it.
+void* Window();
+uint64_t WindowKey();
+
+// CLIENT: no picture of the window has landed in this life yet, or none since a gap: the stream's draws wait for it.
+bool AwaitingPicture();
+
+// CLIENT: the host's picture of the window, reflecting the stream up to `seq`, was drawn (the picture kind's apply).
+void OnPictureApplied(uint32_t seq);
+
 // What a drill reads. Game thread.
 struct Stats {
     uint32_t hostSeq = 0;         // HOST: the window's draw count
@@ -53,6 +63,7 @@ struct Stats {
     uint64_t unreadOpac = 0;      // HOST: draws whose brush scalars did not read
     uint64_t wrongKey = 0;        // draws for a window other than this one's
     uint64_t intentsRefused = 0;  // HOST: client dabs dropped (queue full)
+    uint64_t pictures = 0;        // CLIENT: pictures of the window drawn
 };
 Stats StatsNow();
 

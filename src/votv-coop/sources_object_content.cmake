@@ -13,6 +13,7 @@ set(VOTVCOOP_OBJECT_CONTENT_SOURCES
     src/coop/object_content/content_send.cpp
     src/coop/object_content/content_sink.cpp
     src/coop/object_content/content_state.cpp
+    src/coop/object_content/formats/jpeg.cpp
     src/coop/object_content/formats/png.cpp
     src/coop/object_content/formats/png_decode.cpp
     src/coop/object_content/kinds/custom_picture.cpp
@@ -34,4 +35,5 @@ set(VOTVCOOP_OBJECT_CONTENT_SOURCES
     src/coop/object_content/kinds/whiteboard_index.cpp
     src/coop/object_content/kinds/whiteboard_lane.cpp
     src/coop/object_content/kinds/whiteboard_reach.cpp
+    src/coop/object_content/kinds/window_grime.cpp
 )

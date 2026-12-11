@@ -160,6 +160,19 @@ bool DrawSignatureOk() {
     return g_drawSigOk;
 }
 
+bool TargetSize(void* window, int32_t& w, int32_t& h) {
+    if (!window || g_offSize < 0) return false;
+    w = ReadField<int32_t>(window, g_offSize);
+    h = ReadField<int32_t>(window, g_offSize + 4);
+    return w > 0 && h > 0;
+}
+
+// A TArray as the engine lays it out, for the byte arrays that cross getCode and BytesToImage.
+struct ByteArray {
+    uint8_t* data;
+    int32_t  num, max;
+};
+
 }  // namespace
 
 bool EnsureResolved() {
@@ -312,6 +325,11 @@ bool HoldsActor(void* mainPlayer, void* actor) {
     return g_offHolding >= 0 && ReadField<void*>(mainPlayer, g_offHolding) == actor;
 }
 
+bool SessionOpen(void* window) {
+    if (!window || !g_resolved.load(std::memory_order_acquire)) return false;
+    return (ReadField<uint8_t>(window, g_cvByte) & g_cvMask) != 0;
+}
+
 bool IsSignalPlaying() {
     void* gm = world_singleton::Gamemode();
     if (!gm) return false;
@@ -350,6 +368,72 @@ bool DrawDab(void* window, const Dab& d) {
     f.Set<FVector2D>(L"CoordinatePosition", FVector2D{0.f, 0.f});
     f.Set<FVector2D>(L"CoordinateSize", FVector2D{1.f, 1.f});
     f.Set<float>(L"Rotation", d.rot);
+    f.Set<FVector2D>(L"PivotPoint", FVector2D{0.5f, 0.5f});
+    return Call(canv, f);
+}
+
+bool ReadPicture(void* window, std::vector<uint8_t>& out) {
+    out.clear();
+    if (!window || !R::IsLive(window) || !g_resolved.load(std::memory_order_acquire)) return false;
+    static void* s_getCode = nullptr;
+    if (!s_getCode) s_getCode = R::FindFunction(g_winCls, L"getCode");
+    ParamFrame f(s_getCode);
+    if (!f.valid() || f.ParamOffset(L"bytearray") < 0 || !Call(window, f)) return false;
+    const ByteArray a = f.Get<ByteArray>(L"bytearray");
+    if (a.data && a.num > 0) out.assign(a.data, a.data + a.num);
+    if (a.data) R::EngineFree(a.data);  // the out copy is ours; the window keeps its own in `gotcode`
+    return !out.empty();
+}
+
+bool DrawPicture(void* window, const uint8_t* jpeg, size_t len) {
+    if (!window || !R::IsLive(window) || !jpeg || len == 0 || len > static_cast<size_t>(INT32_MAX) ||
+        !g_resolved.load(std::memory_order_acquire) || IsSignalPlaying())
+        return false;
+    int32_t w = 0, h = 0;
+    if (!TargetSize(window, w, h)) return false;
+    static void* s_libCdo = nullptr;
+    static void* s_toImage = nullptr;
+    static void* s_drawTex = nullptr;
+    if (!s_toImage) {
+        s_libCdo = R::FindClassDefaultObject(L"LowEntryExtendedStandardLibrary");
+        void* lib = R::FindClass(L"LowEntryExtendedStandardLibrary");
+        s_toImage = lib ? R::FindFunction(lib, L"BytesToImage") : nullptr;
+        void* canvasCls = R::FindClass(L"Canvas");
+        s_drawTex = canvasCls ? R::FindFunction(canvasCls, L"K2_DrawTexture") : nullptr;
+        if (!s_libCdo || !s_toImage || !s_drawTex)
+            UE_LOGE("window_canvas: the picture draw did not resolve (lib=%p BytesToImage=%p K2_DrawTexture=%p)", s_libCdo,
+                    s_toImage, s_drawTex);
+    }
+    if (!s_libCdo || !s_toImage || !s_drawTex) return false;
+    struct InArray {
+        const uint8_t* data;
+        int32_t num, max;
+    };
+    ParamFrame img(s_toImage);
+    if (!img.valid() || img.ParamOffset(L"ByteArray") < 0 || img.ParamOffset(L"ReturnValue") < 0) return false;
+    img.Set<InArray>(L"ByteArray", InArray{jpeg, static_cast<int32_t>(len), static_cast<int32_t>(len)});
+    img.Set<uint8_t>(L"ImageFormat", 2);   // LowEntry's JPEG, the format getCode encodes
+    img.Set<int32_t>(L"Index", 0);
+    img.Set<int32_t>(L"Length", 0x7FFFFFFF);
+    if (!Call(s_libCdo, img)) return false;
+    void* const tex = img.Get<void*>(L"ReturnValue");
+    if (!tex || !R::IsLive(tex)) return false;
+    // The window's own session, as a stroke opens it: the draw lands in the target the way a dab does, and the session closes
+    // itself. Never setCode: it ends the draw, which deletes the canvas the next dab draws into.
+    ParamFrame open(g_canvasEvent);
+    if (!open.valid() || !Call(window, open)) return false;
+    void* const canv = ReadField<void*>(window, g_offCanv);
+    if (!canv || !R::IsLive(canv)) return false;
+    ParamFrame f(s_drawTex);
+    if (!f.valid() || f.ParamOffset(L"RenderTexture") < 0 || f.ParamOffset(L"BlendMode") < 0) return false;
+    f.Set<void*>(L"RenderTexture", tex);
+    f.Set<FVector2D>(L"ScreenPosition", FVector2D{0.f, 0.f});
+    f.Set<FVector2D>(L"ScreenSize", FVector2D{static_cast<float>(w), static_cast<float>(h)});
+    f.Set<FVector2D>(L"CoordinatePosition", FVector2D{0.f, 0.f});
+    f.Set<FVector2D>(L"CoordinateSize", FVector2D{1.f, 1.f});
+    f.Set<FLinearColor>(L"RenderColor", FLinearColor{1.f, 1.f, 1.f, 1.f});
+    f.Set<uint8_t>(L"BlendMode", 0);  // opaque: the picture replaces the target
+    f.Set<float>(L"Rotation", 0.f);
     f.Set<FVector2D>(L"PivotPoint", FVector2D{0.5f, 0.5f});
     return Call(canv, f);
 }

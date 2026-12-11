@@ -72,6 +72,24 @@ Snapshot Revisions() {
     return s;
 }
 
+// A kind that numbers its own stream (Adapter::streamRev): its picture is read fresh at every send and carries the stream's position,
+// read right after the capture on the same step. Nothing is cached and the board's own revision never moves, so a joiner is never owed
+// it by a revision: the kind queues it itself.
+Got CaptureStreamed(const Adapter& a, BoardKey b, uint64_t nowMs, Picture& out) {
+    const auto it = g_boards.find(b);
+    if (it != g_boards.end() && it->second.lastCaptureMs != 0 && nowMs - it->second.lastCaptureMs < kBoardIntervalMs) return Got::Soon;
+    void* const obj = a.resolve(b.key);
+    if (!obj) return Got::NoObject;
+    if (a.captureBusy && a.captureBusy(obj)) return Got::Soon;
+    B::Bytes bytes;
+    if (!a.capture || !a.capture(obj, bytes) || bytes.empty()) return Got::NoObject;
+    const uint32_t rev = a.streamRev(b.key);
+    g_boards[b].lastCaptureMs = nowMs;
+    out.bytes = std::make_shared<const B::Bytes>(std::move(bytes));
+    out.rev = rev;
+    return Got::Ok;
+}
+
 }  // namespace
 
 uint32_t Revision(BoardKey b) {
@@ -119,6 +137,7 @@ void OwedTo(int slot, std::vector<Owed>& out) {
 }
 
 Got Capture(BoardKey b, uint64_t nowMs, Picture& out) {
+    if (const Adapter* const streamed = Find(b.kind); streamed && streamed->streamRev) return CaptureStreamed(*streamed, b, nowMs, out);
     const auto it = g_boards.find(b);
     // The cache is the picture of the board's current revision. A board nobody has written this session (revision 0)
     // may still have been changed by the game's own hand, so its cache is only as good as one interval.

@@ -373,6 +373,7 @@ Applied ApplyCopy(const Copy& c) {
     landing.len = c.bytes ? c.bytes->size() : 0;
     landing.decoded = c.decoded.get();
     landing.expected = &c.expected;
+    landing.rev = c.rev;
     switch (a->apply(obj, landing)) {
     case ApplyOutcome::Applied: {
         uint32_t rev = c.rev;

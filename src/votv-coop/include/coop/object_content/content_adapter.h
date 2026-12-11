@@ -73,6 +73,7 @@ struct Landing {
     size_t          len = 0;
     const Decoded*  decoded = nullptr;
     const Expected* expected = nullptr;
+    uint32_t        rev = 0;   // the revision the host sent the picture at (a client's copy of the host's picture; 0 on the host)
 };
 
 // A kind's own words to its game-side state, all optional.
@@ -122,6 +123,12 @@ struct Adapter {
     // The object's picture as the game's own encoder writes it (the LowEntry encode of its render target); false: none. Null only for a
     // kind with no claim key that is sent host to client alone (the kind sends its own pictures); an announced kind has one.
     bool (*capture)(void* obj, coop::net::bulk::Bytes& out) = nullptr;
+    // Whether the object cannot be captured now (a canvas open on it, a signal playing): the lane asks again on a later tick and the entry stays
+    // in the peer's send set. Null = never busy.
+    bool (*captureBusy)(void* obj) = nullptr;
+    // A kind that numbers its own stream of changes (the bay window's draws): the stream position, read on the same step as the capture, is the
+    // picture's revision on the wire, and the picture is read fresh at every send, never served from the lane's cache. Null = the lane's own.
+    uint32_t (*streamRev)(Key key) = nullptr;
     // Decodes the bytes (or takes what the format decoded) and draws them into the object, inside the ProcessEvent firewall.
     ApplyOutcome (*apply)(void* obj, const Landing& in) = nullptr;
     // The claims base's key string of the object, and back: the lane asks the claim table, and announces to joiners,

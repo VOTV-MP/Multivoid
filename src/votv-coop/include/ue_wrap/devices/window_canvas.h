@@ -64,12 +64,23 @@ bool IsDynamicBrush(void* material);
 // reads as corrupt, and then both are 0.
 bool ReadBrushScalars(void* material, float& opac, float& col);
 
+// Whether a stroke session is open on the window (its `cv`). A plain load.
+bool SessionOpen(void* window);
+
 // Signal playback owns the world's render-target canvas; the window refuses to draw meanwhile.
 bool IsSignalPlaying();
 
 // Replay one draw on `window`: open or join the session through Canvas, then draw with a brush material instance this module
 // owns (a sponge) or the constant dirt material (a splotch). False when anything is unresolved. Game thread.
 bool DrawDab(void* window, const Dab& d);
+
+// The window's picture as the game's own getCode encodes it: JPEG bytes. False when it did not run. Game thread.
+bool ReadPicture(void* window, std::vector<uint8_t>& out);
+
+// Decode a JPEG with LowEntry's BytesToImage and draw it opaque over the whole target inside the window's own Canvas session (the
+// picture replaces what the target held; the session closes itself). False when anything is unresolved, the decoder gave no texture, or a
+// signal plays. Game thread.
+bool DrawPicture(void* window, const uint8_t* jpeg, size_t len);
 
 // The brush material instance of `sponge` (its dynmat), or null.
 void* SpongeBrush(void* sponge);

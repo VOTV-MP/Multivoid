@@ -10,6 +10,7 @@
 #include "coop/object_content/kinds/custom_picture.h"
 #include "coop/object_content/kinds/paper_drawable.h"
 #include "coop/object_content/kinds/whiteboard.h"
+#include "coop/object_content/kinds/window_grime.h"
 #include "coop/player/players_registry.h"  // LocalPeerId: whose free it is
 #include "coop/player/roster_ledger.h"     // OccupiedCount: the peers a fan-out goes to
 #include "coop/object_content/content_detail.h"  // the lane's own calls
@@ -97,6 +98,7 @@ void Install(coop::net::Session* session) {
     whiteboard::Install();
     paper_drawable::Install();
     custom_picture::Install();
+    window_grime::Install();
     dev::InstallHolds();
     coop::device_occupancy::RegisterFreeRev(&OnFreeRev);
     if (!ue_wrap::save_to_slot_hook::AddWritten(&OnWorldSaveWritten))
@@ -111,6 +113,7 @@ void Tick() {
     whiteboard::Tick(now);
     paper_drawable::Tick(now);
     custom_picture::Tick(now);
+    window_grime::Tick(now);
     detail::sink::DrainStrikes();
     detail::sink::FlushTally(now);
     detail::send::Tick(now);

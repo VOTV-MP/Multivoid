@@ -15,6 +15,7 @@
 #include "coop/object_content/kinds/custom_picture.h"
 #include "coop/object_content/kinds/paper_drawable.h"
 #include "coop/object_content/kinds/whiteboard.h"
+#include "coop/object_content/kinds/window_grime.h"
 #include "ue_wrap/core/log.h"
 
 #include "miniz.h"
@@ -551,6 +552,7 @@ bool RunSelftestBody() {
     TestStrikeCounts(check);
     whiteboard::SelfTest([&check](bool ok, const char* what) { check(ok, what); });
     paper_drawable::SelfTest([&check](bool ok, const char* what) { check(ok, what); });
+    window_grime::SelfTest([&check](bool ok, const char* what) { check(ok, what); });
     TestPaperFacts(check);
     custom_picture::SelfTest([&check](bool ok, const char* what) { check(ok, what); });
     TestBudgetFractions(check);
