@@ -30,6 +30,7 @@
 #include "ue_wrap/core/script_gate.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <deque>
 #include <iterator>
@@ -56,6 +57,7 @@ constexpr int32_t kMaxSide = B::kEncodeSides[0];
 constexpr int kDrainPerTick = 4;
 constexpr int kDropSaid = 8;             // a dropped picture is said this many times, then counted
 constexpr size_t kBarredMax = 256;       // the keys remembered as unreadable
+constexpr int64_t kReadGapMs = 250;      // no readback starts sooner than this after the previous one
 
 // One picture to read: where the host's list holds it.
 struct Job {
@@ -76,6 +78,7 @@ uint64_t g_nextTag = 1;
 bool     g_swept = false;
 bool     g_installed = false;
 bool     g_settled = false;
+int64_t  g_lastReadMs = 0;    // steady-clock ms of the last readback's start
 int      g_dropped = 0;       // the drops said at WARN
 int      g_droppedGone = 0;   // the drops said at INFO: each counts against its own cap
 
@@ -335,8 +338,15 @@ void TargetSize(int32_t w, int32_t h, int32_t& tw, int32_t& th) {
 }
 
 // The next queued picture: its list texture drawn over a render target and read back, in this frame, and handed to the worker.
+// With nobody connected or arriving the queue waits as it is (Tick calls this every tick, so it resumes by itself when a peer
+// comes); a pending peer counts, so a joiner's pictures warm while it downloads the save. A floor of kReadGapMs between two
+// readbacks bounds the hitch density whatever the encode takes.
 void StartNext() {
     if (g_flight.on || g_queue.empty()) return;
+    coop::net::Session* const s = D::Sess();
+    if (!s || s->connectedPeerCount() + s->pendingPeerCount() == 0) return;
+    const int64_t nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    if (g_lastReadMs != 0 && nowMs - g_lastReadMs < kReadGapMs) return;
     void* const world = coop::players::Registry::Get().Local();
     if (!world) return;   // no body of the host's to name the world by yet: the queue waits
     Job job = std::move(g_queue.front());
@@ -349,6 +359,7 @@ void StartNext() {
     }
     if (!WB::TextureSize(texture, sw, sh)) return Drop(job, "its texture's size did not read");
     TargetSize(sw, sh, w, h);
+    g_lastReadMs = nowMs;
     void* const rt = WB::CreateTarget(world, w, h);
     if (!rt) return Drop(job, "its render target was not made");
     if (WB::DrawTexture(world, rt, texture, w, h) != WB::DrawResult::Drawn) return Drop(job, "the texture did not draw");
@@ -462,6 +473,7 @@ void Clear() {
     uses::Clear();
     g_flight = Flight{};
     g_swept = false;
+    g_lastReadMs = 0;
     g_dropped = 0;
     g_droppedGone = 0;
 }
