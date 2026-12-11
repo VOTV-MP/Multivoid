@@ -188,6 +188,11 @@ void SetMirrorGate(MirrorGateFn fn);
 using ClaimEndedFn = void (*)(const wchar_t* key);
 void RegisterClaimEnded(ClaimEndedFn fn);
 
+// A lane that keeps the state of an object as its screen opened registers here to be told when the LOCAL open interface takes
+// the claim `key` (the rising edge of the interface, once per opening). Game thread.
+using ClaimBeganFn = void (*)(const wchar_t* key);
+void RegisterClaimBegan(ClaimBeganFn fn);
+
 // HOST: send the current claim table to a joining peer (world-ready replay).
 void QueueConnectBroadcastForSlot(int peerSlot);
 

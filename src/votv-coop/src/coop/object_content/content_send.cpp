@@ -46,6 +46,12 @@ bool Finish(BoardKey b, uint64_t nowMs, bool retried) {
     captured.bytes = bytes.data();
     captured.len = bytes.size();
     dev::Note(captured);
+    // A kind that knows what its object held when the canvas opened: a read with no stroke is not a write.
+    if (a->hooks.unchangedSinceOpen && a->hooks.unchangedSinceOpen(b.key, bytes)) {
+        dev::Note(dev::Event(dev::Seen::NoInk, b.kind, b.key));
+        Tell(a, b.key, true);
+        return true;
+    }
     // The drill's knob on a client (never set in play): the picture sent has its image data in two chunks.
     if (!IsHost() && dev::Red().relayRaw) bytes = dev::SplitIdat(bytes);
     B::BytesPtr picture = std::make_shared<const B::Bytes>(std::move(bytes));

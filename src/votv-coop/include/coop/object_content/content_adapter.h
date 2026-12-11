@@ -83,6 +83,9 @@ struct Hooks {
     // Game thread: a stream admitted with an `expected` id ended without applying (its bytes failed their walk, or the link
     // ended it). The kind ends the ask that admitted it.
     void (*onStreamFailed)(Key key, const Expected& expected) = nullptr;
+    // Game thread: a WRITE's capture of `key` (this peer's own drawing, not a fan-out's) came back. True: `bytes` is the object as
+    // its canvas opened, so nothing was drawn and nothing is sent; the write ends applied with no stream and no revision.
+    bool (*unchangedSinceOpen)(Key key, const coop::net::bulk::Bytes& bytes) = nullptr;
 };
 
 struct Adapter {

@@ -10,7 +10,8 @@
 # wrapper), then src/coop/ (gameplay and network), then src/ui/ and src/harness/, with the
 # resource scripts last. The developer drills and probes of src/coop/dev/ are a list of their
 # own (sources_dev.cmake), as are the cheat tools (sources_cheats.cmake), the props lanes
-# (sources_props.cmake), the world lanes (sources_world.cmake), the items lanes (sources_items.cmake) and the shot
+# (sources_props.cmake), the world lanes (sources_world.cmake), the items lanes (sources_items.cmake), the object-content lane
+# (sources_object_content.cmake) and the shot
 # mechanism (sources_shots.cmake), appended at the end.
 # The src/ue_wrap/ lines are two lists in sources_ue_wrap.cmake, expanded in place.
 
@@ -268,32 +269,6 @@ set(VOTVCOOP_SOURCES
     src/coop/save/save_transfer_selftest.cpp
     src/coop/save/slot_file_read.cpp
     src/coop/save/save_indicator_suppress.cpp
-    src/coop/object_content/content.cpp
-    src/coop/object_content/content_adapter.cpp
-    src/coop/object_content/content_budget.cpp
-    src/coop/object_content/content_dev.cpp
-    src/coop/object_content/content_selftest.cpp
-    src/coop/object_content/content_join.cpp
-    src/coop/object_content/content_send.cpp
-    src/coop/object_content/content_sink.cpp
-    src/coop/object_content/content_state.cpp
-    src/coop/object_content/formats/png.cpp
-    src/coop/object_content/formats/png_decode.cpp
-    src/coop/object_content/kinds/custom_picture.cpp
-    src/coop/object_content/kinds/custom_picture_cache.cpp
-    src/coop/object_content/kinds/custom_picture_dev.cpp
-    src/coop/object_content/kinds/custom_picture_forge.cpp
-    src/coop/object_content/kinds/custom_picture_gate.cpp
-    src/coop/object_content/kinds/custom_picture_host.cpp
-    src/coop/object_content/kinds/custom_picture_names.cpp
-    src/coop/object_content/kinds/custom_picture_rows.cpp
-    src/coop/object_content/kinds/custom_picture_store.cpp
-    src/coop/object_content/kinds/custom_picture_uses.cpp
-    src/coop/object_content/kinds/custom_picture_want.cpp
-    src/coop/object_content/kinds/whiteboard.cpp
-    src/coop/object_content/kinds/whiteboard_index.cpp
-    src/coop/object_content/kinds/whiteboard_lane.cpp
-    src/coop/object_content/kinds/whiteboard_reach.cpp
     src/coop/content_policy/offer.cpp
     src/coop/content_policy/offer_prompt.cpp
     src/coop/content_policy/policy.cpp
@@ -704,6 +679,8 @@ include(${CMAKE_CURRENT_LIST_DIR}/sources_world.cmake)
 list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_WORLD_SOURCES})
 include(${CMAKE_CURRENT_LIST_DIR}/sources_items.cmake)
 list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_ITEMS_SOURCES})
+include(${CMAKE_CURRENT_LIST_DIR}/sources_object_content.cmake)
+list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_OBJECT_CONTENT_SOURCES})
 include(${CMAKE_CURRENT_LIST_DIR}/sources_shots.cmake)
 list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_SHOTS_SOURCES})
 

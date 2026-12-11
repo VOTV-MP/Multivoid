@@ -12,6 +12,7 @@
 #include "coop/object_content/formats/png.h"
 #include "coop/object_content/formats/png_decode.h"
 #include "coop/object_content/kinds/custom_picture.h"
+#include "coop/object_content/kinds/paper_drawable.h"
 #include "coop/object_content/kinds/whiteboard.h"
 #include "ue_wrap/core/log.h"
 
@@ -521,6 +522,22 @@ void TestBudgetFractions(Checker& check) {
     check(kLink * 10 > keptHalf * 12, "the idle half alone would break the 20% rule: the fraction narrows for the Save");
 }
 
+// A paper's facts are a constant, so a hostile picture is held to 210 x 128 whatever key it names (the walk is the kind's format).
+void TestPaperFacts(Checker& check) {
+    const ObjectFacts facts = paper_drawable::ConstantFacts();
+    const Bytes idat = Chunk("IDAT", Bytes(100, 0x5A));
+    const Bytes iend = Chunk("IEND", {});
+    auto walk = [&](uint32_t w, uint32_t h) {
+        const Bytes b = Png(Ihdr(w, h), {idat, iend});
+        return formats::WalkPng(b.data(), b.size(), facts);
+    };
+    check(walk(210, 128) == FormatResult::Ok, "a 210 x 128 picture passes under the paper's facts");
+    check(walk(8192, 8192) == FormatResult::Dimensions, "an 8192 x 8192 header is refused under the paper's facts");
+    check(walk(210, 129) == FormatResult::Dimensions && walk(211, 128) == FormatResult::Dimensions,
+          "a paper picture of any other size is refused");
+    check(facts.boundBytes < kCeilingBytes, "a paper's bound is far under the lane's ceiling");
+}
+
 bool RunSelftestBody() {
     Checker check;
     TestPngWalk(check);
@@ -531,6 +548,8 @@ bool RunSelftestBody() {
     TestAdmitFacts(check);
     TestStrikeCounts(check);
     whiteboard::SelfTest([&check](bool ok, const char* what) { check(ok, what); });
+    paper_drawable::SelfTest([&check](bool ok, const char* what) { check(ok, what); });
+    TestPaperFacts(check);
     custom_picture::SelfTest([&check](bool ok, const char* what) { check(ok, what); });
     TestBudgetFractions(check);
     if (check.pass == check.total) {

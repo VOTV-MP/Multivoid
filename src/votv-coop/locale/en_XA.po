@@ -2442,6 +2442,9 @@ msgstr "[[Your body skin -- what you see looking down and what others see. Your 
 msgid "Your connection presented no key identity."
 msgstr "[[Your connection presented no key identity.]]"
 
+msgid "Your drawing on this paper was not saved."
+msgstr "[[Your drawing on this paper was not saved.]]"
+
 msgid "Your game could not leave this world for the main menu."
 msgstr "[[Your game could not leave this world for the main menu.]]"
 

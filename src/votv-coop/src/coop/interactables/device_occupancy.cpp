@@ -9,6 +9,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/net/session.h"
+#include "coop/object_content/kinds/paper_drawable.h"  // a paper's drawing is written before its screen is forced shut
 #include "coop/player/players_registry.h"
 #include "coop/props/prop_sound.h"
 #include "coop/session/net_pump.h"  // TickSerial: the aim memo's freshness clock
@@ -91,6 +92,12 @@ void FireClaimEnded(const std::wstring& key) {
     for (ClaimEndedFn fn : g_claimEnded) fn(key.c_str());
 }
 
+// The lanes told that the open interface took the local claim `key` (RegisterClaimBegan).
+std::vector<ClaimBeganFn> g_claimBegan;
+void FireClaimBegan(const std::wstring& key) {
+    for (ClaimBeganFn fn : g_claimBegan) fn(key.c_str());
+}
+
 // The lanes told of a free that carries a revision (RegisterFreeRev).
 std::vector<FreeRevFn> g_freeRev;
 
@@ -135,6 +142,7 @@ void AddDriver(Record& r, Driver d) {
         ++g_lanes[LaneOf(d)].stats.claimedOnClose;
     } else {
         g_ifaceKey = r.key;
+        FireClaimBegan(r.key);
         if (r.name.empty()) r.name = FreshMemoName(r.key);
     }
 }
@@ -423,6 +431,9 @@ void EndLocal(const std::wstring& keyIn) {
             // for its panel's own enter, as a refusal's does (DenyExit), and is as quiet.
             void* const widget = DS::ReadActiveInterface(local);
             if (widget && N::IsEditorWidget(widget)) N::CallQuit(widget, false);
+            // A paper's drawing is read by its own lane, with no quit call, before the screen is forced shut.
+            if (widget && N::IsPaperDrawWidget(widget))
+                coop::object_content::paper_drawable::OnClose(N::PaperOf(widget), "the host's end request");
             if (key.rfind(L"sat_", 0) == 0)
                 DenyExit(local, key, 0xFF, LoseWhy::EndedByHost, std::wstring(), true);
             else if (!DS::ForceExitInterface(local))
@@ -501,6 +512,7 @@ void Tick() {
     if (down) {
         if (void* const widget = DS::ReadActiveInterface(local)) {
             if (N::IsEditorWidget(widget)) N::CallQuit(widget, false);
+            if (N::IsPaperDrawWidget(widget)) coop::object_content::paper_drawable::OnClose(N::PaperOf(widget), "the player fell");
             DS::ForceExitInterface(local);
         }
         if (!g_ifaceKey.empty()) DropDriver(std::wstring(g_ifaceKey), kInterface, false);
@@ -576,6 +588,13 @@ void RegisterClaimEnded(ClaimEndedFn fn) {
     for (ClaimEndedFn f : g_claimEnded)
         if (f == fn) return;
     g_claimEnded.push_back(fn);
+}
+
+void RegisterClaimBegan(ClaimBeganFn fn) {
+    if (!fn) return;
+    for (ClaimBeganFn f : g_claimBegan)
+        if (f == fn) return;
+    g_claimBegan.push_back(fn);
 }
 
 void RegisterFreeRev(FreeRevFn fn) {

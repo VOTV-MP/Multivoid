@@ -1,0 +1,83 @@
+// coop/object_content/kinds/paper_drawable.h -- the drawable paper's kind of the object-content lane: a paper's drawing is the
+// same on every peer, judged by the host, and one writer holds a paper while it draws (the lane claim `draw_<hash of the
+// prop's key>`, which the interface driver takes at the screen's opening and this kind's lane keeps past its closing).
+//
+// A paper (`prop_paper_drawable_C`) keeps its drawing in a 210 x 128 render target `rt`. The game's own `ui_paperDraw_C::quit`
+// is the event that ends a drawing: the lane's script-gate watch on it (and the forced exits, which never run it) captures
+// `rt` and sends it, the host judges and applies it, and every other peer gets the host's re-encode.
+//
+// The kind is five files: paper_drawable.cpp (the adapter the lane calls and the claim rule), paper_drawable_index.cpp (the
+// papers of this world by their key, and the wake of a copy held for one), paper_drawable_lane.cpp (the claim, the close and
+// the baseline), paper_drawable_reach.cpp (who stands within reach of a paper) and paper_drawable_detail.h (what they share).
+
+#pragma once
+
+// THE ADAPTER'S MEMBERS (each is set, or null with its reason), the first half:
+//   kind, name, directions   2, "paper", both ways: a client sends its drawing, the host sends its copy.
+//   facts                    SET: the constant 210 x 128 and its PNG bound, for any key, on every role and thread; no table.
+//   reaches                  null: the reach is judged on the game thread, in mayWrite and in the claim's validate, from the
+//                            paper's own location; the net thread has no paper to measure.
+//   admit                    null: no stream answers an ask of this peer's; every stream is held by its bound and direction.
+//   format                   SET: the PNG walk (formats::WalkPng) under the constant facts.
+//   resolve                  SET: the paper by its key, the class checked, and only once its BeginPlay draw is behind it.
+//   mayWrite                 SET: the claim's holder and, for a client, 800 cm 3-D from its puppet to the paper.
+//   judge                    SET: the paper is live and the stream was admitted under the paper's size (kind and size only).
+//   ownsClass                SET: the paper class (a birth of it may let a parked copy apply).
+
+#include "coop/object_content/content_adapter.h"
+
+#include <cstdint>
+#include <functional>
+
+// THE ADAPTER'S MEMBERS, the second half:
+//   canvasOpen               SET: this peer's paper screen is open on that paper.
+//   capture                  SET: `rt` as the game's own LowEntry PNG encode, the render thread flushed first.
+//   apply                    SET: the PNG drawn onto `rt` (made by the paper's own setRt when absent), the blend the game's own
+//                            redraw of a saved drawing uses (Masked).
+//   claimKeyOf, parseClaimKey  SET: `draw_` and the 16 hex digits of the key; the kind is announced (host numbers revisions).
+//   hooks.onSendEnd          SET: the lane's drop of its claim once the picture's end is reached.
+//   hooks.unchangedSinceOpen SET: the capture equals the paper as its screen opened, so a read with no stroke sends nothing.
+//   hooks.onStreamFailed     null: no ask to end.
+// The kind's Tick holds the index's wake and the lane's baseline latch; OnWorldChange clears the index and the lane.
+
+namespace coop::object_content::paper_drawable {
+
+// The kind's number in the picture meta.
+inline constexpr Kind kKind = 2;
+
+// The paper's own render target, from the game's Blueprint (setRt: CreateRenderTarget2D(this, 210, 128, ...)).
+inline constexpr uint32_t kWidth = 210;
+inline constexpr uint32_t kHeight = 128;
+
+// The paper's facts, the game's constant: 210 x 128 and the bound of its PNG, whatever the key (the selftest holds the PNG walk
+// to them).
+ObjectFacts ConstantFacts();
+
+// Once at boot, from the lane's Install: the adapter, the claim class `draw_`, the claim lane. The dev knob
+// `content_paper_kind_off` skips the registration of the kind (the drill's red).
+void Install();
+
+// Each game tick, from the lane's Tick.
+void Tick(uint64_t nowMs);
+
+// The kind's pure cases, run by the lane's boot selftest: `check(ok, what)` is called once per case.
+void SelfTest(const std::function<void(bool, const char*)>& check);
+
+// The world the papers named is gone.
+void OnWorldChange();
+
+// The one close function of the lane (see paper_drawable_lane.cpp): the paper's screen is closing on this peer. `why` names the
+// path for the log. Called by the watch on `ui_paperDraw_C::quit` and by device_occupancy before it forces the interface out.
+void OnClose(void* paper, const char* why);
+
+namespace drill {
+// [dev] What the paper drill reads: the paper a key names (null when this peer has none), the key a paper is known by, the
+// claim key string of a key and back, and whether the host's view puts `slot`'s player within reach of the paper.
+void* PaperOf(Key key);
+bool KeyOf(void* paper, Key& out);
+bool ClaimKeyOf(Key key, wchar_t* out, size_t cap);
+bool ParseClaimKey(const wchar_t* claimKey, Key& key);
+bool InView(int slot, Key key);
+}  // namespace drill
+
+}  // namespace coop::object_content::paper_drawable

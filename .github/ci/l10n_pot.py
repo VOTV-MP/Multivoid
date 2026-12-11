@@ -63,6 +63,7 @@ ALLOWLIST = [
     "src/coop/interactables/claim_deny_gate.cpp",
     "src/coop/net/end_reason.cpp",
     "src/coop/object_content/kinds/custom_picture_names.cpp",
+    "src/coop/object_content/kinds/paper_drawable_lane.cpp",
     "src/coop/object_content/kinds/whiteboard_lane.cpp",
     "src/coop/player/local_body.cpp",
     "src/coop/player/nameplate.cpp",

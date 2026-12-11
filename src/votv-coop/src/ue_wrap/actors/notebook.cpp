@@ -48,7 +48,7 @@ int32_t OffsetOf(Slot& s, void* cls, const wchar_t* name) {
     return off;
 }
 
-Slot g_text, g_clipboard, g_box, g_paperDraw, g_uneditable;
+Slot g_text, g_clipboard, g_box, g_paperDraw, g_uneditable, g_paperRt, g_paperMat;
 
 // The object a pointer field of `owner` names, null while it is null, dead or the field is unknown.
 void* ReadObjectField(void* owner, Slot& slot, const wchar_t* field) {
@@ -76,6 +76,22 @@ void* PaperOf(void* drawWidget) {
     if (!IsPaperDrawWidget(drawWidget)) return nullptr;
     void* paper = ReadObjectField(drawWidget, g_paperDraw, L"paperDraw");
     return IsDrawablePaper(paper) ? paper : nullptr;
+}
+
+void* PaperRt(void* paper) {
+    return IsDrawablePaper(paper) ? ReadObjectField(paper, g_paperRt, L"rt") : nullptr;
+}
+
+void* PaperMaterial(void* paper) {
+    return IsDrawablePaper(paper) ? ReadObjectField(paper, g_paperMat, L"dynmat") : nullptr;
+}
+
+bool PaperSetupRt(void* paper) {
+    if (!IsDrawablePaper(paper)) return false;
+    void* fn = R::FindDispatchFunctionCached(R::ClassOf(paper), L"setRt");
+    if (!fn) return false;
+    ParamFrame frame(fn);
+    return frame.valid() && Call(paper, frame);
 }
 
 bool ReadPages(void* notebook, std::vector<std::wstring>& out) {

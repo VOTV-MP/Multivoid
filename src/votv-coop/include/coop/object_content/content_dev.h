@@ -38,6 +38,7 @@ enum class Seen : uint8_t {
     PenForced,     // the lane ended its own stroke. arg: a Force code below; arg2: the host's refusal reason for a Lost.
     RowHeld,       // CLIENT: a claim row of the board was held back from the mirror (content_hold_claim_rows_ms).
     CopyHeld,      // CLIENT: the host's picture of the board was held back from its apply (content_hold_copy_ms).
+    NoInk,         // this peer's write of an object read it back as its canvas opened: nothing was drawn, nothing is sent.
 };
 
 inline constexpr uint32_t kRefuseNotWriter = 1, kRefuseObject = 2, kRefuseDecode = 3;
@@ -79,6 +80,7 @@ struct Reds {
     bool structureOff = false;    // HOST: the structure walk passes every picture
     bool strikeOff = false;       // HOST: three strikes do not end the client
     bool budgetOff = false;       // HOST: the lane's egress budget lets every picture through
+    bool paperKindOff = false;    // ANY: the paper kind (2) is not registered on this peer
     uint32_t capSec = 0;          // HOST: the whiteboard class's age cap in seconds; 0 the product's
 };
 const Reds& Red();

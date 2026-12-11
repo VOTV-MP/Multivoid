@@ -21,13 +21,12 @@ void Register() {
     C::Register({L"radar", C::Match::Exact, 0, 0, kBound, 0});
     C::Register({L"reactor", C::Match::Exact, 0, 0, kBound, 0});
     C::Register({L"laptop", C::Match::Exact, 0, 0, kBound, 0});
-    // The per-instance keys: a SAT console's panel, a transformer's and an arcade cabinet's position, a notebook's and a
-    // drawable paper's prop.
+    // The per-instance keys: a SAT console's panel, a transformer's and an arcade cabinet's position, a notebook's prop. A drawable
+    // paper's `draw_` class is the paper kind's own (coop/object_content/kinds/paper_drawable.h: it carries the revision).
     C::Register({L"sat", C::Match::Prefix, 0, 0, kBound, 0});
     C::Register({L"tfm", C::Match::Prefix, 0, 0, kBound, 0});
     C::Register({L"arc", C::Match::Prefix, 0, 0, kBound, 0});
     C::Register({L"note", C::Match::Prefix, 0, 0, kBound, 0});
-    C::Register({L"draw", C::Match::Prefix, 0, 0, kBound, 0});
 }
 
 }  // namespace coop::device_occupancy::device_classes

@@ -78,3 +78,7 @@ CFG_INT(content_hold_copy_ms, "content_hold_copy_ms", "dev", 0, 0, 60000, "VOTVC
     "Developer knob of the handoff leg (a CLIENT): the host's copy of a picture waits this many ms before it is applied, so the "
     "host's free of the board arrives first and a pen-down made at the free meets the gate. Each held copy and its release is "
     "logged by board key. 0: no hold.")
+CFG_FLAG(content_paper_kind_off, "content_paper_kind_off", "dev", false, "VOTVCOOP_CONTENT_PAPER_KIND_OFF",
+    "Developer red arm of the paper drill (the peer the drill names, usually the HOST): never set. Kind 2, the drawable paper's picture, "
+    "is not registered on this peer: it admits no paper picture and sends none, so a drawing never reaches the remote copy and the "
+    "leg says FAIL at the drawer's send end and the remote's settle.")

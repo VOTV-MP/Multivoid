@@ -3141,6 +3141,10 @@ msgstr ""
 msgid "Your connection presented no key identity."
 msgstr ""
 
+#: src/coop/object_content/kinds/paper_drawable_lane.cpp
+msgid "Your drawing on this paper was not saved."
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 msgid "Your game could not leave this world for the main menu."
 msgstr ""
