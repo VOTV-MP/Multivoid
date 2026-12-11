@@ -23,6 +23,7 @@
 #include "ui/admin_panel.h"
 #include "ui/world_rules_panel.h"  // F1 > World > Rules (shown to everyone)
 #include "ui/net_stats_panel.h"
+#include "ui/palette.h"
 #include "ui/scale.h"
 #include "ui/bug_report_pane.h"
 #include "ui/cheat_panes.h"
@@ -495,10 +496,10 @@ void Render() {
         if (!Offered(cat, viewer)) continue;
         if (!firstCat) ImGui::Spacing();
         firstCat = false;
-        ImGui::PushStyleColor(ImGuiCol_Header,        ImVec4(0.18f, 0.20f, 0.25f, 1.00f));
-        ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ImVec4(0.26f, 0.30f, 0.38f, 1.00f));
-        ImGui::PushStyleColor(ImGuiCol_HeaderActive,  ImVec4(0.30f, 0.35f, 0.45f, 1.00f));
-        ImGui::PushStyleColor(ImGuiCol_Text,          ImVec4(0.55f, 0.82f, 1.00f, 1.00f));
+        ImGui::PushStyleColor(ImGuiCol_Header,        ui::palette::kNavBar);
+        ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ui::palette::kNavBarHover);
+        ImGui::PushStyleColor(ImGuiCol_HeaderActive,  ui::palette::kNavBarActive);
+        ImGui::PushStyleColor(ImGuiCol_Text,          ui::palette::kAccentText);
         ImGui::PushID(&cat);   // two entries may share a name (a category and a sub), never an id
         const bool open = ImGui::TreeNodeEx(l10n::Label(Name(cat.name, cat.dev), cat.name),
             ImGuiTreeNodeFlags_Framed | ImGuiTreeNodeFlags_DefaultOpen |

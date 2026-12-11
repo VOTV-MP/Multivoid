@@ -19,6 +19,7 @@
 #include "l10n/l10n.h"
 #include "ui/cheat_event_binds.h"
 #include "ui/overlay_hotkeys.h"
+#include "ui/palette.h"
 #include "ui/scale.h"
 
 #include "imgui.h"
@@ -145,12 +146,12 @@ void RenderEvents() {
     }
     if (binds.checking) ImGui::TextDisabled("%s", l10n::T("Checking your saved keybinds against the game's keys..."));
     if (binds.unavailable) {
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.55f, 0.45f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, ui::palette::kErrorTextSoft);
         ImGui::TextWrapped("%s", l10n::T("Your saved keybinds are off: the game's own key list could not be read."));
         ImGui::PopStyleColor();
     }
     if (binds.refusal.Active()) {
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.55f, 0.45f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, ui::palette::kErrorTextSoft);
         ImGui::TextWrapped("%s", RefusalText(binds.refusal).c_str());
         ImGui::PopStyleColor();
     }
@@ -173,9 +174,9 @@ void RenderEvents() {
             ImGui::SeparatorText(catName);
         }
         if (danger)
-            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.45f, 0.40f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Text, ui::palette::kErrorText);
         else if (ev.risk == ET::Risk::Caution)
-            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.85f, 0.45f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Text, ui::palette::kCautionText);
         ImGui::BeginDisabled(!canAsk);
         const bool clicked = ImGui::Button(ev.name, ImVec2(S(150.f), 0));
         ImGui::EndDisabled();
@@ -192,12 +193,12 @@ void RenderEvents() {
         char bindLabel[64];
         if (isCap) {
             std::snprintf(bindLabel, sizeof(bindLabel), "%s##bind", l10n::T("Press key..."));
-            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.65f, 0.45f, 0.12f, 1.0f));
-            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.75f, 0.55f, 0.18f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Button, ui::palette::kButtonCapture);
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ui::palette::kButtonCaptureHover);
         } else if (hasBind) {
             std::snprintf(bindLabel, sizeof(bindLabel), "%s##bind", keyText.c_str());
-            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.22f, 0.42f, 0.28f, 1.0f));
-            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.28f, 0.52f, 0.36f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Button, ui::palette::kButtonBound);
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ui::palette::kButtonBoundHover);
         } else {
             std::snprintf(bindLabel, sizeof(bindLabel), "%s##bind", l10n::T("Bind"));
         }
@@ -238,7 +239,7 @@ void RenderEvents() {
         else std::snprintf(dayText, sizeof(dayText), "-");
         ImGui::TextDisabled("%-7s", dayText);
         ImGui::SameLine();
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.55f, 0.85f, 0.95f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, ui::palette::kTimeText);
         ImGui::Text("%-9s", TimeText(ev.time));
         ImGui::PopStyleColor();
         bool forceClicked = false;
@@ -246,8 +247,8 @@ void RenderEvents() {
         if (box.hasBox) {
             ImGui::SameLine();
             if (!box.resolved) ImGui::TextDisabled("%s", l10n::T("[volume ?]"));
-            else if (box.shots == 0) ImGui::TextColored(ImVec4(0.5f, 0.9f, 0.5f, 1.0f), "%s", l10n::T("[FIRED]"));
-            else if (box.armed) ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.3f, 1.0f), "%s", l10n::T("[ARMED - walk in]"));
+            else if (box.shots == 0) ImGui::TextColored(ui::palette::kOkText, "%s", l10n::T("[FIRED]"));
+            else if (box.armed) ImGui::TextColored(ui::palette::kWarnText, "%s", l10n::T("[ARMED - walk in]"));
             else ImGui::TextDisabled("%s", l10n::T("[volume-gated]"));
             ImGui::SameLine();
             ImGui::PushID(ev.name);

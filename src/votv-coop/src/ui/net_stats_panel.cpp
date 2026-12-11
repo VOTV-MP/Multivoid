@@ -7,6 +7,7 @@
 #include "coop/net/net_stats.h"
 #include "coop/config/config.h"
 #include "ui/fonts.h"
+#include "ui/palette.h"
 #include "ui/scale.h"
 
 #include "imgui.h"
@@ -68,13 +69,6 @@ void SampleRing(const NS::Snapshot& s) {
     g_ringHead = (g_ringHead + 1) % kRing;
 }
 
-// Palette: rx = the roster sky, tx = the host amber (the slot-color family the
-// chat/scoreboard already use), so "down is blue, up is orange" reads instantly.
-constexpr ImU32 kRxCol   = IM_COL32(110, 205, 255, 255);
-constexpr ImU32 kTxCol   = IM_COL32(255, 179, 64, 255);
-constexpr ImU32 kDim     = IM_COL32(160, 165, 175, 255);
-constexpr ImU32 kBright  = IM_COL32(236, 238, 242, 255);
-
 ImU32 WithAlpha(ImU32 col, float a) {
     return (col & 0x00FFFFFFu) | (static_cast<ImU32>(std::clamp(a, 0.f, 1.f) * 255.f) << 24);
 }
@@ -109,7 +103,7 @@ void RateRow(ImDrawList* dl, float rowW, ImU32 col, bool down, double bps, uint6
 
     ImFont* font = ImGui::GetFont();
     const float totW = font->CalcTextSizeA(ImGui::GetFontSize(), 3.4e38f, 0.f, tot).x;
-    dl->AddText(ImVec2(pos.x + rowW - totW, pos.y), kDim, tot);
+    dl->AddText(ImVec2(pos.x + rowW - totW, pos.y), ui::palette::kStatsDim, tot);
 }
 
 // The 60 s sparkline: rx as a filled area, tx as a line on top. Shared max
@@ -118,7 +112,7 @@ void RateRow(ImDrawList* dl, float rowW, ImU32 col, bool down, double bps, uint6
 void Sparkline(ImDrawList* dl, float w, float h) {
     const ImVec2 p0 = ImGui::GetCursorScreenPos();
     ImGui::Dummy(ImVec2(w, h));
-    dl->AddRectFilled(p0, ImVec2(p0.x + w, p0.y + h), IM_COL32(255, 255, 255, 10), S(3.f));
+    dl->AddRectFilled(p0, ImVec2(p0.x + w, p0.y + h), ui::palette::kStatsGraphBg, S(3.f));
 
     float maxV = 2.f * 1024.f;
     for (int i = 0; i < kRing; ++i) maxV = std::max({maxV, g_rxRing[i], g_txRing[i]});
@@ -131,17 +125,17 @@ void Sparkline(ImDrawList* dl, float w, float h) {
         const float x0 = p0.x + dx * i, x1 = p0.x + dx * (i + 1);
         const float y0 = yOf(at(g_rxRing, i)), y1 = yOf(at(g_rxRing, i + 1));
         dl->AddQuadFilled(ImVec2(x0, y0), ImVec2(x1, y1),
-                          ImVec2(x1, p0.y + h), ImVec2(x0, p0.y + h), WithAlpha(kRxCol, 0.18f));
-        dl->AddLine(ImVec2(x0, y0), ImVec2(x1, y1), WithAlpha(kRxCol, 0.9f), S(1.2f));
+                          ImVec2(x1, p0.y + h), ImVec2(x0, p0.y + h), WithAlpha(ui::palette::kStatsRx, 0.18f));
+        dl->AddLine(ImVec2(x0, y0), ImVec2(x1, y1), WithAlpha(ui::palette::kStatsRx, 0.9f), S(1.2f));
     }
     for (int i = 0; i + 1 < kRing; ++i)     // tx: line only, on top
         dl->AddLine(ImVec2(p0.x + dx * i, yOf(at(g_txRing, i))),
                     ImVec2(p0.x + dx * (i + 1), yOf(at(g_txRing, i + 1))),
-                    WithAlpha(kTxCol, 0.9f), S(1.2f));
+                    WithAlpha(ui::palette::kStatsTx, 0.9f), S(1.2f));
 
     char peak[32];
     FmtRate(maxV, peak, sizeof(peak));
-    dl->AddText(ImVec2(p0.x + S(4.f), p0.y + S(1.f)), WithAlpha(kDim, 0.75f), peak);
+    dl->AddText(ImVec2(p0.x + S(4.f), p0.y + S(1.f)), WithAlpha(ui::palette::kStatsDim, 0.75f), peak);
 }
 
 // The row's subscriber. The lazy load runs first so a call_once still resolving on another
@@ -175,7 +169,7 @@ void Render() {
     ImGui::SetNextWindowBgAlpha(0.55f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, S(8.f));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(S(10.f), S(8.f)));
-    ImGui::PushStyleColor(ImGuiCol_Border, IM_COL32(255, 255, 255, 18));
+    ImGui::PushStyleColor(ImGuiCol_Border, ui::palette::kStatsBorder);
     const ImGuiWindowFlags flags =
         ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
         ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings |
@@ -192,8 +186,8 @@ void Render() {
             const ImVec2 pos = ImGui::GetCursorScreenPos();
             const float rowH = ImGui::GetTextLineHeight();
             dl->AddCircleFilled(ImVec2(pos.x + S(5.f), pos.y + rowH * 0.52f), S(3.5f),
-                                s.connected ? IM_COL32(120, 230, 130, 255)
-                                            : IM_COL32(120, 125, 135, 255));
+                                s.connected ? ui::palette::kStatsLinked
+                                            : ui::palette::kStatsUnlinked);
             ImGui::SetCursorScreenPos(ImVec2(pos.x + S(16.f), pos.y));
             char hdr[256];
             const auto peers = static_cast<unsigned long long>(s.peers);
@@ -204,7 +198,7 @@ void Render() {
                           peers, s.pingMaxMs);
             else
                 l10n::Fmt(hdr, sizeof(hdr), l10n::Tn("NET  %llu peer", "NET  %llu peers", peers), peers);
-            ImGui::PushStyleColor(ImGuiCol_Text, kBright);
+            ImGui::PushStyleColor(ImGuiCol_Text, ui::palette::kStatsBright);
             ImGui::TextUnformatted(hdr);
             ImGui::PopStyleColor();
             // Establish the fixed content width (the totals right-align against it).
@@ -212,14 +206,14 @@ void Render() {
             ImGui::Dummy(ImVec2(1.f, 1.f));
         }
 
-        RateRow(dl, rowW, kRxCol, /*down*/true, s.inBps, s.bytesRecv);
-        RateRow(dl, rowW, kTxCol, /*down*/false, s.outBps, s.bytesSent);
+        RateRow(dl, rowW, ui::palette::kStatsRx, /*down*/true, s.inBps, s.bytesRecv);
+        RateRow(dl, rowW, ui::palette::kStatsTx, /*down*/false, s.outBps, s.bytesSent);
         ImGui::Spacing();
         Sparkline(dl, rowW, S(30.f));
 
         char pk[256];
         l10n::Fmt(pk, sizeof(pk), l10n::T("pkt/s  %1$.0f in   %2$.0f out"), s.inPktps, s.outPktps);
-        ImGui::PushStyleColor(ImGuiCol_Text, kDim);
+        ImGui::PushStyleColor(ImGuiCol_Text, ui::palette::kStatsDim);
         ImGui::TextUnformatted(pk);
         ImGui::PopStyleColor();
         if (nf) ImGui::PopFont();

@@ -9,6 +9,7 @@
 #include "coop/moderation/ban_list.h"
 #include "coop/moderation/seen_players.h"
 #include "ui/link_format.h"
+#include "ui/palette.h"
 #include "ui/scale.h"
 
 #include "imgui.h"
@@ -79,7 +80,7 @@ void FormatUnix(long long unixTime, char* out, size_t outLen) {
 
 void SectionHeader(const char* label) {
     ImGui::Spacing();
-    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.55f, 0.82f, 1.00f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_Text, ui::palette::kAccentText);
     ImGui::TextUnformatted(label);
     ImGui::PopStyleColor();
     ImGui::Separator();
@@ -152,7 +153,7 @@ void RenderOnlineSection(const coop::roster::Snapshot& rs) {
             IdTooltip(r.playerId);
             if (r.otherBuild) {
                 ImGui::SameLine(0.0f, S(6.0f));
-                ImGui::TextColored(ImVec4(1.00f, 0.82f, 0.35f, 0.85f), "%s", l10n::T("other build"));
+                ImGui::TextColored(ui::palette::kWarnTextDim, "%s", l10n::T("other build"));
             }
             // Same renderer as the scoreboard (ui::link_format) -- this panel
             // used to carry its own copy of the cascade, so the vocabulary could
@@ -178,7 +179,7 @@ void RenderOnlineSection(const coop::roster::Snapshot& rs) {
             if (IdButton(l10n::Label(cremateText, "cremate"), hasId))
                 coop::command_sync::Submit(std::string("cremate ") + r.playerId);
             ImGui::SameLine();
-            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.00f, 0.45f, 0.42f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Text, ui::palette::kErrorText);
             if (IdButton(l10n::Label(banText, "ban_"), hasId)) OpenBanFor(true, r.playerId, r.nick);
             ImGui::PopStyleColor();
             ImGui::PopID();
@@ -217,7 +218,7 @@ void RenderOfflineSection() {
                 if (alreadyBanned) {
                     ImGui::TextDisabled("%s", l10n::T("banned"));
                 } else {
-                    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.00f, 0.45f, 0.42f, 1.0f));
+                    ImGui::PushStyleColor(ImGuiCol_Text, ui::palette::kErrorText);
                     if (ImGui::SmallButton(l10n::Label(l10n::Tc("f1", "Ban..."), "ban_"))) OpenBanFor(false, e.guid, e.nick);
                     ImGui::PopStyleColor();
                 }

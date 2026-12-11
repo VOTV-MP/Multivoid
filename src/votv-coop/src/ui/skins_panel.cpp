@@ -8,6 +8,7 @@
 #include "coop/player/skin_registry.h"
 #include "coop/player/skin_preview.h"  // the live in-world mannequin preview on hover
 #include "ui/overlay_backend.h"
+#include "ui/palette.h"
 #include "ui/scale.h"
 
 #include <map>
@@ -108,9 +109,9 @@ void Render() {
         const bool isCurrent = (e.name == current);
         const Preview& pv = PreviewFor(e);
         if (isCurrent) {
-            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.16f, 0.42f, 0.20f, 1.0f));
-            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.20f, 0.50f, 0.24f, 1.0f));
-            ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.24f, 0.58f, 0.28f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Button, ui::palette::kButtonCurrent);
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ui::palette::kButtonCurrentHover);
+            ImGui::PushStyleColor(ImGuiCol_ButtonActive, ui::palette::kButtonCurrentActive);
         }
         bool clicked;
         if (pv.srv) {
@@ -134,7 +135,7 @@ void Render() {
         if (isCurrent) ImGui::PopStyleColor(3);
         // Name line under the tile, clipped to the tile width.
         ImGui::PushTextWrapPos(ImGui::GetCursorPos().x + tileW);
-        if (isCurrent) ImGui::TextColored(ImVec4(0.55f, 1.0f, 0.6f, 1.0f), "%s", e.name.c_str());
+        if (isCurrent) ImGui::TextColored(ui::palette::kOkTextBright, "%s", e.name.c_str());
         else           ImGui::TextUnformatted(e.name.c_str());
         ImGui::PopTextWrapPos();
 

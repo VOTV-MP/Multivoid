@@ -9,6 +9,7 @@
 #include "ue_wrap/world/game_rules_pane.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/engine/world_identity.h"
+#include "ui/palette.h"
 #include "ui/scale.h"
 
 #include "imgui.h"
@@ -247,7 +248,7 @@ void Render() {
     ImGui::Spacing();
     ImGui::TextUnformatted(l10n::T("Gamemode:"));
     ImGui::SameLine();
-    ImGui::TextColored(ImVec4(0.55f, 0.82f, 1.00f, 1.00f), "%s", s_view.gamemode.empty() ? "?" : s_view.gamemode.c_str());
+    ImGui::TextColored(ui::palette::kAccentText, "%s", s_view.gamemode.empty() ? "?" : s_view.gamemode.c_str());
     // The two copies the game keeps must agree; when they do not, this peer is not under the rules
     // its world was saved with, and saying so beats showing either copy as the truth.
     if (s_view.differFromSaved > 0) {
@@ -257,7 +258,7 @@ void Render() {
                   l10n::Tn("%llu rule in force differs from the rules saved with this world.",
                            "%llu rules in force differ from the rules saved with this world.", n),
                   n);
-        ImGui::TextColored(ImVec4(1.f, 0.6f, 0.2f, 1.f), "%s", differ);
+        ImGui::TextColored(ui::palette::kAlertText, "%s", differ);
     }
     ImGui::Separator();
 
@@ -291,7 +292,7 @@ void Render() {
             // alpha. RowBg1 is the target that draws OVER the row background; RowBg0 would replace
             // the striping instead of washing it.
             if (row.greyed) {
-                const ImVec4 wash = row.locked ? ImVec4(1.f, 0.f, 0.f, 0.10f) : ImVec4(1.f, 1.f, 1.f, 0.10f);
+                const ImVec4 wash = row.locked ? ui::palette::kWashLocked : ui::palette::kWashOff;
                 ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg1, ImGui::GetColorU32(wash));
             }
             ImGui::TableSetColumnIndex(0);
@@ -301,7 +302,7 @@ void Render() {
                 s_selected = row.key;
             if (row.greyed) ImGui::PopStyleColor();
             ImGui::TableSetColumnIndex(1);
-            if (row.isCheck && row.on && !row.greyed) ImGui::TextColored(ImVec4(0.55f, 0.85f, 0.55f, 1.f), "%s", row.value.c_str());
+            if (row.isCheck && row.on && !row.greyed) ImGui::TextColored(ui::palette::kOkTextSoft, "%s", row.value.c_str());
             else if (row.isCheck || row.greyed)        ImGui::TextDisabled("%s", row.value.c_str());
             else                        ImGui::TextUnformatted(row.value.c_str());
         }

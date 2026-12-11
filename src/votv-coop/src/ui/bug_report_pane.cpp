@@ -14,6 +14,7 @@
 #include "coop/bug_report/report_core.h"
 #include "coop/text/utf8_codec.h"
 #include "ue_wrap/core/log.h"
+#include "ui/palette.h"
 #include "ui/scale.h"
 
 #include "imgui.h"
@@ -113,7 +114,7 @@ void DrawStatus(const BR::Status& st) {
             break;
         }
         case BR::Phase::Failed:
-            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.00f, 0.45f, 0.42f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Text, ui::palette::kErrorText);
             ImGui::TextWrapped("%s", l10n::T(st.error.c_str()));   // marked where report_bundle defines it
             ImGui::PopStyleColor();
             break;
@@ -143,7 +144,7 @@ void Render() {
     if (ImGui::Button(l10n::Label(l10n::T("Save report"), "save_report"))) OnSavePressed();
     ImGui::EndDisabled();
     if (g_formError) {
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.00f, 0.45f, 0.42f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, ui::palette::kErrorText);
         ImGui::TextWrapped("%s", l10n::T(g_formError));
         ImGui::PopStyleColor();
     }
