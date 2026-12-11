@@ -16,6 +16,7 @@
 #include "ue_wrap/core/script_fingerprint.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/core/walk_timer.h"
+#include "ue_wrap/facts/fingerprint_rows.h"
 #include "ue_wrap/facts/function_row.h"
 
 #include <algorithm>
@@ -42,21 +43,9 @@ namespace CR = harness::compat_report;
 namespace GT = ue_wrap::game_thread;
 using Clock = std::chrono::steady_clock;
 
-// The reference of the target build: one entry per class row key (present with its two hashes, or absent),
-// one per any-class name (its distinct signature hashes). Each array ends with a null entry.
-struct RefFn {
-    const wchar_t* cls;
-    const wchar_t* fn;
-    const wchar_t* path;  // the declaring function, as the canonical text writes it; null when absent
-    uint64_t       sig;
-    uint64_t       body;
-};
-struct RefAny {
-    const wchar_t* fn;
-    int            classes;   // classes that declare the name on that build
-    int            firstSig;  // into kRefAnySigs
-    int            sigCount;
-};
+// The reference of the target build; its row types are ue_wrap/facts/fingerprint_rows.h's.
+using ue_wrap::facts::RefFn;
+using ue_wrap::facts::RefAny;
 #include VOTVCOOP_FINGERPRINT_TABLE
 
 enum class Outcome { Match, SigChanged, BodyChanged, Appeared, Gone, KnownGone, Unchecked, Undecodable, NoReference,

@@ -217,6 +217,7 @@ Not applicable: every peer checks its own game, once a process, in its first gam
 | `src/votv-coop/src/ue_wrap/core/script_fingerprint.cpp` | flow order, the signature line, the fingerprints, and `script_calls::EnumerateCalls`, the call expressions in the same order |
 | `src/votv-coop/include/ue_wrap/facts/function_row.h` | the row macro, the modes, `Resolve` and `ResolveOn` |
 | `src/votv-coop/include/ue_wrap/facts/fingerprints_<target>.inc` | the generated reference table |
+| `src/votv-coop/include/ue_wrap/facts/fingerprint_rows.h` | the row types of that table, `RefFn` and `RefAny` |
 | `src/votv-coop/src/harness/fingerprint_census.cpp` | the census |
 | `src/votv-coop/src/harness/fingerprint_capture.cpp` | the capture |
 | `src/votv-coop/src/harness/compat_report.cpp` | the report file's one writer |
