@@ -471,6 +471,9 @@ msgstr "[[Another player is using that item.]]"
 msgid "Ariral"
 msgstr "[[Ariral]]"
 
+msgid "Armed: walk in"
+msgstr "[[Armed: walk in]]"
+
 msgid "As a client you see only what the host allows you."
 msgstr "[[As a client you see only what the host allows you.]]"
 
@@ -812,6 +815,9 @@ msgstr "[[Finding a route to %s]]"
 msgid "Finish saving your other board first."
 msgstr "[[Finish saving your other board first.]]"
 
+msgid "Fired"
+msgstr "[[Fired]]"
+
 msgid "Forget every server you answered for? You will be asked again on each."
 msgstr "[[Forget every server you answered for? You will be asked again on each.]]"
 
@@ -1123,9 +1129,6 @@ msgstr "[[No route to the host through its firewall or router.]]"
 
 msgid "No safe place to land there."
 msgstr "[[No safe place to land there.]]"
-
-msgid "No tools here yet -- coming soon."
-msgstr "[[No tools here yet -- coming soon.]]"
 
 msgid "Nobody in the registry yet (players are recorded when they join)."
 msgstr "[[Nobody in the registry yet (players are recorded when they join).]]"
@@ -2013,6 +2016,9 @@ msgstr "[[This machine sent the host pictures an honest sender never makes.]]"
 msgid "This machine told the host its world was ready far more often than a join does."
 msgstr "[[This machine told the host its world was ready far more often than a join does.]]"
 
+msgid "This page has no controls yet."
+msgstr "[[This page has no controls yet.]]"
+
 msgid ""
 "This rule is achievement-locked!\n"
 "Unlock this rule by getting following achievements:"
@@ -2226,6 +2232,9 @@ msgstr "[[Voice range: %s (your server's; multivoid.ini until the settings page)
 msgid "Voice volume"
 msgstr "[[Voice volume]]"
 
+msgid "Volume unknown"
+msgstr "[[Volume unknown]]"
+
 msgid "Wait a moment before drawing on this board again."
 msgstr "[[Wait a moment before drawing on this board again.]]"
 
@@ -2241,6 +2250,9 @@ msgstr "[[Waiting for the host to capture its world]]"
 
 msgid "Waiting for the host's world"
 msgstr "[[Waiting for the host's world]]"
+
+msgid "Waits for a volume"
+msgstr "[[Waits for a volume]]"
 
 msgid "Weather"
 msgstr "[[Weather]]"
@@ -2387,18 +2399,6 @@ msgstr "[[Your turn on this board has ended.]]"
 #, c-format
 msgid "Your world's save is too large for a friend to download (%1$u MB; the limit is 128 MB). Players can't join this world. Remove some placed objects or start a new world to host."
 msgstr "[[Your world's save is too large for a friend to download (%1$u MB; the limit is 128 MB). Players can't join this world. Remove some placed objects or start a new world to host.]]"
-
-msgid "[ARMED - walk in]"
-msgstr "[[[ARMED - walk in]]]"
-
-msgid "[FIRED]"
-msgstr "[[[FIRED]]]"
-
-msgid "[volume ?]"
-msgstr "[[[volume ?]]]"
-
-msgid "[volume-gated]"
-msgstr "[[[volume-gated]]]"
 
 msgid "all players"
 msgstr "[[all players]]"

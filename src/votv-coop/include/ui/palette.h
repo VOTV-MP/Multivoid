@@ -29,6 +29,7 @@ inline constexpr ImVec4 kOkTextBright(0.55f, 1.00f, 0.60f, 1.00f);    // the ski
 inline constexpr ImVec4 kTimeText(0.55f, 0.85f, 0.95f, 1.00f);        // when the game schedules an event
 
 // ---- button states ----------------------------------------------------------------------------------
+inline constexpr ImVec4 kTransparent(0.00f, 0.00f, 0.00f, 0.00f);       // a button drawn as plain text (the help marker)
 inline constexpr ImVec4 kButtonCapture(0.65f, 0.45f, 0.12f, 1.00f);       // a keybind button waiting for its key
 inline constexpr ImVec4 kButtonCaptureHover(0.75f, 0.55f, 0.18f, 1.00f);
 inline constexpr ImVec4 kButtonBound(0.22f, 0.42f, 0.28f, 1.00f);         // a keybind button that holds a key

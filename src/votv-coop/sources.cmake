@@ -443,6 +443,9 @@ set(VOTVCOOP_SOURCES
     src/ui/bug_report_pane.cpp
     src/ui/server_settings_pane.cpp
     src/ui/world_rules_panel.cpp
+    src/ui/help_marker.cpp
+    src/ui/status_label.cpp
+    src/ui/pane_state.cpp
     src/ui/scoreboard.cpp
     src/ui/link_format.cpp
     src/ui/server_browser.cpp

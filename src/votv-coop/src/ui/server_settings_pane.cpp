@@ -18,6 +18,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "l10n/l10n.h"
+#include "ui/help_marker.h"
 #include "ui/scale.h"
 
 #include "imgui.h"
@@ -136,14 +137,7 @@ void DrawRow(const CR::Row& row, const char* label) {
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted(l10n::T(label));
     ImGui::SameLine();
-    ImGui::TextDisabled("(?)");
-    if (ImGui::IsItemHovered()) {
-        ImGui::BeginTooltip();
-        ImGui::PushTextWrapPos(S(420.0f));
-        ImGui::TextUnformatted(l10n::T(row.desc));
-        ImGui::PopTextWrapPos();
-        ImGui::EndTooltip();
-    }
+    ui::help_marker::HelpMarker(l10n::T(row.desc));
 
     switch (row.kind) {
         case CR::Kind::Flag: DrawFlag(row, now); break;

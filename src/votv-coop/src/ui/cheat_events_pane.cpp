@@ -18,9 +18,11 @@
 #include "coop/dev/event_trigger.h"
 #include "l10n/l10n.h"
 #include "ui/cheat_event_binds.h"
+#include "ui/help_marker.h"
 #include "ui/overlay_hotkeys.h"
 #include "ui/palette.h"
 #include "ui/scale.h"
+#include "ui/status_label.h"
 
 #include "imgui.h"
 
@@ -123,19 +125,12 @@ void RenderEvents() {
                                           "Red events can wreck a save: Ctrl+click."));
     ImGui::TextDisabled("%s", l10n::T("Bind puts an event on a key of your keyboard."));
     ImGui::SameLine();
-    ImGui::TextDisabled("(?)");
-    if (ImGui::IsItemHovered()) {
-        ImGui::BeginTooltip();
-        ImGui::PushTextWrapPos(S(420.0f));
-        ImGui::TextUnformatted(l10n::T(
-            "Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, "
-            "or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your "
-            "controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination, and "
-            "an event that can wreck a save takes only a Ctrl combination. "
-            "Right-click a bound key to clear it."));
-        ImGui::PopTextWrapPos();
-        ImGui::EndTooltip();
-    }
+    ui::help_marker::HelpMarker(l10n::T(
+        "Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, "
+        "or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your "
+        "controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination, and "
+        "an event that can wreck a save takes only a Ctrl combination. "
+        "Right-click a bound key to clear it."));
     static char filter[32] = {};
     ImGui::SetNextItemWidth(S(180.f));
     ImGui::InputTextWithHint("##evfilter", l10n::T("Search events..."), filter, sizeof(filter));
@@ -246,10 +241,11 @@ void RenderEvents() {
         const EF::BoxStatus box = authority ? EF::StatusFor(ev.name) : EF::BoxStatus{};
         if (box.hasBox) {
             ImGui::SameLine();
-            if (!box.resolved) ImGui::TextDisabled("%s", l10n::T("[volume ?]"));
-            else if (box.shots == 0) ImGui::TextColored(ui::palette::kOkText, "%s", l10n::T("[FIRED]"));
-            else if (box.armed) ImGui::TextColored(ui::palette::kWarnText, "%s", l10n::T("[ARMED - walk in]"));
-            else ImGui::TextDisabled("%s", l10n::T("[volume-gated]"));
+            namespace SL = ui::status_label;
+            if (!box.resolved) SL::StatusLabel(SL::Status::Quiet, l10n::T("Volume unknown"));
+            else if (box.shots == 0) SL::StatusLabel(SL::Status::Ok, l10n::T("Fired"));
+            else if (box.armed) SL::StatusLabel(SL::Status::Warn, l10n::T("Armed: walk in"));
+            else SL::StatusLabel(SL::Status::Quiet, l10n::T("Waits for a volume"));
             ImGui::SameLine();
             ImGui::PushID(ev.name);
             forceClicked = ImGui::SmallButton(l10n::Label(l10n::T("NOW!"), "force_now"));

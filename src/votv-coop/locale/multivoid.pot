@@ -585,6 +585,10 @@ msgstr ""
 msgid "Ariral"
 msgstr ""
 
+#: src/ui/cheat_events_pane.cpp
+msgid "Armed: walk in"
+msgstr ""
+
 #: src/ui/dev_menu.cpp
 msgid "As a client you see only what the host allows you."
 msgstr ""
@@ -1026,6 +1030,10 @@ msgstr ""
 msgid "Finish saving your other board first."
 msgstr ""
 
+#: src/ui/cheat_events_pane.cpp
+msgid "Fired"
+msgstr ""
+
 #: src/ui/dev_menu.cpp
 msgid "Forget every server you answered for? You will be asked again on each."
 msgstr ""
@@ -1423,10 +1431,6 @@ msgstr ""
 
 #: src/coop/cheats/self_teleport.cpp
 msgid "No safe place to land there."
-msgstr ""
-
-#: src/ui/dev_menu.cpp
-msgid "No tools here yet -- coming soon."
 msgstr ""
 
 #: src/ui/admin_panel.cpp
@@ -2549,6 +2553,10 @@ msgstr ""
 msgid "This machine told the host its world was ready far more often than a join does."
 msgstr ""
 
+#: src/ui/dev_menu.cpp
+msgid "This page has no controls yet."
+msgstr ""
+
 #: src/ui/world_rules_panel.cpp
 msgid ""
 "This rule is achievement-locked!\n"
@@ -2821,6 +2829,10 @@ msgstr ""
 msgid "Voice volume"
 msgstr ""
 
+#: src/ui/cheat_events_pane.cpp
+msgid "Volume unknown"
+msgstr ""
+
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
 msgid "Wait a moment before drawing on this board again."
 msgstr ""
@@ -2840,6 +2852,10 @@ msgstr ""
 
 #: src/ui/loading_screen.cpp
 msgid "Waiting for the host's world"
+msgstr ""
+
+#: src/ui/cheat_events_pane.cpp
+msgid "Waits for a volume"
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp src/ui/cheat_world_pane.cpp
@@ -3033,22 +3049,6 @@ msgstr ""
 #: src/coop/save/save_transfer.cpp
 #, c-format
 msgid "Your world's save is too large for a friend to download (%1$u MB; the limit is 128 MB). Players can't join this world. Remove some placed objects or start a new world to host."
-msgstr ""
-
-#: src/ui/cheat_events_pane.cpp
-msgid "[ARMED - walk in]"
-msgstr ""
-
-#: src/ui/cheat_events_pane.cpp
-msgid "[FIRED]"
-msgstr ""
-
-#: src/ui/cheat_events_pane.cpp
-msgid "[volume ?]"
-msgstr ""
-
-#: src/ui/cheat_events_pane.cpp
-msgid "[volume-gated]"
 msgstr ""
 
 #: src/coop/commands/command_complete.cpp

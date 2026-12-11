@@ -631,7 +631,8 @@ msgstr "没有其他玩家连接。"
 msgid "No route to the host through its firewall or router."
 msgstr ""
 
-msgid "No tools here yet -- coming soon."
+#, fuzzy
+msgid "This page has no controls yet."
 msgstr "这里还没有工具 -- 近期推出。"
 
 msgid "Nobody in the registry yet (players are recorded when they join)."

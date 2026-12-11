@@ -23,7 +23,9 @@
 #include "ui/admin_panel.h"
 #include "ui/world_rules_panel.h"  // F1 > World > Rules (shown to everyone)
 #include "ui/net_stats_panel.h"
+#include "ui/help_marker.h"
 #include "ui/palette.h"
+#include "ui/pane_state.h"
 #include "ui/scale.h"
 #include "ui/bug_report_pane.h"
 #include "ui/cheat_panes.h"
@@ -226,9 +228,7 @@ void RenderFontPref() {
         coop::config::SetValue(::coop::config_registry::rows::ui_scale, v);
     }
     ImGui::SameLine();
-    ImGui::TextDisabled("(?)");
-    if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("%s", l10n::T("Scales the WHOLE overlay (menus, chat, nameplates) on top of the\n"
+    ui::help_marker::HelpMarker(l10n::T("Scales the WHOLE overlay (menus, chat, nameplates) on top of the\n"
                                         "automatic resolution scale. Applies when you release the slider\n"
                                         "(the fonts re-bake). Saved to multivoid.ini (ui.scale)."));
     ImGui::TextDisabled("%s", l10n::T("Everything scales with the screen automatically; this is your extra zoom."));
@@ -260,9 +260,7 @@ void RenderContentPref() {
         ImGui::EndCombo();
     }
     ImGui::SameLine();
-    ImGui::TextDisabled("(?)");
-    if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("%s", l10n::T("Pictures and printed models a server's host made. Ask: a window on joining lists\n"
+    ui::help_marker::HelpMarker(l10n::T("Pictures and printed models a server's host made. Ask: a window on joining lists\n"
                                         "what the server offers, by kind; nothing downloads before you choose.\n"
                                         "Saved to multivoid.ini (content.custom). The host sees its own content\n"
                                         "whatever this says."));
@@ -534,7 +532,8 @@ void Render() {
             if (it.dev && !devMode) continue;
             if (it.render) { it.render(); ++shown; }
         }
-        if (shown == 0) ImGui::TextDisabled("%s", l10n::T("No tools here yet -- coming soon."));
+        if (shown == 0)
+            ui::pane_state::PaneState(ui::pane_state::PaneKind::Empty, l10n::T("This page has no controls yet."), nullptr);
         if (::coop::dev::f1_tour_drill::Armed())
             ::coop::dev::f1_tour_drill::NotePaneDrawn(ImGui::GetScrollMaxX(), ImGui::GetFrameHeight());
         const uint32_t cat = static_cast<uint32_t>(g_selCat - tree.data());
