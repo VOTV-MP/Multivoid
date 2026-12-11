@@ -909,6 +909,10 @@ msgstr "[[Kept in content_servers.txt in the game folder, under this server's ke
 msgid "Kerfur commands are not available right now."
 msgstr "[[Kerfur commands are not available right now.]]"
 
+#, c-format
+msgid "Kick %s?"
+msgstr "[[Kick %s?]]"
+
 msgid "LAN"
 msgstr "[[LAN]]"
 
@@ -1469,6 +1473,10 @@ msgstr "[[Select a server]]"
 msgid "Selected: %s"
 msgstr "[[Selected: %s]]"
 
+#, c-format
+msgid "Send %s to the crematorium?"
+msgstr "[[Send %s to the crematorium?]]"
+
 msgid "Server address"
 msgstr "[[Server address]]"
 
@@ -1944,6 +1952,12 @@ msgstr "[[Their identity is not proved yet.]]"
 #, c-format
 msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s; more that arrive later follow your choice."
 msgstr "[[These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s; more that arrive later follow your choice.]]"
+
+msgid "They are disconnected from this session."
+msgstr "[[They are disconnected from this session.]]"
+
+msgid "They are sent to the crematorium and kicked after the burn."
+msgstr "[[They are sent to the crematorium and kicked after the burn.]]"
 
 #, c-format
 msgid "This Multivoid (b%1$s) is made for VOTV %2$s. Your game is VOTV %3$s, a newer version."
@@ -2852,6 +2866,10 @@ msgstr "[[Ban...]]"
 msgctxt "f1"
 msgid "Cancel"
 msgstr "[[Cancel]]"
+
+msgctxt "f1"
+msgid "Cremate"
+msgstr "[[Cremate]]"
 
 msgctxt "f1"
 msgid "Kick"

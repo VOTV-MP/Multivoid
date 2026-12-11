@@ -1160,6 +1160,11 @@ msgstr ""
 msgid "Kerfur commands are not available right now."
 msgstr ""
 
+#: src/ui/admin_panel.cpp
+#, c-format
+msgid "Kick %s?"
+msgstr ""
+
 #: src/ui/link_format.cpp
 msgid "LAN"
 msgstr ""
@@ -1876,6 +1881,11 @@ msgstr ""
 msgid "Selected: %s"
 msgstr ""
 
+#: src/ui/admin_panel.cpp
+#, c-format
+msgid "Send %s to the crematorium?"
+msgstr ""
+
 #: src/ui/browser_input_screens.cpp
 msgid "Server address"
 msgstr ""
@@ -2501,6 +2511,14 @@ msgstr ""
 #: src/ui/content_offer_dialog.cpp
 #, c-format
 msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s; more that arrive later follow your choice."
+msgstr ""
+
+#: src/ui/admin_panel.cpp
+msgid "They are disconnected from this session."
+msgstr ""
+
+#: src/ui/admin_panel.cpp
+msgid "They are sent to the crematorium and kicked after the burn."
 msgstr ""
 
 #: src/ui/game_build_dialog.cpp
@@ -3684,6 +3702,11 @@ msgstr ""
 #: src/ui/admin_panel.cpp
 msgctxt "f1"
 msgid "Cancel"
+msgstr ""
+
+#: src/ui/admin_panel.cpp
+msgctxt "f1"
+msgid "Cremate"
 msgstr ""
 
 #: src/ui/admin_panel.cpp

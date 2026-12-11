@@ -14,6 +14,7 @@
 
 #include "imgui.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <ctime>
@@ -54,6 +55,13 @@ char g_banReason[96] = {};
 // The modal's "Also refuse their address" box; set again each time the modal opens.
 bool g_banByAddress = true;
 
+// Pending kick or cremate confirmation (render-thread only): g_actId[0] != 0 means one awaits its confirm. It
+// captures the proved player id for the same reason the ban does, since peer slots recycle while the modal is open.
+enum class Act : uint8_t { Kick, Cremate };
+Act  g_act = Act::Kick;
+char g_actId[33] = {};
+char g_actNick[coop::text::kNickBufBytes] = {};
+
 void RefreshSnapshots() {
     const double now = ImGui::GetTime();
     if (g_lastRefresh >= 0.0 && now - g_lastRefresh < 0.5) return;
@@ -92,6 +100,12 @@ void OpenBanFor(bool online, const char* id, const char* nick) {
     std::snprintf(g_banNick, sizeof(g_banNick), "%s", nick ? nick : "");
     g_banReason[0] = '\0';
     g_banByAddress = true;
+}
+
+void OpenActFor(Act act, const char* id, const char* nick) {
+    g_act = act;
+    std::snprintf(g_actId, sizeof(g_actId), "%s", id);
+    std::snprintf(g_actNick, sizeof(g_actNick), "%s", nick ? nick : "");
 }
 
 // A player's id on hover over its nick: how the host finds the name a permission file is stored
@@ -173,11 +187,9 @@ void RenderOnlineSection(const coop::roster::Snapshot& rs) {
             if (IdButton(l10n::Label(teleportText, "teleport"), hasId))
                 coop::command_sync::Submit(std::string("tphere ") + r.playerId);
             ImGui::SameLine();
-            if (IdButton(l10n::Label(kickText, "kick"), hasId))
-                coop::command_sync::Submit(std::string("kick ") + r.playerId);
+            if (IdButton(l10n::Label(kickText, "kick_ask"), hasId)) OpenActFor(Act::Kick, r.playerId, r.nick);
             ImGui::SameLine();
-            if (IdButton(l10n::Label(cremateText, "cremate"), hasId))
-                coop::command_sync::Submit(std::string("cremate ") + r.playerId);
+            if (IdButton(l10n::Label(cremateText, "cremate_ask"), hasId)) OpenActFor(Act::Cremate, r.playerId, r.nick);
             ImGui::SameLine();
             ImGui::PushStyleColor(ImGuiCol_Text, ui::palette::kErrorText);
             if (IdButton(l10n::Label(banText, "ban_"), hasId)) OpenBanFor(true, r.playerId, r.nick);
@@ -332,6 +344,40 @@ void RenderBanModal() {
     }
 }
 
+// Kick and send to the crematorium ask first, in the ban modal's shape: one line naming the player, what happens
+// to them, and two buttons. Neither has an undo: a kick cannot be taken back, and a cremation burns the player.
+void RenderActModal() {
+    const bool pending = g_actId[0] != '\0';
+    const bool kick = g_act == Act::Kick;
+    const l10n::Label title(kick ? l10n::Tc("f1", "Kick") : l10n::Tc("f1", "Send to the crematorium"), "admin_act");
+    if (pending && !ImGui::IsPopupOpen(title))
+        ImGui::OpenPopup(title);
+    const ImGuiIO& io = ImGui::GetIO();
+    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f),
+                            ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    if (ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        char heading[256];
+        const char* nick = g_actNick[0] ? g_actNick : l10n::T("this player");
+        l10n::Fmt(heading, sizeof(heading), kick ? l10n::T("Kick %s?") : l10n::T("Send %s to the crematorium?"), nick);
+        ImGui::TextUnformatted(heading);
+        ImGui::TextDisabled("%s", kick ? l10n::T("They are disconnected from this session.")
+                                       : l10n::T("They are sent to the crematorium and kicked after the burn."));
+        ImGui::Spacing();
+        if (ImGui::Button(l10n::Label(kick ? l10n::Tc("f1", "Kick") : l10n::Tc("f1", "Cremate"), "act_confirm"),
+                          ImVec2(S(110.f), 0))) {
+            coop::command_sync::Submit(std::string(kick ? "kick " : "cremate ") + g_actId);
+            g_actId[0] = '\0';
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(l10n::Label(l10n::Tc("f1", "Cancel"), "act_cancel"), ImVec2(S(110.f), 0))) {
+            g_actId[0] = '\0';
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+}
+
 }  // namespace
 
 void Render() {
@@ -347,6 +393,7 @@ void Render() {
     RenderOfflineSection();
     RenderBannedSection();
     RenderBanModal();
+    RenderActModal();
 }
 
 }  // namespace ui::admin_panel
