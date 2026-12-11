@@ -290,8 +290,11 @@ void TickHost(coop::net::Session& s) {
         void* const win = WS::Window();
         if (!win || !WS::Settled() || WC::SessionOpen(win)) break;
         const WS::Stats st = WS::StatsNow();
-        if (st.sent != st.hostSeq) {   // the stream swallowed what the hook numbered: the clients never get it
-            End(RV::Outcome::Fail, "the host numbered %u draws and sent %llu of them", st.hostSeq, static_cast<unsigned long long>(st.sent));
+        // The stream swallowed what the hook numbered: the clients never get it. The gap arm's own left-out draw (window_drop_one) is
+        // counted apart, so it is not a swallowed one.
+        if (st.sent + st.devDropped != st.hostSeq) {
+            End(RV::Outcome::Fail, "the host numbered %u draws and sent %llu of them (%llu left out by the dev knob)", st.hostSeq,
+                static_cast<unsigned long long>(st.sent), static_cast<unsigned long long>(st.devDropped));
             return;
         }
         if (!HashWindow(g_hostHash)) {
