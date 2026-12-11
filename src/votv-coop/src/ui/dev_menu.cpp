@@ -506,9 +506,9 @@ void Render() {
     }
 
     PlaceWindow();
-    const bool open = ImGui::Begin("VOTV Coop  -  Menu (F1)", nullptr, ImGuiWindowFlags_NoCollapse);
+    const bool windowOpen = ImGui::Begin("VOTV Coop  -  Menu (F1)", nullptr, ImGuiWindowFlags_NoCollapse);
     NoteWindow();
-    if (!open) {
+    if (!windowOpen) {
         ImGui::End();
         return;
     }
