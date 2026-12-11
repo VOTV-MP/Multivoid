@@ -138,8 +138,6 @@ void ArmWriteWatch();
 // The last name the family wrote onto `copy`, in `name`; false when none was written. The verdicts that name the copy's own name
 // arriving anchor on it, so nothing is judged before it.
 bool WroteName(void* copy, std::wstring& name);
-// Whether any copy was written a name before its row was in this client's table (the join arm's coverage).
-bool SawNameBeforeRow();
 // The cross, join and refresh arms' judgement is the event of a copy's paint: a script-gate POST watch on the six paint rows. ArmPaintWatch
 // registers it (once); PaintWatchReady says it is live. Both before the client tells the host it is ready.
 void ArmPaintWatch();
