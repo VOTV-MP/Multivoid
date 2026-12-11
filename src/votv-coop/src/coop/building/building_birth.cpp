@@ -232,6 +232,7 @@ void SendBirth(N::Session& s, void* actor, uint32_t eid, coop::element::Building
     if (!read ||
         !BS::EncodeBirth(eid, row.DamagedSinceLoad(), Widen(row.GetName()), Widen(row.GetTypeName()), p.rec, p.Suffix(), blob)) {
         UE_LOGW("building_birth: the birth of '%s' eid=%u could not be written -- not sent", row.GetTypeName().c_str(), eid);
+        if (g_sentHook) g_sentHook(N::kBuildingStateBirth, eid, false);
         return;
     }
     if (!Send(s, blob, N::kBuildingStateBirth, eid)) return;

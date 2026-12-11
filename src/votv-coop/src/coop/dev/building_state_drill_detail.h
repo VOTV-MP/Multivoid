@@ -50,6 +50,8 @@ void End(coop::rig_verdict::Outcome o, const char* fmt, Args... args) {
 
 // The drill is the green (a refused send is a bound: INVALID) and not a red that skips a send on purpose.
 bool IsGreenArm();
+// The poster arm or its red: one client, the host's poster alone.
+bool IsPosterArm();
 // The host element id of a piece or prop actor, 0 when it has none.
 uint32_t EidOf(void* actor);
 // HOST: what the lane's send point (building_birth::dev::SentHook) said since the last ForgetSends, in order. HasSent says
@@ -58,6 +60,8 @@ uint32_t EidOf(void* actor);
 void WatchSends();
 void ForgetSends();
 bool HasSent(uint8_t op, uint32_t eid);
+// HOST: the send point said `op` for `eid` was not sent (not written, refused, or skipped by a red).
+bool WasRefused(uint8_t op, uint32_t eid);
 
 // The angle between two headings in degrees, 0..180.
 float AngleDiff(float a, float b);

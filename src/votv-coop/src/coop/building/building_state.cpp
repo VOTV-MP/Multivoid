@@ -116,9 +116,17 @@ bool NailRecordInBounds(const SR::SaveRecord& r, const char*& why) {
     return true;
 }
 
+// The engine keeps one spelling per name whatever the case it was asked in, so a class the game calls poster_C reads back as
+// poster_c when another asset registered that spelling first (the level's own posters do): a name is a family's by its
+// letters, not their case. The drill's red poster_case_off compares them letter for letter, as before.
+bool SameName(const std::wstring& a, const wchar_t* b) {
+    if (coop::dev::building_state_drill::CurrentArm() == coop::dev::building_state_drill::Arm::PosterCaseOff) return a == b;
+    return _wcsicmp(a.c_str(), b) == 0;
+}
+
 bool InBounds(const SR::SaveRecord& r, const std::wstring& cls, const char*& why) {
     if (!IsFamilyName(r.className)) return Bad(why, "a record of a class outside the family");
-    if (!cls.empty() && _wcsicmp(r.className.c_str(), cls.c_str()) != 0) return Bad(why, "a record whose class is not the op's");
+    if (!cls.empty() && !SameName(r.className, cls.c_str())) return Bad(why, "a record whose class is not the op's");
     if (!coop::building_enrol::WireableKey(r.key)) return Bad(why, "a record whose key names no piece");
     // The transform: quaternion, location, scale.
     for (float f : r.xform)
@@ -186,11 +194,6 @@ void Refuse(const char* why, uint8_t op) {
 }
 
 }  // namespace
-
-// The engine keeps one spelling per name whatever the case it was asked in, so a class the game calls poster_C reads back as
-// poster_c when another asset registered that spelling first (the level's own posters do): a name is a family's by its
-// letters, not their case.
-static bool SameName(const std::wstring& a, const wchar_t* b) { return _wcsicmp(a.c_str(), b) == 0; }
 
 bool IsFamilyName(const std::wstring& name) {
     for (const wchar_t* f : kFamily)

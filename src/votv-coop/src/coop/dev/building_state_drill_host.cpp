@@ -76,7 +76,7 @@ bool Bounded(uint64_t now, const char* what) {
 // Both clients have posted `base`-<their slot>.
 bool ClientsSaid(const char* base) {
     std::string text;
-    const int clients = coop::dev::building_state_drill::CurrentArm() == coop::dev::building_state_drill::Arm::Poster ? 1 : kClients;
+    const int clients = IsPosterArm() ? 1 : kClients;
     for (int slot = 1; slot <= clients; ++slot) {
         const std::string name = std::string(base) + "-" + std::to_string(slot);
         if (!PS::Peek(name.c_str(), text)) return false;
@@ -217,10 +217,24 @@ void StageH2() {
     Enter(Phase::H2Sent);
 }
 
+// The poster arm proves the family check only if the engine spells the level's poster class otherwise than poster_C.
+bool PosterArmCanTell() {
+    const std::vector<void*> level = R::FindObjectsByClass(L"poster_C");
+    const std::wstring name = level.empty() ? std::wstring() : R::ClassNameOf(level.front());
+    if (name.empty() || name == L"poster_C") {
+        End(Outcome::Invalid, "h3: %s, so the poster arm cannot tell a case-blind family check from a strict one",
+            name.empty() ? "the level holds no poster_C" : "the engine spells the level's poster class poster_C");
+        return false;
+    }
+    UE_LOGI("building-state: h3 the level's poster class reads back as '%ls'", name.c_str());
+    return true;
+}
+
 void StageH3() {
+    if (IsPosterArm() && !PosterArmCanTell()) return;
     void* const p = SpawnPoster(0);
     if (!p) {
-        End(Outcome::Invalid, "h3: the host could not place a poster_c_C");
+        End(Outcome::Invalid, "h3: the host could not place a poster");
         return;
     }
     g_poster.Set(p);
@@ -331,12 +345,12 @@ void HostTick(coop::net::Session& session) {
     switch (g_phase) {
     case Phase::WaitClients:
         // The poster arm has one client and the host's poster alone.
-        if (!session.IsSlotWorldReady(1) || (CurrentArm() != Arm::Poster && !session.IsSlotWorldReady(2)) ||
+        if (!session.IsSlotWorldReady(1) || (!IsPosterArm() && !session.IsSlotWorldReady(2)) ||
             !ClientsSaid("bsd-ready")) {
             Bounded(now, "no word that both clients' replays settled");
             return;
         }
-        if (CurrentArm() == Arm::Poster) StageH3();
+        if (IsPosterArm()) StageH3();
         else StageH1();
         return;
     case Phase::H1Sent:
@@ -368,6 +382,10 @@ void HostTick(coop::net::Session& session) {
         return;
     case Phase::H3Sent:
         g_posterEid = EidOf(g_poster.Get());
+        if (IsPosterArm() && g_posterEid && WasRefused(N::kBuildingStateBirth, g_posterEid)) {
+            End(Outcome::Fail, "h3: the host did not write the birth of its poster eid=%u, so no client hears of it", g_posterEid);
+            return;
+        }
         if (!g_posterEid || !HasSent(N::kBuildingStateBirth, g_posterEid)) {
             Bounded(now, "h3: the lane sent no birth of the poster");
             return;
@@ -375,7 +393,7 @@ void HostTick(coop::net::Session& session) {
         if (SayMark(g_posterEid, MarkOf(kStepPoster, g_poster.Get()))) Enter(Phase::H3Ok);
         return;
     case Phase::H3Ok:
-        if (ClientsSaid("bsd-ok4") && CurrentArm() == Arm::Poster)
+        if (ClientsSaid("bsd-ok4") && IsPosterArm())
             End(Outcome::Pass, "a poster the host placed, of the class the level's posters have, reached the client and stands");
         else if (ClientsSaid("bsd-ok4")) StageH5();
         else Bounded(now, "h3: no word of both clients judging the mark and their own damage call");

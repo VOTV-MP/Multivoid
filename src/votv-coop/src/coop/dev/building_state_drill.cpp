@@ -52,6 +52,7 @@ Arm CurrentArm() {
         if (v == "client_build_off") return Arm::ClientBuildOff;
         if (v == "build_hint_off") return Arm::BuildHintOff;
         if (v == "poster") return Arm::Poster;
+        if (v == "poster_case_off") return Arm::PosterCaseOff;
         if (v == "nail") return Arm::Nail;
         if (v == "nail_birth_off") return Arm::NailBirthOff;
         if (v == "nail_unconstrain_off") return Arm::NailUnconstrainOff;
@@ -81,6 +82,11 @@ bool IsGreenArm() {
            a == Arm::Poster;
 }
 
+bool IsPosterArm() {
+    const Arm a = CurrentArm();
+    return a == Arm::Poster || a == Arm::PosterCaseOff;
+}
+
 uint32_t EidOf(void* actor) {
     if (!actor) return 0;
     const coop::element::ElementId id = coop::element::Registry::Get().EidForActor(actor);
@@ -104,11 +110,17 @@ void WatchSends() {
 
 void ForgetSends() { g_sent.clear(); }
 
+bool WasRefused(uint8_t op, uint32_t eid) {
+    for (const Sent& s : g_sent)
+        if (s.op == op && s.eid == eid && !s.sent) return true;
+    return false;
+}
+
 bool HasSent(uint8_t op, uint32_t eid) {
     for (const Sent& s : g_sent) {
         if (s.op != op || s.eid != eid) continue;
         if (!s.sent && IsGreenArm())
-            End(coop::rig_verdict::Outcome::Invalid, "the lane's op %u for eid=%u was refused by the transport, so no client was told",
+            End(coop::rig_verdict::Outcome::Invalid, "the lane's op %u for eid=%u was not written or refused by the transport, so no client was told",
                 static_cast<unsigned>(op), eid);
         return true;
     }

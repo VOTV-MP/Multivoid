@@ -217,7 +217,7 @@ void Judge(const BS::Decoded& op) {
         if (JudgeStands(op, "h2")) PS::Mark(Named("bsd-ok3").c_str());
         return;
     case kStepPoster:
-        if (JudgeStands(op, "h3") && (CurrentArm() == Arm::Poster || JudgeOwnDamage())) PS::Mark(Named("bsd-ok4").c_str());
+        if (JudgeStands(op, "h3") && (IsPosterArm() || JudgeOwnDamage())) PS::Mark(Named("bsd-ok4").c_str());
         return;
     case kStepGone:
         if (JudgeGone(op)) PS::Mark(Named("bsd-ok5").c_str());
