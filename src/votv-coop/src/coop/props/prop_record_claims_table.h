@@ -20,7 +20,7 @@ struct Claim {
     bool                   whole = false;
     std::vector<SR::RecordField> fields;      // KeepScope::HostOnly
     std::vector<SR::RecordField> everyPeer;   // KeepScope::EveryPeer
-    AcceptFn               accept = nullptr;  // the lane's judge of the awaited record, or none
+    AcceptFn               accept = nullptr;  // the lane's judge of a client-authored record, or none
 };
 // Transparent comparator so the per-tick re-declaration can LOOK UP a `const wchar_t*` without minting a std::wstring for it.
 using Claims = std::map<std::wstring, Claim, std::less<>>;
@@ -30,7 +30,7 @@ struct Resolved {
     bool                   whole = false;
     std::vector<SR::RecordField> fields;      // both scopes: what the host keeps against a client's intent
     std::vector<SR::RecordField> everyPeer;   // the EveryPeer ones: what a client keeps against the host's record
-    AcceptFn               accept = nullptr;  // the first judge of the awaited record among the covering claims
+    AcceptFn               accept = nullptr;  // the first judge of a client-authored record among the covering claims
 };
 
 // The ten groups are every one a record holds by position (`signals` is flat and has none); a field is at least one element.
