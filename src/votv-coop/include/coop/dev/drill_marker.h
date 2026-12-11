@@ -46,6 +46,10 @@ enum class Tag : uint16_t {
 inline constexpr uint32_t kGrimeStrokes = 1;
 inline constexpr uint32_t kGrimeArmed = 2;
 
+// How many markers per tag are kept: a drill that sends a table of numbers (the window drill's signatures) reads them in order, and
+// they must not have been overwritten by the time it does.
+inline constexpr uint32_t kRing = 1024;
+
 // Turn the door on. A drill calls it when it starts; nothing else reads a marker.
 void Enable();
 
@@ -61,7 +65,7 @@ void OnMarker(int senderSlot, const coop::net::DevDrillMarkerPayload& p);
 uint32_t Last(Tag tag);
 uint32_t Count(Tag tag);
 // The token of the marker received at `index` under `tag` (0-based, in arrival order): 0 before it arrived or once more than
-// 32 later ones have.
+// kRing later ones have.
 uint32_t TokenAt(Tag tag, uint32_t index);
 
 }  // namespace coop::dev::drill_marker

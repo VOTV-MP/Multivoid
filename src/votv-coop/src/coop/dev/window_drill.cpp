@@ -1,10 +1,15 @@
 // coop/dev/window_drill.cpp -- see coop/dev/window_drill.h. One state machine per role: the host acts or waits for the client's word, says
-// where its stream stands in a marker, and compares the client's hash of the window with its own; the client says it is up, acts, and
+// where its stream stands in a marker, and compares the client's picture of the window with its own; the client says it is up, acts, and
 // answers the host's marker once its own stream has caught up.
 //
 // The words ride the drill marker (ReliableKind::DevDrillMarker, tag kWindow), which the ordered stream puts BEHIND every WindowDraw the host
-// sent before it: when the client reads the host's marker, the draws are in its queue. The client's hash of its target is read only
+// sent before it: when the client reads the host's marker, the draws are in its queue. The client's picture of its target is read only
 // when its stream position equals the marker's, its queue is empty, no picture is awaited and no session is open on the window.
+//
+// The two windows can never match to the bit: a client's starts as the host's window through the game's JPEG. So a window is read as a
+// SIGNATURE, the mean of each colour channel over every 32x32 block, and the verdict is the growth of each block's difference past the
+// difference it had at the start (the client's first quiet point, against the host's window at that stream position). A missed draw
+// moves its blocks far past the JPEG's own noise; the margin is kMargin of 255 and the verdict says the growth it saw.
 
 #include "coop/dev/window_drill.h"
 
@@ -32,6 +37,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
@@ -56,8 +62,13 @@ constexpr const wchar_t* kSpongePath = L"/Game/objects/prop_sponge.prop_sponge_C
 // A phase that ends on no event says INVALID after this: a time bound never decides a pass or a fail.
 constexpr uint64_t kBoundMs = 300000;
 
-// The words. The client's report is two markers, kReport and then its hash; the host's mark carries the stream position in its low bits.
-constexpr uint32_t kUp = 0xA0000001, kActed = 0xA0000002, kReorderedWord = 0xA0000003, kReport = 0xA0000004, kEnded = 0xA0000005;
+// The words. A client's signature is a word (kSigBase at its start, kReport at its end), its stream position, the grid's size and then one
+// marker per block; the host's mark carries the stream position in its low bits.
+constexpr uint32_t kUp = 0xA0000001, kActed = 0xA0000002, kReorderedWord = 0xA0000003, kReport = 0xA0000004, kEnded = 0xA0000005,
+                   kSigBase = 0xA0000006;
+constexpr int kBlock = 32;          // the signature's block, in pixels
+constexpr int kMargin = 8;          // how far a block's difference may grow past its start, of 255
+constexpr size_t kTxPerTick = 128;  // markers a client sends in one tick: the receiver's ring holds a signature, and the pacing keeps the backlog calm
 constexpr uint32_t kMarkBase = 0xB0000000, kMarkMask = 0x00FFFFFF;
 
 enum class Arm { Off, Splotch, DabHeld, ClientCancel, Gap, Join };
@@ -89,10 +100,38 @@ St g_st = St::WaitWorld;
 uint32_t g_markBase = 0, g_read = 0;   // the markers of this life start here; the next one to read
 uint64_t g_phaseAt = 0;
 int g_acts = 0;                        // steps of the arm's action taken
-uint32_t g_hostHash = 0, g_markedSeq = 0;
+uint32_t g_markedSeq = 0;
 bool g_actedSeen = false;              // HOST: the client said its step is done
 void* g_sponge = nullptr;               // CLIENT: the sponge in the hand, once the equip made it
 bool g_pickedUp = false;               // CLIENT: the pickup call was made
+
+// A window as the drill compares it: each colour channel's mean over every block of kBlock x kBlock pixels, one marker per block (the four
+// channels packed, B in the low byte).
+struct Sig {
+    int w = 0, h = 0, cols = 0, rows = 0;
+    std::vector<uint32_t> blk;
+    uint32_t Dims() const { return (static_cast<uint32_t>(cols) << 16) | static_cast<uint32_t>(rows); }
+};
+struct HostSig {
+    uint32_t seq;
+    Sig sig;
+};
+// What a receiving peer is in the middle of: a signature's header words, then its blocks.
+struct Rx {
+    uint32_t word = 0;        // 0 none, else kSigBase or kReport
+    int stage = 0;            // 0 the position, 1 the grid's size, 2 the blocks
+    uint32_t pos = 0;
+    std::vector<uint32_t> blk;
+};
+std::vector<HostSig> g_hostSigs;     // HOST: its window as it stood at each stream position the drill drew to (and at the start)
+Sig g_hostFinal;                     // HOST: its window at the mark
+Rx g_rx;                             // HOST: the client's signature arriving
+bool g_baseGot = false;              // HOST: the client's start signature is in
+uint32_t g_basePos = 0;
+std::vector<uint32_t> g_baseBlk;
+std::vector<uint32_t> g_tx;          // CLIENT: the markers still to send, in order
+size_t g_txPos = 0;
+bool g_baseQueued = false;           // CLIENT: its start signature is queued
 
 uint64_t Now() { return ::GetTickCount64(); }
 char Who() { return g_isHost ? 'H' : 'C'; }
@@ -135,7 +174,12 @@ void Invalid(const char* fmt, ...) {
 
 // The next marker of this life's stream, or false when none is waiting.
 bool NextToken(uint32_t& token) {
-    if (DM::Count(DM::Tag::kWindow) - g_markBase <= g_read) return false;
+    const uint32_t waiting = DM::Count(DM::Tag::kWindow) - g_markBase - g_read;
+    if (waiting == 0 || waiting > 0x80000000u) return false;
+    if (waiting > DM::kRing) {   // more arrived between two ticks than the ring keeps: the signature is not whole
+        Invalid("the marker ring overflowed (%u waiting)", waiting);
+        return false;
+    }
     token = DM::TokenAt(DM::Tag::kWindow, g_markBase + g_read);
     ++g_read;
     return true;
@@ -170,6 +214,50 @@ bool HashWindow(uint32_t& out) {
     for (uint8_t b : px) hash = (hash ^ b) * 0x100000001b3ull;
     out = static_cast<uint32_t>(hash ^ (hash >> 32));
     return true;
+}
+
+// The window's signature: the render target read once and folded to its blocks' channel means.
+bool ReadSig(Sig& out) {
+    void* const win = WS::Window();
+    void* const rt = win ? WC::RenderTarget(win) : nullptr;
+    if (!rt) return false;
+    WB::FlushRenderThread();
+    std::vector<uint8_t> px;
+    int32_t w = 0, h = 0;
+    if (!WB::ReadTargetPixels(rt, px, w, h) || w <= 0 || h <= 0 || px.size() != static_cast<size_t>(w) * static_cast<size_t>(h) * 4) return false;
+    out.w = w;
+    out.h = h;
+    out.cols = (w + kBlock - 1) / kBlock;
+    out.rows = (h + kBlock - 1) / kBlock;
+    const size_t blocks = static_cast<size_t>(out.cols) * static_cast<size_t>(out.rows);
+    std::vector<uint32_t> sum(blocks * 4, 0), count(blocks, 0);
+    for (int y = 0; y < h; ++y) {
+        const size_t row = static_cast<size_t>(y / kBlock) * static_cast<size_t>(out.cols);
+        const uint8_t* p = px.data() + static_cast<size_t>(y) * static_cast<size_t>(w) * 4;
+        for (int x = 0; x < w; ++x, p += 4) {
+            const size_t b = row + static_cast<size_t>(x / kBlock);
+            for (int c = 0; c < 4; ++c) sum[b * 4 + static_cast<size_t>(c)] += p[c];
+            ++count[b];
+        }
+    }
+    out.blk.assign(blocks, 0);
+    for (size_t b = 0; b < blocks; ++b) {
+        uint32_t packed = 0;
+        for (int c = 0; c < 4; ++c)
+            packed |= ((sum[b * 4 + static_cast<size_t>(c)] + count[b] / 2) / count[b]) << (8 * c);
+        out.blk[b] = packed;
+    }
+    return true;
+}
+
+// The largest difference of any channel between two packed blocks.
+int BlockDiff(uint32_t a, uint32_t b) {
+    int worst = 0;
+    for (int c = 0; c < 4; ++c) {
+        const int d = static_cast<int>((a >> (8 * c)) & 0xFF) - static_cast<int>((b >> (8 * c)) & 0xFF);
+        worst = (std::max)(worst, d < 0 ? -d : d);
+    }
+    return worst;
 }
 
 // The window's own dirtify, called as its timer calls it.
@@ -231,6 +319,106 @@ bool CleanAt(const ue_wrap::FVector& at) {
 
 // ---- the host ----
 
+// The host's window at its current stream position, kept once: the client's start signature is judged against the position it stood at.
+bool RecordHostSig() {
+    const uint32_t seq = WS::StatsNow().hostSeq;
+    for (const HostSig& h : g_hostSigs)
+        if (h.seq == seq) return true;
+    HostSig h;
+    h.seq = seq;
+    if (!ReadSig(h.sig)) return false;
+    g_hostSigs.push_back(std::move(h));
+    return true;
+}
+
+const Sig* HostSigAt(uint32_t seq) {
+    for (const HostSig& h : g_hostSigs)
+        if (h.seq == seq) return &h.sig;
+    return nullptr;
+}
+
+// A signature of the client's is whole: the verdict is the growth of each block's difference past its start.
+void JudgeSignature(uint32_t pos, const std::vector<uint32_t>& end) {
+    const Sig* const start = HostSigAt(g_basePos);
+    if (!g_baseGot || !start) {
+        Invalid("the host held no window at stream position %u, where the client's picture stood (a draw the drill did not make came in)",
+                g_basePos);
+        return;
+    }
+    const size_t blocks = g_hostFinal.blk.size();
+    if (pos != g_markedSeq || end.size() != blocks || g_baseBlk.size() != blocks || start->blk.size() != blocks) {
+        Invalid("the signatures do not line up (client position %u, mark %u, %zu/%zu blocks)", pos, g_markedSeq, end.size(), blocks);
+        return;
+    }
+    struct Over {
+        int growth, at, from, to;
+    };
+    std::vector<Over> over;
+    int worstGrowth = -255, worstAt = 0, startMax = 0, endMax = 0;
+    for (size_t b = 0; b < blocks; ++b) {
+        const int from = BlockDiff(start->blk[b], g_baseBlk[b]);
+        const int to = BlockDiff(g_hostFinal.blk[b], end[b]);
+        startMax = (std::max)(startMax, from);
+        endMax = (std::max)(endMax, to);
+        if (to - from > worstGrowth) {
+            worstGrowth = to - from;
+            worstAt = static_cast<int>(b);
+        }
+        if (to - from > kMargin) over.push_back({to - from, static_cast<int>(b), from, to});
+    }
+    const int cols = g_hostFinal.cols;
+    if (over.empty()) {
+        End(RV::Outcome::Pass,
+            "the client's window follows the host's at stream position %u: no block of the %dx%d grid (%d px blocks) grew past its start by "
+            "more than %d of 255 (largest growth %d at block %d,%d; difference start max %d, end max %d)",
+            g_markedSeq, cols, g_hostFinal.rows, kBlock, kMargin, worstGrowth, worstAt % cols, worstAt / cols, startMax, endMax);
+        return;
+    }
+    std::sort(over.begin(), over.end(), [](const Over& a, const Over& b) { return a.growth > b.growth; });
+    char worst[200] = {};
+    int used = 0;
+    for (size_t i = 0; i < over.size() && i < 3 && used < static_cast<int>(sizeof(worst)) - 60; ++i)
+        used += std::snprintf(worst + used, sizeof(worst) - static_cast<size_t>(used), " (%d,%d) +%d [%d->%d]", over[i].at % cols,
+                              over[i].at / cols, over[i].growth, over[i].from, over[i].to);
+    End(RV::Outcome::Fail,
+        "the client's window differs from the host's at stream position %u: %zu of %zu blocks grew past their start by more than %d of 255; "
+        "worst blocks (col,row) +growth [start->end]:%s",
+        g_markedSeq, over.size(), blocks, kMargin, worst);
+}
+
+// One marker of a client's signature.
+void FeedSignature(uint32_t token) {
+    if (g_rx.stage == 0) {
+        g_rx.pos = token;
+        g_rx.stage = 1;
+        return;
+    }
+    if (g_rx.stage == 1) {
+        const Sig* const first = g_hostSigs.empty() ? nullptr : &g_hostSigs.front().sig;
+        if (!first || token != first->Dims()) {
+            Invalid("the client's grid (%ux%u blocks) is not the host's", token >> 16, token & 0xFFFF);
+            return;
+        }
+        g_rx.stage = 2;
+        g_rx.blk.clear();
+        g_rx.blk.reserve(first->blk.size());
+        return;
+    }
+    g_rx.blk.push_back(token);
+    if (g_rx.blk.size() < g_hostSigs.front().sig.blk.size()) return;
+    const uint32_t word = g_rx.word;
+    g_rx.word = 0;
+    g_rx.stage = 0;
+    if (word == kSigBase) {
+        g_baseGot = true;
+        g_basePos = g_rx.pos;
+        g_baseBlk.swap(g_rx.blk);
+        Fact("the client's start signature is in: stream position %u", g_basePos);
+        return;
+    }
+    JudgeSignature(g_rx.pos, g_rx.blk);
+}
+
 // The arm's draws on the host's window; true once they are all made.
 bool HostActs() {
     const uint32_t before = WS::StatsNow().hostSeq;
@@ -247,43 +435,55 @@ bool HostActs() {
     }
     ++g_acts;
     Fact("the host's dirtify #%d drew: hostSeq %u", g_acts, WS::StatsNow().hostSeq);
+    if (!RecordHostSig()) {
+        Invalid("the host's window did not read");
+        return false;
+    }
     return g_acts >= want;
 }
 
 void TickHost(coop::net::Session& s) {
     uint32_t token = 0;
-    while (NextToken(token)) {
+    while (g_st != St::WaitWorld && NextToken(token)) {   // before the host is armed the client's words wait in the ring
+        if (g_rx.word != 0) {   // inside a signature, a marker is a number, whatever it looks like
+            FeedSignature(token);
+            if (g_ended) return;
+            continue;
+        }
         if (token == kEnded) {
             Fact("the client said its verdict -- this one stops");
             g_ended = true;
             g_st = St::Done;
             return;
         }
-        if (g_st == St::WaitUp && token == kUp) {
-            Fact("the client's picture is applied");
-            Enter(St::Act);
+        if (token == kUp) {
+            if (g_st == St::WaitUp) {
+                Fact("the client's picture is applied");
+                Enter(St::Act);
+            }   // in the join arm the host is past waiting for it
         } else if (token == kActed) {
             g_actedSeen = true;   // the word can come with the up word, before this peer has left its own step
             if (g_st == St::WaitActed) Enter(St::Settle);
+        } else if (token == kSigBase || (g_st == St::WaitReport && token == kReport)) {
+            g_rx.word = token;
+            g_rx.stage = 0;
         } else if (g_st == St::WaitReport && token == kReorderedWord) {
             Invalid("the client skipped an echo after a foreign draw (a reorder): the two windows differ by one step where the draws overlap");
             return;
-        } else if (g_st == St::WaitReport && token == kReport) {
-            // the hash is the next marker
-        } else if (g_st == St::WaitReport) {
-            if (token == g_hostHash) {
-                End(RV::Outcome::Pass, "the client's window holds the host's pixels (%08x) at stream position %u", token, g_markedSeq);
-            } else {
-                End(RV::Outcome::Fail, "the client's window differs from the host's: client %08x, host %08x at stream position %u", token,
-                    g_hostHash, g_markedSeq);
-            }
+        } else {
+            Invalid("the client sent a word the host does not know (%08x in state %d)", token, static_cast<int>(g_st));
             return;
         }
     }
+    if (g_ended) return;
     switch (g_st) {
     case St::WaitWorld:
         if (WorldUp(s)) {
             Fact("armed: arm %s", ArmName());
+            if (!RecordHostSig()) {   // the window at the stream's start, which the client's first picture is judged against
+                Invalid("the host's window did not read");
+                return;
+            }
             // The join arm draws from the world-ready edge on, while the client's picture is still on its way.
             Enter(CurrentArm() == Arm::Join ? St::Act : St::WaitUp);
         }
@@ -311,7 +511,7 @@ void TickHost(coop::net::Session& s) {
                 static_cast<unsigned long long>(st.sent), static_cast<unsigned long long>(st.devDropped));
             return;
         }
-        if (!HashWindow(g_hostHash)) {
+        if (!ReadSig(g_hostFinal)) {
             Invalid("the host's window did not read");
             return;
         }
@@ -320,7 +520,7 @@ void TickHost(coop::net::Session& s) {
             Invalid("the host's marker did not go");
             return;
         }
-        Fact("stream position %u, window %08x -- marked", g_markedSeq, g_hostHash);
+        Fact("stream position %u, window of %dx%d blocks -- marked", g_markedSeq, g_hostFinal.cols, g_hostFinal.rows);
         Enter(St::WaitReport);
         break;
     }
@@ -333,6 +533,40 @@ void TickHost(coop::net::Session& s) {
 }
 
 // ---- the client ----
+
+// A word or a signature's number for the host: queued, and sent in order a few at a time.
+void Queue(uint32_t token) { g_tx.push_back(token); }
+
+void QueueSignature(uint32_t word, uint32_t pos, const Sig& sig) {
+    Queue(word);
+    Queue(pos);
+    Queue(sig.Dims());
+    for (uint32_t b : sig.blk) Queue(b);
+}
+
+void PumpTx(coop::net::Session& s) {
+    for (size_t sent = 0; g_txPos < g_tx.size() && sent < kTxPerTick; ++sent, ++g_txPos)
+        if (!DM::Send(s, DM::Tag::kWindow, g_tx[g_txPos])) break;   // refused: the same one goes again next tick
+    if (g_txPos == g_tx.size()) {
+        g_tx.clear();
+        g_txPos = 0;
+    }
+}
+
+// The client's window as it first stands quiet with a picture on it, and the stream position it is at: the host judges the end against it.
+void QueueBaseIfQuiet(const WS::Stats& st) {
+    void* const win = WS::Window();
+    if (g_baseQueued || !win || WS::AwaitingPicture() || !WS::Settled() || WC::SessionOpen(win)) return;
+    Sig sig;
+    if (!ReadSig(sig)) {
+        Invalid("the client's window did not read");
+        return;
+    }
+    QueueSignature(kSigBase, st.lastSeq, sig);
+    g_baseQueued = true;
+    Fact("the picture is applied: stream position %u (%llu pictures), start signature %dx%d blocks", st.lastSeq,
+         static_cast<unsigned long long>(st.pictures), sig.cols, sig.rows);
+}
 
 void ClientActs() {
     const WS::Stats st = WS::StatsNow();
@@ -371,7 +605,7 @@ void ClientActs() {
         // Each dab is an intent, then the host's draw of it, and its echo skipped: the third echo is the event.
         if (st.echoSkipped >= 3) {
             Fact("three dabs echoed back and skipped (%llu intents sent)", static_cast<unsigned long long>(st.sent));
-            DM::Send(*g_session, DM::Tag::kWindow, kActed);
+            Queue(kActed);
             Enter(St::WaitMark);
         } else if (Now() - g_phaseAt > kBoundMs) {
             Invalid("the client's three dabs were not echoed: %llu of 3 (sent %llu)", static_cast<unsigned long long>(st.echoSkipped),
@@ -400,7 +634,7 @@ void ClientActs() {
         }
         Fact("the client's dirtify was refused (%llu) and its window is unchanged (%08x)", static_cast<unsigned long long>(now.dirtifyRefused),
              after);
-        DM::Send(*g_session, DM::Tag::kWindow, kActed);
+        Queue(kActed);
         Enter(St::WaitMark);
         return;
     }
@@ -430,6 +664,12 @@ void TickClient(coop::net::Session& s) {
             Enter(St::Settle);
         }
     }
+    if (g_ended) return;
+    if (g_st != St::WaitWorld) {
+        QueueBaseIfQuiet(st);
+        if (g_ended) return;
+    }
+    PumpTx(s);
     switch (g_st) {
     case St::WaitWorld:
         if (WorldUp(s)) {
@@ -438,9 +678,8 @@ void TickClient(coop::net::Session& s) {
         }
         break;
     case St::WaitUp:
-        if (!WS::AwaitingPicture()) {
-            Fact("the picture is applied: stream position %u (%llu pictures)", st.lastSeq, static_cast<unsigned long long>(st.pictures));
-            DM::Send(s, DM::Tag::kWindow, kUp);
+        if (g_baseQueued) {   // the start signature goes first: the host's up word is behind it
+            Queue(kUp);
             Enter(CurrentArm() == Arm::DabHeld || CurrentArm() == Arm::ClientCancel ? St::Act : St::WaitMark);
         } else {
             Overdue("the picture");
@@ -454,9 +693,9 @@ void TickClient(coop::net::Session& s) {
         break;
     case St::Settle: {
         void* const win = WS::Window();
-        if (!win || WS::AwaitingPicture() || !WS::Settled() || WC::SessionOpen(win) || st.lastSeq != g_markedSeq) break;
-        uint32_t hash = 0;
-        if (!HashWindow(hash)) {
+        if (!win || !g_baseQueued || WS::AwaitingPicture() || !WS::Settled() || WC::SessionOpen(win) || st.lastSeq != g_markedSeq) break;
+        Sig sig;
+        if (!ReadSig(sig)) {
             Invalid("the client's window did not read");
             return;
         }
@@ -465,13 +704,10 @@ void TickClient(coop::net::Session& s) {
                     static_cast<unsigned long long>(st.wantsSent));
             return;
         }
-        Fact("stream position %u, window %08x, reordered %llu, echoes skipped %llu", st.lastSeq, hash,
+        Fact("stream position %u, end signature %dx%d blocks, reordered %llu, echoes skipped %llu", st.lastSeq, sig.cols, sig.rows,
              static_cast<unsigned long long>(st.reordered), static_cast<unsigned long long>(st.echoSkipped));
-        if (st.reordered > 0) DM::Send(s, DM::Tag::kWindow, kReorderedWord);
-        else {
-            DM::Send(s, DM::Tag::kWindow, kReport);
-            DM::Send(s, DM::Tag::kWindow, hash);
-        }
+        if (st.reordered > 0) Queue(kReorderedWord);
+        else QueueSignature(kReport, st.lastSeq, sig);
         Enter(St::WaitReport);
         break;
     }
@@ -508,6 +744,15 @@ void OnDisconnect() {
     g_sponge = nullptr;
     g_pickedUp = false;
     g_actedSeen = false;
+    g_hostSigs.clear();
+    g_hostFinal = Sig{};
+    g_rx = Rx{};
+    g_baseGot = false;
+    g_basePos = 0;
+    g_baseBlk.clear();
+    g_tx.clear();
+    g_txPos = 0;
+    g_baseQueued = false;
 }
 
 }  // namespace coop::dev::window_drill
