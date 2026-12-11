@@ -7,6 +7,7 @@
 
 #include "coop/cheats/cheat_request.h"  // ReadClientRights -- the Player tools' cheat subs
 #include "coop/dev/dev_gate.h"
+#include "coop/dev/f1_tour_drill.h"
 #include "coop/permissions/grants_core.h"
 #include "coop/session/local_grants.h"
 #include "coop/comms/peer_action_feed.h"
@@ -73,6 +74,11 @@ bool Offered(Gate g, const Viewer& v) {
 
 bool Offered(const Cat& c, const Viewer& v) { return (!c.dev || v.dev) && Offered(c.gate, v); }
 bool Offered(const Sub& sub, const Viewer& v) { return (!sub.dev || v.dev) && Offered(sub.gate, v); }
+
+bool SameViewer(const Viewer& a, const Viewer& b) {
+    return a.dev == b.dev && a.hostRole == b.hostRole && a.authority == b.authority && a.client == b.client &&
+           a.clientCheats == b.clientCheats;
+}
 
 // Skins: the model browser. Its own panel file -- the tiles and the preview cache live in
 // ui/skins_panel.cpp; this is just the tree hook.
@@ -370,6 +376,24 @@ std::atomic<bool> g_wantSelect{false};
 // frame's text was looked up.
 std::atomic<uint32_t> g_drawn{0};
 
+// The panes the last frame's viewer is offered, for OfferedPanes. Render thread only. Rebuilt when the viewer
+// changes (a role change, not every frame); the developer's own entries are left out of it.
+std::vector<PaneRef> g_offered;
+Viewer               g_offeredFor{};
+bool                 g_offeredValid = false;
+
+void RefreshOffered(const Viewer& v, const std::vector<Cat>& tree) {
+    if (g_offeredValid && SameViewer(v, g_offeredFor)) return;
+    g_offered.clear();
+    for (const auto& cat : tree) {
+        if (cat.dev || !Offered(cat, v)) continue;
+        for (const auto& sub : cat.subs)
+            if (!sub.dev && Offered(sub, v)) g_offered.push_back({cat.name, sub.name});
+    }
+    g_offeredFor = v;
+    g_offeredValid = true;
+}
+
 // What the tree shows for an entry: a player entry translated, a developer entry as it is.
 const char* Name(const char* name, bool dev) { return dev ? name : l10n::T(name); }
 
@@ -411,6 +435,8 @@ void RequestSelect(const char* category, const char* sub) {
     g_wantSelect.store(true, std::memory_order_release);
 }
 
+void OfferedPanes(std::vector<PaneRef>& out) { out = g_offered; }
+
 void Render() {
     const bool devMode = DevMode();
     const bool authority = ::coop::dev_gate::Allowed();   // the host or a solo game (lock-free, render-thread safe)
@@ -428,6 +454,7 @@ void Render() {
     ui::cheat_panes::SetCheatFrame(cheats);
     const Viewer viewer{devMode, hostRole, authority, !authority, cheats.mayCheat};
     const auto& tree = Tree();
+    RefreshOffered(viewer, tree);
 
     if (g_wantSelect.exchange(false, std::memory_order_acq_rel)) {
         for (const auto& cat : tree) {
@@ -507,6 +534,8 @@ void Render() {
             if (it.render) { it.render(); ++shown; }
         }
         if (shown == 0) ImGui::TextDisabled("%s", l10n::T("No tools here yet -- coming soon."));
+        if (::coop::dev::f1_tour_drill::Armed())
+            ::coop::dev::f1_tour_drill::NotePaneDrawn(ImGui::GetScrollMaxX(), ImGui::GetFrameHeight());
         const uint32_t cat = static_cast<uint32_t>(g_selCat - tree.data());
         const uint32_t sub = static_cast<uint32_t>(g_selSub - g_selCat->subs.data());
         g_drawn.store(((cat + 1) << 16) | (sub + 1), std::memory_order_release);
@@ -535,6 +564,7 @@ void Render() {
     ImGui::EndChild();
 
     ImGui::End();
+    ::coop::dev::f1_tour_drill::Tick();
 }
 
 }  // namespace ui::dev_menu

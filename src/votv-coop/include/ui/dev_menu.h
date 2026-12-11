@@ -11,6 +11,8 @@
 
 #pragma once
 
+#include <vector>
+
 namespace ui::dev_menu {
 
 // Read the dev switch ([dev] devkeys) ONCE at boot. Call from harness boot (game
@@ -35,5 +37,12 @@ void RequestSelect(const char* category, const char* sub);
 // readiness a drill waits on after RequestSelect: true once a frame drew that pane, its text looked up.
 // Any thread.
 bool DrawnSelection(const char* category, const char* sub);
+
+// A pane as the tree names it in English: what RequestSelect and DrawnSelection take.
+struct PaneRef { const char* cat; const char* sub; };
+
+// The panes this peer is offered, in Tree() order, as of the last Render: the role gates settled by then. A
+// developer's own category or sub-category (the dev switch's) is left out. Render thread only. For coop/dev's F1 tour.
+void OfferedPanes(std::vector<PaneRef>& out);
 
 }  // namespace ui::dev_menu

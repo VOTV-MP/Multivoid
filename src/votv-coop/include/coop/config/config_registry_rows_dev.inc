@@ -696,6 +696,18 @@ CFG_ENUM(browser_filter_drill, "browser_filter_drill", "dev", "off", "off|green|
     "the pointer. The red arms (developer only, never set) each break one thing and expect FAIL on the first press that uses it: "
     "red_incompatible and red_locked leave that box's servers in the list, red_ini skips the ini write, red_hint sets no "
     "explanation. 'rig: VERDICT browser-filter'. Writes the two browser.hide_* rows.")
+CFG_ENUM(f1_tour_drill, "f1_tour_drill", "dev", "off", "off|on|red_skip", "VOTVCOOP_F1_TOUR_DRILL",
+    "Drill (ONE peer of a host-and-client pair, driven by the rig's f1tour verb): after the peer's readiness line "
+    "(the host's peer-world-ready, the client's joined) it opens the F1 menu and selects each pane the menu offers "
+    "that peer, in tree order, logging 'f1-probe <cat>|<sub> hscroll_px=<n> frame_px=<n>' and 'f1-tour: PAGE "
+    "<cat>|<sub>', then waits for the rig's multivoid-f1tour.next file beside the exe before the next pane. "
+    "'rig: VERDICT f1-tour': PASS when every offered pane was shot, FAIL naming a pane offered but not toured, "
+    "INVALID when a pane never draws or the rig's file never comes. 'red_skip' (developer red arm, never set) "
+    "leaves the last pane out and expects FAIL. The developer's own categories are not toured. Opens the menu.")
+CFG_FLAG(world_rules_layout_fail, "world_rules_layout_fail", "dev", false, "VOTVCOOP_WORLD_RULES_LAYOUT_FAIL",
+    "Forcing row for the F1 tour's shot of World > Rules: makes the read of the game's rules-pane layout fail, so "
+    "the panel shows the flat fallback it shows when the game's widget class is not found. Read on the game "
+    "thread each time the layout would be read.")
 CFG_FLAG(script_gate_drill, "script_gate_drill", "dev", false, "VOTVCOOP_RUN_SCRIPT_GATE_DRILL",
     "Drill (solo or host): the script-body gate refuses Blueprint verbs per call on one of two signal "
     "servers on every dispatch route, reads an out parameter through the frame, and watches two classes' "

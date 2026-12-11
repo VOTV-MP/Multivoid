@@ -4,6 +4,7 @@
 
 #include "l10n/l10n.h"
 
+#include "coop/config/config.h"
 #include "ue_wrap/world/game_rules.h"
 #include "ue_wrap/world/game_rules_pane.h"
 #include "ue_wrap/core/game_thread.h"
@@ -118,6 +119,13 @@ ViewRow MakeRow(const GR::RuleField& f, const GP::Row* row, const GP::LockInputs
     return out;
 }
 
+// The game's layout, read into g_pane. The dev row world_rules_layout_fail makes the read fail untried, so the panel
+// shows the flat fallback it shows when the game's rules-widget class is not found (the F1 tour's shot of it).
+bool ReadLayout() {
+    static const bool forced = coop::config::ResolveFlag(::coop::config_registry::rows::world_rules_layout_fail);
+    return !forced && GP::Read(g_pane);
+}
+
 // Game thread: read the rules, join them to the game's layout, publish.
 void BuildAndPublish() {
     View view;
@@ -127,7 +135,7 @@ void BuildAndPublish() {
         // (the widget class was not found), and whether the class is loaded can only change with a
         // world, so a failure is not tried again until the world has changed.
         const uint32_t worldGen = ue_wrap::world_identity::Generation();
-        if (!g_pane.valid && g_paneTriedGen != worldGen && !GP::Read(g_pane)) g_paneTriedGen = worldGen;
+        if (!g_pane.valid && g_paneTriedGen != worldGen && !ReadLayout()) g_paneTriedGen = worldGen;
         GP::LockInputs lock;
         GP::ReadLockInputs(lock);
         // Settled = the two inputs a world brings up late are both in. The layout is not one of them:

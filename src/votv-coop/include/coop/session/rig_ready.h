@@ -17,6 +17,7 @@
 #pragma once
 
 #include "coop/dev/dependency_dump.h"
+#include "coop/dev/f1_tour_drill.h"
 #include "coop/dev/flashlight_setup.h"
 #include "coop/dev/join_minimized_drill.h"
 #include "coop/dev/ragdoll_body_drill.h"
@@ -26,12 +27,12 @@
 
 namespace coop::rig_ready {
 
-// Each milestone also reaches the dependency dump, the flashlight setup, the verdict self-test, the minimized-join drill and the ragdoll
-// body drill, called directly (test code), and then the milestone list.
+// Each milestone also reaches the dependency dump, the flashlight setup, the verdict self-test, the minimized-join drill, the ragdoll
+// body drill and the F1 tour (peer-world-ready, joined), called directly (test code), and then the milestone list.
 //
 // The milestone list (rig_ready.cpp). Thread: the caller's. Four milestones are said on the game thread (hosting,
 // world-ready, joined, peer-world-ready), and solo-world on the menu-autoload thread the timeline thread starts.
-// Order: the order added, after the five test-code calls above. Add sites: the top of ui::imgui_overlay::Init, which
+// Order: the order added, after the six test-code calls above. Add sites: the top of ui::imgui_overlay::Init, which
 // the boot sequence runs before the timeline thread and any session exist: the overlay's OnMilestone, which judges
 // its draw seams at the first of hosting, world-ready and solo-world and touches only atomics, so a call off the game
 // thread is safe. Every Say comes after that Init, so no replay is owed.
@@ -39,6 +40,7 @@ extern subscription::SubscriberList<const char*> milestones;
 
 inline void Say(const char* milestone) {
     UE_LOGI("rig: READY %s", milestone);
+    coop::dev::f1_tour_drill::OnMilestone(milestone);
     coop::dev::dependency_dump::OnMilestone(milestone);
     coop::dev::flashlight_setup::OnMilestone(milestone);
     coop::dev::rig_verdict_selftest::OnMilestone(milestone);
@@ -48,6 +50,7 @@ inline void Say(const char* milestone) {
 }
 inline void Say(const char* milestone, int slot) {
     UE_LOGI("rig: READY %s slot=%d", milestone, slot);
+    coop::dev::f1_tour_drill::OnMilestone(milestone);
     coop::dev::dependency_dump::OnMilestone(milestone);
     coop::dev::flashlight_setup::OnMilestone(milestone);
     coop::dev::rig_verdict_selftest::OnMilestone(milestone);
