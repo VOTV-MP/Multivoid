@@ -125,7 +125,7 @@ void SetQuietRefusals(bool quiet);
 // Install the swapchain-creation timing probe (the DX12 stage-1 measurement:
 // does our boot precede the game's swapchain creation, and what queue arrives
 // as CreateSwapChain*'s pDevice). Called once from imgui_overlay::Init;
-// log-only, no behavior change on any RHI.
+// log-only, no behavior change on any RHI. It also adds RestoreEngineSlots to coop::shutdown's list.
 void InstallCreationProbe();
 
 // Shutdown: put back the engine's own loader slots the Vulkan backend swapped (a no-op when it swapped

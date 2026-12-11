@@ -6,7 +6,6 @@
 #include "coop/element/registry.h"  // ReportBandPeaksAtSessionEnd
 #include "coop/input/game_window_proc.h"
 #include "coop/net/session.h"
-#include "ui/overlay_backend.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/hook.h"
 #include "ue_wrap/core/log.h"
@@ -18,6 +17,8 @@
 #include <mutex>
 
 namespace coop::shutdown {
+
+subscription::SubscriberList<> restoreBeforeHooksGo{"shutdown restore"};
 
 // Global atomic shutdown flag -- file-private (internal linkage). Read through the public
 // IsShuttingDown(); the only writers are in this file, DoShutdown()'s compare_exchange and
@@ -112,7 +113,7 @@ void DoShutdown() {
     ::Sleep(100);  // let detached pollers observe g_shuttingDown
     ue_wrap::game_thread::Uninstall();
     ue_wrap::uobject_listeners::Uninstall();
-    ui::overlay_backend::RestoreEngineSlots();  // the Vulkan overlay's two loader slots, with the hooks lifted
+    restoreBeforeHooksGo.Call();  // the Vulkan overlay's two loader slots, with the hooks lifted
     ue_wrap::hook::Shutdown();
     // From here on a GC pin releases WITHOUT touching the engine. Pins can live inside
     // statics (the proxy map, the permanent audio pins), so their destructors run at DLL

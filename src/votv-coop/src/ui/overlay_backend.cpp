@@ -7,6 +7,8 @@
 
 #include "ui/overlay_backend.h"
 
+#include "coop/session/shutdown.h"
+
 #include "overlay_backend_internal.h"
 #include "overlay_backend_vk.h"
 #include "ue_wrap/core/log.h"
@@ -180,7 +182,13 @@ std::optional<TextureCounts> CountTextures() {
 
 void SetQuietRefusals(bool quiet) { g_quietRefusals.store(quiet, std::memory_order_relaxed); }
 
-void InstallCreationProbe() { dx12_capture::InstallCreationProbe(); }
+void InstallCreationProbe() {
+    dx12_capture::InstallCreationProbe();
+    // The Vulkan loader slots are put back at shutdown, with the hooks lifted (coop::shutdown). Added here, at
+    // boot, and not where the slots are swapped (the first present, on the render thread): an Add there could
+    // miss a shutdown, which has no replay. RestoreEngineSlots is a no-op when no slot was swapped.
+    coop::shutdown::restoreBeforeHooksGo.Add(&RestoreEngineSlots);
+}
 
 void RestoreEngineSlots() { vk::RestoreSlots(); }
 
