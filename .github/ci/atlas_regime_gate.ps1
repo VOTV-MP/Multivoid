@@ -55,7 +55,7 @@ function Read-Or-Fail([string]$rel) {
 
 # $mutate: a hashtable rel -> scriptblock that corrupts that file's text, used by
 # -Drill only. Production runs pass $null and read the tree as it is.
-function Invoke-Gate([hashtable]$mutate) {
+function Invoke-Gate([hashtable]$mutate, [string[]]$gone = @()) {
     $fails = @()
     $text = @{}
     foreach ($e in $expect) {
@@ -100,7 +100,9 @@ function Invoke-Gate([hashtable]$mutate) {
         #   live clear, because the doc mentions the token in a sentence. The
         #   line must BEGIN with it and carry an ISO date, so writing the escape
         #   is a deliberate act with a day attached.
-        $svc = Test-Path (Join-Path $repo 'src\votv-coop\src\ui\overlay_backend_dx12_textures.cpp')
+        # A drill may name the servicing TU as gone, so the clear check is proved on a tree without it.
+        $svcRel = 'src\votv-coop\src\ui\overlay_backend_dx12_textures.cpp'
+        $svc = (Test-Path (Join-Path $repo $svcRel)) -and ($gone -notcontains $svcRel)
         $design = Read-Or-Fail $designRel
         $verdict = $design -and ($design -match '(?m)^MEASURED-UPLOAD-VERDICT:\s*\d{4}-\d{2}-\d{2}')
         if (-not ($svc -or $verdict)) {
@@ -164,6 +166,7 @@ if ($Drill) {
         @{ name = 'flag cleared again'
            mut  = @{ 'src\votv-coop\src\ui\overlay_backend_dx11.cpp' = {
                         param($t) $t + "`nvoid x(){ ImGui::GetIO().BackendFlags &= ~ImGuiBackendFlags_RendererHasTextures; }`n" } }
+           gone = @('src\votv-coop\src\ui\overlay_backend_dx12_textures.cpp')
            want = 'CLEAR RendererHasTextures' }
         @{ name = 'regime assert gone'
            mut  = @{ 'src\votv-coop\src\ui\atlas_watch.cpp' = {
@@ -192,7 +195,7 @@ if ($Drill) {
     )
     $bad = 0
     foreach ($d in $drills) {
-        $r = Invoke-Gate $d.mut
+        $r = Invoke-Gate $d.mut $(if ($d.gone) { $d.gone } else { @() })
         $red = @($r | Where-Object { $_ -match $d.want }).Count -gt 0
         Write-Host ("  drill {0,-24} {1}" -f $d.name, ($(if ($red) { 'RED (gate fired)' } else { 'GREEN -- GATE DID NOT FIRE' })))
         if (-not $red) { $bad++; $r | ForEach-Object { Write-Host "      got: $_" } }
