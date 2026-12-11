@@ -480,6 +480,10 @@ msgstr ""
 msgid "A compact live panel in the top-right corner: receive/send rate right now (wire-level, includes protocol overhead), total downloaded/uploaded this session, packets/s, peers + ping, and a 60 s rate graph. Works for host and clients."
 msgstr ""
 
+#: src/ui/world_rules_panel.cpp
+msgid "A locked rule looks the same as an open one here. Press Refresh to try again."
+msgstr ""
+
 #: src/ui/content_offer_dialog.cpp
 #, c-format
 msgid "A name can be claimed by anyone. This server's key starts with %1$s, and no other server can present it."
@@ -1218,6 +1222,10 @@ msgstr ""
 msgid "Lobby: %1$s%2$s  (max %3$d)"
 msgstr ""
 
+#: src/ui/world_rules_panel.cpp
+msgid "Lock unknown"
+msgstr ""
+
 #: src/ui/loading_screen.cpp
 #, c-format
 msgid "Looking up %s"
@@ -1516,6 +1524,10 @@ msgid "Open it now"
 msgstr ""
 
 #: src/ui/world_rules_panel.cpp
+msgid "Open or join a world, then press Refresh."
+msgstr ""
+
+#: src/ui/world_rules_panel.cpp
 msgid "Other"
 msgstr ""
 
@@ -1650,6 +1662,10 @@ msgstr ""
 
 #: src/ui/player_tools_pane.cpp
 msgid "Position readout: the host has not allowed this."
+msgstr ""
+
+#: src/ui/world_rules_panel.cpp
+msgid "Press Refresh to try again."
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
@@ -2196,12 +2212,20 @@ msgstr ""
 msgid "The game refused it."
 msgstr ""
 
+#: src/ui/world_rules_panel.cpp
+msgid "The game's description of this rule could not be read."
+msgstr ""
+
 #: src/ui/cheat_items_pane.cpp
 msgid "The game's item list is still loading -- it fills a little after the world is up."
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
 msgid "The game's own key list could not be read."
+msgstr ""
+
+#: src/ui/world_rules_panel.cpp
+msgid "The game's own rules layout could not be read, so the rules are listed flat and no rule shows its lock or its description."
 msgstr ""
 
 #: src/ui/cheat_items_pane.cpp
@@ -2432,6 +2456,14 @@ msgstr ""
 
 #: src/coop/bug_report/report_bundle.cpp
 msgid "The report could not be made."
+msgstr ""
+
+#: src/ui/world_rules_panel.cpp
+msgid "The rules belong to a world, and none is open."
+msgstr ""
+
+#: src/ui/world_rules_panel.cpp
+msgid "The rules could not be read from the game."
 msgstr ""
 
 #: src/ui/dev_menu.cpp
@@ -2858,10 +2890,6 @@ msgstr ""
 
 #: src/coop/dev/event_trigger.cpp src/ui/dev_menu.cpp
 msgid "World"
-msgstr ""
-
-#: src/ui/world_rules_panel.cpp
-msgid "World rules unavailable (still loading?)."
 msgstr ""
 
 #: src/ui/server_browser_panels.cpp

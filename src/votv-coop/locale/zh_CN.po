@@ -1170,7 +1170,7 @@ msgstr ""
 msgid "World"
 msgstr ""
 
-msgid "World rules unavailable (still loading?)."
+msgid "The rules could not be read from the game."
 msgstr ""
 
 #, c-format

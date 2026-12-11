@@ -10,7 +10,9 @@
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/engine/world_identity.h"
 #include "ui/palette.h"
+#include "ui/pane_state.h"
 #include "ui/scale.h"
+#include "ui/status_label.h"
 
 #include "imgui.h"
 
@@ -43,6 +45,8 @@ struct ViewRow {
     bool        locked = false;  // ...and the reason is a lock. The game shows exactly ONE of two
                                  // overlay images: img_locked (red) when the rule is locked, and
                                  // img_disabled (white) when it is merely switched off.
+    bool        unverified = false;  // no row of the game's layout belongs to it: its lock and its
+                                     // description are unknown, not absent
 };
 struct ViewCategory {
     std::string          name;   // what the header shows: the game's category name, or ours translated
@@ -55,6 +59,7 @@ struct View {
     std::string               gamemode;
     int                       differFromSaved = 0;  // rules in force that the saved copy disagrees with
     bool                      settled = false;      // the save object and the lock inputs were both up
+    bool                      layoutRead = false;   // the game's own layout was read: false lists every rule flat
     std::vector<ViewCategory> categories;
 };
 
@@ -93,7 +98,10 @@ ViewRow MakeRow(const GR::RuleField& f, const GP::Row* row, const GP::LockInputs
             else out.value = f.valueName;
             break;
     }
-    if (!row) return out;
+    if (!row) {
+        out.unverified = true;
+        return out;
+    }
     if (row->description.size() > 1) out.description = row->description;  // the game writes "-" for none
     // Locked as the game's menu locks it for THIS player: a lock is about who may edit the rule in
     // the menu, and the value shown is in force either way. On a locked row the game's own
@@ -150,6 +158,7 @@ void BuildAndPublish() {
         bool permanentSeasonOn = true;
         for (const GR::RuleField& f : snap.fields) if (f.key == "enablePermanentSeason") permanentSeasonOn = f.bval;
         view.valid = true;
+        view.layoutRead = g_pane.valid;
         view.gamemode = snap.gamemodeName;
         if (snap.savedValid) {
             for (size_t i = 0; i < snap.fields.size() && i < snap.saved.size(); ++i) {
@@ -242,9 +251,18 @@ void Render() {
         RequestSnapshot();
     }
     if (!s_view.valid) {
+        // Each way to have no rules says what is the case: the first read is on its way, no world is open, the world
+        // is still bringing its rules up (the retries above are running), or the retries ended without a read.
         ImGui::Spacing();
-        ImGui::TextDisabled("%s", gen == 0 ? l10n::T("Reading rules...")
-                                           : l10n::T("World rules unavailable (still loading?)."));
+        namespace PS = ui::pane_state;
+        if (gen == 0 || (inWorld && s_retriesLeft > 0))
+            PS::PaneState(PS::PaneKind::Loading, l10n::T("Reading rules..."), nullptr);
+        else if (!inWorld)
+            PS::PaneState(PS::PaneKind::Empty, l10n::T("The rules belong to a world, and none is open."),
+                          l10n::T("Open or join a world, then press Refresh."));
+        else
+            PS::PaneState(PS::PaneKind::Error, l10n::T("The rules could not be read from the game."),
+                          l10n::T("Press Refresh to try again."));
         return;
     }
 
@@ -263,6 +281,12 @@ void Render() {
                   n);
         ImGui::TextColored(ui::palette::kAlertText, "%s", differ);
     }
+    // Without the game's layout every rule is listed flat, and a rule's lock and description are not known.
+    if (!s_view.layoutRead)
+        ui::pane_state::PaneState(ui::pane_state::PaneKind::Error,
+                                  l10n::T("The game's own rules layout could not be read, so the rules are listed flat "
+                                          "and no rule shows its lock or its description."),
+                                  l10n::T("A locked rule looks the same as an open one here. Press Refresh to try again."));
     ImGui::Separator();
 
     // The rule clicked last, by its struct member key: the game's pane describes one rule at a time.
@@ -287,7 +311,7 @@ void Render() {
         if (cat.rows.empty()) continue;  // a category the game shows with nothing in it: header only
         if (!ImGui::BeginTable(cat.id.c_str(), 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_PadOuterX)) continue;
         ImGui::TableSetupColumn(l10n::Label(l10n::T("Rule"), "rule"), ImGuiTableColumnFlags_WidthStretch);
-        ImGui::TableSetupColumn(l10n::Label(l10n::T("Value"), "value"), ImGuiTableColumnFlags_WidthFixed, S(96.f));
+        ImGui::TableSetupColumn(l10n::Label(l10n::T("Value"), "value"), ImGuiTableColumnFlags_WidthFixed, S(150.f));
         for (const ViewRow& row : cat.rows) {
             ImGui::TableNextRow();
             // The game lays one overlay image over the row, and only one: img_locked's red when the
@@ -308,6 +332,10 @@ void Render() {
             if (row.isCheck && row.on && !row.greyed) ImGui::TextColored(ui::palette::kOkTextSoft, "%s", row.value.c_str());
             else if (row.isCheck || row.greyed)        ImGui::TextDisabled("%s", row.value.c_str());
             else                        ImGui::TextUnformatted(row.value.c_str());
+            if (row.unverified) {
+                ImGui::SameLine();
+                ui::status_label::StatusLabel(ui::status_label::Status::Quiet, l10n::T("Lock unknown"));
+            }
         }
         ImGui::EndTable();
     }
@@ -320,7 +348,9 @@ void Render() {
     } else {
         ImGui::TextUnformatted(selected->label.c_str());
         ImGui::PushTextWrapPos(0.f);
-        if (selected->description.empty()) ImGui::TextDisabled("%s", l10n::T("(no description)"));
+        if (selected->description.empty())
+            ImGui::TextDisabled("%s", selected->unverified ? l10n::T("The game's description of this rule could not be read.")
+                                                           : l10n::T("(no description)"));
         else                               ImGui::TextUnformatted(selected->description.c_str());
         ImGui::PopTextWrapPos();
     }
