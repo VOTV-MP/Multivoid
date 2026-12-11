@@ -76,9 +76,9 @@ struct RoleDesc {
 constexpr RoleDesc kRoles[kRoleCount] = {
     { L10N_MARK("Menu / panels"), kUiPx,        false },  // Role::Menu (== ImGui default)
     { L10N_MARK("Chat"),          kChatPx,      true  },  // Role::Chat
-    { L10N_MARK("Net stats"),     kUiPx,        false },  // Role::Net
+    { L10N_MARK("Network stats"), kUiPx,        false },  // Role::Net
     { L10N_MARK("Nameplates"),    kNameplatePx, false },  // Role::Nameplate
-    { L10N_MARK("Release toast"), kUiPx,        false },  // Role::Toast (our update/version toast)
+    { L10N_MARK("Update notice"), kUiPx,        false },  // Role::Toast (our update/version toast)
 };
 // The per-role default family, owned by the registry's row list: the menu, chat and toast
 // default to Fixedsys, the net stats and nameplates to Roboto.

@@ -137,8 +137,8 @@ void RenderNameplatePref() {
     if (ImGui::Checkbox(l10n::Label(l10n::T("Show my nameplate to other players"), "show_my_nameplate_to_other_players"), &on))
         coop::config::SetValue(::coop::config_registry::rows::nameplate, on ? "1" : "0");
     ui::f1_search::Anchor("nameplate");
-    ImGui::TextDisabled("%s", l10n::T("Off = your floating name/health bar disappears on every peer's screen -- "
-                                      "synced live and to late joiners; persists across sessions."));
+    ImGui::TextDisabled("%s", l10n::T("Off = other players no longer see the floating name and health bar over your "
+                                      "head, including players who join later. Remembered for next time."));
 
     // The local player's nick COLOUR preference. SYNCED (a live NickColorChange plus the Join
     // colour field for late joiners) and persisted (multivoid.ini nick_color=). Committed on a
@@ -196,18 +196,18 @@ void RenderNameplatePref() {
                                    coop::nick_color::IniTextFor(packed).c_str());
         }
     }
-    ImGui::TextDisabled("%s", l10n::T("Colors your nick everywhere it shows -- nameplate, chat, player list -- on "
-                                      "every peer's screen. Synced live and to late joiners; persists."));
+    ImGui::TextDisabled("%s", l10n::T("Colors your nickname wherever it shows (nameplate, chat, player list) for "
+                                      "every other player, including players who join later. Remembered for next time."));
 }
 
 const ui::f1_search::Entry kNameplateSearch[] = {
     {"Appearance", "Nameplate", "nameplate", L10N_MARK("Show my nameplate to other players"),
-     L10N_MARK("Off = your floating name/health bar disappears on every peer's screen -- synced live and to late "
-               "joiners; persists across sessions."),
+     L10N_MARK("Off = other players no longer see the floating name and health bar over your head, including players "
+               "who join later. Remembered for next time."),
      "floating tag name tag over head overhead hide stop health bar"},
     {"Appearance", "Nameplate", "nickname_color", L10N_MARK("Nickname color"),
-     L10N_MARK("Colors your nick everywhere it shows -- nameplate, chat, player list -- on every peer's screen. Synced "
-               "live and to late joiners; persists."),
+     L10N_MARK("Colors your nickname wherever it shows (nameplate, chat, player list) for every other player, "
+               "including players who join later. Remembered for next time."),
      "name colour green bright custom paint tint nick"},
 };
 const ui::f1_search::Registrar kNameplateSearchReg(kNameplateSearch);
@@ -232,7 +232,7 @@ void RenderFontPref() {
                                    F::FamilyToken(static_cast<F::Family>(cur)));
         ImGui::PopID();
     }
-    ImGui::TextDisabled("%s", l10n::T("Each surface picks its own family; applies on the next frame."));
+    ImGui::TextDisabled("%s", l10n::T("Each part of the menu picks its own font; the change shows at once."));
     ImGui::TextDisabled("%s", l10n::T("Fixedsys (VOTV) is the game's terminal pixel font; JetBrains and Cascadia are "
                                       "monospace; Roboto is proportional."));
 
@@ -261,17 +261,17 @@ void RenderFontPref() {
     }
     ImGui::SameLine();
     ui::help_marker::HelpMarker(l10n::T("Scales the whole overlay (menus, chat, nameplates) on top of the automatic "
-                                        "resolution scale. Applies when you release the slider (the fonts re-bake)."));
+                                        "resolution scale. Applies when you release the slider."));
     ImGui::TextDisabled("%s", l10n::T("Everything scales with the screen automatically; this is your extra zoom."));
 }
 
 const ui::f1_search::Entry kFontSearch[] = {
     {"Interface", "Text and size", "fonts", L10N_MARK("Overlay fonts (per surface):"),
-     L10N_MARK("Each surface picks its own family; applies on the next frame."),
+     L10N_MARK("Each part of the menu picks its own font; the change shows at once."),
      "font typeface text style letters family pixel roboto cascadia jetbrains fixedsys chat menu nameplate"},
     {"Interface", "Text and size", "ui_size", L10N_MARK("UI size"),
      L10N_MARK("Scales the whole overlay (menus, chat, nameplates) on top of the automatic resolution scale. Applies "
-               "when you release the slider (the fonts re-bake)."),
+               "when you release the slider."),
      "text size bigger larger tiny small zoom scale readable writing menus magnify"},
 };
 const ui::f1_search::Registrar kFontSearchReg(kFontSearch);

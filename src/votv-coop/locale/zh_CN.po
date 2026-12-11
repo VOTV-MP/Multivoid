@@ -306,7 +306,7 @@ msgstr ""
 msgid "Code %s -- include it in a bug report"
 msgstr ""
 
-msgid "Colors your nick everywhere it shows -- nameplate, chat, player list -- on every peer's screen. Synced live and to late joiners; persists."
+msgid "Colors your nickname wherever it shows (nameplate, chat, player list) for every other player, including players who join later. Remembered for next time."
 msgstr ""
 
 msgid "Confirm ban"
@@ -424,7 +424,7 @@ msgstr ""
 msgid "Duplicate settings with different values"
 msgstr ""
 
-msgid "Each surface picks its own family; applies on the next frame."
+msgid "Each part of the menu picks its own font; the change shows at once."
 msgstr ""
 
 msgid "Enter = send, Esc = close, Up/Down = history"
@@ -585,7 +585,7 @@ msgstr ""
 msgid "Nameplates"
 msgstr ""
 
-msgid "Net stats"
+msgid "Network stats"
 msgstr ""
 
 msgid "Network"
@@ -594,7 +594,7 @@ msgstr ""
 msgid "Nickname color"
 msgstr ""
 
-msgid "Nickname color: applied (synced to other players)"
+msgid "Nickname color applied: other players see it"
 msgstr ""
 
 msgid "Nickname color: reset to default"
@@ -631,7 +631,7 @@ msgstr "这里还没有工具 -- 近期推出。"
 msgid "Nobody in the registry yet (players are recorded when they join)."
 msgstr "名单里还没有人（玩家加入时才会记录）。"
 
-msgid "Off = your floating name/health bar disappears on every peer's screen -- synced live and to late joiners; persists across sessions."
+msgid "Off = other players no longer see the floating name and health bar over your head, including players who join later. Remembered for next time."
 msgstr ""
 
 msgid "Off by default; persists across sessions."
@@ -739,7 +739,7 @@ msgstr ""
 msgid "Relay"
 msgstr ""
 
-msgid "Release toast"
+msgid "Update notice"
 msgstr ""
 
 msgid "Remote player"
@@ -788,8 +788,8 @@ msgstr ""
 msgid "Saving the report..."
 msgstr ""
 
-msgid "Scales the whole overlay (menus, chat, nameplates) on top of the automatic resolution scale. Applies when you release the slider (the fonts re-bake)."
-msgstr "按自动分辨率缩放整个叠加层（菜单、聊天、名牌）。松开滑块时生效（字体会重新烘焙）。"
+msgid "Scales the whole overlay (menus, chat, nameplates) on top of the automatic resolution scale. Applies when you release the slider."
+msgstr "按自动分辨率缩放整个叠加层（菜单、聊天、名牌）。松开滑块时生效。"
 
 msgid "Select a category on the left."
 msgstr "在左侧选择类别。"

@@ -582,8 +582,8 @@ msgstr "[[Close it]]"
 msgid "Code %s -- include it in a bug report"
 msgstr "[[Code %s -- include it in a bug report]]"
 
-msgid "Colors your nick everywhere it shows -- nameplate, chat, player list -- on every peer's screen. Synced live and to late joiners; persists."
-msgstr "[[Colors your nick everywhere it shows -- nameplate, chat, player list -- on every peer's screen. Synced live and to late joiners; persists.]]"
+msgid "Colors your nickname wherever it shows (nameplate, chat, player list) for every other player, including players who join later. Remembered for next time."
+msgstr "[[Colors your nickname wherever it shows (nameplate, chat, player list) for every other player, including players who join later. Remembered for next time.]]"
 
 msgid "Complete now"
 msgstr "[[Complete now]]"
@@ -770,11 +770,11 @@ msgstr "[[Drop the camera or put it away to close this view.]]"
 msgid "Duplicate settings with different values"
 msgstr "[[Duplicate settings with different values]]"
 
+msgid "Each part of the menu picks its own font; the change shows at once."
+msgstr "[[Each part of the menu picks its own font; the change shows at once.]]"
+
 msgid "Each player gets hungry slower the more players are in the game (about three quarters of the normal rate for two players, just over half for four), so a larger group does not need a matching mountain of food. Stamina and sleep are unchanged. Off by default."
 msgstr "[[Each player gets hungry slower the more players are in the game (about three quarters of the normal rate for two players, just over half for four), so a larger group does not need a matching mountain of food. Stamina and sleep are unchanged. Off by default.]]"
-
-msgid "Each surface picks its own family; applies on the next frame."
-msgstr "[[Each surface picks its own family; applies on the next frame.]]"
 
 msgid "Economy"
 msgstr "[[Economy]]"
@@ -1098,11 +1098,11 @@ msgstr "[[Nameplate: shown to other players]]"
 msgid "Nameplates"
 msgstr "[[Nameplates]]"
 
-msgid "Net stats"
-msgstr "[[Net stats]]"
-
 msgid "Network"
 msgstr "[[Network]]"
+
+msgid "Network stats"
+msgstr "[[Network stats]]"
 
 msgid "New Game & Host"
 msgstr "[[New Game & Host]]"
@@ -1113,8 +1113,8 @@ msgstr "[[New Game (Story):]]"
 msgid "Nickname color"
 msgstr "[[Nickname color]]"
 
-msgid "Nickname color: applied (synced to other players)"
-msgstr "[[Nickname color: applied (synced to other players)]]"
+msgid "Nickname color applied: other players see it"
+msgstr "[[Nickname color applied: other players see it]]"
 
 msgid "Nickname color: reset to default"
 msgstr "[[Nickname color: reset to default]]"
@@ -1196,8 +1196,8 @@ msgstr "[[Nothing matches that.]]"
 msgid "Now: day %1$d, %2$02d:%3$02d"
 msgstr "[[Now: day %1$d, %2$02d:%3$02d]]"
 
-msgid "Off = your floating name/health bar disappears on every peer's screen -- synced live and to late joiners; persists across sessions."
-msgstr "[[Off = your floating name/health bar disappears on every peer's screen -- synced live and to late joiners; persists across sessions.]]"
+msgid "Off = other players no longer see the floating name and health bar over your head, including players who join later. Remembered for next time."
+msgstr "[[Off = other players no longer see the floating name and health bar over your head, including players who join later. Remembered for next time.]]"
 
 msgid "Off by default; persists across sessions."
 msgstr "[[Off by default; persists across sessions.]]"
@@ -1382,9 +1382,6 @@ msgstr "[[Refused whenever they rejoin.]]"
 msgid "Relay"
 msgstr "[[Relay]]"
 
-msgid "Release toast"
-msgstr "[[Release toast]]"
-
 msgid "Remember for this server"
 msgstr "[[Remember for this server]]"
 
@@ -1470,8 +1467,8 @@ msgstr "[[Saves a report file on this PC. Nothing is sent.]]"
 msgid "Saving the report..."
 msgstr "[[Saving the report...]]"
 
-msgid "Scales the whole overlay (menus, chat, nameplates) on top of the automatic resolution scale. Applies when you release the slider (the fonts re-bake)."
-msgstr "[[Scales the whole overlay (menus, chat, nameplates) on top of the automatic resolution scale. Applies when you release the slider (the fonts re-bake).]]"
+msgid "Scales the whole overlay (menus, chat, nameplates) on top of the automatic resolution scale. Applies when you release the slider."
+msgstr "[[Scales the whole overlay (menus, chat, nameplates) on top of the automatic resolution scale. Applies when you release the slider.]]"
 
 msgid "Scare"
 msgstr "[[Scare]]"
@@ -2163,6 +2160,9 @@ msgstr[1] "[[Up:    %1$s now,  %2$s total,  %3$llu packets]]"
 
 msgid "Update list"
 msgstr "[[Update list]]"
+
+msgid "Update notice"
+msgstr "[[Update notice]]"
 
 #, c-format
 msgid "Update the game to VOTV %1$s."

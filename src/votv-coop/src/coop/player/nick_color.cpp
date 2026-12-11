@@ -70,7 +70,7 @@ void OnNickColorRowChanged() {
         coop::player_handshake::AnnounceLocalNickColor(*s, packed);
     // Transient: this player's own UI confirmation, not the lobby's record.
     coop::chat_feed::Push(
-        std::string(IsCustom(packed) ? l10n::T("Nickname color: applied (synced to other players)")
+        std::string(IsCustom(packed) ? l10n::T("Nickname color applied: other players see it")
                                      : l10n::T("Nickname color: reset to default")),
         coop::chat_feed::Keep::Transient);
 }

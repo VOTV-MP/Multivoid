@@ -739,7 +739,7 @@ msgid "Code %s -- include it in a bug report"
 msgstr ""
 
 #: src/ui/dev_menu.cpp
-msgid "Colors your nick everywhere it shows -- nameplate, chat, player list -- on every peer's screen. Synced live and to late joiners; persists."
+msgid "Colors your nickname wherever it shows (nameplate, chat, player list) for every other player, including players who join later. Remembered for next time."
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
@@ -980,12 +980,12 @@ msgstr ""
 msgid "Duplicate settings with different values"
 msgstr ""
 
-#: include/coop/config/config_registry_rows.inc
-msgid "Each player gets hungry slower the more players are in the game (about three quarters of the normal rate for two players, just over half for four), so a larger group does not need a matching mountain of food. Stamina and sleep are unchanged. Off by default."
+#: src/ui/dev_menu.cpp
+msgid "Each part of the menu picks its own font; the change shows at once."
 msgstr ""
 
-#: src/ui/dev_menu.cpp
-msgid "Each surface picks its own family; applies on the next frame."
+#: include/coop/config/config_registry_rows.inc
+msgid "Each player gets hungry slower the more players are in the game (about three quarters of the normal rate for two players, just over half for four), so a larger group does not need a matching mountain of food. Stamina and sleep are unchanged. Off by default."
 msgstr ""
 
 #: src/ui/dev_menu.cpp
@@ -1403,12 +1403,12 @@ msgstr ""
 msgid "Nameplates"
 msgstr ""
 
-#: src/ui/fonts.cpp
-msgid "Net stats"
-msgstr ""
-
 #: src/ui/dev_menu.cpp
 msgid "Network"
+msgstr ""
+
+#: src/ui/fonts.cpp
+msgid "Network stats"
 msgstr ""
 
 #: src/ui/host_save_picker.cpp
@@ -1424,7 +1424,7 @@ msgid "Nickname color"
 msgstr ""
 
 #: src/coop/player/nick_color.cpp
-msgid "Nickname color: applied (synced to other players)"
+msgid "Nickname color applied: other players see it"
 msgstr ""
 
 #: src/coop/player/nick_color.cpp
@@ -1534,7 +1534,7 @@ msgid "Now: day %1$d, %2$02d:%3$02d"
 msgstr ""
 
 #: src/ui/dev_menu.cpp
-msgid "Off = your floating name/health bar disappears on every peer's screen -- synced live and to late joiners; persists across sessions."
+msgid "Off = other players no longer see the floating name and health bar over your head, including players who join later. Remembered for next time."
 msgstr ""
 
 #: src/ui/net_stats_panel.cpp
@@ -1775,10 +1775,6 @@ msgstr ""
 msgid "Relay"
 msgstr ""
 
-#: src/ui/fonts.cpp
-msgid "Release toast"
-msgstr ""
-
 #: src/ui/content_offer_dialog.cpp
 msgid "Remember for this server"
 msgstr ""
@@ -1878,7 +1874,7 @@ msgid "Saving the report..."
 msgstr ""
 
 #: src/ui/dev_menu.cpp
-msgid "Scales the whole overlay (menus, chat, nameplates) on top of the automatic resolution scale. Applies when you release the slider (the fonts re-bake)."
+msgid "Scales the whole overlay (menus, chat, nameplates) on top of the automatic resolution scale. Applies when you release the slider."
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
@@ -2783,6 +2779,10 @@ msgstr[1] ""
 
 #: src/ui/server_browser_actions.cpp
 msgid "Update list"
+msgstr ""
+
+#: src/ui/fonts.cpp
+msgid "Update notice"
 msgstr ""
 
 #: src/ui/game_build_dialog.cpp
