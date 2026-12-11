@@ -4,8 +4,8 @@
 //
 // Which: every (list, name) a custom piece names (the session-start sweep, the POST of each piece's paint function, a picker's
 // pick at the queue's front), queued once; the host's own importAssets queues every announced one in use again. How: one readback
-// a frame and one encode in flight: the game thread draws the list's texture over a render target of at most 1024 px (never up)
-// and reads it; the bulk worker steps the size down, encodes the PNG and hashes it (coop/net/bulk/picture_encode.h). A finished
+// per 250 ms at most, and only while a connected or pending peer exists, and one encode in flight: the game thread draws the
+// list's texture over a render target of at most 1024 px (never up) and reads it; the bulk worker steps the size down, encodes the PNG and hashes it (coop/net/bulk/picture_encode.h). A finished
 // picture is announced to every client as a PictureId row, and to a joiner at its world-ready (MTA: CResource.cpp:3354,
 // CResourceStartPacket.cpp:81-114).
 //
@@ -333,7 +333,6 @@ void TargetSize(int32_t w, int32_t h, int32_t& tw, int32_t& th) {
     th = std::max<int32_t>(1, static_cast<int32_t>(std::lround(h * scale)));
 }
 
-// The next queued picture: its list texture drawn over a render target and read back, in this frame, and handed to the worker.
 // The one render target the readbacks share: made again only when the size changes or the held one is dead. DrawTexture's opaque
 // draw clears the whole target, so a reused one carries nothing of the last picture. Its pin is released when the world changes
 // (Clear): a target's outer is the world it was made in.
@@ -351,6 +350,7 @@ void* TargetFor(void* world, int32_t w, int32_t h) {
     return rt;
 }
 
+// The next queued picture: its list texture drawn over a render target and read back, in this frame, and handed to the worker.
 // With nobody connected or arriving the queue waits as it is (Tick calls this every tick, so it resumes by itself when a peer
 // comes); a pending peer counts, so a joiner's pictures warm while it downloads the save. A floor of kReadGapMs between two
 // readbacks bounds the hitch density whatever the encode takes.

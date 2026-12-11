@@ -266,7 +266,7 @@ bool BulkWorker::RunNext_(std::unique_lock<std::mutex>& lk) {
         lk.lock();
         return true;
     }
-    // Only now: nothing to receive, send or free. A job that is running while one of those arrives finishes first.
+    // Only now: nothing to receive, send or free. An encode that is running while one of those arrives yields between ladder steps.
     if (!encode_.empty()) {
         EncodeJob job = std::move(encode_.front());
         encode_.pop_front();
