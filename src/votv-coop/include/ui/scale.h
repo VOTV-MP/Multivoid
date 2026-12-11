@@ -29,7 +29,7 @@ void NoteViewport(float width, float height);
 float Ui();
 
 // The player's "UI size" preference (multivoid.ini ui.scale, default 1.25). Multiplies the
-// resolution factor; the F1 > Cosmetics > Interface slider sets the ui.scale row and the render
+// resolution factor; the F1 > Interface > Text and size slider sets the ui.scale row and the render
 // thread applies it (ApplyRowIfChanged).
 float UserScale();
 void  LoadUserPrefOnce();      // read ui.scale from the ini (bring-up, latched)

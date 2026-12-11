@@ -1,4 +1,4 @@
-// ui/skins_panel.h -- the F1 Cosmetics > Skins model browser (gmod-style tiles).
+// ui/skins_panel.h -- the F1 Appearance > Skins model browser (gmod-style tiles).
 //
 // Presentation only (principle 7): renders the skin catalog
 // (coop::skins::Entries) as preview tiles, highlights the current choice
@@ -12,7 +12,7 @@
 
 namespace ui::skins_panel {
 
-// One content-pane item inside the F1 menu (dev_menu Cosmetics > Skins).
+// One content-pane item inside the F1 menu (dev_menu Appearance > Skins).
 void Render();
 
 }  // namespace ui::skins_panel

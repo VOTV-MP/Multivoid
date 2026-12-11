@@ -585,6 +585,10 @@ msgstr ""
 msgid "Another player is using that item."
 msgstr ""
 
+#: src/ui/dev_menu.cpp
+msgid "Appearance"
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "Ariral"
 msgstr ""
@@ -790,10 +794,6 @@ msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
 msgid "Cosmetic"
-msgstr ""
-
-#: src/ui/dev_menu.cpp
-msgid "Cosmetics"
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
@@ -2110,6 +2110,10 @@ msgstr ""
 
 #: src/ui/player_tools_pane.cpp
 msgid "Teleport to the host"
+msgstr ""
+
+#: src/ui/dev_menu.cpp
+msgid "Text and size"
 msgstr ""
 
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp

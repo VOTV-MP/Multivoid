@@ -330,7 +330,7 @@ msgstr ""
 msgid "Contact (optional, e.g. a Discord name)"
 msgstr ""
 
-msgid "Cosmetics"
+msgid "Appearance"
 msgstr ""
 
 msgid "Could not compute the password proof on this machine."

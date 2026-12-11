@@ -40,7 +40,7 @@ inline constexpr float kNameplatePx = 16.f;
 // are pushed by their consumers.
 //
 // Persisted per role as multivoid.ini ui.font.<menu|chat|net|nameplate|toast>, each one of
-// fixedsys, roboto, jetbrains or cascadia, and switchable live in F1 > Cosmetics > Interface. The
+// fixedsys, roboto, jetbrains or cascadia, and switchable live in F1 > Interface > Text and size. The
 // defaults are Fixedsys for menu, chat and toast, and Roboto for nameplate and net. Fixedsys is the
 // game's own terminal pixel font (FSEX300, font_terminal), taken from the VOTV assets and
 // embedded as RCDATA like the rest.

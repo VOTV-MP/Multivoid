@@ -466,6 +466,9 @@ msgstr "[[An event with a level volume only arms it: walk in, or press Complete 
 msgid "Another player is using that item."
 msgstr "[[Another player is using that item.]]"
 
+msgid "Appearance"
+msgstr "[[Appearance]]"
+
 msgid "Ariral"
 msgstr "[[Ariral]]"
 
@@ -622,9 +625,6 @@ msgstr "[[Coop settings (player limit, sleep speed-up, cheats) are under Adminis
 
 msgid "Cosmetic"
 msgstr "[[Cosmetic]]"
-
-msgid "Cosmetics"
-msgstr "[[Cosmetics]]"
 
 msgid "Could not compute the password proof on this machine."
 msgstr "[[Could not compute the password proof on this machine.]]"
@@ -1650,6 +1650,9 @@ msgstr "[[Teleport to me]]"
 
 msgid "Teleport to the host"
 msgstr "[[Teleport to the host]]"
+
+msgid "Text and size"
+msgstr "[[Text and size]]"
 
 msgid "That can't be done right now."
 msgstr "[[That can't be done right now.]]"

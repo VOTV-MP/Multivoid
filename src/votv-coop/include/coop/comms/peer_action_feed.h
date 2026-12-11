@@ -5,7 +5,7 @@
 // (coop::email_sync) is one caller: each peer renders the line LOCALLY from the existing
 // EmailDelete wire event, which already carries who (senderSlot) and which (a content hash), so
 // no new packet is needed. Each peer decides whether it SEES these lines through the
-// ui.chat.peer_actions toggle (F1 > Cosmetics > Chat), default on -- a local view preference,
+// ui.chat.peer_actions toggle (F1 > Interface > Chat), default on -- a local view preference,
 // not a wire broadcast.
 //
 // The subject is ALWAYS the actor's nickname, so the local actor sees the same line everyone else

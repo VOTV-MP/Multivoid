@@ -89,7 +89,7 @@ bool SameViewer(const Viewer& a, const Viewer& b) {
 void RenderSkins() { ui::skins_panel::Render(); }
 
 // Network stats overlay pref + live readout (its own panel file -- ui/net_stats_panel.cpp;
-// this is just the tree hook). Non-dev: every player gets the toggle, like Cosmetics.
+// this is just the tree hook). Non-dev: every player gets the toggle, like Appearance.
 void RenderNetStats() { ui::net_stats_panel::RenderMenuPref(); }
 
 // Peer action notifications: show a chat/feed line when another player does a shared
@@ -298,7 +298,7 @@ void RenderWorldRules() { ui::world_rules_panel::Render(); }
 // compares and the widget's id, so neither ever depends on the language.
 // Organized by who uses it and then by the GAME'S OWN DOMAINS: Host tools (the host's cheats: items, economy,
 // events, entities, the world) ; Player tools (a client's own tools, and the same cheats when the host allows them) ;
-// World (the rules in force) ; Network ; Administration ; Cosmetics ; Report a bug (the bug-report form) ; and the
+// World (the rules in force) ; Network ; Administration ; Appearance ; Interface ; Report a bug (the bug-report form) ; and the
 // developer's diagnostics under Player -- there is no catch-all category, per the folder-concept rule. Network's
 // Session is the one empty (dev-only) sub.
 const std::vector<Cat>& Tree() {
@@ -342,11 +342,13 @@ const std::vector<Cat>& Tree() {
             { L10N_MARK("Players"), { { &RenderAdminPlayers, false } }, false, Gate::HostRole },
             { L10N_MARK("Server settings"), { { &ui::server_settings_pane::Render, false } }, false, Gate::HostRole },
         }, false, Gate::HostRole },
-        { L10N_MARK("Cosmetics"), {
+        { L10N_MARK("Appearance"), {
             { L10N_MARK("Skins"),     { { &RenderSkins, false } }, false },
             { L10N_MARK("Nameplate"), { { &RenderNameplatePref, false } }, false },
-            { L10N_MARK("Chat"),      { { &RenderChatPref, false } }, false },
-            { L10N_MARK("Interface"), { { &RenderFontPref, false } }, false },
+        }, false },
+        { L10N_MARK("Interface"), {
+            { L10N_MARK("Chat"),          { { &RenderChatPref, false } }, false },
+            { L10N_MARK("Text and size"), { { &RenderFontPref, false } }, false },
         }, false },
         { L10N_MARK("Custom content"), {
             { L10N_MARK("Content"), { { &RenderContentPref, false } }, false },
@@ -392,7 +394,7 @@ void RefreshOffered(const Viewer& v, const std::vector<Cat>& tree) {
 const char* Name(const char* name, bool dev) { return dev ? name : l10n::T(name); }
 
 // Dev switch, read ONCE at boot by Init() (off the render thread). devMode=false
-// -> only non-dev (Cosmetics) shows; the menu itself is always available.
+// -> only non-dev (Appearance) shows; the menu itself is always available.
 bool g_devMode = false;
 
 // The window's size and place, in the pixels of the scale it was last fitted at. A size authored with S() is a

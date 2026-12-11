@@ -133,13 +133,14 @@ game bind.
 F1 opens the menu: a category tree whose developer categories are hidden unless the developer
 switch is on (`ui/dev_menu`). Each entry carries a role gate beside that switch: for everyone, the host
 of a live session, the host or a solo game (whoever writes the world), a client, or a client whose host lets
-players use cheats. For every player it holds Cosmetics (skins on a live mannequin,
-the nameplate preference, the nickname colour, the font and size), Network (the live statistics
+players use cheats. For every player it holds Appearance (skins on a live mannequin,
+the nameplate preference, the nickname colour), Interface (the chat preferences, and the font and size under
+"Text and size"), Network (the live statistics
 panel), World (the rules this peer runs under), Voice, Report a bug (saves a report file with
 your logs; nothing is sent), and on the host Administration (online,
 offline and banned players with teleport, kick, ban and unban, and the server's settings, changed
 through the same `/set` and `/reset` commands a person types).
-The "changed skin" chat lines show while both the player's own `ui.chat.skin_changes` (Cosmetics, beside the peer
+The "changed skin" chat lines show while both the player's own `ui.chat.skin_changes` (Interface > Chat, beside the peer
 action lines) and the host's `chat.skin_changes` (a server setting) are on (Ghezra/Multivoid issue 56).
 
 The host, and a solo player, also see **Host tools**, with no developer switch: Items (every prop the
