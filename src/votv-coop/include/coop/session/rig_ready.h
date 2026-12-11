@@ -22,12 +22,20 @@
 #include "coop/dev/ragdoll_body_drill.h"
 #include "coop/dev/rig_verdict_selftest.h"
 #include "ue_wrap/core/log.h"
-#include "ui/imgui_overlay.h"
+#include "coop/subscription/subscriber_list.h"
 
 namespace coop::rig_ready {
 
-// Each milestone also reaches the dependency dump, the flashlight setup, the verdict self-test, the minimized-join drill, the ragdoll
-// body drill and the overlay, which judges its draw seams at the first of hosting, world-ready and solo-world.
+// Each milestone also reaches the dependency dump, the flashlight setup, the verdict self-test, the minimized-join drill and the ragdoll
+// body drill, called directly (test code), and then the milestone list.
+//
+// The milestone list (rig_ready.cpp). Thread: the caller's. Four milestones are said on the game thread (hosting,
+// world-ready, joined, peer-world-ready), and solo-world on the menu-autoload thread the timeline thread starts.
+// Order: the order added, after the five test-code calls above. Add sites: the top of ui::imgui_overlay::Init, which
+// the boot sequence runs before the timeline thread and any session exist: the overlay's OnMilestone, which judges
+// its draw seams at the first of hosting, world-ready and solo-world and touches only atomics, so a call off the game
+// thread is safe. Every Say comes after that Init, so no replay is owed.
+extern subscription::SubscriberList<const char*> milestones;
 
 inline void Say(const char* milestone) {
     UE_LOGI("rig: READY %s", milestone);
@@ -36,7 +44,7 @@ inline void Say(const char* milestone) {
     coop::dev::rig_verdict_selftest::OnMilestone(milestone);
     coop::dev::join_minimized_drill::OnMilestone(milestone);
     coop::dev::ragdoll_body_drill::OnMilestone(milestone);
-    ui::imgui_overlay::OnMilestone(milestone);
+    milestones.Call(milestone);
 }
 inline void Say(const char* milestone, int slot) {
     UE_LOGI("rig: READY %s slot=%d", milestone, slot);
@@ -45,7 +53,7 @@ inline void Say(const char* milestone, int slot) {
     coop::dev::rig_verdict_selftest::OnMilestone(milestone);
     coop::dev::join_minimized_drill::OnMilestone(milestone);
     coop::dev::ragdoll_body_drill::OnMilestone(milestone);
-    ui::imgui_overlay::OnMilestone(milestone);
+    milestones.Call(milestone);
 }
 
 }  // namespace coop::rig_ready

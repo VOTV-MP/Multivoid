@@ -25,6 +25,7 @@
 #include "ui/config_review_panel.h"
 #include "coop/content_policy/offer_prompt.h"
 #include "coop/input/game_window_proc.h"
+#include "coop/session/rig_ready.h"
 #include "coop/session/session_ended.h"
 #include "ui/content_offer_dialog.h"
 #include "ui/end_reason_dialog.h"
@@ -560,6 +561,8 @@ bool Init() {
     // The two panels that hold a session's text close when the session ends (coop::session_ended).
     coop::session_ended::surfaces.Add(&ui::chat_input::Close);
     coop::session_ended::surfaces.Add(&ui::voice_panel::Close);
+    // The overlay judges its draw seams at the first milestone that means a world is up (coop::rig_ready).
+    coop::rig_ready::milestones.Add(&OnMilestone);
     if (g_installed.load(std::memory_order_acquire)) return true;
     if (!ue_wrap::hook::Init()) { UE_LOGE("imgui_overlay: hook::Init failed"); return false; }
     int seamsArmed = 0, seamsTotal = 0;
