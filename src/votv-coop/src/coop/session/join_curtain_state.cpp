@@ -13,9 +13,13 @@ namespace {
 // state stands.
 std::atomic<int> g_state{static_cast<int>(Request::Hidden)};
 
+// Bumped by Show and Reset BEFORE they write g_state, so a reader that sees the new state sees the new count.
+std::atomic<unsigned> g_generation{0};
+
 }  // namespace
 
 void Show() {
+    g_generation.fetch_add(1, std::memory_order_release);
     g_state.store(static_cast<int>(Request::Shown), std::memory_order_release);
 }
 
@@ -27,11 +31,16 @@ void BeginDismiss() {
 }
 
 void Reset() {
+    g_generation.fetch_add(1, std::memory_order_release);
     g_state.store(static_cast<int>(Request::Hidden), std::memory_order_release);
 }
 
 Request Get() {
     return static_cast<Request>(g_state.load(std::memory_order_acquire));
+}
+
+unsigned Generation() {
+    return g_generation.load(std::memory_order_acquire);
 }
 
 void FadeDone() {

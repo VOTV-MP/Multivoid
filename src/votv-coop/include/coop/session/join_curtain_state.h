@@ -32,6 +32,11 @@ void Reset();
 // The request as it stands. Any thread.
 Request Get();
 
+// How many times a Show or Reset has raised or dropped the cover. The curtain stamps the count a fade began
+// under: a fade whose count is not the current one belongs to an earlier cover, so a Show or Reset followed by
+// a BeginDismiss between two frames starts a fresh fade instead of finishing the old one. Any thread.
+unsigned Generation();
+
 // The curtain's fade is over: Hidden, unless a Show or Reset came since the curtain read the request, which
 // stands. Render thread.
 void FadeDone();
