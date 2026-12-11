@@ -15,6 +15,7 @@
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"
+#include "coop/props/prop_record_claims.h"
 #include "ue_wrap/actors/container_inventory.h"
 #include "ue_wrap/actors/food.h"         // PaintLooks: a food mirror's steam from its record
 #include "ue_wrap/actors/prop.h"
@@ -521,7 +522,18 @@ void TickMirrors() {
             if (h.waitingClasses) continue;
         }
         const SR::ClassLoad load = host ? SR::ClassLoad::LookupOnly : SR::ClassLoad::Immediate;
-        const bool ok = SR::ApplyRecord(mirror, h.rec, load);
+        // The host writes a client's record into its mirror, so the fields a lane claims of the class (a picture's name) stay
+        // the mirror's own when the class's judge refuses the record's value: the host's paint watch then never follows a file
+        // the host did not announce (the same judge as the awaited birth, prop_save_data::TryApply).
+        SR::RecordKeep keep;
+        if (host) {
+            const coop::prop_record_claims::AcceptFn accept = coop::prop_record_claims::ClientRecordAcceptFor(mirror);
+            if (accept && !accept(mirror, s, h.rec)) {
+                keep.fields = coop::prop_record_claims::OwnedFieldsFor(mirror);
+                coop::prop_record_claims::NoteClientRecordRefused(mirror, s);
+            }
+        }
+        const bool ok = SR::ApplyRecord(mirror, h.rec, load, keep.fields.empty() ? nullptr : &keep);
         // A prop's loadData runs its init, which turns its physics back on: the mirror falls out of the hand between the
         // view's placings and hangs in the air when it is put back. The write leaves it a display again.
         static const bool redoOff = coop::config::ResolveFlag(::coop::config_registry::rows::hand_display_redo_off);  // [dev] red arm

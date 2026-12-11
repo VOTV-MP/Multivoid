@@ -364,8 +364,9 @@ bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload& req
 }
 
 // The fields of the pieces' record the name owns, on every peer: the piece's `filename` rides strings[1][0]. The family's state is the
-// only writer of it (a record that births a copy leaves the class default); the record the host awaits from a client is judged here.
-bool AcceptAwaited(void* actor, uint8_t, const ue_wrap::save_record::SaveRecord& rec) {
+// only writer of it (a record that births a copy leaves the class default); a record a client authors that the host applies (the
+// awaited birth, the hand mirror) is judged here.
+bool AcceptClientRecord(void* actor, uint8_t, const ue_wrap::save_record::SaveRecord& rec) {
     if (rec.strings.size() < 2 || rec.strings[1].empty()) return true;
     const std::wstring& name = rec.strings[1][0];
     if (name.empty() || name == L"None") return true;
@@ -414,7 +415,7 @@ void Install(N::Session* session) {
     g_installed = true;
     for (size_t i = 0; i < kKindCount && !ClaimOff(); ++i)
         coop::prop_record_claims::DeclareFieldsOwnedElsewhere(kKinds[i].cls, {{ue_wrap::save_record::RecordGroup::Strings, 1, 0, 1}},
-                                                              coop::prop_record_claims::KeepScope::EveryPeer, &AcceptAwaited);
+                                                              coop::prop_record_claims::KeepScope::EveryPeer, &AcceptClientRecord);
 }
 
 void HeldReferenced(IdSet& into) { coop::prop_act_state::ForEachHeld(kStateKind, &HeldName, &into); }

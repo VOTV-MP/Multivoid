@@ -31,14 +31,16 @@ void DeclareClassOwnedElsewhere(const wchar_t* className);
 // Who keeps their own value of a declared field against a record that names it.
 enum class KeepScope : uint8_t { HostOnly, EveryPeer };
 
-// A claim's judge of the record the host AWAITS from a client (a dropped held piece births a new prop from it, which the keep
-// exempts by default). Its rules:
-//   1. It runs on the HOST only, and only for an awaited record's claimed fields.
+// A claim's judge of every record a CLIENT authors that reaches a host actor past the keep: the awaited birth (a dropped held
+// piece births a new prop from the record the host awaits, which the keep exempts by default) AND the hand record (the host
+// writes a client's hand record into that hand's display mirror, hand_record_sync). Its rules:
+//   1. It runs on the HOST only, and only for such a record's claimed fields.
 //   2. It is a JUDGE: it answers accept or refuse and never mutates the record or the actor.
-//   3. A refusal gets the outcome a kept field gets: the claimed fields stay in the keep, so the newborn keeps its class default and
-//      the lane's own state delivers the value. It is counted and said once per class (NoteAwaitedRefused), never dropped silently.
-//   4. A null accept is exactly the exemption of every other claimant: one null check.
-//   5. It gets the awaited record's sender slot and the actor, and judges the record's value at the claimed field.
+//   3. A refusal gets the outcome a kept field gets: the claimed fields stay in the keep, so the actor keeps its own value (a
+//      newborn its class default) and the lane's own state delivers the value. It is counted and said once per class
+//      (NoteClientRecordRefused), never dropped silently.
+//   4. A null accept is exactly today's path for every other claimant: one null check.
+//   5. It gets the record's sender slot and the actor, and judges the record's value at the claimed field.
 // With several claimants on one class a refusal keeps the fields of all of them: the keep is the class's, not the claim's.
 using AcceptFn = bool (*)(void* actor, uint8_t senderSlot, const ue_wrap::save_record::SaveRecord& rec);
 
@@ -50,10 +52,10 @@ using AcceptFn = bool (*)(void* actor, uint8_t senderSlot, const ue_wrap::save_r
 void DeclareFieldsOwnedElsewhere(const wchar_t* className, std::initializer_list<ue_wrap::save_record::RecordField> fields,
                                  KeepScope scope = KeepScope::HostOnly, AcceptFn accept = nullptr);
 
-// The awaited-record judge of `actor`'s class, null when no claim of the class (or of a class it descends from) set one.
-AcceptFn AwaitedAcceptFor(void* actor);
-// The judge refused an awaited record from `slot` for `actor`'s class: counted, said once per (slot, class) pair like NoteKept.
-void NoteAwaitedRefused(void* actor, uint8_t slot);
+// The client-record judge of `actor`'s class, null when no claim of the class (or of a class it descends from) set one.
+AcceptFn ClientRecordAcceptFor(void* actor);
+// The judge refused a client's record from `slot` for `actor`'s class: counted, said once per class (the first slot named).
+void NoteClientRecordRefused(void* actor, uint8_t slot);
 
 // True when `cls` is a whole-class claim or descends from one. Cheap after the first call per class.
 bool ClassOwned(void* cls);

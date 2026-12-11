@@ -72,8 +72,9 @@ std::map<void*, table::Resolved> g_resolved;
 constexpr size_t kMaxKeptSaid = 32;
 std::map<std::wstring, uint32_t> g_ownedFieldsKept;
 uint32_t g_ownedCaptureFailed = 0;
-std::set<std::pair<uint8_t, std::wstring>> g_keptSaid, g_failedSaid, g_awaitedSaid;
-std::map<std::wstring, uint32_t> g_awaitedRefused;   // awaited records an accept judge refused, per class
+std::set<std::pair<uint8_t, std::wstring>> g_keptSaid, g_failedSaid;
+std::set<std::wstring> g_clientRecordSaid;   // classes whose first refused client record was said
+std::map<std::wstring, uint32_t> g_clientRecordRefused;   // client records an accept judge refused, per class
 
 uint32_t FieldKey(const SR::RecordField& f) {
     return static_cast<uint32_t>(f.group) << 24 | static_cast<uint32_t>(f.outer) << 16 | static_cast<uint32_t>(f.first) << 8 | f.count;
@@ -146,17 +147,17 @@ std::vector<SR::RecordField> EveryPeerFieldsFor(void* actor) {
     return ResolveFor(R::ClassOf(actor)).everyPeer;
 }
 
-AcceptFn AwaitedAcceptFor(void* actor) {
+AcceptFn ClientRecordAcceptFor(void* actor) {
     if (!actor || g_claims.empty()) return nullptr;
     return ResolveFor(R::ClassOf(actor)).accept;
 }
 
-void NoteAwaitedRefused(void* actor, uint8_t slot) {
+void NoteClientRecordRefused(void* actor, uint8_t slot) {
     const std::wstring cls = R::ClassNameOf(actor);
-    ++g_awaitedRefused[cls];
-    if (g_awaitedSaid.size() >= kMaxKeptSaid || !g_awaitedSaid.insert({slot, cls}).second) return;
-    UE_LOGW("prop_save_data: HOST refused slot %u's awaited record of %ls its claimed fields -- the newborn keeps its class default "
-            "and the lane's own state delivers them (said once per slot and class)", static_cast<unsigned>(slot), cls.c_str());
+    ++g_clientRecordRefused[cls];
+    if (g_clientRecordSaid.size() >= kMaxKeptSaid || !g_clientRecordSaid.insert(cls).second) return;
+    UE_LOGW("prop_save_data: HOST refused slot %u's client-authored record of %ls at its claimed fields -- the actor keeps its own "
+            "value there and the lane's own state delivers it (said once per class, the first slot)", static_cast<unsigned>(slot), cls.c_str());
 }
 
 void NoteKept(void* actor, uint8_t slot, uint32_t replaced) {
@@ -178,18 +179,18 @@ bool NoteCaptureFailed(void* actor, uint8_t slot) {
 }
 
 void OnDisconnect() {
-    if (!g_ownedFieldsKept.empty() || g_ownedCaptureFailed || !g_awaitedRefused.empty()) {
+    if (!g_ownedFieldsKept.empty() || g_ownedCaptureFailed || !g_clientRecordRefused.empty()) {
         std::wstring kept;
         for (const auto& row : g_ownedFieldsKept) kept += L" " + row.first + L"=" + std::to_wstring(row.second);
         std::wstring refused;
-        for (const auto& row : g_awaitedRefused) refused += L" " + row.first + L"=" + std::to_wstring(row.second);
-        UE_LOGI("prop_save_data: session end -- ownedFieldsKept:%ls ownedCaptureFailed=%u awaitedRefused:%ls",
+        for (const auto& row : g_clientRecordRefused) refused += L" " + row.first + L"=" + std::to_wstring(row.second);
+        UE_LOGI("prop_save_data: session end -- ownedFieldsKept:%ls ownedCaptureFailed=%u clientRecordRefused:%ls",
                 kept.empty() ? L" none" : kept.c_str(), static_cast<unsigned>(g_ownedCaptureFailed),
                 refused.empty() ? L" none" : refused.c_str());
     }
     g_ownedFieldsKept.clear();
-    g_awaitedRefused.clear();
-    g_awaitedSaid.clear();
+    g_clientRecordRefused.clear();
+    g_clientRecordSaid.clear();
     g_ownedCaptureFailed = 0;
     g_keptSaid.clear();
     g_failedSaid.clear();

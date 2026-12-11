@@ -297,9 +297,9 @@ bool TryApply(void* actor, const std::wstring& key, const SR::SaveRecord& rec, i
         if (!keep.fields.empty() && !s_maskDrop && coop::prop_record_awaits::AwaitsRecordFrom(key, static_cast<uint8_t>(intentSlot))) {
             // The awaited record births a new prop from what the dropper held, so it is exempt from the keep, unless the class's
             // lane judges the record (prop_record_claims AcceptFn) and refuses it: then its fields stay in the keep.
-            const coop::prop_record_claims::AcceptFn accept = coop::prop_record_claims::AwaitedAcceptFor(actor);
+            const coop::prop_record_claims::AcceptFn accept = coop::prop_record_claims::ClientRecordAcceptFor(actor);
             if (!accept || accept(actor, static_cast<uint8_t>(intentSlot), rec)) keep.fields.clear();
-            else coop::prop_record_claims::NoteAwaitedRefused(actor, static_cast<uint8_t>(intentSlot));
+            else coop::prop_record_claims::NoteClientRecordRefused(actor, static_cast<uint8_t>(intentSlot));
         }
     } else if (!host && !s_clientKeepOff) {
         // MTA's client applies the server's element data unconditionally (CElementRPCs.cpp:84-100) and never sends a key it does not
