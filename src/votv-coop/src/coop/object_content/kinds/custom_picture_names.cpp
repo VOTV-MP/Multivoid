@@ -1,5 +1,5 @@
 // coop/object_content/kinds/custom_picture_names.cpp -- see coop/object_content/kinds/custom_picture_names.h: the picture NAME of a
-// piece (PictureState, PictureAsk: which file a piece shows). The host's picture table a client holds is custom_picture_rows.cpp.
+// piece (which file a piece shows) as a prop_act state family. The host's picture table a client holds is custom_picture_rows.cpp.
 //
 // 0.9.0n. prop_picture_h_C (and _s, _t, _v, which inherit it): action 4 with lib's iscustom opens the gamemode's picker
 // over the frame's size's pictures; intComs_texturePickerApply(texture, index, pickedfilename) sets `filename` and the
@@ -7,28 +7,34 @@
 // opens the picker over `posters`; the apply sets `filename` and runs setTex, which, `custom` set, finds `filename` in
 // filenames_posters. prop_rug_c_C: the apply sets `filename` and runs setSkin, which finds it in the gamemode's `rugs`.
 // prop_flag_C: its action opens the picker over the gamemode's `flags`; the apply sets `filename` and blanks the cloth,
-// and setTex finds it in filenames_flags. Each saves `filename` in its record's strings. A client's pick is refused where the apply
-// enters and asked of the host, as MTA's server judges a client's change and sends the value back when it cancels
-// (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:2715-2790, Packet_CustomData); the judge is the project's
-// own (a per-sender IntentQueue, IntentTarget::Resolve), as coop/props/prop_act_switch.
+// and setTex finds it in filenames_flags. Each saves `filename` in its record's strings.
+
+// The name is state kind 18 of PropActFamily::PictureName, the host's: a client's pick is cancelled where the apply enters and
+// asked of the host (a family verb: op 1 and the first 8 bytes of the picture's id, or op 2 to clear), the host judges it, writes its
+// piece and paints it, and the paint's POST tells every client. A joiner takes each name in the join snapshot, a copy born with a
+// name takes it at the engine's birth drain, a copy not bound yet holds it. As MTA's server judges a client's change and sends the
+// value back when it cancels (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:2715-2790, Packet_CustomData). MTA's
+// add packet carries the data with the entity (CEntityAddPacket.cpp:178-181); here a copy born from a record has the class
+// default until the family's first state reaches it. MTA applies an allowed client change at once; this waits one round trip for
+// the host's state, since the pick needs the host's row for the picture.
 
 #include "coop/object_content/kinds/custom_picture.h"
 #include "coop/object_content/kinds/custom_picture_names.h"
 #include "custom_picture_detail.h"
 
 #include "coop/config/config.h"
-#include "coop/config/config_registry.h"  // the picture drill's red arms
+#include "coop/config/config_registry.h"  // the picture drill's claim red
 #include "coop/element/element.h"
-#include "coop/element/intent_authority.h"
 #include "coop/element/registry.h"
-#include "coop/net/intent_queue.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
-#include "coop/player/roster_ledger.h"  // PerSlotState
+#include "coop/props/prop_act_families.h"
+#include "coop/props/prop_act_request.h"
+#include "coop/props/prop_act_run.h"
+#include "coop/props/prop_act_state.h"
 #include "coop/props/prop_record_claims.h"
-#include "coop/requester_feedback/requester_feedback.h"
 #include "coop/text/utf8_codec.h"   // FromUtf8Strict: the hint
 #include "l10n/l10n.h"
 #include "ue_wrap/actors/picture_pieces.h"
@@ -43,13 +49,11 @@
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/votv_lib.h"   // AddHint
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <map>
+#include <optional>
 #include <string>
-#include <vector>
 
 namespace coop::object_content::custom_picture {
 namespace {
@@ -59,7 +63,11 @@ namespace R  = ue_wrap::reflection;
 namespace OI = ue_wrap::object_index;
 namespace sg = ue_wrap::script_gate;
 namespace EL = coop::element;
-namespace RF = coop::requester_feedback;
+namespace PF = coop::prop_act_families;
+namespace RQ = coop::prop_act_request;
+namespace RU = coop::prop_act_run;
+namespace PP = ue_wrap::picture_pieces;
+using coop::prop_act_host::Tally;
 
 UE_FACT_FN(kRowFrame, "object_content.custom_picture", L"prop_picture_h_C", L"intComs_texturePickerApply", Declared);
 UE_FACT_FN(kRowHeld, "object_content.custom_picture", L"prop_poster_C", L"intComs_texturePickerApply", Declared);
@@ -67,52 +75,37 @@ UE_FACT_FN(kRowRug, "object_content.custom_picture", L"prop_rug_c_C", L"intComs_
 UE_FACT_FN(kRowFlag, "object_content.custom_picture", L"prop_flag_C", L"intComs_texturePickerApply", Declared);
 
 struct Kind {
-    const ue_wrap::facts::Function* row;
     const wchar_t* cls;    // the kind's base class: its descendants are the kind too
     const wchar_t* paint;  // the piece's own function that shows its `filename`
     const char*    name;
 };
 const Kind kKinds[] = {
-    {&kRowFrame, L"prop_picture_h_C", L"upd", "frame"},
-    {&kRowHeld, L"prop_poster_C", L"setTex", "held poster"},
-    {&kRowRug, L"prop_rug_c_C", L"setSkin", "held rug"},
-    {&kRowFlag, L"prop_flag_C", L"setTex", "flag"},
+    {L"prop_picture_h_C", L"upd", "frame"},
+    {L"prop_poster_C", L"setTex", "held poster"},
+    {L"prop_rug_c_C", L"setSkin", "held rug"},
+    {L"prop_flag_C", L"setTex", "flag"},
 };
 constexpr size_t kKindCount = sizeof(kKinds) / sizeof(kKinds[0]);
 constexpr int kTagBase = 0x43505300;  // 'CPS' + the kind's index
 
-// The lane's reach: the use trace's length, mainPlayer's armLength (200 by default), as the switch lane's. The authority adds
-// the piece's bounds and its allowance for a puppet's pose lagging its sender.
-constexpr float kReachUU = 200.f;
-// A pick is a click in a picker, so an honest sender's rate is far under the bound: past it an ask waits in the queue.
-constexpr N::IntentBudget kBudget{4.0f, 4.0f};
-constexpr size_t   kMaxPending   = 8;
+const wchar_t* const kClasses[] = {L"prop_picture_h_C", L"prop_poster_C", L"prop_rug_c_C", L"prop_flag_C", nullptr};
+constexpr uint8_t  kStateKind    = 18;
+constexpr uint8_t  kOpShow       = 1;   // the request's op, in verb[0]: show the host picture whose id starts verb[1..8]
+constexpr uint8_t  kOpClear      = 2;   // show none
+constexpr size_t   kPrefixBytes  = 8;
 constexpr uint64_t kRefusalSayMs = 10000;
-constexpr size_t   kMaxHeld      = 1024;  // names held for copies not bound yet; a joiner is sent one per named prop
+
+constexpr const char* kDead = "a client's pick of a picture runs on its own copy only, unasked, and the copies diverge";
 
 N::Session* g_session = nullptr;
-bool g_watched = false;
-bool g_settled = false;
+bool g_installed = false;
 void* g_applying = nullptr;  // the piece whose name this lane is writing: its own apply passes
 Counts g_counts;
-uint64_t g_noAskSayMs = 0;
+uint64_t g_notSharedSayMs = 0;
 
-// The picture drill's reds (developer knobs, off): the client runs its pick and asks nothing; the host sends no name on
-// after a client's pick landed; the host does not claim the record field; the host does not measure the sender's reach.
-bool AskOff() {
-    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::picture_ask_off);
-    return s;
-}
-bool PublishOff() {
-    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::picture_publish_off);
-    return s;
-}
+// The drill's red (a developer knob, off): the host does not claim the record field.
 bool ClaimOff() {
     static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::picture_claim_off);
-    return s;
-}
-bool ReachOff() {
-    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::picture_reach_off);
     return s;
 }
 
@@ -171,72 +164,94 @@ uint32_t EidOf(void* obj) {
     return eid == EL::kInvalidId ? 0u : static_cast<uint32_t>(eid);
 }
 
-void* Resolve(const N::CustomPicturePayload& p) {
-    return EL::LiveActorOfType(static_cast<EL::ElementId>(p.eid), EL::ElementType::Prop);
-}
+// ---- the state: the piece's `filename` as printable ASCII, 0 to kPictureNameMax bytes ----
 
-bool PutName(N::CustomPicturePayload& p, const std::wstring& name) {
+bool Carries(const std::wstring& name) {
     if (name.size() > N::kPictureNameMax) return false;
-    p.len = static_cast<uint8_t>(name.size());
-    for (size_t i = 0; i < name.size(); ++i) {
-        if (name[i] < 32 || name[i] > 126) return false;
-        p.name[i] = static_cast<uint16_t>(name[i]);
-    }
+    for (const wchar_t ch : name)
+        if (ch < 32 || ch > 126) return false;
     return true;
 }
 
-std::wstring TakeName(const N::CustomPicturePayload& p) {
+std::wstring NameOfBytes(const uint8_t* bytes, uint16_t len) {
     std::wstring s;
-    for (uint8_t i = 0; i < p.len; ++i) s.push_back(static_cast<wchar_t>(p.name[i]));
+    for (uint16_t i = 0; i < len; ++i) s.push_back(static_cast<wchar_t>(bytes[i]));
     return s;
 }
 
-// The piece's name and wire address. False when the host could not name it.
-bool Address(void* obj, N::CustomPicturePayload& p) {
-    p.eid = EidOf(obj);
-    return p.eid != 0;
-}
-
-// HOST: the piece's name to one slot, or every client at -1.
-bool SendState(void* obj, int slot) {
-    N::CustomPicturePayload p{};
+// A name that cannot cross (a file name off the host's own folder with a non-ASCII or a long name) reads as none: the clients show
+// the class default, never the previous picture, and the host's own file stays on the host.
+bool ReadState(void* prop, uint8_t* buf, uint8_t& len) {
     std::wstring name;
-    if (!g_session || !g_session->connected() || !Address(obj, p) || !ReadName(obj, name) || !PutName(p, name))
+    if (!ReadName(prop, name)) return false;
+    len = 0;
+    if (!Carries(name)) return true;
+    for (const wchar_t ch : name) buf[len++] = static_cast<uint8_t>(ch);
+    return true;
+}
+
+bool ValidState(const uint8_t* buf, uint8_t len) {
+    if (len > N::kPictureNameMax) return false;
+    for (uint8_t i = 0; i < len; ++i)
+        if (buf[i] < 0x20 || buf[i] > 0x7E) return false;
+    return true;
+}
+
+// CLIENT: the host's name on this copy. EXACT and IDEMPOTENT (a refused ask's resend repeats it): a copy already PAINTED under the
+// name is left alone, `filename` alone being no proof (a poster's or a flag's loadData sets it without a paint). Otherwise the name is
+// written and painted; a paint that did not run puts the previous name back and returns false, so the engine holds the state.
+bool WriteState(void* prop, const uint8_t* buf, uint8_t len, bool) {
+    const int kind = KindOf(prop);
+    R::FName* const field = NameField(prop);
+    if (kind < 0 || !field) return false;
+    const std::wstring name = NameOfBytes(buf, len);
+    std::wstring painted;
+    if (gate::NameOf(prop, painted) && painted == name) return true;
+    const R::FName previous = *field;
+    std::wstring was;
+    ReadName(prop, was);
+    if (!Apply(prop, kind, name)) {
+        *field = previous;
         return false;
-    return slot >= 0 ? g_session->SendReliableToSlot(static_cast<uint8_t>(slot), N::ReliableKind::PictureState, &p, sizeof(p))
-                     : g_session->SendReliable(N::ReliableKind::PictureState, &p, sizeof(p));
+    }
+    ++g_counts.shown;
+    UE_LOGI("custom_picture: CLIENT %s eid %u shows '%ls' (was '%ls')", kKinds[kind].name, EidOf(prop), name.c_str(), was.c_str());
+    return true;
 }
 
-// HOST: a pick landed on the host's own piece: its name goes to every client.
-void Publish(void* obj) {
-    ++g_counts.landed;
-    coop::object_content::custom_picture::host::OnPick(obj);   // its picture is read and announced first
-    if (!PublishOff()) SendState(obj, -1);
+void HeldName(const uint8_t* bytes, uint16_t len, void* ctx) { names::IdsNamed(NameOfBytes(bytes, len), *static_cast<IdSet*>(ctx)); }
+
+// ---- the verb: op 1 and the picture id's first 8 bytes in id order, or op 2 ----
+
+// verb[1..8] is id[0..7], the order PrefixOf reads them in: the client writes it and the host reads it through these two.
+void PrefixToVerb(Key prefix, char* out) {
+    for (size_t i = 0; i < kPrefixBytes; ++i) out[i] = static_cast<char>((prefix >> (8 * (kPrefixBytes - 1 - i))) & 0xFF);
 }
 
-// ---- the pick ----------------------------------------------------------------------------------------------------------
+Key PrefixOfVerb(const char* in) {
+    Key k = 0;
+    for (size_t i = 0; i < kPrefixBytes; ++i) k = (k << 8) | static_cast<uint8_t>(in[i]);
+    return k;
+}
 
-// What a client's pick names to the host. A picture the client lists as `mv_<16 hex>` is the host's own, asked for by the host's
-// name for it; a picture of the client's own folder is never asked: the host has no such file, and sending one is another lane's
-// work (the client's upload, F1). A pick that names no picture (the clear) is the host's to take.
+// What a client's pick names to the host. A picture the client lists as `mv_<16 hex>` is the host's own, asked for by its id's
+// prefix; a picture of the client's own folder is never asked: the host has no such file, and sending one is another lane's work
+// (the client's upload, F1). A pick that names no picture (the clear) is the host's to take.
 enum class Pick : uint8_t { Host, Own, Gone };
 
-Pick TranslatePick(void* piece, std::wstring& name) {
+Pick TranslatePick(void* piece, const std::wstring& name, Key& prefix, bool& clear) {
     namespace CPN = coop::object_content::custom_picture;
-    if (name.empty()) return Pick::Host;
-    coop::object_content::Key prefix = 0;
+    clear = name.empty();
+    prefix = 0;
+    if (clear) return Pick::Host;
     if (!CPN::names::ParseMvName(name, prefix)) return Pick::Own;
-    ue_wrap::picture_pieces::Piece kind = ue_wrap::picture_pieces::Piece::Poster;
+    PP::Piece kind = PP::Piece::Poster;
     CPN::names::List list = CPN::names::List::Posters;
     CPN::names::Row row;
-    if (!ue_wrap::picture_pieces::PieceOf(piece, kind) || !ue_wrap::picture_pieces::ListOf(piece, kind, list) ||
-        !CPN::names::FindByPrefix(list, prefix, row))
+    if (!PP::PieceOf(piece, kind) || !PP::ListOf(piece, kind, list) || !CPN::names::FindByPrefix(list, prefix, row))
         return Pick::Gone;   // a picture the host no longer offers: nothing to ask for
-    name = row.name;
     return Pick::Host;
 }
-
-uint64_t g_notSharedSayMs = 0;
 
 void SayNotShared(Pick why) {
     if (N::NowMs() < g_notSharedSayMs) return;
@@ -252,34 +267,42 @@ void SayNotShared(Pick why) {
     }
 }
 
-// The pick's own entry. CLIENT: refused here and asked of the host. HOST: runs; its end is OnApplyPost.
+// The pick's own entry. CLIENT: refused here and asked of the host. HOST: runs; its end is OnApplyPost. A copy the host does not
+// own is the game's own (prop_act_chest's PRE does the same), and the family's red (RU::PreOff) lets the pick run here unasked.
 sg::Verdict OnApplyPre(const sg::Call& c) {
-    if (!IsClient() || !c.object || c.object == g_applying || AskOff()) return sg::Verdict::Run;
+    if (!IsClient() || !c.object || c.object == g_applying || RU::PreOff()) return sg::Verdict::Run;
     const int kind = KindOf(c.object);
     if (kind < 0) return sg::Verdict::Run;
     const int32_t off = R::FindParamOffset(c.function, L"pickedfilename");
-    N::CustomPicturePayload p{};
-    std::wstring name = off >= 0 ? R::ToString(*reinterpret_cast<const R::FName*>(c.locals + off)) : std::wstring();
+    if (off < 0) return sg::Verdict::Run;
+    std::wstring name = R::ToString(*reinterpret_cast<const R::FName*>(c.locals + off));
     if (name == L"None") name.clear();
-    const Pick pick = TranslatePick(c.object, name);
+    Key prefix = 0;
+    bool clear = false;
+    const Pick pick = TranslatePick(c.object, name, prefix, clear);
     if (pick != Pick::Host) {
         if (pick == Pick::Own && g_drillArmed) ++g_counts.ownRefused;
         SayNotShared(pick);
         return sg::Verdict::Cancel;   // never applied here, never asked of the host
     }
-    const bool named = off >= 0 && Address(c.object, p) && PutName(p, name);
-    const bool ok = named && g_session->SendReliable(N::ReliableKind::PictureAsk, &p, sizeof(p));
-    if (ok) ++g_counts.asked;
-    if (ok) {
-        UE_LOGI("custom_picture: CLIENT picked '%ls' for %s eid %u -- asked of the host", name.c_str(), kKinds[kind].name, p.eid);
-    } else if (N::NowMs() >= g_noAskSayMs) {
-        g_noAskSayMs = N::NowMs() + kRefusalSayMs;
-        UE_LOGW("custom_picture: CLIENT a pick on a %s the host does not name, or a name it cannot carry -- refused here",
-                kKinds[kind].name);
+    EL::ElementId eid = EL::kInvalidId;
+    if (!PF::SharedTarget(c.object, EL::ElementType::Prop, eid)) return sg::Verdict::Run;   // a copy the host does not own is the game's
+    RQ::Pending p;
+    p.eid = eid;
+    p.row = RQ::kFamily;
+    p.target.Set(c.object);
+    p.verb[0] = static_cast<char>(clear ? kOpClear : kOpShow);
+    if (!clear) PrefixToVerb(prefix, p.verb + 1);
+    if (RQ::Ask(p, N::PropActFamily::PictureName)) {
+        ++g_counts.asked;
+        UE_LOGI("custom_picture: CLIENT picked '%ls' for %s eid %u -- asked of the host", name.c_str(), kKinds[kind].name,
+                static_cast<unsigned>(eid));
     }
     return sg::Verdict::Cancel;
 }
 
+// HOST: the picker's pick ran on the host's own piece. Its paint's POST told the name (custom_picture_host's OnPaintPost); here the
+// picture goes to the head of the encode queue.
 void OnApplyPost(const sg::Call& c) {
     if (!IsHost() || !c.object || c.object == g_applying) return;
     const int kind = KindOf(c.object);
@@ -287,266 +310,131 @@ void OnApplyPost(const sg::Call& c) {
     std::wstring name;
     ReadName(c.object, name);
     UE_LOGI("custom_picture: HOST picked '%ls' for its %s", name.c_str(), kKinds[kind].name);
-    Publish(c.object);
+    host::OnPick(c.object);
 }
 
-// ---- the client's names ------------------------------------------------------------------------------------------------
+// ---- the host's judge and run ----
 
-// CLIENT: the host's name on this copy. False when no copy of the piece is here to take it.
-bool TakeState(const N::CustomPicturePayload& p) {
-    void* const obj = Resolve(p);
-    const int kind = KindOf(obj);
+// The name the request shows on `piece`: empty for the clear, else the host's own row of the prefix in the piece's list (the first row
+// with it, as the client's FindByPrefix reads, so one id under two names writes the first). A client names only what the host shows
+// (MTA's server keeps a whitelist of what a client may change, CGame.cpp:2740-2750). The term that refuses, none when it fits.
+std::optional<Tally> NameOfRequest(const N::PropActRequestPayload& req, void* piece, std::wstring& want) {
+    want.clear();
+    const uint8_t op = static_cast<uint8_t>(req.verb[0]);
+    if (op != kOpShow && op != kOpClear) return Tally::FitFamilyArg;
+    for (size_t i = op == kOpShow ? 1 + kPrefixBytes : 1; i < sizeof(req.verb); ++i)
+        if (req.verb[i] != 0) return Tally::FitFamilyArg;
+    if (op == kOpClear) return std::nullopt;
+    PP::Piece kind = PP::Piece::Poster;
+    names::List list = names::List::Posters;
+    if (!PP::PieceOf(piece, kind) || !PP::ListOf(piece, kind, list)) return Tally::FitFamilyRule;
+    const Key prefix = PrefixOfVerb(req.verb + 1);
+    for (const host::Announced& a : host::Rows()) {
+        if (a.row.list != list || PrefixOf(a.row.id) != prefix) continue;
+        want = a.row.name;
+        return std::nullopt;
+    }
+    return Tally::FitFamilyArg;
+}
+
+std::optional<Tally> Judge(N::Session&, uint8_t, const N::PropActRequestPayload& req, void* piece) {
+    std::wstring want;
+    const std::optional<Tally> refused = NameOfRequest(req, piece, want);
+    if (refused == Tally::FitFamilyArg) ++g_counts.refusedArg;
+    else if (refused == Tally::FitFamilyRule) ++g_counts.refusedRule;
+    return refused;
+}
+
+// The pick on the host's copy, as the asker's would have run it, inside the feedback scope the engine opens. The paint's POST tells
+// every client (custom_picture_host's OnPaintPost). A piece that already shows it is the asker's stale copy: it is sent the state.
+bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload& req, void* piece) {
+    std::wstring want;
+    const int kind = KindOf(piece);
+    if (kind < 0 || NameOfRequest(req, piece, want)) return false;
     std::wstring have;
-    if (kind < 0 || !ReadName(obj, have)) return false;
-    const std::wstring name = TakeName(p);
-    if (have == name) return true;
-    const bool ran = Apply(obj, kind, name);
-    ++g_counts.shown;
-    UE_LOGI("custom_picture: CLIENT %s eid %u shows '%ls' (was '%ls', painted=%d)", kKinds[kind].name, p.eid, name.c_str(),
-            have.c_str(), ran ? 1 : 0);
-    return true;
-}
-
-std::map<uint32_t, N::CustomPicturePayload> g_held;
-uint32_t HeldKey(const N::CustomPicturePayload& p) { return p.eid; }
-
-// ---- the host's judge --------------------------------------------------------------------------------------------------
-
-enum class Why : uint8_t { Dead, QueueFull, NoPiece, NotPictured, OutOfReach, NoTarget, NotRun, NotShared };
-
-const char* WhyName(Why w) {
-    switch (w) {
-    case Why::Dead:        return "the sender is dead";
-    case Why::QueueFull:   return "the sender's queue is full";
-    case Why::NoPiece:     return "no live piece answers to the element id";
-    case Why::NotPictured: return "the piece takes no custom picture";
-    case Why::OutOfReach:  return "the piece is out of the sender's reach";
-    case Why::NoTarget:    return "the piece's place does not read, so its reach cannot be measured";
-    case Why::NotRun:      return "the piece's own paint left its name as it was";
-    case Why::NotShared:   return "the name is not a picture the host shows";
-    }
-    return "?";
-}
-
-struct Slot {
-    N::IntentQueue<N::CustomPicturePayload> queue;
-    uint64_t nextSayMs = 0;     // a refusal is said once per kRefusalSayMs
-    bool     waitSaid = false;  // a wait for the body, said once a streak
-};
-coop::roster_ledger::PerSlotState<Slot> g_slots;
-
-// A refusal: counted, said once per slot per kRefusalSayMs, and answered with the host's name wherever the piece resolves,
-// which is what the asker's copy shows (its own pick never ran). It also hears use_deny for the reasons it could not foresee
-// (OutOfReach, NoTarget, NotRun), and for none of Dead, QueueFull, NoPiece and NotPictured, which a flood, a death or a stale
-// copy explain.
-void RefuseAsk(uint8_t slot, const N::CustomPicturePayload& p, Why why) {
-    ++g_counts.refused;
-    Slot& sl = g_slots[slot];
-    const uint64_t now = N::NowMs();
-    if (now >= sl.nextSayMs) {
-        sl.nextSayMs = now + kRefusalSayMs;
-        UE_LOGW("custom_picture: HOST slot %u's pick for eid %u refused -- %s (#%u this session)", static_cast<unsigned>(slot),
-                p.eid, WhyName(why), g_counts.refused);
-    }
-    void* const obj = Resolve(p);
-    const int kind = KindOf(obj);
-    if (kind >= 0 && SendState(obj, slot)) ++g_counts.answered;
-    if (why == Why::OutOfReach || why == Why::NoTarget || why == Why::NotRun) RF::Deny(*g_session, slot);
-}
-
-// False keeps the ask at its sender's queue head: the host has no body for the sender yet, or the feedback seams are not
-// standing, so the pick waits rather than being lost. Everything else is run or refused, and consumed.
-bool Execute(N::Session& s, uint8_t slot, const N::CustomPicturePayload& p) {
-    if (coop::players::Registry::Get().LifeOf(slot) == coop::players::PuppetLife::Dead) {
-        RefuseAsk(slot, p, Why::Dead);
+    if (ReadName(piece, have) && have == want) {
+        coop::prop_act_state::SendStateTo(slot, piece);
         return true;
     }
-    const EL::IntentSubject subject =
-        EL::IntentTarget::ForClientIntent(s, slot, kReachUU).Resolve(static_cast<EL::ElementId>(p.eid), EL::ElementType::Prop);
-    if (subject.outcome == EL::IntentOutcome::NoBody || !RF::Ready()) {
-        Slot& sl = g_slots[slot];
-        if (!sl.waitSaid) {
-            sl.waitSaid = true;
-            UE_LOGI("custom_picture: HOST slot %u's picks wait: %s", static_cast<unsigned>(slot),
-                    RF::Ready() ? "the host has no body for it yet" : "the feedback seams are not standing yet");
-        }
+    Apply(piece, kind, want);
+    if (!ReadName(piece, have) || have != want) {
+        ++g_counts.refusedUnread;   // the piece's own paint left its name as it was
         return false;
     }
-    if (subject.outcome == EL::IntentOutcome::NoRow || subject.outcome == EL::IntentOutcome::StaleDead ||
-        subject.outcome == EL::IntentOutcome::WrongType) {
-        RefuseAsk(slot, p, Why::NoPiece);
-        return true;
-    }
-    const int kind = KindOf(subject.actor);
-    if (kind < 0) {
-        RefuseAsk(slot, p, Why::NotPictured);
-        return true;
-    }
-    if (!subject && !(ReachOff() && subject.outcome == EL::IntentOutcome::OutOfReach)) {
-        RefuseAsk(slot, p, subject.outcome == EL::IntentOutcome::NoTarget ? Why::NoTarget : Why::OutOfReach);
-        return true;
-    }
-    const std::wstring want = TakeName(p);
-    // A client names only what the host shows (an announced row), or none: the host never takes a client's value on the strength of
-    // the client's UI (MTA's server keeps a whitelist of what a client may change, CGame.cpp:2740-2750). A refused name makes no FName.
-    ue_wrap::picture_pieces::Piece shown = ue_wrap::picture_pieces::Piece::Poster;
-    coop::object_content::custom_picture::names::List shownList = coop::object_content::custom_picture::names::List::Posters;
-    if (!want.empty() && !(ue_wrap::picture_pieces::PieceOf(subject.actor, shown) &&
-                           ue_wrap::picture_pieces::ListOf(subject.actor, shown, shownList) &&
-                           coop::object_content::custom_picture::host::IsAnnounced(shownList, want))) {
-        RefuseAsk(slot, p, Why::NotShared);
-        return true;
-    }
-    std::wstring have;
-    {
-        RF::Scope scope(slot, 0);  // the paint's own hints and sounds, if any, are the asker's
-        Apply(subject.actor, kind, want);
-    }
-    if (!ReadName(subject.actor, have) || have != want) {
-        RefuseAsk(slot, p, Why::NotRun);
-        return true;
-    }
     ++g_counts.taken;
-    UE_LOGI("custom_picture: HOST slot %u picked '%ls' for %s eid %u", static_cast<unsigned>(slot), want.c_str(),
-            kKinds[kind].name, p.eid);
-    Publish(subject.actor);
+    UE_LOGI("custom_picture: HOST slot %u picked '%ls' for %s eid %u", static_cast<unsigned>(slot), want.c_str(), kKinds[kind].name,
+            EidOf(piece));
+    host::OnPick(piece);   // its picture is read and announced first
     return true;
 }
 
-void SettleWatches() {
-    if (!g_watched || g_settled) return;
-    sg::ResolvePendingNames();
-    for (size_t i = 0; i < kKindCount; ++i)
-        if (!sg::NameWatchSettled(*kKinds[i].row, kTagBase + static_cast<int>(i))) return;
-    g_settled = true;
-    int live = 0;
-    for (size_t i = 0; i < kKindCount; ++i) {
-        if (sg::NameWatchLive(*kKinds[i].row, kTagBase + static_cast<int>(i))) ++live;
-        else UE_LOGE("custom_picture: the watch on the %s's picker apply is dead -- its pick stays on its picker's machine",
-                     kKinds[i].name);
-    }
-    UE_LOGI("custom_picture: %d of %zu picker watches are live (frame, held poster, held rug, flag)", live,
-            kKindCount);
+// The fields of the pieces' record the name owns, on every peer: the piece's `filename` rides strings[1][0]. The family's state is the
+// only writer of it (a record that births a copy leaves the class default); the record the host awaits from a client is judged here.
+bool AcceptAwaited(void* actor, uint8_t, const ue_wrap::save_record::SaveRecord& rec) {
+    if (rec.strings.size() < 2 || rec.strings[1].empty()) return true;
+    const std::wstring& name = rec.strings[1][0];
+    if (name.empty() || name == L"None") return true;
+    PP::Piece kind = PP::Piece::Poster;
+    names::List list = names::List::Posters;
+    return PP::PieceOf(actor, kind) && PP::ListOf(actor, kind, list) && host::IsAnnounced(list, name);
 }
+
+const PF::WatchDef kWatches[] = {
+    {kRowFrame, kTagBase + 0, &OnApplyPre, "frame's pick", kDead, &OnApplyPost},
+    {kRowHeld, kTagBase + 1, &OnApplyPre, "held poster's pick", kDead, &OnApplyPost},
+    {kRowRug, kTagBase + 2, &OnApplyPre, "held rug's pick", kDead, &OnApplyPost},
+    {kRowFlag, kTagBase + 3, &OnApplyPre, "flag's pick", kDead, &OnApplyPost},
+};
+static_assert(sizeof(kWatches) / sizeof(kWatches[0]) == kKindCount, "one watch per kind");
+
+// The hints a refused ask speaks are the engine's (HostRefuse takes a reason only): a judge's refusal says "You can't do that with
+// this item". The queue and the pace are the old lane's: a pick is a click, so an honest sender's rate is far under the bound.
+const PF::Family kFamily = {
+    .id = static_cast<uint8_t>(N::PropActFamily::PictureName),
+    .name = "picture name",
+    .target = EL::ElementType::Prop,
+    .apply = PF::Apply::HostRun,
+    .watches = kWatches,
+    .watchCount = kKindCount,
+    .judge = &Judge,
+    .serveBudget = {4.0f, 4.0f},
+    .queueDepth = 8,
+    .applyHostRun = &ApplyHostRun,
+    .wanted = true,              // a pick is a set-state: the newest wins
+    .ignoresReservation = true,  // a pick holds nothing of the slot's and moves nothing of another's
+    .ignoresHold = true,         // and the frame the host last held is a piece a client may pick for
+    .stateKind = kStateKind,
+    .stateClasses = kClasses,
+    .read = &ReadState,
+    .write = &WriteState,
+    .valid = &ValidState,
+};
+const PF::Registrar kRegister(kFamily);
 
 }  // namespace
 
 void Install(N::Session* session) {
     g_session = session;
-    if (g_watched) return;
-    g_watched = true;
-    // The name rides each kind's save record too, at strings[1][0] (its getData, after Aprop_C's own groups): the lane owns
-    // it, so a client's record intent never writes it on the host.
+    if (g_installed) return;
+    g_installed = true;
     for (size_t i = 0; i < kKindCount && !ClaimOff(); ++i)
-        coop::prop_record_claims::DeclareFieldsOwnedElsewhere(kKinds[i].cls, {{ue_wrap::save_record::RecordGroup::Strings, 1, 0, 1}});
-    for (size_t i = 0; i < kKindCount; ++i)
-        if (!sg::WatchName(*kKinds[i].row, kTagBase + static_cast<int>(i), &OnApplyPre, &OnApplyPost))
-            UE_LOGE("custom_picture: the watch on the %s's picker apply was refused -- its pick stays on its picker's machine",
-                    kKinds[i].name);
+        coop::prop_record_claims::DeclareFieldsOwnedElsewhere(kKinds[i].cls, {{ue_wrap::save_record::RecordGroup::Strings, 1, 0, 1}},
+                                                              coop::prop_record_claims::KeepScope::EveryPeer, &AcceptAwaited);
 }
 
-void Tick() {
-    SettleWatches();
-    if (!IsHost()) return;
-    for (uint8_t slot = 1; slot < N::kMaxPeers; ++slot) {
-        Slot& sl = g_slots[slot];
-        sl.queue.Serve(kBudget, N::NowMs, [&](const N::CustomPicturePayload& p) {
-            if (!Execute(*g_session, slot, p)) return N::Served::Wait;  // a wait runs nothing: no token spent
-            sl.waitSaid = false;
-            return N::Served::Done;
-        });
-    }
-}
-
-void OnAsk(int senderSlot, const N::CustomPicturePayload& p) {
-    if (!IsHost() || senderSlot <= 0 || senderSlot >= static_cast<int>(N::kMaxPeers)) return;
-    ++g_counts.received;
-    N::CustomPicturePayload copy = p;
-    if (!g_slots[senderSlot].queue.Push(std::move(copy), kMaxPending))
-        RefuseAsk(static_cast<uint8_t>(senderSlot), p, Why::QueueFull);
-}
-
-void OnState(const N::CustomPicturePayload& p) {
-    if (!IsClient()) return;
-    if (TakeState(p)) {
-        g_held.erase(HeldKey(p));  // a name taken is newer than any held for the piece
-        return;
-    }
-    if (g_held.size() >= kMaxHeld && !g_held.count(HeldKey(p))) {
-        UE_LOGW("custom_picture: CLIENT %zu names are held for copies not bound -- eid %u's is dropped", kMaxHeld, p.eid);
-        return;
-    }
-    g_held[HeldKey(p)] = p;
-}
-
-void OnBound(uint32_t eid, void* actor) {
-    if (!IsClient() || !actor) return;
-    N::CustomPicturePayload key{};
-    key.eid = eid;
-    const auto it = g_held.find(HeldKey(key));
-    if (it == g_held.end()) return;
-    const N::CustomPicturePayload p = it->second;
-    if (TakeState(p)) g_held.erase(HeldKey(p));
-}
-
-void OnClientWorldReady() { g_held.clear(); }
-
-void HeldReferenced(IdSet& into) {
-    for (const auto& kv : g_held) names::IdsNamed(TakeName(kv.second), into);
-}
-
-void SelfTestHeld(const std::function<void(bool, const char*)>& check) {
-    const std::map<uint32_t, N::CustomPicturePayload> saved = g_held;
-    g_held.clear();
-    names::Clear();
-    for (size_t i = 0; i < names::kMaxRows; ++i) {
-        names::Row r;
-        r.list = names::List::Posters;
-        r.name = std::to_wstring(i) + L".png";
-        r.id[0] = static_cast<uint8_t>(i);
-        r.id[1] = static_cast<uint8_t>(i >> 8);
-        r.id[2] = 0x58;
-        r.bytes = 10;
-        names::Take(r);
-    }
-    N::CustomPicturePayload held{};
-    held.eid = 9;
-    held.len = 5;
-    const wchar_t kZero[] = L"0.png";
-    for (size_t i = 0; i < 5; ++i) held.name[i] = static_cast<uint16_t>(kZero[i]);
-    g_held[HeldKey(held)] = held;
-    IdSet used;
-    HeldReferenced(used);
-    check(used.size() == 1, "a name held for a copy not bound yet references the row of that name");
-    names::Row past, past2;
-    past.list = past2.list = names::List::Posters;
-    past.name = L"past.png";
-    past2.name = L"past2.png";
-    past.id[2] = 0x59;
-    past2.id[2] = 0x5A;
-    past.bytes = past2.bytes = 10;
-    Id gone{};
-    check(names::Take(past, nullptr, &Referenced, &gone) == names::Took::Evicted && gone[0] == 1 && gone[1] == 0,
-          "a full table keeps the row a held name references: the next oldest goes");
-    g_held.clear();
-    check(names::Take(past2, nullptr, &Referenced, &gone) == names::Took::Evicted && gone[0] == 0 && gone[1] == 0,
-          "with nothing held the oldest unreferenced row is the first");
-    names::Clear();
-    g_held = saved;
-}
+void HeldReferenced(IdSet& into) { coop::prop_act_state::ForEachHeld(kStateKind, &HeldName, &into); }
 
 void OnDisconnect() {
-    if (g_counts.asked || g_counts.taken || g_counts.refused || g_counts.shown)
-        UE_LOGI("custom_picture: session end -- client asks %u, shown %u; host picks taken %u, refused %u, landed %u",
-                g_counts.asked, g_counts.shown, g_counts.taken, g_counts.refused, g_counts.landed);
-    g_held.clear();
+    if (g_counts.asked || g_counts.taken || g_counts.refusedArg || g_counts.refusedRule || g_counts.refusedUnread || g_counts.shown)
+        UE_LOGI("custom_picture: session end -- client asks %u, shown %u; host picks taken %u, refused %u (arg), %u (rule), %u (unread)",
+                g_counts.asked, g_counts.shown, g_counts.taken, g_counts.refusedArg, g_counts.refusedRule, g_counts.refusedUnread);
     g_applying = nullptr;
     g_counts = Counts{};
 }
 
 Counts Read() {
     Counts c = g_counts;
-    c.held = static_cast<uint32_t>(g_held.size());
+    c.held = coop::prop_act_state::HeldOf(kStateKind);
     return c;
 }
 

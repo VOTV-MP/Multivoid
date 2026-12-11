@@ -23,8 +23,8 @@ CFG_ENUM(picture_drill, "picture_drill", "dev", "off", "off|frame|poster|rug|fla
     "asks fall to 0 (picture 0's by the host's denial) and the piece shows picture 1; FAIL when an ask is still out once "
     "picture 1 landed (red picture_drill_no_deny). policyoff (off): the host paints a piece; INVALID when the client's own "
     "list holds no texture of the painted name (the hide is not tested); PASS when the client sent no Want and its copy shows the "
-    "class default texture the gate writes for a hidden piece, not its own texture of that name. forged: the host spawns a frame 25 m away and names it; the client sends a PictureAsk for "
-    "it with another name, by hand past its gate; the host says FAIL when its frame took the name, and the client PASS when "
+    "class default texture the gate writes for a hidden piece, not its own texture of that name. forged: the host spawns a frame 25 m away and names it; the client sends a family request "
+    "for it with another picture, by hand past its gate; the host says FAIL when its frame took the name, and the client PASS when "
     "its copy still shows the host's name after the refusal. record: the host names a frame; the client writes another name on "
     "its copy and sends the copy's record as its own; the host says FAIL when its frame took the name, and the client PASS "
     "when its copy shows the host's name again. hostrefresh (all): the host paints a frame with picture 0 and the client shows it (held); "
@@ -37,22 +37,13 @@ CFG_ENUM(picture_drill, "picture_drill", "dev", "off", "off|frame|poster|rug|fla
     "the forged thing meets, FAIL at the event where it is applied (a texture made from it, a table or a store past its bound). Every arm needs the world's custom content rule on (a flag's and a frame's own "
     "paint refuse without it): both peers say INVALID at the start when it is off (start the host with "
     "new_game_rules=customContent=1). Each verdict is 'rig: VERDICT picture-<arm> PASS|FAIL|INVALID'; a bound "
-    "passing says INVALID. Reds: picture_ask_off on the client (frame..flag), picture_publish_off (frame..flag), "
-    "picture_reach_off (forged), picture_claim_off (record) and picture_drill_no_deny (deny) on the host; picture_red_gate_off (join), "
+    "passing says INVALID. Reds: prop_act_hostrun_pre_off on the client (frame..flag), prop_act_state_off (frame..flag), "
+    "prop_act_reach_off (forged), picture_claim_off (record) and picture_drill_no_deny (deny) on the host; picture_red_gate_off (join), "
     "picture_red_reappend_off (clientrefresh), picture_red_idcheck_off (hostile, wrongid) and picture_red_wantcheck_off (hostile, begin) "
     "on the client.")
-CFG_FLAG(picture_ask_off, "picture_ask_off", "dev", false, "VOTVCOOP_PICTURE_ASK_OFF",
-    "Developer red arm of the picture drill's pick arms (the CLIENT): never set. A client's pick runs on its own copy and asks "
-    "nothing of the host, so the host's piece keeps its name and the drill must say FAIL (the pick never reached the host).")
-CFG_FLAG(picture_publish_off, "picture_publish_off", "dev", false, "VOTVCOOP_PICTURE_PUBLISH_OFF",
-    "Developer red arm of the picture drill's pick arms (the HOST): never set. A pick that landed on the host's piece is sent to "
-    "no client, so the asker's copy keeps its old name and the drill must say FAIL.")
 CFG_FLAG(picture_claim_off, "picture_claim_off", "dev", false, "VOTVCOOP_PICTURE_CLAIM_OFF",
     "Developer red arm of the picture drill's record arm (the HOST): never set. The lane does not claim the pieces' record field, "
     "so a client's record writes the host's frame's name and the drill must say FAIL.")
-CFG_FLAG(picture_reach_off, "picture_reach_off", "dev", false, "VOTVCOOP_PICTURE_REACH_OFF",
-    "Developer red arm of the picture drill's forged arm (the HOST): never set. The host does not measure the sender's reach of "
-    "the piece, so a forged pick of a frame 25 m away lands and the drill must say FAIL.")
 CFG_FLAG(picture_drill_no_deny, "picture_drill_no_deny", "dev", false, "VOTVCOOP_PICTURE_DRILL_NO_DENY",
     "Developer red arm of the picture drill's deny arm (the HOST): never set. The host decides to deny a Want for a picture it no "
     "longer keeps and sends no denial, so the client's ask stays outstanding and the drill must say FAIL.")

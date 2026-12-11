@@ -20,6 +20,7 @@
 #include "coop/net/session.h"
 #include "coop/object_content/content_detail.h"   // Sess, IsHost
 #include "coop/player/players_registry.h"
+#include "coop/props/prop_act_state.h"
 #include "coop/session/host_world_settle.h"
 #include "ue_wrap/actors/main_gamemode_pictures.h"
 #include "ue_wrap/actors/picture_pieces.h"
@@ -265,8 +266,13 @@ void OnPaint(void* piece, bool front) {
     Observe(piece, R::InternalIndexOf(piece), list, name, fname, front);
 }
 
+// The host's paint of a piece: its picture is queued, and its name is told to every client (the picture name family's state, kind 18).
+// Changed is idempotent on the state's signature, so a paint that leaves the name as it was costs one compare, and a name that lands
+// after the piece's birth is told by the event that sets it.
 void OnPaintPost(const SG::Call& c) {
-    if (ActiveHost()) OnPaint(c.object, false);
+    if (!ActiveHost()) return;
+    OnPaint(c.object, false);
+    coop::prop_act_state::Changed(c.object);
 }
 
 // POST of the host's own importAssets: the lists were refilled from its folders, so every announced picture in use is read again,

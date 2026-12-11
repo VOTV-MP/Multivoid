@@ -66,12 +66,11 @@ void Prime();
 void NoteRefusal(uint8_t slot, const char* why);
 
 // ---- custom_picture_names (a piece's name) and custom_picture_rows read each other through these ----
-// A name held for a copy not bound yet (PictureState) names a row of its id in any list: those ids join `into`.
+// A name held for a copy not bound yet (a state of the picture name family, held by prop_act_state) names a row of its id in any
+// list: those ids join `into`, read through prop_act_state::ForEachHeld.
 void HeldReferenced(IdSet& into);
 // Every id a piece names a row of: the indexed pieces' and the held names'. What the table's eviction and the offer window ask.
 void Referenced(IdSet& into);
-// The held names' own cases.
-void SelfTestHeld(const std::function<void(bool, const char*)>& check);
 
 // ---- custom_picture_names: the host's picture table, as a client holds it ----
 namespace names {

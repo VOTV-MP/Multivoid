@@ -6,10 +6,12 @@
 
 #include "coop/dev/drill_marker.h"
 #include "coop/dev/rig_asset_folder.h"
+#include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/object_content/kinds/custom_picture_dev.h"
 #include "coop/object_content/kinds/custom_picture_names.h"
+#include "coop/props/prop_act_host.h"
 #include "coop/props/prop_save_data.h"
 #include "coop/text/utf8_codec.h"
 
@@ -29,6 +31,8 @@ namespace coop::dev::picture_drill::detail {
 namespace DM  = coop::dev::drill_marker;
 namespace CP  = coop::object_content::custom_picture;
 namespace CPD = coop::object_content::custom_picture::dev;
+namespace CPH = coop::prop_act_host;
+namespace N   = coop::net;
 namespace CR  = ue_wrap::class_resolve;
 namespace E   = ue_wrap::engine;
 namespace MGP = ue_wrap::main_gamemode_pictures;
@@ -43,7 +47,9 @@ enum class HSt {
 HSt g_h = HSt::Begin;
 uint64_t g_stepAt = 0;
 CP::Counts g_base;
-uint32_t g_republishBase = 0;  // the record arm: the host's re-publishes of a kept record before the forged one
+uint32_t g_refusedBase = 0;    // the engine's refusal replies to the drill's client before the arm's ask
+uint32_t g_reachBase = 0;      // and the ones among them for reach
+uint32_t g_republishBase = 0; // the record arm: the host's re-publishes of a kept record before the forged one
 uint32_t g_importBase = 0;     // an import: the POSTs before the call
 uint32_t g_owedBase = 0;       // the deny arm: the denials the host owed before the client's answer
 std::wstring g_root;           // the rig's asset folder: the only place the fixtures are written
@@ -70,6 +76,17 @@ std::vector<Piece> g_pieces;
 void Go(HSt s) {
     g_h = s;
     g_stepAt = Now();
+}
+
+// The replies the engine sent the drill's client (slot 1) that refused an ask: every reason but Granted. A pick or a forged ask is
+// served when the family's run counts (`taken`) or one of these rises; a word's arrival says nothing of the serve.
+uint32_t Refusals() { return CPH::AnsweredTotal(1) - CPH::AnsweredFor(1, N::PropActReason::Granted); }
+
+// The counts the arm's own ask is judged against, taken when the asker is about to act.
+void MarkServeBase() {
+    g_base = CP::Read();
+    g_refusedBase = Refusals();
+    g_reachBase = CPH::AnsweredFor(1, N::PropActReason::Reach);
 }
 
 bool Late(const char* why, uint64_t boundMs) {
@@ -298,7 +315,7 @@ void HostTick(coop::net::Session& s) {
         for (const Piece& p : g_pieces)   // forged, record: the host names its frame
             if (!CallPick(p.ref.Get(), p.kind->host)) return Invalid("the host's own pick did not run");
         SendWords(s, g_pieces.size());
-        g_base = CP::Read();
+        MarkServeBase();
         g_republishBase = coop::prop_save_data::dev::RepublishedOwn();
         return Go(CurrentArm() == Arm::Forged ? HSt::WaitForge : HSt::WaitRecord);
     }
@@ -321,7 +338,7 @@ void HostTick(coop::net::Session& s) {
         case Arm::Policyoff: SendWords(s, 1); return Go(HSt::Finished);
         default:
             SendWords(s, 1);
-            g_base = CP::Read();
+            MarkServeBase();
             return Go(HSt::WaitPick);
         }
     case HSt::JoinWait:
@@ -333,12 +350,11 @@ void HostTick(coop::net::Session& s) {
             Late("the client's pick word never came", kWalkBoundMs);
             return;
         }
-        // The ask goes before the word on the one ordered stream: none taken off the wire by now was never sent.
-        if (CP::Read().received == g_base.received) return Fail("the pick never reached the host (no ask before the client's word)");
         return Go(HSt::WaitServe);
     case HSt::WaitServe: {
+        // The serve is the family's own run (`taken`) or the engine's refusal reply to the asker; a word's arrival says nothing of it.
         const CP::Counts c = CP::Read();
-        if (c.refused > g_base.refused) return Fail("the host refused the client's pick (%u refusal(s))", c.refused - g_base.refused);
+        if (Refusals() > g_refusedBase) return Fail("the host refused the client's pick (%u refusal(s))", Refusals() - g_refusedBase);
         if (c.taken == g_base.taken) {
             Late("the client's ask was never served", kBoundMs);
             return;
@@ -449,17 +465,18 @@ void HostTick(coop::net::Session& s) {
             Late("the client's forged word never came", kBoundMs);
             return;
         }
-        if (CP::Read().received == g_base.received) return Invalid("the forged ask never reached the host");
         return Go(HSt::WaitForgeServe);
     case HSt::WaitForgeServe: {
         const CP::Counts c = CP::Read();
         std::wstring name;
         ReadName(g_pieces[0].ref.Get(), name);
         if (c.taken > g_base.taken) return Fail("a forged out-of-reach pick landed: the host's frame holds '%ls'", name.c_str());
-        if (c.refused == g_base.refused) {
-            Late("the forged ask was never served", kBoundMs);
+        if (Refusals() == g_refusedBase) {
+            Late("the forged ask was never refused", kBoundMs);
             return;
         }
+        if (CPH::AnsweredFor(1, N::PropActReason::Reach) == g_reachBase)
+            return Fail("the forged out-of-reach ask was refused, but not for its reach: the host's frame holds '%ls'", name.c_str());
         if (name != KindOf(Arm::Frame).host) return Fail("the host's frame holds '%ls' after the refusal", name.c_str());
         Fact("the forged ask was refused and answered; the frame keeps '%ls'", name.c_str());
         SendWords(s, g_pieces.size());

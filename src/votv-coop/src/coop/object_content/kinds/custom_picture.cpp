@@ -550,7 +550,6 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     host::SelfTest(check);
     uses::SelfTest(check);
     gate::SelfTest(check);
-    SelfTestHeld(check);
     bool shown = false;
     check(!ClosedNow(shown, true) && ClosedNow(shown, false), "show then hide is one closing edge");
     check(!ClosedNow(shown, false) && !ClosedNow(shown, false), "hide then hide does nothing");

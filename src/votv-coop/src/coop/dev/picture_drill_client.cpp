@@ -118,13 +118,17 @@ bool SendForgedRecord(N::Session& s) {
     return coop::prop_save_data::Publish(&s, c, key);
 }
 
+// The forged ask: a family request for the far frame, sent by hand past the client's PRE. Op 1 and a prefix no row of the host
+// holds (the forged name's hash), so the host's reach check is the first that refuses it.
 bool SendForged(N::Session& s) {
-    N::CustomPicturePayload p{};
+    N::PropActRequestPayload p{};
+    p.id = 0x7C01;
+    p.family = static_cast<uint8_t>(N::PropActFamily::PictureName);
     p.eid = g_eid;
-    const std::wstring name = kForgedName;
-    p.len = static_cast<uint8_t>(name.size());
-    for (size_t i = 0; i < name.size(); ++i) p.name[i] = static_cast<uint16_t>(name[i]);
-    return s.SendReliable(N::ReliableKind::PictureAsk, &p, sizeof(p));
+    p.verb[0] = 1;
+    uint64_t prefix = NameHash(kForgedName);
+    for (size_t i = 0; i < 8; ++i) p.verb[1 + i] = static_cast<char>((prefix >> (8 * (7 - i))) & 0xFF);
+    return s.SendReliableToSlot(0, N::ReliableKind::PropActRequest, &p, sizeof(p));
 }
 
 // The arms whose copies are judged at the POST of their paint (picture_drill_shown.cpp).
@@ -275,9 +279,9 @@ void ClientTick(N::Session& s) {
             Fact("wrote '%ls' on the frame eid %u copy and sent its record to the host", kForgedName, g_eid);
             return Go(CSt::WaitAnswer);
         }
-        if (!SendForged(s)) return Invalid("the forged PictureAsk could not be sent");
+        if (!SendForged(s)) return Invalid("the forged picture request could not be sent");
         DM::Send(s, DM::Tag::kPicture, kForged);
-        Fact("forged a PictureAsk of '%ls' for the frame eid %u 25 m away", kForgedName, g_eid);
+        Fact("forged a picture request naming '%ls' for the frame eid %u 25 m away", kForgedName, g_eid);
         return Go(CSt::WaitAnswer);
     }
     case CSt::Walk:
@@ -309,8 +313,13 @@ void ClientTick(N::Session& s) {
         std::wstring before, after, mv;
         if (!c || !ReadName(c, before)) return Invalid("the copy left this client's world");
         if (!CPD::MvName(g_picked.id, mv)) return Invalid("picture 1 is held but listed under no mv_ name");
+        const uint32_t askedBefore = CP::Read().asked;
         if (!CallPick(c, mv)) return Invalid("the pick did not reach the copy's apply");
         ReadName(c, after);
+        // The pick is cancelled at the apply's entry and asked of the host: the lane's own count says so at the call's return, so a
+        // pick the copy took itself is decided here, at once, and no clock says it.
+        if (CP::Read().asked == askedBefore)
+            return Fail("the client's pick was not asked of the host: the copy took it itself (it now shows '%ls')", after.c_str());
         DM::Send(s, DM::Tag::kPicture, kPicked);
         Fact("picked '%ls' (the host's '%ls') on the copy (it showed '%ls', now '%ls') -- told the host", mv.c_str(),
              g_picked.name.c_str(), before.c_str(), after.c_str());

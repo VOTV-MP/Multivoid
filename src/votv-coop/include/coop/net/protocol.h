@@ -1789,14 +1789,6 @@ enum class ReliableKind : uint16_t {
     // shooter, whose own add was refused. Never relayed; not pre-world. Late join: none, the look is transient and the prop's
     // state arrives by its own lanes. ShotEffectPayload.
     ShotEffect = 385,
-    // HOST->ALL: a picture frame's, held poster's, held custom rug's or flag's custom picture, by its file name
-    // (coop/object_content/kinds/custom_picture_names), when the host's own pick or a client's asked one landed; to a joiner, every named
-    // piece at its ready edge; to one asker, the host's name after a refusal. Never relayed; not pre-world.
-    // CustomPicturePayload.
-    PictureState = 440,
-    // CLIENT->HOST: this client's pick on such a piece, cancelled on its copy and asked of the host, which
-    // judges the sender's reach and writes its own piece, whose state answers every peer. Never relayed. CustomPicturePayload.
-    PictureAsk = 441,
     // HOST->CLIENTS: one custom picture the host shows, as a row of the host's picture table: the list and file name it
     // lives under on the host, the SHA-256 of its normalised PNG and that PNG's size (coop/object_content/kinds/
     // custom_picture_names). Sent when the host's encode of the entry lands, and to a joiner at its world-ready, never
@@ -2740,7 +2732,7 @@ struct PhotoFlashAskPayload {
 static_assert(sizeof(PhotoFlashAskPayload) == 16, "PhotoFlashAskPayload must be 16 bytes");
 
 // A state family's prop (PropActState): its element id, the family's state kind (1 a treasure chest, 2 a bee box, 3 a switch, 4 a
-// butter churn's crank, 5 its level, 6 a vending machine, 7 a wasp nest, 8 a dodecahedron, 9 a rune, 10 fire, 11 an arir crate's alarm, 12 a stock prop (six bytes, coop/props/prop_act_kit), 13 a kitchen machine (ten), 14 a gadget (six), 15 a safe's lock and code (six), 16 a curio (six), 17 a critter (six)) and the
+// butter churn's crank, 5 its level, 6 a vending machine, 7 a wasp nest, 8 a dodecahedron, 9 a rune, 10 fire, 11 an arir crate's alarm, 12 a stock prop (six bytes, coop/props/prop_act_kit), 13 a kitchen machine (ten), 14 a gadget (six), 15 a safe's lock and code (six), 16 a curio (six), 17 a critter (six), 18 a custom picture's name (0 to 60 bytes)) and the
 // family's own bytes of
 // state, `len` of them (a chest's one byte of flags; a hive's flags byte and its honey; a switch's on byte and its level byte; a
 // churn's crank one byte, its level the milk as a float and a butter byte; a vending machine's balance as an int32, a count byte and
@@ -3785,7 +3777,12 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      Curio = 33,
                                      // Critter (a duck's quack, an argm's take, coop/props/prop_act_critter) takes no argument;
                                      // its state kind is 17.
-                                     Critter = 34 };
+                                     Critter = 34,
+                                     // PictureName (a client's pick of a picture on a frame, held poster, held rug or flag,
+                                     // coop/object_content/kinds/custom_picture_names) carries op 1 (show a host picture) and the
+                                     // first 8 bytes of its id in verb[1..8], or op 2 (clear); its state kind is 18, the piece's
+                                     // `filename`: 0 to 60 printable ASCII bytes.
+                                     PictureName = 35 };
 enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5, Dead = 6 };
 inline constexpr uint8_t kPropActReasons = 7;   // Granted..Dead: the per-reason counter width
 
@@ -6195,17 +6192,10 @@ struct ShotEffectPayload {
 };
 static_assert(sizeof(ShotEffectPayload) == 8, "ShotEffectPayload must be 8 bytes");
 static_assert(sizeof(ShotEffectPayload) <= 256 - 20 - 8, "ShotEffectPayload must fit in one reliable datagram");
-// A custom picture's file name (PictureState, PictureAsk) on a frame, a held poster, a held custom rug or a flag, by its prop
-// element id. The name is UTF-16, `len` units of printable ASCII (a file name off the player's own custom folder), never the
-// picture itself; 0 names none.
+// A custom picture's file name on a frame, a held poster, a held custom rug or a flag is the state kind 18 of
+// PropActFamily::PictureName: printable ASCII, at most kPictureNameMax bytes (a file name off the player's own custom folder),
+// never the picture itself; 0 bytes name none. A row of the host's picture table (PictureId) is `name` in UTF-16 units of the same.
 inline constexpr uint8_t kPictureNameMax = 60;
-struct CustomPicturePayload {
-    uint32_t eid;       // the piece's prop element id, non-zero
-    uint8_t  len;       // 0..kPictureNameMax
-    uint8_t  pad[3];    // zero
-    uint16_t name[kPictureNameMax];
-};
-static_assert(sizeof(CustomPicturePayload) == 128, "CustomPicturePayload must be 128 bytes");
 
 // A row of the host's custom picture table (PictureId): `list` is the game mode's list (0 posters, 1 rugs, 2 flags, 3..6 the
 // frame sizes H, S, V, T), `name` the file name under it as UTF-16 (printable ASCII, then zero units to the end), `id` the
