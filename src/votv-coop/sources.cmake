@@ -424,10 +424,12 @@ set(VOTVCOOP_SOURCES
     src/ui/link_format.cpp
     src/ui/server_browser.cpp
     src/ui/native_screen.cpp
+    src/ui/native_screen_page.cpp
     src/ui/native_text_field.cpp
     src/ui/host_window_native.cpp
     src/ui/host_session_choices.cpp
     src/ui/host_session_settings.cpp
+    src/ui/host_session_settings_build.cpp
     src/ui/browser_input_screens.cpp
     src/ui/server_browser_actions.cpp
     src/ui/server_browser_native.cpp

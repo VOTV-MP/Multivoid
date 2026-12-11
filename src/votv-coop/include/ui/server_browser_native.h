@@ -44,7 +44,10 @@ void Close();
 // and every key and click it owns is dead, stranded until a level travel. The self-check could
 // not see it, since it asserts the window up and the browser closed, both true while the
 // chain was corrupt.
-void CloseNow();
+// Returns true when the hide is HELD (the switcher index could not be read, so the browser is still up and
+// asks again next tick): a caller about to show a sibling keeps its open intent and waits, or the sibling
+// would record the browser's page as the one to return to.
+bool CloseNow();
 
 // True while our screen is the switcher's active child. Reconciled against the live index
 // every tick, so a sibling screen navigating away is observed rather than assumed.

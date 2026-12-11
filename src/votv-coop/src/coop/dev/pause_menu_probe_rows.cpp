@@ -180,7 +180,7 @@ void ReadSettingsRow() {
     void* sw = NS::DonorField(g_settings, L"WidgetSwitcher_55");
     UE_LOGI("pmprobe m3 settingsSlot variableType=%d switcher_active=%d children=%d -> by default it shows the "
             "switcher child %d; its Construct (beginCalc) sets texts, that index and one visibility", type,
-            sw ? U::SwitcherIndex(sw) : -2, sw ? U::ChildCount(sw) : -2, type);
+            sw ? U::SwitcherIndex(sw).value_or(-1) : -2, sw ? U::ChildCount(sw) : -2, type);
 }
 
 }  // namespace

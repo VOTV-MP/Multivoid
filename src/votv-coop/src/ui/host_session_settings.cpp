@@ -11,6 +11,7 @@
 #include "coop/session/host_mode.h"
 #include "coop/session/session_manager.h"
 #include "coop/text/utf8_codec.h"
+#include "host_session_settings_state.h"  // the state the build half shares
 #include "ui/host_session_choices.h"     // the two-row selector these questions share
 #include "ui/host_window_native.h"      // step ONE -- what Back returns to
 #include "ui/input_focus.h"
@@ -30,67 +31,10 @@
 #include <string>
 
 namespace ui::host_session_settings {
-namespace {
 
-namespace E  = ue_wrap::engine;
-namespace U  = ue_wrap::umg;
-namespace P  = ue_wrap::profile;
-namespace NS = ui::native_screen;
-namespace sm = coop::session_manager;
-namespace TF = ui::native_text_field;
-namespace HW = ui::host_window_native;
-namespace cfg = coop::config;
-namespace HC = ui::host_session_choices;
-
-using ue_wrap::FLinearColor;
-
-// ---- layout ----
-// The same width as step one, so the next page reads as the next page; shorter, less to decide.
-constexpr float kWindowW  = 980.f;
-// One height across both lock states (a window that resizes as you click inside it is worse than
-// one with slack): sized for the locked state, the tallest cell; the fit probe logs an error the
-// moment a cell overflows.
-constexpr float kWindowH  = 690.f;
-constexpr float kBorderPx = 2.f;
-constexpr float kPadPx    = 6.f;
-constexpr float kFieldW   = 420.f;
-// The server name's bound in bytes (what the field counts and what travels): 24 codepoints at the
-// 4-byte worst case, about 96 in Latin; a name, not a paragraph, drawn in one browser row.
-constexpr int32_t kNameMaxBytes = 96;
-
-const FLinearColor kPanel  = NS::Panel();
-const FLinearColor kRowBg  = NS::RowBg();
-const FLinearColor kRowSel = NS::RowSel();
-const FLinearColor kText   = NS::Text();
-const FLinearColor kAccent = NS::Accent();
-const FLinearColor kHover  = NS::Hover();
-const FLinearColor kDim    = NS::Dim();
-const FLinearColor kBad    = NS::Bad();
-const FLinearColor kAmber  = NS::Amber();   // the DIRECT/LAN caveat on the hint line
-
-// ---- the two answers to the one question ----
-// Each line says what the choice costs. Typed as the selector's own `Answer`, not a look-alike.
-constexpr HC::Answer kWho[2] = {
-    {L"Anyone can join",
-     L"Your session is open to everyone who finds it."},
-    {L"Password required",
-     L"Only players you give the password to."},
-};
-
-// ---- the second question: can anyone find it ----
-// The same control as the ~ menu's "Show in server browser", decided at creation, before the
-// announce goes out, with the same positive polarity. Rows, not a checkbox: they must state the
-// truth on AUTOMATIC (always listed; the master is the only rendezvous) and be movable on DIRECT.
-constexpr HC::Answer kVis[2] = {
-    {L"Show in server browser",
-     L"Anyone can find your game in the list."},
-    {L"Hidden",
-     L"Only friends you give your address to."},
-};
-
-// ---- state (game thread only unless marked) ----
-void* g_menu     = nullptr;
-void* g_switcher = nullptr;
+// The state the build half (host_session_settings_build.cpp) writes, shared through
+// host_session_settings_state.h. Game thread only.
+namespace detail {
 void* g_root     = nullptr;
 void* g_box      = nullptr;   // the centred window frame (NOT g_root, which is full-screen)
 void* g_scrim    = nullptr;
@@ -99,38 +43,50 @@ void* g_hostBtn  = nullptr;
 void* g_status   = nullptr;
 void* g_pwBlock  = nullptr;   // the label + field + hint, shown only while locked
 void* g_pwHint   = nullptr;
+void* g_visHint  = nullptr;   // why the choice is fixed, on the modes where it is
 void* g_recapWorld = nullptr;
 void* g_recapConn  = nullptr;
 void* g_recapMaster = nullptr;
-// The master the recap last named: its label for the self-check (MasterShown), its address for the
-// Host button, so the announce goes where the window said it would.
-std::string g_shownMaster;
-std::string g_shownMasterUrl;
 // The questions, each a host_session_choices::Selector; `chosen` carries the answer, so there are
 // no parallel booleans.
 HC::Selector g_who;   // 0 = anyone may join, 1 = a password is required
 HC::Selector g_vis;   // 0 = listed in the server browser, 1 = hidden
-
-// Read through these, never off `chosen`: the index-to-meaning mapping lives in one place.
-bool IsLocked() { return g_who.chosen == 1; }
-bool IsListed() { return g_vis.chosen == 0; }
-void* g_visHint     = nullptr;   // why the choice is fixed, on the modes where it is
-
 TF::Field* g_pwField   = nullptr;
 TF::Field* g_nameField = nullptr;   // the server name, editable here (see the recap block)
+NS::PageOwner g_page("host_session_settings");
+int     g_buildAttempts = 0;
+bool    g_toldTheUser   = false;
 
-// Every early return from the build past the first TF::Create comes through here, so no path can
-// forget a release.
 void ReleaseFields() {
     TF::Release(g_nameField); g_nameField = nullptr;
     TF::Release(g_pwField);   g_pwField   = nullptr;
 }
+}  // namespace detail
 
-int32_t g_ourIndex   = -1;
-int32_t g_priorIndex = -1;
-bool    g_shown      = false;
-int     g_buildAttempts = 0;
-bool    g_toldTheUser   = false;
+namespace {
+
+using namespace detail;
+
+namespace E  = ue_wrap::engine;
+namespace U  = ue_wrap::umg;
+namespace P  = ue_wrap::profile;
+namespace sm = coop::session_manager;
+namespace HW = ui::host_window_native;
+namespace cfg = coop::config;
+
+using ue_wrap::FLinearColor;
+
+// ---- state (game thread only unless marked) ----
+void* g_menu     = nullptr;
+void* g_switcher = nullptr;
+// The master the recap last named: its label for the self-check (MasterShown), its address for the
+// Host button, so the announce goes where the window said it would.
+std::string g_shownMaster;
+std::string g_shownMasterUrl;
+
+// Read through these, never off `chosen`: the index-to-meaning mapping lives in one place.
+bool IsLocked() { return g_who.chosen == 1; }
+bool IsListed() { return g_vis.chosen == 0; }
 
 // What step one decided, carried rather than re-derived: one place in the tree reads the save list
 // and the connection rows.
@@ -211,26 +167,6 @@ void SetStatus(const std::wstring& t, const FLinearColor& col) {
     SetText(g_status, t, col);
 }
 
-// The selectable rows live in ui/host_session_choices, one body for the two questions here; the
-// hosting window builds its connection rows from its own kit. A bare UImage is the hit target,
-// since a UButton would add a press visual to suppress.
-
-// A titled framed section, server_browser_panels::SectionBody's shape; local because this is the
-// second caller, and the kit takes no shared framework before three.
-void* SectionBody(void* parent, const wchar_t* title) {
-    void* box = NS::AddFramedBox(parent, kPanel, kBorderPx);
-    void* col = box ? NS::Spawn(L"VerticalBox", box) : nullptr;
-    if (!box || !col) return nullptr;
-    if (void* s = U::AddChild(box, col)) {
-        U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign,
-                        NS::kFill, NS::kTop);
-        NS::SetSlotPadding(s, P::off::UOverlaySlot_Padding, 10.f, 8.f, 10.f, 8.f);
-    }
-    if (title) NS::AddText(col, title, 18, kAccent, NS::kJustLeft, 0.f);
-    NS::AddVFill(parent, box, 0.f, NS::kFill, NS::kTop);
-    return col;
-}
-
 void RepaintChoices() {
     // Both style channels live in host_session_choices::Repaint (selection and hover are
     // independent).
@@ -301,128 +237,6 @@ void SetLocked(bool locked) {
     if (!IsLocked()) TF::Blur(g_pwField);   // a collapsed field must not keep the keyboard
     SetStatus(L"", kText);
     RepaintChoices();
-}
-
-}  // namespace
-
-// ============================ build ====================================================
-namespace {
-
-bool BuildScreen(void* switcher) {
-    void* saveSlots = NS::SwitcherChild(switcher, L"ui_saveSlots_C");
-    void* backDonor = NS::DonorField(saveSlots, L"button_back");
-    if (!backDonor) {
-        // Fail closed and retry; the browser owns the loud alarm for a missing donor, and a second
-        // dialog would only stack.
-        if (++g_buildAttempts == 15) {
-            g_toldTheUser = true;
-            UE_LOGE("host_session_settings: ui_saveSlots_C.button_back absent after %d "
-                    "attempts -- NOT building", g_buildAttempts);
-        }
-        return false;
-    }
-
-    NS::WindowShell shell;
-    if (!NS::BuildWindowShell(switcher, kWindowW, kWindowH,
-                              L"Multivoid  -  Session settings", shell))
-        return false;
-    void* col = shell.column;
-    g_scrim   = shell.scrim;
-
-    // ---- what step one decided ----
-    // The name is editable here (a label on the lobby); the world and the connection mode are not
-    // (their consequences reach past this window, so changing them means Back). The autofill stays.
-    if (void* recap = SectionBody(col, L"Your session:")) {
-        // In a row of its own so kFieldW applies (a VerticalBox slot would stretch the field; see
-        // the password row).
-        void* nameRow = NS::Spawn(L"HorizontalBox", recap);
-        if (!nameRow) return false;
-        NS::AddVFill(recap, nameRow, 0.f, NS::kFill, NS::kTop);
-        g_nameField = TF::Create(nameRow, L"server name", kNameMaxBytes, kFieldW);
-        if (!g_nameField) return false;
-        g_recapWorld = NS::AddText(recap, L"", 16, kDim, NS::kJustLeft, 0.f);
-        g_recapConn  = NS::AddText(recap, L"", 16, kDim, NS::kJustLeft, 0.f);
-        g_recapMaster = NS::AddText(recap, L"", 16, kDim, NS::kJustLeft, 0.f);
-        U::SetClipping(g_recapWorld, 1);
-        U::SetClipping(g_recapConn, 1);
-        U::SetClipping(g_recapMaster, 1);
-    }
-
-    if (!HC::Build(col, L"WHO MAY JOIN", kWho, g_who)) { ReleaseFields(); return false; }
-
-    // ---- the password block, collapsed until the lock goes on ----
-    // One container, so the block appears and disappears whole; the field must not be ticked off
-    // screen either, since its hit test is by geometry and a collapsed widget keeps its last rect.
-    g_pwBlock = NS::Spawn(L"VerticalBox", col);
-    if (!g_pwBlock) return false;
-    NS::AddVFill(col, g_pwBlock, 0.f, NS::kFill, NS::kTop);
-    NS::AddText(g_pwBlock, L"Password", 16, kAccent, NS::kJustLeft, 0.f);
-    // In a row of its own so kFieldW applies: the field is a SizeBox with a width override, a
-    // VerticalBox slot fills horizontally (968 px), and a HorizontalBox slot is auto-sized, which
-    // lets the override win.
-    void* pwRow = NS::Spawn(L"HorizontalBox", g_pwBlock);
-    if (!pwRow) return false;
-    NS::AddVFill(g_pwBlock, pwRow, 0.f, NS::kFill, NS::kTop);
-    // 64, matching the join prompt: the authoring side must not truncate what the joining side
-    // accepts.
-    g_pwField = TF::Create(pwRow, L"password", 64, kFieldW);
-    if (!g_pwField) return false;
-    g_pwHint = NS::AddText(g_pwBlock, L"", 15, kDim, NS::kJustLeft, 0.f);
-    if (g_pwHint) U::SetAutoWrapText(g_pwHint, true);
-    E::SetWidgetVisibility(g_pwBlock, 1);   // Collapsed: the lock starts off
-
-    // ---- who may find it ----
-    // Always present, never collapsed: its rows carry the truth for every mode (kVis) and the hint
-    // explains the mode where the choice is not the host's. The field is released on this return
-    // too: OnMenuTick retries the build once a second forever after the backoff.
-    if (!HC::Build(col, L"SERVER LIST", kVis, g_vis)) {
-        ReleaseFields(); return false;
-    }
-    g_visHint = NS::AddText(col, L"", 15, kDim, NS::kJustLeft, 0.f);
-    if (g_visHint) U::SetAutoWrapText(g_visHint, true);
-
-    // A Spacer with all the slack, so the footer sits at the bottom of the window; a Fill slot on
-    // the footer would make its height the window's leftover, the arithmetic that pushes buttons
-    // off the frame.
-    if (void* spacer = NS::Spawn(L"Spacer", col)) NS::AddVFill(col, spacer, 1.f, NS::kFill, NS::kFill);
-
-    // Footer: Back at the left, Host at the right, status between (docs/votv-ui-style.md). No
-    // bordered strip: the game frames content, never a row of buttons.
-    if (void* footRow = NS::Spawn(L"HorizontalBox", col)) {
-        g_backBtn = NS::BuildButton(footRow, backDonor, L"Back", NS::kBtnFontPx);
-        g_status  = NS::AddText(footRow, L"", 16, kText, NS::kJustCenter, 1.f);
-        g_hostBtn = NS::BuildButton(footRow, backDonor, L"Host", NS::kBtnFontPx);
-        // Release on this path too: a false return leaves g_root null, the next tick rebuilds, and
-        // TF::Create would mint a second Field with the first stranded in the module's live list.
-        if (!g_backBtn || !g_hostBtn) { ReleaseFields(); return false; }
-        NS::SetHSlot(NS::SlotOf(g_backBtn), 0.f, NS::kLeft,  NS::kCenter);
-        NS::SetHSlot(NS::SlotOf(g_hostBtn), 0.f, NS::kRight, NS::kCenter);
-        if (void* s = NS::AddVFill(col, footRow, 0.f, NS::kFill, NS::kBottom))
-            NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, 0.f, kPadPx, 0.f, 0.f);
-    }
-
-    g_root = shell.root;
-    g_box  = shell.box;   // the FRAME, for the fit probe -- root is full-screen
-
-    // Attach at birth, not at first Show(): an unattached widget tree is GC food (it renders until
-    // the next collection, then AddChild on the dead object returns null). Not AddToRoot: a
-    // switcher child is reachable from the menu, the reference wanted.
-    void* slot = U::AddChild(switcher, g_root);
-    g_ourIndex = U::IndexOfChild(switcher, g_root);
-    if (g_ourIndex < 0) {
-        UE_LOGE("host_session_settings: built the session window but could NOT place it in "
-                "the menu switcher (AddChild slot=%p, GetChildIndex=-1) -- it cannot be shown "
-                "this menu", slot);
-        // Release, not Destroy: the tree just built is orphaned, so RemoveChild into it is a call
-        // against whatever reuses the slot; clearing g_root alone would leak the heap Field on
-        // every rebuild.
-        ReleaseFields();
-        g_root = nullptr;
-        return false;
-    }
-    UE_LOGI("host_session_settings: screen built (root=%p index=%d) after %d attempt(s)",
-            g_root, g_ourIndex, g_buildAttempts + 1);
-    return true;
 }
 
 // ============================ actions ==================================================
@@ -599,11 +413,11 @@ void BecameLive() {
     g_lmbPrimed = false;
 }
 
-void Show() {
-    if (!g_switcher || !g_root || g_shown) return;
-    g_priorIndex = NS::SafePriorIndex(U::SwitcherIndex(g_switcher), g_ourIndex, g_priorIndex);
-    U::SwitcherSetIndex(g_switcher, g_ourIndex);
-    g_shown = true;
+// Wait: the switcher's index could not be read and no page is known to return to, so nothing was
+// written; the caller keeps its open intent and asks again next tick.
+NS::PageOwner::ShowResult Show() {
+    const NS::PageOwner::ShowResult result = g_page.Show(g_switcher, g_root != nullptr);
+    if (result != NS::PageOwner::ShowResult::Shown) return result;
     g_who.hover = -1;
     g_vis.hover = -1;
     // Re-derived only when the mode moved: a Back to change the connection type resets a
@@ -653,19 +467,16 @@ void Show() {
     RepaintChoices();
     if (cfg::ResolveFlag(::coop::config_registry::rows::net_lobby_locked)) SetLocked(true);
 
-    UE_LOGI("host_session_settings: shown (index %d -> %d; locked=%d)",
-            g_priorIndex, g_ourIndex, IsLocked() ? 1 : 0);
+    UE_LOGI("host_session_settings: shown with locked=%d", IsLocked() ? 1 : 0);
     // A fresh showing lays out again: measured on the next tick, and logged even if unchanged.
     g_fit.Rearm();
+    return result;
 }
 
 void Hide(const char* why) {
-    if (!g_shown) return;
-    g_shown = false;
+    if (!g_page.Shown()) { g_page.Hide(g_switcher, why); return; }
     TF::Blur(g_pwField);
-    const int32_t now = U::SwitcherIndex(g_switcher);
-    if (now == g_ourIndex && g_priorIndex >= 0) U::SwitcherSetIndex(g_switcher, g_priorIndex);
-    UE_LOGI("host_session_settings: hidden (%s; index was %d, ours %d)", why, now, g_ourIndex);
+    g_page.Hide(g_switcher, why);
 }
 
 bool Armed() {
@@ -690,7 +501,7 @@ void Open(const coop::session_manager::SaveChoice& choice, const std::string& se
     g_wantOpenMs.store(::GetTickCount64(), std::memory_order_relaxed);
 }
 
-bool IsOpen() { return g_shown; }
+bool IsOpen() { return g_page.Shown(); }
 
 void* LockRow()    { return g_who.bg[1]; }
 void* BackButton() { return g_backBtn; }
@@ -724,7 +535,7 @@ void OnMenuTick(void* menu, void* switcher) {
         // to the screen owes a line here.
         HC::ClearWidgets(g_vis);
         g_visHint = nullptr;
-        g_ourIndex = -1; g_shown = false; g_buildAttempts = 0;
+        g_page.ForgetMenu(); g_buildAttempts = 0;
         g_lastStatus.clear();   // the widget it cached is gone with the menu
         g_haveStatus = false;
         g_hintFor = -2;
@@ -764,11 +575,12 @@ void OnMenuTick(void* menu, void* switcher) {
                 g_name     = g_pending.name;
                 g_connMode = g_pending.connMode;
             }
-            // Step one closes first and synchronously: both screens record the index they replace,
-            // so opening on top of a live sibling would make its index ours to restore, and its
-            // Back would walk back into us (host_window_native::CloseNow).
-            HW::CloseNow();
-            Show();
+            // Step one closes first: both screens record the index they replace, so opening on top of
+            // a live sibling would make its index ours to restore, and its Back would walk back into
+            // us (host_window_native::CloseNow). A close that is held (its read of the switcher
+            // failed) keeps the intent, and the whole step runs again next tick; so does a Wait.
+            if (HW::CloseNow() || Show() == NS::PageOwner::ShowResult::Wait)
+                NS::KeepIntent(g_wantOpenMs, want, uint64_t{0});
         } else {
             UE_LOGW("host_session_settings: an open request expired unconsumed after %llu ms "
                     "-- no main-menu tick arrived to show the window",
@@ -780,19 +592,21 @@ void OnMenuTick(void* menu, void* switcher) {
     // navigate away (we are closed, whoever did it), and the index can come back to ours (we are
     // live again, whoever restored it). Without the second half a caller handing the switcher back
     // by writing the index gets a window that draws with no hover, no clicks and no Back. The index
-    // is only ever ours because someone restored it, so the flag can follow the truth.
-    const bool indexIsOurs = g_root && g_ourIndex >= 0 &&
-                             NS::ActiveIndex() == g_ourIndex;
-    if (g_shown && !indexIsOurs) {
+    // is only ever ours because someone restored it, so the flag can follow the truth. A failed read
+    // of the index is no evidence of a move (see the page owner), and a hide waiting on one takes
+    // the whole tick.
+    switch (g_page.Tick(g_switcher, g_root != nullptr)) {
+    case NS::PageOwner::Step::Closed:
         TF::Blur(g_pwField);
-        g_shown = false;
         return;
-    }
-    if (!g_shown) {
-        if (!indexIsOurs) return;
-        g_shown = true;
+    case NS::PageOwner::Step::Idle:
+    case NS::PageOwner::Step::Held:
+        return;
+    case NS::PageOwner::Step::Revived:
         BecameLive();
-        UE_LOGI("host_session_settings: live again (the switcher index returned to ours)");
+        break;
+    case NS::PageOwner::Step::Live:
+        break;
     }
 
     // Only while the block is on screen: Tick takes focus on a press inside the field's rect by

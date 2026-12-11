@@ -11,8 +11,10 @@
 #include "coop/session/session_manager.h"
 #include "coop/text/utf8_codec.h"       // a looked-up (UTF-8) label, widened for the native widgets
 #include "ui/boot_warning_dialog.h"    // the loud failure surface for a donor that never appears
+#include "ui/browser_input_screens.h"  // IsOpen: the screen whose hide this one waits for
 #include "ui/input_focus.h"            // a click only counts while OUR window is foreground
 #include "ui/native_screen.h"          // palette + widget primitives, shared with the host window
+#include "ui/native_screen_page.h"     // the page latch the screens share
 #include "ui/server_browser_actions.h"   // CONNECT / HOST / REFRESH, its own TU
 #include "ui/server_browser_panels.h"    // the details panel + the black status pane
 #include "ui/server_browser_rows.h"      // the LIST -- rows, identity, hover, selection
@@ -20,6 +22,7 @@
 #include "coop/net/master_slots.h"       // which master a switch landed on, for the notice
 #include "ui/native_text_field.h"        // AnyFocused() -- a focused field owns Escape
 #include "coop/dev/native_text_probe.h"   // the HALT rung: can a native field take text?
+#include "coop/dev/browser_state_drill.h"  // dev drill: the failed-read hold and the button block
 #include "ui/server_browser_selftest.h"  // the dev phase machine; ships dark
 #include "ui/server_browser_surface.h"   // the dev autoopen opens the way the button does
 #include "ue_wrap/core/game_thread.h"
@@ -42,6 +45,7 @@ namespace U  = ue_wrap::umg;
 namespace P  = ue_wrap::profile;
 namespace sm = coop::session_manager;
 namespace selftest = ui::server_browser_selftest;
+namespace bsd = coop::dev::browser_state_drill;
 namespace rows = ui::server_browser_rows;
 namespace panels = ui::server_browser_panels;
 
@@ -101,14 +105,13 @@ bool  g_lmbPrimed = false;
 // close.
 bool  g_prevEsc   = false;
 bool  g_escPrimed = false;
-int32_t g_ourIndex   = -1;
 // How long the dev autoopen waits after building before it shows the screen: long enough for
 // the forced collection to run and for an unreferenced tree to be collected. About 60 menu
 // ticks is half a second at this menu's frame rate; the browser scenario budgets 140.
 constexpr int kAutoOpenDelayTicks = 60;
 int g_autoOpenIn = 0;
-int32_t g_priorIndex = -1;
-bool    g_shown      = false;
+// The browser's page in the menu's switcher: the latch, the page it came from, a held hide.
+NS::PageOwner g_page("server_browser_native");
 
 uint64_t g_lastRefreshMs = 0;
 int      g_buildAttempts = 0;
@@ -292,8 +295,8 @@ bool BuildScreen(void* switcher) {
     // actually wanted; AddToRoot is the wrong tool.
     {
         void* slot = U::AddChild(g_switcher, g_root);
-        g_ourIndex = U::IndexOfChild(g_switcher, g_root);
-        if (g_ourIndex < 0) {
+        g_page.SetOurIndex(U::IndexOfChild(g_switcher, g_root));
+        if (g_page.OurIndex() < 0) {
             UE_LOGE("server_browser_native: built the server browser but could NOT place it in the menu switcher "
                     "(AddChild slot=%p, GetChildIndex=-1). The screen cannot be shown this "
                     "menu; it will be rebuilt on the next one.", slot);
@@ -307,36 +310,21 @@ bool BuildScreen(void* switcher) {
     return true;
 }
 
-void Show() {
-    if (!g_switcher || !g_root || g_shown) return;
-    // The index was proven at the build; had that failed, g_root was cleared and this is not
-    // reached.
-    g_priorIndex = NS::SafePriorIndex(U::SwitcherIndex(g_switcher), g_ourIndex, g_priorIndex);
-    // The screen stays attached for the menu's life: a switcher renders only its active child, so
-    // an inactive child costs nothing, and only the index moves.
-    U::SwitcherSetIndex(g_switcher, g_ourIndex);
-    g_shown = true;
+// Wait: the switcher's index could not be read and no page is known to return to, so nothing was
+// written; the caller keeps its open intent and asks again next tick.
+NS::PageOwner::ShowResult Show() {
+    const NS::PageOwner::ShowResult shown = g_page.Show(g_switcher, g_root != nullptr);
+    if (shown != NS::PageOwner::ShowResult::Shown) return shown;
     g_escPrimed = false;   // re-prime: an ESC held while the screen opens must not close it
     g_lmbPrimed = false;   // ...and the same for the release that OPENED us
     rows::OnShown();       // ...and the hover, for the same reason: nothing else re-asks
     ui::server_browser_tabs::Sync();
     SyncRows();
     g_fit.Rearm();         // a fresh showing lays out again: measured on the next tick
-    UE_LOGI("server_browser_native: shown (index %d -> %d)", g_priorIndex, g_ourIndex);
+    return shown;
 }
 
-void Hide(const char* why) {
-    if (!g_shown) return;
-    g_shown = false;
-    // Restored only if the index is still ours: the game's own sibling screens write this field to
-    // navigate, and stomping a navigation the player just made would be worse than leaving it.
-    const int32_t now = U::SwitcherIndex(g_switcher);
-    // Restoring the index is the whole hand-back: whichever window owned it observes its own index
-    // return and revives on its next tick. That reconcile lives in the windows, symmetrically with
-    // the one that closes them, so this side need not know whom it displaced.
-    if (now == g_ourIndex && g_priorIndex >= 0) U::SwitcherSetIndex(g_switcher, g_priorIndex);
-    UE_LOGI("server_browser_native: hidden (%s; index was %d, ours %d)", why, now, g_ourIndex);
-}
+void Hide(const char* why) { g_page.Hide(g_switcher, why); }
 
 bool Armed() {
     static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::browser_native);
@@ -361,21 +349,22 @@ void Close() {
     g_wantClose.store(true, std::memory_order_relaxed);
 }
 
-void CloseNow() {
+bool CloseNow() {
     // Enforced: it reaches ProcessEvent through SwitcherSetIndex, so off the game thread it
     // degrades to the deferred close rather than touching the engine.
     if (!ue_wrap::game_thread::IsGameThread()) {
         UE_LOGW("server_browser_native: CloseNow off the game thread -- deferring instead "
                 "(it drives the switcher through ProcessEvent)");
         Close();
-        return;
+        return false;
     }
     g_wantOpenMs.store(0, std::memory_order_relaxed);
     g_wantClose.store(false, std::memory_order_relaxed);   // performed here, not deferred
     Hide("replaced by a sibling screen");
+    return g_page.Holding();
 }
 
-bool IsOpen() { return g_shown; }
+bool IsOpen() { return g_page.Shown(); }
 
 // The three list questions are the list's; this screen forwards them so a caller holding this
 // header need not learn a second one.
@@ -403,7 +392,7 @@ void OnMenuTick(void* menu, void* switcher) {
         ui::server_browser_actions::Forget();
         ui::server_browser_tabs::Forget();
         panels::Forget();
-        g_ourIndex = -1; g_shown = false; g_buildAttempts = 0; g_toldTheUser = false;
+        g_page.ForgetMenu(); g_buildAttempts = 0; g_toldTheUser = false;
         rows::Attach(nullptr);   // the panel died with the menu; drop it and the row ids
         // The frame donor is a UImage owned by the old menu's ui_settings; kept across the rebuild,
         // CloneStyle would copy 0x88 bytes out of a destroyed widget.
@@ -446,9 +435,16 @@ void OnMenuTick(void* menu, void* switcher) {
             g_wantOpenMs.store(0, std::memory_order_relaxed);
             UE_LOGW("server_browser_native: open intent EXPIRED after %llu ms without a main "
                     "menu -- dropped rather than left armed", static_cast<unsigned long long>(age));
+        } else if (ui::browser_input_screens::IsOpen()) {
+            // The screen this one replaces is still up (its hide is waiting on a read of the switcher): the
+            // intent waits, with its own age still bounding it, or this screen would record that screen's
+            // page as the one to return to and Back would walk into it.
         } else {
             g_wantOpenMs.store(0, std::memory_order_relaxed);
-            Show();
+            // Wait: the page to return to is unknown, so the intent is kept (with its own age, which still
+            // bounds it) and the show is asked again next tick.
+            if (Show() == NS::PageOwner::ShowResult::Wait)
+                NS::KeepIntent(g_wantOpenMs, want, uint64_t{0});
         }
     }
 
@@ -460,30 +456,28 @@ void OnMenuTick(void* menu, void* switcher) {
     // The native-text probe, dev-gated and latched; it needs the browser's own panel, the tree
     // whose behaviour is in question.
     coop::dev::native_text_probe::Tick(rows::Panel());
-
-
+    // The dev drill of the failed-read hold and the button block; off unless its row is set.
+    bsd::Tick(menu, switcher, g_page.Shown());
 
     // Reconcile in both directions: a sibling screen (or ESC reaching a stale widgetEnter, which
     // the game clears only on its own ESC path) can move ActiveWidgetIndex off ours, and then we
     // were closed, whoever did it; and if it comes back to ours we are on screen again, which is
-    // how the input screens hand the browser back.
-    const int32_t liveIdx = NS::ActiveIndex();
-    const bool indexIsOurs = g_root && g_ourIndex >= 0 && liveIdx == g_ourIndex;
-    if (g_shown && liveIdx >= 0 && !indexIsOurs) {
-        g_shown = false;
-        UE_LOGI("server_browser_native: the switcher moved off our index (%d != %d) -- treating as closed",
-                liveIdx, g_ourIndex);
+    // how the input screens hand the browser back. A failed read of the index is no evidence of a
+    // move (see the page owner), and a hide waiting on one takes the whole tick.
+    switch (g_page.Tick(switcher, g_root != nullptr)) {
+    case NS::PageOwner::Step::Idle:
+    case NS::PageOwner::Step::Closed:
+    case NS::PageOwner::Step::Held:
         return;
-    }
-    if (!g_shown) {
-        if (!indexIsOurs) return;
-        g_shown = true;
+    case NS::PageOwner::Step::Revived:
         g_escPrimed = false;   // the screen just became live -- see either hosting window's
         g_lmbPrimed = false;   // BecameLive for why a revive owes these two
         rows::OnShown();
         ui::server_browser_tabs::Sync();
         g_fit.Rearm();
-        UE_LOGI("server_browser_native: live again (the switcher index returned to ours)");
+        break;
+    case NS::PageOwner::Step::Live:
+        break;
     }
 
     // ESC closes the screen. The game's own ESC handler is a no-op at our index

@@ -12,6 +12,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 namespace ui::native_screen {
 
@@ -185,26 +186,21 @@ bool BuildWindowShell(void* switcher, float widthPx, float heightPx, const wchar
 // reports in, from CursorInWidgetSpace; never raw GetCursorPos pixels.
 int32_t ChildAtCursor(void* panel, int32_t count, long cx, long cy, int32_t hint = -1);
 
-// The index a screen returns to when it hides, one rule for the four screens in the switcher.
-// `live` is what the switcher reads at Show; it is the answer except when it is our own index
-// (a sibling can hand the index back before an open intent is consumed, so a screen can open
-// with its own index active; recording itself makes Hide move nothing, and the MULTIPLAYER
-// button that would rescue the player sits on an inactive switcher child, a dead end, and once
-// the windows reconcile themselves open from the live index, an unclosable one) or negative
-// (SwitcherIndex answers -1 on a failed dispatch, and one bad frame would poison the return
-// for the menu's life). Keeping `previous` in both cases is still correct or still -1, and Hide
-// declines to write a negative.
-int32_t SafePriorIndex(int32_t live, int32_t ourIndex, int32_t previous);
-
 // The switcher's active index, read once per menu tick: umg::SwitcherIndex is a ParamFrame
 // allocation plus a ProcessEvent dispatch, and four screens compare the live index against
 // their own in both directions at the menu's ~117 Hz. BeginMenuTick and EndMenuTick bracket the
-// four screens' ticks in the menu observer that drives them; ActiveIndex answers -1 outside that
-// bracket or on a failed read, which every consumer treats as "not ours", and the cursor
-// conversion below is kept only inside it.
+// four screens' ticks in the menu observer that drives them; ActiveIndex answers nullopt outside that
+// bracket or on a failed read (umg::SwitcherIndex counts and logs each failure), and the cursor
+// conversion below is kept only inside it. "No reading" is not "another page".
 void    BeginMenuTick(void* switcher);
 void    EndMenuTick();
-int32_t ActiveIndex();
+std::optional<int32_t> ActiveIndex();
+
+// Writes the switcher's active page and keeps this tick's reading true to it. The reading is taken once,
+// before the screens tick, so a screen that shows or hides in the middle of the tick would otherwise be
+// judged by the page from before its own write: a freshly shown screen read as "moved off" and closed
+// in the tick that opened it, then revived the next one. Every screen's page write goes through here.
+bool SetPage(void* switcher, int32_t index);
 
 // Where the cursor is, in the space WidgetScreenRect reports in: the one conversion both hit
 // tests go through (GetCursorPos gives desktop pixels; between them and Slate's absolute space

@@ -37,9 +37,9 @@ void* Widget() {
 bool ReadTab(void* widget, int& index) {
     void* sw = SwitcherOf(widget);
     if (!sw) return false;
-    const int32_t i = umg::SwitcherIndex(sw);
-    if (i < 0) return false;
-    index = i;
+    const std::optional<int32_t> i = umg::SwitcherIndex(sw);
+    if (!i || *i < 0) return false;
+    index = *i;
     return true;
 }
 

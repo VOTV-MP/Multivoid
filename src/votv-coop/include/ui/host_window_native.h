@@ -33,7 +33,9 @@ void Close();
 // replaces so its own Back can restore it. Open a sibling on top of a live one and the
 // sibling records our index, so its Back returns the player to a window that has already
 // reconciled itself closed and is no longer listening.
-void CloseNow();
+// Returns true when the hide is HELD (the switcher index could not be read, so this window is still up and
+// asks again next tick): a caller about to show a sibling keeps its open intent and waits.
+bool CloseNow();
 
 // True while our screen is the switcher's active child, reconciled against the live index
 // every tick rather than assumed.

@@ -12,6 +12,7 @@
 #include "ui/host_session_settings.h"   // step two, what Next opens
 #include "ui/input_focus.h"
 #include "ui/native_screen.h"
+#include "ui/native_screen_page.h"
 #include "ui/server_browser_native.h"   // CloseNow, the sibling hand-over
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/game_thread.h"
@@ -104,9 +105,8 @@ constexpr int kConnCount = static_cast<int>(sizeof(kConnModes) / sizeof(kConnMod
 void* g_connRow[kConnCount]   = {};   // the clickable background images
 void* g_connLabel[kConnCount] = {};
 
-int32_t g_ourIndex   = -1;
-int32_t g_priorIndex = -1;
-bool    g_shown      = false;
+// The window's page in the menu's switcher: the latch, the page it came from, a held hide.
+NS::PageOwner g_page("host_window_native");
 int     g_buildAttempts = 0;
 
 // The chosen world by slot name; empty is New game, the default, since a fresh world is the only
@@ -336,8 +336,8 @@ bool BuildScreen(void* switcher) {
     // reachable from the menu, the reference actually wanted; AddToRoot is the wrong tool.
     {
         void* slot = U::AddChild(g_switcher, g_root);
-        g_ourIndex = U::IndexOfChild(g_switcher, g_root);
-        if (g_ourIndex < 0) {
+        g_page.SetOurIndex(U::IndexOfChild(g_switcher, g_root));
+        if (g_page.OurIndex() < 0) {
             UE_LOGE("host_window_native: built the hosting window but could NOT place it in the menu switcher "
                     "(AddChild slot=%p, GetChildIndex=-1). The screen cannot be shown this "
                     "menu; it will be rebuilt on the next one.", slot);
@@ -456,7 +456,7 @@ void DoNext() {
     ui::host_session_settings::Open(c, name, g_connMode);
 }
 
-void Show();
+NS::PageOwner::ShowResult Show();
 void Hide(const char* why);
 
 void PollChrome() {
@@ -509,13 +509,11 @@ void BecameLive() {
     g_lmbPrimed = false;
 }
 
-void Show() {
-    if (!g_switcher || !g_root || g_shown) return;
-    // The index was proven at the build; had that failed, g_root was cleared and this is not
-    // reached.
-    g_priorIndex = NS::SafePriorIndex(U::SwitcherIndex(g_switcher), g_ourIndex, g_priorIndex);
-    U::SwitcherSetIndex(g_switcher, g_ourIndex);
-    g_shown = true;
+// Wait: the switcher's index could not be read and no page is known to return to, so nothing was
+// written; the caller keeps its open intent and asks again next tick.
+NS::PageOwner::ShowResult Show() {
+    const NS::PageOwner::ShowResult shown = g_page.Show(g_switcher, g_root != nullptr);
+    if (shown != NS::PageOwner::ShowResult::Shown) return shown;
     // The old hover is forgotten: reopening does not move the pointer, and the click path reads the
     // index, so a click on inert chrome would select the row the cursor was left over minutes ago.
     BecameLive();
@@ -525,16 +523,10 @@ void Show() {
     // The status is written by the one edge-gated writer in OnMenuTick, on this same tick; a second
     // writer here needed a second cache, and two caches for one widget is what once left the line
     // permanently blank.
-    UE_LOGI("host_window_native: shown (index %d -> %d)", g_priorIndex, g_ourIndex);
+    return shown;
 }
 
-void Hide(const char* why) {
-    if (!g_shown) return;
-    g_shown = false;
-    const int32_t now = U::SwitcherIndex(g_switcher);
-    if (now == g_ourIndex && g_priorIndex >= 0) U::SwitcherSetIndex(g_switcher, g_priorIndex);
-    UE_LOGI("host_window_native: hidden (%s; index was %d, ours %d)", why, now, g_ourIndex);
-}
+void Hide(const char* why) { g_page.Hide(g_switcher, why); }
 
 bool Armed() {
     static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::browser_native);
@@ -554,21 +546,22 @@ void Open()   { g_wantOpenMs.store(::GetTickCount64(), std::memory_order_relaxed
 void Close()  { g_wantOpenMs.store(0, std::memory_order_relaxed);
                 g_wantClose.store(true, std::memory_order_relaxed); }
 
-void CloseNow() {
+bool CloseNow() {
     // Enforced: this reaches ProcessEvent through SwitcherSetIndex, so off the game thread it
     // degrades to the deferred close rather than touching the engine.
     if (!ue_wrap::game_thread::IsGameThread()) {
         UE_LOGW("host_window_native: CloseNow off the game thread -- deferring instead "
                 "(it drives the switcher through ProcessEvent)");
         Close();
-        return;
+        return false;
     }
     g_wantOpenMs.store(0, std::memory_order_relaxed);
     g_wantClose.store(false, std::memory_order_relaxed);   // performed here, not deferred
     Hide("replaced by a sibling screen");
+    return g_page.Holding();
 }
 
-bool IsOpen() { return g_shown; }
+bool IsOpen() { return g_page.Shown(); }
 
 void* BackButton() { return g_backBtn; }
 void* NextButton() { return g_hostBtn; }
@@ -589,7 +582,7 @@ void OnMenuTick(void* menu, void* switcher) {
         g_newGameRow = Row{};
         g_saveRows.clear();
         for (int i = 0; i < kConnCount; ++i) { g_connRow[i] = nullptr; g_connLabel[i] = nullptr; }
-        g_ourIndex = -1; g_shown = false; g_buildAttempts = 0; g_savesRev = 0;
+        g_page.ForgetMenu(); g_buildAttempts = 0; g_savesRev = 0;
         g_lastStatus.clear();   // the widget it cached is gone with the menu
     }
     if (!g_root) {
@@ -636,28 +629,40 @@ void OnMenuTick(void* menu, void* switcher) {
     const uint64_t want = g_wantOpenMs.load(std::memory_order_relaxed);
     if (want) {
         const uint64_t age = ::GetTickCount64() - want;
-        g_wantOpenMs.store(0, std::memory_order_relaxed);
-        if (age <= kIntentTtlMs) Show();
-        else
+        if (age > kIntentTtlMs) {
+            g_wantOpenMs.store(0, std::memory_order_relaxed);
             // Logged, as the browser's expiry is: a HOST click arriving with no menu tick coming
             // otherwise vanished without trace.
             UE_LOGW("host_window_native: a HOST request expired unconsumed after %llu ms "
                     "(ttl %llu) -- no main-menu tick arrived to show the window",
                     static_cast<unsigned long long>(age),
                     static_cast<unsigned long long>(kIntentTtlMs));
+        } else if (ui::server_browser_native::IsOpen() || ui::host_session_settings::IsOpen()) {
+            // A screen this one replaces is still up (its hide is waiting on a read of the switcher): the
+            // intent waits, with its own age still bounding it, or this window would record that screen's
+            // page as the one to return to and Back would walk into it.
+        } else {
+            g_wantOpenMs.store(0, std::memory_order_relaxed);
+            // Wait: no page is known to return to, so the intent is kept and the show asked again next tick.
+            if (Show() == NS::PageOwner::ShowResult::Wait)
+                NS::KeepIntent(g_wantOpenMs, want, uint64_t{0});
+        }
     }
     // Reconcile against the live index in both directions: a sibling navigating away is observed,
     // and so is one navigating back. Losing the screen by observation but regaining it only by
     // being told let a caller hand the switcher back by writing the index and leave this window
-    // drawn but answering nothing.
-    const bool indexIsOurs = g_root && g_ourIndex >= 0 &&
-                             NS::ActiveIndex() == g_ourIndex;
-    if (g_shown && !indexIsOurs) { g_shown = false; return; }
-    if (!g_shown) {
-        if (!indexIsOurs) return;
-        g_shown = true;
+    // drawn but answering nothing. A failed read of the index is no evidence of a move (see the page
+    // owner), and a hide waiting on one takes the whole tick.
+    switch (g_page.Tick(g_switcher, g_root != nullptr)) {
+    case NS::PageOwner::Step::Idle:
+    case NS::PageOwner::Step::Closed:
+    case NS::PageOwner::Step::Held:
+        return;
+    case NS::PageOwner::Step::Revived:
         BecameLive();
-        UE_LOGI("host_window_native: live again (the switcher index returned to ours)");
+        break;
+    case NS::PageOwner::Step::Live:
+        break;
     }
 
     SyncSaves();

@@ -16,6 +16,9 @@
 //
 #pragma once
 
+#include <cstdint>
+#include <optional>
+
 // A bind IS reachable -- OnClicked is a plain delegate array, and a
 // delegate-dispatched event is ProcessEvent-visible -- and is still not the answer,
 // because it needs a no-param UFunction to point at. RegisterInterceptor keys on
@@ -38,6 +41,14 @@ void ForceInjectNow();
 // Whether our MULTIPLAYER button is present on `menu`, the ui_menu_C instance (compared, never
 // dereferenced). What a test waits on after ForceInjectNow. Game thread only.
 bool IsInjectedInto(void* menu);
+
+// Whether the button is now made hit-test-invisible because a browser is up (the edge the menu tick
+// applies). What the browser-state drill reads. Game thread only.
+bool IsButtonInputBlocked();
+
+// The button's own live ESlateVisibility as the game reports it (0 Visible ... 3 HitTestInvisible), read
+// through reflection; nullopt when the button is absent or the read failed. Game thread only.
+std::optional<uint8_t> ButtonVisibility();
 
 // True while VOTV's native pause/ESC menu (ui_menu_C with isPause) is currently up.
 // Backed by a freshness-stamped atomic the game-thread Tick observer updates, so this

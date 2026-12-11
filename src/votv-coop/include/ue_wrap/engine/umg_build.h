@@ -11,6 +11,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 namespace ue_wrap::umg {
 
@@ -38,7 +39,10 @@ bool    SetContent(void* contentWidget, void* child);
 
 // The widget switcher.
 bool    SwitcherSetIndex(void* switcher, int32_t index);
-int32_t SwitcherIndex(void* switcher);
+// nullopt = no reading (no switcher, the function unresolved, no param frame, or the dispatch refused or
+// faulted); every such failure is counted and logged, rate-limited, with which of the four it was. A
+// reading is the switcher's own index, which may be negative when the game leaves none active.
+std::optional<int32_t> SwitcherIndex(void* switcher);
 
 // Slate style cloning. FSlateBrush is 0x88 bytes and carries an unreflected shared-pointer
 // resource handle in the gap between its reflected members and its trailing bitfield bools,
@@ -149,6 +153,11 @@ bool WidgetLocalSize(void* widget, FVector2D& outSize);
 // transform rather than arithmetic here. `screenPos` is client pixels. False when unavailable,
 // `out` untouched.
 bool CursorToWidgetAbsolute(const FVector2D& screenPos, FVector2D& out);
+
+// The widget's own live ESlateVisibility (UWidget::GetVisibility, read from the built SWidget): Visible 0,
+// Collapsed 1, Hidden 2, HitTestInvisible 3, SelfHitTestInvisible 4. nullopt when the read failed. Not
+// the effective visibility: a collapsed parent leaves the child's own value as it was.
+std::optional<uint8_t> WidgetVisibility(void* widget);
 
 // Why a widget takes no hits: the chain to the root, each link's live visibility logged
 // (GetVisibility reads the built SWidget). One HitTestInvisible anywhere removes the whole

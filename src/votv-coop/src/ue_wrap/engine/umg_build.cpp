@@ -8,6 +8,8 @@
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"  // GetWorldContext -- the Slate library calls are static
 
+#include <windows.h>
+
 #include <cstring>
 #include <cwchar>
 #include <vector>
@@ -185,6 +187,14 @@ void CloneButtonStyle(void* dstButton, void* srcButton) {
         *reinterpret_cast<FLinearColor*>(s + P::off::UButton_ColorAndOpacity);
     *reinterpret_cast<FLinearColor*>(d + P::off::UButton_BackgroundColor) =
         *reinterpret_cast<FLinearColor*>(s + P::off::UButton_BackgroundColor);
+}
+
+std::optional<uint8_t> WidgetVisibility(void* widget) {
+    void* fn = Resolve(g_getVis);
+    if (!widget || !fn) return std::nullopt;
+    ParamFrame f(fn);
+    if (!Call(widget, f)) return std::nullopt;
+    return f.Get<uint8_t>(L"ReturnValue");
 }
 
 void LogVisibilityChain(const char* tag, void* widget) {
@@ -368,11 +378,55 @@ bool ViewOffsetFraction(void* scrollBox, float& out) {
     return true;
 }
 
-int32_t SwitcherIndex(void* switcher) {
+namespace {
+// Why a switcher index read failed. CallFunction answers only a bool, so a refused or faulted
+// dispatch is one reason; the detour logs the fault itself (address and function) when it absorbs one.
+enum SwitcherFail { kNoSwitcher, kUnresolved, kNoFrame, kDispatch, kSwitcherFailKinds };
+const char* const kSwitcherFailName[kSwitcherFailKinds] = {
+    "no switcher", "GetActiveWidgetIndex unresolved", "no param frame", "dispatch refused or faulted"};
+// Game thread only, like every caller. Each reason has its own log window, so a second kind of failure
+// is never hidden behind the first; the failures a window swallowed are reported on the first read that
+// works again, so the tail of a burst is never lost.
+unsigned  g_swFails[kSwitcherFailKinds] = {};        // all failures of the kind
+unsigned  g_swUnreported[kSwitcherFailKinds] = {};   // failures since the kind's last line
+ULONGLONG g_swFailLogMs[kSwitcherFailKinds] = {};
+bool      g_swAnyUnreported = false;
+constexpr ULONGLONG kSwitcherFailLogEveryMs = 10000;
+
+std::optional<int32_t> SwitcherReadFailed(SwitcherFail why) {
+    ++g_swFails[why];
+    ++g_swUnreported[why];
+    const ULONGLONG now = ::GetTickCount64();
+    if (g_swFailLogMs[why] == 0 || now - g_swFailLogMs[why] >= kSwitcherFailLogEveryMs) {
+        g_swFailLogMs[why] = now;
+        g_swUnreported[why] = 0;
+        UE_LOGW("umg: switcher index read failed (%s): %u failure(s) of this kind so far",
+                kSwitcherFailName[why], g_swFails[why]);
+    }
+    for (unsigned u : g_swUnreported) g_swAnyUnreported = g_swAnyUnreported || u > 0;
+    return std::nullopt;
+}
+
+// The first read that works after failures says what the log windows swallowed.
+void ReportSwitcherTail() {
+    g_swAnyUnreported = false;
+    for (int k = 0; k < kSwitcherFailKinds; ++k) {
+        if (g_swUnreported[k] == 0) continue;
+        UE_LOGW("umg: switcher index reads work again; %u more (%s) failure(s) since the last line, %u in all",
+                g_swUnreported[k], kSwitcherFailName[k], g_swFails[k]);
+        g_swUnreported[k] = 0;
+    }
+}
+}  // namespace
+
+std::optional<int32_t> SwitcherIndex(void* switcher) {
+    if (!switcher) return SwitcherReadFailed(kNoSwitcher);
     void* fn = Resolve(g_swGetIdx);
-    if (!switcher || !fn) return -1;
+    if (!fn) return SwitcherReadFailed(kUnresolved);
     ParamFrame f(fn);
-    if (!Call(switcher, f)) return -1;
+    if (!f.valid()) return SwitcherReadFailed(kNoFrame);
+    if (!Call(switcher, f)) return SwitcherReadFailed(kDispatch);
+    if (g_swAnyUnreported) ReportSwitcherTail();
     return f.Get<int32_t>(L"ReturnValue");
 }
 

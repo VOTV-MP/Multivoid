@@ -4,6 +4,7 @@
 
 #include "ui/native_screen.h"
 
+#include "coop/dev/browser_state_drill.h"  // the drill's one failed index read
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"   // the hit-space probe's one line
@@ -469,7 +470,7 @@ bool Probe(void* panel, int32_t i, long cx, long cy,
 }  // namespace
 
 namespace {
-int32_t g_activeIndex = -1;   // game thread only; read inside a menu tick, -1 outside one
+std::optional<int32_t> g_activeIndex;   // game thread only; a reading inside a menu tick, none outside one
 // Moves once per menu tick: the cursor conversion below is kept for the rest of that tick only.
 uint64_t g_menuTickSeq = 0;
 bool g_inMenuTick = false;    // between BeginMenuTick and EndMenuTick
@@ -478,19 +479,23 @@ bool g_inMenuTick = false;    // between BeginMenuTick and EndMenuTick
 void BeginMenuTick(void* switcher) {
     ++g_menuTickSeq;
     g_inMenuTick = true;
-    g_activeIndex = switcher ? ue_wrap::umg::SwitcherIndex(switcher) : -1;
+    // Dev probe seam (browser_state_drill; probes are exempt from RULE 2): the drill's failed read goes
+    // through the real failure path (a null switcher), so the counter and its log line are exercised too.
+    const bool drillFail = coop::dev::browser_state_drill::TakeFailedRead();
+    g_activeIndex = ue_wrap::umg::SwitcherIndex(drillFail ? nullptr : switcher);
 }
 
 void EndMenuTick() {
     g_inMenuTick = false;
-    g_activeIndex = -1;
+    g_activeIndex.reset();
 }
 
-int32_t ActiveIndex() { return g_activeIndex; }
+std::optional<int32_t> ActiveIndex() { return g_activeIndex; }
 
-int32_t SafePriorIndex(int32_t live, int32_t ourIndex, int32_t previous) {
-    if (live < 0 || live == ourIndex) return previous;
-    return live;
+bool SetPage(void* switcher, int32_t index) {
+    const bool wrote = ue_wrap::umg::SwitcherSetIndex(switcher, index);
+    if (wrote && g_inMenuTick) g_activeIndex = index;
+    return wrote;
 }
 
 int32_t ChildAtCursor(void* panel, int32_t count, long cx, long cy, int32_t hint) {

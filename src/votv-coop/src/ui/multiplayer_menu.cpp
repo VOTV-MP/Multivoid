@@ -14,7 +14,8 @@
 #include "coop/session/join_progress.h"
 #include "coop/session/session_manager.h"  // LatestVersionLine, DisplayVersion
 #include "coop/thanks/thanks_list.h"
-#include "ui/server_browser.h"
+#include "ui/server_browser.h"          // the red arm of the browser-state drill asks it alone
+#include "coop/dev/browser_state_drill.h"
 #include "ui/server_browser_surface.h"  // WHICH browser this session uses
 #include "ui/native_screen.h"   // Begin/EndMenuTick -- one index read per menu tick
 #include "ui/browser_input_screens.h"
@@ -23,6 +24,7 @@
 #include "ui/server_browser_native.h"
 #include "ui/thanks_roll.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/umg_build.h"   // the button's live visibility, for the browser-state drill
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
@@ -271,7 +273,11 @@ void OnMenuTickPost(void* self, void* /*function*/, void* /*params*/) {
     // down. The native menu buttons are already blocked by that same swallow. Edge-applied, and
     // restored to visible the moment the browser closes.
     if (void* btn = g_button.Get()) {
-        const bool block = ui::server_browser_surface::IsOpen();
+        // Dev red arm of the browser-state drill (a probe, exempt from RULE 2): it asks the overlay browser
+        // alone, as the block did before the fix.
+        const bool block = coop::dev::browser_state_drill::Disabled(coop::dev::browser_state_drill::Fix::Block)
+                               ? ui::server_browser::IsOpen()
+                               : ui::server_browser_surface::IsOpen();
         if (block != g_buttonInputBlocked) {
             E::SetWidgetVisibility(btn, block ? 3 : 0);  // 3=HitTestInvisible, 0=Visible
             g_buttonInputBlocked = block;
@@ -440,6 +446,13 @@ void ForceInjectNow() {
 
 bool IsInjectedInto(void* menu) {
     return menu && menu == g_injectedMenu && g_button.Alive();
+}
+
+bool IsButtonInputBlocked() { return g_buttonInputBlocked; }
+
+std::optional<uint8_t> ButtonVisibility() {
+    void* btn = g_button.Get();
+    return btn ? ue_wrap::umg::WidgetVisibility(btn) : std::nullopt;
 }
 
 }  // namespace coop::multiplayer_menu

@@ -12,6 +12,7 @@
 #include "coop/text/utf8_codec.h"
 #include "ui/input_focus.h"
 #include "ui/native_screen.h"
+#include "ui/native_screen_page.h"
 #include "ui/native_text_field.h"
 #include "ui/server_browser_native.h"
 
@@ -83,8 +84,17 @@ struct PendingJoin {
 PendingJoin g_pendingJoin;
 void*   g_menu     = nullptr;
 void*   g_switcher = nullptr;
-int     g_open     = -1;             // which Kind is showing, or -1
-int32_t g_priorIndex = -1;
+// The page latch of whichever input window is up (one owner for the three: they replace one another).
+NS::PageOwner g_page("browser_input_screens");
+
+// Which input window is up, or -1: the one whose page the owner holds.
+int OpenIdx() {
+    if (!g_page.Shown()) return -1;
+    for (int i = 0; i < 3; ++i)
+        if (g_screen[i].index == g_page.OurIndex()) return i;
+    return -1;
+}
+
 int     g_buildAttempts = 0;
 bool    g_toldTheUser   = false;   // stop hammering the donor lookup once it is hopeless
 
@@ -295,16 +305,17 @@ void Confirm(Kind kind) {
     Hide("connecting");
 }
 
-void Show(Kind kind) {
+// Wait: the switcher's index could not be read and no page is known to return to, so nothing was
+// written; the caller keeps its open intent and asks again next tick.
+NS::PageOwner::ShowResult Show(Kind kind) {
     Screen& s = g_screen[Idx(kind)];
-    if (!g_switcher || !s.root || s.index < 0) return;
-    // A sibling replaces a sibling: if the other input screen or the browser is up, the index to
-    // restore is the one before all of us, not the one being replaced, or Back walks into a screen
-    // no longer listening. priorIndex is recorded only when nothing of ours is showing.
-    if (g_open < 0)
-        g_priorIndex = NS::SafePriorIndex(U::SwitcherIndex(g_switcher), s.index, g_priorIndex);
-    g_open = Idx(kind);
-    U::SwitcherSetIndex(g_switcher, s.index);
+    if (!g_switcher || !s.root || s.index < 0) return NS::PageOwner::ShowResult::Already;
+    // A sibling replaces a sibling: if the other input screen is up, the page to restore is the one
+    // before all of us, not the one being replaced, or Back walks into a screen no longer listening.
+    // The owner records the prior page only when nothing of ours is showing.
+    g_page.SetOurIndex(s.index);
+    const NS::PageOwner::ShowResult shown = g_page.Show(g_switcher, true);
+    if (shown == NS::PageOwner::ShowResult::Wait) return shown;
     g_escPrimed = false;
     g_lmbPrimed = false;
     // The Tab latch too: g_prevTab survives a close, and a Tab held across close-then-reopen would
@@ -326,19 +337,18 @@ void Show(Kind kind) {
     // Focused on open, on the box the player always fills in. Tab moves to the other; so does a
     // click, since the field hit-tests its own box by geometry.
     TF::Focus(s.field);
-    UE_LOGI("browser_input_screens: shown '%s' (index %d -> %d)",
-            kSpec[Idx(kind)].title, g_priorIndex, s.index);
+    UE_LOGI("browser_input_screens: shown '%s'", kSpec[Idx(kind)].title);
+    return shown;
 }
 
 void Hide(const char* why) {
-    if (g_open < 0) return;
-    Screen& s = g_screen[g_open];
-    TF::Blur(s.field);
-    if (s.field2) TF::Blur(s.field2);
-    const int32_t now = U::SwitcherIndex(g_switcher);
-    if (now == s.index && g_priorIndex >= 0) U::SwitcherSetIndex(g_switcher, g_priorIndex);
-    UE_LOGI("browser_input_screens: hidden (%s; index was %d, ours %d)", why, now, s.index);
-    g_open = -1;
+    const int open = OpenIdx();
+    if (open >= 0) {
+        Screen& s = g_screen[open];
+        TF::Blur(s.field);
+        if (s.field2) TF::Blur(s.field2);
+    }
+    g_page.Hide(g_switcher, why);
 }
 
 // Back returns to the browser, not the main menu: these windows are only reached from it.
@@ -350,8 +360,9 @@ void BackToBrowser() {
 }
 
 void PollChrome() {
-    if (g_open < 0) return;
-    Screen& s = g_screen[g_open];
+    const int open = OpenIdx();
+    if (open < 0) return;
+    Screen& s = g_screen[open];
 
     // Escape: a focused field owns it first, turning it into "leave the field". This poll reads the
     // physical key, so swallowing the message in the detour would not stop the edge. The field is
@@ -393,9 +404,9 @@ void PollChrome() {
 
     // Enter confirms: the field raises the edge and this consumes it, so the confirm button is
     // optional.
-    if (s.field2 && TF::ConsumeSubmit(s.field2)) { Confirm(KindOf(g_open)); return; }
+    if (s.field2 && TF::ConsumeSubmit(s.field2)) { Confirm(KindOf(open)); return; }
     if (TF::ConsumeSubmit(s.field)) {
-        Confirm(KindOf(g_open));
+        Confirm(KindOf(open));
         return;
     }
 
@@ -408,7 +419,7 @@ void PollChrome() {
         // that hit-tests by geometry in its own Tick.
         if (s.backBtn && E::WidgetIsHovered(s.backBtn)) { BackToBrowser(); return; }
         if (s.okBtn && E::WidgetIsHovered(s.okBtn)) {
-            Confirm(KindOf(g_open));
+            Confirm(KindOf(open));
             return;
         }
     }
@@ -441,7 +452,7 @@ void Close() {
     g_wantClose.store(true, std::memory_order_relaxed);
 }
 
-bool IsOpen() { return g_open >= 0; }
+bool IsOpen() { return g_page.Shown(); }
 
 std::string FieldText(Kind kind) {
     const TF::Field* f = g_screen[Idx(kind)].field;
@@ -476,7 +487,7 @@ void OnMenuTick(void* menu, void* switcher) {
             ReleaseFields(s);
             s = Screen{};
         }
-        g_open = -1;
+        g_page.ForgetMenu();
         g_buildAttempts = 0;
     }
 
@@ -525,10 +536,12 @@ void OnMenuTick(void* menu, void* switcher) {
     if (want >= 0) {
         const uint64_t age = ::GetTickCount64() - g_wantAtMs.load(std::memory_order_relaxed);
         if (age <= kIntentTtlMs) {
-            // The browser closes first, synchronously: both are children of one switcher, and a
-            // sibling opening on top of a live browser would restore the browser's index.
-            SB::CloseNow();
-            Show(KindOf(want));
+            // The browser closes first: both are children of one switcher, and a sibling opening on top
+            // of a live browser would restore the browser's index. A close that is held (its read of
+            // the switcher failed) keeps the intent, and the whole step runs again next tick; so does
+            // a Wait.
+            if (SB::CloseNow() || Show(KindOf(want)) == NS::PageOwner::ShowResult::Wait)
+                NS::KeepIntent(g_wantOpen, want, -1);
         } else {
             UE_LOGW("browser_input_screens: an open request expired unconsumed after %llu ms",
                     static_cast<unsigned long long>(age));
@@ -537,36 +550,44 @@ void OnMenuTick(void* menu, void* switcher) {
 
     // Reconciled against the live index in both directions. Closed is observed below; open is
     // observed here, so a caller that restores one of these screens by index gets a live screen.
-    if (g_open < 0) {
-        const int32_t live = NS::ActiveIndex();
-        if (live < 0) return;
+    const int open = OpenIdx();
+    if (open < 0) {
+        const std::optional<int32_t> live = NS::ActiveIndex();
+        if (!live || *live < 0) return;   // no reading: nothing to revive on
         for (int i = 0; i < 3; ++i) {
-            if (!g_screen[i].root || g_screen[i].index != live) continue;
-            g_open = i;
+            if (!g_screen[i].root || g_screen[i].index != *live) continue;
+            g_page.Adopt(*live);
             g_escPrimed = false;
             g_lmbPrimed = false;
             g_prevTab   = false;
-            UE_LOGI("browser_input_screens: live again (index %d returned to screen %d)",
-                    live, i);
             break;
         }
-        if (g_open < 0) return;
-    }
-
-    if (NS::ActiveIndex() != g_screen[g_open].index) {
-        // Both, as Hide does: blurring only the first left the focus on the password box with
-        // nothing ticking it, so every keystroke landed in an invisible box and Escape could not
-        // close the browser.
-        TF::Blur(g_screen[g_open].field);
-        TF::Blur(g_screen[g_open].field2);
-        g_open = -1;
-        return;
+        if (OpenIdx() < 0) return;
+    } else {
+        // A failed read of the index is no evidence of a move (see the page owner), and a hide
+        // waiting on one takes the whole tick.
+        switch (g_page.Tick(g_switcher, true)) {
+        case NS::PageOwner::Step::Closed:
+            // Both, as Hide does: blurring only the first left the focus on the password box with
+            // nothing ticking it, so every keystroke landed in an invisible box and Escape could not
+            // close the browser.
+            TF::Blur(g_screen[open].field);
+            TF::Blur(g_screen[open].field2);
+            return;
+        case NS::PageOwner::Step::Idle:
+        case NS::PageOwner::Step::Held:
+            return;
+        case NS::PageOwner::Step::Revived:
+        case NS::PageOwner::Step::Live:
+            break;
+        }
     }
 
     // Both fields tick: only the focused one animates a caret, but an unticked field never sees its
     // own state advance.
-    TF::Tick(g_screen[g_open].field);
-    if (g_screen[g_open].field2) TF::Tick(g_screen[g_open].field2);
+    const int up = OpenIdx();
+    TF::Tick(g_screen[up].field);
+    if (g_screen[up].field2) TF::Tick(g_screen[up].field2);
     PollChrome();
 }
 
