@@ -195,7 +195,9 @@ bool ValidState(const uint8_t* buf, uint8_t len) {
 
 // CLIENT: the host's name on this copy. EXACT and IDEMPOTENT (a refused ask's resend repeats it): a copy already PAINTED under the
 // name is left alone, `filename` alone being no proof (a poster's or a flag's loadData sets it without a paint). Otherwise the name is
-// written and painted; a paint that did not run puts the previous name back and returns false, so the engine holds the state.
+// written and painted. The write succeeded when the gate holds the name (its PRE indexes the piece under it before it decides, so a
+// paint it cancelled, the picture not held yet, counts: gate::OnLanded repaints when the bytes land) or when the paint ran; a paint
+// that reached neither puts the previous name back and returns false, so the engine holds the state.
 bool WriteState(void* prop, const uint8_t* buf, uint8_t len, bool) {
     const int kind = KindOf(prop);
     R::FName* const field = NameField(prop);
@@ -206,7 +208,8 @@ bool WriteState(void* prop, const uint8_t* buf, uint8_t len, bool) {
     const R::FName previous = *field;
     std::wstring was;
     ReadName(prop, was);
-    if (!Apply(prop, kind, name)) {
+    const bool ran = Apply(prop, kind, name);
+    if (!ran && !(gate::NameOf(prop, painted) && painted == name)) {
         *field = previous;
         return false;
     }
