@@ -2689,6 +2689,10 @@ msgstr ""
 msgid "This page has no controls yet."
 msgstr ""
 
+#: src/coop/object_content/kinds/paper_drawable_lane.cpp
+msgid "This paper is still being saved."
+msgstr ""
+
 #: src/ui/world_rules_panel.cpp
 msgid ""
 "This rule is achievement-locked!\n"

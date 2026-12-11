@@ -2090,6 +2090,9 @@ msgstr "[[This machine told the host its world was ready far more often than a j
 msgid "This page has no controls yet."
 msgstr "[[This page has no controls yet.]]"
 
+msgid "This paper is still being saved."
+msgstr "[[This paper is still being saved.]]"
+
 msgid ""
 "This rule is achievement-locked!\n"
 "Unlock this rule by getting following achievements:"

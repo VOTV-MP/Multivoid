@@ -39,7 +39,8 @@
 
 // The baseline: when the screen opens, the paper's picture is hashed; the capture of the write is compared with it by the lane's
 // core (Hooks::unchangedSinceOpen) after the render thread has settled, so a read with no stroke sends nothing and a picture
-// the paper held as saved is never re-sent. There is no stroke gate on a paper.
+// the paper held as saved is never re-sent. A paper has no stroke gate: its gate is taken once, at the screen's opening
+// (OpenRefused, called by device_occupancy before the claim is asked).
 UE_FACT_FN(kRowQuit, "object_content.paper", L"ui_paperDraw_C", L"quit", Declared);
 
 namespace coop::object_content::paper_drawable::impl {
@@ -90,9 +91,8 @@ bool Live() {
     return s && s->running();
 }
 
-void SayHint() {
+void Hint(const char* line) {
     void* const local = coop::players::Registry::Get().Local();
-    const char* const line = l10n::T("Your drawing on this paper was not saved.");
     std::wstring text;
     if (!local || !line || !coop::text::FromUtf8Strict(line, std::strlen(line), &text)) return;
     ue_wrap::votv_lib::AddHint(text, kRefusalHint, local);
@@ -209,7 +209,7 @@ void PaperEnd(const wchar_t* claimKey, DO::EndCause cause, uint8_t) {
         EraseHeld(key);
         UE_LOGI("object_content: paper %016llx: the claim is %s -- nothing is sent", static_cast<unsigned long long>(key),
                 cause == DO::EndCause::Lost ? "lost" : "expired");
-        if (cause == DO::EndCause::Lost) SayHint();
+        if (cause == DO::EndCause::Lost) Hint(l10n::T("Your drawing on this paper was not saved."));
         return;
     case DO::EndCause::Closed:
         // The world or the session went down: the paper may be dead, so no engine call.
@@ -291,5 +291,15 @@ bool UnchangedSinceOpen(Key key, const coop::net::bulk::Bytes& bytes) {
 namespace coop::object_content::paper_drawable {
 
 void OnClose(void* paper, const char* why) { impl::Close(paper, why, false); }
+
+bool OpenRefused(void* paper) {
+    Key key = 0;
+    if (!paper || !impl::Live() || !impl::KeyOfPaper(paper, key) || !coop::object_content::GateBlocked(kKind, key)) return false;
+    UE_LOGI("object_content: paper %016llx: the screen is closed -- the host's picture has not landed",
+            static_cast<unsigned long long>(key));
+    impl::Hint(l10n::T("This paper is still being saved."));
+    dev::Note(dev::Event(dev::Seen::PenCancelled, kKind, key, -1, 0, dev::kCancelGate, 0xFF));
+    return true;
+}
 
 }  // namespace coop::object_content::paper_drawable

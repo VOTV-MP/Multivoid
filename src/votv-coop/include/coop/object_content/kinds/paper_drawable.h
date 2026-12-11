@@ -70,6 +70,11 @@ void OnWorldChange();
 // path for the log. Called by the watch on `ui_paperDraw_C::quit` and by device_occupancy before it forces the interface out.
 void OnClose(void* paper, const char* why);
 
+// device_occupancy, at the rising edge of the interface that is `paper`'s screen, before its claim is asked: whether this peer's
+// copy of the paper is behind the host's announced revision (GateBlocked, the whiteboard's pen-down gate, keyed by the paper).
+// True: the lane has said why on screen, and the caller closes the screen; the copy lands by itself and the next open passes.
+bool OpenRefused(void* paper);
+
 namespace drill {
 // [dev] What the paper drill reads: the paper a key names (null when this peer has none), the key a paper is known by, the
 // claim key string of a key and back, and whether the host's view puts `slot`'s player within reach of the paper.

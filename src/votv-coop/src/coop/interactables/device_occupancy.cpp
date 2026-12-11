@@ -567,6 +567,14 @@ void Tick() {
     if (w) {
         g_edgeSerial = g_enterSerial;
         const std::wstring key = ConsoleKey(DS::ClassifyWidgetClaimKey(w));
+        // A paper whose copy of the host's picture is still owed is not opened (the whiteboard's pen-down gate, taken at the
+        // screen's opening): no claim is asked, the lane has said why, and the screen is closed quietly.
+        if (!key.empty() && N::IsPaperDrawWidget(w) &&
+            coop::object_content::paper_drawable::OpenRefused(N::PaperOf(w))) {
+            ForceExitLocal(local, key, 0xFF, LoseWhy::Refused, std::wstring(), true);
+            g_localWidget = DS::ReadActiveInterface(local);
+            return;
+        }
         if (!key.empty()) {
             uint8_t holder = 0xFF;
             if (Claim(key.c_str(), kInterface, &holder) == ClaimResult::Busy) {
