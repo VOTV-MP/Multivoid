@@ -28,8 +28,11 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/world_identity.h"
 
+#include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <deque>
 #include <string>
 #include <utility>
@@ -74,7 +77,7 @@ constexpr size_t kMaxQueued = 1024;
 constexpr size_t kMaxQueuedPerSlot = 128;
 constexpr coop::net::IntentBudget kIntentBudget{16.f, 8.f};
 // How near a client's player must be to the window for its dab to be drawn: the reach the object-content kinds judge a board or a
-// paper by (their kReachCm, 800 cm), in all three axes from the window's origin.
+// paper by (their kReachCm, 800 cm), here to the closest point of the window's bounds and not to its origin (WithinReach).
 constexpr float kReachCm = 800.f;
 // Draws replayed per tick. A peer wiping flat out produces four a second, a full session of sixteen sixty-four;
 // eight a tick is several hundred a second, so a backlog drains in well under a second and no frame
@@ -562,15 +565,33 @@ void OnPictureApplied(uint32_t seq) {
     UE_LOGI("window_draw_stream: the picture landed at stream position %u (%zu draws parked behind it)", seq, g_inbound.size());
 }
 
-// The host's own view of the sender (the pose stream's place of its puppet) against the window's origin; a place the host has none of is
-// out of reach.
-static bool WithinReach(uint8_t slot, void* window) {
+// What the reach check read, for the line that says a refusal.
+struct ReachRead {
+    bool bodyRead = false, boundsRead = false;
+    ue_wrap::FVector body{}, origin{}, centre{}, extent{};
+    float distCm = 0.f;
+};
+
+static bool IsZero(const ue_wrap::FVector& v) { return v.X == 0.f && v.Y == 0.f && v.Z == 0.f; }
+
+// The host's own view of the sender (the pose stream's place of its puppet) against the window's BOUNDS: the window is a large actor whose
+// origin is not its glass, so the distance is to the closest point of its box (the colliding components', else every component's: a zero
+// extent is no bounds, engine::ActorReachSphere). A box that cannot be read measures to the origin, as a point. A place the host has none
+// of is out of reach.
+static bool WithinReach(uint8_t slot, void* window, ReachRead& r) {
+    namespace E = ue_wrap::engine;
     coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(slot);
-    ue_wrap::FVector body, at;
-    if (!rp || !rp->valid() || !rp->TryGetStreamedLocation(body)) return false;
-    if (!ue_wrap::engine::TryGetActorLocation(window, at)) return false;
-    const float dx = body.X - at.X, dy = body.Y - at.Y, dz = body.Z - at.Z;
-    return dx * dx + dy * dy + dz * dz <= kReachCm * kReachCm;
+    r = ReachRead{};
+    if (!rp || !rp->valid() || !rp->TryGetStreamedLocation(r.body) || !E::TryGetActorLocation(window, r.origin)) return false;
+    r.bodyRead = true;
+    r.boundsRead = (E::GetActorBounds(window, true, r.centre, r.extent) && !IsZero(r.extent)) ||
+                   (E::GetActorBounds(window, false, r.centre, r.extent) && !IsZero(r.extent));
+    if (!r.boundsRead) r.centre = r.origin, r.extent = ue_wrap::FVector{};
+    const auto out = [](float d, float half) { return std::max(std::fabs(d) - half, 0.f); };
+    const float dx = out(r.body.X - r.centre.X, r.extent.X), dy = out(r.body.Y - r.centre.Y, r.extent.Y),
+                dz = out(r.body.Z - r.centre.Z, r.extent.Z);
+    r.distCm = std::sqrt(dx * dx + dy * dy + dz * dz);
+    return r.distCm <= kReachCm;
 }
 
 void OnIntent(const coop::net::WindowStrokePayload& payload, uint8_t senderPeerSlot) {
@@ -587,12 +608,24 @@ void OnIntent(const coop::net::WindowStrokePayload& payload, uint8_t senderPeerS
     // Refused here, at no cost to the host: past the slot's budget, out of the window's reach, or past the slot's queue.
     const char* why = nullptr;
     bool* said = nullptr;
+    char reachWhy[360];
+    ReachRead rr;
     if (!si.rate.Take(kIntentBudget, coop::net::NowMs())) {
         why = "past its dab rate";
         said = &s_saidRate;
-    } else if (void* const win = ResolveWindow(); !win || !WithinReach(senderPeerSlot, win)) {
-        why = "its player is not within reach of the window (or the window is not resolved)";
+    } else if (void* const win = ResolveWindow(); !win || !WithinReach(senderPeerSlot, win, rr)) {
         said = &s_saidReach;
+        if (!win) why = "the window is not resolved";
+        else if (!rr.bodyRead) why = "the host has no place for its player (no pose, or the window's origin did not read)";
+        else {
+            std::snprintf(reachWhy, sizeof(reachWhy),
+                          "its player at (%.0f,%.0f,%.0f) is %.0f cm from the window's %s (reach %.0f cm); origin (%.0f,%.0f,%.0f), "
+                          "box centre (%.0f,%.0f,%.0f) half-extent (%.0f,%.0f,%.0f)",
+                          rr.body.X, rr.body.Y, rr.body.Z, rr.distCm, rr.boundsRead ? "bounds" : "origin (bounds unread)", kReachCm,
+                          rr.origin.X, rr.origin.Y, rr.origin.Z, rr.centre.X, rr.centre.Y, rr.centre.Z, rr.extent.X, rr.extent.Y,
+                          rr.extent.Z);
+            why = reachWhy;
+        }
     } else if (si.q.size() >= kMaxQueuedPerSlot) {
         why = "its queue is full";
         said = &s_saidFull;
