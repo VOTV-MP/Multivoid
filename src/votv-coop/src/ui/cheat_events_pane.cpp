@@ -312,16 +312,23 @@ void RenderEvents() {
         const EF::BoxStatus box = authority ? EF::StatusFor(ev.name) : EF::BoxStatus{};
         if (box.hasBox) {
             namespace SL = ui::status_label;
+            // Each piece shares the line only when it fits what the column has left; a piece that would stand past the
+            // column's edge drops to the next line, so the wrapped description below never starts beyond it (a text
+            // wrap that starts past its edge breaks at every letter and makes one row as tall as the whole list).
+            const float colRight = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+            const float gap = st.ItemSpacing.x;
             ImGui::AlignTextToFramePadding();
             if (!box.resolved) SL::StatusLabel(SL::Status::Quiet, l10n::T("Volume unknown"));
             else if (box.shots == 0) SL::StatusLabel(SL::Status::Ok, l10n::T("Fired"));
             else if (box.armed) SL::StatusLabel(SL::Status::Warn, l10n::T("Armed: walk in"));
             else SL::StatusLabel(SL::Status::Quiet, l10n::T("Waits for a volume"));
-            ImGui::SameLine();
+            const char* const forceWord = l10n::T("Complete now");
+            const float forceW = ImGui::CalcTextSize(forceWord).x + st.FramePadding.x * 2.0f;
+            if (colRight - ImGui::GetItemRectMax().x - gap >= forceW) ImGui::SameLine();
             ImGui::PushID(ev.name);
-            forceClicked = ImGui::SmallButton(l10n::Label(l10n::T("Complete now"), "force_now"));
+            forceClicked = ImGui::SmallButton(l10n::Label(forceWord, "force_now"));
             ImGui::PopID();
-            ImGui::SameLine();
+            if (colRight - ImGui::GetItemRectMax().x - gap >= S(120.f)) ImGui::SameLine();
         }
         ImGui::AlignTextToFramePadding();
         ImGui::PushTextWrapPos(0.0f);
