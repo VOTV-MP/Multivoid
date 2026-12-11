@@ -315,6 +315,7 @@ struct Announced {
     names::Row                  row;
     ue_wrap::reflection::FName  fname{};
     bool                        cold = false;
+    std::wstring                key;   // KeyOf(row.list, row.name), made once with the row
 };
 // A (list, name) as one string: the list's digit, then the name without regard to case (the game compares FNames so).
 std::wstring KeyOf(names::List list, const std::wstring& name);

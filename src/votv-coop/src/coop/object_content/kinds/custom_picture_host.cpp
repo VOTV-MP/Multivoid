@@ -65,6 +65,7 @@ struct Job {
     names::List list = names::List::Posters;
     std::wstring name;
     R::FName fname{};
+    std::wstring key;   // KeyOf(list, name), made once with the job
 };
 std::deque<Job>               g_queue;   // waiting for the next readback
 std::vector<std::wstring>     g_known;   // the keys queued, in flight or announced warm: a paint of one is not queued again
@@ -104,7 +105,7 @@ bool IsBarred(const std::wstring& key) { return std::find(g_barred.begin(), g_ba
 // `gone`: its list holds no entry of that name (the host removed the file and imported), the host's own act, so said at INFO; an
 // entry whose texture is null or dead is a fault and stays a WARN.
 void Drop(const Job& job, const char* why, bool final = false, bool gone = false) {
-    const std::wstring key = KeyOf(job.list, job.name);
+    const std::wstring& key = job.key;
     Unlearn(key);
     if (final && g_barred.size() < kBarredMax) {
         g_barred.push_back(key);
@@ -121,23 +122,23 @@ void Drop(const Job& job, const char* why, bool final = false, bool gone = false
 
 bool Queued(const std::wstring& key) {
     for (const Job& j : g_queue)
-        if (KeyOf(j.list, j.name) == key) return true;
+        if (j.key == key) return true;
     return false;
 }
 
 // ---- which pictures are in use: custom_picture_uses holds the ledger ----
 
 bool QueuedOrFlying(const std::wstring& key) {
-    return Queued(key) || (g_flight.on && KeyOf(g_flight.job.list, g_flight.job.name) == key);
+    return Queued(key) || (g_flight.on && g_flight.job.key == key);
 }
 
 // A key no piece names: out of the known and waiting keys and the encode queue; its row and bytes go COLD and stay, so a Want is
 // still answered and a re-paint finds them. A row with a read pending (a refresh re-reads it) is dropped: its bytes may be stale.
 void RetireKey(const std::wstring& key) {
     Unlearn(key);
-    for (auto it = g_waiting.begin(); it != g_waiting.end();) it = KeyOf(it->list, it->name) == key ? g_waiting.erase(it) : std::next(it);
+    for (auto it = g_waiting.begin(); it != g_waiting.end();) it = it->key == key ? g_waiting.erase(it) : std::next(it);
     const bool pending = QueuedOrFlying(key);
-    for (auto it = g_queue.begin(); it != g_queue.end();) it = KeyOf(it->list, it->name) == key ? g_queue.erase(it) : std::next(it);
+    for (auto it = g_queue.begin(); it != g_queue.end();) it = it->key == key ? g_queue.erase(it) : std::next(it);
     if (Announced* const row = RowOf(key)) {
         if (pending) EraseRow(key);
         else row->cold = true;
@@ -159,7 +160,7 @@ void OnDeleted(void*, void* obj, void* cls, int32_t index) {
 
 void PutFront(const std::wstring& key) {
     for (auto it = g_queue.begin(); it != g_queue.end(); ++it) {
-        if (KeyOf(it->list, it->name) != key) continue;
+        if (it->key != key) continue;
         Job job = std::move(*it);
         g_queue.erase(it);
         g_queue.push_front(std::move(job));
@@ -174,12 +175,13 @@ bool IsHostFile(names::List list, R::FName fname) { return MGP::FindName(list, f
 // A key the cap refused waits, once, for room: asked again when a piece lets one go.
 void Wait(names::List list, const std::wstring& name, R::FName fname) {
     const std::wstring key = KeyOf(list, name);
-    const auto waits = std::find_if(g_waiting.begin(), g_waiting.end(), [&key](const Job& j) { return KeyOf(j.list, j.name) == key; });
+    const auto waits = std::find_if(g_waiting.begin(), g_waiting.end(), [&key](const Job& j) { return j.key == key; });
     if (waits == g_waiting.end() && g_waiting.size() < kCacheMax) {
         Job job;
         job.list = list;
         job.name = name;
         job.fname = fname;
+        job.key = key;
         g_waiting.push_back(std::move(job));
     }
     static bool said = false;
@@ -217,6 +219,7 @@ void Request(names::List list, const std::wstring& name, R::FName fname, bool fr
     job.list = list;
     job.name = name;
     job.fname = fname;
+    job.key = key;
     if (front) g_queue.push_front(std::move(job));
     else g_queue.push_back(std::move(job));
 }
@@ -277,15 +280,17 @@ void OnImportPost(const SG::Call&) {
             ++i;
             continue;
         }
-        EraseRow(KeyOf(Rows()[i].row.list, Rows()[i].row.name));
+        const std::wstring key = Rows()[i].key;   // a copy: the erase below ends the row it came from
+        EraseRow(key);
     }
     for (const Announced& a : Rows()) {
-        const std::wstring key = KeyOf(a.row.list, a.row.name);
-        if (Queued(key) || (g_flight.on && KeyOf(g_flight.job.list, g_flight.job.name) == key)) continue;
+        const std::wstring key = a.key;
+        if (Queued(key) || (g_flight.on && g_flight.job.key == key)) continue;
         Job job;
         job.list = a.row.list;
         job.name = a.row.name;
         job.fname = a.fname;
+        job.key = key;
         g_queue.push_back(std::move(job));
     }
 }
@@ -423,7 +428,7 @@ void SendRow(const names::Row& real, int slot) {
 // Pure. Whether `id` shares its first 8 bytes with another announced picture's id that is not it: no such pair is announced.
 bool CollidesWith(const std::vector<Announced>& rows, const std::wstring& key, const Id& id) {
     for (const Announced& a : rows) {
-        if (KeyOf(a.row.list, a.row.name) == key) continue;
+        if (a.key == key) continue;
         if (a.row.id != id && PrefixOf(a.row.id) == PrefixOf(id)) return true;
     }
     return false;
@@ -437,15 +442,16 @@ void Announce(const Job& job, const B::EncodeResult& res) {
     made.row.bytes = static_cast<uint32_t>(res.png->size());
     std::copy(res.sha256, res.sha256 + kIdBytes, made.row.id.begin());
     made.fname = job.fname;
+    made.key = job.key;
     coop::net::PictureIdPayload p;
     names::Row accepted;
     if (!ToPayload(made.row, p) || !names::Decode(p, accepted))
         return Drop(job, "its name cannot cross (the wire's rules for a name: printable ASCII, 1 to 60 units, ending .png)", true);
-    const std::wstring key = KeyOf(job.list, job.name);
+    const std::wstring& key = job.key;
     if (!IsKnown(key)) return;   // no piece names it any more (it retired while it was read): nothing to announce
     if (CollidesWith(Rows(), key, made.row.id)) return Drop(job, "its id shares its first 8 bytes with another picture's");
     for (Announced& a : Rows()) {
-        if (KeyOf(a.row.list, a.row.name) != key) continue;
+        if (a.key != key) continue;
         if (a.row.id == made.row.id && a.row.bytes == made.row.bytes) {
             Offer(made.row.id, res.png);   // read again and unchanged: nothing to tell
             return;
@@ -556,9 +562,11 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     std::vector<Announced> rows(2);
     rows[0].row.list = names::List::Posters;
     rows[0].row.name = L"a.png";
+    rows[0].key = KeyOf(rows[0].row.list, rows[0].row.name);
     rows[0].row.id[0] = 1;
     rows[1].row.list = names::List::Posters;
     rows[1].row.name = L"b.png";
+    rows[1].key = KeyOf(rows[1].row.list, rows[1].row.name);
     rows[1].row.id[0] = 2;
     Id twin = rows[0].row.id;
     twin[31] = 9;
@@ -611,6 +619,7 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     Announced hot;
     hot.row.list = names::List::Posters;
     hot.row.name = L"hot.png";
+    hot.key = KeyOf(hot.row.list, hot.row.name);
     hot.row.id[0] = 9;
     hot.row.bytes = 4;
     const std::wstring khot = KeyOf(names::List::Posters, L"hot.png");
@@ -633,6 +642,7 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     Release(&p1);
     Job again;
     again.name = L"hot.png";
+    again.key = KeyOf(again.list, again.name);
     g_queue.push_back(again);
     uses::Move(&p1, khot, gone);
     g_known = {khot};
@@ -643,6 +653,7 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     // A refresh that changes a file takes the old id's bytes out of the cache, unless another row has the id.
     Job refreshed;
     refreshed.name = L"r.png";
+    refreshed.key = KeyOf(refreshed.list, refreshed.name);
     g_known = {KeyOf(names::List::Posters, L"r.png")};
     B::EncodeResult res;
     res.end = B::EncodeResult::End::Encoded;
@@ -663,6 +674,7 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
         Announced a;
         a.row.list = names::List::Posters;
         a.row.name = std::to_wstring(i) + L".png";
+        a.key = KeyOf(a.row.list, a.row.name);
         a.row.id = idOf(i + 1);
         a.cold = true;
         Rows().push_back(a);
@@ -671,6 +683,7 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     }
     Job capped;
     capped.name = L"capped.png";
+    capped.key = KeyOf(capped.list, capped.name);
     const std::wstring kcapped = KeyOf(names::List::Posters, capped.name);
     g_known = {kcapped};
     res.sha256[0] = 200;
@@ -683,6 +696,7 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     // A name the wire's rules refuse is dropped once and not read again until the next importAssets.
     Job odd;
     odd.name = L"caf\x00e9.png";
+    odd.key = KeyOf(odd.list, odd.name);
     Announce(odd, res);
     const std::wstring kodd = KeyOf(names::List::Posters, odd.name);
     check(IsBarred(kodd) && Rows().empty(), "a name no row can carry is remembered as unreadable");

@@ -49,7 +49,7 @@ void EraseCache(const Id& id) {
 
 Announced* RowOf(const std::wstring& key) {
     for (Announced& a : g_rows)
-        if (KeyOf(a.row.list, a.row.name) == key) return &a;
+        if (a.key == key) return &a;
     return nullptr;
 }
 
@@ -59,7 +59,7 @@ bool IdNamed(const Id& id) {
 
 void EraseRow(const std::wstring& key) {
     for (auto it = g_rows.begin(); it != g_rows.end(); ++it) {
-        if (KeyOf(it->row.list, it->row.name) != key) continue;
+        if (it->key != key) continue;
         const Id id = it->row.id;
         g_rows.erase(it);
         if (!IdNamed(id)) EraseCache(id);
@@ -73,7 +73,8 @@ bool EvictColdRow() {
         const Id id = a.row.id;
         const auto named = std::count_if(g_rows.begin(), g_rows.end(), [&id](const Announced& o) { return o.row.id == id; });
         if (named == 1 && want::IsServing(id)) continue;
-        EraseRow(KeyOf(a.row.list, a.row.name));
+        const std::wstring key = a.key;   // a copy: the erase ends the row it came from
+        EraseRow(key);
         DrainWaiting();
         return true;
     }
@@ -157,6 +158,7 @@ void SelfTestCache(const std::function<void(bool, const char*)>& check) {
         Announced a;
         a.row.list = names::List::Posters;
         a.row.name = std::to_wstring(i) + L".png";
+        a.key = KeyOf(a.row.list, a.row.name);
         a.row.id = idOf(i + 1);
         a.cold = i == 3;
         g_rows.push_back(a);
@@ -168,6 +170,7 @@ void SelfTestCache(const std::function<void(bool, const char*)>& check) {
     Announced extra;
     extra.row.list = names::List::Posters;
     extra.row.name = L"100.png";
+    extra.key = KeyOf(extra.row.list, extra.row.name);
     extra.row.id = idOf(100);
     g_rows.push_back(extra);
     g_rows[0].cold = true;
