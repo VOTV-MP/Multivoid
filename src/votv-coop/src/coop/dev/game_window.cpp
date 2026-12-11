@@ -58,6 +58,11 @@ bool PostChar(wchar_t c) {
     return ::PostMessageW(hwnd, WM_CHAR, static_cast<WPARAM>(c), 1) != 0;
 }
 
+bool PostMouse(unsigned msg, int x, int y, uintptr_t keys) {
+    HWND hwnd = GameWindow();
+    return hwnd && ::PostMessageW(hwnd, msg, static_cast<WPARAM>(keys), MAKELPARAM(x, y)) != 0;
+}
+
 unsigned VirtualKeyOf(const std::wstring& displayName) {
     if (displayName.size() == 1) {
         const wchar_t c = displayName[0];

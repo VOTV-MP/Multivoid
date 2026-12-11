@@ -9,6 +9,7 @@
 
 #include "ui/imgui_overlay.h"
 #include "ui/native_text_field.h"   // a focused native field claims the key first
+#include "ui/native_pointer.h"
 
 #include "ui/overlay_backend.h"
 #include "overlay_seams.h"
@@ -395,6 +396,7 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
     HWND hwnd = static_cast<HWND>(hwndRaw);
     ui::overlay_diag::NoteWndProcMsg(msg);
     ui::overlay_diag::NoteWndProcThread();
+    ui::native_pointer::OnWindowMessage(msg, wParam, lParam);   // a drill's posted pointer, while it holds it
     // A surface that cannot draw must not open: ImGui draws every surface, so the hotkeys below act
     // only once it is up, and CaptureActive() is false until then, which leaves the engine's cursor
     // recentre and the game's keys alone under an RHI the overlay does not present through. The

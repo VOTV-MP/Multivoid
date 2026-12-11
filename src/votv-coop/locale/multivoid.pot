@@ -308,6 +308,11 @@ msgstr ""
 msgid "%d direct"
 msgstr ""
 
+#: src/ui/server_browser.cpp
+#, c-format
+msgid "%d hidden"
+msgstr ""
+
 #: src/ui/cheat_items_pane.cpp
 #, c-format
 msgid "%d items"
@@ -998,6 +1003,14 @@ msgstr ""
 #: src/ui/server_browser_panels.cpp
 #, c-format
 msgid "Last seen: %ds ago"
+msgstr ""
+
+#: src/ui/server_browser_filter.cpp
+msgid "Leaves out servers that ask for a password."
+msgstr ""
+
+#: src/ui/server_browser_filter.cpp
+msgid "Leaves out servers that run a different game version or mod build than yours, which the Join button would refuse."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
@@ -3442,12 +3455,12 @@ msgctxt "server_browser"
 msgid "Connect"
 msgstr ""
 
-#: src/ui/server_browser_filter.cpp
+#: src/ui/server_browser.cpp src/ui/server_browser_filter.cpp
 msgctxt "server_browser"
 msgid "Hide incompatible"
 msgstr ""
 
-#: src/ui/server_browser_filter.cpp
+#: src/ui/server_browser.cpp src/ui/server_browser_filter.cpp
 msgctxt "server_browser"
 msgid "Hide locked"
 msgstr ""

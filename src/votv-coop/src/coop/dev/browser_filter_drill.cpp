@@ -1,0 +1,400 @@
+// coop/dev/browser_filter_drill.cpp -- see coop/dev/browser_filter_drill.h.
+
+#include "coop/dev/browser_filter_drill.h"
+
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/dev/game_window.h"
+#include "coop/game_build/game_build.h"
+#include "coop/net/lobby_client.h"
+#include "coop/net/protocol.h"
+#include "coop/session/rig_verdict.h"
+#include "coop/session/session_manager.h"
+#include "ui/multiplayer_menu.h"
+#include "ui/native_pointer.h"
+#include "ui/native_screen.h"
+#include "ui/server_browser_filter.h"
+#include "ui/server_browser_panels.h"
+#include "ui/server_browser_rows.h"
+#include "ui/server_browser_surface.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/types.h"
+#include "ue_wrap/engine/umg_build.h"
+
+#include <windows.h>
+
+#include <cstdint>
+#include <cstring>
+#include <iterator>
+#include <string>
+#include <vector>
+
+namespace coop::dev::browser_filter_drill {
+namespace {
+
+namespace RV   = coop::rig_verdict;
+namespace F    = ui::server_browser_filter;
+namespace Rows = ui::server_browser_rows;
+namespace NS   = ui::native_screen;
+namespace sm   = coop::session_manager;
+namespace U    = ue_wrap::umg;
+using Row = coop::net::lobby::LobbyRow;
+
+constexpr const char* kTag = "browser-filter";
+// Every wait of the drill is bounded by this, counted from the step's own start: a step that waits on something that
+// never comes ends INVALID and names it. The menu is up and the master's first list in within a boot's worth of ticks.
+constexpr uint64_t kBoundMs = 90000;
+
+enum class Arm { Off, Green, RedIncompatible, RedLocked, RedIni, RedHint };
+
+Arm WhichArm() {
+    static const Arm a = [] {
+        const std::string s = coop::config::ResolveEnum(::coop::config_registry::rows::browser_filter_drill);
+        if (s == "green") return Arm::Green;
+        if (s == "red_incompatible") return Arm::RedIncompatible;
+        if (s == "red_locked") return Arm::RedLocked;
+        if (s == "red_ini") return Arm::RedIni;
+        if (s == "red_hint") return Arm::RedHint;
+        return Arm::Off;
+    }();
+    return a;
+}
+
+// One press: the box, and the state of both boxes the press must leave.
+struct Leg {
+    F::Filter   box;
+    bool        hideIncompatible;
+    bool        hideLocked;
+    const char* says;
+};
+constexpr Leg kLegs[] = {
+    {F::Filter::Incompatible, true,  false, "incompatible checked"},
+    {F::Filter::Incompatible, false, false, "incompatible unchecked"},
+    {F::Filter::Locked,       false, true,  "locked checked"},
+    {F::Filter::Incompatible, true,  true,  "both checked"},
+};
+constexpr int kLegCount = static_cast<int>(std::size(kLegs));
+
+enum class Step {
+    WaitReady, WaitShown, JudgeStart, Settle, Hint, Down, Held, Up, WaitFlip, JudgeLeg, Away, Done
+};
+
+const char* StepWaits(Step s) {
+    switch (s) {
+    case Step::WaitReady:  return "the MULTIPLAYER button to be injected";
+    case Step::WaitShown:  return "the browser to show with the master's list painted";
+    case Step::JudgeStart: return "the list to be painted for the start state";
+    case Step::Settle:     return "the posted pointer to be on the checkbox";
+    case Step::Hint:       return "the status pane to explain the checkbox under the pointer";
+    case Step::Down:       return "the button-down message to be posted";
+    case Step::Held:       return "the browser to see the posted button down";
+    case Step::Up:         return "the button-up message to be posted";
+    case Step::WaitFlip:   return "the press to flip the checkbox";
+    case Step::JudgeLeg:   return "the list to be painted after the press";
+    case Step::Away:       return "the status pane to drop the explanation once the pointer left the checkbox";
+    case Step::Done:       return "nothing";
+    }
+    return "?";
+}
+
+// Game thread only: Tick is called from the menu tick.
+Step     g_step = Step::WaitReady;
+uint64_t g_stepMs = 0;   // when the current step began
+int      g_leg = 0;
+bool     g_before = false;   // the pressed box's state before the press
+// The pointer is posted as window messages in the game window's client pixels, never moved on the OS: the box's centre
+// in widget space is not client pixels at every UI scale, so the post is corrected by what the screen's own conversion
+// reads back until it lands on the box.
+POINT    g_post{};           // the client pixel last posted
+bool     g_posted = false;   // a move to g_post was posted and not yet read back
+bool     g_awayPosted = false;
+
+constexpr uintptr_t kMouse = ui::native_pointer::kInjected;   // wParam of every posted mouse message
+
+void Go(Step s) {
+    g_step = s;
+    g_stepMs = ::GetTickCount64();
+}
+
+// Says the verdict and gives the pointer back to the OS, whatever the verdict.
+void Finish(RV::Outcome o, const char* what) {
+    ui::native_pointer::Release();
+    RV::Say(kTag, o, "%s", what);
+    Go(Step::Done);
+}
+
+// Posts a move to client pixel `p` and remembers it, so the read-back is known to be of that post.
+bool PostMove(POINT p) {
+    g_post = p;
+    g_posted = true;
+    return coop::dev::game_window::PostMouse(WM_MOUSEMOVE, p.x, p.y, kMouse);
+}
+
+// The version pair's equality rule (game target, game build, build number), stated on the row's fields apart from the
+// code under test.
+bool OracleIncompatible(const Row& r) {
+    return (!r.game.empty() && r.game != sm::GameTarget()) || coop::game_build::DiffersFromOurs(r.gameBuild) ||
+           (r.proto > 0 && r.proto != static_cast<int>(coop::net::kProtocolVersion));
+}
+
+enum class Read { Wait, Ok, Bad, Unusable };
+
+// The list as painted against the master's own rows, under a state of the boxes. `why` says what differs.
+Read JudgeList(bool hideIncompatible, bool hideLocked, bool needMixedRows, std::string& why) {
+    if (sm::RowsGeneration() != Rows::PaintedGeneration()) return Read::Wait;   // a fetch is not painted yet
+    std::vector<Row> raw;
+    sm::CopyRows(raw);
+    int bad = 0, locked = 0, leaves = 0;
+    for (const Row& r : raw) {
+        const bool b = OracleIncompatible(r);
+        bad += b ? 1 : 0;
+        locked += r.locked ? 1 : 0;
+        leaves += ((hideLocked && r.locked) || (hideIncompatible && b)) ? 1 : 0;
+    }
+    const int total = static_cast<int>(raw.size());
+    if (needMixedRows && (bad == 0 || locked == 0 || bad + locked >= total)) {
+        why = "the master's list cannot tell the boxes apart: " + std::to_string(total) + " servers, " +
+              std::to_string(bad) + " incompatible, " + std::to_string(locked) + " locked";
+        return Read::Unusable;
+    }
+    const int wantShown = total - leaves;
+    const int shown = Rows::ShownRows();
+    const int hidden = Rows::HiddenRows();
+    if (shown == wantShown && hidden == leaves) return Read::Ok;
+    why = "the list shows " + std::to_string(shown) + " and hides " + std::to_string(hidden) + ", the master's " +
+          std::to_string(total) + " servers (" + std::to_string(bad) + " incompatible, " + std::to_string(locked) +
+          " locked) give " + std::to_string(wantShown) + " and " + std::to_string(leaves);
+    return Read::Bad;
+}
+
+// The ini FILE's value of `key`, from its last line that sets it: what a relaunch would read, apart from the runtime layer
+// that every Resolve answers from first. False when no line sets it.
+bool IniFileValue(const char* key, std::string& value) {
+    std::vector<std::string> lines;
+    if (coop::config::ListLiveIniLines(lines) != 0) return false;
+    const auto trim = [](std::string s) {
+        const size_t b = s.find_first_not_of(" \t\r\n");
+        if (b == std::string::npos) return std::string();
+        return s.substr(b, s.find_last_not_of(" \t\r\n") - b + 1);
+    };
+    bool found = false;
+    for (const std::string& raw : lines) {
+        const size_t eq = raw.find('=');
+        if (eq == std::string::npos || trim(raw.substr(0, eq)) != key) continue;
+        std::string v = trim(raw.substr(eq + 1));
+        const size_t cut = v.find_first_of(" \t;#");
+        if (cut != std::string::npos) v.resize(cut);
+        value = v;
+        found = true;
+    }
+    return found;
+}
+
+// Whether the ini file holds `key` as `want` (a flag row's "1" or "0"); no line at all is the row's default, off.
+bool IniFileHolds(const char* key, bool want) {
+    std::string v;
+    if (!IniFileValue(key, v)) return !want;
+    return v == (want ? "1" : "0");
+}
+
+// The boxes' state against what the leg leaves, and with `inFile` the ini file's two lines too: a press must have been
+// written where a relaunch reads it.
+bool StateIs(bool hideIncompatible, bool hideLocked, bool inFile, std::string& why) {
+    const bool fi = F::Hides(F::Filter::Incompatible), fl = F::Hides(F::Filter::Locked);
+    const char* const ki = coop::config_registry::rows::browser_hide_incompatible.row->key;
+    const char* const kl = coop::config_registry::rows::browser_hide_locked.row->key;
+    const bool filed = !inFile || (IniFileHolds(ki, hideIncompatible) && IniFileHolds(kl, hideLocked));
+    if (fi == hideIncompatible && fl == hideLocked && filed) return true;
+    why = std::string("the boxes read incompatible=") + (fi ? "on" : "off") + " locked=" + (fl ? "on" : "off") +
+          ", wanted " + (hideIncompatible ? "on" : "off") + "/" + (hideLocked ? "on" : "off") +
+          (filed ? "" : "; the ini file does not hold both rows as wanted");
+    return false;
+}
+
+}  // namespace
+
+bool Disabled(Fix fix) {
+    const Arm a = WhichArm();
+    switch (fix) {
+    case Fix::Incompatible: return a == Arm::RedIncompatible;
+    case Fix::Locked:       return a == Arm::RedLocked;
+    case Fix::Persist:      return a == Arm::RedIni;
+    case Fix::Hint:         return a == Arm::RedHint;
+    }
+    return false;
+}
+
+void OnMenuGone() {
+    // Before the hold nothing leaks, and the run waits on its own bound; held, no tick will come to give it back.
+    if (WhichArm() == Arm::Off || g_step == Step::Done || !ui::native_pointer::Held()) return;
+    Finish(RV::Outcome::Invalid, (std::string("the menu was destroyed while waiting for ") + StepWaits(g_step)).c_str());
+}
+
+void Tick(void* menu, bool shown) {
+    if (WhichArm() == Arm::Off || g_step == Step::Done || !menu) return;
+    if (g_stepMs == 0) g_stepMs = ::GetTickCount64();
+
+    if (::GetTickCount64() - g_stepMs > kBoundMs) {
+        RV::Say(kTag, RV::Outcome::Invalid, "timed out waiting for %s (step %d, leg %d)", StepWaits(g_step),
+                static_cast<int>(g_step), g_leg);
+        ui::native_pointer::Release();
+        Go(Step::Done);
+        return;
+    }
+
+    const Leg* const legs = kLegs;
+    std::string why;
+
+    switch (g_step) {
+    case Step::WaitReady:
+        // The button is part of the way a player opens the browser, so it must exist before the browser opens.
+        if (!coop::multiplayer_menu::IsInjectedInto(menu)) return;
+        // The run starts from cleared boxes whatever the ini holds, set before the screen shows so its first paint is of
+        // the cleared list.
+        if (F::Hides(F::Filter::Incompatible) || F::Hides(F::Filter::Locked)) {
+            UE_LOGI("browser-filter: setup -- clearing boxes the last run left checked");
+            F::SetHides(F::Filter::Incompatible, false);
+            F::SetHides(F::Filter::Locked, false);
+        }
+        UE_LOGI("browser-filter: arm %d -- opening the browser the way the MULTIPLAYER button does",
+                static_cast<int>(WhichArm()));
+        ui::server_browser_surface::Open();
+        Go(Step::WaitShown);
+        return;
+
+    case Step::WaitShown:
+        // The master's list is in once the rows have answered and the painted generation caught up with it.
+        if (!shown || !sm::RowsHaveData() || sm::RowsGeneration() != Rows::PaintedGeneration()) return;
+        Go(Step::JudgeStart);
+        return;
+
+    case Step::JudgeStart: {
+        if (!StateIs(false, false, false, why)) {
+            Finish(RV::Outcome::Fail, ("start: " + why).c_str());
+            return;
+        }
+        const Read r = JudgeList(false, false, true, why);
+        if (r == Read::Wait) return;
+        if (r == Read::Unusable) {
+            Finish(RV::Outcome::Invalid, why.c_str());
+            return;
+        }
+        if (r == Read::Bad) {
+            Finish(RV::Outcome::Fail, ("start: " + why).c_str());
+            return;
+        }
+        UE_LOGI("browser-filter: start ok -- the boxes come up unchecked and the list matches the master's rows");
+        g_posted = false;
+        Go(Step::Settle);
+        return;
+    }
+
+    case Step::Settle: {
+        // The click handler finds the box by the pointer in widget space, and a held pointer needs no foreground window:
+        // the posted pointer is read back through that same conversion until it is on the box.
+        void* box = F::Box(legs[g_leg].box);
+        ue_wrap::FVector2D tl{}, sz{};
+        if (!box || !U::WidgetScreenRect(box, tl, sz) || sz.X < 1.f || sz.Y < 1.f) return;   // not laid out yet
+        const long cx = static_cast<long>(tl.X + sz.X * 0.5f), cy = static_cast<long>(tl.Y + sz.Y * 0.5f);
+        if (!ui::native_pointer::Held()) ui::native_pointer::Hold();
+        if (!g_posted) {
+            // The first guess takes widget space for client pixels, exact at UI scale 1.
+            if (!PostMove({cx, cy})) Finish(RV::Outcome::Invalid, "the game window was not found to post to");
+            return;
+        }
+        long px = 0, py = 0, hx = 0, hy = 0;
+        if (!ui::native_pointer::Client(px, py) || px != g_post.x || py != g_post.y) return;   // not delivered yet
+        if (!NS::CursorInWidgetSpace(hx, hy)) return;
+        if (NS::WidgetContains(box, hx, hy)) {
+            Go(Step::Hint);
+            return;
+        }
+        PostMove({g_post.x + (cx - hx), g_post.y + (cy - hy)});
+        return;
+    }
+
+    case Step::Hint: {
+        // The status pane explains the box the pointer is on, in the same words as the fallback's tooltip. The hover pass
+        // that finds the pointer on the box is the pass that sets the explanation, so once the box reads hovered the
+        // browser is shown and the pane is drawn and a missing or wrong explanation is the verdict, not a wait.
+        const F::Filter box = legs[g_leg].box;
+        if (!F::Hovered(box)) return;
+        const char* const hint = ui::server_browser_panels::Hint();
+        if (std::strcmp(hint, F::Explain(box)) != 0) {
+            Finish(RV::Outcome::Fail, (std::string(legs[g_leg].says) + ": the pointer is on the box and the pane shows " +
+                                       (hint[0] ? "another text" : "no explanation")).c_str());
+            return;
+        }
+        Go(Step::Down);
+        return;
+    }
+
+    case Step::Down:
+        g_before = F::Hides(legs[g_leg].box);
+        if (!coop::dev::game_window::PostMouse(WM_LBUTTONDOWN, g_post.x, g_post.y, kMouse | MK_LBUTTON)) {
+            Finish(RV::Outcome::Invalid, "the game window was not found to post to");
+            return;
+        }
+        Go(Step::Held);
+        return;
+
+    case Step::Held:
+        // The release edge is a button seen down on one tick and up on a later one: the up is posted a tick after the
+        // browser has read the down.
+        if (!ui::native_pointer::LeftDown()) return;
+        Go(Step::Up);
+        return;
+
+    case Step::Up:
+        if (!coop::dev::game_window::PostMouse(WM_LBUTTONUP, g_post.x, g_post.y, kMouse)) {
+            Finish(RV::Outcome::Invalid, "the game window was not found to post to");
+            return;
+        }
+        Go(Step::WaitFlip);
+        return;
+
+    case Step::WaitFlip:
+        // The handler flips the box and repaints the list in the tick of the release; this reads the next one.
+        if (F::Hides(legs[g_leg].box) == g_before) return;
+        Go(Step::JudgeLeg);
+        return;
+
+    case Step::JudgeLeg: {
+        const Leg& leg = legs[g_leg];
+        if (!StateIs(leg.hideIncompatible, leg.hideLocked, true, why)) {
+            Finish(RV::Outcome::Fail, (std::string(leg.says) + ": " + why).c_str());
+            return;
+        }
+        const Read r = JudgeList(leg.hideIncompatible, leg.hideLocked, false, why);
+        if (r == Read::Wait) return;
+        if (r != Read::Ok) {
+            Finish(RV::Outcome::Fail, (std::string(leg.says) + ": " + why).c_str());
+            return;
+        }
+        UE_LOGI("browser-filter: leg %d ok -- %s: the boxes, their rows and the list agree", g_leg, leg.says);
+        if (++g_leg >= kLegCount) {
+            Go(Step::Away);
+            return;
+        }
+        g_posted = false;
+        Go(Step::Settle);
+        return;
+    }
+
+    case Step::Away:
+        // The pointer leaves the box: the pane drops the explanation it showed.
+        if (!g_awayPosted) {
+            g_awayPosted = true;
+            if (!PostMove({2, 2})) Finish(RV::Outcome::Invalid, "the game window was not found to post to");
+            return;
+        }
+        if (ui::server_browser_panels::Hint()[0] != '\0') return;
+        Finish(RV::Outcome::Pass, "start, incompatible, locked and both held");
+        return;
+
+    case Step::Done:
+        return;
+    }
+}
+
+}  // namespace coop::dev::browser_filter_drill

@@ -5,7 +5,6 @@
 
 #include "l10n/l10n.h"
 
-#include "coop/net/protocol.h"          // kProtocolVersion -- the version-cell mismatch tint
 #include "coop/game_build/game_build.h"
 #include "coop/session/session_manager.h"
 #include "coop/text/utf8_codec.h"       // the one owner of text encoding
@@ -239,11 +238,13 @@ bool RowPartsAt(int32_t i, RowParts& out) {
 // when the cook differs, "!0.10.0" or "!other" when the game running does, "!b146" when only the build
 // does); the details panel spells out both sides.
 std::string MismatchMark(const Row& r) {
-    const bool gameBad = !r.game.empty() && r.game != sm::GameTarget();
-    const bool protoBad = r.proto > 0 && r.proto != static_cast<int>(coop::net::kProtocolVersion);
-    if (gameBad) return "!" + r.game;
-    if (coop::game_build::DiffersFromOurs(r.gameBuild)) return "!" + coop::game_build::MarkText(r.gameBuild);
-    if (protoBad) return "!b" + std::to_string(r.proto);
+    switch (sm::VersionMismatchTier(r.game, r.proto, r.gameBuild)) {
+    case sm::VersionTier::GameTarget: return "!" + r.game;
+    case sm::VersionTier::GameBuild:  return "!" + coop::game_build::MarkText(r.gameBuild);
+    case sm::VersionTier::HostOlder:
+    case sm::VersionTier::HostNewer:  return "!b" + std::to_string(r.proto);
+    case sm::VersionTier::Compatible: break;
+    }
     return {};
 }
 
@@ -610,8 +611,6 @@ int HoveredRow() { return g_hoverRow; }
 int ShownRows() { return g_visibleRows; }
 
 int HiddenRows() { return g_hiddenRows; }
-
-bool IsIncompatible(const coop::net::lobby::LobbyRow& r) { return !MismatchMark(r).empty(); }
 
 const char* SelectedId() { return g_selectedId.c_str(); }
 

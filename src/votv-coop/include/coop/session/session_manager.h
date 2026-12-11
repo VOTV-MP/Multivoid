@@ -138,6 +138,13 @@ bool JoinLobby(const std::string& masterUrl, const std::string& lobbyId,
                const std::string& hostGame = {}, const std::string& hostGameBuild = {},
                coop::net::Refusal* refused = nullptr);
 
+// Which tier of JoinLobby's version gate refuses a host announcing this identity pair, the first that differs from ours:
+// the game target, the game build the host runs, then the build number (older or newer than ours). Compatible when none
+// does. The one place the equality rule is written: the join gate, the browser's red mark, its details line and its
+// "Hide incompatible" box all read it. Same arguments and same skipped axes (empty or zero) as JoinLobby.
+enum class VersionTier { Compatible, GameTarget, GameBuild, HostOlder, HostNewer };
+VersionTier VersionMismatchTier(const std::string& hostGame, int hostProto, const std::string& hostGameBuild);
+
 // Direct connect, which works with the master down: "host" or "host:port". Builds a direct
 // client Config and queues a session start; raises the loading state on a good address. True
 // when accepted; false on a bad address, a busy action, or a build that starts no session

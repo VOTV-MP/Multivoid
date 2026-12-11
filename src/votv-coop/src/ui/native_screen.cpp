@@ -5,6 +5,7 @@
 #include "ui/native_screen.h"
 
 #include "coop/dev/browser_state_drill.h"  // the drill's one failed index read
+#include "ui/native_pointer.h"             // the pointer: the OS cursor, or a drill's posted one
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"   // the hit-space probe's one line
@@ -13,7 +14,7 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/umg_build.h"
 
-#include <windows.h>   // GetCursorPos -- HoverTracker reads the real pointer
+#include <windows.h>   // POINT
 
 #include <cmath>
 #include <cstdlib>   // the hit probe's raisable cap reads one env var
@@ -523,8 +524,10 @@ int32_t ChildAtCursor(void* panel, int32_t count, long cx, long cy, int32_t hint
 }
 
 bool CursorInWidgetSpace(long& outX, long& outY) {
-    POINT c{};
-    if (!::GetCursorPos(&c)) return false;
+    // In the window's client pixels, from the OS cursor or from a drill's posted pointer (ui/native_pointer).
+    long clientX = 0, clientY = 0;
+    if (!ui::native_pointer::Client(clientX, clientY)) return false;
+    const POINT c{clientX, clientY};
     // One conversion per menu tick per pointer position: every hand-built hit target on a screen
     // asks in the same tick (the list's hover, the master tabs, a click), and each conversion is a
     // reflected dispatch with an allocation. The mapping cannot change within one tick at one
@@ -543,11 +546,9 @@ bool CursorInWidgetSpace(long& outX, long& outY) {
     sOk = false;
     // The client origin is half the transform; the other half is the viewport's UI scale, and
     // Slate's own inverse (CursorToWidgetAbsolute) is the only source that has both.
-    POINT cli = c;
-    if (HWND hwnd = ::GetActiveWindow()) ::ScreenToClient(hwnd, &cli);
     ue_wrap::FVector2D abs{};
     if (!U::CursorToWidgetAbsolute(
-            ue_wrap::FVector2D{static_cast<float>(cli.x), static_cast<float>(cli.y)}, abs)) {
+            ue_wrap::FVector2D{static_cast<float>(c.x), static_cast<float>(c.y)}, abs)) {
         // Fail closed, and say so once: a fallback to client pixels (the space measured wrong)
         // silently aimed every hit test at an offset on a scaled viewport instead of reporting that
         // it could not answer.
@@ -589,6 +590,10 @@ bool CursorOverWidget(void* w) {
     return WidgetContains(w, hx, hy);
 }
 
+bool ButtonHovered(void* w) {
+    return ui::native_pointer::Held() ? CursorOverWidget(w) : ue_wrap::engine::WidgetIsHovered(w);
+}
+
 void FitProbe::Tick(void* frame, void* footer, const char* layout) {
     if (!dirty_ || !frame || !footer) return;
     ue_wrap::FVector2D ftl{}, fsz{}, btl{}, bsz{};
@@ -620,10 +625,11 @@ void HoverTracker::Reset() {
 }
 
 bool HoverTracker::Poll(void* panel, int32_t shownCount) {
-    POINT c{};
-    if (!::GetCursorPos(&c)) return false;
-    const bool moved = (c.x != lastX_ || c.y != lastY_);
-    lastX_ = c.x; lastY_ = c.y;
+    // The pointer in client pixels: the OS cursor, or a drill's held one (ui/native_pointer).
+    long cx = 0, cy = 0;
+    if (!ui::native_pointer::Client(cx, cy)) return false;
+    const bool moved = (cx != lastX_ || cy != lastY_);
+    lastX_ = cx; lastY_ = cy;
 
     // The pointer is not the only thing that moves a row under it: a wheel scroll moves the rows
     // with the cursor still, and a sync changes how many there are. On a failed read the fraction
@@ -640,18 +646,12 @@ bool HoverTracker::Poll(void* panel, int32_t shownCount) {
     // next tick would see no delta and never correct it.
     pending_ = moved || scrolled;
 
-    // The cursor must be in the rect's space. GetCursorPos is desktop space and WidgetScreenRect is
-    // Slate absolute; compared directly they agree only with the window at the desktop origin, so
-    // the hit test worked in fullscreen and missed by the whole client origin in a window
-    // (measured: a pointer on a row, and the desktop comparison looking 180 px further down the
-    // list).
-    POINT cli = c;
-    if (HWND hwnd = ::GetActiveWindow()) ::ScreenToClient(hwnd, &cli);
-
-    // Then Slate's own inverse, because the client origin was only half of it: the remaining term
-    // is the viewport's UI scale, and CursorToWidgetAbsolute puts both sides of the comparison in
-    // one space wherever the window sits. Through the shared converter, so this and
-    // CursorOverWidget cannot drift into two spaces again; it fails closed.
+    // The cursor must be in the rect's space. Desktop pixels and WidgetScreenRect's Slate absolute
+    // agree only with the window at the desktop origin and no UI scale (measured: a pointer on a
+    // row, and the desktop comparison looking 180 px further down the list), so the client pixels
+    // go through Slate's own inverse, which has the viewport's UI scale too and puts both sides of
+    // the comparison in one space wherever the window sits. Through the shared converter, so this
+    // and CursorOverWidget cannot drift into two spaces again; it fails closed.
     long hx = 0, hy = 0;
     if (!CursorInWidgetSpace(hx, hy)) { index_ = -1; return true; }
 
@@ -673,9 +673,9 @@ bool HoverTracker::Poll(void* panel, int32_t shownCount) {
         const bool haveP = U::WidgetScreenRect(panel, ptl, psz);
         const int32_t hit = ChildAtCursor(panel, shownCount, hx, hy, -1);
         // The conversion is the only way this function gets a coordinate; a failure returned above.
-        UE_LOGW("native_screen[hit] desktop=(%ld,%ld) slateAbs=(%ld,%ld) "
+        UE_LOGW("native_screen[hit] client=(%ld,%ld) slateAbs=(%ld,%ld) "
                 "panel %s(%.0f,%.0f) %.0fx%.0f -> row=%d",
-                c.x, c.y, hx, hy,
+                cx, cy, hx, hy,
                 haveP ? "" : "UNREAD ", ptl.X, ptl.Y, psz.X, psz.Y, hit);
         // A miss inside the panel is the interesting miss: when the cursor is inside the list and
         // no child claims it, the whole child table (index, rect, readable or not) goes to the log,

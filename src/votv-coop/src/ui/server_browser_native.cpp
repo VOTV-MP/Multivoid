@@ -22,7 +22,9 @@
 #include "ui/server_browser_tabs.h"      // the master tabs above it
 #include "coop/net/master_slots.h"       // which master a switch landed on, for the notice
 #include "ui/native_text_field.h"        // AnyFocused() -- a focused field owns Escape
+#include "ui/native_pointer.h"            // the left button the release edge reads
 #include "coop/dev/native_text_probe.h"   // the HALT rung: can a native field take text?
+#include "coop/dev/browser_filter_drill.h"  // dev drill: the two checkboxes
 #include "coop/dev/browser_state_drill.h"  // dev drill: the failed-read hold and the button block
 #include "ui/server_browser_selftest.h"  // the dev phase machine; ships dark
 #include "ui/server_browser_surface.h"   // the dev autoopen opens the way the button does
@@ -396,6 +398,7 @@ void OnMenuTick(void* menu, void* switcher) {
         ui::server_browser_actions::Forget();
         ui::server_browser_tabs::Forget();
         ui::server_browser_filter::Forget();
+        coop::dev::browser_filter_drill::OnMenuGone();   // a drill holding the pointer will get no more ticks
         panels::Forget();
         g_page.ForgetMenu(); g_buildAttempts = 0; g_toldTheUser = false;
         rows::Attach(nullptr);   // the panel died with the menu; drop it and the row ids
@@ -463,6 +466,8 @@ void OnMenuTick(void* menu, void* switcher) {
     coop::dev::native_text_probe::Tick(rows::Panel());
     // The dev drill of the failed-read hold and the button block; off unless its row is set.
     bsd::Tick(menu, switcher, g_page.Shown());
+    // The dev drill of the two checkboxes; off unless its row is set.
+    coop::dev::browser_filter_drill::Tick(menu, g_page.Shown());
 
     // Reconcile in both directions: a sibling screen (or ESC reaching a stale widgetEnter, which
     // the game clears only on its own ESC path) can move ActiveWidgetIndex off ours, and then we
@@ -512,14 +517,26 @@ void OnMenuTick(void* menu, void* switcher) {
     // the screen out from under a button that never saw its release. IsHovered is a UFunction and
     // is called only on the release edge.
     {
-        const bool down = (::GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+        const bool down = ui::native_pointer::LeftDown();   // the OS button, or a drill's posted one
         if (!g_lmbPrimed) { g_lmbPrimed = true; g_prevLmb = down; }
         const bool releaseEdge = !down && g_prevLmb;
         g_prevLmb = down;
-        if (releaseEdge && ui::input_focus::IsOurWindowForeground()) {
+        // A hand's click needs the window in front. A drill's held pointer (ui/native_pointer) is judged against the
+        // held pointer instead: a rig runs its peers in background windows, and the drill must not take the foreground
+        // from whoever is using the machine.
+        const bool held = ui::native_pointer::Held();
+        if (releaseEdge && held && !ui::input_focus::IsOurWindowForeground()) {
+            static bool sSaid = false;
+            if (!sSaid) {
+                sSaid = true;
+                UE_LOGI("server_browser_native: a held pointer (a drill's) bypasses the foreground-window gate "
+                        "for this click; every other gate of a click holds");
+            }
+        }
+        if (releaseEdge && (held || ui::input_focus::IsOurWindowForeground())) {
             // IsHovered is right here: a real UButton answers it, and a geometry test on the same
             // button once turned a passing close into a failing one.
-            if (g_backBtn  && E::WidgetIsHovered(g_backBtn))  { Hide("BACK"); return; }
+            if (g_backBtn  && NS::ButtonHovered(g_backBtn))  { Hide("BACK"); return; }
             // The action bar before the rows: its buttons sit outside the list, and returning here
             // keeps a click on CONNECT from also reading as a click on what is behind it.
             if (ui::server_browser_actions::OnReleaseEdge()) return;

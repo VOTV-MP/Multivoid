@@ -1,10 +1,10 @@
 // ui/server_browser_filter.h -- the server browser's two checkboxes beside Back: "Hide incompatible" and "Hide locked".
 //
-// Checked, the first leaves out every lobby the join gate would refuse (ui/server_browser_rows owns that test) and the second
-// every lobby that asks for a password; unchecked, they show with their red mark or padlock. Each choice is remembered in the
-// ini (browser.hide_incompatible, browser.hide_locked), and the status pane says how many are hidden, so a filtered list never
-// reads as an empty master. The state is here and any surface reads it; the widgets are the native browser's, spawned from the
-// kit, as the game's font has no check glyph.
+// Checked, the first leaves out every lobby the join gate would refuse (coop::session_manager::VersionMismatchTier, the gate's
+// own test) and the second every lobby that asks for a password; unchecked, they show with their red mark or padlock. Each
+// choice is remembered in the ini (browser.hide_incompatible, browser.hide_locked), and the status pane says how many are
+// hidden, so a filtered list never reads as an empty master. The state is here and any surface reads it; the widgets are the
+// native browser's, spawned from the kit, as the game's font has no check glyph.
 
 #pragma once
 
@@ -18,6 +18,9 @@ enum class Filter { Incompatible, Locked };
 
 // Whether the list leaves these lobbies out. Any thread.
 bool Hides(Filter f);
+
+// What the box does, in a sentence, through l10n: the fallback's `(?)` tooltip and the native status pane's hover line.
+const char* Explain(Filter f);
 
 // Sets it and remembers it in the ini. Repaints the box if it is built, so a game-thread call.
 void SetHides(Filter f, bool hide);
@@ -42,5 +45,8 @@ bool OnReleaseEdge(bool& changed);
 
 // One whole control, what a click lands on. Null before Build.
 void* Box(Filter f);
+
+// Whether the pointer was last found on this control, by the hover pass that also sets the status pane's explanation of it.
+bool Hovered(Filter f);
 
 }  // namespace ui::server_browser_filter

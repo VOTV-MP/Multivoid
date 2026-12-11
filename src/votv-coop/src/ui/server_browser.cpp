@@ -12,10 +12,9 @@
 
 #include "ui/host_save_picker.h"
 #include "ui/menu_sfx.h"        // native VOTV button click + rollover sounds
-#include "coop/net/protocol.h"  // kProtocolVersion (the "Ver" mismatch tint)
+#include "coop/net/protocol.h"  // kDefaultPort
 #include "ui/server_browser_filter.h"
-#include "ui/server_browser_rows.h"   // IsIncompatible, the one test
-#include "coop/game_build/game_build.h"
+#include "l10n/l10n.h"
 #include "coop/session/session_manager.h"
 #include "coop/config/config.h"   // local-only ini persistence for the name + last direct address
 #include "ui/scale.h"
@@ -44,6 +43,12 @@ std::atomic<bool> g_justOpened{false};   // Open() -> Render triggers one auto-r
 // Render-thread-only UI state.
 std::vector<Row> g_rows;
 std::string g_rowsMaster;   // the master g_rows were listed on; kept, so a frame's copy reuses it
+// What g_rows were copied at: the fetch generation and the checkboxes. A mismatch with either re-copies and re-filters.
+constexpr uint64_t kNoRowsYet = ~uint64_t{0};
+uint64_t g_rowsGen = kNoRowsYet;
+unsigned g_rowsFilters = 0;
+int      g_hiddenRows = 0;   // lobbies the master listed that the checkboxes left out
+char     g_hiddenText[96] = {};   // "N hidden", formatted when g_hiddenRows is
 // THE SELECTION IS A LOBBY ID, NOT A ROW INDEX.
 //
 // A row index is read positionally by the footer's Connect, so a lobby appearing or leaving between
@@ -79,6 +84,7 @@ void Render() {
     // Auto-refresh once when the browser is opened (so the list isn't stale/empty) + load
     // the current nickname (config default, or whatever the user last set) into the field.
     if (g_justOpened.exchange(false, std::memory_order_relaxed)) {
+        g_rowsGen = kNoRowsYet;   // a reopen reads the list afresh
         sm::Refresh();
         std::snprintf(g_nick, sizeof(g_nick), "%s", sm::Nickname().c_str());
         // Restore the last direct-connect address the user typed (persisted locally
@@ -88,10 +94,22 @@ void Render() {
     }
     // Pull the latest fetched rows (cheap copy of a small list; render thread only), and the
     // master they came from, which a join from them goes through.
-    sm::CopyRows(g_rows, &g_rowsMaster);
-    g_rows.erase(std::remove_if(g_rows.begin(), g_rows.end(),
-                                [](const Row& r) { return ui::server_browser_filter::Leaves(r); }),
-                 g_rows.end());
+    // Copied and filtered when a fetch landed or a checkbox moved, not every frame: the list changes with neither.
+    {
+        namespace F = ui::server_browser_filter;
+        const unsigned filters = (F::Hides(F::Filter::Incompatible) ? 1u : 0u) | (F::Hides(F::Filter::Locked) ? 2u : 0u);
+        if (g_rowsGen != sm::RowsGeneration() || g_rowsFilters != filters) {
+            g_rowsGen = sm::CopyRows(g_rows, &g_rowsMaster);
+            g_rowsFilters = filters;
+            const size_t listed = g_rows.size();
+            g_rows.erase(std::remove_if(g_rows.begin(), g_rows.end(), [](const Row& r) { return F::Leaves(r); }),
+                         g_rows.end());
+            g_hiddenRows = static_cast<int>(listed - g_rows.size());
+            // Formatted here, when the count can have changed, not in every frame it is drawn.
+            if (g_hiddenRows > 0)
+                l10n::Fmt(g_hiddenText, sizeof(g_hiddenText), l10n::T("%d hidden"), g_hiddenRows);
+        }
+    }
     // Drop a selection whose lobby has left the list: the host quit while the browser
     // was open and there is nothing to connect to. No index clamp is needed or correct.
     if (!g_selectedId.empty()) {
@@ -198,12 +216,24 @@ void Render() {
                                        ImGuiTableFlags_PadOuterX;
         namespace F = ui::server_browser_filter;
         bool hideIncompatible = F::Hides(F::Filter::Incompatible);
-        if (ImGui::Checkbox("Hide incompatible servers", &hideIncompatible))
+        if (ImGui::Checkbox(l10n::Label(l10n::Tc("server_browser", "Hide incompatible"), "hideIncompatible"), &hideIncompatible))
             F::SetHides(F::Filter::Incompatible, hideIncompatible);
         ImGui::SameLine();
+        ImGui::TextDisabled("(?)");
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("%s", F::Explain(F::Filter::Incompatible));
+        ImGui::SameLine();
         bool hideLocked = F::Hides(F::Filter::Locked);
-        if (ImGui::Checkbox("Hide locked servers", &hideLocked))
+        if (ImGui::Checkbox(l10n::Label(l10n::Tc("server_browser", "Hide locked"), "hideLocked"), &hideLocked))
             F::SetHides(F::Filter::Locked, hideLocked);
+        ImGui::SameLine();
+        ImGui::TextDisabled("(?)");
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("%s", F::Explain(F::Filter::Locked));
+        if (g_hiddenRows > 0) {
+            ImGui::SameLine();
+            ImGui::TextDisabled("%s", g_hiddenText);
+        }
         if (ImGui::BeginTable("##serverlist", 7, tflags, ImVec2(0.0f, -footer))) {
             ImGui::TableSetupScrollFreeze(0, 1);
             ImGui::TableSetupColumn("",        ImGuiTableColumnFlags_WidthFixed, S(22.0f));   // lock
@@ -258,12 +288,8 @@ void Render() {
                 // refuses on, so amber ALWAYS means "join will be refused with a popup". Unknown
                 // fields (a pre-field host) skip their axis; an empty game falls back to the legacy
                 // version tag, where old hosts announced their game version.
-                const bool gameMismatch = (!r.game.empty() && r.game != sm::GameTarget()) ||
-                                          coop::game_build::DiffersFromOurs(r.gameBuild);
                 const bool verMismatch =
-                    gameMismatch ||
-                    (r.proto > 0 &&
-                     r.proto != static_cast<int>(coop::net::kProtocolVersion));
+                    sm::VersionMismatchTier(r.game, r.proto, r.gameBuild) != sm::VersionTier::Compatible;
                 std::string verCell = !r.game.empty() ? r.game : r.version;
                 if (r.proto > 0) verCell += " b" + std::to_string(r.proto);
                 if (verMismatch)

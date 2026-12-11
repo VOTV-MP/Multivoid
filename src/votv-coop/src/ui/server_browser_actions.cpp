@@ -225,11 +225,11 @@ bool OnReleaseEdge() {
     // Order matches nothing in particular: the rects do not overlap, so at most one can answer.
     // First hit wins and stops. Hover on real buttons (see the note in the browser's chrome
     // poll); the mechanism is split by widget kind, not by screen.
-    if (g_connect && E::WidgetIsHovered(g_connect)) { DoConnect(); return true; }
-    if (g_host    && E::WidgetIsHovered(g_host))    { DoHost();    return true; }
-    if (g_refresh && E::WidgetIsHovered(g_refresh)) { DoRefresh(); return true; }
-    if (g_direct  && E::WidgetIsHovered(g_direct))  { DoDirect();  return true; }
-    if (g_rename  && E::WidgetIsHovered(g_rename))  { DoRename();  return true; }
+    if (g_connect && NS::ButtonHovered(g_connect)) { DoConnect(); return true; }
+    if (g_host    && NS::ButtonHovered(g_host))    { DoHost();    return true; }
+    if (g_refresh && NS::ButtonHovered(g_refresh)) { DoRefresh(); return true; }
+    if (g_direct  && NS::ButtonHovered(g_direct))  { DoDirect();  return true; }
+    if (g_rename  && NS::ButtonHovered(g_rename))  { DoRename();  return true; }
     return false;
 }
 

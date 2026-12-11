@@ -57,6 +57,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/host_settle_drill.cpp
     src/coop/dev/spawn_match_probe.cpp
     src/coop/dev/native_text_probe.cpp
+    src/coop/dev/browser_filter_drill.cpp
     src/coop/dev/browser_state_drill.cpp
     src/coop/dev/eid_lifetime_trace.cpp
     src/coop/dev/join_window_pos_trace.cpp

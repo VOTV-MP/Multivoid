@@ -6,10 +6,13 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/browser_filter_drill.h"   // the red arms switch one filter off
 #include "coop/net/lobby_client.h"
+#include "coop/session/session_manager.h"    // VersionMismatchTier, the Join gate's own test
 #include "coop/text/utf8_codec.h"
 #include "ui/native_screen.h"
-#include "ui/server_browser_rows.h"
+#include "ui/native_pointer.h"
+#include "ui/server_browser_panels.h"   // the status pane shows a box's explanation while the pointer is on it
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
@@ -56,6 +59,7 @@ Control g_controls[] = {
 
 long g_lastX = -1, g_lastY = -1;
 bool g_settlePending = false;
+int  g_hinted = -1;   // the control whose explanation the status pane shows, or -1
 
 Control& Of(Filter f) { return g_controls[static_cast<int>(f)]; }
 
@@ -116,10 +120,20 @@ bool BuildOne(void* parent, Control& c) {
 
 bool Hides(Filter f) { return Read(Of(f)); }
 
+const char* Explain(Filter f) {
+    return f == Filter::Locked
+               ? l10n::T("Leaves out servers that ask for a password.")
+               : l10n::T("Leaves out servers that run a different game version or mod build than yours, which the Join "
+                         "button would refuse.");
+}
+
 void SetHides(Filter f, bool hide) {
     Control& c = Of(f);
     c.hide.store(hide ? 1 : 0, std::memory_order_relaxed);
-    if (coop::config::SetValue(c.row, hide ? "1" : "0") == coop::config::SetResult::Saved)
+    namespace D = coop::dev::browser_filter_drill;
+    if (D::Disabled(D::Fix::Persist)) {
+        // A red arm: the box moves and the write is skipped.
+    } else if (coop::config::SetValue(c.row, hide ? "1" : "0") == coop::config::SetResult::Saved)
         UE_LOGI("server_browser_filter: %s %s (remembered)", c.what, hide ? "hidden" : "shown");
     else
         UE_LOGW("server_browser_filter: %s %s, but multivoid.ini could not remember it", c.what, hide ? "hidden" : "shown");
@@ -127,8 +141,12 @@ void SetHides(Filter f, bool hide) {
 }
 
 bool Leaves(const coop::net::lobby::LobbyRow& r) {
-    return (r.locked && Hides(Filter::Locked)) ||
-           (Hides(Filter::Incompatible) && ui::server_browser_rows::IsIncompatible(r));
+    namespace D = coop::dev::browser_filter_drill;
+    // The Join gate's own test, not a second copy of it: what Join would refuse is what the box hides.
+    return (r.locked && Hides(Filter::Locked) && !D::Disabled(D::Fix::Locked)) ||
+           (Hides(Filter::Incompatible) && !D::Disabled(D::Fix::Incompatible) &&
+            coop::session_manager::VersionMismatchTier(r.game, r.proto, r.gameBuild) !=
+                coop::session_manager::VersionTier::Compatible);
 }
 
 bool Build(void* parent) {
@@ -146,28 +164,46 @@ void Forget() {
     }
     g_lastX = g_lastY = -1;
     g_settlePending = false;
+    g_hinted = -1;
 }
 
 void Sync() {
-    for (Control& c : g_controls) Paint(c);
+    // A screen just shown: nothing is hovered until the pointer is read again, and the pane carries no hint.
+    for (Control& c : g_controls) {
+        c.hovered = false;
+        Paint(c);
+    }
+    g_lastX = g_lastY = -1;
+    if (g_hinted >= 0) ui::server_browser_panels::SetHint(nullptr);
+    g_hinted = -1;
 }
 
 void UpdateHover() {
     if (!g_controls[0].box) return;
-    POINT p{};
-    if (!::GetCursorPos(&p)) return;
-    const bool moved = (p.x != g_lastX || p.y != g_lastY);
+    long px = 0, py = 0;
+    if (!ui::native_pointer::Client(px, py)) return;
+    const bool moved = (px != g_lastX || py != g_lastY);
     if (!moved && !g_settlePending) return;
-    g_lastX = p.x;
-    g_lastY = p.y;
+    g_lastX = px;
+    g_lastY = py;
     g_settlePending = moved;   // one more pass after motion stops: Slate lays out a tick behind
     long hx = 0, hy = 0;
     const bool placed = NS::CursorInWidgetSpace(hx, hy);
-    for (Control& c : g_controls) {
+    int over = -1;
+    for (int i = 0; i < static_cast<int>(std::size(g_controls)); ++i) {
+        Control& c = g_controls[i];
         const bool hit = placed && c.box && NS::WidgetContains(c.box, hx, hy);
+        if (hit) over = i;
         if (hit == c.hovered) continue;
         c.hovered = hit;
         Paint(c);
+    }
+    // The box's explanation in the status pane while the pointer is on it; the pane is restored when it leaves.
+    if (over != g_hinted) {
+        g_hinted = over;
+        namespace D = coop::dev::browser_filter_drill;
+        ui::server_browser_panels::SetHint(over < 0 || D::Disabled(D::Fix::Hint) ? nullptr
+                                                                                 : Explain(static_cast<Filter>(over)));
     }
 }
 
@@ -186,5 +222,7 @@ bool OnReleaseEdge(bool& changed) {
 }
 
 void* Box(Filter f) { return Of(f).box; }
+
+bool Hovered(Filter f) { return Of(f).hovered; }
 
 }  // namespace ui::server_browser_filter

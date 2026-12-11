@@ -214,6 +214,12 @@ bool CursorInWidgetSpace(long& outX, long& outY);
 // comes through here, so there is one hit-test mechanism.
 bool CursorOverWidget(void* w);
 
+// Whether the pointer is on a real UButton, as a click's release edge asks. A hand's pointer is asked of Slate
+// (IsHovered): a geometry test on the same button once turned a passing close into a failing one. A drill's held
+// pointer (ui/native_pointer) is not Slate's, which hovers what the OS cursor rests on, so the held one is judged by the
+// button's geometry; a release the drill posts can then never click what the real cursor is on.
+bool ButtonHovered(void* w);
+
 // The same test with the cursor already resolved, for a sweep over several widgets: the
 // conversion is the expensive half (a reflected dispatch and an allocation), and N calls of
 // CursorOverWidget pay N conversions for one cursor. Resolve once with CursorInWidgetSpace, then this per widget. The

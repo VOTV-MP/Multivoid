@@ -253,6 +253,10 @@ msgid "%d direct"
 msgstr "[[%d direct]]"
 
 #, c-format
+msgid "%d hidden"
+msgstr "[[%d hidden]]"
+
+#, c-format
 msgid "%d items"
 msgstr "[[%d items]]"
 
@@ -795,6 +799,12 @@ msgstr "[[Last seen]]"
 #, c-format
 msgid "Last seen: %ds ago"
 msgstr "[[Last seen: %ds ago]]"
+
+msgid "Leaves out servers that ask for a password."
+msgstr "[[Leaves out servers that ask for a password.]]"
+
+msgid "Leaves out servers that run a different game version or mod build than yours, which the Join button would refuse."
+msgstr "[[Leaves out servers that run a different game version or mod build than yours, which the Join button would refuse.]]"
 
 msgid "Left the session."
 msgstr "[[Left the session.]]"

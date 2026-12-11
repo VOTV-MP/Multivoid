@@ -45,4 +45,12 @@ void Sync(bool force);
 // minutes ago is not status.
 void SetNotice(const char* utf8);
 
+// A HOVER'S EXPLANATION, shown on the notice line for as long as the pointer is on the control it explains. A fresh
+// notice keeps the line (a click's answer is never hidden by a pointer resting on a box) and the hint takes it when the
+// notice expires; null drops the hint and the pane is as it was.
+void SetHint(const char* utf8);
+
+// The hint now shown, empty when none.
+const char* Hint();
+
 }  // namespace ui::server_browser_panels

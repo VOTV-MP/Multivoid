@@ -686,6 +686,16 @@ CFG_ENUM(browser_state_drill, "browser_state_drill", "dev", "off", "off|green|re
     "'red_block', 'red_hold', 'red_hide' and 'red_bound' "
     "(developer red arms, never set) switch off one fix each; each expects FAIL on its own leg. "
     "'rig: VERDICT browser-state'. Writes the switcher index.")
+CFG_ENUM(browser_filter_drill, "browser_filter_drill", "dev", "off", "off|green|red_incompatible|red_locked|red_ini|red_hint",
+    "VOTVCOOP_BROWSER_FILTER_DRILL",
+    "Drill (solo, at the main menu, native browser on, browser_autoopen off, net.masters at a master that lists "
+    "incompatible and locked servers, e.g. tools/fake_master.py --mismatch-every): presses the browser's 'Hide "
+    "incompatible' and 'Hide locked' boxes with posted mouse messages and judges that each press leaves both boxes, "
+    "the ini file's rows and the list as the master's own rows give. 'green' clears both first, then checks "
+    "incompatible, unchecks it, checks locked and checks both, judging too that the status pane explains each box under "
+    "the pointer. The red arms (developer only, never set) each break one thing and expect FAIL on the first press that uses it: "
+    "red_incompatible and red_locked leave that box's servers in the list, red_ini skips the ini write, red_hint sets no "
+    "explanation. 'rig: VERDICT browser-filter'. Writes the two browser.hide_* rows.")
 CFG_FLAG(script_gate_drill, "script_gate_drill", "dev", false, "VOTVCOOP_RUN_SCRIPT_GATE_DRILL",
     "Drill (solo or host): the script-body gate refuses Blueprint verbs per call on one of two signal "
     "servers on every dispatch route, reads an out parameter through the frame, and watches two classes' "

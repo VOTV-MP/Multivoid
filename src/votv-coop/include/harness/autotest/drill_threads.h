@@ -278,7 +278,5 @@ DWORD WINAPI SwitchDrillThread(LPVOID arg);
 // churn_drill, both peers -- harness/autotest/autotest_churn.cpp
 DWORD WINAPI ChurnDrillThread(LPVOID arg);
 
-// VOTVCOOP_RUN_BROWSER_FILTER, the main menu (harness.cpp) -- harness/autotest/autotest_browser_filter.cpp
-DWORD WINAPI BrowserFilterThread(LPVOID arg);
 
 }  // namespace harness::autotest

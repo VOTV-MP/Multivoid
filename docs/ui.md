@@ -33,9 +33,13 @@ list with name, players, version, world and age, one word for how a lobby's play
 connection line),
 an amber mark on a version pair that differs from ours, which always means the connect will be
 refused, a Host button and a Join. A "Hide incompatible" checkbox beside Back leaves those
-refused lobbies out of the list, and a "Hide locked" one beside it the lobbies that ask for a
-password; the status pane says how many are hidden. Both start unchecked and are remembered in
-`browser.hide_incompatible` and `browser.hide_locked` (`ui/server_browser_filter`). A row of tabs
+refused lobbies out of the list (the Join gate's own test, `session_manager::VersionMismatchTier`),
+and a "Hide locked" one beside it the lobbies that ask for a password; the status pane says how
+many are hidden, and shows a box's explanation on its notice line while the pointer is on it (a
+fresh notice keeps the line until it expires). Both start unchecked and are remembered in
+`browser.hide_incompatible` and `browser.hide_locked` (`ui/server_browser_filter`); the list is
+filtered when a fetch lands or a box is pressed. The fallback browser has the same two boxes,
+each with a `(?)` tooltip. A row of tabs
 above the list picks which master's list it is, one tab per master, the chosen one filled; the
 choice is remembered in the ini and is also where a hosted game is listed
 (`ui/server_browser_tabs`, [master-server.md](master-server.md)). When a master stops answering,

@@ -7,7 +7,6 @@
 #include "coop/net/lobby_client.h"
 #include "coop/game_build/game_build.h"
 #include "coop/net/master_slots.h"      // the list the alarm names, and whether another exists
-#include "coop/net/protocol.h"            // kProtocolVersion -- which side must update
 #include "coop/session/session_manager.h"
 #include "coop/text/utf8_codec.h"         // the one owner of text encoding; names and status sentences arrive as UTF-8
 #include "ui/native_screen.h"
@@ -93,6 +92,7 @@ Line g_sCount, g_sFresh, g_sAlarm, g_sNotice, g_sUpdate, g_sNick;
 
 uint64_t g_noticeUntilMs = 0;
 std::string g_notice;
+std::string g_hint;   // a hover's explanation: shown on the notice line while no fresh notice holds it
 uint64_t g_lastPaintMs = 0;
 // A second, because the fastest thing on either pane is a whole-seconds counter. Anything
 // faster would repaint identical text; anything slower would visibly lag the clock.
@@ -226,6 +226,7 @@ void Forget() {
     g_dName = g_dWorld = g_dVersion = g_dPlayers = g_dConn = g_dSeen = Line{};
     g_sCount = g_sFresh = g_sAlarm = g_sNotice = g_sUpdate = g_sNick = Line{};
     g_notice.clear();
+    g_hint.clear();
     g_noticeUntilMs = 0;
     g_lastPaintMs = 0;
 }
@@ -236,6 +237,13 @@ void SetNotice(const char* utf8) {
     g_noticeUntilMs = ::GetTickCount64() + kNoticeMs;
     Sync(true);
 }
+
+void SetHint(const char* utf8) {
+    g_hint = utf8 ? utf8 : "";
+    Sync(true);
+}
+
+const char* Hint() { return g_hint.c_str(); }
 
 void Sync(bool force) {
     const uint64_t now = ::GetTickCount64();
@@ -268,10 +276,7 @@ void Sync(bool force) {
         // (neither side is behind; they target different game builds and one has the wrong mod
         // release); a lower build number on the host means the host is behind; a higher one means
         // we are.
-        const bool gameBad = !r.game.empty() && r.game != sm::GameTarget();
-        const bool buildBad = !gameBad && coop::game_build::DiffersFromOurs(r.gameBuild);
-        const int ourProto = static_cast<int>(coop::net::kProtocolVersion);
-        const bool protoBad = r.proto > 0 && r.proto != ourProto;
+        const sm::VersionTier tier = sm::VersionMismatchTier(r.game, r.proto, r.gameBuild);
         // The game target, build number and master's version are identifiers; the word "unknown" is not.
         const std::string which =
             r.game.empty() ? (r.version.empty() ? std::string(l10n::T("unknown")) : r.version)
@@ -279,24 +284,24 @@ void Sync(bool force) {
         const std::string build = r.proto > 0 ? " b" + std::to_string(r.proto) : std::string();
         // One msgid per verdict: the clause is a sentence's end and moves with the language.
         char ver[256];
-        if (gameBad) {
+        if (tier == sm::VersionTier::GameTarget) {
             l10n::Fmt(ver, sizeof(ver),
                       l10n::T("Version: %1$s%2$s  -- built for a different game version"),
                       which.c_str(), build.c_str());
-        } else if (buildBad) {
+        } else if (tier == sm::VersionTier::GameBuild) {
             l10n::Fmt(ver, sizeof(ver), l10n::T("Version: %1$s%2$s  -- the host's game is VOTV %3$s"),
                       which.c_str(), build.c_str(), coop::game_build::VersionText(r.gameBuild).c_str());
-        } else if (protoBad && r.proto < ourProto) {
+        } else if (tier == sm::VersionTier::HostOlder) {
             l10n::Fmt(ver, sizeof(ver), l10n::T("Version: %1$s%2$s  -- the host must update"),
                       which.c_str(), build.c_str());
-        } else if (protoBad) {
+        } else if (tier == sm::VersionTier::HostNewer) {
             l10n::Fmt(ver, sizeof(ver), l10n::T("Version: %1$s%2$s  -- you must update"),
                       which.c_str(), build.c_str());
         } else {
             l10n::Fmt(ver, sizeof(ver), l10n::T("Version: %1$s%2$s"), which.c_str(),
                       build.c_str());
         }
-        g_dVersion.SetColor(gameBad || buildBad || protoBad ? kBad : kDim);
+        g_dVersion.SetColor(tier != sm::VersionTier::Compatible ? kBad : kDim);
         g_dVersion.Set(ver);
 
         char players[256];
@@ -383,7 +388,7 @@ void Sync(bool force) {
     g_sAlarm.Set(alarm);
 
     if (now >= g_noticeUntilMs) g_notice.clear();
-    g_sNotice.Set(g_notice);
+    g_sNotice.Set(g_notice.empty() ? g_hint : g_notice);
 
     // The pane shows the update line only when the check found something to say, composed here in the
     // player's language; the stored line stays English for the menu's label and the log. One msgid per kind:

@@ -4,6 +4,7 @@
 
 #include "coop/net/master_slots.h"
 #include "coop/text/utf8_codec.h"   // the labels are ASCII, but every widget text goes through one codec
+#include "ui/native_pointer.h"
 #include "ui/native_screen.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -141,12 +142,12 @@ void Sync() {
 
 void UpdateHover() {
     if (g_tabs.empty()) return;
-    POINT p{};
-    if (!::GetCursorPos(&p)) return;
-    const bool moved = (p.x != g_lastX || p.y != g_lastY);
+    long px = 0, py = 0;
+    if (!ui::native_pointer::Client(px, py)) return;
+    const bool moved = (px != g_lastX || py != g_lastY);
     if (!moved && !g_settlePending) return;
-    g_lastX = p.x;
-    g_lastY = p.y;
+    g_lastX = px;
+    g_lastY = py;
     g_settlePending = moved;   // one more pass after motion stops: Slate lays out a tick behind
     long hx = 0, hy = 0;
     const int hit = NS::CursorInWidgetSpace(hx, hy) ? TabAt(hx, hy) : -1;

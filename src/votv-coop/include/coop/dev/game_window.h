@@ -1,7 +1,7 @@
 // coop/dev/game_window.h -- [dev] the game's own top-level window, found from the game thread that created it, and a
 // key pressed on it as the OS delivers a press: a keyboard message the window's queue turns into the event Slate
-// routes to the focused widget. The input seam a drill presses at when a widget reads the key itself (the desk atlas's
-// OnKeyDown). Game thread.
+// routes to the focused widget, or a mouse message at a client pixel. The input seam a drill presses at when a widget
+// reads the key itself (the desk atlas's OnKeyDown). Game thread.
 
 #pragma once
 
@@ -27,6 +27,11 @@ bool PostKeyPress(unsigned vk);
 // A WM_CHAR for `c` posted to the game window: the character message the window's queue would
 // have produced from a typed key. False without a window.
 bool PostChar(wchar_t c);
+
+// A mouse message (WM_MOUSEMOVE, WM_LBUTTONDOWN, WM_LBUTTONUP) posted to the game window at client pixel (x, y), with
+// `keys` as its wParam. The OS cursor is not touched: a drill uses it where the real mouse must stay untouched.
+// False without a window.
+bool PostMouse(unsigned msg, int x, int y, uintptr_t keys);
 
 // The virtual key of a key the game displays as `displayName` (Key_GetDisplayName: a letter, a digit, "Space Bar",
 // "Enter", "Tab", "Backspace", "Escape"), 0 for one this table does not know.
