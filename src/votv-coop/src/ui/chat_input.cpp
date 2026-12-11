@@ -11,6 +11,9 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/player/roster.h"
+#include "ui/chat_emoji_picker.h"
+#include "ui/chat_emoji_popup.h"
+#include "ui/chat_emotes.h"
 #include "ui/fonts.h"
 #include "ui/scale.h"
 
@@ -90,19 +93,37 @@ bool BreakCompletion() {
     return v;
 }
 
-void ResetCompletion() {
+// The command popup's state back to nothing: no candidates, no Tab cycle.
+void ClearCommandState() {
     g_selIdx = 0;
     g_comp = {};
     g_lastCompText.clear();
     g_lastCompCursor = -1;
-    g_applyPending = false;
     g_cycling = false;
 }
 
-// What Open and Close ask for: the completion state and the cursor back to a fresh bar.
+void ResetCompletion() {
+    ClearCommandState();
+    ui::chat_emoji_popup::Reset();
+    g_applyPending = false;
+}
+
+// What Open and Close ask for: the completion state, the emoji picker and the cursor back to a fresh bar.
 void ResetBar() {
     ResetCompletion();
+    ui::chat_emoji_picker::Close();
     g_cursorByte = 0;
+}
+
+// An edit an emoji popup or the picker asks for, applied like a command candidate: in the next
+// frame's InputText callback.
+void QueueEdit(const ui::chat_input::Insert& e) {
+    g_cycling = false;
+    g_applyFrom = e.from;
+    g_applyLen = e.len;
+    g_applyText = e.text;
+    g_applyPending = true;
+    g_focusPending = true;
 }
 
 void QueueInsert(const coop::commands::CompletionResult& comp, int idx, bool isTabCycle) {
@@ -140,9 +161,11 @@ void QueueInsert(const coop::commands::CompletionResult& comp, int idx, bool isT
 // the catalog never needs a refresh; the player list is as of the last keystroke.
 void RefreshCompletion(const char* buf, int cursorPos) {
     if (buf[0] != '/') {
-        ResetCompletion();
+        ClearCommandState();
+        ui::chat_emoji_popup::Refresh(buf, cursorPos);
         return;
     }
+    ui::chat_emoji_popup::Reset();
     const int clampedCursor = std::clamp(cursorPos, 1, static_cast<int>(std::strlen(buf)));
     const std::string_view afterSlash(buf + 1, static_cast<size_t>(clampedCursor - 1));
     if (clampedCursor == g_lastCompCursor && afterSlash == g_lastCompText) return;
@@ -208,7 +231,15 @@ int InputCallback(ImGuiInputTextCallbackData* data) {
 
     if (data->EventFlag == ImGuiInputTextFlags_CallbackCompletion) {
         ++g_tabsHandled;
-        if (data->Buf[0] != '/') return 0;  // Tab on a line that is not a command does nothing
+        if (data->Buf[0] != '/') {
+            // Tab on a line that is not a command takes the highlighted emoji, when the popup shows any.
+            RefreshCompletion(data->Buf, data->CursorPos);
+            if (const auto edit = ui::chat_emoji_popup::Accept()) {
+                QueueEdit(*edit);
+                ApplyPendingTo(data);
+            }
+            return 0;
+        }
         if (!g_cycling) RefreshCompletion(data->Buf, data->CursorPos);
         const auto& src = g_cycling ? g_cycleComp : g_comp;
         if (src.candidates.empty()) return 0;
@@ -226,6 +257,11 @@ int InputCallback(ImGuiInputTextCallbackData* data) {
         if (data->EventKey == ImGuiKey_UpArrow) g_selIdx = (g_selIdx - 1 + n) % n;
         else if (data->EventKey == ImGuiKey_DownArrow) g_selIdx = (g_selIdx + 1) % n;
         g_cycling = false;
+        return 0;
+    }
+    if (g_histPos < 0 && data->Buf[0] != '/' && ui::chat_emoji_popup::Visible()) {
+        if (data->EventKey == ImGuiKey_UpArrow) ui::chat_emoji_popup::Move(-1);
+        else if (data->EventKey == ImGuiKey_DownArrow) ui::chat_emoji_popup::Move(1);
         return 0;
     }
 
@@ -376,6 +412,8 @@ void Render() {
     const int pick = g_pickRequest.exchange(-1, std::memory_order_acq_rel);
     if (pick >= 0) PickCandidate(g_cycling ? g_cycleComp : g_comp, pick);
 
+    ui::chat_emotes::EnsureLoaded();
+
     ImFont* chatFont = ui::fonts::FontFor(ui::fonts::Role::Chat);
     if (chatFont) ImGui::PushFont(chatFont);
 
@@ -398,9 +436,11 @@ void Render() {
         ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings |
         ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoNav;
     float popupY = inputY + S(32.f);
+    float pickerRightX = pad + colW;
     if (ImGui::Begin("##coop_chat_input", nullptr, flags)) {
         ImGui::TextDisabled("%s", l10n::T("say:"));
         ImGui::SameLine();
+        const float btnSize = ImGui::GetFrameHeight();
         const float fieldW = colW - ImGui::GetCursorPosX();
         ImGui::SetNextItemWidth(fieldW > S(160.f) ? fieldW : S(160.f));
         if (g_focusPending) { ImGui::SetKeyboardFocusHere(); g_focusPending = false; }
@@ -414,7 +454,12 @@ void Render() {
                 ImGuiInputTextFlags_CallbackAlways,
             &InputCallback);
         PublishView(ImGui::IsItemActive());
-        if (g_buf[0] == '/' && !g_cycling) RefreshCompletion(g_buf, g_cursorByte);
+        if (!g_cycling) RefreshCompletion(g_buf, g_cursorByte);
+
+        ImGui::SameLine(0.f, S(6.f));
+        pickerRightX = ImGui::GetCursorScreenPos().x + btnSize;
+        if (ui::chat_emoji_picker::DrawButton(btnSize)) g_focusPending = true;
+
         popupY = ImGui::GetWindowPos().y + ImGui::GetWindowSize().y + S(4.f);
         if (submitted) {
             if (g_buf[0] != '\0') {
@@ -434,7 +479,15 @@ void Render() {
     }
     ImGui::End();
 
-    if (IsOpen()) DrawCompletionPopup(pad, popupY, colW);
+    if (IsOpen()) {
+        if (g_buf[0] == '/') {
+            DrawCompletionPopup(pad, popupY, colW);
+        } else if (const auto edit = ui::chat_emoji_popup::Draw(pad, popupY, colW)) {
+            QueueEdit(*edit);
+        }
+        const size_t cursor = static_cast<size_t>(std::clamp(g_cursorByte, 0, static_cast<int>(std::strlen(g_buf))));
+        if (const auto edit = ui::chat_emoji_picker::DrawGrid(pickerRightX, popupY, cursor)) QueueEdit(*edit);
+    }
 
     if (chatFont) ImGui::PopFont();
 }

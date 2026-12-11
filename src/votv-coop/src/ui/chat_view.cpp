@@ -3,6 +3,8 @@
 #include "ui/chat_view.h"
 
 #include "coop/comms/chat_feed.h"
+#include "coop/comms/chat_rich.h"
+#include "ui/chat_emotes.h"
 #include "ui/chat_input.h"
 #include "ui/fonts.h"
 #include "ui/scale.h"
@@ -14,8 +16,12 @@
 #include <algorithm>
 #include <cfloat>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <string>
+#include <string_view>
+#include <vector>
 
 namespace ui::chat_view {
 namespace {
@@ -94,34 +100,147 @@ void SetPinned(bool pinned) {
 
 constexpr int kEntryRowCap = 16;   // most a single entry may wrap into
 
-// Derived, not chosen: a hand-written ceiling below what the store can publish stopped the
-// build loop early, so paging back could never reach the oldest history although the rows
-// existed. The bound moves with the store by construction.
-constexpr int kRowCap = coop::chat_feed::kMaxSnapshotLines * kEntryRowCap;
-
-struct Row {
-    int         line = 0;   // index into the snapshot
-    int         sub = 0;    // which wrapped row of that line
-    const char* b = nullptr;
-    const char* e = nullptr;
+// One run of a wrapped row: text in one style, or one emote. A row is the pieces between two wrap points.
+struct VisualPiece {
+    bool isEmote = false;
+    bool isNick  = false;
+    bool shake   = false;
+    bool rainbow = false;
+    coop::chat_rich::EmoteEffect emoteEffect = coop::chat_rich::EmoteEffect::None;
+    std::string text;
 };
 
-// The wrap memo. Wrapping runs a length and a word-wrap measure over every published entry to
+struct VisualRow {
+    int line = 0;   // index into the snapshot
+    int sub  = 0;   // which wrapped row of that line
+    std::vector<VisualPiece> pieces;
+};
+
+// The wrap memo. Wrapping runs a parse and a word-wrap measure over every published entry to
 // draw the handful of rows that fit, and the full set is needed since page-up pages through
 // it, so the fix is not recomputing an answer that did not change. The wrap depends on
-// exactly four things: which rows are published (the snapshot's generation), the wrap width,
+// exactly five things: which rows are published (the snapshot's generation), the wrap width,
 // the font pixel size and the face, since a family swap at the same size changes glyph
-// advances. Holding pointers into the snapshot across frames is safe because the snapshot is
-// the function-local static below, refilled only when its generation changes, the same
-// generation this memo keys on. Render thread only.
-Row  g_rows[kRowCap];
-int  g_rowsFirst = kRowCap;   // rows live in [g_rowsFirst, kRowCap)
-uint32_t g_rowsGen     = 0xFFFFFFFFu;
-float    g_rowsWrapW   = -1.f;
-float    g_rowsPx      = -1.f;
-void*    g_rowsFont    = nullptr;  // the FACE: a swap at the same px changes advances
-bool     g_rowsHistory = false;  // was the history tier in the layout for this build
-bool     g_rowsValid   = false;
+// advances, and which emotes exist (a shortcode is an emote only once the atlas is up).
+// Render thread only.
+std::vector<VisualRow> g_rows;
+uint32_t g_rowsGen      = 0xFFFFFFFFu;
+float    g_rowsWrapW    = -1.f;
+float    g_rowsPx       = -1.f;
+void*    g_rowsFont     = nullptr;  // the FACE: a swap at the same px changes advances
+bool     g_rowsHistory  = false;    // was the history tier in the layout for this build
+uint32_t g_rowsEmoteRev = 0xFFFFFFFFu;
+bool     g_rowsValid    = false;
+
+bool HasEmoteCb(std::string_view name, void*) {
+    return ui::chat_emotes::HasEmote(name);
+}
+
+const char* NextUtf8(const char* p, const char* end) {
+    if (p >= end) return end;
+    const unsigned char c = static_cast<unsigned char>(*p);
+    size_t len = 1;
+    if ((c & 0xE0) == 0xC0) len = 2;
+    else if ((c & 0xF0) == 0xE0) len = 3;
+    else if ((c & 0xF8) == 0xF0) len = 4;
+    const char* n = p + len;
+    return (n <= end) ? n : end;
+}
+
+// A four-way outline that reads over any scene, then the ink.
+void DrawTextOutlined(ImDrawList* dl, ImFont* font, float px, ImVec2 pos,
+                      ImU32 col, ImU32 outline, const char* b, const char* e) {
+    const float o = std::max(1.f, S(1.f));  // outline offset
+    dl->AddText(font, px, ImVec2(pos.x - o, pos.y), outline, b, e);
+    dl->AddText(font, px, ImVec2(pos.x + o, pos.y), outline, b, e);
+    dl->AddText(font, px, ImVec2(pos.x, pos.y - o), outline, b, e);
+    dl->AddText(font, px, ImVec2(pos.x, pos.y + o), outline, b, e);
+    dl->AddText(font, px, pos, col, b, e);
+}
+
+// Wrap one entry into at most kEntryRowCap visual rows: the parsed segments flow left to right, an
+// emote taking one square and text breaking at the font's word-wrap positions; the same split feeds
+// the measure and the draw, so they never disagree.
+void BuildWrappedEntry(int lineIdx,
+                       const coop::chat_feed::Line& l,
+                       ImFont* font,
+                       float px,
+                       float wrapW,
+                       std::vector<VisualRow>& outRows) {
+    // The nick span: a chat row's nick begins it; a peer action's translated sentence may put it anywhere.
+    const size_t textLen = std::strlen(l.text);
+    const bool span = l.nickLen > 0 && static_cast<size_t>(l.nickBegin) + l.nickLen <= textLen;
+    const auto segs = coop::chat_rich::Parse(
+        std::string_view(l.text, textLen),
+        span ? static_cast<size_t>(l.nickBegin) : 0,
+        span ? static_cast<size_t>(l.nickLen) : 0,
+        &HasEmoteCb, nullptr);
+
+    const float scale = px / font->LegacySize;
+    const float emoteStep = px + S(2.f);
+
+    VisualRow cur;
+    cur.line = lineIdx;
+    cur.sub = 0;
+    float curX = 0.f;
+
+    auto flushRow = [&]() {
+        if (static_cast<int>(outRows.size()) >= kEntryRowCap) return false;
+        outRows.push_back(std::move(cur));
+        cur = VisualRow{lineIdx, static_cast<int>(outRows.size()), {}};
+        curX = 0.f;
+        return static_cast<int>(outRows.size()) < kEntryRowCap;
+    };
+
+    for (const auto& seg : segs) {
+        if (static_cast<int>(outRows.size()) >= kEntryRowCap) break;
+
+        if (seg.kind == coop::chat_rich::Segment::Kind::Emote) {
+            if (curX > 0.f && curX + emoteStep > wrapW) {
+                if (!flushRow()) break;
+            }
+            VisualPiece vp;
+            vp.isEmote = true;
+            vp.emoteEffect = seg.emoteEffect;
+            vp.text = seg.text;
+            cur.pieces.push_back(std::move(vp));
+            curX += emoteStep;
+            continue;
+        }
+
+        const char* p = seg.text.data();
+        const char* end = p + seg.text.size();
+        while (p < end) {
+            if (static_cast<int>(outRows.size()) >= kEntryRowCap) break;
+            const float avail = std::max(1.f, wrapW - curX);
+            const char* rowEnd = font->CalcWordWrapPositionA(scale, p, end, avail);
+            if (rowEnd == p) {
+                if (curX > 0.f) {
+                    if (!flushRow()) break;
+                    continue;
+                }
+                rowEnd = NextUtf8(p, end);  // never stall on a single overlong glyph
+            }
+            VisualPiece vp;
+            vp.isEmote = false;
+            vp.isNick  = seg.isNick;
+            vp.shake   = seg.shake;
+            vp.rainbow = seg.rainbow;
+            vp.text.assign(p, static_cast<size_t>(rowEnd - p));
+            curX += font->CalcTextSizeA(px, FLT_MAX, 0.f, p, rowEnd).x;
+            cur.pieces.push_back(std::move(vp));
+            p = rowEnd;
+            if (p < end) {
+                if (!flushRow()) break;
+                while (p < end && *p == ' ') ++p;  // swallow the wrap-point space
+            }
+        }
+    }
+
+    if (!cur.pieces.empty() && static_cast<int>(outRows.size()) < kEntryRowCap) {
+        outRows.push_back(std::move(cur));
+    }
+}
 
 }  // namespace
 
@@ -133,6 +252,8 @@ void Draw() {
     coop::chat_feed::GetSnapshotIfNewer(s, gen);
 
     const bool open = ui::chat_input::IsOpen();
+    if (open || s.count > 0) ui::chat_emotes::EnsureLoaded();
+
     const float reveal = Ramp(open ? 1.f : 0.f);
     if (!open) {
         SetPinned(false);   // reopening always starts at the newest line
@@ -171,7 +292,6 @@ void Draw() {
     const float px = ui::fonts::PxFor(ui::fonts::Role::Chat);
     const float wrapW = std::min(io.DisplaySize.x * 0.42f, S(640.f));
     const float rowH = px + S(2.f);
-    const float o = std::max(1.f, S(1.f));  // outline offset
 
     // How tall the reveal may grow: the bottom edge is fixed at the feed's anchor and it grows
     // upward, so this decides where the top of the history sits. A third is cut off the run to
@@ -182,20 +302,6 @@ void Draw() {
     const float topLimit = anchorBottomY - budget;
     const int maxRows = std::max(1, static_cast<int>(budget / rowH));
 
-    // The visual-row iterator, once per wrapped row of the text; the same split feeds the measure
-    // pass and the draw pass, so they never disagree.
-    auto forEachRow = [&](const char* text, auto&& fn) {
-        const char* p   = text;
-        const char* end = text + std::strlen(text);
-        while (p < end) {
-            const char* rowEnd = font->CalcWordWrapPositionA(px / font->LegacySize, p, end, wrapW);
-            if (rowEnd == p) rowEnd = p + 1;  // never stall on a single overlong glyph
-            fn(p, rowEnd);
-            p = rowEnd;
-            while (p < end && *p == ' ') ++p;  // swallow the wrap-point space
-        }
-    };
-
     // The composed alpha: the store's TTL curve, floored by the reveal. One expression for both
     // tiers: a retained row's store alpha is 0, so it is the reveal; a live row goes opaque while
     // the surface is up and falls back to its own fade on close.
@@ -203,9 +309,8 @@ void Draw() {
         return std::clamp(std::max(s.lines[i].alpha, reveal), 0.f, 1.f);
     };
 
-    // The visible rows are built newest-first into the back of a fixed array, so running out of
-    // room drops the oldest history rather than the messages just sent. Memoised on the
-    // generation, the wrap width, the size, the face and whether history shows; the alpha floor
+    // The visible rows are built newest-first, then reversed. Memoised on the generation, the wrap
+    // width, the size, the face, whether history shows and the emote set; the alpha floor
     // is not part of the key, since a row dropping below it does not change where any other row
     // wraps, and the draw re-reads alpha per row. Membership is the tier, not the alpha: a line
     // you had just sent could sit at alpha 0 for a frame (its arrival ramp and the closing reveal
@@ -216,36 +321,37 @@ void Draw() {
     // and advances the position outside that test.
     const bool showHistory = reveal > 0.f;
     const int  firstLive   = s.count - s.liveCount;
+    const uint32_t emoteRev = ui::chat_emotes::Revision();
+
     if (!g_rowsValid || g_rowsGen != s.gen || g_rowsWrapW != wrapW ||
-        g_rowsPx != px || g_rowsFont != font || g_rowsHistory != showHistory) {
-        int first = kRowCap;
-        for (int i = s.count - 1; i >= 0 && first > 0; --i) {
+        g_rowsPx != px || g_rowsFont != font || g_rowsHistory != showHistory ||
+        g_rowsEmoteRev != emoteRev) {
+        g_rows.clear();
+        std::vector<std::vector<VisualRow>> blocks;
+        std::vector<VisualRow> tmp;
+        for (int i = s.count - 1; i >= 0; --i) {
             if (i < firstLive && !showHistory) continue;  // history, not being shown
-            Row tmp[kEntryRowCap];
-            int nt = 0;
-            forEachRow(s.lines[i].text, [&](const char* b, const char* e) {
-                if (nt < kEntryRowCap) { tmp[nt] = Row{i, nt, b, e}; ++nt; }
-            });
+            tmp.clear();
+            BuildWrappedEntry(i, s.lines[i], font, px, wrapW, tmp);
             // Continue, not break: an entry that produced no rows is an empty text, and stopping
-            // there would silently drop every older row behind it. Only running out of room is a
-            // reason to stop.
-            if (nt == 0) continue;
-            if (nt > first) break;  // whole entries only; oldest drops off
-            first -= nt;
-            std::memcpy(&g_rows[first], tmp, sizeof(Row) * static_cast<size_t>(nt));
+            // there would silently drop every older row behind it.
+            if (!tmp.empty()) blocks.push_back(std::move(tmp));
         }
-        g_rowsFirst = first;
-        g_rowsGen     = s.gen;
-        g_rowsWrapW   = wrapW;
-        g_rowsPx      = px;
-        g_rowsFont    = font;
-        g_rowsHistory = showHistory;
+        for (auto it = blocks.rbegin(); it != blocks.rend(); ++it) {
+            for (auto& r : *it) g_rows.push_back(std::move(r));
+        }
+        g_rowsGen      = s.gen;
+        g_rowsWrapW    = wrapW;
+        g_rowsPx       = px;
+        g_rowsFont     = font;
+        g_rowsHistory  = showHistory;
+        g_rowsEmoteRev = emoteRev;
         // Every build is reusable: the row set depends only on the memo key.
-        g_rowsValid = true;
+        g_rowsValid    = true;
     }
-    const int nRows = kRowCap - g_rowsFirst;
+
+    const int nRows = static_cast<int>(g_rows.size());
     if (nRows <= 0) return;
-    const Row* row = &g_rows[g_rowsFirst];
 
     // Where the bottom of the view sits, in rows.
     int bottom = nRows - 1;
@@ -255,14 +361,18 @@ void Draw() {
         // present rather than jumping to the newest.
         int found = -1;
         for (int i = 0; i < nRows; ++i) {
-            if (s.lines[row[i].line].key == g_anchorKey && row[i].sub == g_anchorSub) {
+            if (s.lines[g_rows[static_cast<size_t>(i)].line].key == g_anchorKey &&
+                g_rows[static_cast<size_t>(i)].sub == g_anchorSub) {
                 found = i;
                 break;
             }
         }
         if (found < 0) {
             for (int i = 0; i < nRows; ++i) {
-                if (s.lines[row[i].line].key >= g_anchorKey) { found = i; break; }
+                if (s.lines[g_rows[static_cast<size_t>(i)].line].key >= g_anchorKey) {
+                    found = i;
+                    break;
+                }
             }
         }
         bottom = (found >= 0) ? found : nRows - 1;
@@ -293,14 +403,16 @@ void Draw() {
     }
     SetPinned(wantPin);
     if (g_pinned) {
-        g_anchorKey = s.lines[row[bottom].line].key;
-        g_anchorSub = row[bottom].sub;
+        g_anchorKey = s.lines[g_rows[static_cast<size_t>(bottom)].line].key;
+        g_anchorSub = g_rows[static_cast<size_t>(bottom)].sub;
     }
 
     // One extra row above the budget, clipped, so a pageable history reads as continuing rather
     // than as a clean edge that looks like the end of it.
     const int top = std::max(0, bottom - maxRows);
     const int shown = bottom - top + 1;
+    const double nowSec = ImGui::GetTime();
+    const float t = static_cast<float>(nowSec);
 
     // The background draw list: over the scene, under real windows, the layer the nameplates use;
     // drawn after them, so chat wins on overlap.
@@ -309,46 +421,74 @@ void Draw() {
     float y = anchorBottomY - rowH * static_cast<float>(shown);
 
     for (int r = top; r <= bottom; ++r) {
-        const auto& l = s.lines[row[r].line];
-        const float a = drawnAlpha(row[r].line);
+        const VisualRow& vr = g_rows[static_cast<size_t>(r)];
+        const auto& l = s.lines[vr.line];
+        const float a = drawnAlpha(vr.line);
         // Skip the ink, never the slot: the row's y advances at the bottom of the loop whatever
         // happens here, so a momentarily transparent row keeps its place and nothing below it
         // jumps.
         if (a < kAlphaFloor) { y += rowH; continue; }
+
+        const int alpha255 = static_cast<int>(a * 245.f);
         const ImU32 outline = IM_COL32(0, 0, 0, static_cast<int>(a * 200.f));
         // A peer-action line draws its predicate in yellow, so a world-state action reads apart
         // from typed chat.
         const ImU32 body = l.action
-            ? IM_COL32(255, 214,  80, static_cast<int>(a * 245.f))
-            : IM_COL32(236, 236, 236, static_cast<int>(a * 245.f));
+            ? IM_COL32(255, 214,  80, alpha255)
+            : IM_COL32(236, 236, 236, alpha255);
         ImU32 nickCol = body;
         if (l.nickLen > 0) {
             // Frozen at compose time, stored ARGB; the ImGui colour is ABGR.
             nickCol = IM_COL32((l.nickArgb >> 16) & 0xFFu, (l.nickArgb >> 8) & 0xFFu,
                                l.nickArgb & 0xFFu, static_cast<int>(a * 255.f));
         }
-        // Three runs at most: the text before the nick, the nick, the text after it. A chat row's
-        // nick begins it; a peer action's translated sentence may put it anywhere.
-        const size_t textLen = std::strlen(l.text);
-        const bool span = l.nickLen > 0 && static_cast<size_t>(l.nickBegin) + l.nickLen <= textLen;
-        const char* nickBegin = span ? l.text + l.nickBegin : l.text;
-        const char* nickEnd = span ? nickBegin + l.nickLen : l.text;
 
         float x = pad;
-        const char* seg = row[r].b;
-        while (seg < row[r].e) {
-            // The row splits at either nick boundary that falls inside it.
-            const char* segEnd = row[r].e;
-            if (seg < nickBegin && nickBegin < segEnd) segEnd = nickBegin;
-            else if (seg < nickEnd && nickEnd < segEnd) segEnd = nickEnd;
-            const ImU32 col = (seg >= nickBegin && seg < nickEnd) ? nickCol : body;
-            dl->AddText(font, px, ImVec2(x - o, y), outline, seg, segEnd);
-            dl->AddText(font, px, ImVec2(x + o, y), outline, seg, segEnd);
-            dl->AddText(font, px, ImVec2(x, y - o), outline, seg, segEnd);
-            dl->AddText(font, px, ImVec2(x, y + o), outline, seg, segEnd);
-            dl->AddText(font, px, ImVec2(x, y), col, seg, segEnd);
-            x += font->CalcTextSizeA(px, FLT_MAX, 0.f, seg, segEnd).x;
-            seg = segEnd;
+        int animCharIdx = 0;
+
+        for (const auto& pc : vr.pieces) {
+            if (pc.isEmote) {
+                ui::chat_emotes::DrawFrame df;
+                if (ui::chat_emotes::ResolveFrame(pc.text, nowSec, df)) {
+                    ui::chat_emotes::Draw(dl, df, ImVec2(x + px * 0.5f, y + rowH * 0.5f),
+                                          px, a, pc.emoteEffect, nowSec);
+                }
+                x += px + S(2.f);
+                continue;
+            }
+
+            const ImU32 col = pc.isNick ? nickCol : body;
+            const char* b = pc.text.data();
+            const char* e = b + pc.text.size();
+
+            if (!pc.shake && !pc.rainbow) {
+                DrawTextOutlined(dl, font, px, ImVec2(x, y), col, outline, b, e);
+                x += font->CalcTextSizeA(px, FLT_MAX, 0.f, b, e).x;
+            } else {
+                const char* gp = b;
+                while (gp < e) {
+                    const char* gn = NextUtf8(gp, e);
+                    float dx = 0.f, dy = 0.f;
+                    if (pc.shake) {
+                        dx = std::sin(t * 32.f + static_cast<float>(animCharIdx) * 1.7f) * S(1.3f);
+                        dy = std::cos(t * 39.f + static_cast<float>(animCharIdx) * 2.3f) * S(1.3f);
+                    }
+                    ImU32 gCol = col;
+                    if (pc.rainbow) {
+                        float rr = 1.f, gg = 1.f, bb = 1.f;
+                        const float hue = std::fmod(
+                            t * 0.65f + static_cast<float>(animCharIdx) * 0.08f, 1.0f);
+                        ImGui::ColorConvertHSVtoRGB(hue < 0.f ? hue + 1.f : hue, 0.78f, 1.0f, rr, gg, bb);
+                        gCol = IM_COL32(static_cast<int>(rr * 255.f),
+                                        static_cast<int>(gg * 255.f),
+                                        static_cast<int>(bb * 255.f), alpha255);
+                    }
+                    DrawTextOutlined(dl, font, px, ImVec2(x + dx, y + dy), gCol, outline, gp, gn);
+                    x += font->CalcTextSizeA(px, FLT_MAX, 0.f, gp, gn).x;
+                    gp = gn;
+                    ++animCharIdx;
+                }
+            }
         }
         y += rowH;
     }

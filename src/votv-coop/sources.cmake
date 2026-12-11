@@ -57,6 +57,7 @@ set(VOTVCOOP_SOURCES
     src/coop/comms/chat_log.cpp
     src/coop/comms/chat_bubbles.cpp
     src/coop/comms/peer_action_feed.cpp
+    src/coop/comms/chat_rich.cpp
     src/coop/dispatch/event_feed.cpp
     src/coop/dispatch/event_dispatch_container_act.cpp
     src/coop/dispatch/event_dispatch_cremator.cpp
@@ -450,6 +451,9 @@ set(VOTVCOOP_SOURCES
     src/ui/net_stats_panel.cpp
     src/ui/chat_input.cpp
     src/ui/chat_view.cpp
+    src/ui/chat_emotes.cpp
+    src/ui/chat_emoji_popup.cpp
+    src/ui/chat_emoji_picker.cpp
     src/coop/text/novelty_ledger.cpp
     src/ui/fonts.cpp
     src/ui/atlas_watch.cpp
