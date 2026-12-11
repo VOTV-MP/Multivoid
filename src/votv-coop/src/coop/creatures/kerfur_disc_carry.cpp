@@ -43,7 +43,7 @@ HC::TailVerdict DiscAllow(void* cls, const SR::SaveRecord& tail, const char** wh
         return HC::TailVerdict::Malformed;
     }
     int32_t maxReadWrites = 0;
-    if (!ue_wrap::floppy_disc::ReadDefaultReadWrites(maxReadWrites)) {
+    if (!ue_wrap::floppy_disc::ReadDefaultReadWrites(cls, maxReadWrites)) {
         if (why) *why = "the disc class default is not read yet";
         return HC::TailVerdict::Unavailable;
     }
