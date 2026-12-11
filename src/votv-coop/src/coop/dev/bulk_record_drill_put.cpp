@@ -123,6 +123,7 @@ bool SpawnItem() {
     bool ok = false;
     int noFloor = 0, failed = 0;
     bool noClass = false;
+    float hostZ = 0.f, basketZ = 0.f;
     OnGT([&] {
         void* const me = coop::players::Registry::Get().Local();
         // The class the basket's photo drives spawn by, loaded here when nothing in this world has loaded it yet.
@@ -133,12 +134,17 @@ bool SpawnItem() {
         if (!me || !cls || !E::TryGetActorLocation(me, host) || !E::TryGetActorLocation(g_actor.Get(), basket)) return;
         // Toward the host first (the client stands on that side), then the seven other directions around the basket: a fresh
         // game puts the host somewhere new each run, and one fixed spot can fall on a ledge or a prop.
+        hostZ = host.Z;
+        basketZ = basket.Z;
+        // The floor search starts above both the host and the basket: the basket may still be settling, or lie lower than the
+        // floor around it, and a search from its own height then finds no floor.
+        const float fromZ = (host.Z > basket.Z ? host.Z : basket.Z) + 150.f;
         const float a0 = std::atan2(host.Y - basket.Y, host.X - basket.X);
         for (int k = 0; k < 8 && !ok; ++k) {
             const float a = a0 + static_cast<float>(k) * 0.785398f;
             void* item = nullptr;
             const DPR::Drop d = DPR::DropOnFloor(me, cls, nullptr, basket.X + std::cos(a) * kItemFromBasketCm,
-                                                 basket.Y + std::sin(a) * kItemFromBasketCm, basket.Z, 400.f, 50.f, 60.f, &item);
+                                                 basket.Y + std::sin(a) * kItemFromBasketCm, fromZ, 700.f, 50.f, 60.f, &item);
             if (d == DPR::Drop::Spawned && item) { ok = true; g_item.Set(item); }
             else if (d == DPR::Drop::NoFloor) ++noFloor;
             else ++failed;
@@ -147,7 +153,7 @@ bool SpawnItem() {
     if (!ok) {
         if (noClass) { Say(RV::Outcome::Invalid, "the host could not drop the drive the client puts: prop_drive_C is not loaded"); return false; }
         Say(RV::Outcome::Invalid, "the host could not drop the drive the client puts: 8 spots around the basket, %d with no floor, "
-            "%d failed to spawn", noFloor, failed);
+            "%d failed to spawn (host z %.0f, basket z %.0f)", noFloor, failed, hostZ, basketZ);
         return false;
     }
     uint32_t eid = 0;
