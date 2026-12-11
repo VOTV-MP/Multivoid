@@ -3,10 +3,10 @@
 // HOST-ONLY (client observes via wire). The volume-gate feature end to end on the canonical row
 // (obelisk), each phase ended by readiness, never a clock: slot 1 world-ready (WaitPeerWorldReady),
 // so the arm broadcast reaches a live peer; PRE, the badge snapshot until the box resolves (a fresh
-// save reads armed=0 shots=1, the [volume-gated] badge); FORCE, ForceNow("obelisk") -- the HostFire
+// save reads armed=0 shots=1, the Waits for a volume label); FORCE, ForceNow("obelisk") -- the HostFire
 // arm (the client logs its NOT-replayed line; obelisk's prop spawns and punch are host-only) and the
 // posted overlap dispatch ("'TB_event_obelisk' FORCED"); POST, snapshots until the shots drop to 0
-// (the [FIRED] badge: the native class filter, N decrement and collision-off ran in game bytecode).
+// (the Fired label: the native class filter, N decrement and collision-off ran in game bytecode).
 // Greppable verdict: "eventforce_test: VERDICT PASS|FAIL". Env VOTVCOOP_RUN_EVENTFORCE_TEST=1.
 
 #include "harness/autotest.h"

@@ -66,9 +66,9 @@ void Clock() {
     if (sMin > 59) sMin = 59;
     ImGui::SameLine();
     if (ImGui::Button(l10n::Label(l10n::T("Set clock"), "set_clock"))) SC::SetClock(sDay, sHour, sMin);
-    if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("%s", l10n::T("Sets the game's own clock. Jumping the day forward runs every event scheduled in "
-                                        "between at once."));
+    // The warning is visible text, not a tooltip: this button acts at once on the shared world.
+    ImGui::TextDisabled("%s", l10n::T("Sets the game's own clock. Jumping the day forward runs every event scheduled in "
+                                      "between at once."));
     float f = frac;
     ImGui::SetNextItemWidth(S(260.f));
     if (ImGui::SliderFloat(l10n::Label(l10n::T("Sun position"), "sun_position"), &f, 0.0f, 0.999f, "%.3f"))

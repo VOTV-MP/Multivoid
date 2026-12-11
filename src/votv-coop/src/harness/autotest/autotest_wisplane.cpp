@@ -1,7 +1,7 @@
 // harness/autotest/autotest_wisplane.cpp -- wisp mirror-lane end-to-end smoke driver.
 // HOST-ONLY (the client observes over the wire); drives the whole event-swarm lifecycle:
 //   1. T+55s  ForceNow("wisps") through HostFire, plus TB_event_wispSwarm's own overlap --
-//             the events NOW! seam -- so trigger_wispSwarm_2's ubergraph spawns up to 32
+//             the events Complete now seam -- so trigger_wispSwarm_2's ubergraph spawns up to 32
 //             wisp_C by EX_CallMath BeginDeferred. Each spawn must be CAUGHT by the
 //             Func-thunk (host log "npc-sync[ex-spawn]: enrolled 'wisp_C' eid=N") and
 //             MIRRORED (client log "materialized mirror ... class='wisp_C'"). Pose streams
