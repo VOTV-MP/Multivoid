@@ -145,15 +145,23 @@ LookState EffectLookCheck(const Spec& sp, const coop::shots::LaneCounters& now, 
                           size_t n);
 
 // WATCHER, hosted_zerog: the mirror's pose against the host's stream. The host says its target's place twice (HostPosePrefix, k = 0 at
-// the effect, k = 1 two seconds on); the watcher reads its own mirror's place when each line is first seen, and the arm holds when
-// each reading is within kTrackBoundCm of the host's and the two readings moved alike within the same bound. Wait is a line not seen
-// yet or a mirror not bound; Fail names the reading in `text`.
+// the effect, k = 1 two seconds on). The line reaches the watcher after the moment it was taken, so the watcher keeps a ring of its
+// mirror's places over the last kPoseWindow and reads each line against the CLOSEST of them, not the one at its arrival; the observed
+// gap is logged each time. The arm holds when each gap is within kTrackBoundCm and the two chosen places moved alike within the same
+// bound. Wait is a line not seen yet or no place in the ring; Fail names the reading in `text`.
 constexpr float kTrackBoundCm = 100.f;
 constexpr int   kPoseSamples = 2;
+constexpr int   kPoseRing = 128;
+constexpr auto  kPoseWindow = std::chrono::milliseconds(1500);
+struct PoseSample {
+    Clock::time_point at{};
+    float             p[3] = {};
+};
 struct PoseTrack {
-    int  seen = 0;
-    bool haveFirst = false;
-    float host0[3] = {}, mirror0[3] = {};
+    int        seen = 0;
+    int        head = 0, n = 0;
+    PoseSample ring[kPoseRing];
+    float      host0[3] = {}, mirror0[3] = {};
 };
 enum class Track : uint8_t { Ok, Wait, Fail };
 Track EffectPoseCheck(const Spec& sp, PoseTrack& t, char* text, size_t n);
@@ -164,8 +172,9 @@ std::string HostPosePrefix(const Spec& sp, int k);
 Track EffectCookedCheck(const Spec& sp, uint32_t cookedEid, char* text, size_t n);
 
 // HOST, hosted_cook: the prop element born since the target was staged, within kCookedNearCm of where the raw food stood, of
-// another class than the raw food's: the cook's product. True with its element id once enrolled.
-bool CookedProp(const Spec& sp, uint32_t& eid);
+// the class the raw food's own cook makes (its cookedClass, or the class its cookedProp row names): the product. True with its
+// element id once enrolled.
+bool CookedProp(uint32_t& eid);
 
 // HOST, hosted_zerog: the staged target's present place; false once it is gone.
 bool TargetPose(ue_wrap::FVector& at);

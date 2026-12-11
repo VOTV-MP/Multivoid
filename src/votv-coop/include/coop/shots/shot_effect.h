@@ -33,11 +33,23 @@ void Install(coop::net::Session* s);
 // Whether the native pre hook and the `fired` watch are both in place.
 bool Ready();
 
+// CLIENT: whether the hook that refuses `row`'s effect is live (the native pre hook for an add row, the `fired` watch for the cook).
+// When it is not, the fire body cancels the use at its PRE, since nothing could refuse the effect, and says so with NoteCancelled: it
+// counts effectUnheld and logs an error once per row. A client in a session never runs a world-changing effect itself; only single
+// player runs the body as the game made it.
+bool CanRefuse(const Row& row);
+void NoteCancelled(const Row& row);
+
+// CLIENT: why a body of an effect row that runs with its hook live reported nothing to the host (a static string): the host cannot
+// judge yet, no peer was ready or the aim unread, or not every effect hook is live. The effect is refused all the same.
+const char* HeldWhy(bool hostCanJudge, bool viewRead);
+
 // CLIENT: a body of an effect row's item opens the window its effect is refused in: `bodyFunction` is the body's function, so a body
 // that ended without its post (an aborted one) is told from one still running. The windows are a small stack, nested bodies each with
 // their own; Close(bodyFunction) ends that body's. `heldWhy` is null when the body's shot was reported to the host, else the reason
-// none could be (a static string): the effect is refused all the same and counted as held. A window whose refusing hook is not live,
-// or one past the stack's depth, is not opened and is counted. Tick, every tick, closes the windows whose body is no longer running
+// none could be (a static string): the effect is refused all the same and counted as held. A window whose refusing hook is not live
+// is not opened (the fire body cancels a client's use before it gets here); one past the stack's depth is not opened and is counted.
+// Tick, every tick, closes the windows whose body is no longer running
 // and counts them, and deactivates the looks (OnLook) that have run their span. Game thread.
 void Open(const Row& row, void* bodyFunction, const char* heldWhy);
 void Close(void* bodyFunction);

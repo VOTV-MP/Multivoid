@@ -27,6 +27,8 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"
 #include "ue_wrap/engine/hit_result.h"
+#include "ue_wrap/world/votv_lib.h"
+#include "ue_wrap/world/world_singleton.h"
 
 #include <algorithm>
 #include <cmath>
@@ -60,6 +62,33 @@ ue_wrap::CachedObjRef g_target;
 Vec                                  g_stagedAt{};
 std::vector<coop::element::ElementId> g_propsBefore;
 constexpr float kCookedNearCm = 150.f;
+std::wstring                          g_cookedClass;   // the class the staged raw food's cook makes
+
+// The class `cookItem` makes of the raw food `raw` (prop_cookingFood.cpp:246-): its own `cookedClass` when set, else the class of its
+// `cookedProp` row through the game's own prop table (lib_C::Prop To Object, as the dev spawn tools read a row), or, for a food row
+// with no class, the prop_food_C the Blueprint spawns itself (its Label_1184 branch). Null when it resolves, else the reason.
+const char* CookedClassOf(void* raw, std::wstring& out) {
+    out.clear();
+    void* const   rawCls = R::ClassOf(raw);
+    const int32_t clsOff = R::FindPropertyOffset(rawCls, L"cookedClass");
+    void*         cls    = clsOff >= 0 ? *reinterpret_cast<void**>(static_cast<uint8_t*>(raw) + clsOff) : nullptr;
+    if (!cls) {
+        const int32_t propOff = R::FindPropertyOffset(rawCls, L"cookedProp");
+        void* const   gamemode = ue_wrap::world_singleton::Gamemode();
+        if (propOff < 0 || !gamemode) return "the raw food's cookedProp or the gamemode could not be read";
+        ue_wrap::votv_lib::PropObject obj;
+        const R::FName row = *reinterpret_cast<const R::FName*>(static_cast<uint8_t*>(raw) + propOff);
+        if (!ue_wrap::votv_lib::PropToObject(row, gamemode, obj)) return "the prop table's lookup of the cookedProp row did not run";
+        cls = obj.objectClass;
+        if (!cls && obj.isFood) {
+            out = L"prop_food_C";
+            return nullptr;
+        }
+    }
+    if (!cls) return "neither cookedClass nor the cookedProp row names a class";
+    out = R::ToString(R::NameOf(cls));
+    return out.empty() ? "the cooked class has no name" : nullptr;
+}
 
 }  // namespace
 
@@ -180,6 +209,13 @@ bool StageTarget(const Spec& sp) {
     }
     g_target.Set(made);
     g_stagedAt = at;
+    if (sp.arm == Arm::HostedCook) {
+        if (const char* why = CookedClassOf(made, g_cookedClass)) {
+            Invalid("host", sp, "%s", why);
+            return false;
+        }
+        Info("host: the raw food's cook makes a %ls", g_cookedClass.c_str());
+    }
     // A cook's product is told from what stood before it: the prop elements of the host now.
     g_propsBefore.clear();
     static std::vector<coop::element::Registry::ActorIdPair> props;
@@ -209,14 +245,14 @@ const char* EffectWorldFault(const Spec& sp, char* text, size_t n) {
     return nullptr;
 }
 
-bool CookedProp(const Spec& sp, uint32_t& eid) {
+bool CookedProp(uint32_t& eid) {
     static std::vector<coop::element::Registry::ActorIdPair> props;
     coop::element::Registry::Get().SnapshotActorsByType(coop::element::ElementType::Prop, props);
     for (const auto& p : props) {
         Vec at{};
         if (p.mirror || !p.actor || !R::IsLiveByIndex(p.actor, p.internalIdx)) continue;
         if (std::find(g_propsBefore.begin(), g_propsBefore.end(), p.id) != g_propsBefore.end()) continue;
-        if (R::ClassNameOf(p.actor) == sp.targetClass || !E::TryGetActorLocation(p.actor, at)) continue;
+        if (R::ClassNameOf(p.actor) != g_cookedClass || !E::TryGetActorLocation(p.actor, at)) continue;
         const float dx = at.X - g_stagedAt.X, dy = at.Y - g_stagedAt.Y, dz = at.Z - g_stagedAt.Z;
         const float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
         if (dist > kCookedNearCm) continue;

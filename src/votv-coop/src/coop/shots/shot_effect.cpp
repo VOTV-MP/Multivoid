@@ -78,7 +78,7 @@ Window        g_wins[kMaxDepth];
 int           g_depth = 0;
 
 uint32_t g_refusedSaid = 0, g_appliedSaid = 0, g_unresolvedSaid = 0, g_classSaid = 0, g_unheldSaid = 0, g_overflowSaid = 0;
-bool     g_unknownSaid[kRowCount] = {};
+bool     g_unknownSaid[kRowCount] = {}, g_cancelSaid[kRowCount] = {};
 
 // The class each row's item is, found lazily and kept: a pointer compare against a frame's class and its parents. A kept class
 // that is no longer live is found again; the table is cleared with the world (OnDisconnect).
@@ -286,10 +286,18 @@ const char* AddComponentEffect(const EffectSpec& e, void* actor, const float dir
     if (!ran) return "effect add did not run";
     if (!comp) return "effect add made no component";
     // The Blueprint writes the field through SetVectorPropertyByName with the aim, then finishes. The finish runs either way: a
-    // deferred component left unfinished would stand inert on the target.
-    const bool forced = !e.writesForce || CT::SetVectorProperty(comp, L"force", FVector{dir[0], dir[1], dir[2]});
+    // deferred component left unfinished would stand inert on the target. A failed write leaves the component made: it is counted
+    // on its own (effectForceFailed) and the effect still counts as made.
+    if (e.writesForce && !CT::SetVectorProperty(comp, L"force", FVector{dir[0], dir[1], dir[2]})) {
+        static bool s_said = false;
+        ++Counters().effectForceFailed;
+        if (!s_said) {
+            s_said = true;
+            UE_LOGW("shots: the %ls's `force` could not be written; the component is made and finished without it", e.componentClass);
+        }
+    }
     if (e.deferred && !CT::Finish(actor, comp)) return "effect finish did not run";
-    return forced ? nullptr : "effect force did not write";
+    return nullptr;
 }
 
 // prop_cookingFood_C::cookItem, which is all the cookinator's `fired` does to what it hit.
@@ -310,6 +318,27 @@ bool ApplyOff() {
 }
 
 bool Ready() { return g_preLive && g_cookLive; }
+
+bool CanRefuse(const Row& row) {
+    if (!row.effect) return false;
+    return row.effect->kind == EffectKind::AddComponent ? g_preLive : g_cookLive;
+}
+
+void NoteCancelled(const Row& row) {
+    ++Counters().effectUnheld;
+    bool& said = g_cancelSaid[RowIndex(row)];
+    if (said) return;
+    said = true;
+    UE_LOGE("shots: row %u's use is cancelled on this client: the hook that refuses its effect is not live, and a client never runs a "
+            "world-changing effect itself",
+            static_cast<unsigned>(row.id));
+}
+
+const char* HeldWhy(bool hostCanJudge, bool viewRead) {
+    if (!hostCanJudge) return "the host cannot judge yet (world not settled, join cover up, or ready off)";
+    if (!viewRead) return "no peer was ready or the aim could not be read";
+    return "not every effect hook is live, so no report was sent; this row's own hook refuses its effect";
+}
 
 void Install(coop::net::Session* s) {
     g_session.store(s, std::memory_order_release);
@@ -375,15 +404,13 @@ void RemoveAt(int i) {
 void Push(const Row& row, void* bodyFunction, const char* heldWhy, bool host) {
     if (!row.effect) return;
     LaneCounters& lane = Counters();
-    // The refusing mechanism is not in place for this row's effect: nothing can refuse it, and the use runs its effect here. Counted,
-    // never silent.
-    const bool live = row.effect->kind == EffectKind::AddComponent ? g_preLive : g_cookLive;
+    // A client's use whose refusing hook is not live never gets here: the fire body cancels it (CanRefuse, NoteCancelled). A host
+    // window or a probe's opened without the hook is said, since nothing records or refuses in it.
+    const bool live = CanRefuse(row);
     if (!live) {
-        ++lane.effectUnheld;
         if (g_unheldSaid < kSaidCap) {
             ++g_unheldSaid;
-            UE_LOGW("shots: row %u's body runs with no refusal in place (its hook is not live): its effect is not held here",
-                    static_cast<unsigned>(row.id));
+            UE_LOGW("shots: row %u's window is not opened: its hook is not live", static_cast<unsigned>(row.id));
         }
         return;
     }
@@ -461,6 +488,7 @@ void OnDisconnect() {
     DeactivateLooks(/*all=*/true);
     for (void*& c : g_rowClass) c = nullptr;
     for (bool& s : g_unknownSaid) s = false;
+    for (bool& s : g_cancelSaid) s = false;
     g_refusedSaid = g_appliedSaid = g_lookSaid = g_lookDropSaid = g_unresolvedSaid = g_classSaid = g_unheldSaid = g_overflowSaid = 0;
 }
 

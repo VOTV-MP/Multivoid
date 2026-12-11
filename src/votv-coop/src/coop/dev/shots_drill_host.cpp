@@ -456,7 +456,7 @@ void Judge(const Spec& sp) {
         if (const char* worldFault = EffectWorldFault(sp, text, sizeof(text))) return HostFail(sp, "%s", worldFault);
         // The cook's product: the raw food is gone (above) and a prop was born where it stood. Its element id is what the watcher
         // looks for; it is told with the DONE line. Its enrolment follows the cook by a tick or more: the bound only says INVALID.
-        if (sp.arm == Arm::HostedCook && !h.cookedEid && !CookedProp(sp, h.cookedEid)) {
+        if (sp.arm == Arm::HostedCook && !h.cookedEid && !CookedProp(h.cookedEid)) {
             if (Past(h.judgeAt, kBound)) {
                 Invalid("host", sp, "no prop was born where the raw food stood within the bound");
                 Finish();

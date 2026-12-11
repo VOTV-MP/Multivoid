@@ -98,6 +98,18 @@ LookState EffectLookCheck(const Spec& sp, const SH::LaneCounters& c, const SH::L
 
 Track EffectPoseCheck(const Spec& sp, PoseTrack& t, char* text, size_t n) {
     if (sp.arm != Arm::HostedZerog) return Track::Ok;
+    // Every tick: this peer's mirror's place goes into the ring, the last kPoseWindow of them kept (the oldest overwritten).
+    const Clock::time_point now = Clock::now();
+    if (void* mirror = PropMirrorOf(sp)) {
+        Vec here{};
+        if (E::TryGetActorLocation(mirror, here)) {
+            PoseSample& s = t.ring[t.head];
+            s.at   = now;
+            s.p[0] = here.X, s.p[1] = here.Y, s.p[2] = here.Z;
+            t.head = (t.head + 1) % kPoseRing;
+            if (t.n < kPoseRing) ++t.n;
+        }
+    }
     while (t.seen < kPoseSamples) {
         std::string rest;
         if (!coop::dev::drill_chat::SeenRestOf(HostPosePrefix(sp, t.seen), &rest)) return Track::Wait;
@@ -114,26 +126,35 @@ Track EffectPoseCheck(const Spec& sp, PoseTrack& t, char* text, size_t n) {
             std::snprintf(text, n, "the host's place line '%s' is unreadable", rest.c_str());
             return Track::Fail;
         }
-        const Vec host{at3[0], at3[1], at3[2]};
-        void* mirror = PropMirrorOf(sp);
-        Vec   at{};
-        if (!mirror || !E::TryGetActorLocation(mirror, at)) return Track::Wait;
-        const float dx = at.X - host.X, dy = at.Y - host.Y, dz = at.Z - host.Z;
-        const float apart = std::sqrt(dx * dx + dy * dy + dz * dz);
+        // The closest of the mirror's places over the window to the host's.
+        const PoseSample* best = nullptr;
+        float             apart = 0.f;
+        for (int i = 0; i < t.n; ++i) {
+            const PoseSample& s = t.ring[i];
+            if (now - s.at > kPoseWindow) continue;
+            const float dx = s.p[0] - at3[0], dy = s.p[1] - at3[1], dz = s.p[2] - at3[2];
+            const float d = std::sqrt(dx * dx + dy * dy + dz * dz);
+            if (!best || d < apart) best = &s, apart = d;
+        }
+        if (!best) return Track::Wait;
+        Info("watcher pose sample %d: the closest mirror place is %.0f cm from the host's target (bound %.0f)", t.seen, apart,
+             kTrackBoundCm);
         if (apart > kTrackBoundCm) {
-            std::snprintf(text, n, "the mirror stands %.0f cm from the host's target at sample %d (bound %.0f)", apart, t.seen,
-                          kTrackBoundCm);
+            std::snprintf(text, n, "the mirror's closest place is %.0f cm from the host's target at sample %d (bound %.0f)", apart,
+                          t.seen, kTrackBoundCm);
             return Track::Fail;
         }
         if (t.seen == 0) {
-            t.host0[0] = host.X, t.host0[1] = host.Y, t.host0[2] = host.Z;
-            t.mirror0[0] = at.X, t.mirror0[1] = at.Y, t.mirror0[2] = at.Z;
+            for (int k = 0; k < 3; ++k) t.host0[k] = at3[k], t.mirror0[k] = best->p[k];
         } else {
             // What the target moved between the two samples, host against mirror: a copy that does not follow the stream stays.
-            const float mx = (at.X - t.mirror0[0]) - (host.X - t.host0[0]);
-            const float my = (at.Y - t.mirror0[1]) - (host.Y - t.host0[1]);
-            const float mz = (at.Z - t.mirror0[2]) - (host.Z - t.host0[2]);
-            const float off = std::sqrt(mx * mx + my * my + mz * mz);
+            float off2 = 0.f;
+            for (int k = 0; k < 3; ++k) {
+                const float m = (best->p[k] - t.mirror0[k]) - (at3[k] - t.host0[k]);
+                off2 += m * m;
+            }
+            const float off = std::sqrt(off2);
+            Info("watcher pose sample %d: the mirror moved %.0f cm differently from the host's target since sample 0", t.seen, off);
             if (off > kTrackBoundCm) {
                 std::snprintf(text, n, "the mirror moved %.0f cm differently from the host's target between the samples (bound %.0f)",
                               off, kTrackBoundCm);

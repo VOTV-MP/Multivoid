@@ -369,14 +369,6 @@ SG::Verdict CancelHosted(Body& b) {
     return SG::Verdict::Cancel;
 }
 
-// Why a client's body of an effect row reports nothing to the host, so its effect is refused with no host to make it: the host
-// cannot judge yet, the aim was not read, or the refusing hooks are not both in place.
-const char* HeldWhy(const Body& b) {
-    if (!hosted::HostWillJudge()) return "the host cannot judge yet (world not settled, join cover up, or ready off)";
-    if (!b.viewRead) return "no peer was ready or the aim could not be read";
-    return "the effect rows' hooks are not both live";
-}
-
 template <int B>
 SG::Verdict OnFirePre(const SG::Call& call) {
     static_assert(B >= 0 && B < kBodies, "a body's instantiation is a place of the per-body arrays");
@@ -417,13 +409,19 @@ SG::Verdict OnFirePre(const SG::Call& call) {
         if (!hosted::CancelOff()) return CancelHosted(b);
         ++coop::shots::detail::MutCounters().hostedOwnRan;   // the red: the body runs here
     }
-    // An effect row's body runs here as the game made it (its sound, its arm); its effect is refused by what the call means while
-    // the body runs (the window closes at the body's post). A client in a session never runs a world-changing effect itself: when
-    // the host cannot be asked the effect is refused all the same and counted as held, and only with no session does the body
-    // run as the game made it (the Running test above).
+    // An effect row's effect is refused by what the call means while its body runs (the window closes at the body's post). A client
+    // in a session never runs a world-changing effect itself: with the hook that refuses it not live the use is CANCELLED here, sound
+    // and all; when the host cannot be asked the body runs and its effect is refused all the same, counted as held with its reason.
+    // Only with no session does the body run as the game made it (the Running test above).
     if (b.row->hosted == HostedMode::Effect && IsClient()) {
+        if (!effect::CanRefuse(*b.row)) {
+            b.open = false;
+            ++g_counters.bodies;
+            effect::NoteCancelled(*b.row);
+            return SG::Verdict::Cancel;
+        }
         if (b.ask) SendShot(b, EndOf(b));
-        effect::Open(*b.row, call.function, b.ask ? nullptr : HeldWhy(b));
+        effect::Open(*b.row, call.function, b.ask ? nullptr : effect::HeldWhy(hosted::HostWillJudge(), b.viewRead));
     }
     // The host's own item fires natively: nothing of it is refused, and its look is told to the near watchers at its post.
     if (b.row->hosted == HostedMode::Effect && !IsClient()) effect::OpenHost(*b.row, call.function);
@@ -445,8 +443,10 @@ void OnFirePost(const SG::Call& call) {
     // The host's own effect row: the look of the add its body made is told to the near watchers (MTA relays a shot by its source,
     // whoever it is). The body then goes on to its cue as any hosted row's own shot does.
     if (b.row->hosted == HostedMode::Effect) {
+        // With no peer ready there is nobody to tell: the window just closes.
         const float origin[3] = {b.origin.X, b.origin.Y, b.origin.Z};
-        effect::CloseHost(call.function, coop::players::Registry::Get().LocalPeerId(), b.seq, b.viewRead ? origin : nullptr);
+        if (!AnyPeerReady()) effect::Close(call.function);
+        else effect::CloseHost(call.function, coop::players::Registry::Get().LocalPeerId(), b.seq, b.viewRead ? origin : nullptr);
     }
     // A dissolve row's local actor is finished now: it is hidden and its tick off before the engine ticks it.
     if (IsClient() && b.row->hosted == HostedMode::Dissolve && b.nBorn > 0) hosted::PrepareHeld(b.seq);
