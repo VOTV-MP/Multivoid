@@ -373,14 +373,18 @@ void Render() {
     RefreshOffered(viewer, tree);
 
     if (g_wantSelect.exchange(false, std::memory_order_acq_rel)) {
+        bool taken = false;
         for (const auto& cat : tree) {
             if (g_wantCat != cat.name || !Offered(cat, viewer)) continue;
             for (const auto& sub : cat.subs) {
                 if (g_wantSub != sub.name || !Offered(sub, viewer)) continue;
                 g_selCat = &cat;
                 g_selSub = &sub;
+                taken = true;
             }
         }
+        // The pane asked for is not offered now (the role changed after the click): its anchor can never be drawn.
+        if (!taken) ui::f1_search::Cancel();
     }
 
     // A gated selection must not linger after the role drops (session stop, becoming a client, the host turning the

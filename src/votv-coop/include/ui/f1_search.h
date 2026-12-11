@@ -67,7 +67,8 @@ void Anchor(const char* id);
 // flash that has run its course and an arm whose pane drew without calling Anchor.
 void EndFrame(const char* drawnCat, const char* drawnSub);
 
-// A manual choice in the nav tree drops an armed anchor: it belonged to a result that was not taken.
+// A manual choice in the nav tree drops an armed anchor: it belonged to a result that was not taken. So does a request
+// for a pane the menu no longer offers: its anchor can never be drawn.
 void Cancel();
 
 // ---- for the drill (coop/dev/f1_search_drill) -------------------------------------------------------------------
