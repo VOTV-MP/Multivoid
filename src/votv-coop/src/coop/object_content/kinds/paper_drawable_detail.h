@@ -21,9 +21,9 @@ inline constexpr size_t kClaimKeyCap = 24;
 inline constexpr float kReachCm = 800.f;
 // The framing a PNG adds to its rows: signature, IHDR, IEND and the chunk headers (the whiteboard's number).
 inline constexpr uint32_t kFramingBytes = 1024;
-// The frames a paper born without a render target is given before one is made for it: its own BeginPlay makes `rt` three
-// latent resumes after the birth (prop_paper_drawable.cpp, Delay x3), and a draw before that is overwritten by its redraw of the
-// saved picture. Our ticks, not game time: the bound exists because a paper born with no index is never signalled (see the index).
+// The DEADLINE, in our ticks, of a paper that never calls setRt (one born with no index): its own BeginPlay makes `rt` three latent
+// resumes after the birth (prop_paper_drawable.cpp, Delay x3) and its setRt wakes the index; a paper whose setRt has not run by this
+// many ticks is read anyway and resolves without a target, which the apply then makes.
 inline constexpr uint64_t kBirthFrames = 8;
 
 // The claim key string of a key and back.

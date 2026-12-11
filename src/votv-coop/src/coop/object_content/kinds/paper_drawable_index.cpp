@@ -4,9 +4,9 @@
 // hash cannot be turned back into the key's string; so the index keeps every listed paper and reads its key once it is there.
 // Nothing here is read off the game thread (the kind's facts are a constant), so there is no published snapshot.
 //
-// A paper is READY, and only then resolves, when its render target exists: the paper's own BeginPlay makes it three latent resumes
+// A paper is READY, and only then resolves, when its setRt has run: the paper's own BeginPlay makes the target three latent resumes
 // after the birth and then redraws the saved picture over it, so a copy applied earlier is overwritten by the older one. A paper
-// that has none after kBirthFrames frames never gets one from its BeginPlay (it began with no index), and resolves anyway: the
+// that has not run it after kBirthFrames frames never will (it began with no index), and resolves anyway: the
 // apply makes `rt` itself, through the paper's own setRt. A copy held for want of a paper is woken from here, by OnObjectKnown.
 
 #include "coop/object_content/kinds/paper_drawable.h"
@@ -18,24 +18,30 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/desk/device_screen.h"
+#include "ue_wrap/facts/function_row.h"
 
 #include <algorithm>
 #include <cwchar>
 #include <vector>
 
-// WHY THIS READS, AND WHAT BOUNDS IT: the readiness is signalled by the paper's own setRt (the script gate sees that Blueprint call,
-// as it sees ui_paperDraw_C::quit), but a watch on it needs a reference row in the fingerprint table, taken from a rig capture; and
-// a paper born with no index never calls setRt from its BeginPlay, so nothing at all signals that its target will not come. The
-// frame count is that case's only bound. The reads end for each paper the tick it is known (IndexTick skips known entries, so a
-// world of known papers reads nothing), and a paper of a key another paper already holds is left unknown and re-read, a scan of a
-// few entries, until its twin is gone.
+// The readiness event: the paper's own setRt, which its BeginPlay calls once the target is to be made. The script gate sees that
+// Blueprint call (as it sees ui_paperDraw_C::quit), and its POST wakes the paper's read: a paper that waits for its target is not
+// read until then. A paper born with no index never calls setRt from its BeginPlay, so nothing signals that its target will not
+// come; kBirthFrames is the DEADLINE for that case alone, after which the paper is read and resolves without a target (the apply
+// makes one). A paper that was listed with its target already made (a world's own, seeded) is ready at once.
+UE_FACT_FN(kRowSetRt, "object_content.paper", L"prop_paper_drawable_C", L"setRt", Declared);
+
 namespace coop::object_content::paper_drawable::impl {
 namespace {
 
 namespace OI = ue_wrap::object_index;
 namespace R  = ue_wrap::reflection;
 namespace N  = ue_wrap::notebook;
+namespace SG = ue_wrap::script_gate;
+
+constexpr int kWatchTag = 0x5052;   // "PR": the tag of the index's watch on setRt
 
 struct Paper {
     void*                 rawProp = nullptr;   // as the listener named it, until it is held by a CachedObjRef
@@ -44,6 +50,7 @@ struct Paper {
     Key                   key = 0;             // 0: the prop has no key yet
     int32_t               index = -1;          // the object's slot in the object array, kept to tell its death from a successor's
     uint64_t              bornFrame = 0;
+    bool                  rtSignalled = false; // its setRt ran (or its target stood when it was listed): it is ready to read
     bool                  known = false;       // key read and ready: the wake went
     bool                  dupSaid = false;     // another paper holds this key: said once
 };
@@ -51,6 +58,7 @@ struct Paper {
 std::vector<Paper> g_papers;   // a few: the base's papers and what a player carries
 std::vector<Key>   g_gone;     // keys of papers that died, for the lane
 uint64_t           g_frame = 0;
+bool               g_rtWatched = false;
 bool               g_listening = false;
 bool               g_seeded = false;
 void*              g_cls = nullptr;
@@ -103,7 +111,19 @@ void OnDeleted(void*, void* obj, void* cls, int32_t index) {
     }
 }
 
-void SeedOne(void*, void* obj, int32_t index) { AddProp(obj, index); }
+void SeedOne(void*, void* obj, int32_t index) {
+    AddProp(obj, index);
+    // A paper listed before this index began may have its target made already, and then no setRt is still to come.
+    if (Paper* const p = ByRaw(obj)) p->rtSignalled = N::PaperRt(obj) != nullptr;
+}
+
+// A paper is read once its setRt ran, or at the deadline of the one that never calls it.
+bool Ready(const Paper& p) { return p.rtSignalled || g_frame - p.bornFrame >= kBirthFrames; }
+
+// POST of the paper's setRt: the target is made (its BeginPlay redraws the saved picture in the same segment, before the next tick).
+void OnSetRtPost(const SG::Call& c) {
+    if (Paper* const p = ByRaw(c.object)) p->rtSignalled = true;
+}
 
 // Reads the paper's key and whether it is ready. True when it is known (key read, ready).
 bool Read(Paper& p) {
@@ -120,7 +140,7 @@ bool Read(Paper& p) {
         if (!claim.empty() && ParseClaimKey(claim.c_str(), k)) p.key = k;
     }
     if (p.key == 0) return false;
-    if (!N::PaperRt(prop) && g_frame - p.bornFrame < kBirthFrames) return false;
+    if (!Ready(p)) return false;
     if (!p.known) {
         for (const Paper& o : g_papers)
             if (&o != &p && o.known && o.key == p.key) {
@@ -173,11 +193,12 @@ void IndexTick() {
         OI::ForEachInstance(g_cls, &SeedOne, nullptr);
         g_seeded = true;
     }
-    // A paper not known yet is read each tick until it is (its key is written by its own init, its render target by its
-    // BeginPlay a few frames later): a handful of papers, for a few frames each. Nothing is read once all are known.
+    if (!g_rtWatched) g_rtWatched = SG::WatchName(kRowSetRt, kWatchTag, nullptr, &OnSetRtPost);
+    // A paper not known yet is read once it is ready: its setRt ran (its key is written by its own init, before), or its deadline
+    // passed. Nothing is read while it waits, and nothing once all are known.
     for (size_t i = 0; i < g_papers.size();) {
         Paper& p = g_papers[i];
-        if (p.known) {
+        if (p.known || !Ready(p)) {
             ++i;
             continue;
         }

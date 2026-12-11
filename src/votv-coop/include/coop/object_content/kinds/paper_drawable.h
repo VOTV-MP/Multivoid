@@ -50,8 +50,8 @@ namespace coop::object_content::paper_drawable {
 //   - device_occupancy::RegisterClaimBegan (the claims base tells the lane the interface took the claim, where the lane takes the
 //     picture's baseline), Hooks::unchangedSinceOpen (the core asks after the capture whether the picture is the open's, so a read
 //     with no stroke sends nothing) and Seen::NoInk, where the sheet asks for an explicit "nothing to send" outcome of capture.
-//   - kBirthFrames = 8 where the sheet says "born in the last two frames": a paper resolves once its render target exists or after
-//     those frames, and ValidateClaim therefore depends on the paper being known, where the sheet says validate does not depend on rt.
+//   - kBirthFrames = 8 where the sheet says "born in the last two frames": a paper resolves once its setRt ran or after
+//     those frames (the deadline of a paper born with no index), and ValidateClaim therefore depends on the paper being known, where the sheet says validate does not depend on rt.
 //   - The paper_stale red is `content_rev_off` on the clients (the revision gate off), where the sheet names `content_gate_open_off`,
 //     which keeps the gate shut and cannot open it.
 //   - The claim-ended backstop (ClaimEnded in the lane): a screen that closed with no quit and no forced exit still writes.
