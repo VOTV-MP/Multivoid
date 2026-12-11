@@ -7,6 +7,8 @@
 #include "ue_wrap/core/ftext_utils.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/engine/engine_component.h"
+#include "ue_wrap/engine/engine_hurt_flash.h"   // ResolveMaterialByName
 
 #include <utility>
 
@@ -48,7 +50,7 @@ int32_t OffsetOf(Slot& s, void* cls, const wchar_t* name) {
     return off;
 }
 
-Slot g_text, g_clipboard, g_box, g_paperDraw, g_uneditable, g_paperRt, g_paperMat;
+Slot g_text, g_clipboard, g_box, g_paperDraw, g_uneditable, g_paperRt, g_paperMat, g_paperMesh;
 
 // The object a pointer field of `owner` names, null while it is null, dead or the field is unknown.
 void* ReadObjectField(void* owner, Slot& slot, const wchar_t* field) {
@@ -92,6 +94,22 @@ bool PaperSetupRt(void* paper) {
     if (!fn) return false;
     ParamFrame frame(fn);
     return frame.valid() && Call(paper, frame);
+}
+
+bool PaperSetupMaterial(void* paper) {
+    if (!IsDrawablePaper(paper)) return false;
+    if (PaperMaterial(paper)) return true;
+    void* const rt = PaperRt(paper);
+    void* const mesh = ReadObjectField(paper, g_paperMesh, L"StaticMesh");
+    // The BeginPlay's own parent and slot (prop_paper_drawable.cpp, Label_15): CreateDynamicMaterialInstance of mat_paperDraw, bound
+    // to the mesh's slot 1 by the component's call, the texture parameter "tex" set to the render target.
+    void* const parent = engine::ResolveMaterialByName(L"mat_paperDraw");
+    const int32_t off = OffsetOf(g_paperMat, R::ClassOf(paper), L"dynmat");
+    if (!rt || !mesh || !parent || off < 0) return false;
+    void* const mid = engine::CreateDynamicMaterialInstance(mesh, 1, parent);
+    if (!mid || !engine::SetTextureParameterValue(mid, L"tex", rt)) return false;
+    *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(paper) + off) = mid;
+    return true;
 }
 
 bool ReadPages(void* notebook, std::vector<std::wstring>& out) {

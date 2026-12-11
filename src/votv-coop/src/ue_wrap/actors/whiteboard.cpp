@@ -45,7 +45,7 @@ struct Engine {
     void *krlCdo = nullptr, *leCdo = nullptr, *flush = nullptr, *createRt = nullptr;
     void *toImage = nullptr, *drawTex = nullptr;
     Params pBegin, pEnd, pDraw, pBytes, pCreate, pImage, pDrawTex;
-    bool resolved = false, failed = false;
+    bool resolved = false, failed = false, leDone = false;
     // LowEntry's pixel functions, resolved on first use (ResolvePixelFns): each one's parameter offsets, found by property class.
     struct PixelFn {
         bool tried = false;
@@ -66,32 +66,45 @@ Engine e;
 
 bool Enough(const Params& p, size_t n) { return p.size() >= n; }
 
+// LowEntry's half of the engine functions (the PNG encode and decode). Its class may load after the engine's own, so a lookup that
+// finds it absent is made again at the next call, and only a found class latches. False while it is absent.
+bool ResolveLowEntry() {
+    if (e.leDone) return true;
+    void* const le = R::FindClass(L"LowEntryExtendedStandardLibrary");
+    if (!le) return false;
+    e.leCdo = R::FindClassDefaultObject(L"LowEntryExtendedStandardLibrary");
+    e.toBytes = R::FindFunction(le, L"TextureRenderTarget2DToBytes");
+    e.toImage = R::FindFunction(le, L"BytesToImage");
+    if (e.toBytes) e.pBytes = R::FunctionParams(e.toBytes);
+    if (e.toImage) e.pImage = R::FunctionParams(e.toImage);
+    e.leDone = true;
+    UE_LOGI("whiteboard_draw: LowEntry calls resolved (toBytes=%s)", e.toBytes ? "yes" : "no");
+    return true;
+}
+
 // The canvas and pixel functions: the render-target canvas calls the stroke and every picture draw need. LowEntry's encode and
 // image functions are optional (each caller checks its own). False while KismetRenderingLibrary or Canvas is not found; a
 // function the canvas needs that is missing latches the failure.
 bool ResolveEngine() {
-    if (e.resolved) return !e.failed;
+    if (e.resolved) {
+        if (!e.failed) ResolveLowEntry();
+        return !e.failed;
+    }
     void* const krl = R::FindClass(L"KismetRenderingLibrary");
     void* const canvas = R::FindClass(L"Canvas");
     if (!krl || !canvas) return false;
-    void* const le = R::FindClass(L"LowEntryExtendedStandardLibrary");
     e.resolved = true;
     e.krlCdo = R::FindClassDefaultObject(L"KismetRenderingLibrary");
-    e.leCdo = le ? R::FindClassDefaultObject(L"LowEntryExtendedStandardLibrary") : nullptr;
     e.begin = R::FindFunction(krl, L"BeginDrawCanvasToRenderTarget");
     e.end = R::FindFunction(krl, L"EndDrawCanvasToRenderTarget");
     e.flush = R::FindFunction(krl, L"FlushRenderingCommands");
     e.createRt = R::FindFunction(krl, L"CreateRenderTarget2D");
     e.draw = R::FindFunction(canvas, L"K2_DrawMaterialTriangle");
     e.drawTex = R::FindFunction(canvas, L"K2_DrawTexture");
-    if (le) e.toBytes = R::FindFunction(le, L"TextureRenderTarget2DToBytes");
-    if (le) e.toImage = R::FindFunction(le, L"BytesToImage");
     if (e.begin) e.pBegin = R::FunctionParams(e.begin);
     if (e.end) e.pEnd = R::FunctionParams(e.end);
     if (e.draw) e.pDraw = R::FunctionParams(e.draw);
-    if (e.toBytes) e.pBytes = R::FunctionParams(e.toBytes);
     if (e.createRt) e.pCreate = R::FunctionParams(e.createRt);
-    if (e.toImage) e.pImage = R::FunctionParams(e.toImage);
     if (e.drawTex) e.pDrawTex = R::FunctionParams(e.drawTex);
     if (!(e.krlCdo && e.begin && e.end && e.draw && Enough(e.pBegin, 5) && Enough(e.pEnd, 2) && Enough(e.pDraw, 2))) {
         e.failed = true;
@@ -99,7 +112,8 @@ bool ResolveEngine() {
                 e.end ? 1 : 0, e.draw ? 1 : 0);
         return false;
     }
-    UE_LOGI("whiteboard_draw: canvas calls resolved (toBytes=%s)", e.toBytes ? "yes" : "no");
+    ResolveLowEntry();
+    UE_LOGI("whiteboard_draw: canvas calls resolved");
     return true;
 }
 
