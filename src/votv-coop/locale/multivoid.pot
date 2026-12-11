@@ -606,7 +606,7 @@ msgstr ""
 msgid "As a client you see only what the host allows you."
 msgstr ""
 
-#: src/ui/dev_menu.cpp
+#: src/ui/custom_content_pane.cpp
 msgid "Ask me when I join a server"
 msgstr ""
 
@@ -614,7 +614,7 @@ msgstr ""
 msgid "Asked the host..."
 msgstr ""
 
-#: src/ui/dev_menu.cpp
+#: src/ui/custom_content_pane.cpp
 msgid "Available while you are in someone else's game and the setting is \"Ask me\"."
 msgstr ""
 
@@ -738,7 +738,7 @@ msgstr ""
 msgid "Code %s -- include it in a bug report"
 msgstr ""
 
-#: src/ui/dev_menu.cpp
+#: src/ui/nameplate_pane.cpp
 msgid "Colors your nickname wherever it shows (nameplate, chat, player list) for every other player, including players who join later. Remembered for next time."
 msgstr ""
 
@@ -873,15 +873,15 @@ msgstr ""
 msgid "Custom amount"
 msgstr ""
 
-#: include/coop/config/config_registry_rows.inc src/ui/dev_menu.cpp
+#: include/coop/config/config_registry_rows.inc src/ui/custom_content_pane.cpp src/ui/dev_menu.cpp
 msgid "Custom content"
 msgstr ""
 
-#: src/ui/dev_menu.cpp
+#: src/ui/custom_content_pane.cpp
 msgid "Custom content from this server..."
 msgstr ""
 
-#: src/ui/dev_menu.cpp
+#: src/ui/nameplate_pane.cpp
 msgid "Custom nickname color"
 msgstr ""
 
@@ -935,7 +935,7 @@ msgstr ""
 msgid "Disconnected now and refused whenever they rejoin."
 msgstr ""
 
-#: src/ui/dev_menu.cpp
+#: src/ui/custom_content_pane.cpp
 msgid "Don't show custom content"
 msgstr ""
 
@@ -954,7 +954,7 @@ msgstr[1] ""
 msgid "Download"
 msgstr ""
 
-#: src/ui/dev_menu.cpp
+#: src/ui/custom_content_pane.cpp
 msgid "Download and show"
 msgstr ""
 
@@ -984,7 +984,7 @@ msgstr ""
 msgid "Duplicate settings with different values"
 msgstr ""
 
-#: src/ui/dev_menu.cpp
+#: src/ui/text_size_pane.cpp
 msgid "Each part of the menu picks its own font; the change shows at once."
 msgstr ""
 
@@ -1028,7 +1028,7 @@ msgstr ""
 msgid "Everyone in the registry is online."
 msgstr ""
 
-#: src/ui/dev_menu.cpp
+#: src/ui/text_size_pane.cpp
 msgid "Everything scales with the screen automatically; this is your extra zoom."
 msgstr ""
 
@@ -1061,15 +1061,15 @@ msgstr ""
 msgid "Fired"
 msgstr ""
 
-#: src/ui/dev_menu.cpp
+#: src/ui/text_size_pane.cpp
 msgid "Fixedsys (VOTV) is the game's terminal pixel font; JetBrains and Cascadia are monospace; Roboto is proportional."
 msgstr ""
 
-#: src/ui/dev_menu.cpp
+#: src/ui/custom_content_pane.cpp
 msgid "Forget every server you answered for? You will be asked again on each."
 msgstr ""
 
-#: src/ui/dev_menu.cpp
+#: src/ui/custom_content_pane.cpp
 msgid "Forget remembered servers"
 msgstr ""
 
@@ -1181,7 +1181,7 @@ msgstr ""
 msgid "Keep line %1$d: %2$s"
 msgstr ""
 
-#: src/ui/dev_menu.cpp
+#: src/ui/custom_content_pane.cpp
 msgid "Keep them"
 msgstr ""
 
@@ -1423,7 +1423,7 @@ msgstr ""
 msgid "New Game (Story):"
 msgstr ""
 
-#: src/ui/dev_menu.cpp
+#: src/ui/nameplate_pane.cpp
 msgid "Nickname color"
 msgstr ""
 
@@ -1537,7 +1537,7 @@ msgstr ""
 msgid "Now: day %1$d, %2$02d:%3$02d"
 msgstr ""
 
-#: src/ui/dev_menu.cpp
+#: src/ui/nameplate_pane.cpp
 msgid "Off = other players no longer see the floating name and health bar over your head, including players who join later. Remembered for next time."
 msgstr ""
 
@@ -1581,7 +1581,7 @@ msgstr ""
 msgid "Output"
 msgstr ""
 
-#: src/ui/dev_menu.cpp
+#: src/ui/text_size_pane.cpp
 msgid "Overlay fonts (per surface):"
 msgstr ""
 
@@ -1593,7 +1593,7 @@ msgstr ""
 msgid "Password  (leave empty if the server has none)"
 msgstr ""
 
-#: src/ui/dev_menu.cpp
+#: src/ui/chat_pane.cpp
 msgid "Peer action notifications"
 msgstr ""
 
@@ -1632,7 +1632,7 @@ msgstr ""
 msgid "Pictures (posters, rugs, flags, paintings)"
 msgstr ""
 
-#: src/ui/dev_menu.cpp
+#: src/ui/custom_content_pane.cpp
 msgid "Pictures and printed models a server's host made. Ask: a window on joining lists what the server offers, by kind; nothing downloads before you choose. The host sees its own content whatever this says."
 msgstr ""
 
@@ -1877,7 +1877,7 @@ msgstr ""
 msgid "Saving the report..."
 msgstr ""
 
-#: src/ui/dev_menu.cpp
+#: src/ui/text_size_pane.cpp
 msgid "Scales the whole overlay (menus, chat, nameplates) on top of the automatic resolution scale. Applies when you release the slider."
 msgstr ""
 
@@ -1956,11 +1956,11 @@ msgstr ""
 msgid "Sets the game's own clock. Jumping the day forward runs every event scheduled in between at once."
 msgstr ""
 
-#: src/ui/dev_menu.cpp
+#: src/ui/chat_pane.cpp
 msgid "Show a chat line when another player changes their skin. Local preference; the host can also turn these off for everyone."
 msgstr ""
 
-#: src/ui/dev_menu.cpp
+#: src/ui/chat_pane.cpp
 msgid "Show a chat line when another player does a shared action (e.g. deletes an email). Local preference; persists across sessions."
 msgstr ""
 
@@ -1976,7 +1976,7 @@ msgstr ""
 msgid "Show in server browser"
 msgstr ""
 
-#: src/ui/dev_menu.cpp
+#: src/ui/nameplate_pane.cpp
 msgid "Show my nameplate to other players"
 msgstr ""
 
@@ -1984,7 +1984,7 @@ msgstr ""
 msgid "Show network stats overlay"
 msgstr ""
 
-#: src/ui/dev_menu.cpp
+#: src/ui/custom_content_pane.cpp
 msgid "Show only what I already have"
 msgstr ""
 
@@ -2002,7 +2002,7 @@ msgstr ""
 msgid "Skin '%s' is not installed here -- keeping your current one"
 msgstr ""
 
-#: include/coop/config/config_registry_rows.inc src/ui/dev_menu.cpp
+#: include/coop/config/config_registry_rows.inc src/ui/chat_pane.cpp
 msgid "Skin change messages"
 msgstr ""
 
@@ -2503,7 +2503,7 @@ msgstr ""
 msgid "The rules could not be read from the game."
 msgstr ""
 
-#: src/ui/dev_menu.cpp
+#: src/ui/custom_content_pane.cpp
 msgid "The saved value cannot be read -- pick one"
 msgstr ""
 
@@ -2758,7 +2758,7 @@ msgstr ""
 msgid "UFO drops a tank + pig"
 msgstr ""
 
-#: src/ui/dev_menu.cpp
+#: src/ui/text_size_pane.cpp
 msgid "UI size"
 msgstr ""
 
@@ -2954,7 +2954,7 @@ msgstr ""
 msgid "Wrong password."
 msgstr ""
 
-#: src/ui/dev_menu.cpp
+#: src/ui/custom_content_pane.cpp
 msgid "Yes, forget them"
 msgstr ""
 

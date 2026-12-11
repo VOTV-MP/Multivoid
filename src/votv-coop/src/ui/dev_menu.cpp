@@ -11,14 +11,7 @@
 #include "coop/dev/f1_tour_drill.h"
 #include "coop/permissions/grants_core.h"
 #include "coop/session/local_grants.h"
-#include "coop/comms/peer_action_feed.h"
-#include "coop/player/nameplate.h"
-#include "coop/player/nick_color.h"
 #include "coop/config/config.h"
-#include "coop/content_policy/offer.h"
-#include "coop/content_policy/policy.h"
-#include "ue_wrap/core/game_thread.h"
-#include "ui/fonts.h"
 #include "ui/overlay_backend.h"  // Kind() -- the "Graphics API" line
 #include "coop/player/roster.h"  // LocalIsHost -- the Administration role gate
 #include "ui/admin_panel.h"
@@ -30,6 +23,10 @@
 #include "ui/pane_state.h"
 #include "ui/scale.h"
 #include "ui/bug_report_pane.h"
+#include "ui/chat_pane.h"
+#include "ui/custom_content_pane.h"
+#include "ui/nameplate_pane.h"
+#include "ui/text_size_pane.h"
 #include "ui/cheat_panes.h"
 #include "ui/f1_search.h"
 #include "ui/server_settings_pane.h"
@@ -96,257 +93,6 @@ void RenderSkins() { ui::skins_panel::Render(); }
 // this is just the tree hook). Non-dev: every player gets the toggle, like Appearance.
 void RenderNetStats() { ui::net_stats_panel::RenderMenuPref(); }
 
-// Peer action notifications: show a chat/feed line when another player does a shared
-// action everyone should see (first: deleting an email). A LOCAL view preference
-// (each peer decides whether IT sees these lines), persisted (multivoid.ini
-// ui.chat.peer_actions); the checkbox sets the row and peer_action_feed follows it.
-// Rendered locally from the existing wire event -- no extra traffic; see
-// coop::peer_action_feed.
-void RenderChatPref() {
-    bool on = coop::peer_action_feed::Enabled();
-    if (ImGui::Checkbox(l10n::Label(l10n::T("Peer action notifications"), "peer_action_notifications"), &on))
-        coop::config::SetValue(::coop::config_registry::rows::ui_chat_peer_actions,
-                               on ? "1" : "0");
-    ui::f1_search::Anchor("peer_action_notifications");
-    ImGui::TextDisabled("%s", l10n::T("Show a chat line when another player does a shared action (e.g. deletes an "
-                                      "email). Local preference; persists across sessions."));
-    bool skins = coop::config::ResolveFlag(::coop::config_registry::rows::ui_chat_skin_changes);
-    if (ImGui::Checkbox(l10n::Label(l10n::T("Skin change messages"), "skin_change_messages"), &skins))
-        coop::config::SetValue(::coop::config_registry::rows::ui_chat_skin_changes, skins ? "1" : "0");
-    ui::f1_search::Anchor("skin_change_messages");
-    ImGui::TextDisabled("%s", l10n::T("Show a chat line when another player changes their skin. Local preference; the "
-                                      "host can also turn these off for everyone."));
-}
-
-const ui::f1_search::Entry kChatSearch[] = {
-    {"Interface", "Chat", "peer_action_notifications", L10N_MARK("Peer action notifications"),
-     L10N_MARK("Show a chat line when another player does a shared action (e.g. deletes an email). Local preference; "
-               "persists across sessions."),
-     "chat line message notification feed hide stop spam email deleted"},
-    {"Interface", "Chat", "skin_change_messages", L10N_MARK("Skin change messages"),
-     L10N_MARK("Show a chat line when another player changes their skin. Local preference; the host can also turn "
-               "these off for everyone."),
-     "chat line message outfit swap changes look hide stop spam"},
-};
-const ui::f1_search::Registrar kChatSearchReg(kChatSearch);
-
-// The local player's plate-visibility preference. SYNCED (a live NameplateChange plus the
-// Join prefs byte for late joiners) and persisted (multivoid.ini nameplate=).
-void RenderNameplatePref() {
-    bool on = coop::nameplate::LocalVisible();
-    if (ImGui::Checkbox(l10n::Label(l10n::T("Show my nameplate to other players"), "show_my_nameplate_to_other_players"), &on))
-        coop::config::SetValue(::coop::config_registry::rows::nameplate, on ? "1" : "0");
-    ui::f1_search::Anchor("nameplate");
-    ImGui::TextDisabled("%s", l10n::T("Off = other players no longer see the floating name and health bar over your "
-                                      "head, including players who join later. Remembered for next time."));
-
-    // The local player's nick COLOUR preference. SYNCED (a live NickColorChange plus the Join
-    // colour field for late joiners) and persisted (multivoid.ini nick_color=). Committed on a
-    // debounce after the last edit rather than per drag frame, since each commit persists and
-    // announces over the wire; the debounce and its reason are at the picker below.
-    ImGui::Spacing();
-    ImGui::SeparatorText(l10n::Label(l10n::T("Nickname color"), "nickname_color"));
-    ui::f1_search::Anchor("nickname_color");
-    const uint32_t cur = coop::nick_color::LocalPacked();
-    bool custom = coop::nick_color::IsCustom(cur);
-    // The picker's WORKING color: re-seeded only when the live pref changes
-    // underneath us (boot/ini or a commit), never per frame -- a per-frame
-    // reseed would snap the swatch back mid-drag (the pref commits debounced).
-    static float    sCol[3] = { 1.f, 1.f, 1.f };
-    static uint32_t sSeen = 0xFFFFFFFFu;  // never a valid packed value -> first frame seeds
-    static bool     sDirty = false;       // an uncommitted picker edit is pending
-    static double   sLastEditAt = 0.0;
-    if (!sDirty && cur != sSeen) {
-        sSeen = cur;
-        if (coop::nick_color::IsCustom(cur)) {
-            sCol[0] = coop::nick_color::R(cur) / 255.f;
-            sCol[1] = coop::nick_color::G(cur) / 255.f;
-            sCol[2] = coop::nick_color::B(cur) / 255.f;
-        }
-    }
-    const auto packWorking = [&] {
-        return coop::nick_color::Pack(static_cast<uint8_t>(sCol[0] * 255.f + 0.5f),
-                                      static_cast<uint8_t>(sCol[1] * 255.f + 0.5f),
-                                      static_cast<uint8_t>(sCol[2] * 255.f + 0.5f));
-    };
-    if (ImGui::Checkbox(l10n::Label(l10n::T("Custom nickname color"), "custom_nickname_color"), &custom)) {
-        sDirty = false;  // the toggle IS the commit
-        coop::config::SetValue(::coop::config_registry::rows::nick_color,
-                               coop::nick_color::IniTextFor(custom ? packWorking() : 0u).c_str());
-    }
-    if (coop::nick_color::IsCustom(coop::nick_color::LocalPacked())) {
-        ImGui::SetNextItemWidth(S(220.f));
-        // Commit DEBOUNCED on the picker's own value-changed signal, because
-        // IsItemDeactivatedAfterEdit does not fire reliably on a composite picker and
-        // the colour would only apply after re-toggling the checkbox. Every edit
-        // re-arms a short timer; ~0.35 s after the last change the pref persists +
-        // announces ONCE (no per-drag-frame wire spam).
-        if (ImGui::ColorPicker3("##nickcolor", sCol,
-                                ImGuiColorEditFlags_PickerHueWheel |
-                                    ImGuiColorEditFlags_NoSidePreview |
-                                    ImGuiColorEditFlags_NoAlpha)) {
-            sDirty = true;
-            sLastEditAt = ImGui::GetTime();
-        }
-        if (sDirty && ImGui::GetTime() - sLastEditAt > 0.35) {
-            sDirty = false;
-            const uint32_t packed = packWorking();
-            sSeen = packed;  // the commit lands async (GT hop); don't re-seed meanwhile
-            coop::config::SetValue(::coop::config_registry::rows::nick_color,
-                                   coop::nick_color::IniTextFor(packed).c_str());
-        }
-    }
-    ImGui::TextDisabled("%s", l10n::T("Colors your nickname wherever it shows (nameplate, chat, player list) for "
-                                      "every other player, including players who join later. Remembered for next time."));
-}
-
-const ui::f1_search::Entry kNameplateSearch[] = {
-    {"Appearance", "Nameplate", "nameplate", L10N_MARK("Show my nameplate to other players"),
-     L10N_MARK("Off = other players no longer see the floating name and health bar over your head, including players "
-               "who join later. Remembered for next time."),
-     "floating tag name tag over head overhead hide stop health bar"},
-    {"Appearance", "Nameplate", "nickname_color", L10N_MARK("Nickname color"),
-     L10N_MARK("Colors your nickname wherever it shows (nameplate, chat, player list) for every other player, "
-               "including players who join later. Remembered for next time."),
-     "name colour green bright custom paint tint nick"},
-};
-const ui::f1_search::Registrar kNameplateSearchReg(kNameplateSearch);
-
-// Overlay fonts -- GRANULAR per surface: chat, the net-stats widget, the nameplates
-// and the menu/panels each pick their OWN family. A combo sets the ui.font.<role> row; the
-// render thread applies it and rebuilds the atlas on its next frame.
-void RenderFontPref() {
-    namespace F = ui::fonts;
-    const char* famItems[F::kFamilyCount];
-    for (int i = 0; i < F::kFamilyCount; ++i)
-        famItems[i] = F::FamilyLabel(static_cast<F::Family>(i));
-    ImGui::TextUnformatted(l10n::T("Overlay fonts (per surface):"));
-    ui::f1_search::Anchor("fonts");
-    for (int r = 0; r < F::kRoleCount; ++r) {
-        const auto role = static_cast<F::Role>(r);
-        int cur = static_cast<int>(F::RoleFamily(role));
-        ImGui::PushID(r);
-        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 10.f);
-        if (ImGui::Combo(l10n::Label(F::RoleLabel(role), "font_role"), &cur, famItems, F::kFamilyCount))
-            coop::config::SetValue(coop::config_registry::FontRoleRow(static_cast<size_t>(r)),
-                                   F::FamilyToken(static_cast<F::Family>(cur)));
-        ImGui::PopID();
-    }
-    ImGui::TextDisabled("%s", l10n::T("Each part of the menu picks its own font; the change shows at once."));
-    ImGui::TextDisabled("%s", l10n::T("Fixedsys (VOTV) is the game's terminal pixel font; JetBrains and Cascadia are "
-                                      "monospace; Roboto is proportional."));
-
-    // UI size: a multiplier on top of the resolution factor. Applied on slider
-    // RELEASE, not per drag frame -- each apply re-bakes the font atlas (a
-    // one-frame ~100 ms hitch).
-    ImGui::Spacing();
-    ImGui::SeparatorText(l10n::Label(l10n::T("UI size"), "ui_size"));
-    ui::f1_search::Anchor("ui_size");
-    // sPending is the handle while it is dragged; sSeen is the applied value it last mirrored. The
-    // render thread applies the row on its next frame, so the slider follows the applied value.
-    static float sPending = ui::scale::UserScale();
-    static float sSeen = -1.f;      // never a valid scale -> the first frame syncs
-    ImGui::SetNextItemWidth(S(260.f));
-    ImGui::SliderFloat("##uiscale", &sPending, ui::scale::UserScaleMin(),
-                       ui::scale::UserScaleMax(), "%.2fx");
-    if (!ImGui::IsItemActive() && ui::scale::UserScale() != sSeen)
-        sPending = sSeen = ui::scale::UserScale();
-    if (ImGui::IsItemDeactivatedAfterEdit()) {
-        const auto& scaleRow = *::coop::config_registry::rows::ui_scale.row;
-        if (sPending < static_cast<float>(scaleRow.lo)) sPending = static_cast<float>(scaleRow.lo);
-        if (sPending > static_cast<float>(scaleRow.hi)) sPending = static_cast<float>(scaleRow.hi);
-        char v[16];
-        std::snprintf(v, sizeof(v), "%.2f", sPending);
-        coop::config::SetValue(::coop::config_registry::rows::ui_scale, v);
-    }
-    ImGui::SameLine();
-    ui::help_marker::HelpMarker(l10n::T("Scales the whole overlay (menus, chat, nameplates) on top of the automatic "
-                                        "resolution scale. Applies when you release the slider."));
-    ImGui::TextDisabled("%s", l10n::T("Everything scales with the screen automatically; this is your extra zoom."));
-}
-
-const ui::f1_search::Entry kFontSearch[] = {
-    {"Interface", "Text and size", "fonts", L10N_MARK("Overlay fonts (per surface):"),
-     L10N_MARK("Each part of the menu picks its own font; the change shows at once."),
-     "font typeface text style letters family pixel roboto cascadia jetbrains fixedsys chat menu nameplate"},
-    {"Interface", "Text and size", "ui_size", L10N_MARK("UI size"),
-     L10N_MARK("Scales the whole overlay (menus, chat, nameplates) on top of the automatic resolution scale. Applies "
-               "when you release the slider."),
-     "text size bigger larger tiny small zoom scale readable writing menus magnify"},
-};
-const ui::f1_search::Registrar kFontSearchReg(kFontSearch);
-
-// F1 > Custom content: this client's own say over the custom content a host offers (content.custom, live), the way back
-// to the window about the server it is in, and the remembered servers. A local preference: the host serves its own
-// content whatever it says.
-void RenderContentPref() {
-    namespace CP = coop::content_policy;
-    struct Choice { const char* token; const char* label; const char* id; };
-    // In Mode order: Ask, All, Cached, Off.
-    static const Choice kChoices[] = {
-        {"ask", L10N_MARK("Ask me when I join a server"), "content_mode_ask"},
-        {"all", L10N_MARK("Download and show"), "content_mode_all"},
-        {"cached", L10N_MARK("Show only what I already have"), "content_mode_cached"},
-        {"off", L10N_MARK("Don't show custom content"), "content_mode_off"},
-    };
-    const CP::Mode mode = CP::CurrentMode();
-    const char* shown = mode == CP::Mode::Closed ? l10n::T("The saved value cannot be read -- pick one")
-                                                 : l10n::T(kChoices[static_cast<size_t>(mode)].label);
-    if (ImGui::BeginCombo(l10n::Label(l10n::T("Custom content"), "custom_content_mode"), shown)) {
-        for (size_t i = 0; i < sizeof(kChoices) / sizeof(kChoices[0]); ++i) {
-            const bool current = mode != CP::Mode::Closed && i == static_cast<size_t>(mode);
-            // Choosing the value already in force sets nothing: a set notifies every subscriber, changed or not.
-            if (ImGui::Selectable(l10n::Label(l10n::T(kChoices[i].label), kChoices[i].id), current) && !current)
-                coop::config::SetValue(::coop::config_registry::rows::content_custom, kChoices[i].token);
-        }
-        ImGui::EndCombo();
-    }
-    // The combo, closed: a result is clicked with the combo shut, and an open one is not what an anchor lands on.
-    ui::f1_search::Anchor("custom_content_mode");
-    ImGui::SameLine();
-    ui::help_marker::HelpMarker(l10n::T("Pictures and printed models a server's host made. Ask: a window on joining "
-                                        "lists what the server offers, by kind; nothing downloads before you choose. "
-                                        "The host sees its own content whatever this says."));
-    ImGui::Spacing();
-
-    const bool asking = CP::Asking();
-    ImGui::BeginDisabled(!asking);
-    if (ImGui::Button(l10n::Label(l10n::T("Custom content from this server..."), "custom_content_reopen")))
-        ue_wrap::game_thread::Post([] { CP::offer::Reopen(); });
-    ImGui::EndDisabled();
-    ui::f1_search::Anchor("custom_content_reopen");
-    if (!asking)
-        ImGui::TextDisabled("%s", l10n::T("Available while you are in someone else's game and the setting is \"Ask me\"."));
-    ImGui::Spacing();
-
-    static bool confirming = false;
-    if (!confirming) {
-        if (ImGui::Button(l10n::Label(l10n::T("Forget remembered servers"), "custom_content_forget"))) confirming = true;
-        ui::f1_search::Anchor("custom_content_forget");
-    } else {
-        ImGui::TextUnformatted(l10n::T("Forget every server you answered for? You will be asked again on each."));
-        if (ImGui::Button(l10n::Label(l10n::T("Yes, forget them"), "custom_content_forget_yes"))) {
-            ue_wrap::game_thread::Post([] { CP::ForgetRemembered(); });
-            confirming = false;
-        }
-        ImGui::SameLine();
-        if (ImGui::Button(l10n::Label(l10n::T("Keep them"), "custom_content_forget_no"))) confirming = false;
-    }
-}
-
-const ui::f1_search::Entry kContentSearch[] = {
-    {"Custom content", "From servers", "custom_content_mode", L10N_MARK("Custom content"),
-     L10N_MARK("Pictures and printed models a server's host made. Ask: a window on joining lists what the server "
-               "offers, by kind; nothing downloads before you choose. The host sees its own content whatever this says."),
-     "download pictures models 3d printed images host made server owner allow block decide files"},
-    {"Custom content", "From servers", "custom_content_reopen", L10N_MARK("Custom content from this server..."),
-     L10N_MARK("Available while you are in someone else's game and the setting is \"Ask me\"."),
-     "window offer list reopen again pictures models"},
-    {"Custom content", "From servers", "custom_content_forget", L10N_MARK("Forget remembered servers"), nullptr,
-     "answers ask again reset remembered servers"},
-};
-const ui::f1_search::Registrar kContentSearchReg(kContentSearch);
-
 // F1 > Administration > Players (host-role-gated; ui/admin_panel owns the pane).
 void RenderAdminPlayers() { ui::admin_panel::Render(); }
 
@@ -401,14 +147,14 @@ const std::vector<Cat>& Tree() {
         }, false, Gate::HostRole },
         { L10N_MARK("Appearance"), {
             { L10N_MARK("Skins"),     { { &RenderSkins, false } }, false },
-            { L10N_MARK("Nameplate"), { { &RenderNameplatePref, false } }, false },
+            { L10N_MARK("Nameplate"), { { &ui::nameplate_pane::Render, false } }, false },
         }, false },
         { L10N_MARK("Interface"), {
-            { L10N_MARK("Chat"),          { { &RenderChatPref, false } }, false },
-            { L10N_MARK("Text and size"), { { &RenderFontPref, false } }, false },
+            { L10N_MARK("Chat"),          { { &ui::chat_pane::Render, false } }, false },
+            { L10N_MARK("Text and size"), { { &ui::text_size_pane::Render, false } }, false },
         }, false },
         { L10N_MARK("Custom content"), {
-            { L10N_MARK("From servers"), { { &RenderContentPref, false } }, false },
+            { L10N_MARK("From servers"), { { &ui::custom_content_pane::Render, false } }, false },
         }, false },
         { L10N_MARK("Report a bug"), {
             { L10N_MARK("Report"), { { &ui::bug_report_pane::Render, false } }, false },
