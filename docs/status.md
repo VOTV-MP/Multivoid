@@ -63,7 +63,7 @@ host validates and commits contested writes), `local` (never shared).
 | The power grid | the panel's breakers and lockout; each generator's break, wear, upgrades and repair puzzle | host; a client's presses, Activate presses, installs, hits and puzzle inputs are ops | snapshot | built |
 | Power cords and sockets | a corded prop's socket link, including plug and unplug changes | arbiter: a client reports its player's plug, the host decides | every corded prop's link at the joiner's world-ready | built |
 | Turbine, grime, windows, appliances | the float, the decrease-only cleanliness, the one-bit states | presser or host | snapshot | built; windows tested |
-| The bay window's dirt | each sponge dab on its render target: the pixel, the edge, the brush's opacity and colour | presser, relayed by the host | the host's transferred save | built |
+| The bay window's dirt | every draw on its render target as one host-numbered stream (the dirt splotch, any sponge's dab), its picture to a joiner and on a gap | the host; a client's own sponge predicts and asks the host | the host's picture at world-ready, then the stream | built, not yet run `[?]` |
 | Device occupancy | who is using a device | arbiter | snapshot of the table | works |
 | Desk input and console | field-granular input deltas, cooldown charges, the console text | presser; host relays | seed | works, five known breaks |
 | Dish | the dish pose, the client's own simulation parked; the precision, a client's own verbs sent to the host; the download's arm and reset, run on each client with the host's values | host | snapshot; the precision a seed | works, one known break; the precision tested |

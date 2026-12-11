@@ -337,15 +337,17 @@ on the client at its place and none of its own; a cup in the client's hand spill
 there and back on the client once; the host's 16 bottle pours all heard on the client and a pour of a beer in the
 client's hand heard on the host; the client killed and rejoined, all 40 and 41 live spills there, none twice).
 
-The base's bay window is not one of those: its dirt is a 1645x512 render target that a sponge wipes one dab at a time,
-so there is no scalar to compare. A stroke reaches the window's own `cleanPhys` through a script call no hook here
-carries arguments for, so the dab is observed at its native draw instead -- a `UCanvas::K2_DrawMaterial` whose calling
-frame is the window with its canvas session open, which the window's periodic dirt splotch cannot be, since that
-refuses to run while the session is open. The stroking peer sends the dab's pixel, its edge and the brush's opacity
-and colour; every other peer draws the same dab through the window's own `Canvas` event with a brush material the mod
-owns, and the host relays a client's dab, so the host's save carries every peer's wipes. Never `setDraw`, `endDraw` or
-`dirty` from outside: the session belongs to the window, and an outside `endDraw` deletes the world canvas the game's
-own next dab draws into (`coop/interactables/window_stroke_sync`, `ue_wrap/devices/window_canvas`).
+The base's bay window is not one of those: its dirt is a 1645x512 render target, so there is no scalar to compare, and every
+draw on it is the host's, in one numbered stream. A pre hook on `UCanvas::K2_DrawMaterial`,
+which first compares the calling frame's class with the window's, reads each draw the host's window makes (the splotch its timer
+rolls, any sponge's dab, the replay of a client's dab) and the host sends it in seq order as `WindowDraw`; a client draws it through
+the window's own `Canvas` event. On a client the window's own timer and every draw but the dab of a sponge its own physics owns are
+cancelled; that dab stays on its canvas, goes to the host as `WindowStroke`, and its echo in the stream is skipped. The window's
+picture, the game's own `getCode`, carries the stream position it reflects as the revision of kind 3 of the object-content lane: a
+joiner is sent it at its world-ready edge, a client that sees a gap in the seq asks for it (`WindowWant`), and until it lands the
+stream's draws wait. It is drawn into the window's own `Canvas` session. Never `setDraw`, `endDraw`, `setCode` or `dirty` from
+outside: an outside `endDraw` (`setCode` runs one of its own) deletes the world canvas the game's own next dab draws into
+(`coop/interactables/window_draw_stream`, `coop/object_content/kinds/window_grime`, `ue_wrap/devices/window_canvas`).
 
 ### The fuse towers
 
