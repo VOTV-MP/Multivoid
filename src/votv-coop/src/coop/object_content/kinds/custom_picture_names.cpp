@@ -1,22 +1,17 @@
 // coop/object_content/kinds/custom_picture_names.cpp -- see coop/object_content/kinds/custom_picture_names.h: the picture NAME of a
 // piece (which file a piece shows) as a prop_act state family. The host's picture table a client holds is custom_picture_rows.cpp.
 //
-// 0.9.0n. prop_picture_h_C (and _s, _t, _v, which inherit it): action 4 with lib's iscustom opens the gamemode's picker
-// over the frame's size's pictures; intComs_texturePickerApply(texture, index, pickedfilename) sets `filename` and the
-// texture; `upd` loads the custom picture of that `filename` (lib's get custom pic) onto `dynmat`. prop_poster_C: its RMB
-// opens the picker over `posters`; the apply sets `filename` and runs setTex, which, `custom` set, finds `filename` in
-// filenames_posters. prop_rug_c_C: the apply sets `filename` and runs setSkin, which finds it in the gamemode's `rugs`.
-// prop_flag_C: its action opens the picker over the gamemode's `flags`; the apply sets `filename` and blanks the cloth,
-// and setTex finds it in filenames_flags. Each saves `filename` in its record's strings.
-
-// The name is state kind 18 of PropActFamily::PictureName, the host's: a client's pick is cancelled where the apply enters and
-// asked of the host (a family verb: op 1 and the first 8 bytes of the picture's id, or op 2 to clear), the host judges it, writes its
-// piece and paints it, and the paint's POST tells every client. A joiner takes each name in the join snapshot, a copy born with a
-// name takes it at the engine's birth drain, a copy not bound yet holds it. As MTA's server judges a client's change and sends the
-// value back when it cancels (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:2715-2790, Packet_CustomData). MTA's
-// add packet carries the data with the entity (CEntityAddPacket.cpp:178-181); here a copy born from a record has the class
-// default until the family's first state reaches it. MTA applies an allowed client change at once; this waits one round trip for
-// the host's state, since the pick needs the host's row for the picture.
+// 0.9.0n. prop_picture_h_C (and _s, _t, _v), prop_poster_C, prop_rug_c_C and prop_flag_C: the gamemode's picker calls the piece's
+// intComs_texturePickerApply(texture, index, pickedfilename), which sets `filename` and paints it (a frame's `upd`, a poster's and a
+// flag's `setTex`, a rug's `setSkin`, each finding `filename` in its list); each saves `filename` in its record's strings.
+//
+// The name is state kind 18 of PropActFamily::PictureName, the host's: a client's pick is cancelled where the apply enters and asked
+// of the host (op 1 and the first 8 bytes of the picture's id, or op 2 to clear); the host judges it, writes and paints its piece,
+// and the paint's POST tells every client. A joiner takes each name in the join snapshot, a copy born with a name at the birth
+// drain, a copy not bound yet holds it. MTA's server judges a client's change and sends the value back when it cancels
+// (CGame.cpp:2715-2790); its add packet carries the data with the entity (CEntityAddPacket.cpp:178-181), where a copy born from a
+// record has the class default until the family's first state; it applies an allowed change at once, this waits a round trip
+// for the host's row.
 
 #include "coop/object_content/kinds/custom_picture.h"
 #include "coop/object_content/kinds/custom_picture_names.h"
