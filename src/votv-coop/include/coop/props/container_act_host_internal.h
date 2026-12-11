@@ -49,6 +49,9 @@ void ResetPutDev();
 // A put head was judged: counted while the drill asks (CountPutJudgements).
 void NoteJudged(uint8_t slot, uint16_t id);
 
+// A put head's final verdict, told to the drill's observer when one is set (dev::SetPutDecisionObserver).
+void NoteDecided(uint8_t slot, uint16_t id, uint32_t eid, internal::Verdict v, const internal::PutInputs& in);
+
 // A grant sent (or queued) or a put commit inserted, in the order the host did them: kept for the drill while it asks
 // (CountPutJudgements), read by dev::OrderSeq.
 void NoteOrder(uint8_t slot, uint32_t eid, bool grant);

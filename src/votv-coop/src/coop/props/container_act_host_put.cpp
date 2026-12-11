@@ -5,6 +5,8 @@
 #include "coop/props/container_act_host.h"
 #include "coop/props/container_act_host_internal.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/element/registry.h"
 #include "coop/net/blob_chunks.h"
 #include "coop/net/net_clock.h"
@@ -46,6 +48,14 @@ bool g_noReservation = false;   // a put's grant opens no hold
 bool g_noLapse = false;         // a sender is never slowed
 bool g_countJudged = false;     // the judgements of each slot's latest put head are counted
 dev::PutJudged g_judged[coop::net::kMaxPeers];
+dev::PutDecisionObserver g_decisionObserver = nullptr;   // told every put head's final verdict (bulk_record_drill's bigput)
+
+// The red of bulk_record_drill's bigput (put_chunk_ceiling): a put's byte fit is the raw chunk ceiling, as it was before a
+// slice past it crossed as a bulk stream. Never set in play.
+bool PutChunkCeilingRed() {
+    static const bool v = coop::config::ResolveFlag(coop::config_registry::rows::put_chunk_ceiling);
+    return v;
+}
 
 // The last host events in order, a fixed ring: the drill judges which of two puts landed first from what the host did,
 // not from a count sampled a tick later. `seq` rises from 1 and 0 marks an empty entry.
@@ -73,7 +83,8 @@ cre::EditResult ReadFit(uint32_t eid, const SR::SaveRecord& rec, size_t flagByte
     }
     if (r != cre::EditResult::Done) return r;
     countAtCap = recs.size() >= csw::kMaxRecords;
-    bytesOver = csw::SliceBytes(recs) + prw::RecordBytes(rec) + flagBytes > coop::props::record_feeder::kMaxRawBytes;
+    const size_t ceiling = PutChunkCeilingRed() ? coop::blob_chunks::MaxBlobBytes() : coop::props::record_feeder::kMaxRawBytes;
+    bytesOver = csw::SliceBytes(recs) + prw::RecordBytes(rec) + flagBytes > ceiling;
     return cre::EditResult::Done;
 }
 
@@ -154,6 +165,7 @@ std::optional<coop::net::Served> GrantPut(uint8_t slot, const caw::Request& q) {
 
 void ResetPutDev() {
     g_noReservation = g_noLapse = g_countJudged = false;
+    g_decisionObserver = nullptr;
     for (dev::PutJudged& j : g_judged) j = dev::PutJudged{};
     for (OrderEvent& e : g_order) e = OrderEvent{};
     g_orderSeq = 0;
@@ -173,6 +185,10 @@ void NoteJudged(uint8_t slot, uint16_t id) {
     if (j.id != id || !j.n) j = dev::PutJudged{id, 0, now, now};
     ++j.n;
     j.lastMs = now;
+}
+
+void NoteDecided(uint8_t slot, uint16_t id, uint32_t eid, internal::Verdict v, const internal::PutInputs& in) {
+    if (g_decisionObserver) g_decisionObserver(dev::PutDecision{slot, id, eid, v, in.countAtCap, in.bytesOver});
 }
 
 void SendTruthNow(uint8_t slot, uint32_t eid) { coop::props::container_contents_sync::SendTruthToSlot(eid, slot); }
@@ -374,6 +390,7 @@ namespace coop::props::container_act_host::dev {
 void NoReservation(bool on) { g_noReservation = on; }
 void NoLapse(bool on) { g_noLapse = on; }
 void CountPutJudgements(bool on) { g_countJudged = on; }
+void SetPutDecisionObserver(PutDecisionObserver fn) { g_decisionObserver = fn; }
 PutJudged LastPutJudged(uint8_t slot) { return slot < coop::net::kMaxPeers ? g_judged[slot] : PutJudged{}; }
 
 uint32_t OrderSeq(uint32_t eid, uint8_t slot, bool grant) {

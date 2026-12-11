@@ -1,6 +1,7 @@
 // coop/dev/bulk_record_drill.cpp -- see coop/dev/bulk_record_drill.h.
 
 #include "coop/dev/bulk_record_drill.h"
+#include "bulk_record_drill_detail.h"
 
 #include "harness/autotest.h"  // IsClientRole
 #include "harness/autotest/peer_signal.h"
@@ -47,9 +48,19 @@
 #include <vector>
 
 namespace coop::dev::bulk_record_drill {
+
+namespace detail {
+std::string g_tag;
+std::atomic<bool> g_said{false};
+std::atomic<uint32_t> g_eid{0};
+std::atomic<int> g_filled{0};
+ue_wrap::CachedObjRef g_actor;
+}  // namespace detail
+using namespace detail;
+
 namespace {
 
-namespace R   = ue_wrap::reflection;
+namespace R= ue_wrap::reflection;
 namespace E   = ue_wrap::engine;
 namespace DC  = ue_wrap::drive_chain;
 namespace SD  = ue_wrap::signal_dynamic;
@@ -62,22 +73,16 @@ namespace RF  = coop::props::record_feeder;
 namespace CC  = coop::props::container_contents_sync;
 namespace BS  = coop::props::record_bulk_sink;
 
-constexpr int kStepSec = 120;                        // a bound on the other peer's step: INVALID only
 constexpr int kDrives = 3;                           // photo drives a basket is filled with: about 90 KB, past the ceiling
 constexpr size_t kPhotoBytes = 30000;                // a photo's size: two of them are the measured 60,766 B drive box
 constexpr const wchar_t* kBasketPath = L"/Game/objects/prop_container_pbasket.prop_container_pbasket_C";
 constexpr const wchar_t* kBoxPath = L"/Game/objects/prop_box.prop_box_C";
 
-enum class Arm { Off, BigRecord, BigOrder, BigJoin, BigDrop };
+enum class Arm { Off, BigRecord, BigOrder, BigJoin, BigDrop, BigPut };
 Arm g_arm = Arm::Off;
-std::string g_tag;
-std::atomic<bool> g_said{false};         // this process said its verdict
-std::atomic<uint32_t> g_eid{0};          // the container the arm is about
-std::atomic<int> g_filled{0};            // the photo drives the host put into it
 std::atomic<bool> g_reduced{false};      // bigorder: the host took the items out as the stream began
 std::atomic<bool> g_bulkSeen{false};     // bigorder: the stream landed on this client
-ue_wrap::CachedObjRef g_actor;           // the host's basket or box
-std::wstring g_boxKey;                   // bigdrop: the box's key
+std::wstring g_boxKey;                 // bigdrop: the box's key
 std::atomic<bool> g_boxKeySet{false};
 std::atomic<bool> g_streamOk{false};     // bigrecord: this client took the host's stream with its hash
 std::atomic<size_t> g_streamBytes{0};
@@ -87,29 +92,8 @@ Arm ArmOf(const std::string& s) {
     if (s == "bigorder") return Arm::BigOrder;
     if (s == "bigjoin") return Arm::BigJoin;
     if (s == "bigdrop") return Arm::BigDrop;
+    if (s == "bigput") return Arm::BigPut;
     return Arm::Off;
-}
-
-// The first verdict wins: a later one (a second stream of the same key, an INVALID after a PASS) is never said.
-template <class... A>
-void Say(RV::Outcome o, const char* fmt, A... a) {
-    if (g_said.exchange(true)) return;
-    RV::Say(g_tag.c_str(), o, fmt, a...);
-}
-
-template <class Fn>
-void OnGT(Fn&& fn) {
-    if (ue_wrap::game_thread::RunAndWait([&fn](std::atomic<int>& d) { fn(); d.store(1); }) != 1)
-        UE_LOGE("bulk-record: a game-thread task faulted -- what it was to read stays unread");
-}
-
-template <class Pred>
-bool WaitGT(const char* what, int seconds, Pred pred) {
-    return PS::WaitFor(what, seconds, [&] {
-        bool ok = false;
-        OnGT([&] { ok = pred(); });
-        return ok;
-    });
 }
 
 std::string Hex(uint64_t h) {
@@ -121,6 +105,10 @@ std::string Hex(uint64_t h) {
 std::string Narrow(const std::wstring& w) { return std::string(w.begin(), w.end()); }
 
 bool Live(void* a) { return a && R::IsLive(a); }
+
+}  // namespace
+
+namespace detail {
 
 // HOST: its player stands and its world has settled, so what the drill spawns is not taken back.
 bool HostWorldUp() {
@@ -138,6 +126,10 @@ bool ClientJoined() {
                coop::join_progress::CurrentPhase() == coop::join_progress::Phase::Idle && host && host->valid();
     });
 }
+
+}  // namespace detail
+
+namespace {
 
 // ---- the photo-bearing drive: what makes a record or a slice heavy through the game's own item ----
 
@@ -213,6 +205,10 @@ bool DropProp(const wchar_t* path, void** out) {
     return ok;
 }
 
+}  // namespace
+
+namespace detail {
+
 // HOST: the basket, enrolled with an element id and its inventory run; its eid is told to the clients.
 bool PlaceBasket() {
     void* basket = nullptr;
@@ -259,6 +255,21 @@ bool FillBasket(bool markFinal) {
     return ok;
 }
 
+// "<hash> <count>" of the host's final contents, once it has said them.
+bool Final(uint64_t& hash, uint32_t& count) {
+    std::string t;
+    unsigned long long h = 0;
+    unsigned c = 0;
+    if (!PS::Peek("final", t) || sscanf_s(t.c_str(), "%llx %u", &h, &c) != 2) return false;
+    hash = h;
+    count = c;
+    return true;
+}
+
+}  // namespace detail
+
+namespace {
+
 // bigorder, at the event: the host's stream of the basket has begun. The host takes all but one drive out with the game's own
 // extract, says the contents it now holds, and publishes them at once. With the feeder the publish waits behind the stream; with
 // record_feeder_off it goes at once on the Default lane and the older stream lands after it.
@@ -274,17 +285,6 @@ void Reduce(int slot) {
             Hex(h).c_str(), slot);
     CC::SendTruthToSlot(g_eid.load(), slot);
     g_reduced.store(true);
-}
-
-// "<hash> <count>" of the host's final contents, once it has said them.
-bool Final(uint64_t& hash, uint32_t& count) {
-    std::string t;
-    unsigned long long h = 0;
-    unsigned c = 0;
-    if (!PS::Peek("final", t) || sscanf_s(t.c_str(), "%llx %u", &h, &c) != 2) return false;
-    hash = h;
-    count = c;
-    return true;
 }
 
 // ---- the observers ----
@@ -655,6 +655,7 @@ DWORD WINAPI Thread(LPVOID /*arg*/) {
     case Arm::BigOrder:  client ? RunOrderClient() : RunOrderHost(); break;
     case Arm::BigJoin:   client ? RunJoinClient() : RunJoinHost(); break;
     case Arm::BigDrop:   client ? RunDropClient() : RunDropHost(); break;
+    case Arm::BigPut:    client ? detail::RunPutClient() : detail::RunPutHost(); break;
     case Arm::Off: break;
     }
     return 0;

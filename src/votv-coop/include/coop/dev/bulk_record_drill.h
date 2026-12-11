@@ -7,11 +7,11 @@
 // photo-bearing drives, and as its stream begins takes all but one out with the game's extract and publishes the small contents;
 // the client must take the stream first and the small contents after it. bigjoin: a second client joins while the host fills;
 // each client's copy equals the host's at its stream's apply. bigdrop: a client fills a drive box with two photos and publishes
-// its record, a client-to-host stream; the host's copy must hold both photos.
-//
+// its record, a client-to-host stream; the host's copy must hold both photos. bigput: the client puts one more drive into the
+// host's full basket by the game's own put; the host says the verdict at its judgment (bulk_record_drill_put.cpp).
 // Each arm says `rig: VERDICT bulkrecord-<arm> PASS|FAIL|INVALID -- <why>` at its event; a time bound says INVALID only. Reds:
-// bulk_record_off (the over-ceiling body is refused: FAIL at the refusal) and record_feeder_off (no stickiness: bigorder FAILs when
-// the older stream lands after the newer small publish).
+// bulk_record_off (the body is refused: FAIL at the refusal), record_feeder_off (no stickiness: bigorder FAILs) and
+// put_chunk_ceiling (the put is judged against the chunk ceiling: bigput FAILs).
 
 #pragma once
 

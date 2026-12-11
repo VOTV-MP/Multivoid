@@ -194,6 +194,19 @@ struct PutJudged {
 void CountPutJudgements(bool on);
 PutJudged LastPutJudged(uint8_t slot);
 
+// The host's final answer to a put head (the early return of a head that waits is not one), told to an observer on the game
+// thread at the judgment: which terms ended it is `countAtCap` / `bytesOver`, read by DecidePut. The observer is put back at
+// the session's end; null stops it.
+struct PutDecision {
+    uint8_t slot = 0;
+    uint16_t id = 0;
+    uint32_t eid = 0;
+    internal::Verdict verdict = internal::Verdict::Wait;
+    bool countAtCap = false, bytesOver = false;
+};
+using PutDecisionObserver = void (*)(const PutDecision&);
+void SetPutDecisionObserver(PutDecisionObserver fn);
+
 // While CountPutJudgements is on, the host's grants (sent or queued) and put commits inserted, in the order it did them,
 // a ring of the last 16. OrderSeq is the rising number (from 1) of the oldest such event of `slot` on `eid` still in the
 // ring, a grant when `grant` is true and an inserted commit otherwise; 0 when there is none.

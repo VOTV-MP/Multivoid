@@ -431,6 +431,7 @@ coop::net::Served ServeHead(uint8_t slot, const Queued& item) {
         item.nextJudgeMs = coop::net::NowMs() + kPutRejudgeMs;
         return WaitOrEnd(slot, item, put ? internal::PutWaitCause(pin) : WaitCause(in));
     }
+    if (put) detail::NoteDecided(slot, q.id, q.eid, v, pin);
 
     if (v == internal::Verdict::Grant) {
         const std::optional<coop::net::Served> early =
