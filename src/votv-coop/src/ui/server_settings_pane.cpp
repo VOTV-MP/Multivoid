@@ -191,7 +191,7 @@ void DrawRow(const CR::Row& row, const char* label) {
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted(l10n::T(label));
     ImGui::SameLine();
-    ui::help_marker::HelpMarker(l10n::T(row.desc));
+    ui::help_marker::HelpMarker(row.desc);
 
     switch (row.kind) {
         case CR::Kind::Flag: DrawFlag(row, now); break;

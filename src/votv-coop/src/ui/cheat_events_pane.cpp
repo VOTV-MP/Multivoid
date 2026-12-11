@@ -147,7 +147,7 @@ void RenderEvents() {
     ImGui::TextDisabled("%s", l10n::T("Bind puts an event on a key of your keyboard."));
     ui::f1_search::Anchor("event_bind");
     ImGui::SameLine();
-    ui::help_marker::HelpMarker(l10n::T(
+    ui::help_marker::HelpMarker(L10N_MARK(
         "Click Bind, then press the key (or Ctrl, Shift or Alt with a key). A key the game already uses, such as E, "
         "or one of Multivoid's own keys, such as T for chat, is refused, so a bound key never takes one of your "
         "controls away; Ctrl, Shift or Alt with a key is allowed only when the game does not use that combination, and "

@@ -55,6 +55,22 @@ const ui::f1_search::Entry kSearch[] = {
 };
 const ui::f1_search::Registrar kSearchReg(kSearch);
 
+const char kHelpId = 0;   // the help marker's id: its address
+
+// The Skins help, translated and joined. Render thread only: the buffer is the one the marker's tip reads.
+const char* SkinsHelp() {
+    static char help[1024];
+    std::snprintf(help, sizeof(help), "%s %s %s %s",
+                  l10n::T("Skins come from .pak files under Content/Paks/LogicMods "
+                          "(any subfolder). One pak may carry several skins -- the four "
+                          "scientists ship together in scientists.pak."),
+                  l10n::T("Preview tile = <skin name>.png/.bmp beside the pak."),
+                  l10n::T("Players without that pak see the default kel body instead."),
+                  l10n::T("A pak that carries no skin (another mod's) is dropped from this "
+                          "list once the game has been asked -- it is not a skin."));
+    return help;
+}
+
 }  // namespace
 
 // The catalog is OURS (render thread); the verdict is the game thread's. Hand it a COPY of
@@ -78,17 +94,9 @@ void Render() {
                                      "Your choice is saved and restored when you rejoin."));
     ui::f1_search::Anchor("skins");
     // Where skins come from is for whoever adds one: it sits behind a marker, so the first skin is the first thing below.
-    static char help[1024];   // render thread only; the marker keys its id by this address
-    std::snprintf(help, sizeof(help), "%s %s %s %s",
-                  l10n::T("Skins come from .pak files under Content/Paks/LogicMods "
-                          "(any subfolder). One pak may carry several skins -- the four "
-                          "scientists ship together in scientists.pak."),
-                  l10n::T("Preview tile = <skin name>.png/.bmp beside the pak."),
-                  l10n::T("Players without that pak see the default kel body instead."),
-                  l10n::T("A pak that carries no skin (another mod's) is dropped from this "
-                          "list once the game has been asked -- it is not a skin."));
+    // The marker puts the four lines together only while its tip is shown.
     ImGui::SameLine();
-    ui::help_marker::HelpMarker(help);
+    ui::help_marker::HelpMarkerBuilt(&kHelpId, &SkinsHelp);
     if (ImGui::Button(l10n::Label(l10n::T("Refresh list"), "refresh_list"))) {
         PublishNamesForResolve(coop::skins::Entries(true));
         // Release the cached preview textures before dropping the map -- clearing

@@ -56,9 +56,9 @@ void Render() {
     // The combo, closed: a result is clicked with the combo shut, and an open one is not what an anchor lands on.
     ui::f1_search::Anchor("custom_content_mode");
     ImGui::SameLine();
-    ui::help_marker::HelpMarker(l10n::T("Pictures and printed models a server's host made. Ask: a window on joining "
-                                        "lists what the server offers, by kind; nothing downloads before you choose. "
-                                        "The host sees its own content whatever this says."));
+    ui::help_marker::HelpMarker(L10N_MARK("Pictures and printed models a server's host made. Ask: a window on joining "
+                                          "lists what the server offers, by kind; nothing downloads before you choose. "
+                                          "The host sees its own content whatever this says."));
     ImGui::Spacing();
 
     const bool asking = CP::Asking();

@@ -80,8 +80,8 @@ void Render() {
         coop::config::SetValue(::coop::config_registry::rows::ui_scale, v);
     }
     ImGui::SameLine();
-    ui::help_marker::HelpMarker(l10n::T("Scales the whole overlay (menus, chat, nameplates) on top of the automatic "
-                                        "resolution scale. Applies when you release the slider."));
+    ui::help_marker::HelpMarker(L10N_MARK("Scales the whole overlay (menus, chat, nameplates) on top of the automatic "
+                                          "resolution scale. Applies when you release the slider."));
     ImGui::TextDisabled("%s", l10n::T("Everything scales with the screen automatically; this is your extra zoom."));
 }
 
