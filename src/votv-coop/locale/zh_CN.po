@@ -1383,7 +1383,7 @@ msgid "Send to the crematorium"
 msgstr ""
 
 msgctxt "f1"
-msgid "Teleport"
+msgid "Teleport to me"
 msgstr "传送"
 
 msgctxt "f1"
