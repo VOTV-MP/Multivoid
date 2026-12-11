@@ -1416,10 +1416,6 @@ msgstr "[[Restore everyone's vitals]]"
 msgid "Restore my vitals"
 msgstr "[[Restore my vitals]]"
 
-#, c-format
-msgid "Restore vitals of %s"
-msgstr "[[Restore vitals of %s]]"
-
 msgid "Return"
 msgstr "[[Return]]"
 
@@ -1649,16 +1645,8 @@ msgstr "[[Talking]]"
 msgid "Teleport"
 msgstr "[[Teleport]]"
 
-#, c-format
-msgid "Teleport %s to me"
-msgstr "[[Teleport %s to me]]"
-
-msgid "Teleport clients to me"
-msgstr "[[Teleport clients to me]]"
-
-#, c-format
-msgid "Teleport me to %s"
-msgstr "[[Teleport me to %s]]"
+msgid "Teleport everyone to me"
+msgstr "[[Teleport everyone to me]]"
 
 msgid "Teleport to me"
 msgstr "[[Teleport to me]]"
@@ -1695,9 +1683,6 @@ msgstr "[[That is not a model the host can print.]]"
 
 msgid "That is not available right now."
 msgstr "[[That is not available right now.]]"
-
-msgid "That is you."
-msgstr "[[That is you.]]"
 
 msgid "That item is gone."
 msgstr "[[That item is gone.]]"
@@ -2900,6 +2885,10 @@ msgid "Cremate"
 msgstr "[[Cremate]]"
 
 msgctxt "f1"
+msgid "Go to them"
+msgstr "[[Go to them]]"
+
+msgctxt "f1"
 msgid "Kick"
 msgstr "[[Kick]]"
 
@@ -2918,6 +2907,10 @@ msgstr "[[Refresh]]"
 msgctxt "f1"
 msgid "Reset"
 msgstr "[[Reset]]"
+
+msgctxt "f1"
+msgid "Restore vitals"
+msgstr "[[Restore vitals]]"
 
 msgctxt "f1"
 msgid "Send to the crematorium"

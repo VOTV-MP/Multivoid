@@ -408,7 +408,7 @@ msgstr ""
 msgid "(Unstuck puts you on the nearest safe floor)"
 msgstr ""
 
-#: src/ui/cheat_world_pane.cpp
+#: src/ui/player_tools_pane.cpp
 msgid "(food, sleep and health)"
 msgstr ""
 
@@ -1655,7 +1655,7 @@ msgstr ""
 msgid "Player tools"
 msgstr ""
 
-#: src/ui/cheat_world_pane.cpp src/ui/dev_menu.cpp src/ui/voice_panel_players.cpp
+#: src/ui/dev_menu.cpp src/ui/voice_panel_players.cpp
 msgid "Players"
 msgstr ""
 
@@ -1812,17 +1812,12 @@ msgstr ""
 msgid "Resets to %s."
 msgstr ""
 
-#: src/ui/cheat_world_pane.cpp
+#: src/ui/admin_panel.cpp
 msgid "Restore everyone's vitals"
 msgstr ""
 
-#: src/ui/cheat_world_pane.cpp
+#: src/ui/player_tools_pane.cpp
 msgid "Restore my vitals"
-msgstr ""
-
-#: src/ui/cheat_world_pane.cpp
-#, c-format
-msgid "Restore vitals of %s"
 msgstr ""
 
 #: src/ui/host_save_picker.cpp
@@ -2109,18 +2104,8 @@ msgstr ""
 msgid "Teleport"
 msgstr ""
 
-#: src/ui/cheat_world_pane.cpp
-#, c-format
-msgid "Teleport %s to me"
-msgstr ""
-
-#: src/ui/cheat_world_pane.cpp
-msgid "Teleport clients to me"
-msgstr ""
-
-#: src/ui/cheat_world_pane.cpp
-#, c-format
-msgid "Teleport me to %s"
+#: src/ui/admin_panel.cpp
+msgid "Teleport everyone to me"
 msgstr ""
 
 #: src/ui/scoreboard.cpp
@@ -2169,10 +2154,6 @@ msgstr ""
 
 #: src/coop/world/cover_sync.cpp
 msgid "That is not available right now."
-msgstr ""
-
-#: src/ui/cheat_world_pane.cpp
-msgid "That is you."
 msgstr ""
 
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
@@ -2537,7 +2518,7 @@ msgstr ""
 msgid "The world clock is not available yet -- enter a world."
 msgstr ""
 
-#: src/ui/admin_panel.cpp src/ui/cheat_world_pane.cpp src/ui/scoreboard.cpp
+#: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
 msgid "Their identity is not proved yet."
 msgstr ""
 
@@ -3748,6 +3729,11 @@ msgstr ""
 
 #: src/ui/admin_panel.cpp
 msgctxt "f1"
+msgid "Go to them"
+msgstr ""
+
+#: src/ui/admin_panel.cpp
+msgctxt "f1"
 msgid "Kick"
 msgstr ""
 
@@ -3769,6 +3755,11 @@ msgstr ""
 #: src/ui/server_settings_pane.cpp
 msgctxt "f1"
 msgid "Reset"
+msgstr ""
+
+#: src/ui/admin_panel.cpp
+msgctxt "f1"
+msgid "Restore vitals"
 msgstr ""
 
 #: src/ui/admin_panel.cpp

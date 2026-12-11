@@ -12,6 +12,7 @@
 #include "coop/dev/dev_gate.h"
 #include "coop/dev/freecam.h"
 #include "coop/dev/pos_hud.h"
+#include "coop/dev/restore_vitals.h"
 #include "coop/permissions/grants_core.h"
 #include "coop/session/local_grants.h"
 #include "l10n/l10n.h"
@@ -37,6 +38,12 @@ void RenderMyself() {
     if (ImGui::Button(l10n::Label(l10n::T("Unstuck"), "unstuck"))) coop::cheats::self_teleport::Unstuck();
     ImGui::SameLine();
     ImGui::TextDisabled("%s", l10n::T("(Unstuck puts you on the nearest safe floor)"));
+    // Refilling one's own vitals is a host tool (it writes the save slot): the host's Myself offers it, a client's does not.
+    if (!client) {
+        if (ImGui::Button(l10n::Label(l10n::T("Restore my vitals"), "restore_mine"))) coop::dev::restore_vitals::RestoreFor(0);
+        ImGui::SameLine();
+        ImGui::TextDisabled("%s", l10n::T("(food, sleep and health)"));
+    }
 
     ImGui::SeparatorText(l10n::Label(l10n::T("Tools the host grants"), "myself_grants"));
     if (LG::Has(G::Projected::Freecam)) {

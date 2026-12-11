@@ -4,8 +4,11 @@
 
 #include "l10n/l10n.h"
 
+#include "coop/cheats/self_teleport.h"
 #include "coop/commands/command_sync.h"
+#include "coop/dev/restore_vitals.h"
 #include "coop/player/roster.h"
+#include "coop/session/teleport_client.h"
 #include "coop/moderation/ban_list.h"
 #include "coop/moderation/seen_players.h"
 #include "ui/link_format.h"
@@ -146,8 +149,10 @@ void RenderOnlineSection(const coop::roster::Snapshot& rs) {
     const char* const kickText = l10n::Tc("f1", "Kick");
     const char* const cremateText = l10n::Tc("f1", "Send to the crematorium");
     const char* const banText = l10n::Tc("f1", "Ban...");
-    const char* const actionTexts[] = {teleportText, kickText, cremateText, banText};
-    const float actionsWidth = ButtonRowWidth(actionTexts, 4);
+    const char* const gotoText = l10n::Tc("f1", "Go to them");
+    const char* const restoreText = l10n::Tc("f1", "Restore vitals");
+    const char* const actionTexts[] = {teleportText, gotoText, restoreText, kickText, cremateText, banText};
+    const float actionsWidth = ButtonRowWidth(actionTexts, 6);
     if (ImGui::BeginTable("##admin_online", 4,
                           ImGuiTableFlags_RowBg | ImGuiTableFlags_PadOuterX)) {
         ImGui::TableSetupColumn(l10n::Label(l10n::T("Player"), "player"), ImGuiTableColumnFlags_WidthStretch);
@@ -186,6 +191,11 @@ void RenderOnlineSection(const coop::roster::Snapshot& rs) {
             const bool hasId = r.playerId[0] != '\0';
             if (IdButton(l10n::Label(teleportText, "teleport"), hasId))
                 coop::command_sync::Submit(std::string("tphere ") + r.playerId);
+            // The two that name a seat, not a proved id: they act on the slot the roster row is in right now.
+            ImGui::SameLine();
+            if (ImGui::SmallButton(l10n::Label(gotoText, "go_to_them"))) coop::cheats::self_teleport::ToPlayer(r.slot);
+            ImGui::SameLine();
+            if (ImGui::SmallButton(l10n::Label(restoreText, "restore_one"))) coop::dev::restore_vitals::RestoreFor(r.slot);
             ImGui::SameLine();
             if (IdButton(l10n::Label(kickText, "kick_ask"), hasId)) OpenActFor(Act::Kick, r.playerId, r.nick);
             ImGui::SameLine();
@@ -388,6 +398,11 @@ void Render() {
 
     ImGui::TextDisabled("%s", l10n::T("Host administration. Bans follow the player and survive restarts; the registry "
                                       "remembers every player who ever joined this host."));
+    // What acts on every player at once: the host's own switches, moved here from the World pane.
+    if (ImGui::Button(l10n::Label(l10n::T("Restore everyone's vitals"), "restore_all"))) coop::dev::restore_vitals::Restore();
+    ImGui::SameLine();
+    if (ImGui::Button(l10n::Label(l10n::T("Teleport everyone to me"), "tp_clients")))
+        coop::teleport_client::TeleportClientsToHost();
 
     RenderOnlineSection(rs);
     RenderOfflineSection();

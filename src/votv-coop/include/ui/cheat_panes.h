@@ -34,7 +34,7 @@ void RenderEvents();
 // Entities: the creatures the host can spawn (host only).
 void RenderEntities();
 
-// World: weather, the clock, and helpers for the players (host only).
+// World: weather and the clock (host only).
 void RenderWorld();
 
 // Player cheats: the host's switch that lets its players use the cheat tools (host only).
