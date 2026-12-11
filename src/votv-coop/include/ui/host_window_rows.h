@@ -1,0 +1,47 @@
+// ui/host_window_rows.h -- the hosting window's framed row kit: a bordered row of up to three
+// text cells (the saves, the backups) and a two-line card (the connection modes), with the one
+// repaint that skins them. Shared by ui/host_window_native and ui/host_window_details, so the two
+// halves of the window draw the same row. Game thread only: every function spawns UObjects or
+// calls UFunctions.
+
+#pragma once
+
+#include "ue_wrap/core/types.h"
+
+#include <cstdint>
+#include <string>
+
+namespace ui::host_window_rows {
+
+inline constexpr float kBorderPx = 2.f;
+
+// One row: the SizeBox that is its hit target and its rect, the frame's border (`edge`) and fill
+// (`face`) images, and the text cells. A row that failed to build is all null and draws nothing.
+struct FramedRow {
+    void* box  = nullptr;
+    void* edge = nullptr;
+    void* face = nullptr;
+    void* a    = nullptr;
+    void* b    = nullptr;
+    void* c    = nullptr;
+};
+
+// A framed row of one to three weighted text cells, appended to `parent`; `gapPx` is the space under
+// it. The last cell takes `alignC`.
+FramedRow BuildFramedRow(void* parent, float heightPx, float wA, float wB, float wC,
+                         int32_t fontA, int32_t fontSub, uint8_t alignC, float gapPx);
+
+// A framed card of two stacked lines, a title over a detail.
+FramedRow BuildStackedCard(void* parent, float heightPx, float gapPx);
+
+// The skin of a row the player picks from a set: selection is the fill, hover lights the frame and
+// the text, and a selected row is deaf to the pointer (native_screen's ApplySelectableSkin). The text
+// colours are applied by dispatch, since a raw write does not repaint a widget Slate already holds.
+// `badC` paints the last cell in the out-of-date red; `accentA` the first cell in the accent.
+void PaintRow(const FramedRow& r, bool selected, bool hovered, bool badC = false,
+              bool accentA = false);
+
+// A text block's string and colour, both by dispatch.
+void SetText(void* block, const std::wstring& t, const ue_wrap::FLinearColor& col);
+
+}  // namespace ui::host_window_rows

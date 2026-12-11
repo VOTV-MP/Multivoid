@@ -51,7 +51,8 @@ the chosen master's lobbies and names that master at the head of its status line
 
 Hosting is two windows. The first chooses the world (a save, or a new game through the game's
 own save creation) and how the session is reachable, direct or brokered through the master
-(`ui/host_window_native`, `ui/host_save_picker`); the second chooses who may join and who may
+(`ui/host_window_native`, `ui/host_save_picker`), and the native window shows the chosen save's
+details, its screenshot and its backups beside the list (`ui/host_window_details`); the second chooses who may join and who may
 find it: a password, and whether the lobby is listed (`ui/host_session_settings`), and it names
 the master the game will be listed on, the tab chosen in the browser. Only then is Host offered.
 

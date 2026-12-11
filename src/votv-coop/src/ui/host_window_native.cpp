@@ -1,8 +1,9 @@
 // ui/host_window_native.cpp -- the hosting window, step one: the world (New game or a save) and
 // the connection mode, handed to step two (host_session_settings) on Next. Built on
 // ui/native_screen's kit and shaped after ui/server_browser_native, its sibling in the same
-// switcher; a measured construction fact lives in the kit's header, not here. See
-// ui/host_window_native.h.
+// switcher; a measured construction fact lives in the kit's header, not here. The right-hand
+// detail panel (the chosen save, its screenshot, its backups) is ui/host_window_details, and the
+// framed row both halves draw is ui/host_window_rows. See ui/host_window_native.h.
 
 #include "ui/host_window_native.h"
 
@@ -11,6 +12,8 @@
 #include "coop/session/session_manager.h"
 #include "ui/host_session_settings.h"   // step two, what Next opens
 #include "coop/input/input_owner.h"
+#include "ui/host_window_details.h"
+#include "ui/host_window_rows.h"
 #include "ui/native_screen.h"
 #include "ui/native_screen_page.h"
 #include "ui/server_browser_native.h"   // CloseNow, the sibling hand-over
@@ -40,41 +43,46 @@ namespace P  = ue_wrap::profile;
 namespace NS = ui::native_screen;
 namespace sm = coop::session_manager;
 namespace sb = ue_wrap::save_browser;
+namespace HR = ui::host_window_rows;
+namespace HD = ui::host_window_details;
 
 using ue_wrap::FLinearColor;
+using HR::FramedRow;
+using HR::kBorderPx;
+using HR::SetText;
 
-// Layout. 980 matches the browser, and at 900 the connection descriptions clipped mid-word, which
-// reads as a rendering fault rather than a long sentence.
-constexpr float kWindowW  = 980.f;
-constexpr float kWindowH  = 640.f;
-constexpr float kRowH     = 56.f;
-constexpr float kBorderPx = 2.f;
-constexpr float kPadPx    = 6.f;
+// Layout. The window holds two columns, the worlds on the left and the chosen world's details and
+// the connection on the right; 1100 wide is what the save rows' three cells and the backup rows
+// need to read without clipping mid-word, which reads as a rendering fault rather than a long name.
+constexpr float kWindowW   = 1100.f;
+constexpr float kWindowH   = 690.f;
+constexpr float kRowH      = 48.f;
+constexpr float kConnRowH  = 54.f;
+constexpr float kPadPx     = 6.f;
+constexpr float kLeftWeight  = 0.52f;
+constexpr float kRightWeight = 0.48f;
 // The list height is explicit, not the VerticalBox's leftover slack, and it is a minimum, not a
 // budget: with every child Automatic the column asked for more than the window had and the footer
 // was arranged past the bottom edge, Back and Host hanging outside the frame. The list's slot is
 // Fill (its AddVFill below), so it absorbs the column's slack, this value is what the SizeBox asks
 // for, and no sibling can be arranged off the frame at any font metric; the browser's column has
 // always had that shape.
-constexpr float kListH    = 240.f;
+constexpr float kListMinH = 360.f;
 // Bounds the whole sync loop, not only the display: a player with more saves sees the newest
 // (save_browser sorts by last played), and the cap is stated.
-constexpr int   kMaxSaveRows = 24;
+constexpr int   kMaxSaveRows = 48;
 
 const FLinearColor kPanel  = NS::Panel();
-const FLinearColor kRowBg  = NS::RowBg();
-const FLinearColor kRowSel = NS::RowSel();
 const FLinearColor kText   = NS::Text();
 const FLinearColor kAccent = NS::Accent();
-const FLinearColor kHover  = NS::Hover();
 const FLinearColor kDim    = NS::Dim();
 const FLinearColor kBad    = NS::Bad();
 
 // The connection modes, the product wording fixed once; each line says what the choice costs the
 // player.
 struct ConnMode { const wchar_t* title; const wchar_t* detail; };
-// Each description fits its cell, a constraint on the writing: the row is a fixed-width
-// two-column line, and a sentence longer than about 50 characters clips mid-word. Two modes, not
+// Each description fits its card, a constraint on the writing: a card is a fixed-width two-line
+// box, and a sentence longer than about 50 characters clips mid-word. Two modes, not
 // three: LAN ONLY was never a third transport, it called the same StartLanDirect and bound the
 // same all-interfaces socket, and what made it look separate was an accept filter doing the
 // router's job (deleted) plus never listing, which is the server-list selector in step two (see
@@ -90,6 +98,7 @@ constexpr ConnMode kConnModes[2] = {
 void* g_menu     = nullptr;
 void* g_switcher = nullptr;
 void* g_root     = nullptr;
+void* g_frame    = nullptr;   // the window's box, what the fit probe measures
 void* g_scrimW   = nullptr;
 void* g_list     = nullptr;   // UScrollBox of save rows
 void* g_status   = nullptr;
@@ -102,12 +111,12 @@ void* g_hostBtn  = nullptr;
 // loop was a separate place to forget when the table shrank, and an over-run loop reads a null
 // and silently draws nothing.
 constexpr int kConnCount = static_cast<int>(sizeof(kConnModes) / sizeof(kConnModes[0]));
-void* g_connRow[kConnCount]   = {};   // the clickable background images
-void* g_connLabel[kConnCount] = {};
+FramedRow g_connRows[kConnCount] = {};
 
 // The window's page in the menu's switcher: the latch, the page it came from, a held hide.
 NS::PageOwner g_page("host_window_native");
 int     g_buildAttempts = 0;
+NS::FitProbe g_fit("host_window_native", kWindowH);
 
 // The chosen world by slot name; empty is New game, the default, since a fresh world is the only
 // choice that always exists. Not an index: the list is sorted newest-first by last played and
@@ -169,84 +178,31 @@ int SlotIndex() {
     return -1;
 }
 
-// One row: SizeBox, Overlay, an Image (the hit target and the selection fill) and a HorizontalBox
-// of text. No UButton: a bare UImage answers the geometry hit test, and a UButton would add a
-// press visual to suppress.
-struct Row { void* box; void* bg; void* a; void* b; void* c; };
-
-Row BuildRow(void* parent, float wA, float wB, float wC) {
-    Row r{};
-    r.box = NS::Spawn(L"SizeBox", parent);
-    if (!r.box) return r;
-    U::SetSizeBoxHeight(r.box, kRowH);
-    void* ovl = NS::Spawn(L"Overlay", r.box);
-    if (!ovl) return Row{};
-    r.bg = NS::Spawn(L"Image", ovl);
-    if (!r.bg) return Row{};
-    U::SetImageTintRaw(r.bg, kRowBg);
-    E::SetWidgetVisibility(r.bg, 0);   // Visible: it is the hit target
-    if (void* s = U::AddChild(ovl, r.bg))
-        U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign,
-                        NS::kFill, NS::kFill);
-    if (void* hb = NS::Spawn(L"HorizontalBox", ovl)) {
-        r.a = NS::AddText(hb, L"", 18, kText, NS::kJustLeft, wA);
-        if (wB > 0.f) r.b = NS::AddText(hb, L"", 15, kDim, NS::kJustLeft, wB);
-        if (wC > 0.f) r.c = NS::AddText(hb, L"", 15, kDim, NS::kJustLeft, wC);
-        if (void* s = U::AddChild(ovl, hb)) {
-            U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign,
-                            NS::kFill, NS::kCenter);
-            auto* pad = reinterpret_cast<float*>(reinterpret_cast<uint8_t*>(s) +
-                                                 P::off::UOverlaySlot_Padding);
-            pad[0] = 12.f; pad[1] = 0.f; pad[2] = 12.f; pad[3] = 0.f;
-        }
-    }
-    U::SetContent(r.box, ovl);
-    // No half-built row: SyncSaves pushes what this returns and indexes g_saves and g_list by the
-    // same integer, so a failed row that was still pushed would slide every later index by one and
-    // a click would select a different world.
-    if (!r.box || !r.bg) return Row{};
-    U::AddChild(parent, r.box);
-    return r;
-}
-
 // The save rows, parallel to g_saves. Index -1 is the New Game row, a permanent child that exists
 // even when the scan found nothing, the first-run case.
-Row              g_newGameRow{};
-std::vector<Row> g_saveRows;
-
-void SetText(void* block, const std::wstring& t, const FLinearColor& col) {
-    if (!block) return;
-    E::SetWidgetText(block, t.c_str());
-    E::SetTextBlockColorDispatch(block, col);
-}
+FramedRow              g_newGameRow{};
+std::vector<FramedRow> g_saveRows;
 
 // A runtime repaint, so every write dispatches: the raw variants write a property UMG already
 // baked into the Slate widget at attach and change nothing on screen (this window's hover
 // highlight never drew that way); Raw is correct at build time only.
-void PaintRow(const Row& r, bool selected, bool hovered, bool versionConflict = false) {
-    if (!r.bg) return;
-    U::SetImageTint(r.bg, selected ? kRowSel : kRowBg);
-    // Hover is a text colour and selection a fill, two channels applied independently.
-    const FLinearColor main = hovered ? kHover : kText;
-    const FLinearColor sub  = hovered ? kHover : kDim;
-    E::SetTextBlockColorDispatch(r.a, main);
-    E::SetTextBlockColorDispatch(r.b, sub);
-    // The last column carries the save's version when it is not the running game's, in the game's
-    // own out-of-date red; hover does not repaint a warning.
-    E::SetTextBlockColorDispatch(r.c, versionConflict ? kBad : sub);
+void RepaintAll() {
+    HR::PaintRow(g_newGameRow, g_selectedSlot.empty(), g_hoverRow == -1, false, /*accentA=*/true);
+    const int sel = SlotIndex();
+    for (int i = 0; i < g_visibleSaves && i < static_cast<int>(g_saveRows.size()); ++i)
+        HR::PaintRow(g_saveRows[static_cast<size_t>(i)], sel == i, g_hoverRow == i,
+                     i < static_cast<int>(g_saves.size()) &&
+                         g_saves[static_cast<size_t>(i)].versionConflict);
+    HD::Repaint();
+    for (int i = 0; i < kConnCount; ++i)
+        HR::PaintRow(g_connRows[i], g_connMode == i, g_hoverConn == i);
 }
 
-void RepaintAll() {
-    PaintRow(g_newGameRow, g_selectedSlot.empty(), g_hoverRow == -1);
-    for (size_t i = 0; i < g_saveRows.size(); ++i)
-        PaintRow(g_saveRows[i], SlotIndex() == static_cast<int>(i),
-                 g_hoverRow == static_cast<int>(i),
-                 i < g_saves.size() && g_saves[i].versionConflict);
-    for (int i = 0; i < kConnCount; ++i) {
-        if (!g_connRow[i]) continue;
-        U::SetImageTint(g_connRow[i], g_connMode == i ? kRowSel : kRowBg);
-        E::SetTextBlockColorDispatch(g_connLabel[i], g_hoverConn == i ? kHover : kText);
-    }
+// The detail panel for the chosen world. A change of panel moves the footer, so the fit probe
+// measures again.
+void SyncDetails() {
+    const int sel = SlotIndex();
+    if (HD::Sync(sel < 0 ? nullptr : &g_saves[static_cast<size_t>(sel)])) g_fit.MarkDirty();
 }
 
 // Choosing another world answers a version warning with "return": the warning and its line go.
@@ -271,6 +227,7 @@ bool BuildScreen(void* switcher) {
                     "attempts -- NOT building", g_buildAttempts);
         return false;
     }
+    HD::Forget();   // a retry builds the panel afresh
 
     // The shell (the switcher child, the widget tree, the scrim, the centred framed window, the
     // title strip) from the shared kit. No X: the exits are Back and ESC.
@@ -280,30 +237,77 @@ bool BuildScreen(void* switcher) {
         return false;
     void* root = shell.root;
     void* col  = shell.column;
+    g_frame    = shell.box;
     g_scrimW   = shell.scrim;
 
-    NS::AddText(col, L"WORLD", 16, kAccent, NS::kJustLeft, 0.f);
-    g_newGameRow = BuildRow(col, 1.f, 0.f, 0.f);
-    SetText(g_newGameRow.a, L"New game", kText);
+    void* body = NS::Spawn(L"HorizontalBox", col);
+    if (!body) return false;
+    NS::AddVFill(col, body, 1.f, NS::kFill, NS::kFill);
 
-    void* listBox = NS::Spawn(L"SizeBox", col);
-    g_list = listBox ? NS::Spawn(L"ScrollBox", listBox) : nullptr;
-    if (!listBox || !g_list) return false;
-    U::SetSizeBoxHeight(listBox, kListH);
-    U::SetContent(listBox, g_list);
+    // Left column: New game, then the framed list of saves.
+    void* leftCol = NS::Spawn(L"VerticalBox", body);
+    if (!leftCol) return false;
+    if (void* s = NS::AddHFill(body, leftCol, kLeftWeight, NS::kFill, NS::kFill))
+        NS::SetSlotPadding(s, P::off::UHorizontalBoxSlot_Padding, 0.f, 0.f, 8.f, 0.f);
+
+    NS::AddText(leftCol, L"WORLD", 16, kAccent, NS::kJustLeft, 0.f);
+    g_newGameRow = HR::BuildFramedRow(leftCol, kRowH, 0.48f, 0.52f, 0.f, 18, 14,
+                                      NS::kJustRight, 4.f);
+    if (!g_newGameRow.box) return false;
+    SetText(g_newGameRow.a, L"+  New game", kAccent);
+    SetText(g_newGameRow.b, L"Create fresh world", kDim);
+
+    void* listBox = NS::Spawn(L"SizeBox", leftCol);
+    void* listOvl = listBox ? NS::AddFramedBox(listBox, kPanel, kBorderPx) : nullptr;
+    g_list = listOvl ? NS::Spawn(L"ScrollBox", listOvl) : nullptr;
+    if (!listBox || !listOvl || !g_list) return false;
+    U::SetSizeBoxHeight(listBox, kListMinH);
+    if (void* s = U::AddChild(listOvl, g_list)) {
+        U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign,
+                        NS::kFill, NS::kFill);
+        NS::SetSlotPadding(s, P::off::UOverlaySlot_Padding,
+                           NS::kNativeRingPx, NS::kNativeRingPx, NS::kNativeRingPx, NS::kNativeRingPx);
+    }
+    U::SetContent(listBox, listOvl);
     // The one Fill child in this column, which makes the window structurally safe rather than
     // arithmetically lucky: with every child Automatic the column was a fixed stack, and the moment
     // a desired size grew past the budget the footer was arranged outside the window and its
-    // buttons became unclickable. With the list absorbing the slack, kListH is a desired minimum.
-    NS::AddVFill(col, listBox, 1.f, NS::kFill, NS::kFill);
+    // buttons became unclickable. With the list absorbing the slack, kListMinH is a desired minimum.
+    NS::AddVFill(leftCol, listBox, 1.f, NS::kFill, NS::kFill);
 
-    NS::AddText(col, L"CONNECTION", 16, kAccent, NS::kJustLeft, 0.f);
+    // Right column: the chosen world's details, then the connection.
+    void* rightCol = NS::Spawn(L"VerticalBox", body);
+    if (!rightCol) return false;
+    NS::AddHFill(body, rightCol, kRightWeight, NS::kFill, NS::kFill);
+
+    void* detailFrame = NS::AddFramedBox(rightCol, kPanel, kBorderPx);
+    void* detailCol   = detailFrame ? NS::Spawn(L"VerticalBox", detailFrame) : nullptr;
+    if (!detailFrame || !detailCol) return false;
+    if (void* s = U::AddChild(detailFrame, detailCol)) {
+        U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign,
+                        NS::kFill, NS::kFill);
+        NS::SetSlotPadding(s, P::off::UOverlaySlot_Padding, 10.f, 8.f, 10.f, 8.f);
+    }
+    if (void* s = NS::AddVFill(rightCol, detailFrame, 1.f, NS::kFill, NS::kFill))
+        NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, 0.f, 0.f, 0.f, 6.f);
+    if (!HD::Build(detailCol)) return false;
+
+    // Bottom right: the connection, two stacked-line cards.
+    void* connFrame = NS::AddFramedBox(rightCol, kPanel, kBorderPx);
+    void* connCol   = connFrame ? NS::Spawn(L"VerticalBox", connFrame) : nullptr;
+    if (!connFrame || !connCol) return false;
+    if (void* s = U::AddChild(connFrame, connCol)) {
+        U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign,
+                        NS::kFill, NS::kTop);
+        NS::SetSlotPadding(s, P::off::UOverlaySlot_Padding, 10.f, 8.f, 10.f, 8.f);
+    }
+    NS::AddVFill(rightCol, connFrame, 0.f, NS::kFill, NS::kBottom);
+    NS::AddText(connCol, L"CONNECTION", 16, kAccent, NS::kJustLeft, 0.f);
     for (int i = 0; i < kConnCount; ++i) {
-        Row r = BuildRow(col, 0.42f, 0.58f, 0.f);
-        g_connRow[i]   = r.bg;
-        g_connLabel[i] = r.a;
-        SetText(r.a, kConnModes[i].title,  kText);
-        SetText(r.b, kConnModes[i].detail, kDim);
+        g_connRows[i] = HR::BuildStackedCard(connCol, kConnRowH, i == 0 ? 4.f : 0.f);
+        if (!g_connRows[i].box) return false;
+        SetText(g_connRows[i].a, kConnModes[i].title,  kText);
+        SetText(g_connRows[i].b, kConnModes[i].detail, kDim);
     }
 
     // The footer: Back at the left, Next at the right, the status between, and no bordered strip
@@ -363,22 +367,29 @@ void SyncSaves() {
     // vector size let a click under the live rows hover a row not on screen.
     g_visibleSaves = want;
     while (static_cast<int>(g_saveRows.size()) < want)
-        g_saveRows.push_back(BuildRow(g_list, 0.5f, 0.25f, 0.25f));
+        g_saveRows.push_back(HR::BuildFramedRow(g_list, kRowH, 0.44f, 0.34f, 0.22f, 17, 14,
+                                                NS::kJustRight, NS::kListGapPx));
     for (int i = 0; i < static_cast<int>(g_saveRows.size()); ++i) {
         const bool live = i < want;
-        E::SetWidgetVisibility(g_saveRows[i].box, live ? 0 : 1);   // Visible / Collapsed
+        const FramedRow& row = g_saveRows[static_cast<size_t>(i)];
+        if (!row.box) continue;
+        E::SetWidgetVisibility(row.box, live ? 0 : 1);   // Visible / Collapsed
         if (!live) continue;
         const sb::SaveInfo& s = g_saves[static_cast<size_t>(i)];
-        SetText(g_saveRows[i].a, s.displayName.empty() ? s.slot : s.displayName, kText);
-        SetText(g_saveRows[i].b, s.modeLabel, kDim);
+        SetText(row.a, s.displayName.empty() ? s.slot : s.displayName, kText);
+        // The save's mode, and how many backups sit under it.
+        std::wstring mid = s.modeLabel;
+        if (!s.backups.empty()) mid += L"  (+" + std::to_wstring(s.backups.size()) + L" bkp)";
+        SetText(row.b, mid, kDim);
         // A save of another game version says so in its row, before the player commits to it.
         const std::wstring day = L"day " + std::to_wstring(s.day);
-        if (s.versionConflict) SetText(g_saveRows[i].c, day + L"   " + (s.version.empty() ? L"unk!" : s.version), kBad);
-        else                   SetText(g_saveRows[i].c, day, kDim);
+        if (s.versionConflict) SetText(row.c, day + L"  " + (s.version.empty() ? L"unk!" : s.version), kBad);
+        else                   SetText(row.c, day, kDim);
     }
     // Nothing to repair: the selection is a slot name, so a re-sort, a shrink and a rescan leave it
     // on the same world, or on none if that save is gone.
 
+    SyncDetails();
     RepaintAll();
 }
 
@@ -386,28 +397,34 @@ void UpdateHover() {
     // The tracker, not a cursor delta of our own: a pointer-only gate over a scrollable list let a
     // wheel turn slide a different world under a still pointer while the stored index, which is
     // what Next loads, stayed put; the browser had the same gate and its fix was not carried
-    // across. The tracker also supplies the settling pass Slate's one-tick-late hover needs.
-    if (!g_hover.Poll(g_list, g_visibleSaves)) return;
+    // across. The tracker also supplies the settling pass Slate's one-tick-late hover needs. The
+    // backup list has its own, for the same reason.
+    const bool saveChosen = SlotIndex() >= 0;
+    const bool savesMoved = g_hover.Poll(g_list, g_visibleSaves);
+    const bool backupsMoved = HD::PollHover(saveChosen);
+    if (!savesMoved && !backupsMoved) return;
 
     const int prevRow = g_hoverRow, prevConn = g_hoverConn;
     g_hoverRow  = -2;
     g_hoverConn = -1;
-    // New Game and the connection rows sit outside the ScrollBox, and the save rows inside it,
+    // New Game and the connection cards sit outside the ScrollBox, and the save rows inside it,
     // where IsHovered reads 0 on a Visible row image whose rect contains the cursor; left to Slate,
     // the world list could not be clicked at all. One cursor resolve for the whole sweep:
     // CursorOverWidget re-resolves per widget, and its expensive half is an uncached
-    // FindObjectByClass walk, so the new-game row plus each connection row cost one walk each per
+    // FindObjectByClass walk, so the new-game row plus each connection card cost one walk each per
     // evaluated tick.
     long hx = 0, hy = 0;
     // Falls through to the repaint on failure: the hover state was already cleared above, and an
     // early return left the last highlighted row lit permanently.
-    if (NS::CursorInWidgetSpace(hx, hy)) {
-        if (g_newGameRow.bg && NS::WidgetContains(g_newGameRow.bg, hx, hy)) g_hoverRow = -1;
+    const bool resolved = NS::CursorInWidgetSpace(hx, hy);
+    if (resolved) {
+        if (g_newGameRow.box && NS::WidgetContains(g_newGameRow.box, hx, hy)) g_hoverRow = -1;
         if (g_hoverRow == -2 && g_hover.Index() >= 0) g_hoverRow = g_hover.Index();
         for (int i = 0; i < kConnCount; ++i)
-            if (g_connRow[i] && NS::WidgetContains(g_connRow[i], hx, hy)) { g_hoverConn = i; break; }
+            if (g_connRows[i].box && NS::WidgetContains(g_connRows[i].box, hx, hy)) { g_hoverConn = i; break; }
     }
-    if (g_hoverRow != prevRow || g_hoverConn != prevConn) RepaintAll();
+    const bool backupChanged = HD::ResolveHover(resolved && saveChosen);
+    if (g_hoverRow != prevRow || g_hoverConn != prevConn || backupChanged) RepaintAll();
 }
 
 // Next hands the two choices made here to step two, which owns the host call: a hosting path here
@@ -426,7 +443,8 @@ void DoNext() {
         // any mode works, and the joiner then comes up in it.
         c.mode    = ue_wrap::game_mode::kStory;
     } else {
-        const sb::SaveInfo& save = g_saves[static_cast<size_t>(sel)];
+        // The save, or the backup chosen under it: what the details panel shows is what is hosted.
+        const sb::SaveInfo& save = *HD::Target(g_saves[static_cast<size_t>(sel)]);
         // The game's own slot menu stops on a save of another version with "Conflict version!", the
         // two versions, and the choice to launch anyways or return. Here the first Next is the stop
         // and says so; a second Next on the same save is "launch anyways", and choosing any other
@@ -477,20 +495,38 @@ void PollChrome() {
     // does not, and unifying both on geometry turned a passing close into a failing one.
     if (g_backBtn  && E::WidgetIsHovered(g_backBtn))  { Hide("BACK"); return; }
     if (g_hostBtn  && E::WidgetIsHovered(g_hostBtn))  { DoNext(); return; }
+
+    long hx = 0, hy = 0;
+    if (!NS::CursorInWidgetSpace(hx, hy)) return;
     for (int i = 0; i < kConnCount; ++i)
-        if (g_connRow[i] && NS::CursorOverWidget(g_connRow[i])) { g_connMode = i; RepaintAll(); return; }
-    if (g_newGameRow.bg && NS::CursorOverWidget(g_newGameRow.bg)) {
-        g_selectedSlot.clear(); DropConflictWarning(); RepaintAll(); return;
+        if (g_connRows[i].box && NS::WidgetContains(g_connRows[i].box, hx, hy)) {
+            g_connMode = i; RepaintAll(); return;
+        }
+    if (g_newGameRow.box && NS::WidgetContains(g_newGameRow.box, hx, hy)) {
+        g_selectedSlot.clear(); HD::SelectionChanged(); DropConflictWarning();
+        SyncDetails(); RepaintAll(); return;
     }
     // The row under the cursor is known from the hover pass (geometry, for the reason recorded
     // there); re-deriving it here would be a second implementation that could disagree. Bounded by
     // the saves, not by the row widgets: a hover index outside them is a collapsed row and selects
     // nothing, so this branch is not the fall-through for every click that hits no control.
     if (g_hoverRow >= 0 && g_hoverRow < static_cast<int>(g_saves.size())) {
-        g_selectedSlot = g_saves[static_cast<size_t>(g_hoverRow)].slot;
-        if (g_selectedSlot != g_conflictWarnedSlot) DropConflictWarning();
-        RepaintAll();
+        const std::wstring& clicked = g_saves[static_cast<size_t>(g_hoverRow)].slot;
+        if (clicked != g_selectedSlot) {
+            g_selectedSlot = clicked;
+            HD::SelectionChanged();
+            DropConflictWarning();
+            SyncDetails();
+            RepaintAll();
+        }
         return;
+    }
+    // A backup of the chosen save: what Next will host, and the details panel follows it.
+    const int sel = SlotIndex();
+    if (sel >= 0 && HD::HandleClick(g_saves[static_cast<size_t>(sel)])) {
+        DropConflictWarning();
+        g_fit.MarkDirty();
+        RepaintAll();
     }
 }
 
@@ -503,6 +539,7 @@ void PollChrome() {
 // line this window exists to display.
 void BecameLive() {
     g_hover.Reset();
+    HD::BecameLive();
     g_hoverRow  = -2;
     g_hoverConn = -1;
     g_escPrimed = false;
@@ -520,6 +557,7 @@ NS::PageOwner::ShowResult Show() {
     sb::RefreshAsync();          // the list is stale by definition between openings
     SyncSaves();
     DropConflictWarning();       // a warning belongs to one opening
+    g_fit.Rearm();               // a fresh showing lays out again: measured on the next tick
     // The status is written by the one edge-gated writer in OnMenuTick, on this same tick; a second
     // writer here needed a second cache, and two caches for one widget is what once left the line
     // permanently blank.
@@ -577,11 +615,12 @@ void OnMenuTick(void* menu, void* switcher) {
 
     if (menu != g_menu) {
         g_menu = menu;
-        g_root = nullptr; g_list = nullptr; g_status = nullptr; g_scrimW = nullptr;
+        g_root = nullptr; g_frame = nullptr; g_list = nullptr; g_status = nullptr; g_scrimW = nullptr;
         g_backBtn = nullptr; g_hostBtn = nullptr;
-        g_newGameRow = Row{};
+        g_newGameRow = FramedRow{};
         g_saveRows.clear();
-        for (int i = 0; i < kConnCount; ++i) { g_connRow[i] = nullptr; g_connLabel[i] = nullptr; }
+        for (int i = 0; i < kConnCount; ++i) g_connRows[i] = FramedRow{};
+        HD::Forget();
         g_page.ForgetMenu(); g_buildAttempts = 0; g_savesRev = 0;
         g_lastStatus.clear();   // the widget it cached is gone with the menu
     }
@@ -666,6 +705,7 @@ void OnMenuTick(void* menu, void* switcher) {
     }
 
     SyncSaves();
+    g_fit.Tick(g_frame, g_backBtn, SlotIndex() < 0 ? "new game" : "save details");
     UpdateHover();
     PollChrome();
     // The host status is authored on a worker thread and outlives this window's closing, so it is

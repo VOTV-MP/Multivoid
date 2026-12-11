@@ -458,6 +458,8 @@ set(VOTVCOOP_SOURCES
     src/ui/native_screen_page.cpp
     src/ui/native_text_field.cpp
     src/ui/host_window_native.cpp
+    src/ui/host_window_details.cpp
+    src/ui/host_window_rows.cpp
     src/ui/host_session_choices.cpp
     src/ui/host_session_settings.cpp
     src/ui/host_session_settings_build.cpp

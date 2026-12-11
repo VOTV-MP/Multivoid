@@ -10,9 +10,9 @@
 // two-channel style wrong.
 //
 // The style is docs/votv-ui-style.md's State section and is not a choice this module makes:
-// selection is a row FILL change, hover is a TEXT colour change, and the two are independent.
-// ImGui's HeaderHovered shape -- one channel, fill on hover -- would look foreign in VOTV's own
-// menus.
+// selection is a row FILL change, hover lights the FRAME and the TEXT, and the two are independent
+// (native_screen's ApplySelectableSkin). ImGui's HeaderHovered shape -- one channel, fill on hover --
+// would look foreign in VOTV's own menus.
 
 #pragma once
 
@@ -32,7 +32,9 @@ struct Answer {
 // `chosen` is an INDEX rather than a bool because a question with two answers today is a
 // question with three tomorrow, and every read site would otherwise encode the arity.
 struct Selector {
-    void* bg[2]    = {nullptr, nullptr};   // the hit targets, and the fill channel
+    void* bg[2]    = {nullptr, nullptr};   // the rows' boxes: the hit targets
+    void* edge[2]  = {nullptr, nullptr};   // the frame's border image
+    void* face[2]  = {nullptr, nullptr};   // the frame's fill image, the selection channel
     void* title[2] = {nullptr, nullptr};   // the text channel
     int   chosen   = 0;
     int   hover    = -1;

@@ -276,6 +276,19 @@ void Render() {
         if (ImGui::BeginChild("##saves_right", ImVec2(0.0f, -footer), true)) {
             if (g_selected >= 0 && g_selected < static_cast<int>(g_saves.size())) {
                 const sb::SaveInfo& parent = g_saves[static_cast<size_t>(g_selected)];
+                // What "Host selected save" hosts, laid out as the native window's details panel does.
+                if (const sb::SaveInfo* target = SelectedTarget()) {
+                    ImGui::TextColored(ImVec4(1.0f, 0.486f, 0.0f, 1.0f), "SAVE DETAILS");
+                    ImGui::TextUnformatted(W2U(target->displayName.empty() ? target->slot : target->displayName).c_str());
+                    ImGui::Text("Mode: %s  |  Day %d", W2U(target->modeLabel).c_str(), target->day);
+                    ImGui::Text("Points: %d  |  HP: %.0f/%.0f", target->points, target->health, target->maxHealth);
+                    if (target->versionConflict)
+                        ImGui::TextColored(ImVec4(1.0f, 0.25f, 0.25f, 1.0f), "Version: %s (conflict)",
+                                           target->version.empty() ? "unk!" : W2U(target->version).c_str());
+                    else
+                        ImGui::TextDisabled("Version: %s", W2U(target->version).c_str());
+                    ImGui::Separator();
+                }
                 ImGui::TextUnformatted(l10n::T("BACKUPS"));
                 char count[64];
                 const unsigned long long n = parent.backups.size();
