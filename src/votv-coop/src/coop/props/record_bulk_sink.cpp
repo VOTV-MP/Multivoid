@@ -2,18 +2,20 @@
 
 #include "coop/props/record_bulk_sink.h"
 
+#include "coop/element/registry.h"
 #include "coop/net/blob_chunks.h"
 #include "coop/net/bulk/bulk_types.h"
+#include "coop/net/net_clock.h"
 #include "coop/props/container_contents_sync.h"
 #include "coop/props/container_slice_wire.h"
 #include "coop/props/prop_key_index.h"
 #include "coop/props/prop_save_data.h"
 #include "coop/props/prop_save_data_internal.h"
 #include "coop/props/record_feeder.h"
-#include "coop/props/remote_prop.h"
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/log.h"
 
+#include <atomic>
 #include <memory>
 #include <set>
 
@@ -27,11 +29,16 @@ namespace {
 
 coop::net::Session* g_session = nullptr;
 
-// Keys of props a peer's destroy took here and that no prop holds since; a stream for one is for a dead prop. Bounded: past the
-// bound it turns over, which only lets one stale record park, as it would have before.
+// The keys and element ids of props destroyed here, by any route (a peer's destroy or this player's own), and that no prop holds
+// since; a stream for one is for a dead prop. Each set is bounded by kMaxDestroyed entries: past it the set turns over, which
+// only lets one stale stream park, as it would have before.
 constexpr size_t kMaxDestroyed = 256;
-std::set<std::wstring> g_destroyed;
-dev::Observer g_observer = nullptr;
+std::set<std::wstring> g_destroyedKeys;
+std::set<uint32_t> g_destroyedEids;
+// A stream over this many raw bytes has its game-thread apply timed, one line each: the apply is one heavy step in one frame.
+constexpr size_t kTimedApplyBytes = 56u * 1024u;
+// Set from the drill's thread, read on the game thread.
+std::atomic<dev::Observer> g_observer{nullptr};
 
 bool LaneKnown(const uint8_t* meta) {
     if (meta[0] > static_cast<uint8_t>(RF::Lane::Contents)) return false;
@@ -80,16 +87,25 @@ public:
             uint8_t flags = 0;
             cw::ParseHeader(*body, o, eid, count, flags);
         }
-        if (record && g_destroyed.count(key) != 0 && !coop::prop_key_index::Find(key)) {
+        if (record && g_destroyedKeys.count(key) != 0 && !coop::prop_key_index::Find(key)) {
             UE_LOGI("record_bulk_sink: the record for key '%ls' is for a prop destroyed here -- dropped, not parked", key.c_str());
             return true;
         }
-        const uint64_t hash = g_observer ? coop::blob_chunks::Fnv64(*body) : 0;
-        if (g_observer) g_observer(dev::Stage::Before, lane, key, eid, body->size(), hash, ref.slot);
+        if (!record && g_destroyedEids.count(eid) != 0 && !coop::element::LivePropActor(eid)) {
+            UE_LOGI("record_bulk_sink: the contents of container %u are for a prop destroyed here -- dropped, not parked", eid);
+            return true;
+        }
+        const dev::Observer observer = g_observer.load(std::memory_order_acquire);
+        const uint64_t hash = observer ? coop::blob_chunks::Fnv64(*body) : 0;
+        if (observer) observer(dev::Stage::Before, lane, key, eid, body->size(), hash, ref.slot, true);
         const uint8_t slot = static_cast<uint8_t>(ref.slot);
+        const uint64_t startMs = body->size() > kTimedApplyBytes ? coop::net::NowMs() : 0;
         const bool ok = record ? coop::prop_save_data::OnBulkBody(*g_session, *body, slot)
                                : coop::props::container_contents_sync::OnBulkBlob(*body, slot);
-        if (g_observer) g_observer(dev::Stage::After, lane, key, eid, body->size(), hash, ref.slot);
+        if (startMs)
+            UE_LOGI("record_bulk_sink: applied %zu B (lane %u, slot %d) in %llu ms%s", body->size(), static_cast<unsigned>(lane), ref.slot,
+                    static_cast<unsigned long long>(coop::net::NowMs() - startMs), ok ? "" : " [refused]");
+        if (observer) observer(dev::Stage::After, lane, key, eid, body->size(), hash, ref.slot, ok);
         return ok;
     }
 
@@ -100,24 +116,10 @@ public:
 };
 RecordSink g_sink;
 
-// A peer's destroy of a prop, as this peer applies it: the key is recorded and a record parked for it goes.
-void OnDestroyHeard(int, void* actor) {
-    const std::wstring key = ue_wrap::prop::GetInteractableKeyString(actor);
-    if (key.empty()) return;
-    if (g_destroyed.size() >= kMaxDestroyed) g_destroyed.clear();
-    g_destroyed.insert(key);
-    coop::prop_save_data::DropParkedFor(key);
-}
-
 }  // namespace
 
 bool Install(coop::net::Session* session) {
     g_session = session;
-    static bool s_listening = false;
-    if (!s_listening) {
-        s_listening = true;
-        coop::remote_prop::AddDestroyListener(&OnDestroyHeard);
-    }
     B::TypeSpec spec;
     spec.type = B::kTypeRecord;
     spec.maxBytes = RF::kMaxRawBytes;
@@ -133,10 +135,29 @@ bool Install(coop::net::Session* session) {
     return ok;
 }
 
-void NoteBorn(const std::wstring& key) { g_destroyed.erase(key); }
+// The K2_DestroyActor seam's call, before the prop's element is taken back: every destroy of a prop passes it, this player's own and
+// a peer's applied one alike, with the actor still readable. The key and the element id are recorded; a record parked for the key goes.
+void NoteDestroyed(void* actor, uint32_t eid) {
+    if (!g_session || !actor) return;
+    if (eid != 0 && eid != coop::element::kInvalidId) {
+        if (g_destroyedEids.size() >= kMaxDestroyed) g_destroyedEids.clear();
+        g_destroyedEids.insert(eid);
+    }
+    if (!ue_wrap::prop::IsKeyedInteractable(actor)) return;   // the seam sees every actor's destroy
+    const std::wstring key = ue_wrap::prop::GetInteractableKeyString(actor);
+    if (key.empty() || key == L"None") return;
+    if (g_destroyedKeys.size() >= kMaxDestroyed) g_destroyedKeys.clear();
+    g_destroyedKeys.insert(key);
+    coop::prop_save_data::DropParkedFor(key);
+}
 
-namespace dev { void SetObserver(Observer fn) { g_observer = fn; } }
+void NoteBorn(const std::wstring& key) { g_destroyedKeys.erase(key); }
 
-void OnDisconnect() { g_destroyed.clear(); }
+namespace dev { void SetObserver(Observer fn) { g_observer.store(fn, std::memory_order_release); } }
+
+void OnDisconnect() {
+    g_destroyedKeys.clear();
+    g_destroyedEids.clear();
+}
 
 }  // namespace coop::props::record_bulk_sink

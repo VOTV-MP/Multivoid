@@ -88,9 +88,10 @@ Arm ArmOf(const std::string& s) {
     return Arm::Off;
 }
 
+// The first verdict wins: a later one (a second stream of the same key, an INVALID after a PASS) is never said.
 template <class... A>
 void Say(RV::Outcome o, const char* fmt, A... a) {
-    g_said.store(true);
+    if (g_said.exchange(true)) return;
     RV::Say(g_tag.c_str(), o, fmt, a...);
 }
 
@@ -336,18 +337,32 @@ void* BoxByKey(const std::wstring& key) {
 }
 
 // The bulk sink's events, on the process that receives.
-void OnSink(BS::dev::Stage stage, uint8_t lane, const std::wstring& key, uint32_t eid, size_t bytes, uint64_t hash, int slot) {
+void OnSink(BS::dev::Stage stage, uint8_t lane, const std::wstring& key, uint32_t eid, size_t bytes, uint64_t hash, int slot, bool ok) {
     const bool record = lane == static_cast<uint8_t>(RF::Lane::Record);
     if (g_arm == Arm::BigRecord && record && stage == BS::dev::Stage::After) {
         std::string t;
         if (!PS::Peek("hash", t)) return;   // a stream the host did not name: not the one compared
         const size_t sp = t.find(' ');
         if (sp == std::string::npos || t.substr(0, sp) != Narrow(key)) return;
+        if (!ok) {
+            Say(RV::Outcome::Fail, "the record for key '%ls' (%zu B) reached this client's ingest and was refused", key.c_str(), bytes);
+            return;
+        }
         if (t.substr(sp + 1) != Hex(hash)) {
             Say(RV::Outcome::Fail, "the record for key '%ls' landed on this client with hash %s, the host streamed %s", key.c_str(), Hex(hash).c_str(), t.c_str() + sp + 1);
             return;
         }
-        Say(RV::Outcome::Pass, "the %zu B record for key '%ls' crossed as a stream and landed with the host's hash %s", bytes, key.c_str(), Hex(hash).c_str());
+        // The effect: the box on this client holds the two photos the host put in it.
+        unsigned long long want0 = 0, want1 = 0;
+        uint64_t got[2] = {0, 0};
+        if (!PS::Peek("photos", t) || sscanf_s(t.c_str(), "%llx %llx", &want0, &want1) != 2) return;
+        if (!PhotoHashes(BoxByKey(key), got)) { Say(RV::Outcome::Fail, "this client's box of key '%ls' does not read after the host's stream", key.c_str()); return; }
+        if (got[0] != want0 || got[1] != want1) {
+            Say(RV::Outcome::Fail, "this client's box holds photo hashes %s and %s after the host's %zu B record, the host wrote %s and %s",
+                Hex(got[0]).c_str(), Hex(got[1]).c_str(), bytes, Hex(want0).c_str(), Hex(want1).c_str());
+            return;
+        }
+        Say(RV::Outcome::Pass, "the %zu B record for key '%ls' crossed as a stream, landed with the host's hash %s and the box holds both photos", bytes, key.c_str(), Hex(hash).c_str());
         return;
     }
     if (g_arm == Arm::BigDrop && record && stage == BS::dev::Stage::After && g_boxKeySet.load() && key == g_boxKey) {
@@ -422,10 +437,13 @@ void RunRecordHost() {
             return !key.empty() && key != L"None" && EL::Registry::Get().EidForActor(g_actor.Get()) != EL::kInvalidId;
         }))
         return;
-    if (!FillPhotoSlot(box, 0, 1, /*publish=*/false) || !FillPhotoSlot(box, 1, 2, /*publish=*/false)) {
+    const uint64_t h0 = FillPhotoSlot(box, 0, 1, /*publish=*/false);
+    const uint64_t h1 = h0 ? FillPhotoSlot(box, 1, 2, /*publish=*/false) : 0;
+    if (!h0 || !h1) {
         Say(RV::Outcome::Invalid, "the host could not put two photo drives into the box");
         return;
     }
+    PS::Mark("photos", Hex(h0) + " " + Hex(h1));   // before the publish: the client compares its box's photos with these
     size_t bytes = 0;
     bool sent = false;
     OnGT([&] { sent = coop::prop_save_data::Publish(&harness::session_runtime::Session(), box, key, &bytes); });
