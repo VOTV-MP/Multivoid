@@ -92,7 +92,7 @@ enum class SP : uint8_t { Setup, WaitHost, Take, Held, Target, Stage, Aim, Fire,
 
 struct Shooter {
     SP                phase = SP::Setup;
-    Clock::time_point startAt{}, stepAt{};
+    Clock::time_point startAt{}, stepAt{}, simAt{};   // simAt: hosted_zerog's wait for its copy of the target to simulate
     Vec               aim{};
     uint32_t          targetEid = 0;  // a hit arm: the host's creature, by its mirror's element id
     bool              armed = false;  // the first press has set the ammo and taken the baseline
@@ -416,7 +416,15 @@ void ShooterTick(coop::net::Session& net, const Spec& sp) {
         return;
     }
     case SP::Aim:
-        if (AimAt(player, s.aim)) return Enter(sp.refuses || HitsTarget(sp) ? SP::Forge : SP::Fire);
+        if (AimAt(player, s.aim)) {
+            // The gun's own body adds its component only when the hit component simulates: its copy of the target must, or there is
+            // nothing of its own to refuse.
+            char              readyText[200];
+            const Track ready = EffectShotReady(sp, s.simAt, readyText, sizeof(readyText));
+            if (ready == Track::Fail) return ShooterInvalid(sp, "%s", readyText);
+            if (ready == Track::Ok) return Enter(sp.refuses || HitsTarget(sp) ? SP::Forge : SP::Fire);
+            return;
+        }
         if (Past(s.stepAt, kStepBound)) ShooterInvalid(sp, "the camera never reached the aim");
         return;
     case SP::Fire:

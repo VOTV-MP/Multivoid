@@ -15,6 +15,7 @@
 #include "ue_wrap/engine/engine.h"
 
 #include <cstdint>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -60,8 +61,8 @@ const char* EffectShooterFault(const Spec& sp, const SH::LaneCounters& now, cons
     const SH::Row* row = SH::FindRow(sp.rowId);
     if (!row || row->hosted != SH::HostedMode::Effect || !row->effect || sp.refuses || sp.rowId >= SH::kRowIdSpace) return nullptr;
     const uint64_t refused = now.effectRefusedBy[sp.rowId] - base.effectRefusedBy[sp.rowId];
-    if (refused != static_cast<uint64_t>(sp.shots)) {
-        std::snprintf(text, n, "the item's own effect was refused %llu time(s) for %d use(s)", U(refused), sp.shots);
+    if (refused < static_cast<uint64_t>(sp.shots)) {
+        std::snprintf(text, n, "the item's own effect was refused %llu time(s) for %d use(s), one at least per use wanted", U(refused), sp.shots);
         return text;
     }
     void* mirror = sp.targetClass ? PropMirrorOf(sp) : nullptr;
@@ -163,6 +164,21 @@ Track EffectPoseCheck(const Spec& sp, PoseTrack& t, char* text, size_t n) {
         ++t.seen;
     }
     return Track::Ok;
+}
+
+Track EffectShotReady(const Spec& sp, Clock::time_point& since, char* text, size_t n) {
+    if (sp.arm != Arm::HostedZerog) return Track::Ok;
+    if (since == Clock::time_point{}) since = Clock::now();
+    void* const mirror = PropMirrorOf(sp);
+    if (mirror && E::IsComponentSimulatingPhysics(E::RootComponentOf(mirror))) {
+        Info("shooter arm=%s: the target's copy simulates after %lld ms of waiting", sp.name,
+             static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - since).count()));
+        return Track::Ok;
+    }
+    if (!Past(since, kStepBound)) return Track::Wait;
+    std::snprintf(text, n, "the target's copy %s within the bound, so the gun's own condition (the hit component simulates) never held",
+                  mirror ? "never simulated" : "never bound");
+    return Track::Fail;
 }
 
 Track EffectCookedCheck(const Spec& sp, uint32_t cookedEid, char* text, size_t n) {

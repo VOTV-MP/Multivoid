@@ -31,6 +31,9 @@ constexpr const wchar_t* kWadePath = L"/Game/audio/effects/physics/footsteps/wad
 constexpr const wchar_t* kSplashPath = L"/Game/audio/effects/physics/water/water_splash_Cue.water_splash_Cue";
 constexpr const wchar_t* kPoopPath = L"/Game/audio/effects/poop_Cue.poop_Cue";
 constexpr const wchar_t* kFuelPath = L"/Game/audio/effects/fuel1.fuel1";
+// The effect items' fire sound (prop_zerogun_C: volume 1, pitch 1; prop_arirDisint_C: 1, 2; prop_inator_C, the cookinator's left use:
+// 0.25, 2): one sound, three PlaySound2D calls, so one entry holding all three ranges.
+constexpr const wchar_t* kArirFirePath = L"/Game/audio/effects/arirGunFire1.arirGunFire1";
 
 constexpr uint64_t kRetryMs = 3000;
 
@@ -103,7 +106,7 @@ bool Ready() {
         return false;
     }
     std::vector<Entry> entries;
-    entries.reserve(cues.size() + 6);
+    entries.reserve(cues.size() + 7);
     for (const std::wstring& c : cues) entries.push_back({c, kAttack, kAttDefault, 1.f, 1.f, 1.f, 1.f});
     entries.push_back({kKnockPath, kKnock, kAttDefaultNoAo, 1.f, 1.f, 0.5f, 0.5f});
     entries.push_back({kBellPath, kBell, nullptr, 1.f, 1.f, 0.8f, 1.f});
@@ -112,6 +115,7 @@ bool Ready() {
     Add(entries, {kWadePath, kHand, kAttDefault, 0.5f, 1.f, 1.f, 1.5f});
     Add(entries, {kSplashPath, kHand, kAttDefault, 0.5f, 0.5f, 1.f, 1.f});
     Add(entries, {kFuelPath, kHand, kAttDefault, 0.5f, 0.5f, 1.f, 1.f});
+    Add(entries, {kArirFirePath, kHand, kAttDefault, 0.25f, 1.f, 1.f, 2.f});
     std::sort(entries.begin(), entries.end(), [](const Entry& a, const Entry& b) { return a.path < b.path; });
     // A path named twice would give one sound two indexes: not a table to speak by.
     if (std::adjacent_find(entries.begin(), entries.end(), [](const Entry& a, const Entry& b) { return a.path == b.path; }) !=
@@ -125,7 +129,7 @@ bool Ready() {
     for (size_t i = 0; i < g_entries.size(); ++i) g_index.emplace(g_entries[i].path, static_cast<uint16_t>(i + 1));
     g_digest = DigestOf(g_entries);
     g_built = true;
-    UE_LOGI("sound_catalog: n=%zu digest=0x%08X (%zu impact sounds, the knock, the bell and the cleaning sounds)",
+    UE_LOGI("sound_catalog: n=%zu digest=0x%08X (%zu impact sounds, the knock, the bell, the cleaning sounds and the effect items' fire sound)",
             g_entries.size(), g_digest, cues.size());
     return true;
 }

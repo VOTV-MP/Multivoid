@@ -177,6 +177,11 @@ std::string HostPosePrefix(const Spec& sp, int k);
 // here. Wait is the mirror not bound yet; Fail is a DONE that names none.
 Track EffectCookedCheck(const Spec& sp, uint32_t cookedEid, char* text, size_t n);
 
+// SHOOTER, hosted_zerog, before its use: wait until ITS copy of the target simulates physics (the hit component the gun's own body
+// tests, so that its add is reached and there is something to refuse). Ok logs how long it waited; Wait is not yet; Fail is the bound
+// passing, to be said INVALID. `since` is the wait's start, taken at the first call. Any other arm is Ok at once.
+Track EffectShotReady(const Spec& sp, Clock::time_point& since, char* text, size_t n);
+
 // HOST, hosted_cook: the prop element born since the target was staged, within kCookedNearCm of where the raw food stood, of
 // the class the raw food's own cook makes (its cookedClass, or the class its cookedProp row names): the product. True with its
 // element id once enrolled.

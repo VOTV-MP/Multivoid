@@ -207,9 +207,9 @@ bool SendSound(N::Session& s, void* sound, uint8_t bit, const float at[3], float
     return false;
 }
 
-// A 2D sound (GameplayStatics::PlaySound2D) is heard by this machine's player alone, wherever it is. The cleaning item in
-// this player's hand plays its use's sounds so (the mop's and the sponge's dip, a bucket's scoop, its water thrown out,
-// its fuel poured), so another player never heard them. One the hand's item plays goes out placed at this player, by its
+// A 2D sound (GameplayStatics::PlaySound2D) is heard by this machine's player alone, wherever it is. The item in this player's
+// hand plays its use's sounds so (the mop's and the sponge's dip, a bucket's scoop, its water thrown out, its fuel poured, an
+// effect item's fire sound), so another player never heard them. One the hand's item plays goes out placed at this player, by its
 // index, when the table holds it for a hand item; the receiver plays it with the entry's attenuation (att_default, which
 // the items' own placed sounds use).
 void* g_fn2D = nullptr;
