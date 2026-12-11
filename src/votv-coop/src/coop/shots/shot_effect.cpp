@@ -213,20 +213,56 @@ int RootCollisionType(void* actor) {
 // run): its own answer, never a gate's refusal.
 enum class GateResult : uint8_t { Pass, Fail, Unknown };
 
-GateResult Gate(const EffectSpec& e, void* actor, void* component) {
-    if (e.needsSimulating && !E::IsComponentSimulatingPhysics(component)) return GateResult::Fail;
+// Which test refused a hit, for a line: its name, and the root's collision object type as read (-1 unread, -2 not asked).
+struct GateRead {
+    const char* test = "none";
+    int         rootType = -2;
+};
+
+GateResult Gate(const EffectSpec& e, void* actor, void* component, GateRead* read = nullptr) {
+    GateRead  local;
+    GateRead& r = read ? *read : local;
+    if (e.needsSimulating && !E::IsComponentSimulatingPhysics(component)) {
+        r.test = "the hit component does not simulate physics";
+        return GateResult::Fail;
+    }
     if (e.rootTypes) {
         const int type = RootCollisionType(actor);
-        if (type < 0 || type > 15 || !((e.rootTypes >> type) & 1u)) return GateResult::Fail;
+        r.rootType = type;
+        if (type < 0 || type > 15 || !((e.rootTypes >> type) & 1u)) {
+            r.test = "the hit actor's root collision object type is not one the row takes";
+            return GateResult::Fail;
+        }
     }
-    if (e.hitClass && !coop::hand_item::ClassNameIsA(R::ClassNameOf(actor), e.hitClass)) return GateResult::Fail;
+    if (e.hitClass && !coop::hand_item::ClassNameIsA(R::ClassNameOf(actor), e.hitClass)) {
+        r.test = "the hit actor is not of the row's hit class";
+        return GateResult::Fail;
+    }
     // An add that makes a component the actor already holds is the Blueprint's own early return.
     if (e.kind == EffectKind::AddComponent) {
         const CT::Presence has = CT::Has(actor, e.componentClass);
         if (has == CT::Presence::Unknown) return GateResult::Unknown;
-        if (has == CT::Presence::Present) return GateResult::Fail;
+        if (has == CT::Presence::Present) {
+            r.test = "the hit actor already holds the component";
+            return GateResult::Fail;
+        }
     }
     return GateResult::Pass;
+}
+
+// A shot that made no effect, said for the first kSaidCap per session and counted always (the caller's counter): what the trace
+// struck (class, component class, distance from the origin), the report's origin and aim, and which test refused it.
+uint32_t g_missSaid = 0;
+
+void NoteMiss(const Row& row, const char* outcome, const ue_wrap::trace::Hit& hit, const float origin[3], const float dir[3],
+              const GateRead* read) {
+    if (g_missSaid >= kSaidCap) return;
+    ++g_missSaid;
+    const float dx = hit.point.X - origin[0], dy = hit.point.Y - origin[1], dz = hit.point.Z - origin[2];
+    UE_LOGI("shots: row %u effect %s: actor=%ls component=%ls dist=%.0f origin=(%.0f,%.0f,%.0f) dir=(%.2f,%.2f,%.2f) test=%s root_type=%d",
+            static_cast<unsigned>(row.id), outcome, hit.actor ? R::ClassNameOf(hit.actor).c_str() : L"-",
+            hit.component ? R::ClassNameOf(hit.component).c_str() : L"-", std::sqrt(dx * dx + dy * dy + dz * dz), origin[0], origin[1],
+            origin[2], dir[0], dir[1], dir[2], read ? read->test : "the trace struck nothing", read ? read->rootType : -2);
 }
 
 // One hit whose gate the engine could not answer: counted, and said once for the row with why.
@@ -489,7 +525,7 @@ void OnDisconnect() {
     for (void*& c : g_rowClass) c = nullptr;
     for (bool& s : g_unknownSaid) s = false;
     for (bool& s : g_cancelSaid) s = false;
-    g_refusedSaid = g_appliedSaid = g_lookSaid = g_lookDropSaid = g_unresolvedSaid = g_classSaid = g_unheldSaid = g_overflowSaid = 0;
+    g_refusedSaid = g_appliedSaid = g_missSaid = g_lookSaid = g_lookDropSaid = g_unresolvedSaid = g_classSaid = g_unheldSaid = g_overflowSaid = 0;
 }
 
 const char* Make(uint8_t slot, uint16_t seq, void* puppet, const Row& row, const float origin[3], const float dir[3], bool& made) {
@@ -516,11 +552,14 @@ const char* Make(uint8_t slot, uint16_t seq, void* puppet, const Row& row, const
     if (!traced) return "effect trace unresolved";
     if (!hit.blocked || !hit.actor) {
         ++lane.effectNoTarget;
+        NoteMiss(row, "hit nothing", hit, origin, unit, nullptr);
         return nullptr;
     }
-    const GateResult gate = Gate(e, hit.actor, hit.component);
+    GateRead          read;
+    const GateResult gate = Gate(e, hit.actor, hit.component, &read);
     if (gate == GateResult::Fail) {
         ++lane.effectGated;
+        NoteMiss(row, "gated", hit, origin, unit, &read);
         return nullptr;
     }
     if (gate == GateResult::Unknown) {

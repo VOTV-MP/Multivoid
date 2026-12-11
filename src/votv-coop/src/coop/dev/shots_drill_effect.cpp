@@ -5,7 +5,6 @@
 #include "shots_drill_detail.h"  // co-located private header (src tree, not include/)
 
 #include "coop/dev/drill_chat.h"
-#include "coop/element/mirror_managers.h"
 #include "coop/element/registry.h"
 #include "coop/shots/shot_counters.h"
 #include "coop/shots/shot_rows.h"
@@ -20,7 +19,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string>
-#include <vector>
 
 namespace coop::dev::shots_drill::detail {
 
@@ -34,24 +32,25 @@ unsigned long long U(uint64_t v) { return static_cast<unsigned long long>(v); }
 
 }  // namespace
 
-// An effect arm's target on this peer: the mirror of the prop the host staged, by its class, the only one the drill makes. Null
-// until it has bound here.
+// The element id the host named for the arm's staged target, 0 until its line is seen.
+static uint32_t TargetEid(const Spec& sp) {
+    std::string rest;
+    if (!coop::dev::drill_chat::SeenRestOf(HostTargetPrefix(sp), &rest)) return 0;
+    return static_cast<uint32_t>(std::strtoul(rest.c_str(), nullptr, 10));
+}
+
 void* PropMirrorOf(const Spec& sp) {
-    static std::vector<coop::element::Prop*> scratch;
-    coop::element::PropMirrors().Snapshot(scratch);
-    for (coop::element::Prop* p : scratch) {
-        void* actor = p ? p->LiveActor() : nullptr;
-        if (actor && ue_wrap::reflection::ClassNameOf(actor) == sp.targetClass) return actor;
-    }
-    return nullptr;
+    const uint32_t eid = TargetEid(sp);
+    return eid ? coop::element::LivePropActor(static_cast<coop::element::ElementId>(eid)) : nullptr;
 }
 
 // An effect arm's target as the shooter aims at it: the centre of the mirror's bounds, read once the mirror is bound.
-bool FindPropTarget(const Spec& sp, Vec& aim) {
+bool FindPropTarget(const Spec& sp, Vec& aim, uint32_t& eid) {
     void* actor = PropMirrorOf(sp);
     Vec   origin{}, extent{};
     if (!actor || !E::GetActorBounds(actor, true, origin, extent)) return false;
     aim = origin;
+    eid = TargetEid(sp);
     return true;
 }
 

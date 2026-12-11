@@ -196,6 +196,8 @@ std::string HostDoneLife(const Spec& sp, int life) {
 
 std::string HostDoneHead(const Spec& sp, int life) { return sp.join ? "life=" + std::to_string(life) + " " : std::string(); }
 
+std::string HostTargetPrefix(const Spec& sp) { return std::string("shots-drill host-target ") + sp.name + " "; }
+
 std::string HostPosePrefix(const Spec& sp, int k) {
     return std::string("shots-drill host-pose ") + sp.name + " " + std::to_string(k) + " ";
 }

@@ -264,6 +264,12 @@ bool CookedProp(uint32_t& eid) {
     return false;
 }
 
+uint32_t StagedTargetEid() {
+    void* const target = g_target.Get();
+    const coop::element::ElementId eid = target ? coop::element::Registry::Get().EidForActor(target) : coop::element::kInvalidId;
+    return eid == coop::element::kInvalidId ? 0u : static_cast<uint32_t>(eid);
+}
+
 bool TargetPose(Vec& at) {
     void* const target = g_target.Get();
     return target && E::TryGetActorLocation(target, at);

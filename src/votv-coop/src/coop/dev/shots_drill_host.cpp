@@ -77,6 +77,8 @@ struct Host {
     uint32_t                 cookedEid = 0;  // hosted_cook: the element id of the prop the cook made
     int                      poseSent = 0;   // hosted_zerog: the target's places said so far
     Clock::time_point        poseAt{};
+    bool                     targetSaid = false;  // an effect arm: the staged target's element id is said
+    Clock::time_point        targetAt{};
 };
 Host g_h;
 
@@ -231,6 +233,22 @@ void Stage(coop::net::Session& s, const Spec& sp) {
     if (StagesTarget(sp) && !h.boxMade) {
         if (!StageTarget(sp)) return Finish();
         h.boxMade = true;
+    }
+    // An effect arm's shooter aims at this host's own staged target by its element id, never by class: the world holds other props of
+    // the same class. The line is said once the prop lane has given the target an id; the ready line follows it.
+    if (sp.targetClass && !h.targetSaid) {
+        Edge(h.targetAt);
+        const uint32_t eid = StagedTargetEid();
+        if (!eid) {
+            if (Past(h.targetAt, kBound)) {
+                Invalid("host", sp, "the staged target never got an element id");
+                Finish();
+            }
+            return;
+        }
+        DC::Say(HostTargetPrefix(sp) + std::to_string(eid));
+        h.targetSaid = true;
+        Info("host named the staged target eid=%u", static_cast<unsigned>(eid));
     }
     // The shooter fires on this line, so every baseline is taken before it is said.
     h.sh0 = SH::GetCounters();

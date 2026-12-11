@@ -393,7 +393,7 @@ void ShooterTick(coop::net::Session& net, const Spec& sp) {
         return;
     case SP::Target:
         // The host spawned the creature before its ready line; its mirror reaches this peer a few ticks later.
-        if (sp.targetClass ? FindPropTarget(sp, s.aim) : FindTarget(s)) {
+        if (sp.targetClass ? FindPropTarget(sp, s.aim, s.targetEid) : FindTarget(s)) {
             Info("shooter arm=%s aims at the target eid=%u at (%.0f,%.0f,%.0f)", sp.name, static_cast<unsigned>(s.targetEid),
                  s.aim.X, s.aim.Y, s.aim.Z);
             return Enter(SP::Aim);

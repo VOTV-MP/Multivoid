@@ -127,11 +127,17 @@ const char* EffectWorldFault(const Spec& sp, char* text, size_t n);
 
 // ---- the effect arms' judges on a client (shots_drill_effect.cpp) ----
 
-// This peer's mirror of the prop the arm's host staged, by its class; null until it has bound here.
+// This peer's mirror of the prop the arm's host staged: the host names its element id in a chat line (HostTargetPrefix) and the mirror
+// is that element's, never a search by class (the world holds other props of the same class). Null until the line is seen and the
+// mirror has bound here.
 void* PropMirrorOf(const Spec& sp);
 
-// SHOOTER: the centre of that mirror's bounds as the aim, true once the mirror is bound.
-bool FindPropTarget(const Spec& sp, ue_wrap::FVector& aim);
+// SHOOTER: the centre of that mirror's bounds as the aim and its element id, true once the mirror is bound.
+bool FindPropTarget(const Spec& sp, ue_wrap::FVector& aim, uint32_t& eid);
+
+// HOST: the staged target's element id, 0 until the prop lane has given it one. And the line that names it.
+uint32_t StagedTargetEid();
+std::string HostTargetPrefix(const Spec& sp);
 
 // SHOOTER: what an effect arm's own use did on this client since `base` (refused once per use, the mirror holding none of the row's
 // component), read when the host is done. Null when sound or the arm is no effect arm, else the FAIL's text.
