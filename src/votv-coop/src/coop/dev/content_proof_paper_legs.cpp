@@ -2,13 +2,14 @@
 // coop/dev/content_proof.h): `paper_draw` (a client draws and closes; the host and a second client equal), `paper_host` (the host
 // draws; a client equal), `paper_forced` (the host ends a drawer's claim; the drawing still crosses), `paper_join` (one paper drawn
 // before a joiner's cut, one after; the joiner equal on both) and `paper_join_open` (a joiner arrives while the host's screen is
-// open and gets the drawing once it closes). Each verdict is said at the event that decides it; a bound says only INVALID
-// (content_proof_host.cpp).
+// open and gets the drawing once it closes) and `paper_stale` (a client whose copy is behind meets the revision gate at its open).
+// Each verdict is said at the event that decides it; a bound says only INVALID (content_proof_host.cpp).
 
 #include "content_proof_detail.h"
 
 #include "coop/interactables/device_occupancy.h"
 #include "coop/net/session.h"
+#include "coop/object_content/content_dev.h"
 #include "coop/object_content/kinds/paper_drawable.h"
 
 #include <vector>
@@ -17,6 +18,7 @@ namespace coop::dev::content_proof::detail {
 namespace {
 
 namespace PD = coop::object_content::paper_drawable;
+namespace OCD = coop::object_content::dev;
 
 constexpr int kA = 1, kB = 2;   // the clients' slots
 
@@ -35,6 +37,8 @@ struct State {
     int joiner = 0;
     bool h0 = false, h1 = false, j0 = false, j1 = false;
     uint32_t ch0 = 0, ch1 = 0, cj0 = 0, cj1 = 0;
+    bool gateRefused = false, bHeld = false, bLanded = false;   // paper_stale: B's open met the gate, B's copy was held, B's copy landed
+    uint32_t cb = 0;                                            // and B's paper after that copy
 };
 State g_p;
 
@@ -114,6 +118,37 @@ bool JoinCheck(int papers) {
     return true;
 }
 
+// paper_stale: A draws and closes; B's open comes at the free of A's claim, while B's copy of A's picture is held (content_hold_copy_ms),
+// so the revision gate refuses it; PASS when B's copy then equals the host's paper after A. A B whose open passes inks and closes, and
+// FAIL is said at the host's apply of its picture, which the gate would have kept from drawing over A's.
+void StaleJudge(coop::net::Session& s, const Ev& e) {
+    State& p = g_p;
+    if (!WriterOk(e, kA)) return;
+    if (e.code == PCopyHeld && e.who == kB) p.bHeld = true;
+    if (e.code == PGranted && e.who == kA && p.ph == 0) {
+        p.ph = 1;
+        SendCmd(s, kA, CmdPaperInk, 0, 1);
+        SendCmd(s, kA, CmdPaperClose, 0);
+        return;
+    }
+    if (e.code == PGranted && e.who == kB && p.ph == 1) {
+        p.ph = 2;
+        SendCmd(s, kB, CmdPaperInk, 0, 2);
+        SendCmd(s, kB, CmdPaperClose, 0);
+        return;
+    }
+    if (e.code == HApplied && e.slot == kB)
+        return Fail("B opened the paper while its copy of A's picture was behind, and its picture applied on the host over A's (CRC %08x, "
+                    "A's %08x)", e.crc, p.ch0);
+    if (e.code == HApplied && e.slot == kA && !p.h0) { p.h0 = true; p.ch0 = e.crc; }
+    if (e.code == PCancelled && e.who == kB && e.aux == OCD::kCancelGate) p.gateRefused = true;
+    if (e.code == PApplied && e.who == kB && e.aux != 2) { p.bLanded = true; p.cb = e.crc; }
+    if (!p.gateRefused || !p.h0 || !p.bLanded) return;
+    if (p.cb != p.ch0) return Fail("B's paper after the host's copy (CRC %08x) differs from the host's (%08x)", p.cb, p.ch0);
+    if (!p.bHeld) return Invalid("paper_stale: B held no copy: set content_hold_copy_ms on the clients");
+    Pass("paper_stale: B's open was refused while its copy was behind, and its copy then equals A's (CRC %08x)", p.ch0);
+}
+
 }  // namespace
 
 void PaperBegin(coop::net::Session& s) {
@@ -125,6 +160,10 @@ void PaperBegin(coop::net::Session& s) {
     switch (CurrentLeg()) {
     case Leg::PaperDraw:
     case Leg::PaperForced:
+        SendCmd(s, kA, CmdDown, 0);
+        break;
+    case Leg::PaperStale:
+        SendCmd(s, kB, CmdArmFree, 0);   // B opens at the free of A's claim, while its copy of A's picture is held
         SendCmd(s, kA, CmdDown, 0);
         break;
     case Leg::PaperHost:
@@ -211,6 +250,8 @@ void PaperJudge(coop::net::Session& s, const Ev& e) {
         if (e.code == PGranted && e.who == 0 && p.ph == 0) {
             p.ph = 1;
             QueueStep(Op::Ink, 0, 1);   // inked and left open: the joiner arrives while the screen shows
+        } else if (e.code == PInked && e.who == 0 && p.ph == 1) {
+            Fact("paper 0 is inked and open: it waits for a joiner");
         } else if (e.code == HJoinCut && p.ph == 1) {
             p.ph = 2;
             p.joiner = e.slot;
@@ -221,6 +262,9 @@ void PaperJudge(coop::net::Session& s, const Ev& e) {
             p.ch0 = e.crc;
         }
         JoinCheck(1);
+        return;
+    case Leg::PaperStale:
+        StaleJudge(s, e);
         return;
     default:
         return;

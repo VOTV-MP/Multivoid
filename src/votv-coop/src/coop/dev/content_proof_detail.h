@@ -30,7 +30,7 @@ inline constexpr uint64_t kJoinBoundMs = 900000;
 inline constexpr int kSettleFrames = 5;
 
 enum class Leg : uint8_t { Off, Board, Claim, Cross, ClaimJoin, Handoff, Cap, Share, Hostile, PaperDraw, PaperHost, PaperJoin, PaperJoinOpen,
-                          PaperForced };
+                          PaperForced, PaperStale };
 enum class Arm : uint8_t { Off, NonHolder, Ihdr, Interlace, Trailing, Ancillary, Grammar, SecondBoard, Decode, Revoked, Reach };
 Leg CurrentLeg();
 Arm CurrentArm();

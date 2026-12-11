@@ -40,8 +40,9 @@ CFG_FLAG(content_reach_off, "content_reach_off", "dev", false, "VOTVCOOP_CONTENT
     "Developer red arm of the hostile_wb arm reach (the HOST): never set. The whiteboard's reach judge says every client is "
     "within reach, and the leg says FAIL when the far client's claim is granted.")
 CFG_FLAG(content_rev_off, "content_rev_off", "dev", false, "VOTVCOOP_CONTENT_REV_OFF",
-    "Developer red arm of the handoff leg (the CLIENTS): never set. A pen-down is not held back while the host's copy of the "
-    "board is owed, and the leg says FAIL on the pen-down that ran before the copy applied.")
+    "Developer red arm of the handoff and paper_stale legs (the CLIENTS): never set. A pen-down, or a paper's open, is not held "
+    "back while the host's copy is owed; handoff says FAIL on the pen-down that ran before the copy applied, paper_stale at the "
+    "host's apply of the stale picture.")
 CFG_FLAG(content_gate_open_off, "content_gate_open_off", "dev", false, "VOTVCOOP_CONTENT_GATE_OPEN_OFF",
     "Developer red arm of the handoff leg (the CLIENTS): never set. A copy that ended without applying does not open the "
     "pen-down gate, and the leg says FAIL on the pen-down it still cancels.")
@@ -75,7 +76,7 @@ CFG_INT(content_hold_claim_rows_ms, "content_hold_claim_rows_ms", "dev", 0, 0, 6
     "key (`wb_`) waits this many ms before this client's mirror applies it, so two pen-downs that go out together meet the host "
     "against an empty table and truly cross. Each held row and its release is logged by key. 0: no hold.")
 CFG_INT(content_hold_copy_ms, "content_hold_copy_ms", "dev", 0, 0, 60000, "VOTVCOOP_CONTENT_HOLD_COPY_MS",
-    "Developer knob of the handoff leg (a CLIENT): the host's copy of a picture waits this many ms before it is applied, so the "
+    "Developer knob of the handoff and paper_stale legs (a CLIENT): the host's copy of a picture waits this many ms before it is applied, so the "
     "host's free of the board arrives first and a pen-down made at the free meets the gate. Each held copy and its release is "
     "logged by board key. 0: no hold.")
 CFG_FLAG(content_paper_kind_off, "content_paper_kind_off", "dev", false, "VOTVCOOP_CONTENT_PAPER_KIND_OFF",

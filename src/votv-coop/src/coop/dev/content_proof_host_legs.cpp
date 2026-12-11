@@ -434,7 +434,7 @@ void HostLegJudge(coop::net::Session& s, const Ev& e) {
     case Leg::Handoff: HandoffJudge(s, e); break;
     case Leg::Cap: CapJudge(s, e); break;
     case Leg::Share: ShareEvent(e); break;
-    case Leg::PaperDraw: case Leg::PaperHost: case Leg::PaperJoin: case Leg::PaperJoinOpen: case Leg::PaperForced: PaperJudge(s, e); break;
+    case Leg::PaperDraw: case Leg::PaperHost: case Leg::PaperJoin: case Leg::PaperJoinOpen: case Leg::PaperForced: case Leg::PaperStale: PaperJudge(s, e); break;
     default: break;
     }
 }

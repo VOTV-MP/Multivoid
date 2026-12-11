@@ -5,7 +5,7 @@
 // PASS|FAIL|INVALID -- <why>`; a client does what the host's commands say and reports each event of its own lane as a
 // DevDrillMarker, with the CRC of its board read back after the lane's five-frame settle. Every verdict is decided by an event; a
 // bound says only INVALID, and a FAIL ends the drill at once. The reds are the content_*_off rows, each failing at its own event.
-// Clients: board, cross and handoff two; claim, cap and hostile_wb one; claimjoin one that joins while the host holds a board;
+// Clients: board, cross, handoff and paper_stale two; claim, cap and hostile_wb one; claimjoin one that joins while the host holds a board;
 // share two, the second of which joins twice: its first join is the baseline, its rejoin runs under a fan-out. Each leg's script
 // is in content_proof_host_legs.cpp.
 

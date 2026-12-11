@@ -199,7 +199,7 @@ Leg CurrentLeg() {
              : v == "claimjoin" ? Leg::ClaimJoin : v == "handoff" ? Leg::Handoff : v == "cap" ? Leg::Cap
              : v == "share" ? Leg::Share : v == "hostile_wb" ? Leg::Hostile : v == "paper_draw" ? Leg::PaperDraw
              : v == "paper_host" ? Leg::PaperHost : v == "paper_join" ? Leg::PaperJoin : v == "paper_join_open" ? Leg::PaperJoinOpen
-             : v == "paper_forced" ? Leg::PaperForced : Leg::Off;
+             : v == "paper_forced" ? Leg::PaperForced : v == "paper_stale" ? Leg::PaperStale : Leg::Off;
     }();
     return leg;
 }
@@ -220,7 +220,7 @@ bool IsHost() { return g_isHost; }
 
 int ClientsNeeded() {
     switch (CurrentLeg()) {
-    case Leg::Board: case Leg::Cross: case Leg::Handoff: case Leg::Share: case Leg::PaperDraw: return 2;
+    case Leg::Board: case Leg::Cross: case Leg::Handoff: case Leg::Share: case Leg::PaperDraw: case Leg::PaperStale: return 2;
     case Leg::ClaimJoin: case Leg::PaperJoin: case Leg::PaperJoinOpen: return 0;
     default: return 1;
     }

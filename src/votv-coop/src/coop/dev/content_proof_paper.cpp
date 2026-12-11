@@ -109,7 +109,7 @@ bool SetFloats(void* obj, const wchar_t* name, const float* values, size_t n) {
 
 bool PaperLeg() {
     switch (CurrentLeg()) {
-    case Leg::PaperDraw: case Leg::PaperHost: case Leg::PaperJoin: case Leg::PaperJoinOpen: case Leg::PaperForced: return true;
+    case Leg::PaperDraw: case Leg::PaperHost: case Leg::PaperJoin: case Leg::PaperJoinOpen: case Leg::PaperForced: case Leg::PaperStale: return true;
     default: return false;
     }
 }
