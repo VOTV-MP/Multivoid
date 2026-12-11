@@ -131,6 +131,9 @@ struct Adapter {
     uint32_t (*streamRev)(Key key) = nullptr;
     // Decodes the bytes (or takes what the format decoded) and draws them into the object, inside the ProcessEvent firewall.
     ApplyOutcome (*apply)(void* obj, const Landing& in) = nullptr;
+    // True for a kind whose apply decodes a picture on the game thread itself (the walk decodes nothing): the drain lands one such
+    // picture a tick, as it does one the format decoded.
+    bool heavyApply = false;
     // The claims base's key string of the object, and back: the lane asks the claim table, and announces to joiners,
     // by that string. parseClaimKey false for a key that is not this kind's. Both or neither: a kind with no claim key
     // (a photo, a window) is streamed with no announce and applied on receipt.

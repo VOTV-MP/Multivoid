@@ -3,8 +3,8 @@
 // wrapper: reflection offsets, the UFunctions and the draw; no network or coop state
 // (coop::window_draw_stream owns those).
 //
-// A stroke is d_window_C::cleanPhys(sponge, Hit): it maps the hit to a texture pixel, stores the
-// dab's top-left corner in the field `A`, opens the window's canvas session through its `Canvas`
+// A stroke is d_window_C::cleanPhys(sponge, Hit): it maps the hit to a texture pixel, opens the
+// window's canvas session through its `Canvas`
 // event (sets `cv`; the session closes itself 0.25 s after the last dab) and draws the sponge's
 // brush with UCanvas::K2_DrawMaterial(dynmat, A, (size,size), (0,0), (1,1), 0, (.5,.5)). The window's
 // periodic dirt splotch (`dirty`) draws the constant material mat_cleanBrush_glassDirt through a
@@ -38,7 +38,7 @@ struct DrawCall {
     float x = 0.f, y = 0.f, w = 0.f, h = 0.f, rot = 0.f;
 };
 
-// Resolve d_window_C (fields A, canv, cv; the Canvas event) and UCanvas::K2_DrawMaterial.
+// Resolve d_window_C (fields canv, size, cv; the Canvas event) and UCanvas::K2_DrawMaterial.
 // Idempotent; false while the window's Blueprint class is not loaded. Game thread.
 bool EnsureResolved();
 
@@ -77,7 +77,8 @@ bool IsSignalPlaying();
 // owns (a sponge) or the constant dirt material (a splotch). False when anything is unresolved. Game thread.
 bool DrawDab(void* window, const Dab& d);
 
-// The window's picture as the game's own getCode encodes it: JPEG bytes. False when it did not run. Game thread.
+// The window's picture as the game's own getCode encodes it: JPEG bytes, read after the render thread is flushed so the last draw is on the
+// target. False when it did not run. Game thread.
 bool ReadPicture(void* window, std::vector<uint8_t>& out);
 
 // Decode a JPEG with LowEntry's BytesToImage and draw it opaque over the whole target inside the window's own Canvas session (the

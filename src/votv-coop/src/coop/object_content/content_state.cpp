@@ -30,6 +30,7 @@ struct Board {
     uint32_t    cacheRev = 0;
     bool        cached = false;
     uint64_t    lastCaptureMs = 0;  // 0: never
+    size_t      streamBytes = 0;    // a streamed kind's last capture
     uint64_t    lastFanoutMs = 0;
     bool        dirty = false;      // a fan-out is owed
     int         author = -1;        // the slot left out of it
@@ -79,12 +80,17 @@ Got CaptureStreamed(const Adapter& a, BoardKey b, uint64_t nowMs, Picture& out) 
     const auto it = g_boards.find(b);
     if (it != g_boards.end() && it->second.lastCaptureMs != 0 && nowMs - it->second.lastCaptureMs < kBoardIntervalMs) return Got::Soon;
     void* const obj = a.resolve(b.key);
-    if (!obj) return Got::NoObject;
+    if (!obj) return Got::Soon;   // not scanned yet: the entry waits for it
     if (a.captureBusy && a.captureBusy(obj)) return Got::Soon;
     B::Bytes bytes;
-    if (!a.capture || !a.capture(obj, bytes) || bytes.empty()) return Got::NoObject;
+    if (!a.capture || !a.capture(obj, bytes) || bytes.empty()) {
+        g_boards[b].lastCaptureMs = nowMs;   // a failed capture costs what a good one does: not tried again before the interval
+        return Got::Soon;
+    }
     const uint32_t rev = a.streamRev(b.key);
-    g_boards[b].lastCaptureMs = nowMs;
+    Board& x = g_boards[b];
+    x.lastCaptureMs = nowMs;
+    x.streamBytes = bytes.size();
     out.bytes = std::make_shared<const B::Bytes>(std::move(bytes));
     out.rev = rev;
     return Got::Ok;
@@ -162,6 +168,11 @@ Got Capture(BoardKey b, uint64_t nowMs, Picture& out) {
     out.bytes = x.cache;
     out.rev = x.rev;
     return Got::Ok;
+}
+
+size_t StreamedBytes(BoardKey b) {
+    const auto it = g_boards.find(b);
+    return it == g_boards.end() ? 0 : it->second.streamBytes;
 }
 
 void Cache(BoardKey b, B::BytesPtr bytes, uint32_t rev, uint64_t nowMs) {

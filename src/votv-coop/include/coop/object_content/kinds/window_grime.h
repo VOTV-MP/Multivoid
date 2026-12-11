@@ -23,15 +23,19 @@ inline constexpr Kind kKind = 3;
 // Once at boot, from the lane's Install: the adapter.
 void Install();
 
-// Each game tick, from the lane's Tick (a client): a picture the lane holds for an open canvas lands when the window's session closes.
+// Each game tick, from the lane's Tick. A client: a picture the lane holds for an open canvas lands when the window's session closes, or
+// for want of the window when the scan finds it. The host: a joiner's picture owed while the window had no key is queued once it has one.
 void Tick(uint64_t nowMs);
 
 // HOST: slot `slot` is world-ready: its picture of the window is owed it, always (it carries the stream position the joiner's held draws
-// are measured against).
+// are measured against). Owed until it is queued: a window without a key yet is waited for.
 void OnPeerWorldReady(int slot);
 
 // HOST: slot `slot` asks for the window's picture (a gap in its stream): queued to it alone, at most one in kWantGapMs per slot, the rest dropped and counted.
 void OnWant(int slot, uint64_t key);
+
+// HOST: slot `slot` left: its ask pacing and an owed picture are forgotten, so the next occupant starts clean.
+void OnPeerLeft(int slot);
 
 // The kind's pure cases, run by the lane's boot selftest: `check(ok, what)` is called once per case.
 void SelfTest(const std::function<void(bool, const char*)>& check);

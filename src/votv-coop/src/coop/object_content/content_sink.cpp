@@ -252,7 +252,9 @@ public:
         // A kind that decoded off the game thread reads its pixels and never these bytes: no second copy of them rides along.
         if (!decoded) v->bytes = std::make_shared<const B::Bytes>(raw);
         v->decoded = std::move(decoded);
-        const bool heavy = v->decoded != nullptr;   // its apply makes a texture: the drain lands one such picture a tick
+        // Its apply makes a texture (a picture the format decoded, or a kind that decodes inside its apply): the drain lands one such
+        // picture a tick.
+        const bool heavy = v->decoded != nullptr || a->heavyApply;
         return B::Result{true, std::move(v), heavy};
     }
 

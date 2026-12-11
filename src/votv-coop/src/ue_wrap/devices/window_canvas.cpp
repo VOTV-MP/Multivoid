@@ -4,6 +4,7 @@
 
 #include "ue_wrap/devices/window_canvas.h"
 
+#include "ue_wrap/actors/whiteboard.h"   // FlushRenderThread: the engine-wide flush ReadPicture takes
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/gc_pin.h"
@@ -24,8 +25,7 @@ namespace R = reflection;
 // ---- core: the window and the draw (resolved together; published through g_resolved) ----
 std::atomic<bool> g_resolved{false};
 void*   g_winCls      = nullptr;  // d_window_C
-int32_t g_offA        = -1;       // FVector2D A  -- the last dab's top-left corner
-int32_t g_offCanv     = -1;       // UCanvas* canv -- the world's shared render-target canvas
+int32_t g_offCanv     = -1;      // UCanvas* canv -- the world's shared render-target canvas
 int32_t g_offSize     = -1;       // FIntPoint size -- the render target's pixels
 int32_t g_cvByte      = -1;       // bool cv      -- a stroke session is open
 uint8_t g_cvMask      = 0;
@@ -179,7 +179,6 @@ bool EnsureResolved() {
     if (g_resolved.load(std::memory_order_acquire)) return true;
     void* winCls = R::FindClass(L"d_window_C");
     if (!winCls) return false;
-    const int32_t offA    = R::FindPropertyOffset(winCls, L"A");
     const int32_t offCanv = R::FindPropertyOffset(winCls, L"canv");
     const int32_t offSize = R::FindPropertyOffset(winCls, L"size");
     int32_t cvByte = -1;
@@ -188,17 +187,16 @@ bool EnsureResolved() {
     void* canvasEvent = R::FindFunction(winCls, L"Canvas");
     void* canvasCls = R::FindClass(L"Canvas");
     void* drawFn = canvasCls ? R::FindFunction(canvasCls, L"K2_DrawMaterial") : nullptr;
-    if (offA < 0 || offCanv < 0 || offSize < 0 || !cvOk || !canvasEvent || !drawFn) {
+    if (offCanv < 0 || offSize < 0 || !cvOk || !canvasEvent || !drawFn) {
         static bool warned = false;
         if (!warned) {
             warned = true;
-            UE_LOGW("window_canvas: d_window_C incomplete (A@%d canv@%d size@%d cv=%d Canvas=%p K2_DrawMaterial=%p)",
-                    offA, offCanv, offSize, cvOk ? 1 : 0, canvasEvent, drawFn);
+            UE_LOGW("window_canvas: d_window_C incomplete (canv@%d size@%d cv=%d Canvas=%p K2_DrawMaterial=%p)",
+                    offCanv, offSize, cvOk ? 1 : 0, canvasEvent, drawFn);
         }
         return false;
     }
     g_winCls = winCls;
-    g_offA = offA;
     g_offCanv = offCanv;
     g_offSize = offSize;
     g_cvByte = cvByte;
@@ -206,8 +204,8 @@ bool EnsureResolved() {
     g_canvasEvent = canvasEvent;
     g_drawFn = drawFn;
     g_resolved.store(true, std::memory_order_release);
-    UE_LOGI("window_canvas: resolved d_window_C=%p A@0x%X canv@0x%X cv@0x%X/0x%02X Canvas=%p K2_DrawMaterial=%p",
-            winCls, offA, offCanv, cvByte, cvMask, canvasEvent, drawFn);
+    UE_LOGI("window_canvas: resolved d_window_C=%p canv@0x%X cv@0x%X/0x%02X Canvas=%p K2_DrawMaterial=%p",
+            winCls, offCanv, cvByte, cvMask, canvasEvent, drawFn);
     return true;
 }
 
@@ -250,6 +248,7 @@ bool EnsureDrawRead() {
     g_valOff = valOff;
     g_miCls = mi;
     g_midCls = mid;
+    EnsureSponge();   // a hook reads the sponge's fields: resolved here when the class is loaded, never inside it
     g_readOpac = fname_utils::StringToFName(L"opac");
     g_readCol = fname_utils::StringToFName(L"col");
     g_drawReadOk.store(true, std::memory_order_release);
@@ -375,6 +374,7 @@ bool DrawDab(void* window, const Dab& d) {
 bool ReadPicture(void* window, std::vector<uint8_t>& out) {
     out.clear();
     if (!window || !R::IsLive(window) || !g_resolved.load(std::memory_order_acquire)) return false;
+    whiteboard_draw::FlushRenderThread();   // the last draw is on the target before it is read
     static void* s_getCode = nullptr;
     if (!s_getCode) s_getCode = R::FindFunction(g_winCls, L"getCode");
     ParamFrame f(s_getCode);

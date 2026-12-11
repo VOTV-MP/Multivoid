@@ -153,13 +153,20 @@ void Pump(uint64_t nowMs) {
                 it = ps.queue.erase(it);
                 continue;
             }
+            // A kind that numbers its own stream is captured FRESH at each send (a flush and an encode on this thread): the budget is
+            // asked first, with the size of its last picture, and a capture that is paid for is always sent.
+            const bool streamed = a->streamRev != nullptr;
+            if (streamed && !budget::Allows(nowMs, it->board, it->src, state::StreamedBytes(it->board))) {
+                ++it;
+                continue;
+            }
             state::Picture pic;
             const state::Got got = state::Capture(it->board, nowMs, pic);
             if (got == state::Got::NoObject) {
                 it = ps.queue.erase(it);
                 continue;
             }
-            if (got == state::Got::Soon || !budget::Allows(nowMs, it->board, it->src, pic.bytes->size())) {
+            if (got == state::Got::Soon || (!streamed && !budget::Allows(nowMs, it->board, it->src, pic.bytes->size()))) {
                 ++it;
                 continue;
             }
@@ -363,6 +370,7 @@ void NoteStaleJoin(int slot) {
 
 void OnPeerLeft(int slot) {
     custom_picture::OnPeerLeft(slot);
+    window_grime::OnPeerLeft(slot);   // its ask pacing and a picture it was still owed
     detail::join::ClearSlot(slot);
     detail::state::ForgetSnapshot(slot);
 }

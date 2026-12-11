@@ -1,7 +1,7 @@
 // coop/object_content/kinds/window_grime.cpp -- the bay window's adapter for the object-content lane (see window_grime.h).
 //
 // The window is one object with one key: the hash of its portable identity, which the draw stream's scan knows. Its picture is the
-// 1645 x 512 JPEG of the game's own getCode (LowEntry's TextureRenderTarget2DToBytes of `rt_w`, quality 90), bounded at 512 KB; the walk
+// 1645 x 512 JPEG of the game's own getCode (LowEntry's TextureRenderTarget2DToBytes of `rt_w`, quality 90), bounded at 1 MiB; the walk
 // holds a stream to that layout before anything decodes it, and the facts are the game's constant size, so they hold for any key.
 
 #include "coop/object_content/kinds/window_grime.h"
@@ -13,7 +13,6 @@
 #include "coop/object_content/formats/jpeg.h"
 #include "coop/player/roster.h"
 #include "coop/player/slot_count.h"
-#include "ue_wrap/actors/whiteboard.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/devices/window_canvas.h"
 
@@ -27,11 +26,17 @@ namespace WS = coop::window_draw_stream;
 
 constexpr uint32_t kWidth = 1645;
 constexpr uint32_t kHeight = 512;
-// The game's getCode of a dirty window is about 260 KB (a noisy target at quality 90 is the worst case this has to hold): twice that, and
-// well under the lane's 2 MiB ceiling.
-constexpr uint32_t kBoundBytes = 512u * 1024u;
-// The least gap between two asks of one slot the host answers: each is a capture of the target and a picture on the wire.
-constexpr uint64_t kWantGapMs = 5000;
+// The game's getCode of a dirty window is about 260 KB (a noisy target at quality 90 is the worst case this has to hold): four times that,
+// half the lane's 2 MiB ceiling. The host refuses a capture over it at the capture, so no client is sent a picture its admit would refuse.
+constexpr uint32_t kBoundBytes = 1024u * 1024u;
+// The host says so once when a capture passes this much of the bound.
+constexpr uint32_t kNearBoundBytes = kBoundBytes / 4 * 3;
+// The least gap between two asks of one slot the host answers: each is a capture of the target and a picture on the wire. Under the
+// client's own gap (window_draw_stream.cpp, 5000 ms), so an ask that arrives a frame early is never the one refused.
+constexpr uint64_t kWantGapMs = 4000;
+
+uint64_t s_lastMs[coop::players::kMaxPeers] = {};   // HOST: the last ask answered, per slot
+bool     s_owed[coop::players::kMaxPeers] = {};     // HOST: the slot's picture is owed and not yet queued (the window had no key)
 
 ObjectFacts ConstantFacts() {
     ObjectFacts f;
@@ -62,10 +67,32 @@ bool CanvasOpen(void* obj) { return WC::SessionOpen(obj) || WC::IsSignalPlaying(
 // HOST: the picture is read only while the window is at rest, so it holds every draw the stream numbered up to the seq read with it.
 bool CaptureBusy(void* obj) { return CanvasOpen(obj); }
 
+// A capture that fails is not a send: the lane keeps the joiner's entry and tries again after its capture interval. Each cause is said once.
 bool Capture(void* obj, coop::net::bulk::Bytes& out) {
-    ue_wrap::whiteboard_draw::FlushRenderThread();   // the last draw is on the target before it is read
-    std::vector<uint8_t> jpeg;
-    if (!WC::ReadPicture(obj, jpeg)) return false;
+    static bool s_saidFailed = false, s_saidSize = false, s_saidNear = false, s_saidOver = false;
+    std::vector<uint8_t> jpeg;   // read after the render thread's flush (ReadPicture): the last draw is on the target
+    if (!WC::ReadPicture(obj, jpeg)) {
+        if (!s_saidFailed) {
+            s_saidFailed = true;
+            UE_LOGW("object_content: the window's picture could not be read (getCode did not run): it is tried again");
+        }
+        return false;
+    }
+    if (jpeg.size() > kBoundBytes) {
+        if (!s_saidOver) {
+            s_saidOver = true;
+            UE_LOGW("object_content: the window's picture is %zu bytes, over its %u byte bound: it is not sent", jpeg.size(), kBoundBytes);
+        }
+        return false;
+    }
+    if (!s_saidSize) {
+        s_saidSize = true;
+        UE_LOGI("object_content: the window's first picture is %zu bytes (bound %u)", jpeg.size(), kBoundBytes);
+    }
+    if (jpeg.size() > kNearBoundBytes && !s_saidNear) {
+        s_saidNear = true;
+        UE_LOGW("object_content: the window's picture is %zu bytes, past three quarters of its %u byte bound", jpeg.size(), kBoundBytes);
+    }
     out.assign(jpeg.begin(), jpeg.end());
     return !out.empty();
 }
@@ -97,28 +124,53 @@ void Install() {
     a.capture = &Capture;
     a.streamRev = &StreamRev;
     a.apply = &Apply;
+    a.heavyApply = true;   // the apply decodes the JPEG into a texture on the game thread
     Register(a);
 }
 
+// HOST: the pictures owed to joiners whose window had no key at their world-ready, queued as soon as it has one.
+static void QueueOwed() {
+    const uint64_t key = WS::WindowKey();
+    if (key == 0) return;
+    for (int slot = 1; slot < coop::players::kMaxPeers; ++slot) {
+        if (!s_owed[slot]) continue;
+        s_owed[slot] = false;
+        QueueBoardTo(slot, kKind, key);
+    }
+}
+
 void Tick(uint64_t) {
+    if (coop::roster::LocalIsHost()) {
+        QueueOwed();
+        return;
+    }
     // A copy held for an open session lands when it closes. The session closes inside the window's own delay, which announces
-    // nothing, so this reads its bit (nothing else to take) while a picture is awaited.
+    // nothing, so this reads its bit (nothing else to take) while a picture is awaited. The scan finding the window announces nothing
+    // either: a copy held for want of it is told it is known, here.
     if (!WS::AwaitingPicture()) return;
     void* const win = WS::Window();
-    if (win && !CanvasOpen(win)) OnCanvasClosed(kKind, WS::WindowKey());
+    const uint64_t key = WS::WindowKey();
+    if (!win || key == 0) return;
+    OnObjectKnown(kKind, key);
+    if (!CanvasOpen(win)) OnCanvasClosed(kKind, key);
 }
 
 void OnPeerWorldReady(int slot) {
-    const uint64_t key = WS::WindowKey();
-    if (key == 0) {
-        UE_LOGW("object_content: slot %d is world-ready and the window has no key yet: its picture is not queued", slot);
-        return;
-    }
-    QueueBoardTo(slot, kKind, key);
+    if (slot < 1 || slot >= coop::players::kMaxPeers) return;
+    s_lastMs[slot] = 0;   // a new occupant's first ask is its own
+    s_owed[slot] = true;
+    if (WS::WindowKey() == 0)
+        UE_LOGI("object_content: slot %d is world-ready and the window has no key yet: its picture is queued when it has one", slot);
+    QueueOwed();
+}
+
+void OnPeerLeft(int slot) {
+    if (slot < 1 || slot >= coop::players::kMaxPeers) return;
+    s_lastMs[slot] = 0;
+    s_owed[slot] = false;
 }
 
 void OnWant(int slot, uint64_t key) {
-    static uint64_t s_lastMs[coop::players::kMaxPeers] = {};
     static uint64_t s_refused = 0;
     if (!coop::roster::LocalIsHost() || slot < 1 || slot >= coop::players::kMaxPeers) return;
     const uint64_t now = coop::net::NowMs();

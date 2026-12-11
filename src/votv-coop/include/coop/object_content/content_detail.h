@@ -89,6 +89,10 @@ struct Picture {
     uint32_t    rev = 0;
 };
 Got Capture(BoardKey b, uint64_t nowMs, Picture& out);
+// A kind that numbers its own stream (Adapter::streamRev) is never NoObject for a board it cannot capture yet (the object is not resolved,
+// or its capture failed): that is Soon, and the entry stays queued; a failed capture is tried again after kBoardIntervalMs, never per tick.
+// The size of such a board's last capture, 0 before one: the budget is asked with it BEFORE a capture is paid for, never after.
+size_t StreamedBytes(BoardKey b);
 // The host drew on the board itself: the capture it took is the cache, at the revision it numbered.
 void Cache(BoardKey b, B::BytesPtr bytes, uint32_t rev, uint64_t nowMs);
 
