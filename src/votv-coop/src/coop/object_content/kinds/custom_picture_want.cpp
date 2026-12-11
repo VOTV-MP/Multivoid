@@ -26,6 +26,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <deque>
 #include <iterator>
 #include <memory>
@@ -63,6 +64,8 @@ struct Queued_ {
     uint32_t bytes = 0;
 };
 std::deque<Queued_> g_queue;   // game thread
+int64_t g_sendRetryAtMs = 0;    // game thread: steady-clock ms before which a refused send is not tried again (0: no wait)
+constexpr int64_t kSendRetryMs = 250;
 uint32_t g_wantsSent = 0;      // game thread: the Wants that left this client
 uint32_t g_denialsTaken = 0;   // game thread: the host's denials that ended an ask
 
@@ -253,12 +256,18 @@ void Pump() {
     if (g_queue.empty() || !CP::MayFetch(CP::Kind::Pictures)) return;   // parked until the policy lets a fetch go
     coop::net::Session* const session = D::Sess();
     if (!session || D::IsHost() || !session->connected()) return;
+    const auto nowMs = [] {
+        return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    };
+    if (g_sendRetryAtMs != 0 && nowMs() < g_sendRetryAtMs) return;   // a refused send waits, not an Add/Cancel round every tick
+    g_sendRetryAtMs = 0;
     while (!g_queue.empty() && Count() < kMaxOutstanding) {
         const Queued_ next = g_queue.front();
         switch (Add(next.id, next.bytes)) {
         case Added::New: {
             if (!SendWant(*session, next.id)) {
-                Cancel(next.id);   // it could not leave: it stays queued for the next tick
+                Cancel(next.id);   // it could not leave: it stays queued, and is tried again after kSendRetryMs
+                g_sendRetryAtMs = nowMs() + kSendRetryMs;
                 return;
             }
             g_queue.pop_front();
