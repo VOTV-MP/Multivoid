@@ -390,6 +390,7 @@ void CapJudge(coop::net::Session& s, const Ev& e) {
 }  // namespace
 
 void LegsBegin(coop::net::Session& s) {
+    if (PaperLeg()) return PaperBegin(s);
     if (CurrentLeg() == Leg::Board || CurrentLeg() == Leg::Claim || CurrentLeg() == Leg::Cross || CurrentLeg() == Leg::Handoff) {
         // The board stands blank and settled: its read now is the CRC no inked picture may equal.
         std::vector<uint8_t> png;
@@ -433,6 +434,7 @@ void HostLegJudge(coop::net::Session& s, const Ev& e) {
     case Leg::Handoff: HandoffJudge(s, e); break;
     case Leg::Cap: CapJudge(s, e); break;
     case Leg::Share: ShareEvent(e); break;
+    case Leg::PaperDraw: case Leg::PaperHost: case Leg::PaperJoin: case Leg::PaperJoinOpen: case Leg::PaperForced: PaperJudge(s, e); break;
     default: break;
     }
 }
@@ -442,6 +444,7 @@ void HostLegJudge(coop::net::Session& s, const Ev& e) {
 void LegsTick(coop::net::Session& s) {
     if (CurrentLeg() == Leg::Share) return ShareTick(s);
     if (CurrentLeg() == Leg::Hostile) return HostileTick(s);
+    if (PaperLeg()) return PaperTick(s);
     if (CurrentLeg() != Leg::Cap) return;
     CapState& c = g_cp;
     if (c.grants == 0 || c.capSeen || c.stimulus || Now() < c.stimulusAt) return;
@@ -458,6 +461,7 @@ void LegsReset() {
     g_cp = CapState{};
     g_blank = Blank{};
     ShareReset();
+    PaperReset();
 }
 
 }  // namespace coop::dev::content_proof::detail

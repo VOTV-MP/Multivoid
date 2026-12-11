@@ -14,6 +14,7 @@
 #include "coop/net/session.h"
 #include "coop/object_content/content_dev.h"
 #include "coop/object_content/kinds/whiteboard.h"
+#include "coop/object_content/kinds/paper_drawable.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/roster.h"
 #include "coop/player/slot_count.h"
@@ -36,6 +37,7 @@ namespace DM = coop::dev::drill_marker;
 namespace DO = coop::device_occupancy;
 namespace OCD = coop::object_content::dev;
 namespace WBK = coop::object_content::whiteboard;
+namespace PD = coop::object_content::paper_drawable;
 
 namespace {
 
@@ -112,6 +114,7 @@ void ObserveContent(const OCD::Event& e) {
     case OCD::Seen::CopyEnded: ev.code = PCopyEnded; break;
     case OCD::Seen::RowHeld: ev.code = PRowHeld; break;
     case OCD::Seen::CopyHeld: ev.code = PCopyHeld; break;
+    case OCD::Seen::NoInk: ev.code = PNoInk; break;
     case OCD::Seen::PenGranted: ev.code = PGranted; break;
     case OCD::Seen::PenCancelled: ev.code = PCancelled; ev.aux = e.arg; break;
     case OCD::Seen::PenRan: ev.code = PRan; ev.aux = e.arg2 == 0xFF ? 15u : e.arg2; break;
@@ -125,9 +128,10 @@ void ObserveContent(const OCD::Event& e) {
 
 // The claim table's changes, for a whiteboard key only.
 void ObserveClaim(const DO::dev::Event& e) {
-    if (e.key.compare(0, 3, L"wb_") != 0) return;
+    // The claim keys of the leg's own object: a board's `wb_`, or a paper's `draw_`.
     coop::object_content::Key key = 0;
-    if (!WBK::drill::ParseClaimKey(e.key.c_str(), key)) return;
+    if (PaperLeg() ? !PD::drill::ParseClaimKey(e.key.c_str(), key) : (e.key.compare(0, 3, L"wb_") != 0 || !WBK::drill::ParseClaimKey(e.key.c_str(), key)))
+        return;
     Ev ev;
     ev.k = BoardOfKey(key);
     ev.slot = e.slot;
@@ -193,7 +197,9 @@ Leg CurrentLeg() {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::content_drill);
         return v == "board" ? Leg::Board : v == "claim" ? Leg::Claim : v == "cross" ? Leg::Cross
              : v == "claimjoin" ? Leg::ClaimJoin : v == "handoff" ? Leg::Handoff : v == "cap" ? Leg::Cap
-             : v == "share" ? Leg::Share : v == "hostile_wb" ? Leg::Hostile : Leg::Off;
+             : v == "share" ? Leg::Share : v == "hostile_wb" ? Leg::Hostile : v == "paper_draw" ? Leg::PaperDraw
+             : v == "paper_host" ? Leg::PaperHost : v == "paper_join" ? Leg::PaperJoin : v == "paper_join_open" ? Leg::PaperJoinOpen
+             : v == "paper_forced" ? Leg::PaperForced : Leg::Off;
     }();
     return leg;
 }
@@ -214,8 +220,8 @@ bool IsHost() { return g_isHost; }
 
 int ClientsNeeded() {
     switch (CurrentLeg()) {
-    case Leg::Board: case Leg::Cross: case Leg::Handoff: case Leg::Share: return 2;
-    case Leg::ClaimJoin: return 0;
+    case Leg::Board: case Leg::Cross: case Leg::Handoff: case Leg::Share: case Leg::PaperDraw: return 2;
+    case Leg::ClaimJoin: case Leg::PaperJoin: case Leg::PaperJoinOpen: return 0;
     default: return 1;
     }
 }

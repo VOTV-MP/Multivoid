@@ -6,6 +6,7 @@
 
 #include "coop/net/session.h"
 #include "coop/object_content/kinds/whiteboard.h"
+#include "coop/object_content/kinds/paper_drawable.h"
 #include "coop/player/players_registry.h"
 
 #include "ue_wrap/core/types.h"
@@ -23,10 +24,12 @@ uint64_t g_stepAt = 0;
 bool g_known[coop::players::kMaxPeers][kMaxBoards] = {};
 bool g_ignoreEnd = false;
 bool g_variantSeen = false;
+int g_variantWho = 0;
 int g_keysSent = 0;   // the boards whose keys have been sent to the clients, in order
 
 int BoardsWanted() {
     if (CurrentLeg() == Leg::Share) return 4;
+    if (CurrentLeg() == Leg::PaperJoin) return 2;   // one paper drawn before the joiner's cut, one after
     return CurrentLeg() == Leg::Hostile && CurrentArm() == Arm::SecondBoard ? 2 : 1;
 }
 
@@ -64,7 +67,10 @@ void SendKeyOf(coop::net::Session& s, int k) {
 
 // The legs whose clients claim a board or send a picture to it, and so must stand within the whiteboard's reach (8 m) of it:
 // the share's clients only receive, and the claimjoin's joiner is placed by its own join.
-bool ClientsReach() { return CurrentLeg() != Leg::Share && CurrentLeg() != Leg::ClaimJoin; }
+bool ClientsReach() {
+    return CurrentLeg() != Leg::Share && CurrentLeg() != Leg::ClaimJoin && CurrentLeg() != Leg::PaperJoin &&
+           CurrentLeg() != Leg::PaperJoinOpen;
+}
 
 // Every client that claims or draws stands within reach of every board, as the host's lane sees it (the view its claim
 // validator and its picture admit judge by). The boards ring the host's camera at 1.5 m, and a fresh game places a joiner at the
@@ -73,7 +79,8 @@ bool ClientsReach() { return CurrentLeg() != Leg::Share && CurrentLeg() != Leg::
 bool NearEverywhere(int& slotOut, int& boardOut) {
     for (int slot = 1; slot <= ClientsNeeded(); ++slot)
         for (int k = 0; k < BoardsWanted(); ++k)
-            if (!coop::object_content::whiteboard::drill::InView(slot, KeyOfBoard(k))) {
+            if (!(PaperLeg() ? coop::object_content::paper_drawable::drill::InView(slot, KeyOfBoard(k))
+                             : coop::object_content::whiteboard::drill::InView(slot, KeyOfBoard(k)))) {
                 slotOut = slot;
                 boardOut = k;
                 return false;
@@ -84,6 +91,7 @@ bool NearEverywhere(int& slotOut, int& boardOut) {
 }  // namespace
 
 bool ClientIgnoresEnd() { return g_ignoreEnd; }
+int VariantSlot() { return g_variantSeen ? g_variantWho : 0; }
 bool Running() { return g_st == St::Run; }
 
 // The events of the drill's own set-up; true when consumed. Every event is progress for the bound.
@@ -95,6 +103,7 @@ bool PrepEvent(const Ev& e) {
     }
     if (e.code == PVariant) {
         g_ignoreEnd = e.aux != 0;
+        g_variantWho = e.who;
         g_variantSeen = true;
         return true;
     }
@@ -102,7 +111,9 @@ bool PrepEvent(const Ev& e) {
 }
 
 void HostTick(coop::net::Session& s) {
-    const uint64_t bound = CurrentLeg() == Leg::ClaimJoin || CurrentLeg() == Leg::Share ? kJoinBoundMs : kBoundMs;
+    const bool joins = CurrentLeg() == Leg::ClaimJoin || CurrentLeg() == Leg::Share || CurrentLeg() == Leg::PaperJoin ||
+                       CurrentLeg() == Leg::PaperJoinOpen;
+    const uint64_t bound = joins ? kJoinBoundMs : kBoundMs;
     if (g_st == St::Run) {
         // Every event of the leg is progress (PrepEvent); a leg that hears none for the bound says INVALID, never a verdict.
         if (!Late(bound, "no event of the leg came within the bound")) LegsTick(s);
@@ -117,7 +128,7 @@ void HostTick(coop::net::Session& s) {
     case St::WaitPeers:
         for (int slot = 1; slot <= ClientsNeeded(); ++slot)
             if (!s.IsSlotWorldReady(slot)) return;
-        if (!SpawnBoards(BoardsWanted())) return Invalid("a whiteboard or the pen did not spawn");
+        if (!SpawnBoards(BoardsWanted())) return Invalid("%s did not spawn", PaperLeg() ? "a paper or the pencil" : "a whiteboard or the pen");
         Go(St::WaitBoards);
         return;
     case St::WaitBoards:

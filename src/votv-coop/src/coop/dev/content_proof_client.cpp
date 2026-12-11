@@ -64,6 +64,12 @@ void ClientCommand(coop::net::Session& s, const Ev& e) {
     case CmdLoad:
         Fact("fan-out running on the host: this client may rejoin now");
         return;
+    case CmdPaperInk:
+        QueueStep(Op::Ink, e.k, static_cast<int>(e.aux));
+        return;
+    case CmdPaperClose:
+        QueueStep(Op::Up, e.k, 0);
+        return;
     case CmdFar:
         ClientGoFar(s);
         return;
@@ -79,7 +85,7 @@ void ClientOwnEvent(coop::net::Session& s, const Ev& e) {
         g_armed[e.k] = false;
         QueueStep(Op::Down, e.k, 0);
     }
-    if (e.code >= PKnown && e.code <= PCopyHeld) Report(s, e);
+    if ((e.code >= PKnown && e.code <= PCopyHeld) || e.code == PInked || e.code == PNoInk) Report(s, e);
 }
 
 // The game's own teleport onto the base bed's stand, the spot the death revive and the director's stage put a player at (a
@@ -136,6 +142,14 @@ void ClientTick(coop::net::Session& s) {
         known.k = k;
         Report(s, known);
         Fact("board %d resolves here", k);
+        // A joiner's paper that came with its world holds the picture the host saved: read after its birth draw, as an apply is.
+        if (CurrentLeg() == Leg::PaperJoin) {
+            Ev read;
+            read.code = PApplied;
+            read.k = k;
+            read.aux = 2;
+            ScheduleRead(read);
+        }
     }
 }
 

@@ -29,7 +29,8 @@ inline constexpr uint64_t kJoinBoundMs = 900000;
 // The frames a board is given after a picture lands on it before it is read (the lane's own settle).
 inline constexpr int kSettleFrames = 5;
 
-enum class Leg : uint8_t { Off, Board, Claim, Cross, ClaimJoin, Handoff, Cap, Share, Hostile };
+enum class Leg : uint8_t { Off, Board, Claim, Cross, ClaimJoin, Handoff, Cap, Share, Hostile, PaperDraw, PaperHost, PaperJoin, PaperJoinOpen,
+                          PaperForced };
 enum class Arm : uint8_t { Off, NonHolder, Ihdr, Interlace, Trailing, Ancillary, Grammar, SecondBoard, Decode, Revoked, Reach };
 Leg CurrentLeg();
 Arm CurrentArm();
@@ -51,6 +52,8 @@ enum Code : uint8_t {
     CmdEnd,          // the host said its verdict: stop
     CmdLoad,         // the share leg's fan-out runs on the host: the client says so (the rig's rejoin marker, read in its log)
     CmdFar,          // the client goes to the base bed, far from the boards (the game's teleport), and says PMoved when it stands there
+    CmdPaperInk,     // k, aux: the paper is inked with that variant on the open screen (the screen was opened by CmdDown)
+    CmdPaperClose,   // k: the paper's screen is closed the way a spent pencil closes it
     // reports of a peer (who = its slot; 0 the host's own lane)
     PKnown = 20,     // k: the board resolves here
     PVariant,        // aux: 1 when claims_ignore_end is set on this client
@@ -73,6 +76,8 @@ enum Code : uint8_t {
     PRowHeld,        // k: a claim row of board k was held back from this peer's mirror (content_hold_claim_rows_ms took)
     PCopyHeld,       // k: the host's picture of board k was held back from its apply (content_hold_copy_ms took)
     PMoved,          // this client stands at the bed anchor now (CmdFar done)
+    PInked,          // k: the paper's screen took its ink (the stroke ran)
+    PNoInk,          // k: the lane read the paper back as its screen opened: nothing was drawn, nothing is sent
     // events of the host's own (who = 0)
     HApplied = 50,   // k, rev, slot = author, crc: the host applied a picture and read its board back after the settle
     HRead,           // k, rev = the judge's tag, crc: a read of the host's board the judge asked for
@@ -170,6 +175,29 @@ enum class Op : uint8_t { Down, Up, Ink };
 void QueueStep(Op op, int k, int variant);
 void RunSteps();
 void ClearSteps();
+
+// ---- the papers (content_proof_paper.cpp) ----
+
+// Whether the leg works on drawable papers (the board functions above then name a paper and its screen, not a board and its pen).
+bool PaperLeg();
+void* PaperOfBoard(int k);
+// HOST: spawn n papers and the pencil; true when all stand. PapersKnown: each has its lane key and render target (set with SetKey).
+bool SpawnPapers(int n);
+bool PapersKnown(int n);
+// The game's own verbs on paper k: open its screen, the screen is open, one stroke on it, close it (the order a spent pencil does).
+bool PaperOpen(int k);
+bool PaperOpenOn(int k);
+bool PaperStroke(int k, int variant);
+bool PaperClose(int k);
+// The paper's render target as the lane's own encoder writes it.
+bool PaperReadback(int k, std::vector<uint8_t>& png);
+// The paper legs' script and judge (content_proof_host_legs.cpp).
+void PaperBegin(coop::net::Session& s);
+void PaperJudge(coop::net::Session& s, const Ev& e);
+void PaperTick(coop::net::Session& s);
+void PaperReset();
+// HOST: the slot of the peer whose first report (its variant word) came last: a joiner's world is up; 0 when none came.
+int VariantSlot();
 
 // ---- the hostile bytes (content_proof_forge.cpp) ----
 
