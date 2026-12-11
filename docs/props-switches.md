@@ -152,19 +152,22 @@ which loads the custom picture of that name; a held poster and a flag through `s
 
 ### How it works
 
-The picker's apply is watched by name, class-declared, on the four classes (`coop/object_content/kinds/custom_picture_names`). A client's
-pick is refused where the apply enters, before its copy changes, and asked of the host (`PictureAsk`): the piece's element
-id and the picked file name, never the picture. The host queues a sender's asks (8 at most, 4 a second) and judges each
-with the intent authority: the player is not dead, the piece's element is live and takes a picture, and the sender's body,
-once it has taken a pose, is within the use trace's 2 m of the piece's bounds plus the allowance for a lagging pose. It then
-writes its own piece's `filename` and paints it with the piece's own function, inside the asker's feedback scope, and the
-name goes to every client (`PictureState`). The host's own pick goes the same way, from the apply's end. A refused ask is
-answered with the host's name to the asker alone (and the game's refusal sound, where it could not foresee the refusal). A
-client writes the name and runs the same paint, the picture loaded from its own custom folder, and holds a name whose copy
-is not bound yet until it is. A joiner's copies take their names with their save records, which the prop lane carries at
-the join and whose load paints them. The pieces' `filename` is declared the lane's (`coop/props/prop_record_claims`), so a
-client's record intent never writes it on the host. The shape is MTA's: the server judges a client's change to a synced element and sends the authoritative value
-back when it refuses.
+The name is a prop_act state family (`coop/object_content/kinds/custom_picture_names`: family `PictureName` 35, state kind 18, the piece's
+`filename` as 0 to 60 printable ASCII bytes). The picker's apply is watched by name on the four classes. A client's pick is refused
+where the apply enters, before its copy changes, and asked of the host as a family request: op 1 and the first 8 bytes of the id of
+a picture the host shows (the client lists it as `mv_<16 hex>`), or op 2 to clear; a picture of the client's own folder is never
+asked. The engine queues a sender's asks (8 at most, 4 a second) and judges each as for every family: the sender is not dead, the
+piece is live and one of the four classes, and the sender's body is within the use trace's 2 m of the piece's bounds plus the allowance
+for a lagging pose. The family then judges the request's shape and finds the host's own row of that prefix in the piece's list. The
+host writes its piece's `filename` and paints it with the piece's own function, inside the asker's feedback scope, and the paint's
+POST tells every client (`prop_act_state::Changed`); the host's own pick goes the same way. A refused ask is answered with the host's
+name to the asker alone. A client writes the name and runs the same paint (the picture is the one its store holds for the host's row,
+by the paint gate) and holds a name whose copy is not bound yet until it is; the held names keep their rows in the picture table
+(`prop_act_state::ForEachHeld`). A joiner takes each name in the join snapshot after its copies exist, a copy the host births with a
+name takes it at the engine's birth drain. The pieces' `filename` is declared on every peer (`coop/props/prop_record_claims`,
+every-peer scope): no record writes it but its owner, and the record the host awaits from a client (a dropped piece) is kept to a
+name the host announced for that piece's list. The shape is MTA's: the server judges a client's change to a synced element and sends
+the authoritative value back when it refuses, and element data reaches a joiner with the entity.
 
 ### Limits
 
@@ -177,9 +180,9 @@ back when it refuses.
 ### Drill
 
 `[dev] picture_drill` (`coop/dev/picture_drill`, both peers): arms `frame`, `poster`, `rug` and `flag` (the host writes three PNGs into its own Assets folder and paints two pieces with them; the client's
-director walks to the host's piece and picks the second picture's `mv_` entry as the picker does; reds `picture_ask_off` on the client and
-`picture_publish_off` on the host), `ownpick` (a pick of the client's own file is refused here, the hint said and nothing asked), `cross` (a frame of each size, a held poster, a held rug and a flag each show on the client the texture its store holds for the host's announced id), `join` (the same for three pieces painted before the client joins), `deny` (the client's prompt left unanswered while the host stops keeping a picture, then answered: every ask ends; red `picture_drill_no_deny`), `policyoff` (no Want is sent and the class's default texture shows),
+director walks to the host's piece and picks the second picture's `mv_` entry as the picker does; reds `prop_act_hostrun_pre_off` on the client and
+`prop_act_state_off` on the host), `ownpick` (a pick of the client's own file is refused here, the hint said and nothing asked), `cross` (a frame of each size, a held poster, a held rug and a flag each show on the client the texture its store holds for the host's announced id), `join` (the same for three pieces painted before the client joins), `deny` (the client's prompt left unanswered while the host stops keeping a picture, then answered: every ask ends; red `picture_drill_no_deny`), `policyoff` (no Want is sent and the class's default texture shows),
 `hostrefresh` (the host writes picture 0's file again and imports: the client's copy shows the texture of the new id) and `clientrefresh` (the client's own importAssets lists again a held picture that no piece shows), `hostile` (the host forges the one thing `picture_forge` names: an unasked stream, a wrong id, a 2048 px IHDR, an inflate bomb, a bad filter byte, 300 rows, 40 ids; the client says PASS at the refusal it meets),
-`forged` (a hand-sent ask for a frame 25 m away is refused and answered; red `picture_reach_off`) and
+`forged` (a hand-sent ask for an announced picture on a frame 25 m away is refused for its reach and answered; red `prop_act_reach_off`), `record_client` (a record with a blank name sent to a copy the family has written does not blank it; red `fieldmask_client_keep_off`), `birth` (the host's player holds a named flag and drops it with the game's own verbs, and the client's copy of the new flag names the host's picture; reds `prop_act_born_off` and `prop_act_state_off` together) and
 `record` (a client's own record with another name leaves the host's; red `picture_claim_off`). Four client-side reds each disable one check: `picture_red_gate_off` (join), `picture_red_reappend_off` (clientrefresh), `picture_red_idcheck_off` (hostile, wrongid) and `picture_red_wantcheck_off` (hostile, begin). Each says
-`rig: VERDICT picture-<arm> PASS|FAIL|INVALID` at the word that decides it. Both peers need the world's custom content rule on (the host starts with `new_game_rules=customContent=1`): INVALID at the start when it is off. A client that leaves after its ready word ends the arm INVALID; one that left before it is a boot relaunch and the host waits for the next.
+`rig: VERDICT picture-<arm> PASS|FAIL|INVALID` at the word that decides it. Both peers need the world's custom content rule on (the host starts with `new_game_rules=customContent=1`): INVALID at the start when it is off. The join arm ends INVALID when no copy took its name before its row. A client that leaves after its ready word ends the arm INVALID; one that left before it is a boot relaunch and the host waits for the next.
