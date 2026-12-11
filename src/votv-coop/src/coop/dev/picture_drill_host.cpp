@@ -327,9 +327,15 @@ void HostTick(coop::net::Session& s) {
                 DM::Send(s, DM::Tag::kPicture, kAllSent);
                 return Go(HSt::HostileIn);
             }
-            for (size_t i = 0; i < g_pieces.size(); ++i)   // a wall piece was placed with its name
-                if (!g_pieces[i].wall && !CallPick(g_pieces[i].ref.Get(), fixture::Name(PictureOf(i))))
-                    return Invalid("the host's own pick did not run");
+            for (size_t i = 0; i < g_pieces.size(); ++i) {   // a wall piece was placed with its name
+                if (g_pieces[i].wall) continue;
+                const uint32_t told = coop::prop_act_state::dev::ToldOf(g_pieces[i].eid, kNameKind);
+                if (!CallPick(g_pieces[i].ref.Get(), fixture::Name(PictureOf(i)))) return Invalid("the host's own pick did not run");
+                // The pick's POST tells the clients inside the call; past the join a pick that told none is the defect itself
+                // (prop_act_state_off is its red), and the client's FAIL, anchored on its family write, could never arm.
+                if (CurrentArm() != Arm::Join && coop::prop_act_state::dev::ToldOf(g_pieces[i].eid, kNameKind) == told)
+                    return Fail("the host ran the pick and told no client");
+            }
             return Go(HSt::Painted);
         }
         if (CurrentArm() == Arm::Ownpick) {
