@@ -6,7 +6,6 @@
 #include "coop/config/config_registry.h"
 #include "coop/session/shutdown.h"
 #include "ue_wrap/core/log.h"
-#include "ui/imgui_overlay.h"
 
 #include <windows.h>
 
@@ -21,6 +20,10 @@ namespace {
 // only writer, on the game thread.
 std::atomic<HWND>    g_hwnd{nullptr};
 std::atomic<WNDPROC> g_origProc{nullptr};
+
+// Stage 1 of the message order (game_window_proc.h): the overlay's filter, set once at boot before any window
+// is subclassed, read by the window procedure on every message.
+std::atomic<MessageFilter> g_filter{nullptr};
 
 // Tick's pacing; one writer at a time (harness::Start before the timeline thread exists, then the
 // pump on the game thread).
@@ -61,8 +64,10 @@ HWND FindBestUnrealWindow() {
 // overlay never takes; Alt+F4 arrives as WM_SYSKEYDOWN, which a capturing surface swallows, so it
 // closes nothing while one is up, as before.
 LRESULT CALLBACK GameWindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
-    LRESULT swallowed = 0;
-    if (ui::imgui_overlay::HandleWindowMessage(hwnd, msg, wp, lp, swallowed)) return swallowed;
+    if (const MessageFilter filter = g_filter.load(std::memory_order_acquire)) {
+        LRESULT swallowed = 0;
+        if (filter(hwnd, msg, wp, lp, swallowed)) return swallowed;
+    }
 
     coop::shutdown::OnWindowMessage(hwnd, msg, wp);
 
@@ -138,6 +143,10 @@ bool Release(HWND h) {
 }
 
 }  // namespace
+
+void SetMessageFilter(MessageFilter filter) {
+    g_filter.store(filter, std::memory_order_release);
+}
 
 void Tick() {
     // The red arm of the typing proof: never subclass, so no key can reach a native text field. Read

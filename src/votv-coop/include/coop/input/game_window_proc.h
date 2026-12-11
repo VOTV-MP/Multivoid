@@ -5,14 +5,30 @@
 // not wrap (the Vulkan one), so no key reached a native text field, and a window recreated by the
 // engine cut whichever subclass sat underneath out of the chain. Now one function owns the
 // window, follows it when the engine recreates it, and calls, in this order:
-//   1. ui::imgui_overlay::HandleWindowMessage (hotkeys, ImGui input, native text fields);
+//   1. the message filter (hotkeys, ImGui input, native text fields), when one is set;
 //   2. coop::shutdown::OnWindowMessage (the user-close signals), then the engine's procedure;
 //   3. coop::shutdown::OnWindowMessageForwarded (the end-session veto, once the engine answered).
-// The consumers stay where they are; the order is code here, not a registration.
+// The order is code here, not a registration. The one thing a layer above registers is the filter of
+// stage 1: a single slot, not a list, because its answer ("consumed", with the procedure's return)
+// decides whether stages 2 and 3 run, and its place is fixed. The overlay sets it as the first
+// statement of ui::imgui_overlay::Init, before the subclass exists; a message that finds the slot
+// empty goes straight on to stage 2.
 
 #pragma once
 
+#include <cstdint>
+
 namespace coop::input::game_window_proc {
+
+// The filter's signature is the window procedure's (HWND, UINT, WPARAM, LPARAM, LRESULT) in plain
+// integer types, so this header stays free of the Windows headers. True means the message is
+// consumed and `result` is the procedure's return; false means it goes on to the shutdown handling
+// and the game. Called on every message, on the window procedure's thread.
+using MessageFilter = bool (*)(void* hwnd, unsigned msg, uintptr_t wParam, intptr_t lParam, intptr_t& result);
+
+// Set once, at boot, by the one layer that filters (the overlay), before Tick has subclassed any
+// window. The slot is read with acquire on every message.
+void SetMessageFilter(MessageFilter filter);
 
 // Find the game window and subclass it; follow it when the engine destroys and recreates it.
 // Called once from harness::Start so the menu is covered from the first frame, then from every frame

@@ -34,7 +34,8 @@ bool Init();
 // ImGui input feed and capture swallow (all only once ImGui is up), and the native text field's
 // keys. True means the message is consumed and `result` is the window procedure's return; false
 // means it goes on to the next consumer and the game. Called on every message from the window
-// procedure's thread, ahead of the shutdown handling and the game; needs no present.
+// procedure's thread, ahead of the shutdown handling and the game; needs no present. Init hands it to
+// coop/input/game_window_proc as its message filter, before its early returns.
 // The parameters are the window procedure's (HWND, UINT, WPARAM, LPARAM, LRESULT) in plain integer
 // types, so this header stays free of the Windows headers.
 bool HandleWindowMessage(void* hwnd, unsigned msg, uintptr_t wParam, intptr_t lParam,
