@@ -72,11 +72,12 @@ uint32_t g_orderSeq = 0;
 // record asked; none to a record it already stored): the lane's record cap and the slice's byte ceiling, the host's stream
 // cap that container_contents_publish enforces on what the container publishes (record_feeder::kMaxRawBytes), not the
 // 56 KB chunk ceiling (Ghezra/Multivoid issue 42, issue 47: the drone storage capped a client near 250 records). Done unless
-// the container moved under the read; a count past the cap does not read at all, and is the cap.
+// the container moved under the read; a count past the cap does not read at all, and is the cap. The read is the publish's
+// own (neuterNested=true: a nested container's contents ride the slice), so the measured slice is what publishes.
 cre::EditResult ReadFit(uint32_t eid, const SR::SaveRecord& rec, size_t flagBytes, bool& countAtCap, bool& bytesOver) {
     countAtCap = bytesOver = false;
     std::vector<SR::SaveRecord> recs;
-    const cre::EditResult r = cre::ReadRecords(eid, recs, /*neuterNested=*/false);
+    const cre::EditResult r = cre::ReadRecords(eid, recs, /*neuterNested=*/true);
     if (r == cre::EditResult::Unreadable) {
         countAtCap = true;
         return cre::EditResult::Done;
