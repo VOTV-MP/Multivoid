@@ -174,15 +174,28 @@ void RenderEvents() {
         ImGui::PopStyleColor();
     }
     ImGui::Separator();
-    ImGui::BeginChild("##evlist", ImVec2(0, 0), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar);
+    // No sideways scroll: the description column stretches to what the fixed columns leave, and its text wraps.
+    ImGui::BeginChild("##evlist", ImVec2(0, 0), ImGuiChildFlags_None);
 
-    // The risk column: a word per risky event, the colour its second carrier. The column is as wide as the wider
-    // word, so the columns after it line up across rows.
+    // The risk column: a word per risky event, the colour its second carrier. Every fixed column is as wide as its
+    // widest content, so the columns line up across rows and across the category tables.
     const char* const dangerWord = l10n::T("Dangerous");
     const char* const cautionWord = l10n::T("Careful");
-    const float riskW = std::max(ImGui::CalcTextSize(dangerWord).x, ImGui::CalcTextSize(cautionWord).x);
+    const ImGuiStyle& st = ImGui::GetStyle();
+    const float pad = st.CellPadding.x * 2.0f;
+    const float riskW = std::max(ImGui::CalcTextSize(dangerWord).x, ImGui::CalcTextSize(cautionWord).x) + pad;
+    const float nameW = S(150.f) + pad;
+    const float bindW = S(78.f) + S(2.0f) + S(18.0f) + pad;
+    char dayProbe[32];
+    l10n::Fmt(dayProbe, sizeof(dayProbe), l10n::T("day %d"), 88);
+    const float dayW = ImGui::CalcTextSize(dayProbe).x + pad;
+    const char* const timeProbes[] = {TimeText("trigger"), TimeText("rep-gated"), TimeText("ambient"), "00:00"};
+    float timeW = 0.0f;
+    for (const char* t : timeProbes) timeW = std::max(timeW, ImGui::CalcTextSize(t).x);
+    timeW += pad;
     ET::Category lastCat = ET::Category::COUNT;
     bool haveCat = false;
+    bool inTable = false;
     for (const auto& ev : ET::Events()) {
         const bool danger = ev.risk == ET::Risk::Dangerous;
         if (!authority && !CH::OpenToPlayers(ev)) continue;
@@ -192,10 +205,29 @@ void RenderEvents() {
             !ContainsI(mech, filter))
             continue;
         if (!haveCat || ev.cat != lastCat) {
+            if (inTable) {
+                ImGui::EndTable();
+                ImGui::PopID();
+            }
             lastCat = ev.cat;
             haveCat = true;
             ImGui::SeparatorText(catName);
+            // One table per category, set up alike, so a heading can stand between them and the columns still align.
+            ImGui::PushID(static_cast<int>(ev.cat));
+            inTable = ImGui::BeginTable("##events", 6, ImGuiTableFlags_RowBg | ImGuiTableFlags_PadOuterX);
+            if (!inTable) ImGui::PopID();
+            else {
+                ImGui::TableSetupColumn("##event", ImGuiTableColumnFlags_WidthFixed, nameW);
+                ImGui::TableSetupColumn("##bind", ImGuiTableColumnFlags_WidthFixed, bindW);
+                ImGui::TableSetupColumn("##day", ImGuiTableColumnFlags_WidthFixed, dayW);
+                ImGui::TableSetupColumn("##time", ImGuiTableColumnFlags_WidthFixed, timeW);
+                ImGui::TableSetupColumn("##risk", ImGuiTableColumnFlags_WidthFixed, riskW);
+                ImGui::TableSetupColumn("##what", ImGuiTableColumnFlags_WidthStretch);
+            }
         }
+        if (!inTable) continue;
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
         if (danger)
             ImGui::PushStyleColor(ImGuiCol_Text, ui::palette::kErrorText);
         else if (ev.risk == ET::Risk::Caution)
@@ -206,7 +238,7 @@ void RenderEvents() {
         if (ev.risk != ET::Risk::Safe) ImGui::PopStyleColor();
         const bool hoveredBtn = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
 
-        ImGui::SameLine();
+        ImGui::TableSetColumnIndex(1);
         ImGui::PushID(ev.name);
         const bool isCap = (binds.capturing == ev.name);
         const auto bindIt = binds.keyText.find(ev.name);
@@ -256,29 +288,31 @@ void RenderEvents() {
         }
         ImGui::PopID();
 
-        ImGui::SameLine();
+        ImGui::TableSetColumnIndex(2);
+        ImGui::AlignTextToFramePadding();
         char dayText[32];
         if (ev.dayZ >= 0) l10n::Fmt(dayText, sizeof(dayText), l10n::T("day %d"), ev.dayZ);
         else std::snprintf(dayText, sizeof(dayText), "-");
-        ImGui::TextDisabled("%-7s", dayText);
-        ImGui::SameLine();
+        ImGui::TextDisabled("%s", dayText);
+        ImGui::TableSetColumnIndex(3);
+        ImGui::AlignTextToFramePadding();
         ImGui::PushStyleColor(ImGuiCol_Text, ui::palette::kTimeText);
-        ImGui::Text("%-9s", TimeText(ev.time));
+        ImGui::TextUnformatted(TimeText(ev.time));
         ImGui::PopStyleColor();
-        ImGui::SameLine();
-        if (ev.risk == ET::Risk::Safe) {
-            ImGui::Dummy(ImVec2(riskW, 0.0f));
-        } else {
+        ImGui::TableSetColumnIndex(4);
+        if (ev.risk != ET::Risk::Safe) {
+            ImGui::AlignTextToFramePadding();
             ui::status_label::StatusLabel(danger ? ui::status_label::Status::Danger : ui::status_label::Status::Warn,
                                           danger ? dangerWord : cautionWord);
-            ImGui::SameLine(0.0f, 0.0f);
-            ImGui::Dummy(ImVec2(riskW - ImGui::GetItemRectSize().x, 0.0f));
         }
+        // The description is the stretch column: the volume's state and its Complete now button, then what the event
+        // does, wrapped to the column.
+        ImGui::TableSetColumnIndex(5);
         bool forceClicked = false;
         const EF::BoxStatus box = authority ? EF::StatusFor(ev.name) : EF::BoxStatus{};
         if (box.hasBox) {
-            ImGui::SameLine();
             namespace SL = ui::status_label;
+            ImGui::AlignTextToFramePadding();
             if (!box.resolved) SL::StatusLabel(SL::Status::Quiet, l10n::T("Volume unknown"));
             else if (box.shots == 0) SL::StatusLabel(SL::Status::Ok, l10n::T("Fired"));
             else if (box.armed) SL::StatusLabel(SL::Status::Warn, l10n::T("Armed: walk in"));
@@ -287,9 +321,12 @@ void RenderEvents() {
             ImGui::PushID(ev.name);
             forceClicked = ImGui::SmallButton(l10n::Label(l10n::T("Complete now"), "force_now"));
             ImGui::PopID();
+            ImGui::SameLine();
         }
-        ImGui::SameLine();
+        ImGui::AlignTextToFramePadding();
+        ImGui::PushTextWrapPos(0.0f);
         ImGui::TextDisabled("%s", mech);
+        ImGui::PopTextWrapPos();
         if (hoveredBtn) {
             char tip[512];
             if (danger)
@@ -305,6 +342,10 @@ void RenderEvents() {
         }
         if (clicked && (!danger || ImGui::GetIO().KeyCtrl)) CH::FireEvent(ev.name);
         if (forceClicked && (!danger || ImGui::GetIO().KeyCtrl)) EF::ForceNow(ev.name);
+    }
+    if (inTable) {
+        ImGui::EndTable();
+        ImGui::PopID();
     }
     ImGui::EndChild();
 }
