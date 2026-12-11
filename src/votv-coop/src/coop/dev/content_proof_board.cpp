@@ -104,8 +104,9 @@ Key KeyOfBoard(int k) { return k >= 0 && k < kMaxBoards ? g_keys[k] : 0; }
 int BoardOfKey(Key key) {
     for (int i = 0; i < kMaxBoards; ++i)
         if (g_keys[i] != 0 && g_keys[i] == key) return i;
-    // A joiner is told nothing before its world loads: in the claimjoin leg the one board it hears of is board 0.
-    if (key != 0 && !IsHost() && CurrentLeg() == Leg::ClaimJoin && g_keys[0] == 0) {
+    // A joiner is told nothing before its world loads: in the claimjoin leg and the paper_join_open leg the one board it hears of is
+    // board 0 (the owed picture of the open leg can land before the host names the key, and its event is then still the board's).
+    if (key != 0 && !IsHost() && (CurrentLeg() == Leg::ClaimJoin || CurrentLeg() == Leg::PaperJoinOpen) && g_keys[0] == 0) {
         g_keys[0] = key;
         return 0;
     }

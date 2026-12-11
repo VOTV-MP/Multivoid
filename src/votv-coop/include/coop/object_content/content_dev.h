@@ -85,6 +85,16 @@ struct Reds {
 };
 const Reds& Red();
 
+// For the boot selftest: on the thread that holds one, Red() answers every red off, whatever the rows say, so a drill's red on a
+// peer cannot fail the checks of the product's own rules. Other threads read the rows.
+class NoRedsScope {
+public:
+    NoRedsScope();
+    ~NoRedsScope();
+    NoRedsScope(const NoRedsScope&) = delete;
+    NoRedsScope& operator=(const NoRedsScope&) = delete;
+};
+
 // ---- holds ----
 
 // CLIENT: two test-only holds that let a leg's race be made on a fast link, each off at 0 and read once from its row. Claim

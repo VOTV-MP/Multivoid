@@ -9,6 +9,7 @@
 #include "coop/net/bulk/picture_encode.h"
 #include "coop/net/crc32.h"
 #include "coop/net/net_clock.h"
+#include "coop/object_content/content_dev.h"
 #include "coop/object_content/formats/png.h"
 #include "coop/object_content/formats/png_decode.h"
 #include "coop/object_content/kinds/custom_picture.h"
@@ -539,6 +540,7 @@ void TestPaperFacts(Checker& check) {
 }
 
 bool RunSelftestBody() {
+    dev::NoRedsScope noReds;   // the checks are of the product's rules: a drill's red on this peer is not read here
     Checker check;
     TestPngWalk(check);
     TestPngDecode(check);
