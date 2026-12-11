@@ -23,6 +23,7 @@
 #include "coop/props/container_slice_wire.h"
 #include "coop/props/prop_act_request.h"
 #include "coop/props/record_feeder.h"
+#include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/desk/drive_chain.h"
 #include "ue_wrap/actors/container_view.h"
 #include "ue_wrap/actors/inventory.h"
@@ -120,22 +121,33 @@ bool PutEnded() {
 // HOST: the drive the client takes, dropped on the floor between the basket and the host, enrolled; its eid is told.
 bool SpawnItem() {
     bool ok = false;
+    int noFloor = 0, failed = 0;
+    bool noClass = false;
     OnGT([&] {
         void* const me = coop::players::Registry::Get().Local();
-        void* const cls = ue_wrap::drive_chain::DriveClass();   // loads the class: FindClass finds it only once something loaded it
+        // The class the basket's photo drives spawn by, loaded here when nothing in this world has loaded it yet.
+        void* cls = ue_wrap::drive_chain::DriveClass();
+        if (!cls) cls = ue_wrap::asset_load::LoadObjectByPath(L"/Game/objects/prop_drive.prop_drive_C");
         ue_wrap::FVector host{}, basket{};
+        noClass = !cls;
         if (!me || !cls || !E::TryGetActorLocation(me, host) || !E::TryGetActorLocation(g_actor.Get(), basket)) return;
-        float dx = host.X - basket.X, dy = host.Y - basket.Y;
-        const float len = std::hypot(dx, dy);
-        dx = len < 1.f ? 1.f : dx / len;
-        dy = len < 1.f ? 0.f : dy / len;
-        void* item = nullptr;
-        ok = DPR::DropOnFloor(me, cls, nullptr, basket.X + dx * kItemFromBasketCm, basket.Y + dy * kItemFromBasketCm, basket.Z, 400.f,
-                              50.f, 60.f, &item) == DPR::Drop::Spawned && item;
-        if (ok) g_item.Set(item);
+        // Toward the host first (the client stands on that side), then the seven other directions around the basket: a fresh
+        // game puts the host somewhere new each run, and one fixed spot can fall on a ledge or a prop.
+        const float a0 = std::atan2(host.Y - basket.Y, host.X - basket.X);
+        for (int k = 0; k < 8 && !ok; ++k) {
+            const float a = a0 + static_cast<float>(k) * 0.785398f;
+            void* item = nullptr;
+            const DPR::Drop d = DPR::DropOnFloor(me, cls, nullptr, basket.X + std::cos(a) * kItemFromBasketCm,
+                                                 basket.Y + std::sin(a) * kItemFromBasketCm, basket.Z, 400.f, 50.f, 60.f, &item);
+            if (d == DPR::Drop::Spawned && item) { ok = true; g_item.Set(item); }
+            else if (d == DPR::Drop::NoFloor) ++noFloor;
+            else ++failed;
+        }
     });
     if (!ok) {
-        Say(RV::Outcome::Invalid, "the host could not drop the drive the client puts");
+        if (noClass) { Say(RV::Outcome::Invalid, "the host could not drop the drive the client puts: prop_drive_C is not loaded"); return false; }
+        Say(RV::Outcome::Invalid, "the host could not drop the drive the client puts: 8 spots around the basket, %d with no floor, "
+            "%d failed to spawn", noFloor, failed);
         return false;
     }
     uint32_t eid = 0;
