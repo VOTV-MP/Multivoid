@@ -330,6 +330,8 @@ private:
     static int RttMinFor_(const Measured& m, uint64_t nowMs);
     static const char* LawName_(LawKind kind);
     // "<n> ms", or "-" while there is no base: the text both log lines print after `base=`.
+    // The base the law compares against: the measured one, else the transport's ping, else -1.
+    static int BaseMs_(const Measured& m);
     static void FormatBase_(const Measured& m, char* buf, size_t cap);
     // Retire outstanding probes older than kProbeLostMs, counting them lost.
     static void ExpireOutstanding_(Measured& m, uint64_t nowMs);

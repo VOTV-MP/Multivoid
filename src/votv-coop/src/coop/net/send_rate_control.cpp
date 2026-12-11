@@ -190,8 +190,11 @@ SendRateControl::LawKind SendRateControl::Steer_(Measured& m) {
     // The queue is what the in-flight bytes cost beyond the link's own base round trip. In-flight
     // time CONTAINS the round trip, so at a relay's 190-420 ms the raw number reads as queue where
     // there is none; the thresholds compare the part above the base. Before a base exists the
-    // queue is the raw in-flight time, which is the law as it shipped.
-    const int baseMs = m.base.Min();
+    // queue is the transport's own ping: a min-filtered floor of the path, so no queue of ours stands in it. A link busy
+    // from its first second -- a joiner asks for the host's world as it connects -- admits no probe, and with no base
+    // at all the whole round trip read as queue: at 200 ms the law held a 20 MB world at 47 KB/s, never climbing. The
+    // measured base takes over once a probe is admitted.
+    const int baseMs = BaseMs_(m);
     m.queueMs = baseMs >= 0 ? (m.inflightMs > baseMs ? m.inflightMs - baseMs : 0) : m.inflightMs;
 
     // A STALL -- bytes in flight and nothing acknowledged -- brakes whatever the base says: the
@@ -237,10 +240,17 @@ SendRateControl::LawKind SendRateControl::Steer_(Measured& m) {
     return kind;
 }
 
+int SendRateControl::BaseMs_(const Measured& m) {
+    const int measured = m.base.Min();
+    if (measured >= 0) return measured;
+    return m.last.gnsPingMs > 0 ? m.last.gnsPingMs : -1;
+}
+
 void SendRateControl::FormatBase_(const Measured& m, char* buf, size_t cap) {
     const int base = m.base.Min();
-    if (base < 0) snprintf(buf, cap, "-");
-    else          snprintf(buf, cap, "%d ms", base);
+    if (base >= 0)                  snprintf(buf, cap, "%d ms", base);
+    else if (m.last.gnsPingMs > 0)  snprintf(buf, cap, "%d ms (ping)", m.last.gnsPingMs);
+    else                            snprintf(buf, cap, "-");
 }
 
 const char* SendRateControl::LawName_(LawKind kind) {
