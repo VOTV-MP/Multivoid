@@ -43,7 +43,7 @@ namespace RF = coop::props::record_feeder;
 
 uint32_t g_nextSeq = 1;
 uint32_t NextSeq() { return g_nextSeq++; }
-std::set<uint32_t> g_overBoundSaid;   // containers whose over-bound slice was said, one line each
+std::map<uint32_t, uint64_t> g_overBound;   // container -> the hash of its over-bound slice: said once, retried never
 
 // Containers marked dirty by a writer watch, drained on the next sweep, keyed by element id rather
 // than the component pointer: IsLive cannot detect an address recycled by a new object between the
@@ -151,13 +151,18 @@ bool BroadcastContainer(coop::net::Session* s, uint32_t eid, void* inv, int toSl
         case Capture::Ready:   break;
     }
     const std::vector<uint8_t>& blob = c.blob;
-    // Past the blob ceiling the slice is a stream, bounded by direction (a client's to the host is the smaller): over that it is
-    // not sent, said once per container, and the caller is told it was not shipped.
+    // Past the blob ceiling the slice is a stream, bounded by direction (a client's to the host is the smaller). Over that it
+    // is not sent, and the caller is told it was not shipped. The refusal is deterministic, so the same slice is refused once:
+    // said, and its hash kept, so a sweep that meets it again neither re-sends nor retries it. New contents try again.
     const size_t cap = IsHostRole() ? RF::kMaxRawBytes : RF::kClientMaxRawBytes;
     if (blob.size() > cap) {
-        if (g_overBoundSaid.insert(eid).second)
+        const uint64_t h = coop::blob_chunks::Fnv64(blob);
+        const auto ob = g_overBound.find(eid);
+        if (ob != g_overBound.end() && ob->second == h) return true;   // this slice was refused and said: nothing to retry
+        if (ob == g_overBound.end())
             UE_LOGW("container_contents: eid=%u blob %zu B is over the %zu B a stream may carry -- not sent (said once per "
                     "container); its contents stay diverged", eid, blob.size(), cap);
+        g_overBound[eid] = h;
         return false;
     }
     if (toSlot < 0 && s && !s->AnyWorldReadyPeer()) {
@@ -329,7 +334,7 @@ void ResetPublish() {
     g_noReadyRefusals = 0;
     g_noReadyRetries = 0;
     g_noReadyEids.clear();
-    g_overBoundSaid.clear();
+    g_overBound.clear();
     g_sent.clear();
 }
 

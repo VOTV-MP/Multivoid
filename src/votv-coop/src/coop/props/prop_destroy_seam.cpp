@@ -130,7 +130,10 @@ void DestroySeamBody(void* self, HandView handView) {
     coop::garbage_bin_sync::NoteDestroyed(self);   // the host's container whose listed prop died is sent again
     coop::glowstick_sync::NoteDestroyed(self);     // the host's glowsticks hung from this prop send their records
     if (!s->connected()) return;
-    coop::props::record_bulk_sink::NoteDestroyed(self, static_cast<uint32_t>(destroyEid));   // a stream for this prop is dropped, not parked
+    // A stream for this prop is dropped, not parked. Not inside a client's world-load episode or reconcile window: that
+    // churn is the join rebuilding props whose records may arrive by stream next, and they must park, not drop.
+    if (!ClientDestroyWindowOpen())
+        coop::props::record_bulk_sink::NoteDestroyed(self, static_cast<uint32_t>(destroyEid));
     if (coop::prop_echo_suppress::IsIncomingDestroy(self)) {
         UE_LOGI("grab_hook[destroy-seam]: actor %p was wire-received destroy -- skip rebroadcast",
                 self);
