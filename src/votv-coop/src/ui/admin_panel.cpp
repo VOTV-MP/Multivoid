@@ -106,13 +106,13 @@ const ui::f1_search::Entry kSearch[] = {
      "refill heal needs hunger food sleep tired starving exhausted everybody all players top up"},
     {"Administration", "Players", "tp_clients", L10N_MARK("Teleport everyone to me"), nullptr,
      "bring players summon gather call clients here far away friend everybody"},
-    {"Administration", "Players", "players_online", L10N_MARK_C("f1", "Kick"), nullptr,
+    {"Administration", "Players", "players_online", L10N_MARK_C("f1", "Kick..."), nullptr,
      "remove throw out boot disconnect griefer griefing get rid player", "f1"},
     {"Administration", "Players", "players_online", L10N_MARK_C("f1", "Ban..."), nullptr,
      "griefer griefing permanent forever get rid remove block player", "f1"},
-    {"Administration", "Players", "players_online", L10N_MARK_C("f1", "Send to the crematorium"), nullptr,
+    {"Administration", "Players", "players_online", L10N_MARK_C("f1", "Send to the crematorium..."), nullptr,
      "burn kill execute punish destroy player", "f1"},
-    {"Administration", "Players", "players_online", L10N_MARK_C("f1", "Teleport"), nullptr,
+    {"Administration", "Players", "players_online", L10N_MARK_C("f1", "Teleport to me"), nullptr,
      "bring player to me summon gather friend far away here", "f1"},
     {"Administration", "Players", "players_online", L10N_MARK_C("f1", "Go to them"), nullptr,
      "teleport me to player join friend travel", "f1"},
@@ -148,45 +148,62 @@ void IdTooltip(const char* id) {
     ImGui::SetTooltip("%s", tip);
 }
 
-// A small button that is off, with the reason on hover, while the person has no proved id yet.
-bool IdButton(const char* label, bool hasId) {
-    if (!hasId) ImGui::BeginDisabled();
-    const bool clicked = ImGui::SmallButton(label);
-    if (!hasId) ImGui::EndDisabled();
+// The reason a menu item is off, on hover, while the person has no proved id yet. Called right after the item.
+void NoIdTip(bool hasId) {
     if (!hasId && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
         ImGui::SetTooltip("%s", l10n::T("Their identity is not proved yet."));
-    return clicked;
 }
 
-// The width a row of IdButtons needs, from the labels the buttons show: the text width, the
-// button's own padding, the gap SameLine leaves between buttons, and the table cell's padding.
-// The style and the font are already at the overlay's scale, so this is the width at any
-// resolution and in any language.
-float ButtonRowWidth(const char* const* labels, int count) {
+// The width a button needs, from the label it shows: the text width, the button's own padding and the table cell's
+// padding. The style and the font are already at the overlay's scale, so this is the width at any resolution and in
+// any language.
+float ButtonCellWidth(const char* label) {
     const ImGuiStyle& st = ImGui::GetStyle();
-    float w = st.CellPadding.x * 2.0f + st.ItemSpacing.x * static_cast<float>(count - 1);
-    for (int i = 0; i < count; ++i)
-        w += ImGui::CalcTextSize(labels[i], nullptr, true).x + st.FramePadding.x * 2.0f;
-    return w;
+    return st.CellPadding.x * 2.0f + ImGui::CalcTextSize(label, nullptr, true).x + st.FramePadding.x * 2.0f;
+}
+
+// The menu of one online player: opened by the row's Actions button and by a right-click on the row. Each command
+// line names the person's proved id, not their slot -- see g_banId; without it those items are off. The two that name
+// a seat act on the slot the roster row is in right now.
+void RenderPlayerMenu(const coop::roster::Row& r) {
+    if (!ImGui::BeginPopup("##player_menu")) return;
+    const bool hasId = r.playerId[0] != '\0';
+    ImGui::TextDisabled("%s", r.nick[0] ? r.nick : l10n::T("Remote player"));
+    ImGui::Separator();
+    if (ImGui::MenuItem(l10n::Label(l10n::Tc("f1", "Teleport to me"), "teleport"), nullptr, false, hasId))
+        coop::command_sync::Submit(std::string("tphere ") + r.playerId);
+    NoIdTip(hasId);
+    if (ImGui::MenuItem(l10n::Label(l10n::Tc("f1", "Go to them"), "go_to_them")))
+        coop::cheats::self_teleport::ToPlayer(r.slot);
+    if (ImGui::MenuItem(l10n::Label(l10n::Tc("f1", "Restore vitals"), "restore_one")))
+        coop::dev::restore_vitals::RestoreFor(r.slot);
+    ImGui::Separator();
+    ImGui::PushStyleColor(ImGuiCol_Text, ui::palette::kErrorText);
+    if (ImGui::MenuItem(l10n::Label(l10n::Tc("f1", "Kick..."), "kick_ask"), nullptr, false, hasId))
+        OpenActFor(Act::Kick, r.playerId, r.nick);
+    NoIdTip(hasId);
+    if (ImGui::MenuItem(l10n::Label(l10n::Tc("f1", "Send to the crematorium..."), "cremate_ask"), nullptr, false, hasId))
+        OpenActFor(Act::Cremate, r.playerId, r.nick);
+    NoIdTip(hasId);
+    if (ImGui::MenuItem(l10n::Label(l10n::Tc("f1", "Ban..."), "ban_"), nullptr, false, hasId))
+        OpenBanFor(true, r.playerId, r.nick);
+    NoIdTip(hasId);
+    ImGui::PopStyleColor();
+    ImGui::EndPopup();
 }
 
 void RenderOnlineSection(const coop::roster::Snapshot& rs) {
     SectionHeader(l10n::T("Online"), "players_online");
     int shown = 0;
-    const char* const teleportText = l10n::Tc("f1", "Teleport");
-    const char* const kickText = l10n::Tc("f1", "Kick");
-    const char* const cremateText = l10n::Tc("f1", "Send to the crematorium");
-    const char* const banText = l10n::Tc("f1", "Ban...");
-    const char* const gotoText = l10n::Tc("f1", "Go to them");
-    const char* const restoreText = l10n::Tc("f1", "Restore vitals");
-    const char* const actionTexts[] = {teleportText, gotoText, restoreText, kickText, cremateText, banText};
-    const float actionsWidth = ButtonRowWidth(actionTexts, 6);
+    const char* const actionsText = l10n::Tc("f1", "Actions");
     if (ImGui::BeginTable("##admin_online", 4,
                           ImGuiTableFlags_RowBg | ImGuiTableFlags_PadOuterX)) {
-        ImGui::TableSetupColumn(l10n::Label(l10n::T("Player"), "player"), ImGuiTableColumnFlags_WidthStretch);
+        // The name column is fixed: a stretch column is what the others leave it, and a row of buttons crushed it to
+        // one letter. The width fits a normal nickname and the "other build" tag beside it.
+        ImGui::TableSetupColumn(l10n::Label(l10n::T("Player"), "player"), ImGuiTableColumnFlags_WidthFixed, S(220.f));
         ImGui::TableSetupColumn(l10n::Label(l10n::T("Link"), "link"), ImGuiTableColumnFlags_WidthFixed, S(72.f));
         ImGui::TableSetupColumn(l10n::Label(l10n::T("Ping"), "ping"), ImGuiTableColumnFlags_WidthFixed, S(52.f));
-        ImGui::TableSetupColumn(l10n::Label(l10n::T("Actions"), "actions"), ImGuiTableColumnFlags_WidthFixed, actionsWidth);
+        ImGui::TableSetupColumn("##row_actions", ImGuiTableColumnFlags_WidthFixed, ButtonCellWidth(actionsText));
         ImGui::TableHeadersRow();
         for (int i = 0; i < rs.count; ++i) {
             const coop::roster::Row& r = rs.rows[i];
@@ -195,7 +212,12 @@ void RenderOnlineSection(const coop::roster::Snapshot& rs) {
             ImGui::TableNextRow();
             ImGui::PushID(r.slot);
             ImGui::TableSetColumnIndex(0);
-            ImGui::AlignTextToFramePadding();
+            // The row is one click target for the menu (a right-click); AllowOverlap, so the Actions button in the same
+            // row still takes its own click. The name is drawn over it, after the cursor goes back to where it began.
+            const ImVec2 rowStart = ImGui::GetCursorScreenPos();
+            ImGui::Selectable("##row", false, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowOverlap);
+            ImGui::OpenPopupOnItemClick("##player_menu", ImGuiPopupFlags_MouseButtonRight);
+            ImGui::SetCursorScreenPos(rowStart);
             ImGui::TextUnformatted(r.nick[0] ? r.nick : l10n::T("Remote player"));
             IdTooltip(r.playerId);
             if (r.otherBuild) {
@@ -214,24 +236,8 @@ void RenderOnlineSection(const coop::roster::Snapshot& rs) {
                 ImGui::TextDisabled("%s", pb);
             }
             ImGui::TableSetColumnIndex(3);
-            // Each button submits a command line for the person's proved id, not their slot --
-            // see g_banId. Without a proved id the buttons are off.
-            const bool hasId = r.playerId[0] != '\0';
-            if (IdButton(l10n::Label(teleportText, "teleport"), hasId))
-                coop::command_sync::Submit(std::string("tphere ") + r.playerId);
-            // The two that name a seat, not a proved id: they act on the slot the roster row is in right now.
-            ImGui::SameLine();
-            if (ImGui::SmallButton(l10n::Label(gotoText, "go_to_them"))) coop::cheats::self_teleport::ToPlayer(r.slot);
-            ImGui::SameLine();
-            if (ImGui::SmallButton(l10n::Label(restoreText, "restore_one"))) coop::dev::restore_vitals::RestoreFor(r.slot);
-            ImGui::SameLine();
-            if (IdButton(l10n::Label(kickText, "kick_ask"), hasId)) OpenActFor(Act::Kick, r.playerId, r.nick);
-            ImGui::SameLine();
-            if (IdButton(l10n::Label(cremateText, "cremate_ask"), hasId)) OpenActFor(Act::Cremate, r.playerId, r.nick);
-            ImGui::SameLine();
-            ImGui::PushStyleColor(ImGuiCol_Text, ui::palette::kErrorText);
-            if (IdButton(l10n::Label(banText, "ban_"), hasId)) OpenBanFor(true, r.playerId, r.nick);
-            ImGui::PopStyleColor();
+            if (ImGui::SmallButton(l10n::Label(actionsText, "row_actions"))) ImGui::OpenPopup("##player_menu");
+            RenderPlayerMenu(r);
             ImGui::PopID();
         }
         ImGui::EndTable();

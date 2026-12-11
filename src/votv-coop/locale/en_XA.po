@@ -2875,6 +2875,10 @@ msgid "Send to the crematorium"
 msgstr "[[Send to the crematorium]]"
 
 msgctxt "f1"
+msgid "Actions"
+msgstr "[[Actions]]"
+
+msgctxt "f1"
 msgid "Apply"
 msgstr "[[Apply]]"
 
@@ -2903,6 +2907,10 @@ msgid "Kick"
 msgstr "[[Kick]]"
 
 msgctxt "f1"
+msgid "Kick..."
+msgstr "[[Kick...]]"
+
+msgctxt "f1"
 msgid "Off"
 msgstr "[[Off]]"
 
@@ -2927,8 +2935,12 @@ msgid "Send to the crematorium"
 msgstr "[[Send to the crematorium]]"
 
 msgctxt "f1"
-msgid "Teleport"
-msgstr "[[Teleport]]"
+msgid "Send to the crematorium..."
+msgstr "[[Send to the crematorium...]]"
+
+msgctxt "f1"
+msgid "Teleport to me"
+msgstr "[[Teleport to me]]"
 
 msgctxt "f1"
 msgid "Unban"
