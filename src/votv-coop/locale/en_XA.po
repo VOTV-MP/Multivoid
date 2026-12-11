@@ -666,6 +666,15 @@ msgstr "[[Each surface picks its own family; applies on the next frame.]]"
 msgid "Economy"
 msgstr "[[Economy]]"
 
+msgid "Emoji are not available in this game."
+msgstr "[[Emoji are not available in this game.]]"
+
+msgid "Emoji are still loading..."
+msgstr "[[Emoji are still loading...]]"
+
+msgid "Emoji: click one to add it, or type : and a name"
+msgstr "[[Emoji: click one to add it, or type : and a name]]"
+
 msgid "Empty it before putting it in a shared container."
 msgstr "[[Empty it before putting it in a shared container.]]"
 

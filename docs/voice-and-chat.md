@@ -32,6 +32,15 @@ announced as feed lines rendered locally from the lane that already carries the 
 actor's own nickname as the subject for everyone including the actor
 (`coop/comms/peer_action_feed`). Chat is UTF-8 end to end, with the overlay's own fonts.
 
+A line may carry the game's own emoji as `:name:` shortcodes (a `:spin`, `:shake` or `:pulse` suffix animates
+one) and the `[shake]` and `[rainbow]` text effects. They are drawn by the receiver and never travel as anything
+but text: the emoji are read out of the running game into one texture at run time (`ue_wrap/chat/emoji_sheet`,
+`ui/chat_emotes`), none are bundled, and a game without the sheet shows the shortcodes as typed. The text is a
+peer's, so `coop/comms/chat_rich` reads tags and emotes only in the first 160 bytes of a line and makes at most 24
+segments, and the view animates at most 96 characters per frame across the feed. A failed atlas load is tried again
+on a doubling wait and ends off after five attempts. The bar offers the emoji as a list after `:` and as a picker
+button beside the field.
+
 ### Voice
 
 Voice multiplexes over the session, with no second port. The shape is Simple Voice Chat's,
@@ -102,7 +111,7 @@ is contiguous so a seed can never be discarded as old. Voice presence states are
 
 | Concept | Files |
 |---|---|
-| chat | `coop/comms/chat_sync`, `coop/comms/chat_log`, `coop/comms/chat_feed`, `coop/comms/chat_bubbles`, `coop/comms/chat_nick_color`, `coop/comms/peer_action_feed`, `ui/chat_input`, `ui/chat_view`, `ui/hud` |
+| chat | `coop/comms/chat_sync`, `coop/comms/chat_log`, `coop/comms/chat_feed`, `coop/comms/chat_bubbles`, `coop/comms/chat_nick_color`, `coop/comms/peer_action_feed`, `coop/comms/chat_rich`, `ui/chat_input`, `ui/chat_view`, `ui/chat_emotes`, `ui/chat_emoji_popup`, `ui/chat_emoji_picker`, `ue_wrap/chat/emoji_sheet`, `ui/hud` |
 | voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_playback`, `coop/voice/voice_gain`, `coop/voice/voice_engine_play`, `ue_wrap/engine/engine_audio_stream`, `ui/voice_panel`, `ui/voice_panel_players`, `ui/voice_icons`, `third_party/opus`, `third_party/miniaudio` |
 | text | `coop/text/utf8_codec`, `coop/text/repertoire` |
 | tests | the `chathistory` and `chatseed` scenarios, each with a must-fail injection |

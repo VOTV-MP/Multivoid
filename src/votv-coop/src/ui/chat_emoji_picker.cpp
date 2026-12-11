@@ -2,6 +2,8 @@
 
 #include "ui/chat_emoji_picker.h"
 
+#include "l10n/l10n.h"
+
 #include "coop/comms/chat_rich.h"
 #include "ui/chat_emotes.h"
 #include "ui/scale.h"
@@ -54,13 +56,14 @@ bool DrawButton(float size) {
     wdl->AddRectFilled(bp, ImVec2(bp.x + size, bp.y + size), bgCol, S(4.f));
     wdl->AddRect(bp, ImVec2(bp.x + size, bp.y + size), brdCol, S(4.f));
     DrawMutedSmiley(wdl, ImVec2(bp.x + size * 0.5f, bp.y + size * 0.5f), size * 0.72f, hovered || g_open);
+    if (hovered) ImGui::SetTooltip("%s", l10n::T("Emoji: click one to add it, or type : and a name"));
     return clicked;
 }
 
 std::optional<ui::chat_input::Insert> DrawGrid(float anchorRightX, float topY, size_t cursorByte) {
     std::optional<ui::chat_input::Insert> pick;
     if (!g_open) return pick;
-    const auto all = ui::chat_emotes::All();
+    const auto& all = ui::chat_emotes::Names();
 
     using ui::scale::S;
     constexpr int kCols = 6;
@@ -80,31 +83,33 @@ std::optional<ui::chat_input::Insert> DrawGrid(float anchorRightX, float topY, s
 
     if (ImGui::Begin("##coop_chat_emoji_picker", nullptr, pflags)) {
         if (all.empty()) {
-            ImGui::TextDisabled("...");
+            ImGui::TextDisabled("%s", ui::chat_emotes::Status() == ui::chat_emotes::LoadStatus::Off
+                                          ? l10n::T("Emoji are not available in this game.")
+                                          : l10n::T("Emoji are still loading..."));
         } else {
-            const double nowSec = ImGui::GetTime();
             ImDrawList* dl = ImGui::GetWindowDrawList();
             for (size_t i = 0; i < all.size(); ++i) {
                 if (i % static_cast<size_t>(kCols) != 0) ImGui::SameLine(0.f, S(4.f));
-                const auto& info = all[i];
+                const std::string& name = all[i];
                 ImGui::PushID(static_cast<int>(i));
                 const ImVec2 p = ImGui::GetCursorScreenPos();
                 if (ImGui::InvisibleButton("##em", ImVec2(cell, cell))) {
-                    pick = ui::chat_input::Insert{cursorByte, 0, ":" + info.name + ": "};
+                    pick = ui::chat_input::Insert{cursorByte, 0, ":" + name + ": "};
                     g_open = false;
                 }
                 const bool hov = ImGui::IsItemHovered();
                 if (hov) {
                     dl->AddRectFilled(p, ImVec2(p.x + cell, p.y + cell),
                                       IM_COL32(255, 255, 255, 28), S(4.f));
-                    ImGui::SetTooltip(":%s:", info.name.c_str());
+                    // The shortcode itself, as it is typed: not a sentence, so not translated.
+                    ImGui::SetTooltip(":%s:", name.c_str());
                 }
                 ui::chat_emotes::DrawFrame df;
-                if (ui::chat_emotes::ResolveFrame(info.name, nowSec, df)) {
+                if (ui::chat_emotes::ResolveFrame(name, df)) {
                     ui::chat_emotes::Draw(dl, df,
                                           ImVec2(p.x + cell * 0.5f, p.y + cell * 0.5f),
                                           cell * 0.78f, 1.f,
-                                          coop::chat_rich::EmoteEffect::None, nowSec);
+                                          coop::chat_rich::EmoteEffect::None, 0.0);
                 }
                 ImGui::PopID();
             }

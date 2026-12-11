@@ -58,6 +58,7 @@ set(VOTVCOOP_SOURCES
     src/coop/comms/chat_bubbles.cpp
     src/coop/comms/peer_action_feed.cpp
     src/coop/comms/chat_rich.cpp
+    src/coop/comms/chat_rich_selftest.cpp
     src/coop/dispatch/event_feed.cpp
     src/coop/dispatch/event_dispatch_container_act.cpp
     src/coop/dispatch/event_dispatch_cremator.cpp

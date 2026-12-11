@@ -25,10 +25,30 @@ struct Atlas {
     std::vector<Entry> entries;
 };
 
-// Trigger an asynchronous game-thread extraction if not loaded yet. Safe from any thread.
+// Where the extraction stands. Idle: not loaded, and a load may be posted (once any backoff has passed).
+// Loading: a load is posted or running on the game thread. Ready: the atlas is there, for good. Off:
+// the load failed on every attempt and is not tried again this run.
+enum class State : uint8_t { Idle, Loading, Ready, Off };
+
+// Post a game-thread extraction when none is due or running. Safe from any thread, and cheap to call every
+// frame: a load that failed waits out a backoff that doubles (2 s, 4 s, ...) and the fifth failure ends in
+// Off with one log line. A world that is not up yet is not a failure and costs no attempt.
 void RequestLoad();
+
+// Any thread.
+State GetState();
+
+// Extractions that ran past the world check, failed or not. Any thread.
+unsigned LoadAttempts();
+
+// Extractions that produced the atlas: 1 once it is Ready, never more. Any thread.
+unsigned LoadsDone();
 
 // Thread-safe access to the extracted atlas (nullptr until ready).
 std::shared_ptr<const Atlas> Snapshot();
+
+// Dev (the chat_emoji_fail row): every extraction fails once it passes the world check, so the backoff
+// and the Off state can be seen end to end. Any thread.
+void SetForcedFailure(bool on);
 
 }  // namespace ue_wrap::chat_emoji

@@ -53,10 +53,22 @@ struct EmojiCell {
     unsigned    row = 0;
 };
 
+// A load that fails is tried again after a wait that doubles, and after kMaxAttempts the sheet is off
+// for the run: a permanent failure (a function the game build lacks, a sheet of another size) must not
+// post the whole extraction, two asset loads and two render passes, every frame.
+constexpr unsigned kMaxAttempts = 5;
+constexpr ULONGLONG kFirstBackoffMs = 2000;  // after attempt k, kFirstBackoffMs << (k - 1)
+constexpr ULONGLONG kNotReadyMs = 500;       // the world is not up yet: not an attempt, asked again after this
+
 std::mutex g_mu;
 std::shared_ptr<const Atlas> g_atlas;
-std::atomic<bool> g_loaded{false};
-std::atomic<bool> g_queued{false};
+std::atomic<State> g_state{State::Idle};
+std::atomic<ULONGLONG> g_notBefore{0};  // GetTickCount64 time before which no load is posted
+std::atomic<unsigned> g_attempts{0};
+std::atomic<unsigned> g_extracted{0};
+std::atomic<bool> g_forcedFailure{false};
+
+enum class Outcome : uint8_t { Loaded, NotReady, Failed };
 
 std::string WideToUtf8(const std::wstring& w) {
     if (w.empty()) return {};
@@ -89,10 +101,25 @@ bool TakeParam(ParamFrame& f, const Params& ps, size_t i, void* dst, size_t n) {
     return true;
 }
 
+// Balances this call's CoInitializeEx: S_OK and S_FALSE each added a reference on the thread and are
+// released; RPC_E_CHANGED_MODE added none (the thread is already in another apartment), so nothing is.
+struct ComScope {
+    bool owned;
+    ComScope() : owned(false) {
+        const HRESULT hr = ::CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        owned = (hr == S_OK || hr == S_FALSE);
+    }
+    ~ComScope() {
+        if (owned) ::CoUninitialize();
+    }
+    ComScope(const ComScope&) = delete;
+    ComScope& operator=(const ComScope&) = delete;
+};
+
 bool DecodePngMemoryBgra(const uint8_t* png, size_t len, unsigned expectW, unsigned expectH,
                          std::vector<uint8_t>& outBgra) {
     if (!png || len == 0) return false;
-    ::CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    const ComScope com;
     IWICImagingFactory* fac = nullptr;
     if (FAILED(::CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
                                   IID_PPV_ARGS(&fac))) || !fac)
@@ -129,9 +156,27 @@ bool DecodePngMemoryBgra(const uint8_t* png, size_t len, unsigned expectW, unsig
     return ok;
 }
 
+// Gives a render target back to the engine when a pass ends, however it ends: the readback has copied
+// what it needs by then. KismetRenderingLibrary::ReleaseRenderTarget2D(TextureRenderTarget) is the call the
+// game's own Blueprints make for a target they created (an import of prop_signalSender), so a build without
+// it does not extract (see Extract), and a release that fails here says so.
+struct RenderTargetRelease {
+    void* krlCdo;
+    void* fn;
+    const Params& params;
+    void* rt;
+    ~RenderTargetRelease() {
+        if (!rt) return;
+        ParamFrame f(fn);
+        if (!f.valid() || !PutParam(f, params, 0, &rt, sizeof(rt)) || !Call(krlCdo, f))
+            UE_LOGW("emoji_sheet: ReleaseRenderTarget2D failed; a render target is left to the engine's collector");
+    }
+};
+
 bool RenderSheetPass(void* worldCtx,
                      void* sheetTex,
                      void* krlCdo,
+                     void* fnRelease, const Params& pRelease,
                      void* fnCreate, const Params& pCreate,
                      void* fnClear, const Params& pClear,
                      void* fnBegin, const Params& pBegin,
@@ -167,6 +212,7 @@ bool RenderSheetPass(void* worldCtx,
         UE_LOGW("emoji_sheet: CreateRenderTarget2D returned null");
         return false;
     }
+    const RenderTargetRelease release{krlCdo, fnRelease, pRelease, rt};
 
     if (fnClear && pClear.size() >= 3) {
         ParamFrame cf(fnClear);
@@ -174,12 +220,18 @@ bool RenderSheetPass(void* worldCtx,
             PutParam(cf, pClear, 0, &worldCtx, sizeof(worldCtx)) &&
             PutParam(cf, pClear, 1, &rt, sizeof(rt)) &&
             PutParam(cf, pClear, 2, clearColor, sizeof(float) * 4)) {
-            Call(krlCdo, cf);
+            if (!Call(krlCdo, cf)) UE_LOGW("emoji_sheet: ClearRenderTarget2D failed");
         }
     }
 
     void* canvas = nullptr;
     std::vector<uint8_t> drawCtx;
+    // Closes the draw begun below; every path out of the pass after the begin goes through it.
+    auto endDraw = [&]() {
+        ParamFrame ef(fnEnd);
+        return ef.valid() && PutParam(ef, pEnd, 0, &worldCtx, sizeof(worldCtx)) &&
+               PutParam(ef, pEnd, 1, drawCtx.data(), drawCtx.size()) && Call(krlCdo, ef);
+    };
     {
         ParamFrame f(fnBegin);
         if (!f.valid() ||
@@ -189,12 +241,13 @@ bool RenderSheetPass(void* worldCtx,
             UE_LOGW("emoji_sheet: BeginDrawCanvasToRenderTarget failed");
             return false;
         }
-        if (!TakeParam(f, pBegin, 2, &canvas, sizeof(canvas)) || !canvas || !R::IsLive(canvas)) {
-            UE_LOGW("emoji_sheet: BeginDrawCanvasToRenderTarget yielded null canvas");
-            return false;
-        }
         drawCtx.assign(FrameBytes(f) + pBegin[4].offset,
                        FrameBytes(f) + pBegin[4].offset + pBegin[4].size);
+        if (!TakeParam(f, pBegin, 2, &canvas, sizeof(canvas)) || !canvas || !R::IsLive(canvas)) {
+            UE_LOGW("emoji_sheet: BeginDrawCanvasToRenderTarget yielded null canvas");
+            if (!endDraw()) UE_LOGW("emoji_sheet: EndDrawCanvasToRenderTarget failed after it");
+            return false;
+        }
     }
 
     {
@@ -218,25 +271,14 @@ bool RenderSheetPass(void* worldCtx,
             !PutParam(f, pDrawTex, 8, pivot, sizeof(pivot)) ||
             !Call(canvas, f)) {
             UE_LOGW("emoji_sheet: K2_DrawTexture failed");
-            ParamFrame ef(fnEnd);
-            if (ef.valid()) {
-                PutParam(ef, pEnd, 0, &worldCtx, sizeof(worldCtx));
-                PutParam(ef, pEnd, 1, drawCtx.data(), drawCtx.size());
-                Call(krlCdo, ef);
-            }
+            if (!endDraw()) UE_LOGW("emoji_sheet: EndDrawCanvasToRenderTarget failed after it");
             return false;
         }
     }
 
-    {
-        ParamFrame f(fnEnd);
-        if (!f.valid() ||
-            !PutParam(f, pEnd, 0, &worldCtx, sizeof(worldCtx)) ||
-            !PutParam(f, pEnd, 1, drawCtx.data(), drawCtx.size()) ||
-            !Call(krlCdo, f)) {
-            UE_LOGW("emoji_sheet: EndDrawCanvasToRenderTarget failed");
-            return false;
-        }
+    if (!endDraw()) {
+        UE_LOGW("emoji_sheet: EndDrawCanvasToRenderTarget failed");
+        return false;
     }
 
     if (fnFlush) {
@@ -286,26 +328,37 @@ bool RenderSheetPass(void* worldCtx,
     return false;
 }
 
-void LoadOnGameThread() {
-    g_queued.store(false, std::memory_order_relaxed);
-    if (g_loaded.load(std::memory_order_acquire)) return;
-
+// One extraction, on the game thread: the two assets, the two render passes and the atlas. `why` names
+// the step a failure stopped at.
+Outcome Extract(const char*& why) {
     void* worldCtx = ue_wrap::world_singleton::Gamemode();
-    if (!worldCtx) return;
+    if (!worldCtx) return Outcome::NotReady;
+
+    const unsigned attempt = g_attempts.fetch_add(1, std::memory_order_relaxed) + 1;
+    if (g_forcedFailure.load(std::memory_order_relaxed)) {
+        why = "failure forced by the developer row chat_emoji_fail";
+        return Outcome::Failed;
+    }
 
     void* table = ue_wrap::asset_load::LoadObjectByPath(kEmojiTablePath);
     void* sheetTex = ue_wrap::asset_load::LoadObjectByPath(kEmojiSheetPath);
-    if (!table || !sheetTex) return;
+    if (!table || !sheetTex) {
+        why = "the emoji table or the sheet texture did not load";
+        return Outcome::Failed;
+    }
 
     void* rowStruct = ue_wrap::data_table::RowStruct(table);
     const int32_t brushOff = rowStruct ? R::FindPropertyOffset(rowStruct, L"Brush") : -1;
     if (brushOff < 0) {
-        UE_LOGW("emoji_sheet: list_emailEmojis RowStruct has no Brush field");
-        return;
+        why = "list_emailEmojis RowStruct has no Brush field";
+        return Outcome::Failed;
     }
 
     std::vector<ue_wrap::data_table::RowRef> rows;
-    if (!ue_wrap::data_table::Rows(table, rows, "emoji_sheet") || rows.empty()) return;
+    if (!ue_wrap::data_table::Rows(table, rows, "emoji_sheet") || rows.empty()) {
+        why = "the emoji table has no readable rows";
+        return Outcome::Failed;
+    }
 
     void* const krl       = R::FindClass(L"KismetRenderingLibrary");
     void* const krlCdo    = R::FindClassDefaultObject(L"KismetRenderingLibrary");
@@ -321,12 +374,19 @@ void LoadOnGameThread() {
     void* const fnFlush   = krl ? R::FindFunction(krl, L"FlushRenderingCommands") : nullptr;
     void* const fnDrawTex = canvasCls ? R::FindFunction(canvasCls, L"K2_DrawTexture") : nullptr;
     void* const fnToBytes = le ? R::FindFunction(le, L"TextureRenderTarget2DToBytes") : nullptr;
+    void* const fnRelease = krl ? R::FindFunction(krl, L"ReleaseRenderTarget2D") : nullptr;
 
     if (!krlCdo || !fnCreate || !fnBegin || !fnEnd || !fnDrawTex || (!fnReadRaw && !fnToBytes)) {
         UE_LOGW("emoji_sheet: render functions unavailable (krlCdo=%p create=%p begin=%p end=%p "
                 "drawTex=%p readRaw=%p toBytes=%p)",
                 krlCdo, fnCreate, fnBegin, fnEnd, fnDrawTex, fnReadRaw, fnToBytes);
-        return;
+        why = "the render functions are not in this game build";
+        return Outcome::Failed;
+    }
+    if (!fnRelease) {
+        UE_LOGW("emoji_sheet: ReleaseRenderTarget2D not found");
+        why = "ReleaseRenderTarget2D is not in this game build";
+        return Outcome::Failed;
     }
 
     const Params pCreate  = R::FunctionParams(fnCreate);
@@ -336,26 +396,31 @@ void LoadOnGameThread() {
     const Params pDrawTex = R::FunctionParams(fnDrawTex);
     const Params pRaw     = fnReadRaw ? R::FunctionParams(fnReadRaw) : Params{};
     const Params pBytes   = fnToBytes ? R::FunctionParams(fnToBytes) : Params{};
-    if (pCreate.size() < 6 || pBegin.size() < 5 || pEnd.size() < 2 || pDrawTex.size() < 9) {
+    const Params pRelease = R::FunctionParams(fnRelease);
+    if (pCreate.size() < 6 || pBegin.size() < 5 || pEnd.size() < 2 || pDrawTex.size() < 9 ||
+        pRelease.empty()) {
         UE_LOGW("emoji_sheet: unexpected param count");
-        return;
+        why = "a render function's parameters are not what this build declares";
+        return Outcome::Failed;
     }
 
     const float clearBlack[4] = {0.f, 0.f, 0.f, 1.f};
     const float clearWhite[4] = {1.f, 1.f, 1.f, 1.f};
     std::vector<uint8_t> blackPass;
     std::vector<uint8_t> whitePass;
-    if (!RenderSheetPass(worldCtx, sheetTex, krlCdo, fnCreate, pCreate, fnClear, pClear,
+    if (!RenderSheetPass(worldCtx, sheetTex, krlCdo, fnRelease, pRelease, fnCreate, pCreate, fnClear, pClear,
                          fnBegin, pBegin, fnEnd, pEnd, fnDrawTex, pDrawTex, fnFlush,
                          fnReadRaw, pRaw, leCdo, fnToBytes, pBytes, kSheetW, kSheetH,
                          clearBlack, blackPass)) {
-        return;
+        why = "the black render pass failed";
+        return Outcome::Failed;
     }
-    if (!RenderSheetPass(worldCtx, sheetTex, krlCdo, fnCreate, pCreate, fnClear, pClear,
+    if (!RenderSheetPass(worldCtx, sheetTex, krlCdo, fnRelease, pRelease, fnCreate, pCreate, fnClear, pClear,
                          fnBegin, pBegin, fnEnd, pEnd, fnDrawTex, pDrawTex, fnFlush,
                          fnReadRaw, pRaw, leCdo, fnToBytes, pBytes, kSheetW, kSheetH,
                          clearWhite, whitePass)) {
-        return;
+        why = "the white render pass failed";
+        return Outcome::Failed;
     }
 
     auto atlas = std::make_shared<Atlas>();
@@ -420,24 +485,67 @@ void LoadOnGameThread() {
         atlas->entries.push_back(std::move(e));
     }
 
-    if (!atlas->entries.empty()) {
+    if (atlas->entries.empty()) {
+        why = "the sheet gave no emoji with pixels";
+        return Outcome::Failed;
+    }
+    {
         std::lock_guard<std::mutex> lk(g_mu);
         g_atlas = atlas;
-        g_loaded.store(true, std::memory_order_release);
-        UE_LOGI("emoji_sheet: extracted %zu VotV emojis directly from %ux%u emojiSheet",
-                atlas->entries.size(), atlas->width, atlas->height);
-    } else {
-        UE_LOGW("emoji_sheet: extracted 0 entries from emojiSheet");
+    }
+    UE_LOGI("emoji_sheet: extracted %zu VotV emojis directly from %ux%u emojiSheet (attempt %u)",
+            atlas->entries.size(), atlas->width, atlas->height, attempt);
+    g_extracted.fetch_add(1, std::memory_order_relaxed);
+    return Outcome::Loaded;
+}
+
+// The posted task: one extraction, then the state its outcome decides.
+void LoadOnGameThread() {
+    const char* why = "";
+    const Outcome o = Extract(why);
+    const ULONGLONG now = ::GetTickCount64();
+    switch (o) {
+    case Outcome::Loaded:
+        g_state.store(State::Ready, std::memory_order_release);
+        return;
+    case Outcome::NotReady:
+        g_notBefore.store(now + kNotReadyMs, std::memory_order_relaxed);
+        g_state.store(State::Idle, std::memory_order_release);
+        return;
+    case Outcome::Failed: {
+        const unsigned n = g_attempts.load(std::memory_order_relaxed);
+        if (n >= kMaxAttempts) {
+            UE_LOGW("emoji_sheet: OFF after %u attempts (last: %s); the emoji stay unavailable this run", n, why);
+            g_state.store(State::Off, std::memory_order_release);
+            return;
+        }
+        const ULONGLONG wait = kFirstBackoffMs << (n - 1);
+        UE_LOGW("emoji_sheet: attempt %u of %u failed (%s); the next is %llu ms away", n, kMaxAttempts, why,
+                static_cast<unsigned long long>(wait));
+        g_notBefore.store(now + wait, std::memory_order_relaxed);
+        g_state.store(State::Idle, std::memory_order_release);
+        return;
+    }
     }
 }
 
 }  // namespace
 
 void RequestLoad() {
-    if (g_loaded.load(std::memory_order_acquire)) return;
-    if (g_queued.exchange(true, std::memory_order_acq_rel)) return;
+    State s = g_state.load(std::memory_order_acquire);
+    if (s != State::Idle) return;
+    if (::GetTickCount64() < g_notBefore.load(std::memory_order_relaxed)) return;
+    if (!g_state.compare_exchange_strong(s, State::Loading, std::memory_order_acq_rel)) return;
     ue_wrap::game_thread::Post(&LoadOnGameThread);
 }
+
+State GetState() { return g_state.load(std::memory_order_acquire); }
+
+unsigned LoadAttempts() { return g_attempts.load(std::memory_order_relaxed); }
+
+unsigned LoadsDone() { return g_extracted.load(std::memory_order_relaxed); }
+
+void SetForcedFailure(bool on) { g_forcedFailure.store(on, std::memory_order_relaxed); }
 
 std::shared_ptr<const Atlas> Snapshot() {
     std::lock_guard<std::mutex> lk(g_mu);

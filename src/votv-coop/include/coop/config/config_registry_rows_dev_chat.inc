@@ -2,10 +2,12 @@
 // l10n drill and the chat drill's red arms, moved in their order. Included by config_registry_rows_dev.inc where they stood,
 // so each row keeps its place in every expansion of the list. The entry forms are config_registry_rows.inc's.
 
-CFG_ENUM(chat_drill, "chat_drill", "dev", "off", "off|history|seed|i18n|span|complete", "VOTVCOOP_CHAT_DRILL",
+CFG_ENUM(chat_drill, "chat_drill", "dev", "off", "off|history|seed|i18n|span|complete|rich", "VOTVCOOP_CHAT_DRILL",
     "Developer: chat checks judged in memory -- history (the host), seed (the second joiner), i18n "
     "(every peer), span (every peer: a mid-line nick's span through the feed), complete (every peer types "
-    "a two-candidate prefix and Tabs twice, then a /help prefix and Tab, into the chat bar and submits it); each prints [CHAT-DRILL] PASS, FAIL or ABORT.")
+    "a two-candidate prefix and Tabs twice, then a /help prefix and Tab, into the chat bar and submits it), "
+    "rich (the host and client 1: a [shake] line and :smile: parsed as the view parses them, the parser's cap on "
+    "a long line, the emoji atlas loaded once, the animation budget); each prints [CHAT-DRILL] PASS, FAIL or ABORT.")
 CFG_ENUM(l10n_drill, "l10n_drill", "dev", "off", "off|translated|english|atlas", "VOTVCOOP_L10N_DRILL",
     "Developer: the interface-language drill on each peer -- opens two F1 panes, waits for the join line, "
     "then expects them translated or English; atlas floods the chat with ideographs under the Chinese pack "
@@ -20,3 +22,9 @@ CFG_FLAG(chat_seed_suppress, "chat_seed_suppress", "dev", false, "VOTVCOOP_CHAT_
     "Developer: send a joiner no chat history (the seed red).")
 CFG_FLAG(chat_complete_break, "chat_complete_break", "dev", false, "VOTVCOOP_CHAT_COMPLETE_BREAK",
     "Developer: the chat bar's command completion finds nothing (the chat drill's complete red).")
+CFG_FLAG(chat_rich_nocap, "chat_rich_nocap", "dev", false, "VOTVCOOP_CHAT_RICH_NOCAP",
+    "Developer: the chat parser reads tags and emotes to the end of a line, whatever its length (the chat drill's rich red).")
+CFG_FLAG(chat_view_nobudget, "chat_view_nobudget", "dev", false, "VOTVCOOP_CHAT_VIEW_NOBUDGET",
+    "Developer: the chat view animates every [shake] and [rainbow] character, past its per-frame budget (the chat drill's rich red).")
+CFG_FLAG(chat_emoji_fail, "chat_emoji_fail", "dev", false, "VOTVCOOP_CHAT_EMOJI_FAIL",
+    "Developer: every emoji atlas load fails, so its bounded retries end in off (the chat drill's rich red).")

@@ -836,6 +836,18 @@ msgstr ""
 msgid "Economy"
 msgstr ""
 
+#: src/ui/chat_emoji_picker.cpp
+msgid "Emoji are not available in this game."
+msgstr ""
+
+#: src/ui/chat_emoji_picker.cpp
+msgid "Emoji are still loading..."
+msgstr ""
+
+#: src/ui/chat_emoji_picker.cpp
+msgid "Emoji: click one to add it, or type : and a name"
+msgstr ""
+
 #: src/coop/props/container_act_request.cpp
 msgid "Empty it before putting it in a shared container."
 msgstr ""

@@ -134,6 +134,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/stat_order_drill.cpp
     src/coop/dev/chat_drill.cpp
     src/coop/dev/chat_drill_complete.cpp
+    src/coop/dev/chat_drill_rich.cpp
     src/coop/dev/l10n_drill.cpp
     src/coop/dev/cheat_drill.cpp
     src/coop/dev/cheat_drill_arms.cpp

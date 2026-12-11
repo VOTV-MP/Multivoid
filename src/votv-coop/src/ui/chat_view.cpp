@@ -4,6 +4,8 @@
 
 #include "coop/comms/chat_feed.h"
 #include "coop/comms/chat_rich.h"
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "ui/chat_emotes.h"
 #include "ui/chat_input.h"
 #include "ui/fonts.h"
@@ -14,6 +16,7 @@
 #include "imgui.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cfloat>
 #include <chrono>
 #include <cmath>
@@ -100,7 +103,13 @@ void SetPinned(bool pinned) {
 
 constexpr int kEntryRowCap = 16;   // most a single entry may wrap into
 
+// Derived, not chosen: a hand-written ceiling below what the store can publish stopped the
+// build loop early, so paging back could never reach the oldest history although the rows
+// existed. The bound moves with the store by construction.
+constexpr size_t kRowCap = static_cast<size_t>(coop::chat_feed::kMaxSnapshotLines) * kEntryRowCap;
+
 // One run of a wrapped row: text in one style, or one emote. A row is the pieces between two wrap points.
+// The widths are measured once, when the row is built: drawing never asks the font for a size.
 struct VisualPiece {
     bool isEmote = false;
     bool isNick  = false;
@@ -108,6 +117,8 @@ struct VisualPiece {
     bool rainbow = false;
     coop::chat_rich::EmoteEffect emoteEffect = coop::chat_rich::EmoteEffect::None;
     std::string text;
+    float width = 0.f;             // the text's advance
+    std::vector<float> glyphWidth; // per UTF-8 character, for an animated piece only
 };
 
 struct VisualRow {
@@ -119,18 +130,60 @@ struct VisualRow {
 // The wrap memo. Wrapping runs a parse and a word-wrap measure over every published entry to
 // draw the handful of rows that fit, and the full set is needed since page-up pages through
 // it, so the fix is not recomputing an answer that did not change. The wrap depends on
-// exactly five things: which rows are published (the snapshot's generation), the wrap width,
-// the font pixel size and the face, since a family swap at the same size changes glyph
-// advances, and which emotes exist (a shortcode is an emote only once the atlas is up).
-// Render thread only.
+// exactly five things: which lines are published, the wrap width, the font pixel size and the
+// face, since a family swap at the same size changes glyph advances, and which emotes exist (a
+// shortcode is an emote only once the atlas is up).
+//
+// Which lines are published is not the snapshot's generation: the store republishes every tick
+// while a line fades, and the fade changes no wrap. A line is its key and its text, so the
+// signature below holds both and the build runs when one differs; the compare is a strncmp
+// per line. Render thread only.
+struct LineSig {
+    uint64_t key = 0;
+    uint8_t  nickBegin = 0;
+    uint8_t  nickLen = 0;
+    char     text[256] = {};
+};
 std::vector<VisualRow> g_rows;
-uint32_t g_rowsGen      = 0xFFFFFFFFu;
+LineSig  g_sig[coop::chat_feed::kMaxSnapshotLines];
+int      g_sigCount     = -1;
+int      g_sigLive      = -1;
 float    g_rowsWrapW    = -1.f;
 float    g_rowsPx       = -1.f;
 void*    g_rowsFont     = nullptr;  // the FACE: a swap at the same px changes advances
 bool     g_rowsHistory  = false;    // was the history tier in the layout for this build
 uint32_t g_rowsEmoteRev = 0xFFFFFFFFu;
 bool     g_rowsValid    = false;
+
+bool SameLines(const coop::chat_feed::Snapshot& s) {
+    if (s.count != g_sigCount || s.liveCount != g_sigLive) return false;
+    for (int i = 0; i < s.count; ++i) {
+        const coop::chat_feed::Line& l = s.lines[i];
+        const LineSig& g = g_sig[i];
+        if (l.key != g.key || l.nickBegin != g.nickBegin || l.nickLen != g.nickLen ||
+            std::strncmp(l.text, g.text, sizeof(l.text)) != 0)
+            return false;
+    }
+    return true;
+}
+
+void RememberLines(const coop::chat_feed::Snapshot& s) {
+    for (int i = 0; i < s.count; ++i) {
+        const coop::chat_feed::Line& l = s.lines[i];
+        LineSig& g = g_sig[i];
+        g.key = l.key;
+        g.nickBegin = l.nickBegin;
+        g.nickLen = l.nickLen;
+        std::memcpy(g.text, l.text, sizeof(g.text));
+    }
+    g_sigCount = s.count;
+    g_sigLive = s.liveCount;
+}
+
+// The animated-glyph budget's account, read by the chat drill from the game thread: the most glyphs
+// one frame animated, and the frames that met the budget and drew the rest still.
+std::atomic<unsigned> g_peakGlyphs{0};
+std::atomic<unsigned> g_cappedFrames{0};
 
 bool HasEmoteCb(std::string_view name, void*) {
     return ui::chat_emotes::HasEmote(name);
@@ -227,7 +280,16 @@ void BuildWrappedEntry(int lineIdx,
             vp.shake   = seg.shake;
             vp.rainbow = seg.rainbow;
             vp.text.assign(p, static_cast<size_t>(rowEnd - p));
-            curX += font->CalcTextSizeA(px, FLT_MAX, 0.f, p, rowEnd).x;
+            vp.width = font->CalcTextSizeA(px, FLT_MAX, 0.f, p, rowEnd).x;
+            if (vp.shake || vp.rainbow) {
+                // An animated piece is drawn a character at a time: each advance is measured here.
+                for (const char* g = p; g < rowEnd;) {
+                    const char* gn = NextUtf8(g, rowEnd);
+                    vp.glyphWidth.push_back(font->CalcTextSizeA(px, FLT_MAX, 0.f, g, gn).x);
+                    g = gn;
+                }
+            }
+            curX += vp.width;
             cur.pieces.push_back(std::move(vp));
             p = rowEnd;
             if (p < end) {
@@ -309,7 +371,7 @@ void Draw() {
         return std::clamp(std::max(s.lines[i].alpha, reveal), 0.f, 1.f);
     };
 
-    // The visible rows are built newest-first, then reversed. Memoised on the generation, the wrap
+    // The visible rows are built newest-first, then reversed. Memoised on the published lines, the wrap
     // width, the size, the face, whether history shows and the emote set; the alpha floor
     // is not part of the key, since a row dropping below it does not change where any other row
     // wraps, and the draw re-reads alpha per row. Membership is the tier, not the alpha: a line
@@ -323,24 +385,26 @@ void Draw() {
     const int  firstLive   = s.count - s.liveCount;
     const uint32_t emoteRev = ui::chat_emotes::Revision();
 
-    if (!g_rowsValid || g_rowsGen != s.gen || g_rowsWrapW != wrapW ||
+    if (!g_rowsValid || !SameLines(s) || g_rowsWrapW != wrapW ||
         g_rowsPx != px || g_rowsFont != font || g_rowsHistory != showHistory ||
         g_rowsEmoteRev != emoteRev) {
+        // Newest entry first, each entry's rows last-to-first, then the whole run reversed: the rows
+        // end up oldest first with no per-entry block to move. Whole entries only, up to kRowCap rows,
+        // so what runs out is the oldest history, never the lines just sent.
         g_rows.clear();
-        std::vector<std::vector<VisualRow>> blocks;
-        std::vector<VisualRow> tmp;
+        static std::vector<VisualRow> tmp;
         for (int i = s.count - 1; i >= 0; --i) {
             if (i < firstLive && !showHistory) continue;  // history, not being shown
             tmp.clear();
             BuildWrappedEntry(i, s.lines[i], font, px, wrapW, tmp);
             // Continue, not break: an entry that produced no rows is an empty text, and stopping
             // there would silently drop every older row behind it.
-            if (!tmp.empty()) blocks.push_back(std::move(tmp));
+            if (tmp.empty()) continue;
+            if (g_rows.size() + tmp.size() > kRowCap) break;
+            for (auto it = tmp.rbegin(); it != tmp.rend(); ++it) g_rows.push_back(std::move(*it));
         }
-        for (auto it = blocks.rbegin(); it != blocks.rend(); ++it) {
-            for (auto& r : *it) g_rows.push_back(std::move(r));
-        }
-        g_rowsGen      = s.gen;
+        std::reverse(g_rows.begin(), g_rows.end());
+        RememberLines(s);
         g_rowsWrapW    = wrapW;
         g_rowsPx       = px;
         g_rowsFont     = font;
@@ -410,7 +474,6 @@ void Draw() {
     // One extra row above the budget, clipped, so a pageable history reads as continuing rather
     // than as a clean edge that looks like the end of it.
     const int top = std::max(0, bottom - maxRows);
-    const int shown = bottom - top + 1;
     const double nowSec = ImGui::GetTime();
     const float t = static_cast<float>(nowSec);
 
@@ -418,16 +481,23 @@ void Draw() {
     // drawn after them, so chat wins on overlap.
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
     dl->PushClipRect(ImVec2(0.f, topLimit), ImVec2(io.DisplaySize.x, anchorBottomY + rowH), true);
-    float y = anchorBottomY - rowH * static_cast<float>(shown);
+    // Rows are drawn newest first (the bottom row up), so the animation budget goes to the lines just
+    // received and an older line's effect is what draws still when it runs out.
+    float y = anchorBottomY - rowH;
 
-    for (int r = top; r <= bottom; ++r) {
+    unsigned animDrawn = 0;
+    bool capped = false;
+    // Dev red (chat_view_nobudget): the per-frame animation budget is lifted.
+    static const bool noBudget = coop::config::ResolveFlag(::coop::config_registry::rows::chat_view_nobudget);
+
+    for (int r = bottom; r >= top; --r) {
         const VisualRow& vr = g_rows[static_cast<size_t>(r)];
         const auto& l = s.lines[vr.line];
         const float a = drawnAlpha(vr.line);
         // Skip the ink, never the slot: the row's y advances at the bottom of the loop whatever
         // happens here, so a momentarily transparent row keeps its place and nothing below it
         // jumps.
-        if (a < kAlphaFloor) { y += rowH; continue; }
+        if (a < kAlphaFloor) { y -= rowH; continue; }
 
         const int alpha255 = static_cast<int>(a * 245.f);
         const ImU32 outline = IM_COL32(0, 0, 0, static_cast<int>(a * 200.f));
@@ -449,7 +519,7 @@ void Draw() {
         for (const auto& pc : vr.pieces) {
             if (pc.isEmote) {
                 ui::chat_emotes::DrawFrame df;
-                if (ui::chat_emotes::ResolveFrame(pc.text, nowSec, df)) {
+                if (ui::chat_emotes::ResolveFrame(pc.text, df)) {
                     ui::chat_emotes::Draw(dl, df, ImVec2(x + px * 0.5f, y + rowH * 0.5f),
                                           px, a, pc.emoteEffect, nowSec);
                 }
@@ -463,10 +533,20 @@ void Draw() {
 
             if (!pc.shake && !pc.rainbow) {
                 DrawTextOutlined(dl, font, px, ImVec2(x, y), col, outline, b, e);
-                x += font->CalcTextSizeA(px, FLT_MAX, 0.f, b, e).x;
+                x += pc.width;
             } else {
                 const char* gp = b;
+                size_t gi = 0;
                 while (gp < e) {
+                    if (!noBudget && animDrawn >= kAnimGlyphBudget) {
+                        // The frame's animation budget is spent: what is left of the piece is drawn as one
+                        // still run, so a line of effects costs a bounded number of draws however long it is.
+                        DrawTextOutlined(dl, font, px, ImVec2(x, y), col, outline, gp, e);
+                        for (size_t k = gi; k < pc.glyphWidth.size(); ++k) x += pc.glyphWidth[k];
+                        capped = true;
+                        break;
+                    }
+                    ++animDrawn;
                     const char* gn = NextUtf8(gp, e);
                     float dx = 0.f, dy = 0.f;
                     if (pc.shake) {
@@ -484,15 +564,26 @@ void Draw() {
                                         static_cast<int>(bb * 255.f), alpha255);
                     }
                     DrawTextOutlined(dl, font, px, ImVec2(x + dx, y + dy), gCol, outline, gp, gn);
-                    x += font->CalcTextSizeA(px, FLT_MAX, 0.f, gp, gn).x;
+                    x += pc.glyphWidth[gi];
                     gp = gn;
+                    ++gi;
                     ++animCharIdx;
                 }
             }
         }
-        y += rowH;
+        y -= rowH;
     }
     dl->PopClipRect();
+
+    if (animDrawn > g_peakGlyphs.load(std::memory_order_relaxed))
+        g_peakGlyphs.store(animDrawn, std::memory_order_relaxed);
+    if (capped) g_cappedFrames.fetch_add(1, std::memory_order_relaxed);
+}
+
+void ResetAnimPeak() { g_peakGlyphs.store(0, std::memory_order_relaxed); }
+
+AnimStats ReadAnimStats() {
+    return AnimStats{g_peakGlyphs.load(std::memory_order_relaxed), g_cappedFrames.load(std::memory_order_relaxed)};
 }
 
 }  // namespace ui::chat_view
