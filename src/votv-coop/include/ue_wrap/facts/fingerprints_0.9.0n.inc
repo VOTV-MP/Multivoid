@@ -195,6 +195,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"customwall_unfinished_c", L"bndevt__customwall_unfinished_overlap_k2node_componentboundevent_1_componentbeginoverlapsignature__delegatesignature", L"customwall_unfinished_c.bndevt__customwall_unfinished_overlap_k2node_componentboundevent_1_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0x139579401125521bull},
     {L"customwall_unfinished_c", L"buildwall", L"customwall_unfinished_c.buildwall", 0x269c152b012ad2c5ull, 0x29a2e1b00bb3fd9eull},
     {L"customwall_wetconcrete_c", L"receivetick", L"customwall_wetconcrete_c.receivetick", 0x6082ffdfa2cda429ull, 0xf1121e0a2234a62dull},
+    {L"d_window_c", L"dirtify", L"d_window_c.dirtify", 0x6a2d5d90ab51fa2dull, 0x866861a4f9204260ull},
     {L"daynightcycle_c", L"causerain", L"daynightcycle_c.causerain", 0x4fe0756439ce9e86ull, 0x345b3eaf3d6d113aull},
     {L"daynightcycle_c", L"createnewtask", L"daynightcycle_c.createnewtask", 0x00e66fce64b40808ull, 0x5697acc2cb49cefeull},
     {L"daynightcycle_c", L"fogevent", L"daynightcycle_c.fogevent", 0x6a2d5d90ab51fa2dull, 0xfe1bc3d97718bfadull},
