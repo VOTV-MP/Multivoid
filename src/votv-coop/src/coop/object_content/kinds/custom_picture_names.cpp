@@ -315,6 +315,9 @@ void OnApplyPost(const sg::Call& c) {
     ReadName(c.object, name);
     UE_LOGI("custom_picture: HOST picked '%ls' for its %s", name.c_str(), kKinds[kind].name);
     host::OnPick(c.object);
+    // The apply sets `filename` and the texture itself: a frame's re-pick runs no paint the host's paint POST would see (only a fresh
+    // piece's BeginPlay paint follows its first pick), so the pick tells its own name. Changed drops a repeat by its signature.
+    coop::prop_act_state::Changed(c.object);
 }
 
 // ---- the host's judge and run ----
