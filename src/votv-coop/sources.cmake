@@ -303,6 +303,7 @@ set(VOTVCOOP_SOURCES
     src/coop/session/session_manager.cpp
     src/coop/session/join_beacon.cpp
     src/coop/session/join_progress.cpp
+    src/coop/session/join_curtain_state.cpp
     src/coop/session/join_seed.cpp
     src/coop/session/server_settings_sync.cpp
     src/coop/session/local_grants.cpp

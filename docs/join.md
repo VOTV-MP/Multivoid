@@ -211,7 +211,7 @@ census counted, and a valve aborts a sweep that would remove more than half of w
 
 Visually the joiner never sees the reconcile. A full-screen curtain rises at connect and fades
 out when the primary world is assembled, at the end marker plus the spawn drain, seconds before
-quiescence (`ui/join_curtain`). Every host mirror spawns hidden (`coop/element/mirror_defer`): an
+quiescence (`ui/join_curtain`, its request `coop/session/join_curtain_state`). Every host mirror spawns hidden (`coop/element/mirror_defer`): an
 NPC or a prop held for its local twin without collision, any other prop with only the physics
 collision of each primitive it owns, so no trace reaches it yet it rests on the floor `[?]`; the confirmed ones are revealed as the curtain lifts, the ones
 still pending adjudication are revealed at quiescence, after the sweep has run.
@@ -526,7 +526,7 @@ after the leaves fell and must hold the host's at the host's places) `[?]`: buil
 | the browser to a session config | `coop/session/session_manager`, `coop/session/host_mode` |
 | admission and identity | `coop/net/peer_identity`, `coop/net/peer_admission`, `coop/net/lobby_password` |
 | the handshake | `coop/session/player_handshake` with its version, nickname, preferences and roster halves |
-| the client join state machine and its screen | `coop/session/join_progress`, `ui/loading_screen`, `ui/join_curtain`, `ui/end_reason_dialog` |
+| the client join state machine and its screen | `coop/session/join_progress`, `coop/session/join_curtain_state`, `ui/loading_screen`, `ui/join_curtain`, `ui/end_reason_dialog` |
 | why a join or a session ended, as a code | `coop/net/end_reason` |
 | the save transfer | `coop/save/save_transfer`, `ue_wrap/engine/save_capture`, `coop/props/save_identity_map`, `coop/props/save_identity_bind` |
 | the host owns the save | `coop/save/save_guard`, `coop/save/save_block`, `coop/save/save_button_disable`, `coop/save/save_notice`, `coop/save/save_indicator_suppress` |

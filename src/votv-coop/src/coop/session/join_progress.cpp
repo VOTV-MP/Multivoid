@@ -3,7 +3,7 @@
 #include "coop/session/join_progress.h"
 
 #include "coop/net/protocol.h"  // HostJoinPhase -- naming what the host said it was doing
-#include "ui/join_curtain.h"  // drop the curtain on a join abort (not the normal complete path)
+#include "coop/session/join_curtain_state.h"  // drop the curtain on a join abort (not the normal complete path)
 #include "coop/session/rig_ready.h"
 #include "coop/session/shutdown.h"  // IsShuttingDown -- suppress the failure dialog during teardown
 #include "ue_wrap/core/log.h"
@@ -331,7 +331,7 @@ void BeginWorldLoad() {
             // wait for the host's bracket -- the joiner stood in a half-built world reading a panel
             // that said it was still loading. Idempotent: the bracket's own Show is then a no-op,
             // and an in-gameplay join, which never loads a world, still raises it there.
-            coop::join_curtain::Show();
+            coop::join_curtain_state::Show();
             UE_LOGI("join_progress: LoadingWorld -- blob in, engine loading it (curtain up)");
             return;
         }
@@ -429,7 +429,7 @@ void Reset() {
     // An abort from a non-idle phase (cancel, connect failure, failsafe) reached here: the normal
     // snapshot-complete path dismisses the curtain from the feed and calls Complete, never Reset
     // from a non-idle phase. Drop the cover so it cannot trap the menu black.
-    coop::join_curtain::Reset();
+    coop::join_curtain_state::Reset();
     UE_LOGI("join_progress: Reset -- loading screen hidden");
 }
 

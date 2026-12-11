@@ -22,7 +22,7 @@
 #include "ue_wrap/engine/engine.h"           // DestroyActor (drill)
 #include "ue_wrap/core/reflection.h"         // NumObjects/ObjectAt/IsLive (drill)
 #include "coop/interactables/interactable_sync.h"
-#include "ui/join_curtain.h"  // the curtain: Show at SnapshotBegin, dismiss at Complete
+#include "coop/session/join_curtain_state.h"  // the curtain: Show at SnapshotBegin, dismiss at Complete
 #include "coop/session/join_progress.h"
 #include "coop/world/bury/bury_client.h"  // OnPropSnapshotComplete: a grab mound still waiting for its prop is said
 #include "coop/element/mirror_defer.h"  // deferred hide, armed at Begin and revealed at the lift
@@ -339,7 +339,7 @@ void Update(net::Session& session, void* localPlayer) {
             // The curtain rises and the deferred-hide window opens, so every host mirror spawned by
             // the burst below stays hidden until the lift or the quiescence reveal. Visibility
             // only.
-            coop::join_curtain::Show();
+            coop::join_curtain_state::Show();
             coop::mirror_defer::Arm();
             // The claim set is armed: every PropSpawn dispatched below (same drain, same lane,
             // strictly after this) claims the client actor it binds, and the sweep armed at
@@ -422,7 +422,7 @@ void Update(net::Session& session, void* localPlayer) {
             // held tail (save-time-keyed forms whose local twin is still visible) stays hidden
             // until the sweep armed below resolves the duplicates and the quiescence backstop
             // reveals it.
-            coop::join_curtain::BeginDismiss();
+            coop::join_curtain_state::BeginDismiss();
             coop::mirror_defer::RevealConfirmedAtLift();
             // Every host prop has claimed its client actor; the unclaimed divergent locals (the
             // client's own fresh-game litter, or stale blob objects the live snapshot does not
