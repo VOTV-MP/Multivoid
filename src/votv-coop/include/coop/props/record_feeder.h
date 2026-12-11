@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
@@ -45,10 +46,14 @@ bool ContentsEid(const FeedKey& k, uint32_t& eid);
 
 
 // The raw bytes of one stream: the type's own bound (bulk_receive's inflate check against TypeSpec::maxRawBytes), and the
-// smaller one a client's stream to the host carries (twice the measured full cardboard box of 64 KB; the host's parse of a
-// record is a game-thread apply). Each lane's own bound is the same number, so there is no second check beside these.
+// smaller one a client's stream to the host carries (the host's parse of a record is a game-thread apply). The client's is 256 KB,
+// which sheet H-N2 had at 128 KB: a loaded drone storage a client throws measures 141 KB, and a bound under it drops the thrower's
+// only copy. Each lane's own bound is the same number, so there is no second check beside these.
 inline constexpr uint32_t kMaxRawBytes = 512u * 1024u;
-inline constexpr uint32_t kClientMaxRawBytes = 128u * 1024u;
+inline constexpr uint32_t kClientMaxRawBytes = 256u * 1024u;
+// The bytes of relayed bodies (Kept) one peer's feeder holds at once. A hostile client lands a record per intent window, each copy
+// would sit in every other peer's feeder; past this the feeder's oldest kept key is dropped, said once per peer.
+inline constexpr size_t kMaxKeptBytes = 1024u * 1024u;
 
 // What a lane's small path sends beside the blob, and what its post-send bookkeeping reads back.
 struct SendHead {
@@ -60,10 +65,11 @@ struct SendHead {
     uint32_t records = 0;     // contents: the record count, for the line the lane logs
 };
 
-// A body the lane keeps for one publish that cannot be rebuilt from live state (RepublishLanded: a client's bytes relayed).
+// A body the lane keeps for one publish that cannot be rebuilt from live state (RepublishLanded: a client's bytes relayed). One
+// body is shared by every slot's entry, never copied per slot.
 struct Kept {
-    const std::vector<uint8_t>* body = nullptr;
-    SendHead                    head;
+    std::shared_ptr<const std::vector<uint8_t>> body;
+    SendHead                                    head;
 };
 
 // What each lane registers once. All of them run on the game thread.
@@ -140,13 +146,11 @@ public:
 private:
     struct Entry {
         uint64_t order = 0;           // first-publish order; a re-mark keeps it
-        size_t   bytes = 0;           // the last measured size, the size class beside the mark
         bool     fanout = false;
         bool     crossed = false;     // a stream of this key has gone to the peer: the first-crossing wait is over
         int      tries = 0;
         uint64_t nextTryMs = 0;
-        bool     keep = false;
-        std::vector<uint8_t> kept;
+        std::shared_ptr<const std::vector<uint8_t>> kept;   // a relayed body (Kept), shared with the other slots' entries
         SendHead keptHead;
     };
     struct PeerFeed {
@@ -161,6 +165,11 @@ private:
         bool     inFanout = false;
         std::map<FeedKey, uint64_t> latch;   // the refused content's hash, per key
         std::set<FeedKey> warned;            // the keys a refusal was said for, once
+        // The one key that streams while the dirty set is full: a publish of it must not go small behind its own stream, and cannot
+        // be marked yet. At most one, since one stream is outstanding; marked when room appears, else said once and dropped.
+        bool     hasPending = false;
+        bool     pendingFanout = false;
+        bool     keptWarned = false;         // a kept key was dropped for the byte bound, said once
     };
     struct EndNote {
         uint32_t connection; uint8_t lane; uint32_t handle;
@@ -173,6 +182,8 @@ private:
     void Turn_(const PeerKey& pk, PeerFeed& pf, uint64_t now);
     void Backoff_(PeerFeed& pf, const FeedKey& k, uint64_t now, const char* why);
     void Latch_(PeerFeed& pf, const FeedKey& k, uint64_t hash, const char* why);
+    void PromotePending_(PeerFeed& pf);
+    void MakeRoomForKept_(PeerFeed& pf, const FeedKey& key, size_t incoming);
 
     Env env_;
     LaneOps ops_[kLaneCount];

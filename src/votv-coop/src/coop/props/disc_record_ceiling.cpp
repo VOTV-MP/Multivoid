@@ -12,9 +12,11 @@ namespace {
 constexpr size_t kOldCeilingBytes = 32 * 1024;
 }  // namespace
 
-size_t MaxBodyBytes() {
+bool CeilingRed() {
     static const bool old = coop::config::ResolveFlag(coop::config_registry::rows::disc_ceiling_32k);
-    return old ? kOldCeilingBytes : kTransportBodyBytes;
+    return old;
 }
+
+size_t MaxBodyBytes() { return CeilingRed() ? kOldCeilingBytes : kTransportBodyBytes; }
 
 }  // namespace coop::disc_record

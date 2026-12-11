@@ -389,11 +389,11 @@ void RepublishLanded(coop::net::Session* s, void* actor, const std::wstring& key
     }
     // The one publish that is not rebuilt from live state: the client's bytes, relayed. A peer whose feeder takes the key is sent
     // these bytes at its turn, the newest relayed for the key; a later publish rebuilt from the prop supersedes them.
-    const std::vector<uint8_t> body = BuildBody(key, rec);
+    const auto body = std::make_shared<const std::vector<uint8_t>>(BuildBody(key, rec));
     coop::props::record_feeder::Kept kept;
-    kept.body = &body;
+    kept.body = body;
     kept.head.kind = coop::net::ReliableKind::PropSaveData;
-    internal::SendBody(s, -1, key, body, &kept);
+    internal::SendBody(s, -1, key, *body, &kept);
 }
 
 }  // namespace
@@ -515,7 +515,7 @@ namespace {
 bool IngestBody(coop::net::Session& s, const std::vector<uint8_t>& body, uint8_t senderSlot, bool intent, bool bulk) {
     // The sender's own ceiling, applied on receive: a body above it would be applied here and then REFUSED on
     // the re-publish, leaving this peer holding state no other peer can be given. One line per key.
-    if (!bulk && body.size() > coop::disc_record::MaxBodyBytes()) {
+    if ((!bulk || coop::disc_record::CeilingRed()) && body.size() > coop::disc_record::MaxBodyBytes()) {
         if (g_oversizeLogged.size() >= kMaxOversizeLogged) g_oversizeLogged.clear();   // turns over, never quiet
         const std::wstring named = internal::HeadKey(body);
         if (g_oversizeLogged.insert(named).second) {
@@ -754,6 +754,7 @@ void OnDisconnect() {
     g_appliedTotal = 0;
     g_retry.clear();
     g_oversizeLogged.clear();
+    internal::ResetSaid();
     g_intentRate.clear();
     g_parkUse.clear();
     g_session = nullptr;

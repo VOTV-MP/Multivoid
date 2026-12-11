@@ -388,7 +388,7 @@ text is the prop's save record and crosses on the record lane above with no mess
   published text included, and the claim table, so it reads the text as last published and is
   denied the editor while another peer holds it; the close then reaches it as an ordinary record.
 - **The ceiling.** A record over 56,092 bytes (one blob, less the slot set's head: `coop/props/disc_record_ceiling.h`, the
-  disc slot's ceiling too) crosses as a bulk stream instead of chunks, up to 512 KB (128 KB from a client), so a long text is carried whole.
+  disc slot's ceiling too) crosses as a bulk stream instead of chunks, up to 512 KB (256 KB from a client), so a long text is carried whole.
 
 A page torn out of a notebook is `prop_notebook_paper_C`, born by a client's prop birth route
 (`coop/props/prop_drop_intent`). The drawn pixels of `prop_paper_drawable_C` are in no save

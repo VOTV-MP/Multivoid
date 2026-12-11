@@ -24,4 +24,8 @@ inline constexpr size_t kTransportBodyBytes = coop::blob_chunks::MaxBlobBytes() 
 // The ceiling in force. A body over it is never cut: half a record through loadData is worse than none.
 size_t MaxBodyBytes();
 
+// The full-disc drill's red (disc_ceiling_32k) is on: the record lane refuses a body over MaxBodyBytes() again, as it did before it
+// could stream one, on the way out and on the way in.
+bool CeilingRed();
+
 }  // namespace coop::disc_record

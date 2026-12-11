@@ -8,8 +8,10 @@
 #include "coop/net/net_clock.h"
 #include "coop/net/session.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/engine/world_identity.h"
 
 #include <algorithm>
+#include <atomic>
 #include <memory>
 
 namespace coop::props::record_feeder {
@@ -21,11 +23,15 @@ namespace {
 const char* LaneName(uint8_t lane) { return lane == static_cast<uint8_t>(Lane::Record) ? "record" : "contents"; }
 
 Feeder g_feeder;
-dev::Observer g_observer = nullptr;
+// Set from the drill's thread, read on the game thread.
+std::atomic<dev::Observer> g_observer{nullptr};
 
 void Notify(dev::Event ev, const FeedKey& k, int slot, size_t bytes, uint64_t hash) {
-    if (g_observer) g_observer(ev, k, slot, bytes, hash);
+    if (const dev::Observer fn = g_observer.load(std::memory_order_acquire)) fn(ev, k, slot, bytes, hash);
 }
+
+// The world changed: a key names an element of the old world, and an element id can be reused in the next.
+void OnWorldChange() noexcept { g_feeder.Clear(); }
 
 // The drill's reds (never set in play): the feeder keeps no stickiness, so a small publish goes at once on Default behind a stream;
 // and a body over the blob ceiling is refused, as it was before the bulk path.
@@ -108,26 +114,79 @@ bool Feeder::Take(const FeedKey& key, int slot, size_t bodyBytes, bool fanout, c
     if (!sticky && bodyBytes <= ops.smallCeiling()) return false;
     PeerFeed& pf = peers_[pk];
     pf.slot = slot;
-    if (pf.dirty.size() >= kMaxDirtyPerPeer && pf.dirty.count(key) == 0) return false;
+    if (pf.dirty.size() >= kMaxDirtyPerPeer && pf.dirty.count(key) == 0) {
+        if (!(pf.inflight && pf.inKey == key)) return false;   // a new key past the bound is the caller's to send
+        // The key streams, so its newer publish must not go small ahead of that stream; no entry can hold it yet.
+        pf.hasPending = true;
+        pf.pendingFanout = pf.pendingFanout || fanout;
+        return true;
+    }
+    if (kept && kept->body) MakeRoomForKept_(pf, key, kept->body->size());
     const auto ins = pf.dirty.try_emplace(key);
     Entry& e = ins.first->second;
     if (ins.second) {
         e.order = pf.nextOrder++;
         e.crossed = pf.inflight && pf.inKey == key;
     }
-    if (bodyBytes) e.bytes = bodyBytes;
     e.fanout = e.fanout || fanout;
     e.tries = 0;
     e.nextTryMs = 0;
     if (kept && kept->body) {
-        e.keep = true;
-        e.kept = *kept->body;
+        e.kept = kept->body;
         e.keptHead = kept->head;
     } else {
-        e.keep = false;
-        e.kept.clear();
+        e.kept.reset();
     }
     return true;
+}
+
+// Before `key` takes a relayed body of `incoming` bytes: the bodies the peer's other entries keep are held to kMaxKeptBytes, the
+// oldest kept key dropped first. One line per peer.
+void Feeder::MakeRoomForKept_(PeerFeed& pf, const FeedKey& key, size_t incoming) {
+    size_t held = incoming;
+    for (const auto& kv : pf.dirty)
+        if (kv.second.kept && !(kv.first == key)) held += kv.second.kept->size();
+    while (held > kMaxKeptBytes) {
+        auto oldest = pf.dirty.end();
+        for (auto it = pf.dirty.begin(); it != pf.dirty.end(); ++it)
+            if (it->second.kept && !(it->first == key) && (oldest == pf.dirty.end() || it->second.order < oldest->second.order)) oldest = it;
+        if (oldest == pf.dirty.end()) return;
+        held -= oldest->second.kept->size();
+        if (!pf.keptWarned && !env_.quiet) {
+            UE_LOGW("record_feeder: slot %d holds more than %zu B of relayed bodies -- the oldest (%s key '%ls') is dropped and that "
+                    "peer's copy stays divergent until it is published again (said once per peer)",
+                    pf.slot, kMaxKeptBytes, LaneName(oldest->first.lane), oldest->first.key.c_str());
+        }
+        pf.keptWarned = true;
+        pf.dirty.erase(oldest);
+    }
+}
+
+// The streaming key's newer publish, held while the dirty set was full: marked when a place is free, else dropped once the stream
+// is over, said once.
+void Feeder::PromotePending_(PeerFeed& pf) {
+    if (!pf.hasPending) return;
+    const bool present = pf.dirty.count(pf.inKey) != 0;
+    if (!present && pf.dirty.size() >= kMaxDirtyPerPeer) {
+        if (pf.inflight) return;   // a place may free before the stream ends
+        pf.hasPending = false;
+        if (pf.warned.insert(pf.inKey).second && !env_.quiet)
+            UE_LOGW("record_feeder: slot %d's feeder stayed full (%zu keys) -- the newer %s for key '%ls' is dropped; that peer's copy "
+                    "stays divergent until the key is published again", pf.slot, kMaxDirtyPerPeer, LaneName(pf.inKey.lane),
+                    pf.inKey.key.c_str());
+        return;
+    }
+    const auto ins = pf.dirty.try_emplace(pf.inKey);
+    Entry& e = ins.first->second;
+    if (ins.second) {
+        e.order = pf.nextOrder++;
+        e.crossed = true;   // a stream of this key has gone to the peer
+    }
+    e.fanout = e.fanout || pf.pendingFanout;
+    e.tries = 0;
+    e.nextTryMs = 0;
+    pf.hasPending = false;
+    pf.pendingFanout = false;
 }
 
 void Feeder::NoteEnd(uint32_t connection, Lane lane, uint32_t handle, B::SendState st, B::Reason why) {
@@ -241,8 +300,10 @@ void Feeder::Turn_(const PeerKey& pk, PeerFeed& pf, uint64_t now) {
         std::vector<uint8_t> body;
         SendHead head;
         head.fanout = e.fanout;
-        if (e.keep) {
-            body = e.kept;
+        // The size class sheet H-N1 names (a key's last size kept beside its mark, so the seed does not probe it twice) is not
+        // built: a big key is captured at its publish, to learn its size, and again here.
+        if (e.kept) {
+            body = *e.kept;
             head = e.keptHead;
             head.fanout = e.fanout;
         } else if (!ops.capture(k, body, head)) {
@@ -296,6 +357,7 @@ void Feeder::Tick() {
     for (auto it = peers_.begin(); it != peers_.end();) {
         PeerFeed& pf = it->second;
         if (!env_.connectionOf || env_.connectionOf(pf.slot) != it->first.first) { it = peers_.erase(it); continue; }   // its occupant left
+        PromotePending_(pf);
         if (!pf.inflight && !pf.dirty.empty()) Turn_(it->first, pf, now);
         if (!pf.inflight && pf.dirty.empty() && pf.latch.empty()) it = peers_.erase(it);
         else ++it;
@@ -353,11 +415,21 @@ bool AllHeld(coop::net::Session* s, int toSlot, const FeedKey& key, bool fanout)
     if (n == 0) return false;
     for (int i = 0; i < n; ++i)
         if (!g_feeder.Held(key, slots[i])) return false;
-    for (int i = 0; i < n; ++i) g_feeder.Take(key, slots[i], 0, fanout);
-    return true;
+    bool marked = true;
+    for (int i = 0; i < n; ++i) marked = g_feeder.Take(key, slots[i], 0, fanout) && marked;
+    return marked;   // false when a mark was refused: the caller captures and sends as for any publish
 }
 
 void Install(coop::net::Session* session) {
+    // The pump re-enters this about 57 times a second: the wiring is built once per session.
+    static coop::net::Session* s_wired = nullptr;
+    static bool s_listening = false;
+    if (!s_listening) {
+        s_listening = true;
+        ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
+    }
+    if (s_wired == session) return;
+    s_wired = session;
     Env env;
     env.nowMs = [] { return coop::net::NowMs(); };
     env.connectionOf = [session](int slot) { return session ? session->PeerConnectionOf(slot) : uint32_t{0}; };
@@ -379,7 +451,7 @@ void Install(coop::net::Session* session) {
 void RegisterLane(Lane lane, const LaneOps& ops) { g_feeder.SetLane(lane, ops); }
 
 void Tick() { g_feeder.Tick(); }
-namespace dev { void SetObserver(Observer fn) { g_observer = fn; } }
+namespace dev { void SetObserver(Observer fn) { g_observer.store(fn, std::memory_order_release); } }
 void OnPeerGone(int slot) { g_feeder.OnPeerGone(slot); }
 void OnDisconnect() { g_feeder.Clear(); }
 

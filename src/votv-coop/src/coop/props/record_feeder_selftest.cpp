@@ -240,9 +240,8 @@ static bool RunChecks() {
         f.Take(a, 1, 300, true);
         f.Tick();
         check(g_w.streams.empty() && g_w.smalls.size() == 1 && g_w.sentSmall == 1, "a key that shrank under the ceiling is sent small at its turn");
-        const std::vector<uint8_t> kept = Bytes(250, 7);
         Kept k;
-        k.body = &kept;
+        k.body = std::make_shared<const std::vector<uint8_t>>(Bytes(250, 7));
         f.Take(b, 1, 250, false, &k);
         g_w.body[L"b"] = Bytes(260, 8);
         f.Tick();
@@ -259,6 +258,40 @@ static bool RunChecks() {
         f.Take(a, 1, 300, true);
         f.Tick();
         check(f.DirtyCount(1, Lane::Record) == 1, "a refused small send leaves the key dirty on its backoff");
+    }
+
+    // Relayed bodies are bounded in bytes per peer: past the bound the oldest kept key is dropped.
+    {
+        Feeder f;
+        Setup(f);
+        Kept k;
+        k.body = std::make_shared<const std::vector<uint8_t>>(Bytes(400 * 1024, 5));
+        const FeedKey c = K(L"c"), d = K(L"d"), e = K(L"e");
+        f.Take(c, 1, k.body->size(), false, &k);
+        f.Take(d, 1, k.body->size(), false, &k);
+        f.Take(e, 1, k.body->size(), false, &k);
+        check(f.DirtyCount(1, Lane::Record) == 2 && !f.Held(c, 1) && f.Held(d, 1) && f.Held(e, 1),
+              "the relayed bodies a peer holds are bounded in bytes, the oldest key dropped first");
+    }
+
+    // A key that streams while the dirty set is full is held, never sent small behind its own stream; if no place frees it is dropped.
+    {
+        Feeder f;
+        Setup(f);
+        g_w.body[L"a"] = Bytes(300, 1);
+        f.Take(a, 1, 300, true);
+        f.Tick();
+        check(f.Streaming(1, Lane::Record), "the key streams");
+        for (size_t i = 0; i < Feeder::kMaxDirtyPerPeer; ++i) {
+            FeedKey fill = K(L"k");
+            fill.key += std::to_wstring(i);
+            f.Take(fill, 1, 300, true);
+        }
+        check(f.Take(a, 1, 300, true) && f.DirtyCount(1, Lane::Record) == Feeder::kMaxDirtyPerPeer,
+              "a streaming key's newer publish is taken when the dirty set is full, and does not go small");
+        f.NoteEnd(77, Lane::Record, g_w.streams[0].handle, S::Done, R::Applied);
+        f.Tick();
+        check(!f.Held(a, 1), "a held key with no place free once its stream is over is dropped");
     }
 
     UE_LOGI("record_feeder selftest: %d/%d", pass, total);

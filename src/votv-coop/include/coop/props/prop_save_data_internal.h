@@ -32,6 +32,9 @@ void NoteRefused(const std::wstring& key, int peerSlot);
 bool SendBody(coop::net::Session* s, int peerSlot, const std::wstring& key, const std::vector<uint8_t>& body,
               const coop::props::record_feeder::Kept* kept = nullptr);
 
+// The session ended: the over-bound keys said once start again.
+void ResetSaid();
+
 // True when every slot a publish of this key would reach already holds it in its feeder (it is marked dirty again there): the
 // caller need not capture it.
 bool AllHeld(coop::net::Session* s, int peerSlot, const std::wstring& key);

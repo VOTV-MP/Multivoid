@@ -17,8 +17,9 @@
 
 namespace coop::props::container_slice_wire {
 
-// A container with more records than this is neither shipped nor accepted: the blob would approach
-// the transport ceiling, and a truncated blob is a silent lie. Real containers hold single digits.
+// A container with more records than this is neither shipped nor accepted: it is the parse bound, and a truncated slice is a
+// silent lie. A slice past the blob ceiling crosses as a bulk stream (coop/props/record_feeder), so this count no longer
+// stands for the transport's limit.
 inline constexpr size_t kMaxRecords = 512;
 
 // The flags byte. Bit 0: the container's overlap box is armed on the host (coop/props/container_arming). The other bits

@@ -152,13 +152,13 @@ bool BroadcastContainer(coop::net::Session* s, uint32_t eid, void* inv, int toSl
     }
     const std::vector<uint8_t>& blob = c.blob;
     // Past the blob ceiling the slice is a stream, bounded by direction (a client's to the host is the smaller): over that it is
-    // not sent, and said once per container.
+    // not sent, said once per container, and the caller is told it was not shipped.
     const size_t cap = IsHostRole() ? RF::kMaxRawBytes : RF::kClientMaxRawBytes;
     if (blob.size() > cap) {
         if (g_overBoundSaid.insert(eid).second)
             UE_LOGW("container_contents: eid=%u blob %zu B is over the %zu B a stream may carry -- not sent (said once per "
                     "container); its contents stay diverged", eid, blob.size(), cap);
-        return true;
+        return false;
     }
     if (toSlot < 0 && s && !s->AnyWorldReadyPeer()) {
         // The fan-out skips a slot that is not world-ready, so with no world-ready peer nobody
@@ -180,7 +180,9 @@ bool BroadcastContainer(coop::net::Session* s, uint32_t eid, void* inv, int toSl
     // A slot whose feeder holds the container, or a slice past the blob ceiling, goes through the feeder; the rest as ever.
     const RF::SendResult r = RF::Send(s, toSlot, RF::ContentsKey(eid), blob, coop::net::ReliableKind::ContainerContents,
                                       &NextSeq, toSlot < 0);
-    // The baseline of what every peer has is claimed only when no slot is still waiting on its feeder: the feeder's own send claims it.
+    // The baseline of what every peer has is claimed only when no slot went to a feeder: a feeder's turn serves one slot and never
+    // claims it. A fan-out that routed a slot leaves no baseline, so the next change is published again, not judged unchanged.
+    if (r.routed && toSlot < 0) g_sent.erase(eid);
     if (r.smallSent || (r.ok && !r.routed)) NoteShipped(eid, inv, toSlot < 0, !r.routed, c.seen, c.records, c.blob.size(), c.birth);
     return r.ok;
 }
@@ -217,7 +219,8 @@ bool LaneSendSmall(int slot, const RF::FeedKey&, const std::vector<uint8_t>& bod
 void LaneSent(int, const RF::FeedKey& k, const std::vector<uint8_t>& body, const RF::SendHead& head, bool) {
     uint32_t eid = 0;
     void* const inv = RF::ContentsEid(k, eid) ? LiveWorldInventory(eid) : nullptr;
-    if (inv) NoteShipped(eid, inv, head.fanout, /*baseline=*/true, Seen{head.hash, head.flags}, head.records, body.size(), head.birth);
+    // A feeder's turn serves one slot: it claims no baseline of what every peer has (BroadcastContainer clears it when it routes).
+    if (inv) NoteShipped(eid, inv, head.fanout, /*baseline=*/false, Seen{head.hash, head.flags}, head.records, body.size(), head.birth);
 }
 
 bool LaneAlive(const RF::FeedKey& k) {

@@ -174,7 +174,7 @@ A blob rides the Default lane as at most 255 chunks of 220 bytes (56,100 bytes),
 is never cut. Two lanes carry payloads that can pass it: a prop's save record and a container's
 contents (a full cardboard box measured 60 to 64 KB, a loaded drone storage 64 to 141 KB). They send
 such a body as one stream of the bulk transfer's record type (`coop/props/record_bulk_sink`): deflated
-on the worker, at most 512 KB raw from the host and 128 KB from a client, paced on the Transfer lane.
+on the worker, at most 512 KB raw from the host and 256 KB from a client, paced on the Transfer lane.
 That lane is not ordered against Default, so a stream could land after a newer small publish of the
 same key. The per-peer feeder (`coop/props/record_feeder`) keeps the order: a key over the ceiling, or
 one already waiting or streaming to that peer, is marked dirty there and is built from live state at

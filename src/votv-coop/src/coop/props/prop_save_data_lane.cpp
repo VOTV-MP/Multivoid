@@ -63,7 +63,6 @@ size_t LaneCeiling() { return coop::disc_record::MaxBodyBytes(); }
 
 void Install(coop::net::Session* session) {
     g_session = session;
-    g_overBoundSaid.clear();
     RF::LaneOps ops;
     ops.capture = &LaneCapture;
     ops.sendSmall = &LaneSendSmall;
@@ -74,11 +73,16 @@ void Install(coop::net::Session* session) {
 
 namespace internal {
 
+// The session ended: the keys said once start again.
+void ResetSaid() { g_overBoundSaid.clear(); }
+
 bool SendBody(coop::net::Session* s, int peerSlot, const std::wstring& key, const std::vector<uint8_t>& body,
               const RF::Kept* kept) {
     // The lane's bound is the stream's, by direction (a client's to the host is the smaller): a body over it is not sent, and
-    // not cut either, since half a record through loadData is worse than none. One line per key.
-    const size_t cap = PT::SessionIsHost() ? RF::kMaxRawBytes : RF::kClientMaxRawBytes;
+    // not cut either, since half a record through loadData is worse than none. One line per key. The drill's 32 KB red keeps the
+    // ceiling the lane had before the stream: a body over it is refused as it was.
+    const size_t cap = coop::disc_record::CeilingRed() ? coop::disc_record::MaxBodyBytes()
+                                                       : (PT::SessionIsHost() ? RF::kMaxRawBytes : RF::kClientMaxRawBytes);
     if (body.size() > cap) {
         if (g_overBoundSaid.size() >= kMaxOverBoundSaid) g_overBoundSaid.clear();   // turns over, never quiet
         if (g_overBoundSaid.insert(key).second)
