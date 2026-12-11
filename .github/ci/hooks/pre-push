@@ -31,7 +31,22 @@ fi
 
 echo "[pre-push] running the gates CI runs (about 30s; --no-verify skips)..."
 if "$python" "$runner" --fast; then
-    exit 0
+    # The layer check (deslop-please over our C++ IR) runs only where its local tools exist: a contributor
+    # without them is told it was skipped and pushes on. It prints its own time, about 70 s, longer after a
+    # widely included header changes.
+    checker="$root/tools/structure_check.py"
+    if [ ! -f "$checker" ]; then
+        echo "[pre-push] the structure check is not here (tools/structure_check.py): SKIPPED."
+        exit 0
+    fi
+    echo "[pre-push] the structure check (layer cycles, about 70 s, longer after a header change)..."
+    rc=0
+    "$python" "$checker" || rc=$?
+    case "$rc" in
+        0) exit 0 ;;
+        4) echo "[pre-push] the structure check SKIPPED: one of its tools is missing (see above)."; exit 0 ;;
+        *) echo "[pre-push] REFUSING: the structure check failed (exit $rc); its lines above name the finding."; exit 1 ;;
+    esac
 fi
 
 echo ""
