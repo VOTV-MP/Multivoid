@@ -71,6 +71,8 @@ void NoteRefusal(uint8_t slot, const char* why);
 void HeldReferenced(IdSet& into);
 // Every id a piece names a row of: the indexed pieces' and the held names'. What the table's eviction and the offer window ask.
 void Referenced(IdSet& into);
+// The boot selftest of the name family: the judge's resolution, the record judge, the held names a table's eviction keeps.
+void SelfTestFamily(const std::function<void(bool, const char*)>& check);
 
 // ---- custom_picture_names: the host's picture table, as a client holds it ----
 namespace names {

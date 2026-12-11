@@ -90,6 +90,9 @@ uint32_t HeldOf(uint8_t kind);
 // latch, so the rule is the caller's.
 using HeldFn = void (*)(const uint8_t* bytes, uint16_t len, void* ctx);
 void ForEachHeld(uint8_t kind, HeldFn fn, void* ctx);
+// A BOOT SELFTEST'S seed, with no session: `bytes` held for element `eid` of `kind` as one for a copy not bound is, so ForEachHeld has
+// a map to walk. No family check. The selftest empties the map again with OnClientWorldReady. Never called in play.
+void SeedHeldForSelftest(uint32_t eid, uint8_t kind, const uint8_t* bytes, uint8_t len);
 
 
 namespace dev {   // called only from src/coop/dev/ (the drills); compiled always, inert unless called

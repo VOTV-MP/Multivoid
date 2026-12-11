@@ -545,6 +545,7 @@ void TestDeny(const std::function<void(bool, const char*)>& check) {
 
 void SelfTest(const std::function<void(bool, const char*)>& check) {
     names::SelfTest(check);
+    SelfTestFamily(check);
     want::SelfTest(check);
     store::SelfTest(check);
     host::SelfTest(check);

@@ -424,6 +424,16 @@ void ForEachHeld(uint8_t kind, HeldFn fn, void* ctx) {
         if (held.second.kind == kind) fn(held.second.bytes, held.second.len, ctx);
 }
 
+void SeedHeldForSelftest(uint32_t eid, uint8_t kind, const uint8_t* bytes, uint8_t len) {
+    N::PropActStatePayload p{};
+    if (!bytes || len > sizeof(p.bytes)) return;
+    p.eid = eid;
+    p.kind = kind;
+    p.len = len;
+    std::memcpy(p.bytes, bytes, len);
+    Hold(p);
+}
+
 void OnClientWorldReady() {
     g_held.clear();
 }

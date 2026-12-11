@@ -49,6 +49,7 @@
 #include <cstring>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace coop::object_content::custom_picture {
 namespace {
@@ -313,23 +314,30 @@ void OnApplyPost(const sg::Call& c) {
 // The name the request shows on `piece`: empty for the clear, else the host's own row of the prefix in the piece's list (the first row
 // with it, as the client's FindByPrefix reads, so one id under two names writes the first). A client names only what the host shows
 // (MTA's server keeps a whitelist of what a client may change, CGame.cpp:2740-2750). The term that refuses, none when it fits.
-std::optional<Tally> NameOfRequest(const N::PropActRequestPayload& req, void* piece, std::wstring& want) {
+// Pure over the row set and the piece's list (`listed` false: the piece belongs to none), so the boot selftest drives it.
+std::optional<Tally> ResolveRequest(const N::PropActRequestPayload& req, bool listed, names::List list,
+                                    const std::vector<host::Announced>& rows, std::wstring& want) {
     want.clear();
     const uint8_t op = static_cast<uint8_t>(req.verb[0]);
     if (op != kOpShow && op != kOpClear) return Tally::FitFamilyArg;
     for (size_t i = op == kOpShow ? 1 + kPrefixBytes : 1; i < sizeof(req.verb); ++i)
         if (req.verb[i] != 0) return Tally::FitFamilyArg;
     if (op == kOpClear) return std::nullopt;
-    PP::Piece kind = PP::Piece::Poster;
-    names::List list = names::List::Posters;
-    if (!PP::PieceOf(piece, kind) || !PP::ListOf(piece, kind, list)) return Tally::FitFamilyRule;
+    if (!listed) return Tally::FitFamilyRule;
     const Key prefix = PrefixOfVerb(req.verb + 1);
-    for (const host::Announced& a : host::Rows()) {
+    for (const host::Announced& a : rows) {
         if (a.row.list != list || PrefixOf(a.row.id) != prefix) continue;
         want = a.row.name;
         return std::nullopt;
     }
     return Tally::FitFamilyArg;
+}
+
+std::optional<Tally> NameOfRequest(const N::PropActRequestPayload& req, void* piece, std::wstring& want) {
+    PP::Piece kind = PP::Piece::Poster;
+    names::List list = names::List::Posters;
+    const bool listed = PP::PieceOf(piece, kind) && PP::ListOf(piece, kind, list);
+    return ResolveRequest(req, listed, list, host::Rows(), want);
 }
 
 std::optional<Tally> Judge(N::Session&, uint8_t, const N::PropActRequestPayload& req, void* piece) {
@@ -366,13 +374,23 @@ bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload& req
 // The fields of the pieces' record the name owns, on every peer: the piece's `filename` rides strings[1][0]. The family's state is the
 // only writer of it (a record that births a copy leaves the class default); a record a client authors that the host applies (the
 // awaited birth, the hand mirror) is judged here.
-bool AcceptClientRecord(void* actor, uint8_t, const ue_wrap::save_record::SaveRecord& rec) {
-    if (rec.strings.size() < 2 || rec.strings[1].empty()) return true;
+// The core is pure: `announced` answers whether the host shows `name` in the piece's list (the host's table, in play), and a
+// record with no string at the claimed field is refused, since it names nothing to judge.
+using AnnouncedFn = bool (*)(const std::wstring& name, void* ctx);
+bool AcceptRecordName(const ue_wrap::save_record::SaveRecord& rec, bool listed, AnnouncedFn announced, void* ctx) {
+    if (rec.strings.size() < 2 || rec.strings[1].empty()) return false;
     const std::wstring& name = rec.strings[1][0];
     if (name.empty() || name == L"None") return true;
+    return listed && announced(name, ctx);
+}
+
+bool AcceptClientRecord(void* actor, uint8_t, const ue_wrap::save_record::SaveRecord& rec) {
     PP::Piece kind = PP::Piece::Poster;
     names::List list = names::List::Posters;
-    return PP::PieceOf(actor, kind) && PP::ListOf(actor, kind, list) && host::IsAnnounced(list, name);
+    const bool listed = PP::PieceOf(actor, kind) && PP::ListOf(actor, kind, list);
+    return AcceptRecordName(rec, listed, [](const std::wstring& name, void* ctx) {
+        return host::IsAnnounced(*static_cast<names::List*>(ctx), name);
+    }, &list);
 }
 
 const PF::WatchDef kWatches[] = {
@@ -432,6 +450,131 @@ Counts Read() {
     Counts c = g_counts;
     c.held = coop::prop_act_state::HeldOf(kStateKind);
     return c;
+}
+
+namespace {
+
+N::PropActRequestPayload RequestOf(uint8_t op, Key prefix) {
+    N::PropActRequestPayload req{};
+    req.family = static_cast<uint8_t>(N::PropActFamily::PictureName);
+    req.verb[0] = static_cast<char>(op);
+    if (op == kOpShow) PrefixToVerb(prefix, req.verb + 1);
+    return req;
+}
+
+host::Announced RowFor(names::List list, const wchar_t* name, uint8_t first) {
+    host::Announced a;
+    a.row.list = list;
+    a.row.name = name;
+    a.row.id[0] = first;
+    a.row.id[7] = 0x5A;
+    return a;
+}
+
+// The judge's resolution over a fixed row set.
+void TestJudge(const std::function<void(bool, const char*)>& check) {
+    const std::vector<host::Announced> rows = {
+        RowFor(names::List::Posters, L"first.png", 0x11),
+        RowFor(names::List::Posters, L"second.png", 0x11),   // the same id under another name: the first row's name wins
+        RowFor(names::List::Rugs, L"rug.png", 0x22),
+    };
+    std::wstring want;
+    check(!ResolveRequest(RequestOf(kOpClear, 0), true, names::List::Posters, rows, want) && want.empty(),
+          "the clear verb fits and names nothing");
+    check(ResolveRequest(RequestOf(kOpShow, PrefixOf(rows[0].row.id)), true, names::List::Posters, rows, want) == std::nullopt &&
+              want == L"first.png",
+          "a prefix of a row of the piece's list names that row");
+    check(ResolveRequest(RequestOf(kOpShow, PrefixOf(rows[1].row.id)), true, names::List::Posters, rows, want) == std::nullopt &&
+              want == L"first.png",
+          "one id under two names writes the first row's name");
+    Id unknown{};
+    unknown[0] = 0x77;
+    check(ResolveRequest(RequestOf(kOpShow, PrefixOf(unknown)), true, names::List::Posters, rows, want) == Tally::FitFamilyArg,
+          "a prefix no row has is refused as an argument");
+    check(ResolveRequest(RequestOf(kOpShow, PrefixOf(rows[2].row.id)), true, names::List::Posters, rows, want) == Tally::FitFamilyArg,
+          "a prefix of another list's row is refused as an argument: only the piece's own list is scanned");
+    check(ResolveRequest(RequestOf(kOpShow, PrefixOf(rows[0].row.id)), false, names::List::Posters, rows, want) == Tally::FitFamilyRule,
+          "a piece of no picture list is refused by the rule");
+    check(ResolveRequest(RequestOf(9, 0), true, names::List::Posters, rows, want) == Tally::FitFamilyArg,
+          "an op that is neither show nor clear is refused as an argument");
+    N::PropActRequestPayload stray = RequestOf(kOpClear, 0);
+    stray.verb[5] = 1;
+    check(ResolveRequest(stray, true, names::List::Posters, rows, want) == Tally::FitFamilyArg,
+          "a clear with a byte past the op is refused as an argument");
+    stray = RequestOf(kOpShow, PrefixOf(rows[0].row.id));
+    stray.verb[1 + kPrefixBytes] = 1;
+    check(ResolveRequest(stray, true, names::List::Posters, rows, want) == Tally::FitFamilyArg,
+          "a show with a byte past the prefix is refused as an argument");
+}
+
+bool OnlyShown(const std::wstring& name, void*) { return name == L"shown.png"; }
+
+ue_wrap::save_record::SaveRecord RecordNamed(const wchar_t* name) {
+    ue_wrap::save_record::SaveRecord rec;
+    rec.strings.resize(2);
+    rec.strings[1].push_back(name);
+    return rec;
+}
+
+// The awaited and hand records' judge, with the host's table stood in for by `OnlyShown`.
+void TestAccept(const std::function<void(bool, const char*)>& check) {
+    check(AcceptRecordName(RecordNamed(L""), true, &OnlyShown, nullptr), "a record with an empty name is accepted");
+    check(AcceptRecordName(RecordNamed(L"None"), true, &OnlyShown, nullptr), "a record naming None is accepted");
+    check(AcceptRecordName(RecordNamed(L"shown.png"), true, &OnlyShown, nullptr), "a record naming an announced picture is accepted");
+    check(!AcceptRecordName(RecordNamed(L"hidden.png"), true, &OnlyShown, nullptr), "a record naming an unannounced picture is refused");
+    check(!AcceptRecordName(RecordNamed(L"\x00e9t\x00e9.png"), true, &OnlyShown, nullptr), "a record naming a non-ASCII name is refused");
+    check(!AcceptRecordName(RecordNamed(std::wstring(61, L'a').append(L".png").c_str()), true, &OnlyShown, nullptr),
+          "a record naming a name over 60 units is refused");
+    check(!AcceptRecordName(RecordNamed(L"shown.png"), false, &OnlyShown, nullptr), "a record of a piece of no list is refused");
+    ue_wrap::save_record::SaveRecord bare;
+    check(!AcceptRecordName(bare, true, &OnlyShown, nullptr), "a record with no string group is refused");
+    bare.strings.resize(2);
+    check(!AcceptRecordName(bare, true, &OnlyShown, nullptr), "a record whose name group is empty is refused");
+}
+
+// The held names a table's eviction must keep: a held map seeded at boot, read through ForEachHeld, then emptied again.
+void TestHeld(const std::function<void(bool, const char*)>& check) {
+    names::Clear();
+    for (size_t i = 0; i < names::kMaxRows; ++i) {
+        names::Row r;
+        r.list = names::List::Posters;
+        r.name = std::to_wstring(i) + L".png";
+        r.id[0] = static_cast<uint8_t>(i);
+        r.id[1] = static_cast<uint8_t>(i >> 8);
+        r.id[2] = 0x58;
+        r.bytes = 10;
+        names::Take(r);
+    }
+    coop::prop_act_state::OnClientWorldReady();
+    const uint8_t zero[] = {'0', '.', 'p', 'n', 'g'};
+    const uint8_t other[] = {'1', '.', 'p', 'n', 'g'};
+    coop::prop_act_state::SeedHeldForSelftest(9, kStateKind, zero, sizeof(zero));
+    coop::prop_act_state::SeedHeldForSelftest(10, static_cast<uint8_t>(kStateKind + 1), other, sizeof(other));   // another family's kind: not read
+    IdSet used;
+    HeldReferenced(used);
+    check(used.size() == 1, "a name held for a copy not bound yet references the row of that name, and only a state of this kind");
+    names::Row past, past2;
+    past.list = past2.list = names::List::Posters;
+    past.name = L"past.png";
+    past2.name = L"past2.png";
+    past.id[2] = 0x59;
+    past2.id[2] = 0x5A;
+    past.bytes = past2.bytes = 10;
+    Id gone{};
+    check(names::Take(past, nullptr, &HeldReferenced, &gone) == names::Took::Evicted && gone[0] == 1 && gone[1] == 0,
+          "a full table keeps the row a held name references: the next oldest goes");
+    coop::prop_act_state::OnClientWorldReady();
+    check(names::Take(past2, nullptr, &HeldReferenced, &gone) == names::Took::Evicted && gone[0] == 0 && gone[1] == 0,
+          "with nothing held the oldest unreferenced row is the first");
+    names::Clear();
+}
+
+}  // namespace
+
+void SelfTestFamily(const std::function<void(bool, const char*)>& check) {
+    TestJudge(check);
+    TestAccept(check);
+    TestHeld(check);
 }
 
 }  // namespace coop::object_content::custom_picture
