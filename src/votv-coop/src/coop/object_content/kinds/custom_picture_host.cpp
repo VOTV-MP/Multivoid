@@ -79,7 +79,6 @@ struct Flight {
 uint64_t g_nextTag = 1;
 bool     g_swept = false;
 bool     g_installed = false;
-bool     g_settled = false;
 int64_t  g_lastReadMs = 0;    // steady-clock ms of the last readback's start
 int      g_dropped = 0;       // the drops said at WARN
 int      g_droppedGone = 0;   // the drops said at INFO: each counts against its own cap
@@ -323,15 +322,6 @@ void EnsureInstalled() {
         UE_LOGE("custom_picture: the host's watch on importAssets was refused -- a refresh of its pictures is not announced");
 }
 
-void SettleWatches() {
-    if (g_settled) return;
-    SG::ResolvePendingNames();
-    for (size_t i = 0; i < PP::kPieceCount; ++i)
-        if (!SG::NameWatchSettled(PP::PaintRow(static_cast<PP::Piece>(i)), kTagBase + static_cast<int>(i))) return;
-    if (!SG::NameWatchSettled(MGP::ImportAssetsRow(), kTagImport)) return;
-    g_settled = true;
-}
-
 // The render target's size for a source of `w` x `h`: its own size, the long side at most kMaxSide, never up.
 void TargetSize(int32_t w, int32_t h, int32_t& tw, int32_t& th) {
     tw = w;
@@ -506,7 +496,6 @@ void Clear() {
 void Tick() {
     if (!ActiveHost()) return;
     EnsureInstalled();
-    SettleWatches();
     if (!g_swept && coop::host_world_settle::Settled()) Sweep();
     Drain();
     StartNext();

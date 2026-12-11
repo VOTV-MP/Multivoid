@@ -184,6 +184,7 @@ void Clear() {
         g_counts = Counts{};
         ++g_generation;
     }
+    g_sendRetryAtMs = 0;
     Publish();
 }
 
@@ -227,7 +228,10 @@ void Withdraw(const Id& id) {
 
 size_t Queued() { return g_queue.size(); }
 
-void ClearQueued() { g_queue.clear(); }
+void ClearQueued() {
+    g_queue.clear();
+    g_sendRetryAtMs = 0;
+}
 
 namespace {
 
