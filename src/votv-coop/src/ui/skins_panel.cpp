@@ -60,13 +60,13 @@ void Render() {
     const auto& entries = coop::skins::Entries();
     const std::string current = coop::local_body::LocalSkinNameCopy();
 
-    ImGui::TextWrapped("%s", l10n::T("Your body skin -- what YOU see looking down and what OTHERS see. "
-                                     "Saved to multivoid.ini; restored on rejoin."));
-    ImGui::TextDisabled("%s", l10n::T("Skins come from converter .pak files under Content/Paks/LogicMods "
+    ImGui::TextWrapped("%s", l10n::T("Your body skin -- what you see looking down and what others see. "
+                                     "Your choice is saved and restored when you rejoin."));
+    ImGui::TextDisabled("%s", l10n::T("Skins come from .pak files under Content/Paks/LogicMods "
                                       "(any subfolder). One pak may carry several skins -- the four "
                                       "scientists ship together in scientists.pak."));
     ImGui::TextDisabled("%s", l10n::T("Preview tile = <skin name>.png/.bmp beside the pak."));
-    ImGui::TextDisabled("%s", l10n::T("Peers WITHOUT that pak see the default kel body instead."));
+    ImGui::TextDisabled("%s", l10n::T("Players without that pak see the default kel body instead."));
     ImGui::TextDisabled("%s", l10n::T("A pak that carries no skin (another mod's) is dropped from this "
                                       "list once the game has been asked -- it is not a skin."));
     if (ImGui::Button(l10n::Label(l10n::T("Refresh list"), "refresh_list"))) {
@@ -126,6 +126,7 @@ void Render() {
             clicked = ImGui::ImageButton("##tile", ui::overlay_backend::TextureRef(pv.srv), ImVec2(iw, ih));
         } else {
             clicked = ImGui::Button(e.name == coop::skins::kNativeSkinName
+                                        // deslop: allow hard-wrap -- a two-line label on a square tile: the name, then "(default)"
                                         ? l10n::Label(l10n::T("Dr. Kel\n(default)"), "dr_kel_default_")
                                         : l10n::Label(l10n::T("(no preview)"), "_no_preview_"),
                                     ImVec2(tileW, tileImgH));

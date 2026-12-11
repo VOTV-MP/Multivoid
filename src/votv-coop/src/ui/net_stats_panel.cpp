@@ -229,10 +229,10 @@ void RenderMenuPref() {
     if (ImGui::Checkbox(l10n::Label(l10n::T("Show network stats overlay"), "show_network_stats_overlay"), &on))
         coop::config::SetValue(::coop::config_registry::rows::ui_netstats, on ? "1" : "0");
     ImGui::SameLine();
-    ui::help_marker::HelpMarker(l10n::T("A compact live panel in the top-right corner: receive/send rate right\n"
-                                        "now (wire-level, includes protocol overhead), total downloaded/uploaded\n"
-                                        "this session, packets/s, peers + ping, and a 60 s rate graph.\n"
-                                        "Works for host and clients. Saved to multivoid.ini (ui.netstats)."));
+    ui::help_marker::HelpMarker(l10n::T("A compact live panel in the top-right corner: receive/send rate right now "
+                                        "(wire-level, includes protocol overhead), total downloaded/uploaded this "
+                                        "session, packets/s, peers + ping, and a 60 s rate graph. Works for host and "
+                                        "clients."));
     ImGui::TextDisabled("%s", l10n::T("Off by default; persists across sessions."));
 
     // Live readout -- doubles as a preview while the overlay itself is off.

@@ -259,6 +259,7 @@ void RenderBannedSection() {
                 ImGui::TextDisabled("%.8s", b.id);
                 if (ImGui::IsItemHovered()) {
                     char tip[256];
+                    // deslop: allow hard-wrap -- a two-line structured tooltip: the id, then the address
                     l10n::Fmt(tip, sizeof(tip), l10n::T("Player id %1$s\nAddress %2$s"), b.id,
                               b.address[0] ? b.address : l10n::T("not blocked"));
                     ImGui::SetTooltip("%s", tip);
@@ -339,8 +340,8 @@ void Render() {
     coop::roster::Snapshot rs;
     coop::roster::GetSnapshot(rs);
 
-    ImGui::TextDisabled("%s", l10n::T("Host administration. Bans follow the player and survive restarts;\n"
-                                      "the registry remembers every player who ever joined this host."));
+    ImGui::TextDisabled("%s", l10n::T("Host administration. Bans follow the player and survive restarts; the registry "
+                                      "remembers every player who ever joined this host."));
 
     RenderOnlineSection(rs);
     RenderOfflineSection();

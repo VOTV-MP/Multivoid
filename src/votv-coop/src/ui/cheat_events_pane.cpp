@@ -256,6 +256,7 @@ void RenderEvents() {
         if (hoveredBtn) {
             char tip[512];
             if (danger)
+                // deslop: allow hard-wrap -- a two-line structured tooltip: what the event is, then its warning
                 l10n::Fmt(tip, sizeof(tip), l10n::T("%1$s  |  %2$s\nCan wreck a save: Ctrl+click to trigger."), catName, mech);
             else
                 l10n::Fmt(tip, sizeof(tip), l10n::T("%1$s  |  %2$s"), catName, mech);

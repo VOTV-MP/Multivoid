@@ -477,11 +477,7 @@ msgid "2nd Victor server break"
 msgstr ""
 
 #: src/ui/net_stats_panel.cpp
-msgid ""
-"A compact live panel in the top-right corner: receive/send rate right\n"
-"now (wire-level, includes protocol overhead), total downloaded/uploaded\n"
-"this session, packets/s, peers + ping, and a 60 s rate graph.\n"
-"Works for host and clients. Saved to multivoid.ini (ui.netstats)."
+msgid "A compact live panel in the top-right corner: receive/send rate right now (wire-level, includes protocol overhead), total downloaded/uploaded this session, packets/s, peers + ping, and a 60 s rate graph. Works for host and clients."
 msgstr ""
 
 #: src/ui/content_offer_dialog.cpp
@@ -722,9 +718,7 @@ msgid "Code %s -- include it in a bug report"
 msgstr ""
 
 #: src/ui/dev_menu.cpp
-msgid ""
-"Colors your nick everywhere it shows -- nameplate, chat, player list --\n"
-"on every peer's screen. Synced live and to late joiners; persists."
+msgid "Colors your nick everywhere it shows -- nameplate, chat, player list -- on every peer's screen. Synced live and to late joiners; persists."
 msgstr ""
 
 #: src/ui/scoreboard.cpp
@@ -883,7 +877,7 @@ msgid "Day"
 msgstr ""
 
 #: src/ui/dev_menu.cpp
-msgid "Developer tools are hidden. Set [dev] devkeys=1 in multivoid.ini to show them."
+msgid "Developer tools are hidden. They are meant for people working on the mod."
 msgstr ""
 
 #: src/ui/voice_panel.cpp
@@ -1035,6 +1029,10 @@ msgid "Fired"
 msgstr ""
 
 #: src/ui/dev_menu.cpp
+msgid "Fixedsys (VOTV) is the game's terminal pixel font; JetBrains and Cascadia are monospace; Roboto is proportional."
+msgstr ""
+
+#: src/ui/dev_menu.cpp
 msgid "Forget every server you answered for? You will be asked again on each."
 msgstr ""
 
@@ -1100,9 +1098,7 @@ msgid "Host Game  -  choose a world"
 msgstr ""
 
 #: src/ui/admin_panel.cpp
-msgid ""
-"Host administration. Bans follow the player and survive restarts;\n"
-"the registry remembers every player who ever joined this host."
+msgid "Host administration. Bans follow the player and survive restarts; the registry remembers every player who ever joined this host."
 msgstr ""
 
 #: src/ui/server_browser_actions.cpp
@@ -1488,9 +1484,7 @@ msgid "Now: day %1$d, %2$02d:%3$02d"
 msgstr ""
 
 #: src/ui/dev_menu.cpp
-msgid ""
-"Off = your floating name/health bar disappears on every peer's\n"
-"screen -- synced live and to late joiners; persists across sessions."
+msgid "Off = your floating name/health bar disappears on every peer's screen -- synced live and to late joiners; persists across sessions."
 msgstr ""
 
 #: src/ui/net_stats_panel.cpp
@@ -1545,10 +1539,6 @@ msgstr ""
 msgid "Peer action notifications"
 msgstr ""
 
-#: src/ui/skins_panel.cpp
-msgid "Peers WITHOUT that pak see the default kel body instead."
-msgstr ""
-
 #: src/ui/net_stats_panel.cpp
 #, c-format
 msgid "Peers: %1$d,  worst ping %2$d ms"
@@ -1585,11 +1575,7 @@ msgid "Pictures (posters, rugs, flags, paintings)"
 msgstr ""
 
 #: src/ui/dev_menu.cpp
-msgid ""
-"Pictures and printed models a server's host made. Ask: a window on joining lists\n"
-"what the server offers, by kind; nothing downloads before you choose.\n"
-"Saved to multivoid.ini (content.custom). The host sees its own content\n"
-"whatever this says."
+msgid "Pictures and printed models a server's host made. Ask: a window on joining lists what the server offers, by kind; nothing downloads before you choose. The host sees its own content whatever this says."
 msgstr ""
 
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
@@ -1634,6 +1620,10 @@ msgstr ""
 
 #: src/ui/cheat_access_pane.cpp
 msgid "Players see only their own tools (teleport to you, unstuck, what you grant)."
+msgstr ""
+
+#: src/ui/skins_panel.cpp
+msgid "Players without that pak see the default kel body instead."
 msgstr ""
 
 #: src/ui/server_browser_panels.cpp src/ui/server_browser_rows.cpp
@@ -1824,13 +1814,6 @@ msgstr ""
 msgid "Saved keybind for %1$s removed: %2$s"
 msgstr ""
 
-#: src/ui/dev_menu.cpp
-msgid ""
-"Saved to multivoid.ini (ui.font.menu/chat/net/nameplate/toast,\n"
-"each with its own default). Fixedsys (VOTV) = game terminal pixel\n"
-"font; JetBrains/Cascadia monospace; Roboto proportional."
-msgstr ""
-
 #: src/ui/bug_report_pane.cpp
 #, c-format
 msgid "Saved: %1$s (%2$llu KB)"
@@ -1845,10 +1828,7 @@ msgid "Saving the report..."
 msgstr ""
 
 #: src/ui/dev_menu.cpp
-msgid ""
-"Scales the WHOLE overlay (menus, chat, nameplates) on top of the\n"
-"automatic resolution scale. Applies when you release the slider\n"
-"(the fonts re-bake). Saved to multivoid.ini (ui.scale)."
+msgid "Scales the whole overlay (menus, chat, nameplates) on top of the automatic resolution scale. Applies when you release the slider (the fonts re-bake)."
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
@@ -1918,17 +1898,11 @@ msgid "Sets the game's own clock. Jumping the day forward runs every event sched
 msgstr ""
 
 #: src/ui/dev_menu.cpp
-msgid ""
-"Show a chat line when another player changes their skin.\n"
-"Local preference; the host can also turn these off for\n"
-"everyone (ui.chat.skin_changes)."
+msgid "Show a chat line when another player changes their skin. Local preference; the host can also turn these off for everyone."
 msgstr ""
 
 #: src/ui/dev_menu.cpp
-msgid ""
-"Show a chat line when another player does a shared action\n"
-"(e.g. deletes an email). Local preference; persists across\n"
-"sessions (ui.chat.peer_actions)."
+msgid "Show a chat line when another player does a shared action (e.g. deletes an email). Local preference; persists across sessions."
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
@@ -1983,7 +1957,7 @@ msgid "Skins"
 msgstr ""
 
 #: src/ui/skins_panel.cpp
-msgid "Skins come from converter .pak files under Content/Paks/LogicMods (any subfolder). One pak may carry several skins -- the four scientists ship together in scientists.pak."
+msgid "Skins come from .pak files under Content/Paks/LogicMods (any subfolder). One pak may carry several skins -- the four scientists ship together in scientists.pak."
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
@@ -2965,7 +2939,7 @@ msgid "Your body skin (%s) could not be saved to multivoid.ini this launch -- it
 msgstr ""
 
 #: src/ui/skins_panel.cpp
-msgid "Your body skin -- what YOU see looking down and what OTHERS see. Saved to multivoid.ini; restored on rejoin."
+msgid "Your body skin -- what you see looking down and what others see. Your choice is saved and restored when you rejoin."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp

@@ -32,6 +32,7 @@
 #include "ui/server_settings_pane.h"
 #include "ui/skins_panel.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cctype>
 #include <cstdio>
@@ -102,15 +103,13 @@ void RenderChatPref() {
     if (ImGui::Checkbox(l10n::Label(l10n::T("Peer action notifications"), "peer_action_notifications"), &on))
         coop::config::SetValue(::coop::config_registry::rows::ui_chat_peer_actions,
                                on ? "1" : "0");
-    ImGui::TextDisabled("%s", l10n::T("Show a chat line when another player does a shared action\n"
-                                      "(e.g. deletes an email). Local preference; persists across\n"
-                                      "sessions (ui.chat.peer_actions)."));
+    ImGui::TextDisabled("%s", l10n::T("Show a chat line when another player does a shared action (e.g. deletes an "
+                                      "email). Local preference; persists across sessions."));
     bool skins = coop::config::ResolveFlag(::coop::config_registry::rows::ui_chat_skin_changes);
     if (ImGui::Checkbox(l10n::Label(l10n::T("Skin change messages"), "skin_change_messages"), &skins))
         coop::config::SetValue(::coop::config_registry::rows::ui_chat_skin_changes, skins ? "1" : "0");
-    ImGui::TextDisabled("%s", l10n::T("Show a chat line when another player changes their skin.\n"
-                                      "Local preference; the host can also turn these off for\n"
-                                      "everyone (ui.chat.skin_changes)."));
+    ImGui::TextDisabled("%s", l10n::T("Show a chat line when another player changes their skin. Local preference; the "
+                                      "host can also turn these off for everyone."));
 }
 
 // The local player's plate-visibility preference. SYNCED (a live NameplateChange plus the
@@ -119,8 +118,8 @@ void RenderNameplatePref() {
     bool on = coop::nameplate::LocalVisible();
     if (ImGui::Checkbox(l10n::Label(l10n::T("Show my nameplate to other players"), "show_my_nameplate_to_other_players"), &on))
         coop::config::SetValue(::coop::config_registry::rows::nameplate, on ? "1" : "0");
-    ImGui::TextDisabled("%s", l10n::T("Off = your floating name/health bar disappears on every peer's\n"
-                                      "screen -- synced live and to late joiners; persists across sessions."));
+    ImGui::TextDisabled("%s", l10n::T("Off = your floating name/health bar disappears on every peer's screen -- "
+                                      "synced live and to late joiners; persists across sessions."));
 
     // The local player's nick COLOUR preference. SYNCED (a live NickColorChange plus the Join
     // colour field for late joiners) and persisted (multivoid.ini nick_color=). Committed on a
@@ -177,8 +176,8 @@ void RenderNameplatePref() {
                                    coop::nick_color::IniTextFor(packed).c_str());
         }
     }
-    ImGui::TextDisabled("%s", l10n::T("Colors your nick everywhere it shows -- nameplate, chat, player list --\n"
-                                      "on every peer's screen. Synced live and to late joiners; persists."));
+    ImGui::TextDisabled("%s", l10n::T("Colors your nick everywhere it shows -- nameplate, chat, player list -- on "
+                                      "every peer's screen. Synced live and to late joiners; persists."));
 }
 
 // Overlay fonts -- GRANULAR per surface: chat, the net-stats widget, the nameplates
@@ -201,9 +200,8 @@ void RenderFontPref() {
         ImGui::PopID();
     }
     ImGui::TextDisabled("%s", l10n::T("Each surface picks its own family; applies on the next frame."));
-    ImGui::TextDisabled("%s", l10n::T("Saved to multivoid.ini (ui.font.menu/chat/net/nameplate/toast,\n"
-                                      "each with its own default). Fixedsys (VOTV) = game terminal pixel\n"
-                                      "font; JetBrains/Cascadia monospace; Roboto proportional."));
+    ImGui::TextDisabled("%s", l10n::T("Fixedsys (VOTV) is the game's terminal pixel font; JetBrains and Cascadia are "
+                                      "monospace; Roboto is proportional."));
 
     // UI size: a multiplier on top of the resolution factor. Applied on slider
     // RELEASE, not per drag frame -- each apply re-bakes the font atlas (a
@@ -228,9 +226,8 @@ void RenderFontPref() {
         coop::config::SetValue(::coop::config_registry::rows::ui_scale, v);
     }
     ImGui::SameLine();
-    ui::help_marker::HelpMarker(l10n::T("Scales the WHOLE overlay (menus, chat, nameplates) on top of the\n"
-                                        "automatic resolution scale. Applies when you release the slider\n"
-                                        "(the fonts re-bake). Saved to multivoid.ini (ui.scale)."));
+    ui::help_marker::HelpMarker(l10n::T("Scales the whole overlay (menus, chat, nameplates) on top of the automatic "
+                                        "resolution scale. Applies when you release the slider (the fonts re-bake)."));
     ImGui::TextDisabled("%s", l10n::T("Everything scales with the screen automatically; this is your extra zoom."));
 }
 
@@ -260,10 +257,9 @@ void RenderContentPref() {
         ImGui::EndCombo();
     }
     ImGui::SameLine();
-    ui::help_marker::HelpMarker(l10n::T("Pictures and printed models a server's host made. Ask: a window on joining lists\n"
-                                        "what the server offers, by kind; nothing downloads before you choose.\n"
-                                        "Saved to multivoid.ini (content.custom). The host sees its own content\n"
-                                        "whatever this says."));
+    ui::help_marker::HelpMarker(l10n::T("Pictures and printed models a server's host made. Ask: a window on joining "
+                                        "lists what the server offers, by kind; nothing downloads before you choose. "
+                                        "The host sees its own content whatever this says."));
     ImGui::Spacing();
 
     const bool asking = CP::Asking();
@@ -303,8 +299,8 @@ void RenderWorldRules() { ui::world_rules_panel::Render(); }
 // Organized by who uses it and then by the GAME'S OWN DOMAINS: Host tools (the host's cheats: items, economy,
 // events, entities, the world) ; Player tools (a client's own tools, and the same cheats when the host allows them) ;
 // World (the rules in force) ; Network ; Administration ; Cosmetics ; Report a bug (the bug-report form) ; and the
-// developer's diagnostics under Player -- there is no catch-all category, per the folder-concept rule. Network subs
-// are placeholders.
+// developer's diagnostics under Player -- there is no catch-all category, per the folder-concept rule. Network's
+// Session is the one empty (dev-only) sub.
 const std::vector<Cat>& Tree() {
     static const std::vector<Cat> kTree = {
         // The developer's diagnostics: hidden unless [dev] devkeys is on. What a host or a player uses is below.
@@ -400,6 +396,42 @@ const char* Name(const char* name, bool dev) { return dev ? name : l10n::T(name)
 // -> only non-dev (Cosmetics) shows; the menu itself is always available.
 bool g_devMode = false;
 
+// The window's size and place, in the pixels of the scale it was last fitted at. A size authored with S() is a
+// snapshot of the scale at that instant: the window was first sized when the overlay's scale was whatever it was
+// then, and a later change of the scale (the viewport settling, the UI size slider) or of the display left the
+// pixels where they were, so the window outgrew a smaller game window. It is refitted whenever the scale or the
+// display changes, and never otherwise, so a window the player moves or resizes is left alone.
+// Render thread only.
+constexpr float kFirstPos = 60.0f;   // ImGui's own place for a new window
+ImVec2 g_winPos(kFirstPos, kFirstPos);
+ImVec2 g_winSize(0.0f, 0.0f);
+ImVec2 g_fitDisplay(0.0f, 0.0f);
+float  g_fitScale = 0.0f;            // 0 = never fitted: the first use
+
+void PlaceWindow() {
+    const ImVec2 display = ImGui::GetIO().DisplaySize;
+    const float scale = ui::scale::Ui();
+    // The minimum yields to a display smaller than it, so the window never exceeds what is on screen.
+    const ImVec2 minSize(std::min(S(720.f), display.x), std::min(S(320.f), display.y));
+    ImGui::SetNextWindowSizeConstraints(minSize, display);
+    if (g_fitScale == scale && g_fitDisplay.x == display.x && g_fitDisplay.y == display.y) return;
+    ImVec2 size = g_fitScale > 0.0f ? ImVec2(g_winSize.x * scale / g_fitScale, g_winSize.y * scale / g_fitScale)
+                                    : ImVec2(S(820.f), S(460.f));
+    size.x = std::clamp(size.x, minSize.x, display.x);
+    size.y = std::clamp(size.y, minSize.y, display.y);
+    const ImVec2 pos(std::clamp(g_winPos.x, 0.0f, display.x - size.x), std::clamp(g_winPos.y, 0.0f, display.y - size.y));
+    ImGui::SetNextWindowSize(size, ImGuiCond_Always);
+    ImGui::SetNextWindowPos(pos, ImGuiCond_Always);
+    g_fitScale = scale;
+    g_fitDisplay = display;
+}
+
+// After Begin: what the window is now, for the next refit to scale from.
+void NoteWindow() {
+    g_winPos = ImGui::GetWindowPos();
+    g_winSize = ImGui::GetWindowSize();
+}
+
 }  // namespace
 
 void Init() {
@@ -473,13 +505,10 @@ void Render() {
         g_selSub = nullptr;
     }
 
-    // Wider default plus a MIN-size constraint, so the content panel is never cramped enough to
-    // need widening by hand on every open. The minimum applies even when imgui.ini saved a
-    // narrower size, so an already-too-narrow window self-corrects on the next open and can
-    // still be grown.
-    ImGui::SetNextWindowSize(ImVec2(S(820.f), S(460.f)), ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSizeConstraints(ImVec2(S(720.f), S(320.f)), ImVec2(100000.0f, 100000.0f));
-    if (!ImGui::Begin("VOTV Coop  -  Menu (F1)", nullptr, ImGuiWindowFlags_NoCollapse)) {
+    PlaceWindow();
+    const bool open = ImGui::Begin("VOTV Coop  -  Menu (F1)", nullptr, ImGuiWindowFlags_NoCollapse);
+    NoteWindow();
+    if (!open) {
         ImGui::End();
         return;
     }
@@ -523,15 +552,19 @@ void Render() {
     ImGui::SameLine();
 
     // Right: the selected subcategory's controls.
-    ImGui::BeginChild("##content", ImVec2(0, 0), ImGuiChildFlags_Borders);
+    // The pane's text wraps to the pane instead of running past its edge, and a row of controls wider than the pane
+    // scrolls sideways: a line of this pane is never cut off with no way to read it.
+    ImGui::BeginChild("##content", ImVec2(0, 0), ImGuiChildFlags_Borders, ImGuiWindowFlags_HorizontalScrollbar);
     if (g_selCat && g_selSub) {
         ImGui::TextDisabled("%s  >  %s", Name(g_selCat->name, g_selCat->dev), Name(g_selSub->name, g_selSub->dev));
         ImGui::Separator();
         int shown = 0;
+        ImGui::PushTextWrapPos(0.0f);
         for (const auto& it : g_selSub->items) {
             if (it.dev && !devMode) continue;
             if (it.render) { it.render(); ++shown; }
         }
+        ImGui::PopTextWrapPos();
         if (shown == 0)
             ui::pane_state::PaneState(ui::pane_state::PaneKind::Empty, l10n::T("This page has no controls yet."), nullptr);
         if (::coop::dev::f1_tour_drill::Armed())
@@ -557,8 +590,7 @@ void Render() {
             if (g_devMode && !::coop::dev_gate::Allowed())
                 ImGui::TextWrapped("%s", l10n::T("As a client you see only what the host allows you."));
             else
-                ImGui::TextWrapped("%s", l10n::T("Developer tools are hidden. Set [dev] devkeys=1 in "
-                                                  "multivoid.ini to show them."));
+                ImGui::TextWrapped("%s", l10n::T("Developer tools are hidden. They are meant for people working on the mod."));
         }
     }
     ImGui::EndChild();

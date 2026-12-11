@@ -105,14 +105,17 @@ ViewRow MakeRow(const GR::RuleField& f, const GP::Row* row, const GP::LockInputs
         if (row->unlockAchievements.empty()) {
             char line[256];
             l10n::Fmt(line, sizeof(line),
+                      // deslop: allow hard-wrap -- the game's own two-line lock message, headline then instruction
                       l10n::T("This rule is day-locked!\nUnlock this rule by playing past day %d"), row->unlockDay);
             out.description = line;
         } else {
+            // deslop: allow hard-wrap -- the game's own two-line lock message, headline then instruction
             out.description = l10n::T("This rule is achievement-locked!\n"
                                       "Unlock this rule by getting following achievements:");
             for (const std::string& a : row->unlockAchievements) {
                 const bool held = std::find(lock.achievements.begin(), lock.achievements.end(), a) !=
                                   lock.achievements.end();
+                // deslop: allow bracket-badge -- the game's own held and missing marker beside each achievement
                 out.description += "\n- " + a + (held ? " [O]" : " [X]");
             }
         }
