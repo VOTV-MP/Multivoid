@@ -1,8 +1,9 @@
 // coop/dev/f1_tour_drill.h -- [dev] the F1 tour: every pane the menu offers this peer, shown once, by readiness.
 //
-// For the rig's `f1tour` verb, which captures the window on each page. Armed by the row f1_tour_drill=on|red_skip on
-// ONE peer of a host-and-client pair, so the role gates are settled: the host starts at `rig: READY peer-world-ready`,
-// the client at `rig: READY joined`. It opens the menu and, for each pane of ui::dev_menu::OfferedPanes, selects it,
+// For the rig's `f1tour` verb, which captures the window on each page. Armed by the row f1_tour_drill=on|red_skip, on
+// either peer or on both at once (each tours its own set): the host starts at `rig: READY hosting`, the client at
+// `rig: READY joined`, and then once its offered set has held still for 30 frames, so the role gates are settled.
+// It opens the menu and, for each pane of ui::dev_menu::OfferedPanes, selects it,
 // waits until the render thread drew it twice (the probe reads the layout from the second frame), and says
 //   f1-probe <cat>|<sub> hscroll_px=<n> frame_px=<n>   the pane's horizontal overflow, its framed-control height
 //   f1-tour: PAGE <cat>|<sub>                          the rig captures the window now
@@ -18,7 +19,7 @@ namespace coop::dev::f1_tour_drill {
 // The row is on or red_skip. Latched on first call; a static bool load after that.
 bool Armed();
 
-// Every readiness milestone the rig is told (coop/session/rig_ready.h): the host's peer-world-ready and the client's
+// Every readiness milestone the rig is told (coop/session/rig_ready.h): the host's hosting and the client's
 // joined start the tour and open the menu. Any thread.
 void OnMilestone(const char* milestone);
 

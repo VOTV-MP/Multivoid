@@ -28,7 +28,7 @@
 namespace coop::rig_ready {
 
 // Each milestone also reaches the dependency dump, the flashlight setup, the verdict self-test, the minimized-join drill, the ragdoll
-// body drill and the F1 tour (peer-world-ready, joined), called directly (test code), and then the milestone list.
+// body drill and the F1 tour (hosting, joined), called directly (test code), and then the milestone list.
 //
 // The milestone list (rig_ready.cpp). Thread: the caller's. Four milestones are said on the game thread (hosting,
 // world-ready, joined, peer-world-ready), and solo-world on the menu-autoload thread the timeline thread starts.

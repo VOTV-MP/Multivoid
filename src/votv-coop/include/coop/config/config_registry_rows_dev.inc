@@ -697,8 +697,8 @@ CFG_ENUM(browser_filter_drill, "browser_filter_drill", "dev", "off", "off|green|
     "red_incompatible and red_locked leave that box's servers in the list, red_ini skips the ini write, red_hint sets no "
     "explanation. 'rig: VERDICT browser-filter'. Writes the two browser.hide_* rows.")
 CFG_ENUM(f1_tour_drill, "f1_tour_drill", "dev", "off", "off|on|red_skip", "VOTVCOOP_F1_TOUR_DRILL",
-    "Drill (ONE peer of a host-and-client pair, driven by the rig's f1tour verb): after the peer's readiness line "
-    "(the host's peer-world-ready, the client's joined) it opens the F1 menu and selects each pane the menu offers "
+    "Drill (the host, the client or both, driven by the rig's f1tour verb): after the peer's readiness line "
+    "(the host's hosting, the client's joined) it opens the F1 menu and selects each pane the menu offers "
     "that peer, in tree order, logging 'f1-probe <cat>|<sub> hscroll_px=<n> frame_px=<n>' and 'f1-tour: PAGE "
     "<cat>|<sub>', then waits for the rig's multivoid-f1tour.next file beside the exe before the next pane. "
     "'rig: VERDICT f1-tour': PASS when every offered pane was shot, FAIL naming a pane offered but not toured, "

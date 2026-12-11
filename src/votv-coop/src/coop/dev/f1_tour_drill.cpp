@@ -29,6 +29,8 @@ constexpr uint64_t kBoundMs = 60000;
 constexpr uint64_t kPollMs = 1000;
 // ImGui sizes a child from the previous frame's content: the probe is read on the second frame a pane is drawn.
 constexpr int kDrawnFrames = 2;
+// Frames the offered set must hold still before the tour starts.
+constexpr int kStableFrames = 30;
 
 enum class Arm { Off, On, RedSkip };
 
@@ -52,6 +54,8 @@ struct Pane {
 // Set by the milestone (any thread); everything below it is the render thread's.
 std::atomic<bool> g_milestone{false};
 Step              g_step = Step::Start;
+std::vector<ui::dev_menu::PaneRef> g_seen;   // the offered set of the last frame, while the start waits for it to settle
+int               g_stableFrames = 0;
 std::vector<Pane> g_panes;       // the offered panes at the start, in Tree() order
 size_t            g_idx = 0;     // the pane being asked for or shot
 size_t            g_skip = SIZE_MAX;   // red_skip: the one pane left out
@@ -82,6 +86,13 @@ bool Held(const std::vector<ui::dev_menu::PaneRef>& list, const Pane& p) {
     for (const auto& r : list)
         if (p.cat == r.cat && p.sub == r.sub) return true;
     return false;
+}
+
+bool SameList(const std::vector<ui::dev_menu::PaneRef>& a, const std::vector<ui::dev_menu::PaneRef>& b) {
+    if (a.size() != b.size()) return false;
+    for (size_t i = 0; i < a.size(); ++i)
+        if (std::strcmp(a[i].cat, b[i].cat) != 0 || std::strcmp(a[i].sub, b[i].sub) != 0) return false;
+    return true;
 }
 
 bool Started(const char* cat, const char* sub) {
@@ -126,7 +137,7 @@ bool Armed() {
 
 void OnMilestone(const char* milestone) {
     if (!Armed() || !milestone) return;
-    if (std::strcmp(milestone, "peer-world-ready") != 0 && std::strcmp(milestone, "joined") != 0) return;
+    if (std::strcmp(milestone, "hosting") != 0 && std::strcmp(milestone, "joined") != 0) return;
     if (g_milestone.exchange(true, std::memory_order_acq_rel)) return;
     ui::imgui_overlay::SetVisible(true);
     UE_LOGI("%s: %s -- the menu opens and the tour starts", kTag, milestone);
@@ -144,13 +155,26 @@ void Tick() {
     const uint64_t now = ::GetTickCount64();
     switch (g_step) {
     case Step::Start: {
+        // The role gates are read each frame from state the session publishes after its readiness line, so the tour
+        // starts on the first set that stays the same for kStableFrames frames, and a set that changes later is
+        // the INVALID of Judge.
+        if (g_stepMs == 0) g_stepMs = now;
         std::vector<ui::dev_menu::PaneRef> offered;
         ui::dev_menu::OfferedPanes(offered);
-        if (offered.empty()) {
-            End(RV::Outcome::Invalid, "no pane is offered to this peer");
+        if (offered.empty() || !SameList(offered, g_seen)) {
+            g_seen = offered;
+            g_stableFrames = 0;
+        } else if (++g_stableFrames < kStableFrames) {
+            return;
+        } else {
+            for (const auto& r : offered) g_panes.push_back({r.cat, r.sub, false});
+        }
+        if (g_panes.empty()) {
+            if (now - g_stepMs > kBoundMs)
+                End(RV::Outcome::Invalid, offered.empty() ? "no pane is offered to this peer"
+                                                           : "the offered set never held still");
             return;
         }
-        for (const auto& r : offered) g_panes.push_back({r.cat, r.sub, false});
         if (WhichArm() == Arm::RedSkip) g_skip = g_panes.size() - 1;
         UE_LOGI("%s: OFFERED %zu pane(s)", kTag, g_panes.size());
         Go(Step::Ask);
