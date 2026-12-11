@@ -76,6 +76,11 @@ struct Decoded {
 // customWall_wetConcrete_C, customWall_rad_C, poster_C, poster_c_C, poster_treehouse_C, nail_C, nail_ax_C,
 // nail_ax_super_C, nail_ball_C, nail_long_C, nail_super_C, nail_pin_C.
 bool IsFamilyName(const std::wstring& name);
+// Whether two class names are one: the engine keeps one spelling per name whatever the case it was asked in, so poster_C reads
+// back as poster_c where the level's posters registered that spelling first (the drill's poster arm logs it). Case-blind,
+// the whole length (a name with a NUL inside is not the name before it). The drill's red poster_case_off compares letter for
+// letter.
+bool SameClassName(const std::wstring& a, const wchar_t* b);
 inline constexpr size_t kFamilyCount = 14;
 const wchar_t* FamilyName(size_t index);  // the names above, in order; null past kFamilyCount
 

@@ -73,7 +73,7 @@ bool Bounded(uint64_t now, const char* what) {
     return true;
 }
 
-// Both clients have posted `base`-<their slot>.
+// Every client of the arm (both, or the poster arms' one) has posted `base`-<their slot>.
 bool ClientsSaid(const char* base) {
     std::string text;
     const int clients = IsPosterArm() ? 1 : kClients;
@@ -347,7 +347,7 @@ void HostTick(coop::net::Session& session) {
         // The poster arm has one client and the host's poster alone.
         if (!session.IsSlotWorldReady(1) || (!IsPosterArm() && !session.IsSlotWorldReady(2)) ||
             !ClientsSaid("bsd-ready")) {
-            Bounded(now, "no word that both clients' replays settled");
+            Bounded(now, "no word that every client's replay settled");
             return;
         }
         if (IsPosterArm()) StageH3();
@@ -382,10 +382,6 @@ void HostTick(coop::net::Session& session) {
         return;
     case Phase::H3Sent:
         g_posterEid = EidOf(g_poster.Get());
-        if (IsPosterArm() && g_posterEid && WasRefused(N::kBuildingStateBirth, g_posterEid)) {
-            End(Outcome::Fail, "h3: the host did not write the birth of its poster eid=%u, so no client hears of it", g_posterEid);
-            return;
-        }
         if (!g_posterEid || !HasSent(N::kBuildingStateBirth, g_posterEid)) {
             Bounded(now, "h3: the lane sent no birth of the poster");
             return;
@@ -396,7 +392,7 @@ void HostTick(coop::net::Session& session) {
         if (ClientsSaid("bsd-ok4") && IsPosterArm())
             End(Outcome::Pass, "a poster the host placed, of the class the level's posters have, reached the client and stands");
         else if (ClientsSaid("bsd-ok4")) StageH5();
-        else Bounded(now, "h3: no word of both clients judging the mark and their own damage call");
+        else Bounded(now, "h3: no word of every client judging the mark (and, but in the poster arms, its own damage call)");
         return;
     case Phase::H5Sent: {
         if (!HasSent(N::kBuildingStateDestroy, g_wallEid)) {

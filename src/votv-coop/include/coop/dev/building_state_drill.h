@@ -1,18 +1,18 @@
 // coop/dev/building_state_drill.h -- [dev] the building state drill: the host's walls and posters are born, changed and
 // removed on every client, and a client cannot change one. Ini building_state_drill / env VOTVCOOP_BUILDING_STATE_DRILL on
-// all three peers (a host and two clients), VOTVCOOP_CAN_DIR absolute, a fresh host world, the second client rejoining
-// (its second life sets VOTVCOOP_BUILDING_STATE_REJOIN=1). Events only; a FAIL ends the drill, a bound says INVALID. Each
-// host act is followed by a `mark` op on the wire kind, on the lane of the op before it, so the client judges at the mark.
+// all three peers (a host and two clients; one client in the poster arms), VOTVCOOP_CAN_DIR absolute, a fresh host world,
+// the second client rejoining (its second life sets VOTVCOOP_BUILDING_STATE_REJOIN=1). Events only; a FAIL ends the drill,
+// a bound says INVALID. Each host act is followed by a `mark` op on the wire kind, on the lane of the op before it.
 //   h1 an unfinished wall and a wall as addWall builds them: each copy has the host's key and transform and health.
 //   h2 the host damages the wall: the copy's health and crack are the mark's. h3 a poster: its transform is the mark's.
 //   h4 a client's own damage call on its copy returns with the health unchanged. h5 the host destroys the wall: it is gone.
 //   h7 the host builds a wall from an unfinished wall the clients hold: that copy is gone and the wall stands once. h8 the
-//   first client calls each building tool a client has by reflection (building_inert's six rows) and each must cancel and ask
-//   for the hint. h6 the second client rejoins; the host builds and damages a wall at its cut: it and every piece of the
-//   first life stands exactly once, health and crack as the host's.
+//   first client calls each building tool a client has by reflection (building_inert's six rows): each cancels and asks for
+//   the hint. h6 the second client rejoins: a wall built and damaged at its cut and every first-life piece stand once, as the host's.
 // Values: off | green | birth_off (h1) | xform_off (h1) | record_off (h2) | crack_off (h2) | inert_off (h4) | destroy_off
-// (h5) | swap_destroy_off (h7) | replay_state_off (h6) | dupe_on_rejoin (h6) | client_build_off (h8) | build_hint_off (h8):
-// each skips one step of the lane and its leg FAILs. The host ends on `rig: VERDICT building-state PASS` after h6.
+// (h5) | swap_destroy_off (h7) | replay_state_off (h6) | dupe_on_rejoin (h6) | client_build_off (h8) | build_hint_off (h8),
+// each skipping one step so its leg FAILs; poster (h3 alone, one client, the level's poster class) and its red poster_case_off
+// (names compared letter for letter: no birth written, h3 FAILs). PASS after h6, or after h3 in the poster arm.
 
 #pragma once
 

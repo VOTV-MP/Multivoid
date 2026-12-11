@@ -6,6 +6,7 @@
 #include "coop/building/building_join.h"  // DestroyPiece
 #include "coop/building/building_lifecycle.h"  // Tick
 #include "coop/building/building_nail.h"  // OnAdopted
+#include "coop/building/building_state.h"  // SameClassName
 #include "coop/dev/building_join_drill.h"
 #include "coop/dev/building_state_drill.h"
 #include "coop/element/bind_wait.h"
@@ -91,7 +92,7 @@ void Record(const Entry& e, Resolution r) {
 
 // Bind `actor`, found by `e`'s key, to the host's id. One id per actor, and the copy is never replaced.
 Outcome Bind(const Entry& e, void* actor) {
-    if (R::ClassNameOf(actor) != e.cls) {
+    if (!coop::building_state::SameClassName(R::ClassNameOf(actor), e.cls.c_str())) {
         UE_LOGW("building_adopt: eid=%u key='%ls' names a '%ls' here, not the host's '%ls' -- not bound", e.eid,
                 (e.byOrig ? e.orig : e.key).c_str(), R::ClassNameOf(actor).c_str(), e.cls.c_str());
         return Outcome::Refused;
@@ -187,7 +188,7 @@ void* OwnCopy(const Entry& e, const std::wstring& key, void* indexed) {
         void* const c = ref.Get();
         if (!c) continue;
         anyLive = true;
-        if (!e.gone && R::ClassNameOf(c) != e.cls) continue;
+        if (!e.gone && !coop::building_state::SameClassName(R::ClassNameOf(c), e.cls.c_str())) continue;
         const coop::element::ElementId held = coop::element::Registry::Get().EidForActor(c);
         if (held != coop::element::kInvalidId) {
             if (!e.gone && held == e.eid) return c;

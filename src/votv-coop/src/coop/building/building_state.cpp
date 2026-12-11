@@ -116,17 +116,9 @@ bool NailRecordInBounds(const SR::SaveRecord& r, const char*& why) {
     return true;
 }
 
-// The engine keeps one spelling per name whatever the case it was asked in, so a class the game calls poster_C reads back as
-// poster_c when another asset registered that spelling first (the level's own posters do): a name is a family's by its
-// letters, not their case. The drill's red poster_case_off compares them letter for letter, as before.
-bool SameName(const std::wstring& a, const wchar_t* b) {
-    if (coop::dev::building_state_drill::CurrentArm() == coop::dev::building_state_drill::Arm::PosterCaseOff) return a == b;
-    return _wcsicmp(a.c_str(), b) == 0;
-}
-
 bool InBounds(const SR::SaveRecord& r, const std::wstring& cls, const char*& why) {
     if (!IsFamilyName(r.className)) return Bad(why, "a record of a class outside the family");
-    if (!cls.empty() && !SameName(r.className, cls.c_str())) return Bad(why, "a record whose class is not the op's");
+    if (!cls.empty() && !SameClassName(r.className, cls.c_str())) return Bad(why, "a record whose class is not the op's");
     if (!coop::building_enrol::WireableKey(r.key)) return Bad(why, "a record whose key names no piece");
     // The transform: quaternion, location, scale.
     for (float f : r.xform)
@@ -195,9 +187,15 @@ void Refuse(const char* why, uint8_t op) {
 
 }  // namespace
 
+bool SameClassName(const std::wstring& a, const wchar_t* b) {
+    if (coop::dev::building_state_drill::CurrentArm() == coop::dev::building_state_drill::Arm::PosterCaseOff) return a == b;
+    const size_t n = std::wcslen(b);
+    return a.size() == n && _wcsnicmp(a.c_str(), b, n) == 0;
+}
+
 bool IsFamilyName(const std::wstring& name) {
     for (const wchar_t* f : kFamily)
-        if (SameName(name, f)) return true;
+        if (SameClassName(name, f)) return true;
     return false;
 }
 
@@ -205,7 +203,7 @@ const wchar_t* FamilyName(size_t index) { return index < kFamilyCount ? kFamily[
 
 bool IsNailName(const std::wstring& name) {
     for (size_t i = kFamilyCount - kNailCount; i < kFamilyCount; ++i)
-        if (SameName(name, kFamily[i])) return true;
+        if (SameClassName(name, kFamily[i])) return true;
     return false;
 }
 
@@ -216,7 +214,8 @@ bool NailEndKeyCarriable(const std::wstring& key) {
 bool NailBroken(const SR::SaveRecord& rec) { return !rec.bools.empty() && !rec.bools[0].empty() && rec.bools[0][0] != 0; }
 
 bool IsHealthWallName(const std::wstring& name) {
-    return name == L"customWall_C" || name == L"customWall_wetConcrete_C" || name == L"customWall_rad_C";
+    return SameClassName(name, L"customWall_C") || SameClassName(name, L"customWall_wetConcrete_C") ||
+           SameClassName(name, L"customWall_rad_C");
 }
 
 bool EncodeBirth(uint32_t eid, bool damaged, const std::wstring& key, const std::wstring& cls, const SR::SaveRecord& rec,

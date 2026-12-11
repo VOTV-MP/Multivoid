@@ -39,11 +39,12 @@ struct Pose {
 
 // ---- building_state_drill.cpp: shared state and reads ----
 
-// A verdict said, and the drill over: a FAIL runs no later leg.
+// A verdict said, and the drill over: a FAIL runs no later leg, and a second verdict is not said.
 bool Done();
 void Finish();
 template <class... Args>
 void End(coop::rig_verdict::Outcome o, const char* fmt, Args... args) {
+    if (Done()) return;
     coop::rig_verdict::Say(kTag, o, fmt, args...);
     Finish();
 }
@@ -55,13 +56,12 @@ bool IsPosterArm();
 // The host element id of a piece or prop actor, 0 when it has none.
 uint32_t EidOf(void* actor);
 // HOST: what the lane's send point (building_birth::dev::SentHook) said since the last ForgetSends, in order. HasSent says
-// whether `op` for `eid` reached it (in a red arm: was skipped there). A send the transport refused while green leaves no
-// client told, which is a bound: INVALID.
+// whether `op` for `eid` reached it (in a red arm: was skipped there). An op the host could not write is a FAIL in every
+// arm; a send the transport refused while green leaves no client told, which is a bound: INVALID. False once either has
+// ended the drill, so its caller runs no later leg.
 void WatchSends();
 void ForgetSends();
 bool HasSent(uint8_t op, uint32_t eid);
-// HOST: the send point said `op` for `eid` was not sent (not written, refused, or skipped by a red).
-bool WasRefused(uint8_t op, uint32_t eid);
 
 // The angle between two headings in degrees, 0..180.
 float AngleDiff(float a, float b);

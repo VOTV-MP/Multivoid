@@ -49,9 +49,12 @@ bool SendReplayState(coop::net::Session& session, int slot, void* actor, const c
 void Clear();
 
 namespace dev {
-// Called after each op the lane sent, with whether the transport took it (false too where a drill red skipped the send):
+// What became of an op at the lane's send point: sent, refused by the transport (a dying link), not written (its record
+// could not be read or encoded, or it is past the transport's ceiling), or skipped by a drill red.
+enum class SendOutcome : uint8_t { Sent, Refused, NotWritten, Skipped };
+// Called at each op's send point with its outcome (a nail whose end key no client takes is refused before it, by design):
 // the building state drill waits on its leg's op.
-using SentFn = void (*)(uint8_t op, uint32_t eid, bool sent);
+using SentFn = void (*)(uint8_t op, uint32_t eid, SendOutcome outcome);
 SentFn& SentHook();
 // The drill's expected state for `eid`, on the wire kind, host only and only while the drill is on.
 bool SendMark(uint32_t eid, const coop::building_state::Mark& mark);

@@ -95,13 +95,14 @@ uint32_t EidOf(void* actor) {
 
 namespace {
 // What the lane's send point said since the last act, in order: an op and the id it was for.
+using SendOutcome = coop::building_birth::dev::SendOutcome;
 struct Sent {
-    uint8_t  op;
-    uint32_t eid;
-    bool     sent;
+    uint8_t     op;
+    uint32_t    eid;
+    SendOutcome outcome;
 };
 std::vector<Sent> g_sent;
-void OnSent(uint8_t op, uint32_t eid, bool sent) { g_sent.push_back(Sent{op, eid, sent}); }
+void OnSent(uint8_t op, uint32_t eid, SendOutcome outcome) { g_sent.push_back(Sent{op, eid, outcome}); }
 }  // namespace
 
 void WatchSends() {
@@ -110,19 +111,17 @@ void WatchSends() {
 
 void ForgetSends() { g_sent.clear(); }
 
-bool WasRefused(uint8_t op, uint32_t eid) {
-    for (const Sent& s : g_sent)
-        if (s.op == op && s.eid == eid && !s.sent) return true;
-    return false;
-}
-
 bool HasSent(uint8_t op, uint32_t eid) {
     for (const Sent& s : g_sent) {
         if (s.op != op || s.eid != eid) continue;
-        if (!s.sent && IsGreenArm())
-            End(coop::rig_verdict::Outcome::Invalid, "the lane's op %u for eid=%u was not written or refused by the transport, so no client was told",
+        // A piece the lane could not write is the lane's defect in every arm; a link that refused it leaves no client told.
+        if (s.outcome == SendOutcome::NotWritten)
+            End(coop::rig_verdict::Outcome::Fail, "the host did not write the lane's op %u for eid=%u, so no client hears of it",
                 static_cast<unsigned>(op), eid);
-        return true;
+        else if (s.outcome == SendOutcome::Refused && IsGreenArm())
+            End(coop::rig_verdict::Outcome::Invalid, "the lane's op %u for eid=%u was refused by the transport, so no client was told",
+                static_cast<unsigned>(op), eid);
+        return !Done();
     }
     return false;
 }

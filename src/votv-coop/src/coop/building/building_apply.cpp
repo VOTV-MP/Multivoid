@@ -147,7 +147,8 @@ void NoteNail(uint32_t eid, void* actor, const BS::NailSuffix* suffix, const SR:
 // The op for a piece this client holds a bound copy of, checked against what the row says it is.
 void ApplyBound(const coop::element::Building& row, void* actor, uint32_t eid, const std::wstring& cls, const SR::SaveRecord& rec,
                 bool damaged, const BS::NailSuffix* suffix) {
-    if (row.GetTypeName() != Narrow(cls) || row.GetName() != Narrow(rec.key)) {
+    const std::string rowCls = row.GetTypeName();
+    if (!BS::SameClassName(std::wstring(rowCls.begin(), rowCls.end()), cls.c_str()) || row.GetName() != Narrow(rec.key)) {
         ++g_stats.refused;
         UE_LOGW("building_apply: eid=%u names a '%ls' key='%ls' and its copy here is a '%s' key='%s' -- not applied", eid,
                 cls.c_str(), rec.key.c_str(), row.GetTypeName().c_str(), row.GetName().c_str());

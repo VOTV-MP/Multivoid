@@ -138,6 +138,7 @@ bool Send(N::Session& s, std::vector<uint8_t>& blob, uint8_t op, uint32_t eid) {
             UE_LOGW("building_birth: the record of eid=%u is %zu bytes, past the %zu the transport carries -- this piece is "
                     "not synced",
                     eid, blob.size(), coop::blob_chunks::MaxBlobBytes());
+        if (g_sentHook) g_sentHook(op, eid, dev::SendOutcome::NotWritten);
         return false;
     }
     const bool sent = coop::blob_chunks::SendBlob(&s, N::ReliableKind::BuildingState, g_seq++, blob);
@@ -151,11 +152,11 @@ bool Send(N::Session& s, std::vector<uint8_t>& blob, uint8_t op, uint32_t eid) {
     } else {
         ++g_sent;
     }
-    if (g_sentHook) g_sentHook(op, eid, sent);
+    if (g_sentHook) g_sentHook(op, eid, sent ? dev::SendOutcome::Sent : dev::SendOutcome::Refused);
     return sent;
 }
 
-// The drill's red that skips a send: said once, and the sent hook told the send point was reached with nothing sent (op 0: no hook).
+// The drill's red that skips a send: said once, and the sent hook told Skipped (op 0: no hook).
 bool DevOff(BSD::Arm arm, const char* name, uint8_t op, uint32_t eid) {
     if (BSD::CurrentArm() != arm) return false;
     static bool sSaid[BSD::kArmCount] = {};
@@ -165,7 +166,7 @@ bool DevOff(BSD::Arm arm, const char* name, uint8_t op, uint32_t eid) {
         sSaid[i] = true;
         UE_LOGW("building_birth: [dev] building_state_drill=%s -- the host skips that send", name);
     }
-    if (op != 0 && g_sentHook) g_sentHook(op, eid, false);
+    if (op != 0 && g_sentHook) g_sentHook(op, eid, dev::SendOutcome::Skipped);
     return true;
 }
 
@@ -232,7 +233,7 @@ void SendBirth(N::Session& s, void* actor, uint32_t eid, coop::element::Building
     if (!read ||
         !BS::EncodeBirth(eid, row.DamagedSinceLoad(), Widen(row.GetName()), Widen(row.GetTypeName()), p.rec, p.Suffix(), blob)) {
         UE_LOGW("building_birth: the birth of '%s' eid=%u could not be written -- not sent", row.GetTypeName().c_str(), eid);
-        if (g_sentHook) g_sentHook(N::kBuildingStateBirth, eid, false);
+        if (g_sentHook) g_sentHook(N::kBuildingStateBirth, eid, dev::SendOutcome::NotWritten);
         return;
     }
     if (!Send(s, blob, N::kBuildingStateBirth, eid)) return;
@@ -252,6 +253,7 @@ void SendState(N::Session& s, void* actor, uint32_t eid, coop::element::Building
     if (read && !EndKeysSendable(p, eid)) return;
     if (!read || !BS::EncodeState(eid, row.DamagedSinceLoad(), p.rec, p.Suffix(), blob)) {
         UE_LOGW("building_birth: the state of '%s' eid=%u could not be written -- not sent", row.GetTypeName().c_str(), eid);
+        if (g_sentHook) g_sentHook(N::kBuildingStateState, eid, dev::SendOutcome::NotWritten);
         return;
     }
     const uint64_t digest = Digest(blob);
@@ -344,7 +346,7 @@ void OnPieceEnd(const coop::element::death_seam::Death& death) {
         DevOff(BSD::Arm::NailDestroyOff, "nail_destroy_off", N::kBuildingStateDestroy, death.eid))
         return;
     // [dev] the swap's red: an unfinished wall the toolgun replaced is not announced as gone, a wall's destroy still is.
-    if (row->GetTypeName() == "customWall_unfinished_C" &&
+    if (BS::SameClassName(Widen(row->GetTypeName()), L"customWall_unfinished_C") &&
         DevOff(BSD::Arm::SwapDestroyOff, "swap_destroy_off", N::kBuildingStateDestroy, death.eid))
         return;
     std::vector<uint8_t> blob;
