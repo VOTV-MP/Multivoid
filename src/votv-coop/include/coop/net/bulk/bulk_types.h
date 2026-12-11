@@ -62,6 +62,9 @@ struct StreamRef {
 struct Result {
     bool                  ok = false;
     std::shared_ptr<void> data;
+    // The Apply builds an engine object of a decoded picture (a texture and its resource update): the receiver's drain lets one
+    // such apply run per game-thread tick and keeps the rest queued, in order.
+    bool                  heavyApply = false;
 };
 
 // kAdmitted: the value AdmitBegin returns when the stream may start; any other Reason refuses it.

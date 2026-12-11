@@ -252,7 +252,8 @@ public:
         // A kind that decoded off the game thread reads its pixels and never these bytes: no second copy of them rides along.
         if (!decoded) v->bytes = std::make_shared<const B::Bytes>(raw);
         v->decoded = std::move(decoded);
-        return B::Result{true, std::move(v)};
+        const bool heavy = v->decoded != nullptr;   // its apply makes a texture: the drain lands one such picture a tick
+        return B::Result{true, std::move(v), heavy};
     }
 
     // Game thread. False is a failed step: the stream ends sink-refused and Aborted does not follow.

@@ -7,6 +7,7 @@
 
 #include "ue_wrap/core/log.h"
 
+#include <iterator>
 #include <utility>
 #include <vector>
 
@@ -126,7 +127,18 @@ void BulkReceiver::DrainResults_() {
         std::lock_guard<std::mutex> lk(mu_);
         take.swap(results_);
     }
+    // At most one decoded picture lands per call: the later ones go back to the FRONT of the queue, in order, and the next tick
+    // (dirty_ is set again below) takes the next. Every other result is applied as it comes.
+    std::deque<Posted> later;
+    bool landedHeavy = false;
     for (Posted& p : take) {
+        if (p.outcome.reason == Reason::Applied && p.outcome.result.heavyApply) {
+            if (landedHeavy) {
+                later.push_back(std::move(p));
+                continue;
+            }
+            landedHeavy = true;
+        }
         OutboxEntry e;
         bool apply = false;
         {
@@ -166,6 +178,13 @@ void BulkReceiver::DrainResults_() {
         } else {
             Finish_(e, &p.outcome.result);
         }
+    }
+    if (!later.empty()) {
+        {
+            std::lock_guard<std::mutex> lk(mu_);
+            results_.insert(results_.begin(), std::make_move_iterator(later.begin()), std::make_move_iterator(later.end()));
+        }
+        dirty_.store(true, std::memory_order_release);
     }
 }
 
