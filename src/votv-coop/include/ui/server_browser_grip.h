@@ -21,6 +21,8 @@ constexpr float kWindowH = 662.f;
 
 // Reads the size from the config once; kept across menu instances, so a rebuilt browser opens at the size it was left at.
 void LoadSize();
+// Reads it again from the rows: they were put back and the open window follows them on its next tick.
+void Reload();
 float Width();
 float Height();
 

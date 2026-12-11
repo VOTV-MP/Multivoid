@@ -45,6 +45,9 @@ constexpr int kSteps = 8;
 constexpr float kSlackUnits = 4.f;
 // How far past the least size the drag back goes, in widget-space pixels.
 constexpr long kOvershootPx = 100;
+// Menu ticks with the posted button down and no drag begun before the press is judged to have started none: the browser reads
+// the press on the tick it sees it, so one more tick settles it, and a third leaves no doubt.
+constexpr int kPressTicks = 3;
 
 enum class Arm { Off, Green, RedReleased };
 
@@ -98,6 +101,7 @@ long     g_travelX = 0, g_travelY = 0; // the pointer's travel when the last sto
 float    g_roomUx = 0.f, g_roomUy = 0.f;
 bool     g_rowsTouched = false;
 long     g_origW = 0, g_origH = 0;
+int      g_pressTicks = 0;             // the ticks the press has been down with no drag begun
 
 void Go(Step s) {
     g_step = s;
@@ -121,6 +125,7 @@ void PutRowsBack() {
     if (g_origH == MinHl()) coop::config::ResetValue(::coop::config_registry::rows::browser_height);
     else coop::config::SetValue(::coop::config_registry::rows::browser_height, b);
     g_rowsTouched = false;
+    N::ReloadWindowSize();   // the open window held the drill's last size, which the rows no longer say
     UE_LOGI("browser-resize: rows put back to %ldx%ld", g_origW, g_origH);
 }
 
@@ -262,13 +267,19 @@ void Tick(void* menu, bool browserShown) {
             Finish(RV::Outcome::Invalid, "the game window was not found to post to");
             return;
         }
+        g_pressTicks = 0;
         Go(Step::WaitDrag);
         return;
 
     case Step::WaitDrag:
         // The press is read on a menu tick after its message is delivered; the browser starts the drag when the pointer is on
-        // the grip, which the aim confirmed by the same test.
-        if (!Reading(r) || !r.dragging) return;
+        // the grip, which the aim confirmed by the same test. A press the browser has had its ticks to read and that started no
+        // drag is the feature failing, and is said now: the bound below is for a message that never arrives.
+        if (!Reading(r) || !r.dragging) {
+            if (ui::native_pointer::LeftDown() && ++g_pressTicks >= kPressTicks)
+                Finish(RV::Outcome::Fail, "the press on the grip started no drag");
+            return;
+        }
         if (WhichArm() == Arm::RedReleased && g_leg == Leg::Grow) {
             // The red arm: the press ends before the pointer moves.
             if (!PC::PostUp(g_aim)) {

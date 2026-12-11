@@ -56,6 +56,7 @@ float g_dragMaxW = 0.f, g_dragMaxH = 0.f;   // the screen's size, read once when
 // The size has not been held to the screen since the window was built or shown: the screen's layout is not there to read on
 // the build tick or the first of a showing, so it is tried each tick until it measures.
 bool  g_screenPending = false;
+bool  g_applyPending = false;   // the size changed under an open window (Reload): written to the widgets on the next live tick
 
 // The screen's size in Slate units: the scrim fills it. False when it has no laid-out rect to read.
 bool ScreenSize(float& w, float& h) {
@@ -172,6 +173,14 @@ void LoadSize() {
     g_winH = (std::max)(kWindowH, static_cast<float>(h));
 }
 
+void Reload() {
+    g_winW = 0.f;
+    LoadSize();
+    // Only the numbers here: the caller may be a world change, whose widgets are about to die. The next live tick writes them.
+    g_applyPending = true;
+    g_screenPending = true;
+}
+
 float Width()  { return g_winW; }
 float Height() { return g_winH; }
 
@@ -203,6 +212,10 @@ void MaxSize(float& maxW, float& maxH) {
 void OnShown() { g_screenPending = true; }
 
 void Tick() {
+    if (g_applyPending && !g_dragging) {
+        g_applyPending = false;
+        ApplyWindowSize();
+    }
     // A drag holds the size itself, and a screen not yet laid out has nothing to hold it to.
     float sw = 0.f, sh = 0.f;
     if (!g_screenPending || g_dragging || !ScreenSize(sw, sh)) return;

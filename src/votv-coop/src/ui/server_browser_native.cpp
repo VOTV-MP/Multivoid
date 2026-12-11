@@ -380,6 +380,8 @@ bool IsOpen() { return g_page.Shown(); }
 
 void* GripBox() { return grip::Box(); }
 
+void ReloadWindowSize() { grip::Reload(); }
+
 bool ReadWindow(WindowReading& out) {
     ue_wrap::FVector2D tl{}, sz{};
     if (!g_frame || grip::Width() < 1.f || !U::WidgetScreenRect(g_frame, tl, sz) || sz.X < 1.f) return false;

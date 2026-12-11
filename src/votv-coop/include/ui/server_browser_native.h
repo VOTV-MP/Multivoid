@@ -65,6 +65,8 @@ struct WindowReading {
 };
 void* GripBox();
 bool ReadWindow(WindowReading& out);
+// The window takes the size the rows hold now, on its next tick: the drill puts the rows back and the open window goes with them.
+void ReloadWindowSize();
 
 // Which row the pointer is on, and which row is chosen; -1 or empty when none. Read-only, and
 // it exists because those two facts had no observer outside the pixels: hover was silently
