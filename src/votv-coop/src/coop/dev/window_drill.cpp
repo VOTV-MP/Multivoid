@@ -28,6 +28,7 @@
 #include "ue_wrap/devices/window_canvas.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
+#include "ue_wrap/world/world_instances.h"
 
 #include <windows.h>
 
@@ -90,7 +91,8 @@ uint64_t g_phaseAt = 0;
 int g_acts = 0;                        // steps of the arm's action taken
 uint32_t g_hostHash = 0, g_markedSeq = 0;
 bool g_actedSeen = false;              // HOST: the client said its step is done
-void* g_sponge = nullptr;
+void* g_sponge = nullptr;               // CLIENT: the sponge in the hand, once the equip made it
+bool g_pickedUp = false;               // CLIENT: the pickup call was made
 
 uint64_t Now() { return ::GetTickCount64(); }
 char Who() { return g_isHost ? 'H' : 'C'; }
@@ -189,8 +191,9 @@ bool GlassPoint(float dx, ue_wrap::FVector& out) {
     return true;
 }
 
-// A sponge made and put in the local hand as a pickup does, with water in it (the window's own verb needs `power` above 0).
-const char* HoldSponge() {
+// A sponge made and picked up as a player's own pickup does. The pickup DESTROYS the spawned actor and the hand slot's equip makes
+// a new one (the hand item, `holding_actor`), so the spawned pointer is dead from here: HeldSponge finds the hand's.
+const char* PickUpSponge() {
     void* const player = coop::players::Registry::Get().Local();
     void* const cls = ue_wrap::asset_load::LoadObjectByPath(kSpongePath);
     ue_wrap::FVector at{};
@@ -199,11 +202,22 @@ const char* HoldSponge() {
     bool collected = false;
     if (!sponge || !E::CallMainPlayerHoldObject(player, sponge, collected) || !collected)
         return "this client's own sponge could not be spawned and held";
-    const int32_t power = R::FindPropertyOffset(R::ClassOf(sponge), L"power");
-    if (power < 0) return "the sponge has no `power`";
-    const float one = 1.f;
-    std::memcpy(static_cast<uint8_t*>(sponge) + power, &one, sizeof(one));
-    g_sponge = sponge;
+    return nullptr;
+}
+
+// The sponge in the local hand, with water in it (the window's own verb needs `power` above 0); null while the hand's item is not made.
+void* HeldSponge() {
+    void* const player = coop::players::Registry::Get().Local();
+    void* found[8];
+    const int32_t n = player ? ue_wrap::world_instances::Find(L"prop_sponge_C", found, 8) : 0;
+    for (int32_t i = 0; i < n; ++i) {
+        if (!WC::HoldsActor(player, found[i])) continue;
+        const int32_t power = R::FindPropertyOffset(R::ClassOf(found[i]), L"power");
+        if (power < 0) return nullptr;
+        const float one = 1.f;
+        std::memcpy(static_cast<uint8_t*>(found[i]) + power, &one, sizeof(one));
+        return found[i];
+    }
     return nullptr;
 }
 
@@ -330,11 +344,18 @@ void ClientActs() {
             return;
         }
         if (!g_sponge) {
-            if (const char* why = HoldSponge()) {
-                Invalid("%s", why);
+            if (!g_pickedUp) {
+                if (const char* why = PickUpSponge()) {
+                    Invalid("%s", why);
+                    return;
+                }
+                g_pickedUp = true;
+                Fact("the client picked a sponge up");
                 return;
             }
-            Fact("the client holds a sponge");
+            g_sponge = HeldSponge();   // the hand item is made by the equip, on a later step than the pickup call
+            if (g_sponge) Fact("the client holds a sponge");
+            else Overdue("the hand's sponge");
             return;
         }
         if (g_acts < 3) {
@@ -485,6 +506,7 @@ void OnDisconnect() {
     g_st = St::WaitWorld;
     g_acts = 0;
     g_sponge = nullptr;
+    g_pickedUp = false;
     g_actedSeen = false;
 }
 
