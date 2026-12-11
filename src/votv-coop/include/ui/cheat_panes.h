@@ -37,10 +37,8 @@ void RenderEntities();
 // World: weather and the clock (host only).
 void RenderWorld();
 
-// Player cheats: the host's switch that lets its players use the cheat tools (host only).
-void RenderPlayerCheats();
-
-// Myself: moving and helping one's own body -- teleport to the host, unstuck, and the local tools the host grants.
+// Myself: moving and helping one's own body -- teleport to the host, unstuck, restore vitals (host only), and the local
+// tools the host grants.
 void RenderMyself();
 
 }  // namespace ui::cheat_panes

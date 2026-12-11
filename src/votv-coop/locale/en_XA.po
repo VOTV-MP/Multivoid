@@ -959,8 +959,8 @@ msgstr "[[Let players use cheats]]"
 msgid "Let players whose Multivoid build differs from this server's join -- an unofficial build when this server runs the official one, the official build when this server runs a modified one. Applies to the next joins; players already in stay."
 msgstr "[[Let players whose Multivoid build differs from this server's join -- an unofficial build when this server runs the official one, the official build when this server runs a modified one. Applies to the next joins; players already in stay.]]"
 
-msgid "Let the players in this game use the host's cheat tools: spawn items, add or remove points and trigger events. Their requests are sent to the host, which checks and runs each one; the host's own tools are always its own. Off by default."
-msgstr "[[Let the players in this game use the host's cheat tools: spawn items, add or remove points and trigger events. Their requests are sent to the host, which checks and runs each one; the host's own tools are always its own. Off by default.]]"
+msgid "Let the players in this game use the host's cheat tools: spawn items, add or remove points and trigger events. Their requests are sent to the host, which checks and runs each one; the host's own tools are always its own. While it is on, players see Items, Economy and Events under Player tools, each use is logged on the host's machine and shown in its chat, players are offered only the safe events and no explosives, and story events and anything that moves players stay the host's alone. Off by default."
+msgstr "[[Let the players in this game use the host's cheat tools: spawn items, add or remove points and trigger events. Their requests are sent to the host, which checks and runs each one; the host's own tools are always its own. While it is on, players see Items, Economy and Events under Player tools, each use is logged on the host's machine and shown in its chat, players are offered only the safe events and no explosives, and story events and anything that moves players stay the host's alone. Off by default.]]"
 
 msgid "Levels"
 msgstr "[[Levels]]"
@@ -1270,9 +1270,6 @@ msgstr "[[Play voices through the game's sound]]"
 msgid "Player"
 msgstr "[[Player]]"
 
-msgid "Player cheats"
-msgstr "[[Player cheats]]"
-
 #, c-format
 msgid ""
 "Player id %1$s\n"
@@ -1293,9 +1290,6 @@ msgstr "[[Player tools]]"
 
 msgid "Players"
 msgstr "[[Players]]"
-
-msgid "Players see only their own tools (teleport to you, unstuck, what you grant)."
-msgstr "[[Players see only their own tools (teleport to you, unstuck, what you grant).]]"
 
 msgid "Players without that pak see the default kel body instead."
 msgstr "[[Players without that pak see the default kel body instead.]]"
@@ -1944,9 +1938,6 @@ msgstr "[[The server is full.]]"
 msgid "The server list gave a bad address for this host."
 msgstr "[[The server list gave a bad address for this host.]]"
 
-msgid "The setting is saved with your other server settings and is also under Administration > Server settings."
-msgstr "[[The setting is saved with your other server settings and is also under Administration > Server settings.]]"
-
 msgid "The signaling server could not reach the host."
 msgstr "[[The signaling server could not reach the host.]]"
 
@@ -2379,9 +2370,6 @@ msgstr "[[Your own volume for each player's voice; only you hear the change.]]"
 #, c-format
 msgid "Your player id %s"
 msgstr "[[Your player id %s]]"
-
-msgid "Your players now see Items, Economy and Events under Player tools. Each use is a request you check and run: it is logged on your machine and shown in your chat. Players are offered only the safe events and no explosives; story events and anything that moves players stay yours alone."
-msgstr "[[Your players now see Items, Economy and Events under Player tools. Each use is a request you check and run: it is logged on your machine and shown in your chat. Players are offered only the safe events and no explosives; story events and anything that moves players stay yours alone.]]"
 
 msgid "Your saved keybinds are off: the game's own key list could not be read."
 msgstr "[[Your saved keybinds are off: the game's own key list could not be read.]]"

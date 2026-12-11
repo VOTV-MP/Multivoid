@@ -1218,7 +1218,7 @@ msgstr ""
 msgid "Let a player's clip through the world take them to the backrooms and the game's two secret maps, each player alone. Off, the clip does nothing for anyone in the session, and a player already there stays until their visit ends."
 msgstr ""
 
-#: include/coop/config/config_registry_rows.inc src/ui/cheat_access_pane.cpp
+#: include/coop/config/config_registry_rows.inc
 msgid "Let players use cheats"
 msgstr ""
 
@@ -1227,7 +1227,7 @@ msgid "Let players whose Multivoid build differs from this server's join -- an u
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
-msgid "Let the players in this game use the host's cheat tools: spawn items, add or remove points and trigger events. Their requests are sent to the host, which checks and runs each one; the host's own tools are always its own. Off by default."
+msgid "Let the players in this game use the host's cheat tools: spawn items, add or remove points and trigger events. Their requests are sent to the host, which checks and runs each one; the host's own tools are always its own. While it is on, players see Items, Economy and Events under Player tools, each use is logged on the host's machine and shown in its chat, players are offered only the safe events and no explosives, and story events and anything that moves players stay the host's alone. Off by default."
 msgstr ""
 
 #: src/ui/voice_panel.cpp
@@ -1631,10 +1631,6 @@ msgstr ""
 msgid "Player"
 msgstr ""
 
-#: src/ui/dev_menu.cpp
-msgid "Player cheats"
-msgstr ""
-
 #: src/ui/admin_panel.cpp
 #, c-format
 msgid ""
@@ -1657,10 +1653,6 @@ msgstr ""
 
 #: src/ui/dev_menu.cpp src/ui/voice_panel_players.cpp
 msgid "Players"
-msgstr ""
-
-#: src/ui/cheat_access_pane.cpp
-msgid "Players see only their own tools (teleport to you, unstuck, what you grant)."
 msgstr ""
 
 #: src/ui/skins_panel.cpp
@@ -2502,10 +2494,6 @@ msgstr ""
 msgid "The server list gave a bad address for this host."
 msgstr ""
 
-#: src/ui/cheat_access_pane.cpp
-msgid "The setting is saved with your other server settings and is also under Administration > Server settings."
-msgstr ""
-
 #: src/coop/net/end_reason.cpp
 msgid "The signaling server could not reach the host."
 msgstr ""
@@ -3066,10 +3054,6 @@ msgstr ""
 #: src/ui/scoreboard.cpp
 #, c-format
 msgid "Your player id %s"
-msgstr ""
-
-#: src/ui/cheat_access_pane.cpp
-msgid "Your players now see Items, Economy and Events under Player tools. Each use is a request you check and run: it is logged on your machine and shown in your chat. Players are offered only the safe events and no explosives; story events and anything that moves players stay yours alone."
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp

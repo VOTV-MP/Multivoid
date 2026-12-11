@@ -317,7 +317,6 @@ const std::vector<Cat>& Tree() {
             { L10N_MARK("Entities"),  { { &ui::cheat_panes::RenderEntities, false } }, false },
             { L10N_MARK("World"),     { { &ui::cheat_panes::RenderWorld, false } }, false },
             { L10N_MARK("Myself"),    { { &ui::cheat_panes::RenderMyself, false } }, false },
-            { L10N_MARK("Player cheats"), { { &ui::cheat_panes::RenderPlayerCheats, false } }, false, Gate::HostRole },
         }, false, Gate::Authority },
         // A client's tools: its own body and the local tools the host grants always; the same Items, Economy and
         // Events panes as the host's when the host lets players use cheats (each use is a request the host runs).

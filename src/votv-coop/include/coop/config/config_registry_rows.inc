@@ -343,7 +343,9 @@ CFG_LABEL(world_ragdoll_plush, L10N_MARK("Fallen players fall as the plush Kel")
 CFG_FLAG(net_allow_player_cheats, "net.allow_player_cheats", "net", false, "VOTVCOOP_NET_ALLOW_PLAYER_CHEATS",
     L10N_MARK("Let the players in this game use the host's cheat tools: spawn items, add or remove points and trigger "
     "events. Their requests are sent to the host, which checks and runs each one; the host's own tools are always its "
-    "own. Off by default."))
+    "own. While it is on, players see Items, Economy and Events under Player tools, each use is logged on the host's "
+    "machine and shown in its chat, players are offered only the safe events and no explosives, and story events and "
+    "anything that moves players stay the host's alone. Off by default."))
 CFG_ROWFLAGS(net_allow_player_cheats, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(net_allow_player_cheats, L10N_MARK("Let players use cheats"))
 CFG_INT(voice_jitter_threshold, "voice.jitter_threshold", "voice", 3, 0, 60, nullptr,

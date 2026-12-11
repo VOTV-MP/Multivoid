@@ -146,9 +146,10 @@ The host, and a solo player, also see **Host tools**, with no developer switch: 
 game lists, from its own prop renderer's name table, searchable, with a count, spawned in front of the host
 or at any player in the session), Economy (the balance, preset steps and a custom amount, added or removed),
 Events (the game's events by kind; a red event, one that advances the story or moves players, needs a
-Ctrl+click), Entities (the game's creatures), World (snow, the clock, and helpers for the players: restore
-vitals for everyone or one player, bring the clients or one player to the host, go to a player), Myself
-(the free camera and position readout the host grants itself) and, on a host, Player cheats. A client sees
+Ctrl+click), Entities (the game's creatures), World (snow and the clock) and Myself (restore vitals, the free
+camera and position readout the host grants itself). What the host's tools do to other players is in
+Administration > Players: restore vitals, bring to the host and go to a player, for one row or for everyone.
+A client sees
 **Player tools** instead: Myself (unstuck onto the nearest safe floor, the free camera and position readout when
 the host grants them) and, only while the host's setting "Let players use cheats" (`net.allow_player_cheats`,
 a replicated server row, off by default, also in Administration > Server settings) is on and the host has not withheld the

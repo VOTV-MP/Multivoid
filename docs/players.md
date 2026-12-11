@@ -503,7 +503,7 @@ host. A setting that holds a password is never set or shown by command.
 
 The host's F1 **Host tools** (Items, Economy, Events, Entities, World; see [ui.md](ui.md)) are the host's alone. The
 server setting "Let players use cheats", `net.allow_player_cheats`, is off by default; changed with `/set` or by the
-checkbox in Host tools > Player cheats, it persists with the host's other settings and tells every player when it
+checkbox in Administration > Server settings, it persists with the host's other settings and tells every player when it
 changes. The host can also withhold the right from one player: the permission node `multivoid.dev.local.cheats` is
 granted by default and projected to each client like the other local grants (Source's `sv_cheats` is the master switch,
 MTA's per-right check the per-player layer). While the setting is on and the right is held, a client's menu offers
