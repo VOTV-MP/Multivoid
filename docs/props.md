@@ -41,7 +41,7 @@ save-backed class the game adds is carried without a change here. A record that 
 this peer has not created yet waits under its key until that prop appears, because a key survives
 the destroy-and-recreate that made the record need to travel in the first place. A newer record
 for the same key replaces the waiting one whether it applies at once or waits too, so an older
-record never lands on top of a newer one.
+record never lands on top of a newer one. A record or a container's contents past one blob (56,092 bytes; a full cardboard box measured 60 to 64 KB, a loaded drone storage 64 to 141 KB) cross as one bulk stream, host to client and client to host, through the lane's own ingest and a per-peer feeder that keeps the newest state last (`coop/props/record_bulk_sink`, `coop/props/record_feeder`, [send-path.md](send-path.md)); a record for a prop destroyed here is dropped, not parked. `[?]` Not run on a rig yet: `coop/dev/bulk_record_drill`.
 
 Drive boxes and reel cases also publish after each native `upd` mutation, including consecutive
 changes in one frame. A timed notification window would discard a distinct insertion or lid change
@@ -388,7 +388,7 @@ text is the prop's save record and crosses on the record lane above with no mess
   published text included, and the claim table, so it reads the text as last published and is
   denied the editor while another peer holds it; the close then reaches it as an ordinary record.
 - **The ceiling.** A record over 56,092 bytes (one blob, less the slot set's head: `coop/props/disc_record_ceiling.h`, the
-  disc slot's ceiling too) is refused with its size logged once per key and stays on the editing peer.
+  disc slot's ceiling too) crosses as a bulk stream instead of chunks, up to 512 KB (128 KB from a client), so a long text is carried whole.
 
 A page torn out of a notebook is `prop_notebook_paper_C`, born by a client's prop birth route
 (`coop/props/prop_drop_intent`). The drawn pixels of `prop_paper_drawable_C` are in no save

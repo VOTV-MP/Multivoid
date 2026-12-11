@@ -168,6 +168,24 @@ transfer hands the transport a rate times an elapsed time per pulse and keeps th
 own buffer. Deliberate divergence: MTA has to integrate because RakNet publishes no queue depth,
 while GameNetworkingSockets does, so the mod bounds the depth directly and has nothing to drift.
 
+### A blob past the chunk ceiling
+
+A blob rides the Default lane as at most 255 chunks of 220 bytes (56,100 bytes), and a body over it
+is never cut. Two lanes carry payloads that can pass it: a prop's save record and a container's
+contents (a full cardboard box measured 60 to 64 KB, a loaded drone storage 64 to 141 KB). They send
+such a body as one stream of the bulk transfer's record type (`coop/props/record_bulk_sink`): deflated
+on the worker, at most 512 KB raw from the host and 128 KB from a client, paced on the Transfer lane.
+That lane is not ordered against Default, so a stream could land after a newer small publish of the
+same key. The per-peer feeder (`coop/props/record_feeder`) keeps the order: a key over the ceiling, or
+one already waiting or streaming to that peer, is marked dirty there and is built from live state at
+its turn, one stream outstanding for each peer and lane, so the newest state is the last to land. A
+stream's end is read at the next tick (a busy or not-yet-ready peer: the key stays dirty on a
+backoff; a refusal: the key is dropped and its content latched by hash; the peer leaving: its feeder
+is cleared), and a key's first crossing waits for the peer's backlog and join queue to empty.
+MTA keeps its latent transfers on their own ordered channel (`CLatentTransferManager`) and leaves
+their order against element packets to the data's owner; here the owner is the lane. `[?]` Unproven
+on a rig: `coop/dev/bulk_record_drill` (`VOTVCOOP_BULK_RECORD_DRILL=bigrecord|bigorder|bigjoin|bigdrop`).
+
 ## Who owns what
 
 | State | Owner |
@@ -176,6 +194,7 @@ while GameNetworkingSockets does, so the mod bounds the depth directly and has n
 | The delivery and round trip of a link | the sending end, which measures both; the receiving end counts the same reliable bytes independently, so the estimate is checkable against a second measurement |
 | Admission into a send buffer | the sender, per slot, re-anchored on the transport's own pending total at each link sample |
 | The bulk pump's pacing | the send path's refusals, which the pump reads as backpressure rather than as an error |
+| The order of a record or contents stream against the small publishes after it | the feeder, one for each peer and lane: the newer publish of a key waits behind the stream outstanding to that peer |
 
 ## Wire messages
 
