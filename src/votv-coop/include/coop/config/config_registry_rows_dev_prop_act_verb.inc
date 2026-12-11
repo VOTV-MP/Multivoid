@@ -32,7 +32,11 @@ CFG_FLAG(prop_act_client_writers_on, "prop_act_client_writers_on", "dev", false,
     "a dodecahedron or an arir crate runs the bodies that write the host's state (the nest's hitted and enterWater, the "
     "dodecahedron's activate, the crate's entry 2269), so its own call wakes it or sets its alarm and the drill must say FAIL (the "
     "client's own call was not cancelled).")
-CFG_ENUM(prop_act_verb_drill, "prop_act_verb_drill", "dev", "off", "off|chest|hive|race|far|census|join|nest|dodec|rune|crate", "VOTVCOOP_PROP_ACT_VERB_DRILL",
+CFG_FLAG(prop_act_born_off, "prop_act_born_off", "dev", false, "VOTVCOOP_PROP_ACT_BORN_OFF",
+    "Developer red arm of the picture drill's birth arm (the HOST): never set. A prop expressed with a state past its class's default "
+    "is not told at its birth (the born queue's send is skipped), so a copy born by the host's own place keeps the class default "
+    "unless a change tells it, and with prop_act_state_off beside it the copy never takes the state and the drill must say FAIL.")
+CFG_ENUM(prop_act_verb_drill,"prop_act_verb_drill", "dev", "off", "off|chest|hive|race|far|census|join|nest|dodec|rune|crate", "VOTVCOOP_PROP_ACT_VERB_DRILL",
     "Drill (the host and BOTH clients, the same value; run with the rig's --observer, the join arm with --rejoin): a treasure "
     "chest's and a bee box's verbs and state are the host's, on prop_act. The host spawns a chest and a bee box ahead of its "
     "player; the first client (the asker) is walked to them by the director and presses the game's own verbs, the second (the "
