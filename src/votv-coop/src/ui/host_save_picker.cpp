@@ -20,6 +20,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -44,6 +45,7 @@ std::atomic<bool> g_open{false};
 // Render-thread-only UI state.
 std::vector<sb::SaveInfo> g_saves;
 int  g_selected = -1;
+int  g_selectedBackup = -1;  // -1 = the main save, >=0 = g_saves[g_selected].backups[g_selectedBackup]
 char g_newName[64] = "";
 // The save held at the version warning, by slot name (the list re-sorts under an open window).
 // Empty = no warning up.
@@ -81,6 +83,15 @@ std::string W2A(const std::wstring& w) {
     s.reserve(w.size());
     for (wchar_t c : w) s.push_back(c < 128 ? static_cast<char>(c) : '?');
     return s;
+}
+
+// What "Host selected" hosts: the selected backup when one is chosen, else the selected main save.
+const sb::SaveInfo* SelectedTarget() {
+    if (g_selected < 0 || g_selected >= static_cast<int>(g_saves.size())) return nullptr;
+    const sb::SaveInfo& parent = g_saves[static_cast<size_t>(g_selected)];
+    if (g_selectedBackup >= 0 && g_selectedBackup < static_cast<int>(parent.backups.size()))
+        return &parent.backups[static_cast<size_t>(g_selectedBackup)];
+    return &parent;
 }
 
 // Hosting a save of another game version stops at a warning first, as the game's own slot menu
@@ -146,6 +157,7 @@ void Open(const std::string& hostName, bool locked) {
     g_hostName = hostName.empty() ? std::string("My VOTV Server") : hostName;
     g_hostLocked = locked;
     g_selected = -1;
+    g_selectedBackup = -1;
     g_conflictSlot.clear();
     // RESOLVED ON OPEN, NEVER IN Render(). `ResolveInt` reaches `ReadIniValue`, which
     // takes a global mutex and OPENS AND LINE-SCANS multivoid.ini -- and `Render()` is
@@ -163,7 +175,14 @@ bool IsOpen() { return g_open.load(std::memory_order_relaxed); }
 void Render() {
     if (!IsOpen()) return;
     sb::CopySaves(g_saves);  // cheap copy of the cached list (render thread)
-    if (g_selected >= static_cast<int>(g_saves.size())) g_selected = -1;
+    if (g_selected >= static_cast<int>(g_saves.size())) {
+        g_selected = -1;
+        g_selectedBackup = -1;
+    }
+    if (g_selected >= 0 &&
+        g_selectedBackup >= static_cast<int>(g_saves[static_cast<size_t>(g_selected)].backups.size())) {
+        g_selectedBackup = -1;
+    }
 
     const ImGuiIO& io = ImGui::GetIO();
     ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f),
@@ -185,16 +204,19 @@ void Render() {
 
         // The save list (native metadata read off each UsaveSlot_C).
         const float footer = ImGui::GetFrameHeightWithSpacing() * 3.4f;
+        // Two panes: the saves on the left, the selected save's backups on the right.
+        const float leftW = ImGui::GetContentRegionAvail().x * 0.66f;
         const ImGuiTableFlags tflags = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH |
                                        ImGuiTableFlags_ScrollY | ImGuiTableFlags_Resizable |
                                        ImGuiTableFlags_PadOuterX;
-        if (ImGui::BeginTable("##savelist", 5, tflags, ImVec2(0.0f, -footer))) {
+        if (ImGui::BeginTable("##savelist", 6, tflags, ImVec2(leftW, -footer))) {
             ImGui::TableSetupScrollFreeze(0, 1);
             ImGui::TableSetupColumn("Name",    ImGuiTableColumnFlags_WidthStretch);
             ImGui::TableSetupColumn("Mode",    ImGuiTableColumnFlags_WidthFixed, S(80.0f));
             ImGui::TableSetupColumn("Day",     ImGuiTableColumnFlags_WidthFixed, S(50.0f));
             ImGui::TableSetupColumn("Health",  ImGuiTableColumnFlags_WidthFixed, S(64.0f));
             ImGui::TableSetupColumn("Version", ImGuiTableColumnFlags_WidthFixed, S(70.0f));
+            ImGui::TableSetupColumn("Backups", ImGuiTableColumnFlags_WidthFixed, S(64.0f));
             ImGui::TableHeadersRow();
 
             for (int i = 0; i < static_cast<int>(g_saves.size()); ++i) {
@@ -207,7 +229,10 @@ void Render() {
                 if (ImGui::Selectable(disp.c_str(), g_selected == i,
                                       ImGuiSelectableFlags_SpanAllColumns |
                                       ImGuiSelectableFlags_AllowDoubleClick)) {
-                    g_selected = i;
+                    if (g_selected != i) {
+                        g_selected = i;
+                        g_selectedBackup = -1;
+                    }
                     if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) AskOrHostExisting(s);
                 }
                 ImGui::TableSetColumnIndex(1); ImGui::TextUnformatted(W2A(s.modeLabel).c_str());
@@ -217,11 +242,46 @@ void Render() {
                 if (s.versionConflict) ImGui::TextColored(ImVec4(1.0f, 0.25f, 0.25f, 1.0f), "%s",
                                                           s.version.empty() ? "unk!" : W2A(s.version).c_str());
                 else                   ImGui::TextDisabled("%s", W2A(s.version).c_str());
+                ImGui::TableSetColumnIndex(5);
+                if (!s.backups.empty()) ImGui::Text("%zu", s.backups.size());
+                else                    ImGui::TextDisabled("-");
 
                 ImGui::PopID();
             }
             ImGui::EndTable();
         }
+
+        ImGui::SameLine();
+        if (ImGui::BeginChild("##saves_right", ImVec2(0.0f, -footer), true)) {
+            if (g_selected >= 0 && g_selected < static_cast<int>(g_saves.size())) {
+                const sb::SaveInfo& parent = g_saves[static_cast<size_t>(g_selected)];
+                ImGui::TextUnformatted("BACKUPS");
+                ImGui::TextDisabled("%zu for this save", parent.backups.size());
+                char mainLbl[128];
+                std::snprintf(mainLbl, sizeof(mainLbl), "[Main] Current save (day %d, %d pts)",
+                              parent.day, parent.points);
+                if (ImGui::Selectable(mainLbl, g_selectedBackup == -1,
+                                      ImGuiSelectableFlags_AllowDoubleClick)) {
+                    g_selectedBackup = -1;
+                    if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) AskOrHostExisting(parent);
+                }
+                for (int b = 0; b < static_cast<int>(parent.backups.size()); ++b) {
+                    const sb::SaveInfo& bk = parent.backups[static_cast<size_t>(b)];
+                    char bLbl[160];
+                    std::snprintf(bLbl, sizeof(bLbl), "%s  (day %d, %d pts)",
+                                  W2A(bk.backupLabel.empty() ? bk.slot : bk.backupLabel).c_str(),
+                                  bk.day, bk.points);
+                    if (ImGui::Selectable(bLbl, g_selectedBackup == b,
+                                          ImGuiSelectableFlags_AllowDoubleClick)) {
+                        g_selectedBackup = b;
+                        if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) AskOrHostExisting(bk);
+                    }
+                }
+            } else {
+                ImGui::TextDisabled("Select a save to see its backups.");
+            }
+        }
+        ImGui::EndChild();
 
         // New Game (Story) row.
         ImGui::Separator();
@@ -271,11 +331,11 @@ void Render() {
 
         // Footer: Host the selected save / Cancel + the lobby params.
         ImGui::Separator();
-        const bool hasSel = g_selected >= 0 && g_selected < static_cast<int>(g_saves.size());
-        if (!hasSel) ImGui::BeginDisabled();
-        if (ImGui::Button("Host selected save", ImVec2(S(170.0f), 0.0f)) && hasSel)
-            AskOrHostExisting(g_saves[g_selected]);
-        if (!hasSel) ImGui::EndDisabled();
+        const sb::SaveInfo* target = SelectedTarget();
+        if (!target) ImGui::BeginDisabled();
+        if (ImGui::Button("Host selected save", ImVec2(S(170.0f), 0.0f)) && target)
+            AskOrHostExisting(*target);
+        if (!target) ImGui::EndDisabled();
         ImGui::SameLine();
         if (ImGui::Button("Cancel", ImVec2(S(90.0f), 0.0f))) open = false;
         ImGui::SameLine(0.0f, S(18.0f));
@@ -284,9 +344,8 @@ void Render() {
 
         // The version warning, over the picker.
         if (!g_conflictSlot.empty()) {
-            const sb::SaveInfo* held = nullptr;
-            for (const sb::SaveInfo& s : g_saves) if (s.slot == g_conflictSlot) held = &s;
-            if (!held) g_conflictSlot.clear();  // the save went away under the warning
+            const sb::SaveInfo* held = SelectedTarget();
+            if (!held || held->slot != g_conflictSlot) g_conflictSlot.clear();  // the save went away under the warning
             else {
                 ImGui::OpenPopup("Conflict version!###coop_save_conflict");
                 ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f),
