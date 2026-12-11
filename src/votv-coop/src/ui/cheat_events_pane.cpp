@@ -3,8 +3,8 @@
 // The game's events, grouped by kind, each a button that triggers it: the table coop/dev/event_trigger keeps from the
 // game's own event list. A trigger is coop::cheats::FireEvent -- run at once by the host (its watch broadcasts the fire
 // and every client replays it), asked of the host by a client. A player is offered only the events that do not move
-// players or advance the story. On the host, an event that arms a level volume also gets a NOW! button that completes
-// it, and a dangerous event asks for Ctrl+click.
+// players or advance the story. On the host, an event that arms a level volume also gets a Complete now button that
+// completes it, and a dangerous event asks for Ctrl+click. Each risky event also says so in a word beside its time.
 //
 // Each event also has a Bind button that puts it on a key; the binds themselves (store, judge, fire) are in
 // ui/cheat_event_binds, and this pane draws what that half reports.
@@ -26,6 +26,7 @@
 
 #include "imgui.h"
 
+#include <algorithm>
 #include <cctype>
 #include <cstdio>
 #include <cstring>
@@ -121,8 +122,8 @@ void RenderEvents() {
     ImGui::TextDisabled("%s", l10n::T("Trigger a game event. 'day N' is the day it unlocks; the blue time is when the game "
                                       "schedules it."));
     if (authority)
-        ImGui::TextDisabled("%s", l10n::T("An event with a level volume only arms it: walk in, or press NOW! to complete it. "
-                                          "Red events can wreck a save: Ctrl+click."));
+        ImGui::TextDisabled("%s", l10n::T("An event with a level volume only arms it: walk in, or press Complete now. "
+                                          "Events marked Dangerous can wreck a save: Ctrl+click."));
     ImGui::TextDisabled("%s", l10n::T("Bind puts an event on a key of your keyboard."));
     ImGui::SameLine();
     ui::help_marker::HelpMarker(l10n::T(
@@ -153,6 +154,11 @@ void RenderEvents() {
     ImGui::Separator();
     ImGui::BeginChild("##evlist", ImVec2(0, 0), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar);
 
+    // The risk column: a word per risky event, the colour its second carrier. The column is as wide as the wider
+    // word, so the columns after it line up across rows.
+    const char* const dangerWord = l10n::T("Dangerous");
+    const char* const cautionWord = l10n::T("Careful");
+    const float riskW = std::max(ImGui::CalcTextSize(dangerWord).x, ImGui::CalcTextSize(cautionWord).x);
     ET::Category lastCat = ET::Category::COUNT;
     bool haveCat = false;
     for (const auto& ev : ET::Events()) {
@@ -237,6 +243,15 @@ void RenderEvents() {
         ImGui::PushStyleColor(ImGuiCol_Text, ui::palette::kTimeText);
         ImGui::Text("%-9s", TimeText(ev.time));
         ImGui::PopStyleColor();
+        ImGui::SameLine();
+        if (ev.risk == ET::Risk::Safe) {
+            ImGui::Dummy(ImVec2(riskW, 0.0f));
+        } else {
+            ui::status_label::StatusLabel(danger ? ui::status_label::Status::Danger : ui::status_label::Status::Warn,
+                                          danger ? dangerWord : cautionWord);
+            ImGui::SameLine(0.0f, 0.0f);
+            ImGui::Dummy(ImVec2(riskW - ImGui::GetItemRectSize().x, 0.0f));
+        }
         bool forceClicked = false;
         const EF::BoxStatus box = authority ? EF::StatusFor(ev.name) : EF::BoxStatus{};
         if (box.hasBox) {
@@ -248,7 +263,7 @@ void RenderEvents() {
             else SL::StatusLabel(SL::Status::Quiet, l10n::T("Waits for a volume"));
             ImGui::SameLine();
             ImGui::PushID(ev.name);
-            forceClicked = ImGui::SmallButton(l10n::Label(l10n::T("NOW!"), "force_now"));
+            forceClicked = ImGui::SmallButton(l10n::Label(l10n::T("Complete now"), "force_now"));
             ImGui::PopID();
         }
         ImGui::SameLine();

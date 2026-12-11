@@ -574,7 +574,7 @@ msgid "Amount"
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
-msgid "An event with a level volume only arms it: walk in, or press NOW! to complete it. Red events can wreck a save: Ctrl+click."
+msgid "An event with a level volume only arms it: walk in, or press Complete now. Events marked Dangerous can wreck a save: Ctrl+click."
 msgstr ""
 
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
@@ -668,6 +668,10 @@ msgstr ""
 msgid "Cannot reach the %s server list. Try another list above, or check your connection."
 msgstr ""
 
+#: src/ui/cheat_events_pane.cpp
+msgid "Careful"
+msgstr ""
+
 #: src/ui/server_browser_actions.cpp
 msgid "Change name"
 msgstr ""
@@ -723,6 +727,10 @@ msgstr ""
 
 #: src/ui/dev_menu.cpp
 msgid "Colors your nick everywhere it shows -- nameplate, chat, player list -- on every peer's screen. Synced live and to late joiners; persists."
+msgstr ""
+
+#: src/ui/cheat_events_pane.cpp
+msgid "Complete now"
 msgstr ""
 
 #: src/ui/scoreboard.cpp
@@ -876,6 +884,10 @@ msgstr ""
 msgid "DISCONNECTED"
 msgstr ""
 
+#: src/ui/cheat_events_pane.cpp
+msgid "Dangerous"
+msgstr ""
+
 #: src/ui/host_save_picker.cpp
 msgid "Day"
 msgstr ""
@@ -900,6 +912,10 @@ msgstr ""
 
 #: src/ui/server_browser_actions.cpp
 msgid "Direct connect"
+msgstr ""
+
+#: src/ui/world_rules_panel.cpp
+msgid "Disabled"
 msgstr ""
 
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
@@ -1231,6 +1247,10 @@ msgstr ""
 msgid "Lock unknown"
 msgstr ""
 
+#: src/ui/world_rules_panel.cpp
+msgid "Locked"
+msgstr ""
+
 #: src/ui/loading_screen.cpp
 #, c-format
 msgid "Looking up %s"
@@ -1348,10 +1368,6 @@ msgstr[1] ""
 
 #: src/ui/net_stats_panel.cpp
 msgid "NET  offline"
-msgstr ""
-
-#: src/ui/cheat_events_pane.cpp
-msgid "NOW!"
 msgstr ""
 
 #: src/ui/host_save_picker.cpp

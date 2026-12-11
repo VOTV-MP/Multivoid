@@ -457,8 +457,8 @@ msgstr "[[Alt+F4 closes the game window, so it cannot be an event key.]]"
 msgid "Amount"
 msgstr "[[Amount]]"
 
-msgid "An event with a level volume only arms it: walk in, or press NOW! to complete it. Red events can wreck a save: Ctrl+click."
-msgstr "[[An event with a level volume only arms it: walk in, or press NOW! to complete it. Red events can wreck a save: Ctrl+click.]]"
+msgid "An event with a level volume only arms it: walk in, or press Complete now. Events marked Dangerous can wreck a save: Ctrl+click."
+msgstr "[[An event with a level volume only arms it: walk in, or press Complete now. Events marked Dangerous can wreck a save: Ctrl+click.]]"
 
 msgid "Another player is using that item."
 msgstr "[[Another player is using that item.]]"
@@ -529,6 +529,9 @@ msgstr "[[Cannot reach the %s server list. Check your connection.]]"
 msgid "Cannot reach the %s server list. Try another list above, or check your connection."
 msgstr "[[Cannot reach the %s server list. Try another list above, or check your connection.]]"
 
+msgid "Careful"
+msgstr "[[Careful]]"
+
 msgid "Change name"
 msgstr "[[Change name]]"
 
@@ -571,6 +574,9 @@ msgstr "[[Code %s -- include it in a bug report]]"
 
 msgid "Colors your nick everywhere it shows -- nameplate, chat, player list -- on every peer's screen. Synced live and to late joiners; persists."
 msgstr "[[Colors your nick everywhere it shows -- nameplate, chat, player list -- on every peer's screen. Synced live and to late joiners; persists.]]"
+
+msgid "Complete now"
+msgstr "[[Complete now]]"
 
 msgid "Confirm ban"
 msgstr "[[Confirm ban]]"
@@ -686,6 +692,9 @@ msgstr "[[DIRECT (you forward a port)]]"
 msgid "DISCONNECTED"
 msgstr "[[DISCONNECTED]]"
 
+msgid "Dangerous"
+msgstr "[[Dangerous]]"
+
 msgid "Day"
 msgstr "[[Day]]"
 
@@ -707,6 +716,9 @@ msgstr "[[Direct]]"
 
 msgid "Direct connect"
 msgstr "[[Direct connect]]"
+
+msgid "Disabled"
+msgstr "[[Disabled]]"
 
 msgid "Disconnected now and refused whenever they rejoin."
 msgstr "[[Disconnected now and refused whenever they rejoin.]]"
@@ -963,6 +975,9 @@ msgstr "[[Lobby: %1$s%2$s  (max %3$d)]]"
 msgid "Lock unknown"
 msgstr "[[Lock unknown]]"
 
+msgid "Locked"
+msgstr "[[Locked]]"
+
 #, c-format
 msgid "Looking up %s"
 msgstr "[[Looking up %s]]"
@@ -1057,9 +1072,6 @@ msgstr[1] "[[NET  %llu peers]]"
 
 msgid "NET  offline"
 msgstr "[[NET  offline]]"
-
-msgid "NOW!"
-msgstr "[[NOW!]]"
 
 msgid "Name"
 msgstr "[[Name]]"

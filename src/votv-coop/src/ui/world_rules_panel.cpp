@@ -332,9 +332,17 @@ void Render() {
             if (row.isCheck && row.on && !row.greyed) ImGui::TextColored(ui::palette::kOkTextSoft, "%s", row.value.c_str());
             else if (row.isCheck || row.greyed)        ImGui::TextDisabled("%s", row.value.c_str());
             else                        ImGui::TextUnformatted(row.value.c_str());
+            // The row's state in words beside its value: the wash and the grey text are only the second carrier.
+            namespace SL = ui::status_label;
             if (row.unverified) {
                 ImGui::SameLine();
-                ui::status_label::StatusLabel(ui::status_label::Status::Quiet, l10n::T("Lock unknown"));
+                SL::StatusLabel(SL::Status::Quiet, l10n::T("Lock unknown"));
+            } else if (row.locked) {
+                ImGui::SameLine();
+                SL::StatusLabel(SL::Status::Locked, l10n::T("Locked"));
+            } else if (row.greyed) {
+                ImGui::SameLine();
+                SL::StatusLabel(SL::Status::Quiet, l10n::T("Disabled"));
             }
         }
         ImGui::EndTable();
