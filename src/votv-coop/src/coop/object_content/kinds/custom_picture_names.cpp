@@ -204,13 +204,18 @@ bool WriteState(void* prop, const uint8_t* buf, uint8_t len, bool) {
     if (kind < 0 || !field) return false;
     const std::wstring name = NameOfBytes(buf, len);
     std::wstring painted;
-    if (gate::NameOf(prop, painted) && painted == name) return true;
+    if (gate::NameOf(prop, painted) && painted == name) {
+        UE_LOGI("custom_picture: CLIENT %s eid %u already painted under '%ls'", kKinds[kind].name, EidOf(prop), name.c_str());
+        return true;
+    }
     const R::FName previous = *field;
     std::wstring was;
     ReadName(prop, was);
     const bool ran = Apply(prop, kind, name);
     if (!ran && !(gate::NameOf(prop, painted) && painted == name)) {
         *field = previous;
+        UE_LOGI("custom_picture: CLIENT %s eid %u paint did not reach the gate; held for the engine's retry", kKinds[kind].name,
+                EidOf(prop));
         return false;
     }
     ++g_counts.shown;
