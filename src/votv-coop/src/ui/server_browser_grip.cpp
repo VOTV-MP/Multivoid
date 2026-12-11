@@ -1,0 +1,207 @@
+// ui/server_browser_grip.cpp -- see ui/server_browser_grip.h.
+
+#include "ui/server_browser_grip.h"
+
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "ui/native_screen.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/umg_build.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+
+namespace ui::server_browser_grip {
+namespace {
+
+namespace E  = ue_wrap::engine;
+namespace U  = ue_wrap::umg;
+namespace P  = ue_wrap::profile;
+namespace NS = ui::native_screen;
+
+using NS::kFill;
+using NS::kBottom;
+using NS::Spawn;
+
+// The list's height is explicit, not the VerticalBox's leftover slack: with a Fill slot the box
+// allotted the ScrollBox more than the window had left, so the list overflowed upward and its
+// first row drew clipped under the header. Everything in the left column comes out of this
+// number: the master tabs at 38 plus the kit's 2 px list gap, two grid rows at 46 plus their
+// gaps, Back at 48 and two 6 px separations is about 200, and the body is about 606; the fit
+// probe reads what is left over. The list takes every unit the window grew by.
+constexpr float kListH = 396.f;
+// The resize grip, the window's bottom right corner: the area that takes the press, and its inset
+// from the frame's outer edge.
+constexpr float kGripPx    = 18.f;
+constexpr float kGripInset = 2.f;
+
+void* g_frame   = nullptr;   // the window's frame
+void* g_listBox = nullptr;   // the list's SizeBox: its height is the window's less the rest
+void* g_scrimW  = nullptr;   // the full-screen scrim, the screen's size
+void* g_grip    = nullptr;   // the resize grip's box, bottom right
+NS::FitProbe* g_fit = nullptr;
+// The window's size, in Slate units: read from the config once, then the player's drag. Kept
+// across menu instances, so a rebuilt browser opens at the size it was left at.
+float g_winW = 0.f, g_winH = 0.f;
+// A drag of the grip: where it started (the cursor, in widget space; the window's size), and the
+// widget space's pixels per Slate unit, read off the frame when it started.
+bool  g_dragging = false;
+uint32_t g_dragSteps = 0;   // UpdateDrag runs, for the resize drill: it waits for one after the pointer's last stop
+long  g_dragX0 = 0, g_dragY0 = 0;
+float g_dragW0 = 0.f, g_dragH0 = 0.f, g_dragScale = 1.f;
+
+// The size in force: the frame, and the list's height, which takes every unit the window grew by.
+void ApplyWindowSize() {
+    if (g_frame) {
+        U::SetSizeBoxWidth(g_frame, g_winW);
+        U::SetSizeBoxHeight(g_frame, g_winH);
+    }
+    if (g_listBox) U::SetSizeBoxHeight(g_listBox, kListH + (g_winH - kWindowH));
+    if (g_fit) g_fit->SetWindowH(g_winH);
+}
+
+void SaveWindowSize() {
+    char buf[16];
+    std::snprintf(buf, sizeof(buf), "%ld", static_cast<long>(g_winW + 0.5f));
+    const auto w = coop::config::SetValue(::coop::config_registry::rows::browser_width, buf);
+    std::snprintf(buf, sizeof(buf), "%ld", static_cast<long>(g_winH + 0.5f));
+    const auto h = coop::config::SetValue(::coop::config_registry::rows::browser_height, buf);
+    // The cursor beside the frame's corner: a drag that tracks ends with the two together, to
+    // within the grip's own offset from the corner (or apart where a limit stopped the window).
+    long cx = 0, cy = 0;
+    ue_wrap::FVector2D tl{}, sz{};
+    NS::CursorInWidgetSpace(cx, cy);
+    U::WidgetScreenRect(g_frame, tl, sz);
+    UE_LOGI("server_browser_native: resized to %.0f x %.0f (%s; cursor %ld,%ld, frame corner "
+            "%.0f,%.0f)", g_winW, g_winH,
+            (w == coop::config::SetResult::Saved && h == coop::config::SetResult::Saved)
+                ? "saved" : "NOT saved; this session only",
+            cx, cy, tl.X + sz.X, tl.Y + sz.Y);
+}
+
+// The grip: small squares in three steps rising to the corner, the usual resize mark, drawn from
+// tinted rects like the rows' padlock. The SizeBox is what a press is tested against.
+void* BuildGrip(void* frame) {
+    void* box = frame ? Spawn(L"SizeBox", frame) : nullptr;
+    void* ovl = box ? Spawn(L"Overlay", box) : nullptr;
+    if (!box || !ovl) return nullptr;
+    U::SetSizeBoxWidth(box, kGripPx);
+    U::SetSizeBoxHeight(box, kGripPx);
+    // {left, top} of each 3x3 square in the 18x18 box, the last row and column 1 unit in from its
+    // right and bottom edges.
+    const float kDots[6][2] = {{14.f, 6.f}, {10.f, 10.f}, {14.f, 10.f},
+                               {6.f, 14.f}, {10.f, 14.f}, {14.f, 14.f}};
+    for (const auto& d : kDots) {
+        void* img = Spawn(L"Image", ovl);
+        if (!img) return nullptr;
+        U::SetImageTintRaw(img, NS::Dim());
+        E::SetWidgetVisibility(img, 3);   // HitTestInvisible
+        if (void* s = U::AddChild(ovl, img)) {
+            U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, kFill, kFill);
+            NS::SetSlotPadding(s, P::off::UOverlaySlot_Padding, d[0], d[1],
+                               kGripPx - d[0] - 3.f, kGripPx - d[1] - 3.f);
+        }
+    }
+    U::SetContent(box, ovl);
+    // Added after the column, so it draws over the status pane's corner.
+    if (void* s = U::AddChild(frame, box)) {
+        U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign,
+                        NS::kRight, kBottom);
+        NS::SetSlotPadding(s, P::off::UOverlaySlot_Padding, 0.f, 0.f, kGripInset, kGripInset);
+    }
+    return box;
+}
+
+// A press on the grip starts a drag; while the button is held the window follows the cursor; the
+// release ends it and saves the size. The window stays centred, so its corner moves half as far as
+// its size changes: the size changes by twice the cursor's travel, which keeps the corner under it.
+void StartDrag(long cx, long cy) {
+    ue_wrap::FVector2D tl{}, sz{};
+    if (!U::WidgetScreenRect(g_frame, tl, sz) || sz.X < 1.f || g_winW < 1.f) return;
+    g_dragScale = sz.X / g_winW;
+    g_dragX0 = cx; g_dragY0 = cy;
+    g_dragW0 = g_winW; g_dragH0 = g_winH;
+    g_dragging = true;
+    UE_LOGI("server_browser_native: resize started at %.0f x %.0f (cursor %ld,%ld; frame %.0f,%.0f "
+            "+%.0fx%.0f px, %.3f px a unit)", g_winW, g_winH, cx, cy, tl.X, tl.Y, sz.X, sz.Y,
+            g_dragScale);
+}
+
+void UpdateDrag() {
+    long cx = 0, cy = 0;
+    if (!NS::CursorInWidgetSpace(cx, cy) || g_dragScale <= 0.f) return;
+    ++g_dragSteps;
+    float maxW = 0.f, maxH = 0.f;
+    MaxSize(maxW, maxH);
+    const float w = std::clamp(g_dragW0 + 2.f * static_cast<float>(cx - g_dragX0) / g_dragScale,
+                               kWindowW, maxW);
+    const float h = std::clamp(g_dragH0 + 2.f * static_cast<float>(cy - g_dragY0) / g_dragScale,
+                               kWindowH, maxH);
+    // Whole units, and only on a change: each write is a reflected call and a layout pass.
+    const float rw = std::floor(w), rh = std::floor(h);
+    if (rw == g_winW && rh == g_winH) return;
+    g_winW = rw; g_winH = rh;
+    ApplyWindowSize();
+}
+
+}  // namespace
+
+void LoadSize() {
+    if (g_winW > 0.f) return;
+    const long w = coop::config::ResolveInt(::coop::config_registry::rows::browser_width);
+    const long h = coop::config::ResolveInt(::coop::config_registry::rows::browser_height);
+    g_winW = (std::max)(kWindowW, static_cast<float>(w));
+    g_winH = (std::max)(kWindowH, static_cast<float>(h));
+}
+
+float Width()  { return g_winW; }
+float Height() { return g_winH; }
+
+void Build(void* shellOverlay, void* frame, void* listBox, void* scrim, NS::FitProbe& fit) {
+    g_frame = frame;
+    g_listBox = listBox;
+    g_scrimW = scrim;
+    g_fit = &fit;
+    g_grip = BuildGrip(shellOverlay);   // cosmetic if absent: the window keeps its size
+    ApplyWindowSize();
+}
+
+void Forget() {
+    g_frame = nullptr; g_listBox = nullptr; g_scrimW = nullptr; g_grip = nullptr;
+    g_dragging = false;
+}
+
+void* Box() { return g_grip; }
+
+// The largest the window may be: the screen it sits on, in the same Slate units (the scrim fills
+// the screen). Unmeasured, only the config row's own ceiling holds.
+void MaxSize(float& maxW, float& maxH) {
+    maxW = 7680.f; maxH = 4320.f;
+    ue_wrap::FVector2D sz{};
+    if (g_scrimW && U::WidgetLocalSize(g_scrimW, sz) && sz.X > kWindowW && sz.Y > kWindowH) {
+        maxW = sz.X; maxH = sz.Y;
+    }
+}
+
+bool Dragging() { return g_dragging; }
+uint32_t DragSteps() { return g_dragSteps; }
+
+bool TryPress() {
+    long cx = 0, cy = 0;
+    if (g_grip && NS::CursorInWidgetSpace(cx, cy) && NS::WidgetContains(g_grip, cx, cy)) StartDrag(cx, cy);
+    return g_dragging;
+}
+
+void Follow(bool down) {
+    if (down) {
+        UpdateDrag();
+    } else {
+        g_dragging = false;
+        SaveWindowSize();
+    }
+}
+
+}  // namespace ui::server_browser_grip
