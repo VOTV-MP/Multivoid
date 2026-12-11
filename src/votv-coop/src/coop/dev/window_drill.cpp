@@ -18,6 +18,8 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/director/director.h"
+#include "coop/dev/director/routes.h"
 #include "coop/dev/drill_marker.h"
 #include "coop/dev/window_drill_signature.h"
 #include "coop/interactables/window_draw_stream.h"
@@ -47,6 +49,7 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -110,6 +113,13 @@ bool g_pictureOut = false;             // HOST, join arm: the joiner's picture o
 bool g_observing = false;              // HOST, join arm: this drill holds the object-content observer
 void* g_sponge = nullptr;               // CLIENT: the sponge in the hand, once the equip made it
 bool g_pickedUp = false;               // CLIENT: the pickup call was made
+std::shared_ptr<coop::director::BackgroundWalk> g_walk;   // CLIENT, dab_held: the walk to a stand about the window
+std::vector<ue_wrap::FVector> g_ring;  // CLIENT: the stands a route reaches about the window, shortest route first
+size_t g_stand = 0;                    // CLIENT: the stand being walked to
+bool g_ringBuilt = false, g_atGlass = false;
+// The stand ring: inside the host's reach of 800 cm to the window's bounds with the margin of a pose still on its way.
+constexpr float kStandRingCm = 250.f, kWalkReachCm = 100.f;
+constexpr int kStandpoints = 3, kWalkDeadlineS = 100;   // a walk placed at the base anchor needs about 80 s; three stands fit the host's bound
 
 struct HostSig {
     uint32_t seq;
@@ -523,10 +533,60 @@ void QueueBaseIfQuiet(const WS::Stats& st) {
          static_cast<unsigned long long>(st.pictures), sig.cols, sig.rows);
 }
 
+// A held-sponge clean touches the glass, and the host judges a dab by the sender's place against the window's bounds. A fresh game puts
+// this client at the KPP gate, far from the base: the director walks it (staged at the base anchor) to a stand a route reaches about the
+// window, and the sponge is made there, since the walk drops what the hand holds. True once it stands there; the walk's end is the event.
+bool StandsAtGlass() {
+    if (g_atGlass) return true;
+    void* const player = coop::players::Registry::Get().Local();
+    void* const win = WS::Window();
+    ue_wrap::FVector glass{};
+    if (!player || !win || !E::TryGetActorLocation(win, glass)) {
+        Invalid("the window's or the player's place did not read");
+        return false;
+    }
+    if (!g_walk) {
+        if (!g_ringBuilt) {
+            g_ring = coop::director::ReachableStandpoints(player, glass, kStandRingCm, kStandpoints, kWalkReachCm);
+            g_ringBuilt = true;
+            g_stand = 0;
+            Fact("a route reaches %zu of the %d stands about the window at (%.0f,%.0f,%.0f)", g_ring.size(), kStandpoints, glass.X, glass.Y,
+                 glass.Z);
+        }
+        if (g_stand >= g_ring.size()) {
+            Invalid("no stand about the window could be walked to");
+            return false;
+        }
+        g_walk = coop::director::StartBackgroundWalk(g_ring[g_stand], kWalkReachCm, kWalkDeadlineS);
+        if (!g_walk) {
+            Invalid("the walk to the window did not start");
+            return false;
+        }
+        return false;
+    }
+    const int state = g_walk->state.load();
+    if (state == 2) {   // this stand was not reached: the next
+        ++g_stand;
+        g_walk.reset();
+        return false;
+    }
+    if (state != 1) return false;
+    g_atGlass = true;
+    g_phaseAt = Now();   // the echo bound counts from the arrival, not from the walk
+    ue_wrap::FVector me{}, centre{}, extent{};
+    E::TryGetActorLocation(player, me);
+    const bool box = E::GetActorBounds(win, true, centre, extent);
+    Fact("the client stands at (%.0f,%.0f,%.0f), window origin (%.0f,%.0f,%.0f), colliding bounds %s centre (%.0f,%.0f,%.0f) half-extent "
+         "(%.0f,%.0f,%.0f)", me.X, me.Y, me.Z, glass.X, glass.Y, glass.Z, box ? "read" : "unread", centre.X, centre.Y, centre.Z, extent.X,
+         extent.Y, extent.Z);
+    return true;
+}
+
 void ClientActs() {
     const WS::Stats st = WS::StatsNow();
     switch (CurrentArm()) {
     case Arm::DabHeld: {
+        if (!StandsAtGlass()) return;
         if (st.cancelled > 0) {
             End(RV::Outcome::Fail, "the client's own held sponge's dab was cancelled (%llu cancelled): the owned test missed it",
                 static_cast<unsigned long long>(st.cancelled));
@@ -720,6 +780,11 @@ void OnDisconnect() {
     g_acts = 0;
     g_sponge = nullptr;
     g_pickedUp = false;
+    if (g_walk) coop::director::CancelBackgroundWalk(*g_walk);
+    g_walk.reset();
+    g_ring.clear();
+    g_stand = 0;
+    g_ringBuilt = g_atGlass = false;
     g_actedSeen = false;
     g_hostSigs.clear();
     g_hostFinal = Sig{};
