@@ -378,6 +378,9 @@ msgstr ""
 msgid "Could not write the report file."
 msgstr ""
 
+msgid "Current"
+msgstr "当前"
+
 msgid "Custom nickname color"
 msgstr "自定义昵称颜色"
 

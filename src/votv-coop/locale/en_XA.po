@@ -678,6 +678,9 @@ msgstr "[[Count]]"
 msgid "Creature"
 msgstr "[[Creature]]"
 
+msgid "Current"
+msgstr "[[Current]]"
+
 msgid "Custom amount"
 msgstr "[[Custom amount]]"
 

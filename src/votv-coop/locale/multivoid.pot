@@ -865,6 +865,10 @@ msgstr ""
 msgid "Creature"
 msgstr ""
 
+#: src/ui/skins_panel.cpp
+msgid "Current"
+msgstr ""
+
 #: src/ui/cheat_economy_pane.cpp
 msgid "Custom amount"
 msgstr ""

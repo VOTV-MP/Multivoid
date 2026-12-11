@@ -12,6 +12,7 @@
 #include "ui/overlay_backend.h"
 #include "ui/palette.h"
 #include "ui/scale.h"
+#include "ui/status_label.h"
 
 #include <cstdio>
 #include <map>
@@ -159,6 +160,8 @@ void Render() {
         if (isCurrent) ImGui::TextColored(ui::palette::kOkTextBright, "%s", e.name.c_str());
         else           ImGui::TextUnformatted(e.name.c_str());
         ImGui::PopTextWrapPos();
+        // The chosen skin says so in a word: the tile's colour and border are only the second carrier.
+        if (isCurrent) ui::status_label::StatusLabel(ui::status_label::Status::Ok, l10n::T("Current"));
 
         if (clicked && !isCurrent) coop::local_body::RequestSkin(e.name);
         ImGui::EndGroup();
