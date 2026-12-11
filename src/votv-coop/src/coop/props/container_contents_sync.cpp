@@ -380,6 +380,7 @@ void Install(coop::net::Session* session) {
     coop::prop_record_claims::DeclareClassOwnedElsewhere(L"prop_container_C");
     g_session.store(session, std::memory_order_release);
     coop::props::container_apply_hold::SetApply(&ApplyHeld);
+    internal::RegisterFeederLane(session);
     cww::Install(session);
     ca::Install(session);
 }

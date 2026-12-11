@@ -10,6 +10,7 @@
 #include "coop/props/container_birth.h"
 #include "coop/props/container_contents_io.h"
 #include "coop/props/container_slice_wire.h"
+#include "coop/props/record_feeder.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -69,6 +70,67 @@ bool NoReadyRetryRed() {
 
 namespace internal {
 
+namespace {
+
+// What a container's slice is built from, apart from sending it: nothing to send (unchanged, or unreadable with nothing owed),
+// a read to try again, or a slice ready.
+enum class Capture : uint8_t { Ready, Nothing, Retry };
+struct Captured {
+    std::vector<uint8_t> blob;
+    Seen   seen;              // the records' hash and the arming flags that rode the slice
+    size_t records = 0;
+    bool   birth = false;     // a client's thrown container's birth slice
+};
+
+Capture CaptureContainer(uint32_t eid, void* inv, bool fanout, bool force, Captured& out) {
+    std::vector<SR::SaveRecord> recs;
+    if (!cio::ReadRecords(inv, recs)) {
+        // Nothing resolvable is not a transport failure -- unless a first publication is owed for this
+        // eid, which a slot not readable yet would otherwise lose for good.
+        switch (cb::FirstOwed(eid, NowMs())) {
+            case cb::Owed::None:    return Capture::Nothing;
+            case cb::Owed::Pending: return Capture::Retry;
+            case cb::Owed::GivenUp: break;
+        }
+        UE_LOGW("container_contents: eid=%u -- its contents never became readable; the first "
+                "publication is given up", eid);
+        return Capture::Nothing;
+    }
+    // A client ships a slice only for a container it threw: its birth.
+    out.birth = !IsHostRole() && fanout && cb::IsBirthSlice(eid);
+    // The host's reading of the container's arming rides every slice it sends; a client's slice carries none (container_arming).
+    void* const owner = ci::OwnerOf(inv);
+    if (IsHostRole()) ca::Track(eid);
+    out.seen.flags = IsHostRole() ? ca::ReadFlags(owner) : uint8_t{0};
+    out.seen.records = cw::RecordsHash(eid, recs);
+    out.records = recs.size();
+    if (!force && !out.birth) {
+        const auto it = g_sent.find(eid);
+        if (it != g_sent.end() && it->second.records == out.seen.records && it->second.flags == out.seen.flags)
+            return Capture::Nothing;  // unchanged -- say nothing
+    }
+    out.blob = cw::Pack(eid, recs, out.seen.flags);
+    return Capture::Ready;
+}
+
+// What a send of the slice leaves behind. The author of a mutation re-derives its own volume, mass and names here: the host
+// excludes the author from the relay, and the native take path does not call updateVolumesAndMass, so the mutator's own
+// displayed volume went stale while every other peer converged. A targeted send -- a joiner's seed, the truth re-sent to a
+// refused author -- changed nothing on this peer, so it re-derives nothing; the seed sends every container in the world in one frame.
+void NoteShipped(uint32_t eid, void* inv, bool fanout, const Seen& seen, size_t records, size_t bytes, bool birth) {
+    if (fanout) cb::FirstSent(eid);
+    if (fanout) g_sent[eid] = seen;  // only a FAN-OUT establishes what every peer has
+    if (fanout && !IsHostRole()) coop::dev::container_route_census::NoteSliceSent(eid);   // dev: the route census
+    if (fanout) ci::RederiveShownState(ci::OwnerOf(inv), inv);
+    UE_LOGI("container_contents: eid=%u shipped %zu records (%zu B)%s%s%s",
+            eid, records, bytes,
+            fanout ? "" : " [targeted]",
+            IsHostRole() ? "" : " [client-authored]",
+            birth ? " [birth]" : "");
+}
+
+}  // namespace
+
 // Broadcast one container.
 
 // False if the send was refused while a world-ready peer was present, or a first publication is
@@ -76,32 +138,13 @@ namespace internal {
 // < 0 fans out; on a client the same call reaches the host alone, the author-to-arbiter edge.
 
 bool BroadcastContainer(coop::net::Session* s, uint32_t eid, void* inv, int toSlot, bool force) {
-    std::vector<SR::SaveRecord> recs;
-    if (!cio::ReadRecords(inv, recs)) {
-        // Nothing resolvable is not a transport failure -- unless a first publication is owed for this
-        // eid, which a slot not readable yet would otherwise lose for good.
-        switch (cb::FirstOwed(eid, NowMs())) {
-            case cb::Owed::None:    return true;
-            case cb::Owed::Pending: return false;
-            case cb::Owed::GivenUp: break;
-        }
-        UE_LOGW("container_contents: eid=%u -- its contents never became readable; the first "
-                "publication is given up", eid);
-        return true;
+    Captured c;
+    switch (CaptureContainer(eid, inv, toSlot < 0, force, c)) {
+        case Capture::Nothing: return true;
+        case Capture::Retry:   return false;
+        case Capture::Ready:   break;
     }
-    // A client ships a slice only for a container it threw: its birth.
-    const bool birth = !IsHostRole() && toSlot < 0 && cb::IsBirthSlice(eid);
-    // The host's reading of the container's arming rides every slice it sends; a client's slice carries none (container_arming).
-    void* const owner = ci::OwnerOf(inv);
-    if (IsHostRole()) ca::Track(eid);
-    const uint8_t flags = IsHostRole() ? ca::ReadFlags(owner) : uint8_t{0};
-    const uint64_t h = cw::RecordsHash(eid, recs);
-    if (!force && !birth) {
-        const auto it = g_sent.find(eid);
-        if (it != g_sent.end() && it->second.records == h && it->second.flags == flags)
-            return true;  // unchanged -- say nothing
-    }
-    const std::vector<uint8_t> blob = cw::Pack(eid, recs, flags);
+    const std::vector<uint8_t>& blob = c.blob;
     if (blob.size() > coop::blob_chunks::MaxBlobBytes()) {
         UE_LOGW("container_contents: eid=%u blob %zu B exceeds the transport ceiling -- dropped "
                 "(contents stay diverged; there is no bulk path)", eid, blob.size());
@@ -129,24 +172,65 @@ bool BroadcastContainer(coop::net::Session* s, uint32_t eid, void* inv, int toSl
                                       g_nextSeq++, blob)
         : coop::blob_chunks::SendBlobToSlot(s, toSlot, coop::net::ReliableKind::ContainerContents,
                                             g_nextSeq++, blob);
-    if (ok) {
-        if (toSlot < 0) cb::FirstSent(eid);
-        if (toSlot < 0) g_sent[eid] = Seen{h, flags};  // only a FAN-OUT establishes what every peer has
-        if (toSlot < 0 && !IsHostRole()) coop::dev::container_route_census::NoteSliceSent(eid);   // dev: the route census
-        // The author of a mutation re-derives its own volume, mass and names here: the host
-        // excludes the author from the relay, and the native take path does not call
-        // updateVolumesAndMass, so the mutator's own displayed volume went stale while every other
-        // peer converged. A targeted send -- a joiner's seed, the truth re-sent to a refused
-        // author -- changed nothing on this peer, so it re-derives nothing; the seed sends every
-        // container in the world in one frame.
-        if (toSlot < 0) ci::RederiveShownState(owner, inv);
-        UE_LOGI("container_contents: eid=%u shipped %zu records (%zu B)%s%s%s",
-                eid, recs.size(), blob.size(),
-                toSlot < 0 ? "" : " [targeted]",
-                IsHostRole() ? "" : " [client-authored]",
-                birth ? " [birth]" : "");
-    }
+    if (ok) NoteShipped(eid, inv, toSlot < 0, c.seen, c.records, c.blob.size(), c.birth);
     return ok;
+}
+
+namespace {
+
+namespace RF = coop::props::record_feeder;
+
+coop::net::Session* g_laneSession = nullptr;
+
+// The feeder's capture of one container's slice, from live state and with no sending. False while it cannot be built now.
+bool LaneCapture(const RF::FeedKey& k, std::vector<uint8_t>& body, RF::SendHead& head) {
+    uint32_t eid = 0;
+    if (!RF::ContentsEid(k, eid)) return false;
+    void* const actor = LivePropActor(eid);
+    void* const inv = LiveWorldInventory(eid);
+    if (!actor || !inv) return false;
+    // A transfer in progress is published with the one that completes it.
+    if (IsHostRole() && cb::Awaited(actor, 0)) return false;
+    Captured c;
+    if (CaptureContainer(eid, inv, head.fanout, /*force=*/true, c) != Capture::Ready) return false;
+    body = std::move(c.blob);
+    head.kind = coop::net::ReliableKind::ContainerContents;
+    head.hash = c.seen.records;
+    head.flags = c.seen.flags;
+    head.birth = c.birth;
+    head.records = static_cast<uint32_t>(c.records);
+    return true;
+}
+
+bool LaneSendSmall(int slot, const RF::FeedKey&, const std::vector<uint8_t>& body, const RF::SendHead&) {
+    return g_laneSession && coop::blob_chunks::SendBlobToSlot(g_laneSession, slot, coop::net::ReliableKind::ContainerContents,
+                                                              g_nextSeq++, body);
+}
+
+void LaneSent(int, const RF::FeedKey& k, const std::vector<uint8_t>& body, const RF::SendHead& head, bool) {
+    uint32_t eid = 0;
+    void* const inv = RF::ContentsEid(k, eid) ? LiveWorldInventory(eid) : nullptr;
+    if (inv) NoteShipped(eid, inv, head.fanout, Seen{head.hash, head.flags}, head.records, body.size(), head.birth);
+}
+
+bool LaneAlive(const RF::FeedKey& k) {
+    uint32_t eid = 0;
+    return RF::ContentsEid(k, eid) && LivePropActor(eid) != nullptr;
+}
+
+size_t LaneCeiling() { return coop::blob_chunks::MaxBlobBytes(); }
+
+}  // namespace
+
+void RegisterFeederLane(coop::net::Session* s) {
+    g_laneSession = s;
+    RF::LaneOps ops;
+    ops.capture = &LaneCapture;
+    ops.sendSmall = &LaneSendSmall;
+    ops.sent = &LaneSent;
+    ops.alive = &LaneAlive;
+    ops.smallCeiling = &LaneCeiling;
+    RF::RegisterLane(RF::Lane::Contents, ops);
 }
 
 // Host: an accepted client-authored slice on to every other peer, never back to the author:

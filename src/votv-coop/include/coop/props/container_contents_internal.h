@@ -49,4 +49,7 @@ void ForgetSent(uint32_t eid);
 // The session's end: the dirty set, the retries, the dev counters and the sent baselines.
 void ResetPublish();
 
+// Registers the contents lane with the per-peer feeder (coop/props/record_feeder), which carries a slice too big for one blob.
+void RegisterFeederLane(coop::net::Session* s);
+
 }  // namespace coop::props::container_contents_sync::internal

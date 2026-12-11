@@ -38,6 +38,10 @@ struct FeedKey {
     bool operator<(const FeedKey& o) const { return lane != o.lane ? lane < o.lane : key < o.key; }
     bool operator==(const FeedKey& o) const { return lane == o.lane && key == o.key; }
 };
+// The contents lane's key is its container's element id as decimal text; false when the text is not one.
+bool ContentsEid(const FeedKey& k, uint32_t& eid);
+
+
 // The raw bytes of one stream: the type's own bound (bulk_receive's inflate check against TypeSpec::maxRawBytes), and the
 // smaller one a client's stream to the host carries (twice the measured full cardboard box of 64 KB; the host's parse of a
 // record is a game-thread apply). Each lane's own bound is the same number, so there is no second check beside these.
@@ -81,6 +85,7 @@ enum class EndClass : uint8_t {
     Deterministic,   // the same bytes would be refused again: dropped and latched
     PeerGone,        // Leaving, World: the peer's whole feeder goes
 };
+
 EndClass Classify(coop::net::bulk::SendState state, coop::net::bulk::Reason reason);
 
 using EndFn = std::function<void(uint32_t handle, coop::net::bulk::SendState, coop::net::bulk::Reason)>;

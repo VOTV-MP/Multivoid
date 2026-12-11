@@ -22,6 +22,18 @@ Feeder g_feeder;
 
 }  // namespace
 
+bool ContentsEid(const FeedKey& k, uint32_t& eid) {
+    if (k.key.empty() || k.key.size() > 10) return false;
+    uint64_t v = 0;
+    for (const wchar_t c : k.key) {
+        if (c < L'0' || c > L'9') return false;
+        v = v * 10 + static_cast<uint64_t>(c - L'0');
+    }
+    if (v > 0xFFFFFFFFull) return false;
+    eid = static_cast<uint32_t>(v);
+    return true;
+}
+
 EndClass Classify(B::SendState state, B::Reason reason) {
     if (state == B::SendState::Done) return EndClass::Done;
     switch (reason) {
