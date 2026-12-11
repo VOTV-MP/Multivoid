@@ -438,6 +438,15 @@ bool DrawPicture(void* window, const uint8_t* jpeg, size_t len) {
     return Call(canv, f);
 }
 
+void* RenderTarget(void* window) {
+    static int32_t s_offRt = -1;
+    if (!window || !R::IsLive(window) || !g_resolved.load(std::memory_order_acquire)) return nullptr;
+    if (s_offRt < 0) s_offRt = R::FindPropertyOffset(g_winCls, L"rt_w");
+    if (s_offRt < 0) return nullptr;
+    void* const rt = ReadField<void*>(window, s_offRt);
+    return rt && R::IsLive(rt) ? rt : nullptr;
+}
+
 void* BrushMaterial(void* window) {
     if (!window || !R::IsLive(window) || !g_resolved.load(std::memory_order_acquire)) return nullptr;
     return EnsureBrush(window);

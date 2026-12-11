@@ -37,7 +37,8 @@ enum class Tag : uint16_t {
     kPropActPort = 18,  // the ported families' drill: the props the host names, each step's answer, the host's states
     kPicture = 19,      // the custom picture drill: the piece the host names, the names it holds, the client's pick
     kAddComponentProbe = 20,  // the AddComponent probe's measure mode: the host's word naming the box its client measures
-    kCount = 21,
+    kWindow = 21,       // the bay window drill: the stream position the host marks, the client's report and its hash, the ready and acted words
+    kCount = 22,
 };
 
 // kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream

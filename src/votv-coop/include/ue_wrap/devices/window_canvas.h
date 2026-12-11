@@ -64,6 +64,9 @@ bool IsDynamicBrush(void* material);
 // reads as corrupt, and then both are 0.
 bool ReadBrushScalars(void* material, float& opac, float& col);
 
+// The window's render target `rt_w`, or null. Game thread.
+void* RenderTarget(void* window);
+
 // Whether a stroke session is open on the window (its `cv`). A plain load.
 bool SessionOpen(void* window);
 

@@ -280,6 +280,16 @@ CFG_FLAG(window_probe, "window_probe", "dev", false, "VOTVCOOP_WINDOW_PROBE",
     "calls dirtify once at 20 s. MEASURE 4 says whether each brush is a sponge's dynmat and what this peer's prop code says "
     "of that sponge. Reads only; nothing on the wire except the host's one dirtify, which splotches its window. Ends "
     "'window_probe: DONE'.")
+CFG_ENUM(window_drill, "window_drill", "dev", "off", "off|splotch|dab_held|client_cancel|gap|join", "VOTVCOOP_WINDOW_DRILL",
+    "Drill, the bay window's draw stream, TWO peers (the host and one client, mp.py --clients 1), this row on BOTH. Every arm ends with the "
+    "host's hash of the window's render target against the client's at the same stream position, said as rig: VERDICT window-drill "
+    "PASS|FAIL|INVALID (a bound says only INVALID; a client that skipped an echo after a foreign draw says INVALID, since the order "
+    "differs by one step of 255 where two dabs overlap). splotch -- the host's own dirtify draws three splotches (red window_stream_off: "
+    "the host sends none, FAIL at the host). dab_held -- the client holds a sponge and dabs the window three times through "
+    "cleanAtPoint: its own dab stays, the host draws and numbers it, the echo is skipped. client_cancel -- the client's own dirtify is "
+    "refused and its target is unchanged. gap -- with window_drop_one on the host, one draw is left out of the client's copy; the client "
+    "asks for the picture and converges (red window_gap_want_off: FAIL at the client). join -- the host draws three splotches one tick "
+    "apart from the client's world-ready edge, while its picture is on the way (red window_join_hold_off: FAIL).")
 CFG_FLAG(window_stream_off, "window_stream_off", "dev", false, "VOTVCOOP_WINDOW_STREAM_OFF",
     "Developer red arm of the bay window's drill: never set; the host. The host's numbered draws of its window are not sent (a "
     "window_draw_stream that sends no WindowDraw), so a client's window differs from the host's after the host's next splotch.")
