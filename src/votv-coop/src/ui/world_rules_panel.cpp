@@ -325,6 +325,11 @@ void Render() {
     // The list scrolls; the description pane below it stays put, as the game's does.
     const float paneHeight = S(96.f);
     ImGui::BeginChild("##world_rules_scroll", ImVec2(0, -paneHeight));
+    // The state word has a column of its own, as wide as the widest of its three words, so none is clipped. The same
+    // for every category, so it is measured once a frame.
+    const float stateW = std::max({ImGui::CalcTextSize(l10n::T("Lock unknown")).x, ImGui::CalcTextSize(l10n::T("Locked")).x,
+                                   ImGui::CalcTextSize(l10n::T("Disabled")).x}) +
+                         ImGui::GetStyle().CellPadding.x * 2.0f;
     for (const ViewCategory& cat : s_view.categories) {
         if (!ImGui::CollapsingHeader(l10n::Label(cat.name.c_str(), cat.id.c_str()), ImGuiTreeNodeFlags_DefaultOpen))
             continue;
@@ -332,10 +337,6 @@ void Render() {
         if (!ImGui::BeginTable(cat.id.c_str(), 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_PadOuterX)) continue;
         ImGui::TableSetupColumn(l10n::Label(l10n::T("Rule"), "rule"), ImGuiTableColumnFlags_WidthStretch);
         ImGui::TableSetupColumn(l10n::Label(l10n::T("Value"), "value"), ImGuiTableColumnFlags_WidthFixed, S(150.f));
-        // The state word has a column of its own, as wide as the widest of its three words, so none is clipped.
-        const float stateW = std::max({ImGui::CalcTextSize(l10n::T("Lock unknown")).x, ImGui::CalcTextSize(l10n::T("Locked")).x,
-                                       ImGui::CalcTextSize(l10n::T("Disabled")).x}) +
-                             ImGui::GetStyle().CellPadding.x * 2.0f;
         ImGui::TableSetupColumn("##state", ImGuiTableColumnFlags_WidthFixed, stateW);
         for (const ViewRow& row : cat.rows) {
             ImGui::TableNextRow();
