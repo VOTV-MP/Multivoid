@@ -12,6 +12,7 @@
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"  // HasAnnouncedWorldReady
 #include "coop/session/rig_verdict.h"
+#include "ue_wrap/engine/ui_menu.h"
 #include "ui/multiplayer_menu.h"    // IsPauseMenuOpen
 
 #include "ue_wrap/core/call.h"
@@ -150,7 +151,7 @@ void WaitForMenu() {
         return Abort("the pause menu did not open (in bed, sitting, an interface open?)");
     if (!coop::multiplayer_menu::IsPauseMenuOpen()) return;
     // The game's own reference to the menu; null for a tick or two after a level change, then asked again.
-    if (void* menu = coop::multiplayer_menu::PauseMenu()) PressMainMenu(menu);
+    if (void* menu = ue_wrap::ui_menu::PauseMenu()) PressMainMenu(menu);
 }
 
 }  // namespace

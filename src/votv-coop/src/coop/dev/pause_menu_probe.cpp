@@ -11,6 +11,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"  // HasAnnouncedWorldReady
+#include "ue_wrap/engine/ui_menu.h"
 #include "ui/multiplayer_menu.h"    // IsPauseMenuOpen
 #include "ui/native_screen.h"
 
@@ -239,7 +240,7 @@ bool Ready(coop::net::Session& s) {
 // Resolves everything the arms need; false, with the reason printed, when something is not there.
 bool Prepare(coop::net::Session& s) {
     // The game's own reference to the menu: a field read on each pump tick until the gamemode has made it.
-    g_menu = coop::multiplayer_menu::PauseMenu();
+    g_menu = ue_wrap::ui_menu::PauseMenu();
     if (!g_menu) return false;
     g_menuIdx = R::InternalIndexOf(g_menu);
     g_enterFn = R::FindFunction(R::ClassOf(g_menu), L"enterPause");

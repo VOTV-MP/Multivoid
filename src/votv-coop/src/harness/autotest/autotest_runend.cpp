@@ -19,7 +19,7 @@
 
 #include "coop/player/death_revive.h"
 #include "coop/player/run_end_travel.h"
-#include "ui/multiplayer_menu.h"
+#include "ue_wrap/engine/ui_menu.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/game_thread.h"
@@ -107,7 +107,7 @@ void RunRunEndDrill() {
     // The ALLOW direction, by judgement: the pause menu's own quit must stay allowed. Asserting it
     // by dispatch would end the run and take the rest of the drill with it.
     RunOnGameThread([] {
-        void* menu = coop::multiplayer_menu::PauseMenu();
+        void* menu = ue_wrap::ui_menu::PauseMenu();
         if (!menu) {
             Check(false, "B1 quit-allowed", "no live pause menu to judge -- the gamemode makes the pause "
                                             "menu widget at init, so this is a finding");

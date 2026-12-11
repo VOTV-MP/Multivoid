@@ -16,6 +16,7 @@
 
 #include "coop/dev/menu_proceed.h"
 
+#include "ue_wrap/engine/ui_menu.h"
 #include "ui/multiplayer_menu.h"
 #include "coop/session/shutdown.h"
 #include "ue_wrap/core/call.h"
@@ -71,7 +72,7 @@ bool ReadProbe(Probe& out, bool inject) {
         if (void* w = R::FindObjectByClass(prof::name::WorldClass)) p->world = R::ToString(R::NameOf(w));
         p->gamemodeLive = ue_wrap::world_singleton::Gamemode() != nullptr;
         // The gamemode's own menu field: the main menu in the menu level, the one ForceInjectNow acts on.
-        void* menu = coop::multiplayer_menu::GamemodeMenu();
+        void* menu = ue_wrap::ui_menu::GamemodeMenu();
         p->menuLive = menu != nullptr;
         if (inject && p->menuLive) coop::multiplayer_menu::ForceInjectNow();
         p->injected = p->menuLive && coop::multiplayer_menu::IsInjectedInto(menu);

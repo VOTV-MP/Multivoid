@@ -16,7 +16,7 @@
 
 #include "harness/autotest.h"
 
-#include "ui/multiplayer_menu.h"
+#include "ue_wrap/engine/ui_menu.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -142,7 +142,7 @@ void RunAutonomousSaveBtnDisableTest() {
 
     auto done = std::make_shared<std::atomic<int>>(0);  // 0=pending 1=drove -1=resolve-fail
     GT::Post([done] {
-        void* menu = coop::multiplayer_menu::GamemodeMenu();  // the gamemode's own reference
+        void* menu = ue_wrap::ui_menu::GamemodeMenu();  // the gamemode's own reference
         void* mp = R::FindObjectByClass(P::name::MainPlayerClass);
         if (!menu || !mp) {
             UE_LOGW("savebtn_test: ui_menu_C=%p mainPlayer_C=%p not loaded -- cannot drive", menu, mp);

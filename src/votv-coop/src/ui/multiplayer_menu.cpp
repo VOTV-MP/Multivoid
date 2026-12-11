@@ -32,7 +32,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/facts/function_row.h"
-#include "ue_wrap/world/world_singleton.h"
+#include "ue_wrap/engine/ui_menu.h"
 
 #include <windows.h>
 
@@ -53,12 +53,9 @@ std::atomic<bool> g_installed{false};   // observer registered
 std::atomic<bool> g_retrying{false};    // a retry thread is already running
 std::atomic<bool> g_unusable{false};    // the loaded menu class lacks a member, or the table was full
 
-// Resolved once at install; the class, the function and the field offsets never move.
-// ui_menu_C::Tick(FGeometry, float): ProcessEvent-dispatched while the menu is visible.
-UE_FACT_FN(kRowTickUiMenu, "multiplayer_menu", L"ui_menu_C", L"Tick", Declared);
-void* g_tickFn = nullptr;               // ui_menu_C::Tick (observer anchor)
+// Resolved once at install; the class, the function and the field offsets never move. The Tick row and the
+// isPause bit are the engine wrapper's (ue_wrap/engine/ui_menu).
 int32_t g_buttonStartOff = -1;          // ui_menu_C -> button_start (UButton*, NEW GAME)
-int32_t g_isPauseOff = -1;              // ui_menu_C -> isPause (bool)
 int32_t g_txtVersionOff = -1;           // ui_menu_C -> txt_version (UTextBlock*, the version label)
 int32_t g_switcherOff = -1;             // ui_menu_C -> switcher_widgets, the sub-screen layer the native screens join
 
@@ -99,27 +96,6 @@ bool  g_menuFadeHidden = false;
 inline void* ReadPtr(void* base, int32_t off) {
     return (base && off >= 0) ? *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(base) + off)
                               : nullptr;
-}
-
-// isPause is a packed bool: the byte offset and the bit mask, resolved once on the menu class (a
-// miss is latched, not repeated). Game thread.
-uint8_t g_isPauseMask = 0;
-bool g_isPauseTried = false;
-
-bool ResolveIsPause(void* menuCls) {
-    if (g_isPauseOff >= 0) return true;
-    if (g_isPauseTried) return false;
-    g_isPauseTried = true;
-    int32_t off = -1;
-    uint8_t mask = 0;
-    if (!R::FindBoolProperty(menuCls, prof::name::UiMenuIsPauseProp, off, mask)) return false;
-    g_isPauseMask = mask;
-    g_isPauseOff = off;
-    return true;
-}
-
-inline bool IsPauseBit(void* menu) {
-    return (*(reinterpret_cast<uint8_t*>(menu) + g_isPauseOff) & g_isPauseMask) != 0;
 }
 
 // Inject the button into the menu's NEW GAME list, above NEW GAME. Idempotent per instance;
@@ -207,7 +183,7 @@ void OnMenuTickPost(void* self, void* /*function*/, void* /*params*/) {
     // While the pause menu is up, the freshness-stamped signal the render-thread HUD reads is
     // published, so the passive overlay is not drawn on top of the modal menu, and nothing below
     // applies.
-    if (g_isPauseOff >= 0 && IsPauseBit(self)) {
+    if (ue_wrap::ui_menu::IsPauseInstance(self)) {
         g_pauseTickMs.store(::GetTickCount64(), std::memory_order_relaxed);
         return;
     }
@@ -317,10 +293,10 @@ bool TryInstall() {
     void* uiMenuCls = ue_wrap::object_index::ClassByName(prof::name::UiMenuClass);
     if (!uiMenuCls) return false;  // menu BP not loaded yet -- caller retries
 
-    const ue_wrap::facts::Resolved tick = ue_wrap::facts::ResolveOn(kRowTickUiMenu, uiMenuCls);
-    g_tickFn         = tick.Fn();
+    const ue_wrap::facts::Resolved tick = ue_wrap::facts::ResolveOn(ue_wrap::ui_menu::TickRow(), uiMenuCls);
     g_buttonStartOff = R::FindPropertyOffset(uiMenuCls, prof::name::UiMenuButtonStartProp);
-    ResolveIsPause(uiMenuCls);
+    ue_wrap::ui_menu::ResolveIsPause(uiMenuCls);
+    const int32_t isPauseOff = ue_wrap::ui_menu::IsPauseOffset();
     // The game's version label is the anchor for ours; non-fatal if absent, the label just does
     // not inject.
     g_txtVersionOff  = R::FindPropertyOffset(uiMenuCls, prof::name::UiMenuTxtVersionProp);
@@ -336,10 +312,10 @@ bool TryInstall() {
     // font and colour are set deterministically in the canvas inject.
     // A member the loaded class lacks is a fact of this game build, and a full observer table a
     // capacity fault: either is said once and ends the retry.
-    if (!g_tickFn || g_buttonStartOff < 0 || g_isPauseOff < 0) {
+    if (!tick || g_buttonStartOff < 0 || isPauseOff < 0) {
         g_unusable.store(true, std::memory_order_release);
         UE_LOGE("multiplayer_menu: the loaded ui_menu_C lacks a member (tick=%p button_start=%d isPause=%d) "
-                "-- no MULTIPLAYER button this process", g_tickFn, g_buttonStartOff, g_isPauseOff);
+                "-- no MULTIPLAYER button this process", tick.Fn(), g_buttonStartOff, isPauseOff);
         return false;
     }
     if (!GT::RegisterPostObserver(tick, &OnMenuTickPost)) {
@@ -350,8 +326,8 @@ bool TryInstall() {
     }
     g_installed.store(true, std::memory_order_release);
     UE_LOGI("multiplayer_menu: INSTALLED (tickFn=%p button_start@+0x%X isPause@+0x%X txt_version@+0x%X)",
-            g_tickFn, static_cast<unsigned>(g_buttonStartOff),
-            static_cast<unsigned>(g_isPauseOff), static_cast<unsigned>(g_txtVersionOff));
+            tick.Fn(), static_cast<unsigned>(g_buttonStartOff),
+            static_cast<unsigned>(isPauseOff), static_cast<unsigned>(g_txtVersionOff));
     return true;
 }
 
@@ -397,49 +373,12 @@ bool IsPauseMenuOpen() {
     return t != 0 && (::GetTickCount64() - t) < 250;
 }
 
-void* GamemodeMenu() {
-    // mainGamemode_C creates the widget once at BeginPlay and assigns the field
-    // (mainGamemode.cpp:4620-4624), the field the game itself reads to open the pause menu
-    // (mainPlayer.cpp:2316, gamemode->pause_mainMenu).
-    // One class, one layout: the lookup is made once and a miss is latched with it.
-    static int32_t s_off = -1;
-    static bool s_tried = false;
-    void* gm = ue_wrap::world_singleton::Gamemode();
-    if (!gm) return nullptr;
-    if (!s_tried) {
-        s_tried = true;
-        s_off = R::FindPropertyOffset(R::ClassOf(gm), L"pause_mainMenu");
-        if (s_off < 0)
-            UE_LOGW("multiplayer_menu: mainGamemode_C has no pause_mainMenu field -- no menu reference");
-    }
-    if (s_off < 0) return nullptr;
-    void* menu = ReadPtr(gm, s_off);  // a fresh read off the live gamemode: bare IsLive is the contract
-    return (menu && R::IsLive(menu)) ? menu : nullptr;
-}
-
-bool IsPauseInstance(void* menu) {
-    return menu && ResolveIsPause(R::ClassOf(menu)) && IsPauseBit(menu);
-}
-
-void* PauseMenu() {
-    // The gamemode's menu is the pause menu only in a game level, where the menu widget sets
-    // isPause at construction (ui_menu.cpp:301); in the "menu" level it is the main menu (:326).
-    void* menu = GamemodeMenu();
-    return IsPauseInstance(menu) ? menu : nullptr;
-}
-
-void* MenuTickFn() {
-    // Resolved once at install, at the boot menu, and never moves; null only if the menu class
-    // never resolved, in which case the death-flee bypass falls back to its time ceiling.
-    return g_tickFn;
-}
-
 void ForceInjectNow() {
     // The test hook for the menu-proceed scenario: inject deterministically on the live menu,
     // bypassing the observer-timing race in the brief post-bypass screenshot window. Ignores the
     // pause flag, since the caller has already reached the main menu. Game thread only.
     if (!g_installed.load(std::memory_order_acquire)) TryInstall();
-    void* menu = GamemodeMenu();  // in the menu level the gamemode's field holds the main menu
+    void* menu = ue_wrap::ui_menu::GamemodeMenu();  // in the menu level the gamemode's field holds the main menu
     if (!menu) { UE_LOGW("multiplayer_menu: ForceInjectNow -- no live ui_menu_C"); return; }
     UE_LOGW("multiplayer_menu: ForceInjectNow on menu=%p -> %s", menu, DoInject(menu) ? "injected" : "FAILED");
 }

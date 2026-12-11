@@ -57,25 +57,4 @@ std::optional<uint8_t> ButtonVisibility();
 // Auto-clears ~250 ms after the pause menu stops ticking (closed or back in gameplay).
 bool IsPauseMenuOpen();
 
-// The ui_menu_C that mainGamemode_C::pause_mainMenu holds, live: the game's own reference to its
-// menu widget. In a game level it is the pause menu; in the "menu" level the same field holds the
-// main menu. A field read off the cached gamemode, never a walk of the object array. Null while
-// the gamemode is absent (boot, mid-travel), before the gamemode has made the widget, or when the
-// widget is not live; a caller treats null as "not now" and asks again. Game thread.
-void* GamemodeMenu();
-
-// Whether `menu`, a ui_menu_C handed to the caller (a tick's own self, never searched for), reads
-// isPause, by the bool's byte offset and bit mask. False for null. Game thread.
-bool IsPauseInstance(void* menu);
-
-// The in-game pause menu: GamemodeMenu() when that widget reads isPause, so null in the "menu"
-// level, where the field holds the main menu. Same null cases otherwise. Game thread.
-void* PauseMenu();
-
-// The resolved ui_menu_C::Tick UFunction* (the menu's per-frame tick), or null if
-// not resolved yet. net_pump uses it as the death-flee transparent-bypass RELEASE
-// condition: the first time this dispatches, the menu world is up so the detour
-// can resume and inject MULTIPLAYER on that frame. Game thread.
-void* MenuTickFn();
-
 }  // namespace coop::multiplayer_menu

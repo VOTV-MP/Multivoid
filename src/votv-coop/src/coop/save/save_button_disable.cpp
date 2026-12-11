@@ -3,7 +3,7 @@
 #include "coop/save/save_button_disable.h"
 
 #include "coop/net/session.h"
-#include "ui/multiplayer_menu.h"  // PauseMenu
+#include "ue_wrap/engine/ui_menu.h"  // the menu's Tick row, isPause bit and gamemode reference
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
@@ -24,8 +24,6 @@ using ue_wrap::ParamFrame;
 
 UE_FACT_FN(kRowEscape, "save_button_disable", L"mainPlayer_C", L"InpActEvt_Escape_K2Node_InputKeyEvent_0",
            Declared);
-// ui_menu_C::Tick(FGeometry, float): ProcessEvent-dispatched while the menu is visible.
-UE_FACT_FN(kRowMenuTick, "save_button_disable", L"ui_menu_C", L"Tick", Declared);
 
 namespace {
 
@@ -37,7 +35,6 @@ void* g_setEnabledFn = nullptr;   // UWidget::SetIsEnabled(bool bInIsEnabled)
 void* g_setOpacityFn = nullptr;   // UWidget::SetRenderOpacity(float InOpacity)
 void* g_getEnabledFn = nullptr;   // UWidget::GetIsEnabled()->bool (diagnostic read-back)
 void* g_escFn = nullptr;          // mainPlayer_C::InpActEvt_Escape (per-open anchor)
-void* g_tickFn = nullptr;         // ui_menu_C::Tick (self-heal anchor)
 int32_t g_buttonSaveOff = -1;     // ui_menu_C -> button_Save (UButton*)
 
 // UWidget::bIsEnabled is a PACKED bitfield @ +0xB4 (bit 0x04; siblings bIsVariable=0x01,
@@ -79,7 +76,7 @@ void ApplyGreyOut(void* button) {
 // Null for the main-menu instance (shares ui_menu_C) or unresolved offsets.
 void* PauseSaveButton(void* menu) {
     if (!menu || g_buttonSaveOff < 0) return nullptr;
-    if (!coop::multiplayer_menu::IsPauseInstance(menu)) return nullptr;  // main menu -> leave alone
+    if (!ue_wrap::ui_menu::IsPauseInstance(menu)) return nullptr;  // main menu -> leave alone
     return *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(menu) + g_buttonSaveOff);
 }
 
@@ -88,7 +85,7 @@ void* PauseSaveButton(void* menu) {
 // (no gamemode yet, the menu level) leaves nothing to grey; the next ESC asks again.
 void OnEscapePost(void* /*self*/, void* /*function*/, void* /*params*/) {
     if (!IsClient()) return;
-    if (void* btn = PauseSaveButton(coop::multiplayer_menu::PauseMenu())) ApplyGreyOut(btn);
+    if (void* btn = PauseSaveButton(ue_wrap::ui_menu::PauseMenu())) ApplyGreyOut(btn);
 }
 
 // POST observer on ui_menu_C::Tick: `self` IS the menu (zero scan). Self-heal -- only
@@ -123,14 +120,13 @@ void Install(coop::net::Session* session) {
     g_setOpacityFn = R::FindFunction(widgetCls, prof::name::WidgetSetRenderOpacityFn);
     g_getEnabledFn = R::FindFunction(widgetCls, prof::name::WidgetGetIsEnabledFn);
     const ue_wrap::facts::Resolved escRow = ue_wrap::facts::Resolve(kRowEscape);
-    const ue_wrap::facts::Resolved tickRow = ue_wrap::facts::Resolve(kRowMenuTick);
+    const ue_wrap::facts::Resolved tickRow = ue_wrap::facts::Resolve(ue_wrap::ui_menu::TickRow());
     g_escFn = escRow.Fn();
-    g_tickFn = tickRow.Fn();
     g_buttonSaveOff = R::FindPropertyOffset(uiMenuCls, prof::name::UiMenuButtonSaveProp);
-    if (!g_setEnabledFn || !g_setOpacityFn || !g_escFn || !g_tickFn || g_buttonSaveOff < 0) {
+    if (!g_setEnabledFn || !g_setOpacityFn || !g_escFn || !tickRow || g_buttonSaveOff < 0) {
         UE_LOGW("save_button_disable: resolve incomplete (setEnabled=%p setOpacity=%p esc=%p "
                 "tick=%p btnOff=%d) -- retry next pump",
-                g_setEnabledFn, g_setOpacityFn, g_escFn, g_tickFn, g_buttonSaveOff);
+                g_setEnabledFn, g_setOpacityFn, g_escFn, tickRow.Fn(), g_buttonSaveOff);
         return;
     }
 
@@ -144,7 +140,7 @@ void Install(coop::net::Session* session) {
     g_installed.store(true, std::memory_order_release);
     UE_LOGI("save_button_disable: client pause-menu Save-button grey-out INSTALLED "
             "(escFn=%p tickFn=%p button_Save@+0x%X)",
-            g_escFn, g_tickFn, static_cast<unsigned>(g_buttonSaveOff));
+            g_escFn, tickRow.Fn(), static_cast<unsigned>(g_buttonSaveOff));
 }
 
 }  // namespace coop::save_button_disable

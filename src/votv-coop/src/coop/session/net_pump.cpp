@@ -25,7 +25,7 @@
 #include "coop/session/join_beacon.h"
 #include "coop/session/join_progress.h"
 #include "coop/player/local_streams.h"
-#include "ui/multiplayer_menu.h"  // MenuTickFn(): the death-flee bypass release condition
+#include "ue_wrap/engine/ui_menu.h"  // TickFn(): the death-flee bypass release condition
 #include "coop/net/fake_link_steps.h"  // Tick, and the joiner's `wr` origin
 #include "coop/net/session.h"
 #include "coop/player/puppet_drive.h"      // the puppet array and its drive
@@ -187,10 +187,10 @@ void FleeToMainMenu(coop::net::Session& session, const char* why, bool travel = 
     session.Stop();
     TearDownSession(session, why);
     // Hold the detour dormant over the teardown, resuming on the menu's first ui_menu_C::Tick;
-    // kDeathMenuBypassMs is the ceiling (and the whole hold when MenuTickFn() is null). At a
+    // kDeathMenuBypassMs is the ceiling (and the whole hold when ui_menu::TickFn() is null). At a
     // pause-menu decision the pause menu is a ui_menu_C too, so this lifts within a frame;
     // harmless, the session is already stopped.
-    ue_wrap::game_thread::SetTransparentBypassUntil(coop::multiplayer_menu::MenuTickFn(),
+    ue_wrap::game_thread::SetTransparentBypassUntil(ue_wrap::ui_menu::TickFn(),
                                                     kDeathMenuBypassMs);
     if (!travel) {
         UE_LOGI("net: %s -- native menu travel already in flight; session stopped + "

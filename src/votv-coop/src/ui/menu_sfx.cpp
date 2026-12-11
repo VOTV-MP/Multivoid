@@ -2,7 +2,7 @@
 
 #include "ui/menu_sfx.h"
 
-#include "ui/multiplayer_menu.h"
+#include "ue_wrap/engine/ui_menu.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/reflection.h"
@@ -28,7 +28,7 @@ ImGuiID g_lastRollId     = 0;   // id we last chirped rollover for (0 = re-armed
 // SoundClass + the game's SoundMix / volume apply (honors the game's sound settings).
 void PlayNamed(const wchar_t* soundName) {
     GT::Post([soundName] {
-        void* worldCtx = coop::multiplayer_menu::GamemodeMenu();
+        void* worldCtx = ue_wrap::ui_menu::GamemodeMenu();
         if (!worldCtx) return;
         void* sound = R::FindObject(soundName, L"SoundWave");
         if (!sound) return;
