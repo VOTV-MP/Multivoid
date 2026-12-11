@@ -31,12 +31,29 @@ void DeclareClassOwnedElsewhere(const wchar_t* className);
 // Who keeps their own value of a declared field against a record that names it.
 enum class KeepScope : uint8_t { HostOnly, EveryPeer };
 
+// A claim's judge of the record the host AWAITS from a client (a dropped held piece births a new prop from it, which the keep
+// exempts by default). Its rules:
+//   1. It runs on the HOST only, and only for an awaited record's claimed fields.
+//   2. It is a JUDGE: it answers accept or refuse and never mutates the record or the actor.
+//   3. A refusal gets the outcome a kept field gets: the claimed fields stay in the keep, so the newborn keeps its class default and
+//      the lane's own state delivers the value. It is counted and said once per class (NoteAwaitedRefused), never dropped silently.
+//   4. A null accept is exactly the exemption of every other claimant: one null check.
+//   5. It gets the awaited record's sender slot and the actor, and judges the record's value at the claimed field.
+// With several claimants on one class a refusal keeps the fields of all of them: the keep is the class's, not the claim's.
+using AcceptFn = bool (*)(void* actor, uint8_t senderSlot, const ue_wrap::save_record::SaveRecord& rec);
+
 // These fields of the class's record are the lane's. Idempotent the same way; fields declared in separate calls add up. A
 // declaration with a field no record can address (a group past the record's ten, an empty count) is refused whole, with one
 // error line naming the class and the field, and holds nothing. An EveryPeer declaration is a promise: the record never carries
-// the field to a client actor born from it, so the declaring lane delivers the field at every birth and at a join.
+// the field to a client actor born from it, so the declaring lane delivers the field at every birth and at a join. `accept` is
+// optional, one per class (a later non-null one replaces an earlier).
 void DeclareFieldsOwnedElsewhere(const wchar_t* className, std::initializer_list<ue_wrap::save_record::RecordField> fields,
-                                 KeepScope scope = KeepScope::HostOnly);
+                                 KeepScope scope = KeepScope::HostOnly, AcceptFn accept = nullptr);
+
+// The awaited-record judge of `actor`'s class, null when no claim of the class (or of a class it descends from) set one.
+AcceptFn AwaitedAcceptFor(void* actor);
+// The judge refused an awaited record from `slot` for `actor`'s class: counted, said once per (slot, class) pair like NoteKept.
+void NoteAwaitedRefused(void* actor, uint8_t slot);
 
 // True when `cls` is a whole-class claim or descends from one. Cheap after the first call per class.
 bool ClassOwned(void* cls);

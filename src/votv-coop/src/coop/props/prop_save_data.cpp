@@ -294,8 +294,13 @@ bool TryApply(void* actor, const std::wstring& key, const SR::SaveRecord& rec, i
     static const bool s_clientKeepOff = coop::config::ResolveFlag(coop::config_registry::rows::fieldmask_client_keep_off);   // [dev] the client red
     if (host && !s_keepOff && intentSlot >= 0) {
         keep.fields = coop::prop_record_claims::OwnedFieldsFor(actor);   // empty for almost every class: asked first
-        if (!keep.fields.empty() && !s_maskDrop && coop::prop_record_awaits::AwaitsRecordFrom(key, static_cast<uint8_t>(intentSlot)))
-            keep.fields.clear();
+        if (!keep.fields.empty() && !s_maskDrop && coop::prop_record_awaits::AwaitsRecordFrom(key, static_cast<uint8_t>(intentSlot))) {
+            // The awaited record births a new prop from what the dropper held, so it is exempt from the keep, unless the class's
+            // lane judges the record (prop_record_claims AcceptFn) and refuses it: then its fields stay in the keep.
+            const coop::prop_record_claims::AcceptFn accept = coop::prop_record_claims::AwaitedAcceptFor(actor);
+            if (!accept || accept(actor, static_cast<uint8_t>(intentSlot), rec)) keep.fields.clear();
+            else coop::prop_record_claims::NoteAwaitedRefused(actor, static_cast<uint8_t>(intentSlot));
+        }
     } else if (!host && !s_clientKeepOff) {
         // MTA's client applies the server's element data unconditionally (CElementRPCs.cpp:84-100) and never sends a key it does not
         // sync (CGame.cpp:2745-2780); here the record is the game's opaque getData blob, which carries fields another lane owns, so

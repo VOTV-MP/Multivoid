@@ -30,20 +30,22 @@ bool Holds(const std::vector<SR::RecordField>& list, const SR::RecordField& f) {
     return false;
 }
 
-Added AddFields(Claims& claims, const wchar_t* className, std::initializer_list<SR::RecordField> fields, KeepScope scope) {
+Added AddFields(Claims& claims, const wchar_t* className, std::initializer_list<SR::RecordField> fields, KeepScope scope,
+                AcceptFn accept) {
     for (const SR::RecordField& f : fields)
         if (!Addressable(f)) return Added::Refused;
     auto it = claims.find(className);
     const auto listOf = [scope](Claim& c) -> std::vector<SR::RecordField>& {
         return scope == KeepScope::EveryPeer ? c.everyPeer : c.fields;
     };
-    bool fresh = false;
+    bool fresh = accept && (it == claims.end() || it->second.accept != accept);
     for (const SR::RecordField& f : fields)
         if (it == claims.end() || !Holds(listOf(it->second), f)) { fresh = true; break; }
     if (!fresh) return Added::Already;
     if (it == claims.end()) it = claims.emplace(std::wstring(className), Claim{}).first;
     for (const SR::RecordField& f : fields)
         if (!Holds(listOf(it->second), f)) listOf(it->second).push_back(f);
+    if (accept) it->second.accept = accept;
     return Added::Changed;
 }
 
@@ -70,7 +72,8 @@ std::map<void*, table::Resolved> g_resolved;
 constexpr size_t kMaxKeptSaid = 32;
 std::map<std::wstring, uint32_t> g_ownedFieldsKept;
 uint32_t g_ownedCaptureFailed = 0;
-std::set<std::pair<uint8_t, std::wstring>> g_keptSaid, g_failedSaid;
+std::set<std::pair<uint8_t, std::wstring>> g_keptSaid, g_failedSaid, g_awaitedSaid;
+std::map<std::wstring, uint32_t> g_awaitedRefused;   // awaited records an accept judge refused, per class
 
 uint32_t FieldKey(const SR::RecordField& f) {
     return static_cast<uint32_t>(f.group) << 24 | static_cast<uint32_t>(f.outer) << 16 | static_cast<uint32_t>(f.first) << 8 | f.count;
@@ -105,9 +108,10 @@ void DeclareClassOwnedElsewhere(const wchar_t* className) {
     if (table::AddWhole(g_claims, className)) g_resolved.clear();
 }
 
-void DeclareFieldsOwnedElsewhere(const wchar_t* className, std::initializer_list<SR::RecordField> fields, KeepScope scope) {
+void DeclareFieldsOwnedElsewhere(const wchar_t* className, std::initializer_list<SR::RecordField> fields, KeepScope scope,
+                                 AcceptFn accept) {
     if (!className || !*className) return;
-    switch (table::AddFields(g_claims, className, fields, scope)) {
+    switch (table::AddFields(g_claims, className, fields, scope, accept)) {
     case table::Added::Changed:
         g_resolved.clear();
         return;
@@ -142,6 +146,19 @@ std::vector<SR::RecordField> EveryPeerFieldsFor(void* actor) {
     return ResolveFor(R::ClassOf(actor)).everyPeer;
 }
 
+AcceptFn AwaitedAcceptFor(void* actor) {
+    if (!actor || g_claims.empty()) return nullptr;
+    return ResolveFor(R::ClassOf(actor)).accept;
+}
+
+void NoteAwaitedRefused(void* actor, uint8_t slot) {
+    const std::wstring cls = R::ClassNameOf(actor);
+    ++g_awaitedRefused[cls];
+    if (g_awaitedSaid.size() >= kMaxKeptSaid || !g_awaitedSaid.insert({slot, cls}).second) return;
+    UE_LOGW("prop_save_data: HOST refused slot %u's awaited record of %ls its claimed fields -- the newborn keeps its class default "
+            "and the lane's own state delivers them (said once per slot and class)", static_cast<unsigned>(slot), cls.c_str());
+}
+
 void NoteKept(void* actor, uint8_t slot, uint32_t replaced) {
     if (!replaced) return;
     const std::wstring cls = R::ClassNameOf(actor);
@@ -161,13 +178,18 @@ bool NoteCaptureFailed(void* actor, uint8_t slot) {
 }
 
 void OnDisconnect() {
-    if (!g_ownedFieldsKept.empty() || g_ownedCaptureFailed) {
+    if (!g_ownedFieldsKept.empty() || g_ownedCaptureFailed || !g_awaitedRefused.empty()) {
         std::wstring kept;
         for (const auto& row : g_ownedFieldsKept) kept += L" " + row.first + L"=" + std::to_wstring(row.second);
-        UE_LOGI("prop_save_data: session end -- ownedFieldsKept:%ls ownedCaptureFailed=%u",
-                kept.empty() ? L" none" : kept.c_str(), static_cast<unsigned>(g_ownedCaptureFailed));
+        std::wstring refused;
+        for (const auto& row : g_awaitedRefused) refused += L" " + row.first + L"=" + std::to_wstring(row.second);
+        UE_LOGI("prop_save_data: session end -- ownedFieldsKept:%ls ownedCaptureFailed=%u awaitedRefused:%ls",
+                kept.empty() ? L" none" : kept.c_str(), static_cast<unsigned>(g_ownedCaptureFailed),
+                refused.empty() ? L" none" : refused.c_str());
     }
     g_ownedFieldsKept.clear();
+    g_awaitedRefused.clear();
+    g_awaitedSaid.clear();
     g_ownedCaptureFailed = 0;
     g_keptSaid.clear();
     g_failedSaid.clear();

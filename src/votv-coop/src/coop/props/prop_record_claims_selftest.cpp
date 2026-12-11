@@ -96,9 +96,16 @@ bool RunKeepSelftest() {
         ok(r.fields.size() == 2 && r.everyPeer.size() == 1 && r.everyPeer[0].first == 1, "both scopes did not resolve, or the client set held a host-only field");
         ok(table::Resolve(claims, [](const std::wstring&) { return false; }).fields.empty(), "a class no claim covers resolved fields");
 
+        // The awaited-record judge: new once, resolved with the class, never beside a whole-class claim.
+        const AcceptFn judge = [](void*, uint8_t, const SR::SaveRecord&) { return false; };
+        ok(table::AddFields(claims, L"K", {every_peer}, KeepScope::EveryPeer, judge) == table::Added::Changed, "a judge was not new");
+        ok(table::AddFields(claims, L"K", {every_peer}, KeepScope::EveryPeer, judge) == table::Added::Already, "a repeat judge changed the table");
+        ok(table::Resolve(claims, covers).accept == judge, "a class's judge did not resolve");
+        ok(table::Resolve(claims, [](const std::wstring&) { return false; }).accept == nullptr, "a judge resolved for a class no claim covers");
+
         ok(table::AddWhole(claims, L"K") && !table::AddWhole(claims, L"K"), "a whole-class claim was not new once");
         r = table::Resolve(claims, covers);
-        ok(r.whole && r.fields.empty() && r.everyPeer.empty(), "a whole-class claim left fields");
+        ok(r.whole && r.fields.empty() && r.everyPeer.empty() && !r.accept, "a whole-class claim left fields or a judge");
     }
 
     if (pass == total) UE_LOGI("prop_record_claims selftest: %d of %d passed", pass, total);
