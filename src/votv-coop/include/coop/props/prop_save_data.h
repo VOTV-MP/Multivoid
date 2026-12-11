@@ -19,6 +19,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace coop::net { class Session; }
 namespace ue_wrap::save_record { struct SaveRecord; }
@@ -74,6 +75,10 @@ void OnChunk(coop::net::Session& s, const coop::net::BlobChunkPayload& p, uint8_
 // A record parked for `key` is dropped: what it says is older than an act this peer made on the prop since (a player's own stick
 // after a grab, a new hold of it). Nothing is dropped when no row waits.
 void DropParkedFor(const std::wstring& key);
+
+// A record body off a bulk stream of the record type (a body past the blob ceiling): the same ingest as a blob's chunks assembled, not
+// budgeted. False when the body is refused (ill-formed, a gate, the intent rate); a record that lands or parks is true.
+bool OnBulkBody(coop::net::Session& s, const std::vector<uint8_t>& body, uint8_t senderSlot);
 
 // Apply a parked record to `actor`, whose Key is now readable; called at every mirror-birth seam.
 // Unbudgeted, unlike the park drain: a newborn mirror must be right at birth, and the birth rate is

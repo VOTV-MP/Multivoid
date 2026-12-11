@@ -20,6 +20,9 @@ bool CaptureBody(void* actor, const std::wstring& key, std::vector<uint8_t>& bod
 // The next assembly id of this sender's blobs.
 uint32_t NextBlobSeq();
 
+// The key a body names, read off its head without parsing the record; empty when the head is ill-formed.
+std::wstring HeadKey(const std::vector<uint8_t>& b);
+
 // A refused send goes on the retry register under (key, slot): -1 is a refused broadcast.
 void NoteRefused(const std::wstring& key, int peerSlot);
 

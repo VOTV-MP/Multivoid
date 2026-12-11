@@ -32,6 +32,7 @@
 #include "coop/props/prop_pry_sync.h"
 #include "coop/props/prop_record_refresh.h"
 #include "coop/props/prop_save_data.h"
+#include "coop/props/record_bulk_sink.h"   // the bulk transfer's record type
 #include "coop/props/record_feeder.h"   // the per-peer feeder of a key too big for the blob lane
 #include "coop/props/prop_snapshot.h"
 #include "coop/props/prop_stick_sync.h"
@@ -99,6 +100,7 @@ void OnDisconnect() {
     COOP_CLEANUP_STEP("disconnect", coop::glowstick_sync::OnDisconnect());
     COOP_CLEANUP_STEP("disconnect", coop::prop_save_data::OnDisconnect());
     COOP_CLEANUP_STEP("disconnect", coop::props::record_feeder::OnDisconnect());  // every peer's feeder
+    COOP_CLEANUP_STEP("disconnect", coop::props::record_bulk_sink::OnDisconnect());  // the keys destroyed here
     COOP_CLEANUP_STEP("disconnect", coop::props::container_contents_sync::OnDisconnect());  // dirty set + retry + parked + assembler
     COOP_CLEANUP_STEP("disconnect", coop::props::prop_record_refresh::OnDisconnect());  // session release, counters, the drill red's map
     COOP_CLEANUP_STEP("disconnect", coop::props::prop_can_state::OnDisconnect());  // its counters (what is known of every can goes with the world)

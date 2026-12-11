@@ -47,6 +47,10 @@ void ForgetApplied(uint32_t eid);
 // never takes it from a client and relays a birth slice with its own reading.
 void OnContentsChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot);
 
+// The same slice, whole, off a bulk stream of the record type (the slice is past the blob ceiling): the same acceptance of its sender and
+// the same delivery. False when the sender is not one this peer accepts.
+bool OnBulkBlob(std::vector<uint8_t> blob, uint8_t senderSlot);
+
 // Host: ship the joiner one contents blob per live world container. The join save-transfer blob is
 // a snapshot taken at request time; this is the anchor that corrects it.
 void QueueConnectBroadcastForSlot(int peerSlot);

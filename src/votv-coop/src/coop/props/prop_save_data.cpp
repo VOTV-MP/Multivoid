@@ -10,6 +10,7 @@
 #include "coop/props/prop_birth_ledger.h"          // the host birth path's traffic ledger
 #include "coop/props/prop_record_awaits.h"          // the records the host owes a dropper
 #include "coop/props/prop_save_data_internal.h"    // the send half and the codec give each other these
+#include "coop/props/record_bulk_sink.h"           // a destroyed key's record is dropped, a born one's lands
 #include "coop/props/prop_record_claims.h"         // the classes a lane owns of the record
 #include "coop/props/prop_record_gates.h"          // a class's say over who writes its record and when it lands
 #include "coop/items/save_record_wire.h"
@@ -56,12 +57,6 @@ constexpr size_t kMaxKeyChars = 31;
 // through loadData is worse than none.
 constexpr size_t kMaxOversizeLogged = 256;
 std::set<std::wstring> g_oversizeLogged;   // keys whose over-ceiling record was logged, one line each
-
-// The key a body names, read off its head without parsing the record; empty when the head is ill-formed.
-std::wstring HeadKey(const std::vector<uint8_t>& b) {
-    const bool ok = b.size() >= 2 && b[0] == kBodyVersion && b[1] != 0 && b[1] <= kMaxKeyChars && 2u + b[1] <= b.size();
-    return ok ? std::wstring(b.begin() + 2, b.begin() + 2 + b[1]) : std::wstring();
-}
 
 // The park: records whose prop has not arrived, or whose apply has not had a budget slot yet.
 // Keyed by Key and NEVER expired (the header says why). Sized for a legitimate join: one record
@@ -409,6 +404,12 @@ bool CaptureBody(void* actor, const std::wstring& key, std::vector<uint8_t>& bod
 
 uint32_t NextBlobSeq() { return g_blobSeq++; }
 
+// The key a body names, read off its head without parsing the record; empty when the head is ill-formed.
+std::wstring HeadKey(const std::vector<uint8_t>& b) {
+    const bool ok = b.size() >= 2 && b[0] == kBodyVersion && b[1] != 0 && b[1] <= kMaxKeyChars && 2u + b[1] <= b.size();
+    return ok ? std::wstring(b.begin() + 2, b.begin() + 2 + b[1]) : std::wstring();
+}
+
 // blob_chunks' own contract: a refused blob is retried whole under a fresh seq. Doing that is what makes the header's "a
 // dropped record is a permanent divergence" false, so the key goes on the retry register rather than into a warning nobody
 // can act on.
@@ -497,34 +498,30 @@ void AnswerRefused(coop::net::Session& s, uint8_t senderSlot, const std::wstring
     PublishToSlot(&s, senderSlot, actor, key);
 }
 
-void OnChunk(coop::net::Session& s, const coop::net::BlobChunkPayload& p, uint8_t senderSlot,
-             bool intent) {
-    // An intent is a claim addressed to the authority; a client receiving one has nothing to do
-    // with it, and honouring it would make every peer an author. A canonical is the other half of
-    // the same rule: only the host writes one, and the host's receive edge refuses a client's
-    // (client_authorship.h). A refusal of a message sent by the wrong role, not a gate on state --
-    // a record is never refused for what it says, though the host keeps its own owned fields out of it (TryApply).
-    const bool host = PT::SessionIsHost();
-    if (intent && !host) return;
-    std::vector<uint8_t> body;
-    if (!(intent ? g_asmIntent : g_asmCanonical).OnChunk(p, senderSlot, body)) return;
+namespace {
+
+// What a record body does here, from either arrival: the chunks of a blob assembled (OnChunk) or the raw bytes of a bulk stream
+// (OnBulkBody). `bulk`: the body crossed on a stream, so the blob ceiling does not bind it (the stream's own bound did, at its
+// Begin) and its apply is not budgeted (the stream's heavy apply paces it, one a tick). False when the body is refused; a record
+// that lands or parks is true.
+bool IngestBody(coop::net::Session& s, const std::vector<uint8_t>& body, uint8_t senderSlot, bool intent, bool bulk) {
     // The sender's own ceiling, applied on receive: a body above it would be applied here and then REFUSED on
     // the re-publish, leaving this peer holding state no other peer can be given. One line per key.
-    if (body.size() > coop::disc_record::MaxBodyBytes()) {
+    if (!bulk && body.size() > coop::disc_record::MaxBodyBytes()) {
         if (g_oversizeLogged.size() >= kMaxOversizeLogged) g_oversizeLogged.clear();   // turns over, never quiet
-        const std::wstring named = HeadKey(body);
+        const std::wstring named = internal::HeadKey(body);
         if (g_oversizeLogged.insert(named).second) {
             UE_LOGW("prop_save_data: %s body for key '%ls' from slot %u is %zu B, over the %zu ceiling -- "
                     "refused (said once per key)", intent ? "intent" : "record", named.c_str(),
                     static_cast<unsigned>(senderSlot), body.size(), coop::disc_record::MaxBodyBytes());
             if (intent) AnswerRefused(s, senderSlot, named);
         }
-        return;
+        return false;
     }
     bool firstRefusal = false;
     if (intent && !AllowIntent(senderSlot, &firstRefusal)) {
-        if (firstRefusal) AnswerRefused(s, senderSlot, HeadKey(body));   // once a window: the answer is bounded by the bucket
-        return;
+        if (firstRefusal) AnswerRefused(s, senderSlot, internal::HeadKey(body));   // once a window: the answer is bounded by the bucket
+        return false;
     }
 
     std::wstring key;
@@ -532,12 +529,12 @@ void OnChunk(coop::net::Session& s, const coop::net::BlobChunkPayload& p, uint8_
     if (!ParseBody(body, key, rec)) {
         UE_LOGW("prop_save_data: ill-formed %s body from slot %u (%zu B) -- dropped whole",
                 intent ? "intent" : "record", static_cast<unsigned>(senderSlot), body.size());
-        if (intent) AnswerRefused(s, senderSlot, HeadKey(body));
-        return;
+        if (intent) AnswerRefused(s, senderSlot, internal::HeadKey(body));
+        return false;
     }
     if (!intent) {
-        LandRecord(key, std::move(rec), senderSlot, body.size(), /*budgeted=*/true, /*intent=*/false);
-        return;
+        LandRecord(key, std::move(rec), senderSlot, body.size(), /*budgeted=*/!bulk, /*intent=*/false);
+        return true;
     }
     // The host takes a client's claim: apply or park it locally, then re-publish it as the canonical so every peer --
     // the author included, as the acknowledgement -- takes the same bytes from the same authority. A birth's record (a
@@ -551,16 +548,16 @@ void OnChunk(coop::net::Session& s, const coop::net::BlobChunkPayload& p, uint8_
         UE_LOGW("prop_save_data: client record for key '%ls' (slot %u) names a class this lane does "
                 "not carry -- dropped, not republished",
                 key.c_str(), static_cast<unsigned>(senderSlot));
-        return;
+        return false;
     }
     const bool birth = coop::prop_record_awaits::Awaited(key);
     // A class that has a rule about who writes its record judges the sender here (the gate logs its
     // refusals). A record for a prop this host does not index yet is judged where it lands, from the park.
     if (actor && !coop::prop_record_gates::IntentAllows(actor, senderSlot)) {
         AnswerRefused(s, senderSlot, key);
-        return;
+        return false;
     }
-    if (actor && !coop::prop_record_gates::IntentRecordAllows(actor, senderSlot, rec)) return;
+    if (actor && !coop::prop_record_gates::IntentRecordAllows(actor, senderSlot, rec)) return false;
     // A claim is published to every peer only once it has landed here and passed its class's gates; one
     // that parked is published by its land (Drive, ApplyParked), never at arrival unjudged.
     bool keepRefused = false;
@@ -568,7 +565,7 @@ void OnChunk(coop::net::Session& s, const coop::net::BlobChunkPayload& p, uint8_
                                    /*intent=*/true, &keepRefused);
     if (keepRefused) {   // dropped: the author's copy still holds what it sent, so it is answered with the host's own
         AnswerRefused(s, senderSlot, key);
-        return;
+        return false;
     }
     if (landed) {
         UE_LOGI("prop_save_data: HOST took a client record (key '%ls', slot %u) -- %s",
@@ -580,11 +577,34 @@ void OnChunk(coop::net::Session& s, const coop::net::BlobChunkPayload& p, uint8_
                 birth ? "published when it lands" : "published if it lands");
     }
     if (landed && !birth) RepublishLanded(&s, actor, key, rec);
+    return true;
 }
+
+}  // namespace
+
+void OnChunk(coop::net::Session& s, const coop::net::BlobChunkPayload& p, uint8_t senderSlot,
+             bool intent) {
+    // An intent is a claim addressed to the authority; a client receiving one has nothing to do
+    // with it, and honouring it would make every peer an author. A canonical is the other half of
+    // the same rule: only the host writes one, and the host's receive edge refuses a client's
+    // (client_authorship.h). A refusal of a message sent by the wrong role, not a gate on state --
+    // a record is never refused for what it says, though the host keeps its own owned fields out of it (TryApply).
+    if (intent && !PT::SessionIsHost()) return;
+    std::vector<uint8_t> body;
+    if (!(intent ? g_asmIntent : g_asmCanonical).OnChunk(p, senderSlot, body)) return;
+    IngestBody(s, body, senderSlot, intent, /*bulk=*/false);
+}
+
+bool OnBulkBody(coop::net::Session& s, const std::vector<uint8_t>& body, uint8_t senderSlot) {
+    // The stream's direction is the sender's role: the host takes a client's claim, a client the host's canonical.
+    return IngestBody(s, body, senderSlot, /*intent=*/PT::SessionIsHost(), /*bulk=*/true);
+}
+
 void DropParkedFor(const std::wstring& key) { DropParked(key); }
 
 bool ApplyParked(void* actor, const std::wstring& key) {
     if (!actor || key.empty()) return false;
+    coop::props::record_bulk_sink::NoteBorn(key);   // a prop of this key is here: a stream for it is for a live prop
     auto it = g_parked.find(key);
     if (it == g_parked.end()) return false;
     // ApplyRecord's bool is the DISPATCH's, not the Blueprint's: Aprop_C::loadData never assigns

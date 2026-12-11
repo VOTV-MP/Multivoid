@@ -38,6 +38,7 @@
 #include "coop/interactables/floppybox_sync.h"  // the disc crate LIFO lane
 #include "coop/props/container_contents_sync.h"  // the world-container GObjStack slice
 #include "coop/props/prop_save_data.h"            // the record lane
+#include "coop/props/record_bulk_sink.h"          // the bulk transfer's record type
 #include "coop/props/record_feeder.h"            // the per-peer feeder of a key too big for the blob lane
 #include "coop/props/prop_food_state.h"  // the food family's live state and who authors it
 #include "coop/props/prop_record_refresh.h"  // a drive box or reel case republishes its record in place
@@ -353,6 +354,7 @@ void Install(coop::net::Session& session) {
     coop::floppybox_sync::Install(&session);  // the disc crate stack
     coop::props::record_feeder::Install(&session);  // the feeder's connection handles, backlog test and bulk sender
     coop::prop_save_data::Install(&session);  // the record lane registers with the feeder
+    coop::props::record_bulk_sink::Install(&session);  // the record type of the bulk transfer: a record or contents past the blob ceiling
     coop::props::record_feeder::RunSelftest();  // dirty marks, stickiness, the endings' classes, the latch, the handle keys (un-gated, pure)
     coop::props::container_contents_sync::Install(&session);  // container contents
     coop::props::prop_record_refresh::Install(&session);  // drive box + reel case republish their own record
