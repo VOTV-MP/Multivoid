@@ -26,6 +26,7 @@
 #include "ue_wrap/engine/engine.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -588,8 +589,10 @@ void HostTick(coop::net::Session& s) {
         return Go(HSt::Finished);
     }
     case HSt::WaitRecord: {
-        // The forged record went before the client's word on the one ordered stream: it has landed, and the field keep has
-        // re-published the host's own record if it took it.
+        // The forged record went before the client's word on the one ordered stream: it has landed on the host, and the field keep
+        // has re-published the host's own record if it took it. This arm judges the HOST: a client's record writes only its own copy
+        // (a client keeps its own value of the field, an every-peer claim), so the verdict is that the host's piece names its own
+        // name after the record's receive, and nothing is told to the client.
         if (!PeerSaid(kForged)) {
             Late("the client's forged record word never came", kBoundMs);
             return;
@@ -600,8 +603,9 @@ void HostTick(coop::net::Session& s) {
         Fact("the forged record landed: the host's frame holds '%ls', %u kept record(s) re-published", name.c_str(), kept);
         if (name != KindOf(Arm::Frame).host) return Fail("a client's forged record wrote the frame's picture: it holds '%ls'", name.c_str());
         if (kept < 1) return Invalid("no forged record reached the field keep (see the host's record lane lines)");
-        SendWords(s, g_pieces.size());
-        return Go(HSt::Finished);
+        char said[160];
+        std::snprintf(said, sizeof(said), "a client's forged record did not write the host's frame: it still holds '%ls'", name.c_str());
+        return Pass(said);
     }
     case HSt::Finished:
         return;

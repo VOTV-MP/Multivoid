@@ -298,7 +298,7 @@ void ClientTick(N::Session& s) {
         if (!SendForgedRecord(s)) return Invalid("the forged record could not be sent");
         DM::Send(s, DM::Tag::kPicture, kForged);
         Fact("wrote '%ls' on the frame eid %u copy and sent its record to the host", kForgedName, g_eid);
-        return Go(CSt::WaitAnswer);
+        return Go(CSt::Finished);   // the verdict is the host's: its frame still names its own name, or it took the forged one
     }
     case CSt::ForgeRow: {
         // The copy shows the host's picture 0 (the family's state reached it) and the table holds both pictures' rows: picture 1 is a
@@ -514,16 +514,6 @@ void ClientTick(N::Session& s) {
         }
         if (CurrentArm() == Arm::Forged)
             return JudgeAnswer(g_row0.name, "the forged out-of-reach pick of an announced picture was refused and the copy shows the host's name");
-        if (CurrentArm() == Arm::Record) {
-            // The host's re-published record rides the record lane, which applies its park at a bounded rate: the copy
-            // takes the host's name some frames after the word. A host that took the forged name says FAIL itself.
-            std::wstring have;
-            if (ReadName(Copy(), have) && have != Kind().host) {
-                Late("the host's re-published record never reached the copy", kBoundMs);
-                return;
-            }
-            return JudgeAnswer(Kind().host, "the forged record's picture was kept out on the host and the copy shows the host's name");
-        }
         return JudgeAnswer(g_picked.name, "the client's pick of picture 1 was asked of the host, written there and shown on the copy",
                            &g_picked);
     case CSt::Finished:

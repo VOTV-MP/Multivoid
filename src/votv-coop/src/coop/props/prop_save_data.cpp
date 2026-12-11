@@ -271,11 +271,12 @@ bool AllowIntent(uint8_t senderSlot, bool* firstRefusal = nullptr) {
 // claimed class would write the field that lane arbitrates with a compare-and-swap.
 // `intentSlot` is the client slot whose record intent this is, -1 for the host's own record. On the HOST a client's
 // intent keeps the host's own values at the fields a lane owns of the class (prop_record_claims). The record the host
-// awaits from that very slot (ExpectRecordFor) is exempt: it births a NEW prop from what the dropper held. MTA drops a
-// client's change to a protected key whole and sends nothing back (CGame.cpp:2745-2752); this splices the owned
-// fields out of a record that also carries fields the client may set, and the re-publish heals the author's copy. A CLIENT's
-// apply of the host's record keeps the client copy's own value at the fields a lane owns on every peer (KeepScope::EveryPeer):
-// the lane's state kind is their one writer there.
+// awaits from that very slot (ExpectRecordFor) is exempt unless the class's claim judges it and refuses: it births a NEW
+// prop from what the dropper held. MTA drops a client's change to a protected key whole and sends nothing back
+// (CGame.cpp:2745-2752); this splices the owned fields out of a record that also carries fields the client may set. The
+// re-publish puts the author's copy right at a HostOnly field only: an EveryPeer field is the author's own to keep, and its
+// lane's state kind puts it right. A CLIENT's apply of the host's record keeps the client copy's own value at the fields a
+// lane owns on every peer (KeepScope::EveryPeer): the lane's state kind is their one writer there.
 // `refused` is set when the keep could not be made: the record was not applied and is not to wait.
 bool TryApply(void* actor, const std::wstring& key, const SR::SaveRecord& rec, int intentSlot = -1,
               bool* refused = nullptr) {
