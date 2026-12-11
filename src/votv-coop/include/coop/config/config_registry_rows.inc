@@ -79,8 +79,9 @@ CFG_INT(net_fakelag_ms, "net.fakelag_ms", "net", 0, 0, 2000, "VOTVCOOP_NET_FAKEL
     "process-global), so the round trip grows by this much when both peers set it. 0 = off. "
     "Testing knob for the send-rate law on a long link.")
 CFG_FLAG(net_rate_base_off, "net.rate_base_off", "net", false, "VOTVCOOP_NET_RATE_BASE_OFF",
-    "Drill knob: the send-rate law admits no probe to a link's base round trip, as on a link busy from its first second "
-    "(a joiner's world stream), so the base is never measured. Pair with net.fakelag_ms for a long link.")
+    "Drill knob, the no-probe condition (not a red): the send-rate law admits no probe to a link's base round trip, as on "
+    "a link busy from its first second (a joiner's world stream), so every join takes the ping-floor base. "
+    "Pair with net.fakelag_ms for a long link.")
 CFG_INT(net_fakeloss_send_pct, "net.fakeloss_send_pct", "net", 0, 0, 100,
     "VOTVCOOP_NET_FAKELOSS_SEND_PCT",
     "Percent of OUTBOUND packets silently discarded (GNS FakePacketLoss_Send, process-global). "

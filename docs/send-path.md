@@ -50,14 +50,19 @@ datagram, so a baseline is never taken only under load. A probe sent while at mo
 ours was on the wire is admitted to the link's **base** round trip, the minimum over the last ten
 one-minute minima (the per-minute history of RFC 6817 section 2.5). The **queue** the law reads is
 the inflight time above that base: at a relay's 190-420 ms the raw inflight would read as queue
-where there is none. Until a probe is admitted the base is the transport's own ping (GNS `m_nPing`,
-a min-filtered floor the queue of ours does not stand in): a joiner asks for the host's world as it
-connects, so its link admits no probe, and with no base the law read a 200 ms round trip as queue
-and held a 20 MB world at 47 KB/s for 515 s; with the ping as the base it climbs and the world
-arrives in about 8 s `[V]`.
+where there is none. Until a probe is admitted the base is the lowest transport ping (GNS
+`m_nPing`) the link has shown, seeded by its first sample, the handshake's round trip before any
+transfer. The ping itself is not the base: it is the average of the two best of the last three
+samples and is timed through the path's queue, so it rises with one. A minimum does not. A joiner
+asks for the host's world as it connects, so its link admits no probe, and with no base the law
+read a 200 ms round trip as queue and held a 20 MB world at 47 KB/s for 515 s; against the floor
+it climbs and the world arrives in about 8 s on a delayed link `[V]` (the delay instrument adds a
+round trip and builds no queue, so this run does not test the floor against a standing one; the
+law's selftest does, by drive).
 
 What the law compares inflight against is a reference a queue of ours cannot enter: a probe sent
-under load is not admitted, so the base never learns a standing queue. Two laws built before this
+under load is not admitted, so the base never learns a standing queue, and before the first probe
+the floor is a minimum. Two laws built before this
 one compared against a reference derived from their own loaded past, and both were refuted on that
 property: a delay-versus-baseline rule of the LEDBAT family, and a port of ENet's peer throttle,
 which judges against the previous interval's lowest smoothed round trip

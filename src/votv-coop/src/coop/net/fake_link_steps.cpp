@@ -180,6 +180,7 @@ void ApplyRows() {
     if (lagMs > 0)
         UE_LOGW("net: FAKE LAG %ld ms on every outbound packet (drill knob net.fakelag_ms)",
                 lagMs);
+    // Not a link quantity: it sits here beside the other drill link knobs, which one runner applies at session start.
     const bool baseOff = coop::config::ResolveFlag(coop::config_registry::rows::net_rate_base_off);
     SendRateControl::SetBaseAdmitOff(baseOff);
     if (baseOff)

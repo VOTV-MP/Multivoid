@@ -26,7 +26,7 @@ namespace coop::net {
 
 class SendRateControl {
 public:
-    // Drill knob (net.rate_base_off): no probe is admitted to any link's base, so the base stays unmeasured. Any thread.
+    // Drill knob (net.rate_base_off): no probe is admitted to any link's base, so every link takes the ping-floor base. Any thread.
     static void SetBaseAdmitOff(bool off);
     // Below this much work in flight, in either direction, a link counts as idle: it reports
     // nothing, and a rate is a ceiling, so with nothing queued it costs nothing to leave alone.
@@ -159,7 +159,7 @@ public:
         int    sentUnackedReliable = 0;  // m_cbSentUnackedReliable: on the wire, not yet acked
         int    pendingUnreliable   = 0;  // m_cbPendingUnreliable
         int    gnsRateBps          = 0;  // m_nSendRateBytesPerSecond: what it is pacing at now
-        int    gnsPingMs           = -1; // m_nPing: an RTT floor (min-filtered), the cross-check
+        int    gnsPingMs           = -1; // m_nPing: smoothed, follows a queue; its lowest value is the base until a probe is admitted
         size_t backlogBytes        = 0;  // SendBacklog::DepthBytes: queued before the transport
     };
 

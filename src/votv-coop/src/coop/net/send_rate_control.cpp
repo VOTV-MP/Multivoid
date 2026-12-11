@@ -159,8 +159,9 @@ SendRateControl::LawKind SendRateControl::Steer_(Measured& m) {
     // at most one packet in flight (BaseHistory). That is not the refuted family
     // (docs/send-path.md): those laws compared against their own LOADED past, so a standing queue
     // became the baseline; a queue of ours cannot enter this one, because a probe sent under load
-    // is not admitted. RFC 6817 section 2.5 (LEDBAT) keeps the same per-minute history; libutp
-    // keeps 13 minutes, we keep 10.
+    // is not admitted. Until the first admitted probe the reference is the lowest transport ping
+    // the link has shown, a minimum that a queue cannot raise (BaseMs_). RFC 6817 section 2.5
+    // (LEDBAT) keeps the same per-minute history; libutp keeps 13 minutes, we keep 10.
 
     // An idle link decides nothing. A rate is a CEILING, so with nothing queued it costs nothing to
     // leave where it is -- and a rate raised on an empty link is the rate the next burst opens at,
@@ -576,7 +577,7 @@ void SendRateControl::Sample(int slot, const LinkSample& in, uint64_t nowMs) {
                            ? static_cast<int>(m.rttSumWindow / m.rttCountWindow)
                            : -1;
     // How much of the last round trip is queue: the whole point of timing our own probe, since
-    // GNS's min-filtered ping cannot show it.
+    // GNS's smoothed ping cannot show it (it follows the queue, steamnetworkingsockets_stats.cpp:164).
     const int queueDelay = (m.rttLastMs >= 0 && rttMin >= 0) ? m.rttLastMs - rttMin : -1;
 
     // `over` is the number this arc exists to bound: the rate the transport is pacing at, over the
@@ -626,7 +627,7 @@ bool SendRateControl::NextProbe(int slot, uint64_t nowMs, LinkProbePayload& out)
     // A busy link is probed ten times a second, an idle one once -- and the idle case is what gives
     // rttMin an UNLOADED reading to be the minimum of. Probing only under load would make every
     // sample a loaded one, and a minimum over loaded samples absorbs the very queue the baseline
-    // exists to expose: the defect that disqualifies the transport's own min-filtered ping.
+    // exists to expose: the defect that disqualifies the transport's own smoothed ping as a base.
     const uint64_t interval = m.busy ? kProbeIntervalMs : kIdleProbeIntervalMs;
     if (m.lastProbeMs != 0 && nowMs - m.lastProbeMs < interval) return false;
     ExpireOutstanding_(m, nowMs);
@@ -700,9 +701,10 @@ void SendRateControl::NoteProbeReply(int slot, const LinkProbePayload& reply, ui
         // The law is NOT run here: a reply is recorded and reported, and the admitted ones (the
         // wire nearly empty as the probe left) fold into the base the law reads on its own 10 Hz
         // sample, so a reading moves no rate at the moment it arrives. It is the only true round
-        // trip we can see -- the transport's own ping read 0 in every sample of both archived
-        // runs -- and the cross-check that says whether the byte-derived `inflight` is telling
-        // the truth about a real link.
+        // trip we can see under load -- the transport's own ping read 0 in every sample of both
+        // archived runs, and it follows a queue where this probe's minimum does not -- and the
+        // cross-check that says whether the byte-derived `inflight` is telling the truth about a
+        // real link.
         return;
     }
     // An echo for a token we do not have outstanding: a reply that came back after its probe was
