@@ -412,6 +412,12 @@ uint32_t HeldOf(uint8_t kind) {
     return n;
 }
 
+void ForEachHeld(uint8_t kind, HeldFn fn, void* ctx) {
+    if (!fn) return;
+    for (const auto& held : g_held)
+        if (held.second.kind == kind) fn(held.second.bytes, held.second.len, ctx);
+}
+
 void OnClientWorldReady() {
     g_held.clear();
 }

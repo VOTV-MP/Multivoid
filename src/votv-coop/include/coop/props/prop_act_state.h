@@ -83,6 +83,14 @@ uint32_t SnapshotSentOf(uint8_t kind);
 uint32_t SnapshotTakenOf(uint8_t kind);
 uint32_t HeldOf(uint8_t kind);
 
+// CLIENT, game thread: `fn` is called with the bytes of each state of `kind` held now for a copy not bound (a scan of the held map,
+// at most 4096 entries, filtered on the kind). For a reader that must know what a held state still names, such as a table that
+// evicts. `fn` must not call back into prop_act_state (no Changed, Write, Retry or OnState inside the walk), because the bind and the
+// retry mutate the held map. The bytes are valid only during the callback: compare them, keep nothing. The file has no re-entrancy
+// latch, so the rule is the caller's.
+using HeldFn = void (*)(const uint8_t* bytes, uint16_t len, void* ctx);
+void ForEachHeld(uint8_t kind, HeldFn fn, void* ctx);
+
 
 namespace dev {   // called only from src/coop/dev/ (the drills); compiled always, inert unless called
 // CLIENT: called after each state the engine wrote onto a copy, held or live; null by default.
