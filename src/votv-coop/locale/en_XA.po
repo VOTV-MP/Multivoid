@@ -12,6 +12,9 @@ msgstr ""
 msgid "  ... (%1$d/%2$d)"
 msgstr "[[  ... (%1$d/%2$d)]]"
 
+msgid "  [locked]"
+msgstr "[[  [locked]]]"
+
 #, c-format
 msgid "%.0f cm"
 msgstr "[[%.0f cm]]"
@@ -23,6 +26,10 @@ msgstr "[[%1$.1f / %2$.1f MB]]"
 #, c-format
 msgid "%1$d of %2$d items"
 msgstr "[[%1$d of %2$d items]]"
+
+#, c-format
+msgid "%1$s  (day %2$d, %3$d pts)"
+msgstr "[[%1$s  (day %2$d, %3$d pts)]]"
 
 #, c-format
 msgid "%1$s  |  %2$s"
@@ -93,6 +100,10 @@ msgstr "[[%1$s = '%2$s' (%3$s) -- %4$s; the built-in default is used.]]"
 #, c-format
 msgid "%1$s = '%2$s' -- not a known setting (typo, or a retired key)."
 msgstr "[[%1$s = '%2$s' -- not a known setting (typo, or a retired key).]]"
+
+#, c-format
+msgid "%1$s [MAIN]  (day %2$d, %3$d pts)"
+msgstr "[[%1$s [MAIN]  (day %2$d, %3$d pts)]]"
 
 #, c-format
 msgid "%1$s added %2$d points"
@@ -283,6 +294,12 @@ msgid "%d relayed"
 msgstr "[[%d relayed]]"
 
 #, c-format
+msgid "%llu backup for this save"
+msgid_plural "%llu backups for this save"
+msgstr[0] "[[%llu backup for this save]]"
+msgstr[1] "[[%llu backups for this save]]"
+
+#, c-format
 msgid "%llu rule in force differs from the rules saved with this world."
 msgid_plural "%llu rules in force differ from the rules saved with this world."
 msgstr[0] "[[%llu rule in force differs from the rules saved with this world.]]"
@@ -409,6 +426,9 @@ msgstr "[[ATV boobytrap (car.trap = true)]]"
 msgid "ATV teleport"
 msgstr "[[ATV teleport]]"
 
+msgid "AUTOMATIC (recommended)"
+msgstr "[[AUTOMATIC (recommended)]]"
+
 msgid "Actions"
 msgstr "[[Actions]]"
 
@@ -463,8 +483,14 @@ msgstr "[[Asked the host...]]"
 msgid "Available while you are in someone else's game and the setting is \"Ask me\"."
 msgstr "[[Available while you are in someone else's game and the setting is \"Ask me\".]]"
 
+msgid "BACKUPS"
+msgstr "[[BACKUPS]]"
+
 msgid "BLACK fog + eyer_C ghosts (mainGamemode)"
 msgstr "[[BLACK fog + eyer_C ghosts (mainGamemode)]]"
+
+msgid "Backups"
+msgstr "[[Backups]]"
 
 msgid "Ban (permanent)"
 msgstr "[[Ban (permanent)]]"
@@ -493,6 +519,9 @@ msgstr "[[Building is done by the host for now.]]"
 
 msgid "COULD NOT CONNECT"
 msgstr "[[COULD NOT CONNECT]]"
+
+msgid "Cancel"
+msgstr "[[Cancel]]"
 
 #, c-format
 msgid "Cannot reach the %s server list. Check your connection."
@@ -552,6 +581,9 @@ msgstr ""
 msgid "Confirm ban"
 msgstr "[[Confirm ban]]"
 
+msgid "Conflict version!"
+msgstr "[[Conflict version!]]"
+
 #, c-format
 msgid "Connecting to %1$s's game..."
 msgstr "[[Connecting to %1$s's game...]]"
@@ -560,9 +592,15 @@ msgstr "[[Connecting to %1$s's game...]]"
 msgid "Connecting to %s"
 msgstr "[[Connecting to %s]]"
 
+msgid "Connection:"
+msgstr "[[Connection:]]"
+
 #, c-format
 msgid "Connection: %s"
 msgstr "[[Connection: %s]]"
+
+msgid "Connects directly when your network allows it, relays automatically"
+msgstr "[[Connects directly when your network allows it, relays automatically]]"
 
 msgid "Console"
 msgstr "[[Console]]"
@@ -648,8 +686,14 @@ msgstr "[[Custom nickname color]]"
 msgid "DIRECT"
 msgstr "[[DIRECT]]"
 
+msgid "DIRECT (you forward a port)"
+msgstr "[[DIRECT (you forward a port)]]"
+
 msgid "DISCONNECTED"
 msgstr "[[DISCONNECTED]]"
+
+msgid "Day"
+msgstr "[[Day]]"
 
 msgid "Developer tools are hidden. Set [dev] devkeys=1 in multivoid.ini to show them."
 msgstr "[[Developer tools are hidden. Set [dev] devkeys=1 in multivoid.ini to show them.]]"
@@ -780,6 +824,13 @@ msgstr "[[Free camera]]"
 msgid "Free camera: the host has not allowed this."
 msgstr "[[Free camera: the host has not allowed this.]]"
 
+msgid "Friends on your own network can join with no forwarding at all."
+msgstr "[[Friends on your own network can join with no forwarding at all.]]"
+
+#, c-format
+msgid "Game: %s"
+msgstr "[[Game: %s]]"
+
 msgid "Gamemode:"
 msgstr "[[Gamemode:]]"
 
@@ -793,6 +844,15 @@ msgstr "[[HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fas
 msgid "HOST"
 msgstr "[[HOST]]"
 
+msgid "Health"
+msgstr "[[Health]]"
+
+msgid "Hidden: nothing is sent to the master server at any point."
+msgstr "[[Hidden: nothing is sent to the master server at any point.]]"
+
+msgid "Hide from server browser (friends Direct Connect by IP)"
+msgstr "[[Hide from server browser (friends Direct Connect by IP)]]"
+
 #, c-format
 msgid ""
 "Hold the key to talk. Change the key via %s\n"
@@ -800,6 +860,9 @@ msgid ""
 msgstr ""
 "[[Hold the key to talk. Change the key via %s\n"
 "in multivoid.ini (single letter or a virtual-key number).]]"
+
+msgid "Host Game  -  choose a world"
+msgstr "[[Host Game  -  choose a world]]"
 
 msgid ""
 "Host administration. Bans follow the player and survive restarts;\n"
@@ -810,6 +873,9 @@ msgstr ""
 
 msgid "Host game"
 msgstr "[[Host game]]"
+
+msgid "Host selected save"
+msgstr "[[Host selected save]]"
 
 msgid "Host tools"
 msgstr "[[Host tools]]"
@@ -857,6 +923,9 @@ msgstr "[[Last seen]]"
 msgid "Last seen: %ds ago"
 msgstr "[[Last seen: %ds ago]]"
 
+msgid "Launch anyways"
+msgstr "[[Launch anyways]]"
+
 msgid "Leaves out servers that ask for a password."
 msgstr "[[Leaves out servers that ask for a password.]]"
 
@@ -886,6 +955,10 @@ msgstr "[[Link]]"
 
 msgid "Loading the world"
 msgstr "[[Loading the world]]"
+
+#, c-format
+msgid "Lobby: %1$s%2$s  (max %3$d)"
+msgstr "[[Lobby: %1$s%2$s  (max %3$d)]]"
 
 #, c-format
 msgid "Looking up %s"
@@ -923,6 +996,9 @@ msgstr "[[Mic muted]]"
 
 msgid "Microphone"
 msgstr "[[Microphone]]"
+
+msgid "Mode"
+msgstr "[[Mode]]"
 
 msgid "More custom content is offered -- Settings > Custom content"
 msgstr "[[More custom content is offered -- Settings > Custom content]]"
@@ -982,6 +1058,9 @@ msgstr "[[NET  offline]]"
 msgid "NOW!"
 msgstr "[[NOW!]]"
 
+msgid "Name"
+msgstr "[[Name]]"
+
 msgid "Nameplate"
 msgstr "[[Nameplate]]"
 
@@ -999,6 +1078,12 @@ msgstr "[[Net stats]]"
 
 msgid "Network"
 msgstr "[[Network]]"
+
+msgid "New Game & Host"
+msgstr "[[New Game & Host]]"
+
+msgid "New Game (Story):"
+msgstr "[[New Game (Story):]]"
 
 msgid "Nickname color"
 msgstr "[[Nickname color]]"
@@ -1147,6 +1232,9 @@ msgstr "[[Permanently ban %s?]]"
 msgid "Physics"
 msgstr "[[Physics]]"
 
+msgid "Pick a save to host, or start a New Game:"
+msgstr "[[Pick a save to host, or start a New Game:]]"
+
 msgid "Pick a server from the list first."
 msgstr "[[Pick a server from the list first.]]"
 
@@ -1263,6 +1351,9 @@ msgstr "[[Receiving world from the host]]"
 msgid "Recording: the camera keeps recording when dropped."
 msgstr "[[Recording: the camera keeps recording when dropped.]]"
 
+msgid "Refresh"
+msgstr "[[Refresh]]"
+
 msgid "Refresh list"
 msgstr "[[Refresh list]]"
 
@@ -1296,6 +1387,10 @@ msgstr "[[Report]]"
 msgid "Report a bug"
 msgstr "[[Report a bug]]"
 
+#, c-format
+msgid "Requires UDP port %ld forwarded to this PC. Friends join from"
+msgstr "[[Requires UDP port %ld forwarded to this PC. Friends join from]]"
+
 msgid "Rescan devices"
 msgstr "[[Rescan devices]]"
 
@@ -1308,6 +1403,9 @@ msgstr "[[Restore my vitals]]"
 #, c-format
 msgid "Restore vitals of %s"
 msgstr "[[Restore vitals of %s]]"
+
+msgid "Return"
+msgstr "[[Return]]"
 
 #, c-format
 msgid ""
@@ -1337,6 +1435,10 @@ msgstr "[[Rules]]"
 
 msgid "Save report"
 msgstr "[[Save report]]"
+
+#, c-format
+msgid "Save: %s"
+msgstr "[[Save: %s]]"
 
 #, c-format
 msgid "Saved keybind for %1$s removed: %2$s"
@@ -1381,6 +1483,9 @@ msgstr "[[Search items...]]"
 
 msgid "Select a category on the left."
 msgstr "[[Select a category on the left.]]"
+
+msgid "Select a save to see its backups."
+msgstr "[[Select a save to see its backups.]]"
 
 msgid "Select a server"
 msgstr "[[Select a server]]"
@@ -1923,6 +2028,9 @@ msgstr ""
 "[[This rule is day-locked!\n"
 "Unlock this rule by playing past day %d]]"
 
+msgid "This save was made in another version of the game."
+msgstr "[[This save was made in another version of the game.]]"
+
 msgid "This server admits only the official Multivoid build. Install the official release (the whole zip)."
 msgstr "[[This server admits only the official Multivoid build. Install the official release (the whole zip).]]"
 
@@ -2057,6 +2165,9 @@ msgstr "[[Value]]"
 
 msgid "Values that could not be used"
 msgstr "[[Values that could not be used]]"
+
+msgid "Version"
+msgstr "[[Version]]"
 
 #, c-format
 msgid "Version: %1$s%2$s"
@@ -2459,6 +2570,9 @@ msgstr "[[h]]"
 msgid "host or host:port"
 msgstr "[[host or host:port]]"
 
+msgid "in-game from the scoreboard once your friends have joined."
+msgstr "[[in-game from the scoreboard once your friends have joined.]]"
+
 msgid "insomniac spawn attempt (internally gated -- may no-op)"
 msgstr "[[insomniac spawn attempt (internally gated -- may no-op)]]"
 
@@ -2528,6 +2642,9 @@ msgstr "[[opening this menu]]"
 msgid "other build"
 msgstr "[[other build]]"
 
+msgid "otherwise. Works without any router setup. Always listed -- hide it"
+msgstr "[[otherwise. Works without any router setup. Always listed -- hide it]]"
+
 msgid "p2p"
 msgstr "[[p2p]]"
 
@@ -2585,6 +2702,9 @@ msgstr "[[rep-gated]]"
 
 msgid "rockThrower_C x3 (rocks at window)"
 msgstr "[[rockThrower_C x3 (rocks at window)]]"
+
+msgid "save name"
+msgstr "[[save name]]"
 
 msgid "say:"
 msgstr "[[say:]]"
@@ -2670,6 +2790,9 @@ msgstr "[[the host]]"
 msgid "the player list"
 msgstr "[[the player list]]"
 
+msgid "the server browser or Direct Connect. Not sure? Use AUTO."
+msgstr "[[the server browser or Direct Connect. Not sure? Use AUTO.]]"
+
 msgid "the voice panel"
 msgstr "[[the voice panel]]"
 
@@ -2708,6 +2831,9 @@ msgstr "[[trigger]]"
 
 msgid "type a command -- 'help'"
 msgstr "[[type a command -- 'help']]"
+
+msgid "unk!"
+msgstr "[[unk!]]"
 
 msgid "unknown"
 msgstr "[[unknown]]"

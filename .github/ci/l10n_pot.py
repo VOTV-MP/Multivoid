@@ -100,6 +100,7 @@ ALLOWLIST = [
     "src/ui/end_reason_dialog.cpp",
     "src/ui/fonts.cpp",
     "src/ui/game_build_dialog.cpp",
+    "src/ui/host_save_picker.cpp",
     "src/ui/hud.cpp",
     "src/ui/join_curtain.cpp",
     "src/ui/link_format.cpp",

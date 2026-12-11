@@ -41,4 +41,8 @@ void SetGate(Gate gate);
 inline constexpr int kMaxWritten = 4;
 bool AddWritten(Written written);
 
+// Gives the table slot of a subscriber back; false when it was not subscribed. Safe from inside a Written call (it
+// clears only that slot, and the notice loop reads each slot once). Any thread.
+bool RemoveWritten(Written written);
+
 }  // namespace ue_wrap::save_to_slot_hook

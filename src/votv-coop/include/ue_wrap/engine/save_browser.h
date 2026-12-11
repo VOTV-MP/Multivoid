@@ -40,9 +40,14 @@ struct SaveInfo {
 
     bool         isBackup = false;     // a subsave (`<main>_SUB_<n>`), by the game's own classifier
     std::wstring parentSlot;           // a backup's main slot, as the classifier names it
-    std::wstring backupLabel;          // what a backup row is called in a list
-    std::vector<SaveInfo> backups;     // a main save's backups, newest-first
+    std::vector<SaveInfo> backups;     // a main save's backups, in the order of FolderRows
 };
+
+// A main save's folder as the game's slot menu lists it: the main row and its backups sorted together by saved date
+// (ui_saveSlots::createSubsaves, the same sort call as the folders, newest on top: the folder's latestDate is its first
+// row's), the rows with no saved date first (sortEmptySlots), ties by file mtime. The pointers point into `main`, which
+// must outlive them. An orphan backup (isBackup, no main) is a folder of its one row. Pure; any thread.
+std::vector<const SaveInfo*> FolderRows(const SaveInfo& main);
 
 // Enumerate all existing saves, backups grouped under their main, with metadata (synchronous convenience
 // path -- the picker uses RefreshAsync instead). `out` is replaced, sorted
@@ -89,12 +94,20 @@ bool SlotExists(const std::wstring& slot);
 // cached for CopySaves. Non-blocking, safe from the render thread. Coalesces (no
 // overlapping scans). Call on picker-open / explicit refresh / after
 // CreateNamedSave -- not from the per-frame ImGui draw (the coalesce prevents
-// OVERLAP, not a re-post-every-frame churn).
-void RefreshAsync();
+// OVERLAP, not a re-post-every-frame churn). True when THIS call started the scan, false when one was already
+// in flight and this call did nothing.
+bool RefreshAsync();
 
 // Copy the cached save list (render thread). Returns a revision counter that bumps
 // on each COMPLETED scan, so the UI can detect "new data landed".
 uint64_t CopySaves(std::vector<SaveInfo>& out);
+
+// The revision CopySaves would return, without the copy: a caller copies the list only when it differs from the one it
+// holds. Any thread.
+uint64_t Revision();
+
+// Status() after a scan that could not start (the save system was not resolvable): the cache is then the one before.
+inline constexpr const char* kStatusNotReady = "Save system not ready (try again)";
 
 // The running game's version as its own slot menu compares it against a save's Version:
 // lib_C::gameVersion with an empty prefix and suffix, which is the project version ("0.9.0").

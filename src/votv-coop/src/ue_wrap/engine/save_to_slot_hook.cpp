@@ -173,4 +173,13 @@ bool AddWritten(Written written) {
     return false;
 }
 
+bool RemoveWritten(Written written) {
+    if (!written) return false;
+    for (std::atomic<Written>& slot : g_written) {
+        Written cur = written;
+        if (slot.compare_exchange_strong(cur, nullptr, std::memory_order_acq_rel)) return true;
+    }
+    return false;
+}
+
 }  // namespace ue_wrap::save_to_slot_hook
