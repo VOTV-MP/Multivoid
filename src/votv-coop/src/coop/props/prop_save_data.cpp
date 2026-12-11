@@ -123,6 +123,7 @@ uint64_t g_nextSweepMs = 0;
 // so this is the number a run is read for, printed when the park empties.
 uint64_t g_appliedTotal = 0;
 void (*g_landObserver)(void* actor, const std::wstring& key) = nullptr;   // [dev] a drill's read at a record's land
+const SR::SaveRecord* g_landRecord = nullptr;                              // [dev] the record the observer is called for, during that call only
 uint32_t g_republishedOwn = 0;                                             // [dev] owned-class re-publishes, for a drill's read
 
 coop::blob_chunks::Assembler g_asmCanonical;
@@ -324,7 +325,11 @@ bool TryApply(void* actor, const std::wstring& key, const SR::SaveRecord& rec, i
     ++g_appliedTotal;
     coop::dev::food_clock_probe::NoteApply(actor, key, rec);
     coop::atv_drill_events::NoteRecordLanded(actor);   // [dev] the ATV drill's charge of a battery mirror; one compare with the row off
-    if (g_landObserver) g_landObserver(actor, key);    // [dev] the bucket drill's read of the host's copy at the land
+    if (g_landObserver) {                              // [dev] the bucket drill's read of the host's copy at the land
+        g_landRecord = &rec;
+        g_landObserver(actor, key);
+        g_landRecord = nullptr;
+    }
     // The author's record has LANDED, so the host may publish this key again, and does so here, from
     // what it now holds: a peer that became ready while the key was awaited was declined by its join
     // seed then. Not at its arrival: a record that arrives before the host's actor is indexed is
@@ -763,6 +768,7 @@ void OnPeerGone(uint8_t senderSlot) {
 namespace dev {
 bool Unsettled(const std::wstring& key) { return g_parked.count(key) != 0 || g_retry.count(key) != 0; }
 void SetLandObserver(LandObserver fn) { g_landObserver = fn; }
+const SR::SaveRecord* LandedRecord() { return g_landRecord; }
 
 uint32_t RepublishedOwn() { return g_republishedOwn; }
 }  // namespace dev

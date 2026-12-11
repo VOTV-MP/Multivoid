@@ -18,6 +18,7 @@
 #include "coop/player/players_registry.h"
 
 #include "ue_wrap/actors/picture_pieces.h"
+#include "ue_wrap/actors/save_record.h"
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/reflection_props.h"
@@ -136,9 +137,13 @@ bool SendForged(N::Session& s, const CPD::Id& id) {
     return s.SendReliableToSlot(0, N::ReliableKind::PropActRequest, &p, sizeof(p));
 }
 
-// The record_client arm's event: a record landed on this client's copy (after the client said its copy shows the host's name).
+// The record_client arm's event: the host's BLANK record landed on this client's copy (after the client said its copy shows the host's
+// name). Another record landing there is not the one the verdict reads, so the landed record's own name is read.
 void OnRecordLand(void* actor, const std::wstring&) {
-    if (actor && actor == PieceOf(g_eid)) g_recordLanded = true;
+    const ue_wrap::save_record::SaveRecord* const rec = coop::prop_save_data::dev::LandedRecord();
+    if (!actor || actor != PieceOf(g_eid) || !rec || rec->strings.size() < 2 || rec->strings[1].empty()) return;
+    const std::wstring& name = rec->strings[1][0];
+    if (name.empty() || name == L"None") g_recordLanded = true;
 }
 
 // The arms whose copies are judged at the POST of their paint (picture_drill_shown.cpp).
@@ -390,7 +395,7 @@ void ClientTick(N::Session& s) {
         // The pick is cancelled at the apply's entry and asked of the host: the lane's own count says so at the call's return, so a
         // pick the copy took itself is decided here, at once, and no clock says it.
         if (CP::Read().asked == askedBefore)
-            return Fail("the client's pick was not asked of the host: the copy took it itself (it now shows '%ls')", after.c_str());
+            return Fail("the client's pick did not become an ask of the host (the copy took it itself, or the engine's queue refused the ask; it now shows '%ls')", after.c_str());
         DM::Send(s, DM::Tag::kPicture, kPicked);
         Fact("picked '%ls' (the host's '%ls') on the copy (it showed '%ls', now '%ls') -- told the host", mv.c_str(),
              g_picked.name.c_str(), before.c_str(), after.c_str());

@@ -359,9 +359,14 @@ bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload& req
         coop::prop_act_state::SendStateTo(slot, piece);
         return true;
     }
-    Apply(piece, kind, want);
-    if (!ReadName(piece, have) || have != want) {
-        ++g_counts.refusedUnread;   // the piece's own paint left its name as it was
+    R::FName* const field = NameField(piece);
+    const R::FName previous = field ? *field : R::FName{};
+    const bool ran = Apply(piece, kind, want);
+    if (!ran || !ReadName(piece, have) || have != want) {
+        // The paint did not run, or left the name as it was: the engine refuses and sends the asker the host's own state. A paint
+        // that never ran has written the field alone, so the previous name goes back and no copy is told a name nothing painted.
+        if (!ran && field) *field = previous;
+        ++g_counts.refusedUnread;
         return false;
     }
     ++g_counts.taken;

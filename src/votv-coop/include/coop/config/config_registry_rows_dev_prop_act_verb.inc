@@ -36,7 +36,7 @@ CFG_FLAG(prop_act_born_off, "prop_act_born_off", "dev", false, "VOTVCOOP_PROP_AC
     "Developer red arm of the picture drill's birth arm (the HOST): never set. A prop expressed with a state past its class's default "
     "is not told at its birth (the born queue's send is skipped), so a copy born by the host's own place keeps the class default "
     "unless a change tells it, and with prop_act_state_off beside it the copy never takes the state and the drill must say FAIL.")
-CFG_ENUM(prop_act_verb_drill,"prop_act_verb_drill", "dev", "off", "off|chest|hive|race|far|census|join|nest|dodec|rune|crate", "VOTVCOOP_PROP_ACT_VERB_DRILL",
+CFG_ENUM(prop_act_verb_drill, "prop_act_verb_drill", "dev", "off", "off|chest|hive|race|far|census|join|nest|dodec|rune|crate", "VOTVCOOP_PROP_ACT_VERB_DRILL",
     "Drill (the host and BOTH clients, the same value; run with the rig's --observer, the join arm with --rejoin): a treasure "
     "chest's and a bee box's verbs and state are the host's, on prop_act. The host spawns a chest and a bee box ahead of its "
     "player; the first client (the asker) is walked to them by the director and presses the game's own verbs, the second (the "

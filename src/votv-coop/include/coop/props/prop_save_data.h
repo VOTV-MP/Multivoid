@@ -21,6 +21,7 @@
 #include <string>
 
 namespace coop::net { class Session; }
+namespace ue_wrap::save_record { struct SaveRecord; }
 
 namespace coop::prop_save_data {
 
@@ -98,6 +99,8 @@ bool Unsettled(const std::wstring& key);
 // of the lane runs for it. One observer; null removes it. Game thread.
 using LandObserver = void (*)(void* actor, const std::wstring& key);
 void SetLandObserver(LandObserver fn);
+// The record that landed, for the observer to read: valid only inside the observer's call, null at any other time.
+const ue_wrap::save_record::SaveRecord* LandedRecord();
 
 // How many times the host re-published a landed client record intent of a class whose fields a lane owns (RepublishLanded).
 uint32_t RepublishedOwn();

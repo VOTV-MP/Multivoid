@@ -89,7 +89,7 @@ void OnDisconnect() {
     COOP_CLEANUP_STEP("disconnect", coop::prop_act_state::OnDisconnect());  // the states held, the told states and the tallies
     COOP_CLEANUP_STEP("disconnect", coop::prop_act_fire::OnDisconnect());  // the copies' fire cancels, counted
     COOP_CLEANUP_STEP("disconnect", coop::prop_act_fire_ask::OnDisconnect());  // the light queues and the ask counters
-    COOP_CLEANUP_STEP("disconnect", coop::object_content::custom_picture::OnDisconnect());  // the picture names held, the counts said
+    COOP_CLEANUP_STEP("disconnect", coop::object_content::custom_picture::OnDisconnect());  // the counts said
     COOP_CLEANUP_STEP("disconnect", coop::roomba_sync::OnDisconnect());  // the cleaners known, the presses and states queued
     COOP_CLEANUP_STEP("disconnect", coop::fireext_thrust_sync::OnDisconnect());  // the thrusting extinguishers it held
     COOP_CLEANUP_STEP("disconnect", coop::dingus_sync::OnDisconnect());  // the found set, the births queued, the judge's budgets and tallies
