@@ -5,6 +5,7 @@
 #include "l10n/l10n.h"
 
 #include "coop/config/config.h"
+#include "coop/player/roster.h"
 #include "ue_wrap/world/game_rules.h"
 #include "ue_wrap/world/game_rules_pane.h"
 #include "ue_wrap/core/game_thread.h"
@@ -237,8 +238,10 @@ void Render() {
     ImGui::SameLine();
     ImGui::TextDisabled("%s", l10n::T("Read-only. The host's save sets the rules for everyone."));
     ui::f1_search::Anchor("rules");
-    ImGui::TextDisabled("%s", l10n::T("Coop settings (player limit, sleep speed-up, cheats) are under Administration > "
-                                      "Server settings."));
+    // Administration is the host's page (the nav tree's HostRole gate): a client is not pointed at it.
+    if (coop::roster::LocalIsHost())
+        ImGui::TextDisabled("%s", l10n::T("Coop settings (player limit, sleep speed-up, cheats) are under Administration > "
+                                          "Server settings."));
 
     static View s_view;       // render thread only
     static int  s_viewGen = 0;
