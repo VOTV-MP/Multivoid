@@ -1,27 +1,18 @@
-// ui/f1_search.h -- the F1 menu's settings search: a box at the top of the nav column that finds a control by the
-// words a player would use for it.
-
-// THE INDEX. Each pane declares what a player may look for as a small static table beside its render function and
-// registers it once, at static initialisation, with a `static const Registrar` -- the shape coop/props/prop_act_families
-// uses for its entries. No file lists every control: a pane that gains one adds a row to its own table, and the
-// menu's tree is never read for it. A pane whose controls already live in a table of their own (the server settings, one
-// row of the registry each) registers a Source that writes its entries from that table instead, so no second copy of a
-// label can drift from the first.
-
-// THE MATCH. Every word of the query, ASCII case-insensitive, must be found in at least one of: the TRANSLATED label,
-// the TRANSLATED help, the English label, the English help and the entry's keywords. A player typing in their own
-// language or in English finds the same entry. The keywords are search data, not interface text: English words kept
-// in the tables, never marked for translation and never in the template. A translation pack changes what a label and a
-// help say, so a player in another language is found by their own label and help and by these English words; adding
-// keywords of their own is a pack's decision (a context of its own), not this layer's.
-
-// THE COST. Nothing runs while the box is empty. With text, the filter runs when the text, the entries or the set of
-// panes the viewer is offered changes, and its rows are cached for the frames between; a frame with no change draws
-// the cached rows. Render thread only.
-
-// THE LANDING. A click on a result selects its pane (dev_menu::RequestSelect) and arms its anchor. The pane calls
-// Anchor("id") right after the control it declared with that id; when that anchor is armed the call scrolls the pane to
-// the control and flashes it for about a second. Nothing armed: one load and a return.
+// ui/f1_search.h -- the F1 menu's settings search: finds a control by the words a player would use for it.
+//
+// Each pane declares what a player may look for as a static table beside its render function and registers it once
+// with a `static const Registrar` (the shape coop/props/prop_act_families uses). No file lists every control. A pane
+// whose controls already live in a table (the server settings: a registry row each) registers a Source that writes its
+// entries from that table, so no second copy of a label can drift from the first.
+//
+// A query matches an entry when every word, ASCII case-insensitive, is found in its TRANSLATED label or help, its
+// English label or help, or its keywords. The keywords are search data, not interface text: English words kept in the
+// tables, never marked for translation and never in the template; a pack that wants player words of its own adds them
+// under a context of its own.
+//
+// Nothing runs while the box is empty. With text, the filter runs when the text, the entries or the offered panes
+// change and its rows are cached. A click selects the pane and arms the anchor: the pane's Anchor("id") call, right
+// after the control, scrolls to it and flashes it once. Render thread only.
 
 #pragma once
 
