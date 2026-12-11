@@ -39,7 +39,10 @@ many are hidden, and shows a box's explanation on its notice line while the poin
 fresh notice keeps the line until it expires). Both start unchecked and are remembered in
 `browser.hide_incompatible` and `browser.hide_locked` (`ui/server_browser_filter`); the list is
 filtered when a fetch lands or a box is pressed. The fallback browser has the same two boxes,
-each with a `(?)` tooltip. A row of tabs
+each with a `(?)` tooltip. A grip in the window's bottom right corner resizes it,
+centred, from its 980 by 662 units up to the screen; only the server names' column and the
+list's height grow, while the facts beside each name and the panes on the right keep their
+widths. The size is remembered in `browser.width` and `browser.height` when the drag ends. A row of tabs
 above the list picks which master's list it is, one tab per master, the chosen one filled; the
 choice is remembered in the ini and is also where a hosted game is listed
 (`ui/server_browser_tabs`, [master-server.md](master-server.md)). When a master stops answering,
