@@ -297,11 +297,16 @@ void Render() {
         ImGui::TextColored(ui::palette::kAlertText, "%s", differ);
     }
     // Without the game's layout every rule is listed flat, and a rule's lock and description are not known.
-    if (!s_view.layoutRead)
-        ui::pane_state::PaneState(ui::pane_state::PaneKind::Error,
-                                  l10n::T("The game's own rules layout could not be read, so the rules are listed flat "
-                                          "and no rule shows its lock or its description."),
-                                  l10n::T("A locked rule looks the same as an open one here. Press Refresh to try again."));
+    // The rules still show, so this is a warning beside a working list, in the warning colour: the error red is hard to
+    // read on the dark panel.
+    if (!s_view.layoutRead) {
+        ImGui::PushTextWrapPos(0.0f);
+        ImGui::TextColored(ui::palette::kWarnText, "%s",
+                           l10n::T("The game's own rules layout could not be read, so the rules are listed flat "
+                                   "and no rule shows its lock or its description."));
+        ImGui::TextDisabled("%s", l10n::T("A locked rule looks the same as an open one here. Press Refresh to try again."));
+        ImGui::PopTextWrapPos();
+    }
     ImGui::Separator();
 
     // The rule clicked last, by its struct member key: the game's pane describes one rule at a time.
