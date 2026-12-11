@@ -12,6 +12,7 @@
 #include "coop/object_content/kinds/custom_picture_dev.h"
 #include "coop/object_content/kinds/custom_picture_names.h"
 #include "coop/props/prop_act_host.h"
+#include "coop/props/prop_act_state.h"
 #include "coop/props/prop_save_data.h"
 #include "coop/text/utf8_codec.h"
 
@@ -54,6 +55,8 @@ uint64_t g_stepAt = 0;
 CP::Counts g_base;
 uint32_t g_refusedBase = 0;    // the engine's refusal replies to the drill's client before the arm's ask
 uint32_t g_reachBase = 0;      // and the ones among them for reach
+uint32_t g_toldBase = 0;       // the name states told to every client for the first piece before the arm's ask
+constexpr uint8_t kNameKind = 18;   // the state kind of the picture name family
 void* g_birthOld = nullptr;    // the birth arm: the flag Hold Object took, which the new flag's search skips
 uint32_t g_birthOldEid = 0;    // and its element id
 uint32_t g_republishBase = 0; // the record arm: the host's re-publishes of a kept record before the forged one
@@ -94,6 +97,7 @@ void MarkServeBase() {
     g_base = CP::Read();
     g_refusedBase = Refusals();
     g_reachBase = CPH::AnsweredFor(1, N::PropActReason::Reach);
+    g_toldBase = g_pieces.empty() ? 0u : coop::prop_act_state::dev::ToldOf(g_pieces[0].eid, kNameKind);
 }
 
 bool Late(const char* why, uint64_t boundMs) {
@@ -395,6 +399,10 @@ void HostTick(coop::net::Session& s) {
         std::wstring name;
         ReadName(g_pieces[0].ref.Get(), name);
         if (name != fixture::Name(1)) return Fail("the host's piece holds '%ls', not the picked picture", name.c_str());
+        // The paint's POST has run inside the family's run: it told the clients its name, or (prop_act_state_off) it told none, and the
+        // client's own FAIL, anchored on its family write, can then never arm.
+        if (coop::prop_act_state::dev::ToldOf(g_pieces[0].eid, kNameKind) == g_toldBase)
+            return Fail("the host ran the pick and told no client");
         SendWords(s, 1);
         return Go(HSt::Finished);
     }
