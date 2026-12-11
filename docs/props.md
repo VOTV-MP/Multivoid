@@ -393,7 +393,7 @@ text is the prop's save record and crosses on the record lane above with no mess
 A page torn out of a notebook is `prop_notebook_paper_C`, born by a client's prop birth route
 (`coop/props/prop_drop_intent`). The drawn pixels of `prop_paper_drawable_C` cross as kind 2 of the object-content lane
 (`coop/object_content/kinds/paper_drawable.h`): the watch on `ui_paperDraw_C::quit` and the forced exits read its 210 x 128 `rt`, the host
-judges and applies it, a read with no stroke sends nothing, a stale copy is not refused at the grant. `[RD]` for the Blueprints, `[?]` until the paper drill has run.
+judges and applies it, a read with no stroke sends nothing, a stale copy is refused at the screen's open (the revision gate), not at the grant. `[RD]` for the Blueprints, `[?]` until the paper drill has run.
 
 ### Sleeping bags and mattresses
 
