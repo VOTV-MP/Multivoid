@@ -37,7 +37,7 @@ const ui::f1_search::Entry kSearch[] = {
 };
 const ui::f1_search::Entry kSearchHost[] = {
     {"Host tools", "Myself", "restore_mine", L10N_MARK("Restore my vitals"), L10N_MARK("(food, sleep and health)"),
-     "heal hunger food sleep tired health refill starving exhausted top up"},
+     "heal needs hunger food sleep tired health refill starving exhausted top up"},
 };
 const ui::f1_search::Entry kSearchClient[] = {
     {"Player tools", "Myself", "tp_to_host", L10N_MARK("Teleport to the host"), nullptr,

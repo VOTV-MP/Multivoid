@@ -103,7 +103,7 @@ void SectionHeader(const char* label, const char* anchor) {
 // connected, so those results land on the Online header.
 const ui::f1_search::Entry kSearch[] = {
     {"Administration", "Players", "restore_all", L10N_MARK("Restore everyone's vitals"), nullptr,
-     "refill heal hunger food sleep tired starving exhausted everybody all players top up"},
+     "refill heal needs hunger food sleep tired starving exhausted everybody all players top up"},
     {"Administration", "Players", "tp_clients", L10N_MARK("Teleport everyone to me"), nullptr,
      "bring players summon gather call clients here far away friend everybody"},
     {"Administration", "Players", "players_online", L10N_MARK_C("f1", "Kick"), nullptr,
@@ -117,7 +117,7 @@ const ui::f1_search::Entry kSearch[] = {
     {"Administration", "Players", "players_online", L10N_MARK_C("f1", "Go to them"), nullptr,
      "teleport me to player join friend travel", "f1"},
     {"Administration", "Players", "players_online", L10N_MARK_C("f1", "Restore vitals"), nullptr,
-     "heal refill food sleep health one player", "f1"},
+     "heal refill needs food sleep health one player", "f1"},
     {"Administration", "Players", "players_offline", L10N_MARK("Offline (seen before)"), nullptr,
      "ban past players left gone registry griefer who ever joined"},
     {"Administration", "Players", "players_banned", L10N_MARK_C("f1", "Unban"), nullptr,

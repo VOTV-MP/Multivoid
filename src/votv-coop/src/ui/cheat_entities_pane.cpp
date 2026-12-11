@@ -57,13 +57,13 @@ namespace SN = coop::dev::spawn_npc;
 
 // The creatures are the game's own names and are shown as they are, so a label here is a plain name, never a msgid.
 const ui::f1_search::Entry kSearch[] = {
-    {"Host tools", "Entities", "spawn_kerfur", "kerfurOmega", nullptr, "monster creature enemy robot kerfur omega spawn"},
-    {"Host tools", "Entities", "spawn_wisp", "killerWisp", nullptr, "monster creature enemy hostile wisp ghost light killer spawn"},
-    {"Host tools", "Entities", "spawn_crawler", "ventCrawler", nullptr, "monster creature enemy hostile vent crawler spawn"},
-    {"Host tools", "Entities", "spawn_octa", "geomOcta", nullptr, "monster creature enemy hostile octa beam blast spawn"},
-    {"Host tools", "Entities", "spawn_eyer", "Eyer", nullptr, "monster creature enemy hostile eye stalker spawn"},
+    {"Host tools", "Entities", "spawn_kerfur", "kerfurOmega", nullptr, "monster entity creature enemy robot kerfur omega spawn"},
+    {"Host tools", "Entities", "spawn_wisp", "killerWisp", nullptr, "monster entity creature enemy hostile wisp ghost light killer spawn"},
+    {"Host tools", "Entities", "spawn_crawler", "ventCrawler", nullptr, "monster entity creature enemy hostile vent crawler spawn"},
+    {"Host tools", "Entities", "spawn_octa", "geomOcta", nullptr, "monster entity creature enemy hostile octa beam blast spawn"},
+    {"Host tools", "Entities", "spawn_eyer", "Eyer", nullptr, "monster entity creature enemy hostile eye stalker spawn"},
     {"Host tools", "Entities", "spawn_wisp_on_client", L10N_MARK("Spawn killerWisp on a client"),
-     L10N_MARK("(it goes for that player, not for you)"), "monster creature enemy hostile send attack someone player wisp"},
+     L10N_MARK("(it goes for that player, not for you)"), "monster entity creature enemy hostile send attack someone player wisp"},
 };
 const ui::f1_search::Registrar kSearchReg(kSearch);
 
