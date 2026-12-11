@@ -98,7 +98,7 @@ std::deque<HostIntent>        g_intents;   // HOST
 std::deque<N::WindowDrawPayload> g_inbound;   // CLIENT
 
 uint64_t g_sent = 0, g_applied = 0, g_echoSkipped = 0, g_reordered = 0, g_wrongKey = 0, g_intentsRefused = 0, g_sendFailed = 0;
-uint64_t g_pictures = 0;
+uint64_t g_pictures = 0, g_devDropped = 0;
 uint32_t g_lastSeq = 0;
 // CLIENT: the picture is awaited -- a joiner from its start, a peer that saw a gap or overflowed its queue -- and every draw of the stream
 // parks until it has landed. g_expect is the seq the stream must carry next.
@@ -201,14 +201,18 @@ void SendHostDraws(N::Session* s) {
         p.opac = h.d.opac;
         p.col = h.d.col;
         int skip = -1;
+        bool leftOut = false;
         if (DropOne() && !g_dropDone) {   // the drill's gap arm: one draw is left out of the first world-ready client's copy
             for (int slot = 1; slot < N::kMaxPeers && skip < 0; ++slot)
                 if (s->IsSlotWorldReady(slot)) skip = slot;
             g_dropDone = true;
+            leftOut = true;
             UE_LOGI("window_draw_stream: [dev] draw seq %u left out of slot %d's copy", h.seq, skip);
         }
         if (!s->SendReliable(N::ReliableKind::WindowDraw, &p, sizeof(p), skip)) {
-            ++g_sendFailed;
+            // With one client the left-out draw has no other recipient, so the session reports it unsent: that is the knob's doing.
+            if (leftOut) ++g_devDropped;
+            else ++g_sendFailed;
             continue;
         }
         ++g_sent;
@@ -517,6 +521,7 @@ Stats StatsNow() {
     st.hostSeq = detail::g_hostSeq;
     st.lastSeq = g_lastSeq;
     st.sent = g_sent;
+    st.devDropped = g_devDropped;
     st.applied = g_applied;
     st.echoSkipped = g_echoSkipped;
     st.reordered = g_reordered;
@@ -551,7 +556,7 @@ void OnDisconnect() {
     g_sent = g_applied = g_echoSkipped = g_reordered = g_wrongKey = g_intentsRefused = g_sendFailed = 0;
     g_lastSeq = 0;
     g_awaiting = true;
-    g_pictures = 0;
+    g_pictures = g_devDropped = 0;
     g_expect = 0;
     g_awaitSinceMs = g_lastWantMs = 0;
     g_wantNow = false;

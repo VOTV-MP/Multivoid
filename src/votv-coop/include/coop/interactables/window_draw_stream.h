@@ -60,6 +60,7 @@ struct Stats {
     uint32_t hostSeq = 0;         // HOST: the window's draw count
     uint32_t lastSeq = 0;         // CLIENT: the seq of the last draw of the stream applied or skipped
     uint64_t sent = 0;            // HOST: WindowDraw sent; CLIENT: intents sent
+    uint64_t devDropped = 0;      // HOST: the draw window_drop_one left out of the only world-ready client's copy (sent to no one, on purpose)
     uint64_t applied = 0;         // draws drawn from the wire (host: replays of a client's dab)
     uint64_t echoSkipped = 0;     // CLIENT: own dabs the stream returned and the client did not redraw
     uint64_t reordered = 0;       // CLIENT: echoes skipped after a foreign draw had been applied since the dab (an order the host's differs from)
