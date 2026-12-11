@@ -628,6 +628,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/bury_mound_walk.cpp
     src/coop/dev/bury_probe.cpp
     src/coop/dev/window_drill.cpp
+    src/coop/dev/window_drill_signature.cpp
     src/coop/dev/window_probe.cpp
     src/coop/dev/window_probe_order.cpp
     src/coop/dev/event_cue_drill.cpp

@@ -19,6 +19,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/drill_marker.h"
+#include "coop/dev/window_drill_signature.h"
 #include "coop/interactables/window_draw_stream.h"
 #include "coop/net/session.h"
 #include "coop/object_content/content_dev.h"
@@ -29,7 +30,6 @@
 #include "coop/session/net_pump.h"
 #include "coop/session/rig_verdict.h"
 
-#include "ue_wrap/actors/whiteboard.h"
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
@@ -59,7 +59,6 @@ namespace R  = ue_wrap::reflection;
 namespace E  = ue_wrap::engine;
 namespace WC = ue_wrap::window_canvas;
 namespace WS = coop::window_draw_stream;
-namespace WB = ue_wrap::whiteboard_draw;
 namespace OI = ue_wrap::object_index;
 namespace OCD = coop::object_content::dev;
 
@@ -72,7 +71,6 @@ constexpr uint64_t kBoundMs = 300000;
 // marker per block; the host's mark carries the stream position in its low bits.
 constexpr uint32_t kUp = 0xA0000001, kActed = 0xA0000002, kReorderedWord = 0xA0000003, kReport = 0xA0000004, kEnded = 0xA0000005,
                    kSigBase = 0xA0000006;
-constexpr int kBlock = 32;          // the signature's block, in pixels
 constexpr int kMargin = 8;          // how far a block's difference may grow past its start, of 255
 constexpr size_t kTxPerTick = 128;  // markers a client sends in one tick: the receiver's ring holds a signature, and the pacing keeps the backlog calm
 constexpr uint32_t kMarkBase = 0xB0000000, kMarkMask = 0x00FFFFFF;
@@ -113,13 +111,6 @@ bool g_observing = false;              // HOST, join arm: this drill holds the o
 void* g_sponge = nullptr;               // CLIENT: the sponge in the hand, once the equip made it
 bool g_pickedUp = false;               // CLIENT: the pickup call was made
 
-// A window as the drill compares it: each colour channel's mean over every block of kBlock x kBlock pixels, one marker per block (the four
-// channels packed, B in the low byte).
-struct Sig {
-    int w = 0, h = 0, cols = 0, rows = 0;
-    std::vector<uint32_t> blk;
-    uint32_t Dims() const { return (static_cast<uint32_t>(cols) << 16) | static_cast<uint32_t>(rows); }
-};
 struct HostSig {
     uint32_t seq;
     Sig sig;
@@ -219,65 +210,6 @@ void OnContentEvent(const OCD::Event& e) {
 // after the picture has landed, and a draw made then is made against a picture that already holds it.
 bool JoinPictureOut() { return g_pictureOut && WS::Window() && WS::WindowKey() != 0; }
 
-// The window's pixels folded to 32 bits: the exact read of the render target, FNV-1a over its bytes.
-bool HashWindow(uint32_t& out) {
-    void* const win = WS::Window();
-    void* const rt = win ? WC::RenderTarget(win) : nullptr;
-    if (!rt) return false;
-    WB::FlushRenderThread();
-    std::vector<uint8_t> px;
-    int32_t w = 0, h = 0;
-    if (!WB::ReadTargetPixels(rt, px, w, h) || px.empty()) return false;
-    uint64_t hash = 0xcbf29ce484222325ull;
-    for (uint8_t b : px) hash = (hash ^ b) * 0x100000001b3ull;
-    out = static_cast<uint32_t>(hash ^ (hash >> 32));
-    return true;
-}
-
-// The window's signature: the render target read once and folded to its blocks' channel means.
-bool ReadSig(Sig& out) {
-    void* const win = WS::Window();
-    void* const rt = win ? WC::RenderTarget(win) : nullptr;
-    if (!rt) return false;
-    WB::FlushRenderThread();
-    std::vector<uint8_t> px;
-    int32_t w = 0, h = 0;
-    if (!WB::ReadTargetPixels(rt, px, w, h) || w <= 0 || h <= 0 || px.size() != static_cast<size_t>(w) * static_cast<size_t>(h) * 4) return false;
-    out.w = w;
-    out.h = h;
-    out.cols = (w + kBlock - 1) / kBlock;
-    out.rows = (h + kBlock - 1) / kBlock;
-    const size_t blocks = static_cast<size_t>(out.cols) * static_cast<size_t>(out.rows);
-    std::vector<uint32_t> sum(blocks * 4, 0), count(blocks, 0);
-    for (int y = 0; y < h; ++y) {
-        const size_t row = static_cast<size_t>(y / kBlock) * static_cast<size_t>(out.cols);
-        const uint8_t* p = px.data() + static_cast<size_t>(y) * static_cast<size_t>(w) * 4;
-        for (int x = 0; x < w; ++x, p += 4) {
-            const size_t b = row + static_cast<size_t>(x / kBlock);
-            for (int c = 0; c < 4; ++c) sum[b * 4 + static_cast<size_t>(c)] += p[c];
-            ++count[b];
-        }
-    }
-    out.blk.assign(blocks, 0);
-    for (size_t b = 0; b < blocks; ++b) {
-        uint32_t packed = 0;
-        for (int c = 0; c < 4; ++c)
-            packed |= ((sum[b * 4 + static_cast<size_t>(c)] + count[b] / 2) / count[b]) << (8 * c);
-        out.blk[b] = packed;
-    }
-    return true;
-}
-
-// The largest difference of any channel between two packed blocks.
-int BlockDiff(uint32_t a, uint32_t b) {
-    int worst = 0;
-    for (int c = 0; c < 4; ++c) {
-        const int d = static_cast<int>((a >> (8 * c)) & 0xFF) - static_cast<int>((b >> (8 * c)) & 0xFF);
-        worst = (std::max)(worst, d < 0 ? -d : d);
-    }
-    return worst;
-}
-
 // The window's own dirtify, called as its timer calls it.
 bool CallDirtify() {
     void* const win = WS::Window();
@@ -373,54 +305,33 @@ void JudgeSignature(uint32_t pos, const std::vector<uint32_t>& end) {
         Invalid("the signatures do not line up (client position %u, mark %u, %zu/%zu blocks)", pos, g_markedSeq, end.size(), blocks);
         return;
     }
-    struct Over {
-        int growth, at, from, to;
-    };
-    std::vector<Over> over;
-    int worstGrowth = -255, worstAt = 0, startMax = 0, endMax = 0;
-    for (size_t b = 0; b < blocks; ++b) {
-        const int from = absolute ? 0 : BlockDiff(start->blk[b], g_baseBlk[b]);
-        const int to = BlockDiff(g_hostFinal.blk[b], end[b]);
-        startMax = (std::max)(startMax, from);
-        endMax = (std::max)(endMax, to);
-        if (to - from > worstGrowth) {
-            worstGrowth = to - from;
-            worstAt = static_cast<int>(b);
-        }
-        if (to - from > kMargin) over.push_back({to - from, static_cast<int>(b), from, to});
-    }
+    const Compared c = Compare(g_hostFinal, absolute ? nullptr : &start->blk, absolute ? nullptr : &g_baseBlk, end, kMargin);
     const int cols = g_hostFinal.cols;
-    if (over.empty() && absolute) {
+    if (c.overCount == 0 && absolute) {
         End(RV::Outcome::Pass,
             "the joiner's window equals the host's at stream position %u: no block of the %dx%d grid (%d px blocks) differs by more than %d "
             "of 255 (largest difference %d at block %d,%d)",
-            g_markedSeq, cols, g_hostFinal.rows, kBlock, kMargin, endMax, worstAt % cols, worstAt / cols);
+            g_markedSeq, cols, g_hostFinal.rows, kBlock, kMargin, c.endMax, c.worstAt % cols, c.worstAt / cols);
         return;
     }
-    if (over.empty()) {
+    if (c.overCount == 0) {
         End(RV::Outcome::Pass,
             "the client's window follows the host's at stream position %u: no block of the %dx%d grid (%d px blocks) grew past its start by "
             "more than %d of 255 (largest growth %d at block %d,%d; difference start max %d, end max %d)",
-            g_markedSeq, cols, g_hostFinal.rows, kBlock, kMargin, worstGrowth, worstAt % cols, worstAt / cols, startMax, endMax);
+            g_markedSeq, cols, g_hostFinal.rows, kBlock, kMargin, c.worstGrowth, c.worstAt % cols, c.worstAt / cols, c.startMax, c.endMax);
         return;
     }
-    std::sort(over.begin(), over.end(), [](const Over& a, const Over& b) { return a.growth > b.growth; });
-    char worst[200] = {};
-    int used = 0;
-    for (size_t i = 0; i < over.size() && i < 3 && used < static_cast<int>(sizeof(worst)) - 60; ++i)
-        used += std::snprintf(worst + used, sizeof(worst) - static_cast<size_t>(used), " (%d,%d) +%d [%d->%d]", over[i].at % cols,
-                              over[i].at / cols, over[i].growth, over[i].from, over[i].to);
     if (absolute) {
         End(RV::Outcome::Fail,
             "the joiner's window differs from the host's at stream position %u: %zu of %zu blocks differ by more than %d of 255; "
             "worst blocks (col,row) +difference [0->difference]:%s",
-            g_markedSeq, over.size(), blocks, kMargin, worst);
+            g_markedSeq, c.overCount, blocks, kMargin, c.worst);
         return;
     }
     End(RV::Outcome::Fail,
         "the client's window differs from the host's at stream position %u: %zu of %zu blocks grew past their start by more than %d of 255; "
         "worst blocks (col,row) +growth [start->end]:%s",
-        g_markedSeq, over.size(), blocks, kMargin, worst);
+        g_markedSeq, c.overCount, blocks, kMargin, c.worst);
 }
 
 // One marker of a client's signature.
