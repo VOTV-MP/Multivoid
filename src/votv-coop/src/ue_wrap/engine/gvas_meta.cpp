@@ -3,6 +3,7 @@
 #include "ue_wrap/engine/gvas_meta.h"
 
 #include <cstring>
+#include <cwchar>
 #include <filesystem>
 #include <fstream>
 #include <vector>
@@ -64,14 +65,9 @@ struct Reader {
     }
 };
 
-}  // namespace
-
-bool ReadSlotMeta(const std::wstring& savPath, GvasSlotMeta& out) {
-    out = GvasSlotMeta{};
-    Reader r(savPath);
-    if (!r.ok) return false;
-
-    // ---- GVAS header ----------------------------------------------------
+// GVAS header up to and including SaveGameClassName. false = IO failure or magic that is not GVAS.
+bool ParseGvasHeader(Reader& r, bool& isSaveSlotClass) {
+    isSaveSlotClass = false;
     char magic[4] = {};
     if (!r.Bytes(magic, 4) || std::memcmp(magic, "GVAS", 4) != 0) return false;
     r.Read<int32_t>();  // SaveGameFileVersion
@@ -86,39 +82,57 @@ bool ReadSlotMeta(const std::wstring& savPath, GvasSlotMeta& out) {
 
     const std::wstring className = r.FStr();
     if (!r.ok) return false;
+    isSaveSlotClass = className.find(L"saveSlot_C") != std::wstring::npos;
+    return true;
+}
+
+// One top-level property tag: name, type, payload size, and the type-specific extras (consumed
+// to stay tag-aligned). false = "None" terminator, a malformed tag, or a read failure.
+bool ConsumeTagHeader(Reader& r, std::wstring& name, std::wstring& type, int32_t& size,
+                      std::wstring& structName) {
+    name = r.FStr();
+    if (!r.ok || name == L"None" || name.empty()) return false;
+    type = r.FStr();
+    size = r.Read<int32_t>();
+    r.Read<int32_t>();  // ArrayIndex
+    if (!r.ok || size < 0) return false;
+
+    structName.clear();
+    if (type == L"StructProperty") {
+        structName = r.FStr();
+        r.Skip(16);  // StructGuid
+    } else if (type == L"BoolProperty") {
+        r.Read<uint8_t>();
+    } else if (type == L"ByteProperty" || type == L"EnumProperty" ||
+               type == L"ArrayProperty" || type == L"SetProperty") {
+        r.FStr();  // enum / inner type name
+    } else if (type == L"MapProperty") {
+        r.FStr();  // key type
+        r.FStr();  // value type
+    }
+    const uint8_t hasGuid = r.Read<uint8_t>();
+    if (hasGuid) r.Skip(16);
+    return r.ok;
+}
+
+}  // namespace
+
+bool ReadSlotMeta(const std::wstring& savPath, GvasSlotMeta& out) {
+    out = GvasSlotMeta{};
+    Reader r(savPath);
+    if (!r.ok) return false;
+
+    // ---- GVAS header ----------------------------------------------------
+    if (!ParseGvasHeader(r, out.isSaveSlotClass)) return false;
     out.parsed = true;
-    out.isSaveSlotClass = className.find(L"saveSlot_C") != std::wstring::npos;
     if (!out.isSaveSlotClass) return true;  // data.sav etc: parsed, excluded by class
 
     // ---- top-level tagged-property walk ----------------------------------
     int found = 0;
     while (r.ok && found < 6) {
-        const std::wstring name = r.FStr();
-        if (!r.ok || name == L"None" || name.empty()) break;
-        const std::wstring type = r.FStr();
-        const int32_t size = r.Read<int32_t>();
-        r.Read<int32_t>();  // ArrayIndex
-        if (!r.ok || size < 0) break;
-
-        // Type-specific tag extras (must be consumed to stay tag-aligned).
-        std::wstring structName;
-        uint8_t boolVal = 0;
-        if (type == L"StructProperty") {
-            structName = r.FStr();
-            r.Skip(16);  // StructGuid
-        } else if (type == L"BoolProperty") {
-            boolVal = r.Read<uint8_t>();
-            (void)boolVal;
-        } else if (type == L"ByteProperty" || type == L"EnumProperty" ||
-                   type == L"ArrayProperty" || type == L"SetProperty") {
-            r.FStr();  // enum / inner type name
-        } else if (type == L"MapProperty") {
-            r.FStr();  // key type
-            r.FStr();  // value type
-        }
-        const uint8_t hasGuid = r.Read<uint8_t>();
-        if (hasGuid) r.Skip(16);
-        if (!r.ok) break;
+        std::wstring name, type, structName;
+        int32_t size = 0;
+        if (!ConsumeTagHeader(r, name, type, size, structName)) break;
 
         // Harvest the wanted scalars; seek past everything else.
         bool consumed = false;
@@ -140,6 +154,33 @@ bool ReadSlotMeta(const std::wstring& savPath, GvasSlotMeta& out) {
         if (!consumed && !r.Skip(size)) break;
     }
     return out.parsed;
+}
+
+bool ReadSlotPreview(const std::wstring& savPath, std::vector<uint8_t>& outBytes) {
+    outBytes.clear();
+    Reader r(savPath);
+    if (!r.ok) return false;
+
+    bool isSaveSlot = false;
+    if (!ParseGvasHeader(r, isSaveSlot) || !isSaveSlot) return false;
+
+    while (r.ok) {
+        std::wstring name, type, structName;
+        int32_t size = 0;
+        if (!ConsumeTagHeader(r, name, type, size, structName)) break;
+
+        if (::_wcsicmp(name.c_str(), L"preview") == 0 && type == L"ArrayProperty" && size >= 4) {
+            const int32_t count = r.Read<int32_t>();
+            if (r.ok && count > 0 && count <= size - 4 && count <= 16 * 1024 * 1024) {
+                outBytes.resize(static_cast<size_t>(count));
+                if (r.Bytes(outBytes.data(), outBytes.size())) return true;
+                outBytes.clear();
+            }
+            return false;
+        }
+        if (!r.Skip(size)) break;
+    }
+    return false;
 }
 
 }  // namespace ue_wrap::gvas_meta

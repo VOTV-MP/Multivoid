@@ -10,6 +10,7 @@
 
 #include <cerrno>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <cwctype>
@@ -154,6 +155,98 @@ bool ReadLocal(Snapshot& out) {
         if (save && R::IsLive(save)) out.savedValid = ReadRulesAt(save, L"localGameRules", out.saved, /*withNames=*/true);
     }
     return out.valid;
+}
+
+bool ReadFromSaveObject(void* saveObj, std::vector<RuleField>& out) {
+    if (!saveObj || !R::IsLive(saveObj)) {
+        out.clear();
+        return false;
+    }
+    return ReadRulesAt(saveObj, L"localGameRules", out, /*withNames=*/true);
+}
+
+bool ReadDefaultSavedRules(std::vector<RuleField>& out) {
+    void* cdo = R::FindClassDefaultObject(L"saveSlot_C");
+    return ReadFromSaveObject(cdo, out);
+}
+
+std::vector<EnumChoice> EnumChoicesForRule(const std::string& key) {
+    std::vector<EnumChoice> out;
+    void* cdo = R::FindClassDefaultObject(L"saveSlot_C");
+    void* cls = cdo ? R::ClassOf(cdo) : nullptr;
+    void* structObj = cls ? R::PropertyInnerStruct(cls, L"localGameRules") : nullptr;
+    if (!structObj) return out;
+
+    void* enumObj = nullptr;
+    for (const R::StructFieldInfo& fi : R::EnumerateStructFields(structObj)) {
+        if (TrimmedKey(fi.name) == key) {
+            enumObj = R::PropertyEnum(structObj, fi.name.c_str());
+            break;
+        }
+    }
+    if (!enumObj) return out;
+
+    for (int v = 0; v < 16; ++v) {
+        const std::string name = EnumValueName(enumObj, static_cast<uint8_t>(v));
+        if (name.empty() || name == "Invalid" || name == "(INVALID)" || name == "None" ||
+            name.find("_MAX") != std::string::npos) {
+            break;
+        }
+        bool dup = false;
+        for (const EnumChoice& existing : out) {
+            if (existing.name == name) { dup = true; break; }
+        }
+        if (dup) break;
+        out.push_back(EnumChoice{v, name});
+    }
+    return out;
+}
+
+std::string SerializeRuleValue(const RuleField& rf) {
+    switch (rf.kind) {
+        case Kind::Bool:
+            return rf.bval ? "1" : "0";
+        case Kind::Enum:
+            return std::to_string(rf.ival);
+        case Kind::Float: {
+            char buf[32];
+            std::snprintf(buf, sizeof(buf), "%.3f", rf.fval);
+            return std::string(buf);
+        }
+    }
+    return {};
+}
+
+void ReadUnlockProgress(UnlockProgress& out) {
+    out = UnlockProgress{};
+    void* saveMain = R::FindObjectByClass(L"save_main_C");
+    if (!saveMain || !R::IsLive(saveMain)) return;
+    void* cls = R::ClassOf(saveMain);
+    if (!cls) return;
+
+    const auto* base = reinterpret_cast<const uint8_t*>(saveMain);
+    const int32_t daysOff = R::FindPropertyOffset(cls, L"maxDays");
+    if (daysOff >= 0) {
+        out.maxDays = *reinterpret_cast<const int32_t*>(base + daysOff);
+    }
+
+    const int32_t namesOff = R::FindPropertyOffset(cls, L"achievementsNames");
+    const int32_t compOff  = R::FindPropertyOffset(cls, L"achievementsCompleted");
+    if (namesOff >= 0 && compOff >= 0) {
+        struct RawFNameArr { const R::FName* Data; int32_t Num; int32_t Max; };
+        struct RawBoolArr  { const uint8_t*  Data; int32_t Num; int32_t Max; };
+        const auto* names = reinterpret_cast<const RawFNameArr*>(base + namesOff);
+        const auto* comp  = reinterpret_cast<const RawBoolArr*>(base + compOff);
+        if (names->Data && names->Num > 0 && names->Num < 4096 &&
+            comp->Data && comp->Num >= names->Num) {
+            for (int32_t i = 0; i < names->Num; ++i) {
+                if (R::NameEquals(names->Data[i], L"alphaFinish") && comp->Data[i] != 0) {
+                    out.alphaFinish = true;
+                    break;
+                }
+            }
+        }
+    }
 }
 
 int ReadDifficulty() {

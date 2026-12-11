@@ -20,6 +20,8 @@ namespace ue_wrap::umg {
 // super-walk, so it is resolved once on UPanelWidget. Returns the created slot, or nullptr.
 void*   AddChild(void* panel, void* child);
 bool    RemoveChild(void* panel, void* child);
+// UPanelWidget::ClearChildren: detach every child (the objects survive). Game thread.
+bool    ClearChildren(void* panel);
 int32_t ChildCount(void* panel);
 
 // UPanelWidget::GetChildIndex: where this widget is, asked of the panel rather than inferred; -1
@@ -43,6 +45,10 @@ bool    SwitcherSetIndex(void* switcher, int32_t index);
 // faulted); every such failure is counted and logged, rate-limited, with which of the four it was. A
 // reading is the switcher's own index, which may be negative when the game leaves none active.
 std::optional<int32_t> SwitcherIndex(void* switcher);
+
+// UWidget::GetIsEnabled, through the UFunction. False when the widget is null, the function
+// unresolved or the dispatch refused. (The visibility read is WidgetVisibility, below.)
+bool    WidgetIsEnabled(void* widget);
 
 // Slate style cloning. FSlateBrush is 0x88 bytes and carries an unreflected shared-pointer
 // resource handle in the gap between its reflected members and its trailing bitfield bools,
@@ -75,6 +81,12 @@ bool SetImageTint(void* image, const FLinearColor& tint);
 // scrim is exactly that), so a scrim needs no donor and no art. A raw write; call before
 // attaching.
 bool SetImageTintRaw(void* image, const FLinearColor& tint);
+
+// The engine's own image import of a PNG/JPG/BMP byte buffer into a new UTexture2D
+// (KismetRenderingLibrary::ImportBufferAsTexture2D). Null on any failure. Game thread.
+void* CreateTextureFromImageBytes(const uint8_t* data, size_t size);
+// UImage::SetBrushFromTexture; `matchSize` makes the brush take the texture's own size. Game thread.
+bool  SetImageTexture(void* image, void* texture2D, bool matchSize = false);
 
 // USizeBox height and width, through the UFunctions: the values are plain fields, but the
 // override bits are a bitfield, and a raw write silently does nothing.

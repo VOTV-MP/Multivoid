@@ -17,6 +17,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace ue_wrap::gvas_meta {
 
@@ -42,5 +43,9 @@ struct GvasSlotMeta {
 // still returns true: the row shows, with CDO defaults standing in for whatever was not
 // reached.
 bool ReadSlotMeta(const std::wstring& savPath, GvasSlotMeta& out);
+
+// Harvest only `saveSlot_C::preview` (TArray<uint8> raw PNG/JPG screenshot bytes) from a `.sav`
+// file without deserializing the save. Any thread.
+bool ReadSlotPreview(const std::wstring& savPath, std::vector<uint8_t>& outBytes);
 
 }  // namespace ue_wrap::gvas_meta
