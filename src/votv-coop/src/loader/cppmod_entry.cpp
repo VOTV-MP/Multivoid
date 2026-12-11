@@ -14,9 +14,8 @@
 // into a logged no-op returning a fresh dummy, so a live session does not quiesce because a
 // debug button was clicked.
 
-#include "loader/cppmod_entry.h"
-
 #include "bootstrap/boot.h"
+#include "bootstrap/detach.h"
 #include "bootstrap/refuse_dialog.h"
 #include "ue_wrap/core/log.h"
 
@@ -243,16 +242,16 @@ DWORD WINAPI WatcherThread(LPVOID) {
     }
 }
 
-}  // namespace
-
+// Added to bootstrap::detach by the first start_mod, so the list is empty (a no-op) when start_mod never ran:
+// the proxy lane's detach adds no confusing line. Safe under the loader lock: a log write and a flush.
 void FinalDump() {
-    // A no-op unless start_mod was called: the proxy lane's detach must not add a confusing line.
-    if (g_startModCalls == 0) return;
     const std::string census = CensusString();
     UE_LOGI("cppmod: final dispatch tally [%s] (start_mod x%ld, uninstall_mod x%ld)",
             census.empty() ? "none" : census.c_str(), g_startModCalls, g_uninstallCalls);
     ue_wrap::log::Flush();
 }
+
+}  // namespace
 
 }  // namespace loader::cppmod
 
@@ -284,7 +283,10 @@ extern "C" __declspec(dllexport) void* start_mod() {
                                  GET_MODULE_HANDLE_EX_FLAG_PIN,
                              reinterpret_cast<LPCWSTR>(&start_mod), &self);
     }
-    ::InterlockedIncrement(&loader::cppmod::g_startModCalls);
+    // The first call only: UE4SS's restart calls start_mod again on the same pinned module, and the list refuses a
+    // repeat. The detach tally is said by bootstrap::detach, which DllMain calls first at process exit.
+    if (::InterlockedIncrement(&loader::cppmod::g_startModCalls) == 1)
+        bootstrap::detach.Add(&loader::cppmod::FinalDump);
 
     // The stub vtable must exist before any dummy is handed out; a malformed stub block (a
     // tripwire, unreachable by disassembly today) means refuse.

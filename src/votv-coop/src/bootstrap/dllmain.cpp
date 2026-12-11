@@ -6,20 +6,24 @@
 // folder is LOADED but never STARTED, so DllMain must not boot. DETACH keeps the last-resort
 // teardown backstop.
 
+#include "bootstrap/detach.h"
 #include "ue_wrap/core/gc_pin.h"
 #include "coop/session/shutdown.h"
-#include "loader/cppmod_entry.h"
 
 #include <windows.h>
+
+namespace bootstrap {
+coop::subscription::SubscriberList<> detach{"bootstrap_detach"};
+}  // namespace bootstrap
 
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {
         ::DisableThreadLibraryCalls(module);
     } else if (reason == DLL_PROCESS_DETACH) {
-        // Final vtable-dispatch tally (one log line; no-op when the cppmod
-        // lane never ran). Before DoShutdown so the line lands even if the
+        // What the loader asked to be said at detach: the final vtable-dispatch tally (one log line; the
+        // list is empty when the cppmod lane never ran). Before DoShutdown so the line lands even if the
         // logger is torn down there someday.
-        loader::cppmod::FinalDump();
+        bootstrap::detach.Call();
         // FIRST, and it is one relaxed atomic store -- nothing else. From here a GcPin releases
         // WITHOUT touching the engine or the registry lock.
         //
