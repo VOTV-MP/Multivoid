@@ -507,6 +507,7 @@ void DisconnectSlot(coop::net::Session& session, int slot) {
     coop::item_activate::OnDisconnectForSlot(slot);
     coop::device_occupancy::OnDisconnectForSlot(slot);  // release a leaver's device claims
     coop::object_content::OnPeerLeft(slot);  // its send set and its snapshot
+    coop::window_draw_stream::OnPeerLeft(slot);  // and its queued window dabs and dab budget
     coop::desk_input_sync::OnPeerLeft(slot);  // clear a leaver's dangling coordIsPing (its ping would swallow every peer's desk keys)
     coop::desk_ping_sync::OnPeerLeft(static_cast<uint8_t>(slot));  // and its unrun verdict and the scan it pinged
     coop::signal_catch_sync::OnPeerLeft(static_cast<uint8_t>(slot));  // and the catch marked as its

@@ -280,8 +280,8 @@ bool HandleStateEvent(net::Session& session,
         // One sponge dab on the bay window's dirt render target, a client's intent (the host draws it, numbers it and sends it
         // on as a WindowDraw). The values land in a canvas draw, so each is bounded here:
         // a NaN or an out-of-texture size is undefined GPU work rather than a visible mistake.
-        if (msg.payloadLen < sizeof(net::WindowStrokePayload)) {
-            UE_LOGW("event_feed: WindowStroke payload too short (%zu < %zu)",
+        if (msg.payloadLen != sizeof(net::WindowStrokePayload)) {
+            UE_LOGW("event_feed: WindowStroke payload is %zu bytes, not %zu",
                     static_cast<size_t>(msg.payloadLen), sizeof(net::WindowStrokePayload));
             break;
         }

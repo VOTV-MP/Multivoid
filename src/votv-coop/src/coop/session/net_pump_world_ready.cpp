@@ -20,6 +20,7 @@
 #include "coop/props/bracket_position_wait.h"  // Reset: the wait goes with the world
 #include "coop/world/event_fire_sync.h"  // OnClientWorldReady: the fires queued in the join window
 #include "coop/world/daily_task_sync.h"  // OnClientWorldReady: a task kept from the world left behind
+#include "coop/interactables/window_draw_stream.h"  // OnClientWorldReady: the bay window's picture wait begins
 #include "coop/props/prop_key_index.h"     // CanAnswer at the world-ready gate
 #include "coop/props/join_membership_sweep.h"  // OnClientWorldReadyResetSweep
 #include "coop/props/prop_act_state.h"  // OnClientWorldReady: the prop states held
@@ -236,6 +237,7 @@ const char* TickWorldReadyAnnounce(coop::net::Session& session, void* localNow, 
                 coop::props::bracket_position_wait::Reset();  // and the spawns a bracket of the old world kept
                 coop::event_fire_sync::OnClientWorldReady();  // the fires queued in the join window replay now
                 coop::daily_task_sync::OnClientWorldReady();  // a task kept from the world left behind goes
+                coop::window_draw_stream::OnClientWorldReady();  // the bay window's picture is pushed from here: its backstop ask counts from now
                 // The same reset for the deferred prop divergence sweep: one armed for the prior
                 // world must not fire against this one.
                 coop::join_membership_sweep::OnClientWorldReadyResetSweep();

@@ -50,18 +50,24 @@ extern uint32_t             g_foreignApplied;      // CLIENT: draws of others ap
 
 // Counters the 60 s line and the drill read (window_draw_stream.h Stats).
 extern uint64_t g_cancelled, g_dirtifyRefused, g_hostLost, g_unreadOpac;
+extern uint64_t g_ownRefused;   // CLIENT: own dabs the tables had no room for (cancelled; the host's echo draws a sent one)
 
 bool IsHost();
 bool IsClient();
+
+// Names our own replay's draw for the length of a scope: the depth returns to its value on every way out of it.
+struct ApplyScope {
+    ApplyScope() { ++g_applyDepth; }
+    ~ApplyScope() { --g_applyDepth; }
+    ApplyScope(const ApplyScope&) = delete;
+    ApplyScope& operator=(const ApplyScope&) = delete;
+};
 
 // ---- window_draw_hook.cpp ----
 // Install the K2_DrawMaterial pre hook once (idempotent), armed or not; false until it installs.
 bool EnsureHook(bool armed);
 void ArmHook(bool armed);
-// CLIENT, each tick: the brush materials of the sponges this client's physics owns (held, or thrown and simulated here).
-void RefreshOwned();
 // Register the client-side refusal of the window's own `dirtify` timer, until it is registered.
 void EnsureDirtifyWatch();
-void ClearOwned();
 
 }  // namespace coop::window_draw_stream::detail

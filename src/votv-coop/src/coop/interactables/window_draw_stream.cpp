@@ -1,6 +1,13 @@
 // coop/interactables/window_draw_stream.cpp -- see coop/interactables/window_draw_stream.h. The stream's two ends: the host's numbered draws
 // sent from Tick and a client's intents and replay, beside the window singleton the shared scan finds. The hook that reads the draws
 // is window_draw_hook.cpp.
+//
+// Divergences from the precedents, each deliberate. MTA joins a peer with ONE ordered stream, its element snapshot sent before any later
+// delta and the deltas withheld on the server (CGame.cpp:1393, CPerPlayerEntity.cpp:199); here the snapshot is a picture on the bulk lane
+// that lands seconds after draws on the Default lane, so the stream carries a seq and the CLIENT holds a joiner's draws for its picture
+// (the host keeps no per-slot "baseline in flight" bit). Source's predicted entity is dropped when the server's arrives
+// (c_baseentity.cpp:2090); a canvas pixel cannot be taken back, so the client keeps its own pixels and skips the host's echo of them.
+// MTA relays to everyone but the source (CGame.cpp:2760-2768); a gap-free per-recipient seq cannot skip the author, so the echo comes back.
 
 #include "coop/interactables/window_draw_stream.h"
 #include "window_draw_stream_detail.h"
@@ -8,14 +15,17 @@
 #include "coop/config/config.h"
 #include "coop/element/object_scan_hub.h"
 #include "coop/element/portable_identity.h"
+#include "coop/net/intent_bucket.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
+#include "coop/player/remote_player.h"
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/devices/window_canvas.h"
+#include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/world_identity.h"
 
 #include <atomic>
@@ -38,7 +48,7 @@ std::vector<Prediction> g_predicted;
 uint32_t                g_hostSeq = 0;
 uint16_t                g_nextClientSeq = 1;
 uint32_t                g_foreignApplied = 0;
-uint64_t                g_cancelled = 0, g_dirtifyRefused = 0, g_hostLost = 0, g_unreadOpac = 0;
+uint64_t                g_cancelled = 0, g_dirtifyRefused = 0, g_hostLost = 0, g_unreadOpac = 0, g_ownRefused = 0;
 
 bool IsHost() {
     coop::net::Session* const s = g_session.load(std::memory_order_acquire);
@@ -56,18 +66,23 @@ namespace R  = ue_wrap::reflection;
 namespace WC = ue_wrap::window_canvas;
 namespace N  = coop::net;
 
-// The client's inbound draws wait here for the window to be present and no signal to play; the host's intents likewise. A dab is
-// a few hundred bytes of work, so the bound is minutes of wiping and never reached in play.
+// The client's inbound draws wait here for the window to be present and no signal to play. A dab is a few hundred bytes of work, so the
+// bound is minutes of wiping and never reached in play.
 constexpr size_t kMaxQueued = 1024;
+// The host's queue of ONE slot's intents, and that slot's budget: an honest wipe is about four dabs a second, so eight a second with a burst
+// of sixteen never refuses one, and a flood is refused at the door at no cost to the host.
+constexpr size_t kMaxQueuedPerSlot = 128;
+constexpr coop::net::IntentBudget kIntentBudget{16.f, 8.f};
+// How near a client's player must be to the window for its dab to be drawn: the reach the object-content kinds judge a board or a
+// paper by (their kReachCm, 800 cm), in all three axes from the window's origin.
+constexpr float kReachCm = 800.f;
 // Draws replayed per tick. A peer wiping flat out produces four a second, a full session of sixteen sixty-four;
 // eight a tick is several hundred a second, so a backlog drains in well under a second and no frame
 // pays for more than eight canvas draws.
 constexpr int kDrainPerTick = 8;
+// A draw that cannot be drawn (something it needs did not resolve) is tried this many ticks, then dropped and said.
+constexpr int kMaxDrawTries = 30;
 
-bool Verbose() {
-    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::window_stroke_log);
-    return s;
-}
 // The drill's reds: the host sends no draw at all, and (once) leaves one draw out of one client's copy.
 bool StreamOff() {
     static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::window_stream_off);
@@ -90,15 +105,18 @@ bool DropOne() {
 int  g_resolveRetry = 0;           // frames left before the next resolve attempt (GT only)
 bool g_dropDone = false;
 
-struct HostIntent {
-    uint8_t slot;
-    N::WindowStrokePayload p;
+// HOST: one queue and one budget per sender slot, drained in turn, so one slot's flood evicts nobody else's dabs.
+struct SlotIntents {
+    std::deque<N::WindowStrokePayload> q;
+    coop::net::IntentBucket            rate;
 };
-std::deque<HostIntent>        g_intents;   // HOST
+SlotIntents g_slotIntents[N::kMaxPeers];
+int g_nextIntentSlot = 1;
 std::deque<N::WindowDrawPayload> g_inbound;   // CLIENT
+int g_inboundFails = 0;                       // CLIENT: consecutive ticks the head of g_inbound could not be drawn
 
 uint64_t g_sent = 0, g_applied = 0, g_echoSkipped = 0, g_reordered = 0, g_wrongKey = 0, g_intentsRefused = 0, g_sendFailed = 0;
-uint64_t g_pictures = 0, g_devDropped = 0, g_heldDraws = 0;
+uint64_t g_pictures = 0, g_devDropped = 0, g_heldDraws = 0, g_drawsDropped = 0;
 uint32_t g_lastSeq = 0;
 // CLIENT: pictures that landed below a draw already drawn, and the first one's two positions.
 uint64_t g_pictureRegressions = 0;
@@ -107,10 +125,11 @@ uint32_t g_regressedFrom = 0, g_regressedTo = 0;
 // parks until it has landed. g_expect is the seq the stream must carry next.
 bool g_awaiting = true;
 uint32_t g_expect = 0;
-uint64_t g_awaitSinceMs = 0, g_lastWantMs = 0;
+uint64_t g_awaitSinceMs = 0, g_lastWantMs = 0;   // g_awaitSinceMs: when the wait began, 0 before the joiner's world-ready or a gap
 bool g_wantNow = false;   // a gap or an overflow: ask as soon as the pacing allows
 uint64_t g_gaps = 0, g_wantsSent = 0, g_wantsSuppressed = 0, g_staleDraws = 0, g_parkedDropped = 0;
-// The least gap between two asks, and how long a joiner waits for the picture the host pushes before it asks.
+// The least gap between two asks, and how long a joiner waits for the picture the host pushes before it asks (the backstop). The host
+// refuses an ask inside 4000 ms of the last (window_grime.cpp), so an ask a frame early or late at 5000 is never refused.
 constexpr uint64_t kWantGapMs = 5000;
 constexpr uint64_t kWantAfterMs = 15000;
 
@@ -121,6 +140,7 @@ void*    g_window = nullptr;
 int32_t  g_windowIdx = -1;
 uint32_t g_windowGen = 0;
 uint64_t g_windowKey = 0;
+uint64_t g_keyTriedMs = 0;   // the last time an empty identity was read: one read a second until the window has one
 void*    g_scanFound = nullptr;
 int32_t  g_scanIdx = -1;
 
@@ -144,6 +164,7 @@ size_t HubPassComplete(void*, bool isFull, uint32_t worldGen) {
     g_windowGen = worldGen;
     if (g_window != before) {
         g_windowKey = 0;   // WindowKey() reads it again from the new window's identity
+        g_keyTriedMs = 0;
         UE_LOGI("window_draw_stream: window %p (world gen %u)", g_window, worldGen);
     }
     return g_window ? 1 : 0;
@@ -163,11 +184,15 @@ void* ResolveWindow() {
     return R::IsLiveByIndex(g_window, g_windowIdx) ? g_window : nullptr;
 }
 
-// The window's key: the hash of its portable identity, the same on every peer of one world.
+// The window's key: the hash of its portable identity, the same on every peer of one world. Cached for the window's life; a window whose
+// identity is not there yet is read once a second, not on every packet.
 uint64_t KeyOfWindow() {
     if (g_windowKey != 0) return g_windowKey;
     void* const w = ResolveWindow();
     if (!w) return 0;
+    const uint64_t now = coop::net::NowMs();
+    if (g_keyTriedMs != 0 && now - g_keyTriedMs < 1000) return 0;
+    g_keyTriedMs = now;
     const std::wstring identity = coop::element::PortableIdentity(w);
     if (!identity.empty()) g_windowKey = coop::element::IdentityHash(identity);
     return g_windowKey;
@@ -219,60 +244,94 @@ void SendHostDraws(N::Session* s) {
             continue;
         }
         ++g_sent;
-        if (Verbose() || g_sent <= 3 || g_sent % 200 == 0)
+        if (g_sent <= 3 || g_sent % 200 == 0)
             UE_LOGI("window_draw_stream: sent seq %u brush %u at (%.1f,%.1f) %.0fx%.0f rot=%.1f opac=%.2f from slot %u",
                     p.seq, static_cast<unsigned>(p.brush), p.x, p.y, p.w, p.h, p.rot, p.opac, static_cast<unsigned>(p.originSlot));
     }
     detail::g_hostOut.clear();
 }
 
-// A client's dab is drawn on the host's window through its own canvas session; the hook numbers the draw and the Tick sends it.
+size_t QueuedIntents() {
+    size_t n = 0;
+    for (const SlotIntents& si : g_slotIntents) n += si.q.size();
+    return n;
+}
+
+int NextIntentSlot(int slot) { return slot + 1 >= N::kMaxPeers ? 1 : slot + 1; }
+
+// A client's dab is drawn on the host's window through its own canvas session; the hook numbers the draw and the Tick sends it. One dab
+// per slot in turn, so a slot that queued many starves nobody.
 void DrainIntents() {
     static bool s_saidHeld = false, s_saidUnnumbered = false;
-    if (g_intents.empty()) return;
+    static int s_headFails = 0;
+    const size_t queued = QueuedIntents();
+    if (queued == 0) return;
     void* const win = ResolveWindow();
     const bool signalPlaying = win && WC::IsSignalPlaying();
     if (!win || signalPlaying) {
         // Held, not dropped: the dabs wait in the queue for the window or for the signal to end. Said once per hold.
         if (!s_saidHeld) {
             s_saidHeld = true;
-            UE_LOGI("window_draw_stream: HOST holds %zu client dab(s): %s", g_intents.size(),
+            UE_LOGI("window_draw_stream: HOST holds %zu client dab(s): %s", queued,
                     win ? "a signal is playing, the game's own draw refuses" : "the window is not resolved");
         }
         return;
     }
     s_saidHeld = false;
-    for (int drawn = 0; drawn < kDrainPerTick && !g_intents.empty(); ++drawn) {
-        const HostIntent in = g_intents.front();
-        g_intents.pop_front();
+    int drawn = 0, empty = 0;
+    while (drawn < kDrainPerTick && empty < N::kMaxPeers - 1) {
+        const int slot = g_nextIntentSlot;
+        std::deque<N::WindowStrokePayload>& q = g_slotIntents[slot].q;
+        if (q.empty()) {
+            g_nextIntentSlot = NextIntentSlot(slot);
+            ++empty;
+            continue;
+        }
+        empty = 0;
+        const N::WindowStrokePayload in = q.front();
         WC::Dab dab;
-        dab.x = in.p.x;
-        dab.y = in.p.y;
-        dab.w = dab.h = in.p.size;
-        dab.opac = in.p.opac;
-        dab.col = in.p.col;
-        detail::g_replayOrigin = in.slot;
-        detail::g_replayClientSeq = in.p.clientSeq;
+        dab.x = in.x;
+        dab.y = in.y;
+        dab.w = dab.h = in.size;
+        dab.opac = in.opac;
+        dab.col = in.col;
+        detail::g_replayOrigin = static_cast<uint8_t>(slot);
+        detail::g_replayClientSeq = in.clientSeq;
         const uint32_t numberedBefore = detail::g_hostSeq;
-        ++detail::g_applyDepth;
-        const bool ok = WC::DrawDab(win, dab);
-        --detail::g_applyDepth;
+        bool ok;
+        {
+            detail::ApplyScope scope;
+            ok = WC::DrawDab(win, dab);
+        }
         detail::g_replayOrigin = 0;
         detail::g_replayClientSeq = 0;
         if (ok && detail::g_hostSeq == numberedBefore && !s_saidUnnumbered) {
             // The draw ran and the pre hook numbered nothing, so no client would ever get it: said once.
             s_saidUnnumbered = true;
-            UE_LOGW("window_draw_stream: HOST replayed slot %u's dab #%u and the draw hook numbered no draw -- it is not streamed",
-                    static_cast<unsigned>(in.slot), static_cast<unsigned>(in.p.clientSeq));
+            UE_LOGW("window_draw_stream: HOST replayed slot %d's dab #%u and the draw hook numbered no draw -- it is not streamed", slot,
+                    static_cast<unsigned>(in.clientSeq));
         }
         if (!ok) {
-            // One attempt, not one per queued dab: a draw fails because something it needs did not
-            // resolve, and that answer will not differ for the dab behind it in the same frame.
-            UE_LOGW("window_draw_stream: HOST replay of slot %u's dab failed at (%.1f,%.1f) -- holding the rest for next tick",
-                    static_cast<unsigned>(in.slot), dab.x, dab.y);
+            // One attempt per tick, not one per queued dab: a draw fails because something it needs did not resolve, and that answer
+            // will not differ for the dab behind it in the same frame. A dab that fails kMaxDrawTries ticks running is dropped.
+            if (++s_headFails < kMaxDrawTries) {
+                if (s_headFails == 1)
+                    UE_LOGW("window_draw_stream: HOST replay of slot %d's dab failed at (%.1f,%.1f) -- tried again for %d ticks", slot,
+                            dab.x, dab.y, kMaxDrawTries);
+                return;
+            }
+            UE_LOGW("window_draw_stream: HOST dropped slot %d's dab #%u after %d failed ticks: that client's canvas holds a dab the host's "
+                    "does not", slot, static_cast<unsigned>(in.clientSeq), kMaxDrawTries);
+            s_headFails = 0;
+            q.pop_front();
+            ++g_drawsDropped;
             return;
         }
+        s_headFails = 0;
+        q.pop_front();
+        g_nextIntentSlot = NextIntentSlot(slot);
         ++g_applied;
+        ++drawn;
     }
 }
 
@@ -293,7 +352,7 @@ void SendIntents(N::Session* s) {
             continue;
         }
         ++g_sent;
-        if (Verbose() || g_sent <= 3 || g_sent % 200 == 0)
+        if (g_sent <= 3 || g_sent % 200 == 0)
             UE_LOGI("window_draw_stream: sent dab #%u at (%.1f,%.1f) size=%.0f opac=%.2f col=%.2f", static_cast<unsigned>(p.clientSeq),
                     p.x, p.y, p.size, p.opac, p.col);
     }
@@ -325,9 +384,9 @@ void BeginAwait(const char* why) {
 void SendWantIfDue(N::Session* s) {
     if (!g_awaiting) return;
     const uint64_t now = coop::net::NowMs();
-    if (g_awaitSinceMs == 0) g_awaitSinceMs = now;
-    // A joiner is pushed its picture at its world-ready edge; it asks only when that never came.
-    const bool stuck = now - g_awaitSinceMs >= kWantAfterMs && (g_lastWantMs == 0 || now - g_lastWantMs >= kWantAfterMs);
+    // A joiner is pushed its picture at its world-ready edge; it asks only when that never came, counted from that edge (or from the
+    // gap that began the wait), never from a tick before its world was up.
+    const bool stuck = g_awaitSinceMs != 0 && now - g_awaitSinceMs >= kWantAfterMs && (g_lastWantMs == 0 || now - g_lastWantMs >= kWantAfterMs);
     if (!g_wantNow && !stuck) return;
     if (g_lastWantMs != 0 && now - g_lastWantMs < kWantGapMs) return;
     if (GapWantOff()) {   // the drill's red
@@ -342,8 +401,10 @@ void SendWantIfDue(N::Session* s) {
     if (!s->SendReliable(N::ReliableKind::WindowWant, &p, sizeof(p))) return;
     ++g_wantsSent;
     g_lastWantMs = now;
+    if (g_wantNow) UE_LOGI("window_draw_stream: asked the host for the window's picture (#%llu)", static_cast<unsigned long long>(g_wantsSent));
+    else UE_LOGW("window_draw_stream: the host's picture did not come within %llu ms: asked for it (#%llu, the backstop)",
+                 static_cast<unsigned long long>(kWantAfterMs), static_cast<unsigned long long>(g_wantsSent));
     g_wantNow = false;
-    UE_LOGI("window_draw_stream: asked the host for the window's picture (#%llu)", static_cast<unsigned long long>(g_wantsSent));
 }
 
 void ApplyInbound() {
@@ -356,8 +417,8 @@ void ApplyInbound() {
     // dispatches -- so draining a full queue in one frame would spend some fifteen hundred of them in that frame.
     for (int drawn = 0; drawn < kDrainPerTick && !g_inbound.empty(); ++drawn) {
         const N::WindowDrawPayload e = g_inbound.front();
-        g_inbound.pop_front();
         if (TakeOwnEcho(e)) {
+            g_inbound.pop_front();
             g_lastSeq = e.seq;
             ++g_echoSkipped;
             --drawn;   // a skip draws nothing
@@ -372,17 +433,34 @@ void ApplyInbound() {
         dab.opac = e.opac;
         dab.col = e.col;
         dab.splotch = e.brush == 0;
-        ++detail::g_applyDepth;
-        const bool ok = WC::DrawDab(win, dab);
-        --detail::g_applyDepth;
+        bool ok;
+        {
+            detail::ApplyScope scope;
+            ok = WC::DrawDab(win, dab);
+        }
         if (!ok) {
-            UE_LOGW("window_draw_stream: replay of seq %u failed at (%.1f,%.1f) -- holding the rest for next tick", e.seq, dab.x, dab.y);
+            // The draw stays at the head and is tried next tick; kMaxDrawTries ticks running and it is dropped, which is a gap in the
+            // stream like any other: the window asks for the host's picture, which holds the draw.
+            if (++g_inboundFails < kMaxDrawTries) {
+                if (g_inboundFails == 1)
+                    UE_LOGW("window_draw_stream: replay of seq %u failed at (%.1f,%.1f) -- tried again for %d ticks", e.seq, dab.x, dab.y,
+                            kMaxDrawTries);
+                return;
+            }
+            UE_LOGW("window_draw_stream: replay of seq %u dropped after %d failed ticks", e.seq, kMaxDrawTries);
+            g_inboundFails = 0;
+            g_inbound.pop_front();
+            ++g_drawsDropped;
+            ++g_gaps;
+            BeginAwait("a draw could not be drawn");
             return;
         }
+        g_inboundFails = 0;
+        g_inbound.pop_front();
         ++detail::g_foreignApplied;
         g_lastSeq = e.seq;
         ++g_applied;
-        if (Verbose() || g_applied <= 3 || g_applied % 200 == 0)
+        if (g_applied <= 3 || g_applied % 200 == 0)
             UE_LOGI("window_draw_stream: applied seq %u brush %u at (%.1f,%.1f) %.0fx%.0f rot=%.1f opac=%.2f", e.seq,
                     static_cast<unsigned>(e.brush), dab.x, dab.y, dab.w, dab.h, dab.rot, dab.opac);
     }
@@ -392,15 +470,45 @@ void ClearQueues() {
     detail::g_hostOut.clear();
     detail::g_intentOut.clear();
     detail::g_predicted.clear();
-    g_intents.clear();
+    for (SlotIntents& si : g_slotIntents) si.q.clear();
     g_inbound.clear();
 }
+
+// The stream starts over: a session ended, or the world changed and the window with it. The host's own numbering (g_hostSeq) is not
+// touched here: the clients' expectation of it is.
+void ResetStream() {
+    ClearQueues();
+    g_inboundFails = 0;
+    g_lastSeq = 0;
+    g_awaiting = true;
+    g_expect = 0;
+    g_awaitSinceMs = g_lastWantMs = 0;   // the wait begins at this peer's next world-ready edge (OnClientWorldReady)
+    g_wantNow = false;
+    g_windowKey = 0;
+    g_keyTriedMs = 0;
+}
+
+// A world change is announced by the engine's world edge: the window is another one, its stream is not this one's.
+void OnWorldChange() noexcept { ResetStream(); }
 
 }  // namespace
 
 void Install(coop::net::Session* session) {
     detail::g_session.store(session, std::memory_order_release);
     RegisterWithScanHub();
+    ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
+}
+
+void OnClientWorldReady() {
+    // The picture is pushed at the host's receipt of this announce: the wait the backstop counts begins here.
+    if (g_awaiting && g_awaitSinceMs == 0) g_awaitSinceMs = coop::net::NowMs();
+}
+
+void OnPeerLeft(int slot) {
+    if (slot < 1 || slot >= N::kMaxPeers) return;
+    g_slotIntents[slot] = SlotIntents{};   // the next occupant's budget and queue are its own
+    for (detail::HostDraw& h : detail::g_hostOut)
+        if (h.d.origin == slot) h.d.origin = 0, h.d.clientSeq = 0;   // a draw it left unsent is no one's echo to skip
 }
 
 void* Window() { return ResolveWindow(); }
@@ -454,8 +562,19 @@ void OnPictureApplied(uint32_t seq) {
     UE_LOGI("window_draw_stream: the picture landed at stream position %u (%zu draws parked behind it)", seq, g_inbound.size());
 }
 
+// The host's own view of the sender (the pose stream's place of its puppet) against the window's origin; a place the host has none of is
+// out of reach.
+static bool WithinReach(uint8_t slot, void* window) {
+    coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(slot);
+    ue_wrap::FVector body, at;
+    if (!rp || !rp->valid() || !rp->TryGetStreamedLocation(body)) return false;
+    if (!ue_wrap::engine::TryGetActorLocation(window, at)) return false;
+    const float dx = body.X - at.X, dy = body.Y - at.Y, dz = body.Z - at.Z;
+    return dx * dx + dy * dy + dz * dz <= kReachCm * kReachCm;
+}
+
 void OnIntent(const coop::net::WindowStrokePayload& payload, uint8_t senderPeerSlot) {
-    static bool s_saidRefused = false, s_saidFirst = false;
+    static bool s_saidRefused = false, s_saidFirst = false, s_saidRate = false, s_saidReach = false, s_saidFull = false;
     if (!detail::IsHost() || senderPeerSlot == 0 || senderPeerSlot >= N::kMaxPeers) {
         if (!s_saidRefused) {
             s_saidRefused = true;
@@ -464,13 +583,31 @@ void OnIntent(const coop::net::WindowStrokePayload& payload, uint8_t senderPeerS
         }
         return;
     }
-    if (g_intents.size() >= kMaxQueued) {
-        g_intents.pop_front();
-        if (++g_intentsRefused == 1)
-            UE_LOGW("window_draw_stream: HOST has %zu client dabs queued: the oldest is dropped", kMaxQueued);
+    SlotIntents& si = g_slotIntents[senderPeerSlot];
+    // Refused here, at no cost to the host: past the slot's budget, out of the window's reach, or past the slot's queue.
+    const char* why = nullptr;
+    bool* said = nullptr;
+    if (!si.rate.Take(kIntentBudget, coop::net::NowMs())) {
+        why = "past its dab rate";
+        said = &s_saidRate;
+    } else if (void* const win = ResolveWindow(); !win || !WithinReach(senderPeerSlot, win)) {
+        why = "its player is not within reach of the window (or the window is not resolved)";
+        said = &s_saidReach;
+    } else if (si.q.size() >= kMaxQueuedPerSlot) {
+        why = "its queue is full";
+        said = &s_saidFull;
     }
-    g_intents.push_back(HostIntent{senderPeerSlot, payload});
-    if (Verbose() || !s_saidFirst) {
+    if (why) {
+        ++g_intentsRefused;
+        if (!*said) {
+            *said = true;
+            UE_LOGW("window_draw_stream: HOST refuses slot %u's dab #%u: %s (said once per cause; counted in intentsRefused)",
+                    static_cast<unsigned>(senderPeerSlot), static_cast<unsigned>(payload.clientSeq), why);
+        }
+        return;
+    }
+    si.q.push_back(payload);
+    if (!s_saidFirst) {
         s_saidFirst = true;
         UE_LOGI("window_draw_stream: HOST received dab #%u (%.1f,%.1f) from slot %u", static_cast<unsigned>(payload.clientSeq),
                 payload.x, payload.y, static_cast<unsigned>(senderPeerSlot));
@@ -509,7 +646,7 @@ void OnDraw(const coop::net::WindowDrawPayload& payload) {
 bool AcceptsPicture() { return g_awaiting; }
 
 bool Settled() {
-    if (detail::IsHost()) return detail::g_hostOut.empty() && g_intents.empty();
+    if (detail::IsHost()) return detail::g_hostOut.empty() && QueuedIntents() == 0;
     return !g_awaiting && g_inbound.empty() && detail::g_intentOut.empty();
 }
 
@@ -542,14 +679,12 @@ void Tick() {
     detail::ArmHook(connected);
     if (!connected) {
         ClearQueues();
-        detail::ClearOwned();
         return;
     }
     if (detail::IsHost()) {
         DrainIntents();
         SendHostDraws(s);
     } else {
-        detail::RefreshOwned();
         SendIntents(s);
         SendWantIfDue(s);
         ApplyInbound();
@@ -591,21 +726,21 @@ void OnDisconnect() {
                 static_cast<unsigned long long>(detail::g_cancelled), static_cast<unsigned long long>(detail::g_dirtifyRefused),
                 static_cast<unsigned long long>(detail::g_hostLost), static_cast<unsigned long long>(detail::g_unreadOpac),
                 static_cast<unsigned long long>(g_wrongKey), static_cast<unsigned long long>(g_sendFailed));
-    ClearQueues();
-    detail::ClearOwned();
+    if (g_intentsRefused || g_drawsDropped || detail::g_ownRefused)
+        UE_LOGI("window_draw_stream: session end -- intentsRefused=%llu drawsDropped=%llu ownRefused=%llu",
+                static_cast<unsigned long long>(g_intentsRefused), static_cast<unsigned long long>(g_drawsDropped),
+                static_cast<unsigned long long>(detail::g_ownRefused));
+    ResetStream();
+    for (SlotIntents& si : g_slotIntents) si = SlotIntents{};
+    g_nextIntentSlot = 1;
     detail::g_hostSeq = 0;
     detail::g_nextClientSeq = 1;
     detail::g_foreignApplied = 0;
-    detail::g_cancelled = detail::g_dirtifyRefused = detail::g_hostLost = detail::g_unreadOpac = 0;
-    g_sent = g_applied = g_echoSkipped = g_reordered = g_wrongKey = g_intentsRefused = g_sendFailed = 0;
-    g_lastSeq = 0;
+    detail::g_cancelled = detail::g_dirtifyRefused = detail::g_hostLost = detail::g_unreadOpac = detail::g_ownRefused = 0;
+    g_sent = g_applied = g_echoSkipped = g_reordered = g_wrongKey = g_intentsRefused = g_sendFailed = g_drawsDropped = 0;
     g_pictureRegressions = 0;
     g_regressedFrom = g_regressedTo = 0;
-    g_awaiting = true;
     g_pictures = g_devDropped = g_heldDraws = 0;
-    g_expect = 0;
-    g_awaitSinceMs = g_lastWantMs = 0;
-    g_wantNow = false;
     g_gaps = g_wantsSent = g_wantsSuppressed = g_staleDraws = g_parkedDropped = 0;
     g_dropDone = false;
     WC::ReleaseBrush();

@@ -44,17 +44,38 @@ constexpr int kTagDirtify = 0x57444901;   // 'WDI'
 constexpr size_t kMaxHostOut = 1024;
 constexpr size_t kMaxIntentOut = 256;
 constexpr size_t kMaxPredicted = 256;
-constexpr int32_t kMaxOwned = 16;
 
 bool g_installed = false;
 bool g_hookArmed = false;
 ue_wrap::facts::Resolved g_drawHook;
 bool g_dirtifyWatched = false;
-std::vector<void*> g_owned;   // the brush materials of the sponges this client's physics owns, refreshed each tick
 
-bool Owned(void* material) {
-    for (void* m : g_owned)
-        if (m == material) return true;
+// CLIENT, at a draw: whether the draw's material is the brush of a sponge or mop this client's physics owns. The hook cannot see which
+// sponge drew (the frame it is given is the window's: cleanPhys calls the canvas, and the sponge is that function's argument), so the
+// brush is matched to its sponge, which is the draw's own identity: every sponge makes its own dynmat. Plain loads only.
+struct OwnerQuery {
+    void* material;
+    void* me;
+    bool  owns;
+};
+
+void VisitSponge(void* ctx, void* sponge) {
+    OwnerQuery& q = *static_cast<OwnerQuery*>(ctx);
+    if (q.owns || WC::SpongeBrush(sponge) != q.material) return;
+    // Held in the hand or by the physics grab, or thrown and simulated here (the syncer's table holds it): this client's physics is
+    // the sponge's, so its dab is this client's to draw.
+    q.owns = WC::HoldsActor(q.me, sponge) || ue_wrap::engine::IsMainPlayerGrabbing(q.me, sponge) ||
+             coop::prop_syncer::AuthorsActorHere(sponge);
+}
+
+bool OwnsBrush(void* material) {
+    void* const me = coop::players::Registry::Get().Local();
+    if (!me) return false;
+    OwnerQuery q{material, me, false};
+    for (const wchar_t* cls : {L"prop_sponge_C", L"prop_mop_C"}) {
+        ue_wrap::world_instances::ForEach(cls, &VisitSponge, &q);
+        if (q.owns) return true;
+    }
     return false;
 }
 
@@ -79,9 +100,19 @@ void RecordHost(const WC::DrawCall& c) {
     g_hostOut.push_back(h);
 }
 
-// CLIENT: a dab of this client's own sponge stays on its canvas and goes to the host.
-void PredictOwn(const WC::DrawCall& c) {
-    if (g_intentOut.size() >= kMaxIntentOut || g_predicted.size() >= kMaxPredicted) return;
+// CLIENT: a dab of this client's own sponge goes to the host, and stays on its canvas while the tables have room for its echo. True
+// when it stays. A full prediction table cancels the local draw but still sends the intent, so the host's echo draws it (the dab
+// is seen late, never on one canvas alone); a full intent queue cancels it and sends nothing. Each is said once.
+bool PredictOwn(const WC::DrawCall& c) {
+    static bool s_saidPredicted = false, s_saidIntents = false;
+    if (g_intentOut.size() >= kMaxIntentOut) {
+        ++g_ownRefused;
+        if (!s_saidIntents) {
+            s_saidIntents = true;
+            UE_LOGW("window_draw_stream: %zu dabs wait to be sent: this one is cancelled and not sent", kMaxIntentOut);
+        }
+        return false;
+    }
     Intent in;
     in.clientSeq = g_nextClientSeq++;
     if (g_nextClientSeq == 0) g_nextClientSeq = 1;   // 0 names no dab
@@ -90,7 +121,17 @@ void PredictOwn(const WC::DrawCall& c) {
     in.size = c.w;
     WC::ReadBrushScalars(c.material, in.opac, in.col);
     g_intentOut.push_back(in);
+    if (g_predicted.size() >= kMaxPredicted) {
+        ++g_ownRefused;
+        if (!s_saidPredicted) {
+            s_saidPredicted = true;
+            UE_LOGW("window_draw_stream: %zu own dabs are waiting for their echo: this one is cancelled here and drawn by the host's echo",
+                    kMaxPredicted);
+        }
+        return false;
+    }
     g_predicted.push_back(Prediction{in.clientSeq, g_foreignApplied});
+    return true;
 }
 
 sg::Verdict OnDrawPre(void* /*canvas*/, void* sourceObject, const uint8_t* parms) {
@@ -104,9 +145,9 @@ sg::Verdict OnDrawPre(void* /*canvas*/, void* sourceObject, const uint8_t* parms
         return sg::Verdict::Run;
     }
     if (g_applyDepth > 0) return sg::Verdict::Run;   // this client's own replay of the host's draw
-    if (WC::IsDynamicBrush(c.material) && Owned(c.material)) {
-        PredictOwn(c);
-        return sg::Verdict::Run;
+    if (WC::IsDynamicBrush(c.material) && OwnsBrush(c.material)) {
+        if (PredictOwn(c)) return sg::Verdict::Run;
+        return sg::Verdict::Cancel;   // counted in g_ownRefused, not as a draw the stream carries
     }
     ++g_cancelled;
     return sg::Verdict::Cancel;
@@ -131,7 +172,6 @@ bool EnsureHook(bool armed) {
     g_hostOut.reserve(kMaxHostOut);
     g_intentOut.reserve(kMaxIntentOut);
     g_predicted.reserve(kMaxPredicted);
-    g_owned.reserve(kMaxOwned);
     UE_LOGI("window_draw_stream: K2_DrawMaterial pre-hook installed");
     return true;
 }
@@ -141,27 +181,6 @@ void ArmHook(bool armed) {
     UH::SetArmed(g_drawHook.Fn(), &OnDrawPre, armed);
     g_hookArmed = armed;
 }
-
-void RefreshOwned() {
-    g_owned.clear();
-    void* const me = coop::players::Registry::Get().Local();
-    if (!me) return;
-    void* found[kMaxOwned];
-    for (const wchar_t* cls : {L"prop_sponge_C", L"prop_mop_C"}) {
-        const int32_t n = ue_wrap::world_instances::Find(cls, found, kMaxOwned);
-        for (int32_t i = 0; i < n; ++i) {
-            void* const sponge = found[i];
-            // Held in the hand or by the physics grab, or thrown and simulated here (the syncer's table holds it): this client's
-            // physics is the sponge's, so its dab is this client's to draw.
-            if (!WC::HoldsActor(me, sponge) && !ue_wrap::engine::IsMainPlayerGrabbing(me, sponge) &&
-                !coop::prop_syncer::AuthorsActorHere(sponge))
-                continue;
-            if (void* const mat = WC::SpongeBrush(sponge)) g_owned.push_back(mat);
-        }
-    }
-}
-
-void ClearOwned() { g_owned.clear(); }
 
 void EnsureDirtifyWatch() {
     if (g_dirtifyWatched) return;

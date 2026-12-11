@@ -39,6 +39,12 @@ void Tick();
 // Session teardown: drop queued draws and release the brush material.
 void OnDisconnect();
 
+// HOST: slot `slot` left: its queued dabs and its dab budget go, so the next occupant starts clean.
+void OnPeerLeft(int slot);
+
+// CLIENT: this peer announced its world ready, so the host pushes the window's picture: the wait the backstop ask counts from begins now.
+void OnClientWorldReady();
+
 // The window and the key (the portable identity's hash) the picture kind and the wire name it by; null and 0 until the scan has found it.
 void* Window();
 uint64_t WindowKey();
@@ -69,7 +75,7 @@ struct Stats {
     uint64_t hostLost = 0;        // HOST: numbered draws that never left (the queue was full)
     uint64_t unreadOpac = 0;      // HOST: draws whose brush scalars did not read
     uint64_t wrongKey = 0;        // draws for a window other than this one's
-    uint64_t intentsRefused = 0;  // HOST: client dabs dropped (queue full)
+    uint64_t intentsRefused = 0;  // HOST: client dabs refused (past the slot's rate, out of the window's reach, or its queue full)
     uint64_t pictures = 0;        // CLIENT: pictures of the window drawn
     uint64_t gaps = 0;            // CLIENT: gaps seen in the stream (a draw whose seq skipped, or a hole behind a picture)
     uint64_t wantsSent = 0;       // CLIENT: asks for the picture sent

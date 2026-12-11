@@ -57,8 +57,6 @@ CFG_FLAG(window_synth, "window_synth", "dev", false, "VOTVCOOP_WINDOW_SYNTH",
     "Test driver: once the joiner's world is ready, the host wipes a dirty window through its own "
     "cleanSponge in ten dabs each too small to send alone; their fall goes out when it passes the "
     "epsilon, and the client applies it.")
-CFG_FLAG(window_stroke_log, "window_stroke_log", "dev", false, nullptr,
-    "Diagnostic logging for the bay-window dab sync (every dab sent and received).")
 #include "coop/config/config_registry_rows_dev_weather.inc"
 CFG_FLAG(meadow_selftest, "meadow_selftest", "dev", false, "VOTVCOOP_MEADOW_SELFTEST",
     "Autonomous selftest: the laptop signal database lane, every writer on the host and a client's row.")
