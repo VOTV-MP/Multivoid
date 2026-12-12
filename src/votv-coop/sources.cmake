@@ -353,6 +353,7 @@ set(VOTVCOOP_SOURCES
     src/coop/interactables/floppy_slot_entry.cpp
     src/coop/interactables/mirror_slot_entry.cpp
     src/coop/interactables/floppy_slot_sync.cpp
+    src/coop/interactables/floppy_slot_wire.cpp
     src/coop/interactables/floppybox_sync.cpp
     src/coop/interactables/signal_catch_sync.cpp
     src/coop/player/sleep_rest.cpp
