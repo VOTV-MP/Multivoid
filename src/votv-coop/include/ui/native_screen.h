@@ -183,9 +183,15 @@ bool BuildWindowShell(void* switcher, float widthPx, float heightPx, const wchar
 // rect contains the cursor, while a UButton outside the box reads 1 in the same tick. `count`
 // is the number of children shown, not ChildCount: screens grow rows and collapse the surplus,
 // and a collapsed widget keeps the rect it last painted with. `hint` is the previous index,
-// probed first, so a sweep along one row costs one rect read. The walk is unordered and
-// complete: a scrolled-out child keeps a stale rect and the rows are rebuilt on every sync, so
-// an early break returned no row for the whole list. `cx`/`cy` are in the space WidgetScreenRect
+// probed first, so a sweep along one row costs one rect read and the scroll model. The walk is
+// unordered and complete: a scrolled-out child keeps a stale rect and the rows are rebuilt on every
+// sync, so an early break returned no row for the whole list. Slate never repaints a scrolled-out
+// child, so after a jump of the scroll the rows that were in view hold their old rects in the middle
+// of the new view; of the children whose rect holds the cursor the answer is the one painted where
+// the list's scroll puts it (its top within half a row of the offset and the row pitch, the lists
+// being uniform), and where that does not name exactly one child the answer is none, said once per
+// list: never the first in index order. A list with no travel, or whose scroll model cannot be read,
+// answers a single rect as it says. `cx`/`cy` are in the space WidgetScreenRect
 // reports in, from CursorInWidgetSpace; never raw GetCursorPos pixels.
 int32_t ChildAtCursor(void* panel, int32_t count, long cx, long cy, int32_t hint = -1);
 
