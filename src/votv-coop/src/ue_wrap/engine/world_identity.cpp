@@ -262,6 +262,12 @@ void* CurrentWorld() {
     return g_currentWorld.load(std::memory_order_relaxed);
 }
 
+std::wstring CurrentWorldName() {
+    UE_ASSERT_GAME_THREAD("world_identity::CurrentWorldName");
+    void* const world = CurrentWorld();
+    return (world && R::IsLive(world)) ? R::ToString(R::NameOf(world)) : std::wstring();
+}
+
 uint32_t Generation() { return g_generation.load(std::memory_order_relaxed); }
 
 bool AddWorldChangeListener(WorldChangeFn fn) {

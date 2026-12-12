@@ -3,6 +3,7 @@
 #include "ue_wrap/engine/save_browser.h"
 
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/engine/engine.h"        // GetSavePrefix / DeriveModeFromSlot
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/engine/gvas_meta.h"     // worker-thread .sav metadata reads (no LoadGameFromSlot)
@@ -529,9 +530,15 @@ bool DeleteSlot(const std::wstring& slot) {
 }
 
 bool CreateNamedSave(const std::wstring& name, uint8_t mode, std::wstring& outSlot,
-                     const std::vector<std::pair<std::string, std::string>>& rules) {
+                     const std::vector<std::pair<std::string, std::string>>& rules,
+                     const std::wstring& mainMap) {
     outSlot.clear();
     if (name.empty()) { UE_LOGW("save_browser: CreateNamedSave -- empty name"); return false; }
+    if (!mainMap.empty() && mode != ue_wrap::game_mode::kSandbox) {
+        UE_LOGW("save_browser: CreateNamedSave -- a map ('%ls') was named for mode %u, which is not Sandbox",
+                mainMap.c_str(), static_cast<unsigned>(mode));
+        return false;
+    }
     if (!ResolveGs()) { UE_LOGW("save_browser: CreateNamedSave -- GameplayStatics not resolved"); return false; }
 
     std::wstring prefix;
@@ -573,6 +580,15 @@ bool CreateNamedSave(const std::wstring& name, uint8_t mode, std::wstring& outSl
         UE_LOGI("save_browser: CreateNamedSave -- stamped Version '%ls'", FStrToW(ver).c_str());
     }
 
+    // The map a Sandbox world opens on, written as the game's new-game path writes it (ui_saveSlots.cpp:395).
+    if (!mainMap.empty()) {
+        const int32_t mapOff = R::FindPropertyOffset(saveCls, L"mainMap");
+        if (mapOff < 0) { UE_LOGE("save_browser: CreateNamedSave -- saveSlot_C::mainMap unresolved"); return false; }
+        const R::FName mapName = ue_wrap::fname_utils::StringToFName(mainMap);
+        std::memcpy(reinterpret_cast<uint8_t*>(save) + mapOff, &mapName, sizeof(mapName));
+        UE_LOGI("save_browser: CreateNamedSave -- mainMap '%ls'", mainMap.c_str());
+    }
+
     // The rules the player chose go into the fresh save before it is written, as the game's slot
     // menu does for a new game (ui_saveSlots).
     if (!rules.empty()) ue_wrap::game_rules::WriteSavedRules(save, rules);
@@ -603,7 +619,8 @@ bool CreateNamedSave(const std::wstring& name, uint8_t mode, std::wstring& outSl
 }
 
 bool CreateNamedSaveUnique(const std::wstring& baseName, uint8_t mode, std::wstring& outSlot,
-                           const std::vector<std::pair<std::string, std::string>>& rules) {
+                           const std::vector<std::pair<std::string, std::string>>& rules,
+                           const std::wstring& mainMap) {
     outSlot.clear();
     if (baseName.empty()) {
         UE_LOGW("save_browser: CreateNamedSaveUnique -- empty base name");
@@ -623,7 +640,7 @@ bool CreateNamedSaveUnique(const std::wstring& baseName, uint8_t mode, std::wstr
         std::wstring name = baseName;
         if (n > 1) name += L" " + std::to_wstring(n);
         if (SlotExists(prefix + name)) continue;
-        return CreateNamedSave(name, mode, outSlot, rules);
+        return CreateNamedSave(name, mode, outSlot, rules, mainMap);
     }
     UE_LOGW("save_browser: CreateNamedSaveUnique -- '%ls' and 98 numbered variants all exist",
             baseName.c_str());

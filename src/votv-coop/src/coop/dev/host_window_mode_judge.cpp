@@ -6,9 +6,12 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/save_browser.h"
+#include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/world/game_mode.h"
 
+#include <algorithm>
 #include <cstdio>
+#include <cwctype>
 #include <string>
 
 namespace coop::dev::host_window_mode_judge {
@@ -18,9 +21,17 @@ namespace RV = coop::rig_verdict;
 namespace GM = ue_wrap::game_mode;
 namespace SB = ue_wrap::save_browser;
 
-bool       g_armed = false;
-int        g_mode = -1;
-ConcludeFn g_conclude = nullptr;
+bool         g_armed = false;
+int          g_mode = -1;
+std::wstring g_map;   // the map a Sandbox world was given, empty when the level is not judged
+ConcludeFn   g_conclude = nullptr;
+
+// Map and level names compare as the game's FNames do, without case ("Nevada" and "nevada" are one map).
+bool SameName(const std::wstring& a, const std::wstring& b) {
+    return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [](wchar_t x, wchar_t y) {
+               return std::towlower(x) == std::towlower(y);
+           });
+}
 
 void Conclude(RV::Outcome o, const std::string& said) {
     g_armed = false;
@@ -40,12 +51,14 @@ void DeleteDrillSlots() {
     }
 }
 
-void Arm(int mode, ConcludeFn conclude) {
+void Arm(int mode, const std::string& map, ConcludeFn conclude) {
     DeleteDrillSlots();
     g_mode = mode;
+    g_map = coop::text::FromUtf8Lossy(map.data(), map.size());
     g_conclude = conclude;
     g_armed = true;
-    UE_LOGI("host-window-mode: armed -- the new world '%s' is to run under %s", kWorldName, GM::NameOrOrdinal(mode).c_str());
+    UE_LOGI("host-window-mode: armed -- the new world '%s' is to run under %s%s%s", kWorldName,
+            GM::NameOrOrdinal(mode).c_str(), map.empty() ? "" : " on the map ", map.c_str());
 }
 
 void OnHosting() {
@@ -62,8 +75,23 @@ void OnHosting() {
         Conclude(RV::Outcome::Fail, said);
         return;
     }
-    std::snprintf(said, sizeof(said), "a new %s world hosted from the window runs under %s", GM::NameOrOrdinal(live).c_str(),
-                  GM::NameOrOrdinal(live).c_str());
+    if (!g_map.empty()) {
+        // The name the engine gives the world of the level that came up, against the map the window gave the save.
+        const std::wstring level = ue_wrap::world_identity::CurrentWorldName();
+        if (level.empty()) {
+            Conclude(RV::Outcome::Invalid, "the name of the loaded level could not be read once the host was up");
+            return;
+        }
+        if (!SameName(level, g_map)) {
+            std::snprintf(said, sizeof(said), "the world opened on level '%s', the window gave the new save the map '%s'",
+                          coop::text::ToUtf8(level).c_str(), coop::text::ToUtf8(g_map).c_str());
+            Conclude(RV::Outcome::Fail, said);
+            return;
+        }
+    }
+    std::snprintf(said, sizeof(said), "a new %s world hosted from the window runs under %s%s%s",
+                  GM::NameOrOrdinal(live).c_str(), GM::NameOrOrdinal(live).c_str(), g_map.empty() ? "" : ", on the map ",
+                  coop::text::ToUtf8(g_map).c_str());
     Conclude(RV::Outcome::Pass, said);
 }
 

@@ -91,6 +91,9 @@ struct SaveChoice {
     std::string slot;       // existing slot to load          (newGame=false)
     std::string newName;    // base name for the new save      (newGame=true)
     uint8_t     mode = 0;   // enum_gamemode for the new save  (newGame=true)
+    // The map a new SANDBOX world opens on: a name lib_getFunc_C::getSandboxMaps lists. Empty for every other mode,
+    // and for a Sandbox world left on the game's default map.
+    std::string mainMap;
     // Who authored `newName`, which decides whether a taken name may be silently disambiguated: a
     // name a person typed is a request for that exact name, and the create primitive refuses to
     // rename it; a name this mod derived (the native lane has no name field) carries no such

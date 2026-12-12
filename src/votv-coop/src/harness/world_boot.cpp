@@ -368,15 +368,22 @@ void DriveHostBootIfPending() {
                 // UTF-8 as typed, widened as text: a byte-wise copy named a typed Cyrillic world in mojibake.
                 const std::wstring wname = coop::text::FromUtf8Lossy(b->ph.save.newName.data(), b->ph.save.newName.size());
                 std::wstring outSlot;
+                // A Sandbox world's map goes into its save as the game's slot menu writes it; the red arm that
+                // leaves it out must see the world open on the class default instead.
+                std::wstring wmap = coop::text::FromUtf8Lossy(b->ph.save.mainMap.data(), b->ph.save.mainMap.size());
+                if (!wmap.empty() && coop::dev::host_window_drill::Disabled(coop::dev::host_window_drill::Fix::MapWrite)) {
+                    UE_LOGW("harness: [dev] red_mode_map_off -- the map '%ls' is not written into the new save", wmap.c_str());
+                    wmap.clear();
+                }
                 // The choice decides: a name the player typed keeps the exact primitive and its
                 // refusal; a derived name is disambiguated, since no human is there to be told it
                 // was taken.
                 const bool created =
                     b->ph.save.nameIsDerived
                         ? ue_wrap::save_browser::CreateNamedSaveUnique(
-                              wname, b->ph.save.mode, outSlot, b->ph.save.gameRules)
+                              wname, b->ph.save.mode, outSlot, b->ph.save.gameRules, wmap)
                         : ue_wrap::save_browser::CreateNamedSave(
-                              wname, b->ph.save.mode, outSlot, b->ph.save.gameRules);
+                              wname, b->ph.save.mode, outSlot, b->ph.save.gameRules, wmap);
                 if (!created) { b->st.store(3); return; }
                 b->slot = outSlot;
                 b->created = true;

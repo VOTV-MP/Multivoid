@@ -1074,6 +1074,9 @@ msgstr ""
 "other players' voices, and voices come from where each player stands.\n"
 "Turn it off to send voices to a separate output device instead.]]"
 
+msgid "Map (click for the next)"
+msgstr "[[Map (click for the next)]]"
+
 msgid "Maximum voice audibility distance in centimeters (4800 = 48 m); 0 = unlimited (a whisper stays local); the host's setting in a session. A value of 1..99 is a near-mute range, the host's to choose."
 msgstr "[[Maximum voice audibility distance in centimeters (4800 = 48 m); 0 = unlimited (a whisper stays local); the host's setting in a session. A value of 1..99 is a near-mute range, the host's to choose.]]"
 
@@ -1897,6 +1900,9 @@ msgstr "[[The game's own key list could not be read.]]"
 
 msgid "The game's own rules layout could not be read, so the rules are listed flat and no rule shows its lock or its description."
 msgstr "[[The game's own rules layout could not be read, so the rules are listed flat and no rule shows its lock or its description.]]"
+
+msgid "The game's sandbox map list could not be read, so Sandbox is not offered."
+msgstr "[[The game's sandbox map list could not be read, so Sandbox is not offered.]]"
 
 msgid "The game's spawn menu (Q) in story mode"
 msgstr "[[The game's spawn menu (Q) in story mode]]"

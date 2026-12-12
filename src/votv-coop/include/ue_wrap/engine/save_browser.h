@@ -64,9 +64,12 @@ bool EnumerateSaves(std::vector<SaveInfo>& out);
 // resolvable. Game thread only. The caller enters gameplay via the SAME path as any
 // existing save: engine::LoadStorySave(outSlot). `rules` (game_rules keys and value texts, as
 // game_rules::WriteSavedRule takes them) are written into the fresh save object before it is saved,
-// the way the game's slot menu does for a new game; empty leaves the game's defaults.
+// the way the game's slot menu does for a new game; empty leaves the game's defaults. `mainMap` is the map a SANDBOX
+// world opens on (saveSlot_C::mainMap, written as ui_saveSlots does for a new game, ui_saveSlots.cpp:395); empty leaves
+// the class default, and a map named for a mode other than Sandbox is refused.
 bool CreateNamedSave(const std::wstring& name, uint8_t mode, std::wstring& outSlot,
-                     const std::vector<std::pair<std::string, std::string>>& rules = {});
+                     const std::vector<std::pair<std::string, std::string>>& rules = {},
+                     const std::wstring& mainMap = {});
 
 // The same creation, from a BASE name the caller does not need to have checked: probes
 // "<base>", "<base> 2", "<base> 3" ... and creates the first one free.
@@ -82,7 +85,8 @@ bool CreateNamedSave(const std::wstring& name, uint8_t mode, std::wstring& outSl
 // minutes old, and a name that was free when it was CHOSEN is exactly the failure this
 // closes. Game thread.
 bool CreateNamedSaveUnique(const std::wstring& baseName, uint8_t mode, std::wstring& outSlot,
-                           const std::vector<std::pair<std::string, std::string>>& rules = {});
+                           const std::vector<std::pair<std::string, std::string>>& rules = {},
+                           const std::wstring& mainMap = {});
 
 // Change the world rules of an EXISTING save the way the game's own rules editor does at menu time
 // (ui_saveSlots.rulesSaved): LoadGameFromSlot, each rule into the loaded object's localGameRules,

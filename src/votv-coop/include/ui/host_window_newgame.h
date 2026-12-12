@@ -4,7 +4,8 @@
 //
 // The modes offered are the game's own: the mode screen's buttons (ui_gamemode_C, button_g_*), as the game left them
 // visible and enabled when the panel was shown. Where that screen or one of its buttons cannot be read, only Story is
-// offered and the panel says why; no table of ours stands in for what the game could not be asked.
+// offered and the panel says why; no table of ours stands in for what the game could not be asked. Sandbox takes a map,
+// one of the game's own list (ue_wrap/world/sandbox_maps, read each time the panel is shown, the first entry the default).
 
 #pragma once
 
@@ -51,7 +52,7 @@ void ResolveHover(bool resolved, long hx, long hy);
 bool HandleClick(long hx, long hy);
 
 // Sets what Next hands on for a new game: the typed name tidied (a blank one falls back to the derived "Coop") and
-// the chosen mode.
+// the chosen mode, and for Sandbox the chosen map.
 void FillChoice(coop::session_manager::SaveChoice& c);
 
 // ---- seams, for the host-window drill (coop/dev/host_window_drill) to aim at and assert on ----
@@ -64,6 +65,9 @@ bool  FirstClickableNonStory(int& ordinal);
 // Sets the mode as a click would, whether or not the game lets a player choose it (a locked mode must still prove its boot),
 // and types `utf8` into the name field.
 void  ChooseForDrill(int ordinal);
+// The Sandbox map of the game's list at `index` (false when the list is shorter), and the map chosen now.
+bool  ChooseMapForDrill(int index);
+std::string MapName();
 void  SetNameForDrill(const std::string& utf8);
 
 }  // namespace ui::host_window_newgame

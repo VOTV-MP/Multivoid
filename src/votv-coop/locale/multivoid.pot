@@ -1365,6 +1365,10 @@ msgid ""
 "Turn it off to send voices to a separate output device instead."
 msgstr ""
 
+#: src/ui/host_window_newgame.cpp
+msgid "Map (click for the next)"
+msgstr ""
+
 #: include/coop/config/config_registry_rows.inc
 msgid "Maximum voice audibility distance in centimeters (4800 = 48 m); 0 = unlimited (a whisper stays local); the host's setting in a session. A value of 1..99 is a near-mute range, the host's to choose."
 msgstr ""
@@ -2430,6 +2434,10 @@ msgstr ""
 
 #: src/ui/world_rules_panel.cpp
 msgid "The game's own rules layout could not be read, so the rules are listed flat and no rule shows its lock or its description."
+msgstr ""
+
+#: src/ui/host_window_newgame.cpp
+msgid "The game's sandbox map list could not be read, so Sandbox is not offered."
 msgstr ""
 
 #: src/ui/cheat_items_pane.cpp

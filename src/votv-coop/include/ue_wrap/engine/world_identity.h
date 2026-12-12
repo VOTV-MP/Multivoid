@@ -17,6 +17,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 namespace ue_wrap::world_identity {
 
@@ -57,6 +58,10 @@ enum class WorldKind : uint8_t {
     Other,        // a world that is not the gameplay map: menu, preLoad, a tutorial map
 };
 WorldKind CurrentWorldKind();
+
+// The name of the world the game is running, as the engine names the map's world ("untitled_1", "flatgrass"), read at the
+// call and not kept; empty when no live world can be determined. For a dev judge that asks which map came up. Game thread.
+std::wstring CurrentWorldName();
 
 // Bumped every time CurrentWorld is observed to change: a cheap staleness token for callers
 // that would rather compare one integer than two pointers. Starts at 1, so a zero-initialised

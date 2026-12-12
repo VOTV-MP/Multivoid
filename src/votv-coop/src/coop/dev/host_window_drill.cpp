@@ -72,7 +72,7 @@ constexpr int kShotLagTicks = 4;
 
 enum class Arm {
     Off, Green, RedRowShift, RedPreview, RulesExisting, RulesNew, RedRulesWriteOff, RedRulesField, ModeBoot, ModeClick,
-    RedModeStory
+    RedModeStory, RedModeMapOff
 };
 
 Arm WhichArm() {
@@ -88,6 +88,7 @@ Arm WhichArm() {
         if (s.rfind("mode_boot_", 0) == 0) return Arm::ModeBoot;
         if (s == "mode_click") return Arm::ModeClick;
         if (s == "red_mode_story") return Arm::RedModeStory;
+        if (s == "red_mode_map_off") return Arm::RedModeMapOff;
         return Arm::Off;
     }();
     return a;
@@ -188,6 +189,7 @@ std::string  g_boolKey;
 bool         g_boolWas = false;
 int          g_diffWas = -1;
 int          g_modeWant = -1;        // the mode arms: the ordinal the window is set to, and the world must run under
+std::string  g_modeMap;              // ...and, for Sandbox, the map the window is set to, which the level must be
 
 void Go(Step s) {
     g_step = s;
@@ -372,9 +374,18 @@ void RunAfter() {
 // mode the rig's game keeps locked still proves its boot; the click arms press the first pill the game lets be chosen.
 void StartModeArm() {
     HN::SetNameForDrill(MJ::kWorldName);
-    if (WhichArm() == Arm::ModeBoot) {
-        g_modeWant = BootOrdinal();
+    if (WhichArm() == Arm::ModeBoot || WhichArm() == Arm::RedModeMapOff) {
+        g_modeWant = WhichArm() == Arm::ModeBoot ? BootOrdinal() : ue_wrap::game_mode::kSandbox;
         HN::ChooseForDrill(g_modeWant);
+        g_modeMap.clear();
+        if (g_modeWant == ue_wrap::game_mode::kSandbox) {
+            // The game's second map, not its default: a world that ignored the choice opens on the default and cannot pass.
+            if (!HN::ChooseMapForDrill(1)) {
+                Finish(RV::Outcome::Invalid, "the game's sandbox map list has no second map, so no non-default map is asked");
+                return;
+            }
+            g_modeMap = HN::MapName();
+        }
         BeginPress(Press::ConnDirect);
         return;
     }
@@ -392,6 +403,7 @@ bool Disabled(Fix fix) {
     case Fix::PreviewImport: return WhichArm() == Arm::RedPreview;
     case Fix::RulesWrite:    return WhichArm() == Arm::RedRulesWriteOff;
     case Fix::ModeStory:     return WhichArm() == Arm::RedModeStory;
+    case Fix::MapWrite:      return WhichArm() == Arm::RedModeMapOff;
     }
     return false;
 }
@@ -799,7 +811,7 @@ void Tick(void* menu, bool browserShown) {
                 Finish(RV::Outcome::Fail, "a click on the Direct card did not make Direct the connection step two was given");
                 return;
             }
-            MJ::Arm(g_modeWant, &Finish);
+            MJ::Arm(g_modeWant, g_modeMap, &Finish);
             BeginPress(Press::Hidden);
             return;
         }

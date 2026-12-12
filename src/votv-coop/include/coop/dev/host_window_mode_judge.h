@@ -10,6 +10,8 @@
 
 #include "coop/session/rig_verdict.h"
 
+#include <string>
+
 namespace coop::dev::host_window_mode_judge {
 
 // The name the drill gives its new world.
@@ -18,11 +20,13 @@ inline constexpr const char* kWorldName = "zcoop_mode_drill";
 // The verdict is said by the drill, which owns the tag and the end of the run: the judge hands it the outcome.
 using ConcludeFn = void (*)(coop::rig_verdict::Outcome outcome, const char* said);
 
-// Before Host: remembers the mode the window was set to, and deletes a slot of the drill's name that an earlier run left
+// Before Host: remembers the mode the window was set to and, for a Sandbox world, the map it was given (empty: not judged), and
+// deletes a slot of the drill's name that an earlier run left
 // (a new game of a taken name is refused, which would end this run for a reason that is not the one under test).
-void Arm(int mode, ConcludeFn conclude);
+void Arm(int mode, const std::string& map, ConcludeFn conclude);
 
-// `rig: READY hosting` reached: reads the mode the live world runs under and concludes. A no-op unless armed.
+// `rig: READY hosting` reached: reads the mode the live world runs under, and the map it opened on when one was given, and
+// concludes. A no-op unless armed.
 void OnHosting();
 
 // Deletes the drill's slot under every mode's prefix. The drill calls it before it says any verdict.

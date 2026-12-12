@@ -5,7 +5,7 @@
 
 CFG_ENUM(host_window_drill, "host_window_drill", "dev", "off",
     "off|green|red_row_shift|red_preview|rules_existing|rules_new|red_rules_write_off|red_rules_field|mode_boot_1|"
-    "mode_boot_5|mode_boot_6|mode_boot_7|mode_click|red_mode_story",
+    "mode_boot_4|mode_boot_5|mode_boot_6|mode_boot_7|mode_click|red_mode_story|red_mode_map_off",
     "VOTVCOOP_HOST_WINDOW_DRILL",
     "Drill (solo, at the main menu, native browser on, browser_autoopen and host_window_autoopen off, at least one "
     "save on disk that stores a screenshot, else INVALID): opens the native browser and then the hosting window as the "
@@ -29,5 +29,7 @@ CFG_ENUM(host_window_drill, "host_window_drill", "dev", "off",
     "named 'zcoop_mode_drill', and at 'rig: READY hosting' the mode the live world runs under must be the one set; the "
     "slot is deleted at every exit. 'mode_click' does the same with the first pill the game offers and lets be chosen "
     "that is not Story, pressed with a posted click (INVALID when there is none). 'red_mode_story' (developer red arm) "
-    "makes Next hand on Story whatever was chosen, and must end FAIL. 'rig: VERDICT host-window-mode'. The arms host "
-    "DIRECT and unlisted: nothing leaves the machine.")
+    "makes Next hand on Story whatever was chosen, and must end FAIL. 'mode_boot_4' hosts a Sandbox world on the second "
+    "map of the game's list (a map that is not the default) and judges that the level the world opened on is that map; "
+    "'red_mode_map_off' (developer red arm) leaves the map out of the new save, and must end FAIL. 'rig: VERDICT "
+    "host-window-mode'. The arms host DIRECT and unlisted: nothing leaves the machine.")

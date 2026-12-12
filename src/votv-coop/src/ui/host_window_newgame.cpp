@@ -13,11 +13,14 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/world/game_mode.h"
+#include "ue_wrap/world/sandbox_maps.h"
 
 #include <cstddef>
 #include <cstdint>
+#include <algorithm>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace ui::host_window_newgame {
 namespace {
@@ -72,6 +75,7 @@ struct Pill {
     bool      unlocked = false;
 };
 
+const FLinearColor kText   = NS::Text();
 const FLinearColor kDim    = NS::Dim();
 const FLinearColor kBad    = NS::Bad();
 const FLinearColor kAmber  = NS::Amber();
@@ -87,6 +91,12 @@ void*      g_cardDesc  = nullptr;
 void*      g_reason    = nullptr;
 int        g_mode      = GM::kStory;   // the ordinal chosen; the player's answer, kept across menu instances
 int        g_hover     = -1;           // a pill index
+// The Sandbox map row: shown while Sandbox is the mode, one click to the next map of the game's list. The list is read
+// each time the window is shown (Refresh); the chosen map is kept by name, so a list that moved keeps the player's pick.
+FramedRow    g_mapRow;
+bool         g_mapHover = false;
+std::wstring g_mapName;
+std::vector<std::wstring> g_maps;
 std::wstring g_reasonText;             // what the reason line shows now: written only when it changes
 
 int IndexOf(int ordinal) {
@@ -108,6 +118,23 @@ void PaintPill(int i) {
         return;
     }
     HR::PaintRow(p.row, kModes[i].ordinal == g_mode, g_hover == i);
+}
+
+int MapIndex() {
+    const auto it = std::find(g_maps.begin(), g_maps.end(), g_mapName);
+    return it == g_maps.end() ? 0 : static_cast<int>(it - g_maps.begin());
+}
+
+// The map row shows while Sandbox is the mode and the game's list was read.
+bool MapRowUp() { return g_mapRow.box && g_mode == GM::kSandbox && !g_maps.empty(); }
+
+void SyncMapRow() {
+    if (!g_mapRow.box) return;
+    E::SetWidgetVisibility(g_mapRow.box, MapRowUp() ? 0 : 1);
+    if (!MapRowUp()) return;
+    HR::SetText(g_mapRow.a, HR::Wide(l10n::T("Map (click for the next)")), kDim);
+    HR::SetText(g_mapRow.b, g_mapName, kText);
+    HR::PaintRow(g_mapRow, false, g_mapHover);
 }
 
 void SyncCard() {
@@ -161,6 +188,8 @@ void ReleaseAll() {
     g_name = nullptr;
     for (Pill& p : g_pills) p = Pill{};
     g_cardTitle = g_cardDesc = g_reason = nullptr;
+    g_mapRow = FramedRow{};
+    g_mapHover = false;
     g_reasonText.clear();
     g_hover = -1;
 }
@@ -200,6 +229,10 @@ bool Build(void* panel) {
         }
     }
 
+    g_mapRow = HR::BuildFramedRow(panel, kPillH, 0.4f, 0.6f, 0.f, 14, 14, NS::kJustLeft, 4.f);
+    if (!g_mapRow.box) { ReleaseAll(); return false; }
+    E::SetWidgetVisibility(g_mapRow.box, 1);
+
     g_reason = NS::AddText(panel, L"", 13, kBad, NS::kJustLeft, 0.f);
     if (g_reason) { U::SetAutoWrapText(g_reason, true); E::SetWidgetVisibility(g_reason, 1); }
 
@@ -234,23 +267,38 @@ void Refresh(void* switcher) {
         got[i] = *r;
     }
 
+    // The game's list of Sandbox maps, read now. A Sandbox world needs a map to open on, so no list is no Sandbox.
+    const bool mapsRead = ue_wrap::sandbox_maps::Read(g_maps);
+    if (mapsRead) {
+        g_mapName = g_maps[static_cast<size_t>(MapIndex())];   // the player's pick if the list still holds it, else [0]
+    } else {
+        g_mapName.clear();
+    }
+
     int offered = 0;
+    bool sandboxLost = false;
     for (int i = 0; i < kModeCount; ++i) {
         Pill& p = g_pills[i];
         const bool story = kModes[i].ordinal == GM::kStory;
         p.offered  = readable ? got[i].offered : story;
         p.unlocked = readable ? got[i].unlocked : story;
+        if (kModes[i].ordinal == GM::kSandbox && p.offered && !mapsRead) {
+            p.offered = p.unlocked = false;
+            sandboxLost = true;
+        }
         if (p.offered) ++offered;
         if (p.row.box) E::SetWidgetVisibility(p.row.box, p.offered ? 0 : 2);   // Hidden keeps the grid's cells
     }
     if (!Choosable(IndexOf(g_mode))) g_mode = GM::kStory;
 
-    SetReason(readable ? std::wstring()
-                       : HR::Wide(l10n::T("The game's mode buttons could not be read, so only Story is offered.")));
-    UE_LOGI("host_window_newgame: modes offered (%s): %d shown, chosen %s",
+    SetReason(!readable ? HR::Wide(l10n::T("The game's mode buttons could not be read, so only Story is offered."))
+              : sandboxLost ? HR::Wide(l10n::T("The game's sandbox map list could not be read, so Sandbox is not offered."))
+                            : std::wstring());
+    UE_LOGI("host_window_newgame: modes offered (%s): %d shown, chosen %s, %zu sandbox map(s) listed",
             readable ? "the game's buttons read" : "buttons NOT readable -- Story only", offered,
-            GM::NameOrOrdinal(g_mode).c_str());
+            GM::NameOrOrdinal(g_mode).c_str(), g_maps.size());
     SyncCard();
+    SyncMapRow();
     Repaint();
 }
 
@@ -269,15 +317,19 @@ bool ConsumeSubmit() { return TF::ConsumeSubmit(g_name); }
 
 void Repaint() {
     for (int i = 0; i < kModeCount; ++i) PaintPill(i);
+    if (MapRowUp()) HR::PaintRow(g_mapRow, false, g_mapHover);
 }
 
 void ResolveHover(bool resolved, long hx, long hy) {
     const int prev = g_hover;
+    const bool prevMap = g_mapHover;
     g_hover = -1;
+    g_mapHover = resolved && MapRowUp() && NS::WidgetContains(g_mapRow.box, hx, hy);
     if (resolved)
         for (int i = 0; i < kModeCount; ++i)
             if (Choosable(i) && NS::WidgetContains(g_pills[i].row.box, hx, hy)) { g_hover = i; break; }
     if (g_hover != prev) { PaintPill(prev); PaintPill(g_hover); }
+    if (g_mapHover != prevMap && MapRowUp()) HR::PaintRow(g_mapRow, false, g_mapHover);
 }
 
 bool HandleClick(long hx, long hy) {
@@ -285,7 +337,13 @@ bool HandleClick(long hx, long hy) {
         if (!Choosable(i) || !NS::WidgetContains(g_pills[i].row.box, hx, hy)) continue;
         g_mode = kModes[i].ordinal;
         SyncCard();
+        SyncMapRow();
         Repaint();
+        return true;
+    }
+    if (MapRowUp() && NS::WidgetContains(g_mapRow.box, hx, hy)) {
+        g_mapName = g_maps[static_cast<size_t>((MapIndex() + 1) % static_cast<int>(g_maps.size()))];
+        SyncMapRow();
         return true;
     }
     return false;
@@ -299,6 +357,7 @@ void FillChoice(coop::session_manager::SaveChoice& c) {
     // "slot already exists". A typed one asks for that exact name.
     c.nameIsDerived = name.empty();
     c.mode          = static_cast<uint8_t>(g_mode);
+    c.mainMap       = (g_mode == GM::kSandbox && !g_maps.empty()) ? coop::text::ToUtf8(g_mapName) : std::string();
     if (coop::dev::host_window_drill::Disabled(coop::dev::host_window_drill::Fix::ModeStory)) {
         UE_LOGW("host_window_newgame: [dev] red_mode_story -- the mode chosen is dropped for Story");
         c.mode = static_cast<uint8_t>(GM::kStory);
@@ -325,8 +384,18 @@ void ChooseForDrill(int ordinal) {
     if (IndexOf(ordinal) < 0) return;
     g_mode = ordinal;
     SyncCard();
+    SyncMapRow();
     Repaint();
 }
+
+bool ChooseMapForDrill(int index) {
+    if (index < 0 || index >= static_cast<int>(g_maps.size())) return false;
+    g_mapName = g_maps[static_cast<size_t>(index)];
+    SyncMapRow();
+    return true;
+}
+
+std::string MapName() { return coop::text::ToUtf8(g_mapName); }
 
 void SetNameForDrill(const std::string& utf8) { TF::SetText(g_name, utf8); }
 
