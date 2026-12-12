@@ -93,31 +93,11 @@ void OnWritten(void* saveObject, const wchar_t* slotName) {
     if (late) g_lateLanded = true;
 }
 
-// UGameplayStatics::DeleteGameInSlot, the engine's delete: this fixture's. The game's slot menu does not use it: its delete
-// MOVES the main save's file to "<SaveGames>_bin\" (uicomp_saveSlot::deleteSlot, uicomp_saveSlot.cpp:216-246) and touches no
-// backup, so a player's delete leaves the backups orphaned exactly as this one does.
-bool DeleteSlot(const std::wstring& slot) {
-    void* const gs = R::FindClassDefaultObject(L"GameplayStatics");
-    void* const fn = gs ? R::FindFunction(R::ClassOf(gs), L"DeleteGameInSlot") : nullptr;
-    if (!fn) return false;
-    std::wstring buf = slot;
-    R::FString fs{};
-    fs.Data = buf.data();
-    fs.Num = static_cast<int32_t>(buf.size()) + 1;
-    fs.Max = fs.Num;
-    ue_wrap::ParamFrame f(fn);
-    f.SetRaw(L"SlotName", &fs, sizeof(fs));
-    f.Set<int32_t>(L"UserIndex", 0);
-    const bool ok = ue_wrap::Call(gs, f) && f.Get<bool>(L"ReturnValue");
-    UE_LOGI("save-backups: DeleteGameInSlot('%ls') -> %s", slot.c_str(), ok ? "ok" : "refused");
-    return ok;
-}
-
 // Deletes every slot made; returns how many are still there.
 size_t Cleanup() {
     size_t left = 0;
     for (auto it = g_made.rbegin(); it != g_made.rend(); ++it) {
-        DeleteSlot(*it);
+        SB::DeleteSlot(*it);
         if (SB::SlotExists(*it)) {
             ++left;
             UE_LOGW("save-backups: the slot '%ls' made here is still on disk", it->c_str());
@@ -139,7 +119,7 @@ void SweepStale() {
         if (stem.find(L"zcoopbk") != std::wstring::npos) stale.push_back(stem);
     }
     for (const std::wstring& s : stale) {
-        const bool gone = DeleteSlot(s) && !SB::SlotExists(s);
+        const bool gone = SB::DeleteSlot(s) && !SB::SlotExists(s);
         UE_LOGI("save-backups: a slot '%ls' of an earlier run was %s", s.c_str(), gone ? "deleted" : "NOT deleted");
     }
 }
@@ -280,8 +260,8 @@ void MakeOrphanAndScan() {
         return;
     }
     g_made.push_back(subSlot);
-    // The engine's delete of the main (DeleteSlot says how it differs from the game's own): its backup is an orphan from here on.
-    if (!DeleteSlot(mainSlot) || SB::SlotExists(mainSlot)) {
+    // The engine's delete of the main (save_browser::DeleteSlot says how it differs from the game's own): its backup is an orphan from here on.
+    if (!SB::DeleteSlot(mainSlot) || SB::SlotExists(mainSlot)) {
         Finish(RV::Outcome::Invalid, "DeleteGameInSlot did not delete the scratch main save %ls", mainSlot.c_str());
         return;
     }

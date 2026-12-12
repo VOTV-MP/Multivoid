@@ -3,7 +3,8 @@
 // _dev_save_backups.inc is, so the row keeps its place in every expansion of the list. The entry forms are
 // config_registry_rows.inc's.
 
-CFG_ENUM(host_window_drill, "host_window_drill", "dev", "off", "off|green|red_row_shift|red_preview",
+CFG_ENUM(host_window_drill, "host_window_drill", "dev", "off",
+    "off|green|red_row_shift|red_preview|rules_existing|rules_new|red_rules_write_off|red_rules_field",
     "VOTVCOOP_HOST_WINDOW_DRILL",
     "Drill (solo, at the main menu, native browser on, browser_autoopen and host_window_autoopen off, at least one "
     "save on disk that stores a screenshot, else INVALID): opens the native browser and then the hosting window as the "
@@ -14,4 +15,12 @@ CFG_ENUM(host_window_drill, "host_window_drill", "dev", "off", "off|green|red_ro
     "at the browser, the hosting window with the save chosen and step two, as coop-screenshots/host_window_<screen>.png. "
     "'red_row_shift' (developer red arm, never set) aims the click one row above the picked row, and the drill must say "
     "FAIL; 'red_preview' (the same) makes the window drop the screenshot's bytes instead of importing them, so the "
-    "preview image holds no texture, and the drill must say FAIL. 'rig: VERDICT host-window'.")
+    "preview image holds no texture, and the drill must say FAIL. 'rig: VERDICT host-window'. "
+    "'rules_existing' chooses a save (the first listed one when none stores a screenshot), flips one bool rule and "
+    "changes 'difficulty' in the World rules tab, presses Direct and Next, hides the session from the server browser "
+    "and presses Host; it judges that the save file differed from the original in its rules only, and, at 'rig: READY "
+    "hosting', that the live rules, the difficulty in force and the one the gamemode latched equal what was set, then "
+    "puts the save back as it was. 'rules_new' does the same on New game with one bool rule and deletes the new save "
+    "afterwards. 'red_rules_write_off' (developer red arm) skips the write of the rules into the save's file and "
+    "'red_rules_field' (the same) has the writer also move the save's Points; each must end FAIL. 'rig: VERDICT "
+    "host-window-rules'. The arms host DIRECT and unlisted: nothing leaves the machine.")

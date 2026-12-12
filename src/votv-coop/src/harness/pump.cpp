@@ -16,6 +16,7 @@
 #include "coop/dev/object_overlay.h"
 #include "coop/dev/ragdoll_bone_overlay.h"
 #include "coop/dev/function_lookup_parity.h"
+#include "coop/dev/host_window_drill.h"
 #include "coop/dev/join_abort_drill.h"
 #include "coop/dev/join_minimized_drill.h"
 #include "coop/dev/world_singleton_parity.h"
@@ -151,6 +152,9 @@ void TickFrameTail() {
     // [dev] The minimized-window join proof minimizes the window at boot, judges at the first tick after the join
     // completed and restores it; a single flag read when off.
     coop::dev::join_minimized_drill::OnFrameTail();
+    // [dev] The hosting window drill's wait for the world it hosts, which the menu tick does not outlive; one enum read
+    // when it is not waiting.
+    coop::dev::host_window_drill::OnFrameTail();
     // The one subclass of the game window (close signals, hotkeys, native text fields): found and
     // followed here, in session or out of one, with no present needed.
     coop::input::game_window_proc::Tick();
