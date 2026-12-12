@@ -17,6 +17,8 @@
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/trace.h"
 #include "ue_wrap/engine/engine.h"
 
 #include <algorithm>
@@ -31,6 +33,7 @@ namespace {
 
 namespace PS = harness::autotest::peer_signal;
 namespace E  = ue_wrap::engine;
+namespace R  = ue_wrap::reflection;
 namespace CW = ue_wrap::custom_wall;
 namespace BS = coop::building_state;
 namespace N  = coop::net;
@@ -49,6 +52,9 @@ constexpr float kOldRuleMarginCm = 30.f;
 constexpr float kEyeAboveCm = 60.f;     // a player's eye above its capsule's centre
 constexpr float kEdgeCm = 20.f;         // the struck height stays this far inside the wall's top and bottom
 constexpr float kHostFeetCm = 90.f;     // a player's capsule centre above its feet, when its bounds do not read
+constexpr float kFaceBeyondCm = 10.f;   // the placement's line runs this far past the struck point, as the host's judge's does
+constexpr int kPlacements = 4;          // the wall is placed at most this many times around the host
+constexpr uint8_t kVisibilityChannel = 0;   // TraceTypeQuery1: the channel the player's own swing traces
 constexpr float kDegToRad = 0.017453292f;
 constexpr float kMinDet = 0.2f;         // |cos 2 yaw| the wall's bounds need to give its half length and thickness apart
 constexpr const wchar_t* kCrowbar = L"crowbar";
@@ -64,6 +70,13 @@ uint32_t g_wallEid = 0;
 std::wstring g_wallKey;
 float    g_preHealth = 0.f;
 bool     g_hitPosted = false;
+
+// The host as the wall was first placed from it: each later placement turns the wall's direction a quarter turn about it.
+FVector  g_hostAt;
+float    g_headingDeg = 0.f;
+float    g_feetZ = 0.f;
+float    g_wallYaw = 0.f;
+int      g_tries = 0;
 
 // What hit_intent's observer said of the wall's intents, as it said it: the first that is served or refused for no timing reason
 // (the forge legs' verdict), whether any was served, the first refusal that is no timing one (the green legs' failure), and the
@@ -132,7 +145,8 @@ float FeetZ(void* player, float centreZ) {
 // host's facing, so it is long along its own axis `u` (its local X) and thin along `n`, and its world bounds are the box's
 // axis-aligned hull: half extents e.X = |cos| a + |sin| b and e.Y = |sin| a + |cos| b, solved for the box's half length a and
 // half thickness b. Near a diagonal the two equations are one, and the wall is not measured. The client's side is the host's.
-bool Measure(void* wall, const FVector& here, FVector& stand, FVector& target) {
+// `midStand` and `midTarget` are the same for the wall's middle, where the arms but wall_hit_end strike.
+bool Measure(void* wall, const FVector& here, FVector& stand, FVector& target, FVector& midStand, FVector& midTarget) {
     FVector o, e, loc;
     ue_wrap::FRotator rot;
     if (!E::GetActorBounds(wall, true, o, e) || !E::TryGetActorLocation(wall, loc) || !E::TryGetActorRotation(wall, rot)) {
@@ -167,9 +181,13 @@ bool Measure(void* wall, const FVector& here, FVector& stand, FVector& target) {
         return false;
     }
     const float z = std::clamp(here.Z + kEyeAboveCm, zMin, zMax);
-    const float faceX = o.X + t * ux + side * b * nx, faceY = o.Y + t * uy + side * b * ny;
-    stand = {faceX + side * kStandCm * nx, faceY + side * kStandCm * ny, here.Z};
-    target = {faceX, faceY, z};
+    const auto pointAt = [&](float along, FVector& st, FVector& tg) {
+        const float faceX = o.X + along * ux + side * b * nx, faceY = o.Y + along * uy + side * b * ny;
+        st = {faceX + side * kStandCm * nx, faceY + side * kStandCm * ny, here.Z};
+        tg = {faceX, faceY, z};
+    };
+    pointAt(t, stand, target);
+    pointAt(0.f, midStand, midTarget);
     const float dx = target.X - loc.X, dy = target.Y - loc.Y, dz = target.Z - loc.Z;
     const float fromOrigin = std::sqrt(dx * dx + dy * dy + dz * dz);
     UE_LOGI("building-state: M2 the wall's yaw %.1f, half length %.0f, half thickness %.0f, bounds x %.0f..%.0f y %.0f..%.0f z "
@@ -187,6 +205,28 @@ bool Measure(void* wall, const FVector& here, FVector& stand, FVector& target) {
     return true;
 }
 
+// The wall's next placement, built: kAheadCm from the host along its facing turned a quarter turn per earlier try, the wall's long
+// axis a quarter turn further, so the wall never runs through the host nor along its line of sight.
+void PlaceWall() {
+    const float heading = g_headingDeg + 90.f * static_cast<float>(g_tries);
+    const float rad = heading * kDegToRad;
+    const float yaw = heading + 90.f;
+    const FVector at{g_hostAt.X + std::cos(rad) * kAheadCm, g_hostAt.Y + std::sin(rad) * kAheadCm, g_feetZ};
+    const FVector scale{CurrentArm() == Arm::WallHitEnd ? kEndScaleX : kLongScaleX, kDrillWallScale.Y, kDrillWallScale.Z};
+    void* const wall = MakeWallAt(at, yaw, scale);
+    if (!wall) {
+        End(Outcome::Invalid, "the host could not build the long wall");
+        return;
+    }
+    ++g_tries;
+    g_wallYaw = yaw;
+    g_wall.Set(wall);
+    g_wallKey = ue_wrap::prop::GetInteractableKeyString(wall);
+    coop::hit_intent::dev::SetServedObserver(&OnServed);
+    UE_LOGI("building-state: the hit arm built a wall of scale x %.0f ahead of the host", static_cast<double>(scale.X));
+    Enter(Phase::WallSent);
+}
+
 void Stage() {
     void* const player = coop::players::Registry::Get().Local();
     FVector here;
@@ -199,20 +239,63 @@ void Stage() {
         End(Outcome::Invalid, "the host's facing could not be read");
         return;
     }
-    // Long axis across the host's view, so the wall never runs through the host nor along its line of sight.
-    const float yaw = std::atan2(fwd.Y, fwd.X) / kDegToRad + 90.f;
-    const FVector at{here.X + fwd.X * kAheadCm, here.Y + fwd.Y * kAheadCm, FeetZ(player, here.Z)};
-    const FVector scale{CurrentArm() == Arm::WallHitEnd ? kEndScaleX : kLongScaleX, kDrillWallScale.Y, kDrillWallScale.Z};
-    void* const wall = MakeWallAt(at, yaw, scale);
-    if (!wall) {
-        End(Outcome::Invalid, "the host could not build the long wall");
-        return;
+    g_hostAt = here;
+    g_headingDeg = std::atan2(fwd.Y, fwd.X) / kDegToRad;
+    g_feetZ = FeetZ(player, here.Z);
+    g_tries = 0;
+    PlaceWall();
+}
+
+// Whether the swing's own line from `stand` at the eye to `target`, carried a little past it, meets the wall first. True when it
+// does; else `who` and `dist` say what it met first and how far from the eye. False with `traced` false when it could not run.
+bool LineMeetsWall(void* player, void* wall, const FVector& stand, const FVector& target, bool& traced, std::wstring& who,
+                   float& dist) {
+    traced = true;
+    const FVector eye{stand.X, stand.Y, stand.Z + kEyeAboveCm};
+    const float dx = target.X - eye.X, dy = target.Y - eye.Y, dz = target.Z - eye.Z;
+    const float len = std::sqrt(dx * dx + dy * dy + dz * dz);
+    if (!(len > 1.f)) {   // a NaN, or a point on the eye, has no line
+        traced = false;
+        End(Outcome::Invalid, "the stand point and the struck point coincide (%.1f cm)", static_cast<double>(len));
+        return false;
     }
-    g_wall.Set(wall);
-    g_wallKey = ue_wrap::prop::GetInteractableKeyString(wall);
-    coop::hit_intent::dev::SetServedObserver(&OnServed);
-    UE_LOGI("building-state: the hit arm built a wall of scale x %.0f ahead of the host", static_cast<double>(scale.X));
-    Enter(Phase::WallSent);
+    const float k = kFaceBeyondCm / len;
+    const FVector end{target.X + dx * k, target.Y + dy * k, target.Z + dz * k};
+    ue_wrap::trace::Hit first;
+    if (!ue_wrap::trace::LineHitChannel(player, eye, end, kVisibilityChannel, nullptr, 0, &first)) {
+        traced = false;
+        End(Outcome::Invalid, "the host could not trace the line to the wall's face");
+        return false;
+    }
+    if (first.blocked && first.actor == wall) return true;
+    if (!first.blocked) {
+        who = L"nothing";
+        dist = len + kFaceBeyondCm;
+        return false;
+    }
+    who = first.actor && R::IsLive(first.actor) ? R::ClassNameOf(first.actor) : std::wstring(L"an unreadable actor");
+    const float px = first.point.X - eye.X, py = first.point.Y - eye.Y, pz = first.point.Z - eye.Z;
+    dist = std::sqrt(px * px + py * py + pz * pz);
+    return false;
+}
+
+// Whether the wall's face is clear at every point this arm strikes (the middle's, and wall_hit_end's end). Said as one line per
+// placement; false with `traced` false when the drill is over.
+bool PlacementClear(void* player, void* wall, const FVector& stand, const FVector& target, const FVector& midStand,
+                    const FVector& midTarget, bool& traced) {
+    std::wstring who;
+    float dist = 0.f;
+    bool clear = LineMeetsWall(player, wall, midStand, midTarget, traced, who, dist);
+    if (traced && clear && CurrentArm() == Arm::WallHitEnd)
+        clear = LineMeetsWall(player, wall, stand, target, traced, who, dist);
+    if (!traced) return false;
+    if (clear) {
+        UE_LOGI("building-state: wall placement %d yaw %.1f: clear", g_tries, static_cast<double>(g_wallYaw));
+    } else {
+        UE_LOGI("building-state: wall placement %d yaw %.1f: blocked by %ls at %.0f cm", g_tries, static_cast<double>(g_wallYaw),
+                who.c_str(), static_cast<double>(dist));
+    }
+    return clear;
 }
 
 // The plan the client walks and aims by: the wall's element id, where it stands, and the point it strikes.
@@ -313,7 +396,23 @@ void HostTick(coop::net::Session& session) {
             End(Outcome::Invalid, "the host's player could not be read");
             return;
         }
-        if (!Measure(wall, here, g_stand, g_target)) return;
+        FVector midStand, midTarget;
+        if (!Measure(wall, here, g_stand, g_target, midStand, midTarget)) return;
+        bool traced = true;
+        if (!PlacementClear(player, wall, g_stand, g_target, midStand, midTarget, traced)) {
+            if (!traced) return;
+            if (g_tries >= kPlacements) {
+                End(Outcome::Invalid, "no placement around the host left the wall's face clear (tries %d)", g_tries);
+                return;
+            }
+            // Another quarter turn about the host, the blocked wall gone: its destroy reaches the client as any wall's does.
+            if (!E::DestroyActor(wall)) {
+                End(Outcome::Invalid, "the host could not destroy its blocked wall");
+                return;
+            }
+            PlaceWall();
+            return;
+        }
         if (SayMark(g_wallEid, MarkOf(kStepWall, wall))) Enter(Phase::WallOk);
         return;
     }
