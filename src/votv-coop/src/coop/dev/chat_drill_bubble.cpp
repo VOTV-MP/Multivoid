@@ -114,6 +114,8 @@ void StepHost(uint64_t now) {
             return;
         }
         if (st == ui::chat_emotes::LoadStatus::Ready && PlateOnScreen()) {
+            // Armed before client 1 can say its line, for exactly that line: the probe judges nothing else.
+            ui::hud::ArmBubbleProbe(kPeerSlot, kBubbleLine);
             coop::chat_sync::QueueSend(std::string(kGoHead));
             Enter(Phase::HostWaitSeen, kSeenWaitS, "client 1's bubble drawn past its pop-in");
             return;
@@ -194,6 +196,7 @@ void Tick(coop::net::Session* session) {
 }
 
 void OnDisconnect() {
+    ui::hud::DisarmBubbleProbes();
     g_phase = Phase::Ready;
     g_lastPollMs = 0;
 }

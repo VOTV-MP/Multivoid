@@ -14,6 +14,8 @@
 
 #pragma once
 
+#include <string_view>
+
 namespace ui::hud {
 
 // True if there is anything to draw (a nameplate or a chat line). The overlay
@@ -25,10 +27,11 @@ bool IsActive();
 // overlay's ImGui frame (render thread) when IsActive().
 void Render();
 
-// What the overhead bubble of one peer slot drew, read from the wrap cache the draw reads. Set by the first
-// frame that draws the bubble past its pop-in with the emoji atlas settled (up or off), and kept until the
-// slot's next bubble line; `emotes` counts the emote pieces of its rows, `effectEmotes` those with a spin, shake
-// or pulse, `animatedRuns` the text pieces under [shake] or [rainbow]. Any thread.
+// What the overhead bubble of one peer slot drew, read from the wrap cache the draw reads. A drill arms the
+// probe for the exact line it will have said (ArmBubbleProbe); only that line's bubble publishes, on the first
+// frame that draws it past its pop-in with the emoji atlas settled (up or off). Unarmed, the draw stores
+// nothing. `emotes` counts the emote pieces of its rows, `effectEmotes` those with a spin, shake or pulse,
+// `animatedRuns` the text pieces under [shake] or [rainbow]. Reads: any thread.
 struct BubbleProbe {
     bool     seen = false;
     unsigned rows = 0;
@@ -37,5 +40,10 @@ struct BubbleProbe {
     unsigned animatedRuns = 0;
 };
 BubbleProbe ReadBubbleProbe(int slot);
+
+// Arm `slot`'s probe for `line` (a bubble's message text) and clear what it held; any thread. A drill arms it
+// before the line is said, and DisarmBubbleProbes (every slot) when its session ends.
+void ArmBubbleProbe(int slot, std::string_view line);
+void DisarmBubbleProbes();
 
 }  // namespace ui::hud

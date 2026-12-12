@@ -59,6 +59,7 @@ struct BubbleCacheEntry {
     uint32_t    emoteRev  = 0;
     std::vector<ui::chat_emotes::RichRow> rows;
     unsigned    emotes = 0, effectEmotes = 0, animatedRuns = 0;  // what the rows hold, counted at the wrap
+    uint64_t    textKey = 0;                                      // LineKey of `text`, for the probe
 };
 
 std::array<BubbleCacheEntry, coop::players::kMaxPeers> g_bubbleCache;
@@ -66,6 +67,18 @@ std::array<BubbleCacheEntry, coop::players::kMaxPeers> g_bubbleCache;
 // The probe (ui/hud.h), one word per slot so a reader on another thread never sees a torn count: bit 31 set once
 // seen, then emotes, effect emotes and animated runs a byte each, and the row count in bits 24-27.
 std::array<std::atomic<uint32_t>, coop::players::kMaxPeers> g_bubbleProbe;
+// The line each slot's probe is armed for, as its LineKey; 0 = not armed. The probe publishes for that line only.
+std::array<std::atomic<uint64_t>, coop::players::kMaxPeers> g_bubbleArmed;
+
+// FNV-1a over the line's bytes, never 0 (0 is "not armed").
+uint64_t LineKey(std::string_view line) {
+    uint64_t h = 1469598103934665603ull;
+    for (const char ch : line) {
+        h ^= static_cast<unsigned char>(ch);
+        h *= 1099511628211ull;
+    }
+    return h | 1u;
+}
 
 void CountBubbleRows(BubbleCacheEntry& c) {
     c.emotes = c.effectEmotes = c.animatedRuns = 0;
@@ -82,7 +95,10 @@ void CountBubbleRows(BubbleCacheEntry& c) {
 }
 
 void PublishBubbleProbe(int slot) {
+    const uint64_t armed = g_bubbleArmed[static_cast<size_t>(slot)].load(std::memory_order_relaxed);
+    if (armed == 0) return;
     const BubbleCacheEntry& c = g_bubbleCache[static_cast<size_t>(slot)];
+    if (c.textKey != armed) return;  // another line's bubble: not the one the drill said
     const auto byte = [](unsigned v) { return static_cast<uint32_t>(std::min(v, 255u)); };
     const uint32_t word = 0x80000000u | byte(c.emotes) | (byte(c.effectEmotes) << 8) |
                           (byte(c.animatedRuns) << 16) | (std::min<uint32_t>(static_cast<uint32_t>(c.rows.size()), 15u) << 24);
@@ -121,9 +137,9 @@ const std::vector<ui::chat_emotes::RichRow>& ResolveBubbleRows(
             std::abs(c.basePx - baseBpx) > 0.25f ||
             std::abs(c.baseWrapW - baseWrapW) > 0.5f ||
             c.text != sv) {
-            if (c.text != sv) g_bubbleProbe[static_cast<size_t>(p.slot)].store(0, std::memory_order_relaxed);
             ui::chat_emotes::WrapRichText(sv, 0, 0, font, baseBpx, baseWrapW, baseEmoteAdv, maxRows, c.rows, plain);
             CountBubbleRows(c);
+            c.textKey = LineKey(sv);
             c.text.assign(sv);
             c.font = font;
             c.basePx = baseBpx;
@@ -258,6 +274,8 @@ void DrawNameplate(ImDrawList* dl, const coop::nameplate::Plate& p) {
     // The rows were wrapped above, before the clamp, which reserved their height; capped, so a
     // max-length line cannot tower over the scene.
     if (nRows > 0) {
+        // The age is the snapshot's, read at the game tick, so the pop-in and the lift ease in tick-rate steps
+        // between ticks; the plate's own fade already moves that way, and the effects run on the frame clock.
         constexpr float kAppearSec = 0.22f;
         const float popT      = std::clamp(p.bubbleAgeSec / kAppearSec, 0.f, 1.f);
         const float fadeIn    = EaseOutCubic(popT);
@@ -266,8 +284,9 @@ void DrawNameplate(ImDrawList* dl, const coop::nameplate::Plate& p) {
         const float enterDrop = S(10.f) * s * (1.f - fadeIn);
         const float exitLift  = S(6.f) * s * (1.f - fadeOut);
 
-        // The probe's event: this frame has the bubble past its pop-in with the atlas settled, so a line's
-        // emotes are known to be emotes (a shortcode is one only once the atlas is up).
+        // The probe's event: this frame has the armed line's bubble past its pop-in with the atlas settled, so
+        // its emotes are known to be emotes (a shortcode is one only once the atlas is up). Unarmed, which is
+        // every shipping frame, this is one atomic load.
         if (popT >= 1.f && p.slot >= 0 && p.slot < static_cast<int>(g_bubbleCache.size()) &&
             ui::chat_emotes::Status() != ui::chat_emotes::LoadStatus::Loading)
             PublishBubbleProbe(p.slot);
@@ -539,6 +558,21 @@ void Render() {
     DrawLocalVoiceIcon();
     DrawVidcamHint();
     DrawContentLines();
+}
+
+void ArmBubbleProbe(int slot, std::string_view line) {
+    if (slot < 0 || slot >= static_cast<int>(g_bubbleProbe.size())) return;
+    const size_t i = static_cast<size_t>(slot);
+    g_bubbleArmed[i].store(0, std::memory_order_relaxed);  // nothing publishes while the word is cleared
+    g_bubbleProbe[i].store(0, std::memory_order_relaxed);
+    g_bubbleArmed[i].store(LineKey(line), std::memory_order_relaxed);
+}
+
+void DisarmBubbleProbes() {
+    for (size_t i = 0; i < g_bubbleProbe.size(); ++i) {
+        g_bubbleArmed[i].store(0, std::memory_order_relaxed);
+        g_bubbleProbe[i].store(0, std::memory_order_relaxed);
+    }
 }
 
 BubbleProbe ReadBubbleProbe(int slot) {

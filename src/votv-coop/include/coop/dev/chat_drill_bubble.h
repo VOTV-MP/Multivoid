@@ -4,7 +4,8 @@
 //
 // The host says "[chat-drill] host load" at once, which puts a line in its feed and so starts the emoji atlas, then
 // waits for the atlas to settle and for client 1's nameplate to be on its screen (the puppet-frame rig frames it).
-// Then it says "[chat-drill] host go". Client 1 says that line's cue and sends ONE line, ":smile: :smile:spin
+// Then it arms the bubble probe for the exact line client 1 will say (so no other line of client 1 is judged) and
+// says "[chat-drill] host go". Client 1 says that line's cue and sends ONE line, ":smile: :smile:spin
 // [shake]rich bubble[/shake]", and prints "[CHAT-DRILL] c1 BUBBLE SAID". The host's verdict is decided by an event:
 // the first frame that draws c1's bubble past its pop-in with the atlas settled. PASS when that bubble holds an
 // emote, an emote with an effect and an animated run; FAIL otherwise, and when the atlas ended off.
