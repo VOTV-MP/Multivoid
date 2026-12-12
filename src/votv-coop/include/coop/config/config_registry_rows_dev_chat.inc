@@ -25,6 +25,6 @@ CFG_FLAG(chat_complete_break, "chat_complete_break", "dev", false, "VOTVCOOP_CHA
 CFG_FLAG(chat_rich_nocap, "chat_rich_nocap", "dev", false, "VOTVCOOP_CHAT_RICH_NOCAP",
     "Developer: the chat parser reads tags and emotes to the end of a line, whatever its length (the chat drill's rich red).")
 CFG_FLAG(chat_view_nobudget, "chat_view_nobudget", "dev", false, "VOTVCOOP_CHAT_VIEW_NOBUDGET",
-    "Developer: the chat view animates every [shake] and [rainbow] character, past its per-frame budget (the chat drill's rich red).")
+    "Developer: no animation budget: the chat view and the overhead bubbles animate every [shake] and [rainbow] character, past their per-frame budgets (the chat drill's rich red).")
 CFG_FLAG(chat_emoji_fail, "chat_emoji_fail", "dev", false, "VOTVCOOP_CHAT_EMOJI_FAIL",
     "Developer: every emoji atlas load fails, so its bounded retries end in off (the chat drill's rich red).")

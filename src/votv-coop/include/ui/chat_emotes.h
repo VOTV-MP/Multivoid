@@ -43,21 +43,24 @@ struct RichRow {
 };
 
 // A line carries inline emoji and the [shake] and [rainbow] effects (coop/comms/chat_rich). The effects
-// draw a character at a time, five draws each, so a frame animates at most this many characters across
-// every surface that draws a rich row (the chat feed and the overhead bubbles), and draws the rest of an
-// animated run still.
+// draw a character at a time, five draws each, so a frame animates at most this many characters on each
+// surface that draws a rich row, and draws the rest of an animated run still. Each surface has its own
+// budget, so the frame's cost is bounded by their sum and one surface never stills another's effects.
 inline constexpr unsigned kAnimGlyphBudget = 96;
 
-// The animation budget's account for one frame: characters animated so far, and whether a run was drawn
-// still because the budget was spent. `unlimited` is the dev row chat_view_nobudget (a red arm).
+// The surfaces that draw rich rows: the chat feed, and the overhead bubbles of every peer together.
+enum class Surface : uint8_t { ChatLog, Bubbles };
+
+// One surface's account for one frame: characters animated so far, and whether a run was drawn still
+// because the budget was spent. `unlimited` is the dev row chat_view_nobudget: no animation budget.
 struct AnimBudget {
     unsigned drawn = 0;
     bool capped = false;
     bool unlimited = false;
 };
 
-// The current frame's account, zeroed when a new ImGui frame has begun. Render thread only.
-AnimBudget& FrameAnimBudget();
+// The surface's account for the current frame, zeroed when a new ImGui frame has begun. Render thread only.
+AnimBudget& FrameAnimBudget(Surface surface);
 
 // Loading: the atlas is not up yet (extracting, uploading, or waiting out a retry). Ready: every lookup
 // below answers. Off: the extraction or the upload failed on every bounded attempt and is not tried again

@@ -192,18 +192,22 @@ void DrawTextOutlined(ImDrawList* dl, ImFont* font, float px, ImVec2 pos,
 
 }  // namespace
 
-AnimBudget& FrameAnimBudget() {
-    static AnimBudget budget;
-    static int frame = -1;
-    // Dev red (chat_view_nobudget): the per-frame animation budget is lifted.
+AnimBudget& FrameAnimBudget(Surface surface) {
+    struct Slot {
+        AnimBudget budget;
+        int frame = -1;
+    };
+    static Slot slots[2];
+    // Dev red (chat_view_nobudget): every surface's per-frame animation budget is lifted.
     static const bool noBudget = coop::config::ResolveFlag(::coop::config_registry::rows::chat_view_nobudget);
+    Slot& s = slots[surface == Surface::ChatLog ? 0 : 1];
     const int now = ImGui::GetFrameCount();
-    if (now != frame) {
-        frame = now;
-        budget = AnimBudget{};
-        budget.unlimited = noBudget;
+    if (now != s.frame) {
+        s.frame = now;
+        s.budget = AnimBudget{};
+        s.budget.unlimited = noBudget;
     }
-    return budget;
+    return s.budget;
 }
 
 void EnsureLoaded() {

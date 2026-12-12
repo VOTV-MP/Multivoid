@@ -367,7 +367,7 @@ void Draw() {
     // received and an older line's effect is what draws still when it runs out.
     float y = anchorBottomY - rowH;
 
-    ui::chat_emotes::AnimBudget& anim = ui::chat_emotes::FrameAnimBudget();
+    ui::chat_emotes::AnimBudget& anim = ui::chat_emotes::FrameAnimBudget(ui::chat_emotes::Surface::ChatLog);
     const float outlinePx = std::max(1.f, S(1.f));
 
     for (int r = bottom; r >= top; --r) {

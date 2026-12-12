@@ -239,9 +239,11 @@ void DrawNameplate(ImDrawList* dl, const coop::nameplate::Plate& p) {
             const float outlinePx  = std::max(1.f, S(1.f) * s);
             const float shakeAmp   = S(1.3f) * scaleMul;
             const double nowSec    = ImGui::GetTime();
-            // One animation budget with the chat feed (ui/chat_emotes), so a [shake] bubble on every
-            // peer costs a bounded number of draws per frame.
-            ui::chat_emotes::AnimBudget& anim = ui::chat_emotes::FrameAnimBudget();
+            // One animation budget for every bubble of the frame (ui/chat_emotes), apart from the chat
+            // feed's, so a [shake] bubble on every peer costs a bounded number of draws per frame and
+            // never stills the feed's effects.
+            ui::chat_emotes::AnimBudget& anim =
+                ui::chat_emotes::FrameAnimBudget(ui::chat_emotes::Surface::Bubbles);
 
             const float bottomY = textPos.y - S(4.f) * s + enterDrop - exitLift;
             float y = bottomY - scaledRowH * static_cast<float>(nRows);
