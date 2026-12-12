@@ -46,7 +46,7 @@ constexpr float kAheadCm = 350.f;       // the wall's middle is this far ahead o
 constexpr float kLongScaleX = 6.f;      // about 6 m (M2 measures it)
 constexpr float kEndScaleX = 10.f;      // wall_hit_end's wall, long enough that its end is far from its origin
 constexpr float kStandCm = 80.f;        // the client stands this far in front of the struck face
-constexpr float kEndInCm = 40.f;        // and wall_hit_end strikes this far in from the wall's end
+constexpr float kEndInCm = 150.f;       // and wall_hit_end strikes this far in from the wall's end
 constexpr float kOldRuleCm = 300.f;     // the origin rule the wall's test replaced (hit_judge::kTargetRadiusCm)
 constexpr float kOldRuleMarginCm = 30.f;
 constexpr float kEyeAboveCm = 60.f;     // a player's eye above its capsule's centre
@@ -247,9 +247,11 @@ void Stage() {
 }
 
 // Whether the swing's own line from `stand` at the eye to `target`, carried a little past it, meets the wall first. True when it
-// does; else `who` and `dist` say what it met first and how far from the eye. False with `traced` false when it could not run.
+// does; else `who`, `at` and `dist` say what it met first, where, and how far that is from the struck point (`hasAt` false when it
+// met nothing). False with `traced` false when it could not run.
 bool LineMeetsWall(void* player, void* wall, const FVector& stand, const FVector& target, bool& traced, std::wstring& who,
-                   float& dist) {
+                   FVector& at, bool& hasAt, float& dist) {
+    hasAt = false;
     traced = true;
     const FVector eye{stand.X, stand.Y, stand.Z + kEyeAboveCm};
     const float dx = target.X - eye.X, dy = target.Y - eye.Y, dz = target.Z - eye.Z;
@@ -270,32 +272,48 @@ bool LineMeetsWall(void* player, void* wall, const FVector& stand, const FVector
     if (first.blocked && first.actor == wall) return true;
     if (!first.blocked) {
         who = L"nothing";
-        dist = len + kFaceBeyondCm;
         return false;
     }
     who = first.actor && R::IsLive(first.actor) ? R::ClassNameOf(first.actor) : std::wstring(L"an unreadable actor");
-    const float px = first.point.X - eye.X, py = first.point.Y - eye.Y, pz = first.point.Z - eye.Z;
+    at = first.point;
+    hasAt = true;
+    const float px = at.X - target.X, py = at.Y - target.Y, pz = at.Z - target.Z;
     dist = std::sqrt(px * px + py * py + pz * pz);
     return false;
 }
 
 // Whether the wall's face is clear at every point this arm strikes (the middle's, and wall_hit_end's end). Said as one line per
-// placement; false with `traced` false when the drill is over.
+// point checked, naming the point and, when blocked, what stands there; false with `traced` false when the drill is over.
 bool PlacementClear(void* player, void* wall, const FVector& stand, const FVector& target, const FVector& midStand,
                     const FVector& midTarget, bool& traced) {
-    std::wstring who;
-    float dist = 0.f;
-    bool clear = LineMeetsWall(player, wall, midStand, midTarget, traced, who, dist);
-    if (traced && clear && CurrentArm() == Arm::WallHitEnd)
-        clear = LineMeetsWall(player, wall, stand, target, traced, who, dist);
-    if (!traced) return false;
-    if (clear) {
-        UE_LOGI("building-state: wall placement %d yaw %.1f: clear", g_tries, static_cast<double>(g_wallYaw));
-    } else {
-        UE_LOGI("building-state: wall placement %d yaw %.1f: blocked by %ls at %.0f cm", g_tries, static_cast<double>(g_wallYaw),
-                who.c_str(), static_cast<double>(dist));
+    struct Point {
+        const char* name;
+        const FVector* from;
+        const FVector* to;
+    };
+    const Point points[] = {{"middle", &midStand, &midTarget}, {"end", &stand, &target}};
+    const int count = CurrentArm() == Arm::WallHitEnd ? 2 : 1;
+    bool allClear = true;
+    for (int i = 0; i < count; ++i) {
+        std::wstring who;
+        FVector at{};
+        bool hasAt = false;
+        float dist = 0.f;
+        const bool clear = LineMeetsWall(player, wall, *points[i].from, *points[i].to, traced, who, at, hasAt, dist);
+        if (!traced) return false;
+        if (clear) {
+            UE_LOGI("building-state: wall placement %d yaw %.1f: %s clear", g_tries, static_cast<double>(g_wallYaw), points[i].name);
+        } else if (hasAt) {
+            UE_LOGI("building-state: wall placement %d yaw %.1f: %s blocked by %ls at %.0f,%.0f,%.0f (%.0f cm from the struck point)",
+                    g_tries, static_cast<double>(g_wallYaw), points[i].name, who.c_str(), static_cast<double>(at.X),
+                    static_cast<double>(at.Y), static_cast<double>(at.Z), static_cast<double>(dist));
+        } else {
+            UE_LOGI("building-state: wall placement %d yaw %.1f: %s blocked by %ls (the line met no face)", g_tries,
+                    static_cast<double>(g_wallYaw), points[i].name, who.c_str());
+        }
+        allClear = allClear && clear;
     }
-    return clear;
+    return allClear;
 }
 
 // The plan the client walks and aims by: the wall's element id, where it stands, and the point it strikes.
