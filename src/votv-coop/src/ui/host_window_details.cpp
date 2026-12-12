@@ -5,6 +5,7 @@
 #include "coop/dev/host_window_drill.h"   // the red arm that drops the screenshot
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
+#include "ui/host_window_newgame.h"
 #include "ui/host_window_rows.h"
 #include "ui/native_pointer.h"
 #include "ui/native_screen.h"
@@ -186,11 +187,12 @@ bool SetPanel(int which) {
 }  // namespace
 
 bool Build(void* detailCol) {
-    // Sub-panel A: New game (the heading only; the world's name and mode are not chosen here).
+    // Sub-panel A: New game, the heading over the world's name and mode (ui/host_window_newgame).
     g_newWorldPanel = NS::Spawn(L"VerticalBox", detailCol);
     if (!g_newWorldPanel) return false;
     NS::AddVFill(detailCol, g_newWorldPanel, 1.f, NS::kFill, NS::kFill);
     NS::AddText(g_newWorldPanel, HR::Wide(l10n::T("NEW WORLD")).c_str(), 15, kAccent, NS::kJustLeft, 0.f);
+    if (!ui::host_window_newgame::Build(g_newWorldPanel)) return false;
 
     // Sub-panel B: a save's details, its 1:1 screenshot and its backups.
     g_saveInfoPanel = NS::Spawn(L"VerticalBox", detailCol);

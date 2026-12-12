@@ -1,0 +1,55 @@
+// ui/host_window_newgame.h -- the New game panel of the hosting window: the world's name, the game mode the new world
+// runs under, and the card that says what the mode is. Split from ui/host_window_native, which keeps the shell; this
+// half owns the name field, the mode pills and what Next takes from them. Game thread only.
+//
+// The modes offered are the game's own: the mode screen's buttons (ui_gamemode_C, button_g_*), as the game left them
+// visible and enabled when the panel was shown. Where that screen or one of its buttons cannot be read, only Story is
+// offered and the panel says why; no table of ours stands in for what the game could not be asked.
+
+#pragma once
+
+#include "coop/session/session_manager.h"
+
+namespace ui::host_window_newgame {
+
+// Builds the name field, the mode pills and the mode card into `panel`, a UVerticalBox under the New game heading.
+// False when a widget could not be spawned: a build failure to retry, with nothing half-kept.
+bool Build(void* panel);
+
+// The panel's widgets, forgotten with their menu instance (the name field's handle released without touching the
+// engine). The chosen mode survives, as the player's answer.
+void Forget();
+
+// The screen became live: the old pointer position is not evidence of a hover.
+void BecameLive();
+
+// Reads the game's mode buttons off `switcher`'s ui_gamemode_C and shows the pills that are offered: called each time
+// the window is shown, since what the game enables follows the player's progress.
+void Refresh(void* switcher);
+
+// Per menu tick: the name field's input while the panel is the one on screen (`shown`), and its focus dropped when it
+// is not, since a collapsed field keeps its last rect and would take a press meant for what lies there.
+void Tick(bool shown);
+
+// The name field lets go of the keyboard.
+void Blur();
+
+// The edges a field consumes: Escape pressed while the field held focus (the window must not also close), and Enter
+// (the caller means Next by it).
+bool ConsumeEscape();
+bool ConsumeSubmit();
+
+// Every skin of this half: the pills and the mode card.
+void Repaint();
+
+// The pills' hover, as the connection cards': `resolved` is false when the cursor conversion refused.
+void ResolveHover(bool resolved, long hx, long hy);
+
+// A release at (hx, hy): chooses the offered pill under it. True when it did.
+bool HandleClick(long hx, long hy);
+
+// Sets what Next hands on for a new game: the typed name tidied (a blank one falls back to the derived "Coop") and
+// the chosen mode.
+void FillChoice(coop::session_manager::SaveChoice& c);
+
+}  // namespace ui::host_window_newgame

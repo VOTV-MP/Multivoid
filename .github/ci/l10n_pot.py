@@ -108,6 +108,7 @@ ALLOWLIST = [
     "src/ui/host_window_conn.cpp",
     "src/ui/host_window_details.cpp",
     "src/ui/host_window_native.cpp",
+    "src/ui/host_window_newgame.cpp",
     "src/ui/host_window_rules.cpp",
     "src/ui/hud.cpp",
     "src/ui/join_curtain.cpp",

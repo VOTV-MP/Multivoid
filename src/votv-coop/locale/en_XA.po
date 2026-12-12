@@ -483,6 +483,9 @@ msgstr "[[Also refuses anyone connecting from the same address -- people who sha
 msgid "Alt+F4 closes the game window, so it cannot be an event key."
 msgstr "[[Alt+F4 closes the game window, so it cannot be an event key.]]"
 
+msgid "Ambience: calm space scanning without scary signals or random events."
+msgstr "[[Ambience: calm space scanning without scary signals or random events.]]"
+
 msgid "Amount"
 msgstr "[[Amount]]"
 
@@ -836,6 +839,9 @@ msgstr "[[Emoji: click one to add it, or type : and a name]]"
 msgid "Empty it before putting it in a shared container."
 msgstr "[[Empty it before putting it in a shared container.]]"
 
+msgid "Endless mode with random events and special locations, no story ending."
+msgstr "[[Endless mode with random events and special locations, no story ending.]]"
+
 msgid "Enter = send, Esc = close, Up/Down = history"
 msgstr "[[Enter = send, Esc = close, Up/Down = history]]"
 
@@ -896,6 +902,9 @@ msgstr "[[Friends reach your PC. No server involved.]]"
 
 msgid "From servers"
 msgstr "[[From servers]]"
+
+msgid "Game mode:"
+msgstr "[[Game mode:]]"
 
 #, c-format
 msgid "Game: %s"
@@ -1052,6 +1061,9 @@ msgstr "[[MULTIPLAYER]]"
 
 msgid "MULTIVOID SETTINGS CHECK"
 msgstr "[[MULTIVOID SETTINGS CHECK]]"
+
+msgid "Main campaign: story events, random events, anomalies and progression."
+msgstr "[[Main campaign: story events, random events, anomalies and progression.]]"
 
 msgid ""
 "Mainly for the in-game video camera: with this on, the camera records\n"
@@ -1551,6 +1563,9 @@ msgstr "[[Rules]]"
 msgid "SAVE DETAILS"
 msgstr "[[SAVE DETAILS]]"
 
+msgid "Sandbox: spawn menu, flight and cheats enabled (contains spoilers)."
+msgstr "[[Sandbox: spawn menu, flight and cheats enabled (contains spoilers).]]"
+
 msgid "Save report"
 msgstr "[[Save report]]"
 
@@ -1586,6 +1601,9 @@ msgstr "[[Search items...]]"
 
 msgid "Search settings..."
 msgstr "[[Search settings...]]"
+
+msgid "Seasonal Halloween mode: permanent night, pumpkins and spooky hazards."
+msgstr "[[Seasonal Halloween mode: permanent night, pumpkins and spooky hazards.]]"
 
 msgid "Select a category on the left."
 msgstr "[[Select a category on the left.]]"
@@ -1685,6 +1703,9 @@ msgstr "[[Slower hunger in larger groups]]"
 
 msgid "Snow"
 msgstr "[[Snow]]"
+
+msgid "Solar survival: permanent Bad Sun by day and dangerous nights."
+msgstr "[[Solar survival: permanent Bad Sun by day and dangerous nights.]]"
 
 msgid "Someone else has that item."
 msgstr "[[Someone else has that item.]]"
@@ -1864,6 +1885,9 @@ msgstr "[[The game's description of this rule could not be read.]]"
 
 msgid "The game's item list is still loading -- it fills a little after the world is up."
 msgstr "[[The game's item list is still loading -- it fills a little after the world is up.]]"
+
+msgid "The game's mode buttons could not be read, so only Story is offered."
+msgstr "[[The game's mode buttons could not be read, so only Story is offered.]]"
 
 msgid "The game's own key list could not be read."
 msgstr "[[The game's own key list could not be read.]]"
@@ -2428,6 +2452,9 @@ msgstr "[[Whose sleep speeds the world up. host: only the host's sleep does, as 
 
 msgid "World"
 msgstr "[[World]]"
+
+msgid "World name (leave empty for Coop):"
+msgstr "[[World name (leave empty for Coop):]]"
 
 msgid "World rules"
 msgstr "[[World rules]]"

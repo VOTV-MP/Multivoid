@@ -10,9 +10,9 @@
 // direct when the NAT allows and a relay when it does not, always listed since for a
 // relayed game the master is the only rendezvous; DIRECT is a listen on the configured
 // port the host has forwarded, the announce carrying the port and the master publishing the
-// source address, optionally unlisted; see coop/session/host_mode.h. No text entry here (the
-// native text field owns input at the window-procedure seam), and no name: the session's
-// name derives from the player's nick. The status shows here; a failed host stays open.
+// source address, optionally unlisted; see coop/session/host_mode.h. A new world's name and mode
+// are chosen in ui/host_window_newgame; the session's own name derives from the player's nick.
+// The status shows here; a failed host stays open.
 
 #pragma once
 

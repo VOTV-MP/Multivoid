@@ -603,6 +603,10 @@ msgstr ""
 msgid "Alt+F4 closes the game window, so it cannot be an event key."
 msgstr ""
 
+#: src/ui/host_window_newgame.cpp
+msgid "Ambience: calm space scanning without scary signals or random events."
+msgstr ""
+
 #: src/ui/cheat_economy_pane.cpp
 msgid "Amount"
 msgstr ""
@@ -1063,6 +1067,10 @@ msgstr ""
 msgid "Empty it before putting it in a shared container."
 msgstr ""
 
+#: src/ui/host_window_newgame.cpp
+msgid "Endless mode with random events and special locations, no story ending."
+msgstr ""
+
 #: src/ui/chat_input.cpp
 msgid "Enter = send, Esc = close, Up/Down = history"
 msgstr ""
@@ -1142,6 +1150,10 @@ msgstr ""
 
 #: src/ui/dev_menu.cpp
 msgid "From servers"
+msgstr ""
+
+#: src/ui/host_window_newgame.cpp
+msgid "Game mode:"
 msgstr ""
 
 #: src/ui/host_save_picker.cpp
@@ -1342,6 +1354,10 @@ msgstr ""
 msgid "MULTIVOID SETTINGS CHECK"
 msgstr ""
 
+#: src/ui/host_window_newgame.cpp
+msgid "Main campaign: story events, random events, anomalies and progression."
+msgstr ""
+
 #: src/ui/voice_panel.cpp
 msgid ""
 "Mainly for the in-game video camera: with this on, the camera records\n"
@@ -1373,7 +1389,7 @@ msgstr ""
 msgid "Microphone"
 msgstr ""
 
-#: src/ui/host_save_picker.cpp
+#: src/ui/host_save_picker.cpp src/ui/host_window_newgame.cpp
 msgid "Mode"
 msgstr ""
 
@@ -1977,6 +1993,10 @@ msgstr ""
 msgid "SAVE DETAILS"
 msgstr ""
 
+#: src/ui/host_window_newgame.cpp
+msgid "Sandbox: spawn menu, flight and cheats enabled (contains spoilers)."
+msgstr ""
+
 #: src/ui/bug_report_pane.cpp
 msgid "Save report"
 msgstr ""
@@ -2022,6 +2042,10 @@ msgstr ""
 
 #: src/ui/f1_search.cpp
 msgid "Search settings..."
+msgstr ""
+
+#: src/ui/host_window_newgame.cpp
+msgid "Seasonal Halloween mode: permanent night, pumpkins and spooky hazards."
 msgstr ""
 
 #: src/ui/dev_menu.cpp
@@ -2152,6 +2176,10 @@ msgstr ""
 
 #: src/ui/cheat_world_pane.cpp
 msgid "Snow"
+msgstr ""
+
+#: src/ui/host_window_newgame.cpp
+msgid "Solar survival: permanent Bad Sun by day and dangerous nights."
 msgstr ""
 
 #: src/coop/props/prop_act_lines.cpp
@@ -2386,6 +2414,10 @@ msgstr ""
 
 #: src/ui/cheat_items_pane.cpp
 msgid "The game's item list is still loading -- it fills a little after the world is up."
+msgstr ""
+
+#: src/ui/host_window_newgame.cpp
+msgid "The game's mode buttons could not be read, so only Story is offered."
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
@@ -3119,6 +3151,10 @@ msgstr ""
 
 #: src/coop/dev/event_trigger.cpp src/ui/dev_menu.cpp
 msgid "World"
+msgstr ""
+
+#: src/ui/host_window_newgame.cpp
+msgid "World name (leave empty for Coop):"
 msgstr ""
 
 #: src/ui/host_window_rules.cpp

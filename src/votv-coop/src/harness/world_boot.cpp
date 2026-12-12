@@ -17,6 +17,7 @@
 #include "coop/session/session_manager.h"
 #include "coop/session/shutdown.h"
 #include "coop/session/world_load_episode.h"
+#include "coop/text/utf8_codec.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/engine.h"
@@ -364,7 +365,8 @@ void DriveHostBootIfPending() {
         b->st.store(0);
         GT::Post([b] {
             if (b->ph.save.newGame && !b->created) {
-                std::wstring wname(b->ph.save.newName.begin(), b->ph.save.newName.end());
+                // UTF-8 as typed, widened as text: a byte-wise copy named a typed Cyrillic world in mojibake.
+                const std::wstring wname = coop::text::FromUtf8Lossy(b->ph.save.newName.data(), b->ph.save.newName.size());
                 std::wstring outSlot;
                 // The choice decides: a name the player typed keeps the exact primitive and its
                 // refusal; a derived name is disambiguated, since no human is there to be told it

@@ -1,5 +1,6 @@
 // ui/host_window_details.h -- the right-hand detail panel of the hosting window: the New game
-// heading, or the chosen save's details, its screenshot and its backups with the pick among them.
+// heading (its name and mode are ui/host_window_newgame), or the chosen save's details, its
+// screenshot and its backups with the pick among them.
 // Split from ui/host_window_native, which keeps the shell, the world list and the connection
 // choice; this half owns the panel's widgets and the backup selection. Game thread only.
 

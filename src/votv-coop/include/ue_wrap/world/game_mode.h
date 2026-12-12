@@ -30,6 +30,12 @@ constexpr int kCustom = 3;
 // Sandbox, the mode whose rules let a player cheat (ordinal 4 in the name table, game_mode.cpp).
 constexpr int kSandbox = 4;
 
+// The three seasonal and survival flavours, at the ordinals the name table gives them (game_mode.cpp): Halloween, the
+// calm Ambient mode, and Solar, the bad-sun survival.
+constexpr int kHalloween = 5;
+constexpr int kAmbient   = 6;
+constexpr int kSolar     = 7;
+
 constexpr bool IsValid(int ord) { return ord >= 0 && ord < kCount; }
 
 // The game's own name for an ordinal ("Sandbox"), or null when the ordinal names no mode.
