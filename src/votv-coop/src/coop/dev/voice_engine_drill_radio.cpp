@@ -73,7 +73,8 @@ struct State {
     uint32_t base = 0;         // the marker count when the arm began
     bool rangeSet = false;
     bool fired = false, scraped = false;
-    uint64_t refusedBase = 0;   // the SAT lane's host refusals when the console line was typed
+    coop::voice::SlotCounts seen;   // the client judge's last logged counts
+    uint64_t refusedBase = 0;  // the SAT lane's host refusals when the console line was typed
     bool muteLeg = false;      // radio: the second burst, with the speaker muted for me, is running
     bool volumeSet = false;    // the speaker's volume is the arm's, to be reset
     Plan plan;
@@ -272,6 +273,7 @@ void ListenHostTick(coop::net::Session& session) {
     case Phase::Wait: {
         if (!VC::Enabled() || !ui.started || !player || !emitter || !ue_wrap::reflection::IsLive(emitter)) return;
         if (DM::Count(kTag) <= g.base) return;   // the speaker's ready marker
+        if (!session.IsSlotWorldReady(kSpeakerSlot)) return;   // the host's sends skip a slot until its world-ready lands
         if (arm == Arm::RadioFar) {
             if (!g.rangeSet) {
                 g.rangeSet = true;
@@ -366,7 +368,9 @@ void HostSpeakTick(coop::net::Session& session) {
     switch (g.phase) {
     case Phase::Wait:
         SpeakerStart(session, false);
-        if (sp.state == 1 && DM::Count(kTag) > g.base) Go(Phase::Fire, now);   // the judge's ready marker
+        // The judge's ready marker, and its slot's world-ready: SendVoiceFrame skips a slot before it, so a burst sent earlier reaches no one
+        // (the stop marker with it), and the judge would wait for a stop that was never sent to it.
+        if (sp.state == 1 && DM::Count(kTag) > g.base && session.IsSlotWorldReady(kSpeakerSlot)) Go(Phase::Fire, now);
         return;
     case Phase::Fire:
         if (!g.fired) g.fired = FireKnocker();
@@ -426,7 +430,21 @@ void RadioClientTick(coop::net::Session& session) {
         Go(Phase::Judge, now);
         return;
     }
-    if (g.phase == Phase::Judge) JudgeTick(session, 0, g.at, false);
+    if (g.phase != Phase::Judge) return;
+    // The judge's own view, said on every change: what it has counted of the host's voice since it armed.
+    const coop::voice::SlotCounts c = VC::DrillCountsOf(0);
+    if (c.radioFrames != g.seen.radioFrames || c.otherFrames != g.seen.otherFrames || c.stops != g.seen.stops) {
+        g.seen = c;
+        Info("the host's voice here since the arm: %llu radio frames, %llu other, %llu stop markers",
+             static_cast<unsigned long long>(c.radioFrames - g.at.counts.radioFrames),
+             static_cast<unsigned long long>(c.otherFrames - g.at.counts.otherFrames),
+             static_cast<unsigned long long>(c.stops - g.at.counts.stops));
+    }
+    if (now - g.phaseMs > kStepBoundMs) {
+        Invalid("no stop marker of the host's burst reached this judge within %.0f s", kStepBoundMs / 1000.0);
+        return;
+    }
+    JudgeTick(session, 0, g.at, false);
 }
 
 void RadioRestore() {
