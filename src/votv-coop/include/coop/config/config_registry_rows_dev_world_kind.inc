@@ -7,5 +7,7 @@ CFG_FLAG(world_kind_probe, "world_kind_probe", "dev", false, "VOTVCOOP_WORLD_KIN
     "Probe (read-only, any peer): at each world's gamemode begin play, once it has run, logs one 'world_kind_probe:' line "
     "naming the world, the gamemode the world itself holds as its authority (read from the world, not from the mod's "
     "singleton) and its class chain, whether the gamemode says it is the main menu, the kind world_identity decides for it "
-    "(Gameplay, Other or Unknown), and the game mode ordinal. For checking what the mod makes of a map that is not an "
+    "(Gameplay, Other or Unknown), the game mode ordinal, and the save state the game holds (the gamemode's editor, loaded, "
+    "canLoad and loadingSublevel, the GameInstance's slotName set or empty and whether save_gameInst is valid). For "
+    "checking what the mod makes of a map that is not an "
     "untitled one. Changes nothing.")
