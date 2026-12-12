@@ -18,6 +18,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <algorithm>
+#include <cwctype>
 #include <optional>
 #include <string>
 #include <vector>
@@ -393,6 +394,18 @@ bool ChooseMapForDrill(int index) {
     g_mapName = g_maps[static_cast<size_t>(index)];
     SyncMapRow();
     return true;
+}
+
+bool ChooseMapByNameForDrill(const std::wstring& name) {
+    for (const std::wstring& m : g_maps) {
+        if (m.size() != name.size() ||
+            !std::equal(m.begin(), m.end(), name.begin(), [](wchar_t a, wchar_t b) { return std::towlower(a) == std::towlower(b); }))
+            continue;
+        g_mapName = m;
+        SyncMapRow();
+        return true;
+    }
+    return false;
 }
 
 std::string MapName() { return coop::text::ToUtf8(g_mapName); }

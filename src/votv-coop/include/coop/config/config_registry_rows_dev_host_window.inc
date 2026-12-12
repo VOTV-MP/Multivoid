@@ -30,12 +30,13 @@ CFG_ENUM(host_window_drill, "host_window_drill", "dev", "off",
     "slot is deleted at every exit. 'mode_click' does the same with the first pill the game offers and lets be chosen "
     "that is not Story, pressed with a posted click (INVALID when there is none). 'red_mode_story' (developer red arm) "
     "makes Next hand on Story whatever was chosen, and must end FAIL. 'mode_boot_4' hosts a Sandbox world on the map "
-    "host_window_drill_sandbox_map indexes in the game's list (the second, which is not the default) and judges that the "
+    "host_window_drill_sandbox_map names in the game's list (flatgrass unless set, which is not the default) and judges that the "
     "level the world opened on is that map; "
     "'red_mode_map_off' (developer red arm) leaves the map out of the new save, and must end FAIL. 'rig: VERDICT "
     "host-window-mode'. The arms host DIRECT and unlisted: nothing leaves the machine.")
-CFG_INT(host_window_drill_sandbox_map, "host_window_drill_sandbox_map", "dev", 1, 0, 63,
+CFG_INT(host_window_drill_sandbox_map, "host_window_drill_sandbox_map", "dev", -1, -1, 63,
     "VOTVCOOP_HOST_WINDOW_DRILL_SANDBOX_MAP",
     "Drill option (with host_window_drill mode_boot_4 or red_mode_map_off): the index, in the game's list of Sandbox maps "
-    "(lib_getFunc_C::getSandboxMaps, 0 the default map), of the map the new world is given and must open on. 1 is the "
-    "list's second map; an index past the end of the list ends the run INVALID.")
+    "(lib_getFunc_C::getSandboxMaps, 0 the default map), of the map the new world is given and must open on. -1, the "
+    "default, is the map named flatgrass, found in the list by name; an index past the end of the list, or no such name, "
+    "ends the run INVALID.")

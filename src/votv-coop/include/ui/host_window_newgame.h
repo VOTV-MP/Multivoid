@@ -67,6 +67,8 @@ bool  FirstClickableNonStory(int& ordinal);
 void  ChooseForDrill(int ordinal);
 // The Sandbox map of the game's list at `index` (false when the list is shorter), and the map chosen now.
 bool  ChooseMapForDrill(int index);
+// The same for the map of that name in the game's list, compared without case (false when the list holds none).
+bool  ChooseMapByNameForDrill(const std::wstring& name);
 std::string MapName();
 void  SetNameForDrill(const std::string& utf8);
 

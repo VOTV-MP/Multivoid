@@ -7,6 +7,7 @@
 #include "coop/dev/host_window_mode_judge.h"
 #include "coop/dev/host_window_rules_judge.h"
 #include "coop/dev/posted_click.h"
+#include "host_window_drill_read.h"   // co-located private header: what the drill reads of the screen
 #include "coop/session/rig_verdict.h"
 #include "coop/session/session_manager.h"
 #include "coop/text/utf8_codec.h"
@@ -23,8 +24,6 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/actors/whiteboard.h"      // TextureSize
-#include "ue_wrap/engine/gvas_meta.h"
-#include "ue_wrap/engine/image_header.h"
 #include "ue_wrap/engine/save_browser.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/world_identity.h"
@@ -270,90 +269,13 @@ PC::Aimed AimAtPress() {
     return PC::AimAtPoint(g_aim, tl.X + sz.X * 0.5f, tl.Y + sz.Y * 0.5f - sz.Y);
 }
 
-bool LaidOut(void* widget) {
-    ue_wrap::FVector2D tl{}, sz{};
-    return widget && U::WidgetScreenRect(widget, tl, sz) && sz.X >= 1.f && sz.Y >= 1.f;
-}
-
-// The first listed save whose file stores a screenshot, read the way the window reads it: the file's own answer decides what
-// the window must show, and the size its header names is what the preview image must come to hold. Each file is read once,
-// here, before any click, and the first hit ends the walk (a dev drill: the read is a whole save file per row). -1 when no
-// listed save stores one.
-int PickSaveWithPreview() {
-    for (int i = 0; i < HW::SaveRowCount(); ++i) {
-        const std::wstring slot = HW::SaveRowSlot(i);
-        std::vector<uint8_t> bytes;
-        int32_t w = 0, h = 0;
-        if (slot.empty() || !ue_wrap::gvas_meta::ReadSlotPreview(SB::SaveGamesDir() + slot + L".sav", bytes) ||
-            !ue_wrap::image_header::PixelSize(bytes.data(), bytes.size(), w, h))
-            continue;
-        g_rowSlot = slot;
-        g_wantW = w;
-        g_wantH = h;
-        return i;
-    }
-    return -1;
-}
-
-// What the scroll step sees of the row and the list, the four things that say why a row does or does not come into
-// view: the list's own offset and its end (the scrollable travel, the box's last arranged extent), the row's rect against
-// the list's (the last PAINTED geometry: a row that was never inside the view has none, a zero rect), and whether each
-// was laid out at all.
-struct ScrollSeen {
-    float offset = 0.f, end = 0.f;
-    float rowTop = 0.f, rowBottom = 0.f, viewTop = 0.f, viewBottom = 0.f;
-    bool  rowLaidOut = false, listLaidOut = false, inView = false;
-};
-
-ScrollSeen SeeScroll(void* row, void* list) {
-    ScrollSeen s;
-    ue_wrap::FVector2D rtl{}, rsz{}, ltl{}, lsz{};
-    s.rowLaidOut  = row && U::WidgetScreenRect(row, rtl, rsz) && rsz.Y >= 1.f;
-    s.listLaidOut = list && U::WidgetScreenRect(list, ltl, lsz) && lsz.Y >= 1.f;
-    if (list) { U::ScrollOffset(list, s.offset); U::ScrollOffsetOfEnd(list, s.end); }
-    s.rowTop = rtl.Y; s.rowBottom = rtl.Y + rsz.Y;
-    s.viewTop = ltl.Y; s.viewBottom = ltl.Y + lsz.Y;
-    s.inView = s.rowLaidOut && s.listLaidOut && s.rowTop >= s.viewTop - 2.f && s.rowBottom <= s.viewBottom + 2.f;
-    return s;
-}
-
-// One line each time the state of the step changes (the row or the list laid out, the row in view, the first step taken, the
-// travel read), not on every step of the scroll, so a run that fails to scroll says why.
-void LogScrollChange(const ScrollSeen& s) {
-    static long last[2] = {-1, -1};
-    const long now[2] = {static_cast<long>(s.end),
-                         (s.rowLaidOut ? 1 : 0) | (s.listLaidOut ? 2 : 0) | (g_scrollAsked ? 4 : 0) | (s.inView ? 8 : 0)};
-    if (now[0] == last[0] && now[1] == last[1]) return;
-    last[0] = now[0];
-    last[1] = now[1];
-    UE_LOGI("host-window: scroll -- list offset %.1f of %.1f; row y %.0f..%.0f against view y %.0f..%.0f; row laid out=%d "
-            "list laid out=%d in view=%d, asked=%d",
-            static_cast<double>(s.offset), static_cast<double>(s.end), static_cast<double>(s.rowTop),
-            static_cast<double>(s.rowBottom), static_cast<double>(s.viewTop), static_cast<double>(s.viewBottom),
-            s.rowLaidOut ? 1 : 0, s.listLaidOut ? 1 : 0, s.inView ? 1 : 0, g_scrollAsked ? 1 : 0);
-}
-
-// The first backup row of the chosen save, or -1: the rows are the game's folder order, the main save's own among them.
-int FirstBackupRow(std::wstring& slot) {
-    for (int i = 0; i < HW::BackupRowCount(); ++i) {
-        void* box = nullptr;
-        std::wstring s;
-        bool isMain = false;
-        if (HW::BackupRow(i, box, s, isMain) && !isMain) {
-            slot = s;
-            return i;
-        }
-    }
-    return -1;
-}
-
 void RunAfter() {
     switch (g_after) {
     case After::OpenHost:
         Go(Step::OpenHost);
         return;
     case After::Backups:
-        g_backupIdx = FirstBackupRow(g_backupSlot);
+        g_backupIdx = read::FirstBackupRow(g_backupSlot);
         if (g_backupIdx >= 0) {
             UE_LOGI("host-window: the chosen save has backups -- pressing '%ls'", g_backupSlot.c_str());
             BeginPress(Press::Backup);
@@ -370,6 +292,9 @@ void RunAfter() {
     }
 }
 
+// The Sandbox map a mode arm asks for when host_window_drill_sandbox_map is unset, found by its name in the game's list at run time.
+constexpr const wchar_t* kDrillSandboxMap = L"flatgrass";
+
 // The mode arms start on New game, which is what the window opens on. `mode_boot_<n>` sets the mode without a click, so a
 // mode the rig's game keeps locked still proves its boot; the click arms press the first pill the game lets be chosen.
 void StartModeArm() {
@@ -379,13 +304,17 @@ void StartModeArm() {
         HN::ChooseForDrill(g_modeWant);
         g_modeMap.clear();
         if (g_modeWant == ue_wrap::game_mode::kSandbox) {
-            // The row's index into the game's list (the second map unless set): a world that ignored the choice opens on
-            // the default and cannot pass, so the index is not the default's unless the run asks for it.
+            // The row's index into the game's list, or the map named kDrillSandboxMap when it is unset: a world that
+            // ignored the choice opens on the list's default and cannot pass, so the map is never the default's unless the
+            // run asks for it by index.
             const long index = coop::config::ResolveInt(::coop::config_registry::rows::host_window_drill_sandbox_map);
-            if (!HN::ChooseMapForDrill(static_cast<int>(index))) {
-                char said[160];
-                std::snprintf(said, sizeof(said), "the game's sandbox map list has no entry %ld (host_window_drill_sandbox_map)",
-                              index);
+            if (index < 0 ? !HN::ChooseMapByNameForDrill(kDrillSandboxMap) : !HN::ChooseMapForDrill(static_cast<int>(index))) {
+                char said[200];
+                if (index < 0)
+                    std::snprintf(said, sizeof(said), "the game's sandbox map list has no map named '%ls'", kDrillSandboxMap);
+                else
+                    std::snprintf(said, sizeof(said),
+                                  "the game's sandbox map list has no entry %ld (host_window_drill_sandbox_map)", index);
                 Finish(RV::Outcome::Invalid, said);
                 return;
             }
@@ -475,7 +404,7 @@ void Tick(void* menu, bool browserShown) {
         return;
 
     case Step::WaitBrowser:
-        if (!browserShown || !LaidOut(ui::server_browser_rows::Panel())) return;
+        if (!browserShown || !read::LaidOut(ui::server_browser_rows::Panel())) return;
         BeginShot(L"host_window_browser.png", After::OpenHost);
         return;
 
@@ -508,8 +437,14 @@ void Tick(void* menu, bool browserShown) {
         Go(Step::PickSave);
         return;
 
-    case Step::PickSave:
-        g_rowIdx = PickSaveWithPreview();
+    case Step::PickSave: {
+        read::PreviewPick pick;
+        g_rowIdx = read::PickSaveWithPreview(pick);
+        if (g_rowIdx >= 0) {
+            g_rowSlot = pick.slot;
+            g_wantW = pick.w;
+            g_wantH = pick.h;
+        }
         if (g_rowIdx < 0 && RulesArm()) {
             // The rules are judged on the save's file, not on its screenshot: the first listed save will do.
             g_rowIdx = 0;
@@ -525,6 +460,7 @@ void Tick(void* menu, bool browserShown) {
         }
         BeginPress(Press::Row);
         return;
+    }
 
     case Step::Scroll: {
         // The row may sit below the list's view, where it has never been painted and so has no geometry (a zero rect). The
@@ -536,8 +472,8 @@ void Tick(void* menu, bool browserShown) {
         // The press's own list: the saves, or the rules of the chosen world.
         void* const row = TargetOf(g_press);
         void* const list = g_press == Press::Row ? HW::SaveListWidget() : HU::ListWidget();
-        const ScrollSeen seen = SeeScroll(row, list);
-        LogScrollChange(seen);
+        const read::ScrollSeen seen = read::SeeScroll(row, list);
+        read::LogScrollChange(seen, g_scrollAsked);
         if (seen.inView) {
             const bool still = std::fabs(seen.rowTop - g_settleTop) < 0.5f && std::fabs(seen.rowBottom - g_settleBottom) < 0.5f;
             g_settleTop = seen.rowTop;
@@ -800,7 +736,7 @@ void Tick(void* menu, bool browserShown) {
         return;
 
     case Step::WaitStepTwo:
-        if (!HS::IsOpen() || !LaidOut(HS::BackButton())) return;
+        if (!HS::IsOpen() || !read::LaidOut(HS::BackButton())) return;
         if (RulesArm()) {
             // Step two is where Host is pressed, on DIRECT and hidden so nothing leaves the machine. Before it, the judge
             // keeps what it compares the rewritten file and the live rules against.
