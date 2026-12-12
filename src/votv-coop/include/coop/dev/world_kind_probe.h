@@ -4,7 +4,7 @@
 // world holds as its authority, whether it says it is the main menu (the begin play of mainGamemode_C sets it for the
 // menu only), and the game mode the save selects. world_identity decides the kind from them. With the row world_kind_probe
 // on, a script-gate POST on each mainGamemode_C begin play logs one line naming them and the kind world_identity gives
-// that world and the save state the game holds (its editor, loaded, canLoad and loadingSublevel, the GameInstance's slotName
+// that world and the save state the game holds (its editor, the GameInstance's slotName
 // and save_gameInst), the gamemode already up when the watch went live included, once. Read-only: nothing is written and no
 // verdict is said.
 

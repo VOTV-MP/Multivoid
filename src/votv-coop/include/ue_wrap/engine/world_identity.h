@@ -47,15 +47,12 @@ void* WorldOf(void* obj);
 // a gate that starts something wants a positive Gameplay, a gate that ends something wants a
 // positive Other, and neither may fire on Unknown.
 //
-// What a world is, is what its own game mode says (nothing about its name): the AuthorityGameMode the world holds is a
-// mainGamemode_C and its begin play has chosen the player interface rather than the main menu. The menu's mainGamemode_C
-// sets isMainMenu, every other level's stores its player interface (mainGamemode.cpp:4620-4645), so a gameplay map of any
-// name, a sandbox map included, is Gameplay. Until that begin play has run the kind is Unknown, which lasts a moment of a
-// load and is never read as Gameplay.
+// A world is what its own game mode says, never its name: a mainGamemode_C past its begin play, not the menu, that began
+// with a save (`editor` false; the preload world and the menu have it set). Any map name, a sandbox map included.
 enum class WorldKind : uint8_t {
     Unknown = 0,  // not determinable this instant: boot, mid-travel, a game mode that has not begun play, or Degraded()
-    Gameplay,     // a world whose game mode is mainGamemode_C and is not the main menu -- every mode and every map
-    Other,        // a world whose game mode is not mainGamemode_C, or whose mainGamemode_C is the main menu
+    Gameplay,     // a world whose game mode is mainGamemode_C, is not the menu and began with a save -- every mode and map
+    Other,        // a world whose game mode is not mainGamemode_C, or whose mainGamemode_C is the menu or began with no save
 };
 WorldKind CurrentWorldKind();
 

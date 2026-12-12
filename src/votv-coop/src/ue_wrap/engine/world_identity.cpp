@@ -144,9 +144,13 @@ void* CurrentPlayerController_() {
 // is running). A game mode that is not mainGamemode_C makes the world Other. A mainGamemode_C decides in its begin play,
 // by one switch on the level's name (GetCurrentLevelName != "menu", mainGamemode.cpp:4620-4645): the menu's sets
 // isMainMenu, every other level creates the player interface and stores it in playerInterface. So a world whose gamemode
-// has isMainMenu is Other, one whose gamemode holds a playerInterface is Gameplay, and one with neither has not run that
-// switch yet: Unknown, never Gameplay by default. A decided world is remembered, so the read is one pointer compare while
-// it stands. Game thread only.
+// has isMainMenu is Other, one whose gamemode holds a playerInterface has run it, and one with neither has not: Unknown,
+// never Gameplay by default. A gamemode that began without a save is not a gameplay world either: its begin play sets
+// `editor` in its no-save branch (mainGamemode.cpp:2954-3016, :2974), the game's own "began with no save" flag, and the
+// preload world takes that branch though it takes the non-menu one of the switch. Measured on the rig: preLoad editor=1,
+// slotName empty, save_gameInst none; the menu editor=1; a world loaded from a save editor=0, slotName set, save_gameInst
+// valid. So Gameplay is a mainGamemode_C that is not the menu, has run the switch, and has editor false. A decided world is
+// remembered, so the read is one pointer compare while it stands. Game thread only.
 WorldKind ClassifyWorld(void* world) {
     static void*     sWorld = nullptr;   // the last world decided, and what it was decided as
     static WorldKind sKind  = WorldKind::Unknown;
@@ -159,16 +163,18 @@ WorldKind ClassifyWorld(void* world) {
     void* const gmCls = R::ClassOf(gm);
     WorldKind kind = WorldKind::Other;
     if (R::IsDescendantOfAny(gmCls, &gmBase, 1)) {
-        static int32_t sMenuOff = -1, sUiOff = -1;
-        static uint8_t sMenuMask = 0;
+        static int32_t sMenuOff = -1, sUiOff = -1, sEditorOff = -1;
+        static uint8_t sMenuMask = 0, sEditorMask = 0;
         if (sMenuOff < 0) R::FindBoolProperty(gmCls, L"isMainMenu", sMenuOff, sMenuMask);
+        if (sEditorOff < 0) R::FindBoolProperty(gmCls, L"editor", sEditorOff, sEditorMask);
         if (sUiOff < 0) sUiOff = R::FindPropertyOffset(gmCls, L"playerInterface");
-        if (sMenuOff < 0 || sUiOff < 0) return WorldKind::Unknown;   // the names moved: said by the probe, never guessed
+        // The names moved: said by the probe, never guessed.
+        if (sMenuOff < 0 || sUiOff < 0 || sEditorOff < 0) return WorldKind::Unknown;
         const uint8_t* const at = static_cast<const uint8_t*>(gm);
         void* const ui = *reinterpret_cast<void* const*>(at + sUiOff);
         if ((at[sMenuOff] & sMenuMask) != 0) kind = WorldKind::Other;
-        else if (ui && R::IsLive(ui)) kind = WorldKind::Gameplay;
-        else return WorldKind::Unknown;
+        else if (!ui || !R::IsLive(ui)) return WorldKind::Unknown;
+        else kind = (at[sEditorOff] & sEditorMask) != 0 ? WorldKind::Other : WorldKind::Gameplay;
     }
     sWorld = world;
     sKind  = kind;

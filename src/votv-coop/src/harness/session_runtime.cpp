@@ -117,17 +117,16 @@ void SpawnSecondPlayerWhenReady() {
                 }
                 state->store(1); return;
             }
-            // A mainPlayer_C also exists at the menu (the preLoad world), at the origin; a puppet
-            // spawned against it lands in the menu world, which the level load then destroys. Gate
-            // on a non-origin location.
-            ue_wrap::FVector p{};
-            const bool pRead = ue_wrap::engine::TryGetActorLocation(local, p);   // unread proves no gameplay either
-            if (!pRead || std::abs(p.X) + std::abs(p.Y) + std::abs(p.Z) < 100.f) {
-                if (diag) UE_LOGI("play[wait %d]: mainPlayer_C @ORIGIN (%.0f,%.0f,%.0f)%s -- waiting for real gameplay",
-                                  i, p.X, p.Y, p.Z, pRead ? "" : " (unread)");
-                state->store(1);  // still the origin menu player; wait for gameplay
+            // A mainPlayer_C also exists at the menu and in the preLoad world; a puppet spawned against it
+            // lands in a world the level load then destroys. The world's own game mode says which world
+            // this is (world_identity): wait for a positive Gameplay.
+            if (ue_wrap::world_identity::CurrentWorldKind() != ue_wrap::world_identity::WorldKind::Gameplay) {
+                if (diag) UE_LOGI("play[wait %d]: the current world is not (yet) a gameplay world -- waiting", i);
+                state->store(1);
                 return;
             }
+            ue_wrap::FVector p{};
+            ue_wrap::engine::TryGetActorLocation(local, p);   // for the line below only
             UE_LOGI("play: mainPlayer_C ready @ (%.0f,%.0f,%.0f) -- spawning puppet", p.X, p.Y, p.Z);
             state->store(coop::puppet_drive::Puppet(1).Spawn() ? 2 : 3);
         });

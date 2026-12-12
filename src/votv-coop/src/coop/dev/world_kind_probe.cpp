@@ -50,14 +50,8 @@ const char* BoolMember(void* obj, const wchar_t* member) {
     return (*(static_cast<const uint8_t*>(obj) + off) & mask) ? "1" : "0";
 }
 
-// An int member of `obj` as its decimal text, or "?" when the class has no such member.
-std::string IntMember(void* obj, const wchar_t* member) {
-    const int32_t off = obj ? R::FindPropertyOffset(R::ClassOf(obj), member) : -1;
-    return off < 0 ? std::string("?") : std::to_string(*reinterpret_cast<const int32_t*>(static_cast<const uint8_t*>(obj) + off));
-}
-
-// What the game keeps of its save at this world: the gamemode's flags that its no-save branch and its load set (`editor`,
-// `loaded`, `canLoad`, `loadingSublevel`), and the GameInstance's slot name and whether it holds a save object. Reads only.
+// What the game keeps of its save at this world: the gamemode's `editor` (its no-save branch sets it), and the GameInstance's
+// slot name and whether it holds a save object. Reads only.
 std::string SaveState(void* gamemode) {
     void* const gi = ue_wrap::world_singleton::GameInstance();
     std::string slot = "?", save = "?";
@@ -70,9 +64,7 @@ std::string SaveState(void* gamemode) {
             save = (s && R::IsLive(s)) ? "valid" : "none";
         }
     }
-    return std::string("editor=") + BoolMember(gamemode, L"editor") + " loaded=" + IntMember(gamemode, L"loaded") +
-           " canLoad=" + BoolMember(gamemode, L"canLoad") + " loadingSublevel=" + BoolMember(gamemode, L"loadingSublevel") +
-           " slotName=" + slot + " save_gameInst=" + save;
+    return std::string("editor=") + BoolMember(gamemode, L"editor") + " slotName=" + slot + " save_gameInst=" + save;
 }
 
 // One world's line. `gamemode` is the mainGamemode_C that began play (or is up); the world is the one its outer chain
