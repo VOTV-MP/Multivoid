@@ -51,6 +51,10 @@ constexpr float kOldRuleCm = 300.f;     // the origin rule the wall's test repla
 constexpr float kOldRuleMarginCm = 30.f;
 constexpr float kEyeAboveCm = 60.f;     // a player's eye above its capsule's centre
 constexpr float kEdgeCm = 20.f;         // the struck height stays this far inside the wall's top and bottom
+constexpr float kWallScaleZ = 3.f;      // the hit arms' wall is 300 cm tall, so it stands above the base's rising ground
+constexpr float kAboveGroundCm = 100.f; // the struck height above the ground under the struck point
+constexpr float kBelowWallCm = 200.f;   // the ground trace runs this far under the wall's bottom
+constexpr float kBuriedCm = 30.f;       // a ground this close to the wall's top leaves no face to strike: the point is buried
 constexpr float kHostFeetCm = 90.f;     // a player's capsule centre above its feet, when its bounds do not read
 constexpr float kFaceBeyondCm = 10.f;   // the placement's line runs this far past the struck point, as the host's judge's does
 constexpr int kPlacements = 4;          // the wall is placed at most this many times around the host
@@ -141,12 +145,34 @@ float FeetZ(void* player, float centreZ) {
     return E::GetActorBounds(player, true, o, e) ? o.Z - e.Z : centreZ - kHostFeetCm;
 }
 
+// One point the client strikes: where it stands, what it aims at, the ground under that point, and whether the wall is buried there.
+struct Strike {
+    FVector stand{}, target{};
+    float   groundZ = 0.f;
+    bool    buried = false;
+};
+
+// The ground under a point of the wall's face: the first thing a Visibility line meets, going down from the wall's top to
+// `bottomZ` less kBelowWallCm, the wall itself ignored; the wall's bottom when the line meets nothing. False when it cannot run.
+bool GroundUnder(void* player, void* wall, float x, float y, float topZ, float bottomZ, float& groundZ) {
+    void* const ignore[] = {wall};
+    ue_wrap::trace::Hit hit;
+    if (!ue_wrap::trace::LineHitChannel(player, {x, y, topZ}, {x, y, bottomZ - kBelowWallCm}, kVisibilityChannel, ignore, 1,
+                                        &hit)) {
+        End(Outcome::Invalid, "the host could not trace the ground under the wall's face");
+        return false;
+    }
+    groundZ = hit.blocked ? hit.point.Z : bottomZ;
+    return true;
+}
+
 // Where the client stands and the point it strikes, from the wall's own bounds. The wall stands turned a quarter turn from the
 // host's facing, so it is long along its own axis `u` (its local X) and thin along `n`, and its world bounds are the box's
 // axis-aligned hull: half extents e.X = |cos| a + |sin| b and e.Y = |sin| a + |cos| b, solved for the box's half length a and
 // half thickness b. Near a diagonal the two equations are one, and the wall is not measured. The client's side is the host's.
-// `midStand` and `midTarget` are the same for the wall's middle, where the arms but wall_hit_end strike.
-bool Measure(void* wall, const FVector& here, FVector& stand, FVector& target, FVector& midStand, FVector& midTarget) {
+// `mid` is the same for the wall's middle, where the arms but wall_hit_end strike. A struck point's height is a hand's reach
+// (kAboveGroundCm) above the ground under it, inside the wall's bounds.
+bool Measure(void* player, void* wall, const FVector& here, Strike& end, Strike& mid) {
     FVector o, e, loc;
     ue_wrap::FRotator rot;
     if (!E::GetActorBounds(wall, true, o, e) || !E::TryGetActorLocation(wall, loc) || !E::TryGetActorRotation(wall, rot)) {
@@ -180,14 +206,17 @@ bool Measure(void* wall, const FVector& here, FVector& stand, FVector& target, F
         End(Outcome::Invalid, "the wall is too low to strike: its bounds span %.0f cm", static_cast<double>(2.f * e.Z));
         return false;
     }
-    const float z = std::clamp(here.Z + kEyeAboveCm, zMin, zMax);
-    const auto pointAt = [&](float along, FVector& st, FVector& tg) {
+    const float topZ = o.Z + e.Z;
+    const auto pointAt = [&](float along, Strike& st) {
         const float faceX = o.X + along * ux + side * b * nx, faceY = o.Y + along * uy + side * b * ny;
-        st = {faceX + side * kStandCm * nx, faceY + side * kStandCm * ny, here.Z};
-        tg = {faceX, faceY, z};
+        if (!GroundUnder(player, wall, faceX, faceY, topZ, o.Z - e.Z, st.groundZ)) return false;
+        st.buried = st.groundZ >= topZ - kBuriedCm;
+        st.stand = {faceX + side * kStandCm * nx, faceY + side * kStandCm * ny, here.Z};
+        st.target = {faceX, faceY, std::clamp(st.groundZ + kAboveGroundCm, zMin, zMax)};
+        return true;
     };
-    pointAt(t, stand, target);
-    pointAt(0.f, midStand, midTarget);
+    if (!pointAt(t, end) || !pointAt(0.f, mid)) return false;
+    const FVector& target = end.target;
     const float dx = target.X - loc.X, dy = target.Y - loc.Y, dz = target.Z - loc.Z;
     const float fromOrigin = std::sqrt(dx * dx + dy * dy + dz * dz);
     UE_LOGI("building-state: M2 the wall's yaw %.1f, half length %.0f, half thickness %.0f, bounds x %.0f..%.0f y %.0f..%.0f z "
@@ -212,7 +241,7 @@ void PlaceWall() {
     const float rad = heading * kDegToRad;
     const float yaw = heading + 90.f;
     const FVector at{g_hostAt.X + std::cos(rad) * kAheadCm, g_hostAt.Y + std::sin(rad) * kAheadCm, g_feetZ};
-    const FVector scale{CurrentArm() == Arm::WallHitEnd ? kEndScaleX : kLongScaleX, kDrillWallScale.Y, kDrillWallScale.Z};
+    const FVector scale{CurrentArm() == Arm::WallHitEnd ? kEndScaleX : kLongScaleX, kDrillWallScale.Y, kWallScaleZ};
     void* const wall = MakeWallAt(at, yaw, scale);
     if (!wall) {
         End(Outcome::Invalid, "the host could not build the long wall");
@@ -284,32 +313,40 @@ bool LineMeetsWall(void* player, void* wall, const FVector& stand, const FVector
 
 // Whether the wall's face is clear at every point this arm strikes (the middle's, and wall_hit_end's end). Said as one line per
 // point checked, naming the point and, when blocked, what stands there; false with `traced` false when the drill is over.
-bool PlacementClear(void* player, void* wall, const FVector& stand, const FVector& target, const FVector& midStand,
-                    const FVector& midTarget, bool& traced) {
+bool PlacementClear(void* player, void* wall, const Strike& end, const Strike& mid, bool& traced) {
     struct Point {
-        const char* name;
-        const FVector* from;
-        const FVector* to;
+        const char*   name;
+        const Strike* at;
     };
-    const Point points[] = {{"middle", &midStand, &midTarget}, {"end", &stand, &target}};
+    const Point points[] = {{"middle", &mid}, {"end", &end}};
     const int count = CurrentArm() == Arm::WallHitEnd ? 2 : 1;
     bool allClear = true;
     for (int i = 0; i < count; ++i) {
+        const Strike& p = *points[i].at;
+        const double ground = static_cast<double>(p.groundZ);
+        if (p.buried) {
+            UE_LOGI("building-state: wall placement %d yaw %.1f: %s blocked: buried, ground z=%.0f", g_tries,
+                    static_cast<double>(g_wallYaw), points[i].name, ground);
+            allClear = false;
+            continue;
+        }
         std::wstring who;
         FVector at{};
         bool hasAt = false;
         float dist = 0.f;
-        const bool clear = LineMeetsWall(player, wall, *points[i].from, *points[i].to, traced, who, at, hasAt, dist);
+        const bool clear = LineMeetsWall(player, wall, p.stand, p.target, traced, who, at, hasAt, dist);
         if (!traced) return false;
         if (clear) {
-            UE_LOGI("building-state: wall placement %d yaw %.1f: %s clear", g_tries, static_cast<double>(g_wallYaw), points[i].name);
+            UE_LOGI("building-state: wall placement %d yaw %.1f: %s clear, ground z=%.0f", g_tries,
+                    static_cast<double>(g_wallYaw), points[i].name, ground);
         } else if (hasAt) {
-            UE_LOGI("building-state: wall placement %d yaw %.1f: %s blocked by %ls at %.0f,%.0f,%.0f (%.0f cm from the struck point)",
+            UE_LOGI("building-state: wall placement %d yaw %.1f: %s blocked by %ls at %.0f,%.0f,%.0f (%.0f cm from the struck "
+                    "point), ground z=%.0f",
                     g_tries, static_cast<double>(g_wallYaw), points[i].name, who.c_str(), static_cast<double>(at.X),
-                    static_cast<double>(at.Y), static_cast<double>(at.Z), static_cast<double>(dist));
+                    static_cast<double>(at.Y), static_cast<double>(at.Z), static_cast<double>(dist), ground);
         } else {
-            UE_LOGI("building-state: wall placement %d yaw %.1f: %s blocked by %ls (the line met no face)", g_tries,
-                    static_cast<double>(g_wallYaw), points[i].name, who.c_str());
+            UE_LOGI("building-state: wall placement %d yaw %.1f: %s blocked by %ls (the line met no face), ground z=%.0f",
+                    g_tries, static_cast<double>(g_wallYaw), points[i].name, who.c_str(), ground);
         }
         allClear = allClear && clear;
     }
@@ -325,7 +362,7 @@ void TellPlan(const FVector& stand, const FVector& target) {
     PS::Mark("bsd-hit-plan", text);
 }
 
-FVector g_stand, g_target;
+Strike g_strike;   // the point the client strikes: wall_hit_end's end, else the middle (the same point then)
 
 // The hit was served: the wall's health must have fallen, and the client's copy is then told to say the host's.
 void JudgeServed(uint64_t now) {
@@ -414,10 +451,10 @@ void HostTick(coop::net::Session& session) {
             End(Outcome::Invalid, "the host's player could not be read");
             return;
         }
-        FVector midStand, midTarget;
-        if (!Measure(wall, here, g_stand, g_target, midStand, midTarget)) return;
+        Strike mid;
+        if (!Measure(player, wall, here, g_strike, mid)) return;
         bool traced = true;
-        if (!PlacementClear(player, wall, g_stand, g_target, midStand, midTarget, traced)) {
+        if (!PlacementClear(player, wall, g_strike, mid, traced)) {
             if (!traced) return;
             if (g_tries >= kPlacements) {
                 End(Outcome::Invalid, "no placement around the host left the wall's face clear (tries %d)", g_tries);
@@ -436,7 +473,7 @@ void HostTick(coop::net::Session& session) {
     }
     case Phase::WallOk:
         if (PS::Peek("bsd-ok2-1", text)) {
-            TellPlan(g_stand, g_target);
+            TellPlan(g_strike.stand, g_strike.target);
             Enter(Phase::PlanTold);
         } else {
             Bounded(now, "no word of the client judging the wall's mark");
