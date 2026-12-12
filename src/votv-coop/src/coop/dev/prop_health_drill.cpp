@@ -1,8 +1,8 @@
 // coop/dev/prop_health_drill.cpp -- see coop/dev/prop_health_drill.h.
 //
-// One host and one client. The host spawns a box, names it to the client by its element id (a marker word on the lane's own ordered
+// One host and one client. The host spawns a prop, names it to the client by its element id (a marker word on the lane's own ordered
 // stream, DevDrillMarker) and damages it by the game's own impactDamage on its physicsImpact component; the client, in the client
-// arm, claims the box as its syncer and damages its own copy. The words that carry a health ride behind the lane's own messages,
+// arm, claims the prop as its syncer and damages its own copy. The words that carry a health ride behind the lane's own messages,
 // so a peer that heard the word has heard the row before it. Every verdict is decided by an event; a bound only says INVALID.
 
 #include "coop/dev/prop_health_drill.h"
@@ -75,7 +75,10 @@ const char* TagOf(Arm a) {
     }
 }
 
-constexpr const wchar_t* kBoxPath = L"/Game/objects/prop_box.prop_box_C";
+// A prop whose list_breakableProps row ("beer_c", its CDO name) gives it health 25 and resistance 1: the component's impactDamage
+// takes health only for damage over resistance above 1, so a class with no row (prop_box, "drivebox_s": health 0) cannot take a
+// non-lethal hit and a class of health 2 or less cannot either.
+constexpr const wchar_t* kPropPath = L"/Game/objects/prop_beerBottle.prop_beerBottle_C";
 constexpr float kAheadCm = 150.f;
 constexpr float kToleranceHp = 0.06f;   // a health rides a word as hundredths
 constexpr uint64_t kBoundMs = 90000;    // every wait that ends on no event says INVALID after this
@@ -148,7 +151,7 @@ uint32_t EidOf(void* actor) {
 void* Copy(uint32_t eid) { return eid ? EL::LiveActorOfType(static_cast<EL::ElementId>(eid), EL::ElementType::Prop) : nullptr; }
 
 void* SpawnAt(void* anchor, float ahead) {
-    void* const cls = ue_wrap::asset_load::LoadObjectByPath(kBoxPath);
+    void* const cls = ue_wrap::asset_load::LoadObjectByPath(kPropPath);
     ue_wrap::FVector at{};
     if (!cls || !anchor || !E::TryGetActorLocation(anchor, at)) return nullptr;
     const ue_wrap::FVector fwd = E::GetActorForwardVector(anchor);
@@ -181,23 +184,27 @@ bool ImpactHalf(void* prop, float& before, float& after, const char*& why) {
     void* const comp = ImpactComp(prop);
     float res = 0.f;
     if (!comp || !F::ReadImpactHealth(prop, before) || !ReadResistance(comp, res) || !(res > 0.f)) {
-        why = "the box's physicsImpact component, health or resistance did not read";
+        why = "the prop's physicsImpact component, health or resistance did not read";
         return false;
     }
     float taken = before * 0.5f;
     if (taken <= 1.f) taken = 1.01f;
+    float full = 0.f;
+    F::ReadImpactMaxHealth(prop, full);
+    Fact("the prop %ls: max health %.2f, health %.2f, resistance %.2f, impact damage %.2f (takes %.2f)", kPropPath, full, before, res,
+         taken * res, taken);
     if (taken >= before) {
-        why = "the box's health is too low for a non-lethal impact";
+        why = "the prop's health is too low for a non-lethal impact";
         return false;
     }
     void* const fn = R::FindDispatchFunction(R::ClassOf(comp), L"impactDamage", nullptr);
     ue_wrap::ParamFrame f(fn);
     if (!fn || !f.valid() || !f.Set<float>(L"damage", taken * res) || !ue_wrap::Call(comp, f)) {
-        why = "impactDamage did not run on the box's component";
+        why = "impactDamage did not run on the prop's component";
         return false;
     }
     if (!F::ReadImpactHealth(prop, after)) {
-        why = "the box's health did not read after the impact";
+        why = "the prop's health did not read after the impact";
         return false;
     }
     return true;
@@ -222,7 +229,7 @@ void HGo(HSt s) {
 }
 
 void* HostAnchor() {
-    if (CurrentArm() == Arm::Client) {   // the box stands beside the client's body: it is within its syncer reach, no walk
+    if (CurrentArm() == Arm::Client) {   // the prop stands beside the client's body: it is within its syncer reach, no walk
         coop::RemotePlayer& rp = coop::puppet_drive::Puppet(kClientSlot);
         return rp.valid() ? rp.GetActor() : nullptr;
     }
@@ -233,7 +240,7 @@ void HostSpawn() {
     void* const anchor = HostAnchor();
     if (!anchor) return void(Late(g_hAt, "the anchor body never appeared"));
     void* const prop = SpawnAt(anchor, kAheadCm);
-    if (!prop) return Finish(RV::Outcome::Invalid, "the box could not be spawned");
+    if (!prop) return Finish(RV::Outcome::Invalid, "the prop could not be spawned");
     g_prop.Set(prop);
     HGo(HSt::WaitEid);
 }
@@ -247,17 +254,17 @@ bool HostDamage(void* prop) {
         Finish(RV::Outcome::Invalid, "%s", why);
         return false;
     }
-    Fact("the host's impactDamage took the box's health from %.2f to %.2f", before, g_hostHealth);
+    Fact("the host's impactDamage took the prop's health from %.2f to %.2f", before, g_hostHealth);
     return true;
 }
 
 void HostNamed() {
     void* const prop = g_prop.Get();
-    if (!prop) return Finish(RV::Outcome::Invalid, "the host's box is gone before it was named");
-    if (EidOf(prop) == 0) return void(Late(g_hAt, "the spawned box never took an element id"));
+    if (!prop) return Finish(RV::Outcome::Invalid, "the host's prop is gone before it was named");
+    if (EidOf(prop) == 0) return void(Late(g_hAt, "the spawned prop never took an element id"));
     g_takenBase = PH::Read().reportsTaken;
     if (CurrentArm() == Arm::Join) {
-        if (!HostDamage(prop)) return;   // the joiner's second life is named the damaged box
+        if (!HostDamage(prop)) return;   // the joiner's second life is named the damaged prop
     } else {
         SendWord(kEidTag | EidOf(prop));
     }
@@ -279,30 +286,30 @@ void HostOnWord(uint32_t w) {
         const float asked = HealthOfWord(w);
         float mine = 0.f;
         const PH::Counts c = PH::Read();
-        if (!F::ReadImpactHealth(prop, mine)) return Finish(RV::Outcome::Invalid, "the host's copy of the box does not read");
-        Fact("the client's word: its box reads %.2f; the host's copy reads %.2f (reports taken %u, refused: author %u, raise %u)", asked, mine,
+        if (!F::ReadImpactHealth(prop, mine)) return Finish(RV::Outcome::Invalid, "the host's copy of the prop does not read");
+        Fact("the client's word: its prop reads %.2f; the host's copy reads %.2f (reports taken %u, refused: author %u, raise %u)", asked, mine,
              c.reportsTaken - g_takenBase, c.refusedAuthor, c.refusedRaise);
         if (c.reportsTaken <= g_takenBase)
             return Finish(RV::Outcome::Fail, "the client's health report never reached the host's copy (taken %u, refused: author %u, raise %u)",
                           c.reportsTaken - g_takenBase, c.refusedAuthor, c.refusedRaise);
         if (std::fabs(mine - asked) > kToleranceHp)
             return Finish(RV::Outcome::Fail, "the host's copy reads %.2f after the client's report of %.2f", mine, asked);
-        Finish(RV::Outcome::Pass, "the host judged the client's report of its authored box and its copy reads the client's %.2f", asked);
+        Finish(RV::Outcome::Pass, "the host judged the client's report of its authored prop and its copy reads the client's %.2f", asked);
     }
 }
 
 void HostRunPolls() {
     switch (CurrentArm()) {
     case Arm::Host:
-        if (g_phase == 0) Late(g_hAt, "the client never said its copy of the box is bound");
+        if (g_phase == 0) Late(g_hAt, "the client never said its copy of the prop is bound");
         else if (g_phase == 1) {
-            if (PH::Read().drained > g_drainedBase) {   // the drain read the box: its row, when it sends one, is ahead of this word
+            if (PH::Read().drained > g_drainedBase) {   // the drain read the prop: its row, when it sends one, is ahead of this word
                 SendWord(kJudge);
                 g_phase = 2;
                 g_hAt = Now();
-                Fact("the host's drain read the box: the client judges its copy");
+                Fact("the host's drain read the prop: the client judges its copy");
             } else {
-                Late(g_hAt, "the host's drain never read the damaged box (no watch marked it)");
+                Late(g_hAt, "the host's drain never read the damaged prop (no watch marked it)");
             }
         } else {
             Late(g_hAt, "the client never judged its copy");
@@ -314,9 +321,9 @@ void HostRunPolls() {
     case Arm::Join:
         if (g_phase == 0 && PH::Read().drained > g_drainedBase) {
             g_phase = 1;
-            Fact("the host's drain read the damaged box: it waits for the joiner's life");
+            Fact("the host's drain read the damaged prop: it waits for the joiner's life");
         } else if (g_phase == 0) {
-            Late(g_hAt, "the host's drain never read the damaged box (no watch marked it)");
+            Late(g_hAt, "the host's drain never read the damaged prop (no watch marked it)");
         }
         break;
     default:
@@ -324,7 +331,7 @@ void HostRunPolls() {
     }
 }
 
-// The join arm: each time the client's world is made ready again, the host names its box, its health and says judge.
+// The join arm: each time the client's world is made ready again, the host names its prop, its health and says judge.
 void JoinLife() {
     const bool ready = g_s->IsSlotWorldReady(kClientSlot);
     void* const prop = g_prop.Get();
@@ -332,7 +339,7 @@ void JoinLife() {
         DM::SendToSlot(*g_s, kClientSlot, DM::Tag::kPropHealth, kEidTag | EidOf(prop));
         DM::SendToSlot(*g_s, kClientSlot, DM::Tag::kPropHealth, HealthWord(g_hostHealth));
         DM::SendToSlot(*g_s, kClientSlot, DM::Tag::kPropHealth, kJudge);
-        Fact("life %d of the client: its snapshot is behind it, the host's box and health %.2f are named", g_lives, g_hostHealth);
+        Fact("life %d of the client: its snapshot is behind it, the host's prop and health %.2f are named", g_lives, g_hostHealth);
     }
     g_slotReady = ready;
 }
@@ -368,7 +375,7 @@ float g_appliedHp = 0.f, g_expected = 0.f;
 uint32_t g_drainedBaseC = 0;
 
 // The state engine's write of the host's health onto a copy. A write that comes before the eid word (a joiner's snapshot is sent at its
-// ready edge, the word with it) is kept and applied when the word names the box.
+// ready edge, the word with it) is kept and applied when the word names the prop.
 struct Early {
     uint32_t eid;
     float health;
@@ -379,10 +386,10 @@ std::vector<Early> g_early;
 void JudgeHostArm(bool atJudgeWord) {
     void* const copy = Copy(g_eid);
     float mine = 0.f;
-    if (!copy || !F::ReadImpactHealth(copy, mine)) return void(atJudgeWord ? Finish(RV::Outcome::Invalid, "the client's copy of the box does not read") : void());
+    if (!copy || !F::ReadImpactHealth(copy, mine)) return void(atJudgeWord ? Finish(RV::Outcome::Invalid, "the client's copy of the prop does not read") : void());
     if (!atJudgeWord && !(g_applied && g_haveExpected)) return;
     if (std::fabs(mine - g_expected) > kToleranceHp)
-        return Finish(RV::Outcome::Fail, "the client's copy of the box reads %.2f and the host's health is %.2f (%s)", mine, g_expected,
+        return Finish(RV::Outcome::Fail, "the client's copy of the prop reads %.2f and the host's health is %.2f (%s)", mine, g_expected,
                       g_applied ? "the row was written and the copy reads another" : "no row reached the copy");
     Finish(RV::Outcome::Pass, "the host's health %.2f reached the client's copy at the state engine's write", g_expected);
 }
@@ -408,7 +415,7 @@ void OnWrite(void* prop, uint8_t kind, const uint8_t* bytes, uint8_t len, bool j
 }
 
 void ClientHost() {
-    if (!Copy(g_eid)) return void(Late(g_cAt, "the host's box never had a copy here"));
+    if (!Copy(g_eid)) return void(Late(g_cAt, "the host's prop never had a copy here"));
     if (!g_up) {
         g_up = true;
         g_cAt = Now();
@@ -418,10 +425,10 @@ void ClientHost() {
     if (!g_judge) Late(g_cAt, "the host's judge word never came");
 }
 
-// The client's own damage on a box it claimed as its syncer: its copy is then the truth and the gate lets the call run.
+// The client's own damage on a prop it claimed as its syncer: its copy is then the truth and the gate lets the call run.
 void ClientAuthor() {
     void* const copy = Copy(g_eid);
-    if (!copy) return void(Late(g_cAt, "the host's box never had a copy here"));
+    if (!copy) return void(Late(g_cAt, "the host's prop never had a copy here"));
     PS::Claim(copy, coop::net::PropSyncReason::DevDrill);   // idempotent each tick the episode lasts
     if (!g_damaged) {
         if (PS::dev::EntryOf(g_eid).state != PS::dev::EntryState::Syncing) return void(Late(g_cAt, "the host never granted the client's claim"));
@@ -448,9 +455,9 @@ void ClientAuthor() {
 void ClientJoin() {
     if (!g_judge || !g_haveExpected) return;
     void* const copy = Copy(g_eid);
-    if (!copy) return void(Late(g_cAt, "the joiner never had a copy of the host's box"));
+    if (!copy) return void(Late(g_cAt, "the joiner never had a copy of the host's prop"));
     float pre = 0.f;
-    if (!F::ReadImpactHealth(copy, pre)) return Finish(RV::Outcome::Invalid, "the joiner's copy of the box does not read");
+    if (!F::ReadImpactHealth(copy, pre)) return Finish(RV::Outcome::Invalid, "the joiner's copy of the prop does not read");
     if (!g_applied && PAS::HeldOf(PH::kHealthKind) > 0) return void(Late(g_cAt, "the joiner's health row stayed held for its copy"));
     if (std::fabs(pre - g_expected) > kToleranceHp)
         return Finish(RV::Outcome::Fail, "the joiner's copy reads %.2f after the snapshot and the host's health is %.2f (%s)", pre, g_expected,
@@ -498,11 +505,11 @@ void ClientTick() {
     if (g_ended) return;
     if (CurrentArm() == Arm::Join && !g_ready1 && coop::net_pump::HasAnnouncedWorldReady()) {
         g_ready1 = true;
-        Fact("the client's life is ready: the host names its box at the next one");   // the rig's --rejoin-marker
+        Fact("the client's life is ready: the host names its prop at the next one");   // the rig's --rejoin-marker
     }
-    // The joiner's first life has no word to wait for; the host names its box at the next one.
+    // The joiner's first life has no word to wait for; the host names its prop at the next one.
     if (!g_eid) {
-        if (CurrentArm() != Arm::Join) Late(g_cAt, "the host never named its box");
+        if (CurrentArm() != Arm::Join) Late(g_cAt, "the host never named its prop");
         return;
     }
     switch (CurrentArm()) {
@@ -537,7 +544,7 @@ void OnDisconnect() {
     g_eid = 0;
     g_clockSet = g_up = g_judge = g_ready1 = g_damaged = g_wordSent = g_applied = g_haveExpected = false;
     g_early.clear();
-    if (g_hst != HSt::Run) {   // a host that damaged its box for a joiner keeps it, and the phase that says so
+    if (g_hst != HSt::Run) {   // a host that damaged its prop for a joiner keeps it, and the phase that says so
         g_hst = HSt::WaitPeers;
         g_phase = 0;
     }
