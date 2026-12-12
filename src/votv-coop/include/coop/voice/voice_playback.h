@@ -33,6 +33,14 @@ struct PlaybackConfig {
     bool  throughGame = true;    // voice.through_game: the game's audio plays the voices and no device is opened
 };
 
+// [dev] What a slot's voice has been handed on as, for the voice engine drill: the frames pushed to the output (PLC fills too) by their
+// radio flag, and the stop markers. Cumulative over the process. Game thread.
+struct SlotCounts {
+    uint64_t radioFrames = 0;
+    uint64_t otherFrames = 0;
+    uint64_t stops = 0;
+};
+
 class Playback {
 public:
     // False when the output device failed to open (never in through-game mode, which opens none).
@@ -68,6 +76,8 @@ public:
     bool IsTalking(int slot, bool* whispering = nullptr) const;
     // Whether `slot`'s voice is coming over the radio (its newest frame's flag, decoded < 250 ms ago). Any thread.
     bool IsOnRadio(int slot) const;
+    // [dev] The voice engine drill's counts of `slot`'s voice. Game thread.
+    SlotCounts CountsOf(int slot) const;
 
     // Live-tunable (dev menu).
     void SetMasterVolume(float v) { masterVolume_.store(v, std::memory_order_relaxed); }
@@ -106,6 +116,7 @@ private:
         // The radio's sound for this channel: the audio callback's alone, started as each transmission starts.
         RadioFx fx;
         bool fxOn = false;
+        SlotCounts counts;   // the drill's: the game thread's alone
 
         // Mixer position (GT writes, callback reads; per-component atomics --
         // a torn read across components misplaces one 10 ms block, inaudible).

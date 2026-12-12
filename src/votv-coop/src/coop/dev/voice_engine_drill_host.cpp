@@ -138,6 +138,7 @@ void Restore() {
     if (g.rangeSet) coop::config::ResetValue(::coop::config_registry::rows::voice_distance_cm);
     if (g.throughSet) coop::config::ResetValue(::coop::config_registry::rows::voice_through_game);
     g.rangeSet = g.throughSet = false;
+    RadioRestore();
     if (g.analysing) {
         if (void* const player = coop::players::Registry::Get().Local()) E::StopMasterAnalysis(player);
         g.analysing = false;

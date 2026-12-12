@@ -18,6 +18,7 @@
 
 #include "coop/net/protocol.h"
 #include "coop/player/players_registry.h"  // kMaxPeers
+#include "coop/voice/voice_playback.h"      // SlotCounts
 
 #include <cstdint>
 
@@ -111,5 +112,12 @@ float SlotVolume(int slot);
 // PREVIEW of the voice panel's drag (as SetMasterVolume): the row's subscriber is the apply.
 void  SetThresholdDb(float db);
 void  SetGainDb(float db);
+
+// [dev] The voice engine drill's seams. Game thread. DrillCountsOf: what `slot`'s decoded voice was handed on as (voice_playback).
+// DrillBurst: the capture sends exactly `frames` frames as if the push-to-talk key (the radio key, when `radio`) were held, then the stop
+// marker (the test tone's capture); DrillBurstIdle is true once that stop marker is made.
+coop::voice::SlotCounts DrillCountsOf(int slot);
+void DrillBurst(int frames, bool radio);
+bool DrillBurstIdle();
 
 }  // namespace coop::voice_chat

@@ -31,6 +31,8 @@ struct CaptureConfig {
                                          // by voice_chat's config read before capture opens
     int         whisperVk = 0;           // 0 = whisper disabled
     int         radioVk = 0;             // the radio key; 0 = no radio. Overwritten by voice_chat's config read
+    bool        radioHold = false;       // dev: the radio key counts as held (voice_radio_hold: the camcorder arm's speaker on the radio)
+    bool        radioFlagOff = false;    // dev red: the radio key sends its frames unflagged (voice_radio_flag_off)
     float       thresholdDb = -50.0f;    // activation-mode peak threshold
     float       gainDb = 0.0f;           // manual mic gain (-40..+24)
     std::string device;                  // capture device name substring ("" = system default)
@@ -68,6 +70,11 @@ public:
     bool  IsWhispering() const { return whispering_.load(std::memory_order_relaxed); }
     // What is sent now goes over the radio: the radio key is held, or its release hangover is still sending.
     bool  IsOnRadio() const { return onRadio_.load(std::memory_order_relaxed); }
+    // [dev] The voice engine drill: the next `frames` frames are sent as if the push-to-talk key (the radio key, when `radio`) were held,
+    // exactly that many with no release hangover, and then the stop marker. Any thread.
+    void  BurstFrames(int frames, bool radio);
+    // The last burst's frames are all made and its stop marker is too (true before any burst).
+    bool  BurstIdle() const { return burstLeft_.load(std::memory_order_acquire) == 0 && !transmitting_.load(std::memory_order_relaxed); }
     float MicLevelDb() const { return levelDb_.load(std::memory_order_relaxed); }
     void  SetMuted(bool m) { muted_.store(m, std::memory_order_relaxed); }
     bool  Muted() const { return muted_.load(std::memory_order_relaxed); }
@@ -117,6 +124,8 @@ private:
     std::atomic<bool>  whispering_{false};
     std::atomic<bool>  onRadio_{false};
     bool radioBurst_ = false;   // the burst going out (its release frames too) is the radio's
+    std::atomic<int>  burstLeft_{0};      // BurstFrames: frames still to make
+    std::atomic<bool> burstRadio_{false};  // and whether they are the radio's
     std::atomic<bool>  muted_{false};
     std::atomic<float> levelDb_{-127.0f};
     std::atomic<float> gainDb_{0.0f};

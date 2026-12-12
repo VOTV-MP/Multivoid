@@ -34,7 +34,9 @@ Arm ArmOf() {
     static const Arm a = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::voice_engine_drill);
         return v == "near" ? Arm::Near : v == "latency" ? Arm::Latency : v == "far" ? Arm::Far : v == "return" ? Arm::Return
-             : v == "mute" ? Arm::Mute : v == "switch" ? Arm::Switch : v == "camcorder" ? Arm::Camcorder : Arm::Off;
+             : v == "mute" ? Arm::Mute : v == "switch" ? Arm::Switch : v == "camcorder" ? Arm::Camcorder
+             : v == "radio" ? Arm::Radio : v == "radio_far" ? Arm::RadioFar : v == "radio_jam" ? Arm::RadioJam
+             : v == "jam_ends" ? Arm::JamEnds : v == "jam_proximity" ? Arm::JamProximity : v == "host_radio" ? Arm::HostRadio : Arm::Off;
     }();
     return a;
 }
@@ -48,6 +50,12 @@ const char* ArmName() {
     case Arm::Mute:      return "mute";
     case Arm::Switch:    return "switch";
     case Arm::Camcorder: return "camcorder";
+    case Arm::Radio:        return "radio";
+    case Arm::RadioFar:     return "radio_far";
+    case Arm::RadioJam:     return "radio_jam";
+    case Arm::JamEnds:      return "jam_ends";
+    case Arm::JamProximity: return "jam_proximity";
+    case Arm::HostRadio:    return "host_radio";
     default:             return "off";
     }
 }
@@ -100,9 +108,12 @@ bool g_speakerSaid = false;
 }  // namespace
 
 void Tick(coop::net::Session* session) {
-    if (detail::ArmOf() == detail::Arm::Off || !session || !session->connected() || detail::Over()) return;
+    if (detail::ArmOf() == detail::Arm::Off) return;
+    if (detail::IsRadioArm()) detail::RadioInit();   // before the session is up: a marker that arrives first is not lost
+    if (!session || !session->connected() || detail::Over()) return;
     if (coop::roster::LocalIsHost()) {
-        detail::HostTick(*session);
+        if (detail::IsRadioArm()) detail::RadioHostTick(*session);
+        else detail::HostTick(*session);
         return;
     }
     // The clients: the speaker's tone is voice chat's own (the rows set on its peer); a bystander speaks nothing.
@@ -112,6 +123,7 @@ void Tick(coop::net::Session* session) {
             g_speakerSaid = true;
             detail::Info("speaker (slot %u): the test tone goes through the capture's own path", static_cast<unsigned>(me));
         }
+        if (detail::IsRadioArm()) detail::RadioClientTick(*session);
     } else if (!g_bystanderMuted && coop::voice_chat::Enabled()) {
         g_bystanderMuted = true;
         coop::voice_chat::SetMuted(true);
@@ -124,6 +136,7 @@ void OnDisconnect() {
     detail::WalkReset();
     detail::PlanReset();
     detail::CamcorderReset();
+    detail::RadioReset();
     detail::Rearm();
     g_bystanderMuted = false;
     g_speakerSaid = false;

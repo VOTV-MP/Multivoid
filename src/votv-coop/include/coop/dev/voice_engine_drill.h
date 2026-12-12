@@ -8,6 +8,9 @@
 // itself a time: heard within 300 ms of the moment it should be, and first decoded frame to mixed within 250 ms.
 // Verdicts: `rig: VERDICT voice-engine-<arm> PASS|FAIL|INVALID`. Reds, on the host: voice_engine_feed_off (near), voice_engine_gain_off
 // (far), voice_engine_floor_off (return).
+// The radio arms (radio, radio_far, radio_jam, jam_ends, jam_proximity, host_radio) are voice_engine_drill_radio.cpp's: the listener says
+// `voice-drill: go`, the speaker sends exactly 50 frames and the stop marker and says `voice-drill: burst sent`, the judge decides at the
+// stop marker or the first wrong frame.
 
 #pragma once
 

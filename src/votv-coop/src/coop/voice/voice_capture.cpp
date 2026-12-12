@@ -255,15 +255,17 @@ void Capture::ProcessFrame(const int16_t* samples) {
         (toneMode_ || !coop::input::input_owner::OverlayOwnsText());
     const bool whisperHeld =
         keysLive && cfg_.whisperVk != 0 && (GetAsyncKeyState(cfg_.whisperVk) & 0x8000) != 0;
-    // The radio key: a third push-to-talk whose frames go to every player.
-    const bool radioHeld =
-        keysLive && cfg_.radioVk != 0 && (GetAsyncKeyState(cfg_.radioVk) & 0x8000) != 0;
+    // The radio key: a third push-to-talk whose frames go to every player. A developer burst (the drill) holds a key, the radio's or the
+    // push-to-talk's, for a number of frames.
+    const int burstLeft = burstLeft_.load(std::memory_order_acquire);
+    const bool radioHeld = cfg_.radioHold || (burstLeft > 0 && burstRadio_.load(std::memory_order_relaxed)) ||
+        (keysLive && cfg_.radioVk != 0 && (GetAsyncKeyState(cfg_.radioVk) & 0x8000) != 0);
     bool wantActive = false;
     if (!muted_.load(std::memory_order_relaxed) && foreground) {
         if (cfg_.activationMode) {
-            wantActive = db >= thresholdDb_.load(std::memory_order_relaxed) || whisperHeld || radioHeld;
+            wantActive = db >= thresholdDb_.load(std::memory_order_relaxed) || whisperHeld || radioHeld || burstLeft > 0;
         } else {
-            wantActive = (keysLive && (GetAsyncKeyState(cfg_.pttVk) & 0x8000) != 0) || whisperHeld || radioHeld;
+            wantActive = (keysLive && (GetAsyncKeyState(cfg_.pttVk) & 0x8000) != 0) || whisperHeld || radioHeld || burstLeft > 0;
         }
     }
     // The radio holds the voice from the key's press to the end of the burst (its release frames too); another key or the
@@ -289,8 +291,11 @@ void Capture::ProcessFrame(const int16_t* samples) {
     wasActive_ = true;
 
     EncodedFrame f{};
-    if (radioBurst_) f.flags |= coop::net::kVoiceFlagRadio;
-    else if (whisperHeld) f.flags |= coop::net::kVoiceFlagWhisper;
+    if (radioBurst_) {
+        if (!cfg_.radioFlagOff) f.flags |= coop::net::kVoiceFlagRadio;
+    } else if (whisperHeld) {
+        f.flags |= coop::net::kVoiceFlagWhisper;
+    }
     const opus_int32 n = opus_encode(static_cast<OpusEncoder*>(encoder_), buf, kFrameSamples,
                                      f.opus, coop::net::kVoiceMaxOpusBytes);
     if (n <= 0) {
@@ -303,6 +308,16 @@ void Capture::ProcessFrame(const int16_t* samples) {
     }
     f.len = static_cast<uint16_t>(n);
     PushFrame(f);
+    // A burst counts the frames it makes; the last one leaves no hangover, so the stop marker follows it.
+    if (burstLeft > 0) {
+        burstLeft_.store(burstLeft - 1, std::memory_order_release);
+        if (burstLeft == 1) releaseCountdown_ = 0;
+    }
+}
+
+void Capture::BurstFrames(int frames, bool radio) {
+    burstRadio_.store(radio, std::memory_order_relaxed);
+    burstLeft_.store(frames > 0 ? frames : 0, std::memory_order_release);
 }
 
 void Capture::EmitStop() {

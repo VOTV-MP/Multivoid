@@ -235,6 +235,11 @@ bool Playback::IsOnRadio(int slot) const {
     return ch.radio.load(std::memory_order_relaxed) && last != 0 && NowMs() - last < kTalkTimeoutMs;
 }
 
+SlotCounts Playback::CountsOf(int slot) const {
+    if (slot < 0 || slot >= coop::players::kMaxPeers) return SlotCounts{};
+    return channels_[slot].counts;
+}
+
 // ---- jitter buffer (the SVC AudioPacketBuffer port; GT only) ----
 
 void Playback::OnFrame(int slot, const coop::net::VoiceFramePayload& f) {
@@ -301,6 +306,7 @@ void Playback::TickDecode() {
 void Playback::DeliverInOrder(Channel& ch, const coop::net::VoiceFramePayload& f) {
     if ((f.flags & coop::net::kVoiceFlagStop) != 0 || f.opusLen == 0) {
         // Burst end: reset stream state; the decoder starts the next burst fresh.
+        ++ch.counts.stops;
         if (throughGame_) coop::voice::engine_play::OnStop(static_cast<int>(&ch - channels_));
         ch.lastSeq = -1;
         if (ch.decoder)
@@ -356,6 +362,7 @@ void Playback::DeliverInOrder(Channel& ch, const coop::net::VoiceFramePayload& f
 void Playback::PushPcm(Channel& ch, const int16_t* samples, int count, uint8_t flags) {
     // The one seam where decoded audio leaves for an output: the game's own sound (voice.through_game) or the device's rings. The
     // frame's flags go with it: the engine voice's mode is decided by them, on this frame, not on the one before.
+    ++((flags & coop::net::kVoiceFlagRadio) != 0 ? ch.counts.radioFrames : ch.counts.otherFrames);
     if (throughGame_) {
         coop::voice::engine_play::Feed(*this, static_cast<int>(&ch - channels_), samples, count, flags);
         return;

@@ -12,11 +12,14 @@ namespace coop::net { class Session; }
 
 namespace coop::dev::voice_engine_drill::detail {
 
-enum class Arm : uint8_t { Off, Near, Latency, Far, Return, Mute, Switch, Camcorder };
+enum class Arm : uint8_t { Off, Near, Latency, Far, Return, Mute, Switch, Camcorder,
+                           Radio, RadioFar, RadioJam, JamEnds, JamProximity, HostRadio };
 Arm ArmOf();
 const char* ArmName();
+inline bool IsRadioArm() { return ArmOf() >= Arm::Radio; }
 
 constexpr int kSpeakerSlot = 1;   // the first client speaks; later clients are bystanders
+constexpr int kRadioBurst = 50;   // the radio arms' burst: exactly this many frames, then the stop marker
 
 // The tone the speaker sends and the host reads (the voice_engine_tone_hz row, 3000 in every arm's args).
 float ToneHz();
@@ -53,6 +56,16 @@ void WalkReset();
 // One tick of it. `spurtOpened` is true on the tick a new speaker spurt opens. True once it has said its verdict.
 bool CamcorderStep(void* player, bool spurtOpened);
 void CamcorderReset();
+
+// ---- the radio arms (voice_engine_drill_radio.cpp) ----
+
+// RadioInit: before the session is up, the markers' door opens. RadioHostTick: the host of a radio arm (the listener, or in host_radio the
+// speaker). RadioClientTick: the first client (the speaker, or in host_radio the judge). RadioRestore: what the arm changed goes back.
+void RadioInit();
+void RadioHostTick(coop::net::Session& session);
+void RadioClientTick(coop::net::Session& session);
+void RadioRestore();
+void RadioReset();
 
 // ---- the host (voice_engine_drill_host.cpp) ----
 

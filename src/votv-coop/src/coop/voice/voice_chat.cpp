@@ -114,6 +114,8 @@ void StartDevices() {
     cc.pttVk = PttKey();
     cc.whisperVk = WhisperKey();
     cc.radioVk = RadioKey();
+    cc.radioHold = CFG::ResolveFlag(coop::config_registry::rows::voice_radio_hold);
+    cc.radioFlagOff = CFG::ResolveFlag(coop::config_registry::rows::voice_radio_flag_off);
     cc.thresholdDb = CFG::ResolveFloat(coop::config_registry::rows::voice_threshold_db);
     cc.gainDb = CFG::ResolveFloat(coop::config_registry::rows::voice_mic_gain_db);
     cc.device = CFG::ResolveString(coop::config_registry::rows::voice_mic_device);
@@ -470,6 +472,9 @@ void GetUiSnapshot(UiSnapshot& out) {
 }
 void SetSlotVolume(int slot, float v) { g_playback.SetSlotVolume(slot, v); }
 float SlotVolume(int slot) { return g_playback.SlotVolume(slot); }
+coop::voice::SlotCounts DrillCountsOf(int slot) { return g_playback.CountsOf(slot); }
+void DrillBurst(int frames, bool radio) { g_capture.BurstFrames(frames, radio); }
+bool DrillBurstIdle() { return g_capture.BurstIdle(); }
 void SetThresholdDb(float db) { g_capture.SetThresholdDb(db); }
 void SetGainDb(float db) { g_capture.SetGainDb(db); }
 
