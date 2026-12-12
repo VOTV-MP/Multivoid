@@ -258,19 +258,23 @@ void Capture::ProcessFrame(const int16_t* samples) {
     // The radio key: a third push-to-talk whose frames go to every player. A developer burst (the drill) holds a key, the radio's or the
     // push-to-talk's, for a number of frames.
     const int burstLeft = burstLeft_.load(std::memory_order_acquire);
-    const bool radioHeld = cfg_.radioHold || (burstLeft > 0 && burstRadio_.load(std::memory_order_relaxed)) ||
+    const bool radioKey = (burstLeft > 0 && burstRadio_.load(std::memory_order_relaxed)) ||
         (keysLive && cfg_.radioVk != 0 && (GetAsyncKeyState(cfg_.radioVk) & 0x8000) != 0);
+    // voice_radio_hold: in push-to-talk the key counts as held; in activation it only marks the frames activation already opened as
+    // radio, and never opens the voice itself.
+    const bool radioOpens = radioKey || (cfg_.radioHold && !cfg_.activationMode);
+    const bool radioMarks = radioKey || cfg_.radioHold;
     bool wantActive = false;
     if (!muted_.load(std::memory_order_relaxed) && foreground) {
         if (cfg_.activationMode) {
-            wantActive = db >= thresholdDb_.load(std::memory_order_relaxed) || whisperHeld || radioHeld || burstLeft > 0;
+            wantActive = db >= thresholdDb_.load(std::memory_order_relaxed) || whisperHeld || radioOpens || burstLeft > 0;
         } else {
-            wantActive = (keysLive && (GetAsyncKeyState(cfg_.pttVk) & 0x8000) != 0) || whisperHeld || radioHeld || burstLeft > 0;
+            wantActive = (keysLive && (GetAsyncKeyState(cfg_.pttVk) & 0x8000) != 0) || whisperHeld || radioOpens || burstLeft > 0;
         }
     }
     // The radio holds the voice from the key's press to the end of the burst (its release frames too); another key or the
     // microphone taking the voice back from it ends the radio's burst.
-    if (wantActive) radioBurst_ = radioHeld;
+    if (wantActive) radioBurst_ = radioMarks;
     if (wantActive) {
         releaseCountdown_ = cfg_.activationMode ? kVoiceDeactivationFrames : kPttReleaseFrames;
     } else if (releaseCountdown_ > 0) {
