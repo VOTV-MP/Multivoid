@@ -1,0 +1,32 @@
+// ue_wrap/engine/save_level.h -- the level a save opens on, by the rule the game's own loader uses.
+//
+// The game's slot menu opens a loaded save in two ways (ui_saveSlots.cpp:103-128). A save whose saved level is the main
+// level (untitled_1) or none opens on the save's mainMap, the map a new Sandbox world was given at creation (:395, and the
+// class default untitled_1 for every other save); any other saved level is a sub-level and opens as itself when
+// lib_C::isSublevelAllowed lets a save sit there, and the game ends where it does not. Both boots of ue_wrap/engine
+// (a saved slot and a blank new game) used to open untitled_1 for every save; they now open what this says. The fields are
+// read off the loaded save and the allowance asked of the game's own function: no table of ours stands in for either.
+//
+// A level the game does not ship is refused with its reason, never opened as the main level in its place: the answer is the
+// engine's asset registry's (ue_wrap/world/map_assets), the same index the engine resolves a map package from. Engine read
+// only: no gameplay or co-op state. Game thread.
+
+#pragma once
+
+#include <string>
+
+namespace ue_wrap::save_level {
+
+// What the boot does with the save: the console command that opens it, the level's name, and the rule that picked it.
+struct Opening {
+    std::wstring command;   // "open <name>" for the main level, "open <package path>" for any other
+    std::wstring level;     // the level's name
+    std::wstring why;       // for the log: which rule picked it
+};
+
+// The opening of `save` (a loaded saveSlot_C). False, with `refusal` naming why, when no level can honestly be opened: the
+// fields do not resolve, the save names no map, the game does not let a save sit on its saved level, the registry holds no
+// such map or could not be asked.
+bool Resolve(void* save, Opening& out, std::wstring& refusal);
+
+}  // namespace ue_wrap::save_level

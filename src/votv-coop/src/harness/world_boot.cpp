@@ -173,7 +173,7 @@ bool BootStorySaveBlocking(bool forceFresh, const wchar_t* slotOverride, int for
             const bool inGame =
                 freshBoot ? ue_wrap::engine::StartFreshGame(freshMode)
                           : ue_wrap::engine::LoadStorySave(slot.c_str(), forceGameMode);
-            st->store(inGame ? 2 : 1);
+            st->store(inGame ? 2 : (ue_wrap::engine::LoadRefused() ? 3 : 1));
         });
         // Shutdown-aware, like the host-boot twin in DriveHostBootIfPending: a posted task that
         // the game thread never drains -- which is every moment of a blocking level load -- held
@@ -186,6 +186,12 @@ bool BootStorySaveBlocking(bool forceFresh, const wchar_t* slotOverride, int for
             // and the coop override is a client load that never serves.
             if (!slotOverride) coop::save_transfer::SetHostSlot(freshBoot ? std::wstring() : slot);
             return true;
+        }
+        if (st->load() == 3) {
+            // The reason is the engine layer's error line; waiting out the cap would only hide it.
+            UE_LOGE("harness: the world load was REFUSED for '%ls' (fresh_boot=%d) -- see the engine_save error above",
+                    slot.c_str(), freshBoot ? 1 : 0);
+            return false;
         }
         ::Sleep(1500);
     }
@@ -409,7 +415,7 @@ void DriveHostBootIfPending() {
             const bool inGame = ue_wrap::engine::LoadStorySave(b->slot.c_str());
             // The picked slot is what this host serves to joiners.
             if (inGame) coop::save_transfer::SetHostSlot(b->slot);
-            b->st.store(inGame ? 2 : 1);
+            b->st.store(inGame ? 2 : (ue_wrap::engine::LoadRefused() ? 3 : 1));
         });
         while (b->st.load() == 0 && !coop::shutdown::IsShuttingDown()) ::Sleep(5);
         const int s = b->st.load();

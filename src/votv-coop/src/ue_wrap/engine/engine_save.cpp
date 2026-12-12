@@ -11,13 +11,16 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/engine/save_level.h"
 #include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/world/game_mode.h"
 #include "ue_wrap/world/game_rules.h"
 #include "ue_wrap/world/world_singleton.h"
 
+#include <atomic>
 #include <cstdint>
 #include <cstring>
+#include <cwctype>
 #include <string>
 #include <utility>
 #include <vector>
@@ -49,6 +52,13 @@ std::wstring g_storySaveSlot;         // campaign identity axis 1: the target sl
 // the cache was built, whether or not any poll saw the gameplay in between.
 void* g_campaignWorld = nullptr;
 int32_t g_campaignWorldIdx = -1;
+
+// The level the cached save opens on, resolved once per campaign: the answer is the save's, which cannot change while the
+// save is cached. The boots' poll asks again every second or so and must not re-walk the registry or re-log.
+std::wstring g_openCommand;
+std::wstring g_openLevel;
+bool g_openResolved = false;
+std::atomic<bool> g_loadRefused{false};
 
 // StartFreshGame's pseudo-slot: the blank save is registered under this name, which doubles as
 // that path's campaign identity.
@@ -164,6 +174,36 @@ void ValidateCachedSaveForCampaign(const wchar_t* slot, void* curWorld) {
         g_storySaveIdx = -1;
     }
 }
+// Level and world names compare as the engine's names do, without case.
+bool SameLevelName(const std::wstring& a, const std::wstring& b) {
+    if (a.size() != b.size()) return false;
+    for (size_t i = 0; i < a.size(); ++i)
+        if (std::towlower(a[i]) != std::towlower(b[i])) return false;
+    return true;
+}
+
+// The command that opens the cached save's level, resolved once per campaign by the game's own rule (save_level) and
+// logged once. False when no level can honestly be opened: said as an error with the reason, latched so the poll stops
+// (LoadRefused), and never answered with untitled_1 in the level's place.
+bool PlanOpenLevel(void* save, const wchar_t* slot, std::wstring& command) {
+    if (g_loadRefused.load()) return false;
+    if (!g_openResolved) {
+        ue_wrap::save_level::Opening opening;
+        std::wstring refusal;
+        if (!ue_wrap::save_level::Resolve(save, opening, refusal)) {
+            UE_LOGE("engine_save: REFUSING to open slot '%ls': %ls", slot, refusal.c_str());
+            g_loadRefused.store(true);
+            return false;
+        }
+        g_openCommand = opening.command;
+        g_openLevel = opening.level;
+        g_openResolved = true;
+        UE_LOGI("engine_save: opening level '%ls' for slot '%ls' (%ls)", opening.level.c_str(), slot, opening.why.c_str());
+    }
+    command = g_openCommand;
+    return true;
+}
+
 // The boot poll's two "where are we?" reads, one owner for LoadStorySave and StartFreshGame.
 // Adopted from archhn0madd's Multifoid fork; see docs/credits.md.
 // After a quit to the menu the dying gameplay world and its player corpse stay in GUObjectArray for
@@ -234,6 +274,11 @@ BootWorldView SurveyBootWorld(const char* who) {
             R::ToString(R::NameOf(v.curWorld)).find(L"ntitled") != std::wstring::npos)
             v.gameplayLoading = true;
     }
+    // The save's own level, once the boot has resolved it, when it is not an untitled map: the world named for it is the
+    // gameplay world loading, and the open must not be issued again over it (kind says Other for such a name).
+    if (!v.gameplayLoading && !g_openLevel.empty() && v.curWorld && R::IsLive(v.curWorld) &&
+        SameLevelName(R::ToString(R::NameOf(v.curWorld)), g_openLevel))
+        v.gameplayLoading = true;
     // The menu or preLoad: fall through, and the open is issued.
     return v;
 }
@@ -401,8 +446,8 @@ bool LoadStorySave(const wchar_t* slot, int forceGameMode) {
     // loaded.
     ApplyGameModeFromSlot(gi, slot, forceGameMode);
 
-    std::wstring openCmd = L"open ";
-    openCmd += P::name::GameplayLevel;
+    std::wstring openCmd;
+    if (!PlanOpenLevel(g_storySave, slot, openCmd)) return false;
     UE_LOGI("engine: LoadStorySave -- at preLoad/menu; (re)issuing '%ls' (save '%ls' registered)",
             openCmd.c_str(), slot);
     ExecuteConsoleCommand(openCmd.c_str());
@@ -421,7 +466,13 @@ void ResetCachedSave() {
     g_campaignWorld = nullptr;
     g_campaignWorldIdx = -1;
     g_gameModeApplied = false;
+    g_openResolved = false;
+    g_openCommand.clear();
+    g_openLevel.clear();
+    g_loadRefused.store(false);
 }
+
+bool LoadRefused() { return g_loadRefused.load(); }
 
 void SetSaveObjectReadyHook(SaveObjectReadyHook hook) {
     // Idempotent: the inventory layer re-calls this every pump tick, so it acts and logs only when
@@ -516,8 +567,8 @@ bool StartFreshGame(int gameMode) {
     }
     ApplyGameModeFromSlot(gi, kFreshSlotName, mode);
 
-    std::wstring openCmd = L"open ";
-    openCmd += P::name::GameplayLevel;
+    std::wstring openCmd;
+    if (!PlanOpenLevel(g_storySave, kFreshSlotName, openCmd)) return false;
     UE_LOGI("engine: StartFreshGame -- at preLoad/menu; issuing '%ls' (BLANK save registered, mode=%d %s)",
             openCmd.c_str(), mode, ue_wrap::game_mode::NameOrOrdinal(mode).c_str());
     ExecuteConsoleCommand(openCmd.c_str());

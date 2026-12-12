@@ -19,10 +19,15 @@ namespace ue_wrap::engine {
 bool ReturnToMainMenu();
 
 // Load a save slot through the game's own entry (LoadGameFromSlot, setSaveSlotObject with
-// loadObjects=true, then untitled_1; the save selects the mode). `forceGameMode` >= 0 writes that
-// enum_gamemode ordinal instead of deriving it from the slot-name prefix, which the coop slot
-// `zcoop_<pid>` lacks. False if the slot is missing or the load cannot dispatch. Game thread.
+// loadObjects=true, then the level the save opens on, ue_wrap/engine/save_level; the save selects the mode).
+// `forceGameMode` >= 0 writes that enum_gamemode ordinal instead of deriving it from the slot-name prefix,
+// which the coop slot `zcoop_<pid>` lacks. False if the slot is missing or the load cannot dispatch, and
+// while the world is still loading; LoadRefused says when it will never come. Game thread.
 bool LoadStorySave(const wchar_t* slot, int forceGameMode = -1);
+
+// True once a boot refused the save's level (it names a map the game does not ship, or one the game's loader refuses): the
+// reason was logged as an error, and the poll that reads this must stop asking. Cleared by ResetCachedSave. Any thread.
+bool LoadRefused();
 
 // Drop the cached USaveGame* and the GameMode latch so a second in-process LoadStorySave re-loads
 // from disk. Game thread.
