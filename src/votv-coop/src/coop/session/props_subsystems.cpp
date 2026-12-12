@@ -42,6 +42,7 @@
 #include "coop/props/prop_act_state.h"
 #include "coop/props/prop_act_fire.h"
 #include "coop/props/prop_act_fire_ask.h"
+#include "coop/props/prop_act_health.h"
 #include "coop/object_content/kinds/custom_picture_names.h"
 #include "coop/props/roomba_sync.h"
 #include "coop/props/snack_act.h"
@@ -91,6 +92,7 @@ void OnDisconnect() {
     COOP_CLEANUP_STEP("disconnect", coop::prop_pry_host::OnDisconnect());  // the host's pry counters (a sender's queue goes with its slot)
     COOP_CLEANUP_STEP("disconnect", coop::prop_act_state::OnDisconnect());  // the states held, the told states and the tallies
     COOP_CLEANUP_STEP("disconnect", coop::prop_act_fire::OnDisconnect());  // the copies' fire cancels, counted
+    COOP_CLEANUP_STEP("disconnect", coop::prop_act_health::OnDisconnect());  // the marks, the remembered figures and the counts
     COOP_CLEANUP_STEP("disconnect", coop::prop_act_fire_ask::OnDisconnect());  // the light queues and the ask counters
     COOP_CLEANUP_STEP("disconnect", coop::object_content::custom_picture::OnDisconnect());  // the counts said
     COOP_CLEANUP_STEP("disconnect", coop::roomba_sync::OnDisconnect());  // the cleaners known, the presses and states queued

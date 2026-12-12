@@ -33,7 +33,17 @@ void Tick();
 // they were last told. Called from the family's own seams, and from the hive's pollination at the signature's steps. `kind` 0 is the
 // prop's level; the kind of an event family on the prop's class tells that event (a class has one level kind and any number of
 // events, each state keyed by its element id and kind).
-void Changed(void* prop, uint8_t kind = 0);
+// True when a state went out (a change test that found nothing new, or no connected client, is false).
+bool Changed(void* prop, uint8_t kind = 0);
+
+// CLIENT: this client authors `prop` and its state of `kind` (a family that takes reports, Family::acceptReport) differs from what it last
+// took or reported: it is sent to the host, which judges and relays it. True when it went out.
+bool Report(void* prop, uint8_t kind);
+
+// HOST: a client's PropActState, from `slot`. Only a kind whose family takes reports is read (the family's acceptReport judges the
+// sender and writes the host's copy); the state is then relayed to every client but the sender, whose own copy is the truth. Anything
+// else is counted and said once per kind.
+void OnReport(uint8_t slot, const coop::net::PropActStatePayload& p);
 
 // HOST: the prop's state to one slot, as a repeat of what the host holds: an aborted commit's copy is put back, and the asker of a
 // refused ask is answered with it (prop_act_host sends it for any refused ask whose target a state family covers), so a copy that
@@ -75,6 +85,11 @@ struct Counts {
     uint32_t held = 0;         // states held for a copy not bound yet, now
     uint32_t heldDropped = 0;  // states past the bound of the held, dropped (said)
     uint32_t rejected = 0;     // a kind no family owns, or a state its family refuses
+    uint32_t reported = 0;     // CLIENT: a state of an authored prop sent to the host
+    // HOST: a client's report
+    uint32_t reports = 0;      // received
+    uint32_t reportsTaken = 0;     // judged good, written and relayed
+    uint32_t reportsRefused = 0;   // a kind with no reporting family, a join flag, bad bytes, a gone prop, or the family's refusal
 };
 Counts Read();   // a copy of this session's counts, `held` being the states held now
 // The snapshot states of one family's kind: sent to joiners (HOST), taken as a joiner's (CLIENT), and held now (CLIENT), so a drill

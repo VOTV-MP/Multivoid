@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 363;
+inline constexpr uint16_t kProtocolVersion = 364;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -2744,7 +2744,7 @@ struct PhotoFlashAskPayload {
 static_assert(sizeof(PhotoFlashAskPayload) == 16, "PhotoFlashAskPayload must be 16 bytes");
 
 // A state family's prop (PropActState): its element id, the family's state kind (1 a treasure chest, 2 a bee box, 3 a switch, 4 a
-// butter churn's crank, 5 its level, 6 a vending machine, 7 a wasp nest, 8 a dodecahedron, 9 a rune, 10 fire, 11 an arir crate's alarm, 12 a stock prop (six bytes, coop/props/prop_act_kit), 13 a kitchen machine (ten), 14 a gadget (six), 15 a safe's lock and code (six), 16 a curio (six), 17 a critter (six), 18 a custom picture's name (0 to 60 bytes)) and the
+// butter churn's crank, 5 its level, 6 a vending machine, 7 a wasp nest, 8 a dodecahedron, 9 a rune, 10 fire, 11 an arir crate's alarm, 12 a stock prop (six bytes, coop/props/prop_act_kit), 13 a kitchen machine (ten), 14 a gadget (six), 15 a safe's lock and code (six), 16 a curio (six), 17 a critter (six), 18 a custom picture's name (0 to 60 bytes), 19 a prop's health (a float, four bytes)) and the
 // family's own bytes of
 // state, `len` of them (a chest's one byte of flags; a hive's flags byte and its honey; a switch's on byte and its level byte; a
 // churn's crank one byte, its level the milk as a float and a butter byte; a vending machine's balance as an int32, a count byte and
@@ -2754,7 +2754,8 @@ static_assert(sizeof(PhotoFlashAskPayload) == 16, "PhotoFlashAskPayload must be 
 // digits; a curio's and a critter's the same six, the prop's place in the family's class list, its flags and an int32 value).
 // The wire carries the 8 bytes before `bytes` and `len` bytes after them (the ShotReport shape). `join` is 1 for a joiner's
 // snapshot, which plays no transition. `pad` is zero, and a receiver refuses a message that sets it; the family's own `valid`
-// demands its exact length.
+// demands its exact length. The host sends every kind; a CLIENT sends one kind only, 19 (a prop it authors, damaged: its health),
+// which the host judges and relays to the other clients (MediaDeviceState's way, one kind both ways).
 inline constexpr uint8_t kPropActStateMaxBytes = 200;
 struct PropActStatePayload {
     uint32_t eid;
@@ -3794,7 +3795,11 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      // coop/object_content/kinds/custom_picture_names) carries op 1 (show a host picture) and the
                                      // first 8 bytes of its id in verb[1..8], or op 2 (clear); its state kind is 18, the piece's
                                      // `filename`: 0 to 60 printable ASCII bytes.
-                                     PictureName = 35 };
+                                     PictureName = 35,
+                                     // PropHealth (an aspect of any prop: the health of its physicsImpact component,
+                                     // coop/props/prop_act_health) has no verb: state kind 19, a float. The host tells it, and a
+                                     // client that authors the prop reports it.
+                                     PropHealth = 36 };
 enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5, Dead = 6 };
 inline constexpr uint8_t kPropActReasons = 7;   // Granted..Dead: the per-reason counter width
 

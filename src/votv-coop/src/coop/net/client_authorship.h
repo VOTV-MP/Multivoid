@@ -40,6 +40,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::FoodRelease:
     case ReliableKind::FoodHand:
     case ReliableKind::MediaDeviceState:
+    case ReliableKind::PropActState:   // the host's, and one kind a client reports: its authored prop's health (prop_act_state::OnReport)
     case ReliableKind::PlantEdit:
     case ReliableKind::HandRecord:
     case ReliableKind::RoombaIntent:
@@ -294,7 +295,6 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::FoodState:
     case ReliableKind::PlantState:
     case ReliableKind::RoombaState:
-    case ReliableKind::PropActState:
     case ReliableKind::PictureId:     // the host's picture table: no client authors a row
     case ReliableKind::PictureDeny:   // the host's refusal of a Want: no client authors one
     case ReliableKind::WindowDraw:    // the host's numbered draw of its window: no client authors one

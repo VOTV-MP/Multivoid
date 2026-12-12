@@ -305,7 +305,10 @@ uint32_t g_loadsSaid = 0;
 // numbers can be told from the save's and from the host's word.
 void PostLoad(const sg::Call& c) {
     if (!c.object) return;
-    if (IsHost()) return coop::prop_act_state::Changed(c.object);
+    if (IsHost()) {
+        coop::prop_act_state::Changed(c.object);
+        return;
+    }
     if (!IsClient()) return;
     if (const int32_t* const b = Balance(c.object)) {
         LoadRun& r = g_loads[c.object];   // by machine: two machines' runs are never one count

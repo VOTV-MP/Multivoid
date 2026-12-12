@@ -47,5 +47,8 @@ void ForEachBurningObject(void (*visit)(void* ctx, void* actor), void* ctx);
 // live component or the component declares no `health`. Game thread.
 bool ReadImpactHealth(void* prop, float& out);
 bool WriteImpactHealth(void* prop, float health);
+// The figure the component's `init` sets its health to: `damageData.health` on the same component. False under the same
+// conditions as ReadImpactHealth, or when the struct's member does not resolve. Game thread.
+bool ReadImpactMaxHealth(void* prop, float& out);
 
 }  // namespace ue_wrap::prop

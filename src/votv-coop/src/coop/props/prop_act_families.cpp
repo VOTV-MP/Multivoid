@@ -93,6 +93,7 @@ const Member* FindMember(const std::vector<Member>& sorted, void* cls) {
 
 // The pointers a family's apply mode dereferences on the host or the client; a null one is a crash on a peer's ask.
 bool IsComplete(const Family& f) {
+    if (f.acceptReport && !f.aspect) return false;   // a client's report is an aspect's alone
     if (f.aspect) {   // a state of any element with no verb: its own snapshot stands where the class sweep would
         if (f.apply != Apply::None || f.stateKind == 0 || f.stateClasses || f.targetClasses || f.event) return false;
         if (f.watchCount != 0 && !f.watches) return false;

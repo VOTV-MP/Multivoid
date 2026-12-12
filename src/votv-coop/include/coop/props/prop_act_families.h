@@ -139,6 +139,13 @@ struct Family {
     void (*snapshotVisit)(void (*emit)(void* ctx, void* actor), void* ctx) = nullptr;
     // Once at the session's start, either role: the family's own declarations (the fields its state owns in the record lane).
     void (*install)() = nullptr;
+    // HOST, an aspect only: a CLIENT's report of this aspect's state, the way MediaDeviceState is one kind both ways. Judges the
+    // sender (`slot`: it must be the author of `prop`'s state), writes the host's copy and returns true; `buf` may be corrected in
+    // place, and the state engine then relays it to every other client. False refuses it (the family counts and says why). The
+    // wire carries a client's state of such a kind and no other (prop_act_state::OnReport).
+    bool (*acceptReport)(uint8_t slot, void* prop, uint8_t* buf, uint8_t len) = nullptr;
+    // CLIENT: the world under the session changed (prop_act_state::OnClientWorldReady): what the family keeps per element goes.
+    void (*onWorldReady)() = nullptr;
 };
 
 // Registers an entry at static initialisation. A file's entries are registered by one `static const Registrar` each; the

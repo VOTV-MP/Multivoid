@@ -23,6 +23,11 @@ class Session;
 
 namespace coop::props::prop_damage_gate {
 
+// The damage that runs is carried as the prop's health (coop/props/prop_act_health): post watches on these same two bodies mark the
+// prop, and its author sends the figure the damage left. The host's damage reaches every client's copy, and a client's damage on a
+// prop it authors (the calls this gate lets run) reaches the host, which judges the report and relays it. A call this gate cancels
+// changes nothing, so it marks nothing.
+
 // True when this machine authors the prop's motion: it holds the prop in a hand grab, it threw it, or its prop-syncer
 // episode names it. Read by the hit intent's prop target too. Game thread.
 bool AuthoredHere(void* prop);

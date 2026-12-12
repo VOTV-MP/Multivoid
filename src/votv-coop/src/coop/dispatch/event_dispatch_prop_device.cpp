@@ -147,14 +147,16 @@ bool HandlePropDeviceEvent(net::Session& session,
         break;
     }
     case net::ReliableKind::PropActState: {
-        // HOST->ALL (coop/props/prop_act_state). The wire carries the 8-byte head and `len` bytes after it, so the length is
-        // the head's plus `len` (the ShotReport precedent) and `len` is within the cap, and a zero pad; a kind no family
-        // owns, or bytes its family refuses, is dropped by the engine.
+        // HOST->ALL (coop/props/prop_act_state), and a client's report of its authored prop's health to the host
+        // (prop_act_state::OnReport, which reads a kind whose family takes reports and no other). The wire carries the 8-byte
+        // head and `len` bytes after it, so the length is the head's plus `len` (the ShotReport precedent) and `len` is
+        // within the cap, and a zero pad; a kind no family owns, or bytes its family refuses, is dropped by the engine.
         constexpr size_t kHead = offsetof(net::PropActStatePayload, bytes);
         net::PropActStatePayload p{};
-        if (session.role() == net::Role::Host || msg.payloadLen < kHead) {
-            UE_LOGW("event_feed: a prop state the wrong way or of %zu bytes from slot %d -- dropping",
-                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
+        const bool toHost = session.role() == net::Role::Host;
+        if (msg.payloadLen < kHead || (toHost && (msg.senderPeerSlot <= 0 || msg.senderPeerSlot >= net::kMaxPeers))) {
+            UE_LOGW("event_feed: a prop state of %zu bytes from slot %d -- dropping", static_cast<size_t>(msg.payloadLen),
+                    msg.senderPeerSlot);
             break;
         }
         std::memcpy(&p, msg.payload, kHead);
@@ -168,7 +170,8 @@ bool HandlePropDeviceEvent(net::Session& session,
             UE_LOGW("event_feed: a prop state malformed -- dropping");
             break;
         }
-        ::coop::prop_act_state::OnState(p);
+        if (toHost) ::coop::prop_act_state::OnReport(static_cast<uint8_t>(msg.senderPeerSlot), p);
+        else ::coop::prop_act_state::OnState(p);
         break;
     }
     case net::ReliableKind::PictureId: {

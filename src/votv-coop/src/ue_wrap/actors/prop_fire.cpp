@@ -49,20 +49,43 @@ bool PropFlameBaseValid(void* prop) {
 
 namespace {
 
-// The address of the prop's physicsImpact component's `health`; null when either is not there.
-float* ImpactHealth(void* prop) {
+// The prop's physicsImpact component; null when there is none or it is not live.
+void* ImpactComp(void* prop) {
     static reflection::InstanceOffset kImpact{L"physicsImpact"};
-    static reflection::InstanceOffset kHealth{L"health"};
     const int32_t off = prop ? kImpact.Of(prop) : -1;
     if (off < 0) return nullptr;
     void* comp = nullptr;
     std::memcpy(&comp, reinterpret_cast<const uint8_t*>(prop) + off, sizeof(comp));
-    if (!comp || !reflection::IsLive(comp)) return nullptr;
-    const int32_t h = kHealth.Of(comp);
+    return comp && reflection::IsLive(comp) ? comp : nullptr;
+}
+
+// The address of the prop's physicsImpact component's `health`; null when either is not there.
+float* ImpactHealth(void* prop) {
+    static reflection::InstanceOffset kHealth{L"health"};
+    void* const comp = ImpactComp(prop);
+    const int32_t h = comp ? kHealth.Of(comp) : -1;
     return h < 0 ? nullptr : reinterpret_cast<float*>(reinterpret_cast<uint8_t*>(comp) + h);
 }
 
 }  // namespace
+
+bool ReadImpactMaxHealth(void* prop, float& out) {
+    static int32_t s_data = -1, s_max = -1;
+    static bool s_resolved = false;
+    void* const comp = ImpactComp(prop);
+    if (!comp) return false;
+    if (!s_resolved) {
+        void* const cls = reflection::ClassOf(comp);
+        void* const st = reflection::PropertyInnerStruct(cls, L"damageData");
+        s_data = reflection::FindPropertyOffset(cls, L"damageData");
+        s_max = st ? reflection::FindPropertyOffsetByPrefix(st, L"health_") : -1;
+        s_resolved = true;
+        if (s_data < 0 || s_max < 0) UE_LOGW("prop_fire: comp_physicsImpact_C's damageData.health did not resolve (%d+%d)", s_data, s_max);
+    }
+    if (s_data < 0 || s_max < 0) return false;
+    std::memcpy(&out, reinterpret_cast<const uint8_t*>(comp) + s_data + s_max, sizeof(out));
+    return true;
+}
 
 bool ReadImpactHealth(void* prop, float& out) {
     const float* const p = ImpactHealth(prop);
