@@ -102,7 +102,8 @@ void Draw(ImDrawList* dl,
 
 // Wrap a UTF-8 line into at most `maxRows` rows (`outRows` is cleared first): the parsed segments flow
 // left to right, an emote taking `emoteAdvancePx` and text breaking at the font's word-wrap positions.
-// `nickBegin`/`nickLen` mark the speaker's nick span, which must already fit the line.
+// `nickBegin`/`nickLen` mark the speaker's nick span, which must already fit the line. `plainText` reads
+// the whole line as one run of plain text: no tags, no emotes (the dev red chat_bubble_rich_off).
 void WrapRichText(std::string_view line,
                   size_t nickBegin,
                   size_t nickLen,
@@ -111,7 +112,8 @@ void WrapRichText(std::string_view line,
                   float wrapW,
                   float emoteAdvancePx,
                   int maxRows,
-                  std::vector<RichRow>& outRows);
+                  std::vector<RichRow>& outRows,
+                  bool plainText = false);
 
 // Draw one wrapped row with its top-left at `pos`. `scaleMul` scales text, emotes and advances uniformly
 // without re-wrapping (distance and pop-in scaling on an overhead bubble). Animated characters take their

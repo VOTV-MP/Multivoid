@@ -25,4 +25,17 @@ bool IsActive();
 // overlay's ImGui frame (render thread) when IsActive().
 void Render();
 
+// What the overhead bubble of one peer slot drew, read from the wrap cache the draw reads. Set by the first
+// frame that draws the bubble past its pop-in with the emoji atlas settled (up or off), and kept until the
+// slot's next bubble line; `emotes` counts the emote pieces of its rows, `effectEmotes` those with a spin, shake
+// or pulse, `animatedRuns` the text pieces under [shake] or [rainbow]. Any thread.
+struct BubbleProbe {
+    bool     seen = false;
+    unsigned rows = 0;
+    unsigned emotes = 0;
+    unsigned effectEmotes = 0;
+    unsigned animatedRuns = 0;
+};
+BubbleProbe ReadBubbleProbe(int slot);
+
 }  // namespace ui::hud

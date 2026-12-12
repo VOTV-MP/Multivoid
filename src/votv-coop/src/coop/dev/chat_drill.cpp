@@ -6,6 +6,7 @@
 #include "coop/comms/chat_sync.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/chat_drill_bubble.h"
 #include "coop/dev/chat_drill_complete.h"
 #include "coop/dev/chat_drill_rich.h"
 #include "coop/dev/drill_chat_pace.h"
@@ -35,13 +36,14 @@ namespace {
 
 namespace CF = coop::chat_feed;
 
-enum class Arm : uint8_t { Off, History, Seed, I18n, Span, Complete, Rich };
+enum class Arm : uint8_t { Off, History, Seed, I18n, Span, Complete, Rich, Bubble };
 
 Arm ArmNow() {
     static const Arm arm = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::chat_drill);
         return v == "history" ? Arm::History : v == "seed" ? Arm::Seed : v == "i18n" ? Arm::I18n
-             : v == "span" ? Arm::Span : v == "complete" ? Arm::Complete : v == "rich" ? Arm::Rich : Arm::Off;
+             : v == "span" ? Arm::Span : v == "complete" ? Arm::Complete : v == "rich" ? Arm::Rich
+             : v == "bubble" ? Arm::Bubble : Arm::Off;
     }();
     return arm;
 }
@@ -410,6 +412,7 @@ bool Begin(coop::net::Session* session) {
         break;
     case Arm::Complete:  // taken in Tick; never reaches Begin
     case Arm::Rich:      // likewise
+    case Arm::Bubble:    // likewise
     case Arm::Off:
         g_phase = Phase::Done;
         break;
@@ -482,6 +485,10 @@ void Tick(coop::net::Session* session) {
     }
     if (ArmNow() == Arm::Rich) {
         coop::dev::chat_drill_rich::Tick(session);
+        return;
+    }
+    if (ArmNow() == Arm::Bubble) {
+        coop::dev::chat_drill_bubble::Tick(session);
         return;
     }
     if (g_phase == Phase::Ready && !Begin(session)) return;
@@ -581,6 +588,7 @@ void Tick(coop::net::Session* session) {
 void OnDisconnect() {
     if (ArmNow() == Arm::Complete) coop::dev::chat_drill_complete::OnDisconnect();
     if (ArmNow() == Arm::Rich) coop::dev::chat_drill_rich::OnDisconnect();
+    if (ArmNow() == Arm::Bubble) coop::dev::chat_drill_bubble::OnDisconnect();
     if (g_chatOpened) CF::SetChatOpen(false);
     g_chatOpened = false;
     g_phase = Phase::Ready;

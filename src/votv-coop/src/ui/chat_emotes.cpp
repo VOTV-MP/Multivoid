@@ -301,11 +301,19 @@ void WrapRichText(std::string_view line,
                   float wrapW,
                   float emoteAdvancePx,
                   int maxRows,
-                  std::vector<RichRow>& outRows) {
+                  std::vector<RichRow>& outRows,
+                  bool plainText) {
     outRows.clear();
     if (!font || maxRows <= 0) return;
 
-    const auto segs = coop::chat_rich::Parse(line, nickBegin, nickLen, &HasEmoteCb, nullptr);
+    std::vector<coop::chat_rich::Segment> segs;
+    if (plainText) {
+        coop::chat_rich::Segment whole;
+        whole.text.assign(line);
+        segs.push_back(std::move(whole));
+    } else {
+        segs = coop::chat_rich::Parse(line, nickBegin, nickLen, &HasEmoteCb, nullptr);
+    }
     const float scale = px / font->LegacySize;
 
     RichRow cur;

@@ -1,0 +1,27 @@
+// coop/dev/chat_drill_bubble.h -- the chat drill's bubble arm (ini chat_drill=bubble / env VOTVCOOP_CHAT_DRILL; the host
+// and client 1): an overhead chat bubble draws a line's emotes and its [shake] run, judged on the host from what the
+// bubble's own wrap cache holds (ui/hud.h, ReadBubbleProbe), never from pixels.
+//
+// The host says "[chat-drill] host load" at once, which puts a line in its feed and so starts the emoji atlas, then
+// waits for the atlas to settle and for client 1's nameplate to be on its screen (the puppet-frame rig frames it).
+// Then it says "[chat-drill] host go". Client 1 says that line's cue and sends ONE line, ":smile: :smile:spin
+// [shake]rich bubble[/shake]", and prints "[CHAT-DRILL] c1 BUBBLE SAID". The host's verdict is decided by an event:
+// the first frame that draws c1's bubble past its pop-in with the atlas settled. PASS when that bubble holds an
+// emote, an emote with an effect and an animated run; FAIL otherwise, and when the atlas ended off.
+// [CHAT-DRILL]: "host PASS", "host FAIL: <why>" or "host ABORT: INVALID, <what it waited for>", with the same
+// ending as `rig: VERDICT chat-bubble PASS|FAIL|INVALID`. A client prints "c1 ABORT: INVALID, ..." when the go never came.
+// Red: chat_bubble_rich_off (the bubble draws plain text), which must end FAIL.
+
+#pragma once
+
+namespace coop::net { class Session; }
+
+namespace coop::dev::chat_drill_bubble {
+
+// Advance this peer's phases; called by chat_drill while its arm is `bubble`. Game thread.
+void Tick(coop::net::Session* session);
+
+// The session ended: the phases start over.
+void OnDisconnect();
+
+}  // namespace coop::dev::chat_drill_bubble
