@@ -80,6 +80,10 @@ bool ReadPutState(void* screen, PutState& out, const char** failed = nullptr);
 // The screen's em_take, the hotbar_1 key's verb. False when it does not resolve or the call fails.
 bool RunPut(void* screen);
 
+// Select record `index` of the player's own pane on `screen` as a click on it would: the screen's `selected` written, its
+// updSelect run. False, nothing done, when the screen is not live or a field or the call does not resolve.
+bool SelectRecord(void* screen, int32_t index);
+
 // The gamemode's playerContainer, the player's own inventory actor; null when the gamemode or the field does not resolve.
 void* PlayerContainer();
 

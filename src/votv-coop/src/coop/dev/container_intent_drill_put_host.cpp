@@ -155,7 +155,7 @@ bool SpawnFixture(const FVector& at, const FVector& fwd) {
         return false;
     }
     g_hItem.Set(item);
-    if (arm == Arm::PutDeadline || arm == Arm::PutJoin) {   // the next put of the lapsed sender, the joiner's put: a second item
+    if (arm == Arm::PutDeadline || arm == Arm::PutJoin || arm == Arm::PutShift) {   // the next put of the lapsed sender, the joiner's put: a second item
         void* item2 = E::SpawnActor(itemCls, Place(at, fwd, kItemAheadCm, -kItemSideCm));
         if (!item2) {
             Fail("the second item the client takes did not spawn");
@@ -301,7 +301,7 @@ void StepHostBind() {
     void* item = g_hItem.Get();
     void* item2 = g_hItem2.Get();
     void* item3 = g_hItem3.Get();
-    if (!target || (PutHasItem(ArmOf()) && !item) || ((ArmOf() == Arm::PutDeadline || ArmOf() == Arm::PutJoin) && !item2) ||
+    if (!target || (PutHasItem(ArmOf()) && !item) || ((ArmOf() == Arm::PutDeadline || ArmOf() == Arm::PutJoin || ArmOf() == Arm::PutShift) && !item2) ||
         (ArmOf() == Arm::PutJoin && !item3)) {
         Fail("a fixture actor died before the client took it");
         return;

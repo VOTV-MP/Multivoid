@@ -73,7 +73,7 @@ constexpr ArmRow kArms[] = {{"take", Arm::Take},     {"settle", Arm::Settle}, {"
                             {"puthidden", Arm::PutHidden}, {"putnested", Arm::PutNested}, {"putempty", Arm::PutEmpty},
                             {"puthover", Arm::PutHover}, {"putreserved", Arm::PutReserved}, {"putfull", Arm::PutFull},
                             {"putfullhand", Arm::PutFullHand}, {"putdepart", Arm::PutDepart},
-                            {"putdeadline", Arm::PutDeadline}, {"putowed", Arm::PutOwed}, {"putjoin", Arm::PutJoin},
+                            {"putdeadline", Arm::PutDeadline}, {"putowed", Arm::PutOwed}, {"putjoin", Arm::PutJoin}, {"putshift", Arm::PutShift},
                             {"throwhand", Arm::ThrowHand}, {"throwgrab", Arm::ThrowGrab}, {"throwhostgrab", Arm::ThrowHostGrab},
                             {"throwclamp", Arm::ThrowClamp}, {"throwplace", Arm::ThrowPlace}, {"throwjoin", Arm::ThrowJoin},
                             {"throwdepart", Arm::ThrowDepart}, {"throwtouch", Arm::ThrowTouch}, {"throwinto", Arm::ThrowInto}};
@@ -142,6 +142,7 @@ void Disarm() {
     AH::dev::CountPutJudgements(false);
     AR::dev::DoubleDone(false);
     AR::dev::NoHoverGuard(false);
+    AR::dev::NoReselect(false);
     AR::dev::NoHandTable(false);
     AR::dev::NoOverlapCancel(false);
     RoomRestore();

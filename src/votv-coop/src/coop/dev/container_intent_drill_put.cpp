@@ -82,7 +82,8 @@ constexpr uint64_t kSettleMs       = 1500;    // the act's end (or the no-put wi
 
 bool IsRecordArm(Arm a) {   // R2 after a pocket
     return a == Arm::PutRecord || a == Arm::PutNested || a == Arm::PutEmpty || a == Arm::PutHover || a == Arm::PutReserved ||
-           a == Arm::PutFull || a == Arm::PutDepart || a == Arm::PutDeadline || a == Arm::PutOwed || a == Arm::PutJoin;
+           a == Arm::PutFull || a == Arm::PutDepart || a == Arm::PutDeadline || a == Arm::PutOwed || a == Arm::PutJoin ||
+           a == Arm::PutShift;
 }
 bool IsHandArm(Arm a) { return a == Arm::PutHand || a == Arm::PutFood || a == Arm::PutFullHand; }   // R3, walking
 
@@ -675,6 +676,7 @@ const wchar_t* PutItemClass(Arm a) {
     case Arm::PutDeadline:
     case Arm::PutOwed:
     case Arm::PutJoin:
+    case Arm::PutShift:
     case Arm::PutHand:   return RD::kDriveClass;
     case Arm::PutFood:   return kFoodClass;
     case Arm::PutNested:
@@ -727,6 +729,33 @@ void PutToSettle() { ToSettle(); }
 void PutEnterHook() { CNext(CStep::Hook); }
 bool PutAskR2(void* ui) { return AskR2(ui); }
 bool PutHoverSlot(void* ui, void* slot) { return HoverSlot(ui, slot); }
+
+bool PutMoveSelection(void* ui, int32_t& from, int32_t& to, char* why, size_t whyLen) {
+    from = to = -1;
+    CV::PutState st{};
+    const char* failed = "";
+    ue_wrap::inventory::LivePersonalStore store;
+    if (!CV::ReadPutState(ui, st, &failed) || st.hovered || !st.takeEnabled || st.index < 0 ||
+        !ue_wrap::inventory::ReadLivePersonalStore(store)) {
+        std::snprintf(why, whyLen, "the screen does not read as a put under the parked replay (%s)", failed);
+        return false;
+    }
+    from = st.index;
+    for (size_t i = store.records.size(); i-- > 0 && to < 0;)
+        if (static_cast<int32_t>(i) != from && store.records[i].className == PutItemClass(ArmOf())) to = static_cast<int32_t>(i);
+    const int32_t off = R::FindPropertyOffset(R::ClassOf(ui), L"selected");
+    if (to < 0 || off < 0) {
+        std::snprintf(why, whyLen, "the own inventory holds no second %ls to select", PutItemClass(ArmOf()));
+        return false;
+    }
+    std::memcpy(static_cast<uint8_t*>(ui) + off, &to, sizeof(to));
+    RD::CallNoArg(ui, L"updSelect");
+    if (!CV::ReadPutState(ui, st, &failed) || st.hovered || !st.takeEnabled || st.index != to) {
+        std::snprintf(why, whyLen, "the selection did not move to item %d (index=%d, %s)", to, st.index, failed);
+        return false;
+    }
+    return true;
+}
 
 bool PutSelectOwnItem(void* ui, int32_t& sel, char* why, size_t whyLen) {
     sel = -1;

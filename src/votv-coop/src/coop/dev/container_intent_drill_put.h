@@ -53,7 +53,8 @@ inline int PutHostDelta(Arm a) {
     case Arm::PutFood:
     case Arm::PutEmpty:
     case Arm::PutReserved:
-    case Arm::PutDeadline: return 1;
+    case Arm::PutDeadline:
+    case Arm::PutShift:    return 1;
     case Arm::PutJoin:     return 3;
     default:               return 0;
     }
@@ -75,6 +76,9 @@ int PutStrayCount(const wchar_t* cls, void* target, void* skip = nullptr);
 // The own inventory's last record of the arm's item class selected on the open screen with the hover cleared, as the
 // hotbar key's put reads it; false, with `why` filled, when the screen does not read as a put of it. Both halves use it.
 bool PutSelectOwnItem(void* ui, int32_t& sel, char* why, size_t whyLen);
+// Moves the open screen's selection from the item it holds to the arm's other item of the same class (putshift, under the
+// parked replay). False, with `why` filled, when the screen does not read as a put or no second item is held.
+bool PutMoveSelection(void* ui, int32_t& from, int32_t& to, char* why, size_t whyLen);
 
 // The host's half: its steps, and its state back to the start.
 void PutHostReset();

@@ -27,7 +27,7 @@ struct ItemKey {
 
 enum class Arm : uint8_t { Off, Take, Settle, Abort, Deadline, Double, Ghost, Held, Race, Two, Sale, Depart, Room,
                            Forge, Unasked, PutRecord, PutHand, PutFood, PutHidden, PutNested, PutEmpty, PutHover, PutReserved, PutFull,
-                           PutFullHand, PutDepart, PutDeadline, PutOwed, PutJoin, ThrowHand, ThrowGrab, ThrowHostGrab, ThrowClamp,
+                           PutFullHand, PutDepart, PutDeadline, PutOwed, PutJoin, PutShift, ThrowHand, ThrowGrab, ThrowHostGrab, ThrowClamp,
                            ThrowPlace, ThrowJoin, ThrowDepart, ThrowTouch, ThrowInto };
 Arm ArmOf();
 const char* ArmName();
@@ -36,7 +36,7 @@ const char* ArmName();
 inline constexpr const char* kAppendDoneLine = "ci-drill append done";
 
 // The put arms are their own drill (container_intent_drill_put*.cpp): neither half picks a world container.
-inline bool IsPutArm(Arm a) { return a >= Arm::PutRecord && a <= Arm::PutJoin; }
+inline bool IsPutArm(Arm a) { return a >= Arm::PutRecord && a <= Arm::PutShift; }
 
 // The throw arms are their own drill too (container_intent_drill_throw*.cpp): a client throws a drive at a shared backpack.
 inline bool IsThrowArm(Arm a) { return a >= Arm::ThrowHand && a <= Arm::ThrowInto; }

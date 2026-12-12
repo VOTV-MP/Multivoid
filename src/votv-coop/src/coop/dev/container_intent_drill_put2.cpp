@@ -100,6 +100,22 @@ void StepPark() {
         KNext(K::Ended);
         return;
     }
+    case Arm::PutShift: {
+        // The selection moves to the other drive under the parked replay: the asked record is now at another index. The
+        // two drives are the same item, so the record the press would put is the asked one.
+        void* const ui = RD::Screen();
+        int32_t from = -1, to = -1;
+        char why[240];
+        if (!ui || !PutMoveSelection(ui, from, to, why, sizeof(why))) {
+            PutFail("%s", ui ? why : "the open screen is gone");
+            return;
+        }
+        UE_LOGI("[CI-DRILL] client putshift: the selection moved from item %d to item %d under the parked replay", from, to);
+        AR::dev::ReleaseReplay();
+        AR::dev::HoldReplay(false);
+        KNext(K::Ended);
+        return;
+    }
     case Arm::PutDepart:
         // The rig drops this client on the next line and relaunches it; nothing more runs in this life.
         DepartMarkParked();
@@ -143,7 +159,7 @@ void StepEnded() {
         }
         return;
     }
-    if (ArmOf() == Arm::PutHover || ArmOf() == Arm::PutJoin) {   // the verdict is the settle's
+    if (ArmOf() == Arm::PutHover || ArmOf() == Arm::PutJoin || ArmOf() == Arm::PutShift) {   // the verdict is the settle's
         PutToSettle();
         KNext(K::Idle);
         return;
@@ -413,7 +429,9 @@ void StepRestore() {
 void PutArmClientKnobs() {
     static const bool noHover = coop::config::ResolveFlag(::coop::config_registry::rows::container_act_no_hover_guard);
     static const bool noTable = coop::config::ResolveFlag(::coop::config_registry::rows::container_act_no_hand_table);
+    static const bool oldIndex = coop::config::ResolveFlag(::coop::config_registry::rows::container_act_no_reselect);
     if (noHover) AR::dev::NoHoverGuard(true);
+    if (oldIndex) AR::dev::NoReselect(true);
     if (noTable) AR::dev::NoHandTable(true);
 }
 
@@ -457,10 +475,11 @@ bool Put2IsJoiner() {
 
 bool Put2Hooked() {
     const Arm a = ArmOf();
-    return a == Arm::PutHover || a == Arm::PutDepart || a == Arm::PutDeadline || (a == Arm::PutJoin && !Put2IsJoiner());
+    return a == Arm::PutHover || a == Arm::PutDepart || a == Arm::PutDeadline || a == Arm::PutShift ||
+           (a == Arm::PutJoin && !Put2IsJoiner());
 }
 
-int Put2Pockets() { return ArmOf() == Arm::PutDeadline || (ArmOf() == Arm::PutJoin && !Put2IsJoiner()) ? 2 : 1; }
+int Put2Pockets() { return ArmOf() == Arm::PutDeadline || ArmOf() == Arm::PutShift || (ArmOf() == Arm::PutJoin && !Put2IsJoiner()) ? 2 : 1; }
 
 void Put2BeforeAsk() {
     if (!Put2Hooked()) return;

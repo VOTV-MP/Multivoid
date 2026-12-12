@@ -143,6 +143,8 @@ void DoubleDone(bool on);   // while on, a put's done commit is sent twice
 // hash, so the replay's em_take runs with the slot hovered and presses it. NoHandTable: the
 // hold-and-run hash leaves out no class's ticking fields (PutExclusionRowsOf answers none).
 void NoHoverGuard(bool on);
+// The putshift drill's red (CLIENT): R2's replay does not select the asked record again, so a selection that moved aborts the put.
+void NoReselect(bool on);
 void NoHandTable(bool on);
 // The throwinto and drone sack arms' red (CLIENT): the cancel of putObjectIn_overlap on a shared mirror, for every caller, is
 // skipped, so the BP body runs on the client.

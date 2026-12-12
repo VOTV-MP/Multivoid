@@ -67,7 +67,7 @@ CFG_FLAG(bracket_position_wait_off, "bracket_position_wait_off", "dev", false, "
     "Developer red arm: never set (CLIENT). Inside the snapshot bracket a host spawn that matches a neighbour by "
     "position binds it on arrival, as it did before the bracket's end was awaited, so the bracket's eid order decides "
     "whose actor each key gets and the join prop loss drill's rekey arm must fail.")
-CFG_ENUM(container_intent_drill, "container_intent_drill", "dev", "off", "off|take|settle|abort|deadline|double|ghost|held|race|two|sale|depart|room|forge|unasked|putrecord|puthand|putfood|puthidden|putnested|putempty|puthover|putreserved|putfull|putfullhand|putdepart|putdeadline|putowed|putjoin|throwhand|throwgrab|throwhostgrab|throwclamp|throwplace|throwjoin|throwdepart|throwtouch|throwinto",
+CFG_ENUM(container_intent_drill, "container_intent_drill", "dev", "off", "off|take|settle|abort|deadline|double|ghost|held|race|two|sale|depart|room|forge|unasked|putrecord|puthand|putfood|puthidden|putnested|putempty|puthover|putreserved|putfull|putfullhand|putdepart|putdeadline|putowed|putjoin|putshift|throwhand|throwgrab|throwhostgrab|throwclamp|throwplace|throwjoin|throwdepart|throwtouch|throwinto",
     "VOTVCOOP_CONTAINER_INTENT_DRILL",
     "Drill (BOTH peers): both pick the same shared container (the smallest element id, within 5000 cm of the player, "
     "that holds two records or more and that a nav route reaches; race, two, sale and room take one whose first record "
@@ -102,7 +102,9 @@ CFG_ENUM(container_intent_drill, "container_intent_drill", "dev", "off", "off|ta
     "second done of it is a bad commit, and the next put is answered Lapsed (red: container_act_no_lapse). putowed -- "
     "the host's insert answers NotReady (container_act_insert_notready=1 or 2): the put is given up after 30 tries and the "
     "client's mirror loses the phantom record; with 2 a take is then aborted and its restore must stay owed, never given "
-    "up, until the knob is set to 0. putjoin -- two clients (--observer): the first client's put is granted while the "
+    "up, until the knob is set to 0. putshift -- two drives are pocketed and the hotbar-key put of one is parked; the "
+    "selection moves to the other drive and the replay is released: the put must land, the asked drive selected again "
+    "by its record (red: container_act_no_reselect). putjoin -- two clients (--observer): the first client's put is granted while the "
     "second joins, the second asks the same target and waits at the head, then both commit. throwhand and throwgrab "
     "(run with container_route_census=1 on both peers) MEASURE a client throwing a drive at a shared backpack from about "
     "350 cm, from the hotbar hand or from a physics grab (throwhostgrab: the host grabs and throws, the client only traces): "
@@ -136,6 +138,9 @@ CFG_FLAG(container_slice_accept_red, "container_slice_accept_red", "dev", false,
 CFG_FLAG(container_act_no_hover_guard, "container_act_no_hover_guard", "dev", false, "VOTVCOOP_CONTAINER_ACT_NO_HOVER_GUARD",
     "Red arm for the put drill's puthover (CLIENT): the replay of a hotbar-key put no longer checks that no slot "
     "is hovered, so a slot hovered after the ask is pressed by the replay and its record is taken unjudged.")
+CFG_FLAG(container_act_no_reselect, "container_act_no_reselect", "dev", false, "VOTVCOOP_CONTAINER_ACT_NO_RESELECT",
+    "Red arm for the put drill's putshift (CLIENT): the replay of a hotbar-key put does not select the asked record again, "
+    "so a selection that moved aborts the put.")
 CFG_FLAG(container_act_no_reservation, "container_act_no_reservation", "dev", false, "VOTVCOOP_CONTAINER_ACT_NO_RESERVATION",
     "Red arm for the put drill's putreserved (HOST): a put's grant opens no reservation, so the host's own put "
     "into the same container is not refused while the client's put stands granted.")
