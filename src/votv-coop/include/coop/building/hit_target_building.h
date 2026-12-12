@@ -44,4 +44,13 @@ uint32_t UnboundCount();
 // [dev] CLIENT: the swings at a wall the red arm hit_off declined to claim.
 uint32_t DeclinedCount();
 
+// [dev] CLIENT: the path of an addDamage through ClientClaim. AskedCount: calls that reached it (any object). WallEntryCount:
+// those on a health wall. Of those, the exits that said nothing: NotInertCount (the client is not inert), NotLocalSwingCount
+// (the swing is not read as this machine's own player's), NotLiveActorCount (the object is not the mirror's live actor of its eid).
+uint32_t AskedCount();
+uint32_t WallEntryCount();
+uint32_t NotInertCount();
+uint32_t NotLocalSwingCount();
+uint32_t NotLiveActorCount();
+
 }  // namespace coop::hit_target_building

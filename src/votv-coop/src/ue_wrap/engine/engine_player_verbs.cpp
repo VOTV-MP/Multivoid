@@ -5,6 +5,11 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
+#include "ue_wrap/engine/hit_result.h"
+
+#include <cstdint>
+#include <vector>
 
 namespace ue_wrap::engine {
 namespace {
@@ -46,13 +51,23 @@ bool InvokePunch(void* player, const FVector& fullBody, const FVector& boneImp, 
     return Call(player, f);
 }
 
-bool InvokeMainPlayerAttack(void* player) {
+bool InvokeMainPlayerAttack(void* player, bool* hitOut, hit_result::Hit* struckOut) {
     void* fn = VerbOf(player, L"attack");
     if (!fn) return false;
-    ParamFrame f(fn);  // the out parameters stay zeroed and unread
+    ParamFrame f(fn);  // the out parameters start zeroed
     if (!f.valid()) return false;
-    return Call(player, f);
+    if (!Call(player, f)) return false;
+    if (hitOut) *hitOut = f.Get<uint8_t>(L"hit") != 0;
+    if (struckOut) {
+        *struckOut = hit_result::Hit{};
+        const int32_t bytes = R::FindParamSize(fn, L"OutputPin");
+        std::vector<uint8_t> raw(bytes > 0 ? static_cast<size_t>(bytes) : 0);
+        if (!raw.empty() && f.GetRaw(L"OutputPin", raw.data(), bytes)) hit_result::Parse(raw.data(), bytes, struckOut);
+    }
+    return true;
 }
+
+bool InvokeMainPlayerAttack(void* player) { return InvokeMainPlayerAttack(player, nullptr, nullptr); }
 
 bool InvokeMainPlayerIgnite(void* player, float fuel) {
     void* fn = VerbOf(player, L"ignite");

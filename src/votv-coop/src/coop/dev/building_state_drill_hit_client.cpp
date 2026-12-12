@@ -16,6 +16,7 @@
 #include "harness/autotest/peer_signal.h"
 #include "ue_wrap/actors/custom_wall.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_pawn.h"
 #include "ue_wrap/engine/engine_player_verbs.h"
@@ -34,6 +35,7 @@ namespace {
 namespace PS = harness::autotest::peer_signal;
 namespace E  = ue_wrap::engine;
 namespace CW = ue_wrap::custom_wall;
+namespace R  = ue_wrap::reflection;
 using ue_wrap::FVector;
 
 constexpr float kForgeFarCm = 100.f;   // wall_hit_far claims this far past the reach the judge allows
@@ -79,6 +81,7 @@ constexpr float    kReachCm = 40.f;         // the walk ends this close to the s
 constexpr int      kWalkDeadlineS = 120;
 constexpr int      kAimTicks = 2;           // the player's trace is read on a tick the aim has been held for
 constexpr int      kMaxSwings = 40;          // the host's word must come within this many swings (24 s), else INVALID
+constexpr int      kSaidSwings = 3;           // the swings of a leg whose struck object is logged
 constexpr float    kHealthTol = 0.01f;
 constexpr const wchar_t* kCrowbar = L"crowbar";
 constexpr const wchar_t* kCrowbarClass = L"prop_crowbar_C";
@@ -202,16 +205,31 @@ void Aim(void* me) {
     To(Phase::AwaitCrowbar);
 }
 
+// What the swing's own trace struck, said for the first kSaidSwings swings of the leg: the object the claim is asked about.
+void SayStruck(bool hit, const ue_wrap::hit_result::Hit& struck) {
+    if (g_swings > kSaidSwings) return;
+    const bool live = struck.actor && R::IsLive(struck.actor);
+    const bool comp = struck.component && R::IsLive(struck.component);
+    const std::wstring actorCls = live ? R::ClassNameOf(struck.actor) : std::wstring();
+    const std::wstring compName = comp ? R::ToString(R::NameOf(struck.component)) : std::wstring();
+    UE_LOGI("building-state: swing %d struck hit=%d actor=%ls copy=%d component=%ls at (%.0f,%.0f,%.0f)", g_swings, hit ? 1 : 0,
+            live ? actorCls.c_str() : L"null", live && struck.actor == CopyOf(g_eid) ? 1 : 0, comp ? compName.c_str() : L"null",
+            static_cast<double>(struck.location.X), static_cast<double>(struck.location.Y), static_cast<double>(struck.location.Z));
+}
+
 // One swing through the player's own attack. The forge legs move the claim of this swing alone.
 void Swing(void* me) {
     g_forging = true;
-    const bool ran = E::InvokeMainPlayerAttack(me);
+    bool hit = false;
+    ue_wrap::hit_result::Hit struck;
+    const bool ran = E::InvokeMainPlayerAttack(me, &hit, &struck);
     g_forging = false;
     ++g_swings;
     if (!ran) {
         End(Outcome::Invalid, "the client's attack call failed");
         return;
     }
+    SayStruck(hit, struck);
     // The red: the claim declined the swing at the wall, so the host is asked nothing and the wall stays as it was.
     if (CurrentArm() == Arm::HitOff && coop::hit_target_building::DeclinedCount() > 0) {
         End(Outcome::Fail, "a client's swing at a wall was not claimed");
@@ -244,8 +262,12 @@ void Swinging(void* me) {
     // A swing the host judged by the pose it held (no eye, not facing) is made again; the host's word is a served intent or
     // the expected refusal, and it is awaited for this many swings.
     if (g_swings >= kMaxSwings) {
-        End(Outcome::Invalid, "the host's word did not come in %d swings (claims unbound %u, declined %u)", g_swings,
-            coop::hit_target_building::UnboundCount(), coop::hit_target_building::DeclinedCount());
+        namespace HTB = coop::hit_target_building;
+        End(Outcome::Invalid,
+            "the host's word did not come in %d swings (claims unbound %u, declined %u; addDamage asked %u, on a health wall %u, "
+            "exits: not inert %u, not the local player's swing %u, not the live actor of its eid %u)",
+            g_swings, HTB::UnboundCount(), HTB::DeclinedCount(), HTB::AskedCount(), HTB::WallEntryCount(), HTB::NotInertCount(),
+            HTB::NotLocalSwingCount(), HTB::NotLiveActorCount());
         return;
     }
     g_swingMs = now;

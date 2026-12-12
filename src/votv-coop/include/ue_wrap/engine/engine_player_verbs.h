@@ -9,6 +9,8 @@
 
 #include "ue_wrap/core/types.h"
 
+namespace ue_wrap::hit_result { struct Hit; }
+
 namespace ue_wrap::engine {
 
 // mainPlayer_C::addDamage(actor, damage, hit, impact, skipSetting) on `player`. `actor` is the hit's source (null
@@ -25,6 +27,10 @@ bool InvokePunch(void* player, const FVector& fullBody, const FVector& boneImp, 
 // out parameters ignored. False when the player is not live, the function does not resolve, or the call faulted.
 // Game thread.
 bool InvokeMainPlayerAttack(void* player);
+
+// The same swing, with its out parameters read after the call: `hitOut` the `hit` flag, `struckOut` the `OutputPin`
+// FHitResult (what the swing's own trace struck; empty when the struct does not resolve). Either may be null.
+bool InvokeMainPlayerAttack(void* player, bool* hitOut, hit_result::Hit* struckOut);
 
 // mainPlayer_C::ignite(fuel) on `player`: lights the player, keeping the larger of `fuel` and the burn timer it
 // already has. False when the player is not live, the function does not resolve, or the call faulted. Game thread.

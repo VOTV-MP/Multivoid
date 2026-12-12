@@ -34,6 +34,13 @@ using ue_wrap::FVector;
 uint32_t g_unbound = 0;
 uint32_t g_declined = 0;
 bool     g_declinedSaid = false;
+// [dev] The path of a client's addDamage through ClientClaim: every call that reached it, the ones on a health wall, and the
+// wall's exits that said nothing.
+uint32_t g_asked = 0;
+uint32_t g_wallEntries = 0;
+uint32_t g_notInert = 0;
+uint32_t g_notLocalSwing = 0;
+uint32_t g_notLiveActor = 0;
 // The copies whose unbound swing has been said: an unbound copy has no element id, so the object stands for it.
 ue_wrap::ObjKeyedCache<bool, 8> g_unboundSaid;
 
@@ -75,8 +82,17 @@ void* WallOf(uint32_t eid) {
 }  // namespace
 
 uint32_t ClientClaim(const sg::Call& c, coop::hit_intent::Swing& swing) {
-    if (!c.object || !coop::building_inert::ClientMustCancel() || !IsHealthWall(c.object)) return EL::kInvalidId;
-    if (!coop::hit_intent::ReadLocalSwing(c, swing)) return EL::kInvalidId;
+    ++g_asked;
+    if (!c.object || !IsHealthWall(c.object)) return EL::kInvalidId;
+    ++g_wallEntries;
+    if (!coop::building_inert::ClientMustCancel()) {
+        ++g_notInert;
+        return EL::kInvalidId;
+    }
+    if (!coop::hit_intent::ReadLocalSwing(c, swing)) {
+        ++g_notLocalSwing;
+        return EL::kInvalidId;
+    }
 
     const EL::ElementId eid = EL::Registry::Get().EidForActor(c.object);
     if (eid == EL::kInvalidId) {
@@ -87,7 +103,10 @@ uint32_t ClientClaim(const sg::Call& c, coop::hit_intent::Swing& swing) {
         }
         return coop::hit_intent::kClaimedUnsent;
     }
-    if (EL::LiveActorOfType(eid, EL::ElementType::Building) != c.object) return EL::kInvalidId;
+    if (EL::LiveActorOfType(eid, EL::ElementType::Building) != c.object) {
+        ++g_notLiveActor;
+        return EL::kInvalidId;
+    }
 
     // [dev] building_state_drill=hit_off: the claim is not made, so the swing falls to building_inert's cancel and nothing is
     // asked of the host.
@@ -121,5 +140,15 @@ void OnDisconnect() {
 uint32_t UnboundCount() { return g_unbound; }
 
 uint32_t DeclinedCount() { return g_declined; }
+
+uint32_t AskedCount() { return g_asked; }
+
+uint32_t WallEntryCount() { return g_wallEntries; }
+
+uint32_t NotInertCount() { return g_notInert; }
+
+uint32_t NotLocalSwingCount() { return g_notLocalSwing; }
+
+uint32_t NotLiveActorCount() { return g_notLiveActor; }
 
 }  // namespace coop::hit_target_building
