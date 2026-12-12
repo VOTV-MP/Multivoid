@@ -397,7 +397,84 @@ void DescendProperty(const uint8_t* b, const std::wstring& type, const std::wstr
     }
 }
 
+void CollectProperty(const uint8_t* b, const std::wstring& path, const std::wstring& type, const std::wstring& inner, size_t pb,
+                     size_t pe, int depth, std::vector<Leaf>& out);
+
+// The tagged properties from `o` to their "None" as leaves under `prefix`; the offset after the "None", or kNoEnd.
+size_t CollectTagged(const uint8_t* b, size_t o, size_t end, int depth, const std::wstring& prefix, std::vector<Leaf>& out) {
+    Cursor c{b, end, o};
+    for (;;) {
+        const std::wstring name = c.FStr();
+        if (!c.ok || name.empty()) return kNoEnd;
+        if (name == L"None") return c.o;
+        const std::wstring type = c.FStr();
+        const int32_t size = c.Get<int32_t>();
+        c.Get<int32_t>();   // ArrayIndex
+        std::wstring inner;
+        if (type == L"StructProperty") { inner = c.FStr(); c.Skip(16); }
+        else if (type == L"BoolProperty") c.Skip(1);
+        else if (type == L"ByteProperty" || type == L"EnumProperty" || type == L"ArrayProperty" || type == L"SetProperty")
+            inner = c.FStr();
+        else if (type == L"MapProperty") { c.FStr(); c.FStr(); }
+        if (c.Get<uint8_t>()) c.Skip(16);
+        if (!c.ok || size < 0 || c.o + static_cast<size_t>(size) > end) return kNoEnd;
+        CollectProperty(b, prefix.empty() ? name : prefix + L"." + name, type, inner, c.o, c.o + static_cast<size_t>(size), depth,
+                        out);
+        c.o += static_cast<size_t>(size);
+    }
+}
+
+void CollectProperty(const uint8_t* b, const std::wstring& path, const std::wstring& type, const std::wstring& inner, size_t pb,
+                     size_t pe, int depth, std::vector<Leaf>& out) {
+    const size_t mark = out.size();
+    const auto whole = [&] { out.push_back({path, type, inner, std::vector<uint8_t>(b + pb, b + pe)}); };
+    if (depth < kMaxWalkDepth && type == L"StructProperty" && !IsNativeStruct(inner)) {
+        if (CollectTagged(b, pb, pe, depth + 1, path, out) != pe) { out.resize(mark); whole(); }
+        return;
+    }
+    if (depth < kMaxWalkDepth && type == L"ArrayProperty" && (inner == L"ObjectProperty" || inner == L"StructProperty")) {
+        Cursor c{b, pe, pb};
+        const int32_t count = c.Get<int32_t>();
+        bool parsed = c.ok && count >= 0;
+        if (parsed && inner == L"ObjectProperty") {
+            for (int32_t i = 0; i < count && c.ok; ++i) {
+                const size_t start = c.o;
+                c.FStr();
+                if (c.ok)
+                    out.push_back({path + L"[" + std::to_wstring(i) + L"]", L"ObjectProperty", L"",
+                                   std::vector<uint8_t>(b + start, b + c.o)});
+            }
+            parsed = c.ok && c.o == pe;
+        } else if (parsed) {
+            // The array's one tag for its elements, then the elements one after another (as DescendProperty reads them).
+            c.FStr();
+            c.FStr();
+            const int32_t size = c.Get<int32_t>();
+            c.Get<int32_t>();
+            const std::wstring structName = c.FStr();
+            c.Skip(16);
+            if (c.Get<uint8_t>()) c.Skip(16);
+            parsed = c.ok && !IsNativeStruct(structName) && size >= 0 && c.o + static_cast<size_t>(size) == pe;
+            size_t o = c.o;
+            for (int32_t i = 0; parsed && i < count && o != kNoEnd; ++i)
+                o = CollectTagged(b, o, pe, depth + 1, path + L"[" + std::to_wstring(i) + L"]", out);
+            parsed = parsed && o == pe;
+        }
+        if (parsed) return;
+        out.resize(mark);
+    }
+    whole();
+}
+
 }  // namespace
+
+std::vector<Leaf> Leaves(const TopProperty& p) {
+    std::vector<Leaf> out;
+    CollectProperty(p.bytes.data(), p.name, p.type, p.inner, 0, p.bytes.size(), 0, out);
+    // A property the walk found nothing to descend into is one leaf of its own name: not a decomposition.
+    if (out.size() == 1 && out[0].path == p.name) out.clear();
+    return out;
+}
 
 std::vector<ByteRange> NameValueRanges(const TopProperty& p) {
     std::vector<ByteRange> out;

@@ -90,6 +90,22 @@ struct ByteRange {
 // another process; a StrProperty or a TextProperty is data and is never in these ranges. Any thread.
 std::vector<ByteRange> NameValueRanges(const TopProperty& p);
 
+// One tagged property found under a top-level one: where it sits ("objectsData[3].obj"), its type, its tag's extra name and its
+// payload (an ObjectProperty's is the path as an FString).
+struct Leaf {
+    std::wstring         path;
+    std::wstring         type;
+    std::wstring         inner;
+    std::vector<uint8_t> bytes;
+};
+
+// Every tagged property under `p`, flattened in file order, by the walk NameValueRanges makes: a struct of the game's own and an
+// array of such structs are descended into (an element's properties are "name[i].property"), and the string of each element of
+// an ArrayProperty of ObjectProperty is a leaf of its own ("name[i]"); every other property is one leaf with its payload. For
+// comparing two states of a property tag by tag, so that one value that changed in size is one difference and not a shift of
+// every byte after it. Empty when `p` has nothing to descend into or the walk cannot parse it to its exact end. Any thread.
+std::vector<Leaf> Leaves(const TopProperty& p);
+
 // Every top-level property of a saveSlot_C file in file order, each with its raw payload: for a dev check that
 // two states of one file differ only where they should (the hosting window's rules write). The same tag walk as
 // ReadSlotMeta and ReadSlotPreview. Reads the whole file's payload into memory, so a dev tool's call, not a

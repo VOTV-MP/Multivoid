@@ -4,6 +4,7 @@
 
 #include "coop/text/utf8_codec.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/loaded_object.h"
 #include "ue_wrap/engine/gvas_meta.h"
 #include "ue_wrap/engine/save_browser.h"
 #include "ue_wrap/world/game_rules.h"
@@ -11,6 +12,8 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <map>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -47,21 +50,22 @@ const GR::RuleField* Find(const std::vector<GR::RuleField>& v, const std::string
 // the game's save is a DELTA against the class default (a tag whose value is the default is not written), and its own rules
 // editor (ui_saveSlots.rulesSaved: LoadGameFromSlot, set localGameRules, SaveGameToSlot, ui_saveSlots.cpp:795-797 and :864)
 // re-saves the same way, so it drops the same tags; loading puts the default back, so no data changes. Judged by value
-// against the saveSlot_C default object for Int, Float, Bool, plain Byte, Str and Name. One object reference is a known drop,
-// and only in the DROPPED direction (in the original file, gone from the rewritten one): the save's `GameMode`, which a save
-// written in a world holds as the path of that world's gamemode actor (measured on the rig's own save; its class default is
-// null). A reference into a level (the path holds ":PersistentLevel") can only resolve with that level loaded, so the menu's
-// load reads it as null and the re-save drops it. Any other name, an object reference ADDED to the rewritten file, any other
-// type, and any differing value is a FAIL. Each tolerated property is named once in the log.
+// against the saveSlot_C default object for Int, Float, Bool, plain Byte, Str and Name. An object reference is a drop only in
+// the DROPPED direction (in the original file, gone from the rewritten one), and only when the engine holds no object of
+// that path at the menu (ue_wrap/core/loaded_object): the game's loader finds a saved reference in memory, so one into a level
+// that is not loaded reads back as null and the re-save drops it (the save's `GameMode` is one, the path of the gamemode
+// actor of the world it was saved in). A path the engine does resolve, an object reference ADDED to the rewritten file, any
+// other type, and any differing value is a FAIL. Each tolerated property is named once in the log.
 bool SameAsDefault(const GM::TopProperty& p, const char* where, bool dropped) {
     std::string why;
     const SB::DefaultCmp cmp = SB::CompareToSlotDefault(p.name, p.type, p.bytes);
     if (cmp == SB::DefaultCmp::Equal) {
         why = "equals the class default";
-    } else if (dropped && cmp == SB::DefaultCmp::Unjudged && p.type == L"ObjectProperty" && p.name == L"GameMode") {
+    } else if (dropped && cmp == SB::DefaultCmp::Unjudged && p.type == L"ObjectProperty") {
         std::wstring path;
-        if (!GM::DecodeFString(p.bytes, path) || path.find(L":PersistentLevel") == std::wstring::npos) return false;
-        why = "is a reference into a level (" + coop::text::ToUtf8(path) + "), null once the menu loads it";
+        if (!GM::DecodeFString(p.bytes, path) || path.empty() || ue_wrap::loaded_object::IsHeld(path)) return false;
+        why = "is a reference to '" + coop::text::ToUtf8(path) + "', an object the engine does not hold at the menu, null once "
+              "the game loads it";
     } else {
         return false;
     }
@@ -137,6 +141,59 @@ bool OnlyNameCase(const GM::TopProperty& before, const GM::TopProperty& after, s
     return flips > 0;
 }
 
+// A property that differs, compared tag by tag (gvas_meta::Leaves), so that one value that changed in size is one difference
+// and not a shift of every byte after it. Each leaf is either the same, or differs only in the case of an FName, or is an
+// object reference whose path the re-save dropped to none. That last is excused only when the engine holds no object of
+// that path at the menu: the game's own loader finds a saved reference in memory and loads nothing (the engine's
+// StaticFindObject), so a reference into a level that is not loaded reads back as null and the re-save writes none. The
+// engine is asked by ue_wrap/core/loaded_object, a walk of the loaded objects by full path name, since StaticFindObject is not
+// a reflected function and the loader would load the package as a side effect. A path the engine does resolve and the re-save
+// dropped anyway is a difference. `comparable` is false when either side is not a tag stream the walk can parse; the answer
+// is then empty and meaningless. Empty when every difference is excused.
+std::string LeafDifference(const GM::TopProperty& before, const GM::TopProperty& after, bool& comparable) {
+    const std::vector<GM::Leaf> x = GM::Leaves(before);
+    const std::vector<GM::Leaf> y = GM::Leaves(after);
+    comparable = !x.empty() && !y.empty();
+    if (!comparable) return {};
+    std::map<std::wstring, const GM::Leaf*> later;
+    for (const GM::Leaf& l : y) later.emplace(l.path, &l);
+    std::set<std::wstring> had;
+    for (const GM::Leaf& l : x) {
+        had.insert(l.path);
+        const auto it = later.find(l.path);
+        const GM::Leaf* now = it == later.end() ? nullptr : it->second;
+        if (now && now->type == l.type && now->bytes == l.bytes) continue;
+        const std::string where = "'" + coop::text::ToUtf8(l.path) + "'";
+        if (now && now->type == l.type) {
+            size_t flips = 0;
+            if (OnlyNameCase({l.path, l.type, l.inner, l.bytes}, {now->path, now->type, now->inner, now->bytes}, flips)) continue;
+        }
+        std::wstring was;
+        if (l.type == L"ObjectProperty" && GM::DecodeFString(l.bytes, was) && !was.empty() && was != L"None") {
+            std::wstring is;
+            const bool dropped = !now || (GM::DecodeFString(now->bytes, is) && (is.empty() || is == L"None"));
+            if (dropped) {
+                if (ue_wrap::loaded_object::IsHeld(was)) {
+                    return where + " held the object '" + coop::text::ToUtf8(was) +
+                           "', which the engine holds at the menu, and the re-save dropped it";
+                }
+                static std::vector<std::wstring> said;   // once per path
+                if (std::find(said.begin(), said.end(), was) == said.end()) {
+                    said.push_back(was);
+                    UE_LOGI("host-window-rules: %s held '%ls' and the re-save wrote none: the engine holds no such object at "
+                            "the menu (loaded_object, StaticFindObject's reading), so the game's loader reads it as null",
+                            where.c_str(), was.c_str());
+                }
+                continue;
+            }
+        }
+        return where + (now ? " differs" : " is gone from the rewritten file");
+    }
+    for (const GM::Leaf& l : y)
+        if (!had.count(l.path)) return "'" + coop::text::ToUtf8(l.path) + "' was added to the rewritten file";
+    return {};
+}
+
 // The first top-level property but the rules that is not the same in both files, said in words; empty when
 // every one is.
 std::string FirstDifference(const std::vector<GM::TopProperty>& before, const std::vector<GM::TopProperty>& after) {
@@ -160,6 +217,12 @@ std::string FirstDifference(const std::vector<GM::TopProperty>& before, const st
                 }
                 continue;
             }
+            bool comparable = false;
+            const std::string leaf = LeafDifference(b, *it, comparable);
+            if (comparable) {
+                if (leaf.empty()) continue;
+                return "'" + name + "': " + leaf;
+            }
             char what[96];
             std::snprintf(what, sizeof(what), " differs (%zu bytes, then %zu)", b.bytes.size(), it->bytes.size());
             return "'" + name + "'" + what;
@@ -180,7 +243,7 @@ std::string FirstDifference(const std::vector<GM::TopProperty>& before, const st
 // The rules go back as the text of their original values, floats at nine digits (SerializeRuleValue), which read back as
 // the same float, so the restored rules are the original bits. Every other property goes through the game's own load and
 // save: the file check shows, when it ran and passed, that a rules write leaves them as they were apart from the drops it
-// tolerates (the class defaults, and `GameMode`), which stay dropped. On an INVALID or time-bound exit that check never
+// tolerates (the class defaults, and references the menu cannot resolve), which stay dropped. On an INVALID or time-bound exit that check never
 // ran, so nothing says the save came back as it was beyond its rules. The file is not restored byte for byte. True when
 // nothing needed putting back or it was put back; false when the writer or the delete refused.
 bool Restore() {
