@@ -84,7 +84,11 @@ six seconds of voice, a signal drop of 40 to 120 ms under a louder burst. A spea
 proximity, never both at once: the newest frame's flag decides. Each other player heard over the radio right now is
 listed down the left edge of the screen, an amber sounding speaker beside the name (`ui/hud`), and the radio
 speaker's own HUD shows the same speaker where the talking icon would be. Push-to-talk and whisper are untouched
-by it. The radio plays through the mixer path (`voice.through_game` off) `[?]`.
+by it. On the engine path (`voice.through_game` on) a radio voice is a talk spurt of its own mode, fixed by its first
+frame's flag: a 2D component with no puppet to attach to, whose samples go through the radio's sound on the game
+thread before they are appended, one filter state per speaker (`coop/voice/voice_engine_play`); a frame of the other
+mode ends the spurt and opens a new one. On the mixer path the audio callback runs the same filter. The filter
+costs about 40 to 80 microseconds a frame for each speaker on the radio `[?]`.
 
 ## Who owns what
 

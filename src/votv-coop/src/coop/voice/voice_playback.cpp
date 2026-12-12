@@ -334,7 +334,7 @@ void Playback::DeliverInOrder(Channel& ch, const coop::net::VoiceFramePayload& f
             for (int64_t i = 0; i < gap; ++i) {
                 const int n = opus_decode(static_cast<OpusDecoder*>(ch.decoder), nullptr, 0,
                                           plc, kFrameSamples, 0);
-                if (n > 0) PushPcm(ch, plc, n);
+                if (n > 0) PushPcm(ch, plc, n, f.flags);
             }
         } else if (gap > kMaxPlcFrames) {
             opus_decoder_ctl(static_cast<OpusDecoder*>(ch.decoder), OPUS_RESET_STATE);
@@ -346,17 +346,18 @@ void Playback::DeliverInOrder(Channel& ch, const coop::net::VoiceFramePayload& f
     const int n = opus_decode(static_cast<OpusDecoder*>(ch.decoder), f.opus, f.opusLen,
                               pcm, kFrameSamples, 0);
     if (n <= 0) return;
-    PushPcm(ch, pcm, n);
+    PushPcm(ch, pcm, n, f.flags);
 
     ch.whispering.store((f.flags & coop::net::kVoiceFlagWhisper) != 0,
                         std::memory_order_relaxed);
     ch.lastFrameMs.store(NowMs(), std::memory_order_relaxed);
 }
 
-void Playback::PushPcm(Channel& ch, const int16_t* samples, int count) {
-    // The one seam where decoded audio leaves for an output: the game's own sound (voice.through_game) or the device's rings.
+void Playback::PushPcm(Channel& ch, const int16_t* samples, int count, uint8_t flags) {
+    // The one seam where decoded audio leaves for an output: the game's own sound (voice.through_game) or the device's rings. The
+    // frame's flags go with it: the engine voice's mode is decided by them, on this frame, not on the one before.
     if (throughGame_) {
-        coop::voice::engine_play::Feed(*this, static_cast<int>(&ch - channels_), samples, count);
+        coop::voice::engine_play::Feed(*this, static_cast<int>(&ch - channels_), samples, count, flags);
         return;
     }
     const uint64_t write = ch.ringWrite.load(std::memory_order_relaxed);

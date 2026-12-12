@@ -39,6 +39,7 @@ constexpr float kCompThreshold = 0.063f;   // -24 dBFS
 constexpr float kCompRatio = 6.f;
 constexpr float kMakeup = 2.6f;
 constexpr float kDrive = 1.8f;
+const float kInvTanhDrive = 1.f / std::tanh(kDrive);   // worked out once: the saturation's make-up
 constexpr float kGateOpen = 0.012f;        // about -38 dBFS of band-passed voice opens the static's gate
 constexpr float kWarbleHz = 4.f;
 constexpr float kWarbleBase = 96.f;        // samples of delay, 2 ms
@@ -79,7 +80,7 @@ float RadioFx::Process(float voice, float& noise) {
     if (compEnv_ > kCompThreshold) gain = (kCompThreshold + (compEnv_ - kCompThreshold) / kCompRatio) / compEnv_;
     x *= gain * kMakeup;
     // Saturation: a soft clip of the pressed signal, then the band's top cut again.
-    x = lpPost_.Run(std::tanh(kDrive * x) / std::tanh(kDrive));
+    x = lpPost_.Run(std::tanh(kDrive * x) * kInvTanhDrive);
 
     // The warble: a short delay whose length wobbles, read between its samples.
     delay_[write_] = x;

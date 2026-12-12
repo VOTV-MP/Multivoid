@@ -24,8 +24,14 @@ class Playback;
 
 namespace engine_play {
 
-// A speaker's decoded mono 48 kHz speech, `count` samples, in decode order (voice_playback's PushPcm); `playback` supplies the gain.
-void Feed(const Playback& playback, int slot, const int16_t* samples, int count);
+// A spurt has one MODE, fixed when it opens by its first frame's flag: positional, as above, or radio (kVoiceFlagRadio): a 2D component
+// at the 2D gain (the master and per-player volumes, no distance and no pan), its samples run through the radio's sound
+// (coop/voice/radio_fx) before they are appended, with a state per speaker. A non-silent frame of the other mode ends the spurt and opens
+// one in its mode; the puppet's birth or end does not end a radio spurt, which has none to attach to.
+//
+// A speaker's decoded mono 48 kHz speech, `count` samples, in decode order (voice_playback's PushPcm); `playback` supplies the gain,
+// `flags` is the frame's (kVoiceFlag*): its radio bit is the spurt's mode.
+void Feed(const Playback& playback, int slot, const int16_t* samples, int count, uint8_t flags);
 
 // The stop frame of a speaker's burst: its spurt ends now.
 void OnStop(int slot);
@@ -44,9 +50,11 @@ struct SlotStatus {
     bool     open = false;
     bool     attached = false;       // the open spurt's component is on a puppet (false: 2D)
     bool     componentAlive = false;
+    bool     radioSpurt = false;     // the open spurt, or the last one, is in radio mode
     uint32_t spurtsOpened = 0;
     uint32_t spurtsClosed = 0;
     uint64_t framesAppended = 0;     // 20 ms frames appended to a wave, over the session
+    uint64_t radioFrames = 0;        // of them, appended by radio spurts
     uint64_t spurtFrames = 0;        // of them, in the open spurt, or the last one
     double   firstFrameMs = 0;
     float    gain = 0.f;             // the volume multiplier last set

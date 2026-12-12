@@ -5,7 +5,9 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/player/players_registry.h"
+#include "coop/net/protocol.h"
 #include "coop/player/remote_player.h"
+#include "coop/voice/radio_fx.h"
 #include "coop/voice/voice_playback.h"
 
 #include "ue_wrap/actors/puppet.h"
@@ -51,6 +53,8 @@ bool GainOff()  { static const bool v = coop::config::ResolveFlag(::coop::config
 
 struct Voice {
     bool open = false, attached = false, primed = false, lostLogged = false;
+    bool radio = false;   // the spurt's mode, fixed at its open: radio (2D, through fx) or positional
+    RadioFx fx;           // the radio's sound for this speaker, started at each radio spurt's open
     ue_wrap::GcPin wave;
     ue_wrap::CachedObjRef comp, actor;
     std::vector<float> prime;
@@ -59,7 +63,7 @@ struct Voice {
     float lastGain = -1.f;
     double lastFrameMs = 0;
     uint32_t spurtsOpened = 0, spurtsClosed = 0;
-    uint64_t framesAppended = 0;
+    uint64_t framesAppended = 0, radioFrames = 0;
     uint64_t spurtFrames = 0;
     double firstFrameMs = 0;
 };
@@ -110,6 +114,7 @@ void AppendFloats(Voice& v, const float* samples, int count) {
     if (ES::AppendStreamingWavePcm(v.wave.Raw(), samples, count * static_cast<int>(sizeof(float)), ES::RawPcmFormat::Float32, kRate, 1)) {
         const uint64_t frames = static_cast<uint64_t>((count + kFrameSamples - 1) / kFrameSamples);
         v.framesAppended += frames;
+        if (v.radio) v.radioFrames += frames;
         v.spurtFrames += frames;
     }
 }
@@ -147,10 +152,11 @@ void EndSpurt(int slot, bool drain) {
     v.prime.clear();
 }
 
-bool OpenSpurt(const Playback& playback, int slot, double now) {
+// A radio spurt is never attached: no puppet is looked for, and the 2D component's gain is the master and per-player volumes alone.
+bool OpenSpurt(const Playback& playback, int slot, double now, bool radio) {
     Voice& v = g_voices[slot];
     void* actor = nullptr;
-    void* const mesh = AttachTargetOf(slot, actor);
+    void* const mesh = radio ? nullptr : AttachTargetOf(slot, actor);
     void* const wave = ES::CreateStreamingSoundWave();
     if (!wave) {
         UE_LOGW("voice_engine: slot %d: CreateStreamingSoundWave returned null", slot);
@@ -190,6 +196,8 @@ bool OpenSpurt(const Playback& playback, int slot, double now) {
     v.lastGain = gain;
     v.open = true;
     v.lostLogged = false;
+    v.radio = radio;
+    if (radio) v.fx.Start(static_cast<uint32_t>(now) * 2654435761u + static_cast<uint32_t>(slot));
     v.attached = mesh != nullptr;
     v.primed = false;
     v.primeFrames = 0;
@@ -201,21 +209,26 @@ bool OpenSpurt(const Playback& playback, int slot, double now) {
     v.firstFrameMs = now;
     v.lastFrameMs = now;
     ++v.spurtsOpened;
-    UE_LOGI("voice_engine: slot %d spurt %u opened (%s, gain %.3f)", slot, v.spurtsOpened, v.attached ? "attached to the puppet's head" : "2D", gain);
+    UE_LOGI("voice_engine: slot %d spurt %u opened (%s%s, gain %.3f)", slot, v.spurtsOpened, radio ? "radio, " : "",
+            v.attached ? "attached to the puppet's head" : "2D", gain);
     return true;
 }
 
 
 }  // namespace
 
-void Feed(const Playback& playback, int slot, const int16_t* samples, int count) {
+void Feed(const Playback& playback, int slot, const int16_t* samples, int count, uint8_t flags) {
     if (slot < 0 || slot >= coop::players::kMaxPeers || !samples || count <= 0) return;
     Voice& v = g_voices[slot];
     const double now = NowMs();
+    // The silence is read from the raw samples: the radio's static under a silent voice would otherwise hold its spurt open.
     const bool silent = RmsOf(samples, count) < kSilenceRms;
+    const bool radio = (flags & coop::net::kVoiceFlagRadio) != 0;
+    // A non-silent frame of the other mode ends the spurt (a silent one belongs to whichever is open, and opens none).
+    if (v.open && !silent && v.radio != radio) EndSpurt(slot, true);
     if (!v.open) {
         if (silent) return;   // a spurt opens on sound: the tail of a hangover is not one
-        if (!OpenSpurt(playback, slot, now)) return;
+        if (!OpenSpurt(playback, slot, now, radio)) return;
     }
     v.lastFrameMs = now;
     v.silentSamples = silent ? v.silentSamples + count : 0;
@@ -224,7 +237,14 @@ void Feed(const Playback& playback, int slot, const int16_t* samples, int count)
     float chunk[kFrameSamples];
     for (int at = 0; at < count; at += kFrameSamples) {
         const int n = count - at < kFrameSamples ? count - at : kFrameSamples;
-        for (int i = 0; i < n; ++i) chunk[i] = static_cast<float>(samples[at + i]) / 32768.0f;
+        for (int i = 0; i < n; ++i) {
+            float s = static_cast<float>(samples[at + i]) / 32768.0f;
+            if (v.radio) {
+                float noise = 0.0f;
+                s = v.fx.Process(s, noise) + noise * kRadioStatic;
+            }
+            chunk[i] = s;
+        }
         if (v.primed) {
             AppendFloats(v, chunk, n);
         } else {
@@ -252,12 +272,14 @@ void Tick(const Playback& playback) {
             continue;
         }
         // The puppet: its end ends an attached spurt (the component goes with the actor); one's birth ends a 2D spurt, and the next frame
-        // opens attached.
-        void* actor = nullptr;
-        const bool hasPuppet = AttachTargetOf(slot, actor) != nullptr;
-        if (v.attached ? !(hasPuppet && v.actor.Is(actor) && v.actor.Alive()) : hasPuppet) {
-            EndSpurt(slot, true);
-            continue;
+        // opens attached. A radio spurt is 2D by its mode, whether a puppet exists or not: the rule is for the positional ones.
+        if (!v.radio) {
+            void* actor = nullptr;
+            const bool hasPuppet = AttachTargetOf(slot, actor) != nullptr;
+            if (v.attached ? !(hasPuppet && v.actor.Is(actor) && v.actor.Alive()) : hasPuppet) {
+                EndSpurt(slot, true);
+                continue;
+            }
         }
         void* const comp = v.comp.Get();
         if (!comp) {   // the engine destroyed it (a sound it culled auto-destroys): the spurt runs on silently (see the header)
@@ -308,9 +330,11 @@ SlotStatus StatusOf(int slot) {
     s.open = v.open;
     s.attached = v.attached;
     s.componentAlive = v.open && v.comp.Alive();
+    s.radioSpurt = v.radio;
     s.spurtsOpened = v.spurtsOpened;
     s.spurtsClosed = v.spurtsClosed;
     s.framesAppended = v.framesAppended;
+    s.radioFrames = v.radioFrames;
     s.spurtFrames = v.spurtFrames;
     s.firstFrameMs = v.firstFrameMs;
     s.gain = v.lastGain;

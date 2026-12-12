@@ -116,7 +116,7 @@ private:
     };
 
     void DeliverInOrder(Channel& ch, const coop::net::VoiceFramePayload& f);
-    void PushPcm(Channel& ch, const int16_t* samples, int count);
+    void PushPcm(Channel& ch, const int16_t* samples, int count, uint8_t flags);
     void MixOutput(float* out, uint32_t frameCount);
     bool OpenDevice();
     void CloseDevice();
