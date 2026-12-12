@@ -12,7 +12,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
-#include "coop/interactables/floppy_slot_sync.h"   // the dev:: types only
+#include "coop/interactables/floppy_slot_eject_back.h"
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
