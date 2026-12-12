@@ -231,6 +231,8 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     SpawnIf("VOTVCOOP_RUN_FARM_HARVEST", "farm harvest drill", &FarmHarvestThread, role);
     SpawnIf("VOTVCOOP_RUN_SV_REQUEST", "sv.request drill", &SvRequestThread, role);
     SpawnIf("VOTVCOOP_RUN_MODULE_BUY", "module row drill", &ModuleBuyThread, role);
+    // Two peers' discs in one slot.
+    SpawnIfEnum(coop::config_registry::rows::disc_race_drill, "disc race drill", &DiscRaceThread, role);
     // A device's claim when its user ragdolls.
     SpawnIf("VOTVCOOP_RUN_SEAT_RAGDOLL", "seat ragdoll drill", &SeatRagdollThread, role);
     // How steadily the delivery drone flies and hovers on each peer.

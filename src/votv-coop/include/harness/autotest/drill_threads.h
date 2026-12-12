@@ -236,6 +236,9 @@ DWORD WINAPI SvRequestThread(LPVOID arg);
 // VOTVCOOP_RUN_MODULE_BUY, both peers -- harness/autotest/autotest_module_buy.cpp
 DWORD WINAPI ModuleBuyThread(LPVOID arg);
 
+// disc_race_drill, both peers -- harness/autotest/autotest_disc_race.cpp
+DWORD WINAPI DiscRaceThread(LPVOID arg);
+
 // VOTVCOOP_RUN_PROP_PROPS, both peers -- harness/autotest/autotest_prop_props.cpp
 DWORD WINAPI PropPropsThread(LPVOID arg);
 

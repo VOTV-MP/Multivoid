@@ -57,6 +57,7 @@ std::map<uint32_t, Pending> g_pending;
 std::map<uint32_t, std::wstring> g_claimed;  // per device: the record of the last disc this client claimed, sent or not
 std::set<std::pair<uint32_t, std::wstring>> g_said;
 dev::SwapCounts g_counts{};
+dev::LandingFn g_observer = nullptr;
 bool g_watched = false;
 bool g_listening = false;
 
@@ -70,6 +71,10 @@ bool SameRecord(const std::wstring& a, const std::wstring& b) {
     const std::wstring kb = FS::ObjectDataKey(b);
     if (!ka.empty() && !kb.empty()) return ka == kb;
     return a == b;
+}
+
+void Notify(FS::DeviceKind kind, size_t index, dev::Landing how) {
+    if (g_observer) g_observer(static_cast<uint8_t>(kind), static_cast<uint8_t>(index), how);
 }
 
 bool WatchesLive(FS::DeviceKind kind) {
@@ -90,6 +95,7 @@ void Land(uint32_t key, Pending&& p) {
     ++g_counts.finished;
     UE_LOGI("floppy_slot_sync: CLIENT's disc is out; device %zu takes the host's canonical (key '%ls')", index,
             FS::ObjectDataKey(p.canonical.c.objectData).c_str());
+    Notify(kind, index, dev::Landing::EjectedBack);
 }
 
 // A finish of the lane's own eject. The same functions end the local player's own eject of the device, so only a device this lane
@@ -123,6 +129,7 @@ void OnLaptopInsertEnd(const sg::Call& c) {
         UE_LOGW("floppy_slot_sync: the laptop's eject could not be called -- its disc is written over");
         detail::ApplyAt(FS::DeviceKind::Laptop, IndexOf(key), p.device, p.canonical);
         detail::TakeLaptopGeneration(p.gen);
+        Notify(FS::DeviceKind::Laptop, IndexOf(key), dev::Landing::Overwrote);
         return;
     }
 }
@@ -236,6 +243,10 @@ Take AtCanonical(FS::DeviceKind kind, size_t index, void* device, bool held, con
     return Begin(kind, index, device, holds, in, gen);
 }
 
+void NoteLanding(FS::DeviceKind kind, size_t index, bool overwrote) {
+    Notify(kind, index, overwrote ? dev::Landing::Overwrote : dev::Landing::Landed);
+}
+
 void Reset() {
     if (!g_pending.empty())
         UE_LOGW("floppy_slot_sync: %zu eject(s) of a peer's own disc never finished before the session ended", g_pending.size());
@@ -249,5 +260,7 @@ void Reset() {
 namespace coop::floppy_slot_sync::dev {
 
 SwapCounts Counts() { return eject_back::g_counts; }
+
+void SetLandingObserver(LandingFn fn) { eject_back::g_observer = fn; }
 
 }  // namespace coop::floppy_slot_sync::dev

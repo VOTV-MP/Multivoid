@@ -61,6 +61,9 @@ enum class Take : uint8_t { Apply, Overwrite, Deferred };
 Take AtCanonical(FS::DeviceKind kind, size_t index, void* device, bool held, const Slot& holds, const Slot& in,
                  uint32_t gen, bool ownClaim);
 
+// A canonical entry landed (written, found equal, or overwrote), for the observer a drill sets.
+void NoteLanding(FS::DeviceKind kind, size_t index, bool overwrote);
+
 // Session end: pending ejects are counted and said, then dropped.
 void Reset();
 

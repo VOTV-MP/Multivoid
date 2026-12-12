@@ -663,7 +663,9 @@ void OnChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot) {
             deferredGen = deferredGen || kind == FS::DeviceKind::Laptop;
             continue;
         }
-        if (!ApplySlot(kind, index, devices[index], in)) { ++unchanged; continue; }
+        const bool wrote = ApplySlot(kind, index, devices[index], in);
+        eject_back::NoteLanding(kind, index, take == eject_back::Take::Overwrite);
+        if (!wrote) { ++unchanged; continue; }
         ++applied;
         if (!held || in.st.floppyType < 0) continue;
         const std::wstring prevKey = FS::ObjectDataKey(prev.c.objectData);
@@ -716,6 +718,17 @@ namespace detail {
 bool ApplyAt(FS::DeviceKind kind, size_t index, void* device, const Slot& s) { return ApplySlot(kind, index, device, s); }
 void TakeLaptopGeneration(uint32_t gen) { g_laptopGen = gen; }
 }  // namespace detail
+
+namespace dev {
+void ResendClaim(uint8_t deviceKind, uint8_t index) {
+    auto* s = g_session.load(std::memory_order_acquire);
+    if (!s || !s->connected() || IsHost() || deviceKind >= FS::kDeviceKindCount) return;
+    const auto kind = static_cast<FS::DeviceKind>(deviceKind);
+    std::vector<void*> devices;
+    if (index < ReadDevices(kind, devices) && devices[index] && R::IsLive(devices[index]))
+        ClientClaim(s, kind, index, devices[index]);
+}
+}  // namespace dev
 
 void OnPeerGone(uint8_t senderSlot) {
     g_asm.ClearSlot(senderSlot);
