@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 362;
+inline constexpr uint16_t kProtocolVersion = 363;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -2192,10 +2192,12 @@ static_assert(sizeof(DeskCursorPosePacket) == 28, "DeskCursorPosePacket must be 
 // One 20 ms Opus frame (MsgType::VoiceFrame). The datagram carries 8 + opusLen bytes. seq is the
 // per-sender voice sequence the jitter buffer orders by. A stop marker (flag bit 1, opusLen 0)
 // ends a burst: the receiver flushes and resets its decoder. Whisper (bit 0) halves the
-// attenuation radius. The speaker is the header's senderSlot.
+// attenuation radius. Radio (bit 2) is heard by every player at one level, with no distance or pan, and over static.
+// The speaker is the header's senderSlot.
 inline constexpr int kVoiceMaxOpusBytes = 200;  // encoder hard cap (48 kbps VOIP ~ 120 B typical)
 inline constexpr uint8_t kVoiceFlagWhisper = 0x01;
 inline constexpr uint8_t kVoiceFlagStop    = 0x02;
+inline constexpr uint8_t kVoiceFlagRadio   = 0x04;
 struct VoiceFramePayload {
     uint8_t  flags;     // kVoiceFlag*
     uint8_t  _pad;

@@ -1637,6 +1637,10 @@ msgstr ""
 msgid "Offline (seen before)"
 msgstr ""
 
+#: src/ui/voice_icons.cpp
+msgid "On the radio"
+msgstr ""
+
 #: src/ui/admin_panel.cpp
 msgid "Online"
 msgstr ""
@@ -1732,7 +1736,7 @@ msgstr ""
 msgid "Play voices through the game's sound"
 msgstr ""
 
-#: src/coop/comms/peer_action_feed.cpp src/ui/admin_panel.cpp src/ui/scoreboard.cpp
+#: src/coop/comms/peer_action_feed.cpp src/ui/admin_panel.cpp src/ui/hud.cpp src/ui/scoreboard.cpp
 msgid "Player"
 msgstr ""
 

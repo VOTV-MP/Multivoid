@@ -14,6 +14,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/net/protocol.h"
 #include "coop/player/players_registry.h"  // kMaxPeers
+#include "coop/voice/radio_fx.h"
 #include "coop/voice/voice_gain.h"
 
 #include <atomic>
@@ -65,6 +66,8 @@ public:
 
     // Icon surface (any thread). True if a frame decoded < 250 ms ago.
     bool IsTalking(int slot, bool* whispering = nullptr) const;
+    // Whether `slot`'s voice is coming over the radio (its newest frame's flag, decoded < 250 ms ago). Any thread.
+    bool IsOnRadio(int slot) const;
 
     // Live-tunable (dev menu).
     void SetMasterVolume(float v) { masterVolume_.store(v, std::memory_order_relaxed); }
@@ -99,6 +102,10 @@ private:
         // TalkCache + per-frame whisper state (icons + attenuation radius).
         std::atomic<int64_t> lastFrameMs{0};
         std::atomic<bool> whispering{false};
+        std::atomic<bool> radio{false};   // the newest frame came over the radio: one level, no distance, static
+        // The radio's sound for this channel: the audio callback's alone, started as each transmission starts.
+        RadioFx fx;
+        bool fxOn = false;
 
         // Mixer position (GT writes, callback reads; per-component atomics --
         // a torn read across components misplaces one 10 ms block, inaudible).

@@ -30,6 +30,7 @@ struct CaptureConfig {
     int         pttVk = 'G';             // matches the voice.ptt_key default; always overwritten
                                          // by voice_chat's config read before capture opens
     int         whisperVk = 0;           // 0 = whisper disabled
+    int         radioVk = 0;             // the radio key; 0 = no radio. Overwritten by voice_chat's config read
     float       thresholdDb = -50.0f;    // activation-mode peak threshold
     float       gainDb = 0.0f;           // manual mic gain (-40..+24)
     std::string device;                  // capture device name substring ("" = system default)
@@ -65,6 +66,8 @@ public:
     // UI surface (any thread; atomics).
     bool  IsTransmitting() const { return transmitting_.load(std::memory_order_relaxed); }
     bool  IsWhispering() const { return whispering_.load(std::memory_order_relaxed); }
+    // What is sent now goes over the radio: the radio key is held, or its release hangover is still sending.
+    bool  IsOnRadio() const { return onRadio_.load(std::memory_order_relaxed); }
     float MicLevelDb() const { return levelDb_.load(std::memory_order_relaxed); }
     void  SetMuted(bool m) { muted_.store(m, std::memory_order_relaxed); }
     bool  Muted() const { return muted_.load(std::memory_order_relaxed); }
@@ -112,6 +115,8 @@ private:
 
     std::atomic<bool>  transmitting_{false};
     std::atomic<bool>  whispering_{false};
+    std::atomic<bool>  onRadio_{false};
+    bool radioBurst_ = false;   // the burst going out (its release frames too) is the radio's
     std::atomic<bool>  muted_{false};
     std::atomic<float> levelDb_{-127.0f};
     std::atomic<float> gainDb_{0.0f};

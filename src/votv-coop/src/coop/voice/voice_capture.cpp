@@ -186,6 +186,7 @@ void Capture::Stop() {
     }
     transmitting_.store(false, std::memory_order_relaxed);
     whispering_.store(false, std::memory_order_relaxed);
+    onRadio_.store(false, std::memory_order_relaxed);
     levelDb_.store(kLowestDb, std::memory_order_relaxed);
     stagingFill_ = 0;
     wasActive_ = false;
@@ -254,14 +255,20 @@ void Capture::ProcessFrame(const int16_t* samples) {
         (toneMode_ || !coop::input::input_owner::OverlayOwnsText());
     const bool whisperHeld =
         keysLive && cfg_.whisperVk != 0 && (GetAsyncKeyState(cfg_.whisperVk) & 0x8000) != 0;
+    // The radio key: a third push-to-talk whose frames go to every player.
+    const bool radioHeld =
+        keysLive && cfg_.radioVk != 0 && (GetAsyncKeyState(cfg_.radioVk) & 0x8000) != 0;
     bool wantActive = false;
     if (!muted_.load(std::memory_order_relaxed) && foreground) {
         if (cfg_.activationMode) {
-            wantActive = db >= thresholdDb_.load(std::memory_order_relaxed) || whisperHeld;
+            wantActive = db >= thresholdDb_.load(std::memory_order_relaxed) || whisperHeld || radioHeld;
         } else {
-            wantActive = (keysLive && (GetAsyncKeyState(cfg_.pttVk) & 0x8000) != 0) || whisperHeld;
+            wantActive = (keysLive && (GetAsyncKeyState(cfg_.pttVk) & 0x8000) != 0) || whisperHeld || radioHeld;
         }
     }
+    // The radio holds the voice from the key's press to the end of the burst (its release frames too); another key or the
+    // microphone taking the voice back from it ends the radio's burst.
+    if (wantActive) radioBurst_ = radioHeld;
     if (wantActive) {
         releaseCountdown_ = cfg_.activationMode ? kVoiceDeactivationFrames : kPttReleaseFrames;
     } else if (releaseCountdown_ > 0) {
@@ -270,17 +277,20 @@ void Capture::ProcessFrame(const int16_t* samples) {
     const bool active = wantActive || releaseCountdown_ > 0;
 
     transmitting_.store(active, std::memory_order_relaxed);
-    whispering_.store(active && whisperHeld, std::memory_order_relaxed);
+    whispering_.store(active && whisperHeld && !radioBurst_, std::memory_order_relaxed);
+    onRadio_.store(active && radioBurst_, std::memory_order_relaxed);
 
     if (!active) {
         if (wasActive_) EmitStop();
         wasActive_ = false;
+        radioBurst_ = false;
         return;
     }
     wasActive_ = true;
 
     EncodedFrame f{};
-    if (whisperHeld) f.flags |= coop::net::kVoiceFlagWhisper;
+    if (radioBurst_) f.flags |= coop::net::kVoiceFlagRadio;
+    else if (whisperHeld) f.flags |= coop::net::kVoiceFlagWhisper;
     const opus_int32 n = opus_encode(static_cast<OpusEncoder*>(encoder_), buf, kFrameSamples,
                                      f.opus, coop::net::kVoiceMaxOpusBytes);
     if (n <= 0) {

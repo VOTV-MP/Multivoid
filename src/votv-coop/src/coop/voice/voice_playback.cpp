@@ -186,6 +186,7 @@ void Playback::ResetSlot(int slot) {
     ch.primed.store(false);
     ch.lastFrameMs.store(0);
     ch.whispering.store(false);
+    ch.radio.store(false);
     ch.posValid.store(false);
 }
 
@@ -225,6 +226,13 @@ bool Playback::IsTalking(int slot, bool* whispering) const {
     if (last == 0 || NowMs() - last >= kTalkTimeoutMs) return false;
     if (whispering) *whispering = ch.whispering.load(std::memory_order_relaxed);
     return true;
+}
+
+bool Playback::IsOnRadio(int slot) const {
+    if (slot < 0 || slot >= coop::players::kMaxPeers) return false;
+    const Channel& ch = channels_[slot];
+    const int64_t last = ch.lastFrameMs.load(std::memory_order_relaxed);
+    return ch.radio.load(std::memory_order_relaxed) && last != 0 && NowMs() - last < kTalkTimeoutMs;
 }
 
 // ---- jitter buffer (the SVC AudioPacketBuffer port; GT only) ----
@@ -316,6 +324,8 @@ void Playback::DeliverInOrder(Channel& ch, const coop::net::VoiceFramePayload& f
         ch.lastSeq = -1;
         opus_decoder_ctl(static_cast<OpusDecoder*>(ch.decoder), OPUS_RESET_STATE);
     }
+    // Before any of this frame's samples (its PLC fill too) reach the mixer: a radio burst's first frame is heard as radio.
+    ch.radio.store((f.flags & coop::net::kVoiceFlagRadio) != 0, std::memory_order_relaxed);
     if (ch.lastSeq >= 0) {
         const int64_t gap = seq - (ch.lastSeq + 1);
         if (gap > 0 && gap <= kMaxPlcFrames) {
@@ -385,12 +395,15 @@ void Playback::MixOutput(float* out, uint32_t frameCount) {
         if (avail == 0) {
             // Underrun: re-prebuffer before this channel speaks again.
             ch.primed.store(false, std::memory_order_release);
+            ch.fxOn = false;   // a radio voice that comes back is a new transmission
             continue;
         }
 
-        // Spatial params once per callback block (~10 ms).
+        // Spatial params once per callback block (~10 ms). A voice over the radio is heard by everyone at one level (the master
+        // and per-player volumes), from no side: the speaker's position is not read.
         float gainL = 1.0f, gainR = 1.0f;
-        if (ch.posValid.load(std::memory_order_relaxed)) {
+        const bool radio = ch.radio.load(std::memory_order_relaxed);
+        if (!radio && ch.posValid.load(std::memory_order_relaxed)) {
             const float dx = ch.posX.load(std::memory_order_relaxed) - lx;
             const float dy = ch.posY.load(std::memory_order_relaxed) - ly;
             const float dz = ch.posZ.load(std::memory_order_relaxed) - lz;
@@ -423,11 +436,24 @@ void Playback::MixOutput(float* out, uint32_t frameCount) {
 
         const uint32_t take =
             avail < frameCount ? static_cast<uint32_t>(avail) : frameCount;
+        // A radio voice goes through the radio's sound with its static under it; a proximity voice as it came.
+        if (!radio) {
+            ch.fxOn = false;
+        } else if (!ch.fxOn) {
+            ch.fx.Start(static_cast<uint32_t>(read) * 2654435761u + static_cast<uint32_t>(slot));
+            ch.fxOn = true;
+        }
+        const float hiss = radio ? kRadioStatic * vol : 0.0f;
         for (uint32_t i = 0; i < take; ++i) {
-            const float s =
-                static_cast<float>(ch.ring[(read + i) % Channel::kRingSamples]) / 32768.0f;
-            out[2 * i + 0] += s * gainL;
-            out[2 * i + 1] += s * gainR;
+            float s = static_cast<float>(ch.ring[(read + i) % Channel::kRingSamples]) / 32768.0f;
+            float n = 0.0f;
+            if (radio) {
+                float noise = 0.0f;
+                s = ch.fx.Process(s, noise);
+                n = noise * hiss;
+            }
+            out[2 * i + 0] += s * gainL + n;
+            out[2 * i + 1] += s * gainR + n;
         }
         ch.ringRead.store(read + take, std::memory_order_release);
         // (take < frameCount leaves silence for the tail -- the underrun

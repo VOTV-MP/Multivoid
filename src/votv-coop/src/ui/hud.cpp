@@ -13,6 +13,7 @@
 #include "coop/player/nameplate.h"
 #include "coop/player/nick_color.h"
 #include "coop/player/players_registry.h"
+#include "coop/player/roster.h"   // the radio list's names
 #include "coop/player/vidcam_hint.h"
 #include "coop/text/utf8_codec.h"
 #include "coop/voice/voice_chat.h"
@@ -514,6 +515,39 @@ void DrawLocalVoiceIcon() {
     ui::voice_icons::Draw(dl, ImVec2(S(170.f), io.DisplaySize.y - S(36.f)), S(28.f), icon, 0.9f);
 }
 
+// The radio list: down the left edge, a sounding speaker and the name of each other player heard over the radio right
+// now, in slot order. Reads the voice and roster snapshots, as this runs on the render thread.
+void DrawRadioList() {
+    coop::voice_chat::UiSnapshot vs;
+    coop::voice_chat::GetUiSnapshot(vs);
+    if (!vs.enabled || !vs.started) return;
+    bool any = false;
+    for (uint8_t on : vs.onRadio) any = any || on;
+    if (!any) return;
+    coop::roster::Snapshot rs;
+    coop::roster::GetSnapshot(rs);
+    const ImGuiIO& io = ImGui::GetIO();
+    ImDrawList* dl = ImGui::GetBackgroundDrawList();
+    ImFont* font = ImGui::GetFont();
+    const float px = S(17.f), icon = S(22.f), row = S(28.f);
+    float y = io.DisplaySize.y * 0.38f;
+    for (int slot = 0; slot < coop::players::kMaxPeers; ++slot) {
+        if (!vs.onRadio[slot]) continue;
+        const char* nick = nullptr;
+        for (int i = 0; i < rs.count; ++i)
+            if (rs.rows[i].slot == slot) nick = rs.rows[i].nick;
+        char fallback[32];
+        if (!nick || !nick[0]) {
+            std::snprintf(fallback, sizeof(fallback), "%s %d", l10n::T("Player"), slot + 1);
+            nick = fallback;
+        }
+        ui::voice_icons::Draw(dl, ImVec2(S(26.f), y + row * 0.5f), icon, coop::voice_chat::VoiceIcon::Radio, 0.95f);
+        TextOutlined(dl, font, px, ImVec2(S(44.f), y + (row - px) * 0.5f), IM_COL32(255, 236, 200, 240),
+                     IM_COL32(0, 0, 0, 210), nick);
+        y += row;
+    }
+}
+
 // The dev ragdoll skeleton overlay: bone-to-parent lines and joint dots for every active
 // ragdoll body. Orange is the local player's own native ragdoll; cyan a remote peer's mirror
 // body.
@@ -556,6 +590,7 @@ void Render() {
     DrawNameplates();
     ui::chat_view::Draw();  // the feed + the T-activated history reveal (ui/chat_view.h)
     DrawLocalVoiceIcon();
+    DrawRadioList();
     DrawVidcamHint();
     DrawContentLines();
 }

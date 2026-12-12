@@ -84,6 +84,13 @@ void Draw(ImDrawList* dl, ImVec2 c, float size, VoiceIcon icon, float alpha) {
         DrawSpeaker(dl, c, h, grey);
         DrawSlash(dl, c, h, red, t);
         break;
+    case VoiceIcon::Radio: {
+        // A speaker sounding: the radio's voice, in the radio's amber.
+        const ImU32 amber = IM_COL32(255, 196, 92, a);
+        DrawSpeaker(dl, ImVec2(c.x - h * 0.16f, c.y), h * 0.9f, amber);
+        DrawWaves(dl, ImVec2(c.x + h * 0.14f, c.y), h * 0.8f, amber, t, 2);
+        break;
+    }
     case VoiceIcon::Disconnected: {
         // "No signal": outlined circle + slash (reads at 10 px where a
         // broken-link glyph would smear).
@@ -103,6 +110,7 @@ const char* Label(VoiceIcon icon) {
     case VoiceIcon::MicMuted: return l10n::T("Mic muted");
     case VoiceIcon::Disabled: return l10n::T("Voice off");
     case VoiceIcon::Disconnected: return l10n::T("Voice disconnected");
+    case VoiceIcon::Radio: return l10n::T("On the radio");
     default: return "";
     }
 }

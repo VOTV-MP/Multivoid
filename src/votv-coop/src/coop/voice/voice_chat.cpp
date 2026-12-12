@@ -112,6 +112,7 @@ void StartDevices() {
     cc.activationMode = CFG::ResolveEnum(coop::config_registry::rows::voice_mode) == "activation";
     cc.pttVk = PttKey();
     cc.whisperVk = WhisperKey();
+    cc.radioVk = RadioKey();
     cc.thresholdDb = CFG::ResolveFloat(coop::config_registry::rows::voice_threshold_db);
     cc.gainDb = CFG::ResolveFloat(coop::config_registry::rows::voice_mic_gain_db);
     cc.device = CFG::ResolveString(coop::config_registry::rows::voice_mic_device);
@@ -146,6 +147,7 @@ void PublishUiSnapshot(coop::net::Session* s) {
     for (int i = 0; i < coop::players::kMaxPeers; ++i) {
         snap.icons[i] = static_cast<uint8_t>(
             i == snap.localSlot ? LocalHudIcon() : IconForSlot(i));
+        snap.onRadio[i] = i != snap.localSlot && g_playback.IsOnRadio(i) ? 1 : 0;
     }
     snap.localIcon = static_cast<uint8_t>(LocalHudIcon());
     snap.enabled = g_enabled ? 1 : 0;
@@ -217,6 +219,7 @@ void OnVoiceRangeRowChanged() {
 // The voice keys as the config rows say now. Default push-to-talk is G; X clashes with the game's own binds. An explicit
 // voice.ptt_key in the ini still wins.
 int PttKey() { return ParseKey(CFG::ResolveString(coop::config_registry::rows::voice_ptt_key), 'G'); }
+int RadioKey() { return ParseKey(CFG::ResolveString(coop::config_registry::rows::voice_radio_ptt_key), 0); }
 int WhisperKey() { return ParseKey(CFG::ResolveString(coop::config_registry::rows::voice_whisper_key), 0); }
 int MuteKey() { return ParseKey(CFG::ResolveString(coop::config_registry::rows::voice_mute_key), 0); }
 
@@ -224,6 +227,7 @@ void SubscribeRows() {
     CFG::Subscribe(::coop::config_registry::rows::voice_mode, &OnVoiceDeviceRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_mic_device, &OnVoiceDeviceRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_output_device, &OnVoiceDeviceRowChanged);
+    CFG::Subscribe(::coop::config_registry::rows::voice_radio_ptt_key, &OnVoiceDeviceRowChanged);   // the capture reads it as it opens
     CFG::Subscribe(::coop::config_registry::rows::voice_through_game, &OnVoiceThroughGameRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_threshold_db, &OnVoiceThresholdRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_mic_gain_db, &OnVoiceGainRowChanged);
@@ -443,6 +447,7 @@ VoiceIcon LocalHudIcon() {
         return VoiceIcon::Disconnected;  // transport down past the startup grace
     if (g_capture.Muted()) return VoiceIcon::MicMuted;  // (PTT distinction lives in the renderer)
     if (g_capture.IsWhispering()) return VoiceIcon::Whispering;
+    if (g_capture.IsOnRadio()) return VoiceIcon::Radio;
     if (g_capture.IsTransmitting()) return VoiceIcon::Talking;
     return VoiceIcon::None;
 }

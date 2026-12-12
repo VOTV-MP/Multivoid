@@ -1278,6 +1278,9 @@ msgstr "[[Off: a fallen player falls in their own body. On: as the plush Kel, th
 msgid "Offline (seen before)"
 msgstr "[[Offline (seen before)]]"
 
+msgid "On the radio"
+msgstr "[[On the radio]]"
+
 msgid "Online"
 msgstr "[[Online]]"
 

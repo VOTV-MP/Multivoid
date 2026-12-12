@@ -34,6 +34,7 @@ enum class VoiceIcon : uint8_t {
     Disconnected,  // voice transport down (local HUD only for now)
     Disabled,      // peer turned the module off
     MicMuted,
+    Radio,         // on the radio: this player's own transmission, and the HUD's radio list
 };
 
 struct PeerVoiceState {
@@ -65,9 +66,10 @@ VoiceIcon IconForSlot(int slot);   // remote-player priority chain
 VoiceIcon LocalHudIcon();          // local priority chain (PTT shows no muted icon)
 bool  Enabled();
 
-// The keys the voice rows name now (voice.ptt_key, voice.whisper_key, voice.mute_key) as Windows key codes; 0 when none.
-// Any thread.
+// The keys the voice rows name now (voice.ptt_key, voice.radio_ptt_key, voice.whisper_key, voice.mute_key) as Windows key codes;
+// 0 when none. Any thread.
 int PttKey();
+int RadioKey();
 int WhisperKey();
 int MuteKey();
 
@@ -98,6 +100,7 @@ struct UiSnapshot {
     float   thresholdDb = -50.0f;
     float   gainDb = 0.0f;
     float   distanceCm = 0.0f;  // the applied range (cm; 0 = unlimited): the session's, not a Resolve
+    uint8_t onRadio[coop::players::kMaxPeers] = {};  // 1: another player is heard here over the radio now
 };
 void GetUiSnapshot(UiSnapshot& out);
 // The per-player voice volume, 0..2: the ONE action every view of it (the scoreboard popup, the voice panel's Players pane, a later

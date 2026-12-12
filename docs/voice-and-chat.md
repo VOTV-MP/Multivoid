@@ -73,6 +73,19 @@ it at exactly zero volume, so the volume is never below 0.001 `[?]`. A speaker w
 heard in 2D at full gain, as before. The voice panel's Players pane sets each other player's volume
 for you alone (`ui/voice_panel_players`), through the same setting the scoreboard's mic icon opens.
 
+### The radio
+
+A third push-to-talk key, the radio (`voice.radio_ptt_key`, H by default; empty turns it off), sends the voice marked as
+radio. Every other player hears it at any distance and from no side, at the volume of the master and per-player
+settings, through a radio's sound made at the listener (`coop/voice/radio_fx`): a band-pass of 350 Hz to 3.2 kHz,
+heavy compression (6:1 over -24 dB) and a light saturation, a slight pitch warble, pink noise and a rare crackle under
+it (about -30 dB) whose gate closes in a silence, a short burst of static as a transmission starts and, about once in
+six seconds of voice, a signal drop of 40 to 120 ms under a louder burst. A speaker is heard either by radio or by
+proximity, never both at once: the newest frame's flag decides. Each other player heard over the radio right now is
+listed down the left edge of the screen, an amber sounding speaker beside the name (`ui/hud`), and the radio
+speaker's own HUD shows the same speaker where the talking icon would be. Push-to-talk and whisper are untouched
+by it. The radio plays through the mixer path (`voice.through_game` off) `[?]`.
+
 ## Who owns what
 
 | State | Owner | Shape |
