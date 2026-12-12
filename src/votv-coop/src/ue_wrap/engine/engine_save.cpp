@@ -283,26 +283,13 @@ void PutSaveStartDayInForce(void* gi, void* save, const char* who) {
 // named, and the list is spent either way.
 void WriteFreshGameRules(void* save) {
     namespace GR = ue_wrap::game_rules;
+    if (g_freshGameRules.empty()) return;
+    // The shared writer names every rule that changed and every one that did not take.
     int written = 0;
-    for (const auto& kv : g_freshGameRules) {
-        switch (GR::WriteSavedRule(save, kv.first, kv.second)) {
-            case GR::WriteResult::Written: ++written; break;
-            case GR::WriteResult::UnknownKey:
-                UE_LOGW("engine: StartFreshGame -- new-game rule '%s' names no gameRules member", kv.first.c_str());
-                break;
-            case GR::WriteResult::BadValue:
-                UE_LOGW("engine: StartFreshGame -- new-game rule '%s' cannot take '%s'", kv.first.c_str(),
-                        kv.second.c_str());
-                break;
-            case GR::WriteResult::Unresolved:
-                UE_LOGW("engine: StartFreshGame -- new-game rule '%s': the blank save's rules are unresolved",
-                        kv.first.c_str());
-                break;
-        }
-    }
-    if (!g_freshGameRules.empty())
-        UE_LOGI("engine: StartFreshGame -- %d of %zu new-game rule(s) written to the blank save", written,
-                g_freshGameRules.size());
+    for (const GR::RuleWrite& w : GR::WriteSavedRules(save, g_freshGameRules))
+        if (w.result == GR::WriteResult::Written) ++written;
+    UE_LOGI("engine: StartFreshGame -- %d of %zu new-game rule(s) written to the blank save", written,
+            g_freshGameRules.size());
     g_freshGameRules.clear();
 }
 

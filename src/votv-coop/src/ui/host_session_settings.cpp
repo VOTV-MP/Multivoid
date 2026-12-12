@@ -512,6 +512,11 @@ bool IsOpen() { return g_page.Shown(); }
 void* LockRow()    { return g_who.bg[1]; }
 void* BackButton() { return g_backBtn; }
 bool  Locked()     { return IsLocked(); }
+void* HostButton() { return g_hostBtn; }
+void* HiddenRow()  { return g_vis.bg[1]; }
+bool  Hidden()     { return !IsListed(); }
+bool  HostAttempted() { return g_sawHostAttempt; }
+int   ConnMode()   { return g_connMode; }
 
 int PasswordLength() {
     // The field, not the ini row: the self-check proves that clicking the lock put a value in front

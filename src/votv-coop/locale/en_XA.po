@@ -2830,6 +2830,9 @@ msgstr "[[push-to-talk]]"
 msgid "random player"
 msgstr "[[random player]]"
 
+msgid "read-only here"
+msgstr "[[read-only here]]"
+
 msgid "reason (shown in the Banned list)"
 msgstr "[[reason (shown in the Banned list)]]"
 
@@ -2931,6 +2934,9 @@ msgstr "[[the host]]"
 
 msgid "the player list"
 msgstr "[[the player list]]"
+
+msgid "the profile is not loaded"
+msgstr "[[the profile is not loaded]]"
 
 msgid "the server browser or Direct Connect. Not sure? Use AUTO."
 msgstr "[[the server browser or Direct Connect. Not sure? Use AUTO.]]"

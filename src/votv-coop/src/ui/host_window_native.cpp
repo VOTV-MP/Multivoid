@@ -16,6 +16,7 @@
 #include "coop/input/input_owner.h"
 #include "ui/host_window_details.h"
 #include "ui/host_window_rows.h"
+#include "ui/host_window_conn.h"
 #include "ui/host_window_rules.h"
 #include "ui/native_pointer.h"
 #include "ui/native_screen.h"
@@ -49,6 +50,7 @@ namespace sb = ue_wrap::save_browser;
 namespace HR = ui::host_window_rows;
 namespace HD = ui::host_window_details;
 namespace HU = ui::host_window_rules;
+namespace HC = ui::host_window_conn;
 
 using ue_wrap::FLinearColor;
 using HR::FramedRow;
@@ -61,7 +63,6 @@ using HR::SetText;
 constexpr float kWindowW   = 1100.f;
 constexpr float kWindowH   = 690.f;
 constexpr float kRowH      = 48.f;
-constexpr float kConnRowH  = 54.f;
 constexpr float kPadPx     = 6.f;
 constexpr float kLeftWeight  = 0.52f;
 constexpr float kRightWeight = 0.48f;
@@ -82,22 +83,6 @@ const FLinearColor kAccent = NS::Accent();
 const FLinearColor kDim    = NS::Dim();
 const FLinearColor kBad    = NS::Bad();
 
-// The connection modes, the product wording fixed once; each line says what the choice costs the
-// player.
-struct ConnMode { const char* title; const char* detail; };
-// Each description fits its card, a constraint on the writing: a card is a fixed-width two-line
-// box, and a sentence longer than about 50 characters clips mid-word. Two modes, not
-// three: LAN ONLY was never a third transport, it called the same StartLanDirect and bound the
-// same all-interfaces socket, and what made it look separate was an accept filter doing the
-// router's job (deleted) plus never listing, which is the server-list selector in step two (see
-// coop/session/host_mode.h). The names say what the player must do and what it costs them.
-constexpr ConnMode kConnModes[2] = {
-    {L10N_MARK("AUTOMATIC  (recommended)"),
-     L10N_MARK("We introduce you. Nothing to set up.")},
-    {L10N_MARK("DIRECT  (you forward a port)"),
-     L10N_MARK("Friends reach your PC. No server involved.")},
-};
-
 // State, game thread only unless marked.
 void* g_menu     = nullptr;
 void* g_switcher = nullptr;
@@ -111,11 +96,6 @@ void* g_status   = nullptr;
 std::string g_lastStatus;
 void* g_backBtn  = nullptr;
 void* g_hostBtn  = nullptr;
-// Sized from the table, never spelled again: as a literal beside a literal-sized table, every
-// loop was a separate place to forget when the table shrank, and an over-run loop reads a null
-// and silently draws nothing.
-constexpr int kConnCount = static_cast<int>(sizeof(kConnModes) / sizeof(kConnModes[0]));
-FramedRow g_connRows[kConnCount] = {};
 
 // The window's page in the menu's switcher: the latch, the page it came from, a held hide.
 NS::PageOwner g_page("host_window_native");
@@ -134,9 +114,7 @@ std::wstring g_selectedSlot;
 // takes the place of the host status while it stands.
 std::wstring g_conflictWarnedSlot;
 std::string  g_conflictLine;
-int  g_connMode     = 0;
 int  g_hoverRow     = -2;   // -2 = nothing hovered; -1 = the New Game row; >=0 = a save
-int  g_hoverConn    = -1;
 int  g_visibleSaves = 0;         // rows actually SHOWN, never g_saveRows.size()
 NS::HoverTracker g_hover;        // pointer + scroll + settling, shared shape with the browser
 
@@ -191,17 +169,13 @@ void PaintWorldRow(int i) {
                  i < static_cast<int>(g_saves.size()) && g_saves[static_cast<size_t>(i)].versionConflict);
 }
 
-void PaintConnRow(int i) {
-    if (i >= 0 && i < kConnCount) HR::PaintRow(g_connRows[i], g_connMode == i, g_hoverConn == i);
-}
-
 // Every row: for a new list or a new choice, which change what several rows show.
 void RepaintAll() {
     PaintWorldRow(-1);
     for (int i = 0; i < g_visibleSaves; ++i) PaintWorldRow(i);
     HD::Repaint();
     HU::Repaint();
-    for (int i = 0; i < kConnCount; ++i) PaintConnRow(i);
+    HC::Repaint();
 }
 
 // The detail panel for the chosen world, and the rules of the save Next would host. A change of
@@ -236,7 +210,7 @@ bool BuildScreen(void* switcher) {
         return false;
     }
     HD::Forget();   // a retry builds the panels afresh
-    HU::Forget();
+    HU::Forget(); HC::Forget();
 
     // The shell (the switcher child, the widget tree, the scrim, the centred framed window, the
     // title strip) from the shared kit. No X: the exits are Back and ESC.
@@ -304,22 +278,7 @@ bool BuildScreen(void* switcher) {
     if (!overview || !HD::Build(overview)) return false;
 
     // Bottom right: the connection, two stacked-line cards.
-    void* connFrame = NS::AddFramedBox(rightCol, kPanel, kBorderPx);
-    void* connCol   = connFrame ? NS::Spawn(L"VerticalBox", connFrame) : nullptr;
-    if (!connFrame || !connCol) return false;
-    if (void* s = U::AddChild(connFrame, connCol)) {
-        U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign,
-                        NS::kFill, NS::kTop);
-        NS::SetSlotPadding(s, P::off::UOverlaySlot_Padding, 10.f, 8.f, 10.f, 8.f);
-    }
-    NS::AddVFill(rightCol, connFrame, 0.f, NS::kFill, NS::kBottom);
-    NS::AddText(connCol, HR::Wide(l10n::T("CONNECTION")).c_str(), 16, kAccent, NS::kJustLeft, 0.f);
-    for (int i = 0; i < kConnCount; ++i) {
-        g_connRows[i] = HR::BuildStackedCard(connCol, kConnRowH, i == 0 ? 4.f : 0.f);
-        if (!g_connRows[i].box) return false;
-        SetText(g_connRows[i].a, HR::Wide(l10n::T(kConnModes[i].title)),  kText);
-        SetText(g_connRows[i].b, HR::Wide(l10n::T(kConnModes[i].detail)), kDim);
-    }
+    if (!HC::Build(rightCol)) return false;
 
     // The footer: Back at the left, Next at the right, the status between, and no bordered strip
     // around them (a framed bar level with the window's own frame read as a second window edge;
@@ -374,6 +333,7 @@ void SyncSaves() {
     // the revision, so a window with no saves at all (the first-run case) does not sync on every tick.
     if (g_synced && sb::Revision() == g_savesRev) return;
     g_savesRev = sb::CopySaves(g_saves);
+    HU::NoteSaves(g_saves);
     g_synced   = true;
     ResolveSelected();
 
@@ -430,9 +390,8 @@ void UpdateHover() {
     const bool rulesMoved = HU::PollHover();
     if (!savesMoved && !backupsMoved && !rulesMoved) return;
 
-    const int prevRow = g_hoverRow, prevConn = g_hoverConn;
+    const int prevRow = g_hoverRow;
     g_hoverRow  = -2;
-    g_hoverConn = -1;
     // New Game and the connection cards sit outside the ScrollBox, and the save rows inside it,
     // where IsHovered reads 0 on a Visible row image whose rect contains the cursor; left to Slate,
     // the world list could not be clicked at all. One cursor resolve for the whole sweep:
@@ -446,9 +405,8 @@ void UpdateHover() {
     if (resolved) {
         if (g_newGameRow.box && NS::WidgetContains(g_newGameRow.box, hx, hy)) g_hoverRow = -1;
         if (g_hoverRow == -2 && g_hover.Index() >= 0) g_hoverRow = g_hover.Index();
-        for (int i = 0; i < kConnCount; ++i)
-            if (g_connRows[i].box && NS::WidgetContains(g_connRows[i].box, hx, hy)) { g_hoverConn = i; break; }
     }
+    HC::ResolveHover(resolved, hx, hy);
     const int prevBackup = HD::Hovered();
     const bool backupChanged = HD::ResolveHover(resolved && saveChosen);
     HU::ResolveHover(resolved, hx, hy);
@@ -457,7 +415,6 @@ void UpdateHover() {
         if (prevRow >= -1) PaintWorldRow(prevRow);
         if (g_hoverRow >= -1) PaintWorldRow(g_hoverRow);
     }
-    if (g_hoverConn != prevConn) { PaintConnRow(prevConn); PaintConnRow(g_hoverConn); }
     if (backupChanged) { HD::RepaintRow(prevBackup); HD::RepaintRow(HD::Hovered()); }
 }
 
@@ -508,8 +465,8 @@ void DoNext() {
     const std::string name = sm::Nickname().empty() ? "Multivoid game"
                                                     : sm::Nickname() + "'s game";
     UE_LOGI("host_window_native: NEXT -- world=%s conn=%d name='%s' rules=%zu",
-            c.newGame ? "<new game>" : c.slot.c_str(), g_connMode, name.c_str(), c.gameRules.size());
-    ui::host_session_settings::Open(c, name, g_connMode);
+            c.newGame ? "<new game>" : c.slot.c_str(), HC::Mode(), name.c_str(), c.gameRules.size());
+    ui::host_session_settings::Open(c, name, HC::Mode());
 }
 
 NS::PageOwner::ShowResult Show();
@@ -546,10 +503,7 @@ void PollChrome() {
     if (!NS::CursorInWidgetSpace(hx, hy)) return;
     const HU::Click rulesClick = HU::HandleClick(hx, hy);   // the tabs and the rules list
     if (rulesClick != HU::Click::None) { if (rulesClick == HU::Click::Relayout) g_fit.MarkDirty(); return; }
-    for (int i = 0; i < kConnCount; ++i)
-        if (g_connRows[i].box && NS::WidgetContains(g_connRows[i].box, hx, hy)) {
-            g_connMode = i; RepaintAll(); return;
-        }
+    if (HC::HandleClick(hx, hy)) return;
     if (g_newGameRow.box && NS::WidgetContains(g_newGameRow.box, hx, hy)) {
         g_selectedSlot.clear(); ResolveSelected(); HD::SelectionChanged(); DropConflictWarning();
         SyncDetails(); RepaintAll(); return;
@@ -591,8 +545,8 @@ void BecameLive() {
     g_hover.Reset();
     HD::BecameLive();
     HU::BecameLive();
+    HC::BecameLive();
     g_hoverRow  = -2;
-    g_hoverConn = -1;
     g_escPrimed = false;
     g_lmbPrimed = false;
 }
@@ -654,6 +608,7 @@ bool IsOpen() { return g_page.Shown(); }
 
 void* BackButton() { return g_backBtn; }
 void* NextButton() { return g_hostBtn; }
+void* ConnRowWidget(int index) { return HC::CardBox(index); }
 bool  VersionWarningUp() { return !g_conflictLine.empty(); }
 
 std::wstring SelectedSlot() { return SlotIndex() < 0 ? std::wstring() : g_selectedSlot; }
@@ -690,8 +645,7 @@ void OnMenuTick(void* menu, void* switcher) {
         g_backBtn = nullptr; g_hostBtn = nullptr;
         g_newGameRow = FramedRow{};
         g_saveRows.clear();
-        for (int i = 0; i < kConnCount; ++i) g_connRows[i] = FramedRow{};
-        HD::Forget(); HU::Forget();
+        HD::Forget(); HU::Forget(); HC::Forget();
         g_page.ForgetMenu(); g_buildAttempts = 0; g_savesRev = 0; g_synced = false;
         g_lastStatus.clear();   // the widget it cached is gone with the menu
     }

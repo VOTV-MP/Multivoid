@@ -105,6 +105,7 @@ ALLOWLIST = [
     "src/ui/fonts.cpp",
     "src/ui/game_build_dialog.cpp",
     "src/ui/host_save_picker.cpp",
+    "src/ui/host_window_conn.cpp",
     "src/ui/host_window_details.cpp",
     "src/ui/host_window_native.cpp",
     "src/ui/host_window_rules.cpp",

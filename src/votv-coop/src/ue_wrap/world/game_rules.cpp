@@ -239,7 +239,7 @@ std::string SerializeRuleValue(const RuleField& rf) {
             return std::to_string(rf.ival);
         case Kind::Float: {
             char buf[32];
-            std::snprintf(buf, sizeof(buf), "%.3f", rf.fval);
+            std::snprintf(buf, sizeof(buf), "%.9g", rf.fval);   // nine digits read back as the same float
             return std::string(buf);
         }
     }
@@ -319,6 +319,15 @@ int ReadDifficulty() {
     return sOff >= 0 ? static_cast<int>(reinterpret_cast<const uint8_t*>(gi)[sOff]) : -1;
 }
 
+int ReadLatchedDifficulty() {
+    void* gm = world_singleton::Gamemode();
+    void* cls = gm ? R::ClassOf(gm) : nullptr;
+    const int32_t off = cls ? R::FindPropertyOffset(cls, L"difficulty") : -1;
+    if (off < 0) return -1;
+    // enum_difficulty is a one-byte enum, as the rules struct's member it is copied from.
+    return static_cast<int>(reinterpret_cast<const uint8_t*>(gm)[off]);
+}
+
 const RuleField* NthOfKind(const std::vector<RuleField>& rules, Kind kind, int n) {
     for (const RuleField& f : rules) {
         if (f.kind != kind) continue;
@@ -391,6 +400,48 @@ WriteResult WriteSavedRule(void* save, const std::string& key, const std::string
         return WriteResult::Written;
     }
     return WriteResult::UnknownKey;
+}
+
+std::vector<RuleWrite> WriteSavedRules(void* save,
+                                       const std::vector<std::pair<std::string, std::string>>& rules) {
+    std::vector<RuleWrite> out;
+    out.reserve(rules.size());
+    std::vector<RuleField> held;
+    // Empty when the object is not readable: every entry then says Unresolved.
+    if (save && R::IsLive(save)) ReadRulesAt(save, L"localGameRules", held, /*withNames=*/false);
+    int written = 0, changed = 0;
+    for (const auto& kv : rules) {
+        RuleWrite w;
+        w.key = kv.first;
+        w.after = kv.second;
+        for (const RuleField& f : held)
+            if (f.key == kv.first) { w.before = SerializeRuleValue(f); break; }
+        w.result = WriteSavedRule(save, kv.first, kv.second);
+        switch (w.result) {
+            case WriteResult::Written:
+                ++written;
+                if (w.before != w.after) {
+                    ++changed;
+                    UE_LOGI("game_rules: rule '%s' %s -> %s", w.key.c_str(),
+                            w.before.empty() ? "?" : w.before.c_str(), w.after.c_str());
+                }
+                break;
+            case WriteResult::UnknownKey:
+                UE_LOGW("game_rules: rule '%s' names no member of the saved rules; not written", w.key.c_str());
+                break;
+            case WriteResult::BadValue:
+                UE_LOGW("game_rules: rule '%s' cannot take '%s'; not written", w.key.c_str(), w.after.c_str());
+                break;
+            case WriteResult::Unresolved:
+                UE_LOGW("game_rules: rule '%s': the save object's rules are unresolved; not written",
+                        w.key.c_str());
+                break;
+        }
+        out.push_back(std::move(w));
+    }
+    UE_LOGI("game_rules: %d of %zu rule(s) written to saveSlot_C %p, %d changed", written, rules.size(), save,
+            changed);
+    return out;
 }
 
 }  // namespace ue_wrap::game_rules

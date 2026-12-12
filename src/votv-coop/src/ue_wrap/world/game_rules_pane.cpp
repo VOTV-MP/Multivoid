@@ -129,16 +129,22 @@ bool IsUnlocked(const Row& row, const LockInputs& in) {
     return true;
 }
 
-bool ReadLockInputs(LockInputs& out) {
+const char* RequiredBoolOf(const std::string& ruleKey) {
+    if (ruleKey == "permanentSeason") return "enablePermanentSeason";
+    return nullptr;
+}
+
+bool ReadLockInputs(LockInputs& out, int listedSlotsMaxDay) {
     out = LockInputs{};
     void* gamemode = world_singleton::Gamemode();
-    if (!gamemode) return false;
-    void* profile = ObjectField(gamemode, L"save_main");
+    void* profile = gamemode ? ObjectField(gamemode, L"save_main") : nullptr;
+    // No gamemode resolves in the main menu, where the game's own menu still reads its profile save.
+    if (!profile || !R::IsLive(profile)) profile = R::FindObjectByClass(L"save_main_C");
     if (!profile || !R::IsLive(profile)) return false;
-    out.maxDay = IntField(profile, L"maxDays", 0);
-    // The menu also counts the listed slots' days; in a world, the running save's own day.
+    out.maxDay = std::max<int>(IntField(profile, L"maxDays", 0), listedSlotsMaxDay);
+    // In a world, the running save's own day counts too.
     int32_t hour = 0, minute = 0, day = 0;
-    if (ue_wrap::daynightcycle::ReadSavedTime(hour, minute, day)) out.maxDay = std::max(out.maxDay, day);
+    if (gamemode && ue_wrap::daynightcycle::ReadSavedTime(hour, minute, day)) out.maxDay = std::max(out.maxDay, day);
     const int32_t achOff = R::FindPropertyOffset(R::ClassOf(profile), L"achievementsNames");
     if (achOff >= 0) {
         const auto* arr = reinterpret_cast<const NameArray*>(reinterpret_cast<uint8_t*>(profile) + achOff);

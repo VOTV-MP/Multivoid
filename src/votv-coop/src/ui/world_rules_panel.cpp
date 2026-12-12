@@ -155,10 +155,13 @@ void BuildAndPublish() {
         // Settled = the two inputs a world brings up late are both in. The layout is not one of them:
         // without it the panel lists the rules flat, and that is a final answer for this world.
         view.settled = snap.savedValid && lock.valid;
-        // The game's pane greys "Permanent season" while "Enable permanent season" is off
-        // (ui_gameRulesList.updChanges); the two are known here by their rule names.
-        bool permanentSeasonOn = true;
-        for (const GR::RuleField& f : snap.fields) if (f.key == "enablePermanentSeason") permanentSeasonOn = f.bval;
+        // The game's pane greys a rule while the bool rule it needs is off (GP::RequiredBoolOf).
+        const auto switchedOff = [&](const GR::RuleField& r) {
+            const char* need = GP::RequiredBoolOf(r.key);
+            if (!need) return false;
+            for (const GR::RuleField& f : snap.fields) if (f.key == need) return !f.bval;
+            return false;
+        };
         view.valid = true;
         view.layoutRead = g_pane.valid;
         view.gamemode = snap.gamemodeName;
@@ -181,7 +184,7 @@ void BuildAndPublish() {
                 placed[static_cast<size_t>(f - snap.fields.data())] = true;
                 if (cat.hidden) continue;
                 vc.rows.push_back(MakeRow(*f, &row, lock));
-                if (f->key == "permanentSeason" && !permanentSeasonOn) vc.rows.back().greyed = true;
+                if (switchedOff(*f)) vc.rows.back().greyed = true;
             }
             // A category the game collapses is not shown at all; one it shows is shown even with no
             // rows in it, which is how its own pane renders "Challenges".

@@ -131,8 +131,10 @@ bool ParseGvasHeader(Reader& r, bool& isSaveSlotClass) {
 
 // One top-level property tag: name, type, payload size, and the type-specific extras (consumed
 // to stay tag-aligned). false = "None" terminator, a malformed tag, or a read failure.
+// A BoolProperty's value is in its tag, not its payload (size 0); `boolValue`, when given, receives it.
+// `inner`, when given, receives the tag's one extra name: a struct's name, an array's or set's inner type, a byte's enum.
 bool ConsumeTagHeader(Reader& r, std::wstring& name, std::wstring& type, int32_t& size,
-                      std::wstring& structName) {
+                      std::wstring& structName, uint8_t* boolValue = nullptr, std::wstring* inner = nullptr) {
     name = r.FStr();
     if (!r.ok || name == L"None" || name.empty()) return false;
     type = r.FStr();
@@ -143,12 +145,15 @@ bool ConsumeTagHeader(Reader& r, std::wstring& name, std::wstring& type, int32_t
     structName.clear();
     if (type == L"StructProperty") {
         structName = r.FStr();
+        if (inner) *inner = structName;
         r.Skip(16);  // StructGuid
     } else if (type == L"BoolProperty") {
-        r.Read<uint8_t>();
+        const uint8_t v = r.Read<uint8_t>();
+        if (boolValue) *boolValue = v;
     } else if (type == L"ByteProperty" || type == L"EnumProperty" ||
                type == L"ArrayProperty" || type == L"SetProperty") {
-        r.FStr();  // enum / inner type name
+        const std::wstring extra = r.FStr();  // enum / inner type name
+        if (inner) *inner = extra;
     } else if (type == L"MapProperty") {
         r.FStr();  // key type
         r.FStr();  // value type
@@ -260,6 +265,191 @@ bool ReadSlotPreview(const uint8_t* data, size_t size, std::vector<uint8_t>& out
     std::istream in(&buf);
     Reader r(in);
     return ReadPreviewFrom(r, outBytes);
+}
+
+namespace {
+
+constexpr size_t kNoEnd = ~size_t{0};
+constexpr int    kMaxWalkDepth = 12;
+
+// A bounds-checked cursor over a payload held in memory, for the tag walk of NameValueRanges. Every read fails closed.
+struct Cursor {
+    const uint8_t* b;
+    size_t         end;
+    size_t         o;
+    bool           ok = true;
+
+    template <class T>
+    T Get() {
+        T v{};
+        if (!ok || o + sizeof(T) > end) { ok = false; return v; }
+        std::memcpy(&v, b + o, sizeof(T));
+        o += sizeof(T);
+        return v;
+    }
+    void Skip(size_t n) {
+        if (!ok || o + n > end) { ok = false; return; }
+        o += n;
+    }
+    // An FString; `charsBegin`/`charsEnd` get where its ANSI characters lie (unset for UTF-16, which an FName here never is).
+    std::wstring FStr(size_t* charsBegin = nullptr, size_t* charsEnd = nullptr) {
+        const int64_t n = Get<int32_t>();
+        std::wstring s;
+        if (!ok || n == 0) return s;
+        if (n > 0) {
+            if (o + static_cast<size_t>(n) > end) { ok = false; return s; }
+            for (int64_t i = 0; i + 1 < n; ++i) s.push_back(static_cast<wchar_t>(b[o + static_cast<size_t>(i)]));
+            if (charsBegin) *charsBegin = o;
+            if (charsEnd) *charsEnd = o + static_cast<size_t>(n - 1);
+            o += static_cast<size_t>(n);
+            return s;
+        }
+        const size_t bytes = static_cast<size_t>(-n) * 2;
+        if (o + bytes > end) { ok = false; return s; }
+        for (size_t i = 0; i + 2 < bytes; i += 2)
+            s.push_back(static_cast<wchar_t>(b[o + i] | (b[o + i + 1] << 8)));
+        o += bytes;
+        return s;
+    }
+};
+
+// Structs the engine serializes as raw bytes, with no tags inside: nothing to walk.
+bool IsNativeStruct(const std::wstring& n) {
+    static const wchar_t* const kNative[] = {L"Vector", L"Vector2D", L"Vector4", L"Rotator", L"Quat", L"Transform",
+                                             L"IntVector", L"IntPoint", L"Color", L"LinearColor", L"DateTime",
+                                             L"Timespan", L"Guid", L"Box", L"Plane", L"Matrix"};
+    for (const wchar_t* k : kNative)
+        if (n == k) return true;
+    return false;
+}
+
+void DescendProperty(const uint8_t* b, const std::wstring& type, const std::wstring& inner, size_t pb, size_t pe, int depth,
+                     std::vector<ByteRange>& out);
+
+// The tagged properties from `o` to their "None", their values descended into; the offset after the "None", or kNoEnd when
+// the stream does not parse inside `end`.
+size_t WalkTagged(const uint8_t* b, size_t o, size_t end, int depth, std::vector<ByteRange>& out) {
+    Cursor c{b, end, o};
+    for (;;) {
+        const std::wstring name = c.FStr();
+        if (!c.ok || name.empty()) return kNoEnd;
+        if (name == L"None") return c.o;
+        const std::wstring type = c.FStr();
+        const int32_t size = c.Get<int32_t>();
+        c.Get<int32_t>();   // ArrayIndex
+        std::wstring inner;
+        if (type == L"StructProperty") { inner = c.FStr(); c.Skip(16); }
+        else if (type == L"BoolProperty") c.Skip(1);
+        else if (type == L"ByteProperty" || type == L"EnumProperty" || type == L"ArrayProperty" || type == L"SetProperty")
+            inner = c.FStr();
+        else if (type == L"MapProperty") { c.FStr(); c.FStr(); }
+        if (c.Get<uint8_t>()) c.Skip(16);
+        if (!c.ok || size < 0 || c.o + static_cast<size_t>(size) > end) return kNoEnd;
+        DescendProperty(b, type, inner, c.o, c.o + static_cast<size_t>(size), depth, out);
+        c.o += static_cast<size_t>(size);
+    }
+}
+
+// The FName characters inside the payload [pb, pe) of one property, added to `out`; a payload the walk cannot parse to its
+// exact end adds nothing.
+void DescendProperty(const uint8_t* b, const std::wstring& type, const std::wstring& inner, size_t pb, size_t pe, int depth,
+                     std::vector<ByteRange>& out) {
+    if (depth >= kMaxWalkDepth) return;
+    const size_t mark = out.size();
+    if (type == L"NameProperty") {
+        Cursor c{b, pe, pb};
+        size_t cb = 0, ce = 0;
+        c.FStr(&cb, &ce);
+        if (c.ok && c.o == pe && ce > cb) out.push_back({cb, ce});
+        return;
+    }
+    if (type == L"StructProperty") {
+        if (IsNativeStruct(inner)) return;
+        if (WalkTagged(b, pb, pe, depth + 1, out) != pe) out.resize(mark);
+        return;
+    }
+    if (type != L"ArrayProperty") return;
+    Cursor c{b, pe, pb};
+    const int32_t count = c.Get<int32_t>();
+    if (!c.ok || count < 0) return;
+    if (inner == L"NameProperty") {
+        for (int32_t i = 0; i < count && c.ok; ++i) {
+            size_t cb = 0, ce = 0;
+            c.FStr(&cb, &ce);
+            if (c.ok && ce > cb) out.push_back({cb, ce});
+        }
+        if (!c.ok || c.o != pe) out.resize(mark);
+        return;
+    }
+    if (inner == L"StructProperty") {
+        // The array's one tag for its elements (name, type, size, index, struct name, guid), then the elements one after another.
+        c.FStr();
+        c.FStr();
+        const int32_t size = c.Get<int32_t>();
+        c.Get<int32_t>();
+        const std::wstring structName = c.FStr();
+        c.Skip(16);
+        if (c.Get<uint8_t>()) c.Skip(16);
+        if (!c.ok || IsNativeStruct(structName) || size < 0 || c.o + static_cast<size_t>(size) != pe) return;
+        size_t o = c.o;
+        for (int32_t i = 0; i < count && o != kNoEnd; ++i) o = WalkTagged(b, o, pe, depth + 1, out);
+        if (o != pe) out.resize(mark);
+    }
+}
+
+}  // namespace
+
+std::vector<ByteRange> NameValueRanges(const TopProperty& p) {
+    std::vector<ByteRange> out;
+    DescendProperty(p.bytes.data(), p.type, p.inner, 0, p.bytes.size(), 0, out);
+    return out;
+}
+
+bool DecodeFString(const std::vector<uint8_t>& b, std::wstring& out) {
+    out.clear();
+    if (b.size() < 4) return false;
+    int32_t n = 0;
+    std::memcpy(&n, b.data(), 4);
+    if (n == 0) return b.size() == 4;
+    if (n > 0) {
+        if (static_cast<size_t>(n) + 4 != b.size()) return false;
+        out.assign(b.begin() + 4, b.begin() + 4 + (n - 1));
+        return true;
+    }
+    n = -n;
+    if (static_cast<size_t>(n) * 2 + 4 != b.size()) return false;
+    for (int32_t i = 0; i + 1 < n; ++i) {
+        uint16_t u = 0;
+        std::memcpy(&u, b.data() + 4 + 2 * i, 2);
+        out.push_back(static_cast<wchar_t>(u));
+    }
+    return true;
+}
+
+bool ReadTopProperties(const std::wstring& savPath, std::vector<TopProperty>& out) {
+    out.clear();
+    Reader r(savPath);
+    bool isSaveSlot = false;
+    if (!r.ok || !ParseGvasHeader(r, isSaveSlot) || !isSaveSlot) return false;
+    for (;;) {
+        std::wstring name, type, structName;
+        int32_t size = 0;
+        uint8_t boolValue = 0;
+        std::wstring inner;
+        if (!ConsumeTagHeader(r, name, type, size, structName, &boolValue, &inner)) break;   // "None", or a tag that does not parse
+        // The file must hold the payload before it is allocated: a cut file claims bytes it does not have.
+        if (r.Remaining() < size) return false;
+        TopProperty p;
+        p.name = std::move(name);
+        p.type = std::move(type);
+        p.inner = std::move(inner);
+        p.bytes.resize(static_cast<size_t>(size));
+        if (size > 0 && !r.Bytes(p.bytes.data(), p.bytes.size())) return false;
+        // A bool's value is its tag's one byte, so a changed bool must show in `bytes`.
+        if (p.type == L"BoolProperty") p.bytes.assign(1, boolValue);
+        out.push_back(std::move(p));
+    }
+    return r.ok && !out.empty();
 }
 
 uint32_t PreviewRefusals(PreviewRefusal why) {

@@ -6,6 +6,7 @@
 #include "harness/session_runtime.h"
 
 #include "coop/config/config.h"
+#include "coop/dev/host_window_drill.h"   // the red arm that skips the rules write
 #include "coop/items/player_inventory_sync.h"
 #include "coop/net/end_reason.h"
 #include "coop/net/ice_policy.h"   // a host's policy refusal, before its world loads
@@ -386,11 +387,14 @@ void DriveHostBootIfPending() {
                 // Once: this task repeats while the load is polled. The file is rewritten, so the cached
                 // save object (loaded before the rewrite) is dropped and the load reads the new one.
                 b->rulesApplied = true;
-                if (ue_wrap::save_browser::ApplyRulesToSlot(b->slot, b->ph.save.gameRules))
+                if (coop::dev::host_window_drill::Disabled(coop::dev::host_window_drill::Fix::RulesWrite))
+                    UE_LOGW("harness: [dev] red_rules_write_off -- the rules write into '%ls' is skipped", b->slot.c_str());
+                else if (ue_wrap::save_browser::ApplyRulesToSlot(b->slot, b->ph.save.gameRules))
                     ue_wrap::engine::ResetCachedSave();
                 else
-                    UE_LOGW("harness: ApplyRulesToSlot('%ls') failed -- loading with the slot's own rules",
-                            b->slot.c_str());
+                    UE_LOGE("harness: the rules write into '%ls' failed -- the world loads from the file as it stands "
+                            "(not the %zu rule(s) chosen; the file may not be intact)", b->slot.c_str(),
+                            b->ph.save.gameRules.size());
             }
             if (b->slot.empty()) { b->st.store(3); return; }
             const bool inGame = ue_wrap::engine::LoadStorySave(b->slot.c_str());

@@ -551,7 +551,7 @@ msgstr ""
 msgid "ATV teleport"
 msgstr ""
 
-#: src/ui/host_window_native.cpp
+#: src/ui/host_window_conn.cpp
 msgid "AUTOMATIC  (recommended)"
 msgstr ""
 
@@ -697,7 +697,7 @@ msgstr ""
 msgid "Building is done by the host for now."
 msgstr ""
 
-#: src/ui/host_window_native.cpp
+#: src/ui/host_window_conn.cpp
 msgid "CONNECTION"
 msgstr ""
 
@@ -936,7 +936,7 @@ msgstr ""
 msgid "DIRECT"
 msgstr ""
 
-#: src/ui/host_window_native.cpp
+#: src/ui/host_window_conn.cpp
 msgid "DIRECT  (you forward a port)"
 msgstr ""
 
@@ -1136,7 +1136,7 @@ msgstr ""
 msgid "Friends on your own network can join with no forwarding at all."
 msgstr ""
 
-#: src/ui/host_window_native.cpp
+#: src/ui/host_window_conn.cpp
 msgid "Friends reach your PC. No server involved."
 msgstr ""
 
@@ -3059,7 +3059,7 @@ msgstr ""
 msgid "Waits for a volume"
 msgstr ""
 
-#: src/ui/host_window_native.cpp
+#: src/ui/host_window_conn.cpp
 msgid "We introduce you. Nothing to set up."
 msgstr ""
 
@@ -3647,6 +3647,10 @@ msgstr ""
 msgid "random player"
 msgstr ""
 
+#: src/ui/host_window_rules.cpp
+msgid "read-only here"
+msgstr ""
+
 #: src/ui/admin_panel.cpp
 msgid "reason (shown in the Banned list)"
 msgstr ""
@@ -3781,6 +3785,10 @@ msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
 msgid "the player list"
+msgstr ""
+
+#: src/ui/host_window_rules.cpp
+msgid "the profile is not loaded"
 msgstr ""
 
 #: src/ui/host_save_picker.cpp

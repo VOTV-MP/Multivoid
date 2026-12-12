@@ -92,6 +92,27 @@ bool CreateNamedSaveUnique(const std::wstring& baseName, uint8_t mode, std::wstr
 bool ApplyRulesToSlot(const std::wstring& slot,
                       const std::vector<std::pair<std::string, std::string>>& rules);
 
+// A dev observer of the rules write (the hosting window's drill): `after` is told the slot and whether
+// SaveGameToSlot took, on the game thread, right after the save was written by ApplyRulesToSlot or by
+// CreateNamedSave with rules; `pointsDelta` is added to the save object's Points just before it is saved, a
+// non-rule change the drill's red arm uses to prove its file check can fail. Null and 0 disarm. Game thread.
+using RulesWrittenFn = void (*)(const std::wstring& slot, bool saved);
+void SetRulesWriteProbe(RulesWrittenFn after, int pointsDelta);
+
+// A save file keeps only the properties that differ from the class default (delta serialization), and the game's own
+// load and save drops a tag whose value is the default. CompareToSlotDefault says whether the saveSlot_C class default
+// object holds, for the top-level property `name`, the value whose file form is `payload` (gvas_meta::TopProperty's `type`
+// and `bytes`): Int, Float, Bool, a plain one-byte Byte, Str and Name only; any other type, or a name the class does not
+// have, is Unjudged. Game thread.
+enum class DefaultCmp { Equal, Differs, Unjudged };
+DefaultCmp CompareToSlotDefault(const std::wstring& name, const std::wstring& type, const std::vector<uint8_t>& payload);
+
+// Delete a save slot's file (UGameplayStatics::DeleteGameInSlot, the engine's delete). True when the file was there and is
+// gone. The game's slot menu does not use it: its delete MOVES the main save's file to "<SaveGames>_bin\"
+// (uicomp_saveSlot::deleteSlot) and touches no backup, so a player's delete leaves the backups orphaned exactly as this one
+// does. Said in the log. Game thread.
+bool DeleteSlot(const std::wstring& slot);
+
 // The rules a save holds (`localGameRules` of LoadGameFromSlot's object), for showing them before a
 // host: one full deserialize of the slot, so ask on a player's action and keep the answer. `out` is
 // cleared; false when the slot could not be loaded or holds no readable rules. Game thread.

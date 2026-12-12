@@ -53,6 +53,10 @@ void* BackButton();
 // self-check must drive is whether that door opens.
 void* NextButton();
 
+// The box of connection card `index` (0 Automatic, 1 Direct); null for none. The drill presses Direct to host with no
+// master.
+void* ConnRowWidget(int index);
+
 // Called from the multiplayer menu's tick post-observer, main menu only; builds once per menu
 // instance, fail-closed on donors. Which world is chosen (its slot; empty for New game) and which
 // save Next would host (the chosen backup when one is chosen), how many saves and backup rows

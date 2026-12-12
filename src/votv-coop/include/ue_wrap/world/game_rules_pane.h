@@ -55,9 +55,16 @@ struct LockInputs {
 // otherwise the day reached (the rule of uicomp_gameRuleSlot.updEnabled). True when `in` is not valid.
 bool IsUnlocked(const Row& row, const LockInputs& in);
 
-// Read the lock inputs of the local player. False when the gamemode or its profile save is not up.
-// Game thread.
-bool ReadLockInputs(LockInputs& out);
+// Read the lock inputs of the local player, as the game's menu weighs them (uicomp_gameRuleSlot.updEnabled): the profile
+// save's maxDays and achievementsNames, with the days raised to the day of the running save, and to
+// `listedSlotsMaxDay`, the greatest savedtime.Z of the slots the menu lists (the game's ui_saveSlots counts them; pass 0
+// outside a menu). The profile is the gamemode's save_main, or, where no gamemode resolves (the main menu), the
+// save_main_C object itself. False when no profile save is up. Game thread.
+bool ReadLockInputs(LockInputs& out, int listedSlotsMaxDay = 0);
+
+// The game's pane greys a rule while another bool rule is off (ui_gameRulesList.updChanges: "Permanent season" while
+// "Enable permanent season" is off). The key of the bool rule `ruleKey` needs on, or null when it needs none.
+const char* RequiredBoolOf(const std::string& ruleKey);
 
 // Read the pane's layout off the widget class. False (out.valid false) when the class or its tree
 // is not loaded. Game thread.

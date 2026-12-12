@@ -12,8 +12,10 @@
 #include "ue_wrap/world/game_rules.h"
 #include "ue_wrap/world/game_rules_pane.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -66,7 +68,10 @@ struct Item {
     std::wstring value;
     bool         locked = false;    // the player's progress locks it: the game's menu refuses the edit
     bool         dependent = false; // switched off by another rule
+    bool         readOnly = false;  // a number: shown, not edited in this window
     bool         active = false;    // a value worth the amber: an enabled bool, an enum, a number
+    // A row a click cannot change, and that Reset leaves alone.
+    bool         Inert() const { return locked || dependent || readOnly; }
     bool         operator==(const Item&) const = default;
 };
 
@@ -75,7 +80,6 @@ struct Item {
 struct RuleSet {
     std::vector<GR::RuleField> cur;
     std::vector<GR::RuleField> base;
-    std::wstring               slot;           // a save's rules: the slot they were read from
     bool                       loaded = false;
     bool                       tried = false;  // asked once; a failed read is not asked again for the same world
 };
@@ -96,9 +100,13 @@ int  g_hoverTab = -1, g_hoverItem = -1;
 bool g_hoverReset = false;
 NS::HoverTracker g_hover;
 
-RuleSet      g_new, g_save;
+// New game's rules, and each save's by its slot: the edits to one survive choosing another and coming back, until the
+// menu goes. A save's rules are read once, when the tab first needs them.
+RuleSet                       g_new;
+std::map<std::wstring, RuleSet> g_saveSets;
 bool         g_wantNew = true;      // the world the rules are for: New game, or the save in g_wantSlot
 std::wstring g_wantSlot;
+int          g_listedDay = 0;       // the greatest savedtime.Z of the listed saves: what the game's menu weighs a day lock by
 std::vector<bool> g_expanded;       // per category, the pane's order, then "Other"
 
 // The game's layout, read once per menu instance (a failed read walks every object, so it is not retried
@@ -106,8 +114,9 @@ std::vector<bool> g_expanded;       // per category, the pane's order, then "Oth
 GP::Pane       g_pane;
 bool           g_paneTried = false;
 GP::LockInputs g_lock;
+bool           g_profileMissing = false;   // the lock inputs could not be read: every rule is shown locked
 
-RuleSet& Active() { return g_wantNew ? g_new : g_save; }
+RuleSet& Active() { return g_wantNew ? g_new : g_saveSets[g_wantSlot]; }
 
 GR::Kind KindOf(GP::Control c) {
     return c == GP::Control::Check ? GR::Kind::Bool : c == GP::Control::Slider ? GR::Kind::Float : GR::Kind::Enum;
@@ -138,34 +147,37 @@ void EnsurePane() {
                 "and no rule shows its lock");
 }
 
-// What the game's menu weighs a row's lock against, from the player's own profile save: the furthest day
-// reached, and whether the alpha ending was finished.
+// The lock inputs, by the one reader the world's rules panel uses: the player's profile save, and the listed saves'
+// days as the game's menu counts them. The game's slot screen has its profile, so with none every rule shows locked and says
+// why: failing closed is what the game does, where an unlocked guess would offer an edit its menu would refuse.
 void ReadLock() {
-    GR::UnlockProgress up;
-    GR::ReadUnlockProgress(up);
-    g_lock = GP::LockInputs{};
-    g_lock.valid = true;
-    g_lock.maxDay = up.maxDays;
-    if (up.alphaFinish) g_lock.achievements.push_back("alphaFinish");
+    g_profileMissing = !GP::ReadLockInputs(g_lock, g_listedDay);
+    if (g_profileMissing)
+        UE_LOGW("host_window_rules: the profile save is not up -- every rule is shown locked");
 }
 
 // Reads the rules of the world now wanted, once: New game's from the game's defaults, a save's from its
 // file. Game thread; a save's read is one slot load.
 void EnsureLoaded() {
     RuleSet& rs = Active();
+    if (rs.tried) return;
+    rs.tried = true;
     if (g_wantNew) {
-        if (rs.tried) return;
-        rs.tried = true;
         rs.loaded = GR::ReadDefaultSavedRules(rs.base);
     } else {
-        if (rs.tried && rs.slot == g_wantSlot) return;
-        rs = RuleSet{};
-        rs.slot = g_wantSlot;
-        rs.tried = true;
         rs.loaded = sb::ReadSlotRules(g_wantSlot, rs.base);
         if (!rs.loaded) UE_LOGW("host_window_rules: the rules of '%ls' could not be read", g_wantSlot.c_str());
     }
     rs.cur = rs.base;
+}
+
+// Whether the bool rule `f` needs (the game greys it while that one is off) is off in `rules`.
+bool SwitchedOff(const std::vector<GR::RuleField>& rules, const GR::RuleField& f) {
+    const char* need = GP::RequiredBoolOf(f.key);
+    if (!need) return false;
+    for (const GR::RuleField& g : rules)
+        if (g.key == need) return !g.bval;
+    return false;
 }
 
 Item HeaderItem(int cat, const std::string& name, bool expanded) {
@@ -177,7 +189,7 @@ Item HeaderItem(int cat, const std::string& name, bool expanded) {
     return it;
 }
 
-Item RuleItem(const GR::RuleField& f, int index, int cat, const GP::Row* row, bool permSeasonOn) {
+Item RuleItem(const GR::RuleField& f, int index, int cat, const GP::Row* row, bool switchedOff) {
     Item it;
     it.cat = cat;
     it.rule = index;
@@ -196,11 +208,18 @@ Item RuleItem(const GR::RuleField& f, int index, int cat, const GP::Row* row, bo
         case GR::Kind::Float:
             std::snprintf(buf, sizeof(buf), "%.*f", row ? row->sliderDecimals : 2, f.fval);
             it.value = HR::Wide(buf);
-            it.active = true;
             break;
     }
     // A row the game's layout does not name has no lock to read: it shows and edits as any other.
-    if (row && !GP::IsUnlocked(*row, g_lock)) {
+    if (f.kind == GR::Kind::Float) {
+        // A number has no control here (the game's slider range is not on the pane row): drawn greyed, with no
+        // hover and no amber, and Reset leaves it alone.
+        it.readOnly = true;
+        it.value += L"  [" + HR::Wide(l10n::T("read-only here")) + L"]";
+    } else if (g_profileMissing) {
+        it.locked = true;
+        it.value += L"  [" + HR::Wide(l10n::T("the profile is not loaded")) + L"]";
+    } else if (row && !GP::IsUnlocked(*row, g_lock)) {
         it.locked = true;
         // The reason beside the value, in the game's two kinds of lock: a day to play past, or achievements.
         std::wstring reason;
@@ -212,8 +231,7 @@ Item RuleItem(const GR::RuleField& f, int index, int cat, const GP::Row* row, bo
             reason = HR::Wide(l10n::T("locked: achievement"));
         }
         it.value += L"  [" + reason + L"]";
-    } else if (f.key == "permanentSeason" && !permSeasonOn) {
-        // The game's pane greys "Permanent season" while "Enable permanent season" is off.
+    } else if (switchedOff) {
         it.dependent = true;
     }
     return it;
@@ -222,13 +240,13 @@ Item RuleItem(const GR::RuleField& f, int index, int cat, const GP::Row* row, bo
 // The list for the rules being edited, in the game's categories and order. A rule of a category the
 // game never shows is placed without being listed; a rule the game's pane does not place at all
 // (every rule when its layout could not be read, a rule a game update added) goes last under "Other".
-std::vector<Item> BuildItems(const RuleSet& rs) {
+// `inert`, when given, is set per rule of the edited vector: true for each rule a click cannot change, listed or not.
+std::vector<Item> BuildItems(const RuleSet& rs, std::vector<bool>* inert = nullptr) {
     std::vector<Item> out;
     if (!rs.loaded) return out;
     const std::vector<GR::RuleField>& rules = rs.cur;
-    bool permSeasonOn = true;
-    for (const GR::RuleField& f : rules)
-        if (f.key == "enablePermanentSeason") permSeasonOn = f.bval;
+    if (inert) inert->assign(rules.size(), true);
+    const auto note = [&](const Item& it) { if (inert && it.rule >= 0) (*inert)[static_cast<size_t>(it.rule)] = it.Inert(); };
 
     std::vector<bool> placed(rules.size(), false);
     const int nCats = g_pane.valid ? static_cast<int>(g_pane.categories.size()) : 0;
@@ -241,7 +259,9 @@ std::vector<Item> BuildItems(const RuleSet& rs) {
             if (!f) continue;
             const int idx = static_cast<int>(f - rules.data());
             placed[static_cast<size_t>(idx)] = true;
-            if (!cat.hidden) rows.push_back(RuleItem(*f, idx, c, &row, permSeasonOn));
+            if (cat.hidden) continue;   // never shown, so never editable: it stays inert
+            rows.push_back(RuleItem(*f, idx, c, &row, SwitchedOff(rules, *f)));
+            note(rows.back());
         }
         if (cat.hidden) continue;
         const bool open = g_expanded[static_cast<size_t>(c)];
@@ -249,8 +269,11 @@ std::vector<Item> BuildItems(const RuleSet& rs) {
         if (open) for (Item& r : rows) out.push_back(std::move(r));
     }
     std::vector<Item> rest;
-    for (size_t i = 0; i < rules.size(); ++i)
-        if (!placed[i]) rest.push_back(RuleItem(rules[i], static_cast<int>(i), nCats, nullptr, permSeasonOn));
+    for (size_t i = 0; i < rules.size(); ++i) {
+        if (placed[i]) continue;
+        rest.push_back(RuleItem(rules[i], static_cast<int>(i), nCats, nullptr, SwitchedOff(rules, rules[i])));
+        note(rest.back());
+    }
     if (!rest.empty()) {
         const bool open = g_expanded[static_cast<size_t>(nCats)];
         out.push_back(HeaderItem(nCats, g_pane.valid ? l10n::T("Other") : l10n::T("Rules"), open));
@@ -263,15 +286,16 @@ std::vector<Item> BuildItems(const RuleSet& rs) {
 void PaintTab(int i) { HR::PaintRow(g_tabs[i], g_tab == i, g_hoverTab == i); }
 void PaintReset() { HR::PaintRow(g_reset, false, g_hoverReset); }
 
-// One list row's skin: a header takes the accent, a locked rule the game's red wash, a dependent one the
-// plain wash, an editable one the list's own hover; the value of an enabled one is the amber.
+// One list row's skin: a header takes the accent, a locked rule the game's red wash, a dependent or read-only one the
+// plain wash (and none of them lights under the pointer), an editable one the list's own hover; the value of an
+// enabled one is the amber.
 void PaintItem(int i) {
     if (i < 0 || i >= g_visible || i >= static_cast<int>(g_rows.size()) || i >= static_cast<int>(g_items.size())) return;
     const FramedRow& row = g_rows[static_cast<size_t>(i)];
     if (!row.box) return;
     const Item& it = g_items[static_cast<size_t>(i)];
     if (it.header) { HR::PaintRow(row, false, g_hoverItem == i, false, /*accentA=*/true); return; }
-    if (it.locked || it.dependent) {
+    if (it.Inert()) {
         if (row.face) U::SetImageTint(row.face, it.locked ? kLockFace : kOffFace);
         if (row.edge) U::SetImageTint(row.edge, it.locked ? kLockEdge : kOffEdge);
         if (row.a) E::SetTextBlockColorDispatch(row.a, kDim);
@@ -353,7 +377,7 @@ void ClickItem(int i) {
         Refresh();
         return;
     }
-    if (it.locked || it.dependent) return;
+    if (it.Inert()) return;
     RuleSet& rs = Active();
     if (it.rule < 0 || it.rule >= static_cast<int>(rs.cur.size())) return;
     GR::RuleField& rf = rs.cur[static_cast<size_t>(it.rule)];
@@ -438,13 +462,15 @@ void Forget() {
     g_hoverTab = -1; g_hoverItem = -1; g_hoverReset = false;
     g_hover.Reset();
     g_new = RuleSet{};
-    g_save = RuleSet{};
+    g_saveSets.clear();
+    g_listedDay = 0;
     g_wantNew = true;
     g_wantSlot.clear();
     g_expanded.clear();
     g_pane = GP::Pane{};
     g_paneTried = false;
     g_lock = GP::LockInputs{};
+    g_profileMissing = false;
 }
 
 void BecameLive() {
@@ -458,6 +484,19 @@ void Sync(const sb::SaveInfo* target) {
     // A change of world while the tab is up reads and shows the new world's rules at once; otherwise the
     // read waits for the tab (SetTab).
     if (g_tab == 1) { EnsureLoaded(); Refresh(); }
+}
+
+void NoteSaves(const std::vector<sb::SaveInfo>& saves) {
+    int top = 0;
+    for (const sb::SaveInfo& s : saves) {
+        top = std::max(top, s.day - 1);   // SaveInfo::day is savedtime.Z + 1
+        for (const sb::SaveInfo& b : s.backups) top = std::max(top, b.day - 1);
+    }
+    if (top == g_listedDay) return;
+    g_listedDay = top;
+    // The days the game's menu weighs a lock by moved (a rescan landed under the open tab): read them again, on this
+    // event and no other.
+    if (g_tab == 1) { ReadLock(); Refresh(); }
 }
 
 bool Shown() { return g_tab == 1; }
@@ -499,18 +538,68 @@ Click HandleClick(long hx, long hy) {
     }
     if (g_tab != 1) return Click::None;
     if (g_reset.box && NS::WidgetContains(g_reset.box, hx, hy)) {
+        // Back to what the world holds (New game: the game's defaults; a save: its own values), and only the rows a
+        // click can change: a locked rule, a number and a rule another has switched off are left as they are.
         RuleSet& rs = Active();
-        if (rs.loaded && GR::ReadDefaultSavedRules(rs.cur)) Refresh();
+        std::vector<bool> inert;
+        BuildItems(rs, &inert);
+        if (rs.loaded && rs.cur.size() == rs.base.size() && inert.size() == rs.cur.size()) {
+            for (size_t i = 0; i < rs.cur.size(); ++i)
+                if (!inert[i]) rs.cur[i] = rs.base[i];
+            Refresh();
+        }
         return Click::Done;
     }
     if (g_hoverItem >= 0 && g_hoverItem < g_visible) { ClickItem(g_hoverItem); return Click::Done; }
     return Click::None;
 }
 
+void* TabBox(int tab) { return tab >= 0 && tab < kTabCount ? g_tabs[tab].box : nullptr; }
+void* ListWidget() { return g_scroll; }
+bool Loaded() { return Active().loaded; }
+bool Unreadable() { const RuleSet& rs = Active(); return rs.tried && !rs.loaded; }
+
+bool RuleNow(const std::string& key, GR::RuleField& out) {
+    for (const GR::RuleField& f : Active().cur)
+        if (f.key == key) { out = f; return true; }
+    return false;
+}
+
+bool RuleRow(const std::string& key, void*& box) {
+    const RuleSet& rs = Active();
+    for (int i = 0; i < g_visible && i < static_cast<int>(g_rows.size()); ++i) {
+        const Item& it = g_items[static_cast<size_t>(i)];
+        if (it.header || it.Inert()) continue;
+        if (it.rule < 0 || it.rule >= static_cast<int>(rs.cur.size())) continue;
+        if (rs.cur[static_cast<size_t>(it.rule)].key != key) continue;
+        box = g_rows[static_cast<size_t>(i)].box;
+        return box != nullptr;
+    }
+    return false;
+}
+
+bool FirstEditableBool(std::string& key) {
+    const RuleSet& rs = Active();
+    for (int i = 0; i < g_visible; ++i) {
+        const Item& it = g_items[static_cast<size_t>(i)];
+        if (it.header || it.Inert()) continue;
+        if (it.rule < 0 || it.rule >= static_cast<int>(rs.cur.size())) continue;
+        if (rs.cur[static_cast<size_t>(it.rule)].kind != GR::Kind::Bool) continue;
+        key = rs.cur[static_cast<size_t>(it.rule)].key;
+        return true;
+    }
+    return false;
+}
+
 void FillChoice(const sb::SaveInfo* target, coop::session_manager::SaveChoice& c) {
-    const RuleSet& rs = target ? g_save : g_new;
+    const RuleSet* found = &g_new;
+    if (target) {
+        const auto it = g_saveSets.find(target->slot);
+        if (it == g_saveSets.end()) return;
+        found = &it->second;
+    }
+    const RuleSet& rs = *found;
     if (!rs.loaded || rs.cur.size() != rs.base.size()) return;
-    if (target && rs.slot != target->slot) return;
     for (size_t i = 0; i < rs.cur.size(); ++i)
         if (Differs(rs.cur[i], rs.base[i])) c.gameRules.emplace_back(rs.cur[i].key, GR::SerializeRuleValue(rs.cur[i]));
 }

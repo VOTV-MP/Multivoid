@@ -48,6 +48,15 @@ void* BackButton();
 
 bool Locked();
 
+// The same for the host-window drill, which hosts through this window the way a player does: the Host button, the row
+// that hides the session from the server browser (editable on DIRECT only), whether it is chosen, whether Host was
+// pressed since the window opened, and the connection mode step one handed over (0 Automatic, 1 Direct).
+void* HostButton();
+void* HiddenRow();
+bool  Hidden();
+bool  HostAttempted();
+int   ConnMode();
+
 // THE LENGTH, NEVER THE VALUE. This is the one secret in the window, and a self-check that
 // could read it is a self-check that can log it -- which is how a password ends up in a
 // screenshot attached to a bug report. A length proves a password was minted; nothing that

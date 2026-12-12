@@ -66,6 +66,41 @@ bool ReadSlotPreview(const std::wstring& savPath, std::vector<uint8_t>& outBytes
 // caller that holds the bytes). Same thread and bounds contract.
 bool ReadSlotPreview(const uint8_t* data, size_t size, std::vector<uint8_t>& outBytes);
 
+// One top-level property of a save as the file stores it: its name, its type, and the payload bytes of its tag
+// (the tag's own extras, a struct's name and the guids, are not part of `bytes`; a BoolProperty's one value byte, which
+// the file keeps in its tag, is `bytes`).
+struct TopProperty {
+    std::wstring         name;
+    std::wstring         type;
+    std::wstring         inner;   // the tag's one extra name: a struct's name, an array's inner type, a byte's enum
+    std::vector<uint8_t> bytes;
+};
+
+// A run of bytes of a property's payload, [begin, end).
+struct ByteRange {
+    size_t begin = 0;
+    size_t end = 0;
+};
+
+// The ranges of `p.bytes` that hold the characters of an FName: a NameProperty's string, and each string of an
+// ArrayProperty of NameProperty, found by walking the tag stream, down into the elements of an array of structs and into
+// a struct of the game's own (tagged properties). In file order. A region the walk cannot parse to its exact end is left
+// out whole, so a byte in it is never attributed to a name. An FName compares without regard to case, and the engine
+// writes the spelling its name table registered first in the process, so the same name can be written in another case by
+// another process; a StrProperty or a TextProperty is data and is never in these ranges. Any thread.
+std::vector<ByteRange> NameValueRanges(const TopProperty& p);
+
+// Every top-level property of a saveSlot_C file in file order, each with its raw payload: for a dev check that
+// two states of one file differ only where they should (the hosting window's rules write). The same tag walk as
+// ReadSlotMeta and ReadSlotPreview. Reads the whole file's payload into memory, so a dev tool's call, not a
+// picker's. Any thread. False when the file does not open, is not a saveSlot_C, or the stream is cut short or
+// malformed before its terminator; `out` is then partial.
+bool ReadTopProperties(const std::wstring& savPath, std::vector<TopProperty>& out);
+
+// A string-shaped payload (a StrProperty, a NameProperty, an ObjectProperty's path) as text: an int32 length counting the
+// null, then ANSI bytes, or UTF-16 units when the length is negative. False when the bytes are not exactly one such string.
+bool DecodeFString(const std::vector<uint8_t>& bytes, std::wstring& out);
+
 enum class PreviewRefusal : uint8_t { Truncated, Oversized, Malformed, kCount };
 
 // How many times ReadSlotPreview refused a block for `why`, since the process began. Any thread.

@@ -15,6 +15,7 @@
 #pragma once
 
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace ue_wrap::game_rules {
@@ -70,7 +71,8 @@ bool ReadDefaultSavedRules(std::vector<RuleField>& out);
 // The selectable values of the enum rule `key`, in ordinal order, from the game's own enum names.
 // GAME THREAD (one UFunction call per value); empty, said once, when the struct or the enum does not resolve.
 std::vector<EnumChoice> EnumChoicesForRule(const std::string& key);
-// A rule's value as the text WriteSavedRule takes: bool "0"/"1", enum ordinal, float "%.3f". Pure: any thread.
+// A rule's value as the text WriteSavedRule takes: bool "0"/"1", enum ordinal, float "%.9g" (the same float on reading it
+// back, so a write of the text is byte-faithful). Pure: any thread.
 std::string SerializeRuleValue(const RuleField& rf);
 // Read the unlock progress off the live save_main object. GAME THREAD. Zeroed when the object is not up;
 // a member that does not resolve is said once.
@@ -84,6 +86,11 @@ const RuleField* NthOfKind(const std::vector<RuleField>& rules, Kind kind, int n
 // The process copy's difficulty ordinal (0 the easiest), one byte read at an offset resolved once from the rules
 // struct: no snapshot, no allocation. -1 while the GameInstance or its rules struct is not resolvable. Game thread.
 int ReadDifficulty();
+
+// The difficulty the gamemode latched on its BeginPlay (mainGamemode.difficulty, copied once from the process copy
+// above): a world that came up under other rules than the ones put in force reads differently here. -1 while the
+// gamemode or the member is not resolvable. Game thread.
+int ReadLatchedDifficulty();
 
 // Put the save's rules in force: copy `save.localGameRules` over `gameInstance.gameRules`. The
 // game does this in its slot menu on the way into a world (ui_saveSlots, the one blueprint that
@@ -101,5 +108,21 @@ enum class WriteResult { Written, UnknownKey, BadValue, Unresolved };
 // float). Nothing is written unless the key and the value both parse. Unresolved: the save or its
 // rules struct could not be read. Game thread.
 WriteResult WriteSavedRule(void* save, const std::string& key, const std::string& value);
+
+// One entry of a WriteSavedRules call: the value text the rule held in the object before, the text asked
+// for, and what the write did.
+struct RuleWrite {
+    std::string key;
+    std::string before;   // SerializeRuleValue of the rule as the object held it; empty when it was not read
+    std::string after;    // the text asked for
+    WriteResult result = WriteResult::Unresolved;
+};
+
+// The one writer of a list of rules into a save object's saved copy, for the new-game boot's blank save, a
+// new named save and an existing save's file alike: each (key, value text) goes through WriteSavedRule, and
+// the log names every rule that changed (`key before -> after`) and every rule that did not take, and why.
+// One entry per rule, in order. Game thread.
+std::vector<RuleWrite> WriteSavedRules(void* save,
+                                       const std::vector<std::pair<std::string, std::string>>& rules);
 
 }  // namespace ue_wrap::game_rules
