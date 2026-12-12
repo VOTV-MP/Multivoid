@@ -49,6 +49,7 @@ double NowMs() {
 // held at 1 at every range.
 bool FeedOff()  { static const bool v = coop::config::ResolveFlag(::coop::config_registry::rows::voice_engine_feed_off);  return v; }
 bool FloorOff() { static const bool v = coop::config::ResolveFlag(::coop::config_registry::rows::voice_engine_floor_off); return v; }
+bool RadioIgnoresMute() { static const bool v = coop::config::ResolveFlag(::coop::config_registry::rows::voice_radio_ignores_mute); return v; }
 bool GainOff()  { static const bool v = coop::config::ResolveFlag(::coop::config_registry::rows::voice_engine_gain_off);  return v; }
 
 struct Voice {
@@ -100,11 +101,12 @@ void* AttachTargetOf(int slot, void*& actorOut) {
 
 // The volume multiplier of a speaker now: voice_playback's gain (the shared distance gain, the master and per-player volumes), floored.
 // An attached speaker whose position has not been snapshotted yet is held at the floor (the next tick has it) rather than at full volume.
-float GainNow(const Playback& playback, int slot, bool attached) {
+float GainNow(const Playback& playback, int slot, bool attached, bool radio) {
     if (GainOff()) return 1.0f;
     float g = 0.f;
     const bool positioned = playback.SlotGain(slot, attached, g);
     if (attached && !positioned) g = 0.f;
+    if (radio && RadioIgnoresMute()) g = playback.MasterVolume();   // the red: the radio skips the per-player volume, a mute with it
     if (!FloorOff() && g < kGainFloor) g = kGainFloor;
     return g;
 }
@@ -164,7 +166,7 @@ bool OpenSpurt(const Playback& playback, int slot, double now, bool radio) {
     }
     v.wave.Pin(wave);
     ES::SetStreamingWaveShape(wave, kRate, 1);
-    const float gain = GainNow(playback, slot, mesh != nullptr);
+    const float gain = GainNow(playback, slot, mesh != nullptr, radio);
     ES::SpawnSoundStage stage = ES::SpawnSoundStage::Spawned;
     void* comp = nullptr;
     if (mesh) {
@@ -289,7 +291,7 @@ void Tick(const Playback& playback) {
             }
             continue;
         }
-        const float gain = GainNow(playback, slot, v.attached);
+        const float gain = GainNow(playback, slot, v.attached, v.radio);
         if (std::fabs(gain - v.lastGain) >= kGainLatch && ue_wrap::component_calls::SetVolumeMultiplier(comp, gain)) v.lastGain = gain;
     }
     // The engine ends a drained component itself (the wave played what it was fed, the stop-on-finish switch, then the auto-destroy).

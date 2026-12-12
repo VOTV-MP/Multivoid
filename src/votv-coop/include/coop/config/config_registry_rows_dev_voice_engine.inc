@@ -26,6 +26,9 @@ CFG_FLAG(voice_radio_hold, "voice_radio_hold", "dev", false, "VOTVCOOP_VOICE_RAD
 CFG_FLAG(voice_radio_flag_off, "voice_radio_flag_off", "dev", false, "VOTVCOOP_VOICE_RADIO_FLAG_OFF",
     "Developer red arm of the voice engine drill (the speaker's peer): never set. The radio key sends its frames without the radio "
     "flag, so the listener plays them positionally; the drill's radio and radio_far arms must say FAIL on the first frame.")
+CFG_FLAG(voice_radio_ignores_mute, "voice_radio_ignores_mute", "dev", false, "VOTVCOOP_VOICE_RADIO_IGNORES_MUTE",
+    "Developer red arm of the voice engine drill (the listener's peer, the host): never set. A radio spurt's volume skips the per-player "
+    "volume, so a speaker muted for me is heard on the radio; the drill's radio arm, in its mute leg, must say FAIL.")
 CFG_FLAG(voice_radio_jam_off, "voice_radio_jam_off", "dev", false, "VOTVCOOP_VOICE_RADIO_JAM_OFF",
     "Developer red arm of the voice engine drill (the HOST): never set. The host never jams the radios, so it relays every radio frame in "
     "an event; the drill's radio_jam and host_radio arms must say FAIL.")
@@ -51,7 +54,8 @@ CFG_ENUM(voice_engine_drill, "voice_engine_drill", "dev", "off",
     "speaks: PASS when the camcorder's wav holds the tone. The radio arms (the speaker's peer: voice.test_tone, voice.mode=ptt, the tone "
     "at voice_engine_tone_hz 3000; the listener the host, but in host_radio): each is a burst of exactly 50 frames after the listener's "
     "`voice-drill: go`, judged by the frames counted from it, by mode, at the stop marker or the first wrong frame. radio -- the burst "
-    "plays as radio, 50 frames in one 2D spurt, none positional. radio_far -- the same with the host walked beyond voice.distance_cm "
+    "plays as radio, 50 frames in one 2D spurt, none positional, and with the engine voice a second burst, the speaker muted for me, plays "
+    "at the volume floor (red: voice_radio_ignores_mute). radio_far -- the same with the host walked beyond voice.distance_cm "
     "(1500). radio_jam -- the host fires ventKnocker and the burst plays nothing while the host dropped all 50. jam_ends -- after a jam "
     "the host runs the console's `scrape`, waits for the count to read 0, and the radio verdict follows. jam_proximity -- jammed, the "
     "burst is positional, 50 frames in an attached spurt. host_radio -- the host speaks on the radio in a jam, the first client alone "

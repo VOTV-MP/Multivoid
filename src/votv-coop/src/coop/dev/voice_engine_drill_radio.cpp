@@ -4,6 +4,7 @@
 // speaker's frames from the go, by mode (voice_playback's counts, and with voice.through_game on the engine voice's), and decides at the
 // stop marker or the first wrong frame, never on a clock: a bound only says INVALID.
 //   radio, radio_far (the host beyond voice.distance_cm): 50 radio frames in one 2D spurt, none positional.
+//                 radio (engine path) then bursts again with the speaker muted for me: PASS at gain <= 0.002; red voice_radio_ignores_mute.
 //   radio_jam     the host fires ventKnocker and waits for the game's count to rise: nothing plays, and the host dropped 50.
 //   jam_ends      after a jam the host runs the console's `scrape` (it zeroes the count without setEvent), waits for 0, then the radio verdict.
 //   jam_proximity jammed; a positional burst: 50 frames in an attached spurt.
@@ -48,6 +49,7 @@ constexpr uint32_t  kGo = 2;                    // the listener: send the burst
 constexpr double    kRangeCm = 1500.0;          // the voice range radio_far sets on the host
 constexpr double    kStepBoundMs = 300000.0;    // a phase that has not ended in this long says INVALID
 constexpr float     kHeardGainMin = 0.1f;       // radio_far: the 2D gain is the volumes' alone, nowhere near the distance gain's floor
+constexpr float     kMutedGainMax = 0.002f;     // a muted speaker plays at the volume floor (0.001), never above
 
 enum class Phase : int { Wait, Plan, Stage, Fire, Jam, Scrape, Unjam, Go, Judge, Burst, Done };
 const char* PhaseName(Phase p) {
@@ -70,6 +72,8 @@ struct State {
     uint32_t base = 0;         // the marker count when the arm began
     bool rangeSet = false;
     bool fired = false, scraped = false;
+    bool muteLeg = false;      // radio: the second burst, with the speaker muted for me, is running
+    bool volumeSet = false;    // the speaker's volume is the arm's, to be reset
     Plan plan;
     Base at;
 };
@@ -109,7 +113,7 @@ Base Snapshot(coop::net::Session& session, int slot) {
     Base b;
     b.counts = VC::DrillCountsOf(slot);
     b.status = VE::StatusOf(slot);
-    b.dropped = session.VoiceJamDropped();
+    b.dropped = session.VoiceJamState().Dropped();
     b.engine = ui.throughGame != 0;
     return b;
 }
@@ -130,7 +134,7 @@ void JudgeTick(coop::net::Session& session, int slot, const Base& b, bool hostSi
     const VE::SlotStatus st = VE::StatusOf(slot);
     const uint64_t radioApp = st.radioFrames - b.status.radioFrames;
     const uint64_t positionalApp = (st.framesAppended - b.status.framesAppended) - radioApp;
-    const uint32_t drops = session.VoiceJamDropped() - b.dropped;
+    const uint32_t drops = session.VoiceJamState().Dropped() - b.dropped;
     const uint32_t spurts = st.spurtsOpened - b.status.spurtsOpened;
     const unsigned long long burst = kRadioBurst;
     const Arm arm = ArmOf();
@@ -178,6 +182,23 @@ void JudgeTick(coop::net::Session& session, int slot, const Base& b, bool hostSi
     const bool engineOk = !b.engine || (radioApp == burst && !st.attached && st.radioSpurt && spurts == 1 &&
                                         (arm != Arm::RadioFar || st.gain >= kHeardGainMin));
     if (radio == burst && engineOk) {
+        // The radio arm's second leg: the same burst with the speaker muted for me must play at the volume floor, so the 2D gain really
+        // multiplies the per-player volume. Only the engine voice shows a gain, so the mixer path ends at the first leg.
+        if (arm == Arm::Radio && b.engine) {
+            if (!g.muteLeg) {
+                g.muteLeg = g.volumeSet = true;
+                VC::SetSlotVolume(slot, 0.0f);
+                Info("leg 1 passed: %llu radio frames; the speaker is muted for me, second burst", static_cast<unsigned long long>(radio));
+                Go(Phase::Go, NowMs());
+            } else if (st.gain <= kMutedGainMax) {
+                Pass("a radio burst of %llu frames, and the same muted for me at gain %.4f (floor %.4f)", static_cast<unsigned long long>(radio),
+                     st.gain, kMutedGainMax);
+            } else {
+                Fail("the speaker muted for me was heard on the radio: %llu frames at gain %.4f, over the floor %.4f",
+                     static_cast<unsigned long long>(radio), st.gain, kMutedGainMax);
+            }
+            return;
+        }
         Pass("%llu radio frames played%s (the host dropped %u)", static_cast<unsigned long long>(radio),
              b.engine ? " in one 2D spurt" : " (the mixer path)", drops);
     } else {
@@ -218,7 +239,9 @@ void SpeakerStart(coop::net::Session& session, bool tellHost) {
 
 // The burst runs on the go (the host's own, in host_radio, passes `goNow`).
 void SpeakerTick(bool goNow) {
-    if (sp.state == 1 && (goNow || DM::Count(kTag) > sp.goBase)) {
+    // State 3 (a burst sent) waits for a further go: the radio arm's mute leg sends a second burst.
+    if ((sp.state == 1 || sp.state == 3) && (goNow || DM::Count(kTag) > sp.goBase)) {
+        sp.goBase = DM::Count(kTag);
         const bool radio = ArmOf() != Arm::JamProximity;
         VC::DrillBurst(kRadioBurst, radio);
         UE_LOGI("voice-drill: burst started arm=%s frames=%d radio=%d", ArmName(), kRadioBurst, radio ? 1 : 0);
@@ -296,7 +319,7 @@ void ListenHostTick(coop::net::Session& session) {
         return;
     case Phase::Jam: {
         if (GameCount() <= 0) return;
-        Info("the game's count is %d, the session's copy %d", GameCount(), session.VoiceJamCount());
+        Info("the game's count is %d, the session's copy %d", GameCount(), session.VoiceJamState().Count());
         Go(arm == Arm::JamEnds ? Phase::Scrape : Phase::Go, now);
         return;
     }
@@ -306,7 +329,7 @@ void ListenHostTick(coop::net::Session& session) {
         return;
     case Phase::Unjam:
         if (GameCount() != 0) return;
-        Info("the game's count reads 0 after scrape, the session's copy %d", session.VoiceJamCount());
+        Info("the game's count reads 0 after scrape, the session's copy %d", session.VoiceJamState().Count());
         Go(Phase::Go, now);
         return;
     case Phase::Go:
@@ -340,7 +363,7 @@ void HostSpeakTick(coop::net::Session& session) {
         return;
     case Phase::Jam:
         if (GameCount() <= 0) return;
-        Info("the game's count is %d, the session's copy %d", GameCount(), session.VoiceJamCount());
+        Info("the game's count is %d, the session's copy %d", GameCount(), session.VoiceJamState().Count());
         Go(Phase::Go, now);
         return;
     case Phase::Go:
@@ -397,7 +420,8 @@ void RadioClientTick(coop::net::Session& session) {
 
 void RadioRestore() {
     if (g.rangeSet) coop::config::ResetValue(::coop::config_registry::rows::voice_distance_cm);
-    g.rangeSet = false;
+    if (g.volumeSet) VC::SetSlotVolume(kSpeakerSlot, 1.0f);
+    g.rangeSet = g.volumeSet = false;
 }
 
 void RadioReset() {
