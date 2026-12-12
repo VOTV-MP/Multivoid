@@ -1,0 +1,125 @@
+// RPG poses cross the game thread on the same per-occupant stores as hand poses, but relay only after judgement.
+#include "coop/net/session.h"
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+
+#include "ue_wrap/core/log.h"
+
+#include <steam/steamnetworkingsockets.h>
+
+#include <atomic>
+#include <cmath>
+#include <cstring>
+#include <limits>
+#include <mutex>
+
+namespace coop::net {
+namespace {
+
+constexpr int kFixedBytes = sizeof(PacketHeader) + offsetof(RpgPoseBody, rockets);
+
+int PacketSize(uint8_t count) { return kFixedBytes + count * static_cast<int>(sizeof(RpgRocketPose)); }
+
+bool ValidVector(const float (&values)[3], float limit) {
+    for (float value : values)
+        if (!std::isfinite(value) || std::fabs(value) > limit) return false;
+    return true;
+}
+
+bool Valid(const RpgPoseBody& pose, int bytes, bool fromClient) {
+    if (pose.group >= kRpgPoseGroups || pose.count > kRpgPoseRowsPerGroup || bytes != PacketSize(pose.count) ||
+        pose.pad != 0 || pose.laserState > RpgLaser::Unavailable ||
+        (pose.group != 0 && pose.laserState != RpgLaser::Off)) return false;
+    const float positionLimit = fromClient ? kMaxCoord : std::numeric_limits<float>::max();
+    if (pose.laserState == RpgLaser::On && !ValidVector(pose.laser, positionLimit)) return false;
+    for (int i = 0; i < pose.count; ++i) {
+        const RpgRocketPose& rocket = pose.rockets[i];
+        if (!rocket.shotSeq || !ValidVector(rocket.pos, positionLimit) || !ValidVector(rocket.rot, 180.f)) return false;
+        for (int j = 0; j < i; ++j)
+            if (pose.rockets[j].shotSeq == rocket.shotSeq) return false;
+    }
+    return true;
+}
+
+bool InjectDrillFaults() {
+    static const auto mode = config::ResolveString(config_registry::rows::rpg_guidance_drill);
+    static const bool enabled = mode == "flight" || mode == "red";
+    return enabled;
+}
+void OfferDrillPose(net::StreamSlot<net::RpgPoseBody>& store, uint32_t seq, const net::RpgPoseBody& pose) {
+    // Only a measuring client runs this hook. Each new receiver starts with a fresh socket thread.
+    struct Injection { unsigned n = 0; uint32_t delayedSeq = 0; net::RpgPoseBody delayed{}; };
+    static thread_local Injection injection;
+    ++injection.n;
+    if (injection.n == 4) {
+        UE_LOGI("[RPG-DRILL] drop sample=%u", pose.sample);
+        return;
+    }
+    if (injection.n == 6) {
+        injection.delayedSeq = seq;
+        injection.delayed = pose;
+        return;
+    }
+    const bool accepted = store.Offer(seq, pose);
+    if (injection.n == 7) {
+        const bool stale = store.Offer(injection.delayedSeq, injection.delayed);
+        UE_LOGI("[RPG-DRILL] reorder newer=%u accepted=%d older=%u accepted=%d",
+                pose.sample, int(accepted), injection.delayed.sample, int(stale));
+        if (!accepted || stale) UE_LOGW("[RPG-DRILL] FAIL reordered delivery");
+    }
+}
+
+}  // namespace
+
+bool Session::SendRpgPose(int shooter, int to, const RpgPoseBody& pose) {
+    if (to < 0 || to >= kMaxPeers || !IsSlotWorldReady(to)) return false;
+    const uint32_t conn = peerConns_[to].load();
+    auto* sockets = SteamNetworkingSockets();
+    if (!conn || !sockets) return false;
+    RpgPosePacket packet{};
+    WriteHeader(packet.header, MsgType::RpgPose, sendSeq_.fetch_add(1), ownEpoch_);
+    if (role() == Role::Host) {
+        packet.header.senderSlot = static_cast<uint8_t>(shooter);
+        packet.header.originContext = originContext_.Stamp(shooter);
+    }
+    packet.body = pose;
+    const int bytes = PacketSize(pose.count);
+    if (sockets->SendMessageToConnection(conn, &packet, bytes, k_nSteamNetworkingSend_UnreliableNoDelay, nullptr) !=
+        k_EResultOK) return false;
+    net_stats::AddSent(static_cast<uint32_t>(bytes));
+    net_stats::AddStreamBytes(static_cast<uint8_t>(MsgType::RpgPose), static_cast<uint32_t>(bytes));
+    admission_.NoteHanded(to, bytes);
+    rateControl_.NoteUnreliableQueued(to, bytes);
+    return true;
+}
+
+void Session::StoreRpgPose(int shooter, const void* data, int len, uint32_t seq) {
+    const bool onHost = role() == Role::Host;
+    if (onHost && (shooter == 0 || !IsSlotWorldReady(shooter))) return;
+    RpgPosePacket packet{};
+    if (len >= kFixedBytes && len <= static_cast<int>(sizeof(packet))) {
+        std::memcpy(&packet, data, static_cast<size_t>(len));
+        if (Valid(packet.body, len, onHost)) {
+            std::lock_guard<std::mutex> lock(remoteMutex_);
+            if (onHost || originContext_.Accepts(shooter, packet.header.originContext)) {
+                auto& store = origin_[shooter].rpg[packet.body.group];
+                if (!onHost && shooter == 0 && packet.body.count && InjectDrillFaults())
+                    OfferDrillPose(store, seq, packet.body);
+                else
+                    store.Offer(seq, packet.body);
+            }
+            return;
+        }
+    }
+    static std::atomic<uint32_t> malformed{0};
+    const uint32_t count = ++malformed;
+    if (count == 1 || count % 100 == 0)
+        UE_LOGW("rpg: refused malformed pose from slot %d (#%u)", shooter, count);
+}
+
+bool Session::TakeRpgPose(int shooter, int group, RpgPoseBody& out) {
+    std::lock_guard<std::mutex> lock(remoteMutex_);
+    return origin_[shooter].rpg[group].Take(out);
+}
+
+}  // namespace coop::net

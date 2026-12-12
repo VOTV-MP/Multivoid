@@ -33,6 +33,7 @@ struct Entry {
     // The peers the shot's cue reached (bit 0 the host itself): its SPENT goes to the same ones, once. Empty when no cue
     // was sent or SPENT has gone.
     coop::players::SlotMask cueMask;
+    uint32_t rpgViewerWorld[coop::players::kMaxPeers] = {};
 };
 
 inline constexpr size_t kCap = 128;

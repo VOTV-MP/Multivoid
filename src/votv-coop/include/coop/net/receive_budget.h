@@ -44,9 +44,8 @@ public:
     static bool RunSelftest();
 
 private:
-    // The stream types a client sends: the ten scalar channels, voice and the driven-prop rows of a
-    // prop it syncs.
-    static constexpr int kStreamTypes = 12;
+    // The stream types a client sends: the ten scalar channels, voice, driven-prop rows and RPG poses.
+    static constexpr int kStreamTypes = 13;
     static int StreamIndex(MsgType type);  // -1 for a type counted as a message
 
     struct Slot {

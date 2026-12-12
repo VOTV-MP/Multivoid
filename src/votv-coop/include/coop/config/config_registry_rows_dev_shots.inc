@@ -135,3 +135,6 @@ CFG_ENUM(shots_drill, "shots_drill", "dev", "off",
     "FAIL is '[SHOTS-DRILL] FAIL <role>', an unjudged bound 'ABANDONED INVALID'. "
     "hosted_cook, hosted_zerog and hosted_disint are the effect rows (coop/shots/shot_effect.h): the shooter uses the item once at a target the host staged (a raw patty, a box); its own effect is refused by what the call means and the host makes it. hosted_zerog's watcher must take the look and hold no component; hosted_effect_dir reports the zero-g row with its aim reversed (refused 'not facing'). Reds: shots_effect_refuse_off (the shooter's own effect runs), shots_effect_apply_off (the host makes none). "
     "The reds are the shots_* rows of this file.")
+CFG_STRING(rpg_guidance_drill, "rpg_guidance_drill", "dev", "", "VOTVCOOP_RPG_GUIDANCE_DRILL", false,
+    "Two-peer RPG drill: flight samples the real launcher and its displayed copy across join and rejoin. "
+    "red leaves a received rocket pose unapplied. manual equips a loaded launcher on each peer and gives control to the player.")

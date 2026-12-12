@@ -20,6 +20,7 @@
 
 namespace coop::net {
 class Session;
+struct RpgRocketPose;
 }  // namespace coop::net
 
 namespace coop::shots {
@@ -48,6 +49,8 @@ void SendEffect(uint8_t shooter, const Row& row, uint16_t seq, uint32_t targetEi
 // HOST: shot `seq` of `slot` blasted: SPENT to the peers its cue reached, once; nothing for a shot with no cue or no show
 // copy to end.
 void SendSpent(uint8_t slot, uint16_t seq);
+
+bool SendRpgReplay(uint8_t shooter, int viewer, const coop::net::RpgRocketPose& rocket, const float dir[3]);
 
 // Whether a rocket or sticky bomb of the host's own is cued and not yet spent: the one test an explosion's birth pays for
 // the host's own blasts, so a host with none pays nothing.

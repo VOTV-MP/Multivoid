@@ -115,6 +115,7 @@
 #include "coop/dev/message_colours_drill.h"  // [dev] where each kind of line goes by default and its colour in the chat, two peers
 #include "coop/dev/hand_copy_drill.h"  // [dev] the copies of an item in another player's hand stand, held, and are not saved
 #include "coop/dev/shots_drill.h"  // [dev] a client's shot judged by the host and shown to a watcher, three peers
+#include "coop/dev/rpg_guidance_drill.h"
 #include "coop/dev/bug_report_drill.h"  // [dev] a bug report is saved and its zip judged in memory
 #include "coop/dev/grants_drill.h"  // [dev] this machine's local grants judged against an arm
 #include "coop/dev/helper_drill.h"  // [dev] what a helper of the host may do to another, on three peers
@@ -489,6 +490,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::message_places_drill::Tick(&session);  // [dev] the message places drill (a latched read when off)
     coop::dev::hand_copy_drill::Tick(&session);  // [dev] the hand copy drill (a latched read when off)
     coop::dev::shots_drill::Tick(&session);  // [dev] the shots drill (a latched string compare when off)
+    coop::dev::rpg_guidance_drill::Tick(session);
     coop::dev::bug_report_drill::Tick(&session);  // [dev] the bug-report drill (a latched read when off)
     coop::dev::grants_drill::Tick(&session);  // [dev] the local grants drill (a latched read when off)
     coop::dev::pause_quit_drill::Tick(&session);  // [dev] the pause-quit drill (a latched read when off)
