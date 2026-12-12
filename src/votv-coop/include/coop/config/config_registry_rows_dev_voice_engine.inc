@@ -34,7 +34,7 @@ CFG_FLAG(voice_radio_jam_off, "voice_radio_jam_off", "dev", false, "VOTVCOOP_VOI
     "an event; the drill's radio_jam and host_radio arms must say FAIL.")
 CFG_FLAG(voice_jam_edge_off, "voice_jam_edge_off", "dev", false, "VOTVCOOP_VOICE_JAM_EDGE_OFF",
     "Developer red arm of the voice engine drill (the HOST): never set. The SAT console's edge is not registered, so the jam does not "
-    "follow the count that `scrape` zeroes and stays up after the event; the drill's jam_ends arm must say FAIL.")
+    "follow the count that `debug scrape` zeroes and stays up after the event; the drill's jam_ends arm must say FAIL.")
 CFG_FLAG(voice_jam_drops_all, "voice_jam_drops_all", "dev", false, "VOTVCOOP_VOICE_JAM_DROPS_ALL",
     "Developer red arm of the voice engine drill (the HOST): never set. A jam drops every voice frame, proximity voice too, not only radio; "
     "the drill's jam_proximity arm must say FAIL.")
@@ -57,7 +57,7 @@ CFG_ENUM(voice_engine_drill, "voice_engine_drill", "dev", "off",
     "plays as radio, 50 frames in one 2D spurt, none positional, and with the engine voice a second burst, the speaker muted for me, plays "
     "at the volume floor (red: voice_radio_ignores_mute). radio_far -- the same with the host walked beyond voice.distance_cm "
     "(1500). radio_jam -- the host fires ventKnocker and the burst plays nothing while the host dropped all 50. jam_ends -- after a jam "
-    "the host runs the console's `scrape`, waits for the count to read 0, and the radio verdict follows. jam_proximity -- jammed, the "
+    "the host runs the console's `debug scrape`, waits for the count to read 0, and the radio verdict follows. jam_proximity -- jammed, the "
     "burst is positional, 50 frames in an attached spurt. host_radio -- the host speaks on the radio in a jam, the first client alone "
     "judges: nothing of it played by the host's stop marker. Verdicts: 'rig: VERDICT voice-engine-<arm> PASS|FAIL|INVALID'. Reds, on the "
     "host: voice_engine_feed_off (near), voice_engine_gain_off (far), voice_engine_floor_off (return), voice_radio_jam_off (radio_jam, "

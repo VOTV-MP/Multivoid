@@ -6,7 +6,7 @@
 //   radio, radio_far (the host beyond voice.distance_cm): 50 radio frames in one 2D spurt, none positional.
 //                 radio (engine path) then bursts again with the speaker muted for me: PASS at gain <= 0.002; red voice_radio_ignores_mute.
 //   radio_jam     the host fires ventKnocker and waits for the game's count to rise: nothing plays, and the host dropped 50.
-//   jam_ends      after a jam the host runs the console's `scrape` (it zeroes the count without setEvent), waits for 0, then the radio verdict.
+//   jam_ends      after a jam the host runs the console's `debug scrape` (it zeroes the count without setEvent), waits for 0, then the radio verdict.
 //   jam_proximity jammed; a positional burst: 50 frames in an attached spurt.
 //   host_radio    the HOST speaks on the radio in a jam and the first client alone judges, one verdict: none of it played by the host's stop.
 // Reds: voice_radio_flag_off (radio, radio_far FAIL on the first frame), voice_radio_jam_off (radio_jam, host_radio), voice_jam_edge_off
@@ -18,6 +18,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/dev/drill_marker.h"
 #include "coop/dev/event_trigger.h"
+#include "coop/interactables/sat_console_sync.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
@@ -72,6 +73,7 @@ struct State {
     uint32_t base = 0;         // the marker count when the arm began
     bool rangeSet = false;
     bool fired = false, scraped = false;
+    uint64_t refusedBase = 0;   // the SAT lane's host refusals when the console line was typed
     bool muteLeg = false;      // radio: the second burst, with the speaker muted for me, is running
     bool volumeSet = false;    // the speaker's volume is the arm's, to be reset
     Plan plan;
@@ -103,7 +105,7 @@ bool FireKnocker() {
 bool RunScrape() {
     if (!SC::EnsureResolved()) return false;
     void* const term = SC::LocalTerminal();
-    return term && SC::RunCommand(term, L"scrape");
+    return term && SC::RunCommand(term, L"debug scrape");   // the game's debug row; the lane accepts only this form (sat_console_table)
 }
 
 // What the judge reads at the go, to subtract from every later reading.
@@ -324,10 +326,19 @@ void ListenHostTick(coop::net::Session& session) {
         return;
     }
     case Phase::Scrape:
-        if (!g.scraped) g.scraped = RunScrape();
+        if (!g.scraped) {
+            g.refusedBase = coop::sat_console_sync::LaneCounts().hostRefused;
+            g.scraped = RunScrape();
+        }
         if (g.scraped) Go(Phase::Unjam, now);
         return;
     case Phase::Unjam:
+        // The lane answers a line it will not run with a refusal, counted: the console said no, which is the end of this arm.
+        if (coop::sat_console_sync::LaneCounts().hostRefused > g.refusedBase) {
+            Fail("the host's console refused `debug scrape` (%llu refusals), so the count was never zeroed",
+                 static_cast<unsigned long long>(coop::sat_console_sync::LaneCounts().hostRefused - g.refusedBase));
+            return;
+        }
         if (GameCount() != 0) return;
         Info("the game's count reads 0 after scrape, the session's copy %d", session.VoiceJamState().Count());
         Go(Phase::Go, now);
