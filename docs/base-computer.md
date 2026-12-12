@@ -167,11 +167,13 @@ Two players can fill one slot inside one poll, and an insert destroys its disc's
 is held by a slot or a claim and nowhere else. The host's slot keeps its first disc, as the game's own
 busy rule does for a second local insert: a claim naming another disc than the holder (by its save
 key; a record with none is compared whole) is refused and answered with the holder's canonical, and a
-claim for the holder's own disc changes nothing. The peer whose disc lost takes it back out through
+claim for the holder's own record changes nothing (one for its disc with other rows updates them). The peer whose disc lost takes it back out through
 the device's own eject, the box's out-timeline or the laptop's (a laptop still sliding its last disc in
 ejects when that insert's timeline ends), and writes the canonical when the eject's timeline finishes.
 Until then its slot is the eject's: the poll skips it, a newer canonical replaces the one waiting, and
-a device destroyed meanwhile drops it. The ejected disc is a prop that peer authored, so it reaches
+a device destroyed or a world change drops it. The peer's disc is never written over: an eject that
+cannot run yet (the finish watches not live, or the game's eject did not take) is held and retried
+each second. The ejected disc is a prop that peer authored, so it reaches
 the others by the birth channel below. The host keeps no state for any of it, so a peer that joins or
 leaves mid-eject is given the holder's slot and nothing else. `[?]`
 
@@ -275,6 +277,7 @@ an error line.
 | A client's earnings from a chest or an achievement reach only its own machine and are erased by the host's next broadcast | `[V]` `coop/world/balance_sync` is one-way |
 | A slot change reaches the other peer on the next poll, so up to a second plus the round trip. A player who reaches a box inside that window acts on the slot as it was: an eject of a disc the other peer has just inserted answers "No floppy disc in the slot" and is not retried. A client's insert into a slot the host has just filled is refused when the claim lands, and the client's disc comes back out of its slot as a world prop | `[V]` the lane polls at 1 Hz (`coop/interactables/floppy_slot_sync`); a faster poll would narrow the window rather than close it. `[?]` the refusal and the eject-back, until the disc race drill is run |
 | A peer that ejects a disc and inserts another inside one poll reads to the host as two discs contesting one slot: the claim carries the outcome, not the disc it replaces, so the ejected disc stands twice | `[?]` the host cannot tell this from a race (`coop/interactables/floppy_slot_eject_back`); the root is a base key on the claim, a wire change |
+| A stale empty claim, sent before the claimant saw another disc land, empties the holder: the fix carries the base key on the claim, a wire change | `[?]` an empty claim is the only way an eject crosses, so the host applies it against any holder (`JudgeClaim` in `coop/interactables/floppy_slot_eject_back`) |
 
 ## Code map
 
