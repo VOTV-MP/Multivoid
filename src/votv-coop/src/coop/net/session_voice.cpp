@@ -21,8 +21,20 @@
 
 namespace coop::net {
 
+// A jam drops a radio frame where the host can still refuse it: one a client sent, before the host stores or relays it, and the host's own,
+// before it is sent. The burst's stop marker (no voice in it) passes, so a receiver still ends the burst. A client never drops: the host's
+// count is the game's own, and a client's own count is not the host's.
+bool Session::JamDropsVoiceFrame(const VoiceFramePayload& frame) {
+    if (cfg_.role != Role::Host || frame.opusLen == 0 || (frame.flags & kVoiceFlagStop) != 0) return false;
+    if (voiceJamCount_.load(std::memory_order_relaxed) <= 0) return false;
+    if ((frame.flags & kVoiceFlagRadio) == 0 && !voiceJamDropsAll_.load(std::memory_order_relaxed)) return false;
+    voiceJamDropped_.fetch_add(1, std::memory_order_relaxed);
+    return true;
+}
+
 bool Session::SendVoiceFrame(const VoiceFramePayload& frame) {
     if (frame.opusLen > kVoiceMaxOpusBytes) return false;
+    if (JamDropsVoiceFrame(frame)) return false;
     const int bodyLen = kVoiceFrameHeadBytes + frame.opusLen;
     const int total = static_cast<int>(sizeof(PacketHeader)) + bodyLen;
     const uint32_t seq = sendSeq_.fetch_add(1);
@@ -72,6 +84,7 @@ void Session::StoreVoiceFrame(int routeSlot, int peerSlot, const void* data, int
     if (vm.frame.opusLen > kVoiceMaxOpusBytes ||
         kVoiceFrameHeadBytes + vm.frame.opusLen > bodyLen)
         return;  // truncated/poisoned datagram
+    if (JamDropsVoiceFrame(vm.frame)) return;
     {
         std::lock_guard<std::mutex> lk(voiceInboxMutex_);
         VoiceSlotRing& r = voiceRings_[routeSlot];

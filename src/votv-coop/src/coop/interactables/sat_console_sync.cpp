@@ -10,6 +10,7 @@
 #include "coop/net/blob_chunks.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/voice/jam.h"  // the radios' jam reads the count `scrape` zeroes
 
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
@@ -494,6 +495,9 @@ void OnAlertPost(const sg::Call&) {
 }
 
 void OnBodyPost(const sg::Call& c) {
+    // `scrape` zeroes the game's count without setEvent, in one pass of this ubergraph: the radios' jam reads it here, host only (a read
+    // of the game's gamemode, once per console continuation).
+    coop::voice::jam::OnConsoleEdge();
     if (SessionIf(coop::net::Role::Host))
         if (Terminal* t = TM::ByObject(c.object)) {
             t->busyDirty = true;

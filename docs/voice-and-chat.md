@@ -90,6 +90,14 @@ thread before they are appended, one filter state per speaker (`coop/voice/voice
 mode ends the spurt and opens a new one. On the mixer path the audio callback runs the same filter. The filter
 costs about 40 to 80 microseconds a frame for each speaker on the radio `[?]`.
 
+While the host's game runs an event (its `activeEvents` count above zero, which refuses sleep and blocks a save) the
+radios are jammed: the host drops a radio frame it is sent before it stores or relays it, and sends none of its own,
+so nobody hears a radio. Push-to-talk and whisper pass, and so does a burst's stop marker. The count is the game's
+own, read on the game thread at each place it can change: after `setEvent` (`coop/world/event_active_sync`), after
+the SAT console's `scrape`, which zeroes it without `setEvent` (`coop/interactables/sat_console_sync`), at a world
+change and when hosting starts (`coop/voice/jam`); the net thread reads the session's copy, and the log has one line at each end
+of a jam. A client's own event count is not the host's, so a client has no jam hint `[?]`.
+
 ## Who owns what
 
 | State | Owner | Shape |

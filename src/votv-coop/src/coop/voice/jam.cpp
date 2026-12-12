@@ -1,0 +1,73 @@
+// coop/voice/jam.cpp -- see coop/voice/jam.h.
+
+#include "coop/voice/jam.h"
+
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/net/session.h"
+
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/engine/world_identity.h"
+#include "ue_wrap/world/active_events.h"
+
+#include <atomic>
+#include <cstdint>
+
+namespace coop::voice::jam {
+namespace {
+
+namespace AE = ue_wrap::active_events;
+
+// The listener below is a plain function that is never removed (world_identity.h), so it reaches the session through this.
+std::atomic<coop::net::Session*> g_session{nullptr};
+bool g_listening = false;       // the world-change listener is registered (once per process)
+bool g_startRead = false;       // this session's start-of-hosting read has been taken
+uint32_t g_droppedAtStart = 0;  // the session's dropped total when the jam last began
+
+// Developer reds of the voice engine drill, latched on first use: the host never jams, and the console's edge is not registered.
+bool JamOff() { static const bool v = coop::config::ResolveFlag(::coop::config_registry::rows::voice_radio_jam_off); return v; }
+bool ConsoleEdgeOff() { static const bool v = coop::config::ResolveFlag(::coop::config_registry::rows::voice_jam_edge_off); return v; }
+bool DropsAll() { static const bool v = coop::config::ResolveFlag(::coop::config_registry::rows::voice_jam_drops_all); return v; }
+
+void OnWorldChange() noexcept { OnCountEdge(); }
+
+}  // namespace
+
+void OnCountEdge() {
+    auto* s = g_session.load(std::memory_order_acquire);
+    if (!s || s->role() != coop::net::Role::Host) return;
+    // No gamemode (a world that is travelling) is no event: 0, the game's own start value.
+    int32_t n = 0;
+    if (!(AE::EnsureResolved() && AE::ReadCount(n)) || n < 0) n = 0;
+    if (JamOff()) n = 0;
+    const int32_t was = s->VoiceJamCount();
+    s->SetVoiceJamCount(n);
+    if (was <= 0 && n > 0) {
+        g_droppedAtStart = s->VoiceJamDropped();
+        UE_LOGI("voice_jam: the radios are JAMMED (activeEvents %d): the host drops the radio frames it is sent and sends none", n);
+    } else if (was > 0 && n <= 0) {
+        UE_LOGI("voice_jam: the radios are clear (activeEvents %d); %u radio frame(s) were dropped in the jam", n,
+                s->VoiceJamDropped() - g_droppedAtStart);
+    }
+}
+
+void OnConsoleEdge() {
+    if (!ConsoleEdgeOff()) OnCountEdge();
+}
+
+void Install(coop::net::Session* session) {
+    g_session.store(session, std::memory_order_release);
+    if (!g_listening) g_listening = ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
+    if (g_startRead || !session || !session->running() || session->role() != coop::net::Role::Host) return;
+    g_startRead = true;
+    session->SetVoiceJamDropsAll(DropsAll());
+    OnCountEdge();
+}
+
+void OnDisconnect() {
+    g_session.store(nullptr, std::memory_order_release);
+    g_startRead = false;
+    g_droppedAtStart = 0;
+}
+
+}  // namespace coop::voice::jam

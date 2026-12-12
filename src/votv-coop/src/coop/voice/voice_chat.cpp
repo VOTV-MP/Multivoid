@@ -6,6 +6,7 @@
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
+#include "coop/voice/jam.h"
 #include "coop/voice/voice_capture.h"
 #include "coop/voice/voice_engine_play.h"
 #include "coop/voice/voice_playback.h"
@@ -237,6 +238,8 @@ void SubscribeRows() {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
+    // The radios' jam is the host's session's, whether or not this host's own voice is on: it drops the others' radio frames.
+    coop::voice::jam::Install(session);
     // The session pointer is re-published every call (it can move); everything below is
     // session-START work and runs exactly once, whichever way the enabled decision goes.
     if (g_installed) return;
@@ -402,6 +405,7 @@ void OnDisconnectSlot(int slot) {
 }
 
 void OnDisconnect() {
+    coop::voice::jam::OnDisconnect();
     g_capture.Stop();
     g_playback.Stop();
     // A session's volumes end with it (Stop returns early when playback never ran, so it cannot be the place).

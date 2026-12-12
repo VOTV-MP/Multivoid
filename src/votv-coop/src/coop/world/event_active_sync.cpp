@@ -21,6 +21,7 @@
 #include "coop/element/registry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/voice/jam.h"   // the radios' jam follows the count this watch sees change
 #include "coop/world/event_fire_sync.h"
 #include "coop/world/host_event_presence.h"
 
@@ -207,6 +208,7 @@ void OnSetEventPost(const sg::Call& call) {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || s->role() != coop::net::Role::Host) return;  // the begin time is the host's own, whatever the peer count
     if (!ResolveSetEvent() || call.function != g_setEventFn) return;
+    coop::voice::jam::OnCountEdge();   // the game's count after its own clamp, before any early return below
     void* sender = *reinterpret_cast<void* const*>(call.locals + g_offContext);
     if (!sender || !R::IsLive(sender)) return;
     const bool active = call.locals[g_offActive] != 0;

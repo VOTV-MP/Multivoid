@@ -262,6 +262,14 @@ public:
     // Drain every queued voice frame in one call (one lock per tick); the count written. Game
     // thread.
     int DrainVoiceFrames(VoiceFrameMsg* out, int maxCount);
+    // The radios' jam (coop/voice/jam). HOST: the game's own activeEvents count as of its last writer's edge, stored on the game thread
+    // and read by the two drops (a client's radio frame in StoreVoiceFrame, the host's own in SendVoiceFrame); and how many radio frames
+    // the jam dropped, counted on whichever thread dropped. SetVoiceJamDropsAll is the developer red that drops every voice frame in a jam.
+    // Any thread.
+    void SetVoiceJamCount(int32_t n) { voiceJamCount_.store(n, std::memory_order_relaxed); }
+    int32_t VoiceJamCount() const { return voiceJamCount_.load(std::memory_order_relaxed); }
+    uint32_t VoiceJamDropped() const { return voiceJamDropped_.load(std::memory_order_relaxed); }
+    void SetVoiceJamDropsAll(bool all) { voiceJamDropsAll_.store(all, std::memory_order_relaxed); }
 
     bool SendPropRelease(const PropReleasePayload& payload);
     bool SendPropSpawn(const PropSpawnPayload& payload);
@@ -430,6 +438,8 @@ private:
     // Voice receive store (session_voice.cpp): validate one VoiceFrame, queue it, host-relay it.
     // Net thread.
     void StoreVoiceFrame(int routeSlot, int peerSlot, const void* data, int len);
+    // HOST: whether a jam drops this voice frame (a radio frame with a voice in it, while the count is above zero); counts the drop.
+    bool JamDropsVoiceFrame(const VoiceFramePayload& frame);
     // The scalar stream channels' receive store (session_streams.cpp), after HandleMessage's header
     // parse, epoch latch and routeSlot derivation. Net thread.
     void StoreStreamPacket(MsgType type, int routeSlot, int peerSlot,
@@ -722,6 +732,9 @@ private:
     };
     std::mutex voiceInboxMutex_;
     VoiceSlotRing voiceRings_[kMaxPeers];
+    std::atomic<int32_t> voiceJamCount_{0};
+    std::atomic<uint32_t> voiceJamDropped_{0};
+    std::atomic<bool> voiceJamDropsAll_{false};
 
     struct BulkHub;  // the bulk transfer's worker, receiver and sender across Start and Stop (session_bulk.h)
     std::unique_ptr<BulkHub> bulk_;

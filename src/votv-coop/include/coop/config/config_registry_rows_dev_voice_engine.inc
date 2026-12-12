@@ -20,6 +20,15 @@ CFG_FLAG(voice_engine_floor_off, "voice_engine_floor_off", "dev", false, "VOTVCO
 CFG_FLAG(voice_engine_gain_off, "voice_engine_gain_off", "dev", false, "VOTVCOOP_VOICE_ENGINE_GAIN_OFF",
     "Developer red arm of the voice engine drill (the listener's peer): never set. The engine voice's volume multiplier stays 1 at "
     "every range, so a speaker beyond the voice range is heard in full; the drill's far arm must say FAIL.")
+CFG_FLAG(voice_radio_jam_off, "voice_radio_jam_off", "dev", false, "VOTVCOOP_VOICE_RADIO_JAM_OFF",
+    "Developer red arm of the voice engine drill (the HOST): never set. The host never jams the radios, so it relays every radio frame in "
+    "an event; the drill's radio_jam and host_radio arms must say FAIL.")
+CFG_FLAG(voice_jam_edge_off, "voice_jam_edge_off", "dev", false, "VOTVCOOP_VOICE_JAM_EDGE_OFF",
+    "Developer red arm of the voice engine drill (the HOST): never set. The SAT console's edge is not registered, so the jam does not "
+    "follow the count that `scrape` zeroes and stays up after the event; the drill's jam_ends arm must say FAIL.")
+CFG_FLAG(voice_jam_drops_all, "voice_jam_drops_all", "dev", false, "VOTVCOOP_VOICE_JAM_DROPS_ALL",
+    "Developer red arm of the voice engine drill (the HOST): never set. A jam drops every voice frame, proximity voice too, not only radio; "
+    "the drill's jam_proximity arm must say FAIL.")
 CFG_ENUM(voice_engine_drill, "voice_engine_drill", "dev", "off", "off|near|latency|far|return|mute|switch|camcorder", "VOTVCOOP_VOICE_ENGINE_DRILL",
     "Drill (BOTH peers, default off; mp.py smoke --clients 2 on a fresh game): voices played by the engine's own audio. The first client "
     "speaks a test tone in spurts through the real capture and send path (its voice.test_tone, voice.mode=activation and the "
