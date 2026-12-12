@@ -125,6 +125,9 @@ enum class MsgType : uint8_t {
     // receiver keeps the newest row per printer. PrinterProgressPacket.
     PrinterProgress = 42,
 
+    // RPG flight transforms and the hand-held laser point, batched by shooter. RpgPosePacket.
+    RpgPose = 43,
+
     // One 20 ms Opus frame: a stream, not a state. The receiver queues every arrival per sender
     // and the payload's own seq orders the jitter buffer, so the newest-wins drop of the pose kinds
     // does not apply. The host relays it to every other ready slot. VoiceFramePayload.
@@ -1730,19 +1733,20 @@ enum class ReliableKind : uint16_t {
     ItemContentState = 352,
     // CLIENT->HOST: a shot this client's gun fired (coop/shots): the gun's row, the shot's number, the origin, direction and
     // end the gun read for itself, and the hits its own body counted, one entry per target (at most 5 here; the rest follow
-    // as ShotHit). The host judges the shot, then sends ShotCue. Client-authored: taken on the host only. Never relayed; not
+    // as ShotHit). An RPG carries its launch rotation in end. The host judges the shot, then sends ShotCue.
+    // Client-authored: taken on the host only. Never relayed; not
     // pre-world. Late join: none, a shot is an act. ShotReportPayload. MTA's bullet packet is reliable at medium priority
     // (CBulletsyncPacket.h:35) and its projectile packet reliable, high and sequenced (CProjectileSyncPacket.h:23); the
     // shot kinds ride the default reliable lane, with no lane row, for both.
     ShotReport = 359,
     // CLIENT->HOST: more hits of a shot already reported, or hits a shot actor counted after its body ended, by the shot's
-    // number (at most 6 per message), or the RETIRE of a sticky bomb that died without its blast (flag bit 0, no entries).
+    // number (at most 6 per message), or the RETIRE of an RPG rocket or sticky bomb without its blast (bit 0, no entries).
     // Same direction, relay and late-join answer as ShotReport. ShotHitPayload.
     ShotHit = 373,
     // HOST->CLIENTS: a judged shot as the host accepted it, so each peer shows it: the shooter's slot, its row and number,
-    // and the origin, direction and end; flag bit 0 SPENT says the shot's blast happened and its show copy ends. Host
-    // authored: a client's copy is refused at the host's receive edge. Never relayed; not pre-world. Late join: none, a shot
-    // is an act. ShotCuePayload.
+    // and the origin, direction and end. SPENT ends a copy after a blast decision or RPG retirement. An RPG carries its
+    // rotation in end; RPG_REPLAY seeds a viewer at the current pose. Host-authored; never relayed or pre-world.
+    // A late joiner gets active RPGs; other shots are transient acts. ShotCuePayload.
     ShotCue = 374,
     // HOST->CLIENT: one grime decal's element id bound to its class, its place and its turn, with the value it holds now
     // (coop/interactables/grime_decal_host). Sent to every live slot when the host mints the element, and as the rows of a
@@ -6195,6 +6199,7 @@ inline constexpr uint8_t kShotReportMaxHits = 5;
 inline constexpr uint8_t kShotHitMaxHits    = 6;
 inline constexpr uint8_t kShotCueSpent      = 1;  // ShotCue.flags bit 0: the blast happened, the show copy ends
 inline constexpr uint8_t kShotCueAlt        = 2;  // ShotCue.flags bit 1: the shot's projectile is the row's shotClassAlt (the zeus bolt)
+inline constexpr uint8_t kShotCueRpgReplay  = 4;  // an in-flight RPG for a viewer that missed its birth
 inline constexpr uint8_t kShotHitRetire     = 1;  // ShotHit.flags bit 0: the shot's actor died without its blast; no entries
 
 // A shot a client's gun fired (ShotReport). The wire carries the 40 bytes before `hits` and `nHits` entries after them.
@@ -6237,6 +6242,33 @@ struct ShotCuePayload {
 };
 static_assert(sizeof(ShotCuePayload) == 41, "ShotCuePayload must be 41 bytes");
 static_assert(sizeof(ShotCuePayload) <= 256 - 20 - 8, "ShotCuePayload must fit in one reliable datagram");
+
+// Each group has its own header-sequence latch. The shooter's sample number also orders a rocket that moves between
+// groups as earlier shots expire. Only group zero carries the laser's state.
+inline constexpr int kRpgPoseGroups = 2;
+inline constexpr int kRpgPoseRowsPerGroup = 32;
+enum class RpgLaser : uint8_t { Off, On, Unavailable };
+struct RpgRocketPose {
+    uint16_t shotSeq;
+    float pos[3];
+    float rot[3];
+};
+struct RpgPoseBody {
+    uint32_t sample;
+    uint8_t group;
+    uint8_t count;
+    RpgLaser laserState;
+    uint8_t pad;
+    float laser[3];
+    RpgRocketPose rockets[kRpgPoseRowsPerGroup];
+};
+struct RpgPosePacket {
+    PacketHeader header;
+    RpgPoseBody body;
+};
+static_assert(offsetof(RpgPoseBody, rockets) == 20);
+static_assert(sizeof(RpgRocketPose) == 26);
+static_assert(sizeof(RpgPosePacket) == 872);
 
 // A hosted effect's look (ShotEffect): `row` is an effect row of the shot table, `shooterSlot` and `shotSeq` name the shot the
 // host judged, `targetEid` the prop its effect was made on.

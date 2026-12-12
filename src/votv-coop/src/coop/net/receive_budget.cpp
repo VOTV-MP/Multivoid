@@ -32,6 +32,7 @@ int ReceiveBudget::StreamIndex(MsgType type) {
     case MsgType::VoiceFrame:     return 9;
     case MsgType::PropDrivePose:  return 10;
     case MsgType::PrinterProgress: return 11;
+    case MsgType::RpgPose:        return 12;
     default:                      return -1;
     }
 }

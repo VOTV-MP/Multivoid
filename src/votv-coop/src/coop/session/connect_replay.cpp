@@ -2,6 +2,7 @@
 // coop/session/subsystems.h, whose fan-out lists call it from the world-ready answer.
 
 #include "coop/session/subsystems.h"
+#include "coop/shots/rpg_sync.h"
 
 #include "coop/world/balance_sync.h"
 #include "coop/interactables/comp_sync.h"
@@ -128,6 +129,7 @@ namespace coop::subsystems {
 
 void ConnectReplayForSlot(int slot) {
     if (slot < 1 || slot >= static_cast<int>(coop::players::kMaxPeers)) return;
+    coop::shots::rpg::OnPeerWorldReady(slot);
     UE_LOGI("net: slot %d world-ready -- replaying snapshot + flashlight + weather + peer states", slot);
     coop::rig_ready::Say("peer-world-ready", slot);
     // Before the snapshot, explicit per-key destroys for props this joiner's blob had that the

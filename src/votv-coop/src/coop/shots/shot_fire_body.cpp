@@ -13,6 +13,7 @@
 #include "coop/player/hit_intent.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/hit_target_prop.h"
+#include "coop/shots/rpg_sync.h"
 #include "coop/shots/shot_counters.h"
 #include "coop/shots/shot_cue.h"
 #include "coop/shots/shot_effect.h"
@@ -116,6 +117,7 @@ struct Body {
     bool                  ask = false;     // a hosted row: the host will judge this body's shot, so it is cancelled or held and reported
     FVector               origin{};
     FVector               dir{};
+    FRotator              launchRotation{};
     coop::net::ShotHitEntry entries[kMaxEntries] = {};
     uint8_t               nEntries = 0;
     uint8_t               nBorn    = 0;   // the shot actors this body spawned
@@ -250,6 +252,14 @@ bool TakeBornOrigin(Body& b) {
     FVector loc{};
     if (!actor || !ue_wrap::engine::TryGetActorLocation(actor, loc)) return false;
     if (!std::isfinite(loc.X) || !std::isfinite(loc.Y) || !std::isfinite(loc.Z)) return false;
+    if (b.row->id == kRpgRow) {
+        FRotator& rot = b.launchRotation;
+        if (!ue_wrap::engine::TryGetActorRotation(actor, rot) || !std::isfinite(rot.Pitch) ||
+            !std::isfinite(rot.Yaw) || !std::isfinite(rot.Roll)) {
+            UE_LOGW("shots: could not read the RPG launch rotation");
+            return false;
+        }
+    }
     b.origin = loc;
     return true;
 }
@@ -264,6 +274,9 @@ void SettleOrigin(Body& b) {
 // the origin; a spawn row's is a direction hint, the point 0.1 s of its speed along the aim.
 FVector EndOf(const Body& b) {
     const Row& row = *b.row;
+    if (row.id == kRpgRow)
+        return {ue_wrap::NormalizeAxis(b.launchRotation.Pitch), ue_wrap::NormalizeAxis(b.launchRotation.Yaw),
+                ue_wrap::NormalizeAxis(b.launchRotation.Roll)};
     if (row.kind == Kind::Hitscan && b.nEntries > 0)
         return FVector{b.entries[0].hitLoc[0], b.entries[0].hitLoc[1], b.entries[0].hitLoc[2]};
     // A hosted shot's end is a direction hint a metre along the aim: the host makes the shot from the origin and the aim.
@@ -382,12 +395,14 @@ SG::Verdict OnFirePre(const SG::Call& call) {
     b.nEntries  = 0;
     b.nBorn     = 0;
     b.altBorn   = false;
+    b.launchRotation = {};
     b.first.Reset();
-    // A shot is told to a peer or to the host; with none world-ready it is told to no one, so its view is not read.
+    // The host records RPG shots for viewers joining during flight.
     // A dissolved shot of an item that is no gun is made where the item stands, facing its way: the Erie hold's drag-off at its
     // transform. A gun's is made where its own Blueprint makes it, at its view: the fireball at the camera.
     const bool fromItem = b.row->hosted == HostedMode::Dissolve && !b.row->heldIsGun;
-    b.viewRead  = AnyPeerReady() && (fromItem ? ItemView(call.object, b.origin, b.dir) : ReadView(call.object, b.origin, b.dir));
+    b.viewRead  = (AnyPeerReady() || (b.row->id == kRpgRow && !IsClient())) &&
+                  (fromItem ? ItemView(call.object, b.origin, b.dir) : ReadView(call.object, b.origin, b.dir));
     if (IsClient() && b.row->kind == Kind::Launcher) coop::shots::outbox::BodyOpened(b.seq);
     // A hosted row's shot is the host's only when the host will judge it AND a report will be sent (the view read): that one
     // decision cancels a cancel body, holds a dissolve body's actor and cuts a reach body's overlap. Otherwise the body runs as
@@ -554,7 +569,7 @@ bool RouteShotCall(const SG::Call& c, SG::Verdict& verdict) {
 constexpr BodyDef kDefs[] = {
     {&kRowFireGun,      L"prop_funGun_C",                0, &OnFirePre<0>, &OnFirePost<0>},
     {&kRowFireCrossbow, L"prop_funGun_crossbow_C",       0, &OnFirePre<1>, &OnFirePost<1>},
-    {&kRowFireRpg,      L"prop_funGun_rpg_C",            5, &OnFirePre<2>, &OnFirePost<2>},
+    {&kRowFireRpg,      L"prop_funGun_rpg_C",      kRpgRow, &OnFirePre<2>, &OnFirePost<2>},
     {&kRowFireSticky,   L"prop_funGun_stickyLauncher_C", 6, &OnFirePre<3>, &OnFirePost<3>},
     {&kRowFireWitch,    L"car1_witch_C",                 7, &OnFirePre<4>, &OnFirePost<4>},
     {&kRowFireFireball, L"prop_funGun_fireballgun_C",    8, &OnFirePre<5>, &OnFirePost<5>},
@@ -605,6 +620,7 @@ void SendRetired() {
 
 void Install(coop::net::Session* s) {
     g_session.store(s, std::memory_order_release);
+    rpg::Install();
     judge::Install(s);
     cue::Install(s);
     outbox::Install(s);
@@ -641,6 +657,7 @@ void Tick() {
     // A client lets go what the hand announce held; the host serves its senders' queues. Each is idle on the other role.
     outbox::Tick();
     judge::Tick();
+    if (coop::net::Session* s = g_session.load(std::memory_order_acquire); s && s->running()) rpg::Tick(*s);
     // The watchers' side: the host's own rockets still unspent, and the show copies this peer holds.
     cue::Tick();
     show::Tick();
@@ -710,6 +727,7 @@ uint16_t SeqOf(void* actor) {
 
 void OnWorldChange() {
     hosted::Forget();
+    rpg::OnWorldChange(false);
     registry::Clear();
     ForgetBodies();
     outbox::OnWorldChange();
@@ -720,6 +738,7 @@ void OnWorldChange() {
 }
 
 void OnDisconnect() {
+    rpg::OnWorldChange(true);
     const uint64_t orphaned = coop::shots::detail::MutCounters().orphaned;
     if (g_counters.bodies || orphaned || g_counters.born || g_counters.unrowed || g_counters.claimed || g_counters.lost)
         UE_LOGI("shots: session end bodies=%llu orphaned=%llu born=%llu unrowed=%llu claimed=%llu lost=%llu",

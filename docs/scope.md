@@ -24,6 +24,7 @@ the commit that ships the change.
 | Saves | the joiner boots from the host's world; the host is the only peer that saves | the host |
 | Vehicles | the ATV: a peer that is not driving runs the vehicle's physics natively and is steered toward the driver's pose; its condition travels; vitals, configuration and the act-as-host intents are in scope and not all built | the driver authors the pose; the host the rest |
 | Sleep, damage and hazards | sleep state, hazard damage, the resulting vitals | the host for shared effects; each peer for its own vitals |
+| FunGun RPG and rapid RPG | rocket position and rotation throughout flight and the RMB aim point `[?]` | the firing peer simulates its rocket and aim point; the host judges the shot and blast |
 | Local dev grants | which local dev features (the free camera, the position readout, the overlays, one's own stamina) each client may use | the host decides per player; the client's own dev switch shows them |
 | An admin's orders on a player | one stat of one player set, an effect given or taken, a player's whole table and effects read | the owner applies and answers; the host's stored profile follows the owner's own |
 

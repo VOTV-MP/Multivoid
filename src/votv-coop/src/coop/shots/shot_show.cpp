@@ -1,11 +1,13 @@
 // coop/shots/shot_show.cpp -- see coop/shots/shot_show.h.
 
 #include "coop/shots/shot_show.h"
+#include "coop/dev/rpg_guidance_drill.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
+#include "coop/net/stream_slot.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"
@@ -24,6 +26,7 @@
 #include "ue_wrap/core/sdk_profile_names.h"
 #include "ue_wrap/core/trace.h"
 #include "ue_wrap/core/types.h"
+#include "ue_wrap/devices/rpg.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"
 #include "ue_wrap/engine/engine_pawn.h"
@@ -109,6 +112,7 @@ struct Copy {
     float                 hitAt[3]  = {};
     bool                  stuck     = false;  // a bolt that struck geometry and waits to end
     uint64_t              stuckMs   = 0;
+    coop::net::SeqLatch    rpgSample;
 };
 Copy   g_copies[kCopyCap];
 size_t g_n = 0;
@@ -224,7 +228,7 @@ bool SpawnCopy(const coop::net::ShotCuePayload& p, const Row& row) {
         return Failed(p, name, "no class here");
     }
     const FVector  loc{p.origin[0], p.origin[1], p.origin[2]};
-    const FRotator rot = FacingOf(p.dir);
+    const FRotator rot = row.id == kRpgRow ? FRotator{p.end[0], p.end[1], p.end[2]} : FacingOf(p.dir);
     // The begin dispatches through ProcessEvent, so the spawn observers run inside it, before the actor exists to be
     // marked; the mirror-spawn scope tells them it is a display's, as hand_item's mirror spawn does.
     void* actor = nullptr;
@@ -263,6 +267,9 @@ bool SpawnCopy(const coop::net::ShotCuePayload& p, const Row& row) {
     c.verifiedMs = 0;
     detail::MutCounters().lastShowClass = name;
     ++detail::MutCounters().showsSpawned;
+    if (row.id == kRpgRow && coop::dev::rpg_guidance_drill::Measuring())
+        coop::dev::rpg_guidance_drill::ObserveRocket(actor, p.shotSeq, 0,
+            (p.flags & coop::net::kShotCueRpgReplay) != 0, loc, rot);
     if (g_spawnSaid < kSaidCap) {
         ++g_spawnSaid;
         UE_LOGI("shots: show spawned shooter=%u seq=%u row=%u class=%ls kinematic=%d", static_cast<unsigned>(p.slot),
@@ -371,6 +378,7 @@ bool EndBySpent(uint8_t slot, uint16_t seq) {
     for (size_t i = 0; i < g_n; ++i) {
         if (g_copies[i].slot != slot || g_copies[i].seq != seq) continue;
         End(i, kWhySpent);
+        if (coop::dev::rpg_guidance_drill::Measuring()) coop::dev::rpg_guidance_drill::AfterSpent(slot,seq);
         return true;
     }
     return false;
@@ -537,6 +545,11 @@ bool Play(const coop::net::ShotCuePayload& p) {
     const Row* row = FindRow(p.row);
     if (!row) return false;
     if (p.flags & coop::net::kShotCueSpent) return EndBySpent(p.slot, p.shotSeq);
+    if (p.flags & coop::net::kShotCueRpgReplay) {
+        for (size_t i = 0; i < g_n; ++i)
+            if (g_copies[i].slot == p.slot && g_copies[i].seq == p.shotSeq) return true;
+        return SpawnCopy(p, *row);
+    }
     // A hosted shot's actor is the host's, mirrored where it is a world actor: its cue is the shooter's flash and sound, and
     // an item that is no gun (the sonic gun, the Erie hold) has neither, so its cue is counted and nothing is played.
     if (row->kind == Kind::Hosted && !row->heldIsGun) {
@@ -572,6 +585,10 @@ const char* OnCue(const coop::net::ShotCuePayload& p) {
         }
         return nullptr;
     }
+    if (p.flags & coop::net::kShotCueRpgReplay) {
+        Play(p);
+        return nullptr;
+    }
     LastCue& last = g_last[p.slot];
     if (last.have && static_cast<int16_t>(static_cast<uint16_t>(p.shotSeq - last.seq)) <= 0)
         return "ShotCue seq not newer than the slot's last";
@@ -579,6 +596,35 @@ const char* OnCue(const coop::net::ShotCuePayload& p) {
     last.seq  = p.shotSeq;
     Play(p);
     return nullptr;
+}
+
+void ApplyRpgPose(uint8_t shooter, uint32_t sample, const coop::net::RpgRocketPose& pose) {
+    if (KinematicOff()) return;
+    if (coop::dev::rpg_guidance_drill::Measuring() && coop::dev::rpg_guidance_drill::HoldForSpent(shooter,sample,pose))
+        return;
+    for (size_t i = 0; i < g_n; ++i) {
+        Copy& c = g_copies[i];
+        if (c.slot != shooter || c.seq != pose.shotSeq || c.row->id != kRpgRow) continue;
+        if (!c.rpgSample.Advance(sample)) return;
+        void* actor = c.actor.Get();
+        if (!actor) return;
+        const FVector pos{pose.pos[0], pose.pos[1], pose.pos[2]};
+        const FRotator rot{pose.rot[0], pose.rot[1], pose.rot[2]};
+        if (!coop::dev::rpg_guidance_drill::Red() && !ue_wrap::rpg::MoveRocketCopy(actor, pos, rot)) {
+            static uint32_t failures = 0;
+            if (++failures == 1 || failures % 100 == 0)
+                UE_LOGW("shots: RPG pose could not move its copy, shooter=%u seq=%u (#%u)",
+                        static_cast<unsigned>(shooter), static_cast<unsigned>(pose.shotSeq), failures);
+        }
+        if (coop::dev::rpg_guidance_drill::Measuring())
+            coop::dev::rpg_guidance_drill::ObserveRocket(actor, pose.shotSeq, sample, false, pos, rot);
+        return;
+    }
+}
+
+void OnRpgShooterLeft(int slot) {
+    for (size_t i = g_n; i > 0; --i)
+        if (g_copies[i - 1].slot == slot && g_copies[i - 1].row->id == kRpgRow) End(i - 1, kWhyEnd);
 }
 
 void Tick() {
@@ -598,7 +644,7 @@ void Tick() {
             End(i, kWhyLife);
             continue;
         }
-        if (kinematic) {
+        if (kinematic && c.row->id != kRpgRow) {
             if (c.stuck) {
                 if (now - c.stuckMs >= kBoltStickMs) {
                     End(i, kWhyImpact);

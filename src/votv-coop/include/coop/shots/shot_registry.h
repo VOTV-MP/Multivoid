@@ -42,6 +42,12 @@ bool IsLiveSeq(uint16_t seq);
 // The blast ask of shot `seq` was queued: its bomb's death is no longer a death without a blast.
 void MarkAsked(uint16_t seq);
 
+// Live RPGs belonging to this peer, in birth order. An RPG with an outstanding blast ask has ended its flight.
+using VisitRocket = void (*)(void* actor, uint16_t seq, void* context);
+void VisitFlyingRpgs(VisitRocket visit, void* context);
+bool WatchingRpgs();
+size_t TakeRetiredRpgs(uint16_t* out, size_t cap);
+
 // Whether a sticky bomb is held, or one's death awaits TakeRetired: the one test that costs nothing while there is none.
 bool WatchingStickies();
 

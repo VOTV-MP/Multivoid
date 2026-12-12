@@ -289,6 +289,9 @@ void Session::HandleMessage(int peerSlot, uint32_t hConn, const void* data, int 
     case MsgType::PropDrivePose:
         StoreRemotePropDriveBatch(routeSlot, data, len, seq);  // session_propdrive.cpp (parse + merge by eid)
         break;
+    case MsgType::RpgPose:
+        StoreRpgPose(routeSlot, data, len, seq);
+        break;
     case MsgType::VoiceFrame:
         // Voice is a stream: every arrival is queued (no header-seq stale drop; the per-payload
         // voice seq orders at the jitter buffer). Store and relay in session_voice.cpp.

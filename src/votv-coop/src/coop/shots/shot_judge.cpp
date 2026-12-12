@@ -23,6 +23,7 @@
 #include "coop/requester_feedback/requester_feedback.h"
 #include "coop/shots/shot_counters.h"
 #include "coop/shots/shot_cue.h"
+#include "coop/shots/rpg_sync.h"
 #include "coop/shots/shot_hosted.h"
 #include "coop/shots/shot_ring.h"
 #include "coop/shots/shot_rows.h"
@@ -448,6 +449,11 @@ ring::Entry& AddToRing(SlotState& st, const ring::Entry& e, uint64_t now) {
     return st.ring.Add(e, now);
 }
 
+void RememberRpgViewers(ring::Entry& e) {
+    if (e.row != kRpgRow) return;
+    e.cueMask.ForEach([&](int slot) { e.rpgViewerWorld[slot] = rpg::ViewerWorld(slot); });
+}
+
 // MTA has a bullet packet and a projectile packet (CGame.cpp:2953-3016); one report serves every gun kind here, since the
 // holder, the rate and the reach judge is the same for both.
 Served ServeReport(uint8_t slot, SlotState& st, const Item& it) {
@@ -509,6 +515,7 @@ Served ServeReport(uint8_t slot, SlotState& st, const Item& it) {
     // although entries were refused: MTA drops a packet whose damage data is malformed (CBulletsyncPacket.cpp:104-154),
     // but the shot itself passed the report's checks, and each hit has its own verdict.
     sh.cueMask = coop::shots::cue::SendJudged(slot, *row, it.seq, false, it.origin, it.dir, it.end);
+    RememberRpgViewers(sh);
     return Served::Done;
 }
 
@@ -549,6 +556,7 @@ Served ServeRetire(uint8_t slot, SlotState& st, const Item& it) {
         return Served::Done;
     }
     sh->blastSpent = true;
+    if (sh->row == kRpgRow && sh->status == ring::Status::Judged) cue::SendSpent(slot, it.seq);
     ++lane.retired;
     if (Allow(st, kRetired))
         UE_LOGI("shots: retired slot=%u seq=%u", static_cast<unsigned>(slot), static_cast<unsigned>(it.seq));
@@ -641,6 +649,29 @@ Found FindJudged(uint8_t slot, uint16_t seq, uint64_t nowMs, JudgedShot& out) {
     return out.row ? Found::Judged : Found::Absent;
 }
 
+bool PrepareRpgPose(uint8_t shooter, const coop::net::RpgRocketPose& rocket, uint64_t nowMs,
+                    coop::players::SlotMask viewers) {
+    ring::Entry* e = g_slots[shooter].ring.Find(rocket.shotSeq);
+    if (!e || e->row != kRpgRow || e->status != ring::Status::Judged || e->blastSpent || ring::Expired(*e, nowMs))
+        return false;
+    if (shooter != 0) {
+        const float elapsed = static_cast<float>(nowMs - e->judgedAtMs) + RttMs(shooter) + PL::kRetransmitSlackMs;
+        const float reach = FindRow(kRpgRow)->speedCmS * elapsed / 1000.f + kFlightReachSlackCm;
+        if (!(PL::Dist(FVector{rocket.pos[0], rocket.pos[1], rocket.pos[2]}, e->origin) <= reach)) {
+            SayRefused(shooter, g_slots[shooter], rocket.shotSeq, "RPG pose outside its flight envelope");
+            return false;
+        }
+    }
+    viewers.ForEach([&](int viewer) {
+        const uint32_t world = rpg::ViewerWorld(viewer);
+        if (!world || e->rpgViewerWorld[viewer] == world) return;
+        if (!cue::SendRpgReplay(shooter, viewer, rocket, e->dir)) return;
+        e->rpgViewerWorld[viewer] = world;
+        e->cueMask.Set(viewer);
+    });
+    return true;
+}
+
 void SpendBlast(uint8_t slot, uint16_t seq) {
     if (slot >= coop::roster_ledger::kMaxSlots) return;
     if (ring::Entry* e = g_slots[slot].ring.Find(seq)) e->blastSpent = true;
@@ -664,6 +695,7 @@ void NoteOwnCue(const Row& row, uint16_t seq, const float origin[3], const float
         e->end[i]    = end[i];
     }
     e->cueMask = mask;
+    RememberRpgViewers(*e);
 }
 
 bool TakeCue(uint8_t slot, uint16_t seq, CueRecord& out) {

@@ -251,6 +251,11 @@ public:
     // frame. Game thread.
     bool SendVoiceFrame(const VoiceFramePayload& frame);
 
+    // Game thread: authored or host-validated RPG state to one world-ready connection.
+    bool SendRpgPose(int shooter, int to, const RpgPoseBody& pose);
+    bool TakeRpgPose(int shooter, int group, RpgPoseBody& out);
+    int RpgSampleIntervalMs() const { return cfg_.sendHz > 0 ? (1000 + cfg_.sendHz - 1) / cfg_.sendHz : 33; }
+
     // One received voice frame. A per-sender FIFO, not newest-wins: ordering and loss live in the
     // payload's voice seq. senderSlot is the relay-rewritten origin.
     struct VoiceFrameMsg {
@@ -429,6 +434,7 @@ private:
     void StoreRemoteTrashCarryBatch(const void* data, int len, uint32_t seq);
     int  SerializeLocalPropDriveBatch(uint8_t* buf);
     void StoreRemotePropDriveBatch(int originSlot, const void* data, int len, uint32_t seq);
+    void StoreRpgPose(int shooter, const void* data, int len, uint32_t seq);
     // Voice receive store (session_voice.cpp): validate one VoiceFrame, queue it, host-relay it.
     // Net thread.
     void StoreVoiceFrame(int routeSlot, int peerSlot, const void* data, int len);

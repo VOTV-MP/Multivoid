@@ -6,12 +6,11 @@
 //   - A shot actor row with a show copy (the rocket, the crossbow's bolt, or its zeus bolt by the cue's alt bit): a copy at
 //     the origin facing the aim, a mirror spawn marked before it finishes, so no prop lane takes it for a world prop. Its
 //     tick, physics and collision go off right after, removing every world write its Blueprint makes; one that does not
-//     turn off is destroyed at once. The lane moves it each tick (the rocket along the aim, the bolt ballistically), and
-//     traces the way a step ahead of it up to 15 times a second, so it never moves through untraced space: a rocket ends
-//     at what it strikes, a bolt stays 2 s and ends. A copy that could not be made is counted (showFailed) and said with
-//     its step. It also ends on SPENT, at its row's life, when evicted (64 copies) or gone. The sticky has no copy.
-// The copies are held as CachedObjRef, by (shooter slot, shot number). A cue is never replayed to a joiner: a copy lives
-// seconds. The kinematic red (shots_show_kinematic_off) leaves a copy's own Blueprint running and watches it tick.
+//     turn off is destroyed at once. An RPG copy follows the shooter's sampled transforms. Other copies advance along
+//     the launch aim or the bolt's ballistic path, tracing ahead to stop at a strike. Copies also end on SPENT, at their
+//     row's life, when evicted or gone. The sticky has no copy.
+// Copies are held as CachedObjRef by (shooter slot, shot number). A joiner receives an RPG's current pose while it flies.
+// The kinematic red (shots_show_kinematic_off) leaves a copy's own Blueprint running and watches it tick.
 // Game thread.
 
 #pragma once
@@ -20,6 +19,7 @@
 
 namespace coop::net {
 struct ShotCuePayload;
+struct RpgRocketPose;
 }  // namespace coop::net
 
 namespace coop::shots::show {
@@ -32,6 +32,10 @@ const char* OnCue(const coop::net::ShotCuePayload& p);
 // Play a cue with no receive test: the host's own show of a client's shot, and its SPENT. For a SPENT cue, whether a copy
 // was found and ended.
 bool Play(const coop::net::ShotCuePayload& p);
+
+// The actual transform sampled on the shooter. RPG copies never run a local trajectory or collision trace.
+void ApplyRpgPose(uint8_t shooter, uint32_t sample, const coop::net::RpgRocketPose& pose);
+void OnRpgShooterLeft(int slot);
 
 // Move the copies, end the ones past their life, struck or gone. Cheap while none is held; every tick.
 void Tick();

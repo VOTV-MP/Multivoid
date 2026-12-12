@@ -15,6 +15,7 @@
 #include "coop/props/prop_echo_suppress.h"
 #include "coop/props/prop_lifecycle.h"  // the prop family never on the wire (ResolveHandClass)
 #include "coop/props/trash_collect_sync.h"  // EnsureHeldItemBroadcast (hand-edge world release)
+#include "coop/shots/rpg_sync.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/class_resolve.h"
@@ -257,6 +258,7 @@ void SpawnMirror(uint8_t slot, void* puppetActor) {
         return;
     }
     MakeDisplay(actor);
+    coop::shots::rpg::PrepareHandMirror(actor);
     Mirror& m = g_mirrors[slot];
     m = Mirror{};
     m.actor = actor;
