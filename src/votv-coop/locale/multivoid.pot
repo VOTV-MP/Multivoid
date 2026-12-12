@@ -1179,6 +1179,12 @@ msgid "Hide from server browser (friends Direct Connect by IP)"
 msgstr ""
 
 #: src/ui/voice_panel.cpp
+msgid ""
+"Hold the key to talk to every player at once, at any distance, over static.\n"
+"While the host's game runs an event the radio is jammed: nobody hears it."
+msgstr ""
+
+#: src/ui/voice_panel.cpp
 #, c-format
 msgid ""
 "Hold the key to talk. Change the key via %s\n"
@@ -1621,6 +1627,10 @@ msgstr ""
 msgid "ON"
 msgstr ""
 
+#: src/ui/voice_panel.cpp
+msgid "Off"
+msgstr ""
+
 #: src/ui/nameplate_pane.cpp
 msgid "Off = other players no longer see the floating name and health bar over your head, including players who join later. Remembered for next time."
 msgstr ""
@@ -1803,6 +1813,10 @@ msgstr ""
 msgid "Press Refresh to try again."
 msgstr ""
 
+#: src/ui/voice_panel.cpp
+msgid "Press a key (Esc cancels)"
+msgstr ""
+
 #: src/ui/cheat_events_pane.cpp
 msgid "Press any key (or Ctrl/Shift/Alt + key). Esc to cancel."
 msgstr ""
@@ -1830,6 +1844,14 @@ msgstr ""
 
 #: src/ui/link_format.cpp
 msgid "RELAY"
+msgstr ""
+
+#: src/ui/voice_panel.cpp
+msgid "Radio"
+msgstr ""
+
+#: src/ui/voice_panel.cpp
+msgid "Radio push-to-talk"
 msgstr ""
 
 #: src/ui/cheat_world_pane.cpp
@@ -2292,6 +2314,10 @@ msgstr ""
 
 #: src/coop/creatures/kerfur_command_answer.cpp
 msgid "That kerfur will not take orders."
+msgstr ""
+
+#: src/ui/voice_panel.cpp
+msgid "That key is one Multivoid already uses."
 msgstr ""
 
 #: src/coop/commands/command_sync.cpp
@@ -3578,6 +3604,10 @@ msgstr ""
 msgid "now: %s"
 msgstr ""
 
+#: src/ui/voice_panel.cpp
+msgid "off"
+msgstr ""
+
 #: src/ui/scoreboard.cpp
 msgid "offline"
 msgstr ""
@@ -3793,6 +3823,10 @@ msgstr ""
 
 #: src/ui/host_window_rules.cpp
 msgid "the profile is not loaded"
+msgstr ""
+
+#: src/ui/cheat_events_pane.cpp
+msgid "the radio"
 msgstr ""
 
 #: src/ui/host_save_picker.cpp

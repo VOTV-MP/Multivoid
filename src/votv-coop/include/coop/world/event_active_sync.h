@@ -5,8 +5,7 @@
 // writer is lib_C::setEvent, which each of about ninety-five event classes calls on itself as it
 // begins and ends: a lib_C CDO dispatch from blueprint internals, which the script-body gate sees.
 //   - HOST: a watch on setEvent logs each edge as the game makes it,
-//     `event_active: BEGIN/END class=<sender class> n=<refcount>`, with the event's elapsed time, and tells the radios' jam
-//     (coop/voice/jam) that the count moved, before it looks at the sender.
+//     `event_active: BEGIN/END class=<sender class> n=<refcount>`, with the event's elapsed time.
 //   - HOST, at a joiner's world-ready edge: the game's own registry read there, one
 //     ReliableKind::EventSnapshot per in-flight entry, carrying {className, mapped list_events row,
 //     elapsedSec}; elapsed is 0 for an event that began before this host watched. A lane-owned entry and a

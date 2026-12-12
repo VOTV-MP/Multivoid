@@ -2192,8 +2192,9 @@ static_assert(sizeof(DeskCursorPosePacket) == 28, "DeskCursorPosePacket must be 
 // One 20 ms Opus frame (MsgType::VoiceFrame). The datagram carries 8 + opusLen bytes. seq is the
 // per-sender voice sequence the jitter buffer orders by. A stop marker (flag bit 1, opusLen 0)
 // ends a burst: the receiver flushes and resets its decoder. Whisper (bit 0) halves the
-// attenuation radius. Radio (bit 2) is heard by every player at one level, with no distance or pan, and over static.
-// The speaker is the header's senderSlot.
+// attenuation radius. Radio (bit 2) is heard by every player at one level, with no distance or pan, and over static; the
+// host drops it, sent or relayed, while its game runs an event (coop/voice/jam); a stop marker carries no radio bit and
+// always passes. The speaker is the header's senderSlot.
 inline constexpr int kVoiceMaxOpusBytes = 200;  // encoder hard cap (48 kbps VOIP ~ 120 B typical)
 inline constexpr uint8_t kVoiceFlagWhisper = 0x01;
 inline constexpr uint8_t kVoiceFlagStop    = 0x02;

@@ -95,6 +95,7 @@ std::string RefusalText(const Refusal& r) {
             case ui::overlay_hotkeys::Function::Chat: what = l10n::T("chat"); break;
             case ui::overlay_hotkeys::Function::VoicePanel: what = l10n::T("the voice panel"); break;
             case ui::overlay_hotkeys::Function::PushToTalk: what = l10n::T("push-to-talk"); break;
+            case ui::overlay_hotkeys::Function::Radio: what = l10n::T("the radio"); break;
             case ui::overlay_hotkeys::Function::Whisper: what = l10n::T("whispering"); break;
             case ui::overlay_hotkeys::Function::MicMute: what = l10n::T("muting the microphone"); break;
             default: break;

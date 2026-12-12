@@ -923,6 +923,13 @@ msgstr "[[Hidden: nothing is sent to the master server at any point.]]"
 msgid "Hide from server browser (friends Direct Connect by IP)"
 msgstr "[[Hide from server browser (friends Direct Connect by IP)]]"
 
+msgid ""
+"Hold the key to talk to every player at once, at any distance, over static.\n"
+"While the host's game runs an event the radio is jammed: nobody hears it."
+msgstr ""
+"[[Hold the key to talk to every player at once, at any distance, over static.\n"
+"While the host's game runs an event the radio is jammed: nobody hears it.]]"
+
 #, c-format
 msgid ""
 "Hold the key to talk. Change the key via %s\n"
@@ -1266,6 +1273,9 @@ msgstr "[[OFF]]"
 msgid "ON"
 msgstr "[[ON]]"
 
+msgid "Off"
+msgstr "[[Off]]"
+
 msgid "Off = other players no longer see the floating name and health bar over your head, including players who join later. Remembered for next time."
 msgstr "[[Off = other players no longer see the floating name and health bar over your head, including players who join later. Remembered for next time.]]"
 
@@ -1407,6 +1417,9 @@ msgstr "[[Position readout: the host has not allowed this.]]"
 msgid "Press Refresh to try again."
 msgstr "[[Press Refresh to try again.]]"
 
+msgid "Press a key (Esc cancels)"
+msgstr "[[Press a key (Esc cancels)]]"
+
 msgid "Press any key (or Ctrl/Shift/Alt + key). Esc to cancel."
 msgstr "[[Press any key (or Ctrl/Shift/Alt + key). Esc to cancel.]]"
 
@@ -1428,6 +1441,12 @@ msgstr "[[RANDOM rep-tiered ariral prank (summonArirPrank)]]"
 
 msgid "RELAY"
 msgstr "[[RELAY]]"
+
+msgid "Radio"
+msgstr "[[Radio]]"
+
+msgid "Radio push-to-talk"
+msgstr "[[Radio push-to-talk]]"
 
 msgid "Rain, fog and the rest of the weather are under Events > Weather."
 msgstr "[[Rain, fog and the rest of the weather are under Events > Weather.]]"
@@ -1791,6 +1810,9 @@ msgstr "[[That kerfur is no longer there.]]"
 
 msgid "That kerfur will not take orders."
 msgstr "[[That kerfur will not take orders.]]"
+
+msgid "That key is one Multivoid already uses."
+msgstr "[[That key is one Multivoid already uses.]]"
 
 msgid "That line is too long."
 msgstr "[[That line is too long.]]"
@@ -2778,6 +2800,9 @@ msgstr "[[not present]]"
 msgid "now: %s"
 msgstr "[[now: %s]]"
 
+msgid "off"
+msgstr "[[off]]"
+
 msgid "offline"
 msgstr "[[offline]]"
 
@@ -2940,6 +2965,9 @@ msgstr "[[the player list]]"
 
 msgid "the profile is not loaded"
 msgstr "[[the profile is not loaded]]"
+
+msgid "the radio"
+msgstr "[[the radio]]"
 
 msgid "the server browser or Direct Connect. Not sure? Use AUTO."
 msgstr "[[the server browser or Direct Connect. Not sure? Use AUTO.]]"

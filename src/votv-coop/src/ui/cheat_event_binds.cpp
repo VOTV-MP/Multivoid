@@ -405,6 +405,7 @@ void EnsureBindsLoaded() {
         // A voice key that changes under a saved bind judges the binds again (OnVoiceKeyRowChanged).
         namespace CR = coop::config_registry;
         coop::config::Subscribe(CR::rows::voice_ptt_key, &OnVoiceKeyRowChanged);
+        coop::config::Subscribe(CR::rows::voice_radio_ptt_key, &OnVoiceKeyRowChanged);
         coop::config::Subscribe(CR::rows::voice_whisper_key, &OnVoiceKeyRowChanged);
         coop::config::Subscribe(CR::rows::voice_mute_key, &OnVoiceKeyRowChanged);
         // Nothing saved is nothing to judge; saved binds wait for the frame tail's read of the game's keys.

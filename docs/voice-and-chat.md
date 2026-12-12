@@ -75,7 +75,8 @@ for you alone (`ui/voice_panel_players`), through the same setting the scoreboar
 
 ### The radio
 
-A third push-to-talk key, the radio (`voice.radio_ptt_key`, H by default; empty turns it off), sends the voice marked as
+A third push-to-talk key, the radio (`voice.radio_ptt_key`, H by default; empty turns it off; set in the voice panel,
+where the key's button takes the next key pressed and refuses a key Multivoid already uses), sends the voice marked as
 radio. Every other player hears it at any distance and from no side, at the volume of the master and per-player
 settings, through a radio's sound made at the listener (`coop/voice/radio_fx`): a band-pass of 350 Hz to 3.2 kHz,
 heavy compression (6:1 over -24 dB) and a light saturation, a slight pitch warble, pink noise and a rare crackle under
@@ -105,6 +106,8 @@ of a jam. A client's own event count is not the host's, so a client has no jam h
 | a chat line | the host's record | a client's line is an intent; the host commits and broadcasts |
 | the feed | each peer | its own view, two tiers |
 | a voice frame | the speaker | an unreliable stream through the host |
+| a frame's radio flag | the speaker | the radio key held; the host drops it, sent or relayed, while its game runs an event |
+| the radios' jam | the host | its game's own event count, read at each edge; no message carries it |
 | voice presence | each peer | state edges, relayed and replayed to a joiner |
 
 ## Wire messages
@@ -113,7 +116,7 @@ of a jam. A client's own event count is not the host's, so a client has no jam h
 |---|---|---|
 | `ChatMessage` | a client to the host | the typed line, as an intent |
 | `ChatSpeaker`, `ChatLine` | the host to all | who the following line is from; the committed line with its sequence |
-| `VoiceFrame` (stream) | the speaker, relayed by the host | one twenty-millisecond frame, sequenced |
+| `VoiceFrame` (stream) | the speaker, relayed by the host | one twenty-millisecond frame, sequenced; its flags are whisper, stop and radio |
 | `VoiceState` | each peer, relayed | muted, disabled, whispering |
 
 ## Late join
@@ -121,7 +124,9 @@ of a jam. A client's own event count is not the host's, so a client has no jam h
 The joiner receives the lobby's record one line per message at its ready edge, landing retained
 rather than replayed across the screen: the feed is clear on arrival and the history is there
 under T. Live chat toward a slot starts only after its seed has been sent, and the applied range
-is contiguous so a seed can never be discarded as old. Voice presence states are replayed.
+is contiguous so a seed can never be discarded as old. Voice presence states are replayed. The radios' jam needs no
+answer for a joiner: it lives on the host, whose count is the game's own, so a joiner's radio is dropped like anyone's
+while an event runs, and a host that starts hosting during an event reads its count at its first tick (`coop/voice/jam`).
 
 ## Known limits
 
@@ -131,12 +136,16 @@ is contiguous so a seed can never be discarded as old. Voice presence states are
 | The voice goes to the game's output with the setting on: the output device picker applies only with it off | `[V]` `ui/voice_panel` |
 | No noise suppression or automatic gain; the level threshold and the manual gain are what ships | `[V]` `coop/voice/voice_capture` |
 | A peer's own notices in the feed are that peer's alone; only the chat subsequence is identical across peers | `[V]` `coop/comms/chat_feed` |
+| A radio speaker is heard by radio or by proximity, never both at once; the newest frame's flag decides | `[V]` `coop/voice/voice_engine_play` |
+| The radio ignores `voice.distance_cm` and plays at the master and per-player volumes; a muted player stays at the volume floor | `[?]` `coop/voice/voice_engine_play` |
+| A client has no jam hint: its own event count is not the host's, so its radio key sends and nobody hears it | `[V]` `coop/voice/jam` |
+| The game's default input table binds no H | `[?]` the game's DefaultInput.ini |
 
 ## Code map
 
 | Concept | Files |
 |---|---|
 | chat | `coop/comms/chat_sync`, `coop/comms/chat_log`, `coop/comms/chat_feed`, `coop/comms/chat_bubbles`, `coop/comms/chat_nick_color`, `coop/comms/peer_action_feed`, `coop/comms/chat_rich`, `ui/chat_input`, `ui/chat_view`, `ui/chat_emotes`, `ui/chat_emoji_popup`, `ui/chat_emoji_picker`, `ue_wrap/chat/emoji_sheet`, `ui/hud` |
-| voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_playback`, `coop/voice/voice_gain`, `coop/voice/voice_engine_play`, `ue_wrap/engine/engine_audio_stream`, `ui/voice_panel`, `ui/voice_panel_players`, `ui/voice_icons`, `third_party/opus`, `third_party/miniaudio` |
+| voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_playback`, `coop/voice/voice_gain`, `coop/voice/voice_engine_play`, `coop/voice/radio_fx`, `coop/voice/jam`, `ue_wrap/engine/engine_audio_stream`, `ui/voice_panel`, `ui/voice_panel_players`, `ui/voice_icons`, `third_party/opus`, `third_party/miniaudio` |
 | text | `coop/text/utf8_codec`, `coop/text/repertoire` |
 | tests | the `chathistory` and `chatseed` scenarios, each with a must-fail injection |
