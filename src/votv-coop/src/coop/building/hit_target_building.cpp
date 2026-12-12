@@ -13,10 +13,12 @@
 #include "ue_wrap/actors/int_objects.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/obj_keyed_cache.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/types.h"
 
+#include <cstddef>
 #include <cstdint>
 
 namespace coop::hit_target_building {
@@ -35,14 +37,33 @@ bool     g_declinedSaid = false;
 // The copies whose unbound swing has been said: an unbound copy has no element id, so the object stands for it.
 ue_wrap::ObjKeyedCache<bool, 8> g_unboundSaid;
 
-// Whether the object's class is a health wall, held per class: every addDamage call on the client asks, and the class
-// name is read once.
+// The three health-wall classes, resolved once (ClassByName answers null for a class not yet listed): a slot still null is
+// looked up again when the class set moves, and every slot is dropped when any class is unlisted.
+void* const* WallClasses() {
+    constexpr size_t kN = sizeof(BS::kHealthWallClasses) / sizeof(BS::kHealthWallClasses[0]);
+    static void*    sCls[kN] = {};
+    static uint64_t sSetVersion = ~0ull, sUnlistVersion = ~0ull;
+    const uint64_t unlist = ue_wrap::object_index::ClassUnlistVersion();
+    const uint64_t set = ue_wrap::object_index::ClassSetVersion();
+    if (unlist != sUnlistVersion) {
+        for (void*& c : sCls) c = nullptr;
+        sUnlistVersion = unlist;
+        sSetVersion = ~0ull;
+    }
+    if (set != sSetVersion) {
+        sSetVersion = set;
+        for (size_t i = 0; i < kN; ++i)
+            if (!sCls[i]) sCls[i] = ue_wrap::object_index::ClassByName(BS::kHealthWallClasses[i]);
+    }
+    return sCls;
+}
+
+// Whether the object's class is one of the three: every addDamage call on the client asks, so it is pointer compares.
 bool IsHealthWall(void* object) {
-    static ue_wrap::ObjKeyedCache<bool, 32> sVerdicts;
     void* const cls = R::ClassOf(object);
     if (!cls) return false;
-    if (const bool* held = sVerdicts.Find(cls)) return *held;
-    return sVerdicts.Insert(cls, BS::IsHealthWallName(R::ClassNameOf(object)));
+    void* const* walls = WallClasses();
+    return cls == walls[0] || cls == walls[1] || cls == walls[2];
 }
 
 // The live health wall the element id names, else null.

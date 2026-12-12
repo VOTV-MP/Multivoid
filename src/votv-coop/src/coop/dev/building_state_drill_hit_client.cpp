@@ -78,7 +78,7 @@ constexpr uint64_t kBoundMs = 180000;       // a bound says INVALID, never a ver
 constexpr float    kReachCm = 40.f;         // the walk ends this close to the stand point
 constexpr int      kWalkDeadlineS = 120;
 constexpr int      kAimTicks = 2;           // the player's trace is read on a tick the aim has been held for
-constexpr int      kMaxAttackFaults = 3;
+constexpr int      kMaxSwings = 40;          // the host's word must come within this many swings (24 s), else INVALID
 constexpr float    kHealthTol = 0.01f;
 constexpr const wchar_t* kCrowbar = L"crowbar";
 constexpr const wchar_t* kCrowbarClass = L"prop_crowbar_C";
@@ -91,7 +91,7 @@ uint32_t g_eid = 0;
 FVector  g_stand{}, g_target{};
 std::shared_ptr<coop::director::BackgroundWalk> g_walk;
 uint64_t g_swingMs = 0;
-int      g_aimed = 0, g_faults = 0;
+int      g_aimed = 0, g_swings = 0;
 float    g_startHealth = 0.f;
 bool     g_stopped = false;
 
@@ -207,8 +207,9 @@ void Swing(void* me) {
     g_forging = true;
     const bool ran = E::InvokeMainPlayerAttack(me);
     g_forging = false;
-    if (!ran && ++g_faults >= kMaxAttackFaults) {
-        End(Outcome::Invalid, "the player's attack did not run");
+    ++g_swings;
+    if (!ran) {
+        End(Outcome::Invalid, "the client's attack call failed");
         return;
     }
     // The red: the claim declined the swing at the wall, so the host is asked nothing and the wall stays as it was.
@@ -220,8 +221,6 @@ void Swing(void* me) {
         End(Outcome::Fail, "the client's copy of the wall is bound to no element, so its swing at it was lost");
         return;
     }
-    // The forge legs swing once: the first word of the host's judge decides.
-    if (CurrentArm() == Arm::WallHitFar || CurrentArm() == Arm::WallHitAir) g_stopped = true;
 }
 
 void Swinging(void* me) {
@@ -242,6 +241,13 @@ void Swinging(void* me) {
     }
     const uint64_t now = coop::net::NowMs();
     if (now - g_swingMs < kSwingGapMs) return;
+    // A swing the host judged by the pose it held (no eye, not facing) is made again; the host's word is a served intent or
+    // the expected refusal, and it is awaited for this many swings.
+    if (g_swings >= kMaxSwings) {
+        End(Outcome::Invalid, "the host's word did not come in %d swings (claims unbound %u, declined %u)", g_swings,
+            coop::hit_target_building::UnboundCount(), coop::hit_target_building::DeclinedCount());
+        return;
+    }
     g_swingMs = now;
     Swing(me);
 }

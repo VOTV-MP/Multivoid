@@ -86,10 +86,11 @@ bool NearOrigin(int slot, const ue_wrap::FVector& eye, const ue_wrap::FVector& h
 
 // A building piece's test: the origin of a wide wall can lie far from the point struck, so the host replays the swing's own
 // line. A line trace on the Visibility channel (the one mainPlayer_C::attack traces) runs from `eye` to a point
-// kPieceBeyondCm past `hitLoc` along the line, ignoring `slot`'s puppet; the point is on the piece when the first blocking
-// hit's actor is `target` (any of its components) and the impact lies within kPieceOnCm of `hitLoc`. A point in the air, or on
-// a face the eye cannot see, is "not on target"; a trace that did not run, or a slot with no puppet body, is "sight
-// unreadable". A NaN fails. Game thread.
+// kPieceBeyondCm past `hitLoc` along the line, ignoring `slot`'s puppet and the item in its hand; the point is on the piece
+// when the first blocking hit's actor is `target` (any of its components) and the impact lies within kPieceOnCm of `hitLoc`.
+// A point in the air, or on a face the eye cannot see, is "not on target" (the first such refusal per slot and cause logs
+// what blocked and how far); a trace that did not run, or a slot with no puppet body, is "sight unreadable". A NaN fails.
+// Game thread.
 inline constexpr float kPieceBeyondCm = 10.f;
 inline constexpr float kPieceOnCm = 25.f;
 bool OnPiece(int slot, const ue_wrap::FVector& eye, const ue_wrap::FVector& hitLoc, void* target, const char*& why);
@@ -98,8 +99,9 @@ bool OnPiece(int slot, const ue_wrap::FVector& eye, const ue_wrap::FVector& hitL
 // the host captured for it together, with `onTarget` the target's own test of the point. True on a pass, with `outDamage`
 // the claim cut to the held item's most (`min(claimedDamage, maxDamage)`). False with `outReason` a static string naming
 // the check that stopped it: "weapon table unreadable", "no swinging item", "no reach data", "puppet unreadable", "dead",
-// "out of reach", "not facing", "sight unreadable", "no sight", "target unreadable" or "not on target". A NaN fails
-// every distance and facing check.
+// "out of reach", "not facing", "sight unreadable", "no sight", "target unreadable", "not on target" or "bad damage" (a
+// claim that is not finite or not above 0, refused before the cap, for every target). A NaN fails every distance and
+// facing check.
 // Game thread.
 bool JudgeHit(int slot, const ue_wrap::FVector& eye, const ue_wrap::FVector& aim, const ue_wrap::FVector& hitLoc,
               void* target, OnTargetFn onTarget, float claimedDamage, float& outDamage, const char*& outReason);

@@ -1155,8 +1155,10 @@ enum class ReliableKind : uint16_t {
     // judges the same way and elects the sender the prop's syncer (PropSyncAnswer, kind Throw, echoing the sequence),
     // or streams the prop's own pose back when it refuses. The verb is generic (0 addDamage, 1 exploded, 2 ignite) and
     // the host judges 0 only. Never relayed; a creature's death arrives as its destroy. Late join: none -- a request
-    // is an act. Trust: the id must name a live host element that is a hit target (a creature of a parked family, or a
-    // prop), the damage is clamped to the held item's, and intents run from a bounded queue at a bounded rate.
+    // is an act. Trust: the id must name a live host element that is a hit target (a creature of a parked family, a
+    // prop, or a health wall: customWall_C and its wet and radioactive subclasses, the point judged by the swing's own
+    // line trace), the damage is positive and clamped to the held item's, and intents run from a bounded queue at a
+    // bounded rate.
     // HitIntentPayload.
     HitIntent = 187,
     // Host to client: an explosion the host's game ran, with its class, transform and parameters; the client

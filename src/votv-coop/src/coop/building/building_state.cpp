@@ -214,8 +214,9 @@ bool NailEndKeyCarriable(const std::wstring& key) {
 bool NailBroken(const SR::SaveRecord& rec) { return !rec.bools.empty() && !rec.bools[0].empty() && rec.bools[0][0] != 0; }
 
 bool IsHealthWallName(const std::wstring& name) {
-    return SameClassName(name, L"customWall_C") || SameClassName(name, L"customWall_wetConcrete_C") ||
-           SameClassName(name, L"customWall_rad_C");
+    for (const wchar_t* cls : kHealthWallClasses)
+        if (SameClassName(name, cls)) return true;
+    return false;
 }
 
 bool EncodeBirth(uint32_t eid, bool damaged, const std::wstring& key, const std::wstring& cls, const SR::SaveRecord& rec,

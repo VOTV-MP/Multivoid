@@ -49,6 +49,8 @@ constexpr float kOldRuleMarginCm = 30.f;
 constexpr float kEyeAboveCm = 60.f;     // a player's eye above its capsule's centre
 constexpr float kEdgeCm = 20.f;         // the struck height stays this far inside the wall's top and bottom
 constexpr float kHostFeetCm = 90.f;     // a player's capsule centre above its feet, when its bounds do not read
+constexpr float kDegToRad = 0.017453292f;
+constexpr float kMinDet = 0.2f;         // |cos 2 yaw| the wall's bounds need to give its half length and thickness apart
 constexpr const wchar_t* kCrowbar = L"crowbar";
 
 enum class Phase : uint8_t { WaitClient, WallSent, WallOk, PlanTold, Swinging, Told };
@@ -63,14 +65,17 @@ std::wstring g_wallKey;
 float    g_preHealth = 0.f;
 bool     g_hitPosted = false;
 
-// What hit_intent's observer said of the wall's intents, as it said it: the first of them (the forge legs' verdict), whether
-// any was served, and the first refusal that is no timing one (the green legs' failure).
+// What hit_intent's observer said of the wall's intents, as it said it: the first that is served or refused for no timing reason
+// (the forge legs' verdict), whether any was served, the first refusal that is no timing one (the green legs' failure), and the
+// counts the bound's INVALID names.
 struct Said {
     bool        seen = false, served = false;
     const char* reason = nullptr;
 } g_first;
 bool        g_servedSeen = false;
 const char* g_badReason = nullptr;
+uint32_t    g_judged = 0, g_refused = 0;
+const char* g_lastRefusal = nullptr;
 
 // A refusal of the pose the host held when the swing arrived (no eye yet, the aim a tick behind): the client's next swing is
 // judged again.
@@ -80,7 +85,13 @@ bool IsTimingRefusal(const char* reason) {
 
 void OnServed(uint32_t eid, bool served, const char* reason) {
     if (eid != g_wallEid || g_wallEid == 0) return;
-    if (!g_first.seen) g_first = Said{true, served, reason};
+    ++g_judged;
+    if (!served) {
+        ++g_refused;
+        g_lastRefusal = reason ? reason : "no reason";
+    }
+    // A forge leg is decided by a served intent or a refusal that is no timing one; a timing refusal is swung again.
+    if (!g_first.seen && (served || !IsTimingRefusal(reason))) g_first = Said{true, served, reason};
     if (served) g_servedSeen = true;
     else if (!IsTimingRefusal(reason) && !g_badReason) g_badReason = reason ? reason : "no reason";
 }
@@ -97,6 +108,14 @@ bool Bounded(uint64_t now, const char* what) {
     return true;
 }
 
+// The bound of the swinging phase: its INVALID names what the host judged, so a refusal that keeps coming reads as such.
+bool BoundedSwinging(uint64_t now, const char* what) {
+    char text[200];
+    std::snprintf(text, sizeof(text), "%s (%u swings judged, %u refused, last refusal: %s)", what, g_judged, g_refused,
+                  g_lastRefusal ? g_lastRefusal : "none");
+    return Bounded(now, text);
+}
+
 bool IsForgeArm() { return CurrentArm() == Arm::WallHitFar || CurrentArm() == Arm::WallHitAir; }
 
 const char* ForgeReason() { return CurrentArm() == Arm::WallHitFar ? "out of reach" : "not on target"; }
@@ -109,21 +128,38 @@ float FeetZ(void* player, float centreZ) {
     return E::GetActorBounds(player, true, o, e) ? o.Z - e.Z : centreZ - kHostFeetCm;
 }
 
-// Where the client stands and the point it strikes, from the wall's own bounds. The wall stands at yaw 0, so its bounds are
-// exact: it is long along X, and thin along Y. The client's side is the host's.
+// Where the client stands and the point it strikes, from the wall's own bounds. The wall stands turned a quarter turn from the
+// host's facing, so it is long along its own axis `u` (its local X) and thin along `n`, and its world bounds are the box's
+// axis-aligned hull: half extents e.X = |cos| a + |sin| b and e.Y = |sin| a + |cos| b, solved for the box's half length a and
+// half thickness b. Near a diagonal the two equations are one, and the wall is not measured. The client's side is the host's.
 bool Measure(void* wall, const FVector& here, FVector& stand, FVector& target) {
     FVector o, e, loc;
-    if (!E::GetActorBounds(wall, true, o, e) || !E::TryGetActorLocation(wall, loc)) {
+    ue_wrap::FRotator rot;
+    if (!E::GetActorBounds(wall, true, o, e) || !E::TryGetActorLocation(wall, loc) || !E::TryGetActorRotation(wall, rot)) {
         End(Outcome::Invalid, "the host could not read the wall's bounds");
         return false;
     }
-    const float side = here.Y >= o.Y ? 1.f : -1.f;
-    const float faceY = o.Y + side * e.Y;
-    float x = o.X;
+    const float rad = rot.Yaw * kDegToRad;
+    const float ux = std::cos(rad), uy = std::sin(rad);   // the wall's long axis, and its thin axis n = (-uy, ux)
+    const float c = std::fabs(ux), s = std::fabs(uy), det = c * c - s * s;
+    if (!(std::fabs(det) >= kMinDet)) {
+        End(Outcome::Invalid, "the host faces within a few degrees of a diagonal, so the wall's bounds do not give its own axes "
+                              "(yaw %.1f)", static_cast<double>(rot.Yaw));
+        return false;
+    }
+    const float a = (c * e.X - s * e.Y) / det, b = (c * e.Y - s * e.X) / det;
+    if (!(a > 0.f && b > 0.f)) {
+        End(Outcome::Invalid, "the wall's bounds give no box (half length %.0f, half thickness %.0f)", static_cast<double>(a),
+            static_cast<double>(b));
+        return false;
+    }
+    const float nx = -uy, ny = ux;
+    const float side = (here.X - o.X) * nx + (here.Y - o.Y) * ny >= 0.f ? 1.f : -1.f;
+    float t = 0.f;   // along u from the bounds' centre
     if (CurrentArm() == Arm::WallHitEnd) {
         // The end whose struck point is further from the wall's origin: the origin may sit at either end or at the middle.
-        const float lo = o.X - e.X, hi = o.X + e.X;
-        x = std::fabs(lo - loc.X) >= std::fabs(hi - loc.X) ? lo + kEndInCm : hi - kEndInCm;
+        const float originAlong = (o.X - loc.X) * ux + (o.Y - loc.Y) * uy;
+        t = std::fabs(originAlong - a) >= std::fabs(originAlong + a) ? -(a - kEndInCm) : (a - kEndInCm);
     }
     const float zMin = o.Z - e.Z + kEdgeCm, zMax = o.Z + e.Z - kEdgeCm;
     if (!(zMin <= zMax)) {
@@ -131,16 +167,18 @@ bool Measure(void* wall, const FVector& here, FVector& stand, FVector& target) {
         return false;
     }
     const float z = std::clamp(here.Z + kEyeAboveCm, zMin, zMax);
-    stand = {x, faceY + side * kStandCm, here.Z};
-    target = {x, faceY, z};
+    const float faceX = o.X + t * ux + side * b * nx, faceY = o.Y + t * uy + side * b * ny;
+    stand = {faceX + side * kStandCm * nx, faceY + side * kStandCm * ny, here.Z};
+    target = {faceX, faceY, z};
     const float dx = target.X - loc.X, dy = target.Y - loc.Y, dz = target.Z - loc.Z;
     const float fromOrigin = std::sqrt(dx * dx + dy * dy + dz * dz);
-    UE_LOGI("building-state: M2 the wall's bounds x %.0f..%.0f y %.0f..%.0f z %.0f..%.0f, its origin (%.0f,%.0f,%.0f); the struck "
-            "point is %.0f cm from the origin (the old rule's limit is %.0f cm: %s)",
-            static_cast<double>(o.X - e.X), static_cast<double>(o.X + e.X), static_cast<double>(o.Y - e.Y),
-            static_cast<double>(o.Y + e.Y), static_cast<double>(o.Z - e.Z), static_cast<double>(o.Z + e.Z),
-            static_cast<double>(loc.X), static_cast<double>(loc.Y), static_cast<double>(loc.Z),
-            static_cast<double>(fromOrigin), static_cast<double>(kOldRuleCm), fromOrigin > kOldRuleCm ? "refused" : "passed");
+    UE_LOGI("building-state: M2 the wall's yaw %.1f, half length %.0f, half thickness %.0f, bounds x %.0f..%.0f y %.0f..%.0f z "
+            "%.0f..%.0f, its origin (%.0f,%.0f,%.0f); the struck point is %.0f cm from the origin (the old rule's limit is %.0f cm: %s)",
+            static_cast<double>(rot.Yaw), static_cast<double>(a), static_cast<double>(b), static_cast<double>(o.X - e.X),
+            static_cast<double>(o.X + e.X), static_cast<double>(o.Y - e.Y), static_cast<double>(o.Y + e.Y),
+            static_cast<double>(o.Z - e.Z), static_cast<double>(o.Z + e.Z), static_cast<double>(loc.X),
+            static_cast<double>(loc.Y), static_cast<double>(loc.Z), static_cast<double>(fromOrigin),
+            static_cast<double>(kOldRuleCm), fromOrigin > kOldRuleCm ? "refused" : "passed");
     if (CurrentArm() == Arm::WallHitEnd && !(fromOrigin > kOldRuleCm + kOldRuleMarginCm)) {
         End(Outcome::Invalid, "the end is within 300 cm of the origin, so the old rule cannot be told apart (%.0f cm)",
             static_cast<double>(fromOrigin));
@@ -157,9 +195,15 @@ void Stage() {
         return;
     }
     const FVector fwd = E::GetActorForwardVector(player);
+    if (!(std::hypot(fwd.X, fwd.Y) > 0.1f)) {
+        End(Outcome::Invalid, "the host's facing could not be read");
+        return;
+    }
+    // Long axis across the host's view, so the wall never runs through the host nor along its line of sight.
+    const float yaw = std::atan2(fwd.Y, fwd.X) / kDegToRad + 90.f;
     const FVector at{here.X + fwd.X * kAheadCm, here.Y + fwd.Y * kAheadCm, FeetZ(player, here.Z)};
     const FVector scale{CurrentArm() == Arm::WallHitEnd ? kEndScaleX : kLongScaleX, kDrillWallScale.Y, kDrillWallScale.Z};
-    void* const wall = MakeWallAt(at, 0.f, scale);
+    void* const wall = MakeWallAt(at, yaw, scale);
     if (!wall) {
         End(Outcome::Invalid, "the host could not build the long wall");
         return;
@@ -301,7 +345,7 @@ void HostTick(coop::net::Session& session) {
     case Phase::Swinging:
         if (IsForgeArm()) {
             if (g_first.seen) JudgeForge();
-            else Bounded(now, "the host judged no swing of the client's");
+            else BoundedSwinging(now, "the host judged no swing of the client's that decides the forged claim");
             return;
         }
         if (g_servedSeen) {
@@ -309,7 +353,7 @@ void HostTick(coop::net::Session& session) {
         } else if (g_badReason) {
             End(Outcome::Fail, "the host refused a client's swing at the wall: %s", g_badReason);
         } else {
-            Bounded(now, "the host served no swing of the client's");
+            BoundedSwinging(now, "the host served no swing of the client's");
         }
         return;
     case Phase::Told:

@@ -96,6 +96,7 @@ bool NailEndKeyCarriable(const std::wstring& key);
 bool NailBroken(const ue_wrap::save_record::SaveRecord& rec);
 
 // The wall classes that carry health (a negative one is refused).
+inline constexpr const wchar_t* kHealthWallClasses[3] = {L"customWall_C", L"customWall_wetConcrete_C", L"customWall_rad_C"};
 bool IsHealthWallName(const std::wstring& name);
 
 // ---- the host's encoders ----

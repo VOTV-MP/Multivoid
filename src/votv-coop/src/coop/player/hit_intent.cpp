@@ -170,7 +170,7 @@ struct Reason {
     const char* why = nullptr;
     uint32_t count = 0;
 };
-constexpr int kMaxReasons = 24;   // the serve's own six and the judge's eleven, with room
+constexpr int kMaxReasons = 24;   // the serve's own six and the judge's twelve, with room
 
 struct Slot {
     coop::net::IntentQueue<Queued> queue;
