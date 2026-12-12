@@ -10,7 +10,7 @@
 // MTA relays to everyone but the source (CGame.cpp:2760-2768); a gap-free per-recipient seq cannot skip the author, so the echo comes back.
 
 #include "coop/interactables/window_draw_stream.h"
-#include "window_draw_stream_detail.h"
+#include "window_draw_hook.h"
 
 #include "coop/config/config.h"
 #include "coop/element/object_scan_hub.h"
@@ -40,28 +40,7 @@
 
 namespace coop::window_draw_stream {
 
-namespace detail {
-std::atomic<coop::net::Session*> g_session{nullptr};
-int                     g_applyDepth = 0;
-uint8_t                 g_replayOrigin = 0;
-uint16_t                g_replayClientSeq = 0;
-std::vector<HostDraw>   g_hostOut;
-std::vector<Intent>     g_intentOut;
-std::vector<Prediction> g_predicted;
-uint32_t                g_hostSeq = 0;
-uint16_t                g_nextClientSeq = 1;
-uint32_t                g_foreignApplied = 0;
-uint64_t                g_cancelled = 0, g_dirtifyRefused = 0, g_hostLost = 0, g_unreadOpac = 0, g_ownRefused = 0;
-
-bool IsHost() {
-    coop::net::Session* const s = g_session.load(std::memory_order_acquire);
-    return s && s->running() && s->role() == coop::net::Role::Host;
-}
-bool IsClient() {
-    coop::net::Session* const s = g_session.load(std::memory_order_acquire);
-    return s && s->running() && s->role() == coop::net::Role::Client;
-}
-}  // namespace detail
+namespace hook = coop::window_draw_hook;
 
 namespace {
 
@@ -211,13 +190,13 @@ bool AnyClientReady(N::Session* s) {
 
 // The host's numbered draws, to every world-ready client in seq order.
 void SendHostDraws(N::Session* s) {
-    if (detail::g_hostOut.empty()) return;
+    if (hook::g_hostOut.empty()) return;
     if (StreamOff() || !AnyClientReady(s)) {   // nobody to tell (a joiner is brought up by its picture), or the drill's red
-        detail::g_hostOut.clear();
+        hook::g_hostOut.clear();
         return;
     }
     const uint64_t key = KeyOfWindow();
-    for (const detail::HostDraw& h : detail::g_hostOut) {
+    for (const hook::HostDraw& h : hook::g_hostOut) {
         N::WindowDrawPayload p{};
         p.seq = h.seq;
         p.key = key;
@@ -251,7 +230,7 @@ void SendHostDraws(N::Session* s) {
             UE_LOGI("window_draw_stream: sent seq %u brush %u at (%.1f,%.1f) %.0fx%.0f rot=%.1f opac=%.2f from slot %u",
                     p.seq, static_cast<unsigned>(p.brush), p.x, p.y, p.w, p.h, p.rot, p.opac, static_cast<unsigned>(p.originSlot));
     }
-    detail::g_hostOut.clear();
+    hook::g_hostOut.clear();
 }
 
 size_t QueuedIntents() {
@@ -298,17 +277,17 @@ void DrainIntents() {
         dab.w = dab.h = in.size;
         dab.opac = in.opac;
         dab.col = in.col;
-        detail::g_replayOrigin = static_cast<uint8_t>(slot);
-        detail::g_replayClientSeq = in.clientSeq;
-        const uint32_t numberedBefore = detail::g_hostSeq;
+        hook::g_replayOrigin = static_cast<uint8_t>(slot);
+        hook::g_replayClientSeq = in.clientSeq;
+        const uint32_t numberedBefore = hook::g_hostSeq;
         bool ok;
         {
-            detail::ApplyScope scope;
+            hook::ApplyScope scope;
             ok = WC::DrawDab(win, dab);
         }
-        detail::g_replayOrigin = 0;
-        detail::g_replayClientSeq = 0;
-        if (ok && detail::g_hostSeq == numberedBefore && !s_saidUnnumbered) {
+        hook::g_replayOrigin = 0;
+        hook::g_replayClientSeq = 0;
+        if (ok && hook::g_hostSeq == numberedBefore && !s_saidUnnumbered) {
             // The draw ran and the pre hook numbered nothing, so no client would ever get it: said once.
             s_saidUnnumbered = true;
             UE_LOGW("window_draw_stream: HOST replayed slot %d's dab #%u and the draw hook numbered no draw -- it is not streamed", slot,
@@ -341,8 +320,8 @@ void DrainIntents() {
 // ---- CLIENT ----
 
 void SendIntents(N::Session* s) {
-    if (detail::g_intentOut.empty()) return;
-    for (const detail::Intent& in : detail::g_intentOut) {
+    if (hook::g_intentOut.empty()) return;
+    for (const hook::Intent& in : hook::g_intentOut) {
         N::WindowStrokePayload p{};
         p.x = in.x;
         p.y = in.y;
@@ -359,16 +338,16 @@ void SendIntents(N::Session* s) {
             UE_LOGI("window_draw_stream: sent dab #%u at (%.1f,%.1f) size=%.0f opac=%.2f col=%.2f", static_cast<unsigned>(p.clientSeq),
                     p.x, p.y, p.size, p.opac, p.col);
     }
-    detail::g_intentOut.clear();
+    hook::g_intentOut.clear();
 }
 
 // Whether the draw is this client's own predicted dab coming back: still on its canvas, so it is not drawn twice.
 bool TakeOwnEcho(const N::WindowDrawPayload& e) {
     if (e.originSlot == 0 || e.originSlot != coop::players::Registry::Get().LocalPeerId()) return false;
-    for (size_t i = 0; i < detail::g_predicted.size(); ++i) {
-        if (detail::g_predicted[i].clientSeq != e.clientSeq) continue;
-        if (detail::g_foreignApplied != detail::g_predicted[i].foreignAtDraw) ++g_reordered;
-        detail::g_predicted.erase(detail::g_predicted.begin() + static_cast<std::ptrdiff_t>(i));
+    for (size_t i = 0; i < hook::g_predicted.size(); ++i) {
+        if (hook::g_predicted[i].clientSeq != e.clientSeq) continue;
+        if (hook::g_foreignApplied != hook::g_predicted[i].foreignAtDraw) ++g_reordered;
+        hook::g_predicted.erase(hook::g_predicted.begin() + static_cast<std::ptrdiff_t>(i));
         return true;
     }
     return false;
@@ -438,7 +417,7 @@ void ApplyInbound() {
         dab.splotch = e.brush == 0;
         bool ok;
         {
-            detail::ApplyScope scope;
+            hook::ApplyScope scope;
             ok = WC::DrawDab(win, dab);
         }
         if (!ok) {
@@ -460,7 +439,7 @@ void ApplyInbound() {
         }
         g_inboundFails = 0;
         g_inbound.pop_front();
-        ++detail::g_foreignApplied;
+        ++hook::g_foreignApplied;
         g_lastSeq = e.seq;
         ++g_applied;
         if (g_applied <= 3 || g_applied % 200 == 0)
@@ -470,9 +449,9 @@ void ApplyInbound() {
 }
 
 void ClearQueues() {
-    detail::g_hostOut.clear();
-    detail::g_intentOut.clear();
-    detail::g_predicted.clear();
+    hook::g_hostOut.clear();
+    hook::g_intentOut.clear();
+    hook::g_predicted.clear();
     for (SlotIntents& si : g_slotIntents) si.q.clear();
     g_inbound.clear();
 }
@@ -497,7 +476,7 @@ void OnWorldChange() noexcept { ResetStream(); }
 }  // namespace
 
 void Install(coop::net::Session* session) {
-    detail::g_session.store(session, std::memory_order_release);
+    hook::SetSession(session);
     RegisterWithScanHub();
     ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
 }
@@ -510,7 +489,7 @@ void OnClientWorldReady() {
 void OnPeerLeft(int slot) {
     if (slot < 1 || slot >= N::kMaxPeers) return;
     g_slotIntents[slot] = SlotIntents{};   // the next occupant's budget and queue are its own
-    for (detail::HostDraw& h : detail::g_hostOut)
+    for (hook::HostDraw& h : hook::g_hostOut)
         if (h.d.origin == slot) h.d.origin = 0, h.d.clientSeq = 0;   // a draw it left unsent is no one's echo to skip
 }
 
@@ -518,7 +497,7 @@ void* Window() { return ResolveWindow(); }
 
 uint64_t WindowKey() { return KeyOfWindow(); }
 
-bool AwaitingPicture() { return g_awaiting && detail::IsClient(); }
+bool AwaitingPicture() { return g_awaiting && hook::IsClient(); }
 
 void OnPictureApplied(uint32_t seq) {
     // A picture is taken after every draw the host had sent, so one at a position below a draw already drawn here overwrites that draw:
@@ -529,7 +508,7 @@ void OnPictureApplied(uint32_t seq) {
         UE_LOGW("window_draw_stream: the picture at stream position %u overwrote draws %u..%u already drawn", seq, seq + 1, g_lastSeq);
     }
     g_lastSeq = seq;
-    detail::g_predicted.clear();   // the picture replaced what the canvas held: a dab drawn before it is drawn again from its echo
+    hook::g_predicted.clear();   // the picture replaced what the canvas held: a dab drawn before it is drawn again from its echo
     ++g_pictures;
     g_wantNow = false;
     g_expect = seq + 1;
@@ -596,11 +575,11 @@ static bool WithinReach(uint8_t slot, void* window, ReachRead& r) {
 
 void OnIntent(const coop::net::WindowStrokePayload& payload, uint8_t senderPeerSlot) {
     static bool s_saidRefused = false, s_saidFirst = false, s_saidRate = false, s_saidReach = false, s_saidFull = false;
-    if (!detail::IsHost() || senderPeerSlot == 0 || senderPeerSlot >= N::kMaxPeers) {
+    if (!hook::IsHost() || senderPeerSlot == 0 || senderPeerSlot >= N::kMaxPeers) {
         if (!s_saidRefused) {
             s_saidRefused = true;
             UE_LOGW("window_draw_stream: a client dab #%u from slot %u is refused: %s", static_cast<unsigned>(payload.clientSeq),
-                    static_cast<unsigned>(senderPeerSlot), detail::IsHost() ? "the sender is no seated client" : "this peer is not the host");
+                    static_cast<unsigned>(senderPeerSlot), hook::IsHost() ? "the sender is no seated client" : "this peer is not the host");
         }
         return;
     }
@@ -648,7 +627,7 @@ void OnIntent(const coop::net::WindowStrokePayload& payload, uint8_t senderPeerS
 }
 
 void OnDraw(const coop::net::WindowDrawPayload& payload) {
-    if (!detail::IsClient()) return;
+    if (!hook::IsClient()) return;
     const uint64_t mine = WindowKey();
     if (mine == 0 || payload.key != mine) {
         ++g_wrongKey;
@@ -679,12 +658,12 @@ void OnDraw(const coop::net::WindowDrawPayload& payload) {
 bool AcceptsPicture() { return g_awaiting; }
 
 bool Settled() {
-    if (detail::IsHost()) return detail::g_hostOut.empty() && QueuedIntents() == 0;
-    return !g_awaiting && g_inbound.empty() && detail::g_intentOut.empty();
+    if (hook::IsHost()) return hook::g_hostOut.empty() && QueuedIntents() == 0;
+    return !g_awaiting && g_inbound.empty() && hook::g_intentOut.empty();
 }
 
 void Tick() {
-    auto* s = detail::g_session.load(std::memory_order_acquire);
+    auto* s = hook::GetSession();
     const bool connected = s && s->connected();
     // The resolve walks three classes and two functions, and a miss is not memoised, so a world
     // without the bay window would pay those walks every frame. Sixty frames between tries, the
@@ -697,7 +676,7 @@ void Tick() {
     RegisterWithScanHub();
     // EnsureHook is idempotent, so a failure is retried rather than latched: it fails when the Func slot reads null, the table is
     // full or the draw read has not resolved yet. Without the retry one bad tick left the lane dead for the process.
-    if (!detail::EnsureHook(connected)) {
+    if (!hook::EnsureHook(connected)) {
         g_resolveRetry = 60;
         static bool s_saidFailed = false;
         if (!s_saidFailed) {
@@ -706,15 +685,15 @@ void Tick() {
         }
         return;
     }
-    detail::EnsureDirtifyWatch();
+    hook::EnsureDirtifyWatch();
     // The hook sits on a native the game draws through with no session at all, so it is armed only while there is one: disarmed,
     // the forwarder pays one load and a branch and never reads the call.
-    detail::ArmHook(connected);
+    hook::ArmHook(connected);
     if (!connected) {
         ClearQueues();
         return;
     }
-    if (detail::IsHost()) {
+    if (hook::IsHost()) {
         DrainIntents();
         SendHostDraws(s);
     } else {
@@ -726,17 +705,17 @@ void Tick() {
 
 Stats StatsNow() {
     Stats st;
-    st.hostSeq = detail::g_hostSeq;
+    st.hostSeq = hook::g_hostSeq;
     st.lastSeq = g_lastSeq;
     st.sent = g_sent;
     st.devDropped = g_devDropped;
     st.applied = g_applied;
     st.echoSkipped = g_echoSkipped;
     st.reordered = g_reordered;
-    st.cancelled = detail::g_cancelled;
-    st.dirtifyRefused = detail::g_dirtifyRefused;
-    st.hostLost = detail::g_hostLost;
-    st.unreadOpac = detail::g_unreadOpac;
+    st.cancelled = hook::g_cancelled;
+    st.dirtifyRefused = hook::g_dirtifyRefused;
+    st.hostLost = hook::g_hostLost;
+    st.unreadOpac = hook::g_unreadOpac;
     st.wrongKey = g_wrongKey;
     st.intentsRefused = g_intentsRefused;
     st.pictures = g_pictures;
@@ -751,25 +730,22 @@ Stats StatsNow() {
 }
 
 void OnDisconnect() {
-    if (g_sent || g_applied || g_echoSkipped || detail::g_cancelled || detail::g_hostSeq)
+    if (g_sent || g_applied || g_echoSkipped || hook::g_cancelled || hook::g_hostSeq)
         UE_LOGI("window_draw_stream: session end -- hostSeq=%u lastSeq=%u sent=%llu applied=%llu echoSkipped=%llu reordered=%llu "
                 "cancelled=%llu dirtifyRefused=%llu hostLost=%llu unreadOpac=%llu wrongKey=%llu sendFailed=%llu",
-                detail::g_hostSeq, g_lastSeq, static_cast<unsigned long long>(g_sent), static_cast<unsigned long long>(g_applied),
+                hook::g_hostSeq, g_lastSeq, static_cast<unsigned long long>(g_sent), static_cast<unsigned long long>(g_applied),
                 static_cast<unsigned long long>(g_echoSkipped), static_cast<unsigned long long>(g_reordered),
-                static_cast<unsigned long long>(detail::g_cancelled), static_cast<unsigned long long>(detail::g_dirtifyRefused),
-                static_cast<unsigned long long>(detail::g_hostLost), static_cast<unsigned long long>(detail::g_unreadOpac),
+                static_cast<unsigned long long>(hook::g_cancelled), static_cast<unsigned long long>(hook::g_dirtifyRefused),
+                static_cast<unsigned long long>(hook::g_hostLost), static_cast<unsigned long long>(hook::g_unreadOpac),
                 static_cast<unsigned long long>(g_wrongKey), static_cast<unsigned long long>(g_sendFailed));
-    if (g_intentsRefused || g_drawsDropped || detail::g_ownRefused)
+    if (g_intentsRefused || g_drawsDropped || hook::g_ownRefused)
         UE_LOGI("window_draw_stream: session end -- intentsRefused=%llu drawsDropped=%llu ownRefused=%llu",
                 static_cast<unsigned long long>(g_intentsRefused), static_cast<unsigned long long>(g_drawsDropped),
-                static_cast<unsigned long long>(detail::g_ownRefused));
+                static_cast<unsigned long long>(hook::g_ownRefused));
     ResetStream();
     for (SlotIntents& si : g_slotIntents) si = SlotIntents{};
     g_nextIntentSlot = 1;
-    detail::g_hostSeq = 0;
-    detail::g_nextClientSeq = 1;
-    detail::g_foreignApplied = 0;
-    detail::g_cancelled = detail::g_dirtifyRefused = detail::g_hostLost = detail::g_unreadOpac = detail::g_ownRefused = 0;
+    hook::ResetSession();
     g_sent = g_applied = g_echoSkipped = g_reordered = g_wrongKey = g_intentsRefused = g_sendFailed = g_drawsDropped = 0;
     g_pictureRegressions = 0;
     g_regressedFrom = g_regressedTo = 0;

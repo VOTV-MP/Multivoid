@@ -11,8 +11,7 @@
 // The K2_DrawMaterial callers of the game are few (the window, the radar's path wipes), so the forwarder's parameter stepping on
 // every armed call is paid rarely; the hook is armed only while a session runs.
 
-#include "coop/interactables/window_draw_stream.h"
-#include "window_draw_stream_detail.h"
+#include "window_draw_hook.h"
 
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
@@ -26,9 +25,42 @@
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/world_instances.h"
 
+#include <atomic>
 #include <cstring>
 
-namespace coop::window_draw_stream::detail {
+namespace coop::window_draw_hook {
+
+std::atomic<coop::net::Session*> g_session{nullptr};
+int                     g_applyDepth = 0;
+uint8_t                 g_replayOrigin = 0;
+uint16_t                g_replayClientSeq = 0;
+std::vector<HostDraw>   g_hostOut;
+std::vector<Intent>     g_intentOut;
+std::vector<Prediction> g_predicted;
+uint32_t                g_hostSeq = 0;
+uint16_t                g_nextClientSeq = 1;
+uint32_t                g_foreignApplied = 0;
+uint64_t                g_cancelled = 0, g_dirtifyRefused = 0, g_hostLost = 0, g_unreadOpac = 0, g_ownRefused = 0;
+
+void SetSession(coop::net::Session* session) { g_session.store(session, std::memory_order_release); }
+coop::net::Session* GetSession() { return g_session.load(std::memory_order_acquire); }
+
+bool IsHost() {
+    coop::net::Session* const s = g_session.load(std::memory_order_acquire);
+    return s && s->running() && s->role() == coop::net::Role::Host;
+}
+bool IsClient() {
+    coop::net::Session* const s = g_session.load(std::memory_order_acquire);
+    return s && s->running() && s->role() == coop::net::Role::Client;
+}
+
+void ResetSession() {
+    g_hostSeq = 0;
+    g_nextClientSeq = 1;
+    g_foreignApplied = 0;
+    g_cancelled = g_dirtifyRefused = g_hostLost = g_unreadOpac = g_ownRefused = 0;
+}
+
 namespace {
 
 namespace R  = ue_wrap::reflection;
@@ -187,4 +219,4 @@ void EnsureDirtifyWatch() {
     g_dirtifyWatched = sg::WatchName(kRowDirtify, kTagDirtify, &OnDirtifyPre, nullptr);
 }
 
-}  // namespace coop::window_draw_stream::detail
+}  // namespace coop::window_draw_hook
