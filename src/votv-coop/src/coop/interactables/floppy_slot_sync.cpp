@@ -2,7 +2,7 @@
 
 #include "coop/interactables/floppy_slot_sync.h"
 
-#include "floppy_slot_wire.h"
+#include "floppy_slot_internal.h"
 
 #include "coop/interactables/laptop_buffer_sync.h"  // the quad's shadow primes after a laptop apply
 #include "coop/net/blob_chunks.h"
@@ -142,9 +142,7 @@ uint32_t g_nextSeq = 1;
 struct Rate { uint64_t windowStart = 0; int count = 0; bool warned = false; };
 std::map<uint8_t, Rate> g_rate;      // per sender slot
 
-uint32_t ShadowKey(FS::DeviceKind kind, size_t index) {
-    return (static_cast<uint32_t>(kind) << 16) | static_cast<uint32_t>(index);
-}
+uint32_t ShadowKey(FS::DeviceKind kind, size_t index) { return DeviceKey(kind, index); }
 
 bool IsHost() {
     auto* s = g_session.load(std::memory_order_acquire);
@@ -322,6 +320,7 @@ void ClientClaim(coop::net::Session* s, FS::DeviceKind kind, size_t index, void*
         ParkUnsendable(kind, index, device, "its rows did not read", 0);
         return;
     }
+    eject_back::NoteClaim(kind, index, cur);
     std::vector<uint8_t> body;
     if (!PackOne(static_cast<uint8_t>(index), cur, body)) {
         ParkUnsendable(kind, index, device, "past the size ceiling", body.size());
@@ -459,6 +458,7 @@ void SweepKind(coop::net::Session* s, FS::DeviceKind kind, bool host) {
     for (size_t i = 0; i < n; ++i) {
         void* d = devices[i];
         if (!d || !R::IsLive(d)) continue;
+        if (eject_back::IsPending(kind, i)) continue;  // the slot is the eject's until it ends; its interim emptiness is no claim
         uint64_t digest = 0;
         if (!FS::ReadDigest(kind, d, digest, ScopeOf(kind))) continue;
         const uint32_t key = ShadowKey(kind, i);
@@ -498,6 +498,7 @@ void Tick() {
     g_nextSweep = now + kSweepMs;
 
     g_asm.Sweep(std::chrono::steady_clock::now(), std::chrono::seconds(10));
+    eject_back::EnsureWatches();   // latched once all three are registered
 
     const bool host = IsHost();
     if (host) DrainConnectRetries(s);
@@ -576,22 +577,22 @@ void OnChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot) {
                     in.st.floppyType);
             return;
         }
-        // [#39's report] What the claim replaces: an occupied slot overwritten by a claim naming another
-        // disc is a second author of this slot, which is how a live run lost a disc's content.
+        // [#39's report] A claim naming another disc than the holder is a second author of an occupied slot, which is how a
+        // live run lost a disc's content. First wins: the holder stays and the claimant is answered with its canonical.
         Slot prev;
         const bool held = ReadSlotOf(kind, devices[index], prev) && prev.st.floppyType >= 0;
+        if (held && eject_back::JudgeClaim(kind, index, senderSlot, prev, in) != eject_back::Claim::Take) {
+            HostBroadcastOne(s, kind, index, devices[index]);   // the answer, to the author too, for a refusal and a re-sent claim
+            return;
+        }
         const std::wstring prevKey = held ? FS::ObjectDataKey(prev.c.objectData) : std::wstring();
         const std::wstring inKey = FS::ObjectDataKey(in.c.objectData);
         ApplySlot(kind, index, devices[index], in);
         UE_LOGI("floppy_slot_sync: HOST took slot claim (device=%u type=%d rw=%d rows=%zu key "
                 "'%ls') from slot %u -- answering with the canonical; the host's slot held type %d "
-                "key '%ls' rows %zu%s", static_cast<unsigned>(index), in.st.floppyType,
+                "key '%ls' rows %zu", static_cast<unsigned>(index), in.st.floppyType,
                 in.st.readWrites, in.c.data.size(), inKey.c_str(),
-                static_cast<unsigned>(senderSlot), prev.st.floppyType, prevKey.c_str(),
-                prev.c.data.size(),
-                !held || in.st.floppyType < 0 ? ""
-                : prevKey == inKey ? " -- OVERWROTE AN OCCUPIED SLOT (same key)"
-                                   : " -- OVERWROTE AN OCCUPIED SLOT HOLDING ANOTHER DISC");
+                static_cast<unsigned>(senderSlot), prev.st.floppyType, prevKey.c_str(), prev.c.data.size());
         // The re-publish IS the acknowledgement, and it goes to the author too: if the host's own
         // copy differs from what the claim said, the author is the peer that most needs correcting.
         HostBroadcastOne(s, kind, index, devices[index]);
@@ -632,13 +633,23 @@ void OnChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot) {
                 entries.size(), static_cast<unsigned>(count));
         return;
     }
-    int applied = 0, skipped = 0, unchanged = 0;
+    int applied = 0, skipped = 0, unchanged = 0, deferred = 0;
+    bool deferredGen = false;   // the laptop's entry waits for its eject's end, and takes the generation then
     for (const auto& entry : entries) {
         const uint8_t index = entry.first;
         const Slot& in = entry.second;
         if (index >= n || !devices[index] || !R::IsLive(devices[index])) { ++skipped; continue; }
         if (!FS::IsSlotType(in.st.floppyType)) { ++skipped; continue; }
-        g_awaiting.erase(ShadowKey(kind, index));
+        const uint32_t shadowKey = ShadowKey(kind, index);
+        // This peer's own disc is one it claimed (the answer is still owed), or one its slot holds that no claim has reported.
+        // Read before the erase and before anything writes the slot: the answer settles the first. The connect set (before the
+        // host has spoken) names no disc of this peer's: its slots are its own save's until then.
+        uint64_t digest = 0;
+        const auto shadow = g_shadow.find(shadowKey);
+        const bool awaited = g_awaiting.erase(shadowKey) != 0;
+        const bool ownClaim = g_haveCanonical[kindB] &&
+                              (awaited || (shadow != g_shadow.end() && FS::ReadDigest(kind, devices[index], digest, ScopeOf(kind)) &&
+                                           digest != shadow->second));
         // [#39's report] What this write replaces. A live run applied two inserts of one disc within a
         // second, the second from a peer that had only watched, and the host kept the later one.
         // The rows and the JSON are read only behind an occupied slot, as ApplySlot reads them.
@@ -646,6 +657,12 @@ void OnChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot) {
         Slot prev;
         const bool held = FS::ReadScalars(kind, devices[index], prevSt) && prevSt.floppyType >= 0 &&
                           ReadSlotOf(kind, devices[index], prev);
+        const auto take = eject_back::AtCanonical(kind, index, devices[index], held, prev, in, gen, ownClaim);
+        if (take == eject_back::Take::Deferred) {
+            ++deferred;
+            deferredGen = deferredGen || kind == FS::DeviceKind::Laptop;
+            continue;
+        }
         if (!ApplySlot(kind, index, devices[index], in)) { ++unchanged; continue; }
         ++applied;
         if (!held || in.st.floppyType < 0) continue;
@@ -659,10 +676,10 @@ void OnChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot) {
                                  : "OVERWROTE AN OCCUPIED SLOT HOLDING ANOTHER DISC");
     }
     g_haveCanonical[kindB] = true;
-    if (kind == FS::DeviceKind::Laptop) g_laptopGen = gen;
-    if (applied || skipped)
+    if (kind == FS::DeviceKind::Laptop && !deferredGen) g_laptopGen = gen;
+    if (applied || skipped || deferred)
         UE_LOGI("floppy_slot_sync: CLIENT applied canonical -- %d device(s) written, %d already "
-                "matched, %d skipped (of %zu local)", applied, unchanged, skipped, n);
+                "matched, %d skipped, %d held for an eject (of %zu local)", applied, unchanged, skipped, deferred, n);
 }
 
 void QueueConnectBroadcastForSlot(int peerSlot) {
@@ -695,6 +712,11 @@ void DevClaimLaptopNow() {
     SweepKind(s, FS::DeviceKind::Laptop, false);
 }
 
+namespace detail {
+bool ApplyAt(FS::DeviceKind kind, size_t index, void* device, const Slot& s) { return ApplySlot(kind, index, device, s); }
+void TakeLaptopGeneration(uint32_t gen) { g_laptopGen = gen; }
+}  // namespace detail
+
 void OnPeerGone(uint8_t senderSlot) {
     g_asm.ClearSlot(senderSlot);
     g_rate.erase(senderSlot);
@@ -707,6 +729,7 @@ void OnDisconnect() {
     g_refusedOversize.clear();
     g_awaiting.clear();
     g_connectRetry.clear();
+    eject_back::Reset();
     for (bool& have : g_haveCanonical) have = false;
     g_laptopGen = 0;
     g_laptopGenDigest = 0;
