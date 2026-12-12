@@ -21,10 +21,18 @@ inline uint32_t DeviceKey(FS::DeviceKind kind, size_t index) {
     return (static_cast<uint32_t>(kind) << 16) | static_cast<uint32_t>(index);
 }
 
-// floppy_slot_sync.cpp's own: write `s` to the device and prime its shadow to what was written (ApplySlot), and take the
-// laptop's generation a deferred canonical names.
+// Which disc a record names: its key, or its whole record when it carries none (two keyless discs are never one disc by their
+// blank key).
+inline std::wstring DiscIdentity(const std::wstring& objectData) {
+    std::wstring k = FS::ObjectDataKey(objectData);
+    return k.empty() ? objectData : k;
+}
+
+// floppy_slot_sync.cpp's own: write `s` to the device and prime its shadow to what was written (ApplySlot), take the
+// laptop's generation a deferred canonical names, and whether two slots read equal for the lane's digest scope (SlotEquals).
 bool ApplyAt(FS::DeviceKind kind, size_t index, void* device, const Slot& s);
 void TakeLaptopGeneration(uint32_t gen);
+bool SlotsEqual(FS::DeviceKind kind, const Slot& a, const Slot& b);
 
 }  // namespace coop::floppy_slot_sync::detail
 
@@ -37,13 +45,18 @@ namespace coop::floppy_slot_sync::eject_back {
 namespace FS = ue_wrap::floppy_slot;
 using detail::Slot;
 
-// Register the finish watches (idempotent, latched once taken); the lane's 1 Hz tick retries until they are in.
+// Register the finish watches and the world-change drop (idempotent, latched once taken); the lane's 1 Hz tick retries until
+// they are in.
 void EnsureWatches();
 
-// HOST: what a claim does against an occupied slot. Take: it is applied (an empty claim is a real eject). Refuse: it names
-// another disc than the holder; counted, said once per cause, and the slot is left alone. Echo: it names the holder's own disc
-// (a re-sent claim) and changes nothing. The caller answers a refusal and an echo with the canonical. A record without a key
-// compares by its whole record, never as equal by its blank key.
+// CLIENT, 1 Hz: an eject the lane could not issue (the watches were not live, or the game's eject did not take) is issued
+// again once they are live, and a pending entry whose device died unseen is dropped.
+void RetryHeld();
+
+// HOST: what a claim does against an occupied slot. Take: it is applied (an empty claim is a real eject, and a claim for the
+// holder's own disc with other rows updates them). Refuse: it names another disc than the holder; counted, said once per cause,
+// and the slot is left alone. Echo: it is the holder's own record (a re-sent claim) and changes nothing. The caller answers a
+// refusal and an echo with the canonical. A record without a key compares by its whole record, never as equal by its blank key.
 enum class Claim : uint8_t { Take, Refuse, Echo };
 Claim JudgeClaim(FS::DeviceKind kind, size_t index, uint8_t senderSlot, const Slot& holder, const Slot& claim);
 
@@ -54,9 +67,9 @@ void NoteClaim(FS::DeviceKind kind, size_t index, const Slot& cur);
 bool IsPending(FS::DeviceKind kind, size_t index);
 
 // CLIENT, one canonical entry, before anything writes the slot. `holds` is the slot's own content (only read when `held`),
-// `ownClaim` that this peer's slot digest left its shadow or its claim waits for an answer. Apply: write it. Overwrite: write
-// it and a disc of this peer's goes with it (the red arm or an unarmed watch). Deferred: the lane took it, and applies it when
-// the box's eject has finished.
+// `ownClaim` that the slot holds another disc than this peer last applied or claimed there, or its claim waits for an answer.
+// Apply: write it. Overwrite: write it and a disc of this peer's goes with it (the red arm only). Deferred: the lane took it
+// and this peer's disc stays in the slot; it applies the canonical once the game's eject has finished.
 enum class Take : uint8_t { Apply, Overwrite, Deferred };
 Take AtCanonical(FS::DeviceKind kind, size_t index, void* device, bool held, const Slot& holds, const Slot& in,
                  uint32_t gen, bool ownClaim);

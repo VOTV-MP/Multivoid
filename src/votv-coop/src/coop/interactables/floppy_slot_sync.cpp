@@ -91,7 +91,10 @@ bool ReadSlotOf(FS::DeviceKind kind, void* device, Slot& out) {
 // Per (kind, index): the digest of the slot as this peer last published or applied it. The poll
 // compares against it, so a wire apply can never be read back as a local edit.
 std::map<uint32_t, uint64_t> g_shadow;
-std::set<uint32_t> g_retry;          // sends the transport refused
+// Per (kind, index): which disc (DiscIdentity, empty for an empty slot) this peer last applied or claimed there. A slot that
+// holds another disc than that has had a disc put in by this peer's hands, whatever its digest says of the rows.
+std::map<uint32_t, std::wstring> g_shadowDisc;
+std::set<uint32_t> g_retry;         // sends the transport refused
 std::set<uint32_t> g_unsendable;     // slots this peer cannot put on the wire at all
 std::set<uint32_t> g_refusedOversize;  // slots whose over-ceiling claim was already logged, one line each
 
@@ -244,6 +247,10 @@ void PrimeQuadIfLaptop(FS::DeviceKind kind) {
     if (kind == FS::DeviceKind::Laptop) coop::laptop_buffer_sync::PrimeQuadBaseline();
 }
 
+void NoteShadowDisc(FS::DeviceKind kind, size_t index, const Slot& s) {
+    g_shadowDisc[ShadowKey(kind, index)] = s.st.floppyType < 0 ? std::wstring() : DiscIdentity(s.c.objectData);
+}
+
 // Apply one slot to a live device and prime the shadow to what was written, so the next poll
 // reads no edge. A slot that already reads the incoming value is left alone: at a join most of a
 // base's boxes are empty on both peers, and writing each anyway would mint every string and swap
@@ -255,17 +262,20 @@ bool ApplySlot(FS::DeviceKind kind, size_t index, void* device, const Slot& s) {
     FS::Scalars curSt{};
     if (FS::ReadScalars(kind, device, curSt) && curSt.floppyType < 0 && s.st.floppyType < 0) {
         PrimeShadow(kind, index, device);
+        NoteShadowDisc(kind, index, s);
         return false;
     }
     Slot cur;
     const bool read = ReadSlotOf(kind, device, cur);
     if (read && SlotEquals(kind, cur, s)) {
         PrimeShadow(kind, index, device);
+        NoteShadowDisc(kind, index, s);
         return false;
     }
     if (s.st.floppyType < 0) FS::ClearSlot(kind, device);
     else                     FS::WriteSlot(kind, device, s.st, s.c);
     PrimeShadow(kind, index, device);
+    NoteShadowDisc(kind, index, s);
     PrimeQuadIfLaptop(kind);
     return true;
 }
@@ -335,6 +345,7 @@ void ClientClaim(coop::net::Session* s, FS::DeviceKind kind, size_t index, void*
         // The claim is a report, not the truth: prime on the SENT state so the poll stops
         // re-claiming, and let the host's canonical correct it if the host said otherwise.
         PrimeShadow(kind, index, device);
+        NoteShadowDisc(kind, index, cur);
         PrimeQuadIfLaptop(kind);
         const uint32_t key = ShadowKey(kind, index);
         g_retry.erase(key);
@@ -499,6 +510,7 @@ void Tick() {
 
     g_asm.Sweep(std::chrono::steady_clock::now(), std::chrono::seconds(10));
     eject_back::EnsureWatches();   // latched once all three are registered
+    eject_back::RetryHeld();       // an eject the lane could not issue is issued once the watches are live
 
     const bool host = IsHost();
     if (host) DrainConnectRetries(s);
@@ -582,7 +594,9 @@ void OnChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot) {
         Slot prev;
         const bool held = ReadSlotOf(kind, devices[index], prev) && prev.st.floppyType >= 0;
         if (held && eject_back::JudgeClaim(kind, index, senderSlot, prev, in) != eject_back::Claim::Take) {
-            HostBroadcastOne(s, kind, index, devices[index]);   // the answer, to the author too, for a refusal and a re-sent claim
+            // The answer goes to every peer, the author too: each converges on the holder's canonical. MTA unicasts the refusal
+            // to the requester alone (VEHICLE_ATTEMPT_FAILED, CGame.cpp:3150, :3340-3370); ours is the lane's one send path.
+            HostBroadcastOne(s, kind, index, devices[index]);
             return;
         }
         const std::wstring prevKey = held ? FS::ObjectDataKey(prev.c.objectData) : std::wstring();
@@ -641,15 +655,6 @@ void OnChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot) {
         if (index >= n || !devices[index] || !R::IsLive(devices[index])) { ++skipped; continue; }
         if (!FS::IsSlotType(in.st.floppyType)) { ++skipped; continue; }
         const uint32_t shadowKey = ShadowKey(kind, index);
-        // This peer's own disc is one it claimed (the answer is still owed), or one its slot holds that no claim has reported.
-        // Read before the erase and before anything writes the slot: the answer settles the first. The connect set (before the
-        // host has spoken) names no disc of this peer's: its slots are its own save's until then.
-        uint64_t digest = 0;
-        const auto shadow = g_shadow.find(shadowKey);
-        const bool awaited = g_awaiting.erase(shadowKey) != 0;
-        const bool ownClaim = g_haveCanonical[kindB] &&
-                              (awaited || (shadow != g_shadow.end() && FS::ReadDigest(kind, devices[index], digest, ScopeOf(kind)) &&
-                                           digest != shadow->second));
         // [#39's report] What this write replaces. A live run applied two inserts of one disc within a
         // second, the second from a peer that had only watched, and the host kept the later one.
         // The rows and the JSON are read only behind an occupied slot, as ApplySlot reads them.
@@ -657,6 +662,14 @@ void OnChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot) {
         Slot prev;
         const bool held = FS::ReadScalars(kind, devices[index], prevSt) && prevSt.floppyType >= 0 &&
                           ReadSlotOf(kind, devices[index], prev);
+        // This peer's own disc is one it claimed (the answer is still owed), or one its slot holds that is not the disc it last
+        // applied or claimed there (put in since, no claim has reported it). A row edit of the same disc is neither. Read before
+        // anything writes the slot. A device this peer has applied nothing to yet -- the connect set's other blobs -- names none:
+        // its slots are its own save's until the host has spoken.
+        const bool awaited = g_awaiting.erase(shadowKey) != 0;
+        const auto last = g_shadowDisc.find(shadowKey);
+        const bool ownClaim = g_haveCanonical[kindB] &&
+                              (awaited || (held && last != g_shadowDisc.end() && last->second != DiscIdentity(prev.c.objectData)));
         const auto take = eject_back::AtCanonical(kind, index, devices[index], held, prev, in, gen, ownClaim);
         if (take == eject_back::Take::Deferred) {
             ++deferred;
@@ -717,6 +730,7 @@ void DevClaimLaptopNow() {
 namespace detail {
 bool ApplyAt(FS::DeviceKind kind, size_t index, void* device, const Slot& s) { return ApplySlot(kind, index, device, s); }
 void TakeLaptopGeneration(uint32_t gen) { g_laptopGen = gen; }
+bool SlotsEqual(FS::DeviceKind kind, const Slot& a, const Slot& b) { return SlotEquals(kind, a, b); }
 }  // namespace detail
 
 namespace dev {
@@ -737,6 +751,7 @@ void OnPeerGone(uint8_t senderSlot) {
 
 void OnDisconnect() {
     g_shadow.clear();
+    g_shadowDisc.clear();
     g_retry.clear();
     g_unsendable.clear();
     g_refusedOversize.clear();

@@ -71,11 +71,11 @@ namespace dev {
 
 struct SwapCounts {
     uint32_t refused;      // HOST: claims refused for naming another disc than the holder
-    uint32_t ejected;      // CLIENT: ejects of its own disc begun, the disc coming back out through the game's own eject
+    uint32_t ejected;      // CLIENT: ejects of its own disc issued and taken, the disc coming back out through the game's own eject
     uint32_t finished;     // CLIENT: ejects that ended and applied the canonical after it
     uint32_t replaced;     // CLIENT: canonicals that replaced the pending one (the newest wins)
-    uint32_t overwrote;    // CLIENT: own discs a canonical was written over (disc_swap_off, or no finish watch live)
-    uint32_t dropped;      // CLIENT: pending ejects dropped because their device was destroyed
+    uint32_t overwrote;    // CLIENT: own discs a canonical was written over (the red arm disc_swap_off only)
+    uint32_t dropped;      // CLIENT: pending ejects dropped (their device was destroyed, the world changed, the session ended)
 };
 SwapCounts Counts();
 
