@@ -104,10 +104,9 @@ bool WriteInt(void* obj, const wchar_t* name, int32_t value) {
 
 // An unfinished wall as the wallbuilder's addWall spawns it, at a place and turned a yaw in degrees: the tool's scale,
 // with shape and material written between the begin and the finish.
-void* SpawnUnfinishedAt(const ue_wrap::FVector& at, float yaw) {
+void* SpawnUnfinishedAt(const ue_wrap::FVector& at, float yaw, const ue_wrap::FVector& scale) {
     void* const cls = ue_wrap::asset_load::LoadObjectByPath(kUnfinishedPath);
     if (!cls) return nullptr;
-    const ue_wrap::FVector scale{2.f, 0.2f, 1.f};
     const ue_wrap::FRotator rot{0.f, yaw, 0.f};
     void* const w = E::BeginDeferredSpawn(cls, at, rot, 1, &scale);
     if (!w) return nullptr;
@@ -118,7 +117,7 @@ void* SpawnUnfinishedAt(const ue_wrap::FVector& at, float yaw) {
 
 void* SpawnUnfinished(int lane) {
     ue_wrap::FVector at;
-    return Spot(lane, at) ? SpawnUnfinishedAt(at, 37.f) : nullptr;
+    return Spot(lane, at) ? SpawnUnfinishedAt(at, 37.f, kDrillWallScale) : nullptr;
 }
 
 // The wall an unfinished wall becomes by its buildWall (the cheat path): the spawn it makes is the one recorded at the finish.
@@ -161,6 +160,8 @@ void* SpawnPoster(int lane) {
     return p && E::FinishDeferredSpawn(p, at, rot, &scale) ? p : nullptr;
 }
 
+}  // namespace
+
 // The mark that says `actor` stands as it does now (health and crack -1 where the piece has none to read). Crack
 // is judged only at the steps after a damage: an undamaged wall's crack is the game's own look, the material's
 // default on a wall the host built and health/maxHealth on a copy that ran loadData (SHEET-P2.3a F-b), so the two
@@ -182,7 +183,7 @@ BS::Mark MarkOf(uint8_t step, void* actor) {
     }
     float v = 0.f;
     m.health = CW::ReadHealth(actor, v) ? v : -1.f;
-    const bool damaged = step == kStepDamaged || step == kStepJoinWall;
+    const bool damaged = step == kStepDamaged || step == kStepJoinWall || step == kStepWallHit;
     m.crack = damaged && CW::ReadCrack(actor, v) ? v : -1.f;
     return m;
 }
@@ -192,6 +193,8 @@ bool SayMark(uint32_t eid, const BS::Mark& m) {
     End(Outcome::Invalid, "the mark of step %u for eid=%u could not be sent", static_cast<unsigned>(m.step), eid);
     return false;
 }
+
+namespace {
 
 void StageH1() {
     void* const u = SpawnUnfinished(0);
@@ -330,9 +333,9 @@ bool SayPiece(uint8_t step, uint32_t eid, const ue_wrap::CachedObjRef& ref, cons
 
 }  // namespace
 
-// The nail steps' wall, for n8: built the way h1 builds one, at a place of the caller's and turned a yaw in degrees.
-void* MakeWallAt(const ue_wrap::FVector& at, float yaw) {
-    void* const u = SpawnUnfinishedAt(at, yaw);
+// A wall built the way h1 builds one, at a place of the caller's, turned a yaw in degrees and of the caller's scale.
+void* MakeWallAt(const ue_wrap::FVector& at, float yaw, const ue_wrap::FVector& scale) {
+    void* const u = SpawnUnfinishedAt(at, yaw, scale);
     return u ? BuildWall(u) : nullptr;
 }
 

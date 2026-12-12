@@ -20,6 +20,8 @@ namespace {
 namespace E = ue_wrap::engine;
 using ue_wrap::FVector;
 
+constexpr uint8_t kVisibilityChannel = 0;   // TraceTypeQuery1: the channel mainPlayer_C::attack traces (mainPlayer.cpp:15217)
+
 float Dist(const FVector& a, const FVector& b) {
     const float dx = a.X - b.X, dy = a.Y - b.Y, dz = a.Z - b.Z;
     return std::sqrt(dx * dx + dy * dy + dz * dz);
@@ -106,8 +108,43 @@ bool TargetNear(int /*slot*/, void* target, const FVector& hitLoc, float radiusC
     return true;
 }
 
+bool NearOrigin(int slot, const FVector& /*eye*/, const FVector& hitLoc, void* target, const char*& why) {
+    return TargetNear(slot, target, hitLoc, kTargetRadiusCm, why);
+}
+
+bool OnPiece(int slot, const FVector& eye, const FVector& hitLoc, void* target, const char*& why) {
+    const coop::RemotePlayer* rp = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(slot));
+    void* puppet = rp ? rp->GetActor() : nullptr;
+    if (!puppet || !target) {
+        why = "sight unreadable";
+        return false;
+    }
+    // The line is the swing's own, carried kPieceBeyondCm past the point so that a point on the face is inside the trace.
+    const float dx = hitLoc.X - eye.X, dy = hitLoc.Y - eye.Y, dz = hitLoc.Z - eye.Z;
+    const float len = std::sqrt(dx * dx + dy * dy + dz * dz);
+    if (!(len > kFacingMinCm)) {   // a NaN, or a point on the eye, has no line
+        why = "not on target";
+        return false;
+    }
+    const float k = kPieceBeyondCm / len;
+    const FVector end{hitLoc.X + dx * k, hitLoc.Y + dy * k, hitLoc.Z + dz * k};
+    ue_wrap::trace::Hit first;
+    void* const ignore[1] = {puppet};
+    if (!ue_wrap::trace::LineHitChannel(puppet, eye, end, kVisibilityChannel, ignore, 1, &first)) {
+        why = "sight unreadable";
+        return false;
+    }
+    // Written so that a NaN fails.
+    if (!first.blocked || first.actor != target || !(Dist(first.point, hitLoc) <= kPieceOnCm)) {
+        why = "not on target";
+        return false;
+    }
+    why = nullptr;
+    return true;
+}
+
 bool JudgeHit(int slot, const FVector& eye, const FVector& aim, const FVector& hitLoc, void* target,
-              float claimedDamage, float& outDamage, const char*& outReason) {
+              OnTargetFn onTarget, float claimedDamage, float& outDamage, const char*& outReason) {
     outDamage = 0.f;
     ue_wrap::weapon_catalog::Swing swing;
     if (!ue_wrap::weapon_catalog::Lookup(coop::hand_item::HeldItem(static_cast<uint8_t>(slot)), swing)) {
@@ -147,8 +184,8 @@ bool JudgeHit(int slot, const FVector& eye, const FVector& aim, const FVector& h
         outReason = why;
         return false;
     }
-    if (!TargetNear(slot, target, hitLoc, kTargetRadiusCm, why)) {
-        outReason = why;
+    if (!onTarget || !onTarget(slot, eye, hitLoc, target, why)) {
+        outReason = onTarget ? why : "target unreadable";
         return false;
     }
 

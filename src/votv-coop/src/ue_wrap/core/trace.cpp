@@ -64,22 +64,9 @@ bool Run(ParamFrame& f, void* worldCtx, const FVector& start, const FVector& end
     return ue_wrap::Call(g_kslCdo, f);
 }
 
-// The trace: 1 blocked, 0 clear, -1 unresolvable (also a bad argument, or a blocking hit whose FHitResult did
-// not read). A non-null `out` is filled with the first blocking hit, and needs FHitResult's layout resolved
-// before the trace runs: a hit that cannot be read answers -1, never a clear line.
-int Cast(void* worldCtx, const FVector& start, const FVector& end, const uint8_t* types, int32_t nTypes,
-         void* const* ignore, int32_t nIgnore, Hit* out, float radius = 0.f) {
-    if (!worldCtx || !types || nTypes <= 0 || nIgnore < 0 || (nIgnore > 0 && !ignore) || !Resolved()) return -1;
-    // A sphere trace of `radius` over the same set (SphereTraceSingleForObjects); a radius of 0 is the line's.
-    void* const traceFn = radius > 0.f ? g_sphereFn : g_traceFn;
-    if (!traceFn) return -1;
-    static int32_t s_outHit = 0;  // the OutHit parameter's size, read once
-    if (out && s_outHit <= 0) s_outHit = R::FindParamSize(g_traceFn, L"OutHit");
-    const int32_t size = s_outHit;
-    if (out && (size <= 0 || size > kHitBytes || !hit_result::Readable())) return -1;
-    ParamFrame f(traceFn);
-    if (radius > 0.f) f.Set<float>(L"Radius", radius);
-    if (!Run(f, worldCtx, start, end, types, nTypes, ignore, nIgnore)) return -1;
+// The result of a trace that ran into `f`: 1 blocked, 0 clear, -1 a blocking hit that did not read. A non-null `out` is filled
+// with the first blocking hit (`size` is the OutHit parameter's size).
+int Read(ParamFrame& f, void* worldCtx, void* const* ignore, int32_t nIgnore, Hit* out, int32_t size) {
     const bool blocked = f.Get<bool>(L"ReturnValue");
     if (!out) return blocked ? 1 : 0;
     *out = Hit{};
@@ -106,11 +93,57 @@ int Cast(void* worldCtx, const FVector& start, const FVector& end, const uint8_t
     return 1;
 }
 
+// The trace: 1 blocked, 0 clear, -1 unresolvable (also a bad argument, or a blocking hit whose FHitResult did
+// not read). A non-null `out` is filled with the first blocking hit, and needs FHitResult's layout resolved
+// before the trace runs: a hit that cannot be read answers -1, never a clear line.
+int Cast(void* worldCtx, const FVector& start, const FVector& end, const uint8_t* types, int32_t nTypes,
+         void* const* ignore, int32_t nIgnore, Hit* out, float radius = 0.f) {
+    if (!worldCtx || !types || nTypes <= 0 || nIgnore < 0 || (nIgnore > 0 && !ignore) || !Resolved()) return -1;
+    // A sphere trace of `radius` over the same set (SphereTraceSingleForObjects); a radius of 0 is the line's.
+    void* const traceFn = radius > 0.f ? g_sphereFn : g_traceFn;
+    if (!traceFn) return -1;
+    static int32_t s_outHit = 0;  // the OutHit parameter's size, read once
+    if (out && s_outHit <= 0) s_outHit = R::FindParamSize(g_traceFn, L"OutHit");
+    const int32_t size = s_outHit;
+    if (out && (size <= 0 || size > kHitBytes || !hit_result::Readable())) return -1;
+    ParamFrame f(traceFn);
+    if (radius > 0.f) f.Set<float>(L"Radius", radius);
+    if (!Run(f, worldCtx, start, end, types, nTypes, ignore, nIgnore)) return -1;
+    return Read(f, worldCtx, ignore, nIgnore, out, size);
+}
+
 }  // namespace
 
 bool LineHitForObjects(void* worldCtx, const FVector& start, const FVector& end, const uint8_t* objectTypes,
                        int32_t nTypes, void* const* ignore, int32_t nIgnore, Hit* out) {
     return out && Cast(worldCtx, start, end, objectTypes, nTypes, ignore, nIgnore, out) >= 0;
+}
+
+bool LineHitChannel(void* worldCtx, const FVector& start, const FVector& end, uint8_t channel, void* const* ignore,
+                    int32_t nIgnore, Hit* out) {
+    if (!worldCtx || !out || nIgnore < 0 || (nIgnore > 0 && !ignore)) return false;
+    if (!g_kslCdo) g_kslCdo = R::FindClassDefaultObject(L"KismetSystemLibrary");
+    static void* s_channelFn = nullptr;   // LineTraceSingle
+    if (!s_channelFn)
+        if (void* kc = R::FindClass(L"KismetSystemLibrary")) s_channelFn = R::FindFunction(kc, L"LineTraceSingle");
+    if (!s_channelFn || !g_kslCdo) return false;
+    static int32_t s_outHit = 0;   // the OutHit parameter's size, read once
+    if (s_outHit <= 0) s_outHit = R::FindParamSize(s_channelFn, L"OutHit");
+    if (s_outHit <= 0 || s_outHit > kHitBytes || !hit_result::Readable()) return false;
+    ParamFrame f(s_channelFn);
+    if (!f.valid()) return false;
+    f.Set<void*>(L"WorldContextObject", worldCtx);
+    f.Set<ue_wrap::FVector>(L"Start", start);
+    f.Set<ue_wrap::FVector>(L"End", end);
+    f.Set<uint8_t>(L"TraceChannel", channel);
+    f.Set<bool>(L"bTraceComplex", false);
+    if (nIgnore > 0) {
+        TArrayControl ignored{const_cast<void**>(ignore), nIgnore, nIgnore};
+        f.SetRaw(L"ActorsToIgnore", &ignored, sizeof(ignored));
+    }
+    f.Set<bool>(L"bIgnoreSelf", true);
+    if (!ue_wrap::Call(g_kslCdo, f)) return false;
+    return Read(f, worldCtx, ignore, nIgnore, out, s_outHit) >= 0;
 }
 
 bool SphereHitForObjects(void* worldCtx, const FVector& start, const FVector& end, float radius, const uint8_t* objectTypes,

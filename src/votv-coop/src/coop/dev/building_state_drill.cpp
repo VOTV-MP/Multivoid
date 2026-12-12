@@ -53,6 +53,11 @@ Arm CurrentArm() {
         if (v == "build_hint_off") return Arm::BuildHintOff;
         if (v == "poster") return Arm::Poster;
         if (v == "poster_case_off") return Arm::PosterCaseOff;
+        if (v == "hit_off") return Arm::HitOff;
+        if (v == "wall_hit") return Arm::WallHit;
+        if (v == "wall_hit_end") return Arm::WallHitEnd;
+        if (v == "wall_hit_far") return Arm::WallHitFar;
+        if (v == "wall_hit_air") return Arm::WallHitAir;
         if (v == "nail") return Arm::Nail;
         if (v == "nail_birth_off") return Arm::NailBirthOff;
         if (v == "nail_unconstrain_off") return Arm::NailUnconstrainOff;
@@ -71,6 +76,8 @@ Arm CurrentArm() {
 
 bool IsNailArm() { return CurrentArm() >= Arm::Nail && CurrentArm() < Arm::Count; }
 
+bool IsHitArm() { return CurrentArm() >= Arm::HitOff && CurrentArm() <= Arm::WallHitAir; }
+
 bool SkipsAdoption() { return CurrentArm() == Arm::DupeOnRejoin && detail::IsRejoined(); }
 
 namespace detail {
@@ -79,7 +86,7 @@ namespace detail {
 bool IsGreenArm() {
     const Arm a = CurrentArm();
     return a == Arm::Green || a == Arm::Nail || a == Arm::ClientBuildOff || a == Arm::BuildHintOff ||
-           a == Arm::Poster;
+           a == Arm::Poster || IsHitArm();
 }
 
 bool IsPosterArm() {
@@ -200,7 +207,7 @@ void Init() {
 void NoteCaptured(int slot) {
     if (CurrentArm() == Arm::Off || !g_tried || g_done) return;
     if (IsNailArm()) detail::nail::HostNoteCaptured(slot);
-    else detail::HostNoteCaptured(slot);
+    else if (!IsHitArm()) detail::HostNoteCaptured(slot);
 }
 
 void Tick(coop::net::Session& session) {
@@ -216,6 +223,7 @@ void Tick(coop::net::Session& session) {
     }
     if (session.role() == coop::net::Role::Host) {
         if (IsNailArm()) detail::nail::HostTick(session);
+        else if (IsHitArm()) detail::hit::HostTick(session);
         else detail::HostTick(session);
     } else {
         detail::ClientTick(session);

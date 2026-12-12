@@ -2,16 +2,17 @@
 //
 // A client's swing (mainPlayer_C::attack) ends in the struck actor's own addDamage, with the player as the damager.
 // On a client the struck entity is a mirror of the host's. The mirror's addDamage is watched: a target claims the
-// call when this machine's own player is the damager -- a parked creature (coop/creatures/hit_target_creature), a prop
-// this client does not author (coop/props/hit_target_prop). The client sends HitIntent -- the target's element id, the
-// damage, the impact and the struck point. A creature's call is cancelled: its health and death stay the host's. A
-// prop's call runs and the intent carries a swing sequence: the host elects the sender the prop's syncer, as for a throw.
+// call when this machine's own player is the damager, asked in this order: a parked creature (coop/creatures/hit_target_creature),
+// a prop this client does not author (coop/props/hit_target_prop), a health wall (coop/building/hit_target_building). The
+// client sends HitIntent -- the target's element id, the damage, the impact and the struck point. A creature's and a wall's
+// call is cancelled: their health stays the host's. A prop's call runs and the intent carries a swing sequence: the host
+// elects the sender the prop's syncer, as for a throw.
 //
 // The host queues a client's intents (cap 8, a pace of 4 then 2 a second), captures the sender's eye and newest
 // aim from its puppet at arrival, and serves one head a tick through coop/player/hit_judge: the held item, the sender
-// alive, the reach, the facing, the sight and the point on the target. A creature's pass runs its own addDamage with
-// a null damager; a refused swing at a prop makes the host stream the prop's own pose back. A refusal is counted,
-// and said once per sender and reason. Game thread.
+// alive, the reach, the facing, the sight and the point on the target (a creature's and a prop's: near its origin; a wall's:
+// the swing's own line trace strikes it there). A creature's or a wall's pass runs its own addDamage with a null damager; a
+// refused swing at a prop makes the host stream the prop's own pose back. A refusal is counted and said once. Game thread.
 
 #pragma once
 
@@ -80,10 +81,17 @@ void OnIntent(int senderSlot, const coop::net::HitIntentPayload& payload);
 // (the roster ledger clears them), not here.
 void OnDisconnect();
 
-// [dev] HOST: the hits judged and applied to a creature since the process began.
+// [dev] HOST: the hits judged and applied to a creature or a wall since the process began.
 uint32_t AppliedCount();
 
 // [dev] HOST: how many intents of `slot`'s current occupant were refused for the reason `reason` (compared as text).
 uint32_t RefusedCount(int slot, const char* reason);
+
+namespace dev {
+// [dev] HOST: called once per intent the host served, as it was served: `eid` the intent's target, `served` whether the hit
+// was applied, `reason` the refusal's static text (null when served). Game thread. One observer; null removes it.
+using ServedObserver = void (*)(uint32_t eid, bool served, const char* reason);
+void SetServedObserver(ServedObserver fn);
+}  // namespace dev
 
 }  // namespace coop::hit_intent

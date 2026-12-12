@@ -189,7 +189,7 @@ void P3aFixAct(const char* act) { g_act = act; }
 
 bool P3aFixStage(const ue_wrap::FVector& at, const ue_wrap::FVector& fwd) {
     void* cls = ue_wrap::asset_load::LoadObjectByPath(kFixerPath);
-    void* wall = BSD::MakeWallAt({at.X + fwd.X * kAheadCm, at.Y + fwd.Y * kAheadCm, at.Z}, std::atan2(fwd.Y, fwd.X) * 57.29578f + 90.f);
+    void* wall = BSD::MakeWallAt({at.X + fwd.X * kAheadCm, at.Y + fwd.Y * kAheadCm, at.Z}, std::atan2(fwd.Y, fwd.X) * 57.29578f + 90.f, BSD::kDrillWallScale);
     void* fixer = cls ? E::SpawnActor(cls, {at.X + fwd.X * 100.f, at.Y + fwd.Y * 100.f, at.Z + 100.f}) : nullptr;
     if (!wall || !fixer) {
         Unmeasured("p6", "the stage's wall or wallfixer did not stand (wall=%d fixer=%d)", wall ? 1 : 0, fixer ? 1 : 0);

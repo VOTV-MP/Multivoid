@@ -238,6 +238,9 @@ void Judge(const BS::Decoded& op) {
     case kStepLife1Done:  // the host heard h8's verdict: the first life is over, and the rejoin may go
         UE_LOGI("building-state: client life 1 done");
         return;
+    case kStepWallHit:  // the hit arms: the wall the client's swing damaged, as the host's state and the host's mark say it is
+        if (JudgeStands(op, "wall_hit")) PS::Mark(Named("bsd-okhit").c_str());
+        return;
     case kStepJoinUnfinished:
     case kStepJoinPoster:
     case kStepJoinSwapWall: JudgeJoinPiece(op); return;
@@ -280,7 +283,8 @@ void ClientOnMark(const BS::Decoded& op) {
     if (op.op != coop::net::kBuildingStateMark || IsNailArm()) return;
     const uint8_t step = op.mark.step;
     // The first life's marks went to the first life; the rejoin's are the join-window wall's and the survivors'.
-    const bool rejoinStep = step == kStepJoinWall || (step >= kStepJoinUnfinished && step != kStepLife1Done);
+    const bool rejoinStep = step == kStepJoinWall ||
+                            (step >= kStepJoinUnfinished && step != kStepLife1Done && step != kStepWallHit);
     const bool mine = IsRejoined() ? rejoinStep : !rejoinStep;
     if (mine) g_held.push_back(Held{op, coop::net::NowMs()});
 }
@@ -294,11 +298,13 @@ void ClientTick(coop::net::Session&) {
         PS::Mark(Named("bsd-ready").c_str());
         UE_LOGI("building-state: client slot %u settled its first replay", static_cast<unsigned>(coop::players::Registry::Get().LocalPeerId()));
     }
-    if (IsNailArm()) nail::ClientTick();
-    else {
-        H8Tick();
-        DrainHeld();
+    if (IsNailArm()) {
+        nail::ClientTick();
+        return;
     }
+    if (IsHitArm()) hit::ClientTick();
+    else H8Tick();
+    DrainHeld();
 }
 
 }  // namespace coop::dev::building_state_drill::detail

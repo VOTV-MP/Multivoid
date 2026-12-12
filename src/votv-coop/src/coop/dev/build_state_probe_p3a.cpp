@@ -170,7 +170,7 @@ void Skip(const char* act, const char* why, HS next) {
 
 ue_wrap::FVector Lane(int lane) { return Spot(g_h.at, g_h.fwd, lane); }
 
-void* MakeWall(int lane) { return BSD::MakeWallAt(Lane(lane), kWallYawDeg); }
+void* MakeWall(int lane) { return BSD::MakeWallAt(Lane(lane), kWallYawDeg, BSD::kDrillWallScale); }
 
 // Nothing was staged: the client is told so it does not wait for words that will not come.
 void MarkNone() {

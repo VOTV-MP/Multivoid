@@ -563,7 +563,7 @@ float HalfAlong(const FVector& ext, const FVector& n) { return std::fabs(n.X) * 
 }  // namespace
 
 bool SpawnWall(const FVector& spot) {
-    void* const wall = MakeWallAt(spot, kWallYawDeg);
+    void* const wall = MakeWallAt(spot, kWallYawDeg, kDrillWallScale);
     if (!wall) {
         End(Outcome::Invalid, "n8: the host could not build a wall to nail a box to");
         return false;

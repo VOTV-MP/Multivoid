@@ -32,6 +32,9 @@ void TickWatches();
 // Two lookups can miss, each said once as a warning: the `success` out slot of tryGetNail (the cancel still runs, but a stale
 // true may stay in the caller), and the wallfixer's `cheat` property (that row fails OPEN: a normal fixer must keep
 // repairing a grime crack, and a cheat one then writes its health).
+//
+// A client's swing at a wall never reaches the damage row: hit_target_building claims the wall's addDamage first, by this same
+// rule, and asks the host; the row still cancels every other route to `damage`.
 bool ClientMustCancel();
 
 // [dev] The rows this lane added for a client's own tools, for the building state drill: how many cancels each answered, and

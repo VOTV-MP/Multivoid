@@ -12,9 +12,11 @@
 // Values: off | green | birth_off (h1) | xform_off (h1) | record_off (h2) | crack_off (h2) | inert_off (h4) | destroy_off
 // (h5) | swap_destroy_off (h7) | replay_state_off (h6) | dupe_on_rejoin (h6) | client_build_off (h8) | build_hint_off (h8),
 // each skipping one step so its leg FAILs; poster (h3 alone, one client, the level's poster class) and its red poster_case_off
-// (names compared letter for letter: no birth written, h3 FAILs). PASS after h6, or after h3 in the poster arm.
+// (names compared letter for letter: no birth written, h3 FAILs). PASS after h6, or after h3 in the poster arm. Hit arms: below.
 
 #pragma once
+
+#include "ue_wrap/core/types.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -37,11 +39,24 @@ namespace coop::dev::building_state_drill {
 // The drill's setting, read once: Off, Green (judge the lane as built), or a red that skips one step of it.
 enum class Arm : uint8_t { Off, Green, BirthOff, XformOff, RecordOff, CrackOff, InertOff, DestroyOff, ReplayStateOff,
                            SwapDestroyOff, DupeOnRejoin, ClientBuildOff, BuildHintOff, Poster, PosterCaseOff,
+                           HitOff, WallHit, WallHitEnd, WallHitFar, WallHitAir,
                            Nail, NailBirthOff, NailUnconstrainOff, NailAttachOff, NailStateOff, NailInertOff,
                            NailDcancelOff, NailDestroyOff, NailPinBreak, NailHoldOff, NailReplayStateOff,
                            Count };
 inline constexpr size_t kArmCount = static_cast<size_t>(Arm::Count);
 Arm CurrentArm();
+
+// The hit arms (one client; the wall steps h1..h8 do not run): a client's swing at the host's long wall, through a crowbar in its
+// hand. wall_hit swings at the wall's middle and wall_hit_end 40 cm in from a far end of a wall twice as long, where the old
+// 300 cm rule of the origin would have refused it; both must reach the host as a served hit, the host's health must fall, and
+// the client's copy must say the host's health and crack at the mark. wall_hit_far claims a point past the crowbar's reach and
+// wall_hit_air a point in front of the wall: the host must refuse them ("out of reach", "not on target"). hit_off is the red of
+// wall_hit: the client's claim is not made, and the client FAILs at its first swing.
+bool IsHitArm();
+
+// CLIENT, the swing claim (coop/building/hit_target_building): in wall_hit_far and wall_hit_air, while the drill's own swing
+// runs, `hitLoc` is moved to the point the arm claims; true when it moved. False in every other arm and at every other call.
+bool ForgeHitPoint(ue_wrap::FVector& hitLoc);
 
 // Whether the arm is one of the nail steps' (Nail, the green, and every nail_ red): the nail steps run instead of the wall's.
 bool IsNailArm();

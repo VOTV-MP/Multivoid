@@ -29,6 +29,7 @@ constexpr uint8_t kStepJoinUnfinished = 9;  // h6: the first life's unfinished w
 constexpr uint8_t kStepJoinPoster = 10;     // h6: the first life's poster stands once in the rejoined world
 constexpr uint8_t kStepJoinSwapWall = 11;   // h6: the wall h7 built stands once in the rejoined world
 constexpr uint8_t kStepLife1Done = 12;      // h8 judged: every client's first life is over, the host lets the rejoin go
+constexpr uint8_t kStepWallHit = 13;        // the hit arms: the wall a client's swing damaged stands with the host's health and crack
 
 // The location, yaw and scale of an actor, as a mark carries them.
 struct Pose {
@@ -79,9 +80,17 @@ std::string PoseDiff(const Pose& have, const coop::building_state::Mark& want);
 
 // ---- building_state_drill_host.cpp ----
 
-// A customWall_C built as h1 builds one (an unfinished wall at `at`, turned `yaw` degrees, then its buildWall); null when it
-// did not stand. The nail steps' wall (n8) is made with it.
-void* MakeWallAt(const ue_wrap::FVector& at, float yaw);
+// The scale the wallbuilder gives its wall: the one h1 and the nail steps build with.
+inline const ue_wrap::FVector kDrillWallScale{2.f, 0.2f, 1.f};
+
+// A customWall_C built as h1 builds one (an unfinished wall at `at`, turned `yaw` degrees, of `scale`, then its buildWall); null
+// when it did not stand. The nail steps' wall (n8) and the hit arms' long wall are made with it.
+void* MakeWallAt(const ue_wrap::FVector& at, float yaw, const ue_wrap::FVector& scale);
+
+// The mark that says `actor` stands as it does now at `step` (health and crack -1 where the piece has none to read; the crack
+// only at the steps after a damage). SayMark sends it for `eid`; false, and an INVALID verdict, when it could not be sent.
+coop::building_state::Mark MarkOf(uint8_t step, void* actor);
+bool SayMark(uint32_t eid, const coop::building_state::Mark& m);
 
 void HostTick(coop::net::Session& session);
 // The slot's world was captured just now: the rejoin's capture is the one the host stages the join-window wall after.
@@ -97,6 +106,13 @@ void H8Tick();
 void ClientTick(coop::net::Session& session);
 // A mark came off the wire (building_state::SetMarkReceiver), judged here, at the mark.
 void ClientOnMark(const coop::building_state::Decoded& op);
+
+// ---- building_state_drill_hit_host.cpp and _hit_client.cpp: the hit arms run in place of the wall's steps ----
+
+namespace hit {
+void HostTick(coop::net::Session& session);
+void ClientTick();
+}  // namespace hit
 
 // ---- building_state_drill_nail_host.cpp and _client.cpp: the nail steps (n1..n9) run in place of the wall's ----
 

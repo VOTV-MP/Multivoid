@@ -3,7 +3,8 @@
 // layer: wraps the KSL CDO/UFunction resolve + the ParamFrame plumbing of a world
 // line trace. NO network logic, NO gameplay state.
 //
-// One owner of the trace primitive: LineHitForObjects, over any object-type set and ignore list.
+// One owner of the trace primitive: LineHitForObjects, over any object-type set and ignore list; LineHitChannel is the same
+// line over one trace channel (the one the player's swing uses).
 // The {WorldStatic, WorldDynamic} helpers below are that call with the native canReach's own set;
 // wisp.cpp's canReach parity trace, nameplate occlusion, and the director's stuck line and slope
 // detour use them.
@@ -49,6 +50,14 @@ struct Hit {
 // Game thread only.
 bool LineHitForObjects(void* worldCtx, const FVector& start, const FVector& end, const uint8_t* objectTypes,
                        int32_t nTypes, void* const* ignore, int32_t nIgnore, Hit* out);
+
+// The line trace of one TRACE channel, not of object types: KismetSystemLibrary::LineTraceSingle, the call the player's own
+// swing makes (mainPlayer_C::attack, channel 0 = TraceTypeQuery1, the Visibility channel), so the first blocking hit is the one
+// the swing would strike. `ignore[0..nIgnore)` are skipped and `worldCtx`'s own actor too (bIgnoreSelf). bTraceComplex=false.
+// False when unresolvable, on a null `out`, or when FHitResult's layout does not resolve (as LineHitForObjects); `out->blocked`
+// false on a clear line. Game thread only.
+bool LineHitChannel(void* worldCtx, const FVector& start, const FVector& end, uint8_t channel, void* const* ignore,
+                    int32_t nIgnore, Hit* out);
 
 // The same trace swept by a sphere of `radius` cm (KismetSystemLibrary::SphereTraceSingleForObjects), the shape the disintegrator's
 // own shoot uses. False for a radius that is not above 0, and as LineHitForObjects otherwise. Game thread only.
