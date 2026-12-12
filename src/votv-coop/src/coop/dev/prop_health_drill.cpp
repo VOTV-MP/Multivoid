@@ -30,6 +30,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
+#include "ue_wrap/core/trace.h"
 #include "ue_wrap/engine/engine.h"
 
 #include <windows.h>
@@ -80,6 +81,9 @@ const char* TagOf(Arm a) {
 // non-lethal hit and a class of health 2 or less cannot either.
 constexpr const wchar_t* kPropPath = L"/Game/objects/prop_beerBottle.prop_beerBottle_C";
 constexpr float kAheadCm = 150.f;
+constexpr float kTraceUpCm = 50.f, kTraceDownCm = 400.f;   // the floor trace spans this far above and below the anchor
+constexpr float kRestLiftCm = 2.f;                         // the prop is set this far above the floor it was found on
+constexpr float kMinHealth = 2.f;                          // below this, half the health cannot clear the component's gate
 constexpr float kToleranceHp = 0.06f;   // a health rides a word as hundredths
 constexpr uint64_t kBoundMs = 90000;    // every wait that ends on no event says INVALID after this
 constexpr uint8_t kClientSlot = 1;
@@ -93,6 +97,7 @@ constexpr uint32_t kEidTag = 0x10000000u, kHealthTag = 0x30000000u, kTagMask = 0
 
 coop::net::Session* g_s = nullptr;
 bool g_started = false, g_ended = false;
+bool g_said = false;   // a verdict of this pair was said (here, or heard from the other peer): a later disconnect does not reopen it
 uint32_t g_markBase = 0, g_read = 0;
 
 uint64_t Now() { return ::GetTickCount64(); }
@@ -118,7 +123,7 @@ void Finish(RV::Outcome outcome, const char* fmt, ...) {
     if (g_ended) return;
     RV::Say(TagOf(CurrentArm()), outcome, "%s", buf);
     SendWord(kEnded);
-    g_ended = true;
+    g_ended = g_said = true;
 }
 
 // A wait that ends on no event: INVALID, never a verdict on the lane.
@@ -135,7 +140,7 @@ bool NextWord(uint32_t& word) {
     if (word == kEnded) {
         Fact("the other peer said its verdict -- this one stops");
         if (IsHost() && g_s) DM::Send(*g_s, DM::Tag::kPropHealth, kEnded);   // a client's verdict reaches the host alone
-        g_ended = true;
+        g_ended = g_said = true;
     }
     return true;
 }
@@ -150,12 +155,27 @@ uint32_t EidOf(void* actor) {
 
 void* Copy(uint32_t eid) { return eid ? EL::LiveActorOfType(static_cast<EL::ElementId>(eid), EL::ElementType::Prop) : nullptr; }
 
-void* SpawnAt(void* anchor, float ahead) {
+// The prop is set RESTING: the floor ahead of the anchor is traced and the prop stands on the hit, so it settles with no fall (a fall's
+// impact would take health the drill's arithmetic does not count, or break the prop outright). Null, with `why`, when it cannot be had.
+void* SpawnAt(void* anchor, float ahead, const char*& why) {
     void* const cls = ue_wrap::asset_load::LoadObjectByPath(kPropPath);
     ue_wrap::FVector at{};
-    if (!cls || !anchor || !E::TryGetActorLocation(anchor, at)) return nullptr;
+    if (!cls || !anchor || !E::TryGetActorLocation(anchor, at)) {
+        why = "the prop's class or the anchor's place did not read";
+        return nullptr;
+    }
     const ue_wrap::FVector fwd = E::GetActorForwardVector(anchor);
-    return E::SpawnActor(cls, {at.X + fwd.X * ahead, at.Y + fwd.Y * ahead, at.Z + 30.f});
+    const float x = at.X + fwd.X * ahead, y = at.Y + fwd.Y * ahead;
+    ue_wrap::trace::Hit floor;
+    if (!ue_wrap::trace::LineHitStatDyn(anchor, {x, y, at.Z + kTraceUpCm}, {x, y, at.Z - kTraceDownCm}, &floor)) {
+        why = "the floor trace did not resolve";
+        return nullptr;
+    }
+    if (!floor.blocked) {
+        why = "no floor stands ahead of the anchor";
+        return nullptr;
+    }
+    return E::SpawnActor(cls, {x, y, floor.point.Z + kRestLiftCm});
 }
 
 // ---- the game's own damage on a prop's component ----
@@ -178,8 +198,9 @@ bool ReadResistance(void* comp, float& out) {
     return true;
 }
 
-// A non-lethal impact on `prop`: half its health, as the component's own arithmetic takes it (damage over the resistance, gated above
-// 1 and below the health). The health it leaves is `after`. False, with `why`, when the prop's figures do not allow one.
+// A non-lethal impact on `prop`: half its health AS IT READS NOW, as the component's own arithmetic takes it (damage over the
+// resistance, gated above 1 and below the health). The health it leaves is `after`. False, with `why`, when the prop's figures do not
+// allow one: INVALID only when the health now is below kMinHealth.
 bool ImpactHalf(void* prop, float& before, float& after, const char*& why) {
     void* const comp = ImpactComp(prop);
     float res = 0.f;
@@ -188,12 +209,12 @@ bool ImpactHalf(void* prop, float& before, float& after, const char*& why) {
         return false;
     }
     float taken = before * 0.5f;
-    if (taken <= 1.f) taken = 1.01f;
+    if (taken <= 1.f) taken = 1.01f;   // at exactly kMinHealth the gate (over 1) needs a hair more than half
     float full = 0.f;
     F::ReadImpactMaxHealth(prop, full);
     Fact("the prop %ls: max health %.2f, health %.2f, resistance %.2f, impact damage %.2f (takes %.2f)", kPropPath, full, before, res,
          taken * res, taken);
-    if (taken >= before) {
+    if (before < kMinHealth) {
         why = "the prop's health is too low for a non-lethal impact";
         return false;
     }
@@ -217,8 +238,9 @@ bool ImpactHalf(void* prop, float& before, float& after, const char*& why) {
 enum class HSt : uint8_t { WaitPeers, Spawn, WaitEid, Run };
 HSt g_hst = HSt::WaitPeers;
 uint64_t g_hAt = 0;
-int g_phase = 0, g_lives = 0;
+int g_phase = 0;
 bool g_slotReady = false;
+bool g_lifePending = false;   // the client's world turned ready again after the prop was named: the host owes it the three words
 ue_wrap::CachedObjRef g_prop;
 float g_hostHealth = 0.f;
 uint32_t g_drainedBase = 0, g_takenBase = 0;
@@ -239,8 +261,9 @@ void* HostAnchor() {
 void HostSpawn() {
     void* const anchor = HostAnchor();
     if (!anchor) return void(Late(g_hAt, "the anchor body never appeared"));
-    void* const prop = SpawnAt(anchor, kAheadCm);
-    if (!prop) return Finish(RV::Outcome::Invalid, "the prop could not be spawned");
+    const char* why = "";
+    void* const prop = SpawnAt(anchor, kAheadCm, why);
+    if (!prop) return Finish(RV::Outcome::Invalid, "the prop could not be spawned: %s", why);
     g_prop.Set(prop);
     HGo(HSt::WaitEid);
 }
@@ -299,6 +322,8 @@ void HostOnWord(uint32_t w) {
 }
 
 void HostRunPolls() {
+    // The prop going (it broke, or was taken) ends every arm at that event: nothing after it can be judged.
+    if (!g_prop.Get()) return Finish(RV::Outcome::Invalid, "the host's prop is gone before the run ended");
     switch (CurrentArm()) {
     case Arm::Host:
         if (g_phase == 0) Late(g_hAt, "the client never said its copy of the prop is bound");
@@ -324,6 +349,8 @@ void HostRunPolls() {
             Fact("the host's drain read the damaged prop: it waits for the joiner's life");
         } else if (g_phase == 0) {
             Late(g_hAt, "the host's drain never read the damaged prop (no watch marked it)");
+        } else if (g_phase == 2) {
+            Late(g_hAt, "the client never judged its copy after the host named the prop");
         }
         break;
     default:
@@ -331,17 +358,23 @@ void HostRunPolls() {
     }
 }
 
-// The join arm: each time the client's world is made ready again, the host names its prop, its health and says judge.
+// The join arm: each time the client's world is made ready again after the prop was damaged, the host names its prop, its health and
+// says judge. A ready edge before the damage is the first life (the prop is made after it); one that comes while the host's drain has
+// not read the damaged prop yet is owed and told the moment the drain has.
 void JoinLife() {
     const bool ready = g_s->IsSlotWorldReady(kClientSlot);
-    void* const prop = g_prop.Get();
-    if (ready && !g_slotReady && ++g_lives >= 2 && g_hst == HSt::Run && g_phase >= 1 && prop) {
-        DM::SendToSlot(*g_s, kClientSlot, DM::Tag::kPropHealth, kEidTag | EidOf(prop));
-        DM::SendToSlot(*g_s, kClientSlot, DM::Tag::kPropHealth, HealthWord(g_hostHealth));
-        DM::SendToSlot(*g_s, kClientSlot, DM::Tag::kPropHealth, kJudge);
-        Fact("life %d of the client: its snapshot is behind it, the host's prop and health %.2f are named", g_lives, g_hostHealth);
-    }
+    if (ready && !g_slotReady && g_hst == HSt::Run) g_lifePending = true;
     g_slotReady = ready;
+    if (!g_lifePending || g_hst != HSt::Run || g_phase < 1) return;
+    void* const prop = g_prop.Get();
+    if (!prop) return Finish(RV::Outcome::Invalid, "the host's prop is gone before the client's next life could be told of it");
+    DM::SendToSlot(*g_s, kClientSlot, DM::Tag::kPropHealth, kEidTag | EidOf(prop));
+    DM::SendToSlot(*g_s, kClientSlot, DM::Tag::kPropHealth, HealthWord(g_hostHealth));
+    DM::SendToSlot(*g_s, kClientSlot, DM::Tag::kPropHealth, kJudge);
+    g_lifePending = false;
+    g_phase = 2;
+    g_hAt = Now();
+    Fact("a new life of the client: its snapshot is behind it, the host's prop and health %.2f are named", g_hostHealth);
 }
 
 void HostTick() {
@@ -505,11 +538,14 @@ void ClientTick() {
     if (g_ended) return;
     if (CurrentArm() == Arm::Join && !g_ready1 && coop::net_pump::HasAnnouncedWorldReady()) {
         g_ready1 = true;
+        g_cAt = Now();
         Fact("the client's life is ready: the host names its prop at the next one");   // the rig's --rejoin-marker
     }
-    // The joiner's first life has no word to wait for; the host names its prop at the next one.
+    // The joiner's first life has no word and the rig ends it at the marker; in the next life the host names its prop at the ready
+    // edge, and a life it never named it in says INVALID.
     if (!g_eid) {
         if (CurrentArm() != Arm::Join) Late(g_cAt, "the host never named its prop");
+        else if (g_ready1) Late(g_cAt, "the host never named its prop to the joiner's life");
         return;
     }
     switch (CurrentArm()) {
@@ -538,7 +574,7 @@ void Tick(coop::net::Session* session) {
 
 void OnDisconnect() {
     if (CurrentArm() == Arm::Off) return;
-    g_ended = false;
+    if (!g_said) g_ended = false;
     g_markBase = DM::Count(DM::Tag::kPropHealth);
     g_read = 0;
     g_eid = 0;
@@ -547,6 +583,9 @@ void OnDisconnect() {
     if (g_hst != HSt::Run) {   // a host that damaged its prop for a joiner keeps it, and the phase that says so
         g_hst = HSt::WaitPeers;
         g_phase = 0;
+        g_lifePending = false;
+    } else if (CurrentArm() == Arm::Join && g_phase == 2) {
+        g_phase = 1;   // the life that was told is gone: the next one is told again
     }
     g_slotReady = false;
 }
