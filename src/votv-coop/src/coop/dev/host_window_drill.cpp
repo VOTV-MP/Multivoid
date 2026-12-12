@@ -379,9 +379,14 @@ void StartModeArm() {
         HN::ChooseForDrill(g_modeWant);
         g_modeMap.clear();
         if (g_modeWant == ue_wrap::game_mode::kSandbox) {
-            // The game's second map, not its default: a world that ignored the choice opens on the default and cannot pass.
-            if (!HN::ChooseMapForDrill(1)) {
-                Finish(RV::Outcome::Invalid, "the game's sandbox map list has no second map, so no non-default map is asked");
+            // The row's index into the game's list (the second map unless set): a world that ignored the choice opens on
+            // the default and cannot pass, so the index is not the default's unless the run asks for it.
+            const long index = coop::config::ResolveInt(::coop::config_registry::rows::host_window_drill_sandbox_map);
+            if (!HN::ChooseMapForDrill(static_cast<int>(index))) {
+                char said[160];
+                std::snprintf(said, sizeof(said), "the game's sandbox map list has no entry %ld (host_window_drill_sandbox_map)",
+                              index);
+                Finish(RV::Outcome::Invalid, said);
                 return;
             }
             g_modeMap = HN::MapName();

@@ -40,7 +40,7 @@ bool Disabled(Fix fix);
 
 // The mode arms (mode_boot_<n> for n = 1, 4, 5, 6, 7, mode_click, red_mode_story, red_mode_map_off; their line is
 // `host-window-mode`) host a new world on New game, with no save row: mode_boot_<n> sets the mode without a click (Sandbox
-// with the game's second map), mode_click presses the first pill the game offers and lets be chosen that is not Story, and
+// with the map host_window_drill_sandbox_map indexes), mode_click presses the first pill the game offers and lets be chosen that is not Story, and
 // both then press Direct, Next, hide and Host. coop/dev/host_window_mode_judge reads the mode the live world runs under at
 // `hosting`, and the level it opened on for Sandbox, and deletes the new world's slot at every exit. red_mode_story hands
 // Story on and red_mode_map_off leaves the map out of the save; each must FAIL.

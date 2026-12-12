@@ -12,6 +12,7 @@
 #include "coop/dev/init_seam_probe.h"
 #include "coop/dev/rig_asset_folder.h"
 #include "coop/dev/key_parity_probe.h"
+#include "coop/dev/world_kind_probe.h"
 #include "coop/dev/mannequin_drill.h"
 #include "coop/dev/object_overlay.h"
 #include "coop/dev/ragdoll_bone_overlay.h"
@@ -140,6 +141,9 @@ void TickFrameTail() {
     coop::dev::init_seam_probe::Tick();
     // [dev] The rig's asset folder written after each of the game's two copies of it (a gamemode's begin play, lib_C::setSettings); a latched read when the row is unset.
     coop::dev::rig_asset_folder::Tick();
+    // [dev] Each world's game mode, read after its begin play (what the mod's world kinds make of a map that is not an untitled
+    // one); a latched read when the row is off.
+    coop::dev::world_kind_probe::Tick();
     // [dev] A key index fed only at the key writes, and the one we keep, against the world; a latched read
     // when off.
     coop::dev::key_parity_probe::Tick();
