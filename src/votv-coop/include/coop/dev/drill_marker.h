@@ -40,7 +40,8 @@ enum class Tag : uint16_t {
     kWindow = 21,       // the bay window drill: the stream position the host marks, the client's report and its hash, the ready and acted words
     kVoiceRadio = 22,   // the voice engine drill's radio arms: the peer's ready word and the listener's go word
     kVoiceTone = 23,    // the voice engine drill's other arms: the speaker's tone, in Hz, as the token
-    kCount = 24,
+    kPropHealth = 24,   // the prop health drill: the bottle the host names, the health words, the judge and the ended words
+    kCount = 25,
 };
 
 // kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream
