@@ -149,9 +149,9 @@ void DoHostNew() {
     sm::SaveChoice c;
     c.newGame = true;
     c.newName = g_newName;
-    // Story: a NEW game in any other mode needs the native map picker (cbox_sboxLevel), which
-    // this window does not carry. Hosting an EXISTING save of any mode works, and the joiner
-    // then comes up in it.
+    // Story: the modes the game offers are read off its mode screen's buttons (ui/host_window_newgame), a read of
+    // engine widgets that only the game thread may make, and this window is drawn on the render thread with no menu in
+    // hand. Hosting an EXISTING save of any mode works, and the joiner then comes up in it.
     c.mode = ue_wrap::game_mode::kStory;
     // A brand-new game's load is the SLOWEST host boot (the save isn't loadable for tens
     // of seconds), so the no-feedback window was the worst here -- this is exactly where
@@ -338,6 +338,7 @@ void Render() {
         if (!canNew) ImGui::BeginDisabled();
         if (ImGui::Button(l10n::Label(l10n::T("New Game & Host"), "new_host")) || (nameEnter && canNew)) DoHostNew();
         if (!canNew) ImGui::EndDisabled();
+        ImGui::TextDisabled("%s", l10n::T("Other modes: use the native host window, which reads the game's own mode buttons."));
 
         // Connection type + visibility. Plain labels, with the technical depth in the hint
         // lines. TURN is deliberately NOT a choice: it is the automatic fallback inside

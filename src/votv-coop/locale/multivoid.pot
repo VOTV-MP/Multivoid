@@ -1691,6 +1691,10 @@ msgstr ""
 msgid "Other"
 msgstr ""
 
+#: src/ui/host_save_picker.cpp
+msgid "Other modes: use the native host window, which reads the game's own mode buttons."
+msgstr ""
+
 #: src/ui/voice_panel.cpp
 msgid "Output"
 msgstr ""

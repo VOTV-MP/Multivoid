@@ -1321,6 +1321,9 @@ msgstr "[[Open or join a world, then press Refresh.]]"
 msgid "Other"
 msgstr "[[Other]]"
 
+msgid "Other modes: use the native host window, which reads the game's own mode buttons."
+msgstr "[[Other modes: use the native host window, which reads the game's own mode buttons.]]"
+
 msgid "Output"
 msgstr "[[Output]]"
 

@@ -2,6 +2,7 @@
 
 #include "ui/host_window_newgame.h"
 
+#include "coop/dev/host_window_drill.h"   // the red arm that drops the chosen mode
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
 #include "ui/host_window_rows.h"
@@ -298,6 +299,35 @@ void FillChoice(coop::session_manager::SaveChoice& c) {
     // "slot already exists". A typed one asks for that exact name.
     c.nameIsDerived = name.empty();
     c.mode          = static_cast<uint8_t>(g_mode);
+    if (coop::dev::host_window_drill::Disabled(coop::dev::host_window_drill::Fix::ModeStory)) {
+        UE_LOGW("host_window_newgame: [dev] red_mode_story -- the mode chosen is dropped for Story");
+        c.mode = static_cast<uint8_t>(GM::kStory);
+    }
 }
+
+int Mode() { return g_mode; }
+
+void* PillBox(int ordinal) {
+    const int i = IndexOf(ordinal);
+    return i < 0 ? nullptr : g_pills[i].row.box;
+}
+
+bool FirstClickableNonStory(int& ordinal) {
+    for (int i = 0; i < kModeCount; ++i) {
+        if (kModes[i].ordinal == GM::kStory || !Choosable(i)) continue;
+        ordinal = kModes[i].ordinal;
+        return true;
+    }
+    return false;
+}
+
+void ChooseForDrill(int ordinal) {
+    if (IndexOf(ordinal) < 0) return;
+    g_mode = ordinal;
+    SyncCard();
+    Repaint();
+}
+
+void SetNameForDrill(const std::string& utf8) { TF::SetText(g_name, utf8); }
 
 }  // namespace ui::host_window_newgame

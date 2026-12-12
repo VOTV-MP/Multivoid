@@ -10,6 +10,8 @@
 
 #include "coop/session/session_manager.h"
 
+#include <string>
+
 namespace ui::host_window_newgame {
 
 // Builds the name field, the mode pills and the mode card into `panel`, a UVerticalBox under the New game heading.
@@ -51,5 +53,17 @@ bool HandleClick(long hx, long hy);
 // Sets what Next hands on for a new game: the typed name tidied (a blank one falls back to the derived "Coop") and
 // the chosen mode.
 void FillChoice(coop::session_manager::SaveChoice& c);
+
+// ---- seams, for the host-window drill (coop/dev/host_window_drill) to aim at and assert on ----
+//
+// The mode chosen (an enum_gamemode ordinal), and the box of the pill of `ordinal` (null when it was not built).
+int   Mode();
+void* PillBox(int ordinal);
+// The first pill the game offers, lets be chosen, and that is not Story; false when there is none.
+bool  FirstClickableNonStory(int& ordinal);
+// Sets the mode as a click would, whether or not the game lets a player choose it (a locked mode must still prove its boot),
+// and types `utf8` into the name field.
+void  ChooseForDrill(int ordinal);
+void  SetNameForDrill(const std::string& utf8);
 
 }  // namespace ui::host_window_newgame

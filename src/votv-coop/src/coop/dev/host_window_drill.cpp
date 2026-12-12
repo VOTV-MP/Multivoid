@@ -4,6 +4,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/host_window_mode_judge.h"
 #include "coop/dev/host_window_rules_judge.h"
 #include "coop/dev/posted_click.h"
 #include "coop/session/rig_verdict.h"
@@ -12,6 +13,7 @@
 #include "harness/screenshot.h"
 #include "ui/host_session_settings.h"
 #include "ui/host_window_native.h"
+#include "ui/host_window_newgame.h"
 #include "ui/host_window_rules.h"
 #include "ui/multiplayer_menu.h"
 #include "ui/native_pointer.h"
@@ -26,6 +28,7 @@
 #include "ue_wrap/engine/save_browser.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/world_identity.h"
+#include "ue_wrap/world/game_mode.h"
 #include "ue_wrap/world/game_rules.h"
 
 #include <windows.h>
@@ -33,6 +36,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -46,6 +50,8 @@ namespace HW = ui::host_window_native;
 namespace HS = ui::host_session_settings;
 namespace HU = ui::host_window_rules;
 namespace RJ = coop::dev::host_window_rules_judge;
+namespace MJ = coop::dev::host_window_mode_judge;
+namespace HN = ui::host_window_newgame;
 namespace GR = ue_wrap::game_rules;
 namespace SB = ue_wrap::save_browser;
 namespace U  = ue_wrap::umg;
@@ -53,6 +59,8 @@ namespace U  = ue_wrap::umg;
 constexpr const char* kTag = "host-window";
 // The rules arms judge another thing than the click path, so their line is their own.
 constexpr const char* kRulesTag = "host-window-rules";
+// ...and the mode arms judge the game mode a new world runs under.
+constexpr const char* kModeTag = "host-window-mode";
 // Every wait of the drill is bounded by this, counted from the step's own start: a step that waits on something that never
 // comes ends INVALID and names it. The menu is up and the first save scan in within a boot's worth of ticks.
 constexpr uint64_t kBoundMs = 90000;
@@ -62,7 +70,10 @@ constexpr uint64_t kWorldBoundMs = 180000;
 // a tick's changes after the tick. A margin for the picture, never a way to reach a milestone.
 constexpr int kShotLagTicks = 4;
 
-enum class Arm { Off, Green, RedRowShift, RedPreview, RulesExisting, RulesNew, RedRulesWriteOff, RedRulesField };
+enum class Arm {
+    Off, Green, RedRowShift, RedPreview, RulesExisting, RulesNew, RedRulesWriteOff, RedRulesField, ModeBoot, ModeClick,
+    RedModeStory
+};
 
 Arm WhichArm() {
     static const Arm a = [] {
@@ -74,19 +85,29 @@ Arm WhichArm() {
         if (s == "rules_new") return Arm::RulesNew;
         if (s == "red_rules_write_off") return Arm::RedRulesWriteOff;
         if (s == "red_rules_field") return Arm::RedRulesField;
+        if (s.rfind("mode_boot_", 0) == 0) return Arm::ModeBoot;
+        if (s == "mode_click") return Arm::ModeClick;
+        if (s == "red_mode_story") return Arm::RedModeStory;
         return Arm::Off;
     }();
     return a;
 }
 
 // The rules arms set a world's rules in the window and host it, instead of walking the click path of the others.
-bool RulesArm() { return WhichArm() >= Arm::RulesExisting; }
+bool RulesArm() { return WhichArm() >= Arm::RulesExisting && WhichArm() <= Arm::RedRulesField; }
 // ...in a save already on disk (else in a new game).
 bool ExistingArm() { return RulesArm() && WhichArm() != Arm::RulesNew; }
-const char* Tag() { return RulesArm() ? kRulesTag : kTag; }
+// The mode arms host a new world in a game mode, set by the arm's own name or by a click on a pill.
+bool ModeArm() { return WhichArm() >= Arm::ModeBoot; }
+const char* Tag() { return RulesArm() ? kRulesTag : ModeArm() ? kModeTag : kTag; }
+// `mode_boot_<n>`: the ordinal n, which the window is set to without a click.
+int BootOrdinal() {
+    static const int n = std::atoi(coop::config::ResolveEnum(::coop::config_registry::rows::host_window_drill).c_str() + 10);
+    return n;
+}
 
 // What is pressed, in order.
-enum class Press { Row, Backup, Next, StepBack, HostBack, RulesTab, RuleBool, RuleDifficulty, ConnDirect, Hidden, Host };
+enum class Press { Row, Backup, Next, StepBack, HostBack, RulesTab, RuleBool, RuleDifficulty, ConnDirect, Hidden, Host, Pill };
 
 enum class Step {
     WaitReady, WaitBrowser, OpenHost, WaitHost, PickSave, Scroll, Aim, Down, Held, Up, Settled, WaitPreview, ShotLag,
@@ -109,6 +130,7 @@ const char* PressName(Press p) {
     case Press::ConnDirect: return "the Direct connection card";
     case Press::Hidden:   return "the row that hides the session from the server browser";
     case Press::Host:     return "Host on step two";
+    case Press::Pill:     return "the pill of a mode the game offers";
     }
     return "?";
 }
@@ -165,6 +187,7 @@ RJ::Run      g_run;
 std::string  g_boolKey;
 bool         g_boolWas = false;
 int          g_diffWas = -1;
+int          g_modeWant = -1;        // the mode arms: the ordinal the window is set to, and the world must run under
 
 void Go(Step s) {
     g_step = s;
@@ -177,6 +200,7 @@ void Finish(RV::Outcome o, const char* what) {
     ui::native_pointer::Release();
     std::string refused;
     if (!RJ::RestoreIfArmed(refused)) o = RV::Outcome::Invalid;   // a save left changed is never a PASS
+    if (ModeArm()) MJ::DeleteDrillSlots();                          // the new world's slot goes at every exit
     RV::Say(Tag(), o, "%s%s", what, refused.c_str());
     Go(Step::Done);
 }
@@ -230,6 +254,7 @@ void* TargetOf(Press p) {
     case Press::ConnDirect: return HW::ConnRowWidget(1);
     case Press::Hidden:   return HS::HiddenRow();
     case Press::Host:     return HS::HostButton();
+    case Press::Pill:     return HN::PillBox(g_modeWant);
     }
     return nullptr;
 }
@@ -343,12 +368,30 @@ void RunAfter() {
     }
 }
 
+// The mode arms start on New game, which is what the window opens on. `mode_boot_<n>` sets the mode without a click, so a
+// mode the rig's game keeps locked still proves its boot; the click arms press the first pill the game lets be chosen.
+void StartModeArm() {
+    HN::SetNameForDrill(MJ::kWorldName);
+    if (WhichArm() == Arm::ModeBoot) {
+        g_modeWant = BootOrdinal();
+        HN::ChooseForDrill(g_modeWant);
+        BeginPress(Press::ConnDirect);
+        return;
+    }
+    if (!HN::FirstClickableNonStory(g_modeWant)) {
+        Finish(RV::Outcome::Invalid, "the game offers no mode but Story on this rig, so there is no pill to click");
+        return;
+    }
+    BeginPress(Press::Pill);
+}
+
 }  // namespace
 
 bool Disabled(Fix fix) {
     switch (fix) {
     case Fix::PreviewImport: return WhichArm() == Arm::RedPreview;
     case Fix::RulesWrite:    return WhichArm() == Arm::RedRulesWriteOff;
+    case Fix::ModeStory:     return WhichArm() == Arm::RedModeStory;
     }
     return false;
 }
@@ -361,8 +404,10 @@ void OnFrameTail() {
 }
 
 void OnMilestone(const char* milestone) {
-    if (!RulesArm() || g_step != Step::WaitWorld || !milestone || std::strcmp(milestone, "hosting") != 0) return;
-    RJ::OnHosting();
+    if (WhichArm() < Arm::RulesExisting || g_step != Step::WaitWorld || !milestone || std::strcmp(milestone, "hosting") != 0)
+        return;
+    if (ModeArm()) MJ::OnHosting();
+    else RJ::OnHosting();
 }
 
 void OnMenuGone() {
@@ -424,6 +469,10 @@ void Tick(void* menu, bool browserShown) {
         if (WhichArm() == Arm::RulesNew) {
             // New game is what the window opens on: its rules are the ones to set, and no save row is needed.
             BeginPress(Press::RulesTab);
+            return;
+        }
+        if (ModeArm()) {
+            StartModeArm();
             return;
         }
         if (HW::SaveRowCount() <= 0) {
@@ -618,6 +667,16 @@ void Tick(void* menu, bool browserShown) {
             return;
         }
 
+        case Press::Pill:
+            if (HW::ClicksHandled() == g_clicksBefore) return;
+            if (HN::Mode() != g_modeWant) {
+                Finish(RV::Outcome::Fail, "a click on the pill of a mode the game offers did not choose that mode");
+                return;
+            }
+            UE_LOGI("host-window-mode: the click chose %s (%d)", ue_wrap::game_mode::NameOrOrdinal(g_modeWant).c_str(), g_modeWant);
+            BeginPress(Press::ConnDirect);
+            return;
+
         case Press::ConnDirect:
             if (HW::ClicksHandled() == g_clicksBefore) return;
             g_nextPresses = 0;
@@ -732,6 +791,15 @@ void Tick(void* menu, bool browserShown) {
                 Finish(RV::Outcome::Invalid, why.c_str());
                 return;
             }
+            BeginPress(Press::Hidden);
+            return;
+        }
+        if (ModeArm()) {
+            if (HS::ConnMode() != 1) {
+                Finish(RV::Outcome::Fail, "a click on the Direct card did not make Direct the connection step two was given");
+                return;
+            }
+            MJ::Arm(g_modeWant, &Finish);
             BeginPress(Press::Hidden);
             return;
         }
