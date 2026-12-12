@@ -8,8 +8,10 @@
 // (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp, VEHICLE_REQUEST_IN). We diverge
 // on one point: the claim carries an outcome rather than asking -- insertFloppy and ejectFloppy
 // have already run on the peer that reports them -- and the host's canonical is the answer a
-// client applies over its own optimistic copy; two peers' changes crossing inside one answer are
-// decided by the later claim (docs/base-computer.md, Known limits).
+// client applies over its own optimistic copy. Two peers' discs in one slot end with the host's slot keeping
+// its first: a claim naming another disc than the holder is refused with the canonical, and the claimant
+// takes its own disc back out through the game's eject before it writes that canonical
+// (coop/interactables/floppy_slot_eject_back; docs/base-computer.md, "The floppy slot").
 
 #pragma once
 
