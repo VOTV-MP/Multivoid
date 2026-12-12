@@ -1,6 +1,6 @@
-// coop/interactables/floppy_slot_internal.h -- what the floppy slot lane's two files share: a slot as the lane holds it, the
-// seam back into floppy_slot_sync.cpp, and the contested-slot rules of floppy_slot_eject_back.cpp. Impl-private: nothing
-// outside coop/interactables includes this. Game thread.
+// coop/interactables/floppy_slot_internal.h -- what the floppy slot lane's files share: a slot as the lane holds it, the apply
+// of floppy_slot_apply.cpp (the lowest of the three), and the contested-slot rules of floppy_slot_eject_back.cpp. Impl-private:
+// nothing outside coop/interactables includes this. Game thread.
 
 #pragma once
 
@@ -10,6 +10,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <string>
 
 namespace coop::floppy_slot_sync::detail {
@@ -28,11 +29,42 @@ inline std::wstring DiscIdentity(const std::wstring& objectData) {
     return k.empty() ? objectData : k;
 }
 
-// floppy_slot_sync.cpp's own: write `s` to the device and prime its shadow to what was written (ApplySlot), take the
-// laptop's generation a deferred canonical names, and whether two slots read equal for the lane's digest scope (SlotEquals).
-bool ApplyAt(FS::DeviceKind kind, size_t index, void* device, const Slot& s);
-void TakeLaptopGeneration(uint32_t gen);
-bool SlotsEqual(FS::DeviceKind kind, const Slot& a, const Slot& b);
+// floppy_slot_apply.cpp: what writing a slot to a device takes, below floppy_slot_sync.cpp and floppy_slot_eject_back.cpp (both
+// call into it; it calls into neither).
+
+// Per (kind, index): the digest of the slot as this peer last published or applied it. The poll compares against it, so a wire
+// apply can never be read back as a local edit.
+extern std::map<uint32_t, uint64_t> g_shadow;
+// Per (kind, index): which disc (DiscIdentity, empty for an empty slot) this peer last applied or claimed there. A slot that
+// holds another disc than that has had a disc put in by this peer's hands, whatever its digest says of the rows.
+extern std::map<uint32_t, std::wstring> g_shadowDisc;
+
+// The laptop's file rows and read-writes are the quad's (coop/interactables/laptop_buffer_sync) between two changes of its
+// occupancy, so its digest is the occupancy alone and a file edit raises no claim here.
+FS::DigestScope ScopeOf(FS::DeviceKind kind);
+bool ReadSlotOf(FS::DeviceKind kind, void* device, Slot& out);
+
+// Prime the shadow to the device's present digest, or record the disc a slot was last applied or claimed to hold.
+void PrimeShadow(FS::DeviceKind kind, size_t index, void* device);
+void NoteShadowDisc(FS::DeviceKind kind, size_t index, const Slot& s);
+
+// Whether two slots read equal for the lane's digest scope.
+bool SlotEquals(FS::DeviceKind kind, const Slot& a, const Slot& b);
+
+// Write `s` to the device and prime its shadow to what was written, so the next poll reads no edge. A slot that already reads
+// the incoming value is left alone (a join's empty boxes). True when it wrote. A laptop write calls the occupancy hook.
+bool ApplySlot(FS::DeviceKind kind, size_t index, void* device, const Slot& s);
+
+// Called after a write that changes the laptop's occupancy. floppy_slot_sync.cpp sets it (to the quad's baseline prime) at
+// Install: the quad's module calls into the slot lane, so the apply cannot call it.
+void SetLaptopOccupancyHook(void (*fn)());
+
+// The laptop's generation: the host's count of its occupancy changes; a client's is the last canonical's.
+uint32_t LaptopGen();
+void SetLaptopGen(uint32_t gen);
+
+// Session end: the shadow tables and the generation.
+void ResetApplied();
 
 }  // namespace coop::floppy_slot_sync::detail
 

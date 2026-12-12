@@ -12,7 +12,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
-#include "coop/interactables/floppy_slot_sync.h"
+#include "coop/interactables/floppy_slot_sync.h"   // the dev:: types only
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
@@ -113,8 +113,8 @@ void OnWorldChange() noexcept {
 void Land(uint32_t key, Pending&& p) {
     const FS::DeviceKind kind = KindOf(key);
     const size_t index = IndexOf(key);
-    detail::ApplyAt(kind, index, p.device, p.canonical);
-    if (kind == FS::DeviceKind::Laptop) detail::TakeLaptopGeneration(p.gen);
+    detail::ApplySlot(kind, index, p.device, p.canonical);
+    if (kind == FS::DeviceKind::Laptop) detail::SetLaptopGen(p.gen);
     ++g_counts.finished;
     UE_LOGI("floppy_slot_sync: CLIENT's disc is out; device %zu takes the host's canonical (key '%ls')", index,
             FS::ObjectDataKey(p.canonical.c.objectData).c_str());
@@ -210,7 +210,7 @@ Claim JudgeClaim(FS::DeviceKind kind, size_t index, uint8_t senderSlot, const Sl
     if (claim.st.floppyType < 0 || holder.st.floppyType < 0) return Claim::Take;
     if (SameRecord(holder.c.objectData, claim.c.objectData)) {
         // The laptop's rows are its quad's; a box's rows and read-writes are the slot's, and a claim that edits them is applied.
-        const bool same = kind == FS::DeviceKind::Laptop || detail::SlotsEqual(kind, holder, claim);
+        const bool same = kind == FS::DeviceKind::Laptop || detail::SlotEquals(kind, holder, claim);
         return same ? Claim::Echo : Claim::Take;
     }
     ++g_counts.refused;
