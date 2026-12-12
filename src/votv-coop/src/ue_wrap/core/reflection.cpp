@@ -374,21 +374,6 @@ bool NameStartsWith(const FName& name, const wchar_t* prefix) {
     return plen <= static_cast<size_t>(len) && ::_wcsnicmp(s, prefix, plen) == 0;
 }
 
-bool NameContains(const FName& name, const wchar_t* needle) {
-    if (!needle) return false;
-    const size_t nlen = ::wcslen(needle);
-    if (nlen == 0) return true;
-    int len = 0;
-    const wchar_t* s = RenderNameToScratch(name, len);
-    if (!s || static_cast<size_t>(len) < nlen) return false;
-    // A bounded scan: the scratch is not guaranteed null-terminated after the trim, so no wcsstr;
-    // needles are a few characters. Case-insensitive, like NameEquals.
-    for (size_t i = 0; i + nlen <= static_cast<size_t>(len); ++i) {
-        if (::_wcsnicmp(s + i, needle, nlen) == 0) return true;
-    }
-    return false;
-}
-
 std::wstring ClassNameOf(void* uobject) {
     void* cls = uobject ? ClassOf(uobject) : nullptr;
     if (!cls) return L"";

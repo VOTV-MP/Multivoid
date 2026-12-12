@@ -14,6 +14,7 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/core/sdk_profile_names.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/world/game_mode.h"
@@ -549,11 +550,10 @@ DeathSnapshot ReadDeathState() {
             break;
         }
     }
-    // The gameplay world's leaf name contains "ntitled" (untitled_1.Untitled_1); the menu and
-    // loading worlds do not.
-    if (void* w = R::FindObjectByClass(P::name::WorldClass)) {
+    // A gameplay world is one whose own game mode says so (world_identity); the menu and a world still loading are not.
+    if (R::FindObjectByClass(P::name::WorldClass)) {
         s.haveWorld = true;
-        s.inGameplay = R::ToString(R::NameOf(w)).find(L"ntitled") != std::wstring::npos;
+        s.inGameplay = ue_wrap::world_identity::CurrentWorldKind() == ue_wrap::world_identity::WorldKind::Gameplay;
     }
     return s;
 }

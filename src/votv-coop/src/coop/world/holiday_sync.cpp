@@ -101,10 +101,12 @@ void SayUnknown(const std::string& text) {
             CR::ValueForLog(CR::FindRow("world.holidays"), text).c_str());
 }
 
-// CLIENT, PRE of the gamemode's setJolly: the host's set replaces the body. Only a gameplay world's load takes it: the menu runs
-// the same chain, and is nobody's world.
+// CLIENT, PRE of the gamemode's setJolly: the host's set replaces the body. A world the game's own mode says is not gameplay
+// (the menu, which runs the same chain) is nobody's world and does not take it. This body runs inside the gamemode's begin play,
+// before its mode may have said anything (world_identity's kind is Unknown then), so an undecided world takes it: a client in a
+// session is loading the host's world.
 sg::Verdict OnSetJollyPre(const sg::Call& call) {
-    if (SyncOff() || !call.object || !IsClientSession() || !ue_wrap::world_identity::IsGameplayWorldOf(call.object))
+    if (SyncOff() || !call.object || !IsClientSession() || ue_wrap::world_identity::KindOfWorldOf(call.object) == ue_wrap::world_identity::WorldKind::Other)
         return sg::Verdict::Run;
     GM::Holidays set;
     std::string text;
@@ -165,7 +167,7 @@ void OnRowChanged() {
         return;
     }
     void* const gm = ue_wrap::world_singleton::Gamemode();
-    if (gm && ue_wrap::world_identity::IsGameplayWorldOf(gm)) WriteExplicit(gm, set);
+    if (gm && ue_wrap::world_identity::KindOfWorldOf(gm) == ue_wrap::world_identity::WorldKind::Gameplay) WriteExplicit(gm, set);
 }
 
 // HOST, game thread, once per session life and again when the row returns to `auto` (or holds a text that is no set): `auto`
@@ -173,7 +175,7 @@ void OnRowChanged() {
 // session starts (harness/world_boot.cpp). False while no gameplay gamemode is up: asked again.
 bool ResolveHostRow(bool dateAgain) {
     void* const gm = ue_wrap::world_singleton::Gamemode();
-    if (!gm || !ue_wrap::world_identity::IsGameplayWorldOf(gm)) {
+    if (!gm || ue_wrap::world_identity::KindOfWorldOf(gm) != ue_wrap::world_identity::WorldKind::Gameplay) {
         static bool s_said = false;
         if (!std::exchange(s_said, true))
             UE_LOGW("holiday_sync: no gameplay gamemode yet at the host's session start -- world.holidays is resolved when one is up (said once)");

@@ -230,9 +230,6 @@ std::vector<void*> FindObjectsByClass(const wchar_t* className);
 // same match semantics as `ToString(name) == expected`.
 bool NameEquals(const FName& name, const wchar_t* expected);
 bool NameStartsWith(const FName& name, const wchar_t* prefix);
-// The substring form, bounded and allocation-free. Its consumer is world_identity's classifier
-// ("ntitled" matches the live UWorld's "Untitled_1" whatever its case).
-bool NameContains(const FName& name, const wchar_t* needle);
 
 // A discovered object, from the child enumerator.
 struct ObjectRef {

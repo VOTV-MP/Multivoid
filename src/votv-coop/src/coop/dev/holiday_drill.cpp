@@ -161,7 +161,7 @@ void End(RV::Outcome outcome, const char* fmt, ...) {
 
 void* LiveGamemode() {
     void* const gm = WS::Gamemode();
-    return gm && R::IsLive(gm) && ue_wrap::world_identity::IsGameplayWorldOf(gm) ? gm : nullptr;
+    return gm && R::IsLive(gm) && ue_wrap::world_identity::KindOfWorldOf(gm) == ue_wrap::world_identity::WorldKind::Gameplay ? gm : nullptr;
 }
 
 // The sandbox mode in force, the mode it replaced kept once.

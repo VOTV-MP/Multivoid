@@ -20,7 +20,6 @@
 #include <atomic>
 #include <cstdint>
 #include <cstring>
-#include <cwctype>
 #include <string>
 #include <utility>
 #include <vector>
@@ -56,7 +55,6 @@ int32_t g_campaignWorldIdx = -1;
 // The level the cached save opens on, resolved once per campaign: the answer is the save's, which cannot change while the
 // save is cached. The boots' poll asks again every second or so and must not re-walk the registry or re-log.
 std::wstring g_openCommand;
-std::wstring g_openLevel;
 bool g_openResolved = false;
 std::atomic<bool> g_loadRefused{false};
 
@@ -174,13 +172,6 @@ void ValidateCachedSaveForCampaign(const wchar_t* slot, void* curWorld) {
         g_storySaveIdx = -1;
     }
 }
-// Level and world names compare as the engine's names do, without case.
-bool SameLevelName(const std::wstring& a, const std::wstring& b) {
-    if (a.size() != b.size()) return false;
-    for (size_t i = 0; i < a.size(); ++i)
-        if (std::towlower(a[i]) != std::towlower(b[i])) return false;
-    return true;
-}
 
 // The command that opens the cached save's level, resolved once per campaign by the game's own rule (save_level) and
 // logged once. False when no level can honestly be opened: said as an error with the reason, latched so the poll stops
@@ -196,7 +187,6 @@ bool PlanOpenLevel(void* save, const wchar_t* slot, std::wstring& command) {
             return false;
         }
         g_openCommand = opening.command;
-        g_openLevel = opening.level;
         g_openResolved = true;
         UE_LOGI("engine_save: opening level '%ls' for slot '%ls' (%ls)", opening.level.c_str(), slot, opening.why.c_str());
     }
@@ -266,19 +256,13 @@ BootWorldView SurveyBootWorld(const char* who) {
                  : ue_wrap::world_identity::WorldKind::Unknown;
     if (kind == ue_wrap::world_identity::WorldKind::Gameplay) {
         v.gameplayLoading = true;
-    } else if (kind == ue_wrap::world_identity::WorldKind::Unknown) {
-        // Mid-travel, or a degraded chain: the legacy reader, where the dying gameplay world is the
-        // right "wait" answer.
-        v.curWorld = R::FindObjectByClass(P::name::WorldClass);
-        if (v.curWorld &&
-            R::ToString(R::NameOf(v.curWorld)).find(L"ntitled") != std::wstring::npos)
-            v.gameplayLoading = true;
-    }
-    // The save's own level, once the boot has resolved it, when it is not an untitled map: the world named for it is the
-    // gameplay world loading, and the open must not be issued again over it (kind says Other for such a name).
-    if (!v.gameplayLoading && !g_openLevel.empty() && v.curWorld && R::IsLive(v.curWorld) &&
-        SameLevelName(R::ToString(R::NameOf(v.curWorld)), g_openLevel))
+    } else if (readerUp && kind == ue_wrap::world_identity::WorldKind::Unknown) {
+        // Mid-travel, or a world whose game mode has not begun play: nothing says yet what it is, and an open issued
+        // over a gameplay world that is still loading restarts its load, so the poll waits. The world's own game mode
+        // decides within a begin play (ue_wrap/engine/world_identity). A degraded reader cannot decide at all, so it
+        // never waits: it is the loud failure its own log line names.
         v.gameplayLoading = true;
+    }
     // The menu or preLoad: fall through, and the open is issued.
     return v;
 }
@@ -468,7 +452,6 @@ void ResetCachedSave() {
     g_gameModeApplied = false;
     g_openResolved = false;
     g_openCommand.clear();
-    g_openLevel.clear();
     g_loadRefused.store(false);
 }
 

@@ -7,6 +7,7 @@
 #include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/sdk_profile.h"
 
 #include <windows.h>  // GetTickCount64, GetEnvironmentVariableA
@@ -34,22 +35,12 @@ std::atomic<WorldKind> g_worldKind{WorldKind::Unknown};
 // next consumer at boot.
 std::vector<WorldChangeFn> g_listeners;
 
-// The gameplay map's name as a substring, a deliberate widening: NameContains is
-// case-insensitive already, so the exact name would match, but the substring is what the
-// reaper matched before this module took the question over, and the exact name would
-// reclassify the other untitled maps from gameplay to other, from reap-here to
-// flee-from-here; none is a travel target, so the two forms behave the same today, and the
-// exact form wants its own verified change. The authoritative spelling stays on the version
-// surface. Everything else is Other: the menu, the preload and the tutorial maps, which the
-// gamemode's own level array enumerates as the travel set, not the full map list, hence a
-// complement rather than a list.
-constexpr const wchar_t* kGameplayWorldSubstr = L"ntitled";
-
 // Resolution, name-driven: the version surface.
 bool    g_resolved         = false;
 void*   g_levelCls         = nullptr;
 void*   g_worldCls         = nullptr;
 int32_t g_owningWorldOff   = -1;   // ULevel::OwningWorld
+int32_t g_authorityOff     = -1;   // UWorld::AuthorityGameMode
 int32_t g_localPlayersOff  = -1;   // UGameInstance::LocalPlayers (TArray<ULocalPlayer*>)
 int32_t g_playerCtrlOff    = -1;   // UPlayer::PlayerController
 
@@ -89,6 +80,8 @@ void EnsureResolved() {
     if (!g_worldCls) g_worldCls = R::FindClass(P::name::WorldClass);
     if (g_levelCls && g_owningWorldOff < 0)
         g_owningWorldOff = R::FindPropertyOffset(g_levelCls, L"OwningWorld");
+    if (g_worldCls && g_authorityOff < 0)
+        g_authorityOff = R::FindPropertyOffset(g_worldCls, L"AuthorityGameMode");
     if (g_localPlayersOff < 0) {
         if (void* giCls = R::FindClass(L"GameInstance"))
             g_localPlayersOff = R::FindPropertyOffset(giCls, L"LocalPlayers");
@@ -99,7 +92,7 @@ void EnsureResolved() {
             g_playerCtrlOff = R::FindPropertyOffset(lpCls, L"PlayerController");
     }
 
-    if (g_levelCls && g_worldCls && g_owningWorldOff >= 0 && g_localPlayersOff >= 0 &&
+    if (g_levelCls && g_worldCls && g_owningWorldOff >= 0 && g_authorityOff >= 0 && g_localPlayersOff >= 0 &&
         g_playerCtrlOff >= 0) {
         g_resolved = true;
         LogResolutionStateOnce();
@@ -146,6 +139,42 @@ void* CurrentPlayerController_() {
                                            g_playerCtrlOff);
 }
 
+// The kind of `world` by what its own game mode says, and Unknown until the game mode can say it. The world's
+// AuthorityGameMode is read off the world itself (never world_singleton, which finds a gamemode through the refresh that
+// is running). A game mode that is not mainGamemode_C makes the world Other. A mainGamemode_C decides in its begin play,
+// by one switch on the level's name (GetCurrentLevelName != "menu", mainGamemode.cpp:4620-4645): the menu's sets
+// isMainMenu, every other level creates the player interface and stores it in playerInterface. So a world whose gamemode
+// has isMainMenu is Other, one whose gamemode holds a playerInterface is Gameplay, and one with neither has not run that
+// switch yet: Unknown, never Gameplay by default. A decided world is remembered, so the read is one pointer compare while
+// it stands. Game thread only.
+WorldKind ClassifyWorld(void* world) {
+    static void*     sWorld = nullptr;   // the last world decided, and what it was decided as
+    static WorldKind sKind  = WorldKind::Unknown;
+    if (world == sWorld) return sKind;
+    if (g_authorityOff < 0) return WorldKind::Unknown;
+    void* const gm = *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(world) + g_authorityOff);
+    if (!gm || !R::IsLive(gm)) return WorldKind::Unknown;
+    void* const gmBase = R::FindClass(P::name::GamemodeClass);
+    if (!gmBase) return WorldKind::Unknown;
+    void* const gmCls = R::ClassOf(gm);
+    WorldKind kind = WorldKind::Other;
+    if (R::IsDescendantOfAny(gmCls, &gmBase, 1)) {
+        static int32_t sMenuOff = -1, sUiOff = -1;
+        static uint8_t sMenuMask = 0;
+        if (sMenuOff < 0) R::FindBoolProperty(gmCls, L"isMainMenu", sMenuOff, sMenuMask);
+        if (sUiOff < 0) sUiOff = R::FindPropertyOffset(gmCls, L"playerInterface");
+        if (sMenuOff < 0 || sUiOff < 0) return WorldKind::Unknown;   // the names moved: said by the probe, never guessed
+        const uint8_t* const at = static_cast<const uint8_t*>(gm);
+        void* const ui = *reinterpret_cast<void* const*>(at + sUiOff);
+        if ((at[sMenuOff] & sMenuMask) != 0) kind = WorldKind::Other;
+        else if (ui && R::IsLive(ui)) kind = WorldKind::Gameplay;
+        else return WorldKind::Unknown;
+    }
+    sWorld = world;
+    sKind  = kind;
+    return kind;
+}
+
 // The refresh cadence: 100 ms is two orders below a world transition and two orders above the
 // per-frame rate Alive is asked at, so the read is effectively free and the staleness
 // invisible.
@@ -174,12 +203,9 @@ void RefreshOnGameThread_() {
     void* world = (pc && R::IsLive(pc)) ? WorldOf(pc) : nullptr;
 
     // Classified here, where the world is a pointer the engine handed over microseconds ago, not
-    // a cached one: naming a world requires dereferencing it, and every consumer is forbidden to.
+    // a cached one: reading a world's game mode requires dereferencing it, and every consumer is forbidden to.
     WorldKind kind = WorldKind::Unknown;
-    if (world && R::IsLive(world)) {
-        kind = R::NameContains(R::NameOf(world), kGameplayWorldSubstr) ? WorldKind::Gameplay
-                                                                      : WorldKind::Other;
-    }
+    if (world && R::IsLive(world)) kind = ClassifyWorld(world);
     g_worldKind.store(kind, std::memory_order_relaxed);
 
     void* prev = g_currentWorld.exchange(world, std::memory_order_relaxed);
@@ -199,7 +225,7 @@ void LogResolutionStateOnce() {
     // miss would be reported as permanent after a later retry succeeded. The classes belong in
     // the predicate too: WorldOf rejects unconditionally on either class, so a class-name break
     // would leave every world term dead while a line reported health.
-    const bool bad = (g_owningWorldOff < 0 || g_localPlayersOff < 0 || g_playerCtrlOff < 0 ||
+    const bool bad = (g_owningWorldOff < 0 || g_authorityOff < 0 || g_localPlayersOff < 0 || g_playerCtrlOff < 0 ||
                       g_levelCls == nullptr || g_worldCls == nullptr);
     g_degraded.store(bad, std::memory_order_relaxed);
     static bool sLogged = false;
@@ -208,14 +234,14 @@ void LogResolutionStateOnce() {
     if (bad) {
         // A permanent negative latch with no diagnostic is how a recook silently brings the
         // stale-pawn window back; every term is named, so the log says which one moved.
-        UE_LOGE("world_identity: DEGRADED -- ULevel::OwningWorld=%d "
+        UE_LOGE("world_identity: DEGRADED -- ULevel::OwningWorld=%d UWorld::AuthorityGameMode=%d "
                 "UGameInstance::LocalPlayers=%d UPlayer::PlayerController=%d "
                 "(-1 = not found; ULevel=%p UWorld=%p, null = the CLASS itself did not "
                 "resolve). Every world-currency term in the tree now fails "
                 "OPEN, i.e. back to liveness-only caches and the "
                 "stale-cross-world-pawn class of bug. A game recook that renamed one "
                 "of these fields looks exactly like this.",
-                g_owningWorldOff, g_localPlayersOff, g_playerCtrlOff, g_levelCls, g_worldCls);
+                g_owningWorldOff, g_authorityOff, g_localPlayersOff, g_playerCtrlOff, g_levelCls, g_worldCls);
     } else {
         UE_LOGI("world_identity: resolved OwningWorld=+0x%X LocalPlayers=+0x%X "
                 "PlayerController=+0x%X", g_owningWorldOff, g_localPlayersOff,
@@ -251,9 +277,10 @@ void* WorldOf(void* obj) {
     return nullptr;
 }
 
-bool IsGameplayWorldOf(void* obj) {
+WorldKind KindOfWorldOf(void* obj) {
+    UE_ASSERT_GAME_THREAD("world_identity::KindOfWorldOf");
     void* const world = WorldOf(obj);
-    return world && R::IsLive(world) && R::NameContains(R::NameOf(world), kGameplayWorldSubstr);
+    return (world && R::IsLive(world)) ? ClassifyWorld(world) : WorldKind::Unknown;
 }
 
 void* CurrentWorld() {

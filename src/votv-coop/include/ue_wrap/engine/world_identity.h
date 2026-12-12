@@ -37,12 +37,6 @@ void* CurrentWorld();
 // dereferences it.
 void* WorldOf(void* obj);
 
-// Whether `obj` belongs to a gameplay world (the untitled map, WorldKind::Gameplay) rather than the menu, the preload or
-// a tutorial map, by the world its own outer chain names, not the current world's refreshed answer: a watch inside a level
-// load asks it of the object being loaded. False when `obj` is not world-scoped or its world is not live. `obj` must be live
-// at the call. Game thread.
-bool IsGameplayWorldOf(void* obj);
-
 // Which of the game's worlds is current, the question every world gate actually asks,
 // answered by the one reader a dying world cannot hold alive. Computed inside the refresh, at
 // the instant the pointer comes out of the engine's own field, because the identity above
@@ -52,12 +46,23 @@ bool IsGameplayWorldOf(void* obj);
 // on a peer in the middle of a level load. Every consumer decides what Unknown means for it:
 // a gate that starts something wants a positive Gameplay, a gate that ends something wants a
 // positive Other, and neither may fire on Unknown.
+//
+// What a world is, is what its own game mode says (nothing about its name): the AuthorityGameMode the world holds is a
+// mainGamemode_C and its begin play has chosen the player interface rather than the main menu. The menu's mainGamemode_C
+// sets isMainMenu, every other level's stores its player interface (mainGamemode.cpp:4620-4645), so a gameplay map of any
+// name, a sandbox map included, is Gameplay. Until that begin play has run the kind is Unknown, which lasts a moment of a
+// load and is never read as Gameplay.
 enum class WorldKind : uint8_t {
-    Unknown = 0,  // not determinable this instant: boot, mid-travel, or Degraded()
-    Gameplay,     // the untitled_1 map -- every mode; the SAVE selects story vs sandbox
-    Other,        // a world that is not the gameplay map: menu, preLoad, a tutorial map
+    Unknown = 0,  // not determinable this instant: boot, mid-travel, a game mode that has not begun play, or Degraded()
+    Gameplay,     // a world whose game mode is mainGamemode_C and is not the main menu -- every mode and every map
+    Other,        // a world whose game mode is not mainGamemode_C, or whose mainGamemode_C is the main menu
 };
 WorldKind CurrentWorldKind();
+
+// The kind of the world `obj` belongs to by its outer chain, not the current world's refreshed answer: a watch inside a
+// level load asks it of the object being loaded. Unknown when `obj` is not world-scoped, its world is not live or its game
+// mode has not decided. `obj` must be live at the call. Game thread.
+WorldKind KindOfWorldOf(void* obj);
 
 // The name of the world the game is running, as the engine names the map's world ("untitled_1", "flatgrass"), read at the
 // call and not kept; empty when no live world can be determined. For a dev judge that asks which map came up. Game thread.

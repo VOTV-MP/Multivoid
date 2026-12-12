@@ -62,11 +62,13 @@ void Say(void* gamemode, const char* when) {
     const int32_t authOff = R::FindPropertyOffset(R::ClassOf(world), L"AuthorityGameMode");
     void* authority = authOff >= 0 ? *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(world) + authOff) : nullptr;
     if (authority && !R::IsLive(authority)) authority = nullptr;
-    const bool untitled = R::NameContains(R::NameOf(world), L"ntitled");
+    const ue_wrap::world_identity::WorldKind kind = ue_wrap::world_identity::KindOfWorldOf(gamemode);
+    const char* const kindText = kind == ue_wrap::world_identity::WorldKind::Gameplay ? "Gameplay"
+                                 : kind == ue_wrap::world_identity::WorldKind::Other ? "Other" : "Unknown";
     const int mode = GM::ReadLocal();
-    UE_LOGI("world_kind_probe: world '%ls' (%s the 'ntitled' rule) -- authority %p%s, class chain [%ls], isMainMenu=%s; the "
+    UE_LOGI("world_kind_probe: world '%ls' (world_identity kind %s) -- authority %p%s, class chain [%ls], isMainMenu=%s; the "
             "gamemode that began play %p is %s authority, isMainMenu=%s; game mode %d (%s) [%s]",
-            name.c_str(), untitled ? "Gameplay by" : "Other by", authority, authority ? "" : " (none read)",
+            name.c_str(), kindText, authority, authority ? "" : " (none read)",
             authority ? ClassChain(authority).c_str() : L"-", BoolMember(authority, L"isMainMenu"), gamemode,
             gamemode == authority ? "the" : "NOT the", BoolMember(gamemode, L"isMainMenu"), mode,
             GM::NameOrOrdinal(mode).c_str(), when);

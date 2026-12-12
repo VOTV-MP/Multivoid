@@ -24,6 +24,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/engine/world_identity.h"
 
 #include <atomic>
 #include <cstdint>
@@ -62,10 +63,17 @@ std::wstring WorldNameGT() {
     return *out;
 }
 
-// The gameplay world's leaf name contains "ntitled" (untitled_1.Untitled_1); the
-// menu / preLoad / loading worlds do not. So "left gameplay" == name lacks it.
-bool InGameplay(const std::wstring& worldName) {
-    return worldName.find(L"ntitled") != std::wstring::npos;
+// Whether the current world is a gameplay world, as the world's own game mode says it (world_identity): the menu and a
+// world whose game mode has not begun play are not.
+bool InGameplayGT() {
+    auto done = std::make_shared<std::atomic<int>>(0);
+    auto out  = std::make_shared<bool>(false);
+    GT::Post([done, out] {
+        *out = ue_wrap::world_identity::CurrentWorldKind() == ue_wrap::world_identity::WorldKind::Gameplay;
+        done->store(1);
+    });
+    WaitDone(done, 8000);
+    return *out;
 }
 
 // Call AmainGamemode_C::transition(FName LevelName) INLINE (caller on the game
@@ -97,10 +105,10 @@ void RunProbe() {
     std::wstring w;
     for (int i = 0; i < settleCap; ++i) {
         w = WorldNameGT();
-        if (InGameplay(w)) break;
+        if (InGameplayGT()) break;
         ::Sleep(1000);
     }
-    if (!InGameplay(w)) {
+    if (!InGameplayGT()) {
         UE_LOGW("menutravel: never reached gameplay (world='%ls') -- abort", w.c_str());
         UE_LOGI("menutravel: DONE");
         return;
