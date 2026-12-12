@@ -15,11 +15,11 @@ CFG_ENUM(disc_race_drill, "disc_race_drill", "dev", "off", "off|race_box|race_la
     "the same on the laptop's slot ('disc-race-laptop'). rejoin_same -- the client sends the claim for the disc it holds "
     "again; no refusal and no eject: 'disc-race-same'. A run that meets no contest (one insert found the slot taken) is "
     "INVALID. Red arm: disc_swap_off on the client. Run it on a fresh host world.")
-CFG_FLAG(disc_swap_off,"disc_swap_off", "dev", false, "VOTVCOOP_DISC_SWAP_OFF",
+CFG_FLAG(disc_swap_off, "disc_swap_off", "dev", false, "VOTVCOOP_DISC_SWAP_OFF",
     "Developer red arm of the disc race drill: never set. A client whose own disc meets another disc in the host's slot "
     "does not take its disc back out through the game's eject: the host's canonical is written over it, and the disc "
     "is lost, as before the host's slot kept its first disc.")
-CFG_FLAG(module_intent_off,"module_intent_off", "dev", false, "VOTVCOOP_MODULE_INTENT_OFF",
+CFG_FLAG(module_intent_off, "module_intent_off", "dev", false, "VOTVCOOP_MODULE_INTENT_OFF",
     "Developer red arm of the module-row drill: never set. This client's press on an upgrade panel's module row runs "
     "on this machine alone, as it did before the press was an intent: the host never takes it, and its next balance "
     "gives the charge back.")

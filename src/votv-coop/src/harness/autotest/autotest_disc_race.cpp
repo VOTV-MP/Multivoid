@@ -67,8 +67,9 @@ void* g_device = nullptr;         // this peer's contested device; set before th
 std::atomic<bool> g_born{false};
 std::wstring g_bornSlotKey;
 
-// CLIENT: the landings of this device's canonicals; the first that ended the contest, with the slot as it was at that event.
-std::atomic<int> g_landings{0};
+// CLIENT: the landings of this device's canonicals that name the claimant's own disc (the host's answer to a claim for it),
+// and the first landing that ended the contest, with the slot as it was at that event.
+std::atomic<int> g_echoes{0};
 std::atomic<bool> g_decided{false};
 std::atomic<int> g_how{-1};
 std::wstring g_landSlotKey;
@@ -124,10 +125,12 @@ void OnBirth(uint8_t /*slot*/, coop::prop_drop_intent::BirthSource /*source*/, c
 // CLIENT: a canonical entry of this device landed. The contest ended at the first landing that is not a plain echo of the claim.
 void OnLanding(uint8_t kind, uint8_t index, FSS::dev::Landing how) {
     if (kind != static_cast<uint8_t>(g_kind) || index != 0) return;
-    g_landings.fetch_add(1, std::memory_order_acq_rel);
-    if (g_decided.load(std::memory_order_acquire)) return;
     const std::wstring key = SlotKey(g_device);
-    if (how == FSS::dev::Landing::Landed && key == g_claimantKey) return;   // the host took the claim, or its echo
+    if (how == FSS::dev::Landing::Landed && key == g_claimantKey) {   // the host took the claim, or its echo
+        g_echoes.fetch_add(1, std::memory_order_acq_rel);
+        return;
+    }
+    if (g_decided.load(std::memory_order_acquire)) return;
     g_landSlotKey = key;
     g_how.store(static_cast<int>(how), std::memory_order_release);
     g_decided.store(true, std::memory_order_release);
@@ -217,9 +220,12 @@ void RunHost(const std::string& arm) {
     // rejoin_same: the client holds the disc the host accepted and sends its claim again; the host answers and refuses nothing.
     std::string word;
     if (!PS::AwaitText("resent", word, kEventSec)) return;
-    const FSS::dev::SwapCounts counts = FSS::dev::Counts();
+    FSS::dev::SwapCounts counts{};
     std::wstring key;
-    OnGameThread([&] { key = SlotKey(g_device); });
+    OnGameThread([&] {
+        counts = FSS::dev::Counts();
+        key = SlotKey(g_device);
+    });
     UE_LOGI("disc-race: the claim was sent again: the host refused %u, its slot holds key '%ls'; the client says %s", counts.refused,
             key.c_str(), word.c_str());
     if (word.compare(0, 2, "ok") != 0) return Fail("the client ejected or lost its disc on the re-sent claim");
@@ -253,12 +259,13 @@ void RunClient(const std::string& arm) {
         }))
         return;
     bool occupied = true;
+    FSS::dev::SwapCounts before{};
     OnGameThread([&] {
         occupied = Occupied(g_device);
         FSS::dev::SetLandingObserver(&OnLanding);
+        before = FSS::dev::Counts();
     });
     if (occupied) return Say(Outcome::Invalid, "this client's slot holds a disc before the drill");
-    const FSS::dev::SwapCounts before = FSS::dev::Counts();
     PS::Mark("armed");
     if (race && !PS::Await("go", kStepSec)) return;
 
@@ -283,12 +290,15 @@ void RunClient(const std::string& arm) {
 
     if (!race) {
         // The host accepts the claim and answers; the claim sent again must be answered the same way.
-        if (!PS::WaitFor("the host's answer to the claim", kEventSec, [] { return g_landings.load(std::memory_order_acquire) >= 1; })) return;
-        const int first = g_landings.load(std::memory_order_acquire);
+        if (!PS::WaitFor("the host's answer to the claim", kEventSec, [] { return g_echoes.load(std::memory_order_acquire) >= 1; })) return;
+        const int first = g_echoes.load(std::memory_order_acquire);
         OnGameThread([] { FSS::dev::ResendClaim(static_cast<uint8_t>(g_kind), 0); });
-        if (!PS::WaitFor("the host's answer to the claim sent again", kEventSec, [&] { return g_landings.load(std::memory_order_acquire) > first; })) return;
-        const FSS::dev::SwapCounts after = FSS::dev::Counts();
-        OnGameThread([&] { key = SlotKey(g_device); });
+        if (!PS::WaitFor("the host's answer to the claim sent again", kEventSec, [&] { return g_echoes.load(std::memory_order_acquire) > first; })) return;
+        FSS::dev::SwapCounts after{};
+        OnGameThread([&] {
+            after = FSS::dev::Counts();
+            key = SlotKey(g_device);
+        });
         const bool ok = after.ejected == before.ejected && after.overwrote == before.overwrote && key == g_claimantKey && !g_decided.load();
         UE_LOGI("disc-race: the claim sent again was answered: ejects %u -> %u, slot key '%ls'", before.ejected, after.ejected, key.c_str());
         PS::Mark("resent", ok ? std::string("ok") : "bad");
