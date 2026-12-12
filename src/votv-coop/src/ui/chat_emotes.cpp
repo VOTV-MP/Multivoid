@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cfloat>
 #include <cmath>
 #include <unordered_map>
 #include <vector>
@@ -164,7 +165,46 @@ void TryUploadBuiltinAtlas() {
     UE_LOGI("chat_emotes: uploaded %zu VotV emoji(s) to overlay texture", g_builtins.size());
 }
 
+bool HasEmoteCb(std::string_view name, void*) {
+    return HasEmote(name);
+}
+
+const char* NextUtf8(const char* p, const char* end) {
+    if (p >= end) return end;
+    const unsigned char c = static_cast<unsigned char>(*p);
+    size_t len = 1;
+    if ((c & 0xE0) == 0xC0) len = 2;
+    else if ((c & 0xF0) == 0xE0) len = 3;
+    else if ((c & 0xF8) == 0xF0) len = 4;
+    const char* n = p + len;
+    return (n <= end) ? n : end;
+}
+
+// A four-way outline that reads over any scene, then the ink.
+void DrawTextOutlined(ImDrawList* dl, ImFont* font, float px, ImVec2 pos,
+                      ImU32 col, ImU32 outline, float o, const char* b, const char* e) {
+    dl->AddText(font, px, ImVec2(pos.x - o, pos.y), outline, b, e);
+    dl->AddText(font, px, ImVec2(pos.x + o, pos.y), outline, b, e);
+    dl->AddText(font, px, ImVec2(pos.x, pos.y - o), outline, b, e);
+    dl->AddText(font, px, ImVec2(pos.x, pos.y + o), outline, b, e);
+    dl->AddText(font, px, pos, col, b, e);
+}
+
 }  // namespace
+
+AnimBudget& FrameAnimBudget() {
+    static AnimBudget budget;
+    static int frame = -1;
+    // Dev red (chat_view_nobudget): the per-frame animation budget is lifted.
+    static const bool noBudget = coop::config::ResolveFlag(::coop::config_registry::rows::chat_view_nobudget);
+    const int now = ImGui::GetFrameCount();
+    if (now != frame) {
+        frame = now;
+        budget = AnimBudget{};
+        budget.unlimited = noBudget;
+    }
+    return budget;
+}
 
 void EnsureLoaded() {
     if (g_status.load(std::memory_order_acquire) != LoadStatus::Loading) return;
@@ -247,6 +287,175 @@ void Draw(ImDrawList* dl,
 
     dl->AddImage(ref, ImVec2(c.x - half, c.y - half), ImVec2(c.x + half, c.y + half),
                  frame.uv0, frame.uv1, tint);
+}
+
+void WrapRichText(std::string_view line,
+                  size_t nickBegin,
+                  size_t nickLen,
+                  ImFont* font,
+                  float px,
+                  float wrapW,
+                  float emoteAdvancePx,
+                  int maxRows,
+                  std::vector<RichRow>& outRows) {
+    outRows.clear();
+    if (!font || maxRows <= 0) return;
+
+    const auto segs = coop::chat_rich::Parse(line, nickBegin, nickLen, &HasEmoteCb, nullptr);
+    const float scale = px / font->LegacySize;
+
+    RichRow cur;
+    auto flushRow = [&]() {
+        if (static_cast<int>(outRows.size()) >= maxRows) return false;
+        outRows.push_back(std::move(cur));
+        cur = RichRow{};
+        return static_cast<int>(outRows.size()) < maxRows;
+    };
+
+    for (const auto& seg : segs) {
+        if (static_cast<int>(outRows.size()) >= maxRows) break;
+
+        if (seg.kind == coop::chat_rich::Segment::Kind::Emote) {
+            if (cur.widthPx > 0.f && cur.widthPx + emoteAdvancePx > wrapW) {
+                if (!flushRow()) break;
+            }
+            RichPiece vp;
+            vp.isEmote = true;
+            vp.emoteEffect = seg.emoteEffect;
+            vp.text = seg.text;
+            vp.widthPx = emoteAdvancePx;
+            cur.pieces.push_back(std::move(vp));
+            cur.widthPx += emoteAdvancePx;
+            continue;
+        }
+
+        const char* p = seg.text.data();
+        const char* end = p + seg.text.size();
+        while (p < end) {
+            if (static_cast<int>(outRows.size()) >= maxRows) break;
+            const float avail = std::max(1.f, wrapW - cur.widthPx);
+            const char* rowEnd = font->CalcWordWrapPositionA(scale, p, end, avail);
+            if (rowEnd == p) {
+                if (cur.widthPx > 0.f) {
+                    if (!flushRow()) break;
+                    continue;
+                }
+                rowEnd = NextUtf8(p, end);  // never stall on a single overlong glyph
+            }
+            RichPiece vp;
+            vp.isNick  = seg.isNick;
+            vp.shake   = seg.shake;
+            vp.rainbow = seg.rainbow;
+            vp.text.assign(p, static_cast<size_t>(rowEnd - p));
+            vp.widthPx = font->CalcTextSizeA(px, FLT_MAX, 0.f, p, rowEnd).x;
+            if (vp.shake || vp.rainbow) {
+                // An animated piece is drawn a character at a time: each advance is measured here.
+                for (const char* g = p; g < rowEnd;) {
+                    const char* gn = NextUtf8(g, rowEnd);
+                    vp.glyphWidth.push_back(font->CalcTextSizeA(px, FLT_MAX, 0.f, g, gn).x);
+                    g = gn;
+                }
+            }
+            cur.widthPx += vp.widthPx;
+            cur.pieces.push_back(std::move(vp));
+            p = rowEnd;
+            if (p < end) {
+                if (!flushRow()) break;
+                while (p < end && *p == ' ') ++p;  // swallow the wrap-point space
+            }
+        }
+    }
+
+    if (!cur.pieces.empty() && static_cast<int>(outRows.size()) < maxRows) {
+        outRows.push_back(std::move(cur));
+    }
+}
+
+void DrawRichRow(ImDrawList* dl,
+                 const RichRow& row,
+                 ImFont* font,
+                 float px,
+                 float rowH,
+                 float emoteSizePx,
+                 float emoteAdvancePx,
+                 ImVec2 pos,
+                 ImU32 bodyCol,
+                 ImU32 nickCol,
+                 ImU32 outlineCol,
+                 float outlinePx,
+                 float alpha,
+                 double timeSec,
+                 float shakeAmpPx,
+                 AnimBudget& budget,
+                 int& animCharIdx,
+                 float scaleMul) {
+    if (!dl || !font) return;
+
+    const float drawPx        = px * scaleMul;
+    const float drawRowH      = rowH * scaleMul;
+    const float drawEmotePx   = emoteSizePx * scaleMul;
+    const float drawEmoteStep = emoteAdvancePx * scaleMul;
+    const float t             = static_cast<float>(timeSec);
+    const int   rainbowAlpha  = static_cast<int>((bodyCol >> IM_COL32_A_SHIFT) & 0xFFu);
+
+    float x = pos.x;
+    const float y = pos.y;
+
+    for (const auto& pc : row.pieces) {
+        if (pc.isEmote) {
+            DrawFrame df;
+            if (ResolveFrame(pc.text, df)) {
+                Draw(dl, df, ImVec2(x + drawEmotePx * 0.5f, y + drawRowH * 0.5f),
+                     drawEmotePx, alpha, pc.emoteEffect, timeSec);
+            }
+            x += drawEmoteStep;
+            continue;
+        }
+
+        const ImU32 col = pc.isNick ? nickCol : bodyCol;
+        const char* b = pc.text.data();
+        const char* e = b + pc.text.size();
+
+        if (!pc.shake && !pc.rainbow) {
+            DrawTextOutlined(dl, font, drawPx, ImVec2(x, y), col, outlineCol, outlinePx, b, e);
+            x += pc.widthPx * scaleMul;
+            continue;
+        }
+
+        const char* gp = b;
+        size_t gi = 0;
+        while (gp < e) {
+            if (!budget.unlimited && budget.drawn >= kAnimGlyphBudget) {
+                // The frame's animation budget is spent: what is left of the piece is drawn as one still
+                // run, so a line of effects costs a bounded number of draws however long it is.
+                DrawTextOutlined(dl, font, drawPx, ImVec2(x, y), col, outlineCol, outlinePx, gp, e);
+                for (size_t k = gi; k < pc.glyphWidth.size(); ++k) x += pc.glyphWidth[k] * scaleMul;
+                budget.capped = true;
+                break;
+            }
+            ++budget.drawn;
+            const char* gn = NextUtf8(gp, e);
+            float dx = 0.f, dy = 0.f;
+            if (pc.shake) {
+                dx = std::sin(t * 32.f + static_cast<float>(animCharIdx) * 1.7f) * shakeAmpPx;
+                dy = std::cos(t * 39.f + static_cast<float>(animCharIdx) * 2.3f) * shakeAmpPx;
+            }
+            ImU32 gCol = col;
+            if (pc.rainbow) {
+                float rr = 1.f, gg = 1.f, bb = 1.f;
+                const float hue = std::fmod(t * 0.65f + static_cast<float>(animCharIdx) * 0.08f, 1.0f);
+                ImGui::ColorConvertHSVtoRGB(hue < 0.f ? hue + 1.f : hue, 0.78f, 1.0f, rr, gg, bb);
+                gCol = IM_COL32(static_cast<int>(rr * 255.f),
+                                static_cast<int>(gg * 255.f),
+                                static_cast<int>(bb * 255.f), rainbowAlpha);
+            }
+            DrawTextOutlined(dl, font, drawPx, ImVec2(x + dx, y + dy), gCol, outlineCol, outlinePx, gp, gn);
+            x += pc.glyphWidth[gi] * scaleMul;
+            gp = gn;
+            ++gi;
+            ++animCharIdx;
+        }
+    }
 }
 
 }  // namespace ui::chat_emotes

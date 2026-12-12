@@ -43,7 +43,7 @@ static_assert(kLongHead.size() + kShakeTag.size() + kLongRun <= 203, "the long l
 
 // The characters the long line's effect animates once the parser's cap has cut it (ASCII: a byte each).
 constexpr unsigned kLongGlyphs = static_cast<unsigned>(CR::kMaxEffectBytes - kLongHead.size() - kShakeTag.size());
-static_assert(kLongGlyphs > ui::chat_view::kAnimGlyphBudget, "the long line must be longer than the budget");
+static_assert(kLongGlyphs > ui::chat_emotes::kAnimGlyphBudget, "the long line must be longer than the budget");
 
 constexpr unsigned kWaitS = 60;      // the host's wait for a line to cross
 constexpr unsigned kAtlasWaitS = 120; // the atlas: the game's assets, then the bounded retries
@@ -257,10 +257,10 @@ void Tick(coop::net::Session* session) {
             return;
         }
         UE_LOGI("[CHAT-DRILL] %s rich: animated glyphs peak=%u budget=%u capped frames=%u", g_role, st.peakGlyphs,
-                ui::chat_view::kAnimGlyphBudget, capped);
-        if (st.peakGlyphs > ui::chat_view::kAnimGlyphBudget) {
+                ui::chat_emotes::kAnimGlyphBudget, capped);
+        if (st.peakGlyphs > ui::chat_emotes::kAnimGlyphBudget) {
             Fail("a frame animated " + std::to_string(st.peakGlyphs) + " glyphs, the budget is " +
-                 std::to_string(ui::chat_view::kAnimGlyphBudget));
+                 std::to_string(ui::chat_emotes::kAnimGlyphBudget));
             return;
         }
         Pass();
