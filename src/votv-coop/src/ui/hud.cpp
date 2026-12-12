@@ -8,10 +8,12 @@
 #include "coop/dev/object_overlay.h"
 #include "coop/dev/ragdoll_bone_overlay.h"
 #include "coop/player/nameplate.h"
+#include "coop/player/nick_color.h"
+#include "coop/player/players_registry.h"
 #include "coop/player/vidcam_hint.h"
 #include "coop/text/utf8_codec.h"
-#include "coop/player/nick_color.h"
 #include "coop/voice/voice_chat.h"
+#include "ui/chat_emotes.h"
 #include "ui/chat_view.h"
 #include "ui/fonts.h"
 #include "ui/link_format.h"
@@ -22,9 +24,14 @@
 #include "l10n/l10n.h"
 
 #include <algorithm>
+#include <array>
 #include <cfloat>
+#include <cmath>
+#include <cstdint>
 #include <cstdio>
-#include <cstring>
+#include <string>
+#include <string_view>
+#include <vector>
 
 namespace ui::hud {
 namespace {
@@ -37,6 +44,62 @@ using ui::scale::S;  // 1080p-authored px -> live-resolution px (ui/scale.h)
 // a few metres without dominating when a peer stands next to you. Distance also fades the
 // opacity, and the scale is capped at 1, so the plate is never bigger than this.
 constexpr float kNickPx = 16.f;
+
+// The wrapped rows of each peer's bubble, kept until the line, the font, the size, the width or the
+// emote set changes: the wrap runs a parse and a word-wrap measure, the draw every frame.
+struct BubbleCacheEntry {
+    std::string text;
+    ImFont*     font      = nullptr;
+    float       basePx    = 0.f;
+    float       baseWrapW = 0.f;
+    uint32_t    emoteRev  = 0;
+    std::vector<ui::chat_emotes::RichRow> rows;
+};
+
+std::array<BubbleCacheEntry, coop::players::kMaxPeers> g_bubbleCache;
+
+float EaseOutCubic(float t) {
+    const float u = 1.f - t;
+    return 1.f - u * u * u;
+}
+
+float EaseOutBack(float t) {
+    constexpr float c1 = 1.35f;
+    constexpr float c3 = c1 + 1.f;
+    const float u = t - 1.f;
+    return 1.f + c3 * u * u * u + c1 * u * u;
+}
+
+const std::vector<ui::chat_emotes::RichRow>& ResolveBubbleRows(
+    const coop::nameplate::Plate& p,
+    ImFont* font,
+    float baseBpx,
+    float baseWrapW,
+    float baseEmoteAdv,
+    int maxRows,
+    std::vector<ui::chat_emotes::RichRow>& scratch) {
+    const uint32_t emoteRev = ui::chat_emotes::Revision();
+    const std::string_view sv(p.bubble);
+
+    if (p.slot >= 0 && p.slot < static_cast<int>(g_bubbleCache.size())) {
+        BubbleCacheEntry& c = g_bubbleCache[static_cast<size_t>(p.slot)];
+        if (c.font != font || c.emoteRev != emoteRev ||
+            std::abs(c.basePx - baseBpx) > 0.25f ||
+            std::abs(c.baseWrapW - baseWrapW) > 0.5f ||
+            c.text != sv) {
+            ui::chat_emotes::WrapRichText(sv, 0, 0, font, baseBpx, baseWrapW, baseEmoteAdv, maxRows, c.rows);
+            c.text.assign(sv);
+            c.font = font;
+            c.basePx = baseBpx;
+            c.baseWrapW = baseWrapW;
+            c.emoteRev = emoteRev;
+        }
+        return c.rows;
+    }
+
+    ui::chat_emotes::WrapRichText(sv, 0, 0, font, baseBpx, baseWrapW, baseEmoteAdv, maxRows, scratch);
+    return scratch;
+}
 
 // Draw `text` at `size` with a cheap outline, a 4-way offset of about 1 px at 1080p and
 // proportional above, so it stays legible over any scene.
@@ -102,26 +165,23 @@ void DrawNameplate(ImDrawList* dl, const coop::nameplate::Plate& p) {
     const ImVec2 pingSz = pingTxt[0] ? font->CalcTextSizeA(px, FLT_MAX, 0.f, pingTxt)
                                      : ImVec2(0.f, 0.f);
 
-    // The overhead chat bubble rows, split before the on-screen clamp so the clamp can reserve the
-    // bubble's height; an unclamped stack rendered off the top when looking up at a nearby peer.
-    const float bpx = px * 0.88f;
-    const float rowH = bpx + S(1.f) * s;
-    constexpr int kMaxRows = 5;
-    struct BubbleRow { const char* b; const char* e; };
-    BubbleRow rows[kMaxRows];
-    int nRows = 0;
+    // Wrap the overhead chat bubble at unscaled base metrics before the on-screen clamp so line
+    // breaks never jitter with distance or pop-in scaling, and the clamp reserves the full height;
+    // an unclamped stack rendered off the top when looking up at a nearby peer.
+    const float baseBpx      = S(kNickPx) * 0.88f;
+    const float baseEmoteAdv = baseBpx + S(2.f);
+    const float baseRowH     = baseBpx + S(2.f);
+    const float baseWrapW    = S(240.f);
+    const float rowH         = baseRowH * s;
+    constexpr int kMaxRows   = 5;
+
+    std::vector<ui::chat_emotes::RichRow> scratchRows;
+    const std::vector<ui::chat_emotes::RichRow>* bubbleRows = nullptr;
     if (p.bubbleAlpha > 0.f && p.bubble[0]) {
-        const float wrapW = S(240.f) * s;
-        const char* sPtr = p.bubble;
-        const char* bEnd = p.bubble + std::strlen(p.bubble);
-        while (sPtr < bEnd && nRows < kMaxRows) {
-            const char* rowEnd = font->CalcWordWrapPositionA(bpx / font->LegacySize, sPtr, bEnd, wrapW);
-            if (rowEnd == sPtr) rowEnd = sPtr + 1;  // never stall on a single overlong glyph
-            rows[nRows++] = {sPtr, rowEnd};
-            sPtr = rowEnd;
-            while (sPtr < bEnd && *sPtr == ' ') ++sPtr;  // swallow the wrap-point space
-        }
+        ui::chat_emotes::EnsureLoaded();
+        bubbleRows = &ResolveBubbleRows(p, font, baseBpx, baseWrapW, baseEmoteAdv, kMaxRows, scratchRows);
     }
+    const int nRows = bubbleRows ? static_cast<int>(bubbleRows->size()) : 0;
     const float bubbleH = nRows > 0 ? rowH * static_cast<float>(nRows) + S(4.f) * s : 0.f;
 
     // Keep the whole nameplate on-screen: a peer in front of you whose head sits past a screen
@@ -155,25 +215,47 @@ void DrawNameplate(ImDrawList* dl, const coop::nameplate::Plate& p) {
                      textCol, outline, pingTxt);
     }
 
-    // The overhead chat bubble, the MTA and SAMP shape: the peer's last chat message, word-wrapped
-    // and centred above the nick, its own hold and fade multiplied into the plate's distance and
-    // occlusion alpha. Outlined text only, no backing box, like the plate. The rows were split
-    // above, before the clamp, which reserved their height; capped, so a max-length line cannot
-    // tower over the scene.
+    // The overhead chat bubble, the MTA and SAMP shape: the peer's last chat message as rich rows
+    // (inline emotes, [shake] and [rainbow], emote effects) centred above the nick, its own hold and
+    // fade multiplied into the plate's distance and occlusion alpha, with a pop-in slide and scale on
+    // arrival and a soft lift on the fade-out. Outlined text only, no backing box, like the plate.
+    // The rows were wrapped above, before the clamp, which reserved their height; capped, so a
+    // max-length line cannot tower over the scene.
     if (nRows > 0) {
-        const float ba = a * std::clamp(p.bubbleAlpha, 0.f, 1.f);
-        const ImU32 bCol = IM_COL32(255, 255, 255, static_cast<int>(ba * 235.f));
-        const ImU32 bOut = IM_COL32(0, 0, 0, static_cast<int>(ba * 205.f));
-        float y = textPos.y - S(4.f) * s - rowH * static_cast<float>(nRows);
-        for (int r = 0; r < nRows; ++r) {
-            char buf[224];
-            const size_t len = std::min(static_cast<size_t>(rows[r].e - rows[r].b),
-                                        sizeof(buf) - 1);
-            std::memcpy(buf, rows[r].b, len);
-            buf[len] = '\0';
-            const ImVec2 rsz = font->CalcTextSizeA(bpx, FLT_MAX, 0.f, buf);
-            TextOutlined(dl, font, bpx, ImVec2(ax - rsz.x * 0.5f, y), bCol, bOut, buf);
-            y += rowH;
+        constexpr float kAppearSec = 0.22f;
+        const float popT      = std::clamp(p.bubbleAgeSec / kAppearSec, 0.f, 1.f);
+        const float fadeIn    = EaseOutCubic(popT);
+        const float fadeOut   = std::clamp(p.bubbleAlpha, 0.f, 1.f);
+        const float popScale  = (0.82f + 0.18f * EaseOutBack(popT)) * (0.94f + 0.06f * fadeOut);
+        const float enterDrop = S(10.f) * s * (1.f - fadeIn);
+        const float exitLift  = S(6.f) * s * (1.f - fadeOut);
+
+        const float ba = a * fadeOut * fadeIn;
+        if (ba > 0.01f) {
+            const ImU32 bCol = IM_COL32(255, 255, 255, static_cast<int>(ba * 235.f));
+            const ImU32 bOut = IM_COL32(0, 0, 0, static_cast<int>(ba * 205.f));
+            const float scaleMul   = s * popScale;
+            const float scaledRowH = baseRowH * scaleMul;
+            const float outlinePx  = std::max(1.f, S(1.f) * s);
+            const float shakeAmp   = S(1.3f) * scaleMul;
+            const double nowSec    = ImGui::GetTime();
+            // One animation budget with the chat feed (ui/chat_emotes), so a [shake] bubble on every
+            // peer costs a bounded number of draws per frame.
+            ui::chat_emotes::AnimBudget& anim = ui::chat_emotes::FrameAnimBudget();
+
+            const float bottomY = textPos.y - S(4.f) * s + enterDrop - exitLift;
+            float y = bottomY - scaledRowH * static_cast<float>(nRows);
+            int animCharIdx = 0;
+
+            for (int r = 0; r < nRows; ++r) {
+                const auto& row = (*bubbleRows)[static_cast<size_t>(r)];
+                const float rowW = row.widthPx * scaleMul;
+                ui::chat_emotes::DrawRichRow(
+                    dl, row, font, baseBpx, baseRowH, baseBpx, baseEmoteAdv,
+                    ImVec2(ax - rowW * 0.5f, y), bCol, bCol, bOut, outlinePx,
+                    ba, nowSec, shakeAmp, anim, animCharIdx, scaleMul);
+                y += scaledRowH;
+            }
         }
     }
 

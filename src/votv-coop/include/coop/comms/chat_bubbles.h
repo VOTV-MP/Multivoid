@@ -29,9 +29,10 @@ inline constexpr uint64_t kFadeMs = 700;
 void OnChatLine(int slot, const char* utf8Text);
 
 // Copy slot's current bubble into out[kMaxBubbleBytes] and return the fade
-// alpha 0..1 (0 = no bubble; out untouched). Called by nameplate::Update per
-// visible plate (game thread).
-float BubbleForSlot(int slot, char* out);
+// alpha 0..1 (0 = no bubble; out untouched). If outAgeSec is non-null, writes
+// elapsed seconds since arrival when a bubble is active. Called by
+// nameplate::Update per visible plate (game thread).
+float BubbleForSlot(int slot, char* out, float* outAgeSec = nullptr);
 
 // Lifecycle: session start clears all (chat_sync Install seam); a disconnected
 // slot's bubble must not survive onto a reused slot.
