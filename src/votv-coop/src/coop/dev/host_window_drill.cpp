@@ -432,9 +432,16 @@ void OnMenuGone() {
 namespace {
 
 // A world loading under a held pointer: the menu is destroyed with no menu tick to say so, and the pointer would stay held
-// for the whole game that follows.
+// for the whole game that follows. After the Host press that is the intended result, not a fault.
 void OnWorldChange() noexcept {
     if (WhichArm() == Arm::Off || g_step == Step::Done || !ui::native_pointer::Held()) return;
+    // Host was pressed and step two read the press: the host's own travel is the result being waited for, and the world
+    // that comes up is judged at `hosting`. The pointer goes back now, since no menu tick will come to do it.
+    if (g_press == Press::Host && g_step == Step::Settled && HS::HostAttempted()) {
+        ui::native_pointer::Release();
+        Go(Step::WaitWorld);
+        return;
+    }
     Finish(RV::Outcome::Invalid, "the world changed while the drill held the pointer");
 }
 
