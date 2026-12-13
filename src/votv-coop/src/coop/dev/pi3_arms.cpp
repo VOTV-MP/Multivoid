@@ -63,6 +63,10 @@ const Spec kSpecs[kSpecCount] = {
      {kRewind, "PlaySound2D", "AddToViewport"}, {}, nullptr, true, 1000},
     {"client", L"wisp_p_C", L"/Game/objects/wisp_p.wisp_p_C", "wisp_p", {}, {}, nullptr, false,
      1000},
+    // wisp_g (puppet_identity's OnVariantPre): its sphere plays its widget and sound on this machine and sends what it
+    // touched to the backrooms. wisp_blu has no arm: its float field reached the spawner across the ring (own-contact).
+    {"wisp_g", L"wisp_g_C", L"/Game/objects/wisp_g.wisp_g_C", "wisp_g", {"PlaySound2D", "AddToViewport"}, {}, nullptr,
+     true, 2000},
 };
 
 #undef PI3_WISP_W_JUDGED
@@ -81,7 +85,7 @@ ArmId ArmFromName(const char* name) {
     static const struct { const char* name; ArmId arm; } kArms[] = {
         {"wisp_w", ArmId::WispW}, {"wisp_o", ArmId::WispO}, {"wisp_p", ArmId::WispP}, {"kelura", ArmId::Kelura},
         {"orborb", ArmId::Orborb}, {"orbbirth", ArmId::OrbBirth}, {"grunt", ArmId::Grunt},
-        {"control", ArmId::Control}, {"client", ArmId::Client},
+        {"control", ArmId::Control}, {"client", ArmId::Client}, {"wisp_g", ArmId::WispG},
     };
     for (const auto& a : kArms)
         if (name && std::strcmp(a.name, name) == 0) return a.arm;
@@ -99,6 +103,7 @@ const char* ArmName(ArmId arm) {
     case ArmId::Grunt: return "grunt";
     case ArmId::Control: return "control";
     case ArmId::Client: return "client";
+    case ArmId::WispG: return "wisp_g";
     case ArmId::Off: break;
     }
     return "off";
@@ -115,6 +120,7 @@ int SpecIdOf(ArmId arm, int leg) {
     case ArmId::Grunt: return kSpecGrunt;
     case ArmId::Control: return kSpecControl;
     case ArmId::Client: return leg == 3 ? kSpecClientReading : leg == 2 ? kSpecClientWispP : kSpecClientWispW;
+    case ArmId::WispG: return kSpecWispG;
     case ArmId::Off: break;
     }
     return kSpecWispW;

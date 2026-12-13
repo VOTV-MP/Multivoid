@@ -12,7 +12,7 @@ namespace coop::dev::pi3_drill::detail {
 
 constexpr int kMaxVerbs = 6;
 
-enum class ArmId : uint8_t { Off, WispW, WispO, WispP, Kelura, Orborb, OrbBirth, Grunt, Control, Client };
+enum class ArmId : uint8_t { Off, WispW, WispO, WispP, Kelura, Orborb, OrbBirth, Grunt, Control, Client, WispG };
 
 // The spawner's steps: Wait for the session and the observer, Apart (walk away from the still body), Face it, Rest
 // (the body comes to a stand), Spawn the site with the observer armed, Observe until the horizon. Hold is the
@@ -36,7 +36,7 @@ struct Spec {
 // The table's rows, in the order the arms use them: a row arm's own, the control's, and the client arm's three legs.
 enum SpecId : int {
     kSpecWispW, kSpecWispO, kSpecWispP, kSpecKelura, kSpecOrborb, kSpecOrbBirth, kSpecGrunt, kSpecControl,
-    kSpecClientWispW, kSpecClientWispP, kSpecClientReading,
+    kSpecClientWispW, kSpecClientWispP, kSpecClientReading, kSpecWispG,
     kSpecCount
 };
 const Spec& SpecOf(int id);

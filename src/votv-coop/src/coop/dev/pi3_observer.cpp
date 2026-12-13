@@ -66,6 +66,10 @@ UE_FACT_FN(kRowPi3ContactOrborb, "dev.pi3_drill", L"npc_orborb_C",
 UE_FACT_FN(kRowPi3ContactGrunt, "dev.pi3_drill", L"prop_grunt_C",
            L"BndEvt__prop_grunt_damageSphere_K2Node_ComponentBoundEvent_1_ComponentBeginOverlapSignature__DelegateSignature",
            Declared);
+// wisp_g's touch stub (puppet_identity's row wisp_g).
+UE_FACT_FN(kRowPi3ContactWispG, "dev.pi3_drill", L"wisp_g_C",
+           L"BndEvt__wisp_red_Sphere_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature",
+           Declared);
 
 // ---- the verbs ----
 
@@ -90,10 +94,11 @@ const ue_wrap::facts::Function* const kScripts[kScriptVerbs] = {
 };
 constexpr int kTagVerb = 0x50493300;  // 'PI3' and the verb
 
-constexpr int kContactCount = 6;
+constexpr int kContactCount = 7;
 const ue_wrap::facts::Function* const kContacts[kContactCount] = {
     &kRowPi3ContactWispW, &kRowPi3ContactWispO, &kRowPi3ContactWispP,
     &kRowPi3ContactKelura, &kRowPi3ContactOrborb, &kRowPi3ContactGrunt,
+    &kRowPi3ContactWispG,
 };
 constexpr int kTagContact = 0x50493400;  // 'PI3' and the contact
 
@@ -176,7 +181,7 @@ constexpr uint64_t kHookRetryMs = 500;
 
 // Each contact stub's OtherActor parameter, found by name at its first call; -1 when the stub has none.
 constexpr int32_t kUnread = INT32_MIN;
-int32_t g_actorOff[kContactCount] = {kUnread, kUnread, kUnread, kUnread, kUnread, kUnread};
+int32_t g_actorOff[kContactCount] = {kUnread, kUnread, kUnread, kUnread, kUnread, kUnread, kUnread};
 
 uint64_t Now() { return ::GetTickCount64(); }
 
