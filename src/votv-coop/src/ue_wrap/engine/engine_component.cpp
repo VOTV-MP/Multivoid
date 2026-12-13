@@ -230,17 +230,13 @@ bool SetComponentVisible(void* component, bool visible, bool propagate) {
     }
     {
         ParamFrame f(g_setVisFn);
-        f.Set<bool>(L"bNewVisibility", visible);
-        f.Set<bool>(L"bPropagateToChildren", propagate);
-        Call(component, f);
+        if (!f.Set<bool>(L"bNewVisibility", visible) || !f.Set<bool>(L"bPropagateToChildren", propagate) ||
+            !Call(component, f)) return false;
     }
     {
         ParamFrame f(g_setHiddenFn);
-        f.Set<bool>(L"NewHidden", !visible);  // UE4.27 param is "NewHidden" (no b prefix)
-        f.Set<bool>(L"bPropagateToChildren", propagate);
-        Call(component, f);
+        return f.Set<bool>(L"NewHidden", !visible) && f.Set<bool>(L"bPropagateToChildren", propagate) && Call(component, f);
     }
-    return true;
 }
 
 bool IsComponentVisible(void* component) {

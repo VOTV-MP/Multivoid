@@ -13,4 +13,7 @@ uint32_t ViewerWorld(int slot);
 void PrepareHandMirror(void* launcher);
 void OnWorldChange(bool disconnecting);
 
+bool DrillAim(bool redDirty, bool redFlags);
+bool DrillRocketRotation(bool red);
+
 }  // namespace coop::shots::rpg

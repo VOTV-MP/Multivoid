@@ -16,5 +16,7 @@ set(VOTVCOOP_SHOTS_SOURCES
     src/coop/shots/shot_registry.cpp
     src/coop/shots/shot_ring.cpp
     src/coop/shots/shot_show.cpp
+    src/coop/shots/shot_show_rpg.cpp
+    src/coop/shots/shot_view.cpp
     src/coop/shots/shot_wire.cpp
 )

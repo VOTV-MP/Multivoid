@@ -32,6 +32,7 @@ struct LaneCounters {
     uint64_t    judged = 0;
     uint64_t    judgedBy[kRowIdSpace] = {};
     uint64_t    refused = 0;
+    uint64_t    rpgEnvelopeRefused = 0;  // distinct rockets, not refused reports or individual poses
     ReasonCount reasons[kReasonCap] = {};
     size_t      nReasons = 0;
     uint64_t    waited = 0;

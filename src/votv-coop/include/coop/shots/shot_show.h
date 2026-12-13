@@ -36,6 +36,7 @@ bool Play(const coop::net::ShotCuePayload& p);
 // The actual transform sampled on the shooter. RPG copies never run a local trajectory or collision trace.
 void ApplyRpgPose(uint8_t shooter, uint32_t sample, const coop::net::RpgRocketPose& pose);
 void OnRpgShooterLeft(int slot);
+void* RpgCopyForDrill(uint8_t shooter, uint16_t seq);
 
 // Move the copies, end the ones past their life, struck or gone. Cheap while none is held; every tick.
 void Tick();

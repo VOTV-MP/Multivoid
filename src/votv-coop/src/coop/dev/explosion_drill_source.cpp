@@ -195,8 +195,9 @@ struct Scan {
     std::vector<void*>* out = nullptr;
     bool                newOnly = false;
 };
-void ScanFn(void* ctx, void* obj, int32_t) {
-    if (R::NameStartsWith(R::NameOf(obj), L"Default__")) return;
+void ScanFn(void* ctx, void* obj, int32_t index) {
+    // A destroyed actor can stay indexed as PendingKill until GC, past the shot's expiry.
+    if (!R::IsLiveByIndex(obj, index) || R::NameStartsWith(R::NameOf(obj), L"Default__")) return;
     auto* s = static_cast<Scan*>(ctx);
     if (s->newOnly)
         for (const ue_wrap::CachedObjRef& q : g_pre)
@@ -214,8 +215,8 @@ void SnapshotPre() {
         if (!c) continue;
         OI::ForEachInstance(
             c,
-            [](void*, void* obj, int32_t) {
-                if (R::NameStartsWith(R::NameOf(obj), L"Default__")) return;
+            [](void*, void* obj, int32_t index) {
+                if (!R::IsLiveByIndex(obj, index) || R::NameStartsWith(R::NameOf(obj), L"Default__")) return;
                 ue_wrap::CachedObjRef ref;
                 ref.Set(obj);
                 g_pre.push_back(ref);

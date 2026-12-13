@@ -1,6 +1,7 @@
 // coop/shots/shot_registry.cpp -- see coop/shots/shot_registry.h.
 
 #include "coop/shots/shot_registry.h"
+#include "coop/dev/rpg_hardening_drill.h"
 
 #include "coop/shots/shot_rows.h"
 
@@ -28,7 +29,7 @@ size_t   g_nRetire      = 0;
 uint16_t g_retireRpg[kCap] = {};
 size_t   g_nRetireRpg = 0;
 
-// The first lines of a session that say a live sticky bomb lost its entry.
+// Bound the warnings when only live launchers' shots remain.
 constexpr uint32_t kSaidCap = 20;
 uint32_t           g_lostSaid = 0;
 
@@ -41,9 +42,9 @@ bool IsSticky(uint8_t row) {
 // the question, and the world term of Alive is not part of it.
 bool ActorGone(const Entry& e) { return !e.ref.Is(e.ref.Raw()); }
 
-// Entry `i` leaves. A sticky bomb whose actor is gone and whose blast was never asked is not lost quietly: its shot's
-// number waits for TakeRetired. The list has a place for each entry the table can hold and TakeRetired empties it every
-// half second, so it does not fill.
+bool FlyingRpg(const Entry& e) { return e.info.row == kRpgRow && !e.asked; }
+
+// Losing a registry slot is not the actor's death. Only the latter can end a copy without a blast ask.
 void Erase(size_t i) {
     const Entry& gone = g_entries[i];
     if (gone.sticky) {
@@ -52,7 +53,7 @@ void Erase(size_t i) {
     }
     if (gone.info.row == kRpgRow) {
         --g_rpgs;
-        if (!gone.asked && g_nRetireRpg < kCap) g_retireRpg[g_nRetireRpg++] = gone.info.seq;
+        if (!gone.asked && ActorGone(gone) && g_nRetireRpg < kCap) g_retireRpg[g_nRetireRpg++] = gone.info.seq;
     }
     for (size_t j = i + 1; j < g_count; ++j) g_entries[j - 1] = g_entries[j];
     --g_count;
@@ -70,13 +71,19 @@ void Add(void* actor, const Info& info) {
     }
     if (g_count == kCap) {
         size_t victim = 0;
-        while (victim < g_count && g_entries[victim].sticky) ++victim;
+        const bool protectRpg = !dev::rpg_hardening_drill::Red(dev::rpg_hardening_drill::Fault::RegistryCapacity);
+        while (victim < g_count) {
+            const Entry& e = g_entries[victim];
+            if (e.asked || (!e.sticky && (!protectRpg || !FlyingRpg(e)))) break;
+            ++victim;
+        }
         if (victim == g_count) {
-            victim = 0;
             if (g_lostSaid < kSaidCap) {
                 ++g_lostSaid;
-                UE_LOGW("shots: a live sticky lost its registry entry seq=%u", static_cast<unsigned>(g_entries[0].info.seq));
+                UE_LOGW("shots: registry full of live launchers' shots, cannot track seq=%u row=%u",
+                        static_cast<unsigned>(info.seq), static_cast<unsigned>(info.row));
             }
+            return;
         }
         Erase(victim);
     }
@@ -114,7 +121,7 @@ void VisitFlyingRpgs(VisitRocket visit, void* context) {
     if (!g_rpgs) return;
     for (size_t i = 0; i < g_count; ++i) {
         const Entry& e = g_entries[i];
-        if (e.info.row != kRpgRow || e.asked) continue;
+        if (!FlyingRpg(e)) continue;
         if (void* actor = e.ref.Get()) visit(actor, e.info.seq, context);
     }
 }
