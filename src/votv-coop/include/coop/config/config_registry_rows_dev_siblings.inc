@@ -137,3 +137,5 @@
 #include "coop/config/config_registry_rows_dev_host_window.inc"
 // The server browser's resize drill: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_browser_resize.inc"
+// The Furfur lanes' drill and its red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_furfur.inc"

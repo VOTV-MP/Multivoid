@@ -147,6 +147,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::UpgradeIntent:
     case ReliableKind::WindowStroke:
     case ReliableKind::WindowWant:    // a client asks for the window's picture
+    case ReliableKind::FurfurSeen:    // a client's copy of a Furfur was spotted
     case ReliableKind::DoorVerbIntent:
     case ReliableKind::SleepingbagIntent:
     case ReliableKind::KeypadIntent:
@@ -336,6 +337,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::BuryState:
     case ReliableKind::BuryAnswer:
     case ReliableKind::ShotEffect:
+    case ReliableKind::FurfurState:
         return ClientAuthorship::Host;
     }
     return ClientAuthorship::NotAKind;  // a value that names no kind: refused like Host

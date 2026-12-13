@@ -18,6 +18,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/creatures/furfur_sight.h"  // OwnsDisappear
 #include "coop/net/session.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/script_gate.h"
@@ -246,8 +247,9 @@ constexpr Row kRows[] = {
     {&kRowBeginPlayPuffBurst,             "puffballExplosion.ReceiveBeginPlay"},
     // The host's minted bodies are inert on a client's mirror where they act on the shared world. A dodecahedron's laser shoots at
     // its begin play and every 0.05 s after: it damages whatever it hits, pushes physics bodies and bounces itself. A wendussy
-    // mints a totem every 30 s (spawnTotem) and, when it vanishes in view, a wendigoDreamer (disappear), all of which cross from
-    // the host. Its scare, its owner (player 0) and its camera reads stay the local player's own. A wasp swarm only chases and
+    // mints a totem every 30 s (spawnTotem), which crosses from the host; its vanishing in view (disappear) is
+    // coop/creatures/furfur_sight's, and this row refuses it only while that lane's own watch is not made, so a client's
+    // copy never runs its bones; its showing is coop/creatures/furfur_haunt's. A wasp swarm only chases and
     // stings player 0, the local player, and the dreamer and spore bodies hold no other world effect, so they run.
     {&kRowBeginPlayLaser,                 "doohickeyLazer.ReceiveBeginPlay"},
     // A fireball flies from its begin play (its physics sphere takes the Velocity) and blasts at what its tick strikes: the host's
@@ -294,6 +296,8 @@ SG::Verdict OnRowPre(const SG::Call& call) {
     if (!IsActiveClientSession()) return SG::Verdict::Run;
     const int row = call.tag - kTagBase;
     if (row < 0 || row >= kRowCount) return SG::Verdict::Run;
+    // The Furfur's disappear is the sight lane's to judge while its own watch is made; this row is its fallback.
+    if (kRows[row].row == &kRowDisappearWendussy && coop::furfur_sight::OwnsDisappear()) return SG::Verdict::Run;
     const std::uint64_t n = ++g_refused[row];
     if ((n & (n - 1)) == 0)
         UE_LOGI("spawn_authority[%s]: client-refuse %p (call #%llu)", kRows[row].tag, call.object,
