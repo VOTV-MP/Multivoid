@@ -1,9 +1,13 @@
 // coop/creatures/roach_sync.cpp -- see coop/creatures/roach_sync.h for the
 // design + the bytecode ground truth. Shapes reused: serverbox_sync (lazy
-// resolve + 1 Hz host poll + client apply of the host's row + connect
-// replay), prop lanes (IsLiveByIndex liveness on a tracked set).
+// resolve + the host's timed read + client apply of the host's row + connect
+// replay), prop lanes (IsLiveByIndex liveness on a tracked set). The host reads
+// its roaches at the snapshot pace (SendEveryMs) and a client walks its copies
+// between snapshots (roach_glide).
 
 #include "coop/creatures/roach_sync.h"
+
+#include "coop/creatures/roach_glide.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -41,10 +45,10 @@ namespace GT = ue_wrap::game_thread;
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 
-constexpr long long kPollIntervalMs     = 1000;   // host poll + client liveness scan
+constexpr long long kPollIntervalMs     = 1000;   // client liveness scan
 constexpr long long kKeepaliveMs        = 10000;  // periodic full resend (join/loss convergence)
-constexpr float     kDriftResendDist    = 25.f;   // any roach moved this far -> resend
-constexpr float     kApplyMoveEpsilon   = 1.f;    // skip SetWorldLocation under this delta
+constexpr float     kDriftResendDist    = 2.f;    // any roach moved this far -> resend
+constexpr float     kTurnResendDeg      = 3.f;    // or turned this far
 constexpr float     kApplyScaleEpsilon  = 0.05f;
 constexpr float     kAdjudicateRadius   = 200.f;  // RoachConsumed nearest-match cap
 constexpr int       kMaxIntentsPerTick  = 4;      // client consumption-intent send cap
@@ -60,7 +64,6 @@ void*   g_addRoachFn   = nullptr;  // addRoach(FVector Location, FVector Size, b
 void*   g_delRoachFn   = nullptr;  // deleteRoach(int32 IndexToRemove, bool crush)
 void*   g_getLocFn     = nullptr;  // USceneComponent::K2_GetComponentLocation
 void*   g_getScaleFn   = nullptr;  // USceneComponent::K2_GetComponentScale
-void*   g_setLocFn     = nullptr;  // USceneComponent::K2_SetWorldLocation
 void*   g_setScaleFn   = nullptr;  // USceneComponent::SetWorldScale3D
 std::chrono::steady_clock::time_point g_nextResolve{};
 int  g_postClassAttempts = 0;
@@ -71,7 +74,7 @@ struct Vec3 { float x, y, z; };
 
 bool Resolved() {
     return g_offMaster >= 0 && g_offRoaches >= 0 && g_addRoachFn && g_delRoachFn &&
-           g_getLocFn && g_getScaleFn && g_setLocFn && g_setScaleFn;
+           g_getLocFn && g_getScaleFn && g_setScaleFn;
 }
 
 void ResolvePass() {
@@ -91,7 +94,6 @@ void ResolvePass() {
     if (void* sceneCls = R::FindClass(L"SceneComponent")) {
         if (!g_getLocFn)   g_getLocFn   = R::FindFunction(sceneCls, L"K2_GetComponentLocation");
         if (!g_getScaleFn) g_getScaleFn = R::FindFunction(sceneCls, L"K2_GetComponentScale");
-        if (!g_setLocFn)   g_setLocFn   = R::FindFunction(sceneCls, L"K2_SetWorldLocation");
         if (!g_setScaleFn) g_setScaleFn = R::FindFunction(sceneCls, L"SetWorldScale3D");
     }
     if (Resolved()) {
@@ -151,15 +153,6 @@ bool GetCompScale(void* comp, Vec3& out) {
     return f.GetRaw(L"ReturnValue", &out, sizeof(out));
 }
 
-void SetCompLocation(void* comp, const Vec3& v) {
-    ue_wrap::ParamFrame f(g_setLocFn);
-    if (!f.valid()) return;
-    f.SetRaw(L"NewLocation", &v, sizeof(v));
-    f.Set<bool>(L"bSweep", false);
-    f.Set<bool>(L"bTeleport", true);
-    ue_wrap::Call(comp, f);
-}
-
 void SetCompScale(void* comp, float s) {
     Vec3 v{s, s, s};
     ue_wrap::ParamFrame f(g_setScaleFn);
@@ -182,12 +175,28 @@ long long NowMs() {
 
 long long g_lastPollMs = 0;
 
+// The host's snapshot pace: four a second, slowed by a tenth of a second a page past two and a half pages, so a full
+// infestation (15 pages) costs no more bytes a second than a small one. The client reads the same pace off a snapshot's
+// page count, the time its roaches take to walk to the snapshot's poses.
+long long SendEveryMs(int pages) { return std::max(250LL, 100LL * pages); }
+
+// A rotation axis on the wire, as UE's FRotator::CompressAxisToShort packs it: 65536 a turn.
+uint16_t PackAxis(float deg) {
+    return static_cast<uint16_t>(static_cast<int32_t>(std::lround(deg * 65536.f / 360.f)) & 0xFFFF);
+}
+float UnpackAxis(uint16_t v) { return static_cast<float>(v) * 360.f / 65536.f; }
+
 // ---- HOST: snapshot + change detection + paged send ----
-struct SnapEntry { Vec3 loc; float scale; };
+struct SnapEntry { Vec3 loc; float scale; ue_wrap::FRotator rot; };
 std::vector<SnapEntry> g_lastSent;    // baseline for drift detection
 uint32_t  g_seq = 0;
 long long g_lastSendMs = 0;
+int       g_lastPages = 1;            // the pages of the last snapshot sent: the host's pace
 void*     g_polledMaster = nullptr;   // re-prime on world/save reload
+
+uint32_t  g_dPagesSent = 0;           // [dev] the host's RoachState pages sent (DevRead)
+uint32_t  g_dSendFailed = 0;          // [dev] the host's failed sends
+uint32_t  g_dSentBehind = 0;          // [dev] broadcasts made while a world-ready slot's reliable backlog was not clear
 
 bool ReadSnapshot(void* master, std::vector<SnapEntry>& out) {
     std::vector<RoachSlot> slots;
@@ -197,6 +206,7 @@ bool ReadSnapshot(void* master, std::vector<SnapEntry>& out) {
     for (const auto& s : slots) {
         SnapEntry e{};
         if (!GetCompLocation(s.comp, e.loc)) continue;
+        ue_wrap::engine::TryGetComponentWorldRotation(s.comp, e.rot);
         Vec3 sc{1.f, 1.f, 1.f};
         GetCompScale(s.comp, sc);
         e.scale = sc.x;  // uniform (the game scales roaches uniformly)
@@ -211,6 +221,7 @@ bool SnapshotChanged(const std::vector<SnapEntry>& cur) {
     for (size_t i = 0; i < cur.size(); ++i) {
         if (Dist2(cur[i].loc, g_lastSent[i].loc) > d2) return true;
         if (std::fabs(cur[i].scale - g_lastSent[i].scale) > kApplyScaleEpsilon) return true;
+        if (ue_wrap::engine::RotatorAngleDeg(cur[i].rot, g_lastSent[i].rot) > kTurnResendDeg) return true;
     }
     return false;
 }
@@ -232,13 +243,16 @@ void SendSnapshot(coop::net::Session* s, const std::vector<SnapEntry>& snap, int
         int n = 0;
         for (; n < coop::net::kRoachEntriesPerPage && base + n < total; ++n) {
             const SnapEntry& e = snap[base + n];
-            p.entries[n] = {e.loc.x, e.loc.y, e.loc.z, e.scale};
+            p.entries[n] = {e.loc.x, e.loc.y, e.loc.z, e.scale, PackAxis(e.rot.Pitch), PackAxis(e.rot.Yaw),
+                            PackAxis(e.rot.Roll), 0};
         }
         p.entryCount = static_cast<uint8_t>(n);
         const bool ok = toSlot < 0
             ? s->SendReliable(coop::net::ReliableKind::RoachState, &p, sizeof(p))
             : s->SendReliableToSlot(toSlot, coop::net::ReliableKind::RoachState, &p, sizeof(p));
+        if (ok) ++g_dPagesSent;
         if (!ok) {
+            ++g_dSendFailed;
             UE_LOGW("roach_sync: RoachState send FAILED (seq=%u page %d/%d, toSlot=%d)",
                     g_seq, pg + 1, pages, toSlot);
             return;  // partial snapshot: receiver's seq/page assembly discards it
@@ -248,7 +262,9 @@ void SendSnapshot(coop::net::Session* s, const std::vector<SnapEntry>& snap, int
 
 // ---- CLIENT: page assembly + ordinal apply + local-consumption tracking ----
 uint32_t g_asmSeq = 0;
-uint16_t g_asmPagesGot = 0;      // bitmask (pageCount <= 11 for 128 roaches)
+uint16_t g_asmPagesGot = 0;      // bitmask (pageCount <= 15 for 128 roaches)
+static_assert((coop::net::kRoachSnapshotCap + coop::net::kRoachEntriesPerPage - 1) / coop::net::kRoachEntriesPerPage <= 16,
+              "a snapshot's pages must fit the 16-bit page mask");
 uint8_t  g_asmPageCount = 0;
 uint8_t  g_asmTotal = 0;
 SnapEntry g_asmEntries[coop::net::kRoachSnapshotCap];
@@ -409,6 +425,32 @@ void RollLooks() {
     }
 }
 
+long long g_lastApplyMs = 0;
+
+// The roaches of `slots` toward the first entries' poses, in order: glided, or set at once on the glide's red arm and
+// after a rebuild (`walk` false).
+void DriveRoaches(const std::vector<RoachSlot>& slots, const SnapEntry* entries, int n, bool walk, int pages) {
+    static const bool glideOff = coop::config::ResolveFlag(coop::config_registry::rows::roach_glide_off);
+    std::vector<coop::roach_glide::Target> targets;
+    targets.reserve(n);
+    for (int i = 0; i < n; ++i) {
+        const SnapEntry& e = entries[i];
+        targets.push_back({slots[i].comp, R::InternalIndexOf(slots[i].comp),
+                           {e.loc.x, e.loc.y, e.loc.z, e.rot.Pitch, e.rot.Yaw, e.rot.Roll}});
+    }
+    const long long now = NowMs();
+    // The walk lasts the time since the last snapshot when that is near the host's pace, else the pace itself (the
+    // first snapshot after a still spell).
+    const long long every = SendEveryMs(pages);
+    const long long since = now - g_lastApplyMs;
+    g_lastApplyMs = now;
+    if (!walk || glideOff) {
+        coop::roach_glide::Set(targets);
+        return;
+    }
+    coop::roach_glide::Start(targets, now, since >= every / 2 && since <= every * 2 ? since : every);
+}
+
 void ApplySnapshot(const SnapEntry* hostEntries, int hostTotal) {
     void* master = Master();
     if (!master) return;  // no world/master yet; the next snapshot re-delivers
@@ -421,14 +463,9 @@ void ApplySnapshot(const SnapEntry* hostEntries, int hostTotal) {
     ++g_dApplied;
 
     if (static_cast<int>(slots.size()) == total) {
-        // Ordinal drive: k-th local valid slot <- k-th snapshot entry.
+        // Ordinal drive: k-th local valid slot <- k-th snapshot entry, walked there (roach_glide).
+        DriveRoaches(slots, entries, total, /*walk*/ true, g_asmPageCount);
         for (int i = 0; i < total; ++i) {
-            Vec3 cur{};
-            const Vec3 want{entries[i].loc.x, entries[i].loc.y, entries[i].loc.z};
-            if (GetCompLocation(slots[i].comp, cur) &&
-                Dist2(cur, want) > kApplyMoveEpsilon * kApplyMoveEpsilon) {
-                SetCompLocation(slots[i].comp, want);
-            }
             Vec3 sc{1.f, 1.f, 1.f};
             if (GetCompScale(slots[i].comp, sc) &&
                 std::fabs(sc.x - entries[i].scale) > kApplyScaleEpsilon) {
@@ -439,6 +476,7 @@ void ApplySnapshot(const SnapEntry* hostEntries, int hostTotal) {
         // Population rebuild via the game's OWN mutators (array/Count/collision
         // stay SP-consistent). deleteRoach nulls the slot (no index shift), so
         // deleting in array order is safe; addRoach appends.
+        coop::roach_glide::Clear();
         for (const auto& s : slots) {
             ue_wrap::ParamFrame del(g_delRoachFn);
             if (!del.valid()) break;
@@ -464,6 +502,9 @@ void ApplySnapshot(const SnapEntry* hostEntries, int hostTotal) {
         // it took, so a rebuild that is refused some says how many, and the rebuild rate stays readable.
         std::vector<RoachSlot> added;
         ReadRoaches(master, added);
+        // addRoach places a roach upright; each takes the host's rotation at once. In order: past a refused add the
+        // poses are a roach off, until the next snapshot.
+        DriveRoaches(added, entries, std::min(total, static_cast<int>(added.size())), /*walk*/ false, g_asmPageCount);
         const int refused = total - static_cast<int>(added.size());
         UE_LOGI("roach_sync: client REBUILT population (%zu local -> %zu added of %d asked, the host has %d: the rest past "
                 "this player's 95 m or its cap)%s", slots.size(), added.size(), total, hostTotal,
@@ -525,12 +566,14 @@ void Tick() {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->connected()) return;
     const long long now = NowMs();
-    if (now - g_lastPollMs < kPollIntervalMs) return;
+    const bool host = s->role() == coop::net::Role::Host;
+    if (!host) coop::roach_glide::Frame(now);   // every frame: the roaches walk between snapshots
+    if (now - g_lastPollMs < (host ? SendEveryMs(g_lastPages) : kPollIntervalMs)) return;
     g_lastPollMs = now;
     ResolvePass();
     if (!Resolved()) return;
 
-    if (s->role() != coop::net::Role::Host) {
+    if (!host) {
         DetectLocalConsumption(s);
         if (g_haveApplied && (g_rollNow || now >= g_nextLookMs)) {
             const bool afterRebuild = g_rollNow;
@@ -542,7 +585,9 @@ void Tick() {
         return;
     }
 
-    // HOST: poll -> paged broadcast on change / drift / keepalive.
+    // HOST: a timed read -> paged broadcast on change / drift / keepalive. It stays a poll: a roach is a component the
+    // master's own tick walks, and neither the master nor the component announces a step, a turn or a new roach. The read is
+    // the snapshot pace (SendEveryMs), the roaches array alone, never an object-array scan.
     void* master = Master();
     if (!master) return;
     std::vector<SnapEntry> snap;
@@ -559,10 +604,18 @@ void Tick() {
     const bool keepalive = (now - g_lastSendMs >= kKeepaliveMs) &&
                            (!snap.empty() || !g_lastSent.empty());
     if (!changed && !keepalive) return;
+    // No world-ready client: nothing would take the pages (the send path drops them to a joiner), and its world-ready
+    // replay (QueueConnectBroadcastForSlot) sends the whole population then.
+    if (!s->AnyWorldReadyPeer()) return;
+    for (int slot = 1; slot < coop::players::kMaxPeers; ++slot)
+        if (s->IsSlotWorldReady(slot) && !s->SlotBacklogClear(slot)) { ++g_dSentBehind; break; }
+    const bool population = snap.size() != g_lastSent.size();
     g_lastSent = snap;
     g_lastSendMs = now;
+    g_lastPages = std::max(1, (static_cast<int>(snap.size()) + coop::net::kRoachEntriesPerPage - 1) /
+                                  coop::net::kRoachEntriesPerPage);
     SendSnapshot(s, snap, -1);
-    if (changed)
+    if (population)
         UE_LOGI("roach_sync: host broadcast %zu roach(es) (seq=%u)", snap.size(), g_seq);
 }
 
@@ -590,7 +643,8 @@ void OnState(const coop::net::RoachStatePayload& payload) {
     const int base = payload.page * coop::net::kRoachEntriesPerPage;
     for (int i = 0; i < payload.entryCount && base + i < coop::net::kRoachSnapshotCap; ++i) {
         const auto& e = payload.entries[i];
-        g_asmEntries[base + i] = SnapEntry{{e.x, e.y, e.z}, e.scale};
+        g_asmEntries[base + i] = SnapEntry{{e.x, e.y, e.z}, e.scale,
+                                           ue_wrap::FRotator{UnpackAxis(e.pitch), UnpackAxis(e.yaw), UnpackAxis(e.roll)}};
     }
     g_asmPagesGot |= static_cast<uint16_t>(1u << payload.page);
     const uint16_t want = static_cast<uint16_t>((1u << g_asmPageCount) - 1u);
@@ -658,6 +712,9 @@ DevReading DevRead() {
     r.rollSaw = g_dRollSaw;
     r.intervalMs = g_lookEveryMs;
     r.intervalFailed = g_dIntervalFailed;
+    r.pagesSent = g_dPagesSent;
+    r.sendFailed = g_dSendFailed;
+    r.sentBehind = g_dSentBehind;
     void* const master = Master();
     std::vector<RoachSlot> slots;
     ReadRoaches(master, slots);
