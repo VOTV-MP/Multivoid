@@ -1814,6 +1814,16 @@ enum class ReliableKind : uint16_t {
     // answers on the picture lane (object-content kind 3) to that slot alone, at most one in 5 s per slot, a repeat dropped and counted. Never
     // relayed; not pre-world. WindowWantPayload.
     WindowWant = 446,
+    // CLIENT->HOST a client's use of an ATM (coop/items/atm_intent): a held bill put in, or a withdrawal of the bills its
+    // screen counted. The host checks the asker's reach, reads the bill from its record of the asker's hand, prices a
+    // withdrawal from its own screen and balance, and runs the ATM's own verb on its copy. Never relayed. AtmAskPayload.
+    AtmAsk = 530,
+    // HOST->the asker: a deposit's answer (granted: the held bill is spent; refused: it stays in hand). Never relayed.
+    // AtmAnswerPayload.
+    AtmAnswer = 531,
+    // CLIENT->HOST an achievement or advancement this client completed (coop/world/award_share): its kind and name. The
+    // host pays its own table's award for that name once per save. Never relayed. AwardClaimPayload.
+    AwardClaim = 532,
 };
 
 #pragma pack(push, 1)
@@ -4368,6 +4378,41 @@ struct WindowWantPayload {
     uint64_t key;  // 8
 };
 static_assert(sizeof(WindowWantPayload) == 8, "WindowWantPayload must be 8 bytes");
+
+// A client's use of an ATM (AtmAsk). The ATM by where the asker's copy stands (an ATM is a placed actor with no element
+// id); a deposit's own number for the bill held, or a withdrawal's count of each bill type in the screen's list order,
+// with the list's length and a hash of its names so a list of another order is refused. The bill's name, the price and
+// the balance are the host's own.
+inline constexpr uint8_t kAtmMaxBills = 24;
+inline constexpr uint8_t kAtmMaxCount = 250;        // the screen's own cap on one bill type
+enum class AtmOp : uint8_t { Deposit = 1, Withdraw = 2 };
+struct AtmAskPayload {
+    float    atX, atY, atZ;              // 12 -- the ATM's location on the asker's copy
+    uint8_t  op;                         // 1  -- AtmOp
+    uint8_t  billCount;                  // 1  -- Withdraw: the screen list's length, 1..kAtmMaxBills; Deposit: 0
+    uint16_t pad;                        // 2  -- zeroed
+    uint32_t nonce;                      // 4  -- Deposit: the asker's own number for the held bill; Withdraw: 0
+    uint32_t namesHash;                  // 4  -- Withdraw: FNV-1a of the list's lowercase names in order; Deposit: 0
+    uint8_t  counts[kAtmMaxBills];       // 24 -- Withdraw: each type's count, 0..kAtmMaxCount, zero past billCount
+};
+static_assert(sizeof(AtmAskPayload) == 48, "AtmAskPayload must be 48 bytes");
+// The host's answer to a deposit (AtmAnswer).
+struct AtmAnswerPayload {
+    uint32_t nonce;      // 4 -- the deposit's own number
+    uint8_t  granted;    // 1 -- 1: the bill was paid, 0: refused
+    uint8_t  pad[3];     // 3 -- zeroed
+};
+static_assert(sizeof(AtmAnswerPayload) == 8, "AtmAnswerPayload must be 8 bytes");
+
+// An achievement or advancement a client completed (AwardClaim): the kind and the entry's name, printable ASCII. The award
+// is the host's own table's.
+struct AwardClaimPayload {
+    uint8_t kind;        // 1  -- 1 achievement, 2 advancement
+    uint8_t len;         // 1  -- the name's length, 1..60
+    uint8_t pad[2];      // 2  -- zeroed
+    char    name[60];    // 60 -- the entry's name, not NUL-terminated
+};
+static_assert(sizeof(AwardClaimPayload) == 64, "AwardClaimPayload must be 64 bytes");
 
 static_assert(sizeof(BroomStrokePayload) == 48, "BroomStrokePayload must be 48 bytes");
 static_assert(sizeof(BroomStrokePayload) <= 256 - 20 - 8,

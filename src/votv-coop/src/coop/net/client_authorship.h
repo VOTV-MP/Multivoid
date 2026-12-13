@@ -166,6 +166,8 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::StatOrderReply:
     case ReliableKind::StatQueryReply:
     case ReliableKind::PointSackRedeem:
+    case ReliableKind::AtmAsk:
+    case ReliableKind::AwardClaim:
     case ReliableKind::CoffeeActionIntent:
     case ReliableKind::CrematorIntent:
     case ReliableKind::CargoLiftIntent:
@@ -212,6 +214,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::WeatherState:
     case ReliableKind::RedSky:
     case ReliableKind::BadSun:
+    case ReliableKind::AtmAnswer:
     case ReliableKind::CreatureEventActive:
     case ReliableKind::LightningStrike:
     case ReliableKind::ExplosionSpawn:
