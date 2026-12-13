@@ -37,6 +37,8 @@
 #include "coop/config/config_registry_rows_dev_cremator.inc"
 // The cremator's fuel lane: its red arms, their own file, one concept.
 #include "coop/config/config_registry_rows_dev_cremator_fuel.inc"
+// The radar panel's module lane: its drill and red arms, their own file, one concept.
+#include "coop/config/config_registry_rows_dev_radar.inc"
 
 // The woodchipper lane's drill and red arms: their own file, one concept, included as _dev_cremator.inc is above.
 #include "coop/config/config_registry_rows_dev_woodchipper.inc"
