@@ -426,9 +426,8 @@ that call sends the sound when the calling function is on the lane's list: a pla
 player ran it, or the host's world, from the host (`SoundAt`). A sound crosses as an index into a table every peer
 builds the same way, never as a path: the distinct impact sounds of the game's `list_physSound` table (34 on this build),
 the knocker's knock, the church's bell, the analyzer's spark, the cleaning sounds and the RPG's mode switch, sorted by path
-(`coop/world/sound_catalog`), read through
-a verified walk of the table (`ue_wrap/world/physsound_table`). Each entry carries the callers that may play it, its attenuation and the
-volume and pitch its callers pass, so the wire holds the index, the place, the volume and pitch (clamped to the entry's
+(`coop/world/sound_catalog`), read through a verified walk of the table (`ue_wrap/world/physsound_table`).
+Each entry carries the callers that may play it, its attenuation and the volume and pitch its callers pass, so the wire holds the index, the place, the volume and pitch (clamped to the entry's
 range) and the sender's table digest; a receiver whose own digest differs drops the sound `[?]`. A table that cannot be
 read yet is tried again at the next need, and until it builds a peer sends nothing and drops what it receives.
 

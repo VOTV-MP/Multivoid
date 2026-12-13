@@ -7,9 +7,13 @@
 #include "coop/net/net_clock.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
+#include "coop/player/hit_judge.h"
 #include "coop/player/players_registry.h"
+#include "coop/player/puppet_drive.h"
+#include "coop/player/remote_player.h"
 #include "coop/player/roster_ledger.h"
 #include "coop/session/net_pump.h"
+#include "coop/shots/shot_counters.h"
 #include "coop/shots/shot_cue.h"
 #include "coop/shots/shot_judge.h"
 #include "coop/shots/shot_outbox.h"
@@ -29,6 +33,7 @@ namespace {
 
 namespace E = ue_wrap::engine;
 namespace Gun = ue_wrap::rpg;
+namespace H = dev::rpg_hardening_drill;
 using coop::players::SlotMask;
 using ue_wrap::FRotator;
 using ue_wrap::FVector;
@@ -38,28 +43,50 @@ constexpr uint64_t kWarningIntervalMs = 5000;
 constexpr int kHostSlot = 0;
 static_assert(registry::kCap <= net::kRpgPoseGroups * net::kRpgPoseRowsPerGroup);
 
+// The laser is the end of the launcher's look trace: prop_funGun_rpg_C's look traces 10000 cm from the holder's eye view
+// point along its forward. The host holds a client's point to that reach from the puppet's eye, plus slack for the eye's
+// lag, and to the puppet's streamed aim beyond kLaserNearCm, where the eye's lag no longer turns the direction around.
+constexpr float kLaserTraceCm = 10000.f;
+constexpr float kLaserSlackCm = 500.f;
+constexpr float kLaserNearCm = 300.f;
+
 struct Aim {
     uint64_t untilMs = 0;
     FVector point;
     ue_wrap::CachedObjRef mirror;
     bool shown = false;
     bool dirty = false;
+    bool rebind = true;  // a hand mirror was made for the slot (or none was looked for yet)
 };
 
 std::array<Aim, net::kMaxPeers> g_aim;
+Aim g_drillAim;
 std::array<uint32_t, net::kMaxPeers> g_viewerWorld{1};
 uint32_t g_nextViewerWorld = 1;
 uint32_t g_sample = 0;
 uint64_t g_nextSampleMs = 0;
 uint64_t g_sendOffUntil = 0;
 bool g_ownAim = false;
+std::array<bool, net::kMaxPeers> g_laserSaid{};
 
-void ReportReadFailure(const char* field) {
-    static uint64_t nextWarningMs = 0;
+// Each field that fails to read is warned of on its own 5 s timer, with how often it has failed.
+enum Field : uint8_t { kMirrorAim, kOldMirror, kDepartedMirror, kRocket, kOwnAim, kMirrorSetup, kFieldCount };
+constexpr const char* kFieldNames[kFieldCount] = {"mirrored aim particle", "previous mirrored aim particle",
+                                                  "departed mirrored aim particle", "rocket transform", "aim particle",
+                                                  "RPG hand mirror setup"};
+struct Warning {
+    uint64_t nextMs = 0;
+    uint32_t count = 0;
+};
+std::array<Warning, kFieldCount> g_warnings;
+
+void ReportReadFailure(Field field) {
+    Warning& w = g_warnings[field];
+    ++w.count;
     const uint64_t now = net::NowMs();
-    if (now < nextWarningMs) return;
-    UE_LOGW("rpg: could not sample %s", field);
-    nextWarningMs = now + kWarningIntervalMs;
+    if (now < w.nextMs) return;
+    UE_LOGW("rpg: could not sample %s (#%u)", kFieldNames[field], w.count);
+    w.nextMs = now + kWarningIntervalMs;
 }
 
 bool PointFinite(const FVector& p) {
@@ -67,6 +94,8 @@ bool PointFinite(const FVector& p) {
 }
 
 FVector Point(const float (&p)[3]) { return {p[0], p[1], p[2]}; }
+
+bool Same(const FVector& a, const FVector& b) { return a.X == b.X && a.Y == b.Y && a.Z == b.Z; }
 
 void SetPoint(float (&out)[3], const FVector& p) {
     out[0] = p.X;
@@ -78,55 +107,56 @@ bool HandIsRpg(int slot) {
     return hand_item::HeldClassIsA(static_cast<uint8_t>(slot), FindRow(kRpgRow)->heldClass);
 }
 
-using AimWriter = bool (*)(void*, bool, const FVector*);
-
-bool WriteAimState(void* mirror, Aim& aim, bool show, AimWriter write,
-                   bool clearBeforeWrite = false, bool skipCleanWrite = false) {
-    const bool changed = show != aim.shown || aim.dirty;
-    if (skipCleanWrite && !changed) return true;
-    const FVector* point = show && changed ? &aim.point : nullptr;
-    if (clearBeforeWrite) aim.dirty = false;
-    if (!write(mirror, show, point)) return false;
+// The point goes with the write when the aim changed; a write that fails leaves it dirty for the next one.
+bool WriteAimState(void* mirror, Aim& aim, bool show) {
+    const FVector* point = show && (show != aim.shown || aim.dirty) ? &aim.point : nullptr;
+    if (H::Red(H::Fault::AimDirty)) aim.dirty = false;  // [dev] the red: a failed write forgets its point
+    if (H::FailAimWrite() || !Gun::SetAimPoint(mirror, show, point)) return false;
     aim.shown = show;
     aim.dirty = false;
     return true;
 }
 
-void WriteAim(int slot, Aim& aim, uint64_t now) {
+// The slot's hand mirror as hand_item holds it now. A previous mirror that will not hide is said and let go: the new one
+// is bound all the same.
+void Rebind(int slot, Aim& aim) {
+    aim.rebind = false;
     void* mirror = hand_item::MirrorActorForSlot(static_cast<uint8_t>(slot));
-    if (!aim.mirror.Is(mirror)) {
-        if (void* old = aim.mirror.Get(); old && !Gun::SetAimPoint(old, false)) {
-            static uint64_t nextWarningMs = 0;
-            if (now >= nextWarningMs) {
-                UE_LOGW("rpg: could not hide previous mirrored aim particle slot=%d", slot);
-                nextWarningMs = now + kWarningIntervalMs;
-            }
-            return;
-        }
-        aim.mirror.Reset();
-        aim.shown = false;
-        if (!Gun::IsLauncher(mirror)) return;
-        aim.mirror.Set(mirror);
-        aim.dirty = true;
-    }
+    if (aim.mirror.Is(mirror)) return;
+    if (void* old = aim.mirror.Get(); old && !Gun::SetAimPoint(old, false)) ReportReadFailure(kOldMirror);
+    aim.mirror.Reset();
+    aim.shown = false;
+    aim.dirty = true;
+    if (Gun::IsLauncher(mirror)) aim.mirror.Set(mirror);
+}
+
+void WriteAim(int slot, Aim& aim, uint64_t now) {
     const bool show = now < aim.untilMs;
+    if (!show) aim.untilMs = 0;
+    if (aim.rebind || (show && !aim.mirror.Get())) Rebind(slot, aim);
+    void* mirror = aim.mirror.Get();
+    if (!mirror) {
+        // Nothing to show it on; the next mirror made for the slot rebinds.
+        aim.shown = show;
+        aim.dirty = false;
+        return;
+    }
     const bool changed = show != aim.shown || aim.dirty;
-    if (!WriteAimState(mirror, aim, show, &Gun::SetAimPoint)) return ReportReadFailure("mirrored aim particle");
-    if (changed && dev::rpg_guidance_drill::Measuring())
-        dev::rpg_guidance_drill::ObserveAim(mirror, show, aim.point);
+    if (!WriteAimState(mirror, aim, show)) return ReportReadFailure(kMirrorAim);
+    if (changed && dev::rpg_guidance_drill::Measuring()) dev::rpg_guidance_drill::ObserveAim(mirror, show, aim.point);
 }
 
 void ClearShooter(int slot) {
     Aim& aim = g_aim[slot];
-    if (void* mirror = aim.mirror.Get(); mirror && !Gun::SetAimPoint(mirror, false))
-        ReportReadFailure("departed mirrored aim particle");
+    if (void* mirror = aim.mirror.Get(); mirror && !Gun::SetAimPoint(mirror, false)) ReportReadFailure(kDepartedMirror);
     aim = Aim{};
+    g_laserSaid[slot] = false;
     show::OnRpgShooterLeft(slot);
 }
 
 void OnSlotReplaced(int slot, const roster_ledger::Row& old, const roster_ledger::Row&) {
     if (!old.occupied()) return;
-    if (!dev::rpg_hardening_drill::Red(dev::rpg_hardening_drill::Fault::Occupant)) ClearShooter(slot);
+    if (!H::Red(H::Fault::Occupant)) ClearShooter(slot);  // [dev] the red: the old occupant's copies stay
     if (slot != kHostSlot) g_viewerWorld[slot] = 0;
 }
 
@@ -150,17 +180,53 @@ void Apply(int shooter, const net::RpgPoseBody& pose, uint64_t now) {
     if (pose.group == 0 && pose.laserState != net::RpgLaser::Unavailable) {
         Aim& aim = g_aim[shooter];
         const bool visible = pose.laserState == net::RpgLaser::On;
-        aim.point = visible ? Point(pose.laser) : FVector{};
+        const FVector point = visible ? Point(pose.laser) : FVector{};
+        // A lease edge is a change of its own (Tick); a point moved under a shown laser marks the aim.
+        if (visible && !Same(point, aim.point)) aim.dirty = true;
+        aim.point = point;
         aim.untilMs = visible ? now + kAimLeaseMs : 0;
-        aim.dirty = true;
     }
     for (int i = 0; i < pose.count; ++i)
         show::ApplyRpgPose(static_cast<uint8_t>(shooter), pose.sample, pose.rockets[i]);
 }
 
+// HOST: a client's laser point lies within its look trace's reach of the puppet's eye and along its streamed aim.
+const char* LaserRefusal(int shooter, const float (&laser)[3]) {
+    if (H::Red(H::Fault::LaserReach)) return nullptr;  // [dev] the red: the point is taken as it came
+    coop::RemotePlayer& rp = coop::puppet_drive::Puppet(shooter);
+    FVector eye{};
+    if (!rp.valid() || !rp.HasPose() || !rp.TryGetEyePosition(eye)) return "laser with no eye";
+    const FVector at = Point(laser);
+    const float dx = at.X - eye.X, dy = at.Y - eye.Y, dz = at.Z - eye.Z;
+    const float distance = std::sqrt(dx * dx + dy * dy + dz * dz);
+    if (!(distance <= kLaserTraceCm + kLaserSlackCm)) return "laser out of reach";
+    if (distance > kLaserNearCm &&
+        !(hit_judge::FacingCosine(rp.GetLatestAimDirection(), eye, at) >= hit_judge::kFacingCosine))
+        return "laser not facing";
+    return nullptr;
+}
+
+void JudgeLaser(int shooter, net::RpgPoseBody& pose) {
+    if (shooter == kHostSlot || pose.group != 0) return;
+    if (!HandIsRpg(shooter)) {
+        pose.laserState = net::RpgLaser::Off;
+        return;
+    }
+    if (pose.laserState != net::RpgLaser::On) return;
+    const char* why = LaserRefusal(shooter, pose.laser);
+    H::OnLaserJudged(shooter, pose.laser, why == nullptr);
+    if (!why) return;
+    pose.laserState = net::RpgLaser::Off;
+    ++detail::MutCounters().rpgLaserRefused;
+    if (!g_laserSaid[shooter]) {
+        g_laserSaid[shooter] = true;
+        UE_LOGI("shots: RPG laser refused slot=%d (%s); counted from here on", shooter, why);
+    }
+}
+
 void JudgeAndRelay(net::Session& session, int shooter, net::RpgPoseBody& pose, uint64_t now) {
     const SlotMask viewers = Viewers(session, shooter);
-    if (shooter != kHostSlot && pose.group == 0 && !HandIsRpg(shooter)) pose.laserState = net::RpgLaser::Off;
+    JudgeLaser(shooter, pose);
     int accepted = 0;
     for (int i = 0; i < pose.count; ++i) {
         if (judge::PrepareRpgPose(static_cast<uint8_t>(shooter), pose.sample, pose.rockets[i], now, viewers))
@@ -176,16 +242,17 @@ struct OwnFlight {
     int n = 0;
 };
 
-using DirectionReader = FVector (*)(void*);
-
-bool PackRocketPose(net::RpgRocketPose& rocket, uint16_t seq, Gun::RocketPoseRead read,
-                    const FVector& pos, FRotator rot, void* actor, DirectionReader readDirection,
-                    bool dropPartial = false) {
+// A rocket's sampled pose. A rotation that does not read is the actor's forward, so the pose still carries the place.
+bool PackRocketPose(void* actor, uint16_t seq, net::RpgRocketPose& rocket) {
+    FVector pos{};
+    FRotator rot{};
+    auto read = Gun::ReadRocketPose(actor, pos, rot);
+    if (read == Gun::RocketPoseRead::Complete && H::FailRotationRead()) read = Gun::RocketPoseRead::PositionOnly;
     if (read == Gun::RocketPoseRead::Unavailable || !PointFinite(pos)) return false;
     if (read == Gun::RocketPoseRead::PositionOnly || !std::isfinite(rot.Pitch) ||
         !std::isfinite(rot.Yaw) || !std::isfinite(rot.Roll)) {
-        if (dropPartial) return false;
-        const FVector direction = readDirection(actor);
+        if (H::Red(H::Fault::Rotation)) return false;  // [dev] the red: a partial read drops the pose
+        const FVector direction = E::GetActorForwardVector(actor);
         const float length = std::hypot(direction.X, direction.Y, direction.Z);
         if (!std::isfinite(length) || length == 0.f) return false;
         rot = FacingOf(FVector{direction.X / length, direction.Y / length, direction.Z / length});
@@ -199,12 +266,8 @@ bool PackRocketPose(net::RpgRocketPose& rocket, uint16_t seq, Gun::RocketPoseRea
 }
 
 void SampleRocket(void* actor, uint16_t seq, void* context) {
-    FVector pos{};
-    FRotator rot{};
     net::RpgRocketPose rocket{};
-    const auto read = Gun::ReadRocketPose(actor, pos, rot);
-    if (!PackRocketPose(rocket, seq, read, pos, rot, actor, &E::GetActorForwardVector))
-        return ReportReadFailure("rocket transform");
+    if (!PackRocketPose(actor, seq, rocket)) return ReportReadFailure(kRocket);
     auto& frame = *static_cast<OwnFlight*>(context);
     net::RpgPoseBody& pose = frame.poses[frame.n++ / net::kRpgPoseRowsPerGroup];
     pose.rockets[pose.count++] = rocket;
@@ -231,7 +294,7 @@ void SampleOwn(net::Session& session, uint64_t now) {
     void* launcher = hand_item::LocalHandActor();
     const bool aimRead = !Gun::IsLauncher(launcher) || (Gun::ReadAimPoint(launcher, visible, point) && PointFinite(point));
     if (!aimRead) {
-        ReportReadFailure("aim particle");
+        ReportReadFailure(kOwnAim);
     } else {
         if (g_ownAim && !visible) g_sendOffUntil = now + kAimLeaseMs;
         g_ownAim = visible;
@@ -278,10 +341,10 @@ void Tick(net::Session& session) {
             if (host) JudgeAndRelay(session, slot, pose, now);
             else Apply(slot, pose, now);
         }
+        // Written on a change alone: a moved point, a lease's start or end, a new mirror. Nothing else moves the mirror's
+        // particle, since the mirror's tick is off (PrepareHandMirror), so there is no drift to read for.
         Aim& aim = g_aim[slot];
-        if (!aim.untilMs && !aim.mirror.Raw() && !aim.dirty) continue;
-        if (now >= aim.untilMs) aim.untilMs = 0;
-        WriteAim(slot, aim, now);
+        if (aim.dirty || aim.rebind || aim.shown != (now < aim.untilMs)) WriteAim(slot, aim, now);
     }
 }
 
@@ -292,64 +355,41 @@ void OnPeerWorldReady(int slot) {
 
 uint32_t ViewerWorld(int slot) { return g_viewerWorld[slot]; }
 
-void PrepareHandMirror(void* launcher) {
+void PrepareHandMirror(uint8_t slot, void* launcher) {
+    if (slot < net::kMaxPeers) g_aim[slot].rebind = true;
     if (!Gun::IsLauncher(launcher)) return;
-    if (!E::SetActorTickEnabled(launcher, false) || !Gun::PrepareAimPointMirror(launcher))
-        ReportReadFailure("RPG hand mirror setup");
+    if (!E::SetActorTickEnabled(launcher, false) || !Gun::PrepareAimPointMirror(launcher)) ReportReadFailure(kMirrorSetup);
 }
 
 void OnWorldChange(bool disconnecting) {
     if (disconnecting) {
         for (int slot = 0; slot < net::kMaxPeers; ++slot) ClearShooter(slot);
         g_viewerWorld = {1};
+        g_warnings = {};
     }
     g_aim = {};
+    g_laserSaid = {};
     g_nextSampleMs = 0;
     g_sendOffUntil = 0;
     g_ownAim = false;
 }
 
-bool DrillAim(bool redDirty, bool redFlags) {
-    struct Particle {
-        FVector position{};
-        bool visible = true;
-        bool hidden = false;
-        bool failMove = true;
-    } particle;
-    const AimWriter write = [](void* mirror, bool show, const FVector* point) {
-        auto& state = *static_cast<Particle*>(mirror);
-        if (point) {
-            if (state.failMove) {
-                state.failMove = false;
-                return false;
-            }
-            state.position = *point;
-        }
-        state.visible = show;
-        state.hidden = !show;
-        return true;
-    };
-    Aim aim;
-    aim.shown = true;
-    aim.dirty = true;
-    aim.point = {123.f, 456.f, 789.f};
-    if (WriteAimState(&particle, aim, true, write, redDirty, redFlags)) return false;
-    if (!WriteAimState(&particle, aim, true, write, redDirty, redFlags) || aim.dirty ||
-        particle.position.X != aim.point.X || particle.position.Y != aim.point.Y ||
-        particle.position.Z != aim.point.Z) return false;
-    particle.visible = false;
-    if (!WriteAimState(&particle, aim, true, write, redDirty, redFlags) || !particle.visible) return false;
-    particle.hidden = true;
-    return WriteAimState(&particle, aim, true, write, redDirty, redFlags) && !particle.hidden;
+void OnSlotReplacedForDrill(int slot) {
+    roster_ledger::Row old;
+    old.playerNo = 1;
+    OnSlotReplaced(slot, old, roster_ledger::Row{});
 }
 
-bool DrillRocketRotation(bool red) {
-    net::RpgRocketPose pose{};
-    const FVector position{123.f, 456.f, 789.f};
-    const DirectionReader direction = [](void*) { return FVector{0.f, 1.f, 0.f}; };
-    return PackRocketPose(pose, 42, Gun::RocketPoseRead::PositionOnly, position, {}, nullptr, direction, red) &&
-           pose.shotSeq == 42 && pose.pos[0] == position.X && pose.pos[1] == position.Y && pose.pos[2] == position.Z &&
-           pose.rot[0] == 0.f && std::abs(pose.rot[1] - 90.f) < .01f && pose.rot[2] == 0.f;
+bool WriteAimForDrill(void* launcher, bool show, const FVector* point) {
+    if (point) {
+        g_drillAim.point = *point;
+        g_drillAim.dirty = true;
+    }
+    return WriteAimState(launcher, g_drillAim, show);
 }
+
+void ResetAimForDrill() { g_drillAim = Aim{}; }
+
+bool PackRocketPoseForDrill(void* actor, uint16_t seq, net::RpgRocketPose& out) { return PackRocketPose(actor, seq, out); }
 
 }  // namespace coop::shots::rpg

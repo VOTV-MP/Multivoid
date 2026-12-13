@@ -27,6 +27,10 @@ struct Entry {
     bool     blastSpent = false;
     bool     expiryNoted = false;  // its life has passed and the ring has counted that
     bool     rpgEnvelopeNoted = false;  // count the first rejected pose, still check every sample
+    bool     rpgStepNoted = false;      // the same for a pose that leapt from the last one taken
+    bool     rpgHaveLast = false;       // an RPG pose was taken: rpgLast is where, rpgLastMs when
+    float    rpgLast[3] = {};
+    uint64_t rpgLastMs = 0;
     float    origin[3]  = {};
     float    dir[3]     = {};
     float    end[3]     = {};

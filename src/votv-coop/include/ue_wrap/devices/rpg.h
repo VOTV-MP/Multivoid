@@ -12,5 +12,7 @@ bool MoveRocketCopy(void* rocket, const FVector& position, const FRotator& rotat
 bool ReadAimPoint(void* launcher, bool& visible, FVector& point);
 bool PrepareAimPointMirror(void* launcher);
 bool SetAimPoint(void* launcher, bool visible, const FVector* point = nullptr);
+// [dev] The hardening drill's aim_flags red: SetAimPoint makes no Activate call, as if that call were reverted.
+void SkipActivateForDrill(bool on);
 
 }  // namespace ue_wrap::rpg

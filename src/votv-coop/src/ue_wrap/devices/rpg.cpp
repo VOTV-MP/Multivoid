@@ -86,6 +86,8 @@ bool ReadBit(void* object, R::BoolOffset& field, bool& value) {
     return true;
 }
 
+bool g_skipActivate = false;
+
 bool ReadActive(void* component, bool& active) {
     static R::BoolOffset field{L"bIsActive"};
     return ReadBit(component, field, active);
@@ -163,10 +165,13 @@ bool SetAimPoint(void* launcher, bool visible, const FVector* point) {
     if (visible && point && WritePosition(move, component, *point, nullptr) != PositionWrite::Applied) return false;
     const bool visibilityChanged = shown != visible || hidden == visible;
     // A deactivating particle can still be active while its existing particles finish.
-    if (visible && (visibilityChanged || !active) && !component_calls::Activate(component, false)) return false;
+    if (visible && (visibilityChanged || !active) && !g_skipActivate && !component_calls::Activate(component, false))
+        return false;
     if (!visible && active && !component_calls::SetActive(component, false, false)) return false;
     // SetComponentVisible writes both bVisible and bHiddenInGame, even when only the latter drifted.
     return !visibilityChanged || E::SetComponentVisible(component, visible, false);
 }
+
+void SkipActivateForDrill(bool on) { g_skipActivate = on; }
 
 }  // namespace ue_wrap::rpg

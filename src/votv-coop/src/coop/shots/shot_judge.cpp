@@ -1,11 +1,11 @@
 // coop/shots/shot_judge.cpp -- see coop/shots/shot_judge.h.
 
 #include "coop/shots/shot_judge.h"
+#include "shot_judge_rpg.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/creatures/hit_target_creature.h"
-#include "coop/dev/rpg_hardening_drill.h"
 #include "coop/interactables/atv_sync.h"
 #include "coop/net/intent_bucket.h"
 #include "coop/net/intent_queue.h"
@@ -658,16 +658,11 @@ bool PrepareRpgPoseForSlot(SlotState& state, uint8_t shooter, uint32_t sample, c
     if (!e || e->row != kRpgRow || e->status != ring::Status::Judged || e->blastSpent || ring::Expired(*e, nowMs))
         return false;
     if (shooter != 0) {
-        const float elapsed = static_cast<float>(nowMs - e->judgedAtMs) + RttMs(shooter) + PL::kRetransmitSlackMs;
-        const float reach = FindRow(kRpgRow)->speedCmS * elapsed / 1000.f + kFlightReachSlackCm;
-        if (!(PL::Dist(FVector{rocket.pos[0], rocket.pos[1], rocket.pos[2]}, e->origin) <= reach) &&
-            !dev::rpg_hardening_drill::Red(dev::rpg_hardening_drill::Fault::Envelope)) {
-            if (!e->rpgEnvelopeNoted) {
-                e->rpgEnvelopeNoted = true;
-                ++detail::MutCounters().rpgEnvelopeRefused;
-                if (Allow(state, kRpgEnvelope))
-                    UE_LOGI("shots: RPG pose outside its flight envelope slot=%u seq=%u", unsigned(shooter), unsigned(e->seq));
-            }
+        bool first = false;
+        if (const auto why = rpg_flight::Judge(*e, rocket, nowMs, RttMs(shooter), first); why != rpg_flight::Why::None) {
+            if (first && Allow(state, kRpgEnvelope))
+                UE_LOGI("shots: RPG pose refused slot=%u seq=%u: %s", unsigned(shooter), unsigned(e->seq),
+                        rpg_flight::WhyName(why));
             return false;
         }
     }
@@ -685,28 +680,6 @@ bool PrepareRpgPoseForSlot(SlotState& state, uint8_t shooter, uint32_t sample, c
 bool PrepareRpgPose(uint8_t shooter, uint32_t sample, const net::RpgRocketPose& rocket, uint64_t nowMs,
                     players::SlotMask viewers) {
     return PrepareRpgPoseForSlot(g_slots[shooter], shooter, sample, rocket, nowMs, viewers);
-}
-
-dev::rpg_hardening_drill::Verdict CheckRpgEnvelopeForDrill() {
-    using dev::rpg_hardening_drill::Verdict;
-    SlotState state;
-    ring::Entry entry{};
-    entry.seq = 1;
-    entry.row = kRpgRow;
-    entry.judgedAtMs = net::NowMs();
-    state.ring.Add(entry, entry.judgedAtMs);
-    net::RpgRocketPose pose{entry.seq, {1000000.f, 0.f, 0.f}, {}};
-    auto& refused = detail::MutCounters().rpgEnvelopeRefused;
-    const auto before = refused;
-    const bool first = PrepareRpgPoseForSlot(state, 1, 1, pose, entry.judgedAtMs, {});
-    const bool repeated = PrepareRpgPoseForSlot(state, 1, 2, pose, entry.judgedAtMs, {});
-    pose.pos[0] = 100.f;
-    const bool recovered = PrepareRpgPoseForSlot(state, 1, 3, pose, entry.judgedAtMs, {});
-    const auto counted = refused - before;
-    refused = before;
-    UE_LOGI("[RPG-HARDENING] envelope accepted=%d repeated=%d count=%llu recovered=%d", first, repeated,
-            static_cast<unsigned long long>(counted), recovered);
-    return !first && !repeated && counted == 1 && recovered ? Verdict::Pass : Verdict::Fail;
 }
 
 void SpendBlast(uint8_t slot, uint16_t seq) {

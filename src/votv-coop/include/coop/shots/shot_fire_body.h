@@ -18,6 +18,7 @@
 
 #include <cstdint>
 
+namespace ue_wrap { struct FVector; }
 namespace coop::net {
 class Session;
 }  // namespace coop::net
@@ -49,6 +50,10 @@ uint16_t SeqOf(void* actor);
 // The number of the latest shot this peer's own gun body opened, 0 before the first of the session: a drill reads it before
 // and after a press to learn which numbers the press made.
 uint16_t LastSeq();
+
+// [dev] The hardening drill's rotation arm: an RPG body that made `rocket` and read the aim `dir`, settled as a body's end
+// settles it. The origin and the end (its launch rotation) the cue would carry; false when the origin does not read.
+bool RpgLaunchForDrill(void* rocket, const ue_wrap::FVector& dir, ue_wrap::FVector& origin, ue_wrap::FVector& end);
 
 // A new world: the held shot actors and the open bodies belong to the world that ended.
 void OnWorldChange();

@@ -285,7 +285,7 @@ void SpawnMirror(uint8_t slot, void* puppetActor) {
     ++g_copies[slot].built;
     // In this call: a class that looks for its attach parent does so a frame after its begin play, inside the finish.
     HoldCopy(actor, puppetActor);
-    coop::shots::rpg::PrepareHandMirror(actor);
+    coop::shots::rpg::PrepareHandMirror(slot, actor);
     UE_LOGI("hand_item: slot %u mirror SPAWNED cls='%ls' name='%ls' (display-only, view-anchored)",
             static_cast<unsigned>(slot), want.cls.c_str(), want.name.c_str());
 }
