@@ -35,7 +35,7 @@ inline constexpr uint32_t kForged = 10;        // asker to host (far): the forge
 inline constexpr uint32_t kEnded = 11;         // either peer: it said its verdict, the other stops
 inline constexpr uint32_t kJudge = 12;         // host to joiner (join, life 2 on): the data words that follow are the state to find
 inline constexpr uint32_t kReady = 13;         // witness to host (census): both of its copies are bound
-inline constexpr uint32_t kCopyUp = 14;        // asker to host (nest, dodec): its copy is bound
+inline constexpr uint32_t kCopyUp = 14;        // asker to host (nest, dodec), witness to host (crate): its copy is bound
 inline constexpr uint32_t kWoke = 15;          // asker to host (nest): its copy shows the host's wake, put the nest out now
 inline constexpr uint32_t kTook = 16;          // witness to host (chest, hive, census): it took the host's final word and is judging
 inline constexpr uint32_t kSettled = 17;       // host to witness: the host took kTook, the one answer after the state messages it sent
@@ -44,6 +44,7 @@ inline constexpr uint32_t kData = 0x80000000u;
 inline constexpr uint32_t kChestState = 1, kHiveState = 2;
 inline constexpr uint32_t kNestState = 7, kDodecState = 8, kRuneState = 9;   // `what` of the new families' words: their state kinds
 inline constexpr uint32_t kCrateState = 11;                                  // the crate's: its own arm, and the join arm's sixth prop
+inline constexpr uint32_t kCrateSparks = 12;   // witness to host (crate): flags 1 when its copy sparked at the host's live alarm, else 0
 inline constexpr const wchar_t* kCratePath = L"/Game/objects/prop_arirContainer_v2.prop_arirContainer_v2_C";
 
 // The props the arms spawn. An arm's props are named in the order PropsOf gives: the host's element id words, and the join arm's
@@ -118,5 +119,7 @@ void CrateAskerTick(coop::net::Session& s);
 void CrateReset();   // a session's end, either role
 // A crate copy's alarm cue and its stop sound, each as the engine's IsActive reads it; false when either does not read.
 bool CrateAudio(void* copy, bool& cueOn, bool& stopOn);
+// A crate's press sparks (sparksH_cue), as the engine's IsActive reads them; false when they do not read.
+bool CrateSparks(void* crate, bool& on);
 
 }  // namespace coop::dev::prop_act_verb_drill::detail
