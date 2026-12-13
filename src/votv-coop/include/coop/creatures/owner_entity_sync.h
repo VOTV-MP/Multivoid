@@ -29,8 +29,10 @@ namespace coop::owner_entity_sync {
 
 // Cache the session, resolve the member classes' names (the observer judges a spawn by its class's
 // name, so it arms before a member class loads), and register the BeginDeferred POST observer that
-// catches a local native spawn of a member class and broadcasts OwnerEntitySpawn. ScopedMirrorSpawn
-// excludes our own mirror spawns from it. Net-pump ensure.
+// catches a local native spawn of a member class and broadcasts OwnerEntitySpawn, and a script-gate
+// watch on the eye's begin play, which also catches a Blueprint's spawn (the black fog's eyes) that
+// the native observer does not see. ScopedMirrorSpawn excludes our own mirror spawns from both.
+// Net-pump ensure.
 void Install(coop::net::Session* session);
 
 // 4 Hz driver (TickGameplay), the OWNER side of the lane: stream OwnerEntityPose while the entity
@@ -56,5 +58,11 @@ void OnPeerLeftSlot(int slot);
 // Session end: destroy ALL mirrors (they are OUR spawned actors -- they must
 // not linger into SP) + clear owned tracking. Full-teardown fanout.
 void OnDisconnect();
+
+// DEV-DRILL ONLY: the eyes this peer's own game began (each one's begin play, a mirror's not; counted under the red too)
+// and the mirrors it made of other peers' entities (each one's materialize), since the process started
+// (coop/dev/blackfog_probe). Game thread.
+uint32_t EyesBegun();
+uint32_t MirrorsMade();
 
 }  // namespace coop::owner_entity_sync
