@@ -17,6 +17,7 @@
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
 #include "coop/shots/shot_registry.h"
+#include "coop/shots/shot_rows.h"
 
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/engine/engine.h"  // SetActorLifeSpan: request_expiry's end
@@ -392,9 +393,16 @@ bool Judge(const Spec& sp, const ES::Counters& s0, const ER::Counters& q0, const
         std::chrono::duration_cast<std::chrono::milliseconds>(to - from).count()));
     if ((sp.flow == Flow::Rocket || sp.flow == Flow::Sticky) && !sp.early && ms > kMaxMs)
         return Fail(sp, Miss{"ms from the birth to the blast applied", static_cast<uint64_t>(ms), kMaxMs, true});
+    // The host's flight envelope allows the row's speed: the rocket's measured peak may not exceed it (1% for the read).
     if (sp.flow == Flow::Rocket) {
-        if (q.peakRocketCmS > 0.f) Info("arm=%s peak rocket speed=%.3f cm/s", sp.name, q.peakRocketCmS);
-        else Info("arm=%s no moving rocket sampled", sp.name);
+        const float most = SH::FindRow(SH::kRpgRow)->speedCmS * 1.01f;
+        Info("arm=%s peak rocket speed=%.3f cm/s (envelope %.0f)", sp.name, q.peakRocketCmS, most);
+        if (!(q.peakRocketCmS > 0.f)) {
+            Abandon("INVALID: no moving rocket sampled");
+            return true;
+        }
+        if (q.peakRocketCmS > most)
+            return Fail(sp, Miss{"peak rocket cm/s", static_cast<uint64_t>(q.peakRocketCmS), static_cast<uint64_t>(most), true});
     }
     Info("client DONE PASS arm=%s sent=%llu applied=%llu ms=%lld", sp.name, static_cast<unsigned long long>(sent),
          static_cast<unsigned long long>(applied), ms);
