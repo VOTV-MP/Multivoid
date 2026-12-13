@@ -90,9 +90,10 @@ bool SendForged(coop::net::Session& session, Forgery what) {
     case Forgery::Class:        rec.className = L"prop_fireExt_C"; break;                     // a class this hand does not hold
     case Forgery::UnknownClass: rec.classes.push_back({L"prop_mvDrillBogus_C"}); break;       // a name no class has
     case Forgery::Keyless:      rec.key.clear(); break;
-    case Forgery::Oversize:     rec.strings.push_back({std::wstring(4000, L'x')}); break;      // past the 4 KB lane ceiling alone
-    case Forgery::Bounds:       rec.strings.push_back({std::wstring(300, L'x')}); break;       // one string past the field bound
+    case Forgery::Oversize:     rec.strings.push_back({std::wstring(17000, L'x')}); break;     // past the 32 KB lane ceiling alone
+    case Forgery::Bounds:       rec.strings.push_back({std::wstring(9000, L'x')}); break;      // one string past the 8192-char bound
     case Forgery::NonFinite:    rec.floats.push_back({std::numeric_limits<float>::quiet_NaN()}); break;
+    case Forgery::LongText:     rec.strings.push_back({std::wstring(3000, L'x')}); break;      // a paper's page: within bounds
     }
     std::vector<uint8_t> blob;
     W::AppU8(blob, coop::players::Registry::Get().LocalPeerId());

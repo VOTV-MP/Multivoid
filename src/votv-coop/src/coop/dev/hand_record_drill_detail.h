@@ -39,7 +39,7 @@ void* HeldBox();
 
 // What a forged record is wrong with: its class (`fireExt`, a class the hand does not hold), a class it names that
 // resolves to none, no key, a size over the lane's ceiling, one string past the field bounds, a non-finite number.
-enum class Forgery : uint8_t { Class, UnknownClass, Keyless, Oversize, Bounds, NonFinite };
+enum class Forgery : uint8_t { Class, UnknownClass, Keyless, Oversize, Bounds, NonFinite, LongText };
 
 // A forged record sent to the host as this client's, built from the can in its hand and sent through the blob layer as the
 // lane would. True when the blob was sent.

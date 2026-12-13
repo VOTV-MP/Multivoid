@@ -47,14 +47,14 @@ constexpr uint64_t kCheckEveryMs = 100;
 constexpr uint64_t kStepBoundMs  = 240000;   // a step that waits on the other peer or on a record
 constexpr float    kRestCm       = 0.5f;     // a copy that moved less than this since the last check is at rest
 
-enum class Mode : uint8_t { Off, Can, Hand, Joiner, Forge, Hostile, Keyless, Oversize, Bounds, NonFinite, Box, Display };
+enum class Mode : uint8_t { Off, Can, Hand, Joiner, Forge, Hostile, Keyless, Oversize, Bounds, NonFinite, LongText, Box, Display };
 Mode TheMode() {
     static const Mode m = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::hand_record_drill);
         constexpr std::pair<const char*, Mode> kNames[] = {
             {"can", Mode::Can}, {"hand", Mode::Hand}, {"joiner", Mode::Joiner}, {"forge", Mode::Forge},
             {"hostile", Mode::Hostile}, {"keyless", Mode::Keyless}, {"oversize", Mode::Oversize},
-            {"bounds", Mode::Bounds}, {"nonfinite", Mode::NonFinite}, {"box", Mode::Box},
+            {"bounds", Mode::Bounds}, {"nonfinite", Mode::NonFinite}, {"longtext", Mode::LongText}, {"box", Mode::Box},
             {"display", Mode::Display}};
         for (const auto& n : kNames) if (v == n.first) return n.second;
         return Mode::Off;
@@ -62,8 +62,9 @@ Mode TheMode() {
     return m;
 }
 
-// The forgery each forge-family mode sends, the refusal that must answer it, and how the verdict names it.
-struct ForgeArm { Mode mode; D::Forgery forgery; HS::Refusal refusal; const char* what; };
+// The forgery each forge-family mode sends, the refusal that must answer it, and how the verdict names it. A `stored` arm
+// sends a record the host must take: its store is the PASS and a refusal of any reason the FAIL.
+struct ForgeArm { Mode mode; D::Forgery forgery; HS::Refusal refusal; const char* what; bool stored = false; };
 constexpr ForgeArm kForgeArms[] = {
     {Mode::Forge,     D::Forgery::Class,        HS::Refusal::Forged,       "a record of a class the client's hand does not hold"},
     {Mode::Hostile,   D::Forgery::UnknownClass, HS::Refusal::ClassUnknown, "a record naming a class that resolves to no class"},
@@ -71,6 +72,7 @@ constexpr ForgeArm kForgeArms[] = {
     {Mode::Oversize,  D::Forgery::Oversize,     HS::Refusal::Oversize,     "a record over the lane's size ceiling"},
     {Mode::Bounds,    D::Forgery::Bounds,       HS::Refusal::Bounds,       "a record with a string past the lane's field bounds"},
     {Mode::NonFinite, D::Forgery::NonFinite,    HS::Refusal::NonFinite,    "a record with a non-finite number"},
+    {Mode::LongText,  D::Forgery::LongText,     HS::Refusal::Bounds,       "a record carrying a 3000-char page", true},
 };
 const ForgeArm* ForgeArmOf(Mode m) {
     for (const ForgeArm& a : kForgeArms) if (a.mode == m) return &a;
@@ -356,6 +358,7 @@ void ClientTick() {
     case Mode::Oversize:
     case Mode::Bounds:
     case Mode::NonFinite: ClientForge(); break;
+    case Mode::LongText: ClientForge(); break;
     case Mode::Box:     ClientBox(); break;
     case Mode::Display: ClientDisplay(); break;
     default: break;
@@ -505,7 +508,7 @@ void HostForge() {
             if (Expired()) Abandon("the client's can was never applied as its hand here");
             return;
         }
-        g_c0 = HS::RefusedCount(1, arm->refusal);
+        g_c0 = arm->stored ? RefusedTotal(1) : HS::RefusedCount(1, arm->refusal);
         g_c1 = HS::CountsFor(1).accepted;
         g_stale0 = HS::StaleDropped(1);
         DC::Say(HostLine("go"));
@@ -514,6 +517,19 @@ void HostForge() {
     }
     case Count: {
         char why[200];
+        if (arm->stored) {
+            if (RefusedTotal(1) != g_c0) {
+                std::snprintf(why, sizeof(why), "the host refused %s", arm->what);
+                HostEnds(RV::Outcome::Fail, why);
+            } else if (HS::CountsFor(1).accepted != g_c1) {
+                std::snprintf(why, sizeof(why), "the host stored %s", arm->what);
+                HostEnds(RV::Outcome::Pass, why);
+            } else if (Expired()) {
+                std::snprintf(why, sizeof(why), "%s was neither stored nor refused", arm->what);
+                Abandon(why);
+            }
+            return;
+        }
         if (HS::CountsFor(1).accepted != g_c1) {
             std::snprintf(why, sizeof(why), "the host stored %s", arm->what);
             HostEnds(RV::Outcome::Fail, why);
@@ -575,6 +591,7 @@ void HostTick() {
     case Mode::Oversize:
     case Mode::Bounds:
     case Mode::NonFinite: HostForge(); break;
+    case Mode::LongText: HostForge(); break;
     case Mode::Box:     HostBox(); break;
     case Mode::Display: HostDisplay(); break;
     default: break;

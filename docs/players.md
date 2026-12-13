@@ -106,10 +106,10 @@ The mirror is spawned from the class alone, so it showed the class's defaults: a
 from was full and shut to the others. The hand's owner reads its hand item's record through the item's own
 `getData` when its hold changes (the game's `updateHold`, watched at the script gate) or a held can's `init`
 runs, and sends it chunked (`HandRecord`) once its hand lane has announced the item, the hold transform left
-out: a client's to the host, which parks it as bytes (the newest per sender, within a 4 KB lane ceiling, a record
+out: a client's to the host, which parks it as bytes (the newest per sender, within a 32 KB lane ceiling, a record
 that arrives while the hand state it follows is owed waits for it), decodes it once the sender's pacing token is
 taken, and refuses it, counted per reason and never stored or relayed, when it is keyless, not finite, past the
-lane's field bounds, or of a class the sender's applied hand does not hold (a class the sender held a moment ago
+lane's field bounds (96 chars for a name, a class leaf or a key; 8192 for a string, free text such as a notebook paper's page), or of a class the sender's applied hand does not hold (a class the sender held a moment ago
 is an honest race and dropped silently). Every class its `classes[]` names must resolve to a class in the host's
 class index: one the index has not drained yet waits under the index's window, one that resolves to none is
 refused (an order box's record names its items' classes, so no blanket refusal of `classes[]` stands: the five
@@ -122,8 +122,8 @@ record names to load, inside the per-tick budget), and again when the mirror is 
 extinguisher's charge, is not announced and shows the record of the hold). A prop's own `loadData` turns its physics back on, so
 each write leaves the mirror a display again (`hand_item::MakeDisplay`, the one definition the mirror's spawn uses too) `[V]`.
 The two-peer drill is `coop/dev/hand_record_drill`
-(`hand_record_drill=can|hand|joiner|forge|hostile|keyless|oversize|bounds|nonfinite|box|display`, the host's one verdict, four
-red arms: `display`'s is `hand_display_redo_off`).
+(`hand_record_drill=can|hand|joiner|forge|hostile|keyless|oversize|bounds|nonfinite|longtext|box|display`, the host's one verdict, five
+red arms: `display`'s is `hand_display_redo_off`, `longtext`'s, a 3000-char page the host must store, is `hand_record_long_text_off`).
 
 A fire extinguisher (`prop_fireExt_C`) sprays from the hand: its `fire`, the hand's LMB press and
 release, turns its spray effect and sound on, and its tick aims the spray along that machine's camera,

@@ -62,13 +62,16 @@ constexpr N::IntentBudget kBudget{4.0f, 2.0f};
 // box holds 16 signal rows, and a row's bytes are signal_wire's 48 of head, 2 per char of its four texts (capped at 96,
 // 48, 64 and 64 chars: 544 B) and a 4-byte length: 596 B at the caps, 9536 B for 16 rows, which a 4 KB ceiling refused
 // (the sender cleared the hand and the box was lost). 12 KB holds the 16 capped rows and leaves 2.7 KB for the rest of
-// a box's record, which carries no list.
-constexpr size_t kMaxRecordBytes = 12288;
+// a box's record, which carries no list. A paper's page is one string: 32 KB holds a page at kMaxStringChars beside the rest.
+constexpr size_t kMaxRecordBytes = 32768;
 // The bounds on what a decoded record may carry, set from that measured shape plus margin (the stored line prints every
 // group's count so the next run can tighten them): a held item writes a handful of short groups.
 constexpr size_t kMaxGroups = 16;      // groups of one kind
 constexpr size_t kMaxPerGroup = 64;    // elements of one group
-constexpr size_t kMaxChars = 96;       // a name, a string, a class leaf
+constexpr size_t kMaxChars = 96;       // a name, a class leaf, a key
+// A string is free text: a notebook paper's page (277 chars refused at 96 in a playtest; the game's editor sets
+// no length). The prop record lane takes strings far longer (save_record_wire kMaxStrLen); this bounds a held one.
+constexpr size_t kMaxStringChars = 8192;
 constexpr size_t kMaxSignals = 16;     // signal rows (a disc carrier's; a drive box holds 16, VOTV-MP/Multivoid#192)
 constexpr size_t kMaxClassNames = 64;  // every class leaf of a record, all groups: each is a probe of the class index
 // How long a class the sender held counts as held: the host applies a client's hand states at a pace (kHandBudget), so
@@ -184,14 +187,14 @@ std::string GroupsFault(const G& groups, const char* kind) {
     return {};
 }
 
-std::string TextsFault(const std::vector<std::vector<std::wstring>>& groups, const char* kind) {
+std::string TextsFault(const std::vector<std::vector<std::wstring>>& groups, const char* kind, size_t maxChars = kMaxChars) {
     std::string f = GroupsFault(groups, kind);
     if (!f.empty()) return f;
     for (const auto& grp : groups)
         for (const auto& s : grp)
-            if (s.size() > kMaxChars) {
+            if (s.size() > maxChars) {
                 char b[96];
-                std::snprintf(b, sizeof(b), "a %s of %zu chars (bound %zu)", kind, s.size(), kMaxChars);
+                std::snprintf(b, sizeof(b), "a %s of %zu chars (bound %zu)", kind, s.size(), maxChars);
                 return b;
             }
     return {};
@@ -201,10 +204,13 @@ std::string TextsFault(const std::vector<std::vector<std::wstring>>& groups, con
 
 std::string BoundsFault(const SR::SaveRecord& r) {
     if (r.className.size() > kMaxChars || r.key.size() > kMaxChars) return "a class or key past its length";
+    // [dev] red arm of the longtext drill: a string is bounded as a name is, as before free text had its own bound.
+    static const bool longTextOff = coop::config::ResolveFlag(::coop::config_registry::rows::hand_record_long_text_off);
+    const size_t stringChars = longTextOff ? kMaxChars : kMaxStringChars;
     for (const std::string& f : {GroupsFault(r.bools, "bool"), GroupsFault(r.floats, "float"), GroupsFault(r.ints, "int"),
                                  GroupsFault(r.vectors, "vector"), GroupsFault(r.rotators, "rotator"),
                                  GroupsFault(r.transforms, "transform"), GroupsFault(r.bytes, "byte"),
-                                 TextsFault(r.strings, "string"), TextsFault(r.classes, "class"),
+                                 TextsFault(r.strings, "string", stringChars), TextsFault(r.classes, "class"),
                                  TextsFault(r.names, "name")})
         if (!f.empty()) return f;
     size_t classNames = 0;
