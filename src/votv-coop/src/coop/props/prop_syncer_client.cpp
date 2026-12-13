@@ -101,10 +101,10 @@ std::unordered_map<uint32_t, Backoff> g_backoff;
 std::unordered_map<uint32_t, uint8_t> g_lastGen;     // eid -> the generation of its last grant, for the drill
 std::unordered_map<uint32_t, uint64_t> g_lastGrantMs; // eid -> ms from the claim to its last grant, for the drill
 uint32_t                              g_count[static_cast<unsigned>(Count::kCount)] = {};
-uint32_t                              g_refused[8] = {};
+uint32_t                              g_refused[coop::net::kPropSyncRefusalCount] = {};
 
-const char* const kRefusalName[8] = {"none", "not_ready", "unknown", "in_hand", "host_authored", "other_syncer",
-                                     "out_of_reach", "paced"};
+const char* const kRefusalName[coop::net::kPropSyncRefusalCount] = {"none", "not_ready", "unknown", "in_hand", "host_authored", "other_syncer",
+                                     "out_of_reach", "paced", "pinned"};
 
 uint32_t& CountRef(Count c) { return g_count[static_cast<unsigned>(c)]; }
 
@@ -278,9 +278,10 @@ void OnRefused(const coop::net::PropSyncAnswerPayload& p) {
     g_table.erase(it);
     SetBackoff(p.eid, now, p.refusal == static_cast<uint8_t>(PropSyncRefusal::InHand));
     ++CountRef(Count::Refused);
-    uint32_t& n = g_refused[p.refusal & 7u];
+    const unsigned w = p.refusal % coop::net::kPropSyncRefusalCount;
+    uint32_t& n = g_refused[w];
     if (++n == 1 || (n % 100) == 0)
-        UE_LOGI("[PROP-SYNC] CLIENT refused eid=%u: %s ms=%llu (#%u)", p.eid, kRefusalName[p.refusal & 7u],
+        UE_LOGI("[PROP-SYNC] CLIENT refused eid=%u: %s ms=%llu (#%u)", p.eid, kRefusalName[w],
                 static_cast<unsigned long long>(ms), n);
 }
 
@@ -496,7 +497,7 @@ uint32_t CountOf(Count c) {
 }
 
 uint32_t RefusedBy(uint8_t refusal) {
-    return refusal < 8 ? g_refused[refusal] : 0;
+    return refusal < coop::net::kPropSyncRefusalCount ? g_refused[refusal] : 0;
 }
 
 }  // namespace dev

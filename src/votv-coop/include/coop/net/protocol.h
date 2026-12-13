@@ -2540,7 +2540,9 @@ enum class PropSyncRefusal : uint8_t {
     OtherSyncer = 5,    // another client's row (or the sender's own) is open on it
     OutOfReach = 6,     // the sender's puppet is beyond the intent reach
     Paced = 7,          // the sender's claim bucket is empty
+    Pinned = 8,         // a nail pins the prop to the world (coop/building/building_nail Pinned)
 };
+inline constexpr unsigned kPropSyncRefusalCount = 9;
 
 // Which opening a PropSyncAnswer answers. Wire-visible: the values are stable. Claim (0) is the answer to a PropSyncClaim
 // the client sent; Throw (1) is the host's unasked grant of a thrown prop's syncer right (and the Revoked that ends it),
@@ -2590,8 +2592,10 @@ struct PropHoldRefusedPayload {
     WireKey  key;         // 32 -- the prop's Key, as the refused hold streamed it
     uint16_t holdGen;     // 2  -- the refused hold; never 0
     uint8_t  slot;        // 1  -- the refused holder, 1..kMaxPeers-1
-    uint8_t  holder;      // 1  -- the slot whose hold keeps the prop, 0..kMaxPeers-1
+    uint8_t  holder;      // 1  -- the slot whose hold keeps the prop, 0..kMaxPeers-1, or kHoldRefusedPinned
 };
+// PropHoldRefused's holder when no hold keeps the prop: a nail pins it to the world.
+inline constexpr uint8_t kHoldRefusedPinned = 0xFF;
 static_assert(sizeof(PropHoldRefusedPayload) == 36, "PropHoldRefusedPayload must be 36 bytes");
 static_assert(sizeof(PropHoldRefusedPayload) <= 256 - 20 - 8,
               "PropHoldRefusedPayload must fit in one reliable datagram");

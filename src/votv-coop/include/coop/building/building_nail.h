@@ -80,6 +80,13 @@ uint32_t HoldsTaken();
 // way to it): a copy the join bound with no state behind it is not.
 bool Tracks(uint32_t nailEid);
 
+// ---- both ----
+
+// Whether `prop` is pinned: unbroken nails lead from it, through props nailed to props, to an end that is no prop (the
+// world, a wall, the Landscape). A pinned prop is no player's to carry or push (issue #88): the host refuses a client's
+// hold and sync claim of one, and a client lets its own grab of one go. A prop nailed only to props is not pinned.
+bool Pinned(void* prop);
+
 namespace selftest {
 // The three reads and actions the link makes on the engine, replaceable by building_nail_selftest. Defaults: an end is
 // bound when the registry holds a live actor for its id, a copy is live while its actor is, and the link is the nail's
