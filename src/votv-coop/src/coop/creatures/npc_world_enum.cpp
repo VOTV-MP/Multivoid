@@ -178,6 +178,8 @@ constexpr const wchar_t* kDodecOutputs[] = {L"doohickeyLazer_C", nullptr};
 // The wend skull's ignite mints its wendigo and ten; a mature puffball's break mints its burst, and the burst its spores. Each one's
 // client copy is refused that body (coop/world/spawn_authority).
 constexpr const wchar_t* kWendSkullOutputs[] = {L"wendigoDreamer_C", L"wendussy_C", nullptr};
+// A goose plush's break mints a hundred Rufus; a client's break is asked of the host (coop/props/prop_act_goose).
+constexpr const wchar_t* kGooseOutputs[] = {L"rufus_C", nullptr};
 constexpr const wchar_t* kPuffballOutputs[] = {L"puffballExplosion_C", nullptr};
 constexpr const wchar_t* kPuffBurstOutputs[] = {L"mushroomSpore_C", nullptr};
 // A bomb bottle's break mints two ground fires; a lit cigarette left burning in a bed mints one. A client's bottle copy is refused that
@@ -195,6 +197,7 @@ constexpr ExSpawnSource kExSpawnSources[] = {
     {L"prop_waspnest_C",         kWaspNestOutputs},   // a wasp nest's swarms
     {L"prop_dodec_C",            kDodecOutputs},      // a woken dodecahedron's lasers
     {L"prop_wendSkull_C",        kWendSkullOutputs},  // the wend skull's wendigo
+    {L"prop_goose_C",            kGooseOutputs},      // a goose plush's hundred Rufus
     {L"prop_puffballMature_C",   kPuffballOutputs},   // a mature puffball's burst
     {L"puffballExplosion_C",     kPuffBurstOutputs},  // the burst's spores
     {L"trigger_wispSwarm_C",     nullptr},          // the wisps event swarm

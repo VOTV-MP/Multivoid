@@ -113,6 +113,10 @@ it), the reply's count for the drill, and the six-byte state.
 - **Critter** (`prop_act_critter`, family 34, state kind 17, HostRun): a duck's hops and quacks (counted on the host, quacked on every copy), a
   llama's scare, a dream plush's evil and its sphere (each machine's own player), a motion light, an argm's take, a radiant
   argem's and an unwise arir's feeds and slaps, a fillable pot's dirt, an Arg2's size.
+- **Goose** (`prop_act_goose`, family 36, HostRun): a goose plush's break (a throw, a blast: its `broken`), which mints a hundred
+  Rufus. A client's break of a shared goose is cancelled and asked; the host breaks its copy, and its Rufus are NPC mirrors on
+  every peer (`rufus_C` on the allowlist, the goose a source of the EX spawn catch); a mirror's own hard-landing death is refused
+  on a client. `[V]` the ported families' drill, arm `goose`, red `prop_act_port_ask_off`.
 - **PictureName** (`coop/object_content/kinds/custom_picture_names`, family 35, state kind 18, HostRun, wanted): the custom picture a frame, a held poster, a
   held rug or a flag shows. A client's pick (the picker's apply) is cancelled and asked as op 1 and the first 8 bytes of the picture's id (or op 2, the clear);
   the host judges it against the rows it announced for the piece's list, writes and paints its piece, and the paint's POST tells every peer. The state is the piece's

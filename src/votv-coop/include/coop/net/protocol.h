@@ -3789,7 +3789,10 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      // coop/object_content/kinds/custom_picture_names) carries op 1 (show a host picture) and the
                                      // first 8 bytes of its id in verb[1..8], or op 2 (clear); its state kind is 18, the piece's
                                      // `filename`: 0 to 60 printable ASCII bytes.
-                                     PictureName = 35 };
+                                     PictureName = 35,
+                                     // Goose (a client's goose plush break, coop/props/prop_act_goose, HostRun) carries op 1 and no
+                                     // argument; it has no state kind.
+                                     Goose = 36 };
 enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5, Dead = 6 };
 inline constexpr uint8_t kPropActReasons = 7;   // Granted..Dead: the per-reason counter width
 
