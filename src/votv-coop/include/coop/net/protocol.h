@@ -1814,6 +1814,15 @@ enum class ReliableKind : uint16_t {
     // answers on the picture lane (object-content kind 3) to that slot alone, at most one in 5 s per slot, a repeat dropped and counted. Never
     // relayed; not pre-world. WindowWantPayload.
     WindowWant = 446,
+    // HOST->ALL: the gamemode's first dreamer (the eventer's dreambase among them), whose dream the next nightmare of any
+    // player is (coop/world/sleep_events): its dream's class name and day, or waiting 0 when none waits. Sent when a
+    // dreamer's BeginPlay or Destroyed has run, to a joiner at its world-ready replay, and to a refused claimer. Never
+    // relayed; not pre-world. DreamerPayload.
+    DreamerState = 510,
+    // CLIENT->HOST: this client's nightmare took the waiting dream (DreamerPayload, the dream it holds). The host judges
+    // it (the sender alive and resting, that dream waiting, its day come) and ends its dreamer; a refusal is answered
+    // with DreamerState to the sender. Never relayed; not pre-world.
+    DreamerClaim = 511,
 };
 
 #pragma pack(push, 1)
@@ -4368,6 +4377,15 @@ struct WindowWantPayload {
     uint64_t key;  // 8
 };
 static_assert(sizeof(WindowWantPayload) == 8, "WindowWantPayload must be 8 bytes");
+
+// The host's first dreamer (DreamerState) or a client's claim of its dream (DreamerClaim).
+struct DreamerPayload {
+    uint8_t waiting;      // 1 -- 1 while a dreamer waits, and in a claim; 0 none (dream empty, day 0)
+    uint8_t reserved[3];  // 3 -- 0
+    int32_t day;          // 4 -- the dreamer's `day`: a nightmare on this day number or later dreams it
+    WireKey dream;        // 32 -- the dream's class name (dream_dreambase_C), ASCII
+};
+static_assert(sizeof(DreamerPayload) == 40, "DreamerPayload must be 40 bytes");
 
 static_assert(sizeof(BroomStrokePayload) == 48, "BroomStrokePayload must be 48 bytes");
 static_assert(sizeof(BroomStrokePayload) <= 256 - 20 - 8,

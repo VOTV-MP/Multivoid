@@ -9,6 +9,7 @@
 #include "coop/player/puppet_hide.h"
 #include "coop/player/sleep_rest.h"
 #include "coop/player/sleep_sync.h"
+#include "coop/world/sleep_events.h"
 
 #include "ue_wrap/actors/sleep.h"
 #include "ue_wrap/core/log.h"
@@ -122,7 +123,8 @@ void Tick() {
     UE_LOGI("nightmare_roll: the rest's roll at chance %.2f -- %s", static_cast<double>(chance),
             win ? "a nightmare" : "none");
     if (!win) return;
-    const bool began = SLP::BeginNightmare();
+    // A dreamer waiting in the host's gamemode (the eventer's dreambase) makes the dream, as the host's own roll would.
+    const bool began = SLP::BeginNightmare(coop::sleep_events::TakeWaitingDream());
     UE_LOGI("nightmare_roll: this player's nightmare at chance %.2f -- %s", static_cast<double>(chance),
             began ? "wakeup and createDream ran" : "the game's calls did not run");
 }

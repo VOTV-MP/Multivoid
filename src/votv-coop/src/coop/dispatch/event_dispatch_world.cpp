@@ -32,6 +32,7 @@
 #include "coop/world/creature_event_relay.h"
 #include "coop/world/weather_badsun.h"
 #include "coop/world/weather_sync.h"
+#include "coop/world/sleep_events.h"         // the host's waiting dreamer, and a client's claim of its dream
 
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
@@ -572,6 +573,35 @@ bool HandleWorldEvent(const net::Session::ReliableMessage& msg) {
         std::memcpy(&chunk, msg.payload, sizeof(chunk));
         const int slot = msg.senderPeerSlot;
         ue_wrap::game_thread::Post([chunk, slot] { ::coop::building_state::OnChunk(chunk, slot); });
+        break;
+    }
+    case net::ReliableKind::DreamerState:
+    case net::ReliableKind::DreamerClaim: {
+        // The host's dreamer to a client, or a client's claim to the host (coop/world/sleep_events). The size, the sender's
+        // role and slot, and every field, before any use.
+        const bool state = msg.kind == net::ReliableKind::DreamerState;
+        const char* const name = state ? "DreamerState" : "DreamerClaim";
+        const int slot = msg.senderPeerSlot;
+        if (msg.payloadLen != sizeof(net::DreamerPayload) || (state ? slot != 0 : (slot < 1 || slot >= net::kMaxPeers))) {
+            UE_LOGW("event_feed: %s of %zu bytes from slot %d refused", name, static_cast<size_t>(msg.payloadLen), slot);
+            break;
+        }
+        net::DreamerPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        bool ok = p.waiting <= 1 && p.reserved[0] == 0 && p.reserved[1] == 0 && p.reserved[2] == 0 && p.day >= 0 &&
+                  p.day <= 100000 && p.dream.len < sizeof(p.dream.data) && (p.waiting == 1) == (p.dream.len > 0) &&
+                  (state || p.waiting == 1);
+        for (uint8_t i = 0; ok && i < sizeof(p.dream.data); ++i) {
+            const char c = p.dream.data[i];
+            ok = i < p.dream.len ? ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_')
+                                 : c == 0;
+        }
+        if (!ok) {
+            UE_LOGW("event_feed: %s from slot %d refused: a field out of range", name, slot);
+            break;
+        }
+        if (state) ue_wrap::game_thread::Post([p] { ::coop::sleep_events::OnDreamerState(p); });
+        else ue_wrap::game_thread::Post([p, slot] { ::coop::sleep_events::OnDreamerClaim(p, static_cast<uint8_t>(slot)); });
         break;
     }
     default:
