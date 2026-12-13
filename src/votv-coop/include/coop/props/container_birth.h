@@ -35,7 +35,7 @@ inline constexpr size_t kMaxPerAuthor = 64;
 
 // CLIENT, prop_drop_intent, at the drop intent for a container this peer threw.
 void NoteAuthoredBirth(void* actor);
-// HOST, prop_drop_intent, at the spawn from a client's intent: the copy is empty and awaited.
+// HOST, prop_drop_intent, at the spawn from a client's intent: the copy is awaited, and the slice replaces what it holds.
 void ExpectBirthSlice(void* actor, uint8_t authorSlot);
 // HOST, host_spawn_watcher, when its drain takes the host's own birth: a container with contents
 // publishes them, since the mirrors are born empty. One awaited from a client says nothing.
