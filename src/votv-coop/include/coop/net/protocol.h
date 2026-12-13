@@ -1814,6 +1814,11 @@ enum class ReliableKind : uint16_t {
     // answers on the picture lane (object-content kind 3) to that slot alone, at most one in 5 s per slot, a repeat dropped and counted. Never
     // relayed; not pre-world. WindowWantPayload.
     WindowWant = 446,
+    // CLIENT->HOST: this client's cigarette set its bed alight (cig_C's tick while its player sleeps); its own fire was
+    // refused at its birth (coop/world/bed_fire). The host judges it (alive, rested lately, its nearest bed within reach,
+    // the sender's budget) and builds the fire from that bed, which crosses as a world actor. Never relayed; not
+    // pre-world. FireAskPayload.
+    FireAsk = 513,
 };
 
 #pragma pack(push, 1)
@@ -4368,6 +4373,12 @@ struct WindowWantPayload {
     uint64_t key;  // 8
 };
 static_assert(sizeof(WindowWantPayload) == 8, "WindowWantPayload must be 8 bytes");
+
+// A client's bed fire (FireAsk): no values, the host reads the bed and the fire's place itself.
+struct FireAskPayload {
+    uint32_t reserved;   // 4  -- 0
+};
+static_assert(sizeof(FireAskPayload) == 4, "FireAskPayload must be 4 bytes");
 
 static_assert(sizeof(BroomStrokePayload) == 48, "BroomStrokePayload must be 48 bytes");
 static_assert(sizeof(BroomStrokePayload) <= 256 - 20 - 8,

@@ -19,6 +19,7 @@
 #include "coop/creatures/kerfur_entity.h"  // reserve the stable kerfur id when a kerfur NPC is registered
 #include "coop/creatures/geom_octa_sync.h"  // OnNpcSpawnSent: the Octa's events follow its spawn's send
 #include "coop/creatures/npc_sync.h"
+#include "coop/world/bed_fire.h"         // a client's own cigarette fire, refused at its birth
 #include "coop/world/world_actor_sync.h"  // HostEnrollExSpawn -- the WA branch of the EX-catch drain
 #include "ue_wrap/engine/engine.h"   // TryGetActorLocation / TryGetActorRotation
 #include "ue_wrap/actors/kerfur.h"   // HasSaveKey -- the walk's savePersisted gate
@@ -181,7 +182,8 @@ constexpr const wchar_t* kWendSkullOutputs[] = {L"wendigoDreamer_C", L"wendussy_
 constexpr const wchar_t* kPuffballOutputs[] = {L"puffballExplosion_C", nullptr};
 constexpr const wchar_t* kPuffBurstOutputs[] = {L"mushroomSpore_C", nullptr};
 // A bomb bottle's break mints two ground fires; a lit cigarette left burning in a bed mints one. A client's bottle copy is refused that
-// body (coop/world/spawn_authority); a client's own cigarette keeps its own fire, as an owner with no element does.
+// body (coop/world/spawn_authority); a client's own cigarette's fire, caught here, is refused at its birth and asked of the
+// host (coop/world/bed_fire).
 constexpr const wchar_t* kFireOutputs[] = {L"fire_C", nullptr};
 // The fireball gun's fire spawns a fireball_C; a client's is the host's to make (coop/shots/shot_hosted).
 constexpr const wchar_t* kFireballGunOutputs[] = {L"fireball_C", nullptr};
@@ -261,6 +263,8 @@ constexpr size_t kMaxPendingExSpawns = 256;           // sanity cap (a swarm is 
 void OnBeginDeferredExSpawn(void* /*context*/, void* srcObj, void* spawned) {
     if (!spawned || !srcObj) return;
     auto* s = coop::npc_sync::GetSession();
+    // A client's own cigarette fire is the one client catch: coop/world/bed_fire refuses it at its birth and asks the host.
+    if (s && s->role() == coop::net::Role::Client) return coop::bed_fire::OnClientSpawn(srcObj, spawned);
     if (!s || s->role() != coop::net::Role::Host) return;
     // IsInstalled is the lifecycle-armed proxy for both lanes (they install together at session
     // start). The NPC-specific disabled gate lives in the drain's NPC branch, so a degraded NPC
