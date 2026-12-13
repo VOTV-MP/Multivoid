@@ -282,6 +282,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/throw_drill.cpp
     src/coop/dev/log_drill.cpp
     src/coop/dev/server_upgrade_drill.cpp
+    src/coop/dev/server_alert_drill.cpp
     src/coop/dev/server_drill.cpp
     src/coop/dev/camera_drill.cpp
     src/coop/dev/sleepingbag_drill.cpp

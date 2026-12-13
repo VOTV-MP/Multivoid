@@ -501,7 +501,8 @@ the flags and the type and calls the box's own re-skin, which is notify-free and
 without firing the notice a real break fires. The box list, the verbs, the label, the break state
 and the repair widget resolve in one engine wrapper (`ue_wrap/devices/serverbox`); the lane beside
 it owns the wire half -- the row, its width, the poll, the repair intent and who may author any of
-it (`coop/interactables/serverbox_sync`).
+it (`coop/interactables/serverbox_sync`). The desk's Server Alert module rings the SAT console's alarm (its `serverDown`) when a server breaks while the desk is on; only the host breaks servers, so it rang on the host alone (Ghezra/Multivoid issue 73). The host's ring, read at the POST of the console's `Server Alert`, is told as event cue 145,
+and each client rings its own console's. It is a sound, not a state: a joiner hears no alarm that rang before it `[V]` (`coop/dev/server_alert_drill`, reds `server_alert_cue_off`, `server_alert_ring_off`).
 
 A box also takes up to three physical upgrades, a count of its own that its break dice weigh. A player
 installs one by using a held upgrade on the box, which destroys the upgrade, and takes one out with E at
