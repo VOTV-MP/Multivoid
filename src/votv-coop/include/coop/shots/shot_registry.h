@@ -27,7 +27,8 @@ inline constexpr size_t kCap = 64;
 
 // Record `actor` as shot `info`. An older entry of the same address goes first (its slot was reused by this actor), then
 // every entry whose actor is no longer alive. A full table reuses the oldest ordinary or spent entry.
-// If every slot belongs to a flying RPG or an open sticky bomb, the new entry is refused.
+// If every slot belongs to a flying RPG or an open sticky bomb, the new entry is refused and counted (registryRefused);
+// a refused rocket is queued for TakeRetiredRpgs at once, so its watchers end its copy.
 void Add(void* actor, const Info& info);
 
 // The shot `actor` was recorded under, when it is still the actor the entry was made for (its slot alive and under the

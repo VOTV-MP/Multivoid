@@ -65,6 +65,7 @@ messages, the late-join answer, the known limits with their evidence, and the co
 | [props-printer.md](props-printer.md) | The 3D printer: the host's print, the job a client's copy follows, the printed object and its stand-in, a client's ask and the host's node |
 | [props-verbs.md](props-verbs.md) | Prop verbs, family by family (the treasure chest, the bee box): a client's verb asked and judged, a two-phase verb's grant, the host's state on every copy |
 | [prop-coasting.md](prop-coasting.md) | Props in motion with no hand on them: the host's drive set, its feeders (a hook, a broom, a birth, a let-go, a body's push), the cap and the rest rule |
+| [shots-rpg.md](shots-rpg.md) | The FunGun RPG: the firing peer's rocket and aim point, a watcher's copy, a joiner's replay and the host's bounds |
 | [deployables.md](deployables.md) | The tools that leave an actor behind: the grappling hook and rope, the owner's stream, the anchor handoff, the tie that lives on the host |
 | [piles.md](piles.md) | Trash piles: the host's id across pile and clump, the client's grab as an intent, the dispenser piles |
 | [npcs-and-kerfur.md](npcs-and-kerfur.md) | Host-owned characters, the creatures each peer owns, the killer wisp, the roaches, and the kerfur robot across its two forms |

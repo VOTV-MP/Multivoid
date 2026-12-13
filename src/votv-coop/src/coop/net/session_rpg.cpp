@@ -27,7 +27,10 @@ bool ValidVector(const float (&values)[3], float limit) {
     return true;
 }
 
-bool Valid(const RpgPoseBody& pose, int bytes, bool fromClient, bool ignoreRotation = false) {
+std::atomic<bool> g_rotationCheckOff{false};
+
+bool Valid(const RpgPoseBody& pose, int bytes, bool fromClient) {
+    const bool rotationOff = g_rotationCheckOff.load(std::memory_order_relaxed);  // [dev] the malformed arm's red
     if (pose.group >= kRpgPoseGroups || pose.count > kRpgPoseRowsPerGroup || bytes != PacketSize(pose.count) ||
         pose.pad != 0 || pose.laserState > RpgLaser::Unavailable ||
         (pose.group != 0 && pose.laserState != RpgLaser::Off)) return false;
@@ -36,7 +39,7 @@ bool Valid(const RpgPoseBody& pose, int bytes, bool fromClient, bool ignoreRotat
     for (int i = 0; i < pose.count; ++i) {
         const RpgRocketPose& rocket = pose.rockets[i];
         if (!rocket.shotSeq || !ValidVector(rocket.pos, positionLimit) ||
-            (!ignoreRotation && !ValidVector(rocket.rot, 180.f))) return false;
+            (!rotationOff && !ValidVector(rocket.rot, 180.f))) return false;
         for (int j = 0; j < i; ++j)
             if (pose.rockets[j].shotSeq == rocket.shotSeq) return false;
     }
@@ -73,10 +76,12 @@ void OfferDrillPose(net::StreamSlot<net::RpgPoseBody>& store, uint32_t seq, cons
 
 }  // namespace
 
-dev::rpg_hardening_drill::Verdict CheckRpgPacketForDrill(bool red) {
+void SetRpgRotationCheckOffForDrill(bool on) { g_rotationCheckOff.store(on); }
+
+dev::rpg_hardening_drill::Verdict CheckRpgPacketForDrill() {
     using dev::rpg_hardening_drill::Verdict;
     RpgPoseBody body{};
-    const auto accepts = [&](int bytes, bool fromClient = true) { return Valid(body, bytes, fromClient, red); };
+    const auto accepts = [&](int bytes, bool fromClient = true) { return Valid(body, bytes, fromClient); };
     body.count = 2;
     body.rockets[0].shotSeq = 1;
     body.rockets[1].shotSeq = 2;

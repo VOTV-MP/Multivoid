@@ -14,6 +14,7 @@
 #include "coop/player/hit_intent.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/hit_target_prop.h"
+#include "coop/dev/rpg_hardening_drill.h"
 #include "coop/shots/rpg_sync.h"
 #include "coop/shots/shot_counters.h"
 #include "coop/shots/shot_cue.h"
@@ -201,7 +202,8 @@ bool TakeBornOrigin(Body& b) {
     if (!std::isfinite(loc.X) || !std::isfinite(loc.Y) || !std::isfinite(loc.Z)) return false;
     if (b.row->id == kRpgRow) {
         FRotator rot{};
-        if (ue_wrap::engine::TryGetActorRotation(actor, rot) && std::isfinite(rot.Pitch) &&
+        if (!coop::dev::rpg_hardening_drill::FailRotationRead() && ue_wrap::engine::TryGetActorRotation(actor, rot) &&
+            std::isfinite(rot.Pitch) &&
             std::isfinite(rot.Yaw) && std::isfinite(rot.Roll))
             b.launchRotation = rot;
         else
@@ -222,7 +224,9 @@ void SettleOrigin(Body& b) {
 FVector EndOf(const Body& b) {
     const Row& row = *b.row;
     if (row.id == kRpgRow) {
-        const FRotator rot = b.launchRotation ? *b.launchRotation : FacingOf(b.dir);
+        namespace H = coop::dev::rpg_hardening_drill;
+        // [dev] the rotation arm's red: an unread rotation is a zero one, as before the aim stood in for it.
+        const FRotator rot = b.launchRotation ? *b.launchRotation : H::Red(H::Fault::Rotation) ? FRotator{} : FacingOf(b.dir);
         return {ue_wrap::NormalizeAxis(rot.Pitch), ue_wrap::NormalizeAxis(rot.Yaw), ue_wrap::NormalizeAxis(rot.Roll)};
     }
     if (row.kind == Kind::Hitscan && b.nEntries > 0)
@@ -671,6 +675,20 @@ uint16_t LastSeq() { return g_lastSeq; }
 uint16_t SeqOf(void* actor) {
     registry::Info info{};
     return registry::Find(actor, info) ? info.seq : uint16_t{0};
+}
+
+bool RpgLaunchForDrill(void* rocket, const FVector& dir, FVector& origin, FVector& end) {
+    Body b{};
+    b.row = FindRow(kRpgRow);
+    b.first.Set(rocket);
+    b.dir = dir;
+    b.nBorn = 1;
+    b.viewRead = true;
+    SettleOrigin(b);
+    if (!b.viewRead) return false;
+    origin = b.origin;
+    end = EndOf(b);
+    return true;
 }
 
 void OnWorldChange() {

@@ -258,7 +258,7 @@ void SpawnMirror(uint8_t slot, void* puppetActor) {
         return;
     }
     MakeDisplay(actor);
-    coop::shots::rpg::PrepareHandMirror(actor);
+    coop::shots::rpg::PrepareHandMirror(slot, actor);
     Mirror& m = g_mirrors[slot];
     m = Mirror{};
     m.actor = actor;

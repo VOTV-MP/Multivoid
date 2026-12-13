@@ -3,6 +3,7 @@
 #include "coop/shots/shot_registry.h"
 #include "coop/dev/rpg_hardening_drill.h"
 
+#include "coop/shots/shot_counters.h"
 #include "coop/shots/shot_rows.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -78,10 +79,15 @@ void Add(void* actor, const Info& info) {
             ++victim;
         }
         if (victim == g_count) {
+            // An untracked rocket is never sampled nor seen to die, so it is retired now: its SPENT ends the watchers'
+            // copies at once rather than leaving them still at the muzzle for the row's life.
+            const uint64_t refused = ++detail::MutCounters().registryRefused;
+            if (info.row == kRpgRow && g_nRetireRpg < kCap) g_retireRpg[g_nRetireRpg++] = info.seq;
             if (g_lostSaid < kSaidCap) {
                 ++g_lostSaid;
-                UE_LOGW("shots: registry full of live launchers' shots, cannot track seq=%u row=%u",
-                        static_cast<unsigned>(info.seq), static_cast<unsigned>(info.row));
+                UE_LOGW("shots: registry full of live launchers' shots, cannot track seq=%u row=%u (#%llu)",
+                        static_cast<unsigned>(info.seq), static_cast<unsigned>(info.row),
+                        static_cast<unsigned long long>(refused));
             }
             return;
         }
