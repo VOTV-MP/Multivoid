@@ -77,6 +77,15 @@ UE_FACT_FN(kRowPuppetDreamfillDoor, "puppet_identity", L"dreamfillDoor_C",
 UE_FACT_FN(kRowPuppetGruntMark, "puppet_identity", L"prop_grunt_C",
            L"BndEvt__prop_grunt_damageSphere_K2Node_ComponentBoundEvent_1_ComponentBeginOverlapSignature__DelegateSignature",
            Declared);
+// The lake glow's pull box takes the main player that enters it as `playerin`, whom its pullDown timer damages and
+// drags under with a flesh sound and a camera shake on this machine. A puppet's touch would have this machine's glow
+// take the other player, while that player's own glow already pulls them on their machine.
+UE_FACT_FN(kRowPuppetLakeGlowBegin, "puppet_identity", L"lakeglow_C",
+           L"BndEvt__lakeglow_pulling_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature",
+           Declared);
+UE_FACT_FN(kRowPuppetLakeGlowEnd, "puppet_identity", L"lakeglow_C",
+           L"BndEvt__lakeglow_pulling_K2Node_ComponentBoundEvent_1_ComponentEndOverlapSignature__DelegateSignature",
+           Declared);
 UE_FACT_FN(kRowPuppetSkullzone, "puppet_identity", L"skullzone_C",
            L"BndEvt__dest_K2Node_ComponentBoundEvent_2_ComponentBeginOverlapSignature__DelegateSignature", Declared);
 
@@ -122,9 +131,11 @@ const Watch kWatches[] = {
     {&kRowPuppetDreamfillDoor, kDreamfillDoor, &OnWholePre, nullptr},
     {&kRowPuppetGruntMark, kRowCount, &OnGruntPre, &OnGruntPost},
     {&kRowPuppetSkullzone, kSkullzone, &OnWholePre, nullptr},
+    {&kRowPuppetLakeGlowBegin, kLakeGlowBegin, &OnWholePre, nullptr},
+    {&kRowPuppetLakeGlowEnd, kLakeGlowEnd, &OnWholePre, nullptr},
 };
 constexpr int kWatchCount = static_cast<int>(sizeof(kWatches) / sizeof(kWatches[0]));
-static_assert(kWatchCount == 20, "twenty name watches: eighteen stubs and two runTrigger bodies");
+static_assert(kWatchCount == 22, "twenty-two name watches: twenty stubs and two runTrigger bodies");
 
 constexpr int kPiTagBase = 0x50490000;  // 'PI' and the watch's index
 
@@ -139,6 +150,7 @@ RowCounter g_counters[kRowCount] = {
     {"wellTp.end", 0}, {"dreamBoulder", 0}, {"mapTransition", 0}, {"trigger.openLevel", 0}, {"trigger.spikes", 0},
     {"dream_climb", 0}, {"dream_jump", 0}, {"dream_run.fin", 0}, {"dream_run.wok", 0}, {"dreamfillDoor", 0},
     {"grunt", 0}, {"shower", 0}, {"birch", 0}, {"erie", 0}, {"skullzone", 0},
+    {"lakeglow.begin", 0}, {"lakeglow.end", 0},
 };
 uint32_t g_logged = 0;  // a bit per row: said since the last resolve
 

@@ -332,6 +332,7 @@ CFG_ENUM(midnight_drill, "midnight_drill", "dev", "off", "off|awake|asleep|cheat
     "fresh host world; every refused step is logged and ends the arm as invalid.")
 // The sleep lane's drills and the sleep speed-up's red arm: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_sleep.inc"
+#include "coop/config/config_registry_rows_dev_lake_glow.inc"
 CFG_ENUM(badsun_drill, "badsun_drill", "dev", "off", "off|clock|midnight|spawn|cheat|join|end|absent_stale", "VOTVCOOP_BADSUN_DRILL",
     "Drill (BOTH peers), the Bad Sun: does a peer's own loaded copy go "
     "active by its own clock. clock, join and end need the save that holds one saved Bad Sun, the slot s_rig_badsun "

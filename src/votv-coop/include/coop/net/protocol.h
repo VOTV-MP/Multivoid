@@ -1814,6 +1814,10 @@ enum class ReliableKind : uint16_t {
     // answers on the picture lane (object-content kind 3) to that slot alone, at most one in 5 s per slot, a repeat dropped and counted. Never
     // relayed; not pre-world. WindowWantPayload.
     WindowWant = 446,
+    // HOST->ALL: the lake glow's isActive (lakeglow_C, the gamemode's event_lakeglow), keyed by its level-export name,
+    // after the host's SetActive. The gamemode's roll of it is the host's: a client's is refused. Never relayed; not
+    // pre-world. Late join: the connect snapshot. KeyedTogglePayload; its action is isActive.
+    LakeGlowState = 512,
 };
 
 #pragma pack(push, 1)

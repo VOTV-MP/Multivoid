@@ -110,6 +110,10 @@ UE_FACT_FN(kRowUfoBooGamemode, "spawn_authority", L"mainGamemode_C", L"ufo_boo",
 UE_FACT_FN(kRowUfoPillGamemode, "spawn_authority", L"mainGamemode_C", L"ufo_pill", Declared);
 UE_FACT_FN(kRowUfoJoelGamemode, "spawn_authority", L"mainGamemode_C", L"ufo_joel", Declared);
 UE_FACT_FN(kRowUfoMidasGamemode, "spawn_authority", L"mainGamemode_C", L"ufo_midas", Declared);
+// The gamemode's lake glow roll: on a full-moon night from day 7 a 25% roll turns the glow on, outside those hours off.
+// A client rolled its own glow; the host's crosses on the lake glow lane (coop/interactables/interactable_sync). The
+// roll re-arms its own timer, so a refused client roll is never asked again.
+UE_FACT_FN(kRowLakeGlowGamemode, "spawn_authority", L"mainGamemode_C", L"ticker_lakemonsert", Declared);
 UE_FACT_FN(kRowTickerBodyGamemode, "spawn_authority", L"mainGamemode_C", L"tickerBody", Declared);
 UE_FACT_FN(kRowTickerFunguyGamemode, "spawn_authority", L"mainGamemode_C", L"tickerFunguy", Declared);
 UE_FACT_FN(kRowGenImpostorPropsMaster, "spawn_authority", L"impostorPropsMaster_C", L"gen", Declared);
@@ -231,6 +235,7 @@ constexpr Row kRows[] = {
     {&kRowUfoPillGamemode,                "gamemode.ufo_pill"},
     {&kRowUfoJoelGamemode,                "gamemode.ufo_joel"},
     {&kRowUfoMidasGamemode,               "gamemode.ufo_midas"},
+    {&kRowLakeGlowGamemode,               "gamemode.ticker_lakemonsert"},
     // The Body and the Mushroom Duende: two more timers of the gamemode, each rolling a random map point, minting there
     // and re-arming itself. The host's cross by the source-gated catch.
     {&kRowTickerBodyGamemode,             "gamemode.tickerBody"},
@@ -317,6 +322,8 @@ bool LeftOutByRedArm(const char* tag) {
     static const bool fieldArm = coop::config::ResolveEnum(::coop::config_registry::rows::ambient_field_red) == "no_rows";
     static const bool mannequinArm = coop::config::ResolveEnum(::coop::config_registry::rows::mannequin_drill) == "no_row";
     static const std::string mushroomArm = coop::config::ResolveEnum(::coop::config_registry::rows::mushroom_red);
+    static const bool lakeGlowArm = coop::config::ResolveFlag(::coop::config_registry::rows::lake_glow_roll_off);
+    if (lakeGlowArm && std::strcmp(tag, "gamemode.ticker_lakemonsert") == 0) return true;
     return (creatureArm && (creatureRow || fixtureRow)) || (fieldArm && fixtureRow) || (mannequinArm && mannequinRow) ||
            (mushroomArm == "no_spawner_row" && mushroomSpawnerRow) || (mushroomArm == "no_spore_row" && mushroomSporeRow);
 }

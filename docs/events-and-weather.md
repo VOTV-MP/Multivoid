@@ -125,6 +125,13 @@ egg. A client's body of it is refused at the script gate, which also ends its ow
 either; the host's roll is a spawn source of the character lane, and the Octa or the egg reaches every client as
 a mirror `[V]` (`octa_drill` births). The Octa's attack on a player is relayed from the host (`docs/npcs-and-kerfur.md`).
 
+The lake glow is the host's roll too. The gamemode's `ticker_lakemonsert` turns it on, on a full-moon night from day 7 at
+one chance in four, and off outside those hours; a client's body of it is refused. The host's `SetActive` sends the
+glow's `isActive` (`LakeGlowState`, the lake glow channel of `coop/interactables/interactable_sync`), and a client applies
+it through the glow's own `SetActive`; a joiner gets it with the other channels at its ready edge. The glow's pull is
+each player's own: a puppet's touch of its pull box is refused (`coop/player/puppet_identity`), so a machine's glow drags
+only its own player. `[V]` `coop/dev/lake_glow_drill`.
+
 ### Story and scheduled events
 
 The scheduler is the save's own time step: it walks the event table and runs each due row
@@ -502,6 +509,7 @@ and taken by each peer; a client's press on a crop takes and sends the ask, the 
 | `AlarmState` | either role | the alarm's active flag |
 | `EmailAppend`, `EmailDelete`, `TaskNewState` | the host to all; either role; the host to all | an email; a deletion; the task |
 | `FloodState`, `FloodIntent` | the host to all; a client to the host | a pipe's `damaged` or the flood's level; a client's repair |
+| `LakeGlowState` | the host to all | the lake glow's key and its active bit |
 | `SoundAt` | either role; the host judges a client's and sends it to the other clients | a sound's index in the sound table, place, volume and pitch, and the sender's table digest |
 
 ## Late join
