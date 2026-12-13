@@ -147,6 +147,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::UpgradeIntent:
     case ReliableKind::WindowStroke:
     case ReliableKind::WindowWant:    // a client asks for the window's picture
+    case ReliableKind::EriePlushAsk:  // a client's act on the living Erie, asked of the host
     case ReliableKind::DoorVerbIntent:
     case ReliableKind::SleepingbagIntent:
     case ReliableKind::KeypadIntent:
@@ -298,6 +299,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::PictureId:     // the host's picture table: no client authors a row
     case ReliableKind::PictureDeny:   // the host's refusal of a Want: no client authors one
     case ReliableKind::WindowDraw:    // the host's numbered draw of its window: no client authors one
+    case ReliableKind::EriePlushAnswer:  // the host's answer to an Erie ask
     case ReliableKind::CraftRecipe:
     case ReliableKind::CrematorFuel:
     case ReliableKind::CoverState:

@@ -192,6 +192,14 @@ inline constexpr const wchar_t* kWorldActorAllowlist[] = {
                                    // (npc_mirror.cpp), so on the host alone: enrolled here as the gun's are
     L"erieDrag_C",                 // the evil Erie hold's drag-off at its 100th hit: the host's (coop/shots/shot_hosted),
                                    // a host holder's caught as an ex-spawn of prop_erieHold_evil_C (npc_world_enum)
+    L"eriePlushLive_C",            // the living Erie, minted by an Erie hold (coop/creatures/erie_sync); its evil and good
+    L"eriePlushLive_evil_C",       // forms, the dragged Erie's, the chop, a dug Erie's rise and the white fire of its
+    L"eriePlushLive_good_C",       // descent: each loads only with its family, so each is matched here by its name
+    L"erieDrag_evil_C",
+    L"erieDrag_good_C",
+    L"erieChop_C",
+    L"erieRise_C",
+    L"fire_white_C",
 };
 inline constexpr size_t kWorldActorAllowlistSize =
     sizeof(kWorldActorAllowlist) / sizeof(kWorldActorAllowlist[0]);

@@ -4,6 +4,7 @@
 # appends VOTVCOOP_PROPS_SOURCES to VOTVCOOP_SOURCES.
 
 set(VOTVCOOP_PROPS_SOURCES
+    src/coop/creatures/erie_sync.cpp
     src/coop/props/prop_act_decide.cpp
     src/coop/props/prop_act_destroyed.cpp
     src/coop/props/prop_act_host.cpp

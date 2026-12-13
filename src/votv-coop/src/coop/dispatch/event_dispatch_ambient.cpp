@@ -1,6 +1,7 @@
 // coop/dispatch/event_dispatch_ambient.cpp -- the ambient creatures and fixtures a host runs for everyone: a walking
 // tree (AmbientTreeState) and a dirt hole's or beehive branch's place (AmbientFixtureState), the walker's pose and the
-// player it hunts (WalkerState, host to all) and whether that player has it on screen (WalkerSeen, client to host).
+// player it hunts (WalkerState, host to all) and whether that player has it on screen (WalkerSeen, client to host), and a
+// client's act on the living Erie (EriePlushAsk, client to host) with the host's answer (EriePlushAnswer).
 // These cases moved here from event_dispatch_prop_drive.cpp. Each case validates at the trust boundary and hands off to
 // its module. The switch below is the family's membership declaration; nothing re-lists it. Family contract per
 // coop/dispatch/event_dispatch.h: true iff msg.kind is in it.
@@ -8,9 +9,11 @@
 #include "event_dispatch.h"  // co-located private header (src tree, not include/)
 
 #include "coop/creatures/ambient_creature_sync.h"
+#include "coop/creatures/erie_sync.h"
 #include "coop/creatures/walker_gaze_host.h"
 #include "coop/creatures/walker_state_client.h"
 #include "coop/world/ambient_fixture_sync.h"
+#include "coop/net/blob_chunks.h"
 
 #include "ue_wrap/core/log.h"
 
@@ -100,6 +103,33 @@ bool HandleAmbientEvent(net::Session& session,
             break;
         }
         ::coop::walker_state_client::OnState(p);
+        break;
+    }
+    case net::ReliableKind::EriePlushAsk: {
+        // CLIENT->HOST, chunked. The ask's fields, the Erie and the sender's reach are the lane's to judge (coop::erie_sync).
+        if (session.role() != net::Role::Host || msg.senderPeerSlot < 1 || msg.senderPeerSlot >= net::kMaxPeers ||
+            msg.payloadLen != sizeof(net::BlobChunkPayload)) {
+            UE_LOGW("event_feed: a malformed or misdirected EriePlushAsk from slot %d -- dropping", msg.senderPeerSlot);
+            break;
+        }
+        net::BlobChunkPayload chunk{};
+        std::memcpy(&chunk, msg.payload, sizeof(chunk));
+        ::coop::erie_sync::OnAskChunk(chunk, static_cast<uint8_t>(msg.senderPeerSlot));
+        break;
+    }
+    case net::ReliableKind::EriePlushAnswer: {
+        // HOST->ONE CLIENT.
+        if (session.role() == net::Role::Host || msg.payloadLen != sizeof(net::EriePlushAnswerPayload)) {
+            UE_LOGW("event_feed: a malformed or misdirected EriePlushAnswer from slot %d -- dropping", msg.senderPeerSlot);
+            break;
+        }
+        net::EriePlushAnswerPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        if (p.op < 1 || p.op > 3 || p.done > 1 || p.why > static_cast<uint8_t>(::coop::erie_sync::Why::kCount)) {
+            UE_LOGW("event_feed: EriePlushAnswer malformed -- dropping");
+            break;
+        }
+        ::coop::erie_sync::OnAnswer(p);
         break;
     }
     default:

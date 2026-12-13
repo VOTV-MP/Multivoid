@@ -126,6 +126,24 @@ one-shot event to a joiner `[?]`. `[V]` on the rig (the probe `orb_drill` replac
 its view away from it was spared, and with its view toward it was caught and revived; the orb was
 gone on both peers either way.
 
+### The living Erie
+
+The living Erie (`eriePlushLive_C`, and its evil and good forms) is the host's. An Erie hold (`prop_erieHold_C`) mints
+one at its begin play, and the Erie mints its forms, its drag, its chop, white fire and the props it steals or throws;
+each of those bodies ran on every copy, so every peer grew an Erie of its own. A client now refuses them
+(`coop/world/spawn_authority`: the hold's begin play, the Erie's reputation turn, descent, clip check, theft, throw,
+burn, bonk, regen and its end's drop, the dragged Erie's tick, the chop's end, the Erie zone's tick and a dug Erie's
+rise), and the host's births cross by the ex-spawn catch onto the world-actor lane (`coop/creatures/npc_world_enum`).
+A client player's feed, hit and cut of its copy are cancelled and asked of the host (`EriePlushAsk`,
+`coop/creatures/erie_sync`), which queues them per sender, judges the sender's world, life and reach of a live Erie,
+and runs the Erie's own `playerUsedOn` (with a copy of the fed item in the sender's puppet's hand,
+`coop/player/hand_carry`), `bonked` or `slice` inside the sender's requester-feedback scope; the answer
+(`EriePlushAnswer`) ends the client's fed item. The pick-up drags the Erie off as an `erieDrag_C` into the picker's hand,
+which no client hand carries for the others: a client's is cancelled. The game saves the living Erie, so a save load
+makes one on every machine: the host enrols its standing Eries on the world-actor lane at the session's start, the join
+snapshot carries them, and a joiner retires its own save's twins when the snapshot ends. `[V]` (`coop/dev/erie_drill`, see the PR's rig table).
+The Erie plush's own life, the Erie hook and the angry flesh are still each machine's.
+
 ### Roaches
 
 Roaches are not actors: they are mesh components of one world-anchored master, and their
@@ -257,6 +275,7 @@ pat and the join is the drill's, `kdress_drill`; the forged asks and pats are `h
 | `DingusReport` | a client to the host | the save key of a dingus the client's own `touch` found; the host judges the sender and the key |
 | `DingusFound` | the host to all and to a joiner | a dingus's save key: it is found, so each peer marks its copies under it |
 | `KerfurDressState`, `KerfurDressIntent` | the host to all; a client to the host | an Omega's whole outfit (up to eight rows), with a flag for a pat to show; a client's pat (the put-on and take-off ride `PropActRequest`) |
+| `EriePlushAsk`, `EriePlushAnswer` | a client to the host; the host to that client | a client's feed (with the held item's record), hit or cut of the living Erie; the host's answer, whether it ran and why not |
 | `KerfurCommandAnswer` | the host to the requester | the host's refusal of a command (busy, gone, murderous, out of reach, queue full, not an Omega, unavailable) or its wait for a body of the sender, as an enum the client words itself |
 
 ## Late join
@@ -295,6 +314,7 @@ wisp in flight is transient and owes nothing. Every Omega's outfit is sent to th
 | the black orb | `coop/creatures/orb_authority`, `coop/player/puppet_identity` (its touch row); `harness/autotest/autotest_orb.cpp` (`orb_drill`) |
 | roaches | `coop/creatures/roach_sync` |
 | the kerfur | `coop/creatures/kerfur_entity`, `coop/creatures/kerfur_convert` with its host and client halves, `coop/creatures/kerfur_form_assembler`, `coop/creatures/kerfur_command`, `coop/creatures/kerfur_command_seat`, `coop/creatures/kerfur_command_answer`, `coop/creatures/kerfur_command_wire`, `coop/creatures/kerfur_disc_carry` (the floppy rule and the Omega's gates of the hand carry, `coop/player/hand_carry`), `coop/creatures/kerfur_prop_adoption`, `coop/creatures/kerfur_reconcile`, `coop/creatures/served_player`, `coop/creatures/kerfur_dress_sync` with `ue_wrap/actors/kerfur_dress` |
+| the living Erie | `coop/creatures/erie_sync`; its refusal rows in `coop/world/spawn_authority`, its births in `coop/creatures/npc_world_enum`; `coop/dev/erie_drill` |
 | the dingus | `coop/props/dingus_sync` with `dingus_judge`; `ue_wrap/actors/dingus` |
 | the kerfus | `coop/creatures/kerfus_lanes` with `kerfus_brain`, `kerfus_state`, `kerfus_intent` and `kerfus_follow`; `ue_wrap/actors/kerfus` |
 | tests | `harness/autotest/autotest_kwisp_probe.cpp`, `harness/autotest/autotest_wisplane.cpp`, `coop/dev/kerfur_convert_drill` (a client turns a kerfur off and on beside a disc of its own), `coop/dev/kerfur_serve_drill` (a client's commands to the Omega run for that client), `coop/dev/kerfus_drill` (a kerfus a client turns on follows it), `coop/dev/kdress_drill` (an Omega's outfit and pat: put-on, take-off, pat, born and join) and `coop/dev/hostile_drill_kdress` (forged Omega outfit asks and pats) |

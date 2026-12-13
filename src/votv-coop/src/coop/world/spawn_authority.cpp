@@ -120,6 +120,21 @@ UE_FACT_FN(kRowBeginPlayLaser, "spawn_authority", L"doohickeyLazer_C", L"Receive
 UE_FACT_FN(kRowBeginPlayFireball, "spawn_authority", L"fireball_C", L"ReceiveBeginPlay", Declared);
 UE_FACT_FN(kRowSpawnTotemWendussy, "spawn_authority", L"wendussy_C", L"spawnTotem", Declared);
 UE_FACT_FN(kRowDisappearWendussy, "spawn_authority", L"wendussy_C", L"disappear", Declared);
+UE_FACT_FN(kRowBeginPlayErieHold, "spawn_authority", L"prop_erieHold_C", L"ReceiveBeginPlay", Declared);
+UE_FACT_FN(kRowErieReduceRep, "spawn_authority", L"eriePlushLive_C", L"reduceRep", Declared);
+UE_FACT_FN(kRowErieDescend, "spawn_authority", L"eriePlushLive_C", L"descend", Declared);
+UE_FACT_FN(kRowErieCheckClip, "spawn_authority", L"eriePlushLive_C", L"checkClip", Declared);
+UE_FACT_FN(kRowErieStealing, "spawn_authority", L"eriePlushLive_C", L"stealing", Declared);
+UE_FACT_FN(kRowErieThrow, "spawn_authority", L"eriePlushLive_C", L"throw", Declared);
+UE_FACT_FN(kRowErieFireDamage, "spawn_authority", L"eriePlushLive_C", L"fireDamage", Declared);
+UE_FACT_FN(kRowErieBonked, "spawn_authority", L"eriePlushLive_C", L"bonked", Declared);
+UE_FACT_FN(kRowErieRegen, "spawn_authority", L"eriePlushLive_C", L"regen", Declared);
+UE_FACT_FN(kRowErieDestroyed, "spawn_authority", L"eriePlushLive_C", L"ReceiveDestroyed", Declared);
+UE_FACT_FN(kRowErieDragTick, "spawn_authority", L"erieDrag_C", L"ReceiveTick", Declared);
+UE_FACT_FN(kRowErieChopEnd, "spawn_authority", L"erieChop_C", L"anim_clothes__FinishedFunc", Declared);
+UE_FACT_FN(kRowErieZoneTick, "spawn_authority", L"erieZone_C", L"ReceiveTick", Declared);
+UE_FACT_FN(kRowErieRiseDone, "spawn_authority", L"erieRise_C", L"OnCompleted_7485A2DE4EC0D8B801273ABF7396B39B", Declared);
+UE_FACT_FN(kRowErieRiseNotify, "spawn_authority", L"erieRise_C", L"OnNotifyBegin_7485A2DE4EC0D8B801273ABF7396B39B", Declared);
 
 // One row: the facts row a client must not run, and the tag its refusal log carries.
 struct Row {
@@ -282,6 +297,25 @@ constexpr Row kRows[] = {
     {&kRowSpawnBushTickerBushSpawning,    "bushSpawning.spawnBush"},
     {&kRowSphereHitMushroomSpore,         "mushroomSpore.SphereHit"},
     {&kRowTrySpawnHerbOutsideChurch,      "outsideChurch.trySpawnHerb"},
+    // The living Erie's family, the host's (coop/creatures/erie_sync): an Erie hold's begin play mints its Erie a frame
+    // after it lands, and the Erie's own bodies mint its forms, its drag, its chop, its white fire and the props it steals,
+    // throws or drops; the dragged Erie's tick lets an Erie go, the chop's end mints a new one, the Erie zone's tick and a dug
+    // Erie's rise mint a hole and a plush. On a client each ran beside the host's; the host's births cross by the catch.
+    {&kRowBeginPlayErieHold,              "erieHold.ReceiveBeginPlay"},
+    {&kRowErieReduceRep,                  "erie.reduceRep"},
+    {&kRowErieDescend,                    "erie.descend"},
+    {&kRowErieCheckClip,                  "erie.checkClip"},
+    {&kRowErieStealing,                   "erie.stealing"},
+    {&kRowErieThrow,                      "erie.throw"},
+    {&kRowErieFireDamage,                 "erie.fireDamage"},
+    {&kRowErieBonked,                     "erie.bonked"},
+    {&kRowErieRegen,                      "erie.regen"},
+    {&kRowErieDestroyed,                  "erie.ReceiveDestroyed"},
+    {&kRowErieDragTick,                   "erieDrag.ReceiveTick"},
+    {&kRowErieChopEnd,                    "erieChop.anim_clothes__FinishedFunc"},
+    {&kRowErieZoneTick,                   "erieZone.ReceiveTick"},
+    {&kRowErieRiseDone,                   "erieRise.OnCompleted"},
+    {&kRowErieRiseNotify,                 "erieRise.OnNotifyBegin"},
 };
 constexpr int kRowCount = static_cast<int>(std::size(kRows));
 constexpr int kTagBase = 0x53410000;   // 'SA', then the row
@@ -305,7 +339,8 @@ std::atomic<bool> g_watched{false};
 
 // The drills' red arms leave rows out of the table, so a drill that reads the refusal counters must fail. The creature drill's
 // arm leaves all four ambient rows out, the field drill's the hexahive's and the beehive's, the mannequin drill's (`no_row`) the
-// mannequin spawner's, the mushroom drill's (`no_spawner_row`, `no_spore_row`) the mushroom spawner's spawn and the spore's hit.
+// mannequin spawner's, the mushroom drill's (`no_spawner_row`, `no_spore_row`) the mushroom spawner's spawn and the spore's hit,
+// the Erie drill's (`erie_rows_off`) the Erie family's.
 // Read once, at the install.
 bool LeftOutByRedArm(const char* tag) {
     const bool fixtureRow = std::strcmp(tag, "hexahiveSpawner.ReceiveTick") == 0 || std::strcmp(tag, "beehiveSpawner.spawn") == 0;
@@ -313,12 +348,15 @@ bool LeftOutByRedArm(const char* tag) {
     const bool mannequinRow = std::strcmp(tag, "mannequinSpawner.ReceiveTick") == 0;
     const bool mushroomSpawnerRow = std::strcmp(tag, "mushroomSpawner.Spawn") == 0;
     const bool mushroomSporeRow = std::strcmp(tag, "mushroomSpore.SphereHit") == 0;
+    const bool erieRow = std::strncmp(tag, "erie", 4) == 0;
     static const bool creatureArm = coop::config::ResolveEnum(::coop::config_registry::rows::ambient_creature_red) == "no_rows";
     static const bool fieldArm = coop::config::ResolveEnum(::coop::config_registry::rows::ambient_field_red) == "no_rows";
     static const bool mannequinArm = coop::config::ResolveEnum(::coop::config_registry::rows::mannequin_drill) == "no_row";
     static const std::string mushroomArm = coop::config::ResolveEnum(::coop::config_registry::rows::mushroom_red);
+    static const bool erieArm = coop::config::ResolveFlag(::coop::config_registry::rows::erie_rows_off);
     return (creatureArm && (creatureRow || fixtureRow)) || (fieldArm && fixtureRow) || (mannequinArm && mannequinRow) ||
-           (mushroomArm == "no_spawner_row" && mushroomSpawnerRow) || (mushroomArm == "no_spore_row" && mushroomSporeRow);
+           (mushroomArm == "no_spawner_row" && mushroomSpawnerRow) || (mushroomArm == "no_spore_row" && mushroomSporeRow) ||
+           (erieArm && erieRow);
 }
 
 }  // namespace
