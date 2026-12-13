@@ -141,6 +141,10 @@ struct LaneCounters {
     // drill to read.
     uint64_t       showCosmetic = 0;
     uint64_t       showMuzzle = 0;
+    // The kavotia's and the Igetis's beam drawn (shot_show::PlayBeam): a client shooter's on its own gun, whose fire body was
+    // cancelled, and a watcher's on the shooter's hand mirror.
+    uint64_t       beamsOwn = 0;
+    uint64_t       beamsMirror = 0;
     const wchar_t* lastShowClass = nullptr;
     const char*    lastEndWhy = nullptr;
 };

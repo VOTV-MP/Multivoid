@@ -484,7 +484,7 @@ registry recycled that id. `[V]`
 | Row | Host makes | Identity | Expression | Join |
 |---|---|---|---|---|
 | 8 fireball gun | `fireball_C`, enrolled; its own tick blasts | world actor | mirrors on every peer in flight with no begin play; the blast by the explosion capture | re-sent to a joiner in flight `[?]` |
-| 9, 10 kavotia, Igetis | `kavotiaShot_C`, `tentacleBallShot_C` | none | flash by the cue, blast by the explosion lane | instants, no replay `[?]` |
+| 9, 10 kavotia, Igetis | `kavotiaShot_C`, `tentacleBallShot_C` | none | flash by the cue, blast by the explosion lane; the beam (`eff_kavotiaShoot`, its cancelled fire body's) drawn on the shooter's own gun and, by the cue, on every watcher's mirror of it (`coop/shots/shot_show` PlayBeam; `[V]` shots drill kavotia and igetis, red `shots_beam_off`) | instants, no replay `[?]` |
 | 11 doohickey | `doohickeyLazer_C`, enrolled | world actor | mirrors with no begin play (`spawn_authority`) | re-sent to a joiner `[?]` |
 | 12 sonic gun | a push of the host's props | none | the props' own lane | an instant `[?]` |
 | 13 evil Erie hold | `erieDrag_C`, enrolled | world actor | mirrors on every peer, the shooter's too | re-sent to a joiner `[?]` |

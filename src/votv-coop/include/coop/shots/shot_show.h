@@ -21,6 +21,12 @@
 namespace coop::net {
 struct ShotCuePayload;
 }  // namespace coop::net
+namespace coop::shots {
+struct Row;
+}  // namespace coop::shots
+namespace ue_wrap {
+struct FVector;
+}  // namespace ue_wrap
 
 namespace coop::shots::show {
 
@@ -32,6 +38,10 @@ const char* OnCue(const coop::net::ShotCuePayload& p);
 // Play a cue with no receive test: the host's own show of a client's shot, and its SPENT. For a SPENT cue, whether a copy
 // was found and ended.
 bool Play(const coop::net::ShotCuePayload& p);
+
+// A client shooter's beam, for a row whose fire body draws one (Row::beam) and was cancelled: drawn on its own gun from the
+// muzzle along the aim, and counted (beamsOwn). A watcher's is drawn at the cue, on the shooter's hand mirror.
+void OwnBeam(const Row& row, void* gun, const ue_wrap::FVector& origin, const ue_wrap::FVector& dir);
 
 // Move the copies, end the ones past their life, struck or gone. Cheap while none is held; every tick.
 void Tick();
