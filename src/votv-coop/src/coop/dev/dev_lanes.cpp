@@ -162,6 +162,7 @@
 #include "coop/dev/meadow_selftest.h"  // [dev] a row into the host's signal database and out, the client's copy following
 #include "coop/dev/midnight_drill.h"  // [dev] the host's midnight on demand, awake or inside the host's own sleep
 #include "coop/dev/sleep_drill.h"  // [dev] a host's native sleep and a client's rest at the native rate, measured
+#include "coop/dev/sleep_events_drill.h"  // [dev] the eventer's sleep events reach a client's wake and nightmare
 #include "coop/dev/badsun_drill.h"  // [dev] a peer's own Bad Sun copy against its own clock, measured
 #include "coop/dev/event_relay_drill.h"  // [dev] the host's creature event in a client's count, read through the relay
 #include "coop/dev/creature_hit_drill.h"  // [dev] a parked creature's hit delivered to a client, a client's hit on it judged by the host
@@ -349,6 +350,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::rollover_watch::Tick();  // [dev] the day rollover (a single bool read when off)
     coop::dev::midnight_drill::Tick();  // [dev] the midnight drill's phases (a single enum read when off)
     coop::dev::sleep_drill::Tick();  // [dev] the sleep drill's phases (a single enum read when off)
+    coop::dev::sleep_events_drill::Tick(&session);  // [dev] the sleep events drill (a latched enum read when off)
     coop::dev::badsun_drill::Tick();  // [dev] the Bad Sun drill's phases (a single enum read when off)
     coop::dev::event_relay_drill::Tick();  // [dev] the creature event relay drill's steps (a single bool read when off)
     coop::dev::creature_hit_drill::Tick();  // [dev] the creature hit drill's steps (a single enum read when off)

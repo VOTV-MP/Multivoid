@@ -1865,6 +1865,15 @@ enum class ReliableKind : uint16_t {
     // coop/server_skins). To all when the file is picked, to a joiner at its world-ready. The file is asked for by
     // FileWant. Never relayed; not pre-world.
     SkinRow = 460,
+    // HOST->ALL: the gamemode's first dreamer (the eventer's dreambase among them), whose dream the next nightmare of any
+    // player is (coop/world/sleep_events): its dream's class name and day, or waiting 0 when none waits. Sent when a
+    // dreamer's BeginPlay or Destroyed has run, to a joiner at its world-ready replay, and to a refused claimer. Never
+    // relayed; not pre-world. DreamerPayload.
+    DreamerState = 510,
+    // CLIENT->HOST: this client's nightmare took the waiting dream (DreamerPayload, the dream it holds). The host judges
+    // it (the sender alive and resting, that dream waiting, its day come) and ends its dreamer; a refusal is answered
+    // with DreamerState to the sender. Never relayed; not pre-world.
+    DreamerClaim = 511,
     // HOST->CLIENTS: a level building's own prop (a bunkhouse door, built by its parent on every machine and so with no
     // element) broke on the host; a client destroys its copy (coop/props/child_prop_break). Named by class and portable key.
     // Late join: at its world-ready a joiner is sent every one broken in this world. Host authored: a client's copy is
@@ -4649,6 +4658,15 @@ struct PingPayload {
     float   at[3];    // 12 -- cm
 };
 static_assert(sizeof(PingPayload) == 16, "PingPayload must be 16 bytes");
+
+// The host's first dreamer (DreamerState) or a client's claim of its dream (DreamerClaim).
+struct DreamerPayload {
+    uint8_t waiting;      // 1 -- 1 while a dreamer waits, and in a claim; 0 none (dream empty, day 0)
+    uint8_t reserved[3];  // 3 -- 0
+    int32_t day;          // 4 -- the dreamer's `day`: a nightmare on this day number or later dreams it
+    WireKey dream;        // 32 -- the dream's class name (dream_dreambase_C), ASCII
+};
+static_assert(sizeof(DreamerPayload) == 40, "DreamerPayload must be 40 bytes");
 
 static_assert(sizeof(BroomStrokePayload) == 48, "BroomStrokePayload must be 48 bytes");
 static_assert(sizeof(BroomStrokePayload) <= 256 - 20 - 8,
