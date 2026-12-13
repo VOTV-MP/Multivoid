@@ -602,4 +602,15 @@ bool TryGetComponentBounds(void* component, FVector& outOrigin, FVector& outBoxE
     return true;
 }
 
+bool SetComponentWorldLocationAndRotation(void* component, const FVector& location, const FRotator& rotation) {
+    if (!component || !R::IsLive(component)) return false;
+    void* const fn = R::FindDispatchFunctionCached(R::ClassOf(component), P::name::SetWorldLocationAndRotationFn);
+    ParamFrame f(fn);
+    if (!fn || !f.valid() || !f.SetRaw(L"NewLocation", &location, sizeof(location)) || !f.SetRaw(L"NewRotation", &rotation, sizeof(rotation)))
+        return false;
+    f.Set<bool>(L"bSweep", false);
+    f.Set<bool>(L"bTeleport", true);
+    return Call(component, f);
+}
+
 }  // namespace ue_wrap::engine
