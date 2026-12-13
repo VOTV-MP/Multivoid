@@ -135,6 +135,13 @@ CFG_FLAG(miner_hold_judge_off, "miner_hold_judge_off", "dev", false, "VOTVCOOP_M
 CFG_FLAG(miner_bucket_off, "miner_bucket_off", "dev", false, "VOTVCOOP_MINER_BUCKET_OFF",
     "Developer red arm of the mining rig drill (host): never set. A client's uses and claims have no budget, so a flood of asks "
     "is all granted and the drill must say FAIL at the flood's count.")
+CFG_FLAG(miner_drill_plain_gpu, "miner_drill_plain_gpu", "dev", false, "VOTVCOOP_MINER_DRILL_PLAIN_GPU",
+    "Developer variant of the mining rig drill's use arm (the CLIENT): never set. Leg 1's GPU is a plain prop_C named miner_gpu, as "
+    "a GPU bought from the store or spawned is, not the prop_gpu_C class; the host must still grant the use.")
+CFG_FLAG(miner_spend_item_class, "miner_spend_item_class", "dev", false, "VOTVCOOP_MINER_SPEND_ITEM_CLASS",
+    "Developer red arm of the mining rig drill's plain GPU leg (the HOST): never set. The host spends a client's use from the "
+    "item's own class (prop_gpu_C) instead of the class the hand holds, so a plain prop_C GPU is refused as no hold after the "
+    "client's copy took it, and the drill with miner_drill_plain_gpu must say FAIL at leg 1.")
 CFG_FLAG(miner_refusal_state_off, "miner_refusal_state_off", "dev", false, "VOTVCOOP_MINER_REFUSAL_STATE_OFF",
     "Developer red arm of the mining rig drill (host): never set. A refused ask is answered but the host's state of the rig is "
     "not sent to the asker, so the asker's copy keeps what its own use or edit did and the drill must say FAIL at that copy.")
