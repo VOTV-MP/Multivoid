@@ -2,6 +2,7 @@
 #include "coop/net/session.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/rpg_hardening_drill.h"
 
 #include "ue_wrap/core/log.h"
 
@@ -26,7 +27,7 @@ bool ValidVector(const float (&values)[3], float limit) {
     return true;
 }
 
-bool Valid(const RpgPoseBody& pose, int bytes, bool fromClient) {
+bool Valid(const RpgPoseBody& pose, int bytes, bool fromClient, bool ignoreRotation = false) {
     if (pose.group >= kRpgPoseGroups || pose.count > kRpgPoseRowsPerGroup || bytes != PacketSize(pose.count) ||
         pose.pad != 0 || pose.laserState > RpgLaser::Unavailable ||
         (pose.group != 0 && pose.laserState != RpgLaser::Off)) return false;
@@ -34,7 +35,8 @@ bool Valid(const RpgPoseBody& pose, int bytes, bool fromClient) {
     if (pose.laserState == RpgLaser::On && !ValidVector(pose.laser, positionLimit)) return false;
     for (int i = 0; i < pose.count; ++i) {
         const RpgRocketPose& rocket = pose.rockets[i];
-        if (!rocket.shotSeq || !ValidVector(rocket.pos, positionLimit) || !ValidVector(rocket.rot, 180.f)) return false;
+        if (!rocket.shotSeq || !ValidVector(rocket.pos, positionLimit) ||
+            (!ignoreRotation && !ValidVector(rocket.rot, 180.f))) return false;
         for (int j = 0; j < i; ++j)
             if (pose.rockets[j].shotSeq == rocket.shotSeq) return false;
     }
@@ -70,6 +72,34 @@ void OfferDrillPose(net::StreamSlot<net::RpgPoseBody>& store, uint32_t seq, cons
 }
 
 }  // namespace
+
+dev::rpg_hardening_drill::Verdict CheckRpgPacketForDrill(bool red) {
+    using dev::rpg_hardening_drill::Verdict;
+    RpgPoseBody body{};
+    const auto accepts = [&](int bytes, bool fromClient = true) { return Valid(body, bytes, fromClient, red); };
+    body.count = 2;
+    body.rockets[0].shotSeq = 1;
+    body.rockets[1].shotSeq = 2;
+    const int bytes = PacketSize(body.count);
+    if (!accepts(bytes)) return Verdict::Invalid;
+    if (accepts(bytes - 1) || accepts(bytes + 1)) return Verdict::Fail;
+    body.rockets[1].shotSeq = 1;
+    if (accepts(bytes)) return Verdict::Fail;
+    body.rockets[1].shotSeq = 2;
+    body.rockets[1].pos[1] = 2.f * kMaxCoord;
+    if (accepts(bytes) || !accepts(bytes, false)) return Verdict::Fail;
+    body.rockets[1].pos[1] = 0.f;
+    body.rockets[1].rot[2] = std::numeric_limits<float>::quiet_NaN();
+    if (accepts(bytes) || accepts(bytes, false)) return Verdict::Fail;
+    body.rockets[1].rot[2] = 180.1f;
+    if (accepts(bytes) || accepts(bytes, false)) return Verdict::Fail;
+    body.rockets[1].rot[2] = 180.f;
+    body.group = 1;
+    body.laserState = RpgLaser::On;
+    if (accepts(bytes)) return Verdict::Fail;
+    body.laserState = RpgLaser::Off;
+    return accepts(bytes) ? Verdict::Pass : Verdict::Fail;
+}
 
 bool Session::SendRpgPose(int shooter, int to, const RpgPoseBody& pose) {
     if (to < 0 || to >= kMaxPeers || !IsSlotWorldReady(to)) return false;

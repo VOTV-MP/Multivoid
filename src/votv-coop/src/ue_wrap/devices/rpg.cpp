@@ -6,6 +6,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/sdk_profile_names.h"
+#include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/engine/engine_skel_physics.h"
 
@@ -64,14 +65,17 @@ bool ReadPoseValue(PoseCall& call, void* object, T& value) {
     return true;
 }
 
-bool WritePosition(PoseCall& call, void* object, const FVector& position, const FRotator* rotation) {
+enum class PositionWrite { CallFailed, Rejected, Applied };
+
+PositionWrite WritePosition(PoseCall& call, void* object, const FVector& position, const FRotator* rotation) {
     void* fn = call.Resolve(object);
-    if (!fn) return false;
+    if (!fn) return PositionWrite::CallFailed;
     alignas(16) uint8_t frame[PoseCall::kBytes]{};
     std::memcpy(frame + call.location, &position, sizeof(position));
     frame[call.teleport] = 1;
     if (rotation) std::memcpy(frame + call.rotation, rotation, sizeof(*rotation));
-    return R::CallFunction(object, fn, frame) && (call.result < 0 || frame[call.result] != 0);
+    if (!R::CallFunction(object, fn, frame)) return PositionWrite::CallFailed;
+    return call.result < 0 || frame[call.result] != 0 ? PositionWrite::Applied : PositionWrite::Rejected;
 }
 
 bool ReadBit(void* object, R::BoolOffset& field, bool& value) {
@@ -82,6 +86,13 @@ bool ReadBit(void* object, R::BoolOffset& field, bool& value) {
     return true;
 }
 
+bool ReadActive(void* component, bool& active) {
+    static R::BoolOffset field{L"bIsActive"};
+    return ReadBit(component, field, active);
+}
+
+}  // namespace
+
 void* AimParticle(void* launcher) {
     static R::InstanceOffset particle{L"eff_aimLight"};
     const int32_t offset = particle.Of(launcher);
@@ -91,13 +102,6 @@ void* AimParticle(void* launcher) {
     return component && R::IsLive(component) ? component : nullptr;
 }
 
-bool ReadActive(void* component, bool& active) {
-    static R::BoolOffset field{L"bIsActive"};
-    return ReadBit(component, field, active);
-}
-
-}  // namespace
-
 bool IsLauncher(void* actor) {
     if (!actor) return false;
     void* cls = R::ClassOf(actor);
@@ -106,15 +110,25 @@ bool IsLauncher(void* actor) {
     return false;
 }
 
-bool ReadRocketPose(void* rocket, FVector& position, FRotator& rotation) {
+RocketPoseRead ReadRocketPose(void* rocket, FVector& position, FRotator& rotation) {
     static PoseCall locationCall{profile::name::GetActorLocationFn, false, false};
     static PoseCall rotationCall{profile::name::GetActorRotationFn, false, true};
-    return ReadPoseValue(locationCall, rocket, position) && ReadPoseValue(rotationCall, rocket, rotation);
+    if (!ReadPoseValue(locationCall, rocket, position)) return RocketPoseRead::Unavailable;
+    return ReadPoseValue(rotationCall, rocket, rotation) ? RocketPoseRead::Complete : RocketPoseRead::PositionOnly;
 }
 
 bool MoveRocketCopy(void* rocket, const FVector& position, const FRotator& rotation) {
     static PoseCall move{L"K2_SetActorLocationAndRotation", true, true};
-    return WritePosition(move, rocket, position, &rotation);
+    const PositionWrite result = WritePosition(move, rocket, position, &rotation);
+    if (result != PositionWrite::Rejected) return result == PositionWrite::Applied;
+
+    // A redundant move can return false. Compare orientations to account for Euler readback near vertical flight.
+    constexpr float kRotationToleranceDeg = 0.01f;
+    FVector actualPosition{};
+    FRotator actualRotation{};
+    return ReadRocketPose(rocket, actualPosition, actualRotation) == RocketPoseRead::Complete &&
+           actualPosition.X == position.X && actualPosition.Y == position.Y && actualPosition.Z == position.Z &&
+           E::RotatorAngleDeg(actualRotation, rotation) <= kRotationToleranceDeg;
 }
 
 bool ReadAimPoint(void* launcher, bool& visible, FVector& point) {
@@ -136,19 +150,23 @@ bool PrepareAimPointMirror(void* launcher) {
     void* component = AimParticle(launcher);
     if (!component) return false;
     // The laser is a world point. Keep it fixed when the interpolated hand mirror moves between samples.
-    return SetAimPoint(launcher, false, {}) &&
+    return SetAimPoint(launcher, false) &&
            (!E::GetComponentAttachParent(component) || E::DetachComponentKeepWorld(component));
 }
 
-bool SetAimPoint(void* launcher, bool visible, const FVector& point) {
+bool SetAimPoint(void* launcher, bool visible, const FVector* point) {
     void* component = AimParticle(launcher);
     bool active = false, shown = false, hidden = false;
     if (!component || !ReadActive(component, active) || !E::ReadComponentVisible(component, shown) ||
         !E::ReadComponentHiddenInGame(component, hidden)) return false;
     static PoseCall move{L"K2_SetWorldLocation", true, false};
-    if (visible && !WritePosition(move, component, point, nullptr)) return false;
-    if ((shown != visible || hidden == visible) && !E::SetComponentVisible(component, visible, false)) return false;
-    return active == visible || component_calls::SetActive(component, visible, false);
+    if (visible && point && WritePosition(move, component, *point, nullptr) != PositionWrite::Applied) return false;
+    const bool visibilityChanged = shown != visible || hidden == visible;
+    // A deactivating particle can still be active while its existing particles finish.
+    if (visible && (visibilityChanged || !active) && !component_calls::Activate(component, false)) return false;
+    if (!visible && active && !component_calls::SetActive(component, false, false)) return false;
+    // SetComponentVisible writes both bVisible and bHiddenInGame, even when only the latter drifted.
+    return !visibilityChanged || E::SetComponentVisible(component, visible, false);
 }
 
 }  // namespace ue_wrap::rpg

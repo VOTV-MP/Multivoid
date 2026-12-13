@@ -135,6 +135,16 @@ CFG_ENUM(shots_drill, "shots_drill", "dev", "off",
     "FAIL is '[SHOTS-DRILL] FAIL <role>', an unjudged bound 'ABANDONED INVALID'. "
     "hosted_cook, hosted_zerog and hosted_disint are the effect rows (coop/shots/shot_effect.h): the shooter uses the item once at a target the host staged (a raw patty, a box); its own effect is refused by what the call means and the host makes it. hosted_zerog's watcher must take the look and hold no component; hosted_effect_dir reports the zero-g row with its aim reversed (refused 'not facing'). Reds: shots_effect_refuse_off (the shooter's own effect runs), shots_effect_apply_off (the host makes none). "
     "The reds are the shots_* rows of this file.")
+
 CFG_STRING(rpg_guidance_drill, "rpg_guidance_drill", "dev", "", "VOTVCOOP_RPG_GUIDANCE_DRILL", false,
-    "Two-peer RPG drill: flight samples the real launcher and its displayed copy across join and rejoin. "
-    "red leaves a received rocket pose unapplied. manual equips a loaded launcher on each peer and gives control to the player.")
+    "RPG drill: flight compares the real launcher and its displayed copy across join and rejoin. "
+    "red leaves a received pose unapplied. manual equips a loaded launcher on each peer.")
+CFG_STRING(rpg_hardening_drill, "rpg_hardening_drill", "dev", "", "VOTVCOOP_RPG_HARDENING_DRILL", false,
+    "RPG fault drills: registry_capacity, copy_capacity, replay_order, recovery, copy_flags, aim_dirty, aim_flags, "
+    "rotation, malformed, envelope, occupant. Set on the peer under test.")
+CFG_FLAG(rpg_hardening_red, "rpg_hardening_red", "dev", false, "VOTVCOOP_RPG_HARDENING_RED",
+    "Disable the guard of the selected RPG fault drill. The same injected fault must produce FAIL.")
+CFG_FLAG(rpg_warn_catalog_off, "rpg_warn_catalog_off", "dev", false, "VOTVCOOP_RPG_WARN_CATALOG_OFF",
+    "Omit the RPG mode sound from the catalogue on all peers. The RPG flight drill must find the uncatalogued sound.")
+CFG_FLAG(rpg_warn_class_scope_off, "rpg_warn_class_scope_off", "dev", false, "VOTVCOOP_RPG_WARN_CLASS_SCOPE_OFF",
+    "Enroll projectile classes in the host's body-push watch. The RPG flight drill must find an unkeyed rocket coast.")

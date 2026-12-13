@@ -388,28 +388,23 @@ the whole phase with a rejoin leaves the joiner none of the raw props, the box a
 
 ### Sounds played at a place
 
-`PlaySoundAtLocation` is a local one-shot, so a sound a Blueprint plays at a place on one machine is heard there alone:
-a player's melee hit (`mainPlayer_C::attack`, the struck material's impact sound) and the vent knocker's knocks
-(`kocker_C::knock`, an event actor on the host alone) reached no other player (Ghezra/Multivoid#41, #39). A pre hook on
-that call sends the sound when the calling function is on the lane's list: a player's own, from the machine whose
-player ran it, or the host's world, from the host (`SoundAt`). A sound crosses as an index into a table every peer
-builds the same way, never as a path: the distinct impact sounds of the game's `list_physSound` table (34 on this build),
-the knocker's knock, the church's bell and the cleaning sounds, sorted by path (`coop/world/sound_catalog`), read through
-a verified walk of the table (`ue_wrap/world/physsound_table`). Each entry carries the callers that may play it, its attenuation and the
-volume and pitch its callers pass, so the wire holds the index, the place, the volume and pitch (clamped to the entry's
-range) and the sender's table digest; a receiver whose own digest differs drops the sound `[?]`. A table that cannot be
-read yet is tried again at the next need, and until it builds a peer sends nothing and drops what it receives.
+`PlaySoundAtLocation` plays locally. A pre hook relays catalogued callers as `SoundAt`: each player sends its own melee
+hits, and the host sends the vent knocker's knock and the church's bell. The catalogue sorts sounds by path, including
+the distinct impacts read from the game's `list_physSound` table (`ue_wrap/world/physsound_table`) and the explicitly
+listed one-shots (`coop/world/sound_catalog`). Each entry names its callers, attenuation and volume and pitch ranges.
+The wire carries the index, place, volume, pitch and the sender's table digest. A peer with a different digest drops
+the sound `[?]`. A peer whose table is still unavailable tries again at the next need and drops sound traffic meanwhile.
 
 The cleaning sounds are two more callers on that table. A scrubbed grime decal's squelch (`grime_C::clean`'s `poop_Cue`)
 is sent by the machine whose player cleaned it, since another peer takes the clean's dirt from the grime lane and never
 runs `clean`. A cleaning item's use sounds are `PlaySound2D`, heard by its own player alone: the mop's and the sponge's
 dip, the bucket's scoop, its water thrown out and its fuel poured (`wade_Cue`, `water_splash_Cue`, `poop_Cue`, `fuel1`,
 the last found among the loaded sounds by its name). A second pre hook sends one the item in this player's hand played,
-placed at the player with the game's `att_default`. `[V]` on the fork's build of the same change: the host's five strokes
+placed at the player with the game's `att_default`; the RPG's mode switch (`rpgMode`) is one more `[RD]`. `[V]` on the fork's build of the same change: the host's five strokes
 of a decal played on slot 1 five times; before, none. The dip is `[?]`: the fork's drill's sponge never dipped.
 
 A client's sound is an ask, not a state: the host judges it (`coop/world/sound_judge`) before any peer plays it. The
-entry must be a player's own sound, its melee hit, its scrub or its cleaning item's use (a knock or a bell is refused
+entry must be a player's own sound, its melee hit, its scrub or its hand item's use (a knock or a bell is refused
 whatever the client names), the sender needs a body
 on the host within a melee swing's reach of the place named (500 cm and the authority's allowance for the puppet's
 lag), and each client holds a budget of eight asks refilled at four a second. Each refusal is counted by reason. The

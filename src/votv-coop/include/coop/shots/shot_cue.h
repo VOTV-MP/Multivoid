@@ -50,7 +50,8 @@ void SendEffect(uint8_t shooter, const Row& row, uint16_t seq, uint32_t targetEi
 // copy to end.
 void SendSpent(uint8_t slot, uint16_t seq);
 
-bool SendRpgReplay(uint8_t shooter, int viewer, const coop::net::RpgRocketPose& rocket, const float dir[3]);
+bool SendRpgReplay(uint8_t shooter, int viewer, uint32_t sample, const coop::net::RpgRocketPose& rocket,
+                   const float dir[3]);
 
 // Whether a rocket or sticky bomb of the host's own is cued and not yet spent: the one test an explosion's birth pays for
 // the host's own blasts, so a host with none pays nothing.

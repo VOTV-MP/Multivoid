@@ -1,4 +1,5 @@
 #include "coop/dev/rpg_guidance_drill.h"
+#include "coop/dev/rpg_hardening_drill.h"
 
 #include "explosion_drill_source.h"
 #include "coop/config/config.h"
@@ -14,15 +15,14 @@
 #include "coop/shots/shot_show.h"
 #include "coop/shots/shot_counters.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/trace.h"
+#include "ue_wrap/devices/rpg.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/engine/engine_pawn.h"
 
 #include <algorithm>
 #include <cmath>
-#include <cstring>
 #include <string>
 
 namespace coop::dev::rpg_guidance_drill {
@@ -54,7 +54,7 @@ struct Run {
     net::RpgRocketPose delayed{};
     uint32_t delayedSample = 0;
     FRotator launch{};
-    bool held = false, flightSeen = false;
+    bool held = false, replaySeen = false, flightSeen = false;
 };
 Run g;
 constexpr auto kNormal = L"prop_funGun_rpg_C";
@@ -110,6 +110,7 @@ bool OpenDirection(void* player, void* gun, FRotator& launch) {
     UE_LOGI("[RPG-DRILL] free path cm=%.0f pitch=%.0f yaw=%.0f",best,launch.Pitch,launch.Yaw);
     return best > 2500.f;
 }
+
 }
 
 bool Measuring() { return Config() == Mode::Flight || Config() == Mode::Red; }
@@ -160,12 +161,14 @@ void ObserveRocket(void* actor, uint16_t seq, uint32_t sample, bool replay, cons
     const auto angle = [](float a, float b) { return std::abs(ue_wrap::NormalizeAxis(a-b)); };
     if (!(Distance(p, wanted) <= 1.f && angle(r.Pitch,facing.Pitch) <= .5f &&
           angle(r.Yaw,facing.Yaw) <= .5f && angle(r.Roll,facing.Roll) <= .5f)) return Fail("rocket transform");
-    if (!sample) {
-        if (!replay || g.lastSample) return Fail("unexpected birth");
+    if (!g.replaySeen) {
+        if (!replay) return Fail("expected replay birth");
+        g.replaySeen = true;
+        g.lastSample = sample;
         g.birth = p;
         return;
     }
-    if (sample <= g.lastSample) return Fail("sample regression");
+    if (replay || sample <= g.lastSample) return Fail("sample regression");
     g.lastSample = sample;
     if (++g.poses >= 8 && !g.flightSeen && Distance(p, g.birth) > 150.f) {
         g.flightSeen = true;
@@ -175,10 +178,7 @@ void ObserveRocket(void* actor, uint16_t seq, uint32_t sample, bool replay, cons
 
 void ObserveAim(void* launcher, bool wanted, const FVector& target) {
     if (g.step == Step::Done || !g.flightSeen) return;
-    static ue_wrap::reflection::InstanceOffset particle{L"eff_aimLight"};
-    const int32_t off = particle.Of(launcher);
-    void* comp = nullptr;
-    if (off >= 0) std::memcpy(&comp, static_cast<uint8_t*>(launcher)+off, sizeof(comp));
+    void* comp = ue_wrap::rpg::AimParticle(launcher);
     bool active = false, shown = false, hidden = false;
     FVector p{};
     if (!comp || !D::ReadBool(comp, L"bIsActive", active) || !E::ReadComponentVisible(comp, shown) ||
@@ -187,7 +187,9 @@ void ObserveAim(void* launcher, bool wanted, const FVector& target) {
     const bool visible = active && shown && !hidden;
     UE_LOGI("[RPG-DRILL] mirror visible=%d active=%d shown=%d hidden=%d laser=%.3f,%.3f,%.3f",
             int(visible),int(active),int(shown),int(hidden),p.X,p.Y,p.Z);
-    if (visible != wanted || (wanted && !(Distance(p,target) <= 1.f))) return Fail("laser readback");
+    // Cascade can keep bIsActive set until the remaining particles finish.
+    if (shown != wanted || hidden == wanted || (wanted && (!active || !(Distance(p,target) <= 1.f))))
+        return Fail("laser readback");
     if (wanted && !g.laserStep) {
         g.firstLaser = p;
         g.laserStep = 1;
@@ -202,6 +204,7 @@ void ObserveAim(void* launcher, bool wanted, const FVector& target) {
 }
 
 void Tick(net::Session& session) {
+    rpg_hardening_drill::Tick(session);
     if (Config() == Mode::Off || !session.running() || g.step == Step::Done) return;
     const bool manual = Config() == Mode::Manual;
     const bool host = session.role() == net::Role::Host;

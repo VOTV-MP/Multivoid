@@ -180,11 +180,13 @@ void SendOwn(const Row& row, uint16_t seq, bool alt, const float origin[3], cons
     if (row.kind == Kind::Launcher && row.id != kRpgRow) OpenRocket(seq);
 }
 
-bool SendRpgReplay(uint8_t shooter, int viewer, const coop::net::RpgRocketPose& rocket, const float dir[3]) {
+bool SendRpgReplay(uint8_t shooter, int viewer, uint32_t sample, const coop::net::RpgRocketPose& rocket,
+                   const float dir[3]) {
     coop::net::Session* s = HostSession();
     if (!s || CueOff()) return false;
-    const coop::net::ShotCuePayload p = MakeCue(shooter, *FindRow(kRpgRow), rocket.shotSeq, coop::net::kShotCueRpgReplay,
-                                               rocket.pos, dir, rocket.rot);
+    coop::net::ShotCuePayload p = MakeCue(shooter, *FindRow(kRpgRow), rocket.shotSeq, coop::net::kShotCueRpgReplay,
+                                         rocket.pos, dir, rocket.rot);
+    p.rpgSample = sample;
     if (viewer == kHostSlot) return show::Play(p);
     return s->SendReliableToSlot(viewer, coop::net::ReliableKind::ShotCue, &p, static_cast<int>(sizeof(p)));
 }

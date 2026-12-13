@@ -1,13 +1,15 @@
 // coop/shots/shot_show.cpp -- see coop/shots/shot_show.h.
 
 #include "coop/shots/shot_show.h"
+#include "shot_show_rpg.h"
+#include "shot_view.h"
 #include "coop/dev/rpg_guidance_drill.h"
+#include "coop/dev/rpg_hardening_drill.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
-#include "coop/net/stream_slot.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"
@@ -26,6 +28,7 @@
 #include "ue_wrap/core/sdk_profile_names.h"
 #include "ue_wrap/core/trace.h"
 #include "ue_wrap/core/types.h"
+#include "ue_wrap/devices/fun_gun.h"
 #include "ue_wrap/devices/rpg.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"
@@ -50,7 +53,7 @@ UE_FACT_FN(kRowRocketTick, "shots", L"prop_rocket_C",  L"ReceiveTick", Declared)
 UE_FACT_FN(kRowBoltTick,   "shots", L"crossbowBolt_C", L"ReceiveTick", Declared);
 constexpr int kTagTick = 0x53485453;  // 'SHTS'
 
-// At most this many copies are held; past it the oldest is destroyed.
+// Keep flying RPG actors ahead of ordinary copies when the display is full.
 constexpr size_t kCopyCap = 64;
 
 // The first lines of a session of each kind are said; every one is counted (shot_counters.h).
@@ -89,8 +92,6 @@ constexpr uint8_t kBlockTypes[2] = {0, 1};
 // AddForce of 500 on its sphere) is not modelled; the copy is for show.
 constexpr float kBoltGravityCmS2 = 980.0f;
 
-constexpr float kRadToDeg = 57.2957795f;
-
 // Developer red arm (config_registry_rows_dev_shots.inc): the copy keeps its tick, physics and collision and is not moved.
 bool KinematicOff() {
     static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::shots_show_kinematic_off);
@@ -112,7 +113,6 @@ struct Copy {
     float                 hitAt[3]  = {};
     bool                  stuck     = false;  // a bolt that struck geometry and waits to end
     uint64_t              stuckMs   = 0;
-    coop::net::SeqLatch    rpgSample;
 };
 Copy   g_copies[kCopyCap];
 size_t g_n = 0;
@@ -179,15 +179,8 @@ void End(size_t i, const char* why) {
 
 // ---- the copy of a shot actor -----------------------------------------------------------------------------------------
 
-FRotator FacingOf(const float dir[3]) {
-    FRotator rot{};
-    rot.Pitch = std::asin(dir[2] > 1.f ? 1.f : (dir[2] < -1.f ? -1.f : dir[2])) * kRadToDeg;
-    rot.Yaw   = std::atan2(dir[1], dir[0]) * kRadToDeg;
-    return rot;
-}
-
 // The class is the row's own, from this peer's own table, so a cue names no class: its alt bit picks the row's second one.
-// A copy is a cue that cannot wait for a load budget (it is never replayed), so the class is loaded outside it.
+// Cues and pose recovery resolve the local class synchronously before spawning.
 void* ClassOfRow(const wchar_t* name) {
     namespace CR = ue_wrap::class_resolve;
     if (!name) return nullptr;
@@ -217,14 +210,31 @@ bool Failed(const coop::net::ShotCuePayload& p, const wchar_t* name, const char*
 }
 
 bool SpawnCopy(const coop::net::ShotCuePayload& p, const Row& row) {
+    size_t victim = g_n;
+    if (g_n == kCopyCap) {
+        if (dev::rpg_hardening_drill::Red(dev::rpg_hardening_drill::Fault::CopyCapacity)) {
+            victim = 0;
+        } else {
+            for (size_t i = 0; i < g_n; ++i) {
+                if (g_copies[i].actor.Get()) continue;
+                victim = i;
+                break;
+            }
+            for (size_t i = 0; victim == g_n && i < g_n; ++i)
+                if (g_copies[i].row->id != kRpgRow) victim = i;
+        }
+        if (victim == g_n) return false;
+    }
     const bool     alt  = (p.flags & coop::net::kShotCueAlt) != 0;
     const wchar_t* name = alt ? row.shotClassAlt : row.shotClass;
-    // A class this world has no place for is looked for once: every later cue of the row is counted at the latch.
+    if (row.id == kRpgRow && dev::rpg_hardening_drill::FailSpawn(p.shotSeq))
+        return Failed(p, name, "drill refused spawn");
+    // RPG recovery may resolve the class once it becomes available.
     bool& noClass = g_noClass[RowIndex(row)][alt ? 1 : 0];
     if (noClass) return Failed(p, name, "no class here");
     void* cls = ClassOfRow(name);
     if (!cls) {
-        noClass = true;
+        noClass = row.id != kRpgRow;
         return Failed(p, name, "no class here");
     }
     const FVector  loc{p.origin[0], p.origin[1], p.origin[2]};
@@ -254,7 +264,7 @@ bool SpawnCopy(const coop::net::ShotCuePayload& p, const Row& row) {
             return Failed(p, name, step);
         }
     }
-    if (g_n == kCopyCap) End(0, kWhyEvicted);
+    if (g_n == kCopyCap) End(victim, kWhyEvicted);
     Copy& c = g_copies[g_n++];
     c.actor.Set(actor);
     c.slot   = p.slot;
@@ -268,7 +278,7 @@ bool SpawnCopy(const coop::net::ShotCuePayload& p, const Row& row) {
     detail::MutCounters().lastShowClass = name;
     ++detail::MutCounters().showsSpawned;
     if (row.id == kRpgRow && coop::dev::rpg_guidance_drill::Measuring())
-        coop::dev::rpg_guidance_drill::ObserveRocket(actor, p.shotSeq, 0,
+        coop::dev::rpg_guidance_drill::ObserveRocket(actor, p.shotSeq, p.rpgSample,
             (p.flags & coop::net::kShotCueRpgReplay) != 0, loc, rot);
     if (g_spawnSaid < kSaidCap) {
         ++g_spawnSaid;
@@ -378,16 +388,55 @@ bool EndBySpent(uint8_t slot, uint16_t seq) {
     for (size_t i = 0; i < g_n; ++i) {
         if (g_copies[i].slot != slot || g_copies[i].seq != seq) continue;
         End(i, kWhySpent);
-        if (coop::dev::rpg_guidance_drill::Measuring()) coop::dev::rpg_guidance_drill::AfterSpent(slot,seq);
+        if (coop::dev::rpg_guidance_drill::Measuring()) coop::dev::rpg_guidance_drill::AfterSpent(slot, seq);
         return true;
     }
     return false;
 }
 
+size_t RpgCopyIndex(uint8_t slot, uint16_t seq) {
+    for (size_t i = 0; i < g_n; ++i)
+        if (g_copies[i].slot == slot && g_copies[i].seq == seq && g_copies[i].row->id == kRpgRow) return i;
+    return g_n;
+}
+
+void PlaceRpgCopy(const net::ShotCuePayload& cue, bool recovering) {
+    const Row& row = *FindRow(kRpgRow);
+    const size_t i = RpgCopyIndex(cue.slot, cue.shotSeq);
+    void* actor = i != g_n ? g_copies[i].actor.Get() : nullptr;
+    if (!actor) {
+        if (i != g_n) End(i, kWhyGone);
+        if (!recovering || !dev::rpg_hardening_drill::Red(dev::rpg_hardening_drill::Fault::Recovery))
+            SpawnCopy(cue, row);
+        return;
+    }
+    if (KinematicOff()) return;
+    if (!dev::rpg_hardening_drill::Red(dev::rpg_hardening_drill::Fault::CopyFlags)) {
+        if (const char* step = TurnOff(actor)) {
+            ++detail::MutCounters().showUnsafe;
+            End(i, kWhyGone);
+            Failed(cue, row.shotClass, step);
+            return;
+        }
+    }
+    const FVector pos{cue.origin[0], cue.origin[1], cue.origin[2]};
+    const FRotator rot{cue.end[0], cue.end[1], cue.end[2]};
+    if (!dev::rpg_guidance_drill::Red() && !ue_wrap::rpg::MoveRocketCopy(actor, pos, rot)) {
+        static uint32_t failures = 0;
+        if (++failures == 1 || failures % 100 == 0)
+            UE_LOGW("shots: RPG pose could not move its copy, shooter=%u seq=%u (#%u)",
+                    static_cast<unsigned>(cue.slot), static_cast<unsigned>(cue.shotSeq), failures);
+        End(i, kWhyGone);
+        return;
+    }
+    if (dev::rpg_guidance_drill::Measuring())
+        dev::rpg_guidance_drill::ObserveRocket(actor, cue.shotSeq, cue.rpgSample,
+                                              (cue.flags & net::kShotCueRpgReplay) != 0, pos, rot);
+}
+
 // ---- the cosmetic of a trace row ---------------------------------------------------------------------------------------
 
 R::InstanceOffset g_flashOff{L"muzzleFlash"};
-R::InstanceOffset g_muzzleOff{L"muzzle"};
 R::InstanceOffset g_setOff{L"audioset_bulletPrimary"};
 R::InstanceOffset g_counterOff{L"audiosetCounter_bulletPrimary"};
 
@@ -409,9 +458,9 @@ bool ReadAt(void* obj, int32_t off, void* out, size_t size) {
 // the mirror: its own flash asset on its own muzzle component. False when either is not there.
 bool PlayMuzzle(void* mirror) {
     void* flash = nullptr;
-    void* comp  = nullptr;
     if (!ReadAt(mirror, g_flashOff.Of(mirror), &flash, sizeof(flash)) || !flash) return false;
-    if (!ReadAt(mirror, g_muzzleOff.Of(mirror), &comp, sizeof(comp)) || !comp || !R::IsLive(comp)) return false;
+    void* comp = ue_wrap::fun_gun::MuzzleComponent(mirror);
+    if (!comp) return false;
     static void* s_statics = nullptr;
     if (!s_statics) s_statics = R::FindClassDefaultObject(ue_wrap::profile::name::GameplayStaticsClass);
     if (!s_statics) return false;
@@ -544,12 +593,23 @@ void InstallTickWatches() {
 bool Play(const coop::net::ShotCuePayload& p) {
     const Row* row = FindRow(p.row);
     if (!row) return false;
-    if (p.flags & coop::net::kShotCueSpent) return EndBySpent(p.slot, p.shotSeq);
-    if (p.flags & coop::net::kShotCueRpgReplay) {
-        for (size_t i = 0; i < g_n; ++i)
-            if (g_copies[i].slot == p.slot && g_copies[i].seq == p.shotSeq) return true;
-        return SpawnCopy(p, *row);
+    if (row->id == kRpgRow) {
+        const uint64_t now = coop::net::NowMs();
+        auto* record = rpg_cues::Remember(p, now);
+        if (p.flags & coop::net::kShotCueSpent) {
+            if (record) record->spent = true;
+            return EndBySpent(p.slot, p.shotSeq);
+        }
+        if (!record) return false;
+        if (record->spent) return true;
+        if (p.flags & net::kShotCueRpgReplay) {
+            if (record->sample.Advance(p.rpgSample)) PlaceRpgCopy(p, false);
+        } else if (RpgCopyIndex(p.slot, p.shotSeq) == g_n) {
+            SpawnCopy(p, *row);
+        }
+        return true;  // The cue is retained even if its actor could not be made.
     }
+    if (p.flags & coop::net::kShotCueSpent) return EndBySpent(p.slot, p.shotSeq);
     // A hosted shot's actor is the host's, mirrored where it is a world actor: its cue is the shooter's flash and sound, and
     // an item that is no gun (the sonic gun, the Erie hold) has neither, so its cue is counted and nothing is played.
     if (row->kind == Kind::Hosted && !row->heldIsGun) {
@@ -600,29 +660,27 @@ const char* OnCue(const coop::net::ShotCuePayload& p) {
 
 void ApplyRpgPose(uint8_t shooter, uint32_t sample, const coop::net::RpgRocketPose& pose) {
     if (KinematicOff()) return;
-    if (coop::dev::rpg_guidance_drill::Measuring() && coop::dev::rpg_guidance_drill::HoldForSpent(shooter,sample,pose))
+    if (dev::rpg_guidance_drill::Measuring() && dev::rpg_guidance_drill::HoldForSpent(shooter, sample, pose))
         return;
-    for (size_t i = 0; i < g_n; ++i) {
-        Copy& c = g_copies[i];
-        if (c.slot != shooter || c.seq != pose.shotSeq || c.row->id != kRpgRow) continue;
-        if (!c.rpgSample.Advance(sample)) return;
-        void* actor = c.actor.Get();
-        if (!actor) return;
-        const FVector pos{pose.pos[0], pose.pos[1], pose.pos[2]};
-        const FRotator rot{pose.rot[0], pose.rot[1], pose.rot[2]};
-        if (!coop::dev::rpg_guidance_drill::Red() && !ue_wrap::rpg::MoveRocketCopy(actor, pos, rot)) {
-            static uint32_t failures = 0;
-            if (++failures == 1 || failures % 100 == 0)
-                UE_LOGW("shots: RPG pose could not move its copy, shooter=%u seq=%u (#%u)",
-                        static_cast<unsigned>(shooter), static_cast<unsigned>(pose.shotSeq), failures);
-        }
-        if (coop::dev::rpg_guidance_drill::Measuring())
-            coop::dev::rpg_guidance_drill::ObserveRocket(actor, pose.shotSeq, sample, false, pos, rot);
+    auto* record = rpg_cues::Find(shooter, pose.shotSeq, coop::net::NowMs());
+    if (!record || record->spent) return;
+    if (!record->sample.Advance(sample) && !dev::rpg_hardening_drill::Red(dev::rpg_hardening_drill::Fault::ReplayOrder))
         return;
-    }
+    net::ShotCuePayload cue = record->cue;
+    cue.flags &= net::kShotCueAlt;
+    cue.rpgSample = sample;
+    std::memcpy(cue.origin, pose.pos, sizeof(cue.origin));
+    std::memcpy(cue.end, pose.rot, sizeof(cue.end));
+    PlaceRpgCopy(cue, true);
+}
+
+void* RpgCopyForDrill(uint8_t shooter, uint16_t seq) {
+    const size_t i = RpgCopyIndex(shooter, seq);
+    return i == g_n ? nullptr : g_copies[i].actor.Get();
 }
 
 void OnRpgShooterLeft(int slot) {
+    rpg_cues::Clear(slot);
     for (size_t i = g_n; i > 0; --i)
         if (g_copies[i - 1].slot == slot && g_copies[i - 1].row->id == kRpgRow) End(i - 1, kWhyEnd);
 }
@@ -670,6 +728,7 @@ void OnWorldChange() {
     // The copies' actors belong to the world that ended: it takes them, so none is destroyed here.
     for (size_t i = 0; i < g_n; ++i) g_copies[i] = Copy{};
     g_n = 0;
+    rpg_cues::ClearAll();
     for (int slot = 0; slot < g_last.size(); ++slot) g_last[slot] = LastCue{};
     std::memset(g_noClass, 0, sizeof(g_noClass));
     for (Ended& e : g_ended) e = Ended{};
@@ -686,6 +745,7 @@ void OnDisconnect() {
                 static_cast<unsigned long long>(lane.showFailed), static_cast<unsigned long long>(lane.spentLate),
                 static_cast<unsigned long long>(lane.spentNoCopy));
     while (g_n > 0) End(g_n - 1, kWhyEnd);
+    rpg_cues::ClearAll();
     for (int slot = 0; slot < g_last.size(); ++slot) g_last[slot] = LastCue{};
     g_spawnSaid    = 0;
     g_endSaid      = 0;

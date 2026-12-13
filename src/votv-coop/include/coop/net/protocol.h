@@ -6239,8 +6239,9 @@ struct ShotCuePayload {
     float    origin[3];
     float    dir[3];
     float    end[3];
+    uint32_t rpgSample;  // RPG_REPLAY snapshot; zero for every other cue
 };
-static_assert(sizeof(ShotCuePayload) == 41, "ShotCuePayload must be 41 bytes");
+static_assert(sizeof(ShotCuePayload) == 45, "ShotCuePayload must be 45 bytes");
 static_assert(sizeof(ShotCuePayload) <= 256 - 20 - 8, "ShotCuePayload must fit in one reliable datagram");
 
 // Each group has its own header-sequence latch. The shooter's sample number also orders a rocket that moves between
