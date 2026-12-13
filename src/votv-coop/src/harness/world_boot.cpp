@@ -15,6 +15,7 @@
 #include "coop/session/join_progress.h"
 #include "coop/session/shutdown.h"
 #include "coop/session/world_load_episode.h"
+#include "coop/text/utf8_codec.h"
 #include "ui/join_cover.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
@@ -141,7 +142,7 @@ bool BootStorySaveBlocking(bool forceFresh, const wchar_t* slotOverride, int for
     } else {
         // VOTVCOOP_SAVE rides the row inside ResolveString.
         std::string slotA = cfg::ResolveString(coop::config_registry::rows::save);
-        slot.assign(slotA.begin(), slotA.end());  // ASCII slot name
+        slot = coop::text::FromUtf8Lossy(slotA.data(), slotA.size());  // the config is UTF-8: a Cyrillic slot stays one
     }
     if (freshBoot) {
         UE_LOGI("harness: target FRESH New Game (blank save) in mode %d (%s)", freshMode,
