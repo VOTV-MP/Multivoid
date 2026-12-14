@@ -127,7 +127,7 @@ public:
     // saveSlot, since a puppet write would corrupt the local player's persisted health. SetVitals
     // also edge-detects a health decrease and arms the hurt flash. Game thread only.
     void SetVitals(float health01, float food01, float sleep01);
-    float GetHealth() const { return health_; }
+    float GetHealth() const { return (curStateBits_ & coop::net::kStateBitDead) ? 0.f : health_; }   // a dead player has none
     float GetFood() const { return food_; }
     float GetSleep() const { return sleep_; }
     // True while the hurt-flash window is active (a test seam).

@@ -264,7 +264,7 @@ health, the dead flag, the ragdoll, the pause an ending set, and the screen arti
 used to dispose of -- the damage quadrants, the red overlay and the blood-loss effect
 (`coop/player/death_revive`). A host that dies is revived the same way, so a host death does not
 end the session; a revive that fails returns to the menu, and on a host that ends the lobby.
-Other peers see the death through the ragdoll bit.
+Other peers see the death through the pose's dead bit (`kStateBitDead`, from `mainPlayer_C::dead`): a death that leaves the health, the game's own `kill`, is read dead by the host's `Registry::LifeOf` and so by its hunters' target choices `[V]`. The drill is `coop/dev/death_drill` (`death_drill=deadbit`, `rig: VERDICT death`; red `pose_dead_bit_off`).
 
 ### Sleep
 
