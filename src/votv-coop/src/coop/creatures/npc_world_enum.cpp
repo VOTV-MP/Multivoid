@@ -161,6 +161,8 @@ constexpr const wchar_t* kEventerOutputs[] = {L"ventCrawler_C",     L"superEgger
                                               L"ufoDropper_body_C", L"ufoDropper_car_C", nullptr};
 // The lantern prank's notepad mints the Ariral that bashes the door (a follower child) when it is used, on the host.
 constexpr const wchar_t* kBusterNoteOutputs[] = {L"arirSlapper_C", nullptr};
+// The arirFollower event's trigger mints the hunting Ariral at its own place, on the host (a client's event is not run).
+constexpr const wchar_t* kFollowerTriggerOutputs[] = {L"npc_arirFollower_C", nullptr};
 // The gamemode mints many classes besides these, and most of its other spawners are not refused on a client yet,
 // so its source is narrowed to the outputs whose client roll the spawn authority refuses: the night roll's
 // (mainGamemode_C::CustomEvent_5, an Octa or a night egg), the four ambient UFO timers' (coop/world/ufo_sync), and
@@ -214,6 +216,7 @@ constexpr ExSpawnSource kExSpawnSources[] = {
     {L"analogDScreenTest_C",     kSignalScreenOutputs},  // the signal screen: spawn_trifo mints the TriFO
     {L"blackballSpawner_C",      nullptr},          // the orb event: its ubergraph mints npc_orborb_C
     {L"prop_notebook_busterSpawner_C", kBusterNoteOutputs},  // the lantern prank's notepad: arirSlapper_C
+    {L"trigger_spawnFollowingArir_C", kFollowerTriggerOutputs},  // the arirFollower event: the hunting Ariral
     {L"prop_funGun_fireballgun_C", kFireballGunOutputs},  // the fireball gun's fireball
     {L"prop_erieHold_evil_C",    kEvilErieOutputs}, // the evil Erie hold's drag-off at its 100th hit
     {L"prop_plunger_C",          kPlungerOutputs},  // a thrown plunger's flight
@@ -317,7 +320,8 @@ void InstallExSpawnCatch() {
                 "mainGamemode_C -> geomOcta_C + eg_C + the four ambient UFOs, ticker_deerSpawner_C -> deer_C, "
                 "ticker_treeSpawner_C -> walkingTree_C, "
                 "tentacleBallsFollower_C -> tentacleBall_C, superFog_C -> HoelUfo_C, analogDScreenTest_C -> ufo_trifo_C, "
-                "blackballSpawner_C -> npc_orborb_C, prop_notebook_busterSpawner_C -> arirSlapper_C; EX_CallMath spawns "
+                "blackballSpawner_C -> npc_orborb_C, prop_notebook_busterSpawner_C -> arirSlapper_C, "
+                "trigger_spawnFollowingArir_C -> npc_arirFollower_C; EX_CallMath spawns "
                 "now enroll)");
     } else {
         UE_LOGW("npc-sync[ex-spawn]: InstallPostHook FAILED -- EX_CallMath creature spawns will "

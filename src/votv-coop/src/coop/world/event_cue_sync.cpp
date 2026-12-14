@@ -15,6 +15,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
+#include "coop/creatures/arir_feed.h"
 #include "coop/interactables/woodchipper_chip_sync.h"
 #include "coop/props/photo_flash_sync.h"
 #include "coop/world/soltomia_sync.h"
@@ -290,6 +291,7 @@ void OnReliable(const coop::net::EventCuePayload& payload) {
     if (coop::vent_crawler_sync::OnCue(payload)) return;  // a crawl's start
     if (coop::host_event_presence::OnCue(payload)) return;  // a host-only event's count
     if (coop::arir_tower_ship_sync::OnCue(payload)) return;  // the tower's Ariral ship
+    if (coop::arir_feed::OnCue(payload)) return;  // the hunting Ariral ate this player's food
     if (coop::obelisk_sync::OnCue(payload)) return;  // the warning obelisk's fall
     if (coop::world_sound_sync::OnCue(payload)) return;  // a sound cue, not an emitter
     if (coop::soltomia_sync::OnCue(payload)) return;  // the garage Soltomia on every machine

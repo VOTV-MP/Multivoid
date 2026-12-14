@@ -126,6 +126,29 @@ one-shot event to a joiner `[?]`. `[V]` on the rig (the probe `orb_drill` replac
 its view away from it was spared, and with its view toward it was caught and revived; the orb was
 gone on both peers either way.
 
+### The hunting Ariral
+
+The arirFollower event's Ariral (`npc_arirFollower_C`, and the lantern prank's `arirSlapper_C` under it) mugs the first
+player within 1 m of it every half second: a held item is dropped out of that hand by its `forceDrop` into its `pickup`,
+and an empty hand is punched, which sets its `slapped` and runs it off to a far point where it ends itself. Its trigger
+(`trigger_spawnFollowingArir_C`) is a spawn source of the npc lane (`coop/creatures/npc_world_enum`), so the host's
+follower reaches every client. On the host a client's puppet holds nothing, so the follower punched a client holding
+food. The grab is the host's (`coop/creatures/arir_feed`). The mug is the resume of a half-second Delay in the follower's
+event graph, watched: at that call a puppet within 2 m whose owner holds a food (its hand lane's announce) holds that
+hand's display mirror until the call returns, so the follower takes its own take branch. Its `forceDrop` of
+the puppet spends the owner's food (`coop/player/hand_spend`) into the puppet's `droppedItem`, its `pickup` eats it,
+nothing slaps, and the owner is told to empty its hand (`EventCue` 143). A punch on such a puppet anyway is the feed
+instead; any other punch reaches its owner as a `PlayerHit`. A copy's `pickup`, its `forceDrop` of its own player and its
+hit on that player are refused on a client, and a puppet's `forceDrop` (which would drop the machine's own hand) on every
+machine. The follower still follows the host's player alone: serving it the nearest player is the hunters' lane's. A
+joiner is owed nothing: the follower's copy comes with the npc lane. `[V]` (`coop/dev/arir_drill`, `take`).
+
+A creature's montage starts on every copy as it starts on the host's (`coop/creatures/npc_montage_relay`): the host reads
+what each `CreateProxyObjectForPlayMontage` on an Npc element started and sends it once (`NpcMontage`); a copy plays it
+on the named mesh, and a native pre hook on the same call refuses a start of the copy's own graph before it plays. The classes whose montages ride a lane of their own (the Geom
+Octa, the kerfurs, the wisps, the Igetis, the pyramid, the Soltomia) are left out. A start is not replayed to a joiner,
+whose copy shows the next one. `[V]` (`coop/dev/arir_drill`: the follower's montage after its take, played on the copy; the copy's own refused).
+
 ### Roaches
 
 Roaches are not actors: they are mesh components of one world-anchored master, and their
@@ -239,6 +262,8 @@ pat and the join is the drill's, `kdress_drill`; the forged asks and pats are `h
 | the killer wisp's kill | the host detects, the victim dies | a grab message to the victim, the tear to all |
 | the black orb's encounter and verdict | the host | its begin to all, a caught player's death to that player; the orb destroyed either way |
 | the roach infestation | the host | a paged snapshot; a client's stomp is an intent |
+| the hunting Ariral's grab at a client's food | the host | a puppet lent its owner's hand mirror; the eat told to the fed client |
+| a creature's montage start | the host | a start to all, played on each copy |
 | the kerfur's identity across forms | the host | one id, rebound in place, one transition signal |
 | the kerfur's conversions and commands | the host | a client's verb is a request the host performs |
 
@@ -251,6 +276,7 @@ pat and the join is the drill's, `kdress_drill`; the forged asks and pats are `h
 | `OwnerEntitySpawn`, `OwnerEntityPose`, `OwnerEntityDestroy` | the owner to all | a stalker's birth, pose and death |
 | `WispGrab`, `WispTear` | the host to the victim; the host to all | the grab and its delay; the tear to play on the mirror |
 | `OrbEvent` | the host to all; the host to the toucher | the orb's id and its encounter's begin; the orb's id and that it caught this player |
+| `NpcMontage` | the host to all | a creature's element, its mesh component, the montage, its section, rate and position |
 | `RoachState`, `RoachConsumed` | the host to all; a client to the host | a page of the infestation; a stomped or eaten roach |
 | `KerfurConvertRequest`, `KerfurConvert` | a client to the host; the host to all | a turn-on or turn-off to perform; the form transition with both ids, the form, the class and the pose |
 | `KerfurCommand` | a client to the host | a radial verb with the sender's request number, which the host runs serving the sender |
@@ -266,7 +292,7 @@ adopts the save-loaded twins by class and creates the rest. A kerfur prop is ado
 and pose after the load tail settles; a kerfur turned on during the window arrives as a character
 whose spawn names the off-prop to retire. The roach infestation is re-sent as pages. A stalker
 that another peer owns keeps announcing itself, so a joiner picks it up on its next keepalive. A
-wisp in flight is transient and owes nothing. Every Omega's outfit is sent to the joiner at its ready edge.
+wisp in flight is transient and owes nothing, and so is a creature's montage start: the joiner's copy shows the next one. Every Omega's outfit is sent to the joiner at its ready edge.
 
 ## Known limits
 
@@ -293,6 +319,8 @@ wisp in flight is transient and owes nothing. Every Omega's outfit is sent to th
 | per-peer creatures | `coop/creatures/owner_entity_sync` |
 | the killer wisp | `coop/creatures/wisp_attack_sync`, `coop/creatures/wisp_grab_hold`, `coop/creatures/wisp_tear_mirror`, `coop/player/ragdoll_gate` |
 | the black orb | `coop/creatures/orb_authority`, `coop/player/puppet_identity` (its touch row); `harness/autotest/autotest_orb.cpp` (`orb_drill`) |
+| the hunting Ariral | `coop/creatures/arir_feed`, `coop/player/player_damage` (its punch and a copy's hit); `coop/dev/arir_drill` |
+| creature montages | `coop/creatures/npc_montage_relay` |
 | roaches | `coop/creatures/roach_sync` |
 | the kerfur | `coop/creatures/kerfur_entity`, `coop/creatures/kerfur_convert` with its host and client halves, `coop/creatures/kerfur_form_assembler`, `coop/creatures/kerfur_command`, `coop/creatures/kerfur_command_seat`, `coop/creatures/kerfur_command_answer`, `coop/creatures/kerfur_command_wire`, `coop/creatures/kerfur_disc_carry` (the floppy rule and the Omega's gates of the hand carry, `coop/player/hand_carry`), `coop/creatures/kerfur_prop_adoption`, `coop/creatures/kerfur_reconcile`, `coop/creatures/served_player`, `coop/creatures/kerfur_dress_sync` with `ue_wrap/actors/kerfur_dress` |
 | the dingus | `coop/props/dingus_sync` with `dingus_judge`; `ue_wrap/actors/dingus` |

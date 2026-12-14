@@ -199,6 +199,7 @@ set(VOTVCOOP_SOURCES
     src/coop/creatures/walker_target.cpp
     src/coop/creatures/walker_target_rule.cpp
     src/coop/creatures/walker_target_rule_selftest.cpp
+    src/coop/creatures/arir_feed.cpp
     src/coop/creatures/creature_hit.cpp
     src/coop/creatures/hit_target_creature.cpp
     src/coop/creatures/npc_pose_drive.cpp
@@ -211,6 +212,7 @@ set(VOTVCOOP_SOURCES
     src/coop/creatures/geom_octa_sync.cpp
     src/coop/creatures/orb_authority.cpp
     src/coop/creatures/geom_octa_relay.cpp
+    src/coop/creatures/npc_montage_relay.cpp
     src/coop/creatures/roach_sync.cpp
     src/coop/creatures/ambient_creature_sync.cpp
     src/coop/creatures/owner_entity_sync.cpp
