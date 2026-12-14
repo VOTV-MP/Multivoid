@@ -44,8 +44,20 @@ the stationary monitor mesh and the other four parts connect to the case. The ho
 uses the native handle. A client asks the host to grab on its puppet's handle, release or throw
 the part. After checking the grab's reach and that the part is free, the host uses the puppet's
 synced view to drive the handle. Both players' handle targets keep the held part's cable socket
-within the joint's authored reach, while physics resolves the cables and collisions. Clients apply
-the group's poses together with physics disabled on the copies. `[RD]`
+within the joint's authored reach, while physics resolves the cables and collisions. `[RD]`
+
+The host sends the layout, all five poses and their holders, at events: a part's hold starting (its
+own `pickupObject`, watched, or a client's granted hold), a release or throw, and the cables' bind at
+the lane's ready. From there it streams the layout every 50 ms while a part is held or still moving,
+and stops once nothing is held and every part rests (asleep, or within 0.5 cm and 0.5 degrees for ten
+samples). Nothing is sent while the parts rest. The host holds a client's part on the puppet's own
+physics handle, a second handle per puppet: the prop drive, where the holding client moves a prop and
+streams its pose, needs an element id these child actors lack, and would let the client, not the
+host's cable joints, decide where a cabled part goes. `[V]` `laptop_part_drill`
+
+A client's copies are parked (no simulation) and placed from each layout. A pre hook on
+`PrimitiveComponent::SetSimulatePhysics` refuses a Blueprint's call that would set a parked copy
+simulating, so a copy never falls between layouts. `[V]` the drill's park arm
 
 ### The laptop's tab
 
@@ -240,7 +252,7 @@ disc under another peer's hold on every peer; the holder's own insert is the one
 | the balance | the host | one-way, absolute, on change |
 | a GPU mining rig's slots, GPUs, coolers, powered flag, points and heat | the host | on change, the points and heat alone at most once a second; a client's use of an item and its claim are intents the host judges |
 | the upgrade levels | the host | the struct whole, on change; a purchase is an intent |
-| the five wired equipment parts | the host | one snapshot on change with the poses and holders; client grabs, drops and throws are intents |
+| the five wired equipment parts | the host | the poses and holders at a hold's start, a release, a throw and the bind, then streamed while a part is held or moving; client grabs, drops and throws are intents |
 | an order | the client names the row; the host performs and prices | an intent |
 | a coin gun sale | the client names the prop; the host prices, mints and destroys | an intent ahead of the destroy |
 | a device's floppy slot | the host | a 1 Hz digest-gated poll; a peer claims the outcome of its own insert or eject, and the host's canonical is the answer |
@@ -263,8 +275,9 @@ disc under another peer's hold on every peer; the holder's own insert is the one
 
 ## Late join
 
-The host sends all five equipment poses and their holders when a joiner's world is ready. The
-joiner applies the latest snapshot once the laptop's child actors exist, including during a grab.
+The host sends all five equipment poses and their holders when a joiner's world is ready
+(`OnPeerWorldReady`), and a joiner that announces a new world gets them again. The joiner applies the
+latest layout once the laptop's child actors exist, including during a grab. `[V]` the drill's join arm
 
 The balance is sent to a joiner at connect. The delivery queue goes to a
 joiner as a reset and then every queued order, and the joiner ignores the queue's changes until that
@@ -294,6 +307,7 @@ an error line.
 | A client's earnings from a chest or an achievement reach only its own machine and are erased by the host's next broadcast | `[V]` `coop/world/balance_sync` is one-way |
 | A slot change reaches the other peer on the next poll, so up to a second plus the round trip. A player who reaches a box inside that window acts on the slot as it was: an eject of a disc the other peer has just inserted answers "No floppy disc in the slot" and is not retried. A client's insert into a slot the host has just filled is refused when the claim lands, and the client's disc comes back out of its slot as a world prop | `[V]` the lane polls at 1 Hz (`coop/interactables/floppy_slot_sync`); a faster poll would narrow the window rather than close it. `[?]` the refusal and the eject-back, until the disc race drill is run |
 | A peer that ejects a disc and inserts another inside one poll reads to the host as two discs contesting one slot: the claim carries the outcome, not the disc it replaces, so the ejected disc stands twice | `[?]` the host cannot tell this from a race (`coop/interactables/floppy_slot_eject_back`); the root is a base key on the claim, a wire change |
+| A base PC part moved while nothing holds it (a push by a walking player, a knock from a thrown prop) is not sent: no event announces it, and the clients' copies keep the last layout until the next hold, release or join | `[V]` the join arm's knock reaches the joiner, not the peers already in |
 | A stale empty claim, sent before the claimant saw another disc land, empties the holder: the fix carries the base key on the claim, a wire change | `[?]` an empty claim is the only way an eject crosses, so the host applies it against any holder (`JudgeClaim` in `coop/interactables/floppy_slot_eject_back`) |
 
 ## Code map

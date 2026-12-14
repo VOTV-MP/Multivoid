@@ -560,14 +560,6 @@ CFG_STRING(notebook_drill, "notebook_drill", "dev", "", "VOTVCOOP_NOTEBOOK_DRILL
     "--observer) reads the page too. rejoin -- the same, and the client's first life ends on \"client LIFE DONE\"; its "
     "second life reads the page from the snapshot. red -- the editor is closed with the game's discard (skipEdit), "
     "so no page is carried and the host's read must fail. Lines tagged [NOTE-DRILL]; each peer's DONE line ends it.")
-CFG_FLAG(laptop_cable_bind_off, "laptop_cable_bind_off", "dev", false, "VOTVCOOP_LAPTOP_CABLE_BIND_OFF",
-    "Leave the base PC's cable endpoints as authored (cable drill red arm).")
-CFG_FLAG(laptop_part_hold_off, "laptop_part_hold_off", "dev", false, "VOTVCOOP_LAPTOP_PART_HOLD_OFF",
-    "Red arm for the laptop part drill: disable equipment replication.")
-CFG_STRING(laptop_part_drill, "laptop_part_drill", "dev", "", "VOTVCOOP_LAPTOP_PART_DRILL", false,
-    "Walk one peer to the base PC while the other observes. host/client exercise all five parts. "
-    "host-case/client-case or host-zip/client-zip pull one cable to its limit on a fresh setup. "
-    "host-throw/client-throw use the fire input to throw the mouse.")
 CFG_STRING(laptop_tab_drill, "laptop_tab_drill", "dev", "", "VOTVCOOP_LAPTOP_TAB_DRILL", false,
     "Drill (BOTH peers): everyone sees the tab the base computer's user is on. The user walks to the PC with the "
     "director, enters it and switches tabs; the other peer judges the LAST tab on arrival of a state carrying it. tab "

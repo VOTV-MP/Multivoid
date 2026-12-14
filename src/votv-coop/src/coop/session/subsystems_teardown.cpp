@@ -24,6 +24,7 @@
 #include "coop/world/email_sync.h"
 #include "coop/interactables/laptop_sync.h"  // the stationary PC lane
 #include "coop/interactables/laptop_tab.h"  // the tab the PC's user is on
+#include "coop/interactables/laptop_parts.h"  // the base PC's five cabled parts
 #include "coop/interactables/laptop_buffer_sync.h"  // the PC buffer quad lane
 #include "coop/interactables/portable_pc_lid.h"  // the portable PC's lid lane
 #include "coop/interactables/sleepingbag_sync.h"  // client fold/unfold verbs run on the host's source prop
@@ -297,6 +298,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::signal_catch_sync::OnDisconnect();
     coop::laptop_sync::OnDisconnect();
     coop::laptop_tab::OnDisconnect();
+    coop::laptop_parts::OnDisconnect();  // the remote holds let go, the copies given back their physics
     coop::portable_pc_lid::OnDisconnect();
     coop::laptop_buffer_sync::OnDisconnect();  // quad shadow + assembler
     coop::floppybox_sync::OnDisconnect();  // box shadows + taken-ring + canonical retries

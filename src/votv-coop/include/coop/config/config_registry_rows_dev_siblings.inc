@@ -111,6 +111,8 @@
 #include "coop/config/config_registry_rows_dev_bulk_record.inc"
 // The vending machine lane's drill red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_vending.inc"
+// The base PC parts' drill and its red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_laptop_parts.inc"
 // The shot mechanism's red arms (the host's judge and the receive boundary): their own file, one concept.
 #include "coop/config/config_registry_rows_dev_shots.inc"
 // The claims base's drill, its end trigger and its red arms: their own file, one concept.

@@ -1,5 +1,6 @@
+// coop/interactables/laptop_parts.cpp -- see coop/interactables/laptop_parts.h.
+
 #include "coop/interactables/laptop_parts.h"
-#include "coop/dev/laptop_part_drill.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -16,8 +17,10 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/trace.h"
+#include "ue_wrap/core/ufunction_hook.h"
 #include "ue_wrap/desk/device_screen.h"
 #include "ue_wrap/devices/laptop.h"
 #include "ue_wrap/engine/engine.h"
@@ -29,6 +32,7 @@
 #include "ue_wrap/facts/function_row.h"
 
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -40,20 +44,31 @@ namespace E = ue_wrap::engine;
 namespace L = ue_wrap::laptop;
 namespace R = ue_wrap::reflection;
 namespace sg = ue_wrap::script_gate;
+namespace UH = ue_wrap::ufunction_hook;
 using Action = net::LaptopEquipmentAction;
 using ue_wrap::FRotator;
 using ue_wrap::FVector;
 constexpr uint8_t kCount = static_cast<uint8_t>(L::EquipmentPart::Count);
 constexpr uint8_t kFree = net::kLaptopEquipmentFree;
-constexpr uint64_t kSampleMs = 50;
+// The pose stream's period. Between the events that start it (a part's hold, a release or throw, the cables' bind) the
+// game announces nothing while a held part follows its holder's view or a let-go part falls and settles, so while one is
+// held or moving the layout is read and sent this often; it stops once no part is held and every part rests.
+constexpr uint64_t kStreamMs = 50;
+constexpr int kQuietSamples = 10;             // samples a let-go part may barely move before it counts as at rest
+constexpr float kQuietCm = 0.5f;
+constexpr float kQuietDeg = 0.5f;
+// A cabled part pulled against its cable can tremble on the joint and never sleep: the stream ends this long after the
+// last hold whatever the parts do, with the layout of that moment.
+constexpr uint64_t kSettleCapMs = 8000;
 constexpr uint64_t kWatchRetryMs = 5000;      // a refused pickupObject watch is asked again this often
 constexpr uint64_t kNotReadySayMs = 30000;    // a host not ready this long says why, once
-constexpr uint64_t kParkCheckMs = 250;        // a client's copies are checked for simulation this often
+constexpr int kPickupTag = 0x4c504301;
 constexpr float kBaseArmCm = 200.f;
 constexpr net::IntentBudget kGrabBudget{4.f, 4.f};
 static_assert(kCount == net::kLaptopEquipmentCount);
 
 UE_FACT_FN(kPickup, "laptop_parts", L"mainPlayer_C", L"pickupObject", Declared);
+UE_FACT_FN(kSetSimulate, "laptop_parts", L"PrimitiveComponent", L"SetSimulatePhysics", Declared);
 
 struct Quat {
     float x{}, y{}, z{}, w{1.f};
@@ -80,6 +95,7 @@ struct Hold {
     Quat inView;
     net::IntentBucket budget;
 };
+std::atomic<net::Session*> g_session{nullptr};
 std::array<Hold, net::kMaxPeers> g_holds;
 net::RefusalTally g_refusals{"laptop_parts"};
 
@@ -89,31 +105,53 @@ struct Mirror {
     uint8_t holder{kFree};
 };
 std::array<Mirror, kCount> g_mirrors;
+// The parked copies' bodies as raw pointers, compared (never read through) inside the SetSimulatePhysics pre hook.
+std::array<void*, kCount> g_parked{};
 struct PublishedLayout {
     net::LaptopEquipmentStatePayload state{};
     bool sent{};
 };
 std::array<PublishedLayout, net::kMaxPeers> g_published;
-uint64_t g_nextSample{};
 bool g_hostReady{};
 bool g_haveState{};
 bool g_appliedState{};
 net::LaptopEquipmentStatePayload g_pendingState{};
+std::array<uint32_t, kCount> g_heldLayouts{};
+
+bool g_streaming{};
+uint64_t g_nextSample{};
+int g_quiet{};
+uint32_t g_samples{};
+uint64_t g_freeSince{};
+uint32_t g_samplesTotal{};
+bool g_haveSample{};
+net::LaptopEquipmentStatePayload g_lastSample{};
 
 uint64_t g_notReadySince{};
 bool g_notReadySaid{};
-net::LaptopEquipmentStatePayload g_lastApplied{};
-uint64_t g_nextParkCheck{};
-uint32_t g_reparked{};
+
+void* g_parkHook{};
+int32_t g_simulateOffset = -1;
+bool g_parkArmed{};
+bool g_parkRefusedSaid{};
+uint32_t g_unparksRefused{};
 
 uint16_t g_request{};
 uint8_t g_wanted{kFree};
 uint8_t g_confirmed{kFree};
 bool g_pending{};
+bool g_haveAnswer{};
+net::LaptopEquipmentAnswerPayload g_lastAnswer{};
 
 bool Disabled() {
     static const bool off = config::ResolveFlag(config_registry::rows::laptop_part_hold_off);
     return off;
+}
+// The drill's red arms (coop/dev/laptop_part_drill), each read once.
+template <const config_registry::FlagRow& Row>
+bool Red() {
+    static const bool on = config::ResolveFlag(Row);
+    return on;
 }
 
 uint64_t NowMs() {
@@ -178,6 +216,43 @@ bool MoveMirror(void* actor, const net::LaptopEquipmentPose& pose) {
     return true;
 }
 
+// CLIENT: a Blueprint's SetSimulatePhysics(true) on a parked copy is refused, so a copy never falls on its own between
+// layouts (the host sends none while its parts rest). The engine's own C++ calls do not pass the native's Func and are
+// not seen here; nothing in the game's C++ restarts a parked body's simulation.
+sg::Verdict RefuseUnpark(void* context, void*, const uint8_t* parms) {
+    if (!parms || g_simulateOffset < 0 || !parms[g_simulateOffset]) return sg::Verdict::Run;
+    for (void* body : g_parked) {
+        if (!body || body != context) continue;
+        ++g_unparksRefused;
+        return sg::Verdict::Cancel;
+    }
+    return sg::Verdict::Run;
+}
+
+void ArmParkGuard() {
+    if (g_parkArmed || g_parkRefusedSaid || Red<config_registry::rows::laptop_parts_park_off>() || !sg::ExecHandlers())
+        return;
+    if (!g_parkHook) {
+        const auto fn = ue_wrap::facts::Resolve(kSetSimulate);
+        if (!fn) return;
+        g_simulateOffset = R::FindParamOffset(fn.Fn(), L"bSimulate");
+        if (g_simulateOffset < 0 || !UH::InstallPreHook(fn, &RefuseUnpark, /*armed=*/false)) {
+            g_parkRefusedSaid = true;
+            UE_LOGE("laptop_parts: no pre hook on SetSimulatePhysics (offset %d) -- a Blueprint may set a parked copy "
+                    "simulating", g_simulateOffset);
+            return;
+        }
+        g_parkHook = fn.Fn();
+    }
+    g_parkArmed = UH::SetArmed(g_parkHook, &RefuseUnpark, true);
+}
+
+void DisarmParkGuard() {
+    if (g_parkHook && g_parkArmed) UH::SetArmed(g_parkHook, &RefuseUnpark, false);
+    g_parkArmed = false;
+    g_parked = {};
+}
+
 bool ApplyState(const net::LaptopEquipmentStatePayload& state) {
     std::array<void*, kCount> actors{}, bodies{};
     for (uint8_t i = 0; i < kCount; ++i) {
@@ -192,22 +267,17 @@ bool ApplyState(const net::LaptopEquipmentStatePayload& state) {
             mirror.simulated = E::IsComponentSimulatingPhysics(bodies[i]);
         }
         if (E::IsComponentSimulatingPhysics(bodies[i]) && !E::SetComponentSimulatePhysics(bodies[i], false)) return false;
+        g_parked[i] = bodies[i];
         const auto& pose = state.parts[i];
         if (!MoveMirror(actors[i], pose)) return false;
         if (pose.holder != kFree && pose.holder != mirror.holder) {
             prop_sound::PlayUseClick(actors[i]);
             prop_sound::PlayGrabSound(actors[i]);
         }
+        if (pose.holder != kFree) ++g_heldLayouts[i];
         mirror.holder = pose.holder;
     }
     return true;
-}
-
-// CLIENT: a copy something here set simulating again (the host sends only on change, so it would stay wrong).
-bool AnyCopySimulating() {
-    for (const auto& mirror : g_mirrors)
-        if (void* body = mirror.body.Get(); body && E::IsComponentSimulatingPhysics(body)) return true;
-    return false;
 }
 
 // HOST: not ready yet; past kNotReadySayMs the reason is said once, since every client's grab is refused meanwhile.
@@ -231,6 +301,64 @@ void PublishLayout(net::Session& s, int slot, const net::LaptopEquipmentStatePay
     if (!last.sent)
         UE_LOGI("laptop_parts: sent equipment layout %016llx to slot %d", LayoutDigest(state), slot);
     last = {state, true};
+}
+
+// HOST: an event that moves the parts (a hold's start, a release or throw, the cables' bind) starts the pose stream.
+void StartStream() {
+    if (g_streaming) return;
+    g_streaming = true;
+    g_quiet = 0;
+    g_samples = 0;
+    g_freeSince = 0;
+    g_haveSample = false;
+    g_nextSample = 0;
+}
+
+bool Quiet(const net::LaptopEquipmentStatePayload& a, const net::LaptopEquipmentStatePayload& b) {
+    const auto deg = [](float x, float y) { return std::fabs(ue_wrap::NormalizeAxis(x - y)) <= kQuietDeg; };
+    for (uint8_t i = 0; i < kCount; ++i) {
+        const auto &p = a.parts[i], &q = b.parts[i];
+        if (std::fabs(p.x - q.x) > kQuietCm || std::fabs(p.y - q.y) > kQuietCm || std::fabs(p.z - q.z) > kQuietCm ||
+            !deg(p.pitch, q.pitch) || !deg(p.yaw, q.yaw) || !deg(p.roll, q.roll)) return false;
+    }
+    return true;
+}
+
+bool AllAtRest() {
+    for (uint8_t i = 0; i < kCount; ++i)
+        if (!E::IsActorRootBodyAtRest(Part(i))) return false;
+    return true;
+}
+
+void StreamTick(net::Session& s) {
+    const uint64_t now = NowMs();
+    if (!g_streaming || now < g_nextSample) return;
+    g_nextSample = now + kStreamMs;
+    net::LaptopEquipmentStatePayload state{};
+    if (!ReadState(state)) return;
+    for (int slot = 1; slot < net::kMaxPeers; ++slot)
+        if (s.IsSlotWorldReady(slot)) PublishLayout(s, slot, state);
+    bool held = false;
+    for (const auto& part : state.parts) held |= part.holder != kFree;
+    g_quiet = g_haveSample && Quiet(state, g_lastSample) ? g_quiet + 1 : 0;
+    g_lastSample = state;
+    g_haveSample = true;
+    ++g_samples;
+    ++g_samplesTotal;
+    // [dev] laptop_parts_settle_off ends the stream with the last hold, before a let-go part has come to rest.
+    if (held) {
+        g_freeSince = 0;
+        return;
+    }
+    if (!g_freeSince) g_freeSince = now;
+    const bool settleOff = Red<config_registry::rows::laptop_parts_settle_off>();
+    const bool rest = AllAtRest();
+    const bool capped = now - g_freeSince >= kSettleCapMs;
+    if (!settleOff && !rest && g_quiet < kQuietSamples && !capped) return;
+    g_streaming = false;
+    UE_LOGI("laptop_parts: the pose stream ended after %u samples (%s)", g_samples,
+            settleOff ? "the last hold ended; settle red" : rest ? "every part asleep" :
+            g_quiet >= kQuietSamples ? "every part still" : "the settle's cap");
 }
 
 RemotePlayer* LivePuppet(net::Session& s, uint8_t slot) {
@@ -288,6 +416,8 @@ const char* RefusalToStartHold(net::Session& s, uint8_t slot, Hold& hold, uint8_
     hold.inView = Compose(Inverse(ToQuat(remote->GetSyncedAimRotation())), ToQuat(rot));
     prop_sound::PlayUseClick(actor);
     prop_sound::PlayGrabSound(actor);
+    // [dev] laptop_parts_hold_stream_off leaves a client's hold unstreamed, so its copy never shows the part held.
+    if (!Red<config_registry::rows::laptop_parts_hold_stream_off>()) StartStream();
     UE_LOGI("laptop_parts: host grabbed part %u for slot %u", part, slot);
     return nullptr;
 }
@@ -304,6 +434,7 @@ void Throw(void* pawn, void* actor) {
         ue_wrap::Call(pawn, toss);
 }
 
+// HOST: a remote hold ends (released, thrown, or lost); the let-go part falls and settles in the stream.
 void StopHold(Hold& h, bool throwing = false) {
     void* const actor = h.actor.Get();
     void* const pawn = h.puppet.Get();
@@ -313,11 +444,14 @@ void StopHold(Hold& h, bool throwing = false) {
         if (!ue_wrap::Call(pawn, drop))
             UE_LOGE("laptop_parts: could not release equipment from its native handle");
     }
+    if (h.part != kFree && g_hostReady) StartStream();
     h.puppet.Reset();
     h.actor.Reset();
     h.part = kFree;
 }
 
+// HOST: the second physics handle, the puppet's own: each frame its target follows the puppet's synced view at the grab's
+// depth, as the game's own handle follows the local player's.
 void UpdateHolds(net::Session& s) {
     for (uint8_t slot = 1; slot < net::kMaxPeers; ++slot) {
         auto& h = g_holds[slot];
@@ -346,13 +480,23 @@ void UpdateHolds(net::Session& s) {
 // pickup before the second handle can attach to one already in a remote player's hand.
 sg::Verdict GuardHostPickup(const sg::Call& call) {
     if (!g_hostReady || call.object != players::Registry::Get().Local() || !call.locals) return sg::Verdict::Run;
-    const auto off = R::FindParamOffset(call.function, L"hitResult");
+    static R::ParamOffset hitResult{L"hitResult"};
+    const int32_t off = hitResult.Of(call.function);
     void* const component = off >= 0 ? ue_wrap::hit_result::Component(call.locals + off) : nullptr;
     if (component) {
         for (const auto& h : g_holds)
             if (void* actor = h.actor.Get(); actor && E::RootComponentOf(actor) == component) return sg::Verdict::Cancel;
     }
     return sg::Verdict::Run;
+}
+
+// HOST: the host's own pickupObject took a part: its hold starts the stream. A puppet's pickup is the remote hold's,
+// which starts it in RefusalToStartHold. [dev] laptop_parts_pickup_stream_off leaves the host's own hold unstreamed.
+void OnHostPickup(const sg::Call& call) {
+    if (!g_hostReady || call.object != players::Registry::Get().Local()) return;
+    E::MainPlayerGrabState grab{};
+    if (!E::ReadMainPlayerGrabState(call.object, grab) || PartOf(grab.grabbingActor) == kFree) return;
+    if (!Red<config_registry::rows::laptop_parts_pickup_stream_off>()) StartStream();
 }
 
 uint8_t AimedPart(void* player) {
@@ -374,24 +518,38 @@ bool SendClientAction(net::Session& s, uint8_t part, Action action) {
     return true;
 }
 
+void HostReadyTick() {
+    static const bool cableBindOff = config::ResolveFlag(config_registry::rows::laptop_cable_bind_off);
+    static bool watching = false;
+    static uint64_t nextTry = 0;
+    if (!watching && NowMs() >= nextTry) {
+        nextTry = NowMs() + kWatchRetryMs;
+        watching = sg::WatchName(kPickup, kPickupTag, &GuardHostPickup, &OnHostPickup);
+    }
+    if (!watching) return NoteNotReady("the pickupObject watch was refused");
+    if (!sg::NameWatchLive(kPickup, kPickupTag)) return NoteNotReady("the pickupObject watch is not live");
+    if (!cableBindOff && !L::BindEquipmentCables()) return NoteNotReady("the equipment cables did not bind");
+    g_hostReady = true;
+    // The bind may shift a part, and a slot whose world was ready before this has no layout yet: both are the stream's.
+    StartStream();
+}
+
 }  // namespace
 
 void Tick(net::Session& s) {
+    g_session.store(&s, std::memory_order_release);
     if (Disabled()) return;
     if (s.role() == net::Role::Client) {
+        // A received layout is applied once the laptop's child actors exist (a joiner's world may still be building them).
         if (g_haveState && ApplyState(g_pendingState)) {
             if (!g_appliedState)
                 UE_LOGI("laptop_parts: applied initial equipment layout %016llx", LayoutDigest(g_pendingState));
             g_appliedState = true;
             g_haveState = false;
-            g_lastApplied = g_pendingState;
-            coop::dev::laptop_part_drill::OnLayoutApplied(g_pendingState);
-        } else if (g_appliedState && NowMs() >= g_nextParkCheck) {
-            g_nextParkCheck = NowMs() + kParkCheckMs;
-            if (AnyCopySimulating() && ApplyState(g_lastApplied) && ++g_reparked == 1)
-                UE_LOGW("laptop_parts: a copy of the equipment was simulating here -- parked at the host's last layout");
+            ArmParkGuard();
         }
-        // A hold the client still has when it enters an interface is let go: its press went to the interface.
+        // A hold the client still has when it enters an interface is let go: its press went to the interface. Read only
+        // while a hold stands: the game announces no interface's opening to a watch this lane could take.
         if (g_pending || g_confirmed != kFree) {
             void* const me = players::Registry::Get().Local();
             if (me && ue_wrap::device_screen::ReadActiveInterface(me))
@@ -401,33 +559,23 @@ void Tick(net::Session& s) {
     }
     if (s.role() != net::Role::Host) return;
     g_refusals.Flush(net::RefusalTally::Clock::now());
-    static const bool cableBindOff = config::ResolveFlag(config_registry::rows::laptop_cable_bind_off);
     if (!g_hostReady) {
-        static bool watching = false;
-        static uint64_t nextTry = 0;
-        if (!watching && NowMs() >= nextTry) {
-            nextTry = NowMs() + kWatchRetryMs;
-            watching = sg::WatchName(kPickup, 0x4c504301, &GuardHostPickup, nullptr);
-        }
-        if (!watching) return NoteNotReady("the pickupObject watch was refused");
-        if (!sg::NameWatchLive(kPickup, 0x4c504301)) return NoteNotReady("the pickupObject watch is not live");
-        if (!cableBindOff && !L::BindEquipmentCables()) return NoteNotReady("the equipment cables did not bind");
-        g_hostReady = true;
+        HostReadyTick();
+        if (!g_hostReady) return;
     }
     UpdateHolds(s);
-    const uint64_t now = NowMs();
-    if (now < g_nextSample || !s.AnyWorldReadyPeer()) return;
-    g_nextSample = now + kSampleMs;
-    net::LaptopEquipmentStatePayload state{};
-    if (!ReadState(state)) return;
-    for (int slot = 1; slot < net::kMaxPeers; ++slot)
-        if (s.IsSlotWorldReady(slot)) PublishLayout(s, slot, state);
+    StreamTick(s);
 }
 
-void SendJoinState(net::Session& s, int slot) {
+void OnPeerWorldReady(int slot) {
     if (Disabled() || !g_hostReady || slot <= 0 || slot >= net::kMaxPeers) return;
+    // [dev] laptop_parts_join_off sends a joiner nothing at its edge.
+    if (Red<config_registry::rows::laptop_parts_join_off>()) return;
+    net::Session* const s = g_session.load(std::memory_order_acquire);
     net::LaptopEquipmentStatePayload state{};
-    if (ReadState(state)) PublishLayout(s, slot, state);
+    if (!s || !ReadState(state)) return;
+    g_published[slot] = {};  // a world announced again is a new world: its copies hold nothing of the last layout
+    PublishLayout(*s, slot, state);
 }
 
 void OnState(const net::LaptopEquipmentStatePayload& state) {
@@ -462,7 +610,10 @@ void OnIntent(net::Session& s, uint8_t slot, const net::LaptopEquipmentIntentPay
 }
 
 void OnAnswer(const net::LaptopEquipmentAnswerPayload& p) {
-    if (p.request != g_request || p.held > 1) return;
+    if (p.held > 1) return;
+    g_lastAnswer = p;
+    g_haveAnswer = true;
+    if (p.request != g_request) return;
     g_confirmed = p.held && g_pending ? g_wanted : kFree;
     g_pending = false;
     g_wanted = kFree;
@@ -492,8 +643,19 @@ bool ClientThrow(net::Session& s) {
 }
 
 bool ClientHasRequestedHold() { return g_pending || g_confirmed != kFree; }
-
 bool ClientHasLayout() { return g_appliedState; }
+bool ClientLayoutPending() { return g_haveState; }
+int ClientHeldPart() { return g_confirmed == kFree ? -1 : static_cast<int>(g_confirmed); }
+uint32_t ClientHeldLayouts(uint8_t part) { return part < kCount ? g_heldLayouts[part] : 0; }
+bool ClientParkGuardArmed() { return g_parkArmed; }
+bool HostStreaming() { return g_streaming; }
+uint32_t HostStreamSamples() { return g_samplesTotal; }
+
+bool ClientLastAnswer(uint16_t& request, bool& held) {
+    request = g_lastAnswer.request;
+    held = g_lastAnswer.held != 0;
+    return g_haveAnswer;
+}
 
 bool ClientUseTraceHitsPart(uint8_t slot, uint8_t part) {
     auto* remote = players::Registry::Get().Puppet(slot);
@@ -514,24 +676,30 @@ int HolderOf(void* actor) {
 }
 
 void OnDisconnect() {
+    g_session.store(nullptr, std::memory_order_release);
     L::EndEquipmentCableDrive();
     g_refusals.Clear();
     for (auto& h : g_holds) StopHold(h);
     g_holds = {};
+    // The guard goes first: the copies' own simulation is given back below through the very function it refuses.
+    if (g_unparksRefused)
+        UE_LOGI("laptop_parts: refused %u SetSimulatePhysics call(s) on parked copies this session", g_unparksRefused);
+    DisarmParkGuard();
     for (auto& mirror : g_mirrors) {
         if (void* body = mirror.body.Get(); body && mirror.simulated) E::SetComponentSimulatePhysics(body, true);
         mirror = {};
     }
     g_published = {};
-    g_hostReady = g_haveState = g_appliedState = g_pending = false;
+    g_hostReady = g_haveState = g_appliedState = g_pending = g_streaming = g_haveSample = g_haveAnswer = false;
     g_notReadySince = 0;
     g_notReadySaid = false;
-    g_lastApplied = {};
-    g_nextParkCheck = 0;
-    g_reparked = 0;
+    g_heldLayouts = {};
+    g_unparksRefused = 0;
+    g_quiet = 0;
     g_confirmed = g_wanted = kFree;
     g_request = 0;
     g_nextSample = 0;
+    g_lastAnswer = {};
 }
 
 void OnPeerLeft(int slot) {
