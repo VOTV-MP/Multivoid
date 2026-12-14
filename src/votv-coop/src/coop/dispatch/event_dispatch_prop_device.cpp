@@ -79,19 +79,27 @@ void DropFireExt(const net::Session::ReliableMessage& msg) {
 }
 
 // A detector check's fields, checked before the lane sees them. An empty check is flags 0 with every field 0; a found one has
-// flags kDetectorFound, a hit within the world's bounds, a normal whose axes are -127..127 and whose length is a unit's
-// (the sender rounds each axis to 1/127), and a strength byte. `slot` is not read here: the host takes the sender's own, a
-// client's lane bounds-checks the one the host wrote.
-bool DetectorWellFormed(const net::DetectorPulsePayload& p) {
-    if (p.flags & ~net::kDetectorFound) return false;
-    if (!(p.flags & net::kDetectorFound))
-        return p.x == 0.f && p.y == 0.f && p.z == 0.f && p.nx == 0 && p.ny == 0 && p.nz == 0 && p.powr == 0;
+// flags kDetectorFound, a hit within the world's bounds, a unit normal and a strength byte. A client's ask (kDetectorAsk, with
+// kDetectorWorn for a worn detector) reaches the host alone: its aim point within the world's bounds, its aim a unit as a
+// normal is, no strength. The pad is zero. `slot` is not read here: the host takes the sender's own, a client's lane
+// bounds-checks the one the host wrote.
+bool DetectorUnit(const net::DetectorPulsePayload& p) {
     if (!(std::fabs(p.x) <= net::kMaxCoord && std::fabs(p.y) <= net::kMaxCoord && std::fabs(p.z) <= net::kMaxCoord)) return false;
     if (p.nx < -127 || p.ny < -127 || p.nz < -127) return false;
-    // A unit normal is 127 long in these units; the sender's rounding of each axis moves that by under one, so 2 % either way.
+    // A unit vector is 127 long in these units; the sender's rounding of each axis moves that by under one, so 2 % either way.
     constexpr float kLoLen = 127.f * 0.98f, kHiLen = 127.f * 1.02f;
     const float len2 = static_cast<float>(p.nx * p.nx + p.ny * p.ny + p.nz * p.nz);
     return len2 >= kLoLen * kLoLen && len2 <= kHiLen * kHiLen;
+}
+
+bool DetectorWellFormed(const net::DetectorPulsePayload& p, bool hostRole) {
+    if (p._pad[0] != 0 || p._pad[1] != 0) return false;
+    if (p.flags & net::kDetectorAsk)
+        return hostRole && (p.flags & ~(net::kDetectorAsk | net::kDetectorWorn)) == 0 && p.powr == 0 && DetectorUnit(p);
+    if (p.flags & ~net::kDetectorFound) return false;
+    if (!(p.flags & net::kDetectorFound))
+        return p.x == 0.f && p.y == 0.f && p.z == 0.f && p.nx == 0 && p.ny == 0 && p.nz == 0 && p.powr == 0;
+    return DetectorUnit(p);
 }
 
 // Every detector check the dispatcher drops (the wrong length or malformed) is counted on one counter, logged at the first
@@ -295,14 +303,14 @@ bool HandlePropDeviceEvent(net::Session& session,
         break;
     }
     case net::ReliableKind::DetectorPulse: {
-        // CLIENT->HOST its detector's check; HOST->ALL one it passed on (coop/props/detector_sync).
+        // CLIENT->HOST its detector's ask; HOST->ALL a check it ran (coop/props/detector_sync).
         if (msg.payloadLen != sizeof(net::DetectorPulsePayload)) {
             DropDetector(msg);
             break;
         }
         net::DetectorPulsePayload p{};
         std::memcpy(&p, msg.payload, sizeof(p));
-        if (!DetectorWellFormed(p)) {
+        if (!DetectorWellFormed(p, session.role() == net::Role::Host)) {
             DropDetector(msg);
             break;
         }

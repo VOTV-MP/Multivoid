@@ -2768,6 +2768,10 @@ static_assert(sizeof(PropActStatePayload) <= 256 - 20 - 8,
 // 127) and the strength (0 to 255); with none, flags 0 and every other field 0. From a client `slot` is 0 and the host
 // writes the sender's own; from the host it is the slot of the player whose detector it is.
 inline constexpr uint8_t kDetectorFound = 1;   // the game's check found an item: the hit, normal and strength are its own
+// CLIENT->HOST: not a check but an ask for one: x, y, z the detector's aim point and nx, ny, nz its aim (getLocation,
+// getVector); the host runs the game's check there and answers with the pulse, `slot` the asker's.
+inline constexpr uint8_t kDetectorAsk = 2;
+inline constexpr uint8_t kDetectorWorn = 4;    // with kDetectorAsk: the detector the player wears, not the one in its hand
 struct DetectorPulsePayload {
     float x, y, z;
     int8_t nx, ny, nz;

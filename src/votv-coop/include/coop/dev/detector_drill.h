@@ -1,15 +1,15 @@
 // coop/dev/detector_drill.h -- [dev] the metal detector lane's drill (row detector_drill, on BOTH peers of a session, nobody
-// moved). The client switches its own player's detector on through the game's own activateDetector, counts its checks with
-// a watch of its own (independent of the lane's), switches it off after twelve and sends a DevDrillMarker behind them: the
-// reliable stream is ordered, so the host reads its counts once every check has landed. Arm `pulse` adds one found check at
-// the client's own body, which the host must play (its pulse effect spawned); arm `forged` adds one 50 m away, which the
-// host must refuse. Either way every real check must have been applied. The host says `rig: VERDICT detector PASS|FAIL|
-// INVALID`: FAIL when a count is short or long, INVALID when the detector never checked or no marker came in the bound.
-// Red arms: detector_pulse_off on the client (its lane sends nothing), detector_bound_off on the host (no bound).
-// Armed by an event: the host waits for its puppet body of the client (its beeps and its reach check need it), then sends the
-// client a marker, and the client starts its detector on that marker; a body that never appears is INVALID in the bound.
-// Not driven: a found item (none is buried in front of the player), so the real checks are empty ones; the found check is
-// one the drill makes and sends through the lane's own encoder (detector_sync::EncodeCheck).
+// walked). The host waits for its puppet body of the client to take a pose, spawns a buried item 6 m ahead of it and sends
+// the go marker. The client turns its view to the floor 2 m ahead (the director's LookAt), switches its own worn detector on
+// through the game's own activateDetector, and counts with a watch of its own the checks whose body ran here. After twelve
+// asks it switches the detector off and sends a DevDrillMarker behind them; the host sends one back behind its answers, and
+// the client's last marker says what it wrote. The reliable streams are ordered, so each count is whole when it is read.
+// pulse: every ask answered by the host's check and written into the client's detector, at least one found, none run on
+// the client. forged: one ask aimed 50 m away and one found check of the client's own, both refused and answered empty.
+// The host says `rig: VERDICT detector PASS|FAIL|INVALID`: FAIL at the event that proves it (a body that ran on the client
+// fails at once), INVALID when the detector never asked, the host's check found nothing, or a marker did not come in the
+// bound. Red arms: detector_ask_off on the client and detector_pulse_off on the host (pulse), detector_bound_off on the
+// host (forged).
 #pragma once
 
 namespace coop::net { class Session; }
