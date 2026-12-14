@@ -1,7 +1,13 @@
+// coop/dev/laptop_part_drill.cpp -- [dev] the laptop part drill's legs: one peer carries, pulls or throws a part while
+// the other observes, then the client judges its copies against the host's resting layout. The join, park and far arms
+// are laptop_part_drill_arms.cpp's. The row is config_registry_rows_dev_laptop_parts.inc's.
+
 #include "coop/dev/laptop_part_drill.h"
+#include "coop/dev/laptop_part_drill_detail.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/drill_marker.h"
 #include "coop/dev/director/aimed_grab.h"
 #include "coop/dev/director/director.h"
 #include "coop/dev/director/input_stub.h"
@@ -37,14 +43,17 @@ namespace {
 namespace E = ue_wrap::engine;
 namespace D = coop::director;
 namespace P = harness::autotest::peer_signal;
+namespace M = coop::dev::drill_marker;
+using detail::CableMeasure;
+using detail::kCableToleranceCm;
+using detail::kTag;
+using detail::Mode;
 using coop::rig_verdict::Outcome;
 using ue_wrap::laptop::EquipmentPart;
 using Clock = std::chrono::steady_clock;
-constexpr char kTag[] = "laptop_part_drill";
 constexpr int kParts = static_cast<int>(EquipmentPart::Count);
 constexpr float kMovedCm = 15.f;
-constexpr float kCableToleranceCm = 25.f;
-constexpr float kLayoutToleranceCm = 25.f;
+constexpr uint32_t kHeldToken = 0x20000;
 constexpr float kClientGrabReachCm = 150.f;
 constexpr float kPullRunoutCm = 100.f;
 constexpr float kThrowSpeedCmS = 150.f;
@@ -52,7 +61,7 @@ D::InputStub g_firePress{L"InpActEvt_fire_K2Node_InputActionEvent_58"};
 
 enum class Phase {
     Idle, WaitWorld, WaitObserver, Walking, Aiming, WaitGrab, WaitDrive, Moving, Throwing, WaitRelease, WaitResult,
-    Observe, Finished
+    Observe, Rest, Finished
 };
 struct Run {
     Phase phase = Phase::Idle;
@@ -73,77 +82,18 @@ struct Run {
     bool sawDrive = false;
     bool aimAnnounced = false;
     bool aimAcknowledged = false;
-    bool mirrorSawHold = false;
-    bool checkedReleaseLayout = false;
+    bool restSent = false;
+    bool heldSent = false;
+    bool heldChecked = false;
+    uint32_t samplesAtLeg = 0;
+    uint32_t heldLayouts = 0;
     float greatestCableCm = 0.f;
 };
 Run g_run;
 
-namespace R = ue_wrap::reflection;
-
-template<class T>
-T ProbeRead(void* cls, const uint8_t* data, const wchar_t* name, T missing = {}) {
-    const int32_t offset = cls && data ? R::FindPropertyOffset(cls, name) : -1;
-    return offset < 0 ? missing : *reinterpret_cast<const T*>(data + offset);
-}
-
-const uint8_t* ProbeStruct(void* cls, const uint8_t* data, const wchar_t* name, void*& type) {
-    const int32_t offset = cls && data ? R::FindPropertyOffset(cls, name) : -1;
-    type = offset < 0 ? nullptr : R::PropertyInnerStruct(cls, name);
-    return type ? data + offset : nullptr;
-}
-
 int LegCount() { return g_run.cable || g_run.throwHeld || g_run.movePart ? 1 : kParts; }
 
-ue_wrap::FVector WorldPoint(const ue_wrap::FTransform& transform, const ue_wrap::FVector& point) {
-    const ue_wrap::FVector p{point.X * transform.SX, point.Y * transform.SY, point.Z * transform.SZ};
-    const float x = transform.RotX, y = transform.RotY, z = transform.RotZ, w = transform.RotW;
-    const ue_wrap::FVector t{2.f * (y * p.Z - z * p.Y), 2.f * (z * p.X - x * p.Z), 2.f * (x * p.Y - y * p.X)};
-    return {transform.TX + p.X + w * t.X + y * t.Z - z * t.Y,
-            transform.TY + p.Y + w * t.Y + z * t.X - x * t.Z,
-            transform.TZ + p.Z + w * t.Z + x * t.Y - y * t.X};
-}
-
-struct CableMeasure {
-    ue_wrap::FVector mount{};
-    float limit = 0.f;
-    float length = 0.f;
-};
-
-bool MeasureCable(EquipmentPart part, CableMeasure& out) {
-    constexpr const wchar_t* kJoints[] = {L"constr_block", L"constr_keyboard",
-                                         L"constr_mouse", L"constr_zip", L"constr_speaker"};
-    static_assert(std::size(kJoints) == kParts);
-    void* laptop = ue_wrap::laptop::Instance();
-    void* cls = laptop ? R::ClassOf(laptop) : nullptr;
-    const auto* data = static_cast<const uint8_t*>(laptop);
-    void* anchor = part == EquipmentPart::Case ? ProbeRead<void*>(cls, data, L"gamingPc")
-        : E::RootComponentOf(ue_wrap::laptop::EquipmentActor(EquipmentPart::Case));
-    void* joint = ProbeRead<void*>(cls, data, kJoints[static_cast<int>(part)]);
-    void* body = E::RootComponentOf(ue_wrap::laptop::EquipmentActor(part));
-    ue_wrap::FTransform first{}, second{};
-    if (!joint || !E::ReadComponentWorldTransform(anchor, first) || !E::ReadComponentWorldTransform(body, second))
-        return false;
-    void *instanceType{}, *profileType{}, *linearType{};
-    const auto* instance = ProbeStruct(R::ClassOf(joint), static_cast<const uint8_t*>(joint), L"ConstraintInstance", instanceType);
-    const auto* profile = ProbeStruct(instanceType, instance, L"ProfileInstance", profileType);
-    const auto* linear = ProbeStruct(profileType, profile, L"LinearLimit", linearType);
-    out.limit = ProbeRead<float>(linearType, linear, L"Limit", -1.f);
-    if (out.limit <= 0.f || R::FindPropertyOffset(instanceType, L"Pos1") < 0 ||
-        R::FindPropertyOffset(instanceType, L"Pos2") < 0) return false;
-    out.mount = WorldPoint(first, ProbeRead<ue_wrap::FVector>(instanceType, instance, L"Pos1"));
-    const auto end = WorldPoint(second, ProbeRead<ue_wrap::FVector>(instanceType, instance, L"Pos2"));
-    const float x = out.mount.X - end.X, y = out.mount.Y - end.Y, z = out.mount.Z - end.Z;
-    out.length = std::sqrt(x * x + y * y + z * z);
-    return std::isfinite(out.length);
-}
-
-bool MeasurePull(CableMeasure& out) { return MeasureCable(*g_run.cable, out); }
-
-const std::string& Mode() {
-    static const auto mode = config::ResolveString(config_registry::rows::laptop_part_drill);
-    return mode;
-}
+bool MeasurePull(CableMeasure& out) { return detail::MeasureCable(*g_run.cable, out); }
 
 std::string Signal(const char* kind) { return std::string("laptop-parts-") + kind + std::to_string(g_run.leg); }
 
@@ -155,7 +105,8 @@ void Step(Phase phase) {
 void Finish(Outcome outcome, const char* reason) {
     if (g_run.walk) D::CancelBackgroundWalk(*g_run.walk);
     g_run.phase = Phase::Finished;
-    if (outcome != Outcome::Pass) P::Mark("laptop-parts-ended", reason);
+    if (outcome != Outcome::Pass)
+        P::Mark("laptop-parts-ended", std::string(outcome == Outcome::Fail ? "FAIL " : "INVALID ") + reason);
     rig_verdict::Say(kTag, outcome, "leg %d -- %s", g_run.leg, reason);
 }
 
@@ -184,23 +135,6 @@ bool SawThrow(void* part) {
     return true;
 }
 
-Outcome CheckEquipmentParity(const net::LaptopEquipmentStatePayload& state) {
-    for (int i = 0; i < kParts; ++i) {
-        const auto part = static_cast<EquipmentPart>(i);
-        const auto& pose = state.parts[i];
-        ue_wrap::FVector observer{};
-        CableMeasure cable;
-        if (!E::TryGetActorLocation(ue_wrap::laptop::EquipmentActor(part), observer) || !MeasureCable(part, cable))
-            return Outcome::Invalid;
-        const float error = std::sqrt(DistanceSquared({pose.x, pose.y, pose.z}, observer));
-        UE_LOGI("[PC-CABLE-DRILL] leg %d part %d release snapshot position error %.1f cm, cable %.1f cm, limit %.1f cm",
-                g_run.leg, i, error, cable.length, cable.limit);
-        if (error > kLayoutToleranceCm || cable.length > cable.limit + kCableToleranceCm)
-            return Outcome::Fail;
-    }
-    return Outcome::Pass;
-}
-
 void BeginLeg(bool host) {
     if (g_run.leg == LegCount()) return;
     g_run.sawDrive = false;
@@ -208,6 +142,10 @@ void BeginLeg(bool host) {
     g_run.aimAcknowledged = false;
     g_run.greatestCableCm = 0.f;
     g_run.pullDeadline = {};
+    g_run.restSent = false;
+    g_run.heldSent = g_run.heldChecked = false;
+    g_run.samplesAtLeg = laptop_parts::HostStreamSamples();
+    g_run.heldLayouts = laptop_parts::ClientHeldLayouts(static_cast<uint8_t>(PartIndex()));
     const bool holder = host == g_run.hostHolds;
     if (holder) {
         Step(Phase::WaitObserver);
@@ -264,12 +202,32 @@ bool WalkWithPart(void* player, void* part) {
     return true;
 }
 
+// The height a player stands at on the floor in front of the part: the floor under a point 95 cm from the part toward
+// the player, raised by the player's own height over its floor. The PC stands on another floor than a joined player's
+// spawn, and a ring at the player's own height names stands in the air above the room.
+bool StandHeight(void* player, const ue_wrap::FVector& playerAt, const ue_wrap::FVector& centre, float& z) {
+    ue_wrap::trace::Hit under{}, floor{};
+    if (!ue_wrap::trace::LineHitStatDyn(player, playerAt, {playerAt.X, playerAt.Y, playerAt.Z - 400.f}, &under) ||
+        !under.blocked) return false;
+    const float dx = playerAt.X - centre.X, dy = playerAt.Y - centre.Y, d = std::hypot(dx, dy);
+    if (d < 1.f) return false;
+    const ue_wrap::FVector probe{centre.X + dx / d * 95.f, centre.Y + dy / d * 95.f, centre.Z + 20.f};
+    if (!ue_wrap::trace::LineHitStatDyn(player, probe, {probe.X, probe.Y, probe.Z - 600.f}, &floor) || !floor.blocked)
+        return false;
+    z = floor.point.Z + (playerAt.Z - under.point.Z);
+    return true;
+}
+
 bool WalkToPart(void* player, void* part) {
     ue_wrap::FVector centre{}, extent{}, playerAt{};
     if (!E::GetActorBounds(part, true, centre, extent) || !E::TryGetActorLocation(player, playerAt)) return false;
     const float eye = E::GetCameraLocation().Z - playerAt.Z;
+    float standZ = playerAt.Z;
+    const bool haveZ = StandHeight(player, playerAt, centre, standZ);
+    UE_LOGI("laptop_part_drill: the stands about the part are asked at z %.0f (%s)", standZ,
+            haveZ ? "the floor before the desk" : "the player's own height");
     for (const float ring : {95.f, 65.f, 125.f}) {
-        const auto stands = D::ReachableStandpoints(player, centre, ring, 12, 28.f);
+        const auto stands = D::ReachableStandpoints(player, centre, ring, 12, 28.f, &standZ);
         const auto goal = std::find_if(stands.begin(), stands.end(), [&](const auto& at) {
             ue_wrap::trace::Hit hit{};
             return ue_wrap::trace::LineHitStatDyn(player, {at.X, at.Y, at.Z + eye}, centre, &hit) &&
@@ -295,7 +253,7 @@ bool Ready(net::Session& session, bool host) {
 }  // namespace
 
 void Tick(net::Session& session) {
-    if (Mode().empty() || g_run.phase == Phase::Finished) return;
+    if (Mode().empty() || g_run.phase == Phase::Finished || detail::ArmsTick(session)) return;
     const bool host = session.role() == net::Role::Host;
     void* const player = players::Registry::Get().Local();
     if (g_run.phase == Phase::Idle) {
@@ -303,6 +261,7 @@ void Tick(net::Session& session) {
             g_run.phase = Phase::Finished;
             return;
         }
+        M::Enable();
         g_run.hostHolds = Mode().starts_with("host");
         g_run.throwHeld = Mode() == "host-throw" || Mode() == "client-throw";
         if (Mode().ends_with("-case")) g_run.cable = EquipmentPart::Case;
@@ -330,6 +289,10 @@ void Tick(net::Session& session) {
     if (P::Peek("laptop-parts-ended", mark)) {
         if (g_run.walk) D::CancelBackgroundWalk(*g_run.walk);
         g_run.phase = Phase::Finished;
+        // The host says the client's verdict as its own: the rig waits on the host's line.
+        if (host)
+            rig_verdict::Say(kTag, mark.rfind("FAIL", 0) == 0 ? Outcome::Fail : Outcome::Invalid, "leg %d -- the client: %s",
+                             g_run.leg, mark.c_str());
         return;
     }
     if (g_run.leg == LegCount()) {
@@ -403,7 +366,7 @@ void Tick(net::Session& session) {
             Finish(Outcome::Fail, "the client picked up its local copy");
             break;
         }
-        if (!host && laptop_parts::HolderOf(part) != 1) {
+        if (!host && laptop_parts::ClientHeldPart() != static_cast<int>(PartIndex())) {
             if (!laptop_parts::ClientHasRequestedHold())
                 Finish(Outcome::Fail, "the host did not accept the client's native grab input");
             break;
@@ -415,6 +378,13 @@ void Tick(net::Session& session) {
         Step(Phase::WaitDrive);
         [[fallthrough]];
     case Phase::WaitDrive:
+        // The host holder's word that its hold is on the wire: a marker behind the stream's first layout of the hold, or
+        // at once when no stream runs; the client observer judges at it that a layout showed the part held.
+        if (host && !g_run.heldSent && (!laptop_parts::HostStreaming() ||
+                                        laptop_parts::HostStreamSamples() > g_run.samplesAtLeg)) {
+            M::Send(session, M::Tag::kLaptopParts, kHeldToken + static_cast<uint32_t>(g_run.leg));
+            g_run.heldSent = true;
+        }
         if (!g_run.cable && !P::Peek(Signal("held").c_str(), mark)) break;
         if (!WalkWithPart(player, part)) {
             Finish(Outcome::Invalid, "could not find a route away from the desk while holding the part");
@@ -424,7 +394,8 @@ void Tick(net::Session& session) {
         break;
     case Phase::Moving: {
         ue_wrap::FVector at{};
-        if ((host ? D::Grabbing(player) != part : laptop_parts::HolderOf(part) != 1) ||
+        if ((host ? D::Grabbing(player) != part
+                  : laptop_parts::ClientHeldPart() != static_cast<int>(PartIndex())) ||
             !E::TryGetActorLocation(part, at)) {
             Finish(Outcome::Invalid, "the player lost the local grab");
             break;
@@ -471,7 +442,8 @@ void Tick(net::Session& session) {
             Finish(Outcome::Invalid, "the carry walk did not reach its destination");
             break;
         }
-        if (!g_run.cable && (DistanceSquared(at, g_run.heldAt) < kMovedCm * kMovedCm ||
+        // The client holder walks on the host's word that it saw the part move: its own copy is judged at the rest.
+        if (!g_run.cable && ((host && DistanceSquared(at, g_run.heldAt) < kMovedCm * kMovedCm) ||
                             !P::Peek(Signal("moved").c_str(), mark))) break;
         // Let the held body's momentum settle before the drop so it stays reachable for the next player.
         ue_wrap::FVector linear{}, angular{};
@@ -518,8 +490,7 @@ void Tick(net::Session& session) {
         break;
     }
     case Phase::WaitRelease:
-        if (host ? D::Grabbing(player) == part : laptop_parts::HolderOf(part) == 1) break;
-        if (!host && g_run.cable && !g_run.checkedReleaseLayout) break;
+        if (host ? D::Grabbing(player) == part : laptop_parts::ClientHeldPart() == static_cast<int>(PartIndex())) break;
         if (host && g_run.throwHeld && !SawThrow(part)) {
             Finish(Outcome::Fail, "the host's fire input released the mouse without launching it");
             break;
@@ -529,11 +500,18 @@ void Tick(net::Session& session) {
         break;
     case Phase::WaitResult:
         if (!P::Peek(Signal("seen").c_str(), mark)) break;
-        ++g_run.leg;
-        BeginLeg(host);
+        Step(Phase::Rest);
         break;
     case Phase::Observe: {
         ue_wrap::FVector at{};
+        if (!host && !g_run.heldChecked && M::Last(M::Tag::kLaptopParts) == kHeldToken + static_cast<uint32_t>(g_run.leg) &&
+            !laptop_parts::ClientLayoutPending()) {
+            g_run.heldChecked = true;
+            if (laptop_parts::ClientHeldLayouts(static_cast<uint8_t>(PartIndex())) == g_run.heldLayouts) {
+                Finish(Outcome::Fail, "the host's hold never streamed here");
+                break;
+            }
+        }
         // The pose and use input travel on separate streams. Hold the bot's aim until the
         // host has a trace to the same part, then let the client press its normal use key.
         if (host && !g_run.aimAcknowledged && P::Peek(Signal("aimed").c_str(), mark) &&
@@ -582,10 +560,36 @@ void Tick(net::Session& session) {
             Finish(Outcome::Fail, "the observer did not see the part held and moved");
             break;
         }
-        if (!host && g_run.cable && !g_run.checkedReleaseLayout) break;
         P::Mark(Signal("seen").c_str());
         UE_LOGI("laptop_part_drill: leg %d saw the part held and released by slot %d",
                 g_run.leg, g_run.observerSender);
+        Step(Phase::Rest);
+        break;
+    }
+    case Phase::Rest: {
+        // The host sends its resting layout behind the lane's last layout once the stream has ended and every part rests;
+        // the client judges its copies at that marker, and a client holder also that its hold reached its copy.
+        if (host) {
+            if (!g_run.restSent && detail::HostRestReady()) {
+                detail::SendRest(session, g_run.leg, static_cast<uint32_t>(g_run.leg + 1));
+                g_run.restSent = true;
+            }
+            if (!g_run.restSent || !P::Peek(Signal("rest-ok").c_str(), mark)) break;
+        } else {
+            const char* why = nullptr;
+            const auto outcome = detail::ClientRestCheck(g_run.leg, static_cast<uint32_t>(g_run.leg + 1), why);
+            if (!outcome) break;
+            if (*outcome != Outcome::Pass) {
+                Finish(*outcome, why);
+                break;
+            }
+            if (!g_run.hostHolds &&
+                laptop_parts::ClientHeldLayouts(static_cast<uint8_t>(PartIndex())) == g_run.heldLayouts) {
+                Finish(Outcome::Fail, "the host's hold of the client's part never streamed here");
+                break;
+            }
+            P::Mark(Signal("rest-ok").c_str());
+        }
         ++g_run.leg;
         BeginLeg(host);
         break;
@@ -595,26 +599,10 @@ void Tick(net::Session& session) {
     }
 }
 
-void OnLayoutApplied(const net::LaptopEquipmentStatePayload& state) {
-    if (!g_run.cable || g_run.phase == Phase::WaitWorld || g_run.phase == Phase::Finished || g_run.checkedReleaseLayout)
-        return;
-    const auto& held = state.parts[static_cast<int>(*g_run.cable)];
-    if (held.holder == (g_run.hostHolds ? 0 : 1)) g_run.mirrorSawHold = true;
-    if (!g_run.mirrorSawHold || held.holder != net::kLaptopEquipmentFree) return;
-
-    // Compare the host's release snapshot with the transforms it just set on the client.
-    const Outcome parity = CheckEquipmentParity(state);
-    if (parity != Outcome::Pass) {
-        Finish(parity, parity == Outcome::Fail ? "the client differed from the host's release snapshot"
-                                               : "could not compare the applied release snapshot");
-        return;
-    }
-    g_run.checkedReleaseLayout = true;
-}
-
 void OnDisconnect() {
     if (g_run.walk) D::CancelBackgroundWalk(*g_run.walk);
     g_run = {};
+    detail::ArmsReset();
 }
 
 }  // namespace coop::dev::laptop_part_drill
