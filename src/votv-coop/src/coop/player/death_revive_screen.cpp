@@ -4,6 +4,7 @@
 
 #include "death_revive_screen.h"  // src-local: the screen half of coop/player/death_revive
 
+#include "coop/player/death_gameover.h"
 #include "coop/player/death_revive.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
@@ -305,14 +306,15 @@ void LogCensus(const char* when, bool armSecond) {
     g_censusAtMs.store(armSecond ? ::GetTickCount64() + 5000 : 0, std::memory_order_relaxed);
 }
 
-// Re-attempt the three screen artifacts until they are provably gone; true when nothing is
-// left. Idempotent; each attempt drains the object index once (the black screens) and looks a
-// class up per artifact.
+// Re-attempt the screen artifacts (a game-over sequence's screen and actor, the black screen, the damage indicator,
+// the blood-loss wash) until they are provably gone; true when nothing is left. Idempotent; each attempt drains the
+// object index and looks a class up per artifact.
 bool TickCleanup() {
+    const bool gameOver = coop::death_revive::gameover::Off() || ue_wrap::engine::TakeDownGameOver();
     const bool black = ClearBlackScreen();
     const float red = ClearDamageIndicator();
     const float bloodActors = ExpireBloodLoss();
-    return black && red <= 0.f && bloodActors <= 0.f;
+    return gameOver && black && red <= 0.f && bloodActors <= 0.f;
 }
 
 void TickCensus() {

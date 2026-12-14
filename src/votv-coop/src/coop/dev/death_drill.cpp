@@ -4,9 +4,12 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/director/director.h"   // StartBackgroundWalk: the walk after the revive
 #include "coop/dev/drill_chat.h"
+#include "coop/dev/set_clock.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/session.h"
+#include "coop/player/death_gameover.h"
 #include "coop/player/death_revive.h"
 #include "coop/player/players_registry.h"
 #include "coop/session/net_pump.h"         // IsWorldSettled
@@ -18,10 +21,13 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
+#include "ue_wrap/engine/screen_state.h"
+#include "ue_wrap/world/bad_sun.h"
 
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
+#include <memory>
 #include <string>
 
 namespace coop::dev::death_drill {
@@ -30,6 +36,7 @@ namespace {
 namespace DC = coop::dev::drill_chat;
 namespace DR = coop::death_revive;
 namespace E  = ue_wrap::engine;
+namespace GO = coop::death_revive::gameover;
 namespace R  = ue_wrap::reflection;
 namespace RV = coop::rig_verdict;
 namespace V  = ue_wrap::vitals;
@@ -39,12 +46,14 @@ constexpr const char* kHead = "[DEATH-DRILL] ";
 constexpr const char* kC = "[DEATH-DRILL] C ";   // client 1's marks in the lobby chat
 constexpr const char* kH = "[DEATH-DRILL] H ";   // the host's
 constexpr uint64_t kStepBoundMs = 300000;        // a step that waits on the other peer, a death or a revive
+constexpr float kSunHealth = 10.f;               // the sun's own damage (2-3 a hit in the open) ends this soon
+constexpr float kWalkCm = 300.f;
 
-enum class Mode : uint8_t { Off, DeadBit };
+enum class Mode : uint8_t { Off, DeadBit, GameOver };
 Mode TheMode() {
     static const Mode m = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::death_drill);
-        return v == "deadbit" ? Mode::DeadBit : Mode::Off;
+        return v == "deadbit" ? Mode::DeadBit : v == "gameover" ? Mode::GameOver : Mode::Off;
     }();
     return m;
 }
@@ -54,6 +63,11 @@ int g_step = 0;
 uint64_t g_stepAt = 0;
 uint32_t g_cleanups = 0;     // death_revive's ended cleanups when slot 1 died
 float g_healthAtKill = 0.f;
+bool g_sawGameOver = false;
+std::shared_ptr<coop::director::BackgroundWalk> g_walk;
+uint32_t g_birthsAt = 0;    // game-over sequences born before the sun came
+bool g_diedSaid = false;
+bool g_hostReadDead = false;
 
 void Next(int step) {
     g_step = step;
@@ -130,6 +144,83 @@ void HostDeadBit() {
     if (Expired()) Ends(RV::Outcome::Invalid, "slot 1 was not revived, and not read dead");
 }
 
+// ---- gameover ----
+
+void ClientGameOver(void* local) {
+    switch (g_step) {
+    case 0:
+        if (!Armed(local)) return;
+        g_cleanups = DR::ScreenCleanupsEnded();
+        DC::Say(std::string(kC) + "open");
+        return Next(1);
+    case 1: {
+        void* sun = nullptr;
+        if (ue_wrap::bad_sun::CountLive(&sun, 1) <= 0) {
+            if (Expired()) Ends(RV::Outcome::Invalid, "no Bad Sun came to this copy");
+            return;
+        }
+        g_birthsAt = GO::Births();
+        UE_LOGI("%sclient: its Bad Sun lives; health to %.0f (ok=%d)", kHead, kSunHealth,
+                V::Write(V::Field::Health, kSunHealth) ? 1 : 0);
+        return Next(2);
+    }
+    case 2:
+        // The sequence's birth, as the revive's own watch heard it from the object index.
+        if (!g_sawGameOver && GO::Births() > g_birthsAt) {
+            g_sawGameOver = true;
+            UE_LOGI("%sclient: the game-over sequence runs", kHead);
+        }
+        if (!g_diedSaid && Dead(local)) {
+            g_diedSaid = true;
+            float health = -1.f;
+            V::Read(V::Field::Health, &health);
+            UE_LOGI("%sclient: the sun's death, health %.1f at the dead edge", kHead, health);
+        }
+        if (!Revived()) {
+            if (Expired()) Ends(RV::Outcome::Invalid, "the sun did not kill the player, or no revive answered");
+            return;
+        }
+        if (!g_sawGameOver) return Ends(RV::Outcome::Invalid, "the death ran no game-over sequence");
+        {
+            ue_wrap::FVector at{};
+            E::TryGetActorLocation(local, at);
+            g_walk = coop::director::StartBackgroundWalk(ue_wrap::FVector{at.X + kWalkCm, at.Y, at.Z}, 100.f, 30);
+            UE_LOGI("%sclient: revived; a %.0f cm walk from (%.0f,%.0f,%.0f)", kHead, kWalkCm, at.X, at.Y, at.Z);
+        }
+        return Next(3);
+    case 3: {
+        if (!g_walk || g_walk->state.load() == 0) return;
+        const bool arrived = g_walk->state.load() == 1;
+        const E::ScreenState s = E::ReadScreenState();
+        const bool own = s.viewTarget.find(L"mainPlayer") != std::wstring::npos;
+        const bool paused = E::IsGamePaused();
+        char why[300];
+        std::snprintf(why, sizeof(why),
+                      "the walk %s; on the viewport game-over screens %d, black screens %d; sequences left %d; view '%ls'; paused %d",
+                      arrived ? "arrived" : "did not arrive", s.gameOverOnScreen, s.blackOnScreen, s.gameOverLive,
+                      s.viewTarget.c_str(), paused ? 1 : 0);
+        const bool pass = s.listed && arrived && own && !paused && s.gameOverOnScreen == 0 && s.blackOnScreen == 0 &&
+                          s.gameOverLive == 0;
+        return Ends(pass ? RV::Outcome::Pass : RV::Outcome::Fail, why);
+    }
+    default: return;
+    }
+}
+
+void HostGameOver() {
+    // What the host's judges read of slot 1 while its revive waits on the sequence (logged, not judged).
+    if (g_step == 1 && !g_hostReadDead && coop::players::Registry::Get().LifeOf(1) == coop::players::PuppetLife::Dead) {
+        g_hostReadDead = true;
+        UE_LOGI("%shost: reads slot 1 dead", kHead);
+    }
+    if (g_step != 0 || !DC::SeenHas(std::string(kC) + "open")) return;
+    const bool clock = coop::dev::set_clock::ApplyTimeFraction((8.f * 60.f) / 1440.f);
+    const bool spawned = ue_wrap::bad_sun::CallSpawn();
+    UE_LOGI("%shost: the clock to 08:00 (ok=%d), the Bad Sun spawned (ok=%d)", kHead, clock ? 1 : 0, spawned ? 1 : 0);
+    if (!clock || !spawned) return Ends(RV::Outcome::Invalid, "the host could not set the morning or spawn the Bad Sun");
+    Next(1);
+}
+
 }  // namespace
 
 void Install(coop::net::Session* session) { g_session.store(session, std::memory_order_release); }
@@ -140,14 +231,21 @@ void Tick() {
     if (!s || !s->running()) return;
     if (g_stepAt == 0) g_stepAt = coop::net::NowMs();
     if (s->role() == coop::net::Role::Host) {
-        if (ClientEnded()) return Ends(RV::Outcome::Invalid, "slot 1 ended the arm (its log says why)");
-        HostDeadBit();
+        // The gameover arm is slot 1's to judge: its end ends the host's part, with no line of the host's.
+        if (ClientEnded()) {
+            if (TheMode() == Mode::GameOver) g_step = 99;
+            else Ends(RV::Outcome::Invalid, "slot 1 ended the arm (its log says why)");
+            return;
+        }
+        if (TheMode() == Mode::DeadBit) HostDeadBit();
+        else HostGameOver();
         return;
     }
     auto& reg = coop::players::Registry::Get();
     void* const local = reg.Local();
     if (reg.LocalPeerId() != 1 || !local) return;
-    ClientDeadBit(local);
+    if (TheMode() == Mode::DeadBit) ClientDeadBit(local);
+    else ClientGameOver(local);
 }
 
 void OnDisconnect() {
@@ -156,6 +254,12 @@ void OnDisconnect() {
     g_stepAt = 0;
     g_cleanups = 0;
     g_healthAtKill = 0.f;
+    g_sawGameOver = false;
+    g_birthsAt = 0;
+    g_diedSaid = false;
+    g_hostReadDead = false;
+    if (g_walk) coop::director::CancelBackgroundWalk(*g_walk);
+    g_walk.reset();
 }
 
 }  // namespace coop::dev::death_drill

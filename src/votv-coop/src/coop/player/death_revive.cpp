@@ -8,6 +8,7 @@
 
 #include "coop/config/config.h"
 #include "coop/net/session.h"
+#include "coop/player/death_gameover.h"
 #include "coop/player/revive_protection.h"
 #include "coop/player/shelter_spot.h"
 #include "coop/session/net_pump.h"
@@ -74,6 +75,7 @@ bool  g_wasDead = false;
 bool  g_lastReviveOk = false;
 coop::shelter_spot::Target g_lastTarget;
 bool  g_reviveRanThisDeath = false;
+bool  g_gameOverHeld = false;  // the pending revive waits on a game-over sequence
 uint64_t g_cancelAtMs = 0;
 
 // The revive is ten synchronous steps on one tick, so past a few ticks it is failure, not
@@ -85,6 +87,11 @@ constexpr uint64_t kReviveDeadlineMs = 3000;
 // not finish", this one "the revive never ran", which needs something larger to have gone
 // wrong, so a slow world load gets time to recover first.
 constexpr uint64_t kWatchdogDeadlineMs = 8000;
+
+// A death that also runs the game-over text sequence reaches the travel seam twice: the death chain's at about +10 s,
+// mid-sequence, and the sequence's own once its text is typed (coop/player/death_gameover). The revive waits for the
+// sequence's own, at most this long from the first cancel; revived at the first, the player saw only black.
+constexpr uint64_t kGameOverHoldMs = 120000;
 
 // The revive's individual writes.
 
@@ -298,6 +305,7 @@ void OnSessionStart() {
     g_puppetBlackLeft = 0;
     g_wasDead = false;
     g_reviveRanThisDeath = false;
+    g_gameOverHeld = false;
     g_lastReviveOk = false;
     g_lastTarget = {};
     coop::shelter_spot::OnSessionStart();
@@ -310,6 +318,7 @@ void OnSessionStart() {
 
 void Tick(coop::net::Session& session, void* localPawn) {
     Install(&session);  // idempotent; also refreshes the cached Session pointer
+    coop::death_revive::gameover::Tick();  // the sequence's birth and end, heard from the engine
 
     // The dead byte and mask, resolved once (the layout is stable per game build) through
     // FindBoolProperty rather than the plain-byte read the sender path uses: this side writes it,
@@ -425,6 +434,18 @@ void Tick(coop::net::Session& session, void* localPawn) {
                 GiveUpAndLeave(session, "no local pawn to revive after the travel was cancelled");
             return;
         }
+        // A sequence still typing: the revive waits for its own travel, and the watchdog's clock is kept current meanwhile.
+        if (!coop::death_revive::gameover::Off() && g_pendingAuthorClass != L"gameover_C" &&
+            coop::death_revive::gameover::Stands() && ::GetTickCount64() - g_cancelAtMs < kGameOverHoldMs) {
+            if (!g_gameOverHeld) UE_LOGI("death_revive: a game-over sequence is still running -- the revive waits for its own travel");
+            g_gameOverHeld = true;
+            g_cancelAtMsAtomic.store(::GetTickCount64(), std::memory_order_release);
+            return;
+        }
+        if (g_gameOverHeld)
+            UE_LOGI("death_revive: the game-over wait ends (%s)", g_pendingAuthorClass == L"gameover_C" ? "the sequence's own travel"
+                    : coop::death_revive::gameover::Stands() ? "its bound" : "the sequence ended");
+        g_gameOverHeld = false;
         g_revivePending.store(false, std::memory_order_release);
         g_reviveRanThisDeath = true;
         g_lastReviveOk = RunRevive(session, localPawn);

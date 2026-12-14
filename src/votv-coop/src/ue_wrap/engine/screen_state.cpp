@@ -8,6 +8,7 @@
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/core/sdk_profile_names.h"
+#include "ue_wrap/engine/engine_pawn.h"
 #include "ue_wrap/world/world_singleton.h"
 
 #include <cstdint>
@@ -58,7 +59,50 @@ Counts CountOnScreen(const wchar_t* name) {
     return out;
 }
 
+constexpr const wchar_t* kGameOverClass = L"gameover_C";
+constexpr const wchar_t* kGameOverScreenClass = L"ui_gameoverscreen_C";
+
+// The live instances of the class named `name`, as CountOnScreen lists them (the caller has drained the index).
+std::vector<void*> LiveOf(const wchar_t* name) {
+    std::vector<void*> out;
+    void* cls = OI::ClassByName(name);
+    if (!cls) return out;
+    OI::ForEachInstance(cls, [](void* ctx, void* obj, int32_t index) {
+        if (R::SlotFlags(index) & (R::slot_flags::Dying | R::slot_flags::NotYetReadable)) return;
+        if (R::NameStartsWith(R::NameOf(obj), L"Default__")) return;
+        static_cast<std::vector<void*>*>(ctx)->push_back(obj);
+    }, &out);
+    return out;
+}
+
+// The widget's own IsInViewport; false when it could not be asked.
+bool InViewport(void* widget, bool& out) {
+    ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(widget), L"IsInViewport"));
+    out = false;
+    return f.valid() && Call(widget, f) && f.GetRaw(L"ReturnValue", &out, static_cast<int32_t>(sizeof(out)));
+}
+
 }  // namespace
+
+bool TakeDownGameOver() {
+    if (!OI::IsSeeded() || OI::DrainAll() == SIZE_MAX) return false;
+    bool allOff = true;
+    for (void* w : LiveOf(kGameOverScreenClass)) {
+        bool on = false;
+        if (!R::IsLive(w)) continue;
+        if (!InViewport(w, on)) {
+            allOff = false;
+            continue;
+        }
+        if (!on) continue;
+        ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(w), L"RemoveFromParent"));
+        if (f.valid()) Call(w, f);
+        if (!InViewport(w, on) || on) allOff = false;
+    }
+    for (void* a : LiveOf(kGameOverClass))
+        if (R::IsLive(a)) DestroyActor(a);
+    return allOff;
+}
 
 ScreenState ReadScreenState() {
     ScreenState s;
@@ -71,6 +115,8 @@ ScreenState ReadScreenState() {
         const Counts blur = CountOnScreen(P::name::BloodLossBlurWidgetClass);
         s.blurOnScreen = blur.onScreen;
         s.blurUnreadable = blur.unreadable;
+        s.gameOverOnScreen = CountOnScreen(kGameOverScreenClass).onScreen;
+        for (void* a : LiveOf(kGameOverClass)) s.gameOverLive += R::IsLive(a) ? 1 : 0;
     }
     void* pcm = world_singleton::Find(P::name::PlayerCameraManagerClass);
     if (!pcm || !R::IsLive(pcm)) return s;
