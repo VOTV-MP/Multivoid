@@ -292,15 +292,15 @@ void ClientTick(N::Session& s, void* me) {
         if (!HoldBill(atm)) return Ends(RV::Outcome::Invalid, "the hand did not take a bill");
         return Next(4);
     }
-    case 3: {   // the withdrawal: this copy's ATM goes busy and idle again
+    case 3: {   // the withdrawal: asked of the host (this copy's withdraw cancelled), or run here, busy and idle again
         void* const atm = g_atm.Get();
         const bool busy = atm && A::IsBusy(atm);
         if (busy) g_sawBusy = true;
-        if (!g_sawBusy || busy) {
-            if (Expired()) Ends(RV::Outcome::Invalid, "this copy's ATM never ran the withdrawal");
+        const AI::Counts c = AI::Read();
+        if (c.withdrawsAsked == g_base.withdrawsAsked && (!g_sawBusy || busy)) {
+            if (Expired()) Ends(RV::Outcome::Invalid, "this copy's ATM neither asked nor ran the withdrawal");
             return;
         }
-        const AI::Counts c = AI::Read();
         Say(kC, "idle asked " + std::to_string(c.withdrawsAsked - g_base.withdrawsAsked));
         return Next(9);
     }
@@ -415,6 +415,11 @@ void HostTick(void* me) {
         int32_t now = 0;
         ue_wrap::economy::ReadPoints(&now);
         if (TheMode() == Mode::Withdraw) {
+            // An asked withdrawal runs on the host when its ask arrives: the arm is judged once it ran.
+            if (c.withdrawsRun == g_base.withdrawsRun && rest != "0") {
+                if (Expired()) Ends(RV::Outcome::Invalid, "slot 1 asked a withdrawal and the host never ran it");
+                return;
+            }
             std::snprintf(why, sizeof(why), "withdrawals run %u (%d points), balance %d from %d, slot 1 asked %s",
                           c.withdrawsRun - g_base.withdrawsRun, c.withdrawnPoints - g_base.withdrawnPoints, now, g_points, rest.c_str());
             const bool pass = c.withdrawsRun > g_base.withdrawsRun && now == g_points - (c.withdrawnPoints - g_base.withdrawnPoints);
