@@ -2,6 +2,7 @@
 
 #include "coop/world/award_share.h"
 
+#include "coop/atomic_file/atomic_file.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/net/intent_queue.h"
@@ -9,14 +10,13 @@
 #include "coop/net/protocol.h"
 #include "coop/net/refusal_tally.h"
 #include "coop/net/session.h"
-#include "coop/player/player_profile_store.h"   // SubscribeWorldChanged: a new world to host
+#include "coop/player/player_profile_store.h"   // SlotDir, the record's folder; SubscribeWorldChanged: a new world to host
 #include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"   // PerSlotState
 #include "coop/save/save_transfer.h"   // HostSlot: the save the record is kept for
 
 #include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/paths.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
@@ -71,13 +71,12 @@ std::wstring Key(AW::Kind kind, const std::wstring& name) {
     return k;
 }
 
-// <mod data>/coop_awards/<slot>.txt, empty for a slot that is not one path component (or none: a New Game not saved yet,
-// whose record is kept in memory only).
+// <mod data>/coop_players/<slot>/awards.txt, beside the slot's player profiles (the profile store's slot folder, whose
+// own cleanups touch only <guid>.json files). Empty for a slot that is not one path component, or none: a New Game not
+// saved yet, whose record is kept in memory only.
 fs::path RecordPath(const std::wstring& slot) {
-    if (slot.empty() || slot == L"." || slot == L".." || slot.find_first_of(L"\\/:*?\"<>|") != std::wstring::npos) return {};
-    const std::wstring base = ue_wrap::paths::ModDataDir();
-    if (base.empty()) return {};
-    return fs::path(base) / L"coop_awards" / (slot + L".txt");
+    const fs::path dir = coop::player_profile_store::SlotDir(slot);
+    return dir.empty() ? fs::path{} : dir / L"awards.txt";
 }
 
 void LoadRecord() {
@@ -105,15 +104,23 @@ void OnWorldChanged(uint32_t serial) {
     if (g_loaded && serial != g_loadedSerial) g_loaded = false;
 }
 
+// The whole record written again through atomic_file, as the profile store writes its files: a kill mid-write leaves the
+// old record or the new one.
 void Record(const std::wstring& key) {
     g_paid.insert(key);
     const fs::path path = RecordPath(g_loadedSlot);
     if (path.empty()) return;
+    std::string bytes;
+    for (const std::wstring& k : g_paid) bytes.append(k.begin(), k.end()).push_back('\n');
     std::error_code ec;
     fs::create_directories(path.parent_path(), ec);
-    std::ofstream out(path, std::ios::app);
-    out << std::string(key.begin(), key.end()) << '\n';
-    if (!out) UE_LOGW("award_share: HOST the record '%ls' could not be written -- this award may pay again after a reload", path.c_str());
+    const coop::atomic_file::Result r = coop::atomic_file::Write(path, bytes, coop::atomic_file::Mode::Replace, coop::atomic_file::Sync::ToDisk);
+    if (!r.ok()) {
+        UE_LOGW("award_share: HOST the record '%ls' could not be written (%s) -- this award may pay again after a reload", path.c_str(),
+                coop::atomic_file::Describe(r).c_str());
+        return;
+    }
+    UE_LOGI("award_share: HOST the record '%ls' holds %zu award(s)", path.c_str(), g_paid.size());
 }
 
 bool IsHost(N::Session* s) { return s && s->running() && s->role() == N::Role::Host; }

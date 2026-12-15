@@ -18,10 +18,16 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <string>
 #include <vector>
 
 namespace coop::player_profile_store {
+
+// <mod data dir>/coop_players/<slot>: the folder of a save slot's host-side files, empty for a slot
+// that is not one path component, or with no data folder. The store's own files in it are
+// <guid>.json and their .bak; another lane may keep a file of its own beside them. Any thread.
+std::filesystem::path SlotDir(const std::wstring& slot);
 
 // A nick as it may stand inside the file's JSON string field: UTF-8, capped, with the two JSON
 // metacharacters dropped.

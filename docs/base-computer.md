@@ -138,8 +138,9 @@ An achievement or an advancement pays its award into the balance once per save, 
 lost. A watch on that call finds the award's frame up the caller chain (`script_gate::FrameAt`). The host pays an award
 this save has not paid and cancels one it has; a client cancels its pay and claims it (`AwardClaim`), and the host pays
 its own table's award for that name, from the claimer's queue, unless the save paid it or its own copy completed that
-advancement. The record is `coop_awards/<slot>.txt` in the mod's data folder, so a reload or a rejoin pays nothing twice;
-it is read again at a pay or a claim once the host hosts another world.
+advancement. The record is a host-side file in the save slot's folder, `coop_players/<slot>/awards.txt` in the mod's
+data folder beside the slot's player profiles, so a reload or a rejoin pays nothing twice; it does not travel with the
+.sav. It is read again at a pay or a claim once the host hosts another world.
 A client's claim is believed as an honest client's: a modified one can claim each award once.
 
 `[V]` `coop/dev/atm_drill` (`atm_drill=withdraw|deposit|forge|award`, `rig: VERDICT atm`; reds `atm_intent_off`,
@@ -281,7 +282,7 @@ disc under another peer's hold on every peer; the holder's own insert is the one
 ## Late join
 
 The balance is sent to a joiner at connect. The ATM and the awards send nothing at the join: a withdrawal's bills are
-the host's props, and the awards' record is the host's file. The delivery queue goes to a
+the host's props, and the awards' record is a host-side file in the save slot's folder. The delivery queue goes to a
 joiner as a reset and then every queued order, and the joiner ignores the queue's changes until that
 reset arrives.
 

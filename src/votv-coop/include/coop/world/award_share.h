@@ -5,12 +5,13 @@
 // per save, whoever completes it first: a watch on lib_C::addPoints finds the award's frame up the caller chain (the
 // entry's index there names it). On the HOST an award already paid in this save is cancelled, a new one is recorded
 // and runs. On a CLIENT the pay is cancelled and claimed (AwardClaim, the kind and the name); the host pays its OWN
-// table's award for that name unless the save has paid it, or its own save completed that advancement. The record is
-// <mod data>/coop_awards/<slot>.txt, a line per award, so a rejoin or a reload pays nothing twice; it is read again at a pay
+// table's award for that name unless the save has paid it, or its own save completed that advancement. The record is a
+// host-side file in the save slot's folder, <mod data>/coop_players/<slot>/awards.txt (player_profile_store::SlotDir), a
+// line per award, so a rejoin or a reload pays nothing twice; it does not travel with the .sav. It is read again at a pay
 // or a claim once the host hosts another world (the profile store's new-world announce, or a new slot serial). A client's claim
 // is believed as an honest client's (a modified one can claim each award once). The host's judge runs per claimer from
 // a bounded queue (its world ready, its player alive); a refusal is counted and said through the lane's tally. Join:
-// nothing at the cut; the record is the host's file. Game thread.
+// nothing at the cut; the record stays on the host, in the slot's folder. Game thread.
 
 #pragma once
 

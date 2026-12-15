@@ -162,7 +162,7 @@ from the folder that contains `VotV-Win64-Shipping.exe`, then install normally.
 
 The `Mods\Multivoid` folder also holds everything the mod keeps for itself: your settings
 (`multivoid.ini` and `multivoid.ini.example`), your hosted server's folder `multivoid_servers`, the
-players' saved inventories in `coop_players`, `multivoid-players.txt` and `multivoid_thanks.txt`.
+players' saved inventories and each save's paid awards in `coop_players`, `multivoid-players.txt` and `multivoid_thanks.txt`.
 Deleting it removes them with the mod (under a mod manager, the same folder inside the manager's
 profile).
 
