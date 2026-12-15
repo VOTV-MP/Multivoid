@@ -16,6 +16,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 namespace coop::net {
 class Session;
@@ -40,5 +41,10 @@ struct Counts {
     uint32_t claimed = 0;     // CLIENT: an award claimed of the host
 };
 Counts Read();
+
+// HOST: a save named `slot` was just created. Its name was free on disk, which a deleted save's name is too, so a record
+// that save left in the slot's folder belongs to no world and would keep the new save's awards from paying: removed.
+// The world_boot call beside the profile store's ForgetSlot. A file only, so any thread.
+void ForgetSlot(const std::wstring& slot);
 
 }  // namespace coop::award_share

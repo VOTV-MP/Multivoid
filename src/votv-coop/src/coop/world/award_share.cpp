@@ -72,7 +72,7 @@ std::wstring Key(AW::Kind kind, const std::wstring& name) {
 }
 
 // <mod data>/coop_players/<slot>/awards.txt, beside the slot's player profiles (the profile store's slot folder, whose
-// own cleanups touch only <guid>.json files). Empty for a slot that is not one path component, or none: a New Game not
+// own cleanups touch only <guid>.json files; a new save's is ForgetSlot below). Empty for a slot that is not one path component, or none: a New Game not
 // saved yet, whose record is kept in memory only.
 fs::path RecordPath(const std::wstring& slot) {
     const fs::path dir = coop::player_profile_store::SlotDir(slot);
@@ -267,5 +267,16 @@ void OnDisconnect() {
 }
 
 Counts Read() { return g_counts; }
+
+void ForgetSlot(const std::wstring& slot) {
+    const fs::path path = RecordPath(slot);
+    std::error_code ec;
+    if (path.empty() || !fs::remove(path, ec)) {
+        if (ec) UE_LOGW("award_share: HOST the record '%ls' a deleted save left could not be removed (%s) -- its awards will not pay in the new save",
+                        path.c_str(), ec.message().c_str());
+        return;
+    }
+    UE_LOGI("award_share: HOST the save '%ls' is new -- the award record a deleted save of that name had left removed", slot.c_str());
+}
 
 }  // namespace coop::award_share

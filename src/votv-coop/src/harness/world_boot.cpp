@@ -13,6 +13,7 @@
 #include "coop/net/session.h"
 #include "coop/player/player_profile_store.h"
 #include "coop/save/save_transfer.h"
+#include "coop/world/award_share.h"   // a new save drops the award record a deleted one left
 #include "coop/session/join_progress.h"
 #include "coop/session/session_manager.h"
 #include "coop/session/shutdown.h"
@@ -382,6 +383,7 @@ void DriveHostBootIfPending() {
                 // The name was free on disk, which a deleted save's name is too: what its players
                 // left beside it belongs to no world, least of all to this new one.
                 coop::player_profile_store::ForgetSlot(b->slot);
+                coop::award_share::ForgetSlot(b->slot);
             }
             if (!b->rulesApplied) {
                 // Once: this task repeats while the load is polled. The file is rewritten, so the cached
