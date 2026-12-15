@@ -22,6 +22,7 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/class_resolve.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflected_offset.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/engine/engine.h"
@@ -57,6 +58,10 @@ constexpr int kWalkDeadlineS = 180;
 constexpr uint64_t kBoundMs = 300000;      // every wait that ends on no event says INVALID past this (a join on a busy machine)
 
 constexpr int kCarryTicks = 45;            // frames the held module is aimed at the slot before it is let go
+// The hand holds its prop grabLen ahead of the camera, which the game's own wheel sets between these (mainPlayer_C's clamp);
+// the carry walks to within kSlotStandCm of the slot when the camera stands outside them.
+constexpr float kHoldMinCm = 50.f, kHoldMaxCm = 150.f, kHoldMarginCm = 10.f;
+constexpr float kSlotStandCm = 80.f;    // flat: with the camera about a metre above the slot, about 130 cm from it
 
 // The words (DevDrillMarker kRadarMods). Host to clients: what << 0, a module in bits 16..23 (the first slot's) and 24..31 (the
 // second's, 0 for no check), or a slot index in bits 16..23 (kPlugged2). Clients to host: the sender's slot in bits 8..15.
@@ -292,7 +297,7 @@ void HostTick(N::Session& s) {
 
 // ---- the clients ----
 
-enum class C : uint8_t { WaitPlug, Forge, WaitGo, Walk, WaitPull, WaitDrop, WaitRest, WalkModule, Grab, Carry, Drop, Done };
+enum class C : uint8_t { WaitPlug, Forge, WaitGo, Walk, WaitPull, WaitDrop, WaitRest, WalkModule, Grab, CarryWalk, Carry, Drop, Done };
 C g_c = C::WaitPlug;
 uint64_t g_cAt = 0;
 std::shared_ptr<coop::director::BackgroundWalk> g_walk;
@@ -300,6 +305,7 @@ std::unique_ptr<coop::director::AimedGrab> g_grab;
 coop::director::ClearHand g_clear;
 int g_carry = 0;
 int g_grabTries = 0;
+void* g_held = nullptr;   // the module the hand took
 bool g_ownSaid = false;   // this copy's own plug of the dropped module was said
 
 // CLIENT: the colour module nearest the radar, the host's drop's copy here.
@@ -318,6 +324,24 @@ void* DroppedModule(void* radar) {
         }
     }
     return best;
+}
+
+float Dist(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
+    return std::sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y) + (a.Z - b.Z) * (a.Z - b.Z));
+}
+
+// The radar's third slot's place, the target of the carry: its mesh's BeginOverlap is the game's own plug (setUpgSlot).
+bool SlotPlace(ue_wrap::FVector& at) {
+    void* const mesh = SlotMesh(Radar(), L"meshModule3");
+    return mesh && ue_wrap::engine::TryGetComponentLocation(mesh, at);
+}
+
+// The hand's hold distance set as the game's wheel sets it: the held prop's target is the camera plus the view times grabLen.
+bool SetHoldLength(void* me, float cm) {
+    const int32_t off = me ? ue_wrap::reflected_offset::MainPlayer_grabLen() : -1;
+    if (off < 0) return false;
+    *reinterpret_cast<float*>(static_cast<char*>(me) + off) = cm;
+    return true;
 }
 
 void Say(N::Session& s, uint32_t what) {
@@ -439,20 +463,54 @@ void ClientTick(N::Session& s) {
             g_grab = std::make_unique<coop::director::AimedGrab>(me, module);
             return;
         }
+        g_held = DroppedModule(Radar());
         g_carry = 0;
+        ue_wrap::FVector slot{};
+        if (!SlotPlace(slot)) return Finish(RV::Outcome::Invalid, "the radar's third slot does not read");
+        const float d = Dist(E::GetCameraLocation(), slot);
+        if (d >= kHoldMinCm + kHoldMarginCm && d <= kHoldMaxCm - kHoldMarginCm) {
+            g_c = C::Carry;
+            return;
+        }
+        Fact("the camera stands %.0f cm from the third slot: the asker carries the module to within %.0f cm of it", d, kSlotStandCm);
+        g_walk = coop::director::StartBackgroundWalk(slot, kSlotStandCm, kWalkDeadlineS, true);
+        if (!g_walk) return Finish(RV::Outcome::Invalid, "the carry to the third slot did not start");
+        g_c = C::CarryWalk;
+        return;
+    }
+    case C::CarryWalk: {
+        const int st = g_walk ? g_walk->state.load() : 2;   // 0 running, 1 arrived, 2 failed
+        if (st == 0) return;
+        if (st != 1) return Finish(RV::Outcome::Invalid, "the carry to the third slot did not arrive");
         g_c = C::Carry;
         return;
     }
     case C::Carry: {
-        // The held module follows the view: the view is turned to the third slot a few frames, then the hand lets it go.
+        // The held module follows the view at the hold distance: the view is turned to the third slot and the hold set to
+        // the camera's distance from it, so the module sits in the slot's overlap; then the hand lets it go.
         void* const me = coop::players::Registry::Get().Local();
-        void* const mesh = SlotMesh(Radar(), L"meshModule3");
         ue_wrap::FVector at{};
         void* const ctrl = me ? E::GetController(me) : nullptr;
-        if (!mesh || !ctrl || !ue_wrap::engine::TryGetComponentLocation(mesh, at))
-            return Finish(RV::Outcome::Invalid, "the radar's third slot or this player's controller does not read");
-        E::SetControlRotation(ctrl, coop::director::LookAt(E::GetCameraLocation(), at));
-        if (++g_carry >= kCarryTicks) g_c = C::Drop;
+        if (!ctrl || !SlotPlace(at)) return Finish(RV::Outcome::Invalid, "the radar's third slot or this player's controller does not read");
+        if (!g_held || !R::IsLive(g_held)) {
+            // The host's copy took the module into the slot while the hand held it, and its plug ended this copy.
+            Fact("the held module was plugged by the host's copy before the hand let it go");
+            Say(s, RM::dev::PlugsRun() != 0 ? kOwnPlug : kDropped);
+            g_c = C::WaitDrop;
+            return;
+        }
+        const ue_wrap::FVector cam = E::GetCameraLocation();
+        const float d = Dist(cam, at);
+        if (d < kHoldMinCm || d > kHoldMaxCm)
+            return Finish(RV::Outcome::Invalid, "the asker's camera stands %.0f cm from the third slot, outside the hand's %.0f..%.0f cm", d,
+                          kHoldMinCm, kHoldMaxCm);
+        if (!SetHoldLength(me, d)) return Finish(RV::Outcome::Invalid, "this player's grabLen does not read");
+        E::SetControlRotation(ctrl, coop::director::LookAt(cam, at));
+        if (++g_carry < kCarryTicks) return;
+        ue_wrap::FVector m{};
+        E::TryGetActorLocation(g_held, m);
+        Fact("the held module stands %.0f cm from the third slot (the camera %.0f cm) before the hand lets it go", Dist(m, at), d);
+        g_c = C::Drop;
         return;
     }
     case C::Drop: {
@@ -491,6 +549,7 @@ void OnDisconnect() {
     if (g_walk) coop::director::CancelBackgroundWalk(*g_walk);
     g_walk.reset();
     g_grab.reset();
+    g_held = nullptr;
     g_ownSaid = false;
     g_started = false;
     g_c = C::WaitPlug;
