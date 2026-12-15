@@ -50,6 +50,7 @@ constexpr uint8_t kAsker = 1, kWitness = 2;
 constexpr uint8_t kColours = 22;           // the radar colours module's EPhysicalModules byte
 constexpr float kFarCm = 1500.f;           // the forged pull is sent from at least this far from the radar
 constexpr float kStandCm = 150.f;          // the walk's stop before the radar
+constexpr float kModuleStandCm = 70.f;     // the walk's stop by the dropped module: the hand's trace reaches about 2 m
 constexpr int kWalkDeadlineS = 180;
 constexpr uint64_t kBoundMs = 300000;      // every wait that ends on no event says INVALID past this (a join on a busy machine)
 
@@ -295,7 +296,7 @@ void HostTick(N::Session& s) {
 
 // ---- the clients ----
 
-enum class C : uint8_t { WaitPlug, Forge, WaitGo, Walk, WaitPull, WaitDrop, Grab, Carry, Drop, Done };
+enum class C : uint8_t { WaitPlug, Forge, WaitGo, Walk, WaitPull, WaitDrop, WalkModule, Grab, Carry, Drop, Done };
 C g_c = C::WaitPlug;
 uint64_t g_cAt = 0;
 std::shared_ptr<coop::director::BackgroundWalk> g_walk;
@@ -366,11 +367,14 @@ void ClientTick(N::Session& s) {
             Say(s, took ? kTookPull : kMissedPull);
             g_c = took ? C::WaitDrop : C::Done;
         } else if (what == kGoPlug && g_c == C::WaitDrop && asker) {
-            void* const me = coop::players::Registry::Get().Local();
             void* const module = DroppedModule(Radar());
-            if (!me || !module) return Finish(RV::Outcome::Invalid, "the host's dropped module has no copy near the radar here");
-            g_grab = std::make_unique<coop::director::AimedGrab>(me, module);
-            g_c = C::Grab;
+            ue_wrap::FVector at{};
+            if (!module || !E::TryGetActorLocation(module, at))
+                return Finish(RV::Outcome::Invalid, "the host's dropped module has no copy near the radar here");
+            // The module lies beyond the asker's 1.5 m stop before the radar, out of the hand's reach: walk to it first.
+            g_walk = coop::director::StartBackgroundWalk(at, kModuleStandCm, kWalkDeadlineS);
+            if (!g_walk) return Finish(RV::Outcome::Invalid, "the walk to the dropped module did not start");
+            g_c = C::WalkModule;
         } else if (what == kPlugged2 && (g_c == C::WaitDrop || g_c == C::Done)) {
             const uint32_t index = (w >> 16) & 0xFF;
             uint8_t slots[4] = {};
@@ -407,6 +411,16 @@ void ClientTick(N::Session& s) {
         Fact("the asker pressed its pull (asked %u)", RM::dev::PullsAsked() - asked0);
         Say(s, kPressed);
         g_c = C::WaitPull;
+        return;
+    }
+    case C::WalkModule: {
+        const int st = g_walk ? g_walk->state.load() : 2;   // 0 running, 1 arrived, 2 failed
+        if (st == 0) return;
+        void* const me = coop::players::Registry::Get().Local();
+        void* const module = DroppedModule(Radar());
+        if (st != 1 || !me || !module) return Finish(RV::Outcome::Invalid, "the walk to the dropped module did not arrive");
+        g_grab = std::make_unique<coop::director::AimedGrab>(me, module);
+        g_c = C::Grab;
         return;
     }
     case C::Grab: {
