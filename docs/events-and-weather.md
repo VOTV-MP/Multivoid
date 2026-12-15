@@ -174,6 +174,19 @@ classes are listed there as each is measured: the vent knocker (`kocker_C`, day 
 player in its box (a metre cube in front of the main computer) starts on the host. `[V]` on the fork's build of the same
 change: slot 1 counted one event more from the knocker's spawn to the host's end; before, none.
 
+### The sleep events
+
+Three of the eventer's events wait for a sleeper, and stand on the host alone: the bed event (`bedEvent_C`) moves the
+slept-in bed and its sleeper on the next wake, the treehouse sleep (`event_arirTreehouseSleep_C`) sends the next waker
+to the treehouse's pillow, and a dreamer (`dreamer_C` and its kin, the dreambase's among them) waits in the gamemode's
+`dreamers` until a nightmare dreams it. Each took the host's player only. Now the first player to take one has it
+(`coop/world/sleep_events`). The host takes a client's wake from its rest (the sleep lane's state change) and runs a waiting
+wake event for it: the bed nearest that client's body moved, the client ordered to the event's place, the event ended.
+After each dreamer's BeginPlay or Destroyed the host tells every client its first dreamer (`DreamerState`: the dream's
+class and day). A client's nightmare then dreams it and claims it (`DreamerClaim`); the host checks that the sender is
+alive and resting, that the dream still waits and that its day has come, and ends its dreamer. A refused claimer is
+answered with the host's dreamer. `[V]` `coop/dev/sleep_events_drill`.
+
 ### The actors an event flies in
 
 The saucers, the mothership, the ariral ships, the sky objects, the jellyfish, the fire tank and
@@ -486,6 +499,7 @@ and taken by each peer; a client's press on a crop takes and sends the ask, the 
 | the base alarm | whoever transitions | polled; the host canonicalises |
 | the basement's pipes and flood | the host | a client's `addDamage`, `addWater` and `setLevel` refused outside the lane's apply; the bit and the level sent as they change; a client's repair asked |
 | emails, the daily task | the host | one reflected append; a change-hash poll |
+| the sleep events: a wake event run for a client, the waiting dreamer, a claim of its dream | the host | a client's wake and nightmare take them; the host runs the event and judges the claim |
 | a host-only event's count | the host | its first begin and last end sent; a client registers one stand-in event |
 
 ## Wire messages
@@ -502,6 +516,7 @@ and taken by each peer; a client's press on a crop takes and sends the ask, the 
 | `AlarmState` | either role | the alarm's active flag |
 | `EmailAppend`, `EmailDelete`, `TaskNewState` | the host to all; either role; the host to all | an email; a deletion; the task |
 | `FloodState`, `FloodIntent` | the host to all; a client to the host | a pipe's `damaged` or the flood's level; a client's repair |
+| `DreamerState`, `DreamerClaim` | the host to all; a client to the host | the first dreamer's dream and day, or none; the dream a client's nightmare took |
 | `SoundAt` | either role; the host judges a client's and sends it to the other clients | a sound's index in the sound table, place, volume and pitch, and the sender's table digest |
 
 ## Late join
@@ -511,7 +526,7 @@ and day number; the sky (its eye included), the weather state, the red sky's sta
 clear, and whether a Bad Sun exists are seeded at the joiner's world-ready; the join blob already
 carries a saved Bad Sun copy, and the seed settles it against the host's state.
 The in-flight events arrive as snapshot entries and replay with the override; the live cues are
-re-sent; every tracked event actor is re-spawned on the joiner, an ambient UFO with its rolled path, and the Midas UFO's
+re-sent; the host's waiting dreamer is sent at the ready edge; every tracked event actor is re-spawned on the joiner, an ambient UFO with its rolled path, and the Midas UFO's
 run is re-sent while it flies; the pyramid's gather in flight
 is re-sent after its mirrors exist; the alarm's current flag is sent unconditionally, and the
 joiner runs the native trigger, which is idempotent against a save that already carried it.
@@ -558,5 +573,6 @@ bit and the flood's level are sent to the joiner at its ready edge, and the host
 | the garage Soltomia | `coop/world/soltomia_sync` |
 | the sixth week's flyovers | `coop/world/flyover_sync`, `coop/creatures/npc_world_enum` |
 | sounds played at a place | `coop/world/sound_relay`, `coop/world/sound_catalog`, `coop/world/sound_judge`, `ue_wrap/world/physsound_table`, `ue_wrap/core/object_path`; `coop/dev/sound_drill` |
+| the sleep events | `coop/world/sleep_events`, `ue_wrap/actors/sleep_event_actors`; `coop/dev/sleep_events_drill` |
 | a host-only event's count | `coop/world/host_event_presence` (fed by `coop/world/event_active_sync`) |
 | tests | `harness/autotest/autotest_weather.cpp`, `autotest_fog_probe.cpp`, `autotest_eventforce.cpp`, `autotest_alarmforce.cpp`, `autotest_piramidforce.cpp`, `autotest_vent_crawler.cpp`; the event drill, `coop/dev/event_drill`; the world roll drill, `coop/dev/world_roll_drill`; the host-only events' drill, `coop/dev/event_cue_drill` (one arm per event the EventCue lane shows a client, and a rejoin arm; its rig proof is owed `[?]`) |

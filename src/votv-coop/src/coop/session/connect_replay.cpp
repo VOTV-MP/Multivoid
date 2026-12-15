@@ -34,6 +34,7 @@
 #include "coop/interactables/signal_sync.h"
 #include "coop/player/hand_item.h"  // hotbar hand-item display axis (connect replay)
 #include "coop/player/sleep_sync.h"
+#include "coop/world/sleep_events.h"
 #include "coop/session/rig_ready.h"
 #include "coop/voice/voice_chat.h"
 #include "coop/save/join_window_baseline.h"  // the connect edge's removes and position corrections
@@ -213,6 +214,7 @@ void ConnectReplayForSlot(int slot) {
     coop::download_arm_sync::QueueConnectArmForSlot(slot);  // an armed machine's ARM row, after the catch's seed and the dish snapshot
     coop::dish_calib_sync::QueueConnectBroadcastForSlot(slot);  // every dish's precision, the joiner's seed
     coop::sleep_sync::QueueConnectBroadcastForSlot(slot);  // the host's sleeping flag + every peer's rest state that is not awake
+    coop::sleep_events::QueueConnectBroadcastForSlot(slot);  // the host's waiting dreamer, or none
     coop::comp_sync::QueueConnectBroadcastForSlot(slot);  // the refiner's seed (CompState + CompData)
     coop::voice_chat::ReplayPeerStatesToSlot(slot);  // voice mute/disabled states -> joiner
     coop::window_sync::QueueConnectBroadcastForSlot(slot);  // base-window clean (adopt=1)
