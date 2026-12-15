@@ -281,6 +281,12 @@ bool MayStartClient() {
 void SetBedDreamChance(void* bed, float p) {
     const int32_t off = bed ? R::FindPropertyOffset(R::ClassOf(bed), L"dreamProb") : -1;
     if (off >= 0) *reinterpret_cast<float*>(static_cast<char*>(bed) + off) = p;
+    // The player's own setting gates every roll at 0: a rig copy with nightmares turned off never dreams.
+    void* const gm = ue_wrap::world_singleton::Gamemode();
+    int32_t on = -1;
+    uint8_t mask = 0;
+    if (gm && R::FindBoolProperty(R::ClassOf(gm), L"nightmaresEnabled", on, mask) && on >= 0)
+        static_cast<uint8_t*>(gm)[on] |= mask;
 }
 
 void ClientTick(coop::net::Session& s) {
