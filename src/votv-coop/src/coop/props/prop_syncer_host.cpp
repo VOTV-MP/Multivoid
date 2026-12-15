@@ -6,6 +6,7 @@
 
 #include "coop/props/prop_syncer_host.h"
 
+#include "coop/building/building_nail.h"        // Pinned: a nail holds the prop to the world
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/prop_syncer_drill.h"        // IsEnabled: the drills' views are written only while one is on
@@ -88,11 +89,11 @@ uint32_t g_elected = 0, g_electRefused = 0, g_rowsFailed = 0, g_thrownAdmitted =
 int64_t  g_jitMax = 0;   // the largest (sender dt - host arrival dt) of an elected row's later rows, ms
 std::unordered_map<uint32_t, dev::Admitted> g_admittedBy;   // eid -> rows admitted, for the drill's judge
 dev::ThrowView g_tv;   // the throw arms' view of the elected rows
-uint32_t g_refused[8] = {};
+uint32_t g_refused[coop::net::kPropSyncRefusalCount] = {};
 uint32_t g_ended[static_cast<unsigned>(Ending::kCount)] = {};
 
-const char* const kRefusalName[8] = {"none", "not_ready", "unknown", "in_hand", "host_authored", "other_syncer",
-                                     "out_of_reach", "paced"};
+const char* const kRefusalName[coop::net::kPropSyncRefusalCount] = {"none", "not_ready", "unknown", "in_hand", "host_authored", "other_syncer",
+                                     "out_of_reach", "paced", "pinned"};
 const char* const kEndingName[static_cast<unsigned>(Ending::kCount)] = {
     "hand", "host verb", "died", "silent", "out of range", "slot left", "flight bound", "rows untrusted", "grant timeout"};
 
@@ -121,7 +122,8 @@ void Answer(coop::net::Session& s, uint8_t slot, uint32_t eid, uint16_t seq, uin
 // nothing at all (CUnoccupiedVehicleSync.cpp:490-507), and a flood must not buy rows.
 void Refuse(coop::net::Session& s, const coop::net::PropSyncClaimPayload& p, uint8_t slot, PropSyncRefusal why,
             void* actor = nullptr) {
-    Tally(g_refused[static_cast<unsigned>(why) & 7u], kRefusalName[static_cast<unsigned>(why) & 7u], p.eid, slot);
+    const unsigned w = static_cast<unsigned>(why) % coop::net::kPropSyncRefusalCount;
+    Tally(g_refused[w], kRefusalName[w], p.eid, slot);
     Answer(s, slot, p.eid, p.seq, 0, PropSyncResult::Refused, why);
     const bool pushPaced = why == PropSyncRefusal::Paced &&
                            static_cast<coop::net::PropSyncReason>(p.reason) == coop::net::PropSyncReason::BodyPush;
@@ -347,6 +349,8 @@ void OnClaim(coop::net::Session& s, const coop::net::PropSyncClaimPayload& p, ui
     void* actor = ResolveProp(p.eid);
     if (!actor) return Refuse(s, p, slot, PropSyncRefusal::Unknown);
     if (coop::prop_drive_host::InAHand(actor)) return Refuse(s, p, slot, PropSyncRefusal::InHand, actor);
+    // A nail pins it to the world: no player moves it, the client's push included (issue #88).
+    if (coop::building_nail::Pinned(actor)) return Refuse(s, p, slot, PropSyncRefusal::Pinned, actor);
     // A host verb or push in flight wins (MTA's persistent syncer); another client's row is not stolen (MTA steals
     // from a non-persistent syncer, :498-501, which would ping-pong two pushers here). The sender's own row is
     // refused the same way: the client never re-claims while it waits or syncs.

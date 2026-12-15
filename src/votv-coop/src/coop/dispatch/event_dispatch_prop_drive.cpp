@@ -151,7 +151,7 @@ bool HandlePropDriveEvent(net::Session& session,
         std::memcpy(&p, msg.payload, sizeof(p));
         if (p.eid == 0u || p.result < static_cast<uint8_t>(net::PropSyncResult::Granted) ||
             p.result > static_cast<uint8_t>(net::PropSyncResult::Refused) ||
-            p.refusal > static_cast<uint8_t>(net::PropSyncRefusal::Paced)) {
+            p.refusal >= net::kPropSyncRefusalCount) {
             UE_LOGW("event_feed: PropSyncAnswer eid=0x%08x result=%u refusal=%u malformed -- dropping", p.eid,
                     static_cast<unsigned>(p.result), static_cast<unsigned>(p.refusal));
             break;
@@ -174,7 +174,7 @@ bool HandlePropDriveEvent(net::Session& session,
         net::PropHoldRefusedPayload p{};
         std::memcpy(&p, msg.payload, sizeof(p));
         if (p.key.len > sizeof(p.key.data) || p.holdGen == 0 || p.slot < 1 || p.slot >= net::kMaxPeers ||
-            p.holder >= net::kMaxPeers || p.holder == p.slot) {
+            (p.holder >= net::kMaxPeers && p.holder != net::kHoldRefusedPinned) || p.holder == p.slot) {
             UE_LOGW("event_feed: PropHoldRefused slot=%u holder=%u hold=%u key.len=%u malformed -- dropping",
                     static_cast<unsigned>(p.slot), static_cast<unsigned>(p.holder),
                     static_cast<unsigned>(p.holdGen), static_cast<unsigned>(p.key.len));

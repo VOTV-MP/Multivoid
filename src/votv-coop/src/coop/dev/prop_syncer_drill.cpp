@@ -163,8 +163,8 @@ constexpr int      kWalkDeadlineS = 120, kMaxTargets = 4;
 constexpr float    kKickSpeedCmS = 500.f, kKickUpCmS = 150.f;
 constexpr float    kMinTravelCm = 50.f;       // a kick that moved the prop less proves nothing
 constexpr uint64_t kGrantBoundMs = 15000, kRestBoundMs = 30000;   // client: the claim to its answer; the hold to the rest End
-const char* const kRefusalName[8] = {"None", "NotReady", "Unknown", "InHand", "HostAuthored", "OtherSyncer",
-                                     "OutOfReach", "Paced"};
+const char* const kRefusalName[coop::net::kPropSyncRefusalCount] = {
+    "None", "NotReady", "Unknown", "InHand", "HostAuthored", "OtherSyncer", "OutOfReach", "Paced", "Pinned"};
 
 // ---- the acting client ----
 enum class CPh : uint8_t { Go, Walk, Claim, Kick };
@@ -271,7 +271,7 @@ void ClientWalk() {
 
 // A refusal of any kind ends the drill at the claim; Paced is the refuse red's.
 bool ClaimRefused() {
-    for (uint8_t why = 1; why < 8; ++why)
+    for (uint8_t why = 1; why < coop::net::kPropSyncRefusalCount; ++why)
         if (PS::dev::RefusedBy(why) > 0) { ClientFail(Fmt("claim refused (%s)", kRefusalName[why])); return true; }
     return false;
 }

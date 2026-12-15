@@ -163,7 +163,7 @@ CFG_FLAG(event_begin_needs_peer, "event_begin_needs_peer", "dev", false, "VOTVCO
 CFG_ENUM(building_state_drill, "building_state_drill", "dev", "off",
     "off|green|poster|poster_case_off|birth_off|xform_off|record_off|crack_off|inert_off|destroy_off|swap_destroy_off|replay_state_off|dupe_on_rejoin|client_build_off|build_hint_off|"
     "nail|nail_birth_off|nail_unconstrain_off|nail_attach_off|nail_state_off|nail_inert_off|nail_dcancel_off|nail_destroy_off|"
-    "nail_pin_break|nail_hold_off|nail_replay_state_off",
+    "nail_pin_break|nail_hold_off|nail_replay_state_off|nail_guard_off",
     "VOTVCOOP_BUILDING_STATE_DRILL",
     "Drill (the host and BOTH clients, the same value, the peers' folder VOTVCOOP_CAN_DIR absolute; run on a fresh host "
     "world with mp.py smoke --clients 2, the second client rejoining): the host's walls and posters are born, changed and "
@@ -180,11 +180,11 @@ CFG_ENUM(building_state_drill, "building_state_drill", "dev", "off",
     "reds, with VOTVCOOP_BODY_PUSH_OFF=1 on all three peers: the first client judges a pair nailed and linked to its two "
     "mirrors (n1), the host's carry (n2) and the client's carry (n3) with the pair following, the broken body (n4), the "
     "client's own addDamage and d2 (n5), an end destroyed (n6), a single nail carried and then paired (n7), a box pinned to "
-    "the Landscape (n8); the second client rejoins into 40 boxes and a pair nailed in its join window (n9). nail_birth_off: "
+    "the Landscape, which holds still and whose push claim the host refuses as pinned (n8); the second client rejoins into 40 boxes and a pair nailed in its join window (n9). nail_birth_off: "
     "no birth for a nail, n1 FAILs. nail_unconstrain_off: the copy keeps its constraint, n1 FAILs. nail_attach_off: the copy "
     "is not attached as the host's, n1 FAILs. nail_state_off: no state for a nail, n4 FAILs. nail_inert_off: a client's "
     "nail bodies run, n5 FAILs. nail_dcancel_off: d1 and d2 run on a client, n6 FAILs. nail_destroy_off: no destroy for a "
-    "nail, n6 FAILs. nail_pin_break: a nail pinned to the world is unconstrained too, n8 FAILs. nail_hold_off: the link "
+    "nail, n6 FAILs. nail_pin_break: a nail pinned to the world is unconstrained too, n8 FAILs. nail_guard_off: no peer reads a nail as pinning a prop to the world, so the host grants the first client's push claim of n8's box pinned to the Landscape (which it must refuse as pinned) and n8 FAILs. nail_hold_off: the link "
     "does not wait for its ends, the boot selftest FAILs (no rig arm). nail_replay_state_off: the join replay sends no "
     "state, n9 FAILs. Lines tagged building-state; the host ends on rig: VERDICT building-state PASS.")
 CFG_ENUM(content_drill, "content_drill", "dev", "off", "off|measure|firstdraw|formats|board|claim|cross|claimjoin|handoff|cap|share|hostile_wb|paper_draw|paper_host|paper_join|paper_join_open|paper_forced|paper_stale", "VOTVCOOP_CONTENT_DRILL",

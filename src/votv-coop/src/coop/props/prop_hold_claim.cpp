@@ -2,6 +2,7 @@
 
 #include "coop/props/prop_hold_claim.h"
 
+#include "coop/building/building_nail.h"   // Pinned: a nail holds the prop to the world
 #include "coop/comms/peer_action_feed.h"  // the line that names the holder
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -40,6 +41,14 @@ bool     g_haveOwnRefused = false;
 
 // The hold a client's wait was said for, per slot, so a stream of poses logs one line.
 std::array<uint16_t, coop::net::kMaxPeers> g_waitSaidGen{};
+// HOST: a hold's nail answer, read once per hold of a prop: every pose of the hold asks, and the read walks the nails.
+struct PinMemo { uint16_t gen = 0; void* actor = nullptr; bool pinned = false; };
+std::array<PinMemo, coop::net::kMaxPeers> g_pinMemo{};
+bool PinnedForHold(int slot, uint16_t holdGen, void* actor) {
+    PinMemo& m = g_pinMemo[static_cast<size_t>(slot)];
+    if (m.gen != holdGen || m.actor != actor) m = PinMemo{holdGen, actor, coop::building_nail::Pinned(actor)};
+    return m.pinned;
+}
 
 // A player who keeps pressing on a held prop hears every click and reads one line per interval.
 constexpr auto kNoticeInterval = std::chrono::seconds(2);
@@ -80,6 +89,13 @@ bool IsArbitrated(void* actor) {
 bool AdmitLocalGrab(void* localPlayer, void* actor) {
     UE_ASSERT_GAME_THREAD("prop_hold_claim::AdmitLocalGrab");
     if (!g_session.load(std::memory_order_acquire) || !IsArbitrated(actor)) return true;
+    if (coop::building_nail::Pinned(actor)) {   // a nail pins it to the world: the host would refuse the hold (issue #88)
+        ue_wrap::engine::ReleaseMainPlayerGrabIfHolding(localPlayer, actor);
+        Notice(-1, localPlayer);
+        ++g_localLetGo;
+        UE_LOGI("prop_hold_claim: this player's grab of %p let go -- a nail pins it (#%u)", actor, g_localLetGo);
+        return false;
+    }
     const int holder = coop::remote_prop::DrivingSlotOf(actor);
     if (holder < 0) return true;
     ue_wrap::engine::ReleaseMainPlayerGrabIfHolding(localPlayer, actor);
@@ -97,7 +113,10 @@ bool AdmitRemoteHold(int slot, uint16_t holdGen, const coop::net::WireKey& key, 
     if (!IsArbitrated(actor)) return true;
 
     if (s->role() == coop::net::Role::Host) {
-        const int holder = coop::prop_hold::HostHolds(actor) ? 0 : coop::remote_prop::DrivingSlotOf(actor, slot);
+        const bool pinned = PinnedForHold(slot, holdGen, actor);   // a nail pins it to the world (issue #88)
+        const int holder = pinned ? coop::net::kHoldRefusedPinned
+                           : coop::prop_hold::HostHolds(actor) ? 0
+                                                               : coop::remote_prop::DrivingSlotOf(actor, slot);
         if (holder < 0) return true;
         coop::remote_prop::RefuseHold(slot, holdGen);
         coop::glowstick_sync::OnHoldRefused(slot, actor);
@@ -108,8 +127,12 @@ bool AdmitRemoteHold(int slot, uint16_t holdGen, const coop::net::WireKey& key, 
         p.holder = static_cast<uint8_t>(holder);
         const bool sent = s->SendReliable(coop::net::ReliableKind::PropHoldRefused, &p, sizeof(p));
         ++g_hostRefused;
-        UE_LOGI("prop_hold_claim: HOST refused slot %d hold %u of %p -- slot %d holds it (sent=%d, #%u)", slot,
-                static_cast<unsigned>(holdGen), actor, holder, sent ? 1 : 0, g_hostRefused);
+        if (pinned)
+            UE_LOGI("prop_hold_claim: HOST refused slot %d hold %u of %p -- a nail pins it (sent=%d, #%u)", slot,
+                    static_cast<unsigned>(holdGen), actor, sent ? 1 : 0, g_hostRefused);
+        else
+            UE_LOGI("prop_hold_claim: HOST refused slot %d hold %u of %p -- slot %d holds it (sent=%d, #%u)", slot,
+                    static_cast<unsigned>(holdGen), actor, holder, sent ? 1 : 0, g_hostRefused);
         return false;
     }
 
@@ -157,9 +180,13 @@ void OnRefused(const coop::net::PropHoldRefusedPayload& p) {
         ue_wrap::engine::ReleaseMainPlayerGrabIfHolding(local, held);
         Notice(p.holder, local);
     }
-    UE_LOGI("prop_hold_claim: the host refused this peer's hold %u -- slot %u holds the prop; %s",
-            static_cast<unsigned>(p.holdGen), static_cast<unsigned>(p.holder),
-            current ? "let go, no release sent" : "the hold had already ended");
+    if (p.holder == coop::net::kHoldRefusedPinned)
+        UE_LOGI("prop_hold_claim: the host refused this peer's hold %u -- a nail pins the prop; %s",
+                static_cast<unsigned>(p.holdGen), current ? "let go, no release sent" : "the hold had already ended");
+    else
+        UE_LOGI("prop_hold_claim: the host refused this peer's hold %u -- slot %u holds the prop; %s",
+                static_cast<unsigned>(p.holdGen), static_cast<unsigned>(p.holder),
+                current ? "let go, no release sent" : "the hold had already ended");
 }
 
 bool IsOwnHoldRefused(uint16_t holdGen) {
@@ -188,6 +215,7 @@ void OnDisconnect() {
     g_ownRefusedGen = 0;
     g_haveOwnRefused = false;
     g_waitSaidGen.fill(0);
+    g_pinMemo.fill(PinMemo{});
     g_nextNotice = {};
     g_localLetGo = g_hostRefused = g_ownRefused = g_otherRefused = 0;
 }

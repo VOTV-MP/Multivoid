@@ -31,14 +31,14 @@ namespace coop::dev::building_state_drill {
 // Landscape and then a box pinned to a wall the host builds (its B end is a building element, bound before the nail)
 // hold still; the second client rejoins with 40 loose boxes in the world and a pair nailed in its join window
 // and judges n9. nail_birth_off (n1), nail_unconstrain_off (n1), nail_attach_off (n1), nail_state_off (n4), nail_inert_off
-// (n5), nail_dcancel_off (n6), nail_destroy_off (n6), nail_pin_break (n8), nail_replay_state_off (n9) each skip one step of
+// (n5), nail_dcancel_off (n6), nail_destroy_off (n6), nail_pin_break (n8), nail_guard_off (n8), nail_replay_state_off (n9) each skip one step of
 // the lane; nail_hold_off is the boot selftest's red (building_nail_selftest), no rig arm.
 
 // The drill's setting, read once: Off, Green (judge the lane as built), or a red that skips one step of it.
 enum class Arm : uint8_t { Off, Green, BirthOff, XformOff, RecordOff, CrackOff, InertOff, DestroyOff, ReplayStateOff,
                            SwapDestroyOff, DupeOnRejoin, ClientBuildOff, BuildHintOff, Poster, PosterCaseOff,
                            Nail, NailBirthOff, NailUnconstrainOff, NailAttachOff, NailStateOff, NailInertOff,
-                           NailDcancelOff, NailDestroyOff, NailPinBreak, NailHoldOff, NailReplayStateOff,
+                           NailDcancelOff, NailDestroyOff, NailPinBreak, NailHoldOff, NailReplayStateOff, NailGuardOff,
                            Count };
 inline constexpr size_t kArmCount = static_cast<size_t>(Arm::Count);
 Arm CurrentArm();

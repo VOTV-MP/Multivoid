@@ -64,6 +64,7 @@ Arm CurrentArm() {
         if (v == "nail_pin_break") return Arm::NailPinBreak;
         if (v == "nail_hold_off") return Arm::NailHoldOff;
         if (v == "nail_replay_state_off") return Arm::NailReplayStateOff;
+        if (v == "nail_guard_off") return Arm::NailGuardOff;
         return Arm::Off;
     }();
     return arm;
