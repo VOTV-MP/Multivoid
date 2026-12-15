@@ -68,6 +68,7 @@ const RowWords kRowWords[] = {
     {"net.hunger_shared", "hunger food groups slower eat starving"},
     {"world.sleep_speedup", "sleep speed days time bed skip everyone control who night"},
     {"world.ragdoll_plush", "fall ragdoll plush kel fallen body faint"},
+    {"world.walker_any_gaze", "walker walking mannequin statue look watch gaze freeze stop"},
     {"net.allow_player_cheats", "cheats visitors allow permission conjure spawn objects items players use"},
 };
 

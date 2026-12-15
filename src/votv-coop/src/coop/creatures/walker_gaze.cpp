@@ -33,6 +33,7 @@ namespace PL = coop::players;
 namespace R = ue_wrap::reflection;
 namespace V = ue_wrap::vitals;
 
+// A sight is sent once it holds 100 ms, so a walker on the edge of the view does not send a word each frame.
 constexpr uint64_t kAcquireMs = 100;
 
 struct Copy {
