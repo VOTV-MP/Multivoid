@@ -512,11 +512,14 @@ uint32_t HoldsTaken() { return g_holdsTaken; }
 
 namespace {
 // One unbroken nail's ends, read when the cache was built. A nail or an end that died since is skipped at the walk.
+// `world`: the game marked the nail driven into the world (its `nailed` and `static` set, as nailNail sets them for a hit
+// on the Landscape or a static mesh); an end with no actor is the world only then, and an unpaired nail's empty end is none.
 struct NailEdge {
     void* nail;
     int32_t nailIdx;
     void* a;
     void* b;
+    bool world;
 };
 constexpr size_t kMaxPinHops = 8;   // props nailed in a chain, walked from the asked one
 
@@ -529,18 +532,20 @@ struct PinAnswer {
 std::unordered_map<void*, PinAnswer> g_pinAnswers;
 uint64_t g_pinAt = 0;
 
-R::BoolOffset g_brokenOff{L"broken"};
-bool NailBrokenNow(void* nail) {
+R::BoolOffset g_brokenOff{L"broken"}, g_staticOff{L"static"}, g_nailedOff{L"nailed"};
+bool NailFlag(R::BoolOffset& flag, void* nail) {
     int32_t off = -1;
     uint8_t mask = 0;
-    return g_brokenOff.Of(nail, off, mask) && off >= 0 && (static_cast<const uint8_t*>(nail)[off] & mask) != 0;
+    return flag.Of(nail, off, mask) && off >= 0 && (static_cast<const uint8_t*>(nail)[off] & mask) != 0;
 }
+bool NailBrokenNow(void* nail) { return NailFlag(g_brokenOff, nail); }
 
 void CollectEdge(void* ctx, void* nail) {
     void* a = nullptr;
     void* b = nullptr;
     if (!NL::EndActors(nail, a, b) || NailBrokenNow(nail) || (!a && !b)) return;
-    static_cast<std::vector<NailEdge>*>(ctx)->push_back(NailEdge{nail, R::InternalIndexOf(nail), a, b});
+    const bool world = NailFlag(g_nailedOff, nail) && NailFlag(g_staticOff, nail);
+    static_cast<std::vector<NailEdge>*>(ctx)->push_back(NailEdge{nail, R::InternalIndexOf(nail), a, b, world});
 }
 
 bool WalkPinned(void* prop) {
@@ -549,7 +554,10 @@ bool WalkPinned(void* prop) {
         for (const NailEdge& e : g_pinEdges) {
             if (!(e.a == seen[i] || e.b == seen[i]) || !R::IsLiveByIndex(e.nail, e.nailIdx)) continue;
             void* const other = e.a == seen[i] ? e.b : e.a;
-            if (!other) return true;   // the world: the Landscape, a static mesh
+            if (!other) {
+                if (e.world) return true;   // the world: the Landscape, a static mesh
+                continue;                   // an unpaired end pins nothing
+            }
             if (!R::IsLive(other)) continue;
             if (!ue_wrap::prop::IsDescendantOfProp(other)) return true;
             if (std::find(seen.begin(), seen.end(), other) == seen.end()) seen.push_back(other);
