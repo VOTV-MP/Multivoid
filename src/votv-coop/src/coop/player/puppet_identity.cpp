@@ -4,6 +4,8 @@
 
 #include "puppet_identity_internal.h"  // the rows and seams shared with the scan file (src-local)
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/creatures/orb_authority.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
@@ -77,6 +79,23 @@ UE_FACT_FN(kRowPuppetDreamfillDoor, "puppet_identity", L"dreamfillDoor_C",
 UE_FACT_FN(kRowPuppetGruntMark, "puppet_identity", L"prop_grunt_C",
            L"BndEvt__prop_grunt_damageSphere_K2Node_ComponentBoundEvent_1_ComponentBeginOverlapSignature__DelegateSignature",
            Declared);
+// The wisp's colour variants each declare their own touch stubs. wisp_g's sphere teleports what it touches to the
+// backrooms and punches it, and plays its widget and sound on this machine; wisp_blu's float field takes a character's
+// gravity and launches it, and gives it back at the end: each of those a puppet's touch ran on this machine against the
+// puppet and this player's screen. wisp_red's sphere blasts at itself on any touch (OnHostTouchPre). wisp_bl tests its
+// toucher against GetPlayerPawn(0) itself.
+UE_FACT_FN(kRowPuppetWispG, "puppet_identity", L"wisp_g_C",
+           L"BndEvt__wisp_red_Sphere_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature",
+           Declared);
+UE_FACT_FN(kRowPuppetWispBluBegin, "puppet_identity", L"wisp_blu_C",
+           L"BndEvt__wisp_blu_agravSphere_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature",
+           Declared);
+UE_FACT_FN(kRowPuppetWispBluEnd, "puppet_identity", L"wisp_blu_C",
+           L"BndEvt__wisp_blu_agravSphere_K2Node_ComponentBoundEvent_4_ComponentEndOverlapSignature__DelegateSignature",
+           Declared);
+UE_FACT_FN(kRowPuppetWispRed, "puppet_identity", L"wisp_red_C",
+           L"BndEvt__wisp_red_Sphere_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature",
+           Declared);
 UE_FACT_FN(kRowPuppetSkullzone, "puppet_identity", L"skullzone_C",
            L"BndEvt__dest_K2Node_ComponentBoundEvent_2_ComponentBeginOverlapSignature__DelegateSignature", Declared);
 
@@ -90,6 +109,8 @@ sg::Verdict OnGruntPre(const sg::Call& call);
 void OnGruntPost(const sg::Call& call);
 sg::Verdict OnWispPPre(const sg::Call& call);
 void OnWispPPost(const sg::Call& call);
+sg::Verdict OnHostTouchPre(const sg::Call& call);
+sg::Verdict OnVariantPre(const sg::Call& call);
 
 // One name watch. OnWholePre cancels the stub for a puppet toucher. OnBoxMarkPre, OnGruntPre and OnWispPPre mark
 // the stub's scope for a puppet toucher (the grunt's opens the SetControlRotation window, the wisp_p's the
@@ -122,9 +143,13 @@ const Watch kWatches[] = {
     {&kRowPuppetDreamfillDoor, kDreamfillDoor, &OnWholePre, nullptr},
     {&kRowPuppetGruntMark, kRowCount, &OnGruntPre, &OnGruntPost},
     {&kRowPuppetSkullzone, kSkullzone, &OnWholePre, nullptr},
+    {&kRowPuppetWispG, kWispG, &OnVariantPre, nullptr},
+    {&kRowPuppetWispBluBegin, kWispBluBegin, &OnVariantPre, nullptr},
+    {&kRowPuppetWispBluEnd, kWispBluEnd, &OnVariantPre, nullptr},
+    {&kRowPuppetWispRed, kWispRed, &OnHostTouchPre, nullptr},
 };
 constexpr int kWatchCount = static_cast<int>(sizeof(kWatches) / sizeof(kWatches[0]));
-static_assert(kWatchCount == 20, "twenty name watches: eighteen stubs and two runTrigger bodies");
+static_assert(kWatchCount == 24, "twenty-four name watches: twenty-two stubs and two runTrigger bodies");
 
 constexpr int kPiTagBase = 0x50490000;  // 'PI' and the watch's index
 
@@ -138,7 +163,8 @@ RowCounter g_counters[kRowCount] = {
     {"wisp_w", 0}, {"wisp_o", 0}, {"wisp_p", 0}, {"kelura", 0}, {"orborb", 0}, {"wellTp.begin", 0},
     {"wellTp.end", 0}, {"dreamBoulder", 0}, {"mapTransition", 0}, {"trigger.openLevel", 0}, {"trigger.spikes", 0},
     {"dream_climb", 0}, {"dream_jump", 0}, {"dream_run.fin", 0}, {"dream_run.wok", 0}, {"dreamfillDoor", 0},
-    {"grunt", 0}, {"shower", 0}, {"birch", 0}, {"erie", 0}, {"skullzone", 0},
+    {"grunt", 0}, {"shower", 0}, {"birch", 0}, {"erie", 0}, {"skullzone", 0}, {"wisp_g", 0}, {"wisp_blu.begin", 0},
+    {"wisp_blu.end", 0}, {"wisp_red", 0},
 };
 uint32_t g_logged = 0;  // a bit per row: said since the last resolve
 
@@ -214,6 +240,28 @@ sg::Verdict OnWholePre(const sg::Call& call) {
     void* actor = Toucher(index, call);
     if (!actor || !PL::Registry::Get().IsPuppetBody(actor)) return sg::Verdict::Run;
     NoteRefused(kWatches[index].counter, actor);
+    return sg::Verdict::Cancel;
+}
+
+// [dev] puppet_identity_wisp_off, the PI-3 drill's wisp variant red (config_registry_rows_dev_pi.inc): the wisp variants'
+// touches run as the game wrote them, a puppet's included.
+bool WispVariantsOff() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::puppet_identity_wisp_off);
+    return s;
+}
+
+// wisp_g's and wisp_blu's touch: OnWholePre's, but for the red.
+sg::Verdict OnVariantPre(const sg::Call& call) { return WispVariantsOff() ? sg::Verdict::Run : OnWholePre(call); }
+
+// A touch whose effect is the shared world's (wisp_red's blast at itself): the host's copy runs it for any toucher, its
+// blast crossing with the explosion lane's capture, and a client's copy runs none, its own player's touch included, or the
+// toucher took two blasts. Outside a session it runs.
+sg::Verdict OnHostTouchPre(const sg::Call& call) {
+    const int index = call.tag - kPiTagBase;
+    if (index < 0 || index >= kWatchCount) return sg::Verdict::Run;
+    const coop::net::Session* s = g_session.load(std::memory_order_acquire);
+    if (!s || s->role() != coop::net::Role::Client || WispVariantsOff()) return sg::Verdict::Run;
+    NoteRefused(kWatches[index].counter, Toucher(index, call));
     return sg::Verdict::Cancel;
 }
 
