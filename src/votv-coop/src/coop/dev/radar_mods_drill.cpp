@@ -254,16 +254,10 @@ void HostTick(N::Session& s) {
         return;
     case H::Done: {
         if (!g_askerPulled || !g_witnessPulled) return void(HLate("a client never judged its copy"));
-        // The drop leg: a module before the radar, which the asker carries over a slot.
-        void* const radar = Radar();
-        ue_wrap::FVector at{};
-        void* const cls = ColourClass();
-        if (!radar || !cls || !E::TryGetActorLocation(radar, at)) return Finish(RV::Outcome::Invalid, "the drop leg's module class or radar does not resolve");
-        const ue_wrap::FVector fwd = E::GetActorForwardVector(radar);
-        if (!E::SpawnActor(cls, ue_wrap::FVector{at.X + fwd.X * 60.f, at.Y + fwd.Y * 60.f, at.Z + 40.f}))
-            return Finish(RV::Outcome::Invalid, "the drop leg's module did not spawn");
+        // The drop leg: the module the pull dropped before the radar, which the asker carries over a slot. A second
+        // module spawned beside it took the asker's trace, and its hand grabbed the other one.
         g_sent0 = RM::dev::StatesSent();
-        Fact("the host dropped a colour module before its radar");
+        Fact("the host's pull dropped its colour module before its radar");
         DM::SendToSlot(s, kAsker, DM::Tag::kRadarMods, kGoPlug);
         HGo(H::Drop);
         return;
