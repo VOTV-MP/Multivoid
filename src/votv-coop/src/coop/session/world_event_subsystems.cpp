@@ -3,6 +3,8 @@
 #include "coop/session/world_event_subsystems.h"
 
 #include "coop/creatures/ambient_creature_sync.h"
+#include "coop/creatures/furfur_haunt.h"  // each Furfur haunts one player
+#include "coop/creatures/furfur_sight.h"  // a client's sighting of the Furfur is the host's
 #include "coop/dev/perf_probe.h"
 #include "coop/world/ambient_births.h"
 #include "coop/world/ambient_fixture_sync.h"
@@ -37,6 +39,8 @@ void Install(coop::net::Session& session) {
     coop::flyover_sync::Install(&session);  // the sixth week's flyovers on every machine
     coop::sirenpost_sync::Install(&session);  // the siren post in one place for every player
     coop::wanderer_sync::Install(&session);  // the Anomalous wanderers in one place for every player
+    coop::furfur_haunt::Install(&session);  // each Furfur haunts one player, and only it sees it
+    coop::furfur_sight::Install(&session);  // a client's sighting of the Furfur is asked of the host
 }
 
 void Tick(coop::net::Session& session) {
@@ -44,6 +48,7 @@ void Tick(coop::net::Session& session) {
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:event_lanes"};
       coop::host_event_presence::Tick(); coop::arir_tower_ship_sync::Tick(); coop::obelisk_sync::Tick(); coop::event_box_authority::Tick();
       coop::flyover_sync::Tick(); coop::sirenpost_sync::Tick(); coop::wanderer_sync::Tick(); }  // the events' lanes: the event count, the tower ship, the obelisk, the event box, the flyovers, the siren post, the wanderers
+    { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:furfur"}; coop::furfur_haunt::Tick(); coop::furfur_sight::Tick(); }  // a burning skull's place, held showings; the sightings' queues
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:ambient_creature"}; coop::ambient_creature_sync::Tick(); }  // the walking trees' size and landing
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:ambient_fixture"}; coop::ambient_fixture_sync::Tick(); }  // the holes' and branches' poll
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:sus_hole_intent"}; coop::sus_hole_intent::Tick(session); }  // CLIENT: its stamped sus holes go to the host; HOST: the queued ones are made
@@ -65,6 +70,8 @@ void OnDisconnect(DisconnectEdge edge) {
     coop::event_box_authority::OnDisconnect();
     coop::flyover_sync::OnDisconnect();
     coop::sirenpost_sync::OnDisconnect();
+    coop::furfur_sight::OnDisconnect();
+    coop::furfur_haunt::OnDisconnect();  // the host's screen shows each Furfur again
 }
 
 }  // namespace coop::subsystems::world_events

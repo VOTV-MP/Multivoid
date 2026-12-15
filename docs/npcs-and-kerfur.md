@@ -92,6 +92,22 @@ leaving one leaves nothing to restore.
 | outside church | herb roll refused | `trySpawnHerb` rolls the stolas herb while it rains; the host's herb crosses as `PlantState` `[?]` |
 | plants, sprinklers, growth area | tick, the herb's `grown` and the sprinkler's watering refused | not spawners, but what changes a plant on its own: the host runs them and sends the result (`coop/world/plant_gate`); the growth area's glow, which its refused tick does not spawn on a client, crosses as an EventCue born at the plant (`coop/world/event_cue_sync`) `[?]` |
 
+### The Furfur
+
+The Furfur (`wendussy_C`) stalks one player from afar and fades once that player spots it. Its
+graph reads "the player" through player 0's camera, so the host chooses whom each one haunts,
+met at its first `move` or `appear`, and answers its camera reads with that player's body
+(`coop/creatures/served_player`, the camera seam). The natural one picks a random player each time
+it hides. A wend skull's ten haunt its burner: the client whose light the host ran on it, the
+player whose press started its microwave, the player dragging or holding it, or the client whose
+release last put it down; the nearest player when none is known. The host does not draw a Furfur
+that haunts a client; it tells that client alone when it shows or vanishes, and the client's copy
+shows and fades. A client's copy never runs its own `move` or `appear`. Its own sight test still
+runs: the copy fades and the client asks the host by the copy's id, and the host's judge (the
+sender alive, the Furfur haunting it, shown and within 300 m of its body) runs the Furfur's own
+`disappear`, whose bones and totem cross (`coop/creatures/furfur_haunt`, `furfur_sight`). `[V]` the
+`furfur_drill` arms.
+
 ### The killer wisp
 
 The host's killer wisp always grabs and kills the host's own body: its verbs address the main
@@ -239,6 +255,7 @@ pat and the join is the drill's, `kdress_drill`; the forged asks and pats are `h
 | the killer wisp's kill | the host detects, the victim dies | a grab message to the victim, the tear to all |
 | the black orb's encounter and verdict | the host | its begin to all, a caught player's death to that player; the orb destroyed either way |
 | the roach infestation | the host | a paged snapshot; a client's stomp is an intent |
+| which player a Furfur haunts, its showing and vanishing | the host | told to the haunted client alone; a client's sighting is a request |
 | the kerfur's identity across forms | the host | one id, rebound in place, one transition signal |
 | the kerfur's conversions and commands | the host | a client's verb is a request the host performs |
 
@@ -257,6 +274,7 @@ pat and the join is the drill's, `kdress_drill`; the forged asks and pats are `h
 | `DingusReport` | a client to the host | the save key of a dingus the client's own `touch` found; the host judges the sender and the key |
 | `DingusFound` | the host to all and to a joiner | a dingus's save key: it is found, so each peer marks its copies under it |
 | `KerfurDressState`, `KerfurDressIntent` | the host to all; a client to the host | an Omega's whole outfit (up to eight rows), with a flag for a pat to show; a client's pat (the put-on and take-off ride `PropActRequest`) |
+| `FurfurSeen`, `FurfurState` | a client to the host; the host to one client | a copy of a Furfur this client spotted, by its id; a Furfur that haunts that client shows at a place or vanishes |
 | `KerfurCommandAnswer` | the host to the requester | the host's refusal of a command (busy, gone, murderous, out of reach, queue full, not an Omega, unavailable) or its wait for a body of the sender, as an enum the client words itself |
 
 ## Late join
@@ -266,7 +284,9 @@ adopts the save-loaded twins by class and creates the rest. A kerfur prop is ado
 and pose after the load tail settles; a kerfur turned on during the window arrives as a character
 whose spawn names the off-prop to retire. The roach infestation is re-sent as pages. A stalker
 that another peer owns keeps announcing itself, so a joiner picks it up on its next keepalive. A
-wisp in flight is transient and owes nothing. Every Omega's outfit is sent to the joiner at its ready edge.
+wisp in flight is transient and owes nothing. Every Omega's outfit is sent to the joiner at its ready edge. A joiner's copies of the Furfur stay
+hidden, since no copy runs its own `move` or `appear`, until the host shows one that haunts it; a
+showing that lands before its copy is held until the copy resolves.
 
 ## Known limits
 
@@ -295,6 +315,7 @@ wisp in flight is transient and owes nothing. Every Omega's outfit is sent to th
 | the black orb | `coop/creatures/orb_authority`, `coop/player/puppet_identity` (its touch row); `harness/autotest/autotest_orb.cpp` (`orb_drill`) |
 | roaches | `coop/creatures/roach_sync` |
 | the kerfur | `coop/creatures/kerfur_entity`, `coop/creatures/kerfur_convert` with its host and client halves, `coop/creatures/kerfur_form_assembler`, `coop/creatures/kerfur_command`, `coop/creatures/kerfur_command_seat`, `coop/creatures/kerfur_command_answer`, `coop/creatures/kerfur_command_wire`, `coop/creatures/kerfur_disc_carry` (the floppy rule and the Omega's gates of the hand carry, `coop/player/hand_carry`), `coop/creatures/kerfur_prop_adoption`, `coop/creatures/kerfur_reconcile`, `coop/creatures/served_player`, `coop/creatures/kerfur_dress_sync` with `ue_wrap/actors/kerfur_dress` |
+| the Furfur | `coop/creatures/furfur_haunt`, `coop/creatures/furfur_sight`, `ue_wrap/actors/furfur`; `coop/dev/furfur_drill` |
 | the dingus | `coop/props/dingus_sync` with `dingus_judge`; `ue_wrap/actors/dingus` |
 | the kerfus | `coop/creatures/kerfus_lanes` with `kerfus_brain`, `kerfus_state`, `kerfus_intent` and `kerfus_follow`; `ue_wrap/actors/kerfus` |
 | tests | `harness/autotest/autotest_kwisp_probe.cpp`, `harness/autotest/autotest_wisplane.cpp`, `coop/dev/kerfur_convert_drill` (a client turns a kerfur off and on beside a disc of its own), `coop/dev/kerfur_serve_drill` (a client's commands to the Omega run for that client), `coop/dev/kerfus_drill` (a kerfus a client turns on follows it), `coop/dev/kdress_drill` (an Omega's outfit and pat: put-on, take-off, pat, born and join) and `coop/dev/hostile_drill_kdress` (forged Omega outfit asks and pats) |

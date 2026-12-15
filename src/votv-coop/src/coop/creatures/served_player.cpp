@@ -33,6 +33,7 @@ namespace UH = ue_wrap::ufunction_hook;
 UE_FACT_FN(kRowGetMainPlayer, "served_player", L"lib_C", L"getMainPlayer", Declared);
 UE_FACT_FN(kRowGetPlayerCharacter, "served_player", L"GameplayStatics", L"GetPlayerCharacter", Declared);
 UE_FACT_FN(kRowGetPlayerPawn, "served_player", L"GameplayStatics", L"GetPlayerPawn", Declared);
+UE_FACT_FN(kRowGetPlayerCameraManager, "served_player", L"GameplayStatics", L"GetPlayerCameraManager", Declared);
 constexpr int kTagMainPlayer = 0x53505001;  // 'SPP' 1
 
 std::atomic<coop::net::Session*> g_session{nullptr};
@@ -102,9 +103,11 @@ void AnswerNative(void* source, uint8_t seam) {
 
 void OnCharacterPost(void* /*context*/, void* source, void* /*result*/) { AnswerNative(source, kPlayerCharacter); }
 void OnPawnPost(void* /*context*/, void* source, void* /*result*/) { AnswerNative(source, kPlayerPawn); }
+void OnCameraPost(void* /*context*/, void* source, void* /*result*/) { AnswerNative(source, kPlayerCamera); }
 
 NativeSeam g_gpc{&kRowGetPlayerCharacter, kPlayerCharacter, &OnCharacterPost};
 NativeSeam g_gpp{&kRowGetPlayerPawn, kPlayerPawn, &OnPawnPost};
+NativeSeam g_gcm{&kRowGetPlayerCameraManager, kPlayerCamera, &OnCameraPost};
 
 // lib.getMainPlayer(__WorldContext, out AsMain Player): the library's default object runs the body, so the
 // calling robot is the caller frame's object. Of a served robot's calls only the Omega's disc insert reads
@@ -137,7 +140,7 @@ sg::Verdict OnMainPlayerPre(const sg::Call& c) {
 
 uint8_t RefusedSeams() {
     return static_cast<uint8_t>((g_gpc.refused ? kPlayerCharacter : 0) | (g_gpp.refused ? kPlayerPawn : 0) |
-                                (g_mainRefused ? kMainPlayer : 0));
+                                (g_mainRefused ? kMainPlayer : 0) | (g_gcm.refused ? kPlayerCamera : 0));
 }
 
 // A robot one of whose seams will not answer serves no one: answered through some reads and not others, it
@@ -217,6 +220,7 @@ void UpdateArm() {
     const uint8_t want = WantedSeams();
     ArmSeam(g_gpc, (want & kPlayerCharacter) != 0);
     ArmSeam(g_gpp, (want & kPlayerPawn) != 0);
+    ArmSeam(g_gcm, (want & kPlayerCamera) != 0);
 }
 
 }  // namespace
@@ -225,16 +229,19 @@ void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
     if (!OnHost()) return;  // a client never records a served robot
     PrimeMain();
-    if ((g_gpc.installed || g_gpc.refused) && (g_gpp.installed || g_gpp.refused)) return;
+    if ((g_gpc.installed || g_gpc.refused) && (g_gpp.installed || g_gpp.refused) && (g_gcm.installed || g_gcm.refused))
+        return;
     void* statics = R::FindClass(P::name::GameplayStaticsClass);
     if (!statics) return;  // the engine class resolves at boot; asked again next call
     InstallSeam(g_gpc);
     InstallSeam(g_gpp);
+    InstallSeam(g_gcm);
 }
 
 bool SeamsReady(uint8_t seams) {
     if ((seams & kPlayerCharacter) && !g_gpc.installed) return false;
     if ((seams & kPlayerPawn) && !g_gpp.installed) return false;
+    if ((seams & kPlayerCamera) && !g_gcm.installed) return false;
     if ((seams & kMainPlayer) && (!g_mainPrimed || g_mainRefused)) return false;
     return true;
 }
@@ -263,7 +270,7 @@ uint8_t ServedSlot(void* robot) {
 }
 
 void Tick() {
-    if (g_records.empty() && !g_mainWatched && !g_gpc.armed && !g_gpp.armed) return;
+    if (g_records.empty() && !g_mainWatched && !g_gpc.armed && !g_gpp.armed && !g_gcm.armed) return;
     for (auto it = g_records.begin(); it != g_records.end();) {
         if (!R::IsLiveByIndex(it->first, it->second.idx)) it = g_records.erase(it);
         else ++it;

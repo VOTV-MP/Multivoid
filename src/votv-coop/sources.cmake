@@ -116,6 +116,8 @@ set(VOTVCOOP_SOURCES
     src/coop/creatures/kerfus_lanes.cpp
     src/coop/creatures/kerfus_state.cpp
     src/coop/creatures/served_player.cpp
+    src/coop/creatures/furfur_haunt.cpp
+    src/coop/creatures/furfur_sight.cpp
     src/coop/interactables/keypad_sync.cpp
     src/coop/interactables/keypad_verbs.cpp
     src/coop/interactables/sleepingbag_sync.cpp

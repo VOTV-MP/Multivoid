@@ -22,6 +22,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/props/prop_act_families.h"
+#include "coop/props/prop_act_kitchen.h"
 #include "coop/props/prop_act_request.h"
 #include "coop/props/prop_act_state.h"
 
@@ -34,6 +35,7 @@
 #include <cstdint>
 #include <cstring>
 #include <optional>
+#include <unordered_map>
 
 namespace coop::prop_act_kitchen {
 namespace {
@@ -80,6 +82,8 @@ bool TellOff() {
 
 int KindOf(void* o) { return K::KindIndex(o, kClasses); }
 void* g_applying = nullptr;   // the copy a state is being set on (the host's run, a client's write): its own body runs
+uint8_t g_applySlot = 0;      // HOST: the slot whose run is applying it
+std::unordered_map<void*, uint8_t> g_starter;  // HOST: each microwave's last start, by slot (0 the host)
 
 // ---- the state ----
 
@@ -239,6 +243,12 @@ void PostTell(const sg::Call& c) {
     if (K::IsHost() && c.object && !TellOff()) coop::prop_act_state::Changed(c.object);
 }
 
+// HOST: a microwave's start is the press of the slot whose run is applying it, or the host's own.
+void PostWave(const sg::Call& c) {
+    if (K::IsHost() && c.object) g_starter[c.object] = c.object == g_applying ? g_applySlot : 0;
+    PostTell(c);
+}
+
 std::optional<Tally> Judge(N::Session&, uint8_t, const N::PropActRequestPayload& req, void* prop) {
     const int kind = KindOf(prop);
     const uint8_t mode = static_cast<uint8_t>(req.verb[1]);
@@ -257,6 +267,7 @@ std::optional<Tally> Judge(N::Session&, uint8_t, const N::PropActRequestPayload&
 
 bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload& req, void* prop) {
     const K::HostRunScope running;
+    g_applySlot = slot;
     const int kind = KindOf(prop);
     const uint8_t mode = static_cast<uint8_t>(req.verb[1]);
     const bool on = req.verb[2] != 0;
@@ -270,19 +281,23 @@ bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload& req
         else KM::ApplyActive(prop, on, s.remaining);
     }
     g_applying = nullptr;
+    g_applySlot = 0;
     UE_LOGI("prop_act_kitchen: HOST slot %u's press of eid %u ran (mode %u, %s)", static_cast<unsigned>(slot),
             static_cast<unsigned>(EL::Registry::Get().EidForActor(prop)), static_cast<unsigned>(mode), on ? "on" : "off");
     coop::prop_act_state::Changed(prop);
     return true;
 }
 
-void OnDisconnect() { g_applying = nullptr; }
+void OnDisconnect() {
+    g_applying = nullptr;
+    g_starter.clear();
+}
 
 // ---- the registry's entry ----
 
 const PF::WatchDef kWatches[] = {
     {kRowWaveAction, kTagBase + 0, &PreMicrowave, "microwave press", kDead, &PostTell},
-    {kRowWave, kTagBase + 1, nullptr, "microwave start", kTellDead, &PostTell},
+    {kRowWave, kTagBase + 1, nullptr, "microwave start", kTellDead, &PostWave},
     {kRowWaveStop, kTagBase + 2, nullptr, "microwave stop", kTellDead, &PostTell},
     {kRowOvenAction, kTagBase + 3, &PreOven, "mini oven press", kDead, &PostTell},
     {kRowOvenUpd, kTagBase + 4, nullptr, "mini oven repaint", kTellDead, &PostTell},
@@ -318,4 +333,10 @@ const PF::Family kFamily = {
 const PF::Registrar kRegister(kFamily);
 
 }  // namespace
+
+uint8_t MicrowaveStarter(void* microwave) {
+    auto it = g_starter.find(microwave);
+    return it == g_starter.end() ? 0xFF : it->second;
+}
+
 }  // namespace coop::prop_act_kitchen

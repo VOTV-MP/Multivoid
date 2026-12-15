@@ -56,6 +56,10 @@ void Install(coop::net::Session* s);
 // moved. Every role, every gameplay tick.
 void Tick();
 
+// HOST: the slot whose light runs on the host's copy right now (its ignite or attemptIgnite, inside the judge), or 0xFF.
+// For a lane that names who lit a thing (coop/creatures/furfur_haunt: who burned a wend skull). Game thread.
+uint8_t LightingSlot();
+
 // One line of the counters when any moved, then everything cleared and the counters zeroed.
 void OnDisconnect();
 

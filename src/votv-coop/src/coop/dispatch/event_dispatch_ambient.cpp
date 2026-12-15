@@ -1,6 +1,7 @@
 // coop/dispatch/event_dispatch_ambient.cpp -- the ambient creatures and fixtures a host runs for everyone: a walking
 // tree (AmbientTreeState) and a dirt hole's or beehive branch's place (AmbientFixtureState), the walker's pose and the
-// player it hunts (WalkerState, host to all) and whether that player has it on screen (WalkerSeen, client to host).
+// player it hunts (WalkerState, host to all) and whether that player has it on screen (WalkerSeen, client to host); a
+// client's sighting of the Furfur (FurfurSeen, client to host) and a haunting Furfur's showing (FurfurState, host to one).
 // These cases moved here from event_dispatch_prop_drive.cpp. Each case validates at the trust boundary and hands off to
 // its module. The switch below is the family's membership declaration; nothing re-lists it. Family contract per
 // coop/dispatch/event_dispatch.h: true iff msg.kind is in it.
@@ -8,6 +9,8 @@
 #include "event_dispatch.h"  // co-located private header (src tree, not include/)
 
 #include "coop/creatures/ambient_creature_sync.h"
+#include "coop/creatures/furfur_haunt.h"
+#include "coop/creatures/furfur_sight.h"
 #include "coop/creatures/walker_gaze_host.h"
 #include "coop/creatures/walker_state_client.h"
 #include "coop/world/ambient_fixture_sync.h"
@@ -100,6 +103,35 @@ bool HandleAmbientEvent(net::Session& session,
             break;
         }
         ::coop::walker_state_client::OnState(p);
+        break;
+    }
+    case net::ReliableKind::FurfurSeen: {
+        // CLIENT->HOST. The Furfur, its haunt and the sender's reach are the module's to judge, counted there.
+        if (session.role() != net::Role::Host || msg.senderPeerSlot < 1 || msg.senderPeerSlot >= net::kMaxPeers ||
+            msg.payloadLen != sizeof(net::FurfurSeenPayload)) {
+            UE_LOGW("event_feed: FurfurSeen of %zu bytes from slot %d -- dropping", static_cast<size_t>(msg.payloadLen),
+                    msg.senderPeerSlot);
+            break;
+        }
+        net::FurfurSeenPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        ::coop::furfur_sight::OnSeen(p, static_cast<uint8_t>(msg.senderPeerSlot));
+        break;
+    }
+    case net::ReliableKind::FurfurState: {
+        // HOST->ONE CLIENT.
+        if (session.role() == net::Role::Host || msg.payloadLen != sizeof(net::FurfurStatePayload)) {
+            UE_LOGW("event_feed: FurfurState of %zu bytes from slot %d -- dropping", static_cast<size_t>(msg.payloadLen),
+                    msg.senderPeerSlot);
+            break;
+        }
+        net::FurfurStatePayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        if (p.shown > 1 || !std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z) || !std::isfinite(p.yaw)) {
+            UE_LOGW("event_feed: FurfurState malformed -- dropping");
+            break;
+        }
+        ::coop::furfur_haunt::OnState(p);
         break;
     }
     default:
