@@ -54,23 +54,15 @@ constexpr const wchar_t* kGraphName = L"ExecuteUbergraph_prop_wMannequin";
 constexpr const wchar_t* kClassName = L"prop_wMannequin_C";
 constexpr int            kSites = 2;
 
-// The host holds up to five walkers.
-constexpr size_t kMaxWalkers = 8;
-
-// The host holds up to five walkers and the tick drains every frame, so a full queue is a defect: said once, and the walker
-// is not claimed (no retry: a retry is a crutch, the sweep at the class resolve covers only what the class missed).
-constexpr size_t kQueueCap = 16;
-
 struct Entry {
     void*                    actor;
     coop::element::ElementId eid;
 };
 
-std::mutex          g_queueMutex;  // a leaf: nothing is called under it
-Entry               g_queue[kQueueCap];
-size_t              g_queueCount = 0;
-std::atomic<size_t> g_pending{0};  // g_queueCount, readable without the lock
-std::atomic<bool>   g_overflowSaid{false};
+std::mutex         g_queueMutex;
+std::vector<Entry> g_queue;
+std::vector<Entry> g_drained;
+std::atomic<bool>  g_pending{false};
 
 // The walker's class and the listing it was found under (ObjectIndex ClassListingId: a class unloaded and loaded again, even at
 // the same address, answers a new id). While it is null the lookup is asked again by g_ask: on a class-set move, then each tick
@@ -92,9 +84,7 @@ struct Walker {
     int32_t serial;
     uint8_t target;
 };
-Walker            g_walkers[kMaxWalkers];
-size_t            g_walkerCount = 0;
-bool              g_fullSaid = false;
+std::vector<Walker> g_walkers;
 // Unbounded, as the object index keeps its listeners (Source's entity list, entitylist.h:82): a fixed table refuses its
 // next consumer at boot.
 std::vector<TargetChangedFn> g_subs;
@@ -112,10 +102,15 @@ bool               g_endSubscribed = false;
 // Unbounded, as the object index keeps its listeners (Source's entity list, entitylist.h:82): a fixed table refuses its
 // next consumer at boot.
 std::vector<GraphFn> g_graphSubs;
+std::vector<HeldChangedFn> g_heldSubs;
 void*   g_graphNotified = nullptr;
 
 void Notify(void* walker, uint8_t slot) {
     for (size_t i = 0; i < g_subs.size(); ++i) g_subs[i](walker, slot);
+}
+
+void NotifyHeld(void* walker, bool held) {
+    for (HeldChangedFn fn : g_heldSubs) fn(walker, held);
 }
 
 // The module's own subscriber: every change in the log, the drill's marker (slot -1 is none).
@@ -133,8 +128,8 @@ void ServeTarget(void* walker, uint8_t slot) {
 }
 
 Walker* Find(void* actor) {
-    for (size_t i = 0; i < g_walkerCount; ++i)
-        if (g_walkers[i].actor == actor) return &g_walkers[i];
+    for (Walker& walker : g_walkers)
+        if (walker.actor == actor) return &walker;
     return nullptr;
 }
 
@@ -146,7 +141,9 @@ void Rearm();
 void Forget(Walker* w) {
     const uint8_t was = w->target;
     void* const   actor = w->actor;
-    *w = g_walkers[--g_walkerCount];
+    *w = g_walkers.back();
+    g_walkers.pop_back();
+    NotifyHeld(actor, false);
     Rearm();
     if (was != kNoTarget) Notify(actor, kNoTarget);
 }
@@ -155,7 +152,7 @@ void Forget(Walker* w) {
 // load and branch. The graph subscribers hear the same state, so their own hooks follow it.
 void Rearm() {
     void* const graph = g_ubergraph.load(std::memory_order_relaxed);
-    const bool  want = g_walkerCount > 0 && graph != nullptr;
+    const bool  want = !g_walkers.empty() && graph != nullptr;
     void* const held = want ? graph : nullptr;
     if (held != g_graphNotified) {
         g_graphNotified = held;
@@ -262,7 +259,7 @@ void PinSites(void* cls) {
 
 // A held walker ends, by the death seam: its entry goes, and the hook is disarmed with the last.
 void OnWalkerEnd(const DS::ActorEnd& end) {
-    if (Walker* w = Find(end.actor)) Forget(w);
+    if (Walker* w = Find(end.actor); w && w->index == end.actorIndex && w->serial == end.actorSerial) Forget(w);
 }
 
 // Hold `actor`: its target is chosen at its next read. A walker held already keeps its target.
@@ -273,18 +270,14 @@ void Hold(void* actor) {
         if (w->index == index && w->serial == serial) return;
         const uint8_t was = w->target;
         *w = Walker{actor, index, serial, kNoTarget};  // a new walker at a dead one's address: the dead one's record goes
+        NotifyHeld(actor, false);
         if (was != kNoTarget) Notify(actor, kNoTarget);
+        NotifyHeld(actor, true);
         return;
     }
-    if (g_walkerCount >= kMaxWalkers) {
-        if (!g_fullSaid) {
-            g_fullSaid = true;
-            UE_LOGW("walker_target: %zu walkers are held -- another is not hunted (said once)", kMaxWalkers);
-        }
-        return;
-    }
-    g_walkers[g_walkerCount++] = Walker{actor, index, serial, kNoTarget};
+    g_walkers.push_back(Walker{actor, index, serial, kNoTarget});
     Rearm();
+    NotifyHeld(actor, true);
 }
 
 // MarkPropElement's callback, any thread: a non-walker is rejected by the class pointers (its parent chain, raw: the
@@ -292,19 +285,10 @@ void Hold(void* actor) {
 void OnExpressed(void* actor, coop::element::ElementId eid) {
     void* const cls = g_walkerClass.load(std::memory_order_acquire);
     if (!cls || !actor || !R::IsDescendantOfAny(R::ClassOf(actor), &cls, 1, 8)) return;
-    bool full = false;
-    {
-        std::lock_guard<std::mutex> lk(g_queueMutex);
-        if (g_queueCount >= kQueueCap) {
-            full = true;
-        } else {
-            g_queue[g_queueCount++] = Entry{actor, eid};
-            g_pending.store(g_queueCount, std::memory_order_release);
-        }
-    }
-    // The log is written after the leaf mutex is let go: nothing is called under it.
-    if (full && !g_overflowSaid.exchange(true))
-        UE_LOGW("walker_target: the birth queue is full (%zu); a walker is not claimed", kQueueCap);
+    std::lock_guard<std::mutex> lk(g_queueMutex);
+    if (g_walkerClass.load(std::memory_order_acquire) != cls) return;
+    g_queue.push_back(Entry{actor, eid});
+    g_pending.store(true, std::memory_order_release);
 }
 
 // Claim `actor` if it still holds `eid` and is alive: the registry's reverse is the test for an actor that died in the queue.
@@ -372,16 +356,14 @@ void Install(coop::net::Session& session) {
 void Tick(coop::net::Session& session) {
     if (session.role() != coop::net::Role::Host) return;
     RefreshClass();
-    if (g_pending.load(std::memory_order_acquire) == 0) return;
-    Entry   taken[kQueueCap];
-    size_t  n = 0;
+    if (!g_pending.load(std::memory_order_acquire)) return;
     {
         std::lock_guard<std::mutex> lk(g_queueMutex);
-        for (; n < g_queueCount; ++n) taken[n] = g_queue[n];
-        g_queueCount = 0;
-        g_pending.store(0, std::memory_order_release);
+        g_queue.swap(g_drained);
+        g_pending.store(false, std::memory_order_release);
     }
-    for (size_t i = 0; i < n; ++i) ClaimWalker(taken[i].actor, taken[i].eid);
+    for (const Entry& entry : g_drained) ClaimWalker(entry.actor, entry.eid);
+    g_drained.clear();
 }
 
 void* ClientBody(uint8_t slot) { return PuppetBody(slot); }
@@ -400,6 +382,15 @@ bool SubscribeTargetChanged(TargetChangedFn fn) {
     return true;
 }
 
+bool SubscribeHeldChanged(HeldChangedFn fn) {
+    UE_ASSERT_GAME_THREAD("walker_target::SubscribeHeldChanged");
+    if (!fn) return false;
+    for (HeldChangedFn known : g_heldSubs)
+        if (known == fn) return false;
+    g_heldSubs.push_back(fn);
+    return true;
+}
+
 bool SubscribeGraph(GraphFn fn) {
     UE_ASSERT_GAME_THREAD("walker_target::SubscribeGraph");
     if (!fn) return false;
@@ -412,8 +403,7 @@ bool SubscribeGraph(GraphFn fn) {
 }
 
 void ForEachHeld(HeldFn fn, void* ctx) {
-    for (size_t i = 0; i < g_walkerCount; ++i) {
-        const Walker& w = g_walkers[i];
+    for (const Walker& w : g_walkers) {
         if (R::SlotSerial(w.index) != w.serial || R::InternalIndexOf(w.actor) != w.index) continue;
         fn(ctx, w.actor, w.target);
     }
@@ -425,16 +415,15 @@ void OnPeerLeft(uint8_t slot) {
     // drill's loss step must FAIL.
     static const bool s_redNoLoss = coop::config::ResolveEnum(::coop::config_registry::rows::mannequin_drill) == "no_loss";
     if (s_redNoLoss) return;
-    for (size_t i = 0; i < g_walkerCount; ++i) {
-        if (g_walkers[i].target != slot) continue;
-        g_walkers[i].target = kNoTarget;
-        Notify(g_walkers[i].actor, kNoTarget);
+    for (Walker& walker : g_walkers) {
+        if (walker.target != slot) continue;
+        walker.target = kNoTarget;
+        Notify(walker.actor, kNoTarget);
     }
 }
 
 void OnDisconnect() {
-    g_walkerCount = 0;
-    g_fullSaid = false;
+    g_walkers.clear();
     g_ubergraph.store(nullptr, std::memory_order_relaxed);
     Rearm();
     g_walkerClass.store(nullptr, std::memory_order_release);
@@ -442,9 +431,8 @@ void OnDisconnect() {
     g_listing = 0;
     g_ask.Reset();
     std::lock_guard<std::mutex> lk(g_queueMutex);
-    g_queueCount = 0;
-    g_pending.store(0, std::memory_order_release);
-    g_overflowSaid.store(false, std::memory_order_relaxed);
+    g_queue.clear();
+    g_pending.store(false, std::memory_order_release);
 }
 
 }  // namespace coop::walker_target

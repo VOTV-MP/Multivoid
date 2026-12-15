@@ -18,6 +18,7 @@
 #include "coop/dev/letgo_release_delay.h"  // Release: remote_prop::OnRelease, held first on a client when the knob is set
 #include "coop/creatures/npc_mirror.h"
 #include "coop/creatures/owner_entity_sync.h"
+#include "coop/creatures/walker_state_client.h"
 #include "coop/items/hook_anchor.h"
 #include "coop/items/hook_retrieve.h"
 #include "coop/items/hook_sync.h"  // the hook lane
@@ -263,6 +264,7 @@ bool HandleEntityEvent(net::Session& session,
         // frame. The keyed echo guard for the dispenser-pile counter channel: a wire destroy must
         // not re-broadcast from our own death watch.
         if (p.key.len > 0) {
+            if (session.role() == net::Role::Client && msg.senderPeerSlot == 0) coop::walker_state_client::OnHostDestroy(p.key);
             const std::wstring dkey = coop::net::StringFromWireKey(p.key);
             coop::trash_pile_sync::NotifyWireDestroy(dkey);
             // A granted saw cut: the host's copy breaks (the spill is the host's) before the sender's destroy applies.

@@ -1,6 +1,6 @@
 // coop/dispatch/event_dispatch_ambient.cpp -- the ambient creatures and fixtures a host runs for everyone: a walking
 // tree (AmbientTreeState) and a dirt hole's or beehive branch's place (AmbientFixtureState), the walker's pose and the
-// player it hunts (WalkerState, host to all) and whether that player has it on screen (WalkerSeen, client to host).
+// player it hunts (WalkerState, host to all) and whether a client has it on screen (WalkerSeen, client to host).
 // These cases moved here from event_dispatch_prop_drive.cpp. Each case validates at the trust boundary and hands off to
 // its module. The switch below is the family's membership declaration; nothing re-lists it. Family contract per
 // coop/dispatch/event_dispatch.h: true iff msg.kind is in it.
@@ -65,14 +65,13 @@ bool HandleAmbientEvent(net::Session& session,
         break;
     }
     case net::ReliableKind::WalkerSeen: {
-        // CLIENT->HOST. The flag, the key, the sender's standing as the walker's target and its distance are the module's to
-        // judge, counted there.
+        // CLIENT->HOST. The gaze lane admits reports from connected, world-ready clients.
         if (session.role() != net::Role::Host || msg.senderPeerSlot < 1 || msg.senderPeerSlot >= net::kMaxPeers) {
             UE_LOGW("event_feed: WalkerSeen from slot %d -- dropping (a client's, to the host)", msg.senderPeerSlot);
             break;
         }
-        if (msg.payloadLen < sizeof(net::WalkerSeenPayload)) {
-            UE_LOGW("event_feed: WalkerSeen payload too short (%zu < %zu)",
+        if (msg.payloadLen != sizeof(net::WalkerSeenPayload)) {
+            UE_LOGW("event_feed: WalkerSeen payload size mismatch (%zu != %zu)",
                     static_cast<size_t>(msg.payloadLen), sizeof(net::WalkerSeenPayload));
             break;
         }

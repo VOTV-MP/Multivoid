@@ -22,7 +22,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/creatures/walker_brain.h"
-#include "coop/creatures/walker_gaze_host.h"
+#include "coop/creatures/walker_gaze.h"
 #include "coop/creatures/walker_state_client.h"
 #include "coop/creatures/walker_target.h"
 #include "coop/dev/director/director.h"
@@ -73,7 +73,6 @@ namespace P   = ue_wrap::profile;
 namespace PS  = harness::autotest::peer_signal;
 namespace R   = ue_wrap::reflection;
 namespace V   = ue_wrap::vitals;
-namespace WGH = coop::walker_gaze_host;
 namespace WT  = coop::walker_target;
 using coop::rig_verdict::Outcome;
 using ue_wrap::FRotator;
@@ -437,6 +436,9 @@ bool HostPhaseB(void* a, void*& b, std::string& keyB, int& clientFails) {
     OnGameThread([&] { AC::Destroy(a); });
     const FVector kpp{P::name::kKPPSpawnX, P::name::kKPPSpawnY, P::name::kKPPSpawnZ};
     if (!WalkTo(kpp, kKppReachCm, "the host back to the KPP gate")) return Invalid("the host's walk back to the KPP gate did not arrive");
+    // The observer (slot 2) joins beside the host wherever the host stands, the bed anchor included: it goes to the KPP gate too
+    // before B is born, so it is never in B's range (steps_b::RunObserver).
+    if (!PS::Await("gaze_observer_ready", 240)) return false;
     float hostCm = 0.f;
     if (!SpawnOne(b, keyB, hostCm)) return false;
     if (hostCm <= kRangeCm + kOutOfRangeMarginCm)
@@ -491,40 +493,20 @@ bool HostPhaseB(void* a, void*& b, std::string& keyB, int& clientFails) {
     PS::Mark("look_away");
     if (!PS::Await("away", 60)) return false;
     if (!ClientFarEnough(b, "the release is judged")) return false;
-    // The host's own camera is on B for the whole release wait: ruling (a) says only the TARGET's gaze freezes the walker, so a
-    // host camera that still reached the walker's `looking` would keep it frozen. Two forms, both built, because the aim alone can
-    // prove nothing here: B is born ~63000 cm from the host (measured at its birth in a green run; its distance at the release
-    // is read below as hostToB) and the mesh may not be drawn at such a distance (an inference, no draw distance is measured),
-    // so the host's own test may be false whatever the aim. The second form needs no sight: the walker's gaze reads, at its pinned sites,
-    // are overwritten with the client's level while the client hunts it, and the host's reads in the window are counted.
-    uint32_t answered0 = 0, answered1 = 0;
-    float    hostToB = -1.f;
-    bool     hostSees = false;
-    OnGameThread([&] { answered0 = WGH::AnsweredReads(); });
     Track released;
     const bool goes = WaitGT("walker B walks again after its target looks away", kReleaseBoundS, [&] {
         FVector p{};
-        Aim(b, true);
+        Aim(b, false);
         if (!E::TryGetActorLocation(b, p)) return false;
         released.Push(p);
         return released.Moving();
     }, false);
-    OnGameThread([&] {
-        answered1 = WGH::AnsweredReads();
-        hostToB = PlayerTo(b);
-        hostSees = InView(b);
-        Aim(b, false);   // the host's view goes away again before the hit step
-    });
-    UE_LOGI("mannequin-drill: step 4 release: the host's camera was on walker B (%.0f cm from the host; in the host's view now=%d), "
-            "%u gaze reads answered with the target's level", hostToB, hostSees ? 1 : 0, answered1 - answered0);
-    char what[200];
-    std::snprintf(what, sizeof(what), "the host's walker moves again within %d s of its target looking away, the host's own camera on it",
-                  kReleaseBoundS);
+    const char* what = "walker B moves again once its target looks away";
     if (!Check(goes, "4", what)) return Fail("4", what);
-    std::snprintf(what, sizeof(what), "the host's gaze reads at the walker's sites are answered with its target's level, not the host's "
-                  "camera (%u answered in the release window)", answered1 - answered0);
-    if (!Check(answered1 > answered0, "4", what)) return Fail("4", what);
-    return steps_b::HostB(b, keyB, clientFails);
+    // Step 9 is staged only now: the client stops at its first sight of the copy, which can be at the edge of the walker's
+    // range, and a host placed beside it while B is frozen there is taken as B's target. Released, B walks into range of
+    // the client first.
+    return steps_b::StageGaze(b, keyB) && steps_b::HostGaze(b) && steps_b::HostB(b, keyB, clientFails);
 }
 
 // ---- the client ----
@@ -662,6 +644,7 @@ bool ClientBody() {
     }
     PS::Mark("client_close");
     if (!PS::Await("aim", 240)) return false;
+    OnGameThread([] { coop::walker_gaze::ArmNoLevelRed(); });   // the no_level red counts from this sight on
     // The bed anchor can stand inside the house, and a copy behind a wall is not rendered: the client closes in until it is seen.
     float cm = -1.f;
     bool  lastSeen = false;
@@ -678,7 +661,7 @@ bool ClientBody() {
         return Invalid(why);
     }
     PS::Mark("sees");
-    if (!PS::Await("look_away", 120)) return false;
+    if (!PS::Await("look_away", kWalkWaitS + 120)) return false;
     const bool away = WaitGT("walker B's copy leaves this client's view", kViewBoundS, [&] {
         void* c = ByKey(keyB);
         if (!c) return true;
@@ -715,14 +698,13 @@ void RunHost() {
 bool Armed() {
     static const bool armed = Is("walker") || Is("no_row") || Is("no_brain_gate") || Is("no_drive_claim") ||
                               Is("no_gaze_route") || Is("no_level") || Is("no_loss") || Is("no_delivery") ||
-                              Is("no_join_state");
+                              Is("no_join_state") || Is("no_other_viewer");
     return armed;
 }
 
 DWORD WINAPI Thread(LPVOID /*arg*/) {
-    // The drill is the host's and slot 1's. A third peer (mp.py --observer, there so that slot 1's leave is not the session's
-    // last and the host runs the slot's own leave) takes no part: it would join after the marks it needs and say INVALID, or
-    // write a client's marks (measured: a third peer did write them). It knows its slot only once joined, so it waits for that before peer_signal.
+    // Slot 1 is the target and rejoin client. Slot 2 takes the observer's gaze steps.
+    bool observer = false;
     if (harness::autotest::IsClientRole()) {
         uint8_t slot = coop::players::kPeerIdUnknown;
         for (int i = 0; i < kSlotBoundS * 10; ++i) {
@@ -730,7 +712,8 @@ DWORD WINAPI Thread(LPVOID /*arg*/) {
             if (slot != coop::players::kPeerIdUnknown) break;
             ::Sleep(100);
         }
-        if (slot != kClientSlot) {
+        observer = slot == steps_b::kObserverSlot;
+        if (slot != kClientSlot && !observer) {
             UE_LOGI("mannequin-drill: this client is slot %d, not the drill's slot %d -- it takes no part", static_cast<int>(slot),
                     static_cast<int>(kClientSlot));
             return 0;
@@ -738,6 +721,7 @@ DWORD WINAPI Thread(LPVOID /*arg*/) {
     }
     if (!PS::Begin(kTag)) return 0;
     if (!harness::autotest::IsClientRole()) RunHost();
+    else if (observer) steps_b::RunObserver();
     else if (steps_b::IsRejoinedLife()) steps_b::RunRejoin();
     else RunClient();
     return 0;

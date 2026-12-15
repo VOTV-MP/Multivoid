@@ -1,6 +1,7 @@
 // coop/dev/mannequin_drill.cpp -- [dev] the walking mannequin's instrument: the game's own spawn, on request, and a two-peer baseline drill.
 
 #include "coop/dev/mannequin_drill.h"
+#include "coop/dev/mannequin_walker_steps_b.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -405,6 +406,7 @@ void TickFrame() {
 }
 
 void Tick(coop::net::Session* session) {
+    coop::dev::mannequin_walker_drill::steps_b::TickGazeWait();
     static const std::string s_mode =
         coop::config::ResolveEnum(::coop::config_registry::rows::mannequin_drill);
     // `kind` and `kind_exact` are the host's one-actor arm (coop/dev/mannequin_kind_drill).

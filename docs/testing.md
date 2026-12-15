@@ -63,6 +63,27 @@ is a line in it. One log assertion checks the pile carry-and-throw loop against 
 invariants across both peers' logs and prints a verdict table; a capture step
 grabs a game window from outside the process for the screenshot scenarios.
 
+### Walking mannequin gaze
+
+Set `[dev] mannequin_drill=walker` on the host, the target client and the
+observer (a second client, slot 2), and run it with the client's rejoin. The
+host's save starts at the KPP gate, out of every walker spawn point's range;
+the observer walks there before walker B is born.
+
+Step 9 runs after step 4's release. The target client steps to within 150 m of
+walker B so the walker hunts it, and the host and observer are placed beside
+it. The first stop starts from a walking walker and is the observer's gaze
+alone. Then the target and the observer both watch and the target turns away,
+and then the host watches and the observer turns away: each of these two stops
+must hold 25 s, past the walker's own 10-20 s `timer_saw`, which keeps it frozen
+after any sight. A stop is `looking` with the host's walker within 30 cm of
+where it stopped. Last, everyone looks away and the walker must walk again.
+
+Reds: `mannequin_drill=no_other_viewer` (the host drops the observer's level)
+fails the first stop. `VOTVCOOP_WORLD_WALKER_ANY_GAZE=0` on the host (the host
+setting off: only the hunted player's gaze counts) passes step 4 and fails the
+same stop `[V]` (three-player rig runs).
+
 ### The gates a push runs
 
 Every push and pull request runs the source gates, which need no compiler and take about ten
