@@ -12,6 +12,8 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
+#include "coop/props/prop_drive_stream.h"
+#include "coop/props/remote_prop.h"
 #include "coop/player/remote_player.h"
 #include "coop/save/join_window_baseline.h"
 #include "coop/session/rig_verdict.h"
@@ -290,13 +292,14 @@ void HostTick(N::Session& s) {
 
 // ---- the clients ----
 
-enum class C : uint8_t { WaitPlug, Forge, WaitGo, Walk, WaitPull, WaitDrop, WalkModule, Grab, Carry, Drop, Done };
+enum class C : uint8_t { WaitPlug, Forge, WaitGo, Walk, WaitPull, WaitDrop, WaitRest, WalkModule, Grab, Carry, Drop, Done };
 C g_c = C::WaitPlug;
 uint64_t g_cAt = 0;
 std::shared_ptr<coop::director::BackgroundWalk> g_walk;
 std::unique_ptr<coop::director::AimedGrab> g_grab;
 coop::director::ClearHand g_clear;
 int g_carry = 0;
+int g_grabTries = 0;
 bool g_ownSaid = false;   // this copy's own plug of the dropped module was said
 
 // CLIENT: the colour module nearest the radar, the host's drop's copy here.
@@ -361,14 +364,7 @@ void ClientTick(N::Session& s) {
             Say(s, took ? kTookPull : kMissedPull);
             g_c = took ? C::WaitDrop : C::Done;
         } else if (what == kGoPlug && g_c == C::WaitDrop && asker) {
-            void* const module = DroppedModule(Radar());
-            ue_wrap::FVector at{};
-            if (!module || !E::TryGetActorLocation(module, at))
-                return Finish(RV::Outcome::Invalid, "the host's dropped module has no copy near the radar here");
-            // The module lies beyond the asker's 1.5 m stop before the radar, out of the hand's reach: walk to it first.
-            g_walk = coop::director::StartBackgroundWalk(at, kModuleStandCm, kWalkDeadlineS);
-            if (!g_walk) return Finish(RV::Outcome::Invalid, "the walk to the dropped module did not start");
-            g_c = C::WalkModule;
+            g_c = C::WaitRest;
         } else if (what == kPlugged2 && (g_c == C::WaitDrop || g_c == C::Done)) {
             const uint32_t index = (w >> 16) & 0xFF;
             uint8_t slots[4] = {};
@@ -407,6 +403,20 @@ void ClientTick(N::Session& s) {
         g_c = C::WaitPull;
         return;
     }
+    case C::WaitRest: {
+        // The dropped copy falls under the host's drive, parked here with its physics off, where the hand cannot take it:
+        // the walk starts once the drive's End has handed the copy its physics back.
+        void* const module = DroppedModule(Radar());
+        ue_wrap::FVector at{};
+        if (!module || !E::TryGetActorLocation(module, at))
+            return Finish(RV::Outcome::Invalid, "the host's dropped module has no copy near the radar here");
+        if (coop::prop_drive_stream::IsParked(module) || coop::remote_prop::IsActorUnderAnyDrive(module)) return;
+        // The module lies beyond the asker's 1.5 m stop before the radar, out of the hand's reach: walk to it first.
+        g_walk = coop::director::StartBackgroundWalk(at, kModuleStandCm, kWalkDeadlineS);
+        if (!g_walk) return Finish(RV::Outcome::Invalid, "the walk to the dropped module did not start");
+        g_c = C::WalkModule;
+        return;
+    }
     case C::WalkModule: {
         const int st = g_walk ? g_walk->state.load() : 2;   // 0 running, 1 arrived, 2 failed
         if (st == 0) return;
@@ -420,8 +430,15 @@ void ClientTick(N::Session& s) {
     case C::Grab: {
         const coop::director::GrabState st = g_grab ? g_grab->Tick() : coop::director::GrabState::Failed;
         if (st == coop::director::GrabState::Working) return;
-        if (st == coop::director::GrabState::Failed)
-            return Finish(RV::Outcome::Invalid, "the asker's grab of the dropped module failed: %s", g_grab ? g_grab->Why() : "none");
+        if (st == coop::director::GrabState::Failed) {
+            void* const me = coop::players::Registry::Get().Local();
+            void* const module = DroppedModule(Radar());
+            Fact("the asker's grab try %d of the dropped module failed: %s", g_grabTries + 1, g_grab ? g_grab->Why() : "none");
+            if (++g_grabTries >= 2 || !me || !module)
+                return Finish(RV::Outcome::Invalid, "the asker's grab of the dropped module failed: %s", g_grab ? g_grab->Why() : "none");
+            g_grab = std::make_unique<coop::director::AimedGrab>(me, module);
+            return;
+        }
         g_carry = 0;
         g_c = C::Carry;
         return;
