@@ -272,7 +272,13 @@ cannot pull the drive back out; a drive a conflicting line ejects is unfrozen wi
 no hold follows it. The desk's physical modules sit in slots, and a type
 may sit in more than one, so a plug and an unplug each name their slot; the host applies them and
 re-broadcasts the whole array, and a refused one goes back to its author with it
-(`coop/interactables/physmods_sync`). The four back plates over those slots are the host's: a
+(`coop/interactables/physmods_sync`). The radar panel keeps four module slots of its own (`upgrades`: the point colours,
+radius, radial, tracking and alarm modules), which ride the same message (`coop/interactables/radar_mods_sync`, ops 4 and
+5): the host's slots are told at each run of its `updModules` and to a joiner at its connect replay, and a client writes them
+and runs `updModules`; a client's copy plugs nothing (a module it drops lands on the host's copy, whose overlap plugs it) and
+its pull is asked, judged per sender (alive, the radar within reach, the module in a slot; a refusal counted by its reason and
+answered with the host's slots), the host dropping the module before the radar (Ghezra/Multivoid issue 74) `[V]`
+(`coop/dev/radar_mods_drill`). The four back plates over those slots are the host's: a
 client's unbolt or bolt, its take-off and its plate set back on its lid are refused and asked of the
 host (`CoverIntent`), which judges the reach and its own desk and runs the change there. A take-off's
 plate is the host's prop, spawned where the plate was for the asker to grab; no desk sets it back

@@ -233,6 +233,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/container_route_drill_host.cpp
     src/coop/dev/dev_lanes.cpp
     src/coop/dev/physmods_drill.cpp
+    src/coop/dev/radar_mods_drill.cpp
     src/coop/dev/drone_call_drill.cpp
     src/coop/dev/dronesack_drill.cpp
     src/coop/dev/dronesack_drill_take.cpp

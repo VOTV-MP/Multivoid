@@ -5589,7 +5589,8 @@ static_assert(sizeof(PlayDeckEventPayload) == 12, "PlayDeckEventPayload must be 
 
 // The desk modules lane (PhysModsState).
 struct PhysModsStatePayload {
-    uint8_t op;         // 1 -- 0=plug 1=unplug (peer->host) 2=canonical 3=deny
+    uint8_t op;         // 1 -- 0=plug 1=unplug (peer->host) 2=canonical 3=deny; the radar panel's four slots
+                        //      (coop/interactables/radar_mods_sync): 4=its canonical in bytes[0..3], 5=a pull (peer->host, byte)
     uint8_t byte;       // 1 -- ops 0/1: the module byte; op 3: the ORIGINAL op
     uint8_t byte2;      // 1 -- op 3: the denied module byte; else 0
     uint8_t slot;       // 1 -- ops 0/1 and 3: the desk slot, 0..11; op 2: 0

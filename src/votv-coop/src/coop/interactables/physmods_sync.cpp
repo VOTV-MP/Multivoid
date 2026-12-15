@@ -2,6 +2,8 @@
 
 #include "coop/interactables/physmods_sync.h"
 
+#include "coop/interactables/radar_mods_sync.h"   // ops 4 and 5: the radar panel's own module slots
+
 #include "coop/interactables/desk_input_sync.h"  // RepaintCapLevelOrDefer
 #include "coop/interactables/desk_snd_fx.h"  // ScopedWireApply (the shared desk wire guard)
 #include "coop/element/mirror_manager.h"
@@ -234,12 +236,14 @@ void ClientHandleDeny(uint8_t origOp, uint8_t slot, uint8_t byte) {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
+    coop::radar_mods_sync::Install(session);
     if (!g_editsWatched)
         g_editsWatched = sg::WatchName(kRowPlugInModule, kTagPlug, &OnEditPre, &OnEditPost) &&
                          sg::WatchName(kRowActionOptionIndex, kTagPress, &OnEditPre, &OnEditPost);
 }
 
 void Tick() {
+    coop::radar_mods_sync::Tick();
     if (!g_havePendingCanon) return;
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->running()) return;
@@ -257,6 +261,10 @@ void Tick() {
 void OnPhysMods(const coop::net::PhysModsStatePayload& p, uint8_t senderSlot) {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s) return;
+    if (p.op == coop::radar_mods_sync::kOpRadarState || p.op == coop::radar_mods_sync::kOpRadarPull) {
+        coop::radar_mods_sync::OnPayload(p, senderSlot);
+        return;
+    }
     if (p.op > kOpDeny) return;
     const bool isHost = (s->role() == coop::net::Role::Host);
 
@@ -357,6 +365,7 @@ void OnPhysMods(const coop::net::PhysModsStatePayload& p, uint8_t senderSlot) {
 void QueueConnectBroadcastForSlot(int slot) {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || s->role() != coop::net::Role::Host) return;
+    coop::radar_mods_sync::SendTo(slot);
     if (!PM::EnsureResolved() || !CD::Instance()) return;
     HostBroadcastCanonical(s, slot);
     UE_LOGI("physmods: canonical -> joiner slot %d", slot);
@@ -381,6 +390,7 @@ bool HostShouldReapModuleBirth(uint8_t senderSlot, void* moduleClass) {
 }
 
 void OnDisconnect() {
+    coop::radar_mods_sync::OnDisconnect();
     g_havePendingCanon = false;
     g_inFlight.clear();
     for (auto& d : g_denies) d = DenyRec{};
