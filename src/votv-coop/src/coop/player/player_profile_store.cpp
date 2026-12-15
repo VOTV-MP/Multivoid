@@ -85,16 +85,20 @@ void DropHeldOfAnotherWorld() {
     for (size_t i = 0; i < g_worldSubs.size(); ++i) g_worldSubs[i](serial);
 }
 
+}  // namespace
+
 // <mod data dir>/coop_players/<slot>, empty if a piece is missing. The slot name is the game's and
 // becomes ONE path component, so a name that could be more than one is refused.
-fs::path SlotDir(const std::wstring& slot) {
+std::filesystem::path SlotDir(const std::wstring& slot) {
     if (slot.empty() || slot == L"." || slot == L".." ||
         slot.find_first_of(L"\\/:*?\"<>|") != std::wstring::npos)
         return {};
     const std::wstring base = ue_wrap::paths::ModDataDir();
     if (base.empty()) return {};
-    return fs::path(base) / L"coop_players" / slot;
+    return std::filesystem::path(base) / L"coop_players" / slot;
 }
+
+namespace {
 
 // <mod data dir>/coop_players/<the set's slot>/<guid>.json, empty if any piece is missing.
 fs::path PlayerFilePath(const std::string& guid) {

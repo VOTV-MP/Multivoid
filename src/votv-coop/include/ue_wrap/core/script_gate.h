@@ -230,6 +230,16 @@ uint8_t* OutParamPtr(const Call& call, int32_t paramOffset);
 // caller. Valid in a PRE, while the frame is live. Null for a call with no frame. Game thread.
 void* OutermostFunction(const Call& call);
 
+// One Blueprint frame on the chain `call` was entered through: its function, the object it runs on and its locals.
+struct FrameView {
+    void* function = nullptr;
+    void* object = nullptr;
+    uint8_t* locals = nullptr;
+};
+// The frame `depth` links up the chain (0: the call's own, 1: its caller, ...). False past the chain's end, for a call
+// with no frame, or past a cap of 64. Valid in a PRE, while the frames are live. Game thread.
+bool FrameAt(const Call& call, int depth, FrameView& out);
+
 // Counters for the perf probe and the drills. `calls` and `callsGameThread` count only while
 // SetPerfCounting is on (an increment on every script call otherwise); the rest always.
 struct Stats {

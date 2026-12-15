@@ -542,6 +542,18 @@ void* OutermostFunction(const Call& call) {
     return outer;
 }
 
+bool FrameAt(const Call& call, int depth, FrameView& out) {
+    out = FrameView{};
+    if (depth < 0 || depth >= 64) return false;
+    const void* frame = call.stack;
+    for (int i = 0; frame && i < depth; ++i) frame = Read<void*>(frame, P::off::FFrame_PreviousFrame);
+    if (!frame) return false;
+    out.function = Read<void*>(frame, P::off::FFrame_Node);
+    out.object = Read<void*>(frame, P::off::FFrame_Object);
+    out.locals = Read<std::uint8_t*>(frame, P::off::FFrame_Locals);
+    return out.function != nullptr;
+}
+
 Stats GetStats() {
     Stats s{};
     s.calls = g_calls.load(std::memory_order_relaxed);

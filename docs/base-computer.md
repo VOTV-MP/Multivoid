@@ -118,6 +118,34 @@ for retry without a phantom balance. A client's unpublished sale coins stay unde
 `[V]` `.github/ci/coingun_collect_drill.py` executes the production E-press callback against isolated
 boundaries; real-client collection is a separate acceptance check.
 
+### The ATM and the awards
+
+A client's ATM withdrawal used to take the points off its own copy only, while its bills were real: the host's next
+balance put the points back, and depositing those bills paid the shared balance, so a client could print money. Both
+verbs are the host's now (`coop/items/atm_intent`). The ATM's own withdraw is cancelled on a client, so its copy is never
+busy and spawns no bill, and its `list` (the screen's counts) is asked of the host (`AtmAsk`); the screen's own debit on
+the client is cancelled, since the host takes the price. A client's bill used on the ATM is cancelled and asked too, and
+stays in its hand until the host answers (`AtmAnswer`); a grant is `hand_carry`'s consumed word on the bill's pledge. The host serves each asker's asks from a bounded queue: the asker's world is
+ready, its player alive and the ATM within reach (`IntentTarget`). A withdrawal is priced with the host's own screen
+against its own balance, and the list must be the host's (its length and a hash of its names); the host takes the price
+and runs the ATM's withdraw, so the bills are the host's props. A deposit's bill is read from the host's record of the
+asker's hand; the host runs the ATM's own deposit for the asker's puppet and grants only when its balance rose. A
+refusal is counted by reason and answered with the host's balance, or with a deposit's refusal. Like the vending coin, a
+deposit trusts the hand lane's record, which a modified client states.
+
+An achievement or an advancement pays its award into the balance once per save, whoever completes it first
+(`coop/world/award_share`). Its pay runs `lib_C::addPoints` on the machine that completes it, which a client's own mirror
+lost. A watch on that call finds the award's frame up the caller chain (`script_gate::FrameAt`). The host pays an award
+this save has not paid and cancels one it has; a client cancels its pay and claims it (`AwardClaim`), and the host pays
+its own table's award for that name, from the claimer's queue, unless the save paid it or its own copy completed that
+advancement. The record is a host-side file in the save slot's folder, `coop_players/<slot>/awards.txt` in the mod's
+data folder beside the slot's player profiles, so a reload or a rejoin pays nothing twice; it does not travel with the
+.sav. It is read again at a pay or a claim once the host hosts another world.
+A client's claim is believed as an honest client's: a modified one can claim each award once.
+
+`[V]` `coop/dev/atm_drill` (`atm_drill=withdraw|deposit|forge|award`, `rig: VERDICT atm`; reds `atm_intent_off`,
+`atm_list_check_off`, `award_share_off`).
+
 ### The GPU mining rig
 
 A mining rig (`prop_miner_C`) counts its slots, GPUs and coolers in its own fields: a held scrap metal, GPU or cooler used
@@ -231,6 +259,8 @@ disc under another peer's hold on every peer; the holder's own insert is the one
 | the upgrade levels | the host | the struct whole, on change; a purchase is an intent |
 | an order | the client names the row; the host performs and prices | an intent |
 | a coin gun sale | the client names the prop; the host prices, mints and destroys | an intent ahead of the destroy |
+| an ATM withdrawal or deposit | the host prices, takes or pays, and runs the ATM | an intent; a deposit is answered |
+| an award's pay | the host, once per save | the host's own pay, or a client's claim |
 | a device's floppy slot | the host | a 1 Hz digest-gated poll; a peer claims the outcome of its own insert or eject, and the host's canonical is the answer |
 
 ## Wire messages
@@ -245,11 +275,14 @@ disc under another peer's hold on every peer; the holder's own insert is the one
 | `OrderRequest`, `OrderRefused` | a client to the host; the host to one client | the items by row; a refusal and its reason |
 | `OrderQueue` | the host to all | a change to the delivery queue: a reset, an order queued (its items by row or by class), the first one taken off |
 | `CoinGunSell`, `CoinGunResult`, `CoinCollect` | a client to the host; the host to one client; a client to the host | the sold prop's key; the outcome; a coin the client tripped |
+| `AtmAsk`, `AtmAnswer` | a client to the host; the host to one client | an ATM's place and a deposit's number or a withdrawal's counts; a deposit's grant or refusal |
+| `AwardClaim` | a client to the host | an achievement or advancement the client completed, by kind and name |
 | `FloppySlotState` | a peer to the host with a claim; the host to all with the canonical | one device's slot, or a set of them -- the server boxes' and the laptop's: the type, the writes, the rows and the save JSON, and the laptop's generation |
 
 ## Late join
 
-The balance is sent to a joiner at connect. The delivery queue goes to a
+The balance is sent to a joiner at connect. The ATM and the awards send nothing at the join: a withdrawal's bills are
+the host's props, and the awards' record is a host-side file in the save slot's folder. The delivery queue goes to a
 joiner as a reset and then every queued order, and the joiner ignores the queue's changes until that
 reset arrives.
 
@@ -274,7 +307,7 @@ an error line.
 | A refused coin-gun sale has already destroyed the prop on the client, and no heal re-asserts it: a client authors that destruction before the arbiter answers, as its generator install does, whose refusal refunds the upgrade. The host rebuilds its key index periodically, so a refusal is rare | `[V]` `coop/items/coingun_sync` |
 | Map-placed coins are not enrolled as host-owned world actors. Their local collection can temporarily credit only the client until the host's balance changes | `[RD]` `coop/items/coingun_collect` leaves non-mirrored map coins native |
 | A coin mirror whose host coin is already gone is not cleared by a press: the press forwards, the host finds nothing to collect and answers nothing, and the mirror stays until the world actor's destroy removes it | `[RD]` `coop/items/coingun_collect` cancels the press and the host's unresolved branch only logs |
-| A client's earnings from a chest or an achievement reach only its own machine and are erased by the host's next broadcast | `[V]` `coop/world/balance_sync` is one-way |
+| A client's earnings from a chest reach only its own machine and are erased by the host's next broadcast (an achievement's or advancement's are claimed of the host) | `[V]` `coop/world/balance_sync` is one-way |
 | A slot change reaches the other peer on the next poll, so up to a second plus the round trip. A player who reaches a box inside that window acts on the slot as it was: an eject of a disc the other peer has just inserted answers "No floppy disc in the slot" and is not retried. A client's insert into a slot the host has just filled is refused when the claim lands, and the client's disc comes back out of its slot as a world prop | `[V]` the lane polls at 1 Hz (`coop/interactables/floppy_slot_sync`); a faster poll would narrow the window rather than close it. `[?]` the refusal and the eject-back, until the disc race drill is run |
 | A peer that ejects a disc and inserts another inside one poll reads to the host as two discs contesting one slot: the claim carries the outcome, not the disc it replaces, so the ejected disc stands twice | `[?]` the host cannot tell this from a race (`coop/interactables/floppy_slot_eject_back`); the root is a base key on the claim, a wire change |
 | A stale empty claim, sent before the claimant saw another disc land, empties the holder: the fix carries the base key on the claim, a wire change | `[?]` an empty claim is the only way an eject crosses, so the host applies it against any holder (`JudgeClaim` in `coop/interactables/floppy_slot_eject_back`) |
@@ -288,4 +321,5 @@ an error line.
 | the floppy slot | `coop/interactables/floppy_slot_sync`, `coop/interactables/floppy_slot_eject_back`, `coop/interactables/floppy_slot_wire`, `coop/interactables/laptop_buffer_sync`, `ue_wrap/devices/floppy_slot`, `ue_wrap/devices/serverbox`, `ue_wrap/devices/laptop` |
 | the inbox | `coop/world/email_sync`, `ue_wrap/world/email`, `coop/session/join_seed` |
 | the economy | `coop/world/balance_sync`, `coop/items/order_sync`, `coop/items/order_queue_sync`, `coop/items/coingun_sync`, `coop/interactables/upgrade_sync`, `ue_wrap/world/economy`, `ue_wrap/world/order_economy`, `ue_wrap/world/store_catalog`, `ue_wrap/world/upgrades` |
+| the ATM and the awards | `coop/items/atm_intent`, `coop/world/award_share`, `ue_wrap/devices/atm`, `ue_wrap/world/awards`; `coop/dev/atm_drill` |
 | tests and probes | `coop/dev/order_selftest`, `coop/dev/floppy_selftest` |
