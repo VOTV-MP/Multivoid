@@ -50,7 +50,9 @@ row picks `alt`, `middle` (the middle mouse button), `off`, or any key or side m
 Interface > Ping binds it by pressing it (`ui/ping_key_pane`): a key the game binds or one of
 Multivoid's own is refused, as an event bind is (`coop/input/game_key_use`,
 `ui/overlay_hotkeys`), and the row takes the new key at once. The key is watched on the game
-window's messages after the overlay has passed them on, never swallowed. The ping traces the
+window's messages after the overlay has passed them on, never swallowed, and asks nothing while
+the player types: in the chat or another of our text fields, or in a game screen that owns the
+key (`coop/input/input_owner`). The ping traces the
 view ray from the camera, with no range limit, to its first hit on the world, a prop or another
 player; a miss pings nothing and spends no cooldown. The map's invisible bounds (`borders_C`, a
 ceiling some 800 m up) count as a miss, so a tap at the sky pings nothing. `[V]` (the `ping_key`
@@ -142,4 +144,4 @@ ping is transient: a joiner gets none.
 | voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_playback`, `coop/voice/voice_gain`, `coop/voice/voice_engine_play`, `ue_wrap/engine/engine_audio_stream`, `ui/voice_panel`, `ui/voice_panel_players`, `ui/voice_icons`, `third_party/opus`, `third_party/miniaudio` |
 | pings | `coop/comms/ping`, `ui/ping_view`, `ui/ping_key_pane`, `ui/key_name`, `coop/comms/peer_action_feed` |
 | text | `coop/text/utf8_codec`, `coop/text/repertoire` |
-| tests | the `chathistory` and `chatseed` scenarios, each with a must-fail injection; the `ping` drill (`coop/dev/ping_drill`, red `ping_broadcast_off`); the `ping_key` drill (`coop/dev/ping_key_drill`: Alt and the middle button posted to the game window, the ray, the cooldown, the sky, the host's refusals, a key bound through the F1 page, screenshots; red `ping_key_drill_red`); `coop/dev/ping_perf` (load for the perf probe's `ping` and `pingDraw` buckets) |
+| tests | the `chathistory` and `chatseed` scenarios, each with a must-fail injection; the `ping` drill (`coop/dev/ping_drill`, red `ping_broadcast_off`); the `ping_key` drill (`coop/dev/ping_key_drill`: Alt and the middle button posted to the game window, the ray, the cooldown, the sky, the host's refusals, a key bound through the F1 page, no ask while the chat is open, screenshots; red `ping_key_drill_red`); `coop/dev/ping_perf` (load for the perf probe's `ping` and `pingDraw` buckets) |

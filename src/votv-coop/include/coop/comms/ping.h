@@ -29,8 +29,9 @@ void OnDisconnect();
 
 // The game window's message, observed only, after our overlay has passed it on to the game: with the key on
 // Alt, a tap (down then up with no other key or click between, within a quarter second); on any other key or
-// mouse button, its press (not a held key's repeat). The ask runs at the next Update. Never swallows. The
-// window procedure's thread.
+// mouse button, its press (not a held key's repeat). Not while the player types: in the chat or another of
+// our text fields, or in a game screen that owns the key (coop/input/input_owner). The ask runs at the next
+// Update. Never swallows. The window procedure's thread.
 void OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam);
 
 // The ping key as a Windows virtual-key code: VK_MENU (0x12) is the tap of Alt alone, 0 is none. The ping.key

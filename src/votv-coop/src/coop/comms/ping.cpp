@@ -6,6 +6,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/perf_probe.h"
+#include "coop/input/input_owner.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/nick_color.h"
@@ -218,6 +219,14 @@ void OnDisconnect() {
     ClearLive();
 }
 
+// A press while the player types -- in the chat or another of our text fields, or in one of the game's own text
+// screens (the console, the laptop, a notebook) -- is text, not a ping. Our overlay swallows keys while its surface
+// is up, but not the side mouse buttons, and a game screen takes every key it is given.
+static bool Typing(int vk) {
+    namespace IO = coop::input::input_owner;
+    return IO::OverlayOwnsText() || !IO::KeyFreeOfTextOwner(static_cast<unsigned>(vk));
+}
+
 void OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam) {
     const int vk = g_vk.load(std::memory_order_relaxed);
     if (vk == 0) return;
@@ -232,12 +241,13 @@ void OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam) {
             return;
         }
         g_altArmed.store(false, std::memory_order_relaxed);  // Alt with another key is the game's
-        if (static_cast<int>(wParam) == vk && (lParam & (1 << 30)) == 0) g_asked.store(true, std::memory_order_release);
+        if (static_cast<int>(wParam) == vk && (lParam & (1 << 30)) == 0 && !Typing(vk))
+            g_asked.store(true, std::memory_order_release);
         return;
     case WM_SYSKEYUP:
     case WM_KEYUP:
         if (wParam == VK_MENU && vk == VK_MENU && g_altArmed.exchange(false, std::memory_order_relaxed) &&
-            Now() - g_altDownMs.load(std::memory_order_relaxed) <= kTapMs)
+            Now() - g_altDownMs.load(std::memory_order_relaxed) <= kTapMs && !Typing(VK_MENU))
             g_asked.store(true, std::memory_order_release);
         return;
     case WM_MBUTTONDOWN:
@@ -245,7 +255,7 @@ void OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam) {
         g_altArmed.store(false, std::memory_order_relaxed);
         const int button = msg == WM_MBUTTONDOWN ? VK_MBUTTON
                          : GET_XBUTTON_WPARAM(wParam) == XBUTTON1 ? VK_XBUTTON1 : VK_XBUTTON2;
-        if (button == vk) g_asked.store(true, std::memory_order_release);
+        if (button == vk && !Typing(vk)) g_asked.store(true, std::memory_order_release);
         return;
     }
     case WM_LBUTTONDOWN:

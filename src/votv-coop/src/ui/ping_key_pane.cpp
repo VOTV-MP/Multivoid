@@ -193,9 +193,8 @@ void Render() {
                                           "pings, so the game's own Alt keys are left alone."));
     const std::string note = RefusalText();
     if (!note.empty()) ImGui::TextColored(ImVec4(1.f, 0.6f, 0.4f, 1.f), "%s", note.c_str());
-    ImGui::TextDisabled("%s", l10n::T("A key the game or Multivoid already uses cannot be the ping key. A key also "
-                                      "pings while you type in the game's own screens, so a mouse button or Alt is "
-                                      "the safest choice."));
+    ImGui::TextDisabled("%s", l10n::T("A key the game or Multivoid already uses cannot be the ping key. Nothing "
+                                      "pings while you type in the chat or in one of the game's own screens."));
 }
 
 }  // namespace ui::ping_key_pane

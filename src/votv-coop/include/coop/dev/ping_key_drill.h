@@ -8,7 +8,8 @@
 // set to middle, an Alt tap sends none and a middle click sends one; two raw asks inside the host's cooldown (one of
 // them not a world point) are refused. Then, with F1 open, the Ping page's capture refuses a key the game binds
 // and takes a side mouse button and a free key, each saved on the ping.key row; a press of that key sends one
-// ping, and a reset of the row brings Alt back. Screenshots of a near ring, a far ring and the off-screen arrow, on
+// ping; with the chat open, the side button and a letter ask for none, and once it closes the button pings; a
+// reset of the row brings Alt back. Screenshots of a near ring, a far ring and the off-screen arrow, on
 // both peers. The host says `rig: VERDICT ping_key`. Red: ping_key_drill_red=1 on the client (the key off: the
 // first tap sends nothing). Lines tagged [PING-KEY]. Game thread.
 
