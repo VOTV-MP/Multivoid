@@ -1,6 +1,6 @@
 // coop/comms/ping.h -- a player's ping: the point it looks at, shown to every player as a ring.
 //
-// Gameplay layer (principle 7). A tap of Alt alone (or the middle mouse button: the ping.key row) traces the
+// Gameplay layer (principle 7). A tap of Alt alone (or the key the ping.key row names: F1, Interface, Ping) traces the
 // local player's view ray, unbounded, to its first hit. A hit is the ping: a client asks the host (PingAsk), the
 // host takes one per player per cooldown and sends Ping to every client, and runs it itself; every peer then says
 // "<nick> has pinged a location." in the chat feed and draws the ring. A miss pings nothing and starts no cooldown.
@@ -13,6 +13,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 namespace coop::net {
 class Session;
@@ -26,10 +27,19 @@ namespace coop::ping {
 void Install(coop::net::Session* session);
 void OnDisconnect();
 
-// The game window's message, observed only, after our overlay has passed it on to the game: an Alt tap (down
-// then up with no other key or click between, within a quarter second) or the middle button asks for a ping,
-// which the next Update runs. Never swallows. The window procedure's thread.
+// The game window's message, observed only, after our overlay has passed it on to the game: with the key on
+// Alt, a tap (down then up with no other key or click between, within a quarter second); on any other key or
+// mouse button, its press (not a held key's repeat). The ask runs at the next Update. Never swallows. The
+// window procedure's thread.
 void OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam);
+
+// The ping key as a Windows virtual-key code: VK_MENU (0x12) is the tap of Alt alone, 0 is none. The ping.key
+// row's spelling of it: alt, middle, off, a letter or digit as itself, any other key as its number (0x05). An
+// unreadable spelling is Alt. Pure.
+int KeyFromText(const std::string& text);
+std::string KeyText(int vk);
+// The key in use now; a set of the row takes effect at once. Any thread.
+int KeyVk();
 
 // GAME THREAD, every frame: runs an asked ping, then projects the live pings into the snapshot. Cheap when
 // none is live and none is asked.
@@ -75,7 +85,7 @@ Counts GetCounts();
 // For drills: the point of `slot`'s latest ping while it is drawn. Game thread.
 bool LiveAt(uint8_t slot, float out[3]);
 
-// For drills: the ping key as the ini row names it (alt, middle, off), in place of the row. Game thread.
+// For drills: the ping key as the row spells it, in place of the row (nothing is saved). Game thread.
 void SetKey(const char* name);
 
 // For drills: ping the point `at` as this player's own ping would (the trace skipped). False on the local

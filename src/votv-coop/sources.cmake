@@ -393,6 +393,8 @@ set(VOTVCOOP_SOURCES
     src/coop/voice/voice_gain.cpp
     src/coop/voice/voice_playback.cpp
     src/ui/voice_icons.cpp
+    src/ui/key_name.cpp
+    src/ui/ping_key_pane.cpp
     src/ui/voice_panel.cpp
     src/ui/voice_panel_players.cpp
   src/coop/dev/floppy_selftest.cpp

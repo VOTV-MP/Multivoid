@@ -6,9 +6,11 @@
 // echoes it) lies on the camera's ray; a second tap at once is dropped on the cooldown; Alt held past a tap, and Alt
 // with another key, send none; a tap at the sky misses and spends no cooldown (a tap after it sends); with the key
 // set to middle, an Alt tap sends none and a middle click sends one; two raw asks inside the host's cooldown (one of
-// them not a world point) are refused. Screenshots of a near ring, a far ring and the off-screen arrow, on both
-// peers. The host says `rig: VERDICT ping_key`. Red: ping_key_drill_red=1 on the client (the key off: the first tap
-// sends nothing). Lines tagged [PING-KEY]. Game thread.
+// them not a world point) are refused. Then, with F1 open, the Ping page's capture refuses a key the game binds
+// and takes a side mouse button and a free key, each saved on the ping.key row; a press of that key sends one
+// ping, and a reset of the row brings Alt back. Screenshots of a near ring, a far ring and the off-screen arrow, on
+// both peers. The host says `rig: VERDICT ping_key`. Red: ping_key_drill_red=1 on the client (the key off: the
+// first tap sends nothing). Lines tagged [PING-KEY]. Game thread.
 
 #pragma once
 

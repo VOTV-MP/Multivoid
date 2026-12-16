@@ -45,7 +45,11 @@ button beside the field.
 
 A tap of Alt alone pings the point the player looks at: Alt down and up within a quarter second,
 with no other key or click between, so the game's held-Alt actions never ping. The `ping.key`
-row picks `alt`, `middle` (the middle mouse button) or `off`. The key is watched on the game
+row picks `alt`, `middle` (the middle mouse button), `off`, or any key or side mouse button
+(a letter, a digit or a virtual-key number); on any key but Alt its press pings. F1 >
+Interface > Ping binds it by pressing it (`ui/ping_key_pane`): a key the game binds or one of
+Multivoid's own is refused, as an event bind is (`coop/input/game_key_use`,
+`ui/overlay_hotkeys`), and the row takes the new key at once. The key is watched on the game
 window's messages after the overlay has passed them on, never swallowed. The ping traces the
 view ray from the camera, with no range limit, to its first hit on the world, a prop or another
 player; a miss pings nothing and spends no cooldown. The map's invisible bounds (`borders_C`, a
@@ -136,6 +140,6 @@ ping is transient: a joiner gets none.
 |---|---|
 | chat | `coop/comms/chat_sync`, `coop/comms/chat_log`, `coop/comms/chat_feed`, `coop/comms/chat_bubbles`, `coop/comms/chat_nick_color`, `coop/comms/peer_action_feed`, `coop/comms/chat_rich`, `ui/chat_input`, `ui/chat_view`, `ui/chat_emotes`, `ui/chat_emoji_popup`, `ui/chat_emoji_picker`, `ue_wrap/chat/emoji_sheet`, `ui/hud` |
 | voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_playback`, `coop/voice/voice_gain`, `coop/voice/voice_engine_play`, `ue_wrap/engine/engine_audio_stream`, `ui/voice_panel`, `ui/voice_panel_players`, `ui/voice_icons`, `third_party/opus`, `third_party/miniaudio` |
-| pings | `coop/comms/ping`, `ui/ping_view`, `coop/comms/peer_action_feed` |
+| pings | `coop/comms/ping`, `ui/ping_view`, `ui/ping_key_pane`, `ui/key_name`, `coop/comms/peer_action_feed` |
 | text | `coop/text/utf8_codec`, `coop/text/repertoire` |
-| tests | the `chathistory` and `chatseed` scenarios, each with a must-fail injection; the `ping` drill (`coop/dev/ping_drill`, red `ping_broadcast_off`); the `ping_key` drill (`coop/dev/ping_key_drill`: Alt and the middle button posted to the game window, the ray, the cooldown, the sky, the host's refusals, screenshots; red `ping_key_drill_red`); `coop/dev/ping_perf` (load for the perf probe's `ping` and `pingDraw` buckets) |
+| tests | the `chathistory` and `chatseed` scenarios, each with a must-fail injection; the `ping` drill (`coop/dev/ping_drill`, red `ping_broadcast_off`); the `ping_key` drill (`coop/dev/ping_key_drill`: Alt and the middle button posted to the game window, the ray, the cooldown, the sky, the host's refusals, a key bound through the F1 page, screenshots; red `ping_key_drill_red`); `coop/dev/ping_perf` (load for the perf probe's `ping` and `pingDraw` buckets) |

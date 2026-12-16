@@ -7,6 +7,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/dev/drill_chat.h"
 #include "coop/dev/game_window.h"
+#include "coop/input/game_key_use.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
@@ -16,6 +17,8 @@
 #include "coop/session/teleport_client.h"
 #include "coop/session/world_load_episode.h"
 #include "harness/screenshot.h"
+#include "ui/overlay_hotkeys.h"
+#include "ui/ping_key_pane.h"
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/engine.h"
@@ -55,7 +58,8 @@ uint64_t Now() { return ::GetTickCount64(); }
 enum class C : uint8_t {
     Pose, TapAim, TapCheck, TapEcho, ShotNear, CoolCheck, HoldWait, HoldUp, HoldCheck, ComboCheck, SkyAim,
     SkyCheck, AfterAim, AfterCheck, FarWait, FarAim, FarCheck, FarEcho, ShotFar, ArrowWait, ArrowAim, ArrowEcho,
-    ShotBehind, ShotSide, MidWait, MidAltCheck, MidCheck, Done
+    ShotBehind, ShotSide, MidWait, MidAltCheck, MidCheck, BindOpen, UsedCheck, MouseCheck, FreeCheck, PressWait,
+    PressCheck, ResetCheck, Done
 };
 C        g_c = C::Pose;
 uint32_t g_f = 0;        // frames in this step
@@ -66,6 +70,7 @@ FVector  g_from{}, g_dir{};  // the camera's ray at the tap
 
 struct Result {
     int   tap = -1, cool = -1, hold = -1, combo = -1, sky = -1, after = -1, distant = -1, middle = -1;
+    int   bindUsed = -1, bindMouse = -1, bindFree = -1, bindPress = -1, bindReset = -1;
     float perp = -1.f, t = -1.f, farM = -1.f;
 } g_r;
 
@@ -109,6 +114,33 @@ void TapNow() {
     g_sentMs = Now();
 }
 
+// The keys the Ping page is given: a letter the game binds (refused), and one neither the game nor Multivoid holds.
+uint16_t g_usedVk = 0, g_freeVk = 0;
+ui::ping_key_pane::Stats g_st0{};
+bool g_rowSet = false;  // the drill set the rig's ping.key row: Exit resets it
+
+void PickKeys() {
+    namespace GK = coop::input::game_key_use;
+    const GK::Table t = GK::ReadTable();
+    for (const GK::Row& r : t.rows)
+        if (r.vk >= 'A' && r.vk <= 'Z' && r.need == 0 &&
+            ui::overlay_hotkeys::FunctionOnKey(r.vk, 0) == ui::overlay_hotkeys::Function::None) {
+            g_usedVk = r.vk;
+            break;
+        }
+    for (const char* k = "JKLUOPNBMYIHZX"; *k && t.readable; ++k)
+        if (GK::Check(t, static_cast<uint16_t>(*k), 0).kind == GK::Kind::Free &&
+            ui::overlay_hotkeys::FunctionOnKey(static_cast<uint16_t>(*k), 0) == ui::overlay_hotkeys::Function::None) {
+            g_freeVk = static_cast<uint16_t>(*k);
+            break;
+        }
+}
+void PressFree() {
+    GW::PostKeyDown(g_freeVk);
+    GW::PostKeyUp(g_freeVk);
+}
+std::string RowNow() { return coop::config::ResolveString(coop::config_registry::rows::ping_key); }
+
 // The client's own ping echoed by the host: its point, while drawn.
 bool Echoed(float at[3]) {
     return coop::ping::GetCounts().received > g_c0.received && coop::ping::LiveAt(1, at);
@@ -138,10 +170,13 @@ void RawAsks(coop::net::Session* s, void* me) {
 }
 
 void Exit() {
-    char line[200];
+    if (g_rowSet) coop::config::ResetValue(coop::config_registry::rows::ping_key);  // the rig's ini as it was
+    g_rowSet = false;
+    char line[280];
     std::snprintf(line, sizeof(line), "c1 exit tap=%d cool=%d hold=%d combo=%d sky=%d after=%d far=%d middle=%d "
-                  "perp=%.2f t=%.0f farm=%.1f", g_r.tap, g_r.cool, g_r.hold, g_r.combo, g_r.sky, g_r.after,
-                  g_r.distant, g_r.middle, g_r.perp, g_r.t, g_r.farM);
+                  "bind=%d%d%d%d%d perp=%.2f t=%.0f farm=%.1f", g_r.tap, g_r.cool, g_r.hold, g_r.combo, g_r.sky,
+                  g_r.after, g_r.distant, g_r.middle, g_r.bindUsed, g_r.bindMouse, g_r.bindFree, g_r.bindPress,
+                  g_r.bindReset, g_r.perp, g_r.t, g_r.farM);
     UE_LOGI("%sclient: %s", kHead, line);
     DC::Say(std::string(kHead) + line);
     Go(C::Done);
@@ -323,6 +358,7 @@ void ClientTick(coop::net::Session* s) {
         if (g_f < kReadTicks) return;
         g_r.middle = n.sent == g_c0.sent ? 1 : 0;
         Press(&PostMiddle);
+        g_sentMs = Now();
         Go(C::MidCheck);
         return;
     case C::MidCheck:
@@ -330,6 +366,63 @@ void ClientTick(coop::net::Session* s) {
         if (g_r.middle == 1) g_r.middle = n.sent == g_c0.sent + 1 ? 1 : 0;
         coop::ping::SetKey("alt");
         RawAsks(s, me);
+        PickKeys();
+        if (!g_usedVk || !g_freeVk) { Invalid("the game's key table gave no bound letter or no free one"); return; }
+        GW::PostKeyDown(VK_F1);  // the menu open: the page's capture reads presses only then
+        GW::PostKeyUp(VK_F1);
+        Go(C::BindOpen);
+        return;
+    // ---- the F1 page's capture: a game key refused, a side button and a free key taken ----
+    case C::BindOpen:
+        if (g_f < kAimTicks) return;
+        g_st0 = ui::ping_key_pane::ReadStats();
+        ui::ping_key_pane::BeginCapture();
+        GW::PostKeyDown(g_usedVk);
+        GW::PostKeyUp(g_usedVk);
+        Go(C::UsedCheck);
+        return;
+    case C::UsedCheck:
+        if (g_f < kReadTicks) return;
+        g_r.bindUsed = ui::ping_key_pane::ReadStats().refused == g_st0.refused + 1 && RowNow() == "alt" ? 1 : 0;
+        g_st0 = ui::ping_key_pane::ReadStats();
+        ui::ping_key_pane::BeginCapture();
+        GW::PostMouse(WM_XBUTTONDOWN, 10, 10, MAKEWPARAM(MK_XBUTTON1, XBUTTON1));
+        GW::PostMouse(WM_XBUTTONUP, 10, 10, MAKEWPARAM(0, XBUTTON1));
+        g_rowSet = true;
+        Go(C::MouseCheck);
+        return;
+    case C::MouseCheck:
+        if (g_f < kReadTicks) return;
+        g_r.bindMouse = ui::ping_key_pane::ReadStats().taken == g_st0.taken + 1 && RowNow() == "0x05" &&
+                        coop::ping::KeyVk() == VK_XBUTTON1 ? 1 : 0;
+        g_st0 = ui::ping_key_pane::ReadStats();
+        ui::ping_key_pane::BeginCapture();
+        PressFree();
+        Go(C::FreeCheck);
+        return;
+    case C::FreeCheck:
+        if (g_f < kReadTicks) return;
+        g_r.bindFree = ui::ping_key_pane::ReadStats().taken == g_st0.taken + 1 &&
+                       RowNow() == coop::ping::KeyText(g_freeVk) && coop::ping::KeyVk() == g_freeVk ? 1 : 0;
+        GW::PostKeyDown(VK_F1);  // the menu closed: the key reaches the game, and the ping
+        GW::PostKeyUp(VK_F1);
+        Go(C::PressWait);
+        return;
+    case C::PressWait:
+        if (Now() - g_sentMs < kCoolMs) return;
+        Press(&PressFree);
+        Go(C::PressCheck);
+        return;
+    case C::PressCheck:
+        if (g_f < kReadTicks) return;
+        g_r.bindPress = n.sent == g_c0.sent + 1 ? 1 : 0;
+        coop::config::ResetValue(coop::config_registry::rows::ping_key);
+        g_rowSet = false;
+        Go(C::ResetCheck);
+        return;
+    case C::ResetCheck:
+        if (g_f < kReadTicks) return;
+        g_r.bindReset = RowNow() == "alt" && coop::ping::KeyVk() == VK_MENU ? 1 : 0;
         Exit();
         return;
     case C::Done:
@@ -373,11 +466,12 @@ void HostShots() {
 
 void Judge() {
     int tap = 0, cool = 0, hold = 0, combo = 0, sky = 0, after = 0, distant = 0, middle = 0;
-    const bool read = std::sscanf(g_exit.c_str(), "tap=%d cool=%d hold=%d combo=%d sky=%d after=%d far=%d middle=%d",
-                                  &tap, &cool, &hold, &combo, &sky, &after, &distant, &middle) == 8;
+    char bind[8] = {};
+    const bool read = std::sscanf(g_exit.c_str(), "tap=%d cool=%d hold=%d combo=%d sky=%d after=%d far=%d middle=%d "
+                                  "bind=%5s", &tap, &cool, &hold, &combo, &sky, &after, &distant, &middle, bind) == 9;
     const uint32_t refused = coop::ping::GetCounts().refused;
     const bool pass = read && tap == 1 && cool == 1 && hold == 1 && combo == 1 && sky == 1 && after == 1 &&
-                      distant == 1 && middle == 1 && g_match == 1 && refused == 2;
+                      distant == 1 && middle == 1 && std::string(bind) == "11111" && g_match == 1 && refused == 2;
     char why[320];
     std::snprintf(why, sizeof(why), "client %s; host: tap point matches %d, raw asks refused %u (want 2)",
                   g_exit.c_str(), g_match, refused);
@@ -408,7 +502,7 @@ void HostTick(coop::net::Session* s) {
             g_h = H::Settle;  // the raw asks crossed before the exit word; a settle for their reads
         } else if (DC::SeenRestOf(std::string(kHead) + "c1 done ", &rest)) {
             HostEnds(RV::Outcome::Invalid, "client: " + rest);
-        } else if (Now() - g_hMs > 180000) {
+        } else if (Now() - g_hMs > 240000) {
             HostEnds(RV::Outcome::Invalid, "the client never finished its arms");
         }
         return;
@@ -431,6 +525,8 @@ void Tick(coop::net::Session* s) {
 void OnDisconnect() {
     if (g_h != H::Done) { g_h = H::Arm; g_hTicks = 0; g_match = -1; }
     if (g_c != C::Done) { Go(C::Pose); g_r = Result{}; }
+    if (g_rowSet) coop::config::ResetValue(coop::config_registry::rows::ping_key);
+    g_rowSet = false;
 }
 
 }  // namespace coop::dev::ping_key_drill

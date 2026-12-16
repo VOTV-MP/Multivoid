@@ -16,6 +16,7 @@
 #include "overlay_backend_internal.h"  // FrameTarget, Rhi
 
 #include "ui/cheat_event_binds.h"
+#include "ui/ping_key_pane.h"
 #include "ui/overlay_hotkeys.h"
 #include "ui/dev_menu.h"
 #include "ui/scoreboard.h"
@@ -418,10 +419,15 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
     if (msg == WM_KILLFOCUS) {
         g_scoreboard.store(false, std::memory_order_relaxed);
         ui::cheat_panes::CancelEventBindCapture();
+        ui::ping_key_pane::CancelCapture();
     }
-    if (!MenuOpen()) ui::cheat_panes::CancelEventBindCapture();
+    if (!MenuOpen()) {
+        ui::cheat_panes::CancelEventBindCapture();
+        ui::ping_key_pane::CancelCapture();
+    }
     if (imguiUp && MenuOpen() &&
-        ui::cheat_panes::HandleEventBindCapture(msg, wParam, lParam)) {
+        (ui::cheat_panes::HandleEventBindCapture(msg, wParam, lParam) ||
+         ui::ping_key_pane::HandleCapture(msg, wParam, lParam))) {
         result = 0;
         return true;
     }
@@ -431,7 +437,10 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
         (MenuOpen() || coop::input::input_owner::MayTakeKey(ui::overlay_hotkeys::kMenuVk))) {
         const bool next = !g_visible.load(std::memory_order_relaxed);
         g_visible.store(next, std::memory_order_relaxed);
-        if (!next) ui::cheat_panes::CancelEventBindCapture();
+        if (!next) {
+            ui::cheat_panes::CancelEventBindCapture();
+            ui::ping_key_pane::CancelCapture();
+        }
         result = 0;
         return true;
     }

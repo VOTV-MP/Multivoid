@@ -21,7 +21,10 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <mutex>
 #include <string>
@@ -41,10 +44,8 @@ constexpr float    kWorldBoundCm   = 100000000.f; // a point past this on any ax
 constexpr float    kNearCm         = 1500.f;  // the ring is full size within this
 constexpr float    kMinScale       = 0.35f;   // and never smaller than this, however far
 
-enum class Key : uint8_t { Alt, Middle, Off };
-
 N::Session*        g_session = nullptr;
-std::atomic<Key>   g_key{Key::Alt};
+std::atomic<int>   g_vk{VK_MENU};  // the ping key: VK_MENU a tap of Alt alone, 0 none
 std::atomic<bool>  g_asked{false};    // a tap or a click asked for a ping; Update runs it
 std::atomic<bool>  g_altArmed{false}; // Alt is down alone
 std::atomic<uint64_t> g_altDownMs{0};
@@ -218,8 +219,8 @@ void OnDisconnect() {
 }
 
 void OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam) {
-    const Key key = g_key.load(std::memory_order_relaxed);
-    if (key == Key::Off) return;
+    const int vk = g_vk.load(std::memory_order_relaxed);
+    if (vk == 0) return;
     switch (msg) {
     case WM_SYSKEYDOWN:
     case WM_KEYDOWN:
@@ -228,23 +229,27 @@ void OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam) {
                 g_altDownMs.store(Now(), std::memory_order_relaxed);
                 g_altArmed.store(true, std::memory_order_relaxed);
             }
-        } else {
-            g_altArmed.store(false, std::memory_order_relaxed);  // Alt with another key is the game's
+            return;
         }
+        g_altArmed.store(false, std::memory_order_relaxed);  // Alt with another key is the game's
+        if (static_cast<int>(wParam) == vk && (lParam & (1 << 30)) == 0) g_asked.store(true, std::memory_order_release);
         return;
     case WM_SYSKEYUP:
     case WM_KEYUP:
-        if (wParam == VK_MENU && key == Key::Alt && g_altArmed.exchange(false, std::memory_order_relaxed) &&
+        if (wParam == VK_MENU && vk == VK_MENU && g_altArmed.exchange(false, std::memory_order_relaxed) &&
             Now() - g_altDownMs.load(std::memory_order_relaxed) <= kTapMs)
             g_asked.store(true, std::memory_order_release);
         return;
     case WM_MBUTTONDOWN:
+    case WM_XBUTTONDOWN: {
         g_altArmed.store(false, std::memory_order_relaxed);
-        if (key == Key::Middle) g_asked.store(true, std::memory_order_release);
+        const int button = msg == WM_MBUTTONDOWN ? VK_MBUTTON
+                         : GET_XBUTTON_WPARAM(wParam) == XBUTTON1 ? VK_XBUTTON1 : VK_XBUTTON2;
+        if (button == vk) g_asked.store(true, std::memory_order_release);
         return;
+    }
     case WM_LBUTTONDOWN:
     case WM_RBUTTONDOWN:
-    case WM_XBUTTONDOWN:
     case WM_MOUSEWHEEL:
     case WM_KILLFOCUS:
     case WM_ACTIVATEAPP:
@@ -255,15 +260,41 @@ void OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam) {
     }
 }
 
-static Key KeyNamed(const std::string& k) { return k == "off" ? Key::Off : k == "middle" ? Key::Middle : Key::Alt; }
+int KeyFromText(const std::string& k) {
+    if (k.empty() || k == "alt") return VK_MENU;
+    if (k == "off") return 0;
+    if (k == "middle") return VK_MBUTTON;
+    if (k.size() == 1) return std::toupper(static_cast<unsigned char>(k[0]));
+    const long v = std::strtol(k.c_str(), nullptr, 0);
+    return v > 0 && v < 256 ? static_cast<int>(v) : VK_MENU;
+}
+
+std::string KeyText(int vk) {
+    if (vk == 0) return "off";
+    if (vk == VK_MENU) return "alt";
+    if (vk == VK_MBUTTON) return "middle";
+    if ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9')) return std::string(1, static_cast<char>(vk));
+    char b[8];
+    std::snprintf(b, sizeof(b), "0x%02X", static_cast<unsigned>(vk));
+    return b;
+}
+
+int KeyVk() { return g_vk.load(std::memory_order_relaxed); }
+
+// The row changed (the F1 menu's Ping page, or a reset): the new key holds from the next press.
+static void OnKeyRow() {
+    const std::string text = coop::config::ResolveString(coop::config_registry::rows::ping_key);
+    g_vk.store(KeyFromText(text), std::memory_order_relaxed);
+    g_altArmed.store(false, std::memory_order_relaxed);
+}
 
 void Update() {
     coop::dev::perf_probe::Scope perf(coop::dev::perf_probe::Bucket::Ping);
     static bool s_subscribed = false;
     if (!s_subscribed) {
         s_subscribed = true;
-        const std::string k = coop::config::ResolveEnum(coop::config_registry::rows::ping_key);
-        g_key.store(KeyNamed(k), std::memory_order_relaxed);
+        coop::config::Subscribe(coop::config_registry::rows::ping_key, &OnKeyRow);
+        OnKeyRow();
     }
     RunAsked();
     Project();
@@ -304,7 +335,7 @@ bool LiveAt(uint8_t slot, float out[3]) {
     return true;
 }
 
-void SetKey(const char* name) { g_key.store(KeyNamed(name ? name : ""), std::memory_order_relaxed); }
+void SetKey(const char* name) { g_vk.store(KeyFromText(name ? name : ""), std::memory_order_relaxed); }
 
 bool PingAt(float x, float y, float z) {
     const float at[3] = {x, y, z};
