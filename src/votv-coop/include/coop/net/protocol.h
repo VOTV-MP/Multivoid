@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 362;
+inline constexpr uint16_t kProtocolVersion = 363;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1814,6 +1814,12 @@ enum class ReliableKind : uint16_t {
     // answers on the picture lane (object-content kind 3) to that slot alone, at most one in 5 s per slot, a repeat dropped and counted. Never
     // relayed; not pre-world. WindowWantPayload.
     WindowWant = 446,
+    // CLIENT->HOST: the point this client's player pinged (coop/comms/ping): its look ray's first hit. The host takes
+    // one per sender per cooldown and answers with Ping to all. Never relayed; not pre-world. PingAskPayload.
+    PingAsk = 447,
+    // HOST->ALL: a player's ping, by its slot and point (coop/comms/ping): each peer draws the ring and says the chat
+    // line. Transient: a joiner gets none. Never relayed; not pre-world. PingPayload.
+    Ping = 448,
 };
 
 #pragma pack(push, 1)
@@ -4368,6 +4374,20 @@ struct WindowWantPayload {
     uint64_t key;  // 8
 };
 static_assert(sizeof(WindowWantPayload) == 8, "WindowWantPayload must be 8 bytes");
+
+// A client's ping (PingAsk): the world point its look ray hit.
+struct PingAskPayload {
+    float at[3];  // 12 -- the point, world cm
+};
+static_assert(sizeof(PingAskPayload) == 12, "PingAskPayload must be 12 bytes");
+
+// A player's ping, the host's word (Ping).
+struct PingPayload {
+    uint8_t slot;    // 1  -- the pinging player's slot
+    uint8_t pad[3];  // 3  -- 0
+    float   at[3];   // 12 -- the point, world cm
+};
+static_assert(sizeof(PingPayload) == 16, "PingPayload must be 16 bytes");
 
 static_assert(sizeof(BroomStrokePayload) == 48, "BroomStrokePayload must be 48 bytes");
 static_assert(sizeof(BroomStrokePayload) <= 256 - 20 - 8,

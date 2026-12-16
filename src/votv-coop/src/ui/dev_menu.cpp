@@ -27,6 +27,7 @@
 #include "ui/custom_content_pane.h"
 #include "ui/nameplate_pane.h"
 #include "ui/text_size_pane.h"
+#include "ui/ping_key_pane.h"
 #include "ui/cheat_panes.h"
 #include "ui/f1_search.h"
 #include "ui/server_settings_pane.h"
@@ -152,6 +153,7 @@ const std::vector<Cat>& Tree() {
         { L10N_MARK("Interface"), {
             { L10N_MARK("Chat"),          { { &ui::chat_pane::Render, false } }, false },
             { L10N_MARK("Text and size"), { { &ui::text_size_pane::Render, false } }, false },
+            { L10N_MARK("Ping"),          { { &ui::ping_key_pane::Render, false } }, false },
         }, false },
         { L10N_MARK("Custom content"), {
             { L10N_MARK("From servers"), { { &ui::custom_content_pane::Render, false } }, false },

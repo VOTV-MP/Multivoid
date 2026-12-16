@@ -80,6 +80,7 @@ constexpr Row kRows[] = {
      nullptr, Kind::None},
     {Action::SaveMaybeNotTaken, L10N_MARK("%1$s saved the game, but the save may not have taken"), nullptr,
      Kind::None},
+    {Action::PingedLocation, L10N_MARK("%1$s has pinged a location."), nullptr, Kind::None},
 };
 static_assert(sizeof(kRows) / sizeof(kRows[0]) == static_cast<size_t>(Action::kCount),
               "one sentence per Action");

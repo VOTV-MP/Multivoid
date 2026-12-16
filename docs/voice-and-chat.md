@@ -2,9 +2,9 @@
 
 ## Purpose
 
-Text chat and proximity voice: who commits a chat line and why it is the host, what a joiner
-gets of the conversation it missed, the bubbles and the feed, and how voice rides the same
-connection as everything else.
+Text chat, pings and proximity voice: who commits a chat line and why it is the host, what a
+joiner gets of the conversation it missed, the bubbles and the feed, a player's ping of a point,
+and how voice rides the same connection as everything else.
 
 ## How it works
 
@@ -40,6 +40,31 @@ peer's, so `coop/comms/chat_rich` reads tags and emotes only in the first 160 by
 segments, and the view animates at most 96 characters per frame across the feed. A failed atlas load is tried again
 on a doubling wait and ends off after five attempts. The bar offers the emoji as a list after `:` and as a picker
 button beside the field.
+
+### Pings
+
+A tap of Alt alone pings the point the player looks at: Alt down and up within a quarter second,
+with no other key or click between, so the game's held-Alt actions never ping. The `ping.key`
+row picks `alt`, `middle` (the middle mouse button), `off`, or any key or side mouse button
+(a letter, a digit or a virtual-key number); on any key but Alt its press pings. F1 >
+Interface > Ping binds it by pressing it (`ui/ping_key_pane`): a key the game binds or one of
+Multivoid's own is refused, as an event bind is (`coop/input/game_key_use`,
+`ui/overlay_hotkeys`), and the row takes the new key at once. The key is watched on the game
+window's messages after the overlay has passed them on, never swallowed, and asks nothing while
+the player types: in the chat or another of our text fields, or in a game screen that owns the
+key (`coop/input/input_owner`). The ping traces the
+view ray from the camera, with no range limit, to its first hit on the world, a prop or another
+player; a miss pings nothing and spends no cooldown. The map's invisible bounds (`borders_C`, a
+ceiling some 800 m up) count as a miss, so a tap at the sky pings nothing. `[V]` (the `ping_key`
+drill)
+
+A client asks the host (`PingAsk`); the host takes one per player per 4.5 s and sends `Ping` to
+every client, and runs its own pings the same way. Every peer says "*name* has pinged a
+location." in the feed (a peer action line, shown whatever the peer-actions toggle says) and
+draws three ripples spreading from the point in the pinger's nickname colour, with a dot and the
+distance, for four seconds. The ripples draw over the world, so no wall hides them, and shrink
+with distance to a floor; a ping off screen or behind the camera shows as an arrow at the
+screen's edge. The pinging peer waits five seconds before its next. `[V]` (the `ping` drill)
 
 ### Voice
 
@@ -78,6 +103,7 @@ for you alone (`ui/voice_panel_players`), through the same setting the scoreboar
 | State | Owner | Shape |
 |---|---|---|
 | a chat line | the host's record | a client's line is an intent; the host commits and broadcasts |
+| a ping | the host | a client's ping is an ask; the host takes it and sends it to all |
 | the feed | each peer | its own view, two tiers |
 | a voice frame | the speaker | an unreliable stream through the host |
 | voice presence | each peer | state edges, relayed and replayed to a joiner |
@@ -88,6 +114,8 @@ for you alone (`ui/voice_panel_players`), through the same setting the scoreboar
 |---|---|---|
 | `ChatMessage` | a client to the host | the typed line, as an intent |
 | `ChatSpeaker`, `ChatLine` | the host to all | who the following line is from; the committed line with its sequence |
+| `PingAsk` | a client to the host | the point its ping hit |
+| `Ping` | the host to all | the pinging player's slot and the point |
 | `VoiceFrame` (stream) | the speaker, relayed by the host | one twenty-millisecond frame, sequenced |
 | `VoiceState` | each peer, relayed | muted, disabled, whispering |
 
@@ -96,7 +124,8 @@ for you alone (`ui/voice_panel_players`), through the same setting the scoreboar
 The joiner receives the lobby's record one line per message at its ready edge, landing retained
 rather than replayed across the screen: the feed is clear on arrival and the history is there
 under T. Live chat toward a slot starts only after its seed has been sent, and the applied range
-is contiguous so a seed can never be discarded as old. Voice presence states are replayed.
+is contiguous so a seed can never be discarded as old. Voice presence states are replayed. A
+ping is transient: a joiner gets none.
 
 ## Known limits
 
@@ -113,5 +142,6 @@ is contiguous so a seed can never be discarded as old. Voice presence states are
 |---|---|
 | chat | `coop/comms/chat_sync`, `coop/comms/chat_log`, `coop/comms/chat_feed`, `coop/comms/chat_bubbles`, `coop/comms/chat_nick_color`, `coop/comms/peer_action_feed`, `coop/comms/chat_rich`, `ui/chat_input`, `ui/chat_view`, `ui/chat_emotes`, `ui/chat_emoji_popup`, `ui/chat_emoji_picker`, `ue_wrap/chat/emoji_sheet`, `ui/hud` |
 | voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_playback`, `coop/voice/voice_gain`, `coop/voice/voice_engine_play`, `ue_wrap/engine/engine_audio_stream`, `ui/voice_panel`, `ui/voice_panel_players`, `ui/voice_icons`, `third_party/opus`, `third_party/miniaudio` |
+| pings | `coop/comms/ping`, `ui/ping_view`, `ui/ping_key_pane`, `ui/key_name`, `coop/comms/peer_action_feed` |
 | text | `coop/text/utf8_codec`, `coop/text/repertoire` |
-| tests | the `chathistory` and `chatseed` scenarios, each with a must-fail injection |
+| tests | the `chathistory` and `chatseed` scenarios, each with a must-fail injection; the `ping` drill (`coop/dev/ping_drill`, red `ping_broadcast_off`); the `ping_key` drill (`coop/dev/ping_key_drill`: Alt and the middle button posted to the game window, the ray, the cooldown, the sky, the host's refusals, a key bound through the F1 page, no ask while the chat is open, screenshots; red `ping_key_drill_red`); `coop/dev/ping_perf` (load for the perf probe's `ping` and `pingDraw` buckets) |

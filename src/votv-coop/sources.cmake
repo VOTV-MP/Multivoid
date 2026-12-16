@@ -59,6 +59,7 @@ set(VOTVCOOP_SOURCES
     src/coop/comms/chat_log.cpp
     src/coop/comms/chat_bubbles.cpp
     src/coop/comms/peer_action_feed.cpp
+    src/coop/comms/ping.cpp
     src/coop/comms/chat_rich.cpp
     src/coop/comms/chat_rich_selftest.cpp
     src/coop/dispatch/event_feed.cpp
@@ -392,6 +393,8 @@ set(VOTVCOOP_SOURCES
     src/coop/voice/voice_gain.cpp
     src/coop/voice/voice_playback.cpp
     src/ui/voice_icons.cpp
+    src/ui/key_name.cpp
+    src/ui/ping_key_pane.cpp
     src/ui/voice_panel.cpp
     src/ui/voice_panel_players.cpp
   src/coop/dev/floppy_selftest.cpp
@@ -465,6 +468,7 @@ set(VOTVCOOP_SOURCES
     src/ui/loading_screen.cpp
     src/ui/console.cpp
     src/ui/hud.cpp
+    src/ui/ping_view.cpp
     src/ui/net_stats_panel.cpp
     src/ui/chat_input.cpp
     src/ui/chat_view.cpp

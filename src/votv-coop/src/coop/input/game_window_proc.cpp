@@ -2,6 +2,7 @@
 
 #include "coop/input/game_window_proc.h"
 
+#include "coop/comms/ping.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/session/shutdown.h"
@@ -69,6 +70,8 @@ LRESULT CALLBACK GameWindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (filter(hwnd, msg, wp, lp, swallowed)) return swallowed;
     }
 
+    // What reaches the game reaches the ping's key watch too, observed only: a surface that took the key keeps it.
+    coop::ping::OnWindowMessage(msg, wp, lp);
     coop::shutdown::OnWindowMessage(hwnd, msg, wp);
 
     // Subclass publishes the original before ours goes in, so a null here is a broken invariant,

@@ -14,6 +14,7 @@
 #include "event_dispatch.h"  // co-located private header (src tree, not include/)
 
 #include "coop/player/hit_intent.h"  // CLIENT->HOST a swing that hit a creature's mirror
+#include "coop/comms/ping.h"  // CLIENT->HOST a player's ping; HOST->CLIENT the host's word of it
 #include "coop/creatures/kerfur_convert_host.h"
 #include "coop/creatures/roach_sync.h"    // CLIENT->HOST local roach consumption intent
 #include "coop/interactables/atv_authority.h"  // CLIENT->HOST an ATV seat or takeover request, judged by the host
@@ -760,6 +761,29 @@ bool HandleIntentEvent(net::Session& session,
         net::RoachConsumedPayload p{};
         std::memcpy(&p, msg.payload, sizeof(p));
         coop::roach_sync::OnConsumedIntent(p, msg.senderPeerSlot);
+        break;
+    }
+    case net::ReliableKind::PingAsk: {  // CLIENT->HOST -- a player's ping (coop/comms/ping)
+        if (session.role() != net::Role::Host || msg.senderPeerSlot < 1 || msg.senderPeerSlot >= net::kMaxPeers ||
+            msg.payloadLen != sizeof(net::PingAskPayload)) {
+            UE_LOGW("event_feed: PingAsk dropped (role, sender slot %d or length %zu)", msg.senderPeerSlot,
+                    static_cast<size_t>(msg.payloadLen));
+            break;
+        }
+        net::PingAskPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        coop::ping::OnAsk(static_cast<uint8_t>(msg.senderPeerSlot), p);
+        break;
+    }
+    case net::ReliableKind::Ping: {  // HOST->CLIENT -- a player's ping (coop/comms/ping)
+        if (session.role() != net::Role::Client || msg.senderPeerSlot != 0 || msg.payloadLen != sizeof(net::PingPayload)) {
+            UE_LOGW("event_feed: Ping dropped (role, sender slot %d or length %zu)", msg.senderPeerSlot,
+                    static_cast<size_t>(msg.payloadLen));
+            break;
+        }
+        net::PingPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        coop::ping::OnPing(p);
         break;
     }
     default:

@@ -4,6 +4,7 @@
 
 #include "coop/comms/chat_feed.h"
 #include "coop/comms/chat_rich.h"
+#include "coop/comms/ping.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/content_policy/offer.h"
@@ -20,6 +21,7 @@
 #include "ui/chat_view.h"
 #include "ui/fonts.h"
 #include "ui/link_format.h"
+#include "ui/ping_view.h"
 #include "ui/scale.h"
 #include "ui/voice_icons.h"
 
@@ -435,7 +437,7 @@ bool IsActive() {
     // chat history is on screen, including the fade-out after a close, the frame must keep being
     // built even if every live line expired, or the fade draws zero frames and the block vanishes
     // instead of dimming.
-    return coop::nameplate::HasAny() || coop::chat_feed::HasAny() ||
+    return coop::nameplate::HasAny() || coop::chat_feed::HasAny() || coop::ping::HasAny() ||
            coop::chat_feed::RevealActive() ||
            coop::dev::object_overlay::IsEnabled() ||
            coop::dev::ragdoll_bone_overlay::IsEnabled() ||
@@ -554,6 +556,7 @@ void Render() {
     DrawObjectOverlay();   // first: debug labels sit UNDER the player nameplates
     DrawRagdollBones();    // skeleton lines under the nameplates too
     DrawNameplates();
+    ui::ping_view::Draw();  // the players' pings, over the plates (ui/ping_view.h)
     ui::chat_view::Draw();  // the feed + the T-activated history reveal (ui/chat_view.h)
     DrawLocalVoiceIcon();
     DrawVidcamHint();
