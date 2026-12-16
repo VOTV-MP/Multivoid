@@ -38,6 +38,8 @@ enum class Bucket {
     Nameplate,      // nameplate::Update (harness post)
     Roster,         // roster::Refresh (harness post)
     OverlayPresent, // our WHOLE Present-detour body (render thread; excludes the engine's own Present) -- the R-3 passive
+    Ping,           // ping::Update (harness post): an asked ping's trace and the live pings' projection
+    PingDraw,       // ping_view::Draw (render thread, inside overlayPresent)
     Count
 };
 

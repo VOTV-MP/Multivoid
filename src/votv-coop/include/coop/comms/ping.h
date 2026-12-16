@@ -61,12 +61,22 @@ void GetSnapshot(Snapshot& out);
 // A ping is live: the HUD draws this frame. Lock-free, any thread.
 bool HasAny();
 
-// For drills: the pings this peer received (host: ran) and the asks the host refused this session. Game thread.
+// For drills, this session: the pings this peer received (host: ran), the asks the host refused, and this
+// player's own asks: sent, dropped on the cooldown, or with a view ray that hit nothing. Game thread.
 struct Counts {
     uint32_t received = 0;
     uint32_t refused = 0;
+    uint32_t sent = 0;
+    uint32_t onCooldown = 0;
+    uint32_t missed = 0;
 };
 Counts GetCounts();
+
+// For drills: the point of `slot`'s latest ping while it is drawn. Game thread.
+bool LiveAt(uint8_t slot, float out[3]);
+
+// For drills: the ping key as the ini row names it (alt, middle, off), in place of the row. Game thread.
+void SetKey(const char* name);
 
 // For drills: ping the point `at` as this player's own ping would (the trace skipped). False on the local
 // cooldown or with no session. Game thread.

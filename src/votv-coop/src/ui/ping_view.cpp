@@ -3,6 +3,7 @@
 #include "ui/ping_view.h"
 
 #include "coop/comms/ping.h"
+#include "coop/dev/perf_probe.h"
 #include "coop/player/nick_color.h"
 #include "ui/fonts.h"
 #include "ui/scale.h"
@@ -92,6 +93,7 @@ void Arrow(ImDrawList* dl, const coop::ping::Mark& m, ImVec2 screen) {
 }  // namespace
 
 void Draw() {
+    coop::dev::perf_probe::Scope perf(coop::dev::perf_probe::Bucket::PingDraw);
     coop::ping::Snapshot snap;
     coop::ping::GetSnapshot(snap);
     if (snap.count <= 0) return;

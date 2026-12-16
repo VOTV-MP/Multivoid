@@ -48,7 +48,9 @@ with no other key or click between, so the game's held-Alt actions never ping. T
 row picks `alt`, `middle` (the middle mouse button) or `off`. The key is watched on the game
 window's messages after the overlay has passed them on, never swallowed. The ping traces the
 view ray from the camera, with no range limit, to its first hit on the world, a prop or another
-player; a miss pings nothing. `[V]`
+player; a miss pings nothing and spends no cooldown. The map's invisible bounds (`borders_C`, a
+ceiling some 800 m up) count as a miss, so a tap at the sky pings nothing. `[V]` (the `ping_key`
+drill)
 
 A client asks the host (`PingAsk`); the host takes one per player per 4.5 s and sends `Ping` to
 every client, and runs its own pings the same way. Every peer says "*name* has pinged a
@@ -136,4 +138,4 @@ ping is transient: a joiner gets none.
 | voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_playback`, `coop/voice/voice_gain`, `coop/voice/voice_engine_play`, `ue_wrap/engine/engine_audio_stream`, `ui/voice_panel`, `ui/voice_panel_players`, `ui/voice_icons`, `third_party/opus`, `third_party/miniaudio` |
 | pings | `coop/comms/ping`, `ui/ping_view`, `coop/comms/peer_action_feed` |
 | text | `coop/text/utf8_codec`, `coop/text/repertoire` |
-| tests | the `chathistory` and `chatseed` scenarios, each with a must-fail injection; the `ping` drill (`coop/dev/ping_drill`, red `ping_broadcast_off`) |
+| tests | the `chathistory` and `chatseed` scenarios, each with a must-fail injection; the `ping` drill (`coop/dev/ping_drill`, red `ping_broadcast_off`); the `ping_key` drill (`coop/dev/ping_key_drill`: Alt and the middle button posted to the game window, the ray, the cooldown, the sky, the host's refusals, screenshots; red `ping_key_drill_red`); `coop/dev/ping_perf` (load for the perf probe's `ping` and `pingDraw` buckets) |

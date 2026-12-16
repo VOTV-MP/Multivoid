@@ -79,3 +79,12 @@ CFG_FLAG(ping_drill, "ping_drill", "dev", false, "VOTVCOOP_PING_DRILL",
     "tagged [PING-DRILL].")
 CFG_FLAG(ping_broadcast_off, "ping_broadcast_off", "dev", false, "VOTVCOOP_PING_BROADCAST_OFF",
     "Never set in a shipped run: the host shows a ping only to itself (the ping drill's red: it must FAIL).")
+CFG_FLAG(ping_key_drill, "ping_key_drill", "dev", false, "VOTVCOOP_PING_KEY_DRILL",
+    "Drill (BOTH peers): the ping's key and view ray, pressed as window messages on the client (tap, cooldown, hold, "
+    "Alt with another key, the sky, the middle key, the host's refusals), with screenshots of near and far rings and "
+    "the off-screen arrow. The host says `rig: VERDICT ping_key`. Red: ping_key_drill_red=1 on the client.")
+CFG_FLAG(ping_key_drill_red, "ping_key_drill_red", "dev", false, "VOTVCOOP_PING_KEY_DRILL_RED",
+    "The ping key drill's red (client): the key is off, so the first tap sends nothing and the drill must FAIL.")
+CFG_FLAG(ping_perf, "ping_perf", "dev", false, "VOTVCOOP_PING_PERF",
+    "Perf run (EVERY peer): idle, then each player pings 3 m ahead as often as the cooldown lets, then idle; the "
+    "host marks the phases with the drill-chat words active and stop once slot 2 is ready.")

@@ -5,12 +5,14 @@
 #include "coop/comms/peer_action_feed.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/perf_probe.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/nick_color.h"
 #include "coop/player/players_registry.h"
 
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/trace.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_pawn.h"
@@ -22,6 +24,7 @@
 #include <cmath>
 #include <cstring>
 #include <mutex>
+#include <string>
 
 namespace coop::ping {
 namespace {
@@ -106,6 +109,7 @@ bool Send(const float at[3]) {
         return false;
     }
     g_lastSentMs = now;
+    ++g_counts.sent;
     return true;
 }
 
@@ -122,19 +126,27 @@ bool TraceView(float out[3]) {
     void* const ignore[] = {me};
     ue_wrap::trace::Hit hit{};
     if (!ue_wrap::trace::LineHitForObjects(me, from, to, types, 4, ignore, 1, &hit) || !hit.blocked) return false;
+    // The map's invisible bounds (a ceiling some 800 m up, walls at the edges) are no place: the sky is a miss.
+    const std::wstring cls = hit.actor ? ue_wrap::reflection::ClassNameOf(hit.actor) : std::wstring();
+    if (cls == L"borders_C") return false;
     out[0] = hit.point.X;
     out[1] = hit.point.Y;
     out[2] = hit.point.Z;
+    UE_LOGI("ping: the view ray hit %ls", cls.c_str());
     return true;
 }
 
 void RunAsked() {
     if (!g_asked.exchange(false, std::memory_order_acq_rel)) return;
     const uint64_t now = Now();
-    if (g_lastSentMs != 0 && now - g_lastSentMs < kCooldownMs) return;  // a press on cooldown does nothing
+    if (g_lastSentMs != 0 && now - g_lastSentMs < kCooldownMs) {  // a press on cooldown does nothing
+        ++g_counts.onCooldown;
+        return;
+    }
     if (!HostRunning() && !ClientConnected()) return;
     float at[3];
     if (!TraceView(at)) {
+        ++g_counts.missed;
         UE_LOGI("ping: the view ray hit nothing; no ping");
         return;
     }
@@ -243,12 +255,15 @@ void OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam) {
     }
 }
 
+static Key KeyNamed(const std::string& k) { return k == "off" ? Key::Off : k == "middle" ? Key::Middle : Key::Alt; }
+
 void Update() {
+    coop::dev::perf_probe::Scope perf(coop::dev::perf_probe::Bucket::Ping);
     static bool s_subscribed = false;
     if (!s_subscribed) {
         s_subscribed = true;
         const std::string k = coop::config::ResolveEnum(coop::config_registry::rows::ping_key);
-        g_key.store(k == "off" ? Key::Off : k == "middle" ? Key::Middle : Key::Alt, std::memory_order_relaxed);
+        g_key.store(KeyNamed(k), std::memory_order_relaxed);
     }
     RunAsked();
     Project();
@@ -280,6 +295,16 @@ void GetSnapshot(Snapshot& out) {
 bool HasAny() { return g_any.load(std::memory_order_acquire); }
 
 Counts GetCounts() { return g_counts; }
+
+bool LiveAt(uint8_t slot, float out[3]) {
+    if (slot >= coop::players::kMaxPeers || !g_live[slot].on) return false;
+    out[0] = g_live[slot].at.X;
+    out[1] = g_live[slot].at.Y;
+    out[2] = g_live[slot].at.Z;
+    return true;
+}
+
+void SetKey(const char* name) { g_key.store(KeyNamed(name ? name : ""), std::memory_order_relaxed); }
 
 bool PingAt(float x, float y, float z) {
     const float at[3] = {x, y, z};
