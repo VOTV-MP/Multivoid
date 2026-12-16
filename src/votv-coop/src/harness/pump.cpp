@@ -3,6 +3,7 @@
 #include "harness/pump.h"
 
 #include "coop/comms/chat_feed.h"
+#include "coop/comms/ping.h"
 #include "coop/props/constraint_ties.h"
 #include "coop/props/prop_key_index.h"
 #include "coop/dev/class_lifetime_probe.h"
@@ -120,6 +121,7 @@ void TickFrameTail() {
     coop::element::class_load_wait::Tick();
     // Self-clearing and cheap when idle: an empty nameplate snapshot hides the HUD at the menu.
     coop::nameplate::Update();
+    coop::ping::Update();  // an asked ping runs, the live pings project (a flag read when none)
     coop::vidcam_hint::Install();  // the watch on the video camera overlay's state, for the HUD's hint line
     coop::dev::object_overlay::Update(); coop::dev::ragdoll_bone_overlay::Update();
     coop::chat_feed::Tick();

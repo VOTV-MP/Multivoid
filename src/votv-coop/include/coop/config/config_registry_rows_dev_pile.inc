@@ -73,3 +73,9 @@ CFG_ENUM(chip_scrap_judge_off, "chip_scrap_judge_off", "dev", "off", "off|tool|g
     "judge is skipped, so the forged ask it refuses runs and the drill must FAIL. tool: the shovel-or-rake hold is not "
     "asked. gone: a named pile that is gone is looked for by place, as an ask with no element is. reach: the sender's "
     "reach of the pile is not measured. off = every check stands, as designed.")
+CFG_FLAG(ping_drill, "ping_drill", "dev", false, "VOTVCOOP_PING_DRILL",
+    "Drill (BOTH peers): the client pings a point, then the host pings one; both peers must receive both and the "
+    "client project both rings. The host says `rig: VERDICT ping`. Red: ping_broadcast_off=1 on the host. Lines "
+    "tagged [PING-DRILL].")
+CFG_FLAG(ping_broadcast_off, "ping_broadcast_off", "dev", false, "VOTVCOOP_PING_BROADCAST_OFF",
+    "Never set in a shipped run: the host shows a ping only to itself (the ping drill's red: it must FAIL).")

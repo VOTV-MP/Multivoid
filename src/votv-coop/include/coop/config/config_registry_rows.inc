@@ -209,6 +209,9 @@ CFG_FLAG(nameplate, "nameplate", "player", true, nullptr,
     "Show nameplates over other players (also toggleable in the F1 menu).")
 CFG_STRING(nick_color, "nick_color", "player", "unset", nullptr, false,
     "Your nickname color as RRGGBB hex, or unset. Pick it in-game (F1 menu color picker).")
+CFG_ENUM(ping_key, "ping.key", "player", "alt", "alt|middle|off", nullptr,
+    "The key that pings the point you look at for every player: alt (a tap of Alt alone, so the game's held-Alt "
+    "actions never ping), middle (the middle mouse button) or off.")
 
 // The [ui] section. The scale range is the user-preference clamp; the scale module consumes
 // this row's range and default, a single source.

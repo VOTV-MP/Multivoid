@@ -549,6 +549,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/dingus_drill_host.cpp
     src/coop/dev/dingus_drill_client.cpp
     src/coop/dev/hand_record_drill.cpp
+    src/coop/dev/ping_drill.cpp
     src/coop/dev/hand_record_drill_can.cpp
     src/coop/dev/hand_record_drill_display.cpp
     src/coop/dev/hand_record_drill_wire.cpp

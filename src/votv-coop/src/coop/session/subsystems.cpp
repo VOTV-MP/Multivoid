@@ -153,6 +153,7 @@
 #include "coop/items/inventory_pickup_sync.h"
 #include "coop/comms/chat_rich.h"  // RunSelftest
 #include "coop/comms/chat_sync.h"
+#include "coop/comms/ping.h"
 #include "coop/commands/command_sync.h"
 #include "coop/moderation/cremate.h"  // the /cremate trips: listeners, the pump, a leaver, the session end
 #include "coop/player/puppet_events.h"  // RunSelftest
@@ -325,6 +326,7 @@ void Install(coop::net::Session& session) {
     coop::inventory_pickup_sync::Install(&session);  // inventory-collect blip (PlaySound2D observer)
     coop::chat_rich::RunSelftest();  // the chat line parser on malformed and over-long text (un-gated, pure)
     coop::chat_sync::Install(&session);  // T-chat (the ui/chat_input send path)
+    coop::ping::Install(&session);       // a player's ping, asked of the host and shown to all
     coop::command_sync::Install(&session);  // the chat input's `/` route: the host's own line, a client's request
     coop::moderation::cremate::Install(&session);  // /cremate: the session its order goes through, the pose, burn-volume and lever listeners
     coop::puppet_events::RunSelftest();  // the life edges' truth table on pinned poses (un-gated, pure)
