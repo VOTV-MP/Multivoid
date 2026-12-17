@@ -24,6 +24,8 @@
 #include "coop/props/prop_act_health.h"
 #include "coop/props/prop_act_state.h"
 #include "coop/props/prop_act_tape.h"
+#include "coop/props/prop_drive_host.h"
+#include "coop/props/prop_syncer.h"
 #include "coop/session/rig_verdict.h"
 
 #include "ue_wrap/actors/prop_fire.h"
@@ -53,13 +55,15 @@ namespace F   = ue_wrap::prop;
 namespace PH  = coop::prop_act_health;
 namespace PAS = coop::prop_act_state;
 namespace PT  = coop::prop_act_tape;
+namespace PS  = coop::prop_syncer;
 
-enum class Arm : uint8_t { Off, Fix, Refuse, Last };
+enum class Arm : uint8_t { Off, Fix, FixAuth, Refuse, Last };
 
 Arm CurrentArm() {
     static const Arm arm = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::prop_tape_drill);
-        return v == "tape_fix" ? Arm::Fix : v == "tape_refuse_full" ? Arm::Refuse : v == "tape_last_use" ? Arm::Last : Arm::Off;
+        return v == "tape_fix" ? Arm::Fix : v == "tape_fix_authored" ? Arm::FixAuth : v == "tape_refuse_full" ? Arm::Refuse
+             : v == "tape_last_use" ? Arm::Last : Arm::Off;
     }();
     return arm;
 }
@@ -67,6 +71,7 @@ Arm CurrentArm() {
 const char* TagOf(Arm a) {
     switch (a) {
     case Arm::Fix:    return "proptape-fix";
+    case Arm::FixAuth: return "proptape-fixauth";
     case Arm::Refuse: return "proptape-refuse";
     case Arm::Last:   return "proptape-last";
     default:          return "proptape";
@@ -148,7 +153,7 @@ uint64_t g_hAt = 0;
 int g_phase = 0;
 ue_wrap::CachedObjRef g_prop;
 float g_damaged = 0.f;
-uint32_t g_drainedBase = 0, g_repairedBase = 0, g_fineBase = 0;
+uint32_t g_drainedBase = 0, g_repairedBase = 0, g_fineBase = 0, g_takenBase = 0, g_toldAuthBase = 0;
 
 void HGo(HSt s) {
     g_hst = s;
@@ -178,7 +183,11 @@ void HostNamed() {
         if (Now() - g_hAt > kBoundMs) Finish(RV::Outcome::Invalid, "the spawned prop's health stayed %.2f of %.2f", now, full);
         return;
     }
-    if (CurrentArm() != Arm::Refuse) {
+    if (CurrentArm() == Arm::FixAuth) {   // the client claims the bottle and damages its own copy: the host takes that report
+        g_takenBase = PH::Read().reportsTaken;
+        g_damaged = full;
+        SendWord(kEidTag | KT::EidOf(prop));
+    } else if (CurrentArm() != Arm::Refuse) {
         float before = 0.f;
         const char* why = "";
         g_drainedBase = PH::Read().drained;
@@ -197,22 +206,38 @@ void HostRun() {
     const PT::Counts c = PT::Read();
     switch (g_phase) {
     case 0:   // the damage is read by the drain (its row is sent), or nothing was damaged: the client is told
-        if (CurrentArm() != Arm::Refuse && PH::Read().drained <= g_drainedBase) return void(Late(g_hAt, "the host's drain never read the damaged prop (no watch marked it)"));
-        SendWord(kEidTag | KT::EidOf(prop));
-        SendWord(HealthWord(g_damaged));
-        SendWord(kJudge);
+        if (CurrentArm() == Arm::FixAuth) {   // the damage is the client's own report, taken by the host's judge; the prop is named already
+            if (PH::Read().reportsTaken <= g_takenBase) return void(Late(g_hAt, "the client's report of its own damage never reached the host's judge"));
+            SendWord(kJudge);
+            Fact("the client's report of the prop %u was taken: the client judges and presses", KT::EidOf(prop));
+        } else {
+            if (CurrentArm() != Arm::Refuse && PH::Read().drained <= g_drainedBase) return void(Late(g_hAt, "the host's drain never read the damaged prop (no watch marked it)"));
+            SendWord(kEidTag | KT::EidOf(prop));
+            SendWord(HealthWord(g_damaged));
+            SendWord(kJudge);
+            Fact("the prop %u is named with health %.2f: the client judges and presses", KT::EidOf(prop), g_damaged);
+        }
         g_drainedBase = PH::Read().drained;   // the next read of this prop is the repair's
+        g_toldAuthBase = PH::Read().toldAuthored;
         g_repairedBase = c.hostRepaired;
         g_fineBase = c.hostFine;
         g_phase = 1;
         g_hAt = Now();
-        Fact("the prop %u is named with health %.2f: the client judges and presses", KT::EidOf(prop), g_damaged);
         return;
     case 1: {   // the host's own apply of the client's ask
         const bool repair = CurrentArm() != Arm::Refuse;
         if (repair ? c.hostRepaired <= g_repairedBase : c.hostFine <= g_fineBase) return void(Late(g_hAt, "the client's ask never reached the host's apply"));
         // A repair's row goes out at the drain: the word that carries the host's figure waits for it, so the row is ahead of it.
         if (repair && PH::Read().drained <= g_drainedBase) return void(Late(g_hAt, "the host's drain never read the repaired prop"));
+        if (CurrentArm() == Arm::FixAuth && PH::Read().toldAuthored <= g_toldAuthBase) {
+            // The drain read the repaired prop and told its author nothing: the red (the drain sends nothing) or the defect (a client's
+            // prop is skipped as not the host's). Without a client author at this point the claim had lapsed and the arm proves nothing.
+            if (!coop::prop_drive_host::ClientSyncerOf(KT::EidOf(prop)))
+                return Finish(RV::Outcome::Invalid, "the client's claim on the prop had lapsed before the host's repair was read");
+            return Finish(RV::Outcome::Fail, "the host repaired a prop the client authors (slot %u) and its drain told the author nothing "
+                          "(drained +%u, told %u, suppressed %u, not the author %u)", static_cast<unsigned>(kClientSlot),
+                          PH::Read().drained - g_drainedBase, PH::Read().told, PH::Read().suppressed, PH::Read().notAuthor);
+        }
         float h = 0.f;
         if (!F::ReadImpactHealth(prop, h)) return Finish(RV::Outcome::Invalid, "the host's copy of the prop does not read");
         Fact("the host's apply ran (%s): its copy of the prop reads %.2f", repair ? "repaired" : "fine", h);
@@ -261,7 +286,8 @@ void HostTick() {
 uint32_t g_eid = 0;
 uint64_t g_cAt = 0;
 bool g_clockSet = false, g_judge = false, g_applied = false, g_haveDamaged = false, g_pressed = false, g_replied = false;
-bool g_hostWord = false, g_handGone = false, g_hostJudged = false;
+bool g_hostWord = false, g_handGone = false, g_hostJudged = false, g_ownDamaged = false, g_authorDone = false;
+uint32_t g_ownDrainedBase = 0;
 float g_damagedHp = 0.f, g_appliedHp = 0.f, g_hostHp = 0.f;
 int32_t g_usesBefore = 0;
 uint32_t g_askedBase = 0, g_repliesBase = 0, g_hintsBase = 0, g_destroyedBase = 0, g_soundsBase = 0;
@@ -311,8 +337,39 @@ bool PressTape(void* tape, void* copy) {
 bool CopyReady(void* copy) {
     float mine = 0.f;
     if (!F::ReadImpactHealth(copy, mine)) return false;
-    if (CurrentArm() == Arm::Refuse) return std::fabs(mine - g_damagedHp) <= KT::kToleranceHp;
+    if (CurrentArm() == Arm::Refuse || CurrentArm() == Arm::FixAuth) return std::fabs(mine - g_damagedHp) <= KT::kToleranceHp;
     return g_applied && std::fabs(mine - g_damagedHp) <= KT::kToleranceHp;
+}
+
+// The authored arm: the client claims the bottle as its syncer (every tick, so the episode lasts to the verdict), then damages its own
+// copy by the game's impactDamage; its drain reports that to the host. True once the report is sent and the copy is the damaged one.
+bool ClientAuthor(void* copy) {
+    PS::Claim(copy, coop::net::PropSyncReason::DevDrill);   // idempotent each tick the episode lasts
+    if (g_authorDone) return true;
+    if (!g_ownDamaged) {
+        if (PS::dev::EntryOf(g_eid).state != PS::dev::EntryState::Syncing) {
+            Late(g_cAt, "the host never granted the client's claim");
+            return false;
+        }
+        float before = 0.f;
+        const char* why = "";
+        g_ownDrainedBase = PH::Read().drained;
+        if (!KT::ImpactHalf(copy, before, g_damagedHp, why, &Fact)) {
+            Finish(RV::Outcome::Invalid, "%s", why);
+            return false;
+        }
+        Fact("the client's impactDamage on its own claimed copy took its health from %.2f to %.2f", before, g_damagedHp);
+        g_haveDamaged = g_ownDamaged = true;
+        g_cAt = Now();
+        return false;
+    }
+    if (PH::Read().drained <= g_ownDrainedBase) {
+        Late(g_cAt, "the client's drain never read its damaged copy (no watch marked it)");
+        return false;
+    }
+    g_authorDone = true;
+    g_cAt = Now();
+    return true;
 }
 
 // The answer is in: the verdict of the arms at the client's own events.
@@ -325,6 +382,7 @@ void JudgeAnswer() {
     void* const tape = g_tape.Get();
     switch (CurrentArm()) {
     case Arm::Fix:
+    case Arm::FixAuth:
         if (c.lastDetail != PT::kRepaired || c.lastCount != g_usesBefore - 1)
             return Finish(RV::Outcome::Fail, "the host's answer is outcome %u with %u uses left, and a repair of a tape of %d uses owes outcome 0 with %d",
                           static_cast<unsigned>(c.lastDetail), static_cast<unsigned>(c.lastCount), g_usesBefore, g_usesBefore - 1);
@@ -372,6 +430,7 @@ void JudgeHostWord(void* copy) {
 void ClientRun() {
     void* const copy = KT::Copy(g_eid);
     if (!copy) return void(Late(g_cAt, "the host's prop never had a copy here"));
+    if (CurrentArm() == Arm::FixAuth && !ClientAuthor(copy)) return;
     if (!g_judge) return void(Late(g_cAt, "the host's judge word never came"));
     if (!g_pressed) {
         if (!CopyReady(copy)) return void(Late(g_cAt, "the host's health never reached the copy before the press"));
@@ -489,6 +548,7 @@ void OnDisconnect() {
     g_read = 0;
     g_eid = 0;
     g_clockSet = g_judge = g_applied = g_haveDamaged = g_pressed = g_replied = g_hostWord = g_handGone = g_hostJudged = false;
+    g_ownDamaged = g_authorDone = false;
     g_earlyN = 0;
     g_hst = HSt::WaitPeers;
     g_phase = 0;
