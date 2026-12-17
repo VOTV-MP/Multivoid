@@ -13,6 +13,7 @@
 #include "coop/input/input_owner.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/session_manager.h"  // LatestVersionLine, DisplayVersion
+#include "coop/text/utf8_codec.h"
 #include "coop/thanks/thanks_list.h"
 #include "ui/server_browser.h"          // the red arm of the browser-state drill asks it alone
 #include "coop/dev/browser_state_drill.h"
@@ -141,7 +142,7 @@ void UpdateVersionLabel(void* menu) {
         g_versionText.Reset();
         bool outdated = false;
         const std::string initial = VersionLine(&outdated);
-        const std::wstring winit(initial.begin(), initial.end());  // line is ASCII (URLs/idents)
+        const std::wstring winit = coop::text::FromUtf8Lossy(initial.c_str(), initial.size());
         void* vt = nullptr;
         if (E::InjectTextRowAbove(txtVersion, winit.c_str(),
                                   &vt, /*outColor=*/nullptr)) {
@@ -165,7 +166,7 @@ void UpdateVersionLabel(void* menu) {
     bool outdated = false;
     const std::string line = VersionLine(&outdated);
     if (line != g_versionLastLine) {
-        const std::wstring wline(line.begin(), line.end());
+        const std::wstring wline = coop::text::FromUtf8Lossy(line.c_str(), line.size());
         E::SetWidgetText(g_versionText.Raw(), wline.c_str());
         g_versionLastLine = line;
     }
