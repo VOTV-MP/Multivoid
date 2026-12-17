@@ -30,6 +30,10 @@ std::string DisplayVersion();
 // action runs: success, unlisted (master unreachable) or failure. Thread-safe.
 std::string HostStatus();
 void SetHostStatus(const std::string& status);
+// A host that did not come up: the status line says why, and HostFailed() stays true until the next SetHostStatus.
+// A drill reads the flag, never the text. Thread-safe.
+void SetHostFailure(const std::string& status);
+bool HostFailed();
 
 // Our own announced lobby id, empty when not hosting an announced lobby. The browser filters
 // this row out and JoinLobby refuses it, so a host never connects to itself. Read from the

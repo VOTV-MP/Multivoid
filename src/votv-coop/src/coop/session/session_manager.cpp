@@ -87,9 +87,11 @@ bool PeekDeferredAnnounce(DeferredAnnounce& out) {
     return true;
 }
 
-// g_hostStatus is the last host-action result the UI shows. All under g_cfgMu.
+// g_hostStatus is the last host-action result the UI shows; g_hostFailed says that result is a failed host (a drill
+// reads it, never the text, which is in the player's language). All under g_cfgMu.
 std::mutex g_cfgMu;
 std::string g_hostStatus;
+bool g_hostFailed = false;
 // The nickname default comes from the shared registry constant.
 std::string g_nickname = coop::config_registry::kMyNameDefault;  // local display nickname (seeded from config; browser overwrites)
 
@@ -183,6 +185,18 @@ void QueueStart(const net::Config& cfg) {
 void SetHostStatus(const std::string& status) {
     std::lock_guard<std::mutex> lk(g_cfgMu);
     g_hostStatus = status;
+    g_hostFailed = false;
+}
+
+void SetHostFailure(const std::string& status) {
+    std::lock_guard<std::mutex> lk(g_cfgMu);
+    g_hostStatus = status;
+    g_hostFailed = true;
+}
+
+bool HostFailed() {
+    std::lock_guard<std::mutex> lk(g_cfgMu);
+    return g_hostFailed;
 }
 
 std::string HostStatus() {
@@ -395,7 +409,7 @@ bool HostRefusedBySubstrate(net::Refusal* out = nullptr) {
     UE_LOGW("session_manager: HOST refused -- [%s] %s (%s)", info.id, info.text, r.detail.c_str());
     char status[384];
     l10n::Fmt(status, sizeof(status), l10n::T("Host failed [%1$s]: %2$s"), info.id, l10n::T(info.text));
-    SetHostStatus(status);
+    SetHostFailure(status);
     return true;
 }
 }  // namespace
@@ -620,7 +634,7 @@ bool HostWithSave(const SaveChoice& choice, const std::string& name, bool locked
             UE_LOGW("session_manager: HostWithSave worker exception: %s", e.what());
             char status[384];
             l10n::Fmt(status, sizeof(status), l10n::T("Host failed: %s"), e.what());
-            SetHostStatus(status);
+            SetHostFailure(status);
             // Drop the host-boot cover the picker raised, or the spinner hangs until the harness's
             // world-load timeout (~30 s), the wrong message for an HTTP throw; Reset() re-shows the
             // menu and the harness re-surfaces the browser.
