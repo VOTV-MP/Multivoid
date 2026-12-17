@@ -72,7 +72,7 @@ uint64_t g_phaseMs = 0;
 uint64_t g_polledMs = 0;
 
 ue_wrap::CachedObjRef g_wall;
-uint32_t g_wallEid = 0;
+uint32_t g_targetEid = 0;   // the element id the observer reads for: the wall's, or the nail's of the nail hit arms (WatchTarget)
 std::wstring g_wallKey;
 float    g_preHealth = 0.f;
 bool     g_hitPosted = false;
@@ -84,7 +84,7 @@ float    g_feetZ = 0.f;
 float    g_wallYaw = 0.f;
 int      g_tries = 0;
 
-// What hit_intent's observer said of the wall's intents, as it said it: the first that is served or refused for no timing reason
+// What hit_intent's observer said of the target's intents, as it said it: the first that is served or refused for no timing reason
 // (the forge legs' verdict), whether any was served, the first refusal that is no timing one (the green legs' failure), and the
 // counts the bound's INVALID names.
 struct Said {
@@ -103,7 +103,7 @@ bool IsTimingRefusal(const char* reason) {
 }
 
 void OnServed(uint32_t eid, bool served, const char* reason) {
-    if (eid != g_wallEid || g_wallEid == 0) return;
+    if (eid != g_targetEid || g_targetEid == 0) return;
     ++g_judged;
     if (!served) {
         ++g_refused;
@@ -130,8 +130,7 @@ bool Bounded(uint64_t now, const char* what) {
 // The bound of the swinging phase: its INVALID names what the host judged, so a refusal that keeps coming reads as such.
 bool BoundedSwinging(uint64_t now, const char* what) {
     char text[200];
-    std::snprintf(text, sizeof(text), "%s (%u swings judged, %u refused, last refusal: %s)", what, g_judged, g_refused,
-                  g_lastRefusal ? g_lastRefusal : "none");
+    std::snprintf(text, sizeof(text), "%s (%s)", what, JudgedText().c_str());
     return Bounded(now, text);
 }
 
@@ -351,26 +350,17 @@ bool PlacementClear(void* player, void* wall, const Strike& p, bool& traced) {
     return clear;
 }
 
-// The plan the client walks and aims by: the wall's element id, where it stands, and the point it strikes.
-void TellPlan(const FVector& stand, const FVector& target) {
-    char text[200];
-    std::snprintf(text, sizeof(text), "%u %.1f %.1f %.1f %.1f %.1f %.1f", g_wallEid, static_cast<double>(stand.X),
-                  static_cast<double>(stand.Y), static_cast<double>(stand.Z), static_cast<double>(target.X),
-                  static_cast<double>(target.Y), static_cast<double>(target.Z));
-    PS::Mark("bsd-hit-plan", text);
-}
-
 Strike g_strike;   // the point the client strikes: wall_hit_end's end, else the wall's middle
 
 // The hit was served: the wall's health must have fallen, and the client's copy is then told to say the host's.
 void JudgeServed(uint64_t now) {
     if (!g_hitPosted) {
         g_hitPosted = true;
-        PS::Mark(HitName(g_wallEid).c_str(), "served");
+        PS::Mark(HitName(g_targetEid).c_str(), "served");
     }
     void* const wall = g_wall.Get();
     if (!wall) {   // one swing broke the wall: the leg's ending is the destroy
-        if (!HasSent(N::kBuildingStateDestroy, g_wallEid)) {
+        if (!HasSent(N::kBuildingStateDestroy, g_targetEid)) {
             Bounded(now, "the hit broke the wall and the lane sent no destroy of it");
             return;
         }
@@ -378,7 +368,7 @@ void JudgeServed(uint64_t now) {
         gone.step = kStepGone;
         gone.present = false;
         gone.key = g_wallKey;
-        if (SayMark(g_wallEid, gone)) Enter(Phase::Told);
+        if (SayMark(g_targetEid, gone)) Enter(Phase::Told);
         return;
     }
     float health = 0.f;
@@ -394,20 +384,20 @@ void JudgeServed(uint64_t now) {
         Bounded(now, "the wall's health reached 0 and the wall was not destroyed");
         return;
     }
-    if (!HasSent(N::kBuildingStateState, g_wallEid)) {
+    if (!HasSent(N::kBuildingStateState, g_targetEid)) {
         Bounded(now, "the lane sent no state of the damaged wall");
         return;
     }
     UE_LOGI("building-state: the host served the hit: the wall's health fell from %.2f to %.2f", static_cast<double>(g_preHealth),
             static_cast<double>(health));
-    if (SayMark(g_wallEid, MarkOf(kStepWallHit, wall))) Enter(Phase::Told);
+    if (SayMark(g_targetEid, MarkOf(kStepWallHit, wall))) Enter(Phase::Told);
 }
 
 // A forge leg: the first word of the host's judge on the wall's intent is the verdict.
 void JudgeForge() {
     if (!g_hitPosted) {
         g_hitPosted = true;
-        PS::Mark(HitName(g_wallEid).c_str(), "judged");
+        PS::Mark(HitName(g_targetEid).c_str(), "judged");
     }
     if (g_first.served) {
         End(Outcome::Fail, "the host served a swing claimed at a point it must refuse (%s)", ForgeReason());
@@ -420,6 +410,33 @@ void JudgeForge() {
 }
 
 }  // namespace
+
+void WatchTarget(uint32_t eid) {
+    g_targetEid = eid;
+    coop::hit_intent::dev::SetServedObserver(&OnServed);
+}
+
+bool ServedSeen() { return g_servedSeen; }
+
+const char* BadReason() { return g_badReason; }
+
+std::string JudgedText() {
+    char text[160];
+    std::snprintf(text, sizeof(text), "%u swings judged, %u refused, last refusal: %s", g_judged, g_refused,
+                  g_lastRefusal ? g_lastRefusal : "none");
+    return text;
+}
+
+// The plan the client walks and aims by: the target's element id, where it stands, and the point it strikes.
+void TellPlan(uint32_t eid, const FVector& stand, const FVector& target) {
+    char text[200];
+    std::snprintf(text, sizeof(text), "%u %.1f %.1f %.1f %.1f %.1f %.1f", eid, static_cast<double>(stand.X),
+                  static_cast<double>(stand.Y), static_cast<double>(stand.Z), static_cast<double>(target.X),
+                  static_cast<double>(target.Y), static_cast<double>(target.Z));
+    PS::Mark("bsd-hit-plan", text);
+}
+
+void TellJudged(uint32_t eid, const char* what) { PS::Mark(HitName(eid).c_str(), what); }
 
 void HostTick(coop::net::Session& session) {
     const uint64_t now = coop::net::NowMs();
@@ -438,8 +455,8 @@ void HostTick(coop::net::Session& session) {
         return;
     case Phase::WallSent: {
         void* const wall = g_wall.Get();
-        g_wallEid = EidOf(wall);
-        if (!wall || !g_wallEid || !HasSent(N::kBuildingStateBirth, g_wallEid)) {
+        g_targetEid = EidOf(wall);
+        if (!wall || !g_targetEid || !HasSent(N::kBuildingStateBirth, g_targetEid)) {
             Bounded(now, "the lane sent no birth of the long wall");
             return;
         }
@@ -471,11 +488,11 @@ void HostTick(coop::net::Session& session) {
             g_phaseMs = now;
             return;
         }
-        if (SayMark(g_wallEid, MarkOf(kStepWall, wall))) Enter(Phase::WallOk);
+        if (SayMark(g_targetEid, MarkOf(kStepWall, wall))) Enter(Phase::WallOk);
         return;
     }
     case Phase::ReplacedSent: {
-        if (!HasSent(N::kBuildingStateDestroy, g_wallEid)) {
+        if (!HasSent(N::kBuildingStateDestroy, g_targetEid)) {
             Bounded(now, "the lane sent no destroy of the blocked wall");
             return;
         }
@@ -483,13 +500,13 @@ void HostTick(coop::net::Session& session) {
         gone.step = kStepReplacedGone;
         gone.present = false;
         gone.key = g_wallKey;
-        if (SayMark(g_wallEid, gone)) Enter(Phase::ReplacedTold);
+        if (SayMark(g_targetEid, gone)) Enter(Phase::ReplacedTold);
         return;
     }
     case Phase::ReplacedTold:
         // The client's word carries the eid it judged, so an earlier retry's word is not read for this one.
-        if (PS::Peek("bsd-okrep-1", text) && text == std::to_string(g_wallEid)) {
-            UE_LOGI("building-state: the client's copy of the blocked wall (eid=%u) is gone; the wall is placed again", g_wallEid);
+        if (PS::Peek("bsd-okrep-1", text) && text == std::to_string(g_targetEid)) {
+            UE_LOGI("building-state: the client's copy of the blocked wall (eid=%u) is gone; the wall is placed again", g_targetEid);
             PlaceWall();
         } else {
             Bounded(now, "no word of the client's copy of the blocked wall being gone");
@@ -497,7 +514,7 @@ void HostTick(coop::net::Session& session) {
         return;
     case Phase::WallOk:
         if (PS::Peek("bsd-ok2-1", text)) {
-            TellPlan(g_strike.stand, g_strike.target);
+            TellPlan(g_targetEid, g_strike.stand, g_strike.target);
             Enter(Phase::PlanTold);
         } else {
             Bounded(now, "no word of the client judging the wall's mark");

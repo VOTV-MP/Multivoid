@@ -67,6 +67,8 @@ void Enter(Phase p) {
     ForgetSends();
 }
 
+}  // namespace
+
 bool PeerSaid(const char* base, int slot) {
     std::string text;
     return PS::Peek((std::string(base) + "-" + std::to_string(slot)).c_str(), text);
@@ -77,13 +79,14 @@ bool SlotReady(N::Session& s, int slot) {
            !coop::join_window_baseline::IsLateWindowOpen(slot);
 }
 
-// ---- the boxes ----
-}  // namespace
-
 void HostTick(N::Session& session) {
     const uint64_t now = coop::net::NowMs();
     if (g.phaseMs == 0) g.phaseMs = now;
     WatchSends();
+    if (IsNailHitArm()) {
+        HitHostTick(session);
+        return;
+    }
     FVector spot{};
     switch (g_phase) {
     case Phase::WaitClients:

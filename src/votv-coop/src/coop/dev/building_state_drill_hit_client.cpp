@@ -1,6 +1,7 @@
 // coop/dev/building_state_drill_hit_client.cpp -- the building state drill's hit arms, the client's half: the walk to 80 cm in
-// front of the host's long wall, the aim at its copy, a crowbar in the hand, and the player's own swing every 600 ms until the
-// host says its judge has spoken. See coop/dev/building_state_drill.h; the host's half is building_state_drill_hit_host.cpp.
+// front of the host's long wall (or out from a nail's head), the aim at its copy, a crowbar in the hand, and the player's own swing
+// every 600 ms until the host says its judge has spoken. The nail hit arms run it too, aiming by a probe line instead of the
+// wall's use trace. See coop/dev/building_state_drill.h; the host's half is building_state_drill_hit_host.cpp.
 
 #include "building_state_drill_detail.h"
 
@@ -17,6 +18,7 @@
 #include "ue_wrap/actors/custom_wall.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/trace.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_pawn.h"
 #include "ue_wrap/engine/engine_player_verbs.h"
@@ -83,6 +85,9 @@ constexpr int      kAimTicks = 2;           // the player's trace is read on a t
 constexpr int      kMaxSwings = 40;          // the host's word must come within this many swings (24 s), else INVALID
 constexpr int      kSaidSwings = 3;           // the swings of a leg whose struck object is logged
 constexpr float    kHealthTol = 0.01f;
+constexpr float    kProbeBeyondCm = 10.f;   // the nail probe's line runs this far past the target, as the host's judge's does
+constexpr float    kDegToRad = 0.017453292f;
+constexpr uint8_t  kVisibilityChannel = 0;  // TraceTypeQuery1: the channel mainPlayer_C::attack traces
 constexpr const wchar_t* kCrowbar = L"crowbar";
 constexpr const wchar_t* kCrowbarClass = L"prop_crowbar_C";
 
@@ -145,11 +150,11 @@ void ReadPlan() {
     g_stand = {v[0], v[1], v[2]};
     g_target = {v[3], v[4], v[5]};
     if (!CopyOf(g_eid)) {
-        End(Outcome::Invalid, "the client holds no copy of the host's wall (eid=%u) at the plan", g_eid);
+        End(Outcome::Invalid, "the client holds no copy of the host's piece (eid=%u) at the plan", g_eid);
         return;
     }
     g_walk = coop::director::StartBackgroundWalk(g_stand, kReachCm, kWalkDeadlineS);
-    UE_LOGI("building-state: the client walks to (%.0f,%.0f,%.0f), 80 cm in front of the wall", static_cast<double>(g_stand.X),
+    UE_LOGI("building-state: the client walks to (%.0f,%.0f,%.0f), 80 cm in front of the piece", static_cast<double>(g_stand.X),
             static_cast<double>(g_stand.Y), static_cast<double>(g_stand.Z));
     To(Phase::Walking);
 }
@@ -158,7 +163,7 @@ void Walk() {
     const int state = g_walk ? g_walk->state.load() : 2;
     if (state == 0) return;
     if (state == 2) {
-        End(Outcome::Invalid, "the client could not walk to 80 cm in front of the wall");
+        End(Outcome::Invalid, "the client could not walk to 80 cm in front of the piece");
         return;
     }
     g_aimed = 0;
@@ -176,32 +181,78 @@ bool ReadCrowbarLength() {
     return true;
 }
 
+// The probe of the nail hit arms, before any swing claims anything: the client's own line on the Visibility channel from its camera
+// along its aim, as far as the target and a little past (the attack's own line, mainPlayer_C::attack), meets `copy`. A nail is no
+// use target, so the player's own hitResult is not the gate. `met` says what the line met when it is not the nail.
+struct ProbeMet {
+    std::wstring who;
+    float        fromTarget = 0.f;
+    bool         blocked = false;
+};
+
+bool ProbeNail(void* me, void* copy, ProbeMet& met) {
+    const FVector eye = E::GetCameraLocation();
+    const ue_wrap::FRotator rot = E::GetCameraRotation();
+    const float pitch = rot.Pitch * kDegToRad, yaw = rot.Yaw * kDegToRad;
+    const FVector aim{std::cos(pitch) * std::cos(yaw), std::cos(pitch) * std::sin(yaw), std::sin(pitch)};
+    const float dx = g_target.X - eye.X, dy = g_target.Y - eye.Y, dz = g_target.Z - eye.Z;
+    const float reach = std::sqrt(dx * dx + dy * dy + dz * dz) + kProbeBeyondCm;
+    const FVector end{eye.X + aim.X * reach, eye.Y + aim.Y * reach, eye.Z + aim.Z * reach};
+    ue_wrap::trace::Hit first;
+    if (!ue_wrap::trace::LineHitChannel(me, eye, end, kVisibilityChannel, nullptr, 0, &first)) {
+        End(Outcome::Invalid, "the client could not trace the nail probe's line");
+        return false;
+    }
+    met = ProbeMet{};
+    if (first.blocked && first.actor == copy) return true;
+    met.blocked = first.blocked;
+    if (first.blocked) {
+        met.who = first.actor && R::IsLive(first.actor) ? R::ClassNameOf(first.actor) : std::wstring(L"an unreadable actor");
+        const float px = first.point.X - g_target.X, py = first.point.Y - g_target.Y, pz = first.point.Z - g_target.Z;
+        met.fromTarget = std::sqrt(px * px + py * py + pz * pz);
+    }
+    return false;
+}
+
 void Aim(void* me) {
     void* const copy = CopyOf(g_eid);
+    const bool nail = IsNailHitArm();
     if (!copy) {
-        End(Outcome::Invalid, "the client's copy of the wall is gone while it aims");
+        End(Outcome::Invalid, "the client's copy of the %s is gone while it aims", nail ? "nail" : "wall");
         return;
     }
     Face(me);
-    if (!TraceOnCopy(me, copy)) {
+    ProbeMet met;
+    if (!(nail ? ProbeNail(me, copy, met) : TraceOnCopy(me, copy))) {
+        if (Done()) return;
         g_aimed = 0;
-        if (Expired(kAimBoundMs))
+        if (!Expired(kAimBoundMs)) return;
+        if (!nail) {
             End(Outcome::Invalid, "the client's own trace does not hit the wall's copy from 80 cm in front of it");
+        } else if (met.blocked) {
+            End(Outcome::Invalid, "the stand does not see the nail: the client's own line meets %ls, %.0f cm from the nail's point",
+                met.who.c_str(), static_cast<double>(met.fromTarget));
+        } else {
+            End(Outcome::Invalid, "the stand does not see the nail: the client's own line meets nothing");
+        }
         return;
     }
     if (++g_aimed < kAimTicks) return;
-    float health = 0.f;
-    if (!CW::ReadHealth(copy, health)) {
-        End(Outcome::Invalid, "the client could not read its copy's health");
-        return;
+    if (!nail) {
+        float health = 0.f;
+        if (!CW::ReadHealth(copy, health)) {
+            End(Outcome::Invalid, "the client could not read its copy's health");
+            return;
+        }
+        g_startHealth = health;
     }
-    g_startHealth = health;
     if ((CurrentArm() == Arm::WallHitFar || CurrentArm() == Arm::WallHitAir) && !ReadCrowbarLength()) return;
     if (!coop::dev::drill_hand::TakeIntoHandNow(kCrowbar, kCrowbarClass)) {
         End(Outcome::Invalid, "the crowbar could not be taken into the client's hand");
         return;
     }
-    UE_LOGI("building-state: the client's own trace is on the wall's copy and a crowbar is in its hand");
+    UE_LOGI("building-state: the client's own %s is on the %s's copy and a crowbar is in its hand", nail ? "line" : "trace",
+            nail ? "nail" : "wall");
     To(Phase::AwaitCrowbar);
 }
 
@@ -236,7 +287,7 @@ void Swing(void* me) {
         return;
     }
     if (coop::hit_target_building::UnboundCount() > 0) {
-        End(Outcome::Fail, "the client's copy of the wall is bound to no element, so its swing at it was lost");
+        End(Outcome::Fail, "the client's copy of the piece is bound to no element, so its swing at it was lost");
         return;
     }
 }
@@ -250,7 +301,7 @@ void Swinging(void* me) {
     void* const copy = CopyOf(g_eid);
     float health = 0.f;
     // The copy's own health falling says the host's state is in: no further swing, so the mark's health stays the copy's.
-    if (copy && CW::ReadHealth(copy, health) && health < g_startHealth - kHealthTol) g_stopped = true;
+    if (!IsNailHitArm() && copy && CW::ReadHealth(copy, health) && health < g_startHealth - kHealthTol) g_stopped = true;
     if (!copy) g_stopped = true;   // broken: the destroy is the leg's ending
     Face(me);
     if (g_stopped) {

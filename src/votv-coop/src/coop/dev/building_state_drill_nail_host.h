@@ -126,6 +126,8 @@ bool CarryRested(uint64_t now, const char* what);
 bool RunBrokenBody(void* nl);
 bool CallDamage(void* nl);
 bool PlaceSecondBox();
+// n7: where the nail's segment runs, from its own n(): `a` is its head (where it was driven in), `b` its tip.
+bool SegmentOf(void* nl, ue_wrap::FVector& a, ue_wrap::FVector& b);
 // n7: whether the nail's segment (the hammer's re-trace) passes through box 2's bounds. On: it does. Replaced: it did not, and
 // box 2 was set again on the floor under the nail's tip (check again once it rests). Ended: INVALID said (the second miss
 // names its numbers).

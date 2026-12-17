@@ -164,7 +164,7 @@ CFG_ENUM(building_state_drill, "building_state_drill", "dev", "off",
     "off|green|poster|poster_case_off|birth_off|xform_off|record_off|crack_off|inert_off|destroy_off|swap_destroy_off|replay_state_off|dupe_on_rejoin|client_build_off|build_hint_off|"
     "wall_hit|wall_hit_end|wall_hit_far|wall_hit_air|hit_off|"
     "nail|nail_birth_off|nail_unconstrain_off|nail_attach_off|nail_state_off|nail_inert_off|nail_dcancel_off|nail_destroy_off|"
-    "nail_pin_break|nail_hold_off|nail_replay_state_off",
+    "nail_pin_break|nail_hold_off|nail_replay_state_off|nail_hit|nail_hit_wall",
     "VOTVCOOP_BUILDING_STATE_DRILL",
     "Drill (the host and BOTH clients, the same value, the peers' folder VOTVCOOP_CAN_DIR absolute; run on a fresh host "
     "world with mp.py smoke --clients 2, the second client rejoining): the host's walls and posters are born, changed and "
@@ -196,7 +196,13 @@ CFG_ENUM(building_state_drill, "building_state_drill", "dev", "off",
     "nail bodies run, n5 FAILs. nail_dcancel_off: d1 and d2 run on a client, n6 FAILs. nail_destroy_off: no destroy for a "
     "nail, n6 FAILs. nail_pin_break: a nail pinned to the world is unconstrained too, n8 FAILs. nail_hold_off: the link "
     "does not wait for its ends, the boot selftest FAILs (no rig arm). nail_replay_state_off: the join replay sends no "
-    "state, n9 FAILs. Lines tagged building-state; the host ends on rig: VERDICT building-state PASS.")
+    "state, n9 FAILs. The nail hit arms measure what a client's swing at a nail strikes and what the host's judge says of it, with "
+    "ONE client and VOTVCOOP_BODY_PUSH_OFF=1 on both peers: nail_hit nails a pair of boxes (n1's) and nail_hit_wall nails a box to the "
+    "face of a wall the host builds (n8's); the client walks to a stand 80 cm out from the nail's head, checks that its own line "
+    "meets the nail, takes a crowbar and swings. Each swing's struck actor is logged on the client ('swing N struck ... copy=1' "
+    "when it is the nail); the host's first refusal that is no timing one ends the arm INVALID naming the reason; a served swing "
+    "must end the nail, send its destroy, leave one drop that reaches the client, and leave the client's copy gone. "
+    "Lines tagged building-state; the host ends on rig: VERDICT building-state PASS.")
 CFG_FLAG(building_state_drill_force_block, "building_state_drill_force_block", "dev", false,
     "VOTVCOOP_BUILDING_STATE_DRILL_FORCE_BLOCK",
     "Modifier (the HOST) of building_state_drill=wall_hit, wall_hit_end, wall_hit_far and wall_hit_air, never set in play: the "

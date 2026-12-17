@@ -1,0 +1,270 @@
+// coop/dev/building_state_drill_nail_hit_host.cpp -- the nail hit arms' host half (nail_hit, nail_hit_wall): the nail steps' own
+// geometry (a box pair nailed, or a box nailed to a wall's face), the plan the client walks and aims by, and the host's reading of
+// what a client's swing at the nail does. The swing and the plan are the hit arms' (building_state_drill_hit_host.cpp and
+// _hit_client.cpp); the end is judged as n6's is (building_state_drill_nail_client.cpp). See coop/dev/building_state_drill.h.
+
+#include "building_state_drill_nail_host.h"
+
+#include "coop/building/building_nail.h"
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/dev/building_state_drill.h"
+#include "coop/net/net_clock.h"
+#include "coop/net/protocol.h"
+#include "coop/net/session.h"
+#include "coop/player/hand_item.h"
+#include "coop/player/players_registry.h"
+#include "coop/props/host_spawn_watcher.h"
+#include "harness/autotest/peer_signal.h"
+#include "ue_wrap/core/asset_load.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_pawn.h"
+
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <string>
+
+namespace coop::dev::building_state_drill::detail::nail {
+namespace {
+
+namespace CJ = coop::dev::constraint_join_drill::detail;
+namespace DG = coop::dev::drill_ground;
+namespace PS = harness::autotest::peer_signal;
+namespace BS = coop::building_state;
+namespace E  = ue_wrap::engine;
+namespace N  = coop::net;
+using coop::rig_verdict::Outcome;
+using ue_wrap::FVector;
+using namespace host;
+
+constexpr float kStandCm = 80.f;   // the client stands this far out from the nail's head, along the nail's axis
+constexpr const wchar_t* kCrowbar = L"crowbar";
+
+enum class Phase : uint8_t {
+    WaitClient, MoveHost,
+    PairStart, PairRest,
+    WallStart, WallBorn, WallRest,
+    Nailed, Linked, PlanTold, Swinging, Dropped, GoneTold
+};
+
+Phase g_phase = Phase::WaitClient;
+float g_floorZ = 0.f;   // the floor the geometry stands on, as FindGround returned it
+
+void Enter(Phase p) {
+    g_phase = p;
+    g.phaseMs = coop::net::NowMs();
+    ForgetSends();
+}
+
+const char* ArmName() { return CurrentArm() == Arm::NailHitWall ? "nail_hit_wall" : "nail_hit"; }
+
+// The plan: the nail's own location is the point struck, and the client stands kStandCm out from it along the nail's axis on its
+// head side (the nail's A end, where it was driven in), at the height of a player standing on the floor. Told to the client with
+// the nail's element id; the host's judge of its intents is pointed at that id. False says INVALID.
+bool TellPlanOfNail() {
+    void* const nl = g.nail.Get();
+    void* const me = coop::players::Registry::Get().Local();
+    FVector a{}, b{}, at{};
+    if (!nl || !me || !SegmentOf(nl, a, b) || !E::TryGetActorLocation(nl, at)) {
+        End(Outcome::Invalid, "%s: the nail's segment or location could not be read for the plan", ArmName());
+        return false;
+    }
+    const float dx = b.X - a.X, dy = b.Y - a.Y;
+    const float flat = std::sqrt(dx * dx + dy * dy);
+    const float half = E::GetActorCharacterHalfHeight(me);
+    if (!(flat > 1.f) || !(half > 1.f)) {
+        End(Outcome::Invalid, "%s: the nail's axis has no flat run (%.1f cm) or the player's half height is unread (%.1f)", ArmName(),
+            static_cast<double>(flat), static_cast<double>(half));
+        return false;
+    }
+    const FVector stand{at.X - dx / flat * kStandCm, at.Y - dy / flat * kStandCm, g_floorZ + half};
+    UE_LOGI("%s %s plan: the nail at (%.1f,%.1f,%.1f), its axis (%.2f,%.2f) head to tip; the client stands at (%.1f,%.1f,%.1f), %.0f cm "
+            "out on the head side", kLog, ArmName(), static_cast<double>(at.X), static_cast<double>(at.Y), static_cast<double>(at.Z),
+            static_cast<double>(dx / flat), static_cast<double>(dy / flat), static_cast<double>(stand.X), static_cast<double>(stand.Y),
+            static_cast<double>(stand.Z), static_cast<double>(kStandCm));
+    hit::WatchTarget(g.nailEid);
+    hit::TellPlan(g.nailEid, stand, at);
+    return true;
+}
+
+// The served swing's outcome on the host's nail: still standing is the nail's own re-pairing (INVALID, not a defect); gone with no
+// destroy sent is the lane's defect (FAIL). True when the nail is gone and its destroy went out.
+bool NailEnded() {
+    void* const nl = g.nail.Get();
+    if (nl) {
+        BS::NailSuffix ends;
+        const bool read = coop::building_nail::SuffixOf(nl, ends);
+        End(Outcome::Invalid, "%s: the host served the swing and the nail stands: its re-trace found a second end (ends %u,%u)",
+            ArmName(), read ? ends.eidA : 0u, read ? ends.eidB : 0u);
+        return false;
+    }
+    if (!HasSent(N::kBuildingStateDestroy, g.nailEid)) {
+        End(Outcome::Fail, "%s: the host served a client's swing at the nail, the nail is gone and the lane sent no destroy of it",
+            ArmName());
+        return false;
+    }
+    return true;
+}
+
+}  // namespace
+
+void HitHostTick(N::Session& session) {
+    const uint64_t now = coop::net::NowMs();
+    if (g.phaseMs == 0) g.phaseMs = now;
+    const bool wall = CurrentArm() == Arm::NailHitWall;
+    FVector spot{};
+    switch (g_phase) {
+    case Phase::WaitClient:
+        if (!SlotReady(session, 1) || !PeerSaid("bsd-ready", 1)) {
+            Bounded(now, "no word that the client's replay settled");
+            return;
+        }
+        if (!coop::config::ResolveFlag(::coop::config_registry::rows::body_push_off)) {
+            End(Outcome::Invalid, "body_push_off must be set (VOTVCOOP_BODY_PUSH_OFF=1) on every peer");
+            return;
+        }
+        g.boxCls = ue_wrap::asset_load::LoadObjectByPath(CJ::kBoxPath);
+        g.nailCls = ue_wrap::asset_load::LoadObjectByPath(CJ::kNailPath);
+        if (!g.boxCls || !g.nailCls) {
+            End(Outcome::Invalid, "a class did not load (box=%d nail=%d)", g.boxCls ? 1 : 0, g.nailCls ? 1 : 0);
+            return;
+        }
+        Enter(Phase::MoveHost);
+        return;
+
+    // A fresh game stands the host on the KPP gate's booth: it walks to the base bed first, as n1 does, for open ground.
+    case Phase::MoveHost:
+        if (!g.bedWalk) {
+            g.bedWalk = StartBedWalk("the host");  // null: INVALID said
+            return;
+        }
+        if (BedWalkState(*g.bedWalk, "the host") <= 0) return;
+        Enter(wall ? Phase::WallStart : Phase::PairStart);
+        return;
+
+    // ---- nail_hit: the box pair of n1, nailed ----
+    case Phase::PairStart:
+        if (!Due(now) || !FindGround(spot) || !SpawnPair(spot, "NH")) return;
+        g_floorZ = spot.Z;
+        RestartRest();
+        Enter(Phase::PairRest);
+        return;
+    case Phase::PairRest:
+        if (!Rested(now, "nail_hit: the pair at rest")) return;
+        switch (NailPair("NH")) {
+        case Nailed::Yes: Enter(Phase::Nailed); break;
+        case Nailed::Again: Enter(Phase::PairStart); break;
+        case Nailed::Ended: break;
+        }
+        return;
+
+    // ---- nail_hit_wall: n8's box nailed to the face of a wall the host builds ----
+    case Phase::WallStart:
+        if (!Due(now) || !FindGround(spot) || !SpawnWall(spot)) return;
+        g_floorZ = spot.Z;
+        Enter(Phase::WallBorn);
+        return;
+    case Phase::WallBorn:
+        g.wallEid = EidOf(g.wall.Get());
+        if (!g.wall.Get()) {
+            End(Outcome::Invalid, "nail_hit_wall: the wall ended before its birth was sent");
+            return;
+        }
+        if (!g.wallEid || !HasSent(N::kBuildingStateBirth, g.wallEid)) {
+            Bounded(now, "nail_hit_wall: the lane's birth of the wall");
+            return;
+        }
+        if (!BoxByWall()) return;
+        RestartRest();
+        Enter(Phase::WallRest);
+        return;
+    case Phase::WallRest:
+        if (Rested(now, "nail_hit_wall: the box by the wall at rest") && NailWall()) Enter(Phase::Nailed);
+        return;
+
+    // ---- both: the nail stands; the client's copy links (n6's setup mark); then the plan ----
+    case Phase::Nailed:
+        if (!BirthSent()) {
+            Bounded(now, "nail_hit: the lane sent no birth of the nail");
+            return;
+        }
+        if (!Refresh() || !AllStable(kQuietTicks) || !AllClosed()) {
+            Bounded(now, "nail_hit: the boxes at rest after the nail");
+            return;
+        }
+        if (SayNail(kStepPair2, g.nail.Get(), g.nailEid, g.box[0].ref.Get(), wall ? g.wall.Get() : g.box[1].ref.Get()))
+            Enter(Phase::Linked);
+        return;
+    case Phase::Linked:
+        if (!PeerSaid("bsd-n6a", 1)) {
+            Bounded(now, "nail_hit: no word of the client's copy of the nail linking");
+            return;
+        }
+        if (TellPlanOfNail()) Enter(Phase::PlanTold);
+        return;
+
+    // ---- the swings: the client takes the crowbar once its own line meets the nail's copy; the host reads each intent ----
+    case Phase::PlanTold: {
+        if (coop::hand_item::HeldItem(1) != kCrowbar) {
+            Bounded(now, "nail_hit: the crowbar never showed in the client's hand");
+            return;
+        }
+        if (!g.nail.Get() || !E::TryGetActorLocation(g.nail.Get(), g.spot)) {
+            End(Outcome::Invalid, "%s: the nail's location could not be read before the swings", ArmName());
+            return;
+        }
+        // Armed before the swing, which ends the nail at a tick of the client's choosing: the drop's spawn is then on record.
+        coop::host_spawn_watcher::dev::ArmSpawnRecord(true);
+        PS::Mark("bsd-crowbar-1");
+        UE_LOGI("%s %s: the host saw the crowbar in slot 1's hand", kLog, ArmName());
+        Enter(Phase::Swinging);
+        return;
+    }
+    case Phase::Swinging: {
+        // The first refusal that is no timing one is what this arm measures: said at once, with the judge's counts.
+        if (const char* bad = hit::BadReason()) {
+            End(Outcome::Invalid, "%s: the host refused a client's swing at the nail: '%s' (%s); for 'not on target' the first blocker "
+                                  "is the 'piece swing' line of hit_judge above", ArmName(), bad, hit::JudgedText().c_str());
+            return;
+        }
+        if (!hit::ServedSeen()) {
+            char text[200];
+            std::snprintf(text, sizeof(text), "nail_hit: the host served no swing of the client's (%s)", hit::JudgedText().c_str());
+            Bounded(now, text);
+            return;
+        }
+        if (!NailEnded()) return;
+        hit::TellJudged(g.nailEid, "served");
+        Enter(Phase::Dropped);
+        return;
+    }
+    case Phase::Dropped: {
+        // n6's instruments: the drop is found where the nail stood and its PropSpawn proven sent (the record armed before the swing).
+        if (!Due(now)) {
+            Bounded(now, "nail_hit: the host's drop");
+            return;
+        }
+        void* const drop = DG::NearestOf(kDropClass, g.spot, kDropWithinCm);
+        const uint32_t dropEid = drop ? EidOf(drop) : 0u;
+        if (!dropEid || !coop::host_spawn_watcher::dev::SpawnSent(dropEid)) {
+            Bounded(now, "nail_hit: the host's drop and its spawn going out");
+            return;
+        }
+        coop::host_spawn_watcher::dev::ArmSpawnRecord(false);
+        if (SayNail(kStepEndGone, nullptr, g.nailEid, g.box[0].ref.Get(), drop, dropEid)) Enter(Phase::GoneTold);
+        return;
+    }
+    case Phase::GoneTold:
+        if (PeerSaid("bsd-n6", 1)) {
+            End(Outcome::Pass, "%s: a client's swing at the host's nail reached the host as a hit, the nail ended and its destroy was "
+                               "sent, the client's copy is gone, and it made no drop of its own beside the host's", ArmName());
+            return;
+        }
+        Bounded(now, "nail_hit: no word of the client judging the nail's end");
+        return;
+    }
+}
+
+}  // namespace coop::dev::building_state_drill::detail::nail

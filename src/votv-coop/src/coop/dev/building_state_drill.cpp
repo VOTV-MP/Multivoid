@@ -69,6 +69,8 @@ Arm CurrentArm() {
         if (v == "nail_pin_break") return Arm::NailPinBreak;
         if (v == "nail_hold_off") return Arm::NailHoldOff;
         if (v == "nail_replay_state_off") return Arm::NailReplayStateOff;
+        if (v == "nail_hit") return Arm::NailHit;
+        if (v == "nail_hit_wall") return Arm::NailHitWall;
         return Arm::Off;
     }();
     return arm;
@@ -82,11 +84,13 @@ bool SkipsAdoption() { return CurrentArm() == Arm::DupeOnRejoin && detail::IsRej
 
 namespace detail {
 
+bool IsNailHitArm() { return CurrentArm() == Arm::NailHit || CurrentArm() == Arm::NailHitWall; }
+
 // The two h8 reds skip no send, so they too are judged as the green is.
 bool IsGreenArm() {
     const Arm a = CurrentArm();
     return a == Arm::Green || a == Arm::Nail || a == Arm::ClientBuildOff || a == Arm::BuildHintOff ||
-           a == Arm::Poster || IsHitArm();
+           a == Arm::Poster || IsHitArm() || IsNailHitArm();
 }
 
 bool IsPosterArm() {

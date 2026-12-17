@@ -405,21 +405,24 @@ bool JudgePair2(const Held& h) {
     return true;
 }
 
-// n6: the host destroyed an end: the nail is gone and no drop of this peer's own stands beside it.
+// n6: the host destroyed an end: the nail is gone and no drop of this peer's own stands beside it. The nail hit arms end the same
+// way, by a client's swing: the host's nail was destroyed and its destroy sent.
 bool JudgeEndGone(const Held& h) {
     const BS::NailMark& m = h.m;
+    const char* const step = IsNailHitArm() ? "nail_hit" : "n6";
     if (NailCopy(m.nailEid)) {
-        End(Outcome::Fail, "n6: the host destroyed the pair's end and its nail, and the copy of eid=%u still stands at the mark", m.nailEid);
+        End(Outcome::Fail, "%s: the host destroyed the nail (%s), and the copy of eid=%u still stands at the mark", step,
+            IsNailHitArm() ? "a client's swing" : "the pair's end", m.nailEid);
         return true;
     }
     const float dc = LocalDropNear(g_endSpot);
     const float dh = LocalDropNear(FVector{m.poseB[0], m.poseB[1], m.poseB[2]});
     if (dc >= 0.f || dh >= 0.f) {
-        End(Outcome::Fail, "n6: a nailDrop with no element id stands %.1f cm from the copy's last spot and %.1f cm from the host's drop: "
-                           "this client made a drop of its own", static_cast<double>(dc), static_cast<double>(dh));
+        End(Outcome::Fail, "%s: a nailDrop with no element id stands %.1f cm from the copy's last spot and %.1f cm from the host's drop: "
+                           "this client made a drop of its own", step, static_cast<double>(dc), static_cast<double>(dh));
         return true;
     }
-    Ok("n6");
+    Ok(step);
     PS::Mark(Named("bsd-n6").c_str());
     return true;
 }
@@ -577,6 +580,7 @@ void ClientTick() {
     ++g_tick;
     BedTick();
     PollEnds();
+    if (IsNailHitArm()) hit::ClientTick();   // the walk, the probe and the swings; the marks below judge the nail and its end
     while (!g_held.empty() && !Done()) {
         Held& h = g_held.front();
         const bool late = coop::net::NowMs() - h.atMs >= kBoundMs;

@@ -53,6 +53,8 @@ void End(coop::rig_verdict::Outcome o, const char* fmt, Args... args) {
 
 // The drill is the green (a refused send is a bound: INVALID) and not a red that skips a send on purpose.
 bool IsGreenArm();
+// nail_hit or nail_hit_wall: the nail steps' geometry with the hit arms' swing (building_state_drill_nail_hit_host.cpp).
+bool IsNailHitArm();
 // The poster arm or its red: one client, the host's poster alone.
 bool IsPosterArm();
 // The host element id of a piece or prop actor, 0 when it has none.
@@ -113,6 +115,18 @@ void ClientOnMark(const coop::building_state::Decoded& op);
 namespace hit {
 void HostTick(coop::net::Session& session);
 void ClientTick();
+
+// The host's reading of the intents a client's swings send, for any target element id (the wall's, or a nail's for the nail hit
+// arms). WatchTarget points the host's judge-observer at `eid`; the rest read what it saw: whether any was served, the first
+// refusal that is no timing one ("no eye" and "not facing" are swung again), and the counts as a line.
+void WatchTarget(uint32_t eid);
+bool ServedSeen();
+const char* BadReason();
+std::string JudgedText();
+// The plan the client walks and aims by: the target's element id, where it stands, and the point it strikes. TellJudged is the
+// host's word that its judge has spoken on `eid`, which stops the client's swings.
+void TellPlan(uint32_t eid, const ue_wrap::FVector& stand, const ue_wrap::FVector& target);
+void TellJudged(uint32_t eid, const char* what);
 }  // namespace hit
 
 // ---- building_state_drill_nail_host.cpp and _client.cpp: the nail steps (n1..n9) run in place of the wall's ----
@@ -137,8 +151,14 @@ constexpr uint8_t kStepJoinFirst = 14;  // n9: the first pair, broken, stands on
 constexpr uint8_t kStepJoinNew = 15;    // n9: the pair nailed in the join window stands once
 
 void HostTick(coop::net::Session& session);
+// The nail hit arms' host tick (building_state_drill_nail_hit_host.cpp), run in place of n1..n9's.
+void HitHostTick(coop::net::Session& session);
 // The slot's world was captured just now: the rejoin's capture is the one the host nails the join-window pair after.
 void HostNoteCaptured(int slot);
+// The client in `slot` has posted the peer signal `<base>-<slot>`.
+bool PeerSaid(const char* base, int slot);
+// The slot's world is ready, its props' join bracket is closed and its late window is shut.
+bool SlotReady(coop::net::Session& s, int slot);
 // A nail mark came off the wire: queued for the judge, which waits on the named product events.
 void ClientOnMark(const coop::building_state::Decoded& op);
 void ClientTick();
