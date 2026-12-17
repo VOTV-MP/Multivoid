@@ -74,7 +74,7 @@ Check 'baseline (tree as it stands)' $false (Invoke-Gate)
 
 # Negative control -- prose the row has no business reading.
 Reset-Sandbox
-Edit-File 'README.md' 'Each machine''s engine' 'Every machine''s engine'
+Edit-File 'README.md' 'The host is authoritative for the world' 'The host is in charge of the world'
 Check 'negative control (unrelated edit)' $false (Invoke-Gate)
 
 # The reliable-kind claim drifts from the enum.
@@ -107,14 +107,14 @@ Check 'M5 new ReliableKind, README silent' $true (Invoke-Gate)
 
 # The sentence is reworded away -- the fault that opened this debt.
 Reset-Sandbox
-Edit-File 'README.md' "Transport is GameNetworkingSockets: $streamCount unreliable pose and state streams, a voice stream beside" `
-    'Transport is GameNetworkingSockets, carrying pose streams and a reliable channel beside'
+Edit-File 'README.md' "The network carries $streamCount unreliable pose and state streams, a voice stream," `
+    'The network carries pose streams, a voice stream,'
 Check 'M6 sentence reworded away' $true (Invoke-Gate)
 
 # The count stated twice: two claims that can drift apart, of which the row
 # would only ever read the first.
 Reset-Sandbox
-Edit-File 'README.md' 'performs.' "performs. The wire carries $kindCount message kinds."
+Edit-File 'README.md' 'performs it.' "performs it. The wire carries $kindCount message kinds."
 Check 'M7 kinds claim stated twice' $true (Invoke-Gate)
 
 # An enumerator written WITHOUT a value is still an enumerator: C++ increments it
