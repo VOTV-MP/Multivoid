@@ -9,13 +9,19 @@
 #include "coop/element/intent_authority.h"  // IntentTarget: a repair's presser within reach of its box
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/player/players_registry.h"  // kMaxPeers
 #include "coop/player/roster_ledger.h"     // PerSlotState
 
+#include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/call.h"
+#include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
+#include "ue_wrap/desk/sat_console.h"        // RootPanel: the console a client rings
 #include "ue_wrap/devices/serverbox.h"
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/economy.h"           // AddPoints and the saveSlot: the repair reward, paid on the host
@@ -48,6 +54,7 @@ constexpr auto      kSayEvery       = std::chrono::seconds(10);
 UE_FACT_FN(kRowBreakServer, "serverbox_sync", L"serverBox_C", L"breakServer", Declared);
 UE_FACT_FN(kRowBreakType, "serverbox_sync", L"serverBox_C", L"break_type", Declared);
 UE_FACT_FN(kRowFix, "serverbox_sync", L"serverBox_C", L"fix", Declared);
+UE_FACT_FN(kRowServerAlert, "serverbox_sync", L"panel_SATconsole_C", L"Server Alert", Declared);
 UE_FACT_FN(kRowAddPoints, "serverbox_sync", L"lib_C", L"addPoints", Declared);
 constexpr int kTagBreak = 0x53424231;  // 'SBB1'
 constexpr int kTagType  = 0x53425432;  // 'SBT2'
@@ -145,6 +152,59 @@ bool SendStateTo(coop::net::Session* s, int slot) {
 }
 
 // ---- client apply ---------------------------------------------------------------------------------
+// The SAT console's server alarm (its `serverDown`): the console's own Server Alert starts it when a server breaks while the
+// desk is on and holds the Server Alert module (byte 1). Only the host breaks servers, so it rang there alone; its e-mail
+// reaches the client by the mail lane (Ghezra/Multivoid issue 73). The host's alert that rang is told as event cue 145, and each
+// client rings its own console's. Only the start is told: the alarm is a one-shot (the SoundWave `serverDown`, 1.3 s, not
+// looping, read on the rig), and no game function stops it (the Server Alert's Activate and the terminal's alert entries' Play
+// are its only calls), so a fix or the desk turned off leaves it to play out on the host as on a client.
+constexpr uint32_t kCueServerAlert = 145;
+// A console's `serverDown` component; the offset is resolved once for the console's class.
+ue_wrap::CachedObjRef g_alarmCls;
+int32_t g_offServerDown = -1;
+void* ServerDown(void* sat) {
+    if (!sat || !R::IsLive(sat)) return nullptr;
+    void* const cls = R::ClassOf(sat);
+    if (!g_alarmCls.Is(cls)) {
+        g_offServerDown = R::FindPropertyOffset(cls, L"serverDown");
+        if (g_offServerDown < 0) return nullptr;
+        g_alarmCls.Set(cls);
+    }
+    void* const comp = *reinterpret_cast<void**>(static_cast<char*>(sat) + g_offServerDown);
+    return comp && R::IsLive(comp) ? comp : nullptr;
+}
+bool ComponentActive(void* comp) {
+    bool on = false;
+    return comp && ue_wrap::component_calls::IsActive(comp, on) && on;
+}
+uint32_t g_alertsSent = 0, g_alertsRung = 0, g_alertsRangHere = 0;
+// [dev] server_alert_cue_off: the host's alarm that rang tells no client (the server alert drill's red).
+bool AlertCueOff() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::server_alert_cue_off);
+    return s;
+}
+// [dev] server_alert_ring_off: a client takes the host's cue and rings nothing (the drill's client red).
+bool AlertRingOff() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::server_alert_ring_off);
+    return s;
+}
+
+// HOST: its console's Server Alert ran; when it rang the alarm, every client is told.
+void OnServerAlertPost(const sg::Call& c) {
+    auto* s = HostSession();
+    void* const comp = s ? ServerDown(c.object) : nullptr;
+    const bool rang = comp && ComponentActive(comp);
+    static uint32_t s_ran = 0;
+    if (s && ++s_ran <= 3) UE_LOGI("serverbox_sync: HOST the console's Server Alert ran (its alarm on %d)", rang ? 1 : 0);
+    if (!rang) return;
+    ++g_alertsRangHere;
+    if (AlertCueOff()) return;
+    coop::net::EventCuePayload q{};
+    q.cueId = kCueServerAlert;
+    if (s->SendReliable(coop::net::ReliableKind::EventCue, &q, sizeof(q)) && ++g_alertsSent <= 3)
+        UE_LOGI("serverbox_sync: HOST the console's server alarm rang -- every client told");
+}
+
 void ApplyState(const coop::net::ServerStatePayload& p) {
     // The totals, so the SAT console's sv.*/tw.* queries read the host's.
     SB::Aggregates agg;
@@ -295,6 +355,7 @@ struct Watch {
     const ue_wrap::facts::Function* row;
     int            tag;
     sg::PreFn      pre;
+    sg::PostFn     post = nullptr;
     bool           registered = false;
     bool           settled = false;
 };
@@ -303,6 +364,7 @@ Watch g_watches[] = {
     {&kRowBreakType, kTagType, &OnBreakPre},
     {&kRowFix, kTagFix, &OnFixPre},
     {&kRowAddPoints, 0x53425034 /* 'SBP4' */, &OnRewardPre},
+    {&kRowServerAlert, 0x53424135 /* 'SBA5' */, nullptr, &OnServerAlertPost},
 };
 bool g_watchesSettled = false;
 
@@ -313,7 +375,7 @@ void DriveWatches() {
     for (Watch& w : g_watches) {
         if (w.settled) continue;
         if (!w.registered) {
-            w.registered = sg::WatchName(*w.row, w.tag, w.pre, nullptr);
+            w.registered = sg::WatchName(*w.row, w.tag, w.pre, w.post);
             if (!w.registered) {
                 w.settled = true;
                 UE_LOGE("serverbox_sync: the gate took no watch on %ls::%ls -- a client authors that verb",
@@ -432,6 +494,16 @@ void OnRepair(const coop::net::ServerRepairPayload& payload, int senderPeerSlot)
     BroadcastIfChanged(s, "a client's repair");
 }
 
+bool OnCue(const coop::net::EventCuePayload& p) {
+    if (p.cueId != kCueServerAlert) return false;
+    if (!ClientSession() || AlertRingOff()) return true;
+    // The desk's root console: the one whose Server Alert the game's break_type calls.
+    void* const comp = ServerDown(ue_wrap::sat_console::RootPanel());
+    if (comp && ue_wrap::component_calls::Activate(comp) && ++g_alertsRung <= 3)
+        UE_LOGI("serverbox_sync: CLIENT the host's server alarm rang this console's");
+    return true;
+}
+
 void OnDisconnect() {
     if (g_counts.refusedBreaks || g_counts.refusedFixes || g_counts.repairsSent || g_counts.repairsRun ||
         g_counts.repairsRefused)
@@ -448,6 +520,12 @@ void OnDisconnect() {
     g_session.store(nullptr, std::memory_order_release);
 }
 
-Counts LaneCounts() { return g_counts; }
+Counts LaneCounts() {
+    Counts c = g_counts;
+    c.alertsSent = g_alertsSent;
+    c.alertsRangHere = g_alertsRangHere;
+    c.alertsRung = g_alertsRung;
+    return c;
+}
 
 }  // namespace coop::serverbox_sync
