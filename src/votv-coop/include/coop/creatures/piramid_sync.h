@@ -113,6 +113,23 @@ void ApplyMirrorWispTarget(void* actor, uint32_t wispEid);
 // [dev] What the pyramid drill (coop/dev/pyramid_drill) reads, this session's counts: the bodies a client
 // refused; the host's gathers its watch saw, and the ones it relayed; the relays a client received, the
 // replays that left the mirror gathering, and the ones dropped at their deadline. Game thread.
+//
+// The entry route's facts (pyramid_gather_entry on, never in play): the replay enters the mirror's event graph at the gather's
+// commit (ExecuteUbergraph_piramid2, entry 6733) the moment both mirrors resolve, with no wait on the distance. `applied` once the route ran for a relay, `called` when its graph call was made; `gatheringNow` and `notWalking` and `wispGathered` as read right after it;
+// `nextRead` once the next tick read `gatheringNext`; `notifyBegin` the montage's "begin" notifies seen; `endedWithoutBegin`
+// when the gathering fell with none.
+struct EntryReads {
+    bool enabled;
+    bool applied;
+    bool called;
+    bool gatheringNow;
+    bool notWalking;
+    bool wispGathered;
+    bool nextRead;
+    bool gatheringNext;
+    bool endedWithoutBegin;
+    int notifyBegin;
+};
 struct DrillReads {
     unsigned long long refused;
     int gatherSeen;
@@ -120,6 +137,7 @@ struct DrillReads {
     int arrived;
     int replayed;
     int replayDropped;
+    EntryReads entry;
 };
 DrillReads ReadForDrill();
 
