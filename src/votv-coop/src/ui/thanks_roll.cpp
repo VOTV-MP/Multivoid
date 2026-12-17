@@ -29,6 +29,7 @@
 
 #include <chrono>
 #include <cmath>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -63,15 +64,19 @@ struct Fit { int32_t ptLess; float gutter; };
 constexpr Fit kFits[] = {{0, 16.f}, {0, 10.f}, {1, 10.f}, {1, 6.f}, {2, 6.f}, {3, 4.f}};
 constexpr int32_t kMinPt = 6;
 // What the game's own credits text block ("Founder / Head of Development: ...", bottom left of the
-// menu) says of its type: the face, the size, the colour with its opacity, and the shadow (none, in
-// the dump: the kit's own black shadow is overwritten with the game's). The roll reads them
-// off that live widget at every build, so it follows the game; these are the values of the game's
-// dump, used only when the widget cannot be found. Every line of the roll, the title included, is
-// set in it. The section colours of the data file are not used: the file keeps them for the builds
-// that still draw them, and this roll ignores them.
+// menu) says of its type: the font struct (face, typeface name, size), the line height, the colour
+// with its opacity, and the shadow (none, in the dump: the kit's own black shadow is overwritten
+// with the game's). The roll reads them off that live widget at every build, so it follows the
+// game; the colour and shadow below are the values of the game's dump, used only when the widget
+// cannot be found. Every line of the roll, the title included, is set in it. The section colours
+// of the data file are not used: the file keeps them for the builds that still draw them, and
+// this roll ignores them.
+constexpr size_t kFontBytes = 0x80;  // room for the font struct's reflected members
 struct TextStyle {
-    void*   font = nullptr;  // the FontObject; null keeps the face the kit sets (the menu font)
     int32_t pt = 10;
+    uint8_t font[kFontBytes] = {};  // the live block's reflected font members, at their own offsets
+    bool    haveFont = false;
+    float   lineHeight = 0.9f;
     ue_wrap::FLinearColor colour{0.5f, 0.5f, 0.5f, 0.5f};
     ue_wrap::FVector2D shadowOffset{0.f, 0.f};
     ue_wrap::FLinearColor shadowColour{0.f, 0.f, 0.f, 0.f};
@@ -118,25 +123,60 @@ std::wstring Wide(const std::string& utf8) {
     return coop::text::FromUtf8Lossy(utf8.data(), utf8.size());  // the list's parser refused ill-formed text
 }
 
-// Reads the game's credits block off the live menu. A block that is not there, or that reads as no
-// type at all, leaves the dump's values and says so once.
+// The text block's layout as the engine reflects it, resolved once from the first live credits
+// block: the members of its font struct, and the line height. A member the engine does not reflect
+// is said once and the roll keeps the kit's value for it (for the font struct that is the menu
+// font at the credits size). The font struct is copied member by member, never as one block: its
+// composite-font shared pointer is not reflected, and a raw copy would alias it with no reference.
+struct BlockLayout {
+    bool resolved = false;
+    std::vector<R::StructFieldInfo> fontMembers;
+    int32_t lineHeightOff = -1;
+};
+BlockLayout g_layout;
+
+void ResolveBlockLayout(void* blockClass) {
+    g_layout.resolved = true;
+    void* fontStruct = R::PropertyInnerStruct(blockClass, L"Font");
+    if (fontStruct) g_layout.fontMembers = R::EnumerateStructFields(fontStruct);
+    if (g_layout.fontMembers.empty())
+        UE_LOGW("thanks_roll: the text block's Font struct is not reflected -- the roll keeps the "
+                "kit's face and typeface");
+    g_layout.lineHeightOff = R::FindPropertyOffset(blockClass, L"LineHeightPercentage");
+    if (g_layout.lineHeightOff < 0)
+        UE_LOGW("thanks_roll: the text block's LineHeightPercentage is not reflected -- the roll "
+                "keeps the kit's line height");
+}
+
+// Reads the game's credits block off the live menu. A block that is not there, is not a text
+// block, or reads as no type at all leaves the dump's values and says so once.
 void ReadCreditsStyle(void* menu) {
     static bool said = false;
+    static R::InstanceOffset creditsOff{P::name::UiMenuCreditsTextProp};  // resolved once per menu class
     g_style = TextStyle{};
-    void* cls = R::ClassOf(menu);
-    const int32_t off = cls ? R::FindPropertyOffset(cls, P::name::UiMenuCreditsTextProp) : -1;
+    const int32_t off = creditsOff.Of(menu);
     const auto* block = static_cast<const uint8_t*>(NS::ReadPtr(menu, off));
-    const int32_t pt = block ? *reinterpret_cast<const int32_t*>(block + P::off::UTextBlock_Font +
+    void* blockClass = block ? R::ClassOf(const_cast<uint8_t*>(block)) : nullptr;
+    const bool isText = blockClass && R::ClassNameOf(const_cast<uint8_t*>(block)) == P::name::TextBlockClass;
+    const int32_t pt = isText ? *reinterpret_cast<const int32_t*>(block + P::off::UTextBlock_Font +
                                                                   P::off::FSlateFontInfo_Size)
-                             : 0;
+                              : 0;
     if (pt < 1 || pt > 100) {
         if (!said) UE_LOGW("thanks_roll: the game's credits text block was not found -- the roll "
                            "keeps the values of the game's dump");
         said = true;
         return;
     }
+    if (!g_layout.resolved) ResolveBlockLayout(blockClass);
     g_style.pt = pt;
-    g_style.font = *reinterpret_cast<void* const*>(block + P::off::UTextBlock_Font);
+    for (const R::StructFieldInfo& m : g_layout.fontMembers) {
+        if (m.offset < 0 || m.size <= 0 || static_cast<size_t>(m.offset + m.size) > kFontBytes) continue;
+        std::memcpy(g_style.font + m.offset, block + P::off::UTextBlock_Font + m.offset,
+                    static_cast<size_t>(m.size));
+        g_style.haveFont = true;
+    }
+    if (g_layout.lineHeightOff >= 0)
+        g_style.lineHeight = *reinterpret_cast<const float*>(block + g_layout.lineHeightOff);
     g_style.colour = *reinterpret_cast<const ue_wrap::FLinearColor*>(block + P::off::UTextBlock_ColorAndOpacity);
     g_style.shadowOffset = *reinterpret_cast<const ue_wrap::FVector2D*>(block + P::off::UTextBlock_ShadowOffset);
     g_style.shadowColour =
@@ -145,15 +185,29 @@ void ReadCreditsStyle(void* menu) {
 
 int32_t PtFor(int32_t ptLess) { return g_style.pt - ptLess < kMinPt ? kMinPt : g_style.pt - ptLess; }
 
-// A text block of the roll in the credits block's type, at `ptLess` points under its size.
+// A text block of the roll in the credits block's type, at `ptLess` points under its size. Built
+// as the kit builds one (native_screen AddText), but the type is written BEFORE the block joins
+// its parent: UMG bakes a block's properties into Slate when it is attached.
 void* AddText(void* panel, const wchar_t* text, int32_t ptLess) {
-    void* block = NS::AddText(panel, text, PtFor(ptLess), g_style.colour, NS::kJustLeft, 0.f);
+    void* block = NS::Spawn(P::name::TextBlockClass, panel);
     if (!block) return nullptr;
+    const int32_t pt = PtFor(ptLess);
+    U::StyleTextBlock(block, pt, g_style.colour, NS::kJustLeft);
     auto* d = static_cast<uint8_t*>(block);
-    if (g_style.font) *reinterpret_cast<void**>(d + P::off::UTextBlock_Font) = g_style.font;
+    if (g_style.haveFont) {
+        for (const R::StructFieldInfo& m : g_layout.fontMembers)
+            if (m.offset >= 0 && m.size > 0 && static_cast<size_t>(m.offset + m.size) <= kFontBytes)
+                std::memcpy(d + P::off::UTextBlock_Font + m.offset, g_style.font + m.offset,
+                            static_cast<size_t>(m.size));
+        *reinterpret_cast<int32_t*>(d + P::off::UTextBlock_Font + P::off::FSlateFontInfo_Size) = pt;
+    }
+    if (g_layout.lineHeightOff >= 0)
+        *reinterpret_cast<float*>(d + g_layout.lineHeightOff) = g_style.lineHeight;
     *reinterpret_cast<ue_wrap::FVector2D*>(d + P::off::UTextBlock_ShadowOffset) = g_style.shadowOffset;
     *reinterpret_cast<ue_wrap::FLinearColor*>(d + P::off::UTextBlock_ShadowColorAndOpacity) =
         g_style.shadowColour;
+    E::SetWidgetText(block, text);
+    U::AddChild(panel, block);
     return block;
 }
 

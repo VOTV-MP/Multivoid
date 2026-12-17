@@ -73,19 +73,21 @@ while the master has no released record. The MULTIPLAYER button itself is white,
 
 Under those labels the menu rolls the thanks list (`ui/thanks_roll`): the people the mod thanks.
 Every line, the title included, is set in the game's own credits text block (the one in the
-bottom-left corner): its font, size and colour are read off that live widget at every build, and the
+bottom-left corner): its font, line height, size, colour and shadow are read off that live widget at every build, and the
 section colours of the file are ignored. Below the title every section of the file is a column, in
 the file's order: the section's title as a fixed header, then its names, each behind a dash as the
 game lists its own supporters. A column rolls only when its names do not fit the window's rows (the team's four stand still), and
 each rolling column loops on its own. The game seats the roll's container in a canvas slot 500
 units wide, so the roll reads back what its window asked for against what it was given and, when
-that is short, is built again with a narrower gutter and then a smaller font, so no name is cut.
+that is short, is built again with a narrower gutter and then a smaller font. A name is not cut
+while one of the six sizes fits; when even the smallest does not, the roll logs a warning and keeps it.
 It is the game's idiom, a vertical credit roll printed twice
 so the loop has no seam, with two differences. A column that fits its window stands still; and the roll
 moves by a render translation, only when the offset has changed by a whole unit, where the game
-moves a canvas slot every frame. `[V]` on the title screen that is about 28 engine calls a
-second beside the 120 the menu tick already made, at an unchanged 120 fps; in a world it is
-none, because the roll is a child of the menu.
+moves a canvas slot every frame. By the code that is one render translation per rolling column
+for each whole unit moved, at 1.5 lines a second: about 1.5 line heights in units (a line is
+roughly 12 to 14) per second per column, not measured; in a world it is none, because the roll
+is a child of the menu.
 
 The names are data, never code (`coop/thanks/thanks_list`). One text file,
 `assets/thanks/thanks.txt`, is embedded in the build and also served by the master, so a name
