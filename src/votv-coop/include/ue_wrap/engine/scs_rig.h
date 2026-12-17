@@ -14,6 +14,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <vector>
 
 namespace ue_wrap::scs_rig {
@@ -35,5 +36,22 @@ namespace ue_wrap::scs_rig {
 // TemplateFlag resolves BY NAME -- a byte heuristic cannot survive two flags in one packed byte.
 int InstantiateCosmetics(void* actor, void* meshComp, void* rootComp,
                          void* bpClass, std::vector<void*>& outComponents);
+
+// A class (or its construction script) whose load has not finished, or one not live: its nodes are not to be walked yet,
+// and InstantiateCosmetics makes nothing of it. Game thread.
+bool StillLoading(void* bpClass);
+
+// What this process's construction-script walks met, for the skin rig drill.
+struct WalkCounts {
+    uint32_t loadingWaits = 0;     // a class or script still loading, so not walked (StillLoading answered true)
+    uint32_t nonSceneSkipped = 0;  // a template that is no scene component: no transform read
+    uint32_t nonSceneRead = 0;     // the same, read at SceneComponent's offsets anyway (the red alone)
+};
+WalkCounts ReadWalkCounts();
+
+namespace dev {
+// [dev] The skin rig drill's red: a template that is no scene component has its transform read, as before.
+void SetSceneCheckOff(bool off);
+}  // namespace dev
 
 }  // namespace ue_wrap::scs_rig

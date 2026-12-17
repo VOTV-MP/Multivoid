@@ -16,6 +16,7 @@
 
 #include "ue_wrap/core/types.h"
 
+#include <cstdint>
 #include <string>
 
 namespace coop::skin_effects {
@@ -34,7 +35,10 @@ namespace coop::skin_effects {
 //     material its BeginPlay generates) and set it into the mesh's faceMaterialIndex slot. Only for
 //     the four omega bodies whose mesh really has the screen slot: fmi=1, Type 0/1/2 =
 //     blue/pink/green.
-void Apply(void* bodyActor, const std::string& skinName);
+bool Apply(void* bodyActor, const std::string& skinName);   // false: the rig waits on a class still loading; apply again
+
+// The kerfur rigs this process built (the skin rig drill's event).
+uint32_t RigsBuilt();
 
 // Tear the rig down before the body actor dies (destroys the face actor;
 // components go down with the actor). RemotePlayer::Destroy calls this right
