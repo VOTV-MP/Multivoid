@@ -32,4 +32,9 @@ void OnHosting();
 // Deletes the drill's slot under every mode's prefix. The drill calls it before it says any verdict.
 void DeleteDrillSlots();
 
+// The same moment with the host_window_drill_keep_slot row on: the slot of the world hosted under `mode` stays on disk
+// and is named in one log line, once per run; a mode that was never chosen, or whose slot does not exist, keeps nothing
+// and says nothing.
+void KeepDrillSlot(int mode);
+
 }  // namespace coop::dev::host_window_mode_judge

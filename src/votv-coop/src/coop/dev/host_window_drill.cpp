@@ -201,7 +201,10 @@ void Finish(RV::Outcome o, const char* what) {
     ui::native_pointer::Release();
     std::string refused;
     if (!RJ::RestoreIfArmed(refused)) o = RV::Outcome::Invalid;   // a save left changed is never a PASS
-    if (ModeArm()) MJ::DeleteDrillSlots();                          // the new world's slot goes at every exit
+    if (ModeArm()) {                                                // the new world's slot goes at every exit, unless kept
+        if (coop::config::ResolveFlag(::coop::config_registry::rows::host_window_drill_keep_slot)) MJ::KeepDrillSlot(g_modeWant);
+        else MJ::DeleteDrillSlots();
+    }
     RV::Say(Tag(), o, "%s%s", what, refused.c_str());
     Go(Step::Done);
 }

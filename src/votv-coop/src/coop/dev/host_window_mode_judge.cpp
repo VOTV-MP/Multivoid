@@ -51,6 +51,16 @@ void DeleteDrillSlots() {
     }
 }
 
+void KeepDrillSlot(int mode) {
+    static bool s_said = false;
+    std::wstring prefix;
+    if (s_said || mode < 0 || !ue_wrap::engine::GetSavePrefix(static_cast<uint8_t>(mode), prefix)) return;
+    const std::wstring slot = prefix + coop::text::FromUtf8Lossy(kWorldName);
+    if (!SB::SlotExists(slot)) return;
+    s_said = true;
+    UE_LOGI("host_window_drill: kept slot '%ls' for a join run", slot.c_str());
+}
+
 void Arm(int mode, const std::string& map, ConcludeFn conclude) {
     DeleteDrillSlots();
     g_mode = mode;

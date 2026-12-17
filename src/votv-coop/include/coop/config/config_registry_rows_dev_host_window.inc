@@ -27,7 +27,7 @@ CFG_ENUM(host_window_drill, "host_window_drill", "dev", "off",
     "host-window-rules'. 'mode_boot_1', '_5', '_6' and '_7' host a New game in Infinite, Halloween, Ambient or Solar: the "
     "mode is set in the window without a click (a mode the game keeps locked must still prove its boot), the world is "
     "named 'zcoop_mode_drill', and at 'rig: READY hosting' the mode the live world runs under must be the one set; the "
-    "slot is deleted at every exit. 'mode_click' does the same with the first pill the game offers and lets be chosen "
+    "slot is deleted at every exit unless host_window_drill_keep_slot is on. 'mode_click' does the same with the first pill the game offers and lets be chosen "
     "that is not Story, pressed with a posted click (INVALID when there is none). 'red_mode_story' (developer red arm) "
     "makes Next hand on Story whatever was chosen, and must end FAIL. 'mode_boot_4' hosts a Sandbox world on the map "
     "host_window_drill_sandbox_map names in the game's list (flatgrass unless set, which is not the default) and judges that the "
@@ -40,3 +40,9 @@ CFG_INT(host_window_drill_sandbox_map, "host_window_drill_sandbox_map", "dev", -
     "(lib_getFunc_C::getSandboxMaps, 0 the default map), of the map the new world is given and must open on. -1, the "
     "default, is the map named flatgrass, found in the list by name; an index past the end of the list, or no such name, "
     "ends the run INVALID.")
+CFG_FLAG(host_window_drill_keep_slot, "host_window_drill_keep_slot", "dev", false,
+    "VOTVCOOP_HOST_WINDOW_DRILL_KEEP_SLOT",
+    "Drill option (with a host_window_drill mode arm): the arm leaves the world it hosted on disk when it ends, in "
+    "place of deleting its slot, and says 'host_window_drill: kept slot' with the slot's name, so a second run can join "
+    "that world. Off, the default, deletes the slot at every exit as before. A kept slot is deleted by the next mode arm "
+    "that starts with the option off, or with it on, before it hosts its own.")
