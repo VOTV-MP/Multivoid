@@ -37,15 +37,26 @@ constexpr wchar_t       kTyped[] = L"127.0.0.1:1";
 // what it waited on. The verdicts PASS and FAIL are never a clock.
 constexpr uint64_t kBoundMs = 90000;
 
-enum class Arm { Off, Enter, Escape };
+enum class Arm { Off, Enter, Escape, Ok };
 
 Arm WhichArm() {
     static const Arm a = [] {
         const std::string s = coop::config::ResolveEnum(::coop::config_registry::rows::text_field_drill);
-        return s == "enter" ? Arm::Enter : s == "escape" ? Arm::Escape : Arm::Off;
+        return s == "enter" ? Arm::Enter : s == "escape" ? Arm::Escape : s == "ok" ? Arm::Ok : Arm::Off;
     }();
     return a;
 }
+
+const char* ArmName() {
+    switch (WhichArm()) {
+    case Arm::Enter:  return "enter";
+    case Arm::Ok:     return "ok";
+    default:          return "escape";
+    }
+}
+
+// The arms that end on the screen's confirm: Enter in the box, or a click on OK.
+bool ConfirmArm() { return WhichArm() == Arm::Enter || WhichArm() == Arm::Ok; }
 
 enum class Step { WaitReady, WaitBrowser, WaitInput, Aim, Down, Held, Up, WaitFocus, WaitText, WaitKeyRead, Done };
 
@@ -54,13 +65,13 @@ const char* StepWaits(Step s) {
     case Step::WaitReady:   return "the MULTIPLAYER button to be injected";
     case Step::WaitBrowser: return "the browser to open";
     case Step::WaitInput:   return "the Direct connect window and its address box";
-    case Step::Aim:         return "the posted pointer to be on the address box";
+    case Step::Aim:         return "the posted pointer to be on the address box or the OK button";
     case Step::Down:        return "the button-down message to be posted";
     case Step::Held:        return "the window to read the posted button down";
     case Step::Up:          return "the button-up message to be posted";
     case Step::WaitFocus:   return "the address box to hold the keyboard";
     case Step::WaitText:    return "the address box to read back the typed text";
-    case Step::WaitKeyRead: return "the window to read the posted key";
+    case Step::WaitKeyRead: return "the window to read the posted key or the click's release";
     case Step::Done:        return "nothing";
     }
     return "?";
@@ -77,6 +88,7 @@ uint64_t     g_readSerial = 0;        // GT::DrainSerial() when it was seen to h
 uint32_t     g_pressBefore = 0;       // ui/native_keys' press count when the Escape was posted
 bool         g_confirmed = false;
 std::string  g_confirmedText;
+bool         g_clickOk = false;       // the pointer walk and click in progress are the OK button's, not the box's
 
 void Go(Step s) {
     g_step = s;
@@ -86,7 +98,7 @@ void Go(Step s) {
 // Says the verdict and gives the pointer back to the OS, whatever it is.
 void Finish(RV::Outcome o, const char* what) {
     ui::native_pointer::Release();
-    RV::Say(kTag, o, "%s: %s", WhichArm() == Arm::Enter ? "enter" : "escape", what);
+    RV::Say(kTag, o, "%s: %s", ArmName(), what);
     Go(Step::Done);
 }
 
@@ -99,18 +111,23 @@ bool Pending(unsigned msg) {
     return w && ::PeekMessageW(&m, w, msg, msg, PM_NOREMOVE) != 0;
 }
 
-// The two arms' ends, asked every tick once the key is posted. True when the verdict was said.
+// The message whose leaving the window's queue says the input was read: the key-up of a key, the button-up of a click.
+unsigned ReleaseMsg() { return WhichArm() == Arm::Ok ? WM_LBUTTONUP : WM_KEYUP; }
+
+// The arms' ends, asked every tick once the key or the click is posted. True when the verdict was said.
 bool Judge() {
-    if (WhichArm() == Arm::Enter) {
+    if (ConfirmArm()) {
         if (g_confirmed) {
             if (g_confirmedText == g_expected) Finish(RV::Outcome::Pass, "the screen's confirm read the typed address");
             else Finish(RV::Outcome::Fail, ("the confirm read '" + g_confirmedText + "', expected '" + g_expected + "'").c_str());
             return true;
         }
-        // The commit's callback was posted before the key-up was seen to leave the queue; a drain that began after
-        // that has run it, so a confirm that has not come by then never will.
+        // The commit's callback (Enter) and the click's delegate call (OK) are both handled on the game thread's way out
+        // of the message that raised them: a drain that began after the release was seen to leave the queue has run
+        // them, so a confirm that has not come by then never will.
         if (g_keyRead && GT::DrainSerial() > g_readSerial) {
-            Finish(RV::Outcome::Fail, "Enter was read and the screen's confirm never came");
+            Finish(RV::Outcome::Fail, WhichArm() == Arm::Ok ? "the click on OK was read and the screen's confirm never came"
+                                                           : "Enter was read and the screen's confirm never came");
             return true;
         }
         return false;
@@ -151,6 +168,11 @@ bool EscapeTakeOff() {
     return s;
 }
 
+bool InputScreensBindOff() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::input_screens_bind_off);
+    return s;
+}
+
 bool TakeConfirm(const std::string& text) {
     if (WhichArm() == Arm::Off || g_step == Step::Done) return false;
     g_confirmed = true;
@@ -175,7 +197,7 @@ void Tick(void* menu) {
         if (!coop::multiplayer_menu::IsInjectedInto(menu)) return;
         g_menu = menu;
         UE_LOGI("text_field_drill: arm %s -- opening the browser the way the MULTIPLAYER button does",
-                WhichArm() == Arm::Enter ? "enter" : "escape");
+                ArmName());
         ui::server_browser_surface::Open();
         Go(Step::WaitBrowser);
         return;
@@ -193,7 +215,7 @@ void Tick(void* menu) {
         return;
 
     case Step::Aim:
-        switch (PC::AimAtWidget(g_aim, BIS::FieldBox(kKind))) {
+        switch (PC::AimAtWidget(g_aim, g_clickOk ? BIS::ConfirmButton(kKind) : BIS::FieldBox(kKind))) {
         case PC::Aimed::Wait:     return;
         case PC::Aimed::NoWindow: Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return;
         case PC::Aimed::On:       Go(Step::Down); return;
@@ -214,7 +236,8 @@ void Tick(void* menu) {
 
     case Step::Up:
         if (!PC::PostUp(g_aim)) { Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return; }
-        Go(Step::WaitFocus);
+        // The box's click waits for the keyboard; the OK button's click is the drill's last input.
+        Go(g_clickOk ? Step::WaitKeyRead : Step::WaitFocus);
         return;
 
     case Step::WaitFocus: {
@@ -238,6 +261,14 @@ void Tick(void* menu) {
                                            "', expected '" + g_expected + "'").c_str());
             return;
         }
+        if (WhichArm() == Arm::Ok) {
+            // The player's other way to confirm: the pointer walks to the OK button and clicks it.
+            UE_LOGI("text_field_drill: the box reads '%s' -- walking the pointer to the OK button", g_expected.c_str());
+            g_clickOk = true;
+            PC::Forget(g_aim);
+            Go(Step::Aim);
+            return;
+        }
         const unsigned vk = WhichArm() == Arm::Enter ? VK_RETURN : VK_ESCAPE;
         g_pressBefore = NK::PressCount();
         if (!GW::PostKeyPress(vk)) { Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return; }
@@ -250,8 +281,9 @@ void Tick(void* menu) {
     case Step::WaitKeyRead:
         if (Judge()) return;
         // The posted press and release are in the window's queue until the game's own pump reads them; once none is
-        // waiting the key has been processed, and the drains that begin after this one have run what it posted.
-        if (!g_keyRead && !Pending(WM_KEYUP)) {
+        // waiting the key or the click has been processed, and the drains that begin after this one have run what it
+        // posted.
+        if (!g_keyRead && !Pending(ReleaseMsg())) {
             g_keyRead = true;
             g_readSerial = GT::DrainSerial();
         }

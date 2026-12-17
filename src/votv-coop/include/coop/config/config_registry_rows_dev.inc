@@ -685,12 +685,16 @@ CFG_FLAG(multiplayer_click_bind_off, "multiplayer_click_bind_off", "dev", false,
     "VOTVCOOP_MULTIPLAYER_CLICK_BIND_OFF",
     "The multiplayer_click_drill's red arm: the MULTIPLAYER button is injected without binding "
     "its click, so the posted click opens nothing and the drill says FAIL.")
-CFG_ENUM(text_field_drill, "text_field_drill", "dev", "off", "off|enter|escape", "VOTVCOOP_TEXT_FIELD_DRILL",
+CFG_ENUM(text_field_drill, "text_field_drill", "dev", "off", "off|enter|escape|ok", "VOTVCOOP_TEXT_FIELD_DRILL",
     "Diagnostic drill, solo at the main menu, with drill_cursor on: opens the browser and its Direct connect window, "
     "clicks the address box with a posted pointer, types 127.0.0.1:1 as posted characters and posts one key. 'enter' "
     "says `rig: VERDICT text-field PASS` when the screen's confirm reads the typed address (and starts no connection), "
     "FAIL when the Enter was read and none came. 'escape' says PASS when the box left the keyboard, kept its text and "
-    "the window stayed open with nothing confirmed. Writes nothing to the ini.")
+    "the window stayed open with nothing confirmed. 'ok' posts a click on the window's OK button instead of a key and "
+    "judges the confirm as 'enter' does. Writes nothing to the ini.")
+CFG_FLAG(input_screens_bind_off, "input_screens_bind_off", "dev", false, "VOTVCOOP_INPUT_SCREENS_BIND_OFF",
+    "The text_field_drill's red arm for 'ok': the input windows' Back and OK buttons are built without catching their "
+    "clicks, so the posted click on OK confirms nothing and the drill says FAIL.")
 CFG_FLAG(text_field_commit_off, "text_field_commit_off", "dev", false, "VOTVCOOP_TEXT_FIELD_COMMIT_OFF",
     "The text_field_drill's red arm: every native text box is built without catching its OnTextCommitted, so Enter and "
     "Escape reach nobody and the drill says FAIL.")

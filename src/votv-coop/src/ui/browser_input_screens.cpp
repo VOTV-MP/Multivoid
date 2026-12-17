@@ -11,7 +11,6 @@
 #include "coop/session/session_manager.h"
 #include "coop/text/utf8_codec.h"
 #include "coop/dev/text_field_drill.h"
-#include "coop/input/input_owner.h"
 #include "ui/native_keys.h"
 #include "ui/native_screen.h"
 #include "ui/native_screen_page.h"
@@ -23,6 +22,7 @@
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_click.h"
 
 #include <windows.h>
 
@@ -101,7 +101,6 @@ int OpenIdx() {
 int     g_buildAttempts = 0;
 bool    g_toldTheUser   = false;   // stop hammering the donor lookup once it is hopeless
 
-bool g_prevLmb = false, g_lmbPrimed = false;
 NK::EscapeEdge g_esc;   // Escape as window messages; a press the focused box took is skipped (TF::TookEscapePress)
 bool g_prevTab = false, g_tabPrimed = false;
 
@@ -151,14 +150,16 @@ const Spec kSpec[3] = {
      L10N_MARK_C("server_browser", "Join"), 64},
 };
 
-// Every field this screen owns, released together. Release drops the field's delegate entries and
-// its registry row, so a leaked field would keep answering for a widget that died with the menu.
-// One helper, so no teardown path can miss a field.
-void ReleaseFields(Screen& s) {
+// Everything this screen has bound, released together: the fields, whose Release drops their delegate entries and
+// registry rows, and the two buttons' click rows. A leaked row would keep answering for a widget that died with the
+// menu. One helper, so no teardown path can miss one.
+void ReleaseScreen(Screen& s) {
     TF::Release(s.field);
     s.field = nullptr;
     TF::Release(s.field2);
     s.field2 = nullptr;
+    ue_wrap::widget_click::Unbind(s.backBtn);
+    ue_wrap::widget_click::Unbind(s.okBtn);
 }
 
 void SetStatus(Screen& s, const std::string& utf8, const FLinearColor& col) {
@@ -177,6 +178,20 @@ void WireFields(Screen& s) {
     TF::SetOnSubmit(s.field, &OnFieldSubmit, &s);
     if (!s.field2) return;
     TF::SetOnSubmit(s.field2, &OnFieldSubmit, &s);
+}
+
+// Back's and the confirm's own clicks, heard as events (see OnButtonClicked below).
+void OnButtonClicked(void* button, void* params);
+
+// Binds both buttons' OnClicked. The text-field drill's red arm leaves them unbound: a dev probe's switch on the
+// production path, as the MULTIPLAYER button's drill has.
+bool BindButtons(Screen& s) {
+    if (coop::dev::text_field_drill::InputScreensBindOff()) {
+        UE_LOGW("browser_input_screens: the buttons' click bind is switched off by input_screens_bind_off");
+        return true;
+    }
+    namespace WC = ue_wrap::widget_click;
+    return WC::BindClicked(s.backBtn, &OnButtonClicked) && WC::BindClicked(s.okBtn, &OnButtonClicked);
 }
 
 bool BuildOne(void* switcher, Kind kind, void* backDonor) {
@@ -201,7 +216,7 @@ bool BuildOne(void* switcher, Kind kind, void* backDonor) {
                               true);
         // The first field is released on the way out: this builder is retried from the menu tick,
         // and a bare return past a successful Create would leak a Field per retry.
-        if (!s.field2) { ReleaseFields(s); return false; }
+        if (!s.field2) { ReleaseScreen(s); return false; }
     }
     WireFields(s);
 
@@ -226,7 +241,7 @@ bool BuildOne(void* switcher, Kind kind, void* backDonor) {
                                   NS::kBtnFontPx);
         // Released here too: the next tick rebuilds and mints a second Field, stranding this one in
         // the module's live list.
-        if (!s.backBtn || !s.okBtn) { ReleaseFields(s); return false; }
+        if (!s.backBtn || !s.okBtn || !BindButtons(s)) { ReleaseScreen(s); return false; }
         NS::SetHSlot(NS::SlotOf(s.backBtn), 0.f, NS::kLeft, NS::kCenter);
         NS::SetHSlot(NS::SlotOf(s.okBtn), 0.f, NS::kRight, NS::kCenter);
         NS::AddVFill(col, footRow, 0.f, NS::kFill, NS::kBottom);
@@ -244,7 +259,7 @@ bool BuildOne(void* switcher, Kind kind, void* backDonor) {
         // The field goes with it: clearing the root alone leaves the heap Field alive and in the
         // live list, and the next tick rebuilds and leaks another. Release, not Destroy: the tree
         // just built is orphaned.
-        ReleaseFields(s);
+        ReleaseScreen(s);
         s.root = nullptr;
         return false;
     }
@@ -337,7 +352,6 @@ NS::PageOwner::ShowResult Show(Kind kind) {
     const NS::PageOwner::ShowResult shown = g_page.Show(g_switcher, true);
     if (shown == NS::PageOwner::ShowResult::Wait) return shown;
     g_esc.Reset();
-    g_lmbPrimed = false;
     // The Tab latch too: g_prevTab survives a close, and a Tab held across close-then-reopen would
     // raise a spurious release edge on the first poll.
     g_tabPrimed = false;
@@ -387,6 +401,17 @@ void OnFieldSubmit(void* ctx) {
     if (OpenIdx() == idx) Confirm(KindOf(idx));
 }
 
+// Back's and the confirm's own click, caught as the engine completes it (ue_wrap/widget_click): Slate delivers it only to
+// the window it happened in, so no foreground test is needed. The screen acts only while it is the one on screen, since
+// a click delivered as the screen closed is stale.
+void OnButtonClicked(void* button, void* /*params*/) {
+    const int open = OpenIdx();
+    if (open < 0) return;
+    const Screen& s = g_screen[open];
+    if (button == s.backBtn) BackToBrowser();
+    else if (button == s.okBtn) Confirm(KindOf(open));
+}
+
 void PollChrome() {
     const int open = OpenIdx();
     if (open < 0) return;
@@ -410,19 +435,6 @@ void PollChrome() {
         g_prevTab = tab;
         if (tabEdge) {
             TF::Focus(TF::Focused(s.field) ? s.field2 : s.field);
-            return;
-        }
-    }
-
-    const bool down = (::GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
-    if (!g_lmbPrimed) { g_lmbPrimed = true; g_prevLmb = down; }
-    const bool releaseEdge = !down && g_prevLmb;
-    g_prevLmb = down;
-    if (releaseEdge && coop::input::input_owner::IsForeground()) {
-        // IsHovered: these are real UButtons and they answer; the boxes take their own clicks.
-        if (s.backBtn && E::WidgetIsHovered(s.backBtn)) { BackToBrowser(); return; }
-        if (s.okBtn && E::WidgetIsHovered(s.okBtn)) {
-            Confirm(KindOf(open));
             return;
         }
     }
@@ -466,6 +478,10 @@ void* FieldBox(Kind kind) {
     return TF::Box(g_screen[Idx(kind)].field);
 }
 
+void* ConfirmButton(Kind kind) {
+    return g_screen[Idx(kind)].okBtn;
+}
+
 bool FieldFocused(Kind kind) {
     return TF::Focused(g_screen[Idx(kind)].field);
 }
@@ -488,7 +504,7 @@ void OnMenuTick(void* menu, void* switcher) {
             // Release, not Destroy: the widgets died with the menu instance, so the field must
             // unhook its focus and free its handle without dispatching RemoveChild into a tree that
             // no longer exists.
-            ReleaseFields(s);
+            ReleaseScreen(s);
             s = Screen{};
         }
         g_page.ForgetMenu();
@@ -562,7 +578,6 @@ void OnMenuTick(void* menu, void* switcher) {
             if (!g_screen[i].root || g_screen[i].index != *live) continue;
             g_page.Adopt(*live);
             g_esc.Reset();
-            g_lmbPrimed = false;
             g_prevTab   = false;
             break;
         }
