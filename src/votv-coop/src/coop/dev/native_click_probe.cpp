@@ -5,6 +5,11 @@
 // OnReleased to ResetCursor, OnClicked to ForceLayoutPrepass. Each has its own interceptor, which counts a call on our
 // button and swallows it; a call on any other widget passes through and is counted as `foreign`, so a target that is
 // not silent shows in the line.
+//
+// The box_events and box_escape arms bind a text box's OnTextChanged and OnTextCommitted the same way (to
+// InvalidateLayoutAndVolatility and ForceLayoutPrepass) and read the delegate's own parameter buffer in the interceptor:
+// the FText at +0 and, for the commit, the method byte at +kFTextSize. box_events types and then posts Enter; box_escape
+// types and then posts Escape.
 
 #include "coop/dev/native_click_probe.h"
 
@@ -51,16 +56,17 @@ constexpr int kClicks = 5;
 constexpr int kBound = 300;
 constexpr int kSettleTicks = 8;
 constexpr wchar_t kTyped[] = L"MV";
+constexpr wchar_t kTypedEscape[] = L"Q";
 
-enum class Arm : int { Bound = 0, Unbound = 1, BoxClick = 2 };
-constexpr int kArmCount = 3;
-const char* const kArmName[kArmCount] = {"bound", "unbound", "box_click"};
+enum class Arm : int { Bound = 0, Unbound = 1, BoxClick = 2, BoxEvents = 3, BoxEscape = 4 };
+constexpr int kArmCount = 5;
+const char* const kArmName[kArmCount] = {"bound", "unbound", "box_click", "box_events", "box_escape"};
 // Each arm runs twice, the button arms first: the first widget a process adds to the panel has been seen never to
 // lay out (the text-box ladder's first box, this probe's first run), so an arm keeps its last VALID reading.
-constexpr int kOrder[] = {0, 1, 2, 0, 1, 2};
+constexpr int kOrder[] = {0, 1, 2, 3, 4, 0, 1, 2, 3, 4};
 constexpr int kStepCount = static_cast<int>(sizeof(kOrder) / sizeof(kOrder[0]));
 
-enum class Phase { Idle, Build, Aim, Down, Held, Up, Settle, Typed, Done };
+enum class Phase { Idle, Build, Aim, Down, Held, Up, Settle, Typed, Keyed, Done };
 
 constexpr int kHooks = 3;
 struct Hook {
@@ -95,8 +101,25 @@ PC::Aim     g_aim;
 const char* g_aimed = "n/a";
 Reading     g_read[kArmCount];
 
+// What a box arm's two interceptors read from the delegates' parameter buffers. method is the commit byte of the last
+// commit, -1 before one.
+struct EventRead {
+    bool         valid = false;
+    int          changed = 0;
+    int          committed = 0;
+    int          nullparams = 0;
+    int          method = -1;
+    std::wstring lastChanged;
+    std::wstring committedText;
+};
+EventRead g_ev;        // the arm running
+EventRead g_evTyped;   // the box_events arm's reading, kept for the line the box_escape arm prints
+int32_t   g_boxOff[2] = {-1, -1};   // EditableTextBox: OnTextChanged, OnTextCommitted
+
 Arm  CurArm() { return static_cast<Arm>(g_arm); }
-bool ButtonArm() { return CurArm() != Arm::BoxClick; }
+bool ButtonArm() { return CurArm() == Arm::Bound || CurArm() == Arm::Unbound; }
+bool EventArm() { return CurArm() == Arm::BoxEvents || CurArm() == Arm::BoxEscape; }
+const wchar_t* TypedText() { return CurArm() == Arm::BoxEscape ? kTypedEscape : kTyped; }
 
 bool Armed() {
     static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::native_click_probe);
@@ -105,10 +128,23 @@ bool Armed() {
 
 // Pre-dispatch on hook I's function: a call on our widget is counted and swallowed, any other caller passes. One
 // instantiation per hook, since an interceptor carries no context.
+// The box arms read the delegate's own parameter buffer (the FText first, then the commit method byte); a null buffer
+// is counted and never dereferenced.
+void ReadEventParams(int i, void* params) {
+    if (!params) { ++g_ev.nullparams; return; }
+    if (i == 0) {
+        g_ev.lastChanged = FT::FTextToString(params);
+        return;
+    }
+    g_ev.committedText = FT::FTextToString(params);
+    g_ev.method = static_cast<const unsigned char*>(params)[FT::kFTextSize];
+}
+
 template <int I>
-bool OnHook(void* self, void* /*params*/) {
+bool OnHook(void* self, void* params) {
     if (self != g_widget || !g_widget) { ++g_foreign; return false; }
     ++g_hits[I];
+    if (EventArm() && I != 1) ReadEventParams(I, params);
     return true;
 }
 const GT::UFunctionInterceptor kCb[kHooks] = {&OnHook<0>, &OnHook<1>, &OnHook<2>};
@@ -139,6 +175,31 @@ bool SetHint(void* box, const wchar_t* value) {
     return ue_wrap::Call(box, frame);
 }
 
+// The reflection facts a text-box build needs, once per process: which properties and functions resolve on
+// EditableTextBox, and where.
+void LogBoxReflection() {
+    static bool done = false;
+    if (done) return;
+    done = true;
+    void* cls = R::FindClass(L"EditableTextBox");
+    if (!cls) return;
+    const wchar_t* const props[] = {L"OnTextChanged", L"OnTextCommitted", L"RevertTextOnEscape",
+                                    L"ClearKeyboardFocusOnCommit", L"SelectAllTextWhenFocused", L"IsPassword",
+                                    L"WidgetStyle"};
+    const wchar_t* const fns[] = {L"SetIsPassword", L"SetIsReadOnly", L"GetText"};
+    std::string out;
+    char item[96];
+    for (const wchar_t* p : props) {
+        std::snprintf(item, sizeof(item), " %ls@%d", p, R::FindPropertyOffset(cls, p));
+        out += item;
+    }
+    for (const wchar_t* f : fns) {
+        std::snprintf(item, sizeof(item), " %ls()=%s", f, R::FindDispatchFunction(cls, f, nullptr) ? "yes" : "NO");
+        out += item;
+    }
+    UE_LOGW("[native_click_probe] EditableTextBox reflection (offset -1 = absent):%s", out.c_str());
+}
+
 void Unhook() {
     for (int i = 0; i < kHooks; ++i)
         if (g_hook[i].fn) GT::UnregisterInterceptor(g_hook[i].fn.Fn(), kCb[i]);
@@ -165,9 +226,11 @@ void Finish() {
     };
     if (g_read[0].valid) counts(bound, sizeof(bound), g_read[0]);
     if (g_read[1].valid) counts(unbound, sizeof(unbound), g_read[1]);
-    char line[256];
-    std::snprintf(line, sizeof(line), "bound(pressed/released/clicked)=%s unbound=%s box_click=%s drill_cursor=%s%s",
-                  bound, unbound, !g_read[2].valid ? "INVALID" : g_read[2].took ? "TOOK" : "EMPTY",
+    char line[320];
+    std::snprintf(line, sizeof(line),
+                  "bound(pressed/released/clicked)=%s unbound=%s box_click=%s box_events=%s drill_cursor=%s%s", bound,
+                  unbound, !g_read[2].valid ? "INVALID" : g_read[2].took ? "TOOK" : "EMPTY",
+                  (g_read[3].valid && g_read[4].valid) ? "READ" : "INVALID",
                   coop::dev::drill_cursor::Installed() ? "installed" : "off",
                   (complete && !unboundSilent) ? " (unbound not 0/0/0)" : "");
     UE_LOGW("rig: VERDICT native_click_probe %s -- %s", (complete && unboundSilent) ? "PASS" : "INVALID", line);
@@ -221,6 +284,22 @@ void ReadArm() {
                 "IsHovered=%s | aimed=%s",
                 kArmName[g_arm], g_hits[0], kClicks, g_hits[1], kClicks, g_hits[2], kClicks, g_foreign,
                 ReadFlag(g_widget, L"IsPressed"), ReadFlag(g_widget, L"IsHovered"), g_aimed);
+    } else if (EventArm()) {
+        g_ev.changed = g_hits[0];
+        g_ev.committed = g_hits[2];
+        g_ev.valid = true;
+        if (CurArm() == Arm::BoxEvents) {
+            g_evTyped = g_ev;
+        } else if (g_evTyped.valid) {
+            const EventRead& t = g_evTyped;
+            UE_LOGW("[native_click_probe] ARM box_events: changed=%d lastChanged='%ls' committed=%d method=%d "
+                    "committedText='%ls' nullparams=%d | escape: committed=%d method=%d textAfter='%ls' | aimed=%s",
+                    t.changed, t.lastChanged.c_str(), t.committed, t.method, t.committedText.c_str(),
+                    t.nullparams + g_ev.nullparams, g_ev.committed, g_ev.method, ReadFieldText(g_widget).c_str(),
+                    g_aimed);
+        } else {
+            UE_LOGE("[native_click_probe] ARM box_events: INVALID -- the typing arm of this pass did not read");
+        }
     } else {
         const std::wstring got = ReadFieldText(g_widget);
         r.took = got.find(kTyped) != std::wstring::npos;
@@ -287,7 +366,10 @@ void Tick(void* panel) {
                     hooksOk = false;
                 }
             }
-            if (!R::FindClass(L"EditableTextBox") || !R::FindClass(L"TextBlock") || !hooksOk) {
+            void* boxCls = R::FindClass(L"EditableTextBox");
+            g_boxOff[0] = boxCls ? R::FindPropertyOffset(boxCls, L"OnTextChanged") : -1;
+            g_boxOff[1] = boxCls ? R::FindPropertyOffset(boxCls, L"OnTextCommitted") : -1;
+            if (!boxCls || !R::FindClass(L"TextBlock") || !hooksOk) {
                 UE_LOGE("[native_click_probe] INVALID -- a class, a delegate offset, a target or its name did not "
                         "resolve");
                 UE_LOGW("rig: VERDICT native_click_probe INVALID -- a class, a delegate offset or a target did not "
@@ -304,9 +386,27 @@ void Tick(void* panel) {
             for (int& n : g_hits) n = 0;
             g_foreign = g_clicks = g_waited = 0;
             g_aimed = "n/a";
+            g_ev = EventRead{};
             PC::Forget(g_aim);
             const char* why = "";
             if (!BuildWidget(panel, &why)) { ArmInvalid(why); return; }
+            if (EventArm()) {
+                LogBoxReflection();
+                // Entry 0 is the changed delegate's target (hook 0), entry 1 the commit's (hook 2).
+                const int hookOf[2] = {0, 2};
+                for (int h : hookOf)
+                    if (!GT::RegisterInterceptor(g_hook[h].fn, kCb[h])) {
+                        ArmInvalid("an interceptor was not taken");
+                        return;
+                    }
+                BD::Reserve(2);
+                for (int i = 0; i < 2; ++i)
+                    if (g_boxOff[i] < 0 ||
+                        !BD::BindOne(g_widget, g_boxOff[i], BD::EntryFor(g_widget, g_hook[hookOf[i]].name))) {
+                        ArmInvalid("a text box delegate did not resolve or had no room and no buffer");
+                        return;
+                    }
+            }
             if (ButtonArm()) {
                 for (int i = 0; i < kHooks; ++i)
                     if (!GT::RegisterInterceptor(g_hook[i].fn, kCb[i])) {
@@ -373,7 +473,7 @@ void Tick(void* panel) {
             g_waited = 0;
             if (!ButtonArm()) {
                 // No focus call: whether the click alone focused the box is the question.
-                for (const wchar_t* p = kTyped; *p; ++p)
+                for (const wchar_t* p = TypedText(); *p; ++p)
                     if (!coop::dev::game_window::PostChar(*p)) {
                         g_aimed = "NoWindow";
                         ArmInvalid("the game window was not found to post the characters to");
@@ -387,6 +487,25 @@ void Tick(void* panel) {
             return;
 
         case Phase::Typed:
+            if (++g_waited < kSettleTicks) return;
+            if (!EventArm()) { ReadArm(); return; }
+            {
+                // The key the way game_window posts it: WM_KEYDOWN then WM_KEYUP, and no WM_CHAR (the keyboard's own
+                // Enter would also give a carriage-return character through TranslateMessage).
+                const unsigned vk = CurArm() == Arm::BoxEscape ? VK_ESCAPE : VK_RETURN;
+                if (!coop::dev::game_window::PostKeyPress(vk)) {
+                    g_aimed = "NoWindow";
+                    ArmInvalid("the game window was not found to post the key to");
+                    return;
+                }
+                UE_LOGW("[native_click_probe] ARM %s: posted vk=0x%02X as WM_KEYDOWN + WM_KEYUP, no WM_CHAR",
+                        kArmName[g_arm], vk);
+            }
+            g_waited = 0;
+            g_phase = Phase::Keyed;
+            return;
+
+        case Phase::Keyed:
             if (++g_waited < kSettleTicks) return;
             ReadArm();
             return;
