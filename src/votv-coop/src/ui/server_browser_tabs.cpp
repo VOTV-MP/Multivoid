@@ -3,7 +3,8 @@
 #include "ui/server_browser_tabs.h"
 
 #include "coop/net/master_slots.h"
-#include "coop/text/utf8_codec.h"   // the labels are ASCII, but every widget text goes through one codec
+#include "coop/text/utf8_codec.h"   // a translated label is not ASCII, and every widget text goes through one codec
+#include "l10n/l10n.h"
 #include "ui/native_pointer.h"
 #include "ui/native_screen.h"
 #include "ue_wrap/core/log.h"
@@ -106,8 +107,8 @@ bool Build(void* parent) {
                                kLabelInsetPx, 0.f);
         }
         if (!U::SetScaleBoxFit(fit, kScaleToFit, kDownOnly)) return false;
-        const std::string& label = list[i].label;
-        const std::wstring wide = coop::text::FromUtf8Lossy(label.data(), label.size());
+        // The stored label is a config and log value; only the drawn text is looked up.
+        const std::wstring wide = coop::text::FromUtf8Lossy(l10n::Tc("master tab", list[i].label.c_str()));
         // The fit box's one child, centred by its slot's defaults.
         t.text = NS::AddText(fit, wide.c_str(), kLabelPx, NS::Accent(), NS::kJustCenter, 0.f);
         U::SetContent(t.box, ovl);

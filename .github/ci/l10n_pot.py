@@ -46,6 +46,7 @@ IMGUI_H = MOD / "third_party" / "imgui" / "imgui.h"
 ALLOWLIST = [
     "include/coop/commands/command_dispatcher.h",
     "include/coop/config/config_registry_rows.inc",
+    "include/coop/net/master_slots.h",
     "src/coop/bug_report/report_bundle.cpp",
     "src/coop/bug_report/report_files.cpp",
     "src/coop/bug_report/report_form.cpp",

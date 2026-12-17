@@ -3596,6 +3596,14 @@ msgctxt "hud"
 msgid "OK"
 msgstr "[[OK]]"
 
+msgctxt "master tab"
+msgid "Custom"
+msgstr "[[Custom]]"
+
+msgctxt "master tab"
+msgid "Public"
+msgstr "[[Public]]"
+
 msgctxt "server_browser"
 msgid "Back"
 msgstr "[[Back]]"

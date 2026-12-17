@@ -460,7 +460,8 @@ NS::PageOwner::ShowResult Show() {
     // player's concern here); the public master is the default and needs no line.
     const coop::net::master_slots::Slot shown = coop::net::master_slots::Selected();
     const bool custom = shown.label == coop::net::master_slots::kCustomLabel;
-    if (custom) l10n::Fmt(recap, sizeof(recap), l10n::T("Master server: %s"), shown.label.c_str());
+    if (custom)
+        l10n::Fmt(recap, sizeof(recap), l10n::T("Master server: %s"), l10n::Tc("master tab", shown.label.c_str()));
     SetText(g_recapMaster, custom ? Widen(recap) : std::wstring(), kDim);
     E::SetWidgetVisibility(g_recapMaster, custom ? 0 : 1);   // Visible / Collapsed: no blank line
 

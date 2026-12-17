@@ -596,7 +596,7 @@ void OnMenuTick(void* menu, void* switcher) {
                     SyncRows();
                     char notice[256];
                     l10n::Fmt(notice, sizeof(notice), l10n::T("Showing the %s server list."),
-                              coop::net::master_slots::Selected().label.c_str());
+                              l10n::Tc("master tab", coop::net::master_slots::Selected().label.c_str()));
                     panels::SetNotice(notice);
                 }
                 return;

@@ -359,7 +359,7 @@ void Sync(bool force) {
         char none[320];
         if (slots::AddressRejected(slots::SelectedIndex()))
             l10n::Fmt(none, sizeof(none), l10n::T("%s master address is not valid"),
-                      slots::Selected().label.c_str());
+                      l10n::Tc("master tab", slots::Selected().label.c_str()));
         else
             l10n::Fmt(none, sizeof(none),
                       l10n::T("No custom master server set. Set its address in %s."),
@@ -378,7 +378,7 @@ void Sync(bool force) {
         // list would claim a fetch that never happened. The alarm below speaks if it stays silent.
         char waiting[256];
         l10n::Fmt(waiting, sizeof(waiting), l10n::T("Waiting for the %s list..."),
-                  slots::Selected().label.c_str());
+                  l10n::Tc("master tab", slots::Selected().label.c_str()));
         g_sCount.Set(waiting);
         g_sFresh.Set(std::string());
     } else {
@@ -423,7 +423,8 @@ void Sync(bool force) {
     if (fails >= kUnreachableAlarmFailures) {
         l10n::Fmt(alarm, sizeof(alarm),
                   l10n::T("Cannot reach the %s server list. Try another list above, or check "
-                          "your connection."), slots::Selected().label.c_str());
+                          "your connection."),
+                  l10n::Tc("master tab", slots::Selected().label.c_str()));
     }
     g_sAlarm.Set(alarm);
 

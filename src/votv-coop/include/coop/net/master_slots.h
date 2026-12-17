@@ -12,6 +12,8 @@
 
 #pragma once
 
+#include "l10n/mark.h"
+
 #include <string>
 #include <vector>
 
@@ -23,8 +25,10 @@ struct Slot {
                          // empty for a Custom slot with no usable address
 };
 
-inline constexpr const char* kOfficialLabel = "Public";
-inline constexpr const char* kCustomLabel   = "Custom";
+// A label is also the `net.master` row's value, an answer's key and a log word, so the stored text stays English;
+// a screen looks it up under "master tab" where it draws it, and a name it does not know shows as it is.
+inline constexpr const char* kOfficialLabel = L10N_MARK_C("master tab", "Public");
+inline constexpr const char* kCustomLabel   = L10N_MARK_C("master tab", "Custom");
 inline constexpr int kOfficialIndex = 0;
 inline constexpr int kCustomIndex   = 1;
 
