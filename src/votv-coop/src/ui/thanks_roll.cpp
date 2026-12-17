@@ -6,13 +6,16 @@
 //   the game's rows container (a vertical box: our version line, "Alpha", "Build")
 //     root (vertical box)
 //       title
-//       window (size box, the fixed frame) > panel (overlay): a dark backing, then
+//       window (size box, the fixed frame) >
 //         columns (horizontal box), one column per section, in the file's order
 //           column (vertical box)
-//             header (the section's title in its colour), rule (a thin line in that colour):
-//               fixed, they never move
+//             header (the section's title): fixed, it never moves
 //             clip (size box, ClipToBounds) > roll (vertical box, the part that moves)
 //               first copy, second copy (collapsed until the column is known to scroll)
+//
+// Every line, the title included, is set in the type of the game's own credits text block, as the
+// game draws it. The section colours of the data file are not used: the file keeps them for the
+// builds that still draw them, and this roll ignores them.
 
 #include "ui/thanks_roll.h"
 
@@ -21,6 +24,7 @@
 #include "ui/native_screen.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/umg_build.h"
@@ -40,6 +44,7 @@ namespace NS = ui::native_screen;
 namespace U = ue_wrap::umg;
 namespace E = ue_wrap::engine;
 namespace P = ue_wrap::profile;
+namespace R = ue_wrap::reflection;
 using coop::thanks_list::List;
 using coop::thanks_list::Section;
 
@@ -51,21 +56,25 @@ using coop::thanks_list::Section;
 // last column. The bound here only stops a hostile list from asking for more than any screen.
 constexpr float kWindowMaxW = 640.f;
 constexpr float kWindowH = 112.f;
-// The backing: the dark band the game puts behind its own title, so the names hold against a
-// bright sky. The columns sit inside it by this much.
-constexpr ue_wrap::FLinearColor kBacking{0.f, 0.f, 0.f, 0.45f};
-constexpr float kPanelPadH = 8.f;
-constexpr float kPanelPadV = 5.f;
 constexpr float kGapAboveTitle = 14.f;     // the space under the game's "Build" line
 constexpr float kGapUnderTitle = 4.f;
 constexpr float kSeamGap = 8.f;            // between the two copies, where the loop closes
-constexpr float kRuleH = 1.f;              // the line under a column's header
-constexpr float kRuleGap = 3.f;            // between that line and the names
-constexpr int32_t kTitlePt = 10;
-// The sizes of the columns, widest first: the font of the headers and names, and the gutter
-// between columns. A build takes the first; one that does not fit the container takes the next.
-struct Fit { int32_t pt; float gutter; };
-constexpr Fit kFits[] = {{10, 16.f}, {10, 10.f}, {9, 10.f}, {9, 6.f}, {8, 6.f}, {7, 4.f}};
+constexpr float kHeaderGap = 3.f;          // between a column's header and its names
+// The sizes of the columns, widest first: how many points under the credits block's own size the
+// headers and names are set, and the gutter between columns. A build takes the first; one that
+// does not fit the container takes the next.
+struct Fit { int32_t ptLess; float gutter; };
+constexpr Fit kFits[] = {{0, 16.f}, {0, 10.f}, {1, 10.f}, {1, 6.f}, {2, 6.f}, {3, 4.f}};
+constexpr int32_t kMinPt = 6;
+// What the game's own credits text block ("Founder / Head of Development: ...", bottom left of the
+// menu) says of its type: the face, the size and the colour with its opacity. The roll reads them
+// off that live widget at every build, so it follows the game; these are the values of the game's
+// dump, used only when the widget cannot be found.
+struct TextStyle {
+    void*   font = nullptr;  // the FontObject; null keeps the face the kit sets (the menu font)
+    int32_t pt = 10;
+    ue_wrap::FLinearColor colour{0.5f, 0.5f, 0.5f, 0.5f};
+};
 constexpr int kFitCount = static_cast<int>(sizeof(kFits) / sizeof(kFits[0]));
 // The game rolls its list at 3 lines a second past a window 45 lines tall; past one 6 lines tall
 // that speed leaves a name on screen for 2 seconds. Half of it keeps a name readable.
@@ -95,6 +104,7 @@ int  g_fit = 0;                    // the index into kFits this menu and list ar
 bool g_fitDecided = false;         // CheckFit has answered for this build
 int  g_fitTries = 0;               // ticks spent waiting for the window to be laid out
 bool g_rebuild = false;            // CheckFit asked for the next size: build again
+TextStyle g_style;                 // read off the credits block at each build; used while building
 uint64_t g_builtGeneration = 0;    // the list generation the tree was built from
 uint64_t g_lastAttemptMs = 0;      // one build attempt a second while one is failing
 int  g_failures = 0;               // failed builds for this menu and list
@@ -107,9 +117,36 @@ std::wstring Wide(const std::string& utf8) {
     return coop::text::FromUtf8Lossy(utf8.data(), utf8.size());  // the list's parser refused ill-formed text
 }
 
-ue_wrap::FLinearColor Colour(uint32_t rgb) {
-    return NS::Srgb(static_cast<int>((rgb >> 16) & 0xFF), static_cast<int>((rgb >> 8) & 0xFF),
-                    static_cast<int>(rgb & 0xFF));
+// Reads the game's credits block off the live menu. A block that is not there, or that reads as no
+// type at all, leaves the dump's values and says so once.
+void ReadCreditsStyle(void* menu) {
+    static bool said = false;
+    g_style = TextStyle{};
+    void* cls = R::ClassOf(menu);
+    const int32_t off = cls ? R::FindPropertyOffset(cls, P::name::UiMenuCreditsTextProp) : -1;
+    const auto* block = static_cast<const uint8_t*>(NS::ReadPtr(menu, off));
+    const int32_t pt = block ? *reinterpret_cast<const int32_t*>(block + P::off::UTextBlock_Font +
+                                                                  P::off::FSlateFontInfo_Size)
+                             : 0;
+    if (pt < 1 || pt > 100) {
+        if (!said) UE_LOGW("thanks_roll: the game's credits text block was not found -- the roll "
+                           "keeps the values of the game's dump");
+        said = true;
+        return;
+    }
+    g_style.pt = pt;
+    g_style.font = *reinterpret_cast<void* const*>(block + P::off::UTextBlock_Font);
+    g_style.colour = *reinterpret_cast<const ue_wrap::FLinearColor*>(block + P::off::UTextBlock_ColorAndOpacity);
+}
+
+int32_t PtFor(int32_t ptLess) { return g_style.pt - ptLess < kMinPt ? kMinPt : g_style.pt - ptLess; }
+
+// A text block of the roll in the credits block's type, at `ptLess` points under its size.
+void* AddText(void* panel, const wchar_t* text, int32_t ptLess) {
+    void* block = NS::AddText(panel, text, PtFor(ptLess), g_style.colour, NS::kJustLeft, 0.f);
+    if (block && g_style.font)
+        *reinterpret_cast<void**>(static_cast<uint8_t*>(block) + P::off::UTextBlock_Font) = g_style.font;
+    return block;
 }
 
 void PadSlot(void* slot, size_t padOff, float l, float t, float r, float b) {
@@ -123,20 +160,19 @@ void* RowsContainer(void* versionText) {
     return row ? NS::ReadPtr(NS::SlotOf(row), parentOff) : nullptr;
 }
 
-// The title above the columns, in the amber of the game's own "Patrons Tier III" header across the
-// screen. A list with none has no line, and the window takes the title's gap.
+// The title above the columns. A list with none has no line, and the window takes the title's gap.
 bool AddTitle(void* root, const List& list) {
     const std::wstring title = Wide(list.title);
     if (title.empty()) return true;
-    void* head = NS::AddText(root, title.c_str(), kTitlePt, NS::Amber(), NS::kJustLeft, 0.f);
+    void* head = AddText(root, title.c_str(), 0);
     if (!head) return false;
     PadSlot(NS::SlotOf(head), P::off::UVerticalBoxSlot_Padding, 0.f, kGapAboveTitle, 0.f, 0.f);
     return true;
 }
 
-// One copy of a column: its section's names in order, in one text block in the section's colour.
-// Each name behind a dash, as the game lists its own supporters; the dash is the roll's, the data
-// file holds names and nothing else.
+// One copy of a column: its section's names in order, in one text block. Each name behind a dash,
+// as the game lists its own supporters; the dash is the roll's, the data file holds names and
+// nothing else.
 void* BuildCopy(void* roll, const Section& section) {
     void* copy = NS::Spawn(P::name::VerticalBoxClass, roll);
     if (!copy) return nullptr;
@@ -146,30 +182,22 @@ void* BuildCopy(void* roll, const Section& section) {
         names += L"- ";
         names += Wide(name);
     }
-    if (!NS::AddText(copy, names.c_str(), kFits[g_fit].pt, Colour(section.rgb), NS::kJustLeft, 0.f))
-        return nullptr;
+    if (!AddText(copy, names.c_str(), kFits[g_fit].ptLess)) return nullptr;
     return copy;
 }
 
-// One section as a column: its title and a rule under it, fixed, and below them the clip the
-// names roll behind. The clip takes the height the header leaves, so Measure can tell whether the
-// names fit.
+// One section as a column: its title, fixed, and below it the clip the names roll behind. The clip
+// takes the height the header leaves, so Measure can tell whether the names fit.
 bool BuildColumn(void* columns, const Section& section, float padLeft, Column& out) {
     out = Column{};
     void* col = NS::Spawn(P::name::VerticalBoxClass, columns);
     if (!col) return false;
     const std::wstring title = Wide(section.title);
-    out.header = NS::AddText(col, title.c_str(), kFits[g_fit].pt, Colour(section.rgb), NS::kJustLeft, 0.f);
-    void* rule = NS::Spawn(L"SizeBox", col);
-    void* line = rule ? NS::Spawn(P::name::ImageClass, rule) : nullptr;
+    out.header = AddText(col, title.c_str(), kFits[g_fit].ptLess);
     void* clip = NS::Spawn(L"SizeBox", col);
     void* roll = clip ? NS::Spawn(P::name::VerticalBoxClass, clip) : nullptr;
-    if (!out.header || !line || !roll) return false;
-    U::SetSizeBoxHeight(rule, kRuleH);
-    U::SetImageTintRaw(line, Colour(section.rgb));  // an image with no resource draws its tint as a solid rect
-    U::SetContent(rule, line);
-    PadSlot(NS::AddVFill(col, rule, 0.f, NS::kFill, NS::kTop),
-            P::off::UVerticalBoxSlot_Padding, 0.f, 0.f, 0.f, kRuleGap);
+    if (!out.header || !roll) return false;
+    PadSlot(NS::SlotOf(out.header), P::off::UVerticalBoxSlot_Padding, 0.f, 0.f, 0.f, kHeaderGap);
 
     U::SetClipping(clip, 1);  // ClipToBounds: the window the roll passes behind
     out.first  = BuildCopy(roll, section);
@@ -180,7 +208,7 @@ bool BuildColumn(void* columns, const Section& section, float padLeft, Column& o
     E::SetWidgetVisibility(out.second, kCollapsed);  // shown once the column is known to scroll
     U::SetContent(clip, roll);
     NS::AddVFill(col, clip, 1.f, NS::kFill, NS::kFill);
-    // As wide as its widest line or its header, so the backing ends where the last column does.
+    // As wide as its widest line or its header.
     PadSlot(NS::AddHFill(columns, col, 0.f, NS::kFill, NS::kFill),
             P::off::UHorizontalBoxSlot_Padding, padLeft, 0.f, 0.f, 0.f);
     out.lines = static_cast<int>(section.names.size());
@@ -197,27 +225,18 @@ bool Build(void* container, const List& list) {
     if (!AddTitle(root, list)) return false;
 
     void* window = NS::Spawn(L"SizeBox", root);
-    void* panel = window ? NS::Spawn(L"Overlay", window) : nullptr;
-    void* backing = panel ? NS::Spawn(P::name::ImageClass, panel) : nullptr;
-    void* columns = backing ? NS::Spawn(L"HorizontalBox", panel) : nullptr;
+    void* columns = window ? NS::Spawn(L"HorizontalBox", window) : nullptr;
     if (!columns) return false;
     U::SetSizeBoxMaxWidth(window, kWindowMaxW);
     U::SetSizeBoxHeight(window, kWindowH);
     U::SetClipping(window, 1);  // ClipToBounds
-    U::SetImageTintRaw(backing, kBacking);  // an image with no resource draws its tint as a solid rect
-    if (void* s = U::AddChild(panel, backing))
-        U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, NS::kFill, NS::kFill);
 
     // Every section is a column, in the list's order.
     g_columns.assign(list.sections.size(), Column{});
     for (size_t i = 0; i < list.sections.size(); ++i)
         if (!BuildColumn(columns, list.sections[i], i ? kFits[g_fit].gutter : 0.f, g_columns[i]))
             return false;
-    if (void* s = U::AddChild(panel, columns)) {
-        U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, NS::kFill, NS::kFill);
-        PadSlot(s, P::off::UOverlaySlot_Padding, kPanelPadH, kPanelPadV, kPanelPadH, kPanelPadV);
-    }
-    U::SetContent(window, panel);
+    U::SetContent(window, columns);
     PadSlot(NS::AddVFill(root, window, 0.f, NS::kLeft, NS::kTop),
             P::off::UVerticalBoxSlot_Padding, 0.f, list.title.empty() ? kGapAboveTitle : kGapUnderTitle,
             0.f, 0.f);
@@ -248,12 +267,12 @@ void CheckFit() {
     g_fitDecided = true;
     if (want.X <= have.X + 0.5f) {
         UE_LOGI("thanks_roll: fit size %d (%d pt): the columns ask %.0f units and have %.0f", g_fit,
-                static_cast<int>(kFits[g_fit].pt), want.X, have.X);
+                PtFor(kFits[g_fit].ptLess), want.X, have.X);
         return;
     }
     if (g_fit + 1 < kFitCount) {
         UE_LOGI("thanks_roll: fit size %d (%d pt): the columns ask %.0f units and have only %.0f -- "
-                "building the next size", g_fit, static_cast<int>(kFits[g_fit].pt), want.X, have.X);
+                "building the next size", g_fit, PtFor(kFits[g_fit].ptLess), want.X, have.X);
         ++g_fit;
         g_rebuild = true;
         return;
@@ -263,8 +282,8 @@ void CheckFit() {
 }
 
 // Learn one copy's height once Slate has laid it out; a column taller than its room scrolls.
-// The room is the frame less the panel's padding and less the column's header block (its
-// measured title, the rule and the gap under it), in the units the desired size reports in.
+// The room is the frame less the column's header block (its measured title and the gap under it),
+// in the units the desired size reports in.
 void Measure(Column& c) {
     ue_wrap::FVector2D size{}, head{};
     if (!U::WidgetDesiredSize(c.first, size) || size.Y < 1.f ||
@@ -279,7 +298,7 @@ void Measure(Column& c) {
     }
     c.measured = true;
     c.period = size.Y + kSeamGap;
-    c.scrolling = size.Y > kWindowH - 2.f * kPanelPadV - (head.Y + kRuleH + kRuleGap);
+    c.scrolling = size.Y > kWindowH - (head.Y + kHeaderGap);
     if (c.scrolling) E::SetWidgetVisibility(c.second, kHitTestInvisible);
 }
 
@@ -328,9 +347,11 @@ void OnMenuTick(void* menu, void* versionText) {
     g_builtGeneration = coop::thanks_list::Copy(list);
     g_menu = menu;
     if (list.sections.empty()) { g_settled = true; return; }  // no roll until the list moves
+    ReadCreditsStyle(menu);
     if (Build(container, list)) {
-        UE_LOGI("thanks_roll: built under the version lines (revision %d, %zu sections)",
-                list.revision, list.sections.size());
+        UE_LOGI("thanks_roll: built under the version lines (revision %d, %zu sections, credits "
+                "style: %d pt, colour %.2f %.2f %.2f %.2f)", list.revision, list.sections.size(),
+                g_style.pt, g_style.colour.R, g_style.colour.G, g_style.colour.B, g_style.colour.A);
     } else if (++g_failures >= kMaxBuildAttempts) {
         g_settled = true;
         UE_LOGE("thanks_roll: build failed %d times -- no roll on this menu", g_failures);

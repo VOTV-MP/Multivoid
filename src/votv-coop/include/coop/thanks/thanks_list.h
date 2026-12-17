@@ -24,7 +24,7 @@ namespace coop::thanks_list {
 
 struct Section {
     std::string title;               // UTF-8, as written; the header of the section's column
-    uint32_t    rgb = 0xFFFFFF;      // sRGB 0xRRGGBB: the colour of that header and of every name below
+    uint32_t    rgb = 0xFFFFFF;      // sRGB 0xRRGGBB: parsed and kept because the file carries it; the roll ignores it
     std::vector<std::string> names;  // UTF-8, one per line of the file
 };
 

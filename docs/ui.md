@@ -72,11 +72,11 @@ build, white as the game's own labels, amber when the master reports a newer rel
 while the master has no released record. The MULTIPLAYER button itself is white, as the menu's own items are.
 
 Under those labels the menu rolls the thanks list (`ui/thanks_roll`): the people the mod thanks.
-Its title line stands in the amber of the game's own "Patrons Tier III" header across the screen.
-Below it, on a dark backing as wide as the columns, every section of the file is a column, in the
-file's order: the section's title as a fixed header with a thin rule under it, then its names,
-all in the section's colour and each name behind a dash as the game lists its own supporters. A
-column rolls only when its names do not fit the window's rows (the team's four stand still), and
+Every line, the title included, is set in the game's own credits text block (the one in the
+bottom-left corner): its font, size and colour are read off that live widget at every build, and the
+section colours of the file are ignored. Below the title every section of the file is a column, in
+the file's order: the section's title as a fixed header, then its names, each behind a dash as the
+game lists its own supporters. A column rolls only when its names do not fit the window's rows (the team's four stand still), and
 each rolling column loops on its own. The game seats the roll's container in a canvas slot 500
 units wide, so the roll reads back what its window asked for against what it was given and, when
 that is short, is built again with a narrower gutter and then a smaller font, so no name is cut.

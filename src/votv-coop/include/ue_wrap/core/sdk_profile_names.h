@@ -437,6 +437,7 @@ inline constexpr const wchar_t* ClearChildrenFn = L"ClearChildren";           //
 // VerticalBox_138), so the coop version line reads as one more native label and shows and hides
 // with the menu.
 inline constexpr const wchar_t* UiMenuTxtVersionProp = L"txt_version";        // UTextBlock* @ ui_menu_C+0x430 (the version label -- our anchor)
+inline constexpr const wchar_t* UiMenuCreditsTextProp = L"text_aut";          // UTextBlock* on ui_menu_C: the game's own credits block ("Founder / Head of Development: ..."), the bottom-left corner; its font, size and opacity are the roll's
 inline constexpr const wchar_t* TextBlockSetColorFn = L"SetColorAndOpacity";  // UTextBlock::SetColorAndOpacity(FSlateColor) -- the SETTER; a raw ColorAndOpacity write after Slate construction never propagates (UMG bakes props at attach)
 // ui_menu_C fields for the inject, resolved by FindPropertyOffset (recook-robust).
 inline constexpr const wchar_t* UiMenuButtonStartProp = L"button_start";      // UButton* @ +0x2E0 (NEW GAME). The inject derives its parent VerticalBox from this button's slot and clones its FButtonStyle, tints and VBox slot layout (engine_widget.cpp); the four brushes carry no ResourceObject, so no texture loads. The label style is not cloned (null at some inject timings) but set to measured constants.

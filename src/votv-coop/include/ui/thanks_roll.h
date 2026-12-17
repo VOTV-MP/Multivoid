@@ -2,9 +2,9 @@
 // native UMG under the game's version lines and rolled like the game's own supporter list on the
 // other side of the screen (a vertical credit roll, the content printed twice so the loop has no
 // seam). Every section of the list is a column with its title as a fixed header above its names,
-// both in the section's colour. The names come from coop/thanks/thanks_list.h; nothing here knows
-// who they are. A child of the menu, so it shows, hides and dies with it and costs nothing in a
-// world.
+// every line in the font, size and colour read off the game's own credits text block. The names
+// come from coop/thanks/thanks_list.h; nothing here knows who they are. A child of the menu, so it
+// shows, hides and dies with it and costs nothing in a world.
 //
 // The container the game gives the roll is a fixed width, so the roll reads back whether its
 // columns got what they asked for and, when they did not, is built again with a narrower gutter

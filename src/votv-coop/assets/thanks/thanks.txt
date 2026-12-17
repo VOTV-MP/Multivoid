@@ -11,8 +11,9 @@
 ;
 ; Format: `key = value` lines first, then sections. A section opens with `[Title] #RRGGBB`:
 ; every section is a column of the menu's roll, in the order written here, with its title as the
-; column's header in the section's colour and every name under it in that colour too. The `title`
-; key is the line above the columns. Every other line is one name, shown as written. A line
+; column's header. The colour is kept for builds that still draw it; the roll now draws every line
+; in the type of the game's own credits text block and ignores it. The `title` key is the line
+; above the columns. Every other line is one name, shown as written. A line
 ; starting with `;` is a comment. A column rolls only when its names do not fit the window.
 ;
 ; Do not add a header word: a build from before the columns reads an unknown word after the
