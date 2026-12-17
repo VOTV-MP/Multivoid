@@ -47,6 +47,7 @@ struct Counts {
     uint32_t applied = 0;           // CLIENT: a row written onto a copy
     uint32_t rewrites = 0;          // CLIENT: the row written again after the game's own loadData
     uint32_t rewritesSkipped = 0;   // CLIENT: the drill's red: a loadData that left the copy at its reset figure
+    uint32_t heldRetried = 0;       // CLIENT: a copy whose held row waited for its physicsImpact, tried again once the component read
     uint32_t snapshotRows = 0;      // HOST: the damaged props of the join snapshots
     uint32_t reportsTaken = 0;      // HOST: a client's report judged good and written
     uint32_t refusedAuthor = 0;     // HOST: a report from a slot that does not author the prop (including one whose authorship moved on)

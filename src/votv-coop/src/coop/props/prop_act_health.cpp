@@ -59,12 +59,16 @@ N::Session* g_session = nullptr;
 Counts g_counts;
 bool g_registered = false, g_settled = false, g_active = false;
 int g_refused = 0;   // watches the gate refused at registration: they have no table entry to settle on
-enum Cause : int { kDroppedMark, kDroppedLast, kUnreadable, kRefAuthor, kRefRaise, kRaiseAuthored, kRefStale, kDeathSeam, kCauseCount };
+enum Cause : int { kDroppedMark, kDroppedLast, kUnreadable, kRefAuthor, kRefRaise, kRaiseAuthored, kRefStale, kDeathSeam, kNoComponent,
+                   kCauseCount };
 bool g_said[kCauseCount] = {};
 
 std::unordered_set<uint32_t> g_dirty;     // the element ids marked since the last drain
 std::unordered_set<uint32_t> g_raised;    // HOST: the marked ids whose mark is the host's own raise (a subset of g_dirty)
 std::vector<uint32_t> g_work;             // the drain's copy: both keep their capacity
+// CLIENT: the copies a held row could not be written onto because they have no physicsImpact component yet, and the tick's copy of them.
+std::unordered_set<uint32_t> g_noComponent;
+std::vector<uint32_t> g_retry;
 std::unordered_map<uint32_t, float> g_last;   // by element id: what this peer last sent, took or accepted
 // By element id: the sync-time context of a prop whose health the host raised. HOST: the count of its raises (a byte, 0 when it has
 // none). CLIENT: the count the last row it took carried. No entry is a context of 0.
@@ -163,8 +167,16 @@ bool WriteHealth(void* prop, const uint8_t* buf, uint8_t len, bool /*join*/) {
     float h = 0.f;
     if (len != kHealthBytes) return false;
     std::memcpy(&h, buf, sizeof(h));
-    if (!F::WriteImpactHealth(prop, h)) return false;
     const uint32_t eid = EidOf(prop);
+    if (!F::WriteImpactHealth(prop, h)) {
+        // The copy has no component yet: its row stays held (the state engine), and the tick tries it again until the component is
+        // there. loadData's own post watch is not that retry: it runs once, and a copy that gets its component after it is not seen.
+        if (eid != 0 && g_noComponent.size() < kMaxLast && g_noComponent.insert(eid).second && First(kNoComponent))
+            UE_LOGI("prop_act_health: CLIENT a health row for eid %u is held: its copy has no physicsImpact yet; it is written when "
+                    "the component is there (said once)", eid);
+        return false;
+    }
+    g_noComponent.erase(eid);
     Remember(eid, h);
     SetContext(eid, buf[sizeof(h)]);
     ++g_counts.applied;
@@ -259,6 +271,7 @@ PF::Family::ReportVerdict AcceptReport(uint8_t slot, void* prop, uint8_t* buf, u
 void WorldReady() {
     g_last.clear();
     g_context.clear();
+    g_noComponent.clear();
     g_dirty.clear();
     g_raised.clear();
 }
@@ -396,6 +409,24 @@ void DrainOne(uint32_t eid, bool raised) {
     }
 }
 
+// CLIENT: a copy whose held row waited for its physicsImpact is written the row once the component reads. Only the copies a write
+// failed on are looked at (a set that is empty in the steady state); a copy that is gone leaves it.
+void RetryNoComponent() {
+    if (g_noComponent.empty() || !IsClient()) return;
+    g_retry.assign(g_noComponent.begin(), g_noComponent.end());
+    for (const uint32_t eid : g_retry) {
+        void* const prop = EL::LiveActorOfType(static_cast<EL::ElementId>(eid), EL::ElementType::Prop);
+        float h = 0.f;
+        if (!prop) {
+            g_noComponent.erase(eid);
+        } else if (F::ReadImpactHealth(prop, h)) {
+            g_noComponent.erase(eid);
+            PAS::Retry(prop);
+            ++g_counts.heldRetried;
+        }
+    }
+}
+
 void Drain() {
     if (g_dirty.empty()) return;
     g_work.assign(g_dirty.begin(), g_dirty.end());
@@ -412,6 +443,7 @@ void OnPropEnd(const EL::death_seam::Death& death) {
     const uint32_t eid = static_cast<uint32_t>(death.eid);
     g_last.erase(eid);
     g_context.erase(eid);
+    g_noComponent.erase(eid);
     PAS::ForgetElement(eid);
 }
 
@@ -477,20 +509,25 @@ void Tick() {
                     kWatchCount - live - g_refused, kWatchCount, g_refused);
         }
     }
-    if (g_active) Drain();
+    if (g_active) {
+        RetryNoComponent();
+        Drain();
+    }
 }
 
 void OnDisconnect() {
     const Counts c = Read();
     if (c.marked || c.applied || c.snapshotRows || c.reportsTaken)
         UE_LOGI("prop_act_health: session end -- marked %u, drained %u, told %u (%u raises of a client's prop), reported %u (suppressed %u, "
-                "not the author %u); applied %u (rewritten %u after a loadData, %u left reset); snapshot rows %u; reports taken %u "
+                "not the author %u); applied %u (rewritten %u after a loadData, %u left reset, %u held rows written once the component "
+                "was there); snapshot rows %u; reports taken %u "
                 "(refused: author %u, raise %u, stale context %u, unread %u); marks dropped %u", c.marked, c.drained, c.told,
-                c.toldAuthored, c.reported, c.suppressed, c.notAuthor, c.applied, c.rewrites, c.rewritesSkipped, c.snapshotRows,
+                c.toldAuthored, c.reported, c.suppressed, c.notAuthor, c.applied, c.rewrites, c.rewritesSkipped, c.heldRetried, c.snapshotRows,
                 c.reportsTaken, c.refusedAuthor, c.refusedRaise, c.refusedStale, c.refusedUnread, c.markDropped);
     g_counts = Counts{};
     g_last.clear();
     g_context.clear();
+    g_noComponent.clear();
     g_dirty.clear();
     g_raised.clear();
     for (bool& said : g_said) said = false;

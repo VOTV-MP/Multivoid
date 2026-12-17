@@ -226,6 +226,7 @@ void DrainBorn() {
 std::map<uint64_t, N::PropActStatePayload> g_held;   // by Key(eid, kind): a level kind, never an event
 bool g_heldDropSaid = false;
 bool g_rejectSaid[256] = {};
+bool g_bindRefuseSaid[256] = {};
 bool g_snapshotFailSaid[N::kMaxPeers] = {};
 
 void Hold(const N::PropActStatePayload& p) {
@@ -268,7 +269,15 @@ void TryHeld(uint32_t eid, void* actor, bool atBind) {
         at = key + 1;
         if (atBind && !BindLive()) held.join = 1;
         const PF::Family* const fam = PF::FindState(held.kind);
-        if (!fam || Write(*fam, actor, held)) g_held.erase(key);
+        if (!fam || Write(*fam, actor, held)) {
+            g_held.erase(key);
+            continue;
+        }
+        if (atBind && !g_bindRefuseSaid[held.kind]) {
+            g_bindRefuseSaid[held.kind] = true;
+            UE_LOGI("prop_act_state: CLIENT the family's write of a held state of kind %u was refused at eid %u's bind -- it stays held "
+                    "for the family's own retry (said once per kind)", static_cast<unsigned>(held.kind), eid);
+        }
     }
 }
 
@@ -546,6 +555,7 @@ void OnDisconnect() {
         g_bornPending.store(0, std::memory_order_release);
     }
     for (bool& said : g_rejectSaid) said = false;
+    for (bool& said : g_bindRefuseSaid) said = false;
     for (bool& said : g_reportRefuseSaid) said = false;
     g_heldDropSaid = false;
     for (bool& said : g_snapshotFailSaid) said = false;
