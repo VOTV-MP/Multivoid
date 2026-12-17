@@ -60,6 +60,10 @@ void OnDoorStateVerb(void* door);
 // calls it too and it does nothing there. Game thread.
 void OnCameraVerb(void* cam);
 
+// Host: the lake glow's SetActive just ran on `glow`; its lane sends the isActive it left when that changed. A client
+// calls it too and it does nothing there. Game thread.
+void OnLakeGlowVerb(void* glow);
+
 // The camera lane's key for `cam`, or "" when the lane does not index it in the current world: the name a
 // camera toggle intent carries. Game thread.
 std::wstring CameraKey(void* cam);

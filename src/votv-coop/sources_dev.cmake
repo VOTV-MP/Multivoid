@@ -679,6 +679,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/prop_act_port_drill_critter.cpp
     src/coop/dev/pd_measure.cpp
     src/coop/dev/add_component_probe.cpp
+    src/coop/dev/lake_glow_drill.cpp
 )
 # Per-developer local sources: a gitignored file on this box may append its own entries to
 # VOTVCOOP_DEV_SOURCES and add its own include root. Absent from the public tree; a no-op without it.
