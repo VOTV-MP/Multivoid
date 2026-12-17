@@ -12,10 +12,6 @@
 //             header (the section's title): fixed, it never moves
 //             clip (size box, ClipToBounds) > roll (vertical box, the part that moves)
 //               first copy, second copy (collapsed until the column is known to scroll)
-//
-// Every line, the title included, is set in the type of the game's own credits text block, as the
-// game draws it. The section colours of the data file are not used: the file keeps them for the
-// builds that still draw them, and this roll ignores them.
 
 #include "ui/thanks_roll.h"
 
@@ -69,7 +65,9 @@ constexpr int32_t kMinPt = 6;
 // What the game's own credits text block ("Founder / Head of Development: ...", bottom left of the
 // menu) says of its type: the face, the size and the colour with its opacity. The roll reads them
 // off that live widget at every build, so it follows the game; these are the values of the game's
-// dump, used only when the widget cannot be found.
+// dump, used only when the widget cannot be found. Every line of the roll, the title included, is
+// set in it. The section colours of the data file are not used: the file keeps them for the builds
+// that still draw them, and this roll ignores them.
 struct TextStyle {
     void*   font = nullptr;  // the FontObject; null keeps the face the kit sets (the menu font)
     int32_t pt = 10;
