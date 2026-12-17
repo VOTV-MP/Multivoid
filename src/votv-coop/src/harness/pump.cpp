@@ -20,6 +20,7 @@
 #include "coop/dev/host_window_drill.h"
 #include "coop/dev/join_abort_drill.h"
 #include "coop/dev/join_minimized_drill.h"
+#include "coop/dev/settings_section_probe.h"
 #include "coop/dev/world_singleton_parity.h"
 #include "coop/input/game_window_proc.h"
 #include "coop/input/input_owner.h"
@@ -159,6 +160,9 @@ void TickFrameTail() {
     // [dev] The hosting window drill's wait for the world it hosts, which the menu tick does not outlive; one enum read
     // when it is not waiting.
     coop::dev::host_window_drill::OnFrameTail();
+    // [dev] The settings-section probe: adds its rows to the game's settings screen once it has started and drives the
+    // drill that presses them; a latched read when the row is off.
+    coop::dev::settings_section_probe::OnFrameTail();
     // The one subclass of the game window (close signals, hotkeys, native text fields): found and
     // followed here, in session or out of one, with no present needed.
     coop::input::game_window_proc::Tick();

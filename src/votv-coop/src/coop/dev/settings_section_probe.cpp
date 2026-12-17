@@ -1,0 +1,469 @@
+// coop/dev/settings_section_probe.cpp -- see coop/dev/settings_section_probe.h. The drill: it opens the game's settings
+// screen, presses the section's rows and Apply with posted mouse messages, and judges what the watches saw.
+
+#include "coop/dev/settings_section_probe.h"
+
+#include "settings_section_probe_detail.h"
+
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/dev/game_window.h"
+#include "coop/dev/posted_click.h"
+#include "coop/session/rig_verdict.h"
+#include "ui/native_pointer.h"
+#include "ui/native_screen.h"
+#include "ue_wrap/core/call.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/types.h"
+#include "ue_wrap/engine/ui_menu.h"
+#include "ue_wrap/engine/umg_build.h"
+
+#include <windows.h>
+
+#include <cmath>
+#include <cstdarg>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+namespace coop::dev::settings_section_probe {
+namespace {
+
+using namespace detail;
+
+namespace R  = ue_wrap::reflection;
+namespace U  = ue_wrap::umg;
+namespace NS = ui::native_screen;
+namespace PC = coop::dev::posted_click;
+namespace RV = coop::rig_verdict;
+
+// Every wait of the drill is bounded by this, counted from the step's own start: a step that waits on something that
+// never comes ends INVALID and names it. The first step waits for the main menu to be up, which is a boot's worth.
+constexpr uint64_t kBoundMs = 60000;
+constexpr uint64_t kReadyBoundMs = 240000;
+
+// Where on the slider's width the press lands, as a share of it.
+constexpr float kSliderAt = 0.8f;
+
+enum class Leg { Check, Slider, Combo, Text, Apply };
+constexpr Leg kLegs[] = {Leg::Check, Leg::Slider, Leg::Combo, Leg::Text, Leg::Apply};
+constexpr int kLegCount = static_cast<int>(sizeof(kLegs) / sizeof(kLegs[0]));
+
+enum class Step {
+    WaitReady, Open, WaitBuilt, Settle, Down, Held, Up, AfterUp, WaitOpen, KeyDown, KeyEnter, WaitChange, Focus,
+    WaitApply, Done
+};
+
+const char* StepWaits(Step s) {
+    switch (s) {
+    case Step::WaitReady:  return "the main menu, its settings screen and the three watches to be up";
+    case Step::Open:       return "the main menu's Settings handler to be called";
+    case Step::WaitBuilt:  return "the section to be added to the settings screen that started";
+    case Step::Settle:     return "the row to be scrolled into view and the posted pointer to be on its control";
+    case Step::Down:       return "the button-down message to be posted";
+    case Step::Held:       return "the game to see the posted button down";
+    case Step::Up:         return "the button-up message to be posted";
+    case Step::AfterUp:    return "the tick after the button-up";
+    case Step::WaitOpen:   return "the combo's list to open under the press";
+    case Step::KeyDown:    return "the Down key to be posted to the open list";
+    case Step::KeyEnter:   return "the Enter key to be posted to the open list";
+    case Step::WaitChange: return "the row's own change handler to fire after the press";
+    case Step::Focus:      return "the text row's keyboard focus to be read";
+    case Step::WaitApply:  return "the settings screen's Apply handler to fire after the press";
+    case Step::Done:       return "nothing";
+    }
+    return "?";
+}
+
+bool Enabled() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::settings_section_probe);
+    return s;
+}
+
+bool Red() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::settings_section_probe_red);
+    return s;
+}
+
+// Game thread only: OnFrameTail is the pump's.
+Step     g_step = Step::WaitReady;
+uint64_t g_stepMs = 0;
+int      g_leg = 0;
+int      g_press = 1;               // the check leg's press number: the red arm presses twice at most
+bool     g_scrolled = false;        // this leg's scroll request was made
+bool     g_shot = false;
+uint32_t g_changeBefore = 0;
+uint32_t g_applyBefore = 0;
+PC::Aim  g_aim;
+ue_wrap::CachedObjRef g_menu;
+bool        g_buildFailed = false;
+const char* g_buildWhy = "";
+
+void Go(Step s) {
+    g_step = s;
+    g_stepMs = ::GetTickCount64();
+}
+
+// The verdict, said at once and once: the line of the settings-probe's own wording and the rig's. The pointer goes back to
+// the OS whatever the verdict.
+void Finish(RV::Outcome o, const char* what) {
+    ui::native_pointer::Release();
+    const char* word = o == RV::Outcome::Pass ? "PASS" : o == RV::Outcome::Fail ? "FAIL" : "INVALID";
+    UE_LOGI("%s: VERDICT %s%s%s", kTag, word, what[0] ? " " : "", what);
+    watch::Close();
+    RV::Say(kTag, o, "%s", what);
+    Go(Step::Done);
+}
+
+void FinishF(RV::Outcome o, const char* fmt, ...) {
+    char buf[320];
+    va_list args;
+    va_start(args, fmt);
+    std::vsnprintf(buf, sizeof(buf), fmt, args);
+    va_end(args);
+    Finish(o, buf);
+}
+
+Row RowOf(Leg l) {
+    switch (l) {
+    case Leg::Check:  return kCheck;
+    case Leg::Slider: return kSlider;
+    case Leg::Combo:  return kCombo;
+    case Leg::Text:   return kText;
+    case Leg::Apply:  break;
+    }
+    return kRows;
+}
+
+const char* LegName(Leg l) { return l == Leg::Apply ? "apply" : kRowName[RowOf(l)]; }
+
+// The widget a leg presses: a row's control, or the screen's own Apply button.
+void* Target(Leg l) {
+    Section& s = Sec();
+    if (l == Leg::Apply) return NS::DonorField(s.settings.Get(), L"button_apply");
+    return s.ctl[RowOf(l)].Get();
+}
+
+bool Rect(void* w, ue_wrap::FVector2D& tl, ue_wrap::FVector2D& sz) {
+    return w && U::WidgetScreenRect(w, tl, sz) && sz.X >= 1.f && sz.Y >= 1.f;
+}
+
+// Whether the widget lies inside the screen's scroll box: a row outside it is not painted, so its rect is a stale one.
+bool InView(void* scroll, void* w) {
+    ue_wrap::FVector2D stl{}, ssz{}, wtl{}, wsz{};
+    if (!Rect(scroll, stl, ssz) || !Rect(w, wtl, wsz)) return false;
+    const float cx = wtl.X + wsz.X * 0.5f;
+    return cx >= stl.X && cx < stl.X + ssz.X && wtl.Y >= stl.Y && wtl.Y + wsz.Y <= stl.Y + ssz.Y + 1.f;
+}
+
+// What a press of the leg must have left in the row's widget; empty when it did, else what is wrong.
+std::string WrongValue(Row r, const std::string& v, int press) {
+    char buf[96];
+    switch (r) {
+    case kCheck: {
+        const char* want = press == 1 ? "true" : "false";
+        if (v == want) return "";
+        std::snprintf(buf, sizeof(buf), "holds '%s', wanted '%s'", v.c_str(), want);
+        return buf;
+    }
+    case kSlider: {
+        char* end = nullptr;
+        const double d = std::strtod(v.c_str(), &end);
+        if (end == v.c_str() || d < kSliderMin || d > kSliderMax || d != std::floor(d) || d == kSliderStart) {
+            std::snprintf(buf, sizeof(buf), "holds '%s', wanted a whole number of %g..%g other than %g", v.c_str(),
+                          static_cast<double>(kSliderMin), static_cast<double>(kSliderMax),
+                          static_cast<double>(kSliderStart));
+            return buf;
+        }
+        return "";
+    }
+    case kCombo: {
+        const std::string start = calls::Narrow(kComboOptions[0]);
+        if (v != start && (v == calls::Narrow(kComboOptions[1]) || v == calls::Narrow(kComboOptions[2]))) return "";
+        std::snprintf(buf, sizeof(buf), "holds '%s', wanted one of the other two options", v.c_str());
+        return buf;
+    }
+    case kText:
+    case kRows:
+        break;
+    }
+    return "this row is not judged";
+}
+
+// The section is added to a settings screen that has started and collected its rows (it does that 0.2 s after it is made);
+// the game's settings are the baseline from this moment.
+void ServiceBuild() {
+    Events& ev = Ev();
+    if (!ev.pendingBuild) return;
+    void* settings = Sec().settings.Get();
+    if (!settings) {
+        ev.pendingBuild = false;
+        return;
+    }
+    if (calls::TArrayNum(settings, L"sliders") <= 0) return;
+    ev.pendingBuild = false;
+    const char* why = "";
+    if (!build::Make(settings, Red(), &why)) {
+        g_buildFailed = true;
+        g_buildWhy = why;
+        UE_LOGE("%s: the section was not built: %s", kTag, why);
+        return;
+    }
+    watch::Baseline();
+}
+
+// The check's end: the value, then the byte comparison. A decided FAIL is said now.
+void JudgeChange(Leg leg) {
+    const Events& ev = Ev();
+    const Row row = RowOf(leg);
+    if (ev.lastRow != row) {
+        FinishF(RV::Outcome::Fail, "the %s row's handler fired after the %s was pressed", ev.lastRow >= 0 ? kRowName[ev.lastRow] : "?",
+                LegName(leg));
+        return;
+    }
+    const std::string wrong = WrongValue(row, ev.lastValue, g_press);
+    if (!wrong.empty()) {
+        FinishF(RV::Outcome::Fail, "the %s row's widget %s", LegName(leg), wrong.c_str());
+        return;
+    }
+    if (ev.lastSnap == Snap::Unread) {
+        FinishF(RV::Outcome::Invalid, "the game's settings could not be read after the %s row changed", LegName(leg));
+        return;
+    }
+    if (ev.lastSnap == Snap::Changed) {
+        // The red arm's end: the checkbox wrote a field of the game's own settingsCopy.
+        FinishF(RV::Outcome::Fail, "the game's settings CHANGED at %s after the %s row changed to %s", ev.lastWhere.c_str(),
+                LegName(leg), ev.lastValue.c_str());
+        return;
+    }
+    if (Red() && leg == Leg::Check) {
+        // The press wrote a value the game's field already held, so nothing differs: press once more, which writes the other.
+        if (g_press >= 2) {
+            Finish(RV::Outcome::Invalid, "the red arm's checkbox wrote neither value into the game's settings: its index is not a bool field");
+            return;
+        }
+        ++g_press;
+        UE_LOGI("%s: red arm -- the first press left the game's settings as they were, pressing the checkbox again", kTag);
+        Go(Step::Settle);
+        return;
+    }
+    UE_LOGI("%s: leg %s ok -- the row's handler fired, its widget holds %s, the game's settings are unchanged", kTag,
+            LegName(leg), ev.lastValue.c_str());
+    ++g_leg;
+    g_press = 1;
+    g_scrolled = false;
+    PC::Forget(g_aim);
+    Go(Step::Settle);
+}
+
+void Tick() {
+    if (g_step == Step::Done) return;
+    if (g_stepMs == 0) g_stepMs = ::GetTickCount64();
+    const uint64_t bound = g_step == Step::WaitReady ? kReadyBoundMs : kBoundMs;
+    if (::GetTickCount64() - g_stepMs > bound) {
+        FinishF(RV::Outcome::Invalid, "timed out waiting for %s (step %d, leg %d)", StepWaits(g_step),
+                static_cast<int>(g_step), g_leg);
+        return;
+    }
+    Events& ev = Ev();
+    Section& sec = Sec();
+    const Leg leg = g_leg < kLegCount ? kLegs[g_leg] : Leg::Apply;
+
+    if (g_step > Step::WaitBuilt) {
+        if (!sec.settings.Get() || !sec.built) {
+            FinishF(RV::Outcome::Invalid, "the settings screen was destroyed while waiting for %s", StepWaits(g_step));
+            return;
+        }
+    }
+
+    switch (g_step) {
+    case Step::WaitReady: {
+        void* menu = ue_wrap::ui_menu::GamemodeMenu();
+        if (!menu || ue_wrap::ui_menu::IsPauseInstance(menu)) return;
+        void* settings = NS::DonorField(menu, L"umg_settings");
+        if (!settings) return;
+        const char* dead = "";
+        const watch::State w = watch::Poll(&dead);
+        if (w == watch::State::Pending) return;
+        if (w == watch::State::Dead) {
+            FinishF(RV::Outcome::Invalid, "the watch on %s is dead", dead);
+            return;
+        }
+        if (calls::TArrayNum(settings, L"sliders") <= 0) return;
+        g_menu.Set(menu);
+        Go(Step::Open);
+        return;
+    }
+
+    case Step::Open: {
+        void* menu = g_menu.Get();
+        void* fn = menu ? R::FindFunction(R::ClassOf(menu),
+                              L"BndEvt__button_Settings_ComponentBoundEvent_6_OnButtonClickedEvent__DelegateSignature")
+                        : nullptr;
+        ue_wrap::ParamFrame f(fn);
+        if (!menu || !fn || !f.valid() || !ue_wrap::Call(menu, f)) {
+            Finish(RV::Outcome::Invalid, "the main menu's Settings handler could not be called");
+            return;
+        }
+        UE_LOGI("%s: the main menu's Settings handler was called", kTag);
+        Go(Step::WaitBuilt);
+        return;
+    }
+
+    case Step::WaitBuilt:
+        if (g_buildFailed) {
+            Finish(RV::Outcome::Invalid, g_buildWhy);
+            return;
+        }
+        if (!sec.built) return;
+        Go(Step::Settle);
+        return;
+
+    case Step::Settle: {
+        void* w = Target(leg);
+        if (!w) {
+            FinishF(RV::Outcome::Invalid, "the %s widget is gone", LegName(leg));
+            return;
+        }
+        if (leg != Leg::Apply) {
+            // The request is held by the scroll box until it can be honoured, so it is made once and the view is read after.
+            if (!g_scrolled) {
+                g_scrolled = U::ScrollWidgetIntoView(sec.scroll.Get(), w);
+                if (!g_scrolled) {
+                    FinishF(RV::Outcome::Invalid, "the scroll box did not take the request to show the %s row", LegName(leg));
+                }
+                return;
+            }
+            if (!InView(sec.scroll.Get(), w)) return;
+        }
+        ue_wrap::FVector2D tl{}, sz{};
+        if (!Rect(w, tl, sz)) return;
+        if (!g_shot) {
+            g_shot = true;
+            UE_LOGI("rig: SHOT settings-section");
+        }
+        const PC::Aimed a = leg == Leg::Slider
+                                ? PC::AimAtPoint(g_aim, tl.X + sz.X * kSliderAt, tl.Y + sz.Y * 0.5f)
+                                : PC::AimAtWidget(g_aim, w);
+        switch (a) {
+        case PC::Aimed::Wait:     return;
+        case PC::Aimed::NoWindow: Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return;
+        case PC::Aimed::On:       Go(Step::Down); return;
+        }
+        return;
+    }
+
+    case Step::Down:
+        g_changeBefore = ev.changeSeq;
+        g_applyBefore = ev.applySeq;
+        if (!PC::PostDown(g_aim)) {
+            Finish(RV::Outcome::Invalid, "the game window was not found to post to");
+            return;
+        }
+        Go(Step::Held);
+        return;
+
+    case Step::Held:
+        // The release edge is a button seen down on one tick and up on a later one.
+        if (!ui::native_pointer::LeftDown()) return;
+        Go(Step::Up);
+        return;
+
+    case Step::Up:
+        if (!PC::PostUp(g_aim)) {
+            Finish(RV::Outcome::Invalid, "the game window was not found to post to");
+            return;
+        }
+        Go(Step::AfterUp);
+        return;
+
+    case Step::AfterUp:
+        switch (leg) {
+        case Leg::Check:
+        case Leg::Slider: Go(Step::WaitChange); return;
+        case Leg::Combo:  Go(Step::WaitOpen); return;
+        case Leg::Text:   Go(Step::Focus); return;
+        case Leg::Apply:  Go(Step::WaitApply); return;
+        }
+        return;
+
+    case Step::WaitOpen: {
+        bool open = false;
+        if (!calls::GetBool(sec.ctl[kCombo].Get(), L"ComboBoxString", L"IsOpen", open)) {
+            Finish(RV::Outcome::Invalid, "the combo's open state could not be read");
+            return;
+        }
+        if (!open) return;
+        UE_LOGI("%s: the combo's list is open", kTag);
+        Go(Step::KeyDown);
+        return;
+    }
+
+    case Step::KeyDown:
+        // The list's items are not widgets of ours to aim at, so the second option is taken with the keys: Down, then Enter.
+        if (!coop::dev::game_window::PostKeyPress(VK_DOWN)) {
+            Finish(RV::Outcome::Invalid, "the game window was not found to post to");
+            return;
+        }
+        Go(Step::KeyEnter);
+        return;
+
+    case Step::KeyEnter:
+        if (!coop::dev::game_window::PostKeyPress(VK_RETURN)) {
+            Finish(RV::Outcome::Invalid, "the game window was not found to post to");
+            return;
+        }
+        Go(Step::WaitChange);
+        return;
+
+    case Step::WaitChange:
+        if (ev.changeSeq == g_changeBefore) return;
+        JudgeChange(leg);
+        return;
+
+    case Step::Focus: {
+        bool focus = false;
+        if (!calls::GetBool(sec.ctl[kText].Get(), L"Widget", L"HasKeyboardFocus", focus)) {
+            Finish(RV::Outcome::Invalid, "the text row's keyboard focus could not be read");
+            return;
+        }
+        UE_LOGI("%s: TEXT focus=%d", kTag, focus ? 1 : 0);
+        ++g_leg;
+        g_scrolled = false;
+        PC::Forget(g_aim);
+        Go(Step::Settle);
+        return;
+    }
+
+    case Step::WaitApply:
+        if (ev.applySeq == g_applyBefore) return;
+        if (ev.applySnap == Snap::Unread) {
+            Finish(RV::Outcome::Invalid, "the game's settings could not be read at Apply");
+            return;
+        }
+        if (ev.applySnap == Snap::Changed) {
+            Finish(RV::Outcome::Fail, "the game's settings CHANGED by Apply");
+            return;
+        }
+        Finish(RV::Outcome::Pass,
+               "the checkbox, the slider and the combo each fired their own handler with the value their widget holds, Apply "
+               "fired, and the game's settings stayed byte-identical");
+        return;
+
+    case Step::Done:
+        return;
+    }
+}
+
+}  // namespace
+
+void OnFrameTail() {
+    if (!Enabled()) return;
+    watch::Install();
+    ServiceBuild();
+    Tick();
+}
+
+}  // namespace coop::dev::settings_section_probe
