@@ -77,7 +77,10 @@ Below it, on a dark backing as wide as the columns, every section of the file is
 file's order: the section's title as a fixed header with a thin rule under it, then its names,
 all in the section's colour and each name behind a dash as the game lists its own supporters. A
 column rolls only when its names do not fit the window's rows (the team's four stand still), and
-each rolling column loops on its own. It is the game's idiom, a vertical credit roll printed twice
+each rolling column loops on its own. The game seats the roll's container in a canvas slot 500
+units wide, so the roll reads back what its window asked for against what it was given and, when
+that is short, is built again with a narrower gutter and then a smaller font, so no name is cut.
+It is the game's idiom, a vertical credit roll printed twice
 so the loop has no seam, with two differences. A column that fits its window stands still; and the roll
 moves by a render translation, only when the offset has changed by a whole unit, where the game
 moves a canvas slot every frame. `[V]` on the title screen that is about 28 engine calls a

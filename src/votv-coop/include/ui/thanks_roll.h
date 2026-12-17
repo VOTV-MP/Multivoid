@@ -6,6 +6,10 @@
 // who they are. A child of the menu, so it shows, hides and dies with it and costs nothing in a
 // world.
 //
+// The container the game gives the roll is a fixed width, so the roll reads back whether its
+// columns got what they asked for and, when they did not, is built again with a narrower gutter
+// and then a smaller font until they do: a name is never cut.
+//
 // A column whose names fit the window stands still. A column that does not rolls on its own, moved
 // by a render translation only when its offset has changed by a whole unit, so the cost is a
 // handful of engine calls a second on the title screen and none anywhere else.

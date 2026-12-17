@@ -45,9 +45,10 @@ using coop::thanks_list::Section;
 
 // The frame, in Slate units. The version lines end near y 210 and the band behind the game's
 // title starts near 412; this height ends 12 units above it. The panel is as wide as its columns
-// ask, up to a bound; past it the panel clips, so one very long name costs its own tail and not
-// the layout. The menu's sub-windows open over this corner of the screen behind a scrim, so the
-// bound is the free sky to the right, not their edge.
+// ask. The game gives the rows container a canvas slot 500 units wide and a vertical box never
+// lays a child wider than itself, so what the columns ask must fit that width: CheckFit reads it
+// back from the engine and takes the next size of kFits when it does not, rather than cut the
+// last column. The bound here only stops a hostile list from asking for more than any screen.
 constexpr float kWindowMaxW = 640.f;
 constexpr float kWindowH = 112.f;
 // The backing: the dark band the game puts behind its own title, so the names hold against a
@@ -58,11 +59,14 @@ constexpr float kPanelPadV = 5.f;
 constexpr float kGapAboveTitle = 14.f;     // the space under the game's "Build" line
 constexpr float kGapUnderTitle = 4.f;
 constexpr float kSeamGap = 8.f;            // between the two copies, where the loop closes
-constexpr float kGutter = 16.f;            // between the columns
 constexpr float kRuleH = 1.f;              // the line under a column's header
 constexpr float kRuleGap = 3.f;            // between that line and the names
-constexpr int32_t kNamePt = 10;
-constexpr int32_t kTitlePt = kNamePt;
+constexpr int32_t kTitlePt = 10;
+// The sizes of the columns, widest first: the font of the headers and names, and the gutter
+// between columns. A build takes the first; one that does not fit the container takes the next.
+struct Fit { int32_t pt; float gutter; };
+constexpr Fit kFits[] = {{10, 16.f}, {10, 10.f}, {9, 10.f}, {9, 6.f}, {8, 6.f}, {7, 4.f}};
+constexpr int kFitCount = static_cast<int>(sizeof(kFits) / sizeof(kFits[0]));
 // The game rolls its list at 3 lines a second past a window 45 lines tall; past one 6 lines tall
 // that speed leaves a name on screen for 2 seconds. Half of it keeps a name readable.
 constexpr float kLinesPerSecond = 1.5f;
@@ -86,6 +90,11 @@ struct Column {
 void* g_menu = nullptr;            // the menu instance built into (compared, never dereferenced)
 ue_wrap::CachedObjRef g_root;      // our root; its children are read only while it is alive
 std::vector<Column> g_columns;     // one per section; sized at a build, never in a tick
+void* g_window = nullptr;          // the frame (a child of g_root: read only while it is alive)
+int  g_fit = 0;                    // the index into kFits this menu and list are built at
+bool g_fitDecided = false;         // CheckFit has answered for this build
+int  g_fitTries = 0;               // ticks spent waiting for the window to be laid out
+bool g_rebuild = false;            // CheckFit asked for the next size: build again
 uint64_t g_builtGeneration = 0;    // the list generation the tree was built from
 uint64_t g_lastAttemptMs = 0;      // one build attempt a second while one is failing
 int  g_failures = 0;               // failed builds for this menu and list
@@ -137,7 +146,7 @@ void* BuildCopy(void* roll, const Section& section) {
         names += L"- ";
         names += Wide(name);
     }
-    if (!NS::AddText(copy, names.c_str(), kNamePt, Colour(section.rgb), NS::kJustLeft, 0.f))
+    if (!NS::AddText(copy, names.c_str(), kFits[g_fit].pt, Colour(section.rgb), NS::kJustLeft, 0.f))
         return nullptr;
     return copy;
 }
@@ -150,7 +159,7 @@ bool BuildColumn(void* columns, const Section& section, float padLeft, Column& o
     void* col = NS::Spawn(P::name::VerticalBoxClass, columns);
     if (!col) return false;
     const std::wstring title = Wide(section.title);
-    out.header = NS::AddText(col, title.c_str(), kNamePt, Colour(section.rgb), NS::kJustLeft, 0.f);
+    out.header = NS::AddText(col, title.c_str(), kFits[g_fit].pt, Colour(section.rgb), NS::kJustLeft, 0.f);
     void* rule = NS::Spawn(L"SizeBox", col);
     void* line = rule ? NS::Spawn(P::name::ImageClass, rule) : nullptr;
     void* clip = NS::Spawn(L"SizeBox", col);
@@ -202,7 +211,8 @@ bool Build(void* container, const List& list) {
     // Every section is a column, in the list's order.
     g_columns.assign(list.sections.size(), Column{});
     for (size_t i = 0; i < list.sections.size(); ++i)
-        if (!BuildColumn(columns, list.sections[i], i ? kGutter : 0.f, g_columns[i])) return false;
+        if (!BuildColumn(columns, list.sections[i], i ? kFits[g_fit].gutter : 0.f, g_columns[i]))
+            return false;
     if (void* s = U::AddChild(panel, columns)) {
         U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, NS::kFill, NS::kFill);
         PadSlot(s, P::off::UOverlaySlot_Padding, kPanelPadH, kPanelPadV, kPanelPadH, kPanelPadV);
@@ -214,8 +224,42 @@ bool Build(void* container, const List& list) {
 
     if (!U::AddChild(container, root)) return false;
     g_root.Set(root);
+    g_window = window;
+    g_fitDecided = false;
+    g_fitTries = 0;
     g_rollStart = std::chrono::steady_clock::now();
     return true;
+}
+
+// Whether the columns fit the width the container gives the roll: what the window asks of its
+// parent against what it was given, once Slate has laid it out. A window given less than it asked
+// for has cut its last column, so the next size of kFits is built instead. The widths are Slate
+// units, the same at every screen resolution, so one answer holds for 1280x720 and 1920x1080.
+void CheckFit() {
+    ue_wrap::FVector2D want{}, have{};
+    if (!U::WidgetDesiredSize(g_window, want) || want.X < 1.f || !U::WidgetLocalSize(g_window, have) ||
+        have.X < 1.f) {
+        if (++g_fitTries >= kMaxMeasureTries) {
+            g_fitDecided = true;
+            UE_LOGW("thanks_roll: the window was never laid out -- its fit is unknown");
+        }
+        return;
+    }
+    g_fitDecided = true;
+    if (want.X <= have.X + 0.5f) {
+        UE_LOGI("thanks_roll: fit size %d (%d pt): the columns ask %.0f units and have %.0f", g_fit,
+                static_cast<int>(kFits[g_fit].pt), want.X, have.X);
+        return;
+    }
+    if (g_fit + 1 < kFitCount) {
+        UE_LOGI("thanks_roll: fit size %d (%d pt): the columns ask %.0f units and have only %.0f -- "
+                "building the next size", g_fit, static_cast<int>(kFits[g_fit].pt), want.X, have.X);
+        ++g_fit;
+        g_rebuild = true;
+        return;
+    }
+    UE_LOGW("thanks_roll: the columns ask %.0f units and have %.0f at the smallest size -- the last "
+            "column is cut", want.X, have.X);
 }
 
 // Learn one copy's height once Slate has laid it out; a column taller than its room scrolls.
@@ -255,13 +299,15 @@ void Animate(Column& c, float seconds) {
 void OnMenuTick(void* menu, void* versionText) {
     if (!menu || !versionText) return;
     const uint64_t generation = coop::thanks_list::Generation();
-    const bool current = menu == g_menu && generation == g_builtGeneration;
+    const bool same = menu == g_menu && generation == g_builtGeneration;
+    const bool current = same && !g_rebuild;  // a size that did not fit builds the roll again
     if (current && g_settled) return;  // an empty list, or a build that kept failing: nothing to drive
     const bool alive = g_root.Alive();
     if (current && alive) {
         const float seconds =
             std::chrono::duration<float>(std::chrono::steady_clock::now() - g_rollStart).count();
         for (Column& c : g_columns) Animate(c, seconds);
+        if (!g_fitDecided) CheckFit();
         return;
     }
     const uint64_t now = ::GetTickCount64();
@@ -274,6 +320,8 @@ void OnMenuTick(void* menu, void* versionText) {
     if (alive && menu == g_menu) U::RemoveChild(container, g_root.Raw());
     g_root.Reset();
     g_columns.clear();
+    if (!same) g_fit = 0;  // a new menu or list starts from the widest size
+    g_rebuild = false;
     if (!current) { g_failures = 0; g_settled = false; }
 
     List list;
