@@ -164,7 +164,7 @@ CFG_ENUM(building_state_drill, "building_state_drill", "dev", "off",
     "off|green|poster|poster_case_off|birth_off|xform_off|record_off|crack_off|inert_off|destroy_off|swap_destroy_off|replay_state_off|dupe_on_rejoin|client_build_off|build_hint_off|"
     "wall_hit|wall_hit_end|wall_hit_far|wall_hit_air|hit_off|"
     "nail|nail_birth_off|nail_unconstrain_off|nail_attach_off|nail_state_off|nail_inert_off|nail_dcancel_off|nail_destroy_off|"
-    "nail_pin_break|nail_hold_off|nail_replay_state_off|nail_hit|nail_hit_wall",
+    "nail_pin_break|nail_hold_off|nail_replay_state_off|nail_hit|nail_hit_wall|nail_hit_off|nail_hit_single|nail_hit_far|nail_hit_air",
     "VOTVCOOP_BUILDING_STATE_DRILL",
     "Drill (the host and BOTH clients, the same value, the peers' folder VOTVCOOP_CAN_DIR absolute; run on a fresh host "
     "world with mp.py smoke --clients 2, the second client rejoining): the host's walls and posters are born, changed and "
@@ -202,7 +202,11 @@ CFG_ENUM(building_state_drill, "building_state_drill", "dev", "off",
     "meets the nail, takes a crowbar and swings. The struck actor of the first three swings is logged on the client ('swing N "
     "struck ... copy=1' when it is the nail); the host's first refusal that is no timing one ends the arm INVALID naming the "
     "reason; a served swing must end the nail, send its destroy, leave a drop that reaches the client, and leave the client's "
-    "copy gone. "
+    "copy gone. nail_hit_single: a single nail on one box with nothing behind its tip (n7's; INVALID when the line 30 cm behind "
+    "the tip meets anything). nail_hit_off: the client's claim is not made, and the client FAILs at its first swing ('a client's "
+    "swing at a nail was not claimed'). nail_hit_far: the client claims a point beyond the crowbar's reach on the pair's nail and "
+    "the host must refuse it (out of reach). nail_hit_air: the client claims a point 30 cm to the side of the pair's nail, across "
+    "its axis, and the host must refuse it (not on target). "
     "Lines tagged building-state; the host ends on rig: VERDICT building-state PASS.")
 CFG_FLAG(building_state_drill_force_block, "building_state_drill_force_block", "dev", false,
     "VOTVCOOP_BUILDING_STATE_DRILL_FORCE_BLOCK",

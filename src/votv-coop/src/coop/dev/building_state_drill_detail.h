@@ -59,8 +59,13 @@ void End(coop::rig_verdict::Outcome o, const char* fmt, Args... args) {
 
 // The drill is the green (a refused send is a bound: INVALID) and not a red that skips a send on purpose.
 bool IsGreenArm();
-// nail_hit or nail_hit_wall: the nail steps' geometry with the hit arms' swing (building_state_drill_nail_hit_host.cpp).
+// Any of the nail hit arms (nail_hit, _wall, _off, _single, _far, _air): the nail steps' geometry with the hit arms' swing
+// (building_state_drill_nail_hit_host.cpp).
 bool IsNailHitArm();
+// The arms whose client claims a point the host must refuse: wall_hit_far and nail_hit_far a point past the crowbar's reach ("out
+// of reach"), wall_hit_air and nail_hit_air a point off the struck one ("not on target"). IsForgeFarArm is the first pair.
+bool IsForgeArm();
+bool IsForgeFarArm();
 // The poster arm or its red: one client, the host's poster alone.
 bool IsPosterArm();
 // The host element id of a piece or prop actor, 0 when it has none.
@@ -129,6 +134,9 @@ void WatchTarget(uint32_t eid);
 bool ServedSeen();
 const char* BadReason();
 std::string JudgedText();
+// A forge arm's verdict, said once the host's judge has spoken on the target's intent for a reason that is no timing one, and
+// the client told to stop swinging: PASS on the arm's refusal, FAIL on a served swing or another refusal. False while it has not.
+bool JudgeForge();
 // The plan the client walks and aims by: the target's element id, where it stands, and the point it strikes. TellJudged is the
 // host's word that its judge has spoken on `eid`, which stops the client's swings.
 void TellPlan(uint32_t eid, const ue_wrap::FVector& stand, const ue_wrap::FVector& target);

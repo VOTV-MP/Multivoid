@@ -42,7 +42,7 @@ enum class Arm : uint8_t { Off, Green, BirthOff, XformOff, RecordOff, CrackOff, 
                            HitOff, WallHit, WallHitEnd, WallHitFar, WallHitAir,
                            Nail, NailBirthOff, NailUnconstrainOff, NailAttachOff, NailStateOff, NailInertOff,
                            NailDcancelOff, NailDestroyOff, NailPinBreak, NailHoldOff, NailReplayStateOff,
-                           NailHit, NailHitWall,
+                           NailHit, NailHitWall, NailHitOff, NailHitSingle, NailHitFar, NailHitAir,
                            Count };
 inline constexpr size_t kArmCount = static_cast<size_t>(Arm::Count);
 Arm CurrentArm();
@@ -55,20 +55,24 @@ Arm CurrentArm();
 // wall_hit: the client's claim is not made, and the client FAILs at its first swing.
 bool IsHitArm();
 
-// CLIENT, the swing claim (coop/building/hit_target_building): in wall_hit_far and wall_hit_air, while the drill's own swing
-// runs, `hitLoc` is moved to the point the arm claims; true when it moved. False in every other arm and at every other call.
+// CLIENT, the swing claim (coop/building/hit_target_building): in wall_hit_far, wall_hit_air, nail_hit_far and nail_hit_air, while
+// the drill's own swing runs, `hitLoc` is moved to the point the arm claims; true when it moved. False in every other arm and at
+// every other call.
 bool ForgeHitPoint(ue_wrap::FVector& hitLoc);
 
 // Whether the arm is one of the nail steps' (Nail, the green, and every nail_ red, and the nail hit arms): the nail steps run
 // instead of the wall's.
 //
-// The nail hit arms (nail_hit, nail_hit_wall; ONE client, VOTVCOOP_BODY_PUSH_OFF=1; building_state_drill_nail_hit_host.cpp)
-// measure what a client's swing at a nail strikes and what the host's judge says of it. nail_hit nails a pair of boxes (n1's),
-// nail_hit_wall a box to the face of a wall the host builds (n8's). The host tells the client a stand 80 cm out from the nail's
-// head along its axis; the client walks there, checks with its own line trace that it sees the nail, takes a crowbar and swings.
-// The first refusal that is no timing one ends the arm INVALID naming the reason, and the struck actor of the first three swings
-// is logged on the client, so a run is a measurement. A served swing is judged as n6 judges an end destroyed: the nail's destroy
-// was sent, the client's copy is gone, the host's drop is bound and the client made none of its own.
+// The nail hit arms (nail_hit, _wall, _off, _single, _far, _air; ONE client, VOTVCOOP_BODY_PUSH_OFF=1;
+// building_state_drill_nail_hit_host.cpp) measure what a client's swing at a nail strikes and what the host's judge says of it.
+// nail_hit nails a pair of boxes (n1's), nail_hit_wall a box to the face of a wall the host builds (n8's), nail_hit_single a single
+// nail on one box with nothing behind its tip (n7's). The host tells the client a stand 80 cm out from the nail's head along its
+// axis; the client walks there, checks with its own line trace that it sees the nail, takes a crowbar and swings. The first
+// refusal that is no timing one ends the arm INVALID naming the reason, and the struck actor of the first three swings is logged
+// on the client, so a run is a measurement. A served swing is judged as n6 judges an end destroyed: the nail's destroy was sent,
+// the client's copy is gone, the host's drop is bound and the client made none of its own. nail_hit_off is the red: the claim
+// declines the swing and the client FAILs at its first. nail_hit_far and nail_hit_air (the pair's geometry) claim a point past
+// the crowbar's reach and a point 30 cm to the side of the nail, and the host must refuse them ("out of reach", "not on target").
 bool IsNailArm();
 
 // The dupe_on_rejoin red, on the rejoined client only: the host's replay pieces are answered as lacking with no lookup, so

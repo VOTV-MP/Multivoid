@@ -43,6 +43,7 @@ using ue_wrap::FVector;
 
 constexpr float kForgeFarCm = 100.f;   // wall_hit_far claims this far past the reach the judge allows
 constexpr float kForgeAirCm = 50.f;    // wall_hit_air claims this far in front of the struck point
+constexpr float kForgeBesideCm = 30.f; // nail_hit_air claims this far to the side of the struck point, across the nail's axis
 
 // The swing the forge legs move the claim of: set only around the drill's own attack call, with the point it aims at.
 bool    g_forging = false;
@@ -58,12 +59,17 @@ FVector Unit(const FVector& from, const FVector& to) {
 }  // namespace
 
 bool ForgeHitPoint(FVector& hitLoc) {
-    if (!g_forging || (CurrentArm() != Arm::WallHitFar && CurrentArm() != Arm::WallHitAir)) return false;
+    if (!g_forging || !detail::IsForgeArm()) return false;
     const FVector eye = E::GetCameraLocation();
     const FVector aim = Unit(eye, g_aimAt);
-    if (CurrentArm() == Arm::WallHitFar) {
+    if (detail::IsForgeFarArm()) {
         const float reach = g_crowbarLength + coop::hit_judge::kReachSlackCm + kForgeFarCm;
         hitLoc = {eye.X + aim.X * reach, eye.Y + aim.Y * reach, eye.Z + aim.Z * reach};
+    } else if (detail::IsNailHitArm()) {
+        // Beside the nail: the stand lies on the nail's axis, so the flat perpendicular to the aim is the perpendicular to the nail.
+        const float flat = std::hypot(aim.X, aim.Y);
+        const FVector side = flat > 0.1f ? FVector{-aim.Y / flat, aim.X / flat, 0.f} : FVector{0.f, 1.f, 0.f};
+        hitLoc = {hitLoc.X + side.X * kForgeBesideCm, hitLoc.Y + side.Y * kForgeBesideCm, hitLoc.Z};
     } else {
         hitLoc = {hitLoc.X - aim.X * kForgeAirCm, hitLoc.Y - aim.Y * kForgeAirCm, hitLoc.Z - aim.Z * kForgeAirCm};
     }
@@ -248,7 +254,7 @@ void Aim(void* me) {
         }
         g_startHealth = health;
     }
-    if ((CurrentArm() == Arm::WallHitFar || CurrentArm() == Arm::WallHitAir) && !ReadCrowbarLength()) return;
+    if (IsForgeArm() && !ReadCrowbarLength()) return;
     if (!coop::dev::drill_hand::TakeIntoHandNow(kCrowbar, kCrowbarClass)) {
         End(Outcome::Invalid, "the crowbar could not be taken into the client's hand");
         return;
@@ -286,6 +292,10 @@ void Swing(void* me) {
     // The red: the claim declined the swing at the wall, so the host is asked nothing and the wall stays as it was.
     if (CurrentArm() == Arm::HitOff && coop::hit_target_building::DeclinedCount() > 0) {
         End(Outcome::Fail, "a client's swing at a wall was not claimed");
+        return;
+    }
+    if (CurrentArm() == Arm::NailHitOff && coop::hit_target_building::DeclinedNailCount() > 0) {
+        End(Outcome::Fail, "a client's swing at a nail was not claimed");
         return;
     }
     if (coop::hit_target_building::UnboundCount() > 0) {

@@ -124,14 +124,15 @@ uint32_t ClientClaim(const sg::Call& c, coop::hit_intent::Swing& swing) {
         return EL::kInvalidId;
     }
 
-    // [dev] building_state_drill=hit_off: the claim is not made, so the swing falls to building_inert's cancel and nothing is
-    // asked of the host. A nail's decline is counted apart from a wall's.
-    if (BSD::CurrentArm() == BSD::Arm::HitOff) {
+    // [dev] building_state_drill=hit_off and nail_hit_off: the claim is not made, so the swing falls to building_inert's cancel
+    // and nothing is asked of the host. A nail's decline is counted apart from a wall's.
+    if (BSD::CurrentArm() == BSD::Arm::HitOff || BSD::CurrentArm() == BSD::Arm::NailHitOff) {
         if (static_cast<size_t>(slot) >= kWallSlots) ++g_declinedNail;
         else ++g_declined;
         if (!g_declinedSaid) {
             g_declinedSaid = true;
-            UE_LOGW("hit_target_building: [dev] building_state_drill=hit_off -- a client's swing at a piece is not claimed");
+            UE_LOGW("hit_target_building: [dev] building_state_drill=hit_off or nail_hit_off -- a client's swing at a piece is not "
+                    "claimed");
         }
         return EL::kInvalidId;
     }

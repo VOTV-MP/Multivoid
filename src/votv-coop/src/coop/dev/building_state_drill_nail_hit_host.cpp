@@ -1,9 +1,12 @@
-// coop/dev/building_state_drill_nail_hit_host.cpp -- the nail hit arms' host half (nail_hit, nail_hit_wall): the nail steps' own
-// geometry (a box pair nailed, or a box nailed to a wall's face), the plan the client walks and aims by, and the host's reading of
-// what a client's swing at the nail does. The swing and the plan are the hit arms' (building_state_drill_hit_host.cpp and
-// _hit_client.cpp); the end is judged as n6's is (building_state_drill_nail_client.cpp). See coop/dev/building_state_drill.h.
+// coop/dev/building_state_drill_nail_hit_host.cpp -- the nail hit arms' host half (nail_hit, _wall, _off, _single, _far, _air): the
+// nail steps' own geometry (a box pair nailed, a box nailed to a wall's face, or a single nail on one box), the plan the client
+// walks and aims by, and the host's reading of what a client's swing at the nail does. The swing and the plan are the hit arms'
+// (building_state_drill_hit_host.cpp and _hit_client.cpp); a served swing's end is judged as n6's is
+// (building_state_drill_nail_client.cpp). See coop/dev/building_state_drill.h.
 
 #include "building_state_drill_nail_host.h"
+
+#include "build_state_probe_detail.h"  // PutHeldNail: the single nail of nail_hit_single
 
 #include "coop/building/building_nail.h"
 #include "coop/config/config.h"
@@ -19,6 +22,8 @@
 #include "harness/autotest/peer_signal.h"
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/trace.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_pawn.h"
 
@@ -30,10 +35,12 @@
 namespace coop::dev::building_state_drill::detail::nail {
 namespace {
 
+namespace BP = coop::dev::build_state_probe::detail;
 namespace CJ = coop::dev::constraint_join_drill::detail;
 namespace DG = coop::dev::drill_ground;
 namespace PS = harness::autotest::peer_signal;
 namespace BS = coop::building_state;
+namespace R  = ue_wrap::reflection;
 namespace E  = ue_wrap::engine;
 namespace N  = coop::net;
 using coop::rig_verdict::Outcome;
@@ -41,11 +48,13 @@ using ue_wrap::FVector;
 using namespace host;
 
 constexpr float kStandCm = 80.f;   // the client stands this far out from the nail's head, along the nail's axis
+constexpr float kBehindTipCm = 30.f;   // nail_hit_single: the line behind the nail's tip, along its axis, that must meet nothing
 constexpr const wchar_t* kCrowbar = L"crowbar";
 
 enum class Phase : uint8_t {
     WaitClient, MoveHost,
     PairStart, PairRest,
+    SingleStart, SingleRest,
     WallStart, WallBorn, WallRest,
     Nailed, Linked, PlanTold, Swinging, Dropped, GoneTold
 };
@@ -59,7 +68,43 @@ void Enter(Phase p) {
     ForgetSends();
 }
 
-const char* ArmName() { return CurrentArm() == Arm::NailHitWall ? "nail_hit_wall" : "nail_hit"; }
+const char* ArmName() {
+    switch (CurrentArm()) {
+    case Arm::NailHitWall: return "nail_hit_wall";
+    case Arm::NailHitOff: return "nail_hit_off";
+    case Arm::NailHitSingle: return "nail_hit_single";
+    case Arm::NailHitFar: return "nail_hit_far";
+    case Arm::NailHitAir: return "nail_hit_air";
+    default: return "nail_hit";
+    }
+}
+
+// nail_hit_single: a nail with no B end that is struck re-traces for one past its tip, and ends only when it finds none. The line
+// from the tip, along the axis, kBehindTipCm on, must meet nothing (the nail itself apart). False says INVALID.
+bool NothingBehindTip(void* nl, const FVector& a, const FVector& b) {
+    void* const me = coop::players::Registry::Get().Local();
+    const float dx = b.X - a.X, dy = b.Y - a.Y, dz = b.Z - a.Z;
+    const float len = std::sqrt(dx * dx + dy * dy + dz * dz);
+    if (!me || !(len > 1.f)) {
+        End(Outcome::Invalid, "%s: the nail's segment has no length (%.1f cm) or the host's player is unread", ArmName(),
+            static_cast<double>(len));
+        return false;
+    }
+    const float k = kBehindTipCm / len;
+    const FVector end{b.X + dx * k, b.Y + dy * k, b.Z + dz * k};
+    void* const ignore[] = {nl};
+    ue_wrap::trace::Hit hit;
+    if (!ue_wrap::trace::LineHitChannel(me, b, end, kVisibilityChannel, ignore, 1, &hit)) {
+        End(Outcome::Invalid, "%s: the host could not trace behind the nail's tip", ArmName());
+        return false;
+    }
+    if (!hit.blocked) return true;
+    const std::wstring who = hit.actor && R::IsLive(hit.actor) ? R::ClassNameOf(hit.actor) : std::wstring(L"an unreadable actor");
+    const float px = hit.point.X - b.X, py = hit.point.Y - b.Y, pz = hit.point.Z - b.Z;
+    End(Outcome::Invalid, "%s: %ls lies %.0f cm behind the nail's tip on its axis, so the host's re-trace would pair the nail",
+        ArmName(), who.c_str(), static_cast<double>(std::sqrt(px * px + py * py + pz * pz)));
+    return false;
+}
 
 // The plan: the nail's own location is the point struck, and the client stands kStandCm out from it along the nail's axis on its
 // head side (the nail's A end, where it was driven in), at the height of a player standing on the floor. Told to the client with
@@ -80,6 +125,7 @@ bool TellPlanOfNail() {
             static_cast<double>(flat), static_cast<double>(half));
         return false;
     }
+    if (CurrentArm() == Arm::NailHitSingle && !NothingBehindTip(nl, a, b)) return false;
     const FVector stand{at.X - dx / flat * kStandCm, at.Y - dy / flat * kStandCm, g_floorZ + half};
     UE_LOGI("%s %s plan: the nail at (%.1f,%.1f,%.1f), its axis (%.2f,%.2f) head to tip; the client stands at (%.1f,%.1f,%.1f), %.0f cm "
             "out on the head side", kLog, ArmName(), static_cast<double>(at.X), static_cast<double>(at.Y), static_cast<double>(at.Z),
@@ -123,6 +169,7 @@ void HitHostTick(N::Session& session) {
         return;
     }
     const bool wall = CurrentArm() == Arm::NailHitWall;
+    const bool single = CurrentArm() == Arm::NailHitSingle;
     FVector spot{};
     switch (g_phase) {
     case Phase::WaitClient:
@@ -150,10 +197,10 @@ void HitHostTick(N::Session& session) {
             return;
         }
         if (BedWalkState(*g.bedWalk, "the host") <= 0) return;
-        Enter(wall ? Phase::WallStart : Phase::PairStart);
+        Enter(wall ? Phase::WallStart : single ? Phase::SingleStart : Phase::PairStart);
         return;
 
-    // ---- nail_hit: the box pair of n1, nailed ----
+    // ---- nail_hit, _off, _far, _air: the box pair of n1, nailed ----
     case Phase::PairStart:
         if (!Due(now) || !FindGround(spot) || !SpawnPair(spot, "NH")) return;
         g_floorZ = spot.Z;
@@ -167,6 +214,28 @@ void HitHostTick(N::Session& session) {
         case Nailed::Again: Enter(Phase::PairStart); break;
         case Nailed::Ended: break;
         }
+        return;
+
+    // ---- nail_hit_single: n7's single nail on one box, as the held verb sets it (no carry, no second box) ----
+    case Phase::SingleStart: {
+        void* nl = nullptr;
+        void* box = nullptr;
+        if (!Due(now) || !FindGround(spot)) return;
+        if (!BP::PutHeldNail("nail_hit_single", "NH", g.nailCls, g.boxCls, {spot.X, spot.Y, spot.Z + kLiftCm}, nl, box, kHeldNailCm) ||
+            !nl || !box) {
+            End(Outcome::Invalid, "nail_hit_single: the single box and its nail did not stand");
+            return;
+        }
+        g_floorZ = spot.Z;
+        SetBoxes(box, nullptr);
+        g.nail.Set(nl);
+        g.nailEid = 0;
+        RestartRest();
+        Enter(Phase::SingleRest);
+        return;
+    }
+    case Phase::SingleRest:
+        if (Rested(now, "nail_hit_single: the box at rest")) Enter(Phase::Nailed);
         return;
 
     // ---- nail_hit_wall: n8's box nailed to the face of a wall the host builds ----
@@ -203,7 +272,9 @@ void HitHostTick(N::Session& session) {
             Bounded(now, "nail_hit: the boxes at rest after the nail");
             return;
         }
-        if (SayNail(kStepPair2, g.nail.Get(), g.nailEid, g.box[0].ref.Get(), wall ? g.wall.Get() : g.box[1].ref.Get()))
+        // The nail's other end: the wall, the pair's second box, or none for the single nail.
+        if (SayNail(kStepPair2, g.nail.Get(), g.nailEid, g.box[0].ref.Get(),
+                    wall ? g.wall.Get() : single ? nullptr : g.box[1].ref.Get()))
             Enter(Phase::Linked);
         return;
     case Phase::Linked:
@@ -232,6 +303,15 @@ void HitHostTick(N::Session& session) {
         return;
     }
     case Phase::Swinging: {
+        // nail_hit_far and nail_hit_air: the judge's first word on the nail's intent that is no timing one is the verdict.
+        if (IsForgeArm()) {
+            if (hit::JudgeForge()) return;
+            char text[200];
+            std::snprintf(text, sizeof(text), "%s: the host judged no swing of the client's that decides the forged claim (%s)",
+                          ArmName(), hit::JudgedText().c_str());
+            Bounded(now, text);
+            return;
+        }
         // The first refusal that is no timing one is what this arm measures: said at once, with the judge's counts.
         if (const char* bad = hit::BadReason()) {
             End(Outcome::Invalid, "%s: the host refused a client's swing at the nail: '%s' (%s); for 'not on target' the first blocker "

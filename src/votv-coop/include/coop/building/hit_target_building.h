@@ -42,7 +42,8 @@ void OnDisconnect();
 // [dev] CLIENT: the swings at a piece copy bound to no element that were cancelled and sent nowhere.
 uint32_t UnboundCount();
 
-// [dev] CLIENT: the swings at a wall the red arm hit_off declined to claim; a nail's are counted apart, in DeclinedNailCount.
+// [dev] CLIENT: the swings at a wall the red arm hit_off declined to claim; the swings at a nail that it or nail_hit_off declined are
+// counted apart, in DeclinedNailCount.
 uint32_t DeclinedCount();
 uint32_t DeclinedNailCount();
 

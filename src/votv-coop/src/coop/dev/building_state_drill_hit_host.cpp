@@ -137,9 +137,7 @@ bool ForceBlock() {
     return on;
 }
 
-bool IsForgeArm() { return CurrentArm() == Arm::WallHitFar || CurrentArm() == Arm::WallHitAir; }
-
-const char* ForgeReason() { return CurrentArm() == Arm::WallHitFar ? "out of reach" : "not on target"; }
+const char* ForgeReason() { return IsForgeFarArm() ? "out of reach" : "not on target"; }
 
 std::string HitName(uint32_t eid) { return std::string("bsd-hit-") + std::to_string(eid); }
 
@@ -390,8 +388,11 @@ void JudgeServed(uint64_t now) {
     if (SayMark(g_targetEid, MarkOf(kStepWallHit, wall))) Enter(Phase::Told);
 }
 
-// A forge leg: the first word of the host's judge on the wall's intent is the verdict.
-void JudgeForge() {
+}  // namespace
+
+// A forge leg: the first word of the host's judge on the target's intent is the verdict.
+bool JudgeForge() {
+    if (!g_first.seen) return false;
     if (!g_hitPosted) {
         g_hitPosted = true;
         PS::Mark(HitName(g_targetEid).c_str(), "judged");
@@ -404,9 +405,8 @@ void JudgeForge() {
         End(Outcome::Fail, "the host refused the forged swing for '%s', not '%s'", g_first.reason ? g_first.reason : "no reason",
             ForgeReason());
     }
+    return true;
 }
-
-}  // namespace
 
 void WatchTarget(uint32_t eid) {
     g_targetEid = eid;
@@ -536,8 +536,7 @@ void HostTick(coop::net::Session& session) {
     }
     case Phase::Swinging:
         if (IsForgeArm()) {
-            if (g_first.seen) JudgeForge();
-            else BoundedSwinging(now, "the host judged no swing of the client's that decides the forged claim");
+            if (!JudgeForge()) BoundedSwinging(now, "the host judged no swing of the client's that decides the forged claim");
             return;
         }
         if (g_servedSeen) {

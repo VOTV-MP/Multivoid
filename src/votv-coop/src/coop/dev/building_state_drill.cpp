@@ -71,6 +71,10 @@ Arm CurrentArm() {
         if (v == "nail_replay_state_off") return Arm::NailReplayStateOff;
         if (v == "nail_hit") return Arm::NailHit;
         if (v == "nail_hit_wall") return Arm::NailHitWall;
+        if (v == "nail_hit_off") return Arm::NailHitOff;
+        if (v == "nail_hit_single") return Arm::NailHitSingle;
+        if (v == "nail_hit_far") return Arm::NailHitFar;
+        if (v == "nail_hit_air") return Arm::NailHitAir;
         return Arm::Off;
     }();
     return arm;
@@ -84,7 +88,11 @@ bool SkipsAdoption() { return CurrentArm() == Arm::DupeOnRejoin && detail::IsRej
 
 namespace detail {
 
-bool IsNailHitArm() { return CurrentArm() == Arm::NailHit || CurrentArm() == Arm::NailHitWall; }
+bool IsNailHitArm() { return CurrentArm() >= Arm::NailHit && CurrentArm() <= Arm::NailHitAir; }
+
+bool IsForgeFarArm() { return CurrentArm() == Arm::WallHitFar || CurrentArm() == Arm::NailHitFar; }
+
+bool IsForgeArm() { return IsForgeFarArm() || CurrentArm() == Arm::WallHitAir || CurrentArm() == Arm::NailHitAir; }
 
 // The two h8 reds skip no send, so they too are judged as the green is.
 bool IsGreenArm() {
