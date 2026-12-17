@@ -16,6 +16,7 @@
 #include "coop/props/prop_key_index.h"  // Unavailable -- an install that cannot index starts no session
 #include "coop/session/shutdown.h"
 #include "coop/version.h"  // kGameTarget -- the game half of the pre-flight's pair
+#include "l10n/l10n.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/script_gate.h"   // IsInstalled -- a script loop that could not be hooked starts none
 
@@ -170,7 +171,7 @@ bool JoinLobby(const std::string& masterUrl, const std::string& lobbyId,
     // loading state is raised.
     if (!lobbyId.empty() && lobbyId == OwnLobbyId()) {
         UE_LOGW("session_manager: refusing to join our OWN lobby '%s' -- you are the host", lobbyId.c_str());
-        SetHostStatus("That's your own server -- you're already hosting it.");
+        SetHostStatus(l10n::T("That's your own server -- you're already hosting it."));
         return false;
     }
     if (RefusedBySubstrate("JOIN", refused)) return false;

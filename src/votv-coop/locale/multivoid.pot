@@ -21,6 +21,14 @@ msgstr ""
 msgid "  [locked]"
 msgstr ""
 
+#: src/coop/build_trust/self_identity.cpp
+msgid " (unofficial build)"
+msgstr ""
+
+#: src/coop/session/session_manager.cpp
+msgid " (untested game version)"
+msgstr ""
+
 #: src/ui/voice_panel.cpp
 #, c-format
 msgid "%.0f cm"
@@ -80,6 +88,11 @@ msgstr ""
 msgid "%1$s (%2$llu KB)"
 msgstr ""
 
+#: src/coop/session/session_manager.cpp
+#, c-format
+msgid "%1$s (dev; latest released b%2$d)"
+msgstr ""
+
 #: src/ui/bug_report_pane.cpp
 #, c-format
 msgid "%1$s (last %2$llu KB of %3$llu KB)"
@@ -92,7 +105,7 @@ msgid_plural "%1$s -- %2$llu files, %3$s"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/server_browser_panels.cpp
+#: src/coop/session/session_manager.cpp src/ui/server_browser_panels.cpp
 #, c-format
 msgid "%1$s -- UPDATE AVAILABLE: %2$s"
 msgstr ""
@@ -102,9 +115,19 @@ msgstr ""
 msgid "%1$s -- a build for your game: %2$s"
 msgstr ""
 
+#: src/coop/session/session_manager.cpp
+#, c-format
+msgid "%1$s -- for your game: %2$s"
+msgstr ""
+
 #: src/ui/bug_report_pane.cpp
 #, c-format
 msgid "%1$s -- left out: %2$s"
+msgstr ""
+
+#: src/coop/session/session_manager.cpp
+#, c-format
+msgid "%1$s -- newest: %2$s for VOTV %3$s"
 msgstr ""
 
 #: src/ui/server_browser_panels.cpp
@@ -406,6 +429,11 @@ msgid "%llu server"
 msgid_plural "%llu servers"
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/coop/session/session_manager.cpp
+#, c-format
+msgid "%s (latest)"
+msgstr ""
 
 #: src/ui/bug_report_pane.cpp
 #, c-format
@@ -884,6 +912,10 @@ msgstr ""
 msgid "Could not generate a password on this system -- the lock stays off."
 msgstr ""
 
+#: src/coop/session/session_manager.cpp
+msgid "Could not list the game -- master unreachable. Friends can still Direct Connect by IP."
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 msgid "Could not reach the server list."
 msgstr ""
@@ -1243,9 +1275,31 @@ msgstr ""
 msgid "Host administration. Bans follow the player and survive restarts; the registry remembers every player who ever joined this host."
 msgstr ""
 
-#: src/ui/host_session_settings.cpp
+#: src/coop/session/session_manager.cpp src/harness/world_boot.cpp src/ui/host_session_settings.cpp
 #, c-format
 msgid "Host failed [%1$s]: %2$s"
+msgstr ""
+
+#: src/harness/world_boot.cpp
+#, c-format
+msgid "Host failed [%1$s]: %2$s (%3$s)"
+msgstr ""
+
+#: src/coop/session/session_manager.cpp src/harness/world_boot.cpp
+#, c-format
+msgid "Host failed: %s"
+msgstr ""
+
+#: src/harness/world_boot.cpp
+msgid "Host failed: could not create the new save"
+msgstr ""
+
+#: src/harness/world_boot.cpp
+msgid "Host failed: could not load that save"
+msgstr ""
+
+#: src/harness/world_boot.cpp
+msgid "Host failed: the world did not load in time"
 msgstr ""
 
 #: src/ui/server_browser_actions.cpp
@@ -1258,6 +1312,51 @@ msgstr ""
 
 #: src/ui/dev_menu.cpp
 msgid "Host tools"
+msgstr ""
+
+#: src/coop/session/session_manager.cpp
+#, c-format
+msgid "Hosting '%1$s' DIRECT -- hidden by your choice, NOT listed; friends use Direct Connect with your IP%2$s"
+msgstr ""
+
+#: src/coop/session/session_manager.cpp
+#, c-format
+msgid "Hosting '%1$s' DIRECT -- hidden by your choice, NOT listed; friends use Direct Connect with your IP%2$s and the password"
+msgstr ""
+
+#: src/coop/session/session_manager.cpp
+#, c-format
+msgid "Hosting '%s' -- announced (hidden from list)"
+msgstr ""
+
+#: src/coop/session/session_manager.cpp
+#, c-format
+msgid "Hosting '%s' -- lobby listed"
+msgstr ""
+
+#: src/coop/session/session_manager.cpp
+#, c-format
+msgid "Hosting '%s' DIRECT -- listed (UDP port must be forwarded!)"
+msgstr ""
+
+#: src/coop/session/session_manager.cpp
+#, c-format
+msgid "Hosting -- master unreachable, NOT listed; friends use Direct Connect with your IP%s"
+msgstr ""
+
+#: src/coop/session/session_manager.cpp
+#, c-format
+msgid "Hosting -- master unreachable, NOT listed; friends use Direct Connect with your IP%s and the password"
+msgstr ""
+
+#: src/coop/session/session_manager.cpp
+#, c-format
+msgid "Hosting DIRECT -- master unreachable, NOT listed; friends use Direct Connect with your IP%s"
+msgstr ""
+
+#: src/coop/session/session_manager.cpp
+#, c-format
+msgid "Hosting DIRECT -- master unreachable, NOT listed; friends use Direct Connect with your IP%s and the password"
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
@@ -1489,6 +1588,11 @@ msgstr ""
 msgid "Multivoid  -  Session settings"
 msgstr ""
 
+#: src/coop/session/session_manager.cpp
+#, c-format
+msgid "Multivoid %1$s b%2$d%3$s%4$s"
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
 msgstr ""
@@ -1610,6 +1714,10 @@ msgstr ""
 
 #: src/ui/voice_panel.cpp
 msgid "No output device -- you can't hear voice."
+msgstr ""
+
+#: src/coop/session/session_manager.cpp
+msgid "No password is set, so this session is OPEN -- set one in the hosting window's session settings."
 msgstr ""
 
 #: src/ui/scoreboard.cpp
@@ -2459,8 +2567,12 @@ msgstr ""
 msgid "That way is closed while playing together."
 msgstr ""
 
-#: src/ui/server_browser_actions.cpp
+#: src/coop/session/session_join.cpp src/ui/server_browser_actions.cpp
 msgid "That's your own server -- you're already hosting it."
+msgstr ""
+
+#: src/ui/server_browser.cpp
+msgid "That's your own server -- you're hosting it."
 msgstr ""
 
 #: src/ui/admin_panel.cpp
@@ -2891,7 +3003,7 @@ msgstr ""
 msgid "This server has no settings to change here."
 msgstr ""
 
-#: src/ui/server_browser_actions.cpp
+#: src/ui/server_browser.cpp src/ui/server_browser_actions.cpp
 msgid "This server is full."
 msgstr ""
 
@@ -4185,6 +4297,11 @@ msgstr ""
 #: src/ui/cheat_events_pane.cpp
 msgctxt "f1"
 msgid "x"
+msgstr ""
+
+#: src/ui/host_window_newgame.cpp
+msgctxt "field hint"
+msgid "Coop"
 msgstr ""
 
 #: src/ui/host_session_settings_build.cpp

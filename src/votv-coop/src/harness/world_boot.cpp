@@ -19,6 +19,7 @@
 #include "coop/session/shutdown.h"
 #include "coop/session/world_load_episode.h"
 #include "coop/text/utf8_codec.h"
+#include "l10n/l10n.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/engine.h"
@@ -85,8 +86,12 @@ void FailHostBeforeLoad_(const coop::net::Refusal& r) {
     const auto& info = coop::net::Describe(r.code);
     UE_LOGW("harness: host-with-save refused before the world load -- [%s] %s", info.id,
             r.detail.c_str());
-    std::string status = std::string("Host failed [") + info.id + "]: " + info.text;
-    if (!r.detail.empty()) status += " (" + r.detail + ")";
+    char status[512];
+    if (r.detail.empty())
+        l10n::Fmt(status, sizeof(status), l10n::T("Host failed [%1$s]: %2$s"), info.id, l10n::T(info.text));
+    else
+        l10n::Fmt(status, sizeof(status), l10n::T("Host failed [%1$s]: %2$s (%3$s)"), info.id, l10n::T(info.text),
+                  r.detail.c_str());
     coop::session_manager::SetHostStatus(status);
     if (!coop::shutdown::IsShuttingDown()) coop::session_manager::EndHostedLobby();
     coop::join_progress::Reset();
@@ -444,10 +449,16 @@ void DriveHostBootIfPending() {
             // A refused level says why (a map the game does not ship, a level it does not let a save sit on): the
             // player's status carries the reason the log has.
             const std::wstring why = ue_wrap::engine::LoadRefusal();
-            coop::session_manager::SetHostStatus(
-                !why.empty() ? "Host failed: " + coop::text::ToUtf8(why)
-                : b->ph.save.newGame ? "Host failed: could not create the new save"
-                                     : "Host failed: could not load that save");
+            std::string status;
+            if (!why.empty()) {
+                char line[512];
+                l10n::Fmt(line, sizeof(line), l10n::T("Host failed: %s"), coop::text::ToUtf8(why).c_str());
+                status = line;
+            } else {
+                status = b->ph.save.newGame ? l10n::T("Host failed: could not create the new save")
+                                            : l10n::T("Host failed: could not load that save");
+            }
+            coop::session_manager::SetHostStatus(status);
             ReturnToMenuAfterFailedHost();
             return;
         }
@@ -457,7 +468,7 @@ void DriveHostBootIfPending() {
         UE_LOGW("harness: host-with-save did not reach gameplay in time -- aborting host");
         coop::session_manager::EndHostedLobby();  // no phantom lobby on a timeout
         coop::join_progress::Reset();        // drop the host cover
-        coop::session_manager::SetHostStatus("Host failed: the world did not load in time");
+        coop::session_manager::SetHostStatus(l10n::T("Host failed: the world did not load in time"));
         ReturnToMenuAfterFailedHost();
     }
 }

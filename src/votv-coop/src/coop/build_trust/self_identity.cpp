@@ -12,6 +12,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/net/protocol.h"  // kProtocolVersion -- the build number a signature must name
 #include "coop/version.h"
+#include "l10n/l10n.h"
 #include "ue_wrap/core/log.h"
 
 #define WIN32_LEAN_AND_MEAN
@@ -205,7 +206,7 @@ bool SelfIsOfficial() {
                              coop::config::ResolveFlag(coop::config_registry::rows::build_trust_test_key));
 }
 
-const char* StatusSuffix() { return SelfIsOfficial() ? "" : " (unofficial build)"; }
+const char* StatusSuffix() { return SelfIsOfficial() ? "" : l10n::T(" (unofficial build)"); }
 
 std::string SelfShaHex() {
     const BuildIdentity& id = Self();

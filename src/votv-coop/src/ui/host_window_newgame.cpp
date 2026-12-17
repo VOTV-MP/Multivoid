@@ -220,7 +220,7 @@ bool Build(void* panel) {
     if (!nameRow) return false;
     if (void* s = NS::AddVFill(panel, nameRow, 0.f, NS::kFill, NS::kTop))
         NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, 0.f, 3.f, 0.f, 6.f);
-    g_name = TF::Create(nameRow, HR::Wide(kDerivedName).c_str(), kNameMax, kNameW);
+    g_name = TF::Create(nameRow, HR::Wide(l10n::Tc("field hint", "Coop")).c_str(), kNameMax, kNameW);
     if (!g_name) return false;
 
     NS::AddText(panel, HR::Wide(l10n::T("Game mode:")).c_str(), 13, kDim, NS::kJustLeft, 0.f);

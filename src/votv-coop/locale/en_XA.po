@@ -19,6 +19,12 @@ msgstr "[[  ... (%1$d/%2$d)]]"
 msgid "  [locked]"
 msgstr "[[  [locked]]]"
 
+msgid " (unofficial build)"
+msgstr "[[ (unofficial build)]]"
+
+msgid " (untested game version)"
+msgstr "[[ (untested game version)]]"
+
 #, c-format
 msgid "%.0f cm"
 msgstr "[[%.0f cm]]"
@@ -72,6 +78,10 @@ msgid "%1$s (%2$llu KB)"
 msgstr "[[%1$s (%2$llu KB)]]"
 
 #, c-format
+msgid "%1$s (dev; latest released b%2$d)"
+msgstr "[[%1$s (dev; latest released b%2$d)]]"
+
+#, c-format
 msgid "%1$s (last %2$llu KB of %3$llu KB)"
 msgstr "[[%1$s (last %2$llu KB of %3$llu KB)]]"
 
@@ -90,8 +100,16 @@ msgid "%1$s -- a build for your game: %2$s"
 msgstr "[[%1$s -- a build for your game: %2$s]]"
 
 #, c-format
+msgid "%1$s -- for your game: %2$s"
+msgstr "[[%1$s -- for your game: %2$s]]"
+
+#, c-format
 msgid "%1$s -- left out: %2$s"
 msgstr "[[%1$s -- left out: %2$s]]"
+
+#, c-format
+msgid "%1$s -- newest: %2$s for VOTV %3$s"
+msgstr "[[%1$s -- newest: %2$s for VOTV %3$s]]"
 
 #, c-format
 msgid "%1$s -- newest: %2$s, for VOTV %3$s"
@@ -334,6 +352,10 @@ msgid "%llu server"
 msgid_plural "%llu servers"
 msgstr[0] "[[%llu server]]"
 msgstr[1] "[[%llu servers]]"
+
+#, c-format
+msgid "%s (latest)"
+msgstr "[[%s (latest)]]"
 
 #, c-format
 msgid "%s (without passwords)"
@@ -696,6 +718,9 @@ msgstr "[[Could not find the log.]]"
 msgid "Could not generate a password on this system -- the lock stays off."
 msgstr "[[Could not generate a password on this system -- the lock stays off.]]"
 
+msgid "Could not list the game -- master unreachable. Friends can still Direct Connect by IP."
+msgstr "[[Could not list the game -- master unreachable. Friends can still Direct Connect by IP.]]"
+
 msgid "Could not reach the server list."
 msgstr "[[Could not reach the server list.]]"
 
@@ -981,6 +1006,23 @@ msgstr "[[Host administration. Bans follow the player and survive restarts; the 
 msgid "Host failed [%1$s]: %2$s"
 msgstr "[[Host failed [%1$s]: %2$s]]"
 
+#, c-format
+msgid "Host failed [%1$s]: %2$s (%3$s)"
+msgstr "[[Host failed [%1$s]: %2$s (%3$s)]]"
+
+#, c-format
+msgid "Host failed: %s"
+msgstr "[[Host failed: %s]]"
+
+msgid "Host failed: could not create the new save"
+msgstr "[[Host failed: could not create the new save]]"
+
+msgid "Host failed: could not load that save"
+msgstr "[[Host failed: could not load that save]]"
+
+msgid "Host failed: the world did not load in time"
+msgstr "[[Host failed: the world did not load in time]]"
+
 msgid "Host game"
 msgstr "[[Host game]]"
 
@@ -989,6 +1031,42 @@ msgstr "[[Host selected save]]"
 
 msgid "Host tools"
 msgstr "[[Host tools]]"
+
+#, c-format
+msgid "Hosting '%1$s' DIRECT -- hidden by your choice, NOT listed; friends use Direct Connect with your IP%2$s"
+msgstr "[[Hosting '%1$s' DIRECT -- hidden by your choice, NOT listed; friends use Direct Connect with your IP%2$s]]"
+
+#, c-format
+msgid "Hosting '%1$s' DIRECT -- hidden by your choice, NOT listed; friends use Direct Connect with your IP%2$s and the password"
+msgstr "[[Hosting '%1$s' DIRECT -- hidden by your choice, NOT listed; friends use Direct Connect with your IP%2$s and the password]]"
+
+#, c-format
+msgid "Hosting '%s' -- announced (hidden from list)"
+msgstr "[[Hosting '%s' -- announced (hidden from list)]]"
+
+#, c-format
+msgid "Hosting '%s' -- lobby listed"
+msgstr "[[Hosting '%s' -- lobby listed]]"
+
+#, c-format
+msgid "Hosting '%s' DIRECT -- listed (UDP port must be forwarded!)"
+msgstr "[[Hosting '%s' DIRECT -- listed (UDP port must be forwarded!)]]"
+
+#, c-format
+msgid "Hosting -- master unreachable, NOT listed; friends use Direct Connect with your IP%s"
+msgstr "[[Hosting -- master unreachable, NOT listed; friends use Direct Connect with your IP%s]]"
+
+#, c-format
+msgid "Hosting -- master unreachable, NOT listed; friends use Direct Connect with your IP%s and the password"
+msgstr "[[Hosting -- master unreachable, NOT listed; friends use Direct Connect with your IP%s and the password]]"
+
+#, c-format
+msgid "Hosting DIRECT -- master unreachable, NOT listed; friends use Direct Connect with your IP%s"
+msgstr "[[Hosting DIRECT -- master unreachable, NOT listed; friends use Direct Connect with your IP%s]]"
+
+#, c-format
+msgid "Hosting DIRECT -- master unreachable, NOT listed; friends use Direct Connect with your IP%s and the password"
+msgstr "[[Hosting DIRECT -- master unreachable, NOT listed; friends use Direct Connect with your IP%s and the password]]"
 
 msgid "How many players this server seats, you included. Applies to the next joins; players already in stay, and a lower number never removes anyone."
 msgstr "[[How many players this server seats, you included. Applies to the next joins; players already in stay, and a lower number never removes anyone.]]"
@@ -1168,6 +1246,10 @@ msgstr "[[Multivoid  -  Server Browser]]"
 msgid "Multivoid  -  Session settings"
 msgstr "[[Multivoid  -  Session settings]]"
 
+#, c-format
+msgid "Multivoid %1$s b%2$d%3$s%4$s"
+msgstr "[[Multivoid %1$s b%2$d%3$s%4$s]]"
+
 msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
 msgstr "[[Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version.]]"
 
@@ -1261,6 +1343,9 @@ msgstr "[[No other players]]"
 
 msgid "No output device -- you can't hear voice."
 msgstr "[[No output device -- you can't hear voice.]]"
+
+msgid "No password is set, so this session is OPEN -- set one in the hosting window's session settings."
+msgstr "[[No password is set, so this session is OPEN -- set one in the hosting window's session settings.]]"
 
 msgid "No players."
 msgstr "[[No players.]]"
@@ -1921,6 +2006,9 @@ msgstr "[[That way is closed while playing together.]]"
 
 msgid "That's your own server -- you're already hosting it."
 msgstr "[[That's your own server -- you're already hosting it.]]"
+
+msgid "That's your own server -- you're hosting it."
+msgstr "[[That's your own server -- you're hosting it.]]"
 
 msgid "The ban file has entries this version cannot read, so bans made now last until the server stops. See the log."
 msgstr "[[The ban file has entries this version cannot read, so bans made now last until the server stops. See the log.]]"
@@ -3243,6 +3331,10 @@ msgstr "[[Unban]]"
 msgctxt "f1"
 msgid "x"
 msgstr "[[x]]"
+
+msgctxt "field hint"
+msgid "Coop"
+msgstr "[[Coop]]"
 
 msgctxt "field hint"
 msgid "password"

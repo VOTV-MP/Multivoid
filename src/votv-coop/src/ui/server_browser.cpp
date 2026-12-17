@@ -266,8 +266,8 @@ void Render() {
                                       ImGuiSelectableFlags_AllowDoubleClick)) {
                     g_selectedId = r.lobbyId;
                     if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
-                        if (isOwn) sm::SetHostStatus("That's your own server -- you're hosting it.");
-                        else if (r.Full()) sm::SetHostStatus("This server is full.");
+                        if (isOwn) sm::SetHostStatus(l10n::T("That's your own server -- you're hosting it."));
+                        else if (r.Full()) sm::SetHostStatus(l10n::T("This server is full."));
                         else if (sm::JoinLobby(coop::net::master_slots::Selected().url, r.lobbyId, r.name, r.proto, r.game, r.gameBuild))
                             Close();
                     }
