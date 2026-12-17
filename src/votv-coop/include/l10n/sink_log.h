@@ -5,6 +5,12 @@
 // reached and the return address of the code that wrote it. Data (a server name, a player name, a
 // version line) shows too, and a human reads the list. Off by default (the dev row l10n_sink_log): off
 // costs one relaxed load at the feed and one pointer load at the UMG choke. Game thread.
+//
+// A text counts once with its digit runs collapsed, so a counter or a coordinates readout is one line; each
+// caller address logs at most 32 distinct texts and the whole log 512, and each cap says so once.
+// What the list cannot show: a line composed of a raw prefix and a looked-up tail carries `[[` and reads as
+// catalogued (the static gate l10n_raw covers that shape), and `caller=` is the nearest wrapper of the write
+// (a screen's local SetText helper), so every text of one screen shares an address.
 #pragma once
 
 namespace l10n::sink_log {

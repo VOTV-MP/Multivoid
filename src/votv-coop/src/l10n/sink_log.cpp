@@ -12,17 +12,21 @@
 #include <cstring>
 #include <mutex>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 
 namespace l10n::sink_log {
 namespace {
 
-constexpr size_t kMaxDistinct = 512;   // a human-read list, never a store
-constexpr size_t kShownBytes  = 80;
+constexpr size_t kMaxDistinct  = 512;  // a human-read list, never a store
+constexpr size_t kMaxPerCaller = 32;   // one writer of ever-new text (a coordinates readout) must not spend the rest
+constexpr size_t kShownBytes   = 80;
 
 std::atomic<bool> g_on{false};
 std::mutex g_mu;
-std::unordered_set<std::string> g_seen;
+std::unordered_set<std::string> g_seen;               // texts logged, digit runs collapsed
+std::unordered_map<uintptr_t, size_t> g_perCaller;    // caller rva -> distinct texts logged for it
+std::unordered_set<uintptr_t> g_callerCapSaid;
 bool g_capSaid = false;
 
 std::string Utf8Of(const wchar_t* w) {
@@ -32,6 +36,21 @@ std::string Utf8Of(const wchar_t* w) {
     ::WideCharToMultiByte(CP_UTF8, 0, w, -1, s.data(), n, nullptr, nullptr);
     s.resize(static_cast<size_t>(n) - 1);
     return s;
+}
+
+// The text with every run of digits made one '#': "x: 12 y: 340" and "x: 7 y: 5" are the same line, so a counter or a
+// coordinate is logged once and not once per value.
+std::string DigitsCollapsed(const std::string& s) {
+    std::string out;
+    out.reserve(s.size());
+    for (size_t i = 0; i < s.size(); ++i) {
+        if (s[i] >= '0' && s[i] <= '9') {
+            if (out.empty() || out.back() != '#') out += '#';
+        } else {
+            out += s[i];
+        }
+    }
+    return out;
 }
 
 // The first kShownBytes bytes, cut at a UTF-8 boundary, with control characters made visible.
@@ -60,7 +79,9 @@ uintptr_t RvaOf(const void* addr) {
 
 void Observe(const std::string& text, const char* sink, void* caller) {
     if (text.empty() || text.find("[[") != std::string::npos) return;
+    const std::string key = DigitsCollapsed(text);
     std::lock_guard<std::mutex> lock(g_mu);
+    if (g_seen.count(key)) return;
     if (g_seen.size() >= kMaxDistinct) {
         if (!g_capSaid) {
             g_capSaid = true;
@@ -68,9 +89,18 @@ void Observe(const std::string& text, const char* sink, void* caller) {
         }
         return;
     }
-    if (!g_seen.insert(text).second) return;
+    const uintptr_t rva = RvaOf(caller);
+    size_t& perCaller = g_perCaller[rva];
+    if (perCaller >= kMaxPerCaller) {
+        if (g_callerCapSaid.insert(rva).second)
+            UE_LOGI("l10n-sink: cap reached for caller=+0x%llx (%zu distinct texts) -- no more of its texts are logged",
+                    static_cast<unsigned long long>(rva), kMaxPerCaller);
+        return;
+    }
+    ++perCaller;
+    g_seen.insert(key);
     UE_LOGI("l10n-sink: RAW \"%s\" at %s caller=+0x%llx", Shown(text).c_str(), sink,
-            static_cast<unsigned long long>(RvaOf(caller)));
+            static_cast<unsigned long long>(rva));
 }
 
 }  // namespace
