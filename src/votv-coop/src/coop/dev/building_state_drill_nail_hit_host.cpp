@@ -157,6 +157,14 @@ Ended NailEnded() {
     return Ended::Said;
 }
 
+// Level open ground at the host, found at most every kPollMs. False while it waits, which `what` bounds, and when INVALID is
+// said (FindGround says it when no spot qualifies; a host whose location is unread says nothing, and the bound ends that wait).
+bool Ground(uint64_t now, FVector& spot, const char* what) {
+    if (Due(now) && FindGround(spot)) return true;
+    Bounded(now, what);
+    return false;
+}
+
 }  // namespace
 
 void HitHostTick(N::Session& session) {
@@ -196,13 +204,17 @@ void HitHostTick(N::Session& session) {
             g.bedWalk = StartBedWalk("the host");  // null: INVALID said
             return;
         }
-        if (BedWalkState(*g.bedWalk, "the host") <= 0) return;
+        switch (BedWalkState(*g.bedWalk, "the host")) {
+        case 0: Bounded(now, "nail_hit: the host's walk to the base bed anchor"); return;
+        case 1: break;
+        default: return;  // INVALID said
+        }
         Enter(wall ? Phase::WallStart : single ? Phase::SingleStart : Phase::PairStart);
         return;
 
     // ---- nail_hit, _off, _far, _air: the box pair of n1, nailed ----
     case Phase::PairStart:
-        if (!Due(now) || !FindGround(spot) || !SpawnPair(spot, "NH")) return;
+        if (!Ground(now, spot, "nail_hit: open ground for the box pair") || !SpawnPair(spot, "NH")) return;  // SpawnPair says INVALID
         g_floorZ = spot.Z;
         RestartRest();
         Enter(Phase::PairRest);
@@ -220,7 +232,10 @@ void HitHostTick(N::Session& session) {
     case Phase::SingleStart: {
         void* nl = nullptr;
         void* box = nullptr;
-        if (!Due(now) || !FindGround(spot)) return;
+        if (!Ground(now, spot, "nail_hit_single: open ground for the box")) return;
+        // No carry follows, so n7's shift east is not taken: the box stands at the level footprint's centre.
+        UE_LOGI("%s nail_hit_single starts at (%.1f,%.1f,%.1f): the level footprint's centre", kLog, static_cast<double>(spot.X),
+                static_cast<double>(spot.Y), static_cast<double>(spot.Z));
         if (!BP::PutHeldNail("nail_hit_single", "NH", g.nailCls, g.boxCls, {spot.X, spot.Y, spot.Z + kLiftCm}, nl, box, kHeldNailCm) ||
             !nl || !box) {
             End(Outcome::Invalid, "nail_hit_single: the single box and its nail did not stand");
@@ -234,13 +249,18 @@ void HitHostTick(N::Session& session) {
         Enter(Phase::SingleRest);
         return;
     }
+    // The nail is born while the box settles, and Enter forgets the sends: the birth is read here, and Nailed does not ask again.
     case Phase::SingleRest:
+        if (!BirthSent()) {
+            Bounded(now, "nail_hit_single: the lane's birth of the single nail");
+            return;
+        }
         if (Rested(now, "nail_hit_single: the box at rest")) Enter(Phase::Nailed);
         return;
 
     // ---- nail_hit_wall: n8's box nailed to the face of a wall the host builds ----
     case Phase::WallStart:
-        if (!Due(now) || !FindGround(spot) || !SpawnWall(spot)) return;
+        if (!Ground(now, spot, "nail_hit_wall: open ground for the wall") || !SpawnWall(spot)) return;  // SpawnWall says INVALID
         g_floorZ = spot.Z;
         Enter(Phase::WallBorn);
         return;
@@ -264,7 +284,7 @@ void HitHostTick(N::Session& session) {
 
     // ---- both: the nail stands; the client's copy links (n6's setup mark); then the plan ----
     case Phase::Nailed:
-        if (!BirthSent()) {
+        if (!single && !BirthSent()) {
             Bounded(now, "nail_hit: the lane sent no birth of the nail");
             return;
         }
