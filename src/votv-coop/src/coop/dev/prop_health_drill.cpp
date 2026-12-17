@@ -285,6 +285,13 @@ void HostNamed() {
     void* const prop = g_prop.Get();
     if (!prop) return Finish(RV::Outcome::Invalid, "the host's prop is gone before it was named");
     if (EidOf(prop) == 0) return void(Late(g_hAt, "the spawned prop never took an element id"));
+    // A prop's component sets its health in its own init, which can run after the spawn's tick: the damage waits for the full figure
+    // (measured: a spawn read 0.00 of 25.00 one tick after it).
+    float full = 0.f, now = 0.f;
+    if (!F::ReadImpactMaxHealth(prop, full) || !F::ReadImpactHealth(prop, now) || !(full > 0.f) || now < full) {
+        if (Now() - g_hAt > kBoundMs) Finish(RV::Outcome::Invalid, "the spawned prop's health stayed %.2f of %.2f", now, full);
+        return;
+    }
     g_takenBase = PH::Read().reportsTaken;
     if (CurrentArm() == Arm::Join) {
         if (!HostDamage(prop)) return;   // the joiner's second life is named the damaged prop
@@ -486,8 +493,8 @@ void ClientAuthor() {
 
 // The joiner: the copy took the host's health in the snapshot, and keeps it through the game's own loadData.
 void ClientJoin() {
-    if (!g_judge || !g_haveExpected) return;
     void* const copy = Copy(g_eid);
+    if (!g_judge || !g_haveExpected) return void(Late(g_cAt, "the host's health and judge words never reached the joiner"));
     if (!copy) return void(Late(g_cAt, "the joiner never had a copy of the host's prop"));
     float pre = 0.f;
     if (!F::ReadImpactHealth(copy, pre)) return Finish(RV::Outcome::Invalid, "the joiner's copy of the prop does not read");
@@ -495,15 +502,22 @@ void ClientJoin() {
     if (std::fabs(pre - g_expected) > kToleranceHp)
         return Finish(RV::Outcome::Fail, "the joiner's copy reads %.2f after the snapshot and the host's health is %.2f (%s)", pre, g_expected,
                       g_applied ? "the row was written and the copy reads another" : "the snapshot carried no row for it");
+    // The beer bottle declares no getData of its own, so the prop codec's CaptureRecord refuses it by design (a base-only record
+    // has no leaf state to carry). The game's own loadData still takes the copy's own record, as its addObject files one, and
+    // ends in the component's init: the reset the rewrite answers.
+    const PH::Counts before = PH::Read();
+    Fact("the joiner's copy reads %.2f before the game's loadData (host's %.2f; the state engine wrote it: %s; applied %u, held %u)", pre,
+         g_expected, g_applied ? "yes" : "no", before.applied, PAS::HeldOf(PH::kHealthKind));
     SR::SaveRecord rec;
     void* const loadFn = R::FindDispatchFunction(R::ClassOf(copy), L"loadData", nullptr);
-    if (!loadFn || !SR::CaptureRecord(copy, rec) || !SR::ApplyRecordVia(copy, loadFn, rec, SR::ClassLoad::Immediate))
-        return Finish(RV::Outcome::Invalid, "the game's own loadData could not run on the joiner's copy");
+    if (!loadFn) return Finish(RV::Outcome::Invalid, "loadData does not resolve on the joiner's copy of the prop");
+    if (!SR::CaptureOwnRecord(copy, rec)) return Finish(RV::Outcome::Invalid, "the joiner's copy of the prop gave no record of its own");
+    if (!SR::ApplyRecordVia(copy, loadFn, rec, SR::ClassLoad::Immediate))
+        return Finish(RV::Outcome::Invalid, "the call of the game's own loadData did not run on the joiner's copy");
     float post = 0.f;
     if (!F::ReadImpactHealth(copy, post)) return Finish(RV::Outcome::Invalid, "the joiner's copy does not read after loadData");
     const PH::Counts c = PH::Read();
-    Fact("the joiner's copy reads %.2f after the snapshot and %.2f after the game's loadData (rewrites %u, left reset %u)", pre, post,
-         c.rewrites, c.rewritesSkipped);
+    Fact("the joiner's copy reads %.2f after the game's loadData (rewrites %u, left reset %u)", post, c.rewrites, c.rewritesSkipped);
     if (std::fabs(post - g_expected) > kToleranceHp)
         return Finish(RV::Outcome::Fail, "the game's own loadData reset the joiner's copy to %.2f and nothing wrote the host's %.2f back "
                       "(rewrites %u, left reset %u)", post, g_expected, c.rewrites, c.rewritesSkipped);
