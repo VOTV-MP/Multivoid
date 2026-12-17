@@ -11,7 +11,6 @@ Allow: imgui src/votv-coop/src/ui/dev_panes.cpp -- the developer panes stay Engl
 Allow: imgui src/votv-coop/src/ui/boot_warning_dialog.cpp -- the boot warning dialog, a diagnostic for a mod that cannot start a screen
 Allow: imgui src/votv-coop/src/ui/server_browser.cpp -- the ImGui server browser is an emergency fallback that takes no new features
 AllowText: imgui VOTV Coop  -  Menu (F1) -- the F1 window title is an ImGui id and an imgui.ini key
-Allow: native src/votv-coop/src/ui/native_text_field.cpp -- its SetText is the field-VALUE setter; the literals are its selftest inputs, not labels
 AllowText: feed [1c-test] JOIN-WINDOW OPEN -- joiner loading; move/drop test piles NOW (close at 'JOIN-WINDOW CLOSED') -- a drill cue behind the pile_delta_probe flag; drills stay English
 AllowText: feed [1c-test] JOIN-WINDOW CLOSED -- joiner world-ready; drops from here are post-load (not in-window) -- a drill cue behind the pile_delta_probe flag; drills stay English
 Allow: * src/votv-coop/src/coop/dev/* -- drills, probes and selftests stay English
