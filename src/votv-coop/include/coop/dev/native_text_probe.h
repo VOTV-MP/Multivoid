@@ -17,8 +17,9 @@
 namespace coop::dev::native_text_probe {
 
 // Called once per native-browser tick, with the browser's own content panel. Does
-// nothing unless `native_text_probe=1`. Runs its whole ladder ONCE per process and
-// then latches: the verdict is a property of the build, not of the frame.
+// nothing unless `native_text_probe` is `ladder` or `look`. `ladder` runs its whole
+// ladder ONCE per process and then latches: the verdict is a property of the build, not
+// of the frame. `look` hands the panel to coop/dev/native_text_look.
 //
 // `panel` may be null (the screen is not built yet) -- the probe simply waits. The browser must be
 // shown for a box to be laid out; a box that never reports a size ends its rung INVALID.

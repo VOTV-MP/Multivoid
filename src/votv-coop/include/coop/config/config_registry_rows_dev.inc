@@ -655,13 +655,16 @@ CFG_FLAG(native_ui_probe, "native_ui_probe", "dev", false, "VOTVCOOP_NATIVE_UI_P
     "Diagnostic probe (READ-ONLY): UMG class/function resolution census, donor "
     "residency, the ui_menu switcher child map, and the count of frames presented "
     "while no world exists (decides whether the ImGui overlay substrate is retirable).")
-CFG_FLAG(native_text_probe, "native_text_probe", "dev", false, "VOTVCOOP_NATIVE_TEXT_PROBE",
-    "Diagnostic probe, and it WRITES: adds a UEditableTextBox to the live native "
+CFG_ENUM(native_text_probe, "native_text_probe", "dev", "off", "off|ladder|look", "VOTVCOOP_NATIVE_TEXT_PROBE",
+    "Diagnostic probe, and it WRITES. ladder: adds a UEditableTextBox to the live native "
     "browser panel once per rung, each time focused a different way (same tick, after "
     "layout, SetUserFocus, SetInputMode_UIOnlyEx, key-down, none), POSTS characters into "
     "the game window, reads the field's own Text back, and removes it. Answers which "
     "way, if any, lets Slate route keystrokes into a hand-wired widget tree. Asserts on "
-    "the TEXT, never on HasKeyboardFocus, which was measured lying about a live field.")
+    "the TEXT, never on HasKeyboardFocus, which was measured lying about a live field. "
+    "look: names the parts of a text box's style, lists the game's own text boxes, and "
+    "holds three fields on the panel for a screenshot (an unstyled box, one styled from "
+    "a game box, our hand-built field), then removes them.")
 CFG_FLAG(native_click_probe, "native_click_probe", "dev", false, "VOTVCOOP_NATIVE_CLICK_PROBE",
     "Diagnostic probe, and it WRITES: adds a Button and an EditableTextBox to the live "
     "native browser panel, one at a time, clicks them by posted mouse messages (the OS "

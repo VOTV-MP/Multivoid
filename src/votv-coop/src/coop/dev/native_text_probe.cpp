@@ -4,6 +4,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/native_text_look.h"
 
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/ftext_utils.h"
@@ -86,10 +87,15 @@ const char* g_result[kStepCount] = {};
 int Cur() { return kOrder[g_step / kRungCount][g_step % kRungCount]; }
 char        g_note[160] = "";   // what the rung's focus step did, for its line
 
-bool Armed() {
-    static const bool s =
-        coop::config::ResolveFlag(::coop::config_registry::rows::native_text_probe);
-    return s;
+enum class Mode { Off, Ladder, Look };
+
+Mode CurMode() {
+    static const Mode m = [] {
+        const std::string v =
+            coop::config::ResolveEnum(::coop::config_registry::rows::native_text_probe);
+        return v == "ladder" ? Mode::Ladder : v == "look" ? Mode::Look : Mode::Off;
+    }();
+    return m;
 }
 
 // `R::FindFunction` is EXACT-OWNER (reflection.h:200) and the focus functions are declared on
@@ -324,7 +330,12 @@ void ReadRung(const Rung& r) {
 }  // namespace
 
 void Tick(void* panel) {
-    if (!Armed() || g_phase == Phase::Done) return;
+    const Mode mode = CurMode();
+    if (mode == Mode::Look) {
+        native_text_look::Tick(panel);
+        return;
+    }
+    if (mode != Mode::Ladder || g_phase == Phase::Done) return;
 
     if (g_box && g_panel && panel != g_panel) {
         RungAbandoned(panel ? "the screen was rebuilt" : "the screen was closed");
