@@ -7,6 +7,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/game_window.h"
 #include "coop/dev/posted_click.h"
 #include "coop/session/rig_verdict.h"
 #include "ui/native_pointer.h"
@@ -43,6 +44,8 @@ namespace RV = coop::rig_verdict;
 // never comes ends INVALID and names it. The first step waits for the main menu to be up, which is a boot's worth.
 constexpr uint64_t kBoundMs = 60000;
 constexpr uint64_t kReadyBoundMs = 240000;
+// How long the Apply press is given to fire its handler: a click completes on the frames after the release.
+constexpr uint64_t kApplyBoundMs = 3000;
 
 // The main menu's Settings button handler, as the engine reflects it.
 constexpr const wchar_t* kOpenHandler =
@@ -315,13 +318,6 @@ void Tick() {
     if (g_stepMs == 0) g_stepMs = ::GetTickCount64();
     const uint64_t bound = g_step == Step::WaitReady ? kReadyBoundMs : kBoundMs;
     if (::GetTickCount64() - g_stepMs > bound) {
-        if (g_step == Step::WaitApply) {
-            // The button was pressed at its centre and its handler never ran. An SButton completes its click only while Slate
-            // reads it hovered at the release, and Slate reads hover from the OS cursor, which a posted message does not move.
-            Finish(RV::Outcome::Invalid, "Apply needs the drill cursor (Slate hover): the press was posted on the button's "
-                                         "centre and its handler did not fire");
-            return;
-        }
         FinishF(RV::Outcome::Invalid, "timed out waiting for %s (step %d, leg %d)", StepWaits(g_step),
                 static_cast<int>(g_step), g_leg);
         return;
@@ -435,13 +431,29 @@ void Tick() {
         switch (a) {
         case PC::Aimed::Wait:     return;
         case PC::Aimed::NoWindow: Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return;
-        case PC::Aimed::On:
+        case PC::Aimed::On: {
+            // A point outside the window's client area is a geometry that is not the visible layout: nothing pressed there
+            // is the control it was aimed at.
+            RECT client{};
+            HWND win = coop::dev::game_window::GameWindow();
+            if (!win || !::GetClientRect(win, &client)) {
+                Finish(RV::Outcome::Invalid, "the game window's client area could not be read");
+                return;
+            }
+            if (g_aim.x < 0 || g_aim.y < 0 || g_aim.x >= client.right || g_aim.y >= client.bottom) {
+                FinishF(RV::Outcome::Invalid,
+                        "the %s widget's centre, client pixel (%ld,%ld), lies outside the game window's client area %ldx%ld: its "
+                        "geometry is not the layout on screen",
+                        LegName(leg), g_aim.x, g_aim.y, client.right, client.bottom);
+                return;
+            }
             if (leg == Leg::Apply && !g_applySaid) {
                 g_applySaid = true;
                 UE_LOGI("%s: apply press at the centre of %ls: client pixel (%ld,%ld)", kTag, kApplyMember, g_aim.x, g_aim.y);
             }
             Go(Step::Down);
             return;
+        }
         }
         return;
     }
@@ -539,7 +551,16 @@ void Tick() {
     }
 
     case Step::WaitApply:
-        if (ev.applySeq == g_applyBefore) return;
+        if (ev.applySeq == g_applyBefore) {
+            // A handler that runs does so on the frames right after the release; a press that did not click it ends the leg
+            // now. An SButton completes its click only while Slate reads it hovered at the release, and Slate reads hover
+            // from the OS cursor, which a posted message does not move.
+            if (::GetTickCount64() - g_stepMs > kApplyBoundMs) {
+                Finish(RV::Outcome::Invalid, "Apply needs the drill cursor (Slate hover): the press was posted on the button's "
+                                             "centre and its handler did not fire");
+            }
+            return;
+        }
         if (ev.applySnap == Snap::Unread) {
             Finish(RV::Outcome::Invalid, "the game's settings could not be read at Apply");
             return;
