@@ -51,9 +51,16 @@ L10N_MARK_C("game rule group", "Misc"),
 L10N_MARK_C("game rule group", "Server minigames"),
 L10N_MARK_C("game rule group", "World"),
 
-// values of an enum rule (the game's friendly enumerator name)
+// values of an enum rule, every enumerator the two enum rules (difficulty, permanent season) can cycle through
+L10N_MARK_C("game rule value", "Easy++"),
+L10N_MARK_C("game rule value", "Easy"),
 L10N_MARK_C("game rule value", "Normal"),
+L10N_MARK_C("game rule value", "Hard"),
+L10N_MARK_C("game rule value", "Hard++"),
 L10N_MARK_C("game rule value", "Summer"),
+L10N_MARK_C("game rule value", "Autumn"),
+L10N_MARK_C("game rule value", "Winter"),
+L10N_MARK_C("game rule value", "Spring"),
 
 // the game modes (ue_wrap/world/game_mode.cpp kNames: display text, logged as it stands)
 L10N_MARK_C("game mode", "Story"),

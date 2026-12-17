@@ -3541,12 +3541,40 @@ msgid "World"
 msgstr "[[World]]"
 
 msgctxt "game rule value"
+msgid "Autumn"
+msgstr "[[Autumn]]"
+
+msgctxt "game rule value"
+msgid "Easy"
+msgstr "[[Easy]]"
+
+msgctxt "game rule value"
+msgid "Easy++"
+msgstr "[[Easy++]]"
+
+msgctxt "game rule value"
+msgid "Hard"
+msgstr "[[Hard]]"
+
+msgctxt "game rule value"
+msgid "Hard++"
+msgstr "[[Hard++]]"
+
+msgctxt "game rule value"
 msgid "Normal"
 msgstr "[[Normal]]"
 
 msgctxt "game rule value"
+msgid "Spring"
+msgstr "[[Spring]]"
+
+msgctxt "game rule value"
 msgid "Summer"
 msgstr "[[Summer]]"
+
+msgctxt "game rule value"
+msgid "Winter"
+msgstr "[[Winter]]"
 
 msgctxt "hud"
 msgid "Ban"

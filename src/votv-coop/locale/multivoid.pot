@@ -4561,12 +4561,47 @@ msgstr ""
 
 #: src/ui/game_text_msgids.inc
 msgctxt "game rule value"
+msgid "Autumn"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule value"
+msgid "Easy"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule value"
+msgid "Easy++"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule value"
+msgid "Hard"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule value"
+msgid "Hard++"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule value"
 msgid "Normal"
 msgstr ""
 
 #: src/ui/game_text_msgids.inc
 msgctxt "game rule value"
+msgid "Spring"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule value"
 msgid "Summer"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule value"
+msgid "Winter"
 msgstr ""
 
 #: src/ui/scoreboard.cpp
