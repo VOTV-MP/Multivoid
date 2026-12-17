@@ -52,6 +52,8 @@ struct Events {
     std::string lastValue;           // what the row's widget held at the change
     Snap     lastSnap = Snap::Unread;   // the settingsCopy comparison made at the change
     std::string lastWhere;           // where the first differing byte is, when there is one
+    bool     lastSet = false;        // the change was a set made by a call of ours, not a press
+    bool     acceptOurs = false;     // set by the drill around such a call, so the handler it raises is a change
     uint32_t applySeq = 0;
     Snap     applySnap = Snap::Unread;
     uint64_t foreign = 0;            // watched handler calls of rows that are not ours

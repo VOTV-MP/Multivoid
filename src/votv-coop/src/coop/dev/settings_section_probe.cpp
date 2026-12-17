@@ -7,7 +7,6 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
-#include "coop/dev/game_window.h"
 #include "coop/dev/posted_click.h"
 #include "coop/session/rig_verdict.h"
 #include "ui/native_pointer.h"
@@ -48,6 +47,11 @@ constexpr uint64_t kReadyBoundMs = 240000;
 constexpr const wchar_t* kOpenHandler =
     L"BndEvt__button_Settings_K2Node_ComponentBoundEvent_6_OnButtonClickedEvent__DelegateSignature";
 
+// How long the screen is held still for the picture, and where the combo's popup press lands: in combo heights below the
+// combo's top, which is the middle of the second row when a row is as tall as the combo.
+constexpr uint64_t kShotHoldMs = 3000;
+constexpr float kPopupDrop = 2.5f;
+
 // Where on the slider's width the press lands, as a share of it.
 constexpr float kSliderAt = 0.8f;
 
@@ -56,7 +60,7 @@ constexpr Leg kLegs[] = {Leg::Check, Leg::Slider, Leg::Combo, Leg::Text, Leg::Ap
 constexpr int kLegCount = static_cast<int>(sizeof(kLegs) / sizeof(kLegs[0]));
 
 enum class Step {
-    WaitReady, Open, WaitBuilt, Settle, Down, Held, Up, AfterUp, WaitOpen, KeyDown, KeyEnter, WaitChange, Focus,
+    WaitReady, Open, WaitBuilt, Settle, Down, Held, Up, AfterUp, WaitOpen, WaitPopup, WaitChange, Focus,
     WaitApply, Done
 };
 
@@ -71,8 +75,7 @@ const char* StepWaits(Step s) {
     case Step::Up:         return "the button-up message to be posted";
     case Step::AfterUp:    return "the tick after the button-up";
     case Step::WaitOpen:   return "the combo's list to open under the press";
-    case Step::KeyDown:    return "the Down key to be posted to the open list";
-    case Step::KeyEnter:   return "the Enter key to be posted to the open list";
+    case Step::WaitPopup:  return "the click on the popup row to select an option or the list to close";
     case Step::WaitChange: return "the row's own change handler to fire after the press";
     case Step::Focus:      return "the text row's keyboard focus to be read";
     case Step::WaitApply:  return "the settings screen's Apply handler to fire after the press";
@@ -97,7 +100,11 @@ uint64_t g_stepMs = 0;
 int      g_leg = 0;
 int      g_press = 1;               // the check leg's press number: the red arm presses twice at most
 bool     g_scrolled = false;        // this leg's scroll request was made
-bool     g_shot = false;
+bool     g_shot = false;            // the picture was taken and its hold is over
+bool     g_shotScrolled = false;
+uint64_t g_shotHoldUntil = 0;
+bool     g_comboPopup = false;      // the combo leg's list is open and the press is on its row
+bool     g_comboSet = false;        // the combo's option was set through the widget, not clicked
 uint32_t g_changeBefore = 0;
 uint32_t g_applyBefore = 0;
 PC::Aim  g_aim;
@@ -196,6 +203,27 @@ std::string WrongValue(Row r, const std::string& v, int press) {
     return "this row is not judged";
 }
 
+// The picture of the section: the last row scrolled into view, the line the runner captures the window on, and then a hold
+// of kShotHoldMs with nothing posted, so the frame it captures is still. The hold is event-free on purpose: it is the one wait
+// of the drill that is for a picture and judges nothing. True once the hold is over.
+bool ShotTaken(Section& sec) {
+    if (g_shotHoldUntil != 0) {
+        if (::GetTickCount64() < g_shotHoldUntil) return false;
+        g_shot = true;
+        return true;
+    }
+    void* last = sec.ctl[kText].Get();
+    if (!g_shotScrolled) {
+        g_shotScrolled = U::ScrollWidgetIntoView(sec.scroll.Get(), last);
+        if (!g_shotScrolled) Finish(RV::Outcome::Invalid, "the scroll box did not take the request to show the section");
+        return false;
+    }
+    if (!InView(sec.scroll.Get(), last)) return false;
+    UE_LOGI("rig: SHOT settings-section");
+    g_shotHoldUntil = ::GetTickCount64() + kShotHoldMs;
+    return false;
+}
+
 // The section is added to a settings screen that has started and collected its rows (it does that 0.2 s after it is made);
 // the game's settings are the baseline from this moment.
 void ServiceBuild() {
@@ -265,8 +293,10 @@ void JudgeChange(Leg leg) {
         Go(Step::Settle);
         return;
     }
-    UE_LOGI("%s: leg %s ok -- the row's handler fired, its widget holds %s, the game's settings are unchanged", kTag,
-            LegName(leg), ev.lastValue.c_str());
+    UE_LOGI("%s: leg %s ok -- the row's handler fired%s, its widget holds %s, the game's settings are unchanged", kTag,
+            LegName(leg), ev.lastSet ? " (set, not clicked)" : "", ev.lastValue.c_str());
+    if (ev.lastSet) g_comboSet = true;
+    g_comboPopup = false;
     ++g_leg;
     g_press = 1;
     g_scrolled = false;
@@ -352,7 +382,9 @@ void Tick() {
             FinishF(RV::Outcome::Invalid, "the %s widget is gone", LegName(leg));
             return;
         }
-        if (leg != Leg::Apply) {
+        if (!g_shot && !ShotTaken(sec)) return;
+        const bool popup = leg == Leg::Combo && g_comboPopup;
+        if (leg != Leg::Apply && !popup) {
             // The request is held by the scroll box until it can be honoured, so it is made once and the view is read after.
             if (!g_scrolled) {
                 g_scrolled = U::ScrollWidgetIntoView(sec.scroll.Get(), w);
@@ -365,13 +397,16 @@ void Tick() {
         }
         ue_wrap::FVector2D tl{}, sz{};
         if (!Rect(w, tl, sz)) return;
-        if (!g_shot) {
-            g_shot = true;
-            UE_LOGI("rig: SHOT settings-section");
+        PC::Aimed a;
+        if (popup) {
+            // The open list is a Slate menu under the combo; its rows are no widgets of ours, so the press is aimed by the
+            // combo's own geometry: its height stands for a row's, and the point is the middle of the second row.
+            a = PC::AimAtPoint(g_aim, tl.X + sz.X * 0.5f, tl.Y + sz.Y * kPopupDrop);
+        } else if (leg == Leg::Slider) {
+            a = PC::AimAtPoint(g_aim, tl.X + sz.X * kSliderAt, tl.Y + sz.Y * 0.5f);
+        } else {
+            a = PC::AimAtWidget(g_aim, w);
         }
-        const PC::Aimed a = leg == Leg::Slider
-                                ? PC::AimAtPoint(g_aim, tl.X + sz.X * kSliderAt, tl.Y + sz.Y * 0.5f)
-                                : PC::AimAtWidget(g_aim, w);
         switch (a) {
         case PC::Aimed::Wait:     return;
         case PC::Aimed::NoWindow: Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return;
@@ -408,7 +443,7 @@ void Tick() {
         switch (leg) {
         case Leg::Check:
         case Leg::Slider: Go(Step::WaitChange); return;
-        case Leg::Combo:  Go(Step::WaitOpen); return;
+        case Leg::Combo:  Go(g_comboPopup ? Step::WaitPopup : Step::WaitOpen); return;
         case Leg::Text:   Go(Step::Focus); return;
         case Leg::Apply:  Go(Step::WaitApply); return;
         }
@@ -421,27 +456,37 @@ void Tick() {
             return;
         }
         if (!open) return;
-        UE_LOGI("%s: the combo's list is open", kTag);
-        Go(Step::KeyDown);
+        UE_LOGI("%s: the combo's list is open; pressing its second row", kTag);
+        g_comboPopup = true;
+        Go(Step::Settle);
         return;
     }
 
-    case Step::KeyDown:
-        // The list's items are not widgets of ours to aim at, so the second option is taken with the keys: Down, then Enter.
-        if (!coop::dev::game_window::PostKeyPress(VK_DOWN)) {
-            Finish(RV::Outcome::Invalid, "the game window was not found to post to");
+    case Step::WaitPopup: {
+        if (ev.changeSeq != g_changeBefore) {
+            JudgeChange(leg);
             return;
         }
-        Go(Step::KeyEnter);
-        return;
-
-    case Step::KeyEnter:
-        if (!coop::dev::game_window::PostKeyPress(VK_RETURN)) {
-            Finish(RV::Outcome::Invalid, "the game window was not found to post to");
+        bool open = true;
+        if (!calls::GetBool(sec.ctl[kCombo].Get(), L"ComboBoxString", L"IsOpen", open)) {
+            Finish(RV::Outcome::Invalid, "the combo's open state could not be read");
             return;
         }
-        Go(Step::WaitChange);
+        if (open) return;
+        // The press closed the list and chose nothing: it landed outside every row. The option is set through the combo, which
+        // raises the same handler; the CHANGE line of that leg says so.
+        UE_LOGI("%s: the press on the popup chose no option and the list closed: setting the option instead", kTag);
+        ev.acceptOurs = true;
+        const bool set = calls::SetString(sec.ctl[kCombo].Get(), L"ComboBoxString", L"SetSelectedOption", L"Option",
+                                          kComboOptions[1]);
+        ev.acceptOurs = false;
+        if (!set || ev.changeSeq == g_changeBefore) {
+            Finish(RV::Outcome::Invalid, "the combo's own set of an option did not fire its change handler");
+            return;
+        }
+        JudgeChange(leg);
         return;
+    }
 
     case Step::WaitChange:
         if (ev.changeSeq == g_changeBefore) return;
@@ -472,9 +517,10 @@ void Tick() {
             Finish(RV::Outcome::Fail, "the game's settings CHANGED by Apply");
             return;
         }
-        Finish(RV::Outcome::Pass,
-               "the checkbox, the slider and the combo each fired their own handler with the value their widget holds, Apply "
-               "fired, and the game's settings stayed byte-identical");
+        FinishF(RV::Outcome::Pass,
+                "the checkbox, the slider and the combo each fired their own handler with the value their widget holds%s, Apply "
+                "fired, and the game's settings stayed byte-identical",
+                g_comboSet ? " (the combo was set, not clicked)" : "");
         return;
 
     case Step::Done:

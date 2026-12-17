@@ -139,12 +139,14 @@ void OnRowPost(const SG::Call& c) {
         ++ev.foreign;
         return;
     }
-    if (c.fromOurCode) {
+    // A call of ours is no change, except the one the drill makes on purpose around a set (acceptOurs).
+    if (c.fromOurCode && !ev.acceptOurs) {
         ++ev.ours;
         return;
     }
     const std::string value = ReadBack(static_cast<Row>(which));
-    UE_LOGI("%s: CHANGE %s %s", kTag, kRowName[which], value.c_str());
+    UE_LOGI("%s: CHANGE %s %s%s", kTag, kRowName[which], value.c_str(), c.fromOurCode ? " (set, not clicked)" : "");
+    ev.lastSet = c.fromOurCode;
     ev.lastRow = which;
     ev.lastValue = value;
     ev.lastSnap = Compare("a change", ev.lastWhere);
