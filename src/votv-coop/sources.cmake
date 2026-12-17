@@ -444,6 +444,7 @@ set(VOTVCOOP_SOURCES
     src/ui/host_window_rows.cpp
     src/ui/host_window_conn.cpp
     src/ui/host_window_newgame.cpp
+    src/ui/game_text.cpp
     src/ui/host_window_rules.cpp
     src/ui/host_session_choices.cpp
     src/ui/host_session_settings.cpp

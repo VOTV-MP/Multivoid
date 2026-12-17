@@ -3252,6 +3252,214 @@ msgctxt "field hint"
 msgid "server name"
 msgstr "[[server name]]"
 
+msgctxt "game mode"
+msgid "Ambient"
+msgstr "[[Ambient]]"
+
+msgctxt "game mode"
+msgid "Custom"
+msgstr "[[Custom]]"
+
+msgctxt "game mode"
+msgid "Halloween"
+msgstr "[[Halloween]]"
+
+msgctxt "game mode"
+msgid "Infinite"
+msgstr "[[Infinite]]"
+
+msgctxt "game mode"
+msgid "Sandbox"
+msgstr "[[Sandbox]]"
+
+msgctxt "game mode"
+msgid "Solar"
+msgstr "[[Solar]]"
+
+msgctxt "game mode"
+msgid "Story"
+msgstr "[[Story]]"
+
+msgctxt "game mode"
+msgid "Tutorial"
+msgstr "[[Tutorial]]"
+
+msgctxt "game rule"
+msgid "\"Touch Grass\""
+msgstr "[[\"Touch Grass\"]]"
+
+msgctxt "game rule"
+msgid "Change seasons weekly"
+msgstr "[[Change seasons weekly]]"
+
+msgctxt "game rule"
+msgid "Custom content"
+msgstr "[[Custom content]]"
+
+msgctxt "game rule"
+msgid "Daily task fine"
+msgstr "[[Daily task fine]]"
+
+msgctxt "game rule"
+msgid "Day speed"
+msgstr "[[Day speed]]"
+
+msgctxt "game rule"
+msgid "Difficulty"
+msgstr "[[Difficulty]]"
+
+msgctxt "game rule"
+msgid "Enable \"BitFit\""
+msgstr "[[Enable \"BitFit\"]]"
+
+msgctxt "game rule"
+msgid "Enable \"Cold Swap\""
+msgstr "[[Enable \"Cold Swap\"]]"
+
+msgctxt "game rule"
+msgid "Enable \"Hack\""
+msgstr "[[Enable \"Hack\"]]"
+
+msgctxt "game rule"
+msgid "Enable \"Lights Out\" minigames"
+msgstr "[[Enable \"Lights Out\" minigames]]"
+
+msgctxt "game rule"
+msgid "Enable \"Math\""
+msgstr "[[Enable \"Math\"]]"
+
+msgctxt "game rule"
+msgid "Enable \"Maze\""
+msgstr "[[Enable \"Maze\"]]"
+
+msgctxt "game rule"
+msgid "Enable \"Pipe\""
+msgstr "[[Enable \"Pipe\"]]"
+
+msgctxt "game rule"
+msgid "Enable \"Simon\""
+msgstr "[[Enable \"Simon\"]]"
+
+msgctxt "game rule"
+msgid "Enable \"Slider\""
+msgstr "[[Enable \"Slider\"]]"
+
+msgctxt "game rule"
+msgid "Enable \"Wires\""
+msgstr "[[Enable \"Wires\"]]"
+
+msgctxt "game rule"
+msgid "Enable blood loss"
+msgstr "[[Enable blood loss]]"
+
+msgctxt "game rule"
+msgid "Enable coordinate radar decay"
+msgstr "[[Enable coordinate radar decay]]"
+
+msgctxt "game rule"
+msgid "Enable nightmares"
+msgstr "[[Enable nightmares]]"
+
+msgctxt "game rule"
+msgid "Enable permanent season"
+msgstr "[[Enable permanent season]]"
+
+msgctxt "game rule"
+msgid "Enable radio tower decay"
+msgstr "[[Enable radio tower decay]]"
+
+msgctxt "game rule"
+msgid "Enable seasonal events"
+msgstr "[[Enable seasonal events]]"
+
+msgctxt "game rule"
+msgid "Enable transformer decay"
+msgstr "[[Enable transformer decay]]"
+
+msgctxt "game rule"
+msgid "Enable water fall damage"
+msgstr "[[Enable water fall damage]]"
+
+msgctxt "game rule"
+msgid "Experimental WIP"
+msgstr "[[Experimental WIP]]"
+
+msgctxt "game rule"
+msgid "Extreme combat"
+msgstr "[[Extreme combat]]"
+
+msgctxt "game rule"
+msgid "Food fatigue"
+msgstr "[[Food fatigue]]"
+
+msgctxt "game rule"
+msgid "Food spoiling"
+msgstr "[[Food spoiling]]"
+
+msgctxt "game rule"
+msgid "Funny rule"
+msgstr "[[Funny rule]]"
+
+msgctxt "game rule"
+msgid "Permanent fog"
+msgstr "[[Permanent fog]]"
+
+msgctxt "game rule"
+msgid "Permanent rain"
+msgstr "[[Permanent rain]]"
+
+msgctxt "game rule"
+msgid "Permanent season"
+msgstr "[[Permanent season]]"
+
+msgctxt "game rule"
+msgid "Physics damage"
+msgstr "[[Physics damage]]"
+
+msgctxt "game rule"
+msgid "Physics events"
+msgstr "[[Physics events]]"
+
+msgctxt "game rule"
+msgid "Secret setting A"
+msgstr "[[Secret setting A]]"
+
+msgctxt "game rule group"
+msgid "Basic"
+msgstr "[[Basic]]"
+
+msgctxt "game rule group"
+msgid "Challenges"
+msgstr "[[Challenges]]"
+
+msgctxt "game rule group"
+msgid "Environment"
+msgstr "[[Environment]]"
+
+msgctxt "game rule group"
+msgid "Gameplay"
+msgstr "[[Gameplay]]"
+
+msgctxt "game rule group"
+msgid "Misc"
+msgstr "[[Misc]]"
+
+msgctxt "game rule group"
+msgid "Server minigames"
+msgstr "[[Server minigames]]"
+
+msgctxt "game rule group"
+msgid "World"
+msgstr "[[World]]"
+
+msgctxt "game rule value"
+msgid "Normal"
+msgstr "[[Normal]]"
+
+msgctxt "game rule value"
+msgid "Summer"
+msgstr "[[Summer]]"
+
 msgctxt "hud"
 msgid "Ban"
 msgstr "[[Ban]]"

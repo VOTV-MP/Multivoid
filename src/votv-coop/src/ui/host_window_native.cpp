@@ -14,6 +14,7 @@
 #include "l10n/l10n.h"
 #include "ui/host_session_settings.h"   // step two, what Next opens
 #include "coop/input/input_owner.h"
+#include "ui/game_text.h"
 #include "ui/host_window_details.h"
 #include "ui/host_window_newgame.h"
 #include "ui/host_window_rows.h"
@@ -49,6 +50,7 @@ namespace NS = ui::native_screen;
 namespace sm = coop::session_manager;
 namespace sb = ue_wrap::save_browser;
 namespace HR = ui::host_window_rows;
+namespace GT = ui::game_text;
 namespace HD = ui::host_window_details;
 namespace HU = ui::host_window_rules;
 namespace HC = ui::host_window_conn;
@@ -363,7 +365,7 @@ void SyncSaves() {
         SetText(row.a, s.displayName.empty() ? s.slot : s.displayName, kText);
         // The save's mode, and how many backups sit under it.
         char line[96];
-        std::wstring mid = s.modeLabel;
+        std::wstring mid = GT::Mode(s.modeLabel);
         if (!s.backups.empty()) {
             l10n::Fmt(line, sizeof(line), l10n::T("  (+%llu bkp)"),
                       static_cast<unsigned long long>(s.backups.size()));

@@ -5,6 +5,7 @@
 #include "coop/dev/host_window_drill.h"   // the red arm that drops the chosen mode
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
+#include "ui/game_text.h"
 #include "ui/host_window_rows.h"
 #include "ui/native_screen.h"
 #include "ui/native_text_field.h"
@@ -32,6 +33,7 @@ namespace U  = ue_wrap::umg;
 namespace P  = ue_wrap::profile;
 namespace NS = ui::native_screen;
 namespace HR = ui::host_window_rows;
+namespace GT = ui::game_text;
 namespace TF = ui::native_text_field;
 namespace GM = ue_wrap::game_mode;
 
@@ -143,7 +145,7 @@ void SyncCard() {
     const int i = IndexOf(g_mode);
     const wchar_t* name = GM::Name(g_mode);
     if (g_cardTitle)
-        HR::SetText(g_cardTitle, HR::Wide(l10n::T("Mode")) + L": " + (name ? name : L"?"), kAmber);
+        HR::SetText(g_cardTitle, HR::Wide(l10n::T("Mode")) + L": " + (name ? GT::Mode(name) : std::wstring(L"?")), kAmber);
     if (g_cardDesc && i >= 0) HR::SetText(g_cardDesc, HR::Wide(l10n::T(kModes[i].about)), kDim);
 }
 
@@ -237,7 +239,8 @@ bool Build(void* panel) {
         for (int c = 0; c < kCols; ++c) {
             const int i = r * kCols + c;
             const wchar_t* label = GM::Name(kModes[i].ordinal);
-            g_pills[i].row = HR::BuildCenteredPill(row, kPillH, label ? label : L"?", 14);
+            const std::wstring text = label ? GT::Mode(label) : std::wstring(L"?");
+            g_pills[i].row = HR::BuildCenteredPill(row, kPillH, text.c_str(), 14);
             if (!g_pills[i].row.box) { ReleaseAll(); return false; }
             if (void* s = NS::AddHFill(row, g_pills[i].row.box, 1.f, NS::kFill, NS::kCenter))
                 NS::SetSlotPadding(s, P::off::UHorizontalBoxSlot_Padding, 0.f, 0.f, c + 1 < kCols ? 4.f : 0.f, 0.f);

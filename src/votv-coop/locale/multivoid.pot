@@ -4197,6 +4197,266 @@ msgctxt "field hint"
 msgid "server name"
 msgstr ""
 
+#: src/ui/game_text_msgids.inc
+msgctxt "game mode"
+msgid "Ambient"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game mode"
+msgid "Custom"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game mode"
+msgid "Halloween"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game mode"
+msgid "Infinite"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game mode"
+msgid "Sandbox"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game mode"
+msgid "Solar"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game mode"
+msgid "Story"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game mode"
+msgid "Tutorial"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "\"Touch Grass\""
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "Change seasons weekly"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "Custom content"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "Daily task fine"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "Day speed"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "Difficulty"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "Enable \"BitFit\""
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "Enable \"Cold Swap\""
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "Enable \"Hack\""
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "Enable \"Lights Out\" minigames"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "Enable \"Math\""
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "Enable \"Maze\""
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "Enable \"Pipe\""
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "Enable \"Simon\""
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "Enable \"Slider\""
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "Enable \"Wires\""
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "Enable blood loss"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "Enable coordinate radar decay"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "Enable nightmares"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "Enable permanent season"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "Enable radio tower decay"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "Enable seasonal events"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "Enable transformer decay"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "Enable water fall damage"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "Experimental WIP"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "Extreme combat"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "Food fatigue"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "Food spoiling"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "Funny rule"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "Permanent fog"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "Permanent rain"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "Permanent season"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "Physics damage"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "Physics events"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule"
+msgid "Secret setting A"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule group"
+msgid "Basic"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule group"
+msgid "Challenges"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule group"
+msgid "Environment"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule group"
+msgid "Gameplay"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule group"
+msgid "Misc"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule group"
+msgid "Server minigames"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule group"
+msgid "World"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule value"
+msgid "Normal"
+msgstr ""
+
+#: src/ui/game_text_msgids.inc
+msgctxt "game rule value"
+msgid "Summer"
+msgstr ""
+
 #: src/ui/scoreboard.cpp
 msgctxt "hud"
 msgid "Ban"

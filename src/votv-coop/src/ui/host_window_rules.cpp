@@ -3,6 +3,7 @@
 #include "ui/host_window_rules.h"
 
 #include "l10n/l10n.h"
+#include "ui/game_text.h"
 #include "ui/host_window_rows.h"
 #include "ui/native_screen.h"
 #include "ue_wrap/core/log.h"
@@ -29,6 +30,7 @@ namespace P  = ue_wrap::profile;
 namespace NS = ui::native_screen;
 namespace sb = ue_wrap::save_browser;
 namespace HR = ui::host_window_rows;
+namespace GT = ui::game_text;
 namespace GR = ue_wrap::game_rules;
 namespace GP = ue_wrap::game_rules_pane;
 
@@ -185,7 +187,7 @@ Item HeaderItem(int cat, const std::string& name, bool expanded) {
     it.header = true;
     it.cat = cat;
     it.label = std::wstring(expanded ? L"v  " : L">  ") +
-               HR::Wide(name.empty() ? l10n::T("Rules") : name.c_str());
+               (name.empty() ? HR::Wide(l10n::T("Rules")) : GT::Group(name));
     return it;
 }
 
@@ -193,7 +195,7 @@ Item RuleItem(const GR::RuleField& f, int index, int cat, const GP::Row* row, bo
     Item it;
     it.cat = cat;
     it.rule = index;
-    it.label = L"  " + HR::Wide((row && !row->label.empty() ? row->label : f.label).c_str());
+    it.label = L"  " + GT::Rule(row && !row->label.empty() ? row->label : f.label);
     char buf[48];
     switch (f.kind) {
         case GR::Kind::Bool:
@@ -202,7 +204,7 @@ Item RuleItem(const GR::RuleField& f, int index, int cat, const GP::Row* row, bo
             break;
         case GR::Kind::Enum:
             if (f.valueName.empty()) { std::snprintf(buf, sizeof(buf), "#%d", f.ival); it.value = HR::Wide(buf); }
-            else it.value = HR::Wide(f.valueName.c_str());
+            else it.value = GT::Value(f.valueName);
             it.active = true;
             break;
         case GR::Kind::Float:

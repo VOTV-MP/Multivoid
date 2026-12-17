@@ -5,6 +5,7 @@
 #include "coop/dev/host_window_drill.h"   // the red arm that drops the screenshot
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
+#include "ui/game_text.h"
 #include "ui/host_window_newgame.h"
 #include "ui/host_window_rows.h"
 #include "ui/native_pointer.h"
@@ -31,6 +32,7 @@ namespace P  = ue_wrap::profile;
 namespace NS = ui::native_screen;
 namespace sb = ue_wrap::save_browser;
 namespace HR = ui::host_window_rows;
+namespace GT = ui::game_text;
 
 using ue_wrap::FLinearColor;
 using HR::FramedRow;
@@ -364,7 +366,7 @@ bool Sync(const sb::SaveInfo* parent) {
 
     char line[320];
     const std::string mode = active->modeLabel.empty() ? std::string(l10n::T("Unknown"))
-                                                       : coop::text::ToUtf8(active->modeLabel);
+                                                       : coop::text::ToUtf8(GT::Mode(active->modeLabel));
     l10n::Fmt(line, sizeof(line), l10n::T("%1$s  |  Day %2$d\n%3$d pts  |  HP %4$.0f/%5$.0f"),
               mode.c_str(), active->day, active->points, active->health, active->maxHealth);
     HR::SetText(g_infoMeta, HR::Wide(line), kText);
