@@ -4,9 +4,10 @@
 
 CFG_ENUM(object_index_probe, "object_index_probe", "dev", "off", "off|classes", "VOTVCOOP_OBJECT_INDEX_PROBE",
     "Probe, on either peer: at its world-ready the peer adds a second listener with class callbacks to the object index, beside "
-    "the scan hub's, counts the classes it meets at the add and the ones that appear live until the peer is joined, and reads the "
-    "hub's counters across it. Says 'rig: VERDICT oiprobe-host|oiprobe-client PASS|FAIL|INVALID': PASS when the add met at least "
-    "1000 classes, at least one appeared live, the hub held every one of those and kept hearing births. Read-only.")
+    "the scan hub's, counts the classes it meets at the add, spawns one prop whose class has no instance yet and reads the hub's "
+    "counters across the class's appearance. Says 'rig: VERDICT oiprobe-host|oiprobe-client PASS|FAIL|INVALID': PASS when the add "
+    "met at least 1000 classes, the probe heard the new class appear, the hub held it and kept hearing births. The host says its "
+    "line after the client's word. Spawns one prop on each peer.")
 CFG_FLAG(object_index_single_slot, "object_index_single_slot", "dev", false, "VOTVCOOP_OBJECT_INDEX_SINGLE_SLOT",
     "Developer red arm of object_index_probe: never set. A listener added with class callbacks silences every earlier "
     "listener's class callbacks (the one-slot observer the index had before its listeners fanned out), so the scan hub stops "
