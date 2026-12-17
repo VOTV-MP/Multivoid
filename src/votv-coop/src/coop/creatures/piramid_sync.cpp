@@ -27,6 +27,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace coop::piramid_sync {
@@ -78,8 +79,8 @@ bool g_gatherWatched = false;
 bool g_saidLive = false;
 bool g_warnedBirth = false;
 
-// The class's members, read from the instance's class at first need and kept per class object (a world
-// change that reloads the class asks again). A miss is said once per class object by the helper.
+// The class's members, read from the instance's class at first need and kept per class object: a member of one
+// class never changes, so a hit and a miss both hold for that class (the shared helper says a miss once).
 R::InstanceOffset g_wispTarget{L"wispTarget"};
 R::BoolOffset     g_isWalking{L"isWalking"};
 R::BoolOffset     g_gathering{L"gathering"};
@@ -142,7 +143,7 @@ bool OnClient() {
     return s && s->running() && s->role() == coop::net::Role::Client;
 }
 
-// A bool member of `actor`'s class, false when the class declares none (said once by the helper).
+// A bool member of `actor`'s class, false when the class declares none (said once).
 bool ReadFlag(R::BoolOffset& member, void* actor) {
     int32_t off = -1;
     uint8_t mask = 0;
@@ -165,7 +166,7 @@ void WriteWispTarget(void* actor, void* wisp) {
     if (off >= 0) *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(actor) + off) = wisp;
 }
 
-// Brain refusal on client mirrors: the five bodies are refused at the gate, on every route. Any client-side
+// Brain refusal on client mirrors: the four bodies are refused at the gate, on every route. Any client-side
 // pyramid is a mirror, since the client scheduler is dormant and the world-actor sync suppresses local
 // allowlisted spawns, so a per-role test is the per-self test for this class. The gather replay's own
 // dispatch of the reached-check passes, as a reflected call of ours.
@@ -254,12 +255,6 @@ bool BrainWatchesLive() {
     return true;
 }
 
-// Every watch this process asked for is live: the brain's five (not asked for under the drill's red arm) and
-// the wisp's gather.
-bool WatchesLive() {
-    return (BrainGateOff() || BrainWatchesLive()) && sg::NameWatchLive(kRowGather, kTagGather);
-}
-
 // Attempt the queued gather replay; retried every tick until converged or the deadline.
 void TryReplayPendingGather() {
     if (!g_pending.active) return;
@@ -279,9 +274,13 @@ void TryReplayPendingGather() {
     if (!wel) return;
     void* wisp = wel->GetActor();
     if (!wisp || !R::IsLiveByIndex(wisp, wel->GetInternalIdx())) return;
-    if (g_wispTarget.Of(pyr) < 0 || ReadFlag(g_gathering, pyr)) {
-        // Mid-gather already (a duplicate relay, or a prior replay landed): nothing to stage; or the class
-        // declares no wispTarget, which the helper said, and nothing can be staged.
+    if (g_wispTarget.Of(pyr) < 0) return;  // the class declares no wispTarget (said once): dropped at the deadline
+    if (ReadFlag(g_gathering, pyr)) {
+        // Mid-gather already (a duplicate relay, or the join snapshot beside the live one): the mirror holds the
+        // gather the relay asked for, so it counts as applied.
+        ++g_replayed;
+        UE_LOGI("piramid-gather[client]: replay found the mirror already gathering -- counted as applied "
+                "(pyramidEid=%u wispEid=%u)", g_pending.pyramidEid, g_pending.wispEid);
         g_pending.active = false;
         return;
     }
@@ -339,6 +338,12 @@ uint32_t g_lastHostWispEid = 0;
 }  // namespace
 
 const ue_wrap::facts::Function& BrainRow(size_t i) { return *kBrain[i]; }
+
+// Every watch this process asked for is live: the brain's four (not asked for under the drill's red arm) and
+// the wisp's gather.
+bool WatchesLive() {
+    return (BrainGateOff() || BrainWatchesLive()) && sg::NameWatchLive(kRowGather, kTagGather);
+}
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
@@ -508,8 +513,7 @@ void OnDisconnect() {
     // session's eid.
     g_lastHostWisp = nullptr;
     g_lastHostWispEid = 0;
-    // The probe counters are per session: a forced re-run in the same process after a reconnect
-    // must not see the previous session's relays.
+    // The drill's counts are per session.
     g_gatherSeen = g_relayed = g_arrived = g_replayed = g_replayDropped = 0;
     g_saidRelayOff = false;
     // The watches stay for the process: role- and session-gated inside, as the NPC and world-actor

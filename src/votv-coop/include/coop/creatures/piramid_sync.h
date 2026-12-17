@@ -31,7 +31,7 @@ namespace coop::piramid_sync {
 // because isWalking/multiplyWalk can never latch. The 30 s ping stays alive, per-viewer only.
 inline constexpr size_t kBrainRowCount = 4;
 
-// Watch the brain's five bodies and the wisp's gather by name at the script gate; the gate resolves a name
+// Watch the brain's four bodies and the wisp's gather by name at the script gate; the gate resolves a name
 // watch of a class's own body when the class loads, so nothing waits on a pyramid. Idempotent. Game thread.
 void Install(coop::net::Session* session);
 
@@ -39,8 +39,8 @@ void Install(coop::net::Session* session);
 // queued. Every gameplay tick; two flag tests when nothing is pending.
 void Tick();
 
-// CLIENT, game thread, as a world-actor mirror finishes materialising (after its BeginPlay, before the
-// world-actor sync parks it tick-off): a pyramid has its actor tick given back, since the world-actor sync
+// CLIENT, game thread, as a world-actor mirror finishes materialising (after its BeginPlay, and after the
+// world-actor sync parked it tick-off): a pyramid has its actor tick given back, since the world-actor sync
 // parks every generic mirror and the pyramid's tick carries the beams, the look-at and the hover smoothing.
 // Says once when a brain watch is not live yet, which means the mirror's own brain runs.
 void OnMirrorMaterialized(void* actor);
@@ -126,5 +126,9 @@ DrillReads ReadForDrill();
 // [dev] The brain's row `i` (< kBrainRowCount), for the drill's own watch on a body, whose POST fires only
 // for a body that ran.
 const ue_wrap::facts::Function& BrainRow(size_t i);
+
+// [dev] Every watch this process asked for is live: the brain's four (not asked for under the red arm) and the
+// wisp's gather. The drill starts only once the gate can refuse. Game thread.
+bool WatchesLive();
 
 }  // namespace coop::piramid_sync
