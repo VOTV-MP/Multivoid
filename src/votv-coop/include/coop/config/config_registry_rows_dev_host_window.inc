@@ -5,7 +5,7 @@
 
 CFG_ENUM(host_window_drill, "host_window_drill", "dev", "off",
     "off|green|red_row_shift|red_preview|rules_existing|rules_new|red_rules_write_off|red_rules_field|mode_boot_1|"
-    "mode_boot_4|mode_boot_5|mode_boot_6|mode_boot_7|mode_click|red_mode_story|red_mode_map_off",
+    "mode_boot_4|mode_boot_5|mode_boot_6|mode_boot_7|mode_click|red_mode_story|red_mode_map_off|settings_click",
     "VOTVCOOP_HOST_WINDOW_DRILL",
     "Drill (solo, at the main menu, native browser on, browser_autoopen and host_window_autoopen off, at least one "
     "save on disk that stores a screenshot, else INVALID): opens the native browser and then the hosting window as the "
@@ -33,7 +33,14 @@ CFG_ENUM(host_window_drill, "host_window_drill", "dev", "off",
     "host_window_drill_sandbox_map names in the game's list (flatgrass unless set, which is not the default) and judges that the "
     "level the world opened on is that map; "
     "'red_mode_map_off' (developer red arm) leaves the map out of the new save, and must end FAIL. 'rig: VERDICT "
-    "host-window-mode'. The arms host DIRECT and unlisted: nothing leaves the machine.")
+    "host-window-mode'. 'settings_click' hosts a New game on the default mode and, on the session settings window, presses "
+    "the row that hides the session from the server browser and then Host with posted clicks: FAIL the moment a click "
+    "has been handled and its effect is missing, PASS at 'rig: READY hosting' when the session is not listed (needs "
+    "drill_cursor=1). The arms host DIRECT and unlisted: nothing leaves the machine.")
+CFG_FLAG(host_settings_bind_off, "host_settings_bind_off", "dev", false, "VOTVCOOP_HOST_SETTINGS_BIND_OFF",
+    "The host_window_drill's red arm for 'settings_click': the session settings window's Back and Host buttons and its "
+    "selector rows are built without catching their clicks and hovers, so the posted click on the hiding row changes "
+    "nothing and the drill says FAIL.")
 CFG_INT(host_window_drill_sandbox_map, "host_window_drill_sandbox_map", "dev", -1, -1, 63,
     "VOTVCOOP_HOST_WINDOW_DRILL_SANDBOX_MAP",
     "Drill option (with host_window_drill mode_boot_4 or red_mode_map_off): the index, in the game's list of Sandbox maps "

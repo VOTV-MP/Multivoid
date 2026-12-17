@@ -47,6 +47,11 @@ const std::string& Map() { return g_modeMap; }
 // mode the rig's game keeps locked still proves its boot; the click arms press the first pill the game lets be chosen.
 Opening Open(Kind kind, std::string& why) {
     HN::SetNameForDrill(MJ::kWorldName);
+    if (kind == Kind::Default) {
+        g_modeWant = ue_wrap::game_mode::kStory;
+        g_modeMap.clear();
+        return Opening::ConnDirect;
+    }
     if (kind != Kind::Click) {
         g_modeWant = kind == Kind::BootOrdinal ? BootOrdinal() : ue_wrap::game_mode::kSandbox;
         if (g_modeWant < 0) {

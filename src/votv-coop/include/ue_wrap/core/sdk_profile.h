@@ -224,6 +224,9 @@ inline constexpr size_t UButton_WidgetStyle = 0x0128;          // FButtonStyle (
 inline constexpr size_t UButton_ColorAndOpacity = 0x03A0;      // FLinearColor. UMG.hpp:288
 inline constexpr size_t UButton_BackgroundColor = 0x03B0;      // FLinearColor. UMG.hpp:289
 inline constexpr size_t FButtonStyle_Size = 0x278;             // clone size for the button-style copy (matches NEW GAME)
+// The two FMargins between the four brushes (ending at 0x228) and the first FSlateSound (0x248), 0x10 each; from the layout.
+inline constexpr size_t FButtonStyle_NormalPadding  = 0x228;
+inline constexpr size_t FButtonStyle_PressedPadding = 0x238;
 // FButtonStyle's two FSlateSound members are { UObject* ResourceObject @0x00 } plus an
 // unreflected TSharedPtr cache @0x08 (0x10 bytes) that a raw memcpy would alias without AddRef;
 // the clone keeps ResourceObject and zeroes only the cache, which Slate rebuilds lazily.

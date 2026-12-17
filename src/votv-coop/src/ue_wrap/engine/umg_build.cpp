@@ -219,6 +219,20 @@ void CloneButtonStyle(void* dstButton, void* srcButton) {
         *reinterpret_cast<FLinearColor*>(s + P::off::UButton_BackgroundColor);
 }
 
+bool WrapFlat(void* button, void* content) {
+    if (!button || !content || !SetContent(button, content)) return false;
+    auto* b = reinterpret_cast<uint8_t*>(button);
+    *reinterpret_cast<FLinearColor*>(b + P::off::UButton_BackgroundColor) = FLinearColor{0.f, 0.f, 0.f, 0.f};
+    std::memset(b + P::off::UButton_WidgetStyle + P::off::FButtonStyle_NormalPadding, 0, 2 * sizeof(float) * 4);
+    // SetContent created the UButtonSlot, whose defaults centre and pad the content: Fill both ways, no padding.
+    auto* slot = *reinterpret_cast<uint8_t**>(reinterpret_cast<uint8_t*>(content) + P::off::UWidget_Slot);
+    if (!slot) return false;
+    *(slot + P::off::UButtonSlot_HAlign) = 0;   // EHorizontalAlignment::Fill
+    *(slot + P::off::UButtonSlot_VAlign) = 0;   // EVerticalAlignment::Fill
+    std::memset(slot + P::off::UButtonSlot_Padding, 0, 4 * sizeof(float));
+    return true;
+}
+
 std::optional<uint8_t> WidgetVisibility(void* widget) {
     void* fn = Resolve(g_getVis);
     if (!widget || !fn) return std::nullopt;

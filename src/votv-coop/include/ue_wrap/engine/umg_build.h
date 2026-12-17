@@ -80,6 +80,12 @@ void ZeroBrushHandles(void* styleBase, const size_t* brushOffsets, int brushCoun
 // wrong on the next edit.
 void CloneButtonStyle(void* dstButton, void* srcButton);
 
+// A UButton made a bare hit area around `content` (already attached to nothing else): the button draws nothing of its
+// own (background tint alpha 0, no style padding), the content fills it with no slot padding, and the click, hover and
+// unhover events of the whole area are the button's. Written before the button is first built by Slate, as the style
+// clone is. False when either is null or SetContent refused.
+bool WrapFlat(void* button, void* content);
+
 // Widget setters. The image tint through the SetBrushTintColor UFunction rather than a raw
 // write: an image already attached to Slate would not repaint.
 bool SetImageTint(void* image, const FLinearColor& tint);

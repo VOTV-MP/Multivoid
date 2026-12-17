@@ -45,6 +45,14 @@ bool Disabled(Fix fix);
 // `hosting`, and the level it opened on for Sandbox, and deletes the new world's slot at every exit. red_mode_story hands
 // Story on and red_mode_map_off leaves the map out of the save; each must FAIL.
 
+// The settings_click arm hosts a New game on the default mode and, on the session settings window (step two), presses the row
+// that hides the session from the server browser and then Host, with posted clicks (run with drill_cursor=1). A click that has
+// been handled with its effect missing says FAIL at once (posted_click::ClickHandled); `rig: READY hosting` says PASS when the
+// session is not listed. Its line is `host-window-mode`. host_settings_bind_off is its red arm.
+// True when the red arm asks the session settings window to build its buttons and selector rows without catching their
+// clicks and hovers. Latched on first call; false in every other arm and with the row off. Game thread.
+bool SettingsBindOff();
+
 // Once per native-browser menu tick. `menu` is the ui_menu_C, `browserShown` whether the browser says it is open. A no-op
 // with the row off or once the verdict is said. Game thread.
 void Tick(void* menu, bool browserShown);

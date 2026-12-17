@@ -92,8 +92,12 @@ extern int     g_buildAttempts;
 extern bool    g_toldTheUser;
 
 // Every early return from the build past the first TF::Create comes through here, so no path can
-// forget a release.
-void ReleaseFields();
+// forget a release: the fields, and the bind-table rows of the two buttons and the selectors' rows.
+void ReleaseScreen();
+
+// Binds Back's and Host's clicks and every selector row's click, hover and unhover to the window's handlers
+// (host_session_settings.cpp), once both selectors and both buttons are built. False when one refused.
+bool BindEvents();
 
 // Builds the window's widget tree into the menu's switcher; false means retry on a later tick.
 // Defined in host_session_settings_build.cpp.

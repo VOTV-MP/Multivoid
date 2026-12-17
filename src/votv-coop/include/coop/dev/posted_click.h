@@ -9,12 +9,16 @@
 
 #pragma once
 
+#include <cstdint>
+
 namespace coop::dev::posted_click {
 
 // One drill's pointer: the client pixel last posted, and whether a move to it was posted and not yet read back.
 struct Aim {
-    long x = 0, y = 0;
-    bool posted = false;
+    long     x = 0, y = 0;
+    bool     posted = false;
+    bool     upGone = false;   // ClickHandled: the posted button-up has been seen to leave the window's queue
+    uint64_t drain = 0;        // ...and the game thread's drain count at that moment
 };
 
 enum class Aimed {
@@ -39,5 +43,12 @@ bool Move(Aim& aim, long x, long y);
 // (ui/native_pointer's LeftDown).
 bool PostDown(const Aim& aim);
 bool PostUp(const Aim& aim);
+
+// Asked every tick after PostUp: true once the click has been handled to its end. Slate completes a click, and calls the
+// delegates of the button it landed on, inside the message that carries the button-up, so once that message has left the
+// game window's queue and a game-thread drain has begun since, an effect the click was to have has happened and one that
+// has not never will. The caller judges the effect first and asks this only when it is missing: a FAIL decided on it is
+// said at that moment, not at a bound. Reset by Forget.
+bool ClickHandled(Aim& aim);
 
 }  // namespace coop::dev::posted_click

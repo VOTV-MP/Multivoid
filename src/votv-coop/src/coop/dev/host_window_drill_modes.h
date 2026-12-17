@@ -13,7 +13,8 @@ namespace coop::dev::host_window_drill::modes {
 enum class Kind {
     BootOrdinal,   // `mode_boot_<n>`: the ordinal in the arm's name, set without a click
     Sandbox,       // Sandbox, set without a click, with its map chosen too
-    Click          // the first pill the game lets be chosen, pressed by a click
+    Click,         // the first pill the game lets be chosen, pressed by a click
+    Default        // the mode the page opens on (Story), named and left as it is: the arm judges something else
 };
 
 // What the drill presses next.

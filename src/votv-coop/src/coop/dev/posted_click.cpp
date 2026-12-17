@@ -6,6 +6,7 @@
 #include "coop/dev/game_window.h"
 #include "ui/native_pointer.h"
 #include "ui/native_screen.h"
+#include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/umg_build.h"
 
@@ -62,7 +63,10 @@ Aimed AimAtPoint(Aim& aim, float widgetX, float widgetY) {
     return Walk(aim, static_cast<long>(widgetX), static_cast<long>(widgetY), nullptr);
 }
 
-void Forget(Aim& aim) { aim.posted = false; }
+void Forget(Aim& aim) {
+    aim.posted = false;
+    aim.upGone = false;
+}
 
 bool PostDown(const Aim& aim) {
     return coop::dev::game_window::PostMouse(WM_LBUTTONDOWN, static_cast<int>(aim.x), static_cast<int>(aim.y),
@@ -71,6 +75,18 @@ bool PostDown(const Aim& aim) {
 
 bool PostUp(const Aim& aim) {
     return coop::dev::game_window::PostMouse(WM_LBUTTONUP, static_cast<int>(aim.x), static_cast<int>(aim.y), kMouse);
+}
+
+bool ClickHandled(Aim& aim) {
+    if (!aim.upGone) {
+        MSG m;
+        const HWND w = coop::dev::game_window::GameWindow();
+        if (!w || ::PeekMessageW(&m, w, WM_LBUTTONUP, WM_LBUTTONUP, PM_NOREMOVE) != 0) return false;
+        aim.upGone = true;
+        aim.drain = ue_wrap::game_thread::DrainSerial();
+        return false;
+    }
+    return ue_wrap::game_thread::DrainSerial() > aim.drain;
 }
 
 }  // namespace coop::dev::posted_click

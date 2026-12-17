@@ -14,6 +14,7 @@
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_click.h"
 
 #include <cstdint>
 #include <string>
@@ -49,19 +50,20 @@ void SetText(void* block, const wchar_t* t, const FLinearColor& col) {
     E::SetTextBlockColorDispatch(block, col);
 }
 
-struct BuiltRow { void* box; void* edge; void* face; void* a; void* b; };
+struct BuiltRow { void* box; void* btn; void* edge; void* face; void* a; void* b; };
 
-// A row is a fixed-height framed box, set Visible so its box is the hit target, with a two-cell
-// horizontal box in front; `gapPx` is the space under it. Any half-built row is returned empty, so
-// a caller never receives a row whose frame exists and whose label does not.
+// A row is a fixed-height size box holding a flat UButton (the hit target and the source of the row's click and hover
+// events) around the framed box, with a two-cell horizontal box in front; `gapPx` is the space under it. Any half-built
+// row is returned empty, so a caller never receives a row whose frame exists and whose label does not.
 BuiltRow BuildRow(void* parent, float wA, float wB, float gapPx) {
     BuiltRow r{};
     r.box = NS::Spawn(L"SizeBox", parent);
     if (!r.box) return r;
     U::SetSizeBoxHeight(r.box, kRowH);
-    E::SetWidgetVisibility(r.box, 0);   // Visible: it is the hit target
+    r.btn = NS::Spawn(L"Button", r.box);
+    if (!r.btn) return BuiltRow{};
 
-    void* ovl = NS::AddFramedBox(r.box, kRowBg, HR::kBorderPx);
+    void* ovl = NS::AddFramedBox(r.btn, kRowBg, HR::kBorderPx);
     if (!ovl) return BuiltRow{};
 
     if (void* hb = NS::Spawn(L"HorizontalBox", ovl)) {
@@ -73,7 +75,7 @@ BuiltRow BuildRow(void* parent, float wA, float wB, float gapPx) {
             NS::SetSlotPadding(s, P::off::UOverlaySlot_Padding, 12.f, 0.f, 12.f, 0.f);
         }
     }
-    U::SetContent(r.box, ovl);
+    if (!U::WrapFlat(r.btn, ovl) || !U::SetContent(r.box, r.btn)) return BuiltRow{};
     NS::FramedParts fp{};
     if (!NS::FramedBoxParts(ovl, fp) || !r.a) return BuiltRow{};
     r.edge = fp.edge;
@@ -99,8 +101,8 @@ bool Build(void* column, const char* heading, const Answer (&answers)[2], Select
         // harmless only while nothing below the check can allocate: in the server-list screen the
         // same shape put a bare `return false` past a text-field construction, and the field leaked
         // once per retry for as long as the backoff kept retrying.
-        if (!r.box || !r.a) return false;
-        out.bg[i]    = r.box;
+        if (!r.btn || !r.a) return false;
+        out.bg[i]    = r.btn;
         out.edge[i]  = r.edge;
         out.face[i]  = r.face;
         out.title[i] = r.a;
@@ -110,7 +112,12 @@ bool Build(void* column, const char* heading, const Answer (&answers)[2], Select
     return true;
 }
 
-void Repaint(const Selector& s) {
+void Repaint(Selector& s) {
+    // A selector the player cannot move is a disabled button, which takes no click; written on change only.
+    if (s.enabled != (s.editable ? 1 : 0)) {
+        for (void* b : s.bg) U::SetWidgetEnabled(b, s.editable);
+        s.enabled = s.editable ? 1 : 0;
+    }
     for (int i = 0; i < 2; ++i) {
         if (!s.bg[i]) continue;
         // TWO INDEPENDENT CHANNELS, the native treatment recorded under State in
@@ -127,24 +134,25 @@ void Repaint(const Selector& s) {
     }
 }
 
-int HoverAt(const Selector& s, long hx, long hy) {
-    if (!s.editable) return -1;
-    // GEOMETRY, NEVER `IsHovered()`. A hand-built `UImage` set Visible reports false from
-    // IsHovered whether or not it sits in a scroll container, which is measured and written down
-    // here because believing IsHovered costs a selector that never highlights.
+int RowOf(const Selector& s, void* widget) {
+    if (!widget) return -1;
     for (int i = 0; i < 2; ++i)
-        if (s.bg[i] && NS::WidgetContains(s.bg[i], hx, hy)) return i;
+        if (s.bg[i] == widget) return i;
     return -1;
 }
 
-bool HandleClick(Selector& s, long hx, long hy, int& outChosen) {
-    if (!s.editable) return false;
-    for (int i = 0; i < 2; ++i) {
-        if (!s.bg[i] || !NS::WidgetContains(s.bg[i], hx, hy)) continue;
-        outChosen = i;
-        return true;   // consumed even when the value did not move
-    }
-    return false;
+bool Bind(const Selector& s, ue_wrap::widget_click::Handler onClicked, ue_wrap::widget_click::Handler onHovered,
+          ue_wrap::widget_click::Handler onUnhovered) {
+    namespace WC = ue_wrap::widget_click;
+    for (void* b : s.bg)
+        if (!WC::BindClicked(b, onClicked) || !WC::BindDelegate(b, L"OnHovered", onHovered) ||
+            !WC::BindDelegate(b, L"OnUnhovered", onUnhovered))
+            return false;
+    return true;
+}
+
+void Unbind(const Selector& s) {
+    for (void* b : s.bg) ue_wrap::widget_click::Unbind(b);
 }
 
 void ClearWidgets(Selector& s) {
@@ -155,6 +163,7 @@ void ClearWidgets(Selector& s) {
         s.title[i] = nullptr;
     }
     s.hover = -1;
+    s.enabled = -1;
 }
 
 }  // namespace ui::host_session_choices

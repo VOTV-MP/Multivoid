@@ -70,7 +70,7 @@ constexpr int kShotLagTicks = 4;
 
 enum class Arm {
     Off, Green, RedRowShift, RedPreview, RulesExisting, RulesNew, RedRulesWriteOff, RedRulesField, ModeBoot, ModeClick,
-    RedModeStory, RedModeMapOff
+    RedModeStory, RedModeMapOff, SettingsClick
 };
 
 Arm WhichArm() {
@@ -87,6 +87,7 @@ Arm WhichArm() {
         if (s == "mode_click") return Arm::ModeClick;
         if (s == "red_mode_story") return Arm::RedModeStory;
         if (s == "red_mode_map_off") return Arm::RedModeMapOff;
+        if (s == "settings_click") return Arm::SettingsClick;
         return Arm::Off;
     }();
     return a;
@@ -290,6 +291,7 @@ void RunAfter() {
 void StartModeArm() {
     const modes::Kind kind = WhichArm() == Arm::ModeBoot       ? modes::Kind::BootOrdinal
                              : WhichArm() == Arm::RedModeMapOff ? modes::Kind::Sandbox
+                             : WhichArm() == Arm::SettingsClick ? modes::Kind::Default
                                                                 : modes::Kind::Click;
     std::string why;
     switch (modes::Open(kind, why)) {
@@ -299,7 +301,20 @@ void StartModeArm() {
     }
 }
 
+// At `rig: READY hosting`: the session carries what the click on the Hidden row chose.
+void JudgeSettings() {
+    if (coop::session_manager::ListedState())
+        Finish(RV::Outcome::Fail, "the Hidden row was chosen by a click and the hosted session is listed");
+    else
+        Finish(RV::Outcome::Pass, "a click on the Hidden row and a click on Host hosted a session that is not listed");
+}
+
 }  // namespace
+
+bool SettingsBindOff() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::host_settings_bind_off);
+    return s;
+}
 
 bool Disabled(Fix fix) {
     switch (fix) {
@@ -321,7 +336,8 @@ void OnFrameTail() {
 void OnMilestone(const char* milestone) {
     if (WhichArm() < Arm::RulesExisting || g_step != Step::WaitWorld || !milestone || std::strcmp(milestone, "hosting") != 0)
         return;
-    if (ModeArm()) MJ::OnHosting();
+    if (WhichArm() == Arm::SettingsClick) JudgeSettings();
+    else if (ModeArm()) MJ::OnHosting();
     else RJ::OnHosting();
 }
 
@@ -612,13 +628,21 @@ void Tick(void* menu, bool browserShown) {
             return;
 
         case Press::Hidden:
-            // Step two has no click count: the choice itself is what it did with the press.
-            if (!HS::Hidden()) return;
+            // Step two has no click count: the choice itself is what it did with the press, and a click handled with the
+            // choice unchanged is the verdict.
+            if (!HS::Hidden()) {
+                if (PC::ClickHandled(g_aim))
+                    Finish(RV::Outcome::Fail, "a click on the row that hides the session was handled and the choice did not change");
+                return;
+            }
             BeginPress(Press::Host);
             return;
 
         case Press::Host:
-            if (!HS::HostAttempted()) return;
+            if (!HS::HostAttempted()) {
+                if (PC::ClickHandled(g_aim)) Finish(RV::Outcome::Fail, "a click on Host was handled and no host was attempted");
+                return;
+            }
             // The click is read and the host is under way: the screen goes with the world's travel, and the world side
             // (the judge) takes over at rig: READY hosting. The pointer goes back to the OS now, since no tick may be left
             // to do it.
@@ -727,7 +751,7 @@ void Tick(void* menu, bool browserShown) {
                 Finish(RV::Outcome::Fail, "a click on the Direct card did not make Direct the connection step two was given");
                 return;
             }
-            MJ::Arm(modes::Want(), modes::Map(), &Finish);
+            if (WhichArm() != Arm::SettingsClick) MJ::Arm(modes::Want(), modes::Map(), &Finish);   // that arm judges the listing
             BeginPress(Press::Hidden);
             return;
         }

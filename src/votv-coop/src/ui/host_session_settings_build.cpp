@@ -19,8 +19,8 @@ namespace U  = ue_wrap::umg;
 namespace P  = ue_wrap::profile;
 
 // The selectable rows live in ui/host_session_choices, one body for the two questions here; the
-// hosting window builds its connection rows from its own kit. A bare UImage is the hit target,
-// since a UButton would add a press visual to suppress.
+// hosting window builds its connection rows from its own kit. A row's hit target is a flat UButton
+// (its background tint alpha 0), which is what gives the row its click and hover events.
 
 // A titled framed section, server_browser_panels::SectionBody's shape; local because this is the
 // second caller, and the kit takes no shared framework before three.
@@ -83,25 +83,25 @@ bool BuildScreen(void* switcher) {
         U::SetClipping(g_recapMaster, 1);
     }
 
-    if (!HC::Build(col, L10N_MARK("WHO MAY JOIN"), kWho, g_who)) { ReleaseFields(); return false; }
+    if (!HC::Build(col, L10N_MARK("WHO MAY JOIN"), kWho, g_who)) { ReleaseScreen(); return false; }
 
     // ---- the password block, collapsed until the lock goes on ----
     // One container, so the block appears and disappears whole; the field must not be ticked off
     // screen either, since its hit test is by geometry and a collapsed widget keeps its last rect.
     g_pwBlock = NS::Spawn(L"VerticalBox", col);
-    if (!g_pwBlock) { ReleaseFields(); return false; }
+    if (!g_pwBlock) { ReleaseScreen(); return false; }
     NS::AddVFill(col, g_pwBlock, 0.f, NS::kFill, NS::kTop);
     NS::AddText(g_pwBlock, Wide(l10n::T("Password")).c_str(), 16, kAccent, NS::kJustLeft, 0.f);
     // In a row of its own so kFieldW applies: the field is a SizeBox with a width override, a
     // VerticalBox slot fills horizontally (968 px), and a HorizontalBox slot is auto-sized, which
     // lets the override win.
     void* pwRow = NS::Spawn(L"HorizontalBox", g_pwBlock);
-    if (!pwRow) { ReleaseFields(); return false; }
+    if (!pwRow) { ReleaseScreen(); return false; }
     NS::AddVFill(g_pwBlock, pwRow, 0.f, NS::kFill, NS::kTop);
     // 64, matching the join prompt: the authoring side must not truncate what the joining side
     // accepts.
     g_pwField = TF::Create(pwRow, Wide(l10n::Tc("field hint", "password")).c_str(), 64, kFieldW);
-    if (!g_pwField) { ReleaseFields(); return false; }
+    if (!g_pwField) { ReleaseScreen(); return false; }
     g_pwHint = NS::AddText(g_pwBlock, L"", 15, kDim, NS::kJustLeft, 0.f);
     if (g_pwHint) U::SetAutoWrapText(g_pwHint, true);
     E::SetWidgetVisibility(g_pwBlock, 1);   // Collapsed: the lock starts off
@@ -111,7 +111,7 @@ bool BuildScreen(void* switcher) {
     // explains the mode where the choice is not the host's. The field is released on this return
     // too: OnMenuTick retries the build once a second forever after the backoff.
     if (!HC::Build(col, L10N_MARK("SERVER LIST"), kVis, g_vis)) {
-        ReleaseFields(); return false;
+        ReleaseScreen(); return false;
     }
     g_visHint = NS::AddText(col, L"", 15, kDim, NS::kJustLeft, 0.f);
     if (g_visHint) U::SetAutoWrapText(g_visHint, true);
@@ -130,7 +130,7 @@ bool BuildScreen(void* switcher) {
                                     NS::kBtnFontPx);
         // Release on this path too: a false return leaves g_root null, the next tick rebuilds, and
         // TF::Create would mint a second Field with the first stranded in the module's live list.
-        if (!g_backBtn || !g_hostBtn) { ReleaseFields(); return false; }
+        if (!g_backBtn || !g_hostBtn || !BindEvents()) { ReleaseScreen(); return false; }
         NS::SetHSlot(NS::SlotOf(g_backBtn), 0.f, NS::kLeft,  NS::kCenter);
         NS::SetHSlot(NS::SlotOf(g_hostBtn), 0.f, NS::kRight, NS::kCenter);
         if (void* s = NS::AddVFill(col, footRow, 0.f, NS::kFill, NS::kBottom))
@@ -152,7 +152,7 @@ bool BuildScreen(void* switcher) {
         // Release, not Destroy: the tree just built is orphaned, so RemoveChild into it is a call
         // against whatever reuses the slot; clearing g_root alone would leak the heap Field on
         // every rebuild.
-        ReleaseFields();
+        ReleaseScreen();
         g_root = nullptr;
         return false;
     }
