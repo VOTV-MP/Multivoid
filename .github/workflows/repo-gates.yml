@@ -192,5 +192,8 @@ jobs:
       - name: Translation template gate (the template is current; only allowlisted files extract; call sites follow the rules)
         run: python3 .github/ci/l10n_pot.py --check
 
+      - name: Raw player strings (no English literal reaches a native screen, the chat feed or an Fmt format outside the catalogue; the gate stands at 0)
+        run: python3 .github/ci/l10n_raw.py
+
       - name: Server tests (the master and the relay)
         run: cargo test --locked --manifest-path server/Cargo.toml
