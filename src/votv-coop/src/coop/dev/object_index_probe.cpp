@@ -34,8 +34,9 @@ namespace SH = coop::element::scan_hub;
 using coop::rig_verdict::Outcome;
 
 // The verdict:
-//   FAIL     at once when it is known: a live class the hub never took ("the hub took no birth of a class that appeared after the
-//            probe's add"), or at the end the hub heard no birth since the add, or the add gave fewer than kMinMet classes.
+//   FAIL     at once when it is known: the add gave fewer than kMinMet classes (said right after the add), or a live class the
+//            hub never took ("the hub took no birth of a class that appeared after the probe's add"); at the end, the hub
+//            heard no birth since the add.
 //   PASS     at the end: at least kMinMet classes met at the add, at least one live appearance, every one known to the hub, and
 //            the hub's births rose since the add (it was not unhooked).
 //   INVALID  the hub held no class at the add, or no class appeared live before the end: nothing was measured. A time bound only
@@ -83,6 +84,8 @@ void Say(bool host, Outcome o, const char* what) {
                            what, g_met, g_live, g_gone, g_unknown, g_hubClassesAtAdd, SH::DebugClassifiedClasses(),
                            static_cast<unsigned long long>(SH::DebugBirthsHeard() - g_hubBirthsAtAdd));
     g_ph = Ph::Done;
+    OI::RemoveListener(kListener);   // the verdict is out: the probe stops listening and the red knob is put back
+    OI::DebugSetSingleSlot(false);
 }
 
 bool WorldUp(bool host) {
@@ -116,6 +119,7 @@ void Tick(coop::net::Session* session) {
         const bool added = OI::AddListener(kListener);
         g_adding = false;
         if (!added) { Say(host, Outcome::Invalid, "the index refused the probe's listener"); return; }
+        if (g_met < kMinMet) { Say(host, Outcome::Fail, "the add gave fewer classes than the index lists"); return; }
         g_armedAt = Now();
         g_ph = Ph::Counting;
         UE_LOGI("[OIPROBE] armed on the %s: met %zu classes at the add; hub holds %zu classes, heard %llu births", host ? "host" : "client",
@@ -129,8 +133,7 @@ void Tick(coop::net::Session* session) {
         return;
     }
     if (Joined(*session, host)) {
-        if (g_met < kMinMet) Say(host, Outcome::Fail, "the add gave fewer classes than the index lists");
-        else if (SH::DebugBirthsHeard() == g_hubBirthsAtAdd) Say(host, Outcome::Fail, "the hub heard no birth after the probe's add");
+        if (SH::DebugBirthsHeard() == g_hubBirthsAtAdd) Say(host, Outcome::Fail, "the hub heard no birth after the probe's add");
         else if (g_live == 0) Say(host, Outcome::Invalid, "no class appeared between the add and the join");
         else Say(host, Outcome::Pass, "the second listener met every class and the hub kept classifying");
         return;
