@@ -21,6 +21,10 @@ namespace coop::net { class Session; }
 namespace coop::dev::pyramid_drill {
 
 // Advance this peer's steps. Every pump tick in a world. Game thread. A latched enum read when off.
+//
+// With pyramid_gather_entry on, the client's PASS also needs the entry route's four facts (piramid_sync.h, EntryReads):
+// gathering right after the graph call and on the next tick, isWalking down, the wisp mirror's gathered up, and the montage's
+// begin notify seen. A wrong one is the FAIL, as is a montage that ended with no begin notify.
 void Tick(coop::net::Session* session);
 
 // The session ended: back to the first step.

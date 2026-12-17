@@ -9,7 +9,8 @@ CFG_ENUM(pyramid_drill, "pyramid_drill", "dev", "off", "off|gather", "VOTVCOOP_P
     "stand the host forces the night and the pyramid event and rings every live killerwisp 150 m around the pyramid whenever its "
     "seeWisps picks none; when the wisp's gather runs on the host it says so, and the client PASSes when its mirror was "
     "gathering after the relay, the lane refused some brain body and none of the four ran on the client but the replay's own "
-    "reached-check. The host prints its line after the client's word.")
+    "reached-check. The host prints its line after the client's word. With pyramid_gather_entry on, the client's PASS also needs "
+    "the entry route's four facts (see that row).")
 CFG_FLAG(pyramid_brain_gate_off, "pyramid_brain_gate_off", "dev", false, "VOTVCOOP_PYRAMID_BRAIN_GATE_OFF",
     "Developer red arm of the pyramid drill (client): never set. The pyramid's four brain bodies are not watched at the script "
     "gate on this peer, so its mirror's own brain runs and the drill must say FAIL at the first body that runs.")
