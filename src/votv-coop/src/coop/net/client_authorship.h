@@ -147,6 +147,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::UpgradeIntent:
     case ReliableKind::WindowStroke:
     case ReliableKind::WindowWant:    // a client asks for the window's picture
+    case ReliableKind::FireAsk:       // a client's cigarette fire in the bed, asked of the host
     case ReliableKind::DoorVerbIntent:
     case ReliableKind::SleepingbagIntent:
     case ReliableKind::KeypadIntent:

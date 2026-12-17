@@ -43,6 +43,7 @@
 #include "coop/player/level_visit.h"
 #include "coop/player/puppet_hide.h"
 #include "coop/player/sleep_sync.h"
+#include "coop/world/bed_fire.h"
 #include "coop/creatures/wisp_attack_sync.h"  // Killer Wisp coop: host detect + neutralize + relay
 #include "coop/creatures/wisp_grab_hold.h"  // Killer Wisp: grab-window body placement (per-slot/full teardown)
 #include "coop/creatures/wisp_tear_mirror.h"  // Killer Wisp coop: victim kill + tear mirror
@@ -305,6 +306,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::oven_progress_sync::OnDisconnect();  // the known ovens + parked masks
     coop::sleep_sync::OnDisconnect();
     coop::nightmare_roll::OnDisconnect();
+    coop::bed_fire::OnDisconnect();
     coop::level_visit::OnDisconnect();
     coop::puppet_hide::OnDisconnect();  // every copy hidden for a dream or a visit is shown
     coop::sleep_rest::OnDisconnect(edge);  // the session ended: a rest goes back; a host's last client left: its sleep is declared again

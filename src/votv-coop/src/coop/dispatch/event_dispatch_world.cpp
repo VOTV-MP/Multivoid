@@ -32,6 +32,7 @@
 #include "coop/world/creature_event_relay.h"
 #include "coop/world/weather_badsun.h"
 #include "coop/world/weather_sync.h"
+#include "coop/world/bed_fire.h"             // a client's cigarette fire in the bed, asked of the host
 
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
@@ -572,6 +573,19 @@ bool HandleWorldEvent(const net::Session::ReliableMessage& msg) {
         std::memcpy(&chunk, msg.payload, sizeof(chunk));
         const int slot = msg.senderPeerSlot;
         ue_wrap::game_thread::Post([chunk, slot] { ::coop::building_state::OnChunk(chunk, slot); });
+        break;
+    }
+    case net::ReliableKind::FireAsk: {
+        // A client's cigarette fire, asked of the host (coop/world/bed_fire): the size, the sender's slot and the reserved
+        // field here; the host reads everything else itself.
+        const int slot = msg.senderPeerSlot;
+        net::FireAskPayload p{};
+        if (msg.payloadLen == sizeof(p)) std::memcpy(&p, msg.payload, sizeof(p));
+        if (msg.payloadLen != sizeof(net::FireAskPayload) || slot < 1 || slot >= net::kMaxPeers || p.reserved != 0) {
+            UE_LOGW("event_feed: FireAsk of %zu bytes from slot %d refused", static_cast<size_t>(msg.payloadLen), slot);
+            break;
+        }
+        ue_wrap::game_thread::Post([p, slot] { ::coop::bed_fire::OnAsk(p, static_cast<uint8_t>(slot)); });
         break;
     }
     default:
