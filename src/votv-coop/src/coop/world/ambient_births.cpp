@@ -228,8 +228,15 @@ void Install() {
     if (!g_listening) {
         g_raw.reserve(kCap);
         g_ready.reserve(kCap);
-        OI::AddListener(OI::Listener{nullptr, &OnCreated, nullptr});
-        g_listening = true;
+        g_listening = OI::AddListener(OI::Listener{nullptr, &OnCreated, nullptr});
+        if (!g_listening) {
+            static bool sRefusalSaid = false;
+            if (!sRefusalSaid) {
+                sRefusalSaid = true;
+                UE_LOGE("ambient_births: the object index refused the birth listener (a drain was running); the next tick retries");
+            }
+            return;   // recording starts once the listener is in, so no birth is missed
+        }
     }
     g_raw.clear();
     g_ready.clear();

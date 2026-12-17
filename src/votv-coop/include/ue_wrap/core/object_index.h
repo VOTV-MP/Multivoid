@@ -114,8 +114,11 @@ struct Listener {
     void (*OnCreated)(void* ctx, void* obj, void* cls, int32_t index);
     void (*OnDeleted)(void* ctx, void* obj, void* cls, int32_t index);
     void (*OnClassAppeared)(void* ctx, void* cls, void* firstObj) = nullptr;
+    // A class with no readable instance at the add (or at the seed) is never announced, yet its Gone arrives when it
+    // empties: OnClassGone must tolerate a class its listener never met.
     void (*OnClassGone)(void* ctx, void* cls) = nullptr;
 };
+// A late add is one walk of the listed classes on the game thread.
 bool AddListener(const Listener& l);
 
 // Take back a listener added with the same five fields: false when none matches, and inside a drain (a callback may not
@@ -134,7 +137,7 @@ bool IsDeadTenant(void* obj, int32_t index, void* cls);
 // and death up to this call, so a reader whose "not there" must be true at this instant asks for it. It lands
 // a level load's backlog on one task, which the budget exists to spread, so it answers a miss, never a tick.
 // Returns the events applied, or SIZE_MAX when it could not run: off the game thread, before Install, or
-// inside a drain (an observer's or a listener's callback). Its calls, events and slowest call are in the
+// inside a drain (a listener's callback). Its calls, events and slowest call are in the
 // 60 s summary.
 size_t DrainAll();
 

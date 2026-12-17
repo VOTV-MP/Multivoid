@@ -202,8 +202,12 @@ void EnsureBornListener() {
     if (g_listening) return;
     if (!g_pscClass) g_pscClass = ue_wrap::object_index::ClassByName(L"ParticleSystemComponent");
     if (!g_pscClass) return;
-    ue_wrap::object_index::AddListener(ue_wrap::object_index::Listener{ nullptr, &OnBornCreated, nullptr });
-    g_listening = true;
+    g_listening = ue_wrap::object_index::AddListener(ue_wrap::object_index::Listener{ nullptr, &OnBornCreated, nullptr });
+    static bool sRefusalSaid = false;
+    if (!g_listening && !sRefusalSaid) {
+        sRefusalSaid = true;
+        UE_LOGE("event_cue: the object index refused the born listener (a drain was running); the next tick retries");
+    }
 }
 
 // HOST, each pump tick: the components born since the last one, each a born cue's emitter or not. With no

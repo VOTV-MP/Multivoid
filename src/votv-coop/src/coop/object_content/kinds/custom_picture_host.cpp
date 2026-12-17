@@ -320,7 +320,9 @@ void Sweep() {
 void EnsureInstalled() {
     if (g_installed) return;
     g_installed = true;
-    OI::AddListener(OI::Listener{nullptr, nullptr, &OnDeleted});   // a piece's end lets its picture go
+    // a piece's end lets its picture go
+    if (!OI::AddListener(OI::Listener{nullptr, nullptr, &OnDeleted}))
+        UE_LOGE("custom_picture: the object index refused the host's delete listener -- a dead piece's picture is not let go");
     for (size_t i = 0; i < PP::kPieceCount; ++i)
         if (!SG::WatchName(PP::PaintRow(static_cast<PP::Piece>(i)), kTagBase + static_cast<int>(i), nullptr, &OnPaintPost))
             UE_LOGE("custom_picture: the host's watch on piece %zu's paint was refused -- a picture it names later is not announced", i);

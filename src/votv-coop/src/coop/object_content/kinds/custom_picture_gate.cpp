@@ -265,7 +265,8 @@ void EnsureInstalled() {
     if (g_installed) return;
     g_installed = true;
     store::SetReferencedProbe(&ReferencedIds);
-    OI::AddListener(OI::Listener{nullptr, nullptr, &OnDeleted});
+    if (!OI::AddListener(OI::Listener{nullptr, nullptr, &OnDeleted}))
+        UE_LOGE("custom_picture: the object index refused the gate's delete listener -- a dead piece's entry is not dropped");
     for (size_t i = 0; i < PP::kPieceCount; ++i)
         if (!SG::WatchName(PP::PaintRow(static_cast<PP::Piece>(i)), kTagBase + static_cast<int>(i), &OnPre, &OnPost))
             UE_LOGE("custom_picture: the watch on piece %zu's paint was refused -- its picture is not gated on this client", i);

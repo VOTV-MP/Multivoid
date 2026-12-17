@@ -63,7 +63,8 @@ struct Item {
 std::vector<Row>      g_rows;
 std::vector<Consumer> g_pendingRegs;   // registrations arriving mid-pass join the next pass
 bool                  g_inPass = false;
-bool                  g_observerSet = false;
+bool                  g_listenerSet = false;
+bool                  g_refusalSaid = false;
 
 // Every class the index holds, with the consumers whose predicate accepted it. Filled by the
 // index's class callbacks; `g_reclassify` names the rows whose verdict must be re-taken over
@@ -134,12 +135,16 @@ void OnObjectCreated(void*, void* obj, void* cls, int32_t idx) {
     if (it != g_classBits.end() && it->second) g_births.push_back(Birth{obj, idx, cls});
 }
 
-// One listener among the index's others. A hub that registers after the seed meets every listed class once at its
-// add (before any row exists, so every verdict is 0, and the rows' own reclassify takes the real ones).
-void EnsureObserver() {
-    if (g_observerSet) return;
-    g_observerSet = OI::AddListener(OI::Listener{nullptr, &OnObjectCreated, nullptr, &OnClassAppeared, &OnClassGone});
-    if (!g_observerSet) UE_LOGE("scan_hub: the object index refused the hub's listener (a drain was running); the next Register retries");
+// One listener among the index's others. A hub that adds itself after the seed meets every listed class once at its
+// add, classified against the rows it holds then. Register and Tick both call it, so a refused add (a drain was
+// running) is retried on the next tick until it takes; the refusal is logged once.
+void EnsureListener() {
+    if (g_listenerSet) return;
+    g_listenerSet = OI::AddListener(OI::Listener{nullptr, &OnObjectCreated, nullptr, &OnClassAppeared, &OnClassGone});
+    if (!g_listenerSet && !g_refusalSaid) {
+        g_refusalSaid = true;
+        UE_LOGE("scan_hub: the object index refused the hub's listener (a drain was running); the next tick retries");
+    }
 }
 
 // Re-take the verdict of the rows in `mask` over every class the index holds.
@@ -345,7 +350,7 @@ bool RunSlice() {
 
 void Register(const Consumer& c) {
     UE_ASSERT_GAME_THREAD("scan_hub::Register");
-    EnsureObserver();
+    EnsureListener();
     if (g_rows.size() + g_pendingRegs.size() >= 64) {
         UE_LOGW("scan_hub: consumer '%s' REJECTED -- bitmask capacity (64) reached", c.name);
         return;
@@ -363,6 +368,7 @@ void Register(const Consumer& c) {
 
 void Tick() {
     UE_ASSERT_GAME_THREAD("scan_hub::Tick");
+    EnsureListener();
     if (g_inPass) {
         RunSlice();
         return;

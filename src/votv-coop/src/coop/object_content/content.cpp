@@ -70,8 +70,12 @@ void OnWorldChange() noexcept {
 
 void EnsureListeners() {
     if (!g_birthListening) {
-        ue_wrap::object_index::AddListener(ue_wrap::object_index::Listener{nullptr, &OnBorn, nullptr});
-        g_birthListening = true;
+        g_birthListening = ue_wrap::object_index::AddListener(ue_wrap::object_index::Listener{nullptr, &OnBorn, nullptr});
+        static bool sRefusalSaid = false;
+        if (!g_birthListening && !sRefusalSaid) {
+            sRefusalSaid = true;
+            UE_LOGE("object_content: the object index refused the birth listener (a drain was running); the next tick retries");
+        }
     }
     if (!g_worldListening) {
         ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);

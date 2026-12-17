@@ -185,8 +185,12 @@ void IndexTick() {
     ++g_frame;
     RefreshClass();
     if (!g_listening) {
-        OI::AddListener(OI::Listener{nullptr, &OnCreated, &OnDeleted});
-        g_listening = true;
+        g_listening = OI::AddListener(OI::Listener{nullptr, &OnCreated, &OnDeleted});
+        static bool sRefusalSaid = false;
+        if (!g_listening && !sRefusalSaid) {
+            sRefusalSaid = true;
+            UE_LOGE("paper_drawable_index: the object index refused the listener (a drain was running); the next tick retries");
+        }
     }
     // The listener hears births from its registration on; papers listed before it are read once, when the class is there.
     if (g_listening && !g_seeded && g_cls) {

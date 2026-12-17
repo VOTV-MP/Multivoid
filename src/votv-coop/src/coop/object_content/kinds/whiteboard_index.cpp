@@ -204,8 +204,12 @@ bool ParseClaimKey(const wchar_t* claimKey, Key& key) {
 void IndexTick() {
     RefreshClasses();
     if (!g_listening) {
-        OI::AddListener(OI::Listener{nullptr, &OnCreated, &OnDeleted});
-        g_listening = true;
+        g_listening = OI::AddListener(OI::Listener{nullptr, &OnCreated, &OnDeleted});
+        static bool sRefusalSaid = false;
+        if (!g_listening && !sRefusalSaid) {
+            sRefusalSaid = true;
+            UE_LOGE("whiteboard_index: the object index refused the listener (a drain was running); the next tick retries");
+        }
     }
     // The listener hears births from its registration on; boards listed before it are read once, when the class is there.
     if (g_listening && !g_seeded && g_propCls) {

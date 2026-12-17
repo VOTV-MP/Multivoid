@@ -527,16 +527,16 @@ void TrySeed() {
     // names on, and waits while the script gate itself is not armed.
     Install();
     if (!g_installed || g_deadSaid) return;
-    if (g_watchRefused || !g_listening || WatchDead(kRowInit) || WatchDead(kRowSetKey) || WatchDead(kRowGetKey) ||
-        WatchDead(kRowLoadData)) {
+    if (g_watchRefused || WatchDead(kRowInit) || WatchDead(kRowSetKey) || WatchDead(kRowGetKey) || WatchDead(kRowLoadData)) {
         g_unavailable.store(true, std::memory_order_release);
         if (!g_deadSaid) {
             g_deadSaid = true;
-            UE_LOGE("prop_key_index: a key watch or the object-index listener is not available -- the index "
-                    "stays unseeded and every read answers Pending this session");
+            UE_LOGE("prop_key_index: a key watch is not available -- the index stays unseeded and every read answers "
+                    "Pending this session");
         }
         return;
     }
+    if (!g_listening) return;  // the index refused the listener: Install retries it each tick
     if (!WatchLive(kRowInit) || !WatchLive(kRowSetKey) || !WatchLive(kRowGetKey) || !WatchLive(kRowLoadData))
         return;  // a name still resolving: the next tick
     if (SeedHeldForDrill()) return;
@@ -596,6 +596,18 @@ void SummaryIfDue() {
     g_sum.unobserved = unobserved;  // a count of the run: its first one is named once
 }
 
+// The index's listener, taken once. Install asks again each tick, so an add the object index refused (a drain was
+// running) is retried until it takes; the refusal is logged once.
+void EnsureListening() {
+    if (g_listening) return;
+    g_listening = OI::AddListener(OI::Listener{nullptr, &OnCreated, &OnDeleted});
+    static bool sRefusalSaid = false;
+    if (!g_listening && !sRefusalSaid) {
+        sRefusalSaid = true;
+        UE_LOGE("prop_key_index: the object index refused the listener (a drain was running); the next tick retries");
+    }
+}
+
 }  // namespace
 
 void RegisterLane(Lane lane, bool (*isClass)(void* cls), uint64_t (*epoch)()) {
@@ -617,6 +629,7 @@ void Install() {
     // epoch tells the index when a root first published.
     RegisterLane(Lane::Building, &ue_wrap::prop::IsClassBuildPiece, &ue_wrap::prop::PieceRootsEpoch);
     if (g_installed) {
+        EnsureListening();   // a refused add (a drain was running) is retried by this tick
         // A name watch resolves on the game thread when someone drives it; until all four have settled
         // (live, or dead for good), this tick does.
         if (!g_namesSettled) {
@@ -633,8 +646,7 @@ void Install() {
                     SG::WatchName(kRowGetKey, kTag, nullptr, &OnPost) &&
                     SG::WatchName(kRowLoadData, kTag, nullptr, &OnPost);
     g_watchRefused = !ok;
-    OI::AddListener(OI::Listener{nullptr, &OnCreated, &OnDeleted});
-    g_listening = true;
+    EnsureListening();
     if (g_watchRefused) g_unavailable.store(true, std::memory_order_release);
     // [dev] key_index_refuse_install: the install reads as unable to index, the one way to see a session refused
     // (MV-J32) on a build that hooks fine. Nothing is refused in the gate or the watches themselves.
