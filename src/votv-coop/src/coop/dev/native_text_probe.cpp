@@ -54,6 +54,16 @@ constexpr Rung kRungs[] = {
 };
 constexpr int kRungCount = static_cast<int>(sizeof(kRungs) / sizeof(kRungs[0]));
 
+// The ladder runs three passes in three orders, so a rung's reading is told apart from the rung
+// that ran before it (one pass read R2 TOOK between three EMPTY keyboard-focus rungs).
+constexpr int kPasses = 3;
+constexpr int kOrder[kPasses][kRungCount] = {
+    {0, 1, 2, 3, 4},
+    {2, 4, 1, 3, 0},
+    {4, 3, 0, 2, 1},
+};
+constexpr int kStepCount = kPasses * kRungCount;
+
 // A box that never reports a size is not waited on for ever: past this the rung says INVALID.
 constexpr int kLayoutBound = 120;
 // The settle budget the browser selftest trusts.
@@ -63,13 +73,14 @@ constexpr int kBlindLayoutTicks = 3;
 
 enum class Phase { Idle, Build, Layout, Settle, Done };
 Phase       g_phase  = Phase::Idle;
-int         g_rung   = 0;
+int         g_step   = 0;   // index into the passes' orders, 0..kStepCount
 void*       g_box    = nullptr;
 void*       g_panel  = nullptr;
 void*       g_pc     = nullptr;
 int         g_waited = 0;
 int         g_layoutMode = 0;   // 0 undecided, 1 geometry, 2 blind (geometry unreadable)
-const char* g_result[kRungCount] = {};
+const char* g_result[kStepCount] = {};
+int Cur() { return kOrder[g_step / kRungCount][g_step % kRungCount]; }
 char        g_note[160] = "";   // what the rung's focus step did, for its line
 
 bool Armed() {
@@ -188,10 +199,12 @@ void Cleanup() {
 
 void Finish() {
     Cleanup();
-    char line[200];
+    char line[480];
     int n = std::snprintf(line, sizeof(line), "ladder:");
-    for (int i = 0; i < kRungCount && n > 0 && n < static_cast<int>(sizeof(line)); ++i)
-        n += std::snprintf(line + n, sizeof(line) - n, " %s=%s", kRungs[i].tag,
+    for (int i = 0; i < kStepCount && n > 0 && n < static_cast<int>(sizeof(line)); ++i)
+        n += std::snprintf(line + n, sizeof(line) - n, "%s %s=%s",
+                           (i % kRungCount == 0) ? (i ? " | pass" : " pass") : "",
+                           kRungs[kOrder[i / kRungCount][i % kRungCount]].tag,
                            g_result[i] ? g_result[i] : "NOT_RUN");
     UE_LOGW("[native_text_probe] VERDICT %s%s", line,
             (g_result[0] && std::string(g_result[0]) == "TOOK")
@@ -200,7 +213,7 @@ void Finish() {
     // The rig's line: a measurement passes when every rung produced a reading; which rung TOOK
     // is the finding, read from the ladder line above.
     bool complete = true;
-    for (int i = 0; i < kRungCount; ++i)
+    for (int i = 0; i < kStepCount; ++i)
         if (!g_result[i] || (std::string(g_result[i]) != "TOOK" && std::string(g_result[i]) != "EMPTY"))
             complete = false;
     UE_LOGW("rig: VERDICT native_text_probe %s -- %s", complete ? "PASS" : "INVALID", line);
@@ -210,12 +223,12 @@ void Finish() {
 // A rung that could not be set up says so and the ladder moves on: an INVALID rung is the
 // instrument's, not the widget's.
 void RungInvalid(const char* why) {
-    UE_LOGE("[native_text_probe] RUNG %s %s: INVALID -- %s", kRungs[g_rung].tag,
-            kRungs[g_rung].name, why);
-    g_result[g_rung] = "INVALID";
+    UE_LOGE("[native_text_probe] RUNG %s %s: INVALID -- %s", kRungs[Cur()].tag,
+            kRungs[Cur()].name, why);
+    g_result[g_step] = "INVALID";
     Cleanup();
-    ++g_rung;
-    g_phase = (g_rung >= kRungCount) ? Phase::Done : Phase::Build;
+    ++g_step;
+    g_phase = (g_step >= kStepCount) ? Phase::Done : Phase::Build;
     if (g_phase == Phase::Done) Finish();
 }
 
@@ -276,7 +289,7 @@ void ReadRung(const Rung& r) {
                                                                : "none(same tick)",
             kbOk ? "" : "UNREADABLE ", kb ? 1 : 0, descOk ? "" : "UNREADABLE ", desc ? 1 : 0,
             anyOk ? "" : "UNREADABLE ", any ? 1 : 0, restored);
-    g_result[g_rung] = took ? "TOOK" : "EMPTY";
+    g_result[g_step] = took ? "TOOK" : "EMPTY";
 }
 
 }  // namespace
@@ -302,7 +315,7 @@ void Tick(void* panel) {
 
         case Phase::Build: {
             if (!panel) return;
-            const Rung& r = kRungs[g_rung];
+            const Rung& r = kRungs[Cur()];
             void* cls = R::FindClass(L"EditableTextBox");
             g_box = cls ? E::SpawnUObject(cls, panel) : nullptr;
             if (!g_box || !U::AddChild(panel, g_box)) {
@@ -327,7 +340,7 @@ void Tick(void* panel) {
         }
 
         case Phase::Layout: {
-            const Rung& r = kRungs[g_rung];
+            const Rung& r = kRungs[Cur()];
             bool laidOut = false;
             if (g_layoutMode == 0) {
                 // Decide once per rung whether the geometry can be read at all: a failed read logs,
@@ -354,10 +367,10 @@ void Tick(void* panel) {
 
         case Phase::Settle:
             if (++g_waited < kSettleTicks) return;
-            ReadRung(kRungs[g_rung]);
+            ReadRung(kRungs[Cur()]);
             Cleanup();
-            ++g_rung;
-            if (g_rung >= kRungCount) Finish();
+            ++g_step;
+            if (g_step >= kStepCount) Finish();
             else g_phase = Phase::Build;
             return;
 
