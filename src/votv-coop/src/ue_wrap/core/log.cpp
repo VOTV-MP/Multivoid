@@ -45,19 +45,17 @@ bool g_opened = false;
 wchar_t g_livePath[MAX_PATH] = {};
 wchar_t g_prevPath[MAX_PATH] = {};
 
-// The staleness bound for buffered info lines; guarded by the lock (every reader and writer
-// holds it), so a plain integer is correct. The runtime buffers info lines, and a game closed
-// without reaching the shutdown loses every line since the last warning, precisely the window
-// a post-mortem needs; a site list of explicit flushes fails the way site lists fail, the
-// session that breaks is never one of them. The invariant instead: the log on disk is never
-// more than the interval behind the process, whoever writes. This is not the per-line flush
-// (tens of synchronous disk syncs per second during a burst, visibly tanking the frame rate):
-// it caps the work at one sync per interval regardless of line rate, a quiet log flushes
-// nothing since the check rides a write rather than a timer, and the per-line cost is one
-// tick-count read. A process that dies during a quiet period still loses the tail since the
-// last flush.
-constexpr ULONGLONG kFlushIntervalMs = 1000;
-ULONGLONG g_lastFlushMs = 0;
+// The staleness bound for buffered info lines, and the flusher that keeps it. The runtime buffers info lines, and a
+// game that hangs or is killed loses every line since the last sync, precisely the window a post-mortem needs: the
+// hung flatgrass logs ended mid-line, about 4 KB short, because a bound that rides a write never fires while the game
+// thread is stuck. The invariant: a dirty buffer reaches the disk within kFlushIntervalMs, quiet or not, whoever
+// writes. A flusher thread, started once with the file, wakes every interval and syncs only when a line was written
+// since the last sync (g_dirty), so a quiet log costs one wake per interval and no sync. Warnings and errors still
+// flush at once. Not a per-line flush: tens of synchronous syncs per second during a burst visibly tank the frame
+// rate. The thread is never stopped (the file is never closed, log.h) and writes no line of its own. All of this
+// state is guarded by g_lock.
+constexpr DWORD kFlushIntervalMs = 1000;
+bool g_dirty = false;
 // The line stamps are the local clock's time of day alone, so the file says which day and which offset from UTC they
 // are: once in its header and again on the line where either changes (midnight, a daylight-saving shift). Under g_lock.
 int g_clockHour = -1;      // the last line's local hour and DST flag (hour * 2 + isdst): the date and offset are
@@ -78,11 +76,6 @@ long ClockOf(std::time_t now, const std::tm& local, char* out, size_t n) {
 // write.
 std::atomic<Sink> g_sink{nullptr};
 
-// Build the log path in the game exe's directory: the filename is the VOTVCOOP_LOG env var if
-// set, else multivoid.log (per-process names for multi-instance tests). Anchored on the exe
-// directory, the install's one real home; the DLL's own directory is loader-dependent and
-// virtualised under the shim loader.
-
 // Readers may tail the live log; other processes must not rename or truncate it.
 FILE* OpenShared(const wchar_t* path) {
     HANDLE h = ::CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS,
@@ -95,6 +88,10 @@ FILE* OpenShared(const wchar_t* path) {
     return f;
 }
 
+// Build the log path in the game exe's directory: the filename is the VOTVCOOP_LOG env var if
+// set, else multivoid.log (per-process names for multi-instance tests). Anchored on the exe
+// directory, the install's one real home; the DLL's own directory is loader-dependent and
+// virtualised under the shim loader.
 void LogPath(wchar_t (&out)[MAX_PATH]) {
     out[0] = L'\0';
     const std::wstring dir = paths::ExeDir();
@@ -106,6 +103,19 @@ void LogPath(wchar_t (&out)[MAX_PATH]) {
     if (::GetEnvironmentVariableW(L"VOTVCOOP_LOG", name, 64) == 0 || name[0] == L'\0')
         wcscpy_s(name, L"multivoid.log");
     wcscat_s(out, name);
+}
+
+// The flusher: syncs the file when a line was written since the last sync. No engine call, no log call.
+DWORD WINAPI FlusherMain(LPVOID) {
+    for (;;) {
+        ::Sleep(kFlushIntervalMs);
+        ::EnterCriticalSection(&g_lock);
+        if (g_dirty && g_file) {
+            std::fflush(g_file);
+            g_dirty = false;
+        }
+        ::LeaveCriticalSection(&g_lock);
+    }
 }
 
 void EnsureOpen() {
@@ -158,6 +168,16 @@ void EnsureOpen() {
             g_clockKey = ClockOf(now, tm, clock, sizeof(clock));
             g_clockHour = tm.tm_hour * 2 + (tm.tm_isdst > 0 ? 1 : 0);
             std::fprintf(g_file, "clock %s (each line's stamp is this local time of day)\n", clock);
+            // Once, at the first successful open (g_opened latches this branch). The sink must not log, so a refused
+            // thread is said in the file directly.
+            if (HANDLE t = ::CreateThread(nullptr, 0, FlusherMain, nullptr, 0, nullptr)) {
+                ::CloseHandle(t);
+            } else {
+                std::fprintf(g_file, "log: the flusher thread did not start (error %lu); info lines flush on warnings only\n",
+                             static_cast<unsigned long>(::GetLastError()));
+                std::fflush(g_file);
+            }
+            g_dirty = true;
         }
         g_opened = true;
     }
@@ -184,9 +204,7 @@ void Flush() {
     if (!g_file) return;
     ::EnterCriticalSection(&g_lock);
     std::fflush(g_file);
-    // Keep the staleness stamp coherent: an explicit flush is a flush, so the next info line must
-    // not immediately re-sync as if none had happened.
-    g_lastFlushMs = ::GetTickCount64();
+    g_dirty = false;
     ::LeaveCriticalSection(&g_lock);
 }
 
@@ -368,19 +386,13 @@ static void EmitV(Level level, const char* fmt, va_list args0) {
         }
     }
     std::fprintf(g_file, "[%s] [%-5s] %s\n", ts, Tag(level), line);
-    // Flush on warnings and errors only, keeping them visible at once; info lines ride the
-    // runtime's buffer and land in bursts, since a per-line flush costs tens of synchronous disk
-    // syncs per second during a burst, visibly tanking the frame rate. Info is flushed anyway once
-    // the interval has passed, so the buffer can never outlive the process by more than that.
+    // Warnings and errors reach the disk at once. An info line rides the runtime's buffer and the flusher syncs it within
+    // kFlushIntervalMs; a per-line flush costs tens of synchronous disk syncs per second during a burst.
     if (level != Level::Info) {
         std::fflush(g_file);
-        g_lastFlushMs = ::GetTickCount64();
+        g_dirty = false;
     } else {
-        const ULONGLONG nowMs = ::GetTickCount64();
-        if (nowMs - g_lastFlushMs >= kFlushIntervalMs) {
-            std::fflush(g_file);
-            g_lastFlushMs = nowMs;
-        }
+        g_dirty = true;
     }
     ::LeaveCriticalSection(&g_lock);
 

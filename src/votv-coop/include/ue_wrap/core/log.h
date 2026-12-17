@@ -8,7 +8,7 @@
 //
 // There is deliberately no close: nothing sets the FILE* back to null once it is open, so the
 // un-locked null test every Write() and Flush() starts with cannot race a teardown, and the
-// process exit is what closes the handle. The one-second sync below is what makes that safe.
+// process exit is what closes the handle. The flusher thread's one-second sync below is what makes that safe.
 
 #pragma once
 
@@ -73,11 +73,11 @@ private:
 using Sink = void (*)(Level level, const char* msg);
 void SetSink(Sink sink);
 
-// THE STANDING GUARANTEE: the log on disk is never more than one second behind the process. INFO
-// rides the CRT's ~4 KB buffer for the performance reason in log.cpp, but a write that finds the
-// buffer older than that syncs it, so an abnormal exit -- a kill, a crash, a close that misses
-// close -- costs at most the lines written in the final second of activity. Making a post-mortem
-// readable does not require calling Flush().
+// THE STANDING GUARANTEE: the log on disk is never more than one second behind the process, quiet or not. INFO
+// rides the CRT's ~4 KB buffer for the performance reason in log.cpp, and a flusher thread started with the file
+// syncs a dirty buffer every second, so an abnormal exit -- a kill, a crash, a hang whose game thread writes nothing --
+// costs at most the lines written in the final second. Warnings and errors reach the disk at once. Making a
+// post-mortem readable does not require calling Flush().
 //
 // Force the CRT stdio buffer to disk NOW, ahead of that bound. Worth it only when something
 // EXTERNAL is about to read the file and cannot wait a second -- a test runner polling for a
