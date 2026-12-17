@@ -105,9 +105,9 @@ bool WatchName(const facts::Function& row, int tag, PreFn pre, PostFn post);
 // declares no such function, or declares it native, kills the watch, logged.
 void ResolvePendingNames();
 
-// Retire a name watch given its row, tag and callbacks; false when none matches. Its slots stay keyed, so
-// the probe chain stays walkable and they still count against the table's capacity; one retired while its
-// name was pending is re-keyed disabled at the resolve, so watching it again re-enables its slot. Any
+// Retire a name watch given its row, tag and callbacks; false when none matches. Its slot stays keyed, so
+// the probe chain stays walkable and it still counts against the table's capacity; one retired while its
+// name was pending is given its disabled entry at the resolve, so watching it again re-enables it. Any
 // thread.
 bool UnwatchName(const facts::Function& row, int tag, PreFn pre, PostFn post);
 

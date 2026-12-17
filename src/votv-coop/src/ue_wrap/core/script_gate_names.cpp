@@ -27,30 +27,62 @@ inline bool SameLiteral(const wchar_t* a, const wchar_t* b) {
     return a == b || (a && b && std::wcscmp(a, b) == 0);
 }
 
+inline NameState StateOf(const NameWatch& w) {
+    return static_cast<NameState>(w.state.load(std::memory_order_acquire));
+}
+
+// The record of that name watch, by the match a registration and a retirement share, or null. Any thread: the
+// list only grows, and a record's literals and callbacks never change once it is published.
+NameWatch* FindRecord(const wchar_t* className, const wchar_t* name, int tag, PreFn pre, PostFn post) {
+    const int n = g_nameListCount.load(std::memory_order_acquire);
+    for (int i = 0; i < n; ++i) {
+        NameWatch& w = g_nameList[i];
+        if (w.tag == tag && w.pre == pre && w.post == post && std::wcscmp(w.name, name) == 0 &&
+            SameLiteral(w.className, className))
+            return &w;
+    }
+    return nullptr;
+}
+
+// Turn a record on or off, counting the edge once: the keyed entry carries the flag the loop reads once the
+// name resolved, the record itself before. Under the registration mutex.
+void SetEnabled(NameWatch& w, bool on) {
+    const int slot = w.slot.load(std::memory_order_relaxed);
+    std::atomic<bool>& flag = slot >= 0 ? g_nameTable[slot].enabled : w.enabled;
+    if (flag.exchange(on, std::memory_order_release) != on)
+        g_nameWatches.fetch_add(on ? 1 : -1, std::memory_order_release);
+    w.enabled.store(on, std::memory_order_release);
+}
+
 // A name watch, class-scoped when `className` is set. A name's key is its FName, unknown until the
-// game thread converts it; until then the entry is keyed on the literal's address and marked
-// unresolved, and the resolve re-keys it.
+// game thread converts it; until then the watch is a record in the list and holds no keyed slot, and
+// the resolve gives it its one entry in the table.
 bool WatchNameScoped(const wchar_t* className, const wchar_t* name, int tag, PreFn pre, PostFn post) {
     if (!name || !*name || (className && !*className) || (!pre && !post)) return false;
     if (RefusedUninstalled("WatchName")) return false;
     std::lock_guard<std::mutex> lk(g_regMutex);
-    for (int i = 0; i < kSlots; ++i) {
-        Entry& e = g_nameTable[i];
-        if (e.key.load(std::memory_order_relaxed) != 0 && e.name && e.tag == tag && e.pre == pre &&
-            e.post == post && std::wcscmp(e.name, name) == 0 && SameLiteral(e.className, className) &&
-            !e.dead.load(std::memory_order_relaxed)) {
-            if (!e.enabled.exchange(true, std::memory_order_release)) g_nameWatches.fetch_add(1, std::memory_order_release);
-            return true;
-        }
+    if (NameWatch* w = FindRecord(className, name, tag, pre, post)) {
+        // A dead watch stays dead: a re-watch of it takes no slot, and a consumer asking sees it settled.
+        if (StateOf(*w) == NameState::Dead) return false;
+        SetEnabled(*w, true);
+        return true;
     }
-    const bool ok = Register(g_nameTable, g_nameWatches, g_nameKeyed, reinterpret_cast<std::uintptr_t>(name) | 1u,
-                             tag, pre, post, name, className, 0, /*resolved=*/false);
-    if (!ok) {
+    const int n = g_nameListCount.load(std::memory_order_relaxed);
+    if (n >= kMaxKeyed) {
         static std::atomic<bool> s_saidFull{false};
         if (!s_saidFull.exchange(true, std::memory_order_relaxed))
             UE_LOGE("script_gate: name watch table full (%d keyed slots) -- cannot watch %ls", kMaxKeyed, name);
         return false;
     }
+    NameWatch& w = g_nameList[n];
+    w.name = name;
+    w.className = className;
+    w.tag = tag;
+    w.pre = pre;
+    w.post = post;
+    w.enabled.store(true, std::memory_order_relaxed);
+    g_nameListCount.store(n + 1, std::memory_order_release);   // published last
+    g_nameWatches.fetch_add(1, std::memory_order_release);
     g_namesPending.fetch_add(1, std::memory_order_release);
     if (className)
         UE_LOGI("script_gate: watching '%ls' of class '%ls' tag=%d -- pending the game-thread name resolve",
@@ -61,32 +93,30 @@ bool WatchNameScoped(const wchar_t* className, const wchar_t* name, int tag, Pre
     return true;
 }
 
-// The whole table, not the probe chain: before the resolve the entry sits at its placeholder key
-// and after it at the real one, and this answers across both. The resolve leaves the placeholder
-// disabled and nameless, so a name that resolved into a FULL table -- the watch the gate calls dead
-// -- matches nothing here and reads as not live, which is the truth.
+// The list, not the table: a watch is a record from its registration, and its keyed entry exists only once
+// its name resolved. A name that resolved into a FULL table, or whose class has no such body, is Dead
+// and reads as not live, which is the truth.
 bool ScopedWatchLive(const wchar_t* className, const wchar_t* name, int tag) {
     if (!name) return false;
-    for (int i = 0; i < kSlots; ++i) {
-        const Entry& e = g_nameTable[i];
-        if (e.key.load(std::memory_order_acquire) == 0) continue;
-        if (e.name != name || e.className != className || e.tag != tag) continue;
-        if (e.enabled.load(std::memory_order_acquire) && e.resolved.load(std::memory_order_acquire))
-            return true;
+    const int n = g_nameListCount.load(std::memory_order_acquire);
+    for (int i = 0; i < n; ++i) {
+        const NameWatch& w = g_nameList[i];
+        if (w.name != name || w.className != className || w.tag != tag) continue;
+        if (w.enabled.load(std::memory_order_acquire) && StateOf(w) == NameState::Live) return true;
     }
     return false;
 }
 
-// Live, or dead for good: its placeholder keeps the literals and the dead mark after a failed re-key.
+// Live, or dead for good: a dead record keeps its literals, so the consumer is told rather than waiting.
 bool ScopedWatchSettled(const wchar_t* className, const wchar_t* name, int tag) {
     if (!name) return false;
-    for (int i = 0; i < kSlots; ++i) {
-        const Entry& e = g_nameTable[i];
-        if (e.key.load(std::memory_order_acquire) == 0) continue;
-        if (e.name != name || e.className != className || e.tag != tag) continue;
-        if (e.dead.load(std::memory_order_acquire)) return true;
-        if (e.enabled.load(std::memory_order_acquire) && e.resolved.load(std::memory_order_acquire))
-            return true;
+    const int n = g_nameListCount.load(std::memory_order_acquire);
+    for (int i = 0; i < n; ++i) {
+        const NameWatch& w = g_nameList[i];
+        if (w.name != name || w.className != className || w.tag != tag) continue;
+        const NameState s = StateOf(w);
+        if (s == NameState::Dead) return true;
+        if (s == NameState::Live && w.enabled.load(std::memory_order_acquire)) return true;
     }
     return false;
 }
@@ -94,21 +124,15 @@ bool ScopedWatchSettled(const wchar_t* className, const wchar_t* name, int tag) 
 }  // namespace
 
 namespace {
-// Disable every entry of that name watch: the resolved one, or the placeholder still waiting for its
-// name, which the resolve then re-keys disabled, its literals kept for a re-watch.
+// Disable that name watch: its record, and its keyed entry once the name resolved. A pending one is kept
+// disabled with its literals, so a later watch of it re-enables it.
 bool UnwatchNameScoped(const wchar_t* className, const wchar_t* name, int tag, PreFn pre, PostFn post) {
     if (!name) return false;
     std::lock_guard<std::mutex> lk(g_regMutex);
-    bool found = false;
-    for (int i = 0; i < kSlots; ++i) {
-        Entry& e = g_nameTable[i];
-        if (e.key.load(std::memory_order_relaxed) == 0 || !e.name || e.tag != tag || e.pre != pre ||
-            e.post != post || std::wcscmp(e.name, name) != 0 || !SameLiteral(e.className, className))
-            continue;
-        if (e.enabled.exchange(false, std::memory_order_release)) g_nameWatches.fetch_sub(1, std::memory_order_release);
-        found = true;
-    }
-    return found;
+    NameWatch* w = FindRecord(className, name, tag, pre, post);
+    if (!w) return false;
+    SetEnabled(*w, false);
+    return true;
 }
 }  // namespace
 
@@ -158,9 +182,11 @@ void DebugForEachWatch(WatchVisitor visit, void* ctx) {
     for (const Entry& e : g_fnTable)
         if (e.key.load(std::memory_order_acquire) && e.enabled.load(std::memory_order_relaxed))
             visit(ctx, reinterpret_cast<void*>(e.key.load(std::memory_order_relaxed)), nullptr, nullptr, e.tag);
-    for (const Entry& e : g_nameTable)
-        if (e.key.load(std::memory_order_acquire) && e.enabled.load(std::memory_order_relaxed) && e.name)
-            visit(ctx, nullptr, e.className, e.name, e.tag);
+    const int n = g_nameListCount.load(std::memory_order_acquire);
+    for (int i = 0; i < n; ++i) {
+        const NameWatch& w = g_nameList[i];
+        if (w.enabled.load(std::memory_order_relaxed)) visit(ctx, nullptr, w.className, w.name, w.tag);
+    }
 }
 
 namespace {
@@ -198,9 +224,14 @@ void JudgeWaitingClasses() {
     g_judgedAtClassSet = set;
     int declared = 0, dead = 0;
     std::lock_guard<std::mutex> lk(g_regMutex);
-    for (Entry& e : g_nameTable) {
-        if (e.key.load(std::memory_order_relaxed) == 0 || !e.unjudged.load(std::memory_order_relaxed)) continue;
-        const ClassAnswer a = AskClass(e.className, e.name);
+    const int n = g_nameListCount.load(std::memory_order_acquire);
+    for (int i = 0; i < n; ++i) {
+        NameWatch& w = g_nameList[i];
+        const int slot = w.slot.load(std::memory_order_relaxed);
+        if (slot < 0 || StateOf(w) != NameState::Live) continue;
+        Entry& e = g_nameTable[slot];
+        if (!e.unjudged.load(std::memory_order_relaxed)) continue;
+        const ClassAnswer a = AskClass(w.className, w.name);
         if (a == ClassAnswer::NotLoaded) continue;
         e.unjudged.store(false, std::memory_order_relaxed);
         g_unjudged.fetch_sub(1, std::memory_order_relaxed);
@@ -208,10 +239,10 @@ void JudgeWaitingClasses() {
             ++declared;
             continue;
         }
-        if (e.enabled.exchange(false, std::memory_order_release)) g_nameWatches.fetch_sub(1, std::memory_order_release);
-        e.dead.store(true, std::memory_order_release);
+        w.state.store(static_cast<int>(NameState::Dead), std::memory_order_release);
+        SetEnabled(w, false);
         ++dead;
-        LogNeverFires(e.className, e.name, a);
+        LogNeverFires(w.className, w.name, a);
     }
     if (declared || dead)
         UE_LOGI("script_gate: %d class-scoped watch(es) judged as their classes loaded: %d declared by their class, "
@@ -225,81 +256,64 @@ void ResolvePendingNames() {
     if (g_namesPending.load(std::memory_order_acquire) == 0) return;
     // The string-to-name conversion dispatches ProcessEvent, so it runs OUTSIDE the registration
     // mutex: a registration reached from inside that dispatch would otherwise wait on itself.
-    // Under the mutex only the pending literals are collected, and the re-key is done after.
-    struct Pending { const wchar_t* name; const wchar_t* className; };
-    Pending pending[kMaxKeyed];   // every keyed slot at most
-    int n = 0;
-    {
-        std::lock_guard<std::mutex> lk(g_regMutex);
-        for (int i = 0; i < kSlots && n < kMaxKeyed; ++i) {
-            const Entry& e = g_nameTable[i];
-            if (e.key.load(std::memory_order_relaxed) != 0 && !e.resolved.load(std::memory_order_relaxed) && e.name)
-                pending[n++] = {e.name, e.className};
-        }
-    }
+    // The records are stable, so the walk needs no copy; the mutex is taken only to give a record its entry.
+    const int n = g_nameListCount.load(std::memory_order_acquire);
     for (int j = 0; j < n; ++j) {
-        const Pending& p = pending[j];
-        const R::FName f = ue_wrap::fname_utils::StringToFName(p.name);
+        NameWatch& w = g_nameList[j];
+        if (StateOf(w) != NameState::Pending) continue;
+        const R::FName f = ue_wrap::fname_utils::StringToFName(w.name);
         if (f.ComparisonIndex == 0) continue;   // not yet; the next tick retries
         // A class-scoped watch goes live only with its class's name resolved too.
         R::FName c{};
-        if (p.className) {
-            c = ue_wrap::fname_utils::StringToFName(p.className);
+        if (w.className) {
+            c = ue_wrap::fname_utils::StringToFName(w.className);
             if (c.ComparisonIndex == 0) continue;
         }
         // A class-scoped watch fires only for a body its class declares (OtherOwner), and the conversion
         // above adds any name it is given, so a misspelt or mis-copied one resolves all the same: its class
         // is asked now if it is loaded, else when the class set moves (JudgeWaitingClasses).
-        const ClassAnswer answer = p.className ? AskClass(p.className, p.name) : ClassAnswer::Declared;
+        const ClassAnswer answer = w.className ? AskClass(w.className, w.name) : ClassAnswer::Declared;
         const bool neverFires = answer == ClassAnswer::Undeclared || answer == ClassAnswer::Native;
-        const bool unjudged = p.className && answer == ClassAnswer::NotLoaded;
+        const bool unjudged = w.className && answer == ClassAnswer::NotLoaded;
         std::lock_guard<std::mutex> lk(g_regMutex);
-        // An unresolved entry sits at the slot of its placeholder key; once the FName is known
-        // it moves to the slot of its real key, and the placeholder slot is left disabled, keyed
-        // (its chain stays walkable) and nameless, so no registration matches it again.
-        for (int i = 0; i < kSlots; ++i) {
-            Entry& e = g_nameTable[i];
-            if (e.key.load(std::memory_order_relaxed) == 0 || e.resolved.load(std::memory_order_relaxed) ||
-                e.name != p.name || e.className != p.className) continue;
-            const bool wasEnabled = e.enabled.exchange(false, std::memory_order_release);
-            e.name = nullptr;
-            e.className = nullptr;
-            e.resolved.store(true, std::memory_order_release);
-            g_namesPending.fetch_sub(1, std::memory_order_release);
-            if (wasEnabled) g_nameWatches.fetch_sub(1, std::memory_order_release);
-            const wchar_t* ofClass = p.className ? L" of class " : L"";
-            const wchar_t* cls = p.className ? p.className : L"";
-            // A dead placeholder keeps its literals and the mark, so a consumer asking whether the watch
-            // has settled is told, rather than waiting for one that never comes.
-            auto markDead = [&e, &p] {
-                e.name = p.name;
-                e.className = p.className;
-                e.dead.store(true, std::memory_order_release);
-            };
-            if (neverFires) {
-                LogNeverFires(cls, p.name, answer);
-                markDead();
-                continue;
-            }
-            // One retired while it waited is re-keyed too, disabled with its literals: a later watch of it
-            // re-enables that slot, where a dropped one would take a new placeholder each time.
-            if (Register(g_nameTable, g_nameWatches, g_nameKeyed, NameKey(f), e.tag, e.pre, e.post, p.name,
-                         p.className, p.className ? NameKey(c) : 0, /*resolved=*/true, /*enabled=*/wasEnabled,
-                         unjudged)) {
-                const wchar_t* checked = !p.className ? L""
-                                         : unjudged ? L"; its class is not loaded yet, and is asked when it loads"
-                                                    : L", declared by its class";
-                if (wasEnabled)
-                    UE_LOGI("script_gate: name '%ls'%ls%ls resolved (cmp=0x%x number=0x%x) -- the watch is live%ls",
-                            p.name, ofClass, cls, f.ComparisonIndex, f.Number, checked);
-                else
-                    UE_LOGI("script_gate: name '%ls'%ls%ls resolved after its watch was retired -- kept for a "
-                            "re-watch", p.name, ofClass, cls);
-            } else {
-                UE_LOGE("script_gate: name '%ls'%ls%ls resolved but the table is full -- the watch is dead",
-                        p.name, ofClass, cls);
-                markDead();
-            }
+        // A conversion above can re-enter this function, which resolves the same record first.
+        if (StateOf(w) != NameState::Pending) continue;
+        const bool wasEnabled = w.enabled.load(std::memory_order_relaxed);
+        g_namesPending.fetch_sub(1, std::memory_order_release);
+        if (wasEnabled) g_nameWatches.fetch_sub(1, std::memory_order_release);   // the pending record's count
+        const wchar_t* ofClass = w.className ? L" of class " : L"";
+        const wchar_t* cls = w.className ? w.className : L"";
+        // A dead record keeps its literals and the mark, so a consumer asking whether the watch
+        // has settled is told, rather than waiting for one that never comes.
+        auto markDead = [&w] {
+            w.enabled.store(false, std::memory_order_release);
+            w.state.store(static_cast<int>(NameState::Dead), std::memory_order_release);
+        };
+        if (neverFires) {
+            LogNeverFires(cls, w.name, answer);
+            markDead();
+            continue;
+        }
+        // One retired while it waited gets its entry too, disabled: a later watch of it re-enables that
+        // slot, where a dropped one would have to resolve again.
+        int slot = -1;
+        if (Register(g_nameTable, g_nameWatches, g_nameKeyed, NameKey(f), w.tag, w.pre, w.post, w.name,
+                     w.className, w.className ? NameKey(c) : 0, /*enabled=*/wasEnabled, unjudged, &slot)) {
+            w.slot.store(slot, std::memory_order_relaxed);
+            w.state.store(static_cast<int>(NameState::Live), std::memory_order_release);
+            const wchar_t* checked = !w.className ? L""
+                                     : unjudged ? L"; its class is not loaded yet, and is asked when it loads"
+                                                : L", declared by its class";
+            if (wasEnabled)
+                UE_LOGI("script_gate: name '%ls'%ls%ls resolved (cmp=0x%x number=0x%x) -- the watch is live%ls",
+                        w.name, ofClass, cls, f.ComparisonIndex, f.Number, checked);
+            else
+                UE_LOGI("script_gate: name '%ls'%ls%ls resolved after its watch was retired -- kept for a "
+                        "re-watch", w.name, ofClass, cls);
+        } else {
+            UE_LOGE("script_gate: name '%ls'%ls%ls resolved but the table is full -- the watch is dead",
+                    w.name, ofClass, cls);
+            markDead();
         }
     }
 }

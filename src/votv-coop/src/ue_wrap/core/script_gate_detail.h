@@ -19,13 +19,13 @@ namespace R = ue_wrap::reflection;
 // Fixed open-addressing tables, never rehashed and never freed: a slot's key is published last
 // with release, so the loop's reader sees an empty slot or a whole entry, and a retired watch
 // only clears its enabled flag, leaving the probe chain intact. Two key spaces, two tables: an
-// exact watch keys on the UFunction pointer, a name watch on the FName's two indices (its
-// unresolved placeholder holds a second slot). What fills a table is its KEYED slots, retired
-// ones included, so the cap counts those: at most 3/8 of a table, the load at which a miss
-// probes under two slots. A name watch, class-scoped or not, holds two keyed slots, so the name table
-// takes 1536 name watches. A two-peer smoke on 0.9.0n held 163-166 per peer (the measurement the
-// 11-bit table was sized on) and the 0.10.0 port's held 374-378; on 902aeb16f a client of the rig
-// save stood 8 watches under the 12-bit table's 768, so 13 bits leave room for the lanes to come.
+// exact watch keys on the UFunction pointer, a name watch on the FName's two indices. What fills a
+// table is its KEYED slots, retired ones included, so the cap counts those: at most 3/8 of a table,
+// the load at which a miss probes under two slots. A name watch, class-scoped or not, holds ONE keyed
+// slot, taken when its name resolves, so 13 bits take 3072 name watches. A two-peer smoke on 0.9.0n
+// held 163-166 per peer (the measurement the 11-bit table was sized on) and the 0.10.0 port's held
+// 374-378; a client of the rig save stood 8 watches under the 12-bit table's 768 limit (when a name
+// watch still held two slots), so 13 bits leave room for the lanes to come.
 constexpr int kSlotBits = 13;
 constexpr int kSlots = 1 << kSlotBits;
 constexpr int kMaxKeyed = kSlots * 3 / 8;
@@ -39,14 +39,32 @@ struct Entry {
     const wchar_t* name = nullptr;   // a name watch's registered literal; null for an exact one
     const wchar_t* className = nullptr;  // a class-scoped name watch's class literal, else null
     std::uint64_t classKey = 0;       // that class's FName key once resolved; 0 matches any owner
-    std::atomic<bool> resolved{true}; // a name watch is inert until its FName is known
-    std::atomic<bool> dead{false};    // a name watch that can never fire: a full table, or its class has no such body
     std::atomic<bool> unjudged{false};  // a class-scoped watch whose class was not loaded when it resolved
 };
+
+// A name watch as its caller registered it, kept in a list beside the tables. The questions a caller asks
+// of the gate (is this watch live, has it settled, which are unjudged) walk the watches, never the
+// table, which holds a keyed entry only for a watch whose name resolved. Append-only under g_regMutex,
+// the count published last with release: a record is never moved or freed, so a reader walks
+// [0, count) with acquire and needs no lock. The literals and callbacks are immutable once published.
+enum class NameState : int { Pending, Live, Dead };   // Dead: a full table, or its class has no such body
+struct NameWatch {
+    const wchar_t* name = nullptr;
+    const wchar_t* className = nullptr;
+    int tag = 0;
+    PreFn pre = nullptr;
+    PostFn post = nullptr;
+    std::atomic<bool> enabled{false};
+    std::atomic<int> state{static_cast<int>(NameState::Pending)};
+    std::atomic<int> slot{-1};   // the index in g_nameTable once resolved
+};
+
 extern Entry g_fnTable[kSlots];
 extern Entry g_nameTable[kSlots];
+extern NameWatch g_nameList[kMaxKeyed];
+extern std::atomic<int> g_nameListCount;
 extern std::atomic<int> g_fnWatches;      // enabled exact watches
-extern std::atomic<int> g_nameWatches;    // enabled name watches, placeholders included
+extern std::atomic<int> g_nameWatches;    // enabled name watches, pending ones included
 extern std::atomic<int> g_namesPending;
 extern std::atomic<int> g_unjudged;       // class-scoped watches waiting for their class to load
 extern std::uint64_t g_judgedAtClassSet; // the class set's number at the last judging pass; game thread
@@ -86,8 +104,8 @@ template <class T> inline T Read(const void* base, size_t off) {
 }
 
 bool Register(Entry* table, std::atomic<int>& count, int& keyed, std::uint64_t key, int tag, PreFn pre,
-              PostFn post, const wchar_t* name, const wchar_t* className, std::uint64_t classKey, bool resolved,
-              bool enabled = true, bool unjudged = false);
+              PostFn post, const wchar_t* name, const wchar_t* className, std::uint64_t classKey,
+              bool enabled = true, bool unjudged = false, int* slotOut = nullptr);
 bool Retire(Entry* table, std::atomic<int>& count, std::uint64_t key, int tag, PreFn pre, PostFn post,
             const wchar_t* name);
 bool RefusedUninstalled(const char* what);

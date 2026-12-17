@@ -53,6 +53,8 @@ std::atomic<bool> g_countOn{false};
 namespace detail {
 Entry g_fnTable[kSlots];
 Entry g_nameTable[kSlots];
+NameWatch g_nameList[kMaxKeyed];
+std::atomic<int> g_nameListCount{0};
 std::atomic<int> g_fnWatches{0};
 std::atomic<int> g_nameWatches{0};
 std::atomic<int> g_namesPending{0};
@@ -159,7 +161,7 @@ bool FireTable(Entry* table, std::uint64_t key, const Call& base, bool post) {
         if (k == 0) break;
         if (k != key) continue;
         Entry& e = table[i];
-        if (!e.enabled.load(std::memory_order_acquire) || !e.resolved.load(std::memory_order_acquire)) continue;
+        if (!e.enabled.load(std::memory_order_acquire)) continue;
         if (OtherOwner(e, base.function, owner)) continue;
         Call call = base;
         call.tag = e.tag;
@@ -182,8 +184,7 @@ const Entry* FirstMatch(Entry* table, std::uint64_t key, void* fn) {
     for (int i = SlotOf(key), n = 0; n < kSlots; ++n, i = (i + 1) & (kSlots - 1)) {
         const std::uint64_t k = table[i].key.load(std::memory_order_acquire);
         if (k == 0) return nullptr;
-        if (k == key && table[i].enabled.load(std::memory_order_acquire) &&
-            table[i].resolved.load(std::memory_order_acquire) && !OtherOwner(table[i], fn, owner))
+        if (k == key && table[i].enabled.load(std::memory_order_acquire) && !OtherOwner(table[i], fn, owner))
             return &table[i];
     }
     return nullptr;
@@ -336,32 +337,31 @@ namespace detail {
 
 // Registration under the mutex: an idempotent re-register re-enables the same slot; a new pair
 // takes the first empty slot of the probe chain. `enabled` false keeps an entry for a later re-register
-// without firing it. Returns false when the chain is full.
+// without firing it. `slotOut`, when given, receives the entry's slot. Returns false when the chain is full.
 bool Register(Entry* table, std::atomic<int>& count, int& keyed, std::uint64_t key, int tag,
               PreFn pre, PostFn post, const wchar_t* name, const wchar_t* className,
-              std::uint64_t classKey, bool resolved, bool enabled, bool unjudged) {
+              std::uint64_t classKey, bool enabled, bool unjudged, int* slotOut) {
     for (int i = SlotOf(key), n = 0; n < kSlots; ++n, i = (i + 1) & (kSlots - 1)) {
         Entry& e = table[i];
         const std::uint64_t k = e.key.load(std::memory_order_relaxed);
-        // A dead entry keeps its literals for the settled question and is never enabled again: a re-watch of it
-        // takes a slot of its own, which dies the same way.
         if (k == key && e.tag == tag && e.pre == pre && e.post == post && e.name == name &&
-            e.className == className && !e.dead.load(std::memory_order_relaxed)) {
+            e.className == className) {
             if (enabled && !e.enabled.exchange(true, std::memory_order_release))
                 count.fetch_add(1, std::memory_order_release);
+            if (slotOut) *slotOut = i;
             return true;
         }
         if (k != 0) continue;
         if (keyed >= kMaxKeyed) return false;
         e.tag = tag; e.pre = pre; e.post = post; e.name = name;
         e.className = className; e.classKey = classKey;
-        e.resolved.store(resolved, std::memory_order_relaxed);
         e.enabled.store(enabled, std::memory_order_relaxed);
         e.unjudged.store(unjudged, std::memory_order_relaxed);
         e.key.store(key, std::memory_order_release);   // published last: the reader sees a whole entry
         ++keyed;
         if (enabled) count.fetch_add(1, std::memory_order_release);
         if (unjudged) g_unjudged.fetch_add(1, std::memory_order_relaxed);
+        if (slotOut) *slotOut = i;
         return true;
     }
     return false;
@@ -408,7 +408,7 @@ bool WatchFn(void* ufunction, int tag, PreFn pre, PostFn post) {
         UE_LOGW("script_gate: %p has no bytecode; the watch can never fire", ufunction);
     std::lock_guard<std::mutex> lk(g_regMutex);
     const bool ok = Register(g_fnTable, g_fnWatches, g_fnKeyed, reinterpret_cast<std::uintptr_t>(ufunction),
-                             tag, pre, post, nullptr, nullptr, 0, /*resolved=*/true);
+                             tag, pre, post, nullptr, nullptr, 0);
     if (!ok) UE_LOGE("script_gate: watch table full (%d keyed slots) -- cannot watch %p", kMaxKeyed, ufunction);
     return ok;
 }
@@ -551,7 +551,7 @@ Stats GetStats() {
     s.offGameThread = g_offGT.load(std::memory_order_relaxed);
     s.faults = g_faults.load(std::memory_order_relaxed);
     s.watches = g_fnWatches.load(std::memory_order_relaxed);
-    // Live name watches: the enabled count less the placeholders still waiting for their name.
+    // Live name watches: the enabled count less the pending records still waiting for their name.
     s.nameWatches = g_nameWatches.load(std::memory_order_relaxed) - g_namesPending.load(std::memory_order_relaxed);
     s.nameKeyed = g_nameKeyed;     // written on the game thread only, read there by the perf probe
     s.nameKeyedCap = kMaxKeyed;
