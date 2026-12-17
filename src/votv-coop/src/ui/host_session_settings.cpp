@@ -187,12 +187,12 @@ void RepaintChoices() {
         const bool brokered = (g_connMode == 0);
         if (g_pwHint) SetText(g_pwHint,
                 brokered
-                    ? std::wstring(L"Anyone with this can join. Give it out the way you "
-                                   L"would give out an invite link.")
+                    ? Wide(l10n::T("Anyone with this can join. Give it out the way you "
+                                   "would give out an invite link."))
                     // The DIRECT wording names both values a friend types into Direct Connect.
-                    : std::wstring(L"Anyone with this can join. On this connection type "
-                                   L"give your friends your address and this password -- "
-                                   L"they type both into Direct Connect."),
+                    : Wide(l10n::T("Anyone with this can join. On this connection type "
+                                   "give your friends your address and this password -- "
+                                   "they type both into Direct Connect.")),
                 brokered ? kDim : kAmber);
         // The same edge. It says why the rows are fixed where they are fixed, and stays quiet on
         // DIRECT: a hint under a usable control is noise.
@@ -201,9 +201,9 @@ void RepaintChoices() {
                     g_connMode == 0
                         // Names the control that answers the intent: on this mode the password one
                         // row below is what makes a game private.
-                        ? std::wstring(L"Automatic games are always listed -- the list is how "
-                                       L"friends find you. Set a password below to keep "
-                                       L"strangers out.")
+                        ? Wide(l10n::T("Automatic games are always listed -- the list is how "
+                                       "friends find you. Set a password below to keep "
+                                       "strangers out."))
                         : std::wstring(),
                     g_connMode == 1 ? kDim : kAmber);
         }
@@ -222,7 +222,8 @@ void SetLocked(bool locked) {
             // Fail closed: the RNG refused, so the lock stays off; a padlock with no secret is a
             // false promise.
             g_who.chosen = 0;
-            SetStatus(L"Could not generate a password on this system -- the lock stays off.",
+            SetStatus(Wide(l10n::T("Could not generate a password on this system -- the lock "
+                                   "stays off.")),
                       kBad);
             RepaintChoices();
             return;
@@ -246,7 +247,7 @@ void DoHost() {
     if (IsLocked() && pw.empty()) {
         // A lock with no secret is refused, not announced: the player emptied the box, so they type
         // one or choose "Anyone can join".
-        SetStatus(L"Type a password, or choose \"Anyone can join\".", kBad);
+        SetStatus(Wide(l10n::T("Type a password, or choose \"Anyone can join\".")), kBad);
         return;
     }
 
@@ -290,16 +291,19 @@ void DoHost() {
         // it.
         if (refused.code != coop::net::EndReason::None) {
             const auto& info = coop::net::Describe(refused.code);
-            SetStatus(Widen(std::string("Host failed [") + info.id + "]: " + info.text), kBad);
+            char failed[512];
+            l10n::Fmt(failed, sizeof(failed), l10n::T("Host failed [%1$s]: %2$s"), info.id,
+                      l10n::T(info.text));
+            SetStatus(Widen(failed), kBad);
             // The same line is on the host status the poll below repaints from; taken as seen, so the
             // poll does not paint it again in the plain colour a frame later.
             g_lastHostStatus = sm::HostStatus();
         } else {
-            SetStatus(L"Busy -- another host or join is already starting.", kBad);
+            SetStatus(Wide(l10n::T("Busy -- another host or join is already starting.")), kBad);
         }
         return;
     }
-    SetStatus(L"Starting...", kText);
+    SetStatus(Wide(l10n::T("Starting...")), kText);
 }
 
 // Back returns to step one, not the main menu. Restoring the switcher index alone is not enough:
@@ -441,22 +445,23 @@ NS::PageOwner::ShowResult Show() {
     // The autofill, written on every opening, so Back-and-return shows the derived "<nick>'s game"
     // rather than whatever was half-typed before leaving.
     TF::SetText(g_nameField, g_name);
-    SetText(g_recapWorld,
-            g_choice.newGame ? std::wstring(L"World: a new game")
-                             : L"World: " + Widen(g_choice.slot),
-            kDim);
-    SetText(g_recapConn,
-            // Two arms, because there are two modes.
-            std::wstring(L"Connection: ") +
-                (g_connMode == 1 ? L"direct (you forward the port)" : L"automatic"),
-            kDim);
+    // One msgid per recap line, the value a %s in it, so a translator can reorder the line.
+    char recap[512];
+    l10n::Fmt(recap, sizeof(recap), l10n::T("World: %s"),
+              g_choice.newGame ? l10n::T("a new game") : g_choice.slot.c_str());
+    SetText(g_recapWorld, Widen(recap), kDim);
+    l10n::Fmt(recap, sizeof(recap), l10n::T("Connection: %s"),
+              // Two arms, because there are two modes.
+              g_connMode == 1 ? l10n::T("direct (you forward the port)") : l10n::T("automatic"));
+    SetText(g_recapConn, Widen(recap), kDim);
     // Which master the session is listed on: the tab chosen in the server browser. On AUTOMATIC it
     // is also the relay and the rendezvous; the choice is settled here with everything else, before
     // the announce. The line names it only when it is the player's own (the address is not the
     // player's concern here); the public master is the default and needs no line.
     const coop::net::master_slots::Slot shown = coop::net::master_slots::Selected();
     const bool custom = shown.label == coop::net::master_slots::kCustomLabel;
-    SetText(g_recapMaster, custom ? L"Master server: " + Widen(shown.label) : std::wstring(), kDim);
+    if (custom) l10n::Fmt(recap, sizeof(recap), l10n::T("Master server: %s"), shown.label.c_str());
+    SetText(g_recapMaster, custom ? Widen(recap) : std::wstring(), kDim);
     E::SetWidgetVisibility(g_recapMaster, custom ? 0 : 1);   // Visible / Collapsed: no blank line
 
     // The lock and the password come back the way they were left.

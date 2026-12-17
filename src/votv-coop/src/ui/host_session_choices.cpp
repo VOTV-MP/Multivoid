@@ -7,6 +7,8 @@
 
 #include "ui/host_session_choices.h"
 
+#include "coop/text/utf8_codec.h"
+#include "l10n/l10n.h"
 #include "ui/host_window_rows.h"   // kBorderPx, the one frame width
 #include "ui/native_screen.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -85,9 +87,11 @@ BuiltRow BuildRow(void* parent, float wA, float wB, float gapPx) {
 
 }  // namespace
 
-bool Build(void* column, const wchar_t* heading, const Answer (&answers)[2], Selector& out) {
+bool Build(void* column, const char* heading, const Answer (&answers)[2], Selector& out) {
     if (!column) return false;
-    if (heading) NS::AddText(column, heading, 16, NS::Accent(), NS::kJustLeft, 0.f);
+    if (heading)
+        NS::AddText(column, coop::text::FromUtf8Lossy(l10n::T(heading)).c_str(), 16, NS::Accent(),
+                    NS::kJustLeft, 0.f);
     for (int i = 0; i < 2; ++i) {
         BuiltRow r = BuildRow(column, kColA, kColB, i == 0 ? NS::kListGapPx : 0.f);
         // CHECKED BEFORE THE WIDGETS ARE STORED, so a caller's failure path never has to reason
@@ -100,8 +104,8 @@ bool Build(void* column, const wchar_t* heading, const Answer (&answers)[2], Sel
         out.edge[i]  = r.edge;
         out.face[i]  = r.face;
         out.title[i] = r.a;
-        SetText(r.a, answers[i].title,  kText);
-        SetText(r.b, answers[i].detail, kDim);
+        SetText(r.a, coop::text::FromUtf8Lossy(l10n::T(answers[i].title)).c_str(),  kText);
+        SetText(r.b, coop::text::FromUtf8Lossy(l10n::T(answers[i].detail)).c_str(), kDim);
     }
     return true;
 }

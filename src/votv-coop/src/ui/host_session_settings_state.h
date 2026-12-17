@@ -5,6 +5,9 @@
 
 #pragma once
 
+#include "coop/text/utf8_codec.h"
+#include "l10n/l10n.h"
+#include "l10n/mark.h"
 #include "ui/host_session_choices.h"
 #include "ui/native_screen.h"
 #include "ui/native_screen_page.h"
@@ -18,6 +21,9 @@ namespace ui::host_session_settings::detail {
 namespace HC = ui::host_session_choices;
 namespace NS = ui::native_screen;
 namespace TF = ui::native_text_field;
+
+// A looked-up (UTF-8) text widened for a native text block: `Wide(l10n::T("..."))`.
+inline std::wstring Wide(const char* utf8) { return coop::text::FromUtf8Lossy(utf8); }
 
 // ---- layout ----
 // The same width as step one, so the next page reads as the next page; shorter, less to decide.
@@ -46,10 +52,10 @@ inline const ue_wrap::FLinearColor kAmber  = NS::Amber();   // the DIRECT/LAN ca
 // ---- the two answers to the one question ----
 // Each line says what the choice costs. Typed as the selector's own `Answer`, not a look-alike.
 inline constexpr HC::Answer kWho[2] = {
-    {L"Anyone can join",
-     L"Your session is open to everyone who finds it."},
-    {L"Password required",
-     L"Only players you give the password to."},
+    {L10N_MARK("Anyone can join"),
+     L10N_MARK("Your session is open to everyone who finds it.")},
+    {L10N_MARK("Password required"),
+     L10N_MARK("Only players you give the password to.")},
 };
 
 // ---- the second question: can anyone find it ----
@@ -57,10 +63,10 @@ inline constexpr HC::Answer kWho[2] = {
 // announce goes out, with the same positive polarity. Rows, not a checkbox: they must state the
 // truth on AUTOMATIC (always listed; the master is the only rendezvous) and be movable on DIRECT.
 inline constexpr HC::Answer kVis[2] = {
-    {L"Show in server browser",
-     L"Anyone can find your game in the list."},
-    {L"Hidden",
-     L"Only friends you give your address to."},
+    {L10N_MARK("Show in server browser"),
+     L10N_MARK("Anyone can find your game in the list.")},
+    {L10N_MARK("Hidden"),
+     L10N_MARK("Only friends you give your address to.")},
 };
 
 // ---- the state the build writes (game thread only; defined in host_session_settings.cpp) ----

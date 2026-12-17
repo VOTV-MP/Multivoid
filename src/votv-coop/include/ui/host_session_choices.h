@@ -18,11 +18,12 @@
 
 namespace ui::host_session_choices {
 
-// One answer to one question. Both strings are compile-time literals owned by the caller:
-// the wording is product surface and belongs beside the question it answers, not here.
+// One answer to one question. Both strings are narrow UTF-8 literals owned by the caller, wrapped in
+// L10N_MARK where they are written: the wording is product surface and belongs beside the question it
+// answers, not here. Build looks each up in the catalogue and widens it where it draws.
 struct Answer {
-    const wchar_t* title;
-    const wchar_t* detail;
+    const char* title;
+    const char* detail;
 };
 
 // A built selector. The caller keeps one of these per question and hands it back on every
@@ -45,13 +46,13 @@ struct Selector {
     bool  editable = true;
 };
 
-// Build the heading and the two rows into `column`. Returns false if any widget failed, and
-// the caller must treat that as a build failure: a half-built selector is a question with
-// one visible answer.
+// Build the heading (a marked literal, looked up here) and the two rows into `column`. Returns
+// false if any widget failed, and the caller must treat that as a build failure: a half-built
+// selector is a question with one visible answer.
 //
 // The caller owns the failure path. This does NOT clear `out` on failure -- the screen's own
 // teardown does that, and a module that half-cleaned would hide which widget was missing.
-bool Build(void* column, const wchar_t* heading, const Answer (&answers)[2], Selector& out);
+bool Build(void* column, const char* heading, const Answer (&answers)[2], Selector& out);
 
 // Apply both style channels for the current `chosen` / `hover` / `editable`.
 void Repaint(const Selector& s);

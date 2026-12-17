@@ -624,6 +624,22 @@ msgstr ""
 msgid "Another player is using that item."
 msgstr ""
 
+#: src/ui/host_session_settings_state.h
+msgid "Anyone can find your game in the list."
+msgstr ""
+
+#: src/ui/host_session_settings_state.h
+msgid "Anyone can join"
+msgstr ""
+
+#: src/ui/host_session_settings.cpp
+msgid "Anyone with this can join. Give it out the way you would give out an invite link."
+msgstr ""
+
+#: src/ui/host_session_settings.cpp
+msgid "Anyone with this can join. On this connection type give your friends your address and this password -- they type both into Direct Connect."
+msgstr ""
+
 #: src/ui/dev_menu.cpp
 msgid "Appearance"
 msgstr ""
@@ -648,6 +664,10 @@ msgstr ""
 msgid "Asked the host..."
 msgstr ""
 
+#: src/ui/host_session_settings.cpp
+msgid "Automatic games are always listed -- the list is how friends find you. Set a password below to keep strangers out."
+msgstr ""
+
 #: src/ui/custom_content_pane.cpp
 msgid "Available while you are in someone else's game and the setting is \"Ask me\"."
 msgstr ""
@@ -665,7 +685,7 @@ msgstr ""
 msgid "BLACK fog + eyer_C ghosts (mainGamemode)"
 msgstr ""
 
-#: src/ui/host_window_native.cpp
+#: src/ui/host_session_settings_build.cpp src/ui/host_window_native.cpp
 msgid "Back"
 msgstr ""
 
@@ -704,6 +724,10 @@ msgstr ""
 
 #: src/coop/building/building_inert.cpp
 msgid "Building is done by the host for now."
+msgstr ""
+
+#: src/ui/host_session_settings.cpp
+msgid "Busy -- another host or join is already starting."
 msgstr ""
 
 #: src/ui/host_window_conn.cpp
@@ -815,7 +839,7 @@ msgstr ""
 msgid "Connection:"
 msgstr ""
 
-#: src/ui/server_browser_panels.cpp
+#: src/ui/host_session_settings.cpp src/ui/server_browser_panels.cpp
 #, c-format
 msgid "Connection: %s"
 msgstr ""
@@ -854,6 +878,10 @@ msgstr ""
 
 #: src/coop/bug_report/report_bundle.cpp
 msgid "Could not find the log."
+msgstr ""
+
+#: src/ui/host_session_settings.cpp
+msgid "Could not generate a password on this system -- the lock stays off."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
@@ -1182,6 +1210,10 @@ msgstr ""
 msgid "Health"
 msgstr ""
 
+#: src/ui/host_session_settings_state.h
+msgid "Hidden"
+msgstr ""
+
 #: src/ui/host_save_picker.cpp
 msgid "Hidden: nothing is sent to the master server at any point."
 msgstr ""
@@ -1209,6 +1241,11 @@ msgstr ""
 
 #: src/ui/admin_panel.cpp
 msgid "Host administration. Bans follow the player and survive restarts; the registry remembers every player who ever joined this host."
+msgstr ""
+
+#: src/ui/host_session_settings.cpp
+#, c-format
+msgid "Host failed [%1$s]: %2$s"
 msgstr ""
 
 #: src/ui/server_browser_actions.cpp
@@ -1369,6 +1406,11 @@ msgstr ""
 msgid "Map (click for the next)"
 msgstr ""
 
+#: src/ui/host_session_settings.cpp
+#, c-format
+msgid "Master server: %s"
+msgstr ""
+
 #: include/coop/config/config_registry_rows.inc
 msgid "Maximum voice audibility distance in centimeters (4800 = 48 m); 0 = unlimited (a whisper stays local); the host's setting in a session. A value of 1..99 is a near-mute range, the host's to choose."
 msgstr ""
@@ -1437,6 +1479,10 @@ msgstr ""
 
 #: src/ui/server_browser_native.cpp
 msgid "Multivoid  -  Server Browser"
+msgstr ""
+
+#: src/ui/host_session_settings_build.cpp
+msgid "Multivoid  -  Session settings"
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
@@ -1680,6 +1726,14 @@ msgstr ""
 msgid "Online"
 msgstr ""
 
+#: src/ui/host_session_settings_state.h
+msgid "Only friends you give your address to."
+msgstr ""
+
+#: src/ui/host_session_settings_state.h
+msgid "Only players you give the password to."
+msgstr ""
+
 #: src/ui/cheat_entities_pane.cpp src/ui/cheat_world_pane.cpp
 msgid "Only the host can do this."
 msgstr ""
@@ -1720,8 +1774,16 @@ msgstr ""
 msgid "PLAYERS"
 msgstr ""
 
+#: src/ui/host_session_settings_build.cpp
+msgid "Password"
+msgstr ""
+
 #: src/ui/browser_input_screens.cpp
 msgid "Password  (leave empty if the server has none)"
+msgstr ""
+
+#: src/ui/host_session_settings_state.h
+msgid "Password required"
 msgstr ""
 
 #: src/ui/chat_pane.cpp
@@ -2006,6 +2068,10 @@ msgstr ""
 msgid "SAVE DETAILS"
 msgstr ""
 
+#: src/ui/host_session_settings_build.cpp
+msgid "SERVER LIST"
+msgstr ""
+
 #: src/ui/host_window_newgame.cpp
 msgid "Sandbox: spawn menu, flight and cheats enabled (contains spoilers)."
 msgstr ""
@@ -2136,7 +2202,7 @@ msgstr ""
 msgid "Show in folder"
 msgstr ""
 
-#: src/ui/scoreboard.cpp
+#: src/ui/host_session_settings_state.h src/ui/scoreboard.cpp
 msgid "Show in server browser"
 msgstr ""
 
@@ -2251,6 +2317,10 @@ msgstr ""
 #: src/ui/loading_screen.cpp
 #, c-format
 msgid "Starting your server -- loading %s"
+msgstr ""
+
+#: src/ui/host_session_settings.cpp
+msgid "Starting..."
 msgstr ""
 
 #: src/ui/dev_menu.cpp
@@ -2918,6 +2988,10 @@ msgstr ""
 msgid "Type a name first."
 msgstr ""
 
+#: src/ui/host_session_settings.cpp
+msgid "Type a password, or choose \"Anyone can join\"."
+msgstr ""
+
 #: src/ui/browser_input_screens.cpp
 msgid "Type an address first -- host or host:port."
 msgstr ""
@@ -3097,6 +3171,10 @@ msgstr ""
 msgid "Volume unknown"
 msgstr ""
 
+#: src/ui/host_session_settings_build.cpp
+msgid "WHO MAY JOIN"
+msgstr ""
+
 #: src/ui/host_window_native.cpp
 msgid "WORLD"
 msgstr ""
@@ -3178,7 +3256,7 @@ msgstr ""
 msgid "World rules"
 msgstr ""
 
-#: src/ui/server_browser_panels.cpp
+#: src/ui/host_session_settings.cpp src/ui/server_browser_panels.cpp
 #, c-format
 msgid "World: %s"
 msgstr ""
@@ -3330,6 +3408,14 @@ msgstr ""
 msgid "Your saved keybinds are off: the game's own key list could not be read."
 msgstr ""
 
+#: src/ui/host_session_settings_state.h
+msgid "Your session is open to everyone who finds it."
+msgstr ""
+
+#: src/ui/host_session_settings_build.cpp
+msgid "Your session:"
+msgstr ""
+
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
 msgid "Your turn on this board has ended."
 msgstr ""
@@ -3341,6 +3427,10 @@ msgstr ""
 
 #: src/ui/host_window_details.cpp
 msgid "[Main] Current save"
+msgstr ""
+
+#: src/ui/host_session_settings.cpp
+msgid "a new game"
 msgstr ""
 
 #: src/coop/commands/command_complete.cpp
@@ -3431,6 +3521,10 @@ msgstr ""
 msgid "arms the warning obelisk + alarms"
 msgstr ""
 
+#: src/ui/host_session_settings.cpp
+msgid "automatic"
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "bad sun (mainGamemode.'Spawn Bad Sun')"
 msgstr ""
@@ -3491,6 +3585,10 @@ msgstr ""
 
 #: src/ui/server_browser_panels.cpp
 msgid "direct"
+msgstr ""
+
+#: src/ui/host_session_settings.cpp
+msgid "direct (you forward the port)"
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
@@ -3980,6 +4078,11 @@ msgstr ""
 msgid "yourself"
 msgstr ""
 
+#: src/ui/host_session_settings_build.cpp
+msgctxt "button"
+msgid "Host"
+msgstr ""
+
 #: src/ui/scoreboard.cpp
 msgctxt "cremate"
 msgid "Send to the crematorium"
@@ -4078,6 +4181,16 @@ msgstr ""
 #: src/ui/cheat_events_pane.cpp
 msgctxt "f1"
 msgid "x"
+msgstr ""
+
+#: src/ui/host_session_settings_build.cpp
+msgctxt "field hint"
+msgid "password"
+msgstr ""
+
+#: src/ui/host_session_settings_build.cpp
+msgctxt "field hint"
+msgid "server name"
 msgstr ""
 
 #: src/ui/scoreboard.cpp

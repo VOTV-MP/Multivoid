@@ -499,6 +499,18 @@ msgstr "[[An event with a level volume only arms it: walk in, or press Complete 
 msgid "Another player is using that item."
 msgstr "[[Another player is using that item.]]"
 
+msgid "Anyone can find your game in the list."
+msgstr "[[Anyone can find your game in the list.]]"
+
+msgid "Anyone can join"
+msgstr "[[Anyone can join]]"
+
+msgid "Anyone with this can join. Give it out the way you would give out an invite link."
+msgstr "[[Anyone with this can join. Give it out the way you would give out an invite link.]]"
+
+msgid "Anyone with this can join. On this connection type give your friends your address and this password -- they type both into Direct Connect."
+msgstr "[[Anyone with this can join. On this connection type give your friends your address and this password -- they type both into Direct Connect.]]"
+
 msgid "Appearance"
 msgstr "[[Appearance]]"
 
@@ -516,6 +528,9 @@ msgstr "[[Ask me when I join a server]]"
 
 msgid "Asked the host..."
 msgstr "[[Asked the host...]]"
+
+msgid "Automatic games are always listed -- the list is how friends find you. Set a password below to keep strangers out."
+msgstr "[[Automatic games are always listed -- the list is how friends find you. Set a password below to keep strangers out.]]"
 
 msgid "Available while you are in someone else's game and the setting is \"Ask me\"."
 msgstr "[[Available while you are in someone else's game and the setting is \"Ask me\".]]"
@@ -560,6 +575,9 @@ msgstr "[[Bound to %s. Click to rebind, right-click to clear.]]"
 
 msgid "Building is done by the host for now."
 msgstr "[[Building is done by the host for now.]]"
+
+msgid "Busy -- another host or join is already starting."
+msgstr "[[Busy -- another host or join is already starting.]]"
 
 msgid "CONNECTION"
 msgstr "[[CONNECTION]]"
@@ -674,6 +692,9 @@ msgstr "[[Could not connect to that address -- check it, or another action is al
 
 msgid "Could not find the log."
 msgstr "[[Could not find the log.]]"
+
+msgid "Could not generate a password on this system -- the lock stays off."
+msgstr "[[Could not generate a password on this system -- the lock stays off.]]"
 
 msgid "Could not reach the server list."
 msgstr "[[Could not reach the server list.]]"
@@ -926,6 +947,9 @@ msgstr "[[HOST]]"
 msgid "Health"
 msgstr "[[Health]]"
 
+msgid "Hidden"
+msgstr "[[Hidden]]"
+
 msgid "Hidden: nothing is sent to the master server at any point."
 msgstr "[[Hidden: nothing is sent to the master server at any point.]]"
 
@@ -952,6 +976,10 @@ msgstr "[[Host Game  -  choose a world]]"
 
 msgid "Host administration. Bans follow the player and survive restarts; the registry remembers every player who ever joined this host."
 msgstr "[[Host administration. Bans follow the player and survive restarts; the registry remembers every player who ever joined this host.]]"
+
+#, c-format
+msgid "Host failed [%1$s]: %2$s"
+msgstr "[[Host failed [%1$s]: %2$s]]"
 
 msgid "Host game"
 msgstr "[[Host game]]"
@@ -1077,6 +1105,10 @@ msgstr ""
 msgid "Map (click for the next)"
 msgstr "[[Map (click for the next)]]"
 
+#, c-format
+msgid "Master server: %s"
+msgstr "[[Master server: %s]]"
+
 msgid "Maximum voice audibility distance in centimeters (4800 = 48 m); 0 = unlimited (a whisper stays local); the host's setting in a session. A value of 1..99 is a near-mute range, the host's to choose."
 msgstr "[[Maximum voice audibility distance in centimeters (4800 = 48 m); 0 = unlimited (a whisper stays local); the host's setting in a session. A value of 1..99 is a near-mute range, the host's to choose.]]"
 
@@ -1129,6 +1161,9 @@ msgstr "[[Multivoid  -  Password]]"
 
 msgid "Multivoid  -  Server Browser"
 msgstr "[[Multivoid  -  Server Browser]]"
+
+msgid "Multivoid  -  Session settings"
+msgstr "[[Multivoid  -  Session settings]]"
 
 msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
 msgstr "[[Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version.]]"
@@ -1313,6 +1348,12 @@ msgstr "[[On the radio]]"
 msgid "Online"
 msgstr "[[Online]]"
 
+msgid "Only friends you give your address to."
+msgstr "[[Only friends you give your address to.]]"
+
+msgid "Only players you give the password to."
+msgstr "[[Only players you give the password to.]]"
+
 msgid "Only the host can do this."
 msgstr "[[Only the host can do this.]]"
 
@@ -1343,8 +1384,14 @@ msgstr "[[Overview]]"
 msgid "PLAYERS"
 msgstr "[[PLAYERS]]"
 
+msgid "Password"
+msgstr "[[Password]]"
+
 msgid "Password  (leave empty if the server has none)"
 msgstr "[[Password  (leave empty if the server has none)]]"
+
+msgid "Password required"
+msgstr "[[Password required]]"
 
 msgid "Peer action notifications"
 msgstr "[[Peer action notifications]]"
@@ -1573,6 +1620,9 @@ msgstr "[[Rules]]"
 msgid "SAVE DETAILS"
 msgstr "[[SAVE DETAILS]]"
 
+msgid "SERVER LIST"
+msgstr "[[SERVER LIST]]"
+
 msgid "Sandbox: spawn menu, flight and cheats enabled (contains spoilers)."
 msgstr "[[Sandbox: spawn menu, flight and cheats enabled (contains spoilers).]]"
 
@@ -1763,6 +1813,9 @@ msgstr "[[Starting your server]]"
 #, c-format
 msgid "Starting your server -- loading %s"
 msgstr "[[Starting your server -- loading %s]]"
+
+msgid "Starting..."
+msgstr "[[Starting...]]"
 
 msgid "Stats"
 msgstr "[[Stats]]"
@@ -2270,6 +2323,9 @@ msgstr "[[Type /help for the commands.]]"
 msgid "Type a name first."
 msgstr "[[Type a name first.]]"
 
+msgid "Type a password, or choose \"Anyone can join\"."
+msgstr "[[Type a password, or choose \"Anyone can join\".]]"
+
 msgid "Type an address first -- host or host:port."
 msgstr "[[Type an address first -- host or host:port.]]"
 
@@ -2410,6 +2466,9 @@ msgstr "[[Voice volume]]"
 
 msgid "Volume unknown"
 msgstr "[[Volume unknown]]"
+
+msgid "WHO MAY JOIN"
+msgstr "[[WHO MAY JOIN]]"
 
 msgid "WORLD"
 msgstr "[[WORLD]]"
@@ -2587,6 +2646,12 @@ msgstr "[[Your player id %s]]"
 msgid "Your saved keybinds are off: the game's own key list could not be read."
 msgstr "[[Your saved keybinds are off: the game's own key list could not be read.]]"
 
+msgid "Your session is open to everyone who finds it."
+msgstr "[[Your session is open to everyone who finds it.]]"
+
+msgid "Your session:"
+msgstr "[[Your session:]]"
+
 msgid "Your turn on this board has ended."
 msgstr "[[Your turn on this board has ended.]]"
 
@@ -2596,6 +2661,9 @@ msgstr "[[Your world's save is too large for a friend to download (%1$u MB; the 
 
 msgid "[Main] Current save"
 msgstr "[[[Main] Current save]]"
+
+msgid "a new game"
+msgstr "[[a new game]]"
 
 msgid "all players"
 msgstr "[[all players]]"
@@ -2663,6 +2731,9 @@ msgstr "[[arms the piramid structure]]"
 msgid "arms the warning obelisk + alarms"
 msgstr "[[arms the warning obelisk + alarms]]"
 
+msgid "automatic"
+msgstr "[[automatic]]"
+
 msgid "bad sun (mainGamemode.'Spawn Bad Sun')"
 msgstr "[[bad sun (mainGamemode.'Spawn Bad Sun')]]"
 
@@ -2709,6 +2780,9 @@ msgstr "[[daynightCycle.causeRain(true)]]"
 
 msgid "direct"
 msgstr "[[direct]]"
+
+msgid "direct (you forward the port)"
+msgstr "[[direct (you forward the port)]]"
 
 msgid "door keypad guessed (event_passwordGuesser_C)"
 msgstr "[[door keypad guessed (event_passwordGuesser_C)]]"
@@ -3083,6 +3157,10 @@ msgstr "[[your name]]"
 msgid "yourself"
 msgstr "[[yourself]]"
 
+msgctxt "button"
+msgid "Host"
+msgstr "[[Host]]"
+
 msgctxt "cremate"
 msgid "Send to the crematorium"
 msgstr "[[Send to the crematorium]]"
@@ -3162,6 +3240,14 @@ msgstr "[[Unban]]"
 msgctxt "f1"
 msgid "x"
 msgstr "[[x]]"
+
+msgctxt "field hint"
+msgid "password"
+msgstr "[[password]]"
+
+msgctxt "field hint"
+msgid "server name"
+msgstr "[[server name]]"
 
 msgctxt "hud"
 msgid "Ban"

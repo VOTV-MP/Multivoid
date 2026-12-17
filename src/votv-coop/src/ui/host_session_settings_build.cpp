@@ -58,7 +58,7 @@ bool BuildScreen(void* switcher) {
 
     NS::WindowShell shell;
     if (!NS::BuildWindowShell(switcher, kWindowW, kWindowH,
-                              L"Multivoid  -  Session settings", shell))
+                              Wide(l10n::T("Multivoid  -  Session settings")).c_str(), shell))
         return false;
     void* col = shell.column;
     g_scrim   = shell.scrim;
@@ -66,13 +66,14 @@ bool BuildScreen(void* switcher) {
     // ---- what step one decided ----
     // The name is editable here (a label on the lobby); the world and the connection mode are not
     // (their consequences reach past this window, so changing them means Back). The autofill stays.
-    if (void* recap = SectionBody(col, L"Your session:")) {
+    if (void* recap = SectionBody(col, Wide(l10n::T("Your session:")).c_str())) {
         // In a row of its own so kFieldW applies (a VerticalBox slot would stretch the field; see
         // the password row).
         void* nameRow = NS::Spawn(L"HorizontalBox", recap);
         if (!nameRow) return false;
         NS::AddVFill(recap, nameRow, 0.f, NS::kFill, NS::kTop);
-        g_nameField = TF::Create(nameRow, L"server name", kNameMaxBytes, kFieldW);
+        g_nameField = TF::Create(nameRow, Wide(l10n::Tc("field hint", "server name")).c_str(),
+                                 kNameMaxBytes, kFieldW);
         if (!g_nameField) return false;
         g_recapWorld = NS::AddText(recap, L"", 16, kDim, NS::kJustLeft, 0.f);
         g_recapConn  = NS::AddText(recap, L"", 16, kDim, NS::kJustLeft, 0.f);
@@ -82,7 +83,7 @@ bool BuildScreen(void* switcher) {
         U::SetClipping(g_recapMaster, 1);
     }
 
-    if (!HC::Build(col, L"WHO MAY JOIN", kWho, g_who)) { ReleaseFields(); return false; }
+    if (!HC::Build(col, L10N_MARK("WHO MAY JOIN"), kWho, g_who)) { ReleaseFields(); return false; }
 
     // ---- the password block, collapsed until the lock goes on ----
     // One container, so the block appears and disappears whole; the field must not be ticked off
@@ -90,7 +91,7 @@ bool BuildScreen(void* switcher) {
     g_pwBlock = NS::Spawn(L"VerticalBox", col);
     if (!g_pwBlock) return false;
     NS::AddVFill(col, g_pwBlock, 0.f, NS::kFill, NS::kTop);
-    NS::AddText(g_pwBlock, L"Password", 16, kAccent, NS::kJustLeft, 0.f);
+    NS::AddText(g_pwBlock, Wide(l10n::T("Password")).c_str(), 16, kAccent, NS::kJustLeft, 0.f);
     // In a row of its own so kFieldW applies: the field is a SizeBox with a width override, a
     // VerticalBox slot fills horizontally (968 px), and a HorizontalBox slot is auto-sized, which
     // lets the override win.
@@ -99,7 +100,7 @@ bool BuildScreen(void* switcher) {
     NS::AddVFill(g_pwBlock, pwRow, 0.f, NS::kFill, NS::kTop);
     // 64, matching the join prompt: the authoring side must not truncate what the joining side
     // accepts.
-    g_pwField = TF::Create(pwRow, L"password", 64, kFieldW);
+    g_pwField = TF::Create(pwRow, Wide(l10n::Tc("field hint", "password")).c_str(), 64, kFieldW);
     if (!g_pwField) return false;
     g_pwHint = NS::AddText(g_pwBlock, L"", 15, kDim, NS::kJustLeft, 0.f);
     if (g_pwHint) U::SetAutoWrapText(g_pwHint, true);
@@ -109,7 +110,7 @@ bool BuildScreen(void* switcher) {
     // Always present, never collapsed: its rows carry the truth for every mode (kVis) and the hint
     // explains the mode where the choice is not the host's. The field is released on this return
     // too: OnMenuTick retries the build once a second forever after the backoff.
-    if (!HC::Build(col, L"SERVER LIST", kVis, g_vis)) {
+    if (!HC::Build(col, L10N_MARK("SERVER LIST"), kVis, g_vis)) {
         ReleaseFields(); return false;
     }
     g_visHint = NS::AddText(col, L"", 15, kDim, NS::kJustLeft, 0.f);
@@ -123,9 +124,10 @@ bool BuildScreen(void* switcher) {
     // Footer: Back at the left, Host at the right, status between (docs/votv-ui-style.md). No
     // bordered strip: the game frames content, never a row of buttons.
     if (void* footRow = NS::Spawn(L"HorizontalBox", col)) {
-        g_backBtn = NS::BuildButton(footRow, backDonor, L"Back", NS::kBtnFontPx);
+        g_backBtn = NS::BuildButton(footRow, backDonor, Wide(l10n::T("Back")).c_str(), NS::kBtnFontPx);
         g_status  = NS::AddText(footRow, L"", 16, kText, NS::kJustCenter, 1.f);
-        g_hostBtn = NS::BuildButton(footRow, backDonor, L"Host", NS::kBtnFontPx);
+        g_hostBtn = NS::BuildButton(footRow, backDonor, Wide(l10n::Tc("button", "Host")).c_str(),
+                                    NS::kBtnFontPx);
         // Release on this path too: a false return leaves g_root null, the next tick rebuilds, and
         // TF::Create would mint a second Field with the first stranded in the module's live list.
         if (!g_backBtn || !g_hostBtn) { ReleaseFields(); return false; }
