@@ -586,6 +586,9 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/flood_drill.cpp
     src/coop/dev/flood_drill_host.cpp
     src/coop/dev/flood_drill_client.cpp
+    src/coop/dev/pyramid_drill.cpp
+    src/coop/dev/pyramid_drill_host.cpp
+    src/coop/dev/pyramid_drill_client.cpp
     src/coop/dev/soltomia_drill.cpp
     src/coop/dev/soltomia_drill_door_read.cpp
     src/coop/dev/printer_drill.cpp

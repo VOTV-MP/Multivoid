@@ -186,11 +186,6 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     // both edges and the client must log its replay applies.
     SpawnIf("VOTVCOOP_RUN_ALARMFORCE_TEST", "alarm lane e2e driver", &AlarmForceTestThread, role);
 
-    // The piramid mirror-lane test: the host forces the piramid event, asserts the lane arms, then
-    // baits a real gather by re-pinning the wisps around the pyramid; the verdict is the gather
-    // relay firing.
-    SpawnIf("VOTVCOOP_RUN_PIRAMIDFORCE_TEST", "piramid mirror-lane e2e", &PiramidForceTestThread, role);
-
     // The wisp mirror-lane test: the host forces the swarm, then midday, so the self-despawns
     // invisible to ProcessEvent exercise the dead-retire broadcast.
     SpawnIf("VOTVCOOP_RUN_WISPLANE_TEST", "wisp mirror-lane e2e", &WispLaneTestThread, role);

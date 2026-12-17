@@ -19,6 +19,8 @@ class Session;
 struct PyramidGatherPayload;
 }
 
+namespace ue_wrap::facts { class Function; }
+
 namespace coop::piramid_sync {
 
 // The brain's bodies the gate refuses on a client: seeWisps / checkIfReached / randLoc (every walk-to
@@ -34,7 +36,7 @@ inline constexpr size_t kBrainRowCount = 4;
 void Install(coop::net::Session* session);
 
 // Drive the watches' name resolve until each is live (said once), and the pending gather replay while one is
-// queued. Every gameplay tick; a flag test when nothing is pending.
+// queued. Every gameplay tick; two flag tests when nothing is pending.
 void Tick();
 
 // CLIENT, game thread, as a world-actor mirror finishes materialising (after its BeginPlay, before the
@@ -52,7 +54,7 @@ void OnMirrorMaterialized(void* actor);
 // gathered, before this peer connected.
 void QueueConnectBroadcastForSlot(int slot);
 
-// Clear per-session state (pending gather, relay count, target memo). The watches stay for the
+// Clear per-session state (pending gather, counters, target memo). The watches stay for the
 // process, role- and session-gated inside (the npc/world_actor shape).
 void OnDisconnect();
 
@@ -108,8 +110,21 @@ uint32_t ReadHostWispTargetEid(void* actor);
 // Never touches the field while the mirror is `gathering` (the gather choreography owns it).
 void ApplyMirrorWispTarget(void* actor, uint32_t wispEid);
 
-// Probe/diagnostic accessors (autotest_piramidforce; thread-safe atomics).
-bool DebugHooksArmed();
-int  DebugHostRelayCount();
+// [dev] What the pyramid drill (coop/dev/pyramid_drill) reads, this session's counts: the bodies a client
+// refused; the host's gathers its watch saw, and the ones it relayed; the relays a client received, the
+// replays that left the mirror gathering, and the ones dropped at their deadline. Game thread.
+struct DrillReads {
+    unsigned long long refused;
+    int gatherSeen;
+    int relayed;
+    int arrived;
+    int replayed;
+    int replayDropped;
+};
+DrillReads ReadForDrill();
+
+// [dev] The brain's row `i` (< kBrainRowCount), for the drill's own watch on a body, whose POST fires only
+// for a body that ran.
+const ue_wrap::facts::Function& BrainRow(size_t i);
 
 }  // namespace coop::piramid_sync

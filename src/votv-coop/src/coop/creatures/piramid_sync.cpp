@@ -93,10 +93,16 @@ R::InstanceOffset g_relLook{L"relLook"};  // the head axis: the look-at's idle t
 // The wisp's gather frame: the pyramid it is gathered to.
 R::ParamOffset    g_piram2Param{L"piram2"};
 
-// This session's refusals by row. Game thread only: the gate fires its callbacks there.
+// This session's refusals by row and what the pyramid drill reads. Game thread only: the gate fires
+// its callbacks there.
 unsigned long long g_refused[kBrainRowCount] = {};
 bool g_said[kBrainRowCount] = {};
-std::atomic<int> g_relayCount{0};
+int g_gatherSeen = 0;
+int g_relayed = 0;
+int g_arrived = 0;
+int g_replayed = 0;
+int g_replayDropped = 0;
+bool g_saidRelayOff = false;
 
 // The client's pending gather, a single slot: the host serialises gathers behind its own
 // gathering latch, so a newer relay legitimately supersedes an unconverged older one.
@@ -120,9 +126,14 @@ long long NowMs() {
     return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
 }
 
-// [dev] red arm of the pyramid drill, read once: the brain's watches never registered.
+// [dev] red arms of the pyramid drill, each read once: the brain's watches never registered, and the gather
+// watch relaying nothing.
 bool BrainGateOff() {
     static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::pyramid_brain_gate_off);
+    return off;
+}
+bool RelayOff() {
+    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::pyramid_gather_relay_off);
     return off;
 }
 
@@ -196,10 +207,18 @@ uint32_t FindNpcEidForActor(void* actor) {
 void OnGatherPost(const sg::Call& c) {
     auto* s = LoadSession();
     if (!s || !s->connected() || s->role() != coop::net::Role::Host || !c.object || !c.locals) return;
+    ++g_gatherSeen;
     const int32_t off = g_piram2Param.Of(c.function);
     void* const pyramid = off >= 0 ? *reinterpret_cast<void**>(c.locals + off) : nullptr;
     if (!pyramid) {
         UE_LOGW("piramid-gather[host]: the wisp's gather named no pyramid -- not relaying");
+        return;
+    }
+    if (RelayOff()) {
+        if (!g_saidRelayOff) {
+            g_saidRelayOff = true;
+            UE_LOGW("piramid-gather[host]: [dev] the relay is OFF -- the gather is seen and told to nobody");
+        }
         return;
     }
     const uint32_t pyramidEid = FindWaEidForActor(pyramid);
@@ -213,7 +232,7 @@ void OnGatherPost(const sg::Call& c) {
     p.pyramidEid = pyramidEid;
     p.wispEid = wispEid;
     if (s->SendReliable(coop::net::ReliableKind::PyramidGather, &p, sizeof(p))) {
-        g_relayCount.fetch_add(1, std::memory_order_relaxed);
+        ++g_relayed;
         UE_LOGI("piramid-gather[host]: relayed gather pyramidEid=%u wispEid=%u", pyramidEid, wispEid);
     } else {
         UE_LOGW("piramid-gather[host]: SendReliable(PyramidGather) FAILED (pyramidEid=%u wispEid=%u)",
@@ -249,6 +268,7 @@ void TryReplayPendingGather() {
                 "attempts=%d) -- dropped; wisp death still arrives via npc EntityDestroy",
                 g_pending.pyramidEid, g_pending.wispEid, g_pending.lastDist, g_pending.attempts);
         g_pending.active = false;
+        ++g_replayDropped;
         return;
     }
     coop::element::WorldActor* pel = coop::element::WaMirrors().Get(g_pending.pyramidEid);
@@ -301,6 +321,7 @@ void TryReplayPendingGather() {
     // principle as the pyramid mirror's own live tick. The wisp dies seconds later at the
     // montage's notify.
     E::SetActorTickEnabled(wisp, true);
+    ++g_replayed;
     UE_LOGI("piramid-gather[client]: replay OK -- native gather running on mirror; wisp mirror "
             "tick ENABLED for the gathered rise (pyramidEid=%u wispEid=%u dist=%.0f attempts=%d)",
             g_pending.pyramidEid, g_pending.wispEid, g_pending.lastDist, g_pending.attempts);
@@ -316,6 +337,8 @@ void*    g_lastHostWisp = nullptr;
 uint32_t g_lastHostWispEid = 0;
 
 }  // namespace
+
+const ue_wrap::facts::Function& BrainRow(size_t i) { return *kBrain[i]; }
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
@@ -487,7 +510,8 @@ void OnDisconnect() {
     g_lastHostWispEid = 0;
     // The probe counters are per session: a forced re-run in the same process after a reconnect
     // must not see the previous session's relays.
-    g_relayCount.store(0, std::memory_order_relaxed);
+    g_gatherSeen = g_relayed = g_arrived = g_replayed = g_replayDropped = 0;
+    g_saidRelayOff = false;
     // The watches stay for the process: role- and session-gated inside, as the NPC and world-actor
     // observers are.
 }
@@ -500,6 +524,7 @@ void OnPyramidGather(const coop::net::PyramidGatherPayload& payload) {
                 payload.pyramidEid, payload.wispEid);
         return;
     }
+    ++g_arrived;
     g_pending.pyramidEid = payload.pyramidEid;
     g_pending.wispEid = payload.wispEid;
     g_pending.deadlineMs = NowMs() + kReplayDeadlineMs;
@@ -510,7 +535,10 @@ void OnPyramidGather(const coop::net::PyramidGatherPayload& payload) {
             payload.pyramidEid, payload.wispEid, kReplayDeadlineMs);
 }
 
-bool DebugHooksArmed() { return g_saidLive; }
-int  DebugHostRelayCount() { return g_relayCount.load(std::memory_order_relaxed); }
+DrillReads ReadForDrill() {
+    unsigned long long refused = 0;
+    for (size_t i = 0; i < kBrainRowCount; ++i) refused += g_refused[i];
+    return DrillReads{refused, g_gatherSeen, g_relayed, g_arrived, g_replayed, g_replayDropped};
+}
 
 }  // namespace coop::piramid_sync

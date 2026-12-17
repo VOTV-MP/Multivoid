@@ -168,10 +168,6 @@ DWORD WINAPI KwispProbeThread(LPVOID arg);
 void RunAutonomousPauseGuardTest();
 DWORD WINAPI PauseGuardTestThread(LPVOID arg);
 
-// VOTVCOOP_RUN_PIRAMIDFORCE_TEST, host -- harness/autotest/autotest_piramidforce.cpp
-void RunAutonomousPiramidForceTest();
-DWORD WINAPI PiramidForceTestThread(LPVOID arg);
-
 // VOTVCOOP_RUN_NAV_PROBE, solo -- harness/autotest/autotest_navprobe.cpp
 void RunNavHaltProbe();
 DWORD WINAPI NavHaltProbeThread(LPVOID arg);
