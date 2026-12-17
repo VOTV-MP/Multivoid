@@ -62,8 +62,8 @@ with no address shows a notice naming where to set it and disables Connect and H
 browser shows one master's lobbies at a time, and the choice is the `net.master` row, written on
 the click and read back on the next launch (`coop/net/master_slots`, `ui/server_browser_tabs`); a
 remembered Custom with no address opens on Public. A test run sets the dev row
-`dev.public_master_override` (`VOTVCOOP_DEV_PUBLIC_MASTER`) so the Public tab answers at a fixture and no
-lab run reaches the production master. A player far from the official master uses
+`dev.public_master_override` (`VOTVCOOP_DEV_PUBLIC_MASTER`, read only under `[dev] devkeys`) so the Public
+tab answers at a fixture and no lab run reaches the production master. The Custom address is read at launch. A player far from the official master uses
 their own, Direct connect or a VPN LAN. A lobby lives on the master it was
 announced to, and everything a session needs follows from that one fact: a host announces to the
 chosen master, which is then also its rendezvous and relay; the list on screen knows which master

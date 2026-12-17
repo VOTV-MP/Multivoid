@@ -386,16 +386,26 @@ void MigrateRetiredIniValues() {
     if (oldList != kAbsent &&
         internal::ReadLiveIniValue(config_registry::rows::net_master_custom.row->key, kAbsent,
                                    nullptr, nullptr) == kAbsent) {
-        const std::string custom = ::coop::net::master_slots::FirstCustomOfOldList(oldList);
+        std::string customLabel;
+        const std::string custom = ::coop::net::master_slots::FirstCustomOfOldList(oldList, &customLabel);
         if (!custom.empty()) {
             if (internal::WriteIniKeyAtPath(internal::LiveIniPath(),
                                             config_registry::rows::net_master_custom.row->key,
-                                            custom.c_str()))
+                                            custom.c_str())) {
+                // The player who had chosen that master keeps choosing it: the old choice named
+                // its label, which is no slot now.
+                const std::string chosen = internal::ReadLiveIniValue(
+                    config_registry::rows::net_master.row->key, kAbsent, nullptr, nullptr);
+                if (!customLabel.empty() && chosen != kAbsent && _stricmp(chosen.c_str(), customLabel.c_str()) == 0)
+                    internal::WriteIniKeyAtPath(internal::LiveIniPath(),
+                                                config_registry::rows::net_master.row->key,
+                                                ::coop::net::master_slots::kCustomLabel);
                 UE_LOGI("config: carried the custom master of the retired net.masters into "
                         "net.master_custom (%s)", ::coop::net::endpoint_log::LogEndpoint(custom).c_str());
-            else
+            } else {
                 UE_LOGW("config: could not carry net.masters into net.master_custom (the writer's "
                         "line above says why) -- the Custom tab has no address this launch");
+            }
         }
     }
 }

@@ -32,6 +32,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -619,7 +620,7 @@ void Tick(void* scrim, void* list, void* exitBtn) {
         case kTabAimBack: {
             float x = 0.f, y = 0.f;
             if (!tabs::Aim(g_selfCheckStep == kTabAimOther, x, y)) {
-                g_selfCheckStep = kRowMove - 1;
+                g_selfCheckStep = -1;   // a decided FAIL ends the drill: no later phase runs
                 return;
             }
             PlaceCursorOnAbsolute(x, y);
@@ -636,7 +637,11 @@ void Tick(void* scrim, void* list, void* exitBtn) {
             break;
         case kTabVerifyOther:
         case kTabVerifyBack:
-            if (!tabs::Verify(g_selfCheckStep == kTabVerifyOther, nowMs >= g_holdUntilMs)) return;
+            switch (tabs::Verify(g_selfCheckStep == kTabVerifyOther, nowMs >= g_holdUntilMs)) {
+            case tabs::Verdict::Waiting: return;
+            case tabs::Verdict::Stopped: g_selfCheckStep = -1; return;   // FAIL or INVALID ends the drill
+            case tabs::Verdict::Passed: break;
+            }
             break;
         case kRowMove: {
             // Aim at the second row: the first row's top edge is also the list's, so a rounding
@@ -1209,13 +1214,17 @@ void Tick(void* scrim, void* list, void* exitBtn) {
             if (!up) { g_selfCheckStep = -1; return; }
             {
                 const std::string chosen = coop::net::master_slots::Selected().label;
-                const std::string& shown = ui::host_session_settings::MasterShown();
-                if (shown == chosen)
-                    UE_LOGW("host_session_settings: SESSION MASTER PASS -- the window names "
-                            "'%s', the master chosen in the browser", shown.c_str());
+                const bool wantLine = chosen == coop::net::master_slots::kCustomLabel;
+                const std::optional<bool> line = ui::host_session_settings::MasterLineShown();
+                if (line.has_value() && *line == wantLine)
+                    UE_LOGW("host_session_settings: SESSION MASTER PASS -- the recap line is %s "
+                            "with '%s' chosen in the browser", wantLine ? "shown" : "hidden",
+                            chosen.c_str());
                 else
-                    UE_LOGE("host_session_settings: SESSION MASTER FAIL -- the window names "
-                            "'%s' while '%s' is chosen", shown.c_str(), chosen.c_str());
+                    UE_LOGE("host_session_settings: SESSION MASTER FAIL -- the recap line reads "
+                            "shown=%d (unread=%d) while '%s' is chosen and it must be %s",
+                            line.value_or(false) ? 1 : 0, line.has_value() ? 0 : 1, chosen.c_str(),
+                            wantLine ? "shown" : "hidden");
             }
             g_holdUntilMs = nowMs + kShotHoldMs;
             break;

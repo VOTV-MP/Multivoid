@@ -113,9 +113,8 @@ CFG_INT(net_fakereorder_ms, "net.fakereorder_ms", "net", 50, 1, 1000, "VOTVCOOP_
 // player runs themselves, the browser's Custom tab. Empty = none set. Read once at start.
 CFG_STRING(net_master_custom, "net.master_custom", "net", "", "VOTVCOOP_NET_MASTER_CUSTOM", false,
     "Your own master server's address (host:port, TLS; http:// for a cleartext test). Adds a Custom "
-    "tab to the server browser.")
+    "tab to the server browser. Read at launch: a change applies after a restart.")
 CFG_ROWFLAGS(net_master_custom, kRowAddress)
-CFG_LABEL(net_master_custom, L10N_MARK("Custom master server"))
 CFG_STRING(net_master, "net.master", "net", "", nullptr, false,
     "Which master the server browser lists and where a game you host is listed: Public or "
     "Custom. Written when you pick a tab in the browser; empty means Public.")

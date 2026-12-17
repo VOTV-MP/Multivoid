@@ -211,9 +211,6 @@ void EndpointCases(Checker& check) {
     check(slots.size() == 2 && slots[0].label == "Public" && slots[1].label == "Custom" &&
               slots[0].url == coop::net::kOfficialMaster && slots[1].url == "203.0.113.9:10443",
           "the two slots: Public, then Custom at its address");
-    check(MS::LogName("203.0.113.9:10443") == "Public" || MS::LogName("203.0.113.9:10443") == "Custom" ||
-              MS::LogName("203.0.113.9:10443") == A("203.0.113.9:10443"),
-          "a master's log name is a label or a marked address");
 }
 
 bool Says(const char* got, const char* want) { return got && std::strcmp(got, want) == 0; }

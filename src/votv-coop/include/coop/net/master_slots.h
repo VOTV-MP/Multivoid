@@ -39,8 +39,9 @@ std::vector<Slot> Compose(const std::string& customText, std::string* rejected);
 
 // How an old multivoid.ini's retired `net.masters` list reads: a comma-separated list of
 // `label=address` entries, `default` standing for the official masters. The first entry whose host
-// is not the project's own is the player's custom master; empty when there is none. Pure.
-std::string FirstCustomOfOldList(const std::string& oldList);
+// is not the project's own is the player's custom master; empty when there is none. `label`, when
+// asked, gets that entry's label ("" for a bare address). Pure.
+std::string FirstCustomOfOldList(const std::string& oldList, std::string* label = nullptr);
 
 // Reads the rows and settles the selection, logging the slots once. Idempotent, and every
 // accessor below runs it on first use, so no reader depends on boot order. A Custom address from
@@ -59,6 +60,10 @@ Slot Selected();
 // from the environment, its label is written to the ini -- file I/O, so a click's cost, not a
 // tick's. False for an index out of range.
 bool Select(int index);
+
+// Whether slot `index`'s address was set but is not one the client can dial: the Custom text, or
+// a lab's Public override. The browser's notice says so instead of "none set".
+bool AddressRejected(int index);
 
 // Whether Select writes the choice to the ini: false while the Custom address is the environment's.
 bool ChoiceIsRemembered();

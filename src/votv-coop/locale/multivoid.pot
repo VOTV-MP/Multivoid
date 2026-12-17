@@ -422,6 +422,11 @@ msgstr ""
 msgid "%s can't be used now."
 msgstr ""
 
+#: src/ui/server_browser_panels.cpp
+#, c-format
+msgid "%s master address is not valid"
+msgstr ""
+
 #: src/ui/cheat_items_pane.cpp
 msgid "(Q closes it too)"
 msgstr ""
@@ -925,10 +930,6 @@ msgstr ""
 
 #: src/ui/custom_content_pane.cpp
 msgid "Custom content from this server..."
-msgstr ""
-
-#: include/coop/config/config_registry_rows.inc
-msgid "Custom master server"
 msgstr ""
 
 #: src/ui/nameplate_pane.cpp

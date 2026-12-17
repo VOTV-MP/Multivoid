@@ -36,6 +36,10 @@ bool EqualsNoCase(const std::string& a, const std::string& b) {
     return true;
 }
 
+// The Public slot's address is the one every earlier release pins: old and new builds meet on it.
+static_assert(std::string_view(kOfficialMaster) == "master.multivoid.dev:10443",
+              "the Public slot must stay on the address every earlier release pins");
+
 // An address without anything after its port, the way the HTTP client dials it (it drops a path).
 std::string WithoutPath(const std::string& url) {
     const size_t scheme = url.find("://");
@@ -84,6 +88,7 @@ struct State {
     std::vector<Slot> slots;
     int selected = kOfficialIndex;
     bool fromEnv = false;   // the Custom address is the environment's (a test's), not the player's
+    bool rejected[2] = {false, false};   // the slot's address was set but not one the client can dial
 };
 std::once_flag g_once;
 std::mutex g_mu;
@@ -120,21 +125,23 @@ void RunSelftest() {
             ++bad;
         }
     }
-    struct OldCase { const char* list; const char* first; const char* what; };
+    struct OldCase { const char* list; const char* first; const char* what; const char* label = ""; };
     static const OldCase kOld[] = {
         {"default", "", "the token alone names no custom master"},
         {"USA=master.multivoid.dev:10443,EU=master2.multivoid.dev:10443", "", "the old official list"},
-        {"default,Home=my.host:10443", "my.host:10443", "a master of one's own after the token"},
-        {"Home=my.host:10443,Other=o.host:1", "my.host:10443", "the first of two"},
+        {"default,Home=my.host:10443", "my.host:10443", "a master of one's own after the token", "Home"},
+        {"Home=my.host:10443,Other=o.host:1", "my.host:10443", "the first of two", "Home"},
         {"http://127.0.0.1:5555", "http://127.0.0.1:5555", "a bare address"},
-        {"A=h:1/v1", "h:1", "a path is dropped"},
-        {"A=h,B=h2:2", "h2:2", "an entry that is no address is skipped"},
+        {"A=h:1/v1", "h:1", "a path is dropped", "A"},
+        {"A=h,B=h2:2", "h2:2", "an entry that is no address is skipped", "B"},
         {"", "", "an empty list"},
     };
     for (const OldCase& c : kOld) {
-        const std::string got = FirstCustomOfOldList(c.list);
-        if (got != c.first) {
-            UE_LOGE("master_slots selftest FAIL: %s -- '%s' gave '%s'", c.what, c.list, got.c_str());
+        std::string gotLabel;
+        const std::string got = FirstCustomOfOldList(c.list, &gotLabel);
+        if (got != c.first || gotLabel != c.label) {
+            UE_LOGE("master_slots selftest FAIL: %s -- '%s' gave '%s' labelled '%s'", c.what, c.list,
+                    got.c_str(), gotLabel.c_str());
             ++bad;
         }
     }
@@ -149,20 +156,27 @@ void InitOnce() {
     const bool fromEnv = !::coop::config::ReadEnv(customRow.row->envVar).empty();
     std::string rejected;
     std::vector<Slot> slots = Compose(::coop::config::ResolveString(customRow), &rejected);
+    bool slotRejected[2] = {false, !rejected.empty()};
     if (!rejected.empty())
         UE_LOGW("master_slots: net.master_custom was skipped -- %s", rejected.c_str());
-    // A lab's Public master: a test run never reaches production. An address the client cannot
-    // dial leaves the Public slot with none, so nothing is contacted and each contact fails where
-    // it is made.
+    // A lab's Public master: a test run never reaches production. Read only under the dev switch,
+    // [dev] devkeys with the master switch on (the gate ui/dev_menu's Init latches), which a
+    // player's ini does not hold, so the label "Public" cannot be pointed elsewhere by an env
+    // variable alone. An address the client cannot dial leaves the Public slot with none, so
+    // nothing is contacted and each contact fails where it is made.
     const auto& overrideRow = ::coop::config_registry::rows::public_master_override;
+    const bool devSwitch = ::coop::config::MasterEnabled() &&
+                           ::coop::config::ResolveFlag(::coop::config_registry::rows::devkeys);
     const std::string publicOverride =
-        ::coop::config::MasterEnabled() ? Trim(::coop::config::ResolveString(overrideRow)) : std::string();
+        devSwitch ? Trim(::coop::config::ResolveString(overrideRow)) : std::string();
     if (!publicOverride.empty()) {
         std::string overrideRejected;
         slots[kOfficialIndex].url = Compose(publicOverride, &overrideRejected)[kCustomIndex].url;
-        if (slots[kOfficialIndex].url.empty())
+        if (slots[kOfficialIndex].url.empty()) {
+            slotRejected[kOfficialIndex] = true;
             UE_LOGE("master_slots: %s names no usable master (%s) -- the Public slot has none this run",
                     overrideRow.row->envVar, overrideRejected.c_str());
+        }
     }
     int selected = kOfficialIndex;
     if (fromEnv) {
@@ -207,6 +221,8 @@ void InitOnce() {
     g_state.slots = std::move(slots);
     g_state.selected = selected;
     g_state.fromEnv = fromEnv;
+    g_state.rejected[0] = slotRejected[0];
+    g_state.rejected[1] = slotRejected[1];
 }
 
 void EnsureInit() { std::call_once(g_once, InitOnce); }
@@ -228,7 +244,8 @@ std::vector<Slot> Compose(const std::string& customText, std::string* rejected) 
     return out;
 }
 
-std::string FirstCustomOfOldList(const std::string& oldList) {
+std::string FirstCustomOfOldList(const std::string& oldList, std::string* label) {
+    if (label) label->clear();
     size_t pos = 0;
     while (pos <= oldList.size()) {
         size_t comma = oldList.find(',', pos);
@@ -240,6 +257,7 @@ std::string FirstCustomOfOldList(const std::string& oldList) {
         const std::string url = WithoutPath(Trim(eq == std::string::npos ? entry : entry.substr(eq + 1)));
         if (!AddressProblem(url).empty()) continue;
         if (endpoint_log::IsOfficialHost(HostOf(url))) continue;
+        if (label && eq != std::string::npos) *label = Trim(entry.substr(0, eq));
         return url;
     }
     return {};
@@ -292,6 +310,12 @@ bool Select(int index) {
         UE_LOGW("master_slots: showing %s, but multivoid.ini could not remember it -- the next "
                 "launch opens on the slot it had", chosen.label.c_str());
     return true;
+}
+
+bool AddressRejected(int index) {
+    EnsureInit();
+    std::lock_guard<std::mutex> lk(g_mu);
+    return index >= 0 && index < 2 && g_state.rejected[index];
 }
 
 bool ChoiceIsRemembered() {

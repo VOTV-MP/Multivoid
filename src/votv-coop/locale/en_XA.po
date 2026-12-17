@@ -347,6 +347,10 @@ msgstr "[[%s (you)]]"
 msgid "%s can't be used now."
 msgstr "[[%s can't be used now.]]"
 
+#, c-format
+msgid "%s master address is not valid"
+msgstr "[[%s master address is not valid]]"
+
 msgid "(Q closes it too)"
 msgstr "[[(Q closes it too)]]"
 
@@ -727,9 +731,6 @@ msgstr "[[Custom content]]"
 
 msgid "Custom content from this server..."
 msgstr "[[Custom content from this server...]]"
-
-msgid "Custom master server"
-msgstr "[[Custom master server]]"
 
 msgid "Custom nickname color"
 msgstr "[[Custom nickname color]]"

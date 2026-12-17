@@ -355,10 +355,15 @@ void Sync(bool force) {
     // standing empty, and the status pane has neither a count nor a wait to state.
     const bool noMaster = slots::Selected().url.empty();
     if (noMaster) {
+        // A set address the client cannot dial is not "none set": the notice says which.
         char none[320];
-        l10n::Fmt(none, sizeof(none),
-                  l10n::T("No custom master server set. Set its address in %s."),
-                  slots::kCustomMasterPlace);
+        if (slots::AddressRejected(slots::SelectedIndex()))
+            l10n::Fmt(none, sizeof(none), l10n::T("%s master address is not valid"),
+                      slots::Selected().label.c_str());
+        else
+            l10n::Fmt(none, sizeof(none),
+                      l10n::T("No custom master server set. Set its address in %s."),
+                      slots::kCustomMasterPlace);
         g_listNotice.Set(none);
         g_sCount.Set(std::string());
         g_sFresh.Set(std::string());
@@ -415,7 +420,7 @@ void Sync(bool force) {
     const int fails = sm::FetchFailures();
     char alarm[320];
     alarm[0] = '\0';
-    if (fails >= 2) {
+    if (fails >= kUnreachableAlarmFailures) {
         l10n::Fmt(alarm, sizeof(alarm),
                   l10n::T("Cannot reach the %s server list. Try another list above, or check "
                           "your connection."), slots::Selected().label.c_str());

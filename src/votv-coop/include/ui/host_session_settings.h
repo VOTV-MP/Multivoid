@@ -17,6 +17,7 @@
 
 #include "coop/session/session_manager.h"
 
+#include <optional>
 #include <string>
 
 namespace ui::host_session_settings {
@@ -63,9 +64,9 @@ int   ConnMode();
 // needs the characters lives outside this module.
 int PasswordLength();
 
-// The master label the window named when it was last shown: the chosen slot, which is where
-// the Host button announces. Empty before the first showing.
-const std::string& MasterShown();
+// Whether the recap names the master, read off the widget: only a Custom slot is named, since the
+// Public one is the default and needs no line. Empty when the line's widget is not there.
+std::optional<bool> MasterLineShown();
 
 // Driven from the main-menu tick observer, beside the browser's and the hosting window's.
 void OnMenuTick(void* menu, void* switcher);

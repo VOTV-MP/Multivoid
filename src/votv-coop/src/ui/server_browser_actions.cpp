@@ -252,9 +252,11 @@ void SyncEnabled() {
     const bool hasMaster = !coop::net::master_slots::Selected().url.empty();
     // Written on a change only: the setter is a UFunction dispatch, and this runs per repaint.
     if (g_enabledFor == (hasMaster ? 1 : 0)) return;
-    if (g_connect) U::SetWidgetEnabled(g_connect, hasMaster);
-    if (g_host)    U::SetWidgetEnabled(g_host, hasMaster);
-    g_enabledFor = hasMaster ? 1 : 0;
+    // The latch is set only when both writes landed, so a refused one is tried again next repaint.
+    if (!g_connect || !g_host) return;
+    const bool wroteConnect = U::SetWidgetEnabled(g_connect, hasMaster);
+    const bool wroteHost    = U::SetWidgetEnabled(g_host, hasMaster);
+    if (wroteConnect && wroteHost) g_enabledFor = hasMaster ? 1 : 0;
 }
 
 void Forget() {

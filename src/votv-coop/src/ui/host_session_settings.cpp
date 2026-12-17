@@ -80,9 +80,6 @@ using ue_wrap::FLinearColor;
 // ---- state (game thread only unless marked) ----
 void* g_menu     = nullptr;
 void* g_switcher = nullptr;
-// The master the recap last named: its label, for the self-check (MasterShown).
-std::string g_shownMaster;
-
 // Read through these, never off `chosen`: the index-to-meaning mapping lives in one place.
 bool IsLocked() { return g_who.chosen == 1; }
 bool IsListed() { return g_vis.chosen == 0; }
@@ -458,9 +455,8 @@ NS::PageOwner::ShowResult Show() {
     // the announce. The line names it only when it is the player's own (the address is not the
     // player's concern here); the public master is the default and needs no line.
     const coop::net::master_slots::Slot shown = coop::net::master_slots::Selected();
-    g_shownMaster = shown.label;
     const bool custom = shown.label == coop::net::master_slots::kCustomLabel;
-    SetText(g_recapMaster, custom ? L"Master server: " + Widen(g_shownMaster) : std::wstring(), kDim);
+    SetText(g_recapMaster, custom ? L"Master server: " + Widen(shown.label) : std::wstring(), kDim);
     E::SetWidgetVisibility(g_recapMaster, custom ? 0 : 1);   // Visible / Collapsed: no blank line
 
     // The lock and the password come back the way they were left.
@@ -524,7 +520,11 @@ int PasswordLength() {
     return static_cast<int>(TF::Text(g_pwField).size());
 }
 
-const std::string& MasterShown() { return g_shownMaster; }
+std::optional<bool> MasterLineShown() {
+    const std::optional<uint8_t> vis = U::WidgetVisibility(g_recapMaster);
+    if (!vis.has_value()) return std::nullopt;
+    return *vis == 0;   // ESlateVisibility::Visible, as set above; Collapsed is 1
+}
 
 void OnMenuTick(void* menu, void* switcher) {
     if (!Armed() || !menu || !switcher) return;

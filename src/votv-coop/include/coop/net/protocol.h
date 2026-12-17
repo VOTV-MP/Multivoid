@@ -46,7 +46,7 @@ static_assert(kDefaultPort == 47621,
               "kDefaultDirectAddr spells kDefaultPort out -- update both, or the "
               "direct-connect box teaches a port nothing listens on");
 
-// The official master server, the "Multivoid" slot (coop/net/master_slots.h). There is ONE: a
+// The official master server, the "Public" slot (coop/net/master_slots.h). There is ONE: a
 // player far from it uses a master of their own (net.master_custom), Direct connect or a VPN LAN.
 // A public connection endpoint, not a secret: the master hands out its own signaling token and
 // TURN credentials, never compiled in. The URL grammar is schemeless = secure: a bare host:port

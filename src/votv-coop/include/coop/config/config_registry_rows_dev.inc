@@ -14,8 +14,9 @@ CFG_STRING(save, "save", "dev", "s_may2026", "VOTVCOOP_SAVE", false,
 CFG_STRING(public_master_override, "public_master_override", "dev", "", "VOTVCOOP_DEV_PUBLIC_MASTER", false,
     "Test framework: the address the Public tab's master answers at instead of the production one "
     "(host:port, TLS; http:// for a cleartext fixture), so a lab run never contacts the production "
-    "master. Empty means the production master. Read once at start; ignored while the master "
-    "switch is off. An address the client cannot dial leaves the Public slot with none, so nothing "
+    "master. Empty means the production master. Read once at start, and only while the dev switch "
+    "([dev] devkeys, with the master switch on) is on, so a player's ini without it never "
+    "redirects the Public tab. An address the client cannot dial leaves the Public slot with none, so nothing "
     "is contacted and every contact fails where it is made.")
 CFG_ROWFLAGS(public_master_override, kRowAddress)
 CFG_FLAG(fresh_boot, "fresh_boot", "dev", false, "VOTVCOOP_FRESH",

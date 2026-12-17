@@ -16,6 +16,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/umg_build.h"
 
+#include <cstdio>
 #include <optional>
 #include <string>
 #include <vector>
@@ -53,7 +54,8 @@ bool Aim(bool toOther, float& absX, float& absY) {
     // Public slot answers, and the click is not made while it still names the production master.
     if (coop::net::master_slots::List()[static_cast<size_t>(want)].url == coop::net::kOfficialMaster) {
         UE_LOGE("server_browser_tabs: TABS FAIL -- the '%s' tab is the production master, which a "
-                "test must not contact: set VOTVCOOP_DEV_PUBLIC_MASTER to a fixture",
+                "test must not contact: set VOTVCOOP_DEV_PUBLIC_MASTER to a fixture "
+                "(it is read only with [dev] devkeys=1)",
                 coop::net::master_slots::List()[static_cast<size_t>(want)].label.c_str());
         return false;
     }
@@ -63,6 +65,14 @@ bool Aim(bool toOther, float& absX, float& absY) {
         UE_LOGE("server_browser_tabs: TABS FAIL -- tab %d reports no usable geometry "
                 "(%p %.0fx%.0f): the master cannot be changed by pointer",
                 want, tab, sz.X, sz.Y);
+        return false;
+    }
+    // The Public slot is the one a lab must point at a fixture: with no address it has nothing to show
+    // and would pass as a slot with no master, which only the Custom slot may be.
+    if (want == coop::net::master_slots::kOfficialIndex &&
+        coop::net::master_slots::List()[static_cast<size_t>(want)].url.empty()) {
+        UE_LOGE("server_browser_tabs: TABS FAIL -- the Public slot has no address: the dev override "
+                "VOTVCOOP_DEV_PUBLIC_MASTER is set to something the client cannot dial");
         return false;
     }
     const coop::config::IniSelftestRead before = coop::config::SelftestReadLiveValue(
@@ -76,52 +86,72 @@ bool Aim(bool toOther, float& absX, float& absY) {
     return true;
 }
 
-bool Verify(bool toOther, bool holdExpired) {
-    // The whole path, not the handler: the choice, the ini line a restart reads it back
-    // from, and what the screen shows for THAT slot. A slot with an address holds the list
-    // of the master it names, whose lobby names are not the ones the other tab held (the rig's two
-    // masters list different names), with Connect and Host enabled; a Custom slot with none holds
-    // no list, shows the notice and has both buttons disabled.
+Verdict Verify(bool toOther, bool holdExpired) {
+    // The whole path, not the handler: the choice, the ini line a restart reads it back from, and
+    // what the screen shows for THAT slot. A slot with an address holds the list of the master it
+    // names, whose lobby names are not the ones the other tab held (the rig's two masters list
+    // different names), with Connect and Host enabled; a Custom slot with none holds no list,
+    // shows the notice and has both buttons disabled.
     const int want = toOther ? 1 - g_tabFrom : g_tabFrom;
     const auto masters = coop::net::master_slots::List();
     const std::string label = masters[static_cast<size_t>(want)].label;
     const std::string& wantUrl = masters[static_cast<size_t>(want)].url;
-    std::vector<coop::net::lobby::LobbyRow> rows;
-    coop::session_manager::CopyRows(rows);
-    const bool chosen = coop::net::master_slots::SelectedIndex() == want;
-    const bool listOk = wantUrl.empty() ? rows.empty()
-                                        : (!rows.empty() && JoinedNames(rows) != g_namesBefore);
     const bool addressed = !wantUrl.empty();
-    const auto noticeVis = U::WidgetVisibility(ui::server_browser_panels::ListNotice());
-    const bool noticeOk = noticeVis.has_value() && ((*noticeVis == 0) == !addressed);
-    const bool buttonsOk =
-        U::WidgetIsEnabled(ui::server_browser_actions::ConnectButton()) == std::optional<bool>(addressed) &&
-        U::WidgetIsEnabled(ui::server_browser_actions::HostButton()) == std::optional<bool>(addressed);
-    const bool fromIt = listOk && noticeOk && buttonsOk;
-    if ((!chosen || !fromIt) && !holdExpired) return false;   // the fetch is out
+    const char* verdict = toOther ? "TABS" : "TABS BACK";
+    auto stop = [&](bool fail, const char* what) {
+        if (fail) UE_LOGE("server_browser_tabs: %s FAIL -- after a real click on '%s': %s", verdict, label.c_str(), what);
+        else      UE_LOGE("server_browser_tabs: %s INVALID -- after a real click on '%s': %s (the wait ran "
+                          "out with nothing decided)", verdict, label.c_str(), what);
+        return Verdict::Stopped;
+    };
+    // The click is a posted mouse event the game takes up on its own turn, so a slot not yet
+    // chosen is a wait, not a verdict.
+    if (coop::net::master_slots::SelectedIndex() != want)
+        return holdExpired ? stop(false, "the click never chose the tab") : Verdict::Waiting;
+
+    // Written inside the click handler, so it is decidable the moment the tab is chosen.
     const coop::config::IniSelftestRead r = coop::config::SelftestReadLiveValue(
         ::coop::config_registry::rows::net_master.row->key);
     const std::string saved = r.found ? r.value : std::string();
     // The ini keeps the choice only when the list is the player's own; one from the
     // environment (a test's) must leave the player's saved choice as it was.
     const bool remembers = coop::net::master_slots::ChoiceIsRemembered();
-    const bool iniRight = remembers ? (saved == label) : (saved == g_tabIniBefore);
-    const char* verdict = toOther ? "TABS" : "TABS BACK";
-    if (chosen && fromIt && iniRight)
-        UE_LOGW("server_browser_tabs: %s PASS -- a real click on the '%s' tab chose it, "
-                "net.master='%s' (%s), and the screen shows %s (%zu server(s))",
-                verdict, label.c_str(), saved.c_str(),
-                remembers ? "written" : "untouched: the Custom address is the environment's",
-                addressed ? "that master's list, Connect and Host enabled"
-                          : "the no-master notice, Connect and Host disabled",
-                rows.size());
-    else
-        UE_LOGE("server_browser_tabs: %s FAIL -- after a real click on '%s': chosen=%d, "
-                "list=%d (%zu rows), notice=%d, buttons=%d, net.master='%s', expected "
-                "'%s'. All must hold.", verdict, label.c_str(), chosen ? 1 : 0,
-                listOk ? 1 : 0, rows.size(), noticeOk ? 1 : 0, buttonsOk ? 1 : 0,
-                saved.c_str(), remembers ? label.c_str() : g_tabIniBefore.c_str());
-    return true;
+    if (remembers ? (saved != label) : (saved != g_tabIniBefore)) {
+        char what[256];
+        std::snprintf(what, sizeof(what), "net.master is '%s', expected '%s'", saved.c_str(),
+                      remembers ? label.c_str() : g_tabIniBefore.c_str());
+        return stop(true, what);
+    }
+
+    std::vector<coop::net::lobby::LobbyRow> rows;
+    coop::session_manager::CopyRows(rows);
+    const auto noticeVis = U::WidgetVisibility(ui::server_browser_panels::ListNotice());
+    const bool noticeOk = noticeVis.has_value() && ((*noticeVis == 0) == !addressed);
+    const bool buttonsOk =
+        U::WidgetIsEnabled(ui::server_browser_actions::ConnectButton()) == std::optional<bool>(addressed) &&
+        U::WidgetIsEnabled(ui::server_browser_actions::HostButton()) == std::optional<bool>(addressed);
+    if (addressed && rows.empty()) {
+        // No list, and the master has not answered: the panes' own alarm is the event that says it never will.
+        if (coop::session_manager::FetchFailures() >= ui::server_browser_panels::kUnreachableAlarmFailures)
+            return stop(true, "the master did not answer, so no list arrived");
+        return holdExpired ? stop(false, "no list has arrived yet") : Verdict::Waiting;
+    }
+    if (addressed && JoinedNames(rows) == g_namesBefore)
+        return stop(true, "the list that arrived holds the lobby names the other tab held: the wrong "
+                          "master's list");
+    if (!addressed && !rows.empty())
+        return stop(true, "a slot with no master holds rows");
+    if (!noticeOk || !buttonsOk)   // the panes repaint at 1 Hz: a wait, then INVALID at the bound
+        return holdExpired ? stop(false, "the notice or the buttons did not settle") : Verdict::Waiting;
+
+    UE_LOGW("server_browser_tabs: %s PASS -- a real click on the '%s' tab chose it, "
+            "net.master='%s' (%s), and the screen shows %s (%zu server(s))",
+            verdict, label.c_str(), saved.c_str(),
+            remembers ? "written" : "untouched: the Custom address is the environment's",
+            addressed ? "that master's list, Connect and Host enabled"
+                      : "the no-master notice, Connect and Host disabled",
+            rows.size());
+    return Verdict::Passed;
 }
 
 }  // namespace ui::server_browser_selftest::tabs
