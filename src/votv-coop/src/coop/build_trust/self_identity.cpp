@@ -206,6 +206,8 @@ bool SelfIsOfficial() {
                              coop::config::ResolveFlag(coop::config_registry::rows::build_trust_test_key));
 }
 
+// The word is appended straight after the build number, so its leading space is part of the msgid: a translation keeps
+// it. The template has no comment channel, so this is the translators' note.
 const char* StatusSuffix() { return SelfIsOfficial() ? "" : l10n::T(" (unofficial build)"); }
 
 std::string SelfShaHex() {

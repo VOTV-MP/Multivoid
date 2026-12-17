@@ -237,6 +237,8 @@ std::string DisplayVersion() {
     // this every frame.
     // The running game build is decided at boot, before the menu's first call: a game this Multivoid was not
     // made for carries the mark wherever the label is shown.
+    // The two tag words (" (unofficial build)", " (untested game version)") follow the build number directly, so each
+    // keeps the leading space in its msgid and in a translation. The template has no comment channel for this note.
     static const std::string kLabel = [] {
         char label[160];
         l10n::Fmt(label, sizeof(label), l10n::T("Multivoid %1$s b%2$d%3$s%4$s"), coop::version::kGameTarget,
