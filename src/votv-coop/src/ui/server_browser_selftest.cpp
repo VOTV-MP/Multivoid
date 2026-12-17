@@ -9,22 +9,17 @@
 #include "coop/input/input_owner.h"    // synthesized input only lands in a FOREGROUND window
 #include "ui/imgui_overlay.h"          // CaptureOwners() -- who is eating the mouse
 #include "ui/server_browser_actions.h"  // the HOST button this drives
-#include "ui/server_browser_tabs.h"     // the master tabs the TABS phases click
-#include "ui/server_browser_panels.h"   // the no-master notice the TABS phases read
+#include "ui/server_browser_selftest_tabs.h"  // the master-tab phases
 #include "ui/server_browser_rows.h"     // ShownRows -- the rows a shot can aim at
 #include "ui/native_screen.h"          // CursorOverWidget -- the kit's one hit test
 #include "ui/browser_input_screens.h"  // the input windows the last phases drive
 #include "ui/host_session_settings.h"  // ...and what NEXT must open, one step further
 #include "ui/host_window_native.h"     // ...and what it must open
 
-#include "coop/config/config.h"           // the ini line a tab click must have written
-#include "coop/config/config_registry.h"
 #include "coop/config/config_selftest.h"
-#include "coop/net/lobby_client.h"        // LobbyRow -- the rows a tab click must bring
 #include "coop/net/lobby_password.h"      // kGeneratedLength -- what a minted password measures
 #include "coop/net/master_slots.h"
 #include "coop/dev/game_window.h"          // PostChar / PostKeyPress -- the keys the typing phase sends
-#include "coop/session/session_manager.h"  // CopyRows
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/log.h"
@@ -211,10 +206,6 @@ uint64_t g_holdUntilMs       = 0;
 // The Direct connect address as the typing phase found it, so the expected text is the prefill plus
 // what was typed rather than a literal.
 std::string g_typePrefill;
-// The ini's net.master before a tab click, which a Custom address from the environment must leave as it was.
-std::string g_tabIniBefore;
-// The slot shown when the TABS phases began: the TABS BACK click returns to it.
-int g_tabFrom = 0;
 // A skin shot's aim has been checked on this hold (the first tick after the aim, see kSkinHoldOther).
 bool     g_skinAimChecked    = false;
 // The session phase has seen the version warning in THIS run. A gate, unlike the other per-run
@@ -626,29 +617,12 @@ void Tick(void* scrim, void* list, void* exitBtn) {
         }
         case kTabAimOther:
         case kTabAimBack: {
-            // The first click goes to the slot not shown, the second back to the one that was.
-            const bool toOther = (g_selfCheckStep == kTabAimOther);
-            if (toOther) g_tabFrom = coop::net::master_slots::SelectedIndex();
-            const int want = toOther ? 1 - g_tabFrom : g_tabFrom;
-            if (ui::server_browser_tabs::Count() != 2) {
-                UE_LOGE("server_browser_tabs: TABS FAIL -- the browser built %d tab(s), not Public "
-                        "and Custom", ui::server_browser_tabs::Count());
+            float x = 0.f, y = 0.f;
+            if (!tabs::Aim(g_selfCheckStep == kTabAimOther, x, y)) {
                 g_selfCheckStep = kRowMove - 1;
                 return;
             }
-            void* tab = ui::server_browser_tabs::Tab(want);
-            ue_wrap::FVector2D tl{}, sz{};
-            if (!tab || !U::WidgetScreenRect(tab, tl, sz) || sz.X < 1.f || sz.Y < 1.f) {
-                UE_LOGE("server_browser_tabs: TABS FAIL -- tab %d reports no usable geometry "
-                        "(%p %.0fx%.0f): the master cannot be changed by pointer",
-                        want, tab, sz.X, sz.Y);
-                g_selfCheckStep = kRowMove - 1;
-                return;
-            }
-            const coop::config::IniSelftestRead before = coop::config::SelftestReadLiveValue(
-                ::coop::config_registry::rows::net_master.row->key);
-            g_tabIniBefore = before.found ? before.value : std::string();
-            PlaceCursorOnAbsolute(tl.X + sz.X * 0.5f, tl.Y + sz.Y * 0.5f);
+            PlaceCursorOnAbsolute(x, y);
             break;
         }
         case kTabDownOther:
@@ -661,56 +635,9 @@ void Tick(void* scrim, void* list, void* exitBtn) {
             g_holdUntilMs = nowMs + kRowWaitMs;
             break;
         case kTabVerifyOther:
-        case kTabVerifyBack: {
-            // The whole path, not the handler: the choice, the ini line a restart reads it back
-            // from, and what the screen shows for THAT slot. A slot with an address holds the list
-            // of the master it names (rows too, for a Custom one: the rig's master has rows; the
-            // public one answers whatever it lists) with Connect and Host enabled; a Custom slot
-            // with none holds no list, shows the notice and has both buttons disabled.
-            const bool toOther = (g_selfCheckStep == kTabVerifyOther);
-            const int want = toOther ? 1 - g_tabFrom : g_tabFrom;
-            const auto masters = coop::net::master_slots::List();
-            const std::string label = masters[static_cast<size_t>(want)].label;
-            const std::string& wantUrl = masters[static_cast<size_t>(want)].url;
-            std::vector<coop::net::lobby::LobbyRow> rows;
-            std::string listMaster;
-            coop::session_manager::CopyRows(rows, &listMaster);
-            const bool chosen = coop::net::master_slots::SelectedIndex() == want;
-            const bool listOk = listMaster == wantUrl &&
-                                (wantUrl.empty() || label == coop::net::master_slots::kOfficialLabel ||
-                                 !rows.empty());
-            const bool addressed = !wantUrl.empty();
-            const auto noticeVis = U::WidgetVisibility(ui::server_browser_panels::ListNotice());
-            const bool noticeOk = noticeVis.has_value() && ((*noticeVis == 0) == !addressed);
-            const bool buttonsOk =
-                U::WidgetIsEnabled(ui::server_browser_actions::ConnectButton()) == std::optional<bool>(addressed) &&
-                U::WidgetIsEnabled(ui::server_browser_actions::HostButton()) == std::optional<bool>(addressed);
-            const bool fromIt = listOk && noticeOk && buttonsOk;
-            if ((!chosen || !fromIt) && nowMs < g_holdUntilMs) return;   // the fetch is out
-            const coop::config::IniSelftestRead r = coop::config::SelftestReadLiveValue(
-                ::coop::config_registry::rows::net_master.row->key);
-            const std::string saved = r.found ? r.value : std::string();
-            // The ini keeps the choice only when the list is the player's own; one from the
-            // environment (a test's) must leave the player's saved choice as it was.
-            const bool remembers = coop::net::master_slots::ChoiceIsRemembered();
-            const bool iniRight = remembers ? (saved == label) : (saved == g_tabIniBefore);
-            const char* verdict = toOther ? "TABS" : "TABS BACK";
-            if (chosen && fromIt && iniRight)
-                UE_LOGW("server_browser_tabs: %s PASS -- a real click on the '%s' tab chose it, "
-                        "net.master='%s' (%s), and the screen shows %s (%zu server(s))",
-                        verdict, label.c_str(), saved.c_str(),
-                        remembers ? "written" : "untouched: the Custom address is the environment's",
-                        addressed ? "that master's list, Connect and Host enabled"
-                                  : "the no-master notice, Connect and Host disabled",
-                        rows.size());
-            else
-                UE_LOGE("server_browser_tabs: %s FAIL -- after a real click on '%s': chosen=%d, "
-                        "list=%d (%zu rows), notice=%d, buttons=%d, net.master='%s', expected "
-                        "'%s'. All must hold.", verdict, label.c_str(), chosen ? 1 : 0,
-                        listOk ? 1 : 0, rows.size(), noticeOk ? 1 : 0, buttonsOk ? 1 : 0,
-                        saved.c_str(), remembers ? label.c_str() : g_tabIniBefore.c_str());
+        case kTabVerifyBack:
+            if (!tabs::Verify(g_selfCheckStep == kTabVerifyOther, nowMs >= g_holdUntilMs)) return;
             break;
-        }
         case kRowMove: {
             // Aim at the second row: the first row's top edge is also the list's, so a rounding
             // error there would be the harness's failure. One and a half rows down is unambiguous.

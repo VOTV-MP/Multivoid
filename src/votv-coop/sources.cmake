@@ -459,6 +459,7 @@ set(VOTVCOOP_SOURCES
     src/ui/server_browser_tabs.cpp
     src/ui/server_browser_surface.cpp
     src/ui/server_browser_selftest.cpp
+    src/ui/server_browser_selftest_tabs.cpp
     src/ui/boot_warning_dialog.cpp
     src/ui/game_build_dialog.cpp
     src/ui/content_offer_dialog.cpp
