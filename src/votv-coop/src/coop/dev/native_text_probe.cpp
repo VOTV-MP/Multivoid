@@ -17,6 +17,7 @@
 #include <windows.h>
 
 #include <cstdio>
+#include <cstring>
 #include <string>
 
 namespace coop::dev::native_text_probe {
@@ -38,7 +39,7 @@ UE_FACT_FN(kRowProbeSetInputModeUiOnlyEx, "native_text_probe", L"WidgetBlueprint
            L"SetInputMode_UIOnlyEx", Declared);
 
 // How a rung hands the box its focus, and how the keys are posted.
-enum class Focus { KeyboardSameTick, Keyboard, User, InputMode };
+enum class Focus { KeyboardSameTick, Keyboard, User, InputMode, UserSameTick, None };
 struct Rung {
     const char* tag;
     const char* name;
@@ -51,6 +52,8 @@ constexpr Rung kRungs[] = {
     {"R2", "user_focus", Focus::User,             false},
     {"R3", "input_mode", Focus::InputMode,        false},
     {"R4", "keydown",    Focus::Keyboard,         true},
+    {"R5", "user_same_tick", Focus::UserSameTick, false},   // the shape a click handler would use
+    {"R6", "no_focus",   Focus::None,             false},   // the red: keys with no focus call
 };
 constexpr int kRungCount = static_cast<int>(sizeof(kRungs) / sizeof(kRungs[0]));
 
@@ -58,9 +61,9 @@ constexpr int kRungCount = static_cast<int>(sizeof(kRungs) / sizeof(kRungs[0]));
 // that ran before it (one pass read R2 TOOK between three EMPTY keyboard-focus rungs).
 constexpr int kPasses = 3;
 constexpr int kOrder[kPasses][kRungCount] = {
-    {0, 1, 2, 3, 4},
-    {2, 4, 1, 3, 0},
-    {4, 3, 0, 2, 1},
+    {0, 1, 2, 3, 4, 5, 6},
+    {5, 6, 2, 4, 1, 3, 0},
+    {6, 4, 3, 0, 5, 2, 1},
 };
 constexpr int kStepCount = kPasses * kRungCount;
 
@@ -242,6 +245,10 @@ bool FocusAndType(const Rung& r) {
             std::snprintf(g_note, sizeof(g_note), "SetKeyboardFocus=%d", ok ? 1 : 0);
             break;
         }
+        case Focus::None:
+            std::snprintf(g_note, sizeof(g_note), "no focus call");
+            break;
+        case Focus::UserSameTick:
         case Focus::User: {
             if (!g_pc) { RungInvalid("no local PlayerController to focus for"); return false; }
             const bool ok = CallSetUserFocus(g_box, g_pc);
@@ -254,6 +261,11 @@ bool FocusAndType(const Rung& r) {
             std::snprintf(g_note, sizeof(g_note), "SetInputMode_UIOnlyEx(box)=%d", ok ? 1 : 0);
             break;
         }
+    }
+    {
+        const size_t n = std::strlen(g_note);
+        std::snprintf(g_note + n, sizeof(g_note) - n, " fg=%d",
+                      ::GetForegroundWindow() == ::GetActiveWindow() ? 1 : 0);
     }
     if (!PostKeys(r.realKeys)) {
         RungInvalid("no active window to post to, so nothing was typed");
@@ -280,7 +292,7 @@ void ReadRung(const Rung& r) {
                                                          : " | RESTORE FAILED";
 
     char took_s[96];
-    if (took) std::snprintf(took_s, sizeof(took_s), "TOOK '%ls'", got.c_str());
+    if (took) std::snprintf(took_s, sizeof(took_s), "TOOK %zu chars", got.size());
     else      std::snprintf(took_s, sizeof(took_s), "EMPTY");
     UE_LOGW("[native_text_probe] RUNG %s %s: %s | %s | layout=%s | advisory "
             "HasKeyboardFocus=%s%d HasFocusedDescendants=%s%d HasAnyUserFocus=%s%d%s",
@@ -309,7 +321,7 @@ void Tick(void* panel) {
             }
             g_pc = LocalController(panel);
             UE_LOGW("[native_text_probe] ladder starts, local PlayerController %s",
-                    g_pc ? "resolved" : "NOT resolved (R2 and R3 will be INVALID)");
+                    g_pc ? "resolved" : "NOT resolved (R2, R3 and R5 will be INVALID)");
             g_phase = Phase::Build;
             return;
 
@@ -329,7 +341,8 @@ void Tick(void* panel) {
             CallTextFn(g_box, L"SetText", L"InText", L"");
             g_layoutMode = 0;
             g_waited = 0;
-            if (r.focus == Focus::KeyboardSameTick) {
+            if (r.focus == Focus::KeyboardSameTick || r.focus == Focus::UserSameTick ||
+                r.focus == Focus::None) {
                 // The control: the original recipe, focus in the very tick of the AddChild.
                 if (!FocusAndType(r)) return;
                 g_phase = Phase::Settle;
