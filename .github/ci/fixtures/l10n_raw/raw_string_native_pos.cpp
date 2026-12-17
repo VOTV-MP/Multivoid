@@ -1,6 +1,6 @@
-// expect: raw-string 12
+// expect: raw-string 13
 // fixture-path: src/votv-coop/src/ui/native_fixture.cpp
-// Three strings no call names (a table, a local) and nine strings that flow into a sink.
+// Three strings no call names (a table, a local) and ten strings that flow into a sink.
 const wchar_t* kTitle = L"A local the screen reads later";
 inline constexpr HC::Answer kWho[1] = {
     {L"Anyone can join", L"Your session is open to everyone."},
@@ -15,4 +15,5 @@ void Build(void* panel, void* col, void* shell, void* footRow, void* donor) {
     NS::BuildWindowShell(shell, 600.f, 400.f, L"Session settings", out);
     SetStatus(Widen(std::string("Host failed: ") + info.text), kBad);
     E::InjectCanvasButton(buttonStart, L"Multiplayer", &btn);
+    sm::SetHostStatus("Hosting started", sm::HostStatusKind::Info);
 }

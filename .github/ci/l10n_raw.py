@@ -255,12 +255,14 @@ def run_scan(root, allow_text):
     allow = load_allow(allow_text)
     used = [0] * len(allow)
     res = {"surfaces": {s: {"files": 0, "hits": [], "allowed": [], "waived": []} for s in FLOW_SURFACES}, "errors": [],
-           "allow": allow, "used": used, "malformed": malformed_allow(allow_text)}
+           "allow": allow, "used": used, "malformed": malformed_allow(allow_text), "entries": {}}
     seen_files = {}
     for surface in FLOW_SURFACES:
         for d, globs in SURFACE_DIRS[surface]:
             for g in globs:
-                for path in sorted((root / d).rglob(g)):
+                found = sorted((root / d).rglob(g))
+                res["entries"][(surface, d, g)] = len(found)
+                for path in found:
                     seen_files.setdefault(path.relative_to(root).as_posix(), set()).add(surface)
     for rel, surfaces in sorted(seen_files.items()):
         try:
@@ -304,11 +306,15 @@ def render(res):
             for n in res["malformed"]]
     empty = [s for s in FLOW_SURFACES if res["surfaces"][s]["files"] == 0]
     out += ["error: the %s surface read no file (a folder was renamed, or --root is wrong)" % s for s in empty]
+    # Each scanned folder and glob must read a file of its own: a surface that still reads src/ui reads 183 files
+    # after the session files or the world boot were renamed away.
+    gone = [k for k, n in sorted(res.get("entries", {}).items()) if n == 0]
+    out += ["error: the %s surface read no file under %s (%s): renamed or moved?" % k for k in gone]
     for s in FLOW_SURFACES:
         r = res["surfaces"][s]
         out.append("  %-7s %3d file(s)  %4d hit(s)  %4d allowed  %3d waived"
                    % (s, r["files"], len(r["hits"]), len(r["allowed"]), len(r["waived"])))
-    code = 1 if (res["errors"] or stale or res["malformed"] or empty) else (2 if total > GATED_COUNT else 0)
+    code = 1 if (res["errors"] or stale or res["malformed"] or empty or gone) else (2 if total > GATED_COUNT else 0)
     out.append("l10n_raw -> exit %d" % code)
     return "\n".join(out), code
 
@@ -367,6 +373,9 @@ def selftest():
     probe_res["used"] = [1, 0]
     if render(probe_res)[1] != 0:
         failures.append("a `*` line is judged by the other scan too, and a used line is not stale")
+    probe_res["entries"] = {("native", "src/ui/", "*.cpp"): 183, ("native", "src/harness/", "world_boot.cpp"): 0}
+    if render(probe_res)[1] != 1:
+        failures.append("a scanned folder that yields no file must exit 1 even when its surface reads others")
     return failures, ("l10n_raw selftest: %s (3 surfaces x pos+neg, allowlist, inline waivers, empty and stale reads)"
                       % ("FAIL" if failures else "PASS"))
 
