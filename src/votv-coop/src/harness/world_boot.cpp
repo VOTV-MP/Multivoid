@@ -7,6 +7,7 @@
 
 #include "coop/config/config.h"
 #include "coop/dev/host_window_drill.h"   // the red arm that skips the rules write
+#include "coop/dev/world_kind_probe.h"    // its census of the world's actors at the host start
 #include "coop/items/player_inventory_sync.h"
 #include "coop/net/end_reason.h"
 #include "coop/net/ice_policy.h"   // a host's policy refusal, before its world loads
@@ -420,6 +421,13 @@ void DriveHostBootIfPending() {
         while (b->st.load() == 0 && !coop::shutdown::IsShuttingDown()) ::Sleep(5);
         const int s = b->st.load();
         if (s == 2) {
+            // The probe's census walks the object array, so it runs on the game thread; this thread waits for the one
+            // pass, which a dev row's host start can afford. Nothing is posted with the row off.
+            if (cfg::ResolveFlag(coop::config_registry::rows::world_kind_probe))
+                GT::RunAndWait([](std::atomic<int>& done) {
+                    coop::dev::world_kind_probe::CensusIfOn("at the host session start");
+                    done.store(1, std::memory_order_release);
+                });
             UE_LOGI("harness: host-with-save world loaded ('%ls') -- starting host session", b->slot.c_str());
             harness::session_runtime::StartCoopSession(b->ph.cfg);
             coop::join_progress::Reset();  // world up + session started -> drop the host cover -> gameplay
