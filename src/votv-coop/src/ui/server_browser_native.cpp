@@ -25,6 +25,7 @@
 #include "ui/native_text_field.h"        // AnyFocused() -- a focused field owns Escape
 #include "ui/native_pointer.h"            // the left button the release edge reads
 #include "coop/dev/native_text_probe.h"   // the text-box ladder: which focus lets a native field take text?
+#include "coop/dev/native_click_probe.h"   // the click probe: does a posted click reach our button and box?
 #include "coop/dev/browser_filter_drill.h"  // dev drill: the two checkboxes
 #include "coop/dev/browser_resize_drill.h"  // dev drill: the corner grip
 #include "coop/dev/host_window_drill.h"     // dev drill: the hosting window
@@ -492,6 +493,8 @@ void OnMenuTick(void* menu, void* switcher) {
     // The native-text probe, dev-gated and latched; it needs the browser's own panel, the tree
     // whose behaviour is in question.
     coop::dev::native_text_probe::Tick(rows::Panel());
+    // The click probe, dev-gated and latched, on the same panel.
+    coop::dev::native_click_probe::Tick(rows::Panel());
     // The dev drill of the failed-read hold and the button block; off unless its row is set.
     bsd::Tick(menu, switcher, g_page.Shown());
     // The dev drill of the two checkboxes; off unless its row is set.

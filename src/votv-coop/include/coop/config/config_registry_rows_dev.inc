@@ -662,6 +662,12 @@ CFG_FLAG(native_text_probe, "native_text_probe", "dev", false, "VOTVCOOP_NATIVE_
     "the game window, reads the field's own Text back, and removes it. Answers which "
     "way, if any, lets Slate route keystrokes into a hand-wired widget tree. Asserts on "
     "the TEXT, never on HasKeyboardFocus, which was measured lying about a live field.")
+CFG_FLAG(native_click_probe, "native_click_probe", "dev", false, "VOTVCOOP_NATIVE_CLICK_PROBE",
+    "Diagnostic probe, and it WRITES: adds a Button and an EditableTextBox to the live "
+    "native browser panel, one at a time, clicks them by posted mouse messages (the OS "
+    "cursor is untouched) and removes them. Reads whether a delegate bound to our button "
+    "catches 5 of 5 clicks (and 0 with no bind), and whether the click alone focuses the "
+    "box so posted characters land in it.")
 CFG_FLAG(native_ui_probe_write, "native_ui_probe_write", "dev", false,
     "VOTVCOOP_NATIVE_UI_PROBE_WRITE",
     "RUNG 1 of native_ui_probe, and it WRITES: adds a throwaway UUserWidget to the "

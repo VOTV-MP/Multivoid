@@ -1,0 +1,317 @@
+// coop/dev/native_click_probe.cpp -- see coop/dev/native_click_probe.h for WHY.
+//
+// The bind target is Widget.ForceLayoutPrepass, the function the pause-menu probe bound its buttons to after counting
+// no ProcessEvent dispatch of it in 65 s on a live world (pause_menu_probe_bind.cpp). Every call of it that is not on
+// our button passes through the interceptor and is counted as `foreign`, so a target that is not silent shows in the
+// line.
+
+#include "coop/dev/native_click_probe.h"
+
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/dev/bound_delegate.h"
+#include "coop/dev/game_window.h"
+#include "coop/dev/posted_click.h"
+#include "ui/native_pointer.h"
+
+#include "ue_wrap/core/call.h"
+#include "ue_wrap/core/fname_utils.h"
+#include "ue_wrap/core/ftext_utils.h"
+#include "ue_wrap/core/game_thread.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/facts/function_row.h"
+
+#include <cstdint>
+#include <cstdio>
+#include <string>
+
+namespace coop::dev::native_click_probe {
+namespace {
+
+namespace R  = ue_wrap::reflection;
+namespace E  = ue_wrap::engine;
+namespace U  = ue_wrap::umg;
+namespace F  = ue_wrap::facts;
+namespace GT = ue_wrap::game_thread;
+namespace FT = ue_wrap::ftext_utils;
+namespace BD = coop::dev::bound_delegate;
+namespace PC = coop::dev::posted_click;
+
+UE_FACT_FN(kRowTarget, "native_click_probe", L"Widget", L"ForceLayoutPrepass", Declared);
+
+constexpr int kClicks = 5;
+// The aim, and the wait for the posted press to read as down, are each bounded: past it the arm is INVALID.
+constexpr int kBound = 300;
+constexpr int kSettleTicks = 8;
+constexpr wchar_t kTyped[] = L"MV";
+
+enum class Arm : int { Bound = 0, Unbound = 1, BoxClick = 2 };
+constexpr int kArmCount = 3;
+const char* const kArmName[kArmCount] = {"bound", "unbound", "box_click"};
+
+enum class Phase { Idle, Build, Aim, Down, Held, Up, Settle, Typed, Done };
+
+struct Reading {
+    bool        valid = false;
+    int         caught = 0;
+    bool        took = false;
+    const char* aimed = "n/a";
+};
+
+Phase       g_phase = Phase::Idle;
+int         g_arm = 0;
+int         g_clicks = 0;
+int         g_waited = 0;
+void*       g_widget = nullptr;
+void*       g_panel = nullptr;
+int         g_caught = 0;
+int         g_foreign = 0;
+int32_t     g_onClicked = -1;
+R::FName    g_targetName{};
+F::Resolved g_target;
+PC::Aim     g_aim;
+const char* g_aimed = "n/a";
+Reading     g_read[kArmCount];
+
+Arm  CurArm() { return static_cast<Arm>(g_arm); }
+bool ButtonArm() { return CurArm() != Arm::BoxClick; }
+
+bool Armed() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::native_click_probe);
+    return s;
+}
+
+// Pre-dispatch on the bind target: a call on our widget is counted and swallowed, any other caller passes.
+bool OnTarget(void* self, void* /*params*/) {
+    if (self != g_widget || !g_widget) { ++g_foreign; return false; }
+    ++g_caught;
+    return true;
+}
+
+// A no-argument bool UFunction of `obj`'s class or an ancestor, as text; advisory only.
+const char* ReadFlag(void* obj, const wchar_t* fn) {
+    void* declaring = nullptr;
+    void* f = R::FindDispatchFunction(R::ClassOf(obj), fn, &declaring);
+    if (!f) return "UNREADABLE";
+    ue_wrap::ParamFrame frame(f);
+    if (!ue_wrap::Call(obj, frame)) return "UNREADABLE";
+    return frame.Get<bool>(L"ReturnValue") ? "1" : "0";
+}
+
+// The field's own Text property, the artifact the box arm reads.
+std::wstring ReadFieldText(void* box) {
+    const int32_t off = R::FindPropertyOffset(R::ClassOf(box), L"Text");
+    if (off < 0) return L"<no Text property>";
+    return FT::FTextToString(reinterpret_cast<const unsigned char*>(box) + off);
+}
+
+bool SetHint(void* box, const wchar_t* value) {
+    void* f = R::FindDispatchFunction(R::ClassOf(box), L"SetHintText", nullptr);
+    unsigned char text[FT::kFTextSize]{};
+    if (!f || !FT::MintFText(value, text)) return false;
+    ue_wrap::ParamFrame frame(f);
+    if (!frame.SetRaw(L"InText", text, static_cast<int32_t>(sizeof(text)))) return false;
+    return ue_wrap::Call(box, frame);
+}
+
+// The delegate written back first, so no engine array points into the buffer we own when the widget goes.
+void Cleanup() {
+    BD::Restore();
+    if (g_target) GT::UnregisterInterceptor(g_target.Fn(), &OnTarget);
+    if (g_widget && g_panel) U::RemoveChild(g_panel, g_widget);
+    g_widget = nullptr;
+    g_panel = nullptr;
+}
+
+void Finish() {
+    ui::native_pointer::Release();
+    bool complete = true;
+    for (const Reading& r : g_read) complete = complete && r.valid;
+    char bound[24] = "INVALID", unbound[24] = "INVALID";
+    if (g_read[0].valid) std::snprintf(bound, sizeof(bound), "%d/%d", g_read[0].caught, kClicks);
+    if (g_read[1].valid) std::snprintf(unbound, sizeof(unbound), "%d", g_read[1].caught);
+    char line[160];
+    std::snprintf(line, sizeof(line), "bound=%s unbound=%s box_click=%s", bound, unbound,
+                  !g_read[2].valid ? "INVALID" : g_read[2].took ? "TOOK" : "EMPTY");
+    UE_LOGW("rig: VERDICT native_click_probe %s -- %s", complete ? "PASS" : "INVALID", line);
+    g_phase = Phase::Done;
+}
+
+void NextArm() {
+    Cleanup();
+    ++g_arm;
+    if (g_arm >= kArmCount) { Finish(); return; }
+    g_phase = Phase::Build;
+}
+
+// An arm that could not run says so; INVALID is the instrument's, not the widget's.
+void ArmInvalid(const char* why) {
+    UE_LOGE("[native_click_probe] ARM %s: INVALID -- %s | aimed=%s", kArmName[g_arm], why, g_aimed);
+    g_read[g_arm] = Reading{};
+    g_read[g_arm].aimed = g_aimed;
+    NextArm();
+}
+
+void ReadArm() {
+    Reading& r = g_read[g_arm];
+    r.valid = true;
+    r.aimed = g_aimed;
+    if (ButtonArm()) {
+        r.caught = g_caught;
+        UE_LOGW("[native_click_probe] ARM %s: caught=%d/%d foreign=%d IsPressed=%s IsHovered=%s | aimed=%s",
+                kArmName[g_arm], g_caught, kClicks, g_foreign, ReadFlag(g_widget, L"IsPressed"),
+                ReadFlag(g_widget, L"IsHovered"), g_aimed);
+    } else {
+        const std::wstring got = ReadFieldText(g_widget);
+        r.took = got.find(kTyped) != std::wstring::npos;
+        UE_LOGW("[native_click_probe] ARM %s: %s (%zu chars) | aimed=%s", kArmName[g_arm],
+                r.took ? "TOOK" : "EMPTY", got.size(), g_aimed);
+    }
+    NextArm();
+}
+
+// The arm's widget, spawned and attached. False, with `why`, when a step refused.
+bool BuildWidget(void* panel, const char** why) {
+    if (ButtonArm()) {
+        void* btnCls = R::FindClass(L"Button");
+        void* txtCls = R::FindClass(L"TextBlock");
+        g_widget = btnCls ? E::SpawnUObject(btnCls, panel) : nullptr;
+        void* txt = txtCls ? E::SpawnUObject(txtCls, panel) : nullptr;
+        if (!g_widget || !txt) { *why = "the button or its text block would not spawn"; return false; }
+        // The text block gives the button a size; a button with no child lays out to nothing.
+        if (!E::SetWidgetText(txt, L"click") || !U::SetContent(g_widget, txt)) {
+            *why = "the button's label would not be set";
+            return false;
+        }
+    } else {
+        void* cls = R::FindClass(L"EditableTextBox");
+        g_widget = cls ? E::SpawnUObject(cls, panel) : nullptr;
+        if (!g_widget) { *why = "the text box would not spawn"; return false; }
+        SetHint(g_widget, L"Enter an address [IP:Port]");
+    }
+    if (!U::AddChild(panel, g_widget)) { *why = "the widget would not attach to the panel"; return false; }
+    g_panel = panel;
+    E::SetWidgetVisibility(g_widget, 0);   // ESlateVisibility::Visible -- hit-testable
+    return true;
+}
+
+}  // namespace
+
+void Tick(void* panel) {
+    if (!Armed() || g_phase == Phase::Done) return;
+
+    switch (g_phase) {
+        case Phase::Idle: {
+            if (!panel) return;   // screen not built yet -- wait, do not fail
+            void* btnCls = R::FindClass(L"Button");
+            g_onClicked = btnCls ? R::FindPropertyOffset(btnCls, L"OnClicked") : -1;
+            g_target = F::Resolve(kRowTarget);
+            g_targetName = ue_wrap::fname_utils::StringToFName(kRowTarget.Name());
+            if (!R::FindClass(L"EditableTextBox") || !R::FindClass(L"TextBlock") || g_onClicked < 0 || !g_target ||
+                g_targetName.ComparisonIndex == 0) {
+                UE_LOGE("[native_click_probe] INVALID -- a class, the OnClicked offset, the target or its name did not "
+                        "resolve (OnClicked@%d target=%d)", g_onClicked, g_target ? 1 : 0);
+                UE_LOGW("rig: VERDICT native_click_probe INVALID -- a class, the OnClicked offset or the target did not "
+                        "resolve");
+                g_phase = Phase::Done;
+                return;
+            }
+            g_phase = Phase::Build;
+            return;
+        }
+
+        case Phase::Build: {
+            if (!panel) return;
+            g_caught = g_foreign = g_clicks = g_waited = 0;
+            g_aimed = "n/a";
+            PC::Forget(g_aim);
+            const char* why = "";
+            if (!BuildWidget(panel, &why)) { ArmInvalid(why); return; }
+            if (ButtonArm()) {
+                if (!GT::RegisterInterceptor(g_target, &OnTarget)) { ArmInvalid("the interceptor was not taken"); return; }
+                if (CurArm() == Arm::Bound) {
+                    BD::Reserve(4);
+                    if (!BD::BindOne(g_widget, g_onClicked, BD::EntryFor(g_widget, g_targetName))) {
+                        ArmInvalid("the OnClicked delegate had no room and no buffer");
+                        return;
+                    }
+                }
+            }
+            g_phase = Phase::Aim;
+            return;
+        }
+
+        case Phase::Aim:
+            switch (PC::AimAtWidget(g_aim, g_widget)) {
+                case PC::Aimed::NoWindow:
+                    g_aimed = "NoWindow";
+                    ArmInvalid("the game window was not found to post to");
+                    return;
+                case PC::Aimed::Wait:
+                    if (++g_waited >= kBound) {
+                        g_aimed = "Wait-bound";
+                        ArmInvalid("the pointer never reached the widget");
+                    }
+                    return;
+                case PC::Aimed::On:
+                    g_aimed = "On";
+                    g_waited = 0;
+                    g_phase = Phase::Down;
+                    return;
+            }
+            return;
+
+        case Phase::Down:
+            if (!PC::PostDown(g_aim)) { g_aimed = "NoWindow"; ArmInvalid("the game window was not found to post to"); return; }
+            g_waited = 0;
+            g_phase = Phase::Held;
+            return;
+
+        case Phase::Held:
+            // The release edge is a button seen down on one tick and up on a later one: the up goes a tick after the
+            // press has been read.
+            if (!ui::native_pointer::LeftDown()) {
+                if (++g_waited >= kBound) ArmInvalid("the posted press never read as down");
+                return;
+            }
+            g_phase = Phase::Up;
+            return;
+
+        case Phase::Up:
+            if (!PC::PostUp(g_aim)) { g_aimed = "NoWindow"; ArmInvalid("the game window was not found to post to"); return; }
+            g_waited = 0;
+            g_phase = Phase::Settle;
+            return;
+
+        case Phase::Settle:
+            if (++g_waited < kSettleTicks) return;
+            g_waited = 0;
+            if (!ButtonArm()) {
+                // No focus call: whether the click alone focused the box is the question.
+                for (const wchar_t* p = kTyped; *p; ++p)
+                    if (!coop::dev::game_window::PostChar(*p)) {
+                        g_aimed = "NoWindow";
+                        ArmInvalid("the game window was not found to post the characters to");
+                        return;
+                    }
+                g_phase = Phase::Typed;
+                return;
+            }
+            if (++g_clicks < kClicks) { g_phase = Phase::Aim; return; }
+            ReadArm();
+            return;
+
+        case Phase::Typed:
+            if (++g_waited < kSettleTicks) return;
+            ReadArm();
+            return;
+
+        case Phase::Done:
+            return;
+    }
+}
+
+}  // namespace coop::dev::native_click_probe
