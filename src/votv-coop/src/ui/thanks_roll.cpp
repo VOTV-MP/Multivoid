@@ -63,7 +63,8 @@ struct Fit { int32_t ptLess; float gutter; };
 constexpr Fit kFits[] = {{0, 16.f}, {0, 10.f}, {1, 10.f}, {1, 6.f}, {2, 6.f}, {3, 4.f}};
 constexpr int32_t kMinPt = 6;
 // What the game's own credits text block ("Founder / Head of Development: ...", bottom left of the
-// menu) says of its type: the face, the size and the colour with its opacity. The roll reads them
+// menu) says of its type: the face, the size, the colour with its opacity, and the shadow (none, in
+// the dump: the kit's own black shadow is overwritten with the game's). The roll reads them
 // off that live widget at every build, so it follows the game; these are the values of the game's
 // dump, used only when the widget cannot be found. Every line of the roll, the title included, is
 // set in it. The section colours of the data file are not used: the file keeps them for the builds
@@ -72,6 +73,8 @@ struct TextStyle {
     void*   font = nullptr;  // the FontObject; null keeps the face the kit sets (the menu font)
     int32_t pt = 10;
     ue_wrap::FLinearColor colour{0.5f, 0.5f, 0.5f, 0.5f};
+    ue_wrap::FVector2D shadowOffset{0.f, 0.f};
+    ue_wrap::FLinearColor shadowColour{0.f, 0.f, 0.f, 0.f};
 };
 constexpr int kFitCount = static_cast<int>(sizeof(kFits) / sizeof(kFits[0]));
 // The game rolls its list at 3 lines a second past a window 45 lines tall; past one 6 lines tall
@@ -135,6 +138,9 @@ void ReadCreditsStyle(void* menu) {
     g_style.pt = pt;
     g_style.font = *reinterpret_cast<void* const*>(block + P::off::UTextBlock_Font);
     g_style.colour = *reinterpret_cast<const ue_wrap::FLinearColor*>(block + P::off::UTextBlock_ColorAndOpacity);
+    g_style.shadowOffset = *reinterpret_cast<const ue_wrap::FVector2D*>(block + P::off::UTextBlock_ShadowOffset);
+    g_style.shadowColour =
+        *reinterpret_cast<const ue_wrap::FLinearColor*>(block + P::off::UTextBlock_ShadowColorAndOpacity);
 }
 
 int32_t PtFor(int32_t ptLess) { return g_style.pt - ptLess < kMinPt ? kMinPt : g_style.pt - ptLess; }
@@ -142,8 +148,12 @@ int32_t PtFor(int32_t ptLess) { return g_style.pt - ptLess < kMinPt ? kMinPt : g
 // A text block of the roll in the credits block's type, at `ptLess` points under its size.
 void* AddText(void* panel, const wchar_t* text, int32_t ptLess) {
     void* block = NS::AddText(panel, text, PtFor(ptLess), g_style.colour, NS::kJustLeft, 0.f);
-    if (block && g_style.font)
-        *reinterpret_cast<void**>(static_cast<uint8_t*>(block) + P::off::UTextBlock_Font) = g_style.font;
+    if (!block) return nullptr;
+    auto* d = static_cast<uint8_t*>(block);
+    if (g_style.font) *reinterpret_cast<void**>(d + P::off::UTextBlock_Font) = g_style.font;
+    *reinterpret_cast<ue_wrap::FVector2D*>(d + P::off::UTextBlock_ShadowOffset) = g_style.shadowOffset;
+    *reinterpret_cast<ue_wrap::FLinearColor*>(d + P::off::UTextBlock_ShadowColorAndOpacity) =
+        g_style.shadowColour;
     return block;
 }
 
@@ -195,6 +205,9 @@ bool BuildColumn(void* columns, const Section& section, float padLeft, Column& o
     void* clip = NS::Spawn(L"SizeBox", col);
     void* roll = clip ? NS::Spawn(P::name::VerticalBoxClass, clip) : nullptr;
     if (!out.header || !roll) return false;
+    // Centred over the column, whose width is the wider of this header and its widest name line;
+    // the names stay left.
+    NS::SetVSlot(NS::SlotOf(out.header), 0.f, NS::kCenter, NS::kFill);
     PadSlot(NS::SlotOf(out.header), P::off::UVerticalBoxSlot_Padding, 0.f, 0.f, 0.f, kHeaderGap);
 
     U::SetClipping(clip, 1);  // ClipToBounds: the window the roll passes behind
