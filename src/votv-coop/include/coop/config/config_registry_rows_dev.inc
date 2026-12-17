@@ -664,7 +664,7 @@ CFG_ENUM(native_text_probe, "native_text_probe", "dev", "off", "off|ladder|look"
     "the TEXT, never on HasKeyboardFocus, which was measured lying about a live field. "
     "look: names the parts of a text box's style, lists the game's own text boxes, and "
     "holds three fields on the panel for a screenshot (an unstyled box, one styled from "
-    "a game box, our hand-built field), then removes them.")
+    "a game box, our native text field), then removes them.")
 CFG_FLAG(native_click_probe, "native_click_probe", "dev", false, "VOTVCOOP_NATIVE_CLICK_PROBE",
     "Diagnostic probe, and it WRITES: adds a Button and an EditableTextBox to the live "
     "native browser panel, one at a time, clicks them by posted mouse messages (the OS "

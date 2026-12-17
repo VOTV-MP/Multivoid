@@ -8,7 +8,6 @@
 // The diagnostics live in ui/overlay_diag.cpp, the test-only env arming in ui/overlay_test_arm.cpp.
 
 #include "ui/imgui_overlay.h"
-#include "ui/native_text_field.h"   // a focused native field claims the key first
 #include "ui/native_pointer.h"
 
 #include "ui/overlay_backend.h"
@@ -410,8 +409,7 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
     ui::native_pointer::OnWindowMessage(msg, wParam, lParam);   // a drill's posted pointer, while it holds it
     // A surface that cannot draw must not open: ImGui draws every surface, so the hotkeys below act
     // only once it is up, and CaptureActive() is false until then, which leaves the engine's cursor
-    // recentre and the game's keys alone under an RHI the overlay does not present through. The
-    // native text fields are not gated: they need no ImGui.
+    // recentre and the game's keys alone under an RHI the overlay does not present through.
     const bool imguiUp = g_imguiReady.load(std::memory_order_acquire);
     // Losing focus drops the scoreboard: a background window never receives the tilde WM_KEYUP, so
     // a hold-to-peek would stick open. Falls through to the game.
@@ -531,23 +529,6 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
             }
         }
     }
-    // A focused native text field takes the key here, the only place it can: the native screens are
-    // hand-wired widget trees that Slate never routes keystrokes into (a UEditableTextBox with
-    // keyboard focus read its Text back empty after two WM_CHARs, measured). Below the
-    // CaptureActive block on purpose, in the gap it leaves: a native screen up and no ImGui
-    // surface. Escape is only half handled here; the screens poll the physical key and ask
-    // ConsumeEscape() at their edge.
-    if (msg == WM_CHAR && ui::native_text_field::OnChar(static_cast<wchar_t>(wParam))) {
-        ProbeKeyMsg(msg, wParam, "SWALLOWED by a native text field");
-        result = 1;
-        return true;
-    }
-    if ((msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN) &&
-        ui::native_text_field::OnKeyDown(static_cast<int>(wParam))) {
-        ProbeKeyMsg(msg, wParam, "SWALLOWED by a native text field");
-        result = 1;
-        return true;
-    }
 
     if (msg == WM_KEYDOWN || msg == WM_KEYUP || msg == WM_CHAR ||
         msg == WM_SYSKEYDOWN || msg == WM_SYSKEYUP)
@@ -556,7 +537,7 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
 }
 
 bool Init() {
-    // First, before any early return: the native text fields and the hotkeys work without ImGui, so a failed
+    // First, before any early return: the hotkeys work without ImGui, so a failed
     // Init keeps them. Init runs before the first subclass of the window (harness::Start).
     coop::input::game_window_proc::SetMessageFilter(&HandleWindowMessage);
     // The two panels that hold a session's text close when the session ends (coop::session_ended).

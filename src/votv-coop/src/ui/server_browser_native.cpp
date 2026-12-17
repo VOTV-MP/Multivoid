@@ -548,9 +548,8 @@ void OnMenuTick(void* menu, void* switcher) {
         if (!g_escPrimed) { g_escPrimed = true; g_prevEsc = esc; }
         const bool pressEdge = esc && !g_prevEsc;
         g_prevEsc = esc;
-        // A focused text field owns Escape: GetAsyncKeyState reads the physical key, so consuming
-        // WM_KEYDOWN in the detour would still leave this edge firing, and one press would blur the
-        // field and close the screen. The field's handler turns Escape into "leave the field".
+        // A focused text box owns Escape: the box takes the key itself and raises its own escape callback, and
+        // this poll reads the physical key, so without the question one press would act twice.
         if (pressEdge && ui::native_text_field::AnyFocused()) return;
         if (pressEdge) {
             Hide("ESC");

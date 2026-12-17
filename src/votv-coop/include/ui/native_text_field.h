@@ -1,18 +1,17 @@
-// ui/native_text_field.h -- a text field for the native screens, which owns its own input.
-// Not an editable text box, and that is measured rather than assumed: one spawned into the
-// live browser panel, attached, made visible, with its hint and text set programmatically
-// and keyboard focus granted (all succeeded), then fed two real character messages, read its
-// own text back as empty. Slate does not route keystrokes into a hand-wired, never
-// initialised widget tree, and our native screens are exactly that. So the engine gives us
-// pixels and geometry but not keyboard delivery, and the field owns the input half itself:
-// the game window's one subclass (coop/input/game_window_proc) already sees the character messages and, when no overlay
-// surface holds capture, passes them to the game; a native field claims them at that seam
-// and renders the result into an ordinary text block, which the same probe proved we can
-// drive. One primitive, not one field: two shipped screens need it (the browser's address
-// box, the hosting window's name). Deliberately not a general text editor: no selection, no
-// mouse caret placement, no IME; an address and name box. Clipboard paste is built (Ctrl+V,
-// entry-trimmed, control characters dropped, appended, capped). Case and style follow the
-// game's own UI: its border material over its grey, its menu font, and no all-caps labels.
+// ui/native_text_field.h -- a text field for the native screens: the game's own EditableTextBox.
+//
+// The engine edits the box (caret, selection, Ctrl+V, the password mask, IME). It takes keys once it holds user focus,
+// measured on a box in our hand-built widget tree, and a click focuses it as on any widget; an earlier text-block field
+// fed from the window procedure rested on the belief that Slate routes no key into such a tree, which that refuted.
+// The look is the game's settings box (`textbox_search` of ui_settings_C), resolved once per process; when it is not
+// found one error is logged and the engine's default is kept, since a screen is never failed for its look.
+//
+// The owner hears an EVENT, not a latch to poll: the box's OnTextCommitted is caught as a call
+// (ue_wrap/engine/widget_click) and, by its commit method, becomes the submit callback (Enter) or the escape callback
+// (Escape). The callback runs on the game thread outside the delegate's dispatch, posted to the next outermost
+// ProcessEvent, so a screen that closes and releases its field on submit never frees a widget whose delegate is still
+// being broadcast. A commit that only moves focus (a click elsewhere, Tab) is nothing, and one that follows our own
+// Blur is not an Escape. Game thread only.
 
 #pragma once
 
@@ -21,74 +20,40 @@
 
 namespace ui::native_text_field {
 
-// An opaque handle. Owned by the screen that created it; destroyed with that screen.
+// An opaque handle. Owned by the screen that created it; released with that screen.
 struct Field;
 
-// Build a bordered field into `parent` and return it. `hint` is the placeholder drawn while
-// the field is empty and unfocused (MTA's shape: a label parented to its own edit box).
-// `maxLen` bounds the stored string in code points (a held key would otherwise overflow
-// it). Null if the widget kit fails to build.
-Field* Create(void* parent, const wchar_t* hint, int32_t maxLen, float widthPx);
+// Build a styled box of `widthPx` into `parent` and return it. `hint` is the placeholder drawn while the box is empty.
+// `maxLen` bounds the text in code points (over the cap, the box's text is cut back to it). `password` masks what is
+// typed. Null if the widget kit fails to build.
+Field* Create(void* parent, const wchar_t* hint, int32_t maxLen, float widthPx, bool password = false);
 
-// Everything Destroy does except touching the engine: unhook the focus, drop the registry
-// row, free the handle. For a tree that died with its menu instance. The distinction is not
-// theoretical: a screen once called Destroy on the menu-instance death edge and dispatched
-// the child removal into a freed tree, and the reflection call has no liveness check, so a
-// reused object-array slot makes that a call against an unrelated object rather than a
-// clean fault. Both sibling screens already drop their pointers and touch nothing on that
-// edge; this lets a field do the same.
+// Drops the handle without touching the engine: the delegate entries leave our table, the row leaves the registry, the
+// handle is freed. For a tree that died with its menu instance, where a reflection call would dispatch into a freed
+// object (and, if its object-array slot was reused, into an unrelated one).
 void Release(Field* f);
 
-// Our focus, not Slate's: the engine's keyboard-focus predicate reads false on a field it
-// has just successfully focused. Exactly one field in the process holds focus.
+// The callback of a commit by Enter (submit) or by Escape (escape): `cb(ctx)`, on the game thread, outside the
+// delegate's dispatch. One each per field; null clears. A callback posted before the field was released does not run.
+using Callback = void (*)(void* ctx);
+void SetOnSubmit(Field* f, Callback cb, void* ctx);
+void SetOnEscape(Field* f, Callback cb, void* ctx);
+
+// The keyboard focus, the engine's own: Focus is SetUserFocus on the box, Focused is HasKeyboardFocus, Blur gives the
+// focus to the game viewport (and only when the box holds it, so a Blur of a field that does not hold it takes the
+// focus from nobody).
 void Focus(Field* f);
 void Blur(Field* f);
 bool Focused(const Field* f);
 
-// The framed box widget, for a caller that aims a pointer at it (a drill's click), or null.
+// The widget a caller attaches or aims a pointer at (a drill's click), or null: the outermost one, the box's SizeBox.
 void* Box(const Field* f);
 
-// The content. `Text` is UTF-8 (the wire and the ini both take UTF-8; the widget layer
-// converts once, on write).
+// The content. `Text` is UTF-8 (the wire and the ini both take UTF-8; the widget layer converts once, on write).
 const std::string& Text(const Field* f);
 void SetText(Field* f, const std::string& utf8);
 
-// Per tick: repaints when the string or the caret phase changed, and takes focus when the
-// pointer is pressed inside the field's own rect (by geometry, the one hit-test mechanism
-// these screens have).
-void Tick(Field* f);
-
-// True once after Escape was pressed while this field held focus, meaning the field ate that
-// Escape to leave itself, and the owning screen must not also act on it. Asking whether any
-// field is focused could never work: the blur happens on the key down and the screens take
-// their edge on the key up, so the field had always let go by the time they asked, and one
-// press both blurred the field and closed the window, discarding whatever had been typed.
-// This latch is set by the same event that consumes the key, so there is no ordering to get
-// wrong.
-bool ConsumeEscape(Field* f);
-
-// True once after Enter was pressed while this field held focus. The caller connects, saves,
-// or whatever Enter means to it; MTA wires the same edge to its connect handler.
-bool ConsumeSubmit(Field* f);
-
-// The window-procedure seam. Called from the input detour before the message reaches the
-// game; return true to swallow. Both are no-ops returning false when no field holds focus,
-// the overwhelmingly common case, at the cost of one atomic read. The swallow is the point
-// and also the hazard: while a field has focus we take keys the game would otherwise act on,
-// correct for a menu-time browser, and why focus is dropped on Escape, on Blur, and whenever
-// the owning screen closes.
-bool OnChar(wchar_t c);
-bool OnKeyDown(int vk);
-
-// Is any native field holding the keyboard right now? The detour asks this before doing its
-// own hotkey work, and the input owner asks it so the game is not told we are idle while we
-// are eating its keystrokes.
+// Does any live field hold the keyboard? The server browser asks before it takes an Escape of its own.
 bool AnyFocused();
-
-// The selftest of the editing rules (append, the cap, backspace including surrogate pairs,
-// the Enter edge, Escape to blur). Pure logic, no widget, no game, so it runs at boot on
-// every build rather than behind a flag nobody remembers to arm. False and a log per
-// failure. Does not cover the message delivery, a live-process question.
-bool RunSelftest();
 
 }  // namespace ui::native_text_field

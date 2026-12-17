@@ -148,9 +148,9 @@ const Spec kSpec[3] = {
      L10N_MARK_C("server_browser", "Join"), 64},
 };
 
-// Every field this screen owns, released together. Release is the only thing that clears the
-// module's focus pointer, so a leaked focused field leaves the next keystroke dispatching into
-// a Field whose UObject died with the menu. One helper, so no teardown path can miss a field.
+// Every field this screen owns, released together. Release drops the field's delegate entries and
+// its registry row, so a leaked field would keep answering for a widget that died with the menu.
+// One helper, so no teardown path can miss a field.
 void ReleaseFields(Screen& s) {
     TF::Release(s.field);
     s.field = nullptr;
@@ -166,6 +166,19 @@ void SetStatus(Screen& s, const std::string& utf8, const FLinearColor& col) {
     E::SetTextBlockColorDispatch(s.status, col);
 }
 
+// A field's Enter and Escape, heard as events (ctx is the screen's own entry of g_screen): the screen
+// acts only while it is the one on screen, since a callback posted as the screen closed is stale.
+void OnFieldSubmit(void* ctx);
+void OnFieldEscape(void* ctx);
+
+void WireFields(Screen& s) {
+    TF::SetOnSubmit(s.field, &OnFieldSubmit, &s);
+    TF::SetOnEscape(s.field, &OnFieldEscape, &s);
+    if (!s.field2) return;
+    TF::SetOnSubmit(s.field2, &OnFieldSubmit, &s);
+    TF::SetOnEscape(s.field2, &OnFieldEscape, &s);
+}
+
 bool BuildOne(void* switcher, Kind kind, void* backDonor) {
     Screen& s = g_screen[Idx(kind)];
     const Spec& spec = kSpec[Idx(kind)];
@@ -178,15 +191,19 @@ bool BuildOne(void* switcher, Kind kind, void* backDonor) {
     void* col = shell.column;
 
     NS::AddText(col, coop::text::FromUtf8Lossy(l10n::T(spec.label)).c_str(), 16, kAccent, NS::kJustLeft, 0.f);
-    s.field = TF::Create(col, coop::text::FromUtf8Lossy(l10n::T(spec.hint)).c_str(), spec.maxLen, kFieldW);
+    // The password prompt's box and the Direct connect window's second box mask what is typed.
+    s.field = TF::Create(col, coop::text::FromUtf8Lossy(l10n::T(spec.hint)).c_str(), spec.maxLen, kFieldW,
+                         kind == Kind::LobbyPassword);
     if (!s.field) return false;
     if (spec.label2) {
         NS::AddText(col, coop::text::FromUtf8Lossy(l10n::T(spec.label2)).c_str(), 16, kAccent, NS::kJustLeft, 0.f);
-        s.field2 = TF::Create(col, coop::text::FromUtf8Lossy(l10n::T(spec.hint2)).c_str(), spec.maxLen2, kFieldW);
+        s.field2 = TF::Create(col, coop::text::FromUtf8Lossy(l10n::T(spec.hint2)).c_str(), spec.maxLen2, kFieldW,
+                              true);
         // The first field is released on the way out: this builder is retried from the menu tick,
         // and a bare return past a successful Create would leak a Field per retry.
         if (!s.field2) { ReleaseFields(s); return false; }
     }
+    WireFields(s);
 
     // The status line under the field starts empty: it says why a confirm did not take.
     s.status = NS::AddText(col, L"", 16, kText, NS::kJustLeft, 0.f);
@@ -335,7 +352,7 @@ NS::PageOwner::ShowResult Show(Kind kind) {
     // The second box opens empty for the same reason.
     if (s.field2) TF::SetText(s.field2, std::string());
     // Focused on open, on the box the player always fills in. Tab moves to the other; so does a
-    // click, since the field hit-tests its own box by geometry.
+    // click, which focuses the box it lands on.
     TF::Focus(s.field);
     UE_LOGI("browser_input_screens: shown '%s'", kSpec[Idx(kind)].title);
     return shown;
@@ -359,55 +376,49 @@ void BackToBrowser() {
     SB::Open();
 }
 
+// Enter in either box confirms, so the confirm button is optional. Escape in either box goes back,
+// the answer a pressed Escape gets whether or not a box held the keyboard.
+void OnFieldSubmit(void* ctx) {
+    const int idx = static_cast<int>(static_cast<Screen*>(ctx) - g_screen);
+    if (OpenIdx() == idx) Confirm(KindOf(idx));
+}
+
+void OnFieldEscape(void* ctx) {
+    const int idx = static_cast<int>(static_cast<Screen*>(ctx) - g_screen);
+    if (OpenIdx() == idx) BackToBrowser();
+}
+
 void PollChrome() {
     const int open = OpenIdx();
     if (open < 0) return;
     Screen& s = g_screen[open];
 
-    // Escape: a focused field owns it first, turning it into "leave the field". This poll reads the
-    // physical key, so swallowing the message in the detour would not stop the edge. The field is
-    // asked, not AnyFocused: the field blurs on key-down, so by any edge this poll sees, focus is
-    // already gone.
+    // Escape with no field holding the keyboard goes back. A focused box takes the Escape itself and
+    // raises its escape callback (OnFieldEscape), which has already left the screen by the time this
+    // release edge is read, so the poll returns above. This poll reads the physical key, which a
+    // drill's posted message never changes: that route is the callback's alone.
     const bool esc = (::GetAsyncKeyState(VK_ESCAPE) & 0x8000) != 0;
     if (!g_escPrimed) { g_escPrimed = true; g_prevEsc = esc; }
-    // The release edge, as the hosting screens use. The physical key reads immediately, the field's
-    // latch is set only when the key-down message is dispatched, and this poll runs after the
-    // frame's message pump; a press edge could fire with the latch still clear and close the window
-    // while the key-down landed a frame later in a blurred field, discarding the typed password. A
-    // release edge puts a whole key-press between the two.
+    // The release edge, as the hosting screens use: a window opening under a held Escape closes on
+    // its release at worst, never on its press.
     const bool escEdge = g_prevEsc && !esc;
     g_prevEsc = esc;
     if (escEdge) {
-        // Either field may own the Escape; asking only the first would let a press inside the
-        // password box both leave it and close the window.
-        if (TF::ConsumeEscape(s.field)) return;   // consumed at the edge
-        if (s.field2 && TF::ConsumeEscape(s.field2)) return;
         BackToBrowser();
         return;
     }
 
-    // Tab moves between the two boxes, the keyboard route beside the field's own click hit-test.
-    // Release edge and a priming pass, for the same pump-to-tick race as Escape.
+    // Tab moves between the two boxes, the keyboard route beside a click. Release edge and a priming
+    // pass, for the same pump-to-tick race as Escape.
     if (s.field2) {
         const bool tab = (::GetAsyncKeyState(VK_TAB) & 0x8000) != 0;
         if (!g_tabPrimed) { g_tabPrimed = true; g_prevTab = tab; }
         const bool tabEdge = g_prevTab && !tab;
         g_prevTab = tab;
         if (tabEdge) {
-            const bool onFirst = TF::Focused(s.field);
-            TF::Blur(s.field);
-            TF::Blur(s.field2);
-            TF::Focus(onFirst ? s.field2 : s.field);
+            TF::Focus(TF::Focused(s.field) ? s.field2 : s.field);
             return;
         }
-    }
-
-    // Enter confirms: the field raises the edge and this consumes it, so the confirm button is
-    // optional.
-    if (s.field2 && TF::ConsumeSubmit(s.field2)) { Confirm(KindOf(open)); return; }
-    if (TF::ConsumeSubmit(s.field)) {
-        Confirm(KindOf(open));
-        return;
     }
 
     const bool down = (::GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
@@ -415,8 +426,7 @@ void PollChrome() {
     const bool releaseEdge = !down && g_prevLmb;
     g_prevLmb = down;
     if (releaseEdge && coop::input::input_owner::IsForeground()) {
-        // IsHovered: these are real UButtons and they answer. The field is a hand-built image frame
-        // that hit-tests by geometry in its own Tick.
+        // IsHovered: these are real UButtons and they answer; the boxes take their own clicks.
         if (s.backBtn && E::WidgetIsHovered(s.backBtn)) { BackToBrowser(); return; }
         if (s.okBtn && E::WidgetIsHovered(s.okBtn)) {
             Confirm(KindOf(open));
@@ -583,11 +593,6 @@ void OnMenuTick(void* menu, void* switcher) {
         }
     }
 
-    // Both fields tick: only the focused one animates a caret, but an unticked field never sees its
-    // own state advance.
-    const int up = OpenIdx();
-    TF::Tick(g_screen[up].field);
-    if (g_screen[up].field2) TF::Tick(g_screen[up].field2);
     PollChrome();
 }
 

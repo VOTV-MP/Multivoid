@@ -478,6 +478,16 @@ void DoNext() {
 NS::PageOwner::ShowResult Show();
 void Hide(const char* why);
 
+// The name box's Enter and Escape, as events: Next is what Enter means here, and Escape closes the window. Only while
+// the New game panel is the one on screen, since a callback posted as it closed is stale.
+void OnNameSubmit(void* /*ctx*/) {
+    if (g_page.Shown() && NewGameUp()) DoNext();
+}
+
+void OnNameEscape(void* /*ctx*/) {
+    if (g_page.Shown() && NewGameUp()) Hide("ESC");
+}
+
 void PollChrome() {
     // A hand's click needs the window in front. A drill's held pointer (ui/native_pointer) is judged against the held
     // pointer instead: a rig runs its peers in background windows, and the drill must not take the foreground from
@@ -491,16 +501,12 @@ void PollChrome() {
     if (!g_escPrimed) { g_escPrimed = !esc; g_prevEsc = esc; }
     else if (g_prevEsc && !esc) {
         g_prevEsc = esc;
-        // Escape that left the name field is not also the window's: the field latched it on the key-down edge, and
-        // this release is the one true reading.
-        if (HN::ConsumeEscape()) return;
+        // A focused name box takes the Escape itself and its escape callback (OnNameEscape) has already closed the
+        // window by this release edge, so this poll does not run for it.
         Hide("ESC");
         return;
     }
     else g_prevEsc = esc;
-
-    // Enter in the name field is the key that ends typing, and Next is what it means here.
-    if (NewGameUp() && HN::ConsumeSubmit()) { DoNext(); return; }
 
     const bool lmb = ui::native_pointer::LeftDown();   // the OS button, or a drill's posted one
     if (!g_lmbPrimed) { g_lmbPrimed = !lmb; g_prevLmb = lmb; return; }
@@ -700,6 +706,7 @@ void OnMenuTick(void* menu, void* switcher) {
             }
             return;
         }
+        HN::SetHandlers(&OnNameEscape, &OnNameSubmit);
         if (AutoOpenArmed()) {
             UE_LOGW("host_window_native: [dev] host_window_autoopen=1 -- showing without a click");
             // The same hand-over the real door performs: with both dev flags armed the browser

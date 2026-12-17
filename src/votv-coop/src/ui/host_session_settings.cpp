@@ -314,14 +314,30 @@ void BackToHostWindow() {
     HW::Open();
 }
 
+// Enter in a field hosts: the key that ends typing is the one that acts. Escape in a field goes back. Both only
+// while this window is the one on screen, since a callback posted as it closed is stale.
+void OnFieldSubmit(void* /*ctx*/) {
+    if (g_page.Shown()) DoHost();
+}
+
+void OnFieldEscape(void* /*ctx*/) {
+    if (g_page.Shown()) BackToHostWindow();
+}
+
+void WireFields() {
+    TF::SetOnSubmit(g_nameField, &OnFieldSubmit, nullptr);
+    TF::SetOnEscape(g_nameField, &OnFieldEscape, nullptr);
+    TF::SetOnSubmit(g_pwField, &OnFieldSubmit, nullptr);
+    TF::SetOnEscape(g_pwField, &OnFieldEscape, nullptr);
+}
+
 void PollChrome() {
     // A hand's click needs the window in front; a drill's held pointer (ui/native_pointer) is judged against the held
     // pointer instead, so a drill never takes the foreground from whoever is using the machine.
     if (!ui::native_pointer::Held() && !coop::input::input_owner::IsForeground()) return;
 
-    // ESC. A focused field owns it first, and this poll reads the physical key, so it asks the
-    // field at the release edge (below) whether the Escape was its own; the field blurs on
-    // WM_KEYDOWN, so a focus test here is always already false.
+    // ESC with no field holding the keyboard goes back; a focused box takes the Escape itself and its
+    // escape callback (OnFieldEscape) has left the window by the release edge this poll reads.
     // Under a drill's held pointer the window may be in the background, and an Escape pressed in another application
     // is not this window's.
     const bool escReadable = !ui::native_pointer::Held() || coop::input::input_owner::IsForeground();
@@ -332,19 +348,9 @@ void PollChrome() {
     const bool escEdge = g_prevEsc && !esc;   // RELEASE edge
     g_prevEsc = esc;
     if (escEdge) {
-        // Consumed at the edge, not every tick: the field sets the latch on WM_KEYDOWN and this
-        // poll takes the release dozens of ticks later, so draining it every tick would lose the
-        // one true reading. Asked of every field: Escape leaving a field must not also leave the
-        // window.
-        if (TF::ConsumeEscape(g_nameField)) return;
-        if (TF::ConsumeEscape(g_pwField)) return;
         BackToHostWindow();
         return;
     }
-
-    // Enter in a field hosts: the key that ends typing is the one that acts.
-    if (TF::ConsumeSubmit(g_nameField)) { DoHost(); return; }
-    if (IsLocked() && TF::ConsumeSubmit(g_pwField)) { DoHost(); return; }
 
     const bool lmb = ui::native_pointer::LeftDown();   // the OS button, or a drill's posted one
     if (!g_lmbPrimed) { g_lmbPrimed = true; g_prevLmb = lmb; return; }
@@ -578,6 +584,7 @@ void OnMenuTick(void* menu, void* switcher) {
             }
             return;
         }
+        WireFields();
     }
 
     const uint64_t want = g_wantOpenMs.load(std::memory_order_relaxed);
@@ -625,11 +632,6 @@ void OnMenuTick(void* menu, void* switcher) {
         break;
     }
 
-    // Only while the block is on screen: Tick takes focus on a press inside the field's rect by
-    // geometry, and a collapsed widget keeps its last rect, so a hidden field would steal the
-    // keyboard from a click on the row above.
-    TF::Tick(g_nameField);   // never collapsed, so unlike the password it is always live
-    if (IsLocked()) TF::Tick(g_pwField);
     // A no-op unless the layout moved. Locked with AUTOMATIC is the tallest cell.
     g_fit.Tick(g_box, g_hostBtn, IsLocked() ? (g_connMode == 1 ? "locked, direct"
                                                                : "locked, automatic")

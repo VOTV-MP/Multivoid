@@ -100,7 +100,7 @@ bool BuildScreen(void* switcher) {
     NS::AddVFill(g_pwBlock, pwRow, 0.f, NS::kFill, NS::kTop);
     // 64, matching the join prompt: the authoring side must not truncate what the joining side
     // accepts.
-    g_pwField = TF::Create(pwRow, Wide(l10n::Tc("field hint", "password")).c_str(), 64, kFieldW);
+    g_pwField = TF::Create(pwRow, Wide(l10n::Tc("field hint", "password")).c_str(), 64, kFieldW, true);
     if (!g_pwField) return false;
     g_pwHint = NS::AddText(g_pwBlock, L"", 15, kDim, NS::kJustLeft, 0.f);
     if (g_pwHint) U::SetAutoWrapText(g_pwHint, true);

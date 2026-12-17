@@ -59,7 +59,7 @@ Phase   g_phase = Phase::Idle;
 void*   g_panel = nullptr;     // set once the fields are on it
 void*   g_a = nullptr;         // the unstyled box
 void*   g_b = nullptr;         // the box styled from a game box
-NF::Field* g_c = nullptr;      // our hand-built field
+NF::Field* g_c = nullptr;      // our native text field
 int     g_waited = 0;
 int     g_geometry = 0;        // 0 undecided, 1 readable, 2 unreadable
 ULONGLONG g_holdStart = 0;
@@ -271,7 +271,7 @@ void Build(void* panel) {
     }
     g_c = NF::Create(panel, kHint, kFieldMax, kFieldWidthPx);
     if (g_c) NF::SetText(g_c, "192.168.0.10:7777");
-    else     UE_LOGE("[native_text_look] our hand-built field (c) did not build");
+    else     UE_LOGE("[native_text_look] our native text field (c) did not build");
 
     g_panel = panel;
     if (!g_a) { Verdict("the unstyled box would not spawn or attach"); RemoveAll(); return; }
@@ -315,7 +315,7 @@ void Tick(void* panel) {
             return;
         case Phase::Settle:
             if (++g_waited < kSettleTicks) return;
-            UE_LOGW("[native_text_look] sizes: a(unstyled)=%s b(styled)=%s c(hand-built)=%s", SizeOf(g_a).c_str(),
+            UE_LOGW("[native_text_look] sizes: a(unstyled)=%s b(styled)=%s c(native field)=%s", SizeOf(g_a).c_str(),
                     SizeOf(g_b).c_str(), SizeOf(g_c ? NF::Box(g_c) : nullptr).c_str());
             UE_LOGW("rig: SHOT-READY native_text_look");
             g_holdStart = ::GetTickCount64();

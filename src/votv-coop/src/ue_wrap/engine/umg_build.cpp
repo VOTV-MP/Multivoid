@@ -715,7 +715,7 @@ namespace {
 // A slot's own setter, resolved against its runtime class and cached per class and function: every
 // slot type declares its own, and FindFunction does no super-walk. A small linear table is the whole
 // structure this needs; it never grows past the slot types in the tree times the setters asked for
-// (two today). `fnName` must be a literal: the table keeps the pointer.
+// (one today). `fnName` must be a literal: the table keeps the pointer.
 void* SlotSetter(void* slot, const wchar_t* fnName) {
     void* cls = R::ClassOf(slot);
     if (!cls) return nullptr;
@@ -743,15 +743,6 @@ void* SlotSetter(void* slot, const wchar_t* fnName) {
 }
 
 }  // namespace
-
-bool SetSlotHAlignLive(void* slot, uint8_t h) {
-    if (!slot) return false;
-    void* fn = SlotSetter(slot, L"SetHorizontalAlignment");
-    if (!fn) return false;
-    ParamFrame f(fn);
-    f.Set<uint8_t>(L"InHorizontalAlignment", h);
-    return Call(slot, f);
-}
 
 bool SetSlotPaddingLive(void* slot, float left, float top, float right, float bottom) {
     if (!slot) return false;

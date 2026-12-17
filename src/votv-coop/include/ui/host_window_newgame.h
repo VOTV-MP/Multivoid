@@ -30,17 +30,18 @@ void BecameLive();
 // the window is shown, since what the game enables follows the player's progress.
 void Refresh(void* switcher);
 
-// Per menu tick: the name field's input while the panel is the one on screen (`shown`), and its focus dropped when it
-// is not, since a collapsed field keeps its last rect and would take a press meant for what lies there.
+// Per menu tick: the name field's focus dropped while the panel is not the one on screen (`shown` false), so a hidden
+// field does not keep the keyboard.
 void Tick(bool shown);
 
 // The name field lets go of the keyboard.
 void Blur();
 
-// The edges a field consumes: Escape pressed while the field held focus (the window must not also close), and Enter
-// (the caller means Next by it).
-bool ConsumeEscape();
-bool ConsumeSubmit();
+// What Escape and Enter mean in the name field, as events: the owner's callbacks, run on the game thread outside the
+// field's own dispatch (ui/native_text_field). Escape: the window closes. Enter: the caller means Next by it. Applied to
+// the field when it is built, and at once when it already is.
+using Handler = void (*)(void* ctx);
+void SetHandlers(Handler onEscape, Handler onSubmit);
 
 // Every skin of this half: the pills and the mode card.
 void Repaint();

@@ -90,6 +90,8 @@ const FLinearColor kOffFace = NS::Srgb(0x1C, 0x1C, 0x1E);
 const FLinearColor kOffEdge = NS::Srgb(0x3D, 0x3D, 0x40);
 
 TF::Field* g_name = nullptr;
+Handler    g_onEscape = nullptr;   // the owner's, applied to the name field whenever one exists
+Handler    g_onSubmit = nullptr;
 Pill       g_pills[kModeCount];
 void*      g_cardTitle = nullptr;
 void*      g_cardDesc  = nullptr;
@@ -201,6 +203,11 @@ std::optional<Reading> ReadButton(void* modeScreen, const wchar_t* field) {
     return Reading{shown, shown && *on};
 }
 
+void WireName() {
+    TF::SetOnEscape(g_name, g_onEscape, nullptr);
+    TF::SetOnSubmit(g_name, g_onSubmit, nullptr);
+}
+
 void ReleaseAll() {
     TF::Release(g_name);
     g_name = nullptr;
@@ -223,6 +230,7 @@ bool Build(void* panel) {
         NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, 0.f, 3.f, 0.f, 6.f);
     g_name = TF::Create(nameRow, HR::Wide(kDerivedName).c_str(), kNameMax, kNameW);
     if (!g_name) return false;
+    WireName();
 
     NS::AddText(panel, HR::Wide(l10n::T("Game mode:")).c_str(), 13, kDim, NS::kJustLeft, 0.f);
     void* grid = NS::Spawn(L"VerticalBox", panel);
@@ -322,17 +330,18 @@ void Refresh(void* switcher) {
 }
 
 void Tick(bool shown) {
-    if (!g_name) return;
-    if (shown) TF::Tick(g_name);
-    else if (TF::Focused(g_name)) TF::Blur(g_name);
+    if (!shown) Blur();
 }
 
 void Blur() {
     if (g_name && TF::Focused(g_name)) TF::Blur(g_name);
 }
 
-bool ConsumeEscape() { return TF::ConsumeEscape(g_name); }
-bool ConsumeSubmit() { return TF::ConsumeSubmit(g_name); }
+void SetHandlers(Handler onEscape, Handler onSubmit) {
+    g_onEscape = onEscape;
+    g_onSubmit = onSubmit;
+    WireName();
+}
 
 void Repaint() {
     for (int i = 0; i < kModeCount; ++i) PaintPill(i);

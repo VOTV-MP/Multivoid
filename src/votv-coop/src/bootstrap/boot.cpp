@@ -16,7 +16,6 @@
 #  endif
 #endif
 #include "ui/game_build_dialog.h"    // the popup naming a game this Multivoid was not made for
-#include "ui/native_text_field.h"   // its un-gated editing selftest
 #include "coop/build_trust/build_trust.h"  // ComputeSelf -- this DLL's hash and type
 #include "coop/game_build/game_build.h"    // which game build runs, and what it means for us
 #include "coop/net/protocol.h"  // kProtocolVersion -- the b<N> build rev in the banner
@@ -181,12 +180,7 @@ DWORD WINAPI BootThread(LPVOID rawTag) {
     // now, so a boot that stands down or never reaches a world still leaves the file a bug report attaches.
     coop::game_build::Running();
     harness::compat_boot::WriteBuild();
-    // THE NATIVE TEXT FIELD'S EDITING RULES, checked at BOOT and not at session start. The field
-    // lives at the MENU -- the server browser's address box -- so a player can use it without a
-    // session ever existing, and a check gated on a session start would never run at all.
-    // Un-gated, pure logic, microseconds.
-    ui::native_text_field::RunSelftest();
-    // The build reader's pure halves (the pak footer, the key, the rows), un-gated for the same reason.
+    // The build reader's pure halves (the pak footer, the key, the rows), un-gated: pure logic, microseconds.
     ue_wrap::game_build::RunSelftest();
     // A caller's local edited in place (an actor array, a hit result), on buffers of its own.
     ue_wrap::caller_locals::RunSelftest();
