@@ -44,6 +44,10 @@ namespace RV = coop::rig_verdict;
 constexpr uint64_t kBoundMs = 60000;
 constexpr uint64_t kReadyBoundMs = 240000;
 
+// The main menu's Settings button handler, as the engine reflects it.
+constexpr const wchar_t* kOpenHandler =
+    L"BndEvt__button_Settings_K2Node_ComponentBoundEvent_6_OnButtonClickedEvent__DelegateSignature";
+
 // Where on the slider's width the press lands, as a share of it.
 constexpr float kSliderAt = 0.8f;
 
@@ -202,6 +206,18 @@ void ServiceBuild() {
         ev.pendingBuild = false;
         return;
     }
+    // The screen that is shown is the one the gamemode's menu holds as umg_settings. A screen that started and is not that
+    // one (the preload world's, a menu a travel is about to destroy) gets no section; the start of the shown one does.
+    void* menu = ue_wrap::ui_menu::GamemodeMenu();
+    void* shown = menu ? NS::DonorField(menu, L"umg_settings") : nullptr;
+    if (shown != settings) {
+        static void* sSaid = nullptr;
+        if (sSaid != settings) {
+            sSaid = settings;
+            UE_LOGI("%s: the screen %p started and is not the shown one (%p): no section on it", kTag, settings, shown);
+        }
+        return;
+    }
     if (calls::TArrayNum(settings, L"sliders") <= 0) return;
     ev.pendingBuild = false;
     const char* why = "";
@@ -298,16 +314,25 @@ void Tick() {
     }
 
     case Step::Open: {
+        // The route is the game's own: the handler its Settings button is bound to, by the name the engine reflects (the
+        // blueprint dump omits the K2Node_ part of it), which switches the page, starts the screen and records it as shown.
         void* menu = g_menu.Get();
-        void* fn = menu ? R::FindFunction(R::ClassOf(menu),
-                              L"BndEvt__button_Settings_ComponentBoundEvent_6_OnButtonClickedEvent__DelegateSignature")
-                        : nullptr;
-        ue_wrap::ParamFrame f(fn);
-        if (!menu || !fn || !f.valid() || !ue_wrap::Call(menu, f)) {
-            Finish(RV::Outcome::Invalid, "the main menu's Settings handler could not be called");
+        if (!menu) {
+            Finish(RV::Outcome::Invalid, "the main menu was destroyed before its Settings handler was called");
             return;
         }
-        UE_LOGI("%s: the main menu's Settings handler was called", kTag);
+        void* fn = R::FindFunction(R::ClassOf(menu), kOpenHandler);
+        if (!fn) {
+            Finish(RV::Outcome::Invalid, "the main menu's class has no function named as the Settings button's handler");
+            return;
+        }
+        ue_wrap::ParamFrame f(fn);
+        if (!f.valid() || !ue_wrap::Call(menu, f)) {
+            Finish(RV::Outcome::Invalid, "the call of the main menu's Settings handler was refused");
+            return;
+        }
+        UE_LOGI("%s: route=handler -- the main menu %p's Settings handler was called; the screen it shows is %p", kTag, menu,
+                NS::DonorField(menu, L"umg_settings"));
         Go(Step::WaitBuilt);
         return;
     }

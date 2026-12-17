@@ -3,9 +3,11 @@
 
 #include "settings_section_probe_detail.h"
 
+#include "ui/native_screen.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
+#include "ue_wrap/engine/ui_menu.h"
 #include "ue_wrap/facts/function_row.h"
 
 #include <cstdint>
@@ -103,6 +105,13 @@ Snap Compare(const char* at, std::string& where) {
     return Snap::Changed;
 }
 
+// Whether `screen` is the one the gamemode's menu shows (its umg_settings): the main menu's in the menu level, the pause
+// menu's in a world.
+bool IsShown(void* screen) {
+    void* menu = ue_wrap::ui_menu::GamemodeMenu();
+    return menu && screen && ui::native_screen::DonorField(menu, L"umg_settings") == screen;
+}
+
 void OnStartPost(const SG::Call& c) {
     Events& ev = Ev();
     Section& s = Sec();
@@ -112,6 +121,8 @@ void OnStartPost(const SG::Call& c) {
         Baseline();   // start() copied the saved settings in again; our rows were not touched by it
         return;
     }
+    // Another screen started while ours stands: it takes the section over only when ours is gone or it is the shown one.
+    if (s.built && s.settings.Get() && !IsShown(c.object)) return;
     s = Section();
     s.settings.Set(c.object);
     g_base.clear();
