@@ -17,6 +17,7 @@
 #include "l10n/l10n.h"
 #include "ui/server_browser.h"          // the red arm of the browser-state drill asks it alone
 #include "coop/dev/browser_state_drill.h"
+#include "coop/dev/multiplayer_click_drill.h"
 #include "ui/server_browser_surface.h"  // WHICH browser this session uses
 #include "ui/native_screen.h"   // Begin/EndMenuTick -- one index read per menu tick
 #include "ui/browser_input_screens.h"
@@ -120,7 +121,11 @@ bool DoInject(void* menu) {
     if (E::InjectCanvasButton(buttonStart, coop::text::FromUtf8Lossy(l10n::T("Multiplayer")).c_str(),
                               &btn)) {
         g_button.Set(btn);  // fresh from the inject -- the Set contract's shape
-        if (!ue_wrap::widget_click::BindClicked(btn, &OnMultiplayerClicked))
+        // The drill's red arm leaves the click unbound: a dev probe's switch on the production path, as the
+        // browser-state drill's red arms are.
+        if (coop::dev::multiplayer_click_drill::BindOff())
+            UE_LOGW("multiplayer_menu: the click bind is switched off by multiplayer_click_bind_off");
+        else if (!ue_wrap::widget_click::BindClicked(btn, &OnMultiplayerClicked))
             UE_LOGE("multiplayer_menu: the MULTIPLAYER button's click could not be bound -- it will not open the browser");
         g_injectedMenu = menu;
         UE_LOGI("multiplayer_menu: MULTIPLAYER button injected into menu=%p (button=%p)", menu, btn);
@@ -274,6 +279,8 @@ void OnMenuTickPost(void* self, void* /*function*/, void* /*params*/) {
         }
     }
 
+    // The dev drill that clicks the button by posted messages; off unless its row is set.
+    coop::dev::multiplayer_click_drill::Tick(g_button.Get());
 }
 
 // Resolve the menu class and register the Tick observer; true once installed. Idempotent; game

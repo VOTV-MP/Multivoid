@@ -674,6 +674,15 @@ CFG_FLAG(drill_cursor, "drill_cursor", "dev", false, "VOTVCOOP_DRILL_CURSOR",
     "hovers and completes a click on a posted press and release. The real cursor is "
     "never moved. Needed by native_click_probe's OnClicked count and any drill that "
     "clicks a real button.")
+CFG_FLAG(multiplayer_click_drill, "multiplayer_click_drill", "dev", false, "VOTVCOOP_MULTIPLAYER_CLICK_DRILL",
+    "Diagnostic drill, solo at the main menu, with drill_cursor on: walks a posted pointer onto "
+    "the MULTIPLAYER button, presses and releases it, and says "
+    "`rig: VERDICT multiplayer-click PASS` when the server browser opens on the button's own "
+    "click, FAIL when it stays closed after the release.")
+CFG_FLAG(multiplayer_click_bind_off, "multiplayer_click_bind_off", "dev", false,
+    "VOTVCOOP_MULTIPLAYER_CLICK_BIND_OFF",
+    "The multiplayer_click_drill's red arm: the MULTIPLAYER button is injected without binding "
+    "its click, so the posted click opens nothing and the drill says FAIL.")
 CFG_FLAG(native_ui_probe_write, "native_ui_probe_write", "dev", false,
     "VOTVCOOP_NATIVE_UI_PROBE_WRITE",
     "RUNG 1 of native_ui_probe, and it WRITES: adds a throwaway UUserWidget to the "
