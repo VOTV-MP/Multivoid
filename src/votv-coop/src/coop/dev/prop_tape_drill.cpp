@@ -333,12 +333,14 @@ bool PressTape(void* tape, void* copy) {
     return f.valid() && f.Set<void*>(L"player", me) && ue_wrap::Call(tape, f);
 }
 
-// The copy is ready to be pressed on: the host's figure reached it (the damaged one, or the full one of the refusing arm).
+// The copy is ready to be pressed on: the host's figure reached it (the damaged one, or the full one of the refusing arm). The read
+// alone decides: a client's copy of a prop the host authors takes no damage of its own (prop_damage_gate), so a copy at the damaged
+// figure holds the host's row. The write hook's own sighting is not required: it keys the copy by EidOf, which can miss (t2 t-fix:
+// the copy read 12.50 while the hook had seen no write).
 bool CopyReady(void* copy) {
     float mine = 0.f;
     if (!F::ReadImpactHealth(copy, mine)) return false;
-    if (CurrentArm() == Arm::Refuse || CurrentArm() == Arm::FixAuth) return std::fabs(mine - g_damagedHp) <= KT::kToleranceHp;
-    return g_applied && std::fabs(mine - g_damagedHp) <= KT::kToleranceHp;
+    return std::fabs(mine - g_damagedHp) <= KT::kToleranceHp;
 }
 
 // The authored arm: the client claims the bottle as its syncer (every tick, so the episode lasts to the verdict), then damages its own
