@@ -5,17 +5,19 @@
 // fog standing, the host's fog gone, the client's copy gone. The host says the one verdict, `rig: VERDICT blackfog
 // PASS|FAIL|INVALID`:
 //   FAIL     at once when it is known: the host's fog ended and the client never held one; or the client's copy is gone and
-//            birber->noBirb is still set, or the client's own copy made eyes.
-//   PASS     the client held the host's fog and, once its copy was gone, noBirb was restored and no eyes were made (the copy's
-//            own fade ran: a destroy from outside leaves noBirb where the fade was).
+//            birber->noBirb is still set, or the client's own copy made eyes, or the host's fog made eyes and the client
+//            showed none of them (coop/creatures/owner_entity_sync's mirrors).
+//   PASS     the client held the host's fog and, once its copy was gone, noBirb was restored, no eyes of its own were made and
+//            it showed the host's (the copy's own fade ran: a destroy from outside leaves noBirb where the fade was).
 //   INVALID  the event did not fire, a read could not be made, or a peer's mark never came: a time bound only says this.
 // blackfog_drill=midjoin makes the host fire as soon as its world is up, so the client joins while the fog runs.
-// Red arm: blackfog_lane_off (the host sends no black fog bit).
+// Red arms: blackfog_lane_off (the host sends no black fog bit), owner_entity_beginplay_off (the host's eyes are not owned).
 
 #include "coop/dev/blackfog_probe.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/creatures/owner_entity_sync.h"
 #include "coop/dev/event_trigger.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
@@ -130,7 +132,13 @@ Ph g_ph = Ph::Arrive;
 uint64_t g_phaseAt = 0, g_nextRead = 0, g_nextMark = 0;
 int g_hostFogs = 0;
 bool g_hostHadFog = false;
-int g_eyerBase = 0, g_eyerPeak = 0;
+// The eyes are counted at the owner lane's own events: an eye this peer's game made, at its begin play (EyesBegun), and
+// an eye of the host's, at the mirror made here from its announce (MirrorsMade).
+uint32_t g_owned0 = 0;    // the lane's begun count when this peer's watch of the fog began
+uint32_t g_mirrors0 = 0;  // CLIENT: the lane's mirrors made when the host's fog was first read
+int g_hostEyes = 0;       // the eyes the host's game began in its fog's life (the client reads the host's mark)
+
+uint32_t OwnEyes() { return coop::owner_entity_sync::EyesBegun() - g_owned0; }
 
 void Go(Ph p) {
     g_ph = p;
@@ -153,12 +161,17 @@ void ClientVerdict() {
         PS::Mark("bf_cend", b);
     } else if (noBirb) {
         PS::Mark("bf_cend", "F the client's black fog is gone and birber->noBirb is still set");
-    } else if (g_eyerPeak > g_eyerBase) {
+    } else if (OwnEyes() != 0) {
         char b[120];
-        std::snprintf(b, sizeof(b), "F the client's own black fog made eyes: %d eyer_C where %d stood", g_eyerPeak, g_eyerBase);
+        std::snprintf(b, sizeof(b), "F the client's own black fog made eyes: %u began here", OwnEyes());
+        PS::Mark("bf_cend", b);
+    } else if (g_hostEyes > 0 && coop::owner_entity_sync::MirrorsMade() == g_mirrors0) {
+        char b[120];
+        std::snprintf(b, sizeof(b), "F the host's black fog made %d eyes and the client showed none of them", g_hostEyes);
         PS::Mark("bf_cend", b);
     } else {
-        UE_LOGI("[BLACKFOG] client: the copy is gone, noBirb clear, no eyes made");
+        UE_LOGI("[BLACKFOG] client: the copy is gone, noBirb clear, no eyes of its own; %u of the host's eyes shown",
+                coop::owner_entity_sync::MirrorsMade() - g_mirrors0);
         PS::Mark("bf_cend", "P");
     }
     g_ph = Ph::Done;
@@ -200,6 +213,7 @@ void Tick(coop::net::Session* session) {
         g_hostFogs = Live(L"blackFog_C");
         if (g_hostFogs <= 0) return;   // the event's spawn is the host's own fog standing
         g_hostHadFog = true;
+        g_owned0 = coop::owner_entity_sync::EyesBegun();
         PS::Mark("bf_host", std::to_string(g_hostFogs));
         UE_LOGI("[BLACKFOG] host: %d black fog(s) stand; waiting for the client's", g_hostFogs);
         Go(Ph::AwaitClient);
@@ -217,8 +231,9 @@ void Tick(coop::net::Session* session) {
         return;
     case Ph::HostEnd:
         if (Live(L"blackFog_C") != 0) return;
-        PS::Mark("bf_end", "1");
-        UE_LOGI("[BLACKFOG] host: the host's black fog ended; waiting for the client's end");
+        g_hostEyes = static_cast<int>(OwnEyes());
+        PS::Mark("bf_end", std::to_string(g_hostEyes));
+        UE_LOGI("[BLACKFOG] host: the host's black fog ended, having made %d eyes; waiting for the client's end", g_hostEyes);
         Go(Ph::AwaitClientEnd);
         return;
     case Ph::AwaitClientEnd:
@@ -233,7 +248,8 @@ void Tick(coop::net::Session* session) {
         PS::Mark("bf_up");
         if (!PS::Peek("bf_host", text)) return;
         g_hostFogs = std::atoi(text.c_str());
-        g_eyerBase = g_eyerPeak = Live(L"eyer_C");
+        g_owned0 = coop::owner_entity_sync::EyesBegun();
+        g_mirrors0 = coop::owner_entity_sync::MirrorsMade();
         Go(Ph::ClientFog);
         return;
     case Ph::ClientFog:
@@ -242,13 +258,12 @@ void Tick(coop::net::Session* session) {
         UE_LOGI("[BLACKFOG] client: holds %d black fog(s), as the host's", g_hostFogs);
         Go(Ph::ClientEnd);
         return;
-    case Ph::ClientEnd:
-        g_eyerPeak = (std::max)(g_eyerPeak, Live(L"eyer_C"));   // the host's eyes are not made here: this copy's own are refused
+    case Ph::ClientEnd:   // this copy's own eyes are refused; the host's come as mirrors
         if (!PS::Peek("bf_end", text)) return;   // the host's fog is gone: this copy follows through its own fade
+        g_hostEyes = std::atoi(text.c_str());
         Go(Ph::ClientGone);
         return;
     case Ph::ClientGone:
-        g_eyerPeak = (std::max)(g_eyerPeak, Live(L"eyer_C"));
         if (Live(L"blackFog_C") != 0) return;
         ClientVerdict();
         return;

@@ -6,6 +6,8 @@
 
 #include "coop/creatures/owner_entity_sync.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"    // kMaxPeers
@@ -21,6 +23,7 @@
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/actors/puppet.h"                  // DisableCharacterTicks (the npc-mirror park)
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/facts/function_row.h"
@@ -42,6 +45,14 @@ namespace P  = ue_wrap::profile;
 
 UE_FACT_FN(kRowBeginDeferredSpawn, "owner_entity_sync", L"GameplayStatics", L"BeginDeferredActorSpawnFromClass",
            Declared);
+// An eye's own begin play: a Blueprint's spawn (the black fog's spawnGhost, ticker_eyers' roll) calls the spawn native from
+// its bytecode, which the native observer does not see, so an eye is also owned at its begin play, which the script gate
+// sees on every route (the host's fog eyes reached no client).
+UE_FACT_FN(kRowEyerBeginPlay, "owner_entity_sync", L"eyer_C", L"ReceiveBeginPlay", Declared);
+constexpr int kTagEyerBeginPlay = 0x4F454231;   // 'OEB1'
+bool g_beginPlayWatch = false;
+uint32_t g_eyesBegun = 0;     // DEV-DRILL ONLY: eyes this peer's own game began since the process started
+uint32_t g_mirrorsMade = 0;   // DEV-DRILL ONLY: mirrors this peer made since the process started
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 
@@ -123,6 +134,38 @@ void DestroyMirrorActor(void* actor, int32_t idx) {
     R::CallFunction(actor, g_k2DestroyFn, nullptr);
 }
 
+// A member-class actor this peer spawned: owned, and announced to every peer. Once per actor: the native observer and the
+// begin-play watch may both see one spawn.
+void Own(coop::net::Session* s, void* actor, int classId, float x, float y, float z, float yaw) {
+    for (const Owned& o : g_owned)
+        if (o.actor == actor) return;
+    if (g_owned.size() >= kMaxOwned) {
+        UE_LOGW("owner_entity: owned cap %zu hit -- NOT broadcasting this '%ls' spawn",
+                kMaxOwned, kOwnerEntityClasses[classId]);
+        return;
+    }
+    Owned o{};
+    o.seq = g_nextSeq++;
+    if (g_nextSeq == 0) g_nextSeq = 1;
+    o.classId = static_cast<uint8_t>(classId);
+    o.actor = actor;
+    o.idx = R::InternalIndexOf(actor);
+    o.x = x; o.y = y; o.z = z;
+    o.yaw = yaw;
+    o.lastAnnounceMs = NowMs();
+    g_owned.push_back(o);
+
+    coop::net::OwnerEntitySpawnPayload p{};
+    p.seq = o.seq; p.classId = o.classId;
+    p.x = o.x; p.y = o.y; p.z = o.z; p.yaw = o.yaw;
+    if (s->SendReliable(coop::net::ReliableKind::OwnerEntitySpawn, &p, sizeof(p))) {
+        UE_LOGI("owner_entity: OWN '%ls' spawned locally seq=%u at (%.0f,%.0f,%.0f) -- announced",
+                kOwnerEntityClasses[classId], o.seq, o.x, o.y, o.z);
+    } else {
+        UE_LOGW("owner_entity: announce send FAILED for seq=%u (keepalive re-announces)", o.seq);
+    }
+}
+
 // The OWNER observer: a member-class actor spawned LOCALLY (native ticker
 // roll or the F1 dev test). Mirror spawns are excluded by the mirror scope.
 // GT-only (actor spawning is GT); engine calls are safe here.
@@ -140,35 +183,35 @@ void OnSpawnPost(void* /*self*/, void* /*function*/, void* params) {
     void* actor = *reinterpret_cast<void**>(
         reinterpret_cast<uint8_t*>(params) + g_returnParamOff);
     if (!actor || !R::IsLive(actor)) return;
-    if (g_owned.size() >= kMaxOwned) {
-        UE_LOGW("owner_entity: owned cap %zu hit -- NOT broadcasting this '%ls' spawn",
-                kMaxOwned, kOwnerEntityClasses[classId]);
-        return;
-    }
     // The actor is NOT positioned at Begin POST -- read the SpawnTransform
     // param -- ue_wrap::FTransform IS the engine's layout, so the cast is exact.
     const auto* xt = reinterpret_cast<const ue_wrap::FTransform*>(
         reinterpret_cast<const uint8_t*>(params) + g_xformParamOff);
-    Owned o{};
-    o.seq = g_nextSeq++;
-    if (g_nextSeq == 0) g_nextSeq = 1;
-    o.classId = static_cast<uint8_t>(classId);
-    o.actor = actor;
-    o.idx = R::InternalIndexOf(actor);
-    o.x = xt->TX; o.y = xt->TY; o.z = xt->TZ;
-    o.yaw = YawOfQuat(xt->RotX, xt->RotY, xt->RotZ, xt->RotW);
-    o.lastAnnounceMs = NowMs();
-    g_owned.push_back(o);
+    Own(s, actor, classId, xt->TX, xt->TY, xt->TZ, YawOfQuat(xt->RotX, xt->RotY, xt->RotZ, xt->RotW));
+}
 
-    coop::net::OwnerEntitySpawnPayload p{};
-    p.seq = o.seq; p.classId = o.classId;
-    p.x = o.x; p.y = o.y; p.z = o.z; p.yaw = o.yaw;
-    if (s->SendReliable(coop::net::ReliableKind::OwnerEntitySpawn, &p, sizeof(p))) {
-        UE_LOGI("owner_entity: OWN '%ls' spawned locally seq=%u at (%.0f,%.0f,%.0f) -- announced",
-                kOwnerEntityClasses[classId], o.seq, o.x, o.y, o.z);
-    } else {
-        UE_LOGW("owner_entity: announce send FAILED for seq=%u (keepalive re-announces)", o.seq);
-    }
+// [dev] owner_entity_beginplay_off, the black fog drill's eye red: an eye a Blueprint spawned is owned by no one here.
+bool BeginPlayOff() {
+    static const bool off = coop::config::ResolveFlag(::coop::config_registry::rows::owner_entity_beginplay_off);
+    return off;
+}
+
+// The eye's begin play, POST: it stands at its spawn transform now. A mirror's runs inside its spawn's mirror scope. Each
+// eye this peer's game began is counted for the drill, the red's too.
+void OnEyerBeginPlayPost(const ue_wrap::script_gate::Call& c) {
+    if (!c.object || !GT::IsGameThread() || coop::prop_echo_suppress::InMirrorSpawnScope()) return;
+    for (const auto& m : g_mirrors)
+        if (m.second.actor == c.object) return;
+    ++g_eyesBegun;
+    if (BeginPlayOff()) return;
+    auto* s = g_session.load(std::memory_order_acquire);
+    if (!s || !s->connected()) return;
+    ue_wrap::FVector at{};
+    ue_wrap::FRotator rot{};
+    const int classId = ClassIdOf(R::ClassOf(c.object));   // a class below eyer_C is no row's: no mirror would match it
+    if (classId < 0 || !E::TryGetActorLocation(c.object, at)) return;
+    E::TryGetActorRotation(c.object, rot);
+    Own(s, c.object, classId, at.X, at.Y, at.Z, rot.Yaw);
 }
 
 void AnnounceOwned(coop::net::Session* s, Owned& o, long long now) {
@@ -223,6 +266,12 @@ void Install(coop::net::Session* session) {
         }
     }
 
+    if (!g_beginPlayWatch) {
+        g_beginPlayWatch =
+            ue_wrap::script_gate::WatchName(kRowEyerBeginPlay, kTagEyerBeginPlay, nullptr, &OnEyerBeginPlayPost);
+        if (!g_beginPlayWatch)
+            UE_LOGW("owner_entity: the eye's begin play is not watched -- a Blueprint-spawned eye stays its peer's alone");
+    }
     if (!GT::RegisterPostObserver(g_beginDeferredFn, &OnSpawnPost)) {
         UE_LOGE("owner_entity: RegisterPostObserver FAILED (table full?) -- lane disabled");
         g_observerArmed = true;
@@ -398,6 +447,7 @@ void OnSpawnMsg(const coop::net::OwnerEntitySpawnPayload& p, int senderPeerSlot)
     // loop). Collision was already dropped pre-Finish (F-4).
     ue_wrap::puppet::DisableCharacterTicks(spawned);
     g_mirrors[key] = Mirror{spawned, R::InternalIndexOf(spawned)};
+    ++g_mirrorsMade;
     UE_LOGI("owner_entity: mirror '%ls' materialized for slot=%d seq=%u at (%.0f,%.0f,%.0f) "
             "(brain-parked, collision-off)",
             kOwnerEntityClasses[p.classId], senderPeerSlot, p.seq, p.x, p.y, p.z);
@@ -481,5 +531,8 @@ void OnDisconnect() {
     g_owned.clear();
     g_session.store(nullptr, std::memory_order_release);
 }
+
+uint32_t EyesBegun() { return g_eyesBegun; }
+uint32_t MirrorsMade() { return g_mirrorsMade; }
 
 }  // namespace coop::owner_entity_sync
