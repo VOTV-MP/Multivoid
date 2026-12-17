@@ -7,6 +7,7 @@
 // only.
 
 #include "coop/props/trash_use_intercept.h"
+#include "coop/interactables/laptop_parts.h"
 
 // The client-grab chain pulls in the same broad dependency set trash_collect_sync did.
 #include "coop/dev/spawn_order_probe.h"
@@ -95,7 +96,8 @@ static bool OnPileUseDenySuppress(void* self, void* /*params*/) {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->connected() || s->role() == coop::net::Role::Host) return false;  // client-only; host runs native
     bool cancel = false;
-    if (coop::trash_channel::ClientCarryEid() != coop::element::kInvalidId) {
+    if (coop::laptop_parts::WantsClientUse(self) ||
+        coop::trash_channel::ClientCarryEid() != coop::element::kInvalidId) {
         cancel = true;  // carrying a clump -> this press is the throw toggle -> the native press would deny
     } else {
         // Any pile aim, bound or unbound, mirrors the grab interceptor, which cancels the unbound
@@ -127,6 +129,10 @@ static bool OnPileUseIntercept(void* self, void* /*params*/) {
     // look-at trace -- occlusion-correct, wall-stopped and honouring the per-prop interaction
     // flags -- and the host re-validates the eid and enforces one hold per peer.
     if (s->role() != coop::net::Role::Host) {
+        if (coop::laptop_parts::ClientUse(*s, self)) {
+            g_cancelPairedUseRelease = true;
+            return true;
+        }
         // Toggle: carrying a clump already, a press is a throw regardless of aim; else, aimed at a
         // mirrored pile, a press is a grab request. A player holds at most one clump.
         const coop::element::ElementId carry = coop::trash_channel::ClientCarryEid();
@@ -265,6 +271,12 @@ static void OnFirePre(void* self, void* /*function*/, void* /*params*/) {
                                          coop::net::throw_mode::kHardThrow, camFwd);
 }
 
+static bool OnEquipmentFire(void* self, void* /*params*/) {
+    auto* s = g_session.load(std::memory_order_acquire);
+    return self && s && s->connected() && s->role() == coop::net::Role::Client &&
+           coop::laptop_parts::ClientThrow(*s);
+}
+
 }  // namespace
 
 void Install(coop::net::Session* session) {
@@ -309,6 +321,9 @@ void Install(coop::net::Session* session) {
         const ue_wrap::facts::Resolved ff = ue_wrap::facts::Resolve(*fireRow);
         if (ff && GT::RegisterPreObserver(ff, &OnFirePre)) ++fireObs;
     }
+    if (const auto fire = ue_wrap::facts::Resolve(kRowFireEvt58))
+        if (!GT::RegisterInterceptor(fire, &OnEquipmentFire))
+            UE_LOGE("trash_use_intercept: could not install the equipment throw interceptor");
     UE_LOGI("trash_use_intercept: LMB hard-throw observer installed on %d/2 InpActEvt_fire handler(s) "
             "(client routes LMB-while-carrying -> native camera-driven ThrowIntent)", fireObs);
 }

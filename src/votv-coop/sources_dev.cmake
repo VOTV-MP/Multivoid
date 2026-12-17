@@ -290,6 +290,8 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/notebook_drill.cpp
     src/coop/dev/camera_state_drill.cpp
     src/coop/dev/laptop_tab_drill.cpp
+    src/coop/dev/laptop_part_drill.cpp
+    src/coop/dev/laptop_part_drill_arms.cpp
     src/coop/dev/laptop_tab_drill_steps.cpp
     src/coop/dev/sat_console_drill.cpp
     src/coop/dev/sat_console_drill_holds.cpp

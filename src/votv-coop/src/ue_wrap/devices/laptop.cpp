@@ -8,6 +8,7 @@
 #include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/engine/engine.h"
 #include "ue_wrap/world/world_singleton.h"
 
 #include <chrono>

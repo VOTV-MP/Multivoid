@@ -114,6 +114,27 @@ int Cast(void* worldCtx, const FVector& start, const FVector& end, const uint8_t
 
 }  // namespace
 
+bool WriteUseArmHit(void* player, const FVector& start, const FVector& end, void* actor,
+                    ParamFrame& frame, const wchar_t* param) {
+    static void* const ksl = R::FindClass(L"KismetSystemLibrary");
+    static void* const sphere = ksl ? R::FindFunction(ksl, L"SphereTraceSingle") : nullptr;
+    static void* const cdo = R::FindClassDefaultObject(L"KismetSystemLibrary");
+    static const int32_t size = sphere ? R::FindParamSize(sphere, L"OutHit") : -1;
+    if (!cdo || size <= 0 || size > kHitBytes || !frame.valid() ||
+        R::FindParamSize(frame.function(), param) != size) return false;
+
+    ParamFrame trace(sphere);
+    if (!trace.Set(L"WorldContextObject", player) || !trace.Set(L"Start", start) ||
+        !trace.Set(L"End", end) || !trace.Set(L"Radius", 1.f) ||
+        !trace.Set(L"TraceChannel", uint8_t{0}) || !trace.Set(L"bIgnoreSelf", true) ||
+        !Call(cdo, trace) || !trace.Get<bool>(L"ReturnValue")) return false;
+
+    uint8_t raw[kHitBytes];
+    hit_result::Hit hit{};
+    return trace.GetRaw(L"OutHit", raw, size) && hit_result::Parse(raw, size, &hit) &&
+           hit.actor == actor && frame.SetRaw(param, raw, size);
+}
+
 bool LineHitForObjects(void* worldCtx, const FVector& start, const FVector& end, const uint8_t* objectTypes,
                        int32_t nTypes, void* const* ignore, int32_t nIgnore, Hit* out) {
     return out && Cast(worldCtx, start, end, objectTypes, nTypes, ignore, nIgnore, out) >= 0;

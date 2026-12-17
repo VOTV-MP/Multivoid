@@ -107,6 +107,7 @@
 #include "coop/world/event_active_sync.h"  // the native activeEvents registry probe
 #include "coop/world/creature_event_relay.h"  // the host's creature events, carried to every client's count
 #include "coop/world/ufo_sync.h"  // the paths of the UFOs still flying, and the Midas run
+#include "coop/interactables/laptop_parts.h"  // the base PC's five cabled parts
 #include "coop/interactables/cremator_fuel.h"  // every cremator's fuel, valve and nozzle
 #include "coop/props/prop_act_state.h"  // every prop of the state families (a chest, a hive)
 #include "coop/props/roomba_sync.h"  // every robot cleaner's switch
@@ -206,6 +207,7 @@ void ConnectReplayForSlot(int slot) {
     coop::signal_catch_sync::QueueConnectBroadcastForSlot(slot);  // the in-flight catch replay (the identity half) and the kind-2 state seed
     coop::laptop_sync::QueueConnectBroadcastForSlot(slot);  // the PC's power (its disc slot is floppy_slot_sync's)
     coop::laptop_tab::QueueConnectBroadcastForSlot(slot);  // the tab the PC's user is on
+    coop::laptop_parts::OnPeerWorldReady(slot);  // the five cabled parts' poses and holders
     coop::portable_pc_lid::QueueConnectBroadcastForSlot(slot);  // every open portable PC lid
     coop::floppybox_sync::QueueConnectBroadcastForSlot(slot);  // one canonical per live box
     coop::props::container_contents_sync::QueueConnectBroadcastForSlot(slot);  // one slice per live world container (principle 8 anchor over the join snapshot)

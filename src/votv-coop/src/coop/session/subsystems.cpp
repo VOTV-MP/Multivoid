@@ -28,6 +28,7 @@
 #include "coop/interactables/notebook_sync.h"
 #include "coop/world/email_sync.h"
 #include "coop/interactables/laptop_sync.h"  // the stationary PC lane
+#include "coop/interactables/laptop_parts.h"
 #include "coop/interactables/laptop_tab.h"  // the tab the PC's user is on
 #include "coop/interactables/laptop_buffer_sync.h"  // the PC buffer quad lane
 #include "coop/interactables/portable_pc_lid.h"  // the portable PC's lid lane
@@ -460,6 +461,7 @@ void ClientConnectEdge(coop::net::Session& session) {
 }
 
 void DisconnectSlot(coop::net::Session& session, int slot) {
+    coop::laptop_parts::OnPeerLeft(slot);
     // The props lanes' part: the snapshot drain to this slot, its half assemblies and seed brackets,
     // and what it had in flight (props_subsystems.h names the calls that stay below).
     coop::subsystems::props::OnPeerLeft(slot);

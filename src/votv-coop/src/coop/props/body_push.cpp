@@ -22,6 +22,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/walk_timer.h"
 #include "ue_wrap/devices/atv.h"
+#include "ue_wrap/devices/laptop.h"
 #include "ue_wrap/engine/engine_attach.h"
 #include "ue_wrap/engine/world_identity.h"
 
@@ -118,6 +119,8 @@ void EachProp(void* ctx, void* obj, int32_t) {
     if (!E::TryGetRootPoseRaw(obj, loc, rot)) return;
     const float near2 = BodyCm2(*c->body, loc);
     if (near2 > kListCm * kListCm) return;
+    // The equipment snapshot carries these bodies' motion, including pushes and settling.
+    if (ue_wrap::laptop::OwnsEquipmentActor(obj)) return;
     Watched w;
     w.ref.Set(obj);
     w.loc = loc;

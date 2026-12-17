@@ -3,6 +3,7 @@
 #include "ue_wrap/engine/engine_physics.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
@@ -174,6 +175,46 @@ bool GetComponentCenterOfMass(void* component, FVector& out) {
     *reinterpret_cast<R::FName*>(frame + g_getCenterOfMass.off0) = R::FName{0, 0};  // None: the whole body
     R::CallFunction(component, g_getCenterOfMass.fn, frame);
     out = *reinterpret_cast<FVector*>(frame + g_getCenterOfMass.off1);
+    return true;
+}
+
+bool BindConstraintBodies(void* constraint, void* first, void* second) {
+    if (!R::IsLive(constraint) || !IsPrimitiveComponent(first) || !IsPrimitiveComponent(second)) return false;
+    void* cls = R::ClassOf(constraint);
+    const int32_t instanceOffset = R::FindPropertyOffset(cls, L"ConstraintInstance");
+    void* instanceType = R::PropertyInnerStruct(cls, L"ConstraintInstance");
+    if (instanceOffset < 0 || !instanceType) return false;
+    const auto* instance = static_cast<const uint8_t*>(constraint) + instanceOffset;
+    const auto readVector = [&](const wchar_t* name, FVector& value) {
+        const int32_t offset = R::FindPropertyOffset(instanceType, name);
+        if (offset < 0) return false;
+        std::memcpy(&value, instance + offset, sizeof(value));
+        return true;
+    };
+    FVector pos[2], primary[2], secondary[2];
+    if (!readVector(L"Pos1", pos[0]) || !readVector(L"Pos2", pos[1]) ||
+        !readVector(L"PriAxis1", primary[0]) || !readVector(L"PriAxis2", primary[1]) ||
+        !readVector(L"SecAxis1", secondary[0]) || !readVector(L"SecAxis2", secondary[1])) return false;
+
+    ParamFrame bind(R::FindFunction(cls, L"SetConstrainedComponents"));
+    void* setPosition = R::FindFunction(cls, L"SetConstraintReferencePosition");
+    void* setOrientation = R::FindFunction(cls, L"SetConstraintReferenceOrientation");
+    ParamFrame positions[] = {ParamFrame(setPosition), ParamFrame(setPosition)};
+    ParamFrame orientations[] = {ParamFrame(setOrientation), ParamFrame(setOrientation)};
+    if (!bind.valid() || !setPosition || !setOrientation ||
+        !bind.Set(L"Component1", first) || !bind.Set(L"Component2", second)) return false;
+    for (uint8_t frame = 0; frame < 2; ++frame) {
+        if (!positions[frame].Set(L"Frame", frame) || !positions[frame].Set(L"RefPosition", pos[frame]) ||
+            !orientations[frame].Set(L"Frame", frame) || !orientations[frame].Set(L"PriAxis", primary[frame]) ||
+            !orientations[frame].Set(L"SecAxis", secondary[frame])) return false;
+    }
+
+    // SetConstrainedComponents updates both frames from the current transforms. Restore the original
+    // frames before the next physics step so rebinding cannot change the cable's rest geometry.
+    if (!Call(constraint, bind)) return false;
+    for (uint8_t frame = 0; frame < 2; ++frame) {
+        if (!Call(constraint, positions[frame]) || !Call(constraint, orientations[frame])) return false;
+    }
     return true;
 }
 
