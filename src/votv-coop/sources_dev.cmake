@@ -69,6 +69,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/host_window_mode_judge.cpp
     src/coop/dev/host_window_drill_modes.cpp
     src/coop/dev/world_kind_probe.cpp
+    src/coop/dev/drill_cursor.cpp
     src/coop/dev/posted_click.cpp
     src/coop/dev/bound_delegate.cpp
     src/coop/dev/browser_state_drill.cpp

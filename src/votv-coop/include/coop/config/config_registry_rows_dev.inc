@@ -668,6 +668,12 @@ CFG_FLAG(native_click_probe, "native_click_probe", "dev", false, "VOTVCOOP_NATIV
     "cursor is untouched) and removes them. Reads whether a delegate bound to our button "
     "catches 5 of 5 clicks (and 0 with no bind), and whether the click alone focuses the "
     "box so posted characters land in it.")
+CFG_FLAG(drill_cursor, "drill_cursor", "dev", false, "VOTVCOOP_DRILL_CURSOR",
+    "Test instrument: while a drill holds its posted-mouse pointer, the game's cursor "
+    "reads (user32 GetCursorPos) answer that point instead of the OS cursor, so Slate "
+    "hovers and completes a click on a posted press and release. The real cursor is "
+    "never moved. Needed by native_click_probe's OnClicked count and any drill that "
+    "clicks a real button.")
 CFG_FLAG(native_ui_probe_write, "native_ui_probe_write", "dev", false,
     "VOTVCOOP_NATIVE_UI_PROBE_WRITE",
     "RUNG 1 of native_ui_probe, and it WRITES: adds a throwaway UUserWidget to the "

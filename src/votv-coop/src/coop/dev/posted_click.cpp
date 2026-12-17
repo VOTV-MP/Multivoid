@@ -2,6 +2,7 @@
 
 #include "coop/dev/posted_click.h"
 
+#include "coop/dev/drill_cursor.h"
 #include "coop/dev/game_window.h"
 #include "ui/native_pointer.h"
 #include "ui/native_screen.h"
@@ -24,7 +25,10 @@ constexpr uintptr_t kMouse = ui::native_pointer::kInjected;   // wParam of every
 // Walks the pointer to (cx, cy) in widget space; on target when `widget` contains it, or, with no widget, when it is
 // within two pixels.
 Aimed Walk(Aim& aim, long cx, long cy, void* widget) {
-    if (!ui::native_pointer::Held()) ui::native_pointer::Hold();
+    if (!ui::native_pointer::Held()) {
+        coop::dev::drill_cursor::EnsureInstalled();   // the row decides; Slate's hover then follows the held point
+        ui::native_pointer::Hold();
+    }
     if (!aim.posted) {
         // The first guess takes widget space for client pixels, exact at UI scale 1.
         return Move(aim, cx, cy) ? Aimed::Wait : Aimed::NoWindow;
