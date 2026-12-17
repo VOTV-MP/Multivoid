@@ -51,9 +51,9 @@ public:
     // The RemotePlayer for a peer id, or null; the puppet's actor is its GetActor.
     RemotePlayer* Puppet(uint8_t peerSessionId);
 
-    // Whether the peer's puppet lives, by the health its pose stream last carried (a peer's death never sets the
-    // puppet's `dead` flag, but its dead player's pose says health 0): None for no puppet, or one that is not valid()
-    // or has no actor; Alive above 0; Dead otherwise. The one test the host's judges ask of a client's body.
+    // Whether the peer's puppet lives, by its newest pose: Dead when the pose carries the dead bit (the game's own death,
+    // which need not zero the health) or a health of 0; None for no puppet, or one that is not valid() or has no actor;
+    // Alive otherwise. The one test the host's judges ask of a client's body.
     PuppetLife LifeOf(uint8_t peerSessionId);
 
     // Register or unregister a puppet. The RemotePlayer is owned by the caller; the registry holds

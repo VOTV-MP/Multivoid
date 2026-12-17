@@ -172,6 +172,8 @@ set(VOTVCOOP_SOURCES
     src/coop/player/hit_judge.cpp
     src/coop/player/ragdoll_gate.cpp
     src/coop/player/death_revive.cpp
+    src/coop/player/death_revive_screen.cpp
+    src/coop/player/death_gameover.cpp
     src/coop/player/shelter_spot.cpp
     src/coop/player/revive_protection.cpp
     src/coop/player/run_end_travel.cpp

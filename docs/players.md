@@ -264,7 +264,7 @@ health, the dead flag, the ragdoll, the pause an ending set, and the screen arti
 used to dispose of -- the damage quadrants, the red overlay and the blood-loss effect
 (`coop/player/death_revive`). A host that dies is revived the same way, so a host death does not
 end the session; a revive that fails returns to the menu, and on a host that ends the lobby.
-Other peers see the death through the ragdoll bit.
+Other peers see the death through the pose's dead bit (`kStateBitDead`, from `mainPlayer_C::dead`): a death that leaves the health, the game's own `kill`, is read dead by the host's `Registry::LifeOf` and so by its hunters' target choices `[V]`. A death that also runs the game-over text sequence (`gameover_C`: the Bad Sun's kill and the Evil's) reaches the travel seam twice, the death chain's at about ten seconds and the sequence's own once its text is typed; the revive waits for the sequence's own (at most two minutes from the first), so the message plays out as in single player, and its cleanup takes the sequence's screen (`ui_gameoverscreen_C`) off the viewport and ends the sequence. Whether a sequence stands is heard, not read on a clock: its birth from the object index's create listener, its end from the actor's end of play (`coop/player/death_gameover`). Revived at the first, a client stood up behind that screen, able to move but seeing only black `[V]` for the Bad Sun; the Evil's `[?]`. The drill is `coop/dev/death_drill` (`death_drill=deadbit|gameover`, `rig: VERDICT death`; reds `pose_dead_bit_off` and `death_gameover_off`).
 
 ### Sleep
 
