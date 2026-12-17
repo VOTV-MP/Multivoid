@@ -10,8 +10,11 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/facts/function_row.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cwchar>
+#include <iterator>
+#include <unordered_map>
 #include <vector>
 
 namespace ue_wrap::widget_click {
@@ -24,6 +27,7 @@ namespace GT = ue_wrap::game_thread;
 // The functions every bound delegate's entry names: native, never dispatched by the game.
 UE_FACT_FN(kRowPrepass, "widget_click", L"Widget", L"ForceLayoutPrepass", Declared);
 UE_FACT_FN(kRowInvalidate, "widget_click", L"Widget", L"InvalidateLayoutAndVolatility", Declared);
+UE_FACT_FN(kRowReset, "widget_click", L"Widget", L"ResetCursor", Declared);
 
 // An FScriptDelegate: a weak object pointer (slot index, slot serial) and the function's FName.
 struct ScriptDelegate {
@@ -33,19 +37,23 @@ struct ScriptDelegate {
 };
 static_assert(sizeof(ScriptDelegate) == 16, "FScriptDelegate is 16 bytes");
 
-// One delegate property and the silent function its entry names. Two delegates of one widget never share a function,
-// so (widget, target) says which fired.
+// The three silent functions, one interceptor each; a Target names its function by its index here.
+constexpr int kFns = 3;
+const F::Function* const kFnRow[kFns] = {&kRowPrepass, &kRowInvalidate, &kRowReset};
+bool g_fnRegistered[kFns] = {false, false, false};
+
+// One delegate property and the silent function its entry names. A widget holds one delegate of each function's pair (a
+// button's click or a text box's commit; a text box's change or a button's hover), so (widget, function) says which fired.
 struct Target {
-    const wchar_t*     property;
-    const F::Function* row;
-    void*              offClass;   // the class `off` was found in, found once per class
-    int32_t            off;
-    bool               registered;
+    const wchar_t* property;
+    int            fn;
+    void*          offClass;   // the class `off` was found in, found once per class
+    int32_t        off;
 };
-constexpr int kTargets = 3;
-Target g_target[kTargets] = {{L"OnClicked", &kRowPrepass, nullptr, -1, false},
-                             {L"OnTextCommitted", &kRowPrepass, nullptr, -1, false},
-                             {L"OnTextChanged", &kRowInvalidate, nullptr, -1, false}};
+constexpr int kTargets = 5;
+Target g_target[kTargets] = {{L"OnClicked", 0, nullptr, -1},      {L"OnTextCommitted", 0, nullptr, -1},
+                             {L"OnTextChanged", 1, nullptr, -1},  {L"OnHovered", 1, nullptr, -1},
+                             {L"OnUnhovered", 2, nullptr, -1}};
 
 struct Bound {
     CachedObjRef ref;
@@ -53,9 +61,12 @@ struct Bound {
     Handler      handler = nullptr;
 };
 
-Bound g_table[kMaxBound];
-int   g_count = 0;
-bool  g_fullSaid = false;
+// Keyed by the widget's address with the function's index in the low bits (a UObject is 8-byte aligned): the catcher's
+// lookup on a foreign call is one hash probe however many rows are bound.
+std::unordered_map<uintptr_t, Bound> g_table;
+size_t g_sweepAt = 64;
+
+uintptr_t KeyOf(void* widget, int fn) { return reinterpret_cast<uintptr_t>(widget) | static_cast<uintptr_t>(fn); }
 
 int TargetOf(const wchar_t* property) {
     if (!property) return -1;
@@ -74,34 +85,24 @@ int32_t OffsetOf(int t, void* widget) {
     return tg.off;
 }
 
-int IndexOf(void* widget, int target) {
-    for (int i = 0; i < g_count; ++i)
-        if (g_table[i].target == target && g_table[i].ref.Raw() == widget) return i;
-    return -1;
-}
-
-// Dead widgets leave the table (a menu rebuilt, a widget collected); the survivors keep their order.
+// Dead widgets leave the table (a menu rebuilt, a widget collected). Swept when the table has doubled since the last
+// sweep, so a long list rebuilt over and over costs a constant per bind.
 void DropDead() {
-    int keep = 0;
-    for (int i = 0; i < g_count; ++i)
-        if (g_table[i].ref.Alive()) g_table[keep++] = g_table[i];
-    for (int i = keep; i < g_count; ++i) g_table[i] = Bound{};
-    g_count = keep;
+    if (g_table.size() < g_sweepAt) return;
+    for (auto it = g_table.begin(); it != g_table.end();)
+        it = it->second.ref.Alive() ? std::next(it) : g_table.erase(it);
+    g_sweepAt = std::max<size_t>(64, g_table.size() * 2);
 }
 
-// Pre-dispatch on a target function: a call on one of our bound widgets is its delegate, caught and cancelled; any
-// other widget's call passes. The scan compares pointers first and validates only the one that matches. The row of
-// the target is the function this instantiation intercepts, so a widget bound to the other function is not caught here.
+// Pre-dispatch on function FN: a call on one of our bound widgets is its delegate, caught and cancelled; any other
+// widget's call passes. One hash probe, and the identity is validated only on the row the probe found.
 template <int FN>
 bool OnCatcher(void* self, void* params) {
     if (!GT::IsGameThread()) return false;
-    for (int i = 0; i < g_count; ++i) {
-        if (g_target[g_table[i].target].row != (FN == 0 ? &kRowPrepass : &kRowInvalidate)) continue;
-        if (!g_table[i].ref.Is(self)) continue;
-        g_table[i].handler(self, params);
-        return true;
-    }
-    return false;
+    const auto it = g_table.find(KeyOf(self, FN));
+    if (it == g_table.end() || !it->second.ref.Is(self)) return false;
+    it->second.handler(self, params);
+    return true;
 }
 
 // Appends the entry naming `widget` and the function to the delegate array at `off`, unless it is already there.
@@ -121,12 +122,12 @@ bool AppendEntry(void* widget, int32_t off, const R::FName& fnName) {
                                      static_cast<int32_t>(sizeof(ScriptDelegate)));
 }
 
-// The target's interceptor, registered on its first bind.
-bool Register(Target& tg, const F::Resolved& fn) {
-    if (tg.registered) return true;
-    const bool prepass = tg.row == &kRowPrepass;
-    if (!GT::RegisterInterceptor(fn, prepass ? &OnCatcher<0> : &OnCatcher<1>)) return false;
-    tg.registered = true;
+// The function's interceptor, registered on the first bind that names it.
+bool Register(int fnIdx, const F::Resolved& fn) {
+    if (g_fnRegistered[fnIdx]) return true;
+    const GT::UFunctionInterceptor cb = fnIdx == 0 ? &OnCatcher<0> : fnIdx == 1 ? &OnCatcher<1> : &OnCatcher<2>;
+    if (!GT::RegisterInterceptor(fn, cb)) return false;
+    g_fnRegistered[fnIdx] = true;
     return true;
 }
 
@@ -144,22 +145,24 @@ bool BindDelegate(void* widget, const wchar_t* property, Handler handler) {
         return false;
     }
     DropDead();
-    if (IndexOf(widget, t) >= 0) return true;
-    if (g_count >= kMaxBound) {
-        if (!g_fullSaid) UE_LOGE("[widget_click] the table holds %d live delegates -- no bind", kMaxBound);
-        g_fullSaid = true;
+    Target& tg = g_target[t];
+    const uintptr_t key = KeyOf(widget, tg.fn);
+    const auto have = g_table.find(key);
+    if (have != g_table.end() && have->second.ref.Is(widget)) {
+        if (have->second.target == t) return true;
+        UE_LOGE("[widget_click] %p already holds %ls on the function %ls would use -- no bind", widget,
+                g_target[have->second.target].property, tg.property);
         return false;
     }
-    Target& tg = g_target[t];
     const int32_t off = OffsetOf(t, widget);
-    const F::Resolved fn = F::Resolve(*tg.row);
-    const R::FName name = fname_utils::StringToFName(tg.row->Name());
+    const F::Resolved fn = F::Resolve(*kFnRow[tg.fn]);
+    const R::FName name = fname_utils::StringToFName(kFnRow[tg.fn]->Name());
     if (off < 0 || !fn || name.ComparisonIndex == 0) {
         UE_LOGE("[widget_click] no bind (%ls@%d function=%d name=%d)", tg.property, off, fn ? 1 : 0,
                 name.ComparisonIndex != 0 ? 1 : 0);
         return false;
     }
-    if (!Register(tg, fn)) {
+    if (!Register(tg.fn, fn)) {
         UE_LOGE("[widget_click] the interceptor was not taken -- no bind");
         return false;
     }
@@ -167,11 +170,11 @@ bool BindDelegate(void* widget, const wchar_t* property, Handler handler) {
         UE_LOGE("[widget_click] the %ls array of %p could not be grown -- no bind", tg.property, widget);
         return false;
     }
-    g_table[g_count].ref.Set(widget);
-    g_table[g_count].target = t;
-    g_table[g_count].handler = handler;
-    ++g_count;
-    UE_LOGI("[widget_click] bound %ls of %p (%d bound)", tg.property, widget, g_count);
+    Bound& row = g_table[key];   // replaces a dead widget's row at a reused address
+    row.ref.Set(widget);
+    row.target = t;
+    row.handler = handler;
+    UE_LOGI("[widget_click] bound %ls of %p (%zu bound)", tg.property, widget, g_table.size());
     return true;
 }
 
@@ -184,11 +187,19 @@ void UnbindDelegate(void* widget, const wchar_t* property) {
     }
     const int t = TargetOf(property);
     if (t < 0) return;
-    const int i = IndexOf(widget, t);
-    if (i < 0) return;
-    g_table[i] = g_table[g_count - 1];
-    g_table[g_count - 1] = Bound{};
-    --g_count;
+    const auto it = g_table.find(KeyOf(widget, g_target[t].fn));
+    if (it != g_table.end() && it->second.target == t && it->second.ref.Raw() == widget) g_table.erase(it);
+}
+
+void Unbind(void* widget) {
+    if (!GT::IsGameThread()) {
+        UE_LOGE("[widget_click] Unbind called off the game thread -- refused");
+        return;
+    }
+    for (int fn = 0; fn < kFns; ++fn) {
+        const auto it = g_table.find(KeyOf(widget, fn));
+        if (it != g_table.end() && it->second.ref.Raw() == widget) g_table.erase(it);
+    }
 }
 
 void UnbindClicked(void* button) { UnbindDelegate(button, L"OnClicked"); }

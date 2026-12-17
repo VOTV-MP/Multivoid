@@ -11,6 +11,9 @@
 // the FText at +0 and, for the commit, the method byte at +kFTextSize. box_events types and then posts Enter; box_escape
 // types and then posts Escape.
 
+// The hover arm binds a button's OnHovered and OnUnhovered through ue_wrap/engine/widget_click (the production catcher,
+// not this probe's own interceptors) and moves the held pointer onto the button and off it, kClicks times.
+
 #include "coop/dev/native_click_probe.h"
 
 #include "coop/config/config.h"
@@ -29,6 +32,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_click.h"
 #include "ue_wrap/facts/function_row.h"
 
 #include <cstdint>
@@ -46,6 +50,7 @@ namespace GT = ue_wrap::game_thread;
 namespace FT = ue_wrap::ftext_utils;
 namespace BD = coop::dev::bound_delegate;
 namespace PC = coop::dev::posted_click;
+namespace WC = ue_wrap::widget_click;
 
 UE_FACT_FN(kRowPressed, "native_click_probe", L"Widget", L"InvalidateLayoutAndVolatility", Declared);
 UE_FACT_FN(kRowReleased, "native_click_probe", L"Widget", L"ResetCursor", Declared);
@@ -58,15 +63,18 @@ constexpr int kSettleTicks = 8;
 constexpr wchar_t kTyped[] = L"MV";
 constexpr wchar_t kTypedEscape[] = L"Q";
 
-enum class Arm : int { Bound = 0, Unbound = 1, BoxClick = 2, BoxEvents = 3, BoxEscape = 4 };
-constexpr int kArmCount = 5;
-const char* const kArmName[kArmCount] = {"bound", "unbound", "box_click", "box_events", "box_escape"};
+enum class Arm : int { Bound = 0, Unbound = 1, BoxClick = 2, BoxEvents = 3, BoxEscape = 4, Hover = 5 };
+constexpr int kArmCount = 6;
+const char* const kArmName[kArmCount] = {"bound", "unbound", "box_click", "box_events", "box_escape", "hover"};
 // Each arm runs twice, the button arms first: the first widget a process adds to the panel has been seen never to
 // lay out (the text-box ladder's first box, this probe's first run), so an arm keeps its last VALID reading.
-constexpr int kOrder[] = {0, 1, 2, 3, 4, 0, 1, 2, 3, 4};
+constexpr int kOrder[] = {0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5};
 constexpr int kStepCount = static_cast<int>(sizeof(kOrder) / sizeof(kOrder[0]));
 
-enum class Phase { Idle, Build, Aim, Down, Held, Up, Settle, Typed, Keyed, Done };
+enum class Phase { Idle, Build, Aim, Down, Held, Up, Settle, Typed, Keyed, HoverOn, HoverOff, Done };
+// The pointer's park for the hover arm's "off": the window's top-left corner, where no widget of the browser column sits.
+constexpr long kOffX = 2;
+constexpr long kOffY = 2;
 
 constexpr int kHooks = 3;
 struct Hook {
@@ -117,8 +125,15 @@ EventRead g_ev;        // the arm running
 EventRead g_evTyped;   // the box_events arm's reading, kept for the line the box_escape arm prints
 int32_t   g_boxOff[2] = {-1, -1};   // EditableTextBox: OnTextChanged, OnTextCommitted
 
+// The hover arm's reading: what widget_click's handlers counted for the button's two delegates.
+int g_hover[2] = {0, 0};   // OnHovered, OnUnhovered
+void OnHovered(void* /*widget*/, void* /*params*/) { ++g_hover[0]; }
+void OnUnhovered(void* /*widget*/, void* /*params*/) { ++g_hover[1]; }
+
 Arm  CurArm() { return static_cast<Arm>(g_arm); }
 bool ButtonArm() { return CurArm() == Arm::Bound || CurArm() == Arm::Unbound; }
+bool HoverArm() { return CurArm() == Arm::Hover; }
+bool ButtonWidget() { return ButtonArm() || HoverArm(); }   // the arms whose widget is a labelled button
 bool EventArm() { return CurArm() == Arm::BoxEvents || CurArm() == Arm::BoxEscape; }
 const wchar_t* TypedText() { return CurArm() == Arm::BoxEscape ? kTypedEscape : kTyped; }
 
@@ -211,6 +226,7 @@ void Unhook() {
 void Cleanup() {
     BD::Restore();
     Unhook();
+    WC::Unbind(g_widget);
     if (g_widget && g_panel) U::RemoveChild(g_panel, g_widget);
     g_widget = nullptr;
     g_panel = nullptr;
@@ -228,11 +244,14 @@ void Finish() {
     };
     if (g_read[0].valid) counts(bound, sizeof(bound), g_read[0]);
     if (g_read[1].valid) counts(unbound, sizeof(unbound), g_read[1]);
-    char line[320];
+    char hover[48] = "INVALID";
+    if (g_read[5].valid) std::snprintf(hover, sizeof(hover), "%d/%d of %d", g_read[5].hits[0], g_read[5].hits[1], kClicks);
+    char line[384];
     std::snprintf(line, sizeof(line),
-                  "bound(pressed/released/clicked)=%s unbound=%s box_click=%s box_events=%s drill_cursor=%s%s", bound,
+                  "bound(pressed/released/clicked)=%s unbound=%s box_click=%s box_events=%s "
+                  "hover(hovered/unhovered)=%s drill_cursor=%s%s", bound,
                   unbound, !g_read[2].valid ? "INVALID" : g_read[2].took ? "TOOK" : "EMPTY",
-                  (g_read[3].valid && g_read[4].valid) ? "READ" : "INVALID",
+                  (g_read[3].valid && g_read[4].valid) ? "READ" : "INVALID", hover,
                   coop::dev::drill_cursor::Installed() ? "installed" : "off",
                   (complete && !unboundSilent) ? " (unbound not 0/0/0)" : "");
     UE_LOGW("rig: VERDICT native_click_probe %s -- %s", (complete && unboundSilent) ? "PASS" : "INVALID", line);
@@ -271,6 +290,7 @@ void ArmAbandoned(const char* why) {
     LogInvalid(why);
     BD::Forget();
     Unhook();
+    WC::Unbind(g_widget);
     g_widget = nullptr;
     g_panel = nullptr;
     Advance();
@@ -280,7 +300,12 @@ void ReadArm() {
     Reading& r = g_read[g_arm];
     r.valid = true;
     r.aimed = g_aimed;
-    if (ButtonArm()) {
+    if (HoverArm()) {
+        r.hits[0] = g_hover[0];
+        r.hits[1] = g_hover[1];
+        UE_LOGW("[native_click_probe] ARM hover: hovered=%d unhovered=%d of %d cycles IsHovered=%s | aimed=%s",
+                g_hover[0], g_hover[1], kClicks, ReadFlag(g_widget, L"IsHovered"), g_aimed);
+    } else if (ButtonArm()) {
         for (int i = 0; i < kHooks; ++i) r.hits[i] = g_hits[i];
         UE_LOGW("[native_click_probe] ARM %s: pressed=%d/%d released=%d/%d clicked=%d/%d foreign=%d IsPressed=%s "
                 "IsHovered=%s | aimed=%s",
@@ -313,7 +338,7 @@ void ReadArm() {
 
 // The arm's widget, spawned and attached. False, with `why`, when a step refused.
 bool BuildWidget(void* panel, const char** why) {
-    if (ButtonArm()) {
+    if (ButtonWidget()) {
         void* btnCls = R::FindClass(L"Button");
         void* txtCls = R::FindClass(L"TextBlock");
         g_widget = btnCls ? E::SpawnUObject(btnCls, panel) : nullptr;
@@ -386,6 +411,7 @@ void Tick(void* panel) {
         case Phase::Build: {
             if (!panel) return;
             for (int& n : g_hits) n = 0;
+            for (int& n : g_hover) n = 0;
             g_foreign = g_clicks = g_waited = 0;
             g_aimed = "n/a";
             g_ev = EventRead{};
@@ -408,6 +434,11 @@ void Tick(void* panel) {
                         ArmInvalid("a text box delegate did not resolve or had no room and no buffer");
                         return;
                     }
+            }
+            if (HoverArm() && (!WC::BindDelegate(g_widget, L"OnHovered", &OnHovered) ||
+                               !WC::BindDelegate(g_widget, L"OnUnhovered", &OnUnhovered))) {
+                ArmInvalid("a hover delegate was not bound by widget_click");
+                return;
             }
             if (ButtonArm()) {
                 for (int i = 0; i < kHooks; ++i)
@@ -443,7 +474,7 @@ void Tick(void* panel) {
                 case PC::Aimed::On:
                     g_aimed = "On";
                     g_waited = 0;
-                    g_phase = Phase::Down;
+                    g_phase = HoverArm() ? Phase::HoverOn : Phase::Down;
                     return;
             }
             return;
@@ -509,6 +540,21 @@ void Tick(void* panel) {
 
         case Phase::Keyed:
             if (++g_waited < kSettleTicks) return;
+            ReadArm();
+            return;
+
+        case Phase::HoverOn:
+            // Slate raises the hover on its own tick after the move: the pointer rests on the button for a settle.
+            if (++g_waited < kSettleTicks) return;
+            g_waited = 0;
+            if (!PC::Move(g_aim, kOffX, kOffY)) { g_aimed = "NoWindow"; ArmInvalid("the game window was not found to post to"); return; }
+            g_phase = Phase::HoverOff;
+            return;
+
+        case Phase::HoverOff:
+            if (++g_waited < kSettleTicks) return;
+            g_waited = 0;
+            if (++g_clicks < kClicks) { g_phase = Phase::Aim; return; }
             ReadArm();
             return;
 
