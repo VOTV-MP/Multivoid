@@ -16,6 +16,12 @@ namespace coop::dev::building_state_drill::detail {
 
 constexpr const char* kTag = "building-state";
 
+// The hit arms' lines are the swing's own: the Visibility channel mainPlayer_C::attack traces (TraceTypeQuery1), carried this far
+// past the struck point as the host's judge carries its line (hit_judge's kPieceBeyondCm).
+constexpr uint8_t kVisibilityChannel = 0;
+constexpr float   kLineBeyondCm = 10.f;
+constexpr float   kDegToRad = 0.017453292f;
+
 // What each mark judges (the `step` of a building_state::Mark).
 constexpr uint8_t kStepUnfinished = 1;  // h1: the unfinished wall stands with the host's key and transform
 constexpr uint8_t kStepWall = 2;        // h1: the wall (built from the other unfinished wall) stands, health included

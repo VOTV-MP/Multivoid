@@ -9,6 +9,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/building_state_drill.h"
+#include "coop/element/mirror_managers.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -89,23 +90,25 @@ bool TellPlanOfNail() {
     return true;
 }
 
-// The served swing's outcome on the host's nail: still standing is the nail's own re-pairing (INVALID, not a defect); gone with no
-// destroy sent is the lane's defect (FAIL). True when the nail is gone and its destroy went out.
-bool NailEnded() {
+// The served swing's outcome on the host's nail. Still standing is the nail's own re-pairing (INVALID, not a defect). Gone is not
+// yet settled: the actor's end reaches the lane at the death seam's next drain, which sends the destroy and then retires the
+// nail's building row, so a nail whose row stands is waited on. Row gone and no destroy sent is the lane's defect (FAIL).
+enum class Ended { Yes, Wait, Said };
+
+Ended NailEnded() {
     void* const nl = g.nail.Get();
     if (nl) {
         BS::NailSuffix ends;
         const bool read = coop::building_nail::SuffixOf(nl, ends);
         End(Outcome::Invalid, "%s: the host served the swing and the nail stands: its re-trace found a second end (ends %u,%u)",
             ArmName(), read ? ends.eidA : 0u, read ? ends.eidB : 0u);
-        return false;
+        return Ended::Said;
     }
-    if (!HasSent(N::kBuildingStateDestroy, g.nailEid)) {
-        End(Outcome::Fail, "%s: the host served a client's swing at the nail, the nail is gone and the lane sent no destroy of it",
-            ArmName());
-        return false;
-    }
-    return true;
+    if (HasSent(N::kBuildingStateDestroy, g.nailEid)) return Ended::Yes;
+    if (coop::element::BuildingMirrors().Get(g.nailEid)) return Ended::Wait;
+    End(Outcome::Fail, "%s: the host served a client's swing at the nail, the nail is gone and the lane sent no destroy of it",
+        ArmName());
+    return Ended::Said;
 }
 
 }  // namespace
@@ -113,6 +116,12 @@ bool NailEnded() {
 void HitHostTick(N::Session& session) {
     const uint64_t now = coop::net::NowMs();
     if (g.phaseMs == 0) g.phaseMs = now;
+    // ONE client: the plan's mark is shared, so a second client would walk and swing too, and the judge's observer counts the
+    // intents of the nail's eid from every slot.
+    if (session.IsSlotWorldReady(2)) {
+        End(Outcome::Invalid, "%s runs with ONE client, and a second one is in the world", ArmName());
+        return;
+    }
     const bool wall = CurrentArm() == Arm::NailHitWall;
     FVector spot{};
     switch (g_phase) {
@@ -235,7 +244,11 @@ void HitHostTick(N::Session& session) {
             Bounded(now, text);
             return;
         }
-        if (!NailEnded()) return;
+        switch (NailEnded()) {
+        case Ended::Said: return;
+        case Ended::Wait: Bounded(now, "nail_hit: the lane's destroy of the served nail"); return;
+        case Ended::Yes: break;
+        }
         hit::TellJudged(g.nailEid, "served");
         Enter(Phase::Dropped);
         return;

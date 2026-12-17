@@ -396,9 +396,9 @@ bool JudgeInert(const Held& h) {
     return true;
 }
 
-// n6's setup: the second pair's copy stands and links; where it stands is kept.
+// n6's setup, and the nail hit arms': the nail's copy stands and links; where it stands is kept.
 bool JudgePair2(const Held& h) {
-    void* const copy = LinkedCopy("n6", h.m.nailEid);
+    void* const copy = LinkedCopy(IsNailHitArm() ? "nail_hit" : "n6", h.m.nailEid);
     if (!copy) return true;
     E::TryGetActorLocation(copy, g_endSpot);
     PS::Mark(Named("bsd-n6a").c_str());

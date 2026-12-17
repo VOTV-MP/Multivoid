@@ -199,9 +199,10 @@ CFG_ENUM(building_state_drill, "building_state_drill", "dev", "off",
     "state, n9 FAILs. The nail hit arms measure what a client's swing at a nail strikes and what the host's judge says of it, with "
     "ONE client and VOTVCOOP_BODY_PUSH_OFF=1 on both peers: nail_hit nails a pair of boxes (n1's) and nail_hit_wall nails a box to the "
     "face of a wall the host builds (n8's); the client walks to a stand 80 cm out from the nail's head, checks that its own line "
-    "meets the nail, takes a crowbar and swings. Each swing's struck actor is logged on the client ('swing N struck ... copy=1' "
-    "when it is the nail); the host's first refusal that is no timing one ends the arm INVALID naming the reason; a served swing "
-    "must end the nail, send its destroy, leave one drop that reaches the client, and leave the client's copy gone. "
+    "meets the nail, takes a crowbar and swings. The struck actor of the first three swings is logged on the client ('swing N "
+    "struck ... copy=1' when it is the nail); the host's first refusal that is no timing one ends the arm INVALID naming the "
+    "reason; a served swing must end the nail, send its destroy, leave a drop that reaches the client, and leave the client's "
+    "copy gone. "
     "Lines tagged building-state; the host ends on rig: VERDICT building-state PASS.")
 CFG_FLAG(building_state_drill_force_block, "building_state_drill_force_block", "dev", false,
     "VOTVCOOP_BUILDING_STATE_DRILL_FORCE_BLOCK",

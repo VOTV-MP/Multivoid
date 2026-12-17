@@ -66,9 +66,9 @@ bool ForgeHitPoint(ue_wrap::FVector& hitLoc);
 // measure what a client's swing at a nail strikes and what the host's judge says of it. nail_hit nails a pair of boxes (n1's),
 // nail_hit_wall a box to the face of a wall the host builds (n8's). The host tells the client a stand 80 cm out from the nail's
 // head along its axis; the client walks there, checks with its own line trace that it sees the nail, takes a crowbar and swings.
-// The first refusal that is no timing one ends the arm INVALID naming the reason, and each swing's struck actor is logged on the
-// client, so a run is a measurement. A served swing is judged as n6 judges an end destroyed: the nail's destroy was sent, the
-// client's copy is gone, the host's drop is bound and the client made none of its own.
+// The first refusal that is no timing one ends the arm INVALID naming the reason, and the struck actor of the first three swings
+// is logged on the client, so a run is a measurement. A served swing is judged as n6 judges an end destroyed: the nail's destroy
+// was sent, the client's copy is gone, the host's drop is bound and the client made none of its own.
 bool IsNailArm();
 
 // The dupe_on_rejoin red, on the rejoined client only: the host's replay pieces are answered as lacking with no lookup, so

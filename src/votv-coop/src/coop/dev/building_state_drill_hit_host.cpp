@@ -58,10 +58,7 @@ constexpr float kAboveGroundCm = 100.f; // the struck height above the ground un
 constexpr float kBelowWallCm = 200.f;   // the ground trace runs this far under the wall's bottom
 constexpr float kBuriedCm = 30.f;       // a ground this close to the wall's top leaves no face to strike: the point is buried
 constexpr float kHostFeetCm = 90.f;     // a player's capsule centre above its feet, when its bounds do not read
-constexpr float kFaceBeyondCm = 10.f;   // the placement's line runs this far past the struck point, as the host's judge's does
 constexpr int kPlacements = 4;          // the wall is placed at most this many times around the host
-constexpr uint8_t kVisibilityChannel = 0;   // TraceTypeQuery1: the channel the player's own swing traces
-constexpr float kDegToRad = 0.017453292f;
 constexpr float kMinDet = 0.2f;         // |cos 2 yaw| the wall's bounds need to give its half length and thickness apart
 constexpr const wchar_t* kCrowbar = L"crowbar";
 
@@ -297,7 +294,7 @@ bool LineMeetsWall(void* player, void* wall, const FVector& stand, const FVector
         End(Outcome::Invalid, "the stand point and the struck point coincide (%.1f cm)", static_cast<double>(len));
         return false;
     }
-    const float k = kFaceBeyondCm / len;
+    const float k = kLineBeyondCm / len;
     const FVector end{target.X + dx * k, target.Y + dy * k, target.Z + dz * k};
     ue_wrap::trace::Hit first;
     if (!ue_wrap::trace::LineHitChannel(player, eye, end, kVisibilityChannel, nullptr, 0, &first)) {

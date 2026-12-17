@@ -4,6 +4,7 @@
 // wall's use trace. See coop/dev/building_state_drill.h; the host's half is building_state_drill_hit_host.cpp.
 
 #include "building_state_drill_detail.h"
+#include "building_state_drill_nail_host.h"
 
 #include "coop/building/hit_target_building.h"
 #include "coop/dev/building_state_drill.h"
@@ -85,9 +86,6 @@ constexpr int      kAimTicks = 2;           // the player's trace is read on a t
 constexpr int      kMaxSwings = 40;          // the host's word must come within this many swings (24 s), else INVALID
 constexpr int      kSaidSwings = 3;           // the swings of a leg whose struck object is logged
 constexpr float    kHealthTol = 0.01f;
-constexpr float    kProbeBeyondCm = 10.f;   // the nail probe's line runs this far past the target, as the host's judge's does
-constexpr float    kDegToRad = 0.017453292f;
-constexpr uint8_t  kVisibilityChannel = 0;  // TraceTypeQuery1: the channel mainPlayer_C::attack traces
 constexpr const wchar_t* kCrowbar = L"crowbar";
 constexpr const wchar_t* kCrowbarClass = L"prop_crowbar_C";
 
@@ -109,6 +107,10 @@ void To(Phase p) {
 }
 
 bool Expired(uint64_t bound) { return coop::net::NowMs() - g_phaseMs >= bound; }
+
+// How long the client waits for the host's plan: the host's setup before it is bounded as its own steps are, so the nail hit arms
+// wait as long as the nail host's bound (a slow, correct setup is not the client's INVALID).
+uint64_t PlanWaitMs() { return IsNailHitArm() ? nail::host::kBoundMs : kBoundMs; }
 
 void* CopyOf(uint32_t eid) {
     auto* row = coop::element::BuildingMirrors().Get(eid);
@@ -196,7 +198,7 @@ bool ProbeNail(void* me, void* copy, ProbeMet& met) {
     const float pitch = rot.Pitch * kDegToRad, yaw = rot.Yaw * kDegToRad;
     const FVector aim{std::cos(pitch) * std::cos(yaw), std::cos(pitch) * std::sin(yaw), std::sin(pitch)};
     const float dx = g_target.X - eye.X, dy = g_target.Y - eye.Y, dz = g_target.Z - eye.Z;
-    const float reach = std::sqrt(dx * dx + dy * dy + dz * dz) + kProbeBeyondCm;
+    const float reach = std::sqrt(dx * dx + dy * dy + dz * dz) + kLineBeyondCm;
     const FVector end{eye.X + aim.X * reach, eye.Y + aim.Y * reach, eye.Z + aim.Z * reach};
     ue_wrap::trace::Hit first;
     if (!ue_wrap::trace::LineHitChannel(me, eye, end, kVisibilityChannel, nullptr, 0, &first)) {
@@ -346,7 +348,7 @@ void ClientTick() {
     case Phase::WaitPlan:
         if (g_phaseMs == 0) g_phaseMs = coop::net::NowMs();
         ReadPlan();
-        if (g_phase == Phase::WaitPlan && !Done() && Expired(kBoundMs)) End(Outcome::Invalid, "the host's plan did not come");
+        if (g_phase == Phase::WaitPlan && !Done() && Expired(PlanWaitMs())) End(Outcome::Invalid, "the host's plan did not come");
         return;
     case Phase::Walking: Walk(); return;
     case Phase::Aiming: Aim(me); return;
