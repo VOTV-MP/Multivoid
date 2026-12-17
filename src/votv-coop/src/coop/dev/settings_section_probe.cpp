@@ -25,6 +25,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <optional>
 #include <string>
 
 namespace coop::dev::settings_section_probe {
@@ -109,6 +110,8 @@ uint32_t g_changeBefore = 0;
 uint32_t g_applyBefore = 0;
 PC::Aim  g_aim;
 ue_wrap::CachedObjRef g_menu;
+bool        g_applyChecked = false;    // the Apply button's enabled state was read and said
+bool        g_applySaid = false;       // the Apply press point was said
 bool        g_buildFailed = false;
 const char* g_buildWhy = "";
 
@@ -150,10 +153,13 @@ Row RowOf(Leg l) {
 
 const char* LegName(Leg l) { return l == Leg::Apply ? "apply" : kRowName[RowOf(l)]; }
 
+// The screen's own Apply button: the ui_settings_C member the Blueprint names it by, read through reflection.
+constexpr const wchar_t* kApplyMember = L"button_apply";
+
 // The widget a leg presses: a row's control, or the screen's own Apply button.
 void* Target(Leg l) {
     Section& s = Sec();
-    if (l == Leg::Apply) return NS::DonorField(s.settings.Get(), L"button_apply");
+    if (l == Leg::Apply) return NS::DonorField(s.settings.Get(), kApplyMember);
     return s.ctl[RowOf(l)].Get();
 }
 
@@ -309,6 +315,13 @@ void Tick() {
     if (g_stepMs == 0) g_stepMs = ::GetTickCount64();
     const uint64_t bound = g_step == Step::WaitReady ? kReadyBoundMs : kBoundMs;
     if (::GetTickCount64() - g_stepMs > bound) {
+        if (g_step == Step::WaitApply) {
+            // The button was pressed at its centre and its handler never ran. An SButton completes its click only while Slate
+            // reads it hovered at the release, and Slate reads hover from the OS cursor, which a posted message does not move.
+            Finish(RV::Outcome::Invalid, "Apply needs the drill cursor (Slate hover): the press was posted on the button's "
+                                         "centre and its handler did not fire");
+            return;
+        }
         FinishF(RV::Outcome::Invalid, "timed out waiting for %s (step %d, leg %d)", StepWaits(g_step),
                 static_cast<int>(g_step), g_leg);
         return;
@@ -397,6 +410,18 @@ void Tick() {
         }
         ue_wrap::FVector2D tl{}, sz{};
         if (!Rect(w, tl, sz)) return;
+        if (leg == Leg::Apply && !g_applyChecked) {
+            g_applyChecked = true;
+            const std::optional<bool> enabled = U::WidgetIsEnabled(w);
+            UE_LOGI("%s: apply member %ls = %p, enabled=%s, rect (%.0f,%.0f) %.0fx%.0f", kTag, kApplyMember, w,
+                    enabled ? (*enabled ? "yes" : "no") : "unread", static_cast<double>(tl.X), static_cast<double>(tl.Y),
+                    static_cast<double>(sz.X), static_cast<double>(sz.Y));
+            if (enabled && !*enabled) {
+                Finish(RV::Outcome::Invalid, "the screen's Apply button (member button_apply) is disabled, so a press cannot "
+                                             "fire its handler");
+                return;
+            }
+        }
         PC::Aimed a;
         if (popup) {
             // The open list is a Slate menu under the combo; its rows are no widgets of ours, so the press is aimed by the
@@ -410,7 +435,13 @@ void Tick() {
         switch (a) {
         case PC::Aimed::Wait:     return;
         case PC::Aimed::NoWindow: Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return;
-        case PC::Aimed::On:       Go(Step::Down); return;
+        case PC::Aimed::On:
+            if (leg == Leg::Apply && !g_applySaid) {
+                g_applySaid = true;
+                UE_LOGI("%s: apply press at the centre of %ls: client pixel (%ld,%ld)", kTag, kApplyMember, g_aim.x, g_aim.y);
+            }
+            Go(Step::Down);
+            return;
         }
         return;
     }

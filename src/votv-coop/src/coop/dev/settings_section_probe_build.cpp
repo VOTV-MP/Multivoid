@@ -7,8 +7,11 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/umg_build.h"
+
+#include <vector>
 
 namespace coop::dev::settings_section_probe::detail::build {
 namespace {
@@ -17,6 +20,7 @@ namespace R  = ue_wrap::reflection;
 namespace U  = ue_wrap::umg;
 namespace E  = ue_wrap::engine;
 namespace NS = ui::native_screen;
+namespace P  = ue_wrap::profile;
 
 // One row: its variableType (the slot's WidgetSwitcher child: 0 integer slider, 1 checkbox, 4 text box, 5 combo), the
 // label, and the field of the slot that holds the control a player presses.
@@ -81,6 +85,48 @@ bool SetValue(Row r, void* ctl) {
     return false;
 }
 
+// A struct property of the donor copied whole onto the same property of `dst`, both read from the live class: its offset and size
+// are the engine's own. A brush inside it (the property itself, or a member of FSlateBrush's size) has its unreflected handle
+// zeroed by the style helper.
+bool CloneProp(void* dst, void* src, const wchar_t* prop) {
+    void* cls = R::ClassOf(dst);
+    const int32_t off = R::FindPropertyOffset(cls, prop);
+    void* type = R::PropertyInnerStruct(cls, prop);
+    const int32_t size = type ? R::StructSize(type) : 0;
+    if (off < 0 || size <= 0 || R::FindPropertyOffset(R::ClassOf(src), prop) != off) return false;
+    std::vector<size_t> brushes;
+    if (static_cast<size_t>(size) == P::off::FSlateBrush_Size) brushes.push_back(0);
+    for (const auto& f : R::EnumerateStructFields(type))
+        if (static_cast<size_t>(f.size) == P::off::FSlateBrush_Size) brushes.push_back(static_cast<size_t>(f.offset));
+    return U::CloneStyle(dst, static_cast<size_t>(off), src, static_cast<size_t>(off), static_cast<size_t>(size),
+                         brushes.data(), static_cast<int>(brushes.size()));
+}
+
+// Our section header made the game's own: the screen's Misc section is the donor. The header text takes its font, colour,
+// shadow and justification, and the area its arrow brushes and border, so the two cannot be told apart. Raw writes: before the
+// area is attached, since UMG bakes them into its Slate widget at attach.
+bool CloneSectionHeader(void* settings, void* area, void* header, const char** why) {
+    void* donorArea = NS::DonorField(settings, L"EA_misc");
+    void* donorHeader = donorArea ? NS::DonorField(donorArea, L"HeaderContent") : nullptr;
+    if (!donorHeader || R::ClassNameOf(donorHeader) != L"TextBlock") {
+        *why = "the game's Misc section has no text block for a header to clone the style from";
+        return false;
+    }
+    bool ok = CloneProp(header, donorHeader, L"Font") && CloneProp(header, donorHeader, L"ColorAndOpacity") &&
+              CloneProp(header, donorHeader, L"ShadowOffset") && CloneProp(header, donorHeader, L"ShadowColorAndOpacity");
+    const int32_t just = R::FindPropertyOffset(R::ClassOf(header), L"Justification");
+    ok = ok && just >= 0 &&
+         U::CloneStyle(header, static_cast<size_t>(just), donorHeader, static_cast<size_t>(just), 1, nullptr, 0);
+    ok = ok && CloneProp(area, donorArea, L"Style") && CloneProp(area, donorArea, L"BorderBrush");
+    if (!ok) {
+        *why = "the game's section header style could not be copied (a property missing from the class)";
+        return false;
+    }
+    UE_LOGI("%s: the section header's style cloned from the game's Misc section (area %p, header %p)", kTag, donorArea,
+            donorHeader);
+    return true;
+}
+
 }  // namespace
 
 bool Make(void* settings, bool red, const char** why) {
@@ -94,6 +140,7 @@ bool Make(void* settings, bool red, const char** why) {
         return false;
     }
     U::StyleTextBlock(header, NS::kBtnFontPx, NS::Text(), NS::kJustLeft);
+    if (!CloneSectionHeader(settings, area, header, why)) return false;
     E::SetWidgetText(header, L"Multivoid");
 
     for (const Spec& s : kSpecs) {
