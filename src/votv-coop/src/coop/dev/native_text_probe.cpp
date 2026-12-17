@@ -197,6 +197,13 @@ void Finish() {
             (g_result[0] && std::string(g_result[0]) == "TOOK")
                 ? " -- HARNESS DIFFERS from b662ed67c5: the old same-tick recipe typed this time"
                 : "");
+    // The rig's line: a measurement passes when every rung produced a reading; which rung TOOK
+    // is the finding, read from the ladder line above.
+    bool complete = true;
+    for (int i = 0; i < kRungCount; ++i)
+        if (!g_result[i] || (std::string(g_result[i]) != "TOOK" && std::string(g_result[i]) != "EMPTY"))
+            complete = false;
+    UE_LOGW("rig: VERDICT native_text_probe %s -- %s", complete ? "PASS" : "INVALID", line);
     g_phase = Phase::Done;
 }
 
@@ -283,6 +290,7 @@ void Tick(void* panel) {
             if (!R::FindClass(L"EditableTextBox")) {
                 UE_LOGE("[native_text_probe] VERDICT ladder: INVALID -- class `EditableTextBox` "
                         "does not resolve, so no rung can run.");
+                UE_LOGW("rig: VERDICT native_text_probe INVALID -- EditableTextBox does not resolve");
                 g_phase = Phase::Done;
                 return;
             }
