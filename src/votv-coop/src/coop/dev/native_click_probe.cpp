@@ -1,9 +1,10 @@
 // coop/dev/native_click_probe.cpp -- see coop/dev/native_click_probe.h for WHY.
 //
-// The bind target is Widget.ForceLayoutPrepass, the function the pause-menu probe bound its buttons to after counting
-// no ProcessEvent dispatch of it in 65 s on a live world (pause_menu_probe_bind.cpp). Every call of it that is not on
-// our button passes through the interceptor and is counted as `foreign`, so a target that is not silent shows in the
-// line.
+// The bound arm binds three of the button's delegates, each to its own native function of the widget class, the
+// pause-menu probe's measured candidates (pause_menu_probe_bind.cpp): OnPressed to InvalidateLayoutAndVolatility,
+// OnReleased to ResetCursor, OnClicked to ForceLayoutPrepass. Each has its own interceptor, which counts a call on our
+// button and swallows it; a call on any other widget passes through and is counted as `foreign`, so a target that is
+// not silent shows in the line.
 
 #include "coop/dev/native_click_probe.h"
 
@@ -40,7 +41,9 @@ namespace FT = ue_wrap::ftext_utils;
 namespace BD = coop::dev::bound_delegate;
 namespace PC = coop::dev::posted_click;
 
-UE_FACT_FN(kRowTarget, "native_click_probe", L"Widget", L"ForceLayoutPrepass", Declared);
+UE_FACT_FN(kRowPressed, "native_click_probe", L"Widget", L"InvalidateLayoutAndVolatility", Declared);
+UE_FACT_FN(kRowReleased, "native_click_probe", L"Widget", L"ResetCursor", Declared);
+UE_FACT_FN(kRowClicked, "native_click_probe", L"Widget", L"ForceLayoutPrepass", Declared);
 
 constexpr int kClicks = 5;
 // The aim, and the wait for the posted press to read as down, are each bounded: past it the arm is INVALID.
@@ -58,9 +61,22 @@ constexpr int kStepCount = static_cast<int>(sizeof(kOrder) / sizeof(kOrder[0]));
 
 enum class Phase { Idle, Build, Aim, Down, Held, Up, Settle, Typed, Done };
 
+constexpr int kHooks = 3;
+struct Hook {
+    const F::Function* row;
+    const wchar_t*     prop;    // the button's delegate property
+    const char*        label;
+    F::Resolved        fn;
+    R::FName           name;
+    int32_t            off;
+};
+Hook g_hook[kHooks] = {{&kRowPressed, L"OnPressed", "pressed", {}, {}, -1},
+                       {&kRowReleased, L"OnReleased", "released", {}, {}, -1},
+                       {&kRowClicked, L"OnClicked", "clicked", {}, {}, -1}};
+
 struct Reading {
     bool        valid = false;
-    int         caught = 0;
+    int         hits[kHooks] = {0, 0, 0};
     bool        took = false;
     const char* aimed = "n/a";
 };
@@ -72,11 +88,8 @@ int         g_clicks = 0;
 int         g_waited = 0;
 void*       g_widget = nullptr;
 void*       g_panel = nullptr;
-int         g_caught = 0;
+int         g_hits[kHooks] = {0, 0, 0};
 int         g_foreign = 0;
-int32_t     g_onClicked = -1;
-R::FName    g_targetName{};
-F::Resolved g_target;
 PC::Aim     g_aim;
 const char* g_aimed = "n/a";
 Reading     g_read[kArmCount];
@@ -89,12 +102,15 @@ bool Armed() {
     return s;
 }
 
-// Pre-dispatch on the bind target: a call on our widget is counted and swallowed, any other caller passes.
-bool OnTarget(void* self, void* /*params*/) {
+// Pre-dispatch on hook I's function: a call on our widget is counted and swallowed, any other caller passes. One
+// instantiation per hook, since an interceptor carries no context.
+template <int I>
+bool OnHook(void* self, void* /*params*/) {
     if (self != g_widget || !g_widget) { ++g_foreign; return false; }
-    ++g_caught;
+    ++g_hits[I];
     return true;
 }
+const GT::UFunctionInterceptor kCb[kHooks] = {&OnHook<0>, &OnHook<1>, &OnHook<2>};
 
 // A no-argument bool UFunction of `obj`'s class or an ancestor, as text; advisory only.
 const char* ReadFlag(void* obj, const wchar_t* fn) {
@@ -125,7 +141,8 @@ bool SetHint(void* box, const wchar_t* value) {
 // The delegate written back first, so no engine array points into the buffer we own when the widget goes.
 void Cleanup() {
     BD::Restore();
-    if (g_target) GT::UnregisterInterceptor(g_target.Fn(), &OnTarget);
+    for (int i = 0; i < kHooks; ++i)
+        if (g_hook[i].fn) GT::UnregisterInterceptor(g_hook[i].fn.Fn(), kCb[i]);
     if (g_widget && g_panel) U::RemoveChild(g_panel, g_widget);
     g_widget = nullptr;
     g_panel = nullptr;
@@ -135,11 +152,14 @@ void Finish() {
     ui::native_pointer::Release();
     bool complete = true;
     for (const Reading& r : g_read) complete = complete && r.valid;
-    char bound[24] = "INVALID", unbound[24] = "INVALID";
-    if (g_read[0].valid) std::snprintf(bound, sizeof(bound), "%d/%d", g_read[0].caught, kClicks);
-    if (g_read[1].valid) std::snprintf(unbound, sizeof(unbound), "%d", g_read[1].caught);
-    char line[160];
-    std::snprintf(line, sizeof(line), "bound=%s unbound=%s box_click=%s", bound, unbound,
+    char bound[48] = "INVALID", unbound[48] = "INVALID";
+    const auto counts = [](char* out, size_t n, const Reading& r) {
+        std::snprintf(out, n, "%d/%d/%d of %d", r.hits[0], r.hits[1], r.hits[2], kClicks);
+    };
+    if (g_read[0].valid) counts(bound, sizeof(bound), g_read[0]);
+    if (g_read[1].valid) counts(unbound, sizeof(unbound), g_read[1]);
+    char line[200];
+    std::snprintf(line, sizeof(line), "bound(pressed/released/clicked)=%s unbound=%s box_click=%s", bound, unbound,
                   !g_read[2].valid ? "INVALID" : g_read[2].took ? "TOOK" : "EMPTY");
     UE_LOGW("rig: VERDICT native_click_probe %s -- %s", complete ? "PASS" : "INVALID", line);
     g_phase = Phase::Done;
@@ -165,10 +185,11 @@ void ReadArm() {
     r.valid = true;
     r.aimed = g_aimed;
     if (ButtonArm()) {
-        r.caught = g_caught;
-        UE_LOGW("[native_click_probe] ARM %s: caught=%d/%d foreign=%d IsPressed=%s IsHovered=%s | aimed=%s",
-                kArmName[g_arm], g_caught, kClicks, g_foreign, ReadFlag(g_widget, L"IsPressed"),
-                ReadFlag(g_widget, L"IsHovered"), g_aimed);
+        for (int i = 0; i < kHooks; ++i) r.hits[i] = g_hits[i];
+        UE_LOGW("[native_click_probe] ARM %s: pressed=%d/%d released=%d/%d clicked=%d/%d foreign=%d IsPressed=%s "
+                "IsHovered=%s | aimed=%s",
+                kArmName[g_arm], g_hits[0], kClicks, g_hits[1], kClicks, g_hits[2], kClicks, g_foreign,
+                ReadFlag(g_widget, L"IsPressed"), ReadFlag(g_widget, L"IsHovered"), g_aimed);
     } else {
         const std::wstring got = ReadFieldText(g_widget);
         r.took = got.find(kTyped) != std::wstring::npos;
@@ -212,14 +233,21 @@ void Tick(void* panel) {
         case Phase::Idle: {
             if (!panel) return;   // screen not built yet -- wait, do not fail
             void* btnCls = R::FindClass(L"Button");
-            g_onClicked = btnCls ? R::FindPropertyOffset(btnCls, L"OnClicked") : -1;
-            g_target = F::Resolve(kRowTarget);
-            g_targetName = ue_wrap::fname_utils::StringToFName(kRowTarget.Name());
-            if (!R::FindClass(L"EditableTextBox") || !R::FindClass(L"TextBlock") || g_onClicked < 0 || !g_target ||
-                g_targetName.ComparisonIndex == 0) {
-                UE_LOGE("[native_click_probe] INVALID -- a class, the OnClicked offset, the target or its name did not "
-                        "resolve (OnClicked@%d target=%d)", g_onClicked, g_target ? 1 : 0);
-                UE_LOGW("rig: VERDICT native_click_probe INVALID -- a class, the OnClicked offset or the target did not "
+            bool hooksOk = btnCls != nullptr;
+            for (Hook& h : g_hook) {
+                h.off = btnCls ? R::FindPropertyOffset(btnCls, h.prop) : -1;
+                h.fn = F::Resolve(*h.row);
+                h.name = ue_wrap::fname_utils::StringToFName(h.row->Name());
+                if (h.off < 0 || !h.fn || h.name.ComparisonIndex == 0) {
+                    UE_LOGE("[native_click_probe] hook %s did not resolve (delegate@%d function=%d name=%d)", h.label,
+                            h.off, h.fn ? 1 : 0, h.name.ComparisonIndex != 0 ? 1 : 0);
+                    hooksOk = false;
+                }
+            }
+            if (!R::FindClass(L"EditableTextBox") || !R::FindClass(L"TextBlock") || !hooksOk) {
+                UE_LOGE("[native_click_probe] INVALID -- a class, a delegate offset, a target or its name did not "
+                        "resolve");
+                UE_LOGW("rig: VERDICT native_click_probe INVALID -- a class, a delegate offset or a target did not "
                         "resolve");
                 g_phase = Phase::Done;
                 return;
@@ -230,19 +258,25 @@ void Tick(void* panel) {
 
         case Phase::Build: {
             if (!panel) return;
-            g_caught = g_foreign = g_clicks = g_waited = 0;
+            for (int& n : g_hits) n = 0;
+            g_foreign = g_clicks = g_waited = 0;
             g_aimed = "n/a";
             PC::Forget(g_aim);
             const char* why = "";
             if (!BuildWidget(panel, &why)) { ArmInvalid(why); return; }
             if (ButtonArm()) {
-                if (!GT::RegisterInterceptor(g_target, &OnTarget)) { ArmInvalid("the interceptor was not taken"); return; }
-                if (CurArm() == Arm::Bound) {
-                    BD::Reserve(4);
-                    if (!BD::BindOne(g_widget, g_onClicked, BD::EntryFor(g_widget, g_targetName))) {
-                        ArmInvalid("the OnClicked delegate had no room and no buffer");
+                for (int i = 0; i < kHooks; ++i)
+                    if (!GT::RegisterInterceptor(g_hook[i].fn, kCb[i])) {
+                        ArmInvalid("an interceptor was not taken");
                         return;
                     }
+                if (CurArm() == Arm::Bound) {
+                    BD::Reserve(kHooks);
+                    for (const Hook& h : g_hook)
+                        if (!BD::BindOne(g_widget, h.off, BD::EntryFor(g_widget, h.name))) {
+                            ArmInvalid("a delegate had no room and no buffer");
+                            return;
+                        }
                 }
             }
             g_phase = Phase::Aim;
