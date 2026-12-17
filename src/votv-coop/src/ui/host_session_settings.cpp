@@ -456,13 +456,16 @@ NS::PageOwner::ShowResult Show() {
             std::wstring(L"Connection: ") +
                 (g_connMode == 1 ? L"direct (you forward the port)" : L"automatic"),
             kDim);
-    // Which master the session is listed on, by its label (the address is not the player's
-    // concern here): the tab chosen in the server browser. On AUTOMATIC it is also the relay and
-    // the rendezvous; the choice is settled here with everything else, before the announce.
+    // Which master the session is listed on: the tab chosen in the server browser. On AUTOMATIC it
+    // is also the relay and the rendezvous; the choice is settled here with everything else, before
+    // the announce. The line names it only when it is the player's own (the address is not the
+    // player's concern here); the public master is the default and needs no line.
     const coop::net::master_slots::Slot shown = coop::net::master_slots::Selected();
     g_shownMaster = shown.label;
     g_shownMasterUrl = shown.url;
-    SetText(g_recapMaster, L"Master server: " + Widen(g_shownMaster), kDim);
+    const bool custom = shown.label == coop::net::master_slots::kCustomLabel;
+    SetText(g_recapMaster, custom ? L"Master server: " + Widen(g_shownMaster) : std::wstring(), kDim);
+    E::SetWidgetVisibility(g_recapMaster, custom ? 0 : 1);   // Visible / Collapsed: no blank line
 
     // The lock and the password come back the way they were left.
     const std::string saved = cfg::ResolveString(::coop::config_registry::rows::net_lobby_password);

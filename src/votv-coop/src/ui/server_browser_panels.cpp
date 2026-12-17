@@ -90,6 +90,9 @@ Line g_dName, g_dWorld, g_dVersion, g_dPlayers, g_dConn, g_dSeen;
 // their own configured nick, not a role the browser assigned.
 Line g_sCount, g_sFresh, g_sAlarm, g_sNotice, g_sUpdate, g_sNick;
 
+// The list area's own line, shown over the empty list while the chosen slot has no master.
+Line g_listNotice;
+
 uint64_t g_noticeUntilMs = 0;
 std::string g_notice;
 std::string g_hint;   // a hover's explanation: shown on the notice line while no fresh notice holds it
@@ -222,7 +225,30 @@ bool BuildStatus(void* parent) {
     return true;
 }
 
+bool BuildListNotice(void* listOverlay) {
+    // In the list's own overlay, above the (then empty) list, centred: the list area is where the
+    // eye is when a tab shows nothing. Collapsed until Sync has something to say.
+    void* t = NS::AddText(listOverlay, L"", 18, kDim, NS::kJustCenter, 0.f);
+    if (!t) {
+        UE_LOGE("server_browser_panels: the list notice could not be built -- a Custom tab with no "
+                "address would show an empty list with no reason");
+        return false;
+    }
+    U::SetAutoWrapText(t, true);
+    if (void* s = NS::SlotOf(t)) {
+        U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign,
+                        NS::kFill, NS::kCenter);
+        NS::SetSlotPadding(s, P::off::UOverlaySlot_Padding, 24.f, 0.f, 24.f, 0.f);
+    }
+    E::SetWidgetVisibility(t, 1);   // ESlateVisibility::Collapsed
+    g_listNotice = Line{t, {}};
+    return true;
+}
+
+void* ListNotice() { return g_listNotice.w; }
+
 void Forget() {
+    g_listNotice = Line{};
     g_dName = g_dWorld = g_dVersion = g_dPlayers = g_dConn = g_dSeen = Line{};
     g_sCount = g_sFresh = g_sAlarm = g_sNotice = g_sUpdate = g_sNick = Line{};
     g_notice.clear();
@@ -325,7 +351,23 @@ void Sync(bool force) {
 
     // The status.
     namespace slots = coop::net::master_slots;
-    if (!sm::RowsHaveData()) {
+    // The Custom tab with no address: nothing is fetched, so the list area says why instead of
+    // standing empty, and the status pane has neither a count nor a wait to state.
+    const bool noMaster = slots::Selected().url.empty();
+    if (noMaster) {
+        char none[320];
+        l10n::Fmt(none, sizeof(none),
+                  l10n::T("No custom master server set. Set its address in %s."),
+                  slots::kCustomMasterPlace);
+        g_listNotice.Set(none);
+        g_sCount.Set(std::string());
+        g_sFresh.Set(std::string());
+    } else {
+        g_listNotice.Set(std::string());
+    }
+    if (noMaster) {
+        // Said above.
+    } else if (!sm::RowsHaveData()) {
         // Nothing has answered for this list yet -- the browser just opened, or another master
         // was chosen -- so there is neither a count nor an age to state, and dating the empty
         // list would claim a fetch that never happened. The alarm below speaks if it stays silent.
@@ -367,23 +409,16 @@ void Sync(bool force) {
     // master did not answer either of the last two tries, whereas a long time since a success is
     // also true of a player who alt-tabbed, and telling them the master is down would be a claim
     // the UI invented. See the lobby client's consecutive-failure count.
-    // It names the list, and with another master to pick it says so: the tabs above the list are
+    // It names the list and points at the other tab: the tabs above the list are
     // the answer when one master is unreachable from where the player sits, and they are the one
     // control on this screen a player in that state would not think to try.
     const int fails = sm::FetchFailures();
     char alarm[320];
     alarm[0] = '\0';
     if (fails >= 2) {
-        const std::string listName = slots::Selected().label;
-        if (slots::List().size() > 1) {
-            l10n::Fmt(alarm, sizeof(alarm),
-                      l10n::T("Cannot reach the %s server list. Try another list above, or check "
-                              "your connection."), listName.c_str());
-        } else {
-            l10n::Fmt(alarm, sizeof(alarm),
-                      l10n::T("Cannot reach the %s server list. Check your connection."),
-                      listName.c_str());
-        }
+        l10n::Fmt(alarm, sizeof(alarm),
+                  l10n::T("Cannot reach the %s server list. Try another list above, or check "
+                          "your connection."), slots::Selected().label.c_str());
     }
     g_sAlarm.Set(alarm);
 

@@ -130,6 +130,7 @@ constexpr uint64_t kRefreshMs    = 5000;
 void SyncRows() {
     rows::Sync();
     panels::Sync(true);
+    ui::server_browser_actions::SyncEnabled();   // Connect and Host follow whether the slot has a master
 }
 
 // Builds the screen once per menu instance. Fail closed: a null donor means no build and a
@@ -244,6 +245,8 @@ bool BuildScreen(void* switcher) {
                            NS::kNativeRingPx, NS::kNativeRingPx,
                            NS::kNativeRingPx, NS::kNativeRingPx);
     }
+    // The sentence a slot with no master shows over its empty list, in the list's own overlay.
+    if (!panels::BuildListNotice(listOvl)) return false;
     U::SetContent(listBox, listOvl);
     NS::AddVFill(leftCol, listBox, 1.f, kFill, kFill);
 

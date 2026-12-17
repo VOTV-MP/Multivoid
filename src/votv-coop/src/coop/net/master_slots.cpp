@@ -5,7 +5,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/net/endpoint_log.h"
-#include "coop/net/protocol.h"   // kOfficialMasterSlots, kSignalingPort
+#include "coop/net/protocol.h"   // kOfficialMaster, kSignalingPort
 #include "ue_wrap/core/log.h"
 
 #include <cstdlib>
@@ -15,19 +15,8 @@
 namespace coop::net::master_slots {
 namespace {
 
-// Every earlier release knows one master, this address, so old and new builds meet on the default
-// slot while those cohorts play: the first official slot may be renamed, never moved.
-constexpr std::string_view FirstAddress(std::string_view list) {
-    const std::string_view first = list.substr(0, list.find(','));
-    const size_t eq = first.find('=');
-    return eq == std::string_view::npos ? first : first.substr(eq + 1);
-}
-static_assert(FirstAddress(kOfficialMasterSlots) == "master.multivoid.dev:10443",
-              "the default slot must stay on the address every earlier release pins");
-
-// The list entry that stands for this build's official masters, so a list that adds a master of
-// its own keeps the official ones a later build ships instead of freezing the ones it copied.
-constexpr const char* kDefaultToken = "default";
+// The old list's entry that stood for the official masters.
+constexpr const char* kOldDefaultToken = "default";
 
 std::string Trim(const std::string& s) {
     size_t a = 0, b = s.size();
@@ -67,8 +56,9 @@ std::string HostOf(const std::string& url) {
 
 // Empty when the address is one the HTTP client dials as meant; otherwise what is wrong. A stricter
 // subset of http_client.cpp's grammar: an optional http:// or https://, a host, and the port a
-// master always names. The client dials an unknown scheme as TLS with a warning, which for a slot
-// is a typo worth refusing, and it drops a path, which WithoutPath has already done here.
+// master always names. The client dials an unknown scheme as TLS with a warning, which for a
+// configured address is a typo worth refusing, and it drops a path, which WithoutPath has already
+// done here.
 std::string AddressProblem(const std::string& url) {
     std::string s = url;
     const size_t scheme = s.find("://");
@@ -90,138 +80,115 @@ std::string AddressProblem(const std::string& url) {
     return {};
 }
 
-// A label is one tab's text and is written back to the ini as the choice, so it is printable ASCII
-// without the list's own separators or the ini's comment character.
-std::string LabelProblem(const std::string& label) {
-    if (label.empty()) return "an empty label";
-    if (label.size() > kMaxLabelChars)
-        return "a label over " + std::to_string(kMaxLabelChars) + " characters";
-    for (char c : label) {
-        const unsigned char u = static_cast<unsigned char>(c);
-        if (u < 0x20 || u > 0x7E) return "a label outside printable ASCII";
-        if (c == ';' || c == '=' || c == ',') return "a label with ; = or ,";
-    }
-    return {};
-}
-
-// The entries of a list, the `default` token replaced by the official ones.
-std::vector<std::string> Entries(const std::string& text) {
-    std::vector<std::string> out;
-    size_t pos = 0;
-    while (pos <= text.size()) {
-        size_t comma = text.find(',', pos);
-        if (comma == std::string::npos) comma = text.size();
-        const std::string entry = Trim(text.substr(pos, comma - pos));
-        pos = comma + 1;
-        if (entry.empty()) continue;
-        if (EqualsNoCase(entry, kDefaultToken)) {
-            for (const std::string& official : Entries(kOfficialMasterSlots)) out.push_back(official);
-            continue;
-        }
-        out.push_back(entry);
-    }
-    return out;
-}
-
 struct State {
     std::vector<Slot> slots;
-    int selected = 0;
-    bool fromEnv = false;   // the list is the environment's (a test's), not the player's
+    int selected = kOfficialIndex;
+    bool fromEnv = false;   // the Custom address is the environment's (a test's), not the player's
 };
 std::once_flag g_once;
 std::mutex g_mu;
 State g_state;
 
-bool IsOfficial(const std::string& url) {
-    static const std::vector<Slot> kOfficial = Parse(kDefaultToken, nullptr);
-    for (const Slot& s : kOfficial)
-        if (EqualsNoCase(s.url, url)) return true;
-    return false;
-}
-
 // Un-gated and pure, at Init: a wrong verdict here does not crash, it silently drops a player's
 // master or shows one that cannot be dialled, which reads as a network fault.
 void RunSelftest() {
     struct Case {
-        const char* text; size_t slots; size_t rejected; const char* firstLabel;
-        const char* firstUrl; const char* what;
+        const char* text; const char* url; size_t rejected; const char* what;
     };
     static const Case kCases[] = {
-        {kOfficialMasterSlots, 2, 0, "USA", nullptr, "the official list spelled out"},
-        {"default", 2, 0, "USA", nullptr, "the token is the official list"},
-        {"Default,Home=h:1", 3, 0, "USA", nullptr, "a master of one's own after the token"},
-        {"default,usa=h:1", 2, 1, "USA", nullptr, "a label the token already holds"},
-        {"http://127.0.0.1:5555", 1, 0, "127.0.0.1", nullptr, "a bare address is a list of one"},
-        {"http://127.0.0.1:5555/v1", 1, 0, "127.0.0.1", "http://127.0.0.1:5555", "a path is dropped"},
-        {"A=h:1, a=h:2", 1, 1, "A", nullptr, "a label repeated in another case"},
-        {"A=h", 0, 1, nullptr, nullptr, "an address without a port"},
-        {"=h:1", 0, 1, nullptr, nullptr, "an empty label"},
-        {"A label much too long=h:1", 0, 1, nullptr, nullptr, "a label past the bound"},
-        {"A=ftp://h:1", 0, 1, nullptr, nullptr, "an unknown scheme"},
-        {"A=h:1,,B=http://h:2,", 2, 0, "A", nullptr, "empty entries are skipped"},
-        {"A=h:1,B=h:2,C=h:3,D=h:4,E=h:5,F=h:6,G=h:7", kMaxSlots, 1, "A", nullptr, "the slot bound"},
-        {"A=h:99999", 0, 1, nullptr, nullptr, "a port out of range"},
+        {"", "", 0, "no Custom address: the slot is empty and nothing is wrong"},
+        {"  ", "", 0, "blanks are no address"},
+        {"my.host:10443", "my.host:10443", 0, "host:port is a Custom master (TLS)"},
+        {"http://127.0.0.1:5555", "http://127.0.0.1:5555", 0, "an http:// opt-down"},
+        {"http://127.0.0.1:5555/v1", "http://127.0.0.1:5555", 0, "a path is dropped"},
+        {" my.host:1 ", "my.host:1", 0, "blanks around the address are dropped"},
+        {"my.host", "", 1, "an address without a port"},
+        {"ftp://h:1", "", 1, "an unknown scheme"},
+        {"h:99999", "", 1, "a port out of range"},
+        {"my host:1", "", 1, "a space in the address"},
     };
     int bad = 0;
     for (const Case& c : kCases) {
-        std::vector<std::string> rej;
-        const std::vector<Slot> got = Parse(c.text, &rej);
-        const bool ok = got.size() == c.slots && rej.size() == c.rejected &&
-                        (!c.firstLabel || (!got.empty() && got[0].label == c.firstLabel)) &&
-                        (!c.firstUrl || (!got.empty() && got[0].url == c.firstUrl));
+        std::string rej;
+        const std::vector<Slot> got = Compose(c.text, &rej);
+        const bool ok = got.size() == 2 && got[0].label == kOfficialLabel &&
+                        got[0].url == kOfficialMaster && got[1].label == kCustomLabel &&
+                        got[1].url == c.url && rej.empty() == (c.rejected == 0);
         if (!ok) {
-            UE_LOGE("master_slots selftest FAIL: %s -- '%s' gave %zu slot(s), %zu rejected",
-                    c.what, c.text, got.size(), rej.size());
+            UE_LOGE("master_slots selftest FAIL: %s -- '%s' gave Custom '%s'%s", c.what, c.text,
+                    got.size() == 2 ? got[1].url.c_str() : "(no slots)", rej.empty() ? "" : " (rejected)");
+            ++bad;
+        }
+    }
+    struct OldCase { const char* list; const char* first; const char* what; };
+    static const OldCase kOld[] = {
+        {"default", "", "the token alone names no custom master"},
+        {"USA=master.multivoid.dev:10443,EU=master2.multivoid.dev:10443", "", "the old official list"},
+        {"default,Home=my.host:10443", "my.host:10443", "a master of one's own after the token"},
+        {"Home=my.host:10443,Other=o.host:1", "my.host:10443", "the first of two"},
+        {"http://127.0.0.1:5555", "http://127.0.0.1:5555", "a bare address"},
+        {"A=h:1/v1", "h:1", "a path is dropped"},
+        {"A=h,B=h2:2", "h2:2", "an entry that is no address is skipped"},
+        {"", "", "an empty list"},
+    };
+    for (const OldCase& c : kOld) {
+        const std::string got = FirstCustomOfOldList(c.list);
+        if (got != c.first) {
+            UE_LOGE("master_slots selftest FAIL: %s -- '%s' gave '%s'", c.what, c.list, got.c_str());
             ++bad;
         }
     }
     if (bad == 0)
-        UE_LOGI("master_slots selftest: ALL PASS (%zu cases)", sizeof(kCases) / sizeof(kCases[0]));
+        UE_LOGI("master_slots selftest: ALL PASS (%zu cases)",
+                sizeof(kCases) / sizeof(kCases[0]) + sizeof(kOld) / sizeof(kOld[0]));
 }
 
 void InitOnce() {
     RunSelftest();
-    const auto& listRow = ::coop::config_registry::rows::net_masters;
-    const bool fromEnv = !::coop::config::ReadEnv(listRow.row->envVar).empty();
-    std::vector<std::string> rejected;
-    std::vector<Slot> slots = Parse(::coop::config::ResolveString(listRow), &rejected);
-    for (const std::string& r : rejected)
-        UE_LOGW("master_slots: a net.masters entry was skipped -- %s", r.c_str());
-    if (slots.empty() && fromEnv) {
-        // A test's list never falls back to the official masters: a lab client would then talk to
-        // production without anyone having asked. One slot that dials nothing fails every contact
-        // where it is made, loudly.
-        UE_LOGE("master_slots: %s names no usable master -- no master is contacted this run",
-                listRow.row->envVar);
-        slots.push_back(Slot{"none", std::string()});
-    } else if (slots.empty()) {
-        UE_LOGW("master_slots: net.masters names no usable master -- using the official list");
-        slots = Parse(kDefaultToken, nullptr);
+    const auto& customRow = ::coop::config_registry::rows::net_master_custom;
+    const bool fromEnv = !::coop::config::ReadEnv(customRow.row->envVar).empty();
+    std::string rejected;
+    std::vector<Slot> slots = Compose(::coop::config::ResolveString(customRow), &rejected);
+    if (!rejected.empty())
+        UE_LOGW("master_slots: net.master_custom was skipped -- %s", rejected.c_str());
+    int selected = kOfficialIndex;
+    if (fromEnv) {
+        // A test's address is the slot shown, usable or not: a lab client must never talk to
+        // production without anyone having asked. An unusable one dials nothing and fails every
+        // contact where it is made, loudly.
+        selected = kCustomIndex;
+        if (slots[kCustomIndex].url.empty())
+            UE_LOGE("master_slots: %s names no usable master -- no master is contacted this run",
+                    customRow.row->envVar);
+    } else {
+        // An unknown label is not an error: the choice may name a slot that is gone (an ini from
+        // before there were two slots, a Custom address the player has since cleared), and the
+        // official one is the answer.
+        const std::string want =
+            Trim(::coop::config::ResolveString(::coop::config_registry::rows::net_master));
+        if (!want.empty()) {
+            int found = -1;
+            for (size_t i = 0; i < slots.size(); ++i)
+                if (EqualsNoCase(slots[i].label, want)) found = static_cast<int>(i);
+            if (found == kCustomIndex && slots[kCustomIndex].url.empty())
+                UE_LOGI("master_slots: net.master='%s' but net.master_custom is empty -- showing %s",
+                        want.c_str(), kOfficialLabel);
+            else if (found >= 0)
+                selected = found;
+            else
+                UE_LOGI("master_slots: net.master='%s' is not a slot -- showing %s",
+                        ::coop::config_registry::ValueForLog(
+                            ::coop::config_registry::FindRow("net.master"), want).c_str(),
+                        kOfficialLabel);
+        }
     }
-    // An unknown label is not an error: the list may have changed under a remembered choice (a
-    // slot the player removed, a test's list), and the default is the answer.
-    const std::string want =
-        Trim(::coop::config::ResolveString(::coop::config_registry::rows::net_master));
-    int selected = 0;
-    bool found = want.empty();
-    for (size_t i = 0; i < slots.size() && !found; ++i)
-        if (EqualsNoCase(slots[i].label, want)) { selected = static_cast<int>(i); found = true; }
-    if (!found)
-        UE_LOGI("master_slots: net.master='%s' is not in the list -- showing %s",
-                ::coop::config_registry::ValueForLog(
-                    ::coop::config_registry::FindRow("net.master"), want).c_str(),
-                LogLabel(slots[0]).c_str());
-    // Labels only for the official masters; a configured address is its owner's: marked, so a
-    // report replaces it.
-    std::string names;
-    for (const Slot& s : slots) {
-        if (!names.empty()) names += ", ";
-        names += LogLabel(s);
-        if (!IsOfficial(s.url)) names += " (" + endpoint_log::LogEndpoint(s.url) + ")";
-    }
-    UE_LOGI("master_slots: %zu master(s)%s: %s -- showing %s", slots.size(),
-            fromEnv ? " from the environment" : "", names.c_str(),
-            LogLabel(slots[static_cast<size_t>(selected)]).c_str());
+    // A configured address is its owner's: marked, so a report replaces it.
+    UE_LOGI("master_slots: %s, %s (%s)%s -- showing %s", kOfficialLabel, kCustomLabel,
+            slots[kCustomIndex].url.empty()
+                ? "no address"
+                : endpoint_log::LogEndpoint(slots[kCustomIndex].url).c_str(),
+            fromEnv ? " from the environment" : "",
+            slots[static_cast<size_t>(selected)].label.c_str());
     std::lock_guard<std::mutex> lk(g_mu);
     g_state.slots = std::move(slots);
     g_state.selected = selected;
@@ -232,32 +199,36 @@ void EnsureInit() { std::call_once(g_once, InitOnce); }
 
 }  // namespace
 
-std::vector<Slot> Parse(const std::string& text, std::vector<std::string>* rejected) {
+std::vector<Slot> Compose(const std::string& customText, std::string* rejected) {
     std::vector<Slot> out;
-    for (const std::string& entry : Entries(text)) {
-        Slot s;
-        const size_t eq = entry.find('=');
-        if (eq == std::string::npos) {
-            s.url = WithoutPath(entry);
-            s.label = HostOf(entry).substr(0, kMaxLabelChars);
-        } else {
-            s.label = Trim(entry.substr(0, eq));
-            s.url = WithoutPath(Trim(entry.substr(eq + 1)));
-        }
-        std::string why = LabelProblem(s.label);
-        if (why.empty()) why = AddressProblem(s.url);
-        for (size_t i = 0; why.empty() && i < out.size(); ++i)
-            if (EqualsNoCase(out[i].label, s.label)) why = "a label already in the list";
-        if (why.empty() && out.size() >= kMaxSlots)
-            why = "more than " + std::to_string(kMaxSlots) + " masters";
-        if (!why.empty()) {
-            if (rejected)
-                rejected->push_back("'" + endpoint_log::LogEndpoint(entry) + "': " + why);
-            continue;
-        }
-        out.push_back(std::move(s));
+    out.push_back(Slot{kOfficialLabel, kOfficialMaster});
+    Slot custom{kCustomLabel, std::string()};
+    const std::string text = Trim(customText);
+    if (!text.empty()) {
+        const std::string url = WithoutPath(text);
+        const std::string why = AddressProblem(url);
+        if (why.empty()) custom.url = url;
+        else if (rejected) *rejected = "'" + endpoint_log::LogEndpoint(text) + "': " + why;
     }
+    out.push_back(std::move(custom));
     return out;
+}
+
+std::string FirstCustomOfOldList(const std::string& oldList) {
+    size_t pos = 0;
+    while (pos <= oldList.size()) {
+        size_t comma = oldList.find(',', pos);
+        if (comma == std::string::npos) comma = oldList.size();
+        std::string entry = Trim(oldList.substr(pos, comma - pos));
+        pos = comma + 1;
+        if (entry.empty() || EqualsNoCase(entry, kOldDefaultToken)) continue;
+        const size_t eq = entry.find('=');
+        const std::string url = WithoutPath(Trim(eq == std::string::npos ? entry : entry.substr(eq + 1)));
+        if (!AddressProblem(url).empty()) continue;
+        if (endpoint_log::IsOfficialHost(HostOf(url))) continue;
+        return url;
+    }
+    return {};
 }
 
 void Init() { EnsureInit(); }
@@ -287,26 +258,25 @@ bool Select(int index) {
     {
         std::lock_guard<std::mutex> lk(g_mu);
         if (index < 0 || index >= static_cast<int>(g_state.slots.size())) return false;
-        if (index == g_state.selected) return true;   // the list already shown: nothing to write
+        if (index == g_state.selected) return true;   // the slot already shown: nothing to write
         g_state.selected = index;
         chosen = g_state.slots[static_cast<size_t>(index)];
         fromEnv = g_state.fromEnv;
     }
-    const std::string& label = chosen.label;
-    // A test's list is not the player's: a choice made on it lasts the run, or a lab click would
-    // overwrite the master the player picked with a label their own list does not have.
+    // A test's Custom address is not the player's: a choice made on it lasts the run, or a lab
+    // click would overwrite the slot the player picked.
     if (fromEnv) {
-        UE_LOGI("master_slots: showing %s for this run (the list is the environment's, so "
-                "net.master is left as it was)", LogLabel(chosen).c_str());
+        UE_LOGI("master_slots: showing %s for this run (the Custom address is the environment's, "
+                "so net.master is left as it was)", chosen.label.c_str());
         return true;
     }
     // Outside the lock: the ini write is file I/O under the config layer's own mutex.
-    if (::coop::config::SetValue(::coop::config_registry::rows::net_master, label.c_str()) ==
+    if (::coop::config::SetValue(::coop::config_registry::rows::net_master, chosen.label.c_str()) ==
         ::coop::config::SetResult::Saved)
-        UE_LOGI("master_slots: showing %s (remembered in net.master)", LogLabel(chosen).c_str());
+        UE_LOGI("master_slots: showing %s (remembered in net.master)", chosen.label.c_str());
     else
         UE_LOGW("master_slots: showing %s, but multivoid.ini could not remember it -- the next "
-                "launch opens on the list it had", LogLabel(chosen).c_str());
+                "launch opens on the slot it had", chosen.label.c_str());
     return true;
 }
 
@@ -320,15 +290,12 @@ std::string DisplayName(const std::string& endpoint) {
     EnsureInit();
     const std::string host = HostOf(endpoint);
     std::lock_guard<std::mutex> lk(g_mu);
-    for (const Slot& s : g_state.slots)
+    for (const Slot& s : g_state.slots) {
+        if (s.url.empty()) continue;
         if (EqualsNoCase(endpoint, s.url) || (!host.empty() && EqualsNoCase(host, HostOf(s.url))))
             return s.label;
+    }
     return endpoint;
-}
-
-std::string LogLabel(const Slot& s) {
-    if (endpoint_log::IsOfficialHost(endpoint_log::HostPart(s.url))) return s.label;
-    return ue_wrap::log::Addr(s.label);
 }
 
 std::string LogName(const std::string& endpoint) {
@@ -336,17 +303,19 @@ std::string LogName(const std::string& endpoint) {
     const std::string host = HostOf(endpoint);
     {
         std::lock_guard<std::mutex> lk(g_mu);
-        for (const Slot& s : g_state.slots)
+        for (const Slot& s : g_state.slots) {
+            if (s.url.empty()) continue;
             if (EqualsNoCase(endpoint, s.url) ||
                 (!host.empty() && EqualsNoCase(host, HostOf(s.url))))
-                return LogLabel(s);
+                return s.label;
+        }
     }
     return endpoint_log::LogEndpoint(endpoint);
 }
 
 std::string DefaultSignalingUrl() {
-    // Empty with no master to take a host from (an environment list that named none): an address of
-    // ":10000" would be dialled and fail somewhere less clear than the refusal an empty one gets.
+    // Empty with no address to take a host from (a Custom slot with none): an address of ":10000"
+    // would be dialled and fail somewhere less clear than the refusal an empty one gets.
     const std::string host = HostOf(Selected().url);
     return host.empty() ? std::string() : host + ":" + std::to_string(kSignalingPort);
 }

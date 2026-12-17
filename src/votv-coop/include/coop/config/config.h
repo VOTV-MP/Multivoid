@@ -297,7 +297,8 @@ void ReportEffectiveConfig();
 // a player who merely clicked the box has the dead port burned into the ini, where a default
 // change is invisible. Exact match only, and once: the row is rewritten iff it still equals
 // the retired literal, so a value the player chose, a deliberate :7777 included, is never
-// touched.
+// touched. Also how an old ini's retired `net.masters` list reads: its first address that is not
+// the project's own becomes `net.master_custom`, once, while that row has no line of its own.
 void MigrateRetiredIniValues();
 
 // This boot's generation outcome, plus the emitted key count when green.

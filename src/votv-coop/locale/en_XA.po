@@ -567,10 +567,6 @@ msgid "Cancel"
 msgstr "[[Cancel]]"
 
 #, c-format
-msgid "Cannot reach the %s server list. Check your connection."
-msgstr "[[Cannot reach the %s server list. Check your connection.]]"
-
-#, c-format
 msgid "Cannot reach the %s server list. Try another list above, or check your connection."
 msgstr "[[Cannot reach the %s server list. Try another list above, or check your connection.]]"
 
@@ -731,6 +727,9 @@ msgstr "[[Custom content]]"
 
 msgid "Custom content from this server..."
 msgstr "[[Custom content from this server...]]"
+
+msgid "Custom master server"
+msgstr "[[Custom master server]]"
 
 msgid "Custom nickname color"
 msgstr "[[Custom nickname color]]"
@@ -1210,6 +1209,10 @@ msgstr "[[No answer from the host.]]"
 
 msgid "No banned players."
 msgstr "[[No banned players.]]"
+
+#, c-format
+msgid "No custom master server set. Set its address in %s."
+msgstr "[[No custom master server set. Set its address in %s.]]"
 
 msgid "No microphone -- voice is receive-only."
 msgstr "[[No microphone -- voice is receive-only.]]"

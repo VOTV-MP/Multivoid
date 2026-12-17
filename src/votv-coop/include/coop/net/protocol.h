@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 364;
+inline constexpr uint16_t kProtocolVersion = 401;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -46,15 +46,14 @@ static_assert(kDefaultPort == 47621,
               "kDefaultDirectAddr spells kDefaultPort out -- update both, or the "
               "direct-connect box teaches a port nothing listens on");
 
-// The official master servers, what the net.masters entry `default` stands for: comma-separated
-// `label=address` slots, the first being the default (coop/net/master_slots.h). Public connection
-// endpoints, not secrets: each master hands out its own signaling token and TURN credentials,
-// never compiled in. A label is only what the browser's tab says. The URL grammar is schemeless =
-// secure: a bare host:port means TLS, and only an explicit http:// opts a self-hoster down to
-// cleartext. The root domain is proxied and must never be used here; the proxy does not pass
-// custom ports.
-inline constexpr const char* kOfficialMasterSlots =
-    "USA=master.multivoid.dev:10443,EU=master2.multivoid.dev:10443";
+// The official master server, the "Multivoid" slot (coop/net/master_slots.h). There is ONE: a
+// player far from it uses a master of their own (net.master_custom), Direct connect or a VPN LAN.
+// A public connection endpoint, not a secret: the master hands out its own signaling token and
+// TURN credentials, never compiled in. The URL grammar is schemeless = secure: a bare host:port
+// means TLS, and only an explicit http:// opts a self-hoster down to cleartext. The root domain is
+// proxied and must never be used here; the proxy does not pass custom ports. Every earlier release
+// pins this same address, so old and new builds meet on it.
+inline constexpr const char* kOfficialMaster = "master.multivoid.dev:10443";
 
 // The signaling relay's port on a master's host (server/src/bin/signaling.rs's default). A lobby's
 // rendezvous comes from its master's answer; only a P2P session dialled with no master reads this.

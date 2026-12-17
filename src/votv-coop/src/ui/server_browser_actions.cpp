@@ -13,6 +13,7 @@
 #include "coop/config/config_registry.h"           // BuildButton + the palette
 
 #include "coop/net/lobby_client.h"
+#include "coop/net/master_slots.h"         // whether the chosen slot has a master to act on
 #include "coop/session/session_manager.h"
 #include "coop/text/utf8_codec.h"          // a looked-up (UTF-8) label, widened for the native widgets
 
@@ -39,15 +40,24 @@ void* g_host    = nullptr;
 void* g_refresh = nullptr;
 void* g_direct  = nullptr;
 void* g_rename  = nullptr;
+// What Connect and Host were last set to (1 enabled, 0 disabled), -1 for not yet: the screen is
+// built enabled, and a rebuilt one starts over.
+int g_enabledFor = -1;
 
 // The last decision a handled click reached (see the header). A pointer to a string literal,
 // so it needs no storage and cannot dangle.
 const char* g_lastOutcome = "";
 
-// Connect, and every way it can decline. The decline paths are sentences, not disabled
-// buttons: a greyed-out control says something is wrong and not what, and our buttons are
-// style clones of the game's own, so their disabled look is whatever the donor carries.
+// Connect, and every way it can decline. The decline paths are sentences in the status pane; the
+// one disabled state is the slot with no master (see SyncEnabled), where the list area says why.
 void DoConnect() {
+    // The chosen slot has no master (the Custom tab with no address): the button is disabled and
+    // the list area says why, so this is the click that reached it anyway (a pointer a drill holds
+    // tests geometry, not the enabled bit).
+    if (coop::net::master_slots::Selected().url.empty()) {
+        g_lastOutcome = "connect:nomaster";
+        return;
+    }
     coop::net::lobby::LobbyRow row;
     std::string master;   // the master the row was listed on: the lobby id is its
     if (!SB::SelectedRow(row, &master)) {
@@ -114,6 +124,10 @@ void DoConnect() {
 // Deliberately a one-way door: Back from the hosting window returns to the main menu, not
 // to the browser, the same behaviour every native sub-screen has.
 void DoHost() {
+    if (coop::net::master_slots::Selected().url.empty()) {   // as DoConnect: nowhere to list the game
+        g_lastOutcome = "host:nomaster";
+        return;
+    }
     g_lastOutcome = "host";
     SB::CloseNow();
     ui::host_window_native::Open();
@@ -233,8 +247,18 @@ bool OnReleaseEdge() {
     return false;
 }
 
+void SyncEnabled() {
+    const bool hasMaster = !coop::net::master_slots::Selected().url.empty();
+    // Written on a change only: the setter is a UFunction dispatch, and this runs per repaint.
+    if (g_enabledFor == (hasMaster ? 1 : 0)) return;
+    if (g_connect) U::SetWidgetEnabled(g_connect, hasMaster);
+    if (g_host)    U::SetWidgetEnabled(g_host, hasMaster);
+    g_enabledFor = hasMaster ? 1 : 0;
+}
+
 void Forget() {
     g_connect = g_host = g_refresh = g_direct = g_rename = nullptr;
+    g_enabledFor = -1;
 }
 
 void* HostButton()    { return g_host; }

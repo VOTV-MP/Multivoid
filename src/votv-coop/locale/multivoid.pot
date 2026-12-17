@@ -715,11 +715,6 @@ msgstr ""
 
 #: src/ui/server_browser_panels.cpp
 #, c-format
-msgid "Cannot reach the %s server list. Check your connection."
-msgstr ""
-
-#: src/ui/server_browser_panels.cpp
-#, c-format
 msgid "Cannot reach the %s server list. Try another list above, or check your connection."
 msgstr ""
 
@@ -930,6 +925,10 @@ msgstr ""
 
 #: src/ui/custom_content_pane.cpp
 msgid "Custom content from this server..."
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Custom master server"
 msgstr ""
 
 #: src/ui/nameplate_pane.cpp
@@ -1543,6 +1542,11 @@ msgstr ""
 
 #: src/ui/admin_panel.cpp
 msgid "No banned players."
+msgstr ""
+
+#: src/ui/server_browser_panels.cpp
+#, c-format
+msgid "No custom master server set. Set its address in %s."
 msgstr ""
 
 #: src/ui/voice_panel.cpp

@@ -1,7 +1,7 @@
 // coop/dev/browser_filter_drill.h -- [dev] the proof of the server browser's two checkboxes, "Hide incompatible" and
 // "Hide locked".
 //
-// Run solo at the main menu (no session), native browser built, `net.masters` pointed at a master that lists lobbies of
+// Run solo at the main menu (no session), native browser built, `net.master_custom` pointed at a master that lists lobbies of
 // both kinds (the rig's fake master: --mismatch-every makes some a different game, every fifth is locked). The drill opens
 // the browser the way the MULTIPLAYER button does and presses the boxes as a player does, without touching the OS cursor
 // (it belongs to the person at the machine): WM_MOUSEMOVE, WM_LBUTTONDOWN and WM_LBUTTONUP are posted to the game window in client pixels

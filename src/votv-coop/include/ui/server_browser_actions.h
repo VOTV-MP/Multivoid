@@ -46,6 +46,11 @@ bool BuildConnect(void* parent, void* donorBtn);
 // would tear the screen away from a button that never saw its own release.
 bool OnReleaseEdge();
 
+// Enable CONNECT and HOST while the chosen master slot has an address, disable them while it has
+// none (the Custom tab before an address is set). Written only on a change; call it after the
+// slot or the list changed.
+void SyncEnabled();
+
 // Drop every widget pointer. Called when the menu instance dies, exactly like the browser's
 // own reset -- the widgets died with it and holding them across instances is how a stale
 // pointer becomes a fault.
@@ -70,7 +75,8 @@ void* RefreshButton();
 //
 // Tokens: "connect:none" (nothing selected) / "connect:self" (your own server) /
 // "connect:started" / "connect:refused" (refused before it started; the connect-failed notice is up)
-// / "connect:busy" / "host" / "refresh". They are TOKENS, not the player-facing
+// / "connect:busy" / "connect:nomaster" / "host" / "host:nomaster" (the chosen slot has no master) /
+// "refresh". They are TOKENS, not the player-facing
 // text: the sentences are free to be reworded and translated, and an assertion must not break when
 // they are.
 const char* LastOutcome();

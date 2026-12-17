@@ -405,10 +405,15 @@ const char* RetiredKeyNote(const char* key) {
     // Keep the newest first; a line stays here for as long as an ini written by
     // the build that had the key could still be on someone's disk.
     static const Retired kRetired[] = {
+        { "net.masters",
+          "retired when the server browser went back to one official master plus a Custom "
+          "one -- the first address in this list that is not the project's own was carried "
+          "into net.master_custom at that launch. This line does nothing now and is safe to "
+          "remove." },
         { "net.master.custom",
-          "retired when the server browser got its list of masters -- a master of your own "
-          "is now an entry in net.masters (Name=host:port), picked with its tab in the "
-          "browser. This line does nothing now and is safe to remove." },
+          "retired when the server browser got its Custom tab -- a master of your own is "
+          "now the address in net.master_custom, picked with its tab in the browser. This "
+          "line does nothing now and is safe to remove." },
         { "warn.perf_mods",
           "retired in b146 together with the frame-rate notice it controlled -- the mod "
           "census now only writes a line to multivoid.log and never interrupts you. This "

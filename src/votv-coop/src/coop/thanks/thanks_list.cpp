@@ -384,6 +384,7 @@ void RefreshFromMaster() {
     if (g_fetchInFlight.exchange(true)) return;
     g_fetchStartMs.store(now, std::memory_order_relaxed);
     const std::string masterUrl = coop::net::master_slots::Selected().url;
+    if (masterUrl.empty()) return;   // the Custom slot with no address: no master to ask
     std::thread([masterUrl] {
         // Everything is caught, the shape of every other master worker: an exception out of a
         // detached thread is a terminate, and one that skipped the line below would leave the

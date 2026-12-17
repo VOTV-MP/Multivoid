@@ -686,7 +686,7 @@ CFG_ENUM(browser_state_drill, "browser_state_drill", "dev", "off", "off|green|re
     "'rig: VERDICT browser-state'. Writes the switcher index.")
 CFG_ENUM(browser_filter_drill, "browser_filter_drill", "dev", "off", "off|green|red_incompatible|red_locked|red_ini|red_hint",
     "VOTVCOOP_BROWSER_FILTER_DRILL",
-    "Drill (solo, at the main menu, native browser on, browser_autoopen off, net.masters at a master that lists "
+    "Drill (solo, at the main menu, native browser on, browser_autoopen off, net.master_custom at a master that lists "
     "incompatible and locked servers, e.g. tools/fake_master.py --mismatch-every): presses the browser's 'Hide "
     "incompatible' and 'Hide locked' boxes with posted mouse messages and judges that each press leaves both boxes, "
     "the ini file's rows and the list as the master's own rows give. 'green' clears both first, then checks "

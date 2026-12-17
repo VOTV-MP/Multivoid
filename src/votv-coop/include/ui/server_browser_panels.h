@@ -26,6 +26,14 @@ bool BuildDetails(void* parent);
 // VOTV's own save browser goes fully black behind text, and it is the pane it puts there.
 bool BuildStatus(void* parent);
 
+// Build the list-area notice into `listOverlay`, the list's framed overlay: the sentence a chosen
+// slot with no master shows over its empty list (the Custom tab with no address). Collapsed
+// otherwise; Sync decides. False if the widget could not be spawned.
+bool BuildListNotice(void* listOverlay);
+
+// The notice's widget, for the self-check to read; null before BuildListNotice.
+void* ListNotice();
+
 // The menu instance died and took the widgets with it.
 void Forget();
 

@@ -164,16 +164,16 @@ void ConfigCases(Checker& check) {
     check(CR::ValueForLog(row("net.lobby_password"), "hunter2") == "<set>", "a credential row");
     check(CR::ValueForLog(row("net.turn_user"), "bob") == "<set>", "net.turn_user is a credential");
     check(CR::ValueForLog(row("net.master"), "") == "", "net.master, empty");
-    check(CR::ValueForLog(row("net.master"), "USA") == A("USA"), "net.master, set");
+    check(CR::ValueForLog(row("net.master"), "Public") == "Public", "net.master, a slot label");
     check(CR::ValueForLog(row("net.peer"), "203.0.113.5") == A("203.0.113.5"), "net.peer, an address");
     check(CR::ValueForLog(row("net.peer"), "127.0.0.1") == "127.0.0.1", "net.peer, its default");
     check(CR::ValueForLog(row("browser.lastdirect"), coop::net::kDefaultDirectAddr) ==
               coop::net::kDefaultDirectAddr,
           "browser.lastdirect, its default");
-    check(CR::ValueForLog(row("net.masters"), "default") == "default", "net.masters, its default");
-    check(CR::ValueForLog(row("net.masters"), "default,Home=home.example.org:10443") ==
-              A("default,Home=home.example.org:10443"),
-          "net.masters, a list of its own");
+    check(CR::ValueForLog(row("net.master_custom"), "") == "", "net.master_custom, its default");
+    check(CR::ValueForLog(row("net.master_custom"), "home.example.org:10443") ==
+              A("home.example.org:10443"),
+          "net.master_custom, a master of its own");
     check(CR::ValueForLog(nullptr, "x") == "<not shown>", "a null row");
 
     const std::vector<std::string> in = {"[net]", "; peer=203.0.113.5", "net.lobby_password=hunter2",
@@ -188,7 +188,7 @@ void ConfigCases(Checker& check) {
 }
 
 void EndpointCases(Checker& check) {
-    check(EL::IsOfficialHost("master.multivoid.dev") && EL::IsOfficialHost("MASTER2.multivoid.dev") &&
+    check(EL::IsOfficialHost("master.multivoid.dev") && EL::IsOfficialHost("MASTER.multivoid.dev") &&
               EL::IsOfficialHost("multivoid.dev") && EL::IsOfficialHost("stun.l.google.com"),
           "the project's own hosts");
     check(!EL::IsOfficialHost("evilmultivoid.dev") && !EL::IsOfficialHost("multivoid.dev.example.com") &&
@@ -207,13 +207,13 @@ void EndpointCases(Checker& check) {
     check(EL::HostPart("[::1]:5555") == "::1", "the host part of a bracketed v6");
 
     namespace MS = coop::net::master_slots;
-    const std::vector<MS::Slot> official = MS::Parse("default", nullptr);
-    check(official.size() == 2 && MS::LogLabel(official[0]) == "USA" && MS::LogLabel(official[1]) == "EU",
-          "the official masters' labels print plain");
-    const std::vector<MS::Slot> raw = MS::Parse("203.0.113.9:10443", nullptr);
-    check(raw.size() == 1 && MS::LogLabel(raw[0]) == A("203.0.113.9"), "a master given as an address");
-    const std::vector<MS::Slot> named = MS::Parse("Home=home.example.org:1", nullptr);
-    check(named.size() == 1 && MS::LogLabel(named[0]) == A("Home"), "a master with its own label");
+    const std::vector<MS::Slot> slots = MS::Compose("203.0.113.9:10443", nullptr);
+    check(slots.size() == 2 && slots[0].label == "Public" && slots[1].label == "Custom" &&
+              slots[0].url == coop::net::kOfficialMaster && slots[1].url == "203.0.113.9:10443",
+          "the two slots: Public, then Custom at its address");
+    check(MS::LogName("203.0.113.9:10443") == "Public" || MS::LogName("203.0.113.9:10443") == "Custom" ||
+              MS::LogName("203.0.113.9:10443") == A("203.0.113.9:10443"),
+          "a master's log name is a label or a marked address");
 }
 
 bool Says(const char* got, const char* want) { return got && std::strcmp(got, want) == 0; }

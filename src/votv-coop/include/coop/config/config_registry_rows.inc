@@ -109,20 +109,16 @@ CFG_INT(net_fakereorder_pct, "net.fakereorder_pct", "net", 0, 0, 100, "VOTVCOOP_
     "never is. 0 = off. Testing knob for the newest-wins stream stores.")
 CFG_INT(net_fakereorder_ms, "net.fakereorder_ms", "net", 50, 1, 1000, "VOTVCOOP_NET_FAKEREORDER_MS",
     "How long net.fakereorder_pct holds a received packet back, ms (GNS FakePacketReorder_Time).")
-// The default is the token rather than the list it stands for (protocol.h kOfficialMasterSlots):
-// a player who adds a master of their own keeps the official ones a later build ships instead
-// of freezing the ones they copied.
-CFG_STRING(net_masters, "net.masters", "net", "default", "VOTVCOOP_NET_MASTERS", false,
-    "The master servers the server browser can list, comma-separated; the first is the one it "
-    "opens on. default stands for this build's official masters (USA, then EU). Add your own as "
-    "Label=host:port after it, e.g. default,Home=my.host:10443 (host:port means TLS, "
-    "http://host:port a master without a certificate); a list without default replaces the "
-    "official ones. A label is what the browser's tab says, up to 16 plain characters.")
-CFG_ROWFLAGS(net_masters, kRowAddress)
+// The official master is compiled in (protocol.h kOfficialMaster); this row is a second master the
+// player runs themselves, the browser's Custom tab. Empty = none set. Read once at start.
+CFG_STRING(net_master_custom, "net.master_custom", "net", "", "VOTVCOOP_NET_MASTER_CUSTOM", false,
+    "Your own master server's address (host:port, TLS; http:// for a cleartext test). Adds a Custom "
+    "tab to the server browser.")
+CFG_ROWFLAGS(net_master_custom, kRowAddress)
+CFG_LABEL(net_master_custom, L10N_MARK("Custom master server"))
 CFG_STRING(net_master, "net.master", "net", "", nullptr, false,
-    "Which master the server browser lists and where a game you host is listed: a label from "
-    "net.masters. Written when you pick a tab in the browser; empty means the first one.")
-CFG_ROWFLAGS(net_master, kRowAddress)
+    "Which master the server browser lists and where a game you host is listed: Public or "
+    "Custom. Written when you pick a tab in the browser; empty means Public.")
 CFG_STRING(net_signaling, "net.signaling", "net", "", "VOTVCOOP_NET_SIGNALING", false,
     "Signaling (rendezvous) server for a P2P connection made WITHOUT a master (a test, or a "
     "host's gen: line). Empty means the chosen master's own. Games found in the server browser "

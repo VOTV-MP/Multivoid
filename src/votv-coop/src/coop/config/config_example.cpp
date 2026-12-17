@@ -19,6 +19,8 @@
 #include "coop/atomic_file/atomic_file.h"
 #include "coop/config/config_registry.h"
 #include "coop/config/config_selftest.h"
+#include "coop/net/endpoint_log.h"   // the retired-value migration's log line
+#include "coop/net/master_slots.h"   // how the retired net.masters list reads
 #include "coop/net/protocol.h"   // kDefaultDirectAddr (the retired-value migration)
 #include "coop/version.h"
 #include "ue_wrap/core/log.h"
@@ -374,6 +376,26 @@ void MigrateRetiredIniValues() {
             // than DarkGray because it is the one thing that makes the fix reach a player.
             UE_LOGW("config: could not migrate browser.lastdirect (the writer's line above says "
                     "why) -- the direct-connect box will still offer the retired port");
+        }
+    }
+
+    // How an old ini is read: `net.masters` was a list of masters, and a player who put one of
+    // their own in it keeps it as the Custom master. Once: only while net.master_custom has no line
+    // of its own, and the retired line stays in the file (it reads as retired from then on).
+    const std::string oldList = internal::ReadLiveIniValue("net.masters", kAbsent, nullptr, nullptr);
+    if (oldList != kAbsent &&
+        internal::ReadLiveIniValue(config_registry::rows::net_master_custom.row->key, kAbsent,
+                                   nullptr, nullptr) == kAbsent) {
+        const std::string custom = ::coop::net::master_slots::FirstCustomOfOldList(oldList);
+        if (!custom.empty()) {
+            if (internal::WriteIniKeyAtPath(internal::LiveIniPath(),
+                                            config_registry::rows::net_master_custom.row->key,
+                                            custom.c_str()))
+                UE_LOGI("config: carried the custom master of the retired net.masters into "
+                        "net.master_custom (%s)", ::coop::net::endpoint_log::LogEndpoint(custom).c_str());
+            else
+                UE_LOGW("config: could not carry net.masters into net.master_custom (the writer's "
+                        "line above says why) -- the Custom tab has no address this launch");
         }
     }
 }

@@ -280,9 +280,10 @@ void RefreshLatestVersion() {
     const uint64_t now = ::GetTickCount64();
     const uint64_t last = g_latestFetchMs.load(std::memory_order_relaxed);
     if (last != 0 && now - last < kLatestMinIntervalMs) return;
+    const std::string masterUrl = slots::Selected().url;
+    if (masterUrl.empty()) return;  // the Custom slot with no address: no master to ask
     if (g_latestInFlight.exchange(true)) return;  // one worker at a time
     g_latestFetchMs.store(now, std::memory_order_relaxed);
-    const std::string masterUrl = slots::Selected().url;
     std::thread([masterUrl] {
         try {
             if (coop::shutdown::IsShuttingDown()) { g_latestInFlight.store(false, std::memory_order_release); return; }

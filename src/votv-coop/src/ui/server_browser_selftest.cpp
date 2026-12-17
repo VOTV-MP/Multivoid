@@ -10,6 +10,7 @@
 #include "ui/imgui_overlay.h"          // CaptureOwners() -- who is eating the mouse
 #include "ui/server_browser_actions.h"  // the HOST button this drives
 #include "ui/server_browser_tabs.h"     // the master tabs the TABS phases click
+#include "ui/server_browser_panels.h"   // the no-master notice the TABS phases read
 #include "ui/server_browser_rows.h"     // ShownRows -- the rows a shot can aim at
 #include "ui/native_screen.h"          // CursorOverWidget -- the kit's one hit test
 #include "ui/browser_input_screens.h"  // the input windows the last phases drive
@@ -85,17 +86,19 @@ constexpr int kActConnMove    = 112;
 constexpr int kActConnDown    = 120;
 constexpr int kActConnUp      = 124;
 constexpr int kActConnVerify  = 128;
-// The master tabs, while nothing is selected: a real click on the second tab must choose that
-// master, write it to the ini and re-feed the list from it; then the first tab is clicked back,
-// so every phase below runs on the list it was written for. Two verdicts, TABS and TABS BACK.
-constexpr int kTabAimB        = 130;
-constexpr int kTabDownB       = 138;
-constexpr int kTabUpB         = 142;
-constexpr int kTabVerifyB     = 146;  // HOLDING -- until that master's rows land
-constexpr int kTabAimA        = 150;
-constexpr int kTabDownA       = 158;
-constexpr int kTabUpA         = 162;
-constexpr int kTabVerifyA     = 166;  // HOLDING -- until the first master's rows are back
+// The master tabs (Public, Custom), while nothing is selected: a real click on the tab not shown
+// must choose that slot and re-feed the list from it -- rows from a Custom master with an address,
+// the notice and the disabled Connect and Host for a Custom one with none -- and write the choice
+// to the ini; then the tab first shown is clicked back, so every phase below runs on the list it
+// was written for. Two verdicts, TABS and TABS BACK.
+constexpr int kTabAimOther        = 130;
+constexpr int kTabDownOther       = 138;
+constexpr int kTabUpOther         = 142;
+constexpr int kTabVerifyOther     = 146;  // HOLDING -- until that slot's list is on screen
+constexpr int kTabAimBack        = 150;
+constexpr int kTabDownBack       = 158;
+constexpr int kTabUpBack         = 162;
+constexpr int kTabVerifyBack     = 166;  // HOLDING -- until the first slot's list is back
 // Row hover and selection, before Back: a browser whose rows cannot be picked is not a browser.
 constexpr int kRowMove        = 172;
 constexpr int kRowRead        = 180;
@@ -208,8 +211,10 @@ uint64_t g_holdUntilMs       = 0;
 // The Direct connect address as the typing phase found it, so the expected text is the prefill plus
 // what was typed rather than a literal.
 std::string g_typePrefill;
-// The ini's net.master before a tab click, which a list from the environment must leave as it was.
+// The ini's net.master before a tab click, which a Custom address from the environment must leave as it was.
 std::string g_tabIniBefore;
+// The slot shown when the TABS phases began: the TABS BACK click returns to it.
+int g_tabFrom = 0;
 // A skin shot's aim has been checked on this hold (the first tick after the aim, see kSkinHoldOther).
 bool     g_skinAimChecked    = false;
 // The session phase has seen the version warning in THIS run. A gate, unlike the other per-run
@@ -364,8 +369,8 @@ void Tick(void* scrim, void* list, void* exitBtn) {
                             "the list still has rows=%d (want %d) and overflow=%.1f (want "
                             "%.0f). With nothing past the viewport there is nowhere to "
                             "scroll and the wheel question is not askable. Seed rows "
-                            "first: put a master with rows on it in net.masters (the env "
-                            "twin is VOTVCOOP_NET_MASTERS).",
+                            "first: put a master with rows on it in net.master_custom (the env "
+                            "twin is VOTVCOOP_NET_MASTER_CUSTOM).",
                             static_cast<unsigned long long>(kRowWaitMs), rows, kMinRows,
                             static_cast<double>(end), static_cast<double>(kMinOverflow));
                     g_selfCheckStep = kScrimMoveOut;
@@ -570,7 +575,7 @@ void Tick(void* scrim, void* list, void* exitBtn) {
                         what, btn, sz.X, sz.Y);
                 // Fall through to the row phases rather than abort: the action bar is not a
                 // precondition for anything below.
-                g_selfCheckStep = (g_selfCheckStep == kActRefMove) ? kActConnMove - 1 : kTabAimB - 1;
+                g_selfCheckStep = (g_selfCheckStep == kActRefMove) ? kActConnMove - 1 : kTabAimOther - 1;
                 return;
             }
             UE_LOGW("server_browser_native: %s at desktop (%.0f,%.0f) %.0fx%.0f -- clicking it",
@@ -619,22 +624,24 @@ void Tick(void* scrim, void* list, void* exitBtn) {
                         out ? out : "(null)", open ? 1 : 0);
             break;
         }
-        case kTabAimB:
-        case kTabAimA: {
-            const bool toB = (g_selfCheckStep == kTabAimB);
-            if (ui::server_browser_tabs::Count() < 2) {
-                UE_LOGW("server_browser_tabs: TABS SKIP -- the list holds %d master(s); a switch "
-                        "needs two (net.masters with a second entry)",
-                        ui::server_browser_tabs::Count());
+        case kTabAimOther:
+        case kTabAimBack: {
+            // The first click goes to the slot not shown, the second back to the one that was.
+            const bool toOther = (g_selfCheckStep == kTabAimOther);
+            if (toOther) g_tabFrom = coop::net::master_slots::SelectedIndex();
+            const int want = toOther ? 1 - g_tabFrom : g_tabFrom;
+            if (ui::server_browser_tabs::Count() != 2) {
+                UE_LOGE("server_browser_tabs: TABS FAIL -- the browser built %d tab(s), not Public "
+                        "and Custom", ui::server_browser_tabs::Count());
                 g_selfCheckStep = kRowMove - 1;
                 return;
             }
-            void* tab = ui::server_browser_tabs::Tab(toB ? 1 : 0);
+            void* tab = ui::server_browser_tabs::Tab(want);
             ue_wrap::FVector2D tl{}, sz{};
             if (!tab || !U::WidgetScreenRect(tab, tl, sz) || sz.X < 1.f || sz.Y < 1.f) {
                 UE_LOGE("server_browser_tabs: TABS FAIL -- tab %d reports no usable geometry "
                         "(%p %.0fx%.0f): the master cannot be changed by pointer",
-                        toB ? 1 : 0, tab, sz.X, sz.Y);
+                        want, tab, sz.X, sz.Y);
                 g_selfCheckStep = kRowMove - 1;
                 return;
             }
@@ -644,28 +651,41 @@ void Tick(void* scrim, void* list, void* exitBtn) {
             PlaceCursorOnAbsolute(tl.X + sz.X * 0.5f, tl.Y + sz.Y * 0.5f);
             break;
         }
-        case kTabDownB:
-        case kTabDownA:
+        case kTabDownOther:
+        case kTabDownBack:
             ::mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
             break;
-        case kTabUpB:
-        case kTabUpA:
+        case kTabUpOther:
+        case kTabUpBack:
             ::mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
             g_holdUntilMs = nowMs + kRowWaitMs;
             break;
-        case kTabVerifyB:
-        case kTabVerifyA: {
+        case kTabVerifyOther:
+        case kTabVerifyBack: {
             // The whole path, not the handler: the choice, the ini line a restart reads it back
-            // from, and rows that came from THAT master.
-            const bool toB = (g_selfCheckStep == kTabVerifyB);
-            const int want = toB ? 1 : 0;
+            // from, and what the screen shows for THAT slot. A slot with an address holds the list
+            // of the master it names (rows too, for a Custom one: the rig's master has rows; the
+            // public one answers whatever it lists) with Connect and Host enabled; a Custom slot
+            // with none holds no list, shows the notice and has both buttons disabled.
+            const bool toOther = (g_selfCheckStep == kTabVerifyOther);
+            const int want = toOther ? 1 - g_tabFrom : g_tabFrom;
             const auto masters = coop::net::master_slots::List();
             const std::string label = masters[static_cast<size_t>(want)].label;
+            const std::string& wantUrl = masters[static_cast<size_t>(want)].url;
             std::vector<coop::net::lobby::LobbyRow> rows;
             std::string listMaster;
             coop::session_manager::CopyRows(rows, &listMaster);
             const bool chosen = coop::net::master_slots::SelectedIndex() == want;
-            const bool fromIt = !rows.empty() && listMaster == masters[static_cast<size_t>(want)].url;
+            const bool listOk = listMaster == wantUrl &&
+                                (wantUrl.empty() || label == coop::net::master_slots::kOfficialLabel ||
+                                 !rows.empty());
+            const bool addressed = !wantUrl.empty();
+            const auto noticeVis = U::WidgetVisibility(ui::server_browser_panels::ListNotice());
+            const bool noticeOk = noticeVis.has_value() && ((*noticeVis == 0) == !addressed);
+            const bool buttonsOk =
+                U::WidgetIsEnabled(ui::server_browser_actions::ConnectButton()) == std::optional<bool>(addressed) &&
+                U::WidgetIsEnabled(ui::server_browser_actions::HostButton()) == std::optional<bool>(addressed);
+            const bool fromIt = listOk && noticeOk && buttonsOk;
             if ((!chosen || !fromIt) && nowMs < g_holdUntilMs) return;   // the fetch is out
             const coop::config::IniSelftestRead r = coop::config::SelftestReadLiveValue(
                 ::coop::config_registry::rows::net_master.row->key);
@@ -674,19 +694,21 @@ void Tick(void* scrim, void* list, void* exitBtn) {
             // environment (a test's) must leave the player's saved choice as it was.
             const bool remembers = coop::net::master_slots::ChoiceIsRemembered();
             const bool iniRight = remembers ? (saved == label) : (saved == g_tabIniBefore);
-            const char* verdict = toB ? "TABS" : "TABS BACK";
+            const char* verdict = toOther ? "TABS" : "TABS BACK";
             if (chosen && fromIt && iniRight)
                 UE_LOGW("server_browser_tabs: %s PASS -- a real click on the '%s' tab chose it, "
-                        "net.master='%s' (%s), and the list now holds %zu server(s) from that "
-                        "master", verdict, label.c_str(), saved.c_str(),
-                        remembers ? "written" : "untouched: the list is the environment's",
+                        "net.master='%s' (%s), and the screen shows %s (%zu server(s))",
+                        verdict, label.c_str(), saved.c_str(),
+                        remembers ? "written" : "untouched: the Custom address is the environment's",
+                        addressed ? "that master's list, Connect and Host enabled"
+                                  : "the no-master notice, Connect and Host disabled",
                         rows.size());
             else
                 UE_LOGE("server_browser_tabs: %s FAIL -- after a real click on '%s': chosen=%d, "
-                        "rows from it=%d (%zu rows), net.master='%s', expected '%s'. All three "
-                        "must hold.", verdict, label.c_str(), chosen ? 1 : 0, fromIt ? 1 : 0,
-                        rows.size(), saved.c_str(),
-                        remembers ? label.c_str() : g_tabIniBefore.c_str());
+                        "list=%d (%zu rows), notice=%d, buttons=%d, net.master='%s', expected "
+                        "'%s'. All must hold.", verdict, label.c_str(), chosen ? 1 : 0,
+                        listOk ? 1 : 0, rows.size(), noticeOk ? 1 : 0, buttonsOk ? 1 : 0,
+                        saved.c_str(), remembers ? label.c_str() : g_tabIniBefore.c_str());
             break;
         }
         case kRowMove: {

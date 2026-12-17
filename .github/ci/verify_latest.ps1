@@ -1,15 +1,15 @@
 # verify_latest.ps1 -- the STABLE-ritual closing check (design D3): after every master's COOP_LATEST_GAMES is
 # updated, each master's /v1/latest must list every game's newest published stable under `games`, and its
 # legacy `proto` must be the 0.9.0n entry's -- the game every client older than `games` targets.
-# The masters are the official slots in protocol.h (kOfficialMasterSlots): a player reads the update
-# check from the master they chose, so one master left behind tells its players a wrong verdict.
+# The master is the official one in protocol.h (kOfficialMaster): a player reads the update
+# check from the master they chose, so a master left behind tells its players a wrong verdict.
 # Fold-aware (R23): "the newest BARE-tag row whose state(N) == PUBLISHED" -- a retracted N has a
 # published row too; the terminal closes it. Drilled to FAIL pre-env-step and PASS post-env-step at
 # the first real stable ritual (deferred drill, R22).
 
 param(
     [string]$LedgerPath = (Join-Path $PSScriptRoot 'LEDGER.tsv'),
-    # Default: every slot of kOfficialMasterSlots in protocol.h.
+    # Default: kOfficialMaster in protocol.h.
     [string[]]$MasterLatestUrls = @(),
     # Pass when the masters' COOP_LATEST_* was deliberately pointed at a DEV
     # prerelease. Without it this script asserts the stable contract above and
@@ -23,16 +23,14 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'ledger_lib.ps1')
 
 if ($MasterLatestUrls.Count -eq 0) {
-    # ONE definition of the masters (protocol.h): comma-separated label=address slots, and a bare
-    # host:port means TLS, as the client's own grammar says.
+    # ONE definition of the master (protocol.h): its address, and a bare host:port means TLS, as
+    # the client's own grammar says.
     $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
     $hdr = Get-Content (Join-Path $repoRoot 'src/votv-coop/include/coop/net/protocol.h') -Raw
-    $m = [regex]::Match($hdr, 'kOfficialMasterSlots\s*=\s*"([^"]+)"')
-    if (-not $m.Success) { throw 'kOfficialMasterSlots not found in protocol.h' }
-    $MasterLatestUrls = @(foreach ($slot in $m.Groups[1].Value.Split(',')) {
-        $address = $slot.Substring($slot.IndexOf('=') + 1).Trim()
-        if ($address -match '^[a-z]+://') { "$address/v1/latest" } else { "https://$address/v1/latest" }
-    })
+    $m = [regex]::Match($hdr, 'kOfficialMaster\s*=\s*"([^"]+)"')
+    if (-not $m.Success) { throw 'kOfficialMaster not found in protocol.h' }
+    $address = $m.Groups[1].Value.Trim()
+    $MasterLatestUrls = @(if ($address -match '^[a-z]+://') { "$address/v1/latest" } else { "https://$address/v1/latest" })
 }
 
 $kind = if ($AllowDev) { 'published (dev admitted)' } else { 'published stable' }

@@ -70,7 +70,7 @@ uint64_t RowsDataGeneration();
 // resets it): a pane says the list is awaited rather than dating one nothing fetched.
 bool RowsHaveData();
 
-// The list's status line, led by the label of the master it describes ("EU: 3 servers"): the
+// The list's status line, led by the label of the master it describes ("Public: 3 servers"): the
 // fallback browser has no tabs, so its footer is where the player learns whose list it shows.
 std::string Status();
 

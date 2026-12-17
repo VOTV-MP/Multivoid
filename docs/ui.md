@@ -42,10 +42,11 @@ filtered when a fetch lands or a box is pressed. The fallback browser has the sa
 each with a `(?)` tooltip. A grip in the window's bottom right corner resizes it,
 centred, from its 980 by 662 units up to the screen; only the server names' column and the
 list's height grow, while the facts beside each name and the panes on the right keep their
-widths. The size is remembered in `browser.width` and `browser.height` when the drag ends. A row of tabs
-above the list picks which master's list it is, one tab per master, the chosen one filled; the
-choice is remembered in the ini and is also where a hosted game is listed
-(`ui/server_browser_tabs`, [master-server.md](master-server.md)). When a master stops answering,
+widths. The size is remembered in `browser.width` and `browser.height` when the drag ends. A row of two tabs
+above the list, Public and Custom, picks which master's list it is, the chosen one filled; the
+choice is remembered in the ini and is also where a hosted game is listed (`ui/server_browser_tabs`,
+[master-server.md](master-server.md)). The Custom tab with no address set shows a notice in the list
+area and disables Connect and Host. When a master stops answering,
 the status pane names it and points at the other tabs. The address
 and the nickname are typed in their own small windows rather than inline
 (`ui/browser_input_screens`). The old ImGui browser stays as a fallback chosen by an ini row

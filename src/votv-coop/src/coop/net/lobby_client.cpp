@@ -175,6 +175,12 @@ void LobbyClient::RefreshAsync(const std::string& masterUrl, const std::string& 
             ++generation_;
             status_ = "Refreshing...";
         }
+        // No master to ask (the Custom slot with no address): the view is the empty list and
+        // nothing is dialled, so no failure is counted for a fetch nobody made.
+        if (masterUrl.empty()) {
+            status_ = "No master server set";
+            return;
+        }
         // Coalesced per master: a fetch already out to THIS master answers this request too. One
         // still out to a master the player has left does not hold this one up; its answer is
         // dropped when it lands. MTA refreshes per source for the same reason

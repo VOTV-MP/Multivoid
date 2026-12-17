@@ -51,23 +51,25 @@ what makes publishing safe while players are connected. The disk is read off the
 and outside the cache's lock, and the response body is built once per re-read window rather than
 per request.
 
-### Several masters
+### The Public master and a Custom one
 
-There is more than one master, and they do not know about each other: each box has its own lobby
-list, its own signaling relay and TURN server, its own secrets and its own certificate. The
-client's list of them is one ini row, `net.masters`, whose default is the word `default`: it
-stands for the official masters compiled into the build (USA first, then EU), so a player who
-adds one of their own after it (`default,Home=host:port`) still gets whatever official masters a
-later build ships. The browser shows one master's lobbies at a time, chosen with a tab above the
-list, and the choice is the `net.master` row, written on the click and read back on the next
-launch (`coop/net/master_slots`, `ui/server_browser_tabs`). A lobby lives on the master it was
+There is one official master, and a player may run one of their own; the two do not know about
+each other: each box has its own lobby list, its own signaling relay and TURN server, its own
+secrets and its own certificate. The client has exactly two slots, both always shown as tabs above
+the list: Public, the official master compiled into the build (`kOfficialMaster`), and Custom,
+whose address is the ini row `net.master_custom` (empty by default; read at start). The Custom tab
+with no address shows a notice naming where to set it and disables Connect and Host. The
+browser shows one master's lobbies at a time, and the choice is the `net.master` row, written on
+the click and read back on the next launch (`coop/net/master_slots`, `ui/server_browser_tabs`); a
+remembered Custom with no address opens on Public. A player far from the official master uses
+their own, Direct connect or a VPN LAN. A lobby lives on the master it was
 announced to, and everything a session needs follows from that one fact: a host announces to the
 chosen master, which is then also its rendezvous and relay; the list on screen knows which master
 it came from, and a join goes through that master, the password prompt included; switching tabs
 drops the old list at once, since a lobby id means nothing on another master. The update check and
 the thanks list come from the chosen master too, so only the master the player picked learns
-their address. Every release before the list existed knows only the first master's address, which
-is why the default slot keeps it.
+their address. Every earlier release knows only the official master's address, which is why
+`kOfficialMaster` keeps it.
 
 The master never sees game traffic. Its posture is the ordinary one for a public endpoint:
 per-address and per-class rate limits, a global and a per-address lobby cap, an opaque lobby id
@@ -117,7 +119,7 @@ only after a drill proves the deployed relay speaks it.
 Run the two binaries with their environment (the TURN secret, the signaling token, the master's
 own name `COOP_DOMAIN` as a bare host, the signaling and TURN addresses) and a TURN server that
 shares the secret, then add the master to
-`net.masters` as another entry (`Home=host:port`) whose host is exactly that name, and pick its
+`net.master_custom` (`host:port`) with a host that is exactly that name, and pick the Custom
 tab in the browser: a host signs its announce for the host of the URL it dialled, and the master
 refuses a proof made for any other name (`COOP_MASTER_NAME_ALIASES` lists extra names it
 answers to). `net.signaling`
@@ -158,7 +160,7 @@ most until its heartbeats lapse.
 |---|---|
 | The signaling leg is plaintext, so an on-path attacker can relay the registration challenge and hold a victim's name; encrypting it is the next transport item | `[V]` `coop/net/signaling_client.h` |
 | The masters do not share lobbies: a game is found only on the master it was announced to, and a player sees one master's list at a time | `[V]` `coop/net/master_slots.h`, `coop/net/lobby_client.h` (`RefreshAsync`) |
-| The list of official masters is compiled into each build, so a master added later reaches only the builds after it | `[V]` `coop/net/protocol.h` (`kOfficialMasterSlots`) |
+| The official master's address is compiled into each build; the Custom slot is the player's own `net.master_custom` | `[V]` `coop/net/protocol.h` (`kOfficialMaster`), `coop/net/master_slots.h` |
 | The `http://` downgrade grammar still ships and is queued for removal | `[V]` `coop/net/http_client` |
 
 ## Code map

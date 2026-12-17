@@ -107,7 +107,8 @@ public:
     // (returns immediately). Results are readable via CopyRows. One master's list is held at a
     // time: a different master than the one shown drops the rows and the failure count at once and
     // is fetched at once; a fetch still out to the old master does not hold it up, and its answer
-    // is dropped when it lands. Coalesced per master.
+    // is dropped when it lands. Coalesced per master. An empty `masterUrl` (no master to ask) makes
+    // the view the empty list and fetches nothing.
     void RefreshAsync(const std::string& masterUrl, const std::string& versionFilter);
 
     // Blocking GET of the latest record (the launch check). Call on a worker thread.

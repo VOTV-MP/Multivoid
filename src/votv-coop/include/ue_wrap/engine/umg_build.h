@@ -52,6 +52,11 @@ std::optional<int32_t> SwitcherIndex(void* switcher);
 // read is WidgetVisibility, below.)
 std::optional<bool> WidgetIsEnabled(void* widget);
 
+// UWidget::SetIsEnabled(bInIsEnabled), through the UFunction: a disabled button takes no click and
+// draws as the donor's disabled style. GAME THREAD. False when the widget is null, the function
+// unresolved or the dispatch refused (said once).
+bool SetWidgetEnabled(void* widget, bool enabled);
+
 // Slate style cloning. FSlateBrush is 0x88 bytes and carries an unreflected shared-pointer
 // resource handle in the gap between its reflected members and its trailing bitfield bools,
 // so a raw copy aliases a refcounted pointer with no reference added; Slate rebuilds the

@@ -32,7 +32,7 @@ constexpr float kTabBorderPx = 2.f;
 constexpr int   kLabelPx     = 18;
 // The label keeps clear of the frame: the ring's rendered width and a margin.
 constexpr float kLabelInsetPx = NS::kNativeRingPx + 4.f;
-// EStretch::ScaleToFit and EStretchDirection::DownOnly: six tabs share the list's width, and a
+// EStretch::ScaleToFit and EStretchDirection::DownOnly: the two tabs share the list's width, and a
 // long label is shrunk whole to fit its tab rather than cut.
 constexpr uint8_t kScaleToFit = 2, kDownOnly = 1;
 
@@ -124,7 +124,7 @@ bool Build(void* parent) {
     g_strip = strip;
     Paint(true);
     UE_LOGI("server_browser_tabs: %zu master tab(s) built, %s chosen", g_tabs.size(),
-            slots::LogLabel(slots::Selected()).c_str());
+            slots::Selected().label.c_str());
     return true;
 }
 
