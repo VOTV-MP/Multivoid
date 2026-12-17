@@ -455,7 +455,7 @@ bool InjectCanvasButton(void* refButton, const wchar_t* label, void** outButton)
         }
     }
 
-    // Forced visible and input-receiving, so the hover and click poll sees it.
+    // Forced visible and input-receiving, so Slate hit-tests it.
     if (g_widgetSetVisFn) {
         ParamFrame f(g_widgetSetVisFn); f.Set<uint8_t>(L"InVisibility", 0); Call(button, f);
     }

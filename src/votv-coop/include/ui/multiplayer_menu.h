@@ -6,25 +6,14 @@
 // is the surface's decision, not this module's, because the session runtime's
 // recovery paths ask the same question. Gameplay layer (principle 7): it owns the
 // FEATURE and reaches the engine only through ue_wrap (InjectCanvasButton,
-// WidgetIsHovered, and reflection for ui_menu_C's fields).
-
-// Click detection is a POLL, not a delegate bind: a POST observer on ui_menu_C's
-// own per-frame Tick watches a global VK_LBUTTON edge and asks whether the button
-// is hovered on the RELEASE edge. That Tick is the one reliable game-thread tick
-// while the menu is up, since net_pump does not run pre-gameplay; it mirrors
-// save_button_disable, the isPause main-versus-pause discriminator included.
-//
+// widget_click, and reflection for ui_menu_C's fields).
+// The click is the button's own OnClicked: its entry names the button and a widget
+// function the game never dispatches, and an interceptor on that function answers
+// only for a bound button. The Tick POST observer on ui_menu_C injects the button.
 #pragma once
 
 #include <cstdint>
 #include <optional>
-
-// A bind IS reachable -- OnClicked is a plain delegate array, and a
-// delegate-dispatched event is ProcessEvent-visible -- and is still not the answer,
-// because it needs a no-param UFunction to point at. RegisterInterceptor keys on
-// the UFUNCTION, so borrowing one the game already provides would route every other
-// caller in the game through our callback, and minting our own means building a
-// UFunction from a DLL that owns no UClass.
 
 namespace coop::multiplayer_menu {
 

@@ -55,8 +55,8 @@ bool RemoveWidgetFromViewport(void* userWidget);
 // ---- Runtime UMG button injection ----
 // Insert a UButton at the top of `refButton`'s UVerticalBox, cloning its FButtonStyle and slot
 // layout so spacing and indent match, with the label styled as the native items (font_ui at 16,
-// left-justified, white). `outButton` (may be null) gets the UButton* for the click poll. Game
-// thread.
+// left-justified, white). `outButton` (may be null) gets the UButton* the caller binds its click to
+// (widget_click). Game thread.
 bool InjectCanvasButton(void* refButton, const wchar_t* label, void** outButton);
 
 // Inject a UTextBlock as a new row above `refText`'s (a UHorizontalBox row inside a UVerticalBox of
@@ -66,7 +66,7 @@ bool InjectCanvasButton(void* refButton, const wchar_t* label, void** outButton)
 bool InjectTextRowAbove(void* refText, const wchar_t* initial,
                         void** outText, FLinearColor* outColor);
 
-// UWidget::IsHovered, the mouse-over test for the menu click poll. Game thread.
+// UWidget::IsHovered, the mouse-over test the native screens' click polls ask. Game thread.
 bool WidgetIsHovered(void* widget);
 
 // UWidget::SetVisibility (0 Visible, 1 Collapsed, 2 Hidden, 3 HitTestInvisible, 4

@@ -1,6 +1,6 @@
 // ui/multiplayer_menu.cpp -- see ui/multiplayer_menu.h. Injects a MULTIPLAYER button above NEW
-// GAME in the game's main menu and opens the server browser when it is clicked, with the same
-// shape as the save-button disable: a POST observer on the menu's Tick (self is the menu),
+// GAME in the game's main menu and opens the server browser when it is clicked (widget_click
+// catches the click), with the same shape as the save-button disable: a POST observer on the menu's Tick (self is the menu),
 // property offsets for the field reads, and the pause flag to target the main menu. The
 // button itself is built by the engine wrapper's canvas inject; this file owns the feature:
 // which menu, where, and what the click does. The menu tick also drives the native
@@ -10,7 +10,6 @@
 
 #include "coop/config/config.h"
 #include "coop/game_build/game_build.h"
-#include "coop/input/input_owner.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/session_manager.h"  // LatestVersionLine, DisplayVersion
 #include "coop/text/utf8_codec.h"
@@ -27,6 +26,7 @@
 #include "ui/thanks_roll.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/umg_build.h"   // the button's live visibility, for the browser-state drill
+#include "ue_wrap/engine/widget_click.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
@@ -69,8 +69,6 @@ void* g_injectedMenu = nullptr;         // the menu instance we last injected in
 // reporter pops as a crash.
 ue_wrap::CachedObjRef g_button;
 bool  g_buttonInputBlocked = false;     // edge-tracking: is g_button currently HitTestInvisible?
-bool  g_prevLmb = false;                // VK_LBUTTON state last tick (click-edge detect)
-bool  g_lmbPrimed = false;             // first-tick guard: seed g_prevLmb without firing an edge
 uint64_t g_lastInjectMs = 0;            // throttle inject attempts on failure / self-heal
 // The render-thread-readable pause-menu signal: stamped on the game thread on every pause-menu
 // tick, reported open while the stamp is fresh, and auto-clearing about 250 ms after the
@@ -100,17 +98,30 @@ inline void* ReadPtr(void* base, int32_t off) {
                               : nullptr;
 }
 
+// The button's own click, caught by ue_wrap::widget_click as the engine completes it: Slate delivers it only to the
+// window it happened in, so no foreground test is needed. Either browser counts as already open, and which one this
+// click opens is not decided here: the browser surface is the one owner of both questions, since the recovery paths in
+// the session runtime ask them too. The menu is hidden while a join is in progress, so a click then is refused.
+void OnMultiplayerClicked(void* /*button*/) {
+    if (ui::server_browser_surface::IsOpen() || coop::join_progress::Active()) return;
+    UE_LOGI("multiplayer_menu: MULTIPLAYER clicked -> opening server browser");
+    ui::server_browser_surface::Open();
+}
+
 // Inject the button into the menu's NEW GAME list, above NEW GAME. Idempotent per instance;
 // true if our button is present afterwards. Game thread only.
 bool DoInject(void* menu) {
     if (menu == g_injectedMenu && g_button.Alive()) return true;  // already done
     void* buttonStart = ReadPtr(menu, g_buttonStartOff);
     if (!buttonStart) return false;  // menu not fully constructed yet
+    if (void* old = g_button.Get()) ue_wrap::widget_click::UnbindClicked(old);
     g_button.Reset();
     void* btn = nullptr;
     if (E::InjectCanvasButton(buttonStart, coop::text::FromUtf8Lossy(l10n::T("Multiplayer")).c_str(),
                               &btn)) {
         g_button.Set(btn);  // fresh from the inject -- the Set contract's shape
+        if (!ue_wrap::widget_click::BindClicked(btn, &OnMultiplayerClicked))
+            UE_LOGE("multiplayer_menu: the MULTIPLAYER button's click could not be bound -- it will not open the browser");
         g_injectedMenu = menu;
         UE_LOGI("multiplayer_menu: MULTIPLAYER button injected into menu=%p (button=%p)", menu, btn);
         return true;
@@ -263,27 +274,6 @@ void OnMenuTickPost(void* self, void* /*function*/, void* /*params*/) {
         }
     }
 
-    // The click poll opens the browser on the button's release edge while hovering our button.
-    // Release, not press: the button is a real UButton whose mouse-down drives its pressed
-    // visual, and opening on the down edge would flip capture on and the window hook would
-    // swallow the release, leaving the button stuck down; on release it completes its own
-    // press-and-spring first. IsHovered, a UFunction, is called only on the release edge.
-    const bool down = (::GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
-    // The edge state is seeded on the first tick, so a button already held when the observer
-    // installs cannot synthesise a phantom click.
-    if (!g_lmbPrimed) { g_lmbPrimed = true; g_prevLmb = down; }
-    const bool releaseEdge = !down && g_prevLmb;
-    g_prevLmb = down;
-    void* clickBtn = releaseEdge ? g_button.Get() : nullptr;
-    // Either browser counts as already open, and which one this click opens is not decided here:
-    // the browser surface is the one owner of both questions, since the recovery paths in the
-    // session runtime ask them too.
-    if (clickBtn && !ui::server_browser_surface::IsOpen() &&
-        !coop::join_progress::Active() &&  // suppress while connecting (the menu is hidden)
-        coop::input::input_owner::IsForeground() && E::WidgetIsHovered(clickBtn)) {
-        UE_LOGI("multiplayer_menu: MULTIPLAYER clicked -> opening server browser");
-        ui::server_browser_surface::Open();
-    }
 }
 
 // Resolve the menu class and register the Tick observer; true once installed. Idempotent; game

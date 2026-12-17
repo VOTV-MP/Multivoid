@@ -24,9 +24,10 @@ and is not pretending to be part of the game.
 ### The main menu
 
 A native MULTIPLAYER button is injected into the game's main menu above NEW GAME
-(`ui/multiplayer_menu`); its click is detected by polling the button's hovered state on the menu's
-own tick, which needs no new engine primitive; binding the button's delegate would need a
-no-parameter function of our own to point at, and the mod owns no class to mint one on. The
+(`ui/multiplayer_menu`); its click arrives as the button's own `OnClicked` call: the delegate entry
+names the button and a widget function the game never dispatches, and one interceptor on that function
+(`ue_wrap/engine/widget_click`) hands the call to the button's callback and cancels it, while any other
+widget's call passes untouched. The
 button opens the native server browser (`ui/server_browser_native`): the master server's lobby
 list with name, players, version, world and age, one word for how a lobby's players reach its host
 (Relay, Direct, LAN, or `--` when the host reports no one; the counts behind it on the details panel's
