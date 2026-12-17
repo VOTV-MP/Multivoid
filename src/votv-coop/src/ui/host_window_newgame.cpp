@@ -330,7 +330,10 @@ void Refresh(void* switcher) {
 }
 
 void Tick(bool shown) {
-    if (!shown) Blur();
+    // The field gives the keyboard back once, as the panel goes from shown to hidden: a hidden panel cannot take it.
+    static bool sWasShown = false;
+    if (sWasShown && !shown) Blur();
+    sWasShown = shown;
 }
 
 void Blur() {

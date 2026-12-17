@@ -30,8 +30,8 @@ void BecameLive();
 // the window is shown, since what the game enables follows the player's progress.
 void Refresh(void* switcher);
 
-// Per menu tick: the name field's focus dropped while the panel is not the one on screen (`shown` false), so a hidden
-// field does not keep the keyboard.
+// Per menu tick: the name field's focus dropped on the tick the panel goes from the one on screen to hidden (`shown` true
+// then false), so a hidden field does not keep the keyboard. Nothing is asked of the engine on the other ticks.
 void Tick(bool shown);
 
 // The name field lets go of the keyboard.

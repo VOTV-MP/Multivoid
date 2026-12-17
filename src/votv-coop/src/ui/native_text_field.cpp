@@ -17,6 +17,8 @@
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_click.h"
 
+#include <windows.h>
+
 #include <cstdint>
 #include <vector>
 
@@ -74,7 +76,7 @@ Field* ById(uint64_t id) {
 
 // SetText and SetHintText both take one FText named InText.
 bool CallText(void* edit, const wchar_t* fn, const std::wstring& value) {
-    void* f = R::FindDispatchFunction(R::ClassOf(edit), fn, nullptr);
+    void* f = R::FindDispatchFunctionCached(R::ClassOf(edit), fn);
     unsigned char text[FT::kFTextSize]{};
     if (!f || !FT::MintFText(value.c_str(), text)) return false;
     ue_wrap::ParamFrame frame(f);
@@ -118,22 +120,30 @@ void* LocalController(void* worldFallback) {
 
 // ---- the look -----------------------------------------------------------------------------------------------------
 
-// The game's settings box, found once per process in the Blueprint class's widget tree (the template box, whose style
-// every live ui_settings_C copies): outer WidgetTree, whose outer is the ui_settings_C class. A miss is logged once
-// and latched, and the box keeps the engine's default.
+// The game's settings box, found in the Blueprint class's widget tree (the template box, whose style every live
+// ui_settings_C copies): outer WidgetTree, whose outer is the ui_settings_C class. Held once found. While it is missing
+// (the class may not be loaded yet, or the box died) the lookup, a walk of the object array, is retried by a Create at
+// most once a second, and the first miss is logged; a box built meanwhile keeps the engine's default look.
 void* StyleDonor() {
-    static bool sTried = false;
     static void* sDonor = nullptr;
-    if (sTried) return (sDonor && R::IsLive(sDonor)) ? sDonor : nullptr;
-    sTried = true;
+    static uint64_t sNextTryMs = 0;
+    static bool sMissSaid = false;
+    if (sDonor && R::IsLive(sDonor)) return sDonor;
+    sDonor = nullptr;
+    const uint64_t now = ::GetTickCount64();
+    if (now < sNextTryMs) return nullptr;
+    sNextTryMs = now + 1000;
     for (void* o : R::FindObjectsByClass(L"EditableTextBox")) {
         if (!o || !R::IsLive(o) || !R::NameEquals(R::NameOf(o), kDonorBox)) continue;
         void* tree = R::OuterOf(o);
         void* owner = tree ? R::OuterOf(tree) : nullptr;
         if (owner && R::NameEquals(R::NameOf(owner), kDonorScreen)) { sDonor = o; break; }
     }
-    if (!sDonor) UE_LOGE("[native_text_field] %ls of %ls not found -- the text boxes keep the engine's look",
-                         kDonorBox, kDonorScreen);
+    if (!sDonor && !sMissSaid) {
+        sMissSaid = true;
+        UE_LOGE("[native_text_field] %ls of %ls not found -- the text boxes keep the engine's look until it is",
+                kDonorBox, kDonorScreen);
+    }
     return sDonor;
 }
 
@@ -192,7 +202,9 @@ Field* Create(void* parent, const wchar_t* hint, int32_t maxLen, float widthPx, 
     WriteBool(edit, L"ClearKeyboardFocusOnCommit", false);
     WriteBool(edit, L"RevertTextOnEscape", false);
     WriteBool(edit, L"SelectAllTextWhenFocused", true);
-    if (password) WriteBool(edit, L"IsPassword", true);
+    // A password box that cannot mask what is typed is not built: nothing is attached yet, so the two widgets are
+    // unreferenced and the engine collects them.
+    if (password && !WriteBool(edit, L"IsPassword", true)) return nullptr;
     CallText(edit, L"SetHintText", hint ? hint : L"");
 
     // Attach, and attach at birth: an unattached widget tree is GC food, rendering until the next collection and then
@@ -212,9 +224,15 @@ Field* Create(void* parent, const wchar_t* hint, int32_t maxLen, float widthPx, 
     // MULTIPLAYER button's click bind has.
     const bool committed = coop::dev::text_field_drill::CommitOff() ||
                            WC::BindDelegate(edit, L"OnTextCommitted", &OnCommitted);
-    if (!changed || !committed)
-        UE_LOGE("[native_text_field] a text box's events could not be bound -- it types, but its Enter, Escape and cap "
-                "are not heard");
+    if (!changed || !committed) {
+        // Never a half-built field: one whose Enter, Escape or cap nobody hears would type and confirm nothing. It is
+        // unbound, dropped from the table and taken out of its parent, and the screen's retry builds it again.
+        UE_LOGE("[native_text_field] a text box's events could not be bound (changed=%d committed=%d) -- the box is "
+                "not built", changed ? 1 : 0, committed ? 1 : 0);
+        Release(f);
+        U::RemoveChild(parent, sizer);
+        return nullptr;
+    }
     return f;
 }
 
@@ -241,7 +259,7 @@ void SetOnEscape(Field* f, Callback cb, void* ctx) {
 
 void Focus(Field* f) {
     if (!f) return;
-    void* fn = R::FindDispatchFunction(R::ClassOf(f->edit), L"SetUserFocus", nullptr);
+    void* fn = R::FindDispatchFunctionCached(R::ClassOf(f->edit), L"SetUserFocus");
     void* pc = LocalController(f->edit);
     if (!fn || !pc) {
         UE_LOGE("[native_text_field] Focus: SetUserFocus=%d controller=%d -- the box is not focused", fn ? 1 : 0,
@@ -254,7 +272,7 @@ void Focus(Field* f) {
 
 bool Focused(const Field* f) {
     if (!f) return false;
-    void* fn = R::FindDispatchFunction(R::ClassOf(f->edit), L"HasKeyboardFocus", nullptr);
+    void* fn = R::FindDispatchFunctionCached(R::ClassOf(f->edit), L"HasKeyboardFocus");
     if (!fn) return false;
     ue_wrap::ParamFrame frame(fn);
     return ue_wrap::Call(f->edit, frame) && frame.Get<bool>(L"ReturnValue");
@@ -263,7 +281,7 @@ bool Focused(const Field* f) {
 void Blur(Field* f) {
     if (!f || !Focused(f)) return;
     void* cdo = R::FindClassDefaultObject(L"WidgetBlueprintLibrary");
-    void* fn  = cdo ? R::FindFunction(R::ClassOf(cdo), L"SetFocusToGameViewport") : nullptr;
+    void* fn  = cdo ? R::FindDispatchFunctionCached(R::ClassOf(cdo), L"SetFocusToGameViewport") : nullptr;
     if (!fn) {
         UE_LOGE("[native_text_field] Blur: SetFocusToGameViewport does not resolve -- the box keeps the keyboard");
         return;

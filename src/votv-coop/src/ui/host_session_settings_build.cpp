@@ -89,19 +89,19 @@ bool BuildScreen(void* switcher) {
     // One container, so the block appears and disappears whole; the field must not be ticked off
     // screen either, since its hit test is by geometry and a collapsed widget keeps its last rect.
     g_pwBlock = NS::Spawn(L"VerticalBox", col);
-    if (!g_pwBlock) return false;
+    if (!g_pwBlock) { ReleaseFields(); return false; }
     NS::AddVFill(col, g_pwBlock, 0.f, NS::kFill, NS::kTop);
     NS::AddText(g_pwBlock, Wide(l10n::T("Password")).c_str(), 16, kAccent, NS::kJustLeft, 0.f);
     // In a row of its own so kFieldW applies: the field is a SizeBox with a width override, a
     // VerticalBox slot fills horizontally (968 px), and a HorizontalBox slot is auto-sized, which
     // lets the override win.
     void* pwRow = NS::Spawn(L"HorizontalBox", g_pwBlock);
-    if (!pwRow) return false;
+    if (!pwRow) { ReleaseFields(); return false; }
     NS::AddVFill(g_pwBlock, pwRow, 0.f, NS::kFill, NS::kTop);
     // 64, matching the join prompt: the authoring side must not truncate what the joining side
     // accepts.
     g_pwField = TF::Create(pwRow, Wide(l10n::Tc("field hint", "password")).c_str(), 64, kFieldW);
-    if (!g_pwField) return false;
+    if (!g_pwField) { ReleaseFields(); return false; }
     g_pwHint = NS::AddText(g_pwBlock, L"", 15, kDim, NS::kJustLeft, 0.f);
     if (g_pwHint) U::SetAutoWrapText(g_pwHint, true);
     E::SetWidgetVisibility(g_pwBlock, 1);   // Collapsed: the lock starts off
