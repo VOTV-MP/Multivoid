@@ -16,7 +16,7 @@ inline constexpr uint64_t kGatherBoundMs = 480000;  // the pyramid's walk to a r
 inline constexpr uint64_t kMarginMs = 60000;
 // The bounds nest, each peer's last one ending before the other's: the client's wait for the host's gather outlasts every
 // step the host's chain can spend on it (the force, the birth, the walk), so the host says its own INVALID first; the client's
-// wait for its replay ends before the host's wait for the client's word, so the client's INVALID reaches the host first.
+// wait for its commit ends before the host's wait for the client's word, so the client's INVALID reaches the host first.
 inline constexpr uint64_t kHostChainMs = 2 * kBoundMs + kGatherBoundMs;
 inline constexpr uint64_t kClientBoundMs = kHostChainMs + kMarginMs;
 inline constexpr uint64_t kHostWaitClientMs = kBoundMs + kMarginMs;

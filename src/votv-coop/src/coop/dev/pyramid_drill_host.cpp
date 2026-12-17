@@ -153,7 +153,7 @@ void HostStep(coop::net::Session& s) {
         }
         const PS::DrillReads r = PS::ReadForDrill();
         if (r.relayed < 1) return Fail("the client passed but the host's gather watch sent nothing");
-        Pass("the host's gather watch relayed it and the client replayed it");
+        Pass("the host's gather watch relayed it and the client applied it");
         return;
     }
     }
