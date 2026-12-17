@@ -176,6 +176,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/settings_section_probe.cpp
     src/coop/dev/settings_section_probe_build.cpp
     src/coop/dev/settings_section_probe_calls.cpp
+    src/coop/dev/settings_section_probe_pause.cpp
     src/coop/dev/settings_section_probe_watch.cpp
     src/coop/dev/game_window.cpp
     src/coop/dev/desk_verb_drill.cpp

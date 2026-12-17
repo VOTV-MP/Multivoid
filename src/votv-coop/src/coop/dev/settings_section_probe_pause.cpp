@@ -1,0 +1,279 @@
+// coop/dev/settings_section_probe_pause.cpp -- the settings-section probe's pause arm: in a gameplay world, the drill opens the
+// pause menu as the player does, presses its Settings button with posted mouse messages, and says which ui_settings_C is
+// shown and whether the section was built in it. See coop/dev/settings_section_probe.h.
+
+#include "settings_section_probe_detail.h"
+
+#include "coop/dev/posted_click.h"
+#include "coop/player/players_registry.h"
+#include "coop/session/rig_verdict.h"
+#include "ui/multiplayer_menu.h"
+#include "ui/native_pointer.h"
+#include "ui/native_screen.h"
+#include "ue_wrap/core/call.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/engine/ui_menu.h"
+#include "ue_wrap/engine/umg_build.h"
+
+#include <windows.h>
+
+#include <cstdarg>
+#include <cstdint>
+#include <cstdio>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace coop::dev::settings_section_probe::detail::pause {
+namespace {
+
+namespace R  = ue_wrap::reflection;
+namespace U  = ue_wrap::umg;
+namespace P  = ue_wrap::profile;
+namespace NS = ui::native_screen;
+namespace PC = coop::dev::posted_click;
+namespace RV = coop::rig_verdict;
+
+constexpr const char* kVerdictTag = "settings-probe-pause";
+
+// Every wait is bounded from the step's own start and ends INVALID naming what it waited for. The first one waits for the
+// world, its player and the pause menu, which is a boot's worth.
+constexpr uint64_t kBoundMs = 60000;
+constexpr uint64_t kReadyBoundMs = 240000;
+
+// The pause menu's Settings button and the switcher that holds its pages, as the Blueprint names them.
+constexpr const wchar_t* kSettingsButton = L"button_Settings";
+constexpr const wchar_t* kSwitcherMember = L"switcher_widgets";
+
+enum class Step { WaitReady, WaitMenu, Settle, Down, Held, Up, WaitShown, Done };
+
+const char* StepWaits(Step s) {
+    switch (s) {
+    case Step::WaitReady: return "the world's player, the pause menu and the watches to be up";
+    case Step::WaitMenu:  return "the pause menu to open after the player's Escape event";
+    case Step::Settle:    return "the pause menu's Settings button to be laid out and the posted pointer to be on it";
+    case Step::Down:      return "the button-down message to be posted";
+    case Step::Held:      return "the game to see the posted button down";
+    case Step::Up:        return "the button-up message to be posted";
+    case Step::WaitShown: return "the settings screen to be shown by the pause menu and given the section";
+    case Step::Done:      return "nothing";
+    }
+    return "?";
+}
+
+// Game thread only: OnFrameTail is the pump's.
+Step      g_step = Step::WaitReady;
+uint64_t  g_stepMs = 0;
+PC::Aim   g_aim;
+ue_wrap::CachedObjRef g_menu;     // the pause menu, held once it is seen so its loss is told
+bool      g_buildFailed = false;
+const char* g_buildWhy = "";
+
+void Go(Step s) {
+    g_step = s;
+    g_stepMs = ::GetTickCount64();
+}
+
+void Finish(RV::Outcome o, const char* what) {
+    ui::native_pointer::Release();
+    const char* word = o == RV::Outcome::Pass ? "PASS" : o == RV::Outcome::Fail ? "FAIL" : "INVALID";
+    UE_LOGI("%s: VERDICT %s %s%s%s", kTag, kVerdictTag, word, what[0] ? " " : "", what);
+    watch::Close();
+    RV::Say(kVerdictTag, o, "%s", what);
+    Go(Step::Done);
+}
+
+void FinishF(RV::Outcome o, const char* fmt, ...) {
+    char buf[384];
+    va_list args;
+    va_start(args, fmt);
+    std::vsnprintf(buf, sizeof(buf), fmt, args);
+    va_end(args);
+    Finish(o, buf);
+}
+
+// The player's Escape event, which opens the pause menu unless the player is dreaming, asleep, out of bounds, dead or
+// ragdolled (the route coop/dev/pause_quit_drill takes). The local player is the registry's: a puppet is a mainPlayer_C too.
+bool SendEscape() {
+    void* player = coop::players::Registry::Get().Local();
+    void* fn = player ? R::FindFunction(R::ClassOf(player), P::name::MainPlayerEscapeFn) : nullptr;
+    if (!fn) return false;
+    const int32_t size = R::FunctionFrameSize(fn);
+    std::vector<uint8_t> frame(size > 0 ? static_cast<size_t>(size) : 0, 0u);
+    R::CallFunction(player, fn, frame.empty() ? nullptr : frame.data());
+    return true;
+}
+
+// What the widget switcher shows now: the page widget it holds active, null when it cannot be asked.
+void* ActiveWidget(void* switcher) {
+    void* cls = R::FindClass(L"WidgetSwitcher");
+    void* fn = cls ? R::FindFunction(cls, L"GetActiveWidget") : nullptr;
+    if (!switcher || !fn) return nullptr;
+    ue_wrap::ParamFrame f(fn);
+    if (!f.valid() || !ue_wrap::Call(switcher, f)) return nullptr;
+    return f.Get<void*>(L"ReturnValue");
+}
+
+// What the section answers about the screen that is shown: the instance, its outer, whose menu holds it, and whether another
+// ui_menu_C (the main menu's) holds the same one. Every live menu is listed, so the answer can be read off the lines.
+// One walk of the object array, once, at the verdict.
+bool SameAsMainMenu(void* menu, void* shown) {
+    bool same = false;
+    const std::vector<void*> menus = R::FindObjectsByClass(L"ui_menu_C");
+    for (void* m : menus) {
+        const bool isPause = ue_wrap::ui_menu::IsPauseInstance(m);
+        void* held = NS::DonorField(m, L"umg_settings");
+        UE_LOGI("%s: pause: live ui_menu_C %p isPause=%d umg_settings=%p%s%s", kTag, m, isPause ? 1 : 0, held,
+                m == menu ? " (this pause menu)" : "", held && held == shown ? " (the shown screen)" : "");
+        if (!isPause && held && held == shown) same = true;
+    }
+    return same;
+}
+
+void Report(void* menu, void* shown, void* active) {
+    void* outer = R::OuterOf(shown);
+    const std::optional<bool> enabled = U::WidgetIsEnabled(shown);
+    bool visible = false;
+    const bool visibleRead = calls::GetBool(shown, L"Widget", L"IsVisible", visible);
+    UE_LOGI("%s: pause: the shown screen %p is a %ls, outer %p (%ls %ls), held by the pause menu %p as umg_settings", kTag, shown,
+            R::ClassNameOf(shown).c_str(), outer, outer ? R::ClassNameOf(outer).c_str() : L"none",
+            outer ? R::ToString(R::NameOf(outer)).c_str() : L"", menu);
+    UE_LOGI("%s: pause: the menu's switcher holds %p active (%ls); screen enabled=%s visible=%s; live ui_settings_C: %d", kTag,
+            active, active ? R::ClassNameOf(active).c_str() : L"none",
+            enabled ? (*enabled ? "yes" : "no") : "unread", visibleRead ? (visible ? "yes" : "no") : "unread",
+            R::CountObjectsByClass(L"ui_settings_C"));
+}
+
+void Tick() {
+    if (g_step == Step::Done) return;
+    if (g_stepMs == 0) g_stepMs = ::GetTickCount64();
+    const uint64_t bound = g_step == Step::WaitReady ? kReadyBoundMs : kBoundMs;
+    if (::GetTickCount64() - g_stepMs > bound) {
+        FinishF(RV::Outcome::Invalid, "timed out waiting for %s (step %d, screen started %u times, built %d)", StepWaits(g_step),
+                static_cast<int>(g_step), Ev().startSeq, Sec().built ? 1 : 0);
+        return;
+    }
+    if (g_step > Step::WaitReady && !g_menu.Get()) {
+        FinishF(RV::Outcome::Invalid, "the pause menu was destroyed while waiting for %s", StepWaits(g_step));
+        return;
+    }
+
+    switch (g_step) {
+    case Step::WaitReady: {
+        if (!coop::players::Registry::Get().Local()) return;
+        void* menu = ue_wrap::ui_menu::PauseMenu();
+        if (!menu) return;
+        const char* dead = "";
+        const watch::State w = watch::Poll(&dead);
+        if (w == watch::State::Pending) return;
+        if (w == watch::State::Dead) {
+            FinishF(RV::Outcome::Invalid, "the watch on %s is dead", dead);
+            return;
+        }
+        if (!SendEscape()) {
+            Finish(RV::Outcome::Invalid, "the Escape event was not found on the local player");
+            return;
+        }
+        g_menu.Set(menu);
+        UE_LOGI("%s: pause: Escape sent; the pause menu %p holds umg_settings %p", kTag, menu,
+                NS::DonorField(menu, L"umg_settings"));
+        Go(Step::WaitMenu);
+        return;
+    }
+
+    case Step::WaitMenu:
+        if (!coop::multiplayer_menu::IsPauseMenuOpen()) return;
+        UE_LOGI("%s: pause: the pause menu is open", kTag);
+        Go(Step::Settle);
+        return;
+
+    case Step::Settle: {
+        void* button = NS::DonorField(g_menu.Get(), kSettingsButton);
+        if (!button) return;
+        if (R::ClassNameOf(button) != L"Button") {
+            FinishF(RV::Outcome::Invalid, "the pause menu's %ls is a %ls, not a Button: the menu changed shape", kSettingsButton,
+                    calls::Narrow(R::ClassNameOf(button)).c_str());
+            return;
+        }
+        switch (PC::AimAtWidget(g_aim, button)) {
+        case PC::Aimed::Wait:     return;
+        case PC::Aimed::NoWindow: Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return;
+        case PC::Aimed::On: {
+            const std::optional<bool> enabled = U::WidgetIsEnabled(button);
+            UE_LOGI("%s: pause: Settings button %p enabled=%s, press at client pixel (%ld,%ld)", kTag, button,
+                    enabled ? (*enabled ? "yes" : "no") : "unread", g_aim.x, g_aim.y);
+            if (enabled && !*enabled) {
+                Finish(RV::Outcome::Invalid, "the pause menu's Settings button is disabled, so a press cannot open the screen");
+                return;
+            }
+            Go(Step::Down);
+            return;
+        }
+        }
+        return;
+    }
+
+    case Step::Down:
+        if (!PC::PostDown(g_aim)) {
+            Finish(RV::Outcome::Invalid, "the game window was not found to post to");
+            return;
+        }
+        Go(Step::Held);
+        return;
+
+    case Step::Held:
+        // The release edge is a button seen down on one tick and up on a later one.
+        if (!ui::native_pointer::LeftDown()) return;
+        Go(Step::Up);
+        return;
+
+    case Step::Up:
+        if (!PC::PostUp(g_aim)) {
+            Finish(RV::Outcome::Invalid, "the game window was not found to post to");
+            return;
+        }
+        Go(Step::WaitShown);
+        return;
+
+    case Step::WaitShown: {
+        void* menu = g_menu.Get();
+        void* shown = NS::DonorField(menu, L"umg_settings");
+        void* active = shown ? ActiveWidget(NS::DonorField(menu, kSwitcherMember)) : nullptr;
+        const bool isShown = shown && active == shown;
+        if (g_buildFailed) {
+            // The section is only ever built in the screen the menu holds, so a failed build is on the shown screen.
+            FinishF(isShown ? RV::Outcome::Fail : RV::Outcome::Invalid, "the ui_settings_C %p %s from the pause menu, and the "
+                    "section was not built: %s", shown, isShown ? "was shown" : "was not shown", g_buildWhy);
+            return;
+        }
+        if (!isShown || !Sec().built || !Sec().settings.Is(shown)) return;
+        Report(menu, shown, active);
+        const bool same = SameAsMainMenu(menu, shown);
+        FinishF(RV::Outcome::Pass,
+                "a ui_settings_C %p was shown from the pause menu %p (outer %p); the main menu's ui_menu_C holds the same "
+                "one: %s; the section was built in it (4 rows)",
+                shown, menu, R::OuterOf(shown), same ? "yes" : "no");
+        return;
+    }
+
+    case Step::Done:
+        return;
+    }
+}
+
+}  // namespace
+
+void OnFrameTail() {
+    if (g_step == Step::Done) return;
+    watch::Install();
+    const char* why = "";
+    if (build::Service(false, &why) == build::Served::Failed) {
+        g_buildFailed = true;
+        g_buildWhy = why;
+    }
+    Tick();
+}
+
+}  // namespace coop::dev::settings_section_probe::detail::pause

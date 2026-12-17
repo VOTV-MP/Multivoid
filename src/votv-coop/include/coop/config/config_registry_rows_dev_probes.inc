@@ -96,16 +96,20 @@ CFG_INT(pause_menu_probe, "pause_menu_probe", "dev", 0, 0, 4, "VOTVCOOP_PAUSE_ME
     "pressed the way the engine broadcasts them, and how enterPause and resume are reached from the Escape event. "
     "4 (host only): watches the client's pause window and logs its own counters. "
     "Prints pmprobe lines, then pmprobe DONE or pmprobe FAIL.")
-CFG_FLAG(settings_section_probe, "settings_section_probe", "dev", false, "VOTVCOOP_DEV_SETTINGS_SECTION_PROBE",
-    "Probe + drill (solo, at the main menu; one peer): a 'Multivoid' section of four of the game's own settings rows "
-    "(a checkbox, an integer slider, a combo, a text field) is added at the end of the game's settings screen, and the "
-    "drill opens that screen through the main menu's own Settings handler, presses the checkbox, the slider and the "
-    "combo with posted mouse messages and then Apply, and judges that each row's own change handler fired with the value "
-    "its widget holds, that Apply fired, and that the game's settingsCopy stayed byte-identical (the rows carry a "
-    "variableIndex no game switch has). Logs whether the text row takes keyboard focus on a click. Lines tagged "
-    "settings-probe; ends on 'rig: VERDICT settings-probe'. Writes nothing the game keeps except through its own Apply.")
+CFG_ENUM(settings_section_probe, "settings_section_probe", "dev", "off", "off|menu|pause", "VOTVCOOP_DEV_SETTINGS_SECTION_PROBE",
+    "Probe + drill (one peer). menu (solo, at the main menu): a 'Multivoid' section of four of the game's own settings "
+    "rows (a checkbox, an integer slider, a combo, a text field) is added at the end of the game's settings screen, and "
+    "the drill opens that screen through the main menu's own Settings handler, sets each row once through its own setter "
+    "and logs whether its change handler fired (M1), presses the checkbox, the slider and the combo with posted mouse "
+    "messages and then Apply, and judges that each row's own change handler fired with the value its widget holds, that "
+    "Apply fired, and that the game's settingsCopy stayed byte-identical (the rows carry a variableIndex no game switch "
+    "has). Logs whether the text row takes keyboard focus on a click. Lines tagged settings-probe; ends on 'rig: VERDICT "
+    "settings-probe'. pause (in a gameplay world, with drill_cursor on): the drill opens the pause menu with the player's "
+    "Escape event, presses its Settings button with posted mouse messages, and logs the ui_settings_C that is shown, its "
+    "outer, whether a main menu's ui_menu_C holds the same one, and whether the section was built in it; ends on 'rig: "
+    "VERDICT settings-probe-pause'. Writes nothing the game keeps except through its own Apply.")
 CFG_FLAG(settings_section_probe_red, "settings_section_probe_red", "dev", false, "VOTVCOOP_DEV_SETTINGS_SECTION_PROBE_RED",
-    "Developer red arm of settings_section_probe (never set otherwise): the checkbox row carries a real game "
+    "Developer red arm of settings_section_probe=menu (never set otherwise): the checkbox row carries a real game "
     "variableIndex, so its press writes the game's settingsCopy and the drill must FAIL on the byte comparison.")
 CFG_ENUM(build_probe, "build_probe", "dev", "off", "off|on", "VOTVCOOP_BUILD_PROBE",
     "Probe (BOTH peers, the same value, the peers' folder VOTVCOOP_CAN_DIR absolute): the nail, the wall and the poster "

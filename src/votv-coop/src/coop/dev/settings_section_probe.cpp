@@ -88,9 +88,14 @@ const char* StepWaits(Step s) {
     return "?";
 }
 
-bool Enabled() {
-    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::settings_section_probe);
-    return s;
+enum class Mode { Off, Menu, Pause };
+
+Mode ModeNow() {
+    static const Mode m = [] {
+        const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::settings_section_probe);
+        return v == "menu" ? Mode::Menu : v == "pause" ? Mode::Pause : Mode::Off;
+    }();
+    return m;
 }
 
 bool Red() {
@@ -237,35 +242,58 @@ bool ShotTaken(Section& sec) {
 // The section is added to a settings screen that has started and collected its rows (it does that 0.2 s after it is made);
 // the game's settings are the baseline from this moment.
 void ServiceBuild() {
-    Events& ev = Ev();
-    if (!ev.pendingBuild) return;
-    void* settings = Sec().settings.Get();
-    if (!settings) {
-        ev.pendingBuild = false;
-        return;
-    }
-    // The screen that is shown is the one the gamemode's menu holds as umg_settings. A screen that started and is not that
-    // one (the preload world's, a menu a travel is about to destroy) gets no section; the start of the shown one does.
-    void* menu = ue_wrap::ui_menu::GamemodeMenu();
-    void* shown = menu ? NS::DonorField(menu, L"umg_settings") : nullptr;
-    if (shown != settings) {
-        static void* sSaid = nullptr;
-        if (sSaid != settings) {
-            sSaid = settings;
-            UE_LOGI("%s: the screen %p started and is not the shown one (%p): no section on it", kTag, settings, shown);
-        }
-        return;
-    }
-    if (calls::TArrayNum(settings, L"sliders") <= 0) return;
-    ev.pendingBuild = false;
     const char* why = "";
-    if (!build::Make(settings, Red(), &why)) {
+    if (build::Service(Red(), &why) == build::Served::Failed) {
         g_buildFailed = true;
         g_buildWhy = why;
-        UE_LOGE("%s: the section was not built: %s", kTag, why);
-        return;
     }
-    watch::Baseline();
+}
+
+// M1: whether a setter of the row's own widget raises the handler the row binds to it. Each row is set once to a value other
+// than the one it holds, with the drill's own acceptance on so the handler's watch counts it as a change, and set back
+// with it off. Not in the red arm, whose checkbox writes the game's settings when it changes. One line per row.
+struct SetterProbe {
+    Row            row;
+    const wchar_t* cls;
+    const wchar_t* fn;
+    const wchar_t* param;
+};
+constexpr SetterProbe kSetters[kRows] = {
+    {kCheck,  L"CheckBox",        L"SetIsChecked",     L"InIsChecked"},
+    {kSlider, L"Slider",          L"SetValue",         L"InValue"},
+    {kCombo,  L"ComboBoxString",  L"SetSelectedOption", L"Option"},
+    {kText,   L"EditableTextBox", L"SetText",          L"InText"},
+};
+
+bool SetRow(Row r, void* ctl, bool other) {
+    const SetterProbe& s = kSetters[r];
+    switch (r) {
+    case kCheck:  return calls::SetBool(ctl, s.cls, s.fn, s.param, other);
+    case kSlider: return calls::SetFloat(ctl, s.cls, s.fn, s.param, other ? kSliderStart + 4.f : kSliderStart);
+    case kCombo:  return calls::SetString(ctl, s.cls, s.fn, s.param, kComboOptions[other ? 1 : 0]);
+    case kText:   return calls::SetText(ctl, s.cls, s.fn, s.param, other ? L"m1" : kTextStart);
+    case kRows:   break;
+    }
+    return false;
+}
+
+void MeasureSetters() {
+    Events& ev = Ev();
+    Section& sec = Sec();
+    for (int i = 0; i < kRows; ++i) {
+        const Row r = static_cast<Row>(i);
+        void* ctl = sec.ctl[r].Get();
+        const uint32_t before = ev.changeSeq;
+        ev.acceptOurs = true;
+        const bool set = ctl && SetRow(r, ctl, true);
+        ev.acceptOurs = false;
+        const bool raised = ev.changeSeq != before && ev.lastRow == i;
+        if (set) {
+            SetRow(r, ctl, false);
+        }
+        UE_LOGI("%s: M1 %s programmatic set raised the handler: %s%s", kTag, kRowName[i], raised ? "yes" : "no",
+                set ? "" : " (the set call itself was refused)");
+    }
 }
 
 // The check's end: the value, then the byte comparison. A decided FAIL is said now.
@@ -383,6 +411,7 @@ void Tick() {
             return;
         }
         if (!sec.built) return;
+        if (!Red()) MeasureSetters();
         Go(Step::Settle);
         return;
 
@@ -592,7 +621,12 @@ void Tick() {
 }  // namespace
 
 void OnFrameTail() {
-    if (!Enabled()) return;
+    const Mode mode = ModeNow();
+    if (mode == Mode::Off) return;
+    if (mode == Mode::Pause) {
+        detail::pause::OnFrameTail();
+        return;
+    }
     // After the verdict the watches and the hold are gone and nothing is installed or built again.
     if (g_step == Step::Done) return;
     watch::Install();

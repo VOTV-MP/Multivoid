@@ -86,6 +86,18 @@ std::string Narrow(const std::wstring& w);
 // The section is added to the started screen. False, with why, when a widget could not be made.
 namespace build {
 bool Make(void* settings, bool red, const char** why);
+
+enum class Served { Idle, Built, Failed };
+// The section is added to a settings screen that has started and collected its rows, once it is the screen the gamemode's menu
+// shows; the game's settings are the baseline from then on. Idle while there is nothing to do or the screen is not ready.
+// Failed carries why, and is said once. Asked each frame tail. Game thread.
+Served Service(bool red, const char** why);
+}
+
+// The pause arm: the drill that opens the pause menu in a gameplay world, presses its Settings button, and says whether the
+// settings screen that is shown took the section. Once per frame tail while the arm is on. Game thread.
+namespace pause {
+void OnFrameTail();
 }
 
 // The script-gate post watches and the byte comparison of settingsCopy.

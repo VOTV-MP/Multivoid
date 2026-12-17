@@ -9,6 +9,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine_widget.h"
+#include "ue_wrap/engine/ui_menu.h"
 #include "ue_wrap/engine/umg_build.h"
 
 #include <cstdio>
@@ -195,6 +196,36 @@ bool Make(void* settings, bool red, const char** why) {
     UE_LOGI("%s: BUILT the section in %p: 4 rows, variableIndex %d (check %d), specialCase %ls", kTag, settings,
             kFreeIndex, red ? kRedIndex : kFreeIndex, kSpecialCase);
     return true;
+}
+
+Served Service(bool red, const char** why) {
+    Events& ev = Ev();
+    if (!ev.pendingBuild) return Served::Idle;
+    void* settings = Sec().settings.Get();
+    if (!settings) {
+        ev.pendingBuild = false;
+        return Served::Idle;
+    }
+    // The screen that is shown is the one the gamemode's menu holds as umg_settings. A screen that started and is not that
+    // one (the preload world's, a menu a travel is about to destroy) gets no section; the start of the shown one does.
+    void* menu = ue_wrap::ui_menu::GamemodeMenu();
+    void* shown = menu ? NS::DonorField(menu, L"umg_settings") : nullptr;
+    if (shown != settings) {
+        static void* sSaid = nullptr;
+        if (sSaid != settings) {
+            sSaid = settings;
+            UE_LOGI("%s: the screen %p started and is not the shown one (%p): no section on it", kTag, settings, shown);
+        }
+        return Served::Idle;
+    }
+    if (calls::TArrayNum(settings, L"sliders") <= 0) return Served::Idle;
+    ev.pendingBuild = false;
+    if (!Make(settings, red, why)) {
+        UE_LOGE("%s: the section was not built: %s", kTag, *why);
+        return Served::Failed;
+    }
+    watch::Baseline();
+    return Served::Built;
 }
 
 }  // namespace coop::dev::settings_section_probe::detail::build
