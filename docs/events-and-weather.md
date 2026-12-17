@@ -190,7 +190,7 @@ that lives outside the actor's rotation streams as an auxiliary yaw.
 
 The walking pyramid rides those rails for its spawn, pose and despawn, the creature lane for
 its four wisps, and the event lane for its identity; its own lane owns the one axis nothing
-generic carries, the brain: its five brain bodies are refused on a client at the script gate, the
+generic carries, the brain: its four brain bodies are refused on a client at the script gate, the
 gather choreography is relayed, and the wisp it chases is streamed by identity so the mirror
 runs the native chase look (`coop/creatures/piramid_sync`).
 
@@ -482,7 +482,7 @@ and taken by each peer; a client's press on a crop takes and sends the ask, the 
 | the sixth week's flyovers | the host | mirrored; the mothership's alpha, the UFO's show and the saucer's deploy sent |
 | the ambient UFOs | the host | its timers refused on a client; its UFOs on the world-actor mirror with the host's rolled path; the Midas run relayed |
 | the stolen radio tower | the host | its ticker refused on a client; the hidden state on the radio tower's fuse tower row |
-| the pyramid's brain | the host | its five bodies refused on a client at the script gate; the gather relayed |
+| the pyramid's brain | the host | its four bodies refused on a client at the script gate; the gather relayed |
 | the base alarm | whoever transitions | polled; the host canonicalises |
 | the basement's pipes and flood | the host | a client's `addDamage`, `addWater` and `setLevel` refused outside the lane's apply; the bit and the level sent as they change; a client's repair asked |
 | emails, the daily task | the host | one reflected append; a change-hash poll |
