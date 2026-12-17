@@ -348,7 +348,11 @@ void RefreshLatestVersion() {
             bool outdated = false;
             if (info.ok) ComposeLatest(info, &line, &note, &outdated);
             if (!line.empty()) {
-                UE_LOGI("session_manager: version check -- %s", line.c_str());
+                // The data, in English: `line` is composed in the player's language for the menu's label.
+                UE_LOGI("session_manager: version check -- build b%d, master latest b%d '%s', note kind=%d tag='%s' "
+                        "game='%s', outdated=%d", static_cast<int>(net::kProtocolVersion), info.proto,
+                        info.mod.c_str(), static_cast<int>(note.kind), note.mod.c_str(), note.game.c_str(),
+                        outdated ? 1 : 0);
                 std::lock_guard<std::mutex> lk(g_latestMu);
                 g_latestLine = line;
                 g_latestOutdated = outdated;

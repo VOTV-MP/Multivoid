@@ -430,8 +430,9 @@ void Sync(bool force) {
     if (now >= g_noticeUntilMs) g_notice.clear();
     g_sNotice.Set(g_notice.empty() ? g_hint : g_notice);
 
-    // The pane shows the update line only when the check found something to say, composed here in the
-    // player's language; the stored line stays English for the menu's label and the log. One msgid per kind:
+    // The pane shows the update line only when the check found something to say, composed here from the note in
+    // the player's language. The stored line (the main menu's label) is composed in that language too, by
+    // session_manager, with its own wordings; the log carries the note's data, never a line. One msgid per kind:
     // a newer build for this game, the release made for the game this player runs, or the newest release.
     const sm::LatestNote note = sm::GetLatestNote();
     std::string update;
