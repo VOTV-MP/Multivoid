@@ -125,13 +125,15 @@ std::wstring FTextToString(const void* ftext) {
     ue_wrap::ParamFrame f(sConvTextToStrFn);
     if (!f.valid() || !f.SetRaw(sInParam, ftext, kFTextSize)) return {};
     if (!ue_wrap::Call(g_ktlCdo, f)) return {};
-    // The ReturnValue FString's buffer is engine-allocated inside the frame; copy
-    // before ~ParamFrame raw-frees the frame. (The FString heap buffer itself leaks
-    // by the same deliberate mechanism -- bounded by human email rates.)
+    // The ReturnValue FString is a copy the engine made for us: its heap buffer is ours to free, and ~ParamFrame raw-frees
+    // the frame without destructing it. Copy the characters, then give the buffer back, whatever the length (a buffer
+    // with Num <= 1 is still an allocation).
     R::FString ret{};
     if (!f.GetRaw(L"ReturnValue", &ret, sizeof(ret))) return {};
-    if (!ret.Data || ret.Num <= 1) return {};
-    return std::wstring(ret.Data, static_cast<size_t>(ret.Num - 1));
+    std::wstring out;
+    if (ret.Data && ret.Num > 1) out.assign(ret.Data, static_cast<size_t>(ret.Num - 1));
+    if (ret.Data) R::EngineFree(ret.Data);
+    return out;
 }
 
 }  // namespace ue_wrap::ftext_utils
