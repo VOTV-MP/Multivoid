@@ -1,0 +1,110 @@
+# Multivoid
+
+[English](../../README.md) · [Русский](ru.md) · [简体中文](zh-cn.md) · [Português (Brasil)](pt-br.md) · [Español](es.md) · Deutsch · [Français](fr.md)
+
+**Multiplayer für Voices of the Void.** Drop-in-Koop für ein Singleplayer-Spiel auf Unreal Engine 4.27, ohne dass Originaldateien des Spiels verändert werden.
+
+[![Latest build](https://img.shields.io/github/v/release/VOTV-MP/Multivoid?include_prereleases&label=latest%20build&color=2ea44f&style=flat-square)](https://github.com/VOTV-MP/Multivoid/releases)&nbsp;&nbsp;
+[![Discord](https://img.shields.io/badge/Discord-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/bA6tGBvGMN)&nbsp;&nbsp;
+[![Support on Boosty](https://img.shields.io/badge/Support%20on%20Boosty-F15F2C?style=flat-square&logo=boosty&logoColor=white)](https://boosty.to/pelmentor)
+
+Voices of the Void (VOTV) ist ein Singleplayer-Spiel, in dem man allein ein Signal-Observatorium betreibt. Mit Multivoid betreibt ihr es gemeinsam: Du hostest deinen Spielstand, und Freunde betreten deine Welt. Es befindet sich in der **Alpha**: Die Builds sind Dev-Vorabversionen für die Spielversion **0.9.0n**.
+
+## Herunterladen
+
+Multivoid ist kostenlos und wird an zwei Orten veröffentlicht:
+
+- auf [**Thunderstore**](https://thunderstore.io/c/voices-of-the-void/p/Pelmentor/Multivoid/) (über r2modman oder den Thunderstore Mod Manager), oder
+- auf der [**Releases-Seite**](https://github.com/VOTV-MP/Multivoid/releases) dieses Repositorys.
+
+Jedes Release wird von der öffentlichen CI dieses Repositorys gebaut und nennt den Commit, aus dem es gebaut wurde (`source:`), sowie den SHA-256 der Zip-Datei.
+
+## Installation
+
+Du brauchst Voices of the Void 0.9.0n ([kostenlos auf itch.io](https://mrdrnose.itch.io/votv)) unter Windows oder unter Linux über Proton.
+
+1. Installiere über **r2modman** (empfohlen: es richtet den Loader für dich ein) oder von Hand.
+2. **Sichere deine Spielstände.**
+3. Starte das Spiel. Im Hauptmenü erscheint eine Schaltfläche **Multiplayer**.
+
+Manuelle Installation, Updates, Linux (Proton), Fehlerbehebung und Deinstallation: [docs/install.md](../install.md).
+
+## Spielen
+
+- **Hosten:** Multiplayer, dann deinen Spielstand hosten. Du legst das Spielerlimit fest, dich selbst eingeschlossen: 2 (Standard), 4, 8 oder 16.
+- **Beitreten:** Wähle ein Spiel im integrierten **Serverbrowser** oder verbinde dich direkt per IP oder LAN.
+- **Ports:** Ein Spiel im Modus Automatic kommt über den Master-Server durch Router, daher muss niemand einen Port weiterleiten. Ein Spiel im Modus Direct braucht außerhalb eines LANs einen weitergeleiteten Port beim Host, und ein vor dem Browser verstecktes Direct-Spiel sendet nichts an unsere Server.
+- **F1** öffnet das Multivoid-Menü (Einstellungen, Spieler, Host-Werkzeuge). **T** öffnet den Chat. Sprachchat ist eingebaut.
+- Etwas ist kaputtgegangen? Drücke **F1**, dann **Report a bug**: Das speichert eine Zip-Datei mit den Logs, in der die Adressen anderer Spieler und dein Benutzerordner durch Platzhalter ersetzt sind. Eröffne ein [Issue auf GitHub](https://github.com/VOTV-MP/Multivoid/issues/new) und hänge die Zip-Datei an. Fehlerberichte werden nur auf GitHub angenommen. Gute Berichte werden namentlich genannt.
+
+## Was funktioniert
+
+- **Spieler, die du sehen und hören kannst:** vollständige Körper mit euren Skins, Animationen, Ragdolls, Namensschilder mit Ping, Textchat und 3D-Sprachchat.
+- **Beitritt jederzeit:** Wer beitritt, erhält die gesamte Welt des Hosts, sogar mitten in einem Ereignis, einem Download oder einer Fahrt.
+- **Eine gemeinsame Welt:** Physik-Objekte, die du aufhebst, trägst und wirfst; Müll und Haufen; Kreaturen und NPCs; Weltereignisse und Wetter; Türen, Lichter, Schalter, Tastenfelder und Terminals; Schlaf, Schaden, Essen; das ATV.
+- **Die Signalarbeit gemeinsam:** die Schüssel, Ping, Signalfang, Downloads, Dekodierung, das Wiedergabegerät, Laufwerke und Racks, der Laptop und die Signaldatenbank.
+- **Derselbe Build für alle:** Alle Spieler eines Spiels brauchen denselben Multivoid-Build. Bei einem abweichenden Build wird vor dem Beitritt der Grund genannt; ältere Builds spielen weiter miteinander, und Updates werden nie erzwungen.
+
+Wie weit jedes System ist: [docs/status.md](../status.md).
+
+### Bekannte Einschränkungen
+
+- Clients können noch nicht bauen: Nur der Host setzt, repariert oder entfernt Wände, Poster und Nägel.
+- Manche Explosionen werden noch nicht geteilt.
+- Das Limit von 16 Spielern ist mit Lasttest-Peers getestet; eine echte Sitzung mit 16 Spielern wurde noch nicht gespielt.
+- Multivoid läuft nur auf der Spielversion 0.9.0n. Die 0.10-Vorschau wird nicht unterstützt.
+
+## Sprachen
+
+Englisch und Chinesisch (teilweise) werden heute mitgeliefert. Jeder kann die Oberfläche übersetzen, ganz ohne Programmierkenntnisse: [src/votv-coop/locale/README.md](../../src/votv-coop/locale/README.md).
+
+## Wie es funktioniert
+
+Multivoid ist eine einzelne DLL in einem normalen UE4SS-Mod-Ordner. UE4SS lädt sie nur: Die DLL importiert nichts daraus und bringt ihre eigene Reflexion, Hooks, Netzwerk und Oberfläche mit. Sie steuert die Klassen des Spiels selbst über Reflexion, es gibt also keine Asset-Änderungen und keine neu gepackten Spieldateien.
+
+Der Host hat die Autorität über Welt, Zufall und Kreaturen; ein Client benennt, was er tun will, und der Host führt es aus. Das Netzwerk trägt 14 unzuverlässige Pose- und Zustandsströme, einen Sprachstrom und einen zuverlässigen, geordneten Kanal auf drei Prioritätsspuren mit 297 Nachrichtenarten.
+
+Mehr: [docs/architecture.md](../architecture.md) (die Übersicht) und [docs/code-map.md](../code-map.md) (wo sich was befindet). Die Version ist das Paar *Spielversion + Build-Nummer* und wird im Spiel als `Multivoid 0.9.0n b<N>` angezeigt: [docs/release.md](../release.md).
+
+## Aus dem Quellcode bauen
+
+[BUILDING.md](../../BUILDING.md) behandelt die lokale Toolchain (Visual Studio, vcpkg) und das Bauen aus einem Fork mit GitHub Actions, ganz ohne lokale Toolchain. [CONTRIBUTING.md](../../CONTRIBUTING.md) ist das Regelwerk für Änderungen. Pull Requests sind willkommen: Wenn du Multivoid in einem Fork verbessert hast, schick es hierher, damit jeder Spieler es bekommt.
+
+**Fork oder Pull Request?** Forke Multivoid, wenn du glaubst, es besser zu können, und einen Mod monate- und jahrelang pflegen kannst. Wenn nicht, sende stattdessen einen Pull Request. Er muss nicht perfekt sein: Wir prüfen ihn und vollenden ihn dort, wo er Arbeit braucht.
+
+## Roadmap
+
+Was als Nächstes kommt:
+- **Koop für jedes System** des Spiels. Bauen durch Clients und die übrigen Weltereignisse sind gerade in Arbeit.
+- **Voices of the Void 0.10:** 0.10 ist als Alpha-Vorschau erschienen. Multivoid bleibt auf 0.9.0n, der stabilen Version, und wechselt zu 0.10, sobald ein stabiler 0.10-Build erscheint.
+- **Russische Oberfläche** und ein Mod, der der im Spiel gewählten Sprache folgt.
+- **Demo Tools:** Nimm dein Spiel auf und spiele es als Geisterspieler wieder ab, mit Kamerapfaden, für Videos und Trailer.
+
+## Über das Projekt
+
+Ich habe VOTV 2023 entdeckt, wochenlang gespielt und bin seitdem jedes Jahr zurückgekommen, um zu sehen, was es Neues gibt. Jeder Durchgang war ein großartiges Solo-Erlebnis, und irgendwann wollte ich es teilen.
+
+Ich modde, seit ich zehn bin: kleine Map-Projekte in GTA:SA, dann ein SA-MP-Server mit eigenem Gamemode, Minecraft-Server und Mods auf Assembler-Ebene mit Cheat Engine. Projekte wie SA-MP und MTA haben mir gezeigt, wie man Multiplayer in ein Spiel einbaut, das ihn nie hatte, und Multivoid folgt ihren Prinzipien.
+
+Ich entwerfe die Architektur, leite die Arbeit, teste sie und treffe jede Release-Entscheidung. Der Code wird mit KI-Werkzeugen (Claude), IDA über MCP und Werkzeugen geschrieben, die den Blueprint-Bytecode des Spiels lesen. Die gesamte Historie ist öffentlich.
+
+— Pelmentor
+
+### Danksagungen
+
+Alle, die den Mod verändert haben, in Code, Berichten oder Review, stehen in [docs/credits.md](../credits.md), mit dem, was jeder getan hat:
+
+**Code:** [Ghezra](https://github.com/Ghezra) · [arigalit](https://github.com/arigalit) · [petmav](https://github.com/petmav) · [Shinobu2](https://github.com/Shinobu2) · [Wigard](https://github.com/wigarddev) · [Prys](https://github.com/prysthedev) · Tarangok · Marlore · [gust138](https://github.com/gust138) · [AwazonDotCom](https://github.com/AwazonDotCom) · [huoyan1231](https://github.com/huoyan1231) · [Slintchen](https://github.com/Slintchen) · [archhn0madd](https://github.com/archhn0madd) · hediiiqq · [ElvardFIC](https://github.com/ElvardFIC) und [AquaFishhh](https://github.com/AquaFishhh)
+
+**Review und Design:** Moddy ([Relay](https://github.com/modestimpala/Relay)) · SentientYeet
+
+**Community:** Mkola (Discord, Videos und Shorts)
+
+**Vorarbeit, mit Dank:**
+- [MTA:SA](https://github.com/multitheftauto/mtasa-blue): die Architektur, der Multivoid folgt (es wird kein MTA-Code kopiert).
+- [RE-UE4SS](https://github.com/UE4SS-RE/RE-UE4SS): der Loader, das Entwicklungswerkzeug und die Reflexionsalgorithmen, die mit Quellenangabe portiert wurden.
+- VoidTogether: der erste Multiplayer-Versuch für VOTV, beim Entwurf dieses hier studiert. Es wurde kein Code übernommen; wo eine seiner Ideen verwendet wird, nennt der Code sie.
+
+## Rechtliches
+
+Multivoid ist ein reiner Hook-Mod: Er enthält keinen Code und keine Assets von Voices of the Void. Der Code steht unter der [MIT-Lizenz](../../LICENSE). Die Lizenztexte aller mitgelieferten Komponenten stehen in [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md), auch in der Release-Zip-Datei. Das optionale Starter-Skin-Pak (`scientists.pak`) ist eine Community-Konvertierung von Spiel-Assets Dritter und fällt nicht unter die MIT-Lizenz. Multivoid steht in keiner Verbindung zu den VOTV-Autoren.
