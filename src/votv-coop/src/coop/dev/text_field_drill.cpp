@@ -9,8 +9,10 @@
 #include "coop/session/rig_verdict.h"
 #include "ui/browser_input_screens.h"
 #include "ui/multiplayer_menu.h"
+#include "ui/native_keys.h"
 #include "ui/native_pointer.h"
 #include "ui/server_browser_surface.h"
+#include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 
 #include <windows.h>
@@ -25,6 +27,8 @@ namespace RV  = coop::rig_verdict;
 namespace PC  = coop::dev::posted_click;
 namespace GW  = coop::dev::game_window;
 namespace BIS = ui::browser_input_screens;
+namespace NK  = ui::native_keys;
+namespace GT  = ue_wrap::game_thread;
 
 constexpr const char*   kTag = "text-field";
 constexpr BIS::Kind     kKind = BIS::Kind::DirectConnect;
@@ -32,9 +36,6 @@ constexpr wchar_t       kTyped[] = L"127.0.0.1:1";
 // Every wait on the game window is bounded, counted from the step's own start: past it the drill is INVALID and says
 // what it waited on. The verdicts PASS and FAIL are never a clock.
 constexpr uint64_t kBoundMs = 90000;
-// Ticks after the key's own message has been read, for the posted callback to run and the screens to settle: the commit
-// is caught inside that message, its callback runs at the next outermost dispatch, and a screen's step back is one more.
-constexpr int kSettleTicks = 2;
 
 enum class Arm { Off, Enter, Escape };
 
@@ -71,7 +72,9 @@ uint64_t     g_stepMs = 0;
 void*        g_menu = nullptr;
 PC::Aim      g_aim;
 std::string  g_expected;        // the box's text once the typing is read back: its prefill plus the typed address
-int          g_settled = -1;    // ticks since the key's message was read; -1 until it was
+bool         g_keyRead = false;       // the posted key-up has left the window's queue
+uint64_t     g_readSerial = 0;        // GT::DrainSerial() when it was seen to have
+uint32_t     g_pressBefore = 0;       // ui/native_keys' press count when the Escape was posted
 bool         g_confirmed = false;
 std::string  g_confirmedText;
 
@@ -87,11 +90,13 @@ void Finish(RV::Outcome o, const char* what) {
     Go(Step::Done);
 }
 
-// Whether a WM_KEYUP is still waiting in the game window's queue: the posted key has been read once none is.
-bool KeyUpPending() {
+// Whether a message of `msg` is still waiting in the game window's queue: what was posted has been read once none is.
+// The engine handles a key after the window procedure has read it, within the same frame and before the menu widget's
+// tick, so a tick that finds none pending sees the key's effects.
+bool Pending(unsigned msg) {
     MSG m;
     HWND w = GW::GameWindow();
-    return w && ::PeekMessageW(&m, w, WM_KEYUP, WM_KEYUP, PM_NOREMOVE) != 0;
+    return w && ::PeekMessageW(&m, w, msg, msg, PM_NOREMOVE) != 0;
 }
 
 // The two arms' ends, asked every tick once the key is posted. True when the verdict was said.
@@ -102,7 +107,9 @@ bool Judge() {
             else Finish(RV::Outcome::Fail, ("the confirm read '" + g_confirmedText + "', expected '" + g_expected + "'").c_str());
             return true;
         }
-        if (g_settled >= kSettleTicks) {
+        // The commit's callback was posted before the key-up was seen to leave the queue; a drain that began after
+        // that has run it, so a confirm that has not come by then never will.
+        if (g_keyRead && GT::DrainSerial() > g_readSerial) {
             Finish(RV::Outcome::Fail, "Enter was read and the screen's confirm never came");
             return true;
         }
@@ -116,7 +123,10 @@ bool Judge() {
         Finish(RV::Outcome::Fail, "Escape closed the Direct connect window");
         return true;
     }
-    if (g_settled < kSettleTicks) return false;
+    // The Escape is handled once its release edge has been taken by a screen (ui/native_keys): the press arrived and no
+    // press is in progress.
+    uint32_t press = 0;
+    if (NK::PressCount() == g_pressBefore || NK::EscapeDown(press)) return false;
     if (BIS::FieldFocused(kKind)) {
         Finish(RV::Outcome::Fail, "Escape was read and the box still holds the keyboard");
         return true;
@@ -133,6 +143,11 @@ bool Judge() {
 
 bool CommitOff() {
     static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::text_field_commit_off);
+    return s;
+}
+
+bool EscapeTakeOff() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::text_field_escape_take_off);
     return s;
 }
 
@@ -215,8 +230,16 @@ void Tick(void* menu) {
     }
 
     case Step::WaitText: {
-        if (BIS::FieldText(kKind) != g_expected) return;
+        if (BIS::FieldText(kKind) != g_expected) {
+            // The characters are read, and handled, once none is left in the window's queue: a box that still differs
+            // then never took them, which is the verdict, not a wait.
+            if (!Pending(WM_CHAR))
+                Finish(RV::Outcome::Fail, ("the typed characters did not land: the box reads '" + BIS::FieldText(kKind) +
+                                           "', expected '" + g_expected + "'").c_str());
+            return;
+        }
         const unsigned vk = WhichArm() == Arm::Enter ? VK_RETURN : VK_ESCAPE;
+        g_pressBefore = NK::PressCount();
         if (!GW::PostKeyPress(vk)) { Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return; }
         UE_LOGI("text_field_drill: the box reads '%s' -- posted vk=0x%02X as WM_KEYDOWN + WM_KEYUP", g_expected.c_str(),
                 vk);
@@ -226,10 +249,12 @@ void Tick(void* menu) {
 
     case Step::WaitKeyRead:
         if (Judge()) return;
-        if (g_settled >= 0) { ++g_settled; return; }
         // The posted press and release are in the window's queue until the game's own pump reads them; once none is
-        // waiting the key has been processed, and the settle ticks that follow are for what its commit posted.
-        if (!KeyUpPending()) g_settled = 0;
+        // waiting the key has been processed, and the drains that begin after this one have run what it posted.
+        if (!g_keyRead && !Pending(WM_KEYUP)) {
+            g_keyRead = true;
+            g_readSerial = GT::DrainSerial();
+        }
         return;
 
     case Step::Done:

@@ -12,6 +12,7 @@
 #include "coop/text/utf8_codec.h"
 #include "coop/dev/text_field_drill.h"
 #include "coop/input/input_owner.h"
+#include "ui/native_keys.h"
 #include "ui/native_screen.h"
 #include "ui/native_screen_page.h"
 #include "ui/native_text_field.h"
@@ -38,6 +39,7 @@ namespace P  = ue_wrap::profile;
 namespace NS = ui::native_screen;
 namespace sm = coop::session_manager;
 namespace TF = ui::native_text_field;
+namespace NK = ui::native_keys;
 namespace SB = ui::server_browser_native;
 
 using ue_wrap::FLinearColor;
@@ -100,8 +102,7 @@ int     g_buildAttempts = 0;
 bool    g_toldTheUser   = false;   // stop hammering the donor lookup once it is hopeless
 
 bool g_prevLmb = false, g_lmbPrimed = false;
-bool g_prevEsc = false, g_escPrimed = false;
-bool g_escTaken = false;   // the focused box took the Escape press: the poll skips that press's release edge
+NK::EscapeEdge g_esc;   // Escape as window messages; a press the focused box took is skipped (TF::TookEscapePress)
 bool g_prevTab = false, g_tabPrimed = false;
 
 std::atomic<int>      g_wantOpen{-1};
@@ -168,17 +169,14 @@ void SetStatus(Screen& s, const std::string& utf8, const FLinearColor& col) {
     E::SetTextBlockColorDispatch(s.status, col);
 }
 
-// A field's Enter and Escape, heard as events (ctx is the screen's own entry of g_screen): the screen
-// acts only while it is the one on screen, since a callback posted as the screen closed is stale.
+// A field's Enter, heard as an event (ctx is the screen's own entry of g_screen): the screen acts only
+// while it is the one on screen, since a callback posted as the screen closed is stale.
 void OnFieldSubmit(void* ctx);
-void OnFieldEscape(void* ctx);
 
 void WireFields(Screen& s) {
     TF::SetOnSubmit(s.field, &OnFieldSubmit, &s);
-    TF::SetOnEscape(s.field, &OnFieldEscape, &s);
     if (!s.field2) return;
     TF::SetOnSubmit(s.field2, &OnFieldSubmit, &s);
-    TF::SetOnEscape(s.field2, &OnFieldEscape, &s);
 }
 
 bool BuildOne(void* switcher, Kind kind, void* backDonor) {
@@ -338,8 +336,7 @@ NS::PageOwner::ShowResult Show(Kind kind) {
     g_page.SetOurIndex(s.index);
     const NS::PageOwner::ShowResult shown = g_page.Show(g_switcher, true);
     if (shown == NS::PageOwner::ShowResult::Wait) return shown;
-    g_escPrimed = false;
-    g_escTaken = false;
+    g_esc.Reset();
     g_lmbPrimed = false;
     // The Tab latch too: g_prevTab survives a close, and a Tab held across close-then-reopen would
     // raise a spurious release edge on the first poll.
@@ -383,20 +380,11 @@ void BackToBrowser() {
 }
 
 // Enter in either box confirms, so the confirm button is optional. Escape in either box only leaves
-// the box: the typing stays and the screen stays. The same press's physical release edge is then
-// skipped by PollChrome (g_escTaken), so one Escape never also closes the window.
+// the box: the typing stays and the screen stays. The box records that press (TF::TookEscapePress),
+// and PollChrome skips its release, so one Escape never also closes the window.
 void OnFieldSubmit(void* ctx) {
     const int idx = static_cast<int>(static_cast<Screen*>(ctx) - g_screen);
     if (OpenIdx() == idx) Confirm(KindOf(idx));
-}
-
-void OnFieldEscape(void* ctx) {
-    const int idx = static_cast<int>(static_cast<Screen*>(ctx) - g_screen);
-    if (OpenIdx() != idx) return;
-    Screen& s = g_screen[idx];
-    TF::Blur(s.field);
-    if (s.field2) TF::Blur(s.field2);
-    g_escTaken = true;
 }
 
 void PollChrome() {
@@ -404,23 +392,13 @@ void PollChrome() {
     if (open < 0) return;
     Screen& s = g_screen[open];
 
-    // Escape with no field holding the keyboard goes back. A focused box takes the Escape itself and
-    // raises its escape callback (OnFieldEscape), which marks g_escTaken: this poll then skips that
-    // press's release edge. The poll reads the physical key, which a drill's posted message never
-    // changes: that route is the callback's alone.
-    const bool esc = (::GetAsyncKeyState(VK_ESCAPE) & 0x8000) != 0;
-    if (!g_escPrimed) { g_escPrimed = true; g_prevEsc = esc; }
-    // The release edge, as the hosting screens use: a window opening under a held Escape closes on
-    // its release at worst, never on its press.
-    const bool escEdge = g_prevEsc && !esc;
-    g_prevEsc = esc;
-    if (escEdge) {
-        if (g_escTaken) {
-            g_escTaken = false;
-        } else {
-            BackToBrowser();
-            return;
-        }
+    // Escape with no field holding the keyboard goes back, on the release of a press that began while
+    // the window was live. A focused box takes the Escape itself and records that press's id: its
+    // release is skipped here.
+    uint32_t press = 0;
+    if (g_esc.Take(press) && !TF::TookEscapePress(press)) {
+        BackToBrowser();
+        return;
     }
 
     // Tab moves between the two boxes, the keyboard route beside a click. Release edge and a priming
@@ -583,8 +561,7 @@ void OnMenuTick(void* menu, void* switcher) {
         for (int i = 0; i < 3; ++i) {
             if (!g_screen[i].root || g_screen[i].index != *live) continue;
             g_page.Adopt(*live);
-            g_escPrimed = false;
-            g_escTaken = false;
+            g_esc.Reset();
             g_lmbPrimed = false;
             g_prevTab   = false;
             break;

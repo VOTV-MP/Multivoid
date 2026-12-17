@@ -37,11 +37,11 @@ void Tick(bool shown);
 // The name field lets go of the keyboard.
 void Blur();
 
-// What Escape and Enter mean in the name field, as events: the owner's callbacks, run on the game thread outside the
-// field's own dispatch (ui/native_text_field). Escape: leaves the field only, the window stays. Enter: the caller means
-// Next by it. Applied to the field when it is built, and at once when it already is.
+// What Enter means in the name field, as an event: the owner's callback, run on the game thread outside the field's own
+// dispatch (ui/native_text_field). The caller means Next by it. Applied to the field when it is built, and at once when
+// it already is. (Escape in the field only leaves it: the field records the press, ui/native_text_field.)
 using Handler = void (*)(void* ctx);
-void SetHandlers(Handler onEscape, Handler onSubmit);
+void SetSubmitHandler(Handler onSubmit);
 
 // Every skin of this half: the pills and the mode card.
 void Repaint();

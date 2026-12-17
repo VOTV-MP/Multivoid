@@ -2,6 +2,7 @@
 
 #include "ui/native_text_field.h"
 
+#include "ui/native_keys.h"
 #include "ui/native_screen.h"
 
 #include "coop/dev/text_field_drill.h"
@@ -42,9 +43,7 @@ struct Field {
     bool        ourBlur = false;      // set around our own focus clear, whose commit is not an Escape
     Callback    onSubmit = nullptr;
     void*       submitCtx = nullptr;
-    Callback    onEscape = nullptr;
-    void*       escapeCtx = nullptr;
-    std::string utf8;                 // cache so Text() can return a reference
+    std::string utf8;                // cache so Text() can return a reference
 };
 
 namespace {
@@ -59,6 +58,7 @@ constexpr wchar_t kDonorScreen[] = L"ui_settings_C";
 
 std::vector<Field*> g_live;
 uint64_t g_nextId = 1;
+uint32_t g_tookPress = 0;   // the last Escape press a focused box took (ui/native_keys' id), 0 for none
 
 Field* ByEdit(void* widget) {
     for (Field* f : g_live)
@@ -149,16 +149,13 @@ void* StyleDonor() {
 
 // ---- the box's events ---------------------------------------------------------------------------------------------
 
-// Runs the owner's action on the game thread outside the delegate's dispatch. The field is looked up again by id when
+// Runs the owner's submit on the game thread outside the delegate's dispatch. The field is looked up again by id when
 // it runs: a screen that released it meanwhile has nothing to hear.
-void PostEvent(const Field* f, bool submit) {
+void PostSubmit(const Field* f) {
     const uint64_t id = f->id;
-    GT::Post([id, submit] {
+    GT::Post([id] {
         Field* g = ById(id);
-        if (!g) return;
-        const Callback cb = submit ? g->onSubmit : g->onEscape;
-        void* const ctx = submit ? g->submitCtx : g->escapeCtx;
-        if (cb) cb(ctx);
+        if (g && g->onSubmit) g->onSubmit(g->submitCtx);
     });
 }
 
@@ -171,14 +168,23 @@ void OnChanged(void* widget, void* params) {
     CallText(f->edit, L"SetText", T::CapCodepoints(now, static_cast<size_t>(f->maxLen)));
 }
 
-// OnTextCommitted, caught: the method byte follows the FText. Enter is a submit; a commit that cleared the focus is the
-// Escape unless the clear was ours; a commit that moved the focus (the user clicked or tabbed away) is nothing.
+// OnTextCommitted, caught: the method byte follows the FText. Enter is a submit. A commit that cleared the focus while
+// Escape is down (or its release has not been read yet: the engine handles a key after the window procedure has seen the
+// whole press) is that press taken by this box, unless the clear was ours; the id is recorded here, inside the commit, so
+// the screen reading the press's release finds it. A commit that moved the focus (the user clicked or tabbed away) is
+// nothing.
 void OnCommitted(void* widget, void* params) {
     Field* f = ByEdit(widget);
     if (!f || !params) return;
     const uint8_t method = static_cast<const uint8_t*>(params)[FT::kFTextSize];
-    if (method == kCommitOnEnter) PostEvent(f, true);
-    else if (method == kCommitOnCleared && !f->ourBlur) PostEvent(f, false);
+    if (method == kCommitOnEnter) {
+        PostSubmit(f);
+        return;
+    }
+    uint32_t press = 0;
+    if (method != kCommitOnCleared || f->ourBlur || !ui::native_keys::EscapeDown(press)) return;
+    // The drill's red arm leaves the press unrecorded: the screen then reads the release as its own Escape and closes.
+    if (!coop::dev::text_field_drill::EscapeTakeOff()) g_tookPress = press;
 }
 
 }  // namespace
@@ -251,11 +257,7 @@ void SetOnSubmit(Field* f, Callback cb, void* ctx) {
     f->submitCtx = ctx;
 }
 
-void SetOnEscape(Field* f, Callback cb, void* ctx) {
-    if (!f) return;
-    f->onEscape = cb;
-    f->escapeCtx = ctx;
-}
+bool TookEscapePress(uint32_t pressId) { return pressId != 0 && pressId == g_tookPress; }
 
 void Focus(Field* f) {
     if (!f) return;
@@ -308,12 +310,6 @@ void SetText(Field* f, const std::string& utf8) {
     // field mysteriously empty. The strict boundary is the wire.
     CallText(f->edit, L"SetText",
              T::CapCodepoints(T::FromUtf8Lossy(utf8.data(), utf8.size()), static_cast<size_t>(f->maxLen)));
-}
-
-bool AnyFocused() {
-    for (const Field* f : g_live)
-        if (Focused(f)) return true;
-    return false;
 }
 
 }  // namespace ui::native_text_field

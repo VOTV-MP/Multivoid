@@ -455,6 +455,7 @@ set(VOTVCOOP_SOURCES
     src/ui/server_browser_panels.cpp
     src/ui/server_browser_rows.cpp
     src/ui/native_pointer.cpp
+    src/ui/native_keys.cpp
     src/ui/server_browser_filter.cpp
     src/ui/server_browser_grip.cpp
     src/ui/server_browser_tabs.cpp

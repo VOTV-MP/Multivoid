@@ -20,9 +20,11 @@
 #include "ui/host_window_rows.h"
 #include "ui/host_window_conn.h"
 #include "ui/host_window_rules.h"
+#include "ui/native_keys.h"
 #include "ui/native_pointer.h"
 #include "ui/native_screen.h"
 #include "ui/native_screen_page.h"
+#include "ui/native_text_field.h"
 #include "ui/server_browser_native.h"   // CloseNow, the sibling hand-over
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/game_thread.h"
@@ -55,6 +57,8 @@ namespace HD = ui::host_window_details;
 namespace HU = ui::host_window_rules;
 namespace HC = ui::host_window_conn;
 namespace HN = ui::host_window_newgame;
+namespace NK = ui::native_keys;
+namespace TF = ui::native_text_field;
 
 using ue_wrap::FLinearColor;
 using HR::FramedRow;
@@ -124,9 +128,7 @@ NS::HoverTracker g_hover;        // pointer + scroll + settling, shared shape wi
 
 bool  g_prevLmb   = false;
 bool  g_lmbPrimed = false;
-bool  g_prevEsc   = false;
-bool  g_escPrimed = false;
-bool  g_escTaken  = false;   // the name box took the Escape press: the poll skips that press's release edge
+NK::EscapeEdge g_esc;   // Escape as window messages; a press the name box took is skipped (TF::TookEscapePress)
 uint32_t g_clicksHandled = 0;   // release edges the chrome has read, for a drill that waits on its own click
 
 std::vector<sb::SaveInfo> g_saves;
@@ -479,16 +481,11 @@ void DoNext() {
 NS::PageOwner::ShowResult Show();
 void Hide(const char* why);
 
-// The name box's Enter and Escape, as events: Next is what Enter means here, and Escape only leaves the box. Only while
-// the New game panel is the one on screen, since a callback posted as it closed is stale.
+// The name box's Enter, as an event: Next is what Enter means here. Only while the New game panel is the one on screen,
+// since a callback posted as it closed is stale. Escape in the box only leaves it: the box records that press and
+// PollChrome skips its release.
 void OnNameSubmit(void* /*ctx*/) {
     if (g_page.Shown() && NewGameUp()) DoNext();
-}
-
-void OnNameEscape(void* /*ctx*/) {
-    if (!g_page.Shown() || !NewGameUp()) return;
-    HN::Blur();
-    g_escTaken = true;
 }
 
 void PollChrome() {
@@ -497,23 +494,14 @@ void PollChrome() {
     // whoever is using the machine.
     if (!ui::native_pointer::Held() && !coop::input::input_owner::IsForeground()) return;
 
-    // The key is the physical one, whichever window is in front: under a drill's held pointer the window may be in the
-    // background, and an Escape pressed in another application is not this window's.
-    const bool escReadable = !ui::native_pointer::Held() || coop::input::input_owner::IsForeground();
-    const bool esc = escReadable && (::GetAsyncKeyState(VK_ESCAPE) & 0x8000) != 0;
-    if (!g_escPrimed) { g_escPrimed = !esc; g_prevEsc = esc; }
-    else if (g_prevEsc && !esc) {
-        g_prevEsc = esc;
-        // A focused name box takes the Escape itself; its escape callback (OnNameEscape) marks g_escTaken, and that
-        // press's release edge is skipped here.
-        if (g_escTaken) {
-            g_escTaken = false;
-        } else {
-            Hide("ESC");
-            return;
-        }
+    // Escape goes back on the release of a press that began while the window was live: a window message, so an
+    // Escape pressed in another application never reaches it. A focused name box takes the Escape itself and records
+    // that press's id; its release is skipped here.
+    uint32_t press = 0;
+    if (g_esc.Take(press) && !TF::TookEscapePress(press)) {
+        Hide("ESC");
+        return;
     }
-    else g_prevEsc = esc;
 
     const bool lmb = ui::native_pointer::LeftDown();   // the OS button, or a drill's posted one
     if (!g_lmbPrimed) { g_lmbPrimed = !lmb; g_prevLmb = lmb; return; }
@@ -578,8 +566,7 @@ void BecameLive() {
     HC::BecameLive();
     HN::BecameLive();
     g_hoverRow  = -2;
-    g_escPrimed = false;
-    g_escTaken  = false;
+    g_esc.Reset();
     g_lmbPrimed = false;
 }
 
@@ -714,7 +701,7 @@ void OnMenuTick(void* menu, void* switcher) {
             }
             return;
         }
-        HN::SetHandlers(&OnNameEscape, &OnNameSubmit);
+        HN::SetSubmitHandler(&OnNameSubmit);
         if (AutoOpenArmed()) {
             UE_LOGW("host_window_native: [dev] host_window_autoopen=1 -- showing without a click");
             // The same hand-over the real door performs: with both dev flags armed the browser

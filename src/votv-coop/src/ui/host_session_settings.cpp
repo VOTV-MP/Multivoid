@@ -15,6 +15,7 @@
 #include "ui/host_session_choices.h"     // the two-row selector these questions share
 #include "ui/host_window_native.h"      // step ONE -- what Back returns to
 #include "coop/input/input_owner.h"
+#include "ui/native_keys.h"
 #include "ui/native_pointer.h"
 #include "ui/native_screen.h"
 #include "ui/native_text_field.h"
@@ -73,6 +74,7 @@ namespace U  = ue_wrap::umg;
 namespace P  = ue_wrap::profile;
 namespace sm = coop::session_manager;
 namespace HW = ui::host_window_native;
+namespace NK = ui::native_keys;
 namespace cfg = coop::config;
 
 using ue_wrap::FLinearColor;
@@ -123,8 +125,7 @@ bool         g_sawHostAttempt = false;
 std::string  g_lastHostStatus;
 
 bool g_prevLmb = false, g_lmbPrimed = false;
-bool g_prevEsc = false, g_escPrimed = false;
-bool g_escTaken = false;   // a field took the Escape press: the poll skips that press's release edge
+NK::EscapeEdge g_esc;   // Escape as window messages; a press a field took is skipped (TF::TookEscapePress)
 
 // Cross-thread open intent, the siblings' shape plus a payload; the payload is why there is a
 // mutex: an atomic timestamp beside a plain struct orders nothing, and the game thread could read a
@@ -315,25 +316,16 @@ void BackToHostWindow() {
     HW::Open();
 }
 
-// Enter in a field hosts: the key that ends typing is the one that acts. Escape in a field only leaves the field (the
-// typing stays, and the poll skips that press's release edge). Both only while this window is the one on screen,
-// since a callback posted as it closed is stale.
+// Enter in a field hosts: the key that ends typing is the one that acts. Only while this window is the one on screen,
+// since a callback posted as it closed is stale. Escape in a field only leaves the field (the typing stays): the field
+// records that press and the poll skips its release.
 void OnFieldSubmit(void* /*ctx*/) {
     if (g_page.Shown()) DoHost();
 }
 
-void OnFieldEscape(void* /*ctx*/) {
-    if (!g_page.Shown()) return;
-    TF::Blur(g_nameField);
-    TF::Blur(g_pwField);
-    g_escTaken = true;
-}
-
 void WireFields() {
     TF::SetOnSubmit(g_nameField, &OnFieldSubmit, nullptr);
-    TF::SetOnEscape(g_nameField, &OnFieldEscape, nullptr);
     TF::SetOnSubmit(g_pwField, &OnFieldSubmit, nullptr);
-    TF::SetOnEscape(g_pwField, &OnFieldEscape, nullptr);
 }
 
 void PollChrome() {
@@ -341,24 +333,13 @@ void PollChrome() {
     // pointer instead, so a drill never takes the foreground from whoever is using the machine.
     if (!ui::native_pointer::Held() && !coop::input::input_owner::IsForeground()) return;
 
-    // ESC with no field holding the keyboard goes back; a focused box takes the Escape itself, and its
-    // escape callback (OnFieldEscape) marks g_escTaken so this poll skips that press's release edge.
-    // Under a drill's held pointer the window may be in the background, and an Escape pressed in another application
-    // is not this window's.
-    const bool escReadable = !ui::native_pointer::Held() || coop::input::input_owner::IsForeground();
-    const bool esc = escReadable && (::GetAsyncKeyState(VK_ESCAPE) & 0x8000) != 0;
-    // Primed only once the key is up, or a window opening under a held Escape would close on the
-    // release.
-    if (!g_escPrimed) { g_escPrimed = !esc; g_prevEsc = esc; }
-    const bool escEdge = g_prevEsc && !esc;   // RELEASE edge
-    g_prevEsc = esc;
-    if (escEdge) {
-        if (g_escTaken) {
-            g_escTaken = false;
-        } else {
-            BackToHostWindow();
-            return;
-        }
+    // ESC goes back on the release of a press that began while the window was live, so a window opening under a held
+    // Escape never closes on its release. A focused box takes the Escape itself and records that press's id; its
+    // release is skipped here. A window message, so an Escape pressed in another application never reaches it.
+    uint32_t press = 0;
+    if (g_esc.Take(press) && !TF::TookEscapePress(press)) {
+        BackToHostWindow();
+        return;
     }
 
     const bool lmb = ui::native_pointer::LeftDown();   // the OS button, or a drill's posted one
@@ -423,13 +404,11 @@ void UpdateHover() {
 // ============================ lifecycle ================================================
 
 // What must be true the moment this screen becomes live, from Show() and from the reconcile that
-// revives it. The browser closes on the ESC press edge and this window on the release, so one key
-// can close the browser and revive this window, and a stale g_escPrimed would let the same release
-// close it too. The content resets stay in Show(): a revive must not wipe a half-typed password or
-// the host-failure line.
+// revives it. One Escape can close the browser and revive this window, and a stale line would let
+// the same press close it too. The content resets stay in Show(): a revive must not wipe a
+// half-typed password or the host-failure line.
 void BecameLive() {
-    g_escPrimed = false;
-    g_escTaken  = false;
+    g_esc.Reset();
     g_lmbPrimed = false;
 }
 

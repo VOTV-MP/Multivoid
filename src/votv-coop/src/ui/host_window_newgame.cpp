@@ -90,8 +90,7 @@ const FLinearColor kOffFace = NS::Srgb(0x1C, 0x1C, 0x1E);
 const FLinearColor kOffEdge = NS::Srgb(0x3D, 0x3D, 0x40);
 
 TF::Field* g_name = nullptr;
-Handler    g_onEscape = nullptr;   // the owner's, applied to the name field whenever one exists
-Handler    g_onSubmit = nullptr;
+Handler    g_onSubmit = nullptr;   // the owner's, applied to the name field whenever one exists
 Pill       g_pills[kModeCount];
 void*      g_cardTitle = nullptr;
 void*      g_cardDesc  = nullptr;
@@ -203,10 +202,7 @@ std::optional<Reading> ReadButton(void* modeScreen, const wchar_t* field) {
     return Reading{shown, shown && *on};
 }
 
-void WireName() {
-    TF::SetOnEscape(g_name, g_onEscape, nullptr);
-    TF::SetOnSubmit(g_name, g_onSubmit, nullptr);
-}
+void WireName() { TF::SetOnSubmit(g_name, g_onSubmit, nullptr); }
 
 void ReleaseAll() {
     TF::Release(g_name);
@@ -340,8 +336,7 @@ void Blur() {
     if (g_name && TF::Focused(g_name)) TF::Blur(g_name);
 }
 
-void SetHandlers(Handler onEscape, Handler onSubmit) {
-    g_onEscape = onEscape;
+void SetSubmitHandler(Handler onSubmit) {
     g_onSubmit = onSubmit;
     WireName();
 }

@@ -694,6 +694,10 @@ CFG_ENUM(text_field_drill, "text_field_drill", "dev", "off", "off|enter|escape",
 CFG_FLAG(text_field_commit_off, "text_field_commit_off", "dev", false, "VOTVCOOP_TEXT_FIELD_COMMIT_OFF",
     "The text_field_drill's red arm: every native text box is built without catching its OnTextCommitted, so Enter and "
     "Escape reach nobody and the drill says FAIL.")
+CFG_FLAG(text_field_escape_take_off, "text_field_escape_take_off", "dev", false,
+    "VOTVCOOP_TEXT_FIELD_ESCAPE_TAKE_OFF",
+    "The text_field_drill's red arm: a focused native text box that takes an Escape press does not record it, so the "
+    "screen reads the press's release as its own Escape and closes, and the escape arm says FAIL.")
 CFG_FLAG(native_ui_probe_write, "native_ui_probe_write", "dev", false,
     "VOTVCOOP_NATIVE_UI_PROBE_WRITE",
     "RUNG 1 of native_ui_probe, and it WRITES: adds a throwaway UUserWidget to the "

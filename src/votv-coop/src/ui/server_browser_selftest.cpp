@@ -11,6 +11,7 @@
 #include "ui/server_browser_actions.h"  // the HOST button this drives
 #include "ui/server_browser_selftest_tabs.h"  // the master-tab phases
 #include "ui/server_browser_rows.h"     // ShownRows -- the rows a shot can aim at
+#include "ui/native_keys.h"            // EscapeDown -- what the window's messages say of Escape
 #include "ui/native_screen.h"          // CursorOverWidget -- the kit's one hit test
 #include "ui/browser_input_screens.h"  // the input windows the last phases drive
 #include "ui/host_session_settings.h"  // ...and what NEXT must open, one step further
@@ -124,7 +125,7 @@ constexpr int kHostVerify     = 260;
 // Then the hosting window's exits. No native VOTV window has an X, so neither does ours: Back and
 // ESC are the only ways out, and they fail independently (Back goes through the WidgetIsHovered
 // predicate and inherits the capture-starved pointer that makes every native widget read
-// not-hovered; ESC is a GetAsyncKeyState poll and survives that), so each gets a phase. What the
+// not-hovered; ESC is a window message the native_keys reader records, and survives that), so each gets a phase. What the
 // window does with a click on a save is the host-window drill's (coop/dev/host_window_drill).
 constexpr int kHostBackMove   = 298;
 constexpr int kHostBackDown   = 306;
@@ -519,22 +520,23 @@ void Tick(void* scrim, void* list, void* exitBtn) {
                         g_scrimOutside, g_scrimInsideWindow);
             break;
         case kEscPress:
-            // ESC: synthesize a real key so the production poll (GetAsyncKeyState in OnMenuTick)
-            // answers, not a direct Hide(). Press and hold across ticks: down and up in one tick is
-            // invisible to a per-tick poll. This line deliberately does not contain the string the
-            // runner asserts on, or the runner's find() would match it and report a pass on a
-            // failure.
+            // ESC: synthesize a real key so the production reader (the window messages the screen's
+            // release edge comes from) answers, not a direct Hide(). Press and hold across ticks. This
+            // line deliberately does not contain the string the runner asserts on, or the runner's
+            // find() would match it and report a pass on a failure.
             UE_LOGW("server_browser_native: ESC SELFTEST -- holding VK_ESCAPE for several ticks; "
                     "the close line below is the only evidence that counts");
             ::keybd_event(VK_ESCAPE, 0, 0, 0);
             break;
-        case kEscObserve:
-            // Sample the same global state the poll reads, mid-hold, so "did not close" can tell a
-            // key that never entered the system from a poll or Hide() that failed to act.
-            UE_LOGW("server_browser_native: ESC held -- GetAsyncKeyState(VK_ESCAPE) reads "
-                    "%s at this tick, which is what the production poll sees",
-                    (::GetAsyncKeyState(VK_ESCAPE) & 0x8000) ? "DOWN" : "UP");
+        case kEscObserve: {
+            // Sample what the window procedure recorded, mid-hold, so "did not close" can tell a key
+            // that never reached the window from a screen or Hide() that failed to act.
+            uint32_t press = 0;
+            UE_LOGW("server_browser_native: ESC held -- the window's Escape reads %s at this tick, which is "
+                    "what the screen's release edge comes from",
+                    ui::native_keys::EscapeDown(press) ? "DOWN" : "UP");
             break;
+        }
         case kEscRelease:
             ::keybd_event(VK_ESCAPE, 0, KEYEVENTF_KEYUP, 0);
             break;
@@ -998,11 +1000,13 @@ void Tick(void* scrim, void* list, void* exitBtn) {
         case kHostEscPress:
             ::keybd_event(VK_ESCAPE, 0, 0, 0);
             break;
-        case kHostEscHold:
-            UE_LOGW("host_window_native: HOST ESC held -- GetAsyncKeyState(VK_ESCAPE) reads %s at "
-                    "this tick, which is what the production poll sees",
-                    (::GetAsyncKeyState(VK_ESCAPE) & 0x8000) ? "DOWN" : "UP");
+        case kHostEscHold: {
+            uint32_t press = 0;
+            UE_LOGW("host_window_native: HOST ESC held -- the window's Escape reads %s at this tick, which "
+                    "is what the screen's release edge comes from",
+                    ui::native_keys::EscapeDown(press) ? "DOWN" : "UP");
             break;
+        }
         case kHostEscRelease:
             ::keybd_event(VK_ESCAPE, 0, KEYEVENTF_KEYUP, 0);
             break;
