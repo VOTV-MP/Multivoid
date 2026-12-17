@@ -23,6 +23,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_1
     src/ue_wrap/core/object_path.cpp
     src/ue_wrap/core/loaded_object.cpp
     src/ue_wrap/core/class_resolve.cpp
+    src/ue_wrap/core/world_provider.cpp
     src/ue_wrap/core/engine_heap.cpp
     src/ue_wrap/core/hook.cpp
     src/ue_wrap/core/hook_drill.cpp

@@ -9,6 +9,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/core/world_provider.h"
 
 #include <windows.h>  // GetTickCount64, GetEnvironmentVariableA
 
@@ -330,6 +331,18 @@ WorldKind CurrentWorldKind() {
 bool Degraded() {
     return g_degraded.load(std::memory_order_relaxed) || g_gameModeFieldsMissing.load(std::memory_order_relaxed);
 }
+
+// Hands the substrate its world readers (core/world_provider). A static initializer, so the slot is
+// filled at DLL load before any thread exists and no reader races the write; the slot is constant-
+// initialized, so the order against other translation units does not matter. This object file is
+// always linked, since other modules call its functions (input_owner.cpp calls CurrentWorld), so the
+// initializer cannot be dropped by the linker.
+namespace {
+const bool g_registered = [] {
+    world_provider::Set({&CurrentWorld, &WorldOf, &Generation, &Degraded});
+    return true;
+}();
+}  // namespace
 
 // The dev instrument. The design that consumes this module rests on one measured premise:
 // that the local player's controller field moves at a solo quit-to-menu. Pass means that

@@ -10,7 +10,7 @@
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
-#include "ue_wrap/engine/world_identity.h"
+#include "ue_wrap/core/world_provider.h"
 
 #include <windows.h>
 
@@ -27,7 +27,7 @@ namespace {
 
 namespace R  = ue_wrap::reflection;
 namespace OI = ue_wrap::object_index;
-namespace WI = ue_wrap::world_identity;
+namespace WP = ue_wrap::world_provider;
 namespace P  = ue_wrap::profile;
 
 constexpr const wchar_t* kScanRoot = L"/Game";
@@ -103,8 +103,8 @@ bool EndsWithC(const std::wstring& n) { return n.size() > 2 && n.compare(n.size(
 // Classes and refusals belong to a world: a level change can unload a Blueprint class. The registry map does not:
 // the cooked registry is the same for the whole process; a scan that failed is tried again in the next world.
 void SyncWorld() {
-    (void)WI::CurrentWorld();
-    const uint32_t gen = WI::Generation();
+    (void)WP::Current();
+    const uint32_t gen = WP::Generation();
     if (gen == g_s.worldGen) return;
     g_s.worldGen = gen;
     g_s.found.clear();

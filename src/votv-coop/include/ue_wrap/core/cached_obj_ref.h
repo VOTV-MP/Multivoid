@@ -17,7 +17,7 @@
 #pragma once
 
 #include "ue_wrap/core/reflection.h"
-#include "ue_wrap/engine/world_identity.h"
+#include "ue_wrap/core/world_provider.h"
 
 #include <cstdint>
 
@@ -38,7 +38,7 @@ public:
         serial_ = reflection::AllocateSlotSerial(idx_);
         // Stamped here, while `p` is healthy by the Set contract, and never read from the object
         // again, so a teardown that scribbles the dead object's outer chain cannot defeat it.
-        world_ = world_identity::WorldOf(p);
+        world_ = world_provider::WorldOf(p);
     }
 
     void Reset() {
@@ -68,7 +68,7 @@ public:
         // memoises on a 100 ms timer and is refreshed by whoever calls it; the input owner's
         // game-thread tick calls it unconditionally as the floor, and that call must stay.
         if (world_) {
-            void* const current = world_identity::CurrentWorld();
+            void* const current = world_provider::Current();
             if (current && world_ != current) return false;
         }
         return true;

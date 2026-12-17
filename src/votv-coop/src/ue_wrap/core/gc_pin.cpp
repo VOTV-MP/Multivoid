@@ -2,7 +2,7 @@
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
-#include "ue_wrap/engine/world_identity.h"
+#include "ue_wrap/core/world_provider.h"
 
 #include <algorithm>
 #include <atomic>
@@ -78,9 +78,9 @@ bool GcPin::Pin(void* obj) {
     // as a harmless process-lifetime pin and ReportWorldScopedPins would stay silent with
     // hundreds of world anchors outstanding. That is the one instrument able to catch a
     // regression of the bug this class exists for, so it must not be able to pass blind.
-    (void)world_identity::CurrentWorld();
-    void* world = world_identity::WorldOf(obj);
-    if (!world && world_identity::Degraded()) world = kWorldUnknown;
+    (void)world_provider::Current();
+    void* world = world_provider::WorldOf(obj);
+    if (!world && world_provider::Degraded()) world = kWorldUnknown;
     std::lock_guard<std::mutex> lk(Mu());
     Pins()[obj] = world;
     return true;
