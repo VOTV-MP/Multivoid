@@ -2,7 +2,8 @@
 //
 // An aspect of the prop_act state engine (kind 19, one float). The prop's destroy crosses by the destroy ledger; the figure it wears
 // down to crosses here. Whoever authors the prop's physics sends it: the host its own props, a client one it holds, threw or syncs
-// (the gate's AuthoredHere, coop/props/prop_damage_gate). The host judges a client's report (the sender authors the prop, the figure
+// (the gate's AuthoredHere, coop/props/prop_damage_gate); a raise the host writes (the tape's repair) is the host's to send for any
+// prop, a client's included. The host judges a client's report (the sender authors the prop, the figure
 // is finite, no higher than the host's own, at least 0) and relays it to the other clients, as MTA's syncing client reports an
 // object's health and the server relays it. A copy writes the figure into the component with no call (a health of 0 destroys
 // nothing), holds a row that comes before its bind, and writes it again after the game's own loadData. The join is one row per prop
@@ -24,6 +25,7 @@ struct Counts {
     uint32_t marked = 0;            // a prop marked by a damage writer
     uint32_t drained = 0;           // a marked prop read at the drain
     uint32_t told = 0;              // HOST: a change sent to every client
+    uint32_t toldAuthored = 0;      // HOST: of those, the host's raise of a prop a client authors (the author is told too)
     uint32_t reported = 0;          // CLIENT: a change of an authored prop sent to the host
     uint32_t suppressed = 0;        // the drill's red: a change the drain read and did not send
     uint32_t notAuthor = 0;         // a marked prop this peer does not author (the host's copy of a client's prop, a client's mirror)
@@ -52,8 +54,10 @@ Counts Read();
 // health is staged from its `stage`, the same code on every peer, and is not carried.
 void Install(coop::net::Session* session);
 
-// HOST: a writer outside the game's own bodies changed `prop`'s health (the tape's repair, run on a client's ask): the same mark a
-// watch makes, so the drain reads and sends it. A prop with no element id is not marked.
+// HOST: a writer outside the game's own bodies RAISED `prop`'s health (the tape's repair, run on a client's ask): the same mark a
+// watch makes, so the drain reads and sends it. A raise is the host's to send whoever authors the prop: a client that authors it is
+// told too, and its next report starts from the repaired figure (a client's own report of a raise is refused). The tape's own watch on
+// the host marks the same way. A prop with no element id is not marked.
 void MarkProp(void* prop);
 
 // Settles the watches (said once, live or dead), then drains the marks. Every gameplay tick.

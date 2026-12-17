@@ -59,9 +59,10 @@ Counts g_counts;
 bool g_registered = false, g_settled = false, g_active = false;
 int g_refused = 0;   // watches the gate refused at registration: they have no table entry to settle on
 bool g_said[8] = {};
-enum Cause : int { kDroppedMark, kDroppedLast, kUnreadable, kRefAuthor, kRefRaise };
+enum Cause : int { kDroppedMark, kDroppedLast, kUnreadable, kRefAuthor, kRefRaise, kRaiseAuthored };
 
 std::unordered_set<uint32_t> g_dirty;     // the element ids marked since the last drain
+std::unordered_set<uint32_t> g_raised;    // HOST: the marked ids whose mark is the host's own raise (a subset of g_dirty)
 std::vector<uint32_t> g_work;             // the drain's copy: both keep their capacity
 std::unordered_map<uint32_t, float> g_last;   // by element id: what this peer last sent, took or accepted
 
@@ -216,6 +217,7 @@ bool AcceptReport(uint8_t slot, void* prop, uint8_t* buf, uint8_t len) {
 void WorldReady() {
     g_last.clear();
     g_dirty.clear();
+    g_raised.clear();
 }
 
 const PF::Family kHealthFamily = {
@@ -236,15 +238,23 @@ const PF::Registrar kRegisterHealth(kHealthFamily);
 
 // ---- the marks and the drain ----
 
-void MarkEid(uint32_t eid) {
-    if (eid == 0 || !g_active) return;
-    if (g_dirty.size() >= kMaxMarks) {
+// True when `eid` is marked after the call (it was, or is now).
+bool MarkEid(uint32_t eid) {
+    if (eid == 0 || !g_active) return false;
+    if (g_dirty.size() >= kMaxMarks && g_dirty.find(eid) == g_dirty.end()) {
         ++g_counts.markDropped;
         if (First(kDroppedMark))
             UE_LOGW("prop_act_health: %zu props are marked and not drained yet -- the next mark is dropped (said once)", kMaxMarks);
-        return;
+        return false;
     }
     if (g_dirty.insert(eid).second) ++g_counts.marked;
+    return true;
+}
+
+// A raise the HOST wrote (the tape's repair): the drain tells it to every client, the author of the prop included, because only the
+// host raises a health and a client's own report of it would be refused. Off the host it is an ordinary mark.
+void MarkRaise(uint32_t eid) {
+    if (MarkEid(eid) && IsHost()) g_raised.insert(eid);
 }
 
 // The component's own damage entries: the owner is the component's outer.
@@ -259,7 +269,7 @@ void PostTape(const sg::Call& c) {
     const int32_t off = c.object ? s_prop.Of(c.object) : -1;
     void* target = nullptr;
     if (off >= 0) std::memcpy(&target, static_cast<const uint8_t*>(c.object) + off, sizeof(target));
-    if (target && R::IsLive(target)) MarkEid(EidOf(target));
+    if (target && R::IsLive(target)) MarkRaise(EidOf(target));
 }
 
 // prop_C::loadData ends in physicsImpact->init(), which sets the health to its full figure. CLIENT: the health this copy last took
@@ -299,8 +309,9 @@ constexpr WatchDef kWatches[] = {
 constexpr int kWatchCount = static_cast<int>(sizeof(kWatches) / sizeof(kWatches[0]));
 
 // One marked prop, read once. A prop that is gone leaves the table. The host reads the props it authors (a client's report is the
-// truth of a prop that client authors), a client the props it authors.
-void DrainOne(uint32_t eid) {
+// truth of a prop that client authors), a client the props it authors. A host's own raise (`raised`) is read whoever authors the
+// prop: the author's copy takes the repaired figure and its next report starts from it.
+void DrainOne(uint32_t eid, bool raised) {
     void* const prop = EL::LiveActorOfType(static_cast<EL::ElementId>(eid), EL::ElementType::Prop);
     if (!prop) {
         g_last.erase(eid);
@@ -308,7 +319,8 @@ void DrainOne(uint32_t eid) {
     }
     ++g_counts.drained;
     const bool host = IsHost();
-    if (host ? AuthorSlotOf(prop, eid) != 0 : !coop::props::prop_damage_gate::AuthoredHere(prop)) {
+    const bool clientAuthored = host && AuthorSlotOf(prop, eid) != 0;
+    if (host ? clientAuthored && !raised : !coop::props::prop_damage_gate::AuthoredHere(prop)) {
         ++g_counts.notAuthor;
         return;
     }
@@ -327,6 +339,12 @@ void DrainOne(uint32_t eid) {
     if (host ? PAS::Changed(prop, kHealthKind) : PAS::Report(prop, kHealthKind)) {
         Remember(eid, h);
         ++(host ? g_counts.told : g_counts.reported);
+        if (clientAuthored) {
+            ++g_counts.toldAuthored;
+            if (First(kRaiseAuthored))
+                UE_LOGI("prop_act_health: HOST a raise of a prop a client authors is told to every client, the author included (eid %u, "
+                        "health %.1f of %.1f; counted, said once)", eid, h, full);
+        }
     }
 }
 
@@ -334,14 +352,14 @@ void Drain() {
     if (g_dirty.empty()) return;
     g_work.assign(g_dirty.begin(), g_dirty.end());
     g_dirty.clear();
-    for (const uint32_t eid : g_work) DrainOne(eid);
+    for (const uint32_t eid : g_work) DrainOne(eid, g_raised.erase(eid) != 0);
 }
 
 }  // namespace
 
 Counts Read() { return g_counts; }
 
-void MarkProp(void* prop) { MarkEid(EidOf(prop)); }
+void MarkProp(void* prop) { MarkRaise(EidOf(prop)); }
 
 void Install(N::Session* session) {
     g_session = session;
@@ -384,13 +402,15 @@ void Tick() {
 void OnDisconnect() {
     const Counts c = Read();
     if (c.marked || c.applied || c.snapshotRows || c.reportsTaken)
-        UE_LOGI("prop_act_health: session end -- marked %u, drained %u, told %u, reported %u (suppressed %u, not the author %u); applied %u "
-                "(rewritten %u after a loadData, %u left reset); snapshot rows %u; reports taken %u (refused: author %u, raise %u, "
-                "unread %u); marks dropped %u", c.marked, c.drained, c.told, c.reported, c.suppressed, c.notAuthor, c.applied, c.rewrites,
+        UE_LOGI("prop_act_health: session end -- marked %u, drained %u, told %u (%u raises of a client's prop), reported %u (suppressed %u, "
+                "not the author %u); applied %u (rewritten %u after a loadData, %u left reset); snapshot rows %u; reports taken %u "
+                "(refused: author %u, raise %u, unread %u); marks dropped %u", c.marked, c.drained, c.told, c.toldAuthored, c.reported,
+                c.suppressed, c.notAuthor, c.applied, c.rewrites,
                 c.rewritesSkipped, c.snapshotRows, c.reportsTaken, c.refusedAuthor, c.refusedRaise, c.refusedUnread, c.markDropped);
     g_counts = Counts{};
     g_last.clear();
     g_dirty.clear();
+    g_raised.clear();
     for (bool& said : g_said) said = false;
     g_active = false;
 }
