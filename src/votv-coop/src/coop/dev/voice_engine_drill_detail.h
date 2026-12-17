@@ -61,8 +61,9 @@ void WalkReset();
 
 // ---- the camcorder arm (voice_engine_drill_camcorder.cpp) ----
 
-// One tick of it. `spurtOpened` is true on the tick a new speaker spurt opens. True once it has said its verdict.
-bool CamcorderStep(void* player, bool spurtOpened);
+// One tick of it. `spurtOpened` is true on the tick a new speaker spurt opens; `jamDropped` is the session's total of radio frames the jam
+// has dropped. True once it has said its verdict.
+bool CamcorderStep(void* player, bool spurtOpened, uint32_t jamDropped);
 void CamcorderReset();
 
 // ---- the radio arms (voice_engine_drill_radio.cpp) ----

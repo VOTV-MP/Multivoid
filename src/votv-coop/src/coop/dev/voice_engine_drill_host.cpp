@@ -150,7 +150,7 @@ void HostReset() {
     g = State{};
 }
 
-void HostTick(coop::net::Session& /*session*/) {
+void HostTick(coop::net::Session& session) {
     // The speaker's tone is its own row, not the host's: nothing is judged before the host knows they agree.
     if (!ToneAgreed()) return;
     const double now = NowMs();
@@ -477,7 +477,7 @@ void HostTick(coop::net::Session& /*session*/) {
 
     case Phase::Camcorder: {
         const bool opened = AdoptNewSpurt(st);
-        CamcorderStep(player, opened);
+        CamcorderStep(player, opened, session.VoiceJamState().Dropped());
         return;
     }
     }

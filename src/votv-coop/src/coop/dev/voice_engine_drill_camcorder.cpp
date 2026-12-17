@@ -56,6 +56,7 @@ struct State {
     bool sawExport = false;
     std::wstring pluginCopy;
     int64_t pluginSize = -1;
+    uint32_t dropBase = 0;   // the jam's dropped-frame total when the camera began recording
 };
 State g;
 
@@ -224,7 +225,7 @@ void Judge() {
 
 }  // namespace
 
-bool CamcorderStep(void* player, bool spurtOpened) {
+bool CamcorderStep(void* player, bool spurtOpened, uint32_t jamDropped) {
     const double now = NowMs();
     void* const manager = Manager();
     switch (g.phase) {
@@ -258,6 +259,7 @@ bool CamcorderStep(void* player, bool spurtOpened) {
         if (manager && Bool(manager, L"bIsRecording") == 1) {
             Info("the camcorder is recording: waiting for two speaker spurts to open (the first is recorded whole)");
             g.opened = 0;
+            g.dropBase = jamDropped;
             g.phaseMs = now;
             g.phase = Phase::Record;
         } else if (now - g.phaseMs > kRecordingBoundMs) {
@@ -270,6 +272,11 @@ bool CamcorderStep(void* player, bool spurtOpened) {
         // The recording's own end (the game stopped it, or the manager went) ends the wait: the spurts that were to open inside it did not.
         if (!manager || Bool(manager, L"bIsRecording") != 1) {
             Invalid("the camcorder stopped with %d of 2 spurts", g.opened + (spurtOpened ? 1 : 0));
+            return true;
+        }
+        // The recording itself jams the radios: a radio frame of the speaker dropped now means its spurts are radio and none will open.
+        if (jamDropped != g.dropBase) {
+            Invalid("the jam dropped %u radio frames of the speaker; the camcorder arm needs voice_radio_hold off", jamDropped - g.dropBase);
             return true;
         }
         if (spurtOpened && ++g.opened == 2) {
