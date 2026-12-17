@@ -1816,6 +1816,11 @@ enum class ReliableKind : uint16_t {
     // answers on the picture lane (object-content kind 3) to that slot alone, at most one in 5 s per slot, a repeat dropped and counted. Never
     // relayed; not pre-world. WindowWantPayload.
     WindowWant = 446,
+
+    // HOST->ALL: a montage a creature's graph started on the host, on an Npc element (coop/creatures/npc_montage_relay):
+    // each client's copy plays it on the named component. A start, sent once; never relayed; not pre-world. Late join:
+    // none. NpcMontagePayload.
+    NpcMontage = 490,
 };
 
 #pragma pack(push, 1)
@@ -4364,6 +4369,18 @@ struct WindowDrawPayload {
 };
 static_assert(sizeof(WindowDrawPayload) == 44, "WindowDrawPayload must be 44 bytes");
 static_assert(sizeof(WindowDrawPayload) <= 256 - 20 - 8, "WindowDrawPayload must fit in one reliable datagram");
+
+// A creature's montage start (NpcMontage): its element, the mesh component's name, the montage's object name and the
+// section it is in, ASCII and zero-terminated, and its play rate and position.
+struct NpcMontagePayload {
+    uint32_t eid;            // 4  -- the Npc element
+    float    rate;           // 4
+    float    start;          // 4  -- s into the montage
+    char     component[32];  // 32
+    char     montage[64];    // 64
+    char     section[32];    // 32
+};
+static_assert(sizeof(NpcMontagePayload) == 140, "NpcMontagePayload must be 140 bytes");
 
 // A client's ask for the window's picture (WindowWant): the window's key, the same hash WindowDraw carries.
 struct WindowWantPayload {

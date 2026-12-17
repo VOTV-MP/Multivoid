@@ -147,6 +147,8 @@
 #include "coop/world/world_actor_sync.h"  // non-Character event-actor transform mirror (sibling of npc_sync)
 #include "coop/creatures/piramid_sync.h"  // piramid event choreography lane (mirror brain suppression + PyramidGather)
 #include "coop/creatures/geom_octa_sync.h"  // the Geom Octa's lane: its host decisions and each peer's look, observed
+#include "coop/creatures/arir_feed.h"  // the hunting Ariral's lent hands, put back
+#include "coop/creatures/npc_montage_relay.h"  // the montage starts not yet sent
 #include "coop/props/prop_lifecycle.h"
 #include "coop/props/pile_spawn_bind.h"       // OnDisconnect: a client's own parked clumps go back to the game
 #include "coop/props/prop_snapshot.h"
@@ -203,6 +205,8 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::world_actor_sync::OnDisconnect(edge);  // drain WorldActor mirrors (K2 client ones) + clear host reverse-map; on LastPeerLeft the host keeps both
     coop::piramid_sync::OnDisconnect();  // drop pending gather + gather-edge map + restored-tick set (hooks stay latched)
     coop::geom_octa_sync::OnDisconnect();  // the host's verdict counts and the counters (the watches stay latched)
+    coop::arir_feed::OnDisconnect();  // a hand still lent is put back (the watches stay latched)
+    coop::npc_montage_relay::OnDisconnect();  // the starts noted and not yet sent are dropped (the hooks stay)
     coop::npc_adoption::OnSessionEnd();  // drop pending deferred adoptions + reset latches
     coop::building_adopt::Reset();  // the pieces still being looked up
     coop::building_join::OnSessionEnd();  // the piece keys kept at each joiner's save cut

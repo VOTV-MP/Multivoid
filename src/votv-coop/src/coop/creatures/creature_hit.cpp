@@ -2,6 +2,8 @@
 
 #include "coop/creatures/creature_hit.h"
 
+#include "coop/creatures/arir_feed.h"
+
 #include "coop/creatures/npc_mirror_brain.h"
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
@@ -27,6 +29,9 @@ bool IsDelivered(void* actor) {
     if (ue_wrap::ambient_creature::IsWalker(actor)) return true;  // a prop, not an Npc, and its copy's timers are off
     // The Thunder Wisp's zap, which its mirror on a client never makes (its tick is parked there).
     if (actor && R::ClassNameOf(actor) == L"hoelUfoAttack_C") return true;
+    // The hunting Ariral (and the lantern prank's under it), whose copy's grab and hit are refused on a client
+    // (coop/creatures/arir_feed); a punch on a client holding food is the host's feed instead.
+    if (coop::arir_feed::IsFollower(actor)) return true;
     return IsCreature(actor) && coop::npc_mirror_brain::IsParkedClass(R::ClassOf(actor));
 }
 

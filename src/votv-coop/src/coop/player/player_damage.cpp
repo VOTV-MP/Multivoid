@@ -8,6 +8,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/creatures/arir_feed.h"
 #include "coop/creatures/creature_hit.h"
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
@@ -364,6 +365,9 @@ void DeliverToOwner(const sg::Call& c, bool punch) {
     if (!hostedShot && !coop::creature_hit::IsDelivered(c.callerObject)) return;
     const uint8_t slot = coop::players::Registry::Get().PeerIdOfActor(c.object);
     if (slot == coop::players::kPeerIdHost || slot >= coop::players::kMaxPeers) return;
+    // The hunting Ariral punches a body whose hand is empty, and a puppet's always is here: a peer holding a food is
+    // fed instead (coop/creatures/arir_feed).
+    if (punch && coop::arir_feed::IsFollower(c.callerObject) && coop::arir_feed::HostFeed(c.callerObject, slot)) return;
     if (WalkerSparesPuppet(c.callerObject, slot)) return;
     coop::net::PlayerHitPayload p = punch ? BuildPunch(c) : BuildAddDamage(c);
     if (hostedShot) p.sourceEid = 0;
@@ -462,6 +466,8 @@ sg::Verdict OnHitVerbPre(const sg::Call& c) {
     const bool ragdoll = c.tag == kRagdollTag;
     const bool punch   = c.tag == kPunchTag;
     if (!coop::players::Registry::Get().IsPuppet(c.object)) {
+        // CLIENT: the hunting Ariral's copy hits from its own graph; the host's follower's hit arrives as a PlayerHit.
+        if (!ragdoll && coop::arir_feed::RefuseCopyHit(c.callerObject, c.object)) return sg::Verdict::Cancel;
         if (!ragdoll) WatchMirrorHit(c);
         return sg::Verdict::Run;
     }

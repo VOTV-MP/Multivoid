@@ -1,6 +1,7 @@
 // coop/dispatch/event_dispatch_ambient.cpp -- the ambient creatures and fixtures a host runs for everyone: a walking
 // tree (AmbientTreeState) and a dirt hole's or beehive branch's place (AmbientFixtureState), the walker's pose and the
-// player it hunts (WalkerState, host to all) and whether that player has it on screen (WalkerSeen, client to host).
+// player it hunts (WalkerState, host to all), whether that player has it on screen (WalkerSeen, client to host) and a
+// creature's montage start (NpcMontage, host to all).
 // These cases moved here from event_dispatch_prop_drive.cpp. Each case validates at the trust boundary and hands off to
 // its module. The switch below is the family's membership declaration; nothing re-lists it. Family contract per
 // coop/dispatch/event_dispatch.h: true iff msg.kind is in it.
@@ -8,6 +9,7 @@
 #include "event_dispatch.h"  // co-located private header (src tree, not include/)
 
 #include "coop/creatures/ambient_creature_sync.h"
+#include "coop/creatures/npc_montage_relay.h"
 #include "coop/creatures/walker_gaze_host.h"
 #include "coop/creatures/walker_state_client.h"
 #include "coop/world/ambient_fixture_sync.h"
@@ -100,6 +102,24 @@ bool HandleAmbientEvent(net::Session& session,
             break;
         }
         ::coop::walker_state_client::OnState(p);
+        break;
+    }
+    case net::ReliableKind::NpcMontage: {
+        // HOST->ALL. The element and the names are the module's to resolve; the rate and position are checked here.
+        if (session.role() == net::Role::Host || msg.payloadLen != sizeof(net::NpcMontagePayload)) {
+            UE_LOGW("event_feed: NpcMontage of %zu bytes from slot %d -- dropping (host-authored, %zu bytes)",
+                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot, sizeof(net::NpcMontagePayload));
+            break;
+        }
+        net::NpcMontagePayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        p.component[sizeof(p.component) - 1] = p.montage[sizeof(p.montage) - 1] = p.section[sizeof(p.section) - 1] = 0;
+        if (p.eid == 0 || !std::isfinite(p.rate) || p.rate < 0.f || p.rate > 100.f || !std::isfinite(p.start) ||
+            p.start < 0.f || p.start > 3600.f || p.montage[0] == 0) {
+            UE_LOGW("event_feed: NpcMontage malformed -- dropping");
+            break;
+        }
+        ::coop::npc_montage_relay::OnReliable(p);
         break;
     }
     default:
