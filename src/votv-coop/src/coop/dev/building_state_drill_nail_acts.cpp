@@ -89,8 +89,8 @@ void Report(char, const char* why) { End(Outcome::Invalid, "%s", why); }
 State g;
 
 bool Bounded(uint64_t now, const char* what) {
-    if (now - g.phaseMs < kBoundMs) return false;
-    End(Outcome::Invalid, "%s within %llu s", what, static_cast<unsigned long long>(kBoundMs / 1000));
+    if (now - g.phaseMs < kNailBoundMs) return false;
+    End(Outcome::Invalid, "%s within %llu s", what, static_cast<unsigned long long>(kNailBoundMs / 1000));
     return true;
 }
 

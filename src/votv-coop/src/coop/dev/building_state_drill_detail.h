@@ -66,6 +66,13 @@ bool IsNailHitArm();
 // of reach"), wall_hit_air and nail_hit_air a point off the struck one ("not on target"). IsForgeFarArm is the first pair.
 bool IsForgeArm();
 bool IsForgeFarArm();
+// The arm's own name, as the host and the client name their steps in a line or a verdict: the nail hit arms' row value
+// ("nail_hit" for the plain one).
+const char* ArmName();
+// The nail hit arms' bound: a step that waits this long for its event says INVALID, never a verdict. The client's wait for the
+// host's plan is twice as long, so the host's own bound on its stuck phase speaks before the client's.
+constexpr uint64_t kNailBoundMs = 420000;
+constexpr uint64_t kNailPlanWaitMs = 2 * kNailBoundMs;
 // The poster arm or its red: one client, the host's poster alone.
 bool IsPosterArm();
 // The host element id of a piece or prop actor, 0 when it has none.

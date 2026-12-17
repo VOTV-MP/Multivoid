@@ -90,6 +90,17 @@ namespace detail {
 
 bool IsNailHitArm() { return CurrentArm() >= Arm::NailHit && CurrentArm() <= Arm::NailHitAir; }
 
+const char* ArmName() {
+    switch (CurrentArm()) {
+    case Arm::NailHitWall: return "nail_hit_wall";
+    case Arm::NailHitOff: return "nail_hit_off";
+    case Arm::NailHitSingle: return "nail_hit_single";
+    case Arm::NailHitFar: return "nail_hit_far";
+    case Arm::NailHitAir: return "nail_hit_air";
+    default: return "nail_hit";
+    }
+}
+
 bool IsForgeFarArm() { return CurrentArm() == Arm::WallHitFar || CurrentArm() == Arm::NailHitFar; }
 
 bool IsForgeArm() { return IsForgeFarArm() || CurrentArm() == Arm::WallHitAir || CurrentArm() == Arm::NailHitAir; }

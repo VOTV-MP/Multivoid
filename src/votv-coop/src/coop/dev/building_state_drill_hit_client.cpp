@@ -4,7 +4,6 @@
 // wall's use trace. See coop/dev/building_state_drill.h; the host's half is building_state_drill_hit_host.cpp.
 
 #include "building_state_drill_detail.h"
-#include "building_state_drill_nail_host.h"
 
 #include "coop/building/hit_target_building.h"
 #include "coop/dev/building_state_drill.h"
@@ -114,9 +113,9 @@ void To(Phase p) {
 
 bool Expired(uint64_t bound) { return coop::net::NowMs() - g_phaseMs >= bound; }
 
-// How long the client waits for the host's plan: the host's setup before it is bounded as its own steps are, so the nail hit arms
-// wait as long as the nail host's bound (a slow, correct setup is not the client's INVALID).
-uint64_t PlanWaitMs() { return IsNailHitArm() ? nail::host::kBoundMs : kBoundMs; }
+// How long the client waits for the host's plan: the host's setup before it is bounded phase by phase, so the nail hit arms wait
+// longer than any one host bound and a stuck host phase says its own INVALID first.
+uint64_t PlanWaitMs() { return IsNailHitArm() ? kNailPlanWaitMs : kBoundMs; }
 
 void* CopyOf(uint32_t eid) {
     auto* row = coop::element::BuildingMirrors().Get(eid);

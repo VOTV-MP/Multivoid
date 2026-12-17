@@ -68,17 +68,6 @@ void Enter(Phase p) {
     ForgetSends();
 }
 
-const char* ArmName() {
-    switch (CurrentArm()) {
-    case Arm::NailHitWall: return "nail_hit_wall";
-    case Arm::NailHitOff: return "nail_hit_off";
-    case Arm::NailHitSingle: return "nail_hit_single";
-    case Arm::NailHitFar: return "nail_hit_far";
-    case Arm::NailHitAir: return "nail_hit_air";
-    default: return "nail_hit";
-    }
-}
-
 // nail_hit_single: a nail with no B end that is struck re-traces for one past its tip, and ends only when it finds none. The line
 // from the tip, along the axis, kBehindTipCm on, must meet nothing (the nail itself apart). False says INVALID.
 bool NothingBehindTip(void* nl, const FVector& a, const FVector& b) {
@@ -251,6 +240,10 @@ void HitHostTick(N::Session& session) {
     }
     // The nail is born while the box settles, and Enter forgets the sends: the birth is read here, and Nailed does not ask again.
     case Phase::SingleRest:
+        if (!g.nail.Get()) {
+            End(Outcome::Invalid, "nail_hit_single: the nail ended before its birth was sent");
+            return;
+        }
         if (!BirthSent()) {
             Bounded(now, "nail_hit_single: the lane's birth of the single nail");
             return;

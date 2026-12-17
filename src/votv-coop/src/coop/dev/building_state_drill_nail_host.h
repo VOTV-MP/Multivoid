@@ -31,7 +31,6 @@ constexpr float    kHeldAheadCm = 150.f;    // n7: the footprint's centre is thi
 constexpr int      kPairTries = 4;          // a pair whose nail ends on something else is torn down and set at a new spot, this often
 constexpr float    kDropWithinCm = 100.f;   // the host's drop stands this near the spot its nail was destroyed at
 constexpr int      kQuietTicks = 60;
-constexpr uint64_t kBoundMs = 420000;       // a bound says INVALID, never a verdict
 constexpr uint64_t kPollMs = 250;           // the object-array walks (a ground spot) are made this often at most
 
 // A box the steps act on: the prop lane's element id, its rest, and whether its row has closed since the last ClearEnded.
@@ -71,7 +70,7 @@ struct State {
 };
 extern State g;
 
-// A bound said INVALID when `what` has not come within kBoundMs of the phase's start; true when it said so.
+// A bound said INVALID when `what` has not come within kNailBoundMs of the phase's start; true when it said so.
 bool Bounded(uint64_t now, const char* what);
 // True at most every kPollMs: the object-array walks a step makes are paced by it.
 bool Due(uint64_t now);
