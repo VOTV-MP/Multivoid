@@ -133,7 +133,13 @@ simulation mutates shared props, eating food and destroying what it empties. A c
 own would diverge the shared food, so the host runs it and clients mirror a paged snapshot; a
 roach a client stomps or eats is a consumed intent to the host (`coop/creatures/roach_sync`). The
 game's `addRoach` adds none past 100 m of the local camera or past the peer's own roach cap, so a
-client mirrors only the host's roaches within 95 m of it, up to that cap.
+client mirrors only the host's roaches within 95 m of it, up to that cap. The snapshot carries
+each roach's rotation as well, since roaches walk walls and ceilings, and a client walks its copies
+to each snapshot frame by frame rather than setting them there (`coop/creatures/roach_glide`).
+The host reads its roaches at the snapshot pace, four a second and slower past two and a half
+pages, since nothing announces a roach's step, and sends nothing while no client is world-ready.
+A full infestation (126 roaches, 15 pages) measured 2.3 KB/s on the reliable channel with no
+failed send and no send behind a backlog `[V]` (`roach_drill` glide, `roach_drill_count` 128).
 
 A roach's burger look is the hungry player's own. The summon the host runs also re-rolls each
 roach's mesh from the local food: below 15 a roach shows as a burger, with the chance 1 - food/15.

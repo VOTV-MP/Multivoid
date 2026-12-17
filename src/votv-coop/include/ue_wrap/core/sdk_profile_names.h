@@ -355,6 +355,7 @@ inline constexpr const wchar_t* GetComponentForwardFn = L"GetForwardVector";
 inline constexpr const wchar_t* GetComponentRotationFn = L"K2_GetComponentRotation";
 inline constexpr const wchar_t* GetComponentScaleFn = L"K2_GetComponentScale";
 inline constexpr const wchar_t* SetWorldRotationFn = L"K2_SetWorldRotation";
+inline constexpr const wchar_t* SetWorldLocationAndRotationFn = L"K2_SetWorldLocationAndRotation";
 inline constexpr const wchar_t* SetRelativeScale3DFn = L"SetRelativeScale3D";
 inline constexpr const wchar_t* RelativeRotationProp = L"RelativeRotation";
 inline constexpr const wchar_t* RelativeScale3DProp = L"RelativeScale3D";
