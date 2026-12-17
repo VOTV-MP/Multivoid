@@ -7,6 +7,7 @@
 #include "coop/dev/host_window_mode_judge.h"
 #include "coop/dev/host_window_rules_judge.h"
 #include "coop/dev/posted_click.h"
+#include "host_window_drill_modes.h"  // co-located private header: the mode arms
 #include "host_window_drill_read.h"   // co-located private header: what the drill reads of the screen
 #include "coop/session/rig_verdict.h"
 #include "coop/session/session_manager.h"
@@ -27,7 +28,6 @@
 #include "ue_wrap/engine/save_browser.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/world_identity.h"
-#include "ue_wrap/world/game_mode.h"
 #include "ue_wrap/world/game_rules.h"
 
 #include <windows.h>
@@ -35,7 +35,6 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -100,19 +99,6 @@ bool ExistingArm() { return RulesArm() && WhichArm() != Arm::RulesNew; }
 // The mode arms host a new world in a game mode, set by the arm's own name or by a click on a pill.
 bool ModeArm() { return WhichArm() >= Arm::ModeBoot; }
 const char* Tag() { return RulesArm() ? kRulesTag : ModeArm() ? kModeTag : kTag; }
-// `mode_boot_<n>`: the ordinal n, which the window is set to without a click. -1 when what follows the prefix is not digits
-// naming a game mode, which ends the run INVALID (never ordinal 0, which is Story).
-int BootOrdinal() {
-    static const int n = [] {
-        const std::string arm = coop::config::ResolveEnum(::coop::config_registry::rows::host_window_drill);
-        const std::string digits = arm.size() > 10 ? arm.substr(10) : std::string();
-        if (digits.empty() || digits.size() > 2 || digits.find_first_not_of("0123456789") != std::string::npos) return -1;
-        const int ordinal = std::atoi(digits.c_str());
-        return ue_wrap::game_mode::IsValid(ordinal) ? ordinal : -1;
-    }();
-    return n;
-}
-
 // What is pressed, in order.
 enum class Press { Row, Backup, Next, StepBack, HostBack, RulesTab, RuleBool, RuleDifficulty, ConnDirect, Hidden, Host, Pill };
 
@@ -194,8 +180,6 @@ RJ::Run      g_run;
 std::string  g_boolKey;
 bool         g_boolWas = false;
 int          g_diffWas = -1;
-int          g_modeWant = -1;        // the mode arms: the ordinal the window is set to, and the world must run under
-std::string  g_modeMap;              // ...and, for Sandbox, the map the window is set to, which the level must be
 
 void Go(Step s) {
     g_step = s;
@@ -209,7 +193,7 @@ void Finish(RV::Outcome o, const char* what) {
     std::string refused;
     if (!RJ::RestoreIfArmed(refused)) o = RV::Outcome::Invalid;   // a save left changed is never a PASS
     if (ModeArm()) {                                                // the new world's slot goes at every exit, unless kept
-        if (coop::config::ResolveFlag(::coop::config_registry::rows::host_window_drill_keep_slot)) MJ::KeepDrillSlot(g_modeWant);
+        if (coop::config::ResolveFlag(::coop::config_registry::rows::host_window_drill_keep_slot)) MJ::KeepDrillSlot(modes::Want());
         else MJ::DeleteDrillSlots();
     }
     RV::Say(Tag(), o, "%s%s", what, refused.c_str());
@@ -265,7 +249,7 @@ void* TargetOf(Press p) {
     case Press::ConnDirect: return HW::ConnRowWidget(1);
     case Press::Hidden:   return HS::HiddenRow();
     case Press::Host:     return HS::HostButton();
-    case Press::Pill:     return HN::PillBox(g_modeWant);
+    case Press::Pill:     return HN::PillBox(modes::Want());
     }
     return nullptr;
 }
@@ -302,46 +286,17 @@ void RunAfter() {
     }
 }
 
-// The Sandbox map a mode arm asks for when host_window_drill_sandbox_map is unset, found by its name in the game's list at run time.
-constexpr const wchar_t* kDrillSandboxMap = L"flatgrass";
-
-// The mode arms start on New game, which is what the window opens on. `mode_boot_<n>` sets the mode without a click, so a
-// mode the rig's game keeps locked still proves its boot; the click arms press the first pill the game lets be chosen.
+// The mode arms start on New game, which is what the window opens on.
 void StartModeArm() {
-    HN::SetNameForDrill(MJ::kWorldName);
-    if (WhichArm() == Arm::ModeBoot || WhichArm() == Arm::RedModeMapOff) {
-        g_modeWant = WhichArm() == Arm::ModeBoot ? BootOrdinal() : ue_wrap::game_mode::kSandbox;
-        if (g_modeWant < 0) {
-            Finish(RV::Outcome::Invalid, "the arm's name 'mode_boot_<n>' carries no game mode ordinal");
-            return;
-        }
-        HN::ChooseForDrill(g_modeWant);
-        g_modeMap.clear();
-        if (g_modeWant == ue_wrap::game_mode::kSandbox) {
-            // The row's index into the game's list, or the map named kDrillSandboxMap when it is unset: a world that
-            // ignored the choice opens on the list's default and cannot pass, so the map is never the default's unless the
-            // run asks for it by index.
-            const long index = coop::config::ResolveInt(::coop::config_registry::rows::host_window_drill_sandbox_map);
-            if (index < 0 ? !HN::ChooseMapByNameForDrill(kDrillSandboxMap) : !HN::ChooseMapForDrill(static_cast<int>(index))) {
-                char said[200];
-                if (index < 0)
-                    std::snprintf(said, sizeof(said), "the game's sandbox map list has no map named '%ls'", kDrillSandboxMap);
-                else
-                    std::snprintf(said, sizeof(said),
-                                  "the game's sandbox map list has no entry %ld (host_window_drill_sandbox_map)", index);
-                Finish(RV::Outcome::Invalid, said);
-                return;
-            }
-            g_modeMap = HN::MapName();
-        }
-        BeginPress(Press::ConnDirect);
-        return;
+    const modes::Kind kind = WhichArm() == Arm::ModeBoot       ? modes::Kind::BootOrdinal
+                             : WhichArm() == Arm::RedModeMapOff ? modes::Kind::Sandbox
+                                                                : modes::Kind::Click;
+    std::string why;
+    switch (modes::Open(kind, why)) {
+    case modes::Opening::Invalid:    Finish(RV::Outcome::Invalid, why.c_str()); return;
+    case modes::Opening::Pill:       BeginPress(Press::Pill); return;
+    case modes::Opening::ConnDirect: BeginPress(Press::ConnDirect); return;
     }
-    if (!HN::FirstClickableNonStory(g_modeWant)) {
-        Finish(RV::Outcome::Invalid, "the game offers no mode but Story on this rig, so there is no pill to click");
-        return;
-    }
-    BeginPress(Press::Pill);
 }
 
 }  // namespace
@@ -643,11 +598,10 @@ void Tick(void* menu, bool browserShown) {
 
         case Press::Pill:
             if (HW::ClicksHandled() == g_clicksBefore) return;
-            if (HN::Mode() != g_modeWant) {
+            if (!modes::PillChose()) {
                 Finish(RV::Outcome::Fail, "a click on the pill of a mode the game offers did not choose that mode");
                 return;
             }
-            UE_LOGI("host-window-mode: the click chose %s (%d)", ue_wrap::game_mode::NameOrOrdinal(g_modeWant).c_str(), g_modeWant);
             BeginPress(Press::ConnDirect);
             return;
 
@@ -773,7 +727,7 @@ void Tick(void* menu, bool browserShown) {
                 Finish(RV::Outcome::Fail, "a click on the Direct card did not make Direct the connection step two was given");
                 return;
             }
-            MJ::Arm(g_modeWant, g_modeMap, &Finish);
+            MJ::Arm(modes::Want(), modes::Map(), &Finish);
             BeginPress(Press::Hidden);
             return;
         }
