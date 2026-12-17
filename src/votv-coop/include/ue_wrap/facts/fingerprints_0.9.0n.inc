@@ -317,6 +317,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"kerfuromega_c", L"trytooccupycar", L"kerfuromega_c.trytooccupycar", 0x791b03d9ae4f20c0ull, 0xf3487e7ef450c2caull},
     {L"kerfuromega_c", L"updatedrip", L"kerfuromega_c.updatedrip", 0x6a2d5d90ab51fa2dull, 0xa9813b0fda068876ull},
     {L"kerfuromega_c", L"upgradetake", L"kerfuromega_c.upgradetake", 0xc302dbda6bf6e002ull, 0x76fe37cce2e5f497ull},
+    {L"killerwisp_c", L"gather", L"killerwisp_c.gather", 0x1e105f1d1f7be323ull, 0x6cf8b2d4409df5d7ull},
     {L"kismetsystemlibrary", L"delay", L"kismetsystemlibrary.delay", 0xf4afbccca1b842dcull, 0xcbf29ce484222325ull},
     {L"kismetsystemlibrary", L"delayframes", nullptr, 0, 0},
     {L"kismetsystemlibrary", L"k2_settimer", L"kismetsystemlibrary.k2_settimer", 0x679df0a658c19153ull, 0xcbf29ce484222325ull},
