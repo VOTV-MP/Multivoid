@@ -52,6 +52,10 @@ Counts Read();
 // health is staged from its `stage`, the same code on every peer, and is not carried.
 void Install(coop::net::Session* session);
 
+// HOST: a writer outside the game's own bodies changed `prop`'s health (the tape's repair, run on a client's ask): the same mark a
+// watch makes, so the drain reads and sends it. A prop with no element id is not marked.
+void MarkProp(void* prop);
+
 // Settles the watches (said once, live or dead), then drains the marks. Every gameplay tick.
 void Tick();
 

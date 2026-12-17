@@ -21,6 +21,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/prop_act_fire.cpp
     src/coop/props/prop_act_fire_state.cpp
     src/coop/props/prop_act_health.cpp
+    src/coop/props/prop_act_tape.cpp
     src/coop/props/prop_act_fire_ask.cpp
     src/coop/props/prop_act_fire_ask_host.cpp
     src/coop/props/prop_act_rune.cpp

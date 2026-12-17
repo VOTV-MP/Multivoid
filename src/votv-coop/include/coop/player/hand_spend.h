@@ -27,6 +27,10 @@ namespace coop::hand_spend {
 // whatever the verdict after it.
 bool Spend(uint8_t slot, const wchar_t* cls, uint32_t uses);
 
+// The uses `slot`'s current hold has left of `uses`, counted by Spend, and none charged: a verb whose answer names the count (the
+// office tape's) reads it before and after its Spend. A hold announced after the last spend starts over at `uses`. Game thread, host.
+uint32_t Left(uint8_t slot, uint32_t uses);
+
 // The uses a held class gives its item, by the class's name; false when they do not read.
 using UsesOf = bool (*)(const std::wstring& cls, uint32_t& uses);
 

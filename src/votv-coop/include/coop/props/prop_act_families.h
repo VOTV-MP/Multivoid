@@ -115,6 +115,12 @@ struct Family {
     // something the answer settles (a coin in the hand, destroyed when granted and kept when refused). Not called for an ask whose
     // wait ran out or a wanted-state ask superseded: no answer reached it.
     void (*onReply)(uint32_t eid, const Verb& verb, bool granted) = nullptr;
+    // HOST apply HostRun: the two bytes the family puts in its grant (PropActReplyPayload::detail and ::count), read right after
+    // applyHostRun ran for `slot`; a refusal carries zeros. Null: zeros.
+    void (*replyBytes)(uint8_t slot, uint8_t& detail, uint8_t& count) = nullptr;
+    // CLIENT, HostRun only: the answer's two bytes, told after onReply on every answer of the family's, a late one too (a refusal
+    // carries zeros and `granted` false).
+    void (*onReplyBytes)(uint32_t eid, const Verb& verb, bool granted, uint8_t detail, uint8_t count) = nullptr;
     // The state this family's prop carries (coop/props/prop_act_state); stateKind 0 is a family with none, and the rest is unread.
     // The state is the family's own bytes (at most kMaxStateBytes). The wire kind (unique among the families); the classes (exact
     // names, null-terminated) the target must be one of, which the shared judge enforces too; `read` fills the prop's bytes and
@@ -156,7 +162,7 @@ struct Family {
 // classes, for an aspect) is refused and said. So is a state family that
 // names a class an earlier LEVEL family names (the same exact name; event families stand beside a level one): a class has one level
 // family and any number of event families, and the descendants
-// of the names it resolves to are its own too. `wanted` and `onReply` are HostRun's alone and `ignoresReservation` and `ignoresHold` HostRun's or AtGrant's.
+// of the names it resolves to are its own too. `wanted`, `onReply`, `replyBytes` and `onReplyBytes` are HostRun's alone and `ignoresReservation` and `ignoresHold` HostRun's or AtGrant's.
 class Registrar {
 public:
     explicit Registrar(const Family& family);

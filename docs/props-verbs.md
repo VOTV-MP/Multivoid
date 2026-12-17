@@ -133,7 +133,7 @@ it), the reply's count for the drill, and the six-byte state.
 | Kind | Direction | Carries |
 |---|---|---|
 | `PropActRequest` | a client to the host | family 12 or 13, the prop's element id, the op in the first byte of the verb word (1 open, 2 gold, 3 bees, 4 honey); a kit family's byte (23 to 28), its op and its argument |
-| `PropActReply`, `PropActCommit` | the host to the asker, the asker to the host | prop_act's own: granted or a reason (one is `Dead`), and the hive's commit |
+| `PropActReply`, `PropActCommit` | the host to the asker, the asker to the host | prop_act's own: granted or a reason (one is `Dead`), and the hive's commit; the answer of a host-run family may carry two bytes of its own (the office tape's outcome and the uses it has left, family 37) |
 | `PropActState` | the host to all, or to one asker; a client to the host for kind 19 only (the health of a prop it authors, which the host judges and relays to the other clients) | the prop's element id, its family's kind, its own bytes of state (at most 200: the chest's one byte of flags, the hive's flags and honey), and whether it is a joiner's snapshot |
 
 ## Late join

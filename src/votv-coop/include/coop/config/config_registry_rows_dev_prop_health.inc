@@ -1,6 +1,6 @@
 // coop/config/config_registry_rows_dev_prop_health.inc -- the [dev] rows of the prop health drill (a prop's health crosses, on
-// coop/props/prop_act_health): its drill and its red arms. Included by config_registry_rows_dev_siblings.inc. The entry forms are
-// config_registry_rows.inc's.
+// coop/props/prop_act_health) and of the tape drill (the office tape's repair on the host, coop/props/prop_act_tape): their drills
+// and red arms. Included by config_registry_rows_dev_siblings.inc. The entry forms are config_registry_rows.inc's.
 
 CFG_FLAG(prop_health_off, "prop_health_off", "dev", false, "VOTVCOOP_PROP_HEALTH_OFF",
     "Developer red arm of the prop health drill (the HOST, or the CLIENT that authors the prop): never set. The health drain reads "
@@ -18,3 +18,7 @@ CFG_ENUM(prop_health_drill, "prop_health_drill", "dev", "off", "off|health_host|
     "report: prophealth-client. health_join: the host damages a box before the joiner's cut, the joiner takes the row in its "
     "snapshot, then the game's own loadData runs on its copy (a record applied after the row) and the copy still reads the host's "
     "health: prophealth-join. Reds: prop_health_off (host, client), prop_health_init_order_off (join).")
+CFG_FLAG(tape_verb_off, "tape_verb_off", "dev", false, "VOTVCOOP_TAPE_VERB_OFF",
+    "Developer red arm of the tape drill (the CLIENT): never set. A held office tape's left click is not asked of the host: the game's "
+    "own body runs on the client's copy alone (its prop's health, its uses), so the host's prop stays damaged and the drill must "
+    "say FAIL (the press was never asked of the host).")

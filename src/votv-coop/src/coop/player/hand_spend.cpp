@@ -45,6 +45,11 @@ bool Spend(uint8_t slot, const wchar_t* cls, uint32_t uses) {
     return Count(slot, uses);
 }
 
+uint32_t Left(uint8_t slot, uint32_t uses) {
+    const Spent& sp = Current(slot);
+    return sp.uses >= uses ? 0u : uses - sp.uses;
+}
+
 bool SpendA(uint8_t slot, const wchar_t* base, UsesOf usesOf, bool& unread) {
     unread = false;
     if (!Unchecked() && !coop::hand_item::LastHeldClassIsA(slot, base)) return false;

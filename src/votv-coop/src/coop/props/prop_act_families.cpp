@@ -98,7 +98,7 @@ bool IsComplete(const Family& f) {
         if (f.apply != Apply::None || f.stateKind == 0 || f.stateClasses || f.targetClasses || f.event) return false;
         if (f.watchCount != 0 && !f.watches) return false;
         if (!f.read || !f.write || !f.valid || !f.snapshotVisit) return false;
-        if (f.judge || f.wanted || f.ignoresReservation || f.ignoresHold || f.onReply) return false;
+        if (f.judge || f.wanted || f.ignoresReservation || f.ignoresHold || f.onReply || f.replyBytes || f.onReplyBytes) return false;
         return !f.runVerb && !f.commitWord && !f.applyAtGrant && !f.applyAtCommit && !f.aborted && !f.applyHostRun;
     }
     if (f.snapshotVisit) return false;   // a class family's snapshot is the class sweep
@@ -106,7 +106,7 @@ bool IsComplete(const Family& f) {
         if (f.watchCount != 0 && !f.watches) return false;
         if (f.stateKind == 0 || !f.stateClasses || !f.stateClasses[0] || !f.read || !f.write || !f.valid) return false;
         if (NameCount(NamesOf(f)) > kMaxStateClasses) return false;
-        if (f.judge || f.wanted || f.ignoresReservation || f.ignoresHold || f.onReply) return false;
+        if (f.judge || f.wanted || f.ignoresReservation || f.ignoresHold || f.onReply || f.replyBytes || f.onReplyBytes) return false;
         return !f.runVerb && !f.commitWord && !f.applyAtGrant && !f.applyAtCommit && !f.aborted && !f.applyHostRun;
     }
     if (!f.judge || (f.watchCount != 0 && !f.watches)) return false;
@@ -116,7 +116,7 @@ bool IsComplete(const Family& f) {
     if (f.wanted && f.apply != Apply::HostRun) return false;   // a wanted state is told by the host's own run of the verb
     if (f.ignoresReservation && f.apply == Apply::AtCommit) return false;   // a commit needs the reservation it ends
     if (f.ignoresHold && f.apply == Apply::AtCommit) return false;   // a commit is a hold of its own
-    if (f.onReply && f.apply != Apply::HostRun) return false;   // the other modes answer through their own replay or commit
+    if ((f.onReply || f.replyBytes || f.onReplyBytes) && f.apply != Apply::HostRun) return false;   // the other modes answer through their own replay or commit
     if (f.apply == Apply::AtGrant) return f.applyAtGrant != nullptr;
     if (f.apply == Apply::HostRun) return f.applyHostRun != nullptr;
     return f.runVerb && f.commitWord && f.applyAtCommit && f.aborted;

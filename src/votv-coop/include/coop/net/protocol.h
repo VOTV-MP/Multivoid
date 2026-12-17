@@ -3799,7 +3799,12 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      // PropHealth (an aspect of any prop: the health of its physicsImpact component,
                                      // coop/props/prop_act_health) has no verb: state kind 19, a float. The host tells it, and a
                                      // client that authors the prop reports it.
-                                     PropHealth = 36 };
+                                     PropHealth = 36,
+                                     // PropTape (a client's left click with a held office tape on the prop it looks at,
+                                     // coop/props/prop_act_tape) names the target prop by `eid` and carries op 1 in verb[0]; no
+                                     // state kind. The host repairs the prop and counts the tape's uses; its answer carries the
+                                     // outcome and the uses left (PropActReplyPayload::detail and ::count).
+                                     PropTape = 37 };
 enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5, Dead = 6 };
 inline constexpr uint8_t kPropActReasons = 7;   // Granted..Dead: the per-reason counter width
 
@@ -3816,8 +3821,12 @@ struct PropActReplyPayload {
     uint16_t id;       // 2 -- the request's id
     uint8_t  granted;  // 1 -- 1 with reason 0, or 0 with reason 1..6
     uint8_t  reason;   // 1 -- PropActReason
+    // The two bytes a HostRun family may put in its own answer (Family::replyBytes): the tape's outcome (0 repaired, 1 the object is
+    // fine, 2 no prop, 3 out of uses) and the uses it has left. Zero for every other answer.
+    uint8_t  detail;   // 1 -- the family's own word
+    uint8_t  count;    // 1 -- the family's own count
 };
-static_assert(sizeof(PropActReplyPayload) == 4, "PropActReplyPayload must be 4 bytes");
+static_assert(sizeof(PropActReplyPayload) == 6, "PropActReplyPayload must be 6 bytes");
 
 // `committed` 1 means the verb ran and the prop is gone on the client, 0 that it aborted, and 2 (a snack only) that the
 // eater ran and the client's copy lives. `flags` is a snack's report of what the replay changed on its copy: bit 0 a use

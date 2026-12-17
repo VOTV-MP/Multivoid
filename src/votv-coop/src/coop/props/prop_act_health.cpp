@@ -341,6 +341,8 @@ void Drain() {
 
 Counts Read() { return g_counts; }
 
+void MarkProp(void* prop) { MarkEid(EidOf(prop)); }
+
 void Install(N::Session* session) {
     g_session = session;
     if (g_registered) return;
