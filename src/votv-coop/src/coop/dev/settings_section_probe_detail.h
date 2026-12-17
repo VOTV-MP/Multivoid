@@ -99,7 +99,8 @@ State Poll(const char** deadWhich);
 bool Baseline();
 // The row's widget value as text, "?" when it cannot be read.
 std::string ReadBack(Row r);
-// The summary of the handler calls that were not ours, said once at the verdict.
+// The verdict's end of the watches: the summary of the handler calls that were not ours, then every watch retired and the
+// gate hold released. Called once, from the verdict.
 void Close();
 }  // namespace watch
 

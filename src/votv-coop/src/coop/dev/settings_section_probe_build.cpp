@@ -11,6 +11,7 @@
 #include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/umg_build.h"
 
+#include <cstdio>
 #include <vector>
 
 namespace coop::dev::settings_section_probe::detail::build {
@@ -29,13 +30,28 @@ struct Spec {
     int32_t        type;
     const wchar_t* label;
     const wchar_t* control;
+    const wchar_t* controlClass;
 };
 constexpr Spec kSpecs[kRows] = {
-    {kCheck,  1, L"Multivoid checkbox", L"CheckBox_vres"},
-    {kSlider, 0, L"Multivoid slider",   L"slider_v_res"},
-    {kCombo,  5, L"Multivoid combo",    L"comboBox_dropbox"},
-    {kText,   4, L"Multivoid text",     L"textbox"},
+    {kCheck,  1, L"Multivoid checkbox", L"CheckBox_vres",     L"CheckBox"},
+    {kSlider, 0, L"Multivoid slider",   L"slider_v_res",      L"Slider"},
+    {kCombo,  5, L"Multivoid combo",    L"comboBox_dropbox",  L"ComboBoxString"},
+    {kText,   4, L"Multivoid text",     L"textbox",           L"EditableTextBox"},
 };
+
+// An object a raw read or write is about to touch must be of the class the call names: a build whose screen changed shape
+// ends the build, naming the member and what it is, and not a write through a foreign layout.
+bool ExpectClass(void* obj, const wchar_t* cls, const wchar_t* what, const char** why) {
+    static char buf[200];
+    if (obj && ue_wrap::reflection::IsLive(obj) && ue_wrap::reflection::ClassNameOf(obj) == cls) return true;
+    if (!obj)
+        std::snprintf(buf, sizeof(buf), "the game's %ls is missing (wanted a %ls): the screen changed shape", what, cls);
+    else
+        std::snprintf(buf, sizeof(buf), "the game's %ls is a %ls, not a %ls: the screen changed shape", what,
+                      ue_wrap::reflection::ClassNameOf(obj).c_str(), cls);
+    *why = buf;
+    return false;
+}
 
 // A uicomp_settingsSlot_C made the way the game's own tree makes a widget of a Blueprint class; null when it was not.
 void* CreateRow(void* settings) {
@@ -107,7 +123,8 @@ bool CloneProp(void* dst, void* src, const wchar_t* prop) {
 // area is attached, since UMG bakes them into its Slate widget at attach.
 bool CloneSectionHeader(void* settings, void* area, void* header, const char** why) {
     void* donorArea = NS::DonorField(settings, L"EA_misc");
-    void* donorHeader = donorArea ? NS::DonorField(donorArea, L"HeaderContent") : nullptr;
+    if (!ExpectClass(donorArea, L"ExpandableArea", L"EA_misc", why)) return false;
+    void* donorHeader = NS::DonorField(donorArea, L"HeaderContent");
     if (!donorHeader || R::ClassNameOf(donorHeader) != L"TextBlock") {
         *why = "the game's Misc section has no text block for a header to clone the style from";
         return false;
@@ -132,6 +149,7 @@ bool CloneSectionHeader(void* settings, void* area, void* header, const char** w
 bool Make(void* settings, bool red, const char** why) {
     Section& sec = Sec();
     void* scroll = NS::DonorField(settings, L"scrollboxRoot");
+    if (!ExpectClass(scroll, L"ScrollBox", L"scrollboxRoot", why)) return false;
     void* area = scroll ? NS::Spawn(L"ExpandableArea", scroll) : nullptr;
     void* header = area ? NS::Spawn(L"TextBlock", area) : nullptr;
     void* body = area ? NS::Spawn(L"VerticalBox", area) : nullptr;
@@ -145,11 +163,9 @@ bool Make(void* settings, bool red, const char** why) {
 
     for (const Spec& s : kSpecs) {
         void* row = CreateRow(settings);
-        void* ctl = row ? NS::DonorField(row, s.control) : nullptr;
-        if (!row || !ctl) {
-            *why = "a uicomp_settingsSlot_C row or its control could not be made";
-            return false;
-        }
+        if (!ExpectClass(row, L"uicomp_settingsSlot_C", L"new settings row", why)) return false;
+        void* ctl = NS::DonorField(row, s.control);
+        if (!ExpectClass(ctl, s.controlClass, s.control, why)) return false;
         if (!Configure(s, row, settings, red) || !SetValue(s.row, ctl)) {
             *why = "a row's fields or its visible value could not be set";
             return false;

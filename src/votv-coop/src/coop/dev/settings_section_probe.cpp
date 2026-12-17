@@ -113,6 +113,7 @@ uint32_t g_changeBefore = 0;
 uint32_t g_applyBefore = 0;
 PC::Aim  g_aim;
 ue_wrap::CachedObjRef g_menu;
+bool        g_applyClassOk = false;    // the Apply member was checked to be a Button
 bool        g_applyChecked = false;    // the Apply button's enabled state was read and said
 bool        g_applySaid = false;       // the Apply press point was said
 bool        g_buildFailed = false;
@@ -391,6 +392,14 @@ void Tick() {
             FinishF(RV::Outcome::Invalid, "the %s widget is gone", LegName(leg));
             return;
         }
+        if (leg == Leg::Apply && !g_applyClassOk) {
+            if (R::ClassNameOf(w) != L"Button") {
+                FinishF(RV::Outcome::Invalid, "the game's %ls is a %ls, not a Button: the screen changed shape", kApplyMember,
+                        calls::Narrow(R::ClassNameOf(w)).c_str());
+                return;
+            }
+            g_applyClassOk = true;
+        }
         if (!g_shot && !ShotTaken(sec)) return;
         const bool popup = leg == Leg::Combo && g_comboPopup;
         if (leg != Leg::Apply && !popup) {
@@ -584,6 +593,8 @@ void Tick() {
 
 void OnFrameTail() {
     if (!Enabled()) return;
+    // After the verdict the watches and the hold are gone and nothing is installed or built again.
+    if (g_step == Step::Done) return;
     watch::Install();
     ServiceBuild();
     Tick();

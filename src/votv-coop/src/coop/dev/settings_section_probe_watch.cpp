@@ -34,6 +34,12 @@ namespace {
 namespace R  = ue_wrap::reflection;
 namespace SG = ue_wrap::script_gate;
 
+// Every callback below runs on the game thread (the VM loop runs the Blueprint handlers there), so Events, Section and the
+// baseline are touched with no lock.
+
+// Held while the watches stand: the gate runs only while something holds it, and this probe runs outside a session.
+std::unique_ptr<SG::Hold> g_hold;
+
 UE_FACT_FN(kRowStart, "settings_section_probe", L"ui_settings_C", L"start", Declared);
 UE_FACT_FN(kRowApply, "settings_section_probe", L"ui_settings_C",
            L"BndEvt__button_apply_K2Node_ComponentBoundEvent_2_OnButtonClickedEvent__DelegateSignature", Declared);
@@ -210,9 +216,7 @@ void InstallOne(W& w) {
 }  // namespace
 
 void Install() {
-    // The gate runs only while something holds it, and this probe runs outside a session.
-    static std::unique_ptr<SG::Hold> hold;
-    if (!hold) hold = std::make_unique<SG::Hold>("settings-section-probe");
+    if (!g_hold) g_hold = std::make_unique<SG::Hold>("settings-section-probe");
     for (W& w : g_w) InstallOne(w);
 }
 
@@ -271,6 +275,14 @@ void Close() {
     const Events& ev = Ev();
     UE_LOGI("%s: handler calls of rows that are not ours: %llu (not logged one by one); of ours inside a call of ours: %llu",
             kTag, static_cast<unsigned long long>(ev.foreign), static_cast<unsigned long long>(ev.ours));
+    // The verdict is the end of the probe: the watches and the gate hold go back, as pause_menu_probe's Release does.
+    for (W& w : g_w) {
+        if (w.registered) SG::UnwatchName(w.row, w.tag, nullptr, w.post);
+        w.registered = false;
+        w.settled = false;
+        w.live = false;
+    }
+    g_hold.reset();
 }
 
 }  // namespace watch

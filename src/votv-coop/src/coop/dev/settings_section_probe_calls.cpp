@@ -95,6 +95,8 @@ bool GetString(void* obj, const wchar_t* cls, const wchar_t* fn, std::wstring& o
     if (!frame.valid() || !ue_wrap::Call(obj, frame)) return false;
     const R::FString s = frame.Get<R::FString>(L"ReturnValue");
     out = s.Data && s.Num > 1 ? std::wstring(s.Data, static_cast<size_t>(s.Num - 1)) : std::wstring();
+    // The returned string is a copy the engine allocated into our frame: it is ours to give back.
+    if (s.Data) R::EngineFree(s.Data);
     return true;
 }
 
