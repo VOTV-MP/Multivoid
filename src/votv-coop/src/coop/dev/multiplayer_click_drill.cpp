@@ -17,12 +17,11 @@ namespace RV = coop::rig_verdict;
 namespace PC = coop::dev::posted_click;
 
 constexpr const char* kTag = "multiplayer-click";
-// The aim, and the wait for the posted press to read as down, are each bounded: past it the drill is INVALID.
+// Each wait on the window procedure (the pointer reaching the button, the press and the release being read) is
+// bounded: past it the drill is INVALID. The verdict FAIL is never a clock: it comes the tick after the release is read.
 constexpr int kBoundTicks = 300;
-// The ticks the release is given to open the browser: the click is delivered by then, so a closed browser is the verdict.
-constexpr int kSettleTicks = 30;
 
-enum class Step { Aim, Down, Held, Up, Settle, Done };
+enum class Step { Aim, Down, Held, Up, Released, Settle, Done };
 
 Step    g_step = Step::Aim;
 int     g_ticks = 0;   // ticks spent in the current step
@@ -98,15 +97,27 @@ void Tick(void* button) {
                 Finish(RV::Outcome::Invalid, "the game window was not found to post to");
                 return;
             }
-            Go(Step::Settle);
+            Go(Step::Released);
             return;
 
-        case Step::Settle:
+        case Step::Released:
             if (ui::server_browser_surface::IsOpen()) {
                 Finish(RV::Outcome::Pass, "the browser opened on the button's own click");
                 return;
             }
-            if (++g_ticks >= kSettleTicks)
+            // The window procedure has processed the release once the held pointer reads it as up; Slate dispatches
+            // the click inside that same message or the next tick, so the verdict waits exactly one more tick.
+            if (ui::native_pointer::LeftDown()) {
+                if (++g_ticks >= kBoundTicks) Finish(RV::Outcome::Invalid, "the posted release never read as up");
+                return;
+            }
+            Go(Step::Settle);
+            return;
+
+        case Step::Settle:
+            if (ui::server_browser_surface::IsOpen())
+                Finish(RV::Outcome::Pass, "the browser opened on the button's own click");
+            else
                 Finish(RV::Outcome::Fail, "the button was clicked and the browser stayed closed");
             return;
 

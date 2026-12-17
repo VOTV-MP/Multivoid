@@ -72,6 +72,7 @@ void DropDead() {
 // Pre-dispatch on ForceLayoutPrepass: a call on one of our buttons is its click, caught and cancelled; any other
 // widget's call passes. The scan compares pointers first and validates only the one that matches.
 bool OnCatcher(void* self, void* /*params*/) {
+    if (!GT::IsGameThread()) return false;
     for (int i = 0; i < g_count; ++i) {
         if (!g_table[i].ref.Is(self)) continue;
         g_table[i].onClicked(self);
@@ -80,13 +81,18 @@ bool OnCatcher(void* self, void* /*params*/) {
     return false;
 }
 
-// Appends the entry naming `button` and the catcher to the OnClicked array at `off`.
+// Appends the entry naming `button` and the catcher to the OnClicked array at `off`, unless it is already there.
 bool AppendEntry(void* button, int32_t off, const R::FName& fnName) {
     struct Header { ScriptDelegate* data; int32_t num; int32_t max; };
     const auto* hdr = reinterpret_cast<const Header*>(static_cast<const uint8_t*>(button) + off);
     std::vector<ScriptDelegate> next;
     if (hdr->data && hdr->num > 0 && hdr->num <= hdr->max) next.assign(hdr->data, hdr->data + hdr->num);
     const int32_t idx = R::InternalIndexOf(button);
+    // An unbind leaves the engine's entry, so a re-bind finds it and adds nothing: one entry is one callback.
+    for (const ScriptDelegate& d : next)
+        if (d.objectIndex == idx && d.functionName.ComparisonIndex == fnName.ComparisonIndex &&
+            d.functionName.Number == fnName.Number)
+            return true;
     next.push_back(ScriptDelegate{idx, R::AllocateSlotSerial(idx), fnName});
     return save_record::ReplaceArray(button, off, next.data(), static_cast<int32_t>(next.size()),
                                      static_cast<int32_t>(sizeof(ScriptDelegate)));
