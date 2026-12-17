@@ -51,6 +51,10 @@ constexpr wchar_t kTyped[] = L"MV";
 enum class Arm : int { Bound = 0, Unbound = 1, BoxClick = 2 };
 constexpr int kArmCount = 3;
 const char* const kArmName[kArmCount] = {"bound", "unbound", "box_click"};
+// Each arm runs twice, the button arms first: the first widget a process adds to the panel has been seen never to
+// lay out (the text-box ladder's first box, this probe's first run), so an arm keeps its last VALID reading.
+constexpr int kOrder[] = {0, 1, 2, 0, 1, 2};
+constexpr int kStepCount = static_cast<int>(sizeof(kOrder) / sizeof(kOrder[0]));
 
 enum class Phase { Idle, Build, Aim, Down, Held, Up, Settle, Typed, Done };
 
@@ -62,7 +66,8 @@ struct Reading {
 };
 
 Phase       g_phase = Phase::Idle;
-int         g_arm = 0;
+int         g_step = 0;   // index into kOrder
+int         g_arm = 0;    // kOrder[g_step], the arm running
 int         g_clicks = 0;
 int         g_waited = 0;
 void*       g_widget = nullptr;
@@ -142,16 +147,16 @@ void Finish() {
 
 void NextArm() {
     Cleanup();
-    ++g_arm;
-    if (g_arm >= kArmCount) { Finish(); return; }
+    ++g_step;
+    if (g_step >= kStepCount) { Finish(); return; }
+    g_arm = kOrder[g_step];
     g_phase = Phase::Build;
 }
 
 // An arm that could not run says so; INVALID is the instrument's, not the widget's.
 void ArmInvalid(const char* why) {
     UE_LOGE("[native_click_probe] ARM %s: INVALID -- %s | aimed=%s", kArmName[g_arm], why, g_aimed);
-    g_read[g_arm] = Reading{};
-    g_read[g_arm].aimed = g_aimed;
+    if (!g_read[g_arm].valid) g_read[g_arm].aimed = g_aimed;   // a valid reading from the other pass stands
     NextArm();
 }
 
