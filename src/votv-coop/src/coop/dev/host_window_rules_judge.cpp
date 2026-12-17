@@ -56,6 +56,15 @@ const GR::RuleField* Find(const std::vector<GR::RuleField>& v, const std::string
 // that is not loaded reads back as null and the re-save drops it (the save's `GameMode` is one, the path of the gamemode
 // actor of the world it was saved in). A path the engine does resolve, an object reference ADDED to the rewritten file, any
 // other type, and any differing value is a FAIL. Each tolerated property is named once in the log.
+// Whether the engine holds an object at `path`, asked once per distinct path within one judgement (FirstDifference clears it):
+// each ask is one pass over the object array.
+std::map<std::wstring, bool> g_heldMemo;
+bool Held(const std::wstring& path) {
+    const auto it = g_heldMemo.find(path);
+    if (it != g_heldMemo.end()) return it->second;
+    return g_heldMemo.emplace(path, ue_wrap::loaded_object::IsHeld(path)).first->second;
+}
+
 bool SameAsDefault(const GM::TopProperty& p, const char* where, bool dropped) {
     std::string why;
     const SB::DefaultCmp cmp = SB::CompareToSlotDefault(p.name, p.type, p.bytes);
@@ -63,7 +72,7 @@ bool SameAsDefault(const GM::TopProperty& p, const char* where, bool dropped) {
         why = "equals the class default";
     } else if (dropped && cmp == SB::DefaultCmp::Unjudged && p.type == L"ObjectProperty") {
         std::wstring path;
-        if (!GM::DecodeFString(p.bytes, path) || path.empty() || ue_wrap::loaded_object::IsHeld(path)) return false;
+        if (!GM::DecodeFString(p.bytes, path) || path.empty() || Held(path)) return false;
         why = "is a reference to '" + coop::text::ToUtf8(path) + "', an object the engine does not hold at the menu, null once "
               "the game loads it";
     } else {
@@ -173,7 +182,7 @@ std::string LeafDifference(const GM::TopProperty& before, const GM::TopProperty&
             std::wstring is;
             const bool dropped = !now || (GM::DecodeFString(now->bytes, is) && (is.empty() || is == L"None"));
             if (dropped) {
-                if (ue_wrap::loaded_object::IsHeld(was)) {
+                if (Held(was)) {
                     return where + " held the object '" + coop::text::ToUtf8(was) +
                            "', which the engine holds at the menu, and the re-save dropped it";
                 }
@@ -197,6 +206,7 @@ std::string LeafDifference(const GM::TopProperty& before, const GM::TopProperty&
 // The first top-level property but the rules that is not the same in both files, said in words; empty when
 // every one is.
 std::string FirstDifference(const std::vector<GM::TopProperty>& before, const std::vector<GM::TopProperty>& after) {
+    g_heldMemo.clear();
     for (const GM::TopProperty& b : before) {
         if (b.name == kRulesProperty) continue;
         const auto it = std::find_if(after.begin(), after.end(),

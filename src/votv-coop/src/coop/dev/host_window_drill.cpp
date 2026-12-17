@@ -100,9 +100,16 @@ bool ExistingArm() { return RulesArm() && WhichArm() != Arm::RulesNew; }
 // The mode arms host a new world in a game mode, set by the arm's own name or by a click on a pill.
 bool ModeArm() { return WhichArm() >= Arm::ModeBoot; }
 const char* Tag() { return RulesArm() ? kRulesTag : ModeArm() ? kModeTag : kTag; }
-// `mode_boot_<n>`: the ordinal n, which the window is set to without a click.
+// `mode_boot_<n>`: the ordinal n, which the window is set to without a click. -1 when what follows the prefix is not digits
+// naming a game mode, which ends the run INVALID (never ordinal 0, which is Story).
 int BootOrdinal() {
-    static const int n = std::atoi(coop::config::ResolveEnum(::coop::config_registry::rows::host_window_drill).c_str() + 10);
+    static const int n = [] {
+        const std::string arm = coop::config::ResolveEnum(::coop::config_registry::rows::host_window_drill);
+        const std::string digits = arm.size() > 10 ? arm.substr(10) : std::string();
+        if (digits.empty() || digits.size() > 2 || digits.find_first_not_of("0123456789") != std::string::npos) return -1;
+        const int ordinal = std::atoi(digits.c_str());
+        return ue_wrap::game_mode::IsValid(ordinal) ? ordinal : -1;
+    }();
     return n;
 }
 
@@ -304,6 +311,10 @@ void StartModeArm() {
     HN::SetNameForDrill(MJ::kWorldName);
     if (WhichArm() == Arm::ModeBoot || WhichArm() == Arm::RedModeMapOff) {
         g_modeWant = WhichArm() == Arm::ModeBoot ? BootOrdinal() : ue_wrap::game_mode::kSandbox;
+        if (g_modeWant < 0) {
+            Finish(RV::Outcome::Invalid, "the arm's name 'mode_boot_<n>' carries no game mode ordinal");
+            return;
+        }
         HN::ChooseForDrill(g_modeWant);
         g_modeMap.clear();
         if (g_modeWant == ue_wrap::game_mode::kSandbox) {

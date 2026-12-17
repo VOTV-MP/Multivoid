@@ -85,6 +85,11 @@ void SetSink(Sink sink);
 // is a synchronous disk sync, and avoiding per-line flushing is the whole point of the buffer.
 void Flush();
 
+// The process is exiting (DllMain's detach, under the loader lock, every other thread dead): from here a write or a flush
+// takes the log's lock only when it is free, never waits for it, and drops its line when it is not, and the sink is not
+// called. The flusher thread may have been killed holding the lock, and waiting on it would hang the exit. One-way.
+void BeginProcessExit();
+
 // The full paths of the live log and of the file the previous run's log was kept as (the live
 // name with `.prev.log` for `.log`, `.prev` appended otherwise). The live log is the PID-named
 // fallback (`multivoid.<PID>.log`) when another process of this install still writes the usual

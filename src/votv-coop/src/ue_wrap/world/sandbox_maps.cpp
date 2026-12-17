@@ -38,6 +38,7 @@ bool Read(std::vector<std::wstring>& out) {
     struct RawArray { uint8_t* data; int32_t num; int32_t max; };
     const RawArray arr = f.Get<RawArray>(L"maps");
     if (!arr.data || arr.num <= 0) {
+        if (arr.data) R::EngineFree(arr.data);   // an empty answer may still own a buffer
         UE_LOGW("sandbox_maps: getSandboxMaps answered no maps");
         return false;
     }

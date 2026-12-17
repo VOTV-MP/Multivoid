@@ -8,6 +8,7 @@
 
 #include "bootstrap/detach.h"
 #include "ue_wrap/core/gc_pin.h"
+#include "ue_wrap/core/log.h"
 #include "coop/session/shutdown.h"
 
 #include <windows.h>
@@ -20,6 +21,8 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {
         ::DisableThreadLibraryCalls(module);
     } else if (reason == DLL_PROCESS_DETACH) {
+        // The log first: from here no write waits on its lock, which the flusher thread may have died holding.
+        ue_wrap::log::BeginProcessExit();
         // What the loader asked to be said at detach: the final vtable-dispatch tally (one log line; the
         // list is empty when the cppmod lane never ran). Before DoShutdown so the line lands even if the
         // logger is torn down there someday.

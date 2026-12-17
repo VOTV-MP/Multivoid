@@ -441,9 +441,13 @@ void DriveHostBootIfPending() {
             // Do not strand the player on a blank menu: drop the cover, surface the failure, return
             // to the menu.
             coop::join_progress::Reset();
+            // A refused level says why (a map the game does not ship, a level it does not let a save sit on): the
+            // player's status carries the reason the log has.
+            const std::wstring why = ue_wrap::engine::LoadRefusal();
             coop::session_manager::SetHostStatus(
-                b->ph.save.newGame ? "Host failed: could not create the new save"
-                                   : "Host failed: could not load that save");
+                !why.empty() ? "Host failed: " + coop::text::ToUtf8(why)
+                : b->ph.save.newGame ? "Host failed: could not create the new save"
+                                     : "Host failed: could not load that save");
             ReturnToMenuAfterFailedHost();
             return;
         }

@@ -127,7 +127,9 @@ void DoShutdown() {
 void FlushLogAtProcessExit() {
     // See the header for the census of what this deliberately does NOT do and why. Everything
     // here must be safe under the loader lock with every other thread already terminated: no
-    // mutex, no join, no socket, no hook teardown, no sleep.
+    // join, no socket, no hook teardown, no sleep, and no wait on a mutex: the log's own lock is
+    // taken only when free (ue_wrap::log::BeginProcessExit, set by DllMain first), since its
+    // flusher thread may have been killed holding it.
     //
     // The flag first, and via the same atomic DoShutdown uses -- it costs nothing and it means
     // any thread that somehow survived stops on its next check.

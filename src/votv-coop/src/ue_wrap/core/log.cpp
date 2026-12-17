@@ -56,6 +56,17 @@ wchar_t g_prevPath[MAX_PATH] = {};
 // state is guarded by g_lock.
 constexpr DWORD kFlushIntervalMs = 1000;
 bool g_dirty = false;
+// Set once by BeginProcessExit, read by every writer without the lock.
+std::atomic<bool> g_exiting{false};
+
+// The writer's and the flusher's take of g_lock. At process exit every other thread is already dead, and the flusher may
+// have died holding the lock mid-sync: the exit path never blocks on it, takes it only when free, and drops its write when
+// it is not (the lines already synced are all the file will hold).
+bool TakeLock() {
+    if (g_exiting.load(std::memory_order_acquire)) return g_file && ::TryEnterCriticalSection(&g_lock);
+    ::EnterCriticalSection(&g_lock);
+    return true;
+}
 // The line stamps are the local clock's time of day alone, so the file says which day and which offset from UTC they
 // are: once in its header and again on the line where either changes (midnight, a daylight-saving shift). Under g_lock.
 int g_clockHour = -1;      // the last line's local hour and DST flag (hour * 2 + isdst): the date and offset are
@@ -199,10 +210,11 @@ int SlotOf(Level level) { return level == Level::Info ? 0 : level == Level::Warn
 
 }  // namespace
 
+void BeginProcessExit() { g_exiting.store(true, std::memory_order_release); }
+
 void Flush() {
-    EnsureOpen();
-    if (!g_file) return;
-    ::EnterCriticalSection(&g_lock);
+    if (!g_exiting.load(std::memory_order_acquire)) EnsureOpen();
+    if (!g_file || !TakeLock()) return;
     std::fflush(g_file);
     g_dirty = false;
     ::LeaveCriticalSection(&g_lock);
@@ -281,7 +293,7 @@ static std::string FormatV(const char* fmt, va_list args) {
 
 // The write itself, file and sink: never held.
 static void EmitV(Level level, const char* fmt, va_list args0) {
-    EnsureOpen();
+    if (!g_exiting.load(std::memory_order_acquire)) EnsureOpen();
     if (!g_file) return;
 
     // Format the message body once into a local buffer, so it can go to the file and to the sink
@@ -374,7 +386,7 @@ static void EmitV(Level level, const char* fmt, va_list args0) {
     localtime_s(&tm, &now);
     std::strftime(ts, sizeof(ts), "%H:%M:%S", &tm);
 
-    ::EnterCriticalSection(&g_lock);
+    if (!TakeLock()) return;
     // A new local hour may be a new date or a new offset (midnight, a daylight-saving shift): said in a line of its own.
     if (tm.tm_hour * 2 + (tm.tm_isdst > 0 ? 1 : 0) != g_clockHour) {
         g_clockHour = tm.tm_hour * 2 + (tm.tm_isdst > 0 ? 1 : 0);
@@ -397,7 +409,9 @@ static void EmitV(Level level, const char* fmt, va_list args0) {
     ::LeaveCriticalSection(&g_lock);
 
     // Mirror to the sink outside our critical section, so the console's own lock can never be
-    // held under ours (no lock-order inversion). The sink must not log.
+    // held under ours (no lock-order inversion). The sink must not log. Not at process exit: the sink may take a lock
+    // a dead thread holds.
+    if (g_exiting.load(std::memory_order_acquire)) return;
     if (Sink s = g_sink.load(std::memory_order_acquire)) s(level, line);
 }
 

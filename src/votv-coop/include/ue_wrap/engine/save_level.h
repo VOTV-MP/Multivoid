@@ -26,10 +26,14 @@ struct Opening {
     std::wstring why;       // for the log: which rule picked it
 };
 
-// The opening of `save` (a loaded saveSlot_C). False, with `refusal` naming why, when no level can honestly be opened: the
+// What Resolve found. Retry is an answer that is not there yet (the function library or the asset registry is not ready):
+// the poll asks again, `refusal` says what is awaited, and nothing is latched. Refused is final.
+enum class Result { Resolved, Retry, Refused };
+
+// The opening of `save` (a loaded saveSlot_C). Refused, with `refusal` naming why, when no level can honestly be opened: the
 // fields do not resolve, the save names no map, the game does not let a save sit on its saved level, the registry holds no
-// such map or could not be asked.
-bool Resolve(void* save, Opening& out, std::wstring& refusal);
+// such map. Retry when the game's own answer cannot be had yet.
+Result Resolve(void* save, Opening& out, std::wstring& refusal);
 
 // Opens `level` by calling lib_C::loadLevel(level, <the game's option>, clearSubArea = true) on the game's own function
 // library, the call ui_saveSlots makes for its Load button. False when the function or the live gamemode (its world

@@ -29,6 +29,9 @@ bool LoadStorySave(const wchar_t* slot, int forceGameMode = -1);
 // reason was logged as an error, and the poll that reads this must stop asking. Cleared by ResetCachedSave. Any thread.
 bool LoadRefused();
 
+// The reason LoadRefused is set, for the player-facing status; empty while it is not. Any thread.
+std::wstring LoadRefusal();
+
 // Drop the cached USaveGame* and the GameMode latch so a second in-process LoadStorySave re-loads
 // from disk. Game thread.
 void ResetCachedSave();

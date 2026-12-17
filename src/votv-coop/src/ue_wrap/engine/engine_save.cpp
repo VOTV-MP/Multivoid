@@ -20,6 +20,7 @@
 #include <atomic>
 #include <cstdint>
 #include <cstring>
+#include <mutex>
 #include <string>
 #include <utility>
 #include <vector>
@@ -57,6 +58,10 @@ int32_t g_campaignWorldIdx = -1;
 std::wstring g_openLevel;
 bool g_openResolved = false;
 std::atomic<bool> g_loadRefused{false};
+// The refusal's reason, written under the mutex before the flag is set, read under it by any thread.
+std::mutex g_refusalMutex;
+std::wstring g_loadRefusal;
+bool g_openRetrySaid = false;   // the one line about an answer that is not there yet, per campaign
 
 // StartFreshGame's pseudo-slot: the blank save is registered under this name, which doubles as
 // that path's campaign identity.
@@ -180,8 +185,19 @@ bool PlanOpenLevel(void* save, const wchar_t* slot, std::wstring& level) {
     if (!g_openResolved) {
         ue_wrap::save_level::Opening opening;
         std::wstring refusal;
-        if (!ue_wrap::save_level::Resolve(save, opening, refusal)) {
+        const ue_wrap::save_level::Result found = ue_wrap::save_level::Resolve(save, opening, refusal);
+        if (found == ue_wrap::save_level::Result::Retry) {
+            // Not a refusal: the game's answer is not there yet, and the next poll asks again.
+            if (!g_openRetrySaid) UE_LOGW("engine_save: slot '%ls' waits to open: %ls", slot, refusal.c_str());
+            g_openRetrySaid = true;
+            return false;
+        }
+        if (found == ue_wrap::save_level::Result::Refused) {
             UE_LOGE("engine_save: REFUSING to open slot '%ls': %ls", slot, refusal.c_str());
+            {
+                std::lock_guard<std::mutex> lock(g_refusalMutex);
+                g_loadRefusal = refusal;
+            }
             g_loadRefused.store(true);
             return false;
         }
@@ -217,10 +233,18 @@ BootWorldView SurveyBootWorld(const char* who) {
                  : ue_wrap::world_identity::WorldKind::Unknown;
 
     // (a) Already in gameplay: a live mainPlayer_C of the current world, in a world the game's own flags call gameplay.
-    // Where the player stands says nothing: the empty template map (Untitled_0) puts it at the origin for good, and a
-    // saved world's position is set by loadObjects inside the same begin play that sets the interface the kind reads
-    // (no latent step between them, and this poll runs outside that dispatch), so the kind is Gameplay only once the
-    // player is where the game will put it.
+    // Where the player stands says nothing: the empty template map (Untitled_0) puts it at the origin for good, because a
+    // blank save's zero playerTransform skips transformToPlayer (mainGamemode.cpp:15960-15970). A saved world's player is
+    // placed by loadObjects, and the begin play's control-flow graph (ExecuteUbergraph_mainGamemode, entry 18325) orders it
+    // after the interface the kind reads, in one synchronous pass: the sequence at 34435 pushes its pins 34656, 35253,
+    // 35390 and 57568 in that order, so 57568 runs first (57573 pushes 59280, the level-name switch; 59468 stores
+    // playerInterface), then pin 35390, whose fall code (35445, save_gameInst valid: JumpTrue 35510) runs 57436 and the
+    // pushed chains back to the push at 35425, loadObjects (40542), which calls transformToPlayer, teleportWObackrooms,
+    // K2_SetActorLocation, none of them latent. The Delay nodes met on the way (42763, 43088, 47620, 47712, 48005, 60748)
+    // are each followed by an EX_PopExecutionFlow (42817, 43142, 47674, 47766, 48059, 60802): the delayed work resumes
+    // elsewhere and the flow goes on to the next pushed pin, so none of them holds loadObjects back; the Delay(0) at 36355
+    // is the bottom of pin 35390's stack and runs after it. This poll is a task that runs only at an outermost dispatch,
+    // never inside that pass, so the kind is Gameplay only once the player is where the game will put it.
     if (void* lp = R::FindObjectByClass(P::name::MainPlayerClass)) {
         const bool pawnLive = R::IsLive(lp);  // fresh-pointer guard BEFORE the WorldOf deref
         void* pawnWorld = (pawnLive && readerUp) ? ue_wrap::world_identity::WorldOf(lp) : nullptr;
@@ -460,9 +484,17 @@ void ResetCachedSave() {
     g_openResolved = false;
     g_openLevel.clear();
     g_loadRefused.store(false);
+    g_openRetrySaid = false;
+    std::lock_guard<std::mutex> lock(g_refusalMutex);
+    g_loadRefusal.clear();
 }
 
 bool LoadRefused() { return g_loadRefused.load(); }
+
+std::wstring LoadRefusal() {
+    std::lock_guard<std::mutex> lock(g_refusalMutex);
+    return g_loadRefusal;
+}
 
 void SetSaveObjectReadyHook(SaveObjectReadyHook hook) {
     // Idempotent: the inventory layer re-calls this every pump tick, so it acts and logs only when

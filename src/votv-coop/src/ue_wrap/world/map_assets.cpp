@@ -7,6 +7,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 
+#include <chrono>
 #include <cstdint>
 #include <cstring>
 #include <cwctype>
@@ -32,6 +33,7 @@ std::wstring Lower(std::wstring s) {
 // One walk over every asset under /Game, keeping the World assets. The registry object comes from the helper library's
 // GetAssetRegistry (a TScriptInterface, whose first word is the object); the query is IAssetRegistry::GetAssetsByPath.
 bool Build() {
+    const auto started = std::chrono::steady_clock::now();
     void* const helpers = R::FindClassDefaultObject(L"AssetRegistryHelpers");
     void* const getRegistry = helpers ? R::FindFunction(R::ClassOf(helpers), L"GetAssetRegistry") : nullptr;
     void* const iface = R::FindClass(L"AssetRegistry");
@@ -76,6 +78,7 @@ bool Build() {
     struct RawArray { uint8_t* data; int32_t num; int32_t max; };
     const RawArray arr = f.Get<RawArray>(L"OutAssetData");
     if (!arr.data || arr.num <= 0) {
+        if (arr.data) R::EngineFree(arr.data);   // an empty answer may still own a buffer
         UE_LOGW("map_assets: GetAssetsByPath('%ls') returned no assets", kScanRoot);
         return false;
     }
@@ -96,7 +99,9 @@ bool Build() {
     // The array's buffer is the engine's and goes back to its allocator; the rows' tag maps keep their references, which
     // the one walk of the process leaves, as the class resolver's walk does.
     R::EngineFree(arr.data);
-    UE_LOGI("map_assets: asset registry walk of %ls: %d assets, %zu maps", kScanRoot, arr.num, g_maps.size());
+    const long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count();
+    UE_LOGI("map_assets: asset registry walk of %ls: %d assets, %zu maps, %lld ms (the one walk of the process)", kScanRoot,
+            arr.num, g_maps.size(), ms);
     return !g_maps.empty();
 }
 

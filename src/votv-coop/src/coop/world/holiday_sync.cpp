@@ -5,6 +5,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/net/session.h"
+#include "coop/session/world_load_episode.h"
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/script_gate.h"
@@ -101,12 +102,18 @@ void SayUnknown(const std::string& text) {
             CR::ValueForLog(CR::FindRow("world.holidays"), text).c_str());
 }
 
-// CLIENT, PRE of the gamemode's setJolly: the host's set replaces the body. A world the game's own mode says is not gameplay
-// (the menu, which runs the same chain) is nobody's world and does not take it. This body runs inside the gamemode's begin play,
-// before its mode may have said anything (world_identity's kind is Unknown then), so an undecided world takes it: a client in a
-// session is loading the host's world.
+// CLIENT, PRE of the gamemode's setJolly: the host's set replaces the body. This body runs inside the gamemode's begin play,
+// before the game mode has said anything: its pin is pushed after the pin that holds the level-name switch and loadObjects,
+// so it runs first (ExecuteUbergraph_mainGamemode, setJolly at 28137 after the pin of 26624), and the world's kind is
+// Unknown whatever the world is, the menu's and preLoad's included, and `editor` is not set yet. So the kind cannot say
+// whose world this is; the session's own fact does: the join's world load is pending (the request that awaits this world's
+// loadObjects, coop/session/world_load_episode), or the world already reads Gameplay. A world the game says is not
+// gameplay, or an undecided one no join is loading (the menu, preLoad), is nobody's world and does not take the set.
 sg::Verdict OnSetJollyPre(const sg::Call& call) {
-    if (SyncOff() || !call.object || !IsClientSession() || ue_wrap::world_identity::KindOfWorldOf(call.object) == ue_wrap::world_identity::WorldKind::Other)
+    if (SyncOff() || !call.object || !IsClientSession()) return sg::Verdict::Run;
+    const ue_wrap::world_identity::WorldKind kind = ue_wrap::world_identity::KindOfWorldOf(call.object);
+    if (kind == ue_wrap::world_identity::WorldKind::Other) return sg::Verdict::Run;
+    if (kind != ue_wrap::world_identity::WorldKind::Gameplay && !coop::world_load_episode::AwaitingSaveReplay())
         return sg::Verdict::Run;
     GM::Holidays set;
     std::string text;

@@ -171,18 +171,19 @@ void PaintWorldRow(int i) {
                  i < static_cast<int>(g_saves.size()) && g_saves[static_cast<size_t>(i)].versionConflict);
 }
 
-// Every row: for a new list or a new choice, which change what several rows show.
+// The New game panel is the one on screen: New game is chosen and the rules tab is not covering it.
+bool NewGameUp() { return SlotIndex() < 0 && !HU::Shown(); }
+
+// Every row: for a new list or a new choice, which change what several rows show. The New game panel paints only while it
+// is the one on screen.
 void RepaintAll() {
     PaintWorldRow(-1);
     for (int i = 0; i < g_visibleSaves; ++i) PaintWorldRow(i);
     HD::Repaint();
     HU::Repaint();
     HC::Repaint();
-    HN::Repaint();
+    if (NewGameUp()) HN::Repaint();
 }
-
-// The New game panel is the one on screen: New game is chosen and the rules tab is not covering it.
-bool NewGameUp() { return SlotIndex() < 0 && !HU::Shown(); }
 
 // The detail panel for the chosen world, and the rules of the save Next would host. A change of
 // panel moves the footer, so the fit probe measures again.

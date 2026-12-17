@@ -18,6 +18,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <algorithm>
+#include <cctype>
 #include <cwctype>
 #include <optional>
 #include <string>
@@ -153,13 +154,25 @@ void SetReason(const std::wstring& text) {
     E::SetWidgetVisibility(g_reason, text.empty() ? 1 : 0);
 }
 
-// A name safe as a file name: what Windows refuses in one is dropped, a name that ends in a dot or a space has them
-// trimmed (the file system would drop them on its own and the slot would then be named otherwise than listed), and
-// the ends lose their blanks.
+// Whether `stem` (a file name up to its first dot) is one of the names Windows keeps for devices, with or without an
+// extension after it: CON, PRN, AUX, NUL, COM1-9, LPT1-9, in any case.
+bool IsDeviceName(const std::string& stem) {
+    std::string up;
+    for (const char ch : stem) up.push_back(static_cast<char>(std::toupper(static_cast<unsigned char>(ch))));
+    while (!up.empty() && up.back() == ' ') up.pop_back();
+    if (up == "CON" || up == "PRN" || up == "AUX" || up == "NUL") return true;
+    return up.size() == 4 && (up.compare(0, 3, "COM") == 0 || up.compare(0, 3, "LPT") == 0) && up[3] >= '1' && up[3] <= '9';
+}
+
+// A name safe as a file name: what Windows refuses in one is dropped (the characters below 0x20 among them), a name that
+// ends in a dot or a space has them trimmed (the file system would drop them on its own and the slot would then be named
+// otherwise than listed), the ends lose their blanks, and a device name (CON, NUL, COM1...) gets a leading underscore so
+// the save is a file.
 std::string TidyName(const std::string& typed) {
     const std::string clean = coop::text::SanitizeUtf8(typed.data(), typed.size());
     std::string out;
     for (const char ch : clean) {
+        if (static_cast<unsigned char>(ch) < 0x20) continue;
         switch (ch) {
         case '\\': case '/': case ':': case '*': case '?': case '"': case '<': case '>': case '|': continue;
         default: out.push_back(ch);
@@ -169,6 +182,7 @@ std::string TidyName(const std::string& typed) {
     if (first == std::string::npos) return std::string();
     out.erase(0, first);
     while (!out.empty() && (out.back() == ' ' || out.back() == '\t' || out.back() == '.')) out.pop_back();
+    if (IsDeviceName(out.substr(0, out.find('.')))) out.insert(out.begin(), '_');
     return out;
 }
 

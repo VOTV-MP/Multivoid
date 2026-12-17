@@ -28,6 +28,9 @@ namespace {
 std::atomic<void*>    g_currentWorld{nullptr};
 std::atomic<uint32_t> g_generation{1};   // 0 is reserved for "never stamped"
 std::atomic<bool>     g_degraded{false};
+// The game mode's own fields (isMainMenu, editor, playerInterface) did not resolve on mainGamemode_C: the kind can never be
+// decided, which is a recook as much as a missing OwningWorld is, and is said so.
+std::atomic<bool>     g_gameModeFieldsMissing{false};
 std::atomic<WorldKind> g_worldKind{WorldKind::Unknown};
 
 // Game thread only.
@@ -149,13 +152,14 @@ void* CurrentPlayerController_() {
 // `editor` in its no-save branch (mainGamemode.cpp:2954-3016, :2974), the game's own "began with no save" flag, and the
 // preload world takes that branch though it takes the non-menu one of the switch. Measured on the rig: preLoad editor=1,
 // slotName empty, save_gameInst none; the menu editor=1; a world loaded from a save editor=0, slotName set, save_gameInst
-// valid. So Gameplay is a mainGamemode_C that is not the menu, has run the switch, and has editor false. A decided world is
-// remembered, so the read is one pointer compare while it stands. Game thread only.
+// valid. So Gameplay is a mainGamemode_C that is not the menu, has run the switch, and has editor false. Game thread only.
 WorldKind ClassifyWorld(void* world) {
-    static void*     sWorld = nullptr;   // the last world decided, and what it was decided as
-    static WorldKind sKind  = WorldKind::Unknown;
-    if (world == sWorld) return sKind;
-    if (g_authorityOff < 0) return WorldKind::Unknown;
+    // Not memoised by the world's address: a freed world's address is reused by the next one, and a bare pointer key served
+    // the dead world's kind to its successor. The read is three byte reads and a class lookup, at the refresh's 10 Hz. The
+    // three field offsets are resolved on the first mainGamemode_C and latched, and a missing one is the loud failure below,
+    // not an Unknown that retries at 10 Hz forever; EnsureResolved asks the native classes only, and a blueprint class is
+    // not loaded yet when the first world stamp is made, so they are not resolved there.
+    if (g_authorityOff < 0 || g_gameModeFieldsMissing.load(std::memory_order_relaxed)) return WorldKind::Unknown;
     void* const gm = *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(world) + g_authorityOff);
     if (!gm || !R::IsLive(gm)) return WorldKind::Unknown;
     void* const gmBase = R::FindClass(P::name::GamemodeClass);
@@ -168,16 +172,20 @@ WorldKind ClassifyWorld(void* world) {
         if (sMenuOff < 0) R::FindBoolProperty(gmCls, L"isMainMenu", sMenuOff, sMenuMask);
         if (sEditorOff < 0) R::FindBoolProperty(gmCls, L"editor", sEditorOff, sEditorMask);
         if (sUiOff < 0) sUiOff = R::FindPropertyOffset(gmCls, L"playerInterface");
-        // The names moved: said by the probe, never guessed.
-        if (sMenuOff < 0 || sUiOff < 0 || sEditorOff < 0) return WorldKind::Unknown;
+        if (sMenuOff < 0 || sUiOff < 0 || sEditorOff < 0) {
+            // The names moved: said once, and the identity is degraded; the kind is never guessed.
+            UE_LOGE("world_identity: DEGRADED -- mainGamemode_C::isMainMenu=%d editor=%d playerInterface=%d (-1 = not found): "
+                    "no world's kind can be decided, so every Gameplay or Other gate stays closed. A game recook that "
+                    "renamed one of these fields looks exactly like this.", sMenuOff, sEditorOff, sUiOff);
+            g_gameModeFieldsMissing.store(true, std::memory_order_relaxed);
+            return WorldKind::Unknown;
+        }
         const uint8_t* const at = static_cast<const uint8_t*>(gm);
         void* const ui = *reinterpret_cast<void* const*>(at + sUiOff);
         if ((at[sMenuOff] & sMenuMask) != 0) kind = WorldKind::Other;
         else if (!ui || !R::IsLive(ui)) return WorldKind::Unknown;
         else kind = (at[sEditorOff] & sEditorMask) != 0 ? WorldKind::Other : WorldKind::Gameplay;
     }
-    sWorld = world;
-    sKind  = kind;
     return kind;
 }
 
@@ -314,12 +322,14 @@ bool AddWorldChangeListener(WorldChangeFn fn) {
 
 WorldKind CurrentWorldKind() {
     // The same shape as CurrentWorld: the game thread drives the refresh, everyone else reads the
-    // publish, so a consumer that only asks for the kind still keeps the memo warm.
+    // publish, so a consumer that only asks for the kind still keeps the refresh going.
     if (ue_wrap::game_thread::IsGameThread()) RefreshOnGameThread_();
     return g_worldKind.load(std::memory_order_relaxed);
 }
 
-bool Degraded() { return g_degraded.load(std::memory_order_relaxed); }
+bool Degraded() {
+    return g_degraded.load(std::memory_order_relaxed) || g_gameModeFieldsMissing.load(std::memory_order_relaxed);
+}
 
 // The dev instrument. The design that consumes this module rests on one measured premise:
 // that the local player's controller field moves at a solo quit-to-menu. Pass means that
