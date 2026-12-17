@@ -15,4 +15,7 @@ namespace coop::dev::drill_cursor {
 // Game thread (a drill arms it where it takes the pointer).
 void EnsureInstalled();
 
+// Whether the detour is in place: a verdict that depends on the game seeing the held point says which it had.
+bool Installed();
+
 }  // namespace coop::dev::drill_cursor

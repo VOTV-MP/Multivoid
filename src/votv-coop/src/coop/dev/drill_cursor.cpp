@@ -20,6 +20,7 @@ using GetCursorPosFn = BOOL(WINAPI*)(LPPOINT);
 
 GetCursorPosFn    g_trampoline = nullptr;
 std::atomic<bool> g_answered{false};   // the one-time "answered a held point" line
+bool              g_installed = false;
 
 bool Armed() {
     static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::drill_cursor);
@@ -27,8 +28,9 @@ bool Armed() {
 }
 
 // Any thread: reads native_pointer's atomics and the window handle, calls no engine function, and logs only the first
-// held answer. native_pointer::Client calls ::GetCursorPos itself when the pointer is NOT held, which re-enters this
-// detour with Held() false and passes through to the trampoline; held, it never calls it, so there is no recursion.
+// held answer. Not held, Held() ends the test and Client is never called. Only a Release between Held() and Client makes
+// Client call ::GetCursorPos itself, which re-enters this detour once, with Held() false, and passes through to the
+// trampoline: one level deep, so there is no recursion.
 BOOL WINAPI Detour(LPPOINT out) {
     long cx = 0, cy = 0;
     if (out && ui::native_pointer::Held() && ui::native_pointer::Client(cx, cy)) {
@@ -63,7 +65,10 @@ void EnsureInstalled() {
         UE_LOGE("[drill_cursor] the GetCursorPos detour did not install");
         return;
     }
+    g_installed = true;
     UE_LOGW("drill_cursor: installed on user32!GetCursorPos");
 }
+
+bool Installed() { return g_installed; }
 
 }  // namespace coop::dev::drill_cursor

@@ -223,16 +223,38 @@ void Finish() {
     g_phase = Phase::Done;
 }
 
-// A rung that could not be set up says so and the ladder moves on: an INVALID rung is the
-// instrument's, not the widget's.
-void RungInvalid(const char* why) {
-    UE_LOGE("[native_text_probe] RUNG %s %s: INVALID -- %s", kRungs[Cur()].tag,
-            kRungs[Cur()].name, why);
-    g_result[g_step] = "INVALID";
-    Cleanup();
+// The main menu is UIOnly and the mode is not readable through reflection, so a rung that
+// changed it puts the menu's own mode back: UIOnly with no widget to focus.
+const char* RestoreInputMode(const Rung& r) {
+    if (r.focus != Focus::InputMode) return "";
+    return (g_pc && CallSetInputModeUiOnly(g_pc, nullptr)) ? " | restored UIOnly(null)" : " | RESTORE FAILED";
+}
+
+void Advance() {
     ++g_step;
     g_phase = (g_step >= kStepCount) ? Phase::Done : Phase::Build;
     if (g_phase == Phase::Done) Finish();
+}
+
+// A rung that could not be set up says so and the ladder moves on: an INVALID rung is the
+// instrument's, not the widget's.
+void RungInvalid(const char* why) {
+    UE_LOGE("[native_text_probe] RUNG %s %s: INVALID -- %s%s", kRungs[Cur()].tag,
+            kRungs[Cur()].name, why, RestoreInputMode(kRungs[Cur()]));
+    g_result[g_step] = "INVALID";
+    Cleanup();
+    Advance();
+}
+
+// The panel the rung's box sits in is gone or replaced: the box belongs to a screen that has been rebuilt, so
+// nothing is written to it; only the input mode, which is the player controller's, is put back.
+void RungAbandoned(const char* why) {
+    UE_LOGE("[native_text_probe] RUNG %s %s: INVALID -- %s%s", kRungs[Cur()].tag,
+            kRungs[Cur()].name, why, RestoreInputMode(kRungs[Cur()]));
+    g_result[g_step] = "INVALID";
+    g_box = nullptr;
+    g_panel = nullptr;
+    Advance();
 }
 
 // The rung's focus step, then its keys. False means the rung went INVALID (already reported).
@@ -284,12 +306,7 @@ void ReadRung(const Rung& r) {
     const bool descOk = CallBoolNoArg(g_box, L"HasFocusedDescendants", desc);
     const bool anyOk  = CallBoolNoArg(g_box, L"HasAnyUserFocus", any);
 
-    // The main menu is UIOnly and the mode is not readable through reflection, so a rung that
-    // changed it puts the menu's own mode back: UIOnly with no widget to focus.
-    const char* restored = "";
-    if (r.focus == Focus::InputMode)
-        restored = CallSetInputModeUiOnly(g_pc, nullptr) ? " | restored UIOnly(null)"
-                                                         : " | RESTORE FAILED";
+    const char* restored = RestoreInputMode(r);
 
     char took_s[96];
     if (took) std::snprintf(took_s, sizeof(took_s), "TOOK %zu chars", got.size());
@@ -308,6 +325,11 @@ void ReadRung(const Rung& r) {
 
 void Tick(void* panel) {
     if (!Armed() || g_phase == Phase::Done) return;
+
+    if (g_box && g_panel && panel != g_panel) {
+        RungAbandoned(panel ? "the screen was rebuilt" : "the screen was closed");
+        return;
+    }
 
     switch (g_phase) {
         case Phase::Idle:
@@ -382,9 +404,7 @@ void Tick(void* panel) {
             if (++g_waited < kSettleTicks) return;
             ReadRung(kRungs[Cur()]);
             Cleanup();
-            ++g_step;
-            if (g_step >= kStepCount) Finish();
-            else g_phase = Phase::Build;
+            Advance();
             return;
 
         case Phase::Done:

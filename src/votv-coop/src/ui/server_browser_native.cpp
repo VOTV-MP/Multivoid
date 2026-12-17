@@ -495,9 +495,9 @@ void OnMenuTick(void* menu, void* switcher) {
     // succeeded.
     selftest::Tick(g_scrimW, rows::Panel(), g_backBtn);
 
-    // The native-text probe, dev-gated and latched; it needs the browser's own panel, the tree
-    // whose behaviour is in question.
-    coop::dev::native_text_probe::Tick(rows::Panel());
+    // The native-text probe, dev-gated and latched, on the window's own column like the click probe: the rows' list is
+    // read by index by the rows code, which asks every child of it for a lobby row's parts.
+    coop::dev::native_text_probe::Tick(g_column);
     // The click probe, dev-gated and latched, on the window's own column: a widget added to the rows' list is read by
     // the rows code as a lobby row (RowPartsAt asks it for its content and counts the answer's children).
     coop::dev::native_click_probe::Tick(g_column);

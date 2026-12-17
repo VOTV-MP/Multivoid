@@ -53,6 +53,8 @@ void Restore() {
     g_buf.clear();
 }
 
+void Forget() { g_saved.clear(); }
+
 size_t Bound() { return g_saved.size(); }
 int    SlotsLost() { return g_slotsLost; }
 

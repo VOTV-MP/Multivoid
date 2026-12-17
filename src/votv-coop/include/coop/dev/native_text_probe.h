@@ -1,8 +1,10 @@
 // coop/dev/native_text_probe.h -- WHICH WAY OF FOCUSING A NATIVE UMG FIELD LETS IT TAKE TYPED TEXT?
 //
-// A ladder of five rungs (the rung table is in the .cpp), each a FRESH UEditableTextBox on the live
-// native browser panel, focused one way (same tick, after layout, SetUserFocus, SetInputMode_UIOnlyEx,
-// key-down), fed posted keys and removed. It ends on `[native_text_probe] VERDICT ladder: R0=..`.
+// A ladder of seven rungs run in three passes of three orders (the rung table is in the .cpp), each a
+// FRESH UEditableTextBox on the live native browser panel, focused one way (same tick, after layout,
+// SetUserFocus, SetInputMode_UIOnlyEx, key-down, user focus in the same tick, no focus at all), fed
+// posted keys and removed. It ends on `[native_text_probe] VERDICT ladder: pass R0=.. R1=.. | pass ..`
+// and the rig's `rig: VERDICT native_text_probe PASS|INVALID -- ladder: ..`.
 // The first rung is the control: the earlier same-tick recipe, which read EMPTY.
 //
 // It asserts on the TEXT and not on a focus flag: HasKeyboardFocus() reads false on a live

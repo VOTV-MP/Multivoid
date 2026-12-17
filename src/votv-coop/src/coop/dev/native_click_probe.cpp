@@ -11,6 +11,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/bound_delegate.h"
+#include "coop/dev/drill_cursor.h"
 #include "coop/dev/game_window.h"
 #include "coop/dev/posted_click.h"
 #include "ui/native_pointer.h"
@@ -138,46 +139,76 @@ bool SetHint(void* box, const wchar_t* value) {
     return ue_wrap::Call(box, frame);
 }
 
+void Unhook() {
+    for (int i = 0; i < kHooks; ++i)
+        if (g_hook[i].fn) GT::UnregisterInterceptor(g_hook[i].fn.Fn(), kCb[i]);
+}
+
 // The delegate written back first, so no engine array points into the buffer we own when the widget goes.
 void Cleanup() {
     BD::Restore();
-    for (int i = 0; i < kHooks; ++i)
-        if (g_hook[i].fn) GT::UnregisterInterceptor(g_hook[i].fn.Fn(), kCb[i]);
+    Unhook();
     if (g_widget && g_panel) U::RemoveChild(g_panel, g_widget);
     g_widget = nullptr;
     g_panel = nullptr;
 }
 
 void Finish() {
-    ui::native_pointer::Release();
     bool complete = true;
     for (const Reading& r : g_read) complete = complete && r.valid;
+    // A button that was never bound and still counts calls is an instrument that leaks, whatever the bound arm read.
+    const bool unboundSilent = g_read[1].valid && g_read[1].hits[0] == 0 && g_read[1].hits[1] == 0 &&
+                               g_read[1].hits[2] == 0;
     char bound[48] = "INVALID", unbound[48] = "INVALID";
     const auto counts = [](char* out, size_t n, const Reading& r) {
         std::snprintf(out, n, "%d/%d/%d of %d", r.hits[0], r.hits[1], r.hits[2], kClicks);
     };
     if (g_read[0].valid) counts(bound, sizeof(bound), g_read[0]);
     if (g_read[1].valid) counts(unbound, sizeof(unbound), g_read[1]);
-    char line[200];
-    std::snprintf(line, sizeof(line), "bound(pressed/released/clicked)=%s unbound=%s box_click=%s", bound, unbound,
-                  !g_read[2].valid ? "INVALID" : g_read[2].took ? "TOOK" : "EMPTY");
-    UE_LOGW("rig: VERDICT native_click_probe %s -- %s", complete ? "PASS" : "INVALID", line);
+    char line[256];
+    std::snprintf(line, sizeof(line), "bound(pressed/released/clicked)=%s unbound=%s box_click=%s drill_cursor=%s%s",
+                  bound, unbound, !g_read[2].valid ? "INVALID" : g_read[2].took ? "TOOK" : "EMPTY",
+                  coop::dev::drill_cursor::Installed() ? "installed" : "off",
+                  (complete && !unboundSilent) ? " (unbound not 0/0/0)" : "");
+    UE_LOGW("rig: VERDICT native_click_probe %s -- %s", (complete && unboundSilent) ? "PASS" : "INVALID", line);
     g_phase = Phase::Done;
 }
 
-void NextArm() {
-    Cleanup();
+// The arm is over, however it ended: the drill pointer goes back to the OS, so the drill cursor stops answering a stale
+// point; the next arm's aim holds it again.
+void Advance() {
+    ui::native_pointer::Release();
     ++g_step;
     if (g_step >= kStepCount) { Finish(); return; }
     g_arm = kOrder[g_step];
     g_phase = Phase::Build;
 }
 
-// An arm that could not run says so; INVALID is the instrument's, not the widget's.
-void ArmInvalid(const char* why) {
+void NextArm() {
+    Cleanup();
+    Advance();
+}
+
+void LogInvalid(const char* why) {
     UE_LOGE("[native_click_probe] ARM %s: INVALID -- %s | aimed=%s", kArmName[g_arm], why, g_aimed);
     if (!g_read[g_arm].valid) g_read[g_arm].aimed = g_aimed;   // a valid reading from the other pass stands
+}
+
+// An arm that could not run says so; INVALID is the instrument's, not the widget's.
+void ArmInvalid(const char* why) {
+    LogInvalid(why);
     NextArm();
+}
+
+// The panel the arm's widget sits in is gone or replaced: the widget and the delegates' arrays belong to a screen that
+// has been rebuilt, so nothing is written to them; only what we own is let go.
+void ArmAbandoned(const char* why) {
+    LogInvalid(why);
+    BD::Forget();
+    Unhook();
+    g_widget = nullptr;
+    g_panel = nullptr;
+    Advance();
 }
 
 void ReadArm() {
@@ -229,9 +260,21 @@ bool BuildWidget(void* panel, const char** why) {
 void Tick(void* panel) {
     if (!Armed() || g_phase == Phase::Done) return;
 
+    if (g_widget && g_panel && panel != g_panel) {
+        ArmAbandoned(panel ? "the screen was rebuilt" : "the screen was closed");
+        return;
+    }
+
     switch (g_phase) {
         case Phase::Idle: {
             if (!panel) return;   // screen not built yet -- wait, do not fail
+            if (coop::config::ResolveInt(::coop::config_registry::rows::pause_menu_probe) != 0) {
+                // Both write the one saved-delegate list of bound_delegate.
+                UE_LOGE("[native_click_probe] INVALID -- pause_menu_probe is on and shares the bound-delegate state");
+                UE_LOGW("rig: VERDICT native_click_probe INVALID -- pause_menu_probe is on in the same process");
+                g_phase = Phase::Done;
+                return;
+            }
             void* btnCls = R::FindClass(L"Button");
             bool hooksOk = btnCls != nullptr;
             for (Hook& h : g_hook) {
