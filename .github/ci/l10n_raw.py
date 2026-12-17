@@ -13,7 +13,7 @@ the files of src/votv-coop as tokens (l10n_pot.py's lexer) and flags a literal t
   fmt     an l10n::Fmt or l10n::FmtSpan whose FORMAT is a literal, not an l10n::T: a composed line nobody can
           translate; over the same folders as feed
 
-The F1 menu's ImGui rule (the `imgui` surface of the allowlist) is tools/deslop_scan.py's own and not gated here: F1
+The F1 menu's ImGui rule (the `imgui` surface of the allowlist) is measured by a separate scan and not gated here: F1
 retires to native screens and takes no new ImGui surface.
 
 A hit is evidence: a literal that reaches a sink through a variable, or sits in a narrow static table without
@@ -29,7 +29,9 @@ The allowlist (.github/ci/l10n_raw_allow.txt, the English-by-design list), one m
   AllowText: <surface|*> <literal> -- <reason>      every hit whose decoded literal is exactly this text
 A line may carry `// deslop: allow raw-string -- <reason>` (the line itself, or a comment-only line just above it).
 
-Exit: 0 clean; 2 an unallowed hit; 1 a failing selftest, or a file that could not be read.
+Exit: 0 clean; 2 an unallowed hit; 1 a failing selftest, a file that could not be read, a surface that read no file
+(a renamed folder or a wrong --root would otherwise read as clean), or an allowlist line that is malformed or matches
+no hit (a stale line stands in for nothing).
 """
 
 import fnmatch
@@ -47,7 +49,7 @@ DEFAULT_ALLOW = HERE / "l10n_raw_allow.txt"
 
 GATED_COUNT = 0   # the number of unallowed hits this gate lets through; never raised, an allowlist line says why instead
 
-SURFACES = ("imgui", "native", "feed", "fmt")   # the allowlist's vocabulary; the imgui lines belong to deslop_scan
+SURFACES = ("imgui", "native", "feed", "fmt")   # the allowlist's vocabulary; the imgui lines belong to the deslop scan
 FLOW_SURFACES = ("native", "feed", "fmt")
 UI_DIR = "src/votv-coop/src/ui/"
 SRC_DIR = "src/votv-coop/src/"
@@ -79,7 +81,7 @@ def visible_letters(lit):
 
 
 class FlowScan:
-    """One file's text and the hits of the flow rule: the part of deslop_scan's Scan that the flow needs."""
+    """One file's text and the hits of the flow rule: the part of the deslop scan's Scan that the flow needs."""
 
     def __init__(self, rel, text):
         self.rel, self.text = rel, text
@@ -225,21 +227,35 @@ def load_allow(text):
     return out
 
 
-def allowed_by(allow, hit):
-    for kind, surface, what, reason in allow:
+def allowed_indexes(allow, hit):
+    """The indexes in `allow` of every line that allows `hit` (a stale line is one that is never any of them)."""
+    out = []
+    for i, (kind, surface, what, _reason) in enumerate(allow):
         if surface not in ("*", hit["surface"]):
             continue
-        if kind == "Allow" and fnmatch.fnmatch(hit["file"], what):
-            return reason
-        if kind == "AllowText" and hit.get("lit", "").strip() == what:
-            return reason
-    return None
+        if (kind == "Allow" and fnmatch.fnmatch(hit["file"], what)) or \
+                (kind == "AllowText" and hit.get("lit", "").strip() == what):
+            out.append(i)
+    return out
+
+
+def allowed_by(allow, hit):
+    idx = allowed_indexes(allow, hit)
+    return allow[idx[0]][3] if idx else None
+
+
+def malformed_allow(text):
+    """The numbers of the lines that start as an allow line and do not parse (no ` -- `, an unknown surface)."""
+    return [n for n, raw in enumerate(text.splitlines(), 1)
+            if raw.startswith(("Allow:", "AllowText:")) and not load_allow(raw)]
 
 
 def run_scan(root, allow_text):
     """{"surfaces": {name: {"files", "hits", "allowed", "waived"}}, "errors": []} over the flow surfaces' folders."""
     allow = load_allow(allow_text)
-    res = {"surfaces": {s: {"files": 0, "hits": [], "allowed": [], "waived": []} for s in FLOW_SURFACES}, "errors": []}
+    used = [0] * len(allow)
+    res = {"surfaces": {s: {"files": 0, "hits": [], "allowed": [], "waived": []} for s in FLOW_SURFACES}, "errors": [],
+           "allow": allow, "used": used, "malformed": malformed_allow(allow_text)}
     seen_files = {}
     for surface in FLOW_SURFACES:
         for d, globs in SURFACE_DIRS[surface]:
@@ -256,9 +272,11 @@ def run_scan(root, allow_text):
         for s in surfaces:
             res["surfaces"][s]["files"] += 1
         for h in hits:
-            why = allowed_by(allow, h)
-            if why:
-                h["reason"] = why
+            idx = allowed_indexes(allow, h)
+            if idx:
+                for i in idx:
+                    used[i] += 1
+                h["reason"] = allow[idx[0]][3]
                 res["surfaces"][h["surface"]]["allowed"].append(h)
             else:
                 res["surfaces"][h["surface"]]["hits"].append(h)
@@ -279,11 +297,18 @@ def render(res):
         for h in sorted(res["surfaces"][s]["hits"], key=_key):
             out.append("raw-string[%s] %s:%d %s" % (s, h["file"], h["line"], h["text"]))
     out += ["error: " + e for e in res["errors"]]
+    # A line of a flow surface that allowed nothing is stale. `*` and `imgui` lines serve the other scan too.
+    stale = [a for a, n in zip(res["allow"], res["used"]) if n == 0 and a[1] in FLOW_SURFACES]
+    out += ["error: allowlist line matches no hit: %s %s %s" % (a[0], a[1], a[2]) for a in stale]
+    out += ["error: allowlist line %d is malformed (needs `<surface|*> <target> -- <reason>`)" % n
+            for n in res["malformed"]]
+    empty = [s for s in FLOW_SURFACES if res["surfaces"][s]["files"] == 0]
+    out += ["error: the %s surface read no file (a folder was renamed, or --root is wrong)" % s for s in empty]
     for s in FLOW_SURFACES:
         r = res["surfaces"][s]
         out.append("  %-7s %3d file(s)  %4d hit(s)  %4d allowed  %3d waived"
                    % (s, r["files"], len(r["hits"]), len(r["allowed"]), len(r["waived"])))
-    code = 1 if res["errors"] else (2 if total > GATED_COUNT else 0)
+    code = 1 if (res["errors"] or stale or res["malformed"] or empty) else (2 if total > GATED_COUNT else 0)
     out.append("l10n_raw -> exit %d" % code)
     return "\n".join(out), code
 
@@ -329,7 +354,20 @@ def selftest():
                              '  chat_feed::Push("Hello third", k);\n}\n', ("feed",))
     if len(hits) != 1 or len(waived) != 2:
         failures.append("inline waivers: %d hits, %d waived, expected 1 and 2" % (len(hits), len(waived)))
-    return failures, ("l10n_raw selftest: %s (3 surfaces x pos+neg, allowlist, inline waivers)"
+    # a gate that reads nothing, or an allowlist that names nothing, is not a clean gate
+    if malformed_allow("Allow: native a.cpp no reason\nAllow: bogus x -- r\nAllowText: feed ok -- r\n# Allow: note\n") != [1, 2]:
+        failures.append("the allowlist: a malformed line is not reported")
+    if render(run_scan(HERE / "no_such_tree", ""))[1] != 1:
+        failures.append("a root with no source folders must exit 1, not read as clean")
+    probe_res = {"surfaces": {s: {"files": 1, "hits": [], "allowed": [], "waived": []} for s in FLOW_SURFACES},
+                 "errors": [], "allow": [("Allow", "native", "x/*", "why"), ("Allow", "*", "y/*", "why")],
+                 "used": [0, 0], "malformed": []}
+    if render(probe_res)[1] != 1:
+        failures.append("an allowlist line that matches nothing must exit 1")
+    probe_res["used"] = [1, 0]
+    if render(probe_res)[1] != 0:
+        failures.append("a `*` line is judged by the other scan too, and a used line is not stale")
+    return failures, ("l10n_raw selftest: %s (3 surfaces x pos+neg, allowlist, inline waivers, empty and stale reads)"
                       % ("FAIL" if failures else "PASS"))
 
 

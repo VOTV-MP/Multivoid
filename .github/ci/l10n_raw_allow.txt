@@ -1,5 +1,5 @@
-# The English-by-design list of l10n_raw.py (the gate over native, feed and fmt) and of tools/deslop_scan.py --raw-scope
-# (which adds the imgui surface). One machine line each, at the start of the line; a path is relative to the scanned tree:
+# The English-by-design list of l10n_raw.py (the gate over native, feed and fmt) and of the deslop scan's raw-string
+# measure (which adds the imgui surface). One machine line each, at the start of the line; a path is relative to the scanned tree:
 #   Allow: <surface|*> <path-glob> -- <reason>      every hit of that surface in a matching file (fnmatch)
 #   AllowText: <surface|*> <literal> -- <reason>    every hit whose decoded literal is exactly this text
 # Surfaces: imgui, native, feed, fmt. Every line says why the text stays English; a line never stands in for a
