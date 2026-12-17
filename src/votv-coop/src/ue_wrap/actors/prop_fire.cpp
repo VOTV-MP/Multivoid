@@ -21,20 +21,33 @@ namespace ue_wrap::prop {
 
 namespace {
 
-// The offset of `flameBase`, a field prop_C declares and every descendant inherits at that one offset, resolved from prop_C's own
-// class (a CachedObjRef, re-found after a world change) and not through an InstanceOffset, which holds one class at a time and
-// would re-resolve, and warn, on each change of class along a mixed walk. -1 for an object that is no prop_C descendant (the
-// garbage clump is a Prop element and not one), with no lookup and no log.
-int32_t FlameBaseOffset(void* prop) {
-    static CachedObjRef s_propCls;
-    static int32_t s_off = -1;
+// One field prop_C declares and every descendant inherits at that one offset, resolved from prop_C's own class (a CachedObjRef,
+// re-found after a world change) and not through an InstanceOffset, which holds one class at a time and would re-resolve, and
+// log, on each change of class along a mixed walk. The offset is -1 for an object that is no prop_C descendant (the garbage clump
+// is a Prop element and not one), with no lookup and no log, and for a field the class does not declare (said once).
+struct PropField {
+    const wchar_t* name;
+    CachedObjRef cls;
+    int32_t off = -1;
+    bool said = false;
+};
+
+int32_t PropFieldOffset(PropField& f, void* prop) {
     if (!prop || !IsDescendantOfProp(prop)) return -1;
-    if (!s_propCls.Alive()) {
-        s_propCls.Set(object_index::ClassByName(profile::name::PropClass));
-        s_off = s_propCls.Raw() ? reflection::FindPropertyOffset(s_propCls.Raw(), L"flameBase") : -1;
-        if (s_propCls.Raw() && s_off < 0) UE_LOGW("prop_fire: prop_C declares no 'flameBase'");
+    if (!f.cls.Alive()) {
+        f.cls.Set(object_index::ClassByName(profile::name::PropClass));
+        f.off = f.cls.Raw() ? reflection::FindPropertyOffset(f.cls.Raw(), f.name) : -1;
+        if (f.cls.Raw() && f.off < 0 && !f.said) {
+            f.said = true;
+            UE_LOGW("prop_fire: prop_C declares no '%ls'", f.name);
+        }
     }
-    return s_off;
+    return f.off;
+}
+
+int32_t FlameBaseOffset(void* prop) {
+    static PropField s_flame{L"flameBase"};
+    return PropFieldOffset(s_flame, prop);
 }
 
 }  // namespace
@@ -49,10 +62,11 @@ bool PropFlameBaseValid(void* prop) {
 
 namespace {
 
-// The prop's physicsImpact component; null when there is none or it is not live.
+// The prop's physicsImpact component; null when there is none or it is not live. prop_C declares the field, so one offset serves
+// every prop class.
 void* ImpactComp(void* prop) {
-    static reflection::InstanceOffset kImpact{L"physicsImpact"};
-    const int32_t off = prop ? kImpact.Of(prop) : -1;
+    static PropField s_impact{L"physicsImpact"};
+    const int32_t off = PropFieldOffset(s_impact, prop);
     if (off < 0) return nullptr;
     void* comp = nullptr;
     std::memcpy(&comp, reinterpret_cast<const uint8_t*>(prop) + off, sizeof(comp));
@@ -71,16 +85,19 @@ float* ImpactHealth(void* prop) {
 
 bool ReadImpactMaxHealth(void* prop, float& out) {
     static int32_t s_data = -1, s_max = -1;
-    static bool s_resolved = false;
+    static bool s_said = false;
     void* const comp = ImpactComp(prop);
     if (!comp) return false;
-    if (!s_resolved) {
+    // Latched on success only: a resolve that failed is asked again by the next read, and its warning is said once.
+    if (s_data < 0 || s_max < 0) {
         void* const cls = reflection::ClassOf(comp);
         void* const st = reflection::PropertyInnerStruct(cls, L"damageData");
         s_data = reflection::FindPropertyOffset(cls, L"damageData");
         s_max = st ? reflection::FindPropertyOffsetByPrefix(st, L"health_") : -1;
-        s_resolved = true;
-        if (s_data < 0 || s_max < 0) UE_LOGW("prop_fire: comp_physicsImpact_C's damageData.health did not resolve (%d+%d)", s_data, s_max);
+        if ((s_data < 0 || s_max < 0) && !s_said) {
+            s_said = true;
+            UE_LOGW("prop_fire: comp_physicsImpact_C's damageData.health did not resolve (%d+%d)", s_data, s_max);
+        }
     }
     if (s_data < 0 || s_max < 0) return false;
     std::memcpy(&out, reinterpret_cast<const uint8_t*>(comp) + s_data + s_max, sizeof(out));

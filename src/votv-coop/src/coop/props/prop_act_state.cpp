@@ -6,6 +6,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
+#include "coop/net/intent_bucket.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -325,6 +326,16 @@ bool Report(void* prop, uint8_t kind) {
 
 namespace {
 bool g_reportRefuseSaid[256] = {};
+// Each family's report budget per slot, the state engine's own: the asks' buckets are the judge's (prop_act_judge), and the state
+// engine keeps its own so the engine stays below the verbs that use it.
+coop::net::IntentBucket g_reportBuckets[PF::kMaxFamilies][N::kMaxPeers];
+
+bool TakeReportBudget(const PF::Family& fam, uint8_t slot) {
+    const size_t i = PF::IndexOf(fam.id);
+    if (i >= PF::kMaxFamilies || slot >= N::kMaxPeers) return false;
+    if (fam.budget.burst == 0.0f && fam.budget.perSecond == 0.0f) return true;   // a family with no budget charges nothing
+    return g_reportBuckets[i][slot].Take(fam.budget, coop::net::NowMs());
+}
 
 void RefuseReport(uint8_t slot, const N::PropActStatePayload& p, const char* why) {
     ++g_counts.reportsRefused;
@@ -340,12 +351,29 @@ void OnReport(uint8_t slot, const N::PropActStatePayload& p) {
     ++g_counts.reports;
     const PF::Family* const fam = PF::FindState(p.kind);
     if (!fam || !fam->acceptReport || fam->event) return RefuseReport(slot, p, "no family takes a client's report of the kind");
+    // A slot past the family's budget costs the host no more than this count and one line: it is the flood, so it is not answered.
+    if (!TakeReportBudget(*fam, slot)) {
+        ++g_counts.reportsOverBudget;
+        return RefuseReport(slot, p, "the slot is past the family's budget of reports");
+    }
     if (p.join != 0 || !fam->valid(p.bytes, p.len)) return RefuseReport(slot, p, "its bytes are not the family's");
     void* const prop = ActorOf(*fam, p.eid);
     if (!prop || !R::IsLive(prop)) return RefuseReport(slot, p, "the element is gone");
     N::PropActStatePayload out = p;
-    if (!fam->acceptReport(slot, prop, out.bytes, out.len)) return RefuseReport(slot, p, "the family's judge refused it");
+    const PF::Family::ReportVerdict verdict = fam->acceptReport(slot, prop, out.bytes, out.len);
+    if (verdict == PF::Family::ReportVerdict::Refused) {
+        // The sender is answered with the state the host holds, as a refused ask is (prop_act_host): its copy is put right, and it
+        // sends nothing more of a figure the host did not take (MTA's server sends the value back to the source it refused,
+        // CGame.cpp:2745-2752).
+        RefuseReport(slot, p, "the family's judge refused it");
+        SendStateTo(slot, prop, p.kind);
+        return;
+    }
     ++g_counts.reportsTaken;
+    if (verdict == PF::Family::ReportVerdict::Quiet) {   // the host's copy took it; it moved less than the family tells
+        ++g_counts.reportsQuiet;
+        return;
+    }
     // Every client but the sender: its own copy is the truth of what it reported, and the host's value may be older than its next.
     if (g_session->SendReliable(N::ReliableKind::PropActState, &out, WireSize(out), slot)) {
         g_told[Key(out.eid, out.kind)] = Sig(*fam, out);
@@ -354,9 +382,9 @@ void OnReport(uint8_t slot, const N::PropActStatePayload& p) {
     }
 }
 
-bool SendStateTo(uint8_t slot, void* prop) {
+bool SendStateTo(uint8_t slot, void* prop, uint8_t kind) {
     if (!IsHost() || slot == 0) return false;
-    const PF::Family* const fam = FamilyFor(prop, 0);   // the level: an event is not a state to repeat
+    const PF::Family* const fam = FamilyFor(prop, kind);   // the level by default: an event is not a state to repeat
     N::PropActStatePayload p{};
     if (!Build(prop, fam, p, false)) return false;
     const bool ok = Send(*fam, p, slot);
@@ -480,20 +508,32 @@ void SeedHeldForSelftest(uint32_t eid, uint8_t kind, const uint8_t* bytes, uint8
     Hold(p);
 }
 
+void ForgetElement(uint32_t eid) {
+    for (auto it = g_told.lower_bound(Key(eid, 0)); it != g_told.end() && it->first <= Key(eid, 0xFF);) it = g_told.erase(it);
+}
+
 void OnClientWorldReady() {
     g_held.clear();
+    g_told.clear();   // what a client took and reported belongs to the world left: the ids of the new one are not those elements
     for (size_t f = 0; f < PF::StateFamilyCount(); ++f)
         if (PF::StateFamilyAt(f).onWorldReady) PF::StateFamilyAt(f).onWorldReady();
+}
+
+void OnPeerGone(uint8_t slot) {
+    if (slot >= N::kMaxPeers) return;
+    for (auto& family : g_reportBuckets) family[slot].Reset();
 }
 
 void OnDisconnect() {
     if (g_counts.changes || g_counts.snapshot || g_counts.received)
         UE_LOGI("prop_act_state: session end -- changes %u, snapshot %u, resent %u, born %u; received %u, written %u, "
-                "held %zu (dropped %u), rejected %u; reported %u, reports %u (taken %u, refused %u)", g_counts.changes,
-                g_counts.snapshot, g_counts.resent, g_counts.born, g_counts.received, g_counts.written, g_held.size(),
-                g_counts.heldDropped, g_counts.rejected, g_counts.reported, g_counts.reports, g_counts.reportsTaken,
-                g_counts.reportsRefused);
+                "held %zu (dropped %u), rejected %u; reported %u, reports %u (taken %u, of those quiet %u; refused %u, of those over "
+                "budget %u)", g_counts.changes, g_counts.snapshot, g_counts.resent, g_counts.born, g_counts.received,
+                g_counts.written, g_held.size(), g_counts.heldDropped, g_counts.rejected, g_counts.reported, g_counts.reports,
+                g_counts.reportsTaken, g_counts.reportsQuiet, g_counts.reportsRefused, g_counts.reportsOverBudget);
     OnClientWorldReady();
+    for (auto& family : g_reportBuckets)
+        for (coop::net::IntentBucket& b : family) b.Reset();
     g_told.clear();
     g_toldCount.clear();
     g_counts = Counts{};

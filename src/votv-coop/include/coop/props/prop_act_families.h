@@ -81,8 +81,9 @@ struct Family {
     void (*onRelease)(uint8_t slot);     // the slot's reservation ended
     void (*onPeerGone)(uint8_t slot);    // the slot left
     void (*onDisconnect)();              // the session ended
-    // HOST: the per-slot budget of the asks this family's judge charges through prop_act_judge::TakeBudget; zero for a family that
-    // charges none (soap and jar are bounded by the hand lane's use count).
+    // HOST: the per-slot budget of the asks this family's judge charges through prop_act_judge::TakeBudget, and of the reports of a
+    // family that takes them (prop_act_state::OnReport charges one per report); zero for a family that charges none (soap and jar are
+    // bounded by the hand lane's use count).
     coop::net::IntentBudget budget = {};
     // HOST: the pace this family's requests are served at, per slot: the burst and the rate of heads taken off the slot's queue. A
     // family that names none shares the slot's ONE bucket at the lane's own {4, 2 a second}, as the three prop verbs do (MTA keeps
@@ -146,10 +147,12 @@ struct Family {
     // Once at the session's start, either role: the family's own declarations (the fields its state owns in the record lane).
     void (*install)() = nullptr;
     // HOST, an aspect only: a CLIENT's report of this aspect's state, the way MediaDeviceState is one kind both ways. Judges the
-    // sender (`slot`: it must be the author of `prop`'s state), writes the host's copy and returns true; `buf` may be corrected in
-    // place, and the state engine then relays it to every other client. False refuses it (the family counts and says why). The
-    // wire carries a client's state of such a kind and no other (prop_act_state::OnReport).
-    bool (*acceptReport)(uint8_t slot, void* prop, uint8_t* buf, uint8_t len) = nullptr;
+    // sender (`slot`: it must be the author of `prop`'s state) and writes the host's copy; `buf` may be corrected in place. Relay: the
+    // state engine tells it to every other client. Quiet: the host's copy took it and it moved less than the family tells, so nothing
+    // is relayed. Refused: the family counts and says why, and the sender is answered with the host's own state. The wire carries a
+    // client's state of such a kind and no other (prop_act_state::OnReport). The family's `budget` bounds the reports per slot.
+    enum class ReportVerdict : uint8_t { Refused, Relay, Quiet };
+    ReportVerdict (*acceptReport)(uint8_t slot, void* prop, uint8_t* buf, uint8_t len) = nullptr;
     // CLIENT: the world under the session changed (prop_act_state::OnClientWorldReady): what the family keeps per element goes.
     void (*onWorldReady)() = nullptr;
 };

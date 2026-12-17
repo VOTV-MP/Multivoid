@@ -548,6 +548,7 @@ void OnPeerGone(uint8_t slot) {
     coop::prop_act_destroyed::Clear(slot);
     coop::prop_act_families::OnPeerGone(slot);
     coop::prop_act_judge::ResetBudgetsOf(slot);
+    coop::prop_act_state::OnPeerGone(slot);
     if (!coop::prop_hold::ReservationCount(slot)) return;
     const uint32_t eid = coop::prop_hold::ReservedEid(slot);
     ++g_tally[static_cast<int>(Tally::HeldAtDisconnect)];

@@ -9,9 +9,9 @@
 // (coop/player/hand_spend: keyed by the holder's slot and hold generation, seeded with the class's own `uses` at the hold). Its
 // answer carries the outcome and the uses left (PropActReplyPayload::detail, ::count): 0 repaired, 1 the object is fine, 2 no prop,
 // 3 out of uses. The asker writes its tape's `uses` to the count, plays the tape's own Audio and the game's own "Uses left" message
-// on a repair, destroys its tape (its own item) at none, and shows the game's own hint for 1 and 2. The host's own tape runs the
-// game's body on its own tape; its health write is marked by the aspect's watch. The repair's sound is the repairer's alone.
-// Game thread.
+// on a repair, destroys its tape at none when it is still the hand item, and shows the game's own hint for 1 and 2. The host's own
+// tape runs the game's body on its own tape; its health write is marked by the aspect's watch. The repair's sound is the repairer's
+// alone. Game thread.
 
 #pragma once
 
@@ -34,6 +34,7 @@ struct Counts {
     uint32_t sounds = 0;         // CLIENT: the tape's own Audio played for a repair
     uint32_t usesWritten = 0;    // CLIENT: the tape's `uses` written to the host's count
     uint32_t destroyed = 0;      // CLIENT: the tape destroyed at none
+    uint32_t destroySkipped = 0; // CLIENT: a tape at none that was no longer the hand item, left alone
     uint32_t hostRepaired = 0;   // HOST: the repairs it ran for a client
     uint32_t hostFine = 0;       // HOST: the asks that found the prop at full health
     uint32_t hostNoProp = 0;     // HOST: the asks that found no prop with a health to read

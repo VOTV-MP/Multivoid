@@ -1504,9 +1504,11 @@ enum class ReliableKind : uint16_t {
     RoombaIntent = 246,
     // HOST->ALL: a state family's prop (coop/props/prop_act_state: the treasure chest, the bee box, the switches) whose state a verb or its
     // own tick changed, or that the host expressed with a state past its class's default; to a joiner, every live prop of
-    // every state family at its ready edge (`join`); to one asker, the state of a commit it aborted or of a press that changed nothing. A client writes it
-    // through its family's own `write` and holds one for a copy not bound yet. Never relayed; not pre-world. The receiver
-    // refuses a kind no family owns, bytes the family's `valid` refuses (its exact length among them), a join snapshot of an event, and a
+    // every state family at its ready edge (`join`); to one asker, the state of a commit it aborted or of a press that changed nothing,
+    // and to a client whose report of kind 19 it refused. A client writes it
+    // through its family's own `write` and holds one for a copy not bound yet. CLIENT->HOST: kind 19 alone, a prop's health that
+    // the client authors (the family's `acceptReport` judges it); the host relays an accepted one to every other client. The
+    // receiver refuses a kind no family owns, bytes the family's `valid` refuses (its exact length among them), a join snapshot of an event, and a
     // non-zero pad. A state is keyed by its kind: a class has one level kind and any number of event kinds. The wire is 8 bytes and `len`
     // bytes of the family's state.
     // PropActStatePayload.
@@ -2744,7 +2746,7 @@ struct PhotoFlashAskPayload {
 static_assert(sizeof(PhotoFlashAskPayload) == 16, "PhotoFlashAskPayload must be 16 bytes");
 
 // A state family's prop (PropActState): its element id, the family's state kind (1 a treasure chest, 2 a bee box, 3 a switch, 4 a
-// butter churn's crank, 5 its level, 6 a vending machine, 7 a wasp nest, 8 a dodecahedron, 9 a rune, 10 fire, 11 an arir crate's alarm, 12 a stock prop (six bytes, coop/props/prop_act_kit), 13 a kitchen machine (ten), 14 a gadget (six), 15 a safe's lock and code (six), 16 a curio (six), 17 a critter (six), 18 a custom picture's name (0 to 60 bytes), 19 a prop's health (a float, four bytes)) and the
+// butter churn's crank, 5 its level, 6 a vending machine, 7 a wasp nest, 8 a dodecahedron, 9 a rune, 10 fire, 11 an arir crate's alarm, 12 a stock prop (six bytes, coop/props/prop_act_kit), 13 a kitchen machine (ten), 14 a gadget (six), 15 a safe's lock and code (six), 16 a curio (six), 17 a critter (six), 18 a custom picture's name (0 to 60 bytes), 19 a prop's health (a float and the sync-time context byte, five bytes)) and the
 // family's own bytes of
 // state, `len` of them (a chest's one byte of flags; a hive's flags byte and its honey; a switch's on byte and its level byte; a
 // churn's crank one byte, its level the milk as a float and a butter byte; a vending machine's balance as an int32, a count byte and
@@ -2755,7 +2757,9 @@ static_assert(sizeof(PhotoFlashAskPayload) == 16, "PhotoFlashAskPayload must be 
 // The wire carries the 8 bytes before `bytes` and `len` bytes after them (the ShotReport shape). `join` is 1 for a joiner's
 // snapshot, which plays no transition. `pad` is zero, and a receiver refuses a message that sets it; the family's own `valid`
 // demands its exact length. The host sends every kind; a CLIENT sends one kind only, 19 (a prop it authors, damaged: its health),
-// which the host judges and relays to the other clients (MediaDeviceState's way, one kind both ways).
+// which the host judges and relays to the other clients (MediaDeviceState's way, one kind both ways). Kind 19's five bytes are the
+// health float and a context byte (MTA's sync time context, CObjectSync.cpp:214): the host's count of the raises it made of the prop,
+// which a client's report carries as the one it last took, so a report that was in flight when the host raised is dropped.
 inline constexpr uint8_t kPropActStateMaxBytes = 200;
 struct PropActStatePayload {
     uint32_t eid;
@@ -3797,8 +3801,8 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      // `filename`: 0 to 60 printable ASCII bytes.
                                      PictureName = 35,
                                      // PropHealth (an aspect of any prop: the health of its physicsImpact component,
-                                     // coop/props/prop_act_health) has no verb: state kind 19, a float. The host tells it, and a
-                                     // client that authors the prop reports it.
+                                     // coop/props/prop_act_health) has no verb: state kind 19, a float and a context byte.
+                                     // The host tells it, and a client that authors the prop reports it.
                                      PropHealth = 36,
                                      // PropTape (a client's left click with a held office tape on the prop it looks at,
                                      // coop/props/prop_act_tape) names the target prop by `eid` and carries op 1 in verb[0]; no

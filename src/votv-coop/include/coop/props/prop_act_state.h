@@ -2,15 +2,17 @@
 //
 // A family that names a state kind (coop/props/prop_act_families: the treasure chest, the bee box) has a prop whose state the
 // host owns: a verb run for a client, the host's own use and the prop's own tick all change it there, and every peer's copy takes
-// it from the host. One message carries it (PropActState): the family's kind and its own bytes, at most 200. The host sends
-// it when the state differs from what the clients were last told (the family's `signature` says how finely, a hash of the bytes
-// by default), to every live prop of every family when a peer's world is ready (a joiner's snapshot, which plays no transition),
-// and for a prop it expressed with a state past its class's default. A client writes it through the family's own `write`, holds
-// one for a copy not bound yet and writes it at the bind. A family whose state is an EVENT (Family::event) is the exception: told
-// on every Changed, never held, never repeated to a joiner. A family that is an ASPECT (Family::aspect: fire) is a level of any
-// element beside its class's own family: its element is resolved by its own type, and its joiner's snapshot is its own provider's. The shape is MTA's element data: one store the host synchronises,
-// sent at the entity's add to a joiner (CEntityAddPacket.cpp:178-181), and a client's change to protected data dropped
-// (CGame.cpp:2745-2752). Game thread unless marked.
+// it from the host. The exception is an aspect that takes a client's report (Family::acceptReport: a prop's health): the client that
+// authors the prop reports it, and the host judges it and relays it to the others. One message carries a state (PropActState): the
+// family's kind and its own bytes, at most 200. The host sends it when the state differs from what the clients were last told (the
+// family's `signature` says how finely, a hash of the bytes by default), to every live prop of every family when a peer's world is
+// ready (a joiner's snapshot, which plays no transition), and for a prop it expressed with a state past its class's default. A client
+// writes it through the family's own `write`, holds one for a copy not bound yet and writes it at the bind. A family whose state is an
+// EVENT (Family::event) is told on every Changed, never held, never repeated to a joiner. A family that is an ASPECT (Family::aspect:
+// fire) is a level of any element beside its class's own family: its element is resolved by its own type, and its joiner's snapshot is
+// its own provider's. The shape is MTA's element data: one store the host synchronises, sent at the entity's add to a joiner
+// (CEntityAddPacket.cpp:178-181), and a client's change to protected data dropped (CGame.cpp:2745-2752); a reported aspect is MTA's
+// object sync (CObjectSync.cpp:214-229). Game thread unless marked.
 
 #pragma once
 
@@ -40,15 +42,21 @@ bool Changed(void* prop, uint8_t kind = 0);
 // took or reported: it is sent to the host, which judges and relays it. True when it went out.
 bool Report(void* prop, uint8_t kind);
 
-// HOST: a client's PropActState, from `slot`. Only a kind whose family takes reports is read (the family's acceptReport judges the
-// sender and writes the host's copy); the state is then relayed to every client but the sender, whose own copy is the truth. Anything
-// else is counted and said once per kind.
+// HOST: a client's PropActState, from `slot`. Only a kind whose family takes reports is read, and each slot has the family's budget of
+// them (an over-budget report is counted, said once and not answered). The family's acceptReport judges the sender and writes the
+// host's copy; the state is then relayed to every client but the sender, whose own copy is the truth, unless the family called it
+// quiet. A report the family refused is answered with the host's own state, to the sender alone. Anything else is counted and said
+// once per kind.
 void OnReport(uint8_t slot, const coop::net::PropActStatePayload& p);
 
-// HOST: the prop's state to one slot, as a repeat of what the host holds: an aborted commit's copy is put back, and the asker of a
-// refused ask is answered with it (prop_act_host sends it for any refused ask whose target a state family covers), so a copy that
-// was wrong is put right.
-bool SendStateTo(uint8_t slot, void* prop);
+// HOST: the prop's state to one slot, as a repeat of what the host holds: an aborted commit's copy is put back, the asker of a
+// refused ask is answered with it (prop_act_host sends it for any refused ask whose target a state family covers), and the sender of
+// a refused report is, so a copy that was wrong is put right. `kind` 0 is the prop's level; an aspect's kind repeats that aspect.
+bool SendStateTo(uint8_t slot, void* prop, uint8_t kind = 0);
+
+// Both roles: element `eid` ended (the death seam), so what the engine remembers of what was told of it goes, every kind: the id is
+// handed to the next element at once, and a state's change test must not read the dead one's.
+void ForgetElement(uint32_t eid);
 
 // HOST, at a joiner's world-ready edge: every live prop of every state family, to that slot, as a snapshot.
 void SendJoinSnapshotForSlot(int slot);
@@ -65,8 +73,12 @@ void OnState(const coop::net::PropActStatePayload& p);
 // retry (eid 0) keeps the flag the state arrived with. A prop with nothing held costs one lookup.
 void Retry(void* prop, uint32_t eid = 0);
 
-// CLIENT: the world changed under the session: the states held go.
+// CLIENT: the world changed under the session: the states held go, and so does what this client took and reported (the change test's
+// memory), then each family's own (Family::onWorldReady).
 void OnClientWorldReady();
+
+// HOST: a slot left: its report budgets are full again for the slot's next occupant.
+void OnPeerGone(uint8_t slot);
 
 // Session end.
 void OnDisconnect();
@@ -88,8 +100,10 @@ struct Counts {
     uint32_t reported = 0;     // CLIENT: a state of an authored prop sent to the host
     // HOST: a client's report
     uint32_t reports = 0;      // received
-    uint32_t reportsTaken = 0;     // judged good, written and relayed
-    uint32_t reportsRefused = 0;   // a kind with no reporting family, a join flag, bad bytes, a gone prop, or the family's refusal
+    uint32_t reportsTaken = 0;     // judged good and written
+    uint32_t reportsQuiet = 0;     // of those, the ones the family did not relay (they moved less than it tells)
+    uint32_t reportsRefused = 0;   // a kind with no reporting family, a join flag, bad bytes, a gone prop, the budget or the family's refusal
+    uint32_t reportsOverBudget = 0;   // of those, the ones past the slot's budget
 };
 Counts Read();   // a copy of this session's counts, `held` being the states held now
 // The snapshot states of one family's kind: sent to joiners (HOST), taken as a joiner's (CLIENT), and held now (CLIENT), so a drill

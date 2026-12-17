@@ -58,6 +58,7 @@ Counts g_counts;
 uint32_t g_totalOverride = 0;        // the drill's seed (dev::SetUsesTotal); 0 is the class's own
 uint32_t g_classUses = 0;            // the class's default `uses`, read once from its default object
 ue_wrap::CachedObjRef g_tape;        // CLIENT: the tape whose left click was asked last: the answer writes its `uses`
+bool g_notInHandSaid = false;
 
 struct Outcome {
     uint8_t detail = 0, count = 0;
@@ -144,7 +145,18 @@ void OnReplyBytes(uint32_t eid, const PF::Verb&, bool granted, uint8_t detail, u
             }
             if (detail == kRepaired && E::PlayAudioComponent(K::Comp(tape, L"Audio"))) ++g_counts.sounds;
             if (count == 0) {
-                if (E::DestroyActor(tape)) ++g_counts.destroyed;
+                // Its own item only: a tape the player dropped, stowed or swapped since the ask is a prop the host holds an element
+                // of (or an item of the hand lane's), and destroying it here would leave a copy on the other peers.
+                if (tape != coop::hand_item::LocalHandActor()) {
+                    ++g_counts.destroySkipped;
+                    if (!g_notInHandSaid) {
+                        g_notInHandSaid = true;
+                        UE_LOGW("prop_act_tape: CLIENT the host's answer says the tape has no uses left, but it is no longer the hand item "
+                                "-- it is left alone (said once)");
+                    }
+                } else if (E::DestroyActor(tape)) {
+                    ++g_counts.destroyed;
+                }
             } else if (detail == kRepaired) {
                 ue_wrap::component_calls::CallParamlessNamed(tape, L"usesMessage");
             }
@@ -171,8 +183,10 @@ std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRe
     return std::nullopt;
 }
 
-// The outcome in the game's own order: a prop at full health is fine, then no uses left, else the repair. The prop's health is the
-// component's own field; the aspect carries the figure to every peer from the mark.
+// The outcome in the game's own order: a prop whose health is its damageData figure is fine (the game compares with `!=`, so a prop
+// above it is repaired down to it), then no uses left, else the repair. The prop's health is the component's own field; the aspect
+// carries the figure to every peer from the mark. The use is charged after the write landed, and given back with the figure when the
+// hold's record refuses it.
 bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload&, void* target) {
     if (!InRoster(slot)) return false;
     const uint32_t total = Total();
@@ -183,14 +197,18 @@ bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload&, vo
         !std::isfinite(full)) {
         out.detail = kNoProp;
         ++g_counts.hostNoProp;
-    } else if (!(health < full)) {
+    } else if (health == full) {
         out.detail = kFine;
         ++g_counts.hostFine;
-    } else if (coop::hand_spend::Left(slot, total) == 0 || !coop::hand_spend::Spend(slot, kTapeClass, total)) {
+    } else if (coop::hand_spend::Left(slot, total) == 0) {
         out.detail = kOutOfUses;
         ++g_counts.hostOutOfUses;
     } else if (!ue_wrap::prop::WriteImpactHealth(target, full)) {
         return false;
+    } else if (!coop::hand_spend::Spend(slot, kTapeClass, total)) {
+        ue_wrap::prop::WriteImpactHealth(target, health);
+        out.detail = kOutOfUses;
+        ++g_counts.hostOutOfUses;
     } else {
         out.detail = kRepaired;
         coop::prop_act_health::MarkProp(target);
@@ -222,6 +240,7 @@ void OnDisconnect() {
     g_counts = Counts{};
     for (Outcome& o : g_outcome) o = Outcome{};
     g_tape.Set(nullptr);
+    g_notInHandSaid = false;
 }
 
 // ---- the registry's entry ----

@@ -4,6 +4,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/element/death_seam.h"
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
 #include "coop/net/protocol.h"
@@ -21,6 +22,7 @@
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/facts/function_row.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -52,19 +54,21 @@ constexpr int kTagImpact = 0x50414801, kTagFire = 0x50414802, kTagDingus = 0x504
 constexpr size_t kMaxMarks = 4096;   // the marks held between two drains
 constexpr size_t kMaxLast = 4096;    // the elements whose last health this peer keeps
 constexpr float kQuantum = 0.5f;     // a change is sent when it moved by more than this, or reached the full figure or 0
-constexpr float kRaiseSlack = 0.01f; // a client's report may exceed the host's own figure by this much (float rounding)
 
 N::Session* g_session = nullptr;
 Counts g_counts;
 bool g_registered = false, g_settled = false, g_active = false;
 int g_refused = 0;   // watches the gate refused at registration: they have no table entry to settle on
-bool g_said[8] = {};
-enum Cause : int { kDroppedMark, kDroppedLast, kUnreadable, kRefAuthor, kRefRaise, kRaiseAuthored };
+enum Cause : int { kDroppedMark, kDroppedLast, kUnreadable, kRefAuthor, kRefRaise, kRaiseAuthored, kRefStale, kDeathSeam, kCauseCount };
+bool g_said[kCauseCount] = {};
 
 std::unordered_set<uint32_t> g_dirty;     // the element ids marked since the last drain
 std::unordered_set<uint32_t> g_raised;    // HOST: the marked ids whose mark is the host's own raise (a subset of g_dirty)
 std::vector<uint32_t> g_work;             // the drain's copy: both keep their capacity
 std::unordered_map<uint32_t, float> g_last;   // by element id: what this peer last sent, took or accepted
+// By element id: the sync-time context of a prop whose health the host raised. HOST: the count of its raises (a byte, 0 when it has
+// none). CLIENT: the count the last row it took carried. No entry is a context of 0.
+std::unordered_map<uint32_t, uint8_t> g_context;
 
 // The drill's reds, each read once: the drain sends nothing; a loadData leaves the copy at its reset figure.
 bool Off() {
@@ -94,6 +98,7 @@ bool First(Cause c) {
 // Remember what this peer last sent or took of `eid`. A full table keeps what it has: the element's next change is then read
 // against its full figure, and the miss is counted in a said line.
 void Remember(uint32_t eid, float health) {
+    if (eid == 0) return;   // a copy with no element id has no row to remember
     const auto it = g_last.find(eid);
     if (it != g_last.end()) {
         it->second = health;
@@ -105,6 +110,17 @@ void Remember(uint32_t eid, float health) {
         return;
     }
     g_last.emplace(eid, health);
+}
+
+uint8_t ContextOf(uint32_t eid) {
+    const auto it = g_context.find(eid);
+    return it == g_context.end() ? uint8_t{0} : it->second;
+}
+
+void SetContext(uint32_t eid, uint8_t context) {
+    if (eid == 0) return;
+    if (context == 0) g_context.erase(eid);
+    else g_context[eid] = context;
 }
 
 // A change worth sending: it differs, and either moved by more than the quantum or reached the full figure or 0 exactly (a
@@ -130,36 +146,43 @@ bool AuthoredBy(void* prop, uint32_t eid, uint8_t slot) {
 
 // ---- the aspect ----
 
+// The state's bytes: the health as a float, then the prop's context byte (the host's own count of its raises; a client's the one it
+// last took, which its report carries back).
 bool ReadHealth(void* prop, uint8_t* buf, uint8_t& len) {
     float h = 0.f;
     if (!F::ReadImpactHealth(prop, h) || !std::isfinite(h)) return false;
     std::memcpy(buf, &h, sizeof(h));
-    len = sizeof(h);
+    buf[sizeof(h)] = ContextOf(EidOf(prop));
+    len = kHealthBytes;
     return true;
 }
 
-// CLIENT: the host's (or the relayed author's) health onto this copy: the component's field, with no call. False when the copy has no
-// component yet, and the row is held for the bind.
+// CLIENT: the host's (or the relayed author's) health onto this copy: the component's field, with no call, and the context the row
+// carries. False when the copy has no component yet, and the row is held for the bind.
 bool WriteHealth(void* prop, const uint8_t* buf, uint8_t len, bool /*join*/) {
     float h = 0.f;
-    if (len != sizeof(h)) return false;
+    if (len != kHealthBytes) return false;
     std::memcpy(&h, buf, sizeof(h));
     if (!F::WriteImpactHealth(prop, h)) return false;
-    Remember(EidOf(prop), h);
+    const uint32_t eid = EidOf(prop);
+    Remember(eid, h);
+    SetContext(eid, buf[sizeof(h)]);
     ++g_counts.applied;
     return true;
 }
 
-// The receive check of a client: finite only. The bound is the host's, on a client's report (AcceptReport); the host's word is not
-// bounded here, since a refused row would be held for every later bind.
+// The receive check of a client: the length and a finite float. The bound is the host's, on a client's report (AcceptReport); the
+// host's word is not bounded here, since a refused row would be held for every later bind.
 bool ValidHealth(const uint8_t* buf, uint8_t len) {
     float h = 0.f;
-    if (len != sizeof(h)) return false;
+    if (len != kHealthBytes) return false;
     std::memcpy(&h, buf, sizeof(h));
     return std::isfinite(h);
 }
 
-// HOST: each prop whose health is below its full figure, to the joiner. The props are the element table's own, so no world walk.
+// HOST: each prop whose health is below its full figure, to the joiner, and each the host raised (its context is not 0: a joiner's
+// first report of it must carry the context, though it is at full health now). The props are the element table's own, so no world
+// walk.
 void SnapshotHealth(void (*emit)(void* ctx, void* actor), void* ctx) {
     std::vector<EL::Registry::ActorIdPair> props;
     EL::Registry::Get().SnapshotActorsByType(EL::ElementType::Prop, props);
@@ -167,55 +190,75 @@ void SnapshotHealth(void (*emit)(void* ctx, void* actor), void* ctx) {
     for (const EL::Registry::ActorIdPair& p : props) {
         float h = 0.f, full = 0.f;
         if (!p.actor || p.mirror || !F::ReadImpactHealth(p.actor, h) || !F::ReadImpactMaxHealth(p.actor, full)) continue;
-        if (!std::isfinite(h) || !(h < full)) continue;
+        if (!std::isfinite(h) || (!(h < full) && ContextOf(static_cast<uint32_t>(p.id)) == 0)) continue;
         emit(ctx, p.actor);
         Remember(static_cast<uint32_t>(p.id), h);
         ++rows;
     }
     g_counts.snapshotRows += rows;
-    UE_LOGI("prop_act_health: HOST %u damaged props of %zu are in the join snapshot", rows, props.size());
+    UE_LOGI("prop_act_health: HOST %u damaged or raised props of %zu are in the join snapshot", rows, props.size());
 }
 
-// HOST: a client's report. The sender authors the prop on the host's record, the value is no higher than the host's own (a client
-// lowers health by damage; only the host raises it), and it is bounded at 0. The host's copy takes it.
-bool AcceptReport(uint8_t slot, void* prop, uint8_t* buf, uint8_t len) {
+// The figure's step: two healths are the same to the wire when they fall in one quantum.
+float Step(float health) { return std::floor(health / kQuantum); }
+
+// HOST: a client's report. The sender authors the prop on the host's record, the context is the one the host holds (a report sent
+// before the host's last raise is dropped), the value is no higher than the host's own by a quantum (a client lowers health by damage;
+// only the host raises it) and it is bounded at 0. The host's copy takes it, never above its own figure. It is relayed when it moved by
+// more than the quantum against what the clients were last told.
+PF::Family::ReportVerdict AcceptReport(uint8_t slot, void* prop, uint8_t* buf, uint8_t len) {
+    using Verdict = PF::Family::ReportVerdict;
     float v = 0.f;
-    if (len != sizeof(v)) return false;
+    if (len != kHealthBytes) return Verdict::Refused;
     std::memcpy(&v, buf, sizeof(v));
+    const uint8_t context = buf[sizeof(v)];
     const uint32_t eid = EidOf(prop);
     if (eid == 0 || !AuthoredBy(prop, eid, slot)) {
         ++g_counts.refusedAuthor;
         if (First(kRefAuthor))
             UE_LOGW("prop_act_health: HOST a client's health report for a prop it does not author is refused (slot %u, eid %u; counted, "
                     "said once)", static_cast<unsigned>(slot), eid);
-        return false;
+        return Verdict::Refused;
     }
-    float cur = 0.f;
-    if (!F::ReadImpactHealth(prop, cur)) {
+    float cur = 0.f, full = 0.f;
+    if (!F::ReadImpactHealth(prop, cur) || !F::ReadImpactMaxHealth(prop, full) || !std::isfinite(cur) || !std::isfinite(full)) {
         ++g_counts.refusedUnread;
         if (First(kUnreadable)) UE_LOGW("prop_act_health: a prop's health does not read (eid %u; said once)", eid);
-        return false;
+        return Verdict::Refused;
     }
-    if (v > cur + kRaiseSlack) {
+    if (context != ContextOf(eid)) {
+        ++g_counts.refusedStale;
+        if (First(kRefStale))
+            UE_LOGW("prop_act_health: HOST a client's health report of a context the host has raised past is refused (slot %u, eid %u, "
+                    "context %u of %u; counted, said once)", static_cast<unsigned>(slot), eid, static_cast<unsigned>(context),
+                    static_cast<unsigned>(ContextOf(eid)));
+        return Verdict::Refused;
+    }
+    if (Step(v) > Step(cur)) {
         ++g_counts.refusedRaise;
         if (First(kRefRaise))
             UE_LOGW("prop_act_health: HOST a client's health report above the host's own figure is refused (slot %u, eid %u; counted, "
                     "said once)", static_cast<unsigned>(slot), eid);
-        return false;
+        return Verdict::Refused;
     }
-    if (v < 0.f) {
-        v = 0.f;
-        std::memcpy(buf, &v, sizeof(v));
+    v = std::min(v, cur);
+    if (v < 0.f) v = 0.f;
+    std::memcpy(buf, &v, sizeof(v));
+    if (!F::WriteImpactHealth(prop, v)) {
+        ++g_counts.refusedUnread;
+        return Verdict::Refused;
     }
-    if (!F::WriteImpactHealth(prop, v)) return false;
-    Remember(eid, v);
     ++g_counts.reportsTaken;
-    return true;
+    const auto last = g_last.find(eid);
+    if (!Moved(v, last == g_last.end() ? full : last->second, full)) return Verdict::Quiet;
+    Remember(eid, v);
+    return Verdict::Relay;
 }
 
-// CLIENT: the world changed under the session: the remembered figures are of the old world's elements.
+// CLIENT: the world changed under the session: the remembered figures and contexts are of the old world's elements.
 void WorldReady() {
     g_last.clear();
+    g_context.clear();
     g_dirty.clear();
     g_raised.clear();
 }
@@ -225,6 +268,7 @@ const PF::Family kHealthFamily = {
     .name = "health",
     .target = EL::ElementType::Prop,
     .apply = PF::Apply::None,
+    .budget = {40.0f, 20.0f},   // a client's reports, charged by prop_act_state::OnReport: one is one prop's change
     .stateKind = kHealthKind,
     .read = &ReadHealth,
     .write = &WriteHealth,
@@ -252,9 +296,14 @@ bool MarkEid(uint32_t eid) {
 }
 
 // A raise the HOST wrote (the tape's repair): the drain tells it to every client, the author of the prop included, because only the
-// host raises a health and a client's own report of it would be refused. Off the host it is an ordinary mark.
+// host raises a health and a client's own report of it would be refused. The prop's context moves with it, so a report the author
+// sent before it heard of the raise is dropped by the host (MTA's sync time context, CStaticFunctionDefinitions.cpp:1822-1832 and
+// CObjectSync.cpp:214). Off the host it is an ordinary mark.
 void MarkRaise(uint32_t eid) {
-    if (MarkEid(eid) && IsHost()) g_raised.insert(eid);
+    if (eid == 0 || !g_active) return;
+    const bool host = IsHost();
+    if (host) SetContext(eid, static_cast<uint8_t>(ContextOf(eid) + 1));
+    if (MarkEid(eid) && host) g_raised.insert(eid);
 }
 
 // The component's own damage entries: the owner is the component's outer.
@@ -308,15 +357,14 @@ constexpr WatchDef kWatches[] = {
 };
 constexpr int kWatchCount = static_cast<int>(sizeof(kWatches) / sizeof(kWatches[0]));
 
-// One marked prop, read once. A prop that is gone leaves the table. The host reads the props it authors (a client's report is the
-// truth of a prop that client authors), a client the props it authors. A host's own raise (`raised`) is read whoever authors the
-// prop: the author's copy takes the repaired figure and its next report starts from it.
+// One marked prop, read once. A prop that is gone is skipped: what is kept of it goes at the death seam. The host reads the props it
+// authors (a client's report is the truth of a prop that client authors), a client the props it authors. A host's own raise
+// (`raised`) is read whoever authors the prop, and is told even when the figure did not move (a press of the tape on a prop at its
+// full figure): its context moved, and the author's next report must carry it. A change whose send failed is not retried: the
+// mark is spent and the next mark of the prop reads it again.
 void DrainOne(uint32_t eid, bool raised) {
     void* const prop = EL::LiveActorOfType(static_cast<EL::ElementId>(eid), EL::ElementType::Prop);
-    if (!prop) {
-        g_last.erase(eid);
-        return;
-    }
+    if (!prop) return;
     ++g_counts.drained;
     const bool host = IsHost();
     const bool clientAuthored = host && AuthorSlotOf(prop, eid) != 0;
@@ -331,7 +379,7 @@ void DrainOne(uint32_t eid, bool raised) {
     }
     if (!std::isfinite(h)) return;
     const auto it = g_last.find(eid);
-    if (!Moved(h, it == g_last.end() ? full : it->second, full)) return;
+    if (!raised && !Moved(h, it == g_last.end() ? full : it->second, full)) return;
     if (Off()) {
         ++g_counts.suppressed;
         return;
@@ -353,6 +401,38 @@ void Drain() {
     g_work.assign(g_dirty.begin(), g_dirty.end());
     g_dirty.clear();
     for (const uint32_t eid : g_work) DrainOne(eid, g_raised.erase(eid) != 0);
+}
+
+// ---- an element's end ----
+
+// A prop element's end of play (a destroy or a stream-out): what this peer kept of the id goes, on every peer, because the host's
+// element table hands the id to the next element it makes (a LIFO free list) and that prop's loadData would otherwise be given
+// the dead one's figure, and its first report read against the dead one's context.
+void OnPropEnd(const EL::death_seam::Death& death) {
+    const uint32_t eid = static_cast<uint32_t>(death.eid);
+    g_last.erase(eid);
+    g_context.erase(eid);
+    PAS::ForgetElement(eid);
+}
+
+bool g_deathSubscribed = false;
+int g_deathRetry = 0;
+
+// The engine's own announcement of an element's end, so nothing is swept on a clock. A refused install is said once and retried on
+// every 120th tick.
+void SubscribeDeaths() {
+    if (g_deathSubscribed) return;
+    if (g_deathRetry > 0) {
+        --g_deathRetry;
+        return;
+    }
+    if (EL::death_seam::Install()) {
+        EL::death_seam::Subscribe(EL::ElementType::Prop, &OnPropEnd);
+        g_deathSubscribed = true;
+        return;
+    }
+    if (First(kDeathSeam)) UE_LOGW("prop_act_health: the death seam did not install -- a dead prop's remembered health stays (retried)");
+    g_deathRetry = 120;
 }
 
 }  // namespace
@@ -377,6 +457,7 @@ void Install(N::Session* session) {
 
 void Tick() {
     if (!g_registered) return;
+    SubscribeDeaths();
     g_active = (IsHost() || IsClient()) && g_session->connected();
     if (!g_settled) {
         sg::ResolvePendingNames();
@@ -404,11 +485,12 @@ void OnDisconnect() {
     if (c.marked || c.applied || c.snapshotRows || c.reportsTaken)
         UE_LOGI("prop_act_health: session end -- marked %u, drained %u, told %u (%u raises of a client's prop), reported %u (suppressed %u, "
                 "not the author %u); applied %u (rewritten %u after a loadData, %u left reset); snapshot rows %u; reports taken %u "
-                "(refused: author %u, raise %u, unread %u); marks dropped %u", c.marked, c.drained, c.told, c.toldAuthored, c.reported,
-                c.suppressed, c.notAuthor, c.applied, c.rewrites,
-                c.rewritesSkipped, c.snapshotRows, c.reportsTaken, c.refusedAuthor, c.refusedRaise, c.refusedUnread, c.markDropped);
+                "(refused: author %u, raise %u, stale context %u, unread %u); marks dropped %u", c.marked, c.drained, c.told,
+                c.toldAuthored, c.reported, c.suppressed, c.notAuthor, c.applied, c.rewrites, c.rewritesSkipped, c.snapshotRows,
+                c.reportsTaken, c.refusedAuthor, c.refusedRaise, c.refusedStale, c.refusedUnread, c.markDropped);
     g_counts = Counts{};
     g_last.clear();
+    g_context.clear();
     g_dirty.clear();
     g_raised.clear();
     for (bool& said : g_said) said = false;
