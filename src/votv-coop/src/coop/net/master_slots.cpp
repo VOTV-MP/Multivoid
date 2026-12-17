@@ -151,6 +151,19 @@ void InitOnce() {
     std::vector<Slot> slots = Compose(::coop::config::ResolveString(customRow), &rejected);
     if (!rejected.empty())
         UE_LOGW("master_slots: net.master_custom was skipped -- %s", rejected.c_str());
+    // A lab's Public master: a test run never reaches production. An address the client cannot
+    // dial leaves the Public slot with none, so nothing is contacted and each contact fails where
+    // it is made.
+    const auto& overrideRow = ::coop::config_registry::rows::public_master_override;
+    const std::string publicOverride =
+        ::coop::config::MasterEnabled() ? Trim(::coop::config::ResolveString(overrideRow)) : std::string();
+    if (!publicOverride.empty()) {
+        std::string overrideRejected;
+        slots[kOfficialIndex].url = Compose(publicOverride, &overrideRejected)[kCustomIndex].url;
+        if (slots[kOfficialIndex].url.empty())
+            UE_LOGE("master_slots: %s names no usable master (%s) -- the Public slot has none this run",
+                    overrideRow.row->envVar, overrideRejected.c_str());
+    }
     int selected = kOfficialIndex;
     if (fromEnv) {
         // A test's address is the slot shown, usable or not: a lab client must never talk to
@@ -183,7 +196,8 @@ void InitOnce() {
         }
     }
     // A configured address is its owner's: marked, so a report replaces it.
-    UE_LOGI("master_slots: %s, %s (%s)%s -- showing %s", kOfficialLabel, kCustomLabel,
+    UE_LOGI("master_slots: %s%s, %s (%s)%s -- showing %s", kOfficialLabel,
+            publicOverride.empty() ? "" : " (the dev override)", kCustomLabel,
             slots[kCustomIndex].url.empty()
                 ? "no address"
                 : endpoint_log::LogEndpoint(slots[kCustomIndex].url).c_str(),

@@ -254,10 +254,9 @@ void LobbyClient::Fetch(const std::string& url, const std::string& versionFilter
     if (!done.empty()) UE_LOGI("lobby: refresh done [%s]", done.c_str());
 }
 
-uint64_t LobbyClient::CopyRows(std::vector<LobbyRow>& out, std::string* master) const {
+uint64_t LobbyClient::CopyRows(std::vector<LobbyRow>& out) const {
     std::lock_guard<std::mutex> lk(mu_);
     out = rows_;
-    if (master) *master = viewUrl_;
     return generation_;
 }
 

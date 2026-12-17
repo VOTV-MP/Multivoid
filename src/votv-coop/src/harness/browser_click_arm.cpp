@@ -49,8 +49,7 @@ void FireFromEnv() {
         coop::session_manager::SaveChoice c;
         c.newGame = false;
         c.slot = hsEnv;
-        coop::session_manager::HostWithSave(c, "Test Host", /*locked=*/false, /*password=*/"",
-            coop::net::master_slots::Selected().url);
+        coop::session_manager::HostWithSave(c, "Test Host", /*locked=*/false, /*password=*/"");
         UE_LOGI("harness: VOTVCOOP_TEST_HOST_SAVE=%s -- fired a picker HOST-WITH-SAVE (load existing, test)", hsEnv);
     }
     char hnEnv[64] = {};
@@ -59,8 +58,7 @@ void FireFromEnv() {
         c.newGame = true;
         c.newName = hnEnv;
         c.mode = 0;  // story
-        coop::session_manager::HostWithSave(c, "Test Host", /*locked=*/false, /*password=*/"",
-            coop::net::master_slots::Selected().url);
+        coop::session_manager::HostWithSave(c, "Test Host", /*locked=*/false, /*password=*/"");
         UE_LOGI("harness: VOTVCOOP_TEST_HOST_NEW=%s -- fired a picker HOST-WITH-SAVE (new story game, test)", hnEnv);
     }
 }

@@ -2,7 +2,7 @@
 // layer. It drives the lobby client (discover, join) and the lobby announcer (host, heartbeat)
 // on worker threads so the UI never blocks on a round trip, and turns a browser action into a
 // ready coop::net::Config. Which master a new contact goes to is the player's chosen slot
-// (coop/net/master_slots.h); a join goes through the master its lobby was listed on. Bringing
+// (coop/net/master_slots.h); a join goes through the chosen master, whose list the lobby was read from. Bringing
 // the session up is the harness's job: it polls TakePendingStart and starts the session, which
 // keeps UI, net and harness decoupled.
 
@@ -53,10 +53,10 @@ void SetJoinPassword(const std::string& password);
 // Browser actions: call from the render or game thread; each dispatches its blocking HTTP onto
 // a worker.
 
-// Async fetch of the lobby list into the row snapshot, read via CopyRows, which also names the
-// master the rows were listed on: the one a join from them goes through.
+// Async fetch of the chosen master's lobby list into the row snapshot, read via CopyRows: a join
+// from those rows goes through the chosen master (coop/net/master_slots).
 void Refresh();
-uint64_t CopyRows(std::vector<coop::net::lobby::LobbyRow>& out, std::string* master = nullptr);
+uint64_t CopyRows(std::vector<coop::net::lobby::LobbyRow>& out);
 
 // The fetch generation alone, for a screen that repaints only when new rows landed; asking
 // every tick must not cost a copy of up to 64 rows of strings.
@@ -118,10 +118,10 @@ struct SaveChoice {
 // machine (IsMasterFree). There is no LAN-only choice: an accept filter refusing non-private remotes did the
 // router's job, and the password and the admission challenge are the controls on every lane. `password` is the
 // secret the caller holds (the native window its field, the fallback picker the stored row), dropped unless `locked`
-// and passed because a re-read is ini file I/O the net thread must not do. `masterUrl` is what the window showed:
-// the announce, whose master is then the lobby's relay, must go where it said.
+// and passed because a re-read is ini file I/O the net thread must not do. The announce goes to the chosen
+// master (coop/net/master_slots), which is then the lobby's relay.
 bool HostWithSave(const SaveChoice& choice, const std::string& name, bool locked,
-                  const std::string& password, const std::string& masterUrl,
+                  const std::string& password,
                   coop::session::HostMode mode = {}, coop::net::Refusal* refused = nullptr);
 
 // The refusal every session start owes on this build, or None: a game whose script loop could not be hooked
@@ -132,8 +132,8 @@ bool HostWithSave(const SaveChoice& choice, const std::string& name, bool locked
 coop::net::Refusal SubstrateRefusal();
 
 // Join a master lobby by its opaque id (the join request on a worker), building a client
-// Config and queuing a session start. `masterUrl` is the master the lobby was listed on, from its
-// row: a lobby id means nothing on another master, and the relay the join is answered with is
+// Config and queuing a session start. `masterUrl` is the master the lobby was listed on, the
+// chosen slot's: a lobby id means nothing on another master, and the relay the join is answered with is
 // that master's. `displayName` is shown on the loading screen. Raises the
 // browser-only loading state and drops it again on a master or HTTP failure. True when accepted
 // (the browser should close); false when it is refused before it starts (the version gate, or a build

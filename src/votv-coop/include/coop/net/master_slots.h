@@ -1,10 +1,10 @@
 // coop/net/master_slots.h -- which master servers this player can talk to, and which one they
 // chose. There are exactly two slots: the official one (protocol.h's kOfficialMaster, labelled
-// "Public") and a Custom one whose address is the `net.master_custom` row (empty = none set).
+// "Public"; a lab run's `dev.public_master_override` replaces its address) and a Custom one whose address is the `net.master_custom` row (empty = none set).
 // The choice is the `net.master` row, written when the player picks a tab in the server browser.
 // Every master contact that is not about an existing lobby reads the chosen slot here -- the list
 // fetch, a new host's announce, the update check, the thanks list -- and a join goes through the
-// master its lobby was listed on, which the row carries. Our masters are independent shards (a
+// chosen master too, since the list on screen is its and a lobby id means nothing on another. Our masters are independent shards (a
 // lobby, its rendezvous and its relay live on one of them), so one list is shown at a time and
 // only the chosen master learns the player's address. MTA divergence: its client merges replicas
 // of one list (CServerBrowser.MasterServerManager.cpp); ours would merge lobbies that live apart.
@@ -46,7 +46,9 @@ std::string FirstCustomOfOldList(const std::string& oldList);
 // accessor below runs it on first use, so no reader depends on boot order. A Custom address from
 // the environment is a test's: it is the slot shown at the start whether or not it is usable, so a
 // test's client never reaches production unasked (an unusable one dials nothing, and every contact
-// fails where it is made), and a tab click on that run is not written to the ini.
+// fails where it is made), and a tab click on that run is not written to the ini. A test's Public
+// slot answers at the `dev.public_master_override` address instead of the production one (an
+// unusable one leaves the slot with no address), so a lab run reaches production on neither tab.
 void Init();
 
 std::vector<Slot> List();

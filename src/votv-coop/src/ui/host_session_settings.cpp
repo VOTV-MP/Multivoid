@@ -80,10 +80,8 @@ using ue_wrap::FLinearColor;
 // ---- state (game thread only unless marked) ----
 void* g_menu     = nullptr;
 void* g_switcher = nullptr;
-// The master the recap last named: its label for the self-check (MasterShown), its address for the
-// Host button, so the announce goes where the window said it would.
+// The master the recap last named: its label, for the self-check (MasterShown).
 std::string g_shownMaster;
-std::string g_shownMasterUrl;
 
 // Read through these, never off `chosen`: the index-to-meaning mapping lives in one place.
 bool IsLocked() { return g_who.chosen == 1; }
@@ -278,8 +276,7 @@ void DoHost() {
                         : coop::session::Reachability::Brokered,
         !hideFromBrowser};
     coop::net::Refusal refused;
-    const bool accepted = sm::HostWithSave(g_choice, serverName, IsLocked(), pw, g_shownMasterUrl,
-                                           mode, &refused);
+    const bool accepted = sm::HostWithSave(g_choice, serverName, IsLocked(), pw, mode, &refused);
     // The password is never logged: a log line is the easiest place for it to end up in a
     // screenshot.
     UE_LOGI("host_session_settings: HOST %s -- world=%s conn=%d listed=%d locked=%d name='%s'",
@@ -462,7 +459,6 @@ NS::PageOwner::ShowResult Show() {
     // player's concern here); the public master is the default and needs no line.
     const coop::net::master_slots::Slot shown = coop::net::master_slots::Selected();
     g_shownMaster = shown.label;
-    g_shownMasterUrl = shown.url;
     const bool custom = shown.label == coop::net::master_slots::kCustomLabel;
     SetText(g_recapMaster, custom ? L"Master server: " + Widen(g_shownMaster) : std::wstring(), kDim);
     E::SetWidgetVisibility(g_recapMaster, custom ? 0 : 1);   // Visible / Collapsed: no blank line

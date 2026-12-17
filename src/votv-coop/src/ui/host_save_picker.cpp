@@ -8,7 +8,6 @@
 #include "coop/config/config_registry.h"
 #include "coop/net/protocol.h"   // kDefaultPort -- was reaching it only transitively
 #include "coop/session/host_mode.h"
-#include "coop/net/master_slots.h"  // the chosen master, where the lobby is announced
 #include "coop/net/player_limit.h"   // Max: the limit the picker shows beside the lobby name
 #include "coop/session/session_manager.h"
 #include "coop/text/utf8_codec.h"
@@ -133,7 +132,7 @@ void DoHostExisting(const sb::SaveInfo& info) {
     // must NOT raise it.
     coop::net::Refusal refused;
     if (!sm::HostWithSave(c, g_hostName, g_hostLocked, HostPassword(),
-                          coop::net::master_slots::Selected().url, HostModeFromPicker(), &refused)) {
+                          HostModeFromPicker(), &refused)) {
         UE_LOGW("host_save_picker: HOST existing '%s' rejected (%s) -- leaving picker open", c.slot.c_str(),
                 refused.code != coop::net::EndReason::None ? coop::net::Describe(refused.code).id : "busy");
         return;
@@ -158,7 +157,7 @@ void DoHostNew() {
     // the user self-joined. Cover the menu the instant the action is accepted.
     coop::net::Refusal refused;
     if (!sm::HostWithSave(c, g_hostName, g_hostLocked, HostPassword(),
-                          coop::net::master_slots::Selected().url, HostModeFromPicker(), &refused)) {
+                          HostModeFromPicker(), &refused)) {
         UE_LOGW("host_save_picker: HOST NEW '%s' rejected (%s) -- leaving picker open", g_newName,
                 refused.code != coop::net::EndReason::None ? coop::net::Describe(refused.code).id : "busy");
         return;

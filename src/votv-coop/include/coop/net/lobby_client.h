@@ -119,13 +119,12 @@ public:
     // answers 404. The text is untrusted; the list's parser bounds it. Worker thread.
     static ThanksFetch FetchThanks(const std::string& masterUrl, int timeoutMs, std::string& outText);
 
-    // Render or game thread: copy the latest fetched rows into `out`, and into `master`, when
-    // asked, the master they were listed on. That is the list's fact, not each row's: the rows
-    // held are one master's (RefreshAsync), and a join goes through that master and no other,
-    // since the lobby id is its, and so are the relay and the rendezvous the join is answered
-    // with. Returns the fetch generation (increments on each completed refresh) so the caller can
-    // tell new data from a re-read.
-    uint64_t CopyRows(std::vector<LobbyRow>& out, std::string* master = nullptr) const;
+    // Render or game thread: copy the latest fetched rows into `out`. They are one master's
+    // (RefreshAsync), the chosen slot's (coop/net/master_slots), and a join goes through that
+    // master and no other, since the lobby id is its, and so are the relay and the rendezvous the
+    // join is answered with. Returns the fetch generation (increments on each completed refresh)
+    // so the caller can tell new data from a re-read.
+    uint64_t CopyRows(std::vector<LobbyRow>& out) const;
 
     // The same generation without copying the rows. A screen that repaints only on new data has
     // to ask this every tick, and CopyRows is a full vector copy of up to 64 rows of strings;

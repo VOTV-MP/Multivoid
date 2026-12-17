@@ -82,8 +82,8 @@ const char* SelectedRowId();
 // given set, but the set churns and one host leaving shifts every row after it, and an index
 // would silently connect a player to a different server than the one they clicked; the full
 // invariant lives with the code that keeps it, in ui/server_browser_rows.h. A selection whose
-// lobby has since vanished answers false. `master` is the master the row was listed on.
-bool SelectedRow(coop::net::lobby::LobbyRow& out, std::string* master = nullptr);
+// lobby has since vanished answers false.
+bool SelectedRow(coop::net::lobby::LobbyRow& out);
 
 // A sentence for the footer, shown now and held against the next list sync. The footer
 // normally mirrors the session manager's status, which the periodic sync rewrites, so a

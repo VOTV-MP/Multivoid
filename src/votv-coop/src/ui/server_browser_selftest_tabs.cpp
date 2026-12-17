@@ -11,6 +11,7 @@
 #include "coop/config/config_selftest.h"   // SelftestReadLiveValue
 #include "coop/net/lobby_client.h"        // LobbyRow -- the rows a tab click must bring
 #include "coop/net/master_slots.h"
+#include "coop/net/protocol.h"            // kOfficialMaster -- the one address a test must not dial
 #include "coop/session/session_manager.h"  // CopyRows
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/umg_build.h"
@@ -28,6 +29,15 @@ namespace U = ue_wrap::umg;
 std::string g_tabIniBefore;
 // The slot shown when the TABS phases began: the TABS BACK click returns to it.
 int g_tabFrom = 0;
+// The lobby names the list shown at the moment of a click holds, which the list after the click
+// must not hold: the two masters' lists differ, so an unchanged one is the old master's.
+std::string g_namesBefore;
+
+std::string JoinedNames(const std::vector<coop::net::lobby::LobbyRow>& rows) {
+    std::string out;
+    for (const auto& r : rows) { out += r.name; out += '\n'; }
+    return out;
+}
 
 }  // namespace
 
@@ -37,6 +47,14 @@ bool Aim(bool toOther, float& absX, float& absY) {
     if (ui::server_browser_tabs::Count() != 2) {
         UE_LOGE("server_browser_tabs: TABS FAIL -- the browser built %d tab(s), not Public "
                 "and Custom", ui::server_browser_tabs::Count());
+        return false;
+    }
+    // A lab run must reach production on neither tab: dev.public_master_override says where the
+    // Public slot answers, and the click is not made while it still names the production master.
+    if (coop::net::master_slots::List()[static_cast<size_t>(want)].url == coop::net::kOfficialMaster) {
+        UE_LOGE("server_browser_tabs: TABS FAIL -- the '%s' tab is the production master, which a "
+                "test must not contact: set VOTVCOOP_DEV_PUBLIC_MASTER to a fixture",
+                coop::net::master_slots::List()[static_cast<size_t>(want)].label.c_str());
         return false;
     }
     void* tab = ui::server_browser_tabs::Tab(want);
@@ -50,6 +68,9 @@ bool Aim(bool toOther, float& absX, float& absY) {
     const coop::config::IniSelftestRead before = coop::config::SelftestReadLiveValue(
         ::coop::config_registry::rows::net_master.row->key);
     g_tabIniBefore = before.found ? before.value : std::string();
+    std::vector<coop::net::lobby::LobbyRow> shown;
+    coop::session_manager::CopyRows(shown);
+    g_namesBefore = JoinedNames(shown);
     absX = tl.X + sz.X * 0.5f;
     absY = tl.Y + sz.Y * 0.5f;
     return true;
@@ -58,20 +79,18 @@ bool Aim(bool toOther, float& absX, float& absY) {
 bool Verify(bool toOther, bool holdExpired) {
     // The whole path, not the handler: the choice, the ini line a restart reads it back
     // from, and what the screen shows for THAT slot. A slot with an address holds the list
-    // of the master it names (rows too, for a Custom one: the rig's master has rows; the
-    // public one answers whatever it lists) with Connect and Host enabled; a Custom slot
-    // with none holds no list, shows the notice and has both buttons disabled.
+    // of the master it names, whose lobby names are not the ones the other tab held (the rig's two
+    // masters list different names), with Connect and Host enabled; a Custom slot with none holds
+    // no list, shows the notice and has both buttons disabled.
     const int want = toOther ? 1 - g_tabFrom : g_tabFrom;
     const auto masters = coop::net::master_slots::List();
     const std::string label = masters[static_cast<size_t>(want)].label;
     const std::string& wantUrl = masters[static_cast<size_t>(want)].url;
     std::vector<coop::net::lobby::LobbyRow> rows;
-    std::string listMaster;
-    coop::session_manager::CopyRows(rows, &listMaster);
+    coop::session_manager::CopyRows(rows);
     const bool chosen = coop::net::master_slots::SelectedIndex() == want;
-    const bool listOk = listMaster == wantUrl &&
-                        (wantUrl.empty() || label == coop::net::master_slots::kOfficialLabel ||
-                         !rows.empty());
+    const bool listOk = wantUrl.empty() ? rows.empty()
+                                        : (!rows.empty() && JoinedNames(rows) != g_namesBefore);
     const bool addressed = !wantUrl.empty();
     const auto noticeVis = U::WidgetVisibility(ui::server_browser_panels::ListNotice());
     const bool noticeOk = noticeVis.has_value() && ((*noticeVis == 0) == !addressed);

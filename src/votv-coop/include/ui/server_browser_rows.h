@@ -91,12 +91,12 @@ int         ShownRows();
 // How many lobbies the master listed that the checkboxes leave out. 0 with both unchecked.
 int         HiddenRows();
 
-// The chosen row's DATA, false when nothing is chosen, and in `master`, when asked, the master
-// its list came from, the one a join goes through. Resolved BY LOBBY ID against the rows last
+// The chosen row's DATA, false when nothing is chosen; a join from it goes through the chosen
+// master (coop/net/master_slots). Resolved BY LOBBY ID against the rows last
 // rendered (invariant above). A selection whose lobby has since vanished from the list answers
 // false and drops the highlight, because the host quit while the screen was open and there is
 // nothing left to connect to.
-bool Selected(coop::net::lobby::LobbyRow& out, std::string* master = nullptr);
+bool Selected(coop::net::lobby::LobbyRow& out);
 
 // ---- diagnostics --------------------------------------------------------------------
 

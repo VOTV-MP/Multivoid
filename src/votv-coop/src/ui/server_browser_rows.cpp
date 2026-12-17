@@ -6,6 +6,7 @@
 #include "l10n/l10n.h"
 
 #include "coop/game_build/game_build.h"
+#include "coop/net/master_slots.h"       // which master the rows on screen belong to
 #include "coop/session/session_manager.h"
 #include "coop/text/utf8_codec.h"       // the one owner of text encoding
 #include "ui/link_format.h"             // LobbyLinkLabel -- the link cell's word, shared with the overlay
@@ -79,9 +80,9 @@ void* g_list = nullptr;   // the UScrollBox holding the rows
 int              g_hoverRow = -1;   // index into the live rows, or -1
 NS::HoverTracker g_hover;           // pointer + scroll + settling, one owner
 std::string      g_selectedId;      // the SELECTED LOBBY, keyed by id and not by index
-// The master the rows on screen came from. An id is unique on one master only, so the selection
-// is dropped the moment the list becomes another master's (see Sync).
-std::string      g_rowsMaster;
+// The master slot the rows on screen came from. An id is unique on one master only, so the
+// selection is dropped the moment the chosen slot changes (see Sync).
+int              g_rowsSlot = -1;
 
 // Row identity: g_rowIds[i] is the lobbyId the child at index i was rendered with, written in the
 // same pass as its text by the one function that owns the panel.
@@ -445,8 +446,7 @@ void UpdateHover() {
 // The single writer of both the children's text and g_rowIds, which is what makes the positional
 // pairing safe.
 void Sync() {
-    std::string listMaster;
-    g_lastRowsGen = sm::CopyRows(g_rows, &listMaster);
+    g_lastRowsGen = sm::CopyRows(g_rows);
     // Before anything counts or paints them, so the cap below keeps lobbies the player can join, and a selection on a row
     // that went is dropped by Selected() as for a host that quit.
     const size_t listed = g_rows.size();
@@ -457,8 +457,9 @@ void Sync() {
     // list's ids are its master's, so a selection made on the old one is dropped rather than
     // resolved against a different lobby that happens to share its id. The same master's list
     // coming back empty is no switch: the selection waits, by id, for its lobby.
-    if (listMaster != g_rowsMaster) {
-        g_rowsMaster = std::move(listMaster);
+    const int slot = coop::net::master_slots::SelectedIndex();
+    if (slot != g_rowsSlot) {
+        g_rowsSlot = slot;
         g_selectedId.clear();
     }
     // A successful fetch resets the age clock; a repaint or a failed fetch does not. Keyed on the
@@ -645,14 +646,13 @@ int HiddenRows() { return g_hiddenRows; }
 
 const char* SelectedId() { return g_selectedId.c_str(); }
 
-bool Selected(coop::net::lobby::LobbyRow& out, std::string* master) {
+bool Selected(coop::net::lobby::LobbyRow& out) {
     if (g_selectedId.empty()) return false;
     // By id, never by index: g_rows is refreshed on a timer and its membership changes, so the
     // position that was selected need not hold the same server now.
     for (const Row& r : g_rows) {
         if (r.lobbyId == g_selectedId) {
             out = r;
-            if (master) *master = g_rowsMaster;
             return true;
         }
     }

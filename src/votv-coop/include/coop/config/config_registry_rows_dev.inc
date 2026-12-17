@@ -11,6 +11,13 @@ CFG_FLAG(devkeys, "devkeys", "dev", false, nullptr,
     "Enable the developer hotkeys.")
 CFG_STRING(save, "save", "dev", "s_may2026", "VOTVCOOP_SAVE", false,
     "Test framework: the save slot name loaded at auto-start.")
+CFG_STRING(public_master_override, "public_master_override", "dev", "", "VOTVCOOP_DEV_PUBLIC_MASTER", false,
+    "Test framework: the address the Public tab's master answers at instead of the production one "
+    "(host:port, TLS; http:// for a cleartext fixture), so a lab run never contacts the production "
+    "master. Empty means the production master. Read once at start; ignored while the master "
+    "switch is off. An address the client cannot dial leaves the Public slot with none, so nothing "
+    "is contacted and every contact fails where it is made.")
+CFG_ROWFLAGS(public_master_override, kRowAddress)
 CFG_FLAG(fresh_boot, "fresh_boot", "dev", false, "VOTVCOOP_FRESH",
     "Test framework: boot to a fresh new-game state instead of loading a save.")
 CFG_FLAG(menu_autoload, "menu_autoload", "dev", false, "VOTVCOOP_MENU_AUTOLOAD",

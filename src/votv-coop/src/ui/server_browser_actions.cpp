@@ -59,8 +59,7 @@ void DoConnect() {
         return;
     }
     coop::net::lobby::LobbyRow row;
-    std::string master;   // the master the row was listed on: the lobby id is its
-    if (!SB::SelectedRow(row, &master)) {
+    if (!SB::SelectedRow(row)) {
         g_lastOutcome = "connect:none";
         SB::SetNotice(l10n::T("Pick a server from the list first."));
         return;
@@ -80,6 +79,8 @@ void DoConnect() {
         SB::SetNotice(l10n::T("This server is full."));
         return;
     }
+    // The rows are the chosen master's, and the lobby id is its.
+    const std::string master = coop::net::master_slots::Selected().url;
     // A locked row goes to the password prompt instead of straight at the host. The version is
     // not re-checked here: the join call owns the version-equality gate and refuses with the
     // connect-failed popup, and the prompt hands the row straight back to that same call, so a

@@ -323,8 +323,8 @@ void Refresh() {
     Client().RefreshAsync(slots::Selected().url, /*versionFilter=*/std::string());  // show all
 }
 
-uint64_t CopyRows(std::vector<lobby::LobbyRow>& out, std::string* master) {
-    return Client().CopyRows(out, master);
+uint64_t CopyRows(std::vector<lobby::LobbyRow>& out) {
+    return Client().CopyRows(out);
 }
 uint64_t RowsGeneration() { return Client().Generation(); }
 std::string Status() {
@@ -412,11 +412,12 @@ void AnnounceEnvHostHidden(const std::string& name, const std::string& world) {
 }
 
 bool HostWithSave(const SaveChoice& choice, const std::string& name, bool locked,
-                  const std::string& password, const std::string& masterUrl,
+                  const std::string& password,
                   coop::session::HostMode mode, net::Refusal* refused) {
     if (refused) *refused = net::Refusal{};
     if (HostRefusedBySubstrate(refused)) return false;
     if (g_actionBusy.exchange(true)) { UE_LOGW("session_manager: action busy -- HostWithSave ignored"); return false; }
+    const std::string masterUrl = slots::Selected().url;
     // The secret this session will require, resolved once and carried into whichever host path
     // runs: empty unless `locked`, so the caller's bool alone decides whether the lock has teeth.
     // The caller's string, not a re-read of the row it wrote (the config layer line-scans the ini
