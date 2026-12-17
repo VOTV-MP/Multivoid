@@ -1,6 +1,6 @@
 // coop/dev/native_click_probe.h -- DOES SLATE'S OWN CLICK ROUTING SEE A POSTED CLICK ON A WIDGET OF OURS?
 //
-// Three arms, each on a fresh widget added to the native browser's panel and removed after:
+// Three arms, each on a fresh widget added to the native browser's column and removed after:
 //   bound    a UButton whose OnClicked is bound to (the button, a native function the game never dispatches) with an
 //            interceptor on that function, clicked five times by posted mouse messages: the interceptor's count is the
 //            reading (expected 5).
@@ -15,8 +15,9 @@
 
 namespace coop::dev::native_click_probe {
 
-// Called once per native-browser tick with the browser's own content panel (null while the screen is not built; the
-// probe waits). Does nothing unless `native_click_probe=1`. Runs its arms once per process and latches. Game thread.
+// Called once per native-browser tick with a panel of the browser's window that no other code walks by index: never the
+// rows' list, whose every child the rows code reads as a lobby row (null while the screen is not built; the probe
+// waits). Does nothing unless `native_click_probe=1`. Runs its arms once per process and latches. Game thread.
 void Tick(void* panel);
 
 }  // namespace coop::dev::native_click_probe

@@ -94,6 +94,9 @@ void* g_root     = nullptr;   // our UUserWidget
 void* g_scrimW   = nullptr;   // the full-screen scrim -- the thing that absorbs a stray click
 void* g_backBtn  = nullptr;   // BACK, bottom left, the lowest widget of the list's column
 void* g_frame    = nullptr;   // the window's frame, what the fit probe measures against
+// The vertical box under the title, the panel the dev probes add their widgets to: never the rows' list, whose
+// children the rows code reads by index as lobby rows.
+void* g_column   = nullptr;
 // Whether the list's column (the master tabs, the list, the actions, Back) fits the window.
 NS::FitProbe g_fit("server_browser_native", grip::kWindowH);
 // LBUTTON edge state for the chrome poll, primed on Show so the release that opened the screen
@@ -293,6 +296,7 @@ bool BuildScreen(void* switcher) {
     grip::Build(shell.overlay, g_frame, listBox, g_scrimW, g_fit);
 
     g_root  = root;
+    g_column = col;
     // The list goes to its owner, which also drops every row identity from the menu instance that
     // just died.
     rows::Attach(list);
@@ -313,6 +317,7 @@ bool BuildScreen(void* switcher) {
                     "menu; it will be rebuilt on the next one.", slot);
             ue_wrap::log::Flush();
             g_root = nullptr;   // force a rebuild rather than keep an unreachable tree
+            g_column = nullptr;
             return false;
         }
     }
@@ -420,7 +425,7 @@ void OnMenuTick(void* menu, void* switcher) {
     if (menu != g_menu) {
         g_menu = menu;
         g_root = nullptr;
-        g_backBtn = nullptr; g_scrimW = nullptr; g_frame = nullptr;
+        g_backBtn = nullptr; g_scrimW = nullptr; g_frame = nullptr; g_column = nullptr;
         grip::Forget();
         ui::server_browser_actions::Forget();
         ui::server_browser_tabs::Forget();
@@ -493,8 +498,9 @@ void OnMenuTick(void* menu, void* switcher) {
     // The native-text probe, dev-gated and latched; it needs the browser's own panel, the tree
     // whose behaviour is in question.
     coop::dev::native_text_probe::Tick(rows::Panel());
-    // The click probe, dev-gated and latched, on the same panel.
-    coop::dev::native_click_probe::Tick(rows::Panel());
+    // The click probe, dev-gated and latched, on the window's own column: a widget added to the rows' list is read by
+    // the rows code as a lobby row (RowPartsAt asks it for its content and counts the answer's children).
+    coop::dev::native_click_probe::Tick(g_column);
     // The dev drill of the failed-read hold and the button block; off unless its row is set.
     bsd::Tick(menu, switcher, g_page.Shown());
     // The dev drill of the two checkboxes; off unless its row is set.
