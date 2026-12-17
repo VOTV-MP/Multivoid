@@ -10,8 +10,9 @@
 // (destroyed, the world changed) leaves the copy unlinked where it stands. A client's nail whose ends are both props holds
 // no PhysX constraint: the host's is the only one, and it streams the pair through the constraint join
 // (coop/props/prop_drive_join); a nail pinned to anything else keeps its own. A client's nails are inert: the destroy of
-// an end no longer destroys one (d1, d2), addDamage is cancelled, and the broken body is cancelled (the host's break
-// crosses as a state), so the host's destroy and states are the only changes. Game thread.
+// an end no longer destroys one (d1, d2), addDamage is cancelled (a swing's own is claimed first and asks the host,
+// coop/building/hit_target_building), and the broken body is cancelled (the host's break crosses as a state), so the host's
+// destroy and states are the only changes. Game thread.
 
 #pragma once
 

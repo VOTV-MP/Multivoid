@@ -29,7 +29,7 @@ float Dist(const FVector& a, const FVector& b) {
     return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
-// Why a wall's swing was "not on target", said once per slot and cause: what blocked first and how far from the claimed point.
+// Why a piece's swing was "not on target", said once per slot and cause: what blocked first and how far from the claimed point.
 void SayRefusedPiece(int slot, const ue_wrap::trace::Hit& first, const FVector& hitLoc) {
     constexpr int kSlots = 8;
     static bool said[kSlots][3] = {};
@@ -37,11 +37,11 @@ void SayRefusedPiece(int slot, const ue_wrap::trace::Hit& first, const FVector& 
     if (slot < 0 || slot >= kSlots || said[slot][cause]) return;
     said[slot][cause] = true;
     if (!first.blocked) {
-        UE_LOGI("hit_judge: slot %d's wall swing: the line to the claimed point blocked nothing", slot);
+        UE_LOGI("hit_judge: slot %d's piece swing: the line to the claimed point blocked nothing", slot);
         return;
     }
     const std::wstring cls = first.actor ? ue_wrap::reflection::ClassNameOf(first.actor) : std::wstring();
-    UE_LOGI("hit_judge: slot %d's wall swing: the first blocker is '%ls', %.0f cm from the claimed point", slot,
+    UE_LOGI("hit_judge: slot %d's piece swing: the first blocker is '%ls', %.0f cm from the claimed point", slot,
             first.actor ? cls.c_str() : L"(no actor)", static_cast<double>(Dist(first.point, hitLoc)));
 }
 

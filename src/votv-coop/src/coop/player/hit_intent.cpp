@@ -55,8 +55,9 @@ float Dist(const FVector& a, const FVector& b) {
     return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
-// What an intent's element id names, in the order the targets are asked: a parked creature, a prop, a building wall.
-enum class TargetKind : uint8_t { Creature, Prop, Wall };
+// What an intent's element id names, in the order the targets are asked: a parked creature, a prop, a building piece (a health
+// wall or a nail).
+enum class TargetKind : uint8_t { Creature, Prop, Piece };
 
 // ---- client ---------------------------------------------------------------------------------------------------
 
@@ -120,7 +121,7 @@ sg::Verdict OnAddDamagePre(const sg::Call& c) {
     }
     if (eid == coop::element::kInvalidId) {
         eid = coop::hit_target_building::ClientClaim(c, swing);
-        kind = TargetKind::Wall;
+        kind = TargetKind::Piece;
     }
     if (eid == coop::element::kInvalidId) return sg::Verdict::Run;
     if (eid == kClaimedUnsent) return sg::Verdict::Cancel;
@@ -212,7 +213,7 @@ bool Serve(coop::net::Session& s, int slot, const Queued& q) {
     if (!s.IsSlotWorldReady(slot)) return Refuse(slot, "slot not world-ready");
     if (!q.haveEye) return Refuse(slot, "no eye");
     if (p.verb != coop::net::kHitVerbAddDamage) return Refuse(slot, "unjudged verb");
-    // The element's type picks the target: a creature of a parked family, else a prop, else a health wall.
+    // The element's type picks the target: a creature of a parked family, else a prop, else a health wall or a nail.
     TargetKind kind = TargetKind::Creature;
     void* target = coop::hit_target_creature::HostTarget(p.targetEid);
     if (!target) {
@@ -221,16 +222,16 @@ bool Serve(coop::net::Session& s, int slot, const Queued& q) {
     }
     if (!target) {
         target = coop::hit_target_building::HostTarget(p.targetEid);
-        kind = TargetKind::Wall;
+        kind = TargetKind::Piece;
     }
     if (!target) return Refuse(slot, "not a hit target");
 
     const FVector hitLoc{p.hitLoc[0], p.hitLoc[1], p.hitLoc[2]};
     float damage = 0.f;
     const char* why = nullptr;
-    // A wall's origin can lie metres from the point struck, so a wall is judged by the swing's own line, not by the origin.
+    // A wall's origin can lie metres from the point struck, so a piece is judged by the swing's own line, not by the origin.
     const coop::hit_judge::OnTargetFn onTarget =
-        kind == TargetKind::Wall ? &coop::hit_judge::OnPiece : &coop::hit_judge::NearOrigin;
+        kind == TargetKind::Piece ? &coop::hit_judge::OnPiece : &coop::hit_judge::NearOrigin;
     if (!coop::hit_judge::JudgeHit(slot, q.eye, q.aim, hitLoc, target, onTarget, p.damage, damage, why)) {
         // The copy the swinger shoved is converged.
         if (kind == TargetKind::Prop) coop::hit_target_prop::OnRefused(p.targetEid);
@@ -263,14 +264,14 @@ bool Serve(coop::net::Session& s, int slot, const Queued& q) {
         facing = coop::hit_judge::FacingCosine(q.aim, q.eye, hitLoc);
         name = R::ClassNameOf(target);
     }
-    const bool applied = kind == TargetKind::Wall ? coop::hit_target_building::HostApply(p.targetEid, judged)
+    const bool applied = kind == TargetKind::Piece ? coop::hit_target_building::HostApply(p.targetEid, judged)
                                                   : coop::hit_target_creature::HostApply(p.targetEid, judged);
     if (!applied) return Refuse(slot, "addDamage did not run");
     ++g_applied;
     if (say) {
         g_appliedSaid.Insert(cls, true);
         UE_LOGI("creature_hit_intent: slot=%d %s=%ls damage=%.1f reach=%.0f target=%.0f facing=%.3f applied "
-                "(first of its class; the rest are counted)", slot, kind == TargetKind::Wall ? "wall" : "creature",
+                "(first of its class; the rest are counted)", slot, kind == TargetKind::Piece ? "piece" : "creature",
                 name.c_str(), damage, reach, away, facing);
     }
     return true;

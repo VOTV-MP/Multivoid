@@ -264,10 +264,10 @@ void Swinging(void* me) {
     if (g_swings >= kMaxSwings) {
         namespace HTB = coop::hit_target_building;
         End(Outcome::Invalid,
-            "the host's word did not come in %d swings (claims unbound %u, declined %u; addDamage asked %u, on a health wall %u, "
-            "exits: not inert %u, not the local player's swing %u, not the live actor of its eid %u)",
-            g_swings, HTB::UnboundCount(), HTB::DeclinedCount(), HTB::AskedCount(), HTB::WallEntryCount(), HTB::NotInertCount(),
-            HTB::NotLocalSwingCount(), HTB::NotLiveActorCount());
+            "the host's word did not come in %d swings (claims unbound %u, declined %u, nail declined %u; addDamage asked %u, on a "
+            "piece %u, exits: not inert %u, not the local player's swing %u, not the live actor of its eid %u)",
+            g_swings, HTB::UnboundCount(), HTB::DeclinedCount(), HTB::DeclinedNailCount(), HTB::AskedCount(), HTB::PieceEntryCount(),
+            HTB::NotInertCount(), HTB::NotLocalSwingCount(), HTB::NotLiveActorCount());
         return;
     }
     g_swingMs = now;

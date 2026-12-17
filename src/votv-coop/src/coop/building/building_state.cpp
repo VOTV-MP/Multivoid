@@ -25,14 +25,13 @@ namespace W  = coop::save_record_wire;
 namespace SR = ue_wrap::save_record;
 namespace N  = coop::net;
 
-// The walls and posters, then the nails: the last kNailCount names are the nail classes.
+// The walls and posters, then the nails: the last seven names are kNailClasses.
 constexpr const wchar_t* kFamily[] = {L"customWall_C",     L"customWall_unfinished_C", L"customWall_wetConcrete_C",
                                       L"customWall_rad_C", L"poster_C",                L"poster_c_C",
-                                      L"poster_treehouse_C", L"nail_C",                L"nail_ax_C",
-                                      L"nail_ax_super_C",  L"nail_ball_C",             L"nail_long_C",
-                                      L"nail_super_C",     L"nail_pin_C"};
+                                      L"poster_treehouse_C", kNailClasses[0],          kNailClasses[1],
+                                      kNailClasses[2],     kNailClasses[3],            kNailClasses[4],
+                                      kNailClasses[5],     kNailClasses[6]};
 static_assert(sizeof(kFamily) / sizeof(kFamily[0]) == kFamilyCount, "kFamilyCount names the family's classes");
-constexpr size_t kNailCount = 7;
 constexpr float kMaxScale = 100.f;  // a sanity bound on a record's scale components, no measurement behind it
 constexpr size_t kKeyBytes = 31;    // a WireKey's data
 constexpr size_t kClassBytes = 63;  // a WireClassName's data
@@ -202,8 +201,8 @@ bool IsFamilyName(const std::wstring& name) {
 const wchar_t* FamilyName(size_t index) { return index < kFamilyCount ? kFamily[index] : nullptr; }
 
 bool IsNailName(const std::wstring& name) {
-    for (size_t i = kFamilyCount - kNailCount; i < kFamilyCount; ++i)
-        if (SameClassName(name, kFamily[i])) return true;
+    for (const wchar_t* cls : kNailClasses)
+        if (SameClassName(name, cls)) return true;
     return false;
 }
 

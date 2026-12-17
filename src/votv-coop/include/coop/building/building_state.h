@@ -84,7 +84,8 @@ bool SameClassName(const std::wstring& a, const wchar_t* b);
 inline constexpr size_t kFamilyCount = 14;
 const wchar_t* FamilyName(size_t index);  // the names above, in order; null past kFamilyCount
 
-// The seven nail classes of the family (the last seven names): a record of one carries the nail's suffix.
+// Whether `name` is one of the seven nail classes (kNailClasses, the family's last seven names): a record of one carries the
+// nail's suffix.
 bool IsNailName(const std::wstring& name);
 
 // Whether a nail record's end key can be named on the wire: empty or "None" (a pin to the world records one of them), or a
@@ -98,6 +99,10 @@ bool NailBroken(const ue_wrap::save_record::SaveRecord& rec);
 // The wall classes that carry health (a negative one is refused).
 inline constexpr const wchar_t* kHealthWallClasses[3] = {L"customWall_C", L"customWall_wetConcrete_C", L"customWall_rad_C"};
 bool IsHealthWallName(const std::wstring& name);
+
+// The nail classes: nail_C and its six subclasses. The family's tail reads this list, and so does the hit lane's class table.
+inline constexpr const wchar_t* kNailClasses[7] = {L"nail_C",       L"nail_ax_C",    L"nail_ax_super_C", L"nail_ball_C",
+                                                    L"nail_long_C", L"nail_super_C", L"nail_pin_C"};
 
 // ---- the host's encoders ----
 // False when the op cannot be written: a key or class a wire field cannot hold, a class outside the family, or a suffix

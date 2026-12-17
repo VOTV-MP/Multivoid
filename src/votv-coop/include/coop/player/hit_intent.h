@@ -3,15 +3,15 @@
 // A client's swing (mainPlayer_C::attack) ends in the struck actor's own addDamage, with the player as the damager.
 // On a client the struck entity is a mirror of the host's. The mirror's addDamage is watched: a target claims the
 // call when this machine's own player is the damager, asked in this order: a parked creature (coop/creatures/hit_target_creature),
-// a prop this client does not author (coop/props/hit_target_prop), a health wall (coop/building/hit_target_building). The
-// client sends HitIntent -- the target's element id, the damage, the impact and the struck point. A creature's and a wall's
-// call is cancelled: their health stays the host's. A prop's call runs and the intent carries a swing sequence: the host
+// a prop this client does not author (coop/props/hit_target_prop), a building piece, a health wall or a nail
+// (coop/building/hit_target_building). The client sends HitIntent -- the target's element id, the damage, the impact and the
+// struck point. A creature's and a piece's call is cancelled: their end state stays the host's. A prop's call runs and the intent carries a swing sequence: the host
 // elects the sender the prop's syncer, as for a throw.
 //
 // The host queues a client's intents (cap 8, a pace of 4 then 2 a second), captures the sender's eye and newest
 // aim from its puppet at arrival, and serves one head a tick through coop/player/hit_judge: the held item, the sender
-// alive, the reach, the facing, the sight and the point on the target (a creature's and a prop's: near its origin; a wall's:
-// the swing's own line trace strikes it there). A creature's or a wall's pass runs its own addDamage with a null damager; a
+// alive, the reach, the facing, the sight and the point on the target (a creature's and a prop's: near its origin; a piece's:
+// the swing's own line trace strikes it there). A creature's or a piece's pass runs its own addDamage with a null damager; a
 // refused swing at a prop makes the host stream the prop's own pose back. A refusal is counted and said once. Game thread.
 
 #pragma once
@@ -81,7 +81,7 @@ void OnIntent(int senderSlot, const coop::net::HitIntentPayload& payload);
 // (the roster ledger clears them), not here.
 void OnDisconnect();
 
-// [dev] HOST: the hits judged and applied to a creature or a wall since the process began.
+// [dev] HOST: the hits judged and applied to a creature or a piece since the process began.
 uint32_t AppliedCount();
 
 // [dev] HOST: how many intents of `slot`'s current occupant were refused for the reason `reason` (compared as text).
