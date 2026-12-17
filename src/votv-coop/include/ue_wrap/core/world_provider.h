@@ -7,12 +7,10 @@
 //
 // The slot is a constant-initialized plain struct, zero before any dynamic initialization, and
 // Set runs once from a static initializer at DLL load, before any thread exists, so no reader
-// races the write. An unset slot answers as "no world is known" at every reader: Current null
-// (no world term, fail open), WorldOf null (not world-scoped), Generation 0 (never stamped) and
-// Degraded true (the world cannot be named, so a pin is filed as suspect).
-//
-// Thread semantics are the filler's: Current is the game-thread refresh plus an atomic read, and
-// every other function is the filler's own contract, documented on world_identity.
+// races the write. An unset slot answers fail-safe, "no world is known": Current null, WorldOf
+// null, Generation 0, Degraded true (not the filler's own cold Degraded false / Generation 1;
+// no reader can see either, the filler runs first). Thread semantics are the filler's own
+// contract, documented on world_identity.
 
 #pragma once
 
@@ -27,7 +25,8 @@ struct Provider {
     bool (*degraded)();
 };
 
-// Fill the slot. Called once, by the static initializer of the filler, at DLL load.
+// Fill the slot. Called ONCE, by the static initializer of the filler, at DLL load: the struct is
+// not atomic, so a second Set while readers run would race them. Never call it again.
 void Set(const Provider& p);
 
 // The UWorld the game is running, or null (unset slot, boot, mid-travel).
