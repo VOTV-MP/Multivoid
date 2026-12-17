@@ -87,11 +87,11 @@ bool PeekDeferredAnnounce(DeferredAnnounce& out) {
     return true;
 }
 
-// g_hostStatus is the last host-action result the UI shows; g_hostFailed says that result is a failed host (a drill
-// reads it, never the text, which is in the player's language). All under g_cfgMu.
+// g_hostStatus is the last host-action result the UI shows; g_hostKind says what kind of result it is (a drill and the
+// browser's colour read it, never the text, which is in the player's language). All under g_cfgMu.
 std::mutex g_cfgMu;
 std::string g_hostStatus;
-bool g_hostFailed = false;
+HostStatusKind g_hostKind = HostStatusKind::Info;
 // The nickname default comes from the shared registry constant.
 std::string g_nickname = coop::config_registry::kMyNameDefault;  // local display nickname (seeded from config; browser overwrites)
 
@@ -182,21 +182,15 @@ void QueueStart(const net::Config& cfg) {
 
 }  // namespace internal
 
-void SetHostStatus(const std::string& status) {
+void SetHostStatus(const std::string& status, HostStatusKind kind) {
     std::lock_guard<std::mutex> lk(g_cfgMu);
     g_hostStatus = status;
-    g_hostFailed = false;
+    g_hostKind = kind;
 }
 
-void SetHostFailure(const std::string& status) {
+HostStatusKind HostStatusKindNow() {
     std::lock_guard<std::mutex> lk(g_cfgMu);
-    g_hostStatus = status;
-    g_hostFailed = true;
-}
-
-bool HostFailed() {
-    std::lock_guard<std::mutex> lk(g_cfgMu);
-    return g_hostFailed;
+    return g_hostKind;
 }
 
 std::string HostStatus() {
@@ -409,7 +403,7 @@ bool HostRefusedBySubstrate(net::Refusal* out = nullptr) {
     UE_LOGW("session_manager: HOST refused -- [%s] %s (%s)", info.id, info.text, r.detail.c_str());
     char status[384];
     l10n::Fmt(status, sizeof(status), l10n::T("Host failed [%1$s]: %2$s"), info.id, l10n::T(info.text));
-    SetHostFailure(status);
+    SetHostStatus(status, HostStatusKind::Failed);
     return true;
 }
 }  // namespace
@@ -417,6 +411,7 @@ bool HostRefusedBySubstrate(net::Refusal* out = nullptr) {
 void HostLobby(const std::string& name, const std::string& world, bool locked) {
     if (HostRefusedBySubstrate()) return;
     if (g_actionBusy.exchange(true)) { UE_LOGW("session_manager: action busy -- Host ignored"); return; }
+    SetHostStatus(l10n::T("Starting..."));   // an accepted retry: the last attempt's failure is not this one's
     const std::string masterUrl = slots::Selected().url;
     std::thread([masterUrl, name, world, locked] {
         // An exception escaping a detached thread is std::terminate; the store(false) is outside
@@ -481,6 +476,7 @@ bool HostWithSave(const SaveChoice& choice, const std::string& name, bool locked
     if (refused) *refused = net::Refusal{};
     if (HostRefusedBySubstrate(refused)) return false;
     if (g_actionBusy.exchange(true)) { UE_LOGW("session_manager: action busy -- HostWithSave ignored"); return false; }
+    SetHostStatus(l10n::T("Starting..."));   // an accepted retry: the last attempt's failure is not this one's
     const std::string masterUrl = slots::Selected().url;
     // The secret this session will require, resolved once and carried into whichever host path
     // runs: empty unless `locked`, so the caller's bool alone decides whether the lock has teeth.
@@ -531,7 +527,8 @@ bool HostWithSave(const SaveChoice& choice, const std::string& name, bool locked
                             locked, static_cast<int>(directPort));
         // Through the same builder as the two fallback lines, so the deliberately unlisted
         // configuration gets the same password wording.
-        SetHostStatus(UnlistedDirectStatus(UnlistedWhy::HiddenByChoice, name, locked, directPort));
+        SetHostStatus(UnlistedDirectStatus(UnlistedWhy::HiddenByChoice, name, locked, directPort),
+                      HostStatusKind::Unlisted);
         UE_LOGI("session_manager: hosting DIRECT/HIDDEN '%s' port=%u -- NOT announced (the "
                 "master is never told; the scoreboard's Show-in-browser tick announces it "
                 "later if the host asks)", name.c_str(), directPort);
@@ -608,12 +605,14 @@ bool HostWithSave(const SaveChoice& choice, const std::string& name, bool locked
                         directConnection ? "DIRECT" : "P2P",
                         info.lobbyId.c_str(), choice.newGame ? "newGame" : "slot", world.c_str());
             } else if (directConnection) {
-                SetHostStatus(UnlistedDirectStatus(UnlistedWhy::MasterUnreachableDirect, name, locked, directPort));
+                SetHostStatus(UnlistedDirectStatus(UnlistedWhy::MasterUnreachableDirect, name, locked, directPort),
+                              HostStatusKind::Unlisted);
                 UE_LOGW("session_manager: HOST-WITH-SAVE ready (DIRECT, UNLISTED -- master '%s' unreachable, port %u)",
                         slots::LogName(masterUrl).c_str(), static_cast<unsigned>(directPort));
             } else {
                 // The line describes what happened: a DIRECT listen, joinable by address.
-                SetHostStatus(UnlistedDirectStatus(UnlistedWhy::MasterUnreachableListen, name, locked, directPort));
+                SetHostStatus(UnlistedDirectStatus(UnlistedWhy::MasterUnreachableListen, name, locked, directPort),
+                              HostStatusKind::Unlisted);
                 UE_LOGW("session_manager: HOST-WITH-SAVE ready (UNLISTED -- master '%s' unreachable) "
                         "-- fell back to a DIRECT listen on port %u so the session stays joinable",
                         slots::LogName(masterUrl).c_str(), static_cast<unsigned>(directPort));
@@ -634,7 +633,7 @@ bool HostWithSave(const SaveChoice& choice, const std::string& name, bool locked
             UE_LOGW("session_manager: HostWithSave worker exception: %s", e.what());
             char status[384];
             l10n::Fmt(status, sizeof(status), l10n::T("Host failed: %s"), e.what());
-            SetHostFailure(status);
+            SetHostStatus(status, HostStatusKind::Failed);
             // Drop the host-boot cover the picker raised, or the spinner hangs until the harness's
             // world-load timeout (~30 s), the wrong message for an HTTP throw; Reset() re-shows the
             // menu and the harness re-surfaces the browser.

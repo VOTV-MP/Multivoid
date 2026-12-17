@@ -658,8 +658,9 @@ void Tick(void* menu, bool browserShown) {
 
     case Step::WaitWorld: {
         // The menu is still ticking while the host boots: a host that fails comes back to it with the status said.
-        if (coop::session_manager::HostFailed())
-            Finish(RV::Outcome::Invalid, ("the host did not come up: " + coop::session_manager::HostStatus()).c_str());
+        namespace SM = coop::session_manager;
+        if (SM::HostStatusKindNow() == SM::HostStatusKind::Failed)
+            Finish(RV::Outcome::Invalid, ("the host did not come up: " + SM::HostStatus()).c_str());
         return;
     }
 

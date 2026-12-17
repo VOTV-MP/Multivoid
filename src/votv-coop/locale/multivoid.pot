@@ -2431,7 +2431,7 @@ msgstr ""
 msgid "Starting your server -- loading %s"
 msgstr ""
 
-#: src/ui/host_session_settings.cpp
+#: src/coop/session/session_manager.cpp src/ui/host_session_settings.cpp
 msgid "Starting..."
 msgstr ""
 

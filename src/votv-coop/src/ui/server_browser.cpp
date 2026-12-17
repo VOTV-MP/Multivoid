@@ -334,9 +334,9 @@ void Render() {
         // a Host action runs. This is the non-silent feedback for "Host did nothing".
         const std::string hostStatus = sm::HostStatus();
         if (!hostStatus.empty()) {
-            const bool failed = hostStatus.rfind("Host failed", 0) == 0;
-            const bool unlisted = hostStatus.find("not listed") != std::string::npos ||
-                                  hostStatus.find("NOT listed") != std::string::npos;
+            const sm::HostStatusKind kind = sm::HostStatusKindNow();
+            const bool failed = kind == sm::HostStatusKind::Failed;
+            const bool unlisted = kind == sm::HostStatusKind::Unlisted;
             const ImVec4 col = failed   ? ImVec4(1.00f, 0.45f, 0.40f, 1.0f)
                               : unlisted ? ImVec4(1.00f, 0.80f, 0.35f, 1.0f)
                                          : ImVec4(0.55f, 0.95f, 0.65f, 1.0f);
