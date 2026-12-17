@@ -274,6 +274,7 @@ void OnWorldActorSpawn(const coop::net::WorldActorSpawnPayload& payload) {
     E::SetActorTickEnabled(spawned, false);
     coop::ufo_sync::OnMirrorMaterialized(spawned);  // an ambient UFO animates its own parts and flies again
     coop::flyover_sync::OnMirrorMaterialized(spawned);  // the mothership flies its ships on its own tick
+    coop::piramid_sync::OnMirrorMaterialized(spawned);  // the pyramid's beams, look-at and hover run on its own tick
     // A pose-driven mirror must not also simulate: the two fight and the mirror drifts off the
     // host's transform. The coin simulates with its sphere and the jellyfish with its capsule, each its
     // root; whatever component a mirrored class simulates with is stopped, found from its members.

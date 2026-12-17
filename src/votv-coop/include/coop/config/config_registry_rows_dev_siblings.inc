@@ -143,3 +143,5 @@
 #include "coop/config/config_registry_rows_dev_world_kind.inc"
 // The object index's class-callback probe and its red arm: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_object_index.inc"
+// The walking pyramid's drill and red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_pyramid.inc"
