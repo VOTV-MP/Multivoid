@@ -439,10 +439,10 @@ function New-PackageManifest {
     # THE STATUS LEADS: the gallery and the r2modman list show the START of
     # this string, and field reports kept being filed against limits a reader never saw,
     # so "in-progress" and the early-phase line now come before what the mod does.
-    # Measured 239 of 250 with "0.9.0n".
-    $desc = "In-progress multiplayer mod for Voices of the Void: early phases, but already " +
-            "offers a fair bit -- expect bugs. Play the whole game with up to three friends: " +
-            "shared world, voice chat, join any time. For VotV $GameTarget, modifies no game files."
+    # Measured 212 of 250 with "0.9.0n".
+    $desc = "In-progress multiplayer mod for Voices of the Void, expect bugs. Host your save and " +
+            "play the whole game together, 2 to 16 players: shared world, voice chat, join any " +
+            "time. For VotV $GameTarget, modifies no game files."
     if ($desc.Length -gt 250) { throw "manifest description is $($desc.Length) chars, max is 250" }
     $obj = [ordered]@{
         name           = 'Multivoid'

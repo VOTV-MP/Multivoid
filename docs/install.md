@@ -29,7 +29,7 @@
 > If something breaks, a report genuinely helps: press F1, open Report a bug,
 > describe what you were doing and press Save report. It writes a zip file in
 > the `multivoid_reports` folder beside the game's executable; open it to see
-> what is inside, then attach it to your message. Other players' addresses,
+> what is inside, then attach it to a GitHub issue. Other players' addresses,
 > player ids and your Windows user folder are replaced by placeholders. Testers
 > who send good reports get credited, permanently.
 
@@ -208,4 +208,4 @@ by an earlier build is read no more (the log names it once); you can delete it.
 - **Modded game refuses to start under the manager** — a leftover
   `xinput1_3.dll` next to the game's executable makes the manager's loader
   abort. Delete it (see [Upgrading](#upgrading-from-an-old-pre-mod-folder-install)).
-- Still stuck? Ask in the [Discord](https://discord.gg/bA6tGBvGMN).
+- Still stuck? Open a [GitHub issue](https://github.com/VOTV-MP/Multivoid/issues/new) with the zip from F1 > Report a bug.

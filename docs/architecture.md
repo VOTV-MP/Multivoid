@@ -58,8 +58,8 @@ explored during development; none of it ships.
 ## Who owns what: the authority model
 
 Three concepts, taken from MTA:SA. An **element** is a synced thing with a stable id. Its
-**syncer** is the one peer allowed to author changes to it. The **arbiter** assigns syncers and
-validates every inbound write; today the arbiter is the host's game process. The invariant that
+**syncer** is the one peer allowed to author changes to it. The **host's game process** assigns syncers and
+validates every inbound write. The invariant that
 everything else follows from:
 
 > An inbound write is applied only if its sender is the element's current syncer. Authority is
@@ -77,15 +77,15 @@ Which peer owns a piece of state is decided by the first matching row:
 
 Four rules ride on that table. The side that is suppressed is always the client-side producer,
 never the receiver: a receive-side gate turns a cheat fix into a loss defect, because the client's
-legitimate action then produces state the arbiter never learns of. An intent names what, never
-what it costs. If the arbiter cannot hook the trigger, the intent points at an artifact the
-arbiter can resolve (a shop purchase leaves an order row; the host prices the row). And the host
+legitimate action then produces state the host never learns of. An intent names what, never
+what it costs. If the host cannot hook the trigger, the intent points at an artifact the
+host can resolve (a shop purchase leaves an order row; the host prices the row). And the host
 may cheat: it is the definition of truth for its own world, so every bound, clamp and
 plausibility check is client-scoped, and a check applied to the host is a bug.
 
 Where the intent rule stops: continuous, locally predicted state (a round trip through the
-arbiter feels wrong, so the syncer is the acting peer and the arbiter validates); outcomes the
-arbiter cannot reproduce (the intent carries the outcome and the arbiter validates it instead of
+host feels wrong, so the syncer is the acting peer and the host validates); outcomes the
+host cannot reproduce (the intent carries the outcome and the host validates it instead of
 re-simulating); replays that would double an effect another lane already carries (every lane says
 what the client re-applies and what it must not); and per-peer state that is not shared at all.
 
@@ -102,8 +102,8 @@ pawn, so animation, IK, footsteps and the held item come from the engine's own s
 Peer traffic runs on GameNetworkingSockets (Valve's UDP library, vendored), encrypted end to end.
 Two topologies share one session code path, chosen in `coop/net/session_start`: a direct listen
 on a port (a LAN, or a forwarded port), and NAT traversal brokered by the master server's
-signaling, with TURN as the fallback. A session is a host plus up to fifteen clients (`kMaxPeers`, sixteen
-players, in `coop/player/slot_count.h`); clients talk only to the host, and the host relays what
+signaling, with TURN as the fallback. A session seats up to sixteen players, the host included (`kMaxPeers`, in
+`coop/player/slot_count.h`; the host picks 2, 4, 8 or 16); clients talk only to the host, and the host relays what
 the other clients need. A dedicated net thread drives the sockets; the game thread sees pose
 slots and a reliable inbox.
 
@@ -262,20 +262,6 @@ absolute pointer slot — a follower resolves it onto that slot and clobbers it.
 shared target is therefore rewritten to a non-branching `MOV RAX, imm64 ; JMP RAX` form before it
 is enabled: the follower stops at the MOV and hooks the relay itself, absolute-jump semantics are
 unchanged, and the two detours compose.
-
-## Where the authority is going
-
-The arbiter is the host's game process today, so it can read the engine whenever it wants, and
-the lanes that derive their canonical state by reading the engine are the ones that cannot leave
-that process. The destination ([roadmap.md](roadmap.md), phase 2) is an arbiter in its own
-process: spawned as a child when hosting from in-game, launched by hand for a dedicated box,
-physically the same binary, never reading the engine. The rule it is built around: **the arbiter
-holds values and anchors; the engine holds only what has a world-dependent rate.** An accumulator
-is never streamed, it is anchored: store the start stamp once and let every peer compute the
-value, which is how MTA's clock works. That makes divergence impossible and late join free, and it
-is valid only while the accumulator's rate is constant. The blob-then-overlay join already exists;
-the arbiter becomes the party holding both halves, and how often the save must be re-donated by a
-live game is the inverse of how much of the world the arbiter's own record covers.
 
 ## The principles, and why
 

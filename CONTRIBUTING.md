@@ -263,6 +263,6 @@ the same terms (GitHub's inbound = outbound convention). Commits adopted before 
 file existed (2026-08-29) are covered by the same convention; if you authored one and object,
 say so in an issue and it will be honoured.
 
-Bug reports and questions: [GitHub issues](https://github.com/VOTV-MP/Multivoid/issues) or the
+Bug reports: [GitHub issues](https://github.com/VOTV-MP/Multivoid/issues). Chat and questions:
 [Discord](https://discord.gg/bA6tGBvGMN). Every report and review that changed the mod is
 credited in [docs/credits.md](docs/credits.md).

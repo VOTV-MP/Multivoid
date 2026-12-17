@@ -13,8 +13,7 @@ wrong around here" has repeatedly been worth more than a tidy description, and t
 largest single change in this project's history came from someone saying, in
 public, that a decision in it was mistaken.
 
-**How to land in here:** open a pull request, or report anything on
-[Discord](https://discord.gg/bA6tGBvGMN) or in
+**How to land in here:** open a pull request, or report a bug in
 [GitHub issues](https://github.com/VOTV-MP/Multivoid/issues). What to attach:
 **[install.md](install.md)**.
 
