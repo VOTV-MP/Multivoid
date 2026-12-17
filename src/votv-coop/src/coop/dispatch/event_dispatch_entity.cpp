@@ -618,7 +618,7 @@ bool HandleEntityEvent(net::Session& session,
         break;
     }
     case net::ReliableKind::PyramidGather: {
-        // The host's pyramid committed a wisp gather; the client replays the native branch on its
+        // The host's pyramid committed a wisp gather; the client runs the game's own commit on its
         // mirrors. Host-authoritative, since only the host runs the pyramid.
         if (msg.payloadLen < sizeof(net::PyramidGatherPayload)) {
             UE_LOGW("event_feed: PyramidGather payload too short (%zu < %zu)",

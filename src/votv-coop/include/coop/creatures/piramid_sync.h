@@ -35,8 +35,8 @@ inline constexpr size_t kBrainRowCount = 4;
 // watch of a class's own body when the class loads, so nothing waits on a pyramid. Idempotent. Game thread.
 void Install(coop::net::Session* session);
 
-// Drive the watches' name resolve until each is live (said once), and the pending gather replay while one is
-// queued. Every gameplay tick; two flag tests when nothing is pending.
+// Drive the watches' name resolve until each is live (said once): the gate's own settle. Every gameplay tick; a flag test
+// once they are.
 void Tick();
 
 // CLIENT, game thread, as a world-actor mirror finishes materialising (after its BeginPlay, and after the
@@ -54,20 +54,22 @@ void OnMirrorMaterialized(void* actor);
 // gathered, before this peer connected.
 void QueueConnectBroadcastForSlot(int slot);
 
-// Clear per-session state (pending gather, counters, target memo). The watches stay for the
+// Clear per-session state (the commit facts, counters, target memo). The watches stay for the
 // process, role- and session-gated inside (the npc/world_actor shape).
 void OnDisconnect();
 
-// Wire receiver (client): queue the gather for replay-when-converged. Called on the game
-// thread (event_dispatch_entity posts it).
+// Wire receiver (client): apply the host's gather at once. Called on the game thread
+// (event_dispatch_entity posts it).
 //
-// The replay stages the native inputs the host held at ITS commit (wispTarget + isWalking,
-// staged once the mirrors interp inside a 10500-unit pre-gate, deliberately WIDER than the
-// native 10000-unit arrive radius, the re-dispatched native check being the real arbiter) and
-// re-dispatches checkIfReached as a reflected call of ours, which the gate's refusal lets by, so
-// the game's OWN bytecode runs the whole choreography -- montage, proxy delegate binds, notifies,
-// beams, timelines, wisp freeze. Nothing is reimplemented. The 'del' notify's local wisp destroy
-// CONVERGES with the npc lane's authoritative EntityDestroy: a client mirror is never in
+// Both mirrors are resolved, the native inputs the host held at ITS commit are staged
+// (wispTarget + isWalking), and the pyramid's event graph is entered at the gather's commit
+// (ExecuteUbergraph_piramid2, entry 6733, past the reached-check's distance test), so the game's
+// OWN bytecode runs the whole choreography -- the wisp's gather, the latch, the montage, its
+// notifies, beams, timelines, wisp freeze. Nothing is reimplemented, and none of the four brain
+// bodies runs. A mirror that is not bound yet holds the gather in bind_wait when its bind is
+// deferred (a mirror whose class is loading, as a joiner's can be), and an eid that is not
+// deferred has no mirror coming: the gather is counted and dropped. The 'del' notify's local wisp
+// destroy CONVERGES with the npc lane's authoritative EntityDestroy: a client mirror is never in
 // npc_sync's host reverse map, so there is no echo, and whichever lands second sees "already
 // not-live" and no-ops.
 void OnPyramidGather(const coop::net::PyramidGatherPayload& payload);
@@ -111,35 +113,34 @@ uint32_t ReadHostWispTargetEid(void* actor);
 void ApplyMirrorWispTarget(void* actor, uint32_t wispEid);
 
 // [dev] What the pyramid drill (coop/dev/pyramid_drill) reads, this session's counts: the bodies a client
-// refused; the host's gathers its watch saw, and the ones it relayed; the relays a client received, the
-// replays that left the mirror gathering, and the ones dropped at their deadline. Game thread.
+// refused; the host's gathers its watch saw, and the ones it relayed; the relays a client received; whether
+// a received gather still waits in bind_wait for a mirror's bind (`pending`), and the pyramid the commit ran
+// on. Game thread.
 //
-// The entry route's facts (pyramid_gather_entry on, never in play): the replay enters the mirror's event graph at the gather's
-// commit (ExecuteUbergraph_piramid2, entry 6733) the moment both mirrors resolve, with no wait on the distance. `applied` once the route ran for a relay, `called` when its graph call was made; `gatheringNow` and `notWalking` and `wispGathered` as read right after it;
-// `nextRead` once the next tick read `gatheringNext`; `notifyBegin` the montage's "begin" notifies seen; `endedWithoutBegin`
-// when the gathering fell with none.
+// The commit's facts, of the gather's one application on this client: `applied` once the commit was entered, `called` when
+// its graph call was made; `gatheringNow` and `notWalking` and `wispGathered` as read right after it. A received gather that
+// is neither applied nor pending was dropped or refused.
 struct EntryReads {
-    bool enabled;
     bool applied;
     bool called;
     bool gatheringNow;
     bool notWalking;
     bool wispGathered;
-    bool nextRead;
-    bool gatheringNext;
-    bool endedWithoutBegin;
-    int notifyBegin;
 };
 struct DrillReads {
     unsigned long long refused;
     int gatherSeen;
     int relayed;
     int arrived;
-    int replayed;
-    int replayDropped;
+    bool pending;
+    uint32_t entryPyramidEid;
     EntryReads entry;
 };
 DrillReads ReadForDrill();
+
+// [dev] The pyramid mirror of `pyramidEid` has its `gathering` latch up now (false when no live mirror stands). The drill's
+// later reads of the commit: the latch on a later tick, and its falling before the montage's begin notify.
+bool MirrorGathering(uint32_t pyramidEid);
 
 // [dev] The brain's row `i` (< kBrainRowCount), for the drill's own watch on a body, whose POST fires only
 // for a body that ran.

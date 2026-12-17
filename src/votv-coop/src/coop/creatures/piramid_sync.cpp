@@ -7,6 +7,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/element/bind_wait.h"
 #include "coop/element/element.h"
 #include "coop/element/mirror_managers.h"  // WaMirrors() / NpcMirrors()
 #include "coop/element/npc.h"
@@ -24,8 +25,6 @@
 #include "ue_wrap/facts/function_row.h"
 
 #include <atomic>
-#include <chrono>
-#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <string>
@@ -50,38 +49,24 @@ UE_FACT_FN(kRowRandLoc, "piramid_sync", L"piramid2_C", L"randLoc", Declared);
 UE_FACT_FN(kRowChangeLook, "piramid_sync", L"piramid2_C", L"changeLook", Declared);
 // The wisp's half of the gather: the pyramid's reached-check calls it on the wisp it commits to, and only that.
 UE_FACT_FN(kRowGather, "piramid_sync", L"killerwisp_C", L"gather", Declared);
-// The [dev] entry route: the pyramid's own event graph, entered at the gather's commit, and the stub the montage's begin notify
-// arrives at (its entry 815 switches on the notify's name). The graph's row pins its bytecode, so a game build that moves the
-// commit's entry fails the fact gate instead of jumping into other code.
+// The pyramid's own event graph, entered at the gather's commit. The graph's row pins its bytecode, so a game build that moves
+// the commit's entry fails the fact gate instead of jumping into other code.
 UE_FACT_FN(kRowGraph, "piramid_sync", L"piramid2_C", L"ExecuteUbergraph_piramid2", Declared);
-UE_FACT_FN(kRowNotifyBegin, "piramid_sync", L"piramid2_C", L"OnNotifyBegin_A01F082C4E4A49A74A14309C32B9B944", Declared);
 
 const ue_wrap::facts::Function* const kBrain[kBrainRowCount] = {
     &kRowSeeWisps, &kRowCheckIfReached, &kRowRandLoc, &kRowChangeLook,
 };
-constexpr size_t kRowReached = 1;          // kBrain's checkIfReached, the one body the gather replay runs
 constexpr int kTagBrainBase = 0x50595200;  // 'PYR' + the row
 constexpr int kTagGather    = 0x50595247;  // 'PYRG'
-constexpr int kTagNotifyBegin = 0x50594E42;  // 'PYNB'
 
 // The gather's commit in the graph: `let this.isWalking = false`, the first statement of checkIfReached's reached branch
 // (piramid2.offsets.txt:527). From there the bytecode runs moveAnim(false), wispTarget.gather, gathering = true, the montage
-// proxy and Timeline_2. A game build that moves it changes the graph's fingerprint (kRowGraph).
+// proxy and Timeline_2. It sits past the reached-check's distance test, so the host's verdict is applied with no wait on the
+// mirrors' distance. A game build that moves it changes the graph's fingerprint (kRowGraph).
 constexpr int32_t kEntryGatherCommit = 6733;
 
-// The native reached-check commits at a 2D distance of 10000 or less. Both actors freeze at
-// the host's commit (gathering latches, and the wisp's gather holds it), so the mirrors
-// converge to the host's frozen distance, under the threshold by construction but often only
-// just, since the 1 Hz check trips right under it. The pre-gate therefore sits above the
-// native radius (it only avoids dispatching while the interpolation is still far out); the
-// native re-check inside the replayed call is the real arbiter, and a branch-not-taken attempt
-// is retried until the deadline. A pre-gate below the native radius starved the replay: the
-// frozen distance landed between the two.
-constexpr float kReplayAttemptRadius = 10500.0f;
-// A gather relay that cannot converge (the mirror missing, the interpolation never closing) is
-// dropped loudly after this window; the wisp's death still arrives through the NPC lane's
-// destroy.
-constexpr long long kReplayDeadlineMs = 5000;
+// The held gather's kind in bind_wait: a gather whose mirror is not bound yet waits for it.
+constexpr uint16_t kGatherKind = static_cast<uint16_t>(coop::net::ReliableKind::PyramidGather);
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 inline coop::net::Session* LoadSession() { return g_session.load(std::memory_order_acquire); }
@@ -106,7 +91,6 @@ R::InstanceOffset g_relLook{L"relLook"};  // the head axis: the look-at's idle t
 // The wisp's gather frame: the pyramid it is gathered to.
 R::ParamOffset    g_piram2Param{L"piram2"};
 R::BoolOffset     g_wispGathered{L"gathered"};  // killerwisp_C's latch, set by its gather
-R::ParamOffset    g_notifyName{L"NotifyName"};  // the montage notify stub's parameter
 
 // This session's refusals by row and what the pyramid drill reads. Game thread only: the gate fires
 // its callbacks there.
@@ -115,41 +99,22 @@ bool g_said[kBrainRowCount] = {};
 int g_gatherSeen = 0;
 int g_relayed = 0;
 int g_arrived = 0;
-int g_replayed = 0;
-int g_replayDropped = 0;
 bool g_saidRelayOff = false;
+bool g_saidCommitOff = false;
 
-// The client's pending gather, a single slot: the host serialises gathers behind its own
-// gathering latch, so a newer relay legitimately supersedes an unconverged older one.
-struct PendingGather {
-    uint32_t pyramidEid = 0;
-    uint32_t wispEid = 0;
-    long long deadlineMs = 0;
-    bool active = false;
-    float lastDist = -1.0f;  // last measured mirror 2D dist (deadline diagnostics)
-    int attempts = 0;        // dispatch attempts (branch-not-taken retries)
-};
-PendingGather g_pending;
-
-// The entry route's facts of the one application (pyramid_gather_entry), and the watch that counts the begin notify. The pyramid
-// is held by its eid, re-resolved at the next tick, never as a pointer.
+// The facts of the gather's one application on this client, and the pyramid it ran on, which is held by its eid and never as a
+// pointer. g_heldEid is the eid a gather waits on in bind_wait, 0 when none.
 EntryReads g_entry{};
 uint32_t   g_entryPyramidEid = 0;
-bool       g_entryWatching = false;  // the next tick's read and the wait for the begin notify are still owed
-bool       g_notifyWatched = false;
+uint32_t   g_heldEid = 0;
 
 // The facing axis streams as the pose snapshot's auxiliary yaw, the host's true component
 // heading at pose cadence. Deriving it from position deltas was refuted live: the native
 // heading keeps easing toward the walk target for up to 10 s after motion stops, which no
 // motion delta can observe.
 
-long long NowMs() {
-    using namespace std::chrono;
-    return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
-}
-
-// [dev] red arms of the pyramid drill, each read once: the brain's watches never registered, and the gather
-// watch relaying nothing.
+// [dev] red arms of the pyramid drill, each read once: the brain's watches never registered, the gather
+// watch relaying nothing, and the client's receive that never applies the commit.
 bool BrainGateOff() {
     static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::pyramid_brain_gate_off);
     return off;
@@ -158,11 +123,9 @@ bool RelayOff() {
     static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::pyramid_gather_relay_off);
     return off;
 }
-
-// [dev] the gather applied through the graph's commit entry instead of the distance-gated replay; read once.
-bool EntryRoute() {
-    static const bool on = coop::config::ResolveFlag(coop::config_registry::rows::pyramid_gather_entry);
-    return on;
+bool CommitOff() {
+    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::pyramid_gather_commit_off);
+    return off;
 }
 
 bool OnClient() {
@@ -195,12 +158,11 @@ void WriteWispTarget(void* actor, void* wisp) {
 
 // Brain refusal on client mirrors: the four bodies are refused at the gate, on every route. Any client-side
 // pyramid is a mirror, since the client scheduler is dormant and the world-actor sync suppresses local
-// allowlisted spawns, so a per-role test is the per-self test for this class. The gather replay's own
-// dispatch of the reached-check passes, as a reflected call of ours.
+// allowlisted spawns, so a per-role test is the per-self test for this class. No body is let by: the
+// gather's commit enters the graph past the reached-check, so a client cancels all four with no exception.
 sg::Verdict OnBrainPre(const sg::Call& c) {
     const size_t row = static_cast<size_t>(c.tag - kTagBrainBase);
     if (row >= kBrainRowCount) return sg::Verdict::Run;
-    if (c.fromOurCode && row == kRowReached) return sg::Verdict::Run;
     if (!OnClient()) return sg::Verdict::Run;
     ++g_refused[row];
     if (!g_said[row]) {
@@ -268,26 +230,12 @@ void OnGatherPost(const sg::Call& c) {
     }
 }
 
-// [dev] The montage's notify stub finished on a client's pyramid: the entry route counts the one named "begin" (the stub also
-// runs for the "gather" and "del" notifies, which the graph's entry 815 switches on).
-void OnNotifyBeginPost(const sg::Call& c) {
-    if (!OnClient() || !c.locals) return;
-    const int32_t off = g_notifyName.Of(c.function);
-    if (off < 0) return;
-    R::FName name{};
-    std::memcpy(&name, c.locals + off, sizeof(name));
-    if (!R::NameEquals(name, L"begin")) return;
-    if (++g_entry.notifyBegin == 1) UE_LOGI("pyramid-entry: notify-begin true");
-}
-
 void Register() {
     if (!BrainGateOff())
         for (size_t i = 0; i < kBrainRowCount; ++i)
             if (!g_watched[i])
                 g_watched[i] = sg::WatchName(*kBrain[i], kTagBrainBase + static_cast<int>(i), &OnBrainPre, nullptr);
     if (!g_gatherWatched) g_gatherWatched = sg::WatchName(kRowGather, kTagGather, nullptr, &OnGatherPost);
-    if (EntryRoute() && !g_notifyWatched)
-        g_notifyWatched = sg::WatchName(kRowNotifyBegin, kTagNotifyBegin, nullptr, &OnNotifyBeginPost);
 }
 
 bool BrainWatchesLive() {
@@ -298,16 +246,69 @@ bool BrainWatchesLive() {
 
 const char* Tf(bool v) { return v ? "true" : "false"; }
 
-// [dev] The entry route: the host's verdict applied by running the game's own commit on the mirror, with no wait on the distance.
-// The commit sets isWalking false and reverses the `mov` timeline, so both inputs it reads are staged first (the target, and the
-// walking flag moveAnim(false) undoes). One application per relay: the facts below are the measure, and a retry would blur them.
-void ApplyGatherViaEntry(void* pyr, void* wisp) {
-    ue_wrap::FVector pl{}, wl{};
-    float dist = -1.0f;
-    if (E::TryGetActorLocation(pyr, pl) && E::TryGetActorLocation(wisp, wl))
-        dist = std::sqrt((pl.X - wl.X) * (pl.X - wl.X) + (pl.Y - wl.Y) * (pl.Y - wl.Y));
-    g_entry = EntryReads{};
-    g_entry.enabled = true;
+// The live mirror actor of a pyramid or of a wisp by its eid, null while none stands (no mirror yet, or its actor is gone).
+void* LivePyramid(uint32_t eid) {
+    coop::element::WorldActor* el = coop::element::WaMirrors().Get(eid);
+    if (!el || !el->IsMirror()) return nullptr;
+    void* actor = el->GetActor();
+    return actor && R::IsLiveByIndex(actor, el->GetInternalIdx()) ? actor : nullptr;
+}
+void* LiveWisp(uint32_t eid) {
+    coop::element::Npc* el = coop::element::NpcMirrors().Get(eid);
+    void* actor = el ? el->GetActor() : nullptr;
+    return actor && R::IsLiveByIndex(actor, el->GetInternalIdx()) ? actor : nullptr;
+}
+
+void ApplyGather(const coop::net::PyramidGatherPayload& p);
+
+// A held gather runs again from the top once the mirror it waited on is bound.
+void ReplayGather(const uint8_t* bytes, size_t n, int /*senderSlot*/) {
+    coop::net::PyramidGatherPayload p{};
+    if (n != sizeof p) return;
+    std::memcpy(&p, bytes, sizeof p);
+    ApplyGather(p);
+}
+
+// A mirror the gather names has no actor yet. The reliable stream is ordered, so its spawn came first: the mirror is missing
+// only while its bind is deferred (its class loading), and bind_wait holds the gather for that eid. An eid that is not deferred
+// has no bind coming, so the gather is counted and dropped, as MTA drops a packet that names an element the client lacks
+// (the cite is bind_wait.h's); the wisp's death still arrives through the NPC lane.
+void HoldGather(const coop::net::PyramidGatherPayload& p, uint32_t eid) {
+    if (coop::element::bind_wait::Hold(eid, kGatherKind, /*senderSlot=*/0, &ReplayGather, &p, sizeof p, /*coalesce=*/true)) {
+        g_heldEid = eid;
+        UE_LOGI("piramid-gather[client]: held until eid=%u binds (pyramidEid=%u wispEid=%u)", eid, p.pyramidEid, p.wispEid);
+        return;
+    }
+    coop::element::bind_wait::NoteNeverBound(kGatherKind, eid);
+}
+
+// The host's verdict applied on the mirrors by running the game's own commit, with no wait on the distance: both inputs the
+// commit reads are staged first (the target, and the walking flag its moveAnim(false) undoes), then the pyramid's graph is
+// entered at the commit, which runs the gather, latches gathering and starts the montage whose notifies follow.
+void ApplyGather(const coop::net::PyramidGatherPayload& p) {
+    void* const pyr = LivePyramid(p.pyramidEid);
+    void* const wisp = pyr ? LiveWisp(p.wispEid) : nullptr;
+    if (!pyr || !wisp) {
+        HoldGather(p, pyr ? p.wispEid : p.pyramidEid);
+        return;
+    }
+    if (g_wispTarget.Of(pyr) < 0) {
+        UE_LOGW("piramid-gather[client]: the pyramid declares no wispTarget -- the gather is not applied");
+        return;
+    }
+    if (ReadFlag(g_gathering, pyr)) {
+        // A duplicate (the join snapshot beside the live relay): the commit already ran, and running it again would start
+        // the montage twice.
+        UE_LOGI("piramid-gather[client]: the mirror is already gathering (pyramidEid=%u wispEid=%u)", p.pyramidEid, p.wispEid);
+        return;
+    }
+    if (CommitOff()) {
+        if (!g_saidCommitOff) {
+            g_saidCommitOff = true;
+            UE_LOGW("piramid-gather[client]: [dev] the commit is OFF -- the gather is received and never applied");
+        }
+        return;
+    }
     WriteWispTarget(pyr, wisp);
     WriteFlag(g_isWalking, pyr, true);
     bool called = false;
@@ -315,131 +316,29 @@ void ApplyGatherViaEntry(void* pyr, void* wisp) {
         ue_wrap::ParamFrame frame(ue_wrap::facts::ResolveOn(kRowGraph, R::ClassOf(pyr)).Fn());
         if (frame.valid() && frame.Set<int32_t>(L"EntryPoint", kEntryGatherCommit)) called = ue_wrap::Call(pyr, frame);
     }
+    g_entry = EntryReads{};
     g_entry.applied = true;
     g_entry.called = called;
     g_entry.gatheringNow = ReadFlag(g_gathering, pyr);
     g_entry.notWalking = !ReadFlag(g_isWalking, pyr);
     g_entry.wispGathered = ReadFlag(g_wispGathered, wisp);
-    g_pending.active = false;
-    UE_LOGI("pyramid-entry: entry %d called=%s (pyramidEid=%u wispEid=%u dist=%.0f)", kEntryGatherCommit, Tf(called),
-            g_pending.pyramidEid, g_pending.wispEid, dist);
-    UE_LOGI("pyramid-entry: gathering-now %s", Tf(g_entry.gatheringNow));
-    UE_LOGI("pyramid-entry: isWalking %s", Tf(!g_entry.notWalking));
-    UE_LOGI("pyramid-entry: wisp-gathered %s", Tf(g_entry.wispGathered));
+    g_entryPyramidEid = p.pyramidEid;
+    UE_LOGI("piramid-gather[client]: entry %d called=%s gathering=%s walking=%s wisp-gathered=%s (pyramidEid=%u wispEid=%u)",
+            kEntryGatherCommit, Tf(called), Tf(g_entry.gatheringNow), Tf(!g_entry.notWalking), Tf(g_entry.wispGathered),
+            p.pyramidEid, p.wispEid);
     if (!called || !g_entry.gatheringNow) {
+        // The commit did not take: unstage, so the alive tick can never march on a stale latch.
         WriteFlag(g_isWalking, pyr, false);
         WriteWispTarget(pyr, nullptr);
         return;
     }
-    // As the replay does: the wisp's own tick does the gathered rise, and the NPC lane parks every non-swarm tick.
+    // The suck is the wisp's own tick code: the commit's gather latches gathered and no movement and snapshots the mesh
+    // start point; the rise itself is the wisp tick's gathered branch, which lerps the mesh toward the pyramid's centre and
+    // shrinks it. The NPC mirror parks every non-swarm NPC tick off, so without this the client wisp stays grounded and the
+    // pyramid's beams, tied to its centre, stay long. Re-enabling the actor tick is safe: with gathered set the hunt AI is
+    // unreachable, movement is off, and every reachable branch is a pure derivation of mirrored state, the same principle as
+    // the pyramid mirror's own live tick. The wisp dies seconds later at the montage's notify.
     E::SetActorTickEnabled(wisp, true);
-    ++g_replayed;
-    g_entryPyramidEid = g_pending.pyramidEid;
-    g_entryWatching = true;
-}
-
-// [dev] The entry route's two later facts: gathering on the next tick, then the begin notify, or the gathering falling first
-// (the montage ended, so no begin is coming). Owed only while an application waits; a flag test otherwise.
-void TickEntryFacts() {
-    if (!g_entryWatching) return;
-    coop::element::WorldActor* pel = coop::element::WaMirrors().Get(g_entryPyramidEid);
-    void* pyr = pel ? pel->GetActor() : nullptr;
-    if (!pyr || !R::IsLiveByIndex(pyr, pel->GetInternalIdx())) {
-        g_entryWatching = false;
-        UE_LOGW("pyramid-entry: the mirror is gone before its facts were read (pyramidEid=%u)", g_entryPyramidEid);
-        return;
-    }
-    const bool gathering = ReadFlag(g_gathering, pyr);
-    if (!g_entry.nextRead) {
-        g_entry.nextRead = true;
-        g_entry.gatheringNext = gathering;
-        UE_LOGI("pyramid-entry: gathering-next %s", Tf(gathering));
-        if (!gathering) g_entryWatching = false;
-        return;
-    }
-    if (g_entry.notifyBegin > 0) {
-        g_entryWatching = false;
-    } else if (!gathering) {
-        g_entry.endedWithoutBegin = true;
-        g_entryWatching = false;
-        UE_LOGI("pyramid-entry: notify-begin false (the gathering fell first)");
-    }
-}
-
-// Attempt the queued gather replay; retried every tick until converged or the deadline.
-void TryReplayPendingGather() {
-    if (!g_pending.active) return;
-    if (NowMs() > g_pending.deadlineMs) {
-        UE_LOGW("piramid-gather[client]: replay DEADLINE (pyramidEid=%u wispEid=%u lastDist=%.0f "
-                "attempts=%d) -- dropped; wisp death still arrives via npc EntityDestroy",
-                g_pending.pyramidEid, g_pending.wispEid, g_pending.lastDist, g_pending.attempts);
-        g_pending.active = false;
-        ++g_replayDropped;
-        return;
-    }
-    coop::element::WorldActor* pel = coop::element::WaMirrors().Get(g_pending.pyramidEid);
-    if (!pel || !pel->IsMirror()) return;
-    void* pyr = pel->GetActor();
-    if (!pyr || !R::IsLiveByIndex(pyr, pel->GetInternalIdx())) return;
-    coop::element::Npc* wel = coop::element::NpcMirrors().Get(g_pending.wispEid);
-    if (!wel) return;
-    void* wisp = wel->GetActor();
-    if (!wisp || !R::IsLiveByIndex(wisp, wel->GetInternalIdx())) return;
-    if (g_wispTarget.Of(pyr) < 0) return;  // the class declares no wispTarget (said once): dropped at the deadline
-    if (ReadFlag(g_gathering, pyr)) {
-        // Mid-gather already (a duplicate relay, or the join snapshot beside the live one): the mirror holds the
-        // gather the relay asked for, so it counts as applied.
-        ++g_replayed;
-        UE_LOGI("piramid-gather[client]: replay found the mirror already gathering -- counted as applied "
-                "(pyramidEid=%u wispEid=%u)", g_pending.pyramidEid, g_pending.wispEid);
-        g_pending.active = false;
-        return;
-    }
-    if (EntryRoute()) {
-        ApplyGatherViaEntry(pyr, wisp);
-        return;
-    }
-    ue_wrap::FVector pl{}, wl{};
-    if (!E::TryGetActorLocation(pyr, pl) || !E::TryGetActorLocation(wisp, wl)) return;  // unread: wait a tick, as while converging
-    const float dx = pl.X - wl.X, dy = pl.Y - wl.Y;
-    g_pending.lastDist = std::sqrt(dx * dx + dy * dy);
-    if (g_pending.lastDist > kReplayAttemptRadius) return;  // interp still converging
-    // Stage the native inputs the host had at its own commit, then run the game's own branch. The
-    // whole block is one inline game-thread sequence, so the tick cannot interleave: the staged
-    // walking flag is only ever observed by the reached-check call below, which resets it in its
-    // stop path before any tick could march on it.
-    WriteWispTarget(pyr, wisp);
-    WriteFlag(g_isWalking, pyr, true);
-    bool called = false;
-    {
-        ue_wrap::ParamFrame frame(ue_wrap::facts::ResolveOn(kRowCheckIfReached, R::ClassOf(pyr)).Fn());
-        if (frame.valid()) called = ue_wrap::Call(pyr, frame);  // a reflected call of ours: the gate's refusal lets it by
-    }
-    const bool gathering = ReadFlag(g_gathering, pyr);
-    ++g_pending.attempts;
-    if (!called || !gathering) {
-        // Branch not taken (the distance read over the native radius inside the re-check, or the
-        // frame failed): unstage, so the alive tick can never march on a stale latch, and retry
-        // next tick; the mirrors are still converging toward the host's frozen truth.
-        WriteFlag(g_isWalking, pyr, false);
-        WriteWispTarget(pyr, nullptr);
-        return;
-    }
-    // The suck is the wisp's own tick code: the wisp's gather, which the re-dispatched native
-    // branch called on this mirror wisp, latches gathered and no movement and snapshots the mesh
-    // start point; the rise itself is the wisp tick's gathered branch, which lerps the mesh toward
-    // the pyramid's centre and shrinks it. The NPC mirror parks every non-swarm NPC tick off, so
-    // without this the client wisp stays grounded and the pyramid's beams, tied to its centre,
-    // stay long. Re-enabling the actor tick is safe: with gathered set the hunt AI is unreachable,
-    // movement is off, and every reachable branch is a pure derivation of mirrored state, the same
-    // principle as the pyramid mirror's own live tick. The wisp dies seconds later at the
-    // montage's notify.
-    E::SetActorTickEnabled(wisp, true);
-    ++g_replayed;
-    UE_LOGI("piramid-gather[client]: replay OK -- native gather running on mirror; wisp mirror "
-            "tick ENABLED for the gathered rise (pyramidEid=%u wispEid=%u dist=%.0f attempts=%d)",
-            g_pending.pyramidEid, g_pending.wispEid, g_pending.lastDist, g_pending.attempts);
-    g_pending.active = false;
 }
 
 // The wisp-target eid cache: the resolve walks the NPC element table (a heap snapshot), fine
@@ -457,8 +356,7 @@ const ue_wrap::facts::Function& BrainRow(size_t i) { return *kBrain[i]; }
 // Every watch this process asked for is live: the brain's four (not asked for under the drill's red arm) and
 // the wisp's gather.
 bool WatchesLive() {
-    return (BrainGateOff() || BrainWatchesLive()) && sg::NameWatchLive(kRowGather, kTagGather) &&
-           (!EntryRoute() || sg::NameWatchLive(kRowNotifyBegin, kTagNotifyBegin));
+    return (BrainGateOff() || BrainWatchesLive()) && sg::NameWatchLive(kRowGather, kTagGather);
 }
 
 void Install(coop::net::Session* session) {
@@ -466,10 +364,9 @@ void Install(coop::net::Session* session) {
     Register();
 }
 
-// What still polls, and why: the watches' own resolve (it runs on the game thread, so a tick drives it
-// until the gate reports each one live, then never again), and the pending gather replay, whose
-// readiness is two interpolated mirrors coming within the native radius of each other, a state nothing
-// announces. The replay's first line is a flag test, and so is the [dev] entry route's (its next-tick read of one application).
+// The gate's own settle, and all that is left to poll: the watches' resolve runs on the game thread, so a tick drives it
+// until the gate reports each one live, then never again. A gather waits for nothing here: it is applied at its receive, or
+// held by bind_wait for the bind that announces its mirror.
 void Tick() {
     if (!g_saidLive) {
         Register();
@@ -480,8 +377,6 @@ void Tick() {
                     "the brain");
         }
     }
-    TryReplayPendingGather();
-    TickEntryFacts();
 }
 
 // A mirror's BeginPlay has run (its timers are armed) by here. The first timer fires about a second on, so a
@@ -561,7 +456,7 @@ uint32_t ReadHostWispTargetEid(void* actor) {
 
 void ApplyMirrorWispTarget(void* actor, uint32_t wispEid) {
     if (!actor || g_wispTarget.Of(actor) < 0) return;
-    // While the mirror is mid-gather the field belongs to the gather choreography (the replay
+    // While the mirror is mid-gather the field belongs to the gather choreography (the commit
     // staged it; the montage's notify consumes and clears it natively). The host clears its own
     // target on its own montage clock, and pushing that clear here mid-suck would strand the
     // mirror's delete path. Hands off until the mirror's gathering falls.
@@ -588,7 +483,7 @@ void QueueConnectBroadcastForSlot(int slot) {
     auto* s = LoadSession();
     if (!s || !s->connected() || s->role() != coop::net::Role::Host) return;
     // Read the current truth off the live actors: a pyramid whose gathering flag is latched right now
-    // is mid-choreography, so the commit is re-sent to this joiner and its mirror replays it (the
+    // is mid-choreography, so the gather is re-sent to this joiner and applied through the same commit (the
     // original relay fired before this peer connected). The wisp may already be consumed (the NPC
     // lane retired it); then the joiner only misses the beam tail, and there is nothing valid to
     // stage, so skip. A join snapshot of a latched flag, not a poll.
@@ -625,17 +520,16 @@ void OnDisconnect() {
     if (total)
         UE_LOGI("piramid_sync: session end -- %llu brain bodies refused on this client", total);
     for (size_t i = 0; i < kBrainRowCount; ++i) { g_refused[i] = 0; g_said[i] = false; }
-    g_pending = PendingGather{};
+    g_heldEid = 0;
     g_entry = EntryReads{};
     g_entryPyramidEid = 0;
-    g_entryWatching = false;
     // The host target memo: a recycled actor address in a new session must not alias the old
     // session's eid.
     g_lastHostWisp = nullptr;
     g_lastHostWispEid = 0;
     // The drill's counts are per session.
-    g_gatherSeen = g_relayed = g_arrived = g_replayed = g_replayDropped = 0;
-    g_saidRelayOff = false;
+    g_gatherSeen = g_relayed = g_arrived = 0;
+    g_saidRelayOff = g_saidCommitOff = false;
     // The watches stay for the process: role- and session-gated inside, as the NPC and world-actor
     // observers are.
 }
@@ -649,22 +543,19 @@ void OnPyramidGather(const coop::net::PyramidGatherPayload& payload) {
         return;
     }
     ++g_arrived;
-    g_pending.pyramidEid = payload.pyramidEid;
-    g_pending.wispEid = payload.wispEid;
-    g_pending.deadlineMs = NowMs() + kReplayDeadlineMs;
-    g_pending.lastDist = -1.0f;
-    g_pending.attempts = 0;
-    g_pending.active = true;
-    UE_LOGI("piramid-gather[client]: queued replay pyramidEid=%u wispEid=%u (deadline %lld ms)",
-            payload.pyramidEid, payload.wispEid, kReplayDeadlineMs);
+    ApplyGather(payload);
 }
 
 DrillReads ReadForDrill() {
     unsigned long long refused = 0;
     for (size_t i = 0; i < kBrainRowCount; ++i) refused += g_refused[i];
-    DrillReads r{refused, g_gatherSeen, g_relayed, g_arrived, g_replayed, g_replayDropped, g_entry};
-    r.entry.enabled = EntryRoute();
-    return r;
+    const bool pending = g_heldEid != 0 && coop::element::bind_wait::Holds(g_heldEid, kGatherKind);
+    return DrillReads{refused, g_gatherSeen, g_relayed, g_arrived, pending, g_entryPyramidEid, g_entry};
+}
+
+bool MirrorGathering(uint32_t pyramidEid) {
+    void* const pyr = LivePyramid(pyramidEid);
+    return pyr && ReadFlag(g_gathering, pyr);
 }
 
 }  // namespace coop::piramid_sync

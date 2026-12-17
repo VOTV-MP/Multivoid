@@ -1,6 +1,7 @@
 // coop/dev/pyramid_drill_client.cpp -- the client's steps of the pyramid drill: its own POST watches on the four brain bodies
-// (a POST fires only for a body that ran), the host's word that the wisp's gather ran, and the judge over the lane's counts;
-// see coop/dev/pyramid_drill.h. The log, chat and verdict are pyramid_drill.cpp.
+// (a POST fires only for a body that ran) and on the montage's begin notify, the host's word that the wisp's gather ran, and
+// the judge over the lane's counts and the commit's facts; see coop/dev/pyramid_drill.h. The log, chat and verdict are
+// pyramid_drill.cpp.
 
 #include "pyramid_drill_detail.h"
 
@@ -8,63 +9,82 @@
 #include "coop/net/session.h"
 #include "coop/player/roster.h"
 
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/facts/function_row.h"
 
 #include <cstdio>
+#include <cstring>
 #include <string>
+
+// The stub the montage's begin notify arrives at (the pyramid's graph entry 815 switches on the notify's name).
+UE_FACT_FN(kRowNotifyBegin, "pyramid_drill", L"piramid2_C", L"OnNotifyBegin_A01F082C4E4A49A74A14309C32B9B944", Declared);
 
 namespace coop::dev::pyramid_drill::detail {
 
+namespace R  = ue_wrap::reflection;
 namespace sg = ue_wrap::script_gate;
 namespace PS = coop::piramid_sync;
 
 namespace {
 
-enum class CS { Start, WaitHost, WaitReplay };
+enum class CS { Start, WaitHost, WaitCommit };
 CS g_c = CS::Start;
 
-constexpr int kTagBodyBase = 0x50594400;  // 'PYD' + the row
-constexpr size_t kRowReached = 1;         // PS::BrainRow's checkIfReached, the one body the gather replay runs
+constexpr int kTagBodyBase = 0x50594400;    // 'PYD' + the row
+constexpr int kTagNotifyBegin = 0x50594E42;  // 'PYNB'
 bool g_watched[PS::kBrainRowCount] = {};
-int  g_replayBodies = 0;                  // the replay's own checkIfReached bodies, the only one allowed to run
+bool g_notifyWatched = false;
+R::ParamOffset g_notifyName{L"NotifyName"};  // the notify stub's parameter
+
+// The commit's later facts, read after the lane's own: the application seen once, the latch read on a later tick, the begin
+// notifies counted.
+bool g_sawApplied = false;
+bool g_nextRead = false;
+int  g_notifyBegin = 0;
 
 void CGo(CS s) {
     g_c = s;
     Go();
 }
 
-// A brain body ran on this client: its refusal did not hold. The replay's own reached-check, a reflected call of ours, is the
-// one body that may.
+// A brain body ran on this client: its refusal did not hold. None is let by, the gather's commit being past the reached-check.
 void OnBodyRan(const sg::Call& c) {
     if (Ended() || Armed() == false) return;
     const size_t row = static_cast<size_t>(c.tag - kTagBodyBase);
     if (row >= PS::kBrainRowCount) return;
-    if (row == kRowReached && c.fromOurCode) {
-        ++g_replayBodies;
-        return;
-    }
     Fail("the mirror's brain ran %ls", PS::BrainRow(row).Name());
+}
+
+// The montage's notify stub finished on the pyramid: the one named "begin" is counted (the stub also runs for the "gather" and
+// "del" notifies).
+void OnNotifyBeginPost(const sg::Call& c) {
+    if (Ended() || !c.locals) return;
+    const int32_t off = g_notifyName.Of(c.function);
+    if (off < 0) return;
+    R::FName name{};
+    std::memcpy(&name, c.locals + off, sizeof(name));
+    if (!R::NameEquals(name, L"begin")) return;
+    if (++g_notifyBegin == 1) Fact("the montage's begin notify arrived");
 }
 
 bool Watch() {
     for (size_t i = 0; i < PS::kBrainRowCount; ++i)
         if (!g_watched[i]) g_watched[i] = sg::WatchName(PS::BrainRow(i), kTagBodyBase + static_cast<int>(i), nullptr, &OnBodyRan);
+    if (!g_notifyWatched) g_notifyWatched = sg::WatchName(kRowNotifyBegin, kTagNotifyBegin, nullptr, &OnNotifyBeginPost);
     sg::ResolvePendingNames();
     for (size_t i = 0; i < PS::kBrainRowCount; ++i)
         if (!g_watched[i] || !sg::NameWatchLive(PS::BrainRow(i), kTagBodyBase + static_cast<int>(i))) return false;
+    if (!g_notifyWatched || !sg::NameWatchLive(kRowNotifyBegin, kTagNotifyBegin)) return false;
     return PS::WatchesLive();  // and the lane's own refusals stand, or a body running first would be the drill's false FAIL
 }
 
-// The entry route's four facts (pyramid_gather_entry, the lane's logs `pyramid-entry: <fact> <value>`): the mirror gathering right
-// after the graph call and on the next tick, isWalking down, the wisp mirror's gathered up, and the montage's begin notify. A wrong
-// fact is a FAIL where it reads; the notify's absence is a FAIL only when the gathering fell with none (the montage ended), else
-// the step's bound says INVALID. True once all four hold.
-bool EntryFacts(const PS::EntryReads& e) {
-    if (!e.applied) {
-        Late("the entry route never applied the gather");
-        return false;
-    }
+// The commit's four facts: the mirror gathering right after the graph call and on a later tick, isWalking down, the wisp
+// mirror's gathered up, and the montage's begin notify. A wrong fact is a FAIL where it reads; the notify's absence is a FAIL
+// only when the gathering fell with none (the montage ended), else the step's bound says INVALID. True once all four hold.
+bool CommitFacts(const PS::DrillReads& r) {
+    const PS::EntryReads& e = r.entry;
     if (!e.called) {
         Fail("the entry call into the pyramid's graph was not made");
         return false;
@@ -81,23 +101,26 @@ bool EntryFacts(const PS::EntryReads& e) {
         Fail("the wisp mirror's gathered is false after the entry");
         return false;
     }
-    if (!e.nextRead) {
-        Late("the entry route's next-tick read never came");
-        return false;
+    if (!g_sawApplied) {
+        g_sawApplied = true;
+        Fact("the commit ran on the mirror: gathering, not walking, the wisp gathered");
+        return false;  // the latch is read on a later tick
     }
-    if (!e.gatheringNext) {
-        Fail("the mirror was not gathering on the next tick");
-        return false;
+    if (!g_nextRead) {
+        g_nextRead = true;
+        if (!PS::MirrorGathering(r.entryPyramidEid)) {
+            Fail("the mirror was not gathering on the next tick");
+            return false;
+        }
+        Fact("the mirror is still gathering on a later tick");
     }
-    if (e.endedWithoutBegin) {
+    if (g_notifyBegin > 0) return true;
+    if (!PS::MirrorGathering(r.entryPyramidEid)) {
         Fail("the montage ended with no begin notify");
         return false;
     }
-    if (e.notifyBegin < 1) {
-        Late("the montage's begin notify never came");
-        return false;
-    }
-    return true;
+    Late("the montage's begin notify never came");
+    return false;
 }
 
 void ClientStep() {
@@ -112,7 +135,8 @@ void ClientStep() {
     switch (g_c) {
     case CS::Start:
         if (!ClientMayStart() || !Watch()) return;
-        Fact("the four brain bodies are watched for a POST and the lane's watches stand; the client's world is ready");
+        Fact("the four brain bodies and the begin notify are watched for a POST and the lane's watches stand; the client's "
+             "world is ready");
         Say("c-ready");
         CGo(CS::WaitHost);
         return;
@@ -121,25 +145,24 @@ void ClientStep() {
             Late("the host never said its gather ran", kClientBoundMs);
             return;
         }
-        CGo(CS::WaitReplay);
+        CGo(CS::WaitCommit);
         return;
-    case CS::WaitReplay: {
+    case CS::WaitCommit: {
         const PS::DrillReads r = PS::ReadForDrill();
         if (r.arrived < 1) return Fail("the gather never reached the client");
-        if (r.replayDropped > 0) return Fail("the replay was dropped at its deadline");
-        if (r.entry.enabled && !EntryFacts(r.entry)) return;
-        if (r.replayed < 1) {
-            Late("the replay never landed");
-            return;
+        if (!r.entry.applied) {
+            // A received gather is applied, held or dropped inside its receive, so one that is neither is decided.
+            if (r.pending) {
+                Late("the gather still waits for a mirror's bind");
+                return;
+            }
+            return Fail("the host's gather arrived and the mirror never gathered");
         }
+        if (!CommitFacts(r)) return;
         if (r.refused < 1) return Fail("no brain body was refused on the client");
         char why[200];
-        if (r.entry.enabled)
-            std::snprintf(why, sizeof(why), "the entry route: gathering, not walking, the wisp gathered, begin notify seen; "
-                          "%llu brain bodies refused", r.refused);
-        else
-            std::snprintf(why, sizeof(why), "the mirror is gathering after the relay; %llu brain bodies refused, %d replay body",
-                          r.refused, g_replayBodies);
+        std::snprintf(why, sizeof(why), "the game's gather commit ran from the host's word: gathering, not walking, the wisp "
+                      "gathered, begin notify seen; %llu brain bodies refused", r.refused);
         Pass(why);
         Say("c-pass");
         return;
@@ -153,7 +176,8 @@ void ClientTick(coop::net::Session&) { ClientStep(); }
 
 void ResetClient() {
     g_c = CS::Start;
-    g_replayBodies = 0;
+    g_sawApplied = g_nextRead = false;
+    g_notifyBegin = 0;
 }
 
 }  // namespace coop::dev::pyramid_drill::detail
