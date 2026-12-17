@@ -166,6 +166,7 @@
 #include "coop/dev/prop_act_verb_drill.h"   // [dev] a treasure chest's and a bee box's verbs and state are the host's, on prop_act
 #include "coop/dev/prop_act_fire_drill.h"   // [dev] fire is the host's and every peer shows it
 #include "coop/dev/prop_health_drill.h"   // [dev] a prop's health crosses
+#include "coop/dev/prop_tape_drill.h"   // [dev] the office tape's repair is the host's
 #include "coop/dev/prop_act_port_drill.h"   // [dev] the families ported from the prop verb lane onto prop_act
 #include "coop/dev/pd_measure.h"   // [dev] what a hit the host runs on its own prop yields, and what reaches a client
 #include "coop/dev/add_component_probe.h"   // [dev] whether the native-function seam sees a gun's AddComponent
@@ -391,6 +392,7 @@ void EndSession() {
     coop::dev::prop_act_verb_drill::OnDisconnect();  // [dev] the walks are cancelled and the steps start over; a host that finished its legs keeps the props for a joiner
     coop::dev::prop_act_fire_drill::OnDisconnect();  // [dev] the fire drill's steps start over; a host that lit a fire for a joiner keeps it
     coop::dev::prop_health_drill::OnDisconnect();  // [dev] the health drill's steps start over; a host that damaged a box for a joiner keeps it
+    coop::dev::prop_tape_drill::OnDisconnect();  // [dev] the tape drill's steps start over
     coop::dev::prop_act_port_drill::OnDisconnect();  // [dev] the ported families' drill: its walks cancelled, its steps start over
     coop::dev::pd_measure::OnDisconnect();  // [dev] the steps and the words start over
     coop::dev::meadow_selftest::OnDisconnect();  // [dev] a rejoin's peers run their legs again
@@ -616,6 +618,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::prop_act_verb_drill::Tick(&session);  // [dev] the chest and bee box drill (a latched enum read when off)
     coop::dev::prop_act_fire_drill::Tick(&session);  // [dev] the fire drill (a latched enum read when off)
     coop::dev::prop_health_drill::Tick(&session);  // [dev] the prop health drill (a latched enum read when off)
+    coop::dev::prop_tape_drill::Tick(&session);  // [dev] the tape drill (a latched enum read when off)
     coop::dev::prop_act_port_drill::Tick(&session);  // [dev] the ported families' drill (a latched string read when off)
     coop::dev::pd_measure::Tick(&session);  // [dev] the host-run hit measure (a latched enum read when off)
     coop::dev::add_component_probe::Tick(&session);  // [dev] the AddComponent seam probe (a latched flag read when off)

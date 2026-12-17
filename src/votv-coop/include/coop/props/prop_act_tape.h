@@ -39,5 +39,11 @@ struct Counts {
     uint32_t hostNoProp = 0;     // HOST: the asks that found no prop with a health to read
     uint32_t hostOutOfUses = 0;  // HOST: the asks past the hold's uses
 };
+Counts Read();
+
+namespace dev {   // called only from src/coop/dev/ (the tape drill); compiled always, inert unless called
+// HOST: the uses a hold is seeded with, in place of the class's own (32); 0 puts the class's own back.
+void SetUsesTotal(uint32_t total);
+}  // namespace dev
 
 }  // namespace coop::prop_act_tape

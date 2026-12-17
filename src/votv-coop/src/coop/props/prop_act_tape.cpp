@@ -55,6 +55,7 @@ constexpr uint8_t kOpRepair = 1;
 constexpr uint32_t kUsesMax = 255;   // the answer's count is a byte
 
 Counts g_counts;
+uint32_t g_totalOverride = 0;        // the drill's seed (dev::SetUsesTotal); 0 is the class's own
 uint32_t g_classUses = 0;            // the class's default `uses`, read once from its default object
 ue_wrap::CachedObjRef g_tape;        // CLIENT: the tape whose left click was asked last: the answer writes its `uses`
 
@@ -71,9 +72,10 @@ bool VerbOff() {
     return s;
 }
 
-// The uses a hold is seeded with: the tape class's own `uses` (32), read off its default object once. Zero when the class does not
-// read: the host refuses the ask then.
+// The uses a hold is seeded with: the drill's seed, else the tape class's own `uses` (32), read off its default object once. Zero when
+// the class does not read: the host refuses the ask then.
 uint32_t Total() {
+    if (g_totalOverride) return std::min(g_totalOverride, kUsesMax);
     if (!g_classUses) {
         void* const cdo = R::FindClassDefaultObject(kTapeClass);
         const int32_t* const u = cdo ? K::IntAt(cdo, L"uses") : nullptr;
@@ -246,5 +248,11 @@ const PF::Family kFamily = {
 const PF::Registrar kRegister(kFamily);
 
 }  // namespace
+
+Counts Read() { return g_counts; }
+
+namespace dev {
+void SetUsesTotal(uint32_t total) { g_totalOverride = total; }
+}  // namespace dev
 
 }  // namespace coop::prop_act_tape
