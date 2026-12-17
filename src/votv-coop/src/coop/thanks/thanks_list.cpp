@@ -18,6 +18,7 @@
 
 #include <atomic>
 #include <cstdio>
+#include <cstring>
 #include <mutex>
 #include <thread>
 
@@ -233,31 +234,39 @@ bool RetiresCachedCopy(coop::net::lobby::ThanksFetch got, bool parsed) {
     (void)parsed;
 }
 
-// The roll draws one column per section, so the embedded file must parse into the four columns
-// it is written as: the team last with its four names, and no section header read as a name (a
-// header the parser refused would sit in a column as a line starting with a bracket).
+// The roll draws one column per section, so what it needs of the embedded file is its shape, not
+// its content: it parses, its revision is readable, every section has a title and a name, and no
+// header the parser refused sits in a column as a name (a bracketed line with its bracket closed).
+// The same parser must also refuse a malformed header and still read the old `apart` word, so a
+// file that breaks either turns this red before it ships. (A section's colour has no "absent"
+// state to read back, so a missing colour is not asserted.)
 int SelftestEmbedded() {
+    int bad = 0;
+    auto fail = [&bad](const char* what) {
+        UE_LOGE("thanks_list selftest FAIL: %s", what);
+        ++bad;
+    };
     std::string raw;
     List l;
     if (!EmbeddedBytes(raw) || !Parse(raw.data(), raw.size(), l)) {
-        UE_LOGE("thanks_list selftest FAIL: the embedded file does not parse");
-        return 1;
+        fail("the embedded file does not parse");
+    } else {
+        if (l.revision <= 0) fail("the embedded file has no revision");
+        for (const Section& s : l.sections) {
+            if (s.title.empty() || s.names.empty()) fail("an embedded section has no title or no name");
+            for (const std::string& n : s.names)
+                if (n[0] == '[' && n.find(']') != std::string::npos)
+                    fail("an embedded section header was read as a name");
+        }
     }
-    int bad = 0;
-    if (l.sections.size() != 4) {
-        UE_LOGE("thanks_list selftest FAIL: %zu sections in the embedded file, wanted 4", l.sections.size());
-        ++bad;
-    }
-    if (l.sections.empty() || l.sections.back().title != "Team" || l.sections.back().names.size() != 4) {
-        UE_LOGE("thanks_list selftest FAIL: the last section is not the team with 4 names");
-        ++bad;
-    }
-    for (const Section& s : l.sections)
-        for (const std::string& n : s.names)
-            if (!n.empty() && n[0] == '[') {
-                UE_LOGE("thanks_list selftest FAIL: a section header was read as a name: %s", n.c_str());
-                ++bad;
-            }
+    auto parses = [](const char* text, List& out) { return Parse(text, std::strlen(text), out); };
+    List probe;
+    if (parses("revision = 1\n[Team] #FFD86\nPelmentor\n", probe)) fail("a malformed header was accepted");
+    if (parses("revision = 1x\n[Team] #FFD866\nPelmentor\n", probe)) fail("a malformed revision was accepted");
+    probe = List{};
+    if (!parses("revision = 1\n[Old] #112233 apart\nPelmentor\n", probe) || probe.sections.size() != 1 ||
+        probe.sections[0].names.size() != 1)
+        fail("an old-format `apart` header no longer parses");
     return bad;
 }
 
@@ -282,7 +291,7 @@ void RunSelftest() {
     }
     bad += SelftestEmbedded();
     if (bad == 0)
-        UE_LOGI("thanks_list selftest: ALL PASS (%zu rows + the embedded file's columns) -- only an "
+        UE_LOGI("thanks_list selftest: ALL PASS (%zu rows + the embedded file's shape) -- only an "
                 "explicit no-list retires a cached copy", sizeof(rows) / sizeof(rows[0]));
 }
 
