@@ -109,6 +109,7 @@ struct EventRead {
     int          committed = 0;
     int          nullparams = 0;
     int          method = -1;
+    std::string  methods;   // every commit's method byte, in order (Enter may commit twice: the key, then the focus)
     std::wstring lastChanged;
     std::wstring committedText;
 };
@@ -138,6 +139,7 @@ void ReadEventParams(int i, void* params) {
     }
     g_ev.committedText = FT::FTextToString(params);
     g_ev.method = static_cast<const unsigned char*>(params)[FT::kFTextSize];
+    if (g_ev.methods.size() < 16) g_ev.methods += static_cast<char>('0' + (g_ev.method & 7));
 }
 
 template <int I>
@@ -292,10 +294,10 @@ void ReadArm() {
             g_evTyped = g_ev;
         } else if (g_evTyped.valid) {
             const EventRead& t = g_evTyped;
-            UE_LOGW("[native_click_probe] ARM box_events: changed=%d lastChanged='%ls' committed=%d method=%d "
-                    "committedText='%ls' nullparams=%d | escape: committed=%d method=%d textAfter='%ls' | aimed=%s",
-                    t.changed, t.lastChanged.c_str(), t.committed, t.method, t.committedText.c_str(),
-                    t.nullparams + g_ev.nullparams, g_ev.committed, g_ev.method, ReadFieldText(g_widget).c_str(),
+            UE_LOGW("[native_click_probe] ARM box_events: changed=%d lastChanged='%ls' committed=%d methods=%s "
+                    "committedText='%ls' nullparams=%d | escape: committed=%d methods=%s textAfter='%ls' | aimed=%s",
+                    t.changed, t.lastChanged.c_str(), t.committed, t.methods.c_str(), t.committedText.c_str(),
+                    t.nullparams + g_ev.nullparams, g_ev.committed, g_ev.methods.c_str(), ReadFieldText(g_widget).c_str(),
                     g_aimed);
         } else {
             UE_LOGE("[native_click_probe] ARM box_events: INVALID -- the typing arm of this pass did not read");
