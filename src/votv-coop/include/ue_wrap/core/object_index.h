@@ -159,6 +159,11 @@ Parity DebugCompareWithWalk();
 // Logs "object_index selftest ALL PASS (<n> checks)" or one FAIL line per check.
 bool RunSelftest();
 
+// Red arm of coop/dev/object_index_probe: while on, a listener added with class callbacks silences the class callbacks of every
+// listener added before it, which reproduces the one-slot observer defect the listener list removed. Off by default.
+// Game thread.
+void DebugSetSingleSlot(bool on);
+
 // Test hooks: coop/dev/recycled_slot_drill stages a recycled slot through them. Game thread.
 // Unlink whatever the slot lists; nothing when it lists nothing.
 void DebugUnlinkSlot(int32_t index);

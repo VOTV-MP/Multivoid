@@ -48,6 +48,7 @@ bool                                     g_draining = false;  // a drain's callb
 // refused the fifth consumer at boot, and a refused consumer silently stops seeing births.
 std::vector<Listener>                    g_listeners;
 size_t                                   g_linked = 0;
+bool                                     g_singleSlot = false;   // DebugSetSingleSlot: the probe's red arm
 // The 60 s summary's counters. `recycled`: births whose slot and pointer a new object of another
 // class had taken by the drain; `refused`: entries ForEachInstance skipped, gone or recycled.
 uint64_t g_applied = 0, g_births = 0, g_deaths = 0, g_stale = 0, g_relinked = 0, g_seedOverlap = 0;
@@ -435,10 +436,18 @@ bool AddListener(const Listener& l) {
     if (g_draining) return false;   // the drain walks the list by position
     for (size_t i = 0; i < g_listeners.size(); ++i)
         if (SameListener(g_listeners[i], l)) return true;  // registered already
+    if (g_singleSlot && (l.OnClassAppeared || l.OnClassGone)) {
+        for (Listener& earlier : g_listeners) {
+            earlier.OnClassAppeared = nullptr;
+            earlier.OnClassGone = nullptr;
+        }
+    }
     g_listeners.push_back(l);
     if (l.OnClassAppeared && g_seeded) ReplayClassesTo(l);
     return true;
 }
+
+void DebugSetSingleSlot(bool on) { g_singleSlot = on; }
 
 bool RemoveListener(const Listener& l) {
     UE_ASSERT_GAME_THREAD("object_index::RemoveListener");

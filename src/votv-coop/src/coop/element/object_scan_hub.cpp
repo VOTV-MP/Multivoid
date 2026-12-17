@@ -71,6 +71,7 @@ bool                  g_observerSet = false;
 std::unordered_map<void*, uint64_t> g_classBits;
 uint64_t                            g_reclassify = 0;
 std::vector<Birth>                  g_births;   // since the last pass start
+uint64_t                            g_birthsHeard = 0;   // every birth the index reported, for the object index probe
 
 // Pass state.
 std::vector<Item> g_work;
@@ -128,6 +129,7 @@ void OnClassAppeared(void*, void* cls, void* firstObj) {
 }
 void OnClassGone(void*, void* cls) { g_classBits.erase(cls); }
 void OnObjectCreated(void*, void* obj, void* cls, int32_t idx) {
+    ++g_birthsHeard;
     auto it = g_classBits.find(cls);
     if (it != g_classBits.end() && it->second) g_births.push_back(Birth{obj, idx, cls});
 }
@@ -386,6 +388,12 @@ void ForceSyncFullPass() {
         if (!g_inPass) break;  // aborted
     }
 }
+
+size_t DebugClassifiedClasses() { return g_classBits.size(); }
+
+uint64_t DebugBirthsHeard() { return g_birthsHeard; }
+
+bool DebugClassKnown(void* cls) { return g_classBits.find(cls) != g_classBits.end(); }
 
 bool DebugConsumerSettled(const char* name) {
     for (const Row& r : g_rows) {

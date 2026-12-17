@@ -151,6 +151,7 @@
 #include "coop/dev/kdress_drill.h"   // [dev] an Omega's outfit and its pat: put-on, take-off, pat, birth and join judged on both peers
 #include "coop/dev/sound_drill.h"   // [dev] the sound relay's drill: a melee hit, the vent knock, and sounds the host must refuse
 #include "coop/dev/blackfog_probe.h"   // [dev] the host rolls a black fog, logged on both
+#include "coop/dev/object_index_probe.h"   // [dev] a second class listener beside the scan hub's, judged on both peers
 #include "coop/dev/bury_drill.h"   // [dev] the host's mounds' drill: four arms and their reds
 #include "coop/dev/bury_probe.h"   // [dev] the bury lane's measure probe: spawner, mounds, puppet overlap
 #include "coop/dev/window_probe.h"   // [dev] the bay window's measure probe: dab order, every draw on rt_w
@@ -603,6 +604,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::kdress_drill::Tick(&session);  // [dev] the Omega outfit drill (a latched enum read when off)
     coop::dev::sound_drill::Tick(&session);  // [dev] the sound relay's drill (a latched read when off)
     coop::dev::blackfog_probe::Tick(&session);  // [dev] the black fog (a latched read when off)
+    coop::dev::object_index_probe::Tick(&session);  // [dev] the object index's class callbacks (a latched read when off)
     coop::dev::bury_probe::Tick(&session);  // [dev] the bury lane's measure probe (a latched read when off)
     coop::dev::window_probe::Tick(&session);  // [dev] the bay window's measure probe (a latched read when off)
     coop::dev::window_drill::Tick(&session);  // [dev] the bay window's drill (a latched enum read when off)

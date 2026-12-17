@@ -72,6 +72,12 @@ void RequestFullPass();
 // un-sliced, so a same-GT-task probe comparison has zero staleness. Never called in production.
 void ForceSyncFullPass();
 
+// DEV-PROBE ONLY (coop/dev/object_index_probe): the classes the hub holds a verdict for, the births the index has reported to
+// it since boot (every birth, whatever its class), and whether it holds a verdict for `cls`.
+size_t   DebugClassifiedClasses();
+uint64_t DebugBirthsHeard();
+bool     DebugClassKnown(void* cls);
+
 // DEV-DRILL ONLY: the live count of consumer `name`'s last COMPLETED pass (SIZE_MAX when the
 // consumer is unknown or has not completed a pass). The parity drill compares this against an
 // independent old-shape probe walk -- see autotest_scanparity.cpp.
