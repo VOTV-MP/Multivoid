@@ -197,6 +197,13 @@ CFG_ENUM(building_state_drill, "building_state_drill", "dev", "off",
     "nail, n6 FAILs. nail_pin_break: a nail pinned to the world is unconstrained too, n8 FAILs. nail_hold_off: the link "
     "does not wait for its ends, the boot selftest FAILs (no rig arm). nail_replay_state_off: the join replay sends no "
     "state, n9 FAILs. Lines tagged building-state; the host ends on rig: VERDICT building-state PASS.")
+CFG_FLAG(building_state_drill_force_block, "building_state_drill_force_block", "dev", false,
+    "VOTVCOOP_BUILDING_STATE_DRILL_FORCE_BLOCK",
+    "Modifier (the HOST) of building_state_drill=wall_hit, wall_hit_end, wall_hit_far and wall_hit_air, never set in play: the "
+    "first placement of the long wall counts as blocked ('blocked (forced)' in the log), so the host destroys it and places the "
+    "wall again. The host then waits for the client to say its copy of the replaced wall is gone ('wall_hit_replaced ok at the "
+    "mark of step 14' on the client) before the second placement; the leg proves the destroy of a replaced wall reaches the "
+    "client.")
 CFG_ENUM(content_drill, "content_drill", "dev", "off", "off|measure|firstdraw|formats|board|claim|cross|claimjoin|handoff|cap|share|hostile_wb|paper_draw|paper_host|paper_join|paper_join_open|paper_forced|paper_stale", "VOTVCOOP_CONTENT_DRILL",
     "Drill with the measure modes and the whiteboard's proof legs. The legs (every peer, the same value; the HOST says the "
     "verdict as rig: VERDICT content PASS|FAIL|INVALID, a bound says only INVALID): board (two clients: one draws, its "

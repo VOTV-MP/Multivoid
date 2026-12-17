@@ -30,6 +30,7 @@ constexpr uint8_t kStepJoinPoster = 10;     // h6: the first life's poster stand
 constexpr uint8_t kStepJoinSwapWall = 11;   // h6: the wall h7 built stands once in the rejoined world
 constexpr uint8_t kStepLife1Done = 12;      // h8 judged: every client's first life is over, the host lets the rejoin go
 constexpr uint8_t kStepWallHit = 13;        // the hit arms: the wall a client's swing damaged stands with the host's health and crack
+constexpr uint8_t kStepReplacedGone = 14;   // the hit arms: the wall the host destroyed to place it again is gone on the client
 
 // The location, yaw and scale of an actor, as a mark carries them.
 struct Pose {

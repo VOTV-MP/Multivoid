@@ -135,19 +135,19 @@ bool JudgeOwnDamage() {
     return true;
 }
 
-// h5: the destroyed wall's copy is gone.
-bool JudgeGone(const BS::Decoded& op) {
+// h5 and the hit arms' replaced wall (`leg`): the destroyed wall's copy is gone.
+bool JudgeGone(const BS::Decoded& op, const char* leg) {
     void* const copy = CopyOf(op.eid);
     int standing = 0;
     std::pair<const std::wstring*, int> c{&op.mark.key, 0};
     coop::building_enrol::WalkLivePieces(&CountKey, &c);
     standing = c.second;
     if (copy || standing > 0) {
-        End(Outcome::Fail, "h5: the host destroyed the wall and its copy still stands at the mark (bound=%d, carrying the key=%d)",
-            copy ? 1 : 0, standing);
+        End(Outcome::Fail, "%s: the host destroyed the wall and its copy still stands at the mark (bound=%d, carrying the key=%d)",
+            leg, copy ? 1 : 0, standing);
         return false;
     }
-    Ok("h5", op.mark.step);
+    Ok(leg, op.mark.step);
     return true;
 }
 
@@ -220,7 +220,10 @@ void Judge(const BS::Decoded& op) {
         if (JudgeStands(op, "h3") && (IsPosterArm() || JudgeOwnDamage())) PS::Mark(Named("bsd-ok4").c_str());
         return;
     case kStepGone:
-        if (JudgeGone(op)) PS::Mark(Named("bsd-ok5").c_str());
+        if (JudgeGone(op, "h5")) PS::Mark(Named("bsd-ok5").c_str());
+        return;
+    case kStepReplacedGone:  // the hit arms' retry: the word carries the eid, so the host reads this wall's and no earlier one's
+        if (JudgeGone(op, "wall_hit_replaced")) PS::Mark(Named("bsd-okrep").c_str(), std::to_string(op.eid));
         return;
     case kStepSwapUnfinished:
         if (JudgeStands(op, "h7")) {
@@ -284,7 +287,8 @@ void ClientOnMark(const BS::Decoded& op) {
     const uint8_t step = op.mark.step;
     // The first life's marks went to the first life; the rejoin's are the join-window wall's and the survivors'.
     const bool rejoinStep = step == kStepJoinWall ||
-                            (step >= kStepJoinUnfinished && step != kStepLife1Done && step != kStepWallHit);
+                            (step >= kStepJoinUnfinished && step != kStepLife1Done && step != kStepWallHit &&
+                             step != kStepReplacedGone);
     const bool mine = IsRejoined() ? rejoinStep : !rejoinStep;
     if (mine) g_held.push_back(Held{op, coop::net::NowMs()});
 }

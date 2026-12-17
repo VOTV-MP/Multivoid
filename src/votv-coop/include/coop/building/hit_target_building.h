@@ -35,7 +35,7 @@ void* HostTarget(uint32_t eid);
 // HOST: run the wall's own addDamage with a null damager, with the damage the judge allowed. False when the call did not run.
 bool HostApply(uint32_t eid, const coop::net::HitIntentPayload& judged);
 
-// Net disconnect: the once-per-copy log latches are forgotten.
+// Net disconnect: the once-per-copy log latches are forgotten and the [dev] counters below start again at 0.
 void OnDisconnect();
 
 // [dev] CLIENT: the swings at a wall copy bound to no element that were cancelled and sent nowhere.

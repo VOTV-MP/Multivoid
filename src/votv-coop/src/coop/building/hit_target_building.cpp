@@ -135,6 +135,13 @@ bool HostApply(uint32_t eid, const coop::net::HitIntentPayload& judged) {
 void OnDisconnect() {
     g_unboundSaid.Clear();
     g_declinedSaid = false;
+    g_unbound = 0;
+    g_declined = 0;
+    g_asked = 0;
+    g_wallEntries = 0;
+    g_notInert = 0;
+    g_notLocalSwing = 0;
+    g_notLiveActor = 0;
 }
 
 uint32_t UnboundCount() { return g_unbound; }

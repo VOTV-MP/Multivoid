@@ -5,6 +5,8 @@
 #include "building_state_drill_detail.h"
 
 #include "coop/building/building_birth.h"
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/dev/building_state_drill.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
@@ -63,7 +65,7 @@ constexpr float kDegToRad = 0.017453292f;
 constexpr float kMinDet = 0.2f;         // |cos 2 yaw| the wall's bounds need to give its half length and thickness apart
 constexpr const wchar_t* kCrowbar = L"crowbar";
 
-enum class Phase : uint8_t { WaitClient, WallSent, WallOk, PlanTold, Swinging, Told };
+enum class Phase : uint8_t { WaitClient, WallSent, ReplacedSent, ReplacedTold, WallOk, PlanTold, Swinging, Told };
 
 Phase    g_phase = Phase::WaitClient;
 uint64_t g_phaseMs = 0;
@@ -133,6 +135,12 @@ bool BoundedSwinging(uint64_t now, const char* what) {
     return Bounded(now, text);
 }
 
+// The dev knob of the retry leg (host only): the first placement is taken as blocked, whatever stands in its way.
+bool ForceBlock() {
+    static const bool on = coop::config::ResolveFlag(::coop::config_registry::rows::building_state_drill_force_block);
+    return on;
+}
+
 bool IsForgeArm() { return CurrentArm() == Arm::WallHitFar || CurrentArm() == Arm::WallHitAir; }
 
 const char* ForgeReason() { return CurrentArm() == Arm::WallHitFar ? "out of reach" : "not on target"; }
@@ -170,9 +178,9 @@ bool GroundUnder(void* player, void* wall, float x, float y, float topZ, float b
 // host's facing, so it is long along its own axis `u` (its local X) and thin along `n`, and its world bounds are the box's
 // axis-aligned hull: half extents e.X = |cos| a + |sin| b and e.Y = |sin| a + |cos| b, solved for the box's half length a and
 // half thickness b. Near a diagonal the two equations are one, and the wall is not measured. The client's side is the host's.
-// `mid` is the same for the wall's middle, where the arms but wall_hit_end strike. A struck point's height is a hand's reach
+// `strike` is the one point the client strikes: wall_hit_end's end, else the wall's middle. Its height is a hand's reach
 // (kAboveGroundCm) above the ground under it, inside the wall's bounds.
-bool Measure(void* player, void* wall, const FVector& here, Strike& end, Strike& mid) {
+bool Measure(void* player, void* wall, const FVector& here, Strike& strike) {
     FVector o, e, loc;
     ue_wrap::FRotator rot;
     if (!E::GetActorBounds(wall, true, o, e) || !E::TryGetActorLocation(wall, loc) || !E::TryGetActorRotation(wall, rot)) {
@@ -215,8 +223,8 @@ bool Measure(void* player, void* wall, const FVector& here, Strike& end, Strike&
         st.target = {faceX, faceY, std::clamp(st.groundZ + kAboveGroundCm, zMin, zMax)};
         return true;
     };
-    if (!pointAt(t, end) || !pointAt(0.f, mid)) return false;
-    const FVector& target = end.target;
+    if (!pointAt(t, strike)) return false;
+    const FVector& target = strike.target;
     const float dx = target.X - loc.X, dy = target.Y - loc.Y, dz = target.Z - loc.Z;
     const float fromOrigin = std::sqrt(dx * dx + dy * dy + dz * dz);
     UE_LOGI("building-state: M2 the wall's yaw %.1f, half length %.0f, half thickness %.0f, bounds x %.0f..%.0f y %.0f..%.0f z "
@@ -311,46 +319,36 @@ bool LineMeetsWall(void* player, void* wall, const FVector& stand, const FVector
     return false;
 }
 
-// Whether the wall's face is clear at every point this arm strikes (the middle's, and wall_hit_end's end). Said as one line per
-// point checked, naming the point and, when blocked, what stands there; false with `traced` false when the drill is over.
-bool PlacementClear(void* player, void* wall, const Strike& end, const Strike& mid, bool& traced) {
-    struct Point {
-        const char*   name;
-        const Strike* at;
-    };
-    const Point points[] = {{"middle", &mid}, {"end", &end}};
-    const int count = CurrentArm() == Arm::WallHitEnd ? 2 : 1;
-    bool allClear = true;
-    for (int i = 0; i < count; ++i) {
-        const Strike& p = *points[i].at;
-        const double ground = static_cast<double>(p.groundZ);
-        if (p.buried) {
-            UE_LOGI("building-state: wall placement %d yaw %.1f: %s blocked: buried, ground z=%.0f", g_tries,
-                    static_cast<double>(g_wallYaw), points[i].name, ground);
-            allClear = false;
-            continue;
-        }
-        std::wstring who;
-        FVector at{};
-        bool hasAt = false;
-        float dist = 0.f;
-        const bool clear = LineMeetsWall(player, wall, p.stand, p.target, traced, who, at, hasAt, dist);
-        if (!traced) return false;
-        if (clear) {
-            UE_LOGI("building-state: wall placement %d yaw %.1f: %s clear, ground z=%.0f", g_tries,
-                    static_cast<double>(g_wallYaw), points[i].name, ground);
-        } else if (hasAt) {
-            UE_LOGI("building-state: wall placement %d yaw %.1f: %s blocked by %ls at %.0f,%.0f,%.0f (%.0f cm from the struck "
-                    "point), ground z=%.0f",
-                    g_tries, static_cast<double>(g_wallYaw), points[i].name, who.c_str(), static_cast<double>(at.X),
-                    static_cast<double>(at.Y), static_cast<double>(at.Z), static_cast<double>(dist), ground);
-        } else {
-            UE_LOGI("building-state: wall placement %d yaw %.1f: %s blocked by %ls (the line met no face), ground z=%.0f",
-                    g_tries, static_cast<double>(g_wallYaw), points[i].name, who.c_str(), ground);
-        }
-        allClear = allClear && clear;
+// Whether the wall's face is clear at the point this arm strikes (wall_hit_end's end, else the middle), and nowhere else: a
+// point no swing strikes does not decide the placement. Said as one line naming the point and, when blocked, what stands
+// there; false with `traced` false when the drill is over.
+bool PlacementClear(void* player, void* wall, const Strike& p, bool& traced) {
+    const char* const name = CurrentArm() == Arm::WallHitEnd ? "end" : "middle";
+    const double ground = static_cast<double>(p.groundZ);
+    if (p.buried) {
+        UE_LOGI("building-state: wall placement %d yaw %.1f: %s blocked: buried, ground z=%.0f", g_tries,
+                static_cast<double>(g_wallYaw), name, ground);
+        return false;
     }
-    return allClear;
+    std::wstring who;
+    FVector at{};
+    bool hasAt = false;
+    float dist = 0.f;
+    const bool clear = LineMeetsWall(player, wall, p.stand, p.target, traced, who, at, hasAt, dist);
+    if (!traced) return false;
+    if (clear) {
+        UE_LOGI("building-state: wall placement %d yaw %.1f: %s clear, ground z=%.0f", g_tries, static_cast<double>(g_wallYaw),
+                name, ground);
+    } else if (hasAt) {
+        UE_LOGI("building-state: wall placement %d yaw %.1f: %s blocked by %ls at %.0f,%.0f,%.0f (%.0f cm from the struck "
+                "point), ground z=%.0f",
+                g_tries, static_cast<double>(g_wallYaw), name, who.c_str(), static_cast<double>(at.X), static_cast<double>(at.Y),
+                static_cast<double>(at.Z), static_cast<double>(dist), ground);
+    } else {
+        UE_LOGI("building-state: wall placement %d yaw %.1f: %s blocked by %ls (the line met no face), ground z=%.0f", g_tries,
+                static_cast<double>(g_wallYaw), name, who.c_str(), ground);
+    }
+    return clear;
 }
 
 // The plan the client walks and aims by: the wall's element id, where it stands, and the point it strikes.
@@ -362,7 +360,7 @@ void TellPlan(const FVector& stand, const FVector& target) {
     PS::Mark("bsd-hit-plan", text);
 }
 
-Strike g_strike;   // the point the client strikes: wall_hit_end's end, else the middle (the same point then)
+Strike g_strike;   // the point the client strikes: wall_hit_end's end, else the wall's middle
 
 // The hit was served: the wall's health must have fallen, and the client's copy is then told to say the host's.
 void JudgeServed(uint64_t now) {
@@ -451,26 +449,52 @@ void HostTick(coop::net::Session& session) {
             End(Outcome::Invalid, "the host's player could not be read");
             return;
         }
-        Strike mid;
-        if (!Measure(player, wall, here, g_strike, mid)) return;
+        if (!Measure(player, wall, here, g_strike)) return;
         bool traced = true;
-        if (!PlacementClear(player, wall, g_strike, mid, traced)) {
+        // The knob's leg: the first placement counts as blocked, so the retry below runs without a real blocker.
+        const bool forced = g_tries == 1 && ForceBlock();
+        if (forced) UE_LOGI("building-state: wall placement %d yaw %.1f: blocked (forced)", g_tries, static_cast<double>(g_wallYaw));
+        if (forced || !PlacementClear(player, wall, g_strike, traced)) {
             if (!traced) return;
             if (g_tries >= kPlacements) {
                 End(Outcome::Invalid, "no placement around the host left the wall's face clear (tries %d)", g_tries);
                 return;
             }
-            // Another quarter turn about the host, the blocked wall gone: its destroy reaches the client as any wall's does.
+            // Another quarter turn about the host, the blocked wall gone: the new wall is placed once the client has said its
+            // copy of this one is gone (the destroy is sent, then a mark of it is judged where the client applied the destroy).
             if (!E::DestroyActor(wall)) {
                 End(Outcome::Invalid, "the host could not destroy its blocked wall");
                 return;
             }
-            PlaceWall();
+            // Not Enter(): it forgets the sends, and the destroy may already have been sent from inside DestroyActor.
+            g_phase = Phase::ReplacedSent;
+            g_phaseMs = now;
             return;
         }
         if (SayMark(g_wallEid, MarkOf(kStepWall, wall))) Enter(Phase::WallOk);
         return;
     }
+    case Phase::ReplacedSent: {
+        if (!HasSent(N::kBuildingStateDestroy, g_wallEid)) {
+            Bounded(now, "the lane sent no destroy of the blocked wall");
+            return;
+        }
+        BS::Mark gone;
+        gone.step = kStepReplacedGone;
+        gone.present = false;
+        gone.key = g_wallKey;
+        if (SayMark(g_wallEid, gone)) Enter(Phase::ReplacedTold);
+        return;
+    }
+    case Phase::ReplacedTold:
+        // The client's word carries the eid it judged, so an earlier retry's word is not read for this one.
+        if (PS::Peek("bsd-okrep-1", text) && text == std::to_string(g_wallEid)) {
+            UE_LOGI("building-state: the client's copy of the blocked wall (eid=%u) is gone; the wall is placed again", g_wallEid);
+            PlaceWall();
+        } else {
+            Bounded(now, "no word of the client's copy of the blocked wall being gone");
+        }
+        return;
     case Phase::WallOk:
         if (PS::Peek("bsd-ok2-1", text)) {
             TellPlan(g_strike.stand, g_strike.target);
