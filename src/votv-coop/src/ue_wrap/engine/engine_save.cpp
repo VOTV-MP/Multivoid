@@ -203,7 +203,7 @@ bool PlanOpenLevel(void* save, const wchar_t* slot, std::wstring& level) {
 // cannot hold alive, and the pawn must be live and belong to it. The legacy first-World scan is
 // kept only for the mid-travel window, where that chain cannot answer.
 struct BootWorldView {
-    bool inGameplay;       // (a): a LIVE mainPlayer_C of the CURRENT world, off-origin
+    bool inGameplay;       // (a): a LIVE mainPlayer_C of the CURRENT world, and that world's kind is Gameplay
     bool gameplayLoading;  // (b): a gameplay world is up/loading -> never re-open, wait
     void* curWorld;        // the world phase (c) stamps as the campaign's polling world
 };
@@ -212,22 +212,32 @@ BootWorldView SurveyBootWorld(const char* who) {
     const bool readerUp = !ue_wrap::world_identity::Degraded();
     v.curWorld = readerUp ? ue_wrap::world_identity::CurrentWorld() : nullptr;
 
-    // (a) Already in gameplay: a mainPlayer_C placed in the level, off the origin.
+    const ue_wrap::world_identity::WorldKind kind =
+        readerUp ? ue_wrap::world_identity::CurrentWorldKind()
+                 : ue_wrap::world_identity::WorldKind::Unknown;
+
+    // (a) Already in gameplay: a live mainPlayer_C of the current world, in a world the game's own flags call gameplay.
+    // Where the player stands says nothing: the empty template map (Untitled_0) puts it at the origin for good, and a
+    // saved world's position is set by loadObjects inside the same begin play that sets the interface the kind reads
+    // (no latent step between them, and this poll runs outside that dispatch), so the kind is Gameplay only once the
+    // player is where the game will put it.
     if (void* lp = R::FindObjectByClass(P::name::MainPlayerClass)) {
         const bool pawnLive = R::IsLive(lp);  // fresh-pointer guard BEFORE the WorldOf deref
         void* pawnWorld = (pawnLive && readerUp) ? ue_wrap::world_identity::WorldOf(lp) : nullptr;
         const bool currentWorldPawn =
             pawnLive && (!readerUp || (pawnWorld != nullptr && pawnWorld == v.curWorld));
         if (currentWorldPawn) {
-            FVector p{};
-            if (TryGetActorLocation(lp, p) && std::abs(p.X) + std::abs(p.Y) + std::abs(p.Z) > 100.f) {
-                UE_LOGI("engine: %s -- in gameplay (mainPlayer @ %.0f,%.0f,%.0f)",
-                        who, p.X, p.Y, p.Z);
+            if (kind == ue_wrap::world_identity::WorldKind::Gameplay) {
+                FVector p{};
+                if (TryGetActorLocation(lp, p))
+                    UE_LOGI("engine: %s -- in gameplay (mainPlayer @ %.0f,%.0f,%.0f)", who, p.X, p.Y, p.Z);
+                else
+                    UE_LOGI("engine: %s -- in gameplay (mainPlayer position unread)", who);
                 v.inGameplay = true;
                 return v;
             }
-            // A live current-world pawn at the origin, or one whose location cannot be read, is not
-            // yet placed: fall through to (b).
+            // A live current-world pawn in a world that is not gameplay (the menu, preLoad) or not yet decided:
+            // fall through to (b).
         } else {
             // Throttled: the poll re-runs every second or so and hits the same corpse every time,
             // so the first three and then a periodic heartbeat. Keyed on the corpse's identity, not
@@ -251,9 +261,6 @@ BootWorldView SurveyBootWorld(const char* who) {
         }
     }
     // (b) The gameplay map already up or loading: never re-open, just wait for the player to spawn.
-    const ue_wrap::world_identity::WorldKind kind =
-        readerUp ? ue_wrap::world_identity::CurrentWorldKind()
-                 : ue_wrap::world_identity::WorldKind::Unknown;
     if (kind == ue_wrap::world_identity::WorldKind::Gameplay) {
         v.gameplayLoading = true;
     } else if (readerUp && kind == ue_wrap::world_identity::WorldKind::Unknown) {
