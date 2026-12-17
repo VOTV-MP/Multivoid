@@ -33,8 +33,9 @@ void TickWatches();
 // true may stay in the caller), and the wallfixer's `cheat` property (that row fails OPEN: a normal fixer must keep
 // repairing a grime crack, and a cheat one then writes its health).
 //
-// A client's swing at a wall never reaches the damage row, nor a swing at a nail the nail's addDamage row: hit_target_building
-// claims the call first, by this same rule, and asks the host; the rows still cancel every other route.
+// A client's swing at a wall never reaches the damage row: hit_target_building claims the call at addDamage, by this same rule,
+// and asks the host. A swing at a nail is claimed at the nail's own addDamage, where the gate runs every matching PRE: the nail's
+// cancel row answers beside the claim's, and the claim's job is the send. The rows still cancel every other route.
 bool ClientMustCancel();
 
 // [dev] The rows this lane added for a client's own tools, for the building state drill: how many cancels each answered, and

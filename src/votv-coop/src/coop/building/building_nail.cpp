@@ -314,8 +314,9 @@ void OnAddDamagePost(const SG::Call& c) {
 
 // The host's destroy is the only one: a client's addDamage and the destroy of an end (d1, d2) do not end or change a nail,
 // and a local PhysX break of a kept pin does not run the broken body (it would set `broken`, move the attachment and let
-// nail_pin_C destroy itself): the host's break arrives as a state. A client's own swing at a nail is claimed first
-// (coop/building/hit_target_building): it asks the host, which runs the nail's addDamage; this cancel is what remains of the call.
+// nail_pin_C destroy itself): the host's break arrives as a state. A client's own swing at a nail is also claimed
+// (coop/building/hit_target_building): the claim asks the host, which runs the nail's addDamage, and this row cancels the client's
+// call beside it, as it does on every other route.
 SG::Verdict OnClientPre(const SG::Call&) {
     return coop::building_inert::ClientMustCancel() ? SG::Verdict::Cancel : SG::Verdict::Run;
 }
