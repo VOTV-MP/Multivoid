@@ -302,7 +302,7 @@ size_t g_earlyN = 0;
 
 // The state engine's write of the host's health onto a copy; one that comes before the eid word is kept.
 void OnWrite(void* prop, uint8_t kind, const uint8_t* bytes, uint8_t len, bool join) {
-    if (kind != PH::kHealthKind || len != sizeof(float)) return;
+    if (kind != PH::kHealthKind || len != PH::kHealthBytes) return;
     const uint32_t eid = KT::EidOf(prop);
     if (!eid) return;
     float h = 0.f;
@@ -427,13 +427,42 @@ void JudgeHostWord(void* copy) {
            static_cast<unsigned>(PT::Read().lastDetail), static_cast<unsigned>(PT::Read().lastCount));
 }
 
+// Each wait of the client is said as it begins, once, so a run that ends INVALID names the condition it stood at.
+void Waiting(const char* step, const char* what) {
+    static const char* s_last = nullptr;
+    if (s_last == step) return;
+    s_last = step;
+    Fact("waiting on: %s", what);
+}
+
+// What the copy's health lacks, for the wait's line and for the bound's: whether it reads, what it reads against the damaged figure, and
+// whether the state engine wrote the host's row onto it or still holds one for it.
+const char* CopyWhy(void* copy) {
+    static char s_why[260];
+    float mine = 0.f;
+    const bool reads = F::ReadImpactHealth(copy, mine);
+    std::snprintf(s_why, sizeof(s_why), "the copy's health %s; it reads %.2f against the damaged %.2f; the host's row is %s (rows held for copies not "
+                  "bound or not ready: %u)", reads ? "reads" : "does not read (no physicsImpact on it yet)", reads ? mine : 0.f, g_damagedHp,
+                  g_applied ? "written" : "not written", PAS::HeldOf(PH::kHealthKind));
+    return s_why;
+}
+
 void ClientRun() {
     void* const copy = KT::Copy(g_eid);
-    if (!copy) return void(Late(g_cAt, "the host's prop never had a copy here"));
+    if (!copy) {
+        Waiting("copy", g_eid ? "a bound copy of the host's prop" : "the host's eid word");
+        return void(Late(g_cAt, g_eid ? "the host's prop never had a copy here" : "the host's eid word never came"));
+    }
     if (CurrentArm() == Arm::FixAuth && !ClientAuthor(copy)) return;
-    if (!g_judge) return void(Late(g_cAt, "the host's judge word never came"));
+    if (!g_judge) {
+        Waiting("judge", "the host's judge word");
+        return void(Late(g_cAt, "the host's judge word never came"));
+    }
     if (!g_pressed) {
-        if (!CopyReady(copy)) return void(Late(g_cAt, "the host's health never reached the copy before the press"));
+        if (!CopyReady(copy)) {
+            Waiting("ready", CopyWhy(copy));
+            return void(Late(g_cAt, CopyWhy(copy)));
+        }
         // The hand takes the tape and shows its class; a copy ready before that waits.
         void* hand = coop::hand_item::LocalHandActor();
         const bool holds = hand && coop::hand_item::ClassNameIsA(R::ClassNameOf(hand), kTapeCls);
@@ -445,6 +474,7 @@ void ClientRun() {
                 g_cAt = Now();
                 return;
             }
+            Waiting("hand", "the hand to show the office tape");
             return void(Late(g_cAt, "the hand never showed the office tape"));
         }
         g_tape.Set(hand);
@@ -466,19 +496,28 @@ void ClientRun() {
         return;
     }
     if (!g_replied) {
-        if (PT::Read().replies <= g_repliesBase) return void(Late(g_cAt, "the host never answered the tape's ask"));
+        if (PT::Read().replies <= g_repliesBase) {
+            Waiting("reply", "the host's answer to the tape's ask");
+            return void(Late(g_cAt, "the host never answered the tape's ask"));
+        }
         g_replied = true;
         JudgeAnswer();
         g_cAt = Now();
         return;
     }
-    if (!g_hostWord) return void(Late(g_cAt, "the host's word behind its rows never came"));
+    if (!g_hostWord) {
+        Waiting("word", "the host's word behind its rows");
+        return void(Late(g_cAt, "the host's word behind its rows never came"));
+    }
     if (!g_hostJudged) {
         g_hostJudged = true;
         JudgeHostWord(copy);
         if (g_ended) return;
     }
-    if (CurrentArm() == Arm::Last && !g_handGone) return void(Late(g_cAt, "the host's mirror of the hand never emptied"));
+    if (CurrentArm() == Arm::Last && !g_handGone) {
+        Waiting("handgone", "the host's mirror of the client's hand to empty");
+        return void(Late(g_cAt, "the host's mirror of the hand never emptied"));
+    }
     if (CurrentArm() == Arm::Last) {
         void* const hand = coop::hand_item::LocalHandActor();
         if (hand && coop::hand_item::ClassNameIsA(R::ClassNameOf(hand), kTapeCls))

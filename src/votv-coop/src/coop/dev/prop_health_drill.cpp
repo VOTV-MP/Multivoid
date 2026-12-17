@@ -359,7 +359,7 @@ void ApplyWrite(float health, bool join) {
 }
 
 void OnWrite(void* prop, uint8_t kind, const uint8_t* bytes, uint8_t len, bool join) {
-    if (kind != PH::kHealthKind || len != sizeof(float)) return;
+    if (kind != PH::kHealthKind || len != PH::kHealthBytes) return;
     const uint32_t eid = EidOf(prop);
     if (!eid) return;
     float h = 0.f;
