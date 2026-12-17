@@ -1816,6 +1816,13 @@ enum class ReliableKind : uint16_t {
     // answers on the picture lane (object-content kind 3) to that slot alone, at most one in 5 s per slot, a repeat dropped and counted. Never
     // relayed; not pre-world. WindowWantPayload.
     WindowWant = 446,
+    // CLIENT->HOST: a client player's act on the host's living Erie (coop/creatures/erie_sync), chunked: [u8 op 1 feed | 2 hit
+    // | 3 cut][u32 request][u32 the Erie's element id][u8 clean, the cut's][for a feed, the held item's save record]. The host
+    // queues it per sender and judges it. Never relayed; not pre-world. BlobChunkPayload.
+    EriePlushAsk = 470,
+    // HOST->ONE CLIENT: the host's answer to one EriePlushAsk: its request, op, whether it ran and why not
+    // (EriePlushAnswerPayload). A ran feed ends the client's own item. Host authored; never relayed; not pre-world.
+    EriePlushAnswer = 471,
 };
 
 #pragma pack(push, 1)
@@ -4370,6 +4377,17 @@ struct WindowWantPayload {
     uint64_t key;  // 8
 };
 static_assert(sizeof(WindowWantPayload) == 8, "WindowWantPayload must be 8 bytes");
+
+// The host's answer to a client's act on the living Erie (EriePlushAnswer): the ask's request number, its op, 1 when the
+// host's Erie ran it, and the refusal's reason (coop::erie_sync::Why) when it did not.
+struct EriePlushAnswerPayload {
+    uint32_t request;  // 4
+    uint8_t  op;       // 1
+    uint8_t  done;     // 1
+    uint8_t  why;      // 1
+    uint8_t  pad;      // 1
+};
+static_assert(sizeof(EriePlushAnswerPayload) == 8, "EriePlushAnswerPayload must be 8 bytes");
 
 static_assert(sizeof(BroomStrokePayload) == 48, "BroomStrokePayload must be 48 bytes");
 static_assert(sizeof(BroomStrokePayload) <= 256 - 20 - 8,

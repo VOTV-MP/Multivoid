@@ -189,6 +189,14 @@ constexpr const wchar_t* kFireballGunOutputs[] = {L"fireball_C", nullptr};
 constexpr const wchar_t* kEvilErieOutputs[] = {L"erieDrag_C", nullptr};
 // A thrown plunger's projectile; a client's is the host's to make (coop/shots/shot_hosted).
 constexpr const wchar_t* kPlungerOutputs[] = {L"plungerProjectile_C", nullptr};
+// An Erie hold's living Erie; the living Erie's forms, drag, chop and white fire; the dragged Erie's and the chop's new
+// Erie; a dug hole's rising Erie. Each one's client copy is refused the body that mints them (coop/world/spawn_authority).
+constexpr const wchar_t* kErieHoldOutputs[] = {L"eriePlushLive_C", L"erieDrag_C", nullptr};
+constexpr const wchar_t* kErieLiveOutputs[] = {L"eriePlushLive_C", L"eriePlushLive_evil_C", L"eriePlushLive_good_C",
+                                               L"erieDrag_C", L"erieDrag_evil_C", L"erieDrag_good_C", L"erieChop_C",
+                                               L"fire_white_C", nullptr};
+constexpr const wchar_t* kErieAgainOutputs[] = {L"eriePlushLive_C", L"eriePlushLive_evil_C", L"eriePlushLive_good_C", nullptr};
+constexpr const wchar_t* kDugHoleOutputs[] = {L"erieRise_C", nullptr};
 constexpr ExSpawnSource kExSpawnSources[] = {
     {L"prop_bombBottle_C",       kFireOutputs},       // a bomb bottle's ground fires
     {L"cig_C",                   kFireOutputs},       // a cigarette's fire in the bed
@@ -217,6 +225,15 @@ constexpr ExSpawnSource kExSpawnSources[] = {
     {L"prop_funGun_fireballgun_C", kFireballGunOutputs},  // the fireball gun's fireball
     {L"prop_erieHold_evil_C",    kEvilErieOutputs}, // the evil Erie hold's drag-off at its 100th hit
     {L"prop_plunger_C",          kPlungerOutputs},  // a thrown plunger's flight
+    {L"prop_erieHold_C",         kErieHoldOutputs}, // an Erie hold's living Erie
+    {L"eriePlushLive_C",         kErieLiveOutputs}, // the living Erie's births, and its evil and good forms'
+    {L"eriePlushLive_evil_C",    kErieLiveOutputs},
+    {L"eriePlushLive_good_C",    kErieLiveOutputs},
+    {L"erieDrag_C",              kErieAgainOutputs}, // the dragged Erie lets its Erie go
+    {L"erieDrag_evil_C",         kErieAgainOutputs},
+    {L"erieDrag_good_C",         kErieAgainOutputs},
+    {L"erieChop_C",              kErieAgainOutputs}, // the chop's new Erie
+    {L"dirthole_C",              kDugHoleOutputs},   // a dug hole's rising Erie
 };
 
 // Whether `cls`'s own name is one of `names` (null-terminated). One render, then plain compares.
