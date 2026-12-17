@@ -94,8 +94,6 @@ bool KeyUpPending() {
     return w && ::PeekMessageW(&m, w, WM_KEYUP, WM_KEYUP, PM_NOREMOVE) != 0;
 }
 
-bool BackAtBrowser() { return !BIS::IsOpen() && ui::server_browser_surface::IsOpen(); }
-
 // The two arms' ends, asked every tick once the key is posted. True when the verdict was said.
 bool Judge() {
     if (WhichArm() == Arm::Enter) {
@@ -114,15 +112,21 @@ bool Judge() {
         Finish(RV::Outcome::Fail, "Escape was pressed and the text was confirmed");
         return true;
     }
-    if (BackAtBrowser()) {
-        Finish(RV::Outcome::Pass, "Escape left the Direct connect window for the browser, nothing confirmed");
+    if (!BIS::IsOpen()) {
+        Finish(RV::Outcome::Fail, "Escape closed the Direct connect window");
         return true;
     }
-    if (g_settled >= kSettleTicks) {
-        Finish(RV::Outcome::Fail, "Escape was read and the Direct connect window stayed");
+    if (g_settled < kSettleTicks) return false;
+    if (BIS::FieldFocused(kKind)) {
+        Finish(RV::Outcome::Fail, "Escape was read and the box still holds the keyboard");
         return true;
     }
-    return false;
+    if (BIS::FieldText(kKind) != g_expected) {
+        Finish(RV::Outcome::Fail, ("Escape changed the box text to '" + BIS::FieldText(kKind) + "', expected '" + g_expected + "'").c_str());
+        return true;
+    }
+    Finish(RV::Outcome::Pass, "Escape left the box, its text stayed and the Direct connect window stayed open");
+    return true;
 }
 
 }  // namespace

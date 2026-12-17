@@ -690,8 +690,8 @@ CFG_ENUM(text_field_drill, "text_field_drill", "dev", "off", "off|enter|escape",
     "Diagnostic drill, solo at the main menu, with drill_cursor on: opens the browser and its Direct connect window, "
     "clicks the address box with a posted pointer, types 127.0.0.1:1 as posted characters and posts one key. 'enter' "
     "says `rig: VERDICT text-field PASS` when the screen's confirm reads the typed address (and starts no connection), "
-    "FAIL when the Enter was read and none came. 'escape' says PASS when the window left for the browser with nothing "
-    "confirmed. Writes nothing to the ini.")
+    "FAIL when the Enter was read and none came. 'escape' says PASS when the box left the keyboard, kept its text and "
+    "the window stayed open with nothing confirmed. Writes nothing to the ini.")
 CFG_FLAG(text_field_commit_off, "text_field_commit_off", "dev", false, "VOTVCOOP_TEXT_FIELD_COMMIT_OFF",
     "The text_field_drill's red arm: every native text box is built without catching its OnTextCommitted, so Enter and "
     "Escape reach nobody and the drill says FAIL.")

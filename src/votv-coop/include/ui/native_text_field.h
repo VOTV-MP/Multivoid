@@ -1,17 +1,16 @@
 // ui/native_text_field.h -- a text field for the native screens: the game's own EditableTextBox.
 //
 // The engine edits the box (caret, selection, Ctrl+V, the password mask, IME). It takes keys once it holds user focus,
-// measured on a box in our hand-built widget tree, and a click focuses it as on any widget; an earlier text-block field
-// fed from the window procedure rested on the belief that Slate routes no key into such a tree, which that refuted.
-// The look is the game's settings box (`textbox_search` of ui_settings_C), resolved once per process; when it is not
-// found one error is logged and the engine's default is kept, since a screen is never failed for its look.
+// and a click focuses it as on any widget. The look is the game's settings box (`textbox_search` of ui_settings_C),
+// resolved once per process; when it is not found one error is logged and the engine's default is kept.
 //
 // The owner hears an EVENT, not a latch to poll: the box's OnTextCommitted is caught as a call
 // (ue_wrap/engine/widget_click) and, by its commit method, becomes the submit callback (Enter) or the escape callback
-// (Escape). The callback runs on the game thread outside the delegate's dispatch, posted to the next outermost
-// ProcessEvent, so a screen that closes and releases its field on submit never frees a widget whose delegate is still
-// being broadcast. A commit that only moves focus (a click elsewhere, Tab) is nothing, and one that follows our own
-// Blur is not an Escape. Game thread only.
+// (Escape). Escape in a focused box ONLY leaves the box: the text is kept, and the escape callback tells the owner
+// that this press was taken, so its screen skips the physical Escape of that same press and stays open. A commit that
+// only moves focus (a click elsewhere, Tab) is nothing, and one that follows our own Blur is not an Escape. The
+// callback runs on the game thread outside the delegate's dispatch, so a screen that closes and releases its field
+// never frees a widget whose delegate is still being broadcast. Game thread only.
 
 #pragma once
 
@@ -34,7 +33,9 @@ Field* Create(void* parent, const wchar_t* hint, int32_t maxLen, float widthPx, 
 void Release(Field* f);
 
 // The callback of a commit by Enter (submit) or by Escape (escape): `cb(ctx)`, on the game thread, outside the
-// delegate's dispatch. One each per field; null clears. A callback posted before the field was released does not run.
+// delegate's dispatch. The escape callback means "this Escape press was taken by the field": the field has left focus
+// and kept its text, and the owner skips that press's physical Escape. One each per field; null clears. A callback
+// posted before the field was released does not run.
 using Callback = void (*)(void* ctx);
 void SetOnSubmit(Field* f, Callback cb, void* ctx);
 void SetOnEscape(Field* f, Callback cb, void* ctx);

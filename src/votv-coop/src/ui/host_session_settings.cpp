@@ -124,6 +124,7 @@ std::string  g_lastHostStatus;
 
 bool g_prevLmb = false, g_lmbPrimed = false;
 bool g_prevEsc = false, g_escPrimed = false;
+bool g_escTaken = false;   // a field took the Escape press: the poll skips that press's release edge
 
 // Cross-thread open intent, the siblings' shape plus a payload; the payload is why there is a
 // mutex: an atomic timestamp beside a plain struct orders nothing, and the game thread could read a
@@ -314,14 +315,18 @@ void BackToHostWindow() {
     HW::Open();
 }
 
-// Enter in a field hosts: the key that ends typing is the one that acts. Escape in a field goes back. Both only
-// while this window is the one on screen, since a callback posted as it closed is stale.
+// Enter in a field hosts: the key that ends typing is the one that acts. Escape in a field only leaves the field (the
+// typing stays, and the poll skips that press's release edge). Both only while this window is the one on screen,
+// since a callback posted as it closed is stale.
 void OnFieldSubmit(void* /*ctx*/) {
     if (g_page.Shown()) DoHost();
 }
 
 void OnFieldEscape(void* /*ctx*/) {
-    if (g_page.Shown()) BackToHostWindow();
+    if (!g_page.Shown()) return;
+    TF::Blur(g_nameField);
+    TF::Blur(g_pwField);
+    g_escTaken = true;
 }
 
 void WireFields() {
@@ -336,8 +341,8 @@ void PollChrome() {
     // pointer instead, so a drill never takes the foreground from whoever is using the machine.
     if (!ui::native_pointer::Held() && !coop::input::input_owner::IsForeground()) return;
 
-    // ESC with no field holding the keyboard goes back; a focused box takes the Escape itself and its
-    // escape callback (OnFieldEscape) has left the window by the release edge this poll reads.
+    // ESC with no field holding the keyboard goes back; a focused box takes the Escape itself, and its
+    // escape callback (OnFieldEscape) marks g_escTaken so this poll skips that press's release edge.
     // Under a drill's held pointer the window may be in the background, and an Escape pressed in another application
     // is not this window's.
     const bool escReadable = !ui::native_pointer::Held() || coop::input::input_owner::IsForeground();
@@ -348,8 +353,12 @@ void PollChrome() {
     const bool escEdge = g_prevEsc && !esc;   // RELEASE edge
     g_prevEsc = esc;
     if (escEdge) {
-        BackToHostWindow();
-        return;
+        if (g_escTaken) {
+            g_escTaken = false;
+        } else {
+            BackToHostWindow();
+            return;
+        }
     }
 
     const bool lmb = ui::native_pointer::LeftDown();   // the OS button, or a drill's posted one
@@ -420,6 +429,7 @@ void UpdateHover() {
 // the host-failure line.
 void BecameLive() {
     g_escPrimed = false;
+    g_escTaken  = false;
     g_lmbPrimed = false;
 }
 

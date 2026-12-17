@@ -126,6 +126,7 @@ bool  g_prevLmb   = false;
 bool  g_lmbPrimed = false;
 bool  g_prevEsc   = false;
 bool  g_escPrimed = false;
+bool  g_escTaken  = false;   // the name box took the Escape press: the poll skips that press's release edge
 uint32_t g_clicksHandled = 0;   // release edges the chrome has read, for a drill that waits on its own click
 
 std::vector<sb::SaveInfo> g_saves;
@@ -478,14 +479,16 @@ void DoNext() {
 NS::PageOwner::ShowResult Show();
 void Hide(const char* why);
 
-// The name box's Enter and Escape, as events: Next is what Enter means here, and Escape closes the window. Only while
+// The name box's Enter and Escape, as events: Next is what Enter means here, and Escape only leaves the box. Only while
 // the New game panel is the one on screen, since a callback posted as it closed is stale.
 void OnNameSubmit(void* /*ctx*/) {
     if (g_page.Shown() && NewGameUp()) DoNext();
 }
 
 void OnNameEscape(void* /*ctx*/) {
-    if (g_page.Shown() && NewGameUp()) Hide("ESC");
+    if (!g_page.Shown() || !NewGameUp()) return;
+    HN::Blur();
+    g_escTaken = true;
 }
 
 void PollChrome() {
@@ -501,10 +504,14 @@ void PollChrome() {
     if (!g_escPrimed) { g_escPrimed = !esc; g_prevEsc = esc; }
     else if (g_prevEsc && !esc) {
         g_prevEsc = esc;
-        // A focused name box takes the Escape itself and its escape callback (OnNameEscape) has already closed the
-        // window by this release edge, so this poll does not run for it.
-        Hide("ESC");
-        return;
+        // A focused name box takes the Escape itself; its escape callback (OnNameEscape) marks g_escTaken, and that
+        // press's release edge is skipped here.
+        if (g_escTaken) {
+            g_escTaken = false;
+        } else {
+            Hide("ESC");
+            return;
+        }
     }
     else g_prevEsc = esc;
 
@@ -572,6 +579,7 @@ void BecameLive() {
     HN::BecameLive();
     g_hoverRow  = -2;
     g_escPrimed = false;
+    g_escTaken  = false;
     g_lmbPrimed = false;
 }
 

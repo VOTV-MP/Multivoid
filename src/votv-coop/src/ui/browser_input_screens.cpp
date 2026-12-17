@@ -101,6 +101,7 @@ bool    g_toldTheUser   = false;   // stop hammering the donor lookup once it is
 
 bool g_prevLmb = false, g_lmbPrimed = false;
 bool g_prevEsc = false, g_escPrimed = false;
+bool g_escTaken = false;   // the focused box took the Escape press: the poll skips that press's release edge
 bool g_prevTab = false, g_tabPrimed = false;
 
 std::atomic<int>      g_wantOpen{-1};
@@ -338,6 +339,7 @@ NS::PageOwner::ShowResult Show(Kind kind) {
     const NS::PageOwner::ShowResult shown = g_page.Show(g_switcher, true);
     if (shown == NS::PageOwner::ShowResult::Wait) return shown;
     g_escPrimed = false;
+    g_escTaken = false;
     g_lmbPrimed = false;
     // The Tab latch too: g_prevTab survives a close, and a Tab held across close-then-reopen would
     // raise a spurious release edge on the first poll.
@@ -380,8 +382,9 @@ void BackToBrowser() {
     SB::Open();
 }
 
-// Enter in either box confirms, so the confirm button is optional. Escape in either box goes back,
-// the answer a pressed Escape gets whether or not a box held the keyboard.
+// Enter in either box confirms, so the confirm button is optional. Escape in either box only leaves
+// the box: the typing stays and the screen stays. The same press's physical release edge is then
+// skipped by PollChrome (g_escTaken), so one Escape never also closes the window.
 void OnFieldSubmit(void* ctx) {
     const int idx = static_cast<int>(static_cast<Screen*>(ctx) - g_screen);
     if (OpenIdx() == idx) Confirm(KindOf(idx));
@@ -389,7 +392,11 @@ void OnFieldSubmit(void* ctx) {
 
 void OnFieldEscape(void* ctx) {
     const int idx = static_cast<int>(static_cast<Screen*>(ctx) - g_screen);
-    if (OpenIdx() == idx) BackToBrowser();
+    if (OpenIdx() != idx) return;
+    Screen& s = g_screen[idx];
+    TF::Blur(s.field);
+    if (s.field2) TF::Blur(s.field2);
+    g_escTaken = true;
 }
 
 void PollChrome() {
@@ -398,9 +405,9 @@ void PollChrome() {
     Screen& s = g_screen[open];
 
     // Escape with no field holding the keyboard goes back. A focused box takes the Escape itself and
-    // raises its escape callback (OnFieldEscape), which has already left the screen by the time this
-    // release edge is read, so the poll returns above. This poll reads the physical key, which a
-    // drill's posted message never changes: that route is the callback's alone.
+    // raises its escape callback (OnFieldEscape), which marks g_escTaken: this poll then skips that
+    // press's release edge. The poll reads the physical key, which a drill's posted message never
+    // changes: that route is the callback's alone.
     const bool esc = (::GetAsyncKeyState(VK_ESCAPE) & 0x8000) != 0;
     if (!g_escPrimed) { g_escPrimed = true; g_prevEsc = esc; }
     // The release edge, as the hosting screens use: a window opening under a held Escape closes on
@@ -408,8 +415,12 @@ void PollChrome() {
     const bool escEdge = g_prevEsc && !esc;
     g_prevEsc = esc;
     if (escEdge) {
-        BackToBrowser();
-        return;
+        if (g_escTaken) {
+            g_escTaken = false;
+        } else {
+            BackToBrowser();
+            return;
+        }
     }
 
     // Tab moves between the two boxes, the keyboard route beside a click. Release edge and a priming
@@ -573,6 +584,7 @@ void OnMenuTick(void* menu, void* switcher) {
             if (!g_screen[i].root || g_screen[i].index != *live) continue;
             g_page.Adopt(*live);
             g_escPrimed = false;
+            g_escTaken = false;
             g_lmbPrimed = false;
             g_prevTab   = false;
             break;
