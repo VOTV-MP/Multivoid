@@ -47,7 +47,7 @@ struct Entry {
 // table, which holds a keyed entry only for a watch whose name resolved. Append-only under g_regMutex,
 // the count published last with release: a record is never moved or freed, so a reader walks
 // [0, count) with acquire and needs no lock. The literals and callbacks are immutable once published.
-enum class NameState : int { Pending, Live, Dead };   // Dead: a full table, or its class has no such body
+enum class NameState : int { Pending, Live, Dead };   // Dead: its class has no such body
 struct NameWatch {
     const wchar_t* name = nullptr;
     const wchar_t* className = nullptr;

@@ -185,7 +185,7 @@ void OnPost(const sg::Call& c) {
     if (kWatches[i].burst) { ++t.burstRan; g_burstPending = true; }
 }
 
-// Register once per process: a name watch holds its two slots for good, so a re-register would buy
+// Register once per process: a name watch holds its slot for good, so a re-register would buy
 // nothing, and a table that refused one will refuse it again.
 void EnsureWatches() {
     if (!g_registered && !g_registerFailed) {

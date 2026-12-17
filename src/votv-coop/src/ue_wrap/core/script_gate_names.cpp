@@ -94,8 +94,8 @@ bool WatchNameScoped(const wchar_t* className, const wchar_t* name, int tag, Pre
 }
 
 // The list, not the table: a watch is a record from its registration, and its keyed entry exists only once
-// its name resolved. A name that resolved into a FULL table, or whose class has no such body, is Dead
-// and reads as not live, which is the truth.
+// its name resolved. A watch whose class has no such body is Dead and reads as not live, which is the
+// truth.
 bool ScopedWatchLive(const wchar_t* className, const wchar_t* name, int tag) {
     if (!name) return false;
     const int n = g_nameListCount.load(std::memory_order_acquire);
@@ -295,26 +295,23 @@ void ResolvePendingNames() {
             continue;
         }
         // One retired while it waited gets its entry too, disabled: a later watch of it re-enables that
-        // slot, where a dropped one would have to resolve again.
+        // slot, where a dropped one would have to resolve again. This cannot be refused: the list holds at
+        // most kMaxKeyed records, a record has one entry, and this one has none yet, so the keyed count is
+        // below kMaxKeyed and the table (kSlots) always has a free slot on the chain.
         int slot = -1;
-        if (Register(g_nameTable, g_nameWatches, g_nameKeyed, NameKey(f), w.tag, w.pre, w.post, w.name,
-                     w.className, w.className ? NameKey(c) : 0, /*enabled=*/wasEnabled, unjudged, &slot)) {
-            w.slot.store(slot, std::memory_order_relaxed);
-            w.state.store(static_cast<int>(NameState::Live), std::memory_order_release);
-            const wchar_t* checked = !w.className ? L""
-                                     : unjudged ? L"; its class is not loaded yet, and is asked when it loads"
-                                                : L", declared by its class";
-            if (wasEnabled)
-                UE_LOGI("script_gate: name '%ls'%ls%ls resolved (cmp=0x%x number=0x%x) -- the watch is live%ls",
-                        w.name, ofClass, cls, f.ComparisonIndex, f.Number, checked);
-            else
-                UE_LOGI("script_gate: name '%ls'%ls%ls resolved after its watch was retired -- kept for a "
-                        "re-watch", w.name, ofClass, cls);
-        } else {
-            UE_LOGE("script_gate: name '%ls'%ls%ls resolved but the table is full -- the watch is dead",
-                    w.name, ofClass, cls);
-            markDead();
-        }
+        Register(g_nameTable, g_nameWatches, g_nameKeyed, NameKey(f), w.tag, w.pre, w.post, w.name,
+                 w.className, w.className ? NameKey(c) : 0, /*enabled=*/wasEnabled, unjudged, &slot);
+        w.slot.store(slot, std::memory_order_relaxed);
+        w.state.store(static_cast<int>(NameState::Live), std::memory_order_release);
+        const wchar_t* checked = !w.className ? L""
+                                 : unjudged ? L"; its class is not loaded yet, and is asked when it loads"
+                                            : L", declared by its class";
+        if (wasEnabled)
+            UE_LOGI("script_gate: name '%ls'%ls%ls resolved (cmp=0x%x number=0x%x) -- the watch is live%ls",
+                    w.name, ofClass, cls, f.ComparisonIndex, f.Number, checked);
+        else
+            UE_LOGI("script_gate: name '%ls'%ls%ls resolved after its watch was retired -- kept for a "
+                    "re-watch", w.name, ofClass, cls);
     }
 }
 

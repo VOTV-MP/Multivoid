@@ -551,8 +551,15 @@ Stats GetStats() {
     s.offGameThread = g_offGT.load(std::memory_order_relaxed);
     s.faults = g_faults.load(std::memory_order_relaxed);
     s.watches = g_fnWatches.load(std::memory_order_relaxed);
-    // Live name watches: the enabled count less the pending records still waiting for their name.
-    s.nameWatches = g_nameWatches.load(std::memory_order_relaxed) - g_namesPending.load(std::memory_order_relaxed);
+    // Live name watches, counted from the list: a cold caller, and the two counters' difference reads low
+    // for a record retired while it was pending.
+    const int listed = g_nameListCount.load(std::memory_order_acquire);
+    for (int i = 0; i < listed; ++i) {
+        const NameWatch& w = g_nameList[i];
+        if (w.enabled.load(std::memory_order_acquire) &&
+            w.state.load(std::memory_order_acquire) == static_cast<int>(NameState::Live))
+            ++s.nameWatches;
+    }
     s.nameKeyed = g_nameKeyed;     // written on the game thread only, read there by the perf probe
     s.nameKeyedCap = kMaxKeyed;
     s.enabled = g_enabled.load(std::memory_order_relaxed);
