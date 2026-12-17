@@ -44,7 +44,8 @@ constexpr float   kPillH     = 34.f;
 constexpr float   kNameW     = 420.f;
 constexpr int32_t kNameMax   = 32;      // code points
 constexpr int     kCols      = 3;
-// The name a blank field stands for: what the window always hosted before a name could be typed.
+// The name a blank field stands for: what the window always hosted before a name could be typed. It is a save's name,
+// data and not interface text, so the hint shows it as it is and no translation may change what a blank field creates.
 constexpr const char* kDerivedName = "Coop";
 
 // A mode a new world can be started in: its ordinal, the donor button the game shows it with, and what it is. The
@@ -220,7 +221,7 @@ bool Build(void* panel) {
     if (!nameRow) return false;
     if (void* s = NS::AddVFill(panel, nameRow, 0.f, NS::kFill, NS::kTop))
         NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, 0.f, 3.f, 0.f, 6.f);
-    g_name = TF::Create(nameRow, HR::Wide(l10n::Tc("field hint", "Coop")).c_str(), kNameMax, kNameW);
+    g_name = TF::Create(nameRow, HR::Wide(kDerivedName).c_str(), kNameMax, kNameW);
     if (!g_name) return false;
 
     NS::AddText(panel, HR::Wide(l10n::T("Game mode:")).c_str(), 13, kDim, NS::kJustLeft, 0.f);

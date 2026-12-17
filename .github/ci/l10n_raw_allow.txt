@@ -4,7 +4,8 @@
 #   AllowText: <surface|*> <literal> -- <reason>    every hit whose decoded literal is exactly this text
 # Surfaces: imgui, native, feed, fmt. Every line says why the text stays English; a line never stands in for a
 # translation that is owed. The log lines, the wire, the host-composed command replies and the config rows' reasons
-# never reach a sink of these four as a raw literal, so no line names them.
+# never reach a sink of these four as a raw literal, so no line names them. The new-game name hint "Coop" is a save's
+# name seed (data): it is a constant, not a sink literal, so the gate never reads it and a line for it would be stale.
 
 Allow: imgui src/votv-coop/src/ui/dev_panes.cpp -- the developer panes stay English and untreated
 Allow: imgui src/votv-coop/src/ui/boot_warning_dialog.cpp -- the boot warning dialog, a diagnostic for a mod that cannot start a screen

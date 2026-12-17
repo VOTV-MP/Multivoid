@@ -3333,10 +3333,6 @@ msgid "x"
 msgstr "[[x]]"
 
 msgctxt "field hint"
-msgid "Coop"
-msgstr "[[Coop]]"
-
-msgctxt "field hint"
 msgid "password"
 msgstr "[[password]]"
 

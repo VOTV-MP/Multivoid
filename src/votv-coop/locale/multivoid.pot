@@ -4299,11 +4299,6 @@ msgctxt "f1"
 msgid "x"
 msgstr ""
 
-#: src/ui/host_window_newgame.cpp
-msgctxt "field hint"
-msgid "Coop"
-msgstr ""
-
 #: src/ui/host_session_settings_build.cpp
 msgctxt "field hint"
 msgid "password"
