@@ -27,7 +27,6 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
-#include <unordered_map>
 #include <vector>
 
 namespace coop::piramid_sync {
@@ -47,13 +46,15 @@ UE_FACT_FN(kRowSeeWisps, "piramid_sync", L"piramid2_C", L"seeWisps", Declared);
 UE_FACT_FN(kRowCheckIfReached, "piramid_sync", L"piramid2_C", L"checkIfReached", Declared);
 UE_FACT_FN(kRowRandLoc, "piramid_sync", L"piramid2_C", L"randLoc", Declared);
 UE_FACT_FN(kRowChangeLook, "piramid_sync", L"piramid2_C", L"changeLook", Declared);
+// The wisp's half of the gather: the pyramid's reached-check calls it on the wisp it commits to, and only that.
+UE_FACT_FN(kRowGather, "piramid_sync", L"killerwisp_C", L"gather", Declared);
 
 const ue_wrap::facts::Function* const kBrain[kBrainRowCount] = {
     &kRowSeeWisps, &kRowCheckIfReached, &kRowRandLoc, &kRowChangeLook,
 };
 constexpr size_t kRowReached = 1;          // kBrain's checkIfReached, the one body the gather replay runs
 constexpr int kTagBrainBase = 0x50595200;  // 'PYR' + the row
-constexpr int kTagReachedPost = 0x50595250;  // 'PYRP'
+constexpr int kTagGather    = 0x50595247;  // 'PYRG'
 
 // The native reached-check commits at a 2D distance of 10000 or less. Both actors freeze at
 // the host's commit (gathering latches, and the wisp's gather holds it), so the mirrors
@@ -73,7 +74,7 @@ std::atomic<coop::net::Session*> g_session{nullptr};
 inline coop::net::Session* LoadSession() { return g_session.load(std::memory_order_acquire); }
 
 bool g_watched[kBrainRowCount] = {};
-bool g_reachedWatched = false;
+bool g_gatherWatched = false;
 bool g_saidLive = false;
 bool g_warnedBirth = false;
 
@@ -89,18 +90,13 @@ R::BoolOffset     g_gathering{L"gathering"};
 R::InstanceOffset g_movementVector{L"movementVector"};
 R::InstanceOffset g_arrow{L"Arrow"};
 R::InstanceOffset g_relLook{L"relLook"};  // the head axis: the look-at's idle target vector
+// The wisp's gather frame: the pyramid it is gathered to.
+R::ParamOffset    g_piram2Param{L"piram2"};
 
 // This session's refusals by row. Game thread only: the gate fires its callbacks there.
 unsigned long long g_refused[kBrainRowCount] = {};
 bool g_said[kBrainRowCount] = {};
 std::atomic<int> g_relayCount{0};
-
-// The host gather edge detector: pyramid actor to its last-seen gathering flag (game thread
-// only; the reached-check dispatch is timer-fired). Swept at 1 Hz against the live world-actor
-// set, so a recycled heap address cannot inherit a stale true and eat a fresh pyramid's first
-// relay.
-std::unordered_map<void*, bool> g_lastGathering;
-long long g_lastSweepMs = 0;
 
 // The client's pending gather, a single slot: the host serialises gathers behind its own
 // gathering latch, so a newer relay legitimately supersedes an unconverged older one.
@@ -193,28 +189,21 @@ uint32_t FindNpcEidForActor(void* actor) {
     return 0;
 }
 
-// The host gather detect: a POST observer on the reached-check (a 1 Hz timer dispatch, game
-// thread). The gather commit is inside the function body (walking cleared, the wisp's gather,
-// gathering set, the montage), so the POST reads the just-written flag and edge-detects its
-// rise. The montage-completed path resets it off this seam; the next dispatch's POST records
-// the falling edge (no relay) and re-arms the detector for the next wisp.
-void OnReachedPost(const sg::Call& c) {
-    void* const self = c.object;
-    if (!self) return;
+// The host gather: the wisp's own gather, which the pyramid's reached-check calls at its commit (the one caller of
+// the wisp's gather; the pyramid is its `piram2` argument and the wisp the instance), so the POST names both
+// identities with no read of the pyramid's target and no edge to detect. The montage-completed path
+// resets the pyramid's flag off this seam, and the next wisp's gather is the next call.
+void OnGatherPost(const sg::Call& c) {
     auto* s = LoadSession();
-    if (!s || !s->connected() || s->role() != coop::net::Role::Host) return;
-    const bool gathering = ReadFlag(g_gathering, self);
-    bool& last = g_lastGathering[self];
-    if (gathering == last) return;
-    last = gathering;
-    if (!gathering) return;  // falling edge: gather finished -- nothing to relay
-    void* wisp = ReadWispTarget(self);
-    if (!wisp) {
-        UE_LOGW("piramid-gather[host]: gathering rose with null wispTarget -- not relaying");
+    if (!s || !s->connected() || s->role() != coop::net::Role::Host || !c.object || !c.locals) return;
+    const int32_t off = g_piram2Param.Of(c.function);
+    void* const pyramid = off >= 0 ? *reinterpret_cast<void**>(c.locals + off) : nullptr;
+    if (!pyramid) {
+        UE_LOGW("piramid-gather[host]: the wisp's gather named no pyramid -- not relaying");
         return;
     }
-    const uint32_t pyramidEid = FindWaEidForActor(self);
-    const uint32_t wispEid = FindNpcEidForActor(wisp);
+    const uint32_t pyramidEid = FindWaEidForActor(pyramid);
+    const uint32_t wispEid = FindNpcEidForActor(c.object);
     if (pyramidEid == 0 || wispEid == 0) {
         UE_LOGW("piramid-gather[host]: identity unresolved (pyramidEid=%u wispEid=%u) -- not "
                 "relaying (unmirrored wisp? WA element raced?)", pyramidEid, wispEid);
@@ -237,7 +226,7 @@ void Register() {
         for (size_t i = 0; i < kBrainRowCount; ++i)
             if (!g_watched[i])
                 g_watched[i] = sg::WatchName(*kBrain[i], kTagBrainBase + static_cast<int>(i), &OnBrainPre, nullptr);
-    if (!g_reachedWatched) g_reachedWatched = sg::WatchName(kRowCheckIfReached, kTagReachedPost, nullptr, &OnReachedPost);
+    if (!g_gatherWatched) g_gatherWatched = sg::WatchName(kRowGather, kTagGather, nullptr, &OnGatherPost);
 }
 
 bool BrainWatchesLive() {
@@ -247,23 +236,9 @@ bool BrainWatchesLive() {
 }
 
 // Every watch this process asked for is live: the brain's five (not asked for under the drill's red arm) and
-// the reached-check's observer.
+// the wisp's gather.
 bool WatchesLive() {
-    return (BrainGateOff() || BrainWatchesLive()) && sg::NameWatchLive(kRowCheckIfReached, kTagReachedPost);
-}
-
-// Host, 1 Hz: drop edge-map entries whose actor is no longer a tracked pyramid (the event
-// ended); a recycled address must not inherit a stale gathering flag.
-void SweepStaleEdgeEntries() {
-    if (g_lastGathering.empty()) return;
-    std::vector<coop::element::WorldActor*> snap;
-    coop::element::WaMirrors().Snapshot(snap);
-    for (auto it = g_lastGathering.begin(); it != g_lastGathering.end();) {
-        bool live = false;
-        for (auto* el : snap)
-            if (el && el->GetActor() == it->first) { live = true; break; }
-        if (live) ++it; else it = g_lastGathering.erase(it);
-    }
+    return (BrainGateOff() || BrainWatchesLive()) && sg::NameWatchLive(kRowGather, kTagGather);
 }
 
 // Attempt the queued gather replay; retried every tick until converged or the deadline.
@@ -348,8 +323,7 @@ void Install(coop::net::Session* session) {
 }
 
 // What still polls, and why: the watches' own resolve (it runs on the game thread, so a tick drives it
-// until the gate reports each one live, then never again), the host's 1 Hz sweep of the gather edge map, and the
-// pending gather replay, whose
+// until the gate reports each one live, then never again), and the pending gather replay, whose
 // readiness is two interpolated mirrors coming within the native radius of each other, a state nothing
 // announces. The replay's first line is a flag test.
 void Tick() {
@@ -358,18 +332,9 @@ void Tick() {
         sg::ResolvePendingNames();
         if (WatchesLive()) {
             g_saidLive = true;
-            UE_LOGI("piramid_sync: the pyramid's brain bodies and the reached-check's observer are watched -- a client "
-                    "refuses the brain");
+            UE_LOGI("piramid_sync: the pyramid's brain bodies and the wisp's gather are watched -- a client refuses "
+                    "the brain");
         }
-    }
-    auto* s = LoadSession();
-    if (s && s->connected() && s->role() == coop::net::Role::Host) {
-        const long long now = NowMs();
-        if (now - g_lastSweepMs >= 1000) {
-            g_lastSweepMs = now;
-            SweepStaleEdgeEntries();
-        }
-        return;
     }
     TryReplayPendingGather();
 }
@@ -523,7 +488,6 @@ void OnDisconnect() {
     // The probe counters are per session: a forced re-run in the same process after a reconnect
     // must not see the previous session's relays.
     g_relayCount.store(0, std::memory_order_relaxed);
-    g_lastGathering.clear();
     // The watches stay for the process: role- and session-gated inside, as the NPC and world-actor
     // observers are.
 }

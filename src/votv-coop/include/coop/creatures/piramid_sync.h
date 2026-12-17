@@ -29,12 +29,12 @@ namespace coop::piramid_sync {
 // because isWalking/multiplyWalk can never latch. The 30 s ping stays alive, per-viewer only.
 inline constexpr size_t kBrainRowCount = 4;
 
-// Watch the brain's five bodies and the reached-check's POST by name at the script gate; the gate resolves a name
+// Watch the brain's five bodies and the wisp's gather by name at the script gate; the gate resolves a name
 // watch of a class's own body when the class loads, so nothing waits on a pyramid. Idempotent. Game thread.
 void Install(coop::net::Session* session);
 
-// Drive the watches' name resolve until each is live (said once), the host's 1 Hz sweep of the gather edge map,
-// and the pending gather replay while one is queued. Every gameplay tick.
+// Drive the watches' name resolve until each is live (said once), and the pending gather replay while one is
+// queued. Every gameplay tick; a flag test when nothing is pending.
 void Tick();
 
 // CLIENT, game thread, as a world-actor mirror finishes materialising (after its BeginPlay, before the
@@ -52,7 +52,7 @@ void OnMirrorMaterialized(void* actor);
 // gathered, before this peer connected.
 void QueueConnectBroadcastForSlot(int slot);
 
-// Clear per-session state (pending gather, edge map, relay count, target memo). The watches stay for the
+// Clear per-session state (pending gather, relay count, target memo). The watches stay for the
 // process, role- and session-gated inside (the npc/world_actor shape).
 void OnDisconnect();
 
