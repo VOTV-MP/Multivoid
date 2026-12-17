@@ -677,6 +677,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/prop_act_port_drill_self.cpp
     src/coop/dev/prop_act_port_drill_curio.cpp
     src/coop/dev/prop_act_port_drill_critter.cpp
+    src/coop/dev/prop_act_port_drill_goose.cpp
     src/coop/dev/pd_measure.cpp
     src/coop/dev/add_component_probe.cpp
 )
