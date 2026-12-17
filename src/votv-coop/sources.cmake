@@ -438,6 +438,9 @@ set(VOTVCOOP_SOURCES
     src/ui/server_browser.cpp
     src/ui/native_screen.cpp
     src/ui/native_screen_page.cpp
+    src/ui/mod_settings/mod_settings_calls.cpp
+    src/ui/mod_settings/mod_settings_rows.cpp
+    src/ui/mod_settings/mod_settings_section.cpp
     src/ui/native_text_field.cpp
     src/ui/host_window_native.cpp
     src/ui/host_window_details.cpp

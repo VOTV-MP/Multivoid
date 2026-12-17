@@ -13,9 +13,13 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
+#include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <cstring>
+#include <cwchar>
 #include <string>
+#include <vector>
 
 namespace l10n {
 namespace {
@@ -174,6 +178,53 @@ Label::Label(const char* text, const char* id) {
 
 const char* ActiveLocale() {
     return g_cat.load(std::memory_order_acquire) ? g_locale.c_str() : "";
+}
+
+std::vector<std::string> AvailableLocales() {
+    std::vector<std::string> tags;
+    // A tag is kept only when it is one: the language alone or with its region, in gettext's spelling.
+    auto keep = [&tags](std::string tag) {
+        if (!tag.empty() && detail::NormaliseTag(tag) == tag) tags.push_back(std::move(tag));
+    };
+    HMODULE self = nullptr;
+    ::GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                         reinterpret_cast<LPCWSTR>(&AvailableLocales), &self);
+    std::vector<std::wstring> packs;
+    if (self)
+        ::EnumResourceNamesW(self, reinterpret_cast<LPCWSTR>(RT_RCDATA),
+                             [](HMODULE, LPCWSTR, LPWSTR name, LONG_PTR ctx) -> BOOL {
+                                 if (!IS_INTRESOURCE(name) && std::wcsncmp(name, L"L10N_", 5) == 0)
+                                     reinterpret_cast<std::vector<std::wstring>*>(ctx)->push_back(name + 5);
+                                 return TRUE;
+                             },
+                             reinterpret_cast<LONG_PTR>(&packs));
+    // The resource name upper-cases the tag (ResourceName): the language goes back to lower case, the region stays.
+    for (const std::wstring& p : packs) {
+        std::string tag;
+        bool region = false;
+        for (wchar_t c : p) {
+            if (c > 127) { tag.clear(); break; }
+            if (c == L'_') region = true;
+            tag.push_back(region || c == L'_' ? static_cast<char>(c) : static_cast<char>(std::tolower(c)));
+        }
+        keep(tag);
+    }
+    const std::wstring exeDir = ue_wrap::paths::ExeDir();
+    if (!exeDir.empty()) {
+        WIN32_FIND_DATAW fd;
+        HANDLE h = ::FindFirstFileW((exeDir + L"\\multivoid_locale\\*.po").c_str(), &fd);
+        if (h != INVALID_HANDLE_VALUE) {
+            do {
+                std::string stem;
+                for (const wchar_t* c = fd.cFileName; *c && *c != L'.'; ++c) stem.push_back(*c > 127 ? '?' : static_cast<char>(*c));
+                keep(stem);
+            } while (::FindNextFileW(h, &fd));
+            ::FindClose(h);
+        }
+    }
+    std::sort(tags.begin(), tags.end());
+    tags.erase(std::unique(tags.begin(), tags.end()), tags.end());
+    return tags;
 }
 
 bool WasFound(const char* ctx, const char* msgid) {

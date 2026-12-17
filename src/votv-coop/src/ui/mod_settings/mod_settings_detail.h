@@ -1,0 +1,162 @@
+// ui/mod_settings/mod_settings_detail.h -- what the files of ui/mod_settings share (a private header: src tree, not include/).
+// The table's types, the section's objects, the stage and the events the watches write. Game thread, but for the table.
+
+#pragma once
+
+#include "coop/config/config_registry.h"
+#include "l10n/mark.h"
+#include "ue_wrap/core/cached_obj_ref.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace ui::mod_settings::detail {
+
+inline constexpr const char* kTag = "mod-settings";
+
+// The catalogue context of a section header; a row's label and description are context-free msgids, so a text the F1 menu
+// already carried keeps its translation.
+inline constexpr const char* kSectionCtx = "settings section";
+
+// The slot's variableType: the page of its widget switcher.
+enum class Kind : uint8_t { Check, IntSlider, FloatSlider, Combo, Text };
+
+// One choice of a combo: the row's value, and the words the player reads.
+struct Option {
+    std::string  token;
+    std::wstring label;
+};
+using OptionsFn = void (*)(std::vector<Option>& out);
+
+// One row of the table, as mod_settings_rows.inc gives it. `read` is the row's value as the stage compares it (a flag "1"/"0", a
+// number at the row's decimals, an enum or string token); `write` and `reset` are the writers the F1 pane of that row used.
+struct Entry {
+    Kind        kind;
+    int         section;
+    const coop::config_registry::Row* row;
+    const char* label;       // msgid; null for a font row, whose label is the role's
+    const char* desc;        // msgid
+    int         role;        // a font row's role, else -1
+    double      lo, hi;      // a slider's range
+    int         decimals;    // a float slider's digits
+    OptionsFn   options;     // a combo's choices
+    std::string (*read)();
+    bool        (*write)(const std::string& token);
+    void        (*reset)();
+};
+
+struct SectionInfo {
+    const char* header;      // msgid
+};
+
+// The table, in the order the .inc lists it. Built once; read from the game thread.
+const Entry*       Entries(size_t& count);
+const SectionInfo* Sections(size_t& count);
+
+// The counts, known at compile time from the same .inc.
+enum SectionId : int {
+#define MS_SECTION(id, header) id,
+#define MS_CHECK(...)
+#define MS_INT(...)
+#define MS_FLOAT(...)
+#define MS_ENUM(...)
+#define MS_FAILCLOSED(...)
+#define MS_PICK(...)
+#define MS_TEXT(...)
+#define MS_NICK(...)
+#define MS_FONT(...)
+#include "ui/mod_settings/mod_settings_rows.inc"
+#undef MS_SECTION
+#undef MS_CHECK
+#undef MS_INT
+#undef MS_FLOAT
+#undef MS_ENUM
+#undef MS_FAILCLOSED
+#undef MS_PICK
+#undef MS_TEXT
+#undef MS_NICK
+#undef MS_FONT
+    kSectionCount
+};
+enum : size_t {
+    kEntryCount = 0
+#define MS_SECTION(id, header)
+#define MS_CHECK(...) + 1
+#define MS_INT(...) + 1
+#define MS_FLOAT(...) + 1
+#define MS_ENUM(...) + 1
+#define MS_FAILCLOSED(...) + 1
+#define MS_PICK(...) + 1
+#define MS_TEXT(...) + 1
+#define MS_NICK(...) + 1
+#define MS_FONT(...) + 1
+#include "ui/mod_settings/mod_settings_rows.inc"
+#undef MS_SECTION
+#undef MS_CHECK
+#undef MS_INT
+#undef MS_FLOAT
+#undef MS_ENUM
+#undef MS_FAILCLOSED
+#undef MS_PICK
+#undef MS_TEXT
+#undef MS_NICK
+#undef MS_FONT
+};
+
+// The specialCase every row carries: an FName that no branch of ui_settings_C's three special-case switches names, and a
+// variableIndex no struct member of the game's settings has, so the game's own handler never writes its settingsCopy.
+inline constexpr const wchar_t* kSpecialCase = L"multivoid_setting";
+inline constexpr int32_t kFreeIndex = -1;
+
+// The objects of the section, held across ticks by slot and serial.
+struct Section {
+    ue_wrap::CachedObjRef settings;               // the ui_settings_C the section was added to
+    ue_wrap::CachedObjRef scroll;                 // its scrollboxRoot
+    ue_wrap::CachedObjRef area[kSectionCount];    // one UExpandableArea per section
+    ue_wrap::CachedObjRef row[kEntryCount];       // the uicomp_settingsSlot_C of each row
+    ue_wrap::CachedObjRef ctl[kEntryCount];       // the control inside it that a player presses
+    bool built = false;
+};
+Section& Sec();
+
+// The section (mod_settings_section.cpp).
+// Added to the started screen: false, with why, when a widget could not be made.
+bool Make(void* settings, const char** why);
+// Every row's widget set to its row's value, or one row's. No handler runs for a set (the combo's, a Direct selection, is
+// ignored by the watch).
+void FillAll();
+void Fill(size_t index);
+// What a row's widget holds, as the row's token (the stage's value); false when the widget cannot be read.
+bool WidgetToken(size_t index, std::string& out);
+// Which row owns this slot object, or -1.
+int RowOfSlot(void* slot);
+
+// The stage (mod_settings_stage.cpp): the values the player changed and has not applied.
+struct Events {
+    uint32_t startSeq = 0;
+    uint32_t changeSeq = 0;
+    int      lastRow = -1;
+    uint32_t applySeq = 0;
+    uint32_t backSeq = 0;
+    uint32_t resetSeq = 0;
+    uint32_t fillSeq = 0;
+};
+Events& Ev();
+// A row's widget changed: its value is staged, or unstaged when it is the row's own value again.
+void OnChange(size_t index);
+// The game's Apply: every staged value is written through its row's writer, then the rows are filled again.
+void OnApply();
+// The game's Back: the stage is dropped.
+void OnBack();
+// The game's Reset: every row goes to its default and is written.
+void OnReset();
+// The screen started again, or a section was built: the stage is dropped and every row is filled from its row.
+void OnOpen();
+
+// The section is added to a started screen once it is the shown one and has collected its rows; asked each frame tail while a start
+// is pending (the watch file).
+void ServiceBuild();
+
+}  // namespace ui::mod_settings::detail

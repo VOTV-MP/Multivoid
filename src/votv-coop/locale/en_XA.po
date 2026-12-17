@@ -551,6 +551,9 @@ msgstr "[[Ask me when I join a server]]"
 msgid "Asked the host..."
 msgstr "[[Asked the host...]]"
 
+msgid "Automatic"
+msgstr "[[Automatic]]"
+
 msgid "Automatic games are always listed -- the list is how friends find you. Set a password below to keep strangers out."
 msgstr "[[Automatic games are always listed -- the list is how friends find you. Set a password below to keep strangers out.]]"
 
@@ -681,6 +684,9 @@ msgstr "[[Connecting to %1$s's game...]]"
 msgid "Connecting to %s"
 msgstr "[[Connecting to %s]]"
 
+msgid "Connection route"
+msgstr "[[Connection route]]"
+
 msgid "Connection:"
 msgstr "[[Connection:]]"
 
@@ -775,8 +781,14 @@ msgstr "[[Custom amount]]"
 msgid "Custom content"
 msgstr "[[Custom content]]"
 
+msgid "Custom content from servers"
+msgstr "[[Custom content from servers]]"
+
 msgid "Custom content from this server..."
 msgstr "[[Custom content from this server...]]"
+
+msgid "Custom master server"
+msgstr "[[Custom master server]]"
 
 msgid "Custom nickname color"
 msgstr "[[Custom nickname color]]"
@@ -817,6 +829,12 @@ msgstr "[[Direct]]"
 
 msgid "Direct connect"
 msgstr "[[Direct connect]]"
+
+msgid "Direct or relay"
+msgstr "[[Direct or relay]]"
+
+msgid "Direct or relay tries a direct link first and uses a relay when that fails. Relay only always uses a relay. It applies to your next connection."
+msgstr "[[Direct or relay tries a direct link first and uses a relay when that fails. Relay only always uses a relay. It applies to your next connection.]]"
 
 msgid "Disabled"
 msgstr "[[Disabled]]"
@@ -981,6 +999,9 @@ msgstr "[[Hidden: nothing is sent to the master server at any point.]]"
 msgid "Hide from server browser (friends Direct Connect by IP)"
 msgstr "[[Hide from server browser (friends Direct Connect by IP)]]"
 
+msgid "Hide the Multiplayer menu button"
+msgstr "[[Hide the Multiplayer menu button]]"
+
 msgid ""
 "Hold the key to talk to every player at once, at any distance, over static.\n"
 "While the host's game runs an event the radio is jammed: nobody hears it."
@@ -1068,11 +1089,17 @@ msgstr "[[Hosting DIRECT -- master unreachable, NOT listed; friends use Direct C
 msgid "Hosting DIRECT -- master unreachable, NOT listed; friends use Direct Connect with your IP%s and the password"
 msgstr "[[Hosting DIRECT -- master unreachable, NOT listed; friends use Direct Connect with your IP%s and the password]]"
 
+msgid "How loud other players' voices are."
+msgstr "[[How loud other players' voices are.]]"
+
 msgid "How many players this server seats, you included. Applies to the next joins; players already in stay, and a lower number never removes anyone."
 msgstr "[[How many players this server seats, you included. Applies to the next joins; players already in stay, and a lower number never removes anyone.]]"
 
 msgid "ID"
 msgstr "[[ID]]"
+
+msgid "In Open mic, speech louder than this level is sent. Set it just above the noise in your room."
+msgstr "[[In Open mic, speech louder than this level is sent. Set it just above the noise in your room.]]"
 
 msgid "Interface"
 msgstr "[[Interface]]"
@@ -1180,6 +1207,15 @@ msgstr ""
 "other players' voices, and voices come from where each player stands.\n"
 "Turn it off to send voices to a separate output device instead.]]"
 
+msgid "Mainly for the in-game video camera: with this on, the camera records other players' voices, and each voice comes from where its player stands. Turn it off to play voices on a separate device."
+msgstr "[[Mainly for the in-game video camera: with this on, the camera records other players' voices, and each voice comes from where its player stands. Turn it off to play voices on a separate device.]]"
+
+msgid "Makes the mod's own menus, chat and nameplates bigger or smaller, on top of the automatic scale for your screen."
+msgstr "[[Makes the mod's own menus, chat and nameplates bigger or smaller, on top of the automatic scale for your screen.]]"
+
+msgid "Makes your microphone louder or quieter, in decibels."
+msgstr "[[Makes your microphone louder or quieter, in decibels.]]"
+
 msgid "Map (click for the next)"
 msgstr "[[Map (click for the next)]]"
 
@@ -1204,6 +1240,15 @@ msgstr "[[Mic muted]]"
 
 msgid "Microphone"
 msgstr "[[Microphone]]"
+
+msgid "Microphone boost"
+msgstr "[[Microphone boost]]"
+
+msgid "Mod interface size"
+msgstr "[[Mod interface size]]"
+
+msgid "Mod language"
+msgstr "[[Mod language]]"
 
 msgid "Mode"
 msgstr "[[Mode]]"
@@ -1427,6 +1472,9 @@ msgstr "[[Off by default; persists across sessions.]]"
 msgid "Off: a fallen player falls in their own body. On: as the plush Kel, the single-player look. Applies from the next fall."
 msgstr "[[Off: a fallen player falls in their own body. On: as the plush Kel, the single-player look. Applies from the next fall.]]"
 
+msgid "Off: other players no longer see the floating name and health bar over your head, including players who join later."
+msgstr "[[Off: other players no longer see the floating name and health bar over your head, including players who join later.]]"
+
 msgid "Offline (seen before)"
 msgstr "[[Offline (seen before)]]"
 
@@ -1450,6 +1498,9 @@ msgstr "[[Only the sun's angle; the clock above is what events and the save foll
 
 msgid "Open it now"
 msgstr "[[Open it now]]"
+
+msgid "Open mic"
+msgstr "[[Open mic]]"
 
 msgid "Open or join a world, then press Refresh."
 msgstr "[[Open or join a world, then press Refresh.]]"
@@ -1513,6 +1564,9 @@ msgstr "[[Pictures (posters, rugs, flags, paintings)]]"
 
 msgid "Pictures and printed models a server's host made. Ask: a window on joining lists what the server offers, by kind; nothing downloads before you choose. The host sees its own content whatever this says."
 msgstr "[[Pictures and printed models a server's host made. Ask: a window on joining lists what the server offers, by kind; nothing downloads before you choose. The host sees its own content whatever this says.]]"
+
+msgid "Pictures and printed models that a server's host made. Ask lists what the server offers when you join, and nothing downloads before you choose. The host always sees its own content."
+msgstr "[[Pictures and printed models that a server's host made. Ask lists what the server offers when you join, and nothing downloads before you choose. The host always sees its own content.]]"
 
 msgid "Ping"
 msgstr "[[Ping]]"
@@ -1589,6 +1643,12 @@ msgstr "[[Preview tile = <skin name>.png/.bmp beside the pak.]]"
 msgid "Prop"
 msgstr "[[Prop]]"
 
+msgid "Push to talk"
+msgstr "[[Push to talk]]"
+
+msgid "Push to talk: hold your talk key to be heard. Open mic: you are heard whenever you are louder than the activation level."
+msgstr "[[Push to talk: hold your talk key to be heard. Open mic: you are heard whenever you are louder than the activation level.]]"
+
 #, c-format
 msgid "Push-to-talk (key: %s)"
 msgstr "[[Push-to-talk (key: %s)]]"
@@ -1637,6 +1697,9 @@ msgstr "[[Refused whenever they rejoin.]]"
 
 msgid "Relay"
 msgstr "[[Relay]]"
+
+msgid "Relay only"
+msgstr "[[Relay only]]"
 
 msgid "Remember for this server"
 msgstr "[[Remember for this server]]"
@@ -1816,15 +1879,33 @@ msgstr "[[Show in server browser]]"
 msgid "Show my nameplate to other players"
 msgstr "[[Show my nameplate to other players]]"
 
+msgid "Show network stats"
+msgstr "[[Show network stats]]"
+
 msgid "Show network stats overlay"
 msgstr "[[Show network stats overlay]]"
 
 msgid "Show only what I already have"
 msgstr "[[Show only what I already have]]"
 
+msgid "Show other players' actions in chat"
+msgstr "[[Show other players' actions in chat]]"
+
+msgid "Show skin changes in chat"
+msgstr "[[Show skin changes in chat]]"
+
 #, c-format
 msgid "Showing the %s server list."
 msgstr "[[Showing the %s server list.]]"
+
+msgid "Shows a chat line when another player changes their skin. The host can also turn these lines off for everyone."
+msgstr "[[Shows a chat line when another player changes their skin. The host can also turn these lines off for everyone.]]"
+
+msgid "Shows a chat line when another player does a shared action, such as deleting an email."
+msgstr "[[Shows a chat line when another player does a shared action, such as deleting an email.]]"
+
+msgid "Shows a small box with the connection's ping and packet counts."
+msgstr "[[Shows a small box with the connection's ping and packet counts.]]"
 
 msgid "Signal"
 msgstr "[[Signal]]"
@@ -1885,6 +1966,9 @@ msgstr "[[Spawn killerWisp on a client]]"
 msgid "Spawned %d."
 msgstr "[[Spawned %d.]]"
 
+msgid "Speakers"
+msgstr "[[Speakers]]"
+
 msgid ""
 "Speech louder than this transmits. Watch the mic\n"
 "meter: set the slider just above your room's noise."
@@ -1914,11 +1998,20 @@ msgstr "[[Story]]"
 msgid "Sun position"
 msgstr "[[Sun position]]"
 
+msgid "System default"
+msgstr "[[System default]]"
+
 msgid "Tab = complete, Up/Down = choose, click = pick"
 msgstr "[[Tab = complete, Up/Down = choose, click = pick]]"
 
 msgid "Takes effect at the next session."
 msgstr "[[Takes effect at the next session.]]"
+
+msgid "Takes the Multiplayer button off the main menu. It applies the next time you start the game."
+msgstr "[[Takes the Multiplayer button off the main menu. It applies the next time you start the game.]]"
+
+msgid "Talk mode"
+msgstr "[[Talk mode]]"
 
 msgid "Talking"
 msgstr "[[Talking]]"
@@ -2010,6 +2103,9 @@ msgstr "[[That's your own server -- you're already hosting it.]]"
 msgid "That's your own server -- you're hosting it."
 msgstr "[[That's your own server -- you're hosting it.]]"
 
+msgid "The address of your own master server, as host:port. It applies the next time you start the game."
+msgstr "[[The address of your own master server, as host:port. It applies the next time you start the game.]]"
+
 msgid "The ban file has entries this version cannot read, so bans made now last until the server stops. See the log."
 msgstr "[[The ban file has entries this version cannot read, so bans made now last until the server stops. See the log.]]"
 
@@ -2022,8 +2118,26 @@ msgstr "[[The connection was lost.]]"
 msgid "The creatures are the game's own; every player sees them."
 msgstr "[[The creatures are the game's own; every player sees them.]]"
 
+msgid "The device other players' voices play on. It is used only while voices do not play through the game's sound."
+msgstr "[[The device other players' voices play on. It is used only while voices do not play through the game's sound.]]"
+
 msgid "The download of the host's world stopped part way through."
 msgstr "[[The download of the host's world stopped part way through.]]"
+
+msgid "The font of the chat."
+msgstr "[[The font of the chat.]]"
+
+msgid "The font of the mod's menus and panels."
+msgstr "[[The font of the mod's menus and panels.]]"
+
+msgid "The font of the nameplates over players."
+msgstr "[[The font of the nameplates over players.]]"
+
+msgid "The font of the network stats box."
+msgstr "[[The font of the network stats box.]]"
+
+msgid "The font of the pop-up notices."
+msgstr "[[The font of the pop-up notices.]]"
 
 msgid "The game is closing."
 msgstr "[[The game is closing.]]"
@@ -2212,6 +2326,15 @@ msgstr "[[The identity proof did not arrive in time.]]"
 
 msgid "The join failed before it started. The log has the error."
 msgstr "[[The join failed before it started. The log has the error.]]"
+
+msgid "The language of the mod's own text. Automatic follows your Windows display language. It applies the next time you start the game."
+msgstr "[[The language of the mod's own text. Automatic follows your Windows display language. It applies the next time you start the game.]]"
+
+msgid "The microphone your voice is taken from. System default follows Windows."
+msgstr "[[The microphone your voice is taken from. System default follows Windows.]]"
+
+msgid "The name other players see. It applies the next time you join or host a game."
+msgstr "[[The name other players see. It applies the next time you join or host a game.]]"
 
 msgid "The printer is already printing."
 msgstr "[[The printer is already printing.]]"
@@ -2408,6 +2531,9 @@ msgstr "[[Try again in a moment.]]"
 msgid "Try fewer or shorter words."
 msgstr "[[Try fewer or shorter words.]]"
 
+msgid "Turns voice chat on or off. It applies the next time you start the game."
+msgstr "[[Turns voice chat on or off. It applies the next time you start the game.]]"
+
 msgid "Type /help for the commands."
 msgstr "[[Type /help for the commands.]]"
 
@@ -2520,6 +2646,9 @@ msgstr "[[Version: %s (ok)]]"
 
 msgid "Voice activation"
 msgstr "[[Voice activation]]"
+
+msgid "Voice activation level"
+msgstr "[[Voice activation level]]"
 
 msgid "Voice chat"
 msgstr "[[Voice chat]]"
@@ -3635,6 +3764,18 @@ msgstr "[[off]]"
 msgctxt "setting_value"
 msgid "on"
 msgstr "[[on]]"
+
+msgctxt "settings section"
+msgid "Multiplayer"
+msgstr "[[Multiplayer]]"
+
+msgctxt "settings section"
+msgid "Multiplayer interface"
+msgstr "[[Multiplayer interface]]"
+
+msgctxt "settings section"
+msgid "Voice chat"
+msgstr "[[Voice chat]]"
 
 msgctxt "thanks section"
 msgid "Contributors"

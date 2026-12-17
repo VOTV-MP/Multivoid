@@ -684,12 +684,16 @@ msgstr ""
 msgid "As a client you see only what the host allows you."
 msgstr ""
 
-#: src/ui/custom_content_pane.cpp
+#: src/ui/custom_content_pane.cpp src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Ask me when I join a server"
 msgstr ""
 
 #: src/coop/cheats/cheat_request.cpp
 msgid "Asked the host..."
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Automatic"
 msgstr ""
 
 #: src/ui/host_session_settings.cpp
@@ -863,6 +867,10 @@ msgstr ""
 msgid "Connecting to %s"
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Connection route"
+msgstr ""
+
 #: src/ui/host_save_picker.cpp
 msgid "Connection:"
 msgstr ""
@@ -988,8 +996,16 @@ msgstr ""
 msgid "Custom content"
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Custom content from servers"
+msgstr ""
+
 #: src/ui/custom_content_pane.cpp
 msgid "Custom content from this server..."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Custom master server"
 msgstr ""
 
 #: src/ui/nameplate_pane.cpp
@@ -1042,6 +1058,14 @@ msgstr ""
 msgid "Direct connect"
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Direct or relay"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Direct or relay tries a direct link first and uses a relay when that fails. Relay only always uses a relay. It applies to your next connection."
+msgstr ""
+
 #: src/ui/world_rules_panel.cpp
 msgid "Disabled"
 msgstr ""
@@ -1050,7 +1074,7 @@ msgstr ""
 msgid "Disconnected now and refused whenever they rejoin."
 msgstr ""
 
-#: src/ui/custom_content_pane.cpp
+#: src/ui/custom_content_pane.cpp src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Don't show custom content"
 msgstr ""
 
@@ -1069,7 +1093,7 @@ msgstr[1] ""
 msgid "Download"
 msgstr ""
 
-#: src/ui/custom_content_pane.cpp
+#: src/ui/custom_content_pane.cpp src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Download and show"
 msgstr ""
 
@@ -1254,6 +1278,10 @@ msgstr ""
 msgid "Hide from server browser (friends Direct Connect by IP)"
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Hide the Multiplayer menu button"
+msgstr ""
+
 #: src/ui/voice_panel.cpp
 msgid ""
 "Hold the key to talk to every player at once, at any distance, over static.\n"
@@ -1359,12 +1387,20 @@ msgstr ""
 msgid "Hosting DIRECT -- master unreachable, NOT listed; friends use Direct Connect with your IP%s and the password"
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "How loud other players' voices are."
+msgstr ""
+
 #: include/coop/config/config_registry_rows.inc
 msgid "How many players this server seats, you included. Applies to the next joins; players already in stay, and a lower number never removes anyone."
 msgstr ""
 
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
 msgid "ID"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "In Open mic, speech louder than this level is sent. Set it just above the noise in your room."
 msgstr ""
 
 #: src/ui/dev_menu.cpp
@@ -1501,6 +1537,18 @@ msgid ""
 "Turn it off to send voices to a separate output device instead."
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Mainly for the in-game video camera: with this on, the camera records other players' voices, and each voice comes from where its player stands. Turn it off to play voices on a separate device."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Makes the mod's own menus, chat and nameplates bigger or smaller, on top of the automatic scale for your screen."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Makes your microphone louder or quieter, in decibels."
+msgstr ""
+
 #: src/ui/host_window_newgame.cpp
 msgid "Map (click for the next)"
 msgstr ""
@@ -1530,8 +1578,20 @@ msgstr ""
 msgid "Mic muted"
 msgstr ""
 
-#: src/ui/voice_panel.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/voice_panel.cpp
 msgid "Microphone"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Microphone boost"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Mod interface size"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Mod language"
 msgstr ""
 
 #: src/ui/host_save_picker.cpp src/ui/host_window_newgame.cpp
@@ -1826,6 +1886,10 @@ msgstr ""
 msgid "Off: a fallen player falls in their own body. On: as the plush Kel, the single-player look. Applies from the next fall."
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Off: other players no longer see the floating name and health bar over your head, including players who join later."
+msgstr ""
+
 #: src/ui/admin_panel.cpp
 msgid "Offline (seen before)"
 msgstr ""
@@ -1856,6 +1920,10 @@ msgstr ""
 
 #: src/ui/cheat_items_pane.cpp
 msgid "Open it now"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Open mic"
 msgstr ""
 
 #: src/ui/world_rules_panel.cpp
@@ -1941,11 +2009,15 @@ msgstr ""
 msgid "Pictures and printed models a server's host made. Ask: a window on joining lists what the server offers, by kind; nothing downloads before you choose. The host sees its own content whatever this says."
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Pictures and printed models that a server's host made. Ask lists what the server offers when you join, and nothing downloads before you choose. The host always sees its own content."
+msgstr ""
+
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
 msgid "Ping"
 msgstr ""
 
-#: src/ui/voice_panel.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/voice_panel.cpp
 msgid "Play voices through the game's sound"
 msgstr ""
 
@@ -2036,6 +2108,14 @@ msgstr ""
 msgid "Prop"
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Push to talk"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Push to talk: hold your talk key to be heard. Open mic: you are heard whenever you are louder than the activation level."
+msgstr ""
+
 #: src/ui/voice_panel.cpp
 #, c-format
 msgid "Push-to-talk (key: %s)"
@@ -2099,6 +2179,10 @@ msgstr ""
 
 #: src/ui/link_format.cpp
 msgid "Relay"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Relay only"
 msgstr ""
 
 #: src/ui/content_offer_dialog.cpp
@@ -2318,21 +2402,45 @@ msgstr ""
 msgid "Show in server browser"
 msgstr ""
 
-#: src/ui/nameplate_pane.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/nameplate_pane.cpp
 msgid "Show my nameplate to other players"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Show network stats"
 msgstr ""
 
 #: src/ui/net_stats_panel.cpp
 msgid "Show network stats overlay"
 msgstr ""
 
-#: src/ui/custom_content_pane.cpp
+#: src/ui/custom_content_pane.cpp src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Show only what I already have"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Show other players' actions in chat"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Show skin changes in chat"
 msgstr ""
 
 #: src/ui/server_browser_native.cpp
 #, c-format
 msgid "Showing the %s server list."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Shows a chat line when another player changes their skin. The host can also turn these lines off for everyone."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Shows a chat line when another player does a shared action, such as deleting an email."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Shows a small box with the connection's ping and packet counts."
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
@@ -2412,6 +2520,10 @@ msgstr ""
 msgid "Spawned %d."
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Speakers"
+msgstr ""
+
 #: src/ui/voice_panel.cpp
 msgid ""
 "Speech louder than this transmits. Watch the mic\n"
@@ -2447,12 +2559,24 @@ msgstr ""
 msgid "Sun position"
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "System default"
+msgstr ""
+
 #: src/ui/chat_input.cpp
 msgid "Tab = complete, Up/Down = choose, click = pick"
 msgstr ""
 
 #: src/ui/server_settings_pane.cpp
 msgid "Takes effect at the next session."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Takes the Multiplayer button off the main menu. It applies the next time you start the game."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Talk mode"
 msgstr ""
 
 #: src/ui/voice_icons.cpp
@@ -2575,6 +2699,10 @@ msgstr ""
 msgid "That's your own server -- you're hosting it."
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "The address of your own master server, as host:port. It applies the next time you start the game."
+msgstr ""
+
 #: src/ui/admin_panel.cpp
 msgid "The ban file has entries this version cannot read, so bans made now last until the server stops. See the log."
 msgstr ""
@@ -2591,8 +2719,32 @@ msgstr ""
 msgid "The creatures are the game's own; every player sees them."
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "The device other players' voices play on. It is used only while voices do not play through the game's sound."
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 msgid "The download of the host's world stopped part way through."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "The font of the chat."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "The font of the mod's menus and panels."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "The font of the nameplates over players."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "The font of the network stats box."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "The font of the pop-up notices."
 msgstr ""
 
 #: src/coop/bug_report/report_bundle.cpp
@@ -2843,6 +2995,18 @@ msgstr ""
 
 #: src/coop/net/end_reason.cpp
 msgid "The join failed before it started. The log has the error."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "The language of the mod's own text. Automatic follows your Windows display language. It applies the next time you start the game."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "The microphone your voice is taken from. System default follows Windows."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "The name other players see. It applies the next time you join or host a game."
 msgstr ""
 
 #: src/coop/props/printer_job_client.cpp
@@ -3096,6 +3260,10 @@ msgstr ""
 msgid "Try fewer or shorter words."
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Turns voice chat on or off. It applies the next time you start the game."
+msgstr ""
+
 #: include/coop/commands/command_dispatcher.h
 msgid "Type /help for the commands."
 msgstr ""
@@ -3239,7 +3407,11 @@ msgstr ""
 msgid "Voice activation"
 msgstr ""
 
-#: src/ui/voice_panel.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Voice activation level"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/voice_panel.cpp
 msgid "Voice chat"
 msgstr ""
 
@@ -3279,7 +3451,7 @@ msgstr ""
 msgid "Voice range: %s (your server's; multivoid.ini until the settings page)"
 msgstr ""
 
-#: src/ui/voice_panel.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/voice_panel.cpp
 msgid "Voice volume"
 msgstr ""
 
@@ -3486,7 +3658,7 @@ msgstr ""
 msgid "Your mod build differs from the host's."
 msgstr ""
 
-#: src/ui/browser_input_screens.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/browser_input_screens.cpp
 msgid "Your name"
 msgstr ""
 
@@ -4677,6 +4849,21 @@ msgstr ""
 #: src/coop/session/server_settings_sync.cpp
 msgctxt "setting_value"
 msgid "on"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgctxt "settings section"
+msgid "Multiplayer"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgctxt "settings section"
+msgid "Multiplayer interface"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgctxt "settings section"
+msgid "Voice chat"
 msgstr ""
 
 #: src/ui/thanks_msgids.inc

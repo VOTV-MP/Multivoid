@@ -16,6 +16,8 @@
 #include "l10n/mark.h"
 
 #include <cstddef>
+#include <string>
+#include <vector>
 
 namespace l10n {
 
@@ -54,6 +56,11 @@ int FmtSpan(char* buf, size_t size, Span* arg1, const char* fmt, ...);
 // The locale chosen ("zh_CN") when any catalogue of it -- zh_CN or zh, pack or override -- contributed
 // an entry, or "" when the interface is in English.
 const char* ActiveLocale();
+
+// Every catalogue the mod can read, as locale tags ("zh_CN"), sorted: the packs embedded in the DLL and the .po files of the
+// player's multivoid_locale folder beside the game's executable. For a language choice; it reads the module's resources and the
+// folder, so it is for a screen being built, not for a frame.
+std::vector<std::string> AvailableLocales();
 
 // Once, from the harness, before the overlay's first frame: `language` is the ui.language row's value,
 // "auto" for the Windows display language. Builds the one merged catalogue (embedded pack and override

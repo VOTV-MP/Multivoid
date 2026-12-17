@@ -1,0 +1,205 @@
+// ui/mod_settings/mod_settings_rows.cpp -- the table of the mod's settings rows (mod_settings_rows.inc) turned into entries: for each
+// row, the reader and the writers the row's F1 pane used, and the choices of its combo. See mod_settings_detail.h.
+
+#include "mod_settings_detail.h"
+
+#include "coop/config/config.h"
+#include "coop/session/session_manager.h"
+#include "coop/text/utf8_codec.h"
+#include "coop/voice/voice_capture.h"
+#include "coop/voice/voice_playback.h"
+#include "l10n/l10n.h"
+#include "ui/fonts.h"
+
+#include <cstdio>
+#include <string>
+#include <vector>
+
+namespace ui::mod_settings::detail {
+namespace {
+
+namespace CR = coop::config_registry;
+namespace CF = coop::config;
+namespace sm = coop::session_manager;
+
+std::wstring Wide(const char* utf8) { return coop::text::FromUtf8Lossy(utf8); }
+
+bool Accepted(CF::SetResult r) { return r != CF::SetResult::Refused; }
+
+// What a row's value is read as, written as and reset as. Each row's own handle is a template argument: the config calls are typed.
+template <const CR::FlagRow& R>
+struct FlagAccess {
+    static std::string Read() { return CF::ResolveFlag(R) ? "1" : "0"; }
+    static bool Write(const std::string& t) { return Accepted(CF::SetValue(R, t.c_str())); }
+    static void Reset() { CF::ResetValue(R); }
+};
+
+template <const CR::IntRow& R>
+struct IntAccess {
+    static std::string Read() { return std::to_string(CF::ResolveInt(R)); }
+    static bool Write(const std::string& t) { return Accepted(CF::SetValue(R, t.c_str())); }
+    static void Reset() { CF::ResetValue(R); }
+};
+
+template <const CR::FloatRow& R, int Decimals>
+struct FloatAccess {
+    static std::string Read() {
+        char buf[32];
+        std::snprintf(buf, sizeof(buf), "%.*f", Decimals, static_cast<double>(CF::ResolveFloat(R)));
+        return buf;
+    }
+    static bool Write(const std::string& t) { return Accepted(CF::SetValue(R, t.c_str())); }
+    static void Reset() { CF::ResetValue(R); }
+};
+
+template <const CR::EnumRow& R>
+struct EnumAccess {
+    static std::string Read() { return CF::ResolveEnum(R); }
+    static bool Write(const std::string& t) { return Accepted(CF::SetValue(R, t.c_str())); }
+    static void Reset() { CF::ResetValue(R); }
+};
+
+// A fail-closed row whose saved value cannot be read shows no choice: its token is empty.
+template <const CR::FailClosedEnumRow& R>
+struct FailClosedAccess {
+    static std::string Read() {
+        std::string token;
+        return CF::ResolveFailClosed(R, token) == CF::FailClosedRead::Value ? token : std::string();
+    }
+    static bool Write(const std::string& t) { return Accepted(CF::SetValue(R, t.c_str())); }
+    static void Reset() { CF::ResetValue(R); }
+};
+
+template <const CR::StringRow& R>
+struct StringAccess {
+    static std::string Read() { return CF::ResolveString(R); }
+    static bool Write(const std::string& t) { return Accepted(CF::SetValue(R, t.c_str())); }
+    static void Reset() { CF::ResetValue(R); }
+};
+
+// The name is kept by the session manager too (it trims and refuses an empty one), and the browser's name field sets the two in
+// this order, so a reset follows the row's default into the store as well.
+struct NickAccess {
+    static std::string Read() { return CF::ResolveString(CR::rows::net_nick); }
+    static bool Write(const std::string& t) {
+        if (!sm::SetNickname(t)) return false;
+        return Accepted(CF::SetValue(CR::rows::net_nick, sm::Nickname().c_str()));
+    }
+    static void Reset() {
+        CF::ResetValue(CR::rows::net_nick);
+        sm::SetNickname(CF::ResolveString(CR::rows::net_nick));
+    }
+};
+
+// The choices of the combos, each the words of the row's F1 control where there was one.
+void OptionsContent(std::vector<Option>& out) {
+    out.push_back({"ask", Wide(l10n::T("Ask me when I join a server"))});
+    out.push_back({"all", Wide(l10n::T("Download and show"))});
+    out.push_back({"cached", Wide(l10n::T("Show only what I already have"))});
+    out.push_back({"off", Wide(l10n::T("Don't show custom content"))});
+}
+
+void OptionsRoute(std::vector<Option>& out) {
+    out.push_back({"all", Wide(l10n::T("Direct or relay"))});
+    out.push_back({"relay", Wide(l10n::T("Relay only"))});
+}
+
+void OptionsTalkMode(std::vector<Option>& out) {
+    out.push_back({"ptt", Wide(l10n::T("Push to talk"))});
+    out.push_back({"activation", Wide(l10n::T("Open mic"))});
+}
+
+// "auto", then every catalogue the mod can read: the packs it ships and the files of the player's own override folder.
+void OptionsLanguage(std::vector<Option>& out) {
+    out.push_back({"auto", Wide(l10n::T("Automatic"))});
+    for (const std::string& tag : l10n::AvailableLocales()) out.push_back({tag, Wide(tag.c_str())});
+}
+
+// The devices the voice panel's combos listed, from the same enumerations, with the system's own first (the empty value).
+void OptionsDevices(std::vector<Option>& out, const std::vector<std::string>& names) {
+    out.push_back({std::string(), Wide(l10n::T("System default"))});
+    for (const std::string& n : names) out.push_back({n, Wide(n.c_str())});
+}
+void OptionsMicrophones(std::vector<Option>& out) { OptionsDevices(out, coop::voice::Capture::EnumerateDevices()); }
+void OptionsSpeakers(std::vector<Option>& out) { OptionsDevices(out, coop::voice::Playback::EnumerateDevices()); }
+
+// The font families, as the F1 pane offered them.
+void OptionsFonts(std::vector<Option>& out) {
+    for (int i = 0; i < ui::fonts::kFamilyCount; ++i) {
+        const auto f = static_cast<ui::fonts::Family>(i);
+        out.push_back({ui::fonts::FamilyToken(f), Wide(ui::fonts::FamilyLabel(f))});
+    }
+}
+
+}  // namespace
+
+const SectionInfo* Sections(size_t& count) {
+    static const SectionInfo kSections[] = {
+#define MS_SECTION(id, header) {header},
+#define MS_CHECK(...)
+#define MS_INT(...)
+#define MS_FLOAT(...)
+#define MS_ENUM(...)
+#define MS_FAILCLOSED(...)
+#define MS_PICK(...)
+#define MS_TEXT(...)
+#define MS_NICK(...)
+#define MS_FONT(...)
+#include "ui/mod_settings/mod_settings_rows.inc"
+#undef MS_SECTION
+#undef MS_CHECK
+#undef MS_INT
+#undef MS_FLOAT
+#undef MS_ENUM
+#undef MS_FAILCLOSED
+#undef MS_PICK
+#undef MS_TEXT
+#undef MS_NICK
+#undef MS_FONT
+    };
+    count = sizeof(kSections) / sizeof(kSections[0]);
+    return kSections;
+}
+
+// A function-local table: the handles of the config registry are another file's objects, read here only after boot.
+const Entry* Entries(size_t& count) {
+#define MS_ENTRY(kind, sec, id, label, desc, role, lo, hi, dec, opts, ...)                                       \
+    {kind, sec, CR::rows::id.row, label, desc, role, lo, hi, dec, opts, &__VA_ARGS__::Read, &__VA_ARGS__::Write, &__VA_ARGS__::Reset},
+#define MS_SECTION(id, header)
+#define MS_CHECK(id, sec, label, desc) \
+    MS_ENTRY(Kind::Check, sec, id, label, desc, -1, 0, 0, 0, nullptr, FlagAccess<CR::rows::id>)
+#define MS_INT(id, sec, label, desc, lo, hi) \
+    MS_ENTRY(Kind::IntSlider, sec, id, label, desc, -1, lo, hi, 0, nullptr, IntAccess<CR::rows::id>)
+#define MS_FLOAT(id, sec, label, desc, lo, hi, dec) \
+    MS_ENTRY(Kind::FloatSlider, sec, id, label, desc, -1, lo, hi, dec, nullptr, FloatAccess<CR::rows::id, dec>)
+#define MS_ENUM(id, sec, label, desc, opts) \
+    MS_ENTRY(Kind::Combo, sec, id, label, desc, -1, 0, 0, 0, &opts, EnumAccess<CR::rows::id>)
+#define MS_FAILCLOSED(id, sec, label, desc, opts) \
+    MS_ENTRY(Kind::Combo, sec, id, label, desc, -1, 0, 0, 0, &opts, FailClosedAccess<CR::rows::id>)
+#define MS_PICK(id, sec, label, desc, opts) \
+    MS_ENTRY(Kind::Combo, sec, id, label, desc, -1, 0, 0, 0, &opts, StringAccess<CR::rows::id>)
+#define MS_TEXT(id, sec, label, desc) \
+    MS_ENTRY(Kind::Text, sec, id, label, desc, -1, 0, 0, 0, nullptr, StringAccess<CR::rows::id>)
+#define MS_NICK(id, sec, label, desc) MS_ENTRY(Kind::Text, sec, id, label, desc, -1, 0, 0, 0, nullptr, NickAccess)
+#define MS_FONT(id, role, sec, desc) \
+    MS_ENTRY(Kind::Combo, sec, id, nullptr, desc, role, 0, 0, 0, &OptionsFonts, EnumAccess<CR::rows::id>)
+    static const Entry kEntries[] = {
+#include "ui/mod_settings/mod_settings_rows.inc"
+    };
+#undef MS_ENTRY
+#undef MS_SECTION
+#undef MS_CHECK
+#undef MS_INT
+#undef MS_FLOAT
+#undef MS_ENUM
+#undef MS_FAILCLOSED
+#undef MS_PICK
+#undef MS_TEXT
+#undef MS_NICK
+#undef MS_FONT
+    static_assert(sizeof(kEntries) / sizeof(kEntries[0]) == kEntryCount, "the table and its count read the same .inc");
+    count = kEntryCount;
+    return kEntries;
+}
+
+}  // namespace ui::mod_settings::detail
