@@ -21,14 +21,6 @@ msgstr ""
 msgid "  [locked]"
 msgstr ""
 
-#: src/coop/build_trust/self_identity.cpp
-msgid " (unofficial build)"
-msgstr ""
-
-#: src/coop/session/session_manager.cpp
-msgid " (untested game version)"
-msgstr ""
-
 #: src/ui/voice_panel.cpp
 #, c-format
 msgid "%.0f cm"
@@ -517,6 +509,14 @@ msgstr ""
 
 #: src/ui/server_browser_panels.cpp
 msgid "(unnamed)"
+msgstr ""
+
+#: src/coop/build_trust/self_identity.cpp
+msgid "(unofficial build)"
+msgstr ""
+
+#: src/coop/session/session_manager.cpp
+msgid "(untested game version)"
 msgstr ""
 
 #: src/ui/scoreboard.cpp

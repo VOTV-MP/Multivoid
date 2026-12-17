@@ -19,12 +19,6 @@ msgstr "[[  ... (%1$d/%2$d)]]"
 msgid "  [locked]"
 msgstr "[[  [locked]]]"
 
-msgid " (unofficial build)"
-msgstr "[[ (unofficial build)]]"
-
-msgid " (untested game version)"
-msgstr "[[ (untested game version)]]"
-
 #, c-format
 msgid "%.0f cm"
 msgstr "[[%.0f cm]]"
@@ -420,6 +414,12 @@ msgstr "[[(the clients follow)]]"
 
 msgid "(unnamed)"
 msgstr "[[(unnamed)]]"
+
+msgid "(unofficial build)"
+msgstr "[[(unofficial build)]]"
+
+msgid "(untested game version)"
+msgstr "[[(untested game version)]]"
 
 msgid "(you)"
 msgstr "[[(you)]]"
