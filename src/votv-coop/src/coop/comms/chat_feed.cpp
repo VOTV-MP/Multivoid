@@ -4,9 +4,11 @@
 #include "coop/config/config_registry.h"
 #include "coop/text/utf8_codec.h"
 
+#include "l10n/sink_log.h"
 #include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
 
+#include <intrin.h>  // _ReturnAddress: the sink log names the code that pushed a line
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -404,9 +406,11 @@ void Republish(uint64_t now) {
 // because the header exports it and the peer-action feed calls it.
 std::string ToUtf8(const std::wstring& w) { return coop::text::ToUtf8(w); }
 
-void Push(const std::wstring& line, Keep keep) { Push(ToUtf8(line), keep); }
+namespace {
 
-void Push(const std::string& utf8Line, Keep keep) {
+// The body of a local push. Every public variant that carries interface text passes the l10n sink
+// log first, with its own caller; PushWireChat (the players' chat) never does.
+void PushLine(const std::string& utf8Line, Keep keep) {
     const uint64_t now = NowMs();
     AdvanceSuspension(now);
     // A composed line may hold a translator's text: control bytes are dropped (tab kept), as the wide
@@ -423,6 +427,19 @@ void Push(const std::string& utf8Line, Keep keep) {
     e.keep = keep;
     g_store.Birth(std::move(e), "event");
     Republish(now);
+}
+
+}  // namespace
+
+void Push(const std::wstring& line, Keep keep) {
+    const std::string utf8 = ToUtf8(line);
+    l10n::sink_log::ObserveFeed(utf8.c_str(), _ReturnAddress());
+    PushLine(utf8, keep);
+}
+
+void Push(const std::string& utf8Line, Keep keep) {
+    l10n::sink_log::ObserveFeed(utf8Line.c_str(), _ReturnAddress());
+    PushLine(utf8Line, keep);
 }
 
 void PushWireChat(const std::string& utf8Line, uint8_t nickByteLen, uint32_t nickArgb,
@@ -449,6 +466,7 @@ void PushWireChat(const std::string& utf8Line, uint8_t nickByteLen, uint32_t nic
 }
 
 void PushAction(const std::string& utf8Line, uint8_t nickBegin, uint8_t nickByteLen, uint32_t nickArgb) {
+    l10n::sink_log::ObserveFeed(utf8Line.c_str(), _ReturnAddress());
     const uint64_t now = NowMs();
     AdvanceSuspension(now);
     Entry e;
@@ -470,6 +488,7 @@ void PushAction(const std::string& utf8Line, uint8_t nickBegin, uint8_t nickByte
 }
 
 void PushDelayed(const std::string& utf8Line, uint64_t delayMs, Keep keep) {
+    l10n::sink_log::ObserveFeed(utf8Line.c_str(), _ReturnAddress());
     Pending p;
     p.text  = utf8Line;
     p.dueMs = NowMs() + delayMs;

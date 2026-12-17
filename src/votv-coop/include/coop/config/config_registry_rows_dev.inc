@@ -637,6 +637,10 @@ CFG_INT(atlas_texmax_drill, "atlas_texmax_drill", "dev", 0, 0, 8192,
 CFG_FLAG(l10n_selftest_red, "l10n_selftest_red", "dev", false, "VOTVCOOP_L10N_SELFTEST_RED",
     "The l10n selftest's red arm: one expected plural form is made wrong, so the selftest says FAIL "
     "and the rig's verdict reads it. Changes nothing else.")
+CFG_FLAG(l10n_sink_log, "l10n_sink_log", "dev", false, "VOTVCOOP_L10N_SINK_LOG",
+    "Log each interface text a native screen or the feed drew that did not come through the catalogue "
+    "(`l10n-sink: RAW ...`, once per distinct text). Reads only under ui.language=en_XA, where every looked-up "
+    "line is wrapped in [[ ]]. Changes nothing else.")
 CFG_FLAG(atlas_no_exclude_drill, "atlas_no_exclude_drill", "dev", false,
     "VOTVCOOP_ATLAS_NO_EXCLUDE",
     "Drop GlyphExcludeRanges from every font source, so the faces bake their whole "

@@ -154,13 +154,16 @@ void Paste(Field* f) {
 void Repaint(Field* f) {
     if (!f || !f->text) return;
     std::wstring shown;
-    if (f->value.empty() && !f->focused) {
+    const bool showsHint = f->value.empty() && !f->focused;
+    if (showsHint) {
         shown = f->hint;
     } else {
         shown = f->value;
         if (f->focused && f->caretOn) shown += L'|';
     }
-    E::SetWidgetText(f->text, shown.c_str());
+    // The value and the caret are the player's own typing and never reach the sink observer (the one
+    // exception to it); the hint is interface text and does.
+    E::SetWidgetText(f->text, shown.c_str(), !showsHint);
     // The hint is dimmer than content, the secondary grey: a dimmed placeholder is how a player
     // tells nothing-typed from typed.
     E::SetTextBlockColorDispatch(

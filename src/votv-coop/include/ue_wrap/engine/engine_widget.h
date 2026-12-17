@@ -27,8 +27,15 @@ bool SpawnScreenTextWidget(void* outer, int zOrder, FVector2D alignment, FVector
 // nullptr until SpawnObject resolves. Game thread.
 void* SpawnUObject(void* objectClass, void* outer);
 
-// Set a UTextBlock's text (Conv_StringToText, then SetText). Game thread.
-bool SetWidgetText(void* textBlock, const wchar_t* text);
+// Set a UTextBlock's text (Conv_StringToText, then SetText). `ownInput` marks text the player typed
+// (a text field's value and caret), which the sink observer never sees. Game thread.
+bool SetWidgetText(void* textBlock, const wchar_t* text, bool ownInput = false);
+
+// A hook every non-empty UMG text write passes before it is drawn: the text and the return address of
+// the engine-widget entry that carried it. Null by default (a write costs one pointer load); the
+// interface-language layer sets it under a dev knob. The observer runs on the game thread.
+using TextSinkObserver = void (*)(const wchar_t* text, void* caller);
+void SetTextSinkObserver(TextSinkObserver observer);
 
 // Raw write of a UTextBlock's ColorAndOpacity (ColorUseRule forced to UseColor_Specified). Only a
 // UWidgetComponent-hosted block re-renders from its properties; a block in a constructed Slate tree

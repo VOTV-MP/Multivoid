@@ -674,6 +674,7 @@ set(VOTVCOOP_SOURCES
     src/l10n/locale_choice.cpp
     src/l10n/l10n.cpp
     src/l10n/l10n_selftest.cpp
+    src/l10n/sink_log.cpp
     src/coop/props/printer_models.cpp
     src/coop/props/printed_object_client.cpp
     src/coop/props/printed_object_host.cpp

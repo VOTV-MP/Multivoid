@@ -61,6 +61,7 @@
 #include "coop/session/server_settings_sync.h"
 #include "coop/session/shutdown.h"
 #include "l10n/l10n.h"
+#include "l10n/sink_log.h"
 #include "ui/dev_menu.h"
 #include "ui/imgui_overlay.h"
 #include "ui/console.h"
@@ -604,6 +605,10 @@ void Start() {
     // selftest first, pure, then the catalogue built once from the ui.language row.
     l10n::RunSelftest(cfg::ResolveFlag(coop::config_registry::rows::l10n_selftest_red));
     l10n::Init(cfg::ResolveString(coop::config_registry::rows::ui_language).c_str());
+    if (cfg::ResolveFlag(coop::config_registry::rows::l10n_sink_log)) {
+        l10n::sink_log::Enable();
+        ue_wrap::engine::SetTextSinkObserver(&l10n::sink_log::ObserveWide);
+    }
     if (!ui::imgui_overlay::Init()) {
         UE_LOGW("harness: imgui_overlay::Init failed -- F1 menu unavailable this run");
     }

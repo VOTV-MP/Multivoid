@@ -11,8 +11,10 @@
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/umg_build.h"
 
+#include <atomic>
 #include <cstdint>
 #include <cstring>
+#include <intrin.h>  // _ReturnAddress: the sink observer names the screen that wrote a text
 #include <string>
 
 namespace ue_wrap::engine {
@@ -20,6 +22,10 @@ namespace {
 
 namespace P = profile;
 namespace R = reflection;
+
+// The observer of every text a native screen writes (SetTextSinkObserver); null unless a dev knob
+// installed one, so a write costs one relaxed load.
+std::atomic<TextSinkObserver> g_sinkObserver{nullptr};
 
 // The identity transform. FTransform is the quaternion, then the translation, then the scale,
 // which as floats puts Quat.W at index 3 and Scale3D at 8..10.
@@ -95,9 +101,14 @@ void* SpawnObject(void* objectClass, void* outer) {
 }
 
 // Set a text block's text through the string-to-text conversion and SetText; requires the
-// resolve above.
-void SetTextOnBlock(void* txt, const wchar_t* text) {
+// resolve above. The one choke every UMG text write passes: `caller` is the return address of the
+// public entry the write came through, handed to the sink observer. `ownInput` marks text the
+// player typed (a field's value and caret), which the observer never sees.
+void SetTextOnBlock(void* txt, const wchar_t* text, void* caller, bool ownInput = false) {
     if (!txt || !g_npConvFn || !g_npTbSetTextFn || !g_npKtlCdo) return;
+    if (!ownInput && text && *text) {
+        if (TextSinkObserver obs = g_sinkObserver.load(std::memory_order_relaxed)) obs(text, caller);
+    }
     uint8_t ftext[0x18] = {};
     std::wstring b(text);
     R::FString fs{b.data(), static_cast<int32_t>(b.size()) + 1, static_cast<int32_t>(b.size()) + 1};
@@ -128,7 +139,7 @@ void ConfigureTextBlock(void* txt, const wchar_t* text, const FLinearColor& colo
     *reinterpret_cast<FVector2D*>(tU8 + P::off::UTextBlock_ShadowOffset) = FVector2D{1.f, 1.f};
     FLinearColor shadowCol{0.f, 0.f, 0.f, 0.5f};
     *reinterpret_cast<FLinearColor*>(tU8 + P::off::UTextBlock_ShadowColorAndOpacity) = shadowCol;
-    SetTextOnBlock(txt, text);
+    SetTextOnBlock(txt, text, nullptr);   // its only caller passes the empty initial text
 }
 
 // A user widget with a widget tree and a text block as its root: a single block, one colour,
@@ -267,9 +278,14 @@ void* SpawnUObject(void* objectClass, void* outer) {
     return SpawnObject(objectClass, outer);
 }
 
-bool SetWidgetText(void* textBlock, const wchar_t* text) {
+void SetTextSinkObserver(TextSinkObserver observer) {
+    g_sinkObserver.store(observer, std::memory_order_relaxed);
+}
+
+bool SetWidgetText(void* textBlock, const wchar_t* text, bool ownInput) {
+    void* const caller = _ReturnAddress();
     if (!textBlock || !ResolveNameplateFns()) return false;
-    SetTextOnBlock(textBlock, text);
+    SetTextOnBlock(textBlock, text, caller, ownInput);
     return true;
 }
 
@@ -343,6 +359,7 @@ bool SpawnScreenTextWidget(void* outer, int zOrder, FVector2D alignment, FVector
 }
 
 bool InjectCanvasButton(void* refButton, const wchar_t* label, void** outButton) {
+    void* const caller = _ReturnAddress();
     if (outButton) *outButton = nullptr;
     if (!refButton || !label) return false;
     if (!ResolveButtonInjectFns()) {
@@ -398,7 +415,7 @@ bool InjectCanvasButton(void* refButton, const wchar_t* label, void** outButton)
         *reinterpret_cast<FVector2D*>(d + P::off::UTextBlock_ShadowOffset) = FVector2D{2.f, 2.f};
         *reinterpret_cast<FLinearColor*>(d + P::off::UTextBlock_ShadowColorAndOpacity) =
             FLinearColor{0.f, 0.f, 0.f, 1.f};
-        SetTextOnBlock(txt, label);
+        SetTextOnBlock(txt, label, caller);
     }
 
     // The label goes inside the button through SetContent.
@@ -450,6 +467,7 @@ bool InjectCanvasButton(void* refButton, const wchar_t* label, void** outButton)
 
 bool InjectTextRowAbove(void* refText, const wchar_t* initial,
                         void** outText, FLinearColor* outColor) {
+    void* const caller = _ReturnAddress();
     if (outText) *outText = nullptr;
     if (!refText) return false;
     // The button-inject resolve gives SpawnObject, the text-block class, the text setters and the
@@ -495,7 +513,7 @@ bool InjectTextRowAbove(void* refText, const wchar_t* initial,
         *reinterpret_cast<FLinearColor*>(d + P::off::UTextBlock_ShadowColorAndOpacity) =
             *reinterpret_cast<FLinearColor*>(s + P::off::UTextBlock_ShadowColorAndOpacity);
         *(d + P::off::UTextLayoutWidget_Justification) = *(s + P::off::UTextLayoutWidget_Justification);
-        SetTextOnBlock(txt, initial);
+        SetTextOnBlock(txt, initial, caller);
     }
 
     // Insert as the top row of the container, above every label row, then clone the reference
