@@ -185,6 +185,13 @@ void OnCommitted(void* widget, void* params) {
     if (method != kCommitOnCleared || f->ourBlur || !ui::native_keys::EscapeDown(press)) return;
     // The drill's red arm leaves the press unrecorded: the screen then reads the release as its own Escape and closes.
     if (!coop::dev::text_field_drill::EscapeTakeOff()) g_tookPress = press;
+    // The box keeps the keyboard after its Escape commit (ClearKeyboardFocusOnCommit is off, so Enter commits once), so
+    // Escape leaving the box is ours to do: the focus is cleared outside the delegate's dispatch, the field looked up
+    // again by id when it runs.
+    const uint64_t id = f->id;
+    GT::Post([id] {
+        if (Field* g = ById(id)) Blur(g);
+    });
 }
 
 }  // namespace
