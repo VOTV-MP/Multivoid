@@ -50,6 +50,7 @@ from `git shortlog -sne` and fold each person's identity variants together.
 | **thewittyrobin** | report | Doors that never open for the other peer, twice ([#17](https://github.com/VOTV-MP/Multivoid/pull/17), [#18](https://github.com/VOTV-MP/Multivoid/pull/18)). Both proposed mechanisms measured out differently, and both reports are of one real defect: on the public build a door is addressed by a key the game re-mints per process | root-caused, unreleased |
 | [**ElvardFIC**](https://github.com/ElvardFIC) and [**AquaFishhh**](https://github.com/AquaFishhh) | code | The shape of the food lane, from Watchers of the Void: the host as a food's one author, a client's bite as an intent, a held food's condition for the copy others show. From the same project (MIT): the garden hose lane, a laid hose carried as its own save record, a client's route laid by the host, and the sprinkler detach that a hose's own record does not show | food lane · garden hose, unreleased |
 | [**petmav**](https://github.com/petmav) | code | The stutter a joiner felt once its loading screen dropped ([#157](https://github.com/VOTV-MP/Multivoid/pull/157)); why a saved signal or a deck selection was refused, said in the log, a signal row whose names two peers spell in different case, and a traffic census by message kind ([#158](https://github.com/VOTV-MP/Multivoid/pull/158)); the player cap raised past four, with the master's lobby seats to match ([#152](https://github.com/VOTV-MP/Multivoid/pull/152)); slower hunger in larger groups, a host rule ([#154](https://github.com/VOTV-MP/Multivoid/pull/154)); host and player cheat panels in the F1 menu ([#146](https://github.com/VOTV-MP/Multivoid/pull/146)); a dropped prop that settled differently on each screen, and an extinguisher that ran away on one only ([#156](https://github.com/VOTV-MP/Multivoid/pull/156)); an oven's screws and lid, an ATV's wheels and spare, and a pried plank or radiator, each worked on one screen only ([#150](https://github.com/VOTV-MP/Multivoid/pull/150)) | 15 commits · unreleased |
+| **Mkola** | community | Discord, videos, shorts | ongoing |
 
 ---
 
@@ -79,6 +80,9 @@ What each person's code turned out to be, and what shipped from it, is on that p
 
 Their full write-ups are in [credits-reports.md](credits-reports.md): the reports, and the reviews that changed a decision.
 
+The thanks roll on the main menu carries the testers whose reports led to three or more landed
+fixes; every other tester is thanked here, with their evidence.
+
 ## Maintenance note
 
 This file (with credits-reports.md and the pages in credits-code/) and the two short tables move
@@ -86,5 +90,5 @@ together: anything that lands a row **here** lands a line in both short tables, 
 table and the website's credits section. A code contributor's new entry goes at the end of their page
 in credits-code/; a new contributor gets a page and a line in the index above.
 
-Kinds are `code`, `report` and `review`. A person can hold more than one — give
+Kinds are `code`, `report`, `review` and `community`. A person can hold more than one — give
 them one row with both, never two rows.

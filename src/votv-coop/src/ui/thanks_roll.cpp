@@ -5,11 +5,14 @@
 //
 //   the game's rows container (a vertical box: our version line, "Alpha", "Build")
 //     root (vertical box)
-//       sentence: the title, and under it a row of each section's name in its colour
+//       title
 //       window (size box, the fixed frame) > panel (overlay): a dark backing, then
-//         columns (horizontal box)
-//           clip (size box, ClipToBounds) > roll (vertical box, the part that moves)
-//             first copy, second copy (collapsed until the column is known to scroll)
+//         columns (horizontal box), one column per section, in the file's order
+//           column (vertical box)
+//             header (the section's title in its colour), rule (a thin line in that colour):
+//               fixed, they never move
+//             clip (size box, ClipToBounds) > roll (vertical box, the part that moves)
+//               first copy, second copy (collapsed until the column is known to scroll)
 
 #include "ui/thanks_roll.h"
 
@@ -52,18 +55,14 @@ constexpr float kWindowH = 112.f;
 constexpr ue_wrap::FLinearColor kBacking{0.f, 0.f, 0.f, 0.45f};
 constexpr float kPanelPadH = 8.f;
 constexpr float kPanelPadV = 5.f;
-constexpr float kGapAboveSentence = 14.f;  // the space under the game's "Build" line
-constexpr float kGapUnderSentence = 4.f;
+constexpr float kGapAboveTitle = 14.f;     // the space under the game's "Build" line
+constexpr float kGapUnderTitle = 4.f;
 constexpr float kSeamGap = 8.f;            // between the two copies, where the loop closes
 constexpr float kGutter = 16.f;            // between the columns
-constexpr float kApartGutter = 28.f;       // before the column that stands apart
+constexpr float kRuleH = 1.f;              // the line under a column's header
+constexpr float kRuleGap = 3.f;            // between that line and the names
 constexpr int32_t kNamePt = 10;
-constexpr int32_t kSentencePt = kNamePt;   // the legend is read with the names, at their size
-// A list this short stays in one column; a longer one is dealt into two of equal length, which
-// roll as one and halve the time a name waits for its turn. Sections marked `apart` are not
-// dealt: their names get a column of their own after the others.
-constexpr size_t kOneColumnNames = 6;
-constexpr int kMaxColumns = 3;
+constexpr int32_t kTitlePt = kNamePt;
 // The game rolls its list at 3 lines a second past a window 45 lines tall; past one 6 lines tall
 // that speed leaves a name on screen for 2 seconds. Half of it keeps a name readable.
 constexpr float kLinesPerSecond = 1.5f;
@@ -72,6 +71,7 @@ constexpr float kLinesPerSecond = 1.5f;
 constexpr uint8_t kCollapsed = 1, kHitTestInvisible = 3;
 
 struct Column {
+    void* header = nullptr;  // the section's title; fixed, measured to know the room left for names
     void* roll = nullptr;    // the part that moves
     void* first = nullptr;   // the copy that is measured
     void* second = nullptr;  // the copy that closes the loop
@@ -83,12 +83,9 @@ struct Column {
     int   lastUnits = -1;    // the offset last pushed to the engine
 };
 
-// One name and the section it came from: what a column is dealt.
-struct Entry { const std::string* name; const Section* section; };
-
 void* g_menu = nullptr;            // the menu instance built into (compared, never dereferenced)
 ue_wrap::CachedObjRef g_root;      // our root; its children are read only while it is alive
-Column g_columns[kMaxColumns];
+std::vector<Column> g_columns;     // one per section; sized at a build, never in a tick
 uint64_t g_builtGeneration = 0;    // the list generation the tree was built from
 uint64_t g_lastAttemptMs = 0;      // one build attempt a second while one is failing
 int  g_failures = 0;               // failed builds for this menu and list
@@ -117,72 +114,67 @@ void* RowsContainer(void* versionText) {
     return row ? NS::ReadPtr(NS::SlotOf(row), parentOff) : nullptr;
 }
 
-// The sentence is the legend: the title in the amber of the game's own "Patrons Tier III"
-// header across the screen, and on the line under it each section's name in that section's
-// colour ("testers, bug reporters and Boosty supporters:"), which is what the colours below
-// mean. Two lines, so the legend does not run across the whole sky. The names carry no headers.
-bool AddSentence(void* root, const List& list) {
+// The title above the columns, in the amber of the game's own "Patrons Tier III" header across the
+// screen. A list with none has no line, and the window takes the title's gap.
+bool AddTitle(void* root, const List& list) {
     const std::wstring title = Wide(list.title);
-    void* head = title.empty() ? nullptr
-                               : NS::AddText(root, title.c_str(), kSentencePt, NS::Amber(), NS::kJustLeft, 0.f);
-    if (!title.empty() && !head) return false;
-    PadSlot(NS::SlotOf(head), P::off::UVerticalBoxSlot_Padding, 0.f, kGapAboveSentence, 0.f, 0.f);
-    void* row = NS::Spawn(L"HorizontalBox", root);
-    if (!row) return false;
-    auto word = [row](const std::wstring& text, const ue_wrap::FLinearColor& col) {
-        return text.empty() || NS::AddText(row, text.c_str(), kSentencePt, col, NS::kJustLeft, 0.f);
-    };
-    const size_t n = list.sections.size();
-    for (size_t i = 0; i < n; ++i) {
-        if (!word(Wide(list.sections[i].title), Colour(list.sections[i].rgb))) return false;
-        const wchar_t* joint = i + 1 == n ? L":" : (i + 2 == n ? L" and " : L", ");
-        if (!word(joint, NS::Amber())) return false;
-    }
-    PadSlot(NS::AddVFill(root, row, 0.f, NS::kLeft, NS::kTop),
-            P::off::UVerticalBoxSlot_Padding, 0.f, title.empty() ? kGapAboveSentence : 0.f, 0.f, 0.f);
+    if (title.empty()) return true;
+    void* head = NS::AddText(root, title.c_str(), kTitlePt, NS::Amber(), NS::kJustLeft, 0.f);
+    if (!head) return false;
+    PadSlot(NS::SlotOf(head), P::off::UVerticalBoxSlot_Padding, 0.f, kGapAboveTitle, 0.f, 0.f);
     return true;
 }
 
-// One copy of a column: its names in order, a text block per run of one section, so a colour
-// costs a widget only where it changes. Each name behind a dash, as the game lists its own
-// supporters; the dash is the roll's, the data file holds names and nothing else. `padLines`
-// blank lines close a column one name short of its neighbour, so both wrap at the same offset.
-void* BuildCopy(void* roll, const Entry* entries, size_t count, int padLines) {
+// One copy of a column: its section's names in order, in one text block in the section's colour.
+// Each name behind a dash, as the game lists its own supporters; the dash is the roll's, the data
+// file holds names and nothing else.
+void* BuildCopy(void* roll, const Section& section) {
     void* copy = NS::Spawn(P::name::VerticalBoxClass, roll);
     if (!copy) return nullptr;
-    for (size_t i = 0; i < count;) {
-        const Section* section = entries[i].section;
-        std::wstring names;
-        for (; i < count && entries[i].section == section; ++i) {
-            if (!names.empty()) names.push_back(L'\n');
-            names += L"- ";
-            names += Wide(*entries[i].name);
-        }
-        if (i == count) names.append(static_cast<size_t>(padLines), L'\n');
-        if (!NS::AddText(copy, names.c_str(), kNamePt, Colour(section->rgb), NS::kJustLeft, 0.f))
-            return nullptr;
+    std::wstring names;
+    for (const std::string& name : section.names) {
+        if (!names.empty()) names.push_back(L'\n');
+        names += L"- ";
+        names += Wide(name);
     }
+    if (!NS::AddText(copy, names.c_str(), kNamePt, Colour(section.rgb), NS::kJustLeft, 0.f))
+        return nullptr;
     return copy;
 }
 
-bool BuildColumn(void* columns, const Entry* entries, size_t count, int padLines, float padLeft,
-                 Column& out) {
+// One section as a column: its title and a rule under it, fixed, and below them the clip the
+// names roll behind. The clip takes the height the header leaves, so Measure can tell whether the
+// names fit.
+bool BuildColumn(void* columns, const Section& section, float padLeft, Column& out) {
     out = Column{};
-    void* clip = NS::Spawn(L"SizeBox", columns);
+    void* col = NS::Spawn(P::name::VerticalBoxClass, columns);
+    if (!col) return false;
+    const std::wstring title = Wide(section.title);
+    out.header = NS::AddText(col, title.c_str(), kNamePt, Colour(section.rgb), NS::kJustLeft, 0.f);
+    void* rule = NS::Spawn(L"SizeBox", col);
+    void* line = rule ? NS::Spawn(P::name::ImageClass, rule) : nullptr;
+    void* clip = NS::Spawn(L"SizeBox", col);
     void* roll = clip ? NS::Spawn(P::name::VerticalBoxClass, clip) : nullptr;
-    if (!roll) return false;
+    if (!out.header || !line || !roll) return false;
+    U::SetSizeBoxHeight(rule, kRuleH);
+    U::SetImageTintRaw(line, Colour(section.rgb));  // an image with no resource draws its tint as a solid rect
+    U::SetContent(rule, line);
+    PadSlot(NS::AddVFill(col, rule, 0.f, NS::kFill, NS::kTop),
+            P::off::UVerticalBoxSlot_Padding, 0.f, 0.f, 0.f, kRuleGap);
+
     U::SetClipping(clip, 1);  // ClipToBounds: the window the roll passes behind
-    out.first  = BuildCopy(roll, entries, count, padLines);
-    out.second = BuildCopy(roll, entries, count, padLines);
+    out.first  = BuildCopy(roll, section);
+    out.second = BuildCopy(roll, section);
     if (!out.first || !out.second) return false;
     U::AddChild(roll, out.first);
     PadSlot(U::AddChild(roll, out.second), P::off::UVerticalBoxSlot_Padding, 0.f, kSeamGap, 0.f, 0.f);
     E::SetWidgetVisibility(out.second, kCollapsed);  // shown once the column is known to scroll
     U::SetContent(clip, roll);
-    // As wide as its widest line, so the backing ends where the last column does.
-    PadSlot(NS::AddHFill(columns, clip, 0.f, NS::kFill, NS::kFill),
+    NS::AddVFill(col, clip, 1.f, NS::kFill, NS::kFill);
+    // As wide as its widest line or its header, so the backing ends where the last column does.
+    PadSlot(NS::AddHFill(columns, col, 0.f, NS::kFill, NS::kFill),
             P::off::UHorizontalBoxSlot_Padding, padLeft, 0.f, 0.f, 0.f);
-    out.lines = static_cast<int>(count) + padLines;
+    out.lines = static_cast<int>(section.names.size());
     out.roll = roll;
     return true;
 }
@@ -193,7 +185,7 @@ bool Build(void* container, const List& list) {
     void* root = NS::Spawn(P::name::VerticalBoxClass, container);
     if (!root) return false;
     E::SetWidgetVisibility(root, kHitTestInvisible);  // drawn, never a click target
-    if (!AddSentence(root, list)) return false;
+    if (!AddTitle(root, list)) return false;
 
     void* window = NS::Spawn(L"SizeBox", root);
     void* panel = window ? NS::Spawn(L"Overlay", window) : nullptr;
@@ -207,35 +199,18 @@ bool Build(void* container, const List& list) {
     if (void* s = U::AddChild(panel, backing))
         U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, NS::kFill, NS::kFill);
 
-    // Every name in the list's own order. The columns are not the sections: with the legend in
-    // the sentence a column has no title to keep, so the common names are dealt by count down one
-    // column and then the next, and the colours alone say who is who. The sections that stand
-    // apart keep a column to themselves, after the others.
-    std::vector<Entry> common, apart;
-    for (const Section& s : list.sections)
-        for (const std::string& n : s.names) (s.apart ? apart : common).push_back(Entry{&n, &s});
-    for (Column& c : g_columns) c = Column{};
-    int used = 0;
-    if (!common.empty() && common.size() <= kOneColumnNames) {
-        if (!BuildColumn(columns, common.data(), common.size(), 0, 0.f, g_columns[used++])) return false;
-    } else if (!common.empty()) {
-        const size_t firstCount = (common.size() + 1) / 2;
-        const size_t secondCount = common.size() - firstCount;
-        if (!BuildColumn(columns, common.data(), firstCount, 0, 0.f, g_columns[used++])) return false;
-        if (!BuildColumn(columns, common.data() + firstCount, secondCount,
-                         static_cast<int>(firstCount - secondCount), kGutter, g_columns[used++]))
-            return false;
-    }
-    if (!apart.empty() &&
-        !BuildColumn(columns, apart.data(), apart.size(), 0, used ? kApartGutter : 0.f, g_columns[used++]))
-        return false;
+    // Every section is a column, in the list's order.
+    g_columns.assign(list.sections.size(), Column{});
+    for (size_t i = 0; i < list.sections.size(); ++i)
+        if (!BuildColumn(columns, list.sections[i], i ? kGutter : 0.f, g_columns[i])) return false;
     if (void* s = U::AddChild(panel, columns)) {
         U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, NS::kFill, NS::kFill);
         PadSlot(s, P::off::UOverlaySlot_Padding, kPanelPadH, kPanelPadV, kPanelPadH, kPanelPadV);
     }
     U::SetContent(window, panel);
     PadSlot(NS::AddVFill(root, window, 0.f, NS::kLeft, NS::kTop),
-            P::off::UVerticalBoxSlot_Padding, 0.f, kGapUnderSentence, 0.f, 0.f);
+            P::off::UVerticalBoxSlot_Padding, 0.f, list.title.empty() ? kGapAboveTitle : kGapUnderTitle,
+            0.f, 0.f);
 
     if (!U::AddChild(container, root)) return false;
     g_root.Set(root);
@@ -243,11 +218,13 @@ bool Build(void* container, const List& list) {
     return true;
 }
 
-// Learn one copy's height once Slate has laid it out; a column taller than its window scrolls.
-// The window is the frame less the panel's padding, in the units the desired size reports in.
+// Learn one copy's height once Slate has laid it out; a column taller than its room scrolls.
+// The room is the frame less the panel's padding and less the column's header block (its
+// measured title, the rule and the gap under it), in the units the desired size reports in.
 void Measure(Column& c) {
-    ue_wrap::FVector2D size{};
-    if (!U::WidgetDesiredSize(c.first, size) || size.Y < 1.f) {
+    ue_wrap::FVector2D size{}, head{};
+    if (!U::WidgetDesiredSize(c.first, size) || size.Y < 1.f ||
+        !U::WidgetDesiredSize(c.header, head) || head.Y < 1.f) {
         // A layout normally lands within two ticks. One that never does must not cost an engine
         // call a tick for as long as the menu is up: the column then stays as built, standing still.
         if (++c.measureTries >= kMaxMeasureTries) {
@@ -258,7 +235,7 @@ void Measure(Column& c) {
     }
     c.measured = true;
     c.period = size.Y + kSeamGap;
-    c.scrolling = size.Y > kWindowH - 2.f * kPanelPadV;
+    c.scrolling = size.Y > kWindowH - 2.f * kPanelPadV - (head.Y + kRuleH + kRuleGap);
     if (c.scrolling) E::SetWidgetVisibility(c.second, kHitTestInvisible);
 }
 
@@ -296,10 +273,9 @@ void OnMenuTick(void* menu, void* versionText) {
     // A replaced list rebuilds the roll: the old root leaves the container first.
     if (alive && menu == g_menu) U::RemoveChild(container, g_root.Raw());
     g_root.Reset();
-    for (Column& c : g_columns) c = Column{};
+    g_columns.clear();
     if (!current) { g_failures = 0; g_settled = false; }
 
-    // The list outlives the build: a column's entries point into it until Build returns.
     List list;
     g_builtGeneration = coop::thanks_list::Copy(list);
     g_menu = menu;

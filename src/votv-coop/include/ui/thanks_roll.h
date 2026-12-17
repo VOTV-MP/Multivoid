@@ -1,12 +1,14 @@
 // ui/thanks_roll.h -- the thanks roll: the main menu's list of people the mod thanks, built as
 // native UMG under the game's version lines and rolled like the game's own supporter list on the
 // other side of the screen (a vertical credit roll, the content printed twice so the loop has no
-// seam). A two-line sentence names each role in its colour, and the names below wear them. The names come from coop/thanks/thanks_list.h; nothing here knows who they
-// are. A child of the menu, so it shows, hides and dies with it and costs nothing in a world.
+// seam). Every section of the list is a column with its title as a fixed header above its names,
+// both in the section's colour. The names come from coop/thanks/thanks_list.h; nothing here knows
+// who they are. A child of the menu, so it shows, hides and dies with it and costs nothing in a
+// world.
 //
-// A column that fits its window stands still. A column that does not is moved by a render
-// translation, only when its offset has changed by a whole unit, so the cost is a handful of
-// engine calls a second on the title screen and none anywhere else.
+// A column whose names fit the window stands still. A column that does not rolls on its own, moved
+// by a render translation only when its offset has changed by a whole unit, so the cost is a
+// handful of engine calls a second on the title screen and none anywhere else.
 
 #pragma once
 

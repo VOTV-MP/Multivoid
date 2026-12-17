@@ -99,8 +99,10 @@ bool ParseRevision(const std::string& val, int& out) {
     return true;
 }
 
-// `[Title] #RRGGBB apart`, both optional. Anything else after the bracket makes the line a name,
-// so a player whose name opens with a bracketed clan tag is not read as a section.
+// `[Title] #RRGGBB`, the colour optional. Anything else after the bracket makes the line a name,
+// so a player whose name opens with a bracketed clan tag is not read as a section. `apart` was a
+// word of the format before every section became a column: a published file may still carry it,
+// so it is accepted and ignored.
 bool ParseSectionHeader(const std::string& line, Section& out) {
     if (line.empty() || line[0] != '[') return false;
     const size_t close = line.find(']');
@@ -115,8 +117,7 @@ bool ParseSectionHeader(const std::string& line, Section& out) {
         while (j < line.size() && line[j] != ' ' && line[j] != '\t') ++j;
         if (j == i) break;
         const std::string tok = line.substr(i, j - i);
-        if (tok == "apart") s.apart = true;
-        else if (!ParseHexColour(tok, s.rgb)) return false;
+        if (tok != "apart" && !ParseHexColour(tok, s.rgb)) return false;
         i = j;
     }
     out = std::move(s);
@@ -232,6 +233,34 @@ bool RetiresCachedCopy(coop::net::lobby::ThanksFetch got, bool parsed) {
     (void)parsed;
 }
 
+// The roll draws one column per section, so the embedded file must parse into the four columns
+// it is written as: the team last with its four names, and no section header read as a name (a
+// header the parser refused would sit in a column as a line starting with a bracket).
+int SelftestEmbedded() {
+    std::string raw;
+    List l;
+    if (!EmbeddedBytes(raw) || !Parse(raw.data(), raw.size(), l)) {
+        UE_LOGE("thanks_list selftest FAIL: the embedded file does not parse");
+        return 1;
+    }
+    int bad = 0;
+    if (l.sections.size() != 4) {
+        UE_LOGE("thanks_list selftest FAIL: %zu sections in the embedded file, wanted 4", l.sections.size());
+        ++bad;
+    }
+    if (l.sections.empty() || l.sections.back().title != "Team" || l.sections.back().names.size() != 4) {
+        UE_LOGE("thanks_list selftest FAIL: the last section is not the team with 4 names");
+        ++bad;
+    }
+    for (const Section& s : l.sections)
+        for (const std::string& n : s.names)
+            if (!n.empty() && n[0] == '[') {
+                UE_LOGE("thanks_list selftest FAIL: a section header was read as a name: %s", n.c_str());
+                ++bad;
+            }
+    return bad;
+}
+
 // Un-gated, at Init: the interesting cases are a master serving a broken list and a master gone
 // quiet, and no drill stages either. A wrong verdict here does not crash -- it silently empties
 // every player's menu -- which is exactly the kind of decision that reads as working.
@@ -251,9 +280,10 @@ void RunSelftest() {
             ++bad;
         }
     }
+    bad += SelftestEmbedded();
     if (bad == 0)
-        UE_LOGI("thanks_list selftest: ALL PASS (%zu rows) -- only an explicit no-list retires a "
-                "cached copy", sizeof(rows) / sizeof(rows[0]));
+        UE_LOGI("thanks_list selftest: ALL PASS (%zu rows + the embedded file's columns) -- only an "
+                "explicit no-list retires a cached copy", sizeof(rows) / sizeof(rows[0]));
 }
 
 void FetchOnce(const std::string& masterUrl) {
