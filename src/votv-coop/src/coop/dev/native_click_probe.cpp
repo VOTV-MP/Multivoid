@@ -23,6 +23,7 @@
 #include "coop/dev/game_window.h"
 #include "coop/dev/posted_click.h"
 #include "ui/native_pointer.h"
+#include "ui/server_browser_surface.h"
 
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/fname_utils.h"
@@ -108,6 +109,8 @@ int         g_foreign = 0;
 PC::Aim     g_aim;
 const char* g_aimed = "n/a";
 Reading     g_read[kArmCount];
+bool        g_wasOpen = false;       // the browser was open at some arm's build, so a later close is not the first open
+bool        g_reopenAsked = false;   // the reopen of the current close was issued
 
 // What a box arm's two interceptors read from the delegates' parameter buffers. method is the commit byte of the last
 // commit, -1 before one.
@@ -410,6 +413,19 @@ void Tick(void* panel) {
 
         case Phase::Build: {
             if (!panel) return;
+            // The box_escape arm's Escape closes the browser, as it does for a player, and a widget on a hidden screen
+            // never lays out: every arm after it would end at the aim. The screen is opened again the way the MULTIPLAYER
+            // button opens it, once per close, and the arm waits for it.
+            if (ui::server_browser_surface::IsOpen()) {
+                g_wasOpen = true;
+                g_reopenAsked = false;
+            } else if (g_wasOpen) {
+                if (!g_reopenAsked) {
+                    g_reopenAsked = true;
+                    ui::server_browser_surface::Open();
+                }
+                return;
+            }
             for (int& n : g_hits) n = 0;
             for (int& n : g_hover) n = 0;
             g_foreign = g_clicks = g_waited = 0;
