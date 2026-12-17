@@ -4,6 +4,7 @@
 
 #include "ui/native_screen.h"
 
+#include "coop/dev/text_field_drill.h"
 #include "coop/text/utf8_codec.h"
 
 #include "ue_wrap/core/call.h"
@@ -206,8 +207,12 @@ Field* Create(void* parent, const wchar_t* hint, int32_t maxLen, float widthPx, 
     f->edit   = edit;
     f->maxLen = maxLen > 0 ? maxLen : 64;
     g_live.push_back(f);
-    if (!WC::BindDelegate(edit, L"OnTextChanged", &OnChanged) ||
-        !WC::BindDelegate(edit, L"OnTextCommitted", &OnCommitted))
+    const bool changed = WC::BindDelegate(edit, L"OnTextChanged", &OnChanged);
+    // The text-field drill's red arm leaves the commit unbound: a dev probe's switch on the production path, as the
+    // MULTIPLAYER button's click bind has.
+    const bool committed = coop::dev::text_field_drill::CommitOff() ||
+                           WC::BindDelegate(edit, L"OnTextCommitted", &OnCommitted);
+    if (!changed || !committed)
         UE_LOGE("[native_text_field] a text box's events could not be bound -- it types, but its Enter, Escape and cap "
                 "are not heard");
     return f;

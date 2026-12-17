@@ -62,6 +62,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/native_text_probe.cpp
     src/coop/dev/native_text_look.cpp
     src/coop/dev/native_click_probe.cpp
+    src/coop/dev/text_field_drill.cpp
     src/coop/dev/browser_filter_drill.cpp
     src/coop/dev/host_window_drill.cpp
     src/coop/dev/host_window_drill_read.cpp

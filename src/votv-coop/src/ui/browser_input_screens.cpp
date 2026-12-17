@@ -10,6 +10,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/session/session_manager.h"
 #include "coop/text/utf8_codec.h"
+#include "coop/dev/text_field_drill.h"
 #include "coop/input/input_owner.h"
 #include "ui/native_screen.h"
 #include "ui/native_screen_page.h"
@@ -299,6 +300,9 @@ void Confirm(Kind kind) {
         SetStatus(s, l10n::T("Type an address first -- host or host:port."), kBad);
         return;
     }
+    // The text-field drill reads what Enter confirmed and starts no connection (a dev probe's seam, as the
+    // MULTIPLAYER button's click bind has).
+    if (coop::dev::text_field_drill::TakeConfirm(value)) return;
     // ConnectDirect owns the refusal: it parses the address and answers false for a bad one, so
     // there is no second parser here. The password is this window's second box and is set
     // unconditionally: an empty box writes an empty string, which is both "this server has none"
@@ -487,6 +491,7 @@ bool Armed() {
 void OnMenuTick(void* menu, void* switcher) {
     if (!Armed() || !menu || !switcher) return;
     g_switcher = switcher;
+    coop::dev::text_field_drill::Tick(menu);
 
     if (menu != g_menu) {
         g_menu = menu;

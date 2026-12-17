@@ -686,6 +686,15 @@ CFG_FLAG(multiplayer_click_bind_off, "multiplayer_click_bind_off", "dev", false,
     "VOTVCOOP_MULTIPLAYER_CLICK_BIND_OFF",
     "The multiplayer_click_drill's red arm: the MULTIPLAYER button is injected without binding "
     "its click, so the posted click opens nothing and the drill says FAIL.")
+CFG_ENUM(text_field_drill, "text_field_drill", "dev", "off", "off|enter|escape", "VOTVCOOP_TEXT_FIELD_DRILL",
+    "Diagnostic drill, solo at the main menu, with drill_cursor on: opens the browser and its Direct connect window, "
+    "clicks the address box with a posted pointer, types 127.0.0.1:1 as posted characters and posts one key. 'enter' "
+    "says `rig: VERDICT text-field PASS` when the screen's confirm reads the typed address (and starts no connection), "
+    "FAIL when the Enter was read and none came. 'escape' says PASS when the window left for the browser with nothing "
+    "confirmed. Writes nothing to the ini.")
+CFG_FLAG(text_field_commit_off, "text_field_commit_off", "dev", false, "VOTVCOOP_TEXT_FIELD_COMMIT_OFF",
+    "The text_field_drill's red arm: every native text box is built without catching its OnTextCommitted, so Enter and "
+    "Escape reach nobody and the drill says FAIL.")
 CFG_FLAG(native_ui_probe_write, "native_ui_probe_write", "dev", false,
     "VOTVCOOP_NATIVE_UI_PROBE_WRITE",
     "RUNG 1 of native_ui_probe, and it WRITES: adds a throwaway UUserWidget to the "
