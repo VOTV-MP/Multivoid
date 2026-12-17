@@ -151,6 +151,8 @@ void HostReset() {
 }
 
 void HostTick(coop::net::Session& /*session*/) {
+    // The speaker's tone is its own row, not the host's: nothing is judged before the host knows they agree.
+    if (!ToneAgreed()) return;
     const double now = NowMs();
     auto& reg = coop::players::Registry::Get();
     void* const player = reg.Local();

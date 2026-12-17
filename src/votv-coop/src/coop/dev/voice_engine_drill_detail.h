@@ -21,8 +21,16 @@ inline bool IsRadioArm() { return ArmOf() >= Arm::Radio; }
 constexpr int kSpeakerSlot = 1;   // the first client speaks; later clients are bystanders
 constexpr int kRadioBurst = 50;   // the radio arms' burst: exactly this many frames, then the stop marker
 
-// The tone the speaker sends and the host reads (the voice_engine_tone_hz row, 3000 in every arm's args).
+// The tone the speaker sends and the host reads (the voice_engine_tone_hz row, 3000 in every arm's args). The two peers each resolve the
+// row for themselves, so the speaker says its value in a marker (ToneSend) and the host judges only once it has it and it is equal (ToneAgreed).
 float ToneHz();
+
+// The non-radio arms. ToneInit: the marker door opens, before the session is up. ToneSend: the speaker says its Hz, until it is sent.
+// ToneAgreed: the host's gate: false until the speaker's word is here, and false with INVALID when it differs from the host's own.
+void ToneInit();
+void ToneSend(coop::net::Session& session);
+bool ToneAgreed();
+void ToneReset();
 
 // A monotonic millisecond clock (steady_clock), any thread.
 double NowMs();

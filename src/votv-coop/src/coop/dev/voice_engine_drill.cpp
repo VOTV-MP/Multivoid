@@ -6,6 +6,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/drill_marker.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/roster.h"
@@ -65,6 +66,43 @@ float ToneHz() {
     return hz;
 }
 
+namespace {
+constexpr coop::dev::drill_marker::Tag kToneTag = coop::dev::drill_marker::Tag::kVoiceTone;
+bool g_toneInit = false;
+bool g_toneSent = false;
+bool g_toneWaitSaid = false;
+}  // namespace
+
+void ToneInit() {
+    if (g_toneInit) return;
+    g_toneInit = true;
+    coop::dev::drill_marker::Enable();
+}
+
+void ToneSend(coop::net::Session& session) {
+    if (!g_toneSent) g_toneSent = coop::dev::drill_marker::Send(session, kToneTag, static_cast<uint32_t>(ToneHz()));
+}
+
+bool ToneAgreed() {
+    namespace DM = coop::dev::drill_marker;
+    if (DM::Count(kToneTag) == 0) {
+        if (!g_toneWaitSaid) {
+            g_toneWaitSaid = true;
+            Info("waiting for the speaker's tone before judging anything");
+        }
+        return false;
+    }
+    const uint32_t theirs = DM::Last(kToneTag), mine = static_cast<uint32_t>(ToneHz());
+    if (theirs == mine) return true;
+    Invalid("the host listens at %u Hz, the speaker sends %u Hz", mine, theirs);
+    return false;
+}
+
+void ToneReset() {
+    g_toneSent = false;
+    g_toneWaitSaid = false;
+}
+
 // The clock voice_engine_play stamps a spurt's first frame with (std::chrono::steady_clock), so the two subtract.
 double NowMs() {
     using namespace std::chrono;
@@ -109,7 +147,9 @@ bool g_speakerSaid = false;
 
 void Tick(coop::net::Session* session) {
     if (detail::ArmOf() == detail::Arm::Off) return;
-    if (detail::IsRadioArm()) detail::RadioInit();   // before the session is up: a marker that arrives first is not lost
+    // Before the session is up: a marker that arrives first is not lost.
+    if (detail::IsRadioArm()) detail::RadioInit();
+    else detail::ToneInit();
     if (!session || !session->connected() || detail::Over()) return;
     if (coop::roster::LocalIsHost()) {
         if (detail::IsRadioArm()) detail::RadioHostTick(*session);
@@ -124,6 +164,7 @@ void Tick(coop::net::Session* session) {
             detail::Info("speaker (slot %u): the test tone goes through the capture's own path", static_cast<unsigned>(me));
         }
         if (detail::IsRadioArm()) detail::RadioClientTick(*session);
+        else detail::ToneSend(*session);
     } else if (!g_bystanderMuted && coop::voice_chat::Enabled()) {
         g_bystanderMuted = true;
         coop::voice_chat::SetMuted(true);
@@ -136,6 +177,7 @@ void OnDisconnect() {
     detail::WalkReset();
     detail::PlanReset();
     detail::CamcorderReset();
+    detail::ToneReset();
     detail::RadioReset();
     detail::Rearm();
     g_bystanderMuted = false;

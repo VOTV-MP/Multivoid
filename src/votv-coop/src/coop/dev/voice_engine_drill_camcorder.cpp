@@ -267,6 +267,11 @@ bool CamcorderStep(void* player, bool spurtOpened) {
         }
         return false;
     case Phase::Record:
+        // The recording's own end (the game stopped it, or the manager went) ends the wait: the spurts that were to open inside it did not.
+        if (!manager || Bool(manager, L"bIsRecording") != 1) {
+            Invalid("the camcorder stopped with %d of 2 spurts", g.opened + (spurtOpened ? 1 : 0));
+            return true;
+        }
         if (spurtOpened && ++g.opened == 2) {
             void* const fn = manager ? R::FindDispatchFunctionCached(R::ClassOf(manager), L"stopRecord") : nullptr;
             Info("the manager's stopRecord ran=%d", fn && R::CallFunction(manager, fn, nullptr) ? 1 : 0);
