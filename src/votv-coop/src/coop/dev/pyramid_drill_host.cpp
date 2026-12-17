@@ -100,8 +100,16 @@ bool ClientFailed() {
     return true;
 }
 
+// The client's INVALID ends the host's run too: its own bound ran out, and the host's wait would only be dead time.
+bool ClientInvalid() {
+    std::string why;
+    if (!Rest("c-invalid ", &why)) return false;
+    Invalid(("the client says INVALID: " + why).c_str());
+    return true;
+}
+
 void HostStep(coop::net::Session& s) {
-    if (g_h != HS::Start && ClientFailed()) return;
+    if (g_h != HS::Start && (ClientFailed() || ClientInvalid())) return;
     switch (g_h) {
     case HS::Start:
         if (!HostMayStart(s) || !Seen("c-ready") || !Watch()) return;
@@ -140,7 +148,7 @@ void HostStep(coop::net::Session& s) {
     }
     case HS::WaitClient: {
         if (!Seen("c-pass")) {
-            Late("the client never said its word");
+            Late("the client never said its word", kHostWaitClientMs);
             return;
         }
         const PS::DrillReads r = PS::ReadForDrill();

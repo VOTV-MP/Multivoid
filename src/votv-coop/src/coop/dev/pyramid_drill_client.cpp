@@ -1,4 +1,4 @@
-// coop/dev/pyramid_drill_client.cpp -- the client's steps of the pyramid drill: its own POST watches on the five brain bodies
+// coop/dev/pyramid_drill_client.cpp -- the client's steps of the pyramid drill: its own POST watches on the four brain bodies
 // (a POST fires only for a body that ran), the host's word that the wisp's gather ran, and the judge over the lane's counts;
 // see coop/dev/pyramid_drill.h. The log, chat and verdict are pyramid_drill.cpp.
 
@@ -53,7 +53,7 @@ bool Watch() {
     sg::ResolvePendingNames();
     for (size_t i = 0; i < PS::kBrainRowCount; ++i)
         if (!g_watched[i] || !sg::NameWatchLive(PS::BrainRow(i), kTagBodyBase + static_cast<int>(i))) return false;
-    return true;
+    return PS::WatchesLive();  // and the lane's own refusals stand, or a body running first would be the drill's false FAIL
 }
 
 void ClientStep() {
@@ -61,10 +61,14 @@ void ClientStep() {
         Invalid("the host failed first");
         return;
     }
+    if (g_c != CS::Start && Seen("h-invalid")) {
+        Invalid("the host said INVALID first");
+        return;
+    }
     switch (g_c) {
     case CS::Start:
         if (!ClientMayStart() || !Watch()) return;
-        Fact("the five brain bodies are watched for a POST; the client's world is ready");
+        Fact("the four brain bodies are watched for a POST and the lane's watches stand; the client's world is ready");
         Say("c-ready");
         CGo(CS::WaitHost);
         return;

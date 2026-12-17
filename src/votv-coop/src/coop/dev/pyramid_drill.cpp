@@ -69,6 +69,9 @@ bool Rest(const std::string& prefix, std::string* rest) { return DC::SeenRestOf(
 void Invalid(const char* why) {
     if (g_ended) return;
     RV::Say(Tag(), RV::Outcome::Invalid, "%s", why);
+    std::string word = coop::roster::LocalIsHost() ? "h-invalid " : "c-invalid ";
+    word += std::string(why).substr(0, kMaxReason);
+    Say(word);
     g_ended = true;
 }
 
