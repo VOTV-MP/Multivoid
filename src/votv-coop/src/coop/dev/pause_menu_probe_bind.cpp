@@ -12,6 +12,7 @@
 
 #include "pause_menu_probe_detail.h"
 
+#include "coop/dev/bound_delegate.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
@@ -33,6 +34,7 @@ namespace {
 namespace R  = ue_wrap::reflection;
 namespace GT = ue_wrap::game_thread;
 namespace SG = ue_wrap::script_gate;
+namespace BD = coop::dev::bound_delegate;
 namespace F  = ue_wrap::facts;
 using Clock = std::chrono::steady_clock;
 
@@ -49,18 +51,6 @@ UE_FACT_FN(kRowMaxValue, "pause_menu_probe", L"Slider", L"SetMaxValue", Declared
 
 // The steady-state window the candidates are counted over before one is bound.
 constexpr auto kWindow = std::chrono::seconds(60);
-
-// FScriptDelegate: a weak object pointer and the function's name. A multicast delegate is the array of them.
-struct ScriptDelegate {
-    int32_t objectIndex;
-    int32_t objectSerial;
-    R::FName functionName;
-};
-struct MulticastDelegate {
-    ScriptDelegate* data;
-    int32_t num;
-    int32_t max;
-};
 
 struct Cand {
     const F::Function* row;
@@ -91,14 +81,6 @@ F::Resolved g_btnFn, g_sldFn;
 std::unordered_map<void*, int> g_btnRow, g_sldRow;
 int g_hits = 0, g_lastRow = -1, g_passed = 0;
 float g_lastFloat = 0.f;
-int g_slotsLost = 0;
-
-struct Saved {
-    MulticastDelegate* md;
-    MulticastDelegate orig;
-};
-std::vector<Saved> g_saved;
-std::vector<ScriptDelegate> g_buf;  // reserved once, never grown: the delegates point into it
 
 void OnCand(void* /*self*/, void* fn, void* /*params*/) {
     for (Cand& c : g_c)
@@ -147,10 +129,10 @@ void LogSeen(const char* name, const Seen& s) {
 // block.
 // reflection::CallFunction calls that entry, not the detour's trampoline.
 int Broadcast(void* widget, int32_t off, void* parms) {
-    const auto* md = reinterpret_cast<const MulticastDelegate*>(static_cast<uint8_t*>(widget) + off);
+    const auto* md = reinterpret_cast<const BD::MulticastDelegate*>(static_cast<uint8_t*>(widget) + off);
     int fired = 0;
     for (int32_t i = 0; i < md->num && md->data; ++i) {
-        const ScriptDelegate e = md->data[i];
+        const BD::ScriptDelegate e = md->data[i];
         void* obj = R::ResolveWeakObject(e.objectIndex, e.objectSerial);
         if (!obj) continue;
         void* declaring = nullptr;
@@ -162,42 +144,10 @@ int Broadcast(void* widget, int32_t off, void* parms) {
     return fired;
 }
 
-// Appends (widget, fnName) to the widget's delegate: into the engine's array when it has room, else into
-// the buffer we own when it holds nothing. The original three words are kept to be written back.
-bool BindOne(void* widget, int32_t off, const ScriptDelegate& entry) {
-    auto* md = reinterpret_cast<MulticastDelegate*>(static_cast<uint8_t*>(widget) + off);
-    g_saved.push_back({md, *md});
-    if (md->num < md->max && md->data) {
-        md->data[md->num++] = entry;
-        return true;
-    }
-    if (md->max == 0 && md->num == 0 && g_buf.size() < g_buf.capacity()) {
-        g_buf.push_back(entry);
-        md->data = &g_buf.back();
-        md->num = 1;
-        md->max = 1;
-        return true;
-    }
-    ++g_slotsLost;
-    return false;
-}
-
-void Restore() {
-    for (const Saved& s : g_saved) *s.md = s.orig;
-    g_saved.clear();
-    g_buf.clear();
-}
-
-// The delegate entry binding `widget` to the function named `fnName`.
-ScriptDelegate EntryFor(void* widget, const R::FName& fnName) {
-    const int32_t idx = R::InternalIndexOf(widget);
-    return ScriptDelegate{idx, R::AllocateSlotSerial(idx), fnName};
-}
-
 // The interceptors and the pool, taken down; the delegates are written back first so that no engine array
 // points into the buffer we own when the widgets can next be destroyed.
 void Unbind() {
-    Restore();
+    BD::Restore();
     if (g_btnFn) GT::UnregisterInterceptor(g_btnFn.Fn(), &OnButtonPress);
     if (g_sldFn) GT::UnregisterInterceptor(g_sldFn.Fn(), &OnSliderMove);
     g_btnFn = {};
@@ -313,8 +263,7 @@ Step Advance(const char** why) {
     }
     g_btnFn = btn->fn;
     g_sldFn = sld->fn;
-    g_buf.clear();
-    g_buf.reserve(static_cast<size_t>(n) * (kButtons + 1));
+    BD::Reserve(static_cast<size_t>(n) * (kButtons + 1));
     for (int i = 0; i < n; ++i) {
         for (int k = 0; k < kButtons; ++k) g_btnRow[rows::ButtonAt(i, k)] = i;
         g_sldRow[rows::SliderAt(i)] = i;
@@ -323,10 +272,11 @@ Step Advance(const char** why) {
     UE_LOGI("pmprobe m5 interceptors registered=%d", taken ? 1 : 0);
     if (!taken) { *why = "an interceptor was not taken"; return Step::Failed; }
     for (int i = 0; i < n; ++i) {
-        for (int k = 0; k < kButtons; ++k) BindOne(rows::ButtonAt(i, k), onClicked, EntryFor(rows::ButtonAt(i, k), btnName));
-        BindOne(rows::SliderAt(i), onSlide, EntryFor(rows::SliderAt(i), sldName));
+        for (int k = 0; k < kButtons; ++k)
+            BD::BindOne(rows::ButtonAt(i, k), onClicked, BD::EntryFor(rows::ButtonAt(i, k), btnName));
+        BD::BindOne(rows::SliderAt(i), onSlide, BD::EntryFor(rows::SliderAt(i), sldName));
     }
-    if (g_slotsLost > 0) { *why = "a delegate had no room and no buffer"; return Step::Failed; }
+    if (BD::SlotsLost() > 0) { *why = "a delegate had no room and no buffer"; return Step::Failed; }
     int wrong = 0, presses = 0;
     for (int i = 0; i < n; ++i) {
         for (int k = 0; k < kButtons; ++k, ++presses)
@@ -336,7 +286,7 @@ Step Advance(const char** why) {
     }
     UE_LOGI("pmprobe m5 presses=%d exactly_one_hit=%d wrong=%d; calls by widgets that are not ours passed through=%d",
             presses, presses - wrong, wrong, g_passed);
-    const size_t bound = g_saved.size();
+    const size_t bound = BD::Bound();
     Unbind();
     UE_LOGI("pmprobe m5 restored: delegates written back=%zu", bound);
     if (wrong != 0) *why = "a press did not reach the interceptor exactly once";
