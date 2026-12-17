@@ -104,7 +104,7 @@ inline void* ReadPtr(void* base, int32_t off) {
 // window it happened in, so no foreground test is needed. Either browser counts as already open, and which one this
 // click opens is not decided here: the browser surface is the one owner of both questions, since the recovery paths in
 // the session runtime ask them too. The menu is hidden while a join is in progress, so a click then is refused.
-void OnMultiplayerClicked(void* /*button*/) {
+void OnMultiplayerClicked(void* /*button*/, void* /*params*/) {
     if (ui::server_browser_surface::IsOpen() || coop::join_progress::Active()) return;
     UE_LOGI("multiplayer_menu: MULTIPLAYER clicked -> opening server browser");
     ui::server_browser_surface::Open();

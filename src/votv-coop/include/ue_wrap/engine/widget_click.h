@@ -1,12 +1,14 @@
-// ue_wrap/engine/widget_click.h -- a UButton's click arrives as a call we catch, not a state we poll.
+// ue_wrap/engine/widget_click.h -- a widget's delegate arrives as a call we catch, not a state we poll.
 //
-// A UButton's OnClicked is a dynamic multicast delegate: an array of (object, function name) entries the engine
-// walks, through ProcessEvent, when Slate completes a press and release on the button. BindClicked appends one entry
-// that names the button itself and `Widget.ForceLayoutPrepass`, a function the game never dispatches (no caller in
-// our source, no ForceLayoutPrepass call anywhere in the game's Blueprint corpus, and the probe runs counted foreign
-// calls of it at 0). One game_thread interceptor on that function finds `self` in the table of our bound buttons,
-// calls the button's callback and cancels the dispatch; any other widget's call passes untouched. A foreign call
-// costs a scan of at most kMaxBound pointers, and the function is silent.
+// A UButton's OnClicked and an EditableTextBox's OnTextChanged / OnTextCommitted are dynamic multicast delegates: arrays
+// of (object, function name) entries the engine walks, through ProcessEvent, when Slate raises the event. BindDelegate
+// appends one entry that names the widget itself and a function the game never dispatches (no caller in our source, no
+// call anywhere in the game's Blueprint corpus, and the probe runs counted foreign calls of each at 0), a different one
+// per delegate so the catcher knows which fired: OnClicked and OnTextCommitted name `Widget.ForceLayoutPrepass`,
+// OnTextChanged names `Widget.InvalidateLayoutAndVolatility`. One game_thread interceptor per such function finds
+// (`self`, that function) in the table of our bound delegates, calls the handler with the delegate's own parameter
+// buffer and cancels the dispatch; any other widget's call passes untouched. A foreign call costs a scan of at most
+// kMaxBound pointers, and both functions are silent.
 //
 // The entry sits in an ENGINE-allocated array (the engine frees it with the widget), grown the way
 // save_record::ReplaceArray grows any engine TArray. Engine-wrapper layer (principle 7): no gameplay, no coop state.
@@ -16,17 +18,30 @@
 
 namespace ue_wrap::widget_click {
 
-// The most buttons bound at once; a full table refuses the next bind with one error line.
+// The most delegates bound at once; a full table refuses the next bind with one error line.
 inline constexpr int kMaxBound = 32;
 
-// Binds `button`'s OnClicked to the catcher and records `onClicked` as its callback, called on the game thread inside
-// the click's dispatch. Registers the interceptor on the first bind. A button already bound is left as it is (true).
-// False, with the reason logged, when the class, the property, the function, its name or the interceptor did not
-// resolve, the table is full of live buttons, or the engine array could not be grown; nothing is bound then.
-bool BindClicked(void* button, void (*onClicked)(void* button));
+// Called on the game thread inside the delegate's dispatch. `params` is the delegate's own parameter buffer, untouched
+// (OnClicked has none; OnTextChanged carries an FText at +0; OnTextCommitted an FText at +0 and the commit method
+// byte at +ftext_utils::kFTextSize), and may be null: a handler that reads it checks.
+using Handler = void (*)(void* widget, void* params);
 
-// Drops `button` from the table. The engine's array keeps its entry, which is harmless: the call is no longer caught,
-// so the real ForceLayoutPrepass runs once on a click, a layout prepass that changes nothing.
+// Binds `widget`'s delegate named `property` (L"OnClicked", L"OnTextChanged" or L"OnTextCommitted") to the catcher and
+// records `handler` for it. Registers the target's interceptor on its first bind. A delegate already bound is left as
+// it is (true). False, with the reason logged, when the property is not one of these, the class, the offset, the
+// function or its name did not resolve, the table is full of live entries, or the engine array could not be grown;
+// nothing is bound then.
+bool BindDelegate(void* widget, const wchar_t* property, Handler handler);
+
+// BindDelegate for a button's OnClicked.
+bool BindClicked(void* button, Handler onClicked);
+
+// Drops `widget`'s entry for `property` from the table. The engine's array keeps its entry, which is harmless: the call
+// is no longer caught, so the real function runs once per event, a layout call that changes nothing. Touches no engine
+// object, so it is safe on a widget that died with its menu.
+void UnbindDelegate(void* widget, const wchar_t* property);
+
+// UnbindDelegate for a button's OnClicked.
 void UnbindClicked(void* button);
 
 }  // namespace ue_wrap::widget_click
