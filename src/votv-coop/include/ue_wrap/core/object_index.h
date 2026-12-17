@@ -90,33 +90,35 @@ uint64_t ClassListingId(void* cls);
 // classes of one name, the first still standing. Game thread.
 void* ClassByName(const wchar_t* name);
 
-// The one observer of the class set and of births (the scan hub): a class's first instance
-// appeared, its last one went, an instance was born (after the class callback, when both fire).
-// Called from Drain; seeded objects appear only through OnClassAppeared.
-struct Observer {
-    void* ctx;
-    void (*OnClassAppeared)(void* ctx, void* cls, void* firstObj);
-    void (*OnClassGone)(void* ctx, void* cls);
-    void (*OnObjectCreated)(void* ctx, void* obj, void* cls, int32_t index);
-};
-void SetObserver(const Observer& o);
-
-// Every birth and death of a listed object, at the drain that applies it, for a consumer that keeps its own
-// index of a few classes as current as this one: after the observer's callbacks for a birth, before the
-// unlink for a death, which carries the class the slot was listed under (a tenant replaced before its own
-// death drained is reported dead too). Seeded objects are not reported, so a listener enumerates what it
-// needs with ForEachInstance when it starts. A death's object may already be freed: compare its pointer,
-// never read through it. A callback must not create or destroy objects. Any number; a second add of the
-// same callbacks is a no-op; false only for a listener with no callback. Game thread. Source keeps entity listeners the same way
-// (reference/source-sdk-2013/src/game/server/entitylist.h:343, IEntityListener).
+// Every birth and death of a listed object, and every class's first appearance and last departure, at the drain
+// that applies it, for a consumer that keeps its own index of a few classes as current as this one. Each
+// listener is called in registration order, and an event is delivered in one order to all of them:
+//   a birth that makes its class's count 1: every OnClassAppeared (the class, with that first instance), then
+//     every OnCreated;
+//   a death, or a slot's tenant replaced before its own death drained: every OnDeleted, then the unlink, then,
+//     when the class lost its last instance, every OnClassGone.
+// OnDeleted carries the class the slot was listed under. Seeded objects are not reported as births: the seed
+// walk calls OnClassAppeared once per class with its first instance, and a listener enumerates the instances
+// it needs with ForEachInstance when it starts. A late listener meets every listed class once at its add (each
+// class with a readable instance, the same pair the seed gives), then the live ones; a listener added before
+// the seed hears them from the seed walk, not twice. A death's object may already be freed: compare its pointer,
+// never read through it. A callback must not create or destroy objects. Any number; a second add of the same
+// five callbacks and ctx is a no-op; false for a listener with no callback, and inside a drain (the drain walks
+// the list by position). Game thread.
 struct Listener {
+    // The engine keeps its own create and delete listeners as lists (FUObjectCreateListener, ported in
+    // ue_wrap/core/uobject_listeners; UE4SS registers on them at reference/RE-UE4SS/UE4SS/src/GUI/LiveView.cpp:809), and
+    // Source keeps entity listeners the same way (reference/source-sdk-2013/src/game/server/entitylist.h:343,
+    // IEntityListener).
     void* ctx;
     void (*OnCreated)(void* ctx, void* obj, void* cls, int32_t index);
     void (*OnDeleted)(void* ctx, void* obj, void* cls, int32_t index);
+    void (*OnClassAppeared)(void* ctx, void* cls, void* firstObj) = nullptr;
+    void (*OnClassGone)(void* ctx, void* cls) = nullptr;
 };
 bool AddListener(const Listener& l);
 
-// Take back a listener added with the same three fields: false when none matches, and inside a drain (a callback may not
+// Take back a listener added with the same five fields: false when none matches, and inside a drain (a callback may not
 // change the list the drain is walking). For a short-lived reader, such as a drill waiting on one birth. Game thread.
 bool RemoveListener(const Listener& l);
 

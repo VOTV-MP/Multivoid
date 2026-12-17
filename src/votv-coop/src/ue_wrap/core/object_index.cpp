@@ -43,7 +43,6 @@ size_t                                   g_pendingHead = 0;
 bool                                     g_installed = false;
 bool                                     g_seeded = false;
 bool                                     g_draining = false;  // a drain's callbacks run inside it
-Observer                                 g_observer{};
 // The listeners, called in registration order. Game thread. Unbounded, as Source's entity list keeps its
 // listeners (reference/source-sdk-2013/src/game/server/entitylist.h:82, a CUtlVector): a fixed table of four
 // refused the fifth consumer at boot, and a refused consumer silently stops seeing births.
@@ -231,6 +230,21 @@ Tenant TenantOf(int32_t index, void* obj, void* cls) {
     return LiveTenant(R::ClassOf(obj), cls);
 }
 
+// Every listener's class callback, in registration order: the one fan-out for the seed, a birth and a death.
+void NotifyClassAppeared(void* cls, void* firstObj) {
+    for (size_t i = 0; i < g_listeners.size(); ++i)
+        if (g_listeners[i].OnClassAppeared) g_listeners[i].OnClassAppeared(g_listeners[i].ctx, cls, firstObj);
+}
+void NotifyClassGone(void* cls) {
+    for (size_t i = 0; i < g_listeners.size(); ++i)
+        if (g_listeners[i].OnClassGone) g_listeners[i].OnClassGone(g_listeners[i].ctx, cls);
+}
+
+bool SameListener(const Listener& a, const Listener& b) {
+    return a.ctx == b.ctx && a.OnCreated == b.OnCreated && a.OnDeleted == b.OnDeleted &&
+           a.OnClassAppeared == b.OnClassAppeared && a.OnClassGone == b.OnClassGone;
+}
+
 void ApplyCreated(const Event& ev) {
     // A birth whose object died before this drain is skipped, and so is one whose slot and address
     // a new object of another class has taken since; the successor's own event follows.
@@ -249,14 +263,11 @@ void ApplyCreated(const Event& ev) {
         void* const goneObj = s.obj;
         for (size_t i = 0; i < g_listeners.size(); ++i)
             if (g_listeners[i].OnDeleted) g_listeners[i].OnDeleted(g_listeners[i].ctx, goneObj, gone, ev.index);
-        if (Unlink(ev.index) && g_observer.OnClassGone) g_observer.OnClassGone(g_observer.ctx, gone);
+        if (Unlink(ev.index)) NotifyClassGone(gone);
     }
     Link(ev.index, ev.obj, ev.cls);
     ++g_births;
-    if (g_classes[ev.cls].count == 1 && g_observer.OnClassAppeared)
-        g_observer.OnClassAppeared(g_observer.ctx, ev.cls, ev.obj);
-    if (g_observer.OnObjectCreated)
-        g_observer.OnObjectCreated(g_observer.ctx, ev.obj, ev.cls, ev.index);
+    if (g_classes[ev.cls].count == 1) NotifyClassAppeared(ev.cls, ev.obj);
     for (size_t i = 0; i < g_listeners.size(); ++i)
         if (g_listeners[i].OnCreated) g_listeners[i].OnCreated(g_listeners[i].ctx, ev.obj, ev.cls, ev.index);
 }
@@ -269,7 +280,7 @@ void ApplyDeleted(const Event& ev) {
     ++g_deaths;
     for (size_t i = 0; i < g_listeners.size(); ++i)
         if (g_listeners[i].OnDeleted) g_listeners[i].OnDeleted(g_listeners[i].ctx, ev.obj, cls, ev.index);
-    if (Unlink(ev.index) && g_observer.OnClassGone) g_observer.OnClassGone(g_observer.ctx, cls);
+    if (Unlink(ev.index)) NotifyClassGone(cls);
 }
 
 // The first instance of `cls` whose memory may be read and which is still of `cls` (TenantOf). The
@@ -301,8 +312,7 @@ void Seed() {
         void* cls = R::ClassOf(obj);
         if (!cls) continue;
         Link(i, obj, cls);
-        if (g_classes[cls].count == 1 && g_observer.OnClassAppeared)
-            g_observer.OnClassAppeared(g_observer.ctx, cls, obj);
+        if (g_classes[cls].count == 1) NotifyClassAppeared(cls, obj);
     }
     g_seeded = true;
     g_summarySince = std::chrono::steady_clock::now();
@@ -404,14 +414,29 @@ size_t DrainAll() {
     return applied;
 }
 
+namespace {
+// A listener added after the seed meets every listed class once, as the seed gave it to the listeners of the
+// time. Its callback may not change the list, so the replay holds the drain flag like a drain does.
+void ReplayClassesTo(const Listener& l) {
+    struct Draining {
+        Draining() { g_draining = true; }
+        ~Draining() { g_draining = false; }
+    } draining;
+    ForEachClass([](void* c, void* cls, void* firstObj) {
+        const Listener* x = static_cast<const Listener*>(c);
+        x->OnClassAppeared(x->ctx, cls, firstObj);
+    }, const_cast<Listener*>(&l));
+}
+}  // namespace
+
 bool AddListener(const Listener& l) {
     UE_ASSERT_GAME_THREAD("object_index::AddListener");
-    if (!l.OnCreated && !l.OnDeleted) return false;
+    if (!l.OnCreated && !l.OnDeleted && !l.OnClassAppeared && !l.OnClassGone) return false;
+    if (g_draining) return false;   // the drain walks the list by position
     for (size_t i = 0; i < g_listeners.size(); ++i)
-        if (g_listeners[i].ctx == l.ctx && g_listeners[i].OnCreated == l.OnCreated &&
-            g_listeners[i].OnDeleted == l.OnDeleted)
-            return true;  // registered already
+        if (SameListener(g_listeners[i], l)) return true;  // registered already
     g_listeners.push_back(l);
+    if (l.OnClassAppeared && g_seeded) ReplayClassesTo(l);
     return true;
 }
 
@@ -419,8 +444,7 @@ bool RemoveListener(const Listener& l) {
     UE_ASSERT_GAME_THREAD("object_index::RemoveListener");
     if (g_draining) return false;   // the drain walks the list by position
     for (size_t i = 0; i < g_listeners.size(); ++i)
-        if (g_listeners[i].ctx == l.ctx && g_listeners[i].OnCreated == l.OnCreated &&
-            g_listeners[i].OnDeleted == l.OnDeleted) {
+        if (SameListener(g_listeners[i], l)) {
             g_listeners.erase(g_listeners.begin() + static_cast<ptrdiff_t>(i));
             return true;
         }
@@ -475,8 +499,6 @@ size_t ForEachInstanceOfKind(void* base, InstanceFn fn, void* ctx) {
     for (void* cls : classes) n += ForEachInstance(cls, fn, ctx);
     return n;
 }
-
-void SetObserver(const Observer& o) { g_observer = o; }
 
 uint64_t ClassSetVersion() { return g_classSetVersion; }
 
@@ -553,7 +575,7 @@ void DebugUnlinkSlot(int32_t index) {
     const Slot& s = g_slots[static_cast<size_t>(index)];
     if (!s.obj) return;
     void* const gone = s.cls;
-    if (Unlink(index) && g_observer.OnClassGone) g_observer.OnClassGone(g_observer.ctx, gone);
+    if (Unlink(index)) NotifyClassGone(gone);
 }
 
 void DebugApplyCreate(void* obj, void* cls, int32_t index) {
@@ -634,6 +656,54 @@ bool RunSelftest() {
     ok(LiveTenant(a, a) == Tenant::Named, "a live tenant of the named class is the named one: a successor of the same class is alive");
     ok(LiveTenant(b, a) == Tenant::Recycled, "another class in the same slot at the same address is not the named tenant: dead");
     ok(IsDeadTenant(&fakeOther, kSlotA, a), "a slot the array does not hold is dead, through the real read");
+
+    // The listener list, with fake listeners and no engine: class callbacks reach every listener in registration order,
+    // a duplicate add is a no-op, a remove takes its own listener alone, and a drain refuses a change. A birth and the
+    // add-time replay need the object array, so the fan-out is driven through the two notify functions every path calls,
+    // and the replay is left to the rig (a listener added before the seed hears nothing at its add).
+    {
+        static int appearedA = 0, appearedB = 0, goneA = 0, goneB = 0, orderN = 0;
+        static char order[8] = {};
+        struct Fake {
+            static void AppearedA(void*, void*, void*) { ++appearedA; if (orderN < 8) order[orderN++] = 'A'; }
+            static void AppearedB(void*, void*, void*) { ++appearedB; if (orderN < 8) order[orderN++] = 'B'; }
+            static void GoneA(void*, void*) { ++goneA; }
+            static void GoneB(void*, void*) { ++goneB; }
+            static void Created(void*, void*, void*, int32_t) {}
+        };
+        static char ctxA, ctxB;
+        const Listener la{&ctxA, nullptr, nullptr, &Fake::AppearedA, &Fake::GoneA};
+        const Listener lb{&ctxB, nullptr, nullptr, &Fake::AppearedB, &Fake::GoneB};
+        const Listener la2{&ctxA, nullptr, nullptr, &Fake::AppearedB, &Fake::GoneA};  // la's ctx and old three, other class callback
+        const Listener plain{&ctxA, &Fake::Created, nullptr};
+        const size_t listenersBefore = g_listeners.size();
+
+        ok(!AddListener(Listener{&ctxA, nullptr, nullptr}), "a listener with no callback is refused");
+        ok(AddListener(la) && AddListener(la), "a listener with class callbacks is added, and a repeat add answers true");
+        ok(g_listeners.size() == listenersBefore + 1, "a repeat add of the same five fields adds no entry");
+        ok(AddListener(lb) && AddListener(plain) && AddListener(la2), "a second listener, a birth-only listener and a differing one are added");
+        ok(g_listeners.size() == listenersBefore + 4, "a listener differing in a class callback only is its own entry");
+        ok(RemoveListener(la2) && !RemoveListener(la2), "a listener is removed once, by all five fields");
+        ok(g_seeded || (appearedA == 0 && appearedB == 0), "an add with no seed behind it replays nothing");
+
+        NotifyClassAppeared(a, b);
+        ok(appearedA == 1 && appearedB == 1, "both listeners hear a class appearance");
+        ok(orderN == 2 && order[0] == 'A' && order[1] == 'B', "they hear it in registration order");
+        NotifyClassGone(a);
+        ok(goneA == 1 && goneB == 1, "both listeners hear a class's departure");
+
+        g_draining = true;
+        ok(!AddListener(la2) && !RemoveListener(lb), "inside a drain an add and a remove are refused");
+        g_draining = false;
+
+        ok(RemoveListener(la), "the first listener is removed");
+        NotifyClassAppeared(a, b);
+        NotifyClassGone(a);
+        ok(appearedA == 1 && goneA == 1 && appearedB == 2 && goneB == 2,
+           "after one is removed the other still hears both calls");
+        ok(RemoveListener(lb) && RemoveListener(plain) && g_listeners.size() == listenersBefore,
+           "the test leaves no listener behind");
+    }
 
     // Nothing of the fakes stays: the log is append-only for every other reader, and nothing has read the
     // entries added here, so they are cut off again. The unlist number stays moved, as after any unlisting.

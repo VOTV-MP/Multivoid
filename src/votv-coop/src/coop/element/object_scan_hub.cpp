@@ -132,10 +132,12 @@ void OnObjectCreated(void*, void* obj, void* cls, int32_t idx) {
     if (it != g_classBits.end() && it->second) g_births.push_back(Birth{obj, idx, cls});
 }
 
+// One listener among the index's others. A hub that registers after the seed meets every listed class once at its
+// add (before any row exists, so every verdict is 0, and the rows' own reclassify takes the real ones).
 void EnsureObserver() {
     if (g_observerSet) return;
-    g_observerSet = true;
-    OI::SetObserver(OI::Observer{nullptr, &OnClassAppeared, &OnClassGone, &OnObjectCreated});
+    g_observerSet = OI::AddListener(OI::Listener{nullptr, &OnObjectCreated, nullptr, &OnClassAppeared, &OnClassGone});
+    if (!g_observerSet) UE_LOGE("scan_hub: the object index refused the hub's listener (a drain was running); the next Register retries");
 }
 
 // Re-take the verdict of the rows in `mask` over every class the index holds.
