@@ -52,7 +52,7 @@ DWORD WINAPI PropReapTestThread(LPVOID /*arg*/) {
 
 // ---- re-seed snapshot-completeness probe -----------------------------------
 //
-// Settle 25 s -- past VOTV's boot-time `open untitled_1` level travel -- then run
+// Settle 25 s -- past VOTV's boot-time travel to untitled_1 -- then run
 // ReSeedKnownKeyedProps on the game thread and log how many NEW live keyed props it adds. A
 // large number means the boot seed ran on the pre-travel world and missed the story map's
 // placed props.

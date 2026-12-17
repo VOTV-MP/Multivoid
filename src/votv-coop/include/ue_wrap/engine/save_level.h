@@ -4,12 +4,15 @@
 // level (untitled_1) or none opens on the save's mainMap, the map a new Sandbox world was given at creation (:395, and the
 // class default untitled_1 for every other save); any other saved level is a sub-level and opens as itself when
 // lib_C::isSublevelAllowed lets a save sit there, and the game ends where it does not. Both boots of ue_wrap/engine
-// (a saved slot and a blank new game) used to open untitled_1 for every save; they now open what this says. The fields are
-// read off the loaded save and the allowance asked of the game's own function: no table of ours stands in for either.
+// (a saved slot and a blank new game) open what this says. The fields are read off the loaded save and the allowance
+// asked of the game's own function: no table of ours stands in for either.
 //
 // A level the game does not ship is refused with its reason, never opened as the main level in its place: the answer is the
-// engine's asset registry's (ue_wrap/world/map_assets), the same index the engine resolves a map package from. Engine read
-// only: no gameplay or co-op state. Game thread.
+// engine's asset registry's (ue_wrap/world/map_assets), the same index the engine resolves a map package from.
+//
+// The level is then opened the way the game's own Load button opens it, by lib_C::loadLevel (OpenLevelAsTheGameDoes): a
+// level outside the game's short list is treated by mainGamemode's begin play as tampered unless the GameInstance holds
+// the option string that verb stamps, and a console `open` never stamps it. Game thread.
 
 #pragma once
 
@@ -17,10 +20,9 @@
 
 namespace ue_wrap::save_level {
 
-// What the boot does with the save: the console command that opens it, the level's name, and the rule that picked it.
+// What the boot does with the save: the level to open, as the save names it, and the rule that picked it.
 struct Opening {
-    std::wstring command;   // "open <name>" for the main level, "open <package path>" for any other
-    std::wstring level;     // the level's name
+    std::wstring level;     // the level's name, the FName the game passes to lib_C::loadLevel
     std::wstring why;       // for the log: which rule picked it
 };
 
@@ -28,5 +30,11 @@ struct Opening {
 // fields do not resolve, the save names no map, the game does not let a save sit on its saved level, the registry holds no
 // such map or could not be asked.
 bool Resolve(void* save, Opening& out, std::wstring& refusal);
+
+// Opens `level` by calling lib_C::loadLevel(level, <the game's option>, clearSubArea = true) on the game's own function
+// library, the call ui_saveSlots makes for its Load button. False when the function or the live gamemode (its world
+// context) does not resolve, said as an error and never answered with a console `open`; true when the call was made (the
+// travel itself runs after, on the engine's next frame). Game thread.
+bool OpenLevelAsTheGameDoes(const std::wstring& level);
 
 }  // namespace ue_wrap::save_level

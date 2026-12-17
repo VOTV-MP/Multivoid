@@ -115,7 +115,7 @@ void RunProbe() {
     UE_LOGI("fogprobe: === fog ON/OFF model + clear-path probe START ===");
 
     // Settle: wait until the singleton cycle resolves (covers VOTV's boot-time
-    // `open untitled_1` travel). The cycle only exists in the gameplay world.
+    // travel to untitled_1). The cycle only exists in the gameplay world.
     void* cycleSettled = nullptr;
     for (int i = 0; i < 40; ++i) {
         auto done = std::make_shared<std::atomic<int>>(0);

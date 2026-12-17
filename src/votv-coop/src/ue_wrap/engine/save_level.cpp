@@ -2,11 +2,13 @@
 
 #include "ue_wrap/engine/save_level.h"
 
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/map_assets.h"
 #include "ue_wrap/world/world_singleton.h"
 
@@ -19,6 +21,17 @@ namespace {
 
 namespace R = ue_wrap::reflection;
 namespace P = ue_wrap::profile;
+
+UE_FACT_FN(kRowLoadLevel, "engine_save", L"lib_C", L"loadLevel", Declared);
+
+// The `option` every game caller of lib_C::loadLevel passes (ui_saveSlots.cpp:103-128 for the Load button; ui_menu.cpp,
+// mainPlayer.cpp, the trigger_openLevel family the same). The verb stamps it into GameInstance.NewVar_1, and mainGamemode's
+// begin play (mainGamemode.cpp:1335-1405) lets a level outside its short list stand only when NewVar_1 holds it. It is a
+// game fact no row of ours checks yet: a row's fingerprint covers the bytecode of its own function, and this literal sits
+// in each CALLER's bytecode, not in loadLevel's. A row on a caller (ui_saveSlots_C's event graph) would carry it, but a
+// row needs a table entry generated from a game capture, which a code change cannot make (tracker: a game-fact row for
+// loadLevel's option literal).
+constexpr wchar_t kLoadLevelOption[] = L"PQXYyeofZ8cr5rJD4YXLVw";
 
 // FNames compare without case: "Nevada" and "nevada" are one map, as the game's own tables spell them both ways.
 bool SameName(const std::wstring& a, const wchar_t* b) {
@@ -59,6 +72,53 @@ bool SublevelAllowed(const std::wstring& level, bool& known) {
 
 }  // namespace
 
+bool OpenLevelAsTheGameDoes(const std::wstring& level) {
+    // The function library's CDO and the verb, resolved once and again only when the CDO is gone.
+    static CachedObjRef s_lib;
+    static void* s_fn = nullptr;
+    static bool s_said = false;
+    if (!s_lib.Alive() || !s_fn) {
+        s_fn = nullptr;
+        void* const cdo = R::FindClassDefaultObject(L"lib_C");
+        const facts::Resolved row = facts::Resolve(kRowLoadLevel);
+        if (!cdo || !row) {
+            if (!s_said) UE_LOGE("engine_save: lib_C::loadLevel does not resolve (cdo=%p fn=%p); the level '%ls' is NOT "
+                                 "opened, and no console open stands in for it", cdo, row.Fn(), level.c_str());
+            s_said = true;
+            return false;
+        }
+        s_lib.Set(cdo);
+        s_fn = row.Fn();
+    }
+    void* const gamemode = world_singleton::Gamemode();
+    if (!gamemode) {
+        if (!s_said) UE_LOGW("engine_save: no live mainGamemode_C to be loadLevel's world context; the level '%ls' waits",
+                             level.c_str());
+        s_said = true;
+        return false;
+    }
+    const R::FName name = fname_utils::StringToFName(level);
+    if (name.ComparisonIndex == 0 && name.Number == 0) {
+        UE_LOGE("engine_save: the level name '%ls' has no FName; not opened", level.c_str());
+        return false;
+    }
+    wchar_t option[sizeof(kLoadLevelOption) / sizeof(wchar_t)];
+    std::memcpy(option, kLoadLevelOption, sizeof(option));
+    R::FString fs{};
+    fs.Data = option;
+    fs.Num = static_cast<int32_t>(sizeof(option) / sizeof(wchar_t));  // FString::Num counts the null
+    fs.Max = fs.Num;
+    void* const lib = s_lib.Get();
+    ParamFrame f(s_fn);
+    if (!f.valid() || !f.SetRaw(L"level", &name, sizeof(name)) || !f.SetRaw(L"option", &fs, sizeof(fs)) ||
+        !f.Set<bool>(L"clearSubArea", true) || !f.SetRaw(L"__WorldContext", &gamemode, sizeof(gamemode))) {
+        UE_LOGE("engine_save: lib_C::loadLevel's parameters did not resolve; the level '%ls' is not opened", level.c_str());
+        return false;
+    }
+    s_said = false;
+    return Call(lib, f);
+}
+
 bool Resolve(void* save, Opening& out, std::wstring& refusal) {
     out = Opening{};
     refusal.clear();
@@ -92,16 +152,12 @@ bool Resolve(void* save, Opening& out, std::wstring& refusal) {
     }
 
     out.level = target;
-    // The main level is the one the game always ships and the boot has always opened by its short name; every other map is
-    // opened by the package the registry holds it under, so a name two packages share cannot be misread.
-    if (SameName(target, P::name::GameplayLevel)) {
-        out.command = std::wstring(L"open ") + P::name::GameplayLevel;
-        return true;
-    }
+    // The main level is the one the game always ships; every other map must be one the registry holds. The name that is
+    // opened is the save's own, as the game passes it to loadLevel; the registry only says the map exists.
+    if (SameName(target, P::name::GameplayLevel)) return true;
     std::wstring package;
     switch (map_assets::Find(target, package)) {
     case map_assets::Lookup::Found:
-        out.command = L"open " + package;
         out.why += L"; the asset registry holds it as " + package;
         return true;
     case map_assets::Lookup::Absent:

@@ -139,7 +139,7 @@ const ClassCheck kClasses[] = {
     {P::name::PawnClassName,                 Severity::Critical,  "controller + pawn dispatch"},
     {P::name::ActorComponentClass,           Severity::Critical,  "component destroy + tick toggle"},
     {P::name::SceneComponentClass,           Severity::Critical,  "component location + visibility"},
-    {P::name::KismetSystemLibraryClass,      Severity::Critical,  "ExecuteConsoleCommand (level open)"},
+    {P::name::KismetSystemLibraryClass,      Severity::Critical,  "ExecuteConsoleCommand (perf probes + autotest harness)"},
     {P::name::GameplayStaticsClass,          Severity::Critical,  "deferred spawn + LoadGameFromSlot + NPC interceptor"},
     {P::name::GameInstanceClass,             Severity::Critical,  "persistent world context + save registration"},
     {P::name::MainPlayerClass,               Severity::Critical,  "puppet hijack + observer install + autotest"},
@@ -175,7 +175,7 @@ const ClassCheck kClasses[] = {
 // fingerprint census resolves and fingerprints (harness/fingerprint_census): one function, one checker.
 const FunctionCheck kFunctions[] = {
     // --- Critical engine UFunctions ---
-    {P::name::KismetSystemLibraryClass, P::name::ExecuteConsoleCommandFn,    Severity::Critical, "level open + autotest harness"},
+    {P::name::KismetSystemLibraryClass, P::name::ExecuteConsoleCommandFn,    Severity::Critical, "perf probes + autotest harness"},
     {P::name::GameplayStaticsClass,     P::name::LoadGameFromSlotFn,         Severity::Critical, "STORY save load"},
     {P::name::GameplayStaticsClass,     P::name::SpawnObjectFn,              Severity::Critical, "NewObject (widget tree construction)"},
     {P::name::GameInstanceClass,        P::name::SetSaveSlotObjectFn,        Severity::Critical, "save apply on BeginPlay"},

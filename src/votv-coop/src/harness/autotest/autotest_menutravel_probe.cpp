@@ -97,7 +97,7 @@ void RunProbe() {
     UE_LOGI("menutravel: === menu-travel BYPASS probe START ===");
 
     // Settle: wait until we're in gameplay (`untitled`), up to ~40 s (covers VOTV's
-    // boot-time `open untitled_1` level travel). Uses the pump -- bypass not armed yet.
+    // boot-time travel to untitled_1). Uses the pump -- bypass not armed yet.
     // WAIT_SESSION mode gets 240 s: a save-transfer JOIN reaches gameplay only after
     // boot + menu + auto-connect + transfer + world load, well past the solo cap.
     const int settleCap =

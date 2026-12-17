@@ -54,7 +54,7 @@ int32_t g_campaignWorldIdx = -1;
 
 // The level the cached save opens on, resolved once per campaign: the answer is the save's, which cannot change while the
 // save is cached. The boots' poll asks again every second or so and must not re-walk the registry or re-log.
-std::wstring g_openCommand;
+std::wstring g_openLevel;
 bool g_openResolved = false;
 std::atomic<bool> g_loadRefused{false};
 
@@ -173,10 +173,9 @@ void ValidateCachedSaveForCampaign(const wchar_t* slot, void* curWorld) {
     }
 }
 
-// The command that opens the cached save's level, resolved once per campaign by the game's own rule (save_level) and
-// logged once. False when no level can honestly be opened: said as an error with the reason, latched so the poll stops
+// The level the cached save opens on, resolved once per campaign by the game's own rule (save_level) and logged once. False when no level can honestly be opened: said as an error with the reason, latched so the poll stops
 // (LoadRefused), and never answered with untitled_1 in the level's place.
-bool PlanOpenLevel(void* save, const wchar_t* slot, std::wstring& command) {
+bool PlanOpenLevel(void* save, const wchar_t* slot, std::wstring& level) {
     if (g_loadRefused.load()) return false;
     if (!g_openResolved) {
         ue_wrap::save_level::Opening opening;
@@ -186,11 +185,12 @@ bool PlanOpenLevel(void* save, const wchar_t* slot, std::wstring& command) {
             g_loadRefused.store(true);
             return false;
         }
-        g_openCommand = opening.command;
+        g_openLevel = opening.level;
         g_openResolved = true;
-        UE_LOGI("engine_save: opening level '%ls' for slot '%ls' (%ls)", opening.level.c_str(), slot, opening.why.c_str());
+        UE_LOGI("engine_save: opening level '%ls' for slot '%ls' (%ls) by the game's loadLevel", opening.level.c_str(), slot,
+                opening.why.c_str());
     }
-    command = g_openCommand;
+    level = g_openLevel;
     return true;
 }
 
@@ -430,11 +430,11 @@ bool LoadStorySave(const wchar_t* slot, int forceGameMode) {
     // loaded.
     ApplyGameModeFromSlot(gi, slot, forceGameMode);
 
-    std::wstring openCmd;
-    if (!PlanOpenLevel(g_storySave, slot, openCmd)) return false;
-    UE_LOGI("engine: LoadStorySave -- at preLoad/menu; (re)issuing '%ls' (save '%ls' registered)",
-            openCmd.c_str(), slot);
-    ExecuteConsoleCommand(openCmd.c_str());
+    std::wstring openLevel;
+    if (!PlanOpenLevel(g_storySave, slot, openLevel)) return false;
+    UE_LOGI("engine: LoadStorySave -- at preLoad/menu; (re)issuing the open of '%ls' (save '%ls' registered)",
+            openLevel.c_str(), slot);
+    ue_wrap::save_level::OpenLevelAsTheGameDoes(openLevel);
     return false;  // not in gameplay yet -> caller keeps retrying
 }
 
@@ -451,7 +451,7 @@ void ResetCachedSave() {
     g_campaignWorldIdx = -1;
     g_gameModeApplied = false;
     g_openResolved = false;
-    g_openCommand.clear();
+    g_openLevel.clear();
     g_loadRefused.store(false);
 }
 
@@ -550,16 +550,19 @@ bool StartFreshGame(int gameMode) {
     }
     ApplyGameModeFromSlot(gi, kFreshSlotName, mode);
 
-    std::wstring openCmd;
-    if (!PlanOpenLevel(g_storySave, kFreshSlotName, openCmd)) return false;
-    UE_LOGI("engine: StartFreshGame -- at preLoad/menu; issuing '%ls' (BLANK save registered, mode=%d %s)",
-            openCmd.c_str(), mode, ue_wrap::game_mode::NameOrOrdinal(mode).c_str());
-    ExecuteConsoleCommand(openCmd.c_str());
+    std::wstring openLevel;
+    if (!PlanOpenLevel(g_storySave, kFreshSlotName, openLevel)) return false;
+    UE_LOGI("engine: StartFreshGame -- at preLoad/menu; issuing the open of '%ls' (BLANK save registered, mode=%d %s)",
+            openLevel.c_str(), mode, ue_wrap::game_mode::NameOrOrdinal(mode).c_str());
+    ue_wrap::save_level::OpenLevelAsTheGameDoes(openLevel);
     return false;  // not in gameplay yet -> caller keeps retrying
 }
 
 // Travel to the main menu through the game's own level-travel verb, mainGamemode_C::transition
-// with the full package path (the short name does not resolve). A direct gamemode call, so a
+// with the full package path (the short name does not resolve). Not lib_C::loadLevel, which the
+// opens above use: the menu is on the game's list of levels that need no option, and loadLevel's
+// pause-menu writes (its canvas and screen switch) are what death_revive and run_end_travel keep
+// a travel from making. A direct gamemode call, so a
 // dead or ragdolling player can travel with no pause menu; with the ProcessEvent detour in
 // bypass for the duration it reaches the menu and tears the world down without our layer
 // hanging the teardown. Game thread only.

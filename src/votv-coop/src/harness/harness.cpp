@@ -76,6 +76,7 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/engine/save_browser.h"
+#include "ue_wrap/engine/save_level.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/paths.h"  // ModDataDir, named at boot
 #include "ue_wrap/actors/prop.h"
@@ -238,10 +239,8 @@ DWORD WINAPI TimelineThread(LPVOID param) {
     if (wantGameplay && !storyBoot) {
         ::Sleep(4000);
         Post([] {
-            UE_LOGI("harness: skip-to-gameplay (open %ls)", P::name::GameplayLevel);
-            std::wstring cmd = L"open ";
-            cmd += P::name::GameplayLevel;
-            ue_wrap::engine::ExecuteConsoleCommand(cmd.c_str());
+            UE_LOGI("harness: skip-to-gameplay (loadLevel %ls)", P::name::GameplayLevel);
+            ue_wrap::save_level::OpenLevelAsTheGameDoes(P::name::GameplayLevel);
         });
         ::Sleep(25000);  // the level load and BeginPlay
         Post([] { Report("post-load"); });
