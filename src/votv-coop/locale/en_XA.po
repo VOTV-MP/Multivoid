@@ -3627,3 +3627,23 @@ msgstr "[[off]]"
 msgctxt "setting_value"
 msgid "on"
 msgstr "[[on]]"
+
+msgctxt "thanks section"
+msgid "Contributors"
+msgstr "[[Contributors]]"
+
+msgctxt "thanks section"
+msgid "Supporters"
+msgstr "[[Supporters]]"
+
+msgctxt "thanks section"
+msgid "Team"
+msgstr "[[Team]]"
+
+msgctxt "thanks section"
+msgid "Testers"
+msgstr "[[Testers]]"
+
+msgctxt "thanks title"
+msgid "The people behind Multivoid"
+msgstr "[[The people behind Multivoid]]"

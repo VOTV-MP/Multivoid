@@ -17,6 +17,7 @@
 
 #include "coop/text/utf8_codec.h"
 #include "coop/thanks/thanks_list.h"
+#include "l10n/l10n.h"
 #include "ui/native_screen.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
@@ -123,6 +124,17 @@ std::wstring Wide(const std::string& utf8) {
     return coop::text::FromUtf8Lossy(utf8.data(), utf8.size());  // the list's parser refused ill-formed text
 }
 
+// The headings this catalogue knows, marked where the template extractor reads them; the lookups below are by the
+// title the master sent, so nothing else reads this array.
+constexpr const char* const kMarked[] = {
+#include "thanks_msgids.inc"
+};
+
+// A heading of the list through the catalogue; one it does not know comes back as it was sent.
+std::wstring Heading(const char* ctx, const std::string& title) {
+    return Wide(l10n::Tc(ctx, title.c_str()));
+}
+
 // The text block's layout as the engine reflects it, resolved once from the first live credits
 // block: the members of its font struct, and the line height. A member the engine does not reflect
 // is said once and the roll keeps the kit's value for it (for the font struct that is the menu
@@ -224,7 +236,7 @@ void* RowsContainer(void* versionText) {
 
 // The title above the columns. A list with none has no line, and the window takes the title's gap.
 bool AddTitle(void* root, const List& list) {
-    const std::wstring title = Wide(list.title);
+    const std::wstring title = Heading("thanks title", list.title);
     if (title.empty()) return true;
     void* head = AddText(root, title.c_str(), 0);
     if (!head) return false;
@@ -254,7 +266,7 @@ bool BuildColumn(void* columns, const Section& section, float padLeft, Column& o
     out = Column{};
     void* col = NS::Spawn(P::name::VerticalBoxClass, columns);
     if (!col) return false;
-    const std::wstring title = Wide(section.title);
+    const std::wstring title = Heading("thanks section", section.title);
     out.header = AddText(col, title.c_str(), kFits[g_fit].ptLess);
     void* clip = NS::Spawn(L"SizeBox", col);
     void* roll = clip ? NS::Spawn(P::name::VerticalBoxClass, clip) : nullptr;
