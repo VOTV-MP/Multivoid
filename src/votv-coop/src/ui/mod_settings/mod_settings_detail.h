@@ -152,6 +152,8 @@ void OnApply();
 void OnBack();
 // The game's Reset: every row goes to its default and is written.
 void OnReset();
+// Drops the stage alone (a screen that is replaced).
+void DropStage();
 // The screen started again, or a section was built: the stage is dropped and every row is filled from its row.
 void OnOpen();
 

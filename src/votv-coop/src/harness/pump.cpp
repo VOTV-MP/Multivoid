@@ -34,6 +34,7 @@
 #include "coop/session/net_pump.h"
 #include "coop/session/shutdown.h"
 #include "ui/cheat_event_binds.h"
+#include "ui/mod_settings/mod_settings.h"
 
 #include <windows.h>
 
@@ -160,6 +161,8 @@ void TickFrameTail() {
     // [dev] The hosting window drill's wait for the world it hosts, which the menu tick does not outlive; one enum read
     // when it is not waiting.
     coop::dev::host_window_drill::OnFrameTail();
+    // The mod's settings rows in the game's settings screen: the watches, once, and the sections added to a screen that has started.
+    ui::mod_settings::OnFrameTail();
     // [dev] The settings-section probe: adds its rows to the game's settings screen once it has started and drives the
     // drill that presses them; a latched read when the row is off.
     coop::dev::settings_section_probe::OnFrameTail();

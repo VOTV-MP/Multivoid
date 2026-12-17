@@ -1,0 +1,140 @@
+// ui/mod_settings/mod_settings_stage.cpp -- the pending values of the mod's settings rows. A change of a row's widget stages its
+// value; the game's Apply writes everything staged through the rows' own writers; Back, and the screen starting again, drop it.
+// See ui/mod_settings/mod_settings.h. Game thread (the watches' callbacks run on it).
+
+#include "ui/mod_settings/mod_settings.h"
+
+#include "mod_settings_detail.h"
+
+#include "ue_wrap/core/log.h"
+
+#include <string>
+
+namespace ui::mod_settings {
+namespace detail {
+namespace {
+
+// What each row's widget changed to and the config does not hold yet.
+struct Pending {
+    bool        has = false;
+    std::string token;
+};
+Pending g_pending[kEntryCount];
+
+// The dev red arm: a change is written where it happens, so Back has nothing to discard.
+bool g_writeThrough = false;
+
+void Drop() {
+    for (Pending& p : g_pending) {
+        p.has = false;
+        p.token.clear();
+    }
+}
+
+}  // namespace
+
+Events& Ev() {
+    static Events e;
+    return e;
+}
+
+void OnChange(size_t i) {
+    size_t n = 0;
+    const Entry* entries = Entries(n);
+    if (i >= n) return;
+    const Entry& e = entries[i];
+    std::string token;
+    if (!WidgetToken(i, token)) {
+        UE_LOGW("%s: the widget of %s could not be read after a change", kTag, e.row->key);
+        return;
+    }
+    Events& ev = Ev();
+    ev.lastRow = static_cast<int>(i);
+    ++ev.changeSeq;
+    if (g_writeThrough) {
+        e.write(token);
+        return;
+    }
+    // A value the row already holds is no change: the player put it back.
+    g_pending[i].has = token != e.read();
+    g_pending[i].token = g_pending[i].has ? token : std::string();
+}
+
+void OnApply() {
+    size_t n = 0;
+    const Entry* entries = Entries(n);
+    int wrote = 0, refused = 0;
+    for (size_t i = 0; i < n; ++i) {
+        if (!g_pending[i].has) continue;
+        if (entries[i].write(g_pending[i].token)) ++wrote;
+        else {
+            ++refused;
+            UE_LOGW("%s: the row %s refused '%s'", kTag, entries[i].row->key,
+                    coop::config_registry::ValueForLog(entries[i].row, g_pending[i].token).c_str());
+        }
+    }
+    // The widgets show what the rows now hold: a name is trimmed by its writer, a slider is clamped to its range.
+    for (size_t i = 0; i < n; ++i)
+        if (g_pending[i].has) Fill(i);
+    Drop();
+    ++Ev().applySeq;
+    UE_LOGI("%s: APPLY wrote %d rows, %d refused", kTag, wrote, refused);
+}
+
+void DropStage() { Drop(); }
+
+void OnBack() {
+    Drop();
+    ++Ev().backSeq;
+    UE_LOGI("%s: BACK dropped the staged values", kTag);
+}
+
+void OnReset() {
+    size_t n = 0;
+    const Entry* entries = Entries(n);
+    for (size_t i = 0; i < n; ++i) entries[i].reset();
+    Drop();
+    FillAll();
+    ++Ev().resetSeq;
+    UE_LOGI("%s: RESET sent %zu rows to their defaults", kTag, n);
+}
+
+void OnOpen() {
+    Drop();
+    FillAll();
+    ++Ev().fillSeq;
+}
+
+}  // namespace detail
+
+bool Staged(const coop::config_registry::Row* row, std::string& token) {
+    size_t n = 0;
+    const detail::Entry* entries = detail::Entries(n);
+    for (size_t i = 0; i < n; ++i)
+        if (entries[i].row == row && detail::g_pending[i].has) {
+            token = detail::g_pending[i].token;
+            return true;
+        }
+    return false;
+}
+
+Counts Seen() {
+    const detail::Events& ev = detail::Ev();
+    Counts c;
+    c.start = ev.startSeq;
+    c.change = ev.changeSeq;
+    c.apply = ev.applySeq;
+    c.back = ev.backSeq;
+    c.reset = ev.resetSeq;
+    c.fill = ev.fillSeq;
+    if (ev.lastRow >= 0) {
+        size_t n = 0;
+        const detail::Entry* entries = detail::Entries(n);
+        if (static_cast<size_t>(ev.lastRow) < n) c.lastChanged = entries[ev.lastRow].row;
+    }
+    return c;
+}
+
+void DevWriteThrough(bool on) { detail::g_writeThrough = on; }
+
+}  // namespace ui::mod_settings
