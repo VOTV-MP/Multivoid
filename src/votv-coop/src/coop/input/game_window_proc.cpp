@@ -149,15 +149,15 @@ void SetMessageFilter(MessageFilter filter) {
 }
 
 void Tick() {
-    // The red arm of the typing proof: never subclass, so no key can reach a native text field. Read
-    // once; Tick is not per message.
+    // The red arm of the filter: never subclass, so no message reaches the filter (the hotkeys, and the Escape the
+    // native screens read). The native text boxes are the engine's own and take their keys from the engine's procedure,
+    // which this arm leaves alone. Read once; Tick is not per message.
     static const bool red = coop::config::ResolveFlag(coop::config_registry::rows::window_proc_red);
     if (red) {
         static bool sTold = false;
         if (!sTold) {
             sTold = true;
-            UE_LOGW("game_window_proc: RED -- the window is not subclassed, so no key reaches a native "
-                    "text field");
+            UE_LOGW("game_window_proc: RED -- the window is not subclassed, so no message reaches the filter");
         }
         return;
     }

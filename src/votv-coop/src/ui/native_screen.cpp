@@ -645,8 +645,8 @@ bool CursorInWidgetSpace(long& outX, long& outY) {
         if (!sSaidSo) {
             sSaidSo = true;
             UE_LOGE("native_screen[hit]: Slate's cursor transform would not resolve, so NO "
-                    "hit test can be answered this session. Every hand-built row and field "
-                    "will read not-hovered. This is a refusal, not a miss -- the previous "
+                    "hit test can be answered this session. Every hand-built row and every "
+                    "widget judged by geometry will read not-hovered. This is a refusal, not a miss -- the previous "
                     "behaviour guessed in client pixels and was wrong at any UI scale.");
         }
         return false;
