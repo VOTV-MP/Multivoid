@@ -9,11 +9,14 @@
 #include "ue_wrap/core/ftext_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/facts/function_row.h"
 
 #include <windows.h>
 
+#include <cstdio>
 #include <string>
 
 namespace coop::dev::native_text_probe {
@@ -26,13 +29,48 @@ namespace FT = ue_wrap::ftext_utils;
 
 // What we type. Two ASCII characters, deliberately not a word the field could
 // plausibly contain for any other reason -- if these come back, they came from here.
+// Upper case so each character is also its own virtual-key code.
 constexpr wchar_t kTyped[] = L"MV";
 
-enum class Step { Idle, Placed, Settle, Verdict, Done };
-Step  g_step   = Step::Idle;
-void* g_box    = nullptr;
-void* g_panel  = nullptr;
-int   g_waited = 0;
+// The same two UFunctions input_owner watches, here called.
+UE_FACT_FN(kRowProbeSetUserFocus, "native_text_probe", L"Widget", L"SetUserFocus", Declared);
+UE_FACT_FN(kRowProbeSetInputModeUiOnlyEx, "native_text_probe", L"WidgetBlueprintLibrary",
+           L"SetInputMode_UIOnlyEx", Declared);
+
+// How a rung hands the box its focus, and how the keys are posted.
+enum class Focus { KeyboardSameTick, Keyboard, User, InputMode };
+struct Rung {
+    const char* tag;
+    const char* name;
+    Focus       focus;
+    bool        realKeys;   // WM_KEYDOWN + WM_CHAR + WM_KEYUP per key, instead of WM_CHAR alone
+};
+constexpr Rung kRungs[] = {
+    {"R0", "same_tick",  Focus::KeyboardSameTick, false},
+    {"R1", "after_paint", Focus::Keyboard,        false},
+    {"R2", "user_focus", Focus::User,             false},
+    {"R3", "input_mode", Focus::InputMode,        false},
+    {"R4", "keydown",    Focus::Keyboard,         true},
+};
+constexpr int kRungCount = static_cast<int>(sizeof(kRungs) / sizeof(kRungs[0]));
+
+// A box that never reports a size is not waited on for ever: past this the rung says INVALID.
+constexpr int kLayoutBound = 120;
+// The settle budget the browser selftest trusts.
+constexpr int kSettleTicks = 8;
+// The fallback when the geometry cannot be read at all.
+constexpr int kBlindLayoutTicks = 3;
+
+enum class Phase { Idle, Build, Layout, Settle, Done };
+Phase       g_phase  = Phase::Idle;
+int         g_rung   = 0;
+void*       g_box    = nullptr;
+void*       g_panel  = nullptr;
+void*       g_pc     = nullptr;
+int         g_waited = 0;
+int         g_layoutMode = 0;   // 0 undecided, 1 geometry, 2 blind (geometry unreadable)
+const char* g_result[kRungCount] = {};
+char        g_note[160] = "";   // what the rung's focus step did, for its line
 
 bool Armed() {
     static const bool s =
@@ -40,24 +78,18 @@ bool Armed() {
     return s;
 }
 
-// RESOLVE UP THE CHAIN, because `R::FindFunction` is EXACT-OWNER (reflection.h:200) and
-// the two functions this probe most depends on are declared on `UWidget`, not on
-// `UEditableTextBox` (UMG.hpp:1785 `SetKeyboardFocus`, :1802 `HasKeyboardFocus`).
-//
-// THIS BUG ALREADY PRODUCED A FALSE VERDICT ONCE, and it is recorded here rather than
-// quietly fixed: the probe's first run reported `SetKeyboardFocus=0` and then declared
-// the field could not take text. The field had never been focused -- the instrument
-// failed to create the condition it was testing, so the NO it printed was its own. An
-// instrument that cannot arm reports a negative indistinguishable from a real one.
+// `R::FindFunction` is EXACT-OWNER (reflection.h:200) and the focus functions are declared on
+// `UWidget`, not on `UEditableTextBox` (UMG.hpp:1785 `SetKeyboardFocus`, :1802
+// `HasKeyboardFocus`), so a lookup that does not climb never focuses the field and the
+// instrument reports a negative of its own making.
 void* FindFnClimbing(void* obj, const wchar_t* fn) {
     for (void* cls = R::ClassOf(obj); cls; cls = R::SuperStructOf(cls))
         if (void* f = R::FindFunction(cls, fn)) return f;
     return nullptr;
 }
 
-// Call a no-argument UFunction by name on `obj`. Returns false if it does not resolve,
-// which is itself worth logging -- a missing SetKeyboardFocus is a different failure
-// from a present one that does nothing.
+// Call a no-argument UFunction by name on `obj`. False if it does not resolve, which is a
+// different failure from a present one that does nothing.
 bool CallNoArg(void* obj, const wchar_t* fn) {
     void* f = FindFnClimbing(obj, fn);
     if (!f) return false;
@@ -85,11 +117,67 @@ bool CallTextFn(void* obj, const wchar_t* fn, const wchar_t* param, const wchar_
     return ue_wrap::Call(obj, frame);
 }
 
+// UWidget::SetUserFocus(APlayerController*).
+bool CallSetUserFocus(void* box, void* pc) {
+    const ue_wrap::facts::Resolved fn = ue_wrap::facts::Resolve(kRowProbeSetUserFocus);
+    if (!fn) return false;
+    ue_wrap::ParamFrame frame(fn.Fn());
+    if (!frame.Set<void*>(L"PlayerController", pc)) return false;
+    return ue_wrap::Call(box, frame);
+}
+
+// UWidgetBlueprintLibrary::SetInputMode_UIOnlyEx(PlayerController, WidgetToFocus, MouseLockMode 0),
+// the verb the game's own screens use to focus a box that is already on screen.
+bool CallSetInputModeUiOnly(void* pc, void* widgetToFocus) {
+    const ue_wrap::facts::Resolved fn = ue_wrap::facts::Resolve(kRowProbeSetInputModeUiOnlyEx);
+    void* cdo = R::FindClassDefaultObject(L"WidgetBlueprintLibrary");
+    if (!fn || !cdo) return false;
+    ue_wrap::ParamFrame frame(fn.Fn());
+    if (!frame.Set<void*>(L"PlayerController", pc) ||
+        !frame.Set<void*>(L"InWidgetToFocus", widgetToFocus) ||
+        !frame.Set<uint8_t>(L"InMouseLockMode", 0))
+        return false;
+    return ue_wrap::Call(cdo, frame);
+}
+
+// GameplayStatics::GetPlayerController(0): the local controller, which exists at the menu.
+void* LocalController(void* panel) {
+    void* cdo = R::FindClassDefaultObject(L"GameplayStatics");
+    void* cls = cdo ? R::ClassOf(cdo) : nullptr;
+    void* fn  = cls ? R::FindFunction(cls, L"GetPlayerController") : nullptr;
+    if (!fn) return nullptr;
+    void* ctx = E::GetWorldContext();
+    if (!ctx) ctx = panel;
+    ue_wrap::ParamFrame frame(fn);
+    if (!frame.Set<void*>(L"WorldContextObject", ctx) || !frame.Set<int32_t>(L"PlayerIndex", 0))
+        return nullptr;
+    return ue_wrap::Call(cdo, frame) ? frame.Get<void*>(L"ReturnValue") : nullptr;
+}
+
 // Read the field's own `Text` property back -- the ARTIFACT this probe exists to read.
 std::wstring ReadFieldText(void* box) {
     const int32_t off = R::FindPropertyOffset(R::ClassOf(box), L"Text");
     if (off < 0) return L"<no Text property>";
     return FT::FTextToString(reinterpret_cast<const unsigned char*>(box) + off);
+}
+
+// Post the typed characters to the game window. `realKeys` sends the keyboard's own sequence
+// (down, char, up) per key; otherwise the characters alone. False when there is no window.
+bool PostKeys(bool realKeys) {
+    HWND hwnd = ::GetActiveWindow();
+    if (!hwnd) return false;
+    for (const wchar_t* p = kTyped; *p; ++p) {
+        if (!realKeys) {
+            ::PostMessageW(hwnd, WM_CHAR, static_cast<WPARAM>(*p), 1);
+            continue;
+        }
+        const UINT vk   = static_cast<UINT>(*p);
+        const LPARAM sc = static_cast<LPARAM>(::MapVirtualKeyW(vk, MAPVK_VK_TO_VSC)) << 16;
+        ::PostMessageW(hwnd, WM_KEYDOWN, vk, 1 | sc);
+        ::PostMessageW(hwnd, WM_CHAR, static_cast<WPARAM>(*p), 1 | sc);
+        ::PostMessageW(hwnd, WM_KEYUP, vk, 1 | sc | (1 << 30) | (static_cast<LPARAM>(1) << 31));
+    }
+    return true;
 }
 
 void Cleanup() {
@@ -98,99 +186,174 @@ void Cleanup() {
     g_panel = nullptr;
 }
 
+void Finish() {
+    Cleanup();
+    char line[200];
+    int n = std::snprintf(line, sizeof(line), "ladder:");
+    for (int i = 0; i < kRungCount && n > 0 && n < static_cast<int>(sizeof(line)); ++i)
+        n += std::snprintf(line + n, sizeof(line) - n, " %s=%s", kRungs[i].tag,
+                           g_result[i] ? g_result[i] : "NOT_RUN");
+    UE_LOGW("[native_text_probe] VERDICT %s%s", line,
+            (g_result[0] && std::string(g_result[0]) == "TOOK")
+                ? " -- HARNESS DIFFERS from b662ed67c5: the old same-tick recipe typed this time"
+                : "");
+    g_phase = Phase::Done;
+}
+
+// A rung that could not be set up says so and the ladder moves on: an INVALID rung is the
+// instrument's, not the widget's.
+void RungInvalid(const char* why) {
+    UE_LOGE("[native_text_probe] RUNG %s %s: INVALID -- %s", kRungs[g_rung].tag,
+            kRungs[g_rung].name, why);
+    g_result[g_rung] = "INVALID";
+    Cleanup();
+    ++g_rung;
+    g_phase = (g_rung >= kRungCount) ? Phase::Done : Phase::Build;
+    if (g_phase == Phase::Done) Finish();
+}
+
+// The rung's focus step, then its keys. False means the rung went INVALID (already reported).
+bool FocusAndType(const Rung& r) {
+    g_note[0] = '\0';
+    switch (r.focus) {
+        case Focus::KeyboardSameTick:
+        case Focus::Keyboard: {
+            const bool ok = CallNoArg(g_box, L"SetKeyboardFocus");
+            std::snprintf(g_note, sizeof(g_note), "SetKeyboardFocus=%d", ok ? 1 : 0);
+            break;
+        }
+        case Focus::User: {
+            if (!g_pc) { RungInvalid("no local PlayerController to focus for"); return false; }
+            const bool ok = CallSetUserFocus(g_box, g_pc);
+            std::snprintf(g_note, sizeof(g_note), "SetUserFocus=%d", ok ? 1 : 0);
+            break;
+        }
+        case Focus::InputMode: {
+            if (!g_pc) { RungInvalid("no local PlayerController for the input mode"); return false; }
+            const bool ok = CallSetInputModeUiOnly(g_pc, g_box);
+            std::snprintf(g_note, sizeof(g_note), "SetInputMode_UIOnlyEx(box)=%d", ok ? 1 : 0);
+            break;
+        }
+    }
+    if (!PostKeys(r.realKeys)) {
+        RungInvalid("no active window to post to, so nothing was typed");
+        return false;
+    }
+    return true;
+}
+
+// The rung's verdict line: the box's Text after the keys, with the advisory focus reads beside it.
+void ReadRung(const Rung& r) {
+    const std::wstring got = ReadFieldText(g_box);
+    const bool took = got.find(kTyped) != std::wstring::npos;
+
+    bool kb = false, desc = false, any = false;
+    const bool kbOk   = CallBoolNoArg(g_box, L"HasKeyboardFocus", kb);
+    const bool descOk = CallBoolNoArg(g_box, L"HasFocusedDescendants", desc);
+    const bool anyOk  = CallBoolNoArg(g_box, L"HasAnyUserFocus", any);
+
+    // The main menu is UIOnly and the mode is not readable through reflection, so a rung that
+    // changed it puts the menu's own mode back: UIOnly with no widget to focus.
+    const char* restored = "";
+    if (r.focus == Focus::InputMode)
+        restored = CallSetInputModeUiOnly(g_pc, nullptr) ? " | restored UIOnly(null)"
+                                                         : " | RESTORE FAILED";
+
+    char took_s[96];
+    if (took) std::snprintf(took_s, sizeof(took_s), "TOOK '%ls'", got.c_str());
+    else      std::snprintf(took_s, sizeof(took_s), "EMPTY");
+    UE_LOGW("[native_text_probe] RUNG %s %s: %s | %s | layout=%s | advisory "
+            "HasKeyboardFocus=%s%d HasFocusedDescendants=%s%d HasAnyUserFocus=%s%d%s",
+            r.tag, r.name, took_s, g_note,
+            g_layoutMode == 1 ? "geometry" : g_layoutMode == 2 ? "3-ticks(geometry unreadable)"
+                                                               : "none(same tick)",
+            kbOk ? "" : "UNREADABLE ", kb ? 1 : 0, descOk ? "" : "UNREADABLE ", desc ? 1 : 0,
+            anyOk ? "" : "UNREADABLE ", any ? 1 : 0, restored);
+    g_result[g_rung] = took ? "TOOK" : "EMPTY";
+}
+
 }  // namespace
 
 void Tick(void* panel) {
-    if (!Armed() || g_step == Step::Done) return;
+    if (!Armed() || g_phase == Phase::Done) return;
 
-    switch (g_step) {
-        case Step::Idle: {
+    switch (g_phase) {
+        case Phase::Idle:
             if (!panel) return;   // screen not built yet -- wait, do not fail
-            void* cls = R::FindClass(L"EditableTextBox");
-            if (!cls) {
-                UE_LOGE("[native_text_probe] VERDICT: NO -- class `EditableTextBox` does "
-                        "not resolve at all, so option A is dead before focus is even a "
-                        "question. Every other rung below is unreachable.");
-                g_step = Step::Done;
+            if (!R::FindClass(L"EditableTextBox")) {
+                UE_LOGE("[native_text_probe] VERDICT ladder: INVALID -- class `EditableTextBox` "
+                        "does not resolve, so no rung can run.");
+                g_phase = Phase::Done;
                 return;
             }
-            g_box = E::SpawnUObject(cls, panel);
+            g_pc = LocalController(panel);
+            UE_LOGW("[native_text_probe] ladder starts, local PlayerController %s",
+                    g_pc ? "resolved" : "NOT resolved (R2 and R3 will be INVALID)");
+            g_phase = Phase::Build;
+            return;
+
+        case Phase::Build: {
+            if (!panel) return;
+            const Rung& r = kRungs[g_rung];
+            void* cls = R::FindClass(L"EditableTextBox");
+            g_box = cls ? E::SpawnUObject(cls, panel) : nullptr;
             if (!g_box || !U::AddChild(panel, g_box)) {
-                UE_LOGE("[native_text_probe] VERDICT: NO -- the box %s. A field that cannot "
-                        "be built cannot be typed into.",
-                        g_box ? "would not attach to the panel" : "would not spawn");
-                Cleanup();
-                g_step = Step::Done;
+                RungInvalid(g_box ? "the box would not attach to the panel"
+                                  : "the box would not spawn");
                 return;
             }
             g_panel = panel;
             E::SetWidgetVisibility(g_box, 0);   // ESlateVisibility::Visible -- hit-testable
-
-            const bool setHint = CallTextFn(g_box, L"SetHintText", L"InText",
-                                            L"Enter an address [IP:Port]");
-            const bool setText = CallTextFn(g_box, L"SetText", L"InText", L"");
-            const bool focused = CallNoArg(g_box, L"SetKeyboardFocus");
-
-            // Logged, but NOT the verdict: this is the exact predicate the header says lies about a
-            // live field. It is here to tell a future reader WHICH way it lied this time, not to
-            // decide anything.
-            bool hasFocus = false;
-            const bool focusReadable = CallBoolNoArg(g_box, L"HasKeyboardFocus", hasFocus);
-
-            UE_LOGW("[native_text_probe] field built: SetHintText=%d SetText=%d "
-                    "SetKeyboardFocus=%d | HasKeyboardFocus %s%d (advisory only)",
-                    setHint ? 1 : 0, setText ? 1 : 0, focused ? 1 : 0,
-                    focusReadable ? "" : "UNREADABLE ", hasFocus ? 1 : 0);
-
-            // POST THE CHARACTERS OURSELVES. Waiting for a human to type would make a
-            // silent run indistinguishable from a negative one.
-            if (HWND hwnd = ::GetActiveWindow()) {
-                for (const wchar_t* p = kTyped; *p; ++p)
-                    ::PostMessageW(hwnd, WM_CHAR, static_cast<WPARAM>(*p), 1);
-                UE_LOGW("[native_text_probe] posted WM_CHAR '%ls' to the game window",
-                        kTyped);
+            CallTextFn(g_box, L"SetHintText", L"InText", L"Enter an address [IP:Port]");
+            CallTextFn(g_box, L"SetText", L"InText", L"");
+            g_layoutMode = 0;
+            g_waited = 0;
+            if (r.focus == Focus::KeyboardSameTick) {
+                // The control: the original recipe, focus in the very tick of the AddChild.
+                if (!FocusAndType(r)) return;
+                g_phase = Phase::Settle;
             } else {
-                UE_LOGE("[native_text_probe] VERDICT: INCONCLUSIVE -- no active window to "
-                        "post to, so nothing was typed and a negative below would be the "
-                        "harness's, not the widget's.");
-                Cleanup();
-                g_step = Step::Done;
+                g_phase = Phase::Layout;
+            }
+            return;
+        }
+
+        case Phase::Layout: {
+            const Rung& r = kRungs[g_rung];
+            bool laidOut = false;
+            if (g_layoutMode == 0) {
+                // Decide once per rung whether the geometry can be read at all: a failed read logs,
+                // so it is not retried every tick.
+                ue_wrap::FVector2D sz{};
+                g_layoutMode = U::WidgetLocalSize(g_box, sz) ? 1 : 2;
+                if (g_layoutMode == 1) laidOut = sz.X > 0.f && sz.Y > 0.f;
+            } else if (g_layoutMode == 1) {
+                ue_wrap::FVector2D sz{};
+                laidOut = U::WidgetLocalSize(g_box, sz) && sz.X > 0.f && sz.Y > 0.f;
+            }
+            ++g_waited;
+            if (g_layoutMode == 2) laidOut = g_waited >= kBlindLayoutTicks;
+            if (!laidOut) {
+                if (g_waited >= kLayoutBound)
+                    RungInvalid("the box never reported a non-zero size (is the browser shown?)");
                 return;
             }
-            g_step = Step::Placed;
-            return;
-        }
-        case Step::Placed:
-            // One tick for the message to be pumped and Slate to route it.
-            g_step  = Step::Settle;
+            if (!FocusAndType(r)) return;
+            g_phase = Phase::Settle;
             g_waited = 0;
             return;
-        case Step::Settle:
-            if (++g_waited < 8) return;   // the same eight-tick budget the browser selftest trusts
-            g_step = Step::Verdict;
-            return;
-        case Step::Verdict: {
-            const std::wstring got = ReadFieldText(g_box);
-            const bool pass = (got.find(kTyped) != std::wstring::npos);
-            if (pass)
-                UE_LOGW("[native_text_probe] VERDICT: YES -- a UEditableTextBox in a "
-                        "hand-wired tree TOOK typed text. Field reads '%ls' after posting "
-                        "'%ls'. Native text entry is buildable; the browser's address "
-                        "field and the Host window's world NAME both unblock on this.",
-                        got.c_str(), kTyped);
-            else
-                UE_LOGE("[native_text_probe] VERDICT: NO -- the field was built, made "
-                        "Visible and focused, %zu character(s) were posted, and its Text "
-                        "still reads '%ls'. Slate does not route keystrokes into a "
-                        "never-Initialize()d tree, so a native field is not the mechanism "
-                        "and the address must come from our own WM_CHAR capture or from a "
-                        "surface that already has input.",
-                        sizeof(kTyped) / sizeof(kTyped[0]) - 1, got.c_str());
-            Cleanup();
-            g_step = Step::Done;
-            return;
         }
-        case Step::Done:
+
+        case Phase::Settle:
+            if (++g_waited < kSettleTicks) return;
+            ReadRung(kRungs[g_rung]);
+            Cleanup();
+            ++g_rung;
+            if (g_rung >= kRungCount) Finish();
+            else g_phase = Phase::Build;
+            return;
+
+        case Phase::Done:
             return;
     }
 }

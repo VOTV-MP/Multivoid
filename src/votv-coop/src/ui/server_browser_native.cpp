@@ -24,7 +24,7 @@
 #include "coop/net/master_slots.h"       // which master a switch landed on, for the notice
 #include "ui/native_text_field.h"        // AnyFocused() -- a focused field owns Escape
 #include "ui/native_pointer.h"            // the left button the release edge reads
-#include "coop/dev/native_text_probe.h"   // the HALT rung: can a native field take text?
+#include "coop/dev/native_text_probe.h"   // the text-box ladder: which focus lets a native field take text?
 #include "coop/dev/browser_filter_drill.h"  // dev drill: the two checkboxes
 #include "coop/dev/browser_resize_drill.h"  // dev drill: the corner grip
 #include "coop/dev/host_window_drill.h"     // dev drill: the hosting window
