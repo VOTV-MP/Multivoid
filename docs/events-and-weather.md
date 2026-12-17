@@ -190,7 +190,7 @@ that lives outside the actor's rotation streams as an auxiliary yaw.
 
 The walking pyramid rides those rails for its spawn, pose and despawn, the creature lane for
 its four wisps, and the event lane for its identity; its own lane owns the one axis nothing
-generic carries, the brain: the four state-writing timers are cancelled on the mirror, the
+generic carries, the brain: its five brain bodies are refused on a client at the script gate, the
 gather choreography is relayed, and the wisp it chases is streamed by identity so the mirror
 runs the native chase look (`coop/creatures/piramid_sync`).
 
@@ -482,7 +482,7 @@ and taken by each peer; a client's press on a crop takes and sends the ask, the 
 | the sixth week's flyovers | the host | mirrored; the mothership's alpha, the UFO's show and the saucer's deploy sent |
 | the ambient UFOs | the host | its timers refused on a client; its UFOs on the world-actor mirror with the host's rolled path; the Midas run relayed |
 | the stolen radio tower | the host | its ticker refused on a client; the hidden state on the radio tower's fuse tower row |
-| the pyramid's brain | the host | timers cancelled on the mirror; the gather relayed |
+| the pyramid's brain | the host | its five bodies refused on a client at the script gate; the gather relayed |
 | the base alarm | whoever transitions | polled; the host canonicalises |
 | the basement's pipes and flood | the host | a client's `addDamage`, `addWater` and `setLevel` refused outside the lane's apply; the bit and the level sent as they change; a client's repair asked |
 | emails, the daily task | the host | one reflected append; a change-hash poll |
@@ -559,4 +559,4 @@ bit and the flood's level are sent to the joiner at its ready edge, and the host
 | the sixth week's flyovers | `coop/world/flyover_sync`, `coop/creatures/npc_world_enum` |
 | sounds played at a place | `coop/world/sound_relay`, `coop/world/sound_catalog`, `coop/world/sound_judge`, `ue_wrap/world/physsound_table`, `ue_wrap/core/object_path`; `coop/dev/sound_drill` |
 | a host-only event's count | `coop/world/host_event_presence` (fed by `coop/world/event_active_sync`) |
-| tests | `harness/autotest/autotest_weather.cpp`, `autotest_fog_probe.cpp`, `autotest_eventforce.cpp`, `autotest_alarmforce.cpp`, `autotest_piramidforce.cpp`, `autotest_vent_crawler.cpp`; the event drill, `coop/dev/event_drill`; the world roll drill, `coop/dev/world_roll_drill`; the host-only events' drill, `coop/dev/event_cue_drill` (one arm per event the EventCue lane shows a client, and a rejoin arm; its rig proof is owed `[?]`) |
+| tests | `harness/autotest/autotest_weather.cpp`, `autotest_fog_probe.cpp`, `autotest_eventforce.cpp`, `autotest_alarmforce.cpp`, `autotest_vent_crawler.cpp`; the pyramid drill, `coop/dev/pyramid_drill`; the event drill, `coop/dev/event_drill`; the world roll drill, `coop/dev/world_roll_drill`; the host-only events' drill, `coop/dev/event_cue_drill` (one arm per event the EventCue lane shows a client, and a rejoin arm; its rig proof is owed `[?]`) |
