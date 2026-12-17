@@ -15,6 +15,7 @@
 #include "coop/session/session_manager.h"  // LatestVersionLine, DisplayVersion
 #include "coop/text/utf8_codec.h"
 #include "coop/thanks/thanks_list.h"
+#include "l10n/l10n.h"
 #include "ui/server_browser.h"          // the red arm of the browser-state drill asks it alone
 #include "coop/dev/browser_state_drill.h"
 #include "ui/server_browser_surface.h"  // WHICH browser this session uses
@@ -107,7 +108,8 @@ bool DoInject(void* menu) {
     if (!buttonStart) return false;  // menu not fully constructed yet
     g_button.Reset();
     void* btn = nullptr;
-    if (E::InjectCanvasButton(buttonStart, L"Multiplayer", &btn)) {
+    if (E::InjectCanvasButton(buttonStart, coop::text::FromUtf8Lossy(l10n::T("Multiplayer")).c_str(),
+                              &btn)) {
         g_button.Set(btn);  // fresh from the inject -- the Set contract's shape
         g_injectedMenu = menu;
         UE_LOGI("multiplayer_menu: MULTIPLAYER button injected into menu=%p (button=%p)", menu, btn);

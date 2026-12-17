@@ -1452,6 +1452,10 @@ msgstr ""
 msgid "Move"
 msgstr ""
 
+#: src/ui/multiplayer_menu.cpp
+msgid "Multiplayer"
+msgstr ""
+
 #: src/ui/game_build_dialog.cpp
 msgid "Multiplayer may not work: you may not see other players, and some features may be off. Check for a Multivoid update made for your game version."
 msgstr ""

@@ -117,6 +117,7 @@ ALLOWLIST = [
     "src/ui/join_curtain.cpp",
     "src/ui/link_format.cpp",
     "src/ui/loading_screen.cpp",
+    "src/ui/multiplayer_menu.cpp",
     "src/ui/nameplate_pane.cpp",
     "src/ui/net_stats_panel.cpp",
     "src/ui/player_tools_pane.cpp",
