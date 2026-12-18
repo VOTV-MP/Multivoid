@@ -56,7 +56,7 @@ std::atomic<coop::net::Session*> g_session{nullptr};
 
 void*   g_addFn = nullptr;            // Actor.AddComponent's UFunction
 int32_t g_offTemplateName = -1, g_offTemplateContext = -1;
-bool    g_preLive = false, g_cookLive = false, g_cookAsked = false;
+bool    g_preLive = false, g_cookAsked = false;
 
 // The windows the bodies of effect rows' items open, a small stack: one body can run inside another (an item used from a
 // Blueprint that is itself an item's body). Past the depth a body opens none and is counted. heldWhy is null for a body whose shot
@@ -354,11 +354,15 @@ bool ApplyOff() {
     return s;
 }
 
-bool Ready() { return g_preLive && g_cookLive; }
+namespace {
+bool CookLive() { return g_cookAsked && SG::NameWatchLive(kRowCookFired, kTagCook); }
+}  // namespace
+
+bool Ready() { return g_preLive && CookLive(); }
 
 bool CanRefuse(const Row& row) {
     if (!row.effect) return false;
-    return row.effect->kind == EffectKind::AddComponent ? g_preLive : g_cookLive;
+    return row.effect->kind == EffectKind::AddComponent ? g_preLive : CookLive();
 }
 
 void NoteCancelled(const Row& row) {
@@ -417,12 +421,10 @@ void Install(coop::net::Session* s) {
     if (g_cookAsked) return;
     g_cookAsked = true;
     // WatchName settles at registration; the watch intercepts from the call.
-    if (SG::WatchName(kRowCookFired, kTagCook, &OnFiredPre, nullptr) && SG::NameWatchLive(kRowCookFired, kTagCook)) {
-        g_cookLive = true;
+    if (SG::WatchName(kRowCookFired, kTagCook, &OnFiredPre, nullptr))
         UE_LOGI("shots: the cookinator's fired watch is registered");
-    } else {
-        UE_LOGE("shots: the cookinator's fired watch is not live: the script gate refused it");
-    }
+    else
+        UE_LOGE("shots: the cookinator's fired watch was refused by the script gate");
 }
 
 namespace {

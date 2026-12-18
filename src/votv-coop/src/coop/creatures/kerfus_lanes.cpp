@@ -18,7 +18,6 @@ void Install(coop::net::Session& session) {
 }
 
 void Tick(coop::net::Session& session) {
-    coop::kerfus_brain::Tick();
     coop::kerfus_intent::Tick(session);
     coop::kerfus_follow::Tick();
 }

@@ -40,7 +40,7 @@ UE_FACT_FN(kRowOnLandedWalkingTree, "ambient_creature_sync", L"walkingTree_C", L
 constexpr int kTag = 0x41435452;  // 'ACTR'
 
 std::atomic<coop::net::Session*> g_session{nullptr};
-bool g_watchTaken = false;
+bool g_watchTried = false;
 
 // HOST: each tree this lane knows, by the actor; its element, what it last sent, and whether it must send.
 struct Tree {
@@ -227,13 +227,13 @@ void ClientTick() {
 
 void Install(coop::net::Session* session) {
     g_session.store(session);
-    if (!g_watchTaken) {
-        g_watchTaken = SG::WatchName(kRowOnLandedWalkingTree, kTag, nullptr, &OnLandedPost);
-        static bool sSaid = false;
-        if (!g_watchTaken && !sSaid)
-            UE_LOGE("ambient_creature_sync: the watch on a walking tree's landing was refused -- retried each pump");
-        sSaid = !g_watchTaken;
-    }
+    if (g_watchTried) return;
+    g_watchTried = true;
+    // A refusal is final for this game build: one attempt, the outcome said once.
+    if (SG::WatchName(kRowOnLandedWalkingTree, kTag, nullptr, &OnLandedPost))
+        UE_LOGI("ambient_creature_sync: the watch on a walking tree's landing is registered");
+    else
+        UE_LOGE("ambient_creature_sync: the watch on a walking tree's landing was refused -- a client sees no landing");
 }
 
 void Tick() {

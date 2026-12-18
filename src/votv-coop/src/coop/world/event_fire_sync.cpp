@@ -74,12 +74,7 @@ constexpr int kTagEventFire = 0x45564652;  // 'EVFR'
 UE_FACT_FN(kRowRunEvent, "event_fire_sync", nullptr, L"runEvent", AnyClass);
 UE_FACT_FN(kRowRunSpecialEvent, "event_fire_sync", nullptr, L"runSpecialEvent", AnyClass);
 UE_FACT_FN(kRowCycleTick, "event_fire_sync", L"daynightCycle_C", L"ReceiveTick", Declared);
-bool g_watchInstalled = false;
-bool g_watchLive = false;
-bool g_watchDead = false;          // settled without going live: said once, no longer polled
-bool g_specialWatchInstalled = false;
-bool g_specialWatchLive = false;
-bool g_specialWatchDead = false;
+bool g_watchTried = false;
 unsigned g_hostFireSeq = 0;  // committed host fires across both verbs (game thread)
 
 // Client suppression and replay state, game thread.
@@ -503,35 +498,18 @@ void OnCycleTickPre(void* self, void* /*function*/, void* /*params*/) {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    // Called every pump tick by the install fanout, which is also the retry until the cycle class
-    // loads and until the gate has resolved the watch's name.
+    // Called every pump tick by the install fanout, which is also the retry until the cycle class loads. The watches are
+    // asked once: a refusal is final for this game build.
     // The PRE is the client's refusal (OnEventerVerbPre), the POST the host's emit.
-    if (!g_watchInstalled)
-        g_watchInstalled = sg::WatchName(kRowRunEvent, kTagEventFire, &OnEventerVerbPre, &OnRunEventPost);
-    if (!g_specialWatchInstalled)
-        g_specialWatchInstalled =
-            sg::WatchName(kRowRunSpecialEvent, kTagEventFire, &OnEventerVerbPre, &OnRunSpecialEventPost);
-    const bool runPending = g_watchInstalled && !g_watchLive && !g_watchDead;
-    const bool specialPending = g_specialWatchInstalled && !g_specialWatchLive && !g_specialWatchDead;
-    if (runPending) {
-        if (sg::NameWatchLive(kRowRunEvent, kTagEventFire)) {
-            g_watchLive = true;
-            UE_LOGI("event_fire: the host's fires are seen at runEvent (a script-gate watch)");
-        } else {
-            g_watchDead = true;
-            UE_LOGE("event_fire: the runEvent watch settled dead -- a host's fires do not cross, and "
-                    "a client's own are not refused, this session");
-        }
-    }
-    if (specialPending) {
-        if (sg::NameWatchLive(kRowRunSpecialEvent, kTagEventFire)) {
-            g_specialWatchLive = true;
-            UE_LOGI("event_fire: the host's special picks are seen at runSpecialEvent (a script-gate watch)");
-        } else {
-            g_specialWatchDead = true;
-            UE_LOGE("event_fire: the runSpecialEvent watch settled dead -- a host's specials do not cross, "
-                    "and a client's own are not refused, this session");
-        }
+    if (!g_watchTried) {
+        g_watchTried = true;
+        const bool run = sg::WatchName(kRowRunEvent, kTagEventFire, &OnEventerVerbPre, &OnRunEventPost);
+        const bool special = sg::WatchName(kRowRunSpecialEvent, kTagEventFire, &OnEventerVerbPre, &OnRunSpecialEventPost);
+        if (run && special)
+            UE_LOGI("event_fire: the watches on runEvent and runSpecialEvent are registered -- the host's fires and special picks are seen");
+        else
+            UE_LOGE("event_fire: a watch was refused (runEvent=%d runSpecialEvent=%d) -- a host's fires do not cross, and a "
+                    "client's own are not refused", run ? 1 : 0, special ? 1 : 0);
     }
     // The client replay queue's lasting retry: a fire whose world or eventer was not up no longer
     // waits for the next fire to arrive -- this pump paces it instead.

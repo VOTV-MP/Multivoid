@@ -30,7 +30,7 @@ constexpr int kTag = 0x56434855;  // 'VCHU'
 
 std::atomic<uint8_t> g_view{static_cast<uint8_t>(VC::View::None)};
 std::atomic<uint32_t> g_world{0};  // the world generation g_view was read in; 0 = never
-bool g_watching = false;           // game thread
+bool g_watchTried = false;          // game thread
 
 void Publish() {
     ue_wrap::world_identity::CurrentWorld();  // the game thread's refresh, so the generation stamped is this world's
@@ -47,11 +47,14 @@ void OnUpdUIPost(const sg::Call&) { Publish(); }
 void Install() {
     // Drill red (vidcam_hint_red, off by default): no watch, so nothing is ever published.
     static const bool kRed = coop::config::ResolveFlag(coop::config_registry::rows::vidcam_hint_red);
-    if (kRed || g_watching || !sg::IsInstalled()) return;
-    if (!sg::WatchName(kRowUpdUI, kTag, nullptr, &OnUpdUIPost)) return;
-    g_watching = true;
-    UE_LOGI("vidcam_hint: watching RCM_cameraManager_C::updUI -- the video camera's overlay state is read when the "
-            "game changes it");
+    if (kRed || g_watchTried) return;
+    g_watchTried = true;
+    if (!sg::WatchName(kRowUpdUI, kTag, nullptr, &OnUpdUIPost)) {
+        UE_LOGE("vidcam_hint: the watch on RCM_cameraManager_C::updUI was refused -- the video camera's overlay is not published");
+        return;
+    }
+    UE_LOGI("vidcam_hint: the watch on RCM_cameraManager_C::updUI is registered -- the video camera's overlay state is "
+            "read when the game changes it");
     Publish();  // an overlay shown before the watch stood
 }
 

@@ -449,19 +449,18 @@ void OnGraphPost(const sg::Call& call) {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
+    coop::geom_octa_relay::Install();
     if (g_watched) return;
-    // Each watch registers once; one that is refused is said once and asked again on the next call, which the install
-    // fanout makes every pump tick, until all five hold.
+    g_watched = true;
+    // Each watch is asked once: a refusal is final for this game build, said once.
     struct Watch {
         const ue_wrap::facts::Function* row;
         int                             tag;
         sg::PreFn                       pre;
         sg::PostFn                      post;
         bool                            probeOnly = false;   // registered only while the drill's measure or attack arm is on
-        bool                            registered = false;
-        bool                            refusedSaid = false;
     };
-    static Watch watches[] = {
+    static const Watch watches[] = {
         {&kRowAggro, kTagAggro, &OnAggroPre, &OnAggroPost},
         {&kRowFireFinish, kTagFire, nullptr, &OnFireFinishPost},
         {&kRowCloseFinish, kTagClose, nullptr, &OnCloseFinishPost},
@@ -471,20 +470,16 @@ void Install(coop::net::Session* session) {
         {&kRowPropSphereOverlap, kTagPropSphere, &OnPropSphereOverlapPre, nullptr, true},
     };
     bool all = true;
-    for (Watch& w : watches) {
+    for (const Watch& w : watches) {
         if (w.probeOnly && !ProbeOn()) continue;
-        if (!w.registered) w.registered = sg::WatchName(*w.row, w.tag, w.pre, w.post);
-        if (!w.registered && !w.refusedSaid) {
-            w.refusedSaid = true;
-            UE_LOGE("geom_octa_sync: the watch on %ls::%ls did not register -- retried; its [OCTA] line is not "
-                    "printed until it does", w.row->Class(), w.row->Name());
-        }
-        all = all && w.registered;
+        if (sg::WatchName(*w.row, w.tag, w.pre, w.post)) continue;
+        all = false;
+        UE_LOGE("geom_octa_sync: the watch on %ls::%ls was refused -- its [OCTA] line is not printed", w.row->Class(),
+                w.row->Name());
     }
-    if (!all) return;
-    g_watched = true;
-    UE_LOGI("geom_octa_sync: the watches are registered by class and name, each live once the class loads%s",
-            ProbeOn() ? " (with the overlap probe)" : "");
+    if (all)
+        UE_LOGI("geom_octa_sync: the watches are registered by class and name%s",
+                ProbeOn() ? " (with the overlap probe)" : "");
 }
 
 Counters GetCounters() { return g_counters; }

@@ -43,11 +43,7 @@ bool  g_saidOn = false;
 bool  g_pending = false;  // a write the player was not up for, asked again at kRetryMs
 uint64_t g_nextMs = 0;
 bool  g_subscribed = false;
-bool  g_bodyWatched = false;
-bool  g_ranoutWatched = false;
-bool  g_bodySettled = false;    // each watch live or dead for good, its outcome said once
-bool  g_ranoutSettled = false;
-bool  g_armed = false;          // both settled
+bool  g_watchTried = false;
 ue_wrap::CachedObjRef g_begun;  // the body a begin announced and the write has not yet landed on
 
 bool Near(float a, float b) { return std::fabs(a - b) < kSame; }
@@ -103,22 +99,6 @@ void OnBodyBegun(const sg::Call& call) {
 }
 void OnEffectEnded(const sg::Call&) { Apply(); }
 
-// A watch registered once, then asked about until it is live or settled dead.
-bool Settled(const ue_wrap::facts::Function& row, int tag, const char* what) {
-    if (sg::NameWatchLive(row, tag)) return true;
-    UE_LOGE("hunger_share: the %s watch is dead -- the shared rate is not re-applied after it", what);
-    return true;
-}
-
-void Arm() {
-    if (!g_bodySettled) g_bodySettled = Settled(kRowBodyBegin, kTagBody, "new-body");
-    if (!g_ranoutSettled) g_ranoutSettled = Settled(kRowRanout, kTagRanout, "effect-end");
-    if (g_bodySettled && g_ranoutSettled) {
-        g_armed = true;
-        UE_LOGI("hunger_share: watching a new player body and the end of an effect (script-gate name watches)");
-    }
-}
-
 }  // namespace
 
 float RateFor(int players) {
@@ -132,12 +112,19 @@ void Install() {
         coop::config::Subscribe(::coop::config_registry::rows::net_hunger_shared, &OnRuleChanged);
         g_pending = true;  // the rows and the rule may be set already: the first tick writes
     }
-    if (!g_bodyWatched) g_bodyWatched = sg::WatchName(kRowBodyBegin, kTagBody, nullptr, &OnBodyBegun);
-    if (!g_ranoutWatched) g_ranoutWatched = sg::WatchName(kRowRanout, kTagRanout, nullptr, &OnEffectEnded);
+    if (g_watchTried) return;
+    g_watchTried = true;
+    // A refusal is final for this game build: one attempt, the outcome said once.
+    const bool body = sg::WatchName(kRowBodyBegin, kTagBody, nullptr, &OnBodyBegun);
+    const bool ranout = sg::WatchName(kRowRanout, kTagRanout, nullptr, &OnEffectEnded);
+    if (body && ranout)
+        UE_LOGI("hunger_share: the watches on a new player body and the end of an effect are registered");
+    else
+        UE_LOGE("hunger_share: a watch was refused (new-body=%d effect-end=%d) -- the shared rate is not re-applied after it",
+                body ? 1 : 0, ranout ? 1 : 0);
 }
 
 void Tick() {
-    if (!g_armed && g_bodyWatched && g_ranoutWatched) Arm();
     if (!g_pending) return;
     const uint64_t now = coop::net::NowMs();
     if (now < g_nextMs) return;

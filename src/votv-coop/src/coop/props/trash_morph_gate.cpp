@@ -36,7 +36,6 @@ std::atomic<bool> g_watched{false};
 
 // Set by Tick, game thread only: the three watches settled (live, or dead for good). Process-wide like
 // the registration, so a reconnect does not repeat the check.
-bool g_live = false;
 
 // The watch tags, distinct so the gate's tables keep them apart.
 constexpr int kTagToClump      = 1;
@@ -84,7 +83,7 @@ sg::Verdict OnClumpContact(const sg::Call& call)  { return Judge(g_clumpContact,
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);  // re-cache at every session start
-    if (g_watched.load(std::memory_order_acquire)) return;
+    if (g_watched.exchange(true, std::memory_order_acq_rel)) return;
     // Name watches, registered at session start before the trash classes need to be loaded: a watch
     // matches by the owning class's name once its names are resolved, whether or not the class has
     // loaded yet, so a class that loads later is judged from its first instance. A Declared row, not
@@ -105,32 +104,13 @@ void Install(coop::net::Session* session) {
                     "that transition locally", r.row->Class(), r.row->Name());
         }
     }
-    // Install runs on the TimelineThread; WatchName mints its names at the call, so the three watches are live
-    // once taken.
-    if (watched != 3) {
-        UE_LOGW("trash_morph_gate: only %d/3 trash morph verbs registered -- the next session start retries", watched);
-        return;
+    if (watched == 3) {
+        UE_LOGI("trash_morph_gate: 3/3 trash morph verbs registered by class and name -- on a client every pile-clump "
+                "transition is the host's, delivered as PropConvert");
+    } else {
+        UE_LOGE("trash_morph_gate: only %d/3 trash morph verbs registered -- a client can still author a trash "
+                "transition locally", watched);
     }
-    g_watched.store(true, std::memory_order_release);
-    UE_LOGI("trash_morph_gate: 3/3 trash morph verbs registered by class and name -- live from their registration "
-            "(Tick says so once)");
-}
-
-void Tick() {
-    if (g_live || !g_watched.load(std::memory_order_acquire)) return;
-    const bool live = sg::NameWatchLive(kRowToClump, kTagToClump) &&
-                      sg::NameWatchLive(kRowPlayerGrabbed, kTagPlayerGrab) &&
-                      sg::NameWatchLive(kRowClumpContact, kTagClumpContact);
-    if (!live) {
-        // A watch dead for good (its class declares no such function) never goes live: say so once, stop.
-        UE_LOGW("trash_morph_gate: the three watches settled and not all are live -- a client can still "
-                "author a trash transition locally");
-        g_live = true;
-        return;
-    }
-    g_live = true;
-    UE_LOGI("trash_morph_gate: 3/3 trash morph verbs live -- on a client every pile-clump transition is "
-            "the host's, delivered as PropConvert");
 }
 
 void OnSessionStart() {

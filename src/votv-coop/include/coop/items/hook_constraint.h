@@ -41,12 +41,8 @@ namespace coop::hook_constraint {
 //
 // Cache the session and register the script-gate watch on hook_C::makeAttachments, once per process:
 // the post reads the session's role per call and is inert on the host and in single player. The
-// watch is asked about from Tick until the gate has resolved its name. Idempotent. Game thread.
+// watch is asked once, at the first Install, and its outcome said. Idempotent. Game thread.
 void Install(coop::net::Session* session);
-
-// Register the watch once the gate is up and say once whether it is live or dead. A no-op once it has.
-// Game thread, from the lane's tick.
-void Tick();
 
 // What became of a bite the host tried to reproduce.
 enum class BiteResult {

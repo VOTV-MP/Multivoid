@@ -72,7 +72,6 @@ constexpr uint64_t kGapMs = 500;
 
 N::Session* g_session = nullptr;
 bool g_watched = false;
-bool g_noCraftWatch = false, g_noAddWatch = false, g_noHintWatch = false;   // a watch the gate refused at Install
 uint64_t g_lastAt[N::kMaxPeers] = {};
 uint32_t g_asked = 0, g_taken = 0, g_refused = 0;
 bool g_saidHold = false, g_saidDown = false, g_saidSendFail = false;
@@ -321,17 +320,16 @@ void Install(N::Session* session) {
     g_session = session;
     if (g_watched) return;
     g_watched = true;
-    g_noCraftWatch = !sg::WatchName(kRowCraft, kTag, &OnCraftPre, nullptr);
-    if (g_noCraftWatch) UE_LOGE("craft_sync: the watch on the workbench's craftItem was refused");
-    g_noAddWatch = !sg::WatchName(kRowAddRecipe, kTagRecipe, &OnAddRecipePre, &OnAddRecipePost);
-    if (g_noAddWatch) UE_LOGE("craft_sync: the watch on the save slot's addRecipe was refused");
-    g_noHintWatch = !sg::WatchName(kRowAddHint, kTagHint, &OnHintPre, nullptr);
-    if (g_noHintWatch)
+    // A refusal is final for this game build: one attempt, the outcome said once.
+    const bool craft = sg::WatchName(kRowCraft, kTag, &OnCraftPre, nullptr);
+    if (!craft) UE_LOGE("craft_sync: the watch on the workbench's craftItem was refused");
+    const bool recipe = sg::WatchName(kRowAddRecipe, kTagRecipe, &OnAddRecipePre, &OnAddRecipePost);
+    if (!recipe) UE_LOGE("craft_sync: the watch on the save slot's addRecipe was refused");
+    const bool hint = sg::WatchName(kRowAddHint, kTagHint, &OnHintPre, nullptr);
+    if (!hint)
         UE_LOGE("craft_sync: the watch on addHint was refused -- a recipe the host's save learned shows its hint here too");
-    const bool live = !g_noCraftWatch && !g_noAddWatch && !g_noHintWatch && sg::NameWatchLive(kRowCraft, kTag) &&
-                      sg::NameWatchLive(kRowAddRecipe, kTagRecipe) && sg::NameWatchLive(kRowAddHint, kTagHint);
-    if (live) UE_LOGI("craft_sync: the watches on the workbench's craft, the learned recipes and the hint are registered");
-    else UE_LOGE("craft_sync: a craft watch is not live -- a client's craft or a learned recipe stays on one machine");
+    if (craft && recipe && hint)
+        UE_LOGI("craft_sync: the watches on the workbench's craft, the learned recipes and the hint are registered");
 }
 
 void Tick() {

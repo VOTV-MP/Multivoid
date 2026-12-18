@@ -32,8 +32,7 @@ constexpr int kTagActionName = 0x4B435301;  // 'KCS' 1
 constexpr int32_t kMaxNameChars = 256;  // the longest action name read, its terminator counted
 
 std::atomic<coop::net::Session*> g_session{nullptr};
-bool g_watched = false;
-bool g_dead = false;
+bool g_tried = false;
 R::ParamOffset g_nameOff{L"name"};
 
 // Never set in a shipped run: a client's seat runs every action, so its own copy runs a relayed verb (the red arm).
@@ -80,17 +79,13 @@ void OnActionNamePost(const sg::Call& c) { coop::kerfur_dress_sync::OnPatPost(c.
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    if (g_dead) return;
-    if (!g_watched) {
-        g_watched = sg::WatchName(kRowActionName, kTagActionName, &OnActionNamePre, &OnActionNamePost);
-        if (!g_watched) {
-            g_dead = true;
-            UE_LOGE("kerfur_command_seat: the gate took no watch on actionName -- an Omega's radial command runs on "
-                    "the machine it is picked on, for the rest of this process");
-            return;
-        }
-        UE_LOGI("kerfur_command_seat: the Omega's actionName is watched -- its radial commands are decided at the seat");
-    }
+    if (g_tried) return;
+    g_tried = true;
+    if (sg::WatchName(kRowActionName, kTagActionName, &OnActionNamePre, &OnActionNamePost))
+        UE_LOGI("kerfur_command_seat: the watch on the Omega's actionName is registered -- its radial commands are decided at the seat");
+    else
+        UE_LOGE("kerfur_command_seat: the gate took no watch on actionName -- an Omega's radial command runs on "
+                "the machine it is picked on, for the rest of this process");
 }
 
 void OnDisconnect() { g_session.store(nullptr, std::memory_order_release); }

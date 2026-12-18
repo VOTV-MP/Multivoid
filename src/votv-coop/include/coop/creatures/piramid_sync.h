@@ -35,9 +35,6 @@ inline constexpr size_t kBrainRowCount = 4;
 // watch of a class's own body when the class loads, so nothing waits on a pyramid. Idempotent. Game thread.
 void Install(coop::net::Session* session);
 
-// Read the watches each tick until every one is live (said once); a flag test once they are.
-void Tick();
-
 // CLIENT, game thread, as a world-actor mirror finishes materialising (after its BeginPlay, and after the
 // world-actor sync parked it tick-off): a pyramid has its actor tick given back, since the world-actor sync
 // parks every generic mirror and the pyramid's tick carries the beams, the look-at and the hover smoothing.

@@ -56,39 +56,24 @@ constexpr size_t kMaxPending = 4;
 constexpr size_t kMaxStanding = 4;
 constexpr coop::net::IntentBudget kBudget{2.0f, 1.0f / 300.0f};
 
-// A class by name, held by its pointer: a pointer compare per spawn, and the listing identity says when it went stale. A
-// class still null is asked again when the index's class set has moved since the last ask, and once per lane tick besides:
-// a class answers null while it loads and its finishing moves no number (object_index.h:55-58). Never per spawn. The
-// residual: a hole spawned in the very tick its class finished loading is missed; the hole class loads with its
-// hard-referencing spawner.
-struct ClassCache {
+// A class by name, held by its pointer: a pointer compare per spawn. A class_ready group per class takes the pointer when the
+// class is listed and drops it when the class is unlisted. The index looks for a finished load once per drain, so a hole
+// spawned between the load and the next drain is still missed.
+struct ClassSlot {
     const wchar_t* name;
     void*          cls = nullptr;
-    uint64_t       listing = 0;
-    uint64_t       setAsked = ~uint64_t{0};
-    uint64_t       tickAsked = ~uint64_t{0};
 };
-uint64_t g_laneTick = 0;  // counted by Tick
-ClassCache g_holeClass{L"susDirtHole_C"};
-ClassCache g_spawnerClass{L"ticker_susHoleSpawner_C"};
+ClassSlot g_holeClass{L"susDirtHole_C"};
+ClassSlot g_spawnerClass{L"ticker_susHoleSpawner_C"};
 
-bool IsOfClass(ClassCache& c, void* cls) {
-    if (!cls) return false;
-    if (c.cls && OI::ClassListingId(c.cls) != c.listing) {
-        c.cls = nullptr;
-        c.setAsked = ~uint64_t{0};
-    }
-    if (!c.cls) {
-        const uint64_t set = OI::ClassSetVersion();
-        if (set != c.setAsked || g_laneTick != c.tickAsked) {
-            c.setAsked = set;
-            c.tickAsked = g_laneTick;
-            c.cls = OI::ClassByName(c.name);
-            c.listing = c.cls ? OI::ClassListingId(c.cls) : 0;
-        }
-    }
-    return c.cls == cls;
+bool SlotReady(void* ctx, void* const* classes) {
+    static_cast<ClassSlot*>(ctx)->cls = classes[0];
+    return true;
 }
+
+void SlotGone(void* ctx) { static_cast<ClassSlot*>(ctx)->cls = nullptr; }
+
+bool IsOfClass(const ClassSlot& c, void* cls) { return cls && c.cls == cls; }
 
 uint64_t NowMs() {
     return static_cast<uint64_t>(
@@ -290,13 +275,17 @@ bool OnClassReady(void* /*ctx*/, void* const* /*classes*/) {
 void Install(coop::net::Session* session) {
     if (!session || session->role() != coop::net::Role::Client) return;
     static ue_wrap::class_ready::Group* s_group = nullptr;
+    static ue_wrap::class_ready::Group* s_holeGroup = nullptr;
+    static ue_wrap::class_ready::Group* s_spawnerGroup = nullptr;
     static const wchar_t* const kNames[] = {L"GameplayStatics"};
     if (!s_group) s_group = ue_wrap::class_ready::Watch(kNames, 1, &OnClassReady, nullptr, nullptr);
+    if (!s_holeGroup) s_holeGroup = ue_wrap::class_ready::Watch(&g_holeClass.name, 1, &SlotReady, &SlotGone, &g_holeClass);
+    if (!s_spawnerGroup)
+        s_spawnerGroup = ue_wrap::class_ready::Watch(&g_spawnerClass.name, 1, &SlotReady, &SlotGone, &g_spawnerClass);
     if (g_hooked && !g_armed) g_armed = UH::SetArmed(g_hookFn, &OnFinishSpawnPost, true);
 }
 
 void Tick(coop::net::Session& session) {
-    ++g_laneTick;
     if (!session.running()) return;
     if (session.role() == coop::net::Role::Host) HostTick(session);
     else if (session.role() == coop::net::Role::Client) ClientTick(session);

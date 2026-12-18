@@ -39,7 +39,7 @@ constexpr int kTagKnock = 0x46524b01;     // 'FRK'
 constexpr int kTagObscure = 0x46524b02;
 
 N::Session* g_session = nullptr;
-bool g_knockWatched = false, g_obscureWatched = false, g_settled = false;
+bool g_watchTried = false;
 bool g_running = false;          // CLIENT: this lane runs the fridge's own body for a cue
 // HOST: what the fridge showed at the last look, a tenth of a second apart: a knock that started since is sent.
 bool g_knockedSeen = false;
@@ -135,18 +135,23 @@ void HostLook() {
 
 }  // namespace
 
-void Install(N::Session* session) { g_session = session; }
+void Install(N::Session* session) {
+    g_session = session;
+    if (g_watchTried) return;
+    g_watchTried = true;
+    // A refusal is final for this game build: one attempt, the outcome said once.
+    const bool knock = sg::WatchName(kRowKnockTimer, kTagKnock, &OnTimerPre, nullptr);
+    const bool obscure = sg::WatchName(kRowObscureTimer, kTagObscure, &OnTimerPre, nullptr);
+    if (knock && obscure)
+        UE_LOGI("fridge_knock_sync: the watches on the basement fridge's knock timers are registered");
+    else
+        UE_LOGE("fridge_knock_sync: a fridge knock timer watch was refused (knock=%d obscure=%d) -- each player's fridge "
+                "knocks on its own", knock ? 1 : 0, obscure ? 1 : 0);
+}
 
 void Tick() {
-    if (!g_knockWatched && sg::WatchName(kRowKnockTimer, kTagKnock, &OnTimerPre, nullptr)) g_knockWatched = true;
-    if (!g_obscureWatched && sg::WatchName(kRowObscureTimer, kTagObscure, &OnTimerPre, nullptr)) g_obscureWatched = true;
     // Every tick: two field reads, and a knock is sent the frame it starts, not up to a tenth of a second later.
     if (IsHost()) HostLook();
-    if (!g_knockWatched || !g_obscureWatched || g_settled) return;
-    g_settled = true;
-    const bool live = sg::NameWatchLive(kRowKnockTimer, kTagKnock) && sg::NameWatchLive(kRowObscureTimer, kTagObscure);
-    if (live) UE_LOGI("fridge_knock_sync: the watches on the basement fridge's knock timers are live");
-    else UE_LOGE("fridge_knock_sync: a fridge knock timer watch is not live -- each player's fridge knocks on its own");
 }
 
 bool OnCue(const N::EventCuePayload& p) {

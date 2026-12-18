@@ -56,8 +56,7 @@ std::atomic<coop::net::Session*> g_session{nullptr};
 // ---- the host's watch on setEvent (game thread) ----------------------------------------------
 constexpr int kTagEventActive = 0x45564143;  // 'EVAC'
 UE_FACT_FN(kRowSetEvent, "event_active_sync", nullptr, L"setEvent", AnyClass);
-bool g_watchInstalled = false;
-bool g_watchLive = false;
+bool g_watchTried = false;
 void* g_setEventFn = nullptr;      // lib_C::setEvent, resolved from its class on first need
 int32_t g_offActive = -1;          // isEventActive
 int32_t g_offContext = -1;         // __WorldContext, the sender
@@ -237,16 +236,13 @@ void OnSetEventPost(const sg::Call& call) {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    // Called every pump tick by the install fanout, which is also the retry until the gate has
-    // resolved the watch's name.
-    if (!g_watchInstalled)
-        g_watchInstalled = sg::WatchName(kRowSetEvent, kTagEventActive, nullptr, &OnSetEventPost);
-    if (g_watchInstalled && !g_watchLive) {
-        if (sg::NameWatchLive(kRowSetEvent, kTagEventActive)) {
-            g_watchLive = true;
-            UE_LOGI("event_active: every event's begin and end is seen at lib_C::setEvent (a script-gate watch)");
-        }
-    }
+    // Called every pump tick by the install fanout: one attempt, a refusal is final for this game build.
+    if (g_watchTried) return;
+    g_watchTried = true;
+    if (sg::WatchName(kRowSetEvent, kTagEventActive, nullptr, &OnSetEventPost))
+        UE_LOGI("event_active: the watch on lib_C::setEvent is registered -- every event's begin and end is seen");
+    else
+        UE_LOGE("event_active: the watch on lib_C::setEvent was refused -- an event's begin and end are not seen");
 }
 
 void SendJoinSnapshotForSlot(int slot) {

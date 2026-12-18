@@ -50,22 +50,19 @@ UE_FACT_FN(kRowWakeup, "sleep_rest", L"mainGamemode_C", L"wakeup", Declared);
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 
-// One script-gate watch, registered and asked about until it is live or settled dead.
+// One script-gate watch, registered once.
 struct Watch {
     const ue_wrap::facts::Function* row;
     int tag;
     sg::PostFn post;
     const char* what;
-    bool registered = false;
-    bool settled = false;
-    bool live = false;
-    bool saidFail = false;
+    bool tried = false;
 };
 void OnSleepPost(const sg::Call&);
 void OnWakePost(const sg::Call&);
+bool WatchLive(const Watch& w) { return sg::NameWatchLive(*w.row, w.tag); }
 Watch g_sleepWatch{&kRowSleep, kTagSleepRest, &OnSleepPost, "sleep"};
 Watch g_wakeWatch{&kRowWakeup, kTagWakeRest, &OnWakePost, "wakeup"};
-uint64_t g_nextWatchMs = 0;  // the watches are asked about at most once a second
 bool g_saidFactor = false;  // a factor other than the pinned one is said once, whatever the cause
 
 // The rest in progress. The gamemode and the body are held by identity: a world change or a new body ends it.
@@ -176,7 +173,7 @@ void EndRest(const char* why) {
 // leaves the world at the 1 the rest holds, which is legal and returns before the factor check.
 void OnSleepPost(const sg::Call&) {
     if (HostSession()) return HostEval();  // the host's own sleep begins: the row and who is awake decide its factor
-    if (!ConnectedClient() || !g_wakeWatch.live) return;
+    if (!ConnectedClient() || !WatchLive(g_wakeWatch)) return;
     float asleep = 0.f;
     if (!V::Read(V::Field::Sleeping, &asleep) || asleep == 0.f) return;
     if (!SLP::EnsureResolved()) {
@@ -211,37 +208,15 @@ void OnWakePost(const sg::Call&) {
     EndRest("the game's wakeup ran");
 }
 
-// Register the watch, then ask the gate to resolve its name until it is live or settled dead. A registration the
-// gate refuses is said once, and asked again at the caller's pace.
-void SettleWatch(Watch& w) {
-    if (w.settled) return;
-    if (!w.registered) w.registered = sg::WatchName(*w.row, w.tag, nullptr, w.post);
-    if (!w.registered) {
-        if (!w.saidFail) {
-            w.saidFail = true;
-            UE_LOGW("sleep_rest: the gate did not take the %s watch -- asked again each second", w.what);
-        }
-        return;
-    }
-    if (sg::NameWatchLive(*w.row, w.tag)) {
-        w.settled = w.live = true;
-        UE_LOGI("sleep_rest: this peer's %s is seen at the call (a script-gate watch on mainGamemode_C::%s)", w.what,
-                w.what);
-    } else {
-        w.settled = true;
-        UE_LOGE("sleep_rest: the %s watch is dead -- this peer's rest is not carried out", w.what);
-    }
-}
-
-// At most once a second. A rest begins only with both watches live: one that began and could not end would hold the
-// body at the native factor for good.
-void EnsureWatch() {
-    if (g_sleepWatch.settled && g_wakeWatch.settled) return;
-    const uint64_t now = coop::net::NowMs();
-    if (now < g_nextWatchMs) return;
-    g_nextWatchMs = now + 1000;
-    SettleWatch(g_sleepWatch);
-    SettleWatch(g_wakeWatch);
+// A refusal is final for this game build: one attempt, the outcome said once. A rest begins only with both watches live: one
+// that began and could not end would hold the body at the native factor for good.
+void RegisterWatch(Watch& w) {
+    if (w.tried) return;
+    w.tried = true;
+    if (sg::WatchName(*w.row, w.tag, nullptr, w.post))
+        UE_LOGI("sleep_rest: the watch on mainGamemode_C::%s is registered -- this peer's %s is seen at the call", w.what, w.what);
+    else
+        UE_LOGE("sleep_rest: the gate refused the %s watch -- this peer's rest is not carried out", w.what);
 }
 
 // ---- HOST: the world rule world.sleep_speedup ----
@@ -298,7 +273,7 @@ void HostEvalBody() {
     if (!s || !SLP::EnsureResolved()) return;
     Want want = !SLP::IsSleeping() ? Want::NotAsleep : HostRestsAtOne(*s) ? Want::RestAtOne : Want::GameFactor;
     // A rest the game's own wake could not end would hold the body at the factor for good: the game's sleep stands.
-    if (want == Want::RestAtOne && !g_wakeWatch.live) want = Want::GameFactor;
+    if (want == Want::RestAtOne && !WatchLive(g_wakeWatch)) want = Want::GameFactor;
     switch (want) {
     case Want::NotAsleep:  // the game's `wakeup` has put the world back
         if (g_resting) EndRest("the host woke");
@@ -386,18 +361,16 @@ void Install(coop::net::Session* session) {
     coop::sleep_sync::SubscribePeerRest(&OnPeerRest);
     coop::roster_ledger::SubscribeSlotReplaced(&OnSlotReplaced);
     coop::config::Subscribe(coop::config_registry::rows::world_sleep_speedup, &HostEval);
+    RegisterWatch(g_sleepWatch);
+    RegisterWatch(g_wakeWatch);
 }
 
-// The watches are asked about until live (a latched read after). The only per-tick work is a rest's own: the effects
+// The only per-tick work is a rest's own: the effects
 // the world spawns while it lasts take the factor, and the food and coffee are settled; nothing announces either.
 void Tick() {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->running()) return;
     const bool host = s->role() == coop::net::Role::Host;
-    const bool wasSettled = g_sleepWatch.settled && g_wakeWatch.settled;
-    EnsureWatch();
-    // A host asleep before its watches were live: the rest it owes is seen now (every later change is an edge).
-    if (host && !wasSettled && g_sleepWatch.settled && g_wakeWatch.settled) HostEval();
     // A host asleep when its session starts running (no edge announces that): declared once per session.
     if (host && !g_hostDeclared) {
         g_hostDeclared = true;
@@ -416,8 +389,8 @@ WatchState Watches() {
     const Watch* ws[] = {&g_sleepWatch, &g_wakeWatch};
     bool pending = false;
     for (const Watch* w : ws) {
-        if (w->settled && !w->live) return WatchState::Dead;
-        pending = pending || !w->live;
+        if (!w->tried) pending = true;
+        else if (!WatchLive(*w)) return WatchState::Dead;
     }
     return pending ? WatchState::Pending : WatchState::Live;
 }

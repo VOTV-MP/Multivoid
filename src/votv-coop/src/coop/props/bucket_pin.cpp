@@ -101,28 +101,21 @@ const WatchRow kWatches[] = {
 };
 constexpr size_t kWatchCount = std::size(kWatches);
 
-bool g_registered = false, g_settled = false;
+bool g_watchTried = false;
 
 }  // namespace
 
-void SettlePinWatches() {
-    if (g_settled) return;
-    if (!g_registered) {
-        g_registered = true;
-        for (const WatchRow& w : kWatches) {
-            if (sg::WatchName(*w.row, w.tag, w.pre, w.post)) continue;
-            g_settled = true;
-            UE_LOGE("bucket_pin: the gate took no watch on %ls::%ls -- %s", w.row->Class(), w.row->Name(), w.dead);
-            return;
-        }
-    }
-    g_settled = true;
+void RegisterPinWatches() {
+    if (g_watchTried) return;
+    g_watchTried = true;
+    // A refusal is final for this game build: one attempt per watch, the outcome said once.
+    int refused = 0;
     for (const WatchRow& w : kWatches) {
-        if (sg::NameWatchLive(*w.row, w.tag)) continue;
-        UE_LOGE("bucket_pin: the watch on %ls::%ls settled dead -- %s", w.row->Class(), w.row->Name(), w.dead);
-        return;
+        if (sg::WatchName(*w.row, w.tag, w.pre, w.post)) continue;
+        ++refused;
+        UE_LOGE("bucket_pin: the gate took no watch on %ls::%ls -- %s", w.row->Class(), w.row->Name(), w.dead);
     }
-    UE_LOGI("bucket_pin: %zu watches live (the plain tick, the concrete tick, deleteAlc)", kWatchCount);
+    if (!refused) UE_LOGI("bucket_pin: %zu watches registered (the plain tick, the concrete tick, deleteAlc)", kWatchCount);
 }
 
 }  // namespace coop::bucket_sync::detail

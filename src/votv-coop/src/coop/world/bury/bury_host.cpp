@@ -103,7 +103,7 @@ std::atomic<uint32_t> g_minted{0};             // the prop lane's mints since th
 
 UE_FACT_FN(kRowPullOut, "bury", L"dirthole_item_C", L"pullOut", Declared);
 constexpr int kTagPullOut = 0x4252504F;  // 'BRPO'
-bool g_pullWatched = false;
+bool g_pullWatchedTried = false;
 
 BirthHook g_birthHook = nullptr;   // the bury drill's (SetBirthHook)
 DrainHook g_drainHook = nullptr;   // the bury drill's (SetDrainHook)
@@ -513,7 +513,14 @@ bool g_mintSubscribed = false;
 void Install(coop::net::Session* session) {
     g_session = session;
     coop::host_spawn_watcher::RegisterFamily(&IsMoundClass, &OnBirth, &OnDrain);
-    if (!g_pullWatched) g_pullWatched = sg::WatchName(kRowPullOut, kTagPullOut, &OnPullPre, &OnPullPost);
+    if (!g_pullWatchedTried) {
+        g_pullWatchedTried = true;
+        // A refusal is final for this game build: one attempt, the outcome said once.
+        if (sg::WatchName(kRowPullOut, kTagPullOut, &OnPullPre, &OnPullPost))
+            UE_LOGI("bury_host: the watch on %ls::%ls is registered", (kRowPullOut).Class(), (kRowPullOut).Name());
+        else
+            UE_LOGE("bury_host: the watch on %ls::%ls was refused", (kRowPullOut).Class(), (kRowPullOut).Name());
+    }
     if (!g_mintSubscribed && session && session->role() == N::Role::Host) {   // only a host's prop lane mints
         g_mintSubscribed = true;   // asked once: a full table is final, and said
         if (!coop::prop_element_tracker::SubscribeHostPropExpressed(&OnPropMinted))

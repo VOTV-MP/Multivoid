@@ -23,11 +23,8 @@ struct FloodPayload;
 
 namespace coop::flood_sync {
 
-// Store the session. Idempotent; called at each session start.
+// Store the session and register the watches, once. Idempotent; called at each session start.
 void Install(coop::net::Session* session);
-
-// The watches, retried until registered. Game thread, once per pump tick.
-void Tick();
 
 // A client's receiver: a pipe's state or a volume's level, from the host.
 void OnState(const coop::net::FloodPayload& p);

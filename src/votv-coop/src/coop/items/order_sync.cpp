@@ -202,7 +202,7 @@ UE_FACT_FN(kRowSendShop, "order_sync", L"drone_C", L"sendShop", Declared);
 constexpr int kTagMake = 0x4F534D4B;  // 'OSMK'
 constexpr int kTagAdd  = 0x4F534144;  // 'OSAD'
 constexpr int kTagSend = 0x4F535344;  // 'OSSD'
-bool g_gateWatched = false;
+bool g_gateTried = false;
 
 net::Session* ClientSession() {
     net::Session* s = g_session.load(std::memory_order_acquire);
@@ -402,10 +402,17 @@ void Install(net::Session* session) {
     // once-per-session call, so it must not reset state here. Per-session reset lives in
     // OnDisconnect, which net_pump calls on every session-teardown edge.
     g_session.store(session, std::memory_order_release);
-    if (!g_gateWatched)
-        g_gateWatched = sg::WatchName(kRowMakeAnOrder, kTagMake, &OnMakeAnOrderPre, nullptr) &&
-                        sg::WatchName(kRowAddOrderCart, kTagAdd, &OnAddOrderCartPre, nullptr) &&
-                        sg::WatchName(kRowSendShop, kTagSend, &OnSendShopPre, nullptr);
+    if (!g_gateTried) {
+        g_gateTried = true;
+        const bool make = sg::WatchName(kRowMakeAnOrder, kTagMake, &OnMakeAnOrderPre, nullptr);
+        const bool add = sg::WatchName(kRowAddOrderCart, kTagAdd, &OnAddOrderCartPre, nullptr);
+        const bool send = sg::WatchName(kRowSendShop, kTagSend, &OnSendShopPre, nullptr);
+        if (make && add && send)
+            UE_LOGI("order_sync: the make, add and send watches are registered");
+        else
+            UE_LOGE("order_sync: an order watch was refused (make=%d add=%d send=%d) -- a client's order is not the host's",
+                    make ? 1 : 0, add ? 1 : 0, send ? 1 : 0);
+    }
     coop::order_queue_sync::Install(session);
 }
 

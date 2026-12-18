@@ -208,8 +208,7 @@ void OnVerbPost(const sg::Call& call) {
             p.entries[0].value);
 }
 
-// A watch's registration, once a process, and its one settle line.
-enum class Reg : uint8_t { Pending, Registered, Refused };
+// A watch's registration, once a process, and its one line.
 UE_FACT_FN(kRowToolInit, "dish_calib_sync", L"tool_setDishCalibration_C", L"init", Declared);
 UE_FACT_FN(kRowPlayerHandUseLmb, "dish_calib_sync", L"prop_uncalibrator_C", L"playerHandUse_LMB", Declared);
 UE_FACT_FN(kRowSetPrec, "dish_calib_sync", L"mainGamemode_C", L"setPrec", Declared);
@@ -219,44 +218,28 @@ struct Watch {
     int tag;
     sg::PreFn pre;
     sg::PostFn post;
-    Reg reg = Reg::Pending;
-    bool settled = false;
 };
-Watch g_watches[] = {
+const Watch g_watches[] = {
     {&kRowToolInit, kTagTool, &OnVerbPre, &OnVerbPost},
     {&kRowPlayerHandUseLmb, kTagUncalibrator, &OnVerbPre, &OnVerbPost},
     {&kRowSetPrec, kTagSetPrec, &OnSetPrecPre, nullptr},
 };
+bool g_watchesTried = false;
 
 }  // namespace
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    for (Watch& w : g_watches) {
-        if (w.reg != Reg::Pending) continue;
-        if (sg::WatchName(*w.row, w.tag, w.pre, w.post)) {
-            w.reg = Reg::Registered;
-            continue;
-        }
-        w.reg = Reg::Refused;  // the gate refuses a watch it cannot keep for the process, an uninstalled gate included
-    }
-}
-
-void Tick() {
-    bool pending = false;
-    for (Watch& w : g_watches) pending |= !w.settled && w.reg != Reg::Pending;
-    if (!pending) return;
-    for (Watch& w : g_watches) {
-        if (w.settled || w.reg == Reg::Pending) continue;
-        if (w.reg == Reg::Registered && sg::NameWatchLive(*w.row, w.tag)) {
-            w.settled = true;
-            UE_LOGI("dish_calib_sync: the watch on %ls::%ls is live", w.row->Class(), w.row->Name());
-        } else {
-            w.settled = true;
-            UE_LOGE("dish_calib_sync: the watch on %ls::%ls is dead -- %ls", w.row->Class(), w.row->Name(),
+    if (g_watchesTried) return;
+    g_watchesTried = true;
+    // A refusal is final for this game build: one attempt per watch, the outcome said once.
+    for (const Watch& w : g_watches) {
+        if (sg::WatchName(*w.row, w.tag, w.pre, w.post))
+            UE_LOGI("dish_calib_sync: the watch on %ls::%ls is registered", w.row->Class(), w.row->Name());
+        else
+            UE_LOGE("dish_calib_sync: the watch on %ls::%ls was refused -- %ls", w.row->Class(), w.row->Name(),
                     w.pre == &OnSetPrecPre ? L"a client's download rate can read a deviation for up to ten seconds"
                                            : L"a client's use of it is put back and never reaches the host");
-        }
     }
 }
 

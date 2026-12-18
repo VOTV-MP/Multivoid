@@ -437,7 +437,7 @@ void FollowWorld() {
     g_owed.clear();
 }
 
-bool g_watchRegistered = false, g_watchSettled = false;
+bool g_watchTried = false;
 
 // The host's own cement bag ran its transfer: the bags it touched are told.
 void OnTransferPost(const sg::Call& c) {
@@ -451,19 +451,14 @@ void OnTransferPost(const sg::Call& c) {
     }
 }
 
-void SettleWatches() {
-    if (g_watchSettled) return;
-    if (!g_watchRegistered) {
-        g_watchRegistered = true;
-        if (!sg::WatchName(kRowTransfer, kTagTransfer, nullptr, &OnTransferPost)) {
-            g_watchSettled = true;
-            UE_LOGE("bucket_sync: the gate took no watch on %ls -- the host's own bag transfer is not told", kRowTransfer.Name());
-            return;
-        }
-    }
-    g_watchSettled = true;
-    if (sg::NameWatchLive(kRowTransfer, kTagTransfer)) UE_LOGI("bucket_sync: the watch on %ls is live", kRowTransfer.Name());
-    else UE_LOGE("bucket_sync: the watch on %ls settled dead -- the host's own bag transfer is not told", kRowTransfer.Name());
+void RegisterWatches() {
+    if (g_watchTried) return;
+    g_watchTried = true;
+    // A refusal is final for this game build: one attempt, the outcome said once.
+    if (sg::WatchName(kRowTransfer, kTagTransfer, nullptr, &OnTransferPost))
+        UE_LOGI("bucket_sync: the watch on %ls is registered", kRowTransfer.Name());
+    else
+        UE_LOGE("bucket_sync: the gate took no watch on %ls -- the host's own bag transfer is not told", kRowTransfer.Name());
 }
 
 }  // namespace
@@ -522,6 +517,8 @@ const N::BucketRow* HostRow(uint32_t eid) {
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
     detail::RegisterRecordGate();
+    RegisterWatches();
+    detail::RegisterPinWatches();
     // The host's mint of an element id wakes the rows owed to a slot whose refused record named a copy with none.
     static bool sFullSaid = false;
     if (coop::prop_element_tracker::SubscribeHostPropExpressed(&OnExpressed) || sFullSaid) return;
@@ -532,8 +529,6 @@ void Install(coop::net::Session* session) {
 void Tick() {
     N::Session* const s = g_session.load(std::memory_order_acquire);
     if (!s || !s->running()) return;
-    SettleWatches();
-    detail::SettlePinWatches();
     SubscribeDeaths();
     FollowWorld();
     if (s->role() == N::Role::Host) HostTick(*s);

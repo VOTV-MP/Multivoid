@@ -63,8 +63,7 @@ constexpr uint64_t kRefusalSayMs   = 10000;
 constexpr uint64_t kRemedyDebounceMs = 5000;
 
 std::atomic<coop::net::Session*> g_session{nullptr};
-bool g_watchInstalled = false;
-bool g_watchLive = false;
+bool g_watchTried = false;
 // The two tool classes, produced by Install under its throttle and only COMPARED in the callback.
 // Null until the world holds one: the bags are ordinary props, so a base map may well not.
 void* g_foldCls = nullptr;
@@ -311,8 +310,14 @@ void ConsumeSpentTools() {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    if (!g_watchInstalled)
-        g_watchInstalled = sg::WatchName(kRowPlayerHandUseLmb, kTagPackTrash, &OnHandUsePre, nullptr);
+    if (!g_watchTried) {
+        g_watchTried = true;
+        // A refusal is final for this game build: one attempt, the outcome said once.
+        if (sg::WatchName(kRowPlayerHandUseLmb, kTagPackTrash, &OnHandUsePre, nullptr))
+            UE_LOGI("[PACK-TRASH] the hand-use watch is registered");
+        else
+            UE_LOGE("[PACK-TRASH] the hand-use watch was refused -- a client's pack-trash use is not asked of the host");
+    }
     // Install is the per-tick retry pump and a FindClass miss is not memoised, so the resolve of a
     // class the world may not hold is bound to about 1 Hz, the coin gun's shape.
     if (g_foldCls && g_rollCls) return;
@@ -323,14 +328,6 @@ void Install(coop::net::Session* session) {
 }
 
 void Tick(coop::net::Session& session) {
-    if (!g_watchInstalled) {
-        g_watchInstalled = sg::WatchName(kRowPlayerHandUseLmb, kTagPackTrash, &OnHandUsePre, nullptr);
-        return;
-    }
-    if (!g_watchLive && sg::NameWatchLive(kRowPlayerHandUseLmb, kTagPackTrash)) {
-        g_watchLive = true;
-        UE_LOGI("[PACK-TRASH] the hand-use gate is live");
-    }
     if (!session.running()) return;
 
     if (!g_spent.empty()) ConsumeSpentTools();

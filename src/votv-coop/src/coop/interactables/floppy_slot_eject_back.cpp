@@ -60,7 +60,7 @@ std::map<uint32_t, std::wstring> g_claimed;  // per device: the record of the la
 std::set<std::pair<uint32_t, std::wstring>> g_said;
 dev::SwapCounts g_counts{};
 dev::LandingFn g_observer = nullptr;
-bool g_watched = false;
+bool g_watchTried = false;
 bool g_listening = false;
 bool g_worldListening = false;
 
@@ -199,11 +199,16 @@ Take Begin(FS::DeviceKind kind, size_t index, void* device, const Slot& holds, c
 void EnsureWatches() {
     if (!g_listening) g_listening = OI::AddListener(OI::Listener{nullptr, nullptr, &OnDeleted});
     if (!g_worldListening) g_worldListening = ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
-    if (g_watched) return;
+    if (g_watchTried) return;
+    g_watchTried = true;
     const bool box = sg::WatchName(kRowBoxEjectEnd, kTagBoxEject, nullptr, &OnBoxEjectEnd);
     const bool eject = sg::WatchName(kRowLaptopEjectEnd, kTagLaptopEject, nullptr, &OnLaptopEjectEnd);
     const bool insert = sg::WatchName(kRowLaptopInsertEnd, kTagLaptopInsert, nullptr, &OnLaptopInsertEnd);
-    g_watched = box && eject && insert;
+    if (box && eject && insert)
+        UE_LOGI("floppy_slot_eject_back: the three eject and insert watches are registered");
+    else
+        UE_LOGE("floppy_slot_eject_back: a watch was refused (box eject=%d laptop eject=%d laptop insert=%d)", box ? 1 : 0,
+                eject ? 1 : 0, insert ? 1 : 0);
 }
 
 Claim JudgeClaim(FS::DeviceKind kind, size_t index, uint8_t senderSlot, const Slot& holder, const Slot& claim) {

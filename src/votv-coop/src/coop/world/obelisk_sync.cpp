@@ -42,7 +42,7 @@ UE_FACT_FN(kRowBeginDeferredSpawn, "obelisk_sync", L"GameplayStatics", L"BeginDe
 constexpr int kTag = 0x4F42454C;   // 'OBEL'
 
 std::atomic<N::Session*> g_session{nullptr};
-bool g_watched = false;
+bool g_watchedTried = false;
 bool g_hooked = false;
 std::atomic<void*> g_copy{nullptr};   // CLIENT: the copy this lane spawned
 float g_yaw = 0.f;                    // CLIENT: the host's obelisk's yaw, which its cue 108 brings before its place
@@ -142,13 +142,20 @@ void EndTwins() {
 
 }  // namespace
 
-void Install(N::Session* session) { g_session.store(session, std::memory_order_release); }
+void Install(N::Session* session) {
+    g_session.store(session, std::memory_order_release);
+    if (g_watchedTried) return;
+    g_watchedTried = true;
+    // A refusal is final for this game build: one attempt, the outcome said once.
+    if (sg::WatchName(kRowBeginPlay, kTag, nullptr, &OnBeginPlayPost))
+        UE_LOGI("obelisk: the obelisk's begin play is watched");
+    else
+        UE_LOGE("obelisk_sync: the watch on %ls::%ls was refused", (kRowBeginPlay).Class(), (kRowBeginPlay).Name());
+}
 
 void Tick() {
     N::Session* const s = g_session.load(std::memory_order_acquire);
     if (!s || !s->running()) return;
-    if (!g_watched && (g_watched = sg::WatchName(kRowBeginPlay, kTag, nullptr, &OnBeginPlayPost)))
-        UE_LOGI("obelisk: the obelisk's begin play is watched");
     if (!g_hooked && s->role() == N::Role::Client &&
         (g_hooked = ue_wrap::ufunction_hook::InstallPostHook(ue_wrap::facts::Resolve(kRowBeginDeferredSpawn),
                                                              &OnBeginDeferred)))

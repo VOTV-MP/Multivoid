@@ -80,7 +80,7 @@ constexpr size_t kMaxPredicted = 256;
 bool g_installed = false;
 bool g_hookArmed = false;
 ue_wrap::facts::Resolved g_drawHook;
-bool g_dirtifyWatched = false;
+bool g_dirtifyTried = false;
 
 // CLIENT, at a draw: whether the draw's material is the brush of a sponge or mop this client's physics owns. The hook cannot see which
 // sponge drew (the frame it is given is the window's: cleanPhys calls the canvas, and the sponge is that function's argument), so the
@@ -215,8 +215,13 @@ void ArmHook(bool armed) {
 }
 
 void EnsureDirtifyWatch() {
-    if (g_dirtifyWatched) return;
-    g_dirtifyWatched = sg::WatchName(kRowDirtify, kTagDirtify, &OnDirtifyPre, nullptr);
+    if (g_dirtifyTried) return;
+    g_dirtifyTried = true;
+    // A refusal is final for this game build: one attempt, the outcome said once.
+    if (sg::WatchName(kRowDirtify, kTagDirtify, &OnDirtifyPre, nullptr))
+        UE_LOGI("window_draw_hook: the watch on the window's dirtify is registered");
+    else
+        UE_LOGE("window_draw_hook: the watch on the window's dirtify was refused -- a client's window dirties on its own");
 }
 
 }  // namespace coop::window_draw_hook

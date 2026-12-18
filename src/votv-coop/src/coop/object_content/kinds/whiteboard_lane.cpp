@@ -59,8 +59,6 @@ constexpr uint8_t kRefusalHint = 1;
 
 DO::LaneId g_lane = DO::kNoLane;
 bool g_ending = false;         // the lane's own initDraw(false): the watch lets it pass
-bool g_initWatched = false;
-bool g_rtWatched = false;
 
 // One board this peer holds the lane's driver for.
 struct Held {
@@ -323,11 +321,18 @@ void InstallLane() {
     g_lane = DO::RegisterLane("whiteboard", &WbEnd, kKeepMaxMs);
     if (g_lane == DO::kNoLane) UE_LOGE("object_content: the lane 'whiteboard' did not register -- no board can be claimed");
     DO::RegisterHostVerdict(L"wb_", &WbHostVerdict);
+    // A refusal is final for this game build: one attempt each, the outcome said once.
+    if (SG::WatchName(kRowInitDraw, kWatchTag, &OnInitDrawPre, &OnInitDrawPost))
+        UE_LOGI("object_content: the watch on a board's initDraw is registered");
+    else
+        UE_LOGE("object_content: the watch on a board's initDraw was refused -- a board's first draw is not seen");
+    if (SG::WatchName(kRowMakeRt, kWatchTag, nullptr, &OnMakeRtPost))
+        UE_LOGI("object_content: the watch on a board's render target is registered");
+    else
+        UE_LOGE("object_content: the watch on a board's render target was refused -- a board is read at its deadline only");
 }
 
 void LaneTick() {
-    if (!g_initWatched) g_initWatched = SG::WatchName(kRowInitDraw, kWatchTag, &OnInitDrawPre, &OnInitDrawPost);
-    if (!g_rtWatched) g_rtWatched = SG::WatchName(kRowMakeRt, kWatchTag, nullptr, &OnMakeRtPost);
     Key gone = 0;
     while (TakeGone(gone)) {
         OnObjectGone(kKind, gone);

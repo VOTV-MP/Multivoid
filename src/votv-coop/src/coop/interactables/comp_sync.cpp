@@ -286,42 +286,27 @@ struct CompWatch {
     sg::PreFn      pre;
     sg::PostFn     post;
     const char*    loss;
-    bool           registered;
-    bool           live;
-    bool           dead;
 };
-CompWatch g_watches[] = {
+const CompWatch g_watches[] = {
     {&kRowCompStart, 0x434D5030, &OnStartPre, &OnStartPost,
-     "a client's refiner latches on its restore and decodes beside the host's, and a client's decode is the host's",
-     false, false, false},  // 'CMP0'
+     "a client's refiner latches on its restore and decodes beside the host's, and a client's decode is the host's"},  // 'CMP0'
     {&kRowCalculateComp, 0x434D5031, &OnCalcPre, &OnCalcPost,
      "a completion reaches the mirrors only as an edge, and a client's gloss and processed signal stay on the "
-     "host's profile", false, false, false},  // 'CMP1'
+     "host's profile"},  // 'CMP1'
 };
-bool g_settled = false;  // every watch live or dead: the attempts end
+bool g_settled = false;  // the watches were asked: once
 
 void Register() {
     if (g_settled) return;
-    for (CompWatch& w : g_watches) {
-        if (w.registered || w.dead) continue;
-        w.registered = sg::WatchName(*w.row, w.tag, w.pre, w.post);
-        if (!w.registered) {
-            w.dead = true;
-            UE_LOGE("comp_sync: the gate took no watch on %ls::%ls -- %s", w.row->Class(), w.row->Name(), w.loss);
-        }
-    }
-    for (CompWatch& w : g_watches) {
-        if (w.dead || w.live) continue;
-        if (sg::NameWatchLive(*w.row, w.tag)) {
-            w.live = true;
-        } else {
-            w.dead = true;
-            UE_LOGE("comp_sync: the watch on %ls::%ls settled dead -- %s", w.row->Class(), w.row->Name(), w.loss);
-        }
-    }
     g_settled = true;
-    UE_LOGI("comp_sync: the refiner's watches settled (start %d, decode step %d live)", g_watches[0].live ? 1 : 0,
-            g_watches[1].live ? 1 : 0);
+    // A refusal is final for this game build: one attempt, the outcome said once.
+    int refused = 0;
+    for (const CompWatch& w : g_watches) {
+        if (sg::WatchName(*w.row, w.tag, w.pre, w.post)) continue;
+        ++refused;
+        UE_LOGE("comp_sync: the gate took no watch on %ls::%ls -- %s", w.row->Class(), w.row->Name(), w.loss);
+    }
+    if (!refused) UE_LOGI("comp_sync: the refiner's start and decode-step watches are registered");
 }
 
 }  // namespace

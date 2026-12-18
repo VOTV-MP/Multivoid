@@ -43,7 +43,7 @@ struct Held {
 std::vector<Held> g_held;     // oldest first
 std::vector<Id>   g_stones;   // oldest first
 ReferencedFn      g_referenced = nullptr;
-bool              g_watched = false;
+bool              g_watchTried = false;
 
 Held* Find(const Id& id) {
     for (Held& h : g_held)
@@ -136,9 +136,13 @@ void DropAllOf(std::vector<Held>& held) {
 }
 
 void EnsureWatch() {
-    if (g_watched) return;
-    g_watched = SG::WatchName(MGP::ImportAssetsRow(), kTag, nullptr, &OnImportAssetsPost);
-    if (!g_watched) UE_LOGE("custom_picture: the watch on importAssets was refused -- a refresh of the picture lists drops every picture");
+    if (g_watchTried) return;
+    g_watchTried = true;
+    // A refusal is final for this game build: one attempt, the outcome said once.
+    if (SG::WatchName(MGP::ImportAssetsRow(), kTag, nullptr, &OnImportAssetsPost))
+        UE_LOGI("custom_picture: the watch on importAssets is registered");
+    else
+        UE_LOGE("custom_picture: the watch on importAssets was refused -- a refresh of the picture lists drops every picture");
 }
 
 }  // namespace

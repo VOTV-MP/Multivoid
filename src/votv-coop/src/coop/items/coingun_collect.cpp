@@ -49,7 +49,7 @@ namespace I  = coop::coingun_sync::internal;
 constexpr uint8_t kCoinCollectAction = 7;
 
 std::atomic<bool> g_installed{false};
-std::atomic<bool> g_verbRegistered{false};
+std::atomic<bool> g_verbTried{false};
 
 UE_FACT_FN(kRowActionOptionIndex, "coingun_collect", nullptr, L"actionOptionIndex", AnyClass);
 // Abaocoin_C's collect BndEvt (the PE-visible overlap pickup)
@@ -426,12 +426,13 @@ void internal::InstallCollect() {
     void* coinClass = internal::CoinClass();
     if (!coinClass) return;
 
-    if (!g_verbRegistered.load(std::memory_order_acquire)) {
-        if (sg::WatchName(kRowActionOptionIndex, kVerbCoinCollect, &OnCollectVerb, nullptr)) {
-            g_verbRegistered.store(true, std::memory_order_release);
-            UE_LOGI("coingun[collect]: watching the verb '%ls' (tag=%d) at the script-body gate -- the E-press entry",
+    if (!g_verbTried.exchange(true, std::memory_order_acq_rel)) {
+        // A refusal is final for this game build: one attempt, the outcome said once.
+        if (sg::WatchName(kRowActionOptionIndex, kVerbCoinCollect, &OnCollectVerb, nullptr))
+            UE_LOGI("coingun[collect]: the verb '%ls' (tag=%d) is registered at the script-body gate -- the E-press entry",
                     kVerbNameCollect, kVerbCoinCollect);
-        }
+        else
+            UE_LOGE("coingun[collect]: the gate refused the verb '%ls' -- the E-press entry is BLIND", kVerbNameCollect);
     }
 
     const ue_wrap::facts::Resolved collectFn = ue_wrap::facts::Resolve(kRowCoinCollectOverlap);

@@ -29,7 +29,7 @@ constexpr const wchar_t* kShared[] = {
 };
 
 std::atomic<coop::net::Session*> g_session{nullptr};
-bool g_registered = false;
+bool g_watchTried = false;
 
 sg::Verdict OnOverlapPre(const sg::Call& call) {
     if (call.tag != kTag || !call.object || !coop::spawn_authority::IsActiveClientSession() || coop::event_cue_sync::RefusalsOff())
@@ -48,13 +48,15 @@ sg::Verdict OnOverlapPre(const sg::Call& call) {
 
 }  // namespace
 
-void Install(coop::net::Session* session) { g_session.store(session, std::memory_order_release); }
-
-void Tick() {
-    coop::net::Session* const s = g_session.load(std::memory_order_acquire);
-    if (g_registered || !s || !s->running()) return;
-    if ((g_registered = sg::WatchName(kRowOverlap, kTag, &OnOverlapPre, nullptr)))
-        UE_LOGI("event_box: the event boxes' walk-in is watched");
+void Install(coop::net::Session* session) {
+    g_session.store(session, std::memory_order_release);
+    if (g_watchTried) return;
+    g_watchTried = true;
+    // A refusal is final for this game build: one attempt, the outcome said once.
+    if (sg::WatchName(kRowOverlap, kTag, &OnOverlapPre, nullptr))
+        UE_LOGI("event_box: the watch on the event boxes' walk-in is registered");
+    else
+        UE_LOGE("event_box: the watch on the event boxes' walk-in was refused -- a client's puppet fires the host's box");
 }
 
 void OnDisconnect() { g_session.store(nullptr, std::memory_order_release); }

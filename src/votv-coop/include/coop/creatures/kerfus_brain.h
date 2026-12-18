@@ -20,12 +20,9 @@ namespace coop::net { class Session; }
 
 namespace coop::kerfus_brain {
 
-// Register the gate watches (retried until the gate takes them) and cache the session. Idempotent.
+// Register the gate watches (one attempt each; a refusal is final) and cache the session. Idempotent.
 // Game thread.
 void Install(coop::net::Session* session);
-
-// Say once when every watch is live. Game thread.
-void Tick();
 
 // Session end: the per-session "said" latches reset, the refusal counts are logged, and the holds on
 // the stilled navigation pawns are given back.

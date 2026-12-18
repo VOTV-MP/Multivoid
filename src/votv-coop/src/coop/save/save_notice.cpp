@@ -33,11 +33,8 @@ constexpr int kTag = 0x53415645;  // 'SAVE'
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 bool     g_subscribed = false;
-enum class Reg : uint8_t { Pending, Registered, Refused };
-Reg      g_reg = Reg::Pending;
-bool     g_settled = false;
+bool     g_watchTried = false;
 Counts   g_counts;               // HOST: the save attempts this session by outcome; CLIENT: the ones heard
-bool     g_refusedSaid = false;  // the watch was refused: said once, retried from Tick
 
 coop::peer_action_feed::Action LineFor(coop::net::WorldSaveOutcome o) {
     using coop::net::WorldSaveOutcome;
@@ -128,31 +125,13 @@ const char* RefusalNow() {
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
     if (!g_subscribed) g_subscribed = ue_wrap::save_to_slot_hook::AddWritten(&OnWorldSaveWritten);
-    if (g_reg == Reg::Pending)
-        g_reg = sg::WatchName(kRowSave, kTag, &OnSavePre, nullptr) ? Reg::Registered : Reg::Refused;
-}
-
-void Tick() {
-    if (g_settled || g_reg == Reg::Pending) return;
-    if (g_reg == Reg::Refused) {
-        // The gate was not installed (or its name table was full) at Install; the gate says why once. Retried
-        // from here until it takes, since the consumer, not the gate, owns the retry.
-        if (!g_refusedSaid) {
-            g_refusedSaid = true;
-            UE_LOGE("save_notice: the watch on the game's save was refused -- retried each tick until it takes; "
-                    "until then a save refused during an event reaches no player");
-        }
-        if (!sg::WatchName(kRowSave, kTag, &OnSavePre, nullptr)) return;
-        g_reg = Reg::Registered;
-        UE_LOGI("save_notice: the watch on the game's save is registered (after a refusal)");
-    }
-    if (sg::NameWatchLive(kRowSave, kTag)) {
-        g_settled = true;
-    } else {
-        g_settled = true;
-        UE_LOGE("save_notice: the watch on the game's save is dead -- a save refused during an event reaches no "
-                "player");
-    }
+    if (g_watchTried) return;
+    g_watchTried = true;
+    // A refusal is final for this game build: one attempt, the outcome said once.
+    if (sg::WatchName(kRowSave, kTag, &OnSavePre, nullptr))
+        UE_LOGI("save_notice: the watch on the game's save is registered");
+    else
+        UE_LOGE("save_notice: the watch on the game's save was refused -- a save refused during an event reaches no player");
 }
 
 void OnWorldSaved(const coop::net::WorldSavedPayload& p) {

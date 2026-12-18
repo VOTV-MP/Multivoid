@@ -22,11 +22,8 @@ namespace coop::net { class Session; }
 
 namespace coop::dish_calib_sync {
 
-// Keeps the session; registers the three watches once a process. Called every pump tick.
+// Keeps the session; registers the three watches once a process, one line each. Called every pump tick.
 void Install(coop::net::Session* session);
-
-// Game thread, every pump tick: settles the watches once, with one line each, live or dead.
-void Tick();
 
 // Game thread, once a second from dish_sync's slow tick: its dishes resolved, the session connected.
 void Poll(coop::net::Session* session);

@@ -107,8 +107,7 @@ float g_lastReplay[3] = {};
 // The host's watch on runEvent, registered once per process.
 constexpr int kTagEventCue = 0x45564355;  // 'EVCU'
 UE_FACT_FN(kRowRunEvent, "event_cue_sync", nullptr, L"runEvent", AnyClass);
-bool g_watchInstalled = false;
-bool g_watchLive = false;
+bool g_watchTried = false;
 void* g_runEventFn = nullptr;     // trigger_eventer_C::runEvent, the one function of that name
 int32_t g_offEventParam = -1;
 
@@ -259,15 +258,13 @@ void OnRunEventPost(const sg::Call& call) {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    // Called every pump tick by the install fanout, which is also the retry until the gate has
-    // resolved the watch's name.
-    if (!g_watchInstalled)
-        g_watchInstalled = sg::WatchName(kRowRunEvent, kTagEventCue, nullptr, &OnRunEventPost);
-    if (g_watchInstalled && !g_watchLive) {
-        if (sg::NameWatchLive(kRowRunEvent, kTagEventCue)) {
-            g_watchLive = true;
-            UE_LOGI("event_cue: the host's cue fires are seen at runEvent (a script-gate watch)");
-        }
+    // Called every pump tick by the install fanout: one attempt, a refusal is final for this game build.
+    if (!g_watchTried) {
+        g_watchTried = true;
+        if (sg::WatchName(kRowRunEvent, kTagEventCue, nullptr, &OnRunEventPost))
+            UE_LOGI("event_cue: the watch on runEvent is registered -- the host's cue fires are seen");
+        else
+            UE_LOGE("event_cue: the watch on runEvent was refused -- the host's cue fires are not seen");
     }
     // The born mode is the host's alone: a client never takes the listener.
     if (session && session->role() == coop::net::Role::Host) {

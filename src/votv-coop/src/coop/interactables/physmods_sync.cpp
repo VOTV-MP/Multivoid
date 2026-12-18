@@ -157,7 +157,7 @@ UE_FACT_FN(kRowPlugInModule, "physmods_sync", L"analogDScreenTest_C", L"plugInMo
 UE_FACT_FN(kRowActionOptionIndex, "physmods_sync", L"analogDScreenTest_C", L"actionOptionIndex", Declared);
 constexpr int kTagPlug  = 0x504C5547;  // 'PLUG'
 constexpr int kTagPress = 0x50505253;  // 'PPRS'
-bool g_editsWatched = false;
+bool g_watchTried = false;
 
 struct InFlight {
     int     depth;  // the body's place on the gate's chain of watched bodies
@@ -234,9 +234,15 @@ void ClientHandleDeny(uint8_t origOp, uint8_t slot, uint8_t byte) {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    if (!g_editsWatched)
-        g_editsWatched = sg::WatchName(kRowPlugInModule, kTagPlug, &OnEditPre, &OnEditPost) &&
-                         sg::WatchName(kRowActionOptionIndex, kTagPress, &OnEditPre, &OnEditPost);
+    if (g_watchTried) return;
+    g_watchTried = true;
+    const bool plug = sg::WatchName(kRowPlugInModule, kTagPlug, &OnEditPre, &OnEditPost);
+    const bool press = sg::WatchName(kRowActionOptionIndex, kTagPress, &OnEditPre, &OnEditPost);
+    if (plug && press)
+        UE_LOGI("physmods_sync: the plug-in and press watches are registered");
+    else
+        UE_LOGE("physmods_sync: a watch was refused (plug=%d press=%d) -- a client's module edit runs on the client", plug ? 1 : 0,
+                press ? 1 : 0);
 }
 
 void Tick() {

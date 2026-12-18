@@ -12,10 +12,8 @@ namespace coop::net { class Session; }
 
 namespace coop::save_replay_watch {
 
-// Register the watch and keep its liveness read, on a client; a no-op on the host. Called every
-// session tick, acts at most once a second, and only while a request pends or the watch is not
-// yet settled. Game thread.
-void Drive(coop::net::Session& session, bool requestPending);
+// Register the watch once, on a client; a no-op on the host and after the first attempt. Game thread.
+void Install(coop::net::Session& session);
 
 // True when the replay ran in the world the player stands in now; the world tested is returned
 // through `world`, read once. Game thread.
@@ -24,11 +22,11 @@ bool ReturnedInThisWorld(void** world);
 // True when the script gate refused the watch. Game thread.
 bool Refused();
 
-// True when the watch is registered and settled, and its function does not exist in this game
-// build. Game thread.
+// True when the watch is registered and the gate has judged its function absent from this game
+// build (read at the call). Game thread.
 bool Dead();
 
-// The red arm that skips the replay wait; read once per process at the first Drive. Game thread.
+// The red arm that skips the replay wait; read once per process at the first Install. Game thread.
 bool GateBreak();
 
 // True when a replay has been recorded since the last Reset. Game thread.
@@ -37,7 +35,7 @@ bool HasRecord();
 // Milliseconds from the recorded replay's return to `t`; meaningful only with HasRecord. Game thread.
 long long MsFromPostTo(std::chrono::steady_clock::time_point t);
 
-// "<class>::<function>" of the registered row, for the failure text. Valid once Drive has run.
+// "<class>::<function>" of the registered row, for the failure text. Valid once Install has run.
 // Game thread.
 std::string RowText();
 

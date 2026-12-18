@@ -71,7 +71,7 @@ constexpr ULONGLONG kLoadBoundMs = 180000;
 enum class Phase : uint8_t { None, Loading, In };
 
 std::atomic<coop::net::Session*> g_session{nullptr};
-bool g_watching = false, g_quitHooked = false;
+bool g_quitHooked = false;
 int32_t g_quitCtxOff = -1;  // QuitGame's WorldContextObject in its parameters
 
 // Game thread: the visit.
@@ -656,12 +656,19 @@ void Install(coop::net::Session* session) {
         coop::config::Subscribe(coop::config_registry::rows::world_backrooms, &OnBackroomsRow);
         OnBackroomsRow();
     }
-    if (!g_watching && sg::IsInstalled() && sg::WatchName(kRowLoadLevel, kTagLoadLevel, &OnLoadLevelPre, nullptr) &&
-        sg::WatchName(kRowEnd, kTagEnd, &OnEndPre, nullptr) &&
-        sg::WatchName(kRowCanBackrooms, kTagCanBackrooms, &OnCanBackroomsPre, nullptr)) {
-        g_watching = true;
-        UE_LOGI("level_visit: watching lib_C::loadLevel, lib_C::End and the clip check -- a clip's trip is the clipping "
-                "player's alone");
+    static bool s_watchTried = false;
+    if (!s_watchTried) {
+        s_watchTried = true;
+        // A refusal is final for this game build: one attempt, the outcome said once.
+        const bool load = sg::WatchName(kRowLoadLevel, kTagLoadLevel, &OnLoadLevelPre, nullptr);
+        const bool end = sg::WatchName(kRowEnd, kTagEnd, &OnEndPre, nullptr);
+        const bool clip = sg::WatchName(kRowCanBackrooms, kTagCanBackrooms, &OnCanBackroomsPre, nullptr);
+        if (load && end && clip)
+            UE_LOGI("level_visit: the watches on lib_C::loadLevel, lib_C::End and the clip check are registered -- a clip's "
+                    "trip is the clipping player's alone");
+        else
+            UE_LOGE("level_visit: a watch was refused (loadLevel=%d End=%d clip=%d) -- a clip's trip is not the clipping "
+                    "player's alone", load ? 1 : 0, end ? 1 : 0, clip ? 1 : 0);
     }
     if (!g_quitHooked) HookQuitGame();
     static bool s_listening = false;
@@ -677,7 +684,7 @@ void OnPeerLeft(uint8_t slot) {
 
 void Tick() {
     if (!InSession()) return;
-    if (!g_watching || !g_quitHooked) Install(g_session.load(std::memory_order_acquire));
+    if (!g_quitHooked) Install(g_session.load(std::memory_order_acquire));
     ApplyVisitHide();
     if (g_phase == Phase::None) {
         GiveBack();

@@ -53,7 +53,6 @@ constexpr N::IntentBudget kPatBudget{4.0f, 0.5f};
 
 std::atomic<N::Session*> g_session{nullptr};
 bool g_watched = false;
-bool g_taken = false;
 std::unordered_map<uint32_t, Payload> g_held;   // CLIENT: the outfit word of each Omega whose copy is not bound
 N::IntentBucket g_pats[N::kMaxPeers];
 N::RefusalTally g_refusals{"kerfur_dress"};
@@ -220,8 +219,8 @@ void Install(N::Session* session) {
     g_session.store(session, std::memory_order_release);
     if (g_watched) return;
     g_watched = true;
-    g_taken = sg::WatchName(kRowUpdateDrip, kTagUpdateDrip, nullptr, &OnUpdateDripPost);
-    if (g_taken) UE_LOGI("kerfur_dress: the watch on the Omega's updateDrip is live");
+    if (sg::WatchName(kRowUpdateDrip, kTagUpdateDrip, nullptr, &OnUpdateDripPost))
+        UE_LOGI("kerfur_dress: the watch on the Omega's updateDrip is registered");
     else UE_LOGE("kerfur_dress: the watch on the Omega's updateDrip was refused -- the host's outfit reaches no client");
 }
 

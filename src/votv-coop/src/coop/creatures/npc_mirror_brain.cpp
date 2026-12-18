@@ -127,7 +127,6 @@ struct Watch {
     const ue_wrap::facts::Function* row;
     int                             tag;
     R::ParamOffset                  entryParam;  // EntryPoint in this graph's frame
-    bool                            registered = false;
     bool                            liveSeen = false;    // the gate has the name resolved and the watch enabled
     bool                            liveWarned = false;
     bool                            tableResolved = false;
@@ -392,18 +391,20 @@ void Install() {
     // keeps every decision and the drill must see it move on its own.
     static const bool noOctaParking =
         coop::config::ResolveEnum(::coop::config_registry::rows::octa_red) == "no_parking";
-    bool registered = true;
-    for (Watch& w : g_watches) {
-        if (noOctaParking && w.tag == kTagGeomOcta) {
-            static bool s_said = false;
-            if (!s_said) {
-                s_said = true;
+    static bool s_watchesTried = false, s_watchesTaken = true;
+    if (!s_watchesTried) {
+        s_watchesTried = true;
+        // A refusal is final for this game build: one attempt, said once.
+        for (const Watch& w : g_watches) {
+            if (noOctaParking && w.tag == kTagGeomOcta) {
                 UE_LOGW("npc_mirror_brain: [dev] octa_red=no_parking -- the Octa's graph watch is left out");
+                continue;
             }
-            continue;
+            if (sg::WatchName(*w.row, w.tag, &OnGraphPre, nullptr)) continue;
+            s_watchesTaken = false;
+            UE_LOGE("npc_mirror_brain: the graph watch on %ls::%ls was refused -- its mirrors keep their own decisions",
+                    w.row->Class(), w.row->Name());
         }
-        if (!w.registered) w.registered = sg::WatchName(*w.row, w.tag, &OnGraphPre, nullptr);
-        registered = registered && w.registered;
     }
     // The seam's install can fail until the engine hook is armed: said once, asked again at most once a second.
     if (!g_subscribed && coop::net::NowMs() >= g_installRetryAtMs) {
@@ -418,9 +419,9 @@ void Install() {
             }
         }
     }
-    if (registered && g_subscribed && !g_announced) {
+    if (s_watchesTaken && g_subscribed && !g_announced) {
         g_announced = true;
-        UE_LOGI("npc_mirror_brain: %zu graph watches registered (resolved as their classes load) and every mirror's "
+        UE_LOGI("npc_mirror_brain: %zu graph watches registered and every mirror's "
                 "end is heard (the death seam)", kWatches);
     }
 }

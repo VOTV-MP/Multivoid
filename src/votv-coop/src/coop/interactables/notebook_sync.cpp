@@ -40,9 +40,7 @@ UE_FACT_FN(kNotebookQuit, "notebook_sync", L"ui_notebook_C", L"quit", Declared);
 UE_FACT_FN(kNotebookUsedOn, "notebook_sync", L"prop_notebook_C", L"playerUsedOn", Declared);
 
 std::atomic<coop::net::Session*> g_session{nullptr};
-bool g_commitWatched = false;
-bool g_quitWatched = false;
-bool g_usedWatched = false;
+bool g_watchTried = false;
 bool g_registered = false;
 
 // A live publish is at most one per kPublishEvery; the close is never held by it.
@@ -317,9 +315,18 @@ bool ApplyGate(void* actor) {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    if (!g_commitWatched) g_commitWatched = sg::WatchName(kNotebookCommit, 0, &OnCommitPre, &OnCommitPost);
-    if (!g_quitWatched) g_quitWatched = sg::WatchName(kNotebookQuit, 0, &OnQuitPre, &OnQuitPost);
-    if (!g_usedWatched) g_usedWatched = sg::WatchName(kNotebookUsedOn, 1, &OnUsedPre, &OnUsedPost);
+    if (!g_watchTried) {
+        g_watchTried = true;
+        // A refusal is final for this game build: one attempt, the outcome said once.
+        const bool commit = sg::WatchName(kNotebookCommit, 0, &OnCommitPre, &OnCommitPost);
+        const bool quit = sg::WatchName(kNotebookQuit, 0, &OnQuitPre, &OnQuitPost);
+        const bool used = sg::WatchName(kNotebookUsedOn, 1, &OnUsedPre, &OnUsedPost);
+        if (commit && quit && used)
+            UE_LOGI("notebook_sync: the commit, quit and used-on watches are registered");
+        else
+            UE_LOGE("notebook_sync: a watch was refused (commit=%d quit=%d used=%d) -- a notebook edit is not the host's",
+                    commit ? 1 : 0, quit ? 1 : 0, used ? 1 : 0);
+    }
     if (!g_registered) {
         g_registered = true;
         coop::prop_record_gates::RegisterIntentGate(L"prop_notebook_C", &AcceptsClientRecord);

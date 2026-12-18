@@ -70,7 +70,7 @@ struct ApplyScope {
 // Install the K2_DrawMaterial pre hook once (idempotent), armed or not; false until it installs.
 bool EnsureHook(bool armed);
 void ArmHook(bool armed);
-// Register the client-side refusal of the window's own `dirtify` timer, until it is registered.
+// Register the client-side refusal of the window's own `dirtify` timer, once.
 void EnsureDirtifyWatch();
 
 }  // namespace coop::window_draw_hook

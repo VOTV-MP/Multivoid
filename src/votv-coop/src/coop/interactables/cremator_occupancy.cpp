@@ -2,6 +2,7 @@
 
 #include "coop/interactables/cremator_occupancy.h"
 
+#include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/devices/cremator.h"
@@ -49,9 +50,14 @@ bool AddListener(OverlapFn fn) {
     bool known = false;
     for (OverlapFn f : g_listeners) known = known || f == fn;
     if (!known) g_listeners.push_back(fn);
-    static bool sWatching = false;
-    if (!sWatching) sWatching = sg::WatchName(kRowBurningOverlap, kTagOverlap, nullptr, &OnOverlapPost);
-    return sWatching;
+    static bool sTried = false;
+    if (!sTried) {
+        sTried = true;
+        // A refusal is final for this game build: one attempt, the outcome said once.
+        if (!sg::WatchName(kRowBurningOverlap, kTagOverlap, nullptr, &OnOverlapPost))
+            UE_LOGE("cremator_occupancy: the watch on the burning overlap was refused -- no cremator occupancy is heard");
+    }
+    return sg::NameWatchLive(kRowBurningOverlap, kTagOverlap);
 }
 
 bool WatchLive() { return sg::NameWatchLive(kRowBurningOverlap, kTagOverlap); }

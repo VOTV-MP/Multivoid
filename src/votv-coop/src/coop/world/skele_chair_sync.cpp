@@ -39,7 +39,7 @@ constexpr float kSatCm = 200.f;    // a skeleton this near the trigger already s
 constexpr uint64_t kWaitMs = 20000;
 
 std::atomic<N::Session*> g_session{nullptr};
-bool g_watched = false;
+bool g_watchedTried = false;
 bool g_replaying = false;          // CLIENT: the run is the cue's own
 bool g_owed = false;               // CLIENT: a cue whose trigger was not here yet
 uint64_t g_owedUntil = 0;
@@ -117,12 +117,19 @@ bool RunHere() {
 
 }  // namespace
 
-void Install(N::Session* session) { g_session.store(session, std::memory_order_release); }
+void Install(N::Session* session) {
+    g_session.store(session, std::memory_order_release);
+    if (g_watchedTried) return;
+    g_watchedTried = true;
+    // A refusal is final for this game build: one attempt, the outcome said once.
+    if (sg::WatchName(kRowRun, kTag, &OnRunPre, &OnRunPost))
+        UE_LOGI("skele_chair: the skeleton chair trigger is watched");
+    else
+        UE_LOGE("skele_chair_sync: the watch on %ls::%ls was refused", (kRowRun).Class(), (kRowRun).Name());
+}
 
 void Tick() {
     if (!Running()) return;
-    if (!g_watched && (g_watched = sg::WatchName(kRowRun, kTag, &OnRunPre, &OnRunPost)))
-        UE_LOGI("skele_chair: the skeleton chair trigger is watched");
     if (!g_owed || !IsClient()) return;
     if (RunHere() || ::GetTickCount64() > g_owedUntil) g_owed = false;
 }

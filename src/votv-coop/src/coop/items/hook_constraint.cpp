@@ -51,10 +51,7 @@ constexpr int kTagMakeAttachments = 0x484B4D41;  // 'HKMA'
 UE_FACT_FN(kRowMakeAttachments, "hook_constraint", L"hook_C", L"makeAttachments", Declared);
 
 std::atomic<coop::net::Session*> g_session{nullptr};
-bool     g_watchRegistered = false;
-bool     g_watchSettled    = false;
-bool     g_saidWatchFail   = false;
-uint64_t g_nextWatchMs     = 0;   // the watch is asked about at most once a second
+bool     g_watchTried = false;
 
 // The reach a bite is allowed from the sender's body: the anchor arbiter's number, generous on
 // purpose -- a thrown hook is a ballistic arc and the flesh variant's cable is a hundred metres
@@ -67,11 +64,6 @@ constexpr float kBiteReachUU = 6000.f;
 constexpr float kMaxBiteLocalUU = 2000.f;
 
 coop::net::Session* Session() { return g_session.load(std::memory_order_acquire); }
-
-uint64_t NowMs() {
-    return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::steady_clock::now().time_since_epoch()).count());
-}
 
 bool Finite3(float a, float b, float c) {
     return std::isfinite(a) && std::isfinite(b) && std::isfinite(c);
@@ -128,47 +120,22 @@ void OnMakeAttachmentsPost(const sg::Call& c) {
     }
 }
 
-// Register the watch, then ask the gate to resolve its name until it is live or settled dead. At most
-// once a second: a registration the gate refuses is said once, and asked again at that pace.
+// Register the watch once: a refusal is final for this game build, said once.
 void EnsureWatch() {
-    if (g_watchSettled) return;
-    // The gate arms at boot or never: asked again, a gate that is not installed refuses the same way
-    // for the life of the process.
-    if (!sg::IsInstalled()) {
-        g_watchSettled = true;
-        UE_LOGE("hook_constraint: the script gate is not installed -- no makeAttachments watch this "
-                "process, so a client's hook keeps its own constraint and a prop it hooks diverges");
-        return;
-    }
-    const uint64_t now = NowMs();
-    if (now < g_nextWatchMs) return;
-    g_nextWatchMs = now + 1000;
-    // The post judges a hook by its class's name; a refused mint is final.
+    if (g_watchTried) return;
+    g_watchTried = true;
+    // The post judges a hook by its class's name; a refused mint is final, as is a refused watch.
     if (!H::ResolveNames()) {
-        g_watchSettled = true;
         UE_LOGE("hook_constraint: the hook names did not resolve -- no makeAttachments watch this process, so a "
                 "client's hook keeps its own constraint and a prop it hooks diverges");
         return;
     }
-    if (!g_watchRegistered)
-        g_watchRegistered = sg::WatchName(kRowMakeAttachments, kTagMakeAttachments, nullptr, &OnMakeAttachmentsPost);
-    if (!g_watchRegistered) {
-        if (!g_saidWatchFail) {
-            g_saidWatchFail = true;
-            UE_LOGW("hook_constraint: the gate did not take the makeAttachments watch -- asked again each second");
-        }
-        return;
-    }
-    if (sg::NameWatchLive(kRowMakeAttachments, kTagMakeAttachments)) {
-        g_watchSettled = true;
-        UE_LOGI("hook_constraint: installed -- a script-gate watch on hook_C::makeAttachments (a client "
-                "breaks every hook tie in the frame that builds it; the host builds a client's tie on "
-                "its mirror)");
-    } else {
-        g_watchSettled = true;
-        UE_LOGE("hook_constraint: the makeAttachments watch is dead -- a client's hook keeps its own "
-                "constraint this session, so a prop it hooks is pulled on that client alone and diverges");
-    }
+    if (sg::WatchName(kRowMakeAttachments, kTagMakeAttachments, nullptr, &OnMakeAttachmentsPost))
+        UE_LOGI("hook_constraint: the watch on hook_C::makeAttachments is registered (a client breaks every hook tie in "
+                "the frame that builds it; the host builds a client's tie on its mirror)");
+    else
+        UE_LOGE("hook_constraint: the gate refused the makeAttachments watch -- a client's hook keeps its own "
+                "constraint, so a prop it hooks is pulled on that client alone and diverges");
 }
 
 }  // namespace
@@ -176,11 +143,6 @@ void EnsureWatch() {
 void Install(coop::net::Session* session) {
     if (!GT::IsGameThread()) return;
     g_session.store(session, std::memory_order_release);
-    EnsureWatch();
-}
-
-void Tick() {
-    if (!GT::IsGameThread()) return;
     EnsureWatch();
 }
 

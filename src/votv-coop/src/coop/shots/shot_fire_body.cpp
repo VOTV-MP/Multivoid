@@ -88,19 +88,8 @@ struct BodyDef {
 // The row id of body `b`, defined with the table.
 uint8_t RowIdOf(int b);
 
-// The install runs off the pump every tick, so a watch that is refused is retried on a one-second throttle, at most 30
-// tries, then said once; never a per-tick retry.
-constexpr uint64_t kResolveRetryMs  = 1000;
-constexpr int      kMaxResolveTries = 30;
-
-struct Watch {
-    bool registered = false;
-    bool live       = false;
-    bool gaveUp     = false;
-    int  tries      = 0;
-};
-Watch    g_watch[kBodies];
-uint64_t g_nextTryMs = 0;
+// The install runs off the pump every tick: the watches are asked once.
+bool g_watchTried = false;
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 
@@ -584,12 +573,6 @@ static_assert(sizeof(kDefs) / sizeof(kDefs[0]) == kBodies, "every watched body h
 
 uint8_t RowIdOf(int b) { return kDefs[b].rowId; }
 
-bool AllSettled() {
-    for (const Watch& w : g_watch)
-        if (!w.live && !w.gaveUp) return false;
-    return true;
-}
-
 bool AnyOpen() {
     for (const Body& b : g_body)
         if (b.open) return true;
@@ -628,42 +611,17 @@ void Install(coop::net::Session* s) {
     hosted::Install(s);
     effect::Install(s);
     coop::hit_intent::SetShotRouter(&RouteShotCall);
-    if (AllSettled()) return;
-    const uint64_t now = coop::net::NowMs();
-    if (now < g_nextTryMs) return;
-    g_nextTryMs = now + kResolveRetryMs;
-    bool anyRegistered = false;
+    if (g_watchTried) return;
+    g_watchTried = true;
+    // A refusal is final for this game build: one attempt per body, the outcome said once.
+    int refused = 0;
     for (int i = 0; i < kBodies; ++i) {
-        Watch& w = g_watch[i];
-        if (w.live || w.gaveUp) continue;
-        if (kDefs[i].row == &kRowFireFireball && FireballBodyOff()) {
-            w.gaveUp = true;   // the red: the fireball gun's body is not watched
-            continue;
-        }
-        if (!w.registered) {
-            if (SG::WatchName(*kDefs[i].row, kTagFire, kDefs[i].pre, kDefs[i].post)) {
-                w.registered = true;
-            } else if (++w.tries >= kMaxResolveTries) {
-                w.gaveUp = true;
-                UE_LOGE("shots: fire watch %ls gave up: the script gate refused it %d times", kDefs[i].name,
-                        kMaxResolveTries);
-            }
-        }
-        anyRegistered = anyRegistered || w.registered;
+        if (kDefs[i].row == &kRowFireFireball && FireballBodyOff()) continue;   // the red: the fireball gun's body is not watched
+        if (SG::WatchName(*kDefs[i].row, kTagFire, kDefs[i].pre, kDefs[i].post)) continue;
+        ++refused;
+        UE_LOGE("shots: fire watch %ls was refused by the script gate", kDefs[i].name);
     }
-    // WatchName settles at registration; the watch intercepts from the call.
-    if (!anyRegistered) return;
-    for (int i = 0; i < kBodies; ++i) {
-        Watch& w = g_watch[i];
-        if (!w.registered || w.live || w.gaveUp) continue;
-        if (SG::NameWatchLive(*kDefs[i].row, kTagFire)) {
-            w.live = true;
-            UE_LOGI("shots: fire watch %ls live", kDefs[i].name);
-        } else {
-            w.gaveUp = true;
-            UE_LOGE("shots: fire watch %ls gave up: it settled dead in the script gate", kDefs[i].name);
-        }
-    }
+    if (!refused) UE_LOGI("shots: the %d fire-body watches are registered", kBodies);
 }
 
 // A body still open while the gate's scope of its function is gone lost its post: the tick runs from the pump, outside

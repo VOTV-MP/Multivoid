@@ -271,7 +271,7 @@ void ArmQuiesceProbe(const char* reason) {
 }
 
 void InstallReplayWatch(coop::net::Session& session) {
-    save_replay_watch::Drive(session, AwaitingSaveReplay());
+    save_replay_watch::Install(session);
 }
 
 bool RequestWorldChangeProbe() {

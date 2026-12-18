@@ -190,8 +190,6 @@ void Tick() {
         g_world = world;
         ClearGate("a world change");
     }
-    coop::atv_gate::SettleWatches();
-    coop::atv_part_intent::SettleWatches();
     if (s->role() == coop::net::Role::Host) coop::atv_host_judge::Tick(*s);
 }
 

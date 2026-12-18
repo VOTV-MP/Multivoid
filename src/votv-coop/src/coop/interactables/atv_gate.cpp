@@ -62,7 +62,6 @@ constexpr size_t kMaxTakeoffs = 8;
 std::atomic<bool> g_watched{false};
 std::atomic<uint32_t> g_seen[kRowCount];   // per row: the watch's hits, for the drill
 std::atomic<uint32_t> g_registered{0};   // bit i: row i's watch registered
-bool g_settled = false;                  // game thread
 
 // What a call's PRE read, for its POST: one slot a row (none of these bodies re-enters itself).
 struct Pend {
@@ -351,16 +350,6 @@ void Install(coop::net::Session* /*session*/) {
         }
     }
     UE_LOGI("atv_gate: %d/%d ATV watches registered by class and name", watched, kRowCount);
-}
-
-void SettleWatches() {
-    const uint32_t registered = g_registered.load(std::memory_order_acquire);
-    if (g_settled || !registered) return;
-    g_settled = true;
-    for (int i = 0; i < kRowCount; ++i)
-        if ((registered & (1u << i)) && !sg::NameWatchLive(*kRows[i], kTagBase + i))
-            UE_LOGW("atv_gate: the watch on %ls::%ls settled dead -- a player's %s on an ATV is not carried",
-                    kRows[i]->Class(), kRows[i]->Name(), kRowTag[i]);
 }
 
 void OnAnswer(uint32_t reqId, uint8_t reason) {

@@ -48,7 +48,7 @@ constexpr uint64_t kRollEveryMs = 5000;
 constexpr float kViewCos = 0.5f;   // a client's player looking within 60 degrees of the ship is taken to have seen it
 
 std::atomic<N::Session*> g_session{nullptr};
-bool g_registered = false;
+bool g_watchTried = false;
 int g_applying = 0;
 uint64_t g_nextRoll = 0;
 int g_sent = -1;   // HOST: what the clients were last told, -1 nothing
@@ -141,20 +141,21 @@ void RollForClients() {
 
 }  // namespace
 
-void Install(N::Session* session) { g_session.store(session, std::memory_order_release); }
+void Install(N::Session* session) {
+    g_session.store(session, std::memory_order_release);
+    if (g_watchTried) return;
+    g_watchTried = true;
+    // A refusal is final for this game build: one attempt, the outcome said once.
+    if (sg::WatchName(kRowAppear, kTag, &OnAppearPre, &OnAppearPost))
+        UE_LOGI("arir_tower_ship: the watch on the tower's Ariral ship's appear is registered");
+    else
+        UE_LOGE("arir_tower_ship: the watch on the tower's Ariral ship's appear was refused -- a client's ship is its own");
+}
 
 void Tick() {
     N::Session* const s = g_session.load(std::memory_order_acquire);
     if (!s || !s->running()) return;
     const uint64_t now = Now();
-    if (!g_registered) {
-        static uint64_t nextTry = 0;
-        if (now >= nextTry) {
-            nextTry = now + 1000;
-            if ((g_registered = sg::WatchName(kRowAppear, kTag, &OnAppearPre, &OnAppearPost)))
-                UE_LOGI("arir_tower_ship: the tower's Ariral ship's appear is watched");
-        }
-    }
     if (s->role() != N::Role::Host || !s->connected() || now < g_nextRoll) return;
     g_nextRoll = now + kRollEveryMs;
     RollForClients();

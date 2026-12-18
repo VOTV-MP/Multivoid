@@ -54,8 +54,7 @@ constexpr size_t   kMaxPending     = 4;
 constexpr uint64_t kRefusalSayMs   = 10000;
 
 std::atomic<coop::net::Session*> g_session{nullptr};
-bool g_watchInstalled = false;
-bool g_watchLive = false;
+bool g_watchTried = false;
 
 uint64_t g_sent = 0, g_flown = 0, g_denied = 0;
 
@@ -189,19 +188,16 @@ sg::Verdict OnActionPre(const sg::Call& call) {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    if (!g_watchInstalled)
-        g_watchInstalled = sg::WatchName(kRowActionOptionIndex, kTagDroneCall, &OnActionPre, nullptr);
+    if (g_watchTried) return;
+    g_watchTried = true;
+    // A refusal is final for this game build: one attempt, the outcome said once.
+    if (sg::WatchName(kRowActionOptionIndex, kTagDroneCall, &OnActionPre, nullptr))
+        UE_LOGI("[DRONE-CALL] the console action gate is registered");
+    else
+        UE_LOGE("[DRONE-CALL] the console action gate was refused -- a client's console press runs on the client alone");
 }
 
 void Tick(coop::net::Session& session) {
-    if (!g_watchInstalled) {
-        g_watchInstalled = sg::WatchName(kRowActionOptionIndex, kTagDroneCall, &OnActionPre, nullptr);
-        return;
-    }
-    if (!g_watchLive && sg::NameWatchLive(kRowActionOptionIndex, kTagDroneCall)) {
-        g_watchLive = true;
-        UE_LOGI("[DRONE-CALL] the console action gate is live");
-    }
     if (!session.running()) return;
 
     if (session.role() != coop::net::Role::Host) return;

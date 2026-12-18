@@ -37,7 +37,7 @@ UE_FACT_FN(kRowAddOrderCart, "order_queue_sync", L"ui_laptop_C", L"addOrderCart"
 UE_FACT_FN(kRowRemoveOrderCart, "order_queue_sync", L"ui_laptop_C", L"removeOrderCart", Declared);
 constexpr int kTagAdded   = 0x4F514144;  // 'OQAD'
 constexpr int kTagRemoved = 0x4F515245;  // 'OQRE'
-bool g_watched = false;
+bool g_watchTried = false;
 
 net::Session* HostSession() {
     net::Session* s = g_session.load(std::memory_order_acquire);
@@ -202,9 +202,15 @@ void Take(Change c) {
 
 void Install(net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    if (!g_watched)
-        g_watched = sg::WatchName(kRowAddOrderCart, kTagAdded, &OnQueueVerbPre, &OnAddedPost) &&
-                    sg::WatchName(kRowRemoveOrderCart, kTagRemoved, &OnQueueVerbPre, &OnRemovedPost);
+    if (g_watchTried) return;
+    g_watchTried = true;
+    const bool add = sg::WatchName(kRowAddOrderCart, kTagAdded, &OnQueueVerbPre, &OnAddedPost);
+    const bool remove = sg::WatchName(kRowRemoveOrderCart, kTagRemoved, &OnQueueVerbPre, &OnRemovedPost);
+    if (add && remove)
+        UE_LOGI("order_queue_sync: the cart's add and remove watches are registered");
+    else
+        UE_LOGE("order_queue_sync: a cart watch was refused (add=%d remove=%d) -- a client's cart edit is not the host's",
+                add ? 1 : 0, remove ? 1 : 0);
 }
 
 void Tick() {

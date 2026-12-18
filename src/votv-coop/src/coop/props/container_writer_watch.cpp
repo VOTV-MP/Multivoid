@@ -41,7 +41,8 @@ UE_FACT_FN(kRowSell, "container_writer_watch", L"droneSellLocation_C", L"sell", 
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 
-bool g_verbsRegistered = false;
+bool g_watchesTried = false;
+bool g_saleTried = false;
 bool g_verbEntered = false;   // the watch has fired at least once on this peer
 
 // The takeObj-in-flight latch: armed at the verb's entry, consumed by prop_drop_intent at the
@@ -155,55 +156,38 @@ void OnSalePost(const sg::Call& br) {
             eid, before.eid == eid ? before.records : -1);
 }
 
-bool g_saleSettled = false;
-bool g_saleRegistered = false;
 
-// Host only: registers the sale watch, then says once whether the gate took it.
-void TickSaleWatch() {
-    if (g_saleSettled || !IsHost()) return;
+// Host only: registers the sale watch once; a refusal is final for this game build.
+void RegisterSaleWatch() {
     static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::drone_sale_watch_off);
     if (off) {
-        g_saleSettled = true;
         UE_LOGI("container_contents: the drone sale watch is OFF (drone_sale_watch_off)");
         return;
     }
-    if (!g_saleRegistered) {
-        g_saleRegistered = sg::WatchName(kRowSell, kTagSale, &OnSalePre, &OnSalePost);
-        if (!g_saleRegistered) {
-            g_saleSettled = true;
-            UE_LOGE("container_contents: the drone sale watch was REFUSED by the gate -- a sold "
-                    "drone container reaches the clients only through a later write");
-        }
-        return;
-    }
-    if (sg::NameWatchLive(kRowSell, kTagSale)) {
-        g_saleSettled = true;
-        UE_LOGI("container_contents: the drone sale watch is LIVE (droneSellLocation_C.sell)");
-    } else {
-        g_saleSettled = true;
-        UE_LOGE("container_contents: the drone sale watch is DEAD -- a sold drone container reaches "
-                "the clients only through a later write");
-    }
+    if (sg::WatchName(kRowSell, kTagSale, &OnSalePre, &OnSalePost))
+        UE_LOGI("container_contents: the drone sale watch is registered (droneSellLocation_C.sell)");
+    else
+        UE_LOGE("container_contents: the drone sale watch was REFUSED by the gate -- a sold "
+                "drone container reaches the clients only through a later write");
 }
 
 }  // namespace
 
-void Install(coop::net::Session* session) { g_session.store(session, std::memory_order_release); }
-
-void Tick() {
-    TickSaleWatch();
-    if (g_verbsRegistered) return;
-    g_verbsRegistered =
-        sg::WatchName(kRowAddObject, kVerbDirty, &OnVerbEntry, nullptr) &&
-        sg::WatchName(kRowTakeObj,   kVerbTakeObj, &OnVerbEntry, nullptr);
-    static bool s_saidFailed = false;
-    if (!g_verbsRegistered && !s_saidFailed) {
-        // Once. This block retries every tick, and the failure it reports is the gate
-        // refusing permanently (a full table, or no detour), so an unlatched line here is a
-        // warning per tick for the rest of the session.
-        s_saidFailed = true;
-        UE_LOGW("container_contents: verb registration FAILED -- the lane is inert");
+void Install(coop::net::Session* session) {
+    g_session.store(session, std::memory_order_release);
+    // A refusal is final for this game build: one attempt, the outcome said once. The sale watch is the host's: a
+    // process that was a client at its first session and hosts at its second asks it then.
+    if (!g_saleTried && IsHost()) {
+        g_saleTried = true;
+        RegisterSaleWatch();
     }
+    if (g_watchesTried) return;
+    g_watchesTried = true;
+    if (sg::WatchName(kRowAddObject, kVerbDirty, &OnVerbEntry, nullptr) &&
+        sg::WatchName(kRowTakeObj, kVerbTakeObj, &OnVerbEntry, nullptr))
+        UE_LOGI("container_contents: the verb watches are registered");
+    else
+        UE_LOGW("container_contents: verb registration FAILED -- the lane is inert");
 }
 
 void OnDisconnect() { g_verbEntered = false; }

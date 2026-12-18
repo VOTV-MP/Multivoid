@@ -62,7 +62,6 @@ void Tick(coop::net::Session& session) {
     { ue_wrap::ScopedWalkTimer _w{"sync:desk_verb"}; coop::desk_verb_intent::Tick(session); }  // settle its seams; HOST: run one queued desk press a tick a client
     { ue_wrap::ScopedWalkTimer _w{"sync:cord"}; coop::cord_sync::Tick(); }  // HOST: the seed a joiner is owed; CLIENT: retry the parked links
     { ue_wrap::ScopedWalkTimer _w{"sync:coffee"}; coop::coffee_intent::Tick(session); }  // HOST: run one queued coffee press a tick a client
-    coop::coffee_state::Tick();         // settle the maker's brew and fill gates
     { ue_wrap::ScopedWalkTimer _w{"sync:cremator"}; coop::cremator_intent::Tick(session); }  // settle its gate; HOST: run one queued handle press a tick a client
     { ue_wrap::ScopedWalkTimer _w{"sync:cargo_lift"}; coop::cargo_lift::Tick(session); }  // HOST: run the queued lift presses
 }

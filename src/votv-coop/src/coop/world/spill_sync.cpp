@@ -78,7 +78,7 @@ constexpr const wchar_t* kWorldBlood[] = {L"birch_C", L"fallingBody_C", L"meatEa
 // how many of them the tick has said. The host's copy of such a mark arrives over the lane; a local one would stand beside it.
 std::atomic<uint32_t> g_bloodForeign{0};
 uint32_t g_bloodForeignSaid = 0;
-bool g_bloodWatch = false;
+bool g_bloodWatchTried = false;
 std::atomic<void*> g_ownBleedCls{nullptr};   // effect_bloodLoss_C, the class of this player's own bleeding, once met
 coop::net::RefusalTally g_foreignBlood{"spill"};
 
@@ -653,7 +653,17 @@ void Reset() {
 
 }  // namespace
 
-void Install(coop::net::Session* session) { g_session.store(session, std::memory_order_release); }
+void Install(coop::net::Session* session) {
+    g_session.store(session, std::memory_order_release);
+    if (g_bloodWatchTried) return;
+    g_bloodWatchTried = true;
+    // A refusal is final for this game build: one attempt, the outcome said once.
+    if (sg::WatchName(kRowAddParticle, kBloodTag, &OnAddParticlePre, nullptr))
+        UE_LOGI("spill: the blood-drop watch on %ls::%ls is registered", (kRowAddParticle).Class(), (kRowAddParticle).Name());
+    else
+        UE_LOGE("spill_sync: the watch on %ls::%ls was refused", (kRowAddParticle).Class(), (kRowAddParticle).Name());
+    InstallPooStepWatch(g_host);
+}
 
 void Tick() {
     coop::net::Session* s = Live();
@@ -661,7 +671,6 @@ void Tick() {
     if (!s) return;
     g_host.store(s->role() == coop::net::Role::Host, std::memory_order_relaxed);
     g_leafOverflow.Flush(coop::net::RefusalTally::Clock::now());
-    if (!g_bloodWatch && sg::WatchName(kRowAddParticle, kBloodTag, &OnAddParticlePre, nullptr)) g_bloodWatch = true;
     for (uint32_t n = g_bloodForeign.load(std::memory_order_relaxed); g_bloodForeignSaid < n; ++g_bloodForeignSaid)
         g_foreignBlood.Note(0, "a blood drop of another source is left to the host's mark", coop::net::RefusalTally::Clock::now());
     g_foreignBlood.Flush(coop::net::RefusalTally::Clock::now());
@@ -680,7 +689,6 @@ void Tick() {
         g_pourSize = GS::DefaultProjectileSize();
         UE_LOGI("spill: watching FinishSpawningActor for spilled decals (projectile default size %.2f)", g_pourSize);
     }
-    TickPooStepWatch(g_host.load(std::memory_order_relaxed));
     const uint32_t world = ue_wrap::world_identity::Generation();
     if (world != g_world) {
         g_world = world;

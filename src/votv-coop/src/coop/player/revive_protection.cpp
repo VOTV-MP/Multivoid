@@ -24,12 +24,8 @@ constexpr int kTag = 0x52505230;      // 'RPR0'
 
 UE_FACT_FN(kRowAttack, "revive_protection", L"mainPlayer_C", L"attack", Declared);
 
-enum class Reg : uint8_t { Pending, Registered, Refused };
-
 // Game-thread state.
-Reg g_reg = Reg::Pending;
-bool g_settled = false;
-bool g_watchLive = false;
+bool g_watchTried = false;
 bool g_warnedNoWatch = false;
 ue_wrap::CachedObjRef g_pawn;
 uint64_t g_beganMs = 0;
@@ -59,17 +55,12 @@ sg::Verdict OnAttackPre(const sg::Call& c) {
 }  // namespace
 
 void Install() {
-    if (g_settled) return;
-    if (g_reg == Reg::Pending)
-        g_reg = sg::WatchName(kRowAttack, kTag, &OnAttackPre, nullptr) ? Reg::Registered : Reg::Refused;
-    if (g_reg == Reg::Registered && sg::NameWatchLive(kRowAttack, kTag)) {
-        g_settled = true;
-        g_watchLive = true;
-        UE_LOGI("revive_protection: the attack watch on mainPlayer_C::attack is LIVE");
-    } else {
-        g_settled = true;
-        UE_LOGE("revive_protection: the attack watch is dead -- a swing will not end a window");
-    }
+    if (g_watchTried) return;
+    g_watchTried = true;
+    if (sg::WatchName(kRowAttack, kTag, &OnAttackPre, nullptr))
+        UE_LOGI("revive_protection: the attack watch on mainPlayer_C::attack is registered");
+    else
+        UE_LOGE("revive_protection: the attack watch was refused -- a swing will not end a window");
 }
 
 void Begin(void* player) {
@@ -78,7 +69,7 @@ void Begin(void* player) {
         UE_LOGW("revive_protection: the flag could not be written -- no window");
         return;
     }
-    if (!g_watchLive && !g_warnedNoWatch) {  // not live yet, or settled dead
+    if (!g_warnedNoWatch && !sg::NameWatchLive(kRowAttack, kTag)) {  // refused, or judged dead
         g_warnedNoWatch = true;
         UE_LOGW("revive_protection: a window began with no live attack watch -- a swing will not end it");
     }

@@ -63,7 +63,6 @@ constexpr uint8_t kRefusalHint = 1;
 constexpr uint8_t kBaselineTries = 8;
 
 DO::LaneId g_lane = DO::kNoLane;
-bool g_quitWatched = false;
 ue_wrap::CachedObjRef g_closing;   // the paper the closing screen was open on: quit clears the widget's `paperDraw`
 
 // One paper this peer's screen opened on, or holds the lane's driver for.
@@ -174,12 +173,15 @@ void Close(void* paper, const char* why, bool reclaim) {
     ArmWrite(kKind, key, true);                         // the picture is read after the core's settle
 }
 
+// The quit watch is registered from boot, so single-player runs it too: both halves return unless a session is live.
 SG::Verdict OnQuitPre(const SG::Call& c) {
+    if (!Live()) return SG::Verdict::Run;
     g_closing.Set(N::PaperOf(c.object));
     return SG::Verdict::Run;
 }
 
 void OnQuitPost(const SG::Call&) {
+    if (!Live()) return;
     void* const paper = g_closing.Get();
     g_closing.Reset();
     Close(paper, "quit", false);
@@ -285,10 +287,15 @@ void InstallLane() {
     DO::RegisterHostVerdict(L"draw_", &PaperHostVerdict);
     DO::RegisterClaimBegan(&ClaimBegan);
     DO::RegisterClaimEnded(&ClaimEnded);
+    RegisterRtWatch();
+    // A refusal is final for this game build: one attempt, the outcome said once.
+    if (SG::WatchName(kRowQuit, kWatchTag, &OnQuitPre, &OnQuitPost))
+        UE_LOGI("object_content: the watch on a paper's quit is registered");
+    else
+        UE_LOGE("object_content: the watch on a paper's quit was refused -- a paper's screen close is not seen");
 }
 
 void LaneTick() {
-    if (!g_quitWatched) g_quitWatched = SG::WatchName(kRowQuit, kWatchTag, &OnQuitPre, &OnQuitPost);
     Key gone = 0;
     while (TakeGone(gone)) {
         OnObjectGone(kKind, gone);

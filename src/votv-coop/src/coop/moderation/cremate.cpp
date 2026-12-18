@@ -82,8 +82,7 @@ struct Trip {
 std::array<Trip, coop::players::kMaxPeers> g_trips;
 int g_active = 0;
 std::atomic<coop::net::Session*> g_session{nullptr};
-bool g_listening = false;
-bool g_watchWarned = false;
+bool g_listenTried = false;
 
 // What the listeners recorded, in arrival order. Two buffers swap at the drain, so a handler that starts or ends a trip
 // never grows the list it walks, and the capacity is kept. A slot event carries the generation of the trip it was
@@ -470,17 +469,17 @@ void Install(coop::net::Session* session) {
     coop::puppet_events::AddLifeListener(&OnLife);
     coop::puppet_events::AddPoseListener(&OnPose);
     coop::cremator_state::AddHostRunListener(&OnHostRun);
+    if (g_listenTried || LandingOff()) return;
+    g_listenTried = true;
+    // A refusal is final for this game build: one attempt, the outcome said once. The verb reads WatchLive where it acts.
+    if (coop::cremator_occupancy::AddListener(&OnOverlap))
+        UE_LOGI("cremate: the cremator's begin-overlap is watched");
+    else
+        UE_LOGW("cremate: the cremator's begin-overlap watch was refused -- a player the burn volume takes is never seen to land");
 }
 
 void Tick() {
     UE_ASSERT_GAME_THREAD("moderation::cremate::Tick");
-    if (!g_listening && !LandingOff() && HostedSession()) {
-        g_listening = coop::cremator_occupancy::AddListener(&OnOverlap);
-        if (!g_listening && !g_watchWarned) {
-            g_watchWarned = true;
-            UE_LOGW("cremate: the cremator's begin-overlap cannot be watched yet (retried every tick)");
-        }
-    }
     // A cremator that died or left with its world ends its trip whatever state it is in: nothing will report for it.
     if (g_active > 0)
         for (Trip& t : g_trips)

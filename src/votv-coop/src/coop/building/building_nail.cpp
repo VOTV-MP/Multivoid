@@ -451,7 +451,7 @@ void OnClientWorldReady() {
     UE_LOGI("building_nail: world-ready sweep: %zu nail(s) live, %u constraint(s) broken", nails.size(), g_unconstrained - before);
 }
 
-void TickWatches() { BW::Drive(g_set); }
+void InstallWatches() { BW::Register(g_set); }
 
 void Clear() {
     for (auto& kv : g_ends) {

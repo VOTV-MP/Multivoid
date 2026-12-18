@@ -49,7 +49,7 @@ enum Row { kStick = 0, kRelease, kLoad, kSetFrame, kRowCount };
 const ue_wrap::facts::Function* const kRows[kRowCount] = {&kRowStickTo, &kRowRelease, &kRowLoad, &kRowSetFrame};
 
 std::atomic<coop::net::Session*> g_session{nullptr};
-unsigned g_registered = 0;
+bool g_registered = false;
 bool g_converging = false;                  // inside this lane's own releaseGlowstick / stickTo
 std::vector<ue_wrap::CachedObjRef> g_dirty;                 // glowsticks a player's own act stuck or freed; published next pass
 // Glowsticks a player's own stickTo struck and whose constraint the game completes one frame later (hookDelay's
@@ -355,28 +355,17 @@ void OnPost(const sg::Call& call) {
 }
 
 void Register() {
-    for (int i = 0; i < kRowCount; ++i) {
-        if (g_registered & (1u << i)) continue;
-        if (sg::WatchName(*kRows[i], kTagBase + i, i == kLoad ? &OnPre : nullptr, &OnPost)) g_registered |= 1u << i;
-    }
-}
-
-// The four watches name their bodies by FName, which resolve on the game thread: this lane drives that resolve itself
-// and says once whether every watch is live or one is dead (a body the class does not declare), as the coffee lane does.
-void SettleWatch() {
-    static bool s_settled = false;
-    if (s_settled) return;
-    if (g_registered != (1u << kRowCount) - 1) return;
-    bool live = true;
-    for (int i = 0; i < kRowCount; ++i) live = live && sg::NameWatchLive(*kRows[i], kTagBase + i);
-    if (live) {
-        s_settled = true;
-        UE_LOGI("glowstick_sync: the stick's four watches are live");
-    } else {
-        s_settled = true;
-        UE_LOGE("glowstick_sync: a watch is dead (refused, or the class declares no such body) -- a "
-                "glowstick's stick crosses only where its own watches ran");
-    }
+    if (g_registered) return;
+    g_registered = true;
+    // A refusal is final for this game build: one attempt, the outcome said once.
+    int refused = 0;
+    for (int i = 0; i < kRowCount; ++i)
+        if (!sg::WatchName(*kRows[i], kTagBase + i, i == kLoad ? &OnPre : nullptr, &OnPost)) ++refused;
+    if (refused)
+        UE_LOGE("glowstick_sync: %d of the stick's %d watches were refused -- a glowstick's stick crosses only where its own "
+                "watches ran", refused, kRowCount);
+    else
+        UE_LOGI("glowstick_sync: the stick's %d watches are registered", kRowCount);
 }
 
 }  // namespace
@@ -390,7 +379,6 @@ void Install(coop::net::Session* session) {
 void Tick() {
     coop::net::Session* const s = g_session.load(std::memory_order_acquire);
     if (!s) return;
-    SettleWatch();
     glowstick_struck::TickWaits(&OnKeyBound);
     // A stick whose glowstick died before its setFrame never completes: it is dropped, not kept for the world's life.
     for (size_t i = 0; i < g_pending.size();) {

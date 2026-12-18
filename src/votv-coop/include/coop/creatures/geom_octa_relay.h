@@ -25,7 +25,10 @@ namespace coop::geom_octa_relay {
 // the Octa's EntitySpawn, so such an event is a destroyed Octa or a host bug). Otherwise it is recorded for Tick.
 void OnEvent(const coop::net::GeomOctaEventPayload& payload);
 
-// Every pump tick, on a client: watches the refused notify, then serves each live Octa's held Aggro and paired verdicts.
+// Registers the lane's one watch, once. Game thread.
+void Install();
+
+// Every pump tick, on a client: serves each live Octa's held Aggro and paired verdicts.
 // The overlap hook is installed at the first Aggro this client applies, and the pairing runs without it. Game thread.
 void Tick();
 

@@ -29,9 +29,6 @@ namespace coop::save_notice {
 // Game thread.
 void Install(coop::net::Session* session);
 
-// Per gameplay tick: resolve the save watch's name until it is live, and say if it never is.
-void Tick();
-
 // Why the game's own save, called now with bypassEvent off, would end without writing the world, or null when none of
 // its readable tests refuses (ue_wrap/world/save_refusal: dreaming, the Custom mode, mid air, the event test, then the
 // gamemode's disableSave). A test that cannot be read is named, not passed. The string is a literal. GAME THREAD (it

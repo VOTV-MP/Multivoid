@@ -86,7 +86,7 @@ void BroadcastProgress(coop::net::Session* s, const coop::net::DeskPingVerdictPa
 // The watches, by what each serves (Register): the verdict's is the gate itself and the host's roll, the coordinate
 // process's the host's priming and the scope of a client's hold.
 enum Watch { kWatchVerdict, kWatchProcess, kWatchLogLine, kWatchSound, kWatchInsta, kWatchCount };
-bool g_live[kWatchCount] = {};
+bool WatchLive(int watch);  // the gate's own reading of one watch, at the point of use
 
 // ---- the client's verdict, refused and sent ------------------------------------------------------------------------
 
@@ -288,7 +288,7 @@ void OnIntent(coop::net::Session& s, const coop::net::DeskPingVerdictPayload& p,
     void* desk = CD::EnsureResolved() ? CD::Instance() : nullptr;
     bool pinging = false;
     // A ping's verdict is primed through the coordinate process's watch; every verdict is counted through its own.
-    const bool rolls = g_live[kWatchVerdict] && (insta || g_live[kWatchProcess]);
+    const bool rolls = WatchLive(kWatchVerdict) && (insta || WatchLive(kWatchProcess));
     const bool readable = rolls && desk && DP::ReadPinging(desk, pinging);
     // A ping runs from the desk its sender holds; the cheat menu's insta-catch from anywhere, as its key has no
     // interface gate (mainPlayer.cpp:2457-2490), on the aim of whoever holds the desk.
@@ -354,7 +354,7 @@ void OnIntent(coop::net::Session& s, const coop::net::DeskPingVerdictPayload& p,
 // ---- the watches ----------------------------------------------------------------------------------------------------
 
 // Each registered once and named by one pointer, since the gate knows a class-scoped watch by the literals it was
-// registered with. One the gate refuses, or one that settles dead, is said once with what its loss costs; the others
+// registered with. One the gate refuses is said once with what its loss costs; the others
 // stand. Without the verdict's, a client's pings roll on its own desk, unrelayed, and a host refuses verdicts; without
 // the coordinate process's, a host refuses pings; without the log line's, the sound's or the insta-catch's, a
 // client's refused verdict shows its own failure line or sound beside the host's answer.
@@ -371,46 +371,35 @@ struct PingWatch {
     sg::PostFn     post;
     const char*    loss;
     bool           registered;
-    bool           dead;
 };
 PingWatch g_watches[kWatchCount] = {
     {&kRowGatherSignal, 0x44504730, &OnVerdictPre, &OnVerdictPost,
-     "a client's pings roll on its own desk, and a host refuses clients' verdicts", false, false},  // 'DPG0'
+     "a client's pings roll on its own desk, and a host refuses clients' verdicts", false},  // 'DPG0'
     {&kRowProcessCoords, 0x44504731, &OnProcessPre, nullptr,
-     "a host refuses clients' pings, and a client's shows its own failure beside the host's", false, false},  // 'DPG1'
+     "a host refuses clients' pings, and a client's shows its own failure beside the host's", false},  // 'DPG1'
     {&kRowWriteToCoordLog2, 0x44504732, &OnLogLinePre, nullptr,
-     "a client's refused verdict shows its own failure line", false, false},  // 'DPG2'
+     "a client's refused verdict shows its own failure line", false},  // 'DPG2'
     {&kRowPlayPingSound, 0x44504733, &OnPingSoundPre, nullptr,
-     "a client's refused verdict plays its own failure sound, a host its primed stage cue", false, false},  // 'DPG3'
+     "a client's refused verdict plays its own failure sound, a host its primed stage cue", false},  // 'DPG3'
     {&kRowIsntaCatchSignal, 0x44504734, &OnInstaPre, nullptr,
-     "a client's insta-catch crosses as a ping's verdict and is refused", false, false},  // 'DPG4'
+     "a client's insta-catch crosses as a ping's verdict and is refused", false},  // 'DPG4'
 };
-bool g_settled = false;  // every watch live or dead: the attempts end
+bool g_settled = false;  // the watches were asked: once
+
+bool WatchLive(int watch) { return sg::NameWatchLive(*g_watches[watch].row, g_watches[watch].tag); }
 
 void Register() {
     if (g_settled) return;
-    for (PingWatch& w : g_watches) {
-        if (w.registered || w.dead) continue;
-        w.registered = sg::WatchName(*w.row, w.tag, w.pre, w.post);
-        if (!w.registered) {
-            w.dead = true;
-            UE_LOGE("desk_ping: the gate took no watch on %ls::%ls -- %s", w.row->Class(), w.row->Name(), w.loss);
-        }
-    }
-    for (int i = 0; i < kWatchCount; ++i) {
-        PingWatch& w = g_watches[i];
-        if (w.dead || g_live[i]) continue;
-        if (sg::NameWatchLive(*w.row, w.tag)) {
-            g_live[i] = true;
-        } else {
-            w.dead = true;
-            UE_LOGE("desk_ping: the watch on %ls::%ls settled dead -- %s", w.row->Class(), w.row->Name(), w.loss);
-        }
-    }
     g_settled = true;
-    UE_LOGI("desk_ping: the ping lane's watches settled (verdict %d, coordinate process %d, log %d, sound %d, "
-            "insta-catch %d live)", g_live[kWatchVerdict], g_live[kWatchProcess], g_live[kWatchLogLine],
-            g_live[kWatchSound], g_live[kWatchInsta]);
+    // A refusal is final for this game build: one attempt, the outcome said once.
+    int refused = 0;
+    for (PingWatch& w : g_watches) {
+        w.registered = sg::WatchName(*w.row, w.tag, w.pre, w.post);
+        if (w.registered) continue;
+        ++refused;
+        UE_LOGE("desk_ping: the gate took no watch on %ls::%ls -- %s", w.row->Class(), w.row->Name(), w.loss);
+    }
+    if (!refused) UE_LOGI("desk_ping: the ping lane's verdict, coordinate process, log, sound and insta-catch watches are registered");
 }
 
 // ---- the mirrored scan --------------------------------------------------------------------------------------------
@@ -458,10 +447,12 @@ void HostTakeProgress(coop::net::Session& session, const coop::net::DeskPingVerd
 
 }  // namespace
 
-void Install(coop::net::Session* session) { g_session.store(session, std::memory_order_release); }
+void Install(coop::net::Session* session) {
+    g_session.store(session, std::memory_order_release);
+    Register();
+}
 
 void Tick() {
-    Register();
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->running() || !s->connected()) return;
 

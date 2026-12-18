@@ -517,8 +517,7 @@ bool SeedHeldForDrill() {
 }
 
 void TrySeed() {
-    // The install is harness::Start's first game-thread task; asked again here, it drives the watches'
-    // names on, and waits while the script gate itself is not armed.
+    // The install is harness::Start's first game-thread task; asked again here, it is a latched no-op.
     Install();
     if (!g_installed || g_deadSaid) return;
     if (g_watchRefused || !WatchLive(kRowInit) || !WatchLive(kRowSetKey) || !WatchLive(kRowGetKey) ||
@@ -625,7 +624,6 @@ void Install() {
         EnsureListening();   // a refused add (a drain was running) is retried by this tick
         return;
     }
-    if (!SG::IsInstalled()) return;
     g_installed = true;
     const bool ok = SG::WatchName(kRowInit, kTag, nullptr, &OnPost) &&
                     SG::WatchName(kRowSetKey, kTag, nullptr, &OnPost) &&

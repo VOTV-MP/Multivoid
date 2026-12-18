@@ -57,7 +57,6 @@ constexpr int kTagBase = 0x57470000;   // 'WG', then the row
 std::atomic<coop::net::Session*> g_session{nullptr};
 std::atomic<bool> g_watched{false};
 std::atomic<uint32_t> g_registered{0};   // bit i: row i's watch registered
-bool g_settled = false;                  // game thread: every registered row settled, and any dead one said
 
 // The drill's red arms: the tick and intake refusals off (a client's copy burns and eats on its own), and the asks off
 // (the client's pour and press reach no host).
@@ -501,16 +500,6 @@ void Install(coop::net::Session* session) {
     }
     UE_LOGI("woodchipper_gate: %d/%d chipper watches registered by class and name; the tick and the intake are "
             "refused on an active client session, its pour and press are asked of the host", watched, kRowCount);
-}
-
-void SettleWatches() {
-    const uint32_t registered = g_registered.load(std::memory_order_acquire);
-    if (g_settled || !registered) return;
-    g_settled = true;
-    for (int i = 0; i < kRowCount; ++i)
-        if ((registered & (1u << i)) && !sg::NameWatchLive(*kRows[i], kTagBase + i))
-            UE_LOGW("woodchipper_gate: the watch on %ls::%ls settled dead -- a client chipper will run its own %s",
-                    kRows[i]->Class(), kRows[i]->Name(), kRowTag[i]);
 }
 
 void OnDisconnect() {

@@ -168,15 +168,16 @@ sg::Verdict OnVanishPre(const sg::Call& call) {
 
 void Watch() {
     if (g_watched) return;
+    g_watched = true;   // a refusal is final for this game build: one attempt
     const ue_wrap::facts::Function* const refuse[] = {&kRowLogTick, &kRowLogCheck, &kRowLogTeleport, &kRowBoothTimer,
                                              &kRowGhostTeleport, &kRowGhostHide, &kRowGoatLook};
     bool all = true;
     for (const ue_wrap::facts::Function* row : refuse) all = sg::WatchName(*row, kTagRefuse, &OnRefusePre, nullptr) && all;
     all = sg::WatchName(kRowLogVanish, kTagVanish, &OnVanishPre, nullptr) && all;
-    if (all) {
-        g_watched = true;
-        UE_LOGI("wanderer: the ghost log's, booth's, sheet ghost's and William's rolls are watched");
-    }
+    if (all)
+        UE_LOGI("wanderer: the watches on the ghost log's, booth's, sheet ghost's and William's rolls are registered");
+    else
+        UE_LOGE("wanderer: a watch on the ghost log's, booth's, sheet ghost's or William's rolls was refused -- a client's own roll runs");
 }
 
 // MTA streams an object's pose continuously, sequenced (MTA's CObjectSyncPacket);

@@ -515,37 +515,25 @@ void ResyncToHost(const coop::net::PropPropsStatePayload& st) {
 
 // ---- the watch's settle --------------------------------------------------------------------------------------
 
-enum class Reg : uint8_t { Pending, Registered, Refused };
-Reg  g_reg = Reg::Pending;
-bool g_settled = false;
+bool g_tried = false;
 
 }  // namespace
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    if (g_reg != Reg::Pending) return;
-    // A client cancels the press by this watch, and the host publishes its own press from the post row; the gate
-    // refuses a watch it cannot keep for the process.
-    g_reg = sg::WatchName(kRowInit, kTag, &OnInitPre, &OnInitPost) ? Reg::Registered : Reg::Refused;
+    if (g_tried) return;
+    g_tried = true;
+    // A client cancels the press by this watch, and the host publishes its own press from the post row. A refusal is
+    // final for this game build: one attempt, the outcome said once.
+    if (sg::WatchName(kRowInit, kTag, &OnInitPre, &OnInitPost))
+        UE_LOGI("prop_tool_flags: the watch on %ls::%ls is registered", kRowInit.Class(), kRowInit.Name());
+    else
+        UE_LOGE("prop_tool_flags: the watch on %ls::%ls was refused -- a client's properties tool runs natively and "
+                "changes its own copy alone", kRowInit.Class(), kRowInit.Name());
 }
 
 void Tick() {
     RetryParked();
-    // The poll of the gate's table runs once a second
-    // until the watch is live or dead, not every tick.
-    static uint64_t sSettleTryAt = 0;
-    const uint64_t tickNow = ::GetTickCount64();
-    if (!g_settled && g_reg != Reg::Pending && tickNow - sSettleTryAt >= 1000) {
-        sSettleTryAt = tickNow;
-        if (g_reg == Reg::Registered && sg::NameWatchLive(kRowInit, kTag)) {
-            g_settled = true;
-            UE_LOGI("prop_tool_flags: the watch on %ls::%ls is registered", kRowInit.Class(), kRowInit.Name());
-        } else {
-            g_settled = true;
-            UE_LOGE("prop_tool_flags: the watch on %ls::%ls is dead -- a client's properties tool runs natively and "
-                    "changes its own copy alone", kRowInit.Class(), kRowInit.Name());
-        }
-    }
     coop::net::Session* s = LoadSession();
     if (s && s->running() && s->role() == coop::net::Role::Host) {
         ServeQueues(*s);

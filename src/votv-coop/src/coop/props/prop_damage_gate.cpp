@@ -199,9 +199,7 @@ sg::Verdict OnFirePre(const sg::Call& c) { return Judge(kFire, c); }
 
 const sg::PreFn kPre[kRows] = {&OnImpactPre, &OnFirePre};
 
-enum class Reg : uint8_t { Pending, Registered, Refused };
-Reg  g_reg[kRows] = {Reg::Pending, Reg::Pending};
-bool g_settled[kRows] = {};
+bool g_tried[kRows] = {};
 
 }  // namespace
 
@@ -238,26 +236,15 @@ void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
     if (!session || session->role() != coop::net::Role::Client) return;
     // A client cancels the call by these watches; the gate refuses a watch it cannot keep for the process.
-    for (int i = 0; i < kRows; ++i)
-        if (g_reg[i] == Reg::Pending)
-            g_reg[i] = sg::WatchName(*kRowOf[i], kTag[i], kPre[i], nullptr) ? Reg::Registered : Reg::Refused;
-}
-
-void Tick() {
-    bool resolved = false;
+    // A refusal is final for this game build: one attempt per row, the outcome said once.
     for (int i = 0; i < kRows; ++i) {
-        if (g_settled[i] || g_reg[i] == Reg::Pending) continue;
-        if (g_reg[i] == Reg::Registered && !resolved) {
-            resolved = true;
-        }
-        if (g_reg[i] == Reg::Registered && sg::NameWatchLive(*kRowOf[i], kTag[i])) {
-            g_settled[i] = true;
-            UE_LOGI("prop_damage_gate: the comp_physicsImpact_C %s watch is live", kVerb[i]);
-        } else {
-            g_settled[i] = true;
-            UE_LOGE("prop_damage_gate: the %s watch is dead -- a client's %s on a prop or plant it does not author runs",
+        if (g_tried[i]) continue;
+        g_tried[i] = true;
+        if (sg::WatchName(*kRowOf[i], kTag[i], kPre[i], nullptr))
+            UE_LOGI("prop_damage_gate: the comp_physicsImpact_C %s watch is registered", kVerb[i]);
+        else
+            UE_LOGE("prop_damage_gate: the %s watch was refused -- a client's %s on a prop or plant it does not author runs",
                     kVerb[i], kVerb[i]);
-        }
     }
 }
 

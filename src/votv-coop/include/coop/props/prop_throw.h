@@ -38,8 +38,10 @@ struct DeferredBreak {
     uint8_t               hit[kMaxHitBytes] = {};
 };
 
-// Per tick, both roles: asks the gate to take and resolve the throwShit watch until it is live, and drops the
-// records whose grant never came and the marks that waited kGrantTimeoutMs.
+// Registers the throwShit watch once, both roles, and says once whether the gate took it.
+void Install();
+
+// Per tick, both roles: drops the records whose grant never came and the marks that waited kGrantTimeoutMs.
 void Tick();
 
 // The sequence of the live record of `actor`, 0 when none. A record lives from the throw until its grant times out

@@ -587,24 +587,19 @@ void ClientTick() {
 }
 
 void ResolveWatches() {
-    static bool sTaken = false;
-    static bool sSettled = false;
-    if (!sTaken) {
-        sTaken = SG::WatchName(kRowGetBeeBeehiveBranch, kTag, nullptr, &OnGetBeePost) &&
-                 SG::WatchName(kRowLoadDataBeehiveBranch, kTag, nullptr, &OnLoadDataPost) &&
-                 SG::WatchName(kRowTouchedBeehiveBranch, kTag, nullptr, &OnTouchedPost) &&
-                 SG::WatchName(kRowReceiveDestroyedBeehiveBranch, kTag, &OnDestroyedPre, nullptr);
-        static bool sSaid = false;
-        if (!sTaken && !sSaid) UE_LOGE("ambient_fixture_sync: a watch on the beehive branch was refused -- retried each tick");
-        sSaid = !sTaken;
-        return;
-    }
-    if (sSettled) return;
-    sSettled = true;
-    if (!(SG::NameWatchLive(kRowGetBeeBeehiveBranch, kTag) && SG::NameWatchLive(kRowLoadDataBeehiveBranch, kTag) &&
-                      SG::NameWatchLive(kRowTouchedBeehiveBranch, kTag) &&
-                      SG::NameWatchLive(kRowReceiveDestroyedBeehiveBranch, kTag)))
-        UE_LOGE("ambient_fixture_sync: a watch on the beehive branch is dead -- branches and their nests may not agree");
+    static bool sTried = false;
+    if (sTried) return;
+    sTried = true;
+    // A refusal is final for this game build: one attempt, the outcome said once.
+    const bool bee = SG::WatchName(kRowGetBeeBeehiveBranch, kTag, nullptr, &OnGetBeePost);
+    const bool load = SG::WatchName(kRowLoadDataBeehiveBranch, kTag, nullptr, &OnLoadDataPost);
+    const bool touched = SG::WatchName(kRowTouchedBeehiveBranch, kTag, nullptr, &OnTouchedPost);
+    const bool destroyed = SG::WatchName(kRowReceiveDestroyedBeehiveBranch, kTag, &OnDestroyedPre, nullptr);
+    if (bee && load && touched && destroyed)
+        UE_LOGI("ambient_fixture_sync: the beehive branch's four watches are registered");
+    else
+        UE_LOGE("ambient_fixture_sync: a watch on the beehive branch was refused (getBee=%d loadData=%d touched=%d destroyed=%d) -- "
+                "branches and their nests may not agree", bee ? 1 : 0, load ? 1 : 0, touched ? 1 : 0, destroyed ? 1 : 0);
 }
 
 }  // namespace

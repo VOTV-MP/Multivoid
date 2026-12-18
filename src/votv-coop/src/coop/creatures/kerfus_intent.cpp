@@ -53,9 +53,7 @@ constexpr size_t   kMaxPending = 16;
 constexpr uint64_t kSayEveryMs = 10000;
 
 std::atomic<coop::net::Session*> g_session{nullptr};
-bool g_actionWatched = false;
-bool g_nameWatched = false;
-bool g_saidLive = false;
+bool g_watchTried = false;
 
 unsigned long long g_sent = 0, g_run = 0, g_denied = 0;
 
@@ -209,30 +207,23 @@ bool Execute(coop::net::Session& s, const coop::net::KerfusIntentPayload& p, uin
     return true;
 }
 
-void Register() {
-    if (!g_actionWatched)
-        g_actionWatched = sg::WatchName(kRowActionOptionIndex, kTagAction, &OnActionPre, nullptr);
-    if (!g_nameWatched)
-        g_nameWatched = sg::WatchName(kRowActionName, kTagName, &OnNamePre, nullptr);
-}
-
 }  // namespace
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    Register();
+    if (g_watchTried) return;
+    g_watchTried = true;
+    // A refusal is final for this game build: one attempt, the outcome said once.
+    const bool action = sg::WatchName(kRowActionOptionIndex, kTagAction, &OnActionPre, nullptr);
+    const bool name = sg::WatchName(kRowActionName, kTagName, &OnNamePre, nullptr);
+    if (action && name)
+        UE_LOGI("kerfus_intent: the watches on the Kerfus's on/off, use and pat verbs are registered");
+    else
+        UE_LOGE("kerfus_intent: a verb watch was refused (action=%d name=%d) -- a client's verb runs on the client", action ? 1 : 0,
+                name ? 1 : 0);
 }
 
 void Tick(coop::net::Session& session) {
-    Register();
-    if (!g_saidLive && g_actionWatched && g_nameWatched) {
-        // Both watches are live at their registration; say so once.
-        if (sg::NameWatchLive(kRowActionOptionIndex, kTagAction) &&
-            sg::NameWatchLive(kRowActionName, kTagName)) {
-            g_saidLive = true;
-            UE_LOGI("kerfus_intent: the Kerfus's on/off, use and pat verbs are watched");
-        }
-    }
     if (!session.running() || session.role() != coop::net::Role::Host) return;
     for (uint8_t slot = 1; slot < coop::net::kMaxPeers; ++slot) {
         Slot& sl = g_slots[slot];

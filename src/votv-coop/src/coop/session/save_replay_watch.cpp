@@ -36,10 +36,8 @@ ue_wrap::CachedObjRef g_replayGm;
 std::chrono::steady_clock::time_point g_replayPostAt{};
 
 // The replay watch's installer (game thread).
+bool g_watchTried = false;
 bool g_watchRegistered = false;
-bool g_watchSettled = false;
-bool g_watchDead = false;
-uint64_t g_nextWatchMs = 0;
 const ue_wrap::facts::Function* g_watchRow = nullptr;
 bool g_postDrop = false;
 bool g_gateBreak = false;
@@ -57,31 +55,18 @@ void OnLoadObjectsPost(const SG::Call& c) {
 
 }  // namespace
 
-void Drive(coop::net::Session& session, bool requestPending) {
+void Install(coop::net::Session& session) {
     if (session.role() == coop::net::Role::Host) return;
-    if (g_watchSettled && !requestPending) return;
-    const uint64_t now = coop::net::NowMs();
-    if (now < g_nextWatchMs) return;
-    g_nextWatchMs = now + 1000;
-    if (!g_watchRow) {
-        g_watchRow = coop::config::ResolveFlag(::coop::config_registry::rows::replay_watch_break)
-                         ? &kRowLoadObjectsRed : &kRowLoadObjects;
-        g_postDrop = coop::config::ResolveFlag(::coop::config_registry::rows::replay_post_drop);
-        g_gateBreak = coop::config::ResolveFlag(::coop::config_registry::rows::replay_gate_break);
-    }
-    if (!g_watchRegistered && !g_watchRefused.load(std::memory_order_relaxed)) {
-        g_watchRegistered = SG::WatchName(*g_watchRow, kTagReplay, nullptr, &OnLoadObjectsPost);
-        if (!g_watchRegistered) g_watchRefused.store(true, std::memory_order_relaxed);  // the consume owns the ERROR
-    }
-    if (!g_watchRegistered) return;
-    if (SG::NameWatchLive(*g_watchRow, kTagReplay)) {
-        if (!g_watchSettled) UE_LOGI("save_replay_watch: the save-replay watch is live");
-        g_watchSettled = true;
-        g_watchDead = false;
-    } else {
-        g_watchSettled = true;
-        g_watchDead = true;
-    }
+    if (g_watchTried) return;
+    g_watchTried = true;
+    g_watchRow = coop::config::ResolveFlag(::coop::config_registry::rows::replay_watch_break)
+                     ? &kRowLoadObjectsRed : &kRowLoadObjects;
+    g_postDrop = coop::config::ResolveFlag(::coop::config_registry::rows::replay_post_drop);
+    g_gateBreak = coop::config::ResolveFlag(::coop::config_registry::rows::replay_gate_break);
+    // A refusal is final for this game build: one attempt; the consume owns the ERROR.
+    g_watchRegistered = SG::WatchName(*g_watchRow, kTagReplay, nullptr, &OnLoadObjectsPost);
+    if (g_watchRegistered) UE_LOGI("save_replay_watch: the save-replay watch is registered");
+    else g_watchRefused.store(true, std::memory_order_relaxed);
 }
 
 // Did the replay run in the world the player is in now (a replay of a world already left does not
@@ -96,7 +81,7 @@ bool ReturnedInThisWorld(void** world) {
 
 bool Refused() { return g_watchRefused.load(std::memory_order_relaxed); }
 
-bool Dead() { return g_watchDead; }
+bool Dead() { return g_watchRegistered && !SG::NameWatchLive(*g_watchRow, kTagReplay); }
 
 bool GateBreak() { return g_gateBreak; }
 
@@ -115,9 +100,7 @@ std::string RowText() {
 void Reset() {
     g_replayGm.Reset();
     g_replayPostAt = {};
-    // The watch registration and a refusal last for the process; its liveness is read again.
-    g_watchSettled = false;
-    g_watchDead = false;
+    // The watch registration and a refusal last for the process.
 }
 
 }  // namespace coop::save_replay_watch

@@ -157,42 +157,29 @@ sg::Verdict OnTryToOccupyCarPre(const sg::Call& c) {
     return RefuseOnMirror(c, "tryToOccupyCar", 1, g_occupyRefused, g_saidOccupy);
 }
 
-// One watch: registered with the gate, then asked each call until it settles live or dead.
+// One watch, asked once.
 struct Watch {
     const ue_wrap::facts::Function& row;
     const char*                     label;
     int                             tag;
     sg::PreFn                       pre;
     sg::PostFn                      post;
-    bool                            registered;
-    bool                            settled;
+    bool                            tried;
 };
 
-Watch g_sitOnCar{kRowSitOnCar, "kerfurOmega_C.sitOnCar POST", kTagSitOnCar, nullptr, &OnSitOnCarPost, false, false};
-Watch g_getOffCar{kRowGetOffCar, "kerfurOmega_C.getOffCar PRE", kTagGetOffCar, &OnGetOffCarPre, nullptr, false, false};
+Watch g_sitOnCar{kRowSitOnCar, "kerfurOmega_C.sitOnCar POST", kTagSitOnCar, nullptr, &OnSitOnCarPost, false};
+Watch g_getOffCar{kRowGetOffCar, "kerfurOmega_C.getOffCar PRE", kTagGetOffCar, &OnGetOffCarPre, nullptr, false};
 Watch g_tryToOccupyCar{kRowTryToOccupyCar, "kerfurOmega_C.tryToOccupyCar PRE", kTagTryToOccupyCar, &OnTryToOccupyCarPre,
-                       nullptr, false, false};
+                       nullptr, false};
 
-// The shape of kerfur_seat_probe's InstallWatch: a refused registration is asked again while the gate is not armed; a watch
-// judged dead is said once, with the reason.
+// A refusal is final for this game build: one attempt, the outcome said once.
 void InstallWatch(Watch& w) {
-    if (w.settled) return;
-    if (!w.registered) w.registered = sg::WatchName(w.row, w.tag, w.pre, w.post);
-    if (!w.registered) {
-        if (sg::IsInstalled()) {
-            w.settled = true;
-            UE_LOGE("atv_rider_watch: watch '%s' NOT live: the gate refused the registration", w.label);
-        }
-        return;
-    }
-    if (sg::NameWatchLive(w.row, w.tag)) {
-        w.settled = true;
-        UE_LOGI("atv_rider_watch: watch '%s' live", w.label);
-    } else {
-        w.settled = true;
-        UE_LOGE("atv_rider_watch: watch '%s' NOT live: it is judged dead (the class declares no such function, a "
-                "native one, or the table is full)", w.label);
-    }
+    if (w.tried) return;
+    w.tried = true;
+    if (sg::WatchName(w.row, w.tag, w.pre, w.post))
+        UE_LOGI("atv_rider_watch: watch '%s' registered", w.label);
+    else
+        UE_LOGE("atv_rider_watch: watch '%s' refused by the gate", w.label);
 }
 
 }  // namespace

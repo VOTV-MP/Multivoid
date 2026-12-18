@@ -40,7 +40,7 @@ std::atomic<int32_t> g_offIsEventActive{-1};  // getEvent's out parameter
 // ready reads again from the new listing and its gone drops what the old one gave.
 ue_wrap::class_ready::Group* g_menuGroup = nullptr;  // game thread: the group on ui_menu_C
 ue_wrap::class_ready::Group* g_libGroup = nullptr;   // game thread: the group on lib_C
-bool g_watching = false;
+bool g_watchTried = false;
 uint32_t g_let = 0;                           // game thread: presses let through, for the log
 
 sg::Verdict OnGetEventPre(const sg::Call& c) {
@@ -101,12 +101,13 @@ void Install(coop::net::Session* session) {
     static const wchar_t* const kLib[] = {L"lib_C"};
     if (!g_menuGroup) g_menuGroup = ue_wrap::class_ready::Watch(kMenu, 1, &OnMenuReady, &OnMenuGone, nullptr);
     if (!g_libGroup) g_libGroup = ue_wrap::class_ready::Watch(kLib, 1, &OnLibReady, &OnLibGone, nullptr);
-    if (g_watching || !sg::IsInstalled()) return;
-    if (sg::WatchName(kRowGetEvent, kTag, &OnGetEventPre, nullptr)) {
-        g_watching = true;
-        UE_LOGI("leave_in_event: watching lib_C::getEvent -- in a session the pause menu's Main Menu and Exit work "
-                "while an event runs");
-    }
+    if (g_watchTried) return;
+    g_watchTried = true;
+    if (sg::WatchName(kRowGetEvent, kTag, &OnGetEventPre, nullptr))
+        UE_LOGI("leave_in_event: the watch on lib_C::getEvent is registered -- in a session the pause menu's Main Menu "
+                "and Exit work while an event runs");
+    else
+        UE_LOGE("leave_in_event: the watch on lib_C::getEvent was refused -- the pause menu's Main Menu and Exit wait out an event");
 }
 
 }  // namespace coop::player::leave_in_event

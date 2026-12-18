@@ -126,7 +126,7 @@ struct OctaState {
 OctaState g_octas[kMaxOctas];
 Counters  g_counters{};
 
-bool g_watched = false;
+bool g_watchTried = false;
 void* g_overlapFn = nullptr;   // IsOverlappingActor, once its post hook is installed
 bool  g_hookTried = false;     // tried once, at the first Aggro this client applies; a failure is latched
 
@@ -451,12 +451,17 @@ void LogDroppedEvent(const N::GeomOctaEventPayload& p, const char* why) {
             static_cast<unsigned>(p.octaEid), static_cast<unsigned>(p.op), why, Now());
 }
 
-// The watch on the refused notify, once.
-void EnsureWatched() {
-    if (!g_watched) g_watched = sg::WatchName(kRowFireFinish, kTagFinish, &OnFinishPre, nullptr);
-}
-
 }  // namespace
+
+void Install() {
+    if (g_watchTried) return;
+    g_watchTried = true;
+    // A refusal is final for this game build: one attempt, the outcome said once.
+    if (sg::WatchName(kRowFireFinish, kTagFinish, &OnFinishPre, nullptr))
+        UE_LOGI("geom_octa_relay: the watch on the Octa's fire finish is registered");
+    else
+        UE_LOGE("geom_octa_relay: the watch on the Octa's fire finish was refused -- a client's Octa verdict is not held");
+}
 
 void OnEvent(const N::GeomOctaEventPayload& p) {
     const Reject why = Check(p);
@@ -524,7 +529,6 @@ void OnEvent(const N::GeomOctaEventPayload& p) {
 void Tick() {
     N::Session* s = coop::npc_sync::GetSession();
     if (!s || s->role() != N::Role::Client) return;
-    EnsureWatched();
     uint64_t now = 0;   // read once, and only when an Octa is live
     for (OctaState& st : g_octas) {
         if (st.eid == 0) continue;

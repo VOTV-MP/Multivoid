@@ -183,7 +183,7 @@ void ApplyResolved(void* actor, const std::wstring& key, float wireClean, bool a
 // ---- the sender: the wipe verb ---------------------------------------------------------------
 constexpr int kTagWindowWipe = 0x57495045;  // 'WIPE'
 UE_FACT_FN(kRowCleanSponge, "window_sync", L"baseWindow_C", L"cleanSponge", Declared);
-bool g_wipeWatched = false;
+bool g_wipeTried = false;
 
 // The window a cleanSponge body runs on and its clean before the body. The body (ubergraph entry 29)
 // calls only native helpers and setClean, so no watched body runs inside it and one slot holds it.
@@ -276,8 +276,12 @@ void MaybeSyntheticWipe() {
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
     RegisterWithScanHub();  // the hub builds the index on its own cadence
-    if (!g_wipeWatched)
-        g_wipeWatched = sg::WatchName(kRowCleanSponge, kTagWindowWipe, &OnWipePre, &OnWipePost);
+    if (g_wipeTried) return;
+    g_wipeTried = true;
+    if (sg::WatchName(kRowCleanSponge, kTagWindowWipe, &OnWipePre, &OnWipePost))
+        UE_LOGI("window_sync: the watch on the sponge's wipe is registered");
+    else
+        UE_LOGE("window_sync: the watch on the sponge's wipe was refused -- a wipe is not the host's alone");
 }
 
 void OnReliable(const coop::net::KeyedScalarPayload& payload, uint8_t senderPeerSlot) {

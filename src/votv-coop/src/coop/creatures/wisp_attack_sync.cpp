@@ -54,7 +54,7 @@ std::atomic<coop::net::Session*> g_session{nullptr};
 // everything else still hurts the host, where a window-wide latch made it invulnerable.
 // Written by Tick and read by the gate's pre callback, both game thread.
 std::unordered_set<void*> g_falseGrabWisps;
-std::atomic<bool> g_damageWatchInstalled{false};
+std::atomic<bool> g_damageWatchTried{false};
 
 // The player's damage verb, watched by name so an overriding subclass is covered too.
 UE_FACT_FN(kRowAddPlayerDamage, "wisp_attack_sync", nullptr, L"Add Player Damage", AnyClass);
@@ -297,15 +297,13 @@ void DischargeNpcKillWatch() {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    if (g_damageWatchInstalled.load(std::memory_order_acquire)) return;
-    // No throttle and no wait for the player class: a name watch registers immediately and the
-    // gate resolves the name itself on the game thread, so the old once-a-second retry (there to
-    // bound an object-array lookup that no longer happens) would only delay the guard.
-    if (sg::WatchName(kRowAddPlayerDamage, kDamageVerbTag, &OnAddPlayerDamagePre, nullptr)) {
-        g_damageWatchInstalled.store(true, std::memory_order_release);
-        UE_LOGI("wisp_attack: watching %ls at the script-body gate (attacker-scoped refusal)",
+    if (g_damageWatchTried.exchange(true, std::memory_order_acq_rel)) return;
+    // A name watch registers at the call, and a refusal is final for this game build: one attempt, said once.
+    if (sg::WatchName(kRowAddPlayerDamage, kDamageVerbTag, &OnAddPlayerDamagePre, nullptr))
+        UE_LOGI("wisp_attack: the watch on %ls is registered (attacker-scoped refusal)", kRowAddPlayerDamage.Name());
+    else
+        UE_LOGE("wisp_attack: the watch on %ls was refused -- a wisp's hit on a peer's puppet is not neutralised",
                 kRowAddPlayerDamage.Name());
-    }
 }
 
 void Tick() {

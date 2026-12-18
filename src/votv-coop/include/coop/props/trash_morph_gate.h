@@ -24,12 +24,8 @@ namespace coop::trash_morph_gate {
 // are registered once per process; the session is re-cached at every call, so a reconnect keeps
 // the refusals live). From the session start, before the world: a watch needs no loaded class,
 // since the gate matches by the owning class's name from the first instance. Called from the
-// session start (the TimelineThread); its outcome is said by Tick.
+// session start (the TimelineThread); its outcome is said once.
 void Install(coop::net::Session* session);
-
-// Until the three watches are live (or dead for good) it asks again, and logs "3/3 ... live" once. One bool check after. Game thread, every session
-// tick.
-void Tick();
 
 // Zero the per-verb tallies so a second session's numbers are its own. Game thread.
 void OnSessionStart();

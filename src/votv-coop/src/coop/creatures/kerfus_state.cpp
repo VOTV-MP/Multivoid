@@ -46,7 +46,7 @@ constexpr uint64_t kEnergyPeriodMs = 1000;
 constexpr uint16_t kStateKind = static_cast<uint16_t>(coop::net::ReliableKind::KerfusState);
 
 std::atomic<coop::net::Session*> g_session{nullptr};
-bool g_watched = false;
+bool g_watchTried = false;
 
 // The three fields as the wire carries them; false while they do not resolve.
 bool Snapshot(void* k, EL::ElementId eid, coop::net::KerfusStatePayload& p) {
@@ -147,8 +147,12 @@ void Install(coop::net::Session* session) {
     coop::prop_record_claims::DeclareFieldsOwnedElsewhere(
         L"p_kerfus_C", {{ue_wrap::save_record::RecordGroup::Bools, 1, 0, 2},
                         {ue_wrap::save_record::RecordGroup::Floats, 1, 0, 1}});
-    if (!g_watched && (g_watched = sg::WatchName(kRowReceiveTick, kTagTick, nullptr, &OnTickPost)))
-        UE_LOGI("kerfus_state: the Kerfus's tick is watched -- a host sends its state");
+    if (g_watchTried) return;
+    g_watchTried = true;
+    if (sg::WatchName(kRowReceiveTick, kTagTick, nullptr, &OnTickPost))
+        UE_LOGI("kerfus_state: the watch on the Kerfus's tick is registered -- a host sends its state");
+    else
+        UE_LOGE("kerfus_state: the watch on the Kerfus's tick was refused -- a host sends no Kerfus state");
 }
 
 void OnPeerWorldReady(int slot) {

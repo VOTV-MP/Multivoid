@@ -42,8 +42,8 @@ constexpr int kTagHit  = 0x43534854;  // 'CSHT'
 constexpr uint64_t kRefusalSayMs = 10000;
 
 std::atomic<coop::net::Session*> g_session{nullptr};
-// Each watch registers once; the set settles once both are live, or once no name is left to resolve.
-bool g_brewWatched = false, g_hitWatched = false, g_settled = false, g_gatesRegistered = false;
+// The two watches register once, at Install.
+bool g_watchTried = false, g_gatesRegistered = false;
 
 // Each maker's cancelled hits, for the bounded line: the count so far, when the next line may be said, and the count
 // at the last line said. Sized by the makers a session has seen, so the steady state allocates nothing.
@@ -233,24 +233,21 @@ bool AcceptsClientRecord(void* actor, uint8_t senderSlot) {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    if (!g_brewWatched) g_brewWatched = sg::WatchName(kRowBrew, kTagBrew, &OnBrewPre, &OnBrewPost);
-    if (!g_hitWatched) g_hitWatched = sg::WatchName(kRowHit, kTagHit, &OnHitPre, &OnHitPost);
+    if (!g_watchTried) {
+        g_watchTried = true;
+        // A refusal is final for this game build: one attempt, the outcome said once.
+        const bool brew = sg::WatchName(kRowBrew, kTagBrew, &OnBrewPre, &OnBrewPost);
+        const bool hit = sg::WatchName(kRowHit, kTagHit, &OnHitPre, &OnHitPost);
+        if (brew && hit)
+            UE_LOGI("[COFFEE-STATE] the maker's brew and fill gates are registered");
+        else
+            UE_LOGE("[COFFEE-STATE] a maker gate was refused (brew=%d fill=%d) -- the maker's state crosses only where a "
+                    "press was made", brew ? 1 : 0, hit ? 1 : 0);
+    }
     if (!g_gatesRegistered) {
         g_gatesRegistered = true;
         coop::prop_record_gates::RegisterIntentGate(L"prop_coffeeMaker_C", &AcceptsClientRecord);
         coop::prop_record_gates::RegisterIntentGate(L"prop_coffeeBag_C", &AcceptsClientRecord);
-    }
-}
-
-void Tick() {
-    if (g_settled || !g_brewWatched || !g_hitWatched) return;
-    if (sg::NameWatchLive(kRowBrew, kTagBrew) && sg::NameWatchLive(kRowHit, kTagHit)) {
-        g_settled = true;
-        UE_LOGI("[COFFEE-STATE] the maker's brew and fill gates are live");
-    } else {
-        g_settled = true;
-        UE_LOGE("[COFFEE-STATE] a maker gate is dead (refused, or its class declares no such "
-                "body) -- the maker's state crosses only where a press was made");
     }
 }
 

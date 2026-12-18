@@ -48,8 +48,7 @@ constexpr size_t kBrainCount = sizeof(kBrain) / sizeof(kBrain[0]);
 constexpr int kTagBrainBase = 0x4B465300;  // 'KFS' + the row
 
 std::atomic<coop::net::Session*> g_session{nullptr};
-bool g_watched[kBrainCount] = {};
-bool g_saidLive = false;
+bool g_watchTried = false;
 
 // Per session: the refusals by row, and whether a row's first refusal was said.
 unsigned long long g_refused[kBrainCount] = {};
@@ -114,27 +113,21 @@ sg::Verdict OnBrainPre(const sg::Call& c) {
     return sg::Verdict::Cancel;
 }
 
-void Register() {
-    for (size_t i = 0; i < kBrainCount; ++i)
-        if (!g_watched[i])
-            g_watched[i] = sg::WatchName(*kBrain[i], kTagBrainBase + static_cast<int>(i), &OnBrainPre, nullptr);
-}
-
 }  // namespace
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    Register();
-}
-
-void Tick() {
-    if (g_saidLive) return;
-    Register();
+    if (g_watchTried) return;
+    g_watchTried = true;
+    // A refusal is final for this game build: one attempt, the outcome said once.
+    size_t refused = 0;
     for (size_t i = 0; i < kBrainCount; ++i)
-        if (!g_watched[i] || !sg::NameWatchLive(*kBrain[i], kTagBrainBase + static_cast<int>(i)))
-            return;
-    g_saidLive = true;
-    UE_LOGI("kerfus_brain: the Kerfus's %zu brain bodies are watched -- a client refuses them", kBrainCount);
+        if (!sg::WatchName(*kBrain[i], kTagBrainBase + static_cast<int>(i), &OnBrainPre, nullptr)) ++refused;
+    if (refused)
+        UE_LOGE("kerfus_brain: %zu of the Kerfus's %zu brain watches were refused -- a client's Kerfus thinks", refused,
+                kBrainCount);
+    else
+        UE_LOGI("kerfus_brain: the Kerfus's %zu brain bodies are registered -- a client refuses them", kBrainCount);
 }
 
 void OnDisconnect() {

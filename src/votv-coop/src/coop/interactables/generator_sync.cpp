@@ -504,7 +504,6 @@ void RetryHeld() {
 
 enum class Reg : uint8_t { Pending, Registered, Refused };
 Reg g_regOutlets = Reg::Pending, g_regFuelUp = Reg::Pending;
-bool g_settled = false;   // both watches settled, live or dead, and said once
 
 void RegisterOnce() {
     struct Def { const ue_wrap::facts::Function& row; int tag; Reg& reg; };
@@ -516,27 +515,13 @@ void RegisterOnce() {
         if (d.reg != Reg::Pending) continue;
         if (sg::WatchName(d.row, d.tag, nullptr, &OnAnnouncedPost)) {
             d.reg = Reg::Registered;
+            UE_LOGI("generator_sync: the watch on %ls::%ls is registered", d.row.Class(), d.row.Name());
         } else {
             d.reg = Reg::Refused;
             UE_LOGE("generator_sync: the script-body gate refused the watch on %ls::%ls -- the host's generator is not "
                     "announced for the rest of this process", d.row.Class(), d.row.Name());
         }
     }
-}
-
-// Until both watches settle, each tick asks the two rows; a watch that settled dead (its class
-// declares no such function) is said once, and ends the asking as a live one does.
-void SettleWatches() {
-    if (g_settled || g_regOutlets != Reg::Registered || g_regFuelUp != Reg::Registered) return;
-    g_settled = true;
-    const bool outletsLive = sg::NameWatchLive(kRowOutlets, kTagOutlets);
-    const bool fuelUpLive = sg::NameWatchLive(kRowFuelUp, kTagFuelUp);
-    if (outletsLive && fuelUpLive) {
-        UE_LOGI("generator_sync: the generator's activateOutlets and fuelup are watched");
-        return;
-    }
-    UE_LOGE("generator_sync: the %s watch settled dead -- the host's generator is not announced for the rest of this process",
-            !outletsLive && !fuelUpLive ? "activateOutlets and fuelup" : outletsLive ? "fuelup" : "activateOutlets");
 }
 
 // The host's world changed its time step: the sleep speeds it up, or ends (coop/player/sleep_rest announces each edge). A
@@ -590,9 +575,6 @@ void Install(N::Session* session) {
 }
 
 void Tick() {
-    RegisterOnce();
-    SettleWatches();
-    coop::generator_gate::SettleWatches();
     if (N::Session* s = Running(N::Role::Host)) {
         Serve(*s);
         Flush(*s);

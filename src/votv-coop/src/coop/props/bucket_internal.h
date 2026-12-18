@@ -33,8 +33,8 @@ void NoteHostTick(void* actor);
 // CLIENT: the last row applied to the copy of element `eid`, or null before the first.
 const coop::net::BucketRow* HostRow(uint32_t eid);
 
-// bucket_pin.cpp: registers the watches on the water and concrete buckets' ticks and deleteAlc, and settles them. Per tick.
-void SettlePinWatches();
+// bucket_pin.cpp: registers the watches on the water and concrete buckets' ticks and deleteAlc, once.
+void RegisterPinWatches();
 
 // bucket_record_gate.cpp: registers the class gate on a client's drop record of a bucket, a bag or a trowel. Once.
 void RegisterRecordGate();

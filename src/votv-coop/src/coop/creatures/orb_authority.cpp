@@ -371,7 +371,7 @@ void Install(coop::net::Session* session) {
     const bool b = sg::WatchName(kRowOrbBegin, kTagBegin, &OnBeginPre, nullptr);
     const bool f = sg::WatchName(kRowOrbFinished, kTagFinished, &OnFinishedPre, nullptr);
     if (!b || !f) UE_LOGE("orb_authority: a watch was refused (begin=%d finished=%d)", b ? 1 : 0, f ? 1 : 0);
-    else UE_LOGI("orb_authority: the watches on npc_orborb_C begin and b__FinishedFunc are live");
+    else UE_LOGI("orb_authority: the watches on npc_orborb_C begin and b__FinishedFunc are registered");
 }
 
 void Tick() {

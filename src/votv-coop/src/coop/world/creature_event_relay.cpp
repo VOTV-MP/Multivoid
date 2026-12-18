@@ -42,12 +42,10 @@ std::atomic<coop::net::Session*> g_session{nullptr};
 
 constexpr int kTagCevr = 0x43455652;  // 'CEVR'
 UE_FACT_FN(kRowSetEvent, "creature_event_relay", nullptr, L"setEvent", AnyClass);
-bool g_watchInstalled = false;
-bool g_watchLive = false;
+bool g_watchTried = false;
 bool g_subscribed = false;
 bool g_installWarned = false;
 uint64_t g_installRetryAtMs = 0;
-bool g_announced = false;
 int  g_libCdoRetry = 0;
 bool g_libCdoWarned = false;
 
@@ -189,10 +187,13 @@ bool Call(bool active, void* ctx) {
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
     // Called every pump tick by the install fanout, which is also the retry until each piece latches.
-    if (!g_watchInstalled)
-        g_watchInstalled = sg::WatchName(kRowSetEvent, kTagCevr, &OnSetEventPre, &OnSetEventPost);
-    if (g_watchInstalled && !g_watchLive) {
-        g_watchLive = sg::NameWatchLive(kRowSetEvent, kTagCevr);
+    if (!g_watchTried) {
+        g_watchTried = true;
+        // A refusal is final for this game build: one attempt, the outcome said once.
+        if (sg::WatchName(kRowSetEvent, kTagCevr, &OnSetEventPre, &OnSetEventPost))
+            UE_LOGI("creature_event_relay: the watch on every creature's setEvent is registered");
+        else
+            UE_LOGE("creature_event_relay: the watch on setEvent was refused -- a creature's event is not relayed");
     }
     // The library's default object, once setEvent has resolved: finding it walks the whole object array, so it is
     // made once and a failed find is retried on every 120th call.
@@ -215,6 +216,7 @@ void Install(coop::net::Session* session) {
         if (EL::death_seam::Install()) {
             EL::death_seam::Subscribe(EL::ElementType::Npc, &OnNpcEnd);
             g_subscribed = true;
+            UE_LOGI("creature_event_relay: every creature's end is heard (the death seam)");
         } else {
             g_installRetryAtMs = coop::net::NowMs() + 1000;
             if (!g_installWarned) {
@@ -222,11 +224,6 @@ void Install(coop::net::Session* session) {
                 UE_LOGW("creature_event_relay: the death seam did not install -- retried each second");
             }
         }
-    }
-    if (g_watchLive && g_subscribed && !g_announced) {
-        g_announced = true;
-        UE_LOGI("creature_event_relay: every creature's setEvent is seen (a script-gate watch) and every creature's "
-                "end is heard (the death seam)");
     }
 }
 

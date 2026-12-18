@@ -21,10 +21,6 @@ namespace coop::generator_gate {
 // in one ERROR line. The refusals read the session spawn_authority holds. Any thread.
 void Install(coop::net::Session* session);
 
-// Once the registered watches have all settled, a row that settled dead is said in one WARN, naming what a client generator
-// then runs on its own. A settled gate asks nothing. Game thread, from the generator lane's tick.
-void SettleWatches();
-
 // Session end: say what the gate did this session and start the counts again from zero (the watches stay registered).
 void OnDisconnect();
 

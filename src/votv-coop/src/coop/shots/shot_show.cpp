@@ -516,51 +516,18 @@ SG::Verdict OnCopyTick(const SG::Call& c) {
     return SG::Verdict::Run;
 }
 
-struct TickWatch {
-    const ue_wrap::facts::Function* row;
-    bool registered = false;
-    bool live       = false;
-    bool gaveUp     = false;
-    int  tries      = 0;
-};
-TickWatch g_tickWatch[] = {{&kRowRocketTick}, {&kRowBoltTick}};
-uint64_t  g_nextWatchTryMs = 0;
-constexpr uint64_t kResolveRetryMs  = 1000;
-constexpr int      kMaxResolveTries = 30;
+const ue_wrap::facts::Function* const kTickRows[] = {&kRowRocketTick, &kRowBoltTick};
+bool g_tickWatchTried = false;
 
-// The red's two ReceiveTick watches, registered on a one-second throttle, at most 30 tries, then said once.
+// The red's two ReceiveTick watches, asked once at the first tick of the red: a refusal is final for this game build.
 void InstallTickWatches() {
-    bool settled = true;
-    for (const TickWatch& w : g_tickWatch)
-        if (!w.live && !w.gaveUp) settled = false;
-    if (settled) return;
-    const uint64_t now = coop::net::NowMs();
-    if (now < g_nextWatchTryMs) return;
-    g_nextWatchTryMs = now + kResolveRetryMs;
-    bool anyRegistered = false;
-    for (TickWatch& w : g_tickWatch) {
-        if (w.live || w.gaveUp) continue;
-        if (!w.registered) {
-            if (SG::WatchName(*w.row, kTagTick, &OnCopyTick, nullptr)) {
-                w.registered = true;
-            } else if (++w.tries >= kMaxResolveTries) {
-                w.gaveUp = true;
-                UE_LOGE("shots: show tick watch %ls gave up: the script gate refused it %d times", w.row->Class(),
-                        kMaxResolveTries);
-            }
-        }
-        anyRegistered = anyRegistered || w.registered;
-    }
-    if (!anyRegistered) return;
-    for (TickWatch& w : g_tickWatch) {
-        if (!w.registered || w.live || w.gaveUp) continue;
-        if (SG::NameWatchLive(*w.row, kTagTick)) {
-            w.live = true;
-            UE_LOGI("shots: show tick watch %ls live", w.row->Class());
-        } else {
-            w.gaveUp = true;
-            UE_LOGE("shots: show tick watch %ls gave up: it settled dead in the script gate", w.row->Class());
-        }
+    if (g_tickWatchTried) return;
+    g_tickWatchTried = true;
+    for (const ue_wrap::facts::Function* row : kTickRows) {
+        if (SG::WatchName(*row, kTagTick, &OnCopyTick, nullptr))
+            UE_LOGI("shots: show tick watch %ls is registered", row->Class());
+        else
+            UE_LOGE("shots: show tick watch %ls was refused by the script gate", row->Class());
     }
 }
 

@@ -47,9 +47,8 @@ struct RequestFailureInfo {
     std::string text;  // the player-facing detail, composed where the failure is set
 };
 
-// Install the save-replay watch and keep its liveness read, on a client; a no-op on the host.
-// Called every session tick, acts at most once a second, and only while a request pends or the
-// watch is not yet settled. Game thread.
+// Register the save-replay watch, on a client; a no-op on the host and after the first attempt.
+// Called every session tick. Game thread.
 void InstallReplayWatch(coop::net::Session& session);
 
 // Raise a world-change request (the pump's world-change path). True when one is pending now: this

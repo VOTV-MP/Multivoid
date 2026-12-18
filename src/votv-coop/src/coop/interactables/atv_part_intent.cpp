@@ -70,7 +70,6 @@ constexpr const wchar_t* kWheelClass   = L"prop_atvWheel_C";
 std::atomic<coop::net::Session*> g_session{nullptr};
 bool g_watchAsked = false;
 uint32_t g_registered = 0;  // bit i: row i's watch registered (game thread)
-bool g_settled = false;
 Stats g_stats{};
 
 // HOST, per sender: its budget. The part a fit or stow spends is counted by hand_spend, one use per hold.
@@ -377,15 +376,6 @@ void Install(coop::net::Session* session) {
         }
     }
     UE_LOGI("atv_part: %d/%d ATV watches registered by class and name", watched, kRowCount);
-}
-
-void SettleWatches() {
-    if (g_settled || !g_registered) return;
-    g_settled = true;
-    for (int i = 0; i < kRowCount; ++i)
-        if ((g_registered & (1u << i)) && !sg::NameWatchLive(*kRows[i], kTagPart))
-            UE_LOGW("atv_part: the watch on ATV_C::%ls settled dead -- a client's %s changes only its own copy",
-                    kRows[i]->Name(), kRowTag[i]);
 }
 
 void OnIntent(coop::net::Session& session, const coop::net::AtvPartIntentPayload& payload, uint8_t senderSlot) {

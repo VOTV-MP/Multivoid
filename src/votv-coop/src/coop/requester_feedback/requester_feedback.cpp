@@ -51,17 +51,16 @@ std::atomic<coop::net::Session*> g_session{nullptr};
 // The hint seam: the gate's watch on addHint, whatever class carries it, and the offsets read per function (a
 // second builder, ui_UI's addHinT, would match the same name and has no such parameters: it runs). Refused for this
 // process when the watch cannot be registered or settles dead.
-bool           g_hintWatched = false;
-bool           g_hintLive = false;
-bool           g_hintRefused = false;
+bool           g_hintTried = false;
+bool           g_hintTaken = false;
 R::ParamOffset g_offHintText{L"InText"};
 R::ParamOffset g_offHintType{L"type"};
 
 // The gloss seam: the gate's watch on lib_C::addGloss, and its parameters' offsets. Refused for this process when
 // the watch cannot be registered or settles dead, or when addGloss or its parameters do not read on a loaded lib_C.
-bool    g_glossWatched = false;
-bool    g_glossLive = false;
-bool    g_glossRefused = false;
+bool    g_glossTried = false;
+bool    g_glossTaken = false;
+bool    g_glossRefused = false;   // the offsets did not read
 int32_t g_offGlossName = -1, g_offGlossLevel = -1;
 
 // The sound seam: the pre hook on GameplayStatics::PlaySound2D, and its parameters' offsets.
@@ -208,26 +207,21 @@ sg::Verdict OnSound2DPre(void*, void*, const uint8_t* parms) {
     return sg::Verdict::Cancel;
 }
 
-// A name watch's registration and liveness, retried until it settles. `what` names the seam in the refusals.
-void InstallWatch(const ue_wrap::facts::Function& row, int tag, sg::PreFn pre, const char* what, bool& watched,
-                  bool& live, bool& refused) {
-    if (!watched && !refused) {
-        watched = sg::WatchName(row, tag, pre, nullptr);
-        if (!watched) {
-            refused = true;  // a full watch table or no gate: said by the gate, and final
-            UE_LOGE("[REQUESTER-FEEDBACK] the gate took no watch on %s -- a verb the host runs for a client will not "
-                    "run", what);
-        }
+// A name watch's registration, asked once: a refusal is final for this game build. `what` names the seam in the refusal.
+bool RegisterWatch(const ue_wrap::facts::Function& row, int tag, sg::PreFn pre, const char* what, bool& tried) {
+    if (tried) return false;
+    tried = true;
+    if (sg::WatchName(row, tag, pre, nullptr)) {
+        UE_LOGI("[REQUESTER-FEEDBACK] the watch on %s is registered", what);
+        return true;
     }
-    if (watched && !live && !refused) {
-        live = sg::NameWatchLive(row, tag);
-        if (!live) {
-            refused = true;
-            UE_LOGE("[REQUESTER-FEEDBACK] the watch on %s settled dead -- a verb the host runs for a client will not "
-                    "run", what);
-        }
-    }
+    UE_LOGE("[REQUESTER-FEEDBACK] the gate took no watch on %s -- a verb the host runs for a client will not run", what);
+    return false;
 }
+
+// The watch is registered and the gate has not judged it dead (read at the call: a Declared row is judged at class load).
+bool HintLive() { return g_hintTaken && sg::NameWatchLive(kRowAddHint, kTagHint); }
+bool GlossLive() { return g_glossTaken && sg::NameWatchLive(kRowAddGloss, kTagGloss); }
 
 void ResolveGloss() {
     if (g_glossRefused || (g_offGlossName >= 0 && g_offGlossLevel >= 0)) return;
@@ -267,18 +261,19 @@ void InstallSound() {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    InstallWatch(kRowAddHint, kTagHint, &OnHintPre, "addHint", g_hintWatched, g_hintLive, g_hintRefused);
-    InstallWatch(kRowAddGloss, kTagGloss, &OnGlossPre, "lib_C::addGloss", g_glossWatched, g_glossLive,
-                 g_glossRefused);
+    if (!g_hintTried) g_hintTaken = RegisterWatch(kRowAddHint, kTagHint, &OnHintPre, "addHint", g_hintTried);
+    if (!g_glossTried) g_glossTaken = RegisterWatch(kRowAddGloss, kTagGloss, &OnGlossPre, "lib_C::addGloss", g_glossTried);
     ResolveGloss();
     InstallSound();
 }
 
 bool Ready() {
-    return g_hintLive && g_glossLive && g_offGlossName >= 0 && g_offGlossLevel >= 0 && g_soundHooked;
+    return HintLive() && GlossLive() && g_offGlossName >= 0 && g_offGlossLevel >= 0 && g_soundHooked;
 }
 
-bool Refused() { return g_hintRefused || g_glossRefused || g_soundRefused; }
+bool Refused() {
+    return (g_hintTried && !HintLive()) || (g_glossTried && !GlossLive()) || g_glossRefused || g_soundRefused;
+}
 
 Counts CountsNow() { return g_counts; }
 

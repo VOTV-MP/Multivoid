@@ -7,11 +7,13 @@
 
 #pragma once
 
+#include <atomic>
+
 namespace coop::spill_sync {
 
-// Registers the watch once (never on the red arm poo_step_watch_off) and says once whether it settled live. `host` is this
-// peer's role: only a client marks a step. Game thread, from the lane's tick.
-void TickPooStepWatch(bool host);
+// Registers the watch once (never on the red arm poo_step_watch_off) and says once whether it was taken. `host` is the
+// lane's role flag, read at each step: only a client marks one. Game thread, from the lane's Install.
+void InstallPooStepWatch(const std::atomic<bool>& host);
 
 // Whether this client's own player's step on a poo is running now. A field read of the gate's scope word; safe inside a
 // FinishSpawningActor callback.

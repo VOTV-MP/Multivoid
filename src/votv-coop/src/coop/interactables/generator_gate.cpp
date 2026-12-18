@@ -47,7 +47,6 @@ constexpr int kTagBase = 0x47470000;   // 'GG', then the row
 std::atomic<N::Session*> g_session{nullptr};
 std::atomic<bool> g_watched{false};
 std::atomic<uint32_t> g_registered{0};   // bit i: row i's watch registered
-bool g_settled = false;                  // game thread: every registered row settled, and any dead one said
 
 // Game thread, as the gate's callbacks are.
 struct Counts {
@@ -193,20 +192,6 @@ void Install(N::Session* session) {
     }
     UE_LOGI("generator_gate: %d/%d generator watches registered by class and name; the fuel box is refused on an active "
             "client session, its pour and press are asked of the host", watched, kRowCount);
-}
-
-void SettleWatches() {
-    const uint32_t registered = g_registered.load(std::memory_order_acquire);
-    if (g_settled || !registered) return;
-    g_settled = true;
-    bool allLive = true;
-    for (int i = 0; i < kRowCount; ++i)
-        if ((registered & (1u << i)) && !sg::NameWatchLive(*kRows[i], kTagBase + i)) {
-            allLive = false;
-            UE_LOGE("generator_gate: the watch on %ls::%ls settled dead -- a client generator will run its own %s",
-                    kRows[i]->Class(), kRows[i]->Name(), kRowTag[i]);
-        }
-    if (allLive) UE_LOGI("generator_gate: the generator's fuel box, pour and switch are watched");
 }
 
 void OnDisconnect() {

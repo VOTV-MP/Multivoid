@@ -45,7 +45,7 @@ constexpr int kTagInstall = 0x53555049;  // 'SUPI'
 constexpr int kTagTakeOut = 0x5355504F;  // 'SUPO'
 
 std::atomic<coop::net::Session*> g_session{nullptr};
-bool g_watched = false;
+bool g_watchTried = false;
 
 // A canonical that arrived before the servers resolved (a joiner's world-ready racing its load) waits here.
 ServerUpgradeStatePayload g_parked{};
@@ -312,9 +312,15 @@ void HostApplyOp(coop::net::Session* s, const ServerUpgradeStatePayload& p, uint
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    if (!g_watched)
-        g_watched = sg::WatchName(kRowPlayerUsedOn, kTagInstall, &OnVerbPre, &OnVerbPost) &&
-                    sg::WatchName(kRowActionOptionIndex, kTagTakeOut, &OnVerbPre, &OnVerbPost);
+    if (g_watchTried) return;
+    g_watchTried = true;
+    const bool install = sg::WatchName(kRowPlayerUsedOn, kTagInstall, &OnVerbPre, &OnVerbPost);
+    const bool takeOut = sg::WatchName(kRowActionOptionIndex, kTagTakeOut, &OnVerbPre, &OnVerbPost);
+    if (install && takeOut)
+        UE_LOGI("server_upgrade_sync: the install and take-out watches are registered");
+    else
+        UE_LOGE("server_upgrade_sync: a watch was refused (install=%d take-out=%d) -- an upgrade op runs on its own machine",
+                install ? 1 : 0, takeOut ? 1 : 0);
 }
 
 void Tick() {

@@ -8,7 +8,6 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
-#include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 
 #include "ue_wrap/core/log.h"
@@ -27,8 +26,7 @@ namespace sg = ue_wrap::script_gate;
 UE_FACT_FN(kRowTick, "puppet_gravgun", L"comp_gravitygun_C", L"ReceiveTick", Declared);
 constexpr int kTag = 0x50475254;   // 'PGRT'
 
-std::atomic<coop::net::Session*> g_session{nullptr};
-bool g_watched = false;
+bool g_watchTried = false;
 std::atomic<unsigned> g_refused{0};
 
 sg::Verdict OnTickPre(const sg::Call& call) {
@@ -43,13 +41,14 @@ sg::Verdict OnTickPre(const sg::Call& call) {
 
 }  // namespace
 
-void Install(coop::net::Session* session) { g_session.store(session, std::memory_order_release); }
-
-void Tick() {
-    coop::net::Session* const s = g_session.load(std::memory_order_acquire);
-    if (!s || !s->running() || g_watched) return;
-    if ((g_watched = sg::WatchName(kRowTick, kTag, &OnTickPre, nullptr)))
-        UE_LOGI("puppet_gravgun: the gravity gun component's tick is watched");
+void Install() {
+    if (g_watchTried) return;
+    g_watchTried = true;
+    // A refusal is final for this game build: one attempt, the outcome said once.
+    if (sg::WatchName(kRowTick, kTag, &OnTickPre, nullptr))
+        UE_LOGI("puppet_gravgun: the watch on the gravity gun component's tick is registered");
+    else
+        UE_LOGE("puppet_gravgun: the watch on the gravity gun component's tick was refused -- a puppet's gun shoots here");
 }
 
 }  // namespace coop::puppet_gravgun

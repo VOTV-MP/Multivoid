@@ -38,8 +38,7 @@ constexpr int kTagSetJolly = 0x484F4C31;  // 'HOL1'
 constexpr int kTagAtvBegin = 0x484F4C32;  // 'HOL2'
 
 std::atomic<Session*> g_session{nullptr};
-bool g_watching = false;
-bool g_settledSaid = false;
+bool g_watchTried = false;
 // HOST: the row went back to `auto` mid-session. A subscriber never sets a row, so the next host tick resolves it again.
 std::atomic<bool> g_resolveAgain{false};
 // HOST: this process wrote an explicit set into the host's gamemode, so its flags may not be the date's any more.
@@ -261,17 +260,17 @@ std::string FormatSet(const GM::Holidays& h) {
 
 void Install(Session* session) {
     g_session.store(session, std::memory_order_release);
-    if (!g_watching && sg::IsInstalled() && sg::WatchName(kRowHolidaySetJolly, kTagSetJolly, &OnSetJollyPre, nullptr) &&
-        sg::WatchName(kRowHolidayAtvBegin, kTagAtvBegin, nullptr, &OnAtvBeginPost)) {
-        g_watching = true;
-        UE_LOGI("holiday_sync: watching setJolly and the ATV's begin play -- a client's world takes the host's holidays");
-    }
-    // A watch dead at its registration leaves the client on its own date, which is said once.
-    if (g_watching && !g_settledSaid) {
-        g_settledSaid = true;
-        if (!sg::NameWatchLive(kRowHolidaySetJolly, kTagSetJolly) || !sg::NameWatchLive(kRowHolidayAtvBegin, kTagAtvBegin))
-            UE_LOGE("holiday_sync: a watch is dead (setJolly or the ATV's begin play) -- a client's world keeps its own date's holidays");
-    }
+    if (g_watchTried) return;
+    g_watchTried = true;
+    // A refusal is final for this game build: one attempt, the outcome said once.
+    const bool jolly = sg::WatchName(kRowHolidaySetJolly, kTagSetJolly, &OnSetJollyPre, nullptr);
+    const bool atv = sg::WatchName(kRowHolidayAtvBegin, kTagAtvBegin, nullptr, &OnAtvBeginPost);
+    if (jolly && atv)
+        UE_LOGI("holiday_sync: the watches on setJolly and the ATV's begin play are registered -- a client's world takes the "
+                "host's holidays");
+    else
+        UE_LOGE("holiday_sync: a watch was refused (setJolly=%d ATV begin play=%d) -- a client's world keeps its own date's "
+                "holidays", jolly ? 1 : 0, atv ? 1 : 0);
 }
 
 void HostTick(Session& session) {

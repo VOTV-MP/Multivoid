@@ -48,10 +48,7 @@ R::ParamOffset g_pinOff{L"InputPin"};
 // The host's marks of thrown drop intents, by key. At most kMaxPendingThrows: a flood of throws past it is not elected.
 struct KeyedMark { std::wstring key; Mark m; };
 std::vector<KeyedMark> g_marks;
-bool     g_watchRegistered = false;
-bool     g_watchSettled = false;
-bool     g_boundsSaid = false;
-uint64_t g_nextWatchMs = 0;
+bool     g_watchTried = false;
 uint32_t g_minted = 0, g_puppetIgnored = 0, g_noOwner = 0, g_evicted = 0, g_marksDropped = 0, g_breaksDropped = 0;
 
 void Erase(int i) {
@@ -85,45 +82,27 @@ void OnThrowShitPost(const SG::Call& c) {
     MintFor(actor, false);
 }
 
-// Register the watch, then ask the gate to resolve its name until it is live or settled dead: at most once a
-// second, a refusal said once.
-void EnsureWatch() {
-    if (g_watchSettled) return;
-    const uint64_t now = coop::net::NowMs();
-    if (now < g_nextWatchMs) return;
-    g_nextWatchMs = now + 1000;
-    if (!g_watchRegistered) g_watchRegistered = SG::WatchName(kRowThrowShit, kTagThrow, nullptr, &OnThrowShitPost);
-    if (!g_watchRegistered) {
-        // Refused while the gate is not armed yet: asked again. Refused by an armed gate (its name table is full): for good.
-        if (SG::IsInstalled()) {
-            g_watchSettled = true;
-            UE_LOGE("prop_throw: the gate refused the throwShit watch -- no throw is seen, so none is elected");
-        }
-        return;
-    }
-    if (SG::NameWatchLive(kRowThrowShit, kTagThrow)) {
-        g_watchSettled = true;
-        UE_LOGI("prop_throw: a throw is seen at the call (a script-gate watch on mainPlayer_C::throwShit)");
-        if (!g_boundsSaid) {
-            g_boundsSaid = true;
-            UE_LOGI("prop_throw: bounds launch=%.0f cm/s flight=%.0f cm/s (longest flight %.3f s) "
-                    "dropIntentAng=%.0f deg/s releaseAng=%.0f deg/s stepSlack=%.0f cm jitter=%u ms refusedRows=%d "
-                    "grantWait=%u ms hostGrantFloor=%u ms flightBound=%u ms silence=%u ms pending=%d rowsPerSlot=%d",
-                    tb::kMaxLaunchSpeedCmS, tb::kMaxFlightSpeedCmS, tb::kLongestFlightS,
-                    tb::kMaxLaunchAngDegS, tb::kMaxBodyAngDegS, tb::kStepSlackCm, tb::kJitterMs, tb::kMaxRefusedRows, tb::kGrantTimeoutMs,
-                    tb::kGrantTimeoutFloorMs, tb::kMaxThrowFlightMs, tb::kThrowSilenceMs, tb::kMaxPendingThrows,
-                    tb::kMaxThrowRowsPerSlot);
-        }
-    } else {
-        g_watchSettled = true;
-        UE_LOGE("prop_throw: the throwShit watch is dead -- no throw is seen, so none is elected");
-    }
-}
-
 }  // namespace
 
+void Install() {
+    if (g_watchTried) return;
+    g_watchTried = true;
+    // A refusal is final for this game build: one attempt, the outcome said once.
+    if (!SG::WatchName(kRowThrowShit, kTagThrow, nullptr, &OnThrowShitPost)) {
+        UE_LOGE("prop_throw: the gate refused the throwShit watch -- no throw is seen, so none is elected");
+        return;
+    }
+    UE_LOGI("prop_throw: the watch on mainPlayer_C::throwShit is registered -- a throw is seen at the call");
+    UE_LOGI("prop_throw: bounds launch=%.0f cm/s flight=%.0f cm/s (longest flight %.3f s) "
+            "dropIntentAng=%.0f deg/s releaseAng=%.0f deg/s stepSlack=%.0f cm jitter=%u ms refusedRows=%d "
+            "grantWait=%u ms hostGrantFloor=%u ms flightBound=%u ms silence=%u ms pending=%d rowsPerSlot=%d",
+            tb::kMaxLaunchSpeedCmS, tb::kMaxFlightSpeedCmS, tb::kLongestFlightS,
+            tb::kMaxLaunchAngDegS, tb::kMaxBodyAngDegS, tb::kStepSlackCm, tb::kJitterMs, tb::kMaxRefusedRows, tb::kGrantTimeoutMs,
+            tb::kGrantTimeoutFloorMs, tb::kMaxThrowFlightMs, tb::kThrowSilenceMs, tb::kMaxPendingThrows,
+            tb::kMaxThrowRowsPerSlot);
+}
+
 void Tick() {
-    EnsureWatch();
     if (g_count == 0 && g_marks.empty()) return;
     const uint64_t now = coop::active_drive::NowMs();
     for (int i = 0; i < g_count;) {

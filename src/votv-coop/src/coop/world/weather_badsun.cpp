@@ -47,24 +47,6 @@ coop::net::BadSunPayload g_pending{};
 int g_keptSaid = -1;
 bool g_saidCycleUnreadable = false;
 
-// One name watch and what Tick has said of it. `said`: its state is final and was logged, or the gate refused it
-// and said so. `settled`: the watch was judged (live, or dead for good). A settled watch is final once
-// its class has loaded, because the gate asks the class then and can still kill the watch.
-struct Watch {
-    const ue_wrap::facts::Function* row;
-    int tag;
-    const wchar_t* cls;
-    const char* what;
-    const char* consequence;
-    bool said = false;
-    bool settled = false;
-};
-Watch g_spawnWatch{&kRowSpawnBadSun, kSpawnTag, L"mainGamemode_C", "Spawn Bad Sun",
-                   "the host's fresh Bad Sun sends nothing, and a client's own Spawn Bad Sun runs"};
-Watch g_removeWatch{&kRowRemove, kRemoveTag, L"badSun_C", "remove",
-                    "client copies still end by their clocks; the host's removal sends nothing"};
-bool g_seenVersionValid = false;
-uint64_t g_seenVersion = 0;   // the class set's version at Tick's last pass
 // This session's counts, said at its end.
 uint64_t g_refused = 0;       // a client's own `Spawn Bad Sun` refused
 bool     g_saidRefused = false;
@@ -183,28 +165,6 @@ const char* StateOf(void* copy) {
     return active ? "active" : "inactive";
 }
 
-// One watch's final state, said once. A settled live watch is not final until its class has loaded; until then it
-// is asked again only when the class set moved (`classMoved`), or at once when it has just settled.
-void SayWatch(Watch& w, bool classMoved) {
-    if (w.said) return;
-    bool justSettled = false;
-    if (!w.settled) {
-        w.settled = true;
-        justSettled = true;
-    }
-    if (!justSettled && !classMoved) return;
-    // The class first: a settled watch with its class unloaded cannot change state, so the name table is not walked.
-    const bool loaded = ue_wrap::object_index::ClassByName(w.cls) != nullptr;
-    if (!justSettled && !loaded) return;
-    const bool live = sg::NameWatchLive(*w.row, w.tag);
-    if (live && !loaded) return;
-    w.said = true;
-    if (live)
-        UE_LOGI("weather: the %s watch is registered", w.what);
-    else
-        UE_LOGE("weather: the %s watch is dead -- %s", w.what, w.consequence);
-}
-
 // The host's payload that waited: the lane's own apply, now that this world can take it. MTA's client holds the
 // received weather in one model that every packet overwrites
 // (reference/mtasa-blue/Client/mods/deathmatch/logic/CPacketHandler.cpp:2259-2265); the kept slot is that model,
@@ -225,16 +185,17 @@ void SetSession(coop::net::Session* session) { g_session.store(session, std::mem
 void Install() {
     if (g_gateAsked) return;
     g_gateAsked = true;
-    if (!sg::WatchName(kRowSpawnBadSun, kSpawnTag, &OnSpawnPre, &OnSpawnPost)) {
-        g_spawnWatch.said = g_spawnWatch.settled = true;  // the refusal is said here; there is no watch to wait on
+    // A refusal is final for this game build: one attempt per watch, the outcome said once.
+    if (sg::WatchName(kRowSpawnBadSun, kSpawnTag, &OnSpawnPre, &OnSpawnPost))
+        UE_LOGI("weather: the Spawn Bad Sun watch is registered");
+    else
         UE_LOGE("weather: the script gate refused the watch on mainGamemode_C.Spawn Bad Sun -- the host's fresh Bad "
                 "Sun does not cross, and a client's own Spawn Bad Sun runs");
-    }
-    if (!sg::WatchName(kRowRemove, kRemoveTag, nullptr, &OnRemovePost)) {
-        g_removeWatch.said = g_removeWatch.settled = true;
+    if (sg::WatchName(kRowRemove, kRemoveTag, nullptr, &OnRemovePost))
+        UE_LOGI("weather: the remove watch is registered");
+    else
         UE_LOGE("weather: the script gate refused the watch on badSun_C.remove -- client copies still end by their "
                 "clocks; the host's removal sends nothing");
-    }
 }
 
 void Tick() {
@@ -246,17 +207,6 @@ void Tick() {
             UE_LOGI("weather: applying the Bad Sun %d kept for this world", p.state != 0 ? 1 : 0);
         Apply(p);
     }
-    if (g_spawnWatch.said && g_removeWatch.said) return;
-    if (!g_gateAsked) return;
-    // The class loads lazily: the gate judges a watch's class when the class set moves, so this runs while a watch
-    // is unsaid and when the set moved.
-    const uint64_t version = ue_wrap::object_index::ClassSetVersion();
-    const bool classMoved = !g_seenVersionValid || version != g_seenVersion;
-    // The gate judges a watch's class inside this resolve, so a moved class set runs it for a settled watch too.
-    SayWatch(g_spawnWatch, classMoved);
-    SayWatch(g_removeWatch, classMoved);
-    g_seenVersionValid = true;
-    g_seenVersion = version;
 }
 
 bool ReadLocalBadSun(bool& present) {

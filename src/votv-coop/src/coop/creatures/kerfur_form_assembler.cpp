@@ -448,10 +448,13 @@ void Install(coop::net::Session* session) {
     g_session = session;
     // Once per process: subsystems::Install is a retry pump, and each registration takes the gate's
     // lock and scans its table for a duplicate. A name watch lives as long as the process.
-    static bool s_watched = false;
-    if (!s_watched)
-        s_watched = sg::WatchName(kRowDropKerfurProp, kVerbTurnOff, &OnVerbEntry, nullptr) &&
-                    sg::WatchName(kRowSpawnKerfuro,   kVerbTurnOn,  &OnVerbEntry, nullptr);
+    static bool s_tried = false;
+    if (s_tried) return;
+    s_tried = true;
+    const bool off = sg::WatchName(kRowDropKerfurProp, kVerbTurnOff, &OnVerbEntry, nullptr);
+    const bool on  = sg::WatchName(kRowSpawnKerfuro,   kVerbTurnOn,  &OnVerbEntry, nullptr);
+    if (off && on) UE_LOGI("kerfur_form_assembler: the two conversion verbs are registered");
+    else UE_LOGE("kerfur_form_assembler: a conversion verb watch was refused (turn_off=%d turn_on=%d)", off ? 1 : 0, on ? 1 : 0);
 }
 
 void Tick() {

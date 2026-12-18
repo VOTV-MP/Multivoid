@@ -424,15 +424,10 @@ void Install(coop::net::Session* session) {
     const bool u = sg::WatchName(kRowUse, kTagUse, nullptr, &OnUsePost);
     if (!t || !a || !p || !u)
         UE_LOGE("roomba_sync: a watch was refused (tick=%d action=%d pickup=%d use=%d)", t ? 1 : 0, a ? 1 : 0, p ? 1 : 0, u ? 1 : 0);
+    else
+        UE_LOGI("roomba_sync: the watches on prop_roomba_C's tick, actions, pickup and use are registered");
     if (!coop::prop_element_tracker::SubscribeHostPropExpressed(&OnExpressed))
         UE_LOGE("roomba_sync: the prop lane's subscriber table is full -- the host's cleaners are not announced at their birth");
-    {
-        const bool tl = sg::NameWatchLive(kRowTick, kTagTick), al = sg::NameWatchLive(kRowAction, kTagAction),
-                   pl = sg::NameWatchLive(kRowPickup, kTagPickup), ul = sg::NameWatchLive(kRowUse, kTagUse);
-        if (tl && al && pl && ul) UE_LOGI("roomba_sync: the watches on prop_roomba_C's tick, actions, pickup and use are registered");
-        else UE_LOGE("roomba_sync: a watch is dead (tick=%d action=%d pickup=%d use=%d) -- a client's cleaner runs its own, "
-                     "the host publishes no switch", tl ? 1 : 0, al ? 1 : 0, pl ? 1 : 0, ul ? 1 : 0);
-    }
 }
 
 void Tick() {

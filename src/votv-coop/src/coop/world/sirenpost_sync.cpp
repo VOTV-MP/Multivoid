@@ -40,7 +40,7 @@ constexpr int kTag = 0x53505354;   // 'SPST'
 constexpr uint64_t kSendMs = 500;
 
 std::atomic<N::Session*> g_session{nullptr};
-bool g_watched = false;
+bool g_watchedTried = false;
 uint64_t g_nextSend = 0;
 ue_wrap::FVector g_sentAt{};
 bool g_sentOnce = false;
@@ -106,13 +106,20 @@ void SendPost(N::Session& s) {
 
 }  // namespace
 
-void Install(N::Session* session) { g_session.store(session, std::memory_order_release); }
+void Install(N::Session* session) {
+    g_session.store(session, std::memory_order_release);
+    if (g_watchedTried) return;
+    g_watchedTried = true;
+    // A refusal is final for this game build: one attempt, the outcome said once.
+    if (sg::WatchName(kRowTick, kTag, &OnTickPre, nullptr))
+        UE_LOGI("sirenpost: the siren post's tick is watched");
+    else
+        UE_LOGE("sirenpost_sync: the watch on %ls::%ls was refused", (kRowTick).Class(), (kRowTick).Name());
+}
 
 void Tick() {
     N::Session* const s = g_session.load(std::memory_order_acquire);
     if (!s || !s->running()) return;
-    if (!g_watched && (g_watched = sg::WatchName(kRowTick, kTag, &OnTickPre, nullptr)))
-        UE_LOGI("sirenpost: the siren post's tick is watched");
     if (s->role() != N::Role::Host || !s->connected()) return;
     const uint64_t now = ::GetTickCount64();
     if (now < g_nextSend) return;

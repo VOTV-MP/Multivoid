@@ -32,6 +32,9 @@ bool ParseClaimKey(const wchar_t* claimKey, Key& key);
 
 // ---- paper_drawable_index: the papers of this world by their key ----
 
+// Registers the watch on a paper's setRt, once, at boot: a refusal is said and the index reads a paper at its deadline only.
+void RegisterRtWatch();
+
 // Each game tick: the object-index listener and its seed, the papers whose key or render target was not yet known, and the wake
 // of a copy held for one.
 void IndexTick();

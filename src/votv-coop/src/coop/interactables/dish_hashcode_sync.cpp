@@ -38,8 +38,7 @@ constexpr int kMaxDishIndex = 64;     // gamemode.dishs holds 24 on this map; th
 constexpr auto kRetry = std::chrono::seconds(1);
 
 std::atomic<coop::net::Session*> g_session{nullptr};
-bool g_watched = false;
-bool g_refusedWatch = false;
+bool g_watchTried = false;
 
 // HOST: the dishes whose code the rollover rewrote since the last send, and the joiners owed a set.
 uint64_t g_marked = 0;
@@ -205,17 +204,13 @@ void TickClient() {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    if (g_watched || g_refusedWatch || !sg::IsInstalled()) return;
-    g_watched = sg::WatchName(kRowGenerteHashcode, kTagRoll, &OnRollPre, &OnRollPost);
-    if (!g_watched) {
-        g_refusedWatch = true;
-        UE_LOGE("dish_hashcode_sync: the gate refused the generteHashcode watch -- the codes do not cross");
-    } else if (sg::NameWatchLive(kRowGenerteHashcode, kTagRoll)) {
-        UE_LOGI("dish_hashcode_sync: generteHashcode is watched -- a host sends the codes, a client "
+    if (g_watchTried) return;
+    g_watchTried = true;
+    if (sg::WatchName(kRowGenerteHashcode, kTagRoll, &OnRollPre, &OnRollPost))
+        UE_LOGI("dish_hashcode_sync: the watch on generteHashcode is registered -- a host sends the codes, a client "
                 "refuses its own");
-    } else {
-        UE_LOGE("dish_hashcode_sync: the generteHashcode watch is dead -- the codes do not cross");
-    }
+    else
+        UE_LOGE("dish_hashcode_sync: the gate refused the generteHashcode watch -- the codes do not cross");
 }
 
 void Tick() {

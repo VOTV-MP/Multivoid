@@ -44,8 +44,7 @@ UE_FACT_FN(kRowAction, "sleepingbag_sync", nullptr, L"actionOptionIndex", AnyCla
 constexpr int kTagAction = 0x53424143;  // 'SBAC'
 
 std::atomic<coop::net::Session*> g_session{nullptr};
-bool g_actionWatch = false;
-bool g_saidLive = false;
+bool g_watchTried = false;
 uint64_t g_sent = 0;
 uint64_t g_ran = 0;
 uint64_t g_denied = 0;
@@ -163,8 +162,13 @@ bool Execute(coop::net::Session& session, const coop::net::SleepingbagIntentPayl
 }
 
 void RegisterWatches() {
-    if (!g_actionWatch)
-        g_actionWatch = SG::WatchName(kRowAction, kTagAction, &OnActionPre, nullptr);
+    if (g_watchTried) return;
+    g_watchTried = true;
+    // A refusal is final for this game build: one attempt, the outcome said once.
+    if (SG::WatchName(kRowAction, kTagAction, &OnActionPre, nullptr))
+        UE_LOGI("sleepingbag_sync: the watch on the bag's and the bunk mattress's action presses is registered");
+    else
+        UE_LOGE("sleepingbag_sync: the watch on the action presses was refused -- a client's press runs on the client");
 }
 
 }  // namespace
@@ -175,13 +179,6 @@ void Install(coop::net::Session* session) {
 }
 
 void Tick(coop::net::Session& session) {
-    RegisterWatches();
-    if (!g_saidLive) {
-        if (g_actionWatch && SG::NameWatchLive(kRowAction, kTagAction)) {
-            g_saidLive = true;
-            UE_LOGI("sleepingbag_sync: the bag's and the bunk mattress's action presses are watched");
-        }
-    }
     if (!session.running() || session.role() != coop::net::Role::Host) return;
     for (uint8_t slot = 1; slot < coop::net::kMaxPeers; ++slot) {
         Slot& state = g_slots[slot];

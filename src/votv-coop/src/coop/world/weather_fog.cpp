@@ -41,7 +41,7 @@ UE_FACT_FN(kRowSpawnFog, "weather_fog", L"daynightCycle_C", L"spawnFog", Declare
 UE_FACT_FN(kRowSpawnGhost, "weather_fog", L"blackFog_C", L"spawnGhost", Declared);
 namespace sg = ue_wrap::script_gate;
 constexpr int kGhostTag = 0x42464731;  // 'BFG1'
-bool g_ghostWatch = false;
+bool g_watchesTried = false;
 
 // Resolved once. spawnFog spawns the fog controller into the cycle's fog slot and drives the
 // height-fog density; SetFogDensity pushes the final density into the cycle's height-fog
@@ -86,7 +86,6 @@ long long g_lastReconcileMs    = 0;
 UE_FACT_FN(kRowFogGraph, "weather_fog", L"weatherFogController_C", L"ExecuteUbergraph_weatherFogController", Declared);
 constexpr int     kFogGraphTag   = 0x46474754;   // 'FGGT'
 constexpr int32_t kFogRollEntry  = 15;
-bool                    g_graphWatch  = false;
 R::ParamOffset          g_graphEntry{L"EntryPoint"};
 ue_wrap::CachedObjRef   g_hostRolled;            // HOST: the fog actor whose time has been rolled
 bool                    g_rollMoved   = false;   // HOST: a roll since the detector's last pass, which skips its throttle
@@ -118,7 +117,6 @@ bool      g_lastHostSuper = false;
 // written nothing yet, 1 has written the hold's start, 2 has written the fade-out's.
 bool      g_blackEnding = false;
 int       g_blackStage  = 0;
-bool      g_ghostSettledSaid = false;
 
 long long NowMs() {
     using namespace std::chrono;
@@ -290,13 +288,14 @@ bool Install(bool isHost) {
     // different role, and the interceptor is gated at runtime on it, so it goes inert on the
     // host without re-registration.
     g_isClient.store(!isHost, std::memory_order_release);
-    if (!g_ghostWatch && sg::WatchName(kRowSpawnGhost, kGhostTag, &OnSpawnGhostPre, nullptr)) g_ghostWatch = true;
-    if (g_ghostWatch && !g_ghostSettledSaid) {   // registered is not live
-        g_ghostSettledSaid = true;
-        if (!sg::NameWatchLive(kRowSpawnGhost, kGhostTag))
-            UE_LOGE("weather_fog: the watch on blackFog_C spawnGhost is dead -- a client's own black fog spawns its eyes");
+    if (!g_watchesTried) {
+        g_watchesTried = true;
+        // A refusal is final for this game build: one attempt, the outcome said once.
+        if (!sg::WatchName(kRowSpawnGhost, kGhostTag, &OnSpawnGhostPre, nullptr))
+            UE_LOGE("weather_fog: the watch on blackFog_C spawnGhost was refused -- a client's own black fog spawns its eyes");
+        if (!sg::WatchName(kRowFogGraph, kFogGraphTag, nullptr, &OnFogGraphPost))
+            UE_LOGE("weather_fog: the watch on the fog graph was refused -- the fog's graph entry is not seen");
     }
-    if (!g_graphWatch && sg::WatchName(kRowFogGraph, kFogGraphTag, nullptr, &OnFogGraphPost)) g_graphWatch = true;
     if (g_installed) return true;
 
     void* cls = R::FindClass(P::name::DaynightCycleClass);

@@ -165,15 +165,13 @@ UE_FACT_FN(kRowClean, "grime_sync", nullptr, L"clean", AnyClass);
 UE_FACT_FN(kRowWallFixerFix, "grime_sync", nullptr, L"wallFixer_fix", AnyClass);
 constexpr int kTagGrimeClean = 0x4752494D;  // 'GRIM'
 constexpr int kTagGrimeFix   = 0x47524958;  // 'GRIX'
-bool g_cleanWatched = false;
-bool g_fixWatched = false;
+bool g_watchTried = false;
 
 // The save replay: the gamemode's loadObjects deletes the level's own decals and spawns the save's in their places. Those
 // deletes are no wipe: as the replay begins, the host's elements are retired without an end, so a rehost in the same game
 // process comes up with its grime (Ghezra/Multivoid#36).
 UE_FACT_FN(kRowLoadObjects, "grime_sync", L"mainGamemode_C", L"loadObjects", Declared);
 constexpr int kTagGrimeReplay = 0x47524C4F;  // 'GRLO'
-bool g_replayWatched = false;
 
 // The rehost churn's red arm: the replay is counted but the lane forgets nothing, so each replay destroy goes through the end
 // funnel and is counted as lowered.
@@ -256,17 +254,24 @@ void Install(coop::net::Session* session) {
     coop::grime_decal_host::Install(session);
     coop::grime_decal_client::Install(session);
     RegisterWithScanHub();  // the hub builds the pass on its own cadence
+    if (g_watchTried) return;
+    g_watchTried = true;
+    // The two lowering verbs' watches and the save replay's. A name watch matches the verb on any class; the pre half keeps
+    // only a grime decal. A refusal is final for this game build: one attempt, the outcome said once.
+    const bool clean = sg::WatchName(kRowClean, kTagGrimeClean, &OnLowerPre, &OnLowerPost);
+    const bool fix = sg::WatchName(kRowWallFixerFix, kTagGrimeFix, &OnLowerPre, &OnLowerPost);
+    const bool replay = sg::WatchName(kRowLoadObjects, kTagGrimeReplay, &OnLoadObjectsPre, nullptr);
+    if (clean && fix && replay)
+        UE_LOGI("grime_sync: the clean, wall-fix and save-replay watches are registered");
+    else
+        UE_LOGE("grime_sync: a watch was refused (clean=%d fix=%d replay=%d) -- a grime lowering is not the host's alone",
+                clean ? 1 : 0, fix ? 1 : 0, replay ? 1 : 0);
 }
 
 void Tick() {
     coop::grime_decal_wire::Flush();
     if (!G::EnsureResolved()) return;
     RegisterWithScanHub();  // safety net for any order where Tick precedes Install
-    // The two lowering verbs' watches, each asked again until it takes. A name watch matches the verb on any class; the pre
-    // half keeps only a grime decal.
-    if (!g_cleanWatched) g_cleanWatched = sg::WatchName(kRowClean, kTagGrimeClean, &OnLowerPre, &OnLowerPost);
-    if (!g_fixWatched) g_fixWatched = sg::WatchName(kRowWallFixerFix, kTagGrimeFix, &OnLowerPre, &OnLowerPost);
-    if (!g_replayWatched) g_replayWatched = sg::WatchName(kRowLoadObjects, kTagGrimeReplay, &OnLoadObjectsPre, nullptr);
     coop::grime_decal_host::Tick();
     coop::grime_decal_client::Tick();
 }

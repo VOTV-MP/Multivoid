@@ -62,7 +62,7 @@ constexpr float kStep1 = 2.0f, kStep2 = 2.5f, kTimeline = 5.0f;
 constexpr float kShowLimit = 60.f;   // a crawl whose mirror never goes ends here
 
 std::atomic<coop::net::Session*> g_session{nullptr};
-bool g_watched = false, g_live = false;
+bool g_watchTried = false;
 std::vector<std::pair<int32_t, int32_t>> g_started;   // the host's crawlers whose crawl was sent, by index and serial
 uint32_t g_sent = 0;
 
@@ -444,13 +444,12 @@ void* MirrorNear(const ue_wrap::FVector& at) {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    if (!g_watched) g_watched = SG::WatchName(kRowBoxOverlap, kTag, nullptr, &OnOverlapPost);
-    if (g_watched && !g_live) {
-        if (SG::NameWatchLive(kRowBoxOverlap, kTag)) {
-            g_live = true;
-            UE_LOGI("vent_crawler: a crawl's start is seen at the crawler's box overlap (a script-gate watch)");
-        }
-    }
+    if (g_watchTried) return;
+    g_watchTried = true;
+    if (SG::WatchName(kRowBoxOverlap, kTag, nullptr, &OnOverlapPost))
+        UE_LOGI("vent_crawler: the watch on the crawler's box overlap is registered -- a crawl's start is seen");
+    else
+        UE_LOGE("vent_crawler: the watch on the crawler's box overlap was refused -- a client's crawl start is not seen");
 }
 
 bool OnCue(const coop::net::EventCuePayload& p) {

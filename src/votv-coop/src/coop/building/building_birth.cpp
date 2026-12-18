@@ -332,9 +332,10 @@ void MarkChanged(void* actor, bool damaged) {
     Enqueue(g_dirty, actor, damaged);
 }
 
-void Install() { coop::host_spawn_watcher::RegisterFamily(&IsFamilyPiece, &OnBirth, &OnDrain); }
-
-void TickWatches() { BW::Drive(g_set); }
+void Install() {
+    coop::host_spawn_watcher::RegisterFamily(&IsFamilyPiece, &OnBirth, &OnDrain);
+    BW::Register(g_set);
+}
 
 void OnPieceEnd(const coop::element::death_seam::Death& death) {
     if (death.mirror || death.streamedOut) return;  // a stream-out comes back as a new actor: nothing is said of it

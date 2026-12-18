@@ -45,9 +45,6 @@ void ReplayAtGrant(void* actor);
 // Cache the session; a client takes the two watches (once per process). Called each time the install fanout runs.
 void Install(coop::net::Session* session);
 
-// Settle the watches' registration with one line. Game thread.
-void Tick();
-
 // The calls cancelled this session: by verb, and of both verbs those whose owner was a plant. Read-only, for drills. Game
 // thread.
 struct Counts {

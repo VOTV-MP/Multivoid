@@ -99,9 +99,7 @@ bool CheckDeskInstance() {
 // catch, and the host's replay of that catch resets the host's download and slews every dish.
 UE_FACT_FN(kRowSetData, "signal_catch_sync", L"analogDScreenTest_C", L"setData", Declared);
 constexpr int kTagRestore = 0x53435230;  // 'SCR0'
-bool g_restoreWatched = false;
-bool g_restoreLive = false;
-bool g_restoreRefused = false;  // refused or settled dead: said once, and the attempts end
+bool g_restoreTried = false;
 
 void OnRestorePost(const sg::Call&) {
     PrimeBaselinesFromDesk();
@@ -110,24 +108,12 @@ void OnRestorePost(const sg::Call&) {
 }
 
 void WatchRestore() {
-    if (g_restoreLive || g_restoreRefused) return;
-    if (!g_restoreWatched) {
-        g_restoreWatched = sg::WatchName(kRowSetData, kTagRestore, nullptr, &OnRestorePost);
-        if (!g_restoreWatched) {
-            g_restoreRefused = true;
-            UE_LOGE("signal_catch: the gate took no watch on the desk's setData -- a joiner's restore reads as its "
-                    "own catch");
-            return;
-        }
-    }
-    if (sg::NameWatchLive(kRowSetData, kTagRestore)) {
-        g_restoreLive = true;
-        UE_LOGI("signal_catch: the desk's restore from a save is watched");
-    } else {
-        g_restoreRefused = true;
-        UE_LOGE("signal_catch: the watch on the desk's setData settled dead -- a joiner's restore reads as its own "
-                "catch");
-    }
+    if (g_restoreTried) return;
+    g_restoreTried = true;
+    if (sg::WatchName(kRowSetData, kTagRestore, nullptr, &OnRestorePost))
+        UE_LOGI("signal_catch: the watch on the desk's restore from a save is registered");
+    else
+        UE_LOGE("signal_catch: the gate took no watch on the desk's setData -- a joiner's restore reads as its own catch");
 }
 
 bool IsNoneName(const std::wstring& n) { return n.empty() || n == L"None"; }
@@ -313,10 +299,10 @@ bool PayloadFinite(const coop::net::SkySignalCatchPayload& p) {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
+    WatchRestore();
 }
 
 void Tick() {
-    WatchRestore();
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->running()) return;
     const auto now = Clock::now();

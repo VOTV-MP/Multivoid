@@ -73,9 +73,7 @@ constexpr uint16_t kGatherKind = static_cast<uint16_t>(coop::net::ReliableKind::
 std::atomic<coop::net::Session*> g_session{nullptr};
 inline coop::net::Session* LoadSession() { return g_session.load(std::memory_order_acquire); }
 
-bool g_watched[kBrainRowCount] = {};
-bool g_gatherWatched = false;
-bool g_saidLive = false;
+bool g_watchTried = false;
 bool g_warnedBirth = false;
 
 // The class's members, read from the instance's class at first need and kept per class object: a member of one
@@ -239,14 +237,6 @@ void OnGatherPost(const sg::Call& c) {
     }
 }
 
-void Register() {
-    if (!BrainGateOff())
-        for (size_t i = 0; i < kBrainRowCount; ++i)
-            if (!g_watched[i])
-                g_watched[i] = sg::WatchName(*kBrain[i], kTagBrainBase + static_cast<int>(i), &OnBrainPre, nullptr);
-    if (!g_gatherWatched) g_gatherWatched = sg::WatchName(kRowGather, kTagGather, nullptr, &OnGatherPost);
-}
-
 bool BrainWatchesLive() {
     for (size_t i = 0; i < kBrainRowCount; ++i)
         if (!sg::NameWatchLive(*kBrain[i], kTagBrainBase + static_cast<int>(i))) return false;
@@ -391,20 +381,19 @@ bool WatchesLive() {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    Register();
-}
-
-// The registration is retried until every watch is taken, then said live once. A gather waits for nothing here: it is
-// applied at its receive, or held by bind_wait for the bind that announces its mirror.
-void Tick() {
-    if (!g_saidLive) {
-        Register();
-        if (WatchesLive()) {
-            g_saidLive = true;
-            UE_LOGI("piramid_sync: the pyramid's brain bodies and the wisp's gather are watched -- a client refuses "
-                    "the brain");
-        }
-    }
+    if (g_watchTried) return;
+    g_watchTried = true;
+    // A refusal is final for this game build: one attempt, the outcome said once. A gather waits for nothing: it is
+    // applied at its receive, or held by bind_wait for the bind that announces its mirror.
+    size_t refused = 0;
+    if (!BrainGateOff())
+        for (size_t i = 0; i < kBrainRowCount; ++i)
+            if (!sg::WatchName(*kBrain[i], kTagBrainBase + static_cast<int>(i), &OnBrainPre, nullptr)) ++refused;
+    if (!sg::WatchName(kRowGather, kTagGather, nullptr, &OnGatherPost)) ++refused;
+    if (refused)
+        UE_LOGE("piramid_sync: %zu pyramid watch(es) were refused -- a client's pyramid thinks, a gather is not shown", refused);
+    else
+        UE_LOGI("piramid_sync: the pyramid's brain bodies and the wisp's gather are registered -- a client refuses the brain");
 }
 
 // A mirror's BeginPlay has run (its timers are armed) by here. The first timer fires about a second on, so a

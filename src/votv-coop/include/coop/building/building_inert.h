@@ -20,8 +20,8 @@
 
 namespace coop::building_inert {
 
-// Per tick: the rows are registered and settled. A latched read once they have.
-void TickWatches();
+// Registers the rows, once. Idempotent.
+void InstallWatches();
 
 // Whether a body of the game's that would change a piece is a client's own and must not run: on a client during a session,
 // and not the apply's own call. The building state drill's reds let it through: inert_off and nail_inert_off also free the

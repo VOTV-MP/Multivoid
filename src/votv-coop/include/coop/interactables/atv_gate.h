@@ -38,10 +38,6 @@ uint32_t SendForDrill(const std::wstring& key, uint8_t op, float amount, uint8_t
 // that did not register is said in one ERROR line. Idempotent. Any thread.
 void Install(coop::net::Session* session);
 
-// Once the registered watches have settled, a row that settled dead is said in one WARN. Game thread, from atv_host_sync's
-// tick.
-void SettleWatches();
-
 // CLIENT: the host's answer to request `reqId` (atv_host_reason in `reason`): a refused take-off destroys the module prop
 // its own call handed this player. Game thread.
 void OnAnswer(uint32_t reqId, uint8_t reason);

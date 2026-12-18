@@ -193,44 +193,33 @@ sg::Verdict OnAutoSavePre(const sg::Call&) {
 void OnFormPost(const sg::Call& c);
 
 // The lane's three watches, each registered once and named by one pointer, since the gate knows a watch by the
-// literals it was registered with. One the gate refuses, or one that settles dead (its name found a full
-// table), is said once and ends the attempts: the gate says why, and a retry each tick would scan its table for nothing.
+// literals it was registered with. One the gate refuses (its name found a full table) is said once and
+// final: the gate says why, and no retry mends it.
 struct DeskWatch {
     const ue_wrap::facts::Function* row;
     int            tag;
     sg::PreFn      pre;
     sg::PostFn     post;
-    bool           registered;
 };
-DeskWatch g_watches[] = {
-    {&kRowUbergraph, kTagUbergraph, &OnUbergraphPre, &OnUbergraphPost, false},
-    {&kRowAutoSave, kTagAutoSave, &OnAutoSavePre, nullptr, false},
-    {&kRowFormDownload, kTagForm, nullptr, &OnFormPost, false},
+const DeskWatch g_watches[] = {
+    {&kRowUbergraph, kTagUbergraph, &OnUbergraphPre, &OnUbergraphPost},
+    {&kRowAutoSave, kTagAutoSave, &OnAutoSavePre, nullptr},
+    {&kRowFormDownload, kTagForm, nullptr, &OnFormPost},
 };
-bool g_saidLive = false;
-bool g_refused = false;
+bool g_tried = false;
 
 void Register() {
-    if (g_saidLive || g_refused) return;
-    for (DeskWatch& w : g_watches) {
-        if (w.registered) continue;
-        w.registered = sg::WatchName(*w.row, w.tag, w.pre, w.post);
-        if (!w.registered) {
-            g_refused = true;
-            UE_LOGE("desk_sim: the gate took no watch on %ls::%ls -- the needle's crossing is not the host's alone",
-                    w.row->Class(), w.row->Name());
-            return;
-        }
-    }
+    if (g_tried) return;
+    g_tried = true;
+    // A refusal is final for this game build: one attempt, the outcome said once.
+    int refused = 0;
     for (const DeskWatch& w : g_watches) {
-        if (sg::NameWatchLive(*w.row, w.tag)) continue;
-        g_refused = true;
-        UE_LOGE("desk_sim: the watch on %ls::%ls is dead -- the needle's crossing is not the host's alone",
+        if (sg::WatchName(*w.row, w.tag, w.pre, w.post)) continue;
+        ++refused;
+        UE_LOGE("desk_sim: the gate took no watch on %ls::%ls -- the needle's crossing is not the host's alone",
                 w.row->Class(), w.row->Name());
-        return;
     }
-    g_saidLive = true;
-    UE_LOGI("desk_sim: the needle's loop, the desk's autoSave and its formDownload are watched");
+    if (!refused) UE_LOGI("desk_sim: the watches on the needle's loop, the desk's autoSave and its formDownload are registered");
 }
 
 // ---- the client: its parked step, and the host's edges painted ------------------------------------------------
@@ -336,10 +325,10 @@ void Paint(void* desk, uint8_t e, const coop::net::DeskSimSnapshot& snap) {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
+    Register();
 }
 
 void Tick() {
-    Register();
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->running()) return;
 

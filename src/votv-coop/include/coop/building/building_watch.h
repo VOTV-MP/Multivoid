@@ -1,8 +1,8 @@
 // coop/building/building_watch.h -- the building lane's script-gate watches, installed and settled the one way.
 //
 // The lane watches Blueprint bodies of walls, posters and nails on both sides: the host marks a piece changed after a body ran,
-// a client cancels the bodies that would change one. A name watch is live at its registration (ue_wrap/core/script_gate.h),
-// so each set of rows is registered by Drive until the gate has taken every row. Game thread.
+// a client cancels the bodies that would change one. A name watch settles at its registration and a refusal is final
+// (ue_wrap/core/script_gate.h), so each set of rows is registered once by Register. Game thread.
 
 #pragma once
 
@@ -19,19 +19,17 @@ struct Row {
     int                             tag;
     ue_wrap::script_gate::PreFn     pre;
     ue_wrap::script_gate::PostFn    post;
-    bool                            registered = false;
 };
 
-// A set of rows. `who` names it on the line said for a row that is dead.
+// A set of rows. `who` names it on the lines said for the set.
 struct Set {
     Row*                            rows;
     size_t                          count;
     const char*                     who;
-    bool                            settled = false;
+    bool                            tried = false;
 };
 
-// Registers the rows not registered yet; true once the gate has taken every row (each is live, or dead and said so). Per
-// tick; a latched read after.
-bool Drive(Set& set);
+// Registers every row of the set once and says the outcome once; a call after the first does nothing.
+void Register(Set& set);
 
 }  // namespace coop::building_watch

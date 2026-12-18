@@ -328,12 +328,10 @@ void Install(coop::net::Session* session) {
     g_session = session;
     if (g_watched) return;
     g_watched = true;
-    if (!sg::WatchName(kRowMidasRunTrigger, kTagMidas, &OnMidasPre, nullptr))
+    if (sg::WatchName(kRowMidasRunTrigger, kTagMidas, &OnMidasPre, nullptr))
+        UE_LOGI("ufo_sync: the watch on midasufotest_C::runTrigger is registered");
+    else
         UE_LOGE("ufo_sync: the watch on midasufotest_C::runTrigger was refused -- the Midas run stays the host's alone");
-    {
-        if (sg::NameWatchLive(kRowMidasRunTrigger, kTagMidas)) UE_LOGI("ufo_sync: the watch on midasufotest_C::runTrigger is registered");
-        else UE_LOGE("ufo_sync: the watch on midasufotest_C::runTrigger is dead -- the Midas run stays the host's alone");
-    }
 }
 
 void Tick() {

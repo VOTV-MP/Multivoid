@@ -236,7 +236,7 @@ BW::Set g_set{g_rows, sizeof(g_rows) / sizeof(g_rows[0]), "building_inert"};
 
 }  // namespace
 
-void TickWatches() { BW::Drive(g_set); }
+void InstallWatches() { BW::Register(g_set); }
 
 namespace dev {
 uint32_t Cancelled(Act a) { return g_cancelled[static_cast<size_t>(a)]; }

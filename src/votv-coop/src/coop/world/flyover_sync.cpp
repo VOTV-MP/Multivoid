@@ -72,8 +72,7 @@ constexpr int kTagDropEnd = 0x464C4445;     // 'FLDE'
 constexpr uint64_t kServeMs = 200, kAlphaMs = 2000;
 
 std::atomic<N::Session*> g_session{nullptr};
-bool g_morningBox = false, g_dropBegin = false, g_dropBox = false, g_dropForce = false, g_dropDrop = false,
-     g_dropEnd = false;
+bool g_watchesTried = false;
 uint64_t g_nextServe = 0, g_nextAlpha = 0;
 std::unordered_set<void*> g_sent;   // HOST: the UFOs and saucers whose show is sent
 std::vector<ue_wrap::FVector> g_live;   // CLIENT: the host's saucers' places, as its join list sent them
@@ -303,25 +302,31 @@ void TakeAlpha(float alpha) {
         if (float* a = borgs[i] && R::IsLive(borgs[i]) ? FloatField(borgs[i], L"alpha") : nullptr) *a = alpha;
 }
 
+// A refusal is final for this game build: one attempt, the outcome said once.
+void WatchOnce(const ue_wrap::facts::Function& row, int tag, sg::PreFn pre, sg::PostFn post, const char* what) {
+    if (sg::WatchName(row, tag, pre, post))
+        UE_LOGI("flyover: %s is watched", what);
+    else
+        UE_LOGE("flyover_sync: the watch on %ls::%ls was refused", row.Class(), row.Name());
+}
+
 }  // namespace
 
-void Install(N::Session* session) { g_session.store(session, std::memory_order_release); }
+void Install(N::Session* session) {
+    g_session.store(session, std::memory_order_release);
+    if (g_watchesTried) return;
+    g_watchesTried = true;
+    WatchOnce(kRowMorningBox, kTagMorningBox, &OnClientRefusePre, &OnShowPost, "the peeping UFO's box");
+    WatchOnce(kRowDropBegin, kTagDropBegin, &OnClientRefusePre, nullptr, "the drop saucer's begin play");
+    WatchOnce(kRowDropBox, kTagDropBox, &OnClientRefusePre, &OnShowPost, "the drop saucer's box");
+    WatchOnce(kRowDropForce, kTagDropForce, &OnClientRefusePre, &OnShowPost, "the drop saucer's deploy");
+    WatchOnce(kRowDropDrop, kTagDropDrop, &OnClientRefusePre, nullptr, "the drop saucer's drop");
+    WatchOnce(kRowDropEnd, kTagDropEnd, &OnClientRefusePre, nullptr, "the drop saucer's end");
+}
 
 void Tick() {
     N::Session* const s = g_session.load(std::memory_order_acquire);
     if (!s || !s->running()) return;
-    if (!g_morningBox && (g_morningBox = sg::WatchName(kRowMorningBox, kTagMorningBox, &OnClientRefusePre, &OnShowPost)))
-        UE_LOGI("flyover: the peeping UFO's box is watched");
-    if (!g_dropBegin && (g_dropBegin = sg::WatchName(kRowDropBegin, kTagDropBegin, &OnClientRefusePre, nullptr)))
-        UE_LOGI("flyover: the drop saucer's begin play is watched");
-    if (!g_dropBox && (g_dropBox = sg::WatchName(kRowDropBox, kTagDropBox, &OnClientRefusePre, &OnShowPost)))
-        UE_LOGI("flyover: the drop saucer's box is watched");
-    if (!g_dropForce && (g_dropForce = sg::WatchName(kRowDropForce, kTagDropForce, &OnClientRefusePre, &OnShowPost)))
-        UE_LOGI("flyover: the drop saucer's deploy is watched");
-    if (!g_dropDrop && (g_dropDrop = sg::WatchName(kRowDropDrop, kTagDropDrop, &OnClientRefusePre, nullptr)))
-        UE_LOGI("flyover: the drop saucer's drop is watched");
-    if (!g_dropEnd && (g_dropEnd = sg::WatchName(kRowDropEnd, kTagDropEnd, &OnClientRefusePre, nullptr)))
-        UE_LOGI("flyover: the drop saucer's end is watched");
     const uint64_t now = ::GetTickCount64();
     if (s->role() == N::Role::Client && s->connected() && now >= g_nextServe) {
         g_nextServe = now + kAlphaMs;

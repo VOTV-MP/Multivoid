@@ -58,7 +58,7 @@ const ue_wrap::facts::Function* const kRows[kRowCount] = {&kRowPipeDamage, &kRow
 constexpr int kTagBase = 0x464C4400;   // 'FLD', then the row
 
 std::atomic<N::Session*> g_session{nullptr};
-uint32_t g_registered = 0;   // bit i: row i's watch registered
+bool g_watchTried = false;
 int g_applying = 0;          // inside our own apply: no watch reads it as a player's act
 
 uint64_t Now() { return ::GetTickCount64(); }
@@ -321,29 +321,27 @@ void OnPost(const sg::Call& call) {
 
 // A client's burst and level writes are cancelled and its repair watched; the host's State and level writes are watched for the send.
 void Register() {
+    if (g_watchTried) return;
+    g_watchTried = true;
+    // A refusal is final for this game build: one attempt, the outcome said once.
+    int refused = 0;
     for (int i = 0; i < kRowCount; ++i) {
-        if (g_registered & (1u << i)) continue;
         const sg::PreFn pre = i == kPipeState ? nullptr : &OnPre;
         const sg::PostFn post = i == kPipeFix ? &OnPost : i == kPipeState ? &OnStateRan : i >= kVolAddWater ? &OnLevelRan : nullptr;
-        if (sg::WatchName(*kRows[i], kTagBase + i, pre, post)) g_registered |= 1u << i;
+        if (!sg::WatchName(*kRows[i], kTagBase + i, pre, post)) ++refused;
     }
+    if (refused)
+        UE_LOGE("flood_sync: %d of the burst pipes' %d watches were refused -- a pipe's burst is not the host's alone", refused,
+                kRowCount);
+    else
+        UE_LOGI("flood_sync: the burst pipes' watches are registered");
 }
 
 }  // namespace
 
-void Install(N::Session* session) { g_session.store(session, std::memory_order_release); }
-
-void Tick() {
-    N::Session* s = Live();
-    if (!s) return;
-    if (g_registered != (1u << kRowCount) - 1) {
-        static uint64_t nextTry = 0;
-        if (Now() >= nextTry) {
-            nextTry = Now() + 1000;
-            Register();
-            if (g_registered == (1u << kRowCount) - 1) UE_LOGI("flood_sync: the burst pipes' watches are live");
-        }
-    }
+void Install(N::Session* session) {
+    g_session.store(session, std::memory_order_release);
+    Register();
 }
 
 namespace {

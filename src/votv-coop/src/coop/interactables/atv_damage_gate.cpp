@@ -10,7 +10,6 @@
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/facts/function_row.h"
 
-#include <chrono>
 
 namespace coop::atv_damage_gate {
 namespace {
@@ -59,64 +58,23 @@ const Hook kTable[kRows] = {
     {&kRowExplode, kTagExplode, &OnExplodePre, L"explode"},
 };
 
-constexpr auto kRetry = std::chrono::seconds(1);
-constexpr int  kMaxTries = 30;
-using Clock = std::chrono::steady_clock;
-
-bool              g_done[kRows] = {};
-bool              g_dead[kRows] = {};
-int               g_tries[kRows] = {};
-Clock::time_point g_nextTry{};
-bool              g_latched = false;
-
-void SayDead(const Hook& h) {
-    UE_LOGE("atv_damage_gate: the ATV_C::%ls watch is dead -- that route of an ATV's damage runs on every copy",
-            h.name);
-}
+bool g_watchTried = false;
 
 }  // namespace
 
-// The shape of explosion_parking's Install (coop/world/explosion_parking.cpp): a refused registration is retried
-// each second, 30 times; a registered watch the gate later settles not live is dead too. A Declared watch reads live
-// before its class is judged, so a later class judgement that kills it is reported by the gate's own ERROR only.
+// One attempt per process: a refusal is final for this game build, and a watch the gate later judges dead is said by
+// the gate's own ERROR.
 void Install() {
-    if (g_latched) return;
-    if (Clock::now() >= g_nextTry) {
-        g_nextTry = Clock::now() + kRetry;
-        for (int i = 0; i < kRows; ++i) {
-            if (g_done[i] || g_dead[i]) continue;
-            if (SG::WatchName(*kTable[i].row, kTable[i].tag, kTable[i].pre, nullptr)) {
-                g_done[i] = true;
-            } else if (++g_tries[i] >= kMaxTries) {
-                g_dead[i] = true;
-                SayDead(kTable[i]);
-            }
-        }
-    }
-    bool pending = false, dead = false;
+    if (g_watchTried) return;
+    g_watchTried = true;
+    int refused = 0;
     for (int i = 0; i < kRows; ++i) {
-        if (g_dead[i]) dead = true;
-        else if (!g_done[i]) pending = true;
+        if (SG::WatchName(*kTable[i].row, kTable[i].tag, kTable[i].pre, nullptr)) continue;
+        ++refused;
+        UE_LOGE("atv_damage_gate: the ATV_C::%ls watch was refused -- that route of an ATV's damage runs on every copy",
+                kTable[i].name);
     }
-    if (pending) return;
-    if (dead) {   // each dead row said so when it died; the rest are left to the gate's own report
-        g_latched = true;
-        return;
-    }
-    bool live = true;
-    for (int i = 0; i < kRows; ++i)
-        if (!SG::NameWatchLive(*kTable[i].row, kTable[i].tag)) live = false;
-    if (live) {
-        g_latched = true;
-        UE_LOGI("atv_damage_gate: the ATV_C addDamage, exploded and explode watches are live");
-        return;
-    }
-    for (int i = 0; i < kRows; ++i) {
-        if (SG::NameWatchLive(*kTable[i].row, kTable[i].tag))
-            continue;
-        g_latched = true;
-        SayDead(kTable[i]);
-    }
+    if (!refused) UE_LOGI("atv_damage_gate: the ATV_C addDamage, exploded and explode watches are registered");
 }
 
 Counters ReadCounters() { return g_counters; }

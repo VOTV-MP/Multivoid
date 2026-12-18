@@ -519,7 +519,6 @@ void RetryHeld() {
 
 enum class Reg : uint8_t { Pending, Registered, Refused };
 Reg g_regCheck = Reg::Pending, g_regPress = Reg::Pending;
-bool g_settled = false;   // both watches settled, live or dead, and said once
 
 void RegisterOnce() {
     struct Def { const ue_wrap::facts::Function& row; int tag; sg::PostFn post; Reg& reg; };
@@ -531,27 +530,13 @@ void RegisterOnce() {
         if (d.reg != Reg::Pending) continue;
         if (sg::WatchName(d.row, d.tag, nullptr, d.post)) {
             d.reg = Reg::Registered;
+            UE_LOGI("woodchipper: the watch on %ls::%ls is registered", d.row.Class(), d.row.Name());
         } else {
             d.reg = Reg::Refused;
             UE_LOGE("woodchipper: the script-body gate refused the watch on %ls::%ls -- the host's chipper is not "
                     "announced for the rest of this process", d.row.Class(), d.row.Name());
         }
     }
-}
-
-// Until both watches settle, each tick asks the two rows; a watch that settled dead (its
-// class declares no such function) is said once, and ends the asking as a live one does.
-void SettleWatches() {
-    if (g_settled || g_regCheck != Reg::Registered || g_regPress != Reg::Registered) return;
-    g_settled = true;
-    const bool checkLive = sg::NameWatchLive(kRowCheckActive, kTagCheckActive);
-    const bool pressLive = sg::NameWatchLive(kRowPress, kTagPress);
-    if (checkLive && pressLive) {
-        UE_LOGI("woodchipper: the chipper's checkActive and button press are watched");
-        return;
-    }
-    UE_LOGE("woodchipper: the %s watch settled dead -- the host's chipper is not announced for the rest of this process",
-            !checkLive && !pressLive ? "checkActive and button press" : checkLive ? "button press" : "checkActive");
 }
 
 struct ReplayCtx {
@@ -590,9 +575,6 @@ void Install(N::Session* session) {
 }
 
 void Tick() {
-    RegisterOnce();
-    SettleWatches();
-    coop::woodchipper_gate::SettleWatches();
     if (N::Session* s = Running(N::Role::Host)) {
         Serve(*s);
         Flush(*s, Clock::now());

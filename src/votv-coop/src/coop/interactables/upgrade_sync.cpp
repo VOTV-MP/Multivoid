@@ -54,8 +54,7 @@ constexpr coop::net::IntentBudget kPressBudget{3.0f, 2.0f};
 constexpr size_t kMaxPending = 6;
 
 std::atomic<coop::net::Session*> g_session{nullptr};
-bool g_watchBuy = false, g_watchSell = false;
-bool g_saidLive = false;
+bool g_watchTried = false;
 
 // The last levels the host broadcast: the change poll's dedup.
 int32_t g_published[UP::kLevelCount];
@@ -300,8 +299,17 @@ sg::Verdict OnBuyPre(const sg::Call& call) { return OnButton(call, 0); }
 sg::Verdict OnSellPre(const sg::Call& call) { return OnButton(call, 1); }
 
 void ArmWatches() {
-    if (!g_watchBuy)  g_watchBuy  = sg::WatchName(kRowBuy,  kTagUpgrade, &OnBuyPre,  nullptr);
-    if (!g_watchSell) g_watchSell = sg::WatchName(kRowSell, kTagUpgrade, &OnSellPre, nullptr);
+    if (g_watchTried) return;
+    g_watchTried = true;
+    // A refusal is final for this game build: one attempt, the outcome said once. A purchase made on a client whose gate
+    // is refused would run locally, debit that client and be stomped by the next mirror.
+    const bool buy = sg::WatchName(kRowBuy, kTagUpgrade, &OnBuyPre, nullptr);
+    const bool sell = sg::WatchName(kRowSell, kTagUpgrade, &OnSellPre, nullptr);
+    if (buy && sell)
+        UE_LOGI("upgrade_sync: the panel's buy and sell gates are registered");
+    else
+        UE_LOGE("upgrade_sync: a panel gate was refused (buy=%d sell=%d) -- a purchase made here runs locally and is "
+                "overwritten", buy ? 1 : 0, sell ? 1 : 0);
 }
 
 }  // namespace
@@ -312,22 +320,7 @@ void Install(coop::net::Session* session) {
 }
 
 void Tick(coop::net::Session& session) {
-    ArmWatches();
     if (!session.running()) return;
-
-    if (!g_saidLive && sg::NameWatchLive(kRowBuy, kTagUpgrade)) {
-        g_saidLive = true;
-        UE_LOGI("upgrade_sync: the panel's buy and sell gates are live");
-    }
-    // And a gate that never goes live says so ONCE, because its silence is indistinguishable from
-    // working: a client's purchase would run locally, debit that client and be stomped by the next
-    // mirror, with nothing in either log to read.
-    if (!g_saidLive && session.role() == coop::net::Role::Client) {
-        static int s_ticksUnlive = 0;
-        if (++s_ticksUnlive == 600)
-            UE_LOGW("upgrade_sync: the panel's buy gate is still not live after ten seconds -- a "
-                    "purchase made here will run locally and be overwritten");
-    }
 
     if (session.role() == coop::net::Role::Client) {
         // A mirror belongs to the world it was sent for. A world change between its arrival and its

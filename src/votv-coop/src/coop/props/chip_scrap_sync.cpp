@@ -75,7 +75,7 @@ constexpr size_t   kMaxPending   = 8;
 constexpr uint64_t kRefusalSayMs = 10000;
 
 std::atomic<N::Session*> g_session{nullptr};
-bool g_watched = false;
+bool g_watchedTried = false;
 Counts g_counts;
 
 // The pile drill's reds (developer knobs, off): the host refuses every ask; the client lets its own scoop run; the host
@@ -350,7 +350,16 @@ const char* WhyName(Why w) {
     return "?";
 }
 
-void Install(N::Session* session) { g_session.store(session, std::memory_order_release); }
+void Install(N::Session* session) {
+    g_session.store(session, std::memory_order_release);
+    if (g_watchedTried) return;
+    g_watchedTried = true;
+    // A refusal is final for this game build: one attempt, the outcome said once.
+    if (sg::WatchName(kRowTurnIntoScrap, kTag, &OnScrapPre, nullptr))
+        UE_LOGI("chip_scrap: a trash pile's scoop (turnIntoScrap) is watched");
+    else
+        UE_LOGE("chip_scrap_sync: the watch on %ls::%ls was refused", (kRowTurnIntoScrap).Class(), (kRowTurnIntoScrap).Name());
+}
 
 void* DebugResolvePlace(float x, float y, float z) {
     UE_ASSERT_GAME_THREAD("chip_scrap_sync::DebugResolvePlace");
@@ -365,8 +374,6 @@ void* DebugResolvePlace(float x, float y, float z) {
 void Tick() {
     N::Session* const s = g_session.load(std::memory_order_acquire);
     if (!s || !s->running()) return;
-    if (!g_watched && (g_watched = sg::WatchName(kRowTurnIntoScrap, kTag, &OnScrapPre, nullptr)))
-        UE_LOGI("chip_scrap: a trash pile's scoop (turnIntoScrap) is watched");
     if (s->role() != N::Role::Host) return;
     for (uint8_t slot = 1; slot < N::kMaxPeers; ++slot) {
         Slot& sl = g_slots[slot];

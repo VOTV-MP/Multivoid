@@ -67,8 +67,8 @@ void OnEndGivenUp(uint32_t endEid);
 // two props, the nails the game built before the session could see them.
 void OnClientWorldReady();
 
-// Per tick: the watches on the nail's bodies are registered and settled. A latched read once they have.
-void TickWatches();
+// Registers the watches on the nail's bodies, once. Idempotent.
+void InstallWatches();
 
 // The session ended or the world changed: the table, the holds and the marks this module took go.
 void Clear();

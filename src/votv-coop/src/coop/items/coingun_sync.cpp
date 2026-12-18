@@ -60,7 +60,7 @@ std::atomic<coop::net::Session*> g_session{nullptr};
 inline coop::net::Session* LoadSession() { return g_session.load(std::memory_order_acquire); }
 
 std::atomic<bool> g_installed{false};
-std::atomic<bool> g_verbRegistered{false};
+std::atomic<bool> g_verbTried{false};
 
 // Resolved once at Install. The two classes are kept for the process: both are imports of the props
 // table, loaded with the boot menu, and a measured same-process rejoin kept each one's class object.
@@ -531,14 +531,15 @@ void Install(coop::net::Session* session) {
 
     internal::InstallArbiter();   // the HOST half's own resolves, inside this same throttle
     if (!g_finishSpawn) g_finishSpawn = ue_wrap::facts::Resolve(kRowFinishSpawningActor);
-    // The gun verb resolves its name on the game thread, so the pending resolves are driven every
-    // Install; the collect verb has its own registration in the collect lane.
-    if (!g_verbRegistered.load(std::memory_order_acquire)) {
-        if (sg::WatchName(kRowPlayerHandUseLmb, kVerbCoinGunUse, &OnVerbEntry, nullptr)) {
-            g_verbRegistered.store(true, std::memory_order_release);
-            UE_LOGI("coingun[sale]: watching the verb '%ls' (tag=%d) at the script-body gate",
+    // The gun verb's name watch is asked once; the collect verb has its own registration in the collect lane.
+    if (!g_verbTried.exchange(true, std::memory_order_acq_rel)) {
+        // A refusal is final for this game build: one attempt, the outcome said once.
+        if (sg::WatchName(kRowPlayerHandUseLmb, kVerbCoinGunUse, &OnVerbEntry, nullptr))
+            UE_LOGI("coingun[sale]: the verb '%ls' (tag=%d) is registered at the script-body gate",
                     kRowPlayerHandUseLmb.Name(), kVerbCoinGunUse);
-        }
+        else
+            UE_LOGE("coingun[sale]: the gate refused the verb '%ls' -- the gun's shot is not bracketed",
+                    kRowPlayerHandUseLmb.Name());
     }
 
     // The collect lane's install runs after the class resolve above (it reads CoinClass) and

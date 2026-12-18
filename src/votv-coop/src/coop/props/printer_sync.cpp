@@ -69,30 +69,22 @@ const Watch kWatches[] = {
 };
 constexpr int kWatchCount = static_cast<int>(sizeof(kWatches) / sizeof(kWatches[0]));
 
-bool g_watchesRegistered = false, g_watchesSettled = false, g_finishHooked = false, g_endSubscribed = false,
+bool g_watchesTried = false, g_finishHooked = false, g_endSubscribed = false,
      g_printedEndSubscribed = false;
 
-// Registers every row once, and settles them: the gate resolves a name watch's names on the game thread, so this is driven
-// from the load window's install until every row is live or dead for good. The rows read the role and the session at
-// each call, so a session's end restores nothing.
-void SettleWatches() {
-    if (g_watchesSettled) return;
-    if (!g_watchesRegistered) {
-        g_watchesRegistered = true;
-        int refused = 0;
-        for (const Watch& w : kWatches)
-            if (!sg::WatchName(*w.row, kTag, w.pre, w.post)) ++refused;
-        if (refused) {
-            g_watchesSettled = true;
-            UE_LOGE("printer_sync: the gate took %d of %d watches -- a print stays its machine's", kWatchCount - refused,
-                    kWatchCount);
-            return;
-        }
-    }
-    g_watchesSettled = true;
-    int live = 0;
-    for (const Watch& w : kWatches) live += sg::NameWatchLive(*w.row, kTag) ? 1 : 0;
-    UE_LOGI("printer_sync: watches settled (%d of %d live)", live, kWatchCount);
+// Registers every row once. The rows read the role and the session at each call, so a session's end restores nothing.
+void RegisterWatches() {
+    if (g_watchesTried) return;
+    g_watchesTried = true;
+    // A refusal is final for this game build: one attempt, the outcome said once.
+    int refused = 0;
+    for (const Watch& w : kWatches)
+        if (!sg::WatchName(*w.row, kTag, w.pre, w.post)) ++refused;
+    if (refused)
+        UE_LOGE("printer_sync: the gate took %d of %d watches -- a print stays its machine's", kWatchCount - refused,
+                kWatchCount);
+    else
+        UE_LOGI("printer_sync: %d watches registered", kWatchCount);
 }
 
 // The Func patch on the finish of a spawn, the seam a printer's product is minted at (host_spawn_watcher's seam). Every
@@ -223,13 +215,12 @@ int16_t Cm16(float v) {
 // load and begin play are watched.
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    SettleWatches();
+    RegisterWatches();
 }
 
 void Tick() {
     N::Session* s = D::Running();
     if (!s) return;
-    SettleWatches();
     EnsureEndSubscribed();
     if (s->role() == N::Role::Host) {
         EnsureFinishHook();
