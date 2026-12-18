@@ -81,7 +81,8 @@ bool AddWorldChangeListener(WorldChangeFn fn);
 
 // True when the reflection lookups this module needs could not be resolved (a recook renamed
 // the owning-world, player-controller or local-players property, or either of the two classes
-// the chain needs). In that state CurrentWorld returns null, and every world term that guards
+// the chain needs, or the game's game mode class is listed while the four classes of the chain are not all ready: a class
+// that is never listed once the world is up ends here, with no clock). In that state CurrentWorld returns null, and every world term that guards
 // a cached object read must fail open: degrading to the liveness-only behaviour is a
 // performance defect, while failing closed would make every cached actor read as dead and
 // take the whole mod down. The exception: a gate that decides whether to act on the world,

@@ -7,6 +7,7 @@
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -41,7 +42,6 @@ std::atomic<WorldKind> g_worldKind{WorldKind::Unknown};
 std::vector<WorldChangeFn> g_listeners;
 
 // Resolution, name-driven: the version surface.
-bool    g_resolved         = false;
 void*   g_levelCls         = nullptr;
 void*   g_worldCls         = nullptr;
 int32_t g_owningWorldOff   = -1;   // ULevel::OwningWorld
@@ -64,57 +64,50 @@ struct ArrayHeader {
 // The class of `obj`, or null; split out so the outer climb reads once.
 inline void* ClassOfSafe(void* o) { return o ? R::ClassOf(o) : nullptr; }
 
-// The four classes the property offsets come from, in the order of the table below.
-enum Cls : size_t { kLevel, kWorld, kGameInstance, kLocalPlayer, kClsCount };
-bool g_heard[kClsCount] = {};
+class_ready::Group* g_group = nullptr;
 
-// One class's callback (class_ready), `ctx` its place in Cls: called when the class is loaded, and again each time it loads
-// again. Resolves the property offset by name, so a game recook is a loud degraded miss rather than a wrong read at a stale
-// offset. The native declaring classes are asked, not the game's blueprint subclasses: the first cached-reference stamp of
-// the process runs during boot, before any blueprint class has loaded, while the native classes are registered at static
-// init. The wrapper is resolved once all four have been heard, and a loaded class without its property says so at once.
-void OnClassLoaded(void* ctx, void* cls) {
-    const auto which = static_cast<size_t>(reinterpret_cast<uintptr_t>(ctx));
-    g_resolved = false;
-    g_heard[which] = true;
-    int32_t off = -1;
-    switch (which) {
-        case kLevel:
-            g_levelCls = cls;
-            off = g_owningWorldOff = R::FindPropertyOffset(cls, L"OwningWorld");
-            break;
-        case kWorld:
-            g_worldCls = cls;
-            off = g_authorityOff = R::FindPropertyOffset(cls, L"AuthorityGameMode");
-            break;
-        case kGameInstance:
-            off = g_localPlayersOff = R::FindPropertyOffset(cls, L"LocalPlayers");
-            break;
-        default:  // PlayerController is declared on UPlayer; ULocalPlayer derives from it.
-            off = g_playerCtrlOff = R::FindPropertyOffset(cls, L"PlayerController");
-            break;
-    }
-    if (off < 0) {
-        LogResolutionStateOnce();
-        return;
-    }
-    for (const bool heard : g_heard)
-        if (!heard) return;
-    if (g_owningWorldOff < 0 || g_authorityOff < 0 || g_localPlayersOff < 0 || g_playerCtrlOff < 0) return;
-    g_resolved = true;
+// The four classes are loaded, and again each time any is listed anew (class_ready). Resolves the property offsets by name,
+// so a game recook is a loud degraded miss rather than a wrong read at a stale offset. The native declaring classes are
+// asked, not the game's blueprint subclasses: the first cached-reference stamp of the process runs during boot, before any
+// blueprint class has loaded, while the native classes are registered at static init. A loaded class without its property
+// refuses the group and says so at once.
+bool OnReady(void*, void* const* classes) {
+    g_levelCls = classes[0];
+    g_worldCls = classes[1];
+    g_owningWorldOff = R::FindPropertyOffset(classes[0], L"OwningWorld");
+    g_authorityOff = R::FindPropertyOffset(classes[1], L"AuthorityGameMode");
+    g_localPlayersOff = R::FindPropertyOffset(classes[2], L"LocalPlayers");
+    // PlayerController is declared on UPlayer; ULocalPlayer derives from it.
+    g_playerCtrlOff = R::FindPropertyOffset(classes[3], L"PlayerController");
     LogResolutionStateOnce();
+    return g_owningWorldOff >= 0 && g_authorityOff >= 0 && g_localPlayersOff >= 0 && g_playerCtrlOff >= 0;
 }
 
-// Asks for the four classes once; the callbacks above answer when each is loaded. A class_ready refusal (a call from inside
-// the index's drain) leaves the ask to the next refresh.
+// Drops the classes and offsets of the listing and the GameInstance found through them. Degraded is left as it stands: a
+// class that left is a world change, which the world terms already wait out, not a recook.
+void OnGone(void*) {
+    g_levelCls = g_worldCls = nullptr;
+    g_owningWorldOff = g_authorityOff = g_localPlayersOff = g_playerCtrlOff = -1;
+    g_gameInstance = nullptr;
+    g_gameInstanceIdx = -1;
+}
+
+// Watches the four classes once. A class_ready refusal (a call from inside the index's drain) leaves the watch to the next
+// refresh. When the game's own game mode class is listed and the four are still not ready, the identity is DEGRADED, once:
+// the world is up and its chain cannot be read, which fails the world terms open.
 void EnsureResolved() {
-    if (g_resolved) return;
-    static bool s_asked = false;
-    if (s_asked) return;
-    s_asked = class_ready::WhenLoaded(L"Level", &OnClassLoaded, reinterpret_cast<void*>(kLevel)) &&
-              class_ready::WhenLoaded(P::name::WorldClass, &OnClassLoaded, reinterpret_cast<void*>(kWorld)) &&
-              class_ready::WhenLoaded(L"GameInstance", &OnClassLoaded, reinterpret_cast<void*>(kGameInstance)) &&
-              class_ready::WhenLoaded(L"LocalPlayer", &OnClassLoaded, reinterpret_cast<void*>(kLocalPlayer));
+    if (!g_group) {
+        static const wchar_t* const kNames[] = {L"Level", P::name::WorldClass, L"GameInstance", L"LocalPlayer"};
+        g_group = class_ready::Watch(kNames, 4, &OnReady, &OnGone, nullptr);
+    }
+    if (class_ready::IsReady(g_group) || g_degraded.load(std::memory_order_relaxed)) return;
+    static bool sReported = false;
+    if (sReported || !ue_wrap::object_index::ClassByName(P::name::GamemodeClass)) return;
+    sReported = true;
+    g_degraded.store(true, std::memory_order_relaxed);
+    UE_LOGE("world_identity: DEGRADED -- %ls is listed, so a world is up, and Level / %ls / GameInstance / LocalPlayer are not "
+            "all listed with their chain members. Every world-currency term in the tree now fails OPEN.",
+            P::name::GamemodeClass, P::name::WorldClass);
 }
 
 // The GameInstance, revalidated by slot, never by dereferencing a possibly freed pointer;

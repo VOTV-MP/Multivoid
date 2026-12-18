@@ -33,11 +33,21 @@ using SaveGameToSlotFn = bool(__fastcall*)(void* saveGameObject, void* slotNameF
 // function -- and freeing the slot corrupts it in place; see hook.h, "Retirement".
 SaveGameToSlotFn g_saveGameToSlotTrampoline = nullptr;
 
-// The world-save container UClass (saveSlot_C), published before the detour is armed and again each time the class loads again
+// The world-save container UClass (saveSlot_C), published before the detour is armed and again each time it is listed anew
 // (class_ready): a stale pointer would read every world save as "not a world save".
 std::atomic<void*> g_saveSlotClass{nullptr};
 
-void OnSaveSlotLoaded(void*, void* cls) { g_saveSlotClass.store(cls, std::memory_order_release); }
+// saveSlot_C is loaded, and again each time it is listed anew; gone says the class is no more, so no object reads as a world save
+// against a class that left.
+bool OnSaveSlotReady(void*, void* const* classes) {
+    g_saveSlotClass.store(classes[0], std::memory_order_release);
+    UE_LOGI("save_to_slot_hook: saveSlot_C resolved (%p)", classes[0]);
+    return true;
+}
+
+void OnSaveSlotGone(void*) { g_saveSlotClass.store(nullptr, std::memory_order_release); }
+
+class_ready::Group* g_saveSlotGroup = nullptr;
 
 std::atomic<Gate>    g_gate{nullptr};
 std::atomic<Written> g_written[kMaxWritten] = {};
@@ -121,8 +131,10 @@ bool Install() {
 
     // Gate the hook on saveSlot_C being loaded, so the world-vs-meta test is reliable from the
     // detour's very first fire. saveSlot_C loads with the save subsystem early; class_ready says when.
-    static bool s_asked = false;
-    if (!s_asked) s_asked = class_ready::WhenLoaded(L"saveSlot_C", &OnSaveSlotLoaded, nullptr);
+    if (!g_saveSlotGroup) {
+        static const wchar_t* const kNames[] = {L"saveSlot_C"};
+        g_saveSlotGroup = class_ready::Watch(kNames, 1, &OnSaveSlotReady, &OnSaveSlotGone, nullptr);
+    }
     void* const saveSlotCls = g_saveSlotClass.load(std::memory_order_acquire);
     if (!saveSlotCls) return false;
 

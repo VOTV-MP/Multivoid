@@ -37,47 +37,41 @@ int32_t g_offLaptop = -1;     // mainGamemode_C::laptop (Uui_laptop_C*)
 void* g_addEmailFn = nullptr; // mainGamemode_C::addEmail(Fstruct_email item)
 void* g_delEmailFn = nullptr; // ui_laptop_C::delEmail(int32 Index)
 
-bool g_coreResolved = false;
 // The text library addEmail's item is minted with: an instance, not a class, so it keeps its own 2 s pace (saved_signals'
 // g_nameLib).
 std::chrono::steady_clock::time_point g_nextTextLibTry{};
 bool g_textLib = false;
 
-// Says the wrapper resolved, once for each listing that completes it: the game mode, the world-save container and the
-// laptop widget each arrive here from their own callback.
-void Conclude() {
-    g_coreResolved = false;
-    if (g_offSaveSlot < 0 || g_offEmails < 0 || !g_addEmailFn || g_offLaptop < 0 || !g_delEmailFn) return;
-    g_coreResolved = true;
+class_ready::Group* g_group = nullptr;
+
+// The game mode, the world-save container and the laptop widget are loaded, and again each time any is listed anew
+// (class_ready), so what is read from the old class is read again. Refused when a member is missing: the lane stays off.
+bool OnReady(void*, void* const* classes) {
+    g_offSaveSlot = R::FindPropertyOffset(classes[0], L"saveSlot");
+    g_offLaptop = R::FindPropertyOffset(classes[0], L"laptop");
+    g_addEmailFn = R::FindFunction(classes[0], L"addEmail");
+    g_offEmails = R::FindPropertyOffset(classes[1], L"emails");
+    g_delEmailFn = R::FindFunction(classes[2], L"delEmail");
+    if (g_offSaveSlot < 0 || g_offEmails < 0 || !g_addEmailFn || g_offLaptop < 0 || !g_delEmailFn) {
+        UE_LOGW("ue_email: a member is missing (saveSlot=%d emails=%d addEmail=%d laptop=%d delEmail=%d) -- the lane stays "
+                "off for this listing", g_offSaveSlot, g_offEmails, g_addEmailFn ? 1 : 0, g_offLaptop, g_delEmailFn ? 1 : 0);
+        return false;
+    }
     UE_LOGI("ue_email: resolved (saveSlot=0x%X emails=0x%X laptop=0x%X addEmail=yes delEmail=yes)",
             g_offSaveSlot, g_offEmails, g_offLaptop);
+    return true;
 }
 
-// Each class's own callback (class_ready): called when it is loaded, and again each time it loads again, so what it reads
-// from the old class is read again.
-void OnGamemodeLoaded(void*, void* cls) {
-    g_offSaveSlot = R::FindPropertyOffset(cls, L"saveSlot");
-    g_offLaptop = R::FindPropertyOffset(cls, L"laptop");
-    g_addEmailFn = R::FindFunction(cls, L"addEmail");
-    Conclude();
-}
-
-void OnSaveSlotLoaded(void*, void* cls) {
-    g_offEmails = R::FindPropertyOffset(cls, L"emails");
-    Conclude();
-}
-
-void OnLaptopLoaded(void*, void* cls) {
-    g_delEmailFn = R::FindFunction(cls, L"delEmail");
-    Conclude();
+void OnGone(void*) {
+    g_offSaveSlot = g_offEmails = g_offLaptop = -1;
+    g_addEmailFn = g_delEmailFn = nullptr;
 }
 
 void ResolvePass() {
-    static bool s_asked = false;
-    if (!s_asked)
-        s_asked = class_ready::WhenLoaded(L"mainGamemode_C", &OnGamemodeLoaded, nullptr) &&
-                  class_ready::WhenLoaded(L"saveSlot_C", &OnSaveSlotLoaded, nullptr) &&
-                  class_ready::WhenLoaded(L"ui_laptop_C", &OnLaptopLoaded, nullptr);
+    if (!g_group) {
+        static const wchar_t* const kNames[] = {L"mainGamemode_C", L"saveSlot_C", L"ui_laptop_C"};
+        g_group = class_ready::Watch(kNames, 3, &OnReady, &OnGone, nullptr);
+    }
     if (g_textLib) return;
     const auto now = std::chrono::steady_clock::now();
     if (now < g_nextTextLibTry) return;
@@ -97,7 +91,7 @@ TArrayView* Emails() {
 
 bool EnsureResolved() {
     ResolvePass();
-    return g_coreResolved;
+    return class_ready::IsReady(g_group);
 }
 
 int32_t EmailCount() {

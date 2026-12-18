@@ -19,7 +19,7 @@ namespace {
 
 namespace R = reflection;
 
-std::atomic<bool> g_resolved{false};
+class_ready::Group* g_group = nullptr;
 void*   g_cycleCls    = nullptr;  // daynightCycle_C UClass
 int32_t g_totalTimeOff = -1;      // AdaynightCycle_C::totalTime (Alpha 0.9.0-n: 0x02B0)
 int32_t g_dayOff       = -1;      // AdaynightCycle_C::Day       (0x0298)
@@ -40,8 +40,9 @@ constexpr int32_t kTimeZOffFallback     = 0x02D0;
 
 int32_t g_cycleGmOff = -1;        // AdaynightCycle_C::gamemode
 
-// Runs when daynightCycle_C is loaded, and again each time it loads again (class_ready).
-void OnClassLoaded(void*, void* cls) {
+// daynightCycle_C is loaded, and again each time it is listed anew (class_ready).
+bool OnReady(void*, void* const* classes) {
+    void* const cls = classes[0];
     int32_t totalOff = R::FindPropertyOffset(cls, L"totalTime");
     if (totalOff < 0) totalOff = kTotalTimeOffFallback;
     int32_t dayOff = R::FindPropertyOffset(cls, L"Day");
@@ -67,18 +68,26 @@ void OnClassLoaded(void*, void* cls) {
     if (g_cycleGmOff < 0)
         UE_LOGW("daynightcycle: daynightCycle_C has no gamemode -- a ticked cycle's save slot and menu flag "
                 "are out of reach");
-    g_resolved.store(true, std::memory_order_release);
     UE_LOGI("daynightcycle: resolved daynightCycle_C=%p totalTime@0x%04X Day@0x%04X TimeScale@0x%04X MaxTime@0x%04X timeZ@0x%04X",
             cls, totalOff, dayOff, scaleOff, maxOff, timeZOff);
+    return true;
+}
+
+// Drops the class and every offset the listing gave, fallbacks included.
+void OnGone(void*) {
+    g_cycleCls = nullptr;
+    g_totalTimeOff = g_dayOff = g_timeScaleOff = g_maxTimeOff = g_timeZOff = -1;
+    g_realtimeOff = g_diffMultOff = g_settingMpOff = g_sleepDilOff = g_cycleGmOff = -1;
 }
 
 }  // namespace
 
 bool EnsureResolved() {
-    if (g_resolved.load(std::memory_order_acquire)) return true;
-    static bool s_asked = false;
-    if (!s_asked) s_asked = class_ready::WhenLoaded(L"daynightCycle_C", &OnClassLoaded, nullptr);
-    return g_resolved.load(std::memory_order_acquire);
+    if (!g_group) {
+        static const wchar_t* const kNames[] = {L"daynightCycle_C"};
+        g_group = class_ready::Watch(kNames, 1, &OnReady, &OnGone, nullptr);
+    }
+    return class_ready::IsReady(g_group);
 }
 
 void* Cycle() {
