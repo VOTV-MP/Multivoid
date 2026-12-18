@@ -676,40 +676,6 @@ CFG_FLAG(drill_cursor, "drill_cursor", "dev", false, "VOTVCOOP_DRILL_CURSOR",
     "hovers and completes a click on a posted press and release. The real cursor is "
     "never moved. Needed by native_click_probe's OnClicked count and any drill that "
     "clicks a real button.")
-CFG_ENUM(multiplayer_click_drill, "multiplayer_click_drill", "dev", "off", "off|open|actions",
-    "VOTVCOOP_MULTIPLAYER_CLICK_DRILL",
-    "Diagnostic drill, solo at the main menu, with drill_cursor on: walks a posted pointer onto "
-    "the MULTIPLAYER button, presses and releases it. 'open' says `rig: VERDICT multiplayer-click PASS` when the "
-    "server browser opens on the button's own click, FAIL when it stays closed once the click has been handled. "
-    "'actions' goes on from the open browser: it clicks Update list (PASS step: the list's refresh request is "
-    "issued) and then Back (PASS: the browser closes), and says FAIL the moment a click has been handled and its "
-    "effect is missing.")
-CFG_FLAG(browser_actions_bind_off, "browser_actions_bind_off", "dev", false, "VOTVCOOP_BROWSER_ACTIONS_BIND_OFF",
-    "The multiplayer_click_drill's red arm for 'actions': the server browser's Back and its action bar (Connect, "
-    "Host, Update list, Direct connect, Change name) are built without catching their clicks, so the posted click "
-    "on Update list asks for no refresh and the drill says FAIL.")
-CFG_FLAG(multiplayer_click_bind_off, "multiplayer_click_bind_off", "dev", false,
-    "VOTVCOOP_MULTIPLAYER_CLICK_BIND_OFF",
-    "The multiplayer_click_drill's red arm: the MULTIPLAYER button is injected without binding "
-    "its click, so the posted click opens nothing and the drill says FAIL.")
-CFG_ENUM(text_field_drill, "text_field_drill", "dev", "off", "off|enter|escape|ok|tab", "VOTVCOOP_TEXT_FIELD_DRILL",
-    "Diagnostic drill, solo at the main menu, with drill_cursor on: opens the browser and its Direct connect window, "
-    "clicks the address box with a posted pointer, types 127.0.0.1:1 as posted characters and posts one key. 'enter' "
-    "says `rig: VERDICT text-field PASS` when the screen's confirm reads the typed address (and starts no connection), "
-    "FAIL when the Enter was read and none came. 'escape' says PASS when the box left the keyboard, kept its text and "
-    "the window stayed open with nothing confirmed. 'ok' posts a click on the window's OK button instead of a key and "
-    "judges the confirm as 'enter' does. 'tab' posts a Tab instead and says PASS when the password box holds the "
-    "keyboard and reads back the text typed into it. Writes nothing to the ini.")
-CFG_FLAG(input_screens_bind_off, "input_screens_bind_off", "dev", false, "VOTVCOOP_INPUT_SCREENS_BIND_OFF",
-    "The text_field_drill's red arm for 'ok': the input windows' Back and OK buttons are built without catching their "
-    "clicks, so the posted click on OK confirms nothing and the drill says FAIL.")
-CFG_FLAG(text_field_commit_off, "text_field_commit_off", "dev", false, "VOTVCOOP_TEXT_FIELD_COMMIT_OFF",
-    "The text_field_drill's red arm: every native text box is built without catching its OnTextCommitted, so Enter and "
-    "Escape reach nobody and the drill says FAIL.")
-CFG_FLAG(text_field_escape_take_off, "text_field_escape_take_off", "dev", false,
-    "VOTVCOOP_TEXT_FIELD_ESCAPE_TAKE_OFF",
-    "The text_field_drill's red arm: a focused native text box that takes an Escape press does not record it, so the "
-    "screen reads the press's release as its own Escape and closes, and the escape arm says FAIL.")
 CFG_FLAG(native_ui_probe_write, "native_ui_probe_write", "dev", false,
     "VOTVCOOP_NATIVE_UI_PROBE_WRITE",
     "RUNG 1 of native_ui_probe, and it WRITES: adds a throwaway UUserWidget to the "
