@@ -3,7 +3,7 @@
 // reads, a display mirror, and the actor's own save record. No network, no coop state.
 //
 // Three measured facts shape the file, each stated where it bites: the hook's tick reels the LOCAL
-// player whoever threw it (ReceiveTickFunction); hook_C is an Aactor_save_C, so an unmarked mirror
+// player whoever threw it (the lane cancels a mirror's ReceiveTick); hook_C is an Aactor_save_C, so an unmarked mirror
 // lands in the host's save (WriteSkipSave); and the actor's own getData already carries the anchor
 // identity (CaptureRecord / AdoptRecord).
 //
@@ -31,8 +31,9 @@ enum class Kind : uint8_t {
     Count = 3,
 };
 
-// The classes and members, resolved by class_ready when hook_C and mainPlayer_C load (and again when they load again).
-// False while the world has not loaded them, and false for the listing of a hook_C with a member missing: no offset
+// The classes and members, resolved by class_ready when hook_C, mainPlayer_C and the engine classes whose verbs it calls are
+// loaded, resolved again when any of them loads again, and dropped when any is unlisted (a stale pointer answers false, never a
+// freed class). False while the world has not loaded them, and false for the listing of a hook_C with a member missing: no offset
 // fallbacks, because an unresolved member means this is not the class the wrapper was written against and a guessed
 // offset would write into whatever now lives there. Game thread.
 bool EnsureResolved();
@@ -155,20 +156,6 @@ void* ComponentByName(void* actor, const wchar_t* name);
 // actor unmarked.
 bool WriteSkipSave(void* hookActor, bool on);
 
-// hook_C::ReceiveTick's UFunction, the seam a lane cancels a mirror's Blueprint body at. Null until
-// EnsureResolved succeeds. ONE registration covers every Kind: hook_C is the only one of the four
-// classes that declares ReceiveTick, so they share its UFunction -- and it must be resolved on
-// hook_C, because FindFunction is exact-owner and a resolve against a subclass returns null.
-//
-// Why a cancel and not a tick disable alone: the CDO can ever tick and nothing on the Blueprint
-// chain serializes whether it STARTS ticking, so the tick function registers inside
-// FinishSpawningActor and a disable can only land after it. What one frame of that body does on a
-// mirror is write the VIEWING peer's own movement velocity toward someone else's hook and flip them
-// into a fall -- the tick reads the local player, never the actor that threw the hook. The tick is
-// also not cheap: a quiet hook costs eight component-location dispatches a frame and a reeling one
-// fourteen, so the cancel is a saving as well as the fix.
-void* ReceiveTickFunction();
-
 // Spawn a display mirror of `kind` at a head pose, through the deferred window. Inside it: the
 // skipSave mark. After the finish: tick disabled, collision off. Null on any failure, and nothing
 // is left half-built. The caller owns the actor and must destroy it.
@@ -230,9 +217,5 @@ bool WriteAttachedFlags(void* hookActor, bool attachedA, bool attachedB);
 // hook_C's `maxDist`, the cable ceiling, which the flesh variant raises twentyfold. An arbiter
 // clamps a wire `dist` to it, the clamp the game itself applies when it sets the length.
 float MaxDistOf(void* hookActor);
-
-// Drop the component library's default object and verb (level change / disconnect). The classes and their members stay:
-// class_ready sets them when each loads and again when it loads again.
-void ResetCache();
 
 }  // namespace ue_wrap::hook

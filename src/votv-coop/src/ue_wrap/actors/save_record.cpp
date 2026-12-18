@@ -341,12 +341,12 @@ void WriteFlat(uint8_t* base, const SaveRecord& r, ClassLoad load, const ue_wrap
 
 namespace {
 
-// The prop_C class's own, set when it is loaded and again if it loads again (class_ready).
+// The prop_C class's own, set when it is ready and dropped when it is unlisted (class_ready).
 void*    g_propCls      = nullptr;  // Aprop_C -- the root the override test measures against
 void*    g_baseGetData  = nullptr;  // Aprop_C::getData, for the base half of a record
 
-// Class -> "declares a getData of its own below Aprop_C", and the resolved verbs. A UClass is
-// immortal once loaded, so these are keyed by the pointer, and ResetCodecCache and a new prop_C listing drop them.
+// Class -> "declares a getData of its own below Aprop_C", and the resolved verbs. Keyed by classes the prop_C group does not
+// name, so a disconnect (ResetCodecCache) drops them, and a prop_C listing coming or going drops them too.
 // The verbs are cached because a lookup reads the class's function list, rendering each name it
 // passes: uncached, every capture and every apply paid that, at join-drain rates.
 struct ClassVerbs { void* getData = nullptr; void* loadData = nullptr; bool overrides = false;
@@ -356,25 +356,39 @@ struct ClassVerbs { void* getData = nullptr; void* loadData = nullptr; bool over
 };
 std::unordered_map<void*, ClassVerbs> g_verbs;
 
+class_ready::Group* g_propGroup = nullptr;
+
 // Runs when prop_C is loaded, and again each time it loads again (class_ready): the verbs measured against the old
-// listing are dropped with it.
-void OnPropClassLoaded(void*, void* cls) {
+// listing are dropped with it. Refused for a prop_C with no getData: the base half of a record cannot be read, so no
+// record would be applied.
+bool OnPropClassReady(void*, void* const* classes) {
     g_verbs.clear();
-    g_propCls = cls;
-    g_baseGetData = R::FindFunction(cls, L"getData");
-    if (!g_baseGetData)
+    g_propCls = classes[0];
+    g_baseGetData = R::FindFunction(g_propCls, L"getData");
+    if (!g_baseGetData) {
         UE_LOGW("save_record: prop_C has no getData -- the base half of a record cannot be read, "
                 "so no record will be applied");
+        g_propCls = nullptr;
+        return false;
+    }
     UE_LOGI("save_record: prop_C resolved (getData=%p)", g_baseGetData);
+    return true;
+}
+
+void OnPropClassGone(void*) {
+    g_verbs.clear();
+    g_propCls = nullptr;
+    g_baseGetData = nullptr;
 }
 
 // Blueprint classes load on demand, so a first call before prop_C exists must not disable the lane for the session:
-// the callback above answers it when the class loads.
+// the group answers it when the class loads.
 bool EnsurePropClass() {
-    if (g_propCls) return true;
-    static bool s_asked = false;
-    if (!s_asked) s_asked = class_ready::WhenLoaded(L"prop_C", &OnPropClassLoaded, nullptr);
-    return g_propCls != nullptr;
+    if (!g_propGroup) {
+        static const wchar_t* const kNames[] = {L"prop_C"};
+        g_propGroup = class_ready::Watch(kNames, 1, &OnPropClassReady, &OnPropClassGone, nullptr);
+    }
+    return class_ready::IsReady(g_propGroup);
 }
 
 // The per-class row, resolved once.

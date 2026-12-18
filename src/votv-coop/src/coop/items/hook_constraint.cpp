@@ -17,6 +17,7 @@
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/engine.h"
@@ -107,11 +108,16 @@ void OnMakeAttachmentsPost(const sg::Call& c) {
     if (kind == H::Kind::Count) return;
     const unsigned k = static_cast<unsigned>(kind);
     // The hook body that just ran is the proof the class is loaded, and a tie left standing for want
-    // of a resolve is the divergence this watch exists to prevent.
+    // of a resolve is the divergence this watch exists to prevent. The index trails the engine by a few
+    // drains after a level load, so a class the engine has loaded may not be listed yet: apply what the
+    // engine has announced (this is no drain, so the call may run), and the group's ready runs inside it.
     if (!H::EnsureResolved()) {
-        UE_LOGW("hook_constraint: a tie on %p was built before the hook members resolved -- left "
-                "standing", c.object);
-        return;
+        ue_wrap::object_index::DrainAll();
+        if (!H::EnsureResolved()) {
+            UE_LOGW("hook_constraint: a tie on %p was built before the hook members resolved -- left "
+                    "standing", c.object);
+            return;
+        }
     }
     if (H::BreakConstraint(c.object)) {
         UE_LOGI("hook_constraint: CLIENT released the tie on hook %p kind=%u -- the constraint "

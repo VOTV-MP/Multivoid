@@ -39,6 +39,11 @@ namespace GT = ue_wrap::game_thread;
 namespace H  = ue_wrap::hook;
 namespace PR = ue_wrap::prop;
 
+// hook_C::ReceiveTick, the seam the lane cancels a mirror's Blueprint body at. ONE registration covers every Kind: hook_C is the
+// only one of the four classes that declares ReceiveTick, so they share its UFunction, and it must be resolved on hook_C because
+// FindFunction is exact-owner. A cancel and not a tick disable alone: the tick registers inside FinishSpawningActor and a disable
+// can only land after it, and one frame of that body on a mirror writes the VIEWING peer's own movement velocity toward someone
+// else's hook and flips them into a fall; a quiet hook also costs eight component-location dispatches a frame.
 UE_FACT_FN(kRowReceiveTick, "hook_sync", L"hook_C", L"ReceiveTick", Declared);
 
 namespace detail {
@@ -119,6 +124,7 @@ constexpr float kDistEps    = 1.0f;
 uint16_t g_nextSeq = 0;
 bool     g_parkInstalled = false;
 bool     g_parkRefused   = false;   // the interceptor table refused: NO mirrors, for the session
+void*    g_parkedTickFn  = nullptr; // the UFunction the registration was made on: what the unregister names
 uint64_t g_lastDriverMs  = 0;
 bool     g_saidOwnedFull = false;   // one line, not one per driver tick
 coop::players::SlotMask g_saidSlotFull;   // one line per slot
@@ -426,6 +432,7 @@ void Install(coop::net::Session* session) {
         return;
     }
     g_parkInstalled = true;
+    g_parkedTickFn = tickFn.Fn();
     UE_LOGI("hook_sync: installed -- hook_C::ReceiveTick PRE-interceptor (per-actor mirror gate)");
 }
 
@@ -630,17 +637,14 @@ void OnDisconnect() {
     // takes that address next -- and worse, the installed flag would still be true, so Install
     // could not re-register for the next world while InstallMirror's refusal guard went on passing.
     // The sibling device lanes return their interceptors for exactly this reason.
-    if (gt && g_parkInstalled) {
-        if (void* tickFn = H::ReceiveTickFunction())
-            GT::UnregisterInterceptor(tickFn, &OnHookReceiveTickPre);
-    }
+    if (gt && g_parkInstalled && g_parkedTickFn) GT::UnregisterInterceptor(g_parkedTickFn, &OnHookReceiveTickPre);
+    g_parkedTickFn = nullptr;
     g_parkInstalled = false;
     g_parkRefused   = false;
 
     coop::hook_anchor::OnDisconnect();
     coop::hook_retrieve::OnDisconnect();
     coop::hook_constraint::OnDisconnect();
-    H::ResetCache();
     detail::SetSession(nullptr);
 }
 

@@ -31,43 +31,21 @@ void* g_wakeupFn = nullptr;    // gamemode.wakeup()
 void* g_createDreamFn = nullptr;  // gamemode.createDream(customDream)
 void* g_sleepFn = nullptr;     // gamemode.sleep(bed, dropItem, ignoreRagdoll)
 
-void* g_gsCdo = nullptr;            // GameplayStatics CDO
+void* g_gsCls = nullptr;            // GameplayStatics
+void* g_gsCdo = nullptr;            // its default object: an instance, read on the first ask that finds it listed
 void* g_setDilationFn = nullptr;    // SetGlobalTimeDilation(WorldContextObject, TimeDilation)
 void* g_getDilationFn = nullptr;    // GetGlobalTimeDilation(WorldContextObject) -> float
 
-bool g_coreResolved = false;  // isSleep, dreamProbability, bed and the dilation setter
+class_ready::Group* g_group = nullptr;
 
 bool IsCdo(void* obj) { return R::NameStartsWith(R::NameOf(obj), L"Default__"); }
 
-void OnStaticsInstance(void* ctx, void* obj, int32_t) {
-    void*& found = *static_cast<void**>(ctx);
-    if (!found && IsCdo(obj)) found = obj;
-}
-
-// The GameplayStatics default object: the one listed instance of `cls` that is named Default__*, through the index and
-// never the object array. A class is loaded when its default object is made, so the callback below finds it here.
-void* FindStaticsCdo(void* cls) {
-    void* found = nullptr;
-    object_index::ForEachInstance(cls, &OnStaticsInstance, &found);
-    return found;
-}
-
-// Says the lane resolved, once for each listing that completes it.
-void Conclude() {
-    const bool core = g_offIsSleep >= 0 && g_offDreamProb >= 0 && g_offBed >= 0 && g_setDilationFn;
-    if (!core || g_coreResolved) return;
-    g_coreResolved = true;
-    UE_LOGI("sleep: resolved (isSleep=0x%X dreamProb=0x%X bed=0x%X origPawn=0x%X sleep=%s "
-            "dilation set/get=%s/%s)",
-            g_offIsSleep, g_offDreamProb, g_offBed, g_offOrigPawn,
-            g_sleepFn ? "yes" : "NO", g_setDilationFn ? "yes" : "NO",
-            g_getDilationFn ? "yes" : "NO");
-}
-
-// Runs when mainGamemode_C is loaded, and again each time it loads again (class_ready). A member a loaded class lacks does
-// not appear later, so an optional one that is missing stays missing for this listing.
-void OnGamemodeLoaded(void*, void* gmCls) {
-    g_coreResolved = false;
+// mainGamemode_C and GameplayStatics are loaded (class_ready), and again whenever either is listed anew. A member a loaded
+// class lacks does not appear later, so an optional one that is missing stays missing for this listing; the lane's core is the
+// three gamemode members and the dilation setter, and a listing without them is refused.
+bool OnReady(void*, void* const* classes) {
+    void* const gmCls = classes[0];
+    g_gsCls = classes[1];
     g_offIsSleep = R::FindPropertyOffset(gmCls, L"isSleep");
     g_offDreamProb = R::FindPropertyOffset(gmCls, L"dreamProbability");
     g_offBed = R::FindPropertyOffset(gmCls, L"bed");
@@ -77,28 +55,37 @@ void OnGamemodeLoaded(void*, void* gmCls) {
     g_offNightmaresOn = R::FindPropertyOffset(gmCls, L"nightmaresEnabled");
     g_wakeupFn = R::FindFunction(gmCls, L"wakeup");
     g_createDreamFn = R::FindFunction(gmCls, L"createDream");
-    Conclude();
+    g_setDilationFn = R::FindFunction(g_gsCls, L"SetGlobalTimeDilation");
+    g_getDilationFn = R::FindFunction(g_gsCls, L"GetGlobalTimeDilation");
+    const bool core = g_offIsSleep >= 0 && g_offDreamProb >= 0 && g_offBed >= 0 && g_setDilationFn;
+    UE_LOGI("sleep: %s (isSleep=0x%X dreamProb=0x%X bed=0x%X origPawn=0x%X sleep=%s dilation set/get=%s/%s)",
+            core ? "resolved" : "INCOMPLETE", g_offIsSleep, g_offDreamProb, g_offBed, g_offOrigPawn,
+            g_sleepFn ? "yes" : "NO", g_setDilationFn ? "yes" : "NO", g_getDilationFn ? "yes" : "NO");
+    return core;
 }
 
-// Runs when GameplayStatics is loaded (class_ready): its default object, and the two verbs read off its class.
-void OnStaticsLoaded(void*, void* gsCls) {
-    g_coreResolved = false;
-    g_gsCdo = FindStaticsCdo(gsCls);
-    g_setDilationFn = R::FindFunction(gsCls, L"SetGlobalTimeDilation");
-    g_getDilationFn = R::FindFunction(gsCls, L"GetGlobalTimeDilation");
-    if (!g_gsCdo) UE_LOGW("sleep: the GameplayStatics default object is not listed -- time dilation stays off");
-    Conclude();
+// Drops what the two classes gave: the members, the verbs and the default object read off the statics class.
+void OnGone(void*) {
+    g_offIsSleep = g_offDreamProb = g_offBed = g_offOrigPawn = g_offDreaming = g_offNightmaresOn = -1;
+    g_sleepFn = g_wakeupFn = g_createDreamFn = nullptr;
+    g_gsCls = g_gsCdo = g_setDilationFn = g_getDilationFn = nullptr;
 }
 
 }  // namespace
 
 bool EnsureResolved() {
-    if (g_coreResolved) return true;
-    static bool s_asked = false;
-    if (!s_asked)
-        s_asked = class_ready::WhenLoaded(L"mainGamemode_C", &OnGamemodeLoaded, nullptr) &&
-                  class_ready::WhenLoaded(P::name::GameplayStaticsClass, &OnStaticsLoaded, nullptr);
-    return g_coreResolved;
+    if (!g_group) {
+        static const wchar_t* const kNames[] = {L"mainGamemode_C", P::name::GameplayStaticsClass};
+        g_group = class_ready::Watch(kNames, 2, &OnReady, &OnGone, nullptr);
+    }
+    if (!class_ready::IsReady(g_group)) return false;
+    // The default object is an instance, so it keeps its own wait: asked again by each call until the index lists it, and the
+    // lane is not resolved while time dilation has no receiver.
+    if (!g_gsCdo) {
+        g_gsCdo = object_index::DefaultObjectOf(g_gsCls);
+        if (g_gsCdo) UE_LOGI("sleep: the GameplayStatics default object is listed (%p) -- time dilation on", g_gsCdo);
+    }
+    return g_gsCdo != nullptr;
 }
 
 bool IsSleeping() {
