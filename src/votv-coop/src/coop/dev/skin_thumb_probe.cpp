@@ -55,7 +55,7 @@ constexpr const char* kMenuSkins[] = {"dr_kel", "kerfur_omega", "kerfur_maid"};
 constexpr uint64_t kWorldBoundMs = 180000;      // from the first tick to a host's world with its player
 constexpr uint64_t kCatalogBoundMs = 60000;     // from the scan to the engine's answer for every skin name
 constexpr uint64_t kBakeStallMs = 120000;       // without one more picture done (the mannequin never stood, or never wore a skin)
-constexpr uint64_t kMenuStallMs = 60000;        // the same, at the main menu
+constexpr uint64_t kMenuStallMs = 20000;        // the same, at the main menu (a picture takes tens of ms; a long bound outlasts the run)
 constexpr int kMenuSettleTicks = 120;           // frames the main menu's widget stands before the arm starts (the nameplate arm's)
 constexpr uint64_t kLayoutBoundMs = 30000;      // from the picture list opening to its first row having a place on screen
 
@@ -73,8 +73,8 @@ Mode CurMode() {
     return m;
 }
 
-// How long the bake may go without one more picture before the verdict is INVALID: the menu has nothing to wait for if the
-// mannequin cannot stand there, so it asks for less.
+// How long the bake may go without one more picture before the verdict is INVALID. A skin the mannequin refuses is FAIL at once
+// (its entry is Failed); only a mannequin that never stands waits for this bound, and the menu's is the shorter.
 uint64_t StallBoundMs() { return CurMode() == Mode::Menu ? kMenuStallMs : kBakeStallMs; }
 
 enum class Step { World, Catalog, Baking, List, Done };
