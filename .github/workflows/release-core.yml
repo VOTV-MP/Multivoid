@@ -245,7 +245,7 @@ jobs:
         run: |
           "## Release $env:TAG_NAME" | Out-File -Append $env:GITHUB_STEP_SUMMARY
           "source: $env:TAG_SHA" | Out-File -Append $env:GITHUB_STEP_SUMMARY
-          "Ritual: verify the release page, then append the 'published' ledger row (see publish log; STABLE also: master env + verify_latest.ps1)." | Out-File -Append $env:GITHUB_STEP_SUMMARY
+          "Ritual: verify the release page, then append the 'published' ledger row (see publish log; STABLE also: master env + verify_latest.ps1). If the flip waited for the attestation proof, the release is still a DRAFT: docs/release.md step 6." | Out-File -Append $env:GITHUB_STEP_SUMMARY
 
   already-published:
     name: Completion no-op

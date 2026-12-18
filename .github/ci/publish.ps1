@@ -81,14 +81,33 @@ function Invoke-FlipAndReadBack {
 }
 
 if ($Phase -eq 'flip') {
-    $draft = gh api "repos/$Repo/releases?per_page=100" --paginate | ConvertFrom-Json |
-        Where-Object { $_.tag_name -eq $TagName -and $_.draft }
-    if (@($draft).Count -ne 1) { throw "flip: expected exactly one DRAFT on $TagName, found $(@($draft).Count)" }
+    $draft = @(gh api "repos/$Repo/releases?per_page=100" --paginate | ConvertFrom-Json |
+        Where-Object { $_.tag_name -eq $TagName -and $_.draft })
+    if ($draft.Count -ne 1) { throw "flip: expected exactly one DRAFT on $TagName, found $($draft.Count)" }
+    # The draft's assets are hashed again against its own body right before it turns public: the verify of the
+    # draft phase is not carried across the attest step (the O1 lens C2).
+    $want = @{}
+    foreach ($m in [regex]::Matches($draft[0].body, '(?m)^sha256:\s*([0-9a-f]{64})\s\s(\S+)\s*$')) { $want[$m.Groups[2].Value] = $m.Groups[1].Value }
+    if ($want.Count -lt 1) { throw "flip: the draft body of $TagName names no sha256 line" }
+    $flipDl = Join-Path ([System.IO.Path]::GetTempPath()) "multivoid-relflip-$($tag.N)"
+    if (Test-Path $flipDl) { Remove-Item -Recurse -Force $flipDl }
+    New-Item -ItemType Directory $flipDl | Out-Null
+    gh release download $TagName --repo $Repo --dir $flipDl | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw 'flip: the draft download failed' }
+    foreach ($name in $want.Keys) {
+        $got = (Get-FileHash -Algorithm SHA256 (Join-Path $flipDl $name)).Hash.ToLowerInvariant()
+        if ($got -ne $want[$name]) { throw "flip: $name is $got on the draft, its body says $($want[$name])" }
+        Write-Host "flip: $name still $got"
+    }
     Invoke-FlipAndReadBack
     return
 }
 if (-not $ArtifactDir) { throw '-Phase draft needs -ArtifactDir' }
 if (-not $AttestDir)   { throw '-Phase draft needs -AttestDir' }
+# An absolute path, so .NET's zip calls and PowerShell's agree on where it is; and a folder of its own, never a
+# root, since it is emptied before use.
+$AttestDir = [System.IO.Path]::GetFullPath((Join-Path (Get-Location).Path $AttestDir))
+if ((Split-Path -Leaf $AttestDir) -ne '_attest') { throw "-AttestDir must be a folder named _attest, not '$AttestDir'" }
 
 # --- Assets: ONE zip, assembled from the artifact payload (UE4SS_ARC 7.4c/8.3) --
 # The artifact carries the tagged cacheless rebuild's main.dll; the zip is

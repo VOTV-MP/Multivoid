@@ -23,9 +23,12 @@ From b366 on, the zip, `main.dll` and `main.dll.sig` are also attested by the re
 before the release turns public: the publish job makes the DRAFT and verifies it, attests the
 three files (`actions/attest`, Sigstore), and only then flips the draft. A failed attest leaves a
 draft, never a public release without its attestation. Anyone checks a file with
-`gh attestation verify <file> --repo VOTV-MP/Multivoid --signer-workflow VOTV-MP/Multivoid/.github/workflows/release-core.yml`;
-the signer is pinned because `--repo` alone accepts any workflow of the repository. A release
-before b366 carries no attestation and fails that check like any other file.
+`gh attestation verify <file> --repo VOTV-MP/Multivoid --signer-workflow VOTV-MP/Multivoid/.github/workflows/release-core.yml@refs/heads/main`;
+the signer is pinned to the release workflow on `main`, because `--repo` alone accepts any
+workflow of the repository and a signer without its ref accepts a branch copy of it. A release
+before b366 carries no attestation and fails that check like any other file. A tag is run by
+the trampoline AS IT STANDS AT THAT TAG, so a tag cut before the attestation landed lacks its
+permissions and its run fails at the start, before any draft.
 
 Build numbers are minted in one place, the append-only, human-written ledger
 `.github/ci/LEDGER.tsv`. A tag or a release page is a deletable platform object and a drift
