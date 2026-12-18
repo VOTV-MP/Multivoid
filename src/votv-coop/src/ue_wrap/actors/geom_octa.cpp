@@ -79,9 +79,7 @@ bool CallFireFinishNotify(void* octa) {
     void* fn = octa ? R::FindDispatchFunction(R::ClassOf(octa), kFireFinish, nullptr) : nullptr;
     ParamFrame f(fn);
     if (!fn || !f.valid()) return false;
-    // The name `finish`, resolved once.
-    static R::FName name{};
-    if (name.ComparisonIndex == 0 && name.Number == 0) name = fname_utils::StringToFName(L"finish");
+    static const R::FName name = fname_utils::StringToFName(L"finish");
     return f.SetRaw(L"NotifyName", &name, sizeof(name)) && Call(octa, f);
 }
 

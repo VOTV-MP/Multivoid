@@ -13,7 +13,6 @@
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
 
-#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <string>
@@ -41,11 +40,7 @@ void* g_classes[static_cast<size_t>(Kind::Count)] = {};
 // from the first hook a loading world builds and never matches a freed class by its address.
 R::FName g_classNames[static_cast<size_t>(Kind::Count)] = {};
 bool     g_namesResolved   = false;
-bool     g_namesLatchedOff = false;
-int      g_nameAttempts    = 0;
-// The conversion a mint dispatches is the engine's own, loaded before any session, so a mint still
-// failing after this many passes is a build where it is broken, not a wait.
-constexpr int kMaxNameAttempts = 600;
+bool     g_namesLatchedOff = false;   // a refused mint: said once, and no hook is judged this process
 
 // A bool UPROPERTY's storage is a byte offset plus a bit mask: several flags pack into one byte, so
 // a raw byte read cannot attribute a value to one flag.
@@ -96,16 +91,8 @@ bool         g_saidNoCodeLib   = false;
 // and the library gates nothing.
 class_ready::Group* g_main = nullptr;
 class_ready::Group* g_codeLib = nullptr;
-// The name mint is not a class wait (it needs a dispatch), so EnsureResolved keeps its one-second pace.
-uint64_t g_nextNameTryMs = 0;
-
 // Everything the wrapper needs: the main group ready (members, player field, engine verbs) and the minted names.
 bool Resolved() { return g_namesResolved && class_ready::IsReady(g_main); }
-
-uint64_t NowMs() {
-    return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::steady_clock::now().time_since_epoch()).count());
-}
 
 bool ReadBool(const void* obj, const BoolField& f) {
     if (!obj || !f.resolved()) return false;
@@ -274,12 +261,10 @@ bool ResolveNames() {
     R::FName minted[static_cast<size_t>(Kind::Count)] = {};
     for (size_t i = 0; i < static_cast<size_t>(Kind::Count); ++i) {
         minted[i] = ue_wrap::fname_utils::StringToFName(kClassNames[i]);
-        if (minted[i].ComparisonIndex != 0) continue;   // None: the mint did not dispatch
-        if (++g_nameAttempts >= kMaxNameAttempts) {
-            g_namesLatchedOff = true;
-            UE_LOGE("hook: the class name '%ls' did not mint in %d passes -- no hook is judged, mirrored "
-                    "or tied for the rest of this process", kClassNames[i], g_nameAttempts);
-        }
+        if (minted[i].ComparisonIndex != 0) continue;
+        g_namesLatchedOff = true;   // None: the name constructor was refused at boot, and no session runs
+        UE_LOGE("hook: the class name '%ls' did not mint -- no hook is judged, mirrored or tied for the rest of "
+                "this process", kClassNames[i]);
         return false;
     }
     for (size_t i = 0; i < static_cast<size_t>(Kind::Count); ++i) g_classNames[i] = minted[i];
@@ -289,14 +274,7 @@ bool ResolveNames() {
 
 bool EnsureResolved() {
     if (!g_main) WatchGroups();
-    // The names are no class: the mint needs a dispatch, so it is asked once a second until it takes.
-    if (!g_namesResolved && !g_namesLatchedOff) {
-        const uint64_t now = NowMs();
-        if (now >= g_nextNameTryMs) {
-            g_nextNameTryMs = now + 1000;
-            ResolveNames();
-        }
-    }
+    ResolveNames();
     return Resolved();
 }
 

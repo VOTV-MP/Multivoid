@@ -87,9 +87,9 @@ bool EnsureMaterialFns() {
     return g_setScalarFn != nullptr;
 }
 
-// The two parameter names, converted once. StringToFName DISPATCHES ProcessEvent, so converting a
-// literal per call would put an engine dispatch in front of every scalar write -- two per dab
-// replayed. The drone's dust parameter is cached the same way and for the same reason.
+// The two parameter names, converted once: a name kept is two integers, where a literal converted per call is a
+// name-pool lookup in front of every scalar write -- two per dab replayed. The drone's dust parameter is cached
+// the same way.
 R::FName NameOnce(R::FName& slot, const wchar_t* name) {
     if (slot.ComparisonIndex == 0 && slot.Number == 0) slot = fname_utils::StringToFName(name);
     return slot;

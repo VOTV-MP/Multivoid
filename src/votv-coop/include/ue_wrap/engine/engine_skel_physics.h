@@ -39,7 +39,7 @@ bool ReadAnyBodyAwake(void* primitiveComponent, bool& awake);
 bool SetCollisionResponseToChannel(void* primitiveComponent, uint8_t channel, uint8_t response);
 int GetCollisionResponseToChannel(void* primitiveComponent, uint8_t channel);
 
-// The FName of a bone, interned once (Conv_StringToName allocates); false when the name table is not ready. The overloads
+// The FName of a bone, interned once; false when the name could not be made. The overloads
 // below that take the FName skip the per-call name lookup, for a caller that reads or writes one bone on every packet.
 bool InternBoneName(const wchar_t* boneName, reflection::FName& out);
 

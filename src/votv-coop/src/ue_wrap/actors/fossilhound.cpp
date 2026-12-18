@@ -100,15 +100,7 @@ bool EnterPerViewerLoop(void* hound) {
 // never held: the host asks this for every NPC on every pose send.
 void* HoundMesh(void* actor) {
     if (!actor || !R::IsLive(actor)) return nullptr;
-    static R::FName sName{};
-    static bool sResolved = false;
-    if (!sResolved) {
-        if (!fname_utils::Resolved()) return nullptr;
-        const R::FName name = fname_utils::StringToFName(P::name::NpcClass_Fossilhound);
-        if (name.ComparisonIndex == 0 && name.Number == 0) return nullptr;  // NAME_None: not latched, asked again
-        sName = name;
-        sResolved = true;
-    }
+    static const R::FName sName = fname_utils::StringToFName(P::name::NpcClass_Fossilhound);   // NAME_None never matches a class
     int hops = 0;
     for (void* cls = R::ClassOf(actor); cls && hops < 16; cls = R::SuperStructOf(cls), ++hops) {
         const R::FName& n = R::NameOf(cls);

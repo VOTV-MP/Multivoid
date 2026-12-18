@@ -45,8 +45,7 @@ const wchar_t* ItemClass(uint8_t item);
 // The item a hold name is, compared without case (an FName keeps its first spelling), or -1.
 int ItemOfHoldName(const std::wstring& name);
 
-// Resolve the class name. Dispatches the string-to-name conversion, so call it from a top-level game-thread pass, never
-// from inside a hook. Idempotent; true once resolved.
+// Resolve the class name. Idempotent; true once resolved, false when the name could not be made.
 bool ResolveNames();
 
 // True iff `obj` is a rig (prop_miner_C or a subclass). False before ResolveNames. Game thread.

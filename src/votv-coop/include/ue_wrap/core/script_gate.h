@@ -101,11 +101,11 @@ bool Unwatch(const facts::Resolved& fn, int tag, PreFn pre, PostFn post);
 // live only once NameWatchLive says so. Any thread.
 bool WatchName(const facts::Function& row, int tag, PreFn pre, PostFn post);
 
-// The names resolve on the game thread (the string-to-name conversion dispatches ProcessEvent), so a name
-// watch is inert until ResolvePendingNames has run; registration posts one attempt and a game-thread tick
-// drives the rest. The name resolves whatever it spells, since the conversion adds it, so a Declared
-// row's class is asked too, at the resolve when it is loaded, else when the class set next moves: one that
-// declares no such function, or declares it native, kills the watch, logged.
+// A name watch is inert until ResolvePendingNames has run on the game thread; registration posts one
+// attempt and a game-thread tick drives the rest. The name resolves whatever it spells, since the
+// constructor adds it, so a Declared row's class is asked too, at the resolve when it is loaded, else
+// when the class set next moves: one that declares no such function, or declares it native, kills the
+// watch, logged.
 void ResolvePendingNames();
 
 // Retire a name watch given its row, tag and callbacks; false when none matches. Its slot stays keyed, so

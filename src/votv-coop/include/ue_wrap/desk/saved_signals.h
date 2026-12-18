@@ -54,7 +54,7 @@ bool ReadRowKey(int32_t index, RowKey& out);
 
 // Reflected gamemode.saveSignal(row, new=false, checkOnly=false,
 // daq=row.downloadedAtQuality, selfQuality=true) -- the native append. NotNow when the game cannot
-// be asked (no gamemode, the verb or the name library unresolved); Refused when it said no (succ=false,
+// be asked (no gamemode, or the verb unresolved); Refused when it said no (succ=false,
 // the validity gate) or the row cannot be put to it; the reason in `why` (ue_wrap/core/row_apply.h).
 ue_wrap::RowApply ApplySaveSignal(const ue_wrap::signal_dynamic::Row& row);
 

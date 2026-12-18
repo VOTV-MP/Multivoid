@@ -38,8 +38,7 @@ bool    g_valid     = false;  // a build produced a usable catalog
 // A failed build is not one thing, and treating it as one is wrong in BOTH directions:
 //   HARD -- a verdict about LAYOUT or DATA (the price gate disagreed, duplicate row keys,
 //           row-struct members missing). Retrying cannot change the answer, so latch it forever.
-//   SOFT -- something not there YET: the table not loaded or still loading, or a member name the
-//           engine cannot convert until Kismet is up. Retrying is right, but the retry runs
+//   SOFT -- something not there YET: the table not loaded or still loading. Retrying is right, but the retry runs
 //           FindObject, a full GUObjectArray walk that renders an FName per object; with no latch at
 //           all on this path a host with a pending order can re-walk the whole array once per order
 //           per frame. So: retry, on a wall-clock throttle.
@@ -180,13 +179,6 @@ void Build() {
     // to a slower path rather than to a false INVALID.
     const std::wstring mangled = DT::MemberName(rowStruct, L"price_");
 
-    // The column getter takes its member by name, and the engine's name conversion answers None until
-    // Kismet is up: a read that failed for that alone is not yet a verdict.
-    const R::FName probe = ue_wrap::fname_utils::StringToFName(L"price");
-    if (probe.ComparisonIndex == 0 && probe.Number == 0) {
-        g_rows.clear();
-        return;  // SOFT
-    }
     std::vector<int32_t> colPrices;
     if ((mangled.empty() || !ReadPriceColumn(table, mangled, colPrices)) &&
         !ReadPriceColumn(table, L"price", colPrices)) {

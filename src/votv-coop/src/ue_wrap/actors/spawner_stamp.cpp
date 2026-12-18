@@ -63,15 +63,14 @@ struct Entry {
 Entry g_entries[kRowCount];
 int   g_failures = 0;
 
-// The row of `cls`, or -1. A row's name converts once, after the string library is up (the engine's name pool is
-// process-wide, so it holds across worlds); it is asked once only, so a conversion that failed is not asked again
-// on every spawn. A row with no converted name is compared by rendering the class's, so a class with a row is never
-// passed over for want of its FName.
+// The row of `cls`, or -1. A row's name converts once (the engine's name pool is process-wide, so it holds across
+// worlds); it is asked once only, so a conversion that failed is not asked again on every spawn. A row with no
+// converted name is compared by rendering the class's, so a class with a row is never passed over for want of its FName.
 int RowOf(void* cls) {
     const R::FName& name = R::NameOf(cls);
     for (int i = 0; i < kRowCount; ++i) {
         R::FName& rowName = g_rowNames[i];
-        if (!g_rowAsked[i] && fname_utils::Resolved()) {
+        if (!g_rowAsked[i]) {
             g_rowAsked[i] = true;
             rowName = fname_utils::StringToFName(kRows[i].cls);
         }

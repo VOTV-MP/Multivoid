@@ -149,7 +149,7 @@ int CollectSkeletonBonePoints(void* skelMeshComp, std::vector<BonePoint>& out) {
 
 bool GetBoneWorldLocationByName(void* skelMeshComp, const wchar_t* boneName, FVector& outLoc) {
     // The HOT-PATH-SAFE by-name variant: ONE GetSocketLocation dispatch per call. The
-    // bone FName comes from the global name table (Conv_StringToName, cached per
+    // bone FName comes from the global name table (the native constructor, cached per
     // distinct name below -- 'head' etc. are single GNames entries shared by every
     // mesh), NOT from a skeleton enumeration, which would walk the whole skeleton
     // per call. NOTE:
@@ -165,7 +165,7 @@ bool GetBoneWorldLocationByName(void* skelMeshComp, const wchar_t* boneName, FVe
         fn = it->second;
     } else {
         fn = ue_wrap::fname_utils::StringToFName(boneName);
-        if (fn.ComparisonIndex == 0 && fn.Number == 0) return false;  // GNames not ready -- retry next call
+        if (fn.ComparisonIndex == 0 && fn.Number == 0) return false;  // the name could not be made
         sNames.emplace(boneName, fn);
     }
     return GetBoneWorldLocation(skelMeshComp, fn, outLoc);

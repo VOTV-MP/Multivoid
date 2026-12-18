@@ -165,11 +165,9 @@ void* DynMatOf(void* obj) {
     return mat && R::IsLive(mat) ? mat : nullptr;
 }
 
-// The material's texture parameter's name: an FName is process-stable, so it is kept once a conversion has made one. A zero
-// result (the conversion failed) is not kept and is asked again on the next call; the callers refuse a zero name.
+// The material's texture parameter's name: an FName is process-stable, so it is made once; the callers refuse a zero name.
 R::FName TexName() {
-    static R::FName s_tex{};
-    if (s_tex.ComparisonIndex == 0 && fname_utils::Resolved()) s_tex = fname_utils::StringToFName(L"tex");
+    static const R::FName s_tex = fname_utils::StringToFName(L"tex");
     return s_tex;
 }
 
@@ -180,7 +178,7 @@ bool WriteTexture(void* obj, void* texture) {
     if (!PieceOf(obj, piece)) return false;
     void* const mat = DynMatOf(obj);
     void* const fn = mat ? R::FindDispatchFunctionCached(R::ClassOf(mat), L"SetTextureParameterValue") : nullptr;
-    if (!fn || !fname_utils::Resolved()) return false;
+    if (!fn) return false;
     ParamFrame f(fn);
     if (!f.valid() || f.ParamOffset(L"ParameterName") < 0 || f.ParamOffset(L"Value") < 0) return false;
     const R::FName name = TexName();
@@ -198,7 +196,7 @@ bool ReadTexture(void* obj, void*& texture) {
     void* const mat = DynMatOf(obj);
     if (!mat) return false;
     void* const fn = R::FindDispatchFunctionCached(R::ClassOf(mat), L"K2_GetTextureParameterValue");
-    if (!fn || !fname_utils::Resolved()) return false;
+    if (!fn) return false;
     ParamFrame f(fn);
     if (!f.valid() || f.ParamOffset(L"ParameterName") < 0 || f.ParamOffset(L"ReturnValue") < 0) return false;
     const R::FName name = TexName();
@@ -219,7 +217,7 @@ bool DefaultTexture(void* obj, void*& texture) {
     void* const create = libraryClass ? R::FindFunction(libraryClass, L"CreateDynamicMaterialInstance") : nullptr;
     void* const midClass = R::FindClass(L"MaterialInstanceDynamic");
     void* const read = midClass ? R::FindFunction(midClass, L"K2_GetTextureParameterValue") : nullptr;
-    if (!parent || !library || !create || !read || !fname_utils::Resolved()) return false;
+    if (!parent || !library || !create || !read) return false;
     ParamFrame make(create);
     if (!make.valid() || make.ParamOffset(L"Parent") < 0 || make.ParamOffset(L"ReturnValue") < 0) return false;
     if (make.ParamOffset(L"WorldContextObject") >= 0) make.Set<void*>(L"WorldContextObject", obj);

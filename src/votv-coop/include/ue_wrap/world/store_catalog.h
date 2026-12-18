@@ -31,12 +31,8 @@ struct Row {
     int32_t          price = 0;        // its `price` member, gate-verified
     reflection::FName key{};           // the RowMap key, kept as an FName rather than re-minted
                                        // from a string: the commit path has to stamp it into the
-                                       // item (the table stores "None"), and round-tripping it
-                                       // through `StringToFName` was both a ProcessEvent PER ITEM
-                                       // and a SILENT failure -- that helper returns NAME_None when
-                                       // Kismet is unresolved, which is exactly the state this
-                                       // change exists to stop shipping. The walk already reads
-                                       // this value; it used to throw it away.
+                                       // item (the table stores "None"), and the walk already reads
+                                       // this value.
 };
 
 // Build the catalog if it is not built, and report whether it is usable. False means the table did
@@ -76,8 +72,7 @@ bool ReadLayout(Layout& out);
 // Whether the catalog is refused for good -- a verdict about the loaded table or the walk: row struct
 // members missing, duplicate row keys, no RowStruct or no walkable RowMap, a price column unreadable or
 // of another length, or a price the column disagrees with. No row will ever be found in this process,
-// where a false Ready() alone may only mean "not built yet" (the table not found or still loading, or
-// the engine's name conversion not up).
+// where a false Ready() alone may only mean "not built yet" (the table not found or still loading).
 bool Refused();
 
 }  // namespace ue_wrap::store_catalog

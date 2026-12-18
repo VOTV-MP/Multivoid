@@ -54,9 +54,9 @@ void SetEnabled(NameWatch& w, bool on) {
     w.enabled.store(on, std::memory_order_release);
 }
 
-// A name watch, class-scoped when `className` is set. A name's key is its FName, unknown until the
-// game thread converts it; until then the watch is a record in the list and holds no keyed slot, and
-// the resolve gives it its one entry in the table.
+// A name watch, class-scoped when `className` is set. A name's key is its FName, made by the game-thread
+// resolve; until then the watch is a record in the list and holds no keyed slot, and the resolve gives it
+// its one entry in the table.
 bool WatchNameScoped(const wchar_t* className, const wchar_t* name, int tag, PreFn pre, PostFn post) {
     if (!name || !*name || (className && !*className) || (!pre && !post)) return false;
     if (RefusedUninstalled("WatchName")) return false;
@@ -254,15 +254,14 @@ void ResolvePendingNames() {
     if (!GT::IsGameThread()) return;
     JudgeWaitingClasses();
     if (g_namesPending.load(std::memory_order_acquire) == 0) return;
-    // The string-to-name conversion dispatches ProcessEvent, so it runs OUTSIDE the registration
-    // mutex: a registration reached from inside that dispatch would otherwise wait on itself.
+    // The name conversion runs OUTSIDE the registration mutex.
     // The records are stable, so the walk needs no copy; the mutex is taken only to give a record its entry.
     const int n = g_nameListCount.load(std::memory_order_acquire);
     for (int j = 0; j < n; ++j) {
         NameWatch& w = g_nameList[j];
         if (StateOf(w) != NameState::Pending) continue;
         const R::FName f = ue_wrap::fname_utils::StringToFName(w.name);
-        if (f.ComparisonIndex == 0) continue;   // not yet; the next tick retries
+        if (f.ComparisonIndex == 0) continue;   // a refused constructor: no session runs, the record stays pending
         // A class-scoped watch goes live only with its class's name resolved too.
         R::FName c{};
         if (w.className) {

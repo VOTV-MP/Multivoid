@@ -34,7 +34,6 @@ bool g_namesMade = false;
 
 bool MakeNames() {
     if (g_namesMade) return true;
-    if (!ue_wrap::fname_utils::Resolved()) return false;
     for (int i = 0; i < kClassCount; ++i) g_names[i] = ue_wrap::fname_utils::StringToFName(kClassNames[i]);
     g_namesMade = true;
     return true;

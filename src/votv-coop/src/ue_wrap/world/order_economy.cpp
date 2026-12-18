@@ -261,9 +261,8 @@ bool BuildOrder(const OrderData& order, float etaSeconds, std::vector<uint8_t>& 
         // produce an item that is NOT what the host's own purchase produces, and would strand the
         // identity the forward is keyed on.
         //
-        // The FName comes from the catalog's own RowMap key, not from `StringToFName`: that helper
-        // is a ProcessEvent dispatch PER ITEM and returns NAME_None SILENTLY when Kismet is
-        // unresolved, i.e. it could re-create the exact defect above without a word in the log.
+        // The FName comes from the catalog's own RowMap key, not from `StringToFName`: the walk already
+        // holds it.
         *reinterpret_cast<R::FName*>(base + nameOff) = row->key;
     }
 
@@ -319,8 +318,8 @@ bool BuildQueuedOrder(const QueuedOrder& order, std::vector<uint8_t>& itemsBuf, 
             void* cls = (objectOff >= 0 && !it.cls.empty()) ? object_index::ClassByName(it.cls.c_str()) : nullptr;
             if (!cls || (!it.asProp.empty() && asPropOff < 0)) { ++left; continue; }
             if (!it.asProp.empty()) {
-                // The name through Kismet, which answers None while it is not up: then the whole order
-                // waits rather than build the generic prop_C this item's asProp names.
+                // A name that cannot be made stops the whole order rather than build the generic prop_C this
+                // item's asProp names.
                 const R::FName ap = fname_utils::StringToFName(it.asProp);
                 if (ap.ComparisonIndex == 0 && ap.Number == 0) return false;
                 *reinterpret_cast<R::FName*>(base + asPropOff) = ap;

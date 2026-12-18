@@ -9,7 +9,6 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/world/world_singleton.h"
 
-#include <chrono>
 #include <cstring>
 
 namespace ue_wrap::saved_signals {
@@ -24,11 +23,6 @@ struct TArrayView { uint8_t* data; int32_t num; int32_t max; };
 int32_t g_offSavedSignals = -1;  // mainGamemode_C::savedSignals_0, resolved by name
 void* g_saveSignalFn = nullptr;
 void* g_deleteSignalFn = nullptr;
-
-// The name library saveSignal's row is minted with: a default object, an instance, so it keeps its own 2 s pace.
-// Asked per apply, its resolve would walk the object array on every tick a missing library keeps a row parked.
-bool g_nameLib = false;
-std::chrono::steady_clock::time_point g_nextNameLibTry{};
 
 TArrayView* Rows() {
     void* gm = world_singleton::Gamemode();
@@ -66,13 +60,6 @@ bool EnsureResolved() {
         static const wchar_t* const kNames[] = {L"mainGamemode_C"};
         g_group = class_ready::Watch(kNames, 1, &OnReady, &OnGone, nullptr);
     }
-    if (!g_nameLib) {
-        const auto now = std::chrono::steady_clock::now();
-        if (now >= g_nextNameLibTry) {
-            g_nextNameLibTry = now + std::chrono::seconds(2);
-            g_nameLib = ue_wrap::fname_utils::Resolved();
-        }
-    }
     return class_ready::IsReady(g_group);
 }
 
@@ -103,14 +90,12 @@ bool ReadRowKey(int32_t index, RowKey& out) {
 
 RowApply ApplySaveSignal(const SD::Row& row) {
     using Res = RowApplyResult;
-    // The three the game cannot be asked yet: no world, the verb not found in it, or the name library
-    // not found (until it is, every name fails, whatever the row holds).
+    // The two the game cannot be asked yet: no world, or the verb not found in it.
     void* gm = world_singleton::Gamemode();
     if (!gm) return {Res::NotNow, "no gamemode"};
     if (!g_saveSignalFn) return {Res::NotNow, "saveSignal not resolved"};
-    if (!g_nameLib) return {Res::NotNow, "the name library not resolved"};
-    // Every other failure is final for the row: the verb's layout and the name library are fixed for
-    // the process, so what fails here fails on every try.
+    // Every other failure is final for the row: the verb's layout is fixed for the process, so what fails here
+    // fails on every try.
     ue_wrap::ParamFrame f(g_saveSignalFn);
     if (!f.valid()) return {Res::Refused, "saveSignal's parameter frame could not be built"};
     uint8_t sig[SD::kStride];

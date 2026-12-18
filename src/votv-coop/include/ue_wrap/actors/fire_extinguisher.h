@@ -19,8 +19,7 @@
 
 namespace ue_wrap::fire_extinguisher {
 
-// Resolve the two class names. Dispatches the string-to-name conversion, so call it from a
-// top-level game-thread pass, never from inside a hook. Idempotent; true once resolved.
+// Resolve the two class names. Idempotent; true once resolved, false when a name could not be made.
 bool ResolveNames();
 
 // True once ResolveNames has succeeded. Game thread.

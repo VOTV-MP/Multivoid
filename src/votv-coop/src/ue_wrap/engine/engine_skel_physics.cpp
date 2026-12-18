@@ -26,8 +26,7 @@ void* FnOn(void* component, const wchar_t* name) {
     return R::FindDispatchFunctionCached(R::ClassOf(component), name);
 }
 
-// The bone's FName, interned once per distinct name (Conv_StringToName allocates). False when the name
-// table is not ready, so the caller retries on its next call.
+// The bone's FName, interned once per distinct name. False when the name could not be made.
 bool BoneFName(const wchar_t* boneName, R::FName& out) {
     static std::unordered_map<std::wstring, R::FName> sNames;
     auto it = sNames.find(boneName);

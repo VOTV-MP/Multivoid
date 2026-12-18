@@ -22,8 +22,7 @@
 namespace ue_wrap::broom {
 
 // Resolve the names a broom is known by: its class, its ubergraph and the notify name that starts
-// a stroke. Dispatches the string-to-name conversion, so call it from a top-level game-thread pass,
-// never from inside a hook. Idempotent; true once resolved.
+// a stroke. Idempotent; true once resolved, false when a name could not be made.
 bool ResolveNames();
 
 // True iff `obj` is a broom (prop_broom_C or a subclass). False before ResolveNames. Game thread.

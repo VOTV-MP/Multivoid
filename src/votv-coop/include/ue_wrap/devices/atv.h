@@ -176,8 +176,7 @@ const char* SpawnFailText(SpawnFail why);
 // uses this when the host announces an ATV (AtvSpawn) that this peer does not hold.
 // `className` is validated to descend from ATV_C (trust boundary -- a peer could send any string).
 // Returns the spawned actor, or nullptr on resolve/spawn failure; nullptr WITHOUT spawning anything
-// when `key` is empty, the class has no key property, or the key does not convert to a name (the
-// string library not yet resolved included: ask fname_utils::Resolved() first to tell "not yet"). The
+// when `key` is empty, the class has no key property, or the key does not convert to a name. The
 // key is read back after the finish, exactly (the index and the prune file key case-sensitively): a
 // mirror born under another key is destroyed and nullptr returned. `why` (optional) names the failed
 // step; `bornKey` (optional) receives the key the read-back found on a KeyMismatch. Game thread only.

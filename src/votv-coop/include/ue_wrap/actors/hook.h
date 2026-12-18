@@ -38,9 +38,8 @@ enum class Kind : uint8_t {
 // offset would write into whatever now lives there. Game thread.
 bool EnsureResolved();
 
-// Mint the Kinds' class names, once per process. EnsureResolved mints them too; a seam that must judge
-// a hook before any hook class has loaded mints them where it installs. Game thread: the mint
-// dispatches.
+// Mint the Kinds' class names, once per process; a refused mint is said once and latches. EnsureResolved mints them too;
+// a seam that must judge a hook before any hook class has loaded mints them where it installs. Game thread.
 bool ResolveNames();
 
 // `actor`'s Kind, or Count when it is not a deployable hook. An EXACT class compare, not a descent
