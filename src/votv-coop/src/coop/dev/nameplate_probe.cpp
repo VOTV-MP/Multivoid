@@ -19,7 +19,7 @@ namespace {
 
 constexpr const char* kTag = "nameplate-probe";
 
-enum class Mode { Off, Glyphs, Cost, Fallback, FallbackFace };
+enum class Mode { Off, Glyphs, Cost, Fallback };
 
 Mode CurMode() {
     static const Mode m = [] {
@@ -27,7 +27,6 @@ Mode CurMode() {
         if (v == "glyphs") return Mode::Glyphs;
         if (v == "cost") return Mode::Cost;
         if (v == "fallback") return Mode::Fallback;
-        if (v == "fallbackface") return Mode::FallbackFace;
         return Mode::Off;
     }();
     return m;
@@ -70,8 +69,7 @@ void Invalid(const char* fmt, ...) {
 void Tick() {
     switch (CurMode()) {
         case Mode::Glyphs: detail::GlyphsTick(); return;
-        case Mode::Fallback: detail::FallbackTick(false); return;
-        case Mode::FallbackFace: detail::FallbackTick(true); return;
+        case Mode::Fallback: detail::FallbackTick(); return;
         case Mode::Cost:
         case Mode::Off: return;
     }

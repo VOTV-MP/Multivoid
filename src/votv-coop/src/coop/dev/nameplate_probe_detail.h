@@ -20,10 +20,9 @@ void Fact(const char* fmt, ...);
 void Pass(const char* fmt, ...);
 void Invalid(const char* fmt, ...);
 
-// The arms: glyphs and fallback from the frame tail, cost with the session, each while the row selects it. `fallback` builds
-// its run-time font on the faces' FontFilename; `faceAsset` also gives each face a UFontFace (SourceFilename, Stream).
+// The arms: glyphs and fallback from the frame tail, cost with the session, each while the row selects it.
 void GlyphsTick();
-void FallbackTick(bool faceAsset);
+void FallbackTick();
 void CostTick(coop::net::Session& session);
 
 // ---- the sample rows (nameplate_probe_glyphs.cpp), shared by the glyphs and fallback arms --------------------------------------

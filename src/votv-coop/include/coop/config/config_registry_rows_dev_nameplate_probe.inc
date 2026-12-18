@@ -2,7 +2,7 @@
 // Included by config_registry_rows_dev_siblings.inc at its end, as _dev_browser_filter.inc is, so the row keeps its place in
 // every expansion of the list. The entry forms are config_registry_rows.inc's.
 
-CFG_ENUM(nameplate_probe, "nameplate_probe", "dev", "off", "off|glyphs|cost|fallback|fallbackface", "VOTVCOOP_NAMEPLATE_PROBE",
+CFG_ENUM(nameplate_probe, "nameplate_probe", "dev", "off", "off|glyphs|cost|fallback", "VOTVCOOP_NAMEPLATE_PROBE",
     "Measure probe, and it WRITES (widgets, spawned objects, the frame limit and vsync it gives back). glyphs: solo at the "
     "main menu, adds one panel to the viewport with a row per script (Latin, Cyrillic, Greek, Arabic, Hebrew, Thai, CJK, Hangul, "
     "Kana, Devanagari, an emoji), each nick drawn in the game's font_ui and in Roboto; it logs each row's text, font and drawn "
@@ -13,5 +13,4 @@ CFG_ENUM(nameplate_probe, "nameplate_probe", "dev", "off", "off|glyphs|cost|fall
     "draw size. Says `rig: VERDICT nameplate-probe PASS` once it has run, INVALID when it could not, when the frame stayed "
     "at 60 fps with the cap lifted, or when a world plate did not draw. fallback: solo at the main menu, builds a UFont at run "
     "time (the game's font_ui faces plus one sub-typeface per script group, each pointing at a Windows font file by path) and "
-    "draws the glyph rows in font_ui, that font and Roboto, with a screenshot; fallbackface does the same with each face also "
-    "carried by a UFontFace. A measure: it judges nothing else.")
+    "draws the glyph rows in font_ui, that font and Roboto, with a screenshot. A measure: it judges nothing else.")
