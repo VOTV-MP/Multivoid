@@ -263,7 +263,7 @@ before its canonical goes, where the host's empty rows had emptied it on every p
 merely reuses the key keeps its own rows `[?]` (`coop/dev/drive_box_drill`, a drive box through the inventory and its
 `reuse` arm; the reds, `drive_box_restore_off` and `drive_box_placed_gate_off`, leave the placed box empty and fill the
 new one). A box's record carries its 16 rows as signals, past the hand lane's old bound of 8, so a held
-box's record was refused; the bound is 16 rows and 12 KB (16 rows at the wire's caps weigh 9.5 KB). A slot freezes the drive it takes, and only a
+box's record was refused; the bound is 16 rows and the record's 32 KB ceiling (16 rows at the wire's caps weigh 9.5 KB). A slot freezes the drive it takes, and only a
 grab takes one out -- the drive ejects itself, and the grab unfreezes it -- so a peer applying
 another's eject leaves the unfreeze to that grab's own hold, which reaches the drive through the prop
 lane: its first pose unfreezes the copy, and its release leaves the holder's flags
