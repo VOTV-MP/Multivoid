@@ -269,8 +269,6 @@ void DrawBubble(ImDrawList* dl, const coop::nameplate::Plate& p) {
 }
 
 void DrawBubbles() {
-    // The plates are hidden by the player's own pref, and so are the bubbles that stand on them.
-    if (!coop::nameplate::LocalVisible()) return;
     coop::nameplate::Snapshot ns;
     coop::nameplate::GetSnapshot(ns);
     if (ns.count <= 0) return;

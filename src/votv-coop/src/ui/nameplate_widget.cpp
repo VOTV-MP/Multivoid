@@ -11,7 +11,6 @@
 #include "ui/multiplayer_menu.h"
 #include "ui/native_screen.h"
 #include "ui/scale.h"
-#include "ui/voice_icons.h"
 
 #include "ue_wrap/core/gc_pin.h"
 #include "ue_wrap/core/log.h"
@@ -191,7 +190,22 @@ FLinearColor FillColour(int kind) {
     }
 }
 
-// The voice badge: the state's own words, green while a voice is heard and grey when it is off or muted.
+// The voice badge's glyph, after a space: the emoji block, drawn by the system's emoji face through the font fallback
+// (ue_wrap/engine/font_fallback), monochrome, so it takes the text block's colour. Empty for no badge.
+const wchar_t* BadgeGlyph(coop::voice_chat::VoiceIcon icon) {
+    using VI = coop::voice_chat::VoiceIcon;
+    switch (icon) {
+        case VI::Talking:      return L" \U0001F3A4";   // microphone
+        case VI::Whispering:   return L" \U0001F509";   // speaker, one wave
+        case VI::MicMuted:     return L" \U0001F507";   // speaker, muted
+        case VI::Disabled:     return L" \U0001F6AB";   // prohibited
+        case VI::Disconnected: return L" \U0001F50C";   // plug
+        case VI::Radio:        return L" \U0001F4FB";   // radio
+        default:               return L"";
+    }
+}
+
+// The voice badge's colour: green while a voice is heard and grey when it is off or muted.
 FLinearColor BadgeColour(coop::voice_chat::VoiceIcon icon) {
     const bool heard = icon == coop::voice_chat::VoiceIcon::Talking || icon == coop::voice_chat::VoiceIcon::Whispering;
     return heard ? NS::Srgb(120, 235, 140) : NS::Srgb(150, 155, 162);
@@ -226,9 +240,7 @@ void Apply(Plate& p, const coop::nameplate::Plate& pl) {
     if (pl.voiceIcon != p.icon) {
         p.icon = pl.voiceIcon;
         const auto icon = static_cast<coop::voice_chat::VoiceIcon>(pl.voiceIcon);
-        const std::string label = icon == coop::voice_chat::VoiceIcon::None ? std::string()
-                                                                           : std::string(" ") + ui::voice_icons::Label(icon);
-        E::SetWidgetText(p.badge, coop::text::FromUtf8Lossy(label.c_str()).c_str());
+        E::SetWidgetText(p.badge, BadgeGlyph(icon));
         E::SetTextBlockColorDispatch(p.badge, BadgeColour(icon));
     }
 
@@ -301,8 +313,8 @@ void Tick() {
         return;
     }
 
-    // Nothing shows while the pause menu is up (the overlay's own rule), or while this player hides plates.
-    const bool suppressed = coop::multiplayer_menu::IsPauseMenuOpen() || !coop::nameplate::LocalVisible();
+    // Nothing shows while the pause menu is up (the overlay's own rule). A slot hidden by its own pref is not in the snapshot.
+    const bool suppressed = coop::multiplayer_menu::IsPauseMenuOpen();
     FVector2D viewport{};
     bool haveViewport = false;
     for (int s = 0; s < kMaxSlots; ++s) {
