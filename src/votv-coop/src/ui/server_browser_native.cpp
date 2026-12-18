@@ -274,7 +274,7 @@ bool BuildScreen(void* switcher) {
     if (void* footRow = Spawn(L"HorizontalBox", leftCol)) {
         // Sentence case: VOTV uppercases no button label anywhere.
         g_backBtn = BuildButton(footRow, backDonor, coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Back")).c_str(),
-                                ui::native_screen::kBtnFontPx);
+                                ui::native_screen::kPickListBtnPx);
         if (!g_backBtn) return false;
         NS::SetHSlot(NS::SlotOf(g_backBtn), 0.f, NS::kLeft, kCenter);
         // In Back's row, so the left column's height, which the list's height is reckoned from, does not move.

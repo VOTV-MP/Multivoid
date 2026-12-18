@@ -356,12 +356,12 @@ bool BuildScreen(void* switcher) {
     if (void* footRow = NS::Spawn(L"HorizontalBox", col)) {
         // Sentence case: VOTV uppercases no button label anywhere.
         g_backBtn = NS::BuildButton(footRow, backDonor, HR::Wide(l10n::T("Back")).c_str(),
-                                    NS::kBtnFontPx);
+                                    NS::kPickListBtnPx);
         g_status  = NS::AddText(footRow, L"", 16, kText, NS::kJustCenter, 1.f);
         // "Next", not "Host": this window no longer hosts, and a label promising the last step
         // while a second one follows is a lie the player notices at once.
         g_hostBtn = NS::BuildButton(footRow, backDonor, HR::Wide(l10n::T("Next")).c_str(),
-                                    NS::kBtnFontPx);
+                                    NS::kPickListBtnPx);
         if (!g_backBtn || !g_hostBtn ||
             !HR::BindEvents(g_backBtn, &OnChromeClicked) || !HR::BindEvents(g_hostBtn, &OnChromeClicked))
             return false;

@@ -47,6 +47,7 @@ FLinearColor RowBg();    // #313131 row fill, normal (Surfaces)
 FLinearColor RowSel();   // #400040 row fill, selected: the fill, never the text (Surfaces)
 FLinearColor Text();     // #FFFFFF body and labels, idle (Text)
 FLinearColor Accent();   // #FF7C00 section header, in-row button, interactive label (Text)
+FLinearColor BtnLabel(); // #FF8900 a standalone button's label (Text)
 FLinearColor Hover();    // #FFFF00 hover: the whole hover treatment (Text)
 FLinearColor Amber();    // #FFAA00 a sub-section's text (Metrics, Settings)
 FLinearColor Dim();      // #FFFFFF at alpha 0.5, a save slot's date line (Metrics, pick list)
@@ -147,10 +148,14 @@ bool PointerLit(bool hovered, bool selected);
 void ApplySelectableSkin(void* face, void* edge, bool hovered, bool selected);
 
 // A chrome UButton with an authored label, styled from a donor UButton: a real UButton, since
-// that is what carries the game's press and hover sounds. The label size is the donor's own,
-// measured: the game gives button_back's label font_ui at 20, and at 18 a pixel face reads as a
-// different font.
-inline constexpr int32_t kBtnFontPx = 20;
+// that is what carries the game's press and hover sounds. The label is font_ui in BtnLabel(); its
+// size is the shape of the game screen the caller's is built on (docs/votv-ui-style.md, Metrics).
+// The save slots' button band labels are 15.
+inline constexpr int32_t kPickListBtnPx = 15;
+// The Settings footer's and Back's labels are 12.
+inline constexpr int32_t kFooterBtnPx = 12;
+// The Attention pop-up's button label is 20.
+inline constexpr int32_t kPromptBtnPx = 20;
 
 void* BuildButton(void* parent, void* donorBtn, const wchar_t* label, int32_t fontSize);
 

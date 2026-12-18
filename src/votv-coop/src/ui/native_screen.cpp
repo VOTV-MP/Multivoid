@@ -48,6 +48,7 @@ FLinearColor RowBg()    { return Srgb(0x31, 0x31, 0x31); }
 FLinearColor RowSel()   { return Srgb(0x40, 0x00, 0x40); }
 FLinearColor Text()     { return Srgb(0xFF, 0xFF, 0xFF); }
 FLinearColor Accent()   { return Srgb(0xFF, 0x7C, 0x00); }
+FLinearColor BtnLabel() { return Srgb(0xFF, 0x89, 0x00); }
 FLinearColor Hover()    { return Srgb(0xFF, 0xFF, 0x00); }
 FLinearColor Amber()    { return Srgb(0xFF, 0xAA, 0x00); }
 FLinearColor Dim()      { return Srgb(0xFF, 0xFF, 0xFF, 0.5f); }
@@ -426,11 +427,9 @@ void* BuildButton(void* parent, void* donorBtn, const wchar_t* label, int32_t fo
         }
     }
     if (void* t = Spawn(P::name::TextBlockClass, b)) {
-        // Orange, not white: every button label in VOTV is the accent orange (Hide all, Language,
-        // Binds, Back, Reset all, Apply, the gamemode tabs), and white is the title and body text.
-        // White on near-black is the maximum contrast the panel holds and reads heavy; our glyphs
-        // carry less ink than the game's, so the weight was never the difference.
-        U::StyleTextBlock(t, fontSize, Accent(), kJustCenter);
+        // A standalone button's label is #FF8900, not the in-row accent and not white
+        // (docs/votv-ui-style.md, Text).
+        U::StyleTextBlock(t, fontSize, BtnLabel(), kJustCenter);
         E::SetWidgetText(t, label);
         U::SetContent(b, t);
         // SetContent created the UButtonSlot: centre the glyph and pad it out.

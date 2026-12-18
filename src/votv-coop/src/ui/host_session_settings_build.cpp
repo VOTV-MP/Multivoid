@@ -124,10 +124,10 @@ bool BuildScreen(void* switcher) {
     // Footer: Back at the left, Host at the right, status between (docs/votv-ui-style.md). No
     // bordered strip: the game frames content, never a row of buttons.
     if (void* footRow = NS::Spawn(L"HorizontalBox", col)) {
-        g_backBtn = NS::BuildButton(footRow, backDonor, Wide(l10n::T("Back")).c_str(), NS::kBtnFontPx);
+        g_backBtn = NS::BuildButton(footRow, backDonor, Wide(l10n::T("Back")).c_str(), NS::kFooterBtnPx);
         g_status  = NS::AddText(footRow, L"", 16, kText, NS::kJustCenter, 1.f);
         g_hostBtn = NS::BuildButton(footRow, backDonor, Wide(l10n::Tc("button", "Host")).c_str(),
-                                    NS::kBtnFontPx);
+                                    NS::kFooterBtnPx);
         // Release on this path too: a false return leaves g_root null, the next tick rebuilds, and
         // TF::Create would mint a second Field with the first stranded in the module's live list.
         if (!g_backBtn || !g_hostBtn || !BindEvents()) { ReleaseScreen(); return false; }

@@ -229,12 +229,12 @@ bool BuildOne(void* switcher, Kind kind, void* backDonor) {
     if (void* footRow = NS::Spawn(L"HorizontalBox", col)) {
         s.backBtn = NS::BuildButton(footRow, backDonor,
                                     coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Back")).c_str(),
-                                    NS::kBtnFontPx);
+                                    NS::kPromptBtnPx);
         void* gap  = NS::Spawn(L"Spacer", footRow);
         if (gap) NS::AddHFill(footRow, gap, 1.f, NS::kFill, NS::kFill);
         s.okBtn = NS::BuildButton(footRow, backDonor,
                                   coop::text::FromUtf8Lossy(l10n::Tc("server_browser", spec.confirm)).c_str(),
-                                  NS::kBtnFontPx);
+                                  NS::kPromptBtnPx);
         // Released here too: the next tick rebuilds and mints a second Field, stranding this one in
         // the module's live list.
         if (!s.backBtn || !s.okBtn || !BindButtons(s)) { ReleaseScreen(s); return false; }

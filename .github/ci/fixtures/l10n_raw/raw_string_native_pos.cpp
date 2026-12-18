@@ -7,7 +7,7 @@ inline constexpr HC::Answer kWho[1] = {
 };
 void Build(void* panel, void* col, void* shell, void* footRow, void* donor) {
     NS::AddText(panel, L"Password", 16, kAccent, NS::kJustLeft, 0.f);
-    NS::BuildButton(footRow, donor, L"Back", NS::kBtnFontPx);
+    NS::BuildButton(footRow, donor, L"Back", NS::kFooterBtnPx);
     SetStatus(L"Busy -- another host or join is already starting.", kBad);
     SetText(g_recap, L"Master server: " + Widen(g_master), kDim);
     SectionBody(col, L"Your session:");

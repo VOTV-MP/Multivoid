@@ -164,7 +164,7 @@ bool BuildConnect(void* parent, void* donorBtn) {
     if (void* s = NS::AddVFill(parent, rowBox, 0.f, NS::kFill, NS::kTop))
         NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, 0.f, 0.f, 0.f, 6.f);
     g_connect = NS::BuildButton(row, donorBtn, coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Connect")).c_str(),
-                                NS::kBtnFontPx);
+                                NS::kPickListBtnPx);
     if (!g_connect) {
         UE_LOGE("server_browser_actions: could not build CONNECT -- the screen would have "
                 "no way to join the server it is describing");
@@ -214,7 +214,7 @@ bool Build(void* parent, void* donorBtn) {
                 NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, 0.f, 0.f, 0.f, 4.f);
         }
         void* btn = NS::BuildButton(row, donorBtn, coop::text::FromUtf8Lossy(l10n::T(cells[i].label)).c_str(),
-                                    NS::kBtnFontPx);
+                                    NS::kPickListBtnPx);
         if (!btn) {
             UE_LOGE("server_browser_actions: could not build the '%s' action -- the grid "
                     "would ship with a hole", cells[i].label);

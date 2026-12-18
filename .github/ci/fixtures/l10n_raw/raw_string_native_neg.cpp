@@ -2,7 +2,7 @@
 // Looked-up text, reflection names, a field VALUE, a one-letter glyph, an empty string and a variable are no raw string.
 void Build(void* panel, void* donor, void* switcher) {
     NS::AddText(panel, coop::text::FromUtf8Lossy(l10n::T("Password")).c_str(), 16, kAccent, NS::kJustLeft, 0.f);
-    NS::BuildButton(footRow, donor, HR::Wide(l10n::Tc("browser", "Back")).c_str(), NS::kBtnFontPx);
+    NS::BuildButton(footRow, donor, HR::Wide(l10n::Tc("browser", "Back")).c_str(), NS::kFooterBtnPx);
     SetStatus(Widen(std::string(l10n::T("Busy"))), kBad);
     SetText(g_recap, L"" + Widen(g_master), kDim);
     NS::AddText(panel, L"", 16, kText, NS::kJustLeft, 0.f);
