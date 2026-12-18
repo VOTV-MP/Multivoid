@@ -23,7 +23,7 @@ bool Build(void* panel);
 // engine). The chosen mode survives, as the player's answer.
 void Forget();
 
-// The screen became live: the old pointer position is not evidence of a hover.
+// The screen became live: a pill lit before the window was hidden is not evidence of a hover.
 void BecameLive();
 
 // Reads the game's mode buttons off `switcher`'s ui_gamemode_C and shows the pills that are offered: called each time
@@ -43,14 +43,10 @@ void Blur();
 using Handler = void (*)(void* ctx);
 void SetSubmitHandler(Handler onSubmit);
 
-// Every skin of this half: the pills and the mode card.
+// Every skin of this half: the pills and the mode card. A pill's click chooses its mode and the map row's click takes the next
+// map, with their hover and unhover, as the engine raises them (ue_wrap/widget_click); a mode the game does not let be chosen
+// is a disabled button.
 void Repaint();
-
-// The pills' hover, as the connection cards': `resolved` is false when the cursor conversion refused.
-void ResolveHover(bool resolved, long hx, long hy);
-
-// A release at (hx, hy): chooses the offered pill under it. True when it did.
-bool HandleClick(long hx, long hy);
 
 // Sets what Next hands on for a new game: the typed name tidied (a blank one falls back to the derived "Coop") and
 // the chosen mode, and for Sandbox the chosen map.

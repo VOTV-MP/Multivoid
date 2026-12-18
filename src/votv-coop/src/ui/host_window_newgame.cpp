@@ -204,10 +204,67 @@ std::optional<Reading> ReadButton(void* modeScreen, const wchar_t* field) {
 
 void WireName() { TF::SetOnSubmit(g_name, g_onSubmit, nullptr); }
 
+// The pill whose button is `widget`, or -1.
+int PillOf(void* widget) {
+    if (!widget) return -1;
+    for (int i = 0; i < kModeCount; ++i)
+        if (g_pills[i].row.btn == widget) return i;
+    return -1;
+}
+
+void OnPillClicked(void* widget, void* /*params*/) {
+    const int i = PillOf(widget);
+    if (!Choosable(i)) return;
+    g_mode = kModes[i].ordinal;
+    SyncCard();
+    SyncMapRow();
+    Repaint();
+}
+
+void OnPillHovered(void* widget, void* /*params*/) {
+    const int i = PillOf(widget);
+    if (!Choosable(i) || i == g_hover) return;
+    const int prev = g_hover;
+    g_hover = i;
+    PaintPill(prev);
+    PaintPill(i);
+}
+
+// A pill's unhover clears the hover only while it is still that pill's: the next pill's hover may have come first.
+void OnPillUnhovered(void* widget, void* /*params*/) {
+    const int i = PillOf(widget);
+    if (i < 0 || i != g_hover) return;
+    g_hover = -1;
+    PaintPill(i);
+}
+
+// One click on the map row is the next map of the game's list.
+void OnMapClicked(void* widget, void* /*params*/) {
+    if (widget != g_mapRow.btn || !MapRowUp()) return;
+    g_mapName = g_maps[static_cast<size_t>((MapIndex() + 1) % static_cast<int>(g_maps.size()))];
+    SyncMapRow();
+}
+
+void OnMapHovered(void* widget, void* /*params*/) {
+    if (widget != g_mapRow.btn || g_mapHover) return;
+    g_mapHover = true;
+    if (MapRowUp()) HR::PaintRow(g_mapRow, false, true);
+}
+
+void OnMapUnhovered(void* widget, void* /*params*/) {
+    if (widget != g_mapRow.btn || !g_mapHover) return;
+    g_mapHover = false;
+    if (MapRowUp()) HR::PaintRow(g_mapRow, false, false);
+}
+
 void ReleaseAll() {
     TF::Release(g_name);
     g_name = nullptr;
-    for (Pill& p : g_pills) p = Pill{};
+    for (Pill& p : g_pills) {
+        HR::Unbind(p.row.btn);
+        p = Pill{};
+    }
+    HR::Unbind(g_mapRow.btn);
     g_cardTitle = g_cardDesc = g_reason = nullptr;
     g_mapRow = FramedRow{};
     g_mapHover = false;
@@ -246,14 +303,21 @@ bool Build(void* panel) {
             const wchar_t* label = GM::Name(kModes[i].ordinal);
             const std::wstring text = label ? GT::Mode(label) : std::wstring(L"?");
             g_pills[i].row = HR::BuildCenteredPill(row, kPillH, text.c_str(), 14);
-            if (!g_pills[i].row.box) { ReleaseAll(); return false; }
+            if (!g_pills[i].row.box ||
+                !HR::BindEvents(g_pills[i].row.btn, &OnPillClicked, &OnPillHovered, &OnPillUnhovered)) {
+                ReleaseAll();
+                return false;
+            }
             if (void* s = NS::AddHFill(row, g_pills[i].row.box, 1.f, NS::kFill, NS::kCenter))
                 NS::SetSlotPadding(s, P::off::UHorizontalBoxSlot_Padding, 0.f, 0.f, c + 1 < kCols ? 4.f : 0.f, 0.f);
         }
     }
 
     g_mapRow = HR::BuildFramedRow(panel, kPillH, 0.4f, 0.6f, 0.f, 14, 14, NS::kJustLeft, 4.f);
-    if (!g_mapRow.box) { ReleaseAll(); return false; }
+    if (!g_mapRow.box || !HR::BindEvents(g_mapRow.btn, &OnMapClicked, &OnMapHovered, &OnMapUnhovered)) {
+        ReleaseAll();
+        return false;
+    }
     E::SetWidgetVisibility(g_mapRow.box, 1);
 
     g_reason = NS::AddText(panel, L"", 13, kBad, NS::kJustLeft, 0.f);
@@ -276,7 +340,14 @@ bool Build(void* panel) {
 
 void Forget() { ReleaseAll(); }
 
-void BecameLive() { g_hover = -1; }
+void BecameLive() {
+    const int prev = g_hover;
+    const bool prevMap = g_mapHover;
+    g_hover = -1;
+    g_mapHover = false;
+    PaintPill(prev);
+    if (prevMap && MapRowUp()) HR::PaintRow(g_mapRow, false, false);
+}
 
 void Refresh(void* switcher) {
     void* modeScreen = switcher ? NS::SwitcherChild(switcher, L"ui_gamemode_C") : nullptr;
@@ -311,6 +382,8 @@ void Refresh(void* switcher) {
         }
         if (p.offered) ++offered;
         if (p.row.box) E::SetWidgetVisibility(p.row.box, p.offered ? 0 : 2);   // Hidden keeps the grid's cells
+        // A mode the game shows and does not let be chosen is a disabled button, which takes no click.
+        if (p.row.btn) U::SetWidgetEnabled(p.row.btn, p.offered && p.unlocked);
     }
     if (!Choosable(IndexOf(g_mode))) g_mode = GM::kStory;
 
@@ -344,35 +417,6 @@ void SetSubmitHandler(Handler onSubmit) {
 void Repaint() {
     for (int i = 0; i < kModeCount; ++i) PaintPill(i);
     if (MapRowUp()) HR::PaintRow(g_mapRow, false, g_mapHover);
-}
-
-void ResolveHover(bool resolved, long hx, long hy) {
-    const int prev = g_hover;
-    const bool prevMap = g_mapHover;
-    g_hover = -1;
-    g_mapHover = resolved && MapRowUp() && NS::WidgetContains(g_mapRow.box, hx, hy);
-    if (resolved)
-        for (int i = 0; i < kModeCount; ++i)
-            if (Choosable(i) && NS::WidgetContains(g_pills[i].row.box, hx, hy)) { g_hover = i; break; }
-    if (g_hover != prev) { PaintPill(prev); PaintPill(g_hover); }
-    if (g_mapHover != prevMap && MapRowUp()) HR::PaintRow(g_mapRow, false, g_mapHover);
-}
-
-bool HandleClick(long hx, long hy) {
-    for (int i = 0; i < kModeCount; ++i) {
-        if (!Choosable(i) || !NS::WidgetContains(g_pills[i].row.box, hx, hy)) continue;
-        g_mode = kModes[i].ordinal;
-        SyncCard();
-        SyncMapRow();
-        Repaint();
-        return true;
-    }
-    if (MapRowUp() && NS::WidgetContains(g_mapRow.box, hx, hy)) {
-        g_mapName = g_maps[static_cast<size_t>((MapIndex() + 1) % static_cast<int>(g_maps.size()))];
-        SyncMapRow();
-        return true;
-    }
-    return false;
 }
 
 void FillChoice(coop::session_manager::SaveChoice& c) {

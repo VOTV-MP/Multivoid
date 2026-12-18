@@ -622,9 +622,10 @@ void Tick(void* menu, bool browserShown) {
         }
 
         case Press::Pill:
-            if (HW::ClicksHandled() == g_clicksBefore) return;
+            // FAIL is said the moment the pill's click has been handled and its mode is not the chosen one.
             if (!modes::PillChose()) {
-                Finish(RV::Outcome::Fail, "a click on the pill of a mode the game offers did not choose that mode");
+                if (PC::ClickHandled(g_aim))
+                    Finish(RV::Outcome::Fail, "a click on the pill of a mode the game offers was handled and did not choose that mode");
                 return;
             }
             BeginPress(Press::ConnDirect);

@@ -431,7 +431,6 @@ void UpdateHover() {
         if (g_newGameRow.box && NS::WidgetContains(g_newGameRow.box, hx, hy)) g_hoverRow = -1;
         if (g_hoverRow == -2 && g_hover.Index() >= 0) g_hoverRow = g_hover.Index();
     }
-    HN::ResolveHover(resolved && NewGameUp(), hx, hy);
     const int prevBackup = HD::Hovered();
     const bool backupChanged = HD::ResolveHover(resolved && saveChosen);
     HU::ResolveHover(resolved, hx, hy);
@@ -534,7 +533,6 @@ void PollChrome() {
     if (!NS::CursorInWidgetSpace(hx, hy)) return;
     const HU::Click rulesClick = HU::HandleClick(hx, hy);   // the tabs and the rules list
     if (rulesClick != HU::Click::None) { if (rulesClick == HU::Click::Relayout) g_fit.MarkDirty(); return; }
-    if (NewGameUp() && HN::HandleClick(hx, hy)) return;
     if (g_newGameRow.box && NS::WidgetContains(g_newGameRow.box, hx, hy)) {
         g_selectedSlot.clear(); ResolveSelected(); HD::SelectionChanged(); DropConflictWarning();
         SyncDetails(); RepaintAll(); return;
