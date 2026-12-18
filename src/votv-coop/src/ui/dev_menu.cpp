@@ -258,7 +258,7 @@ void DrawNavTree(const std::vector<Cat>& tree, const Viewer& viewer) {
 bool g_devMode = false;
 
 // The window's size and place. A size authored with S() is a snapshot of the scale at that instant, and the scale
-// moves after the first frame (the viewport settles, the UI size slider), so the window is refitted whenever the
+// moves after the first frame (the viewport settles, the interface size row), so the window is refitted whenever the
 // scale or the display changes, and never otherwise: a window the player moves or resizes is left alone.
 // A window the player has not resized is refitted to its default: the authored size times the scale, or a share of
 // the display when that is bigger (the authored pixels are 1080p ones, and a smaller display must not shrink the

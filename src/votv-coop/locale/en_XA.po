@@ -2537,8 +2537,8 @@ msgstr "[[Voice activation level]]"
 msgid "Voice chat"
 msgstr "[[Voice chat]]"
 
-msgid "Voice chat is turned off. Turn on Voice chat in Settings, Multivoid section."
-msgstr "[[Voice chat is turned off. Turn on Voice chat in Settings, Multivoid section.]]"
+msgid "Voice chat is turned off. Turn on Voice chat in Settings, under Voice chat."
+msgstr "[[Voice chat is turned off. Turn on Voice chat in Settings, under Voice chat.]]"
 
 msgid "Voice connected (click for volume)"
 msgstr "[[Voice connected (click for volume)]]"

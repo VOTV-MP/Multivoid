@@ -7,7 +7,7 @@
 // MTA precedent: CNetworkStats (reference/mtasa-blue/Client/mods/deathmatch/logic/) --
 // the same ping/packets/bytes rows; the sparkline + auto-units are ours.
 //
-// OFF by default. Toggled from F1 > Network > Stats (all players -- not a dev tool);
+// OFF by default. Toggled from the game's Settings screen, Multiplayer interface (all players -- not a dev tool);
 // persisted as multivoid.ini ui.netstats (the ui.scale/ui.font pref shape). Render
 // thread only, no input capture (the chat-window flag set), no per-frame engine reads.
 

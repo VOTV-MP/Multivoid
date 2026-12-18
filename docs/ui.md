@@ -145,9 +145,8 @@ F1 opens the menu: a category tree whose developer categories are hidden unless 
 switch is on (`ui/dev_menu`). Each entry carries a role gate beside that switch: for everyone, the host
 of a live session, the host or a solo game (whoever writes the world), a client, or a client whose host lets
 players use cheats. For every player it holds Appearance (skins on a live mannequin,
-the nameplate preference, the nickname colour), Interface (the chat preferences, and the font and size under
-"Text and size"), Network (the live statistics
-panel), World (the rules this peer runs under), Voice, Report a bug (saves a report file with
+the nickname colour), Network (the live statistics readout),
+World (the rules this peer runs under), Voice, Report a bug (saves a report file with
 your logs; nothing is sent), and on the host Administration (online,
 offline and banned players with teleport, kick, ban and unban, and the server's settings, changed
 through the same `/set` and `/reset` commands a person types).
@@ -198,6 +197,20 @@ hand, recording, dropped, and gone once stopped; `[?]` with the watch, until it 
 drill (`vidcam_hint_drill`, `rig: VERDICT vidcam-hint`; its red `vidcam_hint_red` leaves the watch
 out and must FAIL) puts a camera in the hand and takes it away, and reads the state the HUD reads
 `[?]`; a recording is not in it.
+
+### The mod's settings, in the game's Settings screen
+
+The mod's own preferences are rows of the game's own Settings screen (`ui/mod_settings`), in three sections after the game's:
+Multiplayer (name, chat lines, custom content, master server, connection route, the menu button, language), Voice chat, and
+Multiplayer interface (nameplate, size, network stats, the five fonts). Each row is one of the game's own settings slots, so it
+looks and hovers like the game's, and its description is the help line the screen shows at the bottom. The table of the rows is
+`mod_settings_rows.inc`. The sections are added when the player presses Settings in the main menu or in the pause menu (each a
+`ui_menu_C` with a screen of its own), and filled from the config at every press; the presses of the rows and of Apply, Back and
+Reset are followed by process-event observers on their widget-delegate handlers, with no script-gate hold `[?]`. The game's model
+is kept: a change is staged, Apply writes every staged value through the row's own config writer, Back and a new press drop it,
+and Reset sends every row to its default except the two text rows (name, master address), which keep what the player typed. A
+row's description says when it applies at the next launch. The game's own settings are never written by these rows `[?]`. The rig
+drill is `mod_settings_drill` (`menu` and `pause`).
 
 ### The game's notifications
 

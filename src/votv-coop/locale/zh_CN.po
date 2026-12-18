@@ -1024,7 +1024,7 @@ msgstr ""
 msgid "Voice chat"
 msgstr ""
 
-msgid "Voice chat is turned off. Turn on Voice chat in Settings, Multivoid section."
+msgid "Voice chat is turned off. Turn on Voice chat in Settings, under Voice chat."
 msgstr ""
 
 msgid "Voice connected (click for volume)"

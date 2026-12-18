@@ -79,7 +79,7 @@ public:
     void  SetMuted(bool m) { muted_.store(m, std::memory_order_relaxed); }
     bool  Muted() const { return muted_.load(std::memory_order_relaxed); }
 
-    // Live-tunable from the voice panel (atomics; the callback reads per frame).
+    // Live-tunable from the settings rows' subscribers (atomics; the callback reads per frame).
     void SetGainDb(float db) { gainDb_.store(db, std::memory_order_relaxed); }
     void SetThresholdDb(float db) { thresholdDb_.store(db, std::memory_order_relaxed); }
     float GainDb() const { return gainDb_.load(std::memory_order_relaxed); }

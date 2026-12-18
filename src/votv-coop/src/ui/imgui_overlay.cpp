@@ -165,7 +165,7 @@ bool BringUp(const overlay_backend::FrameTarget& t) {
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;  // arrow-key move + Enter/Space activate
     // Resolution scale: seeded from the client size before the first bake, so fonts and style are
     // born at this resolution's size (ui/scale.h).
-    ui::scale::LoadUserPrefOnce();  // ini ui.scale (the F1 "UI size" pref)
+    ui::scale::LoadUserPrefOnce();  // ini ui.scale (the "Mod interface size" settings row)
     RECT rc{};
     if (::GetClientRect(t.hwnd, &rc))
         ui::scale::NoteViewport(static_cast<float>(rc.right - rc.left),

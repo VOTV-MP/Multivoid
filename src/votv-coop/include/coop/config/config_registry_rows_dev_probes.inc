@@ -101,8 +101,9 @@ CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause
     "menu's own Settings handler and changes four of the mod's rows (a checkbox, a float slider, a combo, a text row) with "
     "posted mouse messages and keys, presses Apply and judges that the config holds each new value, each row's subscriber "
     "was told and the game's settingsCopy stayed byte-identical; then changes a row and presses Back and judges that the "
-    "config still holds the old value and the next open shows it; then presses Reset and judges that the four rows read "
-    "their defaults. Every row is written back before the verdict. Ends on 'rig: VERDICT mod-settings'. pause (in a "
+    "config still holds the old value and the next open shows it; then presses Reset and judges that the check, slider and "
+    "combo rows read their defaults and the text row keeps its value. Every row is written back before the verdict. Ends "
+    "on 'rig: VERDICT mod-settings'. pause (in a "
     "gameplay world): the drill opens the pause menu with the player's Escape event, presses its Settings button and logs "
     "the ui_settings_C that is shown, and whether the sections were built and filled in it; ends on 'rig: VERDICT "
     "mod-settings-pause'.")

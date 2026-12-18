@@ -4,12 +4,12 @@
 // the main menu's own Settings handler and presses with posted mouse messages (coop/dev/posted_click), in three legs:
 //   1. Change and Apply: one row of each kind (a checkbox, a float slider, a combo, a text box) is changed by a press, then Apply.
 //      PASS when the config holds each new value, the row's Subscribe fired, and the game's settingsCopy stayed byte-identical.
-//   2. Back discards: a row is changed and Back pressed. PASS when the config still holds the old value, and the next open shows it.
-//   3. Reset: PASS when the four rows read their defaults.
+//   2. Back discards: a row is changed and Back pressed. PASS when the ini still holds the old value, and the next open shows it.
+//   3. Reset: PASS when the check, slider and combo rows read their defaults and the text row keeps what was typed.
 // Every row of the section is saved first and written back before the verdict. Says `rig: VERDICT mod-settings`, and `rig: SHOT` for
 // each section. Every wait is bounded and ends INVALID naming it.
 // mod_settings_drill_red: the stage writes a change through at once; leg 2 must end FAIL at the Back event with "Back left the
-// changed value in the config".
+// changed value in the ini".
 // mod_settings_drill=pause is the section in a gameplay world: the drill sends the player's Escape event, presses the pause menu's
 // Settings button and says `rig: VERDICT mod-settings-pause`, PASS when the ui_settings_C the menu's switcher shows took the
 // sections and filled them.

@@ -201,7 +201,7 @@ CFG_IDENTITY(player_skin, "player_skin", "player",
     "Persisted body-skin choice, rolled from the starter list on first launch. Change it "
     "in-game (F1 menu > skins).")
 CFG_FLAG(nameplate, "nameplate", "player", true, nullptr,
-    "Show nameplates over other players (also toggleable in the F1 menu).")
+    "Show nameplates over other players (also a row in the game's Settings screen, under Multiplayer interface).")
 CFG_STRING(nick_color, "nick_color", "player", "unset", nullptr, false,
     "Your nickname color as RRGGBB hex, or unset. Pick it in-game (F1 menu color picker).")
 
@@ -281,9 +281,9 @@ CFG_FLOAT(voice_threshold_db, "voice.threshold_db", "voice", -50.0f, -120, 20, "
 CFG_FLOAT(voice_mic_gain_db, "voice.mic_gain_db", "voice", 0.0f, -60, 60, nullptr,
     "Microphone gain in dB applied before sending.")
 CFG_STRING(voice_mic_device, "voice.mic_device", "voice", "", nullptr, false,
-    "Capture device name; empty = system default. Pick it via the in-game voice panel.")
+    "Capture device name; empty = system default. Pick it in the game's Settings screen, under Voice chat.")
 CFG_STRING(voice_output_device, "voice.output_device", "voice", "", nullptr, false,
-    "Playback device name; empty = system default. Pick it via the in-game voice panel.")
+    "Playback device name; empty = system default. Pick it in the game's Settings screen, under Voice chat.")
 CFG_FLOAT(voice_volume, "voice.volume", "voice", 1.0f, 0, 10, nullptr,
     "Master playback volume multiplier for incoming voice.")
 CFG_FLOAT(voice_distance_cm, "voice.distance_cm", "voice", 4800.0f, 0, 1000000, nullptr,
@@ -361,7 +361,8 @@ CFG_FLAG(voice_loopback, "voice.loopback", "voice", false, "VOTVCOOP_VOICE_LOOPB
     "Dev: play your own transmitted voice back locally.")
 CFG_FLAG(voice_through_game, "voice.through_game", "voice", true, "VOTVCOOP_VOICE_THROUGH_GAME",
     "Play other players' voices through the game's own sound (on, the default): the game's video camera records them and each voice "
-    "comes from where its player stands. Off, the voices go to the output device chosen in the voice panel instead.")
+    "comes from where its player stands. Off, the voices go to the output device chosen in the game's Settings screen, under "
+    "Voice chat, instead.")
 
 // The [content] section: this client's own say over what the host's custom content does here. A local pref, live.
 // Fail-closed: a value that is neither a token nor readable governs as "fetch nothing and show nothing".
