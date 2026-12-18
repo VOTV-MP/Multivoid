@@ -21,13 +21,20 @@ namespace {
 namespace U = ue_wrap::umg;
 
 int      g_rowHovered        = -1;   // ...and the same for the row the click phase aims at
-// A skin shot's aim has been checked on this hold (the first tick after the aim, see kSkinHoldOther).
+// A skin shot's aim has settled or run out its bound (see kSkinHoldOther), and how many reads in a row found the aimed row.
 bool     g_skinAimChecked    = false;
+int      g_skinAimReads      = 0;
 
 // One row's height (server_browser_table's kRowH), a constant rather than measured: the aim only
 // has to land inside a row, and the verdict prints the index it got, so a drift shows as a
 // different index. Slate units, so an aim multiplies it by the list's scale (WidgetScreenRect).
 constexpr float kRowPx = 32.f;
+
+// The bound on the wait for a shot's aim to land: the pointer is placed in one tick and the list's hover pass reads it on a
+// later one. Running out says INVALID (the aim never settled), never a verdict on the shot.
+constexpr uint64_t kSkinAimSettleMs = 3000;
+// Reads in a row that must find the aimed row before the capture window opens.
+constexpr int kSkinAimReadsNeeded = 2;
 
 }  // namespace
 
@@ -196,29 +203,42 @@ Flow Run(int step, void* list, uint64_t nowMs, uint64_t& holdUntilMs) {
                         "of the rest: only its name lights.",
                         selId);
             g_skinAimChecked = false;
-            holdUntilMs = nowMs + kShotHoldMs;
+            g_skinAimReads = 0;
+            holdUntilMs = nowMs + kSkinAimSettleMs;   // the bound on the aim, the capture window opens on its read
             break;
         }
         case kSkinHoldOther:
-        case kSkinHoldSelf:
-            // The aim is checked here, not where it was made: the list's hover pass runs after this
-            // self-check in the same tick, so at the aim HoveredRow still held the last pointer's
-            // row. A miss means the capture shows another frame than the shot's line describes.
+        case kSkinHoldSelf: {
+            // The aim is waited for here, not where it was made: the list's hover pass runs after this
+            // self-check in the same tick, so a read at the aim holds the last pointer's row. The capture window
+            // opens once the aimed row reads on two ticks in a row; a bound that runs out is INVALID, since no
+            // frame holds what the shot's line describes.
             if (!g_skinAimChecked) {
-                g_skinAimChecked = true;
                 const bool self = (step == kSkinHoldSelf);
                 const int want = self ? 1 : 4;   // the aims above: one and a half, four and a half
                 const int got = ui::server_browser_native::HoveredRow();
-                if (got == want)
+                g_skinAimReads = (got == want) ? g_skinAimReads + 1 : 0;
+                if (g_skinAimReads >= kSkinAimReadsNeeded) {
+                    g_skinAimChecked = true;
                     UE_LOGW("server_browser_native: ROW SKIN SHOT %s AIM PASS -- HoveredRow reads "
-                            "%d, the row the shot is about", self ? "B" : "A", got);
-                else
-                    UE_LOGE("server_browser_native: ROW SKIN SHOT %s AIM MISSED -- HoveredRow "
-                            "reads %d, not %d, so the capture holds another frame than the "
-                            "shot's line describes", self ? "B" : "A", got, want);
+                            "%d on %d reads in a row, the row the shot is about", self ? "B" : "A", got,
+                            g_skinAimReads);
+                    holdUntilMs = nowMs + kShotHoldMs;
+                } else if (nowMs >= holdUntilMs) {
+                    g_skinAimChecked = true;
+                    UE_LOGE("server_browser_native: ROW SKIN SHOT %s AIM INVALID -- HoveredRow reads "
+                            "%d, not %d, after %llu ms: the pointer never settled on the row, so the "
+                            "capture holds another frame than the shot's line describes and the "
+                            "shot says nothing", self ? "B" : "A", got, want,
+                            static_cast<unsigned long long>(kSkinAimSettleMs));
+                    holdUntilMs = nowMs;
+                } else {
+                    return Flow::Hold;   // WAITING: the hover pass has not read the pointer yet
+                }
             }
             if (nowMs < holdUntilMs) return Flow::Hold;   // HOLDING: give the capture poll a window
             break;
+        }
 
         default:
             break;

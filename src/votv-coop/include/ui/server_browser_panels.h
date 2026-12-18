@@ -27,6 +27,10 @@ void* ListNotice();
 // The text the status cell's first line last wrote (the count, or "Showing N of M" when the table cut), for the self-check to read.
 const std::string& CountLine();
 
+// The status clause for a list the client kept only the first `kept` rows of ("first 512 of the master's list"), shown when the master listed more
+// than the client holds, and read by the self-check for the same words.
+std::string ClientCutNote(int kept);
+
 // How many fetches in a row must fail before the pane says the list's master cannot be reached: two means the last two tries
 // went unanswered. The self-check's verdict on a list that never comes is decided on the same count.
 inline constexpr int kUnreachableAlarmFailures = 2;

@@ -125,6 +125,11 @@ bool BuildListNotice(void* listOverlay) {
 
 void* ListNotice() { return g_listNotice.w; }
 const std::string& CountLine() { return g_sCount.last; }
+std::string ClientCutNote(int kept) {
+    char note[256];
+    l10n::Fmt(note, sizeof(note), l10n::T("first %d of the master's list"), kept);
+    return note;
+}
 
 void Forget() {
     g_listNotice = Line{};
@@ -207,6 +212,11 @@ void Sync(bool force) {
             char withHidden[256];
             l10n::Fmt(withHidden, sizeof(withHidden), l10n::T("%1$s, %2$d hidden by your filters"), countLine, rows::HiddenRows());
             status = withHidden;
+        }
+        // The client keeps a bounded part of a very long list: say so, or "N servers" reads as the whole of the master's.
+        if (sm::RowsListed() > static_cast<size_t>(count)) {
+            status += ", ";
+            status += ClientCutNote(count);
         }
         // Always say when, and say just now for the sub-second case rather than dropping the clause. The ", " is punctuation.
         status += ", ";

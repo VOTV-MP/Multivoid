@@ -97,6 +97,12 @@ bool StatusSaysCut(int shown, int matching) {
     return line.find(std::to_string(shown)) != std::string::npos && line.find(std::to_string(matching)) != std::string::npos;
 }
 
+// Whether the master listed more than the client keeps (its 512 cut fired): then the status must say how many it kept.
+bool ClientCutFired() { return coop::session_manager::RowsListed() > static_cast<size_t>(rows::Count()); }
+bool StatusSaysClientCut() {
+    return ui::server_browser_panels::CountLine().find(ui::server_browser_panels::ClientCutNote(rows::Count())) != std::string::npos;
+}
+
 // A needle that narrows: a short prefix of one shown name that some rows hold and some do not. Letters and digits only, so the
 // keystrokes are plain characters.
 bool PickNeedle() {
@@ -225,20 +231,22 @@ Move Run(int step, const Frame& f) {
             const int want = ExpectedMatching(g_needle);
             const int wantShown = want < rows::kMaxRows ? want : rows::kMaxRows;
             const bool cut = matching > shown;
+            const bool clientCut = ClientCutFired();
             const bool narrowed = typed && matching == want && matching < g_totalMatching && shown == wantShown &&
-                                  Containing(g_needle) == shown && (!cut || StatusSaysCut(shown, matching));
+                                  Containing(g_needle) == shown && (!cut || StatusSaysCut(shown, matching)) &&
+                                  (!clientCut || StatusSaysClientCut());
             if (!narrowed && nowMs < holdUntilMs) return Hold();
             if (!narrowed) {
                 UE_LOGE("server_browser_native: SEARCH FAIL -- after typing '%s' the list's search reads '%s', %d server(s) "
                         "match (expected %d, from %d before) and the table shows %d (expected %d); status line says '%s'. The "
                         "box does not tell the list about a change, or the list does not narrow by it, or the status does not "
-                        "say the cut.", g_needle.c_str(), rows::Search().c_str(), matching, want, g_totalMatching, shown,
+                        "say the cut, or does not say the client kept only part of the master's list.", g_needle.c_str(), rows::Search().c_str(), matching, want, g_totalMatching, shown,
                         wantShown, ui::server_browser_panels::CountLine().c_str());
                 return Jump(kTableDone);
             }
             UE_LOGW("server_browser_native: SEARCH PASS -- typing '%s' narrowed the list from %d to %d match(es), %d shown, each "
-                    "holding it in its name%s.", g_needle.c_str(), g_totalMatching, matching, shown,
-                    cut ? ", and the status line says the cut" : "");
+                    "holding it in its name%s; status line: \"%s\".", g_needle.c_str(), g_totalMatching, matching, shown,
+                    cut ? ", and the status line says the cut" : "", ui::server_browser_panels::CountLine().c_str());
             break;
         }
         case kFindBack:

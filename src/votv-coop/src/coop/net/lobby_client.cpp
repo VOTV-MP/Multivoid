@@ -36,9 +36,10 @@ std::string ShownText(const std::string& raw) {
 }
 
 // One GET of `masterUrl`'s lobby list, parsed into `out`. True when the rows are a real answer;
-// false with `st` saying why not. Blocking: the refresh worker's body.
+// false with `st` saying why not. `listed` is how many lobbies the master listed, which is more than `out` holds
+// when the cap below cut. Blocking: the refresh worker's body.
 bool FetchList(const std::string& masterUrl, const std::string& versionFilter,
-               std::vector<LobbyRow>& out, std::string& st) {
+               std::vector<LobbyRow>& out, std::string& st, size_t& listed) {
     // Sanitise the version filter into the request line: keep only an unreserved allowlist, so a
     // caller can never inject a space, a line break or a hash into the request line or a header
     // (defensive; the current caller passes empty).
@@ -139,6 +140,7 @@ bool FetchList(const std::string& masterUrl, const std::string& versionFilter,
     // the render thread; the native browser's row cap bounds its display loop and never bounded
     // this. Truncating after the sort is what makes it defensible: the kept subset is
     // deterministic rather than whichever ones the hash map yielded first.
+    listed = out.size();
     constexpr size_t kMaxLobbies = 512;
     if (out.size() > kMaxLobbies) {
         UE_LOGW("lobby: the master listed %zu lobbies -- keeping the first %zu after sorting and "
@@ -167,6 +169,7 @@ void LobbyClient::RefreshAsync(const std::string& masterUrl, const std::string& 
         if (masterUrl != viewUrl_) {
             viewUrl_ = masterUrl;
             rows_.clear();
+            listed_ = 0;
             consecutiveFailures_ = 0;
             hasData_ = false;
             ++generation_;
@@ -210,10 +213,11 @@ void LobbyClient::Fetch(const std::string& url, const std::string& versionFilter
     // refresh of it into one that never runs. A thrown attempt is a completed, failed one.
     try {
         std::vector<LobbyRow> parsed;
+        size_t listedNow = 0;
         std::string st;
         bool ok = false;
         try {
-            ok = FetchList(url, versionFilter, parsed, st);
+            ok = FetchList(url, versionFilter, parsed, st, listedNow);
         } catch (...) {
             parsed.clear();
             st = "refresh error";
@@ -226,6 +230,7 @@ void LobbyClient::Fetch(const std::string& url, const std::string& versionFilter
         if (url != viewUrl_) return;
         if (ok) {
             rows_ = std::move(parsed);
+            listed_ = listedNow;
             consecutiveFailures_ = 0;
             hasData_ = true;
             // Only here: the rows-are-new signal the age clock keys on; see DataGeneration.
@@ -255,6 +260,11 @@ uint64_t LobbyClient::CopyRows(std::vector<LobbyRow>& out) const {
     std::lock_guard<std::mutex> lk(mu_);
     out = rows_;
     return generation_;
+}
+
+size_t LobbyClient::Listed() const {
+    std::lock_guard<std::mutex> lk(mu_);
+    return listed_;
 }
 
 uint64_t LobbyClient::Generation() const {

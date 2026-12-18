@@ -3648,6 +3648,11 @@ msgstr ""
 msgid "explosive gascans (event_funnyGascans_C)"
 msgstr ""
 
+#: src/ui/server_browser_panels.cpp
+#, c-format
+msgid "first %d of the master's list"
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "forceObjects += looker"
 msgstr ""

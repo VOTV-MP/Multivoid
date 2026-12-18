@@ -2810,6 +2810,10 @@ msgstr "[[event_crys]]"
 msgid "explosive gascans (event_funnyGascans_C)"
 msgstr "[[explosive gascans (event_funnyGascans_C)]]"
 
+#, c-format
+msgid "first %d of the master's list"
+msgstr "[[first %d of the master's list]]"
+
 msgid "forceObjects += looker"
 msgstr "[[forceObjects += looker]]"
 

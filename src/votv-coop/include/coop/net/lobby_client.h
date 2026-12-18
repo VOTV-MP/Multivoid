@@ -124,6 +124,10 @@ public:
     // so the caller can tell new data from a re-read.
     uint64_t CopyRows(std::vector<LobbyRow>& out) const;
 
+    // How many lobbies the master listed for the list shown: more than CopyRows returns when the
+    // client's cap (512) cut it.
+    size_t Listed() const;
+
     // The same generation without copying the rows. A screen that repaints only on new data has
     // to ask this every tick, and CopyRows is a full vector copy of up to 64 rows of strings;
     // the question "is there anything new" must not cost the answer.
@@ -174,6 +178,7 @@ private:
     int consecutiveFailures_ = 0;
     std::string viewUrl_;          // the master whose list rows_ holds, or is being fetched
     bool hasData_ = false;         // viewUrl_'s list has answered since it became the view
+    size_t listed_ = 0;            // what the master listed in the answer rows_ was cut from
     std::vector<std::string> inFlight_;  // the masters a worker is fetching right now
 };
 

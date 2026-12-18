@@ -398,6 +398,7 @@ int FetchFailures() { return Client().ConsecutiveFailures(); }
 uint64_t RowsDataGeneration() { return Client().DataGeneration(); }
 
 bool RowsHaveData() { return Client().HasData(); }
+size_t RowsListed() { return Client().Listed(); }
 
 namespace {
 // A host this build cannot start, refused before its lobby is announced or its world loads, with the code and
