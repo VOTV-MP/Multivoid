@@ -65,15 +65,10 @@ $violations = New-Object System.Collections.Generic.List[string]
 $controlFailures = New-Object System.Collections.Generic.List[string]
 
 # ---- WRITE-ONLY allowlist (job 2). Review reason required per entry. -------
-# player_skin: an Identity row; the product WRITE rides the typed door (the
-# local_body skin picker) while the READ is the mint machinery's internal string
-# read inside the config TU by design (the IdentityRow handle is write-only on
-# purpose -- config_registry.h). player_guid was the other entry and is GONE with
-# its row (b144): the durable identity is a keypair in multivoid_identity.key, so
-# nothing mints a guid into the ini any more. The gate caught this leftover
-# itself -- an allowlist entry naming no row is exactly what its reap arm is for.
+# No row is write-only today: player_skin, the last entry, gained a reader (the Settings
+# Profile section's table row names it), and player_guid went with its row (b144). The gate's
+# reap arm removes an entry whose row gained a reader or went.
 $writeOnlyAllow = @{
-    'player_skin' = 'identity mint + skin picker: read internally by the config TU machinery'
 }
 
 # ---- parse the row list -----------------------------------------------------
