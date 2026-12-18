@@ -8,6 +8,8 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/net/end_reason.h"
+#include "coop/session/join_progress.h"
 #include "coop/session/session_manager.h"
 #include "coop/text/utf8_codec.h"
 #include "coop/dev/text_field_drill.h"
@@ -28,6 +30,7 @@
 
 #include <atomic>
 #include <cstring>
+#include <mutex>
 #include <string>
 
 namespace ui::browser_input_screens {
@@ -53,6 +56,9 @@ constexpr float kWindowH = 210.f;
 // the bottom edge. There is no fit probe on this window; the margin is the guard.
 constexpr float kSecondFieldH = 96.f;
 constexpr float kFieldW  = 560.f;
+// The Prompt shape: 800x500, buttons 200x100.
+constexpr float kPromptW = 800.f, kPromptH = 500.f, kPromptFieldW = 720.f;
+constexpr float kPromptBtnW = 200.f, kPromptBtnH = 100.f;
 
 const FLinearColor kText   = NS::Text();
 const FLinearColor kAccent = NS::Accent();
@@ -89,6 +95,47 @@ void*   g_menu     = nullptr;
 void*   g_switcher = nullptr;
 // The page latch of whichever input window is up (one owner for the three: they replace one another).
 NS::PageOwner g_page("browser_input_screens");
+
+// The ORIGIN of a direct join: the address the Join by address window confirmed, armed until a refusal consumes it or the
+// player starts another route. The refusal listener runs on whatever thread raised the refusal, so it is guarded.
+struct Origin {
+    std::string address;
+    bool        armed = false;
+};
+std::mutex g_originMu;
+Origin     g_origin;
+
+void SetOrigin(const std::string& address) {
+    std::lock_guard<std::mutex> lk(g_originMu);
+    g_origin.address = address;
+    g_origin.armed = true;
+}
+
+void ClearOrigin() {
+    std::lock_guard<std::mutex> lk(g_originMu);
+    g_origin = Origin{};
+}
+
+// What OpenDirectForPassword asks the next showing of the direct window to do: fill the address, clear and focus the
+// password box, and say why on the status line.
+struct PasswordAsk {
+    std::string address;
+    std::string line;
+    bool        pending = false;
+};
+PasswordAsk g_passwordAsk;
+std::mutex  g_askMu;
+
+// The refusal listener (join_progress::SetRefusalListener). It only logs for now: whether the stash re-fires after the
+// notice is acknowledged is measured before it acts.
+void OnRefusal(coop::net::EndReason code) {
+    bool armed = false;
+    {
+        std::lock_guard<std::mutex> lk(g_originMu);
+        armed = g_origin.armed;
+    }
+    UE_LOGI("password-catcher: refusal %d origin=%d", static_cast<int>(code), armed ? 1 : 0);
+}
 
 // Which input window is up, or -1: the one whose page the owner holds.
 int OpenIdx() {
@@ -195,20 +242,24 @@ bool BuildOne(void* switcher, Kind kind, void* backDonor) {
     const Spec& spec = kSpec[Idx(kind)];
 
     NS::WindowShell shell;
-    const float windowH = kWindowH + (spec.label2 ? kSecondFieldH : 0.f);
-    if (!NS::BuildWindowShell(switcher, kWindowW, windowH, coop::text::FromUtf8Lossy(l10n::T(spec.title)).c_str(),
+    // The direct window takes the game's Prompt shape (docs/votv-ui-style.md, Metrics: Prompt).
+    const bool prompt = kind == Kind::DirectConnect;
+    const float windowW = prompt ? kPromptW : kWindowW;
+    const float windowH = prompt ? kPromptH : kWindowH + (spec.label2 ? kSecondFieldH : 0.f);
+    const float fieldW = prompt ? kPromptFieldW : kFieldW;
+    if (!NS::BuildWindowShell(switcher, windowW, windowH, coop::text::FromUtf8Lossy(l10n::T(spec.title)).c_str(),
                               shell))
         return false;
     void* col = shell.column;
 
     NS::AddText(col, coop::text::FromUtf8Lossy(l10n::T(spec.label)).c_str(), 16, kAccent, NS::kJustLeft, 0.f);
     // The password prompt's box and the Join by IP window's second box mask what is typed.
-    s.field = TF::Create(col, coop::text::FromUtf8Lossy(l10n::T(spec.hint)).c_str(), spec.maxLen, kFieldW,
+    s.field = TF::Create(col, coop::text::FromUtf8Lossy(l10n::T(spec.hint)).c_str(), spec.maxLen, fieldW,
                          kind == Kind::LobbyPassword);
     if (!s.field) return false;
     if (spec.label2) {
         NS::AddText(col, coop::text::FromUtf8Lossy(l10n::T(spec.label2)).c_str(), 16, kAccent, NS::kJustLeft, 0.f);
-        s.field2 = TF::Create(col, coop::text::FromUtf8Lossy(l10n::T(spec.hint2)).c_str(), spec.maxLen2, kFieldW,
+        s.field2 = TF::Create(col, coop::text::FromUtf8Lossy(l10n::T(spec.hint2)).c_str(), spec.maxLen2, fieldW,
                               true);
         // The first field is released on the way out: this builder is retried from the menu tick,
         // and a bare return past a successful Create would leak a Field per retry.
@@ -224,22 +275,29 @@ bool BuildOne(void* switcher, Kind kind, void* backDonor) {
     // leftover.
     if (void* spacer = NS::Spawn(L"Spacer", col)) NS::AddVFill(col, spacer, 1.f, NS::kFill, NS::kFill);
 
-    // Footer: Back at the left, the confirm at the right, where every native VOTV window puts its
-    // confirm.
+    // Footer: Back at the left, the confirm at the right, where every native VOTV window puts its confirm. The prompt shape's
+    // buttons are 200x100.
     if (void* footRow = NS::Spawn(L"HorizontalBox", col)) {
-        s.backBtn = NS::BuildButton(footRow, backDonor,
-                                    coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Back")).c_str(),
-                                    NS::kPromptBtnPx);
-        void* gap  = NS::Spawn(L"Spacer", footRow);
-        if (gap) NS::AddHFill(footRow, gap, 1.f, NS::kFill, NS::kFill);
-        s.okBtn = NS::BuildButton(footRow, backDonor,
-                                  coop::text::FromUtf8Lossy(l10n::Tc("server_browser", spec.confirm)).c_str(),
-                                  NS::kPromptBtnPx);
+        const std::wstring backLabel = coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Back"));
+        const std::wstring okLabel = coop::text::FromUtf8Lossy(l10n::Tc("server_browser", spec.confirm));
+        void* backBox = nullptr;
+        void* okBox = nullptr;
+        if (prompt) {
+            s.backBtn = NS::BuildSizedButton(footRow, backDonor, backLabel.c_str(), NS::kPromptBtnPx, kPromptBtnW, kPromptBtnH, &backBox);
+            void* gap = NS::Spawn(L"Spacer", footRow);
+            if (gap) NS::AddHFill(footRow, gap, 1.f, NS::kFill, NS::kFill);
+            s.okBtn = NS::BuildSizedButton(footRow, backDonor, okLabel.c_str(), NS::kPromptBtnPx, kPromptBtnW, kPromptBtnH, &okBox);
+        } else {
+            s.backBtn = NS::BuildButton(footRow, backDonor, backLabel.c_str(), NS::kPromptBtnPx);
+            void* gap = NS::Spawn(L"Spacer", footRow);
+            if (gap) NS::AddHFill(footRow, gap, 1.f, NS::kFill, NS::kFill);
+            s.okBtn = NS::BuildButton(footRow, backDonor, okLabel.c_str(), NS::kPromptBtnPx);
+        }
         // Released here too: the next tick rebuilds and mints a second Field, stranding this one in
         // the module's live list.
         if (!s.backBtn || !s.okBtn || !BindButtons(s)) { ReleaseScreen(s); return false; }
-        NS::SetHSlot(NS::SlotOf(s.backBtn), 0.f, NS::kLeft, NS::kCenter);
-        NS::SetHSlot(NS::SlotOf(s.okBtn), 0.f, NS::kRight, NS::kCenter);
+        NS::SetHSlot(NS::SlotOf(prompt ? backBox : s.backBtn), 0.f, NS::kLeft, NS::kCenter);
+        NS::SetHSlot(NS::SlotOf(prompt ? okBox : s.okBtn), 0.f, NS::kRight, NS::kCenter);
         NS::AddVFill(col, footRow, 0.f, NS::kFill, NS::kBottom);
     }
 
@@ -309,6 +367,7 @@ void Confirm(Kind kind) {
     // ignores whatever is typed: the host sets the password-required flag only when its own lobby
     // password is non-empty, and its check sits inside that branch.
     sm::SetJoinPassword(s.field2 ? TF::Text(s.field2) : std::string());
+    SetOrigin(value);   // armed before the call: a pre-flight refusal is raised from inside it
     coop::net::Refusal refused;
     if (!sm::ConnectDirect(value, &refused)) {
         // A refusal before the start is on screen as the connect-failed notice already.
@@ -351,6 +410,24 @@ NS::PageOwner::ShowResult Show(Kind kind) {
     // Focused on open, on the box the player always fills in. The engine's own Tab navigation moves to
     // the other; so does a click, which focuses the box it lands on.
     TF::Focus(s.field);
+    // A refused password sends the player back here: the address filled, the password box cleared and focused, and the
+    // reason under the boxes (OpenDirectForPassword).
+    if (kind == Kind::DirectConnect) {
+        PasswordAsk ask;
+        {
+            std::lock_guard<std::mutex> lk(g_askMu);
+            ask = g_passwordAsk;
+            g_passwordAsk = PasswordAsk{};
+        }
+        if (ask.pending) {
+            TF::SetText(s.field, ask.address);
+            if (s.field2) {
+                TF::SetText(s.field2, std::string());
+                TF::Focus(s.field2);
+            }
+            SetStatus(s, ask.line, kBad);
+        }
+    }
     UE_LOGI("browser_input_screens: shown '%s'", kSpec[Idx(kind)].title);
     return shown;
 }
@@ -369,6 +446,7 @@ void Hide(const char* why) {
 // Restoring the index alone is not enough, since the browser tracks its own shown flag; Open
 // puts both back in agreement.
 void BackToBrowser() {
+    ClearOrigin();   // the player left the screen: a later refusal is not this join's
     Hide("BACK");
     SB::Open();
 }
@@ -409,7 +487,18 @@ void PollChrome() {
 }  // namespace
 
 void Open(Kind kind) {
+    ClearOrigin();   // a route the player chose: no earlier direct join is waiting on a refusal
     g_wantOpen.store(Idx(kind), std::memory_order_relaxed);
+    g_wantAtMs.store(::GetTickCount64(), std::memory_order_relaxed);
+}
+
+void OpenDirectForPassword(const std::string& address, const std::string& line) {
+    {
+        std::lock_guard<std::mutex> lk(g_askMu);
+        g_passwordAsk = PasswordAsk{address, line, true};
+    }
+    // The intent without Open's clear: the origin is the join this refusal belongs to and stays until the player acts.
+    g_wantOpen.store(Idx(Kind::DirectConnect), std::memory_order_relaxed);
     g_wantAtMs.store(::GetTickCount64(), std::memory_order_relaxed);
 }
 
@@ -471,6 +560,8 @@ bool Armed() {
 void OnMenuTick(void* menu, void* switcher) {
     if (!Armed() || !menu || !switcher) return;
     g_switcher = switcher;
+    static const bool listening = (coop::join_progress::SetRefusalListener(&OnRefusal), true);
+    (void)listening;
     coop::dev::text_field_drill::Tick(menu);
 
     if (menu != g_menu) {

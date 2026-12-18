@@ -43,6 +43,11 @@ void OpenPasswordPrompt(const std::string& masterUrl, const std::string& lobbyId
 // is driven through ProcessEvent, which is game-thread only).
 void Open(Kind kind);
 
+// Opens the direct window for a join the host refused for its password: `address` filled, the password box cleared and focused,
+// `line` (UTF-8) under the boxes as the reason. Safe from any thread, deferred as Open is; it keeps the origin of the join it
+// answers, which Open clears.
+void OpenDirectForPassword(const std::string& address, const std::string& line);
+
 // Close whichever is open, deferred the same way. `IsOpen` answers for either.
 void Close();
 bool IsOpen();

@@ -196,6 +196,12 @@ void Stash(EndReason code, const std::string& detail, bool afterJoin, bool first
     g_noticePending.store(true);
 }
 
+std::atomic<RefusalListener> g_refusalListener{nullptr};
+
+void TellRefusalListener(EndReason code) {
+    if (RefusalListener fn = g_refusalListener.load(std::memory_order_acquire)) fn(code);
+}
+
 void ResetCounters() {
     g_applied.store(0, std::memory_order_relaxed);
     g_total.store(0, std::memory_order_relaxed);
@@ -473,6 +479,7 @@ void Fail(EndReason code, const std::string& detail) {
     UE_LOGW("join_progress: join FAILED [%s] %s%s%s -- aborting the join%s",
             info.id, info.text, detail.empty() ? "" : " -- ", detail.c_str(),
             kept ? "" : " [notice NOT shown -- an earlier one stands]");
+    TellRefusalListener(code);
 }
 
 void RefuseJoin(EndReason code, const std::string& detail) {
@@ -485,6 +492,7 @@ void RefuseJoin(EndReason code, const std::string& detail) {
     const coop::net::EndReasonInfo& info = Describe(code);
     UE_LOGW("join_progress: join REFUSED pre-flight [%s] %s%s%s", info.id, info.text,
             detail.empty() ? "" : " -- ", detail.c_str());
+    TellRefusalListener(code);
 }
 
 void NoteDisconnect(EndReason code, const std::string& detail, bool afterJoin) {
@@ -495,6 +503,8 @@ void NoteDisconnect(EndReason code, const std::string& detail, bool afterJoin) {
             afterJoin ? "DISCONNECTED" : "join FAILED (the link ended mid-join)", info.id,
             info.text, detail.empty() ? "" : " -- ", detail.c_str());
 }
+
+void SetRefusalListener(RefusalListener listener) { g_refusalListener.store(listener, std::memory_order_release); }
 
 bool TakeAbortRequest() { return g_abortReq.exchange(false, std::memory_order_acq_rel); }
 
