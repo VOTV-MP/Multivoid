@@ -225,6 +225,7 @@
 #include "coop/dev/bucket_drill.h"  // [dev] a bucket's water and a bag's units are the host's: each verb judged on both peers
 #include "coop/dev/nameplate_drill.h"  // [dev] the native nameplate stands at the peer's head, judged on the host
 #include "coop/dev/nameplate_probe.h"  // [dev] what a native nameplate costs a host once its client has joined
+#include "coop/dev/skin_thumb_probe.h"  // [dev] what a picture of a skin, drawn from the skin on the preview mannequin, costs
 #include "coop/dev/ragdoll_body_drill.h"  // [dev] how a viewer shows a fallen peer: rises, ends, recovers, joins, the receive caps
 #include "coop/dev/connwords_drill.h"  // [dev] the connection words: the browser rows and pane, and the player list's link words
 #include "coop/net/session.h"
@@ -661,6 +662,7 @@ void TickProbes(coop::net::Session& session, bool isConnected, bool isHost) {
     coop::dev::client_model_probe::Tick(isConnected, isHost);  // spawns the comparison pair in front of the player -> one clean look settles the cook verdict
     coop::dev::nameplate_probe::TickSession(session);  // [dev] the nameplate probe's cost arm (a latched enum read when off)
     coop::dev::nameplate_drill::Tick(session);  // [dev] the native nameplate drill (a latched enum read when off)
+    coop::dev::skin_thumb_probe::Tick(session);  // [dev] the skin thumbnail probe (a latched enum read when off)
     coop::dev::clump_probe::Tick();  // [dev] the probed clumps, their census and the mirrors' second reading (a latched read when off)
     coop::dev::clump_probe::TickRain(session);  // [dev] the host's flesh rain, the burst the probe measures (a latched read when off)
     coop::dev::clump_drill::Tick(session);  // [dev] the clump birth drill: the host's ready line, the client's marks (a latched read when off)

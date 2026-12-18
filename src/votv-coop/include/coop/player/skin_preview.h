@@ -12,6 +12,8 @@
 //                  stamp, apply the pending skin if it changed, and reposition the mannequin
 //                  in front of the camera each tick so it follows the player.
 //   OnDisconnect() -- session teardown: despawn and clear the pending request.
+//   Mannequin(), WearOf() -- game thread: the mannequin and what it wears of a requested skin, for a reader that needs the
+//                  picture the apply made (the skin thumbnail probe).
 
 #pragma once
 
@@ -29,5 +31,14 @@ void Tick();
 
 // Session teardown: despawn the mannequin + drop the pending request.
 void OnDisconnect();
+
+// What the mannequin wears of a skin that was asked for with Activate. Waiting: no mannequin stands yet, or its apply of this
+// name has not run. Worn: the apply ran and put the skin on. Refused: it ran and the skin did not go on (the mannequin keeps
+// the body it had), and is not asked again while the same name stays requested. Game thread.
+enum class Wear : unsigned char { Waiting, Worn, Refused };
+Wear WearOf(const std::string& name);
+
+// The live mannequin, or null while none stands. Game thread.
+void* Mannequin();
 
 }  // namespace coop::skin_preview

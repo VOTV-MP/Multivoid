@@ -10,7 +10,8 @@
 // members and builtins included, neither having a pak of its own.
 //
 // The catalog half is filesystem only and Entries() has one caller, the UI on the render
-// thread, which is what makes the absence of a lock correct. The usability half loads
+// thread, which is what makes the absence of a lock correct. (The dev skin_thumb_probe reads
+// it once from the game thread, in a run where the F1 skins section stays closed.) The usability half loads
 // assets, so it is game-thread-only with storage of its own. A skin name is both a
 // LoadObject path component and a wire field, so ONE rule validates it everywhere.
 

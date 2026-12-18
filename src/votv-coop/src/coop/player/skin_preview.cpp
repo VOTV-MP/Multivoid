@@ -36,7 +36,8 @@ namespace CM  = coop::client_model;
 // Game-thread mannequin state.
 void*       g_mannequin    = nullptr;
 int32_t     g_mannequinIdx = -1;
-std::string g_appliedSkin;   // the skin currently on the mannequin
+std::string g_appliedSkin;   // the skin the last apply ran for
+bool        g_appliedOk = false;  // whether that apply put it on
 
 // Render-thread -> game-thread handoff.
 std::atomic<uint64_t> g_lastActiveMs{0};  // last Activate() call -- the keep-alive stamp
@@ -110,7 +111,8 @@ void Tick() {
     }
     if (!want.empty() && want != g_appliedSkin) {
         void* nativeMesh = coop::local_body::NativeBodyMesh();
-        if (CM::ApplySkinToBody(g_mannequin, want, nativeMesh)) {
+        g_appliedOk = CM::ApplySkinToBody(g_mannequin, want, nativeMesh);
+        if (g_appliedOk) {
             UE_LOGI("skin_preview: applied '%s' to mannequin", want.c_str());
         } else {
             UE_LOGW("skin_preview: apply '%s' failed (mesh missing?) -- mannequin keeps previous",
@@ -135,6 +137,15 @@ void Tick() {
         camLoc.Z - 20.f };
     E::SetActorLocation(g_mannequin, pos);
     E::SetActorRotation(g_mannequin, ue_wrap::FRotator{0.f, camRot.Yaw + 180.f, 0.f});
+}
+
+Wear WearOf(const std::string& name) {
+    if (!g_mannequin || !R::IsLiveByIndex(g_mannequin, g_mannequinIdx) || name != g_appliedSkin) return Wear::Waiting;
+    return g_appliedOk ? Wear::Worn : Wear::Refused;
+}
+
+void* Mannequin() {
+    return g_mannequin && R::IsLiveByIndex(g_mannequin, g_mannequinIdx) ? g_mannequin : nullptr;
 }
 
 void OnDisconnect() {
