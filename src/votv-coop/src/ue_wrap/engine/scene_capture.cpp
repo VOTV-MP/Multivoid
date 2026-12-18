@@ -2,8 +2,10 @@
 
 #include "ue_wrap/engine/scene_capture.h"
 
+#include "ue_wrap/actors/save_record.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/field_io.h"
+#include "ue_wrap/core/fstring_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
@@ -19,6 +21,11 @@ namespace E = ue_wrap::engine;
 // ETextureRenderTargetFormat::RTF_RGBA8 and ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList (Engine_enums.hpp).
 constexpr uint8_t kFormatRgba8 = 2;
 constexpr uint8_t kRenderModeShowOnlyList = 2;
+// ESceneCaptureSource::SCS_FinalColorLDR, and FEngineShowFlagsSetting: {FString ShowFlagName at 0, bool Enabled at 0x10}, 0x18 bytes
+// (Engine.hpp:2230).
+constexpr uint8_t kSourceFinalColorLdr = 2;
+constexpr int32_t kShowFlagSize = 0x18;
+constexpr int32_t kShowFlagEnabled = 0x10;
 
 // What one resolution of the engine's members found. Resolved once, on the first Create; a refusal is final for the process
 // and said once.
@@ -37,6 +44,7 @@ struct Members {
     int32_t offMode = -1;        // USceneCaptureComponent::PrimitiveRenderMode
     int32_t offSource = -1;      // USceneCaptureComponent::CaptureSource
     int32_t offShowOnly = -1;    // USceneCaptureComponent::ShowOnlyActors
+    int32_t offShowFlags = -1;   // USceneCaptureComponent::ShowFlagSettings
     int32_t offEveryFrame = -1;
     uint8_t maskEveryFrame = 0;
     int32_t offOnMovement = -1;
@@ -102,6 +110,7 @@ bool Resolve() {
         !Prop(g_m.componentClass, L"PrimitiveRenderMode", {L"ByteProperty", L"EnumProperty"}, g_m.offMode) ||
         !Prop(g_m.componentClass, L"CaptureSource", {L"ByteProperty", L"EnumProperty"}, g_m.offSource) ||
         !Prop(g_m.componentClass, L"ShowOnlyActors", {L"ArrayProperty"}, g_m.offShowOnly) ||
+        !Prop(g_m.componentClass, L"ShowFlagSettings", {L"ArrayProperty"}, g_m.offShowFlags) ||
         !BoolProp(g_m.componentClass, L"bCaptureEveryFrame", g_m.offEveryFrame, g_m.maskEveryFrame) ||
         !BoolProp(g_m.componentClass, L"bCaptureOnMovement", g_m.offOnMovement, g_m.maskOnMovement))
         return false;
@@ -128,7 +137,7 @@ void Configure(void* ctx, void* actor) {
     bytes[g_m.offOnMovement] = static_cast<uint8_t>(bytes[g_m.offOnMovement] & ~g_m.maskOnMovement);
     *reinterpret_cast<float*>(bytes + g_m.offFov) = s->fovDeg;
     bytes[g_m.offMode] = kRenderModeShowOnlyList;
-    bytes[g_m.offSource] = static_cast<uint8_t>(Source::FinalColorLDR);
+    bytes[g_m.offSource] = kSourceFinalColorLdr;
     s->ok = field_io::WriteObjectProperty(comp, L"TextureTarget", s->target);
 }
 
@@ -195,11 +204,22 @@ bool Rig::Aim(void* subject, const FVector& location, const FRotator& rotation) 
     return field_io::AppendToArrayField(comp, g_m.offShowOnly, &subject, sizeof(subject));
 }
 
-bool Rig::SetSource(Source source) {
+bool Rig::DisableShowFlags(const std::vector<std::wstring>& names) {
     void* const comp = component_.Get();
     if (!comp) return false;
-    static_cast<uint8_t*>(comp)[g_m.offSource] = static_cast<uint8_t>(source);
-    return true;
+    // The element's size is read from the engine, and a build whose struct is not the one this writes is refused.
+    void* const elem = R::PropertyArrayInnerStruct(g_m.componentClass, L"ShowFlagSettings");
+    if (!elem || R::StructSize(elem) != kShowFlagSize) {
+        UE_LOGW("scene_capture: ShowFlagSettings elements are %d bytes, not %d", elem ? R::StructSize(elem) : -1, kShowFlagSize);
+        return false;
+    }
+    std::vector<uint8_t> entries(names.size() * static_cast<size_t>(kShowFlagSize), 0);
+    for (size_t i = 0; i < names.size(); ++i) {
+        uint8_t* const e = entries.data() + i * static_cast<size_t>(kShowFlagSize);
+        if (!fstring_utils::MintFString(names[i], e)) return false;
+        e[kShowFlagEnabled] = 0;
+    }
+    return save_record::ReplaceArray(comp, g_m.offShowFlags, entries.data(), static_cast<int32_t>(names.size()), kShowFlagSize);
 }
 
 bool Rig::Shoot() {

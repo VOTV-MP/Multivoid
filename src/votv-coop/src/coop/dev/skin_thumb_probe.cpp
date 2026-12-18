@@ -46,8 +46,10 @@ namespace fs = std::filesystem;
 constexpr const char* kTag = "skin-thumb";
 constexpr int kPixels = 128;                    // the picture's width and height
 constexpr float kFovDeg = 30.f;                 // the capture's field of view
-constexpr float kDistHalfHeights = 1.9f;        // the camera's distance from the mannequin, in capsule half heights
-constexpr float kLookHalfHeights = 0.55f;       // the height the camera looks at above the capsule's centre, in half heights
+constexpr float kDistHalfHeights = 1.1f;        // the camera's distance from the mannequin, in capsule half heights: head and shoulders
+constexpr float kLookHalfHeights = 0.85f;       // the height the camera looks at above the capsule's centre: the head
+// The engine show flags the capture turns off. Lighting off gives the skin's own colours at any hour of the world.
+const std::vector<std::wstring> kFlagsOff = {L"Lighting"};
 constexpr float kPi = 3.14159265358979f;
 constexpr uint64_t kWorldBoundMs = 180000;      // from the first tick to a host's world with its player
 constexpr uint64_t kCatalogBoundMs = 60000;     // from the scan to the engine's answer for every skin name
@@ -81,7 +83,6 @@ SC::Rig g_rig;
 std::wstring g_dir;                        // <mod data>/skin_thumbs
 int g_pictures = 0;
 double g_captureSum = 0.0, g_exportSum = 0.0;
-bool g_firstSkinHdrDone = false;           // `one`: the second picture of the skin
 
 double QpcMs() {
     static const double perMs = [] {
@@ -140,7 +141,7 @@ bool HostWorldUp(coop::net::Session& session) {
            ue_wrap::world_identity::CurrentWorldKind() == ue_wrap::world_identity::WorldKind::Gameplay;
 }
 
-// Stands the rig in front of the mannequin, at its chest and head, looking back at it.
+// Stands the rig in front of the mannequin, at its head, looking back at it.
 bool Frame(void* mannequin, std::string& whyNot) {
     ue_wrap::FVector loc{};
     ue_wrap::FRotator rot{};
@@ -262,17 +263,19 @@ void StepFrame() {
     if (g_tick <= g_wornTick) return;
     void* const mannequin = SP::Mannequin();
     if (!mannequin) { Say(RV::Outcome::Invalid, "the mannequin is gone"); return; }
-    if (!g_rig.valid() && !g_rig.Create(kPixels, kPixels, kFovDeg, ue_wrap::FLinearColor{0.15f, 0.15f, 0.18f, 1.f})) {
-        Say(RV::Outcome::Invalid, "the capture rig could not be made");
-        return;
+    if (!g_rig.valid()) {
+        if (!g_rig.Create(kPixels, kPixels, kFovDeg, ue_wrap::FLinearColor{0.15f, 0.15f, 0.18f, 1.f}) ||
+            !g_rig.DisableShowFlags(kFlagsOff)) {
+            Say(RV::Outcome::Invalid, "the capture rig could not be made");
+            return;
+        }
+        std::string flags;
+        for (const std::wstring& f : kFlagsOff) flags += (flags.empty() ? "" : ",") + Utf8(f);
+        UE_LOGW("[SKIN-THUMB] show flags off: %s", flags.c_str());
     }
     std::string whyNot;
     if (!Frame(mannequin, whyNot)) { Say(RV::Outcome::Invalid, "%s", whyNot.c_str()); return; }
-    if (!g_rig.SetSource(SC::Source::FinalColorLDR) || !Picture(g_skin, g_applyMs)) return;
-    if (CurMode() == Mode::One && !g_firstSkinHdrDone) {
-        g_firstSkinHdrDone = true;
-        if (!g_rig.SetSource(SC::Source::SceneColorHDR) || !Picture(g_skin + "_hdr", 0.0)) return;
-    }
+    if (!Picture(g_skin, g_applyMs)) return;
     if (++g_next < g_queue.size()) { Go(Step::Request); return; }
 
     const double n = static_cast<double>(g_pictures);

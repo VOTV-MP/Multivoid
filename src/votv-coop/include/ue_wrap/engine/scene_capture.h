@@ -16,11 +16,9 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace ue_wrap::scene_capture {
-
-// ESceneCaptureSource: what the picture holds of the scene.
-enum class Source : uint8_t { SceneColorHDR = 0, FinalColorLDR = 2 };
 
 class Rig {
 public:
@@ -31,7 +29,11 @@ public:
     // Stands the capture actor at `location` facing `rotation`, and makes `subject` the one actor it draws.
     bool Aim(void* subject, const FVector& location, const FRotator& rotation);
 
-    bool SetSource(Source source);
+    // Turns the named engine show flags off for every picture ("Lighting", "PostProcessing"): the component's
+    // ShowFlagSettings, a TArray of {FString name, bool enabled} the engine applies to each capture's view. A picture with
+    // lighting off holds the subject's own colours, whatever the hour of the world. False, said, on a layout this wrapper
+    // does not know.
+    bool DisableShowFlags(const std::vector<std::wstring>& names);
 
     // USceneCaptureComponent2D::CaptureScene: one picture into the render target. The call queues the draw; the readback of
     // Export waits for it.

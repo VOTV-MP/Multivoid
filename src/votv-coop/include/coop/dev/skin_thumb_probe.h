@@ -1,9 +1,8 @@
 // coop/dev/skin_thumb_probe.h -- WHAT DOES A PICTURE OF A SKIN COST, DRAWN FROM THE SKIN ITSELF? (a measure, before a design)
 // Row `skin_thumb_probe`: `one` is the skin the local player wears, `all` every skin the registry offers and the engine can
 // load. A host in a world. For each skin the probe asks the preview mannequin (coop/player/skin_preview) to wear it, lets one
-// frame pass after it does, and takes one 128x128 picture of the mannequin alone with a SceneCapture2D
-// (ue_wrap/engine/scene_capture), exported to <mod data>/skin_thumbs/<skin>.png. `one` takes a second picture from the other
-// capture source, <skin>_hdr.png, to see which looks right. One line per picture:
+// frame pass after it does, and takes one 128x128 portrait of the mannequin alone, unlit, with a SceneCapture2D
+// (ue_wrap/engine/scene_capture), exported to <mod data>/skin_thumbs/<skin>.png. One line per picture:
 //   [SKIN-THUMB] <name> apply=<ms> capture=<ms> export=<ms> bytes=<n> path=<p> magic=<png|hdr|bmp|other>
 // apply: request to worn. capture: the CaptureScene call, which queues the draw. export: the readback and the write, which
 // waits for the draw. magic: what the file starts with (the export names the file as given and writes what it writes).
