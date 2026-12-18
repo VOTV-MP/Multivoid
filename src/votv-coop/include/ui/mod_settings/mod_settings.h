@@ -1,6 +1,6 @@
 // ui/mod_settings/mod_settings.h -- the mod's own settings inside the game's own Settings screen.
 //
-// Three sections ("Multiplayer", "Voice chat", "Multiplayer interface"), each a header cloned from the game's Misc section over rows
+// Four sections ("Profile", "Multiplayer", "Voice chat", "Multiplayer interface"), each a header cloned from the game's Misc section over rows
 // that are the game's own settings slots (uicomp_settingsSlot_C), are added to the ui_settings_C that is shown: the main menu's, and
 // the pause menu's own in a world. The rows are listed in mod_settings_rows.inc. The game's model is kept: a change is staged, Apply
 // writes every staged value through the row's own writer, Back (or the screen opening again) drops them, Reset sends every row to
@@ -25,6 +25,12 @@ namespace ui::mod_settings {
 
 // Once per pump frame tail until every observer is registered (once a second, at most 300 times); one branch afterwards.
 void OnFrameTail();
+
+// Once per pump frame tail: what the Profile section needs each frame. While the settings widget is in the viewport and the Profile
+// area is open, the skin pictures are baked (one a tick) and the open skin list is served; at the main menu it also runs the
+// preview mannequin and the engine's skin verdicts, which a gameplay world's session tick runs. Idle (one branch) while no screen
+// holds the sections.
+void TickProfile();
 
 // ---- for the drill ----
 

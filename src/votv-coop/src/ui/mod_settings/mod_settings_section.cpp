@@ -3,7 +3,7 @@
 
 #include "ui/mod_settings/mod_settings.h"
 
-#include "mod_settings_detail.h"
+#include "mod_settings_profile.h"
 
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
@@ -50,6 +50,7 @@ Spec SpecOf(Kind k) {
     case Kind::FloatSlider: return {2, L"slider_v_flo",     L"Slider"};  // deslop: allow raw-string -- a reflected name of the game's own widget, never shown
     case Kind::Combo:       return {5, L"comboBox_dropbox", L"ComboBoxString"};  // deslop: allow raw-string -- a reflected name of the game's own widget, never shown
     case Kind::Text:        return {4, L"textbox",          L"EditableTextBox"};  // deslop: allow raw-string -- a reflected name of the game's own widget, never shown
+    case Kind::Picture:     return {3, L"Button_button",    L"Button"};  // deslop: allow raw-string -- a reflected name of the game's own widget, never shown
     }
     return {};
 }
@@ -142,7 +143,7 @@ bool MakeRow(size_t i, const Entry& e, void* settings, void* body, const char** 
     }
     sec.row[i].Set(row);
     sec.ctl[i].Set(ctl);
-    return true;
+    return e.kind != Kind::Picture || profile::BuildPicture(i, row, ctl, why);
 }
 
 // One section: the area, its header and body spawned, styled like the game's, filled with its rows and attached to the scroll box.
@@ -168,6 +169,7 @@ void Unmake(void* scroll) {
     for (int s = 0; s < kSectionCount; ++s)
         if (void* area = sec.area[s].Get()) U::RemoveChild(scroll, area);
     sec = Section();
+    profile::OnUnmade();
 }
 
 // The widget's range for a slider, and its value box in step with the value: the slot's own upd() rounds the slider to its decimals
@@ -275,12 +277,17 @@ bool Make(void* settings, const char** why) {
 void Fill(size_t i) {
     size_t n = 0;
     const Entry* entries = Entries(n);
+    if (i < n) FillToken(i, entries[i].read());
+}
+
+void FillToken(size_t i, const std::string& token) {
+    size_t n = 0;
+    const Entry* entries = Entries(n);
     Section& sec = Sec();
     void* row = i < n ? sec.row[i].Get() : nullptr;
     void* ctl = i < n ? sec.ctl[i].Get() : nullptr;
     if (!row || !ctl) return;
     const Entry& e = entries[i];
-    const std::string token = e.read();
     switch (e.kind) {
     case Kind::Check:
         calls::SetBool(ctl, L"CheckBox", L"SetIsChecked", L"InIsChecked", token == "1");
@@ -293,6 +300,9 @@ void Fill(size_t i) {
         break;
     case Kind::Text:
         calls::SetText(ctl, L"EditableTextBox", L"SetText", L"InText", Wide(token.c_str()).c_str());  // deslop: allow raw-string -- a reflected name of the game's own widget, never shown
+        break;
+    case Kind::Picture:
+        profile::FillPicture(token);
         break;
     }
 }
@@ -339,6 +349,9 @@ bool WidgetToken(size_t i, std::string& out) {
         out = coop::text::ToUtf8(text);
         return true;
     }
+    case Kind::Picture:
+        out = profile::PictureToken();
+        return !out.empty();
     }
     return false;
 }

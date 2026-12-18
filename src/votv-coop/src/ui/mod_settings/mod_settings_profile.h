@@ -1,0 +1,55 @@
+// ui/mod_settings/mod_settings_profile.h -- what the Profile section adds to the settings table: the skin row (a picture and a
+// button that opens the kit's picture list), the name colour (a preset combo and an exact text row that stay in step), their
+// values, and the tick that bakes the skin pictures while the section is on screen. A private header of ui/mod_settings (src tree).
+// Game thread.
+
+#pragma once
+
+#include "mod_settings_detail.h"
+
+#include <cstddef>
+#include <string>
+#include <vector>
+
+namespace ui::mod_settings::detail::profile {
+
+// The skin row's value: the skin the local player wears, or the one just written until the local body has taken it.
+std::string SkinRead();
+// The skin row's writer: the local body's own request (resolved before it is persisted or announced). False for an invalid name.
+bool SkinWrite(const std::string& token);
+
+// The name colour. The combo's token is "default", "custom" or the preset's RRGGBB; its writer sets nothing (the exact row is the
+// only writer of the config row) and its value is derived from the config. The text row's token is "" (the surfaces' own colours)
+// or "#RRGGBB".
+std::string ColourPresetRead();
+bool        ColourPresetWrite(const std::string& token);
+std::string ColourTextRead();
+bool        ColourTextWrite(const std::string& token);
+void        OptionsColour(std::vector<Option>& out);
+
+// What the other row of the colour pair must do after a change of one: its widget set to `token` (touch), and the value staged for
+// it (stage), or its stage dropped.
+struct LinkAction {
+    bool        touch = false;
+    size_t      index = 0;
+    bool        stage = false;
+    std::string token;
+};
+LinkAction ColourLink(const Entry& changed, const std::string& token);
+
+// The skin row's widgets: the picture and the skin's label put into the slot's button, and its click bound to the list.
+bool BuildPicture(size_t index, void* slot, void* button, const char** why);
+// The row shows `token`: its label, and its picture when there is one.
+void FillPicture(const std::string& token);
+// What the row holds as its token (the skin shown).
+std::string PictureToken();
+
+// Once per frame tail (ui::mod_settings::TickProfile): see its comment in mod_settings.h.
+void Tick();
+
+// The screen started again: what the writer remembered of the last write is let go.
+void OnOpened();
+// The sections were dropped: the open list and the held widgets are given up.
+void OnUnmade();
+
+}  // namespace ui::mod_settings::detail::profile

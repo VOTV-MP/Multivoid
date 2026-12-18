@@ -1,7 +1,7 @@
 // ui/mod_settings/mod_settings_rows.cpp -- the table of the mod's settings rows (mod_settings_rows.inc) turned into entries: for each
 // row, the reader and the writers the row's F1 pane used, and the choices of its combo. See mod_settings_detail.h.
 
-#include "mod_settings_detail.h"
+#include "mod_settings_profile.h"
 
 #include "coop/config/config.h"
 #include "coop/session/session_manager.h"
@@ -166,6 +166,9 @@ const SectionInfo* Sections(size_t& count) {
 #define MS_PICK(...)
 #define MS_TEXT(...)
 #define MS_NICK(...)
+#define MS_SKIN(...)
+#define MS_COLOUR(...)
+#define MS_COLOUR_TEXT(...)
 #define MS_FONT(...)
 #include "ui/mod_settings/mod_settings_rows.inc"
 #undef MS_SECTION
@@ -176,6 +179,9 @@ const SectionInfo* Sections(size_t& count) {
 #undef MS_PICK
 #undef MS_TEXT
 #undef MS_NICK
+#undef MS_SKIN
+#undef MS_COLOUR
+#undef MS_COLOUR_TEXT
 #undef MS_FONT
     };
     count = sizeof(kSections) / sizeof(kSections[0]);
@@ -185,10 +191,20 @@ const SectionInfo* Sections(size_t& count) {
 // A function-local table: the handles of the config registry are another file's objects, read here only after boot.
 const Entry* Entries(size_t& count) {
 #define MS_ENTRY(kind, sec, id, label, desc, role, lo, hi, dec, opts, ...)                                       \
-    {kind, sec, CR::rows::id.row, label, desc, role, lo, hi, dec, opts, &__VA_ARGS__::Read, &__VA_ARGS__::Write, &__VA_ARGS__::Reset},
+    {kind, sec, CR::rows::id.row, label, desc, role, lo, hi, dec, opts, &__VA_ARGS__::Read, &__VA_ARGS__::Write, &__VA_ARGS__::Reset, \
+     Link::None},
 // A text row has no reset: the game's Reset keeps what the player typed (a name, an address), as it has no confirmation to ask.
 #define MS_ENTRY_KEPT(sec, id, label, desc, ...) \
-    {Kind::Text, sec, CR::rows::id.row, label, desc, -1, 0, 0, 0, nullptr, &__VA_ARGS__::Read, &__VA_ARGS__::Write, nullptr},
+    {Kind::Text, sec, CR::rows::id.row, label, desc, -1, 0, 0, 0, nullptr, &__VA_ARGS__::Read, &__VA_ARGS__::Write, nullptr, Link::None},
+// The Profile rows have no reset either: the skin is the player's identity like the name, and the colour is what they chose.
+#define MS_SKIN(id, sec, label, desc) \
+    {Kind::Picture, sec, CR::rows::id.row, label, desc, -1, 0, 0, 0, nullptr, &profile::SkinRead, &profile::SkinWrite, nullptr, Link::None},
+#define MS_COLOUR(id, sec, label, desc)                                                                               \
+    {Kind::Combo, sec, CR::rows::id.row, label, desc, -1, 0, 0, 0, &profile::OptionsColour, &profile::ColourPresetRead, \
+     &profile::ColourPresetWrite, nullptr, Link::ColourPreset},
+#define MS_COLOUR_TEXT(id, sec, label, desc)                                                                          \
+    {Kind::Text, sec, CR::rows::id.row, label, desc, -1, 0, 0, 0, nullptr, &profile::ColourTextRead, &profile::ColourTextWrite, \
+     nullptr, Link::ColourText},
 #define MS_SECTION(id, header)
 #define MS_CHECK(id, sec, label, desc) \
     MS_ENTRY(Kind::Check, sec, id, label, desc, -1, 0, 0, 0, nullptr, FlagAccess<CR::rows::id>)
@@ -209,6 +225,9 @@ const Entry* Entries(size_t& count) {
     };
 #undef MS_ENTRY
 #undef MS_ENTRY_KEPT
+#undef MS_SKIN
+#undef MS_COLOUR
+#undef MS_COLOUR_TEXT
 #undef MS_SECTION
 #undef MS_CHECK
 #undef MS_FLOAT

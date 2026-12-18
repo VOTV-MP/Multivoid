@@ -1,21 +1,36 @@
-// ui/mod_settings/mod_settings_rows.inc -- the TABLE of the mod's own settings inside the game's Settings screen: one line per row,
-// in the order the screen shows them, grouped by the section lines. Included by mod_settings_rows.cpp (the table) and by
-// mod_settings_detail.h (the counts) under their own macro definitions.
+// ui/mod_settings/mod_settings_rows.inc -- the TABLE of the mod's own settings in the game's Settings screen: a line per row, in the
+// order shown, by section. Included by mod_settings_rows.cpp (the table) and mod_settings_detail.h (the counts) under their macros.
 //   MS_SECTION(id, header)                        a section: its header text, a name of the SectionId enum
 //   MS_CHECK(row, section, label, desc)           a checkbox over a flag row
 //   MS_FLOAT(row, section, label, desc, lo, hi, decimals)   a float slider; lo..hi is the slider's range, the row's own clamps
-//   MS_ENUM(row, section, label, desc, options)   a combo over an enum row; `options` fills the (token, label) list
-//   MS_FAILCLOSED / MS_PICK                       the same over a fail-closed enum row / a free-string row with a list
-//   MS_TEXT(row, section, label, desc)            a text box over a string row
-//   MS_NICK(row, section, label, desc)            a text box over net.nick, written as the browser's name field wrote it
+//   MS_ENUM(row, section, label, desc, options)   a combo over an enum row (MS_FAILCLOSED, MS_PICK: a fail-closed / a free-string
+//                                                 row); `options` fills the (token, label) list
+//   MS_TEXT(row, section, label, desc)            a text box over a string row (MS_NICK: net.nick, written as the browser's field did)
+//   MS_SKIN(row, section, label, desc)            the skin: a picture and a button opening the kit's picture list (the slot's button page)
+//   MS_COLOUR(row, section, label, desc)          the name colour's preset combo: sets nothing, its value is read off the config row
+//   MS_COLOUR_TEXT(row, section, label, desc)     the name colour as #RRGGBB, the config row's only writer; the pair stay in step
 //   MS_FONT(row, role, section, desc)             a combo over a ui.font.<role> row; the label is the role's own
-// `label` and `desc` are catalogue msgids (L10N_MARK); a row that takes effect only at the next launch says so in its desc.
-// The game's Reset sends every row to its default EXCEPT the text rows (MS_TEXT, MS_NICK): a name and an address are what the
-// player typed, and the game's Reset asks no confirmation, so those rows keep their value and say so in their desc.
+// `label` and `desc` are catalogue msgids (L10N_MARK); a row that takes effect only at the next launch says so in its desc. The
+// game's Reset sends every row to its default EXCEPT the text rows and the Profile's skin and colour: what the player typed or
+// chose is theirs and Reset asks no confirmation, so those rows keep their value and say so in their desc.
+
+MS_SECTION(kProfile, L10N_MARK_C("settings section", "Profile"))
+MS_NICK(net_nick, kProfile, L10N_MARK("Your name"),
+        L10N_MARK("The name other players see. It applies the next time you join or host a game. Reset keeps your name."))
+MS_SKIN(player_skin, kProfile, L10N_MARK("Skin"),
+        L10N_MARK("How other players see you. Its picture is drawn from the skin itself when this section opens and kept in the "
+                  "game folder; a skin with no picture yet shows its name. The skin changes when you press Apply. Reset keeps "
+                  "your skin."))
+MS_COLOUR(nick_color, kProfile, L10N_MARK("Name colour"),
+          L10N_MARK("Colours your name wherever it shows (nameplate, chat, player list) for every other player, including "
+                    "players who join later. Default leaves each place its own colour. Reset keeps your colour."))
+MS_COLOUR_TEXT(nick_color, kProfile, L10N_MARK("Name colour, exact (#RRGGBB)"),
+               L10N_MARK("The colour as six hex digits, such as #FF8900. Empty is Default. Picking a colour above fills this in."))
+MS_CHECK(nameplate, kProfile, L10N_MARK("Show my name above my head"),
+         L10N_MARK("Off: other players no longer see the floating name and health bar over your head, including players who "
+                   "join later."))
 
 MS_SECTION(kMultiplayer, L10N_MARK_C("settings section", "Multiplayer"))
-MS_NICK(net_nick, kMultiplayer, L10N_MARK("Your name"),
-        L10N_MARK("The name other players see. It applies the next time you join or host a game. Reset keeps your name."))
 MS_CHECK(ui_chat_peer_actions, kMultiplayer, L10N_MARK("Show other players' actions in chat"),
          L10N_MARK("Shows a chat line when another player does a shared action, such as deleting an email."))
 MS_CHECK(ui_chat_skin_changes, kMultiplayer, L10N_MARK("Show skin changes in chat"),
@@ -66,9 +81,6 @@ MS_CHECK(voice_through_game, kVoice, L10N_MARK("Play voices through the game's s
                    "voice comes from where its player stands. Turn it off to play voices on a separate device."))
 
 MS_SECTION(kInterface, L10N_MARK_C("settings section", "Multiplayer interface"))
-MS_CHECK(nameplate, kInterface, L10N_MARK("Show my nameplate to other players"),
-         L10N_MARK("Off: other players no longer see the floating name and health bar over your head, including players who "
-                   "join later."))
 MS_FLOAT(ui_scale, kInterface, L10N_MARK("Mod interface size"),
          L10N_MARK("Makes the mod's own menus, chat and nameplates bigger or smaller, on top of the automatic scale for your "
                    "screen."),

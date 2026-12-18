@@ -10,7 +10,7 @@
 #include "ui/mod_settings/mod_settings.h"
 
 #include "mod_settings_binds_detail.h"
-#include "mod_settings_detail.h"
+#include "mod_settings_profile.h"
 
 #include "ui/native_screen.h"
 #include "ue_wrap/core/field_io.h"
@@ -85,6 +85,7 @@ void OnOpenPost(void* self, void* /*function*/, void* /*params*/) {
         return;
     }
     s = Section();
+    profile::OnUnmade();
     DropStage();
     // The screen collects its rows a moment after it is made; a press that comes before that leaves the sections to the next one.
     if (ue_wrap::field_io::ArrayPropertyNum(screen, L"sliders") <= 0) {

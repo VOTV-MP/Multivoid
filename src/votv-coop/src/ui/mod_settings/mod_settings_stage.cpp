@@ -4,7 +4,7 @@
 
 #include "ui/mod_settings/mod_settings.h"
 
-#include "mod_settings_detail.h"
+#include "mod_settings_profile.h"
 
 #include "ue_wrap/core/log.h"
 
@@ -58,6 +58,14 @@ void OnChange(size_t i) {
     // A value the row already holds is no change: the player put it back.
     g_pending[i].has = token != e.read();
     g_pending[i].token = g_pending[i].has ? token : std::string();
+    if (e.link == Link::None) return;
+    // One of the name colour's pair: the other follows (its widget is set; the exact text is staged, the combo is not).
+    const profile::LinkAction a = profile::ColourLink(e, token);
+    if (!a.touch) return;
+    FillToken(a.index, a.token);
+    Pending& other = g_pending[a.index];
+    other.has = a.stage && a.token != entries[a.index].read();
+    other.token = other.has ? a.token : std::string();
 }
 
 void OnApply() {
@@ -109,6 +117,7 @@ void OnReset() {
 
 void OnOpen() {
     Drop();
+    profile::OnOpened();
     FillAll();
     ++Ev().fillSeq;
 }

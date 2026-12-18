@@ -179,6 +179,8 @@ void TickFrameTail() {
     coop::dev::host_window_drill::OnFrameTail();
     // The mod's settings rows in the game's settings screen: the watches, once, and the sections added to a screen that has started.
     ui::mod_settings::OnFrameTail();
+    // The Profile section's skin pictures and list, while that section is on screen; one branch when no screen holds the sections.
+    ui::mod_settings::TickProfile();
     // [dev] The mod-settings drill: opens the game's settings screen and drives the
     // presses of its rows and buttons; a latched read when the row is off.
     coop::dev::mod_settings_drill::OnFrameTail();

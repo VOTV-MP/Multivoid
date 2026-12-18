@@ -201,16 +201,19 @@ out and must FAIL) puts a camera in the hand and takes it away, and reads the st
 
 ### The mod's settings, in the game's Settings screen
 
-The mod's own preferences are rows of the game's own Settings screen (`ui/mod_settings`), in three sections after the game's:
-Multiplayer (name, chat lines, custom content, custom server list, your address, the menu button, language), Voice chat, and
-Multiplayer interface (nameplate, size, network stats, the five fonts). Each row is one of the game's own settings slots, so it
+The mod's own preferences are rows of the game's own Settings screen (`ui/mod_settings`), in four sections after the game's:
+Profile (name, skin with its picture and a list of pictures, name colour as a preset and as exact hex, the nameplate), Multiplayer
+(chat lines, custom content, custom server list, your address, the menu button, language), Voice chat, and
+Multiplayer interface (size, network stats, the fonts). Each row is one of the game's own settings slots, so it
 looks and hovers like the game's, and its description is the help line the screen shows at the bottom. The table of the rows is
 `mod_settings_rows.inc`. The sections are added when the player presses Settings in the main menu or in the pause menu (each a
 `ui_menu_C` with a screen of its own), and filled from the config at every press; the presses of the rows and of Apply, Back and
 Reset are followed by process-event observers on their widget-delegate handlers, with no script-gate hold `[?]` (the Binds screen
 below is the one exception). The game's model
 is kept: a change is staged, Apply writes every staged value through the row's own config writer, Back and a new press drop it,
-and Reset sends every row to its default except the two text rows (name, master address), which keep what the player typed. A
+and Reset sends every row to its default except the text rows (name, master address, exact colour), the skin and the colour preset, which keep what the player chose. The skin row is the
+game slot's button page: a picture of the skin (drawn from the skin on the preview mannequin and kept in the mod's data folder) beside its name, and
+a click opens the kit's picture list; the pictures bake one a tick only while the Profile section is on screen `[?]`. A
 row's description says when it applies at the next launch. The game's own settings are never written by these rows `[?]`. The rig
 drill is `mod_settings_drill` (`menu`, `pause`, `binds` and `binds_pause`).
 

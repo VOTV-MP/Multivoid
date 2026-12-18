@@ -1,0 +1,392 @@
+// ui/mod_settings/mod_settings_profile.cpp -- the Profile section's own rows: the skin (a picture and a button that opens the kit's
+// picture list), the name colour (a preset combo and an exact text row), and the tick that bakes the skin pictures while the
+// section is on screen. See mod_settings_profile.h.
+
+#include "mod_settings_profile.h"
+
+#include "ui/mod_settings/mod_settings.h"
+
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/player/local_body.h"
+#include "coop/player/nick_color.h"
+#include "coop/player/skin_preview.h"
+#include "coop/player/skin_registry.h"
+#include "coop/text/utf8_codec.h"
+#include "l10n/l10n.h"
+#include "ui/native_screen.h"
+#include "ui/native_screen_picture_list.h"
+#include "ui/skin_thumbs.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
+#include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/engine/engine_widget.h"
+#include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_click.h"
+#include "ue_wrap/engine/widget_values.h"
+#include "ue_wrap/engine/world_identity.h"
+
+#include <cctype>
+#include <cstdint>
+#include <cwctype>
+#include <cstdlib>
+#include <string>
+#include <vector>
+
+namespace ui::mod_settings {
+namespace detail::profile {
+namespace {
+
+namespace CF = coop::config;
+namespace CR = coop::config_registry;
+namespace NS = ui::native_screen;
+namespace ST = ui::skin_thumbs;
+namespace SP = coop::skin_preview;
+namespace U  = ue_wrap::umg;
+namespace E  = ue_wrap::engine;
+namespace R  = ue_wrap::reflection;
+namespace P  = ue_wrap::profile;
+namespace WC = ue_wrap::widget_click;
+
+constexpr float kPicturePx = 40.f;           // the skin row's picture, square
+constexpr const char* kDefaultToken = "default";
+constexpr const char* kCustomToken = "custom";
+
+// The presets of the name colour, in the order the combo lists them after Default; Custom follows.
+struct Preset {
+    const char* name;   // msgid
+    const char* hex;    // RRGGBB
+};
+constexpr Preset kPresets[] = {
+    {L10N_MARK("White"), "FFFFFF"},  {L10N_MARK("Orange"), "FF8900"}, {L10N_MARK("Amber"), "FFBC00"},
+    {L10N_MARK("Yellow"), "FFFF55"}, {L10N_MARK("Lime"), "7CFF5A"},   {L10N_MARK("Green"), "2ECC71"},
+    {L10N_MARK("Cyan"), "3FE0FF"},   {L10N_MARK("Blue"), "4A8CFF"},   {L10N_MARK("Purple"), "A66BFF"},
+    {L10N_MARK("Pink"), "FF6FD0"},   {L10N_MARK("Red"), "FF4A4A"},    {L10N_MARK("Grey"), "A5A5A5"},
+};
+
+std::wstring Wide(const std::string& s) { return std::wstring(s.begin(), s.end()); }   // a skin name is [A-Za-z0-9_-]
+
+// A skin's label: its name with the underscores as spaces and the first letter in capitals.
+std::wstring LabelOf(const std::string& name) {
+    std::wstring w = Wide(name);
+    for (wchar_t& c : w)
+        if (c == L'_') c = L' ';
+    if (!w.empty()) w[0] = static_cast<wchar_t>(std::towupper(w[0]));
+    return w;
+}
+
+// RRGGBB in capitals out of `s` (with or without a leading '#'); false when it is not six hex digits.
+bool HexOf(const std::string& s, std::string& hex) {
+    size_t from = !s.empty() && s[0] == '#' ? 1 : 0;
+    if (s.size() - from != 6) return false;
+    std::string out;
+    for (size_t i = from; i < s.size(); ++i) {
+        const unsigned char c = static_cast<unsigned char>(s[i]);
+        if (!std::isxdigit(c)) return false;
+        out.push_back(static_cast<char>(std::toupper(c)));
+    }
+    hex = out;
+    return true;
+}
+
+std::string Trimmed(const std::string& s) {
+    size_t a = 0, b = s.size();
+    while (a < b && std::isspace(static_cast<unsigned char>(s[a]))) ++a;
+    while (b > a && std::isspace(static_cast<unsigned char>(s[b - 1]))) --b;
+    return s.substr(a, b - a);
+}
+
+// The colour the config row holds: false for the surfaces' own colours (an empty or malformed value), true with its RRGGBB for a
+// colour. The row's own default, unset, is white (coop/player/nick_color.h).
+bool ColourHeld(std::string& hex) {
+    const std::string held = CF::ResolveString(CR::rows::nick_color);
+    if (held == "unset") {
+        hex = "FFFFFF";
+        return true;
+    }
+    return HexOf(held, hex);
+}
+
+bool IsPreset(const std::string& hex) {
+    for (const Preset& p : kPresets)
+        if (hex == p.hex) return true;
+    return false;
+}
+
+// ---- the skin row's widgets ----
+
+size_t g_row = SIZE_MAX;                  // the skin row's index in the table
+ue_wrap::CachedObjRef g_button, g_text, g_image;
+std::string g_token;                      // the skin the row shows (the staged one, or the worn one)
+std::string g_wrote;                      // the skin Apply asked the local body for, until the body holds it
+bool g_hasPicture = false;                // the image shows the skin's picture, and not a dark tile
+NS::PictureList g_list;
+std::vector<std::string> g_names;         // the open list's rows, by skin name
+std::vector<bool> g_rowHasPicture;        // which of them show their picture
+
+// The row's picture: the skin's own once it has one, a dark tile until then.
+void ShowPicture() {
+    void* const image = g_image.Get();
+    if (!image) return;
+    void* const texture = ST::TextureFor(g_token);
+    if (texture) {
+        U::SetImageTint(image, ue_wrap::FLinearColor{1.f, 1.f, 1.f, 1.f});
+        U::SetImageTexture(image, texture);
+    } else {
+        U::SetImageTint(image, NS::Black());
+    }
+    g_hasPicture = texture != nullptr;
+}
+
+void OnPick(int row, void*) {
+    if (row < 0 || static_cast<size_t>(row) >= g_names.size() || g_row == SIZE_MAX) return;
+    FillPicture(g_names[static_cast<size_t>(row)]);
+    OnChange(g_row);
+}
+
+// The button was pressed: the usable skins, each with its picture or none yet, in the kit's list under the button.
+void OnButton(void* /*widget*/, void*) {
+    g_names.clear();
+    std::vector<NS::PictureList::Row> rows;
+    int selected = -1;
+    for (const coop::skins::SkinEntry& e : coop::skins::Entries()) {
+        if (coop::skins::UsabilityOf(e.name) != coop::skins::Usable::Yes) continue;
+        if (e.name == g_token) selected = static_cast<int>(g_names.size());
+        g_names.push_back(e.name);
+        rows.push_back({LabelOf(e.name), ST::TextureFor(e.name)});
+    }
+    if (rows.empty()) {
+        UE_LOGW("%s: the skin list has no usable skin to show yet", kTag);
+        return;
+    }
+    g_rowHasPicture.assign(rows.size(), false);
+    for (size_t i = 0; i < rows.size(); ++i) g_rowHasPicture[i] = rows[i].texture != nullptr;
+    if (!g_list.Open(g_button.Get(), rows, selected, &OnPick, nullptr)) UE_LOGW("%s: the skin list did not open", kTag);
+}
+
+// A picture that came after the list opened goes into its row.
+void FeedList() {
+    for (size_t i = 0; i < g_names.size(); ++i) {
+        if (g_rowHasPicture[i]) continue;
+        if (void* const t = ST::TextureFor(g_names[i])) {
+            g_list.SetTexture(static_cast<int>(i), t);
+            g_rowHasPicture[i] = true;
+        }
+    }
+}
+
+// ---- the tick ----
+
+bool g_wasShown = false;
+bool g_shown = false;
+uint32_t g_ticks = 0;
+size_t g_requested = 0;                   // how many usable skins the last request carried
+
+// The settings widget is in the viewport and the Profile area is open: the surface that shows the pictures is on screen.
+bool EvaluateShown() {
+    Section& sec = Sec();
+    void* const settings = sec.settings.Get();
+    void* const area = sec.area[kProfile].Get();
+    bool inViewport = false;
+    if (!sec.built || !settings || !area || !U::IsInViewport(settings, inViewport) || !inViewport) return false;
+    static R::BoolOffset expanded{L"bIsExpanded"};
+    int32_t off = 0;
+    uint8_t mask = 0;
+    return expanded.Of(area, off, mask) && (*(static_cast<const uint8_t*>(area) + off) & mask) != 0;
+}
+
+// Every usable skin asked of the baker; asked again when the engine settles one more.
+void RequestUsable() {
+    size_t usable = 0;
+    for (const coop::skins::SkinEntry& e : coop::skins::Entries())
+        if (coop::skins::UsabilityOf(e.name) == coop::skins::Usable::Yes) ++usable;
+    if (usable == g_requested) return;
+    g_requested = usable;
+    std::vector<std::string> names;
+    names.reserve(usable);
+    for (const coop::skins::SkinEntry& e : coop::skins::Entries())
+        if (coop::skins::UsabilityOf(e.name) == coop::skins::Usable::Yes) names.push_back(e.name);
+    ST::Request(names);
+}
+
+// The section just came on screen: the catalog is scanned again (a pak may have been added) and its names handed to the engine's
+// verdicts.
+void OnShown() {
+    std::vector<std::string> names;
+    for (const coop::skins::SkinEntry& e : coop::skins::Entries(true)) names.push_back(e.name);
+    coop::skins::RequestUsabilityScan(std::move(names));
+    g_requested = SIZE_MAX;
+}
+
+}  // namespace
+
+// ---- values ----
+
+std::string SkinRead() {
+    if (!g_wrote.empty()) {
+        if (coop::local_body::LocalSkinNameCopy() == g_wrote) g_wrote.clear();
+        else return g_wrote;
+    }
+    return coop::local_body::LocalSkinNameCopy();
+}
+
+bool SkinWrite(const std::string& token) {
+    if (!coop::skins::IsValidSkinName(token)) return false;
+    coop::local_body::RequestSkin(token);
+    g_wrote = token;
+    return true;
+}
+
+std::string ColourPresetRead() {
+    std::string hex;
+    if (!ColourHeld(hex)) return kDefaultToken;
+    return IsPreset(hex) ? hex : kCustomToken;
+}
+
+bool ColourPresetWrite(const std::string&) { return true; }
+
+std::string ColourTextRead() {
+    std::string hex;
+    return ColourHeld(hex) ? "#" + hex : std::string();
+}
+
+bool ColourTextWrite(const std::string& token) {
+    const std::string t = Trimmed(token);
+    std::string text;
+    if (!t.empty()) {
+        std::string hex;
+        if (!HexOf(t, hex)) return false;
+        text = coop::nick_color::IniTextFor(coop::nick_color::Pack(
+            static_cast<uint8_t>(std::strtoul(hex.substr(0, 2).c_str(), nullptr, 16)),
+            static_cast<uint8_t>(std::strtoul(hex.substr(2, 2).c_str(), nullptr, 16)),
+            static_cast<uint8_t>(std::strtoul(hex.substr(4, 2).c_str(), nullptr, 16))));
+    }
+    return CF::SetValue(CR::rows::nick_color, text.c_str()) != CF::SetResult::Refused;
+}
+
+void OptionsColour(std::vector<Option>& out) {
+    out.push_back({kDefaultToken, coop::text::FromUtf8Lossy(l10n::T("Default"))});
+    for (const Preset& p : kPresets) out.push_back({p.hex, coop::text::FromUtf8Lossy(l10n::T(p.name))});
+    out.push_back({kCustomToken, coop::text::FromUtf8Lossy(l10n::T("Custom"))});
+}
+
+LinkAction ColourLink(const Entry& changed, const std::string& token) {
+    LinkAction a;
+    size_t n = 0;
+    const Entry* entries = Entries(n);
+    const Link want = changed.link == Link::ColourPreset ? Link::ColourText : Link::ColourPreset;
+    for (size_t i = 0; i < n; ++i)
+        if (entries[i].link == want) {
+            a.index = i;
+            break;
+        }
+    if (changed.link == Link::ColourPreset) {
+        // A preset (or Default) is written through the exact row; Custom leaves the exact text as the player has it.
+        if (token == kCustomToken) return a;
+        a.touch = a.stage = true;
+        a.token = token == kDefaultToken ? std::string() : "#" + token;
+        return a;
+    }
+    // The exact text drives the combo's widget, which is not staged: a colour that matches a preset selects it, an empty text
+    // selects Default, and anything else says nothing (the exact row refuses it at Apply).
+    const std::string t = Trimmed(token);
+    std::string hex;
+    if (t.empty()) {
+        a.touch = true;
+        a.token = kDefaultToken;
+    } else if (HexOf(t, hex)) {
+        a.touch = true;
+        a.token = IsPreset(hex) ? hex : kCustomToken;
+    }
+    return a;
+}
+
+// ---- the skin row ----
+
+bool BuildPicture(size_t index, void* /*slot*/, void* button, const char** why) {
+    void* const text = NS::DonorField(Sec().row[index].Get(), L"text_button");
+    if (!ExpectClass(text, L"TextBlock", L"text_button", why)) return false;
+    void* const box = NS::Spawn(L"HorizontalBox", button);
+    void* const frame = box ? NS::Spawn(L"SizeBox", box) : nullptr;
+    void* const image = frame ? NS::Spawn(L"Image", frame) : nullptr;
+    if (!image) {
+        *why = "the skin row's picture could not be made";
+        return false;
+    }
+    U::SetSizeBoxWidth(frame, kPicturePx);
+    U::SetSizeBoxHeight(frame, kPicturePx);
+    U::SetContent(frame, image);
+    U::SetImageTintRaw(image, NS::Black());
+    // The button's own label moves beside the picture: the button holds one child, which is now the pair.
+    if (!U::RemoveChild(button, text)) {
+        *why = "the skin row's label could not be taken off the game's button";
+        return false;
+    }
+    if (void* s = NS::AddHFill(box, frame, 0.f, NS::kLeft, NS::kCenter))
+        NS::SetSlotPadding(s, P::off::UHorizontalBoxSlot_Padding, 0.f, 0.f, 8.f, 0.f);
+    NS::AddHFill(box, text, 1.f, NS::kLeft, NS::kCenter);
+    if (!U::AddChild(button, box) || !WC::BindClicked(button, &OnButton)) {
+        *why = "the skin row's picture could not be put into the game's button, or its click bound";
+        return false;
+    }
+    g_row = index;
+    g_button.Set(button);
+    g_text.Set(text);
+    g_image.Set(image);
+    return true;
+}
+
+void FillPicture(const std::string& token) {
+    g_token = token;
+    if (void* const text = g_text.Get()) E::SetWidgetText(text, LabelOf(token).c_str());
+    ShowPicture();
+}
+
+std::string PictureToken() { return g_token; }
+
+void OnOpened() { g_wrote.clear(); }
+
+void OnUnmade() {
+    g_list.Close();
+    g_button.Reset();
+    g_text.Reset();
+    g_image.Reset();
+    g_row = SIZE_MAX;
+    g_token.clear();
+    g_names.clear();
+    g_hasPicture = false;
+    g_wasShown = false;
+    g_shown = false;
+}
+
+// One step of what the Profile section needs each frame: the state of "on screen" (asked every few frames), the bake of the
+// pictures while it is, the preview mannequin and the skin verdicts at the menu (a gameplay world's session tick runs those), the
+// open list's picks. Idle when no screen holds the sections.
+void Tick() {
+    if (!Sec().built) return;
+    if ((g_ticks++ & 7u) == 0) g_shown = EvaluateShown();
+    const bool shown = g_shown;
+    if (shown && !g_wasShown) OnShown();
+    g_wasShown = shown;
+    const bool menu = ue_wrap::world_identity::CurrentWorldKind() != ue_wrap::world_identity::WorldKind::Gameplay;
+    if (menu) {
+        SP::Tick();
+        if (shown) coop::skins::ResolvePending(2);
+    }
+    if (shown) RequestUsable();
+    ST::Tick(shown);
+    if (!shown) {
+        g_list.Close();
+        return;
+    }
+    if (!g_hasPicture && !g_token.empty()) ShowPicture();
+    if (g_list.IsOpen()) FeedList();
+    g_list.Tick();
+}
+
+}  // namespace detail::profile
+
+void TickProfile() { detail::profile::Tick(); }
+
+}  // namespace ui::mod_settings

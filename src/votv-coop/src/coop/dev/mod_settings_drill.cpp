@@ -265,8 +265,9 @@ void* PressTarget(Leg leg) {
 // The picture of a section: its first row scrolled into view, the line the runner captures the window on, and then a hold with
 // nothing posted, so the frame it captures is still. The hold decides no verdict. True once every section has had its turn.
 bool ShotsTaken() {
-    static const CR::Row* const kFirst[] = {CR::rows::net_nick.row, CR::rows::voice_enabled.row, CR::rows::nameplate.row};
-    static const char* const kName[] = {"settings-multiplayer", "settings-voice", "settings-interface"};
+    static const CR::Row* const kFirst[] = {CR::rows::net_nick.row, CR::rows::ui_chat_peer_actions.row, CR::rows::voice_enabled.row,
+                                            CR::rows::ui_scale.row};
+    static const char* const kName[] = {"settings-profile", "settings-multiplayer", "settings-voice", "settings-interface"};
     constexpr int kShots = static_cast<int>(sizeof(kFirst) / sizeof(kFirst[0]));
     if (g_shotAt >= kShots) return true;
     if (g_shotHoldUntil != 0) {

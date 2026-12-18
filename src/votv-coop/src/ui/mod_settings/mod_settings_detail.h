@@ -20,8 +20,11 @@ inline constexpr const char* kTag = "mod-settings";
 // already carried keeps its translation.
 inline constexpr const char* kSectionCtx = "settings section";
 
-// The slot's variableType: the page of its widget switcher.
-enum class Kind : uint8_t { Check, FloatSlider, Combo, Text };
+// The slot's variableType: the page of its widget switcher. Picture is the button page: the button holds a picture and a label.
+enum class Kind : uint8_t { Check, FloatSlider, Combo, Text, Picture };
+
+// The pair of rows of the name colour, which stay in step: the preset combo and the exact text.
+enum class Link : uint8_t { None, ColourPreset, ColourText };
 
 // One choice of a combo: the row's value, and the words the player reads.
 struct Option {
@@ -46,6 +49,7 @@ struct Entry {
     std::string (*read)();
     bool        (*write)(const std::string& token);
     bool        (*reset)();
+    Link        link;        // one of the name colour's two rows, else None
 };
 
 struct SectionInfo {
@@ -66,6 +70,9 @@ enum SectionId : int {
 #define MS_PICK(...)
 #define MS_TEXT(...)
 #define MS_NICK(...)
+#define MS_SKIN(...)
+#define MS_COLOUR(...)
+#define MS_COLOUR_TEXT(...)
 #define MS_FONT(...)
 #include "ui/mod_settings/mod_settings_rows.inc"
 #undef MS_SECTION
@@ -76,6 +83,9 @@ enum SectionId : int {
 #undef MS_PICK
 #undef MS_TEXT
 #undef MS_NICK
+#undef MS_SKIN
+#undef MS_COLOUR
+#undef MS_COLOUR_TEXT
 #undef MS_FONT
     kSectionCount
 };
@@ -89,6 +99,9 @@ enum : size_t {
 #define MS_PICK(...) + 1
 #define MS_TEXT(...) + 1
 #define MS_NICK(...) + 1
+#define MS_SKIN(...) + 1
+#define MS_COLOUR(...) + 1
+#define MS_COLOUR_TEXT(...) + 1
 #define MS_FONT(...) + 1
 #include "ui/mod_settings/mod_settings_rows.inc"
 #undef MS_SECTION
@@ -99,6 +112,9 @@ enum : size_t {
 #undef MS_PICK
 #undef MS_TEXT
 #undef MS_NICK
+#undef MS_SKIN
+#undef MS_COLOUR
+#undef MS_COLOUR_TEXT
 #undef MS_FONT
 };
 
@@ -140,6 +156,8 @@ bool Make(void* settings, const char** why);
 // ignored by the watch).
 void FillAll();
 void Fill(size_t index);
+// One row's widget set to a token (the row's own value, or the one a linked row asks for).
+void FillToken(size_t index, const std::string& token);
 // What a row's widget holds, as the row's token (the stage's value); false when the widget cannot be read.
 bool WidgetToken(size_t index, std::string& out);
 // Which row owns this slot object, or -1.
