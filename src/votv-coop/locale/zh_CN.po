@@ -561,10 +561,6 @@ msgstr ""
 msgid "Players"
 msgstr ""
 
-#, c-format
-msgid "Players: %1$d/%2$d"
-msgstr ""
-
 msgid "Please describe what happened (at least 20 characters)."
 msgstr ""
 

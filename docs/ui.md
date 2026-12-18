@@ -28,25 +28,31 @@ A native MULTIPLAYER button is injected into the game's main menu above NEW GAME
 names the button and a widget function the game never dispatches, and one interceptor on that function
 (`ue_wrap/engine/widget_click`) hands the call to the button's callback and cancels it, while any other
 widget's call passes untouched. The
-button opens the native server browser (`ui/server_browser_native`): the master server's lobby
-list with name, players, version, world and age, one word for how a lobby's players reach its host
-(Relay, Direct, LAN, or `--` when the host reports no one; the counts behind it on the details panel's
-connection line),
-an amber mark on a version pair that differs from ours, which always means the connect will be
-refused, a Host button and a Join. A "Hide incompatible" checkbox beside Back leaves those
+button opens the native server browser (`ui/server_browser_native`), built on the game's pick list
+(the save slots'): a 600x700 window of fixed size with no title, and the server's details in a
+second 600x700 column beside it that opens when a row is picked. The window holds a top strip, the
+list of 64 px cards, a two-column button band and the status lines. A card is a lock square and two
+lines, the server's name and then its players, an amber "Open port" mark when the host is reachable
+without the relay, and a red build mark on a version that differs from ours, which always means the
+connect will be refused; the picked card is tinted and a card has no hover look. The details column
+gives the world, version, players, how the game is reached (Open port or Automatic) and the counts
+of how the players already in reach the host, each line wrapping. The band holds Connect (disabled
+until a row is picked), Join by IP, Host game and Back on the left, Update list and Change name on
+the right. A "Hide incompatible" checkbox in the top strip leaves those
 refused lobbies out of the list (the Join gate's own test, `session_manager::VersionMismatchTier`),
-and a "Hide locked" one beside it the lobbies that ask for a password; the status pane says how
-many are hidden, and shows a box's explanation on its notice line while the pointer is on it (a
+and a "Hide locked" one beside it the lobbies that ask for a password; the status lines say how
+many are hidden, and show a box's explanation on the notice line while the pointer is on it (a
 fresh notice keeps the line until it expires). Both start unchecked and are remembered in
 `browser.hide_incompatible` and `browser.hide_locked` (`ui/server_browser_filter`); the list is
 filtered when a fetch lands or a box is pressed. The fallback browser has the same two boxes,
-each with a `(?)` tooltip. The window has a fixed size. A row of two tabs
-above the list, Public and Custom, picks which master's list it is, the chosen one filled; the
+each with a `(?)` tooltip. Two tabs
+at the left of the top strip, Public and Custom, pick which master's list it is, the chosen one
+tinted; the
 choice is remembered in the ini and is also where a hosted game is listed (`ui/server_browser_tabs`,
 [master-server.md](master-server.md)). The Custom tab with no address set shows a notice in the list
 area and disables Connect and Host. When a master stops answering,
-the status pane names it and points at the other tabs. The address
-and the lobby password are typed in their own small windows rather than inline
+the status lines name it and point at the other tabs. The address
+and the nickname are typed in their own small windows rather than inline
 (`ui/browser_input_screens`). The old ImGui browser stays as a fallback chosen by an ini row
 and needing a restart (`ui/server_browser`, `ui/server_browser_surface`); it has no tabs, lists
 the chosen master's lobbies and names that master at the head of its status line.

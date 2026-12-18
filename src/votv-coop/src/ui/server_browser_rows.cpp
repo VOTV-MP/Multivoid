@@ -47,25 +47,24 @@ using NS::kJustRight;
 using NS::AddText;
 using NS::Spawn;
 
-// Slate units; the row height is the game's own (uicomp_saveSlot_C is 64 px).
+// Slate units; the row is the game's own card (uicomp_saveSlot_C is 64 px), with no gap between cards.
 constexpr float kRowH     = 64.f;
-constexpr float kRowGapPx = NS::kListGapPx;
 // Every row carries its own frame (docs/votv-ui-style.md: nothing floats unboxed), inside the
-// 64 px row so the scroll arithmetic is unchanged, and the kit's list gap between rows.
+// 64 px row so the scroll arithmetic is unchanged.
 constexpr float kRowBorderPx = 2.f;
+// The card's two lines: the name over the facts.
+constexpr int32_t kNamePx = 16, kFactPx = 14;
+// Between two facts of the second line: the width of the two spaces that separate them.
+constexpr float kFactGapPx = 16.f;
 // Bounds the whole sync loop, not only the display: `want` clamps to it and the grow loop to
 // `want`. The master emits every listed lobby, so an over-cap list is truncated (Sync logs it on
 // change). Raising it is priced at ~28 ProcessEvent dispatches per painted row, all in one frame,
 // and waits for a measured baseline.
 constexpr int   kMaxRows  = 64;
 
-const FLinearColor kRowBg  = NS::RowBg();   // a list row at rest; selected, the kit's skin fills it
-const FLinearColor kText   = NS::Text();    // the default: most text is white
-const FLinearColor kAccent = NS::Accent();  // orange -- the interactive accent
-const FLinearColor kHover  = NS::Hover();   // hover, on the text AND the frame
-const FLinearColor kAmber  = NS::Amber();   // value emphasis; the mismatch tint
+const FLinearColor kText   = NS::Text();    // the name and the player count: white
+const FLinearColor kAmber  = NS::Amber();   // the open-port mark
 const FLinearColor kDim    = NS::Dim();     // secondary text (measured, not guessed)
-const FLinearColor kOwn    = NS::Own();     // "your server" row
 const FLinearColor kBad    = NS::Bad();     // red -- the join gate will refuse this one
 // A stale row is the same colours at 40% alpha, never a different hue (MTA's bMaybeOffline dims
 // rather than recolours): a confidence, not a category.
@@ -74,11 +73,8 @@ FLinearColor Faded(const FLinearColor& c) { return FLinearColor{c.R, c.G, c.B, 0
 // ---- state (game thread only) ----
 void* g_list = nullptr;   // the UScrollBox holding the rows
 
-// Hover and selection are different channels, and selection outranks hover. Native hover is a
-// text colour change to #FFFF00 and native selection a row fill change to #400040 (the style doc,
-// measured); here hover also yellows the frame, since a 640 px data row's glyphs alone are a
-// change the eye misses, and a selected row ignores hover entirely. Hover owns the frame and the
-// text, selection owns the fill; where both apply, NS::PointerLit suppresses hover at the source.
+// A card has no hover look (the pick list's rule); selection tints its body. The row under the pointer is still
+// tracked, since the drills read it to know the pointer reached a row, and nothing paints from it.
 int              g_hoverRow = -1;   // index into the live rows, or -1; set by a row button's hover events
 std::string      g_selectedId;      // the SELECTED LOBBY, keyed by id and not by index
 // The master slot the rows on screen came from. An id is unique on one master only, so the
@@ -103,26 +99,13 @@ int      g_hiddenRows   = 0;   // lobbies the master listed that the checkboxes 
 uint64_t g_fetchedAtMs  = 0;
 uint64_t g_lastDataGen  = 0;   // the DATA generation the stamp above was taken at
 
-// Four cells, not five columns, and no header strip: the game's save browser gives each row a
-// title and one right-hand fact and puts every other detail in a side panel, so the name takes
-// the row, "Players: c/m" sits at the right, and between them a red mismatch mark (its own cell
-// because a UTextBlock has one colour) and the open-port mark. The link cell's one job is to mark
-// an open-port lobby before the click, because a player set to Always use the relay is refused
-// one; it reads the same field as the details pane and never shows what other players measured.
-// Only the name grows with the window: the three facts are fixed widths, each measured against
-// the longest string the cell holds (a right-aligned cell clips at the left, and 0.28 of the row
-// once clipped "Players: 2/4" to "'layers: 2/4"). Each cell also carries an 18 px right gutter.
-struct Cell { float width; };   // 0 = the name: the row's Fill, whatever the others leave
-constexpr Cell kCells[4] = {
-    {0.f},     // name        -- accent orange, left
-    {60.f},    // mismatch    -- red, left, EMPTY unless the join gate would refuse
-    {116.f},   // link        -- dim, left: "Open port", or empty for an Automatic game
-               // fits "Open port": 96 clipped it to "Open por" on the 1280x720 rig shot;
-               // 9 glyphs at the Players cell's 149 for 12
-    {149.f},   // "Players: n/m" -- white, right
-};
-constexpr float kCellGutterPx = 18.f;
-constexpr int kCellName = 0, kCellFlag = 1, kCellLink = 2, kCellPlayers = 3;
+// The card is the game's save slot: a 64 px square holding the lock, then two lines. The first is the server's
+// name; the second holds the facts, each its own text block because a UTextBlock has one colour: the player
+// count, the open-port mark and a red build mark that is empty unless the join gate would refuse. The open-port
+// mark's one job is to show an open-port lobby before the click, because a player set to Always use the relay is
+// refused one; it reads the same field as the details column and never shows what other players measured.
+// A fact with nothing to say is collapsed, so the gap before the next one is not left standing.
+constexpr int kCellName = 0, kCellPlayers = 1, kCellLink = 2, kCellFlag = 3;
 constexpr int kCellCount = 4;
 
 // A row goes dim when its host has stopped checking in: the master reaps a silent host at a
@@ -169,54 +152,63 @@ void* AddLockGlyph(void* parent) {
         }
     }
     U::SetContent(box, ovl);
-    // Attach it: Spawn takes `parent` as the UObject outer and does not add the widget. RowPartsAt
-    // reads the text cells by index, so an unattached first child shifts every one of them. Weight
-    // 0 = Automatic, so the SizeBox's own 18 px is honoured.
-    if (void* s = NS::AddHFill(parent, box, 0.f, kCenter, kCenter))
-        NS::SetSlotPadding(s, P::off::UHorizontalBoxSlot_Padding, 0.f, 0.f, 8.f, 0.f);
+    // Attach it: Spawn takes `parent` as the UObject outer and does not add the widget. The square's overlay
+    // centres it, and RowPartsAt finds it as that overlay's first child.
+    if (void* s = U::AddChild(parent, box))
+        U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, kCenter, kCenter);
     return box;
 }
 
-// A fact cell: a SizeBox of the cell's fixed width around its text, clipped to it, centred in the
-// row's height. Returns the text.
-void* AddFixedText(void* hb, int32_t size, const FLinearColor& col, uint8_t justify, float width) {
-    void* box = Spawn(L"SizeBox", hb);
-    if (!box) return nullptr;
-    void* t = AddText(box, L"", size, col, justify, 0.f);   // weight 0: the SizeBox bounds it
-    if (!t) return nullptr;
-    U::SetClipping(t, 1);   // EWidgetClipping::ClipToBounds
-    U::SetSizeBoxWidth(box, width);
-    if (void* s = NS::AddHFill(hb, box, 0.f, kFill, kCenter))
-        NS::SetSlotPadding(s, P::off::UHorizontalBoxSlot_Padding, 0.f, 0.f, kCellGutterPx, 0.f);
+// The card's left square: 64x64, the lock centred in it, present on every row (hidden when the lobby is open) so the
+// name does not shift left and right down the list. Returns the square, or null.
+void* AddLockSquare(void* hb) {
+    void* sq  = Spawn(L"SizeBox", hb);
+    void* ovl = sq ? Spawn(L"Overlay", sq) : nullptr;
+    if (!sq || !ovl || !AddLockGlyph(ovl)) return nullptr;
+    U::SetSizeBoxWidth(sq, kRowH);
+    U::SetSizeBoxHeight(sq, kRowH);
+    U::SetContent(sq, ovl);
+    NS::AddHFill(hb, sq, 0.f, kFill, kFill);
+    return sq;
+}
+
+// One fact of the card's second line, auto-sized, with the gap that separates it from the one before it.
+void* AddFact(void* line, const FLinearColor& col, float gapBefore) {
+    void* t = AddText(line, L"", kFactPx, col, kJustLeft, 0.f);
+    if (t && gapBefore > 0.f)
+        NS::SetSlotPadding(NS::SlotOf(t), P::off::UHorizontalBoxSlot_Padding, gapBefore, 0.f, 0.f, 0.f);
     return t;
 }
 
 // One row: USizeBox(64) -> a flat UButton (the source of the row's hover and click events, drawing nothing of its own)
-// -> UOverlay (the kit's AddFramedBox: edge, face) -> UHorizontalBox of the lock cell, the name's text and three
-// SizeBoxed texts. The frame images are HitTestInvisible, so the whole row area is the button's. `btn` is the button.
+// -> UOverlay (the kit's AddFramedBox: edge, face) -> UHorizontalBox of the lock square and a VerticalBox of the name
+// and the facts line. The frame images are HitTestInvisible, so the whole row area is the button's. `btn` is the button.
 void* BuildRow(void* parent, void*& btn) {
     void* box = Spawn(L"SizeBox", parent);
     btn = box ? Spawn(L"Button", box) : nullptr;
     if (!btn) return nullptr;
     U::SetSizeBoxHeight(box, kRowH);
-    void* ovl = NS::AddFramedBox(btn, kRowBg, kRowBorderPx);
+    void* ovl = NS::AddFramedBox(btn, NS::CardBody(), kRowBorderPx);
     void* hb  = ovl ? Spawn(L"HorizontalBox", ovl) : nullptr;
     if (!ovl || !hb) return nullptr;
-    if (void* s = U::AddChild(ovl, hb)) {
+    // The frame's tint is the card's, once, at build: raw, since the tree is not attached to Slate yet.
+    NS::FramedParts fp;
+    if (!NS::FramedBoxParts(ovl, fp)) return nullptr;
+    U::SetImageTintRaw(fp.edge, NS::CardFrame());
+    if (void* s = U::AddChild(ovl, hb))
         U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, kFill, kFill);
-        // The row's inner gutter, left only: the name carries AddText's 18 px right gutter and each
-        // fixed cell its slot's (AddFixedText), so a right pad would double-inset the player count.
-        NS::SetSlotPadding(s, P::off::UOverlaySlot_Padding, 10.f, 0.f, 0.f, 0.f);
-    }
-    // The lock cell comes first and is present on every row (hidden when the lobby is open): a cell
-    // only locked rows have would shift the name left and right down the list.
-    AddLockGlyph(hb);
-    // Sizes and colours are the cell's: the name is the row's title (larger, accent), the three facts
-    // beside it body text.
-    AddText(hb, L"", 20, kAccent, kJustLeft, 1.f);   // Fill, clipped, its own 18 px gutter
-    AddFixedText(hb, 16, kBad,  kJustLeft,  kCells[kCellFlag].width);
-    AddFixedText(hb, 16, kDim,  kJustLeft,  kCells[kCellLink].width);
-    AddFixedText(hb, 16, kText, kJustRight, kCells[kCellPlayers].width);
+    if (!AddLockSquare(hb)) return nullptr;
+    void* vb = Spawn(L"VerticalBox", hb);
+    if (!vb) return nullptr;
+    U::SetClipping(vb, 1);   // EWidgetClipping::ClipToBounds: a long name stops at the card's edge
+    if (void* s = NS::AddHFill(hb, vb, 1.f, kFill, kCenter))
+        NS::SetSlotPadding(s, P::off::UHorizontalBoxSlot_Padding, 0.f, 0.f, 8.f, 0.f);
+    if (!AddText(vb, L"", kNamePx, kText, kJustLeft, 0.f)) return nullptr;
+    void* facts = Spawn(L"HorizontalBox", vb);
+    if (!facts) return nullptr;
+    NS::AddVFill(vb, facts, 0.f, kFill, kCenter);
+    if (!AddFact(facts, kText, 0.f) || !AddFact(facts, kAmber, kFactGapPx) || !AddFact(facts, kBad, kFactGapPx))
+        return nullptr;
     // The button takes the frame as its one child, flat, and the SizeBox takes the button (both are content widgets).
     if (!U::WrapFlat(btn, ovl) || !U::SetContent(box, btn)) return nullptr;
     return box;
@@ -226,8 +218,8 @@ void* BuildRow(void* parent, void*& btn) {
 // (cached_obj_ref.h: the world stamp is inert for UMG, and a hand-spawned widget captures serial
 // 0). The panel's Slots is the authority.
 struct RowParts { void* box; void* btn; void* edge; void* face; void* lock; void* text[kCellCount]; };
-// WARM: one GetContent dispatch per fixed cell (three) on top of the row's two, per row of a Sync (a fetch's arrival) and
-// per hover change, never per frame.
+// WARM: three GetContent dispatches per row, per row of a Sync (a fetch's arrival) and per selection change, never per
+// frame.
 bool RowPartsAt(int32_t i, RowParts& out) {
     out = RowParts{};
     void* box = U::ChildAt(g_list, i);
@@ -258,55 +250,48 @@ bool RowPartsAt(int32_t i, RowParts& out) {
     out.face = fp.face;
     void* hb = fp.content;
     if (!hb) return false;
-    // Child 0 of the text row is the lock cell; the text cells follow it, the name a text of its
-    // own and each fixed cell a SizeBox around one.
-    out.lock = U::ChildAt(hb, 0);
-    for (int c = 0; c < kCellCount; ++c) {
-        void* cell = U::ChildAt(hb, c + 1);
-        if (cell && kCells[c].width > 0.f) cell = contentOf(cell);
-        out.text[c] = cell;
-    }
+    // Child 0 of the row is the lock square, whose overlay's first child is the glyph; child 1 is the
+    // column of the name and the facts line, whose three texts are the facts.
+    void* squareOvl = contentOf(U::ChildAt(hb, 0));
+    out.lock = squareOvl ? U::ChildAt(squareOvl, 0) : nullptr;
+    void* vb = U::ChildAt(hb, 1);
+    void* facts = vb ? U::ChildAt(vb, 1) : nullptr;
+    out.text[kCellName]    = vb ? U::ChildAt(vb, 0) : nullptr;
+    out.text[kCellPlayers] = facts ? U::ChildAt(facts, 0) : nullptr;
+    out.text[kCellLink]    = facts ? U::ChildAt(facts, 1) : nullptr;
+    out.text[kCellFlag]    = facts ? U::ChildAt(facts, 2) : nullptr;
     return true;
 }
 
 // Will the join gate refuse this server, and which part disagrees: `game` is the host's VOTV target,
-// `gameBuild` the game the host runs, `proto` its build. The row shows the shortest true thing ("!0.9.0m"
-// when the cook differs, "!0.10.0" or "!other" when the game running does, "!b146" when only the build
-// does); the details panel spells out both sides.
+// `gameBuild` the game the host runs, `proto` its build. The card shows the shortest true thing ("0.9.0m"
+// when the cook differs, "0.10.0" or "other" when the game running does, "b146" when only the build
+// does); the details column spells out both sides.
 std::string MismatchMark(const Row& r) {
     switch (sm::VersionMismatchTier(r.game, r.proto, r.gameBuild)) {
-    case sm::VersionTier::GameTarget: return "!" + r.game;
-    case sm::VersionTier::GameBuild:  return "!" + coop::game_build::MarkText(r.gameBuild);
+    case sm::VersionTier::GameTarget: return r.game;
+    case sm::VersionTier::GameBuild:  return coop::game_build::MarkText(r.gameBuild);
     case sm::VersionTier::HostOlder:
-    case sm::VersionTier::HostNewer:  return "!b" + std::to_string(r.proto);
+    case sm::VersionTier::HostNewer:  return "b" + std::to_string(r.proto);
     case sm::VersionTier::Compatible: break;
     }
     return {};
 }
 
-// A row's text colours, one owner, so un-hovering cannot restore the wrong base.
-void ApplyRowTextColors(const RowParts& rp, const Row& r, bool isOwn, bool stale,
-                        bool hovered, bool selected) {
-    // Hovering turns the label yellow and leaves the fill alone; a selected row keeps its data
-    // colours on the purple, and the pointer does not override that.
-    const bool lit = NS::PointerLit(hovered, selected);
-    // The name carries the accent, green for our own lobby, yellow under the pointer. The mismatch
-    // mark stays red under the pointer: yellowing it would erase the one thing it says.
-    FLinearColor name = lit ? kHover : (isOwn ? kOwn : kAccent);
-    FLinearColor body = lit ? kHover : kText;
-    FLinearColor link = lit ? kHover : kDim;
-    FLinearColor flag = kBad;
-    // Stale last, so it fades whatever the state above chose.
-    if (stale) { name = Faded(name); body = Faded(body); link = Faded(link); flag = Faded(flag); }
+// A card's text colours, one owner. The pick list's card is white text, an amber open-port mark and a red build
+// mark, and it never changes with the pointer or the selection.
+void ApplyRowTextColors(const RowParts& rp, bool stale) {
+    // Stale fades whatever the colour is, never changes the hue.
+    FLinearColor name = kText, players = kText, link = kAmber, flag = kBad;
+    if (stale) { name = Faded(name); players = Faded(players); link = Faded(link); flag = Faded(flag); }
     // The dispatch variant, never the raw write: UMG bakes the property into the Slate widget at
     // attach, so a raw write to a block in a constructed tree never reaches the screen (only the
     // WidgetComponent nameplates re-render from properties). Column headers coloured at build time,
     // before attach, are why a screen with dead colour writes once looked right.
     if (rp.text[kCellName])    E::SetTextBlockColorDispatch(rp.text[kCellName], name);
-    if (rp.text[kCellFlag])    E::SetTextBlockColorDispatch(rp.text[kCellFlag], flag);
+    if (rp.text[kCellPlayers]) E::SetTextBlockColorDispatch(rp.text[kCellPlayers], players);
     if (rp.text[kCellLink])    E::SetTextBlockColorDispatch(rp.text[kCellLink], link);
-    if (rp.text[kCellPlayers]) E::SetTextBlockColorDispatch(rp.text[kCellPlayers], body);
-    (void)r;
+    if (rp.text[kCellFlag])    E::SetTextBlockColorDispatch(rp.text[kCellFlag], flag);
 }
 
 // Decoded, not widened: std::wstring(s.begin(), s.end()) copies each UTF-8 byte into a wchar and
@@ -362,32 +347,17 @@ void CheckOrderStable(int shown) {
     sHave = true;
 }
 
-// Is row `i` the selected one? The one place that answers it.
-bool RowIsSelected(int i) {
-    return !g_selectedId.empty() && i >= 0 && i < static_cast<int>(g_rowIds.size()) &&
-           g_rowIds[static_cast<size_t>(i)] == g_selectedId;
-}
-
-// Repaint the rows whose selection state changed: all three channels (hover paints the frame and
-// the text together, so a fill-plus-frame repaint leaves the just-clicked row purple with yellow
-// glyphs), and only the two rows that changed hands (~34 dispatches instead of a ~430 full-list
-// walk).
+// Repaint the cards whose selection state changed, and only the two that changed hands (one dispatch each instead
+// of a full-list walk). The card's body is the one thing selection changes.
 void RepaintSelectionChange(const std::string& wasId) {
     if (wasId == g_selectedId) return;   // nothing changed hands
-    // Hoisted: it takes a mutex and copies a string, and this loop can body twice.
-    const std::string own = sm::OwnLobbyId();
     const int total = g_visibleRows;   // shown, not ChildCount's high-water mark
     for (int i = 0; i < total && i < static_cast<int>(g_rowIds.size()); ++i) {
         const std::string& id = g_rowIds[static_cast<size_t>(i)];
         if (id.empty() || (id != wasId && id != g_selectedId)) continue;
-        if (i >= static_cast<int>(g_rows.size())) continue;
         RowParts rp;
         if (!RowPartsAt(i, rp)) continue;
-        const Row& r = g_rows[static_cast<size_t>(i)];
-        const bool sel = (id == g_selectedId);
-        NS::ApplySelectableSkin(rp.face, rp.edge, i == g_hoverRow, sel);
-        ApplyRowTextColors(rp, r, !own.empty() && r.lobbyId == own, IsStale(r),
-                           i == g_hoverRow, sel);
+        NS::ApplyCardSkin(rp.face, id == g_selectedId);
     }
 }
 
@@ -400,36 +370,15 @@ int RowOfButton(void* widget) {
     return -1;
 }
 
-// Edge-applied: only the row the pointer left and the one it arrived on, in both channels the pointer owns, so a row
-// cannot keep a yellow frame after the cursor has gone.
-void PaintHoverChange(int prev, int hit) {
-    // Hoisted: it takes a mutex and copies a string, and the loop below runs it twice.
-    const std::string own = sm::OwnLobbyId();
-    for (int i : {prev, hit}) {
-        if (i < 0 || i >= static_cast<int>(g_rows.size())) continue;
-        RowParts rp;
-        if (!RowPartsAt(i, rp)) continue;
-        const Row& r = g_rows[static_cast<size_t>(i)];
-        const bool sel = RowIsSelected(i);
-        NS::ApplySelectableSkin(rp.face, rp.edge, i == hit, sel);
-        ApplyRowTextColors(rp, r, !own.empty() && r.lobbyId == own, IsStale(r), i == hit, sel);
-    }
-}
-
 void OnRowHovered(void* widget, void* /*params*/) {
     const int i = RowOfButton(widget);
-    if (i < 0 || i == g_hoverRow) return;
-    const int prev = g_hoverRow;
-    g_hoverRow = i;
-    PaintHoverChange(prev, i);
+    if (i >= 0) g_hoverRow = i;
 }
 
 // A row's unhover clears the hover only while it is still that row's: the next row's hover may have come first.
 void OnRowUnhovered(void* widget, void* /*params*/) {
     const int i = RowOfButton(widget);
-    if (i < 0 || i != g_hoverRow) return;
-    g_hoverRow = -1;
-    PaintHoverChange(i, -1);
+    if (i >= 0 && i == g_hoverRow) g_hoverRow = -1;
 }
 
 // A freshly built row's events: its hover and unhover always, its click unless the screen asked for rows that catch none.
@@ -459,7 +408,7 @@ void Attach(void* listPanel, ue_wrap::widget_click::Handler onRowClicked) {
 void* Panel() { return g_list; }
 
 void OnShown() {
-    g_hoverRow = -1;   // Sync paints THIS row hovered, so a stale one would survive
+    g_hoverRow = -1;   // a stale one would read as a pointer that is no longer there
 }
 
 uint64_t PaintedGeneration() { return g_lastRowsGen; }
@@ -544,19 +493,14 @@ void Sync() {
         void* row = BuildRow(g_list, btn);
         // Bound before it is attached, so a refused bind leaves nothing half-placed.
         if (!row || !BindRow(btn)) break;
-        // The slot gap below each row: two adjacent 2 px frames with no gap would read as one 4 px
-        // rule. Through the slot's own setter: the list is live, so AddChild built the Slate slot
-        // from the defaults and a raw write after it never reached the screen (the rows rendered
-        // 64 apart where 66 was meant). The defaults hold the rest: a scroll box slot fills
-        // across, and a vertical list gives a row no height to align in.
-        void* rowSlot = U::AddChild(g_list, row);
-        if (!rowSlot) {
+        // No gap between cards. The defaults hold the slot: a scroll box slot fills across, and a vertical list
+        // gives a row no height to align in.
+        if (!U::AddChild(g_list, row)) {
             // Unplaced, the row has no child index to be resolved by.
             WC::Unbind(btn);
             UE_LOGE("server_browser_rows: row %d could not be added to the list -- it stops growing here", i);
             break;
         }
-        U::SetSlotPaddingLive(rowSlot, 0.f, 0.f, 0.f, kRowGapPx);
         if (g_rowBtns.size() <= static_cast<size_t>(i)) g_rowBtns.resize(static_cast<size_t>(i) + 1, nullptr);
         g_rowBtns[static_cast<size_t>(i)] = btn;
     }
@@ -582,29 +526,31 @@ void Sync() {
         const Row& r = g_rows[static_cast<size_t>(i)];
         const bool isOwn = !own.empty() && r.lobbyId == own;
 
-        // Hidden (2), not Collapsed (1): collapsed takes no space, and an open lobby's name slid
-        // left, the shift the always-present cell exists to prevent. One dispatch per row: the
-        // glyph's bars are tinted once at build and only its visibility moves, so the lock neither
-        // yellows on hover nor fades on a stale row (four more dispatches per painted row is not
-        // worth it). ESlateVisibility: Visible=0, Collapsed=1, Hidden=2.
+        // Hidden (2), not Collapsed (1): the square keeps its size either way, but a hidden glyph is the one
+        // dispatch that leaves the layout alone. One dispatch per row: the glyph's bars are tinted once at build
+        // and only its visibility moves, so the lock does not fade on a stale row. ESlateVisibility: Visible=0,
+        // Collapsed=1, Hidden=2.
         if (rp.lock) E::SetWidgetVisibility(rp.lock, r.locked ? 0 : 2);
         // The tag is its own msgid: a name has no place in a translator's sentence, and a long name
         // must never cut the tag off.
         std::string nameText = r.name;
         if (isOwn) { nameText += "   "; nameText += l10n::T("(your server)"); }
         SetRowText(rp.text[kCellName], nameText);
-        SetRowText(rp.text[kCellFlag], MismatchMark(r));
-        SetRowText(rp.text[kCellLink], r.direct ? l10n::T("Open port") : "");
         char players[256];
-        l10n::Fmt(players, sizeof(players), l10n::T("Players: %1$d/%2$d"), r.playersCur, r.playersMax);
+        l10n::Fmt(players, sizeof(players), l10n::T("%1$d/%2$d players"), r.playersCur, r.playersMax);
         SetRowText(rp.text[kCellPlayers], players);
+        // A fact with nothing to say is collapsed with its text emptied, so the gap before it goes too.
+        const std::string link = r.direct ? l10n::T("Open port") : "";
+        const std::string flag = MismatchMark(r);
+        SetRowText(rp.text[kCellLink], link);
+        SetRowText(rp.text[kCellFlag], flag);
+        if (rp.text[kCellLink]) E::SetWidgetVisibility(rp.text[kCellLink], link.empty() ? 1 : 0);
+        if (rp.text[kCellFlag]) E::SetWidgetVisibility(rp.text[kCellFlag], flag.empty() ? 1 : 0);
         // Selection is keyed on the lobby, not the row index: the set churns and one host leaving
         // shifts every row after it, so an index-keyed selection would move to whatever landed
-        // there. Read from r.lobbyId, not RowIsSelected(i): the assign above cleared g_rowIds and
-        // this loop is refilling it.
-        const bool sel = !g_selectedId.empty() && r.lobbyId == g_selectedId;
-        NS::ApplySelectableSkin(rp.face, rp.edge, i == g_hoverRow, sel);
-        ApplyRowTextColors(rp, r, isOwn, IsStale(r), i == g_hoverRow, sel);
+        // there. Read from r.lobbyId, not g_rowIds: the assign above cleared it and this loop is refilling it.
+        NS::ApplyCardSkin(rp.face, !g_selectedId.empty() && r.lobbyId == g_selectedId);
+        ApplyRowTextColors(rp, IsStale(r));
         // The id is captured here, in the same pass as the text, so a click resolves to the server
         // the player was looking at.
         g_rowIds[static_cast<size_t>(i)] = r.lobbyId;
@@ -630,7 +576,7 @@ void Sync() {
         ue_wrap::FVector2D lsz{};   // Slate units, as the rows' metrics and the offset are
         float target = keepOffset;
         if (U::WidgetLocalSize(g_list, lsz) && lsz.Y > 0.f) {
-            const float content = static_cast<float>(want) * (kRowH + kRowGapPx);
+            const float content = static_cast<float>(want) * kRowH;
             const float maxOff  = content > lsz.Y ? content - lsz.Y : 0.f;
             if (target > maxOff) target = maxOff;
         }

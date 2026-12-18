@@ -36,6 +36,10 @@ msgid "%1$d/%2$d"
 msgstr "[[%1$d/%2$d]]"
 
 #, c-format
+msgid "%1$d/%2$d players"
+msgstr "[[%1$d/%2$d players]]"
+
+#, c-format
 msgid "%1$s  (day %2$d, %3$d pts)"
 msgstr "[[%1$s  (day %2$d, %3$d pts)]]"
 
@@ -1571,10 +1575,6 @@ msgstr "[[Players without that pak see the default kel body instead.]]"
 
 msgid "Players:"
 msgstr "[[Players:]]"
-
-#, c-format
-msgid "Players: %1$d/%2$d"
-msgstr "[[Players: %1$d/%2$d]]"
 
 msgid "Please describe what happened (at least 20 characters)."
 msgstr "[[Please describe what happened (at least 20 characters).]]"

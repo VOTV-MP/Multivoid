@@ -9,6 +9,7 @@
 #include "coop/input/input_owner.h"    // synthesized input only lands in a FOREGROUND window
 #include "ui/imgui_overlay.h"          // CaptureOwners() -- who is eating the mouse
 #include "ui/server_browser_actions.h"  // the HOST button this drives
+#include "ui/server_browser_panels.h"   // the details column the pick must open
 #include "ui/server_browser_selftest_tabs.h"  // the master-tab phases
 #include "ui/server_browser_rows.h"     // ShownRows -- the rows a shot can aim at
 #include "ui/native_keys.h"            // EscapeDown -- what the window's messages say of Escape
@@ -27,6 +28,7 @@
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_state.h"   // WidgetIsEnabled, WidgetVisibility -- what the pick must change
 
 #include <windows.h>
 
@@ -70,18 +72,15 @@ constexpr int kEscObserve     = 79;
 constexpr int kEscRelease     = 82;
 // Then re-open and drive Back: ESC closing the screen is no evidence that the chrome does.
 constexpr int kReopen         = 88;
-// The action bar, after the re-open and before any row is selected: the only window in which
-// CONNECT's decline branch is reachable, and the decline branch is the one that can be driven
-// without starting a real join. Every outcome of CONNECT is a sentence in the footer, observable
-// to nobody but a human, so server_browser_actions::LastOutcome() exists and these phases read it.
+// The action bar, after the re-open and before any row is selected: REFRESH is clicked for real, and CONNECT, which
+// waits for a picked row, is read disabled (a disabled button raises no click, so there is none to press). The
+// outcome of REFRESH is a sentence in the status lines, observable
+// to nobody but a human, so server_browser_actions::LastOutcome() exists and this phase reads it.
 constexpr int kActRefMove     = 90;
 constexpr int kActRefDown     = 98;
 constexpr int kActRefUp       = 102;
 constexpr int kActRefVerify   = 106;
-constexpr int kActConnMove    = 112;
-constexpr int kActConnDown    = 120;
-constexpr int kActConnUp      = 124;
-constexpr int kActConnVerify  = 128;
+constexpr int kActConnCheck   = 112;
 // The master tabs (Public, Custom), while nothing is selected: a real click on the tab not shown
 // must choose that slot and re-feed the list from it -- rows from a Custom master with an address,
 // the notice and the disabled Connect and Host for a Custom one with none -- and write the choice
@@ -240,6 +239,7 @@ int CursorInside(void* w) {
 }
 
 int      g_rowHovered        = -1;   // ...and the same for the row the click phase aims at
+bool     g_columnClosedAtStart = false;   // the details column read Collapsed while nothing was picked
 
 // One row's height (server_browser_native's kRowH), a constant rather than measured: the aim only
 // has to land inside a row, and the verdict prints the index it got, so a drift shows as a
@@ -553,39 +553,33 @@ void Tick(void* scrim, void* list, void* exitBtn) {
             }
             ui::server_browser_native::Open();
             break;
-        // ---- the action bar: REFRESH, then CONNECT's decline branch ----
-        // One helper drives both: read the rect Slate cached, put the real cursor on its centre,
-        // let Slate complete it into the button's bound click. Nothing calls DoConnect or
-        // DoRefresh directly: the defect this screen has suffered is a control that draws and
-        // cannot be reached.
-        case kActRefMove:
-        case kActConnMove: {
-            void* btn = (g_selfCheckStep == kActRefMove) ? ui::server_browser_actions::RefreshButton()
-                                              : ui::server_browser_actions::ConnectButton();
-            const char* what = (g_selfCheckStep == kActRefMove) ? "REFRESH" : "CONNECT";
+        // ---- the action bar: REFRESH is clicked, CONNECT is read ----
+        // Read the rect Slate cached, put the real cursor on its centre, let Slate complete it
+        // into the button's bound click. Nothing calls DoRefresh directly: the defect this screen
+        // has suffered is a control that draws and cannot be reached.
+        case kActRefMove: {
+            void* btn = ui::server_browser_actions::RefreshButton();
             ue_wrap::FVector2D tl{}, sz{};
             if (!btn || !U::WidgetScreenRect(btn, tl, sz) || sz.X < 1.f || sz.Y < 1.f) {
-                UE_LOGE("server_browser_native: ACTION BAR SKIP -- %s reports no usable "
+                UE_LOGE("server_browser_native: ACTION BAR SKIP -- REFRESH reports no usable "
                         "geometry (btn=%p %.0fx%.0f). Whether the action bar can be reached "
                         "at all is UNMEASURED; the row phases below still run.",
-                        what, btn, sz.X, sz.Y);
-                // Fall through to the row phases rather than abort: the action bar is not a
-                // precondition for anything below.
-                g_selfCheckStep = (g_selfCheckStep == kActRefMove) ? kActConnMove - 1 : kTabAimOther - 1;
+                        btn, sz.X, sz.Y);
+                // Fall through to the check below rather than abort: the action bar is not a
+                // precondition for anything after it.
+                g_selfCheckStep = kActConnCheck - 1;
                 return;
             }
-            UE_LOGW("server_browser_native: %s at desktop (%.0f,%.0f) %.0fx%.0f -- clicking it",
-                    what, tl.X, tl.Y, sz.X, sz.Y);
+            UE_LOGW("server_browser_native: REFRESH at desktop (%.0f,%.0f) %.0fx%.0f -- clicking it",
+                    tl.X, tl.Y, sz.X, sz.Y);
             PlaceCursorOnAbsolute(tl.X + sz.X * 0.5f,
                                 tl.Y + sz.Y * 0.5f);
             break;
         }
         case kActRefDown:
-        case kActConnDown:
             ::mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
             break;
         case kActRefUp:
-        case kActConnUp:
             ::mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
             break;
         case kActRefVerify: {
@@ -601,23 +595,21 @@ void Tick(void* scrim, void* list, void* exitBtn) {
                         out ? out : "(null)");
             break;
         }
-        case kActConnVerify: {
-            const char* out = ui::server_browser_actions::LastOutcome();
-            // With nothing selected, and that is the assertion: "connect:none" proves the whole
-            // path (layout, hit test, routing, SelectedRow() answering honestly) without starting a
-            // join. The accept branch differs by one call to session_manager::JoinLobby and is not
-            // driven here.
-            const bool open = ui::server_browser_native::IsOpen();
-            if (out && std::strcmp(out, "connect:none") == 0 && open)
-                UE_LOGW("server_browser_native: CONNECT PASS -- a real click on CONNECT with "
-                        "nothing selected reached the handler and DECLINED (outcome '%s', "
-                        "screen still open). The button is wired; the accept branch is one "
-                        "call to the shared JoinLobby and is not driven here.", out);
+        case kActConnCheck: {
+            // Nothing is picked yet, and that is the assertion: CONNECT waits for a row, so it reads
+            // DISABLED here and is not clicked (a disabled button raises no click). The details
+            // column is read at the same moment, since it opens on the pick and not before; the
+            // verdict on it is given at the pick (ROW SELECT), which is where it can still change.
+            const auto enabled = U::WidgetIsEnabled(ui::server_browser_actions::ConnectButton());
+            if (enabled.has_value() && !*enabled)
+                UE_LOGW("server_browser_native: CONNECT PASS -- with no server picked the "
+                        "Connect button reads disabled, so a click on it can start no join.");
             else
-                UE_LOGE("server_browser_native: CONNECT FAIL -- outcome '%s', screen open=%d. "
-                        "Expected 'connect:none' with the screen still up. If the outcome is "
-                        "empty the click never reached the action bar at all.",
-                        out ? out : "(null)", open ? 1 : 0);
+                UE_LOGE("server_browser_native: CONNECT FAIL -- with no server picked the "
+                        "Connect button reads %s (expected disabled).",
+                        enabled.has_value() ? "ENABLED" : "UNREADABLE");
+            const auto vis = U::WidgetVisibility(ui::server_browser_panels::DetailsColumn());
+            g_columnClosedAtStart = vis.has_value() && *vis == 1;   // ESlateVisibility::Collapsed
             break;
         }
         case kTabAimOther:
@@ -737,15 +729,30 @@ void Tick(void* scrim, void* list, void* exitBtn) {
                 UE_LOGE("server_browser_native: ROW SELECT FAIL -- row %d was hovered and a "
                         "full press-release was delivered, yet nothing is selected. The "
                         "hover is fine and the CLICK path is the defect.", g_rowHovered);
-            // The click-moment shot, with the cursor not moved: shots A and B both move it first,
-            // and a move repaints the row it leaves and the row it lands on, which heals exactly
-            // the defect this window can contain (a selection repaint that updated the fill and the
-            // frame but not the text). The hold starts here; the next phase waits it out.
+            // What the pick opens: Connect enabled and the details column on screen, where both were
+            // closed a moment ago. One verdict for the column, its own line.
+            const auto connect = U::WidgetIsEnabled(ui::server_browser_actions::ConnectButton());
+            if (picked && connect.has_value() && *connect)
+                UE_LOGW("server_browser_native: ROW SELECT CONNECT PASS -- the picked row enabled "
+                        "the Connect button.");
+            else
+                UE_LOGE("server_browser_native: ROW SELECT CONNECT FAIL -- a row is %s and the "
+                        "Connect button reads %s (expected enabled).", picked ? "picked" : "not picked",
+                        connect.has_value() ? (*connect ? "ENABLED" : "DISABLED") : "UNREADABLE");
+            const auto column = U::WidgetVisibility(ui::server_browser_panels::DetailsColumn());
+            const bool columnOpen = column.has_value() && *column == 0;   // ESlateVisibility::Visible
+            if (g_columnClosedAtStart && columnOpen)
+                UE_LOGW("server_browser_native: DETAILS COLUMN PASS -- the column was Collapsed "
+                        "while nothing was picked and is Visible after the pick.");
+            else
+                UE_LOGE("server_browser_native: DETAILS COLUMN FAIL -- Collapsed before the pick: "
+                        "%d, Visible after it: %d (both expected 1).",
+                        g_columnClosedAtStart ? 1 : 0, columnOpen ? 1 : 0);
+            // The click-moment shot, with the cursor not moved. The hold starts here; the next
+            // phase waits it out.
             UE_LOGW("server_browser_native: ROW SKIN SHOT C -- the click has just landed on "
-                    "row %d and the cursor has NOT moved. That row must read PURPLE with a "
-                    "grey frame and NO yellow anywhere, glyphs included: it is selected, and "
-                    "a selected row ignores the pointer that is still sitting on it.",
-                    g_rowHovered);
+                    "row %d and the cursor has NOT moved. That card must read MAGENTA (#FF00FF) "
+                    "and the others grey (#595959).", g_rowHovered);
             g_holdUntilMs = nowMs + kShotHoldMs;
             break;
         }
@@ -771,8 +778,8 @@ void Tick(void* scrim, void* list, void* exitBtn) {
             if (!U::WidgetScreenRect(list, ltl, lsz, &scale) || scale <= 0.f ||
                 lsz.Y < kRowPx * scale * 5.f || rows < 5) {
                 UE_LOGE("server_browser_native: ROW SKIN SHOT SKIP -- the list is %.0f px "
-                        "tall with %d row(s); these shots need five. Whether the hover and "
-                        "selection tints DRAW is UNMEASURED -- not passing.", lsz.Y, rows);
+                        "tall with %d row(s); these shots need five. Whether the selection "
+                        "tint DRAWS is UNMEASURED -- not passing.", lsz.Y, rows);
                 g_selfCheckStep = kClickMove - 1;
                 return;
             }
@@ -782,14 +789,14 @@ void Tick(void* scrim, void* list, void* exitBtn) {
             // falsifiable by looking.
             if (self)
                 UE_LOGW("server_browser_native: ROW SKIN SHOT B -- the cursor is back on the "
-                        "SELECTED row (lobby '%s'). It must still be PURPLE and must NOT "
-                        "have a yellow frame: a selected row ignores hover.",
+                        "SELECTED row (lobby '%s'). It must still be MAGENTA, as with the "
+                        "cursor anywhere else: a card has no hover look.",
                         selId);
             else
                 UE_LOGW("server_browser_native: ROW SKIN SHOT A -- the cursor is three rows "
-                        "BELOW the selected one (lobby '%s'). The frame should show that row "
-                        "purple with a grey border, the row under the cursor with a YELLOW "
-                        "border and yellow text, and the rest idle.",
+                        "BELOW the selected one (lobby '%s'). The frame should show the "
+                        "selected card MAGENTA, the card under the cursor as grey as the "
+                        "rest: a card has no hover look.",
                         selId);
             g_skinAimChecked = false;
             g_holdUntilMs = nowMs + kShotHoldMs;

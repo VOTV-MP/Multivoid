@@ -293,6 +293,7 @@ void SetHint(const char* utf8) {
 
 const char* Hint() { return g_hint.c_str(); }
 
+void* DetailsColumn() { return g_column; }
 void* HostedLine() { return g_dHosted.value.w; }
 void* PlayersInLine() { return g_dIn.value.w; }
 

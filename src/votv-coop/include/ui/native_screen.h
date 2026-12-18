@@ -51,12 +51,13 @@ FLinearColor BtnLabel(); // #FF8900 a standalone button's label (Text)
 FLinearColor Hover();    // #FFFF00 hover: the whole hover treatment (Text)
 FLinearColor Amber();    // #FFAA00 a sub-section's text (Metrics, Settings)
 FLinearColor Dim();      // #FFFFFF at alpha 0.5, a save slot's date line (Metrics, pick list)
-FLinearColor Own();      // #00FF00 a fact's green, the save slot's day number (Text)
 FLinearColor Bad();      // #FF0000 a destructive action (Text)
 FLinearColor Black();    // #000000 text input fill (Surfaces)
 FLinearColor Value();    // #FFBC00 a value: a fact's figure, a name box (Text)
 FLinearColor Plain();    // #FFFFFF the tint that leaves a button's own brushes as authored (Metrics, Everywhere)
 FLinearColor CardPicked(); // #FF00FF a picked pick-list card's body tint (Metrics, pick list)
+FLinearColor CardBody();   // #595959 a pick-list card's body tint at rest (Metrics, pick list)
+FLinearColor CardFrame();  // #BCBCBC a pick-list card's frame tint (Metrics, pick list)
 
 // A pointer field at a byte offset; null for a null base or a negative offset, so an unresolved
 // offset reads as absent.
@@ -149,6 +150,11 @@ bool FramedBoxParts(void* overlay, FramedParts& out);
 // repaint.
 bool PointerLit(bool hovered, bool selected);
 void ApplySelectableSkin(void* face, void* edge, bool hovered, bool selected);
+
+// The skin of a pick-list card (docs/votv-ui-style.md, Metrics): the body is tinted #FF00FF while the card is picked and
+// #595959 otherwise, and nothing else about it changes; a card has no hover. The dispatch setter, since the face is
+// attached to Slate.
+void ApplyCardSkin(void* face, bool selected);
 
 // A UScrollBox in `parent` wearing the game's 16 px scrollbar (inst_uiScroll), its nine brushes cloned from `barDonor`
 // (the settings window's scrollboxRoot); every scroll box of ours takes its bar this way. Null when it did not spawn.

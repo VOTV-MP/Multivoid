@@ -3,8 +3,8 @@
 // around it -- scrim, frame, title strip, footer and ESC -- stays in
 // ui/server_browser_native.cpp, which drives this one. The API says WHAT the screen wants and
 // never HOW a row is realised: no signature below takes a child index or a widget count. The
-// cell table is private for the same reason -- it is the row builder's own layout, and a row
-// is three cells with no header strip. Game thread only: every function here spawns UObjects
+// card's layout is private for the same reason -- it is the row builder's own: a lock square and
+// two lines, and no header strip. Game thread only: every function here spawns UObjects
 // or calls UFunctions.
 //
 // THE INVARIANT THIS MODULE EXISTS TO HOLD: a row's identity is its `lobbyId`, never its
@@ -39,7 +39,7 @@ void* Panel();
 
 // THE SCREEN IS BEING PRESENTED: forget where the pointer was.
 //
-// The hover is whatever the rows' last hover event said. A screen closed and reopened with a
+// The hover is whatever the rows' last hover event said (nothing paints from it). A screen closed and reopened with a
 // still hand raises none, so without this the list comes back highlighting whatever row was
 // under the cursor last time, over a list that has since been refetched.
 void OnShown();

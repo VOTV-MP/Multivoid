@@ -67,6 +67,10 @@ void SetHint(const char* utf8);
 // The hint now shown, empty when none.
 const char* Hint();
 
+// The details column's box, which is Visible while a row is picked and Collapsed while none is; null before BuildDetails.
+// The self-check reads it.
+void* DetailsColumn();
+
 // The details column's two lines about how a game is reached, their VALUES: "Hosted with" (Open port or Automatic) and
 // "Players already in" (the counts). A fact with nothing to say is collapsed but still holds its text (empty), which the
 // connection words drill reads. Null before BuildDetails and after Forget.

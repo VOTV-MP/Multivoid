@@ -52,12 +52,13 @@ FLinearColor BtnLabel() { return Srgb(0xFF, 0x89, 0x00); }
 FLinearColor Hover()    { return Srgb(0xFF, 0xFF, 0x00); }
 FLinearColor Amber()    { return Srgb(0xFF, 0xAA, 0x00); }
 FLinearColor Dim()      { return Srgb(0xFF, 0xFF, 0xFF, 0.5f); }
-FLinearColor Own()      { return Srgb(0x00, 0xFF, 0x00); }
 FLinearColor Bad()      { return Srgb(0xFF, 0x00, 0x00); }
 FLinearColor Black()    { return Srgb(0x00, 0x00, 0x00); }
 FLinearColor Value()    { return Srgb(0xFF, 0xBC, 0x00); }
 FLinearColor Plain()    { return Srgb(0xFF, 0xFF, 0xFF); }
 FLinearColor CardPicked() { return Srgb(0xFF, 0x00, 0xFF); }
+FLinearColor CardBody()   { return Srgb(0x59, 0x59, 0x59); }
+FLinearColor CardFrame()  { return Srgb(0xBC, 0xBC, 0xBC); }
 
 void* ReadPtr(void* base, int32_t off) {
     return (base && off >= 0) ? *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(base) + off)
@@ -308,6 +309,11 @@ void ApplySelectableSkin(void* face, void* edge, bool hovered, bool selected) {
     static const FLinearColor kFace = RowBg(), kChosen = RowSel(), kEdge = Border(), kLit = Hover();
     if (face) U::SetImageTint(face, selected ? kChosen : kFace);
     if (edge) U::SetImageTint(edge, PointerLit(hovered, selected) ? kLit : kEdge);
+}
+
+void ApplyCardSkin(void* face, bool selected) {
+    static const FLinearColor kBody = CardBody(), kPicked = CardPicked();
+    if (face) U::SetImageTint(face, selected ? kPicked : kBody);
 }
 
 bool FramedBoxParts(void* overlay, FramedParts& out) {
