@@ -126,7 +126,7 @@ bool SubscribeClass(const wchar_t* className, ClassHandler handler) {
     UE_ASSERT_GAME_THREAD("death_seam::SubscribeClass");
     if (!className || !handler) return false;
     const R::FName name = ue_wrap::fname_utils::StringToFName(className);
-    if (name.ComparisonIndex == 0 && name.Number == 0) return false;  // the engine cannot name it yet
+    if (name.ComparisonIndex == 0 && name.Number == 0) return false;  // the name could not be made
     for (size_t i = 0; i < g_classSubs.size(); ++i)
         if (SameName(g_classSubs[i].name, name) && g_classSubs[i].handler == handler) return true;
     g_classSubs.push_back(ClassSub{name, handler});

@@ -110,8 +110,8 @@ struct EntryTable {
 // that is said once.
 const EntryTable* TableFor(void* graphClass);
 
-// Resolve the tables' class names to FNames; true once they all are. Install retries it every pump tick until then,
-// and the lookups below ask for it themselves. Game thread.
+// Resolve the tables' class names to FNames; true once they all are. Install asks for it, and the lookups below ask
+// for it themselves. Game thread.
 bool ResolveClassNames();
 
 // The table whose class name is the text `className`, for a caller holding a name rather than a class; null when none.

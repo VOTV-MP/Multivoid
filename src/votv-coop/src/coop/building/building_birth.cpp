@@ -316,7 +316,7 @@ bool IsFamilyPiece(void* cls) {
     if (!g_familyBuilt) {
         for (size_t i = 0; i < BS::kFamilyCount; ++i) {
             g_familyNames[i] = ue_wrap::fname_utils::StringToFName(BS::FamilyName(i));
-            if (g_familyNames[i].ComparisonIndex == 0 && g_familyNames[i].Number == 0) return false;  // the string library is not ready
+            if (g_familyNames[i].ComparisonIndex == 0 && g_familyNames[i].Number == 0) return false;  // the name could not be made
         }
         g_familyBuilt = true;
     }
