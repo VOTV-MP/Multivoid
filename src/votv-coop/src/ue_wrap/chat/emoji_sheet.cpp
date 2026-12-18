@@ -13,19 +13,20 @@
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/data_table.h"
 #include "ue_wrap/engine/engine_component.h"
+#include "ue_wrap/engine/png_codec.h"
 #include "ue_wrap/world/world_singleton.h"
 
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
 #include <windows.h>
-#include <wincodec.h>
 
 #include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstring>
 #include <mutex>
+#include <utility>
 #include <vector>
 
 namespace ue_wrap::chat_emoji {
@@ -100,59 +101,16 @@ bool TakeParam(ParamFrame& f, const Params& ps, size_t i, void* dst, size_t n) {
     return true;
 }
 
-// Balances this call's CoInitializeEx: S_OK and S_FALSE each added a reference on the thread and are
-// released; RPC_E_CHANGED_MODE added none (the thread is already in another apartment), so nothing is.
-struct ComScope {
-    bool owned;
-    ComScope() : owned(false) {
-        const HRESULT hr = ::CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-        owned = (hr == S_OK || hr == S_FALSE);
-    }
-    ~ComScope() {
-        if (owned) ::CoUninitialize();
-    }
-    ComScope(const ComScope&) = delete;
-    ComScope& operator=(const ComScope&) = delete;
-};
-
+// The readback's PNG as BGRA, accepted only at the size the render target was made.
 bool DecodePngMemoryBgra(const uint8_t* png, size_t len, unsigned expectW, unsigned expectH,
                          std::vector<uint8_t>& outBgra) {
-    if (!png || len == 0) return false;
-    const ComScope com;
-    IWICImagingFactory* fac = nullptr;
-    if (FAILED(::CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
-                                  IID_PPV_ARGS(&fac))) || !fac)
+    int w = 0, h = 0;
+    std::vector<uint8_t> pixels;
+    if (!ue_wrap::png_codec::DecodeBgra(png, len, w, h, pixels) || w != static_cast<int>(expectW) ||
+        h != static_cast<int>(expectH))
         return false;
-
-    IWICStream* stream = nullptr;
-    IWICBitmapDecoder* dec = nullptr;
-    IWICBitmapFrameDecode* frame = nullptr;
-    IWICFormatConverter* conv = nullptr;
-    bool ok = false;
-    do {
-        if (FAILED(fac->CreateStream(&stream)) || !stream) break;
-        if (FAILED(stream->InitializeFromMemory(const_cast<BYTE*>(png), static_cast<DWORD>(len))))
-            break;
-        if (FAILED(fac->CreateDecoderFromStream(stream, nullptr, WICDecodeMetadataCacheOnDemand, &dec)) || !dec)
-            break;
-        if (FAILED(dec->GetFrame(0, &frame)) || !frame) break;
-        if (FAILED(fac->CreateFormatConverter(&conv)) || !conv) break;
-        if (FAILED(conv->Initialize(frame, GUID_WICPixelFormat32bppBGRA,
-                                    WICBitmapDitherTypeNone, nullptr, 0.0,
-                                    WICBitmapPaletteTypeCustom)))
-            break;
-        UINT w = 0, h = 0;
-        if (FAILED(conv->GetSize(&w, &h)) || w != expectW || h != expectH) break;
-        outBgra.assign(static_cast<size_t>(w) * h * 4, 0);
-        ok = SUCCEEDED(conv->CopyPixels(nullptr, w * 4, static_cast<UINT>(outBgra.size()), outBgra.data()));
-    } while (false);
-
-    if (conv) conv->Release();
-    if (frame) frame->Release();
-    if (dec) dec->Release();
-    if (stream) stream->Release();
-    fac->Release();
-    return ok;
+    outBgra = std::move(pixels);
+    return true;
 }
 
 // Gives a render target back to the engine when a pass ends, however it ends: the readback has copied
