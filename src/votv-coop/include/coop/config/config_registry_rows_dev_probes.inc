@@ -119,6 +119,15 @@ CFG_ENUM(mod_settings_drill_red, "mod_settings_drill_red", "dev", "off", "off|ba
     "the drill must FAIL at the key event. escape (with binds or binds_pause): the hold's release on the game's Escape is "
     "off, so the drill must FAIL with 'the hold leaked past Escape' once the page has left the Binds screen or the pause "
     "menu has closed.")
+CFG_FLAG(drill_drop_first_press, "drill_drop_first_press", "dev", false, "VOTVCOOP_DRILL_DROP_FIRST_PRESS",
+    "Developer red arm of the posted-click press check (never set otherwise): the first button-down a drill posts in the run "
+    "is not posted, as a press Slate never took. A drill that waits for its button to read pressed (the mod-settings drills) "
+    "logs 'posted_click: press 1 did not register', aims again and still reaches its verdict; with drill_press_open_loop on "
+    "too it must end INVALID.")
+CFG_FLAG(drill_press_open_loop, "drill_press_open_loop", "dev", false, "VOTVCOOP_DRILL_PRESS_OPEN_LOOP",
+    "Developer red arm of the posted-click press check (never set otherwise): the button-up is posted a tick after the "
+    "button-down without waiting for the button to read pressed, as the drills did before the check. With "
+    "drill_drop_first_press the lost press is then not seen and the drill must end INVALID.")
 CFG_ENUM(build_probe, "build_probe", "dev", "off", "off|on", "VOTVCOOP_BUILD_PROBE",
     "Probe (BOTH peers, the same value, the peers' folder VOTVCOOP_CAN_DIR absolute): the nail, the wall and the poster "
     "measured where the Blueprint dumps stop. The host, walked by the director to the level's wall, throws a brick, "

@@ -132,7 +132,7 @@ const char* StepWaits(Step s) {
     case Step::Shot:       return "a section to be scrolled into view for its picture";
     case Step::Settle:     return "the row to be scrolled into view and the posted pointer to be on its control";
     case Step::Down:       return "the button-down message to be posted";
-    case Step::Up:         return "the button-up message to be posted";
+    case Step::Up:         return "the button to read pressed, and the button-up message to be posted";
     case Step::AfterUp:    return "the tick after the button-up";
     case Step::WaitOpen:   return "the combo's list to open under the press";
     case Step::WaitPopup:  return "the click on the popup row to select an option or the list to close";
@@ -254,6 +254,12 @@ void* Target(Leg l) {
     const int s = SlotOf(l);
     if (s >= 0) return MS::Control(RowOfSlot(s));
     return NS::DonorField(MS::Screen(), ButtonMember(l));
+}
+
+// The widget a leg's press was aimed at, null when it was aimed at a point, which keeps no rect: the slider and the open popup.
+void* PressTarget(Leg leg) {
+    const bool aimedAtPoint = leg == Leg::Slider || (leg == Leg::Combo && combo::PopupOpen());
+    return aimedAtPoint ? nullptr : Target(leg);
 }
 
 // The picture of a section: its first row scrolled into view, the line the runner captures the window on, and then a hold with
@@ -553,18 +559,23 @@ void Tick() {
 
     case Step::Down: {
         StartLeg(leg);
-        // The slider and the open popup were aimed at a point, which keeps no rect; every other leg at its widget.
-        const bool aimedAtPoint = leg == Leg::Slider || (leg == Leg::Combo && combo::PopupOpen());
-        switch (PC::PostDown(g_aim, aimedAtPoint ? nullptr : Target(leg))) {
+        switch (PC::PostDown(g_aim, PressTarget(leg))) {
         case PC::Pressed::Sent:     break;
         case PC::Pressed::Moved:    Go(Step::Settle); return;
         case PC::Pressed::NoWindow: Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return;
         }
-        Go(Step::Up);  // the up is posted next tick: the game reads posted messages, never the button state
+        Go(Step::Up);  // the up is posted once a button reads pressed: a press Slate did not take is aimed and posted again
         return;
     }
 
     case Step::Up:
+        // A leg whose control is no UButton (a slider, a combo, a text row) has no press state: AwaitPress lets it through.
+        switch (PC::AwaitPress(g_aim, PressTarget(leg), LegName(leg))) {
+        case PC::Landing::Wait:   return;
+        case PC::Landing::Lost:   Go(Step::Settle); return;
+        case PC::Landing::GaveUp: Finish(RV::Outcome::Invalid, PC::kNeverPressedText); return;
+        case PC::Landing::Landed: break;
+        }
         if (!PC::PostUp(g_aim)) {
             Finish(RV::Outcome::Invalid, "the game window was not found to post to");
             return;

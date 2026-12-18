@@ -60,7 +60,7 @@ const char* StepWaits(Step s) {
     case Step::WaitMenu:  return "the pause menu to open after the player's Escape event";
     case Step::Settle:    return "the pause menu's Settings button to be laid out and the posted pointer to be on it";
     case Step::Down:      return "the button-down message to be posted";
-    case Step::Up:        return "the button-up message to be posted";
+    case Step::Up:        return "the button to read pressed, and the button-up message to be posted";
     case Step::WaitShown: return "the settings screen to be shown by the pause menu and given the sections";
     case Step::Done:      return "nothing";
     }
@@ -211,10 +211,16 @@ void Tick() {
         case PC::Pressed::Moved:    Go(Step::Settle); return;
         case PC::Pressed::NoWindow: Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return;
         }
-        Go(Step::Up);  // the up is posted next tick: the game reads posted messages, never the button state
+        Go(Step::Up);  // the up is posted once the button reads pressed: a press Slate did not take is aimed and posted again
         return;
 
     case Step::Up:
+        switch (PC::AwaitPress(g_aim, NS::DonorField(g_menu.Get(), kSettingsButton), "the pause menu's Settings button")) {
+        case PC::Landing::Wait:   return;
+        case PC::Landing::Lost:   Go(Step::Settle); return;
+        case PC::Landing::GaveUp: Finish(RV::Outcome::Invalid, PC::kNeverPressedText); return;
+        case PC::Landing::Landed: break;
+        }
         if (!PC::PostUp(g_aim)) {
             Finish(RV::Outcome::Invalid, "the game window was not found to post to");
             return;

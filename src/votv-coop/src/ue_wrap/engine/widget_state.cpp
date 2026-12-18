@@ -39,6 +39,7 @@ void* Resolve(FnCache& c) {
 FnCache g_getVis     {L"Widget",         L"GetVisibility",        nullptr, false};
 FnCache g_getEnabled {P::name::WidgetClass, P::name::WidgetGetIsEnabledFn, nullptr, false};
 FnCache g_getHovered {P::name::WidgetClass, P::name::WidgetIsHoveredFn, nullptr, false};
+FnCache g_isPressed  {P::name::ButtonClass, P::name::ButtonIsPressedFn, nullptr, false};
 
 }  // namespace
 
@@ -74,6 +75,26 @@ bool WidgetIsHovered(void* widget, bool& out) {
         if (!said) {
             said = true;
             UE_LOGE("umg: WidgetIsHovered (IsHovered)'s dispatch was refused or faulted");
+        }
+        return false;
+    }
+    out = f.Get<bool>(L"ReturnValue");
+    return true;
+}
+
+bool ButtonIsPressed(void* widget, bool& out) {
+    void* fn = Resolve(g_isPressed);
+    void* button = R::FindClass(P::name::ButtonClass);
+    if (!widget || !fn || !button) return false;
+    // The UFunction belongs to UButton: a dispatch on any other class of widget would run it on the wrong layout.
+    void* const bases[] = {button};
+    if (!R::IsDescendantOfAny(R::ClassOf(widget), bases, 1)) return false;
+    ParamFrame f(fn);
+    if (!Call(widget, f)) {
+        static bool said = false;
+        if (!said) {
+            said = true;
+            UE_LOGE("umg: ButtonIsPressed (IsPressed)'s dispatch was refused or faulted");
         }
         return false;
     }

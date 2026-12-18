@@ -2,6 +2,8 @@
 
 #include "coop/dev/posted_click.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/dev/drill_cursor.h"
 #include "coop/dev/game_window.h"
 #include "ui/native_pointer.h"
@@ -98,6 +100,16 @@ bool ViewportIsClient(long cw, long ch) {
            std::fabs(vp.Y - static_cast<float>(ch)) <= 1.f;
 }
 
+// The red arm: the first button-down of the run is never posted, as a press Slate did not take. Latched, so one press is lost.
+bool DropsThisPress() {
+    static const bool armed = coop::config::ResolveFlag(::coop::config_registry::rows::drill_drop_first_press);
+    static bool dropped = false;
+    if (!armed || dropped) return false;
+    dropped = true;
+    UE_LOGW("posted_click: drill_drop_first_press: the first button-down of the run is not posted");
+    return true;
+}
+
 }  // namespace
 
 bool Move(Aim& aim, long x, long y) {
@@ -185,6 +197,8 @@ void Forget(Aim& aim) {
 
 Pressed PostDown(Aim& aim, void* widget) {
     if (widget && !StillOn(aim, widget)) return Pressed::Moved;
+    aim.pressTicks = 0;
+    if (DropsThisPress()) return Pressed::Sent;
     return coop::dev::game_window::PostMouse(WM_LBUTTONDOWN, static_cast<int>(aim.x), static_cast<int>(aim.y),
                                              kMouse | MK_LBUTTON)
                ? Pressed::Sent
@@ -193,6 +207,40 @@ Pressed PostDown(Aim& aim, void* widget) {
 
 bool PostUp(const Aim& aim) {
     return coop::dev::game_window::PostMouse(WM_LBUTTONUP, static_cast<int>(aim.x), static_cast<int>(aim.y), kMouse);
+}
+
+Landing AwaitPress(Aim& aim, void* widget, const char* what) {
+    static const bool openLoop = coop::config::ResolveFlag(::coop::config_registry::rows::drill_press_open_loop);
+    if (openLoop || !widget) return Landing::Landed;
+    bool pressed = false;
+    if (!U::ButtonIsPressed(widget, pressed)) {
+        static bool said = false;
+        if (!said) {
+            said = true;
+            UE_LOGW("posted_click: %ls has no press state to read -- its press is not checked",
+                    ue_wrap::reflection::ClassNameOf(widget).c_str());
+        }
+        return Landing::Landed;
+    }
+    if (pressed) {
+        aim.pressAttempts = 0;
+        return Landing::Landed;
+    }
+    if (++aim.pressTicks < kPressTicks) return Landing::Wait;
+    const int attempt = ++aim.pressAttempts;
+    if (attempt >= kPressAttempts) {
+        UE_LOGW("posted_click: press %d did not register on %s; giving up", attempt, what);
+        aim.pressAttempts = 0;
+        return Landing::GaveUp;
+    }
+    UE_LOGW("posted_click: press %d did not register on %s; re-aiming", attempt, what);
+    aim.haveRect = false;
+    aim.loggedOn = false;
+    aim.grid = 0;
+    aim.hoverTicks = 0;
+    aim.downGone = false;
+    aim.upGone = false;
+    return Landing::Lost;
 }
 
 bool ClickHandled(Aim& aim) {

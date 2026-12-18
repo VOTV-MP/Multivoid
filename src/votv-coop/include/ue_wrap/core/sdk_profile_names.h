@@ -430,6 +430,7 @@ inline constexpr const wchar_t* ContentWidgetClass = L"ContentWidget";        //
 inline constexpr const wchar_t* SetContentFn = L"SetContent";                 // UContentWidget::SetContent(UWidget*)->UPanelSlot*
 inline constexpr const wchar_t* GetContentFn = L"GetContent";                 // UContentWidget::GetContent() -> UWidget*
 inline constexpr const wchar_t* WidgetIsHoveredFn = L"IsHovered";             // UWidget::IsHovered()->bool ReturnValue
+inline constexpr const wchar_t* ButtonIsPressedFn = L"IsPressed";            // UButton::IsPressed()->bool ReturnValue
 inline constexpr const wchar_t* ClearChildrenFn = L"ClearChildren";           // UPanelWidget::ClearChildren() -- detach all children (objects survive); for the insert-at-top reorder
 
 // The native main-menu version label: our own UTextBlock injected as the top row of the

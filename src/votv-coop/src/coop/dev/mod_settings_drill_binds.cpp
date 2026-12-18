@@ -107,7 +107,7 @@ const char* StepWaits(Step s, Press p) {
     case Step::Aim:      return "the button to be laid out inside its view and the posted pointer to be on it";
     case Step::Hold:      return "the picture of the button to be held";
     case Step::Down:      return "the button-down message to be posted";
-    case Step::Up:        return "the button-up message to be posted";
+    case Step::Up:        return "the button to read pressed, and the button-up message to be posted";
     case Step::WaitArmed: return "the screen to hold the push-to-talk row as the row waiting for a key";
     case Step::WaitKey:   return "the game's setBind to run on the posted key and the mod to take it";
     case Step::WaitEscape: return g_pause ? "the pause menu to close after the posted Escape"
@@ -571,10 +571,16 @@ void Tick() {
         case PC::Pressed::Moved:    Go(Step::Aim); return;  // the button moved since the aim settled: aim again
         case PC::Pressed::NoWindow: Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return;
         }
-        Go(Step::Up);  // the up is posted next tick: the game reads posted messages, never the button state
+        Go(Step::Up);  // the up is posted once the button reads pressed: a press Slate did not take is aimed and posted again
         return;
 
     case Step::Up:
+        switch (PC::AwaitPress(g_aim, g_target, PressName(g_press))) {
+        case PC::Landing::Wait:   return;
+        case PC::Landing::Lost:   Go(Step::Aim); return;
+        case PC::Landing::GaveUp: Finish(RV::Outcome::Invalid, PC::kNeverPressedText); return;
+        case PC::Landing::Landed: break;
+        }
         if (!PC::PostUp(g_aim)) {
             Finish(RV::Outcome::Invalid, "the game window was not found to post to");
             return;
