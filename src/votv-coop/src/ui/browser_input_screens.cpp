@@ -102,7 +102,7 @@ int     g_buildAttempts = 0;
 bool    g_toldTheUser   = false;   // stop hammering the donor lookup once it is hopeless
 
 NK::EscapeEdge g_esc;   // Escape as window messages; a press the focused box took is skipped (TF::TookEscapePress)
-bool g_prevTab = false, g_tabPrimed = false;
+NK::TabEdge    g_tab;   // Tab as window messages: the release of a press that began while a screen was live
 
 std::atomic<int>      g_wantOpen{-1};
 std::atomic<bool>     g_wantClose{false};
@@ -352,9 +352,8 @@ NS::PageOwner::ShowResult Show(Kind kind) {
     const NS::PageOwner::ShowResult shown = g_page.Show(g_switcher, true);
     if (shown == NS::PageOwner::ShowResult::Wait) return shown;
     g_esc.Reset();
-    // The Tab latch too: g_prevTab survives a close, and a Tab held across close-then-reopen would
-    // raise a spurious release edge on the first poll.
-    g_tabPrimed = false;
+    // The Tab line too: a Tab held across close-then-reopen is not this showing's.
+    g_tab.Reset();
     s.lastStatus.clear();
     SetStatus(s, "", kText);
 
@@ -426,18 +425,11 @@ void PollChrome() {
         return;
     }
 
-    // Tab moves between the two boxes, the keyboard route beside a click. Release edge and a priming
-    // pass, for the same pump-to-tick race as Escape.
-    if (s.field2) {
-        const bool tab = (::GetAsyncKeyState(VK_TAB) & 0x8000) != 0;
-        if (!g_tabPrimed) { g_tabPrimed = true; g_prevTab = tab; }
-        const bool tabEdge = g_prevTab && !tab;
-        g_prevTab = tab;
-        if (tabEdge) {
-            TF::Focus(TF::Focused(s.field) ? s.field2 : s.field);
-            return;
-        }
-    }
+    // Tab moves between the two boxes, the keyboard route beside a click: the release of a press that
+    // began while the window was live, as the window's messages say it (ui/native_keys). Taken on every
+    // tick, so the one-box window leaves no edge for a later one.
+    uint32_t tabPress = 0;
+    if (g_tab.Take(tabPress) && s.field2) TF::Focus(TF::Focused(s.field) ? s.field2 : s.field);
 }
 
 }  // namespace
@@ -484,6 +476,15 @@ void* ConfirmButton(Kind kind) {
 
 bool FieldFocused(Kind kind) {
     return TF::Focused(g_screen[Idx(kind)].field);
+}
+
+std::string SecondFieldText(Kind kind) {
+    const TF::Field* f = g_screen[Idx(kind)].field2;
+    return f ? TF::Text(f) : std::string();
+}
+
+bool SecondFieldFocused(Kind kind) {
+    return TF::Focused(g_screen[Idx(kind)].field2);
 }
 
 // These windows exist only as doors off the native browser, so they follow its flag; otherwise
@@ -578,7 +579,7 @@ void OnMenuTick(void* menu, void* switcher) {
             if (!g_screen[i].root || g_screen[i].index != *live) continue;
             g_page.Adopt(*live);
             g_esc.Reset();
-            g_prevTab   = false;
+            g_tab.Reset();
             break;
         }
         if (OpenIdx() < 0) return;

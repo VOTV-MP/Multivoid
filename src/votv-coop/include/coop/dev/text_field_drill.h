@@ -9,6 +9,9 @@
 //            the keyboard, its text is what was typed, nothing was confirmed and the window is still open.
 //   ok       the pointer walked onto the OK button and clicked. PASS and FAIL as for enter, the FAIL decided once the
 //            click's button-up has left the window's queue and a drain has run since.
+//   tab      Tab. PASS once the second box (the password) holds the keyboard, takes "hunter2" as posted characters and
+//            reads it back with the first box unchanged; FAIL when the Tab's key-up has left the queue, a drain has begun
+//            since and the second box still lacks the keyboard.
 // Ends on `rig: VERDICT text-field PASS|FAIL|INVALID` (INVALID: a wait on the window past its bound, or the menu rebuilt).
 // Red arms: `text_field_commit_off` leaves OnTextCommitted unbound (enter FAILs); `text_field_escape_take_off` leaves the
 // Escape press unrecorded, so the screen closes on its release (escape FAILs); `input_screens_bind_off` leaves the Back

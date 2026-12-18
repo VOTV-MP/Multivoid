@@ -33,16 +33,18 @@ namespace GT  = ue_wrap::game_thread;
 constexpr const char*   kTag = "text-field";
 constexpr BIS::Kind     kKind = BIS::Kind::DirectConnect;
 constexpr wchar_t       kTyped[] = L"127.0.0.1:1";
+constexpr wchar_t       kTypedSecond[] = L"hunter2";   // the tab arm's text for the second box
 // Every wait on the game window is bounded, counted from the step's own start: past it the drill is INVALID and says
 // what it waited on. The verdicts PASS and FAIL are never a clock.
 constexpr uint64_t kBoundMs = 90000;
 
-enum class Arm { Off, Enter, Escape, Ok };
+enum class Arm { Off, Enter, Escape, Ok, Tab };
 
 Arm WhichArm() {
     static const Arm a = [] {
         const std::string s = coop::config::ResolveEnum(::coop::config_registry::rows::text_field_drill);
-        return s == "enter" ? Arm::Enter : s == "escape" ? Arm::Escape : s == "ok" ? Arm::Ok : Arm::Off;
+        return s == "enter" ? Arm::Enter : s == "escape" ? Arm::Escape : s == "ok" ? Arm::Ok : s == "tab" ? Arm::Tab
+                                                                                                          : Arm::Off;
     }();
     return a;
 }
@@ -51,6 +53,7 @@ const char* ArmName() {
     switch (WhichArm()) {
     case Arm::Enter:  return "enter";
     case Arm::Ok:     return "ok";
+    case Arm::Tab:    return "tab";
     default:          return "escape";
     }
 }
@@ -58,7 +61,8 @@ const char* ArmName() {
 // The arms that end on the screen's confirm: Enter in the box, or a click on OK.
 bool ConfirmArm() { return WhichArm() == Arm::Enter || WhichArm() == Arm::Ok; }
 
-enum class Step { WaitReady, WaitBrowser, WaitInput, Aim, Down, Up, WaitFocus, WaitText, WaitKeyRead, Done };
+enum class Step { WaitReady, WaitBrowser, WaitInput, Aim, Down, Up, WaitFocus, WaitText, WaitKeyRead,
+                  WaitSecond, WaitSecondText, Done };
 
 const char* StepWaits(Step s) {
     switch (s) {
@@ -71,6 +75,8 @@ const char* StepWaits(Step s) {
     case Step::WaitFocus:   return "the address box to hold the keyboard";
     case Step::WaitText:    return "the address box to read back the typed text";
     case Step::WaitKeyRead: return "the window to read the posted key or the click's release";
+    case Step::WaitSecond:     return "the second box to hold the keyboard after the posted Tab";
+    case Step::WaitSecondText: return "the second box to read back the typed text";
     case Step::Done:        return "nothing";
     }
     return "?";
@@ -82,6 +88,7 @@ uint64_t     g_stepMs = 0;
 void*        g_menu = nullptr;
 PC::Aim      g_aim;
 std::string  g_expected;        // the box's text once the typing is read back: its prefill plus the typed address
+std::string  g_expectedSecond;  // the tab arm: the second box's text once its typing is read back
 bool         g_keyRead = false;       // the posted key-up has left the window's queue
 uint64_t     g_readSerial = 0;        // GT::DrainSerial() when it was seen to have
 uint32_t     g_pressBefore = 0;       // ui/native_keys' press count when the Escape was posted
@@ -263,6 +270,14 @@ void Tick(void* menu) {
             Go(Step::Aim);
             return;
         }
+        if (WhichArm() == Arm::Tab) {
+            // The keyboard route to the second box: Tab, posted as the window's own key messages.
+            if (!GW::PostKeyPress(VK_TAB)) { Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return; }
+            UE_LOGI("text_field_drill: the box reads '%s' -- posted vk=0x%02X as WM_KEYDOWN + WM_KEYUP", g_expected.c_str(),
+                    static_cast<unsigned>(VK_TAB));
+            Go(Step::WaitSecond);
+            return;
+        }
         const unsigned vk = WhichArm() == Arm::Enter ? VK_RETURN : VK_ESCAPE;
         g_pressBefore = NK::PressCount();
         if (!GW::PostKeyPress(vk)) { Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return; }
@@ -281,6 +296,45 @@ void Tick(void* menu) {
             g_keyRead = true;
             g_readSerial = GT::DrainSerial();
         }
+        return;
+
+    case Step::WaitSecond:
+        if (BIS::SecondFieldFocused(kKind)) {
+            // What the second box holds before the typing (it opens empty), so the read-back is judged against it.
+            g_expectedSecond = BIS::SecondFieldText(kKind);
+            for (const wchar_t* p = kTypedSecond; *p; ++p) {
+                if (!GW::PostChar(*p)) { Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return; }
+                g_expectedSecond += static_cast<char>(*p);
+            }
+            Go(Step::WaitSecondText);
+            return;
+        }
+        // The Tab is handled once its release edge has been taken on a menu tick: the key-up has left the window's queue
+        // and a drain has begun since. A second box that does not hold the keyboard by then never will.
+        if (!g_keyRead) {
+            if (!Pending(WM_KEYUP)) {
+                g_keyRead = true;
+                g_readSerial = GT::DrainSerial();
+            }
+            return;
+        }
+        if (GT::DrainSerial() > g_readSerial)
+            Finish(RV::Outcome::Fail, "Tab was read and the second box never took the keyboard");
+        return;
+
+    case Step::WaitSecondText:
+        if (BIS::SecondFieldText(kKind) != g_expectedSecond) {
+            if (!Pending(WM_CHAR))
+                Finish(RV::Outcome::Fail, ("the characters typed after Tab did not land in the second box: it reads '" +
+                                           BIS::SecondFieldText(kKind) + "', expected '" + g_expectedSecond + "'").c_str());
+            return;
+        }
+        if (BIS::FieldText(kKind) != g_expected) {
+            Finish(RV::Outcome::Fail, ("Tab changed the first box to '" + BIS::FieldText(kKind) + "', expected '" +
+                                       g_expected + "'").c_str());
+            return;
+        }
+        Finish(RV::Outcome::Pass, "Tab moved the keyboard to the second box, which holds the second text");
         return;
 
     case Step::Done:
