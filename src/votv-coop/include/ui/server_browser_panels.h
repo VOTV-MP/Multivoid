@@ -17,11 +17,16 @@
 
 namespace ui::server_browser_panels {
 
+// The details column's width: the list window's size (the pick list's second 600-wide column). The screen reserves it
+// beside the window so the pair centres on the screen.
+inline constexpr float kDetailsW = 600.f;
+
 // ---- construction -------------------------------------------------------------------
 
-// Build the DETAILS column into `holder`, a UHorizontalBox: a framed box 600 wide and 700 high, collapsed until a row is
-// picked, whose scroll box takes its bar from `barDonor`. False if a widget could not be spawned -- the caller fails the
-// whole build rather than shipping a hole.
+// Build the DETAILS column into `holder`, a UHorizontalBox: a framed box kDetailsW wide and 700 high, always on screen. It
+// says "Pick a server to see its details." until a row is picked, then the server's name over its facts, whose scroll box
+// takes its bar from `barDonor`. False if a widget could not be spawned -- the caller fails the whole build rather than
+// shipping a hole.
 bool BuildDetails(void* holder, void* barDonor);
 
 // Build the STATUS lines into `parent`, a UVerticalBox: body text, no frame. False if a widget could not be spawned.
@@ -67,9 +72,10 @@ void SetHint(const char* utf8);
 // The hint now shown, empty when none.
 const char* Hint();
 
-// The details column's box, which is Visible while a row is picked and Collapsed while none is; null before BuildDetails.
-// The self-check reads it.
-void* DetailsColumn();
+// The details column's empty-state sentence, Visible while no row is picked and Collapsed while one is, and the picked
+// server's name line, Visible while one is; null before BuildDetails and after Forget. The self-check reads both.
+void* DetailsEmptyLine();
+void* DetailsName();
 
 // The details column's two lines about how a game is reached, their VALUES: "Hosted with" (Open port or Automatic) and
 // "Players already in" (the counts). A fact with nothing to say is collapsed but still holds its text (empty), which the

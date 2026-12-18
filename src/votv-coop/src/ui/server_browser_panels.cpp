@@ -41,12 +41,14 @@ const FLinearColor kDim    = NS::Dim();
 const FLinearColor kBad    = NS::Bad();
 const FLinearColor kAmber  = NS::Amber();
 const FLinearColor kPanel  = NS::Panel();
+const FLinearColor kEmpty  = NS::Srgb(0x7C, 0x7C, 0x7C);   // the empty-state sentence
 
 constexpr float kBorderPx = 2.f;
-// The details column is the list window's size (the pick list's second 600-wide column), and its text is the game's save
-// slot facts: a header at 20, the lines at 15, the status lines under the list at 14.
-constexpr float kColumnW = 600.f, kColumnH = 700.f;
-constexpr int32_t kHeaderPx = 20, kFactPx = 15, kStatusPx = 14;
+// The details column is the list window's size (the pick list's second 600-wide column, kDetailsW), and its text is the
+// game's save slot facts: a header at 20, the lines at 15, the status lines under the list at 14. The empty-state sentence
+// is 16, in the grey of a line with nothing to say.
+constexpr float kColumnH = 700.f;
+constexpr int32_t kHeaderPx = 20, kFactPx = 15, kStatusPx = 14, kEmptyPx = 16;
 constexpr float kFactGapPx = 8.f;   // between a fact's label and its value
 constexpr float kColumnInsetPx = 12.f;
 
@@ -102,10 +104,11 @@ struct Fact {
     }
 };
 
-// The details column: the box itself (collapsed until a row is picked), the server's name over the scrolling facts, in the
-// order the save browser reads: what it is, then whether you can join it, then how busy and how fresh.
-void* g_column = nullptr;
-int   g_columnShown = -1;   // 1 visible, 0 collapsed, -1 not yet written
+// The details column: always on screen. While no row is picked it holds the empty-state sentence; once one is, the server's
+// name over the scrolling facts, in the order the save browser reads: what it is, then whether you can join it, then how
+// busy and how fresh.
+void* g_dEmpty = nullptr;
+int   g_emptyShown = -1;   // 1 visible, 0 collapsed, -1 not yet written
 Line  g_dName;
 Fact  g_dWorld, g_dVersion, g_dPlayers, g_dHosted, g_dIn, g_dSeen;
 
@@ -192,19 +195,29 @@ std::string PlayersInList(const coop::net::lobby::LobbyRow& r) {
 }  // namespace
 
 bool BuildDetails(void* holder, void* barDonor) {
-    // The pick list's second column: a framed box the list window's size, its left edge on the window's right edge,
-    // collapsed until a row is picked. Inside it, the server's name over a scroll box of facts.
+    // The pick list's second column: a framed box the list window's size, its left edge on the window's right edge, on
+    // screen from the start. Inside it, the server's name over a scroll box of facts, and over them the sentence that
+    // stands in until a row is picked.
     void* box    = NS::Spawn(L"SizeBox", holder);
     void* framed = box ? NS::AddFramedBox(box, kPanel, kBorderPx) : nullptr;
     void* col    = framed ? NS::Spawn(L"VerticalBox", framed) : nullptr;
     if (!box || !framed || !col) return false;
-    U::SetSizeBoxWidth(box, kColumnW);
+    U::SetSizeBoxWidth(box, kDetailsW);
     U::SetSizeBoxHeight(box, kColumnH);
     if (void* s = U::AddChild(framed, col)) {
         U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, NS::kFill, NS::kFill);
         NS::SetSlotPadding(s, P::off::UOverlaySlot_Padding, kColumnInsetPx, kColumnInsetPx, kColumnInsetPx, kColumnInsetPx);
     }
     U::SetContent(box, framed);
+    void* empty = NS::AddText(framed, coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Pick a server to see its details.")).c_str(),
+                              kEmptyPx, kEmpty, NS::kJustCenter, 0.f);
+    if (!empty) return false;
+    U::SetAutoWrapText(empty, true);
+    E::SetWidgetVisibility(empty, 0);   // ESlateVisibility::Visible, the state Sync keeps it in until a row is picked
+    if (void* s = NS::SlotOf(empty)) {
+        U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, NS::kFill, NS::kCenter);
+        NS::SetSlotPadding(s, P::off::UOverlaySlot_Padding, kColumnInsetPx, 0.f, kColumnInsetPx, 0.f);
+    }
     // The name is the column's own subject: its header, wrapping over two or three lines.
     g_dName = Line{WrapLine(col, kHeaderPx, kText), {}};
     if (g_dName.w) NS::SetSlotPadding(NS::SlotOf(g_dName.w), P::off::UVerticalBoxSlot_Padding, 0.f, 0.f, 0.f, 12.f);
@@ -223,9 +236,9 @@ bool BuildDetails(void* holder, void* barDonor) {
     }
     // Attached last, beside the window, at the column's own size.
     NS::AddHFill(holder, box, 0.f, NS::kLeft, NS::kCenter);
-    E::SetWidgetVisibility(box, 1);
-    g_column = box;
-    g_columnShown = 0;
+    E::SetWidgetVisibility(box, 0);   // ESlateVisibility::Visible: nothing opens or closes it
+    g_dEmpty = empty;
+    g_emptyShown = 1;
     return true;
 }
 
@@ -268,8 +281,8 @@ void* ListNotice() { return g_listNotice.w; }
 
 void Forget() {
     g_listNotice = Line{};
-    g_column = nullptr;
-    g_columnShown = -1;
+    g_dEmpty = nullptr;
+    g_emptyShown = -1;
     g_dName = Line{};
     g_dWorld = g_dVersion = g_dPlayers = g_dHosted = g_dIn = g_dSeen = Fact{};
     g_sCount = g_sAlarm = g_sNotice = g_sUpdate = g_sNick = Line{};
@@ -293,7 +306,8 @@ void SetHint(const char* utf8) {
 
 const char* Hint() { return g_hint.c_str(); }
 
-void* DetailsColumn() { return g_column; }
+void* DetailsEmptyLine() { return g_dEmpty; }
+void* DetailsName() { return g_dName.w; }
 void* HostedLine() { return g_dHosted.value.w; }
 void* PlayersInLine() { return g_dIn.value.w; }
 
@@ -305,13 +319,22 @@ void Sync(bool force) {
     // The details.
     coop::net::lobby::LobbyRow r;
     const bool picked = rows::Selected(r);
-    // The column is there while a row is picked and collapsed otherwise, as the game's rules panel slides out for a
-    // picked slot. Written on a change only.
-    if (g_column && g_columnShown != (picked ? 1 : 0)) {
-        g_columnShown = picked ? 1 : 0;
-        E::SetWidgetVisibility(g_column, picked ? 0 : 1);
+    // The column is always there: the sentence that stands in for a server shows while none is picked. Written on a change
+    // only.
+    if (g_dEmpty && g_emptyShown != (picked ? 0 : 1)) {
+        g_emptyShown = picked ? 0 : 1;
+        E::SetWidgetVisibility(g_dEmpty, picked ? 1 : 0);
     }
-    if (picked) {
+    if (!picked) {
+        // A server that is no longer picked leaves no facts behind (each write is a no-op once the line is empty).
+        g_dName.Set(std::string());
+        g_dWorld.Set(std::string());
+        g_dVersion.Set(std::string());
+        g_dPlayers.Set(std::string());
+        g_dHosted.Set(std::string());
+        g_dIn.Set(std::string());
+        g_dSeen.Set(std::string());
+    } else {
         g_dName.Set(r.name);
         g_dWorld.value.SetColor(kValue);
         g_dWorld.Set(r.world.empty() ? l10n::T("(unnamed)") : r.world);

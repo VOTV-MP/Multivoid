@@ -4697,6 +4697,16 @@ msgctxt "server_browser"
 msgid "Join"
 msgstr ""
 
+#: src/ui/browser_input_screens.cpp
+msgctxt "server_browser"
+msgid "OK"
+msgstr ""
+
+#: src/ui/server_browser_panels.cpp
+msgctxt "server_browser"
+msgid "Pick a server to see its details."
+msgstr ""
+
 #: src/coop/session/server_settings_sync.cpp
 msgctxt "setting_value"
 msgid "off"

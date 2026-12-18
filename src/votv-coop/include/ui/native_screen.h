@@ -192,9 +192,11 @@ struct WindowShell {
 };
 
 // False if any widget could not be spawned: a build failure to retry, never a window without a
-// scrim. `title` may be null for a window with no title strip.
+// scrim. `title` may be null for a window with no title strip. `rightReservePx` is the width a
+// pane beside the window's right edge takes: the window centres in the screen's width minus it,
+// so the window and that pane are one group centred on the screen. 0 centres the window alone.
 bool BuildWindowShell(void* switcher, float widthPx, float heightPx, const wchar_t* title,
-                      WindowShell& out);
+                      WindowShell& out, float rightReservePx = 0.f);
 
 // The switcher's active index, read once per menu tick: umg::SwitcherIndex is a ParamFrame
 // allocation plus a ProcessEvent dispatch, and four screens compare the live index against

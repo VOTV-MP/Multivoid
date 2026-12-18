@@ -215,7 +215,7 @@ bool BuildScreen(void* switcher) {
     // details column. fillDonor stays required although the window authors its own frame: it is the
     // canary for a moved menu layout.
     NS::WindowShell shell;
-    if (!NS::BuildWindowShell(switcher, kWindowW, kWindowH, nullptr, shell)) return false;
+    if (!NS::BuildWindowShell(switcher, kWindowW, kWindowH, nullptr, shell, panels::kDetailsW)) return false;
     void* root = shell.root;
     void* col  = shell.column;
     g_scrimW   = shell.scrim;
@@ -277,20 +277,21 @@ bool BuildScreen(void* switcher) {
     if (!panels::BuildStatus(statusCol)) return false;
     g_statusCol = statusCol;
 
-    // The details column beside the window, its left edge on the window's right edge: a screen-wide row with an equal
-    // share each side of a gap the window's own width, the column in the right share. The window keeps its place when the
-    // column opens, since the row's shares are fixed by the window and not by the column. The row is not hit-testable
-    // itself, so a click beside the column reaches the scrim.
+    // The details column beside the window, its left edge on the window's right edge. The window and the column are one
+    // group centred on the screen: the shell centred the window in the width less the column's (kDetailsW), and this
+    // screen-wide row puts an equal share each side of a gap the window's own width and the column. The column is always
+    // on screen, so nothing moves when a server is picked. The row is not hit-testable itself, so a click beside the
+    // column reaches the scrim.
     void* pair   = Spawn(L"HorizontalBox", shell.screen);
     void* before = pair ? Spawn(L"SizeBox", pair) : nullptr;
     void* gap    = pair ? Spawn(L"SizeBox", pair) : nullptr;
-    void* after  = pair ? Spawn(L"HorizontalBox", pair) : nullptr;
+    void* after  = pair ? Spawn(L"SizeBox", pair) : nullptr;
     if (!pair || !before || !gap || !after) return false;
     U::SetSizeBoxWidth(gap, kWindowW);
     NS::AddHFill(pair, before, 1.f, kFill, kFill);
     NS::AddHFill(pair, gap, 0.f, kFill, kFill);
-    NS::AddHFill(pair, after, 1.f, kFill, kCenter);
-    if (!panels::BuildDetails(after, barDonor)) return false;
+    if (!panels::BuildDetails(pair, barDonor)) return false;
+    NS::AddHFill(pair, after, 1.f, kFill, kFill);
     E::SetWidgetVisibility(pair, 4);   // SelfHitTestInvisible
     if (void* s = U::AddChild(shell.screen, pair))
         U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, kFill, kFill);

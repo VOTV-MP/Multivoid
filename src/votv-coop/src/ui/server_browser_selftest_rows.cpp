@@ -2,11 +2,14 @@
 
 #include "ui/server_browser_selftest_rows.h"
 
+#include "ui/mod_settings/mod_settings_calls.h"   // GetText -- what the name line reads
 #include "ui/server_browser_actions.h"   // the Connect button the verdicts read
 #include "ui/server_browser_native.h"    // HoveredRow, SelectedRowId -- what the click must change
-#include "ui/server_browser_panels.h"    // the details column the pick must open
+#include "ui/server_browser_panels.h"    // the details column the pick must fill
 #include "ui/server_browser_rows.h"      // ShownRows -- the rows a shot can aim at
 
+#include "coop/net/lobby_client.h"      // LobbyRow -- the picked server the column must show
+#include "coop/text/utf8_codec.h"       // the name line is wide text, the row's name UTF-8
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_state.h"   // WidgetIsEnabled, WidgetVisibility -- what the pick must change
@@ -14,6 +17,7 @@
 #include <windows.h>
 
 #include <cstdint>
+#include <string>
 
 namespace ui::server_browser_selftest::rows {
 namespace {
@@ -21,7 +25,7 @@ namespace {
 namespace U = ue_wrap::umg;
 
 int      g_rowHovered        = -1;   // ...and the same for the row the click phase aims at
-bool     g_columnClosedAtStart = false;   // the details column read Collapsed while nothing was picked
+bool     g_emptyShownAtStart = false;   // the details column's empty-state line read Visible while nothing was picked
 // A skin shot's aim has been checked on this hold (the first tick after the aim, see kSkinHoldOther).
 bool     g_skinAimChecked    = false;
 
@@ -37,7 +41,7 @@ Flow Run(int step, void* list, uint64_t nowMs, uint64_t& holdUntilMs) {
         case kActConnCheck: {
             // Nothing is picked yet, and that is the assertion: CONNECT waits for a row, so it reads
             // DISABLED here and is not clicked (a disabled button raises no click). The details
-            // column is read at the same moment, since it opens on the pick and not before; the
+            // column's empty-state line is read at the same moment, since the pick replaces it; the
             // verdict on it is given at the pick (ROW SELECT), which is where it can still change.
             const auto enabled = U::WidgetIsEnabled(ui::server_browser_actions::ConnectButton());
             if (enabled.has_value() && !*enabled)
@@ -47,8 +51,8 @@ Flow Run(int step, void* list, uint64_t nowMs, uint64_t& holdUntilMs) {
                 UE_LOGE("server_browser_native: CONNECT FAIL -- with no server picked the "
                         "Connect button reads %s (expected disabled).",
                         enabled.has_value() ? "ENABLED" : "UNREADABLE");
-            const auto vis = U::WidgetVisibility(ui::server_browser_panels::DetailsColumn());
-            g_columnClosedAtStart = vis.has_value() && *vis == 1;   // ESlateVisibility::Collapsed
+            const auto vis = U::WidgetVisibility(ui::server_browser_panels::DetailsEmptyLine());
+            g_emptyShownAtStart = vis.has_value() && *vis == 0;   // ESlateVisibility::Visible
             break;
         }
         case kRowMove: {
@@ -140,8 +144,8 @@ Flow Run(int step, void* list, uint64_t nowMs, uint64_t& holdUntilMs) {
                 UE_LOGE("server_browser_native: ROW SELECT FAIL -- row %d was hovered and a "
                         "full press-release was delivered, yet nothing is selected. The "
                         "hover is fine and the CLICK path is the defect.", g_rowHovered);
-            // What the pick opens: Connect enabled and the details column on screen, where both were
-            // closed a moment ago. One verdict for the column, its own line.
+            // What the pick opens: Connect enabled and the picked server's name in the details column, where
+            // the column held its empty-state line a moment ago. One verdict for the column, its own line.
             const auto connect = U::WidgetIsEnabled(ui::server_browser_actions::ConnectButton());
             if (picked && connect.has_value() && *connect)
                 UE_LOGW("server_browser_native: ROW SELECT CONNECT PASS -- the picked row enabled "
@@ -150,15 +154,24 @@ Flow Run(int step, void* list, uint64_t nowMs, uint64_t& holdUntilMs) {
                 UE_LOGE("server_browser_native: ROW SELECT CONNECT FAIL -- a row is %s and the "
                         "Connect button reads %s (expected enabled).", picked ? "picked" : "not picked",
                         connect.has_value() ? (*connect ? "ENABLED" : "DISABLED") : "UNREADABLE");
-            const auto column = U::WidgetVisibility(ui::server_browser_panels::DetailsColumn());
-            const bool columnOpen = column.has_value() && *column == 0;   // ESlateVisibility::Visible
-            if (g_columnClosedAtStart && columnOpen)
-                UE_LOGW("server_browser_native: DETAILS COLUMN PASS -- the column was Collapsed "
-                        "while nothing was picked and is Visible after the pick.");
+            coop::net::lobby::LobbyRow pickedRow;
+            const bool haveRow = ui::server_browser_native::SelectedRow(pickedRow);
+            const auto nameVis = U::WidgetVisibility(ui::server_browser_panels::DetailsName());
+            const bool nameShown = nameVis.has_value() && *nameVis == 0;   // ESlateVisibility::Visible
+            std::wstring nameRead;
+            const bool nameReadOk = ui::mod_settings::calls::GetText(ui::server_browser_panels::DetailsName(),
+                                                                     L"TextBlock", L"GetText", nameRead);
+            const std::string nameUtf8 = nameReadOk ? coop::text::ToUtf8(nameRead) : std::string();
+            if (g_emptyShownAtStart && haveRow && nameShown && nameUtf8 == pickedRow.name)
+                UE_LOGW("server_browser_native: DETAILS COLUMN PASS -- the empty-state line was Visible "
+                        "while nothing was picked and the column shows '%s' after the pick.",
+                        nameUtf8.c_str());
             else
-                UE_LOGE("server_browser_native: DETAILS COLUMN FAIL -- Collapsed before the pick: "
-                        "%d, Visible after it: %d (both expected 1).",
-                        g_columnClosedAtStart ? 1 : 0, columnOpen ? 1 : 0);
+                UE_LOGE("server_browser_native: DETAILS COLUMN FAIL -- empty-state line Visible before "
+                        "the pick: %d (expected 1); a row is picked: %d, the name line is Visible: %d, "
+                        "it reads '%s' and the picked server is '%s' (expected equal).",
+                        g_emptyShownAtStart ? 1 : 0, haveRow ? 1 : 0, nameShown ? 1 : 0,
+                        nameReadOk ? nameUtf8.c_str() : "(unreadable)", haveRow ? pickedRow.name.c_str() : "(none)");
             // The click-moment shot, with the cursor not moved. The hold starts here; the next
             // phase waits it out.
             UE_LOGW("server_browser_native: ROW SKIN SHOT C -- the click has just landed on "

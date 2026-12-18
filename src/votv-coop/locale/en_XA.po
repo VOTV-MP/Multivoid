@@ -3634,6 +3634,14 @@ msgctxt "server_browser"
 msgid "Join"
 msgstr "[[Join]]"
 
+msgctxt "server_browser"
+msgid "OK"
+msgstr "[[OK]]"
+
+msgctxt "server_browser"
+msgid "Pick a server to see its details."
+msgstr "[[Pick a server to see its details.]]"
+
 msgctxt "setting_value"
 msgid "off"
 msgstr "[[off]]"

@@ -190,7 +190,7 @@ void SetSlotPadding(void* slot, size_t padOff, float l, float t, float r, float 
 }
 
 bool BuildWindowShell(void* switcher, float widthPx, float heightPx, const wchar_t* title,
-                      WindowShell& out) {
+                      WindowShell& out, float rightReservePx) {
     out = WindowShell{};
     if (!switcher) return false;
     constexpr float kBorderPx = 2.f;
@@ -235,9 +235,13 @@ bool BuildWindowShell(void* switcher, float widthPx, float heightPx, const wchar
         SetSlotPadding(s, P::off::UOverlaySlot_Padding, kPadPx, kPadPx, kPadPx, kPadPx);
     }
     U::SetContent(winBox, winOvl);
-    if (void* s = U::AddChild(ovl, winBox))
+    if (void* s = U::AddChild(ovl, winBox)) {
         U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign,
                         kCenter, kCenter);
+        // The window centres in the width the reserve leaves; the scrim above is a sibling slot, so it still spans the screen.
+        if (rightReservePx > 0.f)
+            SetSlotPadding(s, P::off::UOverlaySlot_Padding, 0.f, 0.f, rightReservePx, 0.f);
+    }
 
     // The title strip: the game's title is white, 24, on a framed band whose fill is the window's
     // (Settings: Image_8 frames CanvasPanel_5).
