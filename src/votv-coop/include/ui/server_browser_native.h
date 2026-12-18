@@ -3,16 +3,14 @@
 // widget switcher and shown by writing the switcher's active index, how the game shows its own
 // sub-screens. The measured facts it rests on: a never-initialised user widget renders inside
 // the live switcher; the subtree survives a forced garbage collection through the switcher's
-// own properties, so rooting is not used; Slate's hover reads false inside a scroll box while
-// the cursor is within the rect, so rows hit-test by geometry and only the chrome outside the
-// list asks Slate; a tinted image with no resource draws a solid rect, the game's own dimming
-// scrim; and the switcher fills the screen above the menu chrome, so we paint over it and
-// hit-test first while the game's cursor still draws above us. The list (rows, id pairing,
+// own properties, so rooting is not used; a tinted image with no resource draws a solid rect,
+// the game's own dimming scrim; and the switcher fills the screen above the menu chrome, so we
+// paint over it while the game's cursor still draws above us. The list (rows, id pairing,
 // hover, selection) lives in ui/server_browser_rows.h; this file owns the window: the scrim,
-// the frame, the title strip, the footer, the switcher lifecycle, the escape poll and the
-// click polls of the tabs, filters, rows and grip (Back and the action bar take their own
-// clicks). Hover is evaluated a tick after the pointer moved, since the window-procedure
-// detour may only set a flag. Game thread, from the menu's tick, except Open, an intent.
+// the frame, the title strip, the footer, the switcher lifecycle, the escape release and the
+// grip's drag. Every click and hover on the tabs, filters, rows, Back and the action bar
+// arrives as an engine event (ue_wrap/widget_click). Game thread, from the menu's tick, except
+// Open, an intent.
 
 #pragma once
 
@@ -94,12 +92,8 @@ bool SelectedRow(coop::net::lobby::LobbyRow& out);
 // button answer the player at all.
 void SetNotice(const char* text);
 
-// Why row `i` did not hover: dump its parts with their live visibility and hover state.
-// Diagnostic, dev path only, and it reports a signal production no longer consumes: each
-// part's Slate hover, which the walk asked before it moved to geometry. Deliberate: the
-// question it answers is whether Slate agrees with the rects, and the answer being no inside a
-// scroll box is the measurement the row model rests on. Read it as a comparison against
-// geometry, not as what the screen uses.
+// Why row `i` did not hover: dump its parts with their live visibility and rects. Diagnostic,
+// dev path only.
 void LogRowHitDiagnostics(int32_t i);
 
 // Called from the multiplayer menu's tick post-observer, main menu only. `menu` is the live

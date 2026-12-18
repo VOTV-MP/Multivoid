@@ -2,7 +2,7 @@
 // hand-built UUserWidget added as a child of ui_menu_C::switcher_widgets, reflection only, no
 // Blueprint, no editor, no pak. It holds what a second native screen needs as is (the measured
 // palette, the framed box, the styled text block, the window shell, the donor-cloned button, the
-// hit test); a screen's own model, columns and selection state stay in the screen. One owner, or
+// cursor-to-widget-space conversion); a screen's own model, columns and selection state stay in the screen. One owner, or
 // the copies drift. The measurements are in docs/votv-ui-style.md. Game thread only: every
 // function spawns UObjects or calls UFunctions.
 
@@ -200,17 +200,10 @@ bool SetPage(void* switcher, int32_t index);
 // not resolve, a refusal: the caller reports no hit and never falls back to another space.
 bool CursorInWidgetSpace(long& outX, long& outY);
 
-// Whether the pointer is over one widget, by geometry: IsHovered reads 0 across this tree on a
-// Visible UImage whose rect contains the cursor, inside a ScrollBox and outside one. A real
-// UButton is exempt (Slate delivers its clicks); every hand-built row, tile or image target
-// comes through here, so there is one hit-test mechanism.
-bool CursorOverWidget(void* w);
-
-// The same test with the cursor already resolved, for a sweep over several widgets: the
-// conversion is the expensive half (a reflected dispatch and an allocation), and N calls of
-// CursorOverWidget pay N conversions for one cursor. Resolve once with CursorInWidgetSpace, then this per widget. The
-// coordinates must come from that conversion; raw desktop pixels are a second space that agrees
-// only at scale 1.
+// Whether a point in widget space lies inside one widget's rect, by geometry. The cursor is resolved
+// once with CursorInWidgetSpace (the conversion is the expensive half: a reflected dispatch and an
+// allocation), then this per widget. The coordinates must come from that conversion; raw desktop
+// pixels are a second space that agrees only at scale 1.
 bool WidgetContains(void* w, long hx, long hy);
 
 // Whether a window's content fits its frame, measured rather than eyeballed: content taller than

@@ -254,7 +254,7 @@ void OnMenuTickPost(void* self, void* /*function*/, void* /*params*/) {
     ui::host_window_native::OnMenuTick(self, ReadPtr(self, g_switcherOff));
     // The session settings, step two of hosting, immediately after step one; the order is
     // load-bearing: pressing Next raises this window's intent from inside the hosting window's
-    // own click poll, and ticking step two next consumes it in the same tick, where the reverse
+    // own click handler, and ticking step two next consumes it in the same tick, where the reverse
     // order would leave the player looking at the window they just left for a tick.
     ui::host_session_settings::OnMenuTick(self, ReadPtr(self, g_switcherOff));
     // The two small input windows (the address and the name typed in their own sub-windows, the

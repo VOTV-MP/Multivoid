@@ -709,9 +709,8 @@ void LogRowHitDiagnostics(int32_t i) {
         if (!w) { UE_LOGW("server_browser_rows:   %s is NULL", what); return; }
         ue_wrap::FVector2D tl{}, sz{};
         const bool haveRect = U::WidgetScreenRect(w, tl, sz);
-        UE_LOGW("server_browser_rows:   %s hovered=%d rect %s(%.0f,%.0f) %.0fx%.0f",
-                what, E::WidgetIsHovered(w) ? 1 : 0, haveRect ? "" : "UNREAD ",
-                tl.X, tl.Y, sz.X, sz.Y);
+        UE_LOGW("server_browser_rows:   %s rect %s(%.0f,%.0f) %.0fx%.0f",
+                what, haveRect ? "" : "UNREAD ", tl.X, tl.Y, sz.X, sz.Y);
         U::LogVisibilityChain(what, w);
     };
     dump("row.edge", rp.edge);

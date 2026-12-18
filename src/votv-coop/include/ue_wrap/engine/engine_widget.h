@@ -66,9 +66,6 @@ bool InjectCanvasButton(void* refButton, const wchar_t* label, void** outButton)
 bool InjectTextRowAbove(void* refText, const wchar_t* initial,
                         void** outText, FLinearColor* outColor);
 
-// UWidget::IsHovered, the mouse-over test the native screens' click polls ask. Game thread.
-bool WidgetIsHovered(void* widget);
-
 // UWidget::SetVisibility (0 Visible, 1 Collapsed, 2 Hidden, 3 HitTestInvisible, 4
 // SelfHitTestInvisible). The loading state hides the game's menu with HitTestInvisible plus
 // SetWidgetRenderOpacity(0): still a rendered state, so the menu keeps ticking and the same

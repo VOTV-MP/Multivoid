@@ -12,7 +12,7 @@
 #include "ui/server_browser_selftest_tabs.h"  // the master-tab phases
 #include "ui/server_browser_rows.h"     // ShownRows -- the rows a shot can aim at
 #include "ui/native_keys.h"            // EscapeDown -- what the window's messages say of Escape
-#include "ui/native_screen.h"          // CursorOverWidget -- the kit's one hit test
+#include "ui/native_screen.h"          // CursorInWidgetSpace, WidgetContains -- where an aim landed
 #include "ui/browser_input_screens.h"  // the input windows the last phases drive
 #include "ui/host_session_settings.h"  // ...and what NEXT must open, one step further
 #include "ui/host_window_native.h"     // ...and what it must open
@@ -40,15 +40,14 @@
 namespace ui::server_browser_selftest {
 namespace {
 
-namespace E = ue_wrap::engine;
 namespace U = ue_wrap::umg;
 namespace P = ue_wrap::profile;
 
 // ---- the phase schedule ----
 // Named, never literal: a positional case ladder renumbered by hand hides a missed index from
 // both a diff and the compiler. The unit is one menu tick (~8.5 ms at the menu's 117 fps); a
-// cursor move and its sample must be separate ticks, because IsHovered() read in the move's tick
-// answers about the previous pointer position, so the gaps are eight ticks.
+// cursor move and its sample must be separate ticks, because the game has not read the move
+// in the tick that made it, so the gaps are eight ticks.
 constexpr int kScrollWait     = 0;   // HOLDING -- waits for rows; does not advance
 constexpr int kScrollProbe    = 1;
 constexpr int kScrollSetBig   = 2;
@@ -123,9 +122,9 @@ constexpr int kHostDown       = 244;
 constexpr int kHostUp         = 248;
 constexpr int kHostVerify     = 260;
 // Then the hosting window's exits. No native VOTV window has an X, so neither does ours: Back and
-// ESC are the only ways out, and they fail independently (Back goes through the WidgetIsHovered
-// predicate and inherits the capture-starved pointer that makes every native widget read
-// not-hovered; ESC is a window message the native_keys reader records, and survives that), so each gets a phase. What the
+// ESC are the only ways out, and they fail independently (Back is a pointer click and inherits a
+// capture-starved pointer; ESC is a window message the native_keys reader records, and survives
+// that), so each gets a phase. What the
 // window does with a click on a save is the host-window drill's (coop/dev/host_window_drill).
 constexpr int kHostBackMove   = 298;
 constexpr int kHostBackDown   = 306;
@@ -223,7 +222,7 @@ float    g_wheelPre          = -1.f;   // ScrollOffset: the REQUEST, kept only a
 float    g_wheelPost         = -1.f;
 float    g_fracWheelPre      = -1.f;   // the verdict rides on these two
 float    g_fracWheelPost     = -1.f;
-int      g_listHovered       = -1;
+int      g_listHovered       = -1;   // the cursor is inside the list's rect (1) or not (0)
 int      g_rowsSeen          = -1;
 bool     g_controlPassed     = false;
 int      g_closeHovered      = -1;   // -1 = not sampled; an unrun phase is not a NO
@@ -234,6 +233,13 @@ int      g_closeHovered      = -1;   // -1 = not sampled; an unrun phase is not 
 // origin and lands the cursor below the last live row.
 void PlaceCursorOnAbsolute(float absX, float absY) {
     ::SetCursorPos(static_cast<long>(absX), static_cast<long>(absY));
+}
+
+// Whether the cursor sits inside a widget's rect, in the space the rects are read in: the harness's own check that an
+// aim landed. No screen asks it; the screens take their clicks and hovers as engine events.
+int CursorInside(void* w) {
+    long hx = 0, hy = 0;
+    return ui::native_screen::CursorInWidgetSpace(hx, hy) && ui::native_screen::WidgetContains(w, hx, hy) ? 1 : 0;
 }
 
 int      g_rowHovered        = -1;   // ...and the same for the row the click phase aims at
@@ -308,7 +314,7 @@ void Tick(void* scrim, void* list, void* exitBtn) {
 
     // The second precondition: an ImGui surface that is up owns the mouse, HandleWindowMessage swallows
     // every mouse message and SetCursorPosDetour returns TRUE without moving the pointer, so a
-    // perfect aim at a perfect widget reads IsHovered() == false everywhere (measured: the
+    // perfect aim at a perfect widget is never delivered to the game (measured: the
     // config-review panel, armed at boot by an ini finding, held the pointer at client (0,0) for a
     // whole run). This refuses to produce a verdict rather than a false one.
     {
@@ -438,10 +444,9 @@ void Tick(void* scrim, void* list, void* exitBtn) {
         case kScrollWheelPre:
             // Ask whether the cursor is over the list before blaming the wheel: a false here means
             // the notches went somewhere else, a different finding from "the box ignores the
-            // wheel". By geometry, the kit's one hit test: IsHovered reads 0 for this list, a
-            // UScrollBox, whatever the pointer does (the scrim and Back read 1 in the same run), and
-            // a run whose four notches did scroll it read hovered=0.
-            g_listHovered = ui::native_screen::CursorOverWidget(list) ? 1 : 0;
+            // wheel". By geometry: Slate's IsHovered read 0 for this list, a UScrollBox, whatever
+            // the pointer did, and a run whose four notches did scroll it read hovered=0.
+            g_listHovered = CursorInside(list);
             U::ScrollOffset(list, g_wheelPre);
             U::ViewOffsetFraction(list, g_fracWheelPre);
             UE_LOGW("server_browser_native: injecting wheel notches at the list centre "
@@ -500,15 +505,15 @@ void Tick(void* scrim, void* list, void* exitBtn) {
             moveTo(w / 12, h * 3 / 4);
             break;
         case kScrimSampleOut:
-            g_scrimOutside = E::WidgetIsHovered(scrim) ? 1 : 0;
+            g_scrimOutside = CursorInside(scrim);
             break;
         case kScrimMoveIn:  // INSIDE the window, where the list is.
             moveTo(w / 2, h / 2);
             break;
         case kScrimSampleIn:
-            g_scrimInsideWindow = E::WidgetIsHovered(scrim) ? 1 : 0;
+            g_scrimInsideWindow = CursorInside(scrim);
             if (g_scrimOutside == 1)
-                UE_LOGW("server_browser_native: SCRIM SELFTEST PASS -- the scrim is hovered "
+                UE_LOGW("server_browser_native: SCRIM SELFTEST PASS -- the scrim's rect holds the cursor "
                         "OUTSIDE the window (%d) so it spans the screen and absorbs a stray "
                         "click; inside-the-window reading %d (the window's own widgets sit "
                         "above it, so either value is consistent there).",
@@ -819,7 +824,7 @@ void Tick(void* scrim, void* list, void* exitBtn) {
             // sweep of that region inherits the guess. WidgetScreenRect reads Slate's own cached
             // geometry, correct under any window size, UI scale or layout edit, and keeps the two
             // failure modes apart: an empty rect means the button was never placed, a good rect
-            // whose centre does not answer IsHovered means it is not hit-testable.
+            // the cursor is not inside after the move means the aim did not land.
             ue_wrap::FVector2D tl{}, size{};
             const bool haveRect = U::WidgetScreenRect(exitBtn, tl, size);
             const ue_wrap::FVector2D want = DesiredSizeOf(exitBtn);
@@ -838,7 +843,7 @@ void Tick(void* scrim, void* list, void* exitBtn) {
                     "(%.0f,%.0f), desired %.0fx%.0f, client %dx%d",
                     size.X, size.Y, tl.X, tl.Y, want.X, want.Y, w, h);
             // Calibration: a coordinate is meaningless without its space. The scrim is the ruler
-            // (it spans the whole screen, proven by hover above), so its rect states the space's
+            // (it spans the whole screen, proven by the scrim phase above), so its rect states the space's
             // extent; the list is the second reading.
             {
                 ue_wrap::FVector2D stl{}, ssz{}, ltl{}, lsz{};
@@ -884,18 +889,16 @@ void Tick(void* scrim, void* list, void* exitBtn) {
             break;
         }
         case kClickSample:
-            // Sampled eight ticks after the move (IsHovered read too soon answers about the
-            // previous position), and before the click, so the verdict can separate "never got
-            // there" from "got there and nothing happened".
-            g_closeHovered = E::WidgetIsHovered(exitBtn) ? 1 : 0;
-            UE_LOGW("server_browser_native: the X reads IsHovered=%d with the cursor at its "
-                    "own centre (list=%d scrim=%d at the same moment) -- clicking there now",
-                    g_closeHovered, E::WidgetIsHovered(list) ? 1 : 0,
-                    E::WidgetIsHovered(scrim) ? 1 : 0);
+            // Sampled eight ticks after the move, and before the click, so the verdict can
+            // separate "never got there" from "got there and nothing happened".
+            g_closeHovered = CursorInside(exitBtn);
+            UE_LOGW("server_browser_native: the cursor is inside the X's rect=%d (list=%d scrim=%d "
+                    "at the same moment) -- clicking there now",
+                    g_closeHovered, CursorInside(list), CursorInside(scrim));
             break;
         case kClickDown:
-            // Press and hold across ticks: the poll fires on the release edge and samples once per
-            // tick, so a down and up inside one tick is invisible to it.
+            // Press and hold across ticks, as a hand does: a down and up inside one tick is a click
+            // no hand makes.
             ::mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
             break;
         case kClickUp:
@@ -908,13 +911,12 @@ void Tick(void* scrim, void* list, void* exitBtn) {
                         "way out, not just a drawing.", g_closeHovered);
             else if (g_closeHovered == 0)
                 UE_LOGE("server_browser_native: BROWSER BACK FAIL -- the screen is still "
-                        "open, and IsHovered read FALSE with the cursor on the centre of "
-                        "the rect Slate itself reported. The aim is not in question: the X "
-                        "occupies that space and is not HIT-TESTABLE in it. Look at its "
-                        "visibility and at what is painted over it, not at coordinates.");
+                        "open, and the cursor was NOT inside the rect Slate itself reported "
+                        "for the X, so the aim never landed. Look at the pointer (an overlay "
+                        "that owns the mouse, display scaling), not at the button.");
             else
                 UE_LOGE("server_browser_native: BROWSER BACK FAIL -- the cursor WAS over "
-                        "the X (hovered=1) and a full press-release was delivered, yet the "
+                        "the X (inside=1) and a full press-release was delivered, yet the "
                         "screen is still open. The button draws but does not close.");
             break;   // the HOST phases follow; they re-open the screen themselves
         case kHostReopen:

@@ -1,5 +1,5 @@
 // ui/native_screen.cpp -- the hand-built native-screen kit: the measured palette, the framed box,
-// the window shell, the chrome button and the one hit test. See ui/native_screen.h and
+// the window shell, the chrome button and the cursor's widget-space conversion. See ui/native_screen.h and
 // docs/votv-ui-style.md for the measurements behind the constants.
 
 #include "ui/native_screen.h"
@@ -483,9 +483,8 @@ bool CursorInWidgetSpace(long& outX, long& outY) {
     long clientX = 0, clientY = 0;
     if (!ui::native_pointer::Client(clientX, clientY)) return false;
     const POINT c{clientX, clientY};
-    // One conversion per menu tick per pointer position: every hand-built hit target on a screen
-    // asks in the same tick (the list's hover, the master tabs, a click), and each conversion is a
-    // reflected dispatch with an allocation. The mapping cannot change within one tick at one
+    // One conversion per menu tick per pointer position: every asker in the same tick (a drill's aim,
+    // the grip's drag) shares it, and each conversion is a reflected dispatch with an allocation. The mapping cannot change within one tick at one
     // position; outside a menu tick nothing is kept, since a resize or a UI-scale change between
     // ticks moves it.
     static uint64_t sSeq = 0;     // 0 never matches: the first tick is 1
@@ -505,14 +504,14 @@ bool CursorInWidgetSpace(long& outX, long& outY) {
     if (!U::CursorToWidgetAbsolute(
             ue_wrap::FVector2D{static_cast<float>(c.x), static_cast<float>(c.y)}, abs)) {
         // Fail closed, and say so once: a fallback to client pixels (the space measured wrong)
-        // silently aimed every hit test at an offset on a scaled viewport instead of reporting that
+        // silently aimed every pointer read at an offset on a scaled viewport instead of reporting that
         // it could not answer.
         static bool sSaidSo = false;
         if (!sSaidSo) {
             sSaidSo = true;
             UE_LOGE("native_screen[hit]: Slate's cursor transform would not resolve, so NO "
-                    "hit test can be answered this session. Every hand-built row and every "
-                    "widget judged by geometry will read not-hovered. This is a refusal, not a miss -- the previous "
+                    "cursor position can be placed in widget space this session. A drill's aim and the "
+                    "grip's drag refuse. This is a refusal, not a miss -- the previous "
                     "behaviour guessed in client pixels and was wrong at any UI scale.");
         }
         return false;
@@ -523,10 +522,9 @@ bool CursorInWidgetSpace(long& outX, long& outY) {
     return true;
 }
 
-// The one hit-test space: this once compared raw GetCursorPos (desktop pixels) against
-// WidgetScreenRect (Slate absolute), two spaces that agree only with the window unscaled at the origin; at any other
-// scale a posted click's aim and the text field's click-to-focus missed by the offset. Both go through
-// CursorInWidgetSpace.
+// The one containment space: raw GetCursorPos (desktop pixels) against WidgetScreenRect (Slate absolute) are two
+// spaces that agree only with the window unscaled at the origin; at any other scale a posted click's aim missed by
+// the offset. The cursor goes through CursorInWidgetSpace first.
 bool WidgetContains(void* w, long hx, long hy) {
     if (!w) return false;
     ue_wrap::FVector2D tl{}, sz{};
@@ -535,13 +533,6 @@ bool WidgetContains(void* w, long hx, long hy) {
            hx <  static_cast<long>(std::floor(tl.X + sz.X)) &&
            hy >= static_cast<long>(std::floor(tl.Y)) &&
            hy <  static_cast<long>(std::floor(tl.Y + sz.Y));
-}
-
-bool CursorOverWidget(void* w) {
-    if (!w) return false;
-    long hx = 0, hy = 0;
-    if (!CursorInWidgetSpace(hx, hy)) return false;
-    return WidgetContains(w, hx, hy);
 }
 
 void FitProbe::Tick(void* frame, void* footer, const char* layout) {

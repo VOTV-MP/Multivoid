@@ -12,8 +12,8 @@
 namespace ui::server_browser_surface {
 
 bool UseNative() {
-    // Latched, INCLUDING the log line: this is asked from a click poll and from four
-    // recovery paths, and the answer cannot change without a restart.
+    // Latched, INCLUDING the log line: this is asked repeatedly and from four recovery
+    // paths, and the answer cannot change without a restart.
     static const bool s = [] {
         const bool native =
             coop::config::ResolveFlag(::coop::config_registry::rows::browser_native);

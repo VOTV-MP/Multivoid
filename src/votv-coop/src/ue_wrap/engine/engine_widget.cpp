@@ -182,9 +182,9 @@ bool ResolveScreenWidgetFns() {
 }
 
 // The runtime button injection: the classes and functions for inserting a button into a
-// vertical box, resolved lazily on the first inject or hover query.
+// vertical box, resolved lazily on the first inject or visibility write.
 void* g_biButtonClass = nullptr, *g_biContentWidgetClass = nullptr;
-void* g_biSetContentFn = nullptr, *g_biIsHoveredFn = nullptr;
+void* g_biSetContentFn = nullptr;
 void* g_biClearChildrenFn = nullptr;  // UPanelWidget::ClearChildren (insert-at-top reorder)
 void* g_votvMenuFont = nullptr;       // font_ui (Share Tech Mono) -- VOTV's native menu label font
 
@@ -200,12 +200,11 @@ bool ResolveButtonInjectFns() {
     if (void* pwc = R::FindClass(P::name::PanelWidgetClass)) {
         if (!g_biClearChildrenFn) g_biClearChildrenFn = R::FindFunction(pwc, P::name::ClearChildrenFn);
     }
-    // IsHovered and SetVisibility are owned by the widget base class.
+    // SetVisibility is owned by the widget base class.
     if (void* wc = R::FindClass(P::name::WidgetClass)) {
-        if (!g_biIsHoveredFn) g_biIsHoveredFn = R::FindFunction(wc, P::name::WidgetIsHoveredFn);
         if (!g_widgetSetVisFn) g_widgetSetVisFn = R::FindFunction(wc, P::name::WidgetSetVisibilityFn);
     }
-    return g_biButtonClass && g_biSetContentFn && g_biIsHoveredFn;
+    return g_biButtonClass && g_biSetContentFn;
 }
 
 // Insert `child` at the top of a vertical box. UMG has no insert-at-index, so the reorder is:
@@ -363,10 +362,9 @@ bool InjectCanvasButton(void* refButton, const wchar_t* label, void** outButton)
     if (outButton) *outButton = nullptr;
     if (!refButton || !label) return false;
     if (!ResolveButtonInjectFns()) {
-        UE_LOGE("engine: InjectCanvasButton unresolved (btnCls=%p setContentFn=%p hoverFn=%p "
+        UE_LOGE("engine: InjectCanvasButton unresolved (btnCls=%p setContentFn=%p "
                 "clearChildrenFn=%p addVBoxFn=%p)",
-                g_biButtonClass, g_biSetContentFn, g_biIsHoveredFn, g_biClearChildrenFn,
-                g_npAddChildVBoxFn);
+                g_biButtonClass, g_biSetContentFn, g_biClearChildrenFn, g_npAddChildVBoxFn);
         return false;
     }
 
@@ -540,13 +538,6 @@ bool InjectTextRowAbove(void* refText, const wchar_t* initial,
     if (outText) *outText = txt;
     UE_LOGI("engine: InjectTextRowAbove txt=%p vbox=%p (row inserted above %p)", txt, vbox, rowPanel);
     return true;
-}
-
-bool WidgetIsHovered(void* widget) {
-    if (!widget || !ResolveButtonInjectFns() || !g_biIsHoveredFn) return false;
-    ParamFrame f(g_biIsHoveredFn);
-    if (!Call(widget, f)) return false;
-    return f.Get<bool>(L"ReturnValue");
 }
 
 bool SetWidgetVisibility(void* widget, uint8_t slateVis) {

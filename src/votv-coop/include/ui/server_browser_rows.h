@@ -104,10 +104,8 @@ bool Selected(coop::net::lobby::LobbyRow& out);
 
 // ---- diagnostics --------------------------------------------------------------------
 
-// WHY ROW `i` DID NOT HOVER: its parts with their live visibility, rects and `IsHovered`. It
-// reports a signal production no longer consumes -- the walk moved to geometry -- and that is
-// the point: the question is whether Slate agrees with the rects, and the answer being NO
-// inside a UScrollBox is the measurement this row model rests on.
+// WHY ROW `i` DID NOT HOVER: its parts with their live visibility and rects, the two things that
+// decide whether the row's button receives the pointer.
 void LogRowHitDiagnostics(int32_t i);
 
 }  // namespace ui::server_browser_rows

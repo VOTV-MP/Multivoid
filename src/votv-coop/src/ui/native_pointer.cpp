@@ -13,7 +13,6 @@ std::atomic<bool> g_held{false};
 std::atomic<bool> g_have{false};   // a mouse message has arrived since Hold
 std::atomic<long> g_x{0};
 std::atomic<long> g_y{0};
-std::atomic<bool> g_down{false};
 
 }  // namespace
 
@@ -32,14 +31,8 @@ bool Client(long& x, long& y) {
     return true;
 }
 
-bool LeftDown() {
-    if (g_held.load(std::memory_order_acquire)) return g_down.load(std::memory_order_relaxed);
-    return (::GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
-}
-
 void Hold() {
     g_have.store(false, std::memory_order_relaxed);
-    g_down.store(false, std::memory_order_relaxed);
     g_held.store(true, std::memory_order_release);
 }
 
@@ -53,8 +46,6 @@ void OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam) {
     if ((wParam & kInjected) == 0) return;
     g_x.store(static_cast<short>(LOWORD(lParam)), std::memory_order_relaxed);
     g_y.store(static_cast<short>(HIWORD(lParam)), std::memory_order_relaxed);
-    if (msg == WM_LBUTTONDOWN) g_down.store(true, std::memory_order_relaxed);
-    if (msg == WM_LBUTTONUP) g_down.store(false, std::memory_order_relaxed);
     g_have.store(true, std::memory_order_release);
 }
 

@@ -1,10 +1,10 @@
-// ui/native_pointer.h -- where the native screens' pointer is, and whether its left button is down.
+// ui/native_pointer.h -- where the native screens' pointer is.
 //
-// The screens poll the pointer: the cursor for the hit tests, the left button for the release edge that is a click. Both
-// read the OS (GetCursorPos, GetAsyncKeyState), and a window message changes neither, so a drill that must not move the
-// real mouse had no way to press a control. Held, the pointer is what the game window's mouse messages say
+// The screens read the cursor for their hit tests (the clicks themselves arrive as engine events, ue_wrap/widget_click).
+// The cursor comes from the OS (GetCursorPos), which a window message does not change, so a drill that must not move the
+// real mouse had no way to aim at a control. Held, the pointer is what the game window's mouse messages say
 // instead: the drill posts WM_MOUSEMOVE, WM_LBUTTONDOWN and WM_LBUTTONUP with client coordinates, the window procedure
-// records them here, and the screens' own hit tests decide as for a hand. Not held, every call reads the OS as before.
+// records their position here, and the screens' own conversion reads it as for a hand. Not held, Client reads the OS.
 
 #pragma once
 
@@ -15,9 +15,6 @@ namespace ui::native_pointer {
 // The pointer in the game window's client pixels. False with no reading: the OS gave none, or the pointer is held and no
 // mouse message has arrived yet. Any thread.
 bool Client(long& x, long& y);
-
-// Whether the left button is down. Any thread.
-bool LeftDown();
 
 // A drill takes the pointer from the OS, and gives it back. Game thread.
 void Hold();
