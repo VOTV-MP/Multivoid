@@ -71,6 +71,7 @@ bool Capture::Start(const CaptureConfig& cfg) {
     cfg_ = cfg;
     gainDb_.store(cfg.gainDb, std::memory_order_relaxed);
     thresholdDb_.store(cfg.thresholdDb, std::memory_order_relaxed);
+    SetKeys(cfg.pttVk, cfg.whisperVk, cfg.radioVk);
     toneMode_ = cfg.testTone;
 
     int err = 0;
@@ -253,13 +254,15 @@ void Capture::ProcessFrame(const int16_t* samples) {
     // typing does not change the mic level. Tone mode, headless and overlay-less, stays exempt.
     const bool keysLive = foreground &&
         (toneMode_ || !coop::input::input_owner::OverlayOwnsText());
-    const bool whisperHeld =
-        keysLive && cfg_.whisperVk != 0 && (GetAsyncKeyState(cfg_.whisperVk) & 0x8000) != 0;
+    const int whisperVk = whisperVk_.load(std::memory_order_relaxed);
+    const int radioVk = radioVk_.load(std::memory_order_relaxed);
+    const int pttVk = pttVk_.load(std::memory_order_relaxed);
+    const bool whisperHeld = keysLive && whisperVk != 0 && (GetAsyncKeyState(whisperVk) & 0x8000) != 0;
     // The radio key: a third push-to-talk whose frames go to every player. A developer burst (the drill) holds a key, the radio's or the
     // push-to-talk's, for a number of frames.
     const int burstLeft = burstLeft_.load(std::memory_order_acquire);
     const bool radioKey = (burstLeft > 0 && burstRadio_.load(std::memory_order_relaxed)) ||
-        (keysLive && cfg_.radioVk != 0 && (GetAsyncKeyState(cfg_.radioVk) & 0x8000) != 0);
+        (keysLive && radioVk != 0 && (GetAsyncKeyState(radioVk) & 0x8000) != 0);
     // voice_radio_hold: in push-to-talk the key counts as held; in activation it only marks the frames activation already opened as
     // radio, and never opens the voice itself.
     const bool radioOpens = radioKey || (cfg_.radioHold && !cfg_.activationMode);
@@ -269,7 +272,7 @@ void Capture::ProcessFrame(const int16_t* samples) {
         if (cfg_.activationMode) {
             wantActive = db >= thresholdDb_.load(std::memory_order_relaxed) || whisperHeld || radioOpens || burstLeft > 0;
         } else {
-            wantActive = (keysLive && (GetAsyncKeyState(cfg_.pttVk) & 0x8000) != 0) || whisperHeld || radioOpens || burstLeft > 0;
+            wantActive = (keysLive && (GetAsyncKeyState(pttVk) & 0x8000) != 0) || whisperHeld || radioOpens || burstLeft > 0;
         }
     }
     // The radio holds the voice from the key's press to the end of the burst (its release frames too); another key or the

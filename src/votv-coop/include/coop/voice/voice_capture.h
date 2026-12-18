@@ -82,6 +82,12 @@ public:
     // Live-tunable from the settings rows' subscribers (atomics; the callback reads per frame).
     void SetGainDb(float db) { gainDb_.store(db, std::memory_order_relaxed); }
     void SetThresholdDb(float db) { thresholdDb_.store(db, std::memory_order_relaxed); }
+    // The three keys the capture thread polls; 0 = none (a push-to-talk key of 0 never opens the voice).
+    void SetKeys(int ptt, int whisper, int radio) {
+        pttVk_.store(ptt, std::memory_order_relaxed);
+        whisperVk_.store(whisper, std::memory_order_relaxed);
+        radioVk_.store(radio, std::memory_order_relaxed);
+    }
     float GainDb() const { return gainDb_.load(std::memory_order_relaxed); }
     float ThresholdDb() const { return thresholdDb_.load(std::memory_order_relaxed); }
     bool  ActivationMode() const { return cfg_.activationMode; }
@@ -130,6 +136,9 @@ private:
     std::atomic<float> levelDb_{-127.0f};
     std::atomic<float> gainDb_{0.0f};
     std::atomic<float> thresholdDb_{-50.0f};
+    std::atomic<int>   pttVk_{'G'};
+    std::atomic<int>   whisperVk_{0};
+    std::atomic<int>   radioVk_{0};
 
     CaptureConfig cfg_{};
     bool running_ = false;

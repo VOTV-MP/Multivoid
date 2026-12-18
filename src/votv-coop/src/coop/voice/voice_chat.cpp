@@ -184,6 +184,13 @@ void OnVoiceDeviceRowChanged() {
     RequestDevicesRestart();
 }
 
+// The four keys changed (the Binds screen's rows, the ini): the capture thread polls them live and the mute key is the game
+// thread's, so a key needs no device reopen.
+void OnVoiceKeyRowChanged() {
+    g_capture.SetKeys(PttKey(), WhisperKey(), RadioKey());
+    g_muteVk = MuteKey();
+}
+
 // The setting's own change event: engine calls are game-thread, so it raises a flag the next Tick answers.
 void OnVoiceThroughGameRowChanged() {
     UE_LOGI("voice_chat: voice.through_game changed; the output switches at the next voice tick in a session");
@@ -231,11 +238,10 @@ void SubscribeRows() {
     CFG::Subscribe(::coop::config_registry::rows::voice_mode, &OnVoiceDeviceRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_mic_device, &OnVoiceDeviceRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_output_device, &OnVoiceDeviceRowChanged);
-    // The four keys are read as the capture opens, so a key given in the game's Binds screen reopens it.
-    CFG::Subscribe(::coop::config_registry::rows::voice_ptt_key, &OnVoiceDeviceRowChanged);
-    CFG::Subscribe(::coop::config_registry::rows::voice_radio_ptt_key, &OnVoiceDeviceRowChanged);
-    CFG::Subscribe(::coop::config_registry::rows::voice_whisper_key, &OnVoiceDeviceRowChanged);
-    CFG::Subscribe(::coop::config_registry::rows::voice_mute_key, &OnVoiceDeviceRowChanged);
+    CFG::Subscribe(::coop::config_registry::rows::voice_ptt_key, &OnVoiceKeyRowChanged);
+    CFG::Subscribe(::coop::config_registry::rows::voice_radio_ptt_key, &OnVoiceKeyRowChanged);
+    CFG::Subscribe(::coop::config_registry::rows::voice_whisper_key, &OnVoiceKeyRowChanged);
+    CFG::Subscribe(::coop::config_registry::rows::voice_mute_key, &OnVoiceKeyRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_through_game, &OnVoiceThroughGameRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_threshold_db, &OnVoiceThresholdRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_mic_gain_db, &OnVoiceGainRowChanged);
