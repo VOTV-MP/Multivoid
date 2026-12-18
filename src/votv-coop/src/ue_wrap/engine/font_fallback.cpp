@@ -7,17 +7,21 @@
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/fstring_utils.h"
 #include "ue_wrap/core/gc_pin.h"
+#include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/safe_read.h"
-#include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/world/world_singleton.h"
 
 #include <windows.h>
 
+#include <intrin.h>
+
+#include <atomic>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -91,11 +95,7 @@ bool LayoutHolds() {
     static int answer = -1;
     if (answer >= 0) return answer == 1;
     void* const font = R::FindClass(L"Font");
-    if (!font) {
-        UE_LOGE("[font_fallback] the UFont class did not resolve: no fallback font is built");
-        answer = 0;
-        return false;
-    }
+    if (!font) return false;   // the class is not loaded yet: not an answer, asked again at the next write
     void* const comp = R::PropertyInnerStruct(font, L"CompositeFont");
     void* const deft = comp ? R::PropertyInnerStruct(comp, L"DefaultTypeface") : nullptr;
     void* const sub = comp ? R::PropertyArrayInnerStruct(comp, L"SubTypefaces") : nullptr;
@@ -214,12 +214,22 @@ std::wstring ReadFString(const uint8_t* header) {
     return s;
 }
 
+// A count past its bound is said the first time for each kind of array: the copy then drops or refuses that array.
+constexpr int kMaxTypefaces = 64;
+void SayCut(const char* what, int count, int bound) {
+    static std::atomic<unsigned> said{0};
+    const unsigned bit = what[0] == 'e' ? 1u : what[0] == 's' ? 2u : 4u;
+    if (said.fetch_or(bit) & bit) return;
+    UE_LOGW("[font_fallback] a base font's %s count %d is past the bound %d: that array is cut", what, count, bound);
+}
+
 // The typeface array at `src` (a TArray<FTypefaceEntry> header) copied into the (zeroed) header at `dst`, entry by entry:
 // the bytes, then each file name re-minted so the copy owns its own string. Count in `n`; false when it does not copy.
 bool CopyTypeface(const uint8_t* src, uint8_t* dst, int& n) {
     struct { const uint8_t* data; int32_t num; int32_t max; } h{};
     n = 0;
-    if (!ue_wrap::SafeReadBytes(src, &h, sizeof(h)) || h.num < 0 || h.num > 64) return false;
+    if (!ue_wrap::SafeReadBytes(src, &h, sizeof(h)) || h.num < 0) return false;
+    if (h.num > kMaxTypefaces) { SayCut("entries", h.num, kMaxTypefaces); return false; }
     std::vector<uint8_t> entries(static_cast<size_t>(h.num) * lay::kEntrySize, 0);
     for (int i = 0; i < h.num; ++i) {
         uint8_t* const e = entries.data() + static_cast<size_t>(i) * lay::kEntrySize;
@@ -279,6 +289,7 @@ bool AppendSubCopy(std::vector<uint8_t>& subs, const uint8_t* src) {
     struct { const uint8_t* data; int32_t num; int32_t max; } ranges{};
     std::memcpy(&ranges, s + lay::kSubRanges, sizeof(ranges));
     std::vector<uint8_t> rangeBytes;
+    if (ranges.num > kMaxRanges * 4) SayCut("ranges", ranges.num, kMaxRanges * 4);
     if (ranges.num > 0 && ranges.num <= kMaxRanges * 4) {
         rangeBytes.resize(static_cast<size_t>(ranges.num) * lay::kRangeSize);
         if (!ue_wrap::SafeReadBytes(ranges.data, rangeBytes.data(), rangeBytes.size())) return false;
@@ -295,25 +306,46 @@ bool AppendSubCopy(std::vector<uint8_t>& subs, const uint8_t* src) {
     return cultures.empty() || ue_wrap::fstring_utils::MintFString(cultures, s + lay::kSubCultures);
 }
 
+// Why `base` is no font this builder can wrap, or null when it is one: a UFont, FontCacheType Runtime (the only type whose
+// composite font the engine answers for), with a default typeface that holds at least one entry. All deterministic.
+const char* RefusalFor(void* base) {
+    void* const fontClass = R::FindClass(L"Font");
+    if (!fontClass || !R::IsDescendantOfAny(R::ClassOf(base), &fontClass, 1)) return "the object is not a UFont";
+    const auto* const src = static_cast<const uint8_t*>(base);
+    uint8_t cache = 0;
+    if (!ue_wrap::SafeReadBytes(src + lay::kFontCacheType, &cache, 1) || cache != lay::kCacheRuntime)
+        return "its FontCacheType is not Runtime";
+    struct { const uint8_t* data; int32_t num; int32_t max; } h{};
+    if (!ue_wrap::SafeReadBytes(src + lay::kFontComposite + lay::kCompDefault, &h, sizeof(h)) || h.num <= 0)
+        return "its default typeface is empty or unreadable";
+    return nullptr;
+}
+
+// How a build ended: a font, a refusal that will not change (cached by the caller), or a failure that may pass (a null spawn).
+enum class Outcome { Built, Refused, Retry };
+
 // The run-time UFont over `base`, not yet rooted, or null with the step that failed in `why`.
-void* BuildFont(void* base, void* outer, int& ours, int& copied, std::string& why) {
+Outcome BuildFont(void* base, void* outer, void*& built, int& ours, int& copied, std::string& why) {
+    built = nullptr;
     void* const cls = R::FindClass(L"Font");
     void* const font = cls ? E::SpawnUObject(cls, outer) : nullptr;
-    if (!font) { why = "SpawnObject returned no UFont"; return nullptr; }
+    if (!font) { why = "SpawnObject returned no UFont"; return Outcome::Retry; }
     auto* const f = static_cast<uint8_t*>(font);
     const auto* const src = static_cast<const uint8_t*>(base);
+    float baseScale = 1.f;
+    if (ue_wrap::SafeReadBytes(src + lay::kFontScaling, &baseScale, sizeof(baseScale))) Put<float>(f, lay::kFontScaling, baseScale);
 
     // The base font's faces first: default typeface, fallback typeface (and its scale), and any sub-typefaces it carries.
     const uint8_t* const srcComp = src + lay::kFontComposite;
     uint8_t* const comp = f + lay::kFontComposite;
     int n = 0;
-    if (!CopyTypeface(srcComp + lay::kCompDefault, comp + lay::kCompDefault, n)) {
+    if (!CopyTypeface(srcComp + lay::kCompDefault, comp + lay::kCompDefault, n) || n <= 0) {
         why = "the default typeface of the base font did not copy";
-        return nullptr;
+        return Outcome::Refused;
     }
     if (!CopyTypeface(srcComp + lay::kCompFallback, comp + lay::kCompFallback, n)) {
         why = "the fallback typeface of the base font did not copy";
-        return nullptr;
+        return Outcome::Refused;
     }
     float fallbackScale = 1.f;
     ue_wrap::SafeReadBytes(srcComp + lay::kCompFallback + lay::kFallbackScale, &fallbackScale, sizeof(fallbackScale));
@@ -322,11 +354,13 @@ void* BuildFont(void* base, void* outer, int& ours, int& copied, std::string& wh
     std::vector<uint8_t> subs;
     copied = 0;
     struct { const uint8_t* data; int32_t num; int32_t max; } h{};
-    if (ue_wrap::SafeReadBytes(srcComp + lay::kCompSubs, &h, sizeof(h)) && h.num > 0 && h.num <= 64) {
+    if (ue_wrap::SafeReadBytes(srcComp + lay::kCompSubs, &h, sizeof(h)) && h.num > kMaxTypefaces)
+        SayCut("sub-typefaces", h.num, kMaxTypefaces);
+    if (ue_wrap::SafeReadBytes(srcComp + lay::kCompSubs, &h, sizeof(h)) && h.num > 0 && h.num <= kMaxTypefaces) {
         for (int i = 0; i < h.num; ++i) {
             if (!AppendSubCopy(subs, h.data + static_cast<size_t>(i) * lay::kSubSize)) {
                 why = "a sub-typeface of the base font did not copy";
-                return nullptr;
+                return Outcome::Refused;
             }
             ++copied;
         }
@@ -337,24 +371,27 @@ void* BuildFont(void* base, void* outer, int& ours, int& copied, std::string& wh
     for (const Face& face : Faces()) {
         if (!AppendSub(subs, face)) {
             why = std::string("the sub-typeface for ") + face.group->name + " did not build";
-            return nullptr;
+            return Outcome::Refused;
         }
         ++ours;
     }
-    if (ours == 0) { why = "no face file was found under the Fonts folder"; return nullptr; }
+    if (ours == 0) { why = "no face file was found under the Fonts folder"; return Outcome::Refused; }
     if (!SR::ReplaceArray(comp, lay::kCompSubs, subs.data(), copied + ours, lay::kSubSize)) {
         why = "the sub-typeface array did not write";
-        return nullptr;
+        return Outcome::Refused;
     }
     f[lay::kFontCacheType] = lay::kCacheRuntime;
-    return font;
+    built = font;
+    return Outcome::Built;
 }
 
 // ---- the cache -------------------------------------------------------------------------------------------------------------------
 
-// One entry per base font ever asked for, the failures too (a null `font`), so a base that cannot be built is not retried on
-// every text write. The fonts stay rooted for the process: Slate's font cache keys a composite font by its pointer. The
-// vector is never destroyed, so no pin releases during static destruction at unload.
+// One entry per base font asked for: the font made, or a refusal that will not change (a null `font`), so a base that cannot
+// be wrapped is not tried on every text write. A failure that may pass (no outer yet, a null spawn) is not cached. The fonts
+// stay rooted while their base lives: Slate's font cache keys a composite font by its pointer. An entry whose base is dead is
+// unpinned and dropped when its pointer is asked for again. The vector is never destroyed, so no pin releases during static
+// destruction at unload.
 struct Entry {
     void* basePtr = nullptr;
     ue_wrap::CachedObjRef base;
@@ -367,39 +404,55 @@ std::vector<Entry>& Cache() {
     return *cache;
 }
 
+// A refusal of `base`, said once and cached; null for the caller, which keeps the base font.
+void* Refuse(std::vector<Entry>& cache, void* base, const char* why) {
+    UE_LOGE("[font_fallback] base %p kept: %s", base, why);
+    Entry e;
+    e.basePtr = base;
+    e.base.Set(base);
+    cache.push_back(std::move(e));
+    return nullptr;
+}
+
 }  // namespace
 
 void* WithSystemFallback(void* baseFont) {
+    UE_ASSERT_GAME_THREAD("font_fallback::WithSystemFallback");
     if (!baseFont) return nullptr;
     std::vector<Entry>& cache = Cache();
-    for (const Entry& e : cache) {
+    for (size_t i = 0; i < cache.size(); ++i) {
+        Entry& e = cache[i];
         if (e.font == baseFont) return baseFont;
-        if (e.basePtr == baseFont && e.base.Alive()) return e.font;
+        if (e.basePtr != baseFont) continue;
+        if (e.base.Alive()) return e.font;
+        e.pin.Release();   // the base died and its address came back: this entry is another object's
+        cache.erase(cache.begin() + static_cast<std::ptrdiff_t>(i));
+        break;
     }
     if (!LayoutHolds()) return nullptr;
-    void* outer = ue_wrap::world_singleton::GameInstance();
-    if (!outer) outer = E::GetWorldContext();
+    // The GameInstance outlives every world, so the rooted font anchors none: under a world it would keep that world alive.
+    void* const outer = ue_wrap::world_singleton::GameInstance();
     if (!outer) return nullptr;   // not yet: asked again at the next write
+    if (const char* const why = RefusalFor(baseFont)) return Refuse(cache, baseFont, why);
+    if (Faces().empty()) return Refuse(cache, baseFont, "no face file was found under the Fonts folder");
 
     const auto t0 = std::chrono::steady_clock::now();
     int ours = 0, copied = 0;
     std::string why;
-    void* const font = BuildFont(baseFont, outer, ours, copied, why);
+    void* font = nullptr;
+    const Outcome outcome = BuildFont(baseFont, outer, font, ours, copied, why);
+    if (outcome == Outcome::Retry) return nullptr;   // a spawn that may succeed at the next write
+    if (outcome == Outcome::Refused) return Refuse(cache, baseFont, why.c_str());
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     Entry e;
     e.basePtr = baseFont;
     e.base.Set(baseFont);
-    if (font && e.pin.Pin(font)) {
-        e.font = font;
-        UE_LOGW("[font_fallback] base %p -> run-time font %p: %d sub-typefaces (%d copied from the base, %d ours), "
-                "FontCacheType=Runtime, rooted, built in %.2f ms", baseFont, font, copied + ours, copied, ours, ms);
-    } else {
-        UE_LOGE("[font_fallback] base %p kept: the run-time font did not build (%s)", baseFont,
-                font ? "it could not be rooted" : why.c_str());
-    }
-    void* const result = e.font;
+    if (!e.pin.Pin(font)) return Refuse(cache, baseFont, "the run-time font could not be rooted");
+    e.font = font;
+    UE_LOGW("[font_fallback] base %p -> run-time font %p: %d sub-typefaces (%d copied from the base, %d ours), "
+            "FontCacheType=Runtime, rooted, built in %.2f ms", baseFont, font, copied + ours, copied, ours, ms);
     cache.push_back(std::move(e));
-    return result;
+    return font;
 }
 
 bool WrapFontInfo(void* fontInfo) {
