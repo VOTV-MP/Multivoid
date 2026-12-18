@@ -11,6 +11,7 @@
 #include "coop/net/session.h"
 #include "coop/player/local_body.h"
 #include "coop/player/players_registry.h"
+#include "coop/player/skin_preview.h"
 #include "coop/player/skin_registry.h"
 #include "coop/session/host_world_settle.h"
 #include "coop/session/rig_verdict.h"
@@ -22,6 +23,7 @@
 #include "ue_wrap/core/paths.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/png_codec.h"
+#include "ue_wrap/engine/ui_menu.h"
 #include "ue_wrap/engine/widget_pixels.h"
 #include "ue_wrap/engine/world_identity.h"
 
@@ -42,17 +44,22 @@ namespace {
 
 namespace RV = coop::rig_verdict;
 namespace ST = ui::skin_thumbs;
+namespace SP = coop::skin_preview;
 namespace fs = std::filesystem;
 
 constexpr const char* kTag = "skin-thumb";
 // What `one` draws besides the skin the player wears: two builtin skins.
 constexpr const char* kOneSkins[] = {"kerfur_omega", "kerfur_maid"};
+// What `menu` asks for: the stock body and the same two builtin skins, none of which needs a pak.
+constexpr const char* kMenuSkins[] = {"dr_kel", "kerfur_omega", "kerfur_maid"};
 constexpr uint64_t kWorldBoundMs = 180000;      // from the first tick to a host's world with its player
 constexpr uint64_t kCatalogBoundMs = 60000;     // from the scan to the engine's answer for every skin name
 constexpr uint64_t kBakeStallMs = 120000;       // without one more picture done (the mannequin never stood, or never wore a skin)
+constexpr uint64_t kMenuStallMs = 60000;        // the same, at the main menu
+constexpr int kMenuSettleTicks = 120;           // frames the main menu's widget stands before the arm starts (the nameplate arm's)
 constexpr uint64_t kLayoutBoundMs = 30000;      // from the picture list opening to its first row having a place on screen
 
-enum class Mode { Off, One, All, List };
+enum class Mode { Off, One, All, List, Menu };
 
 Mode CurMode() {
     static const Mode m = [] {
@@ -60,10 +67,15 @@ Mode CurMode() {
         if (v == "one") return Mode::One;
         if (v == "all") return Mode::All;
         if (v == "list") return Mode::List;
+        if (v == "menu") return Mode::Menu;
         return Mode::Off;
     }();
     return m;
 }
+
+// How long the bake may go without one more picture before the verdict is INVALID: the menu has nothing to wait for if the
+// mannequin cannot stand there, so it asks for less.
+uint64_t StallBoundMs() { return CurMode() == Mode::Menu ? kMenuStallMs : kBakeStallMs; }
 
 enum class Step { World, Catalog, Baking, List, Done };
 
@@ -171,18 +183,22 @@ void Pass(const char* shot) {
 
 // The bake runs while the probe says a surface is showing; each skin it finishes is judged by its file.
 void StepBaking(uint64_t now) {
+    // The preview's own tick is the session's (subsystems), which does not run at the main menu: the menu arm runs it.
+    if (CurMode() == Mode::Menu) SP::Tick();
     ST::Tick(true);
     for (const std::string& n : g_queue) {
         if (ST::StateOf(n) == ST::State::Failed) {
-            Say(RV::Outcome::Fail, "the picture of '%s' could not be made (the mannequin refused the skin, or a step of the shot failed)", n.c_str());
+            Say(RV::Outcome::Fail, "the picture of '%s' could not be made: %s", n.c_str(), ST::WhyOf(n));
             return;
         }
     }
     const size_t pending = ST::Pending();
     if (pending != 0) {
         if (pending != g_pending) { g_pending = pending; g_stepMs = now; }
-        else if (now - g_stepMs > kBakeStallMs)
-            Say(RV::Outcome::Invalid, "no picture done within %llu s with %zu to go", static_cast<unsigned long long>(kBakeStallMs / 1000), pending);
+        else if (now - g_stepMs > StallBoundMs())
+            Say(RV::Outcome::Invalid, "no picture done within %llu s with %zu to go; the preview says: %s (mannequin %s, local pawn %s)",
+                static_cast<unsigned long long>(StallBoundMs() / 1000), pending, SP::WhyNot(), SP::Mannequin() ? "stands" : "absent",
+                coop::players::Registry::Get().Local() ? "present" : "absent");
         return;
     }
     int pictures = 0;
@@ -202,7 +218,7 @@ void StepBaking(uint64_t now) {
     }
     g_pictures = pictures;
     if (CurMode() == Mode::List) { Go(Step::List); return; }
-    Pass("skin_thumb");
+    Pass(CurMode() == Mode::Menu ? "skin_thumb_menu" : "skin_thumb");
 }
 
 // The list arm: every baked skin in the kit's picture list, open under a rect of the screen, judged by its rows having a place
@@ -240,8 +256,41 @@ void StepList(uint64_t now) {
 
 }  // namespace
 
+void TickMenu() {
+    if (CurMode() != Mode::Menu || g_step == Step::Done) return;
+    if (g_stepMs == 0) g_stepMs = ::GetTickCount64();
+    const uint64_t now = ::GetTickCount64();
+    ++g_tick;
+    if (g_step == Step::Baking) { StepBaking(now); return; }
+    // The main menu proper: the game's menu widget, not the pause menu, the same one for kMenuSettleTicks frames.
+    static void* menu = nullptr;
+    static int stood = 0;
+    void* const live = ue_wrap::ui_menu::GamemodeMenu();
+    if (!live || ue_wrap::ui_menu::PauseMenu()) {
+        menu = nullptr;
+        stood = 0;
+        if (now - g_stepMs > kWorldBoundMs)
+            Say(RV::Outcome::Invalid, "no main menu within %llu s", static_cast<unsigned long long>(kWorldBoundMs / 1000));
+        return;
+    }
+    if (live != menu) { menu = live; stood = 0; }
+    if (++stood < kMenuSettleTicks) return;
+    const std::wstring data = ue_wrap::paths::ModDataDir();
+    if (data.empty()) { Say(RV::Outcome::Invalid, "the mod's data folder is unknown"); return; }
+    std::error_code ec;
+    fs::remove_all(fs::path(data) / L"skin_thumbs", ec);
+    for (const char* s : kMenuSkins) g_queue.push_back(s);
+    const ue_wrap::FVector cam = ue_wrap::engine::GetCameraLocation();
+    UE_LOGW("[SKIN-THUMB] menu: world=%p localPawn=%p camera=(%.0f,%.0f,%.0f); asking for %zu skins", ue_wrap::engine::GetWorldContext(),
+            coop::players::Registry::Get().Local(), static_cast<double>(cam.X), static_cast<double>(cam.Y), static_cast<double>(cam.Z),
+            g_queue.size());
+    ST::Request(g_queue);
+    g_pending = ST::Pending();
+    Go(Step::Baking);
+}
+
 void Tick(coop::net::Session& session) {
-    if (CurMode() == Mode::Off || g_step == Step::Done) return;
+    if (CurMode() == Mode::Off || CurMode() == Mode::Menu || g_step == Step::Done) return;
     if (session.running() && session.role() != coop::net::Role::Host) { g_step = Step::Done; return; }   // the host measures
     if (g_stepMs == 0) g_stepMs = ::GetTickCount64();
     const uint64_t now = ::GetTickCount64();

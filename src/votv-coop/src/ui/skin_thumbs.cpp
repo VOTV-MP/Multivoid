@@ -45,6 +45,7 @@ struct Entry {
     ue_wrap::GcPin texture;             // the picture's texture, once built
     int32_t textureIdx = -1;
     bool textureTried = false;          // a texture build that failed is not asked again for this file
+    const char* why = "";               // a literal: what made the picture fail, for WhyOf
 };
 
 std::vector<Entry> g_entries;
@@ -118,7 +119,10 @@ void TakeWorldChange() {
 // False, said, when a step fails.
 bool Bake(Entry& e, double applyMs) {
     void* const mannequin = SP::Mannequin();
-    if (!mannequin) return false;
+    if (!mannequin) {
+        e.why = "the mannequin was gone at the shot";
+        return false;
+    }
     const ue_wrap::FLinearColor clear{0.15f, 0.15f, 0.18f, 1.f};
     ue_wrap::scene_capture::Framing framing;
     std::vector<uint8_t> pixels, png;
@@ -135,8 +139,9 @@ bool Bake(Entry& e, double applyMs) {
     g_unlit.Destroy();
     const double t1 = QpcMs();
     if (!shot || !ue_wrap::png_codec::EncodePng(pixels.data(), kPixels, kPixels, png)) {
-        UE_LOGW("skin_thumbs: the picture of '%s' could not be made (%s)", e.name.c_str(),
-                !made ? "the capture rigs" : !framed ? "the framing" : !shot ? "the shot" : "the encoding");
+        e.why = !made ? "the capture rigs could not be made" : !framed ? "the mannequin could not be framed (its place or its mesh's bounds)"
+                : !shot ? "the two-pass shot or its readback failed" : "the picture could not be encoded";
+        UE_LOGW("skin_thumbs: the picture of '%s' could not be made (%s)", e.name.c_str(), e.why);
         return false;
     }
     const std::wstring tmp = e.path + L".tmp";
@@ -144,6 +149,7 @@ bool Bake(Entry& e, double applyMs) {
         std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
         out.write(reinterpret_cast<const char*>(png.data()), static_cast<std::streamsize>(png.size()));
         if (!out) {
+            e.why = "the picture file could not be written";
             UE_LOGW("skin_thumbs: the picture of '%s' could not be written", e.name.c_str());
             return false;
         }
@@ -151,6 +157,7 @@ bool Bake(Entry& e, double applyMs) {
     std::error_code ec;
     fs::rename(tmp, e.path, ec);
     if (ec) {
+        e.why = "the picture file could not be put in place";
         UE_LOGW("skin_thumbs: the picture of '%s' could not be put in place (%s)", e.name.c_str(), ec.message().c_str());
         return false;
     }
@@ -191,6 +198,7 @@ void Request(const std::vector<std::string>& names) {
         e->texture.Release();
         e->textureIdx = -1;
         e->textureTried = false;
+        e->why = "";
         e->state = FileHasBytes(path) ? State::Ready : State::Queued;
     }
 }
@@ -218,6 +226,7 @@ void Tick(bool shown) {
     case SP::Wear::Refused:
         UE_LOGW("skin_thumbs: the mannequin did not put '%s' on; it has no picture this run", e.name.c_str());
         e.state = State::Failed;
+        e.why = SP::WhyNot();
         g_active = -1;
         return;
     case SP::Wear::Worn:
@@ -261,6 +270,11 @@ size_t Pending() {
     for (const Entry& e : g_entries)
         if (e.state == State::Queued || e.state == State::Baking) ++n;
     return n;
+}
+
+const char* WhyOf(const std::string& name) {
+    const Entry* const e = Find(name);
+    return e ? e->why : "";
 }
 
 std::wstring PathOf(const std::string& name) {

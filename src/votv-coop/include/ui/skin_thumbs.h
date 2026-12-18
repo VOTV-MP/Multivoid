@@ -44,6 +44,9 @@ State StateOf(const std::string& name);
 // How many requested skins are Queued or Baking.
 size_t Pending();
 
+// Why a Failed skin has no picture, in words (a literal; empty for any other state, or a name never requested).
+const char* WhyOf(const std::string& name);
+
 // The picture file of a requested skin, or empty for a name never requested.
 std::wstring PathOf(const std::string& name);
 

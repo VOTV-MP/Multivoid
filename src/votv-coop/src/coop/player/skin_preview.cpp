@@ -38,6 +38,7 @@ void*       g_mannequin    = nullptr;
 int32_t     g_mannequinIdx = -1;
 std::string g_appliedSkin;   // the skin the last apply ran for
 bool        g_appliedOk = false;  // whether that apply put it on
+const char* g_why = "not asked for yet";   // what stands between a request and a worn skin, for WhyNot
 
 // Render-thread -> game-thread handoff.
 std::atomic<uint64_t> g_lastActiveMs{0};  // last Activate() call -- the keep-alive stamp
@@ -56,14 +57,19 @@ uint64_t NowMs() {
 
 void SpawnMannequin() {
     void* local = coop::players::Registry::Get().Local();
-    if (!local || !R::IsLive(local)) return;  // menu / no pawn yet
+    if (!local || !R::IsLive(local)) {  // menu / no pawn yet
+        g_why = "no local player pawn to copy the body from (the registry has no Local)";
+        return;
+    }
     void* mesh = Pup::GetMeshPlayerVisibleAsset(local);
     void* anim = Pup::GetMeshPlayerVisibleAnimClass(local);
     void* m = Pup::SpawnPuppet(E::GetCameraLocation(), mesh, anim);
     if (!m) {
         UE_LOGW("skin_preview: mannequin spawn failed");
+        g_why = mesh && anim ? "the puppet spawn was refused" : "the local pawn has no body mesh or animation to copy";
         return;
     }
+    g_why = "the mannequin stands";
     E::SetActorEnableCollision(m, false);  // display-only: no block, no pickup, no step-on
     g_mannequin    = m;
     g_mannequinIdx = R::InternalIndexOf(m);
@@ -112,6 +118,8 @@ void Tick() {
     if (!want.empty() && want != g_appliedSkin) {
         void* nativeMesh = coop::local_body::NativeBodyMesh();
         g_appliedOk = CM::ApplySkinToBody(g_mannequin, want, nativeMesh);
+        g_why = g_appliedOk ? "the skin is worn"
+                            : nativeMesh ? "the skin's body mesh did not apply" : "the local body's native mesh is unknown, so the skin did not apply";
         if (g_appliedOk) {
             UE_LOGI("skin_preview: applied '%s' to mannequin", want.c_str());
         } else {
@@ -143,6 +151,8 @@ Wear WearOf(const std::string& name) {
     if (!g_mannequin || !R::IsLiveByIndex(g_mannequin, g_mannequinIdx) || name != g_appliedSkin) return Wear::Waiting;
     return g_appliedOk ? Wear::Worn : Wear::Refused;
 }
+
+const char* WhyNot() { return g_why; }
 
 void* Mannequin() {
     return g_mannequin && R::IsLiveByIndex(g_mannequin, g_mannequinIdx) ? g_mannequin : nullptr;

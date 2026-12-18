@@ -9,6 +9,7 @@
 #include "coop/dev/class_load_probe.h"
 #include "coop/dev/class_ready_drill.h"
 #include "coop/dev/nameplate_probe.h"
+#include "coop/dev/skin_thumb_probe.h"
 #include "coop/element/class_load_wait.h"
 #include "coop/session/world_load_episode.h"
 #include "ue_wrap/core/class_resolve.h"
@@ -152,6 +153,8 @@ void TickFrameTail() {
     // [dev] What a native nameplate draws and costs (a measure beside the plate), at the menu or in a world; a latched
     // enum read when off.
     coop::dev::nameplate_probe::Tick();
+    // [dev] The skin thumbnail probe's main-menu arm (the world arms run on the session tick); a latched enum read when off.
+    coop::dev::skin_thumb_probe::TickMenu();
     // [dev] Every keyed Init body the script gate sees; a latched read when off.
     coop::dev::init_seam_probe::Tick();
     // [dev] The rig's asset folder written after each of the game's two copies of it (a gamemode's begin play, lib_C::setSettings); a latched read when the row is unset.
