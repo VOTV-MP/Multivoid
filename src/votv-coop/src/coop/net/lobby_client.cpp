@@ -102,9 +102,6 @@ bool FetchList(const std::string& masterUrl, const std::string& versionFilter,
         r.proto      = J::IntClamped(e, "proto", 0, 65535);  // the join gate; 0 means a host older than the field
         r.locked     = J::Bool(e, "locked");
         r.direct     = (J::Str(e, "conn") == "direct");  // direct lobbies
-        // The link word is one of three or none; anything else a master sends is none.
-        const std::string link = J::StrN(e, "link", 8);
-        if (link == "relay" || link == "direct" || link == "lan") r.link = link;
         auto lk = e.find("links");
         if (lk != e.end() && lk->is_object()) {
             r.links.relayed = J::IntClamped(*lk, "relayed", 0, 64);

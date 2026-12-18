@@ -802,9 +802,6 @@ msgstr "[[Day]]"
 msgid "Developer tools are hidden. They are meant for people working on the mod."
 msgstr "[[Developer tools are hidden. They are meant for people working on the mod.]]"
 
-msgid "Direct"
-msgstr "[[Direct]]"
-
 msgid "Direct connect"
 msgstr "[[Direct connect]]"
 
@@ -978,6 +975,9 @@ msgstr ""
 "[[Hold the key to talk to every player at once, at any distance, over static.\n"
 "While the host's game runs an event the radio is jammed: nobody hears it.]]"
 
+msgid "Host"
+msgstr "[[Host]]"
+
 msgid "Host Game  -  choose a world"
 msgstr "[[Host Game  -  choose a world]]"
 
@@ -1064,6 +1064,9 @@ msgstr "[[In Open mic, speech louder than this level is sent. Set it just above 
 
 msgid "Items"
 msgstr "[[Items]]"
+
+msgid "Join by IP:"
+msgstr "[[Join by IP:]]"
 
 #, c-format
 msgid "Joined %1$s's game"
@@ -1442,6 +1445,9 @@ msgstr "[[Open mic]]"
 msgid "Open or join a world, then press Refresh."
 msgstr "[[Open or join a world, then press Refresh.]]"
 
+msgid "Open port"
+msgstr "[[Open port]]"
+
 msgid "Other"
 msgstr "[[Other]]"
 
@@ -1615,9 +1621,6 @@ msgstr "[[Refreshing the server list...]]"
 
 msgid "Refused whenever they rejoin."
 msgstr "[[Refused whenever they rejoin.]]"
-
-msgid "Relay"
-msgstr "[[Relay]]"
 
 msgid "Relay only"
 msgstr "[[Relay only]]"

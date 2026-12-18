@@ -1024,10 +1024,6 @@ msgstr ""
 msgid "Developer tools are hidden. They are meant for people working on the mod."
 msgstr ""
 
-#: src/ui/link_format.cpp
-msgid "Direct"
-msgstr ""
-
 #: src/ui/server_browser_actions.cpp
 msgid "Direct connect"
 msgstr ""
@@ -1250,6 +1246,10 @@ msgid ""
 "While the host's game runs an event the radio is jammed: nobody hears it."
 msgstr ""
 
+#: src/ui/server_browser.cpp
+msgid "Host"
+msgstr ""
+
 #: src/ui/host_save_picker.cpp
 msgid "Host Game  -  choose a world"
 msgstr ""
@@ -1360,6 +1360,10 @@ msgstr ""
 
 #: src/ui/dev_menu.cpp
 msgid "Items"
+msgstr ""
+
+#: src/ui/server_browser.cpp
+msgid "Join by IP:"
 msgstr ""
 
 #: src/coop/session/player_handshake.cpp
@@ -1858,6 +1862,10 @@ msgstr ""
 msgid "Open or join a world, then press Refresh."
 msgstr ""
 
+#: src/ui/server_browser.cpp src/ui/server_browser_rows.cpp
+msgid "Open port"
+msgstr ""
+
 #: src/ui/host_window_rules.cpp src/ui/world_rules_panel.cpp
 msgid "Other"
 msgstr ""
@@ -2082,10 +2090,6 @@ msgstr ""
 
 #: src/ui/admin_panel.cpp
 msgid "Refused whenever they rejoin."
-msgstr ""
-
-#: src/ui/link_format.cpp
-msgid "Relay"
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp

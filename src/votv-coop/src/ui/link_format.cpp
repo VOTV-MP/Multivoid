@@ -29,11 +29,4 @@ void FormatPing(int pingMs, LinkKind kind, char* out, int outLen) {
     else std::snprintf(out, static_cast<size_t>(outLen), "--");
 }
 
-const char* LobbyLinkLabel(const std::string& word) {
-    if (word == "relay") return l10n::T("Relay");
-    if (word == "direct") return l10n::T("Direct");
-    if (word == "lan") return l10n::T("LAN");
-    return "--";
-}
-
 }  // namespace ui::link_format

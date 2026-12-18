@@ -381,9 +381,6 @@ msgstr ""
 msgid "Developer tools are hidden. They are meant for people working on the mod."
 msgstr "开发者工具已隐藏。在 multivoid.ini 里设 [dev] devkeys=1 可显示。"
 
-msgid "Direct"
-msgstr ""
-
 msgid "Direct connect"
 msgstr "直连"
 
@@ -676,9 +673,6 @@ msgid "Refreshing the server list..."
 msgstr ""
 
 msgid "Refused whenever they rejoin."
-msgstr ""
-
-msgid "Relay"
 msgstr ""
 
 msgid "Update notice"

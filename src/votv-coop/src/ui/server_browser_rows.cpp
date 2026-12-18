@@ -10,7 +10,6 @@
 #include "coop/net/master_slots.h"       // which master the rows on screen belong to
 #include "coop/session/session_manager.h"
 #include "coop/text/utf8_codec.h"       // the one owner of text encoding
-#include "ui/link_format.h"             // LobbyLinkLabel -- the link cell's word, shared with the overlay
 #include "ui/native_screen.h"           // palette + widget primitives, shared with the host window
 #include "ui/server_browser_filter.h"   // which lobbies the checkboxes leave out
 #include "ue_wrap/core/call.h"
@@ -107,16 +106,18 @@ uint64_t g_lastDataGen  = 0;   // the DATA generation the stamp above was taken 
 // Four cells, not five columns, and no header strip: the game's save browser gives each row a
 // title and one right-hand fact and puts every other detail in a side panel, so the name takes
 // the row, "Players: c/m" sits at the right, and between them a red mismatch mark (its own cell
-// because a UTextBlock has one colour) and one word for how the host's players reach it. Only the
-// name grows with the window: the three facts are fixed widths, each what the old weights gave it
-// at the 980-unit window, measured against the longest string the cell holds (a right-aligned cell
-// clips at the left, and 0.28 of the row once clipped "Players: 2/4" to "'layers: 2/4"). Each cell
-// also carries an 18 px right gutter.
+// because a UTextBlock has one colour) and the open-port mark. The link cell's one job is to mark
+// an open-port lobby before the click, because a player set to Always use the relay is refused
+// one; it reads the same field as the details pane and never shows what other players measured.
+// Only the name grows with the window: the three facts are fixed widths, each measured against
+// the longest string the cell holds (a right-aligned cell clips at the left, and 0.28 of the row
+// once clipped "Players: 2/4" to "'layers: 2/4"). Each cell also carries an 18 px right gutter.
 struct Cell { float width; };   // 0 = the name: the row's Fill, whatever the others leave
 constexpr Cell kCells[4] = {
     {0.f},     // name        -- accent orange, left
     {60.f},    // mismatch    -- red, left, EMPTY unless the join gate would refuse
-    {71.f},    // link        -- dim, left: "Relay", "Direct", "LAN", or "--" when the host reports no one
+    {96.f},    // link        -- dim, left: "Open port", or empty for an Automatic game
+               // width: measured on the W1 rig shot
     {149.f},   // "Players: n/m" -- white, right
 };
 constexpr float kCellGutterPx = 18.f;
@@ -592,7 +593,7 @@ void Sync() {
         if (isOwn) { nameText += "   "; nameText += l10n::T("(your server)"); }
         SetRowText(rp.text[kCellName], nameText);
         SetRowText(rp.text[kCellFlag], MismatchMark(r));
-        SetRowText(rp.text[kCellLink], ui::link_format::LobbyLinkLabel(r.link));
+        SetRowText(rp.text[kCellLink], r.direct ? l10n::T("Open port") : "");
         char players[256];
         l10n::Fmt(players, sizeof(players), l10n::T("Players: %1$d/%2$d"), r.playersCur, r.playersMax);
         SetRowText(rp.text[kCellPlayers], players);

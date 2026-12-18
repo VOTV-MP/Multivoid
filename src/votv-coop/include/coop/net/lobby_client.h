@@ -48,10 +48,8 @@ struct LobbyRow {
     // is at the host's own admission, not at the listing.
     bool locked = false;
     bool direct = false;    // a port-forwarded UDP host (a browser badge; join returns ip:port, not relay credentials)
-    // How the host's players reach it, as the host measures them: one word ("relay", "direct", "lan", or
-    // empty when the host has measured no one -- nobody has joined, or the host or its master predates the
-    // counts; a DIRECT lobby says "direct" from its mode) and the counts behind it.
-    std::string link;
+    // How the host's players reach it, as the host measures them (all zero when it has measured no one:
+    // nobody has joined, or the host or its master predates the counts).
     LobbyLinks links;
 };
 

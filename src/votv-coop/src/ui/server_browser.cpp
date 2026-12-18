@@ -19,7 +19,6 @@
 #include "coop/session/session_manager.h"
 #include "coop/config/config.h"   // local-only ini persistence for the name + last direct address
 #include "ui/scale.h"
-#include "ui/link_format.h"      // LobbyLinkLabel -- the Link column's word
 #include "ue_wrap/core/log.h"
 
 #include "imgui.h"
@@ -165,7 +164,7 @@ void Render() {
         if (ui::menu_sfx::Button("Refresh")) sm::Refresh();
 
         // Direct-connect row (rung 0 -- works even with the master down).
-        ImGui::TextDisabled("Direct connect:");
+        ImGui::TextDisabled("%s", l10n::T("Join by IP:"));
         ImGui::SameLine();
         ImGui::SetNextItemWidth(S(220.0f));
         // Enter in the address field = Connect.
@@ -218,8 +217,8 @@ void Render() {
             ImGui::TableSetupColumn("",        ImGuiTableColumnFlags_WidthFixed, S(22.0f));   // lock
             ImGui::TableSetupColumn("Name",    ImGuiTableColumnFlags_WidthStretch);
             ImGui::TableSetupColumn("Players", ImGuiTableColumnFlags_WidthFixed, S(70.0f));
-            // How the host's players reach it, the master's one word for the row.
-            ImGui::TableSetupColumn("Link",    ImGuiTableColumnFlags_WidthFixed, S(54.0f));
+            // How the game is hosted: the open-port mark, blank for an Automatic game.
+            ImGui::TableSetupColumn(l10n::Label(l10n::T("Host"), "hostedWith"), ImGuiTableColumnFlags_WidthFixed, S(80.0f));
             ImGui::TableSetupColumn("Age",     ImGuiTableColumnFlags_WidthFixed, S(54.0f));
             ImGui::TableSetupColumn("World",   ImGuiTableColumnFlags_WidthFixed, S(140.0f));
             ImGui::TableSetupColumn("Version", ImGuiTableColumnFlags_WidthFixed, S(96.0f));
@@ -256,7 +255,7 @@ void Render() {
                 ImGui::TableSetColumnIndex(2);
                 ImGui::Text("%d/%d", r.playersCur, r.playersMax);
                 ImGui::TableSetColumnIndex(3);
-                ImGui::TextUnformatted(ui::link_format::LobbyLinkLabel(r.link));
+                ImGui::TextUnformatted(r.direct ? l10n::T("Open port") : "");
                 ImGui::TableSetColumnIndex(4);
                 ImGui::Text("%ds", r.ageSec);
                 ImGui::TableSetColumnIndex(5);
