@@ -124,11 +124,12 @@ void OnOpen() {
 
 }  // namespace detail
 
-bool Staged(const coop::config_registry::Row* row, std::string& token) {
+bool Staged(const coop::config_registry::Row* row, std::string& token, size_t nth) {
     size_t n = 0;
     const detail::Entry* entries = detail::Entries(n);
     for (size_t i = 0; i < n; ++i)
-        if (entries[i].row == row && detail::g_pending[i].has) {
+        if (entries[i].row == row && nth-- == 0) {
+            if (!detail::g_pending[i].has) return false;
             token = detail::g_pending[i].token;
             return true;
         }
@@ -144,6 +145,7 @@ Counts Seen() {
     c.back = ev.backSeq;
     c.reset = ev.resetSeq;
     c.fill = ev.fillSeq;
+    c.skinWrites = detail::profile::SkinWrites();
     if (ev.lastRow >= 0) {
         size_t n = 0;
         const detail::Entry* entries = detail::Entries(n);
@@ -157,7 +159,7 @@ std::vector<SavedValue> Snapshot() {
     const detail::Entry* entries = detail::Entries(n);
     std::vector<SavedValue> out;
     out.reserve(n);
-    for (size_t i = 0; i < n; ++i) out.push_back({entries[i].row, entries[i].read()});
+    for (size_t i = 0; i < n; ++i) out.push_back({entries[i].row, entries[i].read(), i});
     return out;
 }
 
@@ -166,7 +168,8 @@ void Restore(const std::vector<SavedValue>& saved) {
     const detail::Entry* entries = detail::Entries(n);
     for (const SavedValue& s : saved)
         for (size_t i = 0; i < n; ++i)
-            if (entries[i].row == s.row && entries[i].read() != s.token) entries[i].write(s.token);
+            if (entries[i].row == s.row && (s.entry == static_cast<size_t>(-1) || s.entry == i) && entries[i].read() != s.token)
+                entries[i].write(s.token);
     detail::OnOpen();
 }
 

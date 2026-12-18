@@ -124,6 +124,8 @@ bool g_hasPicture = false;                // the image shows the skin's picture,
 NS::PictureList g_list;
 std::vector<std::string> g_names;         // the open list's rows, by skin name
 std::vector<bool> g_rowHasPicture;        // which of them show their picture
+uint32_t g_skinWrites = 0;                // the requests the writer made of the local body
+bool g_skipSkinWrite = false;             // the dev red arm: the writer takes the pick and asks for nothing
 
 // The row's picture: the skin's own once it has one, a dark tile until then.
 void ShowPicture() {
@@ -233,10 +235,14 @@ std::string SkinRead() {
 
 bool SkinWrite(const std::string& token) {
     if (!coop::skins::IsValidSkinName(token)) return false;
+    if (g_skipSkinWrite) return true;
+    ++g_skinWrites;
     coop::local_body::RequestSkin(token);
     g_wrote = token;
     return true;
 }
+
+uint32_t SkinWrites() { return g_skinWrites; }
 
 std::string ColourPresetRead() {
     std::string hex;
@@ -388,5 +394,17 @@ void Tick() {
 }  // namespace detail::profile
 
 void TickProfile() { detail::profile::Tick(); }
+
+void DevSkipSkinWrite(bool on) { detail::profile::g_skipSkinWrite = on; }
+
+bool SkinListOpen() { return detail::profile::g_list.IsOpen(); }
+
+size_t SkinListRows() { return detail::profile::g_list.IsOpen() ? detail::profile::g_names.size() : 0; }
+
+std::string SkinListName(size_t row) {
+    return row < detail::profile::g_names.size() ? detail::profile::g_names[row] : std::string();
+}
+
+void* SkinListButton(size_t row) { return detail::profile::g_list.RowButton(static_cast<int>(row)); }
 
 }  // namespace ui::mod_settings

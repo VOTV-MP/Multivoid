@@ -377,11 +377,11 @@ void* Control(const coop::config_registry::Row* row) {
     return nullptr;
 }
 
-bool WidgetValue(const coop::config_registry::Row* row, std::string& token) {
+bool WidgetValue(const coop::config_registry::Row* row, std::string& token, size_t nth) {
     size_t n = 0;
     const detail::Entry* entries = detail::Entries(n);
     for (size_t i = 0; i < n; ++i)
-        if (entries[i].row == row) return detail::WidgetToken(i, token);
+        if (entries[i].row == row && nth-- == 0) return detail::WidgetToken(i, token);
     return false;
 }
 

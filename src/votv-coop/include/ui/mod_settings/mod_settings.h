@@ -9,7 +9,7 @@
 // process-event post observers on their widget-delegate handlers, with no poll and no script-gate hold. The one exception is the
 // game's Binds screen, which lists the mod's four voice keys (mod_settings_binds_*): the game's setBind and gen are called by name
 // inside its graphs, so the gate is held from the Binds button until the screen is left (its Back, the game's Escape, the pause
-// menu closing, a world change). Principle 7: the engine only through ue_wrap, the config only through the writers the F1 panes used.
+// menu closing, a world change). Principle 7: the engine only through ue_wrap, the config only through the rows' own writers.
 //
 // The second half of this header is what coop/dev/mod_settings_drill reads. Game thread.
 
@@ -17,6 +17,7 @@
 
 #include "coop/config/config_registry.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <string>   // tokens
 #include <vector>
@@ -45,28 +46,40 @@ void*       Screen();                       // the ui_settings_C the sections we
 void*       Scroll();                       // its scroll box, or null
 void*       Control(const coop::config_registry::Row* row);   // the widget a player presses for this row, or null
 
-// What the row's widget holds as the row's token, and what is staged for it. False when unread / nothing staged.
-bool WidgetValue(const coop::config_registry::Row* row, std::string& token);
-bool Staged(const coop::config_registry::Row* row, std::string& token);
+// What the row's widget holds as the row's token, and what is staged for it. False when unread / nothing staged. `nth` picks among
+// the entries of one row: the name colour has two, the preset combo (0) and the exact text (1).
+bool WidgetValue(const coop::config_registry::Row* row, std::string& token, size_t nth = 0);
+bool Staged(const coop::config_registry::Row* row, std::string& token, size_t nth = 0);
 
-// How many times each event has run, and the row the last change was of (null before any).
+// How many times each event has run, and the row the last change was of (null before any). `skinWrites` counts the skin row's
+// writer's requests to the local body.
 struct Counts {
-    uint32_t start = 0, change = 0, apply = 0, back = 0, reset = 0, fill = 0;
+    uint32_t start = 0, change = 0, apply = 0, back = 0, reset = 0, fill = 0, skinWrites = 0;
     const coop::config_registry::Row* lastChanged = nullptr;
 };
 Counts Seen();
 
-// Every row's value as its token, and the same written back through the rows' own writers, the widgets then filled from them: a
-// drill leaves the install as it found it.
+// Every entry's value as its token, and the same written back through the entries' own writers, the widgets then filled from them:
+// a drill leaves the install as it found it. `entry` is the entry's place in the table; npos writes every entry of the row.
 struct SavedValue {
     const coop::config_registry::Row* row;
     std::string                       token;
+    size_t                            entry = static_cast<size_t>(-1);
 };
 std::vector<SavedValue> Snapshot();
 void Restore(const std::vector<SavedValue>& saved);
 
 // Dev red arm: a change is written through at once instead of staged.
 void DevWriteThrough(bool on);
+// Dev red arm: the skin row's writer takes the pick and asks the local body for nothing.
+void DevSkipSkinWrite(bool on);
+
+// ---- the Profile section's skin list, for the drill ----
+
+bool        SkinListOpen();                  // the kit's picture list is open under the skin row
+size_t      SkinListRows();                  // how many rows it lists (0 when it is not open)
+std::string SkinListName(size_t row);        // the skin a row picks, empty out of range
+void*       SkinListButton(size_t row);      // the row's button, for a posted click; null when not open or out of range
 
 // ---- the Binds screen's voice rows, for the drill ----
 

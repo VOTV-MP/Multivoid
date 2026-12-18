@@ -8,6 +8,7 @@
 #include "mod_settings_detail.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -17,6 +18,9 @@ namespace ui::mod_settings::detail::profile {
 std::string SkinRead();
 // The skin row's writer: the local body's own request (resolved before it is persisted or announced). False for an invalid name.
 bool SkinWrite(const std::string& token);
+
+// How many requests the skin row's writer has made of the local body (the dev red arm's skipped ones are not counted).
+uint32_t SkinWrites();
 
 // The name colour. The combo's token is "default", "custom" or the preset's RRGGBB; its writer sets nothing (the exact row is the
 // only writer of the config row) and its value is derived from the config. The text row's token is "" (the surfaces' own colours)

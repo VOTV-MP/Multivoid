@@ -13,6 +13,10 @@
 // Settings button and says `rig: VERDICT mod-settings-pause`, PASS when the ui_settings_C the menu's switcher shows took the sections.
 // mod_settings_drill=binds and binds_pause (coop/dev/mod_settings_drill_binds.cpp) are the voice keys in the game's Binds screen, `rig:
 // VERDICT mod-settings-binds`; its reds must end FAIL: binds at the key event, escape (no release on Escape) at the page leaving.
+// mod_settings_drill=profile (coop/dev/mod_settings_drill_profile.cpp) is the Profile section: at the main menu it waits for every
+// usable skin's picture file, picks a skin from the section's list by a posted click and a name colour from its combo, presses Apply
+// and judges the local body, the ini and the colour row, then picks again and presses Back; `rig: VERDICT mod-settings-profile`. Its
+// red, the flag mod_settings_profile_red, makes the skin row's writer ask the local body for nothing and must end FAIL at Apply.
 #pragma once
 
 namespace coop::dev::mod_settings_drill {

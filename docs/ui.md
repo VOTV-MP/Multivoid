@@ -214,7 +214,7 @@ and Reset sends every row to its default except the text rows (name, master addr
 game slot's button page: a picture of the skin (drawn from the skin on the preview mannequin and kept in the mod's data folder) beside its name, and
 a click opens the kit's picture list; the pictures bake one a tick only while the Profile section is on screen `[?]`. A
 row's description says when it applies at the next launch. The game's own settings are never written by these rows `[?]`. The rig
-drill is `mod_settings_drill` (`menu`, `pause`, `binds` and `binds_pause`).
+drill is `mod_settings_drill` (`menu`, `pause`, `binds`, `binds_pause` and `profile`).
 
 The four voice keys (push to talk, radio push to talk, whisper, mute microphone) are rows of the game's Binds screen, under a
 header "Multiplayer voice" cloned from the game's own categories, each a `uicomp_keybindSlot_C` of ours that never enters the

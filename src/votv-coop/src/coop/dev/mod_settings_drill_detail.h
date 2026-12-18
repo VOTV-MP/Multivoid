@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "coop/config/config_registry.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/umg_build.h"
 
@@ -63,6 +64,7 @@ void OnFrameTail(bool pause);
 
 // The combo leg's own steps: the seed of its row, the wait for its list to open, and the press on the list's first row. Game thread.
 namespace combo {
+void Use(const coop::config_registry::Row* row);   // the combo row the steps below act on (the connection choice by default)
 bool PopupOpen();                              // the list is open and the press is on its row
 void Seed();                                   // the row holds its second option, once the screen stands and before any leg
 void End();                                    // the leg's change was judged
@@ -80,6 +82,13 @@ std::optional<int32_t> ActiveIndex(void* menu);
 Pace Arm();
 void Begin();
 void End();
+}
+
+// The profile arm: the drill that presses Settings at the main menu, waits for the Profile section's skin pictures, picks a skin from
+// its list and a name colour, presses Apply and judges what the local body, the ini and the colour row hold, then picks again and
+// presses Back. Once per frame tail while the arm is on. Game thread.
+namespace profile {
+void OnFrameTail();
 }
 
 // The pause arm: the drill that opens the pause menu in a gameplay world, presses its Settings button, and says whether the screen

@@ -40,7 +40,9 @@ char  g_pressNote[112] = "";          // where the press on the list was aimed, 
 char  g_why[160] = "";
 uint64_t g_holdUntil = 0;             // the open list's picture hold ends at this tick; 0 before it began
 
-void* Widget() { return MS::Control(CR::rows::net_ice.row); }
+const CR::Row* g_row = CR::rows::net_ice.row;   // the combo row of the leg: the connection choice, unless a leg says another
+
+void* Widget() { return MS::Control(g_row); }
 
 // The address of `member` inside the struct at `base`, whose type is `type`; null when the type has no such member.
 const uint8_t* MemberAt(void* type, const uint8_t* base, const wchar_t* member) {
@@ -105,6 +107,8 @@ bool ReadOpen(bool& open) {
 }  // namespace
 
 bool PopupOpen() { return g_popup; }
+
+void Use(const CR::Row* row) { g_row = row; }
 
 // The row is written through its own writer and the widgets are filled from the config, as Restore does for the drill's end. A
 // fill drops what is staged, so this runs before the first leg stages anything.
