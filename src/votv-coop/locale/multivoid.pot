@@ -491,16 +491,8 @@ msgstr ""
 msgid "(no preview)"
 msgstr ""
 
-#: src/ui/voice_panel.cpp
-msgid "(off while voices play through the game)"
-msgstr ""
-
 #: src/ui/scoreboard.cpp
 msgid "(others can find your game)"
-msgstr ""
-
-#: src/ui/voice_panel.cpp
-msgid "(system default)"
 msgstr ""
 
 #: src/ui/cheat_world_pane.cpp
@@ -594,10 +586,6 @@ msgstr ""
 
 #: src/ui/admin_panel.cpp
 msgid "Actions"
-msgstr ""
-
-#: src/ui/voice_panel.cpp
-msgid "Activation"
 msgstr ""
 
 #: src/ui/cheat_economy_pane.cpp
@@ -1040,16 +1028,6 @@ msgstr ""
 msgid "Developer tools are hidden. They are meant for people working on the mod."
 msgstr ""
 
-#: src/ui/voice_panel.cpp
-msgid ""
-"Device changes apply immediately (the voice engine\n"
-"reopens on the game's next tick)."
-msgstr ""
-
-#: src/ui/voice_panel.cpp
-msgid "Devices"
-msgstr ""
-
 #: src/ui/link_format.cpp
 msgid "Direct"
 msgstr ""
@@ -1276,13 +1254,6 @@ msgid ""
 "While the host's game runs an event the radio is jammed: nobody hears it."
 msgstr ""
 
-#: src/ui/voice_panel.cpp
-#, c-format
-msgid ""
-"Hold the key to talk. Change the key via %s\n"
-"in multivoid.ini (single letter or a virtual-key number)."
-msgstr ""
-
 #: src/ui/host_save_picker.cpp
 msgid "Host Game  -  choose a world"
 msgstr ""
@@ -1472,10 +1443,6 @@ msgstr ""
 msgid "Let the players in this game use the host's cheat tools: spawn items, add or remove points and trigger events. Their requests are sent to the host, which checks and runs each one; the host's own tools are always its own. While it is on, players see Items, Economy and Events under Player tools, each use is logged on the host's machine and shown in its chat, players are offered only the safe events and no explosives, and story events and anything that moves players stay the host's alone. Off by default."
 msgstr ""
 
-#: src/ui/voice_panel.cpp
-msgid "Levels"
-msgstr ""
-
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
 msgid "Link"
 msgstr ""
@@ -1514,13 +1481,6 @@ msgstr ""
 msgid "Main campaign: story events, random events, anomalies and progression."
 msgstr ""
 
-#: src/ui/voice_panel.cpp
-msgid ""
-"Mainly for the in-game video camera: with this on, the camera records\n"
-"other players' voices, and voices come from where each player stands.\n"
-"Turn it off to send voices to a separate output device instead."
-msgstr ""
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Mainly for the in-game video camera: with this on, the camera records other players' voices, and each voice comes from where its player stands. Turn it off to play voices on a separate device."
 msgstr ""
@@ -1554,15 +1514,11 @@ msgstr ""
 msgid "Mic"
 msgstr ""
 
-#: src/ui/voice_panel.cpp
-msgid "Mic gain"
-msgstr ""
-
 #: src/ui/voice_icons.cpp
 msgid "Mic muted"
 msgstr ""
 
-#: include/ui/mod_settings/mod_settings_rows.inc src/ui/voice_panel.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Microphone"
 msgstr ""
 
@@ -1918,10 +1874,6 @@ msgstr ""
 msgid "Other modes: use the native host window, which reads the game's own mode buttons."
 msgstr ""
 
-#: src/ui/voice_panel.cpp
-msgid "Output"
-msgstr ""
-
 #: src/ui/host_window_rules.cpp
 msgid "Overview"
 msgstr ""
@@ -1985,7 +1937,7 @@ msgstr ""
 msgid "Ping"
 msgstr ""
 
-#: include/ui/mod_settings/mod_settings_rows.inc src/ui/voice_panel.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Play voices through the game's sound"
 msgstr ""
 
@@ -2084,11 +2036,6 @@ msgstr ""
 msgid "Push to talk: hold your talk key to be heard. Open mic: you are heard whenever you are louder than the activation level."
 msgstr ""
 
-#: src/ui/voice_panel.cpp
-#, c-format
-msgid "Push-to-talk (key: %s)"
-msgstr ""
-
 #: src/coop/dev/event_trigger.cpp
 msgid "RANDOM rep-tiered ariral prank (summonArirPrank)"
 msgstr ""
@@ -2180,10 +2127,6 @@ msgstr ""
 #: src/ui/host_save_picker.cpp
 #, c-format
 msgid "Requires UDP port %ld forwarded to this PC. Friends join from"
-msgstr ""
-
-#: src/ui/voice_panel.cpp
-msgid "Rescan devices"
 msgstr ""
 
 #: src/ui/host_window_rules.cpp
@@ -2482,12 +2425,6 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Speakers"
-msgstr ""
-
-#: src/ui/voice_panel.cpp
-msgid ""
-"Speech louder than this transmits. Watch the mic\n"
-"meter: set the slider just above your room's noise."
 msgstr ""
 
 #: src/coop/cheats/cheat_request.cpp
@@ -3139,14 +3076,6 @@ msgstr ""
 msgid "This server's identity is not known, so an answer cannot be remembered."
 msgstr ""
 
-#: src/ui/voice_panel.cpp
-msgid "Threshold"
-msgstr ""
-
-#: src/ui/voice_panel.cpp
-msgid "Threshold near 0 dB -- the mic will almost never trigger. Try -50 dB."
-msgstr ""
-
 #: src/ui/config_review_panel.cpp
 #, c-format
 msgid "Tidied: %1$d duplicate line(s) merged, %2$d setting(s) placed under their sections, %3$d unknown/invalid line(s) commented out. Anything still listed above needs a choice or can't be fixed from the file."
@@ -3351,10 +3280,6 @@ msgstr ""
 msgid "Version: %s (ok)"
 msgstr ""
 
-#: src/ui/voice_panel.cpp
-msgid "Voice activation"
-msgstr ""
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Voice activation level"
 msgstr ""
@@ -3399,7 +3324,7 @@ msgstr ""
 msgid "Voice range: %s (your server's; multivoid.ini until the settings page)"
 msgstr ""
 
-#: include/ui/mod_settings/mod_settings_rows.inc src/ui/voice_panel.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Voice volume"
 msgstr ""
 

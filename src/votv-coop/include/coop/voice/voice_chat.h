@@ -80,15 +80,12 @@ float MicLevelDb();
 float MasterVolume();
 // How many times the devices were reopened since boot; any thread. The settings drill's readiness.
 uint32_t Reopens();
-// PREVIEW of the voice panel's drag: it shows the value live; the row's subscriber is the apply.
-void  SetMasterVolume(float v);
 
 // ---- render-thread surface (scoreboard column / voice panel / HUD) ----
 // A POD snapshot rebuilt each game tick under a small mutex (the roster
-// snapshot pattern); the volume/gain/threshold/mute setters write atomics and
-// are safe from the render thread directly. Device/mode changes need a device
-// reopen -- the panel sets the row and the row's subscriber requests it; the
-// next game tick performs the reopen (never the render thread).
+// snapshot pattern); the mute and per-player volume setters write atomics and are safe from the render thread directly. A
+// setting changes through its config row, whose subscriber applies it on the game tick (a device change reopens the devices
+// there, never on the render thread).
 struct UiSnapshot {
     uint8_t icons[coop::players::kMaxPeers] = {};       // VoiceIcon per slot (self = local chain)
     uint8_t localSlot = 0xFF;
@@ -109,9 +106,6 @@ void GetUiSnapshot(UiSnapshot& out);
 // to 1 where the person leaves.
 void  SetSlotVolume(int slot, float v);
 float SlotVolume(int slot);
-// PREVIEW of the voice panel's drag (as SetMasterVolume): the row's subscriber is the apply.
-void  SetThresholdDb(float db);
-void  SetGainDb(float db);
 
 // [dev] The voice engine drill's seams. Game thread. DrillCountsOf: what `slot`'s decoded voice was handed on as (voice_playback).
 // DrillBurst: the capture sends exactly `frames` frames as if the push-to-talk key (the radio key, when `radio`) were held, then the stop

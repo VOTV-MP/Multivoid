@@ -464,7 +464,6 @@ void SetMuted(bool m) { g_capture.SetMuted(m); }
 float MicLevelDb() { return g_capture.MicLevelDb(); }
 float MasterVolume() { return g_playback.MasterVolume(); }
 uint32_t Reopens() { return g_reopens.load(); }
-void SetMasterVolume(float v) { g_playback.SetMasterVolume(v); }
 
 void GetUiSnapshot(UiSnapshot& out) {
     std::lock_guard<std::mutex> lk(g_uiMutex);
@@ -475,7 +474,5 @@ float SlotVolume(int slot) { return g_playback.SlotVolume(slot); }
 coop::voice::SlotCounts DrillCountsOf(int slot) { return g_playback.CountsOf(slot); }
 void DrillBurst(int frames, bool radio) { g_capture.BurstFrames(frames, radio); }
 bool DrillBurstIdle() { return g_capture.BurstIdle(); }
-void SetThresholdDb(float db) { g_capture.SetThresholdDb(db); }
-void SetGainDb(float db) { g_capture.SetGainDb(db); }
 
 }  // namespace coop::voice_chat

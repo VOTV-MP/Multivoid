@@ -213,9 +213,6 @@ msgstr ""
 msgid "(others can find your game)"
 msgstr ""
 
-msgid "(system default)"
-msgstr ""
-
 msgid "(unnamed)"
 msgstr ""
 
@@ -247,9 +244,6 @@ msgid "A second hello arrived on one connection."
 msgstr ""
 
 msgid "Actions"
-msgstr ""
-
-msgid "Activation"
 msgstr ""
 
 msgid "Administration"
@@ -390,14 +384,6 @@ msgstr ""
 msgid "Developer tools are hidden. They are meant for people working on the mod."
 msgstr "开发者工具已隐藏。在 multivoid.ini 里设 [dev] devkeys=1 可显示。"
 
-msgid ""
-"Device changes apply immediately (the voice engine\n"
-"reopens on the game's next tick)."
-msgstr "设备改动立即生效（语音引擎在下一帧重开）。"
-
-msgid "Devices"
-msgstr ""
-
 msgid "Direct"
 msgstr ""
 
@@ -449,12 +435,6 @@ msgstr "图形API：%s"
 msgid "HOST"
 msgstr ""
 
-#, c-format
-msgid ""
-"Hold the key to talk. Change the key via %s\n"
-"in multivoid.ini (single letter or a virtual-key number)."
-msgstr ""
-
 msgid "Host administration. Bans follow the player and survive restarts; the registry remembers every player who ever joined this host."
 msgstr ""
 
@@ -492,9 +472,6 @@ msgstr ""
 msgid "Let players whose Multivoid build differs from this server's join -- an unofficial build when this server runs the official one, the official build when this server runs a modified one. Applies to the next joins; players already in stay."
 msgstr ""
 
-msgid "Levels"
-msgstr ""
-
 msgid "Link"
 msgstr ""
 
@@ -519,9 +496,6 @@ msgstr ""
 
 msgid "Mic"
 msgstr ""
-
-msgid "Mic gain"
-msgstr "麦克风增益"
 
 msgid "Mic muted"
 msgstr ""
@@ -633,9 +607,6 @@ msgstr ""
 msgid "Other"
 msgstr ""
 
-msgid "Output"
-msgstr ""
-
 msgid "PLAYERS"
 msgstr "玩家"
 
@@ -689,10 +660,6 @@ msgstr ""
 msgid "Preview tile = <skin name>.png/.bmp beside the pak."
 msgstr ""
 
-#, c-format
-msgid "Push-to-talk (key: %s)"
-msgstr ""
-
 msgid "RELAY"
 msgstr ""
 
@@ -731,9 +698,6 @@ msgstr ""
 
 msgid "Report a bug"
 msgstr ""
-
-msgid "Rescan devices"
-msgstr "重新扫描设备"
 
 #, c-format
 msgid ""
@@ -823,11 +787,6 @@ msgstr "皮肤来自 Content/Paks/LogicMods 下的 .pak 文件（任意子文件
 
 msgid "Something was sent before the identity was proved."
 msgstr ""
-
-msgid ""
-"Speech louder than this transmits. Watch the mic\n"
-"meter: set the slider just above your room's noise."
-msgstr "只有比这个阈值响的语音才会发送。看着麦克风条：把滑块调到略高于环境噪音的位置。"
 
 msgid "Starting your server"
 msgstr ""
@@ -1010,12 +969,6 @@ msgstr ""
 msgid "This server runs a modified (unofficial) Multivoid build and admits only modified builds."
 msgstr ""
 
-msgid "Threshold"
-msgstr "阈值"
-
-msgid "Threshold near 0 dB -- the mic will almost never trigger. Try -50 dB."
-msgstr ""
-
 #, c-format
 msgid "Tidied: %1$d duplicate line(s) merged, %2$d setting(s) placed under their sections, %3$d unknown/invalid line(s) commented out. Anything still listed above needs a choice or can't be fixed from the file."
 msgstr "整理完成：合并 %d 条重复行，%d 个设置归位，%d 条未知或无效行已注释。上面还列着的，需要你选择，或无法从文件里修复。"
@@ -1076,9 +1029,6 @@ msgstr ""
 #, c-format
 msgid "Version: %1$s%2$s  -- you must update"
 msgstr ""
-
-msgid "Voice activation"
-msgstr "语音激活"
 
 msgid "Voice chat"
 msgstr ""

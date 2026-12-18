@@ -400,14 +400,8 @@ msgstr "[[(no nick)]]"
 msgid "(no preview)"
 msgstr "[[(no preview)]]"
 
-msgid "(off while voices play through the game)"
-msgstr "[[(off while voices play through the game)]]"
-
 msgid "(others can find your game)"
 msgstr "[[(others can find your game)]]"
-
-msgid "(system default)"
-msgstr "[[(system default)]]"
 
 msgid "(the clients follow)"
 msgstr "[[(the clients follow)]]"
@@ -478,9 +472,6 @@ msgstr "[[AUTOMATIC (recommended)]]"
 
 msgid "Actions"
 msgstr "[[Actions]]"
-
-msgid "Activation"
-msgstr "[[Activation]]"
 
 msgid "Add"
 msgstr "[[Add]]"
@@ -814,16 +805,6 @@ msgstr "[[Day]]"
 msgid "Developer tools are hidden. They are meant for people working on the mod."
 msgstr "[[Developer tools are hidden. They are meant for people working on the mod.]]"
 
-msgid ""
-"Device changes apply immediately (the voice engine\n"
-"reopens on the game's next tick)."
-msgstr ""
-"[[Device changes apply immediately (the voice engine\n"
-"reopens on the game's next tick).]]"
-
-msgid "Devices"
-msgstr "[[Devices]]"
-
 msgid "Direct"
 msgstr "[[Direct]]"
 
@@ -1000,14 +981,6 @@ msgstr ""
 "[[Hold the key to talk to every player at once, at any distance, over static.\n"
 "While the host's game runs an event the radio is jammed: nobody hears it.]]"
 
-#, c-format
-msgid ""
-"Hold the key to talk. Change the key via %s\n"
-"in multivoid.ini (single letter or a virtual-key number)."
-msgstr ""
-"[[Hold the key to talk. Change the key via %s\n"
-"in multivoid.ini (single letter or a virtual-key number).]]"
-
 msgid "Host Game  -  choose a world"
 msgstr "[[Host Game  -  choose a world]]"
 
@@ -1154,9 +1127,6 @@ msgstr "[[Let players whose Multivoid build differs from this server's join -- a
 msgid "Let the players in this game use the host's cheat tools: spawn items, add or remove points and trigger events. Their requests are sent to the host, which checks and runs each one; the host's own tools are always its own. While it is on, players see Items, Economy and Events under Player tools, each use is logged on the host's machine and shown in its chat, players are offered only the safe events and no explosives, and story events and anything that moves players stay the host's alone. Off by default."
 msgstr "[[Let the players in this game use the host's cheat tools: spawn items, add or remove points and trigger events. Their requests are sent to the host, which checks and runs each one; the host's own tools are always its own. While it is on, players see Items, Economy and Events under Player tools, each use is logged on the host's machine and shown in its chat, players are offered only the safe events and no explosives, and story events and anything that moves players stay the host's alone. Off by default.]]"
 
-msgid "Levels"
-msgstr "[[Levels]]"
-
 msgid "Link"
 msgstr "[[Link]]"
 
@@ -1186,15 +1156,6 @@ msgstr "[[MULTIVOID SETTINGS CHECK]]"
 msgid "Main campaign: story events, random events, anomalies and progression."
 msgstr "[[Main campaign: story events, random events, anomalies and progression.]]"
 
-msgid ""
-"Mainly for the in-game video camera: with this on, the camera records\n"
-"other players' voices, and voices come from where each player stands.\n"
-"Turn it off to send voices to a separate output device instead."
-msgstr ""
-"[[Mainly for the in-game video camera: with this on, the camera records\n"
-"other players' voices, and voices come from where each player stands.\n"
-"Turn it off to send voices to a separate output device instead.]]"
-
 msgid "Mainly for the in-game video camera: with this on, the camera records other players' voices, and each voice comes from where its player stands. Turn it off to play voices on a separate device."
 msgstr "[[Mainly for the in-game video camera: with this on, the camera records other players' voices, and each voice comes from where its player stands. Turn it off to play voices on a separate device.]]"
 
@@ -1219,9 +1180,6 @@ msgstr "[[Menu / panels]]"
 
 msgid "Mic"
 msgstr "[[Mic]]"
-
-msgid "Mic gain"
-msgstr "[[Mic gain]]"
 
 msgid "Mic muted"
 msgstr "[[Mic muted]]"
@@ -1496,9 +1454,6 @@ msgstr "[[Other]]"
 msgid "Other modes: use the native host window, which reads the game's own mode buttons."
 msgstr "[[Other modes: use the native host window, which reads the game's own mode buttons.]]"
 
-msgid "Output"
-msgstr "[[Output]]"
-
 msgid "Overview"
 msgstr "[[Overview]]"
 
@@ -1625,10 +1580,6 @@ msgstr "[[Push to talk]]"
 msgid "Push to talk: hold your talk key to be heard. Open mic: you are heard whenever you are louder than the activation level."
 msgstr "[[Push to talk: hold your talk key to be heard. Open mic: you are heard whenever you are louder than the activation level.]]"
 
-#, c-format
-msgid "Push-to-talk (key: %s)"
-msgstr "[[Push-to-talk (key: %s)]]"
-
 msgid "RANDOM rep-tiered ariral prank (summonArirPrank)"
 msgstr "[[RANDOM rep-tiered ariral prank (summonArirPrank)]]"
 
@@ -1698,9 +1649,6 @@ msgstr "[[Report a bug]]"
 #, c-format
 msgid "Requires UDP port %ld forwarded to this PC. Friends join from"
 msgstr "[[Requires UDP port %ld forwarded to this PC. Friends join from]]"
-
-msgid "Rescan devices"
-msgstr "[[Rescan devices]]"
 
 msgid "Reset defaults"
 msgstr "[[Reset defaults]]"
@@ -1938,13 +1886,6 @@ msgstr "[[Spawned %d.]]"
 
 msgid "Speakers"
 msgstr "[[Speakers]]"
-
-msgid ""
-"Speech louder than this transmits. Watch the mic\n"
-"meter: set the slider just above your room's noise."
-msgstr ""
-"[[Speech louder than this transmits. Watch the mic\n"
-"meter: set the slider just above your room's noise.]]"
 
 msgid "Started."
 msgstr "[[Started.]]"
@@ -2440,12 +2381,6 @@ msgstr "[[This server runs a modified (unofficial) Multivoid build and admits on
 msgid "This server's identity is not known, so an answer cannot be remembered."
 msgstr "[[This server's identity is not known, so an answer cannot be remembered.]]"
 
-msgid "Threshold"
-msgstr "[[Threshold]]"
-
-msgid "Threshold near 0 dB -- the mic will almost never trigger. Try -50 dB."
-msgstr "[[Threshold near 0 dB -- the mic will almost never trigger. Try -50 dB.]]"
-
 #, c-format
 msgid "Tidied: %1$d duplicate line(s) merged, %2$d setting(s) placed under their sections, %3$d unknown/invalid line(s) commented out. Anything still listed above needs a choice or can't be fixed from the file."
 msgstr "[[Tidied: %1$d duplicate line(s) merged, %2$d setting(s) placed under their sections, %3$d unknown/invalid line(s) commented out. Anything still listed above needs a choice or can't be fixed from the file.]]"
@@ -2604,9 +2539,6 @@ msgstr "[[Version: %s]]"
 #, c-format
 msgid "Version: %s (ok)"
 msgstr "[[Version: %s (ok)]]"
-
-msgid "Voice activation"
-msgstr "[[Voice activation]]"
 
 msgid "Voice activation level"
 msgstr "[[Voice activation level]]"
