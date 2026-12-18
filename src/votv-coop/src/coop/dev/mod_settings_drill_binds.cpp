@@ -163,6 +163,7 @@ void PutGameKeysBack() {
 // The verdict, said at once and once, with the install as the drill found it.
 void Finish(RV::Outcome o, const char* what) {
     ui::native_pointer::Release();
+    escape::End();
     // A verdict decided before the screen was left leaves no hold taken.
     MS::DevBindsRelease("the drill ended");
     if (RedNow() == RedArm::Binds && MS::BindsSeen().captures > 0) PutGameKeysBack();
@@ -314,6 +315,7 @@ void Effect() {
             return;
         }
         // The last leg: the screen is left by the game's own Escape, which runs no Back handler, and the hold must still go.
+        if (escape::Arm() == Pace::Wait) return;
         if (!MS::BindsShown()) {
             Finish(RV::Outcome::Invalid, "the Binds screen is not the page the menu's switcher shows, so Escape cannot be judged");
             return;
@@ -332,6 +334,7 @@ void Effect() {
                     kTag, win && GetForegroundWindow() == win ? "the game" : "another window", focus(menu),
                     focus(menu ? NS::DonorField(menu, L"umg_settings") : nullptr), focus(MS::BindsScreen()));
         }
+        escape::Begin();
         if (!GW::PostKeyPress(VK_ESCAPE)) {
             Finish(RV::Outcome::Invalid, "the game window was not found to post Escape to");
             return;
@@ -367,8 +370,9 @@ void Effect() {
             Finish(RV::Outcome::Fail, "the Binds screen's Back was pressed and the script-gate hold was not given back");
             return;
         }
-        // Back is proven; the screen is opened again and left by Escape.
+        // Back is proven; the screen is opened again and left by Escape. The probe's watches are asked for now, to be live by then.
         g_escapeLeg = true;
+        escape::Arm();
         Next(Press::Binds);
         return;
     }

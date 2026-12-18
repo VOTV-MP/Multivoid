@@ -68,6 +68,15 @@ Pace WaitPopup(const char*& why);
 void PressPoint(const ue_wrap::FVector2D& tl, const ue_wrap::FVector2D& sz, float& x, float& y);
 }
 
+// The binds arm's Escape probe (mod_settings_escape_probe): one log line per call of the five Blueprint bodies the posted Escape may
+// reach. Arm registers the watches and holds the gate until each settled live or dead (Wait: ask again); Begin starts the lines, at
+// the post; End stops them and gives everything back, and is a no-op when nothing was armed. Game thread.
+namespace escape {
+Pace Arm();
+void Begin();
+void End();
+}
+
 // The pause arm: the drill that opens the pause menu in a gameplay world, presses its Settings button, and says whether the screen
 // that is shown took the sections. Once per frame tail while the arm is on. Game thread.
 namespace pause {
