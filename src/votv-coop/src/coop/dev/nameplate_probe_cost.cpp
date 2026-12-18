@@ -1,15 +1,24 @@
 // coop/dev/nameplate_probe_cost.cpp -- the nameplate probe's cost arm (see coop/dev/nameplate_probe.h): what N native plates
 // cost a host in frame time, screen-space against world-space, against none.
 //
-// The steps run from the frame tail, where a spawn is safe; only the per-frame placement of the screen-space plates rides
+// The steps run from the session's pump, where a spawn is safe; only the per-frame placement of the screen-space plates rides
 // daynightCycle_C::ReceiveTick, once per frame. The frame time is the gap between presented frames (frame_gaps), which only a
-// frame rate with no cap shows, so what holds the frame (nameplate_probe_uncap.cpp) is lifted for the run and given back; a
-// `none` phase that still reads one 60 Hz frame ends the run INVALID, since a capped frame hides what plates cost.
+// frame rate with no cap shows, so what holds the frame (nameplate_probe_uncap.cpp) is lifted for the run and given back,
+// re-read at the end of every phase (a holder the game set again is lifted and the phase redone once); a `none` phase that
+// still reads one 60 Hz frame ends the run INVALID, since a capped frame hides what plates cost. The run starts once the
+// host has seen its client's join finish and a while has passed, as the ragdoll cost arm does.
 
 #include "nameplate_probe_detail.h"
 
 #include "coop/dev/frame_gaps.h"
+#include "coop/dev/game_window.h"
+#include "coop/net/session.h"
 #include "coop/player/players_registry.h"
+#include "coop/player/puppet_drive.h"
+#include "coop/player/remote_player.h"
+#include "coop/player/roster.h"
+#include "coop/props/prop_snapshot.h"
+#include "coop/save/join_window_baseline.h"
 #include "harness/screenshot.h"
 
 #include "ue_wrap/core/game_thread.h"
@@ -53,7 +62,9 @@ constexpr uint64_t kWindowFrames = 600;    // the frames one phase is read over
 constexpr uint64_t kProbeFrames = 30;      // the frames a world plate is given to draw its render target
 constexpr double kCappedMs = 1000.0 / 60.0;   // one 60 Hz frame
 constexpr double kCappedBandMs = 1.0;      // a `none` mean this near it is a held frame
-constexpr uint64_t kMinFrames = 30;        // fewer presented frames than this and a window is not a measure
+constexpr uint64_t kJoinSettleMs = 10000;   // after the client's join finished, before the uncap: its replay and spawns are over
+constexpr uint64_t kJoinBoundMs = 300000;   // the join may take this long to finish; past it the run is INVALID
+constexpr uint64_t kMinFrames = 30;       // fewer presented frames than this and a window is not a measure
 constexpr int kStepBoundPolls = 12000;     // frame-tail ticks a step may take: a bound that only says INVALID
 
 struct Phase {
@@ -87,6 +98,8 @@ uint64_t g_window0 = 0;       // the first frame of the window being read
 // The ladder of draw conditions: how many of its steps the first world plate needed to draw (-1 until it has), and the rung
 // it is on.
 int g_extras = -1, g_rung = 0;
+uint64_t g_waitSince = 0, g_joinedSince = 0;   // wall clock (ms): the first wait tick; the first tick the client's join read finished
+bool g_redone = false;                         // this phase has been run again once, after a frame holder came back
 bool g_observing = false;
 Rss g_rss0;
 Result g_result[kPhaseCount];
@@ -271,6 +284,21 @@ void EndPhase() {
     const Phase& ph = kPhases[g_phase];
     Result& r = g_result[g_phase];
     if (!Collect(g_window0, kWindowFrames, r)) return;
+    const HWND game = coop::dev::game_window::GameWindow();
+    Fact("%s: the game window %s the foreground window", ph.name, game && ::GetForegroundWindow() == game ? "is" : "is NOT");
+    char back[160];
+    if (ReliftFrame(ph.name, back, sizeof(back))) {
+        if (g_redone) {
+            Fact("%s: %s came back again after the phase was run again; this reading stands", ph.name, back);
+        } else {
+            Fact("%s: %s came back during the phase (set again by the game); lifted again, the phase runs once more", ph.name, back);
+            g_redone = true;
+            TearDownPlates();
+            EnterPhase();
+            return;
+        }
+    }
+    g_redone = false;
     if (g_phase == 0 && FrameIsHeld(r)) {
         char why[300];
         std::snprintf(why, sizeof(why),
@@ -359,6 +387,14 @@ bool WorldReady() {
            OI::Backlog() == 0;
 }
 
+// The host has seen its client (slot 1) finish joining: world-ready, the snapshot bracket closed, the late window shut, and
+// its puppet standing with a pose (the ragdoll cost arm's readiness).
+bool ClientJoined(const coop::net::Session& s) {
+    if (!s.IsSlotWorldReady(1) || !coop::prop_snapshot::IsBracketClosed(1) || coop::join_window_baseline::IsLateWindowOpen(1)) return false;
+    const coop::RemotePlayer& puppet = coop::puppet_drive::Puppet(1);
+    return puppet.valid() && puppet.HasPose();
+}
+
 void Prepare() {
     void* const local = coop::players::Registry::Get().Local();
     void* const pc = local ? E::GetController(local) : nullptr;
@@ -385,10 +421,23 @@ bool StillHere() {
 
 }  // namespace
 
-void CostTick() {
+void CostTick(coop::net::Session& session) {
     if (g_step == Step::Done) return;
     if (g_step == Step::Wait) {
-        if (WorldReady()) Prepare();
+        const uint64_t now = ::GetTickCount64();
+        if (g_waitSince == 0) g_waitSince = now;
+        if (!WorldReady()) return;
+        if (!coop::roster::LocalIsHost()) { Abort("the cost arm measures the host, and this peer is not it"); return; }
+        if (!ClientJoined(session)) {
+            g_joinedSince = 0;
+            if (now - g_waitSince > kJoinBoundMs) Abort("the host never saw its client's join finish");
+            return;
+        }
+        if (g_joinedSince == 0) {
+            g_joinedSince = now;
+            Fact("the client's join finished; the run starts in %llu s", static_cast<unsigned long long>(kJoinSettleMs / 1000));
+        }
+        if (now - g_joinedSince >= kJoinSettleMs) Prepare();
         return;
     }
     if (!StillHere()) { Abort("the controller or the local player is gone (the world changed under the probe)"); return; }

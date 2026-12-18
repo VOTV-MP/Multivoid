@@ -15,10 +15,15 @@
 
 #pragma once
 
+namespace coop::net { class Session; }
+
 namespace coop::dev::nameplate_probe {
 
-// The frame tail's entry (harness::pump::TickFrameTail), at the menu and in a world: a latched enum read when the row is off.
-// Game thread.
+// The frame tail's entry (harness::pump::TickFrameTail), at the menu and in a world: the glyphs arm; a latched enum read when
+// the row is off. Game thread.
 void Tick();
+
+// The cost arm, ticked with the session (dev_lanes), since it starts when the host has seen its client's join finish.
+void TickSession(coop::net::Session& session);
 
 }  // namespace coop::dev::nameplate_probe

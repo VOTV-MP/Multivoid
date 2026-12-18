@@ -9,6 +9,8 @@
 #include <cstddef>
 #include <cstdint>
 
+namespace coop::net { class Session; }
+
 namespace coop::dev::nameplate_probe::detail {
 
 // ---- the log and the verdict (nameplate_probe.cpp) ----------------------------------------------------------------------------
@@ -18,9 +20,9 @@ void Fact(const char* fmt, ...);
 void Pass(const char* fmt, ...);
 void Invalid(const char* fmt, ...);
 
-// The arms, each ticked from the frame tail while the row selects it.
+// The arms: glyphs from the frame tail, cost with the session, each while the row selects it.
 void GlyphsTick();
-void CostTick();
+void CostTick(coop::net::Session& session);
 
 // ---- the widgets (nameplate_probe_plates.cpp) -----------------------------------------------------------------------------------
 // One plate's parts: a UserWidget whose tree is Border { VerticalBox { TextBlock nick, SizeBox { ProgressBar } } }.
@@ -68,5 +70,8 @@ void DestroyWorldPlate(WorldPlate& p);
 // were given back.
 bool UncapFrame();
 bool GiveBackFrame();
+// Reads the holders again, logging them as at the end of `when`; every one that is back is named in `back` (a space-separated
+// list, empty when none is) and lifted again. True when any was back.
+bool ReliftFrame(const char* when, char* back, size_t size);
 
 }  // namespace coop::dev::nameplate_probe::detail

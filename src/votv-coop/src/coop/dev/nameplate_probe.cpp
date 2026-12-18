@@ -66,9 +66,13 @@ void Invalid(const char* fmt, ...) {
 void Tick() {
     switch (CurMode()) {
         case Mode::Glyphs: detail::GlyphsTick(); return;
-        case Mode::Cost: detail::CostTick(); return;
+        case Mode::Cost:
         case Mode::Off: return;
     }
+}
+
+void TickSession(coop::net::Session& session) {
+    if (CurMode() == Mode::Cost) detail::CostTick(session);
 }
 
 }  // namespace coop::dev::nameplate_probe
