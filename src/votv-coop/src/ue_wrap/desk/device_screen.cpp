@@ -71,7 +71,6 @@ ClassSlot g_devices[] = {
 const wchar_t* const g_deviceKeys[] = {
     L"desk", nullptr, L"radar", L"reactor", L"laptop", L"laptop", nullptr, nullptr };  // as above: SatKey
 
-void* g_playerCls = nullptr;
 void* g_setActiveInterfaceFn = nullptr;
 // mainPlayer_C::isActiveINterface3D, resolved as a bool property because a BP bool can share its
 // byte with siblings. ForceExitInterface passes the player's LIVE value through, the way the
@@ -82,10 +81,10 @@ uint8_t g_mask3D = 0;
 int32_t g_offTfmrWidgetInst = -1;   // transformerMGPanel_C::widgetInst
 int32_t g_offArcadeScrWidge = -1;   // prop_arcade_C::scrWidge
 
-bool g_coreResolved = false;
+class_ready::Group* g_playerGroup = nullptr;
 
 // CORE resolve only (player class + setActiveInterface fn + the activeInterface/lookAt/HitResult
-// offsets), by class_ready when mainPlayer_C loads and again when it loads again. The device
+// offsets), by class_ready when mainPlayer_C is loaded, and again when it is listed anew. The device
 // and widget CLASS pointers are NOT resolved here: they resolve lazily at the interaction edge
 // (FillDeviceSlotFromClass / FillWidgetSlotFromClass below).
 //
@@ -98,34 +97,43 @@ bool g_coreResolved = false;
 // that does not exist, and the instant it does ClassOf resolves it inline, before the claim
 // check in the SAME dispatch. It was a real walk, just a class-resolution walk rather than an
 // instance-index one, so the fix is edge-resolve and not an incremental object scan.
-void OnPlayerLoaded(void*, void* playerCls) {
-    g_coreResolved = false;
-    g_playerCls = playerCls;
-    g_setActiveInterfaceFn = R::FindFunction(g_playerCls, L"setActiveInterface");
+// Refused when the verb or one of the three offsets (read through reflected_offset, which answers by the
+// class's name) is missing: the lane stays off for this listing.
+bool OnPlayerReady(void*, void* const* classes) {
+    void* const playerCls = classes[0];
+    g_setActiveInterfaceFn = R::FindFunction(playerCls, L"setActiveInterface");
     if (g_setActiveInterfaceFn)
         UE_LOGI("device_screen: setActiveInterface resolved (force-exit ready)");
     g_off3D = -1;
     g_mask3D = 0;
-    if (!R::FindBoolProperty(g_playerCls, L"isActiveINterface3D", g_off3D, g_mask3D))
+    if (!R::FindBoolProperty(playerCls, L"isActiveINterface3D", g_off3D, g_mask3D))
         UE_LOGW("device_screen: mainPlayer_C::isActiveINterface3D unresolved -- a force-exit "
                 "will collapse a world-space panel's widget");
     const bool core = g_setActiveInterfaceFn &&
                       RO::MainPlayer_activeInterface() >= 0 &&
                       RO::MainPlayer_lookAtActor() >= 0 &&
                       RO::MainPlayer_HitResult() >= 0;
-    if (core) {
-        g_coreResolved = true;
-        UE_LOGI("device_screen: core resolved (activeInterface=0x%X lookAt=0x%X hit=0x%X); device/widget "
-                "classes resolve lazily at the interaction edge",
-                RO::MainPlayer_activeInterface(), RO::MainPlayer_lookAtActor(),
-                RO::MainPlayer_HitResult());
+    if (!core) {
+        UE_LOGW("device_screen: the player's activeInterface, lookAt or HitResult is missing -- the device "
+                "screen lane stays off for this listing");
+        g_setActiveInterfaceFn = nullptr;
+        return false;
     }
+    UE_LOGI("device_screen: core resolved (activeInterface=0x%X lookAt=0x%X hit=0x%X); device/widget "
+            "classes resolve lazily at the interaction edge",
+            RO::MainPlayer_activeInterface(), RO::MainPlayer_lookAtActor(), RO::MainPlayer_HitResult());
+    return true;
 }
 
-// Asks for the player class once; the callback above answers when it loads.
-void ResolvePass() {
-    static bool s_asked = false;
-    if (!s_asked) s_asked = class_ready::WhenLoaded(P::name::MainPlayerClass, &OnPlayerLoaded, nullptr);
+// The verb and the bool's offset are the listing's own; the device and widget classes the edge cached are dropped with
+// them, and fill again from the next live instance.
+void OnPlayerGone(void*) {
+    g_setActiveInterfaceFn = nullptr;
+    g_off3D = -1;
+    g_mask3D = 0;
+    g_offTfmrWidgetInst = g_offArcadeScrWidge = -1;
+    for (auto& d : g_devices) d.cls = nullptr;
+    for (auto& w : g_widgets) w.cls = nullptr;
 }
 
 // ---- Edge-lazy class resolution ------------------------------------------
@@ -256,8 +264,11 @@ std::wstring PropKey(const wchar_t* prefix, void* prop) {
 }
 
 bool EnsureResolved() {
-    ResolvePass();
-    return g_coreResolved;
+    if (!g_playerGroup) {
+        const wchar_t* const names[] = {P::name::MainPlayerClass};
+        g_playerGroup = class_ready::Watch(names, 1, &OnPlayerReady, &OnPlayerGone, nullptr);
+    }
+    return class_ready::IsReady(g_playerGroup);
 }
 
 void* ReadActiveInterface(void* player) {
@@ -362,7 +373,7 @@ bool ForceExitInterface(void* player) {
     // reassigned: false collapses that widget, and nothing un-collapses it, because every caller
     // in the game passes showInterface=false. Our devices are world-space panels, so a false would
     // blank the physical screen for good. A failed resolve leaves it false -- the behavior before
-    // this was understood -- and ResolvePass warns once when that happens.
+    // this was understood -- and the ready function warns when that happens.
     ue_wrap::ParamFrame f(g_setActiveInterfaceFn);
     if (!f.valid()) return false;
     f.Set<bool>(L"zoom", true);

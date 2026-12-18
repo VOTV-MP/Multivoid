@@ -21,44 +21,14 @@ namespace {
 
 struct TArrayView { uint8_t* data; int32_t num; int32_t max; };
 
-void* g_gamemodeCls = nullptr;
 int32_t g_offSavedSignals = -1;  // mainGamemode_C::savedSignals_0, resolved by name
 void* g_saveSignalFn = nullptr;
 void* g_deleteSignalFn = nullptr;
 
-bool g_coreResolved = false;
 // The name library saveSignal's row is minted with: a default object, an instance, so it keeps its own 2 s pace.
 // Asked per apply, its resolve would walk the object array on every tick a missing library keeps a row parked.
 bool g_nameLib = false;
 std::chrono::steady_clock::time_point g_nextNameLibTry{};
-
-// Runs when the gamemode class is loaded, and again each time it loads again (class_ready).
-void OnGamemodeLoaded(void*, void* gamemodeCls) {
-    g_coreResolved = false;
-    g_gamemodeCls = gamemodeCls;
-    g_offSavedSignals = R::FindPropertyOffset(g_gamemodeCls, L"savedSignals_0");
-    g_saveSignalFn = R::FindFunction(g_gamemodeCls, L"saveSignal");
-    g_deleteSignalFn = R::FindFunction(g_gamemodeCls, L"deleteSignal");
-    const bool core = g_offSavedSignals >= 0 && g_saveSignalFn && g_deleteSignalFn;
-    if (core) {
-        g_coreResolved = true;
-        UE_LOGI("saved_signals: resolved (savedSignals_0=0x%X saveSignal=yes deleteSignal=yes)",
-                g_offSavedSignals);
-    } else {
-        UE_LOGW("saved_signals: the gamemode's members missing (savedSignals_0=%d save=%d delete=%d) -- the lane stays off",
-                g_offSavedSignals, g_saveSignalFn ? 1 : 0, g_deleteSignalFn ? 1 : 0);
-    }
-}
-
-void ResolvePass() {
-    static bool s_asked = false;
-    if (!s_asked) s_asked = class_ready::WhenLoaded(L"mainGamemode_C", &OnGamemodeLoaded, nullptr);
-    if (g_nameLib) return;
-    const auto now = std::chrono::steady_clock::now();
-    if (now < g_nextNameLibTry) return;
-    g_nextNameLibTry = now + std::chrono::seconds(2);
-    g_nameLib = ue_wrap::fname_utils::Resolved();
-}
 
 TArrayView* Rows() {
     void* gm = world_singleton::Gamemode();
@@ -66,11 +36,44 @@ TArrayView* Rows() {
     return reinterpret_cast<TArrayView*>(reinterpret_cast<uint8_t*>(gm) + g_offSavedSignals);
 }
 
+class_ready::Group* g_group = nullptr;
+
+// The gamemode class is loaded, and again each time it is listed anew (class_ready). Refused when a member is missing: the
+// lane stays off for this listing.
+bool OnReady(void*, void* const* classes) {
+    void* const gamemodeCls = classes[0];
+    g_offSavedSignals = R::FindPropertyOffset(gamemodeCls, L"savedSignals_0");
+    g_saveSignalFn = R::FindFunction(gamemodeCls, L"saveSignal");
+    g_deleteSignalFn = R::FindFunction(gamemodeCls, L"deleteSignal");
+    if (g_offSavedSignals >= 0 && g_saveSignalFn && g_deleteSignalFn) {
+        UE_LOGI("saved_signals: resolved (savedSignals_0=0x%X saveSignal=yes deleteSignal=yes)", g_offSavedSignals);
+        return true;
+    }
+    UE_LOGW("saved_signals: the gamemode's members missing (savedSignals_0=%d save=%d delete=%d) -- the lane stays off",
+            g_offSavedSignals, g_saveSignalFn ? 1 : 0, g_deleteSignalFn ? 1 : 0);
+    return false;
+}
+
+void OnGone(void*) {
+    g_offSavedSignals = -1;
+    g_saveSignalFn = g_deleteSignalFn = nullptr;
+}
+
 }  // namespace
 
 bool EnsureResolved() {
-    ResolvePass();
-    return g_coreResolved;
+    if (!g_group) {
+        static const wchar_t* const kNames[] = {L"mainGamemode_C"};
+        g_group = class_ready::Watch(kNames, 1, &OnReady, &OnGone, nullptr);
+    }
+    if (!g_nameLib) {
+        const auto now = std::chrono::steady_clock::now();
+        if (now >= g_nextNameLibTry) {
+            g_nextNameLibTry = now + std::chrono::seconds(2);
+            g_nameLib = ue_wrap::fname_utils::Resolved();
+        }
+    }
+    return class_ready::IsReady(g_group);
 }
 
 int32_t Count() {

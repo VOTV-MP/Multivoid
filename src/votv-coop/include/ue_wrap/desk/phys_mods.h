@@ -33,8 +33,8 @@ inline bool HasAutoProcessing(const uint8_t arr[kSlots]) {
 
 // Resolve the physMods offset + updPhysMods on the desk class, the module
 // base class (Aprop_physModule_C) and lib.physModToActor. Piggybacks
-// console_desk::EnsureResolved for the desk class/instance. Resolved by class_ready when each class
-// loads (and again when it loads again); game thread.
+// console_desk::EnsureResolved for the desk class/instance. Ready through class_ready once the three classes
+// are loaded, and again when any is listed anew; game thread.
 bool EnsureResolved();
 
 // Read the live array into out[kSlots] (missing tail zero-filled; n = the
@@ -82,8 +82,5 @@ bool IsModuleAllowed(uint8_t byte);
 // byte... NOT AVAILABLE statically-cheap; instead the reverse map is built by
 // probing ClassForByte over the enum range once (cached). 0 = unknown.
 uint8_t ByteForClass(void* cls);
-
-// Session-end cache reset (instance pointers only; class-level persists).
-void ResetCache();
 
 }  // namespace ue_wrap::phys_mods

@@ -25,9 +25,10 @@ constexpr size_t kRefreshCoordCoords = 8;  // kPaintCoordCoords' slot, dispatche
 constexpr size_t kRefreshRemap = 9;        // kPaintRemap's slot, dispatched alone by RepaintRemap
 extern RefreshSlot g_refresh[kRefreshCount];
 
-// Game thread only, all of it. Set when the desk class is ready, dropped when it is unlisted.
-extern bool g_coreResolved;
+// Whether the desk class is ready (class_ready): the offsets below are the listing's own, and are dropped when it is unlisted.
+bool CoreResolved();
 
+// Game thread only, all of it.
 extern int32_t g_offDlPoFilterOffset;   // float
 extern int32_t g_offDlFrFilterOffset;   // float
 extern int32_t g_offDlDownloading;      // float

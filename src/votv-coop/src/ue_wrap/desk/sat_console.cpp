@@ -8,6 +8,7 @@
 #include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/ftext_utils.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/desk/console_desk.h"  // Instance, AtlasWidget
 
@@ -39,7 +40,6 @@ void*   g_fnSetText = nullptr;  // EditableTextBox.SetText
 void*   g_wblCdo = nullptr;
 void*   g_fnCreate = nullptr;  // WidgetBlueprintLibrary.Create
 
-bool     g_resolved = false;
 bool     g_haveInit = false;  // the terminal's init verb takes the name and the dish
 
 bool Complete() {
@@ -67,33 +67,28 @@ bool WriteObject(void* base, int32_t off, void* value) {
     return true;
 }
 
-void* TerminalClass() {
-    void* cls = g_termCls.Get();
-    if (!cls) {
-        cls = R::FindClass(kTerminalClass);
-        g_termCls.Set(cls);
-    }
-    return cls;
-}
+class_ready::Group* g_group = nullptr;
+
+// The terminal class the group announced; none while it is not ready.
+void* TerminalClass() { return class_ready::IsReady(g_group) ? g_termCls.Raw() : nullptr; }
 
 bool IsTerminal(void* obj) {
-    return obj && R::IsLive(obj) && R::ClassOf(obj) == TerminalClass();
+    void* const cls = TerminalClass();
+    return cls && obj && R::IsLive(obj) && R::ClassOf(obj) == cls;
 }
 
 void* TerminalFn(void* term, const wchar_t* name) { return R::FindDispatchFunctionCached(R::ClassOf(term), name); }
 
-// Says the terminal resolved, once for each listing that completes it: the last of its three classes to arrive.
-void Conclude() {
-    if (g_resolved || !Complete() || !g_haveInit) return;
-    g_resolved = true;
-    UE_LOGI("sat_console: resolved (processing=0x%X/%02X command=0x%X c=0x%X B=0x%X)", g_offProcessing,
-            g_maskProcessing, g_offCommand, g_offEnterC, g_offWriteB);
-}
-
-// The terminal class's own callback (class_ready): called when it is loaded, and again each time it loads again. The
-// engine's text box and widget library load with the module, so their members are read here by name and never waited for.
-void OnTerminalLoaded(void*, void* term) {
-    g_resolved = false;
+// The terminal, the atlas, the desk and the engine's text box and widget library are loaded, and again each time any is
+// listed anew (class_ready). The widget library's default object comes from the index. Refused, with the missing parts
+// named, when the terminal class lacks a member: no offset fallbacks, since a guessed offset would write into whatever lives
+// there now.
+bool OnReady(void*, void* const* classes) {
+    void* const term = classes[0];
+    void* const atlas = classes[1];
+    void* const desk = classes[2];
+    void* const box = classes[3];
+    void* const wbl = classes[4];
     g_termCls.Set(term);
     g_offProcessing = -1;
     g_maskProcessing = 0;
@@ -108,58 +103,57 @@ void OnTerminalLoaded(void*, void* term) {
     void* fnEnter = R::FindFunction(term, kEnterCommand);
     void* fnWrite = R::FindFunction(term, kWriteToLog);
     void* fnInit  = R::FindFunction(term, kInit);
-    if (fnEnter) g_offEnterC = R::FindParamOffset(fnEnter, L"c");
+    g_offEnterC = fnEnter ? R::FindParamOffset(fnEnter, L"c") : -1;
+    g_offWriteB = g_offWriteType = -1;
     if (fnWrite) {
         g_offWriteB    = R::FindParamOffset(fnWrite, L"B");
         g_offWriteType = R::FindParamOffset(fnWrite, L"bracketsType");
     }
     g_haveInit = fnInit && R::FindParamOffset(fnInit, L"name") >= 0 && R::FindParamOffset(fnInit, L"dish") >= 0;
-    g_fnSetText = nullptr;
-    if (void* box = R::FindClass(L"EditableTextBox")) g_fnSetText = R::FindFunction(box, L"SetText");
-    g_fnCreate = nullptr;
-    g_wblCdo = R::FindClassDefaultObject(L"WidgetBlueprintLibrary");
-    if (g_wblCdo) g_fnCreate = R::FindFunction(R::ClassOf(g_wblCdo), L"Create");
-
-    // No offset fallbacks: a member this wrapper cannot find means the class is not the one it was
-    // written against, and a guessed offset would write into whatever lives there now. A loaded class
-    // gains no member later, so this is said once for the listing.
-    if (g_offProcessing < 0 || !g_maskProcessing || g_offPanel < 0 || g_offUsed < 0 || g_offActiveDish < 0 ||
-        g_offName < 0 || g_offCommand < 0 || g_offTextBox < 0 || g_offLog < 0 || g_offEnterC < 0 ||
-        g_offWriteB < 0 || g_offWriteType < 0 || !g_haveInit || !g_fnSetText || !g_fnCreate) {
-        UE_LOGW("sat_console: the terminal class is incomplete (processing=%d panel=%d used=%d "
-                "activeDish=%d name=%d command=%d textBox=%d init=%d c=%d B=%d "
-                "type=%d setText=%p create=%p) -- the terminal stays off; game version mismatch?",
-                g_offProcessing, g_offPanel, g_offUsed, g_offActiveDish, g_offName, g_offCommand, g_offTextBox,
-                g_haveInit ? 1 : 0, g_offEnterC, g_offWriteB, g_offWriteType, g_fnSetText, g_fnCreate);
-    }
-    Conclude();
-}
-
-void OnAtlasLoaded(void*, void* atlas) {
-    g_resolved = false;
+    g_fnSetText = R::FindFunction(box, L"SetText");
+    g_wblCdo = object_index::DefaultObjectOf(wbl);
+    g_fnCreate = g_wblCdo ? R::FindFunction(wbl, L"Create") : nullptr;
     g_offAtlasTerm = R::FindPropertyOffset(atlas, L"umg_console");
-    if (g_offAtlasTerm < 0) UE_LOGW("sat_console: the atlas has no umg_console -- the terminal stays off");
-    Conclude();
-}
-
-void OnDeskLoaded(void*, void* desk) {
-    g_resolved = false;
     g_offDeskPanels = R::FindPropertyOffset(desk, L"consoles");
     g_offDeskRoot   = R::FindPropertyOffset(desk, L"rootConsole");  // optional: RootPanel answers null without it
-    if (g_offDeskPanels < 0) UE_LOGW("sat_console: the desk has no consoles -- the terminal stays off");
-    Conclude();
+
+    if (!Complete() || !g_haveInit) {
+        UE_LOGW("sat_console: incomplete (processing=%d panel=%d used=%d "
+                "activeDish=%d name=%d command=%d textBox=%d init=%d c=%d B=%d "
+                "type=%d setText=%p create=%p atlasTerm=%d deskPanels=%d) -- the terminal stays off for this listing; game "
+                "version mismatch?",
+                g_offProcessing, g_offPanel, g_offUsed, g_offActiveDish, g_offName, g_offCommand, g_offTextBox,
+                g_haveInit ? 1 : 0, g_offEnterC, g_offWriteB, g_offWriteType, g_fnSetText, g_fnCreate,
+                g_offAtlasTerm, g_offDeskPanels);
+        return false;
+    }
+    UE_LOGI("sat_console: resolved (processing=0x%X/%02X command=0x%X c=0x%X B=0x%X)", g_offProcessing,
+            g_maskProcessing, g_offCommand, g_offEnterC, g_offWriteB);
+    return true;
+}
+
+// Drops the class held and every offset, verb and default object the listing gave.
+void OnGone(void*) {
+    g_termCls.Reset();
+    g_offProcessing = -1;
+    g_maskProcessing = 0;
+    g_offPanel = g_offUsed = g_offActiveDish = g_offName = g_offCommand = g_offTextBox = g_offLog = -1;
+    g_offEnterC = g_offWriteB = g_offWriteType = -1;
+    g_offAtlasTerm = g_offDeskPanels = g_offDeskRoot = -1;
+    g_fnSetText = g_fnCreate = nullptr;
+    g_wblCdo = nullptr;
+    g_haveInit = false;
 }
 
 }  // namespace
 
 bool EnsureResolved() {
-    if (g_resolved) return true;
-    static bool s_asked = false;
-    if (!s_asked)
-        s_asked = class_ready::WhenLoaded(kTerminalClass, &OnTerminalLoaded, nullptr) &&
-                  class_ready::WhenLoaded(L"ui_consolesAtlas_C", &OnAtlasLoaded, nullptr) &&
-                  class_ready::WhenLoaded(L"analogDScreenTest_C", &OnDeskLoaded, nullptr);
-    return g_resolved;
+    if (!g_group) {
+        static const wchar_t* const kNames[] = {kTerminalClass, L"ui_consolesAtlas_C", L"analogDScreenTest_C",
+                                                L"EditableTextBox", L"WidgetBlueprintLibrary"};
+        g_group = class_ready::Watch(kNames, 5, &OnReady, &OnGone, nullptr);
+    }
+    return class_ready::IsReady(g_group);
 }
 
 void* LocalTerminal() {
@@ -186,60 +180,60 @@ void DiscardTerminal(void* term) {
 }
 
 bool ReadEnterCommandLine(const uint8_t* locals, std::wstring& out) {
-    if (!locals || !g_resolved) return false;
+    if (!locals || !class_ready::IsReady(g_group)) return false;
     out = ReadFStringAt(locals, g_offEnterC);
     return true;
 }
 
 bool ReadWriteToLogArgs(const uint8_t* locals, std::wstring& text, uint8_t& bracketsType) {
-    if (!locals || !g_resolved) return false;
+    if (!locals || !class_ready::IsReady(g_group)) return false;
     text = ReadFStringAt(locals, g_offWriteB);
     bracketsType = locals[g_offWriteType];
     return true;
 }
 
 bool ReadProcessing(void* term, bool& out) {
-    if (!g_resolved || !IsTerminal(term)) return false;
+    if (!class_ready::IsReady(g_group) || !IsTerminal(term)) return false;
     out = (*At<uint8_t>(term, g_offProcessing) & g_maskProcessing) != 0;
     return true;
 }
 
 bool WriteProcessing(void* term, bool busy) {
-    if (!g_resolved || !IsTerminal(term)) return false;
+    if (!class_ready::IsReady(g_group) || !IsTerminal(term)) return false;
     uint8_t& b = *At<uint8_t>(term, g_offProcessing);
     b = busy ? static_cast<uint8_t>(b | g_maskProcessing) : static_cast<uint8_t>(b & ~g_maskProcessing);
     return true;
 }
 
-bool WritePanel(void* term, void* desk) { return g_resolved && IsTerminal(term) && WriteObject(term, g_offPanel, desk); }
-void* ReadUsed(void* term) { return (g_resolved && IsTerminal(term)) ? ReadObject(term, g_offUsed) : nullptr; }
-bool WriteUsed(void* term, void* panel) { return g_resolved && IsTerminal(term) && WriteObject(term, g_offUsed, panel); }
+bool WritePanel(void* term, void* desk) { return class_ready::IsReady(g_group) && IsTerminal(term) && WriteObject(term, g_offPanel, desk); }
+void* ReadUsed(void* term) { return (class_ready::IsReady(g_group) && IsTerminal(term)) ? ReadObject(term, g_offUsed) : nullptr; }
+bool WriteUsed(void* term, void* panel) { return class_ready::IsReady(g_group) && IsTerminal(term) && WriteObject(term, g_offUsed, panel); }
 
 void* ReadActiveDish(void* term) {
-    return (g_resolved && IsTerminal(term)) ? ReadObject(term, g_offActiveDish) : nullptr;
+    return (class_ready::IsReady(g_group) && IsTerminal(term)) ? ReadObject(term, g_offActiveDish) : nullptr;
 }
 
 bool ReadName(void* term, std::wstring& out) {
-    if (!g_resolved || !IsTerminal(term)) return false;
+    if (!class_ready::IsReady(g_group) || !IsTerminal(term)) return false;
     out = ReadFStringAt(term, g_offName);
     return true;
 }
 
 bool ReadLog(void* term, std::wstring& out) {
-    if (!g_resolved || !IsTerminal(term)) return false;
+    if (!class_ready::IsReady(g_group) || !IsTerminal(term)) return false;
     out = ReadFStringAt(term, g_offLog);
     return true;
 }
 
 bool WriteLog(void* term, const std::wstring& text) {
-    if (!g_resolved || !IsTerminal(term)) return false;
+    if (!class_ready::IsReady(g_group) || !IsTerminal(term)) return false;
     if (!WriteFStringField(term, g_offLog, text)) return false;
     ParamFrame f(TerminalFn(term, L"fixLog"));
     return f.valid() && Call(term, f);
 }
 
 bool CallInit(void* term, const std::wstring& name, bool hide, void* dish) {
-    if (!g_resolved || !IsTerminal(term)) return false;
+    if (!class_ready::IsReady(g_group) || !IsTerminal(term)) return false;
     ParamFrame f(TerminalFn(term, kInit));
     if (!f.valid()) return false;
     // The frame's string may point at our buffer for the call: init copies it (ToLower) before it
@@ -253,7 +247,7 @@ bool CallInit(void* term, const std::wstring& name, bool hide, void* dish) {
 }
 
 bool RunCommand(void* term, const std::wstring& line) {
-    if (!g_resolved || !IsTerminal(term)) return false;
+    if (!class_ready::IsReady(g_group) || !IsTerminal(term)) return false;
     if (!WriteFStringField(term, g_offCommand, line)) return false;
     ParamFrame f(TerminalFn(term, kEnterCommand));
     if (!f.valid()) return false;
@@ -265,7 +259,7 @@ bool RunCommand(void* term, const std::wstring& line) {
 }
 
 bool CallWriteToLog(void* term, const std::wstring& text, uint8_t bracketsType) {
-    if (!g_resolved || !IsTerminal(term)) return false;
+    if (!class_ready::IsReady(g_group) || !IsTerminal(term)) return false;
     ParamFrame f(TerminalFn(term, kWriteToLog));
     if (!f.valid()) return false;
     // writeToLog concatenates B into a new string before it keeps anything.
@@ -277,13 +271,13 @@ bool CallWriteToLog(void* term, const std::wstring& text, uint8_t bracketsType) 
 }
 
 bool CallEnter(void* term) {
-    if (!g_resolved || !IsTerminal(term)) return false;
+    if (!class_ready::IsReady(g_group) || !IsTerminal(term)) return false;
     ParamFrame f(TerminalFn(term, L"Enter"));
     return f.valid() && Call(term, f);
 }
 
 bool ConsumeInput(void* term) {
-    if (!g_resolved || !IsTerminal(term)) return false;
+    if (!class_ready::IsReady(g_group) || !IsTerminal(term)) return false;
     if (!WriteFStringField(term, g_offCommand, std::wstring())) return false;
     void* box = ReadObject(term, g_offTextBox);
     if (!box) return true;  // no text box: the input was the command alone

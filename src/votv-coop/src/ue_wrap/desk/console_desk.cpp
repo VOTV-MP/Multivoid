@@ -111,7 +111,6 @@ static_assert(kPaintAll == (1u << kRefreshCount) - 1u,
 static_assert(kPaintRemap == (1u << kRefreshRemap), "kRefreshRemap is not kPaintRemap's slot");
 
 // The offsets and verbs the other translation units of the wrapper read (console_desk_detail.h).
-bool g_coreResolved = false;
 int32_t g_offDlPoFilterOffset = -1;
 int32_t g_offDlFrFilterOffset = -1;
 int32_t g_offDlDownloading = -1;
@@ -160,104 +159,111 @@ void* g_intComsUnfocusedFn = nullptr;   // the desk's unfocus verb, the reset-on
 // The desk-input apply surface (the desk input sync): the scan charge's target, the playback
 // volume's component, and the verbs the playback and scan mirrors replay.
 
+class_ready::Group* g_deskGroup = nullptr;
 
-// Runs when the desk class is loaded, and again each time it loads again (class_ready). The offsets of one cooked class
-// do not change between listings, so a set one stays; the UFunctions are the listing's own and are read again.
-void OnDeskLoaded(void* /*ctx*/, void* deskCls) {
-    g_cls = deskCls;
-    g_coreResolved = false;
+// Everything the desk class gave: its offsets and verbs, and the instance found through it. A listing of the class has its
+// own, so none survives its unlisting.
+void OnDeskGone(void*) {
+    g_cls = nullptr;
+    g_instance = nullptr;
+    g_instanceIdx = -1;
+    for (auto& f : g_fields) *f.off = -1;
     for (auto& r : g_refresh) r.fn = nullptr;
     g_intComsUnfocusedFn = g_writeToCoordLogFn = g_formDownloadFn = g_playPingSoundFn = nullptr;
     g_stopSoundFn = g_playSignalFn = g_spawnDirsFn = g_setCanvasFn = g_endCanvasFn = nullptr;
+    g_offCoordSignalData = g_offDLRow = g_offDLData = g_offDLFrData = g_offDLPoData = -1;
+    g_offRowSignalName = g_offRowMesh = g_offRowDisplayName = g_offRowRing = g_offRowAsActor = -1;
+    g_offRowType = g_offRowFreq = g_offRowQual = -1;
+    for (int32_t& off : g_offRowRot) off = -1;
+    g_offWidget = g_offMaxCooldown = g_offPrecMult = g_offSignalSound = -1;
+}
+
+// The desk class is loaded, and again each time it is listed anew (class_ready). Refused when a field of the core set is
+// missing: the lane stays off for this listing.
+bool OnDeskReady(void*, void* const* classes) {
+    g_cls = classes[0];
     bool all = true;
     for (auto& f : g_fields) {
-        if (*f.off < 0) *f.off = R::FindPropertyOffset(g_cls, f.name);
+        *f.off = R::FindPropertyOffset(g_cls, f.name);
         if (*f.off < 0) all = false;
     }
-    for (auto& r : g_refresh) {
-        if (!r.fn) r.fn = R::FindFunction(g_cls, r.name);
-    }
-    if (!g_intComsUnfocusedFn) g_intComsUnfocusedFn = R::FindFunction(g_cls, L"intComs_unfocused");
-    if (!g_writeToCoordLogFn) g_writeToCoordLogFn = R::FindFunction(g_cls, L"writeToCoordLog_2");
+    for (auto& r : g_refresh) r.fn = R::FindFunction(g_cls, r.name);
+    g_intComsUnfocusedFn = R::FindFunction(g_cls, L"intComs_unfocused");
+    g_writeToCoordLogFn = R::FindFunction(g_cls, L"writeToCoordLog_2");
 
-    if (g_offCoordSignalData < 0)
-        g_offCoordSignalData = R::FindPropertyOffset(g_cls, L"coord_signalData");
-    if (g_offDLRow < 0) g_offDLRow = R::FindPropertyOffset(g_cls, L"DL_signalDownloadData");
-    if (g_offDLData < 0) g_offDLData = R::FindPropertyOffset(g_cls, L"DL_SignalDownloadDLData");
-    if (g_offDLFrData < 0) g_offDLFrData = R::FindPropertyOffset(g_cls, L"DL_frData");
-    if (g_offDLPoData < 0) g_offDLPoData = R::FindPropertyOffset(g_cls, L"DL_poData");
-    if (!g_formDownloadFn) g_formDownloadFn = R::FindFunction(g_cls, L"formDownload");
-    if (!g_playPingSoundFn) g_playPingSoundFn = R::FindFunction(g_cls, L"playPingSound");
-    if (g_offRowSignalName < 0 || g_offRowMesh < 0 || g_offRowQual < 0) {
-        // The objects table's row type, reached through the property's own struct pointer: a global
-        // find by name and class returns null on the live build, while the property chain is
-        // deterministic. Members are GUID-mangled, so prefix-resolved.
-        if (void* rowStruct = R::PropertyInnerStruct(g_cls, L"DL_signalDownloadData")) {
-            struct { int32_t* off; const wchar_t* prefix; } members[] = {
-                {&g_offRowSignalName, L"signalName_"}, {&g_offRowMesh, L"mesh_"},
-                {&g_offRowDisplayName, L"displayName_"}, {&g_offRowRing, L"ring_"},
-                {&g_offRowAsActor, L"asActor_"}, {&g_offRowRot[0], L"rotation_init_"},
-                {&g_offRowRot[1], L"rotation_1_"}, {&g_offRowRot[2], L"rotation_2_"},
-                {&g_offRowRot[3], L"rotation_3_"}, {&g_offRowType, L"objectType_"},
-                {&g_offRowFreq, L"signal_frequency_"}, {&g_offRowQual, L"signal_qualiy_"},
-            };
-            for (auto& m : members)
-                if (*m.off < 0) *m.off = R::FindPropertyOffsetByPrefix(rowStruct, m.prefix);
-        }
+    g_offCoordSignalData = R::FindPropertyOffset(g_cls, L"coord_signalData");
+    g_offDLRow = R::FindPropertyOffset(g_cls, L"DL_signalDownloadData");
+    g_offDLData = R::FindPropertyOffset(g_cls, L"DL_SignalDownloadDLData");
+    g_offDLFrData = R::FindPropertyOffset(g_cls, L"DL_frData");
+    g_offDLPoData = R::FindPropertyOffset(g_cls, L"DL_poData");
+    g_formDownloadFn = R::FindFunction(g_cls, L"formDownload");
+    g_playPingSoundFn = R::FindFunction(g_cls, L"playPingSound");
+    // The objects table's row type, reached through the property's own struct pointer: a global
+    // find by name and class returns null on the live build, while the property chain is
+    // deterministic. Members are GUID-mangled, so prefix-resolved.
+    if (void* rowStruct = R::PropertyInnerStruct(g_cls, L"DL_signalDownloadData")) {
+        struct { int32_t* off; const wchar_t* prefix; } members[] = {
+            {&g_offRowSignalName, L"signalName_"}, {&g_offRowMesh, L"mesh_"},
+            {&g_offRowDisplayName, L"displayName_"}, {&g_offRowRing, L"ring_"},
+            {&g_offRowAsActor, L"asActor_"}, {&g_offRowRot[0], L"rotation_init_"},
+            {&g_offRowRot[1], L"rotation_1_"}, {&g_offRowRot[2], L"rotation_2_"},
+            {&g_offRowRot[3], L"rotation_3_"}, {&g_offRowType, L"objectType_"},
+            {&g_offRowFreq, L"signal_frequency_"}, {&g_offRowQual, L"signal_qualiy_"},
+        };
+        for (auto& m : members) *m.off = R::FindPropertyOffsetByPrefix(rowStruct, m.prefix);
     }
 
-    if (g_offWidget < 0) g_offWidget = R::FindPropertyOffset(g_cls, L"Widget");
+    g_offWidget = R::FindPropertyOffset(g_cls, L"Widget");
 
     // The desk-input apply surface.
-    if (g_offMaxCooldown < 0) g_offMaxCooldown = R::FindPropertyOffset(g_cls, L"coord_maxCooldown");
-    if (g_offPrecMult < 0)   g_offPrecMult = R::FindPropertyOffset(g_cls, L"DL_precMult");
-    if (g_offSignalSound < 0) g_offSignalSound = R::FindPropertyOffset(g_cls, L"signalSound");
-    if (!g_stopSoundFn) g_stopSoundFn = R::FindFunction(g_cls, L"stopSound");
-    if (!g_playSignalFn) g_playSignalFn = R::FindFunction(g_cls, L"playSignal");
-    if (!g_spawnDirsFn) g_spawnDirsFn = R::FindFunction(g_cls, L"spawnDirs");
-    if (!g_setCanvasFn) g_setCanvasFn = R::FindFunction(g_cls, L"setCanvas");
-    if (!g_endCanvasFn) g_endCanvasFn = R::FindFunction(g_cls, L"endCanvas");
+    g_offMaxCooldown = R::FindPropertyOffset(g_cls, L"coord_maxCooldown");
+    g_offPrecMult = R::FindPropertyOffset(g_cls, L"DL_precMult");
+    g_offSignalSound = R::FindPropertyOffset(g_cls, L"signalSound");
+    g_stopSoundFn = R::FindFunction(g_cls, L"stopSound");
+    g_playSignalFn = R::FindFunction(g_cls, L"playSignal");
+    g_spawnDirsFn = R::FindFunction(g_cls, L"spawnDirs");
+    g_setCanvasFn = R::FindFunction(g_cls, L"setCanvas");
+    g_endCanvasFn = R::FindFunction(g_cls, L"endCanvas");
 
-    if (all && !g_coreResolved) {
-        g_coreResolved = true;
-        // A one-shot name-to-offset dump, diffable against the previous build's log and the header
-        // reference values.
-        char dump[900]; size_t dp = 0; int di = 0;
-        for (auto& f : g_fields) {
-            dp += snprintf(dump + dp, sizeof(dump) - dp, "%ls=0x%X ", f.name, *f.off);
-            if (++di == 12) { UE_LOGI("console_desk: offsets[1/2] -- %s", dump); dp = 0; dump[0] = 0; }
-        }
-        UE_LOGI("console_desk: offsets[2/2] -- %s", dump);
-        int fns = 0;
-        for (auto& r : g_refresh) if (r.fn) ++fns;
-        constexpr size_t kFieldCount = sizeof(g_fields) / sizeof(g_fields[0]);
-        UE_LOGI("console_desk: resolved -- %zu/%zu fields, %d/%zu refresh verbs, "
-                "writeToCoordLog_2=%s, widget=%s, "
-                "catch sig/row/dld=0x%X/0x%X/0x%X rowName/mesh=0x%X/0x%X "
-                "form/ping=%s/%s",
-                kFieldCount, kFieldCount, fns, kRefreshCount,
-                g_writeToCoordLogFn ? "yes" : "NO",
-                g_offWidget >= 0 ? "yes" : "NO",
-                g_offCoordSignalData, g_offDLRow, g_offDLData,
-                g_offRowSignalName, g_offRowMesh,
-                g_formDownloadFn ? "yes" : "NO", g_playPingSoundFn ? "yes" : "NO");
-    } else {
+    if (!all) {
         UE_LOGW("console_desk: a desk field is missing -- the desk lane stays off for this listing");
+        OnDeskGone(nullptr);
+        return false;
     }
+    // A one-shot name-to-offset dump, diffable against the previous build's log and the header
+    // reference values.
+    char dump[900]; size_t dp = 0; int di = 0;
+    for (auto& f : g_fields) {
+        dp += snprintf(dump + dp, sizeof(dump) - dp, "%ls=0x%X ", f.name, *f.off);
+        if (++di == 12) { UE_LOGI("console_desk: offsets[1/2] -- %s", dump); dp = 0; dump[0] = 0; }
+    }
+    UE_LOGI("console_desk: offsets[2/2] -- %s", dump);
+    int fns = 0;
+    for (auto& r : g_refresh) if (r.fn) ++fns;
+    constexpr size_t kFieldCount = sizeof(g_fields) / sizeof(g_fields[0]);
+    UE_LOGI("console_desk: resolved -- %zu/%zu fields, %d/%zu refresh verbs, "
+            "writeToCoordLog_2=%s, widget=%s, "
+            "catch sig/row/dld=0x%X/0x%X/0x%X rowName/mesh=0x%X/0x%X "
+            "form/ping=%s/%s",
+            kFieldCount, kFieldCount, fns, kRefreshCount,
+            g_writeToCoordLogFn ? "yes" : "NO",
+            g_offWidget >= 0 ? "yes" : "NO",
+            g_offCoordSignalData, g_offDLRow, g_offDLData,
+            g_offRowSignalName, g_offRowMesh,
+            g_formDownloadFn ? "yes" : "NO", g_playPingSoundFn ? "yes" : "NO");
+    return true;
 }
 
-// Runs when the atlas widget class is loaded, and again each time it loads again (class_ready).
-void OnAtlasLoaded(void*, void* atlasCls) {
-    g_atlasCls = atlasCls;
+// The atlas widget class is its own group: the desk's core does not wait for it.
+bool OnAtlasReady(void*, void* const* classes) {
+    g_atlasCls = classes[0];
     g_offAtlasUiCoords = R::FindPropertyOffset(g_atlasCls, L"ui_coordinates");
+    return true;
 }
 
-// Asks for both classes once; the callbacks above answer when each loads.
-void ResolvePass() {
-    static bool s_asked = false;
-    if (!s_asked)
-        s_asked = class_ready::WhenLoaded(L"analogDScreenTest_C", &OnDeskLoaded, nullptr) &&
-                  class_ready::WhenLoaded(L"ui_consolesAtlas_C", &OnAtlasLoaded, nullptr);
+void OnAtlasGone(void*) {
+    g_atlasCls = nullptr;
+    g_offAtlasUiCoords = -1;
 }
 
 // The engine string view: data, count including the terminator, capacity.
@@ -265,9 +271,16 @@ struct FStringView { wchar_t* data; int32_t num; int32_t max; };
 
 }  // namespace
 
+bool detail::CoreResolved() { return class_ready::IsReady(g_deskGroup); }
+
 bool EnsureResolved() {
-    ResolvePass();
-    return g_coreResolved;
+    if (!g_deskGroup) {
+        static const wchar_t* const kDesk[] = {L"analogDScreenTest_C"};
+        static const wchar_t* const kAtlas[] = {L"ui_consolesAtlas_C"};
+        g_deskGroup = class_ready::Watch(kDesk, 1, &OnDeskReady, &OnDeskGone, nullptr);
+        class_ready::Watch(kAtlas, 1, &OnAtlasReady, &OnAtlasGone, nullptr);
+    }
+    return CoreResolved();
 }
 
 void* Instance() {
@@ -279,16 +292,14 @@ void* Instance() {
     // the object array, and every tick's callers miss for as long as no desk exists. Cached and
     // liveness-revalidated.
     struct Found { void* obj; int32_t idx; } found{nullptr, -1};
-    if (void* cls = ue_wrap::object_index::ClassByName(L"analogDScreenTest_C")) {
-        ue_wrap::object_index::ForEachInstance(cls, [](void* ctx, void* obj, int32_t index) {
-            auto* f = static_cast<Found*>(ctx);
-            if (f->obj || !obj) return;
-            if (R::SlotFlags(index) & (R::slot_flags::Dying | R::slot_flags::NotYetReadable)) return;
-            if (R::NameStartsWith(R::NameOf(obj), L"Default__")) return;
-            f->obj = obj;
-            f->idx = index;
-        }, &found);
-    }
+    ue_wrap::object_index::ForEachInstance(g_cls, [](void* ctx, void* obj, int32_t index) {
+        auto* f = static_cast<Found*>(ctx);
+        if (f->obj || !obj) return;
+        if (R::SlotFlags(index) & (R::slot_flags::Dying | R::slot_flags::NotYetReadable)) return;
+        if (R::NameStartsWith(R::NameOf(obj), L"Default__")) return;
+        f->obj = obj;
+        f->idx = index;
+    }, &found);
     g_instance = found.obj;
     g_instanceIdx = found.idx;
     return g_instance;
@@ -296,7 +307,7 @@ void* Instance() {
 
 bool ReadScalars(Scalars& out) {
     void* d = Instance();
-    if (!d || !g_coreResolved) return false;
+    if (!d || !CoreResolved()) return false;
     out.dlPoFilterOffset  = *OffPtr<float>(d, g_offDlPoFilterOffset);
     out.dlFrFilterOffset  = *OffPtr<float>(d, g_offDlFrFilterOffset);
     out.dlPoFilterSpeed   = *OffPtr<float>(d, g_offDlPoFilterSpeed);
@@ -331,7 +342,7 @@ bool ReadFreqPolData(float& frData, float& poData) {
 
 bool WriteScalars(const Scalars& in, uint32_t painters) {
     void* d = Instance();
-    if (!d || !g_coreResolved) return false;
+    if (!d || !CoreResolved()) return false;
     *OffPtr<float>(d, g_offDlPoFilterOffset)  = in.dlPoFilterOffset;
     *OffPtr<float>(d, g_offDlFrFilterOffset)  = in.dlFrFilterOffset;
     *OffPtr<float>(d, g_offDlPoFilterSpeed)   = in.dlPoFilterSpeed;

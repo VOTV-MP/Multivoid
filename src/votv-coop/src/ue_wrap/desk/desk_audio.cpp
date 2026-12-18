@@ -36,7 +36,6 @@ constexpr const wchar_t* kCompNames[] = {
 static_assert(sizeof(kCompNames) / sizeof(kCompNames[0]) == kCompCount, "one name per desk sound component");
 
 // ---- class-level resolves (persist across level reloads) ----
-void*   g_deskCls = nullptr;
 // One per component, each -1 until resolved (a zero would read as the desk's first word): sized from kCompCount, filled
 // at construction, so a count that moves cannot leave an entry at zero.
 std::array<int32_t, kCompCount> g_compOff = [] {
@@ -44,12 +43,13 @@ std::array<int32_t, kCompCount> g_compOff = [] {
     a.fill(-1);
     return a;
 }();
-bool    g_offsetsResolved = false;
 
 void*   g_playFn = nullptr;       // AudioComponent:Play(StartTime)
 void*   g_setSoundFn = nullptr;   // AudioComponent:SetSound(NewSound)
 int32_t g_sigOff = -1;            // signalSound ObjectProperty -- NOT in the wire table
 int32_t g_soundOff = -1;          // AudioComponent::Sound (USoundBase*)
+
+class_ready::Group* g_group = nullptr;
 
 // The desk instance's pace: its components are read at most once a second until they are built -- EnsureResolved is
 // called from ticks.
@@ -73,7 +73,7 @@ void RefreshInstanceCache() {
     g_compsValid = false;
     g_desk = nullptr;
     g_sigComp = nullptr;
-    if (!g_offsetsResolved) return;
+    if (!class_ready::IsReady(g_group)) return;
     void* d = ue_wrap::console_desk::Instance();
     if (!d) return;
     for (int i = 0; i < kCompCount; ++i) {
@@ -97,47 +97,55 @@ void RefreshInstanceCache() {
     g_compsValid = true;
 }
 
-// Runs when the desk class is loaded, and again each time it loads again (class_ready). The AudioComponent class is the
-// engine's, loaded with the module and never waited for.
-void OnDeskLoaded(void*, void* deskCls) {
-    g_offsetsResolved = false;
-    g_deskCls = deskCls;
+
+// The desk class and the engine's AudioComponent are loaded, and again each time either is listed anew (class_ready).
+// Refused without a component offset, the signalSound field or the two audio verbs: the desk sound lane stays off.
+bool OnReady(void*, void* const* classes) {
+    void* const deskCls = classes[0];
+    void* const audioCls = classes[1];
     bool all = true;
     for (int i = 0; i < kCompCount; ++i) {
-        g_compOff[i] = R::FindPropertyOffset(g_deskCls, kCompNames[i]);
+        g_compOff[i] = R::FindPropertyOffset(deskCls, kCompNames[i]);
         all = all && g_compOff[i] >= 0;
     }
-    g_playFn = nullptr;
-    g_setSoundFn = nullptr;
-    g_soundOff = -1;
-    if (void* audioCls = R::FindClass(L"AudioComponent")) {
-        g_playFn = R::FindFunction(audioCls, L"Play");
-        g_setSoundFn = R::FindFunction(audioCls, L"SetSound");
-        g_soundOff = R::FindPropertyOffset(audioCls, L"Sound");
-    }
-    g_sigOff = R::FindPropertyOffset(g_deskCls, L"signalSound");
+    g_playFn = R::FindFunction(audioCls, L"Play");
+    g_setSoundFn = R::FindFunction(audioCls, L"SetSound");
+    g_soundOff = R::FindPropertyOffset(audioCls, L"Sound");
+    g_sigOff = R::FindPropertyOffset(deskCls, L"signalSound");
     if (!all || !g_playFn || !g_setSoundFn || g_soundOff < 0 || g_sigOff < 0) {
         UE_LOGW("desk_audio: resolve incomplete (offs=%d play=%d setSound=%d sound=%d sig=%d) -- the desk "
                 "sound lane stays off for this listing",
                 all ? 1 : 0, g_playFn ? 1 : 0, g_setSoundFn ? 1 : 0, g_soundOff >= 0 ? 1 : 0,
                 g_sigOff >= 0 ? 1 : 0);
-        return;
+        return false;
     }
-    g_offsetsResolved = true;
     UE_LOGI("desk_audio: class-level resolve complete (%d comp offsets + signalSound@0x%X + "
             "Sound@0x%X + 2 UFunctions)",
             kCompCount, g_sigOff, g_soundOff);
+    return true;
+}
+
+// The class-level resolves and the instance cache built from them: the desk the cache names is of the class that went.
+void OnGone(void*) {
+    g_compOff.fill(-1);
+    g_playFn = g_setSoundFn = nullptr;
+    g_soundOff = g_sigOff = -1;
+    g_compsValid = false;
+    g_desk = nullptr;
+    g_sigComp = nullptr;
+    g_deskIdx = -1;
+    for (void*& c : g_comps) c = nullptr;
 }
 
 }  // namespace
 
 bool EnsureResolved() {
-    static bool s_asked = false;
-    if (!s_asked) s_asked = class_ready::WhenLoaded(L"analogDScreenTest_C", &OnDeskLoaded, nullptr);
-    if (g_offsetsResolved && g_compsValid &&
-        g_desk && R::IsLiveByIndex(g_desk, g_deskIdx))
-        return true;
-    if (!g_offsetsResolved) return false;
+    if (!g_group) {
+        static const wchar_t* const kNames[] = {L"analogDScreenTest_C", L"AudioComponent"};
+        g_group = class_ready::Watch(kNames, 2, &OnReady, &OnGone, nullptr);
+    }
+    if (!class_ready::IsReady(g_group)) return false;
+    if (g_compsValid && g_desk && R::IsLiveByIndex(g_desk, g_deskIdx)) return true;
 
     // The desk's components are an instance, which keeps its own pace: one read a second until they are built.
     const auto now = Clock::now();

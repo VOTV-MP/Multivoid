@@ -64,17 +64,16 @@ void Conclude() {
     }
 }
 
-// Each class's own callback (class_ready), called when it is loaded and again each time it loads again. The two do not
-// keep each other's class: a member offset outlives its class object, a class pointer need not.
-void OnGamemodeLoaded(void*, void* gamemodeCls) {
-    g_coreResolved = g_l4Resolved = false;
+class_ready::Group* g_group = nullptr;
+
+// The gamemode, the dish and the engine's scene component are loaded, and again each time any is listed anew (class_ready):
+// every offset is read anew. Refused without the core tier; the L4 tier says itself in its own line.
+bool OnReady(void*, void* const* classes) {
+    void* const gamemodeCls = classes[0];
+    void* const dishCls = classes[1];
+    void* const sceneCls = classes[2];
     g_offDishs = R::FindPropertyOffset(gamemodeCls, L"dishs");
     g_offActiveDishes = R::FindPropertyOffset(gamemodeCls, L"activeDishes");
-    Conclude();
-}
-
-void OnDishLoaded(void*, void* dishCls) {
-    g_coreResolved = g_l4Resolved = false;
     g_offLookAt = R::FindPropertyOffset(dishCls, L"lookAt");
     g_offIsMoving = R::FindPropertyOffset(dishCls, L"isMoving");
 
@@ -92,22 +91,31 @@ void OnDishLoaded(void*, void* dishCls) {
     g_offCalibration = R::FindPropertyOffset(dishCls, L"calibration");
     g_offTechName = R::FindPropertyOffset(dishCls, L"techName");
     g_offHashcode = R::FindPropertyOffset(dishCls, L"hashcode");
-    // The engine's scene-component class loads with the module, so it is read by name and never waited for.
-    g_offRelRot = -1;
-    g_setRelRotFn = nullptr;
-    if (void* sc = R::FindClass(L"SceneComponent")) {
-        g_offRelRot = R::FindPropertyOffset(sc, L"RelativeRotation");
-        g_setRelRotFn = R::FindFunction(sc, L"K2_SetRelativeRotation");
-    }
+    g_offRelRot = R::FindPropertyOffset(sceneCls, L"RelativeRotation");
+    g_setRelRotFn = R::FindFunction(sceneCls, L"K2_SetRelativeRotation");
+    g_coreResolved = g_l4Resolved = false;
     Conclude();
+    if (!g_coreResolved)
+        UE_LOGW("dish: a core member is missing (dishs=0x%X lookAt=0x%X isMoving=0x%X) -- the dish lane stays off "
+                "for this listing", g_offDishs, g_offLookAt, g_offIsMoving);
+    return g_coreResolved;
 }
 
-// Asks for both classes once; the callbacks above answer when each loads.
+// Drops every offset and verb the listing gave.
+void OnGone(void*) {
+    g_coreResolved = g_l4Resolved = false;
+    g_offDishs = g_offActiveDishes = g_offLookAt = g_offIsMoving = -1;
+    g_offAxisY = g_offAxisZ = g_offMoveCue = g_offCue = -1;
+    g_offMoveStop = g_offStop = g_offTurnoff = -1;
+    g_offCalibration = g_offTechName = g_offHashcode = -1;
+    g_offRelRot = -1;
+    g_setRelRotFn = nullptr;
+}
+
 void ResolvePass() {
-    static bool s_asked = false;
-    if (!s_asked)
-        s_asked = class_ready::WhenLoaded(L"mainGamemode_C", &OnGamemodeLoaded, nullptr) &&
-                  class_ready::WhenLoaded(L"dish_C", &OnDishLoaded, nullptr);
+    if (g_group) return;
+    static const wchar_t* const kNames[] = {L"mainGamemode_C", L"dish_C", L"SceneComponent"};
+    g_group = class_ready::Watch(kNames, 3, &OnReady, &OnGone, nullptr);
 }
 
 void* Gamemode() { return world_singleton::Gamemode(); }

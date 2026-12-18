@@ -218,7 +218,7 @@ bool DownloadMeshValid() {
 
 bool ReadSimOutputs(SimOutputs& out) {
     void* d = Instance();
-    if (!d || !g_coreResolved || g_offDLFrData < 0 || g_offDLPoData < 0 || g_offDLData < 0)
+    if (!d || !CoreResolved() || g_offDLFrData < 0 || g_offDLPoData < 0 || g_offDLData < 0)
         return false;
     out.poOffset  = *OffPtr<float>(d, g_offDlPoFilterOffset);
     out.frOffset  = *OffPtr<float>(d, g_offDlFrFilterOffset);
@@ -234,7 +234,7 @@ bool ReadSimOutputs(SimOutputs& out) {
 
 bool WriteSimOutputs(const SimOutputs& in) {
     void* d = Instance();
-    if (!d || !g_coreResolved || g_offDLFrData < 0 || g_offDLPoData < 0 || g_offDLData < 0)
+    if (!d || !CoreResolved() || g_offDLFrData < 0 || g_offDLPoData < 0 || g_offDLData < 0)
         return false;
     *OffPtr<float>(d, g_offDlPoFilterOffset) = in.poOffset;
     *OffPtr<float>(d, g_offDlFrFilterOffset) = in.frOffset;

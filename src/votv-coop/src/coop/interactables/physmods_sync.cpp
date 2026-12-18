@@ -34,7 +34,7 @@ using Clock = std::chrono::steady_clock;
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 
-// The parked canonical's wait for the desk, paced as the resolve's own backoff is.
+// The parked canonical's wait for the desk instance: nothing announces its placing, so it is read once a second.
 constexpr auto kParkedRetry = std::chrono::milliseconds(1000);
 Clock::time_point g_nextParkedTry{};
 
@@ -246,7 +246,7 @@ void Tick() {
     const auto now = Clock::now();
     if (now < g_nextParkedTry) return;
     g_nextParkedTry = now + kParkedRetry;
-    if (!PM::EnsureResolved() || !CD::Instance()) return;  // backoff inside
+    if (!PM::EnsureResolved() || !CD::Instance()) return;
     g_havePendingCanon = false;
     if (AdoptCanonical(g_pendingCanon))
         UE_LOGI("physmods: parked canonical applied at desk resolve");
@@ -385,7 +385,6 @@ void OnDisconnect() {
     g_inFlight.clear();
     for (auto& d : g_denies) d = DenyRec{};
     g_nextParkedTry = {};
-    PM::ResetCache();
 }
 
 }  // namespace coop::physmods_sync

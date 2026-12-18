@@ -56,7 +56,6 @@ int32_t g_offMovement = -1;   // FVector2D movement -- the cursor glide integrat
 // (No coords/coords_rot/move_* offsets: dead bytecode -- the dish aim lives
 // on the ui_coordinates widget, handled by ue_wrap::console_desk.)
 
-void* g_uiSignalCls = nullptr;
 int32_t g_offWidgetLifeTime = -1;     // ui_signal_C::LifeTime (the countdown divisor)
 int32_t g_offWidgetMaxLifetime = -1;  // ui_signal_C::MaxLifetime
 int32_t g_offWidgetAlpha = -1;        // ui_signal_C::Alpha (THE 1->0 expiry countdown)
@@ -68,65 +67,55 @@ void* g_addSignalFn = nullptr;
 void* g_deleteSignalFn = nullptr;
 void* g_spawnSignalFn = nullptr;
 
-bool g_coreResolved = false;
+class_ready::Group* g_group = nullptr;
 
-// Says the lane resolved, once for each listing that completes it: the renderer and the signal widget both arrive here.
-void Conclude() {
-    const bool core = g_offSignals >= 0 && g_offSignalsA >= 0 &&
-                      g_addSignalFn && g_deleteSignalFn && g_spawnSignalFn &&
-                      g_offWidgetLifeTime >= 0 && g_offWidgetMaxLifetime >= 0 &&
-                      g_offWidgetAlpha >= 0 && g_offWidgetDirection >= 0;
-    if (core && !g_coreResolved) {
-        g_coreResolved = true;
-        UE_LOGI("space_renderer: resolved (signals=0x%X signals_a=0x%X "
-                "widget A/L/M/D=0x%X/0x%X/0x%X/0x%X clearTimer=%s)",
-                g_offSignals, g_offSignalsA,
-                g_offWidgetAlpha, g_offWidgetLifeTime, g_offWidgetMaxLifetime,
-                g_offWidgetDirection,
-                kismet_timer::Resolved() ? "yes" : "NO (sweep-only suppression)");
-    }
-}
-
-// Each class's own callback (class_ready): called when it is loaded, and again each time it loads again.
-void OnRendererLoaded(void*, void* cls) {
-    g_coreResolved = false;
-    g_cls = cls;
+// The renderer, the signal widget and the engine's widget class are loaded, and again each time any is listed anew
+// (class_ready). Refused when a member of the core set is missing: the lane stays off for this listing.
+bool OnReady(void*, void* const* classes) {
+    g_cls = classes[0];
+    void* const sigCls = classes[1];
+    void* const widgetCls = classes[2];
     g_offSignals   = R::FindPropertyOffset(g_cls, L"signals");
     g_offSignalsA  = R::FindPropertyOffset(g_cls, L"signals_a");
     g_offMovement  = R::FindPropertyOffset(g_cls, L"movement");
     g_addSignalFn    = R::FindFunction(g_cls, L"addSignal");
     g_deleteSignalFn = R::FindFunction(g_cls, L"deleteSignal");
     g_spawnSignalFn  = R::FindFunction(g_cls, L"spawnSignal");
-    if (g_offSignals < 0 || g_offSignalsA < 0 || !g_addSignalFn || !g_deleteSignalFn || !g_spawnSignalFn)
-        UE_LOGW("space_renderer: the renderer's members missing (signals=%d signals_a=%d add=%d del=%d spawn=%d) -- "
-                "the lane stays off", g_offSignals, g_offSignalsA, g_addSignalFn ? 1 : 0, g_deleteSignalFn ? 1 : 0,
-                g_spawnSignalFn ? 1 : 0);
-    Conclude();
-}
-
-void OnSignalWidgetLoaded(void*, void* cls) {
-    g_coreResolved = false;
-    g_uiSignalCls = cls;
-    g_offWidgetLifeTime = R::FindPropertyOffset(g_uiSignalCls, L"LifeTime");
-    g_offWidgetMaxLifetime = R::FindPropertyOffset(g_uiSignalCls, L"MaxLifetime");
-    g_offWidgetAlpha = R::FindPropertyOffset(g_uiSignalCls, L"Alpha");
-    g_offWidgetDirection = R::FindPropertyOffset(g_uiSignalCls, L"Direction");
-    g_offWidgetDynmat = R::FindPropertyOffset(g_uiSignalCls, L"dynmat");
-    // The engine's widget class loads with the module, so its verb is read by name and never waited for.
-    g_widgetSetRenderScaleFn = nullptr;
-    if (void* wc = R::FindClass(L"Widget")) g_widgetSetRenderScaleFn = R::FindFunction(wc, L"SetRenderScale");
-    if (g_offWidgetLifeTime < 0 || g_offWidgetMaxLifetime < 0 || g_offWidgetAlpha < 0 || g_offWidgetDirection < 0)
-        UE_LOGW("space_renderer: the signal widget's members missing (life=%d max=%d alpha=%d dir=%d) -- the lane stays off",
+    g_offWidgetLifeTime = R::FindPropertyOffset(sigCls, L"LifeTime");
+    g_offWidgetMaxLifetime = R::FindPropertyOffset(sigCls, L"MaxLifetime");
+    g_offWidgetAlpha = R::FindPropertyOffset(sigCls, L"Alpha");
+    g_offWidgetDirection = R::FindPropertyOffset(sigCls, L"Direction");
+    g_offWidgetDynmat = R::FindPropertyOffset(sigCls, L"dynmat");
+    g_widgetSetRenderScaleFn = R::FindFunction(widgetCls, L"SetRenderScale");
+    const bool core = g_offSignals >= 0 && g_offSignalsA >= 0 &&
+                      g_addSignalFn && g_deleteSignalFn && g_spawnSignalFn &&
+                      g_offWidgetLifeTime >= 0 && g_offWidgetMaxLifetime >= 0 &&
+                      g_offWidgetAlpha >= 0 && g_offWidgetDirection >= 0;
+    if (!core) {
+        UE_LOGW("space_renderer: a member is missing (renderer signals=%d signals_a=%d add=%d del=%d spawn=%d; widget "
+                "life=%d max=%d alpha=%d dir=%d) -- the lane stays off for this listing",
+                g_offSignals, g_offSignalsA, g_addSignalFn ? 1 : 0, g_deleteSignalFn ? 1 : 0, g_spawnSignalFn ? 1 : 0,
                 g_offWidgetLifeTime, g_offWidgetMaxLifetime, g_offWidgetAlpha, g_offWidgetDirection);
-    Conclude();
+        return false;
+    }
+    UE_LOGI("space_renderer: resolved (signals=0x%X signals_a=0x%X "
+            "widget A/L/M/D=0x%X/0x%X/0x%X/0x%X clearTimer=%s)",
+            g_offSignals, g_offSignalsA,
+            g_offWidgetAlpha, g_offWidgetLifeTime, g_offWidgetMaxLifetime,
+            g_offWidgetDirection,
+            kismet_timer::Resolved() ? "yes" : "NO (sweep-only suppression)");
+    return true;
 }
 
-// Asks for both classes once; the callbacks above answer when each loads.
-void ResolvePass() {
-    static bool s_asked = false;
-    if (!s_asked)
-        s_asked = class_ready::WhenLoaded(L"spaceRenderer_C", &OnRendererLoaded, nullptr) &&
-                  class_ready::WhenLoaded(L"ui_signal_C", &OnSignalWidgetLoaded, nullptr);
+// Drops every offset and verb, the class and the instance found through it.
+void OnGone(void*) {
+    g_cls = nullptr;
+    g_instance = nullptr;
+    g_instanceIdx = -1;
+    g_offSignals = g_offSignalsA = g_offMovement = -1;
+    g_offWidgetLifeTime = g_offWidgetMaxLifetime = g_offWidgetAlpha = g_offWidgetDirection = g_offWidgetDynmat = -1;
+    g_widgetSetRenderScaleFn = nullptr;
+    g_addSignalFn = g_deleteSignalFn = g_spawnSignalFn = nullptr;
 }
 
 TArrayView* Rows(void* inst) {
@@ -233,8 +222,11 @@ bool DeleteByWidget(void* inst, void* widget) {
 }  // namespace
 
 bool EnsureResolved() {
-    ResolvePass();
-    return g_coreResolved;
+    if (!g_group) {
+        static const wchar_t* const kNames[] = {L"spaceRenderer_C", L"ui_signal_C", L"Widget"};
+        g_group = class_ready::Watch(kNames, 3, &OnReady, &OnGone, nullptr);
+    }
+    return class_ready::IsReady(g_group);
 }
 
 void* Instance() {
@@ -254,7 +246,7 @@ void* Instance() {
 bool ReadSignals(std::vector<SignalRow>& out) {
     out.clear();
     void* inst = Instance();
-    if (!inst || !g_coreResolved) return false;
+    if (!inst || !class_ready::IsReady(g_group)) return false;
     TArrayView* rows = Rows(inst);
     TArrayView* wids = Widgets(inst);
     if (rows->num < 0 || rows->num > 256) return false;  // sanity
@@ -279,7 +271,7 @@ bool ReadSignals(std::vector<SignalRow>& out) {
 
 bool ApplySignalSet(const std::vector<SignalRow>& want, ApplyStats& stats) {
     void* inst = Instance();
-    if (!inst || !g_coreResolved) return false;
+    if (!inst || !class_ready::IsReady(g_group)) return false;
 
     // Pass 1: delete local rows not in `want` (collect widgets first --
     // deleteSignal compacts both arrays, invalidating indices).
@@ -342,7 +334,7 @@ bool ApplySignalSet(const std::vector<SignalRow>& want, ApplyStats& stats) {
 
 bool RemoveSignalByIdentity(float x, float y, float z, float frequency) {
     void* inst = Instance();
-    if (!inst || !g_coreResolved) return false;
+    if (!inst || !class_ready::IsReady(g_group)) return false;
     TArrayView* rows = Rows(inst);
     TArrayView* wids = Widgets(inst);
     const int32_t n = rows->num < wids->num ? rows->num : wids->num;
