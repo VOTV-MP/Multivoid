@@ -156,6 +156,18 @@ void ApplySelectableSkin(void* face, void* edge, bool hovered, bool selected);
 // attached to Slate.
 void ApplyCardSkin(void* face, bool selected);
 
+// The card's body is the game's own button brush, as the save slot's row body is (uicomp_saveSlot Image_background: the
+// 9-slice inst_uiButton material, tinted). The brush is the Normal brush of a donor UButton (the save slots' Back button),
+// set once per menu instance beside the border donor and dropped with it. A donor whose Normal brush carries no art is
+// refused, as the border donor is.
+void SetCardBodyDonor(void* donorButton);
+void ForgetCardBodyDonor();
+
+// Puts that brush on a framed box's face, over the box AddFramedBox built. False, leaving the flat tinted face, when there
+// is no card donor or the box is the flat fallback (no border donor): in the flat layout the face is the second image, and a
+// face carrying a resource would read as the frame to FramedBoxParts.
+bool WearCardBrush(void* face);
+
 // A UScrollBox in `parent` wearing the game's 16 px scrollbar (inst_uiScroll), its nine brushes cloned from `barDonor`
 // (the settings window's scrollboxRoot); every scroll box of ours takes its bar this way. Null when it did not spawn.
 void* SpawnScrollBox(void* parent, void* barDonor);

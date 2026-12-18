@@ -30,8 +30,9 @@ names the button and a widget function the game never dispatches, and one interc
 widget's call passes untouched. The
 button opens the native server browser (`ui/server_browser_native`), built on the game's pick list
 (the save slots'): a 600x700 window of fixed size with no title, and the server's details in a
-second 600x700 column beside it that opens when a row is picked. The window holds a top strip, the
-list of 64 px cards, a two-column button band and the status lines. A card is a lock square and two
+second 600x700 column beside it, always on screen (it says "Pick a server to see its details."
+until a row is picked), the two centred on the screen as one pair. The window holds a top strip,
+the list of 64 px cards and a two-column grid of buttons with the status lines in its last cell. A card is a lock square and two
 lines, the server's name and then its players, an amber "Open port" mark when the host is reachable
 without the relay, and a red build mark on a version that differs from ours, which always means the
 connect will be refused; the picked card is tinted and a card has no hover look. The details column

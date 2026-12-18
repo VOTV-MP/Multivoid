@@ -127,7 +127,14 @@ The game has four screen shapes, and every native screen of ours takes ONE of th
 - the window is a fixed size: no resize grip (ours goes, with its saved size);
 - what a pick list of ours has beyond the game's (the browser's Public / Custom tabs and filters,
   its status and notice lines) takes the Settings top strip's form: a row of buttons, labels 12
-  `#FF8900`, above the list; status and notice text is body text in the button band;
+  `#FF8900`, above the list; status and notice text is small text, right-aligned in the button
+  band's last cell;
+- where ours departs from the game's look, the browser (a choice of ours, not a measurement): the
+  details column is always on screen, centred with the window as one pair, and says "Pick a server
+  to see its details." until a row is picked; the band's buttons fill two equal columns, 40 high
+  with 8 between, with Back as the left column's last row; a card's body wears the game's
+  `inst_uiButton` brush and its 64x64 square is framed `inst_uiBorder` `#BCBCBC`, a name that is
+  too long is clipped at the card's edge;
 - a form that creates a new thing (the host window's New game) is its own Settings-shaped window,
   opened by a button in the band, as the game's "Create new save slot" opens its own screen; the
   host's connection and backup choices are setting rows in the session settings window.

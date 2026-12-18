@@ -54,6 +54,8 @@ constexpr float kRowH     = 64.f;
 constexpr float kRowBorderPx = 2.f;
 // The card's two lines: the name over the facts.
 constexpr int32_t kNamePx = 16, kFactPx = 14;
+// The text's inset from the square, the card's top and its right edge, as the game's text_name has (Margin L6 T6 R4).
+constexpr float kTextInsetPx = 6.f, kTextRightPx = 4.f;
 // Between two facts of the second line: the width of the two spaces that separate them.
 constexpr float kFactGapPx = 16.f;
 // Bounds the whole sync loop, not only the display: `want` clamps to it and the grow loop to
@@ -159,12 +161,16 @@ void* AddLockGlyph(void* parent) {
     return box;
 }
 
-// The card's left square: 64x64, the lock centred in it, present on every row (hidden when the lobby is open) so the
-// name does not shift left and right down the list. Returns the square, or null.
+// The card's left square: 64x64, framed as the game's thumbnail is (inst_uiBorder, #BCBCBC) over the card's body, the lock
+// centred in it. It is on every row (the glyph is hidden when the lobby is open) so the name does not shift left and right
+// down the list. Returns the square, or null.
 void* AddLockSquare(void* hb) {
     void* sq  = Spawn(L"SizeBox", hb);
-    void* ovl = sq ? Spawn(L"Overlay", sq) : nullptr;
-    if (!sq || !ovl || !AddLockGlyph(ovl)) return nullptr;
+    // A clear fill: the square shows the card's body through its frame, as the game's thumbnail slot does.
+    void* ovl = sq ? NS::AddFramedBox(sq, FLinearColor{0.f, 0.f, 0.f, 0.f}, kRowBorderPx) : nullptr;
+    NS::FramedParts fp;
+    if (!sq || !ovl || !AddLockGlyph(ovl) || !NS::FramedBoxParts(ovl, fp)) return nullptr;
+    U::SetImageTintRaw(fp.edge, NS::CardFrame());   // raw: the tree is not attached to Slate yet
     U::SetSizeBoxWidth(sq, kRowH);
     U::SetSizeBoxHeight(sq, kRowH);
     U::SetContent(sq, ovl);
@@ -181,8 +187,9 @@ void* AddFact(void* line, const FLinearColor& col, float gapBefore) {
 }
 
 // One row: USizeBox(64) -> a flat UButton (the source of the row's hover and click events, drawing nothing of its own)
-// -> UOverlay (the kit's AddFramedBox: edge, face) -> UHorizontalBox of the lock square and a VerticalBox of the name
-// and the facts line. The frame images are HitTestInvisible, so the whole row area is the button's. `btn` is the button.
+// -> UOverlay (the kit's AddFramedBox: the face, wearing the game's button brush, and the frame) -> UHorizontalBox of the
+// framed lock square and a VerticalBox of the name and the facts line. The frame images are HitTestInvisible, so the whole
+// row area is the button's. `btn` is the button.
 void* BuildRow(void* parent, void*& btn) {
     void* box = Spawn(L"SizeBox", parent);
     btn = box ? Spawn(L"Button", box) : nullptr;
@@ -195,15 +202,23 @@ void* BuildRow(void* parent, void*& btn) {
     NS::FramedParts fp;
     if (!NS::FramedBoxParts(ovl, fp)) return nullptr;
     U::SetImageTintRaw(fp.edge, NS::CardFrame());
+    // The body is the game's own button brush, tinted: the clone brings the donor's tint with it, so the card's is written
+    // after it. Without a donor the body stays the flat tinted fill AddFramedBox made.
+    NS::WearCardBrush(fp.face);
+    U::SetImageTintRaw(fp.face, NS::CardBody());
     if (void* s = U::AddChild(ovl, hb))
         U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, kFill, kFill);
     if (!AddLockSquare(hb)) return nullptr;
     void* vb = Spawn(L"VerticalBox", hb);
     if (!vb) return nullptr;
     U::SetClipping(vb, 1);   // EWidgetClipping::ClipToBounds: a long name stops at the card's edge
-    if (void* s = NS::AddHFill(hb, vb, 1.f, kFill, kCenter))
-        NS::SetSlotPadding(s, P::off::UHorizontalBoxSlot_Padding, 0.f, 0.f, 8.f, 0.f);
-    if (!AddText(vb, L"", kNamePx, kText, kJustLeft, 0.f)) return nullptr;
+    // The name and the facts start after the square, inset as the game's text_name is (Margin L6 T6).
+    if (void* s = NS::AddHFill(hb, vb, 1.f, kFill, NS::kTop))
+        NS::SetSlotPadding(s, P::off::UHorizontalBoxSlot_Padding, kTextInsetPx, kTextInsetPx, kTextRightPx, 0.f);
+    void* name = AddText(vb, L"", kNamePx, kText, kJustLeft, 0.f);
+    if (!name) return nullptr;
+    // The name's own box clips too (UE4.27's TextBlock has no ellipsis): the details column shows the whole name.
+    U::SetClipping(name, 1);
     void* facts = Spawn(L"HorizontalBox", vb);
     if (!facts) return nullptr;
     NS::AddVFill(vb, facts, 0.f, kFill, kCenter);
@@ -250,10 +265,11 @@ bool RowPartsAt(int32_t i, RowParts& out) {
     out.face = fp.face;
     void* hb = fp.content;
     if (!hb) return false;
-    // Child 0 of the row is the lock square, whose overlay's first child is the glyph; child 1 is the
-    // column of the name and the facts line, whose three texts are the facts.
+    // Child 0 of the row is the lock square, a framed box whose content is the glyph; child 1 is the column of the name and
+    // the facts line, whose three texts are the facts.
     void* squareOvl = contentOf(U::ChildAt(hb, 0));
-    out.lock = squareOvl ? U::ChildAt(squareOvl, 0) : nullptr;
+    NS::FramedParts square;
+    out.lock = squareOvl && NS::FramedBoxParts(squareOvl, square) ? square.content : nullptr;
     void* vb = U::ChildAt(hb, 1);
     void* facts = vb ? U::ChildAt(vb, 1) : nullptr;
     out.text[kCellName]    = vb ? U::ChildAt(vb, 0) : nullptr;

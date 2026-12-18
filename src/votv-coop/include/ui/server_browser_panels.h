@@ -5,7 +5,7 @@
 // every fact about a server had to fit in a column ~130 px wide, and every fact about the
 // screen had to fit in one sentence that the next sentence overwrote. That shape was rejected
 // whole, and the redesign's root is VOTV's OWN save browser -- a list, and a second column that
-// opens on a picked slot with that slot's facts. This module is that column and the lines under
+// shows a picked slot's facts. This module is that column and the lines in
 // the list's button band.
 //
 // WHY ONE TU FOR BOTH. They are two halves of one idea -- "everything that is not the list" --

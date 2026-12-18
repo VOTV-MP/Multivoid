@@ -320,6 +320,29 @@ void ApplyCardSkin(void* face, bool selected) {
     if (face) U::SetImageTint(face, selected ? kPicked : kBody);
 }
 
+namespace {
+void* g_cardDonor = nullptr;
+// The Normal brush of a UButton's style, the first of the style's four.
+constexpr size_t kNormalBrushOff = P::off::UButton_WidgetStyle + P::off::FButtonStyleBrushes[0];
+}  // namespace
+
+void SetCardBodyDonor(void* donorButton) {
+    if (donorButton && !ReadPtr(donorButton, static_cast<int32_t>(kNormalBrushOff + P::off::FSlateBrush_ResourceObject))) {
+        UE_LOGW("native_screen: card body donor %p has no Normal brush art (ResourceObject is null) -- REFUSED; "
+                "cards keep the flat tinted body", donorButton);
+        return;
+    }
+    g_cardDonor = donorButton;
+}
+
+void ForgetCardBodyDonor() { g_cardDonor = nullptr; }
+
+bool WearCardBrush(void* face) {
+    if (!face || !g_cardDonor || !g_borderDonor) return false;
+    static constexpr size_t kOneBrush[1] = {0};
+    return U::CloneStyle(face, P::off::UImage_Brush, g_cardDonor, kNormalBrushOff, P::off::FSlateBrush_Size, kOneBrush, 1);
+}
+
 bool FramedBoxParts(void* overlay, FramedParts& out) {
     if (!overlay) return false;
     const int32_t n = U::ChildCount(overlay);

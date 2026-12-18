@@ -16,7 +16,7 @@
 #include "ui/native_screen_page.h"     // the page latch the screens share
 #include "ui/server_browser_actions.h"   // CONNECT / HOST / REFRESH, its own TU
 #include "ui/server_browser_filter.h"    // the checkboxes beside Back
-#include "ui/server_browser_panels.h"    // the details panel + the black status pane
+#include "ui/server_browser_panels.h"    // the details column + the status lines
 #include "ui/server_browser_rows.h"      // the LIST -- rows, identity, hover, selection
 #include "ui/server_browser_tabs.h"      // the master tabs above it
 #include "coop/net/master_slots.h"       // which master a switch landed on, for the notice
@@ -209,6 +209,10 @@ bool BuildScreen(void* switcher) {
         }
         return false;
     }
+
+    // The cards take their body brush from the same button the band's buttons are styled from (inst_uiButton), before
+    // the rows are built: they are built as the list fills, after this build.
+    NS::SetCardBodyDonor(backDonor);
 
     // The shell (the switcher child, its widget tree, the scrim, the centred framed window) comes
     // from the shared kit, with no title band: a pick list has none. No X on the window: no native VOTV
@@ -495,6 +499,7 @@ void OnMenuTick(void* menu, void* switcher) {
         // The frame donor is a UImage owned by the old menu's ui_settings; kept across the rebuild,
         // CloneStyle would copy 0x88 bytes out of a destroyed widget.
         NS::ForgetBorderDonor();
+        NS::ForgetCardBodyDonor();   // a UButton owned by the old menu's ui_saveSlots, as the border donor is
     }
     if (!g_root) {
         // The attempt is counted here: BuildScreen has a dozen other failing returns (the AddChild
