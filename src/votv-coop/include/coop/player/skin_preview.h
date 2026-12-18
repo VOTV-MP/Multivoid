@@ -12,8 +12,6 @@
 //                  stamp, apply the pending skin if it changed, and reposition the mannequin
 //                  in front of the camera each tick so it follows the player.
 //   OnDisconnect() -- session teardown: despawn and clear the pending request.
-//   Mannequin(), WearOf() -- game thread: the mannequin and what it wears of a requested skin, for a reader that needs the
-//                  picture the apply made (the skin thumbnail probe).
 
 #pragma once
 
