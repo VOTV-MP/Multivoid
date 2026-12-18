@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include "coop/dev/connwords_drill.h"
 #include "coop/dev/dependency_dump.h"
 #include "coop/dev/f1_search_drill.h"
 #include "coop/dev/f1_tour_drill.h"
@@ -30,12 +31,12 @@
 namespace coop::rig_ready {
 
 // Each milestone also reaches the dependency dump, the flashlight setup, the verdict self-test, the minimized-join drill, the ragdoll
-// body drill, the hosting window's drill (hosting), the F1 tour (hosting, joined) and the F1 search drill (hosting, joined, solo-world),
+// body drill, the hosting window's drill (hosting), the connection words drill (peer-world-ready), the F1 tour (hosting, joined) and the F1 search drill (hosting, joined, solo-world),
 // called directly (test code), and then the milestone list.
 //
 // The milestone list (rig_ready.cpp). Thread: the caller's. Four milestones are said on the game thread (hosting,
 // world-ready, joined, peer-world-ready), and solo-world on the menu-autoload thread the timeline thread starts.
-// Order: the order added, after the eight test-code calls above. Add sites: the top of ui::imgui_overlay::Init, which
+// Order: the order added, after the nine test-code calls above. Add sites: the top of ui::imgui_overlay::Init, which
 // the boot sequence runs before the timeline thread and any session exist: the overlay's OnMilestone, which judges
 // its draw seams at the first of hosting, world-ready and solo-world and touches only atomics, so a call off the game
 // thread is safe. Every Say comes after that Init, so no replay is owed.
@@ -51,6 +52,7 @@ inline void Say(const char* milestone) {
     coop::dev::join_minimized_drill::OnMilestone(milestone);
     coop::dev::ragdoll_body_drill::OnMilestone(milestone);
     coop::dev::host_window_drill::OnMilestone(milestone);
+    coop::dev::connwords_drill::OnMilestone(milestone);
     milestones.Call(milestone);
 }
 inline void Say(const char* milestone, int slot) {
@@ -63,6 +65,7 @@ inline void Say(const char* milestone, int slot) {
     coop::dev::join_minimized_drill::OnMilestone(milestone);
     coop::dev::ragdoll_body_drill::OnMilestone(milestone);
     coop::dev::host_window_drill::OnMilestone(milestone);
+    coop::dev::connwords_drill::OnMilestone(milestone);
     milestones.Call(milestone);
 }
 

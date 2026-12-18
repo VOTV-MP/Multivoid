@@ -66,4 +66,10 @@ void SetHint(const char* utf8);
 // The hint now shown, empty when none.
 const char* Hint();
 
+// The details pane's two lines about how a game is reached: "Hosted with: ..." and "Players already in: ...". A line with
+// nothing to say is collapsed but still holds its text (empty), which the connection words drill reads. Null before
+// BuildDetails and after Forget.
+void* HostedLine();
+void* PlayersInLine();
+
 }  // namespace ui::server_browser_panels

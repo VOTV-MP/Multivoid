@@ -670,6 +670,11 @@ void* Button(int i) {
     return (i >= 0 && i < g_visibleRows && i < static_cast<int>(g_rowBtns.size())) ? g_rowBtns[static_cast<size_t>(i)] : nullptr;
 }
 
+void* LinkCell(int i) {
+    RowParts rp;
+    return (i >= 0 && i < g_visibleRows && RowPartsAt(i, rp)) ? rp.text[kCellLink] : nullptr;
+}
+
 const char* RowId(int i) {
     return (i >= 0 && i < g_visibleRows && i < static_cast<int>(g_rowIds.size())) ? g_rowIds[static_cast<size_t>(i)].c_str() : "";
 }

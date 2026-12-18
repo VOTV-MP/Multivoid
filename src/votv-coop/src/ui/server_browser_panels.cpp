@@ -4,6 +4,7 @@
 
 #include "l10n/l10n.h"
 
+#include "coop/dev/connwords_drill.h"   // RedPane: the drill's red arm
 #include "coop/net/lobby_client.h"
 #include "coop/game_build/game_build.h"
 #include "coop/net/master_slots.h"      // the list the alarm names, and whether another exists
@@ -274,6 +275,9 @@ void SetHint(const char* utf8) {
 
 const char* Hint() { return g_hint.c_str(); }
 
+void* HostedLine() { return g_dHosted.w; }
+void* PlayersInLine() { return g_dIn.w; }
+
 void Sync(bool force) {
     const uint64_t now = ::GetTickCount64();
     if (!force && now - g_lastPaintMs < kPaintEveryMs) return;
@@ -343,9 +347,12 @@ void Sync(bool force) {
         // The host's mode, the same field the row's cell reads, so the two cannot disagree. The
         // second line is the host's own count of the players already in, apart from the mode: it
         // is empty for a new game and for a host or master older than the counts.
+        // The connection words drill's red arm takes the word from the counts instead, the contradiction this line
+        // once had (an open-port game with nobody in read Automatic).
+        const bool openPort = coop::dev::connwords_drill::RedPane() ? r.links.direct > 0 : r.direct;
         char hosted[256];
         l10n::Fmt(hosted, sizeof(hosted), l10n::T("Hosted with: %s"),
-                  r.direct ? l10n::T("Open port") : l10n::T("Automatic"));
+                  openPort ? l10n::T("Open port") : l10n::T("Automatic"));
         g_dHosted.Set(hosted);
         const std::string already = PlayersInList(r);
         char in[320];

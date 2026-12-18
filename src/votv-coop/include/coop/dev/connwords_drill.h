@@ -1,0 +1,54 @@
+// coop/dev/connwords_drill.h -- [dev] the proof of the connection words: that the server browser says how a game is hosted
+// by the host's own mode and counts the players already in by their measured links, and that the player list names a
+// peer's link in plain words.
+//
+// The browser arms run solo at the main menu (no session), native browser on, drill_cursor on, browser_autoopen off, with
+// `net.master_custom` at the rig's fake master started with --conn-mix (its rows cycle: Automatic with nobody in, an open-port
+// game, Automatic whose host counts its players by link: relayed 1, direct 2, local network 1). The drill opens the
+// browser the way the MULTIPLAYER button does and finds, by the rows' data and never by index (the list sorts), one shown
+// row of each kind: A is not open-port and has no link counts, B is open-port, C is not open-port and has counts. For each
+// kind in that order it reads the row's link cell, presses the row with posted window messages as a player does (the OS
+// cursor belongs to the person at the machine; ui/native_pointer holds the pointer), and when the row is the chosen one
+// reads the details pane's two lines. The widgets' text is read through the text block's own GetText (calls::GetText);
+// nothing keeps a record of the text that was set. Run with drill_cursor=1: a row is a UButton, which hovers and clicks
+// only while Slate sees the held pointer.
+#pragma once
+
+//   green     A: cell "", pane "Hosted with: Automatic" and a second line "". B: cell "Open port", pane "Hosted with: Open
+//             port" and "". C: cell "", pane "Hosted with: Automatic" and "Players already in: 2 direct, 1 relayed, 1 on
+//             the host's network". The words are literal English: a run whose interface is not English is INVALID.
+//   red_pane  the same, with the pane's mode word taken from the link counts instead of the host's own mode (the old
+//             contradiction: an open-port game with nobody in read Automatic); it must say FAIL at B's pane read.
+//   list      two peers, the host judges: the five words ui::link_format::LinkLabel gives for the five link kinds, then,
+//             after `rig: READY peer-world-ready`, that the client's row in the player list the `~` board reads carries a
+//             measured link and that the board's word for it is "Local network" (the rig's peers share a machine, and a
+//             loopback link classifies as the local network). Judged on the renderer's return, not a widget.
+
+// The lines are `rig: VERDICT connwords PASS|FAIL|INVALID` (the browser arms) and `rig: VERDICT connwords-list ...` (list).
+// A FAIL is said at the read that decides it and runs no later leg; every wait ends INVALID, naming it, past a bound: 90 s for
+// each browser step, 300 s for the list arm's wait on `peer-world-ready`, 60 s for the client's link to be measured. A master
+// that serves none of the three kinds, an interface that is not English, a run without drill_cursor, and a pointer that never
+// reads the row as hovered are INVALID. A click that has been handled with its row not chosen says FAIL at once
+// (posted_click::ClickHandled).
+
+namespace coop::dev::connwords_drill {
+
+// True when the run's red arm asks the details pane to take its mode word from the link counts (ui/server_browser_panels).
+// Latched on first call; false in every other arm and with the row off.
+bool RedPane();
+
+// Once per native-browser menu tick. `menu` is the ui_menu_C, `shown` whether the browser says it is open. A no-op unless
+// the arm is green or red_pane, and once the verdict is said. Game thread.
+void Tick(void* menu, bool shown);
+
+// The menu instance the run was on is gone (the browser tears its screen down): a run holding the pointer says INVALID and
+// gives the pointer back, since no tick will come to do it. Game thread.
+void OnMenuGone();
+
+// Once per session drill tick. A no-op unless the arm is list, off the host, and once the verdict is said. Game thread.
+void TickList();
+
+// `rig: READY <milestone>`: the list arm starts to wait for the client's link on `peer-world-ready`.
+void OnMilestone(const char* milestone);
+
+}  // namespace coop::dev::connwords_drill

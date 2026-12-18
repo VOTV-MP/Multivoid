@@ -26,6 +26,7 @@
 #include "coop/dev/native_text_probe.h"   // the text-box ladder: which focus lets a native field take text?
 #include "coop/dev/native_click_probe.h"   // the click probe: does a posted click reach our button and box?
 #include "coop/dev/browser_filter_drill.h"  // dev drill: the two checkboxes
+#include "coop/dev/connwords_drill.h"  // dev drill: the connection words on the rows and the pane
 #include "coop/dev/browser_resize_drill.h"  // dev drill: the corner grip
 #include "coop/dev/host_window_drill.h"     // dev drill: the hosting window
 #include "coop/dev/browser_state_drill.h"  // dev drill: the failed-read hold and the button block
@@ -499,6 +500,7 @@ void OnMenuTick(void* menu, void* switcher) {
         coop::dev::browser_filter_drill::OnMenuGone();   // a drill holding the pointer will get no more ticks
         coop::dev::host_window_drill::OnMenuGone();
         coop::dev::browser_resize_drill::OnMenuGone();
+        coop::dev::connwords_drill::OnMenuGone();
         panels::Forget();
         g_page.ForgetMenu(); g_buildAttempts = 0; g_toldTheUser = false;
         rows::Attach(nullptr, nullptr);   // the panel died with the menu; drop it and the row ids
@@ -575,6 +577,8 @@ void OnMenuTick(void* menu, void* switcher) {
     coop::dev::host_window_drill::Tick(menu, g_page.Shown());
     // The dev drill of the corner grip; off unless its row is set.
     coop::dev::browser_resize_drill::Tick(menu, g_page.Shown());
+    // The dev drill of the connection words; off unless its row is set.
+    coop::dev::connwords_drill::Tick(menu, g_page.Shown());
 
     // Reconcile in both directions: a sibling screen (or ESC reaching a stale widgetEnter, which
     // the game clears only on its own ESC path) can move ActiveWidgetIndex off ours, and then we
