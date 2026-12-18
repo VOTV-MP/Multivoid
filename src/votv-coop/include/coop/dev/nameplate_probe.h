@@ -6,9 +6,8 @@
 //   cost    a host in a world, the frame clock uncapped: the frame time (mean, p95; 600 presented frames after a 60-frame
 //           settle) with no plates, 1, 4 and 8 screen-space UMG plates, 1, 4 and 8 world-space UWidgetComponent plates, and
 //           no plates again. Each world plate is logged with its render target, blend mode and draw size.
-//   fallback  solo, at the main menu: the glyph rows with a column in a UFont built at run time from font_ui's faces and
-//           Windows font files (ue_wrap/engine/font_fallback; nameplate_probe_fallback.cpp), and a row of Latin, Hebrew,
-//           Latin whose drawn order the shot shows (the text block's shaping options are logged).
+//   fallback  solo, at the main menu: the glyph rows with a column in a UFont built at run time (ue_wrap/engine/
+//           font_fallback), and a Latin, Hebrew, Latin row whose drawn order the shot shows.
 // The frame clock is the present gap (coop/dev/frame_gaps, as the ragdoll cost arm), the pump's tick being a timer's. The
 // screen plates are placed once per frame from daynightCycle_C::ReceiveTick.
 // It ends on `rig: VERDICT nameplate-probe PASS|INVALID -- <what it read>`: PASS means it ran; INVALID when the frame stays at
