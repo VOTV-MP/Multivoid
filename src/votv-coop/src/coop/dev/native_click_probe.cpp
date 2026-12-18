@@ -258,7 +258,7 @@ void Finish() {
     char line[512];
     std::snprintf(line, sizeof(line),
                   "bound(pressed/released/clicked)=%s unbound=%s box_click=%s box_events=%s "
-                  "hover(hovered/unhovered)=%s drill_cursor=%s%s aim(current/B/C)=%s", bound,
+                  "hover(hovered/unhovered)=%s drill_cursor=%s%s aim(%s)", bound,
                   unbound, !g_read[2].valid ? "INVALID" : g_read[2].took ? "TOOK" : "EMPTY",
                   (g_read[3].valid && g_read[4].valid) ? "READ" : "INVALID", hover,
                   coop::dev::drill_cursor::Installed() ? "installed" : "off",
@@ -509,7 +509,14 @@ void Tick(void* panel) {
             return;
 
         case Phase::Down:
-            if (!PC::PostDown(g_aim)) { g_aimed = "NoWindow"; ArmInvalid("the game window was not found to post to"); return; }
+            switch (PC::PostDown(g_aim, g_widget)) {
+                case PC::Pressed::Sent:     break;
+                case PC::Pressed::Moved:    g_phase = Phase::Aim; return;
+                case PC::Pressed::NoWindow:
+                    g_aimed = "NoWindow";
+                    ArmInvalid("the game window was not found to post to");
+                    return;
+            }
             g_waited = 0;
             // The release is posted on the next tick: the press is the drill's own state, and the messages reach the
             // window in order.

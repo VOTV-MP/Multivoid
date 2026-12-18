@@ -21,6 +21,8 @@ struct Aim {
     uint64_t drain = 0;        // ...and the game thread's drain count at that moment
     bool     downGone = false; // PressHandled: the posted button-down has been seen to leave the window's queue
     uint64_t downDrain = 0;    // ...and the game thread's drain count at that moment
+    bool     haveRect = false; // the widget's screen rect as the last AimAtWidget call read it
+    float    rectX = 0.f, rectY = 0.f, rectW = 0.f, rectH = 0.f;
 };
 
 enum class Aimed {
@@ -29,7 +31,10 @@ enum class Aimed {
     NoWindow,    // the game window was not found to post to
 };
 
-// Takes the pointer from the OS if the drill does not hold it, and walks it onto `widget` (its rect's centre).
+// Takes the pointer from the OS if the drill does not hold it, and walks it onto `widget` (its rect's centre). On only
+// when the rect equals, within half a pixel, the one the previous call read: a screen still sliding or scaling into place
+// (an open animation) has not settled, and a pointer aimed at its rect now misses the button it settles on. A call whose
+// rect moved walks toward the new centre.
 Aimed AimAtWidget(Aim& aim, void* widget);
 
 // The same onto a point in widget space, to within two pixels: a target that is no widget (one row above a list).
@@ -41,9 +46,20 @@ void Forget(Aim& aim);
 // A move of the held pointer to client pixel (x, y).
 bool Move(Aim& aim, long x, long y);
 
-// The button at the aim's pixel. The release goes a tick after the press: the caller keeps its own posted-down state,
-// and the window's messages arrive in order.
-bool PostDown(const Aim& aim);
+// True while `widget`'s rect is still the one the aim settled on; when it moved this logs it and forgets the rect, so the
+// next AimAtWidget settles again.
+bool StillOn(Aim& aim, void* widget);
+
+enum class Pressed {
+    Sent,        // the button-down was posted
+    NoWindow,    // the game window was not found to post to
+    Moved,       // the widget's rect moved since the aim settled: nothing was posted, the caller aims again
+};
+
+// The button at the aim's pixel; `widget` is the one just aimed at (null after AimAtPoint, which keeps no rect), checked
+// with StillOn so a press never lands on a stale point. The release goes a tick after the press: the caller keeps its own
+// posted-down state, and the window's messages arrive in order.
+Pressed PostDown(Aim& aim, void* widget);
 bool PostUp(const Aim& aim);
 
 // Asked every tick after PostUp: true once the click has been handled to its end. Slate completes a click, and calls the

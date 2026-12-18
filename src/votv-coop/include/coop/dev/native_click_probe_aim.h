@@ -1,16 +1,13 @@
 // coop/dev/native_click_probe_aim.h -- WHERE DOES A POSTED CLICK LAND, GIVEN WHERE SLATE SAYS A WIDGET IS?
 // The click probe's `aim` arm. A drill aims a posted click by reading the pointer back through
-// SlateBlueprintLibrary.ScreenToWidgetAbsolute and correcting until the widget's rect (LocalToAbsolute) holds it; on a small
-// rig window that aim was seen to land at the edge of a 15 px button and miss. This arm measures the mapping instead of
-// guessing it. It logs the mapping's inputs once (the window's client rect, the game viewport's size and UI scale, the
-// viewport widget's cached geometry), then puts one 16x16 button at nine places over the browser window's column and, at each,
-// posts a press and release at three client points and counts which ones Slate completes as a click on the button:
-//   current  the aim every drill uses (posted_click::AimAtWidget, until the readback is inside the rect);
-//   B        the rect's centre mapped to client pixels by the viewport widget's own rect and the client size;
-//   C        the rect's centre through SlateBlueprintLibrary.AbsoluteToViewport, scaled from viewport to client pixels.
-// A point whose hover Slate did not raise is not clicked (a miss would press whatever sits under it, in the live browser) and
-// reads as no click. DEV-ONLY, WRITES (a widget added to the live window, messages posted into it); run by the click probe.
-// Game thread only.
+// SlateBlueprintLibrary.ScreenToWidgetAbsolute and correcting until the widget's rect (LocalToAbsolute) holds it. This arm
+// logs the mapping's inputs once (the window's client rect, the game viewport's size and UI scale, the viewport widget's
+// cached geometry) and the current mapping at three client points, where `identity` reads yes when abs minus the client
+// origin equals the client point at all three. It then puts one 16x16 button at its natural place in the browser window's
+// column, aims at it as every drill does (posted_click::AimAtWidget) and posts one press and release: `clicked` is 1 when
+// Slate completed the click on the button. A point whose hover Slate did not raise is not clicked (a miss would press
+// whatever sits under it, in the live browser) and reads as no click. DEV-ONLY, WRITES (a widget added to the live window,
+// messages posted into it); run by the click probe. Game thread only.
 
 #pragma once
 
@@ -34,8 +31,7 @@ void End();
 // The panel's screen is gone or rebuilt: only what we own is let go, nothing is written to the dead tree.
 void Forget();
 
-// "<current>/<B>/<C> of 9": how many of the nine places each point completed a click on the button ("n/a" for one that could not
-// be computed), or `INVALID (<k> of 9 places)` when the arm did not reach the end.
+// "identity=<yes|no>, clicked=<0|1>", or "INVALID" when the arm did not reach the end.
 void Summary(char* out, size_t size);
 
 }  // namespace coop::dev::native_click_probe_aim

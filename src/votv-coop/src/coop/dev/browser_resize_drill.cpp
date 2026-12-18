@@ -106,10 +106,10 @@ void Go(Step s) {
 }
 
 // The posted button-down and button-up, with the drill's own record of whether the button is down.
-bool PostDown() {
-    if (!PC::PostDown(g_aim)) return false;
-    g_down = true;
-    return true;
+PC::Pressed PostDown() {
+    const PC::Pressed p = PC::PostDown(g_aim, N::GripBox());
+    if (p == PC::Pressed::Sent) g_down = true;
+    return p;
 }
 
 bool PostUp() {
@@ -282,9 +282,10 @@ void Tick(void* menu, bool browserShown) {
         return;
 
     case Step::Down:
-        if (!PostDown()) {
-            Finish(RV::Outcome::Invalid, "the game window was not found to post to");
-            return;
+        switch (PostDown()) {
+        case PC::Pressed::Sent:     break;
+        case PC::Pressed::Moved:    Go(Step::AimGrip); return;
+        case PC::Pressed::NoWindow: Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return;
         }
         Go(Step::WaitDrag);
         return;

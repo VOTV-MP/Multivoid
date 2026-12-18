@@ -216,9 +216,10 @@ void Tick() {
     }
 
     case Step::Down:
-        if (!PC::PostDown(g_aim)) {
-            Finish(RV::Outcome::Invalid, "the game window was not found to post to");
-            return;
+        switch (PC::PostDown(g_aim, NS::DonorField(g_menu.Get(), kSettingsButton))) {
+        case PC::Pressed::Sent:     break;
+        case PC::Pressed::Moved:    Go(Step::Settle); return;
+        case PC::Pressed::NoWindow: Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return;
         }
         Go(Step::Up);  // the up is posted next tick: the game reads posted messages, never the button state
         return;

@@ -160,9 +160,10 @@ void Tick(void* button) {
         }
 
         case Step::Down:
-            if (!PC::PostDown(g_aim)) {
-                Finish(RV::Outcome::Invalid, "the game window was not found to post to");
-                return;
+            switch (PC::PostDown(g_aim, WidgetOf(g_target, button))) {
+                case PC::Pressed::Sent:     break;
+                case PC::Pressed::Moved:    Go(Step::Aim); return;
+                case PC::Pressed::NoWindow: Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return;
             }
             // The release is posted on the next tick: the press is the drill's own state, and the messages reach the
             // window in order.

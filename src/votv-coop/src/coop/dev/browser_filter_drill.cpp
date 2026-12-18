@@ -247,6 +247,12 @@ void Tick(void* menu, bool shown) {
 
     const Leg* const legs = kLegs;
     std::string why;
+    // The widget the arm presses, read fresh where it is aimed at and again where the press is posted.
+    const auto pressed = [&]() -> void* {
+        return WhichArm() == Arm::Tabs  ? TB::Tab(g_tabTarget)
+               : WhichArm() == Arm::Row ? Rows::Button(kRowPressed)
+                                        : F::Box(legs[g_leg].box);
+    };
 
     switch (g_step) {
     case Step::WaitReady:
@@ -340,9 +346,7 @@ void Tick(void* menu, bool shown) {
     case Step::Settle:
         // A held pointer needs no foreground window: the posted pointer is read back through the screens' own conversion
         // until it is on the control.
-        switch (PC::AimAtWidget(g_aim, WhichArm() == Arm::Tabs  ? TB::Tab(g_tabTarget)
-                                       : WhichArm() == Arm::Row ? Rows::Button(kRowPressed)
-                                                                : F::Box(legs[g_leg].box))) {
+        switch (PC::AimAtWidget(g_aim, pressed())) {
         case PC::Aimed::Wait:     return;
         case PC::Aimed::NoWindow: Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return;
         case PC::Aimed::On:
@@ -389,9 +393,10 @@ void Tick(void* menu, bool shown) {
 
     case Step::Down:
         if (WhichArm() != Arm::Tabs && WhichArm() != Arm::Row) g_before = F::Hides(legs[g_leg].box);
-        if (!PC::PostDown(g_aim)) {
-            Finish(RV::Outcome::Invalid, "the game window was not found to post to");
-            return;
+        switch (PC::PostDown(g_aim, pressed())) {
+        case PC::Pressed::Sent:     break;
+        case PC::Pressed::Moved:    Go(Step::Settle); return;
+        case PC::Pressed::NoWindow: Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return;
         }
         // The release is posted on the next tick: the press is the drill's own state, the messages reach the window in order.
         Go(Step::Up);

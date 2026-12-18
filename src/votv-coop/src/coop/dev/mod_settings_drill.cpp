@@ -551,14 +551,18 @@ void Tick() {
         return;
     }
 
-    case Step::Down:
+    case Step::Down: {
         StartLeg(leg);
-        if (!PC::PostDown(g_aim)) {
-            Finish(RV::Outcome::Invalid, "the game window was not found to post to");
-            return;
+        // The slider and the open popup were aimed at a point, which keeps no rect; every other leg at its widget.
+        const bool aimedAtPoint = leg == Leg::Slider || (leg == Leg::Combo && combo::PopupOpen());
+        switch (PC::PostDown(g_aim, aimedAtPoint ? nullptr : Target(leg))) {
+        case PC::Pressed::Sent:     break;
+        case PC::Pressed::Moved:    Go(Step::Settle); return;
+        case PC::Pressed::NoWindow: Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return;
         }
         Go(Step::Up);  // the up is posted next tick: the game reads posted messages, never the button state
         return;
+    }
 
     case Step::Up:
         if (!PC::PostUp(g_aim)) {

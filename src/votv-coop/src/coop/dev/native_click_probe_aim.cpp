@@ -1,10 +1,8 @@
 // coop/dev/native_click_probe_aim.cpp -- see coop/dev/native_click_probe_aim.h for WHY.
 //
-// The button sits in a 16x16 SizeBox at the bottom-left of the browser window's column (a vertical box), and is moved over
-// the column's rect by UWidget::SetRenderTranslation of the SizeBox: Slate's cached geometry carries the render transform, so
-// the button's own rect (the one the aim reads) and its hit test follow it. A place is reached open-loop (the translation
-// is the wanted shift over the measured abs/local scale) and the rect is read back after a few ticks, so the log says where
-// the button really was.
+// The button sits in a 16x16 SizeBox at the bottom-left of the browser window's column (a vertical box) and stays where the
+// layout puts it. Once it has laid out, the mapping's inputs and the current mapping at three client points are logged, then
+// the aim every drill uses walks the pointer onto the button and one press and release is posted.
 
 #include "coop/dev/native_click_probe_aim.h"
 
@@ -44,36 +42,12 @@ namespace NS = ui::native_screen;
 using ue_wrap::FVector2D;
 using ue_wrap::ParamFrame;
 
-constexpr int   kPlaces = 9;
-constexpr int   kCands = 3;
 constexpr float kBtnUnits = 16.f;
 constexpr int   kLayoutBound = 120;   // ticks for the button to lay out
-constexpr int   kMoveTicks = 6;       // ticks for a render translation to reach the cached geometry
 constexpr int   kHoverTicks = 8;      // Slate raises the hover on its own tick after a move
 constexpr int   kAimBound = 300;
 constexpr int   kHandledBound = 200;
-
-struct Place { const char* label; float fx, fy; };
-constexpr Place kPlace[kPlaces] = {{"top-left", 0.f, 0.f},   {"top-mid", 0.5f, 0.f},     {"top-right", 1.f, 0.f},
-                                   {"left-mid", 0.f, 0.5f},  {"centre", 0.5f, 0.5f},     {"right-mid", 1.f, 0.5f},
-                                   {"bottom-left", 0.f, 1.f}, {"bottom-mid", 0.5f, 1.f}, {"bottom-right", 1.f, 1.f}};
-constexpr const char* kCandName[kCands] = {"current", "B", "C"};
-
-// What one point did at one place.
-struct Cand {
-    bool        ran = false;       // a point was computed and tried
-    long        x = 0, y = 0;      // the client pixel posted
-    bool        rb = false;        // the readback (CursorInWidgetSpace) of that pixel answered
-    long        rbx = 0, rby = 0;
-    bool        hov = false;
-    bool        clicked = false;
-    const char* note = "";
-};
-struct Row {
-    FVector2D tl{}, sz{};
-    float     scale = 0.f;
-    Cand      c[kCands];
-};
+constexpr float kIdentityTol = 0.5f;  // pixels: abs minus the client origin against the client point
 
 // The mapping's inputs, read once.
 struct Inputs {
@@ -90,7 +64,7 @@ struct Inputs {
     bool      toViewport = false;    // AbsoluteToViewport resolved with the parameter names below
 };
 
-enum class Ph { Idle, Layout, Place, Move, Aim, Hover, Up, Handled, Done };
+enum class Ph { Idle, Layout, Aim, Hover, Up, Handled, Done };
 
 Inputs      g_in;
 Ph          g_ph = Ph::Idle;
@@ -98,15 +72,15 @@ void*       g_panel = nullptr;
 void*       g_box = nullptr;
 void*       g_btn = nullptr;
 const char* g_why = "";
-int         g_place = 0;
-int         g_cand = 0;
 int         g_waited = 0;
 int         g_clicks = 0, g_hovers = 0;
 int         g_clicksBefore = 0, g_hoversBefore = 0;
 PC::Aim     g_aim;
 FVector2D   g_colTl{}, g_colSz{}, g_btnTl0{}, g_btnSz{};
 float       g_scale = 0.f;
-Row         g_row[kPlaces];
+bool        g_identity = false;   // the current mapping is the identity at all three sampled client points
+bool        g_hov = false;
+bool        g_clicked = false;
 
 // AbsoluteToViewport, resolved once.
 void*          g_slateCdo = nullptr;
@@ -200,40 +174,6 @@ bool ResolveAbsoluteToViewport() {
     return g_a2vIn && g_a2vPixel && g_a2vView && f.ParamOffset(L"WorldContextObject") >= 0;
 }
 
-bool AbsoluteToViewport(const FVector2D& abs, FVector2D& pixel, FVector2D& view) {
-    if (!g_a2vFn || !g_slateCdo) return false;
-    ParamFrame f(g_a2vFn);
-    f.Set<void*>(L"WorldContextObject", E::GetWorldContext());
-    f.Set<FVector2D>(g_a2vIn, abs);
-    if (!ue_wrap::Call(g_slateCdo, f)) return false;
-    pixel = f.Get<FVector2D>(g_a2vPixel);
-    view = f.Get<FVector2D>(g_a2vView);
-    return true;
-}
-
-// CANDIDATE B. Slate's absolute space shows the whole client area through the viewport widget: a client pixel p lands at
-//   abs = geometry.topLeft + p * (geometry.absSize / clientSize)
-// (the offset is the viewport widget's own origin, so a window placed away from the desktop's origin cancels out; the scale
-// is what a viewport that is not the client's size, or a UI scale, puts between the two). Its inverse is what is computed.
-bool AbsToClient(const FVector2D& abs, long& cx, long& cy) {
-    if (!g_in.geom || !g_in.client || g_in.gAbs.X < 1.f || g_in.gAbs.Y < 1.f) return false;
-    cx = std::lround((abs.X - g_in.gTl.X) * static_cast<float>(g_in.cw) / g_in.gAbs.X);
-    cy = std::lround((abs.Y - g_in.gTl.Y) * static_cast<float>(g_in.ch) / g_in.gAbs.Y);
-    return true;
-}
-
-// CANDIDATE C. AbsoluteToViewport turns the absolute point into a pixel of the GAME VIEWPORT (the engine's own inverse of
-// the transform LocalToViewport applies); the viewport's pixels are the client's only when the two are the same size, so the
-// pixel is scaled by clientSize / viewportSize.
-bool AbsToClientViaViewport(const FVector2D& abs, long& cx, long& cy, FVector2D& pixel) {
-    FVector2D view{};
-    if (!g_in.toViewport || !g_in.client || !g_in.vp || g_in.vpSize.X < 1.f || g_in.vpSize.Y < 1.f) return false;
-    if (!AbsoluteToViewport(abs, pixel, view)) return false;
-    cx = std::lround(pixel.X * static_cast<float>(g_in.cw) / g_in.vpSize.X);
-    cy = std::lround(pixel.Y * static_cast<float>(g_in.ch) / g_in.vpSize.Y);
-    return true;
-}
-
 bool IsHovered(void* w) {
     void* f = R::FindDispatchFunction(R::ClassOf(w), L"IsHovered", nullptr);
     if (!f) return false;
@@ -273,18 +213,23 @@ void LogInputs() {
                   g_a2vView ? g_a2vView : L"-");
     UE_LOGW("%s", line);
     // The current mapping at the client's corners and middle: what ScreenToWidgetAbsolute answers for a known client pixel.
+    // It is the identity when the answer minus the client origin is the client pixel itself.
     const long pts[3][2] = {{0, 0}, {g_in.cw / 2, g_in.ch / 2}, {g_in.cw, g_in.ch}};
     std::string cur;
+    g_identity = g_in.client;
     for (const auto& p : pts) {
         FVector2D out{};
         const bool ok = U::CursorToWidgetAbsolute(FVector2D{static_cast<float>(p[0]), static_cast<float>(p[1])}, out);
+        g_identity = g_identity && ok && std::fabs(out.X - static_cast<float>(g_in.ox + p[0])) <= kIdentityTol &&
+                     std::fabs(out.Y - static_cast<float>(g_in.oy + p[1])) <= kIdentityTol;
         char b[96];
         std::snprintf(b, sizeof(b), " client(%ld,%ld)->abs%s", p[0], p[1], V2(ok, out).c_str());
         cur += b;
     }
-    UE_LOGW("[native_click_probe] aim current mapping:%s | column abs=(%.1f,%.1f) size=(%.1f,%.1f) | button natural abs="
-            "(%.1f,%.1f) size=(%.1f,%.1f) abs/local=%.4f",
-            cur.c_str(), g_colTl.X, g_colTl.Y, g_colSz.X, g_colSz.Y, g_btnTl0.X, g_btnTl0.Y, g_btnSz.X, g_btnSz.Y, g_scale);
+    UE_LOGW("[native_click_probe] aim current mapping:%s identity=%s | column abs=(%.1f,%.1f) size=(%.1f,%.1f) | button "
+            "natural abs=(%.1f,%.1f) size=(%.1f,%.1f) abs/local=%.4f",
+            cur.c_str(), g_identity ? "yes" : "no", g_colTl.X, g_colTl.Y, g_colSz.X, g_colSz.Y, g_btnTl0.X, g_btnTl0.Y,
+            g_btnSz.X, g_btnSz.Y, g_scale);
 }
 
 void ReadInputs() {
@@ -316,55 +261,22 @@ void ReadInputs() {
     g_in.toViewport = ResolveAbsoluteToViewport();
 }
 
-std::string CandText(const Cand& c) {
-    if (!c.ran) return std::string("n/a(") + c.note + ")";
-    char b[256];
-    std::snprintf(b, sizeof(b), "client=(%ld,%ld) readback=%s hov=%d clicked=%d%s%s", c.x, c.y,
-                  c.rb ? (std::to_string(c.rbx) + "," + std::to_string(c.rby)).c_str() : "unread", c.hov ? 1 : 0, c.clicked ? 1 : 0,
-                  *c.note ? " " : "", c.note);
-    return b;
-}
-
-void LogRow(int i) {
-    const Row& r = g_row[i];
-    UE_LOGW("[native_click_probe] aim %d/%d %s: rect abs=(%.1f,%.1f) size=(%.1f,%.1f) moved=(%.1f,%.1f) | current: %s | B: %s | C: %s",
-            i + 1, kPlaces, kPlace[i].label, r.tl.X, r.tl.Y, r.sz.X, r.sz.Y, r.tl.X - g_btnTl0.X, r.tl.Y - g_btnTl0.Y,
-            CandText(r.c[0]).c_str(), CandText(r.c[1]).c_str(), CandText(r.c[2]).c_str());
-}
-
-bool Read(Row& r) {
-    ue_wrap::FVector2D tl{}, sz{};
-    float scale = 0.f;
-    if (!U::WidgetScreenRect(g_btn, tl, sz, &scale) || sz.X < 1.f || sz.Y < 1.f) return false;
-    r.tl = tl;
-    r.sz = sz;
-    r.scale = scale;
-    return true;
-}
-
-// The next point at this place, or the next place.
-void NextCand() {
-    g_waited = 0;
-    if (++g_cand < kCands) { g_ph = Ph::Aim; return; }
-    LogRow(g_place);
-    ++g_place;
-    g_cand = 0;
-    if (g_place >= kPlaces) {
-        g_ph = Ph::Done;
-        char s[96];
-        Summary(s, sizeof(s));
-        UE_LOGW("[native_click_probe] aim done: clicks completed on the button, per point: %s", s);
-        return;
-    }
-    g_ph = Ph::Place;
+// The one click's outcome, logged with where it was posted and what the pointer read back there.
+void Finish(const char* note) {
+    long hx = 0, hy = 0;
+    const bool rb = NS::CursorInWidgetSpace(hx, hy);
+    UE_LOGW("[native_click_probe] aim done: identity=%s clicked=%d | client=(%ld,%ld) readback=%s hov=%d%s%s",
+            g_identity ? "yes" : "no", g_clicked ? 1 : 0, g_aim.x, g_aim.y,
+            rb ? (std::to_string(hx) + "," + std::to_string(hy)).c_str() : "unread", g_hov ? 1 : 0, *note ? " " : "", note);
+    g_ph = Ph::Done;
 }
 
 }  // namespace
 
 bool Begin(void* panel, const char** why) {
     g_ph = Ph::Idle;
-    g_place = g_cand = g_waited = g_clicks = g_hovers = 0;
-    for (Row& r : g_row) r = Row{};
+    g_waited = g_clicks = g_hovers = 0;
+    g_identity = g_hov = g_clicked = false;
     g_why = "";
     void* boxCls = R::FindClass(L"SizeBox");
     void* btnCls = R::FindClass(L"Button");
@@ -400,106 +312,56 @@ Result Tick(void* panel) {
 
     switch (g_ph) {
         case Ph::Layout: {
-            Row r;
-            FVector2D ctl{}, csz{};
-            if (Read(r) && U::WidgetScreenRect(g_panel, ctl, csz) && csz.X >= 1.f && csz.Y >= 1.f && r.scale > 0.f) {
-                g_btnTl0 = r.tl;
-                g_btnSz = r.sz;
-                g_scale = r.scale;
+            FVector2D tl{}, sz{}, ctl{}, csz{};
+            float scale = 0.f;
+            if (U::WidgetScreenRect(g_btn, tl, sz, &scale) && sz.X >= 1.f && sz.Y >= 1.f && scale > 0.f &&
+                U::WidgetScreenRect(g_panel, ctl, csz) && csz.X >= 1.f && csz.Y >= 1.f) {
+                g_btnTl0 = tl;
+                g_btnSz = sz;
+                g_scale = scale;
                 g_colTl = ctl;
                 g_colSz = csz;
                 ReadInputs();
                 LogInputs();
-                g_ph = Ph::Place;
+                g_waited = 0;
+                PC::Forget(g_aim);
+                g_ph = Ph::Aim;
                 return Result::Running;
             }
             if (++g_waited >= kLayoutBound) return invalid("the button never laid out");
             return Result::Running;
         }
 
-        case Ph::Place: {
-            // The wanted top-left, over the column's rect; the shift is made in the widget's own units.
-            const Place& p = kPlace[g_place];
-            const float tx = g_colTl.X + p.fx * (g_colSz.X > g_btnSz.X ? g_colSz.X - g_btnSz.X : 0.f);
-            const float ty = g_colTl.Y + p.fy * (g_colSz.Y > g_btnSz.Y ? g_colSz.Y - g_btnSz.Y : 0.f);
-            if (!U::SetRenderTranslation(g_box, FVector2D{(tx - g_btnTl0.X) / g_scale, (ty - g_btnTl0.Y) / g_scale}))
-                return invalid("SetRenderTranslation did not run");
-            g_waited = 0;
-            g_ph = Ph::Move;
-            return Result::Running;
-        }
-
-        case Ph::Move:
-            if (++g_waited < kMoveTicks) return Result::Running;
-            if (!Read(g_row[g_place])) return invalid("the button's rect was not readable after the move");
-            g_cand = 0;
-            g_waited = 0;
-            PC::Forget(g_aim);
-            g_ph = Ph::Aim;
-            return Result::Running;
-
-        case Ph::Aim: {
-            Row& row = g_row[g_place];
-            Cand& c = row.c[g_cand];
-            if (g_cand == 0) {
-                switch (PC::AimAtWidget(g_aim, g_btn)) {
-                    case PC::Aimed::NoWindow: return invalid("the game window was not found to post to");
-                    case PC::Aimed::Wait:
-                        if (++g_waited >= kAimBound) { c.ran = false; c.note = "the aim never reached the button"; NextCand(); }
-                        return Result::Running;
-                    case PC::Aimed::On:
-                        c.ran = true;
-                        c.x = g_aim.x;
-                        c.y = g_aim.y;
-                        break;
-                }
-            } else {
-                // The rect is read again: this is where the button is now, in the space the readback uses.
-                if (!Read(row)) return invalid("the button's rect was not readable");
-                const FVector2D abs{row.tl.X + row.sz.X * 0.5f, row.tl.Y + row.sz.Y * 0.5f};
-                long x = 0, y = 0;
-                bool ok;
-                if (g_cand == 1) {
-                    ok = AbsToClient(abs, x, y);
-                    if (!ok) c.note = "the viewport widget's geometry or the client rect was unread";
-                } else {
-                    FVector2D pixel{};
-                    ok = AbsToClientViaViewport(abs, x, y, pixel);
-                    if (!ok) c.note = "AbsoluteToViewport or the viewport size was unavailable";
-                }
-                if (!ok) { c.ran = false; NextCand(); return Result::Running; }
-                PC::Forget(g_aim);
-                if (!PC::Move(g_aim, x, y)) return invalid("the game window was not found to post to");
-                c.ran = true;
-                c.x = x;
-                c.y = y;
+        case Ph::Aim:
+            switch (PC::AimAtWidget(g_aim, g_btn)) {
+                case PC::Aimed::NoWindow: return invalid("the game window was not found to post to");
+                case PC::Aimed::Wait:
+                    if (++g_waited >= kAimBound) return invalid("the aim never reached the button");
+                    return Result::Running;
+                case PC::Aimed::On:
+                    g_hoversBefore = g_hovers;
+                    g_waited = 0;
+                    g_ph = Ph::Hover;
+                    return Result::Running;
             }
-            g_hoversBefore = g_hovers;
-            g_waited = 0;
-            g_ph = Ph::Hover;
             return Result::Running;
-        }
 
-        case Ph::Hover: {
+        case Ph::Hover:
             if (++g_waited < kHoverTicks) return Result::Running;
-            Cand& c = g_row[g_place].c[g_cand];
-            long hx = 0, hy = 0;
-            c.rb = NS::CursorInWidgetSpace(hx, hy);
-            c.rbx = hx;
-            c.rby = hy;
-            c.hov = g_hovers > g_hoversBefore || IsHovered(g_btn);
-            if (!c.hov) {
+            g_hov = g_hovers > g_hoversBefore || IsHovered(g_btn);
+            if (!g_hov) {
                 // A point Slate did not hover on is not pressed: whatever sits under it would take the click.
-                c.clicked = false;
-                c.note = "no hover: not pressed";
-                NextCand();
+                Finish("no hover: not pressed");
                 return Result::Running;
             }
             g_clicksBefore = g_clicks;
-            if (!PC::PostDown(g_aim)) return invalid("the game window was not found to post to");
+            switch (PC::PostDown(g_aim, g_btn)) {
+                case PC::Pressed::Sent:     break;
+                case PC::Pressed::Moved:    g_waited = 0; g_ph = Ph::Aim; return Result::Running;
+                case PC::Pressed::NoWindow: return invalid("the game window was not found to post to");
+            }
             g_ph = Ph::Up;
             return Result::Running;
-        }
 
         case Ph::Up:
             if (!PC::PostUp(g_aim)) return invalid("the game window was not found to post to");
@@ -508,13 +370,11 @@ Result Tick(void* panel) {
             return Result::Running;
 
         case Ph::Handled: {
-            Cand& c = g_row[g_place].c[g_cand];
             const bool seen = g_clicks > g_clicksBefore;
             // The effect is judged first, and the click asked about only while it is missing, as posted_click documents.
             if (seen || PC::ClickHandled(g_aim) || ++g_waited >= kHandledBound) {
-                c.clicked = g_clicks > g_clicksBefore;
-                if (!c.clicked && !seen && g_waited >= kHandledBound) c.note = "the release was never handled";
-                NextCand();
+                g_clicked = seen;
+                Finish(!seen && g_waited >= kHandledBound ? "the release was never handled" : "");
             }
             return Result::Running;
         }
@@ -541,21 +401,10 @@ void Forget() {
 
 void Summary(char* out, size_t size) {
     if (g_ph != Ph::Done) {
-        std::snprintf(out, size, "INVALID (%d of %d places)", g_place, kPlaces);
+        std::snprintf(out, size, "INVALID");
         return;
     }
-    char part[kCands][16];
-    for (int k = 0; k < kCands; ++k) {
-        bool any = false;
-        int n = 0;
-        for (const Row& r : g_row) {
-            any = any || r.c[k].ran;
-            n += r.c[k].clicked ? 1 : 0;
-        }
-        if (any) std::snprintf(part[k], sizeof(part[k]), "%d", n);
-        else std::snprintf(part[k], sizeof(part[k]), "n/a");
-    }
-    std::snprintf(out, size, "%s/%s/%s of %d", part[0], part[1], part[2], kPlaces);
+    std::snprintf(out, size, "identity=%s, clicked=%d", g_identity ? "yes" : "no", g_clicked ? 1 : 0);
 }
 
 }  // namespace coop::dev::native_click_probe_aim
