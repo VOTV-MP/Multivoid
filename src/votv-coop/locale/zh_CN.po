@@ -621,9 +621,6 @@ msgstr "这里还没有工具 -- 近期推出。"
 msgid "Nobody in the registry yet (players are recorded when they join)."
 msgstr "名单里还没有人（玩家加入时才会记录）。"
 
-msgid "Off = other players no longer see the floating name and health bar over your head, including players who join later. Remembered for next time."
-msgstr ""
-
 msgid "Off by default; persists across sessions."
 msgstr ""
 

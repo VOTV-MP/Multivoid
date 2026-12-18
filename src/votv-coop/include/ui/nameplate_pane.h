@@ -1,8 +1,7 @@
-// ui/nameplate_pane.h -- the F1 > Appearance > Nameplate content pane: whether other players see this player's
-// nameplate, and the colour of this player's nickname.
+// ui/nameplate_pane.h -- the F1 > Appearance > Nameplate content pane: the colour of this player's nickname.
 //
-// Both are SYNCED preferences (a live change plus the Join byte or colour field for late joiners) and persisted in
-// multivoid.ini. Render thread.
+// A SYNCED preference (a live change plus the Join colour field for late joiners) persisted in multivoid.ini. Whether other
+// players see the nameplate is a row of Settings > Multiplayer interface. Render thread.
 
 #pragma once
 

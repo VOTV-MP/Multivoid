@@ -1451,9 +1451,6 @@ msgstr "[[ON]]"
 msgid "Off"
 msgstr "[[Off]]"
 
-msgid "Off = other players no longer see the floating name and health bar over your head, including players who join later. Remembered for next time."
-msgstr "[[Off = other players no longer see the floating name and health bar over your head, including players who join later. Remembered for next time.]]"
-
 msgid "Off by default; persists across sessions."
 msgstr "[[Off by default; persists across sessions.]]"
 

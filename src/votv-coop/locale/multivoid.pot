@@ -1858,10 +1858,6 @@ msgstr ""
 msgid "Off"
 msgstr ""
 
-#: src/ui/nameplate_pane.cpp
-msgid "Off = other players no longer see the floating name and health bar over your head, including players who join later. Remembered for next time."
-msgstr ""
-
 #: src/ui/net_stats_panel.cpp
 msgid "Off by default; persists across sessions."
 msgstr ""
@@ -2366,7 +2362,7 @@ msgstr ""
 msgid "Show in server browser"
 msgstr ""
 
-#: include/ui/mod_settings/mod_settings_rows.inc src/ui/nameplate_pane.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Show my nameplate to other players"
 msgstr ""
 

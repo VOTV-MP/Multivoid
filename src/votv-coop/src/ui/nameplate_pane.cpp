@@ -5,7 +5,6 @@
 #include "l10n/l10n.h"
 
 #include "coop/config/config.h"
-#include "coop/player/nameplate.h"
 #include "coop/player/nick_color.h"
 #include "ui/f1_search.h"
 #include "ui/scale.h"
@@ -20,10 +19,6 @@ namespace {
 using ui::scale::S;
 
 const ui::f1_search::Entry kSearch[] = {
-    {"Appearance", "Nameplate", "nameplate", L10N_MARK("Show my nameplate to other players"),
-     L10N_MARK("Off = other players no longer see the floating name and health bar over your head, including players "
-               "who join later. Remembered for next time."),
-     "floating tag name tag over head overhead hide stop health bar"},
     {"Appearance", "Nameplate", "nickname_color", L10N_MARK("Nickname color"),
      L10N_MARK("Colors your nickname wherever it shows (nameplate, chat, player list) for every other player, "
                "including players who join later. Remembered for next time."),
@@ -33,21 +28,11 @@ const ui::f1_search::Registrar kSearchReg(kSearch);
 
 }  // namespace
 
-// The local player's plate-visibility preference. SYNCED (a live NameplateChange plus the
-// Join prefs byte for late joiners) and persisted (multivoid.ini nameplate=).
 void Render() {
-    bool on = coop::nameplate::LocalVisible();
-    if (ImGui::Checkbox(l10n::Label(l10n::T("Show my nameplate to other players"), "show_my_nameplate_to_other_players"), &on))
-        coop::config::SetValue(::coop::config_registry::rows::nameplate, on ? "1" : "0");
-    ui::f1_search::Anchor("nameplate");
-    ImGui::TextDisabled("%s", l10n::T("Off = other players no longer see the floating name and health bar over your "
-                                      "head, including players who join later. Remembered for next time."));
-
     // The local player's nick COLOUR preference. SYNCED (a live NickColorChange plus the Join
     // colour field for late joiners) and persisted (multivoid.ini nick_color=). Committed on a
     // debounce after the last edit rather than per drag frame, since each commit persists and
     // announces over the wire; the debounce and its reason are at the picker below.
-    ImGui::Spacing();
     ImGui::SeparatorText(l10n::Label(l10n::T("Nickname color"), "nickname_color"));
     ui::f1_search::Anchor("nickname_color");
     const uint32_t cur = coop::nick_color::LocalPacked();
