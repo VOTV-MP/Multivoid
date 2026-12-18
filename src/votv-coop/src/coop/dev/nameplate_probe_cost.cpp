@@ -16,7 +16,6 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/puppet_drive.h"
 #include "coop/player/remote_player.h"
-#include "coop/player/roster.h"
 #include "coop/props/prop_snapshot.h"
 #include "coop/save/join_window_baseline.h"
 #include "harness/screenshot.h"
@@ -426,11 +425,16 @@ void CostTick(coop::net::Session& session) {
     if (g_step == Step::Wait) {
         const uint64_t now = ::GetTickCount64();
         if (g_waitSince == 0) g_waitSince = now;
+        if (now - g_waitSince > kJoinBoundMs && g_joinedSince == 0) {
+            Abort(session.running() ? "the host never saw its client's join finish" : "the session never started, so its role is unknown");
+            return;
+        }
+        // The session's own role, known once it runs; the roster's flag follows a refresh and is false before the host has started.
+        if (!session.running()) return;
+        if (session.role() != coop::net::Role::Host) { Abort("the cost arm measures the host, and this peer is a client"); return; }
         if (!WorldReady()) return;
-        if (!coop::roster::LocalIsHost()) { Abort("the cost arm measures the host, and this peer is not it"); return; }
         if (!ClientJoined(session)) {
             g_joinedSince = 0;
-            if (now - g_waitSince > kJoinBoundMs) Abort("the host never saw its client's join finish");
             return;
         }
         if (g_joinedSince == 0) {
