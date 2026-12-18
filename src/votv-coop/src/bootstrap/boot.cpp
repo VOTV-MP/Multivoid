@@ -23,6 +23,7 @@
 #include "harness/compat_boot.h"  // the compat report's boot sections
 #include "harness/harness.h"
 #include "ue_wrap/core/caller_locals.h"
+#include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/game_build.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/hook.h"
@@ -186,6 +187,8 @@ DWORD WINAPI BootThread(LPVOID rawTag) {
     ue_wrap::caller_locals::RunSelftest();
     // A class's listing identity (a class unloaded, or loaded again at its address, answers another), on fakes.
     ue_wrap::object_index::RunSelftest();
+    // The wait for a class to load (an immediate call, a deferred one, a repeat, a reload, the bound), on fake classes.
+    ue_wrap::class_ready::RunSelftest();
     ui::game_build_dialog::RunSelftest();  // every variant of the popup's text formats
 
     // THE VERDICT IS A DECISION, NOT A LOG LINE.
