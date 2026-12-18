@@ -181,10 +181,8 @@ characters is baked at build time from the fonts that ship with the mod (`coop/t
 never read from the local machine's atlas, so peers agree about who collided even when one of
 them cannot draw the name.
 
-The nameplate is a widget of the game's own UI on the viewport, placed every tick at the
-screen projection of the puppet's head: nickname, ping, voice badge and a health bar, faded
-with distance (`coop/player/nameplate`, `ui/nameplate_widget`). The chat bubble over it is still
-drawn by the mod's overlay (`ui/hud`).
+The nameplate is a widget of the game's own UI, placed every tick at the projected head: nickname,
+ping, voice badge and a health bar, faded with distance (`coop/player/nameplate`, `ui/nameplate_widget`).
 A per-player preference hides your own plate from others, and a nickname colour is a per-player
 preference that every surface (plate, chat, scoreboard) reads from one store
 (`coop/player/nick_color`). The scoreboard renders a game-thread snapshot of the roster

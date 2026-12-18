@@ -9,7 +9,7 @@
 //   - its cached geometry's centre is within 40 px of the projected head's x, and above the head.
 // The head is converted into the same absolute space as the geometry (a windowed game's client origin is not the desktop's).
 // The first check that fails says FAIL and ends the drill: no later check is read. Every check holding says PASS, after one
-// SHOT-READY line with the plate on screen (run it with VOTVCOOP_RIG_RES=1280x720 for a picture to look at).
+// SHOT-READY line with the plate on screen (run it at 1280x720 for a picture to look at).
 // `rig: VERDICT nameplate PASS|FAIL|INVALID -- <what it read>`. INVALID when the client's plate never comes on screen inside
 // the view (180 s from both peers ready), or the plate was shown and never laid out (60 s): a time bound says INVALID only.
 // Red: the plate is added to the viewport and never placed, so it stays at the top-left corner, and the geometry check says FAIL.
