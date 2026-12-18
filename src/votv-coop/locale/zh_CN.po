@@ -248,9 +248,6 @@ msgstr ""
 msgid "Also refuse their address"
 msgstr ""
 
-msgid "Also refuses anyone connecting from the same address -- people who share their router or their provider's address are refused too. It only works on a direct connection: a player who comes through a relay is refused by their identity alone."
-msgstr ""
-
 msgid "As a client you see only what the host allows you."
 msgstr ""
 
@@ -363,9 +360,6 @@ msgstr "当前"
 msgid "Custom nickname color"
 msgstr "自定义昵称颜色"
 
-msgid "DIRECT"
-msgstr ""
-
 msgid "DISCONNECTED"
 msgstr ""
 
@@ -439,9 +433,6 @@ msgstr ""
 msgid "Keep line %1$d: %2$s"
 msgstr ""
 
-msgid "LAN"
-msgstr ""
-
 msgid "Last seen"
 msgstr ""
 
@@ -453,9 +444,6 @@ msgid "Left the session."
 msgstr ""
 
 msgid "Let players whose Multivoid build differs from this server's join -- an unofficial build when this server runs the official one, the official build when this server runs a modified one. Applies to the next joins; players already in stay."
-msgstr ""
-
-msgid "Link"
 msgstr ""
 
 msgid "Loading the world"
@@ -635,9 +623,6 @@ msgid "Please describe what happened (at least 20 characters)."
 msgstr ""
 
 msgid "Preview tile = <skin name>.png/.bmp beside the pak."
-msgstr ""
-
-msgid "RELAY"
 msgstr ""
 
 msgid "Read-only. The host's save sets the rules for everyone."

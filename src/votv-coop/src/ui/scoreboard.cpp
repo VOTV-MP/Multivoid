@@ -148,7 +148,7 @@ void Render() {
             // word as the id, and the hand-drawn header row below draws the bare text.
             const char* const wPlayer = l10n::T("Player");
             const char* const wMic    = l10n::T("Mic");
-            const char* const wLink   = l10n::T("Link");
+            const char* const wLink   = l10n::T("Connection");
             const char* const wPing   = l10n::T("Ping");
             const char* const wId     = l10n::T("ID");
             ImGui::TableSetupColumn(l10n::Label(wPlayer, "player"), ImGuiTableColumnFlags_WidthStretch);
@@ -156,10 +156,10 @@ void Render() {
             // per-player volume popup.
             if (voiceOn)
                 ImGui::TableSetupColumn(l10n::Label(wMic, "mic"), ImGuiTableColumnFlags_WidthFixed, S(40.0f));
-            // The connection: how this player reaches the session (LAN, direct, relay), or n/a on
+            // The connection: how this player reaches the session (local network, direct, relayed), or n/a on
             // the host row, whose traffic never crosses a socket. Host-measured and host-published,
             // so every board shows the same value for the same player.
-            ImGui::TableSetupColumn(l10n::Label(wLink, "link"), ImGuiTableColumnFlags_WidthFixed, S(84.0f));
+            ImGui::TableSetupColumn(l10n::Label(wLink, "link"), ImGuiTableColumnFlags_WidthFixed, S(112.0f));
             ImGui::TableSetupColumn(l10n::Label(wPing, "ping"), ImGuiTableColumnFlags_WidthFixed, S(66.0f));
             // The ID: the occupant's session number, host-issued and never reused within a session.
             // Not the slot, which names a seat rather than a person, and not shown on the
@@ -400,7 +400,7 @@ void Render() {
             if (ImGui::IsItemHovered())
                 ImGui::SetTooltip("%s", l10n::T("Also refuses anyone connecting from the same address -- people who share "
                                                 "their router or their provider's address are refused too. It only works "
-                                                "on a direct connection: a player who comes through a relay is refused by "
+                                                "on a player who is not relayed: a player who comes through a relay is refused by "
                                                 "their identity alone."));
             ImGui::Spacing();
             if (ImGui::Button(l10n::Label(l10n::Tc("hud", "Ban"), "ban"), ImVec2(S(110.f), 0))) {

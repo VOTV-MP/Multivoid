@@ -613,7 +613,7 @@ msgid "Also refuse their address"
 msgstr ""
 
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
-msgid "Also refuses anyone connecting from the same address -- people who share their router or their provider's address are refused too. It only works on a direct connection: a player who comes through a relay is refused by their identity alone."
+msgid "Also refuses anyone connecting from the same address -- people who share their router or their provider's address are refused too. It only works on a player who is not relayed: a player who comes through a relay is refused by their identity alone."
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
@@ -847,6 +847,10 @@ msgstr ""
 msgid "Connecting to %s"
 msgstr ""
 
+#: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
+msgid "Connection"
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Connection route"
 msgstr ""
@@ -987,10 +991,6 @@ msgstr ""
 msgid "Custom nickname color"
 msgstr ""
 
-#: src/ui/link_format.cpp
-msgid "DIRECT"
-msgstr ""
-
 #: src/ui/host_save_picker.cpp
 msgid "DIRECT (you forward a port)"
 msgstr ""
@@ -1009,6 +1009,10 @@ msgstr ""
 
 #: src/ui/dev_menu.cpp
 msgid "Developer tools are hidden. They are meant for people working on the mod."
+msgstr ""
+
+#: src/ui/link_format.cpp
+msgid "Direct"
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
@@ -1398,10 +1402,6 @@ msgstr ""
 msgid "Kick %s?"
 msgstr ""
 
-#: src/ui/link_format.cpp
-msgid "LAN"
-msgstr ""
-
 #: src/ui/admin_panel.cpp
 msgid "Last seen"
 msgstr ""
@@ -1443,10 +1443,6 @@ msgstr ""
 msgid "Let the players in this game use the host's cheat tools: spawn items, add or remove points and trigger events. Their requests are sent to the host, which checks and runs each one; the host's own tools are always its own. While it is on, players see Items, Economy and Events under Player tools, each use is logged on the host's machine and shown in its chat, players are offered only the safe events and no explosives, and story events and anything that moves players stay the host's alone. Off by default."
 msgstr ""
 
-#: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
-msgid "Link"
-msgstr ""
-
 #: src/ui/loading_screen.cpp
 msgid "Loading the world"
 msgstr ""
@@ -1454,6 +1450,10 @@ msgstr ""
 #: src/ui/host_save_picker.cpp
 #, c-format
 msgid "Lobby: %1$s%2$s  (max %3$d)"
+msgstr ""
+
+#: src/ui/link_format.cpp
+msgid "Local network"
 msgstr ""
 
 #: src/ui/world_rules_panel.cpp
@@ -2056,10 +2056,6 @@ msgstr ""
 msgid "RANDOM rep-tiered ariral prank (summonArirPrank)"
 msgstr ""
 
-#: src/ui/link_format.cpp
-msgid "RELAY"
-msgstr ""
-
 #: src/ui/voice_panel.cpp
 msgid "Radio"
 msgstr ""
@@ -2110,6 +2106,10 @@ msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Relay only"
+msgstr ""
+
+#: src/ui/link_format.cpp
+msgid "Relayed"
 msgstr ""
 
 #: src/ui/content_offer_dialog.cpp
@@ -3847,6 +3847,10 @@ msgstr ""
 
 #: src/ui/cheat_world_pane.cpp
 msgid "m"
+msgstr ""
+
+#: src/ui/link_format.cpp
+msgid "measuring..."
 msgstr ""
 
 #: src/ui/config_review_panel.cpp

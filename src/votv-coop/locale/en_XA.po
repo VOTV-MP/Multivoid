@@ -491,8 +491,8 @@ msgstr "[[Already at its default.]]"
 msgid "Also refuse their address"
 msgstr "[[Also refuse their address]]"
 
-msgid "Also refuses anyone connecting from the same address -- people who share their router or their provider's address are refused too. It only works on a direct connection: a player who comes through a relay is refused by their identity alone."
-msgstr "[[Also refuses anyone connecting from the same address -- people who share their router or their provider's address are refused too. It only works on a direct connection: a player who comes through a relay is refused by their identity alone.]]"
+msgid "Also refuses anyone connecting from the same address -- people who share their router or their provider's address are refused too. It only works on a player who is not relayed: a player who comes through a relay is refused by their identity alone."
+msgstr "[[Also refuses anyone connecting from the same address -- people who share their router or their provider's address are refused too. It only works on a player who is not relayed: a player who comes through a relay is refused by their identity alone.]]"
 
 msgid "Alt+F4 closes the game window, so it cannot be an event key."
 msgstr "[[Alt+F4 closes the game window, so it cannot be an event key.]]"
@@ -669,6 +669,9 @@ msgstr "[[Connecting to %1$s's game...]]"
 msgid "Connecting to %s"
 msgstr "[[Connecting to %s]]"
 
+msgid "Connection"
+msgstr "[[Connection]]"
+
 msgid "Connection route"
 msgstr "[[Connection route]]"
 
@@ -774,9 +777,6 @@ msgstr "[[Custom master server]]"
 msgid "Custom nickname color"
 msgstr "[[Custom nickname color]]"
 
-msgid "DIRECT"
-msgstr "[[DIRECT]]"
-
 msgid "DIRECT (you forward a port)"
 msgstr "[[DIRECT (you forward a port)]]"
 
@@ -791,6 +791,9 @@ msgstr "[[Day]]"
 
 msgid "Developer tools are hidden. They are meant for people working on the mod."
 msgstr "[[Developer tools are hidden. They are meant for people working on the mod.]]"
+
+msgid "Direct"
+msgstr "[[Direct]]"
 
 msgid "Direct or relay"
 msgstr "[[Direct or relay]]"
@@ -1093,9 +1096,6 @@ msgstr "[[Kerfur commands are not available right now.]]"
 msgid "Kick %s?"
 msgstr "[[Kick %s?]]"
 
-msgid "LAN"
-msgstr "[[LAN]]"
-
 msgid "Last seen"
 msgstr "[[Last seen]]"
 
@@ -1127,15 +1127,15 @@ msgstr "[[Let players whose Multivoid build differs from this server's join -- a
 msgid "Let the players in this game use the host's cheat tools: spawn items, add or remove points and trigger events. Their requests are sent to the host, which checks and runs each one; the host's own tools are always its own. While it is on, players see Items, Economy and Events under Player tools, each use is logged on the host's machine and shown in its chat, players are offered only the safe events and no explosives, and story events and anything that moves players stay the host's alone. Off by default."
 msgstr "[[Let the players in this game use the host's cheat tools: spawn items, add or remove points and trigger events. Their requests are sent to the host, which checks and runs each one; the host's own tools are always its own. While it is on, players see Items, Economy and Events under Player tools, each use is logged on the host's machine and shown in its chat, players are offered only the safe events and no explosives, and story events and anything that moves players stay the host's alone. Off by default.]]"
 
-msgid "Link"
-msgstr "[[Link]]"
-
 msgid "Loading the world"
 msgstr "[[Loading the world]]"
 
 #, c-format
 msgid "Lobby: %1$s%2$s  (max %3$d)"
 msgstr "[[Lobby: %1$s%2$s  (max %3$d)]]"
+
+msgid "Local network"
+msgstr "[[Local network]]"
 
 msgid "Lock unknown"
 msgstr "[[Lock unknown]]"
@@ -1595,9 +1595,6 @@ msgstr "[[Push to talk: hold your talk key to be heard. Open mic: you are heard 
 msgid "RANDOM rep-tiered ariral prank (summonArirPrank)"
 msgstr "[[RANDOM rep-tiered ariral prank (summonArirPrank)]]"
 
-msgid "RELAY"
-msgstr "[[RELAY]]"
-
 msgid "Radio"
 msgstr "[[Radio]]"
 
@@ -1636,6 +1633,9 @@ msgstr "[[Refused whenever they rejoin.]]"
 
 msgid "Relay only"
 msgstr "[[Relay only]]"
+
+msgid "Relayed"
+msgstr "[[Relayed]]"
 
 msgid "Remember for this server"
 msgstr "[[Remember for this server]]"
@@ -2969,6 +2969,9 @@ msgstr "[[locked: day %d]]"
 
 msgid "m"
 msgstr "[[m]]"
+
+msgid "measuring..."
+msgstr "[[measuring...]]"
 
 msgid "multivoid.ini could not be read"
 msgstr "[[multivoid.ini could not be read]]"

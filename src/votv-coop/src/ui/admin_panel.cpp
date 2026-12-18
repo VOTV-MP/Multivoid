@@ -205,7 +205,7 @@ void RenderOnlineSection(const coop::roster::Snapshot& rs) {
         // The name column is fixed: a stretch column is what the others leave it, and a row of buttons crushed it to
         // one letter. The width fits a normal nickname and the "other build" tag beside it.
         ImGui::TableSetupColumn(l10n::Label(l10n::T("Player"), "player"), ImGuiTableColumnFlags_WidthFixed, S(220.f));
-        ImGui::TableSetupColumn(l10n::Label(l10n::T("Link"), "link"), ImGuiTableColumnFlags_WidthFixed, S(72.f));
+        ImGui::TableSetupColumn(l10n::Label(l10n::T("Connection"), "link"), ImGuiTableColumnFlags_WidthFixed, S(112.f));
         ImGui::TableSetupColumn(l10n::Label(l10n::T("Ping"), "ping"), ImGuiTableColumnFlags_WidthFixed, S(52.f));
         ImGui::TableSetupColumn("##row_actions", ImGuiTableColumnFlags_WidthFixed, ButtonCellWidth(actionsText));
         ImGui::TableHeadersRow();
@@ -370,7 +370,7 @@ void RenderBanModal() {
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("%s", l10n::T("Also refuses anyone connecting from the same address -- people who share "
                                             "their router or their provider's address are refused too. It only works on "
-                                            "a direct connection: a player who comes through a relay is refused by their "
+                                            "a player who is not relayed: a player who comes through a relay is refused by their "
                                             "identity alone."));
         ImGui::Spacing();
         if (ImGui::Button(l10n::Label(l10n::Tc("f1", "Ban"), "ban"), ImVec2(S(110.f), 0))) {
