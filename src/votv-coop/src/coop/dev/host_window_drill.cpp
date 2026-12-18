@@ -531,13 +531,24 @@ void Tick(void* menu, bool browserShown) {
             return;
 
         case Press::StepBack:
-            // Back on step two hands the switcher to the hosting window.
-            if (HS::IsOpen() || !HW::IsOpen()) return;
+            // Back on step two hides it inside the message that carries the release, and hands the switcher to the hosting
+            // window: FAIL is said the moment that message has been handled and step two is still up.
+            if (HS::IsOpen()) {
+                if (PC::ClickHandled(g_aim))
+                    Finish(RV::Outcome::Fail, "a click on Back on step two was handled and step two is still open");
+                return;
+            }
+            if (!HW::IsOpen()) return;
             BeginPress(Press::HostBack);
             return;
 
         case Press::HostBack:
-            if (!PC::ClickHandled(g_aim)) return;
+            // Back on the hosting window hides it inside the message that carries the release.
+            if (HW::IsOpen()) {
+                if (PC::ClickHandled(g_aim))
+                    Finish(RV::Outcome::Fail, "a click on Back on the hosting window was handled and the window is still open");
+                return;
+            }
             Go(Step::WaitClosed);
             return;
 
