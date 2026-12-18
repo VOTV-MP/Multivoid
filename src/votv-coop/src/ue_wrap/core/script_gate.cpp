@@ -57,8 +57,8 @@ NameWatch g_nameList[kMaxKeyed];
 std::atomic<int> g_nameListCount{0};
 std::atomic<int> g_fnWatches{0};
 std::atomic<int> g_nameWatches{0};
-int g_fnKeyed = 0;
-int g_nameKeyed = 0;
+std::atomic<int> g_fnKeyed{0};
+std::atomic<int> g_nameKeyed{0};
 std::mutex g_regMutex;
 }  // namespace detail
 
@@ -335,7 +335,7 @@ namespace detail {
 // Registration under the mutex: an idempotent re-register re-enables the same slot; a new pair
 // takes the first empty slot of the probe chain. `enabled` false keeps an entry for a later re-register
 // without firing it. `slotOut`, when given, receives the entry's slot. Returns false when the chain is full.
-bool Register(Entry* table, std::atomic<int>& count, int& keyed, std::uint64_t key, int tag,
+bool Register(Entry* table, std::atomic<int>& count, std::atomic<int>& keyed, std::uint64_t key, int tag,
               PreFn pre, PostFn post, const wchar_t* name, const wchar_t* className,
               std::uint64_t classKey, bool enabled, int* slotOut) {
     for (int i = SlotOf(key), n = 0; n < kSlots; ++n, i = (i + 1) & (kSlots - 1)) {
@@ -349,12 +349,12 @@ bool Register(Entry* table, std::atomic<int>& count, int& keyed, std::uint64_t k
             return true;
         }
         if (k != 0) continue;
-        if (keyed >= kMaxKeyed) return false;
+        if (keyed.load(std::memory_order_relaxed) >= kMaxKeyed) return false;
         e.tag = tag; e.pre = pre; e.post = post; e.name = name;
         e.className = className; e.classKey = classKey;
         e.enabled.store(enabled, std::memory_order_relaxed);
         e.key.store(key, std::memory_order_release);   // published last: the reader sees a whole entry
-        ++keyed;
+        keyed.fetch_add(1, std::memory_order_relaxed);
         if (enabled) count.fetch_add(1, std::memory_order_release);
         if (slotOut) *slotOut = i;
         return true;
@@ -555,7 +555,7 @@ Stats GetStats() {
             w.state.load(std::memory_order_acquire) == static_cast<int>(NameState::Live))
             ++s.nameWatches;
     }
-    s.nameKeyed = g_nameKeyed;     // written under the registration lock, read unlocked by the perf probe (an int)
+    s.nameKeyed = g_nameKeyed.load(std::memory_order_relaxed);
     s.nameKeyedCap = kMaxKeyed;
     s.enabled = g_enabled.load(std::memory_order_relaxed);
     s.installed = g_installed.load(std::memory_order_relaxed);

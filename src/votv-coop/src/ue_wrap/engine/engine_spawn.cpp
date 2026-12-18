@@ -63,6 +63,13 @@ bool ResolveDestroy() {
     if (!g_destroyActorClass) g_destroyActorClass = R::FindClass(P::name::ActorClassName);
     if (g_destroyActorClass && !g_destroyActorFn)
         g_destroyActorFn = R::FindFunction(g_destroyActorClass, P::name::DestroyActorFn);
+    if (!g_destroyActorFn) {
+        static bool sSaid = false;
+        if (!sSaid) {
+            sSaid = true;
+            UE_LOGE("engine: DestroyActor unresolved (actor class=%p) -- no actor is destroyed", g_destroyActorClass);
+        }
+    }
     return g_destroyActorFn != nullptr;
 }
 
@@ -70,6 +77,7 @@ bool ResolveDestroy() {
 
 void* SpawnActor(void* actorClass, const FVector& location, bool inertPawn, BeforeFinishFn beforeFinish,
                  void* ctx) {
+    UE_ASSERT_GAME_THREAD("engine::SpawnActor");
     UE_ASSERT(!object_index::InDrain());
     if (!actorClass) return nullptr;
     if (!ResolveSpawn()) {
@@ -136,6 +144,7 @@ void* SpawnActor(void* actorClass, const FVector& location, bool inertPawn, Befo
 
 void* BeginDeferredSpawn(void* actorClass, const FVector& location, const FRotator& rotation, uint8_t collision,
                          const FVector* scale) {
+    UE_ASSERT_GAME_THREAD("engine::BeginDeferredSpawn");
     UE_ASSERT(!object_index::InDrain());
     if (!actorClass) return nullptr;
     if (!ResolveSpawn()) {
@@ -159,6 +168,7 @@ void* BeginDeferredSpawn(void* actorClass, const FVector& location, const FRotat
 }
 
 bool FinishDeferredSpawn(void* actor, const FVector& location, const FRotator& rotation, const FVector* scale) {
+    UE_ASSERT_GAME_THREAD("engine::FinishDeferredSpawn");
     UE_ASSERT(!object_index::InDrain());
     if (!actor || !ResolveSpawn()) return false;
     FTransform xform = MakeTransform(location, rotation);
@@ -174,6 +184,7 @@ bool FinishDeferredSpawn(void* actor, const FVector& location, const FRotator& r
 }
 
 bool DestroyActor(void* actor) {
+    UE_ASSERT_GAME_THREAD("engine::DestroyActor");
     UE_ASSERT(!object_index::InDrain());
     if (!actor || !ResolveDestroy()) return false;
     ParamFrame f(g_destroyActorFn);  // K2_DestroyActor: no params

@@ -68,8 +68,8 @@ extern NameWatch g_nameList[kMaxKeyed];
 extern std::atomic<int> g_nameListCount;
 extern std::atomic<int> g_fnWatches;      // enabled exact watches
 extern std::atomic<int> g_nameWatches;    // enabled name watches
-extern int g_fnKeyed;                    // keyed slots, under the registration mutex
-extern int g_nameKeyed;
+extern std::atomic<int> g_fnKeyed;       // keyed slots, written under the registration mutex
+extern std::atomic<int> g_nameKeyed;
 extern std::mutex g_regMutex;   // registration only; never on the call path
 
 inline std::uint64_t HashKey(std::uint64_t key) {
@@ -103,7 +103,7 @@ template <class T> inline T Read(const void* base, size_t off) {
     T v; std::memcpy(&v, reinterpret_cast<const std::uint8_t*>(base) + off, sizeof(T)); return v;
 }
 
-bool Register(Entry* table, std::atomic<int>& count, int& keyed, std::uint64_t key, int tag, PreFn pre,
+bool Register(Entry* table, std::atomic<int>& count, std::atomic<int>& keyed, std::uint64_t key, int tag, PreFn pre,
               PostFn post, const wchar_t* name, const wchar_t* className, std::uint64_t classKey,
               bool enabled = true, int* slotOut = nullptr);
 bool Retire(Entry* table, std::atomic<int>& count, std::uint64_t key, int tag, PreFn pre, PostFn post,
