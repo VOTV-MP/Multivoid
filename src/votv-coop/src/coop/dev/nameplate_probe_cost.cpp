@@ -251,7 +251,7 @@ void Finish() {
         n += std::snprintf(sum + n, sizeof(sum) - static_cast<size_t>(n), " %s %.2f/%.2f", kPhases[i].name, g_result[i].mean,
                            g_result[i].p95);
     if (restored) Pass("%s", sum);
-    else Pass("%s; the frame settings were not given back", sum);
+    else Invalid("%s; the frame settings were not given back", sum);
 }
 
 // ---- the steps -----------------------------------------------------------------------------------------------------------------

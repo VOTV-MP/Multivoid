@@ -54,6 +54,16 @@ void Pass(const char* fmt, ...) {
     coop::rig_verdict::Say(kTag, coop::rig_verdict::Outcome::Pass, "%s", why);
 }
 
+void Fail(const char* fmt, ...) {
+    char why[384];
+    va_list args;
+    va_start(args, fmt);
+    std::vsnprintf(why, sizeof(why), fmt, args);
+    va_end(args);
+    UE_LOGE("[nameplate_probe] FAIL -- %s", why);
+    coop::rig_verdict::Say(kTag, coop::rig_verdict::Outcome::Fail, "%s", why);
+}
+
 void Invalid(const char* fmt, ...) {
     char why[384];
     va_list args;

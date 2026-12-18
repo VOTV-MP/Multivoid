@@ -53,6 +53,16 @@ bool g_rowChanged[kRows] = {};
 // to left between the two Latin letters: A, then nun qof het shin read from the left, then B. The shot shows which it drew.
 const wchar_t* const kMixed = L"A \u05E9\u05D7\u05E7\u05DF B";
 
+// The scripts font_fallback gives a system face (its face table): the rows whose width must change when the run-time font
+// draws them where font_ui drew boxes.
+constexpr const char* kCovered[] = {"Greek", "Arabic", "Hebrew", "Thai", "Devanagari", "Emoji"};
+constexpr int kCoveredCount = static_cast<int>(sizeof(kCovered) / sizeof(kCovered[0]));
+bool IsCovered(const char* script) {
+    for (const char* const c : kCovered)
+        if (std::strcmp(script, c) == 0) return true;
+    return false;
+}
+
 // ---- the panel ---------------------------------------------------------------------------------------------------------------
 
 // A row of four cells: a label, then three samples, drawn in font_ui, the run-time font and Roboto. `texts` is what each
@@ -136,7 +146,8 @@ void Remove() {
 
 void Say() {
     static const char* const kColumn[3] = {"font_ui", "runtime", "Roboto"};
-    int unread = 0, changed = 0;
+    int unread = 0, changed = 0, coveredChanged = 0;
+    bool latinDiffers = false;
     for (int i = 0; i < kRows; ++i) {
         const Script& s = kScripts[i];
         float w[3] = {};
@@ -149,6 +160,8 @@ void Say() {
         }
         g_rowChanged[i] = w[1] != w[0];
         if (g_rowChanged[i]) ++changed;
+        if (std::strcmp(s.name, "Latin") == 0) latinDiffers = g_rowChanged[i];
+        if (g_rowChanged[i] && IsCovered(s.name)) ++coveredChanged;
     }
     for (int f = 0; f < 3; ++f) {
         ue_wrap::FVector2D sz{};
@@ -167,8 +180,20 @@ void Say() {
         Invalid("the screenshot of the fallback panel was not saved");
         return;
     }
-    Pass("fallback: %d of %d rows draw at another width than in font_ui (%d sizes unread), shot saved", changed, kRows,
-         unread);
+    // The font must leave the base font's own glyphs as they were (the Latin row draws at the same width in both columns),
+    // and must draw something else for the scripts the base font lacks (at least one covered row changes width).
+    if (latinDiffers) {
+        Fail("fallback: the Latin row draws at another width in the run-time font than in font_ui (%d sizes unread)", unread);
+        return;
+    }
+    if (coveredChanged == 0) {
+        Invalid("fallback: no row of the %d covered scripts drew at another width than in font_ui (%d sizes unread)",
+                kCoveredCount, unread);
+        return;
+    }
+    Pass("fallback: Latin as before, %d of the %d covered scripts and %d of %d rows draw at another width than in font_ui "
+         "(%d sizes unread), shot saved",
+         coveredChanged, kCoveredCount, changed, kRows, unread);
 }
 
 }  // namespace

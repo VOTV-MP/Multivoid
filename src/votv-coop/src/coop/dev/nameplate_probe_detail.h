@@ -18,6 +18,7 @@ namespace coop::dev::nameplate_probe::detail {
 void Fact(const char* fmt, ...);
 // The verdict, said once and ending the probe (a second one is dropped by the rig's latch).
 void Pass(const char* fmt, ...);
+void Fail(const char* fmt, ...);
 void Invalid(const char* fmt, ...);
 
 // The arms: glyphs and fallback from the frame tail, cost with the session, each while the row selects it.

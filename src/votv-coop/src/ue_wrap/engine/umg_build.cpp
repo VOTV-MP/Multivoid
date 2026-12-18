@@ -666,9 +666,9 @@ bool StyleTextBlock(void* textBlock, int32_t fontSize, const FLinearColor& color
     }
     auto* d = reinterpret_cast<uint8_t*>(textBlock);
     auto* font = d + P::off::UTextBlock_Font;
-    // The menu font is loaded whenever the menu is up; if it somehow is not, leave whatever the
-    // block already has rather than fall back to a different face, since a wrong font is a
-    // visible defect and a default one a silent one.
+    // The menu font is loaded whenever the menu is up; if it is not, the block keeps the font it
+    // has (a wrong font is a visible defect, a default one a silent one). Whichever font the
+    // block carries then gets the system's faces behind it.
     if (sFont) *reinterpret_cast<void**>(font) = sFont;
     ue_wrap::font_fallback::WrapFontInfo(font);
     *reinterpret_cast<int32_t*>(font + P::off::FSlateFontInfo_Size) = fontSize;

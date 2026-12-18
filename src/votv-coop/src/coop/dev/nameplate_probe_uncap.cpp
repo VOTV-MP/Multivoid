@@ -3,8 +3,8 @@
 //
 // Five holders are lifted: the console's frame limit (t.MaxFPS), vsync (r.VSync) and the present interval (rhi.SyncInterval, the
 // swap chain's own vsync), the engine's frame-rate smoothing and fixed frame rate (UEngine::bSmoothFrameRate, bUseFixedFrameRate),
-// and the game settings' own limit (UGameUserSettings::FrameRateLimit). Two more are only read and logged, so a run that stays
-// capped says which of them stood in its way.
+// and the game settings' own limit (UGameUserSettings::FrameRateLimit, written only when it is not zero). Two more are only
+// read and logged, so a run that stays capped says which of them stood in its way.
 
 #include "nameplate_probe_detail.h"
 
