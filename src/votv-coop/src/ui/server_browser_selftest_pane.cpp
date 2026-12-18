@@ -45,11 +45,11 @@ Move Run(int step, const Frame& f) {
             if (!h || !U::WidgetScreenRect(h, tl, sz) || sz.X < 1.f || sz.Y < 1.f) {
                 UE_LOGE("server_browser_native: MORE INFO FAIL -- the More info header has no usable rect to click (%p %.0fx%.0f).",
                         h, sz.X, sz.Y);
-                return End();
+                return Jump(kFoldAfter);
             }
             if (SP::Open() != SP::Section::Players) {
                 UE_LOGE("server_browser_native: MORE INFO FAIL -- the pane did not start with Players open.");
-                return End();
+                return Jump(kFoldAfter);
             }
             PlaceCursorOnAbsolute(tl.X + sz.X * 0.5f, tl.Y + sz.Y * 0.5f);
             holdUntilMs = nowMs + kAimSettleMs;
@@ -76,7 +76,7 @@ Move Run(int step, const Frame& f) {
                         "%s, More info is %s and Players is %s (expected More info open, Visible, and Players hidden).",
                         SP::Open() == SP::Section::MoreInfo ? "More info" : "Players",
                         Visible(SP::MoreInfoBody()) ? "Visible" : "hidden", Visible(SP::PlayersBody()) ? "Visible" : "hidden");
-            if (!folded) return End();
+            // A FAIL is said and the ladder goes on to the next family, as every red arm does.
             break;
         }
         default:

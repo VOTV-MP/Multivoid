@@ -99,6 +99,8 @@ constexpr int kHostEscRelease = 342;
 constexpr int kHostEscVerify  = 348;
 
 constexpr uint64_t kWindowWaitMs = 15000;  // how long a null active window is a WAIT, not a fault
+constexpr uint64_t kAimSettleMs     = 200;    // the game reads a cursor move on its own tick: a press waits this long after an aim
+constexpr uint64_t kRefreshSettleMs = 3000;   // how long a click may take to reach its handler before the verdict is FAIL
 
 
 int g_selfCheckStep     = -1;  // -1 = idle; the dev scrim self-check's phase counter
@@ -226,12 +228,15 @@ void Tick(void* scrim, void* list, void* exitBtn) {
                 return;
             }
             ui::server_browser_native::Open();
+            g_holdUntilMs = nowMs + kRefreshSettleMs;   // the action bar phase below waits for the screen to be on show
             break;
         // ---- the action bar: REFRESH is clicked, CONNECT is read ----
         // Read the rect Slate cached, put the real cursor on its centre, let Slate complete it
         // into the button's bound click. Nothing calls DoRefresh directly: the defect this screen
         // has suffered is a control that draws and cannot be reached.
         case kActRefMove: {
+            // The screen was re-opened a phase ago: the aim waits until it is on show, so the rect read is the placed one.
+            if (!ui::server_browser_native::IsOpen() && nowMs < g_holdUntilMs) return;
             void* btn = ui::server_browser_actions::RefreshButton();
             ue_wrap::FVector2D tl{}, sz{};
             if (!btn || !U::WidgetScreenRect(btn, tl, sz) || sz.X < 1.f || sz.Y < 1.f) {
@@ -248,25 +253,33 @@ void Tick(void* scrim, void* list, void* exitBtn) {
                     tl.X, tl.Y, sz.X, sz.Y);
             PlaceCursorOnAbsolute(tl.X + sz.X * 0.5f,
                                 tl.Y + sz.Y * 0.5f);
+            g_holdUntilMs = nowMs + kAimSettleMs;   // the game reads a cursor move on its own tick: the press waits
             break;
         }
         case kActRefDown:
+            if (nowMs < g_holdUntilMs) return;
             ::mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
+            g_holdUntilMs = nowMs + kAimSettleMs;
             break;
         case kActRefUp:
+            if (nowMs < g_holdUntilMs) return;
             ::mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
+            g_holdUntilMs = nowMs + kRefreshSettleMs;
             break;
         case kActRefVerify: {
             const char* out = ui::server_browser_actions::LastOutcome();
-            if (out && std::strcmp(out, "refresh") == 0)
+            const bool reached = out && std::strcmp(out, "refresh") == 0;
+            if (!reached && nowMs < g_holdUntilMs) return;
+            if (reached)
                 UE_LOGW("server_browser_native: REFRESH PASS -- a real click on REFRESH "
                         "reached the handler (outcome '%s'). The list can be re-fetched on "
                         "demand and not only on the 5 s timer.", out);
             else
                 UE_LOGE("server_browser_native: REFRESH FAIL -- the click did not reach the "
-                        "handler (outcome '%s'). Either the button is not hit-testable or "
-                        "the button's click is not bound.",
-                        out ? out : "(null)");
+                        "handler (outcome '%s', cursor inside the button=%d, screen on show=%d). Either the button is "
+                        "not hit-testable or the button's click is not bound.",
+                        out ? out : "(null)", CursorInside(ui::server_browser_actions::RefreshButton()),
+                        ui::server_browser_native::IsOpen() ? 1 : 0);
             break;
         }
         case kTabAimOther:

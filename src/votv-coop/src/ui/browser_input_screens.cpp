@@ -1,5 +1,5 @@
-// ui/browser_input_screens.cpp -- the two small native windows reached from the browser:
-// Join by IP (address and password) and the lobby password prompt. See
+// ui/browser_input_screens.cpp -- the three small native windows reached from the browser:
+// Join by address (address and password), change name, and the lobby password prompt. See
 // ui/browser_input_screens.h.
 
 #include "ui/browser_input_screens.h"
@@ -184,7 +184,7 @@ struct Spec {
 const Spec kSpec[2] = {
     // Two boxes: the address, and a password left empty when the server has none. The password cap
     // matches the LobbyPassword window's.
-    {L10N_MARK("Multivoid  -  Join by IP"), L10N_MARK("Server address"),
+    {L10N_MARK("Join by address"), L10N_MARK("Server address"),
      L10N_MARK("For Open port games: the host's address, or address:port."), L10N_MARK_C("server_browser", "Connect"), 64,
      L10N_MARK("Password  (leave empty if the server has none)"), L10N_MARK("password"), 64},
     // The cap is 64 codepoints, not the generated length: a host may replace the generated password
@@ -253,7 +253,7 @@ bool BuildOne(void* switcher, Kind kind, void* backDonor) {
     void* col = shell.column;
 
     NS::AddText(col, coop::text::FromUtf8Lossy(l10n::T(spec.label)).c_str(), 16, kAccent, NS::kJustLeft, 0.f);
-    // The password prompt's box and the Join by IP window's second box mask what is typed.
+    // The password prompt's box and the Join by address window's second box mask what is typed.
     s.field = TF::Create(col, coop::text::FromUtf8Lossy(l10n::T(spec.hint)).c_str(), spec.maxLen, fieldW,
                          kind == Kind::LobbyPassword);
     if (!s.field) return false;

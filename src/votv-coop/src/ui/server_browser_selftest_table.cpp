@@ -3,12 +3,16 @@
 #include "ui/server_browser_selftest_table.h"
 
 #include "ui/native_text_field.h"
+#include "ui/server_browser_filter.h"   // what the include boxes leave out
 #include "ui/server_browser_native.h"   // the search field the typing aims at
+#include "ui/server_browser_panels.h"   // the status line the cut is said on
 #include "ui/server_browser_rows.h"     // the model the verdicts read
 #include "ui/server_browser_table.h"    // the header buttons and their arrows
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/net/lobby_client.h"
+#include "coop/session/session_manager.h"   // CopyRows -- the fetched rows the expectation is counted on
 #include "coop/dev/game_window.h"       // PostChar / PostKeyPress -- the keys the typing sends
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/umg_build.h"
@@ -33,7 +37,7 @@ constexpr int      kMaxNeedle = 6;
 std::vector<std::string> g_before;   // the names in the order they had before the first click
 std::string g_needle;                // what the search phase types, lower case
 int         g_total    = 0;          // the rows shown before the search
-int         g_expected = 0;          // the rows that must stay with the needle typed
+int         g_totalMatching = 0;     // what the list reported matching before the search, before its row cut
 
 char Low(char c) { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c; }
 
@@ -76,6 +80,23 @@ int Containing(const std::string& needle) {
     return hits;
 }
 
+// How many of ALL the listed servers the include boxes and the search leave in: the count the list reports before its row cut.
+// Judged here from the fetched rows and the needle, never from the model it is checked against.
+int ExpectedMatching(const std::string& needle) {
+    std::vector<coop::net::lobby::LobbyRow> all;
+    coop::session_manager::CopyRows(all);
+    int hits = 0;
+    for (const coop::net::lobby::LobbyRow& r : all)
+        if (!ui::server_browser_filter::Leaves(r) && Lower(r.name).find(needle) != std::string::npos) ++hits;
+    return hits;
+}
+
+// Whether the status line says the cut: both numbers of "Showing N of M" are in its text.
+bool StatusSaysCut(int shown, int matching) {
+    const std::string& line = ui::server_browser_panels::CountLine();
+    return line.find(std::to_string(shown)) != std::string::npos && line.find(std::to_string(matching)) != std::string::npos;
+}
+
 // A needle that narrows: a short prefix of one shown name that some rows hold and some do not. Letters and digits only, so the
 // keystrokes are plain characters.
 bool PickNeedle() {
@@ -89,7 +110,7 @@ bool PickNeedle() {
             const int hits = Containing(needle);
             if (hits > 0 && hits < n) {
                 g_needle = needle;
-                g_expected = hits;
+                g_totalMatching = rows::Matching();
                 g_total = n;
                 return true;
             }
@@ -102,6 +123,11 @@ bool PickNeedle() {
 
 bool Red() {
     static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::browser_table_red);
+    return s;
+}
+
+bool SearchRed() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::browser_search_red);
     return s;
 }
 
@@ -191,18 +217,28 @@ Move Run(int step, const Frame& f) {
             break;
         }
         case kFindVerify: {
+            // The cut holds the table at kMaxRows, so the count that narrows is the list's own (Matching, before the cut),
+            // judged against the fetched rows; the table shows the best of them, and the status line says so when it cut.
             const bool typed = rows::Search() == g_needle;
             const int shown = rows::ShownRows();
-            const bool narrowed = typed && shown == g_expected && Containing(g_needle) == shown;
+            const int matching = rows::Matching();
+            const int want = ExpectedMatching(g_needle);
+            const int wantShown = want < rows::kMaxRows ? want : rows::kMaxRows;
+            const bool cut = matching > shown;
+            const bool narrowed = typed && matching == want && matching < g_totalMatching && shown == wantShown &&
+                                  Containing(g_needle) == shown && (!cut || StatusSaysCut(shown, matching));
             if (!narrowed && nowMs < holdUntilMs) return Hold();
             if (!narrowed) {
-                UE_LOGE("server_browser_native: SEARCH FAIL -- after typing '%s' the list's search reads '%s' and shows %d "
-                        "row(s) (expected %d of %d). The box does not tell the list about a change, or the list does not "
-                        "narrow by it.", g_needle.c_str(), rows::Search().c_str(), shown, g_expected, g_total);
+                UE_LOGE("server_browser_native: SEARCH FAIL -- after typing '%s' the list's search reads '%s', %d server(s) "
+                        "match (expected %d, from %d before) and the table shows %d (expected %d); status line says '%s'. The "
+                        "box does not tell the list about a change, or the list does not narrow by it, or the status does not "
+                        "say the cut.", g_needle.c_str(), rows::Search().c_str(), matching, want, g_totalMatching, shown,
+                        wantShown, ui::server_browser_panels::CountLine().c_str());
                 return Jump(kTableDone);
             }
-            UE_LOGW("server_browser_native: SEARCH PASS -- typing '%s' narrowed the list from %d to %d row(s), each holding "
-                    "it in its name.", g_needle.c_str(), g_total, shown);
+            UE_LOGW("server_browser_native: SEARCH PASS -- typing '%s' narrowed the list from %d to %d match(es), %d shown, each "
+                    "holding it in its name%s.", g_needle.c_str(), g_totalMatching, matching, shown,
+                    cut ? ", and the status line says the cut" : "");
             break;
         }
         case kFindBack:
@@ -215,7 +251,7 @@ Move Run(int step, const Frame& f) {
             holdUntilMs = nowMs + kSettleMs;
             break;
         case kFindRestore: {
-            const bool cleared = rows::Search().empty() && rows::ShownRows() == g_total;
+            const bool cleared = rows::Search().empty() && rows::ShownRows() == g_total && rows::Matching() == g_totalMatching;
             if (!cleared && nowMs < holdUntilMs) return Hold();
             if (cleared)
                 UE_LOGW("server_browser_native: SEARCH CLEAR PASS -- the Backspaces emptied the search and the list is back "

@@ -1182,9 +1182,6 @@ msgstr "[[Multivoid  -  Change name]]"
 msgid "Multivoid  -  Host Game"
 msgstr "[[Multivoid  -  Host Game]]"
 
-msgid "Multivoid  -  Join by IP"
-msgstr "[[Multivoid  -  Join by IP]]"
-
 msgid "Multivoid  -  Password"
 msgstr "[[Multivoid  -  Password]]"
 

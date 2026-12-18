@@ -271,8 +271,8 @@ bool BuildScreen(void* switcher) {
     NS::SetHSlot(NS::SlotOf(ui::native_text_field::Box(search)), 1.f, kFill, NS::kCenter);
     if (!ui::server_browser_actions::BuildRefresh(strip, backDonor)) { ui::native_text_field::Release(search); return false; }
     g_search = search;
-    // The red arm of the table self-check builds the box without its change callback (browser_table_red).
-    if (!ui::server_browser_selftest::table::Red()) ui::native_text_field::SetOnChange(search, &OnSearchChanged, nullptr);
+    // The red arm of the search self-check builds the box without its change callback (browser_search_red).
+    if (!ui::server_browser_selftest::table::SearchRed()) ui::native_text_field::SetOnChange(search, &OnSearchChanged, nullptr);
 
     // The body: the table. Its header and its list have explicit heights (see the window's comment).
     void* bodyBox = Spawn(L"SizeBox", col);
@@ -284,7 +284,7 @@ bool BuildScreen(void* switcher) {
     if (void* s = NS::AddVFill(col, bodyBox, 0.f, kFill, NS::kTop))
         NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, kInsetPx, 0.f, kInsetPx, 0.f);
     NS::AddHFill(body, tableCol, 1.f, kFill, kFill);
-    if (!ui::server_browser_table::Build(tableCol, backDonor, barDonor, kListH, ui::server_browser_selftest::include::RedRows() ? nullptr : &OnRowClicked,
+    if (!ui::server_browser_table::Build(tableCol, backDonor, barDonor, kListH, &OnRowClicked,
                                          ui::server_browser_selftest::table::Red() ? nullptr : &OnHeaderClicked))
         return false;
     if (!panels::BuildListNotice(ui::server_browser_table::ListOverlay())) return false;
@@ -402,7 +402,8 @@ void OnRowClicked(void* button, void* /*params*/) {
     panels::Sync(true);
     ui::server_browser_pane::Sync();
     ui::server_browser_actions::SyncEnabled();   // Join waits for a picked row
-    if (c == ui::server_browser_table::Click::Double) ui::server_browser_actions::Join();
+    // The dblclick red arm drops the double-click recognition alone: the press still picks the row, and the second press joins nothing.
+    if (c == ui::server_browser_table::Click::Double && !ui::server_browser_selftest::include::RedRows()) ui::server_browser_actions::Join();
 }
 
 // A sortable header's own click: the list sorts by that column. Acts only while the browser is on show.

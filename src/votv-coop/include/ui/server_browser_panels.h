@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include <string>
+
 namespace ui::server_browser_panels {
 
 // ---- construction -------------------------------------------------------------------
@@ -21,6 +23,9 @@ bool BuildListNotice(void* listOverlay);
 
 // The notice's widget, for the self-check to read; null before BuildListNotice.
 void* ListNotice();
+
+// The text the status cell's first line last wrote (the count, or "Showing N of M" when the table cut), for the self-check to read.
+const std::string& CountLine();
 
 // How many fetches in a row must fail before the pane says the list's master cannot be reached: two means the last two tries
 // went unanswered. The self-check's verdict on a list that never comes is decided on the same count.

@@ -32,9 +32,9 @@ inline bool Owns(int step) { return step >= kReopen && step <= kDblVerify; }
 // One tick of the phase `step`.
 Move Run(int step, const Frame& f);
 
-// The red arms: the dev rows `browser_include_red` and `browser_dblclick_red` build the include boxes, or the list's rows, deaf
-// to the pointer's press, so the arm's clicks change nothing and its verdict says FAIL. Latched on first call; false with the
-// row off.
+// The red arms, each latched on first call and false with its row off: `browser_include_red` builds the include boxes deaf to the
+// pointer's press, so the INCLUDE click changes nothing; `browser_dblclick_red` makes the list drop the double-click
+// join alone, so a row still picks and only DOUBLE CLICK JOIN says FAIL.
 bool RedBoxes();
 bool RedRows();
 

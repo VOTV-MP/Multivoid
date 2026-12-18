@@ -124,6 +124,7 @@ bool BuildListNotice(void* listOverlay) {
 }
 
 void* ListNotice() { return g_listNotice.w; }
+const std::string& CountLine() { return g_sCount.last; }
 
 void Forget() {
     g_listNotice = Line{};

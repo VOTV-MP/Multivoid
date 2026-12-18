@@ -104,7 +104,7 @@ Move Run(int step, const Frame& f) {
                 }
                 if (nowMs < holdUntilMs) return Hold();
                 UE_LOGE("server_browser_native: INCLUDE FAIL -- the browser did not re-open for the include phases.");
-                return End();
+                return Jump(kDblFind);   // the ladder ends on the DOUBLE CLICK JOIN verdict, whatever came before
             }
             holdUntilMs = nowMs + kAimSettleMs;   // the list repaints before the first box is read
             break;

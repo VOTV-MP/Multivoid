@@ -13,6 +13,7 @@ constexpr int kFoldAim    = 167;
 constexpr int kFoldDown   = 168;
 constexpr int kFoldUp     = 169;
 constexpr int kFoldVerify = 170;
+constexpr int kFoldAfter  = 171;   // the first phase past this family: a FAIL jumps here, the ladder goes on
 
 inline bool Owns(int step) { return step >= kFoldAim && step <= kFoldVerify; }
 

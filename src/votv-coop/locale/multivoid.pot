@@ -1337,7 +1337,7 @@ msgstr ""
 msgid "Join a game"
 msgstr ""
 
-#: src/ui/server_browser_actions.cpp
+#: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
 msgid "Join by address"
 msgstr ""
 
@@ -1517,10 +1517,6 @@ msgstr ""
 
 #: src/ui/host_window_native.cpp
 msgid "Multivoid  -  Host Game"
-msgstr ""
-
-#: src/ui/browser_input_screens.cpp
-msgid "Multivoid  -  Join by IP"
 msgstr ""
 
 #: src/ui/browser_input_screens.cpp

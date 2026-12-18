@@ -1,12 +1,5 @@
-// ui/browser_input_screens.h -- VARIANT A of the browser's input fork: the address and the
-// lobby password are typed in their OWN small native windows, never in the browser's layout.
-//
-// WHY THERE ARE TWO VARIANTS AT ALL. The objection to inline address boxes was
-// CONDITIONAL -- against inline input *if it is crutchy and pointless by design* -- which is
-// not a question argument can close, so both designs are built and measured against each other.
-// This module says the input belongs somewhere else; `ui/server_browser_inline_input` says it
-// belongs here, done properly. The config row `ui.browser_inline_input` chooses, and RULE 2
-// deletes the loser once one is picked.
+// ui/browser_input_screens.h -- the address and the nickname are typed in their OWN small native windows, never in the
+// browser's layout.
 //
 // THE SHAPE IS THE GAME'S OWN SUB-WINDOW, not an overlay. VOTV's Language window is a SIBLING
 // SWITCHER SCREEN -- the settings screen is not behind it, it has been replaced -- and that
