@@ -2,6 +2,8 @@
 
 #include "ui/nameplate_widget.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/dev/nameplate_drill.h"
 #include "coop/player/nameplate.h"
 #include "coop/player/nick_color.h"
@@ -22,6 +24,7 @@
 #include "ue_wrap/engine/world_identity.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -46,9 +49,10 @@ constexpr int kViewportZ = 200;
 // ESlateVisibility: Collapsed takes no room and draws nothing; HitTestInvisible draws and never takes a click.
 constexpr uint8_t kCollapsed = 1, kVisible = 3;
 
-// The text size and the bar's size in Slate units: the viewport's DPI scale turns them into pixels once, so no resolution
-// factor of ours is applied on top. The margin is in window pixels, like the positions it clamps.
-constexpr int kNickPx = 16;
+// The base text size and bar size in Slate units, multiplied at build time by the player's size pref (the ui.scale row):
+// the viewport's DPI scale turns them into pixels once, so no resolution factor of ours is applied on top. The margin is in
+// window pixels, like the positions it clamps.
+constexpr float kNickPx = 16.f;
 constexpr float kBarW = 44.f, kBarH = 5.f;
 constexpr float kMarginPx = 6.f;
 // A head this close to a viewport edge may push the plate past it, so its size is asked of Slate; elsewhere it is not.
@@ -77,6 +81,11 @@ struct Plate {
 Plate g_plates[kMaxSlots];
 coop::nameplate::Snapshot g_snap;           // game thread only: too large to sit on the stack every tick
 void* g_world = nullptr;                    // the world the plates were built in (an identity, never dereferenced)
+float g_sizePref = 0.f;                     // the ui.scale row as last resolved; 0 = not read yet
+std::atomic<bool> g_sizePrefChanged{false}; // set by the row's subscriber; the next Tick takes it
+
+// Game thread, through the config notifier: only the flag is stored.
+void OnSizePrefChanged() { g_sizePrefChanged.store(true, std::memory_order_release); }
 
 // A plate's widget is gone from the engine's side or kept: forget it. The unpin is unconditional (gc_pin.h), and no call is
 // made on the widget, which may be dead.
@@ -102,7 +111,7 @@ bool PutOnViewport(void* root) {
 void* AddLabel(void* row, void* tree, const FLinearColor& colour) {
     void* const tb = NS::Spawn(P::name::TextBlockClass, tree);
     if (!tb) return nullptr;
-    U::StyleTextBlock(tb, kNickPx, colour, NS::kJustCenter);
+    U::StyleTextBlock(tb, std::max(1, static_cast<int>(std::lround(kNickPx * g_sizePref))), colour, NS::kJustCenter);
     U::SetTextOutline(tb, 1, FLinearColor{0.f, 0.f, 0.f, 1.f});
     E::SetWidgetText(tb, L"");
     return U::AddChild(row, tb) ? tb : nullptr;
@@ -130,8 +139,8 @@ bool Build(Plate& p) {
     void* const nick = AddLabel(row, tree, NS::Text());
     void* const ping = AddLabel(row, tree, NS::Text());
     void* const badge = AddLabel(row, tree, NS::Text());
-    U::SetSizeBoxWidth(sizeBox, kBarW);
-    U::SetSizeBoxHeight(sizeBox, kBarH);
+    U::SetSizeBoxWidth(sizeBox, kBarW * g_sizePref);
+    U::SetSizeBoxHeight(sizeBox, kBarH * g_sizePref);
     // Auto-sized slots, centred: the row hugs its text and the bar keeps its own width under it.
     const bool attached = nick && ping && badge && U::SetContent(sizeBox, bar) &&
                           NS::AddVFill(vbox, row, 0.f, NS::kCenter, NS::kFill) && NS::AddVFill(vbox, sizeBox, 0.f, NS::kCenter, NS::kFill);
@@ -283,6 +292,19 @@ void Clamp(const Plate& p, float& x, float& y, const FVector2D& viewport) {
 
 void Tick() {
     coop::nameplate::GetSnapshot(g_snap);
+
+    // The size pref is read once, and again only when its row changes: the text is baked into Slate at build, so every plate
+    // leaves the viewport and is built again at the new size when it is next shown.
+    static const bool sSubscribed = (coop::config::Subscribe(coop::config_registry::rows::ui_scale, &OnSizePrefChanged), true);
+    (void)sSubscribed;
+    if (g_sizePref <= 0.f || g_sizePrefChanged.exchange(false, std::memory_order_acquire)) {
+        g_sizePref = coop::config::ResolveFloat(coop::config_registry::rows::ui_scale);
+        for (Plate& p : g_plates) {
+            if (!p.root) continue;
+            if (Alive(p) && p.inViewport) E::RemoveWidgetFromViewport(p.root);
+            Forget(p);
+        }
+    }
 
     // A world's widgets do not outlive it: the Slate tree dies at the level load and the objects are the world's to collect.
     // Forgotten without a call on them; the next sight builds them again in the new world.
