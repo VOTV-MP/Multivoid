@@ -13,6 +13,9 @@
 // it, inside the index's drain when it was deferred, so it reads and may not create or destroy objects.
 #pragma once
 
+#include <cstddef>
+#include <cstdint>
+
 namespace ue_wrap::class_ready {
 
 using Fn = void (*)(void* ctx, void* cls);
@@ -23,6 +26,17 @@ using Fn = void (*)(void* ctx, void* cls);
 // from a tick), or the table of 64 entries full: said once in the log, and every later ask answers false at once, with no
 // lookup and no scan, a repeat of a registered entry included. Bounded: callers register once, not per tick.
 bool WhenLoaded(const wchar_t* name, Fn fn, void* ctx);
+
+// A read-only view of one entry, for the travel arm of coop/dev/class_ready_drill (a measure of what an entry holds once the world
+// it was called in is gone). `lastCls` and `lastListing` are what the entry's function was last called with: null and 0 while it
+// has not been called. `name` stays valid for the process (the table only grows), though a reader copies what it keeps.
+struct EntryView {
+    const wchar_t* name;
+    void*          lastCls;
+    uint64_t       lastListing;
+};
+// False past the last entry, or for a null `out`. Game thread.
+bool EntryAt(size_t i, EntryView* out);
 
 // Boot check of the table on fake classes, names and listings (no engine): an immediate call, a deferred one, a repeat, the
 // announce of a listing already called for, a class loaded again at the same address, a name that does not match, and the

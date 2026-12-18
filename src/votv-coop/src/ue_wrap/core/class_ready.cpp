@@ -21,6 +21,7 @@ struct Entry {
     Fn           fn  = nullptr;
     void*        ctx = nullptr;
     uint64_t     lastListing = 0;   // the listing (object_index::ClassListingId) `fn` was last called for; 0 = none yet
+    void*        lastCls = nullptr; // the class `fn` was last called with; null = none yet
 };
 // Game thread only. A fixed table: a callback that adds an entry during a notify leaves the walk's entries where they are.
 Entry  g_table[kMaxEntries];
@@ -37,7 +38,7 @@ Add AddEntry(const wchar_t* name, Fn fn, void* ctx, void* loadedNow, uint64_t li
         if (g_table[i].fn == fn && g_table[i].ctx == ctx && ::_wcsicmp(g_table[i].name.c_str(), name) == 0)
             return Add::Duplicate;
     if (g_count >= kMaxEntries) return Add::Full;
-    g_table[g_count++] = Entry{name, fn, ctx, loadedNow ? listing : 0};
+    g_table[g_count++] = Entry{name, fn, ctx, loadedNow ? listing : 0, loadedNow};
     if (loadedNow) fn(ctx, loadedNow);
     return Add::Kept;
 }
@@ -59,6 +60,7 @@ void Notify(void* cls, NameOf nameOf, IdOf idOf) {
         if (!haveListing) { listing = idOf(cls); haveListing = true; }
         if (listing != 0 && g_table[i].lastListing == listing) continue;
         g_table[i].lastListing = listing;
+        g_table[i].lastCls = cls;
         const Fn fn = g_table[i].fn;
         void* const ctx = g_table[i].ctx;
         fn(ctx, cls);
@@ -85,6 +87,12 @@ bool WhenLoaded(const wchar_t* name, Fn fn, void* ctx) {
     g_fullSaid = true;
     UE_LOGW("class_ready: the table of %zu entries is full -- '%ls' is not waited for", kMaxEntries, name);
     return false;
+}
+
+bool EntryAt(size_t i, EntryView* out) {
+    if (i >= g_count || !out) return false;
+    *out = EntryView{g_table[i].name.c_str(), g_table[i].lastCls, g_table[i].lastListing};
+    return true;
 }
 
 bool RunSelftest() {

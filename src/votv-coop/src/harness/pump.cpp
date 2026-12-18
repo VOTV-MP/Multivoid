@@ -7,6 +7,7 @@
 #include "coop/props/prop_key_index.h"
 #include "coop/dev/class_lifetime_probe.h"
 #include "coop/dev/class_load_probe.h"
+#include "coop/dev/class_ready_drill.h"
 #include "coop/element/class_load_wait.h"
 #include "coop/session/world_load_episode.h"
 #include "ue_wrap/core/class_resolve.h"
@@ -143,6 +144,8 @@ void TickFrameTail() {
     // [dev] When each class was listed, read loaded, and met its default object and first instance, from the first tick to a world;
     // a latched read when off.
     coop::dev::class_load_probe::Tick();
+    // [dev] The class-ready drill's travel arm, after the session it began in has ended; a latched read when off.
+    coop::dev::class_ready_drill::OnFrameTail();
     // [dev] Every keyed Init body the script gate sees; a latched read when off.
     coop::dev::init_seam_probe::Tick();
     // [dev] The rig's asset folder written after each of the game's two copies of it (a gamemode's begin play, lib_C::setSettings); a latched read when the row is unset.
