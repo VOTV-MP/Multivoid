@@ -180,6 +180,10 @@ bool RunSelftest();
 // Game thread.
 void DebugSetSingleSlot(bool on);
 
+// Red arm of coop/dev/class_ready_drill: while on, a listing that reads loaded leaves the waiting set with no OnClassLoaded
+// announced to anyone. Off by default. Game thread.
+void DebugSetAnnounceOff(bool on);
+
 // Test hooks: coop/dev/recycled_slot_drill stages a recycled slot through them. Game thread.
 // Unlink whatever the slot lists; nothing when it lists nothing.
 void DebugUnlinkSlot(int32_t index);

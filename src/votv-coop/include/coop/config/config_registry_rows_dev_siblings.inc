@@ -147,3 +147,5 @@
 #include "coop/config/config_registry_rows_dev_pyramid.inc"
 // The class-load probe's row: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_class_load.inc"
+// The class-ready drill's rows: its own file, one concept.
+#include "coop/config/config_registry_rows_dev_class_ready.inc"

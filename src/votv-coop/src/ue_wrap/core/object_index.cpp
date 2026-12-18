@@ -55,6 +55,7 @@ struct DrainFlag {
 std::vector<Listener>                    g_listeners;
 size_t                                   g_linked = 0;
 bool                                     g_singleSlot = false;   // DebugSetSingleSlot: the probe's red arm
+bool                                     g_announceOff = false;  // DebugSetAnnounceOff: the class-ready drill's red arm
 // The 60 s summary's counters. `recycled`: births whose slot and pointer a new object of another
 // class had taken by the drain; `refused`: entries ForEachInstance skipped, gone or recycled.
 uint64_t g_applied = 0, g_births = 0, g_deaths = 0, g_stale = 0, g_relinked = 0, g_seedOverlap = 0;
@@ -266,6 +267,7 @@ void AnnounceLoaded() {
         void* const cls = ClassLogAt(g_loadWaiting[i], &loaded);
         if (!cls) continue;
         if (!loaded) { g_loadWaiting[keep++] = g_loadWaiting[i]; continue; }
+        if (g_announceOff) continue;
         for (size_t k = 0; k < g_listeners.size(); ++k)
             if (g_listeners[k].OnClassLoaded) g_listeners[k].OnClassLoaded(g_listeners[k].ctx, cls);
     }
@@ -482,6 +484,8 @@ bool AddListener(const Listener& l) {
 }
 
 void DebugSetSingleSlot(bool on) { g_singleSlot = on; }
+
+void DebugSetAnnounceOff(bool on) { g_announceOff = on; }
 
 bool RemoveListener(const Listener& l) {
     UE_ASSERT_GAME_THREAD("object_index::RemoveListener");
