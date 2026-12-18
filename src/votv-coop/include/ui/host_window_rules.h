@@ -29,7 +29,7 @@ void* Build(void* detailCol);
 // The panel's widgets and every edit, forgotten with their menu instance. Touches no engine object.
 void Forget();
 
-// The screen became live: the old pointer position is not evidence of a hover.
+// The screen became live: a control lit before the window was hidden is not evidence of a hover.
 void BecameLive();
 
 // The world the rules belong to: the save Next would host (the chosen backup when one is chosen), or
@@ -43,19 +43,14 @@ void NoteSaves(const std::vector<ue_wrap::save_browser::SaveInfo>& saves);
 // True while the rules tab is the one showing, which hides the overview column.
 bool Shown();
 
-// Every skin of this half: the tabs, the reset button and the rows.
+// Every skin of this half: the tabs, the reset button and the rows. Each of them takes its click, hover and unhover as the
+// engine raises them (ue_wrap/widget_click).
 void Repaint();
 
-// The rules list's own hover, as the backup list's: Poll says whether the list moved under the pointer
-// or the pointer moved. Resolve reads what is under the pointer, `resolved` false when the cursor
-// conversion refused, and repaints only the controls whose state changed.
-bool PollHover();
-void ResolveHover(bool resolved, long hx, long hy);
-
-// A release at (hx, hy): a tab, the reset button, or a rule row. None when it is none of them;
-// Relayout when the panel switched, so the window's fit is measured again.
-enum class Click { None, Done, Relayout };
-Click HandleClick(long hx, long hy);
+// What the owner wants run when a tab click switched the panel, so the window's fit is measured again: run on the game
+// thread inside the click. Kept across menu instances.
+using Relayout = void (*)();
+void SetRelayoutHandler(Relayout onRelayout);
 
 // Adds to `c` the rules the player changed in the world about to be hosted: only those that differ from
 // what that world holds now (the new-game default, or the save's file), none until the rules were read.

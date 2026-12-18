@@ -412,8 +412,7 @@ void UpdateHover() {
     const bool saveChosen = SlotIndex() >= 0 && !HU::Shown();   // the rules tab hides the backups
     const bool savesMoved = g_hover.Poll(g_list, g_visibleSaves);
     const bool backupsMoved = HD::PollHover(saveChosen);
-    const bool rulesMoved = HU::PollHover();
-    if (!savesMoved && !backupsMoved && !rulesMoved) return;
+    if (!savesMoved && !backupsMoved) return;
 
     const int prevRow = g_hoverRow;
     g_hoverRow  = -2;
@@ -433,7 +432,6 @@ void UpdateHover() {
     }
     const int prevBackup = HD::Hovered();
     const bool backupChanged = HD::ResolveHover(resolved && saveChosen);
-    HU::ResolveHover(resolved, hx, hy);
     // Only the rows the pointer left and entered: -2 is no row, -1 the New Game row.
     if (g_hoverRow != prevRow) {
         if (prevRow >= -1) PaintWorldRow(prevRow);
@@ -499,6 +497,9 @@ void OnNameSubmit(void* /*ctx*/) {
     if (g_page.Shown() && NewGameUp()) DoNext();
 }
 
+// A rules tab switched the detail panel, which moves the footer: the fit probe measures again.
+void OnRulesRelayout() { g_fit.MarkDirty(); }
+
 // Back's and Next's own events: a click is delivered only to the window it happened in, so no foreground test is needed. A
 // click acts only while this window is the one on screen, since one delivered as it closes is stale.
 void OnChromeClicked(void* widget, void* /*params*/) {
@@ -531,8 +532,6 @@ void PollChrome() {
 
     long hx = 0, hy = 0;
     if (!NS::CursorInWidgetSpace(hx, hy)) return;
-    const HU::Click rulesClick = HU::HandleClick(hx, hy);   // the tabs and the rules list
-    if (rulesClick != HU::Click::None) { if (rulesClick == HU::Click::Relayout) g_fit.MarkDirty(); return; }
     if (g_newGameRow.box && NS::WidgetContains(g_newGameRow.box, hx, hy)) {
         g_selectedSlot.clear(); ResolveSelected(); HD::SelectionChanged(); DropConflictWarning();
         SyncDetails(); RepaintAll(); return;
@@ -715,6 +714,7 @@ void OnMenuTick(void* menu, void* switcher) {
             return;
         }
         HN::SetSubmitHandler(&OnNameSubmit);
+        HU::SetRelayoutHandler(&OnRulesRelayout);
         if (AutoOpenArmed()) {
             UE_LOGW("host_window_native: [dev] host_window_autoopen=1 -- showing without a click");
             // The same hand-over the real door performs: with both dev flags armed the browser

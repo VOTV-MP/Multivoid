@@ -100,7 +100,7 @@ std::wstring           g_headingText;
 int  g_tab = 0;                     // 0 the overview, 1 the rules
 int  g_hoverTab = -1, g_hoverItem = -1;
 bool g_hoverReset = false;
-NS::HoverTracker g_hover;
+Relayout g_onRelayout = nullptr;    // the owner's, kept across menu instances: the panel it measures is theirs
 
 // New game's rules, and each save's by its slot: the edits to one survive choosing another and coming back, until the
 // menu goes. A save's rules are read once, when the tab first needs them.
@@ -285,7 +285,9 @@ std::vector<Item> BuildItems(const RuleSet& rs, std::vector<bool>* inert = nullp
     return out;
 }
 
-void PaintTab(int i) { HR::PaintRow(g_tabs[i], g_tab == i, g_hoverTab == i); }
+void PaintTab(int i) {
+    if (i >= 0 && i < kTabCount) HR::PaintRow(g_tabs[i], g_tab == i, g_hoverTab == i);
+}
 void PaintReset() { HR::PaintRow(g_reset, false, g_hoverReset); }
 
 // One list row's skin: a header takes the accent, a locked rule the game's red wash, a dependent or read-only one the
@@ -325,17 +327,32 @@ void WriteHeading() {
     HR::SetText(g_heading, text, col);
 }
 
+// The list rows' events (ue_wrap/widget_click), defined after the click they run.
+void OnItemClicked(void* widget, void* params);
+void OnItemHovered(void* widget, void* params);
+void OnItemUnhovered(void* widget, void* params);
+
 // The rows follow the rules being edited: the list is built again and only the rows whose item differs
 // are rewritten and repainted, so a click rewrites the one value (and a rule it switches on or off).
 void Refresh() {
     std::vector<Item> next = BuildItems(Active());
     const int want = static_cast<int>(next.size());
-    while (static_cast<int>(g_rows.size()) < want)
-        g_rows.push_back(HR::BuildFramedRow(g_scroll, kRuleRowH, 0.62f, 0.38f, 0.f, 14, 13, NS::kJustRight,
-                                            NS::kListGapPx));
+    while (static_cast<int>(g_rows.size()) < want) {
+        FramedRow row = HR::BuildFramedRow(g_scroll, kRuleRowH, 0.62f, 0.38f, 0.f, 14, 13, NS::kJustRight,
+                                           NS::kListGapPx);
+        // Bound as built, so a refused bind leaves a row that draws nothing and answers nothing, skipped like a failed build.
+        if (row.btn && !HR::BindEvents(row.btn, &OnItemClicked, &OnItemHovered, &OnItemUnhovered)) {
+            HR::Unbind(row.btn);
+            UE_LOGE("host_window_rules: a rule row's events could not be bound -- the row stays empty");
+            row = FramedRow{};
+        }
+        g_rows.push_back(row);
+    }
     std::vector<Item> prev = std::move(g_items);
     g_items = std::move(next);
     g_visible = want;
+    // A row that fell out of the shown range took its hover with it.
+    if (g_hoverItem >= g_visible) g_hoverItem = -1;
     const int rows = static_cast<int>(g_rows.size());
     for (int i = 0; i < rows; ++i) {
         const bool live = i < want, was = i < static_cast<int>(prev.size());
@@ -356,7 +373,6 @@ void SetTab(int tab) {
     g_tab = tab;
     if (g_overview) E::SetWidgetVisibility(g_overview, tab == 0 ? 0 : 1);
     if (g_panel) E::SetWidgetVisibility(g_panel, tab == 1 ? 0 : 1);
-    g_hover.Reset();
     g_hoverItem = -1;
     if (tab == 1) {
         EnsurePane();
@@ -374,8 +390,6 @@ void ClickItem(int i) {
     const Item it = g_items[static_cast<size_t>(i)];
     if (it.header) {
         if (static_cast<size_t>(it.cat) < g_expanded.size()) g_expanded[static_cast<size_t>(it.cat)] = !g_expanded[static_cast<size_t>(it.cat)];
-        g_hover.Reset();
-        g_hoverItem = -1;
         Refresh();
         return;
     }
@@ -400,7 +414,109 @@ void ClickItem(int i) {
     Refresh();
 }
 
+// Back to what the world holds (New game: the game's defaults; a save: its own values), and only the rows a click can
+// change: a locked rule, a number and a rule another has switched off are left as they are.
+void ResetRules() {
+    RuleSet& rs = Active();
+    std::vector<bool> inert;
+    BuildItems(rs, &inert);
+    if (rs.loaded && rs.cur.size() == rs.base.size() && inert.size() == rs.cur.size()) {
+        for (size_t i = 0; i < rs.cur.size(); ++i)
+            if (!inert[i]) rs.cur[i] = rs.base[i];
+        Refresh();
+    }
+}
+
+int TabOf(void* widget) {
+    if (!widget) return -1;
+    for (int i = 0; i < kTabCount; ++i)
+        if (g_tabs[i].btn == widget) return i;
+    return -1;
+}
+
+// The list row whose button is `widget`, or -1. Only the shown rows answer: a collapsed row's event is stale.
+int ItemOf(void* widget) {
+    if (!widget) return -1;
+    const int n = (std::min)(g_visible, static_cast<int>(g_rows.size()));
+    for (int i = 0; i < n; ++i)
+        if (g_rows[static_cast<size_t>(i)].btn == widget) return i;
+    return -1;
+}
+
+void OnTabClicked(void* widget, void* /*params*/) {
+    const int i = TabOf(widget);
+    if (i < 0 || g_tab == i) return;
+    SetTab(i);
+    if (g_onRelayout) g_onRelayout();   // the panel switched: the window's fit is measured again
+}
+
+void OnTabHovered(void* widget, void* /*params*/) {
+    const int i = TabOf(widget);
+    if (i < 0 || i == g_hoverTab) return;
+    const int prev = g_hoverTab;
+    g_hoverTab = i;
+    PaintTab(prev);
+    PaintTab(i);
+}
+
+// An unhover clears the hover only while it is still that tab's: the next control's hover may have come first.
+void OnTabUnhovered(void* widget, void* /*params*/) {
+    const int i = TabOf(widget);
+    if (i < 0 || i != g_hoverTab) return;
+    g_hoverTab = -1;
+    PaintTab(i);
+}
+
+void OnResetClicked(void* widget, void* /*params*/) {
+    if (widget == g_reset.btn && g_tab == 1) ResetRules();
+}
+
+void OnResetHovered(void* widget, void* /*params*/) {
+    if (widget != g_reset.btn || g_hoverReset) return;
+    g_hoverReset = true;
+    PaintReset();
+}
+
+void OnResetUnhovered(void* widget, void* /*params*/) {
+    if (widget != g_reset.btn || !g_hoverReset) return;
+    g_hoverReset = false;
+    PaintReset();
+}
+
+// A locked rule, a number and a rule another has switched off take the click and do nothing, as the game's disabled control
+// does (ClickItem), so their buttons stay enabled: a disabled button would grey the game's red lock wash and its reason.
+void OnItemClicked(void* widget, void* /*params*/) {
+    const int i = ItemOf(widget);
+    if (i >= 0 && g_tab == 1 && i < static_cast<int>(g_items.size())) ClickItem(i);
+}
+
+void OnItemHovered(void* widget, void* /*params*/) {
+    const int i = ItemOf(widget);
+    if (i < 0 || i == g_hoverItem) return;
+    const int prev = g_hoverItem;
+    g_hoverItem = i;
+    PaintItem(prev);
+    PaintItem(i);
+}
+
+void OnItemUnhovered(void* widget, void* /*params*/) {
+    const int i = ItemOf(widget);
+    if (i < 0 || i != g_hoverItem) return;
+    g_hoverItem = -1;
+    PaintItem(i);
+}
+
+// Every event row of the panel's controls, dropped before their widgets are forgotten: a row left in the table would keep
+// answering for a widget that died with its menu. Touches no engine object.
+void UnbindAll() {
+    for (const FramedRow& t : g_tabs) HR::Unbind(t.btn);
+    HR::Unbind(g_reset.btn);
+    for (const FramedRow& r : g_rows) HR::Unbind(r.btn);
+}
+
 }  // namespace
+
+void SetRelayoutHandler(Relayout onRelayout) { g_onRelayout = onRelayout; }
 
 void* Build(void* detailCol) {
     // The tabs, then the two things they switch between, in one column.
@@ -411,7 +527,7 @@ void* Build(void* detailCol) {
     const std::wstring labels[kTabCount] = {HR::Wide(l10n::T("Overview")), HR::Wide(l10n::T("World rules"))};
     for (int i = 0; i < kTabCount; ++i) {
         g_tabs[i] = HR::BuildCenteredPill(tabRow, kTabH, labels[i].c_str(), 14);
-        if (!g_tabs[i].box) return nullptr;
+        if (!g_tabs[i].box || !HR::BindEvents(g_tabs[i].btn, &OnTabClicked, &OnTabHovered, &OnTabUnhovered)) return nullptr;
         if (void* ts = NS::AddHFill(tabRow, g_tabs[i].box, 1.f, NS::kFill, NS::kCenter))
             NS::SetSlotPadding(ts, P::off::UHorizontalBoxSlot_Padding, 0.f, 0.f, i == 0 ? 4.f : 0.f, 0.f);
     }
@@ -430,7 +546,7 @@ void* Build(void* detailCol) {
         NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, 0.f, 0.f, 0.f, 4.f);
     g_heading = NS::AddText(head, HR::Wide(l10n::T("WORLD RULES")).c_str(), 15, kAccent, NS::kJustLeft, 1.f);
     g_reset = HR::BuildCenteredPill(head, kResetH, HR::Wide(l10n::T("Reset defaults")).c_str(), 13);
-    if (!g_reset.box) return nullptr;
+    if (!g_reset.box || !HR::BindEvents(g_reset.btn, &OnResetClicked, &OnResetHovered, &OnResetUnhovered)) return nullptr;
     U::SetSizeBoxWidth(g_reset.box, kResetW);
     U::AddChild(head, g_reset.box);
     NS::SetHSlot(NS::SlotOf(g_reset.box), 0.f, NS::kRight, NS::kCenter);
@@ -453,6 +569,7 @@ void* Build(void* detailCol) {
 }
 
 void Forget() {
+    UnbindAll();
     g_overview = nullptr; g_panel = nullptr; g_heading = nullptr; g_scroll = nullptr;
     for (FramedRow& t : g_tabs) t = FramedRow{};
     g_reset = FramedRow{};
@@ -462,7 +579,6 @@ void Forget() {
     g_headingText.clear();
     g_tab = 0;
     g_hoverTab = -1; g_hoverItem = -1; g_hoverReset = false;
-    g_hover.Reset();
     g_new = RuleSet{};
     g_saveSets.clear();
     g_listedDay = 0;
@@ -476,8 +592,12 @@ void Forget() {
 }
 
 void BecameLive() {
-    g_hover.Reset();
+    const int prevTab = g_hoverTab, prevItem = g_hoverItem;
+    const bool prevReset = g_hoverReset;
     g_hoverTab = -1; g_hoverItem = -1; g_hoverReset = false;
+    PaintTab(prevTab);
+    PaintItem(prevItem);
+    if (prevReset && g_tab == 1) PaintReset();
 }
 
 void Sync(const sb::SaveInfo* target) {
@@ -508,52 +628,6 @@ void Repaint() {
     if (g_tab != 1) return;
     PaintReset();
     for (int i = 0; i < g_visible; ++i) PaintItem(i);
-}
-
-bool PollHover() {
-    return g_tab == 1 && g_hover.Poll(g_scroll, g_visible);
-}
-
-void ResolveHover(bool resolved, long hx, long hy) {
-    const int prevTab = g_hoverTab, prevItem = g_hoverItem;
-    const bool prevReset = g_hoverReset;
-    g_hoverTab = -1; g_hoverItem = -1; g_hoverReset = false;
-    if (resolved) {
-        for (int i = 0; i < kTabCount; ++i)
-            if (g_tabs[i].box && NS::WidgetContains(g_tabs[i].box, hx, hy)) { g_hoverTab = i; break; }
-        if (g_tab == 1) {
-            if (g_reset.box && NS::WidgetContains(g_reset.box, hx, hy)) g_hoverReset = true;
-            else if (g_hover.Index() >= 0 && g_hover.Index() < g_visible) g_hoverItem = g_hover.Index();
-        }
-    }
-    if (g_hoverTab != prevTab) { if (prevTab >= 0) PaintTab(prevTab); if (g_hoverTab >= 0) PaintTab(g_hoverTab); }
-    if (g_hoverReset != prevReset) PaintReset();
-    if (g_hoverItem != prevItem) { PaintItem(prevItem); PaintItem(g_hoverItem); }
-}
-
-Click HandleClick(long hx, long hy) {
-    for (int i = 0; i < kTabCount; ++i) {
-        if (!g_tabs[i].box || !NS::WidgetContains(g_tabs[i].box, hx, hy)) continue;
-        if (g_tab == i) return Click::Done;
-        SetTab(i);
-        return Click::Relayout;
-    }
-    if (g_tab != 1) return Click::None;
-    if (g_reset.box && NS::WidgetContains(g_reset.box, hx, hy)) {
-        // Back to what the world holds (New game: the game's defaults; a save: its own values), and only the rows a
-        // click can change: a locked rule, a number and a rule another has switched off are left as they are.
-        RuleSet& rs = Active();
-        std::vector<bool> inert;
-        BuildItems(rs, &inert);
-        if (rs.loaded && rs.cur.size() == rs.base.size() && inert.size() == rs.cur.size()) {
-            for (size_t i = 0; i < rs.cur.size(); ++i)
-                if (!inert[i]) rs.cur[i] = rs.base[i];
-            Refresh();
-        }
-        return Click::Done;
-    }
-    if (g_hoverItem >= 0 && g_hoverItem < g_visible) { ClickItem(g_hoverItem); return Click::Done; }
-    return Click::None;
 }
 
 void* TabBox(int tab) { return tab >= 0 && tab < kTabCount ? g_tabs[tab].box : nullptr; }

@@ -587,9 +587,11 @@ void Tick(void* menu, bool browserShown) {
             return;
 
         case Press::RulesTab:
-            if (HW::ClicksHandled() == g_clicksBefore) return;
+            // The tab's click is raised inside the message that carries the release: FAIL is said the moment it has been
+            // handled and the rules are not showing.
             if (!HU::Shown()) {
-                Finish(RV::Outcome::Fail, "a click on the World rules tab did not show the rules");
+                if (PC::ClickHandled(g_aim))
+                    Finish(RV::Outcome::Fail, "a click on the World rules tab was handled and did not show the rules");
                 return;
             }
             Go(Step::WaitRules);
@@ -597,7 +599,6 @@ void Tick(void* menu, bool browserShown) {
 
         case Press::RuleBool:
         case Press::RuleDifficulty: {
-            if (HW::ClicksHandled() == g_clicksBefore) return;
             const bool isBool = g_press == Press::RuleBool;
             GR::RuleField now;
             if (!HU::RuleNow(isBool ? g_boolKey : std::string("difficulty"), now)) {
@@ -605,8 +606,9 @@ void Tick(void* menu, bool browserShown) {
                 return;
             }
             if (isBool ? now.bval == g_boolWas : now.ival == g_diffWas) {
-                Finish(RV::Outcome::Fail, isBool ? "a click on the bool rule's row did not change the rule"
-                                                 : "a click on the difficulty row did not change the rule");
+                if (PC::ClickHandled(g_aim))
+                    Finish(RV::Outcome::Fail, isBool ? "a click on the bool rule's row was handled and did not change the rule"
+                                                     : "a click on the difficulty row was handled and did not change the rule");
                 return;
             }
             if (isBool) {
