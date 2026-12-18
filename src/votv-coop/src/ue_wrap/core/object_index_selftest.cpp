@@ -139,6 +139,7 @@ bool RunSelftest() {
         static bool   readsLoaded[4] = {};
         static int    heard1[4] = {}, heard2[4] = {};
         static char   ctx1, ctx2;
+        static bool   readInDrain = false;
         struct Fake {
             static void* Lookup(size_t pos, bool* loaded) {
                 if (pos < base || pos >= base + 4 || !answer[pos - base]) return nullptr;
@@ -151,7 +152,10 @@ bool RunSelftest() {
                 return -1;
             }
             static void Loaded1(void*, void* cls) { if (Index(cls) >= 0) ++heard1[Index(cls)]; }
-            static void Loaded2(void*, void* cls) { if (Index(cls) >= 0) ++heard2[Index(cls)]; }
+            static void Loaded2(void*, void* cls) {
+                readInDrain = readInDrain || InDrain();
+                if (Index(cls) >= 0) ++heard2[Index(cls)];
+            }
         };
         std::vector<size_t> savedWaiting;
         savedWaiting.swap(g_loadWaiting);
@@ -191,6 +195,7 @@ bool RunSelftest() {
         ReplayLoadedTo(l2, &Fake::Lookup);
         ok(heard2[0] == 1 && heard2[1] == 1 && heard2[2] == 0 && heard2[3] == 0,
            "a late listener meets each announced listing once, and neither the unlisted one nor the one still waiting");
+        ok(readInDrain && !InDrain(), "InDrain reads true inside a drained callback and false outside it");
         AnnounceLoaded(&Fake::Lookup);
         ok(heard1[3] == 1 && heard2[3] == 1 && heard1[0] == 1 && heard2[0] == 1 && heard2[1] == 1,
            "the waiting listing reaches both listeners once, and nobody hears an announced one again");
