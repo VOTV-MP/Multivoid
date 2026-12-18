@@ -17,6 +17,9 @@
 #include "coop/session/rig_verdict.h"
 #include "harness/screenshot.h"
 
+#include "skin_thumb_probe_pixels.h"
+
+#include "ue_wrap/actors/puppet.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/paths.h"
 #include "ue_wrap/engine/engine.h"
@@ -46,8 +49,8 @@ namespace fs = std::filesystem;
 constexpr const char* kTag = "skin-thumb";
 constexpr int kPixels = 128;                    // the picture's width and height
 constexpr float kFovDeg = 30.f;                 // the capture's field of view
-constexpr float kDistHalfHeights = 1.1f;        // the camera's distance from the mannequin, in capsule half heights: head and shoulders
-constexpr float kLookHalfHeights = 0.85f;       // the height the camera looks at above the capsule's centre: the head
+constexpr float kAimFromTop = 0.125f;           // the camera looks this far below the mesh box's top, as a fraction of its height
+constexpr float kViewFraction = 0.45f;          // the share of the box's height, from its top, the view is to hold
 // One way to capture a skin. `oneOnly` variants are taken in the `one` row, the rest in `all`; the file is <skin>__<suffix>.png,
 // or <skin>.png with no suffix. base: the albedo from the GBuffer. unlit: the final colour with Lighting off and a manual
 // exposure. nopp: the final colour with Lighting and PostProcessing off. plain: the final colour with Lighting off.
@@ -92,6 +95,7 @@ uint64_t g_wornTick = 0;                   // the tick the mannequin was seen we
 std::vector<std::string> g_names;          // every name the catalog offers (all), asked of the engine
 std::vector<std::string> g_queue;          // the skins to draw, in turn
 size_t g_next = 0;
+size_t g_variant = 0;                      // the variant of the skin taken next (one a tick)
 std::string g_skin;                        // the skin being drawn
 double g_requestAt = 0.0;                  // QPC ms of the request
 double g_applyMs = 0.0;
@@ -157,43 +161,47 @@ bool HostWorldUp(coop::net::Session& session) {
            ue_wrap::world_identity::CurrentWorldKind() == ue_wrap::world_identity::WorldKind::Gameplay;
 }
 
-// Stands the rig in front of the mannequin, at its head, looking back at it.
-bool Frame(void* mannequin, std::string& whyNot) {
-    ue_wrap::FVector loc{};
+// Stands the rig in front of the mannequin and looks back at the top of its mesh: the box is the visible mesh component's, not
+// the actor's (whose capsule is taller than a kerfur). The aim is the middle of the box's top quarter; the distance puts the top
+// kViewFraction of the box's height into the field of view. `log` says the numbers.
+bool Frame(void* mannequin, bool log, std::string& whyNot) {
+    ue_wrap::FVector loc{}, origin{}, extent{};
     ue_wrap::FRotator rot{};
-    const float halfHeight = E::GetActorCharacterHalfHeight(mannequin);
-    if (!E::TryGetActorLocation(mannequin, loc) || !E::TryGetActorRotation(mannequin, rot) || halfHeight <= 0.f) {
-        whyNot = "the mannequin's place or its capsule could not be read";
+    void* const mesh = ue_wrap::puppet::GetMeshPlayerVisibleComponent(mannequin);
+    if (!E::TryGetActorLocation(mannequin, loc) || !E::TryGetActorRotation(mannequin, rot) ||
+        !E::TryGetComponentBounds(mesh, origin, extent) || extent.Z <= 0.f) {
+        whyNot = "the mannequin's place or its mesh's bounds could not be read";
         return false;
     }
+    const float height = extent.Z * 2.f;
+    const float aimZ = origin.Z + extent.Z - height * kAimFromTop;
+    const float dist = height * kViewFraction * 0.5f / std::tan(kFovDeg * kPi / 360.f);
     const float yaw = rot.Yaw * kPi / 180.f;
-    const float dist = halfHeight * kDistHalfHeights;
-    const ue_wrap::FVector cam{loc.X + std::cos(yaw) * dist, loc.Y + std::sin(yaw) * dist, loc.Z + halfHeight * kLookHalfHeights};
+    const ue_wrap::FVector cam{loc.X + std::cos(yaw) * dist, loc.Y + std::sin(yaw) * dist, aimZ};
     if (!g_rig.Aim(mannequin, cam, ue_wrap::FRotator{0.f, rot.Yaw + 180.f, 0.f})) {
         whyNot = "the capture actor could not be aimed";
         return false;
     }
-    if (g_pictures == 0)
-        UE_LOGW("[SKIN-THUMB] frame mannequin=(%.0f,%.0f,%.0f) yaw=%.0f halfHeight=%.0f camera=(%.0f,%.0f,%.0f) fov=%.0f size=%d",
-                static_cast<double>(loc.X), static_cast<double>(loc.Y), static_cast<double>(loc.Z), static_cast<double>(rot.Yaw),
-                static_cast<double>(halfHeight), static_cast<double>(cam.X), static_cast<double>(cam.Y), static_cast<double>(cam.Z),
-                static_cast<double>(kFovDeg), kPixels);
+    if (log)
+        UE_LOGW("[SKIN-THUMB] frame %s mannequin=(%.0f,%.0f,%.0f) yaw=%.0f meshBox origin=(%.0f,%.0f,%.0f) extent=(%.0f,%.0f,%.0f) "
+                "capsuleHalfHeight=%.0f aimZ=%.0f dist=%.0f camera=(%.0f,%.0f,%.0f) fov=%.0f size=%d",
+                g_skin.c_str(), static_cast<double>(loc.X), static_cast<double>(loc.Y), static_cast<double>(loc.Z),
+                static_cast<double>(rot.Yaw), static_cast<double>(origin.X), static_cast<double>(origin.Y),
+                static_cast<double>(origin.Z), static_cast<double>(extent.X), static_cast<double>(extent.Y),
+                static_cast<double>(extent.Z), static_cast<double>(E::GetActorCharacterHalfHeight(mannequin)),
+                static_cast<double>(aimZ), static_cast<double>(dist), static_cast<double>(cam.X), static_cast<double>(cam.Y),
+                static_cast<double>(cam.Z), static_cast<double>(kFovDeg), kPixels);
     return true;
 }
 
-// A capture's settings, written to the rig before its picture, and the log of what the engine then holds (the read-back says
-// whether the show flags took; the picture says what they do).
-bool Prepare(const Variant& v) {
-    if (!g_rig.SetSource(v.source) || !g_rig.DisableShowFlags(v.flagsOff) || !g_rig.SetManualExposure(v.manualExposure)) {
-        Say(RV::Outcome::Invalid, "the capture settings of '%s' could not be written", v.suffix[0] ? v.suffix : "plain");
-        return false;
-    }
+// What the engine holds of a variant's show flags once its capture actor stands: the read-back says whether the array was
+// written; the picture says what the flags do.
+void LogHeld(const Variant& v) {
     std::string held;
     const auto flags = g_rig.ReadShowFlags();
     for (const auto& f : flags) held += (held.empty() ? "" : ",") + Utf8(f.first) + "=" + (f.second ? "on" : "off");
     UE_LOGW("[SKIN-THUMB] variant %s: source=%d manualExposure=%d show flags read back: n=%zu %s", v.suffix[0] ? v.suffix : "plain",
             static_cast<int>(v.source), v.manualExposure ? 1 : 0, flags.size(), held.c_str());
-    return true;
 }
 
 // One picture of the rig's aim into <dir>/<label>.png, timed, its file read after. FAIL, said, when the file is missing or empty.
@@ -209,8 +217,11 @@ bool Picture(const std::string& label, double applyMs) {
     const bool exists = fs::is_regular_file(path, ec);
     const uintmax_t bytes = exists ? fs::file_size(path, ec) : 0;
     const char* magic = exists && bytes > 0 ? Magic(path) : "none";
-    UE_LOGW("[SKIN-THUMB] %s apply=%.1f capture=%.1f export=%.1f bytes=%llu path=%s magic=%s", label.c_str(), applyMs, t1 - t0,
-            t2 - t1, static_cast<unsigned long long>(bytes), Utf8(path.wstring()).c_str(), magic);
+    detail::PixelStats px;
+    const bool read = exists && bytes > 0 && detail::ReadPixelStats(path.wstring(), px);
+    UE_LOGW("[SKIN-THUMB] %s apply=%.1f capture=%.1f export=%.1f bytes=%llu path=%s magic=%s lum=%.1f alpha=%.1f%s", label.c_str(),
+            applyMs, t1 - t0, t2 - t1, static_cast<unsigned long long>(bytes), Utf8(path.wstring()).c_str(), magic,
+            px.meanLuminance, px.meanAlpha, read ? "" : " (pixels unread)");
     if (!exported || !exists || bytes == 0) {
         Say(RV::Outcome::Fail, "the picture of '%s' is %s", label.c_str(), !exported ? "not exported (the call failed)" : !exists ? "missing" : "empty");
         return false;
@@ -289,6 +300,15 @@ void StepWearing(uint64_t now) {
     }
 }
 
+// The nth variant the row takes, or null past the last.
+const Variant* NthVariant(size_t n) {
+    for (const Variant& v : kVariants) {
+        if (v.oneOnly != (CurMode() == Mode::One)) continue;
+        if (n-- == 0) return &v;
+    }
+    return nullptr;
+}
+
 // The tick after the apply: the engine rebuilds a mesh's draw state at the end of the frame the mesh was set in, so a picture
 // queued in that frame would show the body before.
 void StepFrame() {
@@ -296,19 +316,23 @@ void StepFrame() {
     if (g_tick <= g_wornTick) return;
     void* const mannequin = SP::Mannequin();
     if (!mannequin) { Say(RV::Outcome::Invalid, "the mannequin is gone"); return; }
-    if (!g_rig.valid() && !g_rig.Create(kPixels, kPixels, kFovDeg, ue_wrap::FLinearColor{0.15f, 0.15f, 0.18f, 1.f})) {
+    // One variant a tick, each with a capture actor of its own that is set up before it registers and destroyed after its export.
+    const Variant* const v = NthVariant(g_variant);
+    ue_wrap::scene_capture::Config config;
+    config.source = v->source;
+    config.flagsOff = v->flagsOff;
+    config.manualExposure = v->manualExposure;
+    if (!g_rig.Create(kPixels, kPixels, kFovDeg, ue_wrap::FLinearColor{0.15f, 0.15f, 0.18f, 1.f}, config)) {
         Say(RV::Outcome::Invalid, "the capture rig could not be made");
         return;
     }
     std::string whyNot;
-    if (!Frame(mannequin, whyNot)) { Say(RV::Outcome::Invalid, "%s", whyNot.c_str()); return; }
-    // All the variants of a skin in this one tick: the capture reads the component's settings when it is called, and the export
-    // waits for the draw, so the next variant's settings cannot reach this one's picture.
-    for (const Variant& v : kVariants) {
-        if (v.oneOnly != (CurMode() == Mode::One)) continue;
-        if (!Prepare(v)) return;
-        if (!Picture(v.suffix[0] ? g_skin + "__" + v.suffix : g_skin, g_applyMs)) return;
-    }
+    if (!Frame(mannequin, g_variant == 0, whyNot)) { Say(RV::Outcome::Invalid, "%s", whyNot.c_str()); return; }
+    LogHeld(*v);
+    if (!Picture(v->suffix[0] ? g_skin + "__" + v->suffix : g_skin, g_applyMs)) return;
+    g_rig.Destroy();
+    if (NthVariant(++g_variant)) return;
+    g_variant = 0;
     if (++g_next < g_queue.size()) { Go(Step::Request); return; }
 
     const double n = static_cast<double>(g_pictures);

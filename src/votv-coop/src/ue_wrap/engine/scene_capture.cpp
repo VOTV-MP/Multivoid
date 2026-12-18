@@ -126,10 +126,40 @@ bool Resolve() {
     return true;
 }
 
-// The properties of the capture component that make it a one-shot rig; runs on the deferred actor, before BeginPlay.
+// The component's ShowFlagSettings made exactly `names`, each turned off. The element's size is read from the engine, and a build
+// whose struct is not the one this writes is refused.
+bool WriteShowFlags(void* comp, const std::vector<std::wstring>& names) {
+    void* const elem = R::PropertyArrayInnerStruct(g_m.componentClass, L"ShowFlagSettings");
+    if (!elem || R::StructSize(elem) != kShowFlagSize) {
+        UE_LOGW("scene_capture: ShowFlagSettings elements are %d bytes, not %d", elem ? R::StructSize(elem) : -1, kShowFlagSize);
+        return false;
+    }
+    std::vector<uint8_t> entries(names.size() * static_cast<size_t>(kShowFlagSize), 0);
+    for (size_t i = 0; i < names.size(); ++i) {
+        uint8_t* const e = entries.data() + i * static_cast<size_t>(kShowFlagSize);
+        if (!fstring_utils::MintFString(names[i], e)) return false;
+        e[kShowFlagEnabled] = 0;
+    }
+    return save_record::ReplaceArray(comp, g_m.offShowFlags, entries.data(), static_cast<int32_t>(names.size()), kShowFlagSize);
+}
+
+// The component's own exposure method: manual and overridden, or left to the engine.
+void WriteExposure(void* comp, bool manual) {
+    auto* const pps = static_cast<uint8_t*>(comp) + g_m.offPostProcess;
+    if (manual) {
+        pps[g_m.offExposureMethod] = kAutoExposureManual;
+        pps[g_m.offExposureOverride] = static_cast<uint8_t>(pps[g_m.offExposureOverride] | g_m.maskExposureOverride);
+    } else {
+        pps[g_m.offExposureOverride] = static_cast<uint8_t>(pps[g_m.offExposureOverride] & ~g_m.maskExposureOverride);
+    }
+}
+
+// The properties of the capture component that make it a one-shot rig, and the picture's own settings; runs on the deferred
+// actor, after its components exist and before FinishSpawning registers them.
 struct Setup {
     void* target;
     float fovDeg;
+    const Config* config;
     bool ok;
 };
 
@@ -145,8 +175,9 @@ void Configure(void* ctx, void* actor) {
     bytes[g_m.offOnMovement] = static_cast<uint8_t>(bytes[g_m.offOnMovement] & ~g_m.maskOnMovement);
     *reinterpret_cast<float*>(bytes + g_m.offFov) = s->fovDeg;
     bytes[g_m.offMode] = kRenderModeShowOnlyList;
-    bytes[g_m.offSource] = static_cast<uint8_t>(Source::FinalColorLDR);
-    s->ok = field_io::WriteObjectProperty(comp, L"TextureTarget", s->target);
+    bytes[g_m.offSource] = static_cast<uint8_t>(s->config->source);
+    WriteExposure(comp, s->config->manualExposure);
+    s->ok = field_io::WriteObjectProperty(comp, L"TextureTarget", s->target) && WriteShowFlags(comp, s->config->flagsOff);
 }
 
 void ReleaseTarget(void* target) {
@@ -157,7 +188,7 @@ void ReleaseTarget(void* target) {
 
 }  // namespace
 
-bool Rig::Create(int width, int height, float fovDeg, const FLinearColor& clear) {
+bool Rig::Create(int width, int height, float fovDeg, const FLinearColor& clear, const Config& config) {
     Destroy();
     if (!Resolve()) return false;
     void* const world = E::GetWorldContext();
@@ -182,7 +213,7 @@ bool Rig::Create(int width, int height, float fovDeg, const FLinearColor& clear)
         UE_LOGW("scene_capture: CreateRenderTarget2D returned null");
         return false;
     }
-    Setup setup{target, fovDeg, false};
+    Setup setup{target, fovDeg, &config, false};
     void* const actor = E::SpawnActor(g_m.actorClass, FVector{0.f, 0.f, 0.f}, false, &Configure, &setup);
     void* const comp = actor ? *reinterpret_cast<void**>(static_cast<uint8_t*>(actor) + g_m.offComponent) : nullptr;
     if (!actor || !comp || !setup.ok) {
@@ -212,26 +243,6 @@ bool Rig::Aim(void* subject, const FVector& location, const FRotator& rotation) 
     return field_io::AppendToArrayField(comp, g_m.offShowOnly, &subject, sizeof(subject));
 }
 
-bool Rig::SetSource(Source source) {
-    void* const comp = component_.Get();
-    if (!comp) return false;
-    static_cast<uint8_t*>(comp)[g_m.offSource] = static_cast<uint8_t>(source);
-    return true;
-}
-
-bool Rig::SetManualExposure(bool on) {
-    void* const comp = component_.Get();
-    if (!comp) return false;
-    auto* const pps = static_cast<uint8_t*>(comp) + g_m.offPostProcess;
-    if (on) {
-        pps[g_m.offExposureMethod] = kAutoExposureManual;
-        pps[g_m.offExposureOverride] = static_cast<uint8_t>(pps[g_m.offExposureOverride] | g_m.maskExposureOverride);
-    } else {
-        pps[g_m.offExposureOverride] = static_cast<uint8_t>(pps[g_m.offExposureOverride] & ~g_m.maskExposureOverride);
-    }
-    return true;
-}
-
 std::vector<std::pair<std::wstring, bool>> Rig::ReadShowFlags() const {
     std::vector<std::pair<std::wstring, bool>> out;
     void* const comp = component_.Get();
@@ -242,24 +253,6 @@ std::vector<std::pair<std::wstring, bool>> Rig::ReadShowFlags() const {
         out.emplace_back(field_io::ReadFStringAt(e, 0), e[kShowFlagEnabled] != 0);
     }
     return out;
-}
-
-bool Rig::DisableShowFlags(const std::vector<std::wstring>& names) {
-    void* const comp = component_.Get();
-    if (!comp) return false;
-    // The element's size is read from the engine, and a build whose struct is not the one this writes is refused.
-    void* const elem = R::PropertyArrayInnerStruct(g_m.componentClass, L"ShowFlagSettings");
-    if (!elem || R::StructSize(elem) != kShowFlagSize) {
-        UE_LOGW("scene_capture: ShowFlagSettings elements are %d bytes, not %d", elem ? R::StructSize(elem) : -1, kShowFlagSize);
-        return false;
-    }
-    std::vector<uint8_t> entries(names.size() * static_cast<size_t>(kShowFlagSize), 0);
-    for (size_t i = 0; i < names.size(); ++i) {
-        uint8_t* const e = entries.data() + i * static_cast<size_t>(kShowFlagSize);
-        if (!fstring_utils::MintFString(names[i], e)) return false;
-        e[kShowFlagEnabled] = 0;
-    }
-    return save_record::ReplaceArray(comp, g_m.offShowFlags, entries.data(), static_cast<int32_t>(names.size()), kShowFlagSize);
 }
 
 bool Rig::Shoot() {

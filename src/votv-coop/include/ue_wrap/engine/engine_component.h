@@ -155,4 +155,8 @@ bool IsAudioComponentPlaying(void* audio);
 // live, the call does not dispatch, or nothing overlaps. Game thread.
 bool IsOverlappingActor(void* component, void* actor);
 
+// KismetSystemLibrary::GetComponentBounds: the world box of ONE component (a skeletal mesh's own, never the actor's capsule
+// among its components). False when `component` is not live or the call does not dispatch. Game thread.
+bool TryGetComponentBounds(void* component, FVector& outOrigin, FVector& outBoxExtent);
+
 }  // namespace ue_wrap::engine

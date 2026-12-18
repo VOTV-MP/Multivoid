@@ -557,4 +557,15 @@ bool IsOverlappingActor(void* component, void* actor) {
     return fn && f.valid() && f.Set<void*>(L"Other", actor) && Call(component, f) && f.Get<bool>(L"ReturnValue");
 }
 
+bool TryGetComponentBounds(void* component, FVector& outOrigin, FVector& outBoxExtent) {
+    if (!component || !R::IsLive(component)) return false;
+    void* const ksl = R::FindClassDefaultObject(P::name::KismetSystemLibraryClass);
+    void* const fn = ksl ? R::FindDispatchFunctionCached(R::ClassOf(ksl), L"GetComponentBounds") : nullptr;
+    ParamFrame f(fn);
+    if (!fn || !f.valid() || !f.Set<void*>(L"Component", component) || !Call(ksl, f)) return false;
+    outOrigin = f.Get<FVector>(L"Origin");
+    outBoxExtent = f.Get<FVector>(L"BoxExtent");
+    return true;
+}
+
 }  // namespace ue_wrap::engine

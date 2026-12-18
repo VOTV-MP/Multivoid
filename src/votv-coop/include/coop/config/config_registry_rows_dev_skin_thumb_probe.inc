@@ -8,9 +8,11 @@ CFG_ENUM(skin_thumb_probe, "skin_thumb_probe", "dev", "off", "off|one|all", "VOT
     "portrait of the mannequin alone with a SceneCapture2D, exporting the render target to <mod data>/skin_thumbs/. "
     "one: the skin the local player wears, kerfur_omega and kerfur_maid, each in three capture modes (<skin>__base: the albedo "
     "from the GBuffer; <skin>__unlit: Lighting off and a manual exposure; <skin>__nopp: Lighting and PostProcessing off), with "
-    "the show flags read back from the engine logged for each. all: "
+    "the show flags read back from the engine logged for each; one mode a tick, each with a capture actor of its own, set up "
+    "before it registers. all: "
     "every skin the registry offers and the engine can load, one at a time, Lighting off (<skin>.png). It logs one '[SKIN-THUMB]' line per picture with the "
-    "milliseconds the apply, the capture call and the export took, the file's size and what the file starts with. Says 'rig: "
+    "milliseconds the apply, the capture call and the export took, the file's size, what the file starts with, and the mean "
+    "luminance and alpha of its pixels (0 to 255). Says 'rig: "
     "VERDICT skin-thumb PASS' when every file exists with bytes (then a window shot, 'rig: SHOT-READY skin_thumb'), FAIL on the "
     "first that does not or on a skin the mannequin refused, INVALID when the world, the catalog or the mannequin never comes up. "
     "A measure: it judges nothing else.")
