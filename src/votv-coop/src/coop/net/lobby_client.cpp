@@ -4,6 +4,8 @@
 #include "coop/game_build/game_build.h"
 
 #include "coop/net/http_client.h"
+#include "coop/net/lobby_detail.h"
+#include "coop/net/lobby_find.h"
 #include "coop/net/peer_identity.h"  // PublicKeyFromIdentityString -- the shape of a listed key
 #include "coop/text/name_filter.h"
 #include "coop/text/utf8_codec.h"
@@ -26,14 +28,6 @@ constexpr size_t kVersionChars = 23;
 constexpr size_t kGameChars = 23;
 constexpr size_t kWorldChars = 39;
 constexpr size_t kUtf8Max = 4;
-
-// A master-supplied text as the browser may draw it: through the name filter, as a stranger's name.
-// Ill-formed UTF-8 (the JSON parser already refuses it, so this is a backstop) draws as nothing.
-std::string ShownText(const std::string& raw) {
-    std::wstring wide;
-    if (!coop::text::FromUtf8Strict(raw.data(), raw.size(), &wide)) return std::string();
-    return coop::text::ToUtf8(coop::text::FilterNameChars(wide));
-}
 
 // One GET of `masterUrl`'s lobby list, parsed into `out`. True when the rows are a real answer;
 // false with `st` saying why not. `listed` is how many lobbies the master listed, which is more than `out` holds
@@ -83,14 +77,14 @@ bool FetchList(const std::string& masterUrl, const std::string& versionFilter,
         // Every text the browser draws goes through the name filter after the length cap: the
         // master's bytes are a stranger's, and a name that holds a control, a bidi override or a
         // zero-width character can hide or reorder the text around it.
-        r.name       = ShownText(J::StrN(e, "name", kNameChars * kUtf8Max));
+        r.name       = J::ShownText(J::StrN(e, "name", kNameChars * kUtf8Max));
         if (r.name.empty()) r.name = "(unnamed)";
-        r.version    = ShownText(J::StrN(e, "version", kVersionChars * kUtf8Max));
-        r.game       = ShownText(J::StrN(e, "game", kGameChars * kUtf8Max));  // the game target; empty means a host older than the field
+        r.version    = J::ShownText(J::StrN(e, "version", kVersionChars * kUtf8Max));
+        r.game       = J::ShownText(J::StrN(e, "game", kGameChars * kUtf8Max));  // the game target; empty means a host older than the field
         // The game build the host runs, dropped unless it has the reader's shape (a master's bytes are a peer's).
         r.gameBuild  = J::StrN(e, "game_build", 33);
         if (!coop::game_build::KeyShapeOk(r.gameBuild)) r.gameBuild.clear();
-        r.world      = ShownText(J::StrN(e, "world", kWorldChars * kUtf8Max));
+        r.world      = J::ShownText(J::StrN(e, "world", kWorldChars * kUtf8Max));
         // The key the host advertises, kept only if it is the shape a key is; whether the host
         // PROVED it is the master's word (`proved`), a bool the browser sorts by.
         r.identity   = J::StrN(e, "identity", 68);
@@ -103,6 +97,10 @@ bool FetchList(const std::string& masterUrl, const std::string& versionFilter,
         r.proto      = J::IntClamped(e, "proto", 0, 65535);  // the join gate; 0 means a host older than the field
         r.locked     = J::Bool(e, "locked");
         r.direct     = (J::Str(e, "conn") == "direct");  // direct lobbies
+        // Key-present: the master leaves these out of a row whose host sent none, and 0 is a real mode.
+        r.day        = J::IntPresent(e, "day", 1, 100000, -1);
+        r.mode       = J::IntPresent(e, "mode", 0, 7, -1);
+        r.custom     = J::BoolPresent(e, "custom");
         auto lk = e.find("links");
         if (lk != e.end() && lk->is_object()) {
             r.links.relayed = J::IntClamped(*lk, "relayed", 0, 64);
@@ -170,6 +168,8 @@ void LobbyClient::RefreshAsync(const std::string& masterUrl, const std::string& 
             viewUrl_ = masterUrl;
             rows_.clear();
             listed_ = 0;
+            lobby_detail::ClearDetails();  // the details and the find answer are this master's ids too
+            lobby_find::ClearFind();
             consecutiveFailures_ = 0;
             hasData_ = false;
             ++generation_;

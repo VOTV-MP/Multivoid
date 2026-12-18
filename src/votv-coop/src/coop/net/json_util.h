@@ -1,8 +1,8 @@
 // coop/net/json_util.h -- exception-free nlohmann accessors for the master plane.
 //
 // INTERNAL to the lobby plane: include ONLY from .cpp files that parse master responses
-// (lobby_client.cpp, lobby_announcer.cpp). It pulls in the full nlohmann/json.hpp (large) --
-// keeping it out of headers keeps that compile cost localized to those two TUs.
+// (lobby_client.cpp, lobby_announcer.cpp, lobby_detail.cpp, lobby_find.cpp). It pulls in the full
+// nlohmann/json.hpp (large) -- keeping it out of headers keeps that compile cost localized to those TUs.
 //
 // The accessors never throw: they find the key, verify the JSON type, and only then extract -- a
 // missing or wrong-typed field yields the default. The master is whatever URL the player is
@@ -10,7 +10,10 @@
 
 #pragma once
 
+#include "coop/net/http_client.h"
 #include "coop/net/turn_credential.h"
+#include "coop/text/name_filter.h"
+#include "coop/text/utf8_codec.h"
 
 #include <nlohmann/json.hpp>
 
@@ -51,11 +54,35 @@ inline std::string StrN(const Json& j, const char* key, size_t maxlen) {
     return s;
 }
 
+// A master-supplied text as the browser may draw it: through the name filter, as a stranger's name. Every text the
+// master serves (a row, a detail) goes through this after its length cap. Ill-formed UTF-8 (the JSON parser already
+// refuses it, so this is a backstop) draws as nothing.
+inline std::string ShownText(const std::string& raw) {
+    std::wstring wide;
+    if (!coop::text::FromUtf8Strict(raw.data(), raw.size(), &wide)) return std::string();
+    return coop::text::ToUtf8(coop::text::FilterNameChars(wide));
+}
+
 // Clamped integer: a hostile master's out-of-range count/age must not narrow to garbage or a
 // negative in the UI.
 inline int IntClamped(const Json& j, const char* key, int lo, int hi) {
     int v = Int(j, key);
     return v < lo ? lo : (v > hi ? hi : v);
+}
+
+// A clamped integer that says whether the key was there: `absent` (outside lo..hi) when it is not, or not an
+// integer. Int answers 0 for both, which a field whose 0 is a real value cannot tell from "never sent".
+inline int IntPresent(const Json& j, const char* key, int lo, int hi, int absent) {
+    auto it = j.find(key);
+    if (it == j.end() || !it->is_number_integer()) return absent;
+    const int v = it->get<int>();
+    return v < lo ? lo : (v > hi ? hi : v);
+}
+
+// A boolean that says whether the key was there: -1 when it is not, or not a boolean; else 0 or 1.
+inline int BoolPresent(const Json& j, const char* key) {
+    auto it = j.find(key);
+    return (it != j.end() && it->is_boolean()) ? (it->get<bool>() ? 1 : 0) : -1;
 }
 
 // A credential field safe to splice into GNS's comma-separated TURN lists: reject a value
@@ -91,6 +118,15 @@ inline bool ParseObject(const std::string& body, Json& out) {
     };
     out = Json::parse(body, cb, /*allow_exceptions=*/false);
     return !tooDeep && !out.is_discarded() && out.is_object();
+}
+
+// An unknown route on today's master answers exactly this (server/src/bin/master.rs's 404), so a proxy's or a
+// captive portal's 404 is not mistaken for an old master.
+inline bool IsOldMasterNotFound(const http::Response& resp) {
+    Json j;
+    if (resp.status != 404 || !ParseObject(resp.body, j) || j.size() != 1) return false;
+    auto it = j.find("error");
+    return it != j.end() && it->is_string() && it->get<std::string>() == "not found";
 }
 
 // Serialize a body with the `replace` error handler: a string containing invalid UTF-8 (a user

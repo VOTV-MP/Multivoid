@@ -115,15 +115,6 @@ std::string HostBody(const AnnounceRequest& r, bool listed, const BuildClaim& cl
 // or a failure to hand back as the create's own.
 enum class Challenge { Nonce, OldMaster, Failed };
 
-// An unknown route on today's master answers exactly this (server/src/bin/master.rs's 404), so a
-// proxy's or a captive portal's 404 is not mistaken for an old master.
-bool IsOldMasterNotFound(const http::Response& resp) {
-    J::Json j;
-    if (resp.status != 404 || !J::ParseObject(resp.body, j) || j.size() != 1) return false;
-    auto it = j.find("error");
-    return it != j.end() && it->is_string() && it->get<std::string>() == "not found";
-}
-
 bool Is64LowerHex(const std::string& s) {
     if (s.size() != 64) return false;
     for (char c : s)
@@ -136,7 +127,7 @@ bool Is64LowerHex(const std::string& s) {
 // whose nonce is not 64 hex is a master that does not speak this exchange: the old-master case.
 Challenge FetchChallenge(const AnnounceRequest& r, std::string& nonce, http::Response& failure) {
     const http::Response resp = http::Post(r.masterUrl, "/v1/host/challenge", "{}", r.timeoutMs);
-    if (resp.ok && IsOldMasterNotFound(resp)) return Challenge::OldMaster;
+    if (resp.ok && J::IsOldMasterNotFound(resp)) return Challenge::OldMaster;
     if (!resp.ok || resp.status != 200) { failure = resp; return Challenge::Failed; }
     J::Json j;
     if (!J::ParseObject(resp.body, j) || !Is64LowerHex(J::Str(j, "nonce"))) return Challenge::OldMaster;

@@ -1,5 +1,7 @@
-# votv-coop/sources.cmake -- the DLL's translation units, one per line, and at the end the net
-# library's (VOTVCOOP_NET_SOURCES).
+# votv-coop/sources.cmake -- the DLL's translation units, one per line, and at the end the net library's
+# (VOTVCOOP_NET_SOURCES). Apart from CMakeLists.txt, which keeps the build CONFIGURATION (toolchain,
+# third-party targets, the version stamp, the link and install rules): the LIST OF SOURCES is the half that
+# grows with every feature. CMakeLists.txt includes this and expands VOTVCOOP_SOURCES.
 #
 # Apart from CMakeLists.txt, which keeps the build CONFIGURATION (toolchain, third-party targets, the version
 # stamp, the link and install rules): the LIST OF SOURCES is the half that grows with every feature.
@@ -680,6 +682,8 @@ set(VOTVCOOP_NET_SOURCES
     src/coop/net/lobby_proof.cpp
     src/coop/net/http_client.cpp
     src/coop/net/lobby_client.cpp
+    src/coop/net/lobby_detail.cpp
+    src/coop/net/lobby_find.cpp
     src/coop/net/lobby_announcer.cpp
     src/coop/net/announce_body.cpp
     src/coop/net/endpoint_log.cpp
