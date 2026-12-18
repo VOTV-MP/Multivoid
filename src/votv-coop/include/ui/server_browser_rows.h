@@ -1,6 +1,6 @@
 // ui/server_browser_rows.h -- THE SERVER LIST ITSELF: the row widgets, the data behind them,
 // the identity pairing between the two, and the hover and selection that read it. The window
-// around it -- scrim, frame, title strip, footer, ESC and the chrome polls -- stays in
+// around it -- scrim, frame, title strip, footer, ESC and the grip's drag -- stays in
 // ui/server_browser_native.cpp, which drives this one. The API says WHAT the screen wants and
 // never HOW a row is realised: no signature below takes a child index or a widget count. The
 // cell table is private for the same reason -- it is the row builder's own layout, and a row
@@ -17,6 +17,7 @@
 #pragma once
 
 #include "coop/net/lobby_client.h"   // LobbyRow -- what Selected() hands back
+#include "ue_wrap/engine/widget_click.h"   // Handler -- the row's click catcher
 
 #include <cstdint>
 #include <string>
@@ -25,21 +26,22 @@ namespace ui::server_browser_rows {
 
 // ---- construction -------------------------------------------------------------------
 
-// Adopt the panel the rows live in, and forget every row identity. Call it with the new
-// panel when the screen is built, and with `nullptr` when the menu instance dies and the
-// widgets die with it -- both sites want exactly this pair of effects.
-void Attach(void* listPanel);
+// Adopt the panel the rows live in, and forget every row identity and every event row of the rows
+// that went with the old panel. Call it with the new panel when the screen is built, and with
+// `nullptr` when the menu instance dies and the widgets die with it -- both sites want exactly
+// this pair of effects. A row is a flat UButton: `onRowClicked` is its click handler, bound as
+// each row is built, and null builds rows that catch none (a red arm); a row's hover is always
+// caught. The handler asks Choose which row was clicked.
+void Attach(void* listPanel, ue_wrap::widget_click::Handler onRowClicked);
 
 // The panel, for the callers that must pass it on (the self-check drives it directly).
 void* Panel();
 
 // THE SCREEN IS BEING PRESENTED: forget where the pointer was.
 //
-// The hover answer is re-evaluated only when something could have CHANGED it -- the pointer
-// moved, the list scrolled, the row count changed. None of those happen when a screen is
-// closed and reopened with a still hand, so without this the list comes back highlighting
-// whatever row was under the cursor last time, over a list that has since been refetched --
-// and that index is what a click reads.
+// The hover is whatever the rows' last hover event said. A screen closed and reopened with a
+// still hand raises none, so without this the list comes back highlighting whatever row was
+// under the cursor last time, over a list that has since been refetched.
 void OnShown();
 
 // ---- the list -----------------------------------------------------------------------
@@ -66,16 +68,18 @@ uint64_t MsSinceFetch();
 // is why it is here rather than open-coded at each.
 int AgeNowSec(const coop::net::lobby::LobbyRow& r);
 
-// ---- pointer ------------------------------------------------------------------------
+// ---- the pointer's events -----------------------------------------------------------
 
-// Re-evaluate which row the pointer is on, and edge-apply the text recolour. Cheap on a
-// tick where nothing could have changed it (one dispatch, no walk).
-void UpdateHover();
+// A row's button was clicked: select the lobby that row shows, and repaint the two rows
+// whose selection changed. `widget` is the button the click event names. True if the
+// selection changed (a click on the chosen row, or on a button that is no shown row's,
+// changes nothing).
+bool Choose(void* widget);
 
-// A left-button RELEASE landed on the list: select the hovered row, if there is one.
-// Returns true if the selection changed. The screen calls this after its own chrome has
-// had the first refusal, so a click on a footer button is never also a row click.
-bool ClickSelect();
+// A shown row's button and the lobby id it was rendered with, by row index; null and ""
+// for an index that shows no row. For the drill that clicks a row.
+void*       Button(int i);
+const char* RowId(int i);
 
 // ---- what is hovered / chosen -------------------------------------------------------
 //

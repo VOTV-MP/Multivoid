@@ -1,5 +1,6 @@
 // ui/server_browser_rows.cpp -- the server list's rows: build, paint, hover, selection and the
-// sync from the fetched lobby list (the header states the id-pairing invariant).
+// sync from the fetched lobby list (the header states the id-pairing invariant). A row is a flat
+// UButton, so its hover and its click arrive as the engine's own events (ue_wrap/widget_click).
 
 #include "ui/server_browser_rows.h"
 
@@ -18,6 +19,7 @@
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_click.h"
 
 #include <windows.h>   // GetTickCount64 -- how long ago the rows we hold were fetched
 
@@ -34,6 +36,7 @@ namespace U  = ue_wrap::umg;
 namespace P  = ue_wrap::profile;
 namespace sm = coop::session_manager;
 namespace NS = ui::native_screen;
+namespace WC = ue_wrap::widget_click;
 
 using ue_wrap::FLinearColor;
 using Row = coop::net::lobby::LobbyRow;
@@ -77,8 +80,7 @@ void* g_list = nullptr;   // the UScrollBox holding the rows
 // measured); here hover also yellows the frame, since a 640 px data row's glyphs alone are a
 // change the eye misses, and a selected row ignores hover entirely. Hover owns the frame and the
 // text, selection owns the fill; where both apply, NS::PointerLit suppresses hover at the source.
-int              g_hoverRow = -1;   // index into the live rows, or -1
-NS::HoverTracker g_hover;           // pointer + scroll + settling, one owner
+int              g_hoverRow = -1;   // index into the live rows, or -1; set by a row button's hover events
 std::string      g_selectedId;      // the SELECTED LOBBY, keyed by id and not by index
 // The master slot the rows on screen came from. An id is unique on one master only, so the
 // selection is dropped the moment the chosen slot changes (see Sync).
@@ -87,6 +89,11 @@ int              g_rowsSlot = -1;
 // Row identity: g_rowIds[i] is the lobbyId the child at index i was rendered with, written in the
 // same pass as its text by the one function that owns the panel.
 std::vector<std::string> g_rowIds;
+// Each row's button, by child index: the key a hover or click event is resolved to its row by. Compared with the widget
+// an event names and never dereferenced, so a pointer that outlives its menu is harmless; Attach drops them with their
+// event rows.
+std::vector<void*> g_rowBtns;
+ue_wrap::widget_click::Handler g_onRowClicked = nullptr;   // null: rows are built without catching their click (a red arm)
 std::vector<Row> g_rows;
 uint64_t g_lastRowsGen  = 0;   // the fetch generation last PAINTED
 int      g_visibleRows  = 0;   // rows actually SHOWN, not ChildCount's high-water mark
@@ -182,16 +189,15 @@ void* AddFixedText(void* hb, int32_t size, const FLinearColor& col, uint8_t just
     return t;
 }
 
-// One row: USizeBox(64) -> UOverlay (the kit's AddFramedBox: edge, face) -> UHorizontalBox of the
-// lock cell, the name's text and three SizeBoxed texts. No UButton: the native row's own
-// button_select draws nothing in all three states, and a UButton would add a press visual to
-// suppress. The frame images are
-// HitTestInvisible; the hit test reads the SizeBox's rect (native_screen::ChildAtCursor).
-void* BuildRow(void* parent) {
+// One row: USizeBox(64) -> a flat UButton (the source of the row's hover and click events, drawing nothing of its own)
+// -> UOverlay (the kit's AddFramedBox: edge, face) -> UHorizontalBox of the lock cell, the name's text and three
+// SizeBoxed texts. The frame images are HitTestInvisible, so the whole row area is the button's. `btn` is the button.
+void* BuildRow(void* parent, void*& btn) {
     void* box = Spawn(L"SizeBox", parent);
-    if (!box) return nullptr;
+    btn = box ? Spawn(L"Button", box) : nullptr;
+    if (!btn) return nullptr;
     U::SetSizeBoxHeight(box, kRowH);
-    void* ovl = NS::AddFramedBox(box, kRowBg, kRowBorderPx);
+    void* ovl = NS::AddFramedBox(btn, kRowBg, kRowBorderPx);
     void* hb  = ovl ? Spawn(L"HorizontalBox", ovl) : nullptr;
     if (!ovl || !hb) return nullptr;
     if (void* s = U::AddChild(ovl, hb)) {
@@ -209,23 +215,22 @@ void* BuildRow(void* parent) {
     AddFixedText(hb, 16, kBad,  kJustLeft,  kCells[kCellFlag].width);
     AddFixedText(hb, 16, kDim,  kJustLeft,  kCells[kCellLink].width);
     AddFixedText(hb, 16, kText, kJustRight, kCells[kCellPlayers].width);
-    // SizeBox is a UContentWidget: its single child goes through SetContent.
-    U::SetContent(box, ovl);
+    // The button takes the frame as its one child, flat, and the SizeBox takes the button (both are content widgets).
+    if (!U::WrapFlat(btn, ovl) || !U::SetContent(box, btn)) return nullptr;
     return box;
 }
 
 // A row's parts, re-derived from the panel on demand: no row pointers are held across ticks
 // (cached_obj_ref.h: the world stamp is inert for UMG, and a hand-spawned widget captures serial
 // 0). The panel's Slots is the authority.
-struct RowParts { void* box; void* edge; void* face; void* lock; void* text[kCellCount]; };
-// WARM: one GetContent dispatch per fixed cell (three) on top of the row's own, per row of a Sync (a fetch's arrival) and
+struct RowParts { void* box; void* btn; void* edge; void* face; void* lock; void* text[kCellCount]; };
+// WARM: one GetContent dispatch per fixed cell (three) on top of the row's two, per row of a Sync (a fetch's arrival) and
 // per hover change, never per frame.
 bool RowPartsAt(int32_t i, RowParts& out) {
     out = RowParts{};
     void* box = U::ChildAt(g_list, i);
     if (!box) return false;
     out.box = box;
-    void* ovl = nullptr;
     // Latched once, including on failure: FindFunction has no result cache and renders the name of
     // each function it passes, and this runs per row inside Sync. A UFunction either exists at process start
     // or never does, so a permanent negative latch is correct.
@@ -233,10 +238,14 @@ bool RowPartsAt(int32_t i, RowParts& out) {
         void* cw = R::FindClass(P::name::ContentWidgetClass);
         return cw ? R::FindFunction(cw, P::name::GetContentFn) : nullptr;
     }();
-    if (sGetContent) {
+    const auto contentOf = [&](void* w) -> void* {
+        if (!sGetContent || !w) return nullptr;
         ue_wrap::ParamFrame f(sGetContent);
-        if (Call(box, f)) ovl = f.Get<void*>(L"ReturnValue");
-    }
+        return Call(w, f) ? f.Get<void*>(L"ReturnValue") : nullptr;
+    };
+    // The SizeBox holds the row's button, and the button the framed box.
+    out.btn = contentOf(box);
+    void* ovl = contentOf(out.btn);
     if (!ovl) return false;
     // The kit owns its child order: reading slots by literal index broke when the native-material
     // frame reordered them, and UPanelWidget::Slots and UImage::Brush sit at the same offset, so
@@ -252,14 +261,7 @@ bool RowPartsAt(int32_t i, RowParts& out) {
     out.lock = U::ChildAt(hb, 0);
     for (int c = 0; c < kCellCount; ++c) {
         void* cell = U::ChildAt(hb, c + 1);
-        if (cell && kCells[c].width > 0.f) {
-            void* text = nullptr;
-            if (sGetContent) {
-                ue_wrap::ParamFrame f(sGetContent);
-                if (Call(cell, f)) text = f.Get<void*>(L"ReturnValue");
-            }
-            cell = text;
-        }
+        if (cell && kCells[c].width > 0.f) cell = contentOf(cell);
         out.text[c] = cell;
     }
     return true;
@@ -387,18 +389,75 @@ void RepaintSelectionChange(const std::string& wasId) {
     }
 }
 
+// The row whose button is `widget`, or -1. Only the shown rows answer: a collapsed row's event is stale.
+int RowOfButton(void* widget) {
+    if (!widget) return -1;
+    const int n = (std::min)(g_visibleRows, static_cast<int>(g_rowBtns.size()));
+    for (int i = 0; i < n; ++i)
+        if (g_rowBtns[static_cast<size_t>(i)] == widget) return i;
+    return -1;
+}
+
+// Edge-applied: only the row the pointer left and the one it arrived on, in both channels the pointer owns, so a row
+// cannot keep a yellow frame after the cursor has gone.
+void PaintHoverChange(int prev, int hit) {
+    // Hoisted: it takes a mutex and copies a string, and the loop below runs it twice.
+    const std::string own = sm::OwnLobbyId();
+    for (int i : {prev, hit}) {
+        if (i < 0 || i >= static_cast<int>(g_rows.size())) continue;
+        RowParts rp;
+        if (!RowPartsAt(i, rp)) continue;
+        const Row& r = g_rows[static_cast<size_t>(i)];
+        const bool sel = RowIsSelected(i);
+        NS::ApplySelectableSkin(rp.face, rp.edge, i == hit, sel);
+        ApplyRowTextColors(rp, r, !own.empty() && r.lobbyId == own, IsStale(r), i == hit, sel);
+    }
+}
+
+void OnRowHovered(void* widget, void* /*params*/) {
+    const int i = RowOfButton(widget);
+    if (i < 0 || i == g_hoverRow) return;
+    const int prev = g_hoverRow;
+    g_hoverRow = i;
+    PaintHoverChange(prev, i);
+}
+
+// A row's unhover clears the hover only while it is still that row's: the next row's hover may have come first.
+void OnRowUnhovered(void* widget, void* /*params*/) {
+    const int i = RowOfButton(widget);
+    if (i < 0 || i != g_hoverRow) return;
+    g_hoverRow = -1;
+    PaintHoverChange(i, -1);
+}
+
+// A freshly built row's events: its hover and unhover always, its click unless the screen asked for rows that catch none.
+// Nothing stays bound on a refusal.
+bool BindRow(void* btn) {
+    if (WC::BindDelegate(btn, L"OnHovered", &OnRowHovered) && WC::BindDelegate(btn, L"OnUnhovered", &OnRowUnhovered) &&
+        (!g_onRowClicked || WC::BindClicked(btn, g_onRowClicked)))
+        return true;
+    WC::Unbind(btn);
+    UE_LOGE("server_browser_rows: a row's events could not be bound -- the list stops growing at this row");
+    return false;
+}
+
 }  // namespace
 
-void Attach(void* listPanel) {
+void Attach(void* listPanel, ue_wrap::widget_click::Handler onRowClicked) {
+    // The event rows go with the old panel's rows: a row left in the table would keep answering for a widget that died
+    // with its menu.
+    for (void* b : g_rowBtns) WC::Unbind(b);
+    g_rowBtns.clear();
     g_list = listPanel;
+    g_onRowClicked = onRowClicked;
     g_rowIds.clear();
+    g_hoverRow = -1;
 }
 
 void* Panel() { return g_list; }
 
 void OnShown() {
-    g_hover.Reset();
-    g_hoverRow = -1;   // Sync paints THIS row hovered, so a stale one survives the reset
+    g_hoverRow = -1;   // Sync paints THIS row hovered, so a stale one would survive
 }
 
 uint64_t PaintedGeneration() { return g_lastRowsGen; }
@@ -414,33 +473,6 @@ uint64_t MsSinceFetch() {
 int AgeNowSec(const coop::net::lobby::LobbyRow& r) {
     if (g_fetchedAtMs == 0) return r.ageSec;
     return r.ageSec + static_cast<int>(MsSinceFetch() / 1000u);
-}
-
-// Which row is under the cursor, re-evaluated only when something could have changed it. The hit
-// test lives in native_screen::ChildAtCursor (the rows' rects read through USlateBlueprintLibrary;
-// Slate's IsHovered answers false on the list and on the row images, measured), shared with the
-// hosting window's world list.
-void UpdateHover() {
-    // The tracker owns the pointer, the scroll and the settling pass together.
-    if (!g_hover.Poll(g_list, g_visibleRows)) return;
-    const int hit = g_hover.Index();
-    if (hit == g_hoverRow) return;
-
-    const int prev = g_hoverRow;
-    g_hoverRow = hit;
-    // Hoisted: it takes a mutex and copies a string, and the loop below runs it twice.
-    const std::string own = sm::OwnLobbyId();
-    // Edge-applied: only the row the pointer left and the one it arrived on, in both channels the
-    // pointer owns, so a row cannot keep a yellow frame after the cursor has gone.
-    for (int i : {prev, hit}) {
-        if (i < 0 || i >= static_cast<int>(g_rows.size())) continue;
-        RowParts rp;
-        if (!RowPartsAt(i, rp)) continue;
-        const Row& r = g_rows[static_cast<size_t>(i)];
-        const bool sel = RowIsSelected(i);
-        NS::ApplySelectableSkin(rp.face, rp.edge, i == hit, sel);
-        ApplyRowTextColors(rp, r, !own.empty() && r.lobbyId == own, IsStale(r), i == hit, sel);
-    }
 }
 
 // The single writer of both the children's text and g_rowIds, which is what makes the positional
@@ -498,30 +530,34 @@ void Sync() {
     if (structural && hadRows > 0 && !haveOffset)
         UE_LOGW("server_browser_rows: rows %d -> %d but the scroll offset would not read "
                 "-- the view drops to the top rather than holding position", hadRows, want);
-    // The hover walk reads g_visibleRows, not ChildCount: rows are grown and never removed, so
-    // ChildCount is a high-water mark, and a collapsed row keeps its last painted rect, which can
-    // still contain the cursor.
+    // A row's event is resolved against g_visibleRows, not ChildCount: rows are grown and never removed, so
+    // ChildCount is a high-water mark, and a collapsed row can still deliver a stale event.
     int have = U::ChildCount(g_list);
     if (have < 0) have = 0;
     // Grow by building, shrink by collapsing, never by detaching: nothing roots a detached row (the
     // panel's Slots is the only reference), so a detached free-list would be a use-after-free at
     // the next GC.
     for (int i = have; i < want; ++i) {
-        void* row = BuildRow(g_list);
-        if (!row) break;
+        void* btn = nullptr;
+        void* row = BuildRow(g_list, btn);
+        // Bound before it is attached, so a refused bind leaves nothing half-placed.
+        if (!row || !BindRow(btn)) break;
         // The slot gap below each row: two adjacent 2 px frames with no gap would read as one 4 px
         // rule. Through the slot's own setter: the list is live, so AddChild built the Slate slot
         // from the defaults and a raw write after it never reached the screen (the rows rendered
         // 64 apart where 66 was meant). The defaults hold the rest: a scroll box slot fills
         // across, and a vertical list gives a row no height to align in.
-        if (void* s = U::AddChild(g_list, row))
-            U::SetSlotPaddingLive(s, 0.f, 0.f, 0.f, kRowGapPx);
+        void* rowSlot = U::AddChild(g_list, row);
+        if (!rowSlot) {
+            // Unplaced, the row has no child index to be resolved by.
+            WC::Unbind(btn);
+            UE_LOGE("server_browser_rows: row %d could not be added to the list -- it stops growing here", i);
+            break;
+        }
+        U::SetSlotPaddingLive(rowSlot, 0.f, 0.f, 0.f, kRowGapPx);
+        if (g_rowBtns.size() <= static_cast<size_t>(i)) g_rowBtns.resize(static_cast<size_t>(i) + 1, nullptr);
+        g_rowBtns[static_cast<size_t>(i)] = btn;
     }
-    // What the pointer was on before this pass rewrites the ids (the invalidation check after the
-    // loop).
-    const std::string hoveredIdBefore =
-        (g_hoverRow >= 0 && g_hoverRow < static_cast<int>(g_rowIds.size()))
-            ? g_rowIds[static_cast<size_t>(g_hoverRow)] : std::string();
     const int total = U::ChildCount(g_list);
     // After the grow loop, clamped to what exists: BuildRow can fail mid-grow, and the hover walk
     // and the selection repaint both iterate this as "children actually shown".
@@ -572,20 +608,10 @@ void Sync() {
         g_rowIds[static_cast<size_t>(i)] = r.lobbyId;
     }
 
-    // The paint invalidates the hover: the tracker re-evaluates on motion, scroll or a count
-    // change, and a re-sync that keeps the count while the membership shifts is none of those, so
-    // the click at the next tick would read g_rowIds[g_hoverRow] naming a different server.
-    // Dropping the index is right: the next real motion answers, and until then a click selects
-    // nothing rather than the wrong thing.
-    if (g_hoverRow >= 0) {
-        const bool gone = g_hoverRow >= g_visibleRows ||
-                          g_hoverRow >= static_cast<int>(g_rowIds.size()) ||
-                          g_rowIds[static_cast<size_t>(g_hoverRow)] != hoveredIdBefore;
-        if (gone) {
-            g_hoverRow = -1;
-            g_hover.Reset();   // or the tracker reports 'unchanged' and never re-asks
-        }
-    }
+    // The hover is the row button's own: a re-sync that shifts the members under a still pointer keeps it on the same
+    // row, painted with the new data above, and a click on it names the lobby the row now shows. A row that fell out of
+    // the shown range took its hover with it.
+    if (g_hoverRow >= g_visibleRows) g_hoverRow = -1;
 
     // Every id this pass rendered is in g_rowIds, so the order check runs against what is on
     // screen.
@@ -625,17 +651,25 @@ void Sync() {
     }
 }
 
-bool ClickSelect() {
-    // A click on a hovered row selects it; the row under the cursor is already known from the hover
-    // pass.
-    if (g_hoverRow < 0 || g_hoverRow >= static_cast<int>(g_rowIds.size())) return false;
-    const std::string& id = g_rowIds[static_cast<size_t>(g_hoverRow)];
+bool Choose(void* widget) {
+    // A click on a row's button selects the lobby that row was rendered with: the server the player was looking at.
+    const int row = RowOfButton(widget);
+    if (row < 0 || row >= static_cast<int>(g_rowIds.size())) return false;
+    const std::string& id = g_rowIds[static_cast<size_t>(row)];
     if (id.empty() || id == g_selectedId) return false;
     const std::string was = g_selectedId;   // read BEFORE the assignment; the repaint needs it
     g_selectedId = id;
     RepaintSelectionChange(was);
     UE_LOGI("server_browser_rows: row selected (%s)", id.c_str());
     return true;
+}
+
+void* Button(int i) {
+    return (i >= 0 && i < g_visibleRows && i < static_cast<int>(g_rowBtns.size())) ? g_rowBtns[static_cast<size_t>(i)] : nullptr;
+}
+
+const char* RowId(int i) {
+    return (i >= 0 && i < g_visibleRows && i < static_cast<int>(g_rowIds.size())) ? g_rowIds[static_cast<size_t>(i)].c_str() : "";
 }
 
 int HoveredRow() { return g_hoverRow; }
