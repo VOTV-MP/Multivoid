@@ -476,6 +476,8 @@ inline constexpr RefFn kRefFns[] = {
     {L"physicshandlecomponent", L"settargetlocationandrotation", L"physicshandlecomponent.settargetlocationandrotation", 0x0648bf3de2ac7cb6ull, 0xcbf29ce484222325ull},
     {L"piramid2_c", L"changelook", L"piramid2_c.changelook", 0x6a2d5d90ab51fa2dull, 0xc1846f6d063f43f2ull},
     {L"piramid2_c", L"checkifreached", L"piramid2_c.checkifreached", 0x6a2d5d90ab51fa2dull, 0x198cbe2b56112ec0ull},
+    {L"piramid2_c", L"executeubergraph_piramid2", L"piramid2_c.executeubergraph_piramid2", 0xd3c93c9d2749b427ull, 0xf9e5df6eb5ec9725ull},
+    {L"piramid2_c", L"onnotifybegin_a01f082c4e4a49a74a14309c32b9b944", L"piramid2_c.onnotifybegin_a01f082c4e4a49a74a14309c32b9b944", 0xbd4b34393d7d5e19ull, 0xd802bca594704086ull},
     {L"piramid2_c", L"randloc", L"piramid2_c.randloc", 0x6a2d5d90ab51fa2dull, 0xb85cd52710e29e66ull},
     {L"piramid2_c", L"seewisps", L"piramid2_c.seewisps", 0x6a2d5d90ab51fa2dull, 0x68a248837b0b1336ull},
     {L"poster_c", L"actionoptionindex", L"poster_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x029cb46e61653547ull},
