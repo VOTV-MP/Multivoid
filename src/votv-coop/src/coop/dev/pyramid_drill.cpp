@@ -2,9 +2,9 @@
 // steps are pyramid_drill_host.cpp, the client's pyramid_drill_client.cpp.
 //
 // Every verdict is decided by an event: the lane's own counts at the client's judge, the first brain body that runs on the
-// client, or a chat word the other peer said after the PyramidGather it covers (one ordered channel, so a peer that reads the
-// word has applied what came before it). A bound only says INVALID, and a FAIL is said where it is decided with nothing
-// after it.
+// client, or a chat word the other peer said. A word is read inline while a PyramidGather is handed to the game thread, so the
+// host's word carries its send count and the client waits for its own receive of that many; it never judges a receive that
+// may still be queued. A bound only says INVALID, and a FAIL is said where it is decided with nothing after it.
 
 #include "coop/dev/pyramid_drill.h"
 

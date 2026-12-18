@@ -142,7 +142,7 @@ void HostStep(coop::net::Session& s) {
             return;
         }
         Fact("the wisp's gather ran (watch saw %d, relayed %d)", r.gatherSeen, r.relayed);
-        Say("h-gathered");
+        Say("h-gathered " + std::to_string(r.relayed));  // the sends, so the client knows what to wait for
         HGo(HS::WaitClient);
         return;
     }

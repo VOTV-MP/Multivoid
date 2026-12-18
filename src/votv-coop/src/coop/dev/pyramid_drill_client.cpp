@@ -15,11 +15,12 @@
 #include "ue_wrap/facts/function_row.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 
 // The stub the montage's begin notify arrives at (the pyramid's graph entry 815 switches on the notify's name).
-UE_FACT_FN(kRowNotifyBegin, "pyramid_drill", L"piramid2_C", L"OnNotifyBegin_A01F082C4E4A49A74A14309C32B9B944", Declared);
+UE_FACT_FN(kRowNotifyBegin, "dev.pyramid_drill",L"piramid2_C", L"OnNotifyBegin_A01F082C4E4A49A74A14309C32B9B944", Declared);
 
 namespace coop::dev::pyramid_drill::detail {
 
@@ -134,22 +135,37 @@ void ClientStep() {
     }
     switch (g_c) {
     case CS::Start:
-        if (!ClientMayStart() || !Watch()) return;
+        if (!ClientMayStart()) {
+            Go();  // the world's readiness is a marker, not a clock: the watches' bound counts from the world being ready
+            return;
+        }
+        if (!Watch()) {
+            Late("a brain or notify watch never went live");
+            return;
+        }
         Fact("the four brain bodies and the begin notify are watched for a POST and the lane's watches stand; the client's "
              "world is ready");
         Say("c-ready");
         CGo(CS::WaitHost);
         return;
-    case CS::WaitHost:
-        if (!Seen("h-gathered")) {
+    case CS::WaitHost: {
+        // The host's word carries how many PyramidGathers it sent. The word is a chat line read inline while the gather is
+        // handed to the game thread, so the word can be read before the receive has run: only a host that sent none is a FAIL.
+        std::string sent;
+        if (!Rest("h-gathered ", &sent)) {
             Late("the host never said its gather ran", kClientBoundMs);
             return;
         }
+        if (std::atoi(sent.c_str()) < 1) return Fail("the gather never reached the client");
         CGo(CS::WaitCommit);
         return;
+    }
     case CS::WaitCommit: {
         const PS::DrillReads r = PS::ReadForDrill();
-        if (r.arrived < 1) return Fail("the gather never reached the client");
+        if (r.arrived < 1) {
+            Late("the gather the host sent has not arrived");
+            return;
+        }
         if (!r.entry.applied) {
             // A received gather is applied, held or dropped inside its receive, so one that is neither is decided.
             if (r.pending) {
