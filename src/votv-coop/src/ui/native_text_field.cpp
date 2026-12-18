@@ -43,7 +43,9 @@ struct Field {
     bool        ourBlur = false;      // set around our own focus clear, whose commit is not an Escape
     Callback    onSubmit = nullptr;
     void*       submitCtx = nullptr;
-    std::string utf8;                // cache so Text() can return a reference
+    Callback    onChange = nullptr;
+    void*       changeCtx = nullptr;
+    std::string utf8;               // cache so Text() can return a reference
 };
 
 namespace {
@@ -159,13 +161,15 @@ void PostSubmit(const Field* f) {
     });
 }
 
-// OnTextChanged, caught: the text over the cap is cut back to it, in code points.
+// OnTextChanged, caught: the text over the cap is cut back to it, in code points, and the owner hears the change. The
+// owner's callback is a plain call inside the delegate's dispatch: it reads Text() and never releases the field.
 void OnChanged(void* widget, void* params) {
     Field* f = ByEdit(widget);
     if (!f || !params) return;
     const std::wstring now = FT::FTextToString(params);
-    if (static_cast<int32_t>(T::CountCodepoints(now)) <= f->maxLen) return;
-    CallText(f->edit, L"SetText", T::CapCodepoints(now, static_cast<size_t>(f->maxLen)));
+    if (static_cast<int32_t>(T::CountCodepoints(now)) > f->maxLen)
+        CallText(f->edit, L"SetText", T::CapCodepoints(now, static_cast<size_t>(f->maxLen)));
+    if (f->onChange) f->onChange(f->changeCtx);
 }
 
 // OnTextCommitted, caught: the method byte follows the FText. Enter is a submit. A commit that cleared the focus while
@@ -262,6 +266,12 @@ void SetOnSubmit(Field* f, Callback cb, void* ctx) {
     if (!f) return;
     f->onSubmit = cb;
     f->submitCtx = ctx;
+}
+
+void SetOnChange(Field* f, Callback cb, void* ctx) {
+    if (!f) return;
+    f->onChange = cb;
+    f->changeCtx = ctx;
 }
 
 bool TookEscapePress(uint32_t pressId) { return pressId != 0 && pressId == g_tookPress; }

@@ -38,6 +38,11 @@ void Release(Field* f);
 using Callback = void (*)(void* ctx);
 void SetOnSubmit(Field* f, Callback cb, void* ctx);
 
+// The callback of every change of the text: `cb(ctx)`, a plain call on the game thread from the box's own OnTextChanged,
+// after the length cap has cut the text back. It runs inside the delegate's dispatch, so it reads Text() and never
+// releases a field. A change made by SetText is heard too. One per field; null clears.
+void SetOnChange(Field* f, Callback cb, void* ctx);
+
 // Whether a field took the Escape press `pressId` (ui/native_keys): it was focused when that press arrived, left the box
 // and kept its text. The screen reading that press's release skips it. Any field, living or released.
 bool TookEscapePress(uint32_t pressId);
