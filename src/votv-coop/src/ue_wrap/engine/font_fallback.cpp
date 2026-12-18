@@ -402,4 +402,13 @@ void* WithSystemFallback(void* baseFont) {
     return result;
 }
 
+bool WrapFontInfo(void* fontInfo) {
+    if (!fontInfo) return false;
+    void*& fontObject = *static_cast<void**>(fontInfo);   // FSlateFontInfo::FontObject is its first member
+    void* const withSystem = WithSystemFallback(fontObject);
+    if (!withSystem) return false;
+    fontObject = withSystem;
+    return true;
+}
+
 }  // namespace ue_wrap::font_fallback

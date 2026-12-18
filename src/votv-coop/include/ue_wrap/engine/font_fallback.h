@@ -20,4 +20,9 @@ namespace ue_wrap::font_fallback {
 // Game thread only (it spawns an object and writes engine arrays).
 void* WithSystemFallback(void* baseFont);
 
+// `fontInfo` is the address of an FSlateFontInfo (a text block's Font, a text box style's Font): its FontObject member is
+// replaced by WithSystemFallback of itself when that is non-null. False, with the info untouched, for a null address, a null
+// FontObject or a font that did not build. Game thread only.
+bool WrapFontInfo(void* fontInfo);
+
 }  // namespace ue_wrap::font_fallback

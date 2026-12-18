@@ -147,8 +147,7 @@ bool CloneSectionHeader(void* settings, void* area, void* header, const char** w
         return false;
     }
     // The clone wrote the donor's font object: the same font with the system's faces behind it.
-    void*& fontObject = *reinterpret_cast<void**>(static_cast<uint8_t*>(header) + P::off::UTextBlock_Font);
-    if (void* const withSystem = ue_wrap::font_fallback::WithSystemFallback(fontObject)) fontObject = withSystem;
+    ue_wrap::font_fallback::WrapFontInfo(static_cast<uint8_t*>(header) + P::off::UTextBlock_Font);
     return true;
 }
 

@@ -670,7 +670,7 @@ bool StyleTextBlock(void* textBlock, int32_t fontSize, const FLinearColor& color
     // block already has rather than fall back to a different face, since a wrong font is a
     // visible defect and a default one a silent one.
     if (sFont) *reinterpret_cast<void**>(font) = sFont;
-    if (void* const withSystem = ue_wrap::font_fallback::WithSystemFallback(sFont)) *reinterpret_cast<void**>(font) = withSystem;
+    ue_wrap::font_fallback::WrapFontInfo(font);
     *reinterpret_cast<int32_t*>(font + P::off::FSlateFontInfo_Size) = fontSize;
     *reinterpret_cast<int32_t*>(font + P::off::FSlateFontInfo_OutlineSettings +
                                 P::off::FFontOutlineSettings_OutlineSize) = 0;
