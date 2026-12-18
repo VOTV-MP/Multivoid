@@ -20,6 +20,7 @@
 #include "coop/player/roster_ledger.h"     // PerSlotState
 
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"   // ForEachInstance -- only the trigger_alarm_C instances, not a walk
@@ -38,44 +39,34 @@ namespace GT = ue_wrap::game_thread;
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 
-// ---- resolution (game thread; lazy, 2 s retry throttle; capped LOUD latch -- the
-// event_active_sync pattern) --------------------------------------------------------------------
-void* g_cls = nullptr;           // trigger_alarm_C UClass
+// ---- resolution (game thread; class_ready: set when the class loads, and again when it loads again) --------------
 int32_t g_offActive = -1;        // trigger_alarm_C.active byte offset...
 uint8_t g_maskActive = 0;        // ...and its FBoolProperty bit mask (real-bit, never assume 0x01)
 void* g_runTriggerFn = nullptr;  // runTrigger(owner: UObject*, index: int)
 int32_t g_offKey = -1;           // triggerBase_C.key -- selects WHICH trigger_alarm_C is ours
-std::chrono::steady_clock::time_point g_nextResolve{};
-int g_postClassAttempts = 0;
-bool g_resolveLatched = false;
-constexpr int kMaxPostClassAttempts = 5;
 
 bool Resolved() {
     return g_offActive >= 0 && g_maskActive != 0 && g_runTriggerFn != nullptr && g_offKey >= 0;
 }
 
-void ResolvePass() {
-    if (g_resolveLatched) return;
-    const auto now = std::chrono::steady_clock::now();
-    if (now < g_nextResolve) return;
-    g_nextResolve = now + std::chrono::seconds(2);
-    if (!g_cls) g_cls = R::FindClass(L"trigger_alarm_C");
-    if (!g_cls) return;  // world not loaded yet -- keep trying
-    if (g_offActive < 0) R::FindBoolProperty(g_cls, L"active", g_offActive, g_maskActive);
-    if (!g_runTriggerFn) g_runTriggerFn = R::FindFunction(g_cls, L"runTrigger");
-    if (g_offKey < 0) g_offKey = R::FindPropertyOffset(g_cls, L"key");
-    if (Resolved()) {
-        g_resolveLatched = true;
+void OnClassLoaded(void*, void* cls) {
+    g_offActive = -1;
+    g_maskActive = 0;
+    R::FindBoolProperty(cls, L"active", g_offActive, g_maskActive);
+    g_runTriggerFn = R::FindFunction(cls, L"runTrigger");
+    g_offKey = R::FindPropertyOffset(cls, L"key");
+    if (Resolved())
         UE_LOGI("alarm_sync: resolved (active=0x%X mask=0x%02X key=0x%X runTrigger=yes)",
                 g_offActive, g_maskActive, g_offKey);
-        return;
-    }
-    if (++g_postClassAttempts >= kMaxPostClassAttempts) {
-        g_resolveLatched = true;  // class IS loaded; a member lookup that failed 5x never succeeds
-        UE_LOGW("alarm_sync: resolution INCOMPLETE after %d passes on a loaded trigger_alarm_C "
-                "(active=0x%X key=0x%X runTrigger=%s) -- latched OFF; game version mismatch?",
-                g_postClassAttempts, g_offActive, g_offKey, g_runTriggerFn ? "yes" : "no");
-    }
+    else
+        UE_LOGW("alarm_sync: resolution INCOMPLETE on a loaded trigger_alarm_C (active=0x%X key=0x%X runTrigger=%s) "
+                "-- off for this listing; game version mismatch?", g_offActive, g_offKey, g_runTriggerFn ? "yes" : "no");
+}
+
+// Asks for the class once; the callback above answers when it loads.
+void ResolvePass() {
+    static bool s_asked = false;
+    if (!s_asked) s_asked = ue_wrap::class_ready::WhenLoaded(L"trigger_alarm_C", &OnClassLoaded, nullptr);
 }
 
 // ---- the live trigger instance, cached and revalidated by internal index so a recycled slot
@@ -106,7 +97,7 @@ void* Trigger() {
         // Resolve the class fresh from the index for the instance search, not off a cached pointer,
         // matching the old FindObjectsByClass(name) that re-resolved by name too (a cached UClass
         // could in principle be unlisted and re-created at another address). O(1). The property
-        // offsets ResolvePass latches are a separate matter, left as they were.
+        // offsets class_ready sets are a separate matter, left as they were.
         void* cls = ue_wrap::object_index::ClassByName(L"trigger_alarm_C");
         if (!cls) return nullptr;  // class not loaded/indexed yet -- keep trying
         // Only the trigger_alarm_C instances, from the object index, not a whole-array
@@ -153,7 +144,7 @@ bool ReadActive(void* trig, bool& out) {
 }
 
 // A wire state that arrived before the trigger/resolution was ready (a join snapshot can land
-// while ResolvePass is still inside its 2 s retry throttle) is QUEUED, never dropped -- the
+// before trigger_alarm_C has loaded) is QUEUED, never dropped -- the
 // recurring "op applied before the state it reads is ready" class; Tick drains it.
 int g_pendingApply = -1;  // -1 = none; 0/1 = desired state awaiting a ready trigger
 bool g_pendingSuppress = false;
