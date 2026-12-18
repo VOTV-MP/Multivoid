@@ -65,7 +65,6 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/native_pointer.cpp
     src/ui/native_keys.cpp
     src/ui/server_browser_filter.cpp
-    src/ui/server_browser_grip.cpp
     src/ui/server_browser_tabs.cpp
     src/ui/server_browser_surface.cpp
     src/ui/server_browser_selftest.cpp

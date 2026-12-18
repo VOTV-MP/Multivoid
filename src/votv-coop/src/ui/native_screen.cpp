@@ -482,7 +482,7 @@ bool CursorInWidgetSpace(long& outX, long& outY) {
     if (!ui::native_pointer::Client(clientX, clientY)) return false;
     const POINT c{clientX, clientY};
     // One conversion per menu tick per pointer position: every asker in the same tick (a drill's aim,
-    // the grip's drag) shares it, and each conversion is a reflected dispatch with an allocation. The mapping cannot change within one tick at one
+    // a posted click) shares it, and each conversion is a reflected dispatch with an allocation. The mapping cannot change within one tick at one
     // position; outside a menu tick nothing is kept, since a resize or a UI-scale change between
     // ticks moves it.
     static uint64_t sSeq = 0;     // 0 never matches: the first tick is 1
@@ -508,8 +508,8 @@ bool CursorInWidgetSpace(long& outX, long& outY) {
         if (!sSaidSo) {
             sSaidSo = true;
             UE_LOGE("native_screen[hit]: Slate's cursor transform would not resolve, so NO "
-                    "cursor position can be placed in widget space this session. A drill's aim and the "
-                    "grip's drag refuse. This is a refusal, not a miss -- the previous "
+                    "cursor position can be placed in widget space this session. A drill's aim "
+                    "refuses. This is a refusal, not a miss -- the previous "
                     "behaviour guessed in client pixels and was wrong at any UI scale.");
         }
         return false;

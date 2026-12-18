@@ -1,6 +1,6 @@
 // ui/server_browser_native.cpp -- the native server browser screen: built once per menu
 // instance from game donors, attached to the menu's switcher, driven from the menu tick (ESC,
-// the grip's drag, the 5 s fetch). See ui/server_browser_native.h.
+// the 5 s fetch). See ui/server_browser_native.h.
 
 #include "ui/server_browser_native.h"
 
@@ -16,7 +16,6 @@
 #include "ui/native_screen_page.h"     // the page latch the screens share
 #include "ui/server_browser_actions.h"   // CONNECT / HOST / REFRESH, its own TU
 #include "ui/server_browser_filter.h"    // the checkboxes beside Back
-#include "ui/server_browser_grip.h"      // the window's size and its corner grip
 #include "ui/server_browser_panels.h"    // the details panel + the black status pane
 #include "ui/server_browser_rows.h"      // the LIST -- rows, identity, hover, selection
 #include "ui/server_browser_tabs.h"      // the master tabs above it
@@ -27,7 +26,6 @@
 #include "coop/dev/native_click_probe.h"   // the click probe: does a posted click reach our button and box?
 #include "coop/dev/browser_filter_drill.h"  // dev drill: the two checkboxes
 #include "coop/dev/connwords_drill.h"  // dev drill: the connection words on the rows and the pane
-#include "coop/dev/browser_resize_drill.h"  // dev drill: the corner grip
 #include "coop/dev/host_window_drill.h"     // dev drill: the hosting window
 #include "coop/dev/browser_state_drill.h"  // dev drill: the failed-read hold and the button block
 #include "coop/dev/multiplayer_click_drill.h"  // dev drill: the red arm that leaves Back and the actions unbound
@@ -59,11 +57,17 @@ namespace selftest = ui::server_browser_selftest;
 namespace bsd = coop::dev::browser_state_drill;
 namespace rows = ui::server_browser_rows;
 namespace panels = ui::server_browser_panels;
-namespace grip = ui::server_browser_grip;
 
 using ue_wrap::FLinearColor;
 
-// Frame and spacing, from the native windows. The window's own size is ui/server_browser_grip's.
+// The window's size, fixed: the layout is measured at it and nothing resizes it. The list's height is
+// explicit, not the VerticalBox's leftover slack: with a Fill slot the box allotted the ScrollBox more
+// than the window had left, so the list overflowed upward and its first row drew clipped.
+constexpr float kWindowW = 980.f;
+constexpr float kWindowH = 662.f;
+constexpr float kListH   = 396.f;
+
+// Frame and spacing, from the native windows.
 constexpr float kBorderPx = 2.f;
 constexpr float kPadPx    = 6.f;
 // The two body columns: the list is the subject; the panes hold prose and need enough to spell a
@@ -100,7 +104,7 @@ void* g_frame    = nullptr;   // the window's frame, what the fit probe measures
 // children the rows code reads by index as lobby rows.
 void* g_column   = nullptr;
 // Whether the list's column (the master tabs, the list, the actions, Back) fits the window.
-NS::FitProbe g_fit("server_browser_native", grip::kWindowH);
+NS::FitProbe g_fit("server_browser_native", kWindowH);
 
 // ESC as window messages, primed on the first shown tick so a key already held cannot synthesise a
 // close.
@@ -208,9 +212,8 @@ bool BuildScreen(void* switcher) {
     // screen. The title carries no build identity: the main menu shows the mod's pair top left, and
     // each server's pair is in the details panel. fillDonor stays required although the window
     // authors its own frame: it is the canary for a moved menu layout.
-    grip::LoadSize();
     NS::WindowShell shell;
-    if (!NS::BuildWindowShell(switcher, grip::Width(), grip::Height(),
+    if (!NS::BuildWindowShell(switcher, kWindowW, kWindowH,
                               coop::text::FromUtf8Lossy(l10n::T("Multivoid  -  Server Browser")).c_str(), shell))
         return false;
     void* root = shell.root;
@@ -298,7 +301,7 @@ bool BuildScreen(void* switcher) {
     // The last step that can fail before the screen is attached: a build abandoned after this point releases the rows.
     if (!BindEvents()) { ReleaseScreen(); return false; }
 
-    grip::Build(shell.overlay, g_frame, listBox, g_scrimW, g_fit);
+    U::SetSizeBoxHeight(listBox, kListH);
 
     g_root  = root;
     g_column = col;
@@ -339,7 +342,6 @@ NS::PageOwner::ShowResult Show() {
     if (shown != NS::PageOwner::ShowResult::Shown) return shown;
     g_esc.Reset();         // re-prime: an ESC held while the screen opens must not close it
     rows::OnShown();       // ...and the hover: a still pointer raises no event to re-ask
-    grip::OnShown();       // the window is held to the screen it is shown on
     ui::server_browser_tabs::Sync();
     ui::server_browser_filter::Sync();
     SyncRows();
@@ -348,7 +350,6 @@ NS::PageOwner::ShowResult Show() {
 }
 
 void Hide(const char* why) {
-    grip::EndDrag();   // a hide with the grip held ends the drag where it is, the size saved: no release will come to us
     g_page.Hide(g_switcher, why);
 }
 
@@ -454,23 +455,7 @@ bool CloseNow() {
 
 bool IsOpen() { return g_page.Shown(); }
 
-void* GripBox() { return grip::Box(); }
-
 void* BackButton() { return g_backBtn; }
-
-void ReloadWindowSize() { grip::Reload(); }
-
-bool ReadWindow(WindowReading& out) {
-    ue_wrap::FVector2D tl{}, sz{};
-    if (!g_frame || grip::Width() < 1.f || !U::WidgetScreenRect(g_frame, tl, sz) || sz.X < 1.f) return false;
-    out.w = grip::Width();
-    out.h = grip::Height();
-    out.pxPerUnit = sz.X / grip::Width();
-    grip::MaxSize(out.maxW, out.maxH);
-    out.dragging = grip::Dragging();
-    out.dragSteps = grip::DragSteps();
-    return true;
-}
 
 // The three list questions are the list's; this screen forwards them so a caller holding this
 // header need not learn a second one.
@@ -496,10 +481,8 @@ void OnMenuTick(void* menu, void* switcher) {
         g_root = nullptr;
         ReleaseScreen();   // before the pointers go: the widgets died with the menu, and their rows must not outlive it
         g_backBtn = nullptr; g_scrimW = nullptr; g_frame = nullptr; g_column = nullptr;
-        grip::Forget();
         coop::dev::browser_filter_drill::OnMenuGone();   // a drill holding the pointer will get no more ticks
         coop::dev::host_window_drill::OnMenuGone();
-        coop::dev::browser_resize_drill::OnMenuGone();
         coop::dev::connwords_drill::OnMenuGone();
         panels::Forget();
         g_page.ForgetMenu(); g_buildAttempts = 0; g_toldTheUser = false;
@@ -575,8 +558,6 @@ void OnMenuTick(void* menu, void* switcher) {
     coop::dev::browser_filter_drill::Tick(menu, g_page.Shown());
     // The dev drill of the hosting window; off unless its row is set.
     coop::dev::host_window_drill::Tick(menu, g_page.Shown());
-    // The dev drill of the corner grip; off unless its row is set.
-    coop::dev::browser_resize_drill::Tick(menu, g_page.Shown());
     // The dev drill of the connection words; off unless its row is set.
     coop::dev::connwords_drill::Tick(menu, g_page.Shown());
 
@@ -587,7 +568,6 @@ void OnMenuTick(void* menu, void* switcher) {
     // move (see the page owner), and a hide waiting on one takes the whole tick.
     switch (g_page.Tick(switcher, g_root != nullptr)) {
     case NS::PageOwner::Step::Closed:
-        grip::EndDrag();       // closed by a sibling with the grip held: the same end as our own hide
         return;
     case NS::PageOwner::Step::Idle:
     case NS::PageOwner::Step::Held:
@@ -595,7 +575,6 @@ void OnMenuTick(void* menu, void* switcher) {
     case NS::PageOwner::Step::Revived:
         g_esc.Reset();         // the screen just became live: an ESC held across the revive must not close it
         rows::OnShown();
-        grip::OnShown();
         ui::server_browser_tabs::Sync();
         ui::server_browser_filter::Sync();
         g_fit.Rearm();
@@ -603,8 +582,6 @@ void OnMenuTick(void* menu, void* switcher) {
     case NS::PageOwner::Step::Live:
         break;
     }
-
-    grip::Tick();   // holds the window to the screen once it has a laid-out rect; latched, nothing after that
 
     // ESC closes the screen. The game's own ESC handler is a no-op at our index
     // (ui_menu_C::OnKeyDown casts widgetEnter and tests ActiveWidgetIndex == 0, and both fail
@@ -620,15 +597,7 @@ void OnMenuTick(void* menu, void* switcher) {
         }
     }
 
-    // Every click of this screen is a real UButton's own event (BindEvents; the grip's press and release start and end its
-    // drag). A drag of the grip owns the rest of the tick from its press to its release: the browser pauses the fetch timer
-    // and the repaint while the grip is held, as the game's own drags do, and a fetch that lands meanwhile paints at the
-    // release.
-    if (grip::Dragging()) {
-        grip::Follow();
-        return;
-    }
-
+    // Every click of this screen is a real UButton's own event (BindEvents).
     g_fit.Tick(g_frame, g_backBtn, "master tabs, list, actions, Back");   // after a showing only
 
     // Fetch on a timer, paint on an arrival: with paint coupled to the fetch tick a lobby that

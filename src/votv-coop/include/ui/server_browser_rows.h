@@ -1,6 +1,6 @@
 // ui/server_browser_rows.h -- THE SERVER LIST ITSELF: the row widgets, the data behind them,
 // the identity pairing between the two, and the hover and selection that read it. The window
-// around it -- scrim, frame, title strip, footer, ESC and the grip's drag -- stays in
+// around it -- scrim, frame, title strip, footer and ESC -- stays in
 // ui/server_browser_native.cpp, which drives this one. The API says WHAT the screen wants and
 // never HOW a row is realised: no signature below takes a child index or a widget count. The
 // cell table is private for the same reason -- it is the row builder's own layout, and a row

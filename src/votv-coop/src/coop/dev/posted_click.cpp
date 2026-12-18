@@ -192,7 +192,6 @@ void Forget(Aim& aim) {
     aim.grid = 0;
     aim.hoverTicks = 0;
     aim.upGone = false;
-    aim.downGone = false;
 }
 
 Pressed PostDown(Aim& aim, void* widget) {
@@ -238,7 +237,6 @@ Landing AwaitPress(Aim& aim, void* widget, const char* what) {
     aim.loggedOn = false;
     aim.grid = 0;
     aim.hoverTicks = 0;
-    aim.downGone = false;
     aim.upGone = false;
     return Landing::Lost;
 }
@@ -253,18 +251,6 @@ bool ClickHandled(Aim& aim) {
         return false;
     }
     return ue_wrap::game_thread::DrainSerial() > aim.drain;
-}
-
-bool PressHandled(Aim& aim) {
-    if (!aim.downGone) {
-        MSG m;
-        const HWND w = coop::dev::game_window::GameWindow();
-        if (!w || ::PeekMessageW(&m, w, WM_LBUTTONDOWN, WM_LBUTTONDOWN, PM_NOREMOVE) != 0) return false;
-        aim.downGone = true;
-        aim.downDrain = ue_wrap::game_thread::DrainSerial();
-        return false;
-    }
-    return ue_wrap::game_thread::DrainSerial() > aim.downDrain;
 }
 
 }  // namespace coop::dev::posted_click
