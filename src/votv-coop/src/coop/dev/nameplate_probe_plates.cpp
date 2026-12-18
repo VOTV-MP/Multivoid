@@ -11,6 +11,7 @@
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_values.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -30,22 +31,6 @@ using ue_wrap::FVector;
 constexpr int kViewportZ = 200;
 // The world plate's actor scale: the value the first native plate was verified on, with a nick at font 56.
 constexpr float kWorldScale = 0.15f;
-
-// A UFunction of one value parameter, called with `value` written to its first non-return parameter. The parameter's name is
-// read from the live function, so a setter whose name was not measured still takes its value. False when the function does not
-// resolve, its parameter is not `size` bytes, or the dispatch is refused.
-bool CallOneValue(void* obj, const wchar_t* cls, const wchar_t* fnName, const void* value, int32_t size) {
-    void* const c = R::FindClass(cls);
-    void* const fn = c ? R::FindFunction(c, fnName) : nullptr;
-    if (!obj || !fn) return false;
-    for (const R::ParamInfo& p : R::FunctionParams(fn)) {
-        if (p.flags & P::cpf::ReturnParm) continue;
-        if (p.size != size) return false;
-        ue_wrap::ParamFrame f(fn);
-        return f.SetRaw(p.name.c_str(), value, size) && ue_wrap::Call(obj, f);
-    }
-    return false;
-}
 
 // The UWidgetComponent members the recipe writes, found by reflection once: the profile no longer carries their offsets.
 struct CompProps {
@@ -114,9 +99,9 @@ bool BuildPlate(void* outer, int fontPx, float barW, float barH, PlateParts& out
     const FLinearColor fill{0.55f, 0.f, 0.f, 1.f};
     const float percent = 0.7f;
     int unset = 0;
-    if (!CallOneValue(border, L"Border", L"SetBrushColor", &back, sizeof(back))) ++unset;
-    if (!CallOneValue(bar, L"ProgressBar", L"SetPercent", &percent, sizeof(percent))) ++unset;
-    if (!CallOneValue(bar, L"ProgressBar", L"SetFillColorAndOpacity", &fill, sizeof(fill))) ++unset;
+    if (!U::CallOneValue(border, L"Border", L"SetBrushColor", &back, sizeof(back))) ++unset;
+    if (!U::SetProgressPercent(bar, percent)) ++unset;
+    if (!U::SetProgressFillColor(bar, fill)) ++unset;
     if (unset) Fact("the plate's look: %d of 3 setters (border colour, bar percent, bar colour) did not run", unset);
 
     U::StyleTextBlock(nick, fontPx, NS::Text(), NS::kJustCenter);
@@ -136,21 +121,7 @@ bool ShowOnViewport(void* root) {
     if (!root) return false;
     E::SetWidgetVisibility(root, 3);   // HitTestInvisible: the plate never takes a click
     if (!E::AddWidgetToViewport(root, kViewportZ)) return false;
-    const ue_wrap::FVector2D pivot{0.5f, 1.f};
-    return CallOneValue(root, P::name::UserWidgetClass, P::name::SetAlignmentInViewportFn, &pivot, sizeof(pivot));
-}
-
-bool PlaceOnViewport(void* root, float x, float y) {
-    static void* fn = nullptr;
-    if (!fn) {
-        if (void* const c = R::FindClass(P::name::UserWidgetClass)) fn = R::FindFunction(c, P::name::SetPositionInViewportFn);
-    }
-    if (!root || !fn) return false;
-    const ue_wrap::FVector2D pos{x, y};
-    ue_wrap::ParamFrame f(fn);
-    f.SetRaw(L"Position", &pos, sizeof(pos));
-    f.Set<bool>(L"bRemoveDPIScale", true);   // pixels from the projection, not DPI-scaled units
-    return ue_wrap::Call(root, f);
+    return U::SetAlignmentInViewport(root, 0.5f, 1.f);
 }
 
 namespace {
@@ -159,7 +130,7 @@ namespace {
 // off and no redraw interval.
 void ApplyDrawWorkarounds(void* comp) {
     const bool on = true;
-    CallOneValue(comp, P::name::ActorComponentClass, P::name::SetComponentTickEnabledFn, &on, sizeof(on));
+    U::CallOneValue(comp, P::name::ActorComponentClass, P::name::SetComponentTickEnabledFn, &on, sizeof(on));
     SetBoolBit(comp, g_props.manualOff, g_props.manualMask, false);
     if (g_props.redrawTime >= 0) *reinterpret_cast<float*>(static_cast<uint8_t*>(comp) + g_props.redrawTime) = 0.f;
     for (const wchar_t* name : {P::name::RequestRenderUpdateFn, P::name::RequestRedrawFn}) {
@@ -179,7 +150,7 @@ void ApplyExtras(void* comp, int extras) {
         constexpr int kFixedW = 400, kFixedH = 128;
         SetBoolBit(comp, g_props.desiredOff, g_props.desiredMask, false);
         const int32_t size[2] = {kFixedW, kFixedH};
-        CallOneValue(comp, P::name::WidgetComponentClass, L"SetDrawSize", size, sizeof(size));
+        U::CallOneValue(comp, P::name::WidgetComponentClass, L"SetDrawSize", size, sizeof(size));
     }
 }
 
@@ -244,7 +215,7 @@ bool BuildWorldPlate(const FVector& at, float yawDeg, int extras, WorldPlate& ou
     if (one && g_props.translucentOneSided >= 0) *reinterpret_cast<void**>(c + g_props.translucentOneSided) = one;
     {
         const FLinearColor white{1.f, 1.f, 1.f, 1.f};
-        CallOneValue(comp, P::name::WidgetComponentClass, P::name::SetTintColorAndOpacityFn, &white, sizeof(white));
+        U::CallOneValue(comp, P::name::WidgetComponentClass, P::name::SetTintColorAndOpacityFn, &white, sizeof(white));
     }
 
     // A nick at font 56 on a bar of the same proportions as the screen plate's, so the render target is sharp at the actor's scale.

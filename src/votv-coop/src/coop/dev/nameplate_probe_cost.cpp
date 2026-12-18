@@ -25,6 +25,7 @@
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/widget_values.h"
 #include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/facts/function_row.h"
 
@@ -138,7 +139,7 @@ void OnFrame(void* /*self*/, void* /*function*/, void* /*params*/) {
         ue_wrap::FVector2D at{};
         if (!root) continue;
         if (!E::ProjectWorldToScreen(pc, g_points[i], at, false)) { ++g_behind; continue; }
-        PlaceOnViewport(root, at.X, at.Y);
+        ue_wrap::umg::SetPositionInViewport(root, at.X, at.Y);
         ++g_placed;
     }
 }

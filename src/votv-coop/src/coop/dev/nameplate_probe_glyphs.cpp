@@ -12,6 +12,7 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/ui_menu.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_values.h"
 
 #include <cstdint>
 #include <cwchar>
@@ -83,7 +84,7 @@ bool BuildPanel(void* outer, void* fontUi, void* roboto) {
     }
     E::SetWidgetVisibility(root, 3);   // HitTestInvisible: the panel never takes a click
     if (!E::AddWidgetToViewport(root, kPanelZ)) return false;
-    PlaceOnViewport(root, kPanelX, kPanelY);
+    U::SetPositionInViewport(root, kPanelX, kPanelY);
     g_root.Set(root);
     return true;
 }

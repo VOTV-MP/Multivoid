@@ -16,6 +16,7 @@
 #include "ue_wrap/engine/font_fallback.h"
 #include "ue_wrap/engine/ui_menu.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_values.h"
 
 #include <cstdint>
 #include <cstring>
@@ -101,7 +102,7 @@ bool BuildPanel(void* outer, void* fontUi, void* runtime, void* roboto) {
     if (!AddRow(vbox, tree, L"RTL mix", mixed, fontUi, runtime, roboto, g_rtl)) return false;
     E::SetWidgetVisibility(root, 3);   // HitTestInvisible: the panel never takes a click
     if (!E::AddWidgetToViewport(root, kPanelZ)) return false;
-    PlaceOnViewport(root, kPanelX, kPanelY);
+    U::SetPositionInViewport(root, kPanelX, kPanelY);
     g_root.Set(root);
     return true;
 }

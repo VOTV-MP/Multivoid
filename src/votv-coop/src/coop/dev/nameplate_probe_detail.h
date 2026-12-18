@@ -61,9 +61,9 @@ struct PlateParts {
 // `barW` x `barH` the health bar's, in Slate units.
 bool BuildPlate(void* outer, int fontPx, float barW, float barH, PlateParts& out);
 
-// Screen space: the plate on the viewport, input-transparent, pivoted at its bottom centre; and where it stands, in pixels.
+// Screen space: the plate on the viewport, input-transparent, pivoted at its bottom centre. Where it stands is
+// ue_wrap::umg::SetPositionInViewport.
 bool ShowOnViewport(void* root);
-bool PlaceOnViewport(void* root, float x, float y);
 
 // World space: an anchor actor with one UWidgetComponent that holds a plate.
 struct WorldPlate {

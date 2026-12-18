@@ -1,0 +1,34 @@
+// ue_wrap/engine/widget_values.h -- the one-value widget setters more than one feature needs: a widget's render scale, a
+// progress bar's percent and fill colour, and where a viewport widget stands. Engine-wrapper territory: no gameplay, no
+// network. Each setter resolves its UFunction once and calls it through ProcessEvent, so they are cheap enough for a
+// per-tick placement. Game thread only.
+
+#pragma once
+
+#include "ue_wrap/core/types.h"
+
+#include <cstdint>
+
+namespace ue_wrap::umg {
+
+// A UFunction of one value parameter on class `cls`, called with `value` written to its first non-return parameter. The
+// parameter's name is read from the live function, so a setter whose parameter name was not measured still takes its value.
+// Resolves the class and function on every call: for build time, never for a per-tick path (the setters below latch).
+// False when the function does not resolve, its parameter is not `size` bytes, or the dispatch is refused.
+bool CallOneValue(void* obj, const wchar_t* cls, const wchar_t* fnName, const void* value, int32_t size);
+
+// UWidget::SetRenderScale: the widget is drawn at `scale` times its size on both axes, about its render pivot, and its
+// layout is untouched. False when the widget is null, the function does not resolve or the dispatch is refused.
+bool SetRenderScale(void* widget, float scale);
+
+// UProgressBar::SetPercent (0..1) and SetFillColorAndOpacity. The colour is linear.
+bool SetProgressPercent(void* bar, float percent);
+bool SetProgressFillColor(void* bar, const FLinearColor& rgba);
+
+// A widget on the viewport (UUserWidget::AddToViewport put it there): where its pivot stands, in viewport pixels from the
+// top-left (the DPI scale removed, so the numbers are the projection's), and which point of the widget is the pivot
+// ((0,0) top-left, (0.5,1) bottom centre).
+bool SetPositionInViewport(void* userWidget, float x, float y);
+bool SetAlignmentInViewport(void* userWidget, float x, float y);
+
+}  // namespace ue_wrap::umg

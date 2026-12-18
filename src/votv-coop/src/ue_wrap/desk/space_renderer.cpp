@@ -23,6 +23,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine_component.h"
+#include "ue_wrap/engine/widget_values.h"
 
 #include <cstring>
 
@@ -61,7 +62,6 @@ int32_t g_offWidgetMaxLifetime = -1;  // ui_signal_C::MaxLifetime
 int32_t g_offWidgetAlpha = -1;        // ui_signal_C::Alpha (THE 1->0 expiry countdown)
 int32_t g_offWidgetDirection = -1;    // ui_signal_C::Direction (catch-gate parity)
 int32_t g_offWidgetDynmat = -1;       // ui_signal_C::dynmat (the dot's material instance)
-void* g_widgetSetRenderScaleFn = nullptr;  // UWidget::SetRenderScale
 
 void* g_addSignalFn = nullptr;
 void* g_deleteSignalFn = nullptr;
@@ -69,12 +69,11 @@ void* g_spawnSignalFn = nullptr;
 
 class_ready::Group* g_group = nullptr;
 
-// The renderer, the signal widget and the engine's widget class are loaded, and again each time any is listed anew
-// (class_ready). Refused when a member of the core set is missing: the lane stays off for this listing.
+// The renderer and the signal widget are loaded, and again each time either is listed anew (class_ready). Refused when a
+// member of the core set is missing: the lane stays off for this listing.
 bool OnReady(void*, void* const* classes) {
     g_cls = classes[0];
     void* const sigCls = classes[1];
-    void* const widgetCls = classes[2];
     g_offSignals   = R::FindPropertyOffset(g_cls, L"signals");
     g_offSignalsA  = R::FindPropertyOffset(g_cls, L"signals_a");
     g_offMovement  = R::FindPropertyOffset(g_cls, L"movement");
@@ -86,7 +85,6 @@ bool OnReady(void*, void* const* classes) {
     g_offWidgetAlpha = R::FindPropertyOffset(sigCls, L"Alpha");
     g_offWidgetDirection = R::FindPropertyOffset(sigCls, L"Direction");
     g_offWidgetDynmat = R::FindPropertyOffset(sigCls, L"dynmat");
-    g_widgetSetRenderScaleFn = R::FindFunction(widgetCls, L"SetRenderScale");
     const bool core = g_offSignals >= 0 && g_offSignalsA >= 0 &&
                       g_addSignalFn && g_deleteSignalFn && g_spawnSignalFn &&
                       g_offWidgetLifeTime >= 0 && g_offWidgetMaxLifetime >= 0 &&
@@ -114,7 +112,6 @@ void OnGone(void*) {
     g_instanceIdx = -1;
     g_offSignals = g_offSignalsA = g_offMovement = -1;
     g_offWidgetLifeTime = g_offWidgetMaxLifetime = g_offWidgetAlpha = g_offWidgetDirection = g_offWidgetDynmat = -1;
-    g_widgetSetRenderScaleFn = nullptr;
     g_addSignalFn = g_deleteSignalFn = g_spawnSignalFn = nullptr;
 }
 
@@ -199,16 +196,8 @@ void PushAddedWidgetVisuals(void* widget, const SignalRow& w) {
             ue_wrap::engine::SetScalarParameterValue(dynmat, L"pingSpeed", w.lifeTime / 180.f);
         }
     }
-    if (g_widgetSetRenderScaleFn) {
-        // The widget's own scale-from-strength step: SetRenderScale(MakeVector2D(strength,
-        // strength)).
-        ue_wrap::ParamFrame f(g_widgetSetRenderScaleFn);
-        if (f.valid()) {
-            struct { float X, Y; } sc{ w.strength, w.strength };
-            if (f.SetRaw(L"Scale", &sc, sizeof(sc)))
-                ue_wrap::Call(widget, f);
-        }
-    }
+    // The widget's own scale-from-strength step: SetRenderScale(MakeVector2D(strength, strength)).
+    ue_wrap::umg::SetRenderScale(widget, w.strength);
 }
 
 bool DeleteByWidget(void* inst, void* widget) {
@@ -223,8 +212,8 @@ bool DeleteByWidget(void* inst, void* widget) {
 
 bool EnsureResolved() {
     if (!g_group) {
-        static const wchar_t* const kNames[] = {L"spaceRenderer_C", L"ui_signal_C", L"Widget"};
-        g_group = class_ready::Watch(kNames, 3, &OnReady, &OnGone, nullptr);
+        static const wchar_t* const kNames[] = {L"spaceRenderer_C", L"ui_signal_C"};
+        g_group = class_ready::Watch(kNames, 2, &OnReady, &OnGone, nullptr);
     }
     return class_ready::IsReady(g_group);
 }
