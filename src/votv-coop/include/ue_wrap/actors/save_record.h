@@ -290,7 +290,8 @@ bool CaptureRecordVia(void* actor, void* recordFn, SaveRecord& out);
 bool ApplyRecordVia(void* actor, void* loadFn, const SaveRecord& r, ClassLoad load,
                     const class_resolve::Family& ownClass = prop::PropFamily());
 
-// Drop the cached class lookups (level change / disconnect).
+// Drop the per-class verb answers (level change / disconnect). The prop_C class itself is not dropped: class_ready sets it
+// when it loads and again when it loads again.
 void ResetCodecCache();
 
 }  // namespace ue_wrap::save_record

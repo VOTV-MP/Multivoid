@@ -22,8 +22,8 @@ namespace ue_wrap { struct FVector; }
 
 namespace ue_wrap::sleep {
 
-// Resolve mainGamemode_C fields/verbs + the GameplayStatics dilation calls (throttled lazy
-// retry). Game thread.
+// The mainGamemode_C fields/verbs + the GameplayStatics dilation calls, resolved by class_ready when each class loads (and
+// again when it loads again). Game thread.
 bool EnsureResolved();
 
 // mainGamemode.isSleep -- THE world sleep flag (false if unresolved).

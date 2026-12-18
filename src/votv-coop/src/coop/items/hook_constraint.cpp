@@ -106,9 +106,9 @@ void OnMakeAttachmentsPost(const sg::Call& c) {
     const H::Kind kind = H::KindOf(c.object);
     if (kind == H::Kind::Count) return;
     const unsigned k = static_cast<unsigned>(kind);
-    // Unpaced: the hook body that just ran is the proof the class is loaded, and a tie left standing
-    // for want of a resolve is the divergence this watch exists to prevent.
-    if (!H::ResolveNow()) {
+    // The hook body that just ran is the proof the class is loaded, and a tie left standing for want
+    // of a resolve is the divergence this watch exists to prevent.
+    if (!H::EnsureResolved()) {
         UE_LOGW("hook_constraint: a tie on %p was built before the hook members resolved -- left "
                 "standing", c.object);
         return;

@@ -4,10 +4,10 @@
 
 #include "ue_wrap/actors/prop.h"        // GetStaticMesh: the O(1) answer to a component name
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/class_resolve.h"
 #include "ue_wrap/core/fname_utils.h"    // StringToFName: the Kinds' names, and the component lookup's
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
@@ -90,13 +90,8 @@ bool         g_codeLibMissing  = false;   // the class is not in this build: nev
 bool         g_saidNoCodeLib   = false;
 
 bool     g_resolved   = false;
-bool     g_latchedOff = false;
-int      g_attempts   = 0;
-uint64_t g_nextTryMs  = 0;
-
-// Five passes with a class in hand is a version mismatch, not a load-order wait: the members are
-// declared on the class we just found.
-constexpr int kMaxPostClassAttempts = 5;
+// The name mint is not a class wait (it needs a dispatch), so EnsureResolved keeps its one-second pace.
+uint64_t g_nextNameTryMs = 0;
 
 uint64_t NowMs() {
     return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -121,16 +116,29 @@ void* ReadObj(const void* obj, int32_t off) {
     return *reinterpret_cast<void* const*>(reinterpret_cast<const uint8_t*>(obj) + off);
 }
 
-// Everything the wrapper needs, in one predicate, so the resolve log can name what is missing.
-bool AllResolved() {
-    return g_namesResolved && g_classes[0] && g_attachedA.resolved() && g_attachedB.resolved() &&
+// What hook_C's own class and the engine's classes give, in one predicate, so the incomplete line can name what is missing.
+bool HookMembersResolved() {
+    return g_classes[0] && g_attachedA.resolved() && g_attachedB.resolved() &&
            g_isThrown.resolved() && g_playerHooked.resolved() && g_skipSave.resolved() &&
-           g_offDist >= 0 && g_offCompA >= 0 && g_offCompB >= 0 && g_offActiveHk >= 0 &&
+           g_offDist >= 0 && g_offCompA >= 0 && g_offCompB >= 0 &&
            g_fnReceiveTick && g_fnGetData && g_fnLoadData && g_fnProcessKeys && g_fnSetLength &&
            g_offMaxDist >= 0 && g_offActorA >= 0 && g_offActorB >= 0 && g_fnAttachA &&
            g_fnSetCompWorldLocRot && g_fnAttachComp && g_fnDetachComp && g_fnGetRootComp &&
            g_offCompAField >= 0 && g_offAttachLocA >= 0 && g_offPhys >= 0 &&
            g_offConstraint >= 0 && g_fnBreakConstraint;
+}
+
+// Everything the wrapper needs: the members, the player's activeHook, and the minted names.
+bool AllResolved() { return g_namesResolved && g_offActiveHk >= 0 && HookMembersResolved(); }
+
+// Says the lane resolved, once for each listing that completes it: the last of the classes, or the names, to arrive.
+void Conclude() {
+    if (g_resolved || !AllResolved()) return;
+    g_resolved = true;
+    UE_LOGI("hook: resolved (hook_C=%p flesh=%p rope=%p dist@0x%X A@0x%X B@0x%X "
+            "activeHook@0x%X tick=%p getData=%p loadData=%p processKeys=%p)",
+            g_classes[0], g_classes[1], g_classes[2], g_offDist, g_offCompA, g_offCompB,
+            g_offActiveHk, g_fnReceiveTick, g_fnGetData, g_fnLoadData, g_fnProcessKeys);
 }
 
 // The library lookup, resolved beside the class members but never gating them. The two parameter
@@ -159,6 +167,91 @@ void ResolveCodeLib() {
     g_compByNameName  = in[1];
 }
 
+// hook_C's own members, and the engine classes' verbs it needs. The engine's classes load with the module, before any
+// world, so they are read by name here and never waited for.
+void ResolveHookMembers(void* cls) {
+    g_attachedA = g_attachedB = g_isThrown = g_playerHooked = g_skipSave = BoolField{};
+    g_offDist = g_offCompA = g_offCompB = g_offMaxDist = g_offActorA = g_offActorB = -1;
+    g_offCompAField = g_offAttachLocA = g_offPhys = g_offConstraint = -1;
+    g_fnReceiveTick = g_fnGetData = g_fnLoadData = g_fnProcessKeys = g_fnSetLength = g_fnAttachA = nullptr;
+    g_fnSetCompWorldLocRot = g_fnAttachComp = g_fnDetachComp = g_fnGetRootComp = g_fnBreakConstraint = nullptr;
+
+    R::FindBoolProperty(cls, L"attached_a",   g_attachedA.off,    g_attachedA.mask);
+    R::FindBoolProperty(cls, L"attached_b",   g_attachedB.off,    g_attachedB.mask);
+    R::FindBoolProperty(cls, L"isThrown",     g_isThrown.off,     g_isThrown.mask);
+    R::FindBoolProperty(cls, L"playerHooked", g_playerHooked.off, g_playerHooked.mask);
+    // Declared on Aactor_save_C; FindBoolProperty climbs the SuperStruct chain.
+    R::FindBoolProperty(cls, L"skipSave",     g_skipSave.off,     g_skipSave.mask);
+    g_offDist       = R::FindPropertyOffset(cls, L"dist");
+    g_offCompA      = R::FindPropertyOffset(cls, L"A");
+    g_offCompB      = R::FindPropertyOffset(cls, L"B");
+    g_offMaxDist    = R::FindPropertyOffset(cls, L"maxDist");
+    g_offActorA     = R::FindPropertyOffset(cls, L"actor_a");
+    g_offActorB     = R::FindPropertyOffset(cls, L"actor_b");
+    g_offCompAField = R::FindPropertyOffset(cls, L"component_A");
+    g_offAttachLocA = R::FindPropertyOffset(cls, L"attachLoc_A");
+    g_offPhys       = R::FindPropertyOffset(cls, L"phys");
+    g_offConstraint = R::FindPropertyOffset(cls, L"PhysicsConstraint");
+
+    g_fnReceiveTick = R::FindFunction(cls, L"ReceiveTick");
+    g_fnGetData     = R::FindFunction(cls, L"getData");
+    g_fnLoadData    = R::FindFunction(cls, L"loadData");
+    g_fnProcessKeys = R::FindFunction(cls, L"processKeys");
+    g_fnSetLength   = R::FindFunction(cls, L"setLength");
+    g_fnAttachA     = R::FindFunction(cls, L"attach_a");
+
+    if (void* sc = R::FindClass(L"SceneComponent")) {
+        g_fnSetCompWorldLocRot = R::FindFunction(sc, L"K2_SetWorldLocationAndRotation");
+        g_fnAttachComp = R::FindFunction(sc, L"K2_AttachToComponent");
+        g_fnDetachComp = R::FindFunction(sc, L"K2_DetachFromComponent");
+    }
+    if (void* ac = R::FindClass(L"Actor")) g_fnGetRootComp = R::FindFunction(ac, L"K2_GetRootComponent");
+    if (void* pc = R::FindClass(P::name::PhysicsConstraintComponentClass))
+        g_fnBreakConstraint = R::FindFunction(pc, P::name::BreakConstraintFn);
+    ResolveCodeLib();
+}
+
+// Each kind's class (class_ready): called when it is loaded, and again each time it loads again. Only hook_C carries the
+// members and gates: the two variants load with the assets that use them and a session may legitimately never see one.
+// A Kind whose class never loads simply cannot be spawned, and SpawnMirror says so once.
+void OnKindLoaded(void* ctx, void* cls) {
+    const size_t i = reinterpret_cast<size_t>(ctx);
+    g_classes[i] = cls;
+    if (i != static_cast<size_t>(Kind::Hook)) return;
+    g_resolved = false;
+    ResolveHookMembers(cls);
+    // No offset fallbacks: an unresolved member means this is not the class the wrapper was written against, and a
+    // guessed offset would write into whatever now lives there. A loaded class does not gain a member later, so this is
+    // said once for the listing.
+    if (!HookMembersResolved()) {
+        UE_LOGW("hook: resolution INCOMPLETE with hook_C in hand "
+                "(attached_a=%d attached_b=%d isThrown=%d playerHooked=%d skipSave=%d dist=%d "
+                "A=%d B=%d tick=%d getData=%d loadData=%d processKeys=%d "
+                "setLength=%d setWorldLocRot=%d attach=%d detach=%d root=%d actor_a=%d actor_b=%d "
+                "attach_a=%d component_A=%d attachLoc_A=%d phys=%d PhysicsConstraint=%d "
+                "BreakConstraint=%d) -- the hook lane stays OFF and writes nothing; game version "
+                "mismatch?",
+                g_attachedA.resolved(), g_attachedB.resolved(), g_isThrown.resolved(),
+                g_playerHooked.resolved(), g_skipSave.resolved(), g_offDist >= 0, g_offCompA >= 0,
+                g_offCompB >= 0, g_fnReceiveTick != nullptr,
+                g_fnGetData != nullptr, g_fnLoadData != nullptr, g_fnProcessKeys != nullptr,
+                g_fnSetLength != nullptr, g_fnSetCompWorldLocRot != nullptr,
+                g_fnAttachComp != nullptr, g_fnDetachComp != nullptr, g_fnGetRootComp != nullptr,
+                g_offActorA >= 0, g_offActorB >= 0, g_fnAttachA != nullptr, g_offCompAField >= 0,
+                g_offAttachLocA >= 0, g_offPhys >= 0, g_offConstraint >= 0,
+                g_fnBreakConstraint != nullptr);
+    }
+    Conclude();
+}
+
+// The player class holds activeHook: its own class, its own callback.
+void OnPlayerLoaded(void*, void* cls) {
+    g_resolved = false;
+    g_offActiveHk = R::FindPropertyOffset(cls, L"activeHook");
+    if (g_offActiveHk < 0) UE_LOGW("hook: mainPlayer_C has no activeHook -- the hook lane stays OFF; game version mismatch?");
+    Conclude();
+}
+
 }  // namespace
 
 bool ResolveNames() {
@@ -182,98 +275,25 @@ bool ResolveNames() {
 
 bool EnsureResolved() {
     if (g_resolved) return true;
-    if (g_latchedOff) return false;
-    const uint64_t now = NowMs();
-    if (now < g_nextTryMs) return false;
-    g_nextTryMs = now + 1000;
-
-    ResolveNames();
-    for (size_t i = 0; i < static_cast<size_t>(Kind::Count); ++i)
-        if (!g_classes[i]) g_classes[i] = R::FindClass(kClassNames[i]);
-    // Only hook_C gates: the two variants load with the assets that use them and a session may
-    // legitimately never see one. A Kind whose class never resolves simply cannot be spawned, and
-    // SpawnMirror says so once.
-    void* cls = g_classes[static_cast<size_t>(Kind::Hook)];
-    if (!cls) return false;  // world has not loaded the class yet
-
-    if (!g_attachedA.resolved())    R::FindBoolProperty(cls, L"attached_a",   g_attachedA.off,    g_attachedA.mask);
-    if (!g_attachedB.resolved())    R::FindBoolProperty(cls, L"attached_b",   g_attachedB.off,    g_attachedB.mask);
-    if (!g_isThrown.resolved())     R::FindBoolProperty(cls, L"isThrown",     g_isThrown.off,     g_isThrown.mask);
-    if (!g_playerHooked.resolved()) R::FindBoolProperty(cls, L"playerHooked", g_playerHooked.off, g_playerHooked.mask);
-    // Declared on Aactor_save_C; FindBoolProperty climbs the SuperStruct chain.
-    if (!g_skipSave.resolved())     R::FindBoolProperty(cls, L"skipSave",     g_skipSave.off,     g_skipSave.mask);
-    if (g_offDist  < 0) g_offDist  = R::FindPropertyOffset(cls, L"dist");
-    if (g_offCompA < 0) g_offCompA = R::FindPropertyOffset(cls, L"A");
-    if (g_offCompB < 0) g_offCompB = R::FindPropertyOffset(cls, L"B");
-    if (g_offMaxDist < 0) g_offMaxDist = R::FindPropertyOffset(cls, L"maxDist");
-    if (g_offActorA < 0) g_offActorA = R::FindPropertyOffset(cls, L"actor_a");
-    if (g_offActorB < 0) g_offActorB = R::FindPropertyOffset(cls, L"actor_b");
-    if (g_offCompAField < 0) g_offCompAField = R::FindPropertyOffset(cls, L"component_A");
-    if (g_offAttachLocA < 0) g_offAttachLocA = R::FindPropertyOffset(cls, L"attachLoc_A");
-    if (g_offPhys       < 0) g_offPhys       = R::FindPropertyOffset(cls, L"phys");
-    if (g_offConstraint < 0) g_offConstraint = R::FindPropertyOffset(cls, L"PhysicsConstraint");
-
-    if (!g_fnReceiveTick) g_fnReceiveTick = R::FindFunction(cls, L"ReceiveTick");
-    if (!g_fnGetData)     g_fnGetData     = R::FindFunction(cls, L"getData");
-    if (!g_fnLoadData)    g_fnLoadData    = R::FindFunction(cls, L"loadData");
-    if (!g_fnProcessKeys) g_fnProcessKeys = R::FindFunction(cls, L"processKeys");
-    if (!g_fnSetLength)   g_fnSetLength   = R::FindFunction(cls, L"setLength");
-    if (!g_fnAttachA)     g_fnAttachA     = R::FindFunction(cls, L"attach_a");
-
-    // The player class holds activeHook. It loads with the menu, so its absence is a wait, not a
-    // member miss, and a pass without it does not count toward the latch below.
-    void* const mp = ue_wrap::object_index::ClassByName(L"mainPlayer_C");
-    if (!mp) return false;
-    if (g_offActiveHk < 0) g_offActiveHk = R::FindPropertyOffset(mp, L"activeHook");
-    if (void* sc = R::FindClass(L"SceneComponent")) {
-        if (!g_fnSetCompWorldLocRot)
-            g_fnSetCompWorldLocRot = R::FindFunction(sc, L"K2_SetWorldLocationAndRotation");
-        if (!g_fnAttachComp) g_fnAttachComp = R::FindFunction(sc, L"K2_AttachToComponent");
-        if (!g_fnDetachComp) g_fnDetachComp = R::FindFunction(sc, L"K2_DetachFromComponent");
+    static bool s_asked = false;
+    if (!s_asked) {
+        // Every class is asked, so a refusal of one leaves the rest asked and the whole ask repeated (a repeat is free).
+        bool all = true;
+        for (size_t i = 0; i < static_cast<size_t>(Kind::Count); ++i)
+            all = class_ready::WhenLoaded(kClassNames[i], &OnKindLoaded, reinterpret_cast<void*>(i)) && all;
+        all = class_ready::WhenLoaded(L"mainPlayer_C", &OnPlayerLoaded, nullptr) && all;
+        s_asked = all;
     }
-    if (void* ac = R::FindClass(L"Actor")) {
-        if (!g_fnGetRootComp) g_fnGetRootComp = R::FindFunction(ac, L"K2_GetRootComponent");
+    // The names are no class: the mint needs a dispatch, so it is asked once a second until it takes.
+    if (!g_namesResolved && !g_namesLatchedOff) {
+        const uint64_t now = NowMs();
+        if (now >= g_nextNameTryMs) {
+            g_nextNameTryMs = now + 1000;
+            ResolveNames();
+        }
     }
-    if (void* pc = R::FindClass(P::name::PhysicsConstraintComponentClass)) {
-        if (!g_fnBreakConstraint) g_fnBreakConstraint = R::FindFunction(pc, P::name::BreakConstraintFn);
-    }
-    ResolveCodeLib();
-
-    if (AllResolved()) {
-        g_resolved = true;
-        UE_LOGI("hook: resolved (hook_C=%p flesh=%p rope=%p dist@0x%X A@0x%X B@0x%X "
-                "activeHook@0x%X tick=%p getData=%p loadData=%p processKeys=%p)",
-                g_classes[0], g_classes[1], g_classes[2], g_offDist, g_offCompA, g_offCompB,
-                g_offActiveHk, g_fnReceiveTick, g_fnGetData, g_fnLoadData, g_fnProcessKeys);
-        return true;
-    }
-    // No offset fallbacks: an unresolved member means this is not the class the wrapper was written
-    // against, and a guessed offset would write into whatever now lives there.
-    if (++g_attempts >= kMaxPostClassAttempts) {
-        g_latchedOff = true;
-        UE_LOGW("hook: resolution INCOMPLETE after %d passes with hook_C in hand "
-                "(names=%d attached_a=%d attached_b=%d isThrown=%d playerHooked=%d skipSave=%d dist=%d "
-                "A=%d B=%d activeHook=%d tick=%d getData=%d loadData=%d processKeys=%d "
-                "setLength=%d setWorldLocRot=%d attach=%d detach=%d root=%d actor_a=%d actor_b=%d "
-                "attach_a=%d component_A=%d attachLoc_A=%d phys=%d PhysicsConstraint=%d "
-                "BreakConstraint=%d) -- the hook lane stays OFF and writes nothing; game version "
-                "mismatch?",
-                g_attempts, g_namesResolved, g_attachedA.resolved(), g_attachedB.resolved(), g_isThrown.resolved(),
-                g_playerHooked.resolved(), g_skipSave.resolved(), g_offDist >= 0, g_offCompA >= 0,
-                g_offCompB >= 0, g_offActiveHk >= 0, g_fnReceiveTick != nullptr,
-                g_fnGetData != nullptr, g_fnLoadData != nullptr, g_fnProcessKeys != nullptr,
-                g_fnSetLength != nullptr, g_fnSetCompWorldLocRot != nullptr,
-                g_fnAttachComp != nullptr, g_fnDetachComp != nullptr, g_fnGetRootComp != nullptr,
-                g_offActorA >= 0, g_offActorB >= 0, g_fnAttachA != nullptr, g_offCompAField >= 0,
-                g_offAttachLocA >= 0, g_offPhys >= 0, g_offConstraint >= 0,
-                g_fnBreakConstraint != nullptr);
-    }
-    return false;
-}
-
-bool ResolveNow() {
-    g_nextTryMs = 0;
-    return EnsureResolved();
+    Conclude();
+    return g_resolved;
 }
 
 Kind KindOf(void* actor) {
@@ -567,23 +587,12 @@ float MaxDistOf(void* hookActor) {
 }
 
 void ResetCache() {
-    for (auto& c : g_classes) c = nullptr;
-    g_attachedA = g_attachedB = g_isThrown = g_playerHooked = g_skipSave = BoolField{};
-    g_offDist = g_offCompA = g_offCompB = g_offActiveHk = g_offMaxDist = -1;
-    g_offActorA = g_offActorB = -1;
-    g_offCompAField = g_offAttachLocA = g_offPhys = g_offConstraint = -1;
-    g_fnReceiveTick = g_fnGetData = g_fnLoadData = g_fnProcessKeys = g_fnSetLength = nullptr;
-    g_fnAttachA = nullptr;
-    g_fnSetCompWorldLocRot = g_fnAttachComp = g_fnDetachComp = g_fnGetRootComp = nullptr;
-    g_fnBreakConstraint = nullptr;
+    // Only the library's default object and verb go: they are instance-derived. The classes and their members are
+    // class_ready's, set when each loads and again when it loads again.
     g_cdoCodeLib = g_fnCompByName = nullptr;
     g_compByNameActor.clear();
     g_compByNameName.clear();
     g_codeLibMissing = false;
-    g_resolved = false;
-    g_latchedOff = false;
-    g_attempts = 0;
-    g_nextTryMs = 0;
 }
 
 }  // namespace ue_wrap::hook

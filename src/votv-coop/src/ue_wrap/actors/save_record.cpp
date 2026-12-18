@@ -5,6 +5,7 @@
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/actors/container_inventory.h"   // PlaceNested: a carried container's contents get a slot here
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/fstring_utils.h"
 #include "ue_wrap/core/reflection.h"
@@ -12,7 +13,6 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/desk/signal_dynamic.h"
 
-#include <chrono>
 #include <cstring>
 #include <unordered_map>
 
@@ -341,12 +341,12 @@ void WriteFlat(uint8_t* base, const SaveRecord& r, ClassLoad load, const ue_wrap
 
 namespace {
 
+// The prop_C class's own, set when it is loaded and again if it loads again (class_ready).
 void*    g_propCls      = nullptr;  // Aprop_C -- the root the override test measures against
 void*    g_baseGetData  = nullptr;  // Aprop_C::getData, for the base half of a record
-uint64_t g_nextPropTryMs = 0;
 
 // Class -> "declares a getData of its own below Aprop_C", and the resolved verbs. A UClass is
-// immortal once loaded, so these are keyed by the pointer and only ResetCodecCache drops them.
+// immortal once loaded, so these are keyed by the pointer, and ResetCodecCache and a new prop_C listing drop them.
 // The verbs are cached because a lookup reads the class's function list, rendering each name it
 // passes: uncached, every capture and every apply paid that, at join-drain rates.
 struct ClassVerbs { void* getData = nullptr; void* loadData = nullptr; bool overrides = false;
@@ -356,33 +356,25 @@ struct ClassVerbs { void* getData = nullptr; void* loadData = nullptr; bool over
 };
 std::unordered_map<void*, ClassVerbs> g_verbs;
 
-uint64_t NowMs() {
-    return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::steady_clock::now().time_since_epoch()).count());
-}
-
-// Blueprint classes load on demand, so a first call before prop_C exists must not disable the lane
-// for the session: retried at most once a second, the idiom the device wrappers use.
-bool EnsurePropClass() {
-    if (g_propCls) return true;
-    const uint64_t now = NowMs();
-    if (now < g_nextPropTryMs) return false;
-    g_nextPropTryMs = now + 1000;
-    g_propCls = R::FindClass(L"prop_C");
-    if (!g_propCls) {
-        static bool s_warned = false;
-        if (!s_warned) {
-            s_warned = true;
-            UE_LOGW("save_record: prop_C not loaded -- no prop carries its own save record yet; "
-                    "retrying at 1 Hz (this line prints once)");
-        }
-        return false;
-    }
-    g_baseGetData = R::FindFunction(g_propCls, L"getData");
+// Runs when prop_C is loaded, and again each time it loads again (class_ready): the verbs measured against the old
+// listing are dropped with it.
+void OnPropClassLoaded(void*, void* cls) {
+    g_verbs.clear();
+    g_propCls = cls;
+    g_baseGetData = R::FindFunction(cls, L"getData");
     if (!g_baseGetData)
         UE_LOGW("save_record: prop_C has no getData -- the base half of a record cannot be read, "
                 "so no record will be applied");
-    return true;
+    UE_LOGI("save_record: prop_C resolved (getData=%p)", g_baseGetData);
+}
+
+// Blueprint classes load on demand, so a first call before prop_C exists must not disable the lane for the session:
+// the callback above answers it when the class loads.
+bool EnsurePropClass() {
+    if (g_propCls) return true;
+    static bool s_asked = false;
+    if (!s_asked) s_asked = class_ready::WhenLoaded(L"prop_C", &OnPropClassLoaded, nullptr);
+    return g_propCls != nullptr;
 }
 
 // The per-class row, resolved once.
@@ -658,9 +650,6 @@ bool ApplyRecordVia(void* actor, void* loadFn, const SaveRecord& r, ClassLoad lo
 }
 
 void ResetCodecCache() {
-    g_propCls = nullptr;
-    g_baseGetData = nullptr;
-    g_nextPropTryMs = 0;
     g_verbs.clear();
 }
 

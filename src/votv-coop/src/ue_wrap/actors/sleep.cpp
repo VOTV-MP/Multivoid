@@ -3,6 +3,7 @@
 #include "ue_wrap/actors/sleep.h"
 
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/engine/engine.h"  // GetWorldContext, TryGetActorLocation
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
@@ -12,7 +13,6 @@
 #include "ue_wrap/world/world_singleton.h"
 #include "ue_wrap/core/sdk_profile.h"
 
-#include <chrono>
 #include <vector>
 
 namespace ue_wrap::sleep {
@@ -20,8 +20,6 @@ namespace {
 
 namespace R = ue_wrap::reflection;
 namespace P = ue_wrap::profile;
-
-void* g_gmCls = nullptr;
 
 int32_t g_offIsSleep = -1;     // mainGamemode.isSleep
 int32_t g_offDreamProb = -1;   // mainGamemode.dreamProbability (-1 = the SP sentinel)
@@ -37,9 +35,7 @@ void* g_gsCdo = nullptr;            // GameplayStatics CDO
 void* g_setDilationFn = nullptr;    // SetGlobalTimeDilation(WorldContextObject, TimeDilation)
 void* g_getDilationFn = nullptr;    // GetGlobalTimeDilation(WorldContextObject) -> float
 
-std::chrono::steady_clock::time_point g_nextResolve{};
-bool g_coreResolved = false;  // isSleep, dreamProbability, bed and the dilation setter: latched once they are
-bool g_allResolved = false;   // the optional members as well: nothing is looked up after this
+bool g_coreResolved = false;  // isSleep, dreamProbability, bed and the dilation setter
 
 bool IsCdo(void* obj) { return R::NameStartsWith(R::NameOf(obj), L"Default__"); }
 
@@ -48,63 +44,60 @@ void OnStaticsInstance(void* ctx, void* obj, int32_t) {
     if (!found && IsCdo(obj)) found = obj;
 }
 
-// The GameplayStatics default object: the one listed instance of the class that is named Default__*, through the
-// index and never the object array. Null while the class is not listed yet.
-void* FindStaticsCdo() {
-    void* const cls = object_index::ClassByName(P::name::GameplayStaticsClass);
-    if (!cls) return nullptr;
+// The GameplayStatics default object: the one listed instance of `cls` that is named Default__*, through the index and
+// never the object array. A class is loaded when its default object is made, so the callback below finds it here.
+void* FindStaticsCdo(void* cls) {
     void* found = nullptr;
     object_index::ForEachInstance(cls, &OnStaticsInstance, &found);
     return found;
 }
 
-// Before the core resolves the pass retries every 2 s; after it, the optional members (origPawn, the sleep verb,
-// the dilation getter) are asked again every 30 s until they resolve. No lookup here walks the object array: the
-// classes come from the index by name, and the default object from the index's list of its class's instances.
-void ResolvePass() {
-    if (g_allResolved) return;
-    const auto now = std::chrono::steady_clock::now();
-    if (now < g_nextResolve) return;
-    g_nextResolve = now + (g_coreResolved ? std::chrono::seconds(30) : std::chrono::seconds(2));
+// Says the lane resolved, once for each listing that completes it.
+void Conclude() {
+    const bool core = g_offIsSleep >= 0 && g_offDreamProb >= 0 && g_offBed >= 0 && g_setDilationFn;
+    if (!core || g_coreResolved) return;
+    g_coreResolved = true;
+    UE_LOGI("sleep: resolved (isSleep=0x%X dreamProb=0x%X bed=0x%X origPawn=0x%X sleep=%s "
+            "dilation set/get=%s/%s)",
+            g_offIsSleep, g_offDreamProb, g_offBed, g_offOrigPawn,
+            g_sleepFn ? "yes" : "NO", g_setDilationFn ? "yes" : "NO",
+            g_getDilationFn ? "yes" : "NO");
+}
 
-    if (!g_gmCls) g_gmCls = object_index::ClassByName(L"mainGamemode_C");
-    if (!g_gmCls) return;
-    if (g_offIsSleep < 0) g_offIsSleep = R::FindPropertyOffset(g_gmCls, L"isSleep");
-    if (g_offDreamProb < 0) g_offDreamProb = R::FindPropertyOffset(g_gmCls, L"dreamProbability");
-    if (g_offBed < 0) g_offBed = R::FindPropertyOffset(g_gmCls, L"bed");
-    if (g_offOrigPawn < 0) g_offOrigPawn = R::FindPropertyOffset(g_gmCls, L"origPawn");
-    if (!g_sleepFn) g_sleepFn = R::FindFunction(g_gmCls, L"sleep");
-    if (g_offDreaming < 0) g_offDreaming = R::FindPropertyOffset(g_gmCls, L"dreaming");
-    if (g_offNightmaresOn < 0) g_offNightmaresOn = R::FindPropertyOffset(g_gmCls, L"nightmaresEnabled");
-    if (!g_wakeupFn) g_wakeupFn = R::FindFunction(g_gmCls, L"wakeup");
-    if (!g_createDreamFn) g_createDreamFn = R::FindFunction(g_gmCls, L"createDream");
+// Runs when mainGamemode_C is loaded, and again each time it loads again (class_ready). A member a loaded class lacks does
+// not appear later, so an optional one that is missing stays missing for this listing.
+void OnGamemodeLoaded(void*, void* gmCls) {
+    g_coreResolved = false;
+    g_offIsSleep = R::FindPropertyOffset(gmCls, L"isSleep");
+    g_offDreamProb = R::FindPropertyOffset(gmCls, L"dreamProbability");
+    g_offBed = R::FindPropertyOffset(gmCls, L"bed");
+    g_offOrigPawn = R::FindPropertyOffset(gmCls, L"origPawn");
+    g_sleepFn = R::FindFunction(gmCls, L"sleep");
+    g_offDreaming = R::FindPropertyOffset(gmCls, L"dreaming");
+    g_offNightmaresOn = R::FindPropertyOffset(gmCls, L"nightmaresEnabled");
+    g_wakeupFn = R::FindFunction(gmCls, L"wakeup");
+    g_createDreamFn = R::FindFunction(gmCls, L"createDream");
+    Conclude();
+}
 
-    if (!g_gsCdo) g_gsCdo = FindStaticsCdo();
-    if (g_gsCdo) {
-        void* gsCls = R::ClassOf(g_gsCdo);
-        if (gsCls && !g_setDilationFn)
-            g_setDilationFn = R::FindFunction(gsCls, L"SetGlobalTimeDilation");
-        if (gsCls && !g_getDilationFn)
-            g_getDilationFn = R::FindFunction(gsCls, L"GetGlobalTimeDilation");
-    }
-    const bool core = g_offIsSleep >= 0 && g_offDreamProb >= 0 && g_offBed >= 0 &&
-                      g_setDilationFn;
-    if (core && !g_coreResolved) {
-        g_coreResolved = true;
-        UE_LOGI("sleep: resolved (isSleep=0x%X dreamProb=0x%X bed=0x%X origPawn=0x%X sleep=%s "
-                "dilation set/get=%s/%s)",
-                g_offIsSleep, g_offDreamProb, g_offBed, g_offOrigPawn,
-                g_sleepFn ? "yes" : "NO", g_setDilationFn ? "yes" : "NO",
-                g_getDilationFn ? "yes" : "NO");
-    }
-    g_allResolved = core && g_offOrigPawn >= 0 && g_sleepFn && g_getDilationFn && g_offDreaming >= 0 &&
-                    g_offNightmaresOn >= 0 && g_wakeupFn && g_createDreamFn;
+// Runs when GameplayStatics is loaded (class_ready): its default object, and the two verbs read off its class.
+void OnStaticsLoaded(void*, void* gsCls) {
+    g_coreResolved = false;
+    g_gsCdo = FindStaticsCdo(gsCls);
+    g_setDilationFn = R::FindFunction(gsCls, L"SetGlobalTimeDilation");
+    g_getDilationFn = R::FindFunction(gsCls, L"GetGlobalTimeDilation");
+    if (!g_gsCdo) UE_LOGW("sleep: the GameplayStatics default object is not listed -- time dilation stays off");
+    Conclude();
 }
 
 }  // namespace
 
 bool EnsureResolved() {
-    ResolvePass();
+    if (g_coreResolved) return true;
+    static bool s_asked = false;
+    if (!s_asked)
+        s_asked = class_ready::WhenLoaded(L"mainGamemode_C", &OnGamemodeLoaded, nullptr) &&
+                  class_ready::WhenLoaded(P::name::GameplayStaticsClass, &OnStaticsLoaded, nullptr);
     return g_coreResolved;
 }
 

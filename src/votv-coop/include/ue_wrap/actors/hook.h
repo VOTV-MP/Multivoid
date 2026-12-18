@@ -31,16 +31,11 @@ enum class Kind : uint8_t {
     Count = 3,
 };
 
-// Resolve the classes and members once. False while the world has not loaded them, and false
-// FOREVER once a capped number of passes has run with the class in hand but a member missing: no
-// offset fallbacks, because an unresolved member means this is not the class the wrapper was
-// written against and a guessed offset would write into whatever now lives there.
+// The classes and members, resolved by class_ready when hook_C and mainPlayer_C load (and again when they load again).
+// False while the world has not loaded them, and false for the listing of a hook_C with a member missing: no offset
+// fallbacks, because an unresolved member means this is not the class the wrapper was written against and a guessed
+// offset would write into whatever now lives there. Game thread.
 bool EnsureResolved();
-
-// EnsureResolved without waiting out its one-second pace, for a caller whose own running proves the
-// hook class is loaded: the post of a hook body must not leave a tie standing because an earlier pass
-// failed a moment ago. The latched-off state still answers false. Game thread.
-bool ResolveNow();
 
 // Mint the Kinds' class names, once per process. EnsureResolved mints them too; a seam that must judge
 // a hook before any hook class has loaded mints them where it installs. Game thread: the mint
@@ -236,7 +231,8 @@ bool WriteAttachedFlags(void* hookActor, bool attachedA, bool attachedB);
 // clamps a wire `dist` to it, the clamp the game itself applies when it sets the length.
 float MaxDistOf(void* hookActor);
 
-// Drop the cached class and member lookups (level change / disconnect).
+// Drop the component library's default object and verb (level change / disconnect). The classes and their members stay:
+// class_ready sets them when each loads and again when it loads again.
 void ResetCache();
 
 }  // namespace ue_wrap::hook

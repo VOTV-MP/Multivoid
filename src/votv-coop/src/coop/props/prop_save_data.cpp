@@ -759,9 +759,9 @@ void OnDisconnect() {
     g_parkUse.clear();
     g_session = nullptr;
     coop::prop_record_awaits::OnDisconnect();
-    // The codec's cached prop_C and per-class override answers are world-scoped: a Blueprint class
-    // can be unloaded and reloaded across a level change, and a stale UClass pointer would answer
-    // the membership test for a class that no longer exists.
+    // The codec's per-class override answers are world-scoped: a Blueprint class can be unloaded and
+    // reloaded across a level change, and a stale UClass pointer would answer for a class that no
+    // longer exists. prop_C itself is class_ready's: set when it loads, and again when it loads again.
     SR::ResetCodecCache();
     coop::prop_record_claims::OnDisconnect();
     g_parked.clear();
