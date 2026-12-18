@@ -15,9 +15,19 @@
 
 #pragma once
 
+#include <string_view>
+
 namespace coop::net { class Session; }
 
 namespace coop::dev::chat_drill_bubble {
+
+// The host's cue, found by its head, and the one line client 1 says on it. A bubble shows the line without the
+// speaker's name. The nameplate drill's bubble arm says the same line on the same cue.
+inline constexpr std::string_view kGoHead = "[chat-drill] host go";
+inline constexpr std::string_view kBubbleLine = ":smile: :smile:spin [shake]rich bubble[/shake]";
+
+// True once the host's cue line is in this peer's chat feed. Game thread.
+bool SawGo();
 
 // Advance this peer's phases; called by chat_drill while its arm is `bubble`. Game thread.
 void Tick(coop::net::Session* session);

@@ -28,11 +28,8 @@ namespace {
 namespace CF = coop::chat_feed;
 namespace RV = coop::rig_verdict;
 
-// The host's two lines, and the one line client 1 says on the second. The cue is found by its head; the bubble
-// line is a bubble's message, which the bubble shows without the speaker's name.
+// The host's first line, which puts a line in its feed; the cue and the bubble line are in the header.
 constexpr std::string_view kLoadLine = "[chat-drill] host load";
-constexpr std::string_view kGoHead = "[chat-drill] host go";
-constexpr std::string_view kBubbleLine = ":smile: :smile:spin [shake]rich bubble[/shake]";
 
 constexpr int kPeerSlot = 1;
 constexpr uint64_t kPollMs = 100;
@@ -94,15 +91,6 @@ bool PlateOnScreen() {
     return false;
 }
 
-bool SawGo() {
-    bool seen = false;
-    const std::function<void(const CF::RowView&)> scan = [&seen](const CF::RowView& r) {
-        if (r.line.starts_with(kGoHead)) seen = true;
-    };
-    CF::ForEachRow(scan);
-    return seen;
-}
-
 void StepHost(uint64_t now) {
     switch (g_phase) {
     case Phase::HostWaitReady: {
@@ -147,6 +135,15 @@ void StepHost(uint64_t now) {
 }
 
 }  // namespace
+
+bool SawGo() {
+    bool seen = false;
+    const std::function<void(const CF::RowView&)> scan = [&seen](const CF::RowView& r) {
+        if (r.line.starts_with(kGoHead)) seen = true;
+    };
+    CF::ForEachRow(scan);
+    return seen;
+}
 
 void Tick(coop::net::Session* session) {
     const uint64_t now = NowMs();
