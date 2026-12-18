@@ -52,14 +52,15 @@ struct SkinEntry {
 // through a small store of their own.
 enum class Usable : uint8_t { Unknown, Yes, No };
 
-// After a scan: hand the judge (ResolvePending) the names to ask about. Copies.
+// GAME THREAD. After a scan: hand the judge (ResolvePending) the names to ask about. Copies.
 void RequestUsabilityScan(std::vector<std::string> names);
 
 // GAME THREAD. Answer at most `budget` outstanding names. Cheap and self-limiting: each name
-// is asked once per scan and the engine caches the load.
+// is asked once per scan and the engine caches the load. Its one caller is the Profile section's
+// tick, while the section is on screen (the dev skin probe asks for its own scan).
 void ResolvePending(int budget);
 
-// Either thread. `Unknown` means NOT YET ASKED -- never "bad"; a caller that hides Unknown
+// GAME THREAD. `Unknown` means NOT YET ASKED -- never "bad"; a caller that hides Unknown
 // would blank the picker for the first frames after a scan.
 Usable UsabilityOf(const std::string& name);
 

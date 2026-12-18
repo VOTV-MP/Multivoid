@@ -9,7 +9,6 @@
 #include "ue_wrap/core/log.h"
 
 #include <map>
-#include <mutex>
 #include <utility>
 #include <algorithm>  // std::find -- the cross-subdir stem dedupe
 #include <cwctype>
@@ -264,23 +263,18 @@ uint64_t PakStamp(const std::string& name) {
 // --- usability: names in by value, verdicts out through a store of their own -------------
 // NOTHING SHARED WITH `g_entries`: a rescan `clear()`s and reallocates it, so a verdict kept
 // on `SkinEntry` would be written through a vector that moves.
-std::mutex                          g_usableMu;
+// The game thread's alone (the Profile section's tick and the dev probe's), so a scan and an answer never overlap.
 std::vector<std::string>            g_pendingNames;   // asked, not yet answered
 std::map<std::string, Usable>       g_verdicts;
-// WHICH SCAN a verdict belongs to. `ResolvePending` releases the lock across the LoadObject --
-// it has to, the load is slow -- so a rescan can clear the store while an answer is in flight,
-// and that answer would then land in the NEW epoch describing the OLD catalog.
-uint64_t                            g_scanEpoch = 0;
 
 void RequestUsabilityScan(std::vector<std::string> names) {
-    std::lock_guard<std::mutex> lk(g_usableMu);
+    UE_ASSERT_GAME_THREAD("skins::RequestUsabilityScan");
     g_pendingNames = std::move(names);
     g_verdicts.clear();   // a rescan re-asks: the paks on disk may have changed
-    ++g_scanEpoch;        // ...and answers still in flight belong to the scan before it
 }
 
 Usable UsabilityOf(const std::string& name) {
-    std::lock_guard<std::mutex> lk(g_usableMu);
+    UE_ASSERT_GAME_THREAD("skins::UsabilityOf");
     const auto it = g_verdicts.find(name);
     return it == g_verdicts.end() ? Usable::Unknown : it->second;
 }
@@ -289,21 +283,14 @@ void ResolvePending(int budget) {
     UE_ASSERT_GAME_THREAD("skins::ResolvePending (LoadObject)");
     std::vector<std::string> deferred;   // throttled this pass; put back at the END (see below)
     while (budget > 0) {
-        std::string name;
-        uint64_t epoch = 0;
-        {
-            std::lock_guard<std::mutex> lk(g_usableMu);
-            if (g_pendingNames.empty()) break;
-            name = std::move(g_pendingNames.back());
-            g_pendingNames.pop_back();
-            epoch = g_scanEpoch;
-        }
+        if (g_pendingNames.empty()) break;
+        std::string name = std::move(g_pendingNames.back());
+        g_pendingNames.pop_back();
         // The stock body, because reaching here means no starter pak is installed. The retired
         // kDefaultSkinName was itself a pak skin, so naming it here handed a fresh identity a skin
         // that by construction could not resolve either. dr_kel needs no pak.
         if (name.empty() || name == kNativeSkinName || BuiltinSkinPath(name)) {
-            std::lock_guard<std::mutex> lk(g_usableMu);
-            if (epoch == g_scanEpoch) g_verdicts[std::move(name)] = Usable::Yes;
+            g_verdicts[std::move(name)] = Usable::Yes;
             continue;   // deliberately NOT charged against `budget`
         }
         --budget;
@@ -330,13 +317,9 @@ void ResolvePending(int budget) {
             UE_LOGI("skin_registry: '%s' is listed by a pak but cannot be worn here -- hidden "
                     "from the picker (another mod's pak, or a skin pak for a different game "
                     "version)", name.c_str());
-        std::lock_guard<std::mutex> lk(g_usableMu);
-        // ONLY IF THE SCAN IT BELONGS TO IS STILL THE CURRENT ONE. A Refresh during the load
-        // above replaced the catalog; this answer describes the one before it.
-        if (epoch == g_scanEpoch) g_verdicts[std::move(name)] = ok ? Usable::Yes : Usable::No;
+        g_verdicts[std::move(name)] = ok ? Usable::Yes : Usable::No;
     }
     if (!deferred.empty()) {
-        std::lock_guard<std::mutex> lk(g_usableMu);
         g_pendingNames.insert(g_pendingNames.begin(),
                               std::make_move_iterator(deferred.begin()),
                               std::make_move_iterator(deferred.end()));
