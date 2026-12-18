@@ -191,7 +191,9 @@ bool BuildDetails(void* parent) {
     g_dVersion = Line{DetailLine(col, 16, kDim), {}};
     g_dPlayers = Line{DetailLine(col, 16, kDim), {}};
     g_dHosted  = Line{DetailLine(col, 16, kDim), {}};
-    g_dIn      = Line{DetailLine(col, 16, kDim), {}};
+    // Wraps: with two or three counts the line is longer than the pane, and a clipped count
+    // reads as fewer players in. The pane is a fill slot, so a second row moves nothing under it.
+    g_dIn      = Line{DetailLine(col, 16, kDim, true), {}};
     g_dSeen    = Line{DetailLine(col, 16, kDim), {}};
     if (!g_dName.w || !g_dWorld.w || !g_dVersion.w || !g_dPlayers.w || !g_dHosted.w ||
         !g_dIn.w ||
