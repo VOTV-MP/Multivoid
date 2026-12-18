@@ -65,7 +65,7 @@ constexpr const wchar_t* kGameResetHandler =
 // What the drill presses, in this order.
 enum class Press { Settings, Binds, Ptt, PttReset, GameReset, Back };
 
-enum class Step { WaitReady, Aim, Hold, Down, Held, Up, Effect, WaitArmed, WaitKey, WaitEscape, Done };
+enum class Step { WaitReady, Aim, Hold, Down, Up, Effect, WaitArmed, WaitKey, WaitEscape, Done };
 
 // The frames given to the hold's release after the page left the Binds screen.
 constexpr int kSettleTicks = 3;
@@ -91,7 +91,6 @@ const char* StepWaits(Step s, Press p) {
     case Step::Aim:       return "the button to be laid out inside its view and the posted pointer to be on it";
     case Step::Hold:      return "the picture of the button to be held";
     case Step::Down:      return "the button-down message to be posted";
-    case Step::Held:      return "the game to see the posted button down";
     case Step::Up:        return "the button-up message to be posted";
     case Step::WaitArmed: return "the screen to hold the push-to-talk row as the row waiting for a key";
     case Step::WaitKey:   return "the game's setBind to run on the posted key and the mod to take it";
@@ -491,17 +490,12 @@ void Tick() {
         return;
 
     case Step::Down:
-        if (!PC::PostDown(g_aim)) {
-            Finish(RV::Outcome::Invalid, "the game window was not found to post to");
-            return;
+        switch (PC::PostDown(g_aim, g_target)) {
+        case PC::Pressed::Sent:     break;
+        case PC::Pressed::Moved:    Go(Step::Aim); return;  // the button moved since the aim settled: aim again
+        case PC::Pressed::NoWindow: Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return;
         }
-        Go(Step::Held);
-        return;
-
-    case Step::Held:
-        // The release edge is a button seen down on one tick and up on a later one.
-        if (!ui::native_pointer::LeftDown()) return;
-        Go(Step::Up);
+        Go(Step::Up);  // the up is posted next tick: the game reads posted messages, never the button state
         return;
 
     case Step::Up:
