@@ -429,7 +429,8 @@ void PollChrome() {
     // began while the window was live, as the window's messages say it (ui/native_keys). Taken on every
     // tick, so the one-box window leaves no edge for a later one.
     uint32_t tabPress = 0;
-    if (g_tab.Take(tabPress) && s.field2) TF::Focus(TF::Focused(s.field) ? s.field2 : s.field);
+    if (g_tab.Take(tabPress) && s.field2 && !coop::dev::text_field_drill::InputScreensTabOff())
+        TF::Focus(TF::Focused(s.field) ? s.field2 : s.field);
 }
 
 }  // namespace
