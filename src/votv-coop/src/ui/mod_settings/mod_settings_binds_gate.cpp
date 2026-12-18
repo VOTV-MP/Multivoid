@@ -143,10 +143,7 @@ sg::Verdict OnSetBindPre(const sg::Call& c) {
     const int32_t senderAt = c.locals ? senderParam.Of(c.function) : -1;
     void* const sender = senderAt < 0 ? nullptr : *reinterpret_cast<void**>(c.locals + senderAt);
     const int row = RowOfSlot(sender);
-    if (row < 0) {
-        CheckView("the game's setBind");
-        return sg::Verdict::Run;
-    }
+    if (row < 0) return sg::Verdict::Run;   // a game's row: the page is not asked
     NoteUnread(CheckView("the game's setBind"));
     ++g_seen.captures;
     const std::string key = KeyParam(c, keyParam);
@@ -166,10 +163,7 @@ sg::Verdict OnSetBindPre(const sg::Call& c) {
 sg::Verdict OnSlotSetBindPre(const sg::Call& c) {
     static ue_wrap::reflection::ParamOffset keyParam{L"key"};
     const int row = RowOfSlot(c.object);
-    if (row < 0) {
-        CheckView("a row's setBind");
-        return sg::Verdict::Run;
-    }
+    if (row < 0) return sg::Verdict::Run;   // a game's row: the page is not asked
     NoteUnread(CheckView("a row's setBind"));
     const size_t i = static_cast<size_t>(row);
     const std::string key = KeyParam(c, keyParam);
