@@ -274,11 +274,18 @@ function Get-ReleaseBodyWhatsNew {
 # page's assets -- zip-era prose over two-DLL assets would lie about its own
 # page). The legacy prose is FROZEN literal text on purpose: install.md no
 # longer carries it, so it must never ride the live anchors or change again.
+# OFFICIAL_BUILD O1: the first build whose release assets are attested, and the one command that checks them. The
+# signer is pinned to the release workflow: --repo alone would accept any workflow of the repository, and a branch
+# workflow of anyone with Write could attest an arbitrary file (D1, E6).
+$script:FirstAttestedBuild  = 366
+$script:AttestVerifyCommand = 'gh attestation verify <file> --repo VOTV-MP/Multivoid --signer-workflow VOTV-MP/Multivoid/.github/workflows/release-core.yml'
+
 function New-ReleaseBody {
     param([Parameter(Mandatory)][string]$SourceSha,
           [Parameter(Mandatory)][hashtable]$Sha256ByFile,   # filename -> 64-hex
           [Parameter(Mandatory)][string]$NotesContent,      # the b<N>.md content (What's new)
           [switch]$Dev,
+          [int]$N = 0,                                      # the build; from $script:FirstAttestedBuild on, the body names the attestation
           [string[]]$ExtraLines = @())
     $zips   = @($Sha256ByFile.Keys | Where-Object { $_ -clike '*.zip' })
     $legacy = @($Sha256ByFile.Keys | Where-Object { $_ -clike 'multivoid-*.dll' })
@@ -315,6 +322,15 @@ function New-ReleaseBody {
     $lines += "source: $SourceSha"
     foreach ($f in ($Sha256ByFile.Keys | Sort-Object)) {
         $lines += "sha256: $($Sha256ByFile[$f].ToLowerInvariant())  $f"
+    }
+    # A body regenerated for an older build must not claim an attestation it never had (OFFICIAL_BUILD O1, D10).
+    if ($N -ge $script:FirstAttestedBuild) {
+        $lines += ''
+        $lines += "The zip, ``main.dll`` and ``main.dll.sig`` carry a GitHub attestation made by this repository's release workflow. Check a file with:"
+        $lines += ''
+        $lines += "    $($script:AttestVerifyCommand)"
+        $lines += ''
+        $lines += "Releases before b$($script:FirstAttestedBuild) carry none and fail this check like any other file."
     }
     $lines -join "`n"
 }

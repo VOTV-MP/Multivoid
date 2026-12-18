@@ -12,7 +12,10 @@ on:
       - 'v*'
 
 permissions:
-  contents: write   # must cover the called workflow's needs (Release API)
+  contents: write            # must cover the called workflow's needs (Release API)
+  id-token: write            # the attestation of the release assets (OFFICIAL_BUILD O1): a called workflow
+  attestations: write        # cannot exceed its caller, and this file is read from the TAG, so it takes
+  artifact-metadata: write   # effect for tags cut after it lands
 
 jobs:
   release:

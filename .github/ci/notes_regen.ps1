@@ -56,7 +56,7 @@ $violations = @(Test-ReleaseNotesFormat -Content $notes)
 if ($violations.Count -gt 0) { throw "notes format violations: $($violations -join '; ')" }
 
 # --- Rebuild via the ONE writer ---------------------------------------------
-$newBody = New-ReleaseBody -SourceSha $sourceSha -Sha256ByFile $shaMap -NotesContent $notes -Dev:$tag.Dev
+$newBody = New-ReleaseBody -SourceSha $sourceSha -Sha256ByFile $shaMap -NotesContent $notes -Dev:$tag.Dev -N $tag.N
 
 # Pre-flight asserts on the constructed body (same set the fetch-back re-runs).
 foreach ($line in $machineLines) {

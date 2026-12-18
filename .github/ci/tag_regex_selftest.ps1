@@ -80,6 +80,12 @@ Assert-Case ((Get-NormalizedProse (Get-ReleaseBodyWhatsNew $fixtureBody)) -ceq '
 Assert-Case ($fixtureBody.Contains($script:InstallModFolderAnchor)) 'body: install block carries the manual-lane mod-folder anchor'
 Assert-Case ($fixtureBody.Contains($script:InstallDeleteOldAnchor)) 'body: install block carries the upgrade-from-standalone anchor'
 Assert-Case ($null -eq (Get-ReleaseBodyWhatsNew "Development build`nsource: $fixtureSha")) 'body: legacy no-section body -> labeled ABSENT (null), not empty'
+# O1: the attestation line from the first attested build on, and never on a body regenerated for an older one.
+$preBody  = New-ReleaseBody -SourceSha $fixtureSha -Sha256ByFile $fixtureMap -NotesContent '- a change' -Dev -N ($script:FirstAttestedBuild - 1)
+$postBody = New-ReleaseBody -SourceSha $fixtureSha -Sha256ByFile $fixtureMap -NotesContent '- a change' -Dev -N $script:FirstAttestedBuild
+Assert-Case (-not $preBody.Contains('gh attestation verify')) 'body(O1): a pre-attestation build claims no attestation'
+Assert-Case ($postBody.Contains($script:AttestVerifyCommand)) 'body(O1): an attested build names the pinned verify command'
+Assert-Case ([regex]::Matches($postBody, $script:SourceLineRegex).Count -eq 1 -and [regex]::Matches($postBody, $script:Sha256LineRegex).Count -eq 1) 'body(O1): the attestation lines match neither the source: nor the sha256: grammar'
 $legacyMap = @{ 'multivoid-0.9.0n-999.dll' = ('a' * 64); 'xinput1_3.dll' = ('b' * 64) }
 $legacyBody = New-ReleaseBody -SourceSha $fixtureSha -Sha256ByFile $legacyMap -NotesContent '- a change' -Dev
 Assert-Case ([regex]::Matches($legacyBody, $script:Sha256LineRegex).Count -eq 2) 'body(legacy): sha256-grammar line count == 2 (DLL pair)'

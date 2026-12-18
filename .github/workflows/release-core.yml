@@ -136,8 +136,14 @@ jobs:
     needs: [judge, build]
     if: needs.judge.outputs.verdict == 'publish'
     runs-on: windows-latest
+    # A job-level block makes every unlisted scope `none`, so all four are listed. id-token mints the OIDC token
+    # the attestation's Sigstore certificate is issued against; attestations and artifact-metadata persist it
+    # (actions/attest README at the pinned sha). The trampoline's workflow-level block must grant the same.
     permissions:
       contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
     # The release key is this environment's secret. The job waits here for the reviewer's
     # approval, and only after it can read the secret; the first step fails the job when the
     # environment holds none, which is after the build and the approval, not at once.
@@ -192,7 +198,7 @@ jobs:
           name: ${{ needs.build.outputs.artifact-name }}
           path: _release_artifact
 
-      - name: Publish (draft -> assets -> sha256 verify -> flip -> read-back)
+      - name: Publish the DRAFT (assets -> sha256 verify -> attestation subjects)
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -200,8 +206,36 @@ jobs:
           TAG_NAME: ${{ needs.judge.outputs.tag-name }}
           TAG_SHA: ${{ needs.judge.outputs.tag-sha }}
         run: |
-          pwsh -File .github/ci/publish.ps1 -TagName $env:TAG_NAME -TagSha $env:TAG_SHA -ArtifactDir _release_artifact
+          pwsh -File .github/ci/publish.ps1 -Phase draft -TagName $env:TAG_NAME -TagSha $env:TAG_SHA -ArtifactDir _release_artifact -AttestDir _attest
           Get-Content _release_artifact/fingerprint-dump.json | Out-Host
+
+      # OFFICIAL_BUILD O1: the verified zip, main.dll and main.dll.sig are attested BEFORE the release turns public,
+      # so a failed attest leaves a DRAFT, never a public release without its attestation.
+      - name: Attest the release assets
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: '_attest/*'
+
+      # The first attested release flips by hand: the lead runs the pinned `gh attestation verify` on the draft's
+      # files, then `publish.ps1 -Phase flip`, and sets the repository variable MULTIVOID_ATTEST_PROVEN=true, after
+      # which this step follows the attest step on its own (OFFICIAL_BUILD O1, "Proof").
+      - name: Flip public + read-back
+        if: vars.MULTIVOID_ATTEST_PROVEN == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ needs.judge.outputs.tag-name }}
+          TAG_SHA: ${{ needs.judge.outputs.tag-sha }}
+        run: pwsh -File .github/ci/publish.ps1 -Phase flip -TagName $env:TAG_NAME -TagSha $env:TAG_SHA
+
+      - name: The draft waits for the attestation proof
+        if: vars.MULTIVOID_ATTEST_PROVEN != 'true'
+        shell: pwsh
+        env:
+          TAG_NAME: ${{ needs.judge.outputs.tag-name }}
+        run: |
+          Write-Host "DRAFT kept: verify each asset of $env:TAG_NAME with the pinned 'gh attestation verify', then run publish.ps1 -Phase flip."
+          "DRAFT kept until the attestation is verified by hand (OFFICIAL_BUILD O1)." | Out-File -Append $env:GITHUB_STEP_SUMMARY
 
       - name: Summary
         shell: pwsh

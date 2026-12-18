@@ -19,6 +19,14 @@ only an administrator may create, move or delete a `v*` tag or push to `main`, s
 reaches the key. `release_sign.py keygen` refuses to set a key unless the environment and those
 rulesets stand as described here.
 
+From b366 on, the zip, `main.dll` and `main.dll.sig` are also attested by the release workflow
+before the release turns public: the publish job makes the DRAFT and verifies it, attests the
+three files (`actions/attest`, Sigstore), and only then flips the draft. A failed attest leaves a
+draft, never a public release without its attestation. Anyone checks a file with
+`gh attestation verify <file> --repo VOTV-MP/Multivoid --signer-workflow VOTV-MP/Multivoid/.github/workflows/release-core.yml`;
+the signer is pinned because `--repo` alone accepts any workflow of the repository. A release
+before b366 carries no attestation and fails that check like any other file.
+
 Build numbers are minted in one place, the append-only, human-written ledger
 `.github/ci/LEDGER.tsv`. A tag or a release page is a deletable platform object and a drift
 detector, never the authority. The identity a release carries is the version pair on
@@ -69,8 +77,12 @@ release is fired as the last thing; its publish job waits for the maintainer's a
    on `main` with the tag). The publish job waits for the maintainer's approval of the `release`
    environment; a run waiting for that approval still holds the `release` concurrency group,
    so a re-run queues behind it until the deployment is approved or rejected. A run whose
-   environment has no key fails when that job starts. The release is
-   done when the page shows the asset and its SHA256; the failure email is the only backstop.
+   environment has no key fails when that job starts. Until the repository variable
+   `MULTIVOID_ATTEST_PROVEN` is `true`, the run stops at the attested DRAFT: download its zip,
+   check it and the `main.dll` and `main.dll.sig` inside with the verify command above, then run
+   `pwsh .github/ci/publish.ps1 -Phase flip -TagName <tag> -TagSha <sha>` and set the variable,
+   so the next release flips on its own. The release is done when the page shows the asset and
+   its SHA256; the failure email is the only backstop.
 7. **The published row.** Append `published` with the same N, game, tag, commit and today's
    date, and push it while watching the green run.
 8. **The update check.** For a stable, set `COOP_LATEST_GAMES` in the official master's environment to

@@ -3,15 +3,20 @@
 # of the TAG with only .github/ci/*.ps1 and release_sign.py overlaid from main:
 # the release CONTENT and identity belong to the commit being released, the
 # refuse-to-publish PREDICATES and the signer belong to main and nowhere else.
-# Draft -> assets -> sha256 re-download verify -> flip (prerelease
-# for -dev) -> read-back asserts (prerelease shape; releases/latest tri-state
-# with labeled vacuity). Re-runs delete stale DRAFTS only; live releases are
-# never workflow-deleted.
+# Two phases, with the attestation between them (OFFICIAL_BUILD O1):
+#   -Phase draft: assets -> DRAFT -> sha256 re-download verify, then the verified
+#     zip, main.dll and main.dll.sig are left in -AttestDir for the attest step;
+#   -Phase flip: the tag re-read -> flip (prerelease for -dev) -> read-back asserts
+#     (prerelease shape; releases/latest tri-state with labeled vacuity).
+# A failed attest therefore leaves a DRAFT, never a public release without one.
+# Re-runs delete stale DRAFTS only; live releases are never workflow-deleted.
 
 param(
     [Parameter(Mandatory)][string]$TagName,
     [Parameter(Mandatory)][string]$TagSha,
-    [Parameter(Mandatory)][string]$ArtifactDir,   # downloaded build-core artifact (main.dll)
+    [Parameter(Mandatory)][ValidateSet('draft', 'flip')][string]$Phase,
+    [string]$ArtifactDir,                         # draft: the downloaded build-core artifact (main.dll)
+    [string]$AttestDir,                           # draft: where the verified attestation subjects are left
     [string]$Repo = 'VOTV-MP/Multivoid',
     [string[]]$ExtraBodyLines = @()               # e.g. a 'DRILL' marker line (drill matrix, R23)
 )
@@ -34,6 +39,56 @@ function Assert-TagStillNamesJudgedSha {
     if ($now -cne $TagSha) { throw "tag '$TagName' now names '$now', not the judged $TagSha -- refusing to publish" }
     Write-Host "tag $TagName still names the judged $TagSha"
 }
+
+# --- Flip and read back (the second phase, after the attest step) -----------
+function Invoke-FlipAndReadBack {
+    Assert-TagStillNamesJudgedSha
+    $flipArgs = @('release', 'edit', $TagName, '--repo', $Repo, '--draft=false')
+    $flipArgs += $(if ($tag.Dev) { '--prerelease' } else { '--prerelease=false' })
+    & gh @flipArgs | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw 'flip (draft=false) failed' }
+
+    $rel = gh api "repos/$Repo/releases/tags/$TagName" | ConvertFrom-Json
+    if ($rel.draft) { throw 'read-back: release still a draft after flip' }
+    if ([bool]$rel.prerelease -ne $tag.Dev) { throw "read-back: prerelease=$($rel.prerelease) but tag dev=$($tag.Dev)" }
+    Write-Host "read-back: prerelease == tag shape ($($tag.Dev)) ok"
+
+    # releases/latest tri-state with labeled vacuity (R15):
+    #   dev publish: latest must NOT be this tag (LATEST_404 = no stable yet, logged, never silent-green).
+    #   stable publish: latest MUST be this tag.
+    $latestTag = $null
+    $latestRaw = gh api "repos/$Repo/releases/latest" 2>$null
+    if ($LASTEXITCODE -eq 0 -and $latestRaw) { $latestTag = ($latestRaw | ConvertFrom-Json).tag_name }
+    if ($tag.Dev) {
+        if ($null -eq $latestTag) { Write-Host 'read-back: LATEST_404 (no stable published yet) -- acceptable, labeled' }
+        elseif ($latestTag -eq $TagName) { throw 'read-back: LATEST_IS_THIS -- a dev release surfaced as releases/latest' }
+        else { Write-Host "read-back: LATEST_OK_DIFFERENT (latest = $latestTag)" }
+    } else {
+        if ($latestTag -ne $TagName) { throw "read-back: stable published but releases/latest = '$latestTag'" }
+        Write-Host 'read-back: releases/latest == this stable ok'
+    }
+
+    Write-Host "published: $TagName @ $TagSha"
+    Write-Host 'RITUAL REMINDER: verify the release page, then append the published row to .github/ci/LEDGER.tsv (closes state(N) API-free).'
+    if (-not $tag.Dev) {
+        # Every game's newest published stable, this one included (its published row is appended after): the whole
+        # list each time, so a master's line is replaced, never edited.
+        $perGame = Get-NewestPublishedPerGame -Rows (Read-Ledger -Path (Join-Path $PSScriptRoot 'LEDGER.tsv')).Rows
+        $perGame[$tag.Game] = [pscustomobject]@{ N = $tag.N }
+        Write-Host 'STABLE: set EVERY master''s COOP_LATEST_GAMES to this line, then run .github/ci/verify_latest.ps1:'
+        Write-Host "  COOP_LATEST_GAMES=`"$(Format-LatestGames -PerGame $perGame)`""
+    }
+}
+
+if ($Phase -eq 'flip') {
+    $draft = gh api "repos/$Repo/releases?per_page=100" --paginate | ConvertFrom-Json |
+        Where-Object { $_.tag_name -eq $TagName -and $_.draft }
+    if (@($draft).Count -ne 1) { throw "flip: expected exactly one DRAFT on $TagName, found $(@($draft).Count)" }
+    Invoke-FlipAndReadBack
+    return
+}
+if (-not $ArtifactDir) { throw '-Phase draft needs -ArtifactDir' }
+if (-not $AttestDir)   { throw '-Phase draft needs -AttestDir' }
 
 # --- Assets: ONE zip, assembled from the artifact payload (UE4SS_ARC 7.4c/8.3) --
 # The artifact carries the tagged cacheless rebuild's main.dll; the zip is
@@ -115,7 +170,7 @@ if (-not (Test-Path -LiteralPath 'docs/install.md')) { throw "docs/install.md mi
 
 # --- Draft-first ----------------------------------------------------------
 $title = "Multivoid $($tag.Game) b$($tag.N)" + $(if ($tag.Dev) { '-dev' } else { '' })
-$body = New-ReleaseBody -SourceSha $TagSha -Sha256ByFile $shaMap -NotesContent $notes -Dev:$tag.Dev -ExtraLines $ExtraBodyLines
+$body = New-ReleaseBody -SourceSha $TagSha -Sha256ByFile $shaMap -NotesContent $notes -Dev:$tag.Dev -N $tag.N -ExtraLines $ExtraBodyLines
 
 # Backstop asserts on the FINAL body: the completion parser is first-match, so
 # exactly ONE source:-grammar line may exist; sha256-grammar line count must
@@ -144,41 +199,26 @@ foreach ($a in $assets) {
     Write-Host "sha256 verified: $($a.Name) = $back"
 }
 
-# --- Flip -----------------------------------------------------------------
-Assert-TagStillNamesJudgedSha
-$flipArgs = @('release', 'edit', $TagName, '--repo', $Repo, '--draft=false')
-$flipArgs += $(if ($tag.Dev) { '--prerelease' } else { '--prerelease=false' })
-& gh @flipArgs | Out-Host
-if ($LASTEXITCODE -ne 0) { throw 'flip (draft=false) failed' }
-
-# --- Read-back asserts ----------------------------------------------------
-$rel = gh api "repos/$Repo/releases/tags/$TagName" | ConvertFrom-Json
-if ($rel.draft) { throw 'read-back: release still a draft after flip' }
-if ([bool]$rel.prerelease -ne $tag.Dev) { throw "read-back: prerelease=$($rel.prerelease) but tag dev=$($tag.Dev)" }
-Write-Host "read-back: prerelease == tag shape ($($tag.Dev)) ok"
-
-# releases/latest tri-state with labeled vacuity (R15):
-#   dev publish: latest must NOT be this tag (LATEST_404 = no stable yet, logged, never silent-green).
-#   stable publish: latest MUST be this tag.
-$latestTag = $null
-$latestRaw = gh api "repos/$Repo/releases/latest" 2>$null
-if ($LASTEXITCODE -eq 0 -and $latestRaw) { $latestTag = ($latestRaw | ConvertFrom-Json).tag_name }
-if ($tag.Dev) {
-    if ($null -eq $latestTag) { Write-Host 'read-back: LATEST_404 (no stable published yet) -- acceptable, labeled' }
-    elseif ($latestTag -eq $TagName) { throw 'read-back: LATEST_IS_THIS -- a dev release surfaced as releases/latest' }
-    else { Write-Host "read-back: LATEST_OK_DIFFERENT (latest = $latestTag)" }
-} else {
-    if ($latestTag -ne $TagName) { throw "read-back: stable published but releases/latest = '$latestTag'" }
-    Write-Host 'read-back: releases/latest == this stable ok'
+# --- The attestation subjects (O1) ------------------------------------------
+# The zip as re-downloaded and verified, and the main.dll and main.dll.sig inside it: the DLL's sha256 is the
+# one the in-game identity and the lobby claim report, so the release key and GitHub's OIDC identity name the
+# same bytes. The attest step reads this folder; the flip waits for it.
+if (Test-Path $AttestDir) { Remove-Item -Recurse -Force $AttestDir }
+New-Item -ItemType Directory $AttestDir | Out-Null
+$verifiedZip = Join-Path $dl $zipName
+Copy-Item -LiteralPath $verifiedZip -Destination $AttestDir
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$archive = [System.IO.Compression.ZipFile]::OpenRead($verifiedZip)
+try {
+    foreach ($inner in @('mod/dlls/main.dll', 'mod/dlls/main.dll.sig')) {
+        $entry = $archive.GetEntry($inner)
+        if ($null -eq $entry) { throw "attestation subject '$inner' is missing from the verified zip" }
+        [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, (Join-Path $AttestDir $entry.Name), $false)
+    }
+} finally { $archive.Dispose() }
+$dllBack = (Get-FileHash -Algorithm SHA256 (Join-Path $AttestDir 'main.dll')).Hash.ToLowerInvariant()
+if ($dllBack -ne $payloadSha) { throw "the zip's main.dll ($dllBack) is not the artifact's ($payloadSha)" }
+Get-ChildItem $AttestDir | ForEach-Object {
+    Write-Host "attestation subject: $($_.Name) = $((Get-FileHash -Algorithm SHA256 $_.FullName).Hash.ToLowerInvariant())"
 }
-
-Write-Host "published: $title ($TagName @ $TagSha)"
-Write-Host 'RITUAL REMINDER: verify the release page, then append the published row to .github/ci/LEDGER.tsv (closes state(N) API-free).'
-if (-not $tag.Dev) {
-    # Every game's newest published stable, this one included (its published row is appended after): the whole
-    # list each time, so a master's line is replaced, never edited.
-    $perGame = Get-NewestPublishedPerGame -Rows (Read-Ledger -Path (Join-Path $PSScriptRoot 'LEDGER.tsv')).Rows
-    $perGame[$tag.Game] = [pscustomobject]@{ N = $tag.N }
-    Write-Host 'STABLE: set EVERY master''s COOP_LATEST_GAMES to this line, then run .github/ci/verify_latest.ps1:'
-    Write-Host "  COOP_LATEST_GAMES=`"$(Format-LatestGames -PerGame $perGame)`""
-}
+Write-Host "DRAFT $TagName holds the verified assets; the attest step signs $AttestDir, then -Phase flip publishes."
