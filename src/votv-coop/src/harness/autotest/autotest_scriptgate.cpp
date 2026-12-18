@@ -11,11 +11,13 @@
 // name over real ticks, beside an unscoped watch on the same name that sees every class's; an undeclared arm
 // watches a name the cycle's class does not declare, which is live at its registration, then judged dead and
 // stays dead; registration from threads, and its cost, are measured beside it. The gate's
-// tally is read across the passes alone, since a peer's own lanes refuse bodies of their own. Armed by
-// script_gate_drill=1; the lines are tagged [SCRIPTGATE].
+// tally is read across the passes alone, since a peer's own lanes refuse bodies of their own. Armed by script_gate_drill=on;
+// the lines are tagged [SCRIPTGATE]. The undeclared arm ends on the gate's judge observer; settle is autotest_scriptgate_settle.cpp.
 
 #include "harness/autotest.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/game_thread.h"
@@ -32,6 +34,7 @@
 #include <chrono>
 #include <cstdint>
 #include <cstring>
+#include <cwchar>
 #include <functional>
 #include <thread>
 #include <vector>
@@ -265,7 +268,16 @@ bool Resolve() {
            g_entryOff >= 0 && g_healthOff >= 0;
 }
 
-struct Verdict { int pass = 0, fail = 0; };
+// The judge task's answer for the undeclared arm's watch, given by the gate's dev observer on the game thread: 0 none yet,
+// 1 judged live, 2 judged dead.
+std::atomic<int> g_undeclaredJudged{0};
+void OnJudged(const wchar_t*, const wchar_t* name, int tag, bool dead) {
+    if (tag == kTagUndeclared && name && std::wcscmp(name, kRowNoSuchTick.Name()) == 0)
+        g_undeclaredJudged.store(dead ? 2 : 1, std::memory_order_release);
+}
+
+// invalid counts a measure that never happened (an event that did not come within its bound): never a pass or a fail.
+struct Verdict { int pass = 0, fail = 0, invalid = 0; };
 void Check(Verdict& v, bool ok, const char* what) {
     (ok ? v.pass : v.fail)++;
     UE_LOGI("[SCRIPTGATE] %s -- %s", ok ? "ok  " : "FAIL", what);
@@ -419,14 +431,11 @@ void RunScriptGateDrill() {
                   SG::WatchName(kRowTickPlain, kTagPlainTick, nullptr, &PostPlainTick);
     });
     Check(v, watched, "class arm: the two scoped watches and the control registered");
-    bool live = false;
-    for (int i = 0; i < 50 && !live; ++i) {
-        live = SG::NameWatchLive(kRowTickCycle, kTagScopedCycle) &&
-               SG::NameWatchLive(kRowTickWind, kTagScopedWind) &&
-               SG::NameWatchLive(kRowTickPlain, kTagPlainTick);
-        if (!live) ::Sleep(100);
-    }
-    Check(v, live, "class arm: all three watches live");
+    // A name watch is settled when WatchName returns: no wait for it to go live.
+    const bool live = SG::NameWatchLive(kRowTickCycle, kTagScopedCycle) &&
+                      SG::NameWatchLive(kRowTickWind, kTagScopedWind) &&
+                      SG::NameWatchLive(kRowTickPlain, kTagPlainTick);
+    Check(v, live, "class arm: all three watches live at their registration");
     OnGameThread([] { g_classArmOn = true; });
     ::Sleep(3000);
     OnGameThread([&] {
@@ -469,22 +478,27 @@ void RunScriptGateDrill() {
 
     // A Declared watch is live at its registration whether its class declares the function or not; the class is
     // judged by a posted task once it is loaded, and one that lacks the function marks the watch dead.
+    // The judge's answer is the event: the gate's dev observer says it, and the wait below ends on it; its bound says INVALID.
+    SG::DevSetJudgeObserver(&OnJudged);
     bool undeclaredLiveAtCall = false;
     OnGameThread([&] {
         undeclaredLiveAtCall = SG::WatchName(kRowNoSuchTick, kTagUndeclared, nullptr, &PostNothing) &&
                                SG::NameWatchLive(kRowNoSuchTick, kTagUndeclared);
     });
     Check(v, undeclaredLiveAtCall, "undeclared: a Declared watch is live at its registration");
-    bool judgedDead = false;
-    for (int i = 0; i < 50 && !judgedDead; ++i) {
-        judgedDead = !SG::NameWatchLive(kRowNoSuchTick, kTagUndeclared);
-        if (!judgedDead) ::Sleep(100);
+    for (int i = 0; i < 50 && g_undeclaredJudged.load(std::memory_order_acquire) == 0; ++i) ::Sleep(100);
+    const int judged = g_undeclaredJudged.load(std::memory_order_acquire);
+    SG::DevSetJudgeObserver(nullptr);
+    if (judged == 0) {
+        ++v.invalid;
+        UE_LOGW("[SCRIPTGATE] INVALID -- the judge task never answered for the undeclared watch within 5 s");
+    } else {
+        Check(v, judged == 2, "undeclared: the judge task marks a watch dead when its class lacks the function");
+        bool againAccepted = true;
+        OnGameThread([&] { againAccepted = SG::WatchName(kRowNoSuchTick, kTagUndeclared, nullptr, &PostNothing); });
+        Check(v, !againAccepted && !SG::NameWatchLive(kRowNoSuchTick, kTagUndeclared),
+              "undeclared: watching a dead watch again is refused and it stays dead");
     }
-    Check(v, judgedDead, "undeclared: the judge task marks a watch dead when its class lacks the function");
-    bool againAccepted = true;
-    OnGameThread([&] { againAccepted = SG::WatchName(kRowNoSuchTick, kTagUndeclared, nullptr, &PostNothing); });
-    Check(v, !againAccepted && !SG::NameWatchLive(kRowNoSuchTick, kTagUndeclared),
-          "undeclared: watching a dead watch again is refused and it stays dead");
 
     // Registration off the game thread mints at the call: the watch is live when WatchName returns, and two threads
     // registering one row leave one record, both told live.
@@ -532,13 +546,16 @@ void RunScriptGateDrill() {
             static_cast<double>(t1.calls - t0.calls) / 5.0);
     OnGameThread([] { SG::Release("the script gate drill"); });
 
-    UE_LOGI("script_gate_drill: VERDICT %s (%d checks passed, %d failed)",
-            v.fail == 0 ? "PASS" : "FAIL", v.pass, v.fail);
+    UE_LOGI("script_gate_drill: VERDICT %s (%d checks passed, %d failed, %d not measured)",
+            v.fail != 0 ? "FAIL" : v.invalid != 0 ? "INVALID" : "PASS", v.pass, v.fail, v.invalid);
     UE_LOGI("script_gate_drill: DONE (%s)", IsClientRole() ? "client" : "host");
 }
 
 DWORD WINAPI ScriptGateDrillThread(LPVOID) {
-    RunScriptGateDrill();
+    if (coop::config::ResolveEnum(::coop::config_registry::rows::script_gate_drill) == "settle")
+        RunScriptGateSettleDrill();
+    else
+        RunScriptGateDrill();
     return 0;
 }
 

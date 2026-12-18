@@ -268,7 +268,7 @@ void SpawnEnvGatedTests(coop::net::Role role) {
 
     // The script-body gate drill: Blueprint verbs refused per call on one of two signal servers,
     // on every dispatch route, with state observables and a negative arm.
-    SpawnIfRow(coop::config_registry::rows::script_gate_drill, "script-body gate drill",
+    SpawnIfEnum(coop::config_registry::rows::script_gate_drill, "script-body gate drill",
                &ScriptGateDrillThread, role);
     // The spawn-menu cross-peer drill: the client drives the menu's own spawn, both peers diff
     // their own world for the catalog row.

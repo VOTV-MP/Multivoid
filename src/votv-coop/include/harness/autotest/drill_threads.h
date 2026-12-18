@@ -180,8 +180,9 @@ DWORD WINAPI KickProbeThread(LPVOID arg);
 void RunFloodProbe();
 DWORD WINAPI FloodProbeThread(LPVOID arg);
 
-// script_gate_drill=1, solo or host -- harness/autotest/autotest_scriptgate.cpp
+// script_gate_drill=on|settle, solo or host -- harness/autotest/autotest_scriptgate.cpp (on), autotest_scriptgate_settle.cpp (settle)
 void RunScriptGateDrill();
+void RunScriptGateSettleDrill();
 DWORD WINAPI ScriptGateDrillThread(LPVOID arg);
 
 // VOTVCOOP_RUN_MENUSPAWN_DRILL, both peers -- harness/autotest/autotest_menuspawn.cpp

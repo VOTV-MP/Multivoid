@@ -756,11 +756,19 @@ CFG_FLAG(world_rules_layout_fail, "world_rules_layout_fail", "dev", false, "VOTV
     "Forcing row for the F1 tour's shot of World > Rules: makes the read of the game's rules-pane layout fail, so "
     "the panel shows the flat fallback it shows when the game's widget class is not found. Read on the game "
     "thread each time the layout would be read.")
-CFG_FLAG(script_gate_drill, "script_gate_drill", "dev", false, "VOTVCOOP_RUN_SCRIPT_GATE_DRILL",
-    "Drill (solo or host): the script-body gate refuses Blueprint verbs per call on one of two signal "
+CFG_ENUM(script_gate_drill, "script_gate_drill", "dev", "off", "off|on|settle", "VOTVCOOP_RUN_SCRIPT_GATE_DRILL",
+    "Drill (solo or host). on: the script-body gate refuses Blueprint verbs per call on one of two signal "
     "servers on every dispatch route, reads an out parameter through the frame, and watches two classes' "
     "ReceiveTick by class and name beside an unscoped control. MUTATES the two servers' break state, "
-    "restored after.")
+    "restored after. settle: a name watch is settled when WatchName returns, on a prop class this process has not "
+    "loaded; says 'rig: VERDICT scriptgate-settle PASS|FAIL|INVALID': (a) the watch is live at the call, (b) a misspelled "
+    "function of that class is judged dead by the gate's judge task when the drill loads the class, decided at the judge's "
+    "answer, (c) two threads registering one row leave one record and both are told live, decided at their join. INVALID "
+    "when the world never readies, every candidate class is loaded already, the class does not load, or the judge never "
+    "answers.")
+CFG_FLAG(script_gate_settle_red, "script_gate_settle_red", "dev", false, "VOTVCOOP_SCRIPT_GATE_SETTLE_RED",
+    "Developer red arm of script_gate_drill=settle: never set. The function (b) misspells is spelled correctly, so the judge "
+    "task answers live for it, and the drill says 'rig: VERDICT scriptgate-settle FAIL' at that answer.")
 CFG_FLAG(class_lifetime_probe, "class_lifetime_probe", "dev", false, "VOTVCOOP_CLASS_LIFETIME_PROBE",
     "Probe: once per world, the menu's included, and every 30 s within one, every loaded Blueprint and "
     "native class judged against the identity it had when last seen (the same object, the same address "

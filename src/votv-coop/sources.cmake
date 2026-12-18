@@ -592,6 +592,7 @@ set(VOTVCOOP_SOURCES
     src/harness/autotest/autotest_kickprobe.cpp
     src/harness/autotest/autotest_floodprobe.cpp
     src/harness/autotest/autotest_scriptgate.cpp
+    src/harness/autotest/autotest_scriptgate_settle.cpp
     src/harness/autotest/autotest_runend.cpp
     src/harness/autotest/autotest_slip.cpp
     src/harness/autotest/autotest_flash_battery.cpp
