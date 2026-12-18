@@ -158,8 +158,4 @@ void DropStage();
 // The screen started again, or a section was built: the stage is dropped and every row is filled from its row.
 void OnOpen();
 
-// The section is added to a started screen once it is the shown one and has collected its rows; asked each frame tail while a start
-// is pending (the watch file).
-void ServiceBuild();
-
 }  // namespace ui::mod_settings::detail

@@ -3,11 +3,11 @@
 // Three sections ("Multiplayer", "Voice chat", "Multiplayer interface"), each a header cloned from the game's Misc section over rows
 // that are the game's own settings slots (uicomp_settingsSlot_C), are added to the ui_settings_C that is shown: the main menu's, and
 // the pause menu's own in a world. The rows are listed in mod_settings_rows.inc. The game's model is kept: a change is staged, Apply
-// writes every staged value through the row's own writer, Back (or the screen starting again) drops them, Reset sends every row to
-// its default. A row carries a variableIndex no game switch has, so the game's settingsCopy is never written; the section is
-// followed through script-gate post watches on the handlers of the rows and of Apply, Back and Reset, with no poll but the one
-// wait for the screen to collect its own rows. Principle 7: the engine only through ue_wrap, the config only through the writers the
-// F1 panes used.
+// writes every staged value through the row's own writer, Back (or the screen opening again) drops them, Reset sends every row to
+// its default. A row carries a variableIndex no game switch has, so the game's settingsCopy is never written. The sections are added
+// when the player presses Settings, not when the screen is made; the press, the rows and Apply, Back and Reset are followed by
+// process-event post observers on their widget-delegate handlers, with no poll and no script-gate hold. Principle 7: the engine only
+// through ue_wrap, the config only through the writers the F1 panes used.
 //
 // The second half of this header is what coop/dev/mod_settings_drill reads. Game thread.
 
@@ -21,14 +21,13 @@
 
 namespace ui::mod_settings {
 
-// Once per pump frame tail: registers the watches once, and adds the sections to a settings screen that has started and collected
-// its rows. Two branches while nothing is pending.
+// Once per pump frame tail until every observer is registered (once a second, at most 300 times); one branch afterwards.
 void OnFrameTail();
 
 // ---- for the drill ----
 
 enum class WatchState { Pending, Live, Dead };
-// Pending until every watch has settled, Live when all are live, Dead with the first dead one named.
+// Pending until every observer has settled, Live when all are live, Dead with the first dead one named.
 WatchState Watches(const char** deadWhich);
 
 // The sections stand in a screen (Screen), and nothing failed; a failed build is said once, here, for the drill's INVALID.
