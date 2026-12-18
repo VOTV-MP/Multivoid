@@ -51,7 +51,7 @@ constexpr uint64_t kReadyBoundMs = 240000;
 constexpr const wchar_t* kSettingsButton = L"button_Settings";
 constexpr const wchar_t* kSwitcherMember = L"switcher_widgets";
 
-enum class Step { WaitReady, WaitMenu, Settle, Down, Held, Up, WaitShown, Done };
+enum class Step { WaitReady, WaitMenu, Settle, Down, Up, WaitShown, Done };
 
 const char* StepWaits(Step s) {
     switch (s) {
@@ -59,7 +59,6 @@ const char* StepWaits(Step s) {
     case Step::WaitMenu:  return "the pause menu to open after the player's Escape event";
     case Step::Settle:    return "the pause menu's Settings button to be laid out and the posted pointer to be on it";
     case Step::Down:      return "the button-down message to be posted";
-    case Step::Held:      return "the game to see the posted button down";
     case Step::Up:        return "the button-up message to be posted";
     case Step::WaitShown: return "the settings screen to be shown by the pause menu and given the sections";
     case Step::Done:      return "nothing";
@@ -221,13 +220,7 @@ void Tick() {
             Finish(RV::Outcome::Invalid, "the game window was not found to post to");
             return;
         }
-        Go(Step::Held);
-        return;
-
-    case Step::Held:
-        // The release edge is a button seen down on one tick and up on a later one.
-        if (!ui::native_pointer::LeftDown()) return;
-        Go(Step::Up);
+        Go(Step::Up);  // the up is posted next tick: the game reads posted messages, never the button state
         return;
 
     case Step::Up:

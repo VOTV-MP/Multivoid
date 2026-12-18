@@ -119,7 +119,7 @@ constexpr Leg kLegs[] = {Leg::Check, Leg::Slider, Leg::Combo, Leg::Text, Leg::Ap
 constexpr int kLegCount = static_cast<int>(sizeof(kLegs) / sizeof(kLegs[0]));
 
 enum class Step {
-    WaitReady, Open, WaitBuilt, Shot, Settle, Down, Held, Up, AfterUp, WaitOpen, WaitPopup, WaitChange, WaitFocus, Typing,
+    WaitReady, Open, WaitBuilt, Shot, Settle, Down, Up, AfterUp, WaitOpen, WaitPopup, WaitChange, WaitFocus, Typing,
     WaitApply, WaitSubs, WaitBack, Reopen, WaitReopen, WaitReset, Done
 };
 
@@ -131,7 +131,6 @@ const char* StepWaits(Step s) {
     case Step::Shot:       return "a section to be scrolled into view for its picture";
     case Step::Settle:     return "the row to be scrolled into view and the posted pointer to be on its control";
     case Step::Down:       return "the button-down message to be posted";
-    case Step::Held:       return "the game to see the posted button down";
     case Step::Up:         return "the button-up message to be posted";
     case Step::AfterUp:    return "the tick after the button-up";
     case Step::WaitOpen:   return "the combo's list to open under the press";
@@ -558,13 +557,7 @@ void Tick() {
             Finish(RV::Outcome::Invalid, "the game window was not found to post to");
             return;
         }
-        Go(Step::Held);
-        return;
-
-    case Step::Held:
-        // The release edge is a button seen down on one tick and up on a later one.
-        if (!ui::native_pointer::LeftDown()) return;
-        Go(Step::Up);
+        Go(Step::Up);  // the up is posted next tick: the game reads posted messages, never the button state
         return;
 
     case Step::Up:
