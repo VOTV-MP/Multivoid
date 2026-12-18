@@ -34,7 +34,7 @@ Installation manuelle, mise à jour, Linux (Proton), dépannage et désinstallat
 - **Héberger :** Multiplayer, puis hébergez votre sauvegarde. Vous fixez la limite de joueurs, vous compris : 2 (par défaut), 4, 8 ou 16.
 - **Rejoindre :** choisissez une partie dans le **navigateur de serveurs** intégré, ou utilisez **Join by IP** avec l'adresse de l'hôte.
 - **Ports :** une partie **Automatic** ne demande aucun réglage : la liste des serveurs vous met en relation, donc personne n'ouvre de port. Dans une partie **Open port**, vos amis se connectent directement au PC de l'hôte : l'hôte y redirige un port UDP, ou vous jouez tous sur votre propre réseau, où aucune redirection n'est nécessaire.
-- **Sans la liste des serveurs :** hébergez une partie Open port réglée sur **Hidden** ; vos amis utilisent Join by IP sur votre propre réseau ou via un VPN LAN comme Radmin. Une partie Open port masquée n'envoie rien à nos serveurs.
+- **Sans la liste des serveurs :** hébergez une partie Open port réglée sur **Hidden** ; vos amis utilisent Join by IP sur votre propre réseau ou via un VPN LAN comme Radmin. Héberger une partie Open port masquée n'envoie rien à nos serveurs.
 - **F1** ouvre le menu Multivoid (réglages, joueurs, outils d'hôte). **T** ouvre le chat. Le chat vocal est intégré.
 - Un problème ? Appuyez sur **F1**, puis **Report a bug** : cela enregistre un zip des logs, où les adresses des autres joueurs et votre dossier utilisateur sont remplacés par des marqueurs. Ouvrez une [issue sur GitHub](https://github.com/VOTV-MP/Multivoid/issues/new) et joignez le zip. Les rapports de bug ne sont acceptés que sur GitHub. Les bons rapports sont crédités.
 
