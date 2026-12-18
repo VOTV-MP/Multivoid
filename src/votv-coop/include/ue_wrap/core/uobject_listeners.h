@@ -36,6 +36,21 @@ bool Install();
 // own shutdown, where each removes itself; there is no re-install.
 void Uninstall();
 
+// Boot only, the boot thread, one wait at a time, after Install: blocks until an object whose class is `cls`, or a class
+// derived from it, exists -- one born already counts (the object array is scanned once after the create callback is told
+// what to look for, so no birth falls between the two). The class default object does NOT count (RF_ClassDefaultObject):
+// PreInit builds those in an order that says nothing of its progress. That every compiled-in class has its functions built
+// once the engine object exists is MEASURED on the rig (a peer's Conv_StringToName was absent, and present after a 34 ms
+// wait); the engine source is unread. There is no bound on the verdict: a wait on a count or a clock says nothing about the
+// engine's own progress. After 10 s the wait logs one line and goes on waiting; the line is diagnostic only.
+// Born: such an object exists. NotArmed, without waiting: `cls` is null or the listeners were never registered, so no birth
+// would be reported. ShutDown: the engine's shutdown reached the listeners, or Uninstall ran, before or during the wait; both
+// wake it, so a process that exits mid-boot does not hold its boot thread.
+// Callback cost: one atomic pointer load per birth while no wait is active; during the wait, one flags read and the class's
+// SuperStruct chain per birth (a pointer compare per hop).
+enum class BirthWait { Born, ShutDown, NotArmed };
+BirthWait WaitForBirthOf(void* cls);
+
 // Move every event recorded since the last call to the back of `out`, in the order the engine
 // reported them. Returns the number moved. Game thread.
 size_t Drain(std::vector<Event>& out);

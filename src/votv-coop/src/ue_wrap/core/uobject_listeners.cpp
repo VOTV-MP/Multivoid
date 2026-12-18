@@ -47,6 +47,26 @@ std::atomic<uint64_t> g_deleted{0};
 // can be seen to fail. Read once at Install; 0 in every ordinary run.
 uint32_t              g_dropEveryNth = 0;
 std::atomic<uint32_t> g_createSeq{0};
+// WaitForBirthOf's state. The class being waited for is published after the event exists; the event is made once and never
+// closed, so a callback still running when the wait ends signals a live handle.
+std::atomic<void*>    g_waitClass{nullptr};
+std::atomic<HANDLE>   g_birthEvent{nullptr};  // read by Uninstall on another thread
+constexpr DWORD       kWaitHeartbeatMs = 10000;  // the wait's one diagnostic line; never a verdict
+constexpr int         kWaitMaxHops = 64;  // SuperStruct hops from a born object's class
+constexpr int32_t     kRfClassDefaultObject = 0x10;  // EObjectFlags::RF_ClassDefaultObject, set by the constructor
+
+// An object that counts as the waited-for birth: its class is `want` or derived, and it is not that class's default object
+// (a default object is built by PreInit's own pass, in an order that says nothing of the engine's progress).
+bool IsWaitedBirth(void* obj, void* want) {
+    const int32_t flags = *reinterpret_cast<const int32_t*>(static_cast<const uint8_t*>(obj) + O::UObject_ObjectFlags);
+    if (flags & kRfClassDefaultObject) return false;
+    return reflection::IsDescendantOfAny(reflection::ClassOf(obj), &want, 1, kWaitMaxHops);
+}
+
+// Wakes the waiter: a matching birth, or a shutdown that cuts the wait short (it returns ShutDown).
+void WakeWaiter() {
+    if (HANDLE ev = g_birthEvent.load(std::memory_order_acquire)) ::SetEvent(ev);
+}
 
 void Record(const void* object, int32_t index, bool created) {
     // A birth carries its class, set by the constructor before the slot is taken; a death names
@@ -113,6 +133,9 @@ void RemoveAtSwap(uintptr_t t, void* listener) {
 struct OurCreateListener final : CreateListener {
     void NotifyUObjectCreated(const void* object, int32_t index) override {
         if (!g_armed.load(std::memory_order_acquire)) return;
+        if (void* want = g_waitClass.load(std::memory_order_seq_cst)) {
+            if (IsWaitedBirth(const_cast<void*>(object), want)) WakeWaiter();
+        }
         if (g_dropEveryNth != 0 &&
             (g_createSeq.fetch_add(1, std::memory_order_relaxed) % g_dropEveryNth) == 0) return;
         g_created.fetch_add(1, std::memory_order_relaxed);
@@ -120,7 +143,8 @@ struct OurCreateListener final : CreateListener {
     }
     void OnUObjectArrayShutdown() override {
         // The engine fatal-logs a listener still registered after this call.
-        g_armed.store(false, std::memory_order_relaxed);
+        g_armed.store(false, std::memory_order_release);
+        WakeWaiter();
         RemoveAtSwap(reflection::ObjectArrayAddress() + O::FUObjectArray_CreateListeners, this);
         UE_LOGI("uobject_listeners: create listener removed at the engine's shutdown");
     }
@@ -134,7 +158,8 @@ struct OurDeleteListener final : DeleteListener {
     }
     void OnUObjectArrayShutdown() override {
         // Called under the engine's lock, which is recursive, so the removal may take it again.
-        g_armed.store(false, std::memory_order_relaxed);
+        g_armed.store(false, std::memory_order_release);
+        WakeWaiter();
         RemoveAtSwap(reflection::ObjectArrayAddress() + O::FUObjectArray_DeleteListeners, this);
         UE_LOGI("uobject_listeners: delete listener removed at the engine's shutdown");
     }
@@ -204,8 +229,42 @@ bool Install() {
     return true;
 }
 
+BirthWait WaitForBirthOf(void* cls) {
+    if (!cls || !g_installed) return BirthWait::NotArmed;
+    if (!g_armed.load(std::memory_order_acquire)) return BirthWait::ShutDown;  // registered once, disarmed since
+    HANDLE ev = g_birthEvent.load(std::memory_order_acquire);
+    if (!ev) {
+        ev = ::CreateEventW(nullptr, TRUE, FALSE, nullptr);  // manual reset: a set event stays set
+        if (!ev) return BirthWait::NotArmed;
+        g_birthEvent.store(ev, std::memory_order_release);
+    }
+    ::ResetEvent(ev);
+    // The slot first, then the scan: a birth after the slot is set signals the event, and one before it is in the array.
+    // Sequentially consistent on both sides of the pairing (the callback loads the slot the same way), so the boot thread and
+    // the creating thread cannot each miss the other.
+    g_waitClass.store(cls, std::memory_order_seq_cst);
+    std::atomic_thread_fence(std::memory_order_seq_cst);
+    bool exists = false;
+    const int32_t n = reflection::NumObjects();
+    for (int32_t i = 0; i < n && !exists; ++i) {
+        void* obj = reflection::ObjectAt(i);
+        exists = obj && IsWaitedBirth(obj, cls);
+    }
+    // A shutdown before the slot was set woke nobody; one after it sets the event, which the reset above precedes.
+    if (!exists && g_armed.load(std::memory_order_acquire)) {
+        if (::WaitForSingleObject(ev, kWaitHeartbeatMs) == WAIT_TIMEOUT) {
+            UE_LOGI("boot: still waiting for the engine object after %lu s", kWaitHeartbeatMs / 1000);
+            ::WaitForSingleObject(ev, INFINITE);
+        }
+    }
+    g_waitClass.store(nullptr, std::memory_order_seq_cst);
+    if (exists) return BirthWait::Born;
+    return g_armed.load(std::memory_order_acquire) ? BirthWait::Born : BirthWait::ShutDown;
+}
+
 void Uninstall() {
     g_armed.store(false, std::memory_order_release);
+    WakeWaiter();
     std::lock_guard<std::mutex> lk(g_mu);
     g_queue.clear();
 }

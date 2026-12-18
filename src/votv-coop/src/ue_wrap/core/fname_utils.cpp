@@ -155,16 +155,23 @@ bool Selftest(std::uintptr_t fn) {
     return failed == 0;
 }
 
+// The class and its own function list, not the class default object: the UFunction does not need the object to exist yet. The
+// class, or null; `ufn` is its Conv_StringToName, or null. Says nothing.
+void* FindConv(void*& ufn) {
+    void* cls = R::FindClass(P::name::KismetStringLibraryClass);
+    ufn = cls ? R::FindFunction(cls, P::name::ConvStringToNameFn) : nullptr;
+    return cls;
+}
+
 // The one constructor, or 0 and a line saying why; `thunk` and `w` report the walk.
 std::uintptr_t WalkForCtor(Walk& w, std::uintptr_t& thunk) {
-    // The class and its own function list, not the class default object: the UFunction does not need the object to exist yet.
-    void* cls = R::FindClass(P::name::KismetStringLibraryClass);
+    void* ufn = nullptr;
+    void* cls = FindConv(ufn);
     if (!cls) {
         UE_LOGE("fname_utils: the class %ls was not found in the object array, so the native FName constructor cannot be located",
                 P::name::KismetStringLibraryClass);
         return 0;
     }
-    void* ufn = R::FindFunction(cls, P::name::ConvStringToNameFn);
     if (!ufn) {
         UE_LOGE("fname_utils: %ls has no function %ls, so the native FName constructor cannot be located",
                 P::name::KismetStringLibraryClass, P::name::ConvStringToNameFn);

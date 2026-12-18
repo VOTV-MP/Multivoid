@@ -20,6 +20,8 @@ namespace ue_wrap::fname_utils {
 // ledger's FNameCtor row. `msSinceProcessStart` is said in the line it logs. `redArm` refuses the
 // resolve (the ledger's red for that row). False: no constructor, and the row says missed; the boot stands the mod down on it, so
 // no caller of StringToFName runs on a build that refused.
+// It walks once and does not wait: the boot has waited for the engine object (uobject_listeners::WaitForBirthOf) before it
+// calls this, so every compiled-in class has its functions built, and a miss is the build's.
 bool ResolveNative(unsigned long long msSinceProcessStart, bool redArm);
 
 // Construct a live engine FName from a wide string by calling the engine's own constructor, FName::FName(const WIDECHAR*,

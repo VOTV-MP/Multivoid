@@ -291,4 +291,8 @@ void* EngineAlloc(size_t size, uint32_t align = 0);
 // non-zero result.
 int RunHealthCheck();
 
+// The health check's function-level check (K2_SetActorLocation on Actor), run by the boot after it has waited for the engine
+// object: before then a class's functions may not be built yet. Returns the number of failed checks; callers act on non-zero.
+int RunFunctionCheck();
+
 }  // namespace ue_wrap::reflection

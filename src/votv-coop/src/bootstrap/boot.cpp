@@ -35,6 +35,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/core/uobject_listeners.h"
 #include "ue_wrap/engine/actor_end_play.h"
 
 #include <windows.h>
@@ -159,6 +160,40 @@ void StandDownUnsupportedBuild() {
         L"(look for 'STANDING DOWN') and multivoid-compat-report.txt.");
 }
 
+// The stand-down every refusal ends in: the compat report's reason, then the modal.
+void StandDown(const std::string& why) {
+    harness::compat_boot::WriteStandDown(why);
+    StandDownUnsupportedBuild();
+}
+
+// The boot's wait for the engine object (the first non-default GameEngine instance): once it exists, every compiled-in class has
+// its functions built (measured on the rig, the engine source unread). True: born, the boot goes on. False: the boot ends,
+// either quietly (the process is exiting, no report, no modal) or as a stand-down with its own line.
+bool WaitForEngineObject() {
+    namespace UL = ue_wrap::uobject_listeners;
+    void* engine = ue_wrap::reflection::FindClass(ue_wrap::profile::name::GameEngineClass);
+    if (!engine) {
+        UE_LOGE("boot: STANDING DOWN -- the class %ls was not found in the object array, so the engine object cannot be waited "
+                "for and no function can be looked up.", ue_wrap::profile::name::GameEngineClass);
+        StandDown("the engine's class GameEngine was not found.");
+        return false;
+    }
+    switch (UL::WaitForBirthOf(engine)) {
+        case UL::BirthWait::Born:
+            UE_LOGI("boot: the engine object is born (%llu ms after the process started)", MsSinceProcessStart());
+            return true;
+        case UL::BirthWait::ShutDown:
+            UE_LOGI("boot: the process is exiting before the engine object was born; the boot ends without a stand-down");
+            return false;
+        case UL::BirthWait::NotArmed:
+            break;
+    }
+    UE_LOGE("boot: STANDING DOWN -- the engine's object listeners are not registered, so the engine object cannot be waited "
+            "for and no function can be looked up.");
+    StandDown("the engine's object listeners were not registered, so the boot could not wait for the engine object.");
+    return false;
+}
+
 DWORD WINAPI BootThread(LPVOID rawTag) {
     const char* entryTag = static_cast<const char*>(rawTag);
     WriteMarker(entryTag);
@@ -244,6 +279,16 @@ DWORD WINAPI BootThread(LPVOID rawTag) {
         harness::compat_boot::WriteStandDown("the object index could not register with the engine's object "
                                              "notifications.");
         StandDownUnsupportedBuild();
+        return 0;
+    }
+    // Every function lookup below waits for the engine object: the boot thread races the engine's PreInit, where a class object
+    // exists before its functions are built.
+    if (!WaitForEngineObject()) return 0;
+    if (ue_wrap::reflection::RunFunctionCheck() > 0) {
+        UE_LOGE("boot: STANDING DOWN -- the SDK function check failed after the engine object was born. The mod targets "
+                "VOTV %s and the game running is %s. Re-derive sdk_profile.h (docs/versioning.md).",
+                coop::version::kGameTarget, coop::game_build::Describe().c_str());
+        StandDown("the SDK function check failed after the engine object was born.");
         return 0;
     }
     // The engine's FName constructor, found by the code under Conv_StringToName and proven by its selftest, with the object

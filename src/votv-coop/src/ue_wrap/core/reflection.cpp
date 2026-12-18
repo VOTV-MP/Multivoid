@@ -699,7 +699,9 @@ int RunHealthCheck() {
     check(g_fnameToString != nullptr, "FName::ToString signature");
     check(g_processEvent != nullptr, "ProcessEvent signature");
 
-    // The mod loads before the engine populates the object array; wait for it.
+    // The mod loads before the engine populates the object array; wait for it. The count is only used to validate the
+    // offsets; it does not say which classes have their functions built. The function-level checks run after the boot
+    // has waited for the engine object (RunFunctionCheck).
     int32_t n = 0;
     for (int i = 0; i < 120; ++i) {
         n = NumObjects();
@@ -723,11 +725,6 @@ int RunHealthCheck() {
         check(clsObject != nullptr, "FindClass(Object)");
         check(clsActor != nullptr, "FindClass(Actor)");
         check(clsWorld != nullptr, "FindClass(World)");
-        if (clsActor) {
-            void* fn = FindFunction(clsActor, P::name::SetActorLocationFn);
-            UE_LOGI("FindFunction(Actor, %ls) = %p", P::name::SetActorLocationFn, fn);
-            check(fn != nullptr, "FindFunction(Actor, K2_SetActorLocation)");
-        }
     }
 
     // Gameplay-content signals, informational; absent at the menu.
@@ -742,6 +739,18 @@ int RunHealthCheck() {
                 "re-derivation for this build ====", fails);
     }
     return fails;
+}
+
+int RunFunctionCheck() {
+    void* clsActor = FindClass(P::name::ActorClass);
+    void* fn = clsActor ? FindFunction(clsActor, P::name::SetActorLocationFn) : nullptr;
+    UE_LOGI("FindFunction(Actor, %ls) = %p", P::name::SetActorLocationFn, fn);
+    if (fn) {
+        UE_LOGI("  [ OK ] FindFunction(Actor, K2_SetActorLocation)");
+        return 0;
+    }
+    UE_LOGE("  [FAIL] FindFunction(Actor, K2_SetActorLocation)");
+    return 1;
 }
 
 }  // namespace ue_wrap::reflection

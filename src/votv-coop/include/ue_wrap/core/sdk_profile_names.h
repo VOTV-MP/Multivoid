@@ -575,6 +575,9 @@ inline constexpr const wchar_t* PropSetKeyFn            = L"setKey";
 // fname_utils::ResolveNative finds the engine's FName constructor, which every name made from a string goes through.
 inline constexpr const wchar_t* KismetStringLibraryClass = L"KismetStringLibrary";
 inline constexpr const wchar_t* ConvStringToNameFn       = L"Conv_StringToName";
+// UGameEngine: the boot waits for its first instance before any function lookup (bootstrap/boot.cpp). Measured on the rig: a
+// peer whose Conv_StringToName was absent resolved it after that wait; the engine source is unread.
+inline constexpr const wchar_t* GameEngineClass          = L"GameEngine";
 
 // The UPrimitiveComponent physics UFunctions (exec thunks SetPhysicsLinearVelocity 0x1430DFA40,
 // SetPhysicsAngularVelocityInDegrees 0x1430DF7B0, GetPhysicsLinearVelocity 0x1430DC550,
