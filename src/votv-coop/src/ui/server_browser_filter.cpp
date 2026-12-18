@@ -31,12 +31,12 @@ namespace P  = ue_wrap::profile;
 namespace NS = ui::native_screen;
 namespace WC = ue_wrap::widget_click;
 
-constexpr float kBoxPx     = 26.f;
+constexpr float kBoxPx     = 32.f;   // the game's checkbox
 constexpr float kBoxBorder  = 2.f;
-constexpr float kTickInset  = 7.f;   // the fill keeps clear of the frame
-constexpr float kLeftGapPx  = 16.f;  // from Back, and from the box before
+constexpr float kTickInset  = 8.f;   // the fill keeps clear of the frame
+constexpr float kLeftGapPx  = 16.f;  // from the tabs, and from the box before
 constexpr float kLabelGapPx = 8.f;
-constexpr int   kLabelPx    = 16;   // with Back in the list's column: longer words ran under the status pane
+constexpr int   kLabelPx    = 14;   // body text; both labels share the strip's width with the tabs
 
 struct Control {
     const coop::config_registry::FlagRow& row;

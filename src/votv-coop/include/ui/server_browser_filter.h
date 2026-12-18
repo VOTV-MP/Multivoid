@@ -1,4 +1,4 @@
-// ui/server_browser_filter.h -- the server browser's two checkboxes beside Back: "Hide incompatible" and "Hide locked".
+// ui/server_browser_filter.h -- the server browser's two checkboxes in its top strip: "Hide incompatible" and "Hide locked".
 //
 // Checked, the first leaves out every lobby the join gate would refuse (coop::session_manager::VersionMismatchTier, the gate's
 // own test) and the second every lobby that asks for a password; unchecked, they show with their red mark or padlock. Each

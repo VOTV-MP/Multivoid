@@ -32,6 +32,10 @@ msgid "%1$d of %2$d items"
 msgstr "[[%1$d of %2$d items]]"
 
 #, c-format
+msgid "%1$d/%2$d"
+msgstr "[[%1$d/%2$d]]"
+
+#, c-format
 msgid "%1$s  (day %2$d, %3$d pts)"
 msgstr "[[%1$s  (day %2$d, %3$d pts)]]"
 
@@ -294,6 +298,26 @@ msgid "%1$s would take the game's key %2$s (\"%3$s\") whenever you hold %4$s (\"
 msgstr "[[%1$s would take the game's key %2$s (\"%3$s\") whenever you hold %4$s (\"%5$s\").]]"
 
 #, c-format
+msgid "%1$s%2$s"
+msgstr "[[%1$s%2$s]]"
+
+#, c-format
+msgid "%1$s%2$s  -- built for a different game version"
+msgstr "[[%1$s%2$s  -- built for a different game version]]"
+
+#, c-format
+msgid "%1$s%2$s  -- the host must update"
+msgstr "[[%1$s%2$s  -- the host must update]]"
+
+#, c-format
+msgid "%1$s%2$s  -- the host's game is VOTV %3$s"
+msgstr "[[%1$s%2$s  -- the host's game is VOTV %3$s]]"
+
+#, c-format
+msgid "%1$s%2$s  -- you must update"
+msgstr "[[%1$s%2$s  -- you must update]]"
+
+#, c-format
 msgid "%1$u / %2$u objects"
 msgstr "[[%1$u / %2$u objects]]"
 
@@ -324,6 +348,10 @@ msgstr "[[%d pts]]"
 #, c-format
 msgid "%d relayed"
 msgstr "[[%d relayed]]"
+
+#, c-format
+msgid "%ds ago"
+msgstr "[[%ds ago]]"
 
 #, c-format
 msgid "%llu backup for this save"
@@ -1003,6 +1031,9 @@ msgstr "[[Host selected save]]"
 msgid "Host tools"
 msgstr "[[Host tools]]"
 
+msgid "Hosted with:"
+msgstr "[[Hosted with:]]"
+
 #, c-format
 msgid "Hosted with: %s"
 msgstr "[[Hosted with: %s]]"
@@ -1098,9 +1129,8 @@ msgstr "[[Kick %s?]]"
 msgid "Last seen"
 msgstr "[[Last seen]]"
 
-#, c-format
-msgid "Last seen: %ds ago"
-msgstr "[[Last seen: %ds ago]]"
+msgid "Last seen:"
+msgstr "[[Last seen:]]"
 
 msgid "Launch anyways"
 msgstr "[[Launch anyways]]"
@@ -1228,9 +1258,6 @@ msgstr "[[Multivoid  -  Join by IP]]"
 
 msgid "Multivoid  -  Password"
 msgstr "[[Multivoid  -  Password]]"
-
-msgid "Multivoid  -  Server Browser"
-msgstr "[[Multivoid  -  Server Browser]]"
 
 msgid "Multivoid  -  Session settings"
 msgstr "[[Multivoid  -  Session settings]]"
@@ -1536,9 +1563,14 @@ msgstr "[[Player tools]]"
 msgid "Players"
 msgstr "[[Players]]"
 
-#, c-format
-msgid "Players already in: %s"
-msgstr "[[Players already in: %s]]"
+msgid "Players already in:"
+msgstr "[[Players already in:]]"
+
+msgid "Players without that pak see the default kel body instead."
+msgstr "[[Players without that pak see the default kel body instead.]]"
+
+msgid "Players:"
+msgstr "[[Players:]]"
 
 #, c-format
 msgid "Players: %1$d/%2$d"
@@ -1748,9 +1780,6 @@ msgstr "[[Select a category on the left.]]"
 msgid "Select a save to see its backups."
 msgstr "[[Select a save to see its backups.]]"
 
-msgid "Select a server"
-msgstr "[[Select a server]]"
-
 #, c-format
 msgid "Selected: %s"
 msgstr "[[Selected: %s]]"
@@ -1761,9 +1790,6 @@ msgstr "[[Send %s to the crematorium?]]"
 
 msgid "Server address"
 msgstr "[[Server address]]"
-
-msgid "Server info:"
-msgstr "[[Server info:]]"
 
 #, c-format
 msgid "Server list: %s"
@@ -2514,25 +2540,8 @@ msgstr ""
 "[[Version mismatch:\n"
 "save %1$s != game %2$s]]"
 
-#, c-format
-msgid "Version: %1$s%2$s"
-msgstr "[[Version: %1$s%2$s]]"
-
-#, c-format
-msgid "Version: %1$s%2$s  -- built for a different game version"
-msgstr "[[Version: %1$s%2$s  -- built for a different game version]]"
-
-#, c-format
-msgid "Version: %1$s%2$s  -- the host must update"
-msgstr "[[Version: %1$s%2$s  -- the host must update]]"
-
-#, c-format
-msgid "Version: %1$s%2$s  -- the host's game is VOTV %3$s"
-msgstr "[[Version: %1$s%2$s  -- the host's game is VOTV %3$s]]"
-
-#, c-format
-msgid "Version: %1$s%2$s  -- you must update"
-msgstr "[[Version: %1$s%2$s  -- you must update]]"
+msgid "Version:"
+msgstr "[[Version:]]"
 
 #, c-format
 msgid "Version: %s"
@@ -2647,6 +2656,9 @@ msgstr "[[World name (leave empty for Coop):]]"
 
 msgid "World rules"
 msgstr "[[World rules]]"
+
+msgid "World:"
+msgstr "[[World:]]"
 
 #, c-format
 msgid "World: %s"

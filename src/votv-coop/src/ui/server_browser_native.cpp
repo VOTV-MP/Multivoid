@@ -60,20 +60,21 @@ namespace panels = ui::server_browser_panels;
 
 using ue_wrap::FLinearColor;
 
-// The window's size, fixed: the layout is measured at it and nothing resizes it. The list's height is
-// explicit, not the VerticalBox's leftover slack: with a Fill slot the box allotted the ScrollBox more
-// than the window had left, so the list overflowed upward and its first row drew clipped.
-constexpr float kWindowW = 980.f;
-constexpr float kWindowH = 662.f;
-constexpr float kListH   = 396.f;
-
-// Frame and spacing, from the native windows.
-constexpr float kBorderPx = 2.f;
-constexpr float kPadPx    = 6.f;
-// The two body columns: the list is the subject; the panes hold prose and need enough to spell a
-// sentence. The save browser this mirrors splits about 63/37. The panes keep the width that split
-// gives them at kWindowW; a wider window widens the list, whose server names are what grows.
-constexpr float kPanelsW = 354.f;
+// The pick list's window (docs/votv-ui-style.md, Metrics): fixed at the save slots' size, measured in 1080p units, and
+// nothing resizes it. From the window's top: the top strip, then the list down to y 500, then the button band down to
+// y 636, then the status lines. Each height is explicit, not the VerticalBox's leftover slack: with a Fill slot the box
+// allotted the ScrollBox more than the window had left, so the list overflowed upward and its first row drew clipped.
+constexpr float kWindowW = 600.f;
+constexpr float kWindowH = 700.f;
+constexpr float kStripH  = 40.f;
+constexpr float kListEnd = 500.f;
+constexpr float kBandEnd = 636.f;
+// The list and the band are measured from the window's outer edge; the shell's ring takes its own width off the top.
+constexpr float kListH   = kListEnd - kStripH - ui::native_screen::kNativeRingPx;
+constexpr float kBandH   = kBandEnd - kListEnd;
+// The list's inset from its box (left, top, right, bottom), and the status lines' from the window.
+constexpr float kListInset[4] = {8.f, 8.f, 8.f, 4.f};
+constexpr float kStatusInsetPx = 12.f;
 // The construction kit (alignment enums, palette, widget primitives) is ui/native_screen, shared
 // with the hosting window; the names are re-bound so the call sites read unchanged.
 namespace NS = ui::native_screen;
@@ -98,12 +99,13 @@ void* g_menu     = nullptr;   // the ui_menu_C we built into (compared, never de
 void* g_switcher = nullptr;
 void* g_root     = nullptr;   // our UUserWidget
 void* g_scrimW   = nullptr;   // the full-screen scrim -- the thing that absorbs a stray click
-void* g_backBtn  = nullptr;   // BACK, bottom left, the lowest widget of the list's column
+void* g_backBtn  = nullptr;   // BACK, bottom left, the last row of the button band
+void* g_statusCol = nullptr;  // the status lines, the lowest widget of the window: what the fit probe measures
 void* g_frame    = nullptr;   // the window's frame, what the fit probe measures against
 // The vertical box under the title, the panel the dev probes add their widgets to: never the rows' list, whose
 // children the rows code reads by index as lobby rows.
 void* g_column   = nullptr;
-// Whether the list's column (the master tabs, the list, the actions, Back) fits the window.
+// Whether the window's column (the strip, the list, the band, the status lines) fits the window.
 NS::FitProbe g_fit("server_browser_native", kWindowH);
 
 // ESC as window messages, primed on the first shown tick so a key already held cannot synthesise a
@@ -206,98 +208,92 @@ bool BuildScreen(void* switcher) {
         return false;
     }
 
-    // The shell (the switcher child, its widget tree, the scrim, the centred framed window, the
-    // title strip) comes from the shared kit. No X on either window: no native VOTV window has one,
-    // and MTA's frame X has no handler behind it (CServerBrowser.cpp); Back and ESC close the
-    // screen. The title carries no build identity: the main menu shows the mod's pair top left, and
-    // each server's pair is in the details panel. fillDonor stays required although the window
-    // authors its own frame: it is the canary for a moved menu layout.
+    // The shell (the switcher child, its widget tree, the scrim, the centred framed window) comes
+    // from the shared kit, with no title band: a pick list has none. No X on the window: no native VOTV
+    // window has one, and MTA's frame X has no handler behind it (CServerBrowser.cpp); Back and ESC
+    // close the screen. The main menu shows the mod's pair top left, and each server's pair is in the
+    // details column. fillDonor stays required although the window authors its own frame: it is the
+    // canary for a moved menu layout.
     NS::WindowShell shell;
-    if (!NS::BuildWindowShell(switcher, kWindowW, kWindowH,
-                              coop::text::FromUtf8Lossy(l10n::T("Multivoid  -  Server Browser")).c_str(), shell))
-        return false;
+    if (!NS::BuildWindowShell(switcher, kWindowW, kWindowH, nullptr, shell)) return false;
     void* root = shell.root;
     void* col  = shell.column;
     g_scrimW   = shell.scrim;
     g_frame    = shell.box;
-    // The body, VOTV's own save-browser shape: the list on the left, what you picked top right, a
-    // black status pane under it, the actions beneath the list, Back alone at the bottom left.
-    void* body = Spawn(L"HorizontalBox", col);
-    if (!body) return false;
-    NS::AddVFill(col, body, 1.f, kFill, kFill);
 
-    void* leftCol = Spawn(L"VerticalBox", body);
-    if (!leftCol) return false;
-    if (void* s = NS::AddHFill(body, leftCol, 1.f, kFill, kFill))
-        NS::SetSlotPadding(s, P::off::UHorizontalBoxSlot_Padding, 0.f, 0.f, kPadPx, 0.f);
+    // The top strip: the master tabs, then the two filters. The tabs sit on the list they choose, the way MTA's source
+    // tabs sit on theirs.
+    void* stripBox = Spawn(L"SizeBox", col);
+    void* strip    = stripBox ? Spawn(L"HorizontalBox", stripBox) : nullptr;
+    if (!stripBox || !strip) return false;
+    U::SetSizeBoxHeight(stripBox, kStripH);
+    U::SetContent(stripBox, strip);
+    NS::AddVFill(col, stripBox, 0.f, kFill, NS::kTop);
+    if (!ui::server_browser_tabs::Build(strip, backDonor)) return false;
+    if (!ui::server_browser_filter::Build(strip)) return false;
 
-    // The master tabs sit on the list they choose, the way MTA's source tabs sit on theirs.
-    if (!ui::server_browser_tabs::Build(leftCol)) return false;
-
-    // The list wears its own frame, as in the game: on the native Keybinds window the list panel's
-    // ring sits flush against the window's. The ScrollBox goes inside the framed overlay; the
-    // SizeBox still bounds the height, so the row layout's allotment is unchanged.
-    void* listBox = Spawn(L"SizeBox", leftCol);
-    void* listOvl = listBox ? AddFramedBox(listBox, NS::Panel(), kBorderPx) : nullptr;
-    void* list    = listOvl ? Spawn(L"ScrollBox", listOvl) : nullptr;
+    // The list: a ScrollBox with the game's bar, inset in its box, over which the no-master sentence sits.
+    void* listBox = Spawn(L"SizeBox", col);
+    void* listOvl = listBox ? Spawn(L"Overlay", listBox) : nullptr;
+    void* list    = listOvl ? NS::SpawnScrollBox(listOvl, barDonor) : nullptr;
     if (!listBox || !listOvl || !list) return false;
-    // The settings list's scrollbar treatment: a server list is the long-list case, and
-    // ui_saveSlots' own ScrollBox sets no bar style. Nine brushes.
-    U::CloneStyle(list, P::off::UScrollBox_WidgetBarStyle, barDonor,
-                  P::off::UScrollBox_WidgetBarStyle, P::off::FScrollBarStyle_Size,
-                  P::off::FScrollBarStyleBrushes, 9);
     if (void* s = U::AddChild(listOvl, list)) {
         U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, kFill, kFill);
-        // Inset by the ring's rendered width (4 px), not by kBorderPx (the 2 px the flat fallback
-        // insets its fill by): at 2 the rows' own outer band lands on the list ring's inner band
-        // and doubles the light run at the list's edges.
-        NS::SetSlotPadding(s, P::off::UOverlaySlot_Padding,
-                           NS::kNativeRingPx, NS::kNativeRingPx,
-                           NS::kNativeRingPx, NS::kNativeRingPx);
+        NS::SetSlotPadding(s, P::off::UOverlaySlot_Padding, kListInset[0], kListInset[1], kListInset[2], kListInset[3]);
     }
-    // The sentence a slot with no master shows over its empty list, in the list's own overlay.
     if (!panels::BuildListNotice(listOvl)) return false;
     U::SetContent(listBox, listOvl);
-    NS::AddVFill(leftCol, listBox, 1.f, kFill, kFill);
+    U::SetSizeBoxHeight(listBox, kListH);
+    NS::AddVFill(col, listBox, 0.f, kFill, NS::kTop);
 
-    // The action grid, directly under the list it acts on.
-    if (void* gridWrap = Spawn(L"VerticalBox", leftCol)) {
-        if (void* s = NS::AddVFill(leftCol, gridWrap, 0.f, kFill, kBottom))
-            NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, 0.f, kPadPx, 0.f, 0.f);
-        if (!ui::server_browser_actions::Build(gridWrap, backDonor)) return false;
-    } else {
-        return false;
-    }
+    // The button band, two columns of content-sized buttons, as the save slots' is: Connect, Join by IP and Host game
+    // on the left with Back as its last row, Update list and Change name on the right.
+    void* bandBox  = Spawn(L"SizeBox", col);
+    void* band     = bandBox ? Spawn(L"HorizontalBox", bandBox) : nullptr;
+    void* leftCol  = band ? Spawn(L"VerticalBox", band) : nullptr;
+    void* rightCol = band ? Spawn(L"VerticalBox", band) : nullptr;
+    if (!bandBox || !band || !leftCol || !rightCol) return false;
+    U::SetSizeBoxHeight(bandBox, kBandH);
+    U::SetContent(bandBox, band);
+    NS::AddVFill(col, bandBox, 0.f, kFill, NS::kTop);
+    if (void* s = NS::AddHFill(band, leftCol, 1.f, kFill, NS::kTop))
+        NS::SetSlotPadding(s, P::off::UHorizontalBoxSlot_Padding, kListInset[0], 0.f, 0.f, 0.f);
+    NS::AddHFill(band, rightCol, 1.f, kFill, NS::kTop);
+    if (!ui::server_browser_actions::Build(leftCol, rightCol, backDonor)) return false;
+    // Back, bottom left, in the band's last row; sentence case, since VOTV uppercases no button label anywhere.
+    void* backRow = Spawn(L"HorizontalBox", leftCol);
+    if (!backRow) return false;
+    NS::AddVFill(leftCol, backRow, 0.f, kFill, NS::kTop);
+    g_backBtn = BuildButton(backRow, backDonor, coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Back")).c_str(),
+                            NS::kFooterBtnPx);
+    if (!g_backBtn) return false;
+    NS::SetHSlot(NS::SlotOf(g_backBtn), 0.f, NS::kLeft, kCenter);
 
-    // Back alone at the bottom left, inside the left column: every native window with both puts
-    // Back bottom left and its actions bottom right (Settings is Back | Reset all, Apply; the save
-    // browser has Back alone). Inside the column rather than in a full-width footer, so the body is
-    // the only thing between the title and the window's bottom edge and the status pane's Fill slot
-    // runs all the way down with no dead band beside Back.
-    if (void* footRow = Spawn(L"HorizontalBox", leftCol)) {
-        // Sentence case: VOTV uppercases no button label anywhere.
-        g_backBtn = BuildButton(footRow, backDonor, coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Back")).c_str(),
-                                ui::native_screen::kPickListBtnPx);
-        if (!g_backBtn) return false;
-        NS::SetHSlot(NS::SlotOf(g_backBtn), 0.f, NS::kLeft, kCenter);
-        // In Back's row, so the left column's height, which the list's height is reckoned from, does not move.
-        if (!ui::server_browser_filter::Build(footRow)) return false;
-        if (void* s = NS::AddVFill(leftCol, footRow, 0.f, NS::kLeft, kBottom))
-            NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, 0.f, kPadPx, 0.f, 0.f);
-    }
+    // The status lines, under the band, body text.
+    void* statusCol = Spawn(L"VerticalBox", col);
+    if (!statusCol) return false;
+    if (void* s = NS::AddVFill(col, statusCol, 0.f, kFill, NS::kTop))
+        NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, kStatusInsetPx, 0.f, kStatusInsetPx, 0.f);
+    if (!panels::BuildStatus(statusCol)) return false;
+    g_statusCol = statusCol;
 
-    // The panes' fixed width: a SizeBox in an Automatic slot, so the list's Fill takes the rest.
-    void* rightBox = Spawn(L"SizeBox", body);
-    void* rightCol = rightBox ? Spawn(L"VerticalBox", rightBox) : nullptr;
-    if (!rightBox || !rightCol) return false;
-    U::SetSizeBoxWidth(rightBox, kPanelsW);
-    U::SetContent(rightBox, rightCol);
-    NS::AddHFill(body, rightBox, 0.f, kFill, kFill);
-    if (!panels::BuildDetails(rightCol)) return false;
-    // Connect sits directly under the panel that describes what it joins; the other actions stay in
-    // the grid beneath the list, since they do not depend on the chosen row.
-    if (!ui::server_browser_actions::BuildConnect(rightCol, backDonor)) return false;
-    if (!panels::BuildStatus(rightCol)) return false;
+    // The details column beside the window, its left edge on the window's right edge: a screen-wide row with an equal
+    // share each side of a gap the window's own width, the column in the right share. The window keeps its place when the
+    // column opens, since the row's shares are fixed by the window and not by the column. The row is not hit-testable
+    // itself, so a click beside the column reaches the scrim.
+    void* pair   = Spawn(L"HorizontalBox", shell.screen);
+    void* before = pair ? Spawn(L"SizeBox", pair) : nullptr;
+    void* gap    = pair ? Spawn(L"SizeBox", pair) : nullptr;
+    void* after  = pair ? Spawn(L"HorizontalBox", pair) : nullptr;
+    if (!pair || !before || !gap || !after) return false;
+    U::SetSizeBoxWidth(gap, kWindowW);
+    NS::AddHFill(pair, before, 1.f, kFill, kFill);
+    NS::AddHFill(pair, gap, 0.f, kFill, kFill);
+    NS::AddHFill(pair, after, 1.f, kFill, kCenter);
+    if (!panels::BuildDetails(after, barDonor)) return false;
+    E::SetWidgetVisibility(pair, 4);   // SelfHitTestInvisible
+    if (void* s = U::AddChild(shell.screen, pair))
+        U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, kFill, kFill);
     // The last step that can fail before the screen is attached: a build abandoned after this point releases the rows.
     if (!BindEvents()) { ReleaseScreen(); return false; }
 
@@ -383,11 +379,13 @@ void OnFilterClicked(void* button, void* /*params*/) {
 // rather than at its 1 Hz cadence, since a pane that fills in a second later reads as a click that did not register. It acts
 // only while the browser is on show, since a click delivered as it closed is stale.
 void OnRowClicked(void* button, void* /*params*/) {
-    if (g_page.Shown() && rows::Choose(button)) panels::Sync(true);
+    if (!g_page.Shown() || !rows::Choose(button)) return;
+    panels::Sync(true);
+    ui::server_browser_actions::SyncEnabled();   // Connect waits for a picked row
 }
 
-// The build's last step before it attaches the screen: Back's click, the action bar's, and the tabs' and checkboxes' hover and
-// click. The multiplayer-click drill's red arm leaves Back and the action bar unbound and the browser-filter drill's leaves
+// The build's last step before it attaches the screen: Back's click, the action bar's, the checkboxes' hover, and the tabs'
+// and checkboxes' click. The multiplayer-click drill's red arm leaves Back and the action bar unbound and the browser-filter drill's leaves
 // the tabs', checkboxes' and rows' clicks unbound, dev probes' switches on the production path. The rows are built as the
 // list fills (rows::Attach), so theirs is decided there.
 bool BindEvents() {
@@ -396,7 +394,7 @@ bool BindEvents() {
     } else if (!g_backBtn || !ue_wrap::widget_click::BindClicked(g_backBtn, &OnBackClicked)) {
         return false;
     }
-    if (!ui::server_browser_tabs::BindHover() || !ui::server_browser_filter::BindHover()) return false;
+    if (!ui::server_browser_filter::BindHover()) return false;
     if (coop::dev::browser_filter_drill::BindOff()) {
         UE_LOGW("server_browser_native: the tabs', checkboxes' and rows' click bind is switched off by browser_filter_bind_off");
     } else if (!ui::server_browser_tabs::BindClicked(&OnTabClicked) ||
@@ -480,7 +478,7 @@ void OnMenuTick(void* menu, void* switcher) {
         g_menu = menu;
         g_root = nullptr;
         ReleaseScreen();   // before the pointers go: the widgets died with the menu, and their rows must not outlive it
-        g_backBtn = nullptr; g_scrimW = nullptr; g_frame = nullptr; g_column = nullptr;
+        g_backBtn = nullptr; g_statusCol = nullptr; g_scrimW = nullptr; g_frame = nullptr; g_column = nullptr;
         coop::dev::browser_filter_drill::OnMenuGone();   // a drill holding the pointer will get no more ticks
         coop::dev::host_window_drill::OnMenuGone();
         coop::dev::connwords_drill::OnMenuGone();
@@ -598,7 +596,7 @@ void OnMenuTick(void* menu, void* switcher) {
     }
 
     // Every click of this screen is a real UButton's own event (BindEvents).
-    g_fit.Tick(g_frame, g_backBtn, "master tabs, list, actions, Back");   // after a showing only
+    g_fit.Tick(g_frame, g_statusCol, "tabs, list, band, status lines");   // after a showing only
 
     // Fetch on a timer, paint on an arrival: with paint coupled to the fetch tick a lobby that
     // arrived early was not drawn until the next fetch, and REFRESH showed "Refreshing..." over an

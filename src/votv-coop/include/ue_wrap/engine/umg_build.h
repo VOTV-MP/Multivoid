@@ -86,6 +86,10 @@ bool WrapFlat(void* button, void* content);
 // write: an image already attached to Slate would not repaint.
 bool SetImageTint(void* image, const FLinearColor& tint);
 
+// UButton::SetBackgroundColor through the UFunction: the tint the button's style brushes are drawn in, which lands on a
+// button already attached to Slate. A button cloned from a donor starts at the donor's own tint.
+bool SetButtonBackground(void* button, const FLinearColor& tint);
+
 // A UImage with no resource object and only a tint draws a solid rect (the game's own save-slot
 // scrim is exactly that), so a scrim needs no donor and no art. A raw write; call before
 // attaching.
@@ -127,12 +131,6 @@ bool SetSizeBoxWidth(void* sizeBox, float width);
 // USizeBox::SetMaxDesiredWidth: the box is as wide as its content asks, up to this. For a panel
 // that should hug what it holds and still never grow past a bound.
 bool SetSizeBoxMaxWidth(void* sizeBox, float width);
-
-// UScaleBox::SetStretch and SetStretchDirection, through the UFunctions (EStretch: ScaleToFit 2;
-// EStretchDirection: DownOnly 1, in Slate_enums). ScaleToFit with DownOnly is the engine's own fit
-// for a label whose room its neighbours set: drawn at its size while it fits, shrunk whole when it
-// does not, never cut.
-bool SetScaleBoxFit(void* scaleBox, uint8_t stretch, uint8_t direction);
 
 // Style a freshly spawned UTextBlock as one of the game's own menu labels: its UI font (with the
 // system's faces behind it, font_fallback) at the given size, the colour with the slate colour

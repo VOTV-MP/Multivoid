@@ -58,12 +58,11 @@ FnCache g_childIndex {L"PanelWidget",   L"GetChildIndex",    nullptr, false};
 FnCache g_swSetIdx   {L"WidgetSwitcher", L"SetActiveWidgetIndex", nullptr, false};
 FnCache g_swGetIdx   {L"WidgetSwitcher", L"GetActiveWidgetIndex", nullptr, false};
 FnCache g_imgTint    {L"Image",          L"SetBrushTintColor",    nullptr, false};
+FnCache g_btnBackground{L"Button",       L"SetBackgroundColor",   nullptr, false};
 FnCache g_imgSetTex  {L"Image",          L"SetBrushFromTexture",  nullptr, false};
 FnCache g_sbHeight   {L"SizeBox",        L"SetHeightOverride",    nullptr, false};
 FnCache g_sbWidth    {L"SizeBox",        L"SetWidthOverride",     nullptr, false};
 FnCache g_sbMaxWidth {L"SizeBox",        L"SetMaxDesiredWidth",   nullptr, false};
-FnCache g_scStretch  {L"ScaleBox",       L"SetStretch",           nullptr, false};
-FnCache g_scDir      {L"ScaleBox",       L"SetStretchDirection",  nullptr, false};
 FnCache g_setClip    {L"Widget",         L"SetClipping",          nullptr, false};
 FnCache g_scrollSet  {L"ScrollBox",      L"SetScrollOffset",      nullptr, false};
 FnCache g_scrollGet  {L"ScrollBox",      L"GetScrollOffset",      nullptr, false};
@@ -516,6 +515,17 @@ bool SetImageTint(void* image, const FLinearColor& tint) {
     return Call(image, f);
 }
 
+bool SetButtonBackground(void* button, const FLinearColor& tint) {
+    void* fn = Resolve(g_btnBackground);
+    if (!button || !fn) return false;
+    ParamFrame f(fn);
+    f.SetRaw(L"InBackgroundColor", &tint, sizeof(FLinearColor));
+    if (Call(button, f)) return true;
+    static uint32_t said = 0;
+    if (FirstTime(said, 0)) UE_LOGE("umg: SetButtonBackground (SetBackgroundColor)'s dispatch was refused or faulted");
+    return false;
+}
+
 bool SetImageTintRaw(void* image, const FLinearColor& tint) {
     if (!image) return false;
     auto* b = reinterpret_cast<uint8_t*>(image) + P::off::UImage_Brush;
@@ -624,17 +634,6 @@ bool SetSizeBoxMaxWidth(void* sizeBox, float width) {
     ParamFrame f(fn);
     f.Set<float>(L"InMaxDesiredWidth", width);
     return Call(sizeBox, f);
-}
-
-bool SetScaleBoxFit(void* scaleBox, uint8_t stretch, uint8_t direction) {
-    void* fnStretch = Resolve(g_scStretch);
-    void* fnDir = Resolve(g_scDir);
-    if (!scaleBox || !fnStretch || !fnDir) return false;
-    ParamFrame s(fnStretch);
-    s.Set<uint8_t>(L"InStretch", stretch);
-    ParamFrame d(fnDir);
-    d.Set<uint8_t>(L"InStretchDirection", direction);
-    return Call(scaleBox, s) && Call(scaleBox, d);
 }
 
 bool SetClipping(void* widget, uint8_t clipping) {

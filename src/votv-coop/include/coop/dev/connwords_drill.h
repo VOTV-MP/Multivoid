@@ -14,8 +14,8 @@
 // only while Slate sees the held pointer.
 #pragma once
 
-//   green     A: cell "", pane "Hosted with: Automatic" and a second line "". B: cell "Open port", pane "Hosted with: Open
-//             port" and "". C: cell "", pane "Hosted with: Automatic" and "Players already in: 2 direct, 1 relayed, 1 on
+//   green     A: cell "", the details column's Hosted with value "Automatic" and Players already in value "". B: cell "Open port", value "Open
+//             port" and "". C: cell "", value "Automatic" and "2 direct, 1 relayed, 1 on
 //             the host's network". The words are literal English: a run whose interface is not English is INVALID.
 //   red_pane  the same, with the pane's mode word taken from the link counts instead of the host's own mode (the old
 //             contradiction: an open-port game with nobody in read Automatic); it must say FAIL at B's pane read.

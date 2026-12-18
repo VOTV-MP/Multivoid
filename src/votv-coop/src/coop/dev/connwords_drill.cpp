@@ -77,10 +77,10 @@ struct Kind {
     const wchar_t* playersIn; // the pane's second line
 };
 constexpr Kind kKinds[] = {
-    {"A (Automatic, nobody in)",  L"",          L"Hosted with: Automatic",  L""},
-    {"B (Open port)",             L"Open port", L"Hosted with: Open port",  L""},
-    {"C (Automatic, links counted)", L"",       L"Hosted with: Automatic",
-     L"Players already in: 2 direct, 1 relayed, 1 on the host's network"},
+    {"A (Automatic, nobody in)",  L"",          L"Automatic",  L""},
+    {"B (Open port)",             L"Open port", L"Open port",  L""},
+    {"C (Automatic, links counted)", L"",       L"Automatic",
+     L"2 direct, 1 relayed, 1 on the host's network"},
 };
 constexpr int kKindCount = static_cast<int>(std::size(kKinds));
 

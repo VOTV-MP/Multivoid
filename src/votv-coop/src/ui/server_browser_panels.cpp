@@ -36,14 +36,19 @@ namespace rows = ui::server_browser_rows;
 using ue_wrap::FLinearColor;
 
 const FLinearColor kText   = NS::Text();
-const FLinearColor kAccent = NS::Accent();
+const FLinearColor kValue  = NS::Value();
 const FLinearColor kDim    = NS::Dim();
 const FLinearColor kBad    = NS::Bad();
 const FLinearColor kAmber  = NS::Amber();
 const FLinearColor kPanel  = NS::Panel();
-const FLinearColor kBlack  = NS::Black();
 
 constexpr float kBorderPx = 2.f;
+// The details column is the list window's size (the pick list's second 600-wide column), and its text is the game's save
+// slot facts: a header at 20, the lines at 15, the status lines under the list at 14.
+constexpr float kColumnW = 600.f, kColumnH = 700.f;
+constexpr int32_t kHeaderPx = 20, kFactPx = 15, kStatusPx = 14;
+constexpr float kFactGapPx = 8.f;   // between a fact's label and its value
+constexpr float kColumnInsetPx = 12.f;
 
 // One line of either pane: the widget, and the string it last rendered. The cache is the
 // whole performance story of this module (see the header); a value member rather than a
@@ -82,14 +87,32 @@ struct Line {
     bool         haveColor = false;
 };
 
-// The details panel: one label line per fact, in the order the save browser reads: what it
-// is, then whether you can join it, then how busy and how fresh.
-Line g_dName, g_dWorld, g_dVersion, g_dPlayers, g_dHosted, g_dIn, g_dSeen;
+// One fact of the details column: a white label and its value beside it. A fact with no value is collapsed whole, so a line
+// the host did not report leaves no hole; the value is a Line, which is where the text and its colour are cached.
+struct Fact {
+    void* row = nullptr;
+    Line  value;
+    int   shown = -1;   // 1 visible, 0 collapsed, -1 not yet written
+    void Set(const std::string& utf8) {
+        value.Set(utf8);
+        const int want = utf8.empty() ? 0 : 1;
+        if (!row || want == shown) return;
+        shown = want;
+        E::SetWidgetVisibility(row, want ? 0 : 1);   // the visibility enum: visible 0, collapsed 1
+    }
+};
 
-// The status pane. The name line reads as a question answered (the player's own nick) rather
+// The details column: the box itself (collapsed until a row is picked), the server's name over the scrolling facts, in the
+// order the save browser reads: what it is, then whether you can join it, then how busy and how fresh.
+void* g_column = nullptr;
+int   g_columnShown = -1;   // 1 visible, 0 collapsed, -1 not yet written
+Line  g_dName;
+Fact  g_dWorld, g_dVersion, g_dPlayers, g_dHosted, g_dIn, g_dSeen;
+
+// The status lines under the button band. The nick line reads as a question answered (the player's own nick) rather
 // than an activity claim: the player is looking at a list, not playing, and the value is
 // their own configured nick, not a role the browser assigned.
-Line g_sCount, g_sFresh, g_sAlarm, g_sNotice, g_sUpdate, g_sNick;
+Line g_sCount, g_sAlarm, g_sNotice, g_sUpdate, g_sNick;
 
 // The list area's own line, shown over the empty list while the chosen slot has no master.
 Line g_listNotice;
@@ -103,51 +126,42 @@ uint64_t g_lastPaintMs = 0;
 constexpr uint64_t kPaintEveryMs = 1000;
 constexpr uint64_t kNoticeMs     = 6000;
 
-// A titled section inside a framed box: the header, then the caller's lines. A positive
-// fixed height wraps the box in a size box. The details panel wants that and the status pane
-// does not: the details panel's line count changes with the selection (two lines when
-// nothing is chosen, seven when something is), and letting the box breathe would slide the
-// black pane under it up and down every time the player clicked a different row; a pane that
-// moves when you use it is harder to read than one with space in it.
-void* SectionBody(void* parent, const FLinearColor& fill, const wchar_t* title,
-                  float parentWeight, float fixedH) {
-    void* holder = fixedH > 0.f ? NS::Spawn(L"SizeBox", parent) : parent;
-    if (!holder) return nullptr;
-    void* box = NS::AddFramedBox(holder, fill, kBorderPx);
-    void* col = box ? NS::Spawn(L"VerticalBox", box) : nullptr;
-    if (!box || !col) return nullptr;
-    if (void* s = U::AddChild(box, col)) {
-        U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign,
-                        NS::kFill, NS::kTop);
-        NS::SetSlotPadding(s, P::off::UOverlaySlot_Padding, 10.f, 8.f, 10.f, 8.f);
-    }
-    if (title) NS::AddText(col, title, 18, kAccent, NS::kJustLeft, 0.f);
-    if (fixedH > 0.f) {
-        U::SetSizeBoxHeight(holder, fixedH);
-        U::SetContent(holder, box);
-        if (void* s = NS::AddVFill(parent, holder, parentWeight, NS::kFill, NS::kTop))
-            NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, 0.f, 0.f, 0.f, 6.f);
-    } else {
-        NS::AddVFill(parent, box, parentWeight, NS::kFill, NS::kFill);
-    }
-    return col;
-}
-
-// One detail line, auto-sized in a vertical box, so no weight. Born collapsed, because it is
-// born empty and the setter only toggles visibility on the emptiness edge; a line that
-// starts blank and stays blank would never reach that edge and would hold a line height of
-// nothing forever. `wrap` decides which failure mode a too-long line takes: a detail is a
-// labelled value in a narrow pane and clips (a wrapped long world name would push every
-// line under it down and make the pane jump); a status line is a sentence and wraps, since a
-// clipped sentence reads as a rendering fault rather than an instruction.
-void* DetailLine(void* col, int32_t size, const FLinearColor& c, bool wrap = false) {
+// One text line, auto-sized in a vertical box, so no weight, and wrapping: a line longer than its box continues under
+// itself rather than being cut, a cut line reads as a rendering fault. Born collapsed, because it is born empty and the
+// setter only toggles visibility on the emptiness edge; a line that starts blank and stays blank would never reach that
+// edge and would hold a line height of nothing forever.
+void* WrapLine(void* col, int32_t size, const FLinearColor& c) {
     void* t = NS::AddText(col, L"", size, c, NS::kJustLeft, 0.f);
     if (t) {
-        if (wrap) U::SetAutoWrapText(t, true);
-        else      U::SetClipping(t, 1);
+        U::SetAutoWrapText(t, true);
         E::SetWidgetVisibility(t, 1);   // ESlateVisibility::Collapsed
     }
     return t;
+}
+
+// A fact: a row of the label, white, and its value beside it, which takes the rest of the row and wraps. Born collapsed
+// like a line. False when a widget did not spawn.
+bool BuildFact(void* col, Fact& f, const char* label) {
+    f = Fact{};
+    void* row = NS::Spawn(L"HorizontalBox", col);
+    if (!row) return false;
+    if (void* s = NS::AddVFill(col, row, 0.f, NS::kFill, NS::kTop))
+        NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, 0.f, 0.f, 0.f, 4.f);
+    void* name = NS::AddText(row, coop::text::FromUtf8Lossy(label).c_str(), kFactPx, kText, NS::kJustLeft, 0.f);
+    void* val  = NS::AddText(row, L"", kFactPx, kValue, NS::kJustLeft, 1.f);
+    if (!name || !val) return false;
+    NS::SetSlotPadding(NS::SlotOf(name), P::off::UHorizontalBoxSlot_Padding, 0.f, 0.f, kFactGapPx, 0.f);
+    NS::SetHSlot(NS::SlotOf(name), 0.f, NS::kLeft, NS::kTop);
+    NS::SetHSlot(NS::SlotOf(val), 1.f, NS::kFill, NS::kTop);
+    // AddText clips a filling text and leaves a right gutter; a fact's value wraps instead, and keeps its gutter.
+    U::SetClipping(val, 0);
+    U::SetAutoWrapText(val, true);
+    E::SetWidgetVisibility(val, 1);
+    E::SetWidgetVisibility(row, 1);
+    f.row = row;
+    f.value = Line{val, {}};
+    f.shown = 0;
+    return true;
 }
 
 // How the players already in reach the host, counted by the link the host measures on each. Empty when
@@ -177,53 +191,54 @@ std::string PlayersInList(const coop::net::lobby::LobbyRow& r) {
 
 }  // namespace
 
-bool BuildDetails(void* parent) {
-    // Equal halves with the status pane: both take fill weight 1, so the column splits whatever
-    // is left after the Connect button between them and neither is sized by a constant. That
-    // also removes the fixed height this once carried, which existed because the panel's line
-    // count changes with the selection and an auto-sized box would have slid the pane below it
-    // on every click; a fill slot cannot do that, since its height comes from the column, not
-    // its content.
-    void* col = SectionBody(parent, kPanel, coop::text::FromUtf8Lossy(l10n::T("Server info:")).c_str(), 1.f, 0.f);
-    if (!col) return false;
-    // The name is the panel's own subject and gets the emphasis the row gives it.
-    g_dName    = Line{DetailLine(col, 20, kText), {}};
-    g_dWorld   = Line{DetailLine(col, 16, kDim), {}};
-    g_dVersion = Line{DetailLine(col, 16, kDim), {}};
-    g_dPlayers = Line{DetailLine(col, 16, kDim), {}};
-    g_dHosted  = Line{DetailLine(col, 16, kDim), {}};
-    // Wraps: with two or three counts the line is longer than the pane, and a clipped count
-    // reads as fewer players in. The pane is a fill slot, so a second row moves nothing under it.
-    g_dIn      = Line{DetailLine(col, 16, kDim, true), {}};
-    g_dSeen    = Line{DetailLine(col, 16, kDim), {}};
-    if (!g_dName.w || !g_dWorld.w || !g_dVersion.w || !g_dPlayers.w || !g_dHosted.w ||
-        !g_dIn.w ||
-        !g_dSeen.w) {
-        UE_LOGE("server_browser_panels: the details panel could not be built -- the screen "
+bool BuildDetails(void* holder, void* barDonor) {
+    // The pick list's second column: a framed box the list window's size, its left edge on the window's right edge,
+    // collapsed until a row is picked. Inside it, the server's name over a scroll box of facts.
+    void* box    = NS::Spawn(L"SizeBox", holder);
+    void* framed = box ? NS::AddFramedBox(box, kPanel, kBorderPx) : nullptr;
+    void* col    = framed ? NS::Spawn(L"VerticalBox", framed) : nullptr;
+    if (!box || !framed || !col) return false;
+    U::SetSizeBoxWidth(box, kColumnW);
+    U::SetSizeBoxHeight(box, kColumnH);
+    if (void* s = U::AddChild(framed, col)) {
+        U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, NS::kFill, NS::kFill);
+        NS::SetSlotPadding(s, P::off::UOverlaySlot_Padding, kColumnInsetPx, kColumnInsetPx, kColumnInsetPx, kColumnInsetPx);
+    }
+    U::SetContent(box, framed);
+    // The name is the column's own subject: its header, wrapping over two or three lines.
+    g_dName = Line{WrapLine(col, kHeaderPx, kText), {}};
+    if (g_dName.w) NS::SetSlotPadding(NS::SlotOf(g_dName.w), P::off::UVerticalBoxSlot_Padding, 0.f, 0.f, 0.f, 12.f);
+    // The facts scroll, and every line of them wraps: a long world name moves the lines under it, which is fine in a box
+    // that scrolls.
+    void* scroll = NS::SpawnScrollBox(col, barDonor);
+    void* facts  = scroll ? NS::Spawn(L"VerticalBox", scroll) : nullptr;
+    if (!facts || !U::AddChild(scroll, facts)) return false;
+    NS::AddVFill(col, scroll, 1.f, NS::kFill, NS::kFill);
+    if (!BuildFact(facts, g_dWorld, l10n::T("World:")) || !BuildFact(facts, g_dVersion, l10n::T("Version:")) ||
+        !BuildFact(facts, g_dPlayers, l10n::T("Players:")) || !BuildFact(facts, g_dHosted, l10n::T("Hosted with:")) ||
+        !BuildFact(facts, g_dIn, l10n::T("Players already in:")) || !BuildFact(facts, g_dSeen, l10n::T("Last seen:")) || !g_dName.w) {
+        UE_LOGE("server_browser_panels: the details column could not be built -- the screen "
                 "would ship with a hole where the chosen server's facts go");
         return false;
     }
+    // Attached last, beside the window, at the column's own size.
+    NS::AddHFill(holder, box, 0.f, NS::kLeft, NS::kCenter);
+    E::SetWidgetVisibility(box, 1);
+    g_column = box;
+    g_columnShown = 0;
     return true;
 }
 
 bool BuildStatus(void* parent) {
-    // No title: the save browser's black pane carries text and nothing else, and a section
-    // header over four status lines would be labelling the obvious.
-    void* col = SectionBody(parent, kBlack, nullptr, 1.f, 0.f);
-    if (!col) return false;
-    g_sCount  = Line{DetailLine(col, 16, kText), {}};
-    // Its own line, not a clause on the count: the count plus an updated-ago tail exceeds the
-    // pane's width in monospace glyphs and clipped, differently for every count and every
-    // elapsed value. Two facts, two lines, and neither can crowd the other out.
-    g_sFresh  = Line{DetailLine(col, 16, kDim), {}};
-    // These three are sentences and wrap; the two around them are short facts.
-    g_sAlarm  = Line{DetailLine(col, 16, kBad,   true), {}};
-    g_sNotice = Line{DetailLine(col, 16, kAmber, true), {}};
-    g_sUpdate = Line{DetailLine(col, 16, kAmber, true), {}};
-    g_sNick   = Line{DetailLine(col, 16, kDim), {}};
-    if (!g_sCount.w || !g_sFresh.w || !g_sAlarm.w || !g_sNotice.w || !g_sUpdate.w ||
-        !g_sNick.w) {
-        UE_LOGE("server_browser_panels: the status pane could not be built");
+    // Body text under the button band: the count and its age, the alarm, the notice, the update line and the player's own
+    // name, each wrapping.
+    g_sCount  = Line{WrapLine(parent, kStatusPx, kDim), {}};
+    g_sAlarm  = Line{WrapLine(parent, kStatusPx, kBad), {}};
+    g_sNotice = Line{WrapLine(parent, kStatusPx, kAmber), {}};
+    g_sUpdate = Line{WrapLine(parent, kStatusPx, kAmber), {}};
+    g_sNick   = Line{WrapLine(parent, kStatusPx, kDim), {}};
+    if (!g_sCount.w || !g_sAlarm.w || !g_sNotice.w || !g_sUpdate.w || !g_sNick.w) {
+        UE_LOGE("server_browser_panels: the status lines could not be built");
         return false;
     }
     return true;
@@ -253,8 +268,11 @@ void* ListNotice() { return g_listNotice.w; }
 
 void Forget() {
     g_listNotice = Line{};
-    g_dName = g_dWorld = g_dVersion = g_dPlayers = g_dHosted = g_dIn = g_dSeen = Line{};
-    g_sCount = g_sFresh = g_sAlarm = g_sNotice = g_sUpdate = g_sNick = Line{};
+    g_column = nullptr;
+    g_columnShown = -1;
+    g_dName = Line{};
+    g_dWorld = g_dVersion = g_dPlayers = g_dHosted = g_dIn = g_dSeen = Fact{};
+    g_sCount = g_sAlarm = g_sNotice = g_sUpdate = g_sNick = Line{};
     g_notice.clear();
     g_hint.clear();
     g_noticeUntilMs = 0;
@@ -275,8 +293,8 @@ void SetHint(const char* utf8) {
 
 const char* Hint() { return g_hint.c_str(); }
 
-void* HostedLine() { return g_dHosted.w; }
-void* PlayersInLine() { return g_dIn.w; }
+void* HostedLine() { return g_dHosted.value.w; }
+void* PlayersInLine() { return g_dIn.value.w; }
 
 void Sync(bool force) {
     const uint64_t now = ::GetTickCount64();
@@ -285,24 +303,17 @@ void Sync(bool force) {
 
     // The details.
     coop::net::lobby::LobbyRow r;
-    if (!rows::Selected(r)) {
-        // Empty is a state with its own sentence, not five blank lines: a panel of empty labels
-        // reads as a panel that failed to load.
-        g_dName.SetColor(kDim);
-        g_dName.Set(l10n::T("Select a server"));
-        g_dWorld.Set("");
-        g_dVersion.Set("");
-        g_dPlayers.Set("");
-        g_dHosted.Set("");
-        g_dIn.Set("");
-        g_dSeen.Set("");
-    } else {
-        g_dName.SetColor(kText);
+    const bool picked = rows::Selected(r);
+    // The column is there while a row is picked and collapsed otherwise, as the game's rules panel slides out for a
+    // picked slot. Written on a change only.
+    if (g_column && g_columnShown != (picked ? 1 : 0)) {
+        g_columnShown = picked ? 1 : 0;
+        E::SetWidgetVisibility(g_column, picked ? 0 : 1);
+    }
+    if (picked) {
         g_dName.Set(r.name);
-        char world[256];
-        l10n::Fmt(world, sizeof(world), l10n::T("World: %s"),
-                  r.world.empty() ? l10n::T("(unnamed)") : r.world.c_str());
-        g_dWorld.Set(world);
+        g_dWorld.value.SetColor(kValue);
+        g_dWorld.Set(r.world.empty() ? l10n::T("(unnamed)") : r.world);
 
         // The version line says which side must update, because a bare mismatch leaves the player
         // with nothing to do. The pair is compared exactly (the join gate is byte equality per
@@ -320,27 +331,27 @@ void Sync(bool force) {
         char ver[256];
         if (tier == sm::VersionTier::GameTarget) {
             l10n::Fmt(ver, sizeof(ver),
-                      l10n::T("Version: %1$s%2$s  -- built for a different game version"),
+                      l10n::T("%1$s%2$s  -- built for a different game version"),
                       which.c_str(), build.c_str());
         } else if (tier == sm::VersionTier::GameBuild) {
-            l10n::Fmt(ver, sizeof(ver), l10n::T("Version: %1$s%2$s  -- the host's game is VOTV %3$s"),
+            l10n::Fmt(ver, sizeof(ver), l10n::T("%1$s%2$s  -- the host's game is VOTV %3$s"),
                       which.c_str(), build.c_str(), coop::game_build::VersionText(r.gameBuild).c_str());
         } else if (tier == sm::VersionTier::HostOlder) {
-            l10n::Fmt(ver, sizeof(ver), l10n::T("Version: %1$s%2$s  -- the host must update"),
+            l10n::Fmt(ver, sizeof(ver), l10n::T("%1$s%2$s  -- the host must update"),
                       which.c_str(), build.c_str());
         } else if (tier == sm::VersionTier::HostNewer) {
-            l10n::Fmt(ver, sizeof(ver), l10n::T("Version: %1$s%2$s  -- you must update"),
+            l10n::Fmt(ver, sizeof(ver), l10n::T("%1$s%2$s  -- you must update"),
                       which.c_str(), build.c_str());
         } else {
-            l10n::Fmt(ver, sizeof(ver), l10n::T("Version: %1$s%2$s"), which.c_str(),
+            l10n::Fmt(ver, sizeof(ver), l10n::T("%1$s%2$s"), which.c_str(),
                       build.c_str());
         }
-        g_dVersion.SetColor(tier != sm::VersionTier::Compatible ? kBad : kDim);
+        // A mismatch keeps its red: the join gate refuses this server, and the value says which side must update.
+        g_dVersion.value.SetColor(tier != sm::VersionTier::Compatible ? kBad : kValue);
         g_dVersion.Set(ver);
 
         char players[256];
-        l10n::Fmt(players, sizeof(players), l10n::T("Players: %1$d/%2$d"), r.playersCur,
-                  r.playersMax);
+        l10n::Fmt(players, sizeof(players), l10n::T("%1$d/%2$d"), r.playersCur, r.playersMax);
         std::string playersText = players;
         if (r.locked) { playersText += "   "; playersText += l10n::T("(locked)"); }
         g_dPlayers.Set(playersText);
@@ -350,17 +361,10 @@ void Sync(bool force) {
         // The connection words drill's red arm takes the word from the counts instead, the contradiction this line
         // once had (an open-port game with nobody in read Automatic).
         const bool openPort = coop::dev::connwords_drill::RedPane() ? r.links.direct > 0 : r.direct;
-        char hosted[256];
-        l10n::Fmt(hosted, sizeof(hosted), l10n::T("Hosted with: %s"),
-                  openPort ? l10n::T("Open port") : l10n::T("Automatic"));
-        g_dHosted.Set(hosted);
-        const std::string already = PlayersInList(r);
-        char in[320];
-        if (already.empty()) in[0] = '\0';
-        else l10n::Fmt(in, sizeof(in), l10n::T("Players already in: %s"), already.c_str());
-        g_dIn.Set(in);
+        g_dHosted.Set(openPort ? l10n::T("Open port") : l10n::T("Automatic"));
+        g_dIn.Set(PlayersInList(r));
         char seen[256];
-        l10n::Fmt(seen, sizeof(seen), l10n::T("Last seen: %ds ago"), rows::AgeNowSec(r));
+        l10n::Fmt(seen, sizeof(seen), l10n::T("%ds ago"), rows::AgeNowSec(r));
         g_dSeen.Set(seen);
     }
 
@@ -381,7 +385,6 @@ void Sync(bool force) {
                       l10n::T(slots::kCustomMasterPlace));
         g_listNotice.Set(none);
         g_sCount.Set(std::string());
-        g_sFresh.Set(std::string());
     } else {
         g_listNotice.Set(std::string());
     }
@@ -395,7 +398,6 @@ void Sync(bool force) {
         l10n::Fmt(waiting, sizeof(waiting), l10n::T("Waiting for the %s list..."),
                   l10n::Tc("master tab", slots::Selected().label.c_str()));
         g_sCount.Set(waiting);
-        g_sFresh.Set(std::string());
     } else {
         const int count = rows::Count();
         const uint64_t sinceMs = rows::MsSinceFetch();
@@ -404,25 +406,26 @@ void Sync(bool force) {
                   static_cast<unsigned long long>(count)), static_cast<unsigned long long>(count));
         // Beside the count, so a list the checkbox emptied never reads as a master with no games.
         const int hiddenCount = rows::HiddenRows();
+        std::string status = countLine;
         if (hiddenCount > 0) {
             char withHidden[256];
             l10n::Fmt(withHidden, sizeof(withHidden), l10n::T("%1$s (%2$d hidden)"), countLine, hiddenCount);
-            g_sCount.Set(withHidden);
-        } else {
-            g_sCount.Set(countLine);
+            status = withHidden;
         }
         // Always say when, and say just now for the sub-second case rather than dropping the
         // clause: written only for a positive elapsed time, the line vanished on a capture taken
         // in the same millisecond as a fetch, and a clause that appears and disappears is a
-        // worse instrument than one that is always there.
+        // worse instrument than one that is always there. The ", " between the two is punctuation.
+        status += ", ";
         if (sinceMs < 1000) {
-            g_sFresh.Set(l10n::T("updated just now"));
+            status += l10n::T("updated just now");
         } else {
             char fresh[256];
             l10n::Fmt(fresh, sizeof(fresh), l10n::T("updated %ds ago"),
                       static_cast<int>(sinceMs / 1000u));
-            g_sFresh.Set(fresh);
+            status += fresh;
         }
+        g_sCount.Set(status);
     }
 
     // The alarm keys on consecutive failures, never on a clock: two failed attempts means the

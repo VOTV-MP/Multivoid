@@ -50,7 +50,7 @@ int g_enabledFor = -1;
 const char* g_lastOutcome = "";
 
 // Connect, and every way it can decline. The decline paths are sentences in the status pane; the
-// one disabled state is the slot with no master (see SyncEnabled), where the list area says why.
+// disabled states are the slot with no master and no picked row (see SyncEnabled).
 void DoConnect() {
     // The chosen slot has no master (the Custom tab with no address): the button is disabled and
     // the list area says why, so this is the click that reached it anyway (a pointer a drill holds
@@ -151,86 +151,39 @@ void DoDirect() {
 
 }  // namespace
 
-bool BuildConnect(void* parent, void* donorBtn) {
-    if (!parent) return false;
-    // One button, under the panel that describes what it will do. It is the confirm of this
-    // screen, so it is the widest and it sits alone: the details panel names a server and this
-    // is the sentence's verb.
-    void* rowBox = NS::Spawn(L"SizeBox", parent);
-    void* row    = rowBox ? NS::Spawn(L"HorizontalBox", rowBox) : nullptr;
-    if (!rowBox || !row) return false;
-    U::SetSizeBoxHeight(rowBox, 46.f);
-    U::SetContent(rowBox, row);
-    if (void* s = NS::AddVFill(parent, rowBox, 0.f, NS::kFill, NS::kTop))
-        NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, 0.f, 0.f, 0.f, 6.f);
-    g_connect = NS::BuildButton(row, donorBtn, coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Connect")).c_str(),
-                                NS::kPickListBtnPx);
-    if (!g_connect) {
-        UE_LOGE("server_browser_actions: could not build CONNECT -- the screen would have "
-                "no way to join the server it is describing");
+namespace {
+
+// The gap under each button of the band.
+constexpr float kButtonGapPx = 4.f;
+
+bool BuildButtonRow(void* column, void* donorBtn, const char* label, void** out) {
+    // One row per button: BuildButton attaches into a HorizontalBox slot and writes that slot's layout, so a vertical column
+    // holds a horizontal box per button, and the button sits at the left at the size its label asks for (content-sized).
+    void* row = NS::Spawn(L"HorizontalBox", column);
+    if (!row) return false;
+    if (void* s = NS::AddVFill(column, row, 0.f, NS::kFill, NS::kTop))
+        NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, 0.f, 0.f, 0.f, kButtonGapPx);
+    void* btn = NS::BuildButton(row, donorBtn, coop::text::FromUtf8Lossy(label).c_str(), NS::kPickListBtnPx);
+    if (!btn) {
+        UE_LOGE("server_browser_actions: could not build the '%s' action -- the band would ship with a hole", label);
         return false;
     }
-    NS::SetHSlot(NS::SlotOf(g_connect), 1.f, NS::kFill, NS::kFill);
+    NS::SetHSlot(NS::SlotOf(btn), 0.f, NS::kLeft, NS::kCenter);
+    *out = btn;
     return true;
 }
 
-bool Build(void* parent, void* donorBtn) {
-    if (!parent) return false;
-    // The cell table: the actions that are not about the selected row. Connect is not here; it
-    // acts on whatever the player picked, which the details panel describes, so it lives under
-    // that panel. What is left is everything true regardless of the selection: connect by
-    // address, host your own, refetch the list. Sentence case, never caps: the
-    // game uppercases no button label anywhere, and shouting was the single loudest way our
-    // chrome read as foreign.
-    struct Cell { const char* label; void** out; };
-    const Cell cells[] = {
-        {L10N_MARK("Join by IP"), &g_direct},
-        {L10N_MARK("Host game"),      &g_host},
-        {L10N_MARK("Update list"),    &g_refresh},
-    };
-    const int cellCount = static_cast<int>(sizeof(cells) / sizeof(cells[0]));
+}  // namespace
 
-    // The row width divides the cells evenly; it is not a constant. At a fixed three per row,
-    // four cells render as a row of three and then one button stretched across the whole width,
-    // which reads as a mistake rather than a grid. Four go two by two; anything else keeps three.
-    // (Three cells are one row of three.)
-    const int   kPerRow = (cellCount == 4) ? 2 : (cellCount < 3 ? cellCount : 3);
-    constexpr float kRowH   = 46.f;   // large, the way the save browser's action block is
-    void* row = nullptr;
-    const int n = cellCount;
-    for (int i = 0; i < n; ++i) {
-        if (i % kPerRow == 0) {
-            // The height is the row's, not each cell's. A size box per button would hand
-            // BuildButton a size box as its parent, and BuildButton attaches its own child and then
-            // writes horizontal box slot offsets into whatever slot it got, which on a size box
-            // slot is a wrong-offset write into a neighbouring field. One size box around the row
-            // gives every button in it the same height.
-            void* rowBox = NS::Spawn(L"SizeBox", parent);
-            row = rowBox ? NS::Spawn(L"HorizontalBox", rowBox) : nullptr;
-            if (!rowBox || !row) return false;
-            U::SetSizeBoxHeight(rowBox, kRowH);
-            U::SetContent(rowBox, row);
-            if (void* s = NS::AddVFill(parent, rowBox, 0.f, NS::kFill, NS::kTop))
-                NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, 0.f, 0.f, 0.f, 4.f);
-        }
-        void* btn = NS::BuildButton(row, donorBtn, coop::text::FromUtf8Lossy(l10n::T(cells[i].label)).c_str(),
-                                    NS::kPickListBtnPx);
-        if (!btn) {
-            UE_LOGE("server_browser_actions: could not build the '%s' action -- the grid "
-                    "would ship with a hole", cells[i].label);
-            return false;
-        }
-        // BuildButton centres its button in an auto-sized slot, right for a footer bar and wrong
-        // for a grid: the cells must be equal and must fill the row. Its slot is reconfigured
-        // rather than re-created, since the widget is already attached.
-        void* s = NS::SlotOf(btn);
-        NS::SetHSlot(s, 1.f, NS::kFill, NS::kFill);
-        NS::SetSlotPadding(s, P::off::UHorizontalBoxSlot_Padding,
-                           0.f, 0.f, (i % kPerRow == kPerRow - 1 || i == n - 1) ? 0.f : 4.f,
-                           0.f);
-        *cells[i].out = btn;
-    }
-    return true;
+bool Build(void* leftCol, void* rightCol, void* donorBtn) {
+    if (!leftCol || !rightCol) return false;
+    // The game's button band: two columns, content-sized buttons, sentence case (the game uppercases no label). The left
+    // column holds what acts on the picked server and on getting to one; the right what is true whatever is picked.
+    return BuildButtonRow(leftCol, donorBtn, l10n::Tc("server_browser", "Connect"), &g_connect) &&
+           BuildButtonRow(leftCol, donorBtn, l10n::T("Join by IP"), &g_direct) &&
+           BuildButtonRow(leftCol, donorBtn, l10n::T("Host game"), &g_host) &&
+           BuildButtonRow(rightCol, donorBtn, l10n::T("Update list"), &g_refresh) &&
+           BuildButtonRow(rightCol, donorBtn, l10n::T("Change name"), &g_rename);
 }
 
 // The four buttons' own clicks, caught as Slate completes them (ue_wrap/widget_click): a click is delivered only to the
@@ -259,13 +212,17 @@ bool BindEvents() {
 
 void SyncEnabled() {
     const bool hasMaster = !coop::net::master_slots::Selected().url.empty();
+    // Like the game's Play, Connect waits for a picked row; Host needs only a master to list on.
+    const char* picked = SB::SelectedRowId();
+    const bool connectOn = hasMaster && picked && *picked;
+    const int state = (hasMaster ? 1 : 0) | (connectOn ? 2 : 0);
     // Written on a change only: the setter is a UFunction dispatch, and this runs per repaint.
-    if (g_enabledFor == (hasMaster ? 1 : 0)) return;
+    if (g_enabledFor == state) return;
     // The latch is set only when both writes landed, so a refused one is tried again next repaint.
     if (!g_connect || !g_host) return;
-    const bool wroteConnect = U::SetWidgetEnabled(g_connect, hasMaster);
+    const bool wroteConnect = U::SetWidgetEnabled(g_connect, connectOn);
     const bool wroteHost    = U::SetWidgetEnabled(g_host, hasMaster);
-    if (wroteConnect && wroteHost) g_enabledFor = hasMaster ? 1 : 0;
+    if (wroteConnect && wroteHost) g_enabledFor = state;
 }
 
 void Forget() {

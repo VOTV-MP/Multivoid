@@ -17,25 +17,14 @@
 
 namespace ui::server_browser_actions {
 
-// Build the ACTION GRID into `parent` (a UVerticalBox), styled from `donorBtn` (the game's own
-// `ui_saveSlots_C.button_back`, so the buttons carry its press and hover sounds).
-//
-// A GRID UNDER THE LIST, NOT A ROW IN THE FOOTER, mirroring VOTV's own save browser: a block of
-// large framed action buttons directly beneath the list they act on, with the footer left to
-// `Back` alone. The cell table lives in the .cpp and the grid renders however many cells there
-// are, so a variant can add one without reshaping anything here.
+// Build the BUTTON BAND into its two columns (UVerticalBoxes), styled from `donorBtn` (the game's own
+// `ui_saveSlots_C.button_back`, so the buttons carry its press and hover sounds): the game's save-slot
+// band, content-sized buttons in two columns under the list. The left column takes Connect, Join by IP
+// and Host game; the right Update list and Change name. The caller adds Back under the left one.
 //
 // Returns false if any button could not be built; the caller treats that as a build failure rather
-// than shipping a grid with a hole in it.
-bool Build(void* parent, void* donorBtn);
-
-// Build CONNECT on its own, into the RIGHT-HAND column directly under the details panel.
-//
-// It is not in the grid because it is not the same KIND of action: every cell in the grid is true
-// whatever is selected, and this one acts on the selection the panel above it is describing.
-// Putting the verb under its subject is also what makes the panel worth reading before pressing
-// it.
-bool BuildConnect(void* parent, void* donorBtn);
+// than shipping a band with a hole in it.
+bool Build(void* leftCol, void* rightCol, void* donorBtn);
 
 // Binds the five buttons' OnClicked (ue_wrap/widget_click), called by the screen's build once every button exists. A click
 // then reaches the handler as Slate completes it, on the button's own release, in the window it happened in: no poll of the
@@ -43,9 +32,10 @@ bool BuildConnect(void* parent, void* donorBtn);
 // was refused; the caller releases the screen. The red arm of the multiplayer-click drill leaves them unbound.
 bool BindEvents();
 
-// Enable CONNECT and HOST while the chosen master slot has an address, disable them while it has
-// none (the Custom tab before an address is set). Written only on a change; call it after the
-// slot or the list changed.
+// Enable HOST while the chosen master slot has an address, and CONNECT while it has one and a row is
+// picked (the game's Play waits for a picked slot the same way); both are disabled while the slot has
+// none (the Custom tab before an address is set). Written only on a change; call it after the slot,
+// the list or the picked row changed.
 void SyncEnabled();
 
 // Drop every widget pointer and the buttons' click rows. Called when the menu instance dies, and when a build is abandoned

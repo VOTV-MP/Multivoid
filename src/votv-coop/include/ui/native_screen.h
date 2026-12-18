@@ -54,6 +54,9 @@ FLinearColor Dim();      // #FFFFFF at alpha 0.5, a save slot's date line (Metri
 FLinearColor Own();      // #00FF00 a fact's green, the save slot's day number (Text)
 FLinearColor Bad();      // #FF0000 a destructive action (Text)
 FLinearColor Black();    // #000000 text input fill (Surfaces)
+FLinearColor Value();    // #FFBC00 a value: a fact's figure, a name box (Text)
+FLinearColor Plain();    // #FFFFFF the tint that leaves a button's own brushes as authored (Metrics, Everywhere)
+FLinearColor CardPicked(); // #FF00FF a picked pick-list card's body tint (Metrics, pick list)
 
 // A pointer field at a byte offset; null for a null base or a negative offset, so an unresolved
 // offset reads as absent.
@@ -147,6 +150,10 @@ bool FramedBoxParts(void* overlay, FramedParts& out);
 bool PointerLit(bool hovered, bool selected);
 void ApplySelectableSkin(void* face, void* edge, bool hovered, bool selected);
 
+// A UScrollBox in `parent` wearing the game's 16 px scrollbar (inst_uiScroll), its nine brushes cloned from `barDonor`
+// (the settings window's scrollboxRoot); every scroll box of ours takes its bar this way. Null when it did not spawn.
+void* SpawnScrollBox(void* parent, void* barDonor);
+
 // A chrome UButton with an authored label, styled from a donor UButton: a real UButton, since
 // that is what carries the game's press and hover sounds. The label is font_ui in BtnLabel(); its
 // size is the shape of the game screen the caller's is built on (docs/votv-ui-style.md, Metrics).
@@ -167,6 +174,7 @@ void* BuildButton(void* parent, void* donorBtn, const wchar_t* label, int32_t fo
 // panel), so that step stays at each call site beside its index check.
 struct WindowShell {
     void* root   = nullptr;   // the UUserWidget -- what the caller adds to the switcher
+    void* screen = nullptr;   // the full-screen overlay under it, the scrim's and the window's parent: what a pane beside the window goes in
     void* scrim  = nullptr;   // the full-screen dim; also what absorbs a stray click
     void* column = nullptr;   // the UVerticalBox under the title, for the caller's content
     // The frame itself, the centred SizeBox at widthPx x heightPx. `root` is full-screen (the scrim

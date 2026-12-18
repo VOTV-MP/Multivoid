@@ -3,6 +3,7 @@
 #include "ui/server_browser_selftest_tabs.h"
 
 #include "ui/server_browser_actions.h"   // the Connect and Host buttons the verdict reads
+#include "ui/server_browser_native.h"    // the picked row, which Connect waits for
 #include "ui/server_browser_panels.h"    // the no-master notice the verdict reads
 #include "ui/server_browser_tabs.h"      // the tabs the phases click
 
@@ -128,8 +129,11 @@ Verdict Verify(bool toOther, bool holdExpired) {
     coop::session_manager::CopyRows(rows);
     const auto noticeVis = U::WidgetVisibility(ui::server_browser_panels::ListNotice());
     const bool noticeOk = noticeVis.has_value() && ((*noticeVis == 0) == !addressed);
+    // Connect needs a picked row besides the address, and a slot switch drops the pick.
+    const char* picked = ui::server_browser_native::SelectedRowId();
+    const bool connectWanted = addressed && picked && *picked;
     const bool buttonsOk =
-        U::WidgetIsEnabled(ui::server_browser_actions::ConnectButton()) == std::optional<bool>(addressed) &&
+        U::WidgetIsEnabled(ui::server_browser_actions::ConnectButton()) == std::optional<bool>(connectWanted) &&
         U::WidgetIsEnabled(ui::server_browser_actions::HostButton()) == std::optional<bool>(addressed);
     if (addressed && rows.empty()) {
         // No list, and the master has not answered: the panes' own alarm is the event that says it never will.

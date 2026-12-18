@@ -410,10 +410,6 @@ msgstr ""
 msgid "Last seen"
 msgstr ""
 
-#, c-format
-msgid "Last seen: %ds ago"
-msgstr ""
-
 msgid "Left the session."
 msgstr ""
 
@@ -450,9 +446,6 @@ msgstr ""
 
 msgid "Multivoid  -  Password"
 msgstr "Multivoid  -  密码"
-
-msgid "Multivoid  -  Server Browser"
-msgstr "Multivoid  -  服务器浏览器"
 
 msgid "Mute for me"
 msgstr "为我静音"
@@ -639,14 +632,8 @@ msgstr ""
 msgid "Select a category on the left."
 msgstr "在左侧选择类别。"
 
-msgid "Select a server"
-msgstr "选择一个服务器"
-
 msgid "Server address"
 msgstr "服务器地址"
-
-msgid "Server info:"
-msgstr "服务器信息："
 
 msgid "Server password"
 msgstr "服务器密码"
@@ -887,22 +874,6 @@ msgid "Value"
 msgstr ""
 
 msgid "Values that could not be used"
-msgstr ""
-
-#, c-format
-msgid "Version: %1$s%2$s"
-msgstr ""
-
-#, c-format
-msgid "Version: %1$s%2$s  -- built for a different game version"
-msgstr ""
-
-#, c-format
-msgid "Version: %1$s%2$s  -- the host must update"
-msgstr ""
-
-#, c-format
-msgid "Version: %1$s%2$s  -- you must update"
 msgstr ""
 
 msgid "Voice chat"

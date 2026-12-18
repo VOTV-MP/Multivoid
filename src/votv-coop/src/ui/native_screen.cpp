@@ -55,6 +55,9 @@ FLinearColor Dim()      { return Srgb(0xFF, 0xFF, 0xFF, 0.5f); }
 FLinearColor Own()      { return Srgb(0x00, 0xFF, 0x00); }
 FLinearColor Bad()      { return Srgb(0xFF, 0x00, 0x00); }
 FLinearColor Black()    { return Srgb(0x00, 0x00, 0x00); }
+FLinearColor Value()    { return Srgb(0xFF, 0xBC, 0x00); }
+FLinearColor Plain()    { return Srgb(0xFF, 0xFF, 0xFF); }
+FLinearColor CardPicked() { return Srgb(0xFF, 0x00, 0xFF); }
 
 void* ReadPtr(void* base, int32_t off) {
     return (base && off >= 0) ? *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(base) + off)
@@ -256,6 +259,7 @@ bool BuildWindowShell(void* switcher, float widthPx, float heightPx, const wchar
 
     out.box      = winBox;
     out.root     = root;
+    out.screen   = ovl;
     out.scrim    = scrim;
     out.column   = col;
     out.overlay  = winOvl;
@@ -390,6 +394,14 @@ void* AddFramedBox(void* parent, const FLinearColor& fill, float borderPx) {
             pad[0] = pad[1] = pad[2] = pad[3] = borderPx;
         }
     }
+    return box;
+}
+
+void* SpawnScrollBox(void* parent, void* barDonor) {
+    void* box = Spawn(L"ScrollBox", parent);
+    if (!box) return nullptr;
+    U::CloneStyle(box, P::off::UScrollBox_WidgetBarStyle, barDonor, P::off::UScrollBox_WidgetBarStyle,
+                  P::off::FScrollBarStyle_Size, P::off::FScrollBarStyleBrushes, 9);
     return box;
 }
 

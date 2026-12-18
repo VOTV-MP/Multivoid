@@ -36,6 +36,11 @@ msgstr ""
 msgid "%1$d of %2$d items"
 msgstr ""
 
+#: src/ui/server_browser_panels.cpp
+#, c-format
+msgid "%1$d/%2$d"
+msgstr ""
+
 #: src/ui/host_save_picker.cpp
 #, c-format
 msgid "%1$s  (day %2$d, %3$d pts)"
@@ -356,6 +361,31 @@ msgstr ""
 msgid "%1$s would take the game's key %2$s (\"%3$s\") whenever you hold %4$s (\"%5$s\")."
 msgstr ""
 
+#: src/ui/server_browser_panels.cpp
+#, c-format
+msgid "%1$s%2$s"
+msgstr ""
+
+#: src/ui/server_browser_panels.cpp
+#, c-format
+msgid "%1$s%2$s  -- built for a different game version"
+msgstr ""
+
+#: src/ui/server_browser_panels.cpp
+#, c-format
+msgid "%1$s%2$s  -- the host must update"
+msgstr ""
+
+#: src/ui/server_browser_panels.cpp
+#, c-format
+msgid "%1$s%2$s  -- the host's game is VOTV %3$s"
+msgstr ""
+
+#: src/ui/server_browser_panels.cpp
+#, c-format
+msgid "%1$s%2$s  -- you must update"
+msgstr ""
+
 #: src/ui/loading_screen.cpp
 #, c-format
 msgid "%1$u / %2$u objects"
@@ -394,6 +424,11 @@ msgstr ""
 #: src/ui/server_browser_panels.cpp
 #, c-format
 msgid "%d relayed"
+msgstr ""
+
+#: src/ui/server_browser_panels.cpp
+#, c-format
+msgid "%ds ago"
 msgstr ""
 
 #: src/ui/host_save_picker.cpp
@@ -1286,7 +1321,11 @@ msgstr ""
 msgid "Host tools"
 msgstr ""
 
-#: src/ui/host_session_settings.cpp src/ui/server_browser_panels.cpp
+#: src/ui/server_browser_panels.cpp
+msgid "Hosted with:"
+msgstr ""
+
+#: src/ui/host_session_settings.cpp
 #, c-format
 msgid "Hosted with: %s"
 msgstr ""
@@ -1409,8 +1448,7 @@ msgid "Last seen"
 msgstr ""
 
 #: src/ui/server_browser_panels.cpp
-#, c-format
-msgid "Last seen: %ds ago"
+msgid "Last seen:"
 msgstr ""
 
 #: src/ui/host_save_picker.cpp
@@ -1579,10 +1617,6 @@ msgstr ""
 
 #: src/ui/browser_input_screens.cpp
 msgid "Multivoid  -  Password"
-msgstr ""
-
-#: src/ui/server_browser_native.cpp
-msgid "Multivoid  -  Server Browser"
 msgstr ""
 
 #: src/ui/host_session_settings_build.cpp
@@ -1983,11 +2017,18 @@ msgid "Players"
 msgstr ""
 
 #: src/ui/server_browser_panels.cpp
-#, c-format
-msgid "Players already in: %s"
+msgid "Players already in:"
 msgstr ""
 
-#: src/ui/server_browser_panels.cpp src/ui/server_browser_rows.cpp
+#: src/ui/skins_panel.cpp
+msgid "Players without that pak see the default kel body instead."
+msgstr ""
+
+#: src/ui/server_browser_panels.cpp
+msgid "Players:"
+msgstr ""
+
+#: src/ui/server_browser_rows.cpp
 #, c-format
 msgid "Players: %1$d/%2$d"
 msgstr ""
@@ -2248,10 +2289,6 @@ msgstr ""
 msgid "Select a save to see its backups."
 msgstr ""
 
-#: src/ui/server_browser_panels.cpp
-msgid "Select a server"
-msgstr ""
-
 #: src/ui/cheat_items_pane.cpp
 #, c-format
 msgid "Selected: %s"
@@ -2264,10 +2301,6 @@ msgstr ""
 
 #: src/ui/browser_input_screens.cpp
 msgid "Server address"
-msgstr ""
-
-#: src/ui/server_browser_panels.cpp
-msgid "Server info:"
 msgstr ""
 
 #: src/ui/host_session_settings.cpp
@@ -3252,28 +3285,7 @@ msgid ""
 msgstr ""
 
 #: src/ui/server_browser_panels.cpp
-#, c-format
-msgid "Version: %1$s%2$s"
-msgstr ""
-
-#: src/ui/server_browser_panels.cpp
-#, c-format
-msgid "Version: %1$s%2$s  -- built for a different game version"
-msgstr ""
-
-#: src/ui/server_browser_panels.cpp
-#, c-format
-msgid "Version: %1$s%2$s  -- the host must update"
-msgstr ""
-
-#: src/ui/server_browser_panels.cpp
-#, c-format
-msgid "Version: %1$s%2$s  -- the host's game is VOTV %3$s"
-msgstr ""
-
-#: src/ui/server_browser_panels.cpp
-#, c-format
-msgid "Version: %1$s%2$s  -- you must update"
+msgid "Version:"
 msgstr ""
 
 #: src/ui/host_save_picker.cpp
@@ -3426,7 +3438,11 @@ msgstr ""
 msgid "World rules"
 msgstr ""
 
-#: src/ui/host_session_settings.cpp src/ui/server_browser_panels.cpp
+#: src/ui/server_browser_panels.cpp
+msgid "World:"
+msgstr ""
+
+#: src/ui/host_session_settings.cpp
 #, c-format
 msgid "World: %s"
 msgstr ""
