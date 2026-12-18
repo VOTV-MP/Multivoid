@@ -123,6 +123,7 @@ void StepHost(uint64_t now) {
         std::snprintf(detail, sizeof(detail), "rows=%u emotes=%u effect-emotes=%u animated-runs=%u", pr.rows,
                       pr.emotes, pr.effectEmotes, pr.animatedRuns);
         UE_LOGI("[CHAT-DRILL] host bubble: %s", detail);
+        if (pr.failed) { Fail("the bubble did not build"); return; }
         if (pr.emotes == 0) { Fail(std::string("the bubble drew no emote: ") + detail); return; }
         if (pr.effectEmotes == 0) { Fail(std::string("the bubble drew no emote effect: ") + detail); return; }
         if (pr.animatedRuns == 0) { Fail(std::string("the bubble drew no animated run: ") + detail); return; }

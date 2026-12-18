@@ -87,8 +87,8 @@ FLinearColor BodyColour() { return NS::Srgb(255, 255, 255, 235.f / 255.f); }
 FLinearColor OutlineColour() { return FLinearColor{0.f, 0.f, 0.f, 205.f / 255.f}; }
 
 // ---- the probe (ui/nameplate_bubble.h) ---------------------------------------------------------------------------------
-// One word per slot so a reader on another thread never sees a torn count: bit 31 set once seen, then emotes, effect emotes
-// and animated runs a byte each, and the row count in bits 24-27.
+// One word per slot so a reader on another thread never sees a torn count: bit 31 set once seen, bit 30 set when the build
+// failed, then emotes, effect emotes and animated runs a byte each, and the row count in bits 24-27.
 std::array<std::atomic<uint32_t>, coop::players::kMaxPeers> g_probe;
 // The line each slot's probe is armed for, as its LineKey; 0 = not armed.
 std::array<std::atomic<uint64_t>, coop::players::kMaxPeers> g_armed;
@@ -103,14 +103,14 @@ uint64_t LineKey(std::string_view line) {
     return h | 1u;
 }
 
-void Publish(const State& s, int slot) {
+void Publish(const State& s, int slot, bool failed) {
     if (slot < 0 || slot >= static_cast<int>(g_armed.size())) return;
     const size_t i = static_cast<size_t>(slot);
     const uint64_t armed = g_armed[i].load(std::memory_order_relaxed);
     if (armed == 0 || (g_probe[i].load(std::memory_order_relaxed) & 0x80000000u)) return;
     if (LineKey(s.line) != armed) return;   // another line's bubble: not the one the drill said
     const auto byte = [](unsigned v) { return static_cast<uint32_t>(std::min(v, 255u)); };
-    const uint32_t word = 0x80000000u | byte(s.emotes) | (byte(s.effectEmotes) << 8) | (byte(s.animatedRuns) << 16) |
+    const uint32_t word = 0x80000000u | (failed ? 0x40000000u : 0u) | byte(s.emotes) | (byte(s.effectEmotes) << 8) | (byte(s.animatedRuns) << 16) |
                           (std::min<uint32_t>(s.rows, 15u) << 24);
     g_probe[i].store(word, std::memory_order_relaxed);
 }
@@ -137,17 +137,24 @@ struct Builder {
 };
 
 // The piece's desired width, asked of the engine once the piece stands in the live stage (a widget that is in no live panel
-// has no Slate widget to measure). False, with the piece taken back out, when it has none.
-bool Measure(Builder& b, void* w, float& width) {
-    if (!w || !U::AddChild(b.stage, w)) return false;
+// has no Slate widget to measure). Empty, with the piece taken back out, when it measures no width (a zero-width character
+// takes no room, and is left out); Failed when it cannot be measured at all.
+enum class Measured { Ok, Empty, Failed };
+
+Measured Measure(Builder& b, void* w, float& width) {
+    if (!w || !U::AddChild(b.stage, w)) return Measured::Failed;
     U::ForceLayoutPrepass(w);
     FVector2D d{};
-    if (!U::WidgetDesiredSize(w, d) || d.X <= 0.f) {
+    if (!U::WidgetDesiredSize(w, d)) {
         U::RemoveChild(b.stage, w);
-        return false;
+        return Measured::Failed;
+    }
+    if (d.X <= 0.f) {
+        U::RemoveChild(b.stage, w);
+        return Measured::Empty;
     }
     width = d.X;
-    return true;
+    return Measured::Ok;
 }
 
 void* MakeText(Builder& b, std::string_view utf8) {
@@ -200,7 +207,9 @@ void AddWords(Builder& b, std::string_view text) {
         if (b.rowW <= 0.f && word.find_first_not_of(' ') == std::string_view::npos) continue;   // a row never starts on a space
         void* const w = MakeText(b, word);
         float width = 0.f;
-        if (!Measure(b, w, width)) { b.failed = true; return; }
+        const Measured m = Measure(b, w, width);
+        if (m == Measured::Failed) { b.failed = true; return; }
+        if (m == Measured::Empty) continue;
         if (width <= b.wrapPx) {
             if (!PlaceGroup(b, {Cell{w, width, 0.f}})) return;
             continue;
@@ -217,8 +226,9 @@ void AddWords(Builder& b, std::string_view text) {
             for (size_t k = 0; k < per && q < end; ++k) q += CharLen(q, end);
             void* const piece = MakeText(b, std::string_view(p, static_cast<size_t>(q - p)));
             float pw = 0.f;
-            if (!Measure(b, piece, pw)) { b.failed = true; return; }
-            if (!PlaceGroup(b, {Cell{piece, pw, 0.f}})) return;
+            const Measured pm = Measure(b, piece, pw);
+            if (pm == Measured::Failed) { b.failed = true; return; }
+            if (pm == Measured::Ok && !PlaceGroup(b, {Cell{piece, pw, 0.f}})) return;
             p = q;
         }
     }
@@ -236,11 +246,16 @@ void AddAnimated(Builder& b, std::string_view text, bool shake, bool rainbow) {
         while (j < text.size() && text[j] == ' ') ++j;
         std::vector<Cell> group;
         std::vector<AnimPiece> pieces;
-        for (const char* p = text.data() + i; p < text.data() + j && b.animChars + pieces.size() < kAnimChars;
-             p += CharLen(p, text.data() + j)) {
-            void* const w = MakeText(b, std::string_view(p, CharLen(p, text.data() + j)));
+        const char* const wordEnd = text.data() + j;
+        const char* p = text.data() + i;
+        while (p < wordEnd && b.animChars + pieces.size() < kAnimChars) {
+            const size_t n = CharLen(p, wordEnd);
+            void* const w = MakeText(b, std::string_view(p, n));
+            p += n;
             float width = 0.f;
-            if (!Measure(b, w, width)) { b.failed = true; return; }
+            const Measured m = Measure(b, w, width);
+            if (m == Measured::Failed) { b.failed = true; return; }
+            if (m == Measured::Empty) continue;
             group.push_back(Cell{w, width, 0.f});
             AnimPiece a;
             a.widget = w;
@@ -250,12 +265,26 @@ void AddAnimated(Builder& b, std::string_view text, bool shake, bool rainbow) {
             a.index = static_cast<int>(b.animChars + pieces.size());
             pieces.push_back(a);
         }
-        if (!PlaceGroup(b, group)) return;
-        for (const AnimPiece& a : pieces) b.s.anims.push_back(a);
-        b.animChars += static_cast<unsigned>(pieces.size());
-        size_t used = 0;
-        for (size_t k = 0; k < pieces.size(); ++k) used += CharLen(text.data() + i + used, text.data() + j);
-        i += used;
+        i = static_cast<size_t>(p - text.data());
+        // A word wider than a row is cut by its measured width, as AddWords cuts one: each part is placed as a group of its own.
+        size_t from = 0;
+        float acc = 0.f;
+        const auto place = [&](size_t end) {
+            if (!PlaceGroup(b, std::vector<Cell>(group.begin() + static_cast<std::ptrdiff_t>(from),
+                                                 group.begin() + static_cast<std::ptrdiff_t>(end))))
+                return false;
+            for (size_t k = from; k < end; ++k) b.s.anims.push_back(pieces[k]);
+            b.animChars += static_cast<unsigned>(end - from);
+            from = end;
+            acc = 0.f;
+            return true;
+        };
+        for (size_t k = 0; k < group.size(); ++k) {
+            const float cw = group[k].width + group[k].padRight;
+            if (k > from && acc + cw > b.wrapPx && !place(k)) return;
+            acc += cw;
+        }
+        if (!place(group.size())) return;
     }
 }
 
@@ -264,7 +293,10 @@ void AddEmote(Builder& b, const coop::chat_rich::Segment& seg) {
     void* const img = brush ? NS::Spawn(L"Image", b.tree) : nullptr;
     const float px = kBasePx * b.s.pref;
     float width = 0.f;
-    if (!img || !U::SetBrush(img, brush, px) || !Measure(b, img, width)) { b.failed = true; return; }
+    if (!img || !U::SetBrush(img, brush, px)) { b.failed = true; return; }
+    const Measured m = Measure(b, img, width);
+    if (m == Measured::Failed) { b.failed = true; return; }
+    if (m == Measured::Empty) return;   // an emote that takes no room is left out
     if (!PlaceGroup(b, {Cell{img, width, kEmoteGapPx * b.s.pref}})) return;
     ++b.s.emotes;
     using EE = coop::chat_rich::EmoteEffect;
@@ -282,11 +314,11 @@ void AddEmote(Builder& b, const coop::chat_rich::Segment& seg) {
 
 bool HasEmoteCb(std::string_view name, void*) { return CE::BrushFor(name) != nullptr; }
 
-// The rows of `line` built into the holder in place of what it held. A failed build leaves the holder empty.
-void Build(State& s, std::string_view line, bool plain) {
+// The rows of `line` built into the holder in place of what it held. A failed build leaves the holder empty and says false.
+bool Build(State& s, std::string_view line, bool plain) {
     void* const tree = s.tree;
     s.anims.clear();
-    s.rows = s.emotes = s.effectEmotes = s.animatedRuns = 0;
+    s.rows = s.emotes = s.effectEmotes = s.animatedRuns = s.animChars = 0;
     U::ClearChildren(s.holder);
 
     std::vector<coop::chat_rich::Segment> segs;
@@ -302,7 +334,7 @@ void Build(State& s, std::string_view line, bool plain) {
     b.tree = tree;
     b.wrapPx = kWrapPx * s.pref;
     b.stage = NS::Spawn(L"HorizontalBox", tree);
-    if (!b.stage || !U::AddChild(s.holder, b.stage)) { UE_LOGW("nameplate_bubble: the measuring stage did not build"); return; }
+    if (!b.stage || !U::AddChild(s.holder, b.stage)) { UE_LOGW("nameplate_bubble: the measuring stage did not build"); return false; }
     E::SetWidgetVisibility(b.stage, kCollapsed);
 
     for (const auto& seg : segs) {
@@ -315,7 +347,7 @@ void Build(State& s, std::string_view line, bool plain) {
         if (b.failed) UE_LOGW("nameplate_bubble: a piece of the bubble did not build or measure; no bubble for this line");
         U::ClearChildren(s.holder);
         s.anims.clear();
-        return;
+        return !b.failed;
     }
 
     void* const rowsBox = NS::Spawn(P::name::VerticalBoxClass, tree);
@@ -333,9 +365,12 @@ void Build(State& s, std::string_view line, bool plain) {
     if (!ok || !U::AddChild(s.holder, rowsBox)) {
         UE_LOGW("nameplate_bubble: the rows of the bubble did not attach; no bubble for this line");
         s.anims.clear();
-        return;
+        return false;
     }
     s.rows = static_cast<unsigned>(b.rows.size());
+    for (const AnimPiece& a : s.anims)
+        if (a.kind == AnimPiece::Kind::Char) ++s.animChars;
+    return true;
 }
 
 // ---- the tick ----------------------------------------------------------------------------------------------------------
@@ -345,11 +380,29 @@ void Hide(State& s) {
     s.vis = kCollapsed;
 }
 
-// The effects of the animated pieces, from the one clock: only these are written each tick.
-void RunEffects(const State& s) {
+// The effects run in steps of 1/30 s, and the characters animated in one step, over every bubble, are at most this many
+// (the overlay's per-frame cap of the same number): a bubble the step's budget does not reach is tried again next step.
+constexpr float kEffectHz = 30.f;
+constexpr unsigned kStepBudget = 96;
+int64_t g_budgetStep = -1;
+unsigned g_budgetUsed = 0;
+
+// The effects of the animated pieces, from the one clock, once a step: only these are written, and a colour only when its
+// 8-bit value moved.
+void RunEffects(State& s) {
+    if (s.anims.empty()) return;
     const float t = NowSec();
+    const int64_t step = static_cast<int64_t>(t * kEffectHz);
+    if (step == s.effectStep) return;
+    if (g_budgetStep != step) {
+        g_budgetStep = step;
+        g_budgetUsed = 0;
+    }
+    if (g_budgetUsed > 0 && g_budgetUsed + s.animChars > kStepBudget) return;
+    g_budgetUsed += s.animChars;
+    s.effectStep = step;
     const float amp = 1.3f * s.pref;
-    for (const AnimPiece& a : s.anims) {
+    for (AnimPiece& a : s.anims) {
         const float idx = static_cast<float>(a.index);
         switch (a.kind) {
             case AnimPiece::Kind::Char:
@@ -358,8 +411,13 @@ void RunEffects(const State& s) {
                 if (a.rainbow) {
                     float r = 1.f, g = 1.f, bl = 1.f;
                     HsvToRgb(std::fmod(t * 0.65f + idx * 0.08f, 1.f), 0.78f, 1.f, r, g, bl);
-                    E::SetTextBlockColorDispatch(a.widget, NS::Srgb(static_cast<int>(r * 255.f), static_cast<int>(g * 255.f),
-                                                                    static_cast<int>(bl * 255.f), 235.f / 255.f));
+                    const int r8 = static_cast<int>(r * 255.f), g8 = static_cast<int>(g * 255.f), b8 = static_cast<int>(bl * 255.f);
+                    const uint32_t packed = (1u << 24) | (static_cast<uint32_t>(r8) << 16) | (static_cast<uint32_t>(g8) << 8) |
+                                            static_cast<uint32_t>(b8);   // bit 24: a colour was written
+                    if (packed != a.colour) {
+                        a.colour = packed;
+                        E::SetTextBlockColorDispatch(a.widget, NS::Srgb(r8, g8, b8, 235.f / 255.f));
+                    }
                 }
                 break;
             case AnimPiece::Kind::EmoteShake: {
@@ -407,7 +465,7 @@ void Update(State& s, const coop::nameplate::Plate& pl) {
         s.emoteRev = rev;
         s.plain = plain;
         s.line.assign(pl.bubble);
-        Build(s, s.line, plain);
+        if (!Build(s, s.line, plain)) Publish(s, pl.slot, true);   // a drill armed for this line learns it will never show
     }
     if (s.rows == 0) { Hide(s); return; }
 
@@ -441,7 +499,7 @@ void Update(State& s, const coop::nameplate::Plate& pl) {
 
     // The probe's event: this tick shows the line past its pop-in with the emote table settled, so its emotes are known to be
     // emotes (a shortcode is one only once the table is up). Unarmed, which is every shipping tick, this is one atomic load.
-    if (popT >= 1.f && CE::BrushTable() != CE::BrushState::Idle) Publish(s, pl.slot);
+    if (popT >= 1.f && CE::BrushTable() != CE::BrushState::Idle) Publish(s, pl.slot, false);
 
     RunEffects(s);
 }
@@ -466,6 +524,7 @@ Probe ReadProbe(int slot) {
     if (slot < 0 || slot >= static_cast<int>(g_probe.size())) return out;
     const uint32_t w = g_probe[static_cast<size_t>(slot)].load(std::memory_order_relaxed);
     out.seen = (w & 0x80000000u) != 0;
+    out.failed = (w & 0x40000000u) != 0;
     out.emotes = w & 0xFFu;
     out.effectEmotes = (w >> 8) & 0xFFu;
     out.animatedRuns = (w >> 16) & 0xFFu;

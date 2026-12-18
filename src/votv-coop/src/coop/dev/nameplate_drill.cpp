@@ -251,6 +251,7 @@ void StepBubbleSeen(uint64_t now) {
             static_cast<unsigned long long>(g_tick), pr.rows, pr.emotes, pr.effectEmotes, pr.animatedRuns);
     Shoot("nameplate_drill_bubble", L"nameplate_drill_bubble.png");
     ui::nameplate_bubble::DisarmProbes();
+    if (pr.failed) { Say(RV::Outcome::Fail, "the bubble did not build"); return; }
     if (pr.emotes == 0) { Say(RV::Outcome::Fail, "the bubble holds no emote"); return; }
     if (pr.effectEmotes == 0) { Say(RV::Outcome::Fail, "the bubble holds no emote with an effect"); return; }
     if (pr.animatedRuns == 0) { Say(RV::Outcome::Fail, "the bubble holds no animated run"); return; }
