@@ -14,6 +14,7 @@
 #include "ue_wrap/engine/umg_build.h"
 
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <cstring>
 #include <intrin.h>  // _ReturnAddress: the sink observer names the screen that wrote a text
@@ -65,10 +66,14 @@ bool ResolveNameplateFns() {
     if (void* acc = R::FindClass(P::name::ActorComponentClass)) {
         if (!g_npTickFn) g_npTickFn = R::FindFunction(acc, P::name::SetComponentTickEnabledFn);
     }
-    if (!g_npTransMat)
+    // Three object finds that no return value waits on: asked once, since each is a name search of the whole object array.
+    static bool objectsTried = false;
+    if (!objectsTried) {
+        objectsTried = true;
         g_npTransMat = R::FindObject(P::name::Widget3DTranslucentMatName, P::name::MaterialInstanceConstantClass);
-    if (!g_npTransMatOneSided)
         g_npTransMatOneSided = R::FindObject(P::name::Widget3DTranslucentOneSidedMatName, P::name::MaterialInstanceConstantClass);
+        g_npFont = R::FindObject(P::name::FontName, P::name::FontClassName);
+    }
     // The UMG classes and the font.
     if (!g_npUserWidgetClass) g_npUserWidgetClass = R::FindClass(P::name::UserWidgetClass);
     if (!g_npWidgetTreeClass) g_npWidgetTreeClass = R::FindClass(P::name::WidgetTreeClass);
@@ -78,7 +83,6 @@ bool ResolveNameplateFns() {
     if (!g_npVBoxClass) g_npVBoxClass = R::FindClass(P::name::VerticalBoxClass);
     if (g_npVBoxClass && !g_npAddChildVBoxFn)
         g_npAddChildVBoxFn = R::FindFunction(g_npVBoxClass, P::name::AddChildToVerticalBoxFn);
-    if (!g_npFont) g_npFont = R::FindObject(P::name::FontName, P::name::FontClassName);
     if (!g_npKtlCdo) g_npKtlCdo = R::FindClassDefaultObject(P::name::KismetTextLibraryClass);
     if (g_npKtlCdo && !g_npConvFn) {
         if (void* c = R::ClassOf(g_npKtlCdo)) g_npConvFn = R::FindFunction(c, P::name::ConvStringToTextFn);
@@ -544,9 +548,21 @@ bool SetWidgetRenderOpacity(void* widget, float opacity) {
 
 bool GetViewportSize(FVector2D& out) {
     void* ctx = GetWorldContext();
-    void* cdo = R::FindClassDefaultObject(L"WidgetLayoutLibrary");
-    void* fn = cdo ? R::FindDispatchFunction(R::ClassOf(cdo), L"GetViewportSize", nullptr) : nullptr;
-    if (!ctx || !fn) return false;
+    if (!ctx) return false;
+    // The default-object lookup walks the whole object array, and the plate asks every tick: the object and the function are
+    // kept once found, and a miss is asked again after a second at the soonest. A default object never moves.
+    static void* cdo = nullptr;
+    static void* fn = nullptr;
+    static uint64_t retryAtMs = 0;
+    if (!fn) {
+        const uint64_t now = static_cast<uint64_t>(
+            std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
+        if (now < retryAtMs) return false;
+        retryAtMs = now + 1000;
+        cdo = R::FindClassDefaultObject(L"WidgetLayoutLibrary");
+        fn = cdo ? R::FindDispatchFunction(R::ClassOf(cdo), L"GetViewportSize", nullptr) : nullptr;
+        if (!fn) return false;
+    }
     ParamFrame f(fn);
     if (f.ParamOffset(L"WorldContextObject") < 0 || f.ParamOffset(L"ReturnValue") < 0) return false;
     f.Set<void*>(L"WorldContextObject", ctx);
