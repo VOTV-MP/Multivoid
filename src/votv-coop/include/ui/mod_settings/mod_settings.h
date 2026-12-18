@@ -65,15 +65,17 @@ void DevWriteThrough(bool on);
 // ---- the Binds screen's voice rows, for the drill ----
 
 // How many times each event has run: the Binds button pressed, the screen's Back pressed, the script-gate hold taken and given
-// back, the game's gen() rebuilding its list, a key given to one of our rows by a capture, and a row's own reset.
+// back, the game's gen() rebuilding its list, a key given to one of our rows by a capture, a row's own reset, and the game's own
+// Reset handler running.
 struct BindsCounts {
-    uint32_t opened = 0, exits = 0, holds = 0, releases = 0, gens = 0, captures = 0, resets = 0;
+    uint32_t opened = 0, exits = 0, holds = 0, releases = 0, gens = 0, captures = 0, resets = 0, gameResets = 0;
 };
 BindsCounts BindsSeen();
 // Dev red arm: the game's own setBind runs on our rows (the watch counts them and lets them through), so the drill can show what
 // the refusal keeps out of the game's key arrays.
 void        DevBindsNoCancel(bool on);
-bool        BindsHeld();                // the script gate is held for the Binds screen
+bool        BindsGenWatchLive();        // the script gate's watch on the game's gen() settled live
+bool        BindsHeld();              // the script gate is held for the Binds screen
 const char* BindsFailure();             // the rows were not built, and why; null while none
 bool        BindsListed();              // our area is in the screen's list and every row in it
 void*       BindsScreen();              // the ui_keybinds_C the rows were added to, or null

@@ -319,8 +319,20 @@ void Tick() {
     if (g_stepMs == 0) g_stepMs = ::GetTickCount64();
     const uint64_t bound = g_step == Step::WaitReady ? kReadyBoundMs : kBoundMs;
     if (::GetTickCount64() - g_stepMs > bound) {
-        FinishF(RV::Outcome::Invalid, "timed out waiting for %s (step %d, press %s)", StepWaits(g_step, g_press), static_cast<int>(g_step),
-                PressName(g_press));
+        // The game's Reset is told apart on the line: a press that never reached its button, or a gen() the watch did not see.
+        const MS::BindsCounts seen = MS::BindsSeen();
+        char extra[220] = "";
+        if (g_press == Press::GameReset) {
+            // The screen's click-catching overlay (shown while a row waits for a key) would take the press before the button.
+            const std::optional<uint8_t> overlay = U::WidgetVisibility(NS::DonorField(MS::BindsScreen(), L"img_overlay"));
+            std::snprintf(extra, sizeof(extra),
+                          "; the game's Reset handler fired %u times since the press, the gen watch is %s, gen ran %u times, the "
+                          "overlay's visibility is %d",
+                          seen.gameResets - g_before.gameResets, MS::BindsGenWatchLive() ? "live" : "NOT live",
+                          seen.gens - g_before.gens, overlay ? static_cast<int>(*overlay) : -1);
+        }
+        FinishF(RV::Outcome::Invalid, "timed out waiting for %s (step %d, press %s)%s", StepWaits(g_step, g_press),
+                static_cast<int>(g_step), PressName(g_press), extra);
         return;
     }
 
@@ -379,6 +391,15 @@ void Tick() {
                     enabled ? (*enabled ? "yes" : "no") : "unread", g_aim.x, g_aim.y);
             if (enabled && !*enabled) {
                 FinishF(RV::Outcome::Invalid, "%s is disabled, so a press cannot fire its handler", PressName(g_press));
+                return;
+            }
+            // A point outside the window's client area is not on the layout a player sees: nothing pressed there is this button.
+            RECT client{};
+            HWND win = GW::GameWindow();
+            if (!win || !::GetClientRect(win, &client) || g_aim.x < client.left || g_aim.x >= client.right || g_aim.y < client.top ||
+                g_aim.y >= client.bottom) {
+                FinishF(RV::Outcome::Invalid, "the press point (%ld,%ld) of %s is outside the game window's client area", g_aim.x,
+                        g_aim.y, PressName(g_press));
                 return;
             }
             g_target = w;

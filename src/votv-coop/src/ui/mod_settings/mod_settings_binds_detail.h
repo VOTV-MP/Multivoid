@@ -66,6 +66,8 @@ GateState DriveGate(const char** deadWhich);
 void OnBindsOpened();
 // The Binds screen's own Back was pressed.
 void OnBindsExit();
+// The game's own Reset handler of the Binds screen has run (it rebuilds the list with gen()).
+void OnGameReset();
 // The settings screen came up again, or went (its Back): the Binds screen is not the one shown.
 void OnSettingsMoved(const char* why);
 

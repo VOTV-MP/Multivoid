@@ -48,7 +48,8 @@ void Take(const char* why) {
     g_held = true;
     ++g_seen.holds;
     sg::Acquire(kHold);
-    UE_LOGI("%s: binds: script-gate hold TAKEN (%s)", kTag, why);
+    UE_LOGI("%s: binds: script-gate hold TAKEN (%s); the gen watch: settled=%d live=%d", kTag, why,
+            sg::NameWatchSettled(kRowGen, kTagGen) ? 1 : 0, sg::NameWatchLive(kRowGen, kTagGen) ? 1 : 0);
 }
 
 void Release(const char* why) {
@@ -186,6 +187,11 @@ void OnBindsExit() {
     Release("the Binds screen's Back was pressed");
 }
 
+void OnGameReset() {
+    ++g_seen.gameResets;
+    UE_LOGI("%s: binds: the game's Reset handler fired (held=%d, gens so far %u)", kTag, g_held ? 1 : 0, g_seen.gens);
+}
+
 void OnSettingsMoved(const char* why) { Release(why); }
 
 }  // namespace detail::binds
@@ -193,6 +199,9 @@ void OnSettingsMoved(const char* why) { Release(why); }
 void DevBindsNoCancel(bool on) { detail::binds::g_noCancel = on; }
 BindsCounts BindsSeen() { return detail::binds::g_seen; }
 bool BindsHeld() { return detail::binds::g_held; }
+bool BindsGenWatchLive() {
+    return ue_wrap::script_gate::NameWatchLive(detail::binds::kRowGen, detail::binds::kTagGen);
+}
 const char* BindsFailure() { return detail::binds::g_failure; }
 bool BindsListed() { return detail::binds::Listed(); }
 void* BindsScreen() { return detail::binds::ScreenWidget(); }

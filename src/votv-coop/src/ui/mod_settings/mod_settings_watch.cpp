@@ -43,6 +43,8 @@ UE_FACT_FN(kMsBinds, "mod_settings", L"ui_settings_C",
            L"BndEvt__button_binds_K2Node_ComponentBoundEvent_6_OnButtonClickedEvent__DelegateSignature", Declared);
 UE_FACT_FN(kMsBindsExit, "mod_settings", L"ui_keybinds_C",
            L"BndEvt__button_exit_K2Node_ComponentBoundEvent_0_OnButtonClickedEvent__DelegateSignature", Declared);
+UE_FACT_FN(kMsBindsReset, "mod_settings", L"ui_keybinds_C",
+           L"BndEvt__ui_keybinds_button_reset_K2Node_ComponentBoundEvent_1_OnButtonClickedEvent__DelegateSignature", Declared);
 UE_FACT_FN(kMsCheck, "mod_settings", L"uicomp_settingsSlot_C",
            L"BndEvt__CheckBox_vres_K2Node_ComponentBoundEvent_1_OnCheckBoxComponentStateChanged__DelegateSignature", Declared);
 UE_FACT_FN(kMsFloatSlider, "mod_settings", L"uicomp_settingsSlot_C",
@@ -121,6 +123,7 @@ void OnExitPost(void* self, void* /*function*/, void* /*params*/) {
 // The Binds button of a settings screen, and the Binds screen's own Back: the hold on the script gate is taken and given back.
 void OnBindsPost(void* /*self*/, void* /*function*/, void* /*params*/) { binds::OnBindsOpened(); }
 void OnBindsExitPost(void* /*self*/, void* /*function*/, void* /*params*/) { binds::OnBindsExit(); }
+void OnBindsResetPost(void* /*self*/, void* /*function*/, void* /*params*/) { binds::OnGameReset(); }
 void OnResetPost(void* self, void* /*function*/, void* /*params*/) {
     if (Sec().settings.Is(self)) OnReset();
 }
@@ -141,6 +144,7 @@ W g_w[] = {
     {kMsReset,       "ui_settings_C.button_reset",          &OnResetPost},
     {kMsBinds,       "ui_settings_C.button_binds",          &OnBindsPost},
     {kMsBindsExit,   "ui_keybinds_C.button_exit",           &OnBindsExitPost},
+    {kMsBindsReset,  "ui_keybinds_C.button_reset",          &OnBindsResetPost},
     {kMsCheck,       "uicomp_settingsSlot_C.checkbox",      &OnRowPost},
     {kMsFloatSlider, "uicomp_settingsSlot_C.float slider",  &OnRowPost},
     {kMsCombo,       "uicomp_settingsSlot_C.combo",         &OnComboPost},
