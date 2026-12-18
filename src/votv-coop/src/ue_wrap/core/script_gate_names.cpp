@@ -74,6 +74,8 @@ void SetEnabled(NameWatch& w, bool on) {
     w.enabled.store(on, std::memory_order_release);
 }
 
+std::atomic<JudgeObserver> g_judgeObserver{nullptr};   // [dev] set only by a drill
+
 // What a class-scoped watch's class says of its name once it is loaded: a body it declares, which the loop runs;
 // none, or a native one, which never runs through the loop, so the watch can never fire; or nothing yet, the class
 // not loaded. Game thread (the object index answers there).
@@ -105,11 +107,14 @@ void Judge(NameWatch* w) {
     const ClassAnswer a = AskClass(w->className, w->name);
     if (a == ClassAnswer::NotLoaded) return;   // unlisted again: the group's next ready asks anew
     w->judged.store(true, std::memory_order_relaxed);
-    if (a == ClassAnswer::Declared) return;
-    std::lock_guard<std::mutex> lk(g_regMutex);
-    w->state.store(static_cast<int>(NameState::Dead), std::memory_order_release);
-    SetEnabled(*w, false);
-    LogNeverFires(w->className, w->name, a);
+    const bool dead = a != ClassAnswer::Declared;
+    if (dead) {
+        std::lock_guard<std::mutex> lk(g_regMutex);
+        w->state.store(static_cast<int>(NameState::Dead), std::memory_order_release);
+        SetEnabled(*w, false);
+        LogNeverFires(w->className, w->name, a);
+    }
+    if (const JudgeObserver o = g_judgeObserver.load(std::memory_order_acquire)) o(w->className, w->name, w->tag, dead);
 }
 
 // A one-name class_ready group's ready: it runs inside the index's drain, where an object may be read and not
@@ -239,6 +244,8 @@ bool WatchName(const facts::Function& row, int tag, PreFn pre, PostFn post) {
     row.NoteUse(facts::kUseScriptGate, ok);
     return ok;
 }
+
+void DevSetJudgeObserver(JudgeObserver observer) { g_judgeObserver.store(observer, std::memory_order_release); }
 
 bool UnwatchName(const facts::Function& row, int tag, PreFn pre, PostFn post) {
     const wchar_t* cls = nullptr;

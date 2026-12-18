@@ -103,6 +103,12 @@ bool Unwatch(const facts::Resolved& fn, int tag, PreFn pre, PostFn post);
 // it native, marks the watch dead, logged, and NameWatchLive then reads false. Any thread.
 bool WatchName(const facts::Function& row, int tag, PreFn pre, PostFn post);
 
+// [dev] A drill's view of the typo judgement: told once per class-scoped watch, on the game thread, in the judge task, after
+// the watch is marked dead or confirmed (dead false: the class declares the body). The drill sets it before registering and
+// clears it with null; a function pointer only, nothing it does changes the verdict. Any thread.
+using JudgeObserver = void (*)(const wchar_t* className, const wchar_t* name, int tag, bool dead);
+void DevSetJudgeObserver(JudgeObserver observer);
+
 // Retire a name watch given its row, tag and callbacks; false when none matches. Its keyed slot stays, so the
 // probe chain stays walkable and it still counts against the table's capacity, and watching it again
 // re-enables it. Any thread.
