@@ -75,4 +75,8 @@ bool SetWidgetVisibility(void* widget, uint8_t slateVis);
 // UWidget::SetRenderOpacity: the visual half of the menu hide. Game thread.
 bool SetWidgetRenderOpacity(void* widget, float opacity);
 
+// WidgetLayoutLibrary.GetViewportSize: the pixel size of the viewport Slate lays the screens out in, for the current world.
+// False, `out` untouched, when the world or the function is unresolved. Game thread.
+bool GetViewportSize(FVector2D& out);
+
 }  // namespace ue_wrap::engine

@@ -9,6 +9,7 @@
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/types.h"
+#include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/umg_build.h"
 
 #include <windows.h>
@@ -53,6 +54,23 @@ bool SameRect(const Aim& aim, const ue_wrap::FVector2D& tl, const ue_wrap::FVect
            std::fabs(sz.X - aim.rectW) <= kRectTol && std::fabs(sz.Y - aim.rectH) <= kRectTol;
 }
 
+// The game window's client size in pixels; false without a window.
+bool ClientSize(long& w, long& h) {
+    const HWND win = coop::dev::game_window::GameWindow();
+    RECT cr{};
+    if (!win || !::GetClientRect(win, &cr)) return false;
+    w = cr.right - cr.left;
+    h = cr.bottom - cr.top;
+    return true;
+}
+
+// The viewport Slate lays out at is the client the window shows, within a pixel; a read that fails is not a match.
+bool ViewportIsClient(long cw, long ch) {
+    ue_wrap::FVector2D vp{};
+    return cw > 0 && ch > 0 && ue_wrap::engine::GetViewportSize(vp) && std::fabs(vp.X - static_cast<float>(cw)) <= 1.f &&
+           std::fabs(vp.Y - static_cast<float>(ch)) <= 1.f;
+}
+
 }  // namespace
 
 bool Move(Aim& aim, long x, long y) {
@@ -65,22 +83,36 @@ bool Move(Aim& aim, long x, long y) {
 Aimed AimAtWidget(Aim& aim, void* widget) {
     ue_wrap::FVector2D tl{}, sz{};
     if (!widget || !U::WidgetScreenRect(widget, tl, sz) || sz.X < 1.f || sz.Y < 1.f) return Aimed::Wait;   // not laid out yet
-    const bool settled = SameRect(aim, tl, sz);
+    long cw = 0, ch = 0;
+    const bool haveClient = ClientSize(cw, ch);
+    const bool settled = SameRect(aim, tl, sz) && haveClient && cw == aim.clientW && ch == aim.clientH;
     aim.haveRect = true;
     aim.rectX = tl.X;
     aim.rectY = tl.Y;
     aim.rectW = sz.X;
     aim.rectH = sz.Y;
+    aim.clientW = haveClient ? cw : -1;
+    aim.clientH = haveClient ? ch : -1;
     const Aimed a = Walk(aim, static_cast<long>(tl.X + sz.X * 0.5f), static_cast<long>(tl.Y + sz.Y * 0.5f), widget);
-    return (a == Aimed::On && !settled) ? Aimed::Wait : a;
+    if (a != Aimed::On) return a;
+    if (!settled || !ViewportIsClient(cw, ch)) return Aimed::Wait;
+    if (!aim.loggedOn) {
+        aim.loggedOn = true;
+        UE_LOGI("posted_click: on target at client (%ld,%ld) of %ldx%ld", aim.x, aim.y, cw, ch);
+    }
+    return Aimed::On;
 }
 
 bool StillOn(Aim& aim, void* widget) {
     ue_wrap::FVector2D tl{}, sz{};
-    if (widget && U::WidgetScreenRect(widget, tl, sz) && SameRect(aim, tl, sz)) return true;
-    UE_LOGI("posted_click: the widget's rect moved after the aim settled (was %.1f,%.1f %.1fx%.1f, now %.1f,%.1f %.1fx%.1f)"
-            " -- aiming again", aim.rectX, aim.rectY, aim.rectW, aim.rectH, tl.X, tl.Y, sz.X, sz.Y);
+    long cw = 0, ch = 0;
+    const bool clientSame = ClientSize(cw, ch) && cw == aim.clientW && ch == aim.clientH;
+    if (widget && U::WidgetScreenRect(widget, tl, sz) && SameRect(aim, tl, sz) && clientSame) return true;
+    UE_LOGI("posted_click: the widget's rect or the window moved after the aim settled (was %.1f,%.1f %.1fx%.1f in %ldx%ld,"
+            " now %.1f,%.1f %.1fx%.1f in %ldx%ld) -- aiming again", aim.rectX, aim.rectY, aim.rectW, aim.rectH, aim.clientW,
+            aim.clientH, tl.X, tl.Y, sz.X, sz.Y, cw, ch);
     aim.haveRect = false;
+    aim.loggedOn = false;
     return false;
 }
 
@@ -91,6 +123,7 @@ Aimed AimAtPoint(Aim& aim, float widgetX, float widgetY) {
 void Forget(Aim& aim) {
     aim.posted = false;
     aim.haveRect = false;
+    aim.loggedOn = false;
     aim.upGone = false;
     aim.downGone = false;
 }

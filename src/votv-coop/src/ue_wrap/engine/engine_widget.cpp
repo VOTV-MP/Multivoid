@@ -560,4 +560,17 @@ bool SetWidgetRenderOpacity(void* widget, float opacity) {
     return Call(widget, f);
 }
 
+bool GetViewportSize(FVector2D& out) {
+    void* ctx = GetWorldContext();
+    void* cdo = R::FindClassDefaultObject(L"WidgetLayoutLibrary");
+    void* fn = cdo ? R::FindDispatchFunction(R::ClassOf(cdo), L"GetViewportSize", nullptr) : nullptr;
+    if (!ctx || !fn) return false;
+    ParamFrame f(fn);
+    if (f.ParamOffset(L"WorldContextObject") < 0 || f.ParamOffset(L"ReturnValue") < 0) return false;
+    f.Set<void*>(L"WorldContextObject", ctx);
+    if (!Call(cdo, f)) return false;
+    out = f.Get<FVector2D>(L"ReturnValue");
+    return true;
+}
+
 }  // namespace ue_wrap::engine

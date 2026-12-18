@@ -104,18 +104,6 @@ const wchar_t* FirstParam(ParamFrame& f, const wchar_t* a, const wchar_t* b) {
     return f.ParamOffset(a) >= 0 ? a : (f.ParamOffset(b) >= 0 ? b : nullptr);
 }
 
-bool ViewportSize(void* ctx, FVector2D& out) {
-    void* cdo = nullptr;
-    void* fn = LibFn(L"WidgetLayoutLibrary", L"GetViewportSize", &cdo);
-    if (!fn) return false;
-    ParamFrame f(fn);
-    if (f.ParamOffset(L"WorldContextObject") < 0 || f.ParamOffset(L"ReturnValue") < 0) return false;
-    f.Set<void*>(L"WorldContextObject", ctx);
-    if (!ue_wrap::Call(cdo, f)) return false;
-    out = f.Get<FVector2D>(L"ReturnValue");
-    return true;
-}
-
 bool ViewportScale(void* ctx, float& out) {
     void* cdo = nullptr;
     void* fn = LibFn(L"WidgetLayoutLibrary", L"GetViewportScale", &cdo);
@@ -244,7 +232,7 @@ void ReadInputs() {
         if (::ClientToScreen(w, &o)) { g_in.ox = o.x; g_in.oy = o.y; }
     }
     void* ctx = E::GetWorldContext();
-    g_in.vp = ctx && ViewportSize(ctx, g_in.vpSize);
+    g_in.vp = E::GetViewportSize(g_in.vpSize);
     g_in.scale = ctx && ViewportScale(ctx, g_in.uiScale);
     g_in.geom = ctx && ViewportGeometry(ctx, g_in);
     if (!g_in.geom) {

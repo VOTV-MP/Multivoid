@@ -23,6 +23,8 @@ struct Aim {
     uint64_t downDrain = 0;    // ...and the game thread's drain count at that moment
     bool     haveRect = false; // the widget's screen rect as the last AimAtWidget call read it
     float    rectX = 0.f, rectY = 0.f, rectW = 0.f, rectH = 0.f;
+    long     clientW = 0, clientH = 0;   // the game window's client size as the last AimAtWidget call read it
+    bool     loggedOn = false;           // the On this aim reached has been logged
 };
 
 enum class Aimed {
@@ -33,8 +35,11 @@ enum class Aimed {
 
 // Takes the pointer from the OS if the drill does not hold it, and walks it onto `widget` (its rect's centre). On only
 // when the rect equals, within half a pixel, the one the previous call read: a screen still sliding or scaling into place
-// (an open animation) has not settled, and a pointer aimed at its rect now misses the button it settles on. A call whose
-// rect moved walks toward the new centre.
+// (an open animation) has not settled, and a pointer aimed at its rect now misses the button it settles on. The window must
+// have settled too: its client rect the same as the previous call read, and the viewport size Slate lays out at equal to
+// it within a pixel (a game that starts at its saved resolution and is then moved to the rig's size lays the screen out
+// twice); a viewport size that cannot be read is not settled. A call whose rect moved walks toward the new centre. The
+// first On of an aim logs the client size and the point.
 Aimed AimAtWidget(Aim& aim, void* widget);
 
 // The same onto a point in widget space, to within two pixels: a target that is no widget (one row above a list).
@@ -46,8 +51,8 @@ void Forget(Aim& aim);
 // A move of the held pointer to client pixel (x, y).
 bool Move(Aim& aim, long x, long y);
 
-// True while `widget`'s rect is still the one the aim settled on; when it moved this logs it and forgets the rect, so the
-// next AimAtWidget settles again.
+// True while `widget`'s rect and the window's client size are still the ones the aim settled on; when either moved this
+// logs it and forgets them, so the next AimAtWidget settles again.
 bool StillOn(Aim& aim, void* widget);
 
 enum class Pressed {
