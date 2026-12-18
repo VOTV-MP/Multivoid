@@ -124,6 +124,7 @@ ALLOWLIST = [
     "src/ui/link_format.cpp",
     "src/ui/loading_screen.cpp",
     "src/ui/mod_settings/mod_settings_binds_rows.cpp",
+    "src/ui/mod_settings/mod_settings_profile.cpp",
     "src/ui/mod_settings/mod_settings_rows.cpp",
     "src/ui/multiplayer_menu.cpp",
     "src/ui/nameplate_pane.cpp",

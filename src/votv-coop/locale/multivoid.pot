@@ -628,6 +628,10 @@ msgstr ""
 msgid "Always use the relay keeps your address from the host and the other players when you JOIN: everything goes through the relay. The server list and the relay still see it, as any internet server does. Open-port games cannot be joined this way, and an Open port game you host shows your address to whoever joins. It applies to your next connection."
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_profile.cpp
+msgid "Amber"
+msgstr ""
+
 #: src/ui/host_window_newgame.cpp
 msgid "Ambience: calm space scanning without scary signals or random events."
 msgstr ""
@@ -737,6 +741,10 @@ msgstr ""
 msgid "Bind puts an event on a key of your keyboard."
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_profile.cpp
+msgid "Blue"
+msgstr ""
+
 #: src/ui/config_review_panel.cpp
 msgid "Body skin not saved"
 msgstr ""
@@ -830,6 +838,10 @@ msgstr ""
 
 #: src/ui/nameplate_pane.cpp
 msgid "Colors your nickname wherever it shows (nameplate, chat, player list) for every other player, including players who join later. Remembered for next time."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Colours your name wherever it shows (nameplate, chat, player list) for every other player, including players who join later. Default leaves each place its own colour. Reset keeps your colour."
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
@@ -971,6 +983,10 @@ msgstr ""
 msgid "Current"
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_profile.cpp
+msgid "Custom"
+msgstr ""
+
 #: src/ui/cheat_economy_pane.cpp
 msgid "Custom amount"
 msgstr ""
@@ -995,6 +1011,10 @@ msgstr ""
 msgid "Custom server list"
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_profile.cpp
+msgid "Cyan"
+msgstr ""
+
 #: src/ui/end_reason_dialog.cpp
 msgid "DISCONNECTED"
 msgstr ""
@@ -1005,6 +1025,10 @@ msgstr ""
 
 #: src/ui/host_save_picker.cpp
 msgid "Day"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_profile.cpp
+msgid "Default"
 msgstr ""
 
 #: src/ui/dev_menu.cpp
@@ -1199,6 +1223,14 @@ msgstr ""
 msgid "Graphics API: %s"
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_profile.cpp
+msgid "Green"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_profile.cpp
+msgid "Grey"
+msgstr ""
+
 #: src/ui/player_tools_pane.cpp
 msgid "HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed."
 msgstr ""
@@ -1350,6 +1382,10 @@ msgstr ""
 msgid "How many players this server seats, you included. Applies to the next joins; players already in stay, and a lower number never removes anyone."
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "How other players see you. Its picture is drawn from the skin itself when this section opens and kept in the game folder; a skin with no picture yet shows its name. The skin changes when you press Apply. Reset keeps your skin."
+msgstr ""
+
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
 msgid "ID"
 msgstr ""
@@ -1441,6 +1477,10 @@ msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Let the players in this game use the host's cheat tools: spawn items, add or remove points and trigger events. Their requests are sent to the host, which checks and runs each one; the host's own tools are always its own. While it is on, players see Items, Economy and Events under Player tools, each use is logged on the host's machine and shown in its chat, players are offered only the safe events and no explosives, and story events and anything that moves players stay the host's alone. Off by default."
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_profile.cpp
+msgid "Lime"
 msgstr ""
 
 #: src/ui/loading_screen.cpp
@@ -1640,6 +1680,14 @@ msgstr ""
 
 #: src/ui/host_save_picker.cpp
 msgid "Name"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Name colour"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Name colour, exact (#RRGGBB)"
 msgstr ""
 
 #: src/ui/dev_menu.cpp
@@ -1877,6 +1925,10 @@ msgstr ""
 msgid "Open port shows your address to the players who join, even with Always use the relay."
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_profile.cpp
+msgid "Orange"
+msgstr ""
+
 #: src/ui/host_window_rules.cpp src/ui/world_rules_panel.cpp
 msgid "Other"
 msgstr ""
@@ -1946,6 +1998,10 @@ msgstr ""
 
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
 msgid "Ping"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_profile.cpp
+msgid "Pink"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -2040,6 +2096,10 @@ msgstr ""
 msgid "Prop"
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_profile.cpp
+msgid "Purple"
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Push to talk"
 msgstr ""
@@ -2090,6 +2150,10 @@ msgstr ""
 
 #: src/ui/hud.cpp
 msgid "Recording: the camera keeps recording when dropped."
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_profile.cpp
+msgid "Red"
 msgstr ""
 
 #: src/ui/host_save_picker.cpp
@@ -2323,7 +2387,7 @@ msgid "Show in server browser"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Show my nameplate to other players"
+msgid "Show my name above my head"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -2361,6 +2425,10 @@ msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
 msgid "Signal"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Skin"
 msgstr ""
 
 #: src/coop/player/local_body.cpp
@@ -2615,6 +2683,10 @@ msgstr ""
 
 #: src/ui/admin_panel.cpp
 msgid "The ban file has entries this version cannot read, so bans made now last until the server stops. See the log."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "The colour as six hex digits, such as #FF8900. Empty is Default. Picking a colour above fills this in."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
@@ -3417,6 +3489,10 @@ msgstr ""
 msgid "Whispering"
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_profile.cpp
+msgid "White"
+msgstr ""
+
 #: include/coop/config/config_registry_rows.inc
 msgid "Whose sleep speeds the world up. host: only the host's sleep does, as in single player, whatever the others are doing. everyone: the world speeds up only while every player is asleep, and drops back to normal speed the moment anyone is awake or joins. never: no one's sleep speeds the world up; every sleeper rests at normal speed."
 msgstr ""
@@ -3440,6 +3516,10 @@ msgstr ""
 
 #: src/coop/net/end_reason.cpp
 msgid "Wrong password."
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_profile.cpp
+msgid "Yellow"
 msgstr ""
 
 #: src/ui/custom_content_pane.cpp
@@ -4720,6 +4800,11 @@ msgstr ""
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"
 msgid "Multiplayer interface"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgctxt "settings section"
+msgid "Profile"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc

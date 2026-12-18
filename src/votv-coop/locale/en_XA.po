@@ -503,6 +503,9 @@ msgstr "[[Always use the relay is on, and this session has no relay server.]]"
 msgid "Always use the relay keeps your address from the host and the other players when you JOIN: everything goes through the relay. The server list and the relay still see it, as any internet server does. Open-port games cannot be joined this way, and an Open port game you host shows your address to whoever joins. It applies to your next connection."
 msgstr "[[Always use the relay keeps your address from the host and the other players when you JOIN: everything goes through the relay. The server list and the relay still see it, as any internet server does. Open-port games cannot be joined this way, and an Open port game you host shows your address to whoever joins. It applies to your next connection.]]"
 
+msgid "Amber"
+msgstr "[[Amber]]"
+
 msgid "Ambience: calm space scanning without scary signals or random events."
 msgstr "[[Ambience: calm space scanning without scary signals or random events.]]"
 
@@ -585,6 +588,9 @@ msgstr "[[Bind]]"
 msgid "Bind puts an event on a key of your keyboard."
 msgstr "[[Bind puts an event on a key of your keyboard.]]"
 
+msgid "Blue"
+msgstr "[[Blue]]"
+
 msgid "Body skin not saved"
 msgstr "[[Body skin not saved]]"
 
@@ -656,6 +662,9 @@ msgstr "[[Code %s -- include it in a bug report]]"
 
 msgid "Colors your nickname wherever it shows (nameplate, chat, player list) for every other player, including players who join later. Remembered for next time."
 msgstr "[[Colors your nickname wherever it shows (nameplate, chat, player list) for every other player, including players who join later. Remembered for next time.]]"
+
+msgid "Colours your name wherever it shows (nameplate, chat, player list) for every other player, including players who join later. Default leaves each place its own colour. Reset keeps your colour."
+msgstr "[[Colours your name wherever it shows (nameplate, chat, player list) for every other player, including players who join later. Default leaves each place its own colour. Reset keeps your colour.]]"
 
 msgid "Complete now"
 msgstr "[[Complete now]]"
@@ -762,6 +771,9 @@ msgstr "[[Creature]]"
 msgid "Current"
 msgstr "[[Current]]"
 
+msgid "Custom"
+msgstr "[[Custom]]"
+
 msgid "Custom amount"
 msgstr "[[Custom amount]]"
 
@@ -780,6 +792,9 @@ msgstr "[[Custom nickname color]]"
 msgid "Custom server list"
 msgstr "[[Custom server list]]"
 
+msgid "Cyan"
+msgstr "[[Cyan]]"
+
 msgid "DISCONNECTED"
 msgstr "[[DISCONNECTED]]"
 
@@ -788,6 +803,9 @@ msgstr "[[Dangerous]]"
 
 msgid "Day"
 msgstr "[[Day]]"
+
+msgid "Default"
+msgstr "[[Default]]"
 
 msgid "Developer tools are hidden. They are meant for people working on the mod."
 msgstr "[[Developer tools are hidden. They are meant for people working on the mod.]]"
@@ -937,6 +955,12 @@ msgstr "[[Gamemode:]]"
 msgid "Graphics API: %s"
 msgstr "[[Graphics API: %s]]"
 
+msgid "Green"
+msgstr "[[Green]]"
+
+msgid "Grey"
+msgstr "[[Grey]]"
+
 msgid "HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed."
 msgstr "[[HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fast, wheel changes the speed.]]"
 
@@ -1056,6 +1080,9 @@ msgstr "[[How loud other players' voices are.]]"
 msgid "How many players this server seats, you included. Applies to the next joins; players already in stay, and a lower number never removes anyone."
 msgstr "[[How many players this server seats, you included. Applies to the next joins; players already in stay, and a lower number never removes anyone.]]"
 
+msgid "How other players see you. Its picture is drawn from the skin itself when this section opens and kept in the game folder; a skin with no picture yet shows its name. The skin changes when you press Apply. Reset keeps your skin."
+msgstr "[[How other players see you. Its picture is drawn from the skin itself when this section opens and kept in the game folder; a skin with no picture yet shows its name. The skin changes when you press Apply. Reset keeps your skin.]]"
+
 msgid "ID"
 msgstr "[[ID]]"
 
@@ -1126,6 +1153,9 @@ msgstr "[[Let players whose Multivoid build differs from this server's join -- a
 
 msgid "Let the players in this game use the host's cheat tools: spawn items, add or remove points and trigger events. Their requests are sent to the host, which checks and runs each one; the host's own tools are always its own. While it is on, players see Items, Economy and Events under Player tools, each use is logged on the host's machine and shown in its chat, players are offered only the safe events and no explosives, and story events and anything that moves players stay the host's alone. Off by default."
 msgstr "[[Let the players in this game use the host's cheat tools: spawn items, add or remove points and trigger events. Their requests are sent to the host, which checks and runs each one; the host's own tools are always its own. While it is on, players see Items, Economy and Events under Player tools, each use is logged on the host's machine and shown in its chat, players are offered only the safe events and no explosives, and story events and anything that moves players stay the host's alone. Off by default.]]"
+
+msgid "Lime"
+msgstr "[[Lime]]"
 
 msgid "Loading the world"
 msgstr "[[Loading the world]]"
@@ -1278,6 +1308,12 @@ msgstr "[[NEW WORLD]]"
 
 msgid "Name"
 msgstr "[[Name]]"
+
+msgid "Name colour"
+msgstr "[[Name colour]]"
+
+msgid "Name colour, exact (#RRGGBB)"
+msgstr "[[Name colour, exact (#RRGGBB)]]"
 
 msgid "Nameplate"
 msgstr "[[Nameplate]]"
@@ -1456,6 +1492,9 @@ msgstr "[[Open port (you forward the port)]]"
 msgid "Open port shows your address to the players who join, even with Always use the relay."
 msgstr "[[Open port shows your address to the players who join, even with Always use the relay.]]"
 
+msgid "Orange"
+msgstr "[[Orange]]"
+
 msgid "Other"
 msgstr "[[Other]]"
 
@@ -1509,6 +1548,9 @@ msgstr "[[Pictures and printed models that a server's host made. Ask lists what 
 
 msgid "Ping"
 msgstr "[[Ping]]"
+
+msgid "Pink"
+msgstr "[[Pink]]"
 
 msgid "Play voices through the game's sound"
 msgstr "[[Play voices through the game's sound]]"
@@ -1583,6 +1625,9 @@ msgstr "[[Preview tile = <skin name>.png/.bmp beside the pak.]]"
 msgid "Prop"
 msgstr "[[Prop]]"
 
+msgid "Purple"
+msgstr "[[Purple]]"
+
 msgid "Push to talk"
 msgstr "[[Push to talk]]"
 
@@ -1621,6 +1666,9 @@ msgstr "[[Receiving world from the host]]"
 
 msgid "Recording: the camera keeps recording when dropped."
 msgstr "[[Recording: the camera keeps recording when dropped.]]"
+
+msgid "Red"
+msgstr "[[Red]]"
 
 msgid "Refresh"
 msgstr "[[Refresh]]"
@@ -1807,8 +1855,8 @@ msgstr "[[Show in folder]]"
 msgid "Show in server browser"
 msgstr "[[Show in server browser]]"
 
-msgid "Show my nameplate to other players"
-msgstr "[[Show my nameplate to other players]]"
+msgid "Show my name above my head"
+msgstr "[[Show my name above my head]]"
 
 msgid "Show network stats"
 msgstr "[[Show network stats]]"
@@ -1837,6 +1885,9 @@ msgstr "[[Shows a small box with the connection's ping and packet counts.]]"
 
 msgid "Signal"
 msgstr "[[Signal]]"
+
+msgid "Skin"
+msgstr "[[Skin]]"
 
 #, c-format
 msgid "Skin '%s' is not installed here -- keeping your current one"
@@ -2029,6 +2080,9 @@ msgstr "[[The address of your own server list, as host:port. It applies the next
 
 msgid "The ban file has entries this version cannot read, so bans made now last until the server stops. See the log."
 msgstr "[[The ban file has entries this version cannot read, so bans made now last until the server stops. See the log.]]"
+
+msgid "The colour as six hex digits, such as #FF8900. Empty is Default. Picking a colour above fills this in."
+msgstr "[[The colour as six hex digits, such as #FF8900. Empty is Default. Picking a colour above fills this in.]]"
 
 msgid "The connection fell too far behind and was closed."
 msgstr "[[The connection fell too far behind and was closed.]]"
@@ -2644,6 +2698,9 @@ msgstr "[[Whisper]]"
 msgid "Whispering"
 msgstr "[[Whispering]]"
 
+msgid "White"
+msgstr "[[White]]"
+
 msgid "Whose sleep speeds the world up. host: only the host's sleep does, as in single player, whatever the others are doing. everyone: the world speeds up only while every player is asleep, and drops back to normal speed the moment anyone is awake or joins. never: no one's sleep speeds the world up; every sleeper rests at normal speed."
 msgstr "[[Whose sleep speeds the world up. host: only the host's sleep does, as in single player, whatever the others are doing. everyone: the world speeds up only while every player is asleep, and drops back to normal speed the moment anyone is awake or joins. never: no one's sleep speeds the world up; every sleeper rests at normal speed.]]"
 
@@ -2662,6 +2719,9 @@ msgstr "[[World: %s]]"
 
 msgid "Wrong password."
 msgstr "[[Wrong password.]]"
+
+msgid "Yellow"
+msgstr "[[Yellow]]"
 
 msgid "Yes, forget them"
 msgstr "[[Yes, forget them]]"
@@ -3656,6 +3716,10 @@ msgstr "[[Multiplayer]]"
 msgctxt "settings section"
 msgid "Multiplayer interface"
 msgstr "[[Multiplayer interface]]"
+
+msgctxt "settings section"
+msgid "Profile"
+msgstr "[[Profile]]"
 
 msgctxt "settings section"
 msgid "Voice chat"
