@@ -5,6 +5,7 @@
 
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
@@ -17,7 +18,6 @@
 #include "ue_wrap/world/world_singleton.h"
 
 #include <atomic>
-#include <chrono>
 #include <cstdint>
 
 namespace ue_wrap::power_control {
@@ -43,8 +43,7 @@ Sys g_sys[] = {
     { 4, L"press_light", L"power_light",       -1, -1 },
 };
 std::atomic<bool> g_resolved{false};
-bool     g_layoutRefused = false;  // the class loaded but a field did not: permanent for this build
-uint64_t g_nextTryMs = 0;
+bool     g_panelOk = false;        // the panel class's own members all resolved (a miss refuses the listing)
 int32_t  g_disabledOff = -1;
 int32_t  g_waterloggedOff = -1;
 int32_t  g_offPanel = -1;          // mainGamemode_C.powerControl
@@ -92,11 +91,6 @@ ArrayMember g_servers{L"servers"};
 // The stationTurnon sound, an asset held while its slot and serial still hold it.
 CachedObjRef g_turnOnCue;
 
-uint64_t NowMs() {
-    return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::steady_clock::now().time_since_epoch()).count());
-}
-
 bool& BoolAt(void* p, int32_t off) { return *reinterpret_cast<bool*>(reinterpret_cast<char*>(p) + off); }
 
 void* ObjectField(void* obj, const wchar_t* name) {
@@ -112,55 +106,65 @@ bool CallVerb(void* p, const wchar_t* verb) {
     return p && g_resolved.load(std::memory_order_acquire) && component_calls::CallParamlessNamed(p, verb);
 }
 
+// Says the wrapper resolved, once for each listing that completes it: the panel class and the gamemode's panel slot.
+void Conclude() {
+    if (g_resolved.load(std::memory_order_acquire) || !g_panelOk || g_offPanel < 0) return;
+    g_resolved.store(true, std::memory_order_release);
+    UE_LOGI("power: resolved powerControl_C disabled@0x%04X waterlogged@0x%04X gamemode.powerControl@0x%04X",
+            g_disabledOff, g_waterloggedOff, g_offPanel);
+}
+
+// Every offset and the apply verb resolve BY NAME, and a miss refuses the wrapper rather than falling back on an
+// address this build happens to use: the lane writes bools at these offsets, so a recook that moved a field would turn
+// a fallback into a blind write. The class IS loaded here, so a miss is a fact about this game build, said once for
+// the listing.
+void Refuse(const wchar_t* what) {
+    UE_LOGE("power: %ls did not resolve on a loaded powerControl_C -- the power panel lane is OFF for this "
+            "game build (no blind writes at a stale offset)", what);
+}
+
+// The panel class's own callback (class_ready): called when it is loaded, and again each time it loads again.
+void OnPanelLoaded(void*, void* cls) {
+    g_resolved.store(false, std::memory_order_release);
+    g_panelOk = false;
+    for (auto& s : g_sys) {
+        s.pressOff = R::FindPropertyOffset(cls, s.pressName);
+        if (s.pressOff < 0) return Refuse(s.pressName);
+        s.leverOff = R::FindPropertyOffset(cls, s.leverName);  // the host runs a client's lever press through it
+        if (s.leverOff < 0) return Refuse(s.leverName);
+    }
+    const int32_t disabledOff = R::FindPropertyOffset(cls, L"disabled");
+    if (disabledOff < 0) return Refuse(L"disabled");
+    const int32_t waterloggedOff = R::FindPropertyOffset(cls, L"waterlogged");
+    if (waterloggedOff < 0) return Refuse(L"waterlogged");
+    if (!R::FindDispatchFunctionCached(cls, L"buttonsVisibility")) return Refuse(L"buttonsVisibility()");
+    if (!R::FindDispatchFunctionCached(cls, L"playSND"))
+        UE_LOGW("power: playSND not found -- a lever press mirrored from another peer is silent");
+    g_disabledOff = disabledOff;
+    g_waterloggedOff = waterloggedOff;
+    g_panelOk = true;
+    Conclude();
+}
+
+// The gamemode's own callback (class_ready): the slot that holds the panel.
+void OnGamemodeLoaded(void*, void* gmCls) {
+    g_resolved.store(false, std::memory_order_release);
+    g_offPanel = R::FindPropertyOffset(gmCls, L"powerControl");
+    if (g_offPanel < 0) Refuse(L"mainGamemode_C::powerControl");
+    for (auto& b : g_usesp) R::FindBoolProperty(gmCls, b.name, b.off, b.mask);  // the drill's reading only
+    g_offUsage = R::FindPropertyOffset(gmCls, L"powerUsage");
+    Conclude();
+}
+
 }  // namespace
 
 bool EnsureResolved() {
     if (g_resolved.load(std::memory_order_acquire)) return true;
-    if (g_layoutRefused) return false;
-    const uint64_t now = NowMs();
-    if (now < g_nextTryMs) return false;
-    g_nextTryMs = now + 1000;
-
-    void* cls = object_index::ClassByName(L"powerControl_C");
-    void* gmCls = object_index::ClassByName(P::name::GamemodeClass);
-    if (!cls || !gmCls) return false;  // not streamed in yet; retried a second later
-
-    // Every offset and the apply verb resolve BY NAME, and a miss refuses the wrapper rather than falling back
-    // on an address this build happens to use: the lane writes bools at these offsets, so a recook that moved a
-    // field would turn a fallback into a blind write. The class IS loaded here, so a miss is a fact about this
-    // game build, latched and said once.
-    auto refuse = [&](const wchar_t* what) {
-        g_layoutRefused = true;
-        UE_LOGE("power: %ls did not resolve on a loaded powerControl_C -- the power panel lane is OFF for this "
-                "game build (no blind writes at a stale offset)", what);
-        return false;
-    };
-
-    for (auto& s : g_sys) {
-        s.pressOff = R::FindPropertyOffset(cls, s.pressName);
-        if (s.pressOff < 0) return refuse(s.pressName);
-        s.leverOff = R::FindPropertyOffset(cls, s.leverName);  // the host runs a client's lever press through it
-        if (s.leverOff < 0) return refuse(s.leverName);
-    }
-    const int32_t disabledOff = R::FindPropertyOffset(cls, L"disabled");
-    if (disabledOff < 0) return refuse(L"disabled");
-    const int32_t waterloggedOff = R::FindPropertyOffset(cls, L"waterlogged");
-    if (waterloggedOff < 0) return refuse(L"waterlogged");
-    if (!R::FindDispatchFunctionCached(cls, L"buttonsVisibility")) return refuse(L"buttonsVisibility()");
-    if (!R::FindDispatchFunctionCached(cls, L"playSND"))
-        UE_LOGW("power: playSND not found -- a lever press mirrored from another peer is silent");
-    const int32_t offPanel = R::FindPropertyOffset(gmCls, L"powerControl");
-    if (offPanel < 0) return refuse(L"mainGamemode_C::powerControl");
-    for (auto& b : g_usesp) R::FindBoolProperty(gmCls, b.name, b.off, b.mask);  // the drill's reading only
-    g_offUsage = R::FindPropertyOffset(gmCls, L"powerUsage");
-
-    g_offPanel = offPanel;
-    g_disabledOff = disabledOff;
-    g_waterloggedOff = waterloggedOff;
-    g_resolved.store(true, std::memory_order_release);
-    UE_LOGI("power: resolved powerControl_C disabled@0x%04X waterlogged@0x%04X gamemode.powerControl@0x%04X",
-            disabledOff, waterloggedOff, offPanel);
-    return true;
+    static bool s_asked = false;
+    if (!s_asked)
+        s_asked = class_ready::WhenLoaded(L"powerControl_C", &OnPanelLoaded, nullptr) &&
+                  class_ready::WhenLoaded(P::name::GamemodeClass, &OnGamemodeLoaded, nullptr);
+    return g_resolved.load(std::memory_order_acquire);
 }
 
 bool IsPowerControl(void* obj) {

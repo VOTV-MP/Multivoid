@@ -3,6 +3,7 @@
 #include "ue_wrap/devices/floppy_slot.h"
 
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/log.h"
@@ -74,7 +75,7 @@ struct Desc {
     int32_t offMesh       = -1;
 
     bool     resolved  = false;
-    uint64_t nextTryMs = 0;
+    bool     asked     = false;  // class_ready was given this class (the entry is one per class, so once)
 
     facts::Resolved fnOverlap[kMaxSlotOverlapEntries] = {};
     size_t   overlapCount     = 0;
@@ -103,21 +104,23 @@ Desc* DescOf(DeviceKind kind) {
 
 void*    g_libCdo = nullptr;
 void*    g_fnFloppyFromType = nullptr;
-uint64_t g_nextLibTryMs = 0;
 
-// The same backoff every other resolve in this file has, for the same reason: FindClassDefaultObject
-// walks the object array rendering a name per entry, and an unresolvable lib_C would pay that on
-// every written box -- a whole join's worth inside one frame.
+// Runs when lib_C is loaded, and again each time it loads again (class_ready). The class's default object is made with
+// the class, so it is read here, once for the listing: a miss would otherwise be an object-array walk on every written box.
+void OnLibLoaded(void*, void* libCls) {
+    g_libCdo = R::FindClassDefaultObject(L"lib_C");
+    g_fnFloppyFromType = R::FindFunction(libCls, L"floppyFromType");
+    if (g_libCdo && g_fnFloppyFromType)
+        UE_LOGI("floppy_slot: lib_C resolved (floppyFromType=%p)", g_fnFloppyFromType);
+    else
+        UE_LOGW("floppy_slot: lib_C incomplete (cdo=%d floppyFromType=%d) -- a box's mesh is not swapped",
+                g_libCdo ? 1 : 0, g_fnFloppyFromType ? 1 : 0);
+}
+
 bool EnsureLib() {
     if (g_libCdo && g_fnFloppyFromType) return true;
-    const uint64_t now = NowMs();
-    if (now < g_nextLibTryMs) return false;
-    g_nextLibTryMs = now + 1000;
-    if (!g_libCdo) g_libCdo = R::FindClassDefaultObject(L"lib_C");
-    if (!g_fnFloppyFromType) {
-        if (void* cls = R::FindClass(L"lib_C"))
-            g_fnFloppyFromType = R::FindFunction(cls, L"floppyFromType");
-    }
+    static bool s_asked = false;
+    if (!s_asked) s_asked = class_ready::WhenLoaded(L"lib_C", &OnLibLoaded, nullptr);
     return g_libCdo && g_fnFloppyFromType;
 }
 
@@ -187,17 +190,14 @@ void MixFString(uint64_t& h, const void* base, int32_t off) {
 
 }  // namespace
 
-bool EnsureResolved(DeviceKind kind) {
-    Desc* d = DescOf(kind);
-    if (!d) return false;
-    if (d->resolved) return true;
-    const uint64_t now = NowMs();
-    if (now < d->nextTryMs) return false;
-    d->nextTryMs = now + 1000;
+namespace {
 
-    void* cls = R::FindClass(d->className);
-    if (!cls) return false;  // world not loaded yet
-
+// One device class's callback (class_ready), `ctx` the Desc of that class: called when it is loaded, and again each time
+// it loads again. A member a loaded class lacks does not appear later, so the slot stays off for that listing.
+void OnKindLoaded(void* ctx, void* cls) {
+    Desc* const d = static_cast<Desc*>(ctx);
+    d->resolved = false;
+    d->offZip = d->offNametype = d->offWidget = d->offMesh = -1;
     d->offType       = R::FindPropertyOffset(cls, L"floppyType");
     d->offReadWrites = R::FindPropertyOffset(cls, L"floppyReadwrites");
     d->offData       = R::FindPropertyOffset(cls, L"floppyData");
@@ -217,12 +217,21 @@ bool EnsureResolved(DeviceKind kind) {
                 "nametype=%d widget=%d mesh=%d) -- the slot stays off for this device",
                 d->className, d->offType, d->offReadWrites, d->offData, d->offObjectData,
                 d->offZip, d->offNametype, d->offWidget, d->offMesh);
-        return false;
+        return;
     }
     d->resolved = true;
     UE_LOGI("floppy_slot: %ls resolved (type=0x%X rw=0x%X data=0x%X json=0x%X)",
             d->className, d->offType, d->offReadWrites, d->offData, d->offObjectData);
-    return true;
+}
+
+}  // namespace
+
+bool EnsureResolved(DeviceKind kind) {
+    Desc* d = DescOf(kind);
+    if (!d) return false;
+    if (d->resolved) return true;
+    if (!d->asked) d->asked = class_ready::WhenLoaded(d->className, &OnKindLoaded, d);
+    return d->resolved;
 }
 
 size_t SlotOverlapEntryCount(DeviceKind kind) {
@@ -364,14 +373,10 @@ std::wstring ObjectDataKey(const std::wstring& json) {
 }
 
 void ResetCache() {
+    // Only the overlap entries go: they are facts rows, resolved on their own pace, and a resolved UFunction of a world's
+    // Blueprint class caller holding one past a level change would be holding it on a guess. The slot's offsets and
+    // lib_C's verb are class_ready's, set when each class loads and again when it loads again.
     for (auto& d : g_desc) {
-        d.resolved = false;
-        d.nextTryMs = 0;
-        d.offType = d.offReadWrites = d.offData = d.offObjectData = -1;
-        d.offZip = d.offNametype = d.offWidget = d.offMesh = -1;
-        // The overlap entries go with the rest: a resolved UFunction of a world's Blueprint class
-        // is cached on the same terms as this file's offsets, and a caller holding one past a
-        // level change would be holding it on a guess.
         for (auto& fn : d.fnOverlap) fn = {};
         d.overlapCount = 0;
         d.overlapResolved = false;
@@ -379,8 +384,6 @@ void ResetCache() {
         d.overlapTries = 0;
         d.overlapNextTryMs = 0;
     }
-    g_libCdo = nullptr;
-    g_fnFloppyFromType = nullptr;
 }
 
 }  // namespace ue_wrap::floppy_slot

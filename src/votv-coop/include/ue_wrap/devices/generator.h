@@ -27,9 +27,9 @@ struct Row {
     int32_t upgradeLevel = 0;
 };
 
-// Resolve generator_C's fields and verbs and the game mode's list, by name. Idempotent; false until the class
-// and the game mode have loaded (retried a second later), or for good when a field is missing (said once). Game
-// thread.
+// generator_C's fields and verbs and the game mode's list, by name, resolved by class_ready when the two classes load
+// (and again when they load again). False until both have, and for the listing of a class with a field missing (said
+// once). Game thread.
 bool EnsureResolved();
 
 // gamemode.generators in index order, a null where a slot is empty or its actor dead, so a position names the

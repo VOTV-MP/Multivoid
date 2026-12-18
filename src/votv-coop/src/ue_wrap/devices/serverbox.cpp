@@ -18,7 +18,6 @@
 #include "ue_wrap/engine/hit_result.h"
 #include "ue_wrap/engine/world_identity.h"
 
-#include <chrono>
 #include <cstring>
 
 namespace ue_wrap::serverbox {
@@ -30,42 +29,14 @@ namespace P = profile;
 using field_io::TArrayView;
 using field_io::ReadFStringAt;
 
-uint64_t NowMs() {
-    return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::steady_clock::now().time_since_epoch()).count());
-}
-
-// Every group latches after this many passes that had the class in hand and still came up short:
-// a member missing from a loaded class does not appear later, so the retry is only worth the
-// window where the class itself is still loading, and a pass that keeps warning is a warning once
-// a second forever.
-constexpr int kMaxPostClassAttempts = 5;
-
 int32_t g_offName   = -1;
 void*   g_fnProcess = nullptr;  // pocessFloppy
 void*   g_fnEject   = nullptr;  // ejectFloppy
 bool     g_resolved = false;
-bool     g_verbsLatchedOff = false;
-int      g_verbAttempts = 0;
-uint64_t g_nextTryMs = 0;
 
 // The box list resolves on its own: the break-and-fix lane wants the boxes and nothing else, so a
 // slot field this wrapper cannot find must not cost it the list.
 int32_t  g_offServers = -1;  // mainGamemode_C.servers
-
-// Runs when the gamemode class is loaded, and again each time it loads again (class_ready). A member a loaded class
-// lacks does not appear later, so a miss waits for the next load.
-void OnGamemodeLoaded(void*, void* gmCls) {
-    g_offServers = R::FindPropertyOffset(gmCls, L"servers");
-    if (g_offServers >= 0) UE_LOGI("serverbox: server list resolved (servers=0x%X)", g_offServers);
-}
-
-bool EnsureServersResolved() {
-    if (g_offServers >= 0) return true;
-    static bool s_asked = false;
-    if (!s_asked) s_asked = class_ready::WhenLoaded(P::name::GamemodeClass, &OnGamemodeLoaded, nullptr);
-    return g_offServers >= 0;
-}
 
 // ---- break state: the gamemode's three totals, the box's flag, and its re-skin ----------------
 
@@ -76,46 +47,116 @@ int32_t g_offIsBroken = -1;  // serverBox_C.IsBroken, byte offset
 uint8_t g_maskIsBroken = 0;  // ...and its FBoolProperty real bit
 void*   g_fnCheck = nullptr; // serverBox_C::check()
 bool     g_breakResolved = false;
-bool     g_breakLatchedOff = false;
-int      g_breakAttempts = 0;
-uint64_t g_nextBreakTryMs = 0;
 
 bool BreakGroupComplete() {
     return g_offBroken >= 0 && g_offEffCalc >= 0 && g_offEffDownl >= 0 && g_offIsBroken >= 0 &&
            g_maskIsBroken != 0 && g_fnCheck != nullptr;
 }
 
+// ---- repair: the box's damage flag and verbs, and the gamemode's minigame widget ------------------
+
+int32_t  g_offDamaged = -1;        // serverBox_C.damaged, byte offset
+uint8_t  g_maskDamaged = 0;        // ...and its real bit
+int32_t  g_offMinigame = -1;       // serverBox_C.minigame (int)
+void*    g_fnFix = nullptr;        // serverBox_C::fix()
+void*    g_fnBreakServer = nullptr;  // serverBox_C::breakServer()
+int32_t  g_offGmWidget = -1;       // mainGamemode_C.serverMinigame
+bool     g_repairResolved = false;
+
+bool RepairGroupComplete() {
+    return g_offDamaged >= 0 && g_maskDamaged != 0 && g_offMinigame >= 0 && g_fnFix && g_fnBreakServer &&
+           g_offGmWidget >= 0;
+}
+
+// Says each group resolved, once for each listing that completes it: the gamemode and the box both arrive here. A
+// group a loaded class lacks a member of stays off for that listing (a member does not appear later), said by the
+// callback that read the miss.
+void Conclude() {
+    if (!g_resolved && g_offName >= 0 && g_fnProcess && g_fnEject) {
+        g_resolved = true;
+        UE_LOGI("serverbox: resolved (name=0x%X insert=%p eject=%p)", g_offName, g_fnProcess, g_fnEject);
+    }
+    if (!g_breakResolved && BreakGroupComplete()) {
+        g_breakResolved = true;
+        UE_LOGI("serverbox: break state resolved (broken=0x%X eff=0x%X/0x%X IsBroken=0x%X "
+                "mask=0x%02X check=yes)", g_offBroken, g_offEffCalc, g_offEffDownl, g_offIsBroken,
+                g_maskIsBroken);
+    }
+    if (!g_repairResolved && RepairGroupComplete()) {
+        g_repairResolved = true;
+        UE_LOGI("serverbox: repair group resolved (damaged=0x%X mask=0x%02X minigame=0x%X widget=0x%X)", g_offDamaged,
+                g_maskDamaged, g_offMinigame, g_offGmWidget);
+    }
+}
+
+// Runs when the gamemode class is loaded, and again each time it loads again (class_ready). The two groups below read the
+// gamemode and the box classes each from its own callback, so neither keeps the other's class pointer.
+void OnGamemodeLoaded(void*, void* gmCls) {
+    g_breakResolved = g_repairResolved = false;
+    g_offServers = R::FindPropertyOffset(gmCls, L"servers");
+    if (g_offServers >= 0) UE_LOGI("serverbox: server list resolved (servers=0x%X)", g_offServers);
+    g_offBroken   = R::FindPropertyOffset(gmCls, L"brokenServers");
+    g_offEffCalc  = R::FindPropertyOffset(gmCls, L"serverEfficiency_calc");
+    g_offEffDownl = R::FindPropertyOffset(gmCls, L"serverEfficiency_downl");
+    g_offGmWidget = R::FindPropertyOffset(gmCls, L"serverMinigame");
+    if (g_offBroken < 0 || g_offEffCalc < 0 || g_offEffDownl < 0)
+        UE_LOGW("serverbox: break state INCOMPLETE on the gamemode (broken=0x%X eff=0x%X/0x%X) -- off for this "
+                "listing; game version mismatch?", g_offBroken, g_offEffCalc, g_offEffDownl);
+    if (g_offGmWidget < 0)
+        UE_LOGW("serverbox: repair group INCOMPLETE on the gamemode (widget=0x%X) -- off for this listing", g_offGmWidget);
+    Conclude();
+}
+
+// The box class's own callback (class_ready): the verbs, the break flag and the repair members.
+void OnBoxLoaded(void*, void* sbCls) {
+    g_resolved = g_breakResolved = g_repairResolved = false;
+    g_offName   = R::FindPropertyOffset(sbCls, L"name");
+    g_fnProcess = R::FindFunction(sbCls, L"pocessFloppy");
+    g_fnEject   = R::FindFunction(sbCls, L"ejectFloppy");
+    // No offset fallbacks: an unresolved member here means the class is not the one this wrapper
+    // was written against, and a guessed offset would write into whatever now lives there.
+    if (g_offName < 0 || !g_fnProcess || !g_fnEject)
+        UE_LOGW("serverbox: resolution incomplete (name=%d pocessFloppy=%p ejectFloppy=%p) -- the box's verbs stay "
+                "off; game version mismatch?", g_offName, g_fnProcess, g_fnEject);
+
+    g_offIsBroken = -1;
+    g_maskIsBroken = 0;
+    R::FindBoolProperty(sbCls, L"IsBroken", g_offIsBroken, g_maskIsBroken);
+    g_fnCheck = R::FindFunction(sbCls, L"check");
+    if (g_offIsBroken < 0 || g_maskIsBroken == 0 || !g_fnCheck)
+        UE_LOGW("serverbox: break state INCOMPLETE on the box (IsBroken=0x%X check=%s) -- off for this listing; game "
+                "version mismatch?", g_offIsBroken, g_fnCheck ? "yes" : "no");
+
+    g_offDamaged = -1;
+    g_maskDamaged = 0;
+    R::FindBoolProperty(sbCls, L"damaged", g_offDamaged, g_maskDamaged);
+    g_offMinigame = R::FindPropertyOffset(sbCls, L"minigame");
+    g_fnFix = R::FindFunction(sbCls, L"fix");
+    g_fnBreakServer = R::FindFunction(sbCls, L"breakServer");
+    if (g_offDamaged < 0 || g_maskDamaged == 0 || g_offMinigame < 0 || !g_fnFix || !g_fnBreakServer)
+        UE_LOGW("serverbox: repair group INCOMPLETE on the box (damaged=0x%X minigame=0x%X fix=%s break=%s) -- off for "
+                "this listing", g_offDamaged, g_offMinigame, g_fnFix ? "yes" : "no", g_fnBreakServer ? "yes" : "no");
+    Conclude();
+}
+
+// Asks for both classes once; the callbacks above answer when each loads.
+void AskClasses() {
+    static bool s_asked = false;
+    if (!s_asked)
+        s_asked = class_ready::WhenLoaded(P::name::GamemodeClass, &OnGamemodeLoaded, nullptr) &&
+                  class_ready::WhenLoaded(L"serverBox_C", &OnBoxLoaded, nullptr);
+}
+
+bool EnsureServersResolved() {
+    AskClasses();
+    return g_offServers >= 0;
+}
+
 }  // namespace
 
 bool EnsureResolved() {
-    if (g_resolved) return true;
-    if (g_verbsLatchedOff) return false;
-    const uint64_t now = NowMs();
-    if (now < g_nextTryMs) return false;
-    g_nextTryMs = now + 1000;
-
-    void* cls = R::FindClass(L"serverBox_C");
-    if (!cls) return false;  // world not loaded yet
-
-    g_offName   = R::FindPropertyOffset(cls, L"name");
-    g_fnProcess = R::FindFunction(cls, L"pocessFloppy");
-    g_fnEject   = R::FindFunction(cls, L"ejectFloppy");
-
-    // No offset fallbacks: an unresolved member here means the class is not the one this wrapper
-    // was written against, and a guessed offset would write into whatever now lives there.
-    if (g_offName < 0 || !g_fnProcess || !g_fnEject) {
-        if (++g_verbAttempts >= kMaxPostClassAttempts) {
-            g_verbsLatchedOff = true;
-            UE_LOGW("serverbox: resolution incomplete after %d passes (name=%d pocessFloppy=%p "
-                    "ejectFloppy=%p) -- the box's verbs stay off; game version mismatch?",
-                    g_verbAttempts, g_offName, g_fnProcess, g_fnEject);
-        }
-        return false;
-    }
-    g_resolved = true;
-    UE_LOGI("serverbox: resolved (name=0x%X insert=%p eject=%p)", g_offName, g_fnProcess,
-            g_fnEject);
-    return true;
+    AskClasses();
+    return g_resolved;
 }
 
 size_t ReadServers(std::vector<void*>& out) {
@@ -152,36 +193,8 @@ bool CallEjectFloppy(void* box) {
 }
 
 bool EnsureBreakResolved() {
-    if (g_breakResolved) return true;
-    if (g_breakLatchedOff) return false;
-    const uint64_t now = NowMs();
-    if (now < g_nextBreakTryMs) return false;
-    g_nextBreakTryMs = now + 2000;
-
-    void* gmCls = R::FindClass(P::name::GamemodeClass);
-    void* sbCls = R::FindClass(L"serverBox_C");
-    if (!gmCls || !sbCls) return false;  // world not loaded yet
-
-    if (g_offBroken   < 0) g_offBroken   = R::FindPropertyOffset(gmCls, L"brokenServers");
-    if (g_offEffCalc  < 0) g_offEffCalc  = R::FindPropertyOffset(gmCls, L"serverEfficiency_calc");
-    if (g_offEffDownl < 0) g_offEffDownl = R::FindPropertyOffset(gmCls, L"serverEfficiency_downl");
-    if (g_offIsBroken < 0) R::FindBoolProperty(sbCls, L"IsBroken", g_offIsBroken, g_maskIsBroken);
-    if (!g_fnCheck) g_fnCheck = R::FindFunction(sbCls, L"check");
-
-    if (BreakGroupComplete()) {
-        g_breakResolved = true;
-        UE_LOGI("serverbox: break state resolved (broken=0x%X eff=0x%X/0x%X IsBroken=0x%X "
-                "mask=0x%02X check=yes)", g_offBroken, g_offEffCalc, g_offEffDownl, g_offIsBroken,
-                g_maskIsBroken);
-        return true;
-    }
-    if (++g_breakAttempts >= kMaxPostClassAttempts) {
-        g_breakLatchedOff = true;
-        UE_LOGW("serverbox: break state INCOMPLETE after %d passes (broken=0x%X IsBroken=0x%X "
-                "check=%s) -- latched off; game version mismatch?", g_breakAttempts, g_offBroken,
-                g_offIsBroken, g_fnCheck ? "yes" : "no");
-    }
-    return false;
+    AskClasses();
+    return g_breakResolved;
 }
 
 bool ReadIsBroken(void* box) {
@@ -225,16 +238,6 @@ bool WriteAggregates(const Aggregates& in) {
 // ---- repair ------------------------------------------------------------------------------------------
 
 namespace {
-int32_t  g_offDamaged = -1;        // serverBox_C.damaged, byte offset
-uint8_t  g_maskDamaged = 0;        // ...and its real bit
-int32_t  g_offMinigame = -1;       // serverBox_C.minigame (int)
-void*    g_fnFix = nullptr;        // serverBox_C::fix()
-void*    g_fnBreakServer = nullptr;  // serverBox_C::breakServer()
-int32_t  g_offGmWidget = -1;       // mainGamemode_C.serverMinigame
-bool     g_repairResolved = false;
-bool     g_repairLatchedOff = false;
-int      g_repairAttempts = 0;
-uint64_t g_nextRepairTryMs = 0;
 
 void* RepairWidget() {
     void* gm = world_singleton::Gamemode();
@@ -245,33 +248,8 @@ void* RepairWidget() {
 }  // namespace
 
 bool EnsureRepairResolved() {
-    if (g_repairResolved) return true;
-    if (g_repairLatchedOff) return false;
-    const uint64_t now = NowMs();
-    if (now < g_nextRepairTryMs) return false;
-    g_nextRepairTryMs = now + 2000;
-    void* gmCls = R::FindClass(P::name::GamemodeClass);
-    void* sbCls = R::FindClass(L"serverBox_C");
-    if (!gmCls || !sbCls) return false;  // world not loaded yet
-    if (g_offDamaged < 0) R::FindBoolProperty(sbCls, L"damaged", g_offDamaged, g_maskDamaged);
-    if (g_offMinigame < 0) g_offMinigame = R::FindPropertyOffset(sbCls, L"minigame");
-    if (!g_fnFix) g_fnFix = R::FindFunction(sbCls, L"fix");
-    if (!g_fnBreakServer) g_fnBreakServer = R::FindFunction(sbCls, L"breakServer");
-    if (g_offGmWidget < 0) g_offGmWidget = R::FindPropertyOffset(gmCls, L"serverMinigame");
-    if (g_offDamaged >= 0 && g_maskDamaged != 0 && g_offMinigame >= 0 && g_fnFix && g_fnBreakServer &&
-        g_offGmWidget >= 0) {
-        g_repairResolved = true;
-        UE_LOGI("serverbox: repair group resolved (damaged=0x%X mask=0x%02X minigame=0x%X widget=0x%X)", g_offDamaged,
-                g_maskDamaged, g_offMinigame, g_offGmWidget);
-        return true;
-    }
-    if (++g_repairAttempts >= kMaxPostClassAttempts) {
-        g_repairLatchedOff = true;
-        UE_LOGW("serverbox: repair group INCOMPLETE after %d passes (damaged=0x%X minigame=0x%X fix=%s break=%s "
-                "widget=0x%X) -- latched off", g_repairAttempts, g_offDamaged, g_offMinigame, g_fnFix ? "yes" : "no",
-                g_fnBreakServer ? "yes" : "no", g_offGmWidget);
-    }
-    return false;
+    AskClasses();
+    return g_repairResolved;
 }
 
 bool ReadRepairState(void* box, RepairState& out) {

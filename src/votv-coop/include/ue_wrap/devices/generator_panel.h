@@ -25,8 +25,9 @@ struct Puzzle {
     uint8_t rotators[kRotators] = {};     // a quarter turn a step, 0..3
 };
 
-// Resolve transformerMGPanel_C's fields and verbs by name. Idempotent; false until the class has loaded (retried
-// a second later), or for good when a field is missing (said once). Game thread.
+// transformerMGPanel_C's fields and verbs by name, resolved by class_ready when the panel and generator classes load
+// (and again when they load again). False until both have, and for the listing of a class with a field missing (said
+// once). Game thread.
 bool EnsureResolved();
 
 // The generator's panel (its `panelObj`), live, or null. Game thread.

@@ -50,7 +50,7 @@ struct Content {
     std::vector<std::wstring> data;        // the disc's data rows
 };
 
-// Resolve one kind's class and members. Retried on a backoff until the world is up; true once
+// One kind's class and members, resolved by class_ready when the class loads (and again when it loads again); true once
 // every member this kind declares is in hand. Resolution is per kind, so a device the world has
 // not placed cannot cost the other one its slot.
 bool EnsureResolved(DeviceKind kind);
@@ -95,7 +95,8 @@ bool ClearSlot(DeviceKind kind, void* device);
 // which is what a blank or a cut JSON reads, and the eject then keeps the key it minted.
 std::wstring ObjectDataKey(const std::wstring& json);
 
-// Level change: the classes, offsets and functions are world-scoped.
+// Level change: drops the overlap entries (facts rows, resolved on their own pace). The classes, offsets and lib_C's
+// verb are class_ready's and are not dropped.
 void ResetCache();
 
 }  // namespace ue_wrap::floppy_slot

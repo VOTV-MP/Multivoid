@@ -6,8 +6,8 @@
 // addresses a box by: the level places the boxes, so both peers build the same ordering.
 //
 // Resolution comes in three independent groups -- the verbs, the box list, and the break state --
-// each on its own backoff (the box list on class_ready: when the gamemode class loads) and its own latch. A member one group
-// cannot find must not cost the others theirs: a lane that only wants the boxes is not a lane that wants pocessFloppy.
+// each set by class_ready when its classes load (and again when they load again), and each answering for itself. A member
+// one group cannot find must not cost the others theirs: a lane that only wants the boxes is not a lane that wants pocessFloppy.
 //
 // No network logic, no coop state (principle 7). Game thread only.
 
@@ -22,7 +22,7 @@
 
 namespace ue_wrap::serverbox {
 
-// Resolve the box class, its label and the two verbs. Retried on a backoff until the world is up;
+// The box class, its label and the two verbs, resolved when the class loads;
 // true once every member is in hand. The box LIST resolves separately, so a renamed member cannot
 // take the list away from the lane that only wants the boxes. The SLOT the box holds a disc in is
 // the same one every such device has, and lives in ue_wrap/devices/floppy_slot.
@@ -58,9 +58,8 @@ struct Aggregates {
 };
 
 // Resolve the break group: the three gamemode totals, the box's IsBroken bool with its real bit,
-// and check(). Retried on a backoff; after a capped number of passes with the classes already in
-// hand it latches OFF with one warning, since an offset that is not there on a loaded class will
-// not appear later and a guessed one would write into whatever now lives at it.
+// and check(). A member missing from a loaded class stays off for that listing, with one warning, since an offset
+// that is not there on a loaded class will not appear later and a guessed one would write into whatever now lives at it.
 bool EnsureBreakResolved();
 
 // The box's own break flag, raw -- the field the break and fix verbs set and check() re-skins
@@ -80,10 +79,10 @@ bool WriteAggregates(const Aggregates& in);
 
 // ---- repair ------------------------------------------------------------------------------------------
 
-// The repair group, on its own latch: the box's `damaged` flag (a break that came from damage; the
+// The repair group, answering for itself: the box's `damaged` flag (a break that came from damage; the
 // minigame pays no points for it), its `minigame` type (rolled inside breakServer; the gamemode's widget
 // enters with it), its fix and breakServer verbs, and the gamemode's one repair widget (serverMinigame,
-// a ui_serverMinigame_C whose end(true) calls fix). Retried on a backoff, latched off with one warning.
+// a ui_serverMinigame_C whose end(true) calls fix). A member missing from a loaded class stays off for that listing, with one warning.
 bool EnsureRepairResolved();
 
 struct RepairState {

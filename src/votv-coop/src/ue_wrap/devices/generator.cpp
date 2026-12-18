@@ -6,6 +6,7 @@
 #include "ue_wrap/actors/item_spawn.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/log.h"
@@ -17,7 +18,6 @@
 #include "ue_wrap/engine/hit_result.h"
 #include "ue_wrap/world/world_singleton.h"
 
-#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <string>
@@ -29,8 +29,7 @@ namespace R = reflection;
 namespace P = profile;
 
 bool     g_resolved = false;
-bool     g_refused = false;       // the class loaded but a field did not: permanent for this build
-uint64_t g_nextTryMs = 0;
+bool     g_membersOk = false;     // generator_C's own members all resolved (a miss refuses the listing)
 int32_t  g_offList = -1;          // mainGamemode_C.generators
 int32_t  g_offBroken = -1;
 uint8_t  g_maskBroken = 0;
@@ -52,11 +51,6 @@ int32_t  g_offPanelObj = -1;      // panelObj, the drill's puzzle shortcut
 int32_t  g_offTurnOn = -1;        // turnon, the drill's read of the last cue
 
 constexpr const wchar_t* kVerbs[] = { L"break", L"fullFix", L"damage", L"update", L"updUpgrades" };
-
-uint64_t NowMs() {
-    return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::steady_clock::now().time_since_epoch()).count());
-}
 
 bool ReadBit(void* obj, int32_t off, uint8_t mask) {
     return (*(reinterpret_cast<const uint8_t*>(obj) + off) & mask) != 0;
@@ -89,43 +83,50 @@ bool RunCompletionTrigger(void* gen) {
     return fn && f.valid() && f.Set<void*>(L"owner", gen) && f.Set<int32_t>(L"index", 0) && Call(trigger, f);
 }
 
-}  // namespace
+// Says the wrapper resolved, once for each listing that completes it: the generator class and the gamemode's list.
+void Conclude() {
+    if (g_resolved || !g_membersOk || g_offList < 0) return;
+    g_resolved = true;
+    UE_LOGI("generator: resolved list@0x%X isBroken@0x%X/%02X cyc@0x%X/%02X cycle@0x%X upgradeLevel@0x%X "
+            "button_activate@0x%X triggerWhenCompleted@0x%X upgradeRoot@0x%X", g_offList, g_offBroken, g_maskBroken,
+            g_offCyc, g_maskCyc, g_offCycle, g_offUpgrade, g_offButton, g_offTrigger, g_offUpgradeRoot);
+}
 
-bool EnsureResolved() {
-    if (g_resolved) return true;
-    if (g_refused) return false;
-    const uint64_t now = NowMs();
-    if (now < g_nextTryMs) return false;
-    g_nextTryMs = now + 1000;
-    void* cls = object_index::ClassByName(L"generator_C");
-    void* gmCls = object_index::ClassByName(P::name::GamemodeClass);
-    if (!cls || !gmCls) return false;  // not streamed in yet; retried a second later
+// A miss on a loaded class refuses the wrapper for that listing, said once (a loaded class gains no member later).
+void Refuse(const wchar_t* what) {
+    UE_LOGE("generator: %ls did not resolve on a loaded generator_C -- the grid's generator rows are OFF for "
+            "this game build", what);
+}
 
-    // Every offset and verb resolves BY NAME; a miss on a loaded class refuses the wrapper for the process.
-    auto refuse = [&](const wchar_t* what) {
-        g_refused = true;
-        UE_LOGE("generator: %ls did not resolve on a loaded generator_C -- the grid's generator rows are OFF for "
-                "this game build", what);
-        return false;
-    };
-    const int32_t offList = R::FindPropertyOffset(gmCls, L"generators");
-    if (offList < 0) return refuse(L"mainGamemode_C::generators");
+// The gamemode's own callback (class_ready): the list of generators.
+void OnGamemodeLoaded(void*, void* gmCls) {
+    g_resolved = false;
+    g_offList = R::FindPropertyOffset(gmCls, L"generators");
+    if (g_offList < 0) Refuse(L"mainGamemode_C::generators");
+    Conclude();
+}
+
+// The generator class's own callback (class_ready): called when it is loaded, and again each time it loads again.
+// Every offset and verb resolves BY NAME.
+void OnGeneratorLoaded(void*, void* cls) {
+    g_resolved = false;
+    g_membersOk = false;
     int32_t offBroken = -1, offCyc = -1;
     uint8_t maskBroken = 0, maskCyc = 0;
-    if (!R::FindBoolProperty(cls, L"isBroken", offBroken, maskBroken)) return refuse(L"isBroken");
-    if (!R::FindBoolProperty(cls, L"cyc", offCyc, maskCyc)) return refuse(L"cyc");
+    if (!R::FindBoolProperty(cls, L"isBroken", offBroken, maskBroken)) return Refuse(L"isBroken");
+    if (!R::FindBoolProperty(cls, L"cyc", offCyc, maskCyc)) return Refuse(L"cyc");
     const int32_t offCycle = R::FindPropertyOffset(cls, L"cycle");
-    if (offCycle < 0) return refuse(L"cycle");
+    if (offCycle < 0) return Refuse(L"cycle");
     const int32_t offUpgrade = R::FindPropertyOffset(cls, L"upgradeLevel");
-    if (offUpgrade < 0) return refuse(L"upgradeLevel");
+    if (offUpgrade < 0) return Refuse(L"upgradeLevel");
     const int32_t offButton = R::FindPropertyOffset(cls, L"button_activate");
-    if (offButton < 0) return refuse(L"button_activate");
+    if (offButton < 0) return Refuse(L"button_activate");
     const int32_t offTrigger = R::FindPropertyOffset(cls, L"triggerWhenCompleted");
-    if (offTrigger < 0) return refuse(L"triggerWhenCompleted");
+    if (offTrigger < 0) return Refuse(L"triggerWhenCompleted");
     const int32_t offUpgradeRoot = R::FindPropertyOffset(cls, L"upgradeRoot");
-    if (offUpgradeRoot < 0) return refuse(L"upgradeRoot");
+    if (offUpgradeRoot < 0) return Refuse(L"upgradeRoot");
     for (const wchar_t* verb : kVerbs)
-        if (!R::FindDispatchFunctionCached(cls, verb)) return refuse(verb);
+        if (!R::FindDispatchFunctionCached(cls, verb)) return Refuse(verb);
     // The drill's reads only: a miss leaves its press, its shortcut or its cue unavailable, not the lane.
     R::FindBoolProperty(cls, L"lookAtButton", g_offLookButton, g_maskLookButton);
     R::FindBoolProperty(cls, L"lookAtUpgrade", g_offLookUpgrade, g_maskLookUpgrade);
@@ -134,7 +135,6 @@ bool EnsureResolved() {
     g_offPanelObj = R::FindPropertyOffset(cls, L"panelObj");
     g_offTurnOn = R::FindPropertyOffset(cls, L"turnon");
 
-    g_offList = offList;
     g_offBroken = offBroken;  g_maskBroken = maskBroken;
     g_offCyc = offCyc;        g_maskCyc = maskCyc;
     g_offCycle = offCycle;
@@ -142,11 +142,19 @@ bool EnsureResolved() {
     g_offButton = offButton;
     g_offTrigger = offTrigger;
     g_offUpgradeRoot = offUpgradeRoot;
-    g_resolved = true;
-    UE_LOGI("generator: resolved list@0x%X isBroken@0x%X/%02X cyc@0x%X/%02X cycle@0x%X upgradeLevel@0x%X "
-            "button_activate@0x%X triggerWhenCompleted@0x%X upgradeRoot@0x%X", offList, offBroken, maskBroken, offCyc,
-            maskCyc, offCycle, offUpgrade, offButton, offTrigger, offUpgradeRoot);
-    return true;
+    g_membersOk = true;
+    Conclude();
+}
+
+}  // namespace
+
+bool EnsureResolved() {
+    if (g_resolved) return true;
+    static bool s_asked = false;
+    if (!s_asked)
+        s_asked = class_ready::WhenLoaded(L"generator_C", &OnGeneratorLoaded, nullptr) &&
+                  class_ready::WhenLoaded(P::name::GamemodeClass, &OnGamemodeLoaded, nullptr);
+    return g_resolved;
 }
 
 namespace {

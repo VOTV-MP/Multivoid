@@ -16,9 +16,9 @@
 
 namespace ue_wrap::power_control {
 
-// Resolve powerControl_C's five breakers, disabled, waterlogged and the apply verb, all by name; a miss on a loaded
-// class refuses the wrapper for the process (no write at a stale offset). Idempotent; a class not loaded yet is
-// asked again a second later. Game thread.
+// powerControl_C's five breakers, disabled, waterlogged and the apply verb, all by name, resolved by class_ready when
+// the panel and gamemode classes load (and again when they load again); a miss on a loaded class refuses the wrapper
+// for that listing (no write at a stale offset). Game thread.
 bool EnsureResolved();
 
 // True iff `obj`'s class is powerControl_C or a subclass. False if not yet resolved.
