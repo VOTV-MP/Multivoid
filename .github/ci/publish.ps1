@@ -85,7 +85,7 @@ if ($Phase -eq 'flip') {
         Where-Object { $_.tag_name -eq $TagName -and $_.draft })
     if ($draft.Count -ne 1) { throw "flip: expected exactly one DRAFT on $TagName, found $($draft.Count)" }
     # The draft's assets are hashed again against its own body right before it turns public: the verify of the
-    # draft phase is not carried across the attest step (the O1 lens C2).
+    # draft phase is not carried across the attest step.
     $want = @{}
     foreach ($m in [regex]::Matches($draft[0].body, '(?m)^sha256:\s*([0-9a-f]{64})\s\s(\S+)\s*$')) { $want[$m.Groups[2].Value] = $m.Groups[1].Value }
     if ($want.Count -lt 1) { throw "flip: the draft body of $TagName names no sha256 line" }

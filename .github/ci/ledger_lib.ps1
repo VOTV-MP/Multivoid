@@ -277,7 +277,7 @@ function Get-ReleaseBodyWhatsNew {
 # OFFICIAL_BUILD O1: the first build whose release assets are attested, and the one command that checks them. The
 # signer is pinned to the release workflow AT main: --repo alone would accept any workflow of the repository, and a
 # signer-workflow without a ref accepts a branch copy of release-core.yml, which anyone with Write could run to attest
-# an arbitrary file (D1, E6; the O1 lens C1). The certificate names the CALLED workflow, release-core.yml@main.
+# an arbitrary file (D1, E6). The certificate names the CALLED workflow, release-core.yml@main.
 $script:FirstAttestedBuild  = 366   # the first build tagged after the attest step landed on main
 $script:AttestVerifyCommand = 'gh attestation verify <file> --repo VOTV-MP/Multivoid --signer-workflow VOTV-MP/Multivoid/.github/workflows/release-core.yml@refs/heads/main'
 
