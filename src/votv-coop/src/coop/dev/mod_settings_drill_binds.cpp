@@ -1,7 +1,14 @@
 // coop/dev/mod_settings_drill_binds.cpp -- the mod-settings drill's binds arm: in the main menu, the drill presses Settings and the
 // settings screen's Binds button with posted mouse messages, gives the push-to-talk row of the mod's voice keys a key, presses its
 // reset, the game's own Reset and the Binds screen's Back, and says whether the game's input mappings stayed as they were and the
-// script-gate hold of the screen was given back. See coop/dev/mod_settings_drill.h.
+// script-gate hold of the screen was given back. The pause flavour (mod_settings_drill=binds_pause) runs the same legs from the
+// pause menu of a gameplay world, which the player's Escape event opens, and ends on Back, Binds again and a posted Escape: the
+// game's Back leaves the menu's widgetEnter null, so that Escape reaches the menu's own resume and closes the pause menu with the
+// switcher still on the Binds page. Run lines (mp.py), config keys as the ini's: the main flavour is `menudrill --config
+// mod_settings_drill=binds --config drill_cursor=1 --verdict-tag mod-settings-binds`; the pause flavour is `smoke --host-fresh
+// --host-config mod_settings_drill=binds_pause,drill_cursor=1 --done-marker "rig: VERDICT mod-settings-binds PASS" --fail-marker
+// "rig: VERDICT mod-settings-binds FAIL"`, and its red adds mod_settings_drill_red=escape and must end FAIL "the hold leaked past
+// Escape". See coop/dev/mod_settings_drill.h.
 
 #include "mod_settings_drill_detail.h"
 
@@ -9,9 +16,11 @@
 #include "coop/config/config_registry.h"
 #include "coop/dev/game_window.h"
 #include "coop/dev/posted_click.h"
+#include "coop/player/players_registry.h"
 #include "coop/session/rig_verdict.h"
 #include "ui/mod_settings/mod_settings.h"
 #include "ui/mod_settings/mod_settings_calls.h"
+#include "ui/multiplayer_menu.h"
 #include "ui/native_pointer.h"
 #include "ui/native_screen.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -66,13 +75,16 @@ constexpr const wchar_t* kGameResetHandler =
 // What the drill presses, in this order.
 enum class Press { Settings, Binds, Ptt, PttReset, GameReset, Back, SettingsBack };
 
-enum class Step { WaitReady, Aim, Hold, Down, Up, Effect, WaitArmed, WaitKey, WaitEscape, Done };
+enum class Step { WaitReady, WaitMenu, Aim, Hold, Down, Up, Effect, WaitArmed, WaitKey, WaitEscape, Done };
 
 // The frames given to the hold's release after the page left the Binds screen.
 constexpr int kSettleTicks = 3;
 
 // How long the game's Reset button is held still for its picture.
 constexpr uint64_t kShotHoldMs = 3000;
+
+// The flavour the arm runs in, given with the first frame tail: from the pause menu of a gameplay world, or from the main menu.
+bool g_pause = false;
 
 const char* PressName(Press p) {
     switch (p) {
@@ -89,14 +101,17 @@ const char* PressName(Press p) {
 
 const char* StepWaits(Step s, Press p) {
     switch (s) {
-    case Step::WaitReady: return "the main menu, its settings and Binds screens and the watches to be up";
-    case Step::Aim:       return "the button to be laid out inside its view and the posted pointer to be on it";
+    case Step::WaitReady: return g_pause ? "the world's player, the pause menu, its settings and Binds screens and the watches to be up"
+                                         : "the main menu, its settings and Binds screens and the watches to be up";
+    case Step::WaitMenu:  return "the pause menu to open after the player's Escape event";
+    case Step::Aim:      return "the button to be laid out inside its view and the posted pointer to be on it";
     case Step::Hold:      return "the picture of the button to be held";
     case Step::Down:      return "the button-down message to be posted";
     case Step::Up:        return "the button-up message to be posted";
     case Step::WaitArmed: return "the screen to hold the push-to-talk row as the row waiting for a key";
     case Step::WaitKey:   return "the game's setBind to run on the posted key and the mod to take it";
-    case Step::WaitEscape: return "the menu's switcher to leave the Binds screen after the posted Escape";
+    case Step::WaitEscape: return g_pause ? "the pause menu to close after the posted Escape"
+                                          : "the menu's switcher to leave the Binds screen after the posted Escape";
     case Step::Done:      return "nothing";
     case Step::Effect:
         switch (p) {
@@ -375,12 +390,14 @@ void Effect() {
             return;
         }
         // Back is proven. The game's Back from Binds writes the menu's widgetEnter from ui_keybinds' own `settings` member, which no
-        // asset sets, so it leaves widgetEnter null and the game's Escape has nowhere to return to (the escape probe's line shows
-        // it: ui_menu_C::OnKeyDown with widgetEnter=0). Only the menu's Settings button sets it, so Escape is judged on an entry made
-        // from the menu: Settings is left by its own Back and opened again, then Binds. The probe's watches are asked for now.
+        // asset sets, so it leaves widgetEnter null and the game's Escape has nowhere to return to but the menu's own resume (the
+        // escape probe's line shows it: ui_menu_C::OnKeyDown with widgetEnter=0). The pause flavour judges that route: Binds is
+        // pressed again at once and Escape closes the pause menu. The main flavour judges the Escape of an entry made from the
+        // menu, where the settings screen's resume answers: Settings is left by its own Back and opened again, then Binds.
+        // The probe's watches are asked for now.
         g_escapeLeg = true;
         escape::Arm();
-        Next(Press::SettingsBack);
+        Next(g_pause ? Press::Binds : Press::SettingsBack);
         return;
 
     case Press::SettingsBack: {
@@ -393,20 +410,21 @@ void Effect() {
     }
 }
 
-// The Escape's handler has moved the page off the Binds screen and the frames after it have passed: the hold is given back or it
-// leaked. The leak is decided first.
+// The Escape's handler has moved the page off the Binds screen, or closed the pause menu, and the frames after it have passed: the
+// hold is given back or it leaked. The leak is decided first.
 void JudgeEscape() {
     const MS::BindsCounts seen = MS::BindsSeen();
     if (MS::BindsHeld()) {
-        FinishF(RV::Outcome::Fail, "the hold leaked past Escape: the Binds screen is no longer shown, the hold is still taken (the settings "
-                "screen's resume ran %u times, the hold was given back %u times since the key)",
+        FinishF(RV::Outcome::Fail, "the hold leaked past Escape: the Binds screen is no longer on screen, the hold is still taken (a "
+                "resume of the game's menu ran %u times, the hold was given back %u times since the key)",
                 seen.resumes - g_before.resumes, seen.releases - g_before.releases);
         return;
     }
     if (seen.resumes <= g_before.resumes) {
-        Finish(RV::Outcome::Fail, "the hold was given back after Escape, but not by the settings screen's resume");
+        Finish(RV::Outcome::Fail, "the hold was given back after Escape, but not by a resume of the game's menu");
         return;
     }
+    if (g_pause) UE_LOGI("%s: binds: the pause menu closed and the hold was given back by the menu's resume", kTag);
     Finish(RV::Outcome::Pass,
            "the voice rows were listed in the game's Binds screen under the script-gate hold; a key given to the push-to-talk "
            "row reached the config and the row and left the game's input mappings as they were; the row's reset took it back to "
@@ -437,8 +455,10 @@ void Tick() {
 
     switch (g_step) {
     case Step::WaitReady: {
-        void* menu = ue_wrap::ui_menu::GamemodeMenu();
-        if (!menu || ue_wrap::ui_menu::IsPauseInstance(menu)) return;
+        // The pause menu is the gamemode's once a world stands with its player; the main menu is the one in the menu level.
+        if (g_pause && !coop::players::Registry::Get().Local()) return;
+        void* menu = g_pause ? ue_wrap::ui_menu::PauseMenu() : ue_wrap::ui_menu::GamemodeMenu();
+        if (!menu || (!g_pause && ue_wrap::ui_menu::IsPauseInstance(menu))) return;
         if (!NS::DonorField(menu, L"umg_settings") || !NS::DonorField(menu, L"umg_keybinds")) return;
         const char* dead = "";
         const MS::WatchState w = MS::Watches(&dead);
@@ -461,9 +481,29 @@ void Tick() {
         if (RedNow() == RedArm::Binds) MS::DevBindsNoCancel(true);
         if (RedNow() == RedArm::Escape) MS::DevBindsNoEscapeRelease(true);
         g_before = MS::BindsSeen();
+        if (g_pause) {
+            if (!pause::SendEscape()) {
+                Finish(RV::Outcome::Invalid, "the Escape event was not found on the local player");
+                return;
+            }
+            UE_LOGI("%s: binds: Escape sent; the pause menu %p holds umg_settings %p and umg_keybinds %p", kTag, menu,
+                    NS::DonorField(menu, L"umg_settings"), NS::DonorField(menu, L"umg_keybinds"));
+            Go(Step::WaitMenu);
+            return;
+        }
         Next(Press::Settings);
         return;
     }
+
+    case Step::WaitMenu:
+        if (!g_menu.Get()) {
+            Finish(RV::Outcome::Invalid, "the pause menu was destroyed while waiting for it to open");
+            return;
+        }
+        if (!coop::multiplayer_menu::IsPauseMenuOpen()) return;
+        UE_LOGI("%s: binds: the pause menu is open", kTag);
+        Next(Press::Settings);
+        return;
 
     case Step::Aim: {
         void* w = TargetOf(g_press);
@@ -485,6 +525,7 @@ void Tick() {
         switch (PC::AimAtWidget(g_aim, w)) {
         case PC::Aimed::Wait:     return;
         case PC::Aimed::NoWindow: Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return;
+        case PC::Aimed::Covered:  Finish(RV::Outcome::Invalid, PC::kCoveredText); return;
         case PC::Aimed::On: {
             const std::optional<bool> enabled = U::WidgetIsEnabled(w);
             UE_LOGI("%s: binds: %s = %p enabled=%s, press at client pixel (%ld,%ld)", kTag, PressName(g_press), w,
@@ -565,8 +606,9 @@ void Tick() {
         return;
 
     case Step::WaitEscape:
-        // The page leaving the Binds screen is the Escape's own handler having run, seen with no help of ours; a few frames settle it.
-        if (MS::BindsShown() || ++g_settleTicks < kSettleTicks) return;
+        // The page leaving the Binds screen (the pause menu closing, in the pause flavour: its page stays) is the Escape's own handler
+        // having run, seen with no help of ours; a few frames settle it.
+        if ((g_pause ? coop::multiplayer_menu::IsPauseMenuOpen() : MS::BindsShown()) || ++g_settleTicks < kSettleTicks) return;
         JudgeEscape();
         return;
 
@@ -577,6 +619,9 @@ void Tick() {
 
 }  // namespace
 
-void OnFrameTail() { Tick(); }
+void OnFrameTail(bool fromPauseMenu) {
+    g_pause = fromPauseMenu;
+    Tick();
+}
 
 }  // namespace coop::dev::mod_settings_drill::detail::binds

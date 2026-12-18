@@ -55,9 +55,10 @@ RedArm RedNow();
 
 // The binds arm: the drill that opens Settings and its Binds screen with posted clicks, gives our push-to-talk row a key, presses its
 // reset, the game's own Reset and the screen's Back, and says whether the game's input mappings stayed as they were and the
-// script-gate hold was given back. Once per frame tail while the arm is on. Game thread.
+// script-gate hold was given back. Once per frame tail while the arm is on. `pause` runs it from the pause menu of a gameplay world
+// (the player's Escape event opens it), and its last leg is Back, Binds again and Escape. Game thread.
 namespace binds {
-void OnFrameTail();
+void OnFrameTail(bool pause);
 }
 
 // The combo leg's own steps: the seed of its row, the wait for its list to open, and the press on the list's first row. Game thread.
@@ -85,6 +86,8 @@ void End();
 // that is shown took the sections. Once per frame tail while the arm is on. Game thread.
 namespace pause {
 void OnFrameTail();
+// The player's Escape event, which opens the pause menu; false when the local player has no such event.
+bool SendEscape();
 }
 
 }  // namespace coop::dev::mod_settings_drill::detail

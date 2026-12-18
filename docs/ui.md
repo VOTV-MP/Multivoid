@@ -212,7 +212,7 @@ below is the one exception). The game's model
 is kept: a change is staged, Apply writes every staged value through the row's own config writer, Back and a new press drop it,
 and Reset sends every row to its default except the two text rows (name, master address), which keep what the player typed. A
 row's description says when it applies at the next launch. The game's own settings are never written by these rows `[?]`. The rig
-drill is `mod_settings_drill` (`menu`, `pause` and `binds`).
+drill is `mod_settings_drill` (`menu`, `pause`, `binds` and `binds_pause`).
 
 The four voice keys (push to talk, radio push to talk, whisper, mute microphone) are rows of the game's Binds screen, under a
 header "Multiplayer voice" cloned from the game's own categories, each a `uicomp_keybindSlot_C` of ours that never enters the

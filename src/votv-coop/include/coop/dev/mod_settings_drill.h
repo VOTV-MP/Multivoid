@@ -11,8 +11,8 @@
 // changed value in the ini".
 // mod_settings_drill=pause is the section in a gameplay world: the drill sends the player's Escape event, presses the pause menu's
 // Settings button and says `rig: VERDICT mod-settings-pause`, PASS when the ui_settings_C the menu's switcher shows took the sections.
-// mod_settings_drill=binds (coop/dev/mod_settings_drill_binds.cpp) is the voice keys in the game's Binds screen, `rig: VERDICT
-// mod-settings-binds`; its reds must end FAIL: binds at the key event, escape (no release on Escape) at the page leaving.
+// mod_settings_drill=binds and binds_pause (coop/dev/mod_settings_drill_binds.cpp) are the voice keys in the game's Binds screen, `rig:
+// VERDICT mod-settings-binds`; its reds must end FAIL: binds at the key event, escape (no release on Escape) at the page leaving.
 #pragma once
 
 namespace coop::dev::mod_settings_drill {

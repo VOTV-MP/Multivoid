@@ -95,18 +95,6 @@ void FinishF(RV::Outcome o, const char* fmt, ...) {
     Finish(o, buf);
 }
 
-// The player's Escape event, which opens the pause menu unless the player is dreaming, asleep, out of bounds, dead or
-// ragdolled (the route coop/dev/pause_quit_drill takes). The local player is the registry's: a puppet is a mainPlayer_C too.
-bool SendEscape() {
-    void* player = coop::players::Registry::Get().Local();
-    void* fn = player ? R::FindFunction(R::ClassOf(player), P::name::MainPlayerEscapeFn) : nullptr;
-    if (!fn) return false;
-    const int32_t size = R::FunctionFrameSize(fn);
-    std::vector<uint8_t> frame(size > 0 ? static_cast<size_t>(size) : 0, 0u);
-    R::CallFunction(player, fn, frame.empty() ? nullptr : frame.data());
-    return true;
-}
-
 // What the widget switcher shows now: the page widget it holds active, null when it cannot be asked.
 void* ActiveWidget(void* switcher) {
     void* cls = R::FindClass(L"WidgetSwitcher");
@@ -261,6 +249,18 @@ void Tick() {
 }
 
 }  // namespace
+
+// The player's Escape event, which opens the pause menu unless the player is dreaming, asleep, out of bounds, dead or
+// ragdolled (the route coop/dev/pause_quit_drill takes). The local player is the registry's: a puppet is a mainPlayer_C too.
+bool SendEscape() {
+    void* player = coop::players::Registry::Get().Local();
+    void* fn = player ? R::FindFunction(R::ClassOf(player), P::name::MainPlayerEscapeFn) : nullptr;
+    if (!fn) return false;
+    const int32_t size = R::FunctionFrameSize(fn);
+    std::vector<uint8_t> frame(size > 0 ? static_cast<size_t>(size) : 0, 0u);
+    R::CallFunction(player, fn, frame.empty() ? nullptr : frame.data());
+    return true;
+}
 
 void OnFrameTail() { Tick(); }
 

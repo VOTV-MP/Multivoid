@@ -150,12 +150,13 @@ const char* StepWaits(Step s) {
     return "?";
 }
 
-enum class Mode { Off, Menu, Pause, Binds };
+enum class Mode { Off, Menu, Pause, Binds, BindsPause };
 
 Mode ModeNow() {
     static const Mode m = [] {
         const std::string v = CF::ResolveEnum(CR::rows::mod_settings_drill);
-        return v == "menu" ? Mode::Menu : v == "pause" ? Mode::Pause : v == "binds" ? Mode::Binds : Mode::Off;
+        return v == "menu" ? Mode::Menu : v == "pause" ? Mode::Pause : v == "binds" ? Mode::Binds
+             : v == "binds_pause" ? Mode::BindsPause : Mode::Off;
     }();
     return m;
 }
@@ -733,8 +734,8 @@ void OnFrameTail() {
         detail::pause::OnFrameTail();
         return;
     }
-    if (mode == Mode::Binds) {
-        detail::binds::OnFrameTail();
+    if (mode == Mode::Binds || mode == Mode::BindsPause) {
+        detail::binds::OnFrameTail(mode == Mode::BindsPause);
         return;
     }
     Tick();

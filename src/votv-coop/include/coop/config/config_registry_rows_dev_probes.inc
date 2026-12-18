@@ -96,7 +96,7 @@ CFG_INT(pause_menu_probe, "pause_menu_probe", "dev", 0, 0, 4, "VOTVCOOP_PAUSE_ME
     "pressed the way the engine broadcasts them, and how enterPause and resume are reached from the Escape event. "
     "4 (host only): watches the client's pause window and logs its own counters. "
     "Prints pmprobe lines, then pmprobe DONE or pmprobe FAIL.")
-CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause|binds", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL",
+CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause|binds|binds_pause", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL",
     "Drill (one peer, drill_cursor on). menu (solo, at the main menu): opens the game's settings screen through the main "
     "menu's own Settings handler and changes four of the mod's rows (a checkbox, a float slider, a combo, a text row) with "
     "posted mouse messages and keys, presses Apply and judges that the config holds each new value, each row's subscriber "
@@ -109,13 +109,16 @@ CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause
     "mod-settings-pause'. binds (solo, at the main menu): presses Settings and Binds, gives the push-to-talk row a key, "
     "presses its reset and the game's own Reset and the Binds screen's Back, and judges that the config and the row hold "
     "each key, the game's input mappings never changed, our rows are listed after the game's gen and the script-gate hold "
-    "was given back; ends on 'rig: VERDICT mod-settings-binds'.")
+    "was given back; ends on 'rig: VERDICT mod-settings-binds'. binds_pause (in a gameplay world): the same legs from the "
+    "pause menu, ending on the Binds screen's Back, Binds again and a posted Escape, and judges that the hold was given "
+    "back once the pause menu has closed.")
 CFG_ENUM(mod_settings_drill_red, "mod_settings_drill_red", "dev", "off", "off|back|binds|escape", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL_RED",
     "Developer red arm of mod_settings_drill (never set otherwise). back (with menu): a change is written to the config at "
     "once instead of staged, so Back leaves the changed value and the drill must FAIL at the Back event. binds (with "
     "binds): the game's own setBind runs on our rows instead of being refused, so the game's input mappings change and "
-    "the drill must FAIL at the key event. escape (with binds): the hold's release on the game's Escape is off, so the "
-    "drill must FAIL with 'the hold leaked past Escape' once the page has left the Binds screen.")
+    "the drill must FAIL at the key event. escape (with binds or binds_pause): the hold's release on the game's Escape is "
+    "off, so the drill must FAIL with 'the hold leaked past Escape' once the page has left the Binds screen or the pause "
+    "menu has closed.")
 CFG_ENUM(build_probe, "build_probe", "dev", "off", "off|on", "VOTVCOOP_BUILD_PROBE",
     "Probe (BOTH peers, the same value, the peers' folder VOTVCOOP_CAN_DIR absolute): the nail, the wall and the poster "
     "measured where the Blueprint dumps stop. The host, walked by the director to the level's wall, throws a brick, "
