@@ -222,8 +222,6 @@ bool BeginArea(void* donorOwner, const wchar_t* donorMember, void* scroll, const
         *why = "the expandable area, its header or its body could not be made";
         return false;
     }
-    // The size and colour here are replaced by the game's own header style, cloned just after.
-    U::StyleTextBlock(out.header, NS::kFooterBtnPx, NS::Text(), NS::kJustLeft);
     if (!CloneSectionHeader(donorOwner, donorMember, out.area, out.header, why)) return false;
     E::SetWidgetText(out.header, title.c_str());
     return true;
