@@ -44,7 +44,7 @@ FLinearColor Srgb(int r, int g, int b, float a = 1.f);
 FLinearColor Panel();    // #1A1A1A window fill (Surfaces: window fill)
 FLinearColor Border();   // #646464 the flat frame's grey, the inner band of a left or right edge
 FLinearColor RowBg();    // #313131 row fill, normal (Surfaces)
-FLinearColor RowSel();   // #400040 row fill, selected: the fill, never the text (Surfaces)
+FLinearColor RowSel();   // #4A2205 row fill, selected (dark amber, as main's browser selected): the fill, never the text (Surfaces)
 FLinearColor Text();     // #FFFFFF body and labels, idle (Text)
 FLinearColor Accent();   // #FF7C00 section header, in-row button, interactive label (Text)
 FLinearColor BtnLabel(); // #FF8900 a standalone button's label (Text)
@@ -55,7 +55,7 @@ FLinearColor Bad();      // #FF0000 a destructive action (Text)
 FLinearColor Black();    // #000000 text input fill (Surfaces)
 FLinearColor Value();    // #FFBC00 a value: a fact's figure, a name box (Text)
 FLinearColor Plain();    // #FFFFFF the tint that leaves a button's own brushes as authored (Metrics, Everywhere)
-FLinearColor CardPicked(); // #FF00FF a picked pick-list card's body tint (Metrics, pick list)
+FLinearColor CardPicked(); // #4A2205 a picked pick-list card's body tint, the same dark amber (Metrics, pick list)
 FLinearColor CardBody();   // #595959 a pick-list card's body tint at rest (Metrics, pick list)
 FLinearColor CardFrame();  // #BCBCBC a pick-list card's frame tint (Metrics, pick list)
 
@@ -143,7 +143,7 @@ struct FramedParts {
 bool FramedBoxParts(void* overlay, FramedParts& out);
 
 // The skin of a box the player picks from a set (a list row, a tab), one owner so the copies
-// cannot drift (docs/votv-ui-style.md, State). Selection is the FILL (#400040 over #313131); the
+// cannot drift (docs/votv-ui-style.md, State). Selection is the FILL (#4A2205 over #313131); the
 // pointer lights the FRAME (#FFFF00 over #646464) and, in the caller's hands, the text; a selected
 // box is deaf to the pointer in every channel, which PointerLit says for the text a caller colours
 // itself. The dispatch setters: the parts are attached to Slate, where a raw write does not
@@ -151,7 +151,7 @@ bool FramedBoxParts(void* overlay, FramedParts& out);
 bool PointerLit(bool hovered, bool selected);
 void ApplySelectableSkin(void* face, void* edge, bool hovered, bool selected);
 
-// The skin of a pick-list card (docs/votv-ui-style.md, Metrics): the body is tinted #FF00FF while the card is picked and
+// The skin of a pick-list card (docs/votv-ui-style.md, Metrics): the body is tinted #4A2205 while the card is picked and
 // #595959 otherwise, and nothing else about it changes; a card has no hover. The dispatch setter, since the face is
 // attached to Slate.
 void ApplyCardSkin(void* face, bool selected);

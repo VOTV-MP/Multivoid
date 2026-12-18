@@ -12,7 +12,7 @@ and before picking a colour, a border or a hover treatment by eye.
 
 The game's menus are bordered charcoal boxes with monospace text, where colour carries meaning:
 white says content, orange says this is a thing you interact with, yellow says your cursor is
-here, red says this is destructive, and a purple fill says this row is selected. A screen of ours
+here, red says this is destructive, and a dark amber fill says this row is selected. A screen of ours
 that is flat, borderless and cyan is wrong.
 
 ## The measured palette `[V]`
@@ -28,14 +28,13 @@ text, so the values are the colours the game paints and not the antialiasing bet
 | window and panel frame | not a colour: the material `inst_uiBorder`, see the frame section | the settings window frame |
 | row fill, normal | `#313131` | section rows; unselected save rows |
 | row fill, alternate or inset cell | `#404040` | setting rows and keybind value cells |
-| row fill, selected | `#400040` | the expanded save slot |
+| row fill, selected | `#4A2205` | the selected row (dark amber, as the main-branch browser selected; the game's own expanded save slot is `#400040`) |
 | destructive control fill | `#400000` | the keybind reset buttons |
 | text input fill | `#000000` | the search box |
 | scrollbar thumb | `#D4D4D4` | the settings scrollbar |
 | checkbox fill when on | `#C66200` | a settings checkbox |
 
-The arithmetic is deliberate: `#400040` and `#400000` are one component moved between channels,
-and the three greys are a clean ramp. This is a designed palette, not an accumulation; a value
+The arithmetic is deliberate: the three greys are a clean ramp. This is a designed palette, not an accumulation; a value
 on neither this list nor the Metrics section (which adds the button label `#FF8900`, the divider
 `#7C7C7C`, the sub-section `#FFAA00` and the brush tints) is a mistake.
 
@@ -116,7 +115,7 @@ The game has four screen shapes, and every native screen of ours takes ONE of th
 - the name is 16 white on the first line; the second line carries facts in small sizes (12-16),
   each in its meaning colour (the game: the date 12 white at 0.5, the size cyan, the day number
   green, a version that differs red);
-- a row has no hover; a selected row's body is tinted `#FF00FF` (`#595959` otherwise), and the
+- a row has no hover; a selected row's body is tinted `#4A2205` (`#595959` otherwise), and the
   text never changes;
 - the details pane is a second 600-wide column that slides out at the right on selection, with a
   header at 20, a name box (40 high, 20, `#FFBC00`) and a 150-high text box that scrolls (the
@@ -178,7 +177,7 @@ A native screen that differs from its shape names the reason in a comment beside
 |---|---|
 | idle | label `#FFFFFF`, row fill `#313131` |
 | hover | the label turns `#FFFF00`; the fill does not change |
-| selected | the row fill becomes `#400040`; the text does not change |
+| selected | the row fill becomes `#4A2205`; the text does not change |
 | disabled | the label greys, the fill lightens |
 
 Hover is a text-colour change, not a background change, and selection is the reverse. So a list
@@ -187,7 +186,7 @@ selection. The ImGui overlay does the opposite, painting a hovered background be
 text, which is why porting its look would be visibly foreign.
 
 This table is the Settings shape's. A pick list's card has no hover, and its selection is the
-body tint `#FF00FF`, which the capture's `#400040` is through the brush.
+body tint `#4A2205` through the brush, the same dark amber as a selected row of the Settings shape.
 
 ### The browser follows the pick list
 

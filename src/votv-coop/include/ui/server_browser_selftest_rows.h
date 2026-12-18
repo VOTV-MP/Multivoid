@@ -21,8 +21,8 @@ constexpr int kRowUp          = 186;
 constexpr int kRowVerify      = 190;
 // Then hold still twice, so a capture shows what the two state channels drew: ROW SELECT PASS
 // proves the state changed and says nothing about pixels. Shot A parks the cursor on a row that
-// is not the selected one (purple with a grey frame, the hovered row yellow, idle rows between);
-// shot B moves it back onto the selected row, which must stay purple with no yellow frame. Each
+// is not the selected one (dark amber with a grey frame, the hovered row yellow, idle rows between);
+// shot B moves it back onto the selected row, which must stay dark amber with no yellow frame. Each
 // holds kShotHoldMs, the window the rig's 3 s capture poll needs.
 constexpr int kSkinAimOther   = 191;
 constexpr int kSkinHoldOther  = 192;  // HOLDING -- wall clock

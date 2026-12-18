@@ -45,7 +45,7 @@ FLinearColor Srgb(int r, int g, int b, float a) {
 FLinearColor Panel()    { return Srgb(0x1A, 0x1A, 0x1A); }
 FLinearColor Border()   { return Srgb(0x64, 0x64, 0x64); }
 FLinearColor RowBg()    { return Srgb(0x31, 0x31, 0x31); }
-FLinearColor RowSel()   { return Srgb(0x40, 0x00, 0x40); }
+FLinearColor RowSel()   { return Srgb(0x4A, 0x22, 0x05); }
 FLinearColor Text()     { return Srgb(0xFF, 0xFF, 0xFF); }
 FLinearColor Accent()   { return Srgb(0xFF, 0x7C, 0x00); }
 FLinearColor BtnLabel() { return Srgb(0xFF, 0x89, 0x00); }
@@ -56,7 +56,7 @@ FLinearColor Bad()      { return Srgb(0xFF, 0x00, 0x00); }
 FLinearColor Black()    { return Srgb(0x00, 0x00, 0x00); }
 FLinearColor Value()    { return Srgb(0xFF, 0xBC, 0x00); }
 FLinearColor Plain()    { return Srgb(0xFF, 0xFF, 0xFF); }
-FLinearColor CardPicked() { return Srgb(0xFF, 0x00, 0xFF); }
+FLinearColor CardPicked() { return Srgb(0x4A, 0x22, 0x05); }
 FLinearColor CardBody()   { return Srgb(0x59, 0x59, 0x59); }
 FLinearColor CardFrame()  { return Srgb(0xBC, 0xBC, 0xBC); }
 

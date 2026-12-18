@@ -175,7 +175,7 @@ Flow Run(int step, void* list, uint64_t nowMs, uint64_t& holdUntilMs) {
             // The click-moment shot, with the cursor not moved. The hold starts here; the next
             // phase waits it out.
             UE_LOGW("server_browser_native: ROW SKIN SHOT C -- the click has just landed on "
-                    "row %d and the cursor has NOT moved. That card must read MAGENTA (#FF00FF) "
+                    "row %d and the cursor has NOT moved. That card must read DARK AMBER (#4A2205) "
                     "and the others grey (#595959).", g_rowHovered);
             holdUntilMs = nowMs + kShotHoldMs;
             break;
@@ -212,13 +212,13 @@ Flow Run(int step, void* list, uint64_t nowMs, uint64_t& holdUntilMs) {
             // falsifiable by looking.
             if (self)
                 UE_LOGW("server_browser_native: ROW SKIN SHOT B -- the cursor is back on the "
-                        "SELECTED row (lobby '%s'). It must still be MAGENTA, as with the "
+                        "SELECTED row (lobby '%s'). It must still be DARK AMBER, as with the "
                         "cursor anywhere else: a card has no hover look.",
                         selId);
             else
                 UE_LOGW("server_browser_native: ROW SKIN SHOT A -- the cursor is three rows "
                         "BELOW the selected one (lobby '%s'). The frame should show the "
-                        "selected card MAGENTA, the card under the cursor as grey as the "
+                        "selected card DARK AMBER, the card under the cursor as grey as the "
                         "rest: a card has no hover look.",
                         selId);
             g_skinAimChecked = false;
