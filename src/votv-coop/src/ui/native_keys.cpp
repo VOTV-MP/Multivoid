@@ -18,6 +18,17 @@ struct Key {
 
 Key g_escape;
 
+std::atomic<int> g_nav[3];   // Up, Down, Enter: key-down messages not yet taken
+
+int NavSlot(uintptr_t vk) {
+    switch (vk) {
+    case VK_UP: return 0;
+    case VK_DOWN: return 1;
+    case VK_RETURN: return 2;
+    default: return -1;
+    }
+}
+
 // lParam bit 30: the key was already down, so the message is an auto-repeat of a press already counted.
 constexpr intptr_t kWasDown = 1 << 30;
 
@@ -66,12 +77,22 @@ bool EscapeEdge::Take(uint32_t& pressId) {
     return edge && pressId > after_;
 }
 
+int TakeNav(Nav key) { return g_nav[static_cast<int>(key)].exchange(0, std::memory_order_acq_rel); }
+
+void ResetNav() {
+    for (auto& n : g_nav) n.store(0, std::memory_order_release);
+}
+
 void OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam) {
     if (msg == WM_KILLFOCUS) {
         Drop(g_escape);
         return;
     }
     if (wParam == VK_ESCAPE) Record(g_escape, msg, lParam);
+    if (msg == WM_KEYDOWN) {
+        const int slot = NavSlot(wParam);
+        if (slot >= 0) g_nav[slot].fetch_add(1, std::memory_order_acq_rel);
+    }
 }
 
 }  // namespace ui::native_keys

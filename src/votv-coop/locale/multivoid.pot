@@ -1146,6 +1146,10 @@ msgstr ""
 msgid "Events"
 msgstr ""
 
+#: src/ui/server_browser_panels.cpp
+msgid "Every server is left out by your filters"
+msgstr ""
+
 #: src/ui/admin_panel.cpp
 msgid "Everyone in the registry is online."
 msgstr ""
@@ -1458,14 +1462,6 @@ msgstr ""
 
 #: src/ui/host_save_picker.cpp
 msgid "Launch anyways"
-msgstr ""
-
-#: src/ui/server_browser_filter.cpp
-msgid "Leaves out servers that ask for a password."
-msgstr ""
-
-#: src/ui/server_browser_filter.cpp
-msgid "Leaves out servers that run a different game version or mod build than yours, which the Join button would refuse."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
@@ -1792,6 +1788,14 @@ msgstr ""
 msgid "No safe place to land there."
 msgstr ""
 
+#: src/ui/server_browser_panels.cpp
+msgid "No server matches"
+msgstr ""
+
+#: src/ui/server_browser_panels.cpp
+msgid "No servers right now"
+msgstr ""
+
 #: src/ui/host_save_picker.cpp src/ui/host_window_conn.cpp
 msgid "No setup: the server list introduces you."
 msgstr ""
@@ -1987,6 +1991,10 @@ msgstr ""
 
 #: src/ui/server_browser_actions.cpp
 msgid "Pick a server from the list first."
+msgstr ""
+
+#: src/ui/server_browser_panels.cpp
+msgid "Pick a server to join"
 msgstr ""
 
 #: src/ui/cheat_items_pane.cpp
@@ -2410,6 +2418,22 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Shows a small box with the connection's ping and packet counts."
+msgstr ""
+
+#: src/ui/server_browser_filter.cpp
+msgid "Shows servers that ask for a password."
+msgstr ""
+
+#: src/ui/server_browser_filter.cpp
+msgid "Shows servers that have no seat left."
+msgstr ""
+
+#: src/ui/server_browser_filter.cpp
+msgid "Shows servers that run a different game version or mod build than yours, which the Join button would refuse."
+msgstr ""
+
+#: src/ui/server_browser_filter.cpp
+msgid "Shows servers with nobody in them but the host."
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
@@ -3001,6 +3025,10 @@ msgstr ""
 
 #: src/coop/net/end_reason.cpp
 msgid "The server list gave a bad address for this host."
+msgstr ""
+
+#: src/ui/server_browser_panels.cpp
+msgid "The server list is out of reach. Refresh to try again"
 msgstr ""
 
 #: src/ui/cheat_world_pane.cpp
@@ -4699,14 +4727,9 @@ msgctxt "server_browser"
 msgid "Connect"
 msgstr ""
 
-#: src/ui/server_browser.cpp src/ui/server_browser_filter.cpp
+#: src/ui/server_browser_filter.cpp
 msgctxt "server_browser"
-msgid "Hide incompatible"
-msgstr ""
-
-#: src/ui/server_browser.cpp src/ui/server_browser_filter.cpp
-msgctxt "server_browser"
-msgid "Hide locked"
+msgid "Full"
 msgstr ""
 
 #: src/ui/server_browser_native.cpp
@@ -4724,14 +4747,29 @@ msgctxt "server_browser"
 msgid "Join a game"
 msgstr ""
 
+#: src/ui/server_browser_filter.cpp
+msgctxt "server_browser"
+msgid "Locked"
+msgstr ""
+
 #: src/ui/server_browser_pane.cpp
 msgctxt "server_browser"
 msgid "More info"
 msgstr ""
 
+#: src/ui/server_browser_filter.cpp
+msgctxt "server_browser"
+msgid "No guests yet"
+msgstr ""
+
 #: src/ui/browser_input_screens.cpp
 msgctxt "server_browser"
 msgid "OK"
+msgstr ""
+
+#: src/ui/server_browser_filter.cpp
+msgctxt "server_browser"
+msgid "Other versions"
 msgstr ""
 
 #: src/ui/server_browser_pane.cpp

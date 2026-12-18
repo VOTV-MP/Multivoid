@@ -282,6 +282,16 @@ bool Choose(const std::string& id) {
 }
 
 
+bool MovePick(int delta) {
+    if (g_view.empty() || delta == 0) return false;
+    int at = -1;
+    for (size_t i = 0; i < g_view.size(); ++i)
+        if (g_view[i].lobbyId == g_selectedId) { at = static_cast<int>(i); break; }
+    int to = at < 0 ? (delta > 0 ? 0 : static_cast<int>(g_view.size()) - 1) : at + delta;
+    to = (std::max)(0, (std::min)(to, static_cast<int>(g_view.size()) - 1));
+    return Choose(g_view[static_cast<size_t>(to)].lobbyId);
+}
+
 const char* SelectedId() { return g_selectedId.c_str(); }
 
 bool Selected(coop::net::lobby::LobbyRow& out) {

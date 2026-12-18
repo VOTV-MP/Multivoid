@@ -712,19 +712,6 @@ CFG_ENUM(browser_state_drill, "browser_state_drill", "dev", "off", "off|green|re
     "'red_block', 'red_hold', 'red_hide' and 'red_bound' "
     "(developer red arms, never set) switch off one fix each; each expects FAIL on its own leg. "
     "'rig: VERDICT browser-state'. Writes the switcher index.")
-CFG_ENUM(browser_filter_drill, "browser_filter_drill", "dev", "off", "off|green|tabs|row|red_incompatible|red_locked|red_ini|red_hint",
-    "VOTVCOOP_BROWSER_FILTER_DRILL",
-    "Drill (solo, at the main menu, native browser on, drill_cursor on, browser_autoopen off, net.master_custom at a master "
-    "that lists incompatible and locked servers, e.g. tools/fake_master.py --mismatch-every): presses the browser's 'Hide "
-    "incompatible' and 'Hide locked' boxes with posted mouse messages and judges that each press leaves both boxes, "
-    "the ini file's rows and the list as the master's own rows give. 'green' clears both first, then checks "
-    "incompatible, unchecks it, checks locked and checks both, judging too that the status pane explains each box under "
-    "the pointer. 'tabs' presses the master tab that is not chosen (its address must not be the production master: set "
-    "dev.public_master_override) and passes when it becomes the chosen one. 'row' presses the list's second row (the "
-    "master must list two servers or more) once the row reads hovered, and passes when it becomes the chosen one. The "
-    "red arms (developer only, never set) each break one thing and expect FAIL on the first press that uses it: "
-    "red_incompatible and red_locked leave that box's servers in the list, red_ini skips the ini write, red_hint sets no "
-    "explanation. 'rig: VERDICT browser-filter'. Writes the two browser.hide_* rows, and net.master in 'tabs'.")
 CFG_ENUM(connwords_drill, "connwords_drill", "dev", "off", "off|green|list|red_pane|red_list", "VOTVCOOP_CONNWORDS_DRILL",
     "Drill of the connection words. 'green' (solo, at the main menu, native browser on, drill_cursor on, browser_autoopen off, "
     "net.master_custom at tools/fake_master.py --conn-mix, an English interface): finds one shown row each of an Automatic game "

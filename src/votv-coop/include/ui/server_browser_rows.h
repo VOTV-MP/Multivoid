@@ -82,6 +82,10 @@ const Sort& CurrentSort();
 // Picks the lobby `id` if it is shown. True when the pick changed.
 bool Choose(const std::string& id);
 
+// Moves the pick `delta` rows through the shown rows (Up and Down), starting from the first or the last when nothing is picked.
+// True when the pick changed.
+bool MovePick(int delta);
+
 // The picked lobby's id, empty when none, and its DATA, false when nothing is picked. Resolved by lobby id against the list
 // last fetched. A pick whose lobby has since vanished, or that the search or an include now leaves out, is dropped.
 const char* SelectedId();

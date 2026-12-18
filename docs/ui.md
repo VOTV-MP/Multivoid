@@ -28,30 +28,26 @@ A native MULTIPLAYER button is injected into the game's main menu above NEW GAME
 names the button and a widget function the game never dispatches, and one interceptor on that function
 (`ue_wrap/engine/widget_click`) hands the call to the button's callback and cancels it, while any other
 widget's call passes untouched. The
-button opens the native server browser (`ui/server_browser_native`), built on the game's pick list
-(the save slots'): a 600x700 window of fixed size with no title, and the server's details in a
-second 600x700 column beside it, always on screen (it says "Pick a server to see its details."
-until a row is picked), the two centred on the screen as one pair. The window holds a top strip,
-the list of 64 px cards and a two-column grid of buttons with the status lines in its last cell. A card is a lock square and two
-lines, the server's name and then its players, an amber "Open port" mark when the host is reachable
-without the relay, and a red build mark on a version that differs from ours, which always means the
-connect will be refused; the picked card is tinted and a card has no hover look. The details column
-gives the world, version, players, how the game is reached (Open port or Automatic) and the counts
-of how the players already in reach the host, each line wrapping. The band holds Connect (disabled
-until a row is picked), Join by IP, Host game and Back on the left, Update list and Change name on
-the right. A "Hide incompatible" checkbox in the top strip leaves those
-refused lobbies out of the list (the Join gate's own test, `session_manager::VersionMismatchTier`),
-and a "Hide locked" one beside it the lobbies that ask for a password; the status lines say how
-many are hidden, and show a box's explanation on the notice line while the pointer is on it (a
-fresh notice keeps the line until it expires). Both start unchecked and are remembered in
-`browser.hide_incompatible` and `browser.hide_locked` (`ui/server_browser_filter`); the list is
-filtered when a fetch lands or a box is pressed. The fallback browser has the same two boxes,
-each with a `(?)` tooltip. Two tabs
+button opens the native server browser (`ui/server_browser_native`), shaped like the game's Settings
+window: 900x700, a title band, a top strip (the master tabs, a search box, Refresh), a table of 32 px
+rows with a sortable header (`ui/server_browser_table`; a header click sorts, a second one reverses,
+and the order moves only on a header click or Refresh), a 292 px pane at the right (`ui/server_browser_pane`:
+About, then the folding Players and More info sections, one open at a time), an include row and a
+footer (Back, Join by address, Change name, Host game, Join). A row shows a lock mark, the name,
+the players and the version, red with a "!" when it differs from ours, which always means the connect
+will be refused. Search, the include boxes and the sort run on the whole list (up to 512) before the
+table's 64-row cut. Four include boxes (No guests yet, Full, Locked, Other versions) show or leave out
+that class; the status cell says how many are left out, and shows a box's explanation while the
+pointer is on it. They are remembered in `browser.include.no_guests`, `browser.include.full`,
+`browser.include.locked` and `browser.include.other_versions` (`ui/server_browser_filter`; Other
+versions starts unchecked, the rest checked), and "Other versions" stands for the Join gate's own test,
+`session_manager::VersionMismatchTier`. A double click or Enter on a row joins it, Up and Down move the
+pick, Esc goes back. Two tabs
 at the left of the top strip, Public and Custom, pick which master's list it is, the chosen one
 tinted; the
 choice is remembered in the ini and is also where a hosted game is listed (`ui/server_browser_tabs`,
 [master-server.md](master-server.md)). The Custom tab with no address set shows a notice in the list
-area and disables Connect and Host. When a master stops answering,
+area and disables Join and Host. When a master stops answering,
 the status lines name it and point at the other tabs. The address
 and the nickname are typed in their own small windows rather than inline
 (`ui/browser_input_screens`). The old ImGui browser stays as a fallback chosen by an ini row

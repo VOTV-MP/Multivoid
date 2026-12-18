@@ -511,6 +511,13 @@ void RepaintPick() {
     for (int i = 0; i < g_visible; ++i) PaintRowAt(i);
 }
 
+void ScrollPickIntoView() {
+    const std::string pick = rows::SelectedId();
+    if (pick.empty() || !g_list) return;
+    for (int i = 0; i < g_visible; ++i)
+        if (pick == rows::RowId(i)) { U::ScrollWidgetIntoView(g_list, g_rowsW[static_cast<size_t>(i)].box, false); return; }
+}
+
 void* Button(int i) {
     return (i >= 0 && i < g_visible && i < static_cast<int>(g_rowsW.size())) ? g_rowsW[static_cast<size_t>(i)].btn : nullptr;
 }

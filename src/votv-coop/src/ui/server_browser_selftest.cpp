@@ -13,6 +13,7 @@
 #include "ui/server_browser_selftest_rows.h"  // the row and pick phases
 #include "ui/server_browser_selftest_table.h"  // the sort and search phases
 #include "ui/server_browser_selftest_pane.h"   // the section fold phase
+#include "ui/server_browser_selftest_include.h"   // the include and double click phases
 #include "ui/server_browser_selftest_scroll.h"  // the scroll phases
 #include "ui/server_browser_selftest_scrim.h"   // the scrim phases
 #include "ui/server_browser_selftest_esc.h"     // the Escape phases
@@ -208,6 +209,7 @@ void Tick(void* scrim, void* list, void* exitBtn) {
     if (scroll::Owns(g_selfCheckStep)) { Apply(scroll::Run(g_selfCheckStep, frame)); return; }
     if (table::Owns(g_selfCheckStep)) { Apply(table::Run(g_selfCheckStep, frame)); return; }
     if (pane::Owns(g_selfCheckStep)) { Apply(pane::Run(g_selfCheckStep, frame)); return; }
+    if (include::Owns(g_selfCheckStep)) { Apply(include::Run(g_selfCheckStep, frame)); return; }
     if (scrim::Owns(g_selfCheckStep)) { Apply(scrim::Run(g_selfCheckStep, frame)); return; }
     if (esc::Owns(g_selfCheckStep)) { Apply(esc::Run(g_selfCheckStep)); return; }
     if (input::Owns(g_selfCheckStep)) { Apply(input::Run(g_selfCheckStep, frame)); return; }

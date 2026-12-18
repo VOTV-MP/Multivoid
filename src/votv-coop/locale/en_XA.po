@@ -896,6 +896,9 @@ msgstr "[[Escape cannot be a voice key.]]"
 msgid "Events"
 msgstr "[[Events]]"
 
+msgid "Every server is left out by your filters"
+msgstr "[[Every server is left out by your filters]]"
+
 msgid "Everyone in the registry is online."
 msgstr "[[Everyone in the registry is online.]]"
 
@@ -1138,12 +1141,6 @@ msgstr "[[Last seen]]"
 
 msgid "Launch anyways"
 msgstr "[[Launch anyways]]"
-
-msgid "Leaves out servers that ask for a password."
-msgstr "[[Leaves out servers that ask for a password.]]"
-
-msgid "Leaves out servers that run a different game version or mod build than yours, which the Join button would refuse."
-msgstr "[[Leaves out servers that run a different game version or mod build than yours, which the Join button would refuse.]]"
 
 msgid "Left the session."
 msgstr "[[Left the session.]]"
@@ -1391,6 +1388,12 @@ msgstr "[[No route to the host through its firewall or router.]]"
 msgid "No safe place to land there."
 msgstr "[[No safe place to land there.]]"
 
+msgid "No server matches"
+msgstr "[[No server matches]]"
+
+msgid "No servers right now"
+msgstr "[[No servers right now]]"
+
 msgid "No setup: the server list introduces you."
 msgstr "[[No setup: the server list introduces you.]]"
 
@@ -1539,6 +1542,9 @@ msgstr "[[Pick a save to host, or start a New Game:]]"
 
 msgid "Pick a server from the list first."
 msgstr "[[Pick a server from the list first.]]"
+
+msgid "Pick a server to join"
+msgstr "[[Pick a server to join]]"
 
 msgid "Pick an item from the list; a double-click spawns it in front of you."
 msgstr "[[Pick an item from the list; a double-click spawns it in front of you.]]"
@@ -1873,6 +1879,18 @@ msgstr "[[Shows a chat line when another player does a shared action, such as de
 
 msgid "Shows a small box with the connection's ping and packet counts."
 msgstr "[[Shows a small box with the connection's ping and packet counts.]]"
+
+msgid "Shows servers that ask for a password."
+msgstr "[[Shows servers that ask for a password.]]"
+
+msgid "Shows servers that have no seat left."
+msgstr "[[Shows servers that have no seat left.]]"
+
+msgid "Shows servers that run a different game version or mod build than yours, which the Join button would refuse."
+msgstr "[[Shows servers that run a different game version or mod build than yours, which the Join button would refuse.]]"
+
+msgid "Shows servers with nobody in them but the host."
+msgstr "[[Shows servers with nobody in them but the host.]]"
 
 msgid "Signal"
 msgstr "[[Signal]]"
@@ -2318,6 +2336,9 @@ msgstr "[[The server list could not reach the host.]]"
 
 msgid "The server list gave a bad address for this host."
 msgstr "[[The server list gave a bad address for this host.]]"
+
+msgid "The server list is out of reach. Refresh to try again"
+msgstr "[[The server list is out of reach. Refresh to try again]]"
 
 msgid "The world clock is not available yet -- enter a world."
 msgstr "[[The world clock is not available yet -- enter a world.]]"
@@ -3636,12 +3657,8 @@ msgid "Connect"
 msgstr "[[Connect]]"
 
 msgctxt "server_browser"
-msgid "Hide incompatible"
-msgstr "[[Hide incompatible]]"
-
-msgctxt "server_browser"
-msgid "Hide locked"
-msgstr "[[Hide locked]]"
+msgid "Full"
+msgstr "[[Full]]"
 
 msgctxt "server_browser"
 msgid "Include:"
@@ -3656,12 +3673,24 @@ msgid "Join a game"
 msgstr "[[Join a game]]"
 
 msgctxt "server_browser"
+msgid "Locked"
+msgstr "[[Locked]]"
+
+msgctxt "server_browser"
 msgid "More info"
 msgstr "[[More info]]"
 
 msgctxt "server_browser"
+msgid "No guests yet"
+msgstr "[[No guests yet]]"
+
+msgctxt "server_browser"
 msgid "OK"
 msgstr "[[OK]]"
+
+msgctxt "server_browser"
+msgid "Other versions"
+msgstr "[[Other versions]]"
 
 msgctxt "server_browser"
 msgid "Pick a server to see its details."

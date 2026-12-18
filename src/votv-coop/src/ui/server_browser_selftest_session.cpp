@@ -1,6 +1,7 @@
 // ui/server_browser_selftest_session.cpp -- see ui/server_browser_selftest_session.h.
 
 #include "ui/server_browser_selftest_session.h"
+#include "ui/server_browser_selftest_include.h"
 
 #include "ui/host_session_settings.h"   // step two, and what NEXT must open
 #include "ui/host_window_native.h"      // ...and the window it leaves
@@ -212,7 +213,7 @@ Move Run(int step, const Frame& f) {
                         "with that window listening, or the flow is one-way.",
                         ours ? 1 : 0, back ? 1 : 0);
             ui::host_window_native::Close();
-            return End();
+            return Jump(include::kReopen);   // the include phases run on a browser they re-open
         }
         default:
             break;

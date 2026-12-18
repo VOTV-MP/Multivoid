@@ -6,7 +6,6 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
-#include "coop/dev/browser_filter_drill.h"   // the red arms switch one filter off
 #include "coop/net/lobby_client.h"
 #include "coop/session/session_manager.h"    // VersionMismatchTier, the Join gate's own test
 #include "coop/text/utf8_codec.h"
@@ -42,7 +41,7 @@ struct Control {
     const coop::config_registry::FlagRow& row;
     const char* label;
     const char* what;   // for the log
-    std::atomic<int> hide{-1};   // -1 until the row is first read
+    std::atomic<int> on{-1};   // -1 until the row is first read
     void* box  = nullptr;   // the hit target: a flat UButton round the box and its label, the source of its click and hover
     void* edge = nullptr;
     void* face = nullptr;
@@ -52,19 +51,21 @@ struct Control {
 };
 
 Control g_controls[] = {
-    {coop::config_registry::rows::browser_hide_incompatible, L10N_MARK_C("server_browser", "Hide incompatible"), "incompatible servers"},
-    {coop::config_registry::rows::browser_hide_locked, L10N_MARK_C("server_browser", "Hide locked"), "locked servers"},
+    {coop::config_registry::rows::browser_include_no_guests, L10N_MARK_C("server_browser", "No guests yet"), "servers with no guests"},
+    {coop::config_registry::rows::browser_include_full, L10N_MARK_C("server_browser", "Full"), "full servers"},
+    {coop::config_registry::rows::browser_include_locked, L10N_MARK_C("server_browser", "Locked"), "locked servers"},
+    {coop::config_registry::rows::browser_include_other_versions, L10N_MARK_C("server_browser", "Other versions"), "servers of other versions"},
 };
 
 int  g_hinted = -1;   // the control whose explanation the status pane shows, or -1
 
-Control& Of(Filter f) { return g_controls[static_cast<int>(f)]; }
+Control& Of(Include f) { return g_controls[static_cast<int>(f)]; }
 
 bool Read(Control& c) {
-    int v = c.hide.load(std::memory_order_relaxed);
+    int v = c.on.load(std::memory_order_relaxed);
     if (v < 0) {
         v = coop::config::ResolveFlag(c.row) ? 1 : 0;
-        c.hide.store(v, std::memory_order_relaxed);
+        c.on.store(v, std::memory_order_relaxed);
     }
     return v != 0;
 }
@@ -85,6 +86,19 @@ int IndexOf(void* widget) {
     return -1;
 }
 
+// What a box does, in a sentence: the status cell shows it while the pointer is on the box.
+const char* Explain(Include f) {
+    switch (f) {
+    case Include::NoGuests: return l10n::T("Shows servers with nobody in them but the host.");
+    case Include::Full: return l10n::T("Shows servers that have no seat left.");
+    case Include::Locked: return l10n::T("Shows servers that ask for a password.");
+    case Include::OtherVersions:
+        return l10n::T("Shows servers that run a different game version or mod build than yours, which the Join button "
+                       "would refuse.");
+    }
+    return "";
+}
+
 // Hover lights the box and its label, and the status pane explains the box until the pointer leaves it. A box's unhover
 // clears the pane only while the pane still shows that box's explanation: the next box's hover may have come first.
 void OnFilterHovered(void* widget, void* /*params*/) {
@@ -97,8 +111,7 @@ void OnFilterHovered(void* widget, void* /*params*/) {
     }
     if (g_hinted == i) return;
     g_hinted = i;
-    namespace D = coop::dev::browser_filter_drill;
-    ui::server_browser_panels::SetHint(D::Disabled(D::Fix::Hint) ? nullptr : Explain(static_cast<Filter>(i)));
+    ui::server_browser_panels::SetHint(Explain(static_cast<Include>(i)));
 }
 
 void OnFilterUnhovered(void* widget, void* /*params*/) {
@@ -157,33 +170,20 @@ bool BuildOne(void* parent, Control& c) {
 
 }  // namespace
 
-bool Hides(Filter f) { return Read(Of(f)); }
+bool Includes(Include f) { return Read(Of(f)); }
 
-const char* Explain(Filter f) {
-    return f == Filter::Locked
-               ? l10n::T("Leaves out servers that ask for a password.")
-               : l10n::T("Leaves out servers that run a different game version or mod build than yours, which the Join "
-                         "button would refuse.");
-}
-
-void SetHides(Filter f, bool hide) {
-    Control& c = Of(f);
-    c.hide.store(hide ? 1 : 0, std::memory_order_relaxed);
-    namespace D = coop::dev::browser_filter_drill;
-    if (D::Disabled(D::Fix::Persist)) {
-        // A red arm: the box moves and the write is skipped.
-    } else if (coop::config::SetValue(c.row, hide ? "1" : "0") == coop::config::SetResult::Saved)
-        UE_LOGI("server_browser_filter: %s %s (remembered)", c.what, hide ? "hidden" : "shown");
-    else
-        UE_LOGW("server_browser_filter: %s %s, but multivoid.ini could not remember it", c.what, hide ? "hidden" : "shown");
-    Paint(c);
+unsigned Mask() {
+    unsigned m = 0;
+    for (int i = 0; i < static_cast<int>(std::size(g_controls)); ++i)
+        if (Read(g_controls[i])) m |= 1u << i;
+    return m;
 }
 
 bool Leaves(const coop::net::lobby::LobbyRow& r) {
-    namespace D = coop::dev::browser_filter_drill;
-    // The Join gate's own test, not a second copy of it: what Join would refuse is what the box hides.
-    return (r.locked && Hides(Filter::Locked) && !D::Disabled(D::Fix::Locked)) ||
-           (Hides(Filter::Incompatible) && !D::Disabled(D::Fix::Incompatible) &&
+    // The Join gate's own test, not a second copy of it: what Join would refuse is what "Other versions" stands for.
+    return (r.playersCur <= 1 && !Includes(Include::NoGuests)) || (r.Full() && !Includes(Include::Full)) ||
+           (r.locked && !Includes(Include::Locked)) ||
+           (!Includes(Include::OtherVersions) &&
             coop::session_manager::VersionMismatchTier(r.game, r.proto, r.gameBuild) !=
                 coop::session_manager::VersionTier::Compatible);
 }
@@ -233,13 +233,18 @@ bool BindClicked(ue_wrap::widget_click::Handler onClicked) {
 bool Toggle(void* widget) {
     const int i = IndexOf(widget);
     if (i < 0) return false;
-    const Filter f = static_cast<Filter>(i);
-    SetHides(f, !Hides(f));
+    Control& c = g_controls[i];
+    const bool on = !Read(c);
+    c.on.store(on ? 1 : 0, std::memory_order_relaxed);
+    if (coop::config::SetValue(c.row, on ? "1" : "0") == coop::config::SetResult::Saved)
+        UE_LOGI("server_browser_filter: %s %s (remembered)", c.what, on ? "shown" : "left out");
+    else
+        UE_LOGW("server_browser_filter: %s %s, but multivoid.ini could not remember it", c.what, on ? "shown" : "left out");
+    Paint(c);
     return true;
 }
 
-void* Box(Filter f) { return Of(f).box; }
 
-bool Hovered(Filter f) { return Of(f).hovered; }
+void* Box(Include f) { return Of(f).box; }
 
 }  // namespace ui::server_browser_filter

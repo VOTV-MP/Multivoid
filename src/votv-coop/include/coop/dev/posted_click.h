@@ -4,7 +4,7 @@
 // WM_LBUTTONUP posted to the game window in client pixels, with ui/native_pointer holding the pointer for them: the
 // screens' own hit tests then decide as for a hand, and no foreground window is needed. A widget's centre in widget space
 // is not client pixels at every UI scale, so a move is corrected by what the screens' own conversion reads back until the
-// pointer is on the target. One owner of that loop for every drill that clicks (browser_filter_drill, host_window_drill).
+// pointer is on the target. One owner of that loop for every drill that clicks (connwords_drill, host_window_drill).
 // Game thread only.
 
 #pragma once

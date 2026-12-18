@@ -25,7 +25,17 @@ bool EscapeDown(uint32_t& pressId);
 // The release edge of an Escape press: true once per release, with the press's id. Game thread (the screens' tick).
 bool TakeEscapeRelease(uint32_t& pressId);
 
-// Every window message, from the window procedure: records Escape's key-down (not its auto-repeats) and key-up, and
+// The list's navigation keys: Up, Down and Enter, counted as the window procedure sees them (a held Up or Down repeats, and
+// each repeat counts, so a held key walks the list).
+enum class Nav { Up, Down, Enter };
+
+// The presses of `key` since the last take, then zero. One reader per key (the browser's tick). Game thread.
+int TakeNav(Nav key);
+
+// The screen became live: presses before it are not its.
+void ResetNav();
+
+// Every window message, from the window procedure: records Escape's key-down (not its auto-repeats) and key-up, the list's navigation keys, and
 // drops a press in progress when the window loses the keyboard, whose release it will never see.
 void OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam);
 

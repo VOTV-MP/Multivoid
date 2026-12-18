@@ -146,8 +146,6 @@ void SetHint(const char* utf8) {
     Sync(true);
 }
 
-const char* Hint() { return g_hint.c_str(); }
-
 void Sync(bool force) {
     const uint64_t now = ::GetTickCount64();
     if (!force && now - g_lastPaintMs < kPaintEveryMs) return;
@@ -169,7 +167,16 @@ void Sync(bool force) {
         g_listNotice.Set(none);
         g_sCount.Set(std::string());
     } else {
-        g_listNotice.Set(std::string());
+        // The list's own sentence for a table with no rows: a master out of reach, nothing listed, a search that matches
+        // nothing, or every server left out by the include boxes. Empty when the table has rows.
+        std::string empty;
+        if (sm::FetchFailures() >= kUnreachableAlarmFailures && rows::Count() == 0)
+            empty = l10n::T("The server list is out of reach. Refresh to try again");
+        else if (sm::RowsHaveData() && rows::Count() == 0)
+            empty = l10n::T("No servers right now");
+        else if (sm::RowsHaveData() && rows::ShownRows() == 0)
+            empty = rows::Search().empty() ? l10n::T("Every server is left out by your filters") : l10n::T("No server matches");
+        g_listNotice.Set(empty);
     }
     if (noMaster) {
         // Said above.
@@ -228,6 +235,8 @@ void Sync(bool force) {
     }
     if (now >= g_noticeUntilMs) g_notice.clear();
     if (note.empty()) note = g_notice.empty() ? g_hint : g_notice;
+    // A disabled Join always says why: with a master to join through and no row picked, the line is its reason.
+    if (note.empty() && !noMaster && rows::SelectedId()[0] == '\0') note = l10n::T("Pick a server to join");
 
     // The update line, composed here from the note in the player's language, shows when nothing else wants the line. One msgid
     // per kind: a newer build for this game, the release made for the game this player runs, or the newest release.

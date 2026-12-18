@@ -22,12 +22,12 @@
 #include "ui/server_browser_table.h"     // the header and the rows the list draws
 #include "ui/server_browser_pane.h"      // the right pane: About, Players, More info
 #include "ui/server_browser_selftest_pane.h"   // its red arm
+#include "ui/server_browser_selftest_include.h"  // the red arms of the include boxes and the row click
 #include "coop/net/master_slots.h"       // which master a switch landed on, for the notice
 #include "ui/native_keys.h"              // Escape as window messages
 #include "ui/native_text_field.h"        // TookEscapePress() -- a press a focused field took is the field's
 #include "coop/dev/native_text_probe.h"   // the text-box ladder: which focus lets a native field take text?
 #include "coop/dev/native_click_probe.h"   // the click probe: does a posted click reach our button and box?
-#include "coop/dev/browser_filter_drill.h"  // dev drill: the two checkboxes
 #include "coop/dev/connwords_drill.h"  // dev drill: the connection words on the rows and the pane
 #include "coop/dev/host_window_drill.h"     // dev drill: the hosting window
 #include "coop/dev/browser_state_drill.h"  // dev drill: the failed-read hold and the button block
@@ -284,13 +284,12 @@ bool BuildScreen(void* switcher) {
     if (void* s = NS::AddVFill(col, bodyBox, 0.f, kFill, NS::kTop))
         NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, kInsetPx, 0.f, kInsetPx, 0.f);
     NS::AddHFill(body, tableCol, 1.f, kFill, kFill);
-    const bool catchOff = coop::dev::browser_filter_drill::BindOff();
-    if (!ui::server_browser_table::Build(tableCol, backDonor, barDonor, kListH, catchOff ? nullptr : &OnRowClicked,
-                                         (catchOff || ui::server_browser_selftest::table::Red()) ? nullptr : &OnHeaderClicked))
+    if (!ui::server_browser_table::Build(tableCol, backDonor, barDonor, kListH, ui::server_browser_selftest::include::RedRows() ? nullptr : &OnRowClicked,
+                                         ui::server_browser_selftest::table::Red() ? nullptr : &OnHeaderClicked))
         return false;
     if (!panels::BuildListNotice(ui::server_browser_table::ListOverlay())) return false;
     if (!ui::server_browser_pane::Build(body, barDonor, kBodyH,
-                                        (catchOff || ui::server_browser_selftest::pane::Red()) ? nullptr : &OnPaneHeaderClicked))
+                                        ui::server_browser_selftest::pane::Red() ? nullptr : &OnPaneHeaderClicked))
         return false;
 
     // The include row: what the boxes leave out of the list, and the status cell at the right.
@@ -354,6 +353,7 @@ NS::PageOwner::ShowResult Show() {
     const NS::PageOwner::ShowResult shown = g_page.Show(g_switcher, g_root != nullptr);
     if (shown != NS::PageOwner::ShowResult::Shown) return shown;
     g_esc.Reset();         // re-prime: an ESC held while the screen opens must not close it
+    ui::native_keys::ResetNav();   // ...and the list keys pressed before it opened are not its
     ui::server_browser_table::OnShown();   // ...and the hover: a still pointer raises no event to re-ask
     ui::server_browser_tabs::Sync();
     ui::server_browser_filter::Sync();
@@ -417,8 +417,8 @@ void OnPaneHeaderClicked(void* button, void* /*params*/) {
 }
 
 // The build's last step before it attaches the screen: Back's click, the action bar's, the checkboxes' hover, and the tabs'
-// and checkboxes' click. The multiplayer-click drill's red arm leaves Back and the action bar unbound and the browser-filter drill's leaves
-// the tabs', checkboxes' and rows' clicks unbound, dev probes' switches on the production path. The rows are caught as the
+// and checkboxes' click. The multiplayer-click drill's red arm leaves Back and the action bar unbound and the include self-check's
+// leaves the checkboxes' unbound, dev probes' switches on the production path. The rows are caught as the
 // table is built, so theirs is decided there.
 bool BindEvents() {
     if (coop::dev::multiplayer_click_drill::ActionsBindOff()) {
@@ -427,12 +427,11 @@ bool BindEvents() {
         return false;
     }
     if (!ui::server_browser_filter::BindHover()) return false;
-    if (coop::dev::browser_filter_drill::BindOff()) {
-        UE_LOGW("server_browser_native: the tabs', checkboxes' and rows' click bind is switched off by browser_filter_bind_off");
-    } else if (!ui::server_browser_tabs::BindClicked(&OnTabClicked) ||
-               !ui::server_browser_filter::BindClicked(&OnFilterClicked)) {
+    if (!ui::server_browser_tabs::BindClicked(&OnTabClicked)) return false;
+    if (ui::server_browser_selftest::include::RedBoxes())
+        UE_LOGW("server_browser_native: the include boxes' click bind is switched off by browser_include_red");
+    else if (!ui::server_browser_filter::BindClicked(&OnFilterClicked))
         return false;
-    }
     return ui::server_browser_actions::BindEvents();
 }
 
@@ -513,7 +512,6 @@ void OnMenuTick(void* menu, void* switcher) {
         g_root = nullptr;
         ReleaseScreen();   // before the pointers go: the widgets died with the menu, and their rows must not outlive it
         g_backBtn = nullptr; g_scrimW = nullptr; g_frame = nullptr; g_column = nullptr;
-        coop::dev::browser_filter_drill::OnMenuGone();   // a drill holding the pointer will get no more ticks
         coop::dev::host_window_drill::OnMenuGone();
         coop::dev::connwords_drill::OnMenuGone();
         panels::Forget();
@@ -587,7 +585,6 @@ void OnMenuTick(void* menu, void* switcher) {
     // The dev drill of the failed-read hold and the button block; off unless its row is set.
     bsd::Tick(menu, switcher, g_page.Shown());
     // The dev drill of the two checkboxes; off unless its row is set.
-    coop::dev::browser_filter_drill::Tick(menu, g_page.Shown());
     // The dev drill of the hosting window; off unless its row is set.
     coop::dev::host_window_drill::Tick(menu, g_page.Shown());
     // The dev drill of the connection words; off unless its row is set.
@@ -626,6 +623,23 @@ void OnMenuTick(void* menu, void* switcher) {
         if (g_esc.Take(press) && !ui::native_text_field::TookEscapePress(press)) {
             Hide("ESC");
             return;
+        }
+    }
+
+    // The list's keys: Up and Down move the pick, Enter joins it. A focused search box has them for itself.
+    {
+        const int up = ui::native_keys::TakeNav(ui::native_keys::Nav::Up);
+        const int down = ui::native_keys::TakeNav(ui::native_keys::Nav::Down);
+        const int enter = ui::native_keys::TakeNav(ui::native_keys::Nav::Enter);
+        if (!g_search || !ui::native_text_field::Focused(g_search)) {
+            if (down != up && rows::MovePick(down - up)) {
+                ui::server_browser_table::RepaintPick();
+                ui::server_browser_table::ScrollPickIntoView();
+                ui::server_browser_pane::Sync();
+                panels::Sync(true);
+                ui::server_browser_actions::SyncEnabled();
+            }
+            if (enter > 0) ui::server_browser_actions::Join();
         }
     }
 

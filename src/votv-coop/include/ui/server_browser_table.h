@@ -45,6 +45,9 @@ bool OnHeaderClicked(void* button);
 // Repaints the pick: the fill of every shown row, after the pick moved.
 void RepaintPick();
 
+// Scrolls the picked row into view.
+void ScrollPickIntoView();
+
 // The shown row `i`'s button, null for an index that shows no row; which row the pointer is on, -1 for none; the Server header's
 // button, for a drill to press. A row's click and hover events are compared against these, never dereferenced.
 void* Button(int i);

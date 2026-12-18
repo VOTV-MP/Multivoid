@@ -45,7 +45,5 @@ void SetNotice(const char* utf8);
 // drops the hint and the line is as it was.
 void SetHint(const char* utf8);
 
-// The hint now shown, empty when none.
-const char* Hint();
 
 }  // namespace ui::server_browser_panels

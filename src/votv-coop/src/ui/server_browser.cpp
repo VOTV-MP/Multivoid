@@ -92,7 +92,7 @@ void Render() {
     // Copied and filtered when a fetch landed or a checkbox moved, not every frame: the list changes with neither.
     {
         namespace F = ui::server_browser_filter;
-        const unsigned filters = (F::Hides(F::Filter::Incompatible) ? 1u : 0u) | (F::Hides(F::Filter::Locked) ? 2u : 0u);
+        const unsigned filters = F::Mask();
         if (g_rowsGen != sm::RowsGeneration() || g_rowsFilters != filters) {
             g_rowsGen = sm::CopyRows(g_rows);
             g_rowsFilters = filters;
@@ -192,22 +192,6 @@ void Render() {
         const ImGuiTableFlags tflags = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH |
                                        ImGuiTableFlags_ScrollY | ImGuiTableFlags_Resizable |
                                        ImGuiTableFlags_PadOuterX;
-        namespace F = ui::server_browser_filter;
-        bool hideIncompatible = F::Hides(F::Filter::Incompatible);
-        if (ImGui::Checkbox(l10n::Label(l10n::Tc("server_browser", "Hide incompatible"), "hideIncompatible"), &hideIncompatible))
-            F::SetHides(F::Filter::Incompatible, hideIncompatible);
-        ImGui::SameLine();
-        ImGui::TextDisabled("(?)");
-        if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("%s", F::Explain(F::Filter::Incompatible));
-        ImGui::SameLine();
-        bool hideLocked = F::Hides(F::Filter::Locked);
-        if (ImGui::Checkbox(l10n::Label(l10n::Tc("server_browser", "Hide locked"), "hideLocked"), &hideLocked))
-            F::SetHides(F::Filter::Locked, hideLocked);
-        ImGui::SameLine();
-        ImGui::TextDisabled("(?)");
-        if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("%s", F::Explain(F::Filter::Locked));
         if (g_hiddenRows > 0) {
             ImGui::SameLine();
             ImGui::TextDisabled("%s", g_hiddenText);
