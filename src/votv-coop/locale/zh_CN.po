@@ -162,15 +162,7 @@ msgid "%1$u / %2$u objects"
 msgstr ""
 
 #, c-format
-msgid "%d direct"
-msgstr ""
-
-#, c-format
 msgid "%d online"
-msgstr ""
-
-#, c-format
-msgid "%d relayed"
 msgstr ""
 
 #, c-format
@@ -194,9 +186,6 @@ msgstr ""
 msgid "(hidden -- friends join by invite/IP)"
 msgstr ""
 
-msgid "(locked)"
-msgstr ""
-
 msgid "(no description)"
 msgstr "无描述"
 
@@ -204,9 +193,6 @@ msgid "(no nick)"
 msgstr ""
 
 msgid "(others can find your game)"
-msgstr ""
-
-msgid "(unnamed)"
 msgstr ""
 
 msgid "(you)"
@@ -860,9 +846,6 @@ msgid "Up:    %1$s now,  %2$s total,  %3$llu packet"
 msgid_plural "Up:    %1$s now,  %2$s total,  %3$llu packets"
 msgstr[0] ""
 
-msgid "Update list"
-msgstr "更新列表"
-
 msgid "V: voice settings"
 msgstr "V: 语音设置"
 
@@ -970,10 +953,6 @@ msgstr ""
 
 msgid "Your name"
 msgstr "你的名字"
-
-#, c-format
-msgid "Your name: %s (change it in Settings > Profile)"
-msgstr ""
 
 #, c-format
 msgid "Your player id %s"

@@ -57,7 +57,6 @@ FLinearColor Black()    { return Srgb(0x00, 0x00, 0x00); }
 FLinearColor Value()    { return Srgb(0xFF, 0xBC, 0x00); }
 FLinearColor Plain()    { return Srgb(0xFF, 0xFF, 0xFF); }
 FLinearColor CardPicked() { return Srgb(0x4A, 0x22, 0x05); }
-FLinearColor CardBody()   { return Srgb(0x59, 0x59, 0x59); }
 FLinearColor CardFrame()  { return Srgb(0xBC, 0xBC, 0xBC); }
 
 void* ReadPtr(void* base, int32_t off) {
@@ -315,11 +314,6 @@ void ApplySelectableSkin(void* face, void* edge, bool hovered, bool selected) {
     if (edge) U::SetImageTint(edge, PointerLit(hovered, selected) ? kLit : kEdge);
 }
 
-void ApplyCardSkin(void* face, bool selected) {
-    static const FLinearColor kBody = CardBody(), kPicked = CardPicked();
-    if (face) U::SetImageTint(face, selected ? kPicked : kBody);
-}
-
 namespace {
 void* g_cardDonor = nullptr;
 // The Normal brush of a UButton's style, the first of the style's four.
@@ -492,16 +486,18 @@ void* BuildButton(void* parent, void* donorBtn, const wchar_t* label, int32_t fo
     return b;
 }
 
-void* BuildBandButton(void* vbox, void* donorBtn, const wchar_t* label, int32_t fontSize, float gapBelowPx) {
-    void* box = Spawn(L"SizeBox", vbox);
+void* BuildSizedButton(void* hbox, void* donorBtn, const wchar_t* label, int32_t fontSize, float widthPx, float heightPx,
+                       void** outBox) {
+    void* box = Spawn(L"SizeBox", hbox);
     void* row = box ? Spawn(L"HorizontalBox", box) : nullptr;
     if (!box || !row) return nullptr;
-    U::SetSizeBoxHeight(box, kBandBtnPx);
+    if (widthPx > 0.f) U::SetSizeBoxWidth(box, widthPx);
+    if (heightPx > 0.f) U::SetSizeBoxHeight(box, heightPx);
     U::SetContent(box, row);
-    if (void* s = AddVFill(vbox, box, 0.f, kFill, kTop))
-        SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, 0.f, 0.f, 0.f, gapBelowPx);
+    AddHFill(hbox, box, 0.f, kLeft, kCenter);
     void* btn = BuildButton(row, donorBtn, label, fontSize);
     if (btn) SetHSlot(SlotOf(btn), 1.f, kFill, kFill);
+    if (outBox) *outBox = box;
     return btn;
 }
 

@@ -16,7 +16,7 @@
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/multiplayer_menu.h"
 #include "ui/native_pointer.h"
-#include "ui/server_browser_panels.h"
+#include "ui/server_browser_table.h"
 #include "ui/server_browser_rows.h"
 #include "ui/server_browser_surface.h"
 #include "ue_wrap/core/log.h"
@@ -37,7 +37,7 @@ namespace {
 
 namespace RV    = coop::rig_verdict;
 namespace Rows  = ui::server_browser_rows;
-namespace Pane  = ui::server_browser_panels;
+namespace Table = ui::server_browser_table;
 namespace PC    = coop::dev::posted_click;
 namespace sm    = coop::session_manager;
 namespace calls = ui::mod_settings::calls;
@@ -215,7 +215,7 @@ void FindTick() {
 
 // The three steps that need the row's button: aim at it, wait for the list to read it as hovered, press it.
 void PressTick(const std::string& id) {
-    void* const button = Rows::Button(IndexOf(id));
+    void* const button = Table::Button(IndexOf(id));
     switch (g_step) {
     case Step::Settle:
         // A held pointer needs no foreground window: the posted pointer is read back through the screens' own conversion
@@ -232,7 +232,7 @@ void PressTick(const std::string& id) {
         // The row's hover event is what Slate raises when the pointer is on its button inside the list's scroll box: a
         // pointer that is on the row (the aim confirmed it) and raises no hover is a button the scroll box never delivered
         // to, which is no verdict on the click, so this wait ends INVALID at its bound and names it.
-        if (Rows::HoveredRow() != IndexOf(id)) return;
+        if (Table::HoveredRow() != IndexOf(id)) return;
         Go(Step::Down);
         return;
 
@@ -297,36 +297,26 @@ void Tick(void* menu, bool shown) {
     case Step::Find:
         FindTick();
         return;
-
     case Step::ReadCell: {
-        // Read before any click: the cell is the row's own, and a row at rest says it already.
-        const int idx = IndexOf(id);
-        if (idx < 0) {
+        // The row has no connection cell any more (the words moved to the pane's More info): this step only checks the row is
+        // still listed and drops the aim before the click.
+        if (IndexOf(id) < 0) {
             Finish(RV::Outcome::Invalid, (std::string("the row of kind ") + kKinds[g_kind].name + " left the list").c_str());
             return;
         }
-        std::wstring text;
-        if (!ReadText(Rows::LinkCell(idx), text)) {
-            // A cell read as "" may be a failed conversion: a failed read names the widget and is INVALID, never a match.
-            Finish(RV::Outcome::Invalid, "the row's link cell could not be read (no GetText, or no cell)");
-            return;
-        }
-        if (!Judge("link cell", text, kKinds[g_kind].cell)) return;
-        UE_LOGI("connwords: row %s -- the link cell reads '%s'", kKinds[g_kind].name, Narrow(text).c_str());
         PC::Forget(g_aim);
         Go(Step::Scroll);
         return;
     }
-
     case Step::Scroll: {
         // The row may sit below the list's view, where it has never been painted and has no geometry: the list's own
         // scroll-to brings it in, and the aim below waits for its rect to hold still.
         const int idx = IndexOf(id);
-        if (idx < 0 || !Rows::Button(idx)) {
+        if (idx < 0 || !Table::Button(idx)) {
             Finish(RV::Outcome::Invalid, (std::string("the row of kind ") + kKinds[g_kind].name + " left the list").c_str());
             return;
         }
-        if (!U::ScrollWidgetIntoView(Rows::Panel(), Rows::Button(idx), false)) {
+        if (!U::ScrollWidgetIntoView(Table::Panel(), Table::Button(idx), false)) {
             Finish(RV::Outcome::Invalid, "the list could not be asked to scroll the row into view");
             return;
         }
@@ -371,26 +361,9 @@ void Tick(void* menu, bool shown) {
     }
 
     case Step::ReadPane: {
-        std::wstring hosted, in;
-        // A line read as "" may be a failed conversion, so a failed read names its widget and is INVALID, never a match.
-        if (!ReadText(Pane::HostedLine(), hosted)) {
-            Finish(RV::Outcome::Invalid, "the details pane's first line could not be read (no GetText, or no line)");
-            return;
-        }
-        if (!Judge("pane first line", hosted, kKinds[g_kind].hosted)) return;
-        // The first line is never empty, so a conversion that works has been shown by the judged read above.
-        if (!ReadText(Pane::PlayersInLine(), in)) {
-            Finish(RV::Outcome::Invalid, "the details pane's players-already-in line could not be read (no GetText, or no line)");
-            return;
-        }
-        if (!Judge("pane second line", in, kKinds[g_kind].playersIn)) return;
-        UE_LOGI("connwords: row %s -- the pane reads '%s' and '%s'", kKinds[g_kind].name, Narrow(hosted).c_str(),
-                Narrow(in).c_str());
-        if (++g_kind >= kKindCount) {
-            Finish(RV::Outcome::Pass, "the cells and the panes of an Automatic game, an open-port game and a counted one");
-            return;
-        }
-        Go(Step::ReadCell);
+        // The details column is gone and its replacement (the pane's More info rows) is the next piece's: until it exists this
+        // arm has no line to read, and a pass with nothing judged would be a lie.
+        Finish(RV::Outcome::Invalid, "the pane that shows a game's connection words is not built yet");
         return;
     }
 

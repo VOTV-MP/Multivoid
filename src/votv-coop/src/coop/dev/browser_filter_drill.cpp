@@ -18,6 +18,7 @@
 #include "ui/server_browser_filter.h"
 #include "ui/server_browser_panels.h"
 #include "ui/server_browser_rows.h"
+#include "ui/server_browser_table.h"
 #include "ui/server_browser_surface.h"
 #include "ui/server_browser_tabs.h"
 #include "ue_wrap/core/log.h"
@@ -38,6 +39,7 @@ namespace {
 namespace RV   = coop::rig_verdict;
 namespace F    = ui::server_browser_filter;
 namespace Rows = ui::server_browser_rows;
+namespace Table = ui::server_browser_table;
 namespace PC   = coop::dev::posted_click;
 namespace TB   = ui::server_browser_tabs;
 namespace sm   = coop::session_manager;
@@ -250,7 +252,7 @@ void Tick(void* menu, bool shown) {
     // The widget the arm presses, read fresh where it is aimed at and again where the press is posted.
     const auto pressed = [&]() -> void* {
         return WhichArm() == Arm::Tabs  ? TB::Tab(g_tabTarget)
-               : WhichArm() == Arm::Row ? Rows::Button(kRowPressed)
+               : WhichArm() == Arm::Row ? Table::Button(kRowPressed)
                                         : F::Box(legs[g_leg].box);
     };
 
@@ -360,7 +362,7 @@ void Tick(void* menu, bool shown) {
         // The row's hover event is what Slate raises when the pointer is on its button inside the list's scroll box: a
         // pointer that is on the row (the aim confirmed it) and raises no hover is a button the list's scroll box never
         // delivered to, which is no verdict on the click, so this wait ends INVALID at its bound and names it.
-        if (Rows::HoveredRow() != kRowPressed) return;
+        if (Table::HoveredRow() != kRowPressed) return;
         {
             // A refresh between the start and the hover may have reordered the list: the lobby the press is judged against
             // is the one the row under the pointer shows now.

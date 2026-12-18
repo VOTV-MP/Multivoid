@@ -13,7 +13,7 @@
 
 #pragma once
 
-#include "coop/net/lobby_client.h"   // LobbyRow -- what SelectedRow hands back
+#include "ui/native_text_field.h"   // Field -- the search field the self-check types into
 
 #include <cstdint>
 #include <string>
@@ -58,19 +58,14 @@ void* BackButton();
 // dead for as long as the screen existed (the walk was gated on Slate's hover of the list,
 // which reads false while the cursor is genuinely over it), and nothing could see it, because
 // a highlight that never appears looks exactly like a cursor that was never there. The
-// self-check asserts on these, and the connect control reads the selected id as its input.
+// self-check asserts on these, and the Join button reads the selected id as its input.
 int HoveredRow();
+
+// The search field of the top strip, null before the screen is built. The self-check clicks and types into it like a player.
+native_text_field::Field* SearchField();
 const char* SelectedRowId();
 
-// The chosen row's data, false when nothing is chosen. Resolved by lobby id against the rows
-// this screen last rendered, never by index: the client sorts, so the order is stable for a
-// given set, but the set churns and one host leaving shifts every row after it, and an index
-// would silently connect a player to a different server than the one they clicked; the full
-// invariant lives with the code that keeps it, in ui/server_browser_rows.h. A selection whose
-// lobby has since vanished answers false.
-bool SelectedRow(coop::net::lobby::LobbyRow& out);
-
-// A sentence for the footer, shown now and held against the next list sync. The footer
+// A sentence for the status cell, shown now and held against the next list sync. The cell
 // normally mirrors the session manager's status, which the periodic sync rewrites, so a
 // message produced by a click would either not appear until the next sync or be wiped by it;
 // this writes immediately and suppresses that overwrite while fresh, which is what lets a

@@ -36,14 +36,14 @@ msgstr ""
 msgid "%1$d of %2$d items"
 msgstr ""
 
-#: src/ui/server_browser_panels.cpp
+#: src/ui/server_browser_table.cpp
 #, c-format
 msgid "%1$d/%2$d"
 msgstr ""
 
-#: src/ui/server_browser_rows.cpp
+#: src/ui/server_browser_table.cpp
 #, c-format
-msgid "%1$d/%2$d players"
+msgid "%1$d/%2$d full"
 msgstr ""
 
 #: src/ui/host_save_picker.cpp
@@ -78,11 +78,6 @@ msgstr ""
 #: src/coop/content_policy/transfer_hud.cpp
 #, c-format
 msgid "%1$s %2$llu/%3$llu (%4$s of %5$s), %6$llu failed"
-msgstr ""
-
-#: src/ui/server_browser_panels.cpp
-#, c-format
-msgid "%1$s (%2$d hidden)"
 msgstr ""
 
 #: src/ui/bug_report_pane.cpp
@@ -368,37 +363,12 @@ msgstr ""
 
 #: src/ui/server_browser_panels.cpp
 #, c-format
-msgid "%1$s%2$s"
-msgstr ""
-
-#: src/ui/server_browser_panels.cpp
-#, c-format
-msgid "%1$s%2$s  -- built for a different game version"
-msgstr ""
-
-#: src/ui/server_browser_panels.cpp
-#, c-format
-msgid "%1$s%2$s  -- the host must update"
-msgstr ""
-
-#: src/ui/server_browser_panels.cpp
-#, c-format
-msgid "%1$s%2$s  -- the host's game is VOTV %3$s"
-msgstr ""
-
-#: src/ui/server_browser_panels.cpp
-#, c-format
-msgid "%1$s%2$s  -- you must update"
+msgid "%1$s, %2$d hidden by your filters"
 msgstr ""
 
 #: src/ui/loading_screen.cpp
 #, c-format
 msgid "%1$u / %2$u objects"
-msgstr ""
-
-#: src/ui/server_browser_panels.cpp
-#, c-format
-msgid "%d direct"
 msgstr ""
 
 #: src/ui/server_browser.cpp
@@ -411,11 +381,6 @@ msgstr ""
 msgid "%d items"
 msgstr ""
 
-#: src/ui/server_browser_panels.cpp
-#, c-format
-msgid "%d on the host's network"
-msgstr ""
-
 #: src/ui/scoreboard.cpp
 #, c-format
 msgid "%d online"
@@ -424,16 +389,6 @@ msgstr ""
 #: src/ui/host_window_details.cpp
 #, c-format
 msgid "%d pts"
-msgstr ""
-
-#: src/ui/server_browser_panels.cpp
-#, c-format
-msgid "%d relayed"
-msgstr ""
-
-#: src/ui/server_browser_panels.cpp
-#, c-format
-msgid "%ds ago"
 msgstr ""
 
 #: src/ui/host_save_picker.cpp
@@ -515,10 +470,6 @@ msgstr ""
 msgid "(its beam and blast run on the host)"
 msgstr ""
 
-#: src/ui/server_browser_panels.cpp
-msgid "(locked)"
-msgstr ""
-
 #: src/ui/world_rules_panel.cpp
 msgid "(no description)"
 msgstr ""
@@ -535,10 +486,6 @@ msgstr ""
 msgid "(the clients follow)"
 msgstr ""
 
-#: src/ui/server_browser_panels.cpp
-msgid "(unnamed)"
-msgstr ""
-
 #: src/coop/build_trust/self_identity.cpp
 msgid "(unofficial build)"
 msgstr ""
@@ -551,7 +498,7 @@ msgstr ""
 msgid "(you)"
 msgstr ""
 
-#: src/ui/server_browser_rows.cpp
+#: src/ui/server_browser_table.cpp
 msgid "(your server)"
 msgstr ""
 
@@ -716,7 +663,7 @@ msgstr ""
 msgid "Asked the host..."
 msgstr ""
 
-#: src/ui/host_session_settings.cpp src/ui/mod_settings/mod_settings_rows.cpp src/ui/server_browser_panels.cpp
+#: src/ui/host_session_settings.cpp src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Automatic"
 msgstr ""
 
@@ -1326,10 +1273,6 @@ msgstr ""
 msgid "Host tools"
 msgstr ""
 
-#: src/ui/server_browser_panels.cpp
-msgid "Hosted with:"
-msgstr ""
-
 #: src/ui/host_session_settings.cpp
 #, c-format
 msgid "Hosted with: %s"
@@ -1408,12 +1351,12 @@ msgstr ""
 msgid "Items"
 msgstr ""
 
-#: src/ui/server_browser_actions.cpp
-msgid "Join by IP"
-msgstr ""
-
 #: src/ui/server_browser.cpp
 msgid "Join by IP:"
+msgstr ""
+
+#: src/ui/server_browser_actions.cpp
+msgid "Join by address"
 msgstr ""
 
 #: src/coop/session/player_handshake.cpp
@@ -1450,10 +1393,6 @@ msgstr ""
 
 #: src/ui/admin_panel.cpp
 msgid "Last seen"
-msgstr ""
-
-#: src/ui/server_browser_panels.cpp
-msgid "Last seen:"
 msgstr ""
 
 #: src/ui/host_save_picker.cpp
@@ -1898,7 +1837,7 @@ msgstr ""
 msgid "Open or join a world, then press Refresh."
 msgstr ""
 
-#: src/ui/server_browser.cpp src/ui/server_browser_panels.cpp src/ui/server_browser_rows.cpp
+#: src/ui/server_browser.cpp
 msgid "Open port"
 msgstr ""
 
@@ -2021,16 +1960,8 @@ msgstr ""
 msgid "Players"
 msgstr ""
 
-#: src/ui/server_browser_panels.cpp
-msgid "Players already in:"
-msgstr ""
-
 #: src/ui/skins_panel.cpp
 msgid "Players without that pak see the default kel body instead."
-msgstr ""
-
-#: src/ui/server_browser_panels.cpp
-msgid "Players:"
 msgstr ""
 
 #: src/coop/bug_report/report_form.cpp
@@ -2131,8 +2062,8 @@ msgstr ""
 msgid "Recording: the camera keeps recording when dropped."
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_profile.cpp
-msgid "Red"
+#: src/ui/host_save_picker.cpp src/ui/server_browser_actions.cpp
+msgid "Refresh"
 msgstr ""
 
 #: src/ui/host_save_picker.cpp
@@ -2371,6 +2302,11 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Show skin changes in chat"
+msgstr ""
+
+#: src/ui/server_browser_panels.cpp
+#, c-format
+msgid "Showing %1$d of %2$d; refine the search"
 msgstr ""
 
 #: src/ui/server_browser_native.cpp
@@ -3243,10 +3179,6 @@ msgid_plural "Up:    %1$s now,  %2$s total,  %3$llu packets"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/server_browser_actions.cpp
-msgid "Update list"
-msgstr ""
-
 #: src/ui/fonts.cpp
 msgid "Update notice"
 msgstr ""
@@ -3282,10 +3214,6 @@ msgstr ""
 msgid ""
 "Version mismatch:\n"
 "save %1$s != game %2$s"
-msgstr ""
-
-#: src/ui/server_browser_panels.cpp
-msgid "Version:"
 msgstr ""
 
 #: src/ui/host_save_picker.cpp
@@ -3438,10 +3366,6 @@ msgstr ""
 msgid "World rules"
 msgstr ""
 
-#: src/ui/server_browser_panels.cpp
-msgid "World:"
-msgstr ""
-
 #: src/ui/host_session_settings.cpp
 #, c-format
 msgid "World: %s"
@@ -3566,11 +3490,6 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Your name"
-msgstr ""
-
-#: src/ui/server_browser_panels.cpp
-#, c-format
-msgid "Your name: %s (change it in Settings > Profile)"
 msgstr ""
 
 #: src/coop/object_content/kinds/custom_picture_names.cpp
@@ -3932,6 +3851,10 @@ msgstr ""
 msgid "other build"
 msgstr ""
 
+#: src/ui/server_browser_table.cpp
+msgid "other version"
+msgstr ""
+
 #: src/ui/browser_input_screens.cpp
 msgid "password"
 msgstr ""
@@ -4193,7 +4116,7 @@ msgstr ""
 msgid "unk!"
 msgstr ""
 
-#: src/ui/host_save_picker.cpp src/ui/host_window_details.cpp src/ui/host_window_native.cpp src/ui/server_browser_panels.cpp src/ui/world_rules_panel.cpp
+#: src/ui/host_save_picker.cpp src/ui/host_window_details.cpp src/ui/host_window_native.cpp src/ui/server_browser_table.cpp src/ui/world_rules_panel.cpp
 msgid "unknown"
 msgstr ""
 
@@ -4677,7 +4600,7 @@ msgctxt "server_browser"
 msgid "Back"
 msgstr ""
 
-#: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
+#: src/ui/browser_input_screens.cpp
 msgctxt "server_browser"
 msgid "Connect"
 msgstr ""
@@ -4692,9 +4615,19 @@ msgctxt "server_browser"
 msgid "Hide locked"
 msgstr ""
 
-#: src/ui/browser_input_screens.cpp
+#: src/ui/server_browser_native.cpp
+msgctxt "server_browser"
+msgid "Include:"
+msgstr ""
+
+#: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
 msgctxt "server_browser"
 msgid "Join"
+msgstr ""
+
+#: src/ui/server_browser_native.cpp
+msgctxt "server_browser"
+msgid "Join a game"
 msgstr ""
 
 #: src/ui/browser_input_screens.cpp
@@ -4702,9 +4635,24 @@ msgctxt "server_browser"
 msgid "OK"
 msgstr ""
 
-#: src/ui/server_browser_panels.cpp
+#: src/ui/server_browser_table.cpp
 msgctxt "server_browser"
-msgid "Pick a server to see its details."
+msgid "Players"
+msgstr ""
+
+#: src/ui/server_browser_table.cpp
+msgctxt "server_browser"
+msgid "Server"
+msgstr ""
+
+#: src/ui/server_browser_native.cpp
+msgctxt "server_browser"
+msgid "Server name, or a player's name and Enter"
+msgstr ""
+
+#: src/ui/server_browser_table.cpp
+msgctxt "server_browser"
+msgid "Version"
 msgstr ""
 
 #: src/coop/session/server_settings_sync.cpp

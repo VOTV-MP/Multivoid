@@ -135,7 +135,7 @@ ALLOWLIST = [
     "src/ui/server_browser_filter.cpp",
     "src/ui/server_browser_native.cpp",
     "src/ui/server_browser_panels.cpp",
-    "src/ui/server_browser_rows.cpp",
+    "src/ui/server_browser_table.cpp",
     "src/ui/server_settings_pane.cpp",
     "src/ui/thanks_msgids.inc",
     "src/ui/voice_icons.cpp",

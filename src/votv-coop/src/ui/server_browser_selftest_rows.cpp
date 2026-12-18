@@ -2,14 +2,10 @@
 
 #include "ui/server_browser_selftest_rows.h"
 
-#include "ui/mod_settings/mod_settings_calls.h"   // GetText -- what the name line reads
 #include "ui/server_browser_actions.h"   // the Connect button the verdicts read
 #include "ui/server_browser_native.h"    // HoveredRow, SelectedRowId -- what the click must change
-#include "ui/server_browser_panels.h"    // the details column the pick must fill
 #include "ui/server_browser_rows.h"      // ShownRows -- the rows a shot can aim at
 
-#include "coop/net/lobby_client.h"      // LobbyRow -- the picked server the column must show
-#include "coop/text/utf8_codec.h"       // the name line is wide text, the row's name UTF-8
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_state.h"   // WidgetIsEnabled, WidgetVisibility -- what the pick must change
@@ -25,14 +21,13 @@ namespace {
 namespace U = ue_wrap::umg;
 
 int      g_rowHovered        = -1;   // ...and the same for the row the click phase aims at
-bool     g_emptyShownAtStart = false;   // the details column's empty-state line read Visible while nothing was picked
 // A skin shot's aim has been checked on this hold (the first tick after the aim, see kSkinHoldOther).
 bool     g_skinAimChecked    = false;
 
-// One row's height (server_browser_native's kRowH), a constant rather than measured: the aim only
+// One row's height (server_browser_table's kRowH), a constant rather than measured: the aim only
 // has to land inside a row, and the verdict prints the index it got, so a drift shows as a
 // different index. Slate units, so an aim multiplies it by the list's scale (WidgetScreenRect).
-constexpr float kRowPx = 64.f;
+constexpr float kRowPx = 32.f;
 
 }  // namespace
 
@@ -43,16 +38,14 @@ Flow Run(int step, void* list, uint64_t nowMs, uint64_t& holdUntilMs) {
             // DISABLED here and is not clicked (a disabled button raises no click). The details
             // column's empty-state line is read at the same moment, since the pick replaces it; the
             // verdict on it is given at the pick (ROW SELECT), which is where it can still change.
-            const auto enabled = U::WidgetIsEnabled(ui::server_browser_actions::ConnectButton());
+            const auto enabled = U::WidgetIsEnabled(ui::server_browser_actions::JoinButton());
             if (enabled.has_value() && !*enabled)
-                UE_LOGW("server_browser_native: CONNECT PASS -- with no server picked the "
-                        "Connect button reads disabled, so a click on it can start no join.");
+                UE_LOGW("server_browser_native: JOIN PASS -- with no server picked the "
+                        "Join button reads disabled, so a click on it can start no join.");
             else
-                UE_LOGE("server_browser_native: CONNECT FAIL -- with no server picked the "
-                        "Connect button reads %s (expected disabled).",
+                UE_LOGE("server_browser_native: JOIN FAIL -- with no server picked the "
+                        "Join button reads %s (expected disabled).",
                         enabled.has_value() ? "ENABLED" : "UNREADABLE");
-            const auto vis = U::WidgetVisibility(ui::server_browser_panels::DetailsEmptyLine());
-            g_emptyShownAtStart = vis.has_value() && *vis == 0;   // ESlateVisibility::Visible
             break;
         }
         case kRowMove: {
@@ -144,39 +137,20 @@ Flow Run(int step, void* list, uint64_t nowMs, uint64_t& holdUntilMs) {
                 UE_LOGE("server_browser_native: ROW SELECT FAIL -- row %d was hovered and a "
                         "full press-release was delivered, yet nothing is selected. The "
                         "hover is fine and the CLICK path is the defect.", g_rowHovered);
-            // What the pick opens: Connect enabled and the picked server's name in the details column, where
-            // the column held its empty-state line a moment ago. One verdict for the column, its own line.
-            const auto connect = U::WidgetIsEnabled(ui::server_browser_actions::ConnectButton());
+            // What the pick opens: Join enabled.
+            const auto connect = U::WidgetIsEnabled(ui::server_browser_actions::JoinButton());
             if (picked && connect.has_value() && *connect)
-                UE_LOGW("server_browser_native: ROW SELECT CONNECT PASS -- the picked row enabled "
-                        "the Connect button.");
+                UE_LOGW("server_browser_native: ROW SELECT JOIN PASS -- the picked row enabled "
+                        "the Join button.");
             else
-                UE_LOGE("server_browser_native: ROW SELECT CONNECT FAIL -- a row is %s and the "
-                        "Connect button reads %s (expected enabled).", picked ? "picked" : "not picked",
+                UE_LOGE("server_browser_native: ROW SELECT JOIN FAIL -- a row is %s and the "
+                        "Join button reads %s (expected enabled).", picked ? "picked" : "not picked",
                         connect.has_value() ? (*connect ? "ENABLED" : "DISABLED") : "UNREADABLE");
-            coop::net::lobby::LobbyRow pickedRow;
-            const bool haveRow = ui::server_browser_native::SelectedRow(pickedRow);
-            const auto nameVis = U::WidgetVisibility(ui::server_browser_panels::DetailsName());
-            const bool nameShown = nameVis.has_value() && *nameVis == 0;   // ESlateVisibility::Visible
-            std::wstring nameRead;
-            const bool nameReadOk = ui::mod_settings::calls::GetText(ui::server_browser_panels::DetailsName(),
-                                                                     L"TextBlock", L"GetText", nameRead);
-            const std::string nameUtf8 = nameReadOk ? coop::text::ToUtf8(nameRead) : std::string();
-            if (g_emptyShownAtStart && haveRow && nameShown && nameUtf8 == pickedRow.name)
-                UE_LOGW("server_browser_native: DETAILS COLUMN PASS -- the empty-state line was Visible "
-                        "while nothing was picked and the column shows '%s' after the pick.",
-                        nameUtf8.c_str());
-            else
-                UE_LOGE("server_browser_native: DETAILS COLUMN FAIL -- empty-state line Visible before "
-                        "the pick: %d (expected 1); a row is picked: %d, the name line is Visible: %d, "
-                        "it reads '%s' and the picked server is '%s' (expected equal).",
-                        g_emptyShownAtStart ? 1 : 0, haveRow ? 1 : 0, nameShown ? 1 : 0,
-                        nameReadOk ? nameUtf8.c_str() : "(unreadable)", haveRow ? pickedRow.name.c_str() : "(none)");
             // The click-moment shot, with the cursor not moved. The hold starts here; the next
             // phase waits it out.
             UE_LOGW("server_browser_native: ROW SKIN SHOT C -- the click has just landed on "
-                    "row %d and the cursor has NOT moved. That card must read DARK AMBER (#4A2205) "
-                    "and the others grey (#595959).", g_rowHovered);
+                    "row %d and the cursor has NOT moved. That row must read DARK AMBER (#4A2205) "
+                    "and the others the plain row fill (#313131).", g_rowHovered);
             holdUntilMs = nowMs + kShotHoldMs;
             break;
         }
@@ -213,13 +187,13 @@ Flow Run(int step, void* list, uint64_t nowMs, uint64_t& holdUntilMs) {
             if (self)
                 UE_LOGW("server_browser_native: ROW SKIN SHOT B -- the cursor is back on the "
                         "SELECTED row (lobby '%s'). It must still be DARK AMBER, as with the "
-                        "cursor anywhere else: a card has no hover look.",
+                        "cursor anywhere else: a row's fill has no hover look.",
                         selId);
             else
                 UE_LOGW("server_browser_native: ROW SKIN SHOT A -- the cursor is three rows "
                         "BELOW the selected one (lobby '%s'). The frame should show the "
-                        "selected card DARK AMBER, the card under the cursor as grey as the "
-                        "rest: a card has no hover look.",
+                        "selected row DARK AMBER, the row under the cursor with the plain fill "
+                        "of the rest: only its name lights.",
                         selId);
             g_skinAimChecked = false;
             holdUntilMs = nowMs + kShotHoldMs;

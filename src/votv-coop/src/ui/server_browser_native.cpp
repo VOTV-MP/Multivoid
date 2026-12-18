@@ -14,11 +14,12 @@
 #include "ui/browser_input_screens.h"  // IsOpen: the screen whose hide this one waits for
 #include "ui/native_screen.h"          // palette + widget primitives, shared with the host window
 #include "ui/native_screen_page.h"     // the page latch the screens share
-#include "ui/server_browser_actions.h"   // CONNECT / HOST / REFRESH, its own TU
-#include "ui/server_browser_filter.h"    // the checkboxes beside Back
-#include "ui/server_browser_panels.h"    // the details column + the status lines
-#include "ui/server_browser_rows.h"      // the LIST -- rows, identity, hover, selection
+#include "ui/server_browser_actions.h"   // Join / Join by address / Refresh, its own TU
+#include "ui/server_browser_filter.h"    // the checkboxes of the include row
+#include "ui/server_browser_panels.h"    // the status lines + the empty-list sentence
+#include "ui/server_browser_rows.h"      // the list model -- order, search, includes, sort, the pick
 #include "ui/server_browser_tabs.h"      // the master tabs above it
+#include "ui/server_browser_table.h"     // the header and the rows the list draws
 #include "coop/net/master_slots.h"       // which master a switch landed on, for the notice
 #include "ui/native_keys.h"              // Escape as window messages
 #include "ui/native_text_field.h"        // TookEscapePress() -- a press a focused field took is the field's
@@ -30,6 +31,7 @@
 #include "coop/dev/browser_state_drill.h"  // dev drill: the failed-read hold and the button block
 #include "coop/dev/multiplayer_click_drill.h"  // dev drill: the red arm that leaves Back and the actions unbound
 #include "ui/server_browser_selftest.h"  // the dev phase machine; ships dark
+#include "ui/server_browser_selftest_table.h"  // its red arm for the table
 #include "ui/server_browser_surface.h"   // the dev autoopen opens the way the button does
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
@@ -60,23 +62,22 @@ namespace panels = ui::server_browser_panels;
 
 using ue_wrap::FLinearColor;
 
-// The pick list's window (docs/votv-ui-style.md, Metrics): fixed at the save slots' size, measured in 1080p units, and
-// nothing resizes it. From the window's top: the top strip, then the list down to y 500, then the button band down to
-// the window's inner bottom, y 696: four rows of 40 with 8 between, inside the band's inset. Each height is explicit, not
-// the VerticalBox's leftover slack: with a Fill slot the box allotted the ScrollBox more than the window had left, so the
-// list overflowed upward and its first row drew clipped.
-constexpr float kWindowW = 600.f;
+// The window is the Settings shape (docs/votv-ui-style.md, Metrics): 900x700, fixed, measured in 1080p units, and nothing
+// resizes it. From the window's top: the title band (52), the top strip (40), the body of the table, the include row (34) and
+// the footer (64). Each height is explicit, not the VerticalBox's leftover slack: with a Fill slot the box allotted the
+// ScrollBox more than the window had left, so the list overflowed upward and its first row drew clipped.
+constexpr float kWindowW = 900.f;
 constexpr float kWindowH = 700.f;
+constexpr float kTitleH  = 52.f;
 constexpr float kStripH  = 40.f;
-constexpr float kListEnd = 500.f;
-// The list is measured from the window's outer edge; the shell's ring takes its own width off the top.
-constexpr float kListH   = kListEnd - kStripH - ui::native_screen::kNativeRingPx;
-// The list's inset from its box and the band's from the window (left, top, right, bottom).
-constexpr float kListInset[4] = {8.f, 8.f, 8.f, 4.f};
-constexpr float kBandInset[4] = {8.f, 4.f, 8.f, 8.f};
-// The band inside its inset: Connect, Join by IP, Host game and Back down the left column, Update list, Change name and the
-// status cell down the right, each cell 40 high with 8 between.
-constexpr float kBandH   = 4.f * ui::native_screen::kBandBtnPx + 3.f * ui::native_screen::kBandGapPx;
+constexpr float kIncludeH = 34.f;
+constexpr float kFooterH = 64.f;
+// What is left of the window for the body: the shell's ring takes its width off both ends.
+constexpr float kBodyH   = kWindowH - 2.f * ui::native_screen::kNativeRingPx - kTitleH - kStripH - kIncludeH - kFooterH;
+// The table's list under its 32 px header.
+constexpr float kListH   = kBodyH - 32.f;
+// The sides' inset, and the width of the search field's gap to the buttons round it.
+constexpr float kInsetPx = 8.f;
 // The construction kit (alignment enums, palette, widget primitives) is ui/native_screen, shared
 // with the hosting window; the names are re-bound so the call sites read unchanged.
 namespace NS = ui::native_screen;
@@ -133,20 +134,32 @@ constexpr uint64_t kIntentTtlMs  = 20000;  // a join that never returns to a men
 // handshake per fetch, for a list that changes on the scale of a person deciding to host.
 constexpr uint64_t kRefreshMs    = 5000;
 
-// The list first, then the panes: the details panel resolves its subject against the rows this
-// pass wrote. The status pane has a line each for the server count and a click's answer, so
-// neither erases the other.
+// The model first, then the table and the lines under it: the table paints what the model says, and the status cell counts it.
+// Join and Host follow whether the slot has a master and whether a row is picked.
 void SyncRows() {
-    rows::Sync();
+    rows::Update(false);
+    ui::server_browser_table::Sync(false);
     panels::Sync(true);
-    ui::server_browser_actions::SyncEnabled();   // Connect and Host follow whether the slot has a master
+    ui::server_browser_actions::SyncEnabled();
 }
 
-// Binds Back's and the action bar's clicks, and drops them again (defined after Hide, which Back's click calls), and the
-// rows' click handler, which the list is attached with.
+// The search box's own change, heard as the engine raises it (ui/native_text_field): the list narrows as the player types.
+// The text is read from the box, never held: the pick the search leaves out is cleared by the model, and Join follows.
+ui::native_text_field::Field* g_search = nullptr;
+void OnSearchChanged(void* /*ctx*/) {
+    if (!g_search) return;
+    rows::SetSearch(ui::native_text_field::Text(g_search));
+    ui::server_browser_table::Sync(false);
+    panels::Sync(true);
+    ui::server_browser_actions::SyncEnabled();
+}
+
+// Binds Back's and the buttons' clicks, and drops them again (defined after Hide, which Back's click calls), and the rows' and
+// the headers' click handlers, which the table is built with.
 bool BindEvents();
 void ReleaseScreen();
 void OnRowClicked(void* button, void* params);
+void OnHeaderClicked(void* button, void* params);
 
 // Builds the screen once per menu instance. Fail closed: a null donor means no build and a
 // retry, never a default style (that fallback is the Roboto, centred, white bug); after enough
@@ -210,111 +223,96 @@ bool BuildScreen(void* switcher) {
         return false;
     }
 
-    // The cards take their body brush from the same button the band's buttons are styled from (inst_uiButton), before
-    // the rows are built: they are built as the list fills, after this build.
+    // The table's header takes the button body brush from the same button the buttons are styled from (inst_uiButton), before
+    // the header is built.
     NS::SetCardBodyDonor(backDonor);
 
-    // The shell (the switcher child, its widget tree, the scrim, the centred framed window) comes
-    // from the shared kit, with no title band: a pick list has none. No X on the window: no native VOTV
-    // window has one, and MTA's frame X has no handler behind it (CServerBrowser.cpp); Back and ESC
-    // close the screen. The main menu shows the mod's pair top left, and each server's pair is in the
-    // details column. fillDonor stays required although the window authors its own frame: it is the
-    // canary for a moved menu layout.
+    // The shell (the switcher child, its widget tree, the scrim, the centred framed window, the title band) comes from the
+    // shared kit. No X on the window: no native VOTV window has one, and MTA's frame X has no handler behind it
+    // (CServerBrowser.cpp); Back and ESC close the screen. fillDonor stays required although the window authors its own frame:
+    // it is the canary for a moved menu layout.
     NS::WindowShell shell;
-    if (!NS::BuildWindowShell(switcher, kWindowW, kWindowH, nullptr, shell, panels::kDetailsW)) return false;
+    const std::wstring title = coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Join a game"));
+    if (!NS::BuildWindowShell(switcher, kWindowW, kWindowH, title.c_str(), shell)) return false;
     void* root = shell.root;
     void* col  = shell.column;
     g_scrimW   = shell.scrim;
     g_frame    = shell.box;
 
-    // The top strip: the master tabs, then the two filters. The tabs sit on the list they choose, the way MTA's source
-    // tabs sit on theirs.
-    void* stripBox = Spawn(L"SizeBox", col);
-    void* strip    = stripBox ? Spawn(L"HorizontalBox", stripBox) : nullptr;
-    if (!stripBox || !strip) return false;
-    U::SetSizeBoxHeight(stripBox, kStripH);
-    U::SetContent(stripBox, strip);
-    NS::AddVFill(col, stripBox, 0.f, kFill, NS::kTop);
+    // One band of the window: a SizeBox of its height holding a HorizontalBox, inset from the window's sides.
+    const auto band = [&](float heightPx, void*& row) -> bool {
+        void* box = Spawn(L"SizeBox", col);
+        row = box ? Spawn(L"HorizontalBox", box) : nullptr;
+        if (!box || !row) return false;
+        U::SetSizeBoxHeight(box, heightPx);
+        U::SetContent(box, row);
+        if (void* s = NS::AddVFill(col, box, 0.f, kFill, NS::kTop))
+            NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, kInsetPx, 0.f, kInsetPx, 0.f);
+        return true;
+    };
+
+    // The top strip: the master tabs, the search box, Refresh. The tabs sit on the list they choose, the way MTA's source tabs
+    // sit on theirs.
+    void* strip = nullptr;
+    if (!band(kStripH, strip)) return false;
     if (!ui::server_browser_tabs::Build(strip, backDonor)) return false;
-    if (!ui::server_browser_filter::Build(strip)) return false;
+    // A build that failed after this point left its box in the field table: dropped before the next one is made.
+    ui::native_text_field::Release(g_search);
+    g_search = nullptr;
+    ui::native_text_field::Field* search = ui::native_text_field::Create(
+        strip, coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Server name, or a player's name and Enter")).c_str(), 64, 0.f);
+    if (!search) return false;
+    U::SetSizeBoxHeight(ui::native_text_field::Box(search), kStripH);   // the Settings search box is 40 high
+    NS::SetHSlot(NS::SlotOf(ui::native_text_field::Box(search)), 1.f, kFill, NS::kCenter);
+    if (!ui::server_browser_actions::BuildRefresh(strip, backDonor)) { ui::native_text_field::Release(search); return false; }
+    g_search = search;
+    // The red arm of the table self-check builds the box without its change callback (browser_table_red).
+    if (!ui::server_browser_selftest::table::Red()) ui::native_text_field::SetOnChange(search, &OnSearchChanged, nullptr);
 
-    // The list: a ScrollBox with the game's bar, inset in its box, over which the no-master sentence sits.
-    void* listBox = Spawn(L"SizeBox", col);
-    void* listOvl = listBox ? Spawn(L"Overlay", listBox) : nullptr;
-    void* list    = listOvl ? NS::SpawnScrollBox(listOvl, barDonor) : nullptr;
-    if (!listBox || !listOvl || !list) return false;
-    if (void* s = U::AddChild(listOvl, list)) {
-        U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, kFill, kFill);
-        NS::SetSlotPadding(s, P::off::UOverlaySlot_Padding, kListInset[0], kListInset[1], kListInset[2], kListInset[3]);
-    }
-    if (!panels::BuildListNotice(listOvl)) return false;
-    U::SetContent(listBox, listOvl);
-    U::SetSizeBoxHeight(listBox, kListH);
-    NS::AddVFill(col, listBox, 0.f, kFill, NS::kTop);
+    // The body: the table. Its header and its list have explicit heights (see the window's comment).
+    void* bodyBox = Spawn(L"SizeBox", col);
+    void* body    = bodyBox ? Spawn(L"HorizontalBox", bodyBox) : nullptr;
+    void* tableCol = body ? Spawn(L"VerticalBox", body) : nullptr;
+    if (!bodyBox || !body || !tableCol) return false;
+    U::SetSizeBoxHeight(bodyBox, kBodyH);
+    U::SetContent(bodyBox, body);
+    if (void* s = NS::AddVFill(col, bodyBox, 0.f, kFill, NS::kTop))
+        NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, kInsetPx, 0.f, kInsetPx, 0.f);
+    NS::AddHFill(body, tableCol, 1.f, kFill, kFill);
+    const bool catchOff = coop::dev::browser_filter_drill::BindOff();
+    if (!ui::server_browser_table::Build(tableCol, backDonor, barDonor, kListH, catchOff ? nullptr : &OnRowClicked,
+                                         (catchOff || ui::server_browser_selftest::table::Red()) ? nullptr : &OnHeaderClicked))
+        return false;
+    if (!panels::BuildListNotice(ui::server_browser_table::ListOverlay())) return false;
 
-    // The button band, a grid of two equal columns whose buttons fill them, as the save slots' is: Connect, Join by IP,
-    // Host game and Back down the left, Update list, Change name and the status cell down the right.
-    void* bandBox  = Spawn(L"SizeBox", col);
-    void* band     = bandBox ? Spawn(L"HorizontalBox", bandBox) : nullptr;
-    void* leftCol  = band ? Spawn(L"VerticalBox", band) : nullptr;
-    void* rightCol = band ? Spawn(L"VerticalBox", band) : nullptr;
-    if (!bandBox || !band || !leftCol || !rightCol) return false;
-    U::SetSizeBoxHeight(bandBox, kBandH);
-    U::SetContent(bandBox, band);
-    if (void* s = NS::AddVFill(col, bandBox, 0.f, kFill, NS::kTop))
-        NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, kBandInset[0], kBandInset[1], kBandInset[2], kBandInset[3]);
-    // Half the gap between the columns on each side of it.
-    if (void* s = NS::AddHFill(band, leftCol, 1.f, kFill, NS::kTop))
-        NS::SetSlotPadding(s, P::off::UHorizontalBoxSlot_Padding, 0.f, 0.f, NS::kBandGapPx * 0.5f, 0.f);
-    if (void* s = NS::AddHFill(band, rightCol, 1.f, kFill, NS::kTop))
-        NS::SetSlotPadding(s, P::off::UHorizontalBoxSlot_Padding, NS::kBandGapPx * 0.5f, 0.f, 0.f, 0.f);
-    if (!ui::server_browser_actions::Build(leftCol, rightCol, backDonor)) return false;
-    // Back fills the left column's last cell; sentence case, since VOTV uppercases no button label anywhere.
-    g_backBtn = NS::BuildBandButton(leftCol, backDonor, coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Back")).c_str(),
-                                    NS::kFooterBtnPx, 0.f);
-    if (!g_backBtn) return false;
-
-    // The status lines sit in the right column's last cell, bottom-anchored: the two lines at rest fill the cell, and a
-    // notice or an alarm grows upward into the empty cell above it.
-    void* statusBox = Spawn(L"SizeBox", rightCol);
-    void* statusOvl = statusBox ? Spawn(L"Overlay", statusBox) : nullptr;
-    void* statusCol = statusOvl ? Spawn(L"VerticalBox", statusOvl) : nullptr;
-    if (!statusBox || !statusOvl || !statusCol) return false;
-    U::SetSizeBoxHeight(statusBox, 2.f * NS::kBandBtnPx + NS::kBandGapPx);
-    U::SetContent(statusBox, statusOvl);
-    if (void* s = U::AddChild(statusOvl, statusCol))
-        U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, kFill, NS::kBottom);
-    NS::AddVFill(rightCol, statusBox, 0.f, kFill, NS::kTop);
+    // The include row: what the boxes leave out of the list, and the status cell at the right.
+    void* includeRow = nullptr;
+    if (!band(kIncludeH, includeRow)) return false;
+    void* includeLabel = NS::AddText(includeRow, coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Include:")).c_str(), 14,
+                                     kText, kJustLeft, 0.f);
+    if (!includeLabel) return false;
+    NS::SetHSlot(NS::SlotOf(includeLabel), 0.f, NS::kLeft, NS::kCenter);
+    if (!ui::server_browser_filter::Build(includeRow)) return false;
+    void* statusCol = Spawn(L"VerticalBox", includeRow);
+    if (!statusCol) return false;
+    NS::AddHFill(includeRow, statusCol, 1.f, NS::kRight, NS::kCenter);
     if (!panels::BuildStatus(statusCol)) return false;
 
-    // The details column beside the window, its left edge on the window's right edge. The window and the column are one
-    // group centred on the screen: the shell centred the window in the width less the column's (kDetailsW), and this
-    // screen-wide row puts an equal share each side of a gap the window's own width and the column. The column is always
-    // on screen, so nothing moves when a server is picked. The row is not hit-testable itself, so a click beside the
-    // column reaches the scrim.
-    void* pair   = Spawn(L"HorizontalBox", shell.screen);
-    void* before = pair ? Spawn(L"SizeBox", pair) : nullptr;
-    void* gap    = pair ? Spawn(L"SizeBox", pair) : nullptr;
-    void* after  = pair ? Spawn(L"SizeBox", pair) : nullptr;
-    if (!pair || !before || !gap || !after) return false;
-    U::SetSizeBoxWidth(gap, kWindowW);
-    NS::AddHFill(pair, before, 1.f, kFill, kFill);
-    NS::AddHFill(pair, gap, 0.f, kFill, kFill);
-    if (!panels::BuildDetails(pair, barDonor)) return false;
-    NS::AddHFill(pair, after, 1.f, kFill, kFill);
-    E::SetWidgetVisibility(pair, 4);   // SelfHitTestInvisible
-    if (void* s = U::AddChild(shell.screen, pair))
-        U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, kFill, kFill);
+    // The footer: Back at the left, then the actions, Join at the right edge.
+    void* footer = nullptr;
+    if (!band(kFooterH, footer)) return false;
+    void* backBox = nullptr;
+    g_backBtn = NS::BuildSizedButton(footer, backDonor, coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Back")).c_str(),
+                                     NS::kFooterBtnPx, 150.f, 44.f, &backBox);
+    if (!g_backBtn) return false;
+    NS::SetSlotPadding(NS::SlotOf(backBox), P::off::UHorizontalBoxSlot_Padding, 0.f, 0.f, 8.f, 0.f);
+    if (!ui::server_browser_actions::BuildFooter(footer, backDonor)) return false;
+
     // The last step that can fail before the screen is attached: a build abandoned after this point releases the rows.
     if (!BindEvents()) { ReleaseScreen(); return false; }
 
-    U::SetSizeBoxHeight(listBox, kListH);
-
     g_root  = root;
     g_column = col;
-    // The list goes to its owner, which also drops every row identity from the menu instance that
-    // just died.
-    rows::Attach(list, coop::dev::browser_filter_drill::BindOff() ? nullptr : &OnRowClicked);
 
     // Attached now, not at the first Show: nothing else references this tree, and attached lazily
     // it was an unreferenced UObject graph between the build and the player's first click, which
@@ -337,8 +335,8 @@ bool BuildScreen(void* switcher) {
             return false;
         }
     }
-    UE_LOGI("server_browser_native: screen built (root=%p list=%p) after %d attempt(s)",
-            root, list, g_buildAttempts + 1);
+    UE_LOGI("server_browser_native: screen built (root=%p table=%p) after %d attempt(s)",
+            root, ui::server_browser_table::Panel(), g_buildAttempts + 1);
     return true;
 }
 
@@ -348,7 +346,7 @@ NS::PageOwner::ShowResult Show() {
     const NS::PageOwner::ShowResult shown = g_page.Show(g_switcher, g_root != nullptr);
     if (shown != NS::PageOwner::ShowResult::Shown) return shown;
     g_esc.Reset();         // re-prime: an ESC held while the screen opens must not close it
-    rows::OnShown();       // ...and the hover: a still pointer raises no event to re-ask
+    ui::server_browser_table::OnShown();   // ...and the hover: a still pointer raises no event to re-ask
     ui::server_browser_tabs::Sync();
     ui::server_browser_filter::Sync();
     SyncRows();
@@ -386,19 +384,28 @@ void OnFilterClicked(void* button, void* /*params*/) {
     if (g_page.Shown() && ui::server_browser_filter::Toggle(button)) SyncRows();
 }
 
-// A server row's own click, caught as Slate completes it: the row it landed on is chosen, and the details panel repaints now
-// rather than at its 1 Hz cadence, since a pane that fills in a second later reads as a click that did not register. It acts
-// only while the browser is on show, since a click delivered as it closed is stale.
+// A server row's own click, caught as Slate completes it: the row it landed on is picked, and Join follows now. A second click
+// on the same row within the double-click time joins it, as the button does. It acts only while the browser is on show, since a
+// click delivered as it closed is stale.
 void OnRowClicked(void* button, void* /*params*/) {
-    if (!g_page.Shown() || !rows::Choose(button)) return;
+    if (!g_page.Shown()) return;
+    const ui::server_browser_table::Click c = ui::server_browser_table::OnRowClicked(button);
+    if (c == ui::server_browser_table::Click::None) return;
     panels::Sync(true);
-    ui::server_browser_actions::SyncEnabled();   // Connect waits for a picked row
+    ui::server_browser_actions::SyncEnabled();   // Join waits for a picked row
+    if (c == ui::server_browser_table::Click::Double) ui::server_browser_actions::Join();
+}
+
+// A sortable header's own click: the list sorts by that column. Acts only while the browser is on show.
+void OnHeaderClicked(void* button, void* /*params*/) {
+    if (!g_page.Shown() || !ui::server_browser_table::OnHeaderClicked(button)) return;
+    panels::Sync(true);
 }
 
 // The build's last step before it attaches the screen: Back's click, the action bar's, the checkboxes' hover, and the tabs'
 // and checkboxes' click. The multiplayer-click drill's red arm leaves Back and the action bar unbound and the browser-filter drill's leaves
-// the tabs', checkboxes' and rows' clicks unbound, dev probes' switches on the production path. The rows are built as the
-// list fills (rows::Attach), so theirs is decided there.
+// the tabs', checkboxes' and rows' clicks unbound, dev probes' switches on the production path. The rows are caught as the
+// table is built, so theirs is decided there.
 bool BindEvents() {
     if (coop::dev::multiplayer_click_drill::ActionsBindOff()) {
         UE_LOGW("server_browser_native: Back's click bind is switched off by browser_actions_bind_off");
@@ -422,6 +429,9 @@ void ReleaseScreen() {
     ui::server_browser_actions::Forget();
     ui::server_browser_tabs::Forget();
     ui::server_browser_filter::Forget();
+    ui::server_browser_table::Forget();
+    ui::native_text_field::Release(g_search);   // the widget died with its menu: nothing to touch, only the handle to drop
+    g_search = nullptr;
 }
 
 bool Armed() {
@@ -468,16 +478,14 @@ void* BackButton() { return g_backBtn; }
 
 // The three list questions are the list's; this screen forwards them so a caller holding this
 // header need not learn a second one.
-int HoveredRow() { return rows::HoveredRow(); }
+int HoveredRow() { return ui::server_browser_table::HoveredRow(); }
+native_text_field::Field* SearchField() { return g_search; }
 const char* SelectedRowId() { return rows::SelectedId(); }
-bool SelectedRow(coop::net::lobby::LobbyRow& out) {
-    return rows::Selected(out);
-}
 
 // The status pane owns the notice line; this stays as the entry point the actions call.
 void SetNotice(const char* text) { panels::SetNotice(text); }
 
-void LogRowHitDiagnostics(int32_t i) { rows::LogRowHitDiagnostics(i); }
+void LogRowHitDiagnostics(int32_t i) { ui::server_browser_table::LogRowHitDiagnostics(i); }
 
 
 void OnMenuTick(void* menu, void* switcher) {
@@ -495,7 +503,6 @@ void OnMenuTick(void* menu, void* switcher) {
         coop::dev::connwords_drill::OnMenuGone();
         panels::Forget();
         g_page.ForgetMenu(); g_buildAttempts = 0; g_toldTheUser = false;
-        rows::Attach(nullptr, nullptr);   // the panel died with the menu; drop it and the row ids
         // The frame donor is a UImage owned by the old menu's ui_settings; kept across the rebuild,
         // CloneStyle would copy 0x88 bytes out of a destroyed widget.
         NS::ForgetBorderDonor();
@@ -554,7 +561,7 @@ void OnMenuTick(void* menu, void* switcher) {
     // The self-check ticks whether or not the screen is shown: its last phases re-open the screen
     // after ESC closed it, and below the shown gate it would stop the moment its own ESC phase
     // succeeded.
-    selftest::Tick(g_scrimW, rows::Panel(), g_backBtn);
+    selftest::Tick(g_scrimW, ui::server_browser_table::Panel(), g_backBtn);
 
     // The native-text probe, dev-gated and latched, on the window's own column like the click probe: the rows' list is
     // read by index by the rows code, which asks every child of it for a lobby row's parts.
@@ -584,7 +591,7 @@ void OnMenuTick(void* menu, void* switcher) {
         return;
     case NS::PageOwner::Step::Revived:
         g_esc.Reset();         // the screen just became live: an ESC held across the revive must not close it
-        rows::OnShown();
+        ui::server_browser_table::OnShown();
         ui::server_browser_tabs::Sync();
         ui::server_browser_filter::Sync();
         g_fit.Rearm();

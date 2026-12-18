@@ -22,7 +22,7 @@
 #include "ui/multiplayer_menu.h"
 #include "ui/native_pointer.h"
 #include "ui/server_browser_native.h"
-#include "ui/server_browser_rows.h"
+#include "ui/server_browser_table.h"
 #include "ui/server_browser_surface.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/types.h"
@@ -359,7 +359,7 @@ void Tick(void* menu, bool browserShown) {
         return;
 
     case Step::WaitBrowser:
-        if (!browserShown || !read::LaidOut(ui::server_browser_rows::Panel())) return;
+        if (!browserShown || !read::LaidOut(ui::server_browser_table::Panel())) return;
         BeginShot(L"host_window_browser.png", After::OpenHost);
         return;
 

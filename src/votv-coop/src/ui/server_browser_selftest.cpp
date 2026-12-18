@@ -1,6 +1,6 @@
 // ui/server_browser_selftest.cpp -- the native browser's driven self-check: the phase ladder (the counter, the clock, the
 // foreground and pointer guards) and the phases that click the action bar, the tabs, Back, HOST and the hosting
-// window's exits. The scroll, scrim, Escape, row, input and hosting phases are the _scroll, _scrim, _esc, _rows, _input
+// window's exits. The scroll, scrim, Escape, table, row, input and hosting phases are the _scroll, _scrim, _esc, _table, _rows, _input
 // and _session files'; each verdict is a log line the test rig asserts on. Runs only under the dev browser auto-open.
 
 #include "ui/server_browser_selftest.h"
@@ -11,6 +11,7 @@
 #include "ui/server_browser_actions.h"  // the HOST button this drives
 #include "ui/server_browser_selftest_tabs.h"  // the master-tab phases
 #include "ui/server_browser_selftest_rows.h"  // the row and pick phases
+#include "ui/server_browser_selftest_table.h"  // the sort and search phases
 #include "ui/server_browser_selftest_scroll.h"  // the scroll phases
 #include "ui/server_browser_selftest_scrim.h"   // the scrim phases
 #include "ui/server_browser_selftest_esc.h"     // the Escape phases
@@ -204,6 +205,7 @@ void Tick(void* scrim, void* list, void* exitBtn) {
     // The scroll, scrim, Escape, input and hosting phases are their own files'; each answers what the counter does.
     const Frame frame{scrim, list, exitBtn, hwnd, w, h, nowMs, g_holdUntilMs};
     if (scroll::Owns(g_selfCheckStep)) { Apply(scroll::Run(g_selfCheckStep, frame)); return; }
+    if (table::Owns(g_selfCheckStep)) { Apply(table::Run(g_selfCheckStep, frame)); return; }
     if (scrim::Owns(g_selfCheckStep)) { Apply(scrim::Run(g_selfCheckStep, frame)); return; }
     if (esc::Owns(g_selfCheckStep)) { Apply(esc::Run(g_selfCheckStep)); return; }
     if (input::Owns(g_selfCheckStep)) { Apply(input::Run(g_selfCheckStep, frame)); return; }

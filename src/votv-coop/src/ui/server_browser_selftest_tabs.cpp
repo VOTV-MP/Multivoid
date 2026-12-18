@@ -133,7 +133,7 @@ Verdict Verify(bool toOther, bool holdExpired) {
     const char* picked = ui::server_browser_native::SelectedRowId();
     const bool connectWanted = addressed && picked && *picked;
     const bool buttonsOk =
-        U::WidgetIsEnabled(ui::server_browser_actions::ConnectButton()) == std::optional<bool>(connectWanted) &&
+        U::WidgetIsEnabled(ui::server_browser_actions::JoinButton()) == std::optional<bool>(connectWanted) &&
         U::WidgetIsEnabled(ui::server_browser_actions::HostButton()) == std::optional<bool>(addressed);
     if (addressed && rows.empty()) {
         // No list, and the master has not answered: the panes' own alarm is the event that says it never will.

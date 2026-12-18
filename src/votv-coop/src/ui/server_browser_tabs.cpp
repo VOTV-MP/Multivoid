@@ -25,6 +25,8 @@ namespace WC = ue_wrap::widget_click;
 
 // The gap between two tabs.
 constexpr float kTabGapPx = 8.f;
+// The Settings top strip's buttons are 32 high.
+constexpr float kTabH = 32.f;
 
 struct TabParts {
     void* btn  = nullptr;   // the shell's button: the source of the tab's click
@@ -63,12 +65,11 @@ bool Build(void* strip, void* donorBtn) {
         // The stored label is a config and log value; only the drawn text is looked up.
         const std::wstring wide = coop::text::FromUtf8Lossy(l10n::Tc("master tab", list[i].label.c_str()));
         TabParts t;
-        t.btn = NS::BuildButton(strip, donorBtn, wide.c_str(), NS::kFooterBtnPx);
+        // A button 32 high, content-wide, left-aligned, with the gap to the next.
+        void* box = nullptr;
+        t.btn = NS::BuildSizedButton(strip, donorBtn, wide.c_str(), NS::kFooterBtnPx, 0.f, kTabH, &box);
         if (!t.btn) return false;
-        // BuildButton centres its button in an auto-sized slot: left-aligned and content-sized, with the gap to the next.
-        void* s = NS::SlotOf(t.btn);
-        NS::SetHSlot(s, 0.f, NS::kLeft, NS::kCenter);
-        NS::SetSlotPadding(s, P::off::UHorizontalBoxSlot_Padding, 0.f, 0.f, kTabGapPx, 0.f);
+        NS::SetSlotPadding(NS::SlotOf(box), P::off::UHorizontalBoxSlot_Padding, 0.f, 0.f, kTabGapPx, 0.f);
         g_tabs.push_back(t);
     }
     Paint(true);

@@ -36,8 +36,8 @@ msgid "%1$d/%2$d"
 msgstr "[[%1$d/%2$d]]"
 
 #, c-format
-msgid "%1$d/%2$d players"
-msgstr "[[%1$d/%2$d players]]"
+msgid "%1$d/%2$d full"
+msgstr "[[%1$d/%2$d full]]"
 
 #, c-format
 msgid "%1$s  (day %2$d, %3$d pts)"
@@ -70,10 +70,6 @@ msgstr "[[%1$s %2$llu/%3$llu (%4$s of %5$s)]]"
 #, c-format
 msgid "%1$s %2$llu/%3$llu (%4$s of %5$s), %6$llu failed"
 msgstr "[[%1$s %2$llu/%3$llu (%4$s of %5$s), %6$llu failed]]"
-
-#, c-format
-msgid "%1$s (%2$d hidden)"
-msgstr "[[%1$s (%2$d hidden)]]"
 
 #, c-format
 msgid "%1$s (%2$llu KB)"
@@ -302,32 +298,12 @@ msgid "%1$s would take the game's key %2$s (\"%3$s\") whenever you hold %4$s (\"
 msgstr "[[%1$s would take the game's key %2$s (\"%3$s\") whenever you hold %4$s (\"%5$s\").]]"
 
 #, c-format
-msgid "%1$s%2$s"
-msgstr "[[%1$s%2$s]]"
-
-#, c-format
-msgid "%1$s%2$s  -- built for a different game version"
-msgstr "[[%1$s%2$s  -- built for a different game version]]"
-
-#, c-format
-msgid "%1$s%2$s  -- the host must update"
-msgstr "[[%1$s%2$s  -- the host must update]]"
-
-#, c-format
-msgid "%1$s%2$s  -- the host's game is VOTV %3$s"
-msgstr "[[%1$s%2$s  -- the host's game is VOTV %3$s]]"
-
-#, c-format
-msgid "%1$s%2$s  -- you must update"
-msgstr "[[%1$s%2$s  -- you must update]]"
+msgid "%1$s, %2$d hidden by your filters"
+msgstr "[[%1$s, %2$d hidden by your filters]]"
 
 #, c-format
 msgid "%1$u / %2$u objects"
 msgstr "[[%1$u / %2$u objects]]"
-
-#, c-format
-msgid "%d direct"
-msgstr "[[%d direct]]"
 
 #, c-format
 msgid "%d hidden"
@@ -338,24 +314,12 @@ msgid "%d items"
 msgstr "[[%d items]]"
 
 #, c-format
-msgid "%d on the host's network"
-msgstr "[[%d on the host's network]]"
-
-#, c-format
 msgid "%d online"
 msgstr "[[%d online]]"
 
 #, c-format
 msgid "%d pts"
 msgstr "[[%d pts]]"
-
-#, c-format
-msgid "%d relayed"
-msgstr "[[%d relayed]]"
-
-#, c-format
-msgid "%ds ago"
-msgstr "[[%ds ago]]"
 
 #, c-format
 msgid "%llu backup for this save"
@@ -420,9 +384,6 @@ msgstr "[[(it stalks you; the other players see a harmless copy)]]"
 msgid "(its beam and blast run on the host)"
 msgstr "[[(its beam and blast run on the host)]]"
 
-msgid "(locked)"
-msgstr "[[(locked)]]"
-
 msgid "(no description)"
 msgstr "[[(no description)]]"
 
@@ -434,9 +395,6 @@ msgstr "[[(others can find your game)]]"
 
 msgid "(the clients follow)"
 msgstr "[[(the clients follow)]]"
-
-msgid "(unnamed)"
-msgstr "[[(unnamed)]]"
 
 msgid "(unofficial build)"
 msgstr "[[(unofficial build)]]"
@@ -1035,9 +993,6 @@ msgstr "[[Host selected save]]"
 msgid "Host tools"
 msgstr "[[Host tools]]"
 
-msgid "Hosted with:"
-msgstr "[[Hosted with:]]"
-
 #, c-format
 msgid "Hosted with: %s"
 msgstr "[[Hosted with: %s]]"
@@ -1099,11 +1054,11 @@ msgstr "[[In Open mic, speech louder than this level is sent. Set it just above 
 msgid "Items"
 msgstr "[[Items]]"
 
-msgid "Join by IP"
-msgstr "[[Join by IP]]"
-
 msgid "Join by IP:"
 msgstr "[[Join by IP:]]"
+
+msgid "Join by address"
+msgstr "[[Join by address]]"
 
 #, c-format
 msgid "Joined %1$s's game"
@@ -1132,9 +1087,6 @@ msgstr "[[Kick %s?]]"
 
 msgid "Last seen"
 msgstr "[[Last seen]]"
-
-msgid "Last seen:"
-msgstr "[[Last seen:]]"
 
 msgid "Launch anyways"
 msgstr "[[Launch anyways]]"
@@ -1567,14 +1519,8 @@ msgstr "[[Player tools]]"
 msgid "Players"
 msgstr "[[Players]]"
 
-msgid "Players already in:"
-msgstr "[[Players already in:]]"
-
 msgid "Players without that pak see the default kel body instead."
 msgstr "[[Players without that pak see the default kel body instead.]]"
-
-msgid "Players:"
-msgstr "[[Players:]]"
 
 msgid "Please describe what happened (at least 20 characters)."
 msgstr "[[Please describe what happened (at least 20 characters).]]"
@@ -1843,6 +1789,10 @@ msgstr "[[Show other players' actions in chat]]"
 
 msgid "Show skin changes in chat"
 msgstr "[[Show skin changes in chat]]"
+
+#, c-format
+msgid "Showing %1$d of %2$d; refine the search"
+msgstr "[[Showing %1$d of %2$d; refine the search]]"
 
 #, c-format
 msgid "Showing the %s server list."
@@ -2506,9 +2456,6 @@ msgid_plural "Up:    %1$s now,  %2$s total,  %3$llu packets"
 msgstr[0] "[[Up:    %1$s now,  %2$s total,  %3$llu packet]]"
 msgstr[1] "[[Up:    %1$s now,  %2$s total,  %3$llu packets]]"
 
-msgid "Update list"
-msgstr "[[Update list]]"
-
 msgid "Update notice"
 msgstr "[[Update notice]]"
 
@@ -2539,9 +2486,6 @@ msgid ""
 msgstr ""
 "[[Version mismatch:\n"
 "save %1$s != game %2$s]]"
-
-msgid "Version:"
-msgstr "[[Version:]]"
 
 #, c-format
 msgid "Version: %s"
@@ -2657,9 +2601,6 @@ msgstr "[[World name (leave empty for Coop):]]"
 msgid "World rules"
 msgstr "[[World rules]]"
 
-msgid "World:"
-msgstr "[[World:]]"
-
 #, c-format
 msgid "World: %s"
 msgstr "[[World: %s]]"
@@ -2754,10 +2695,6 @@ msgstr "[[Your mod build differs from the host's.]]"
 
 msgid "Your name"
 msgstr "[[Your name]]"
-
-#, c-format
-msgid "Your name: %s (change it in Settings > Profile)"
-msgstr "[[Your name: %s (change it in Settings > Profile)]]"
 
 msgid "Your own pictures are not shared: pick one from the host's."
 msgstr "[[Your own pictures are not shared: pick one from the host's.]]"
@@ -3035,6 +2972,9 @@ msgstr "[[opening this menu]]"
 
 msgid "other build"
 msgstr "[[other build]]"
+
+msgid "other version"
+msgstr "[[other version]]"
 
 msgid "password"
 msgstr "[[password]]"
@@ -3631,16 +3571,36 @@ msgid "Hide locked"
 msgstr "[[Hide locked]]"
 
 msgctxt "server_browser"
+msgid "Include:"
+msgstr "[[Include:]]"
+
+msgctxt "server_browser"
 msgid "Join"
 msgstr "[[Join]]"
+
+msgctxt "server_browser"
+msgid "Join a game"
+msgstr "[[Join a game]]"
 
 msgctxt "server_browser"
 msgid "OK"
 msgstr "[[OK]]"
 
 msgctxt "server_browser"
-msgid "Pick a server to see its details."
-msgstr "[[Pick a server to see its details.]]"
+msgid "Players"
+msgstr "[[Players]]"
+
+msgctxt "server_browser"
+msgid "Server"
+msgstr "[[Server]]"
+
+msgctxt "server_browser"
+msgid "Server name, or a player's name and Enter"
+msgstr "[[Server name, or a player's name and Enter]]"
+
+msgctxt "server_browser"
+msgid "Version"
+msgstr "[[Version]]"
 
 msgctxt "setting_value"
 msgid "off"

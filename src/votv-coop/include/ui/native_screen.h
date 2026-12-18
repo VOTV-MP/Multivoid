@@ -56,7 +56,6 @@ FLinearColor Black();    // #000000 text input fill (Surfaces)
 FLinearColor Value();    // #FFBC00 a value: a fact's figure, a name box (Text)
 FLinearColor Plain();    // #FFFFFF the tint that leaves a button's own brushes as authored (Metrics, Everywhere)
 FLinearColor CardPicked(); // #4A2205 a picked pick-list card's body tint, the same dark amber (Metrics, pick list)
-FLinearColor CardBody();   // #595959 a pick-list card's body tint at rest (Metrics, pick list)
 FLinearColor CardFrame();  // #BCBCBC a pick-list card's frame tint (Metrics, pick list)
 
 // A pointer field at a byte offset; null for a null base or a negative offset, so an unresolved
@@ -151,12 +150,7 @@ bool FramedBoxParts(void* overlay, FramedParts& out);
 bool PointerLit(bool hovered, bool selected);
 void ApplySelectableSkin(void* face, void* edge, bool hovered, bool selected);
 
-// The skin of a pick-list card (docs/votv-ui-style.md, Metrics): the body is tinted #4A2205 while the card is picked and
-// #595959 otherwise, and nothing else about it changes; a card has no hover. The dispatch setter, since the face is
-// attached to Slate.
-void ApplyCardSkin(void* face, bool selected);
-
-// The card's body is the game's own button brush, as the save slot's row body is (uicomp_saveSlot Image_background: the
+// The header's body is the game's own button brush, as the save slot's row body is (uicomp_saveSlot Image_background: the
 // 9-slice inst_uiButton material, tinted). The brush is the Normal brush of a donor UButton (the save slots' Back button),
 // set once per menu instance beside the border donor and dropped with it. A donor whose Normal brush carries no art is
 // refused, as the border donor is.
@@ -184,13 +178,11 @@ inline constexpr int32_t kPromptBtnPx = 20;
 
 void* BuildButton(void* parent, void* donorBtn, const wchar_t* label, int32_t fontSize);
 
-// The save slots' button band is a grid of equal columns whose buttons fill them (docs/votv-ui-style.md, Metrics): each
-// button is 40 high, with 8 between rows and between columns.
-inline constexpr float kBandBtnPx = 40.f, kBandGapPx = 8.f;
-
-// A button that fills its column: a kBandBtnPx-high box appended to `vbox` with `gapBelowPx` under it, holding BuildButton's
-// button stretched to the box's width and height. Null if a widget did not spawn.
-void* BuildBandButton(void* vbox, void* donorBtn, const wchar_t* label, int32_t fontSize, float gapBelowPx);
+// A button of a fixed size in a HorizontalBox: a SizeBox of widthPx x heightPx (0 leaves that axis to the content) holding
+// BuildButton's button stretched to fill it, attached to `hbox` left-aligned and vertically centred. Returns the button; the
+// SizeBox is its parent, for a caller that sets the outer slot (`outBox`). Null if a widget did not spawn.
+void* BuildSizedButton(void* hbox, void* donorBtn, const wchar_t* label, int32_t fontSize, float widthPx, float heightPx,
+                       void** outBox = nullptr);
 
 // The window shell: everything a native sub-screen is before its content, the UUserWidget for
 // the menu's switcher, its widget tree, the full-screen scrim, the centred framed window, the

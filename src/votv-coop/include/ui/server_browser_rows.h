@@ -1,115 +1,90 @@
-// ui/server_browser_rows.h -- THE SERVER LIST ITSELF: the row widgets, the data behind them,
-// the identity pairing between the two, and the hover and selection that read it. The window
-// around it -- scrim, frame, title strip, footer and ESC -- stays in
-// ui/server_browser_native.cpp, which drives this one. The API says WHAT the screen wants and
-// never HOW a row is realised: no signature below takes a child index or a widget count. The
-// card's layout is private for the same reason -- it is the row builder's own: a lock square and
-// two lines, and no header strip. Game thread only: every function here spawns UObjects
-// or calls UFunctions.
+// ui/server_browser_rows.h -- THE SERVER LIST'S MODEL: the lobbies the master listed, the order they are shown in, what the
+// search and the include boxes leave out, the sort, and which one is picked. No widget lives here: the table
+// (ui/server_browser_table) paints what this module says, and the window around it (ui/server_browser_native) drives both.
+// Game thread only.
 //
-// THE INVARIANT THIS MODULE EXISTS TO HOLD: a row's identity is its `lobbyId`, never its
-// index. The master emits lobbies in arbitrary order and the client imposes a total order at
-// the parse site (`lobby_client.cpp`), which makes it stable for a GIVEN SET and nothing more.
-// One host leaving while another joins gives the same count with different members and shifts
-// every row after it, so an index cannot identify a row across a refresh. A row remembers the
-// id it was RENDERED with, captured with its text by the single writer (`Sync`).
+// THE INVARIANT THIS MODULE EXISTS TO HOLD: a row's identity is its `lobbyId`, never its index. The master emits lobbies in
+// arbitrary order and the client imposes a total order at the parse site (`lobby_client.cpp`: proof, name, id), which makes it
+// stable for a GIVEN SET and nothing more. One host leaving while another joins gives the same count with different members,
+// so an index cannot identify a row across a refresh; the pick is a lobby id.
+//
+// THE ORDER MOVES ONLY ON THE PLAYER'S OWN ACTION. A header click sorts by that column and Refresh sorts again; an automatic
+// fetch updates the rows in place, appends a lobby that is new at the END of the order and drops one that left, and moves
+// nothing else (MTA keeps a list's order under the reader's hand the same way, CServerBrowser.cpp's sort is re-run by the
+// header click and by a refresh). Search, the include boxes and the sort run on the whole list first, so the rows shown are
+// the best kMaxRows of it, not the first.
 
 #pragma once
 
-#include "coop/net/lobby_client.h"   // LobbyRow -- what Selected() hands back
-#include "ue_wrap/engine/widget_click.h"   // Handler -- the row's click catcher
+#include "coop/net/lobby_client.h"   // LobbyRow
 
 #include <cstdint>
 #include <string>
 
 namespace ui::server_browser_rows {
 
-// ---- construction -------------------------------------------------------------------
+// How many rows the table shows at most. Raising it is priced at about a dozen dispatches per painted row, all in one frame,
+// and waits for a measured baseline.
+constexpr int kMaxRows = 64;
 
-// Adopt the panel the rows live in, and forget every row identity and every event row of the rows
-// that went with the old panel. Call it with the new panel when the screen is built, and with
-// `nullptr` when the menu instance dies and the widgets die with it -- both sites want exactly
-// this pair of effects. A row is a flat UButton: `onRowClicked` is its click handler, bound as
-// each row is built, and null builds rows that catch none (a red arm); a row's hover is always
-// caught. The handler asks Choose which row was clicked.
-void Attach(void* listPanel, ue_wrap::widget_click::Handler onRowClicked);
+// What the list is sorted by. List is the client's own order (proof, name, id), which a Refresh returns to.
+enum class SortKey { List, Server, Players };
+struct Sort {
+    SortKey key        = SortKey::List;
+    bool    descending = false;
+};
 
-// The panel, for the callers that must pass it on (the self-check drives it directly).
-void* Panel();
+// ---- the list ------------------------------------------------------------------------
 
-// THE SCREEN IS BEING PRESENTED: forget where the pointer was.
-//
-// The hover is whatever the rows' last hover event said (nothing paints from it). A screen closed and reopened with a
-// still hand raises none, so without this the list comes back highlighting whatever row was
-// under the cursor last time, over a list that has since been refetched.
-void OnShown();
+// Pulls the fetched list and rebuilds the view. `resort` is the player's own action (Refresh, a header click); without it the
+// order the player sees is kept. Called when a fetch arrives and after every player action that changes what is shown.
+void Update(bool resort);
 
-// ---- the list -----------------------------------------------------------------------
-
-// THE SINGLE WRITER of the rows' text, their tints and their id pairing. Pulls the current
-// network list, grows the panel if it is short, collapses the surplus, and repaints.
-void Sync();
-
-// The fetch generation `Sync` last PAINTED. The screen compares it against
-// `session_manager::RowsGeneration()` so a lobby that arrives between two timed fetches is
-// drawn on arrival rather than at the next tick of the 5 s cadence.
+// The fetch generation `Update` last PAINTED. The screen compares it against `session_manager::RowsGeneration()` so a lobby
+// that arrives between two timed fetches is drawn on arrival rather than at the next tick of the 5 s cadence.
 uint64_t PaintedGeneration();
 
-// HOW MANY SERVERS THE MASTER LISTED, and HOW LONG AGO WE HEARD IT (ms; 0 = never).
-//
-// The DATA count, not the number of row widgets: the two differ whenever the list is longer
-// than the pool, and the status pane's job is to report the world, not our rendering of it.
+// A counter that moves whenever the rows shown, their order or their content changed: what the table repaints on.
+uint64_t ViewStamp();
+
+// HOW MANY SERVERS THE MASTER LISTED, and HOW LONG AGO WE HEARD IT (ms; 0 = never). The DATA count, not the rows on screen.
 int      Count();
 uint64_t MsSinceFetch();
 
-// A ROW'S AGE AS OF NOW -- the master's seconds-since-heartbeat plus however long we have
-// been holding the list. `ageSec` alone is a snapshot that stops being true on arrival, and
-// two readers already needed the corrected value (the row dim and the details panel), which
-// is why it is here rather than open-coded at each.
+// A ROW'S AGE AS OF NOW: the master's seconds-since-heartbeat plus however long we have been holding the list.
 int AgeNowSec(const coop::net::lobby::LobbyRow& r);
 
-// ---- the pointer's events -----------------------------------------------------------
+// ---- what is shown ---------------------------------------------------------------------
 
-// A row's button was clicked: select the lobby that row shows, and repaint the two rows
-// whose selection changed. `widget` is the button the click event names. True if the
-// selection changed (a click on the chosen row, or on a button that is no shown row's,
-// changes nothing).
-bool Choose(void* widget);
+// The rows the table shows, in order: at most kMaxRows. `ShownAt(i)` is valid for 0 <= i < ShownRows().
+int                              ShownRows();
+const coop::net::lobby::LobbyRow& ShownAt(int i);
+const char*                      RowId(int i);
 
-// A shown row's button and the lobby id it was rendered with, by row index; null and ""
-// for an index that shows no row. For the drill that clicks a row.
-void*       Button(int i);
-const char* RowId(int i);
+// How many lobbies survive the search and the include boxes (before the kMaxRows cut), and how many the include boxes alone
+// left out. Matching() > ShownRows() says the cut fired.
+int Matching();
+int HiddenRows();
 
-// A shown row's open-port mark: the text block of its link cell, null for an index that shows no row. About a dozen
-// dispatches per call (the row's children are walked down to the cell), for the drill that reads what a row says.
-void*       LinkCell(int i);
+// ---- the player's choices ----------------------------------------------------------------
 
-// ---- what is hovered / chosen -------------------------------------------------------
-//
-// Both facts have no observer outside the pixels -- a highlight that never appears looks
-// exactly like a cursor that was never there -- so the self-check asserts on them.
-int         HoveredRow();
+// The search text, as typed (UTF-8): server names are matched case-folded, anywhere in the name. Empty shows every server.
+void               SetSearch(const std::string& utf8);
+const std::string& Search();
+
+// A header click: the same column flips its direction, another column starts ascending. Refresh calls Resort.
+void       ToggleSort(SortKey key);
+void       Resort();
+const Sort& CurrentSort();
+
+// ---- the pick ----------------------------------------------------------------------------
+
+// Picks the lobby `id` if it is shown. True when the pick changed.
+bool Choose(const std::string& id);
+
+// The picked lobby's id, empty when none, and its DATA, false when nothing is picked. Resolved by lobby id against the list
+// last fetched. A pick whose lobby has since vanished, or that the search or an include now leaves out, is dropped.
 const char* SelectedId();
-
-// How many rows the list shows now. Not the panel's child count, which is a high-water mark: rows
-// are grown and collapsed, never removed, so a list that shrank still holds the rows it had.
-int         ShownRows();
-
-// How many lobbies the master listed that the checkboxes leave out. 0 with both unchecked.
-int         HiddenRows();
-
-// The chosen row's DATA, false when nothing is chosen; a join from it goes through the chosen
-// master (coop/net/master_slots). Resolved BY LOBBY ID against the rows last
-// rendered (invariant above). A selection whose lobby has since vanished from the list answers
-// false and drops the highlight, because the host quit while the screen was open and there is
-// nothing left to connect to.
-bool Selected(coop::net::lobby::LobbyRow& out);
-
-// ---- diagnostics --------------------------------------------------------------------
-
-// WHY ROW `i` DID NOT HOVER: its parts with their live visibility and rects, the two things that
-// decide whether the row's button receives the pointer.
-void LogRowHitDiagnostics(int32_t i);
+bool        Selected(coop::net::lobby::LobbyRow& out);
 
 }  // namespace ui::server_browser_rows
