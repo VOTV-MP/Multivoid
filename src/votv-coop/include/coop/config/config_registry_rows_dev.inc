@@ -669,7 +669,9 @@ CFG_FLAG(native_click_probe, "native_click_probe", "dev", false, "VOTVCOOP_NATIV
     "native browser panel, one at a time, clicks them by posted mouse messages (the OS "
     "cursor is untouched) and removes them. Reads whether a delegate bound to our button "
     "catches 5 of 5 clicks (and 0 with no bind), and whether the click alone focuses the "
-    "box so posted characters land in it.")
+    "box so posted characters land in it. Its last arm, aim, moves a small button over "
+    "nine places of the window and counts the clicks that land at the drills' own aim "
+    "and at two points computed from the viewport.")
 CFG_FLAG(drill_cursor, "drill_cursor", "dev", false, "VOTVCOOP_DRILL_CURSOR",
     "Test instrument: while a drill holds its posted-mouse pointer, the game's cursor "
     "reads (user32 GetCursorPos) answer that point instead of the OS cursor, so Slate "

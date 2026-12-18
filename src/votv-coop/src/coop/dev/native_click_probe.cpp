@@ -13,6 +13,9 @@
 
 // The hover arm binds a button's OnHovered and OnUnhovered through ue_wrap/engine/widget_click (the production catcher,
 // not this probe's own interceptors) and moves the held pointer onto the button and off it, kClicks times.
+//
+// The aim arm is native_click_probe_aim's: it measures where a posted click lands against where Slate puts a button, at nine
+// places over the window, and its counts close the verdict line.
 
 #include "coop/dev/native_click_probe.h"
 
@@ -21,6 +24,7 @@
 #include "coop/dev/bound_delegate.h"
 #include "coop/dev/drill_cursor.h"
 #include "coop/dev/game_window.h"
+#include "coop/dev/native_click_probe_aim.h"
 #include "coop/dev/posted_click.h"
 #include "ui/native_pointer.h"
 #include "ui/server_browser_surface.h"
@@ -52,6 +56,7 @@ namespace FT = ue_wrap::ftext_utils;
 namespace BD = coop::dev::bound_delegate;
 namespace PC = coop::dev::posted_click;
 namespace WC = ue_wrap::widget_click;
+namespace AIM = coop::dev::native_click_probe_aim;
 
 UE_FACT_FN(kRowPressed, "native_click_probe", L"Widget", L"InvalidateLayoutAndVolatility", Declared);
 UE_FACT_FN(kRowReleased, "native_click_probe", L"Widget", L"ResetCursor", Declared);
@@ -64,15 +69,16 @@ constexpr int kSettleTicks = 8;
 constexpr wchar_t kTyped[] = L"MV";
 constexpr wchar_t kTypedEscape[] = L"Q";
 
-enum class Arm : int { Bound = 0, Unbound = 1, BoxClick = 2, BoxEvents = 3, BoxEscape = 4, Hover = 5 };
-constexpr int kArmCount = 6;
-const char* const kArmName[kArmCount] = {"bound", "unbound", "box_click", "box_events", "box_escape", "hover"};
+enum class Arm : int { Bound = 0, Unbound = 1, BoxClick = 2, BoxEvents = 3, BoxEscape = 4, Hover = 5, Aim = 6 };
+constexpr int kArmCount = 7;
+const char* const kArmName[kArmCount] = {"bound", "unbound", "box_click", "box_events", "box_escape", "hover", "aim"};
 // Each arm runs twice, the button arms first: the first widget a process adds to the panel has been seen never to
-// lay out (the text-box ladder's first box, this probe's first run), so an arm keeps its last VALID reading.
-constexpr int kOrder[] = {0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5};
+// lay out (the text-box ladder's first box, this probe's first run), so an arm keeps its last VALID reading. The aim arm
+// runs once, last: it presses at points that may miss its own button, so nothing is left to run after it.
+constexpr int kOrder[] = {0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5, 6};
 constexpr int kStepCount = static_cast<int>(sizeof(kOrder) / sizeof(kOrder[0]));
 
-enum class Phase { Idle, Build, Aim, Down, Up, Settle, Typed, Keyed, HoverOn, HoverOff, Done };
+enum class Phase { Idle, Build, Aim, Down, Up, Settle, Typed, Keyed, HoverOn, HoverOff, AimArm, Done };
 // The pointer's park for the hover arm's "off": the window's top-left corner, where no widget of the browser column sits.
 constexpr long kOffX = 2;
 constexpr long kOffY = 2;
@@ -229,6 +235,7 @@ void Unhook() {
 void Cleanup() {
     BD::Restore();
     Unhook();
+    AIM::End();
     WC::Unbind(g_widget);
     if (g_widget && g_panel) U::RemoveChild(g_panel, g_widget);
     g_widget = nullptr;
@@ -249,14 +256,16 @@ void Finish() {
     if (g_read[1].valid) counts(unbound, sizeof(unbound), g_read[1]);
     char hover[48] = "INVALID";
     if (g_read[5].valid) std::snprintf(hover, sizeof(hover), "%d/%d of %d", g_read[5].hits[0], g_read[5].hits[1], kClicks);
-    char line[384];
+    char aim[96];
+    AIM::Summary(aim, sizeof(aim));
+    char line[512];
     std::snprintf(line, sizeof(line),
                   "bound(pressed/released/clicked)=%s unbound=%s box_click=%s box_events=%s "
-                  "hover(hovered/unhovered)=%s drill_cursor=%s%s", bound,
+                  "hover(hovered/unhovered)=%s drill_cursor=%s%s aim(current/B/C)=%s", bound,
                   unbound, !g_read[2].valid ? "INVALID" : g_read[2].took ? "TOOK" : "EMPTY",
                   (g_read[3].valid && g_read[4].valid) ? "READ" : "INVALID", hover,
                   coop::dev::drill_cursor::Installed() ? "installed" : "off",
-                  (complete && !unboundSilent) ? " (unbound not 0/0/0)" : "");
+                  (complete && !unboundSilent) ? " (unbound not 0/0/0)" : "", aim);
     UE_LOGW("rig: VERDICT native_click_probe %s -- %s", (complete && unboundSilent) ? "PASS" : "INVALID", line);
     g_phase = Phase::Done;
 }
@@ -293,6 +302,7 @@ void ArmAbandoned(const char* why) {
     LogInvalid(why);
     BD::Forget();
     Unhook();
+    AIM::Forget();
     WC::Unbind(g_widget);
     g_widget = nullptr;
     g_panel = nullptr;
@@ -433,6 +443,12 @@ void Tick(void* panel) {
             g_ev = EventRead{};
             PC::Forget(g_aim);
             const char* why = "";
+            if (CurArm() == Arm::Aim) {
+                // The arm builds, moves and clicks its own button: its state machine is in native_click_probe_aim.
+                if (!AIM::Begin(panel, &why)) { ArmInvalid(why); return; }
+                g_phase = Phase::AimArm;
+                return;
+            }
             if (!BuildWidget(panel, &why)) { ArmInvalid(why); return; }
             if (EventArm()) {
                 LogBoxReflection();
@@ -564,6 +580,24 @@ void Tick(void* panel) {
             g_waited = 0;
             if (++g_clicks < kClicks) { g_phase = Phase::Aim; return; }
             ReadArm();
+            return;
+
+        case Phase::AimArm:
+            switch (AIM::Tick(panel)) {
+                case AIM::Result::Running:
+                    return;
+                case AIM::Result::Done:
+                    g_read[g_arm].valid = true;
+                    g_read[g_arm].aimed = "On";
+                    NextArm();
+                    return;
+                case AIM::Result::Abandoned:
+                    ArmAbandoned(panel ? "the screen was rebuilt mid-measure" : "the screen was closed mid-measure");
+                    return;
+                case AIM::Result::Invalid:
+                    ArmInvalid(AIM::Why());
+                    return;
+            }
             return;
 
         case Phase::Done:
