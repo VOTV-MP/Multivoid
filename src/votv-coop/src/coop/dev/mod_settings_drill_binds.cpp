@@ -322,8 +322,8 @@ void Effect() {
         }
         {
             // Where Slate would route the key: the widget holding keyboard focus gets OnKeyDown first, and the game's
-            // ui_keybinds_C::OnKeyDown takes every key as a bind (ui_keybinds.cpp:506), so a focused Binds screen
-            // swallows Escape before ui_menu_C::OnKeyDown (ui_menu.cpp:1124) sees it. -1 = the read failed.
+            // ui_keybinds_C::OnKeyDown takes every key as a bind, so a focused Binds screen
+            // swallows Escape before ui_menu_C::OnKeyDown sees it. -1 = the read failed.
             void* const menu = ue_wrap::ui_menu::GamemodeMenu();
             auto focus = [](void* w) {
                 bool v = false;
