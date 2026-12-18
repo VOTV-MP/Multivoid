@@ -39,22 +39,26 @@ constexpr const char* kHeader = L10N_MARK("Multiplayer voice");
 constexpr const char* kNoteOwned    = L10N_MARK("That key is one Multivoid already uses.");
 constexpr const char* kNoteEscape   = L10N_MARK("Escape cannot be a voice key.");
 constexpr const char* kNoteUnusable = L10N_MARK("That key cannot be used for voice.");
+constexpr const char* kNoteNeedsKey = L10N_MARK("Push to talk needs a key.");
 
 constexpr uint8_t kCollapsed = 1, kSelfHitTestInvisible = 4;   // ESlateVisibility, as the game's own setBind sets them
 
-// What each row is: its config row, the label's msgid, and the mod function the key it holds is.
+// What each row is: its config row, the label's msgid, the mod function the key it holds is, and whether an empty key is allowed
+// (whisper, radio and mute are off without one; push to talk falls back to its default key, so an empty token would show None while
+// the default still transmits).
 struct Def {
     const CR::StringRow* row;
     const char*          label;
     OH::Function         owner;
+    bool                 mayBeEmpty;
 };
 
 const Def* Defs() {
     static const Def kDefs[kRowCount] = {
-        {&CR::rows::voice_ptt_key,       L10N_MARK("Push to talk"),       OH::Function::PushToTalk},
-        {&CR::rows::voice_radio_ptt_key, L10N_MARK("Radio push to talk"), OH::Function::Radio},
-        {&CR::rows::voice_whisper_key,   L10N_MARK("Whisper"),            OH::Function::Whisper},
-        {&CR::rows::voice_mute_key,      L10N_MARK("Mute microphone"),    OH::Function::MicMute},
+        {&CR::rows::voice_ptt_key,       L10N_MARK("Push to talk"),       OH::Function::PushToTalk, false},
+        {&CR::rows::voice_radio_ptt_key, L10N_MARK("Radio push to talk"), OH::Function::Radio,      true},
+        {&CR::rows::voice_whisper_key,   L10N_MARK("Whisper"),            OH::Function::Whisper,    true},
+        {&CR::rows::voice_mute_key,      L10N_MARK("Mute microphone"),    OH::Function::MicMute,    true},
     };
     return kDefs;
 }
@@ -74,10 +78,15 @@ State& St() {
 
 std::wstring Wide(const char* utf8) { return coop::text::FromUtf8Lossy(utf8); }
 
-std::string TokenOf(size_t i) { return CF::ResolveString(*Defs()[i].row); }
 std::string DefaultTokenOf(size_t i) {
     const char* d = Defs()[i].row->row->defS;
     return d ? d : "";
+}
+// The key the row's config holds in effect: an empty token on a row that may not be empty is the default key, as voice_chat reads it.
+std::string TokenOf(size_t i) {
+    std::string t = CF::ResolveString(*Defs()[i].row);
+    if (t.empty() && !Defs()[i].mayBeEmpty) t = DefaultTokenOf(i);
+    return t;
 }
 
 // A token as the FKey its widget holds: "None" when the token is empty, and for a token no key of the table has (said).
@@ -195,7 +204,10 @@ void ApplyKey(size_t i, const std::string& keyName, bool fromCapture) {
     const Def& d = Defs()[i];
     const char* note = nullptr;
     std::string token;   // empty: the row holds no key
-    if (keyName != "None") {
+    if (keyName == "None" && !d.mayBeEmpty) {
+        note = kNoteNeedsKey;
+        UE_LOGI("%s: binds: no key given to %s: refused, it needs one", kTag, d.row->row->key);
+    } else if (keyName != "None") {
         const int vk = VkOfKeyName(keyName);
         if (vk == 0) {
             note = kNoteUnusable;

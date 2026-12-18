@@ -1586,6 +1586,9 @@ msgstr "[[Prop]]"
 msgid "Push to talk"
 msgstr "[[Push to talk]]"
 
+msgid "Push to talk needs a key."
+msgstr "[[Push to talk needs a key.]]"
+
 msgid "Push to talk: hold your talk key to be heard. Open mic: you are heard whenever you are louder than the activation level."
 msgstr "[[Push to talk: hold your talk key to be heard. Open mic: you are heard whenever you are louder than the activation level.]]"
 
