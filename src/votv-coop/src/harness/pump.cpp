@@ -38,6 +38,7 @@
 #include "coop/session/shutdown.h"
 #include "ui/cheat_event_binds.h"
 #include "ui/mod_settings/mod_settings.h"
+#include "ui/nameplate_widget.h"
 
 #include <windows.h>
 
@@ -126,6 +127,7 @@ void TickFrameTail() {
     coop::element::class_load_wait::Tick();
     // Self-clearing and cheap when idle: an empty nameplate snapshot hides the HUD at the menu.
     coop::nameplate::Update();
+    ui::nameplate_widget::Tick();   // the plates on the viewport follow the snapshot just published
     coop::vidcam_hint::Install();  // the watch on the video camera overlay's state, for the HUD's hint line
     coop::dev::object_overlay::Update(); coop::dev::ragdoll_bone_overlay::Update();
     coop::chat_feed::Tick();

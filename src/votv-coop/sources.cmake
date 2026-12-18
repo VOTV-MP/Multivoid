@@ -475,6 +475,7 @@ set(VOTVCOOP_SOURCES
     src/ui/loading_screen.cpp
     src/ui/console.cpp
     src/ui/hud.cpp
+    src/ui/nameplate_widget.cpp
     src/ui/net_stats_panel.cpp
     src/ui/chat_input.cpp
     src/ui/chat_view.cpp
