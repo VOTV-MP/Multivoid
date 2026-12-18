@@ -3,6 +3,8 @@
 #include "ue_wrap/engine/object_spawn.h"
 
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/hot_path_guard.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
 
@@ -27,6 +29,9 @@ bool Resolve() {
 }  // namespace
 
 void* SpawnObject(void* objectClass, void* outer) {
+    // A ready posts its work: no object is created inside an object_index drain (engine_spawn.cpp says why).
+    UE_ASSERT_GAME_THREAD("object_spawn::SpawnObject");
+    UE_ASSERT(!object_index::InDrain());
     if (!objectClass || !outer || !Resolve()) return nullptr;
     ParamFrame f(g_spawnFn);
     f.Set<void*>(L"objectClass", objectClass);
