@@ -3491,7 +3491,7 @@ msgid "Your address"
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
-msgid "Your address in multivoid.ini (net.ice) is neither all nor relay, so internet sessions are refused until it is set in Settings > Multiplayer > Your address."
+msgid "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer > Your address."
 msgstr ""
 
 #: src/ui/config_review_panel.cpp

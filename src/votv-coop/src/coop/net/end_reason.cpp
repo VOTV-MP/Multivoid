@@ -51,7 +51,7 @@ constexpr Row kRows[] = {
     {EndReason::WorldUnusable,         {"MV-J25", L10N_MARK("The host's world arrived damaged and could not be used.")}},
     {EndReason::ProfileNotSent,        {"MV-J26", L10N_MARK("The host never sent your inventory.")}},
     {EndReason::WorldNeverSettled,     {"MV-J27", L10N_MARK("Your game loaded the world but never finished settling into it.")}},
-    {EndReason::IcePolicyUnreadable,   {"MV-J28", L10N_MARK("Your address in multivoid.ini (net.ice) is neither all nor relay, so internet sessions are refused until it is set in Settings > Multiplayer > Your address.")}},
+    {EndReason::IcePolicyUnreadable,   {"MV-J28", L10N_MARK("Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are refused until it is set in Settings > Multiplayer > Your address.")}},
     {EndReason::RelayWithoutServer,    {"MV-J29", L10N_MARK("Always use the relay is on, and this session has no relay server.")}},
     {EndReason::RelayRefusesDirect,    {"MV-J30", L10N_MARK("This is an open-port game: joining it shows the host your address. Set Your address to Connect directly when possible to join it.")}},
     {EndReason::WorldNotLeft,          {"MV-J31", L10N_MARK("Your game could not leave this world for the main menu.")}},

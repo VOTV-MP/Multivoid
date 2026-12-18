@@ -30,8 +30,8 @@ FORBIDDEN = ("p2p", "direct connect", "connection route", "signaling", "master s
 
 # The exact msgid that may name the ini key (the J28 end reason).
 ALLOWED_EXACT = (
-    "Your address in multivoid.ini (net.ice) is neither all nor relay, so internet sessions are refused until it is "
-    "set in Settings > Multiplayer > Your address.",
+    "Your address in multivoid.ini (net.ice) is not all or relay, or the file cannot be read, so internet sessions are "
+    "refused until it is set in Settings > Multiplayer > Your address.",
 )
 
 _UNESCAPE = {"n": "\n", "t": "\t", '"': '"', "\\": "\\"}
