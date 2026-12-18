@@ -696,15 +696,15 @@ CFG_FLAG(browser_native, "browser_native", "ui", true, "VOTVCOOP_BROWSER_NATIVE"
     "to fall back to the older overlay browser; the change needs a restart.")
 CFG_FLAG(browser_autoopen, "browser_autoopen", "dev", false, "VOTVCOOP_BROWSER_AUTOOPEN",
     "Show the native browser as soon as it is built, without a click -- an autonomous "
-    "run cannot press the MULTIPLAYER button. Requires browser_native=1.")
+    "run cannot press the Join a game button. Requires browser_native=1.")
 CFG_FLAG(host_window_autoopen, "host_window_autoopen", "dev", false, "VOTVCOOP_HOST_WINDOW_AUTOOPEN",
     "Show the native HOST GAME window as soon as it is built, without a click -- the same "
-    "reason browser_autoopen exists, for the screen the browser's Host button will open. "
+    "reason browser_autoopen exists, for the screen the Host a game button will open. "
     "Requires browser_native=1.")
 CFG_ENUM(browser_state_drill, "browser_state_drill", "dev", "off", "off|green|red_prior|red_block|red_hold|red_hide|red_bound",
     "VOTVCOOP_BROWSER_STATE_DRILL",
     "Drill (solo, at the main menu, native browser on, browser_autoopen off): opens the native browser, then "
-    "judges that a first Show with no page to return to does not open, that the game reports the MULTIPLAYER "
+    "judges that a first Show with no page to return to does not open, that the game reports the Join a game "
     "button HitTestInvisible while it shows, that one failed read "
     "of the switcher's active index leaves it shown, that a real move to another page still closes it, that a "
     "Hide whose own read fails holds and then restores the page, and that reads failing for good make it give "

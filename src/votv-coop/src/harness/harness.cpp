@@ -478,12 +478,12 @@ DWORD WINAPI TimelineThread(LPVOID param) {
         UE_LOGI("harness: ==== AUTONOMOUS NEWGAME TIMELINE DONE ====");
     } else if (scenario == "menu") {
         // The native launch (no test env, so the scenario defaults to menu): VOTV's own main menu,
-        // where the MULTIPLAYER button drives coop, and no auto-load into gameplay (a test-only
+        // where the Join a game button drives coop, and no auto-load into gameplay (a test-only
         // behaviour). RunPlayLoop drains browser-initiated sessions and keeps the shutdown hooks
         // live at the menu; the coop observers install when a session starts, and the world-scoped
         // ones the moment this launch reaches a gameplay world, which is the whole point of the
         // parameter being a boot fact and nothing else.
-        UE_LOGI("harness: ==== MENU mode (native launch) -- MULTIPLAYER button drives coop ====");
+        UE_LOGI("harness: ==== MENU mode (native launch) -- Join a game button drives coop ====");
         ue_wrap::log::Flush();  // the boot sequence lands on disk
         // [dev] menu_autoload=1, TEST ONLY: the save load a player reaches through the menu's own
         // Load button, issued on a worker so the play loop below is ALREADY ticking when the world
@@ -614,8 +614,8 @@ void Start() {
     // it auto-shows during a client join.
     ui::console::Init();
 
-    // The MULTIPLAYER entry point: the native button injected above NEW GAME in VOTV's main menu,
-    // which opens the server browser. ui_menu_C resolves lazily with a bounded retry. On by
+    // The Join and Host entry points: the native buttons injected above NEW GAME in VOTV's main menu,
+    // Join opens the server browser, Host the host window. ui_menu_C resolves lazily with a bounded retry. On by
     // default; [coop] multiplayer_menu_off=1 disables it.
     coop::multiplayer_menu::Init();
 

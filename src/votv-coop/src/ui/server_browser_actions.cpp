@@ -6,7 +6,6 @@
 
 #include "ui/server_browser_native.h"   // the notice line, and whether the browser is the screen on show
 #include "ui/browser_input_screens.h"   // where the two input doors lead
-#include "ui/host_window_native.h"      // what Host opens
 #include "ui/native_screen.h"
 #include "ui/server_browser_rows.h"     // the pick these act on
 #include "ui/server_browser_table.h"    // a refresh repaints the table
@@ -43,31 +42,15 @@ constexpr int32_t kSidePx = 12, kJoinPx = 16;
 constexpr float kRefreshW = 110.f, kRefreshH = 32.f;
 
 void* g_join    = nullptr;
-void* g_host    = nullptr;
 void* g_refresh = nullptr;
 void* g_direct  = nullptr;
 void* g_rename  = nullptr;
-// What Join and Host were last set to (a bit set), -1 for not yet: the screen is built enabled, and a rebuilt one starts over.
+// What Join was last set to (1 enabled, 0 not), -1 for not yet: the screen is built enabled, and a rebuilt one starts over.
 int g_enabledFor = -1;
 
 // The last decision a handled click reached (see the header). A pointer to a string literal, so it needs no storage and cannot
 // dangle.
 const char* g_lastOutcome = "";
-
-// Host opens the native host window, where the world and the connection type are chosen. It hosts nothing itself: the one host
-// action in the tree is the session manager's host call, and that window is what makes it. The browser closes first and
-// synchronously, and that order is the whole correctness of this function: both screens are children of one switcher, and the
-// window records the index it replaces so its Back can restore it, so the browser must already be gone when the window opens, or
-// Back returns the player to a browser that is no longer listening and cannot be closed (see CloseNow's declaration).
-void DoHost() {
-    if (coop::net::master_slots::Selected().url.empty()) {   // nowhere to list the game
-        g_lastOutcome = "host:nomaster";
-        return;
-    }
-    g_lastOutcome = "host";
-    SB::CloseNow();
-    ui::host_window_native::Open();
-}
 
 // A refresh fetches again, and sorts the list again when it arrives: the one automatic-looking action that is the player's own,
 // so the one that may move rows (rows::Resort).
@@ -92,7 +75,6 @@ void DoDirect() {
 void OnClicked(void* button, void* /*params*/) {
     if (!SB::IsOpen()) return;
     if (button == g_join)         Join();
-    else if (button == g_host)    DoHost();
     else if (button == g_refresh) DoRefresh();
     else if (button == g_direct)  DoDirect();
     else if (button == g_rename)  DoRename();
@@ -126,8 +108,8 @@ bool BuildRefresh(void* strip, void* donorBtn) {
 bool BuildFooter(void* footer, void* donorBtn) {
     if (!footer) return false;
     if (!FooterButton(footer, donorBtn, l10n::T("Join by address"), kSidePx, kSideW, &g_direct) ||
-        !FooterButton(footer, donorBtn, l10n::T("Change name"), kSidePx, kSideW, &g_rename) ||
-        !FooterButton(footer, donorBtn, l10n::T("Host game"), kSidePx, kSideW, &g_host))
+        // Change name retires with N1, the Profile in Settings.
+        !FooterButton(footer, donorBtn, l10n::T("Change name"), kSidePx, kSideW, &g_rename))
         return false;
     // The spacer takes the rest of the row, so Join sits at the right edge.
     void* spacer = NS::Spawn(L"SizeBox", footer);
@@ -181,7 +163,7 @@ void Join() {
     // pressed.
     if (row.locked) {
         g_lastOutcome = "connect:password";
-        SB::CloseNow();   // sibling hand-over, exactly as Host does
+        SB::CloseNow();   // sibling hand-over, as every door out of the browser does
         ui::browser_input_screens::OpenPasswordPrompt(master, row.lobbyId, row.name, row.proto, row.game, row.gameBuild);
         return;
     }
@@ -208,38 +190,33 @@ bool BindEvents() {
         UE_LOGW("server_browser_actions: the buttons' click bind is switched off by browser_actions_bind_off");
         return true;
     }
-    return g_join && g_host && g_refresh && g_direct && g_rename && WC::BindClicked(g_join, &OnClicked) &&
-           WC::BindClicked(g_host, &OnClicked) && WC::BindClicked(g_refresh, &OnClicked) &&
-           WC::BindClicked(g_direct, &OnClicked);
+    return g_join && g_refresh && g_direct && g_rename && WC::BindClicked(g_join, &OnClicked) &&
+           WC::BindClicked(g_refresh, &OnClicked) && WC::BindClicked(g_direct, &OnClicked) &&
+           WC::BindClicked(g_rename, &OnClicked);
 }
 
 void SyncEnabled() {
     const bool hasMaster = !coop::net::master_slots::Selected().url.empty();
-    // Like the game's Play, Join waits for a picked row; Host needs only a master to list on.
+    // Like the game's Play, Join waits for a picked row.
     const char* picked = ui::server_browser_rows::SelectedId();
-    const bool joinOn = hasMaster && picked && *picked;
-    const int state = (hasMaster ? 1 : 0) | (joinOn ? 2 : 0);
+    const int state = (hasMaster && picked && *picked) ? 1 : 0;
     // Written on a change only: the setter is a UFunction dispatch, and this runs per repaint.
     if (g_enabledFor == state) return;
-    // The latch is set only when both writes landed, so a refused one is tried again next repaint.
-    if (!g_join || !g_host) return;
-    const bool wroteJoin = U::SetWidgetEnabled(g_join, joinOn);
-    const bool wroteHost = U::SetWidgetEnabled(g_host, hasMaster);
-    if (wroteJoin && wroteHost) g_enabledFor = state;
+    // The latch is set only when the write landed, so a refused one is tried again next repaint.
+    if (!g_join) return;
+    if (U::SetWidgetEnabled(g_join, state == 1)) g_enabledFor = state;
 }
 
 void Forget() {
     // The click rows go with the pointers: a row left in the table would keep answering for a widget that died with its menu.
     WC::Unbind(g_join);
-    WC::Unbind(g_host);
     WC::Unbind(g_refresh);
     WC::Unbind(g_direct);
     WC::Unbind(g_rename);
-    g_join = g_host = g_refresh = g_direct = g_rename = nullptr;
+    g_join = g_refresh = g_direct = g_rename = nullptr;
     g_enabledFor = -1;
 }
 
-void* HostButton()    { return g_host; }
 void* JoinButton()    { return g_join; }
 void* RefreshButton() { return g_refresh; }
 

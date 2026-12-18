@@ -2,7 +2,7 @@
 
 #include "ui/server_browser_selftest_tabs.h"
 
-#include "ui/server_browser_actions.h"   // the Connect and Host buttons the verdict reads
+#include "ui/server_browser_actions.h"   // the Join button the verdict reads
 #include "ui/server_browser_native.h"    // the picked row, which Connect waits for
 #include "ui/server_browser_panels.h"    // the no-master notice the verdict reads
 #include "ui/server_browser_tabs.h"      // the tabs the phases click
@@ -92,8 +92,8 @@ Verdict Verify(bool toOther, bool holdExpired) {
     // The whole path, not the handler: the choice, the ini line a restart reads it back from, and
     // what the screen shows for THAT slot. A slot with an address holds the list of the master it
     // names, whose lobby names are not the ones the other tab held (the rig's two masters list
-    // different names), with Connect and Host enabled; a Custom slot with none holds no list,
-    // shows the notice and has both buttons disabled.
+    // different names), with Join enabled once a row is picked; a Custom slot with none holds no list,
+    // shows the notice and has Join disabled.
     const int want = toOther ? 1 - g_tabFrom : g_tabFrom;
     const auto masters = coop::net::master_slots::List();
     const std::string label = masters[static_cast<size_t>(want)].label;
@@ -133,8 +133,7 @@ Verdict Verify(bool toOther, bool holdExpired) {
     const char* picked = ui::server_browser_native::SelectedRowId();
     const bool connectWanted = addressed && picked && *picked;
     const bool buttonsOk =
-        U::WidgetIsEnabled(ui::server_browser_actions::JoinButton()) == std::optional<bool>(connectWanted) &&
-        U::WidgetIsEnabled(ui::server_browser_actions::HostButton()) == std::optional<bool>(addressed);
+        U::WidgetIsEnabled(ui::server_browser_actions::JoinButton()) == std::optional<bool>(connectWanted);
     if (addressed && rows.empty()) {
         // No list, and the master has not answered: the panes' own alarm is the event that says it never will.
         if (coop::session_manager::FetchFailures() >= ui::server_browser_panels::kUnreachableAlarmFailures)
@@ -153,8 +152,8 @@ Verdict Verify(bool toOther, bool holdExpired) {
             "net.master='%s' (%s), and the screen shows %s (%zu server(s))",
             verdict, label.c_str(), saved.c_str(),
             remembers ? "written" : "untouched: the Custom address is the environment's",
-            addressed ? "that master's list, Connect and Host enabled"
-                      : "the no-master notice, Connect and Host disabled",
+            addressed ? "that master's list, Join as the pick allows"
+                      : "the no-master notice, Join disabled",
             rows.size());
     return Verdict::Passed;
 }

@@ -91,7 +91,7 @@ enum class Step {
 
 const char* StepWaits(Step s) {
     switch (s) {
-    case Step::WaitReady:  return "the MULTIPLAYER button to be injected";
+    case Step::WaitReady:  return "the Join a game button to be injected";
     case Step::WaitShown:  return "the browser to show with the master's list painted";
     case Step::Find:       return "the list to be painted for the row kinds";
     case Step::ReadCell:   return "the row to be checked as still listed";
@@ -175,7 +175,7 @@ void ReadyTick(void* menu) {
         Finish(RV::Outcome::Invalid, "the drill cursor is not installed: run with drill_cursor=1");
         return;
     }
-    UE_LOGI("connwords: arm %d -- opening the browser the way the MULTIPLAYER button does", static_cast<int>(WhichArm()));
+    UE_LOGI("connwords: arm %d -- opening the browser the way the Join a game button does", static_cast<int>(WhichArm()));
     ui::server_browser_surface::Open();
     Go(Step::WaitShown);
 }

@@ -1,9 +1,9 @@
 // coop/dev/browser_state_drill.h -- [dev] the proof of the native browser's menu-state fixes.
 //
 // Run solo at the main menu (no session), native browser built. The drill judges six legs, each decided where it
-// is read; a FAIL runs no later leg. It opens the browser the way the MULTIPLAYER button does, after:
+// is read; a FAIL runs no later leg. It opens the browser the way the Join a game button does, after:
 //   prior  a Show whose read works but names no page to return to must not open; the next good read opens it.
-//   block  the game reports the MULTIPLAYER button HitTestInvisible once the native browser shows (via reflection).
+//   block  the game reports the Join a game button HitTestInvisible once the native browser shows (via reflection).
 //   hold   one failed read of the switcher's index leaves the browser shown (it read as -1, "moved off", and closed it).
 //   leave  a real move of the switcher to another page still closes it, so the hold is no blanket refusal.
 //   hide   a Hide whose own read fails holds, then restores the page (it closed on its own page, and was revived).

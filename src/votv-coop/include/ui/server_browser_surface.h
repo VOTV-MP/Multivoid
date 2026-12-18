@@ -6,7 +6,7 @@
 // exception. `browser_native` in `multivoid.ini` chooses between them and needs a restart.
 //
 // WHY THIS FILE EXISTS. The choice had five independent deciders the moment the default
-// flipped: the MULTIPLAYER button, and four recovery paths in `harness/session_runtime.cpp`
+// flipped: the Join a game button, and four recovery paths in `harness/session_runtime.cpp`
 // that reopen the browser after a join or host fails. Every one of them named
 
 #pragma once

@@ -66,7 +66,7 @@ enum class Step { WaitReady, WaitBrowser, WaitInput, Aim, Down, Up, WaitFocus, W
 
 const char* StepWaits(Step s) {
     switch (s) {
-    case Step::WaitReady:   return "the MULTIPLAYER button to be injected";
+    case Step::WaitReady:   return "the Join a game button to be injected";
     case Step::WaitBrowser: return "the browser to open";
     case Step::WaitInput:   return "the Join by IP window and its address box";
     case Step::Aim:         return "the posted pointer to be on the address box or the OK button";
@@ -202,7 +202,7 @@ void Tick(void* menu) {
         // The button is part of the way a player opens the browser, so it must exist before the browser opens.
         if (!coop::multiplayer_menu::IsInjectedInto(menu)) return;
         g_menu = menu;
-        UE_LOGI("text_field_drill: arm %s -- opening the browser the way the MULTIPLAYER button does",
+        UE_LOGI("text_field_drill: arm %s -- opening the browser the way the Join a game button does",
                 ArmName());
         ui::server_browser_surface::Open();
         Go(Step::WaitBrowser);

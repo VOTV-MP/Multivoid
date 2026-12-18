@@ -24,7 +24,7 @@ public:
     // How many ticks in a row a screen may run blind -- shown or hiding with no reading of the switcher's
     // index -- before it gives the latch up. 60 menu ticks is half a second at the menu's frame rate: a
     // transient fault clears in a tick or two, and a read that fails for half a second is the substrate
-    // broken, where a screen that cannot be driven must not stay "open" (it blocks the MULTIPLAYER button
+    // broken, where a screen that cannot be driven must not stay "open" (it blocks the Join a game button
     // and makes every Open a no-op).
     static constexpr int kMaxBlindTicks = 60;
 

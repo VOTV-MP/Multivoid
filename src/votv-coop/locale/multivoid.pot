@@ -1291,6 +1291,10 @@ msgstr ""
 msgid "Host Game  -  choose a world"
 msgstr ""
 
+#: src/ui/multiplayer_menu.cpp
+msgid "Host a game"
+msgstr ""
+
 #: src/ui/admin_panel.cpp
 msgid "Host administration. Bans follow the player and survive restarts; the registry remembers every player who ever joined this host."
 msgstr ""
@@ -1320,10 +1324,6 @@ msgstr ""
 
 #: src/harness/world_boot.cpp
 msgid "Host failed: the world did not load in time"
-msgstr ""
-
-#: src/ui/server_browser_actions.cpp
-msgid "Host game"
 msgstr ""
 
 #: src/ui/server_browser_pane.cpp
@@ -1414,6 +1414,10 @@ msgstr ""
 
 #: src/ui/dev_menu.cpp
 msgid "Items"
+msgstr ""
+
+#: src/ui/multiplayer_menu.cpp
+msgid "Join a game"
 msgstr ""
 
 #: src/ui/server_browser.cpp
@@ -1589,10 +1593,6 @@ msgstr ""
 
 #: src/ui/player_tools_pane.cpp
 msgid "Move"
-msgstr ""
-
-#: src/ui/multiplayer_menu.cpp
-msgid "Multiplayer"
 msgstr ""
 
 #: src/ui/game_build_dialog.cpp

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Everything the mod draws: the MULTIPLAYER button and the native screens behind it (the server
+Everything the mod draws: the Join a game and Host a game buttons and the native screens behind them (the server
 browser, the two hosting windows, the address and name entry), the loading and failure surfaces,
 the version line on the main menu, the F1 overlay and its panels, the in-game HUD (nameplates,
 chat, the scoreboard), and the game's own notifications and what the mod does about them. The
@@ -23,17 +23,17 @@ and is not pretending to be part of the game.
 
 ### The main menu
 
-A native MULTIPLAYER button is injected into the game's main menu above NEW GAME
-(`ui/multiplayer_menu`); its click arrives as the button's own `OnClicked` call: the delegate entry
+Two native buttons are injected into the game's main menu above NEW GAME, Join a game and then Host a game
+(`ui/multiplayer_menu`); each click arrives as the button's own `OnClicked` call: the delegate entry
 names the button and a widget function the game never dispatches, and one interceptor on that function
 (`ue_wrap/engine/widget_click`) hands the call to the button's callback and cancels it, while any other
-widget's call passes untouched. The
-button opens the native server browser (`ui/server_browser_native`), shaped like the game's Settings
+widget's call passes untouched. Host a game opens the host window (`ui/host_window_native`). Join a game
+opens the native server browser (`ui/server_browser_native`), shaped like the game's Settings
 window: 900x700, a title band, a top strip (the master tabs, a search box, Refresh), a table of 32 px
 rows with a sortable header (`ui/server_browser_table`; a header click sorts, a second one reverses,
 and the order moves only on a header click or Refresh), a 292 px pane at the right (`ui/server_browser_pane`:
 About, then the folding Players and More info sections, one open at a time), an include row and a
-footer (Back, Join by address, Change name, Host game, Join). A row shows a lock mark, the name,
+footer (Back, Join by address, Change name, Join). A row shows a lock mark, the name,
 the players and the version, red with a "!" when it differs from ours, which always means the connect
 will be refused. Search, the include boxes and the sort run on the whole list (up to 512) before the
 table's 64-row cut. Four include boxes (No guests yet, Full, Locked, Other versions) show or leave out
@@ -70,7 +70,7 @@ classifier, never by matching slot names.
 
 The top row of the game's own build labels gets one more native label: the mod's game target and
 build, white as the game's own labels, amber when the master reports a newer release, and silent
-while the master has no released record. The MULTIPLAYER button itself is white, as the menu's own items are.
+while the master has no released record. The two menu buttons are white, as the menu's own items are.
 
 Under those labels the menu rolls the thanks list (`ui/thanks_roll`): the people the mod thanks.
 Every line, the title included, is set in the game's own credits text block (the one in the

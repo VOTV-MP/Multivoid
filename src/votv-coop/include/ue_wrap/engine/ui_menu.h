@@ -1,7 +1,7 @@
 // ue_wrap/engine/ui_menu.h -- the game's ui_menu_C widget: the one class both the main menu and the pause
 // menu are built from (isPause tells them apart). The engine-wrapper layer (principle 7): the class's
 // function row, its tick function, the isPause bit and the gamemode's reference to the live menu, with no
-// gameplay, network or coop state. What the mod does on the menu (the MULTIPLAYER button, the Save button's
+// gameplay, network or coop state. What the mod does on the menu (the Join a game button, the Save button's
 // grey-out, the death-flee bypass) lives in the callers.
 //
 // Everything here is the game thread's, and a miss is never cached: the class may not be loaded yet, and the

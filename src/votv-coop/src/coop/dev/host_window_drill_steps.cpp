@@ -24,7 +24,7 @@ const char* PressName(Press p) {
 
 std::string StepWaits(Step s, Press p) {
     switch (s) {
-    case Step::WaitReady:   return "the MULTIPLAYER button to be injected";
+    case Step::WaitReady:   return "the Join a game button to be injected";
     case Step::WaitBrowser: return "the browser to show and lay out";
     case Step::OpenHost:    return "the browser to close for the hosting window";
     case Step::WaitHost:    return "the hosting window to show with the saves listed";

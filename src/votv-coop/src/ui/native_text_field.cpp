@@ -238,7 +238,7 @@ Field* Create(void* parent, const wchar_t* hint, int32_t maxLen, float widthPx, 
     g_live.push_back(f);
     const bool changed = WC::BindDelegate(edit, L"OnTextChanged", &OnChanged);
     // The text-field drill's red arm leaves the commit unbound: a dev probe's switch on the production path, as the
-    // MULTIPLAYER button's click bind has.
+    // Join a game button's click bind has.
     const bool committed = coop::dev::text_field_drill::CommitOff() ||
                            WC::BindDelegate(edit, L"OnTextCommitted", &OnCommitted);
     if (!changed || !committed) {

@@ -1,6 +1,6 @@
 // coop/dev/menu_proceed.h -- TEST-ONLY auto-advance past VOTV's begin/OMEGA
 // content-warning screen, so autonomous screenshot runs can reach the MAIN MENU
-// (where the injected MULTIPLAYER button lives).
+// (where the injected Join a game button lives).
 //
 // VOTV's menu cursor is raw-input driven (the engine recenters the OS cursor every
 // frame at the menu -- that's why ui/imgui_overlay hooks SetCursorPos), so

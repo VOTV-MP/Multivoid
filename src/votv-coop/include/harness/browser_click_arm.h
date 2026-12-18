@@ -5,7 +5,7 @@
 // is up). A host announce made before the identity has loaded reaches the master empty and is refused
 // ("missing/bad identity"). Each is inert unless set.
 //
-//   BROWSER_OPEN=1           the MULTIPLAYER button: the update check and the thanks list go to the
+//   BROWSER_OPEN=1           the Join a game button: the update check and the thanks list go to the
 //                            chosen master, as a click's do
 //   TEST_CONNECT_DIRECT=h:p  the browser's Join by IP
 //   TEST_HOST_LOBBY=1        the test-only HostLobby primitive, which no button runs

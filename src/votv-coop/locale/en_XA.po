@@ -1008,6 +1008,9 @@ msgstr "[[Host]]"
 msgid "Host Game  -  choose a world"
 msgstr "[[Host Game  -  choose a world]]"
 
+msgid "Host a game"
+msgstr "[[Host a game]]"
+
 msgid "Host administration. Bans follow the player and survive restarts; the registry remembers every player who ever joined this host."
 msgstr "[[Host administration. Bans follow the player and survive restarts; the registry remembers every player who ever joined this host.]]"
 
@@ -1031,9 +1034,6 @@ msgstr "[[Host failed: could not load that save]]"
 
 msgid "Host failed: the world did not load in time"
 msgstr "[[Host failed: the world did not load in time]]"
-
-msgid "Host game"
-msgstr "[[Host game]]"
 
 msgid "Host key"
 msgstr "[[Host key]]"
@@ -1104,6 +1104,9 @@ msgstr "[[In Open mic, speech louder than this level is sent. Set it just above 
 
 msgid "Items"
 msgstr "[[Items]]"
+
+msgid "Join a game"
+msgstr "[[Join a game]]"
 
 msgid "Join by IP:"
 msgstr "[[Join by IP:]]"
@@ -1237,9 +1240,6 @@ msgstr "[[More custom content is offered -- F1 > Custom content > From servers]]
 
 msgid "Move"
 msgstr "[[Move]]"
-
-msgid "Multiplayer"
-msgstr "[[Multiplayer]]"
 
 msgid "Multiplayer may not work: you may not see other players, and some features may be off. Check for a Multivoid update made for your game version."
 msgstr "[[Multiplayer may not work: you may not see other players, and some features may be off. Check for a Multivoid update made for your game version.]]"

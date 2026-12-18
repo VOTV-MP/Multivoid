@@ -352,7 +352,7 @@ void Tick(void* menu, bool browserShown) {
             Finish(RV::Outcome::Invalid, "the drill cursor is not installed: run with drill_cursor=1");
             return;
         }
-        UE_LOGI("host-window: arm %d -- opening the browser the way the MULTIPLAYER button does",
+        UE_LOGI("host-window: arm %d -- opening the browser the way the Join a game button does",
                 static_cast<int>(WhichArm()));
         ui::server_browser_surface::Open();
         Go(Step::WaitBrowser);

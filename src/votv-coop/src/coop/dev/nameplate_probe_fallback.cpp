@@ -216,7 +216,7 @@ void FallbackTick() {
     }
     switch (g_phase) {
         case Phase::Wait: {
-            // The main menu proper: the game's menu widget with our MULTIPLAYER button on it (what the browser drills wait
+            // The main menu proper: the game's menu widget with our Join a game button on it (what the browser drills wait
             // for), the same widget for kMenuSettleTicks frames. The start screen before it moves on to this menu, and the
             // world the panel hangs off goes with it.
             void* const menu = ue_wrap::ui_menu::GamemodeMenu();

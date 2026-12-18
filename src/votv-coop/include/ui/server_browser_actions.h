@@ -1,10 +1,8 @@
 // ui/server_browser_actions.h -- the native server browser's buttons: Refresh in the top strip, and the footer's Join by
-// address, Change name, Host game and Join. Before it, the native screen could show servers and select one and then do nothing
-// with either.
+// address, Change name and Join. Before it, the native screen could show servers and select one and then do nothing with either.
 //
-// PRINCIPLE 7: this is presentation. It authors no hosting and no joining of its own -- it calls the same `coop::session_manager`
-// entry points the ImGui browser calls, so the two surfaces cannot drift into two different meanings of "Join". Game thread
-// only, like every other native-screen TU.
+// PRINCIPLE 7: this is presentation. It authors no joining of its own -- it calls the `coop::session_manager` entry points.
+// Game thread only, like every other native-screen TU.
 
 #pragma once
 
@@ -14,7 +12,7 @@ namespace ui::server_browser_actions {
 // `ui_saveSlots_C.button_back`, so the buttons carry its press and hover sounds). False if the button could not be built.
 bool BuildRefresh(void* strip, void* donorBtn);
 
-// Builds the footer's buttons into `footer`, a HorizontalBox, after Back: Join by address, Change name and Host game on the left,
+// Builds the footer's buttons into `footer`, a HorizontalBox, after Back: Join by address and Change name on the left,
 // then Join at the right edge. Returns false if any button could not be built; the caller treats that as a build failure rather
 // than shipping a footer with a hole in it.
 bool BuildFooter(void* footer, void* donorBtn);
@@ -25,9 +23,9 @@ bool BuildFooter(void* footer, void* donorBtn);
 // caller releases the screen. The red arm of the multiplayer-click drill leaves them unbound.
 bool BindEvents();
 
-// Enable Host while the chosen master slot has an address, and Join while it has one and a row is picked (the game's Play waits
-// for a picked slot the same way); both are disabled while the slot has none (the Custom tab before an address is set). Written
-// only on a change; call it after the slot, the list or the pick changed.
+// Enable Join while the chosen master slot has an address and a row is picked (the game's Play waits for a picked slot the same
+// way); it is disabled while the slot has none (the Custom tab before an address is set). Written only on a change; call it after
+// the slot, the list or the pick changed.
 void SyncEnabled();
 
 // Join the picked server, as the button does: a double click and Enter call it too. Every way it can decline is a sentence in
@@ -45,7 +43,6 @@ void Forget();
 // nothing else, while the defect this screen has actually suffered is a control that draws and cannot be reached. The
 // self-check reads each widget's screen rect, puts the real cursor on it and delivers a real press-release, so what passes is
 // the whole path -- layout, hit test, Slate's click, our bound handler -- and not just the tail.
-void* HostButton();
 void* JoinButton();
 void* RefreshButton();
 
@@ -56,7 +53,7 @@ void* RefreshButton();
 //
 // Tokens: "connect:none" (nothing selected) / "connect:self" (your own server) / "connect:full" / "connect:password" /
 // "connect:started" / "connect:refused" (refused before it started; the connect-failed notice is up) / "connect:busy" /
-// "connect:nomaster" / "host" / "host:nomaster" (the chosen slot has no master) / "refresh" / "direct" / "rename". They are
+// "connect:nomaster" / "refresh" / "direct" / "rename". They are
 // TOKENS, not the player-facing text: the sentences are free to be reworded and translated, and an assertion must not break when
 // they are.
 const char* LastOutcome();

@@ -153,7 +153,7 @@ bool g_startPointOwed = false;
 
 // The ceiling on the transparent bypass after a flee. The bypass covers the world teardown (the
 // detour otherwise stalls the 50k-actor untitled_1 teardown) and releases the moment
-// ui_menu_C::Tick first dispatches, since the MULTIPLAYER button is injected by an observer on it;
+// ui_menu_C::Tick first dispatches, since the Join a game button is injected by an observer on it;
 // this timer only bounds the case where that tick never resolves, and is generous on purpose.
 constexpr int kDeathMenuBypassMs = 30 * 1000;
 

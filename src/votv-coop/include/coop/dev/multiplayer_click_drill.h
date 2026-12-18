@@ -1,4 +1,4 @@
-// coop/dev/multiplayer_click_drill.h -- [dev] DOES A CLICK ON THE MULTIPLAYER BUTTON OPEN THE SERVER BROWSER, AND DO ITS
+// coop/dev/multiplayer_click_drill.h -- [dev] DOES A CLICK ON THE JOIN A GAME BUTTON OPEN THE SERVER BROWSER, AND DO ITS
 // BACK AND ACTION BAR TAKE THEIR OWN CLICKS?
 //
 // Run solo at the main menu with the `drill_cursor` row on. The drill walks the held pointer onto the injected button
@@ -14,11 +14,11 @@
 
 namespace coop::dev::multiplayer_click_drill {
 
-// Called once per main-menu tick with the MULTIPLAYER button (null until it is injected). A no-op with the row off, and once
+// Called once per main-menu tick with the Join a game button (null until it is injected). A no-op with the row off, and once
 // the verdict is said. Game thread.
 void Tick(void* button);
 
-// True when the red arm asks the MULTIPLAYER button to be left unbound. Latched on first call. Game thread.
+// True when the red arm asks the Join a game button to be left unbound. Latched on first call. Game thread.
 bool BindOff();
 
 // True when the red arm asks the server browser's Back and action bar to be built without catching their clicks. Latched on

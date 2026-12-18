@@ -5,7 +5,7 @@
 // The browser arms run solo at the main menu (no session), native browser on, drill_cursor on, browser_autoopen off, with
 // `net.master_custom` at the rig's fake master started with --conn-mix (its rows cycle: Automatic with nobody in, an open-port
 // game, Automatic whose host counts its players by link: relayed 1, direct 2, local network 1). The drill opens the
-// browser the way the MULTIPLAYER button does and finds, by the rows' data and never by index (the list sorts), one shown
+// browser the way the Join a game button does and finds, by the rows' data and never by index (the list sorts), one shown
 // row of each kind: A is not open-port and has no link counts, B is open-port, C is not open-port and has counts. For each
 // kind in that order it reads the row's link cell, presses the row with posted window messages as a player does (the OS
 // cursor belongs to the person at the machine; ui/native_pointer holds the pointer), and when the row is the chosen one

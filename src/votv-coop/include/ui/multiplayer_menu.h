@@ -1,15 +1,11 @@
-// ui/multiplayer_menu.h -- the MULTIPLAYER entry point in VOTV's main menu.
+// ui/multiplayer_menu.h -- the entry points of Multivoid in VOTV's main menu.
 //
-// Injects a native "MULTIPLAYER" UButton into ui_menu_C, positioned just ABOVE
-// button_start (NEW GAME). A click asks ui::server_browser_surface to open; WHICH
-// browser that is -- the native one, unless an ini row picks the ImGui fallback --
-// is the surface's decision, not this module's, because the session runtime's
-// recovery paths ask the same question. Gameplay layer (principle 7): it owns the
-// FEATURE and reaches the engine only through ue_wrap (InjectCanvasButton,
-// widget_click, and reflection for ui_menu_C's fields).
-// The click is the button's own OnClicked: its entry names the button and a widget
-// function the game never dispatches, and an interceptor on that function answers
-// only for a bound button. The Tick POST observer on ui_menu_C injects the button.
+// Injects two native UButtons into ui_menu_C, positioned just ABOVE button_start (NEW GAME): "Join a game", which asks
+// ui::server_browser_surface to open the server browser, and "Host a game", which opens the host window. Gameplay layer
+// (principle 7): it owns the FEATURE and reaches the engine only through ue_wrap (InjectCanvasButton, widget_click, and
+// reflection for ui_menu_C's fields).
+// A click is the button's own OnClicked: its entry names the button and a widget function the game never dispatches, and an
+// interceptor on that function answers only for a bound button. The Tick POST observer on ui_menu_C injects the buttons.
 #pragma once
 
 #include <cstdint>
@@ -22,22 +18,25 @@ namespace coop::multiplayer_menu {
 // it resolves. Gated off by [coop] multiplayer_menu=0 in multivoid.ini.
 void Init();
 
-// TEST hook: inject the MULTIPLAYER button onto the live ui_menu_C right now,
+// TEST hook: inject the two buttons onto the live ui_menu_C right now,
 // deterministically (used by coop::dev::menu_proceed to avoid the observer-timing
 // race in the brief screenshot window). Game thread only.
 void ForceInjectNow();
 
-// Whether our MULTIPLAYER button is present on `menu`, the ui_menu_C instance (compared, never
+// Whether both of our buttons are present on `menu`, the ui_menu_C instance (compared, never
 // dereferenced). What a test waits on after ForceInjectNow. Game thread only.
 bool IsInjectedInto(void* menu);
 
-// Whether the button is now made hit-test-invisible because a browser is up (the edge the menu tick
+// Whether the Join a game button is now made hit-test-invisible because a browser is up (the edge the menu tick
 // applies). What the browser-state drill reads. Game thread only.
 bool IsButtonInputBlocked();
 
-// The button's own live ESlateVisibility as the game reports it (0 Visible ... 3 HitTestInvisible), read
+// The Join a game button's own live ESlateVisibility as the game reports it (0 Visible ... 3 HitTestInvisible), read
 // through reflection; nullopt when the button is absent or the read failed. Game thread only.
 std::optional<uint8_t> ButtonVisibility();
+
+// The Host a game button, for the self-check to AIM at (a real click on its rect). Null before it is built. Game thread only.
+void* HostButton();
 
 // True while VOTV's native pause/ESC menu (ui_menu_C with isPause) is currently up.
 // Backed by a freshness-stamped atomic the game-thread Tick observer updates, so this

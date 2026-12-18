@@ -8,7 +8,8 @@
 #include "ui/server_browser_native.h"   // IsOpen()/Open() -- the click phases drive the real screen
 #include "coop/input/input_owner.h"    // synthesized input only lands in a FOREGROUND window
 #include "ui/imgui_overlay.h"          // CaptureOwners() -- who is eating the mouse
-#include "ui/server_browser_actions.h"  // the HOST button this drives
+#include "ui/server_browser_actions.h"  // LastOutcome -- what the action bar phases read
+#include "ui/multiplayer_menu.h"       // the Host a game button the HOST phases click
 #include "ui/server_browser_selftest_tabs.h"  // the master-tab phases
 #include "ui/server_browser_selftest_rows.h"  // the row and pick phases
 #include "ui/server_browser_selftest_table.h"  // the sort and search phases
@@ -77,8 +78,7 @@ constexpr int kClickSample    = 204;  // eight ticks after the move -- the scrim
 constexpr int kClickDown      = 206;
 constexpr int kClickUp        = 210;
 constexpr int kClickVerify    = 220;
-// Then the HOST link, after the Back phases because clicking HOST closes the browser.
-constexpr int kHostReopen     = 226;
+// Then the HOST link: a click on the main menu Host a game button, once Back has closed the browser.
 constexpr int kHostMove       = 234;
 constexpr int kHostDown       = 244;
 constexpr int kHostUp         = 248;
@@ -217,7 +217,7 @@ void Tick(void* scrim, void* list, void* exitBtn) {
 
     switch (g_selfCheckStep) {
         case kReopen:
-            // ESC has closed the screen; re-open it through the public Open(), the MULTIPLAYER
+            // ESC has closed the screen; re-open it through the public Open(), the Join a game
             // button's call, so Back is driven against a screen that came up the ordinary way.
             if (!exitBtn) {
                 UE_LOGE("server_browser_native: BROWSER BACK SKIP -- no X was built, so "
@@ -414,21 +414,18 @@ void Tick(void* scrim, void* list, void* exitBtn) {
                 UE_LOGE("server_browser_native: BROWSER BACK FAIL -- the cursor WAS over "
                         "the X (inside=1) and a full press-release was delivered, yet the "
                         "screen is still open. The button draws but does not close.");
-            break;   // the HOST phases follow; they re-open the screen themselves
-        case kHostReopen:
-            ui::server_browser_native::Open();
-            break;
+            break;   // the browser is closed now: the HOST phases click the main menu button
         case kHostMove: {
-            void* host = ui::server_browser_actions::HostButton();
+            void* host = coop::multiplayer_menu::HostButton();
             ue_wrap::FVector2D tl{}, sz{};
             if (!host || !U::WidgetScreenRect(host, tl, sz) || sz.X < 1.f || sz.Y < 1.f) {
-                UE_LOGE("server_browser_native: HOST LINK SKIP -- the HOST button has no "
+                UE_LOGE("server_browser_native: HOST LINK SKIP -- the main menu Host a game button has no "
                         "usable rect (built=%d), so whether the hosting window can be "
-                        "reached from the browser is UNMEASURED", host ? 1 : 0);
+                        "reached from the main menu is UNMEASURED", host ? 1 : 0);
                 g_selfCheckStep = -1;
                 return;
             }
-            UE_LOGW("server_browser_native: HOST button at desktop (%.0f,%.0f) %.0fx%.0f "
+            UE_LOGW("server_browser_native: Host a game button at desktop (%.0f,%.0f) %.0fx%.0f "
                     "-- clicking it", tl.X, tl.Y, sz.X, sz.Y);
             PlaceCursorOnAbsolute(tl.X + sz.X * 0.5f,
                                 tl.Y + sz.Y * 0.5f);
@@ -441,18 +438,14 @@ void Tick(void* scrim, void* list, void* exitBtn) {
             ::mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
             break;
         case kHostVerify: {
-            // Both halves: the hosting window must be up and the browser must have got out of the
-            // way; they are siblings in one switcher, so "both open" cannot render.
-            const bool hostUp     = ui::host_window_native::IsOpen();
-            const bool browserOut = !ui::server_browser_native::IsOpen();
-            if (hostUp && browserOut)
-                UE_LOGW("server_browser_native: HOST LINK PASS -- a real click on HOST "
-                        "opened the hosting window and closed the browser.");
+            // The door is the main menu's Host a game button; the browser was closed by Back before it.
+            const bool hostUp = ui::host_window_native::IsOpen();
+            if (hostUp)
+                UE_LOGW("server_browser_native: HOST LINK PASS -- a real click on Host a game "
+                        "in the main menu opened the hosting window.");
             else
                 UE_LOGE("server_browser_native: HOST LINK FAIL -- after a real click on the "
-                        "HOST button: hosting window open=%d, browser closed=%d. Both must "
-                        "be true; they are siblings in one switcher and only one can render.",
-                        hostUp ? 1 : 0, browserOut ? 1 : 0);
+                        "main menu Host a game button the hosting window is not open.");
             if (!hostUp) { g_selfCheckStep = -1; return; }   // no window: nothing to click in
             break;
         }

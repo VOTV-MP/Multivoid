@@ -227,7 +227,7 @@ void WireFields(Screen& s) {
 void OnButtonClicked(void* button, void* params);
 
 // Binds both buttons' OnClicked. The text-field drill's red arm leaves them unbound: a dev probe's switch on the
-// production path, as the MULTIPLAYER button's drill has.
+// production path, as the Join a game button's drill has.
 bool BindButtons(Screen& s) {
     if (coop::dev::text_field_drill::InputScreensBindOff()) {
         UE_LOGW("browser_input_screens: the buttons' click bind is switched off by input_screens_bind_off");
@@ -358,7 +358,7 @@ void Confirm(Kind kind) {
         return;
     }
     // The text-field drill reads what Enter confirmed and starts no connection (a dev probe's seam, as the
-    // MULTIPLAYER button's click bind has).
+    // Join a game button's click bind has).
     if (coop::dev::text_field_drill::TakeConfirm(value)) return;
     // ConnectDirect owns the refusal: it parses the address and answers false for a bad one, so
     // there is no second parser here. The password is this window's second box and is set

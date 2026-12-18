@@ -9,7 +9,7 @@ CFG_ENUM(host_window_drill, "host_window_drill", "dev", "off",
     "VOTVCOOP_HOST_WINDOW_DRILL",
     "Drill (solo, at the main menu, native browser on, drill_cursor on, browser_autoopen and host_window_autoopen off, "
     "at least one save on disk that stores a screenshot, else INVALID): opens the native browser and then the hosting window as the "
-    "browser's Host button does, scrolls the first such save's row into view and clicks it with posted mouse messages, "
+    "Host a game button does, scrolls the first such save's row into view and clicks it with posted mouse messages, "
     "and judges that the click chose that save, that the window's preview image holds a texture of the size the "
     "screenshot's header names, and that a click on a backup row of it makes that backup what Next hosts; then presses "
     "Next to open step two (nothing is hosted), Back out of it and Back out of the window. It captures the game window "

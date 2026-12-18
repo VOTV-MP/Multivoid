@@ -37,7 +37,7 @@ Arm WhichArm() {
     return a;
 }
 
-// What is pressed, in order: the MULTIPLAYER button, then (arm `actions`) the browser's Update list and its Back.
+// What is pressed, in order: the Join a game button, then (arm `actions`) the browser's Update list and its Back.
 enum class Target { Multiplayer, Refresh, Back };
 enum class Step { Aim, Down, Up, Released, Done };
 
@@ -62,7 +62,7 @@ void* WidgetOf(Target t, void* multiplayerButton) {
 
 const char* NameOf(Target t) {
     switch (t) {
-        case Target::Multiplayer: return "the MULTIPLAYER button";
+        case Target::Multiplayer: return "the Join a game button";
         case Target::Refresh:     return "Update list";
         case Target::Back:        return "Back";
     }

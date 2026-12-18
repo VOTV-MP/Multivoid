@@ -541,7 +541,7 @@ void OnMenuTick(void* menu, void* switcher) {
         }
     }
     if (g_autoOpenIn > 0 && --g_autoOpenIn == 0) {
-        // Through the surface, as the MULTIPLAYER button opens it: the requests that ride an open
+        // Through the surface, as the Join a game button opens it: the requests that ride an open
         // (the update check, the thanks list) are then part of the lab's run too.
         ui::server_browser_surface::Open();
         selftest::Arm();

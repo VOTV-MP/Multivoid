@@ -60,7 +60,7 @@ enum class Step {
 // What each step waits for, for the INVALID line that names it.
 const char* StepWaits(Step s) {
     switch (s) {
-    case Step::WaitReady:        return "the MULTIPLAYER button to be injected";
+    case Step::WaitReady:        return "the Join a game button to be injected";
     case Step::WaitShown:        return "the browser to show";
     case Step::JudgeBlock:       return "the block leg's read";
     case Step::WaitTaken:        return "a menu tick to take the failed read";
@@ -157,7 +157,7 @@ void Tick(void* menu, void* switcher, bool shown) {
         // The button is part of the leg being judged, so it must exist before the browser opens.
         if (!coop::multiplayer_menu::IsInjectedInto(menu)) return;
         // The very first Show of the process has no prior page yet: its read is made to work but name none.
-        UE_LOGI("browser-state: arm %d -- opening the browser the way the MULTIPLAYER button does, its first "
+        UE_LOGI("browser-state: arm %d -- opening the browser the way the Join a game button does, its first "
                 "Show reading no page to return to", static_cast<int>(WhichArm()));
         g_failPrior = true;
         ui::server_browser_surface::Open();
@@ -190,12 +190,12 @@ void Tick(void* menu, void* switcher, bool shown) {
                 "1 Collapsed, 2 Hidden, 3 HitTestInvisible, 4 SelfHitTestInvisible)", ourFlag ? 1 : 0,
                 vis ? static_cast<int>(*vis) : -1);
         if (!vis) {
-            RV::Say(kTag, RV::Outcome::Invalid, "the MULTIPLAYER button's visibility could not be read");
+            RV::Say(kTag, RV::Outcome::Invalid, "the Join a game button's visibility could not be read");
             Go(Step::Done);
             return;
         }
         if (*vis != kHitTestInvisible) {
-            Fail("block", "the game still reports the MULTIPLAYER button as hit-testable while the native "
+            Fail("block", "the game still reports the Join a game button as hit-testable while the native "
                           "browser showed");
             return;
         }
