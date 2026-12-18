@@ -676,6 +676,7 @@ set(VOTVCOOP_SOURCES
     src/l10n/fmt.cpp
     src/l10n/catalog.cpp
     src/l10n/locale_choice.cpp
+    src/l10n/language_names.cpp
     src/l10n/l10n.cpp
     src/l10n/l10n_selftest.cpp
     src/l10n/sink_log.cpp

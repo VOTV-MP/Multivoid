@@ -13,6 +13,7 @@
 
 #include <cstdio>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace ui::mod_settings::detail {
@@ -109,10 +110,17 @@ void OptionsTalkMode(std::vector<Option>& out) {
     out.push_back({"activation", Wide(l10n::T("Open mic"))});
 }
 
-// "auto", then every catalogue the mod can read: the packs it ships and the files of the player's own override folder.
+// "auto", English (the source language: "en" names no catalogue, so the interface stays in English), then every catalogue the
+// mod can read -- the packs it ships and the files of the player's own override folder -- each by its language's own name.
 void OptionsLanguage(std::vector<Option>& out) {
     out.push_back({"auto", Wide(l10n::T("Automatic"))});
-    for (const std::string& tag : l10n::AvailableLocales()) out.push_back({tag, Wide(tag.c_str())});
+    std::vector<std::string> tags{"en"};
+    for (std::string& tag : l10n::AvailableLocales())
+        if (tag != "en") tags.push_back(std::move(tag));
+    for (const std::string& tag : tags) {
+        const wchar_t* name = l10n::LanguageName(tag.c_str());
+        out.push_back({tag, name ? std::wstring(name) : Wide(tag.c_str())});
+    }
 }
 
 // The devices the voice panel's combos listed, from the same enumerations, with the system's own first (the empty value).

@@ -62,6 +62,10 @@ const char* ActiveLocale();
 // folder, so it is for a screen being built, not for a frame.
 std::vector<std::string> AvailableLocales();
 
+// A language by its own name ("zh_CN" -> its Chinese name), for a language choice; null for a tag the table does not hold, whose
+// caller shows the tag. Not a lookup: the name is the same in every interface language.
+const wchar_t* LanguageName(const char* tag);
+
 // Once, from the harness, before the overlay's first frame: `language` is the ui.language row's value,
 // "auto" for the Windows display language. Builds the one merged catalogue (embedded pack and override
 // files) and says what it chose and why.
