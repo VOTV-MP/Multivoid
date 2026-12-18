@@ -126,7 +126,7 @@ void Tick() {
         g_appliedSkin = want;
     }
 
-    // Reposition in front of the camera, offset to one side so the F1 window does
+    // Reposition in front of the camera, offset to one side so the settings screen does
     // not fully cover it, facing the player. Tune kForwardCm / kRightCm / the Z
     // drop after a hands-on look.
     const ue_wrap::FVector  camLoc = E::GetCameraLocation();

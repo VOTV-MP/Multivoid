@@ -9,8 +9,7 @@
 //                  keep-alive stamp and the pending request.
 //   Tick()      -- spawn and despawn by the keep-alive stamp, apply the pending skin if it
 //                  changed, and reposition the mannequin in front of the camera each tick so it
-//                  follows the player (subsystems::TickGameplay in a world, the Profile section's
-//                  tick at the menu).
+//                  follows the player (the Profile section's tick, in every world).
 //   OnDisconnect() -- session teardown: despawn and clear the pending request.
 
 #pragma once

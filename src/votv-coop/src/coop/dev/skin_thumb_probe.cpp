@@ -183,8 +183,8 @@ void Pass(const char* shot) {
 
 // The bake runs while the probe says a surface is showing; each skin it finishes is judged by its file.
 void StepBaking(uint64_t now) {
-    // The preview's own tick is the session's (subsystems), which does not run at the main menu: the menu arm runs it.
-    if (CurMode() == Mode::Menu) SP::Tick();
+    // The preview's tick is the Profile section's, which this probe stands in for.
+    SP::Tick();
     ST::Tick(true);
     for (const std::string& n : g_queue) {
         if (ST::StateOf(n) == ST::State::Failed) {

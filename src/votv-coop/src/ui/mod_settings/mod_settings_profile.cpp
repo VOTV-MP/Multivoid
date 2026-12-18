@@ -27,7 +27,6 @@
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_click.h"
 #include "ue_wrap/engine/widget_values.h"
-#include "ue_wrap/engine/world_identity.h"
 
 #include <cctype>
 #include <cstdint>
@@ -380,16 +379,15 @@ void OnUnmade() {
 }
 
 // One step of what the Profile section needs each frame: the state of "on screen" (asked every few frames), the bake of the
-// pictures while it is, the skin verdicts they wait on (this is their one driver, in every world), the preview mannequin at the
-// menu (a gameplay world's session tick runs that), the open list's picks. Idle when no screen holds the sections.
+// pictures while it is, the skin verdicts they wait on and the preview mannequin they are shot from (this is the one driver of both,
+// in every world), the open list's picks. Idle when no screen holds the sections.
 void Tick() {
     if (!Sec().built) return;
     if ((g_ticks++ & 7u) == 0) g_shown = EvaluateShown();
     const bool shown = g_shown;
     if (shown && !g_wasShown) OnShown();
     g_wasShown = shown;
-    const bool menu = ue_wrap::world_identity::CurrentWorldKind() != ue_wrap::world_identity::WorldKind::Gameplay;
-    if (menu) SP::Tick();
+    SP::Tick();
     if (shown) coop::skins::ResolvePending(2);
     if (shown) RequestUsable();
     ST::Tick(shown);
