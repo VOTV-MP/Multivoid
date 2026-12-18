@@ -86,19 +86,12 @@ class_ready::Group* g_playerGroup = nullptr;
 // CORE resolve only (player class + setActiveInterface fn + the activeInterface/lookAt/HitResult
 // offsets), by class_ready when mainPlayer_C is loaded, and again when it is listed anew. The device
 // and widget CLASS pointers are NOT resolved here: they resolve lazily at the interaction edge
-// (FillDeviceSlotFromClass / FillWidgetSlotFromClass below).
-//
-// WHY the split. A per-2 s `for (d : g_devices) if (!d.cls) d.cls = FindClass(d.name)` loop
-// name-walked all ~237k UObjects every 2 s for any class that had not loaded -- and the BUYABLE
-// props (prop_arcade_C / prop_portablePc_C) only load when PURCHASED, so an un-bought one walked
-// FOREVER: ~30 ms every 2 s, the measured device half of a steady hitch. A settle-bound
-// poll-stop would strand a genuinely late buy; resolving from a live instance's ClassOf at the
-// edge is walk-free AND late-buy-safe by construction, since you cannot aim at or enter a device
-// that does not exist, and the instant it does ClassOf resolves it inline, before the claim
-// check in the SAME dispatch. It was a real walk, just a class-resolution walk rather than an
-// instance-index one, so the fix is edge-resolve and not an incremental object scan.
-// Refused when the verb or one of the three offsets (read through reflected_offset, which answers by the
-// class's name) is missing: the lane stays off for this listing.
+// (FillDeviceSlotFromClass / FillWidgetSlotFromClass below), from a live instance's ClassOf, with no
+// object-array walk. A per-2 s name-walk loop for them cost ~30 ms every 2 s for a buyable prop never
+// bought, and a settle-bound stop would strand a late buy; the edge resolve is late-buy-safe, since
+// nothing can be aimed at or entered that does not exist.
+// Refused when the verb or one of the three offsets (read through reflected_offset, which answers by
+// the class's name) is missing: the lane stays off for this listing.
 bool OnPlayerReady(void*, void* const* classes) {
     void* const playerCls = classes[0];
     g_setActiveInterfaceFn = R::FindFunction(playerCls, L"setActiveInterface");

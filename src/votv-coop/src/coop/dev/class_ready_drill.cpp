@@ -1,18 +1,17 @@
 // coop/dev/class_ready_drill.cpp -- see coop/dev/class_ready_drill.h.
-//
+
 // The host CAUSES the event it judges. The class it waits for comes from the game's asset registry (the prop Blueprints under
 // /Game/objects/, class_resolve::RegistryClassNames) and is one the object index does not list: such a class is unloaded, and
 // the engine's load-class call through class_resolve (Load::Immediate, the same call the class-resolve autotest makes) is what
 // loads it. The drill watches the class with class_ready BEFORE the load, so the ready call can only come from the index
 // announcing the new class loaded, never from the immediate call a loaded class gets.
-//
+
 // The verdict of the load arm, decided on events:
 //   PASS     the ready call came after the load, with the class the load returned.
-//   FAIL     the load returned a loaded class and the ready call did not come by the next drain (the drill drains the index
-//            itself, after the load), or came with another class: "the class loaded and nobody was told".
-//   INVALID  nothing was measured: the world never readied, the registry is unreachable or holds no unloaded prop class, class_ready
+//   FAIL     the load returned a loaded class and the ready call did not come by the next drain, or came with another class.
+//   INVALID  nothing was measured: the world never readied, the registry holds no unloaded prop class, class_ready
 //            refused the watch, or none of the candidates loaded. A time bound only says this.
-//
+
 // The unload arm loads a class the same way, watches it as a group, then lets the engine unload it: the engine's own purge
 // (ForceGarbageCollection, KismetSystemLibrary::CollectGarbage) is called until the index unlists the class. PASS when the group's
 // gone function ran once for that unlisting; FAIL when the class was unlisted and gone never ran (the red arm,
