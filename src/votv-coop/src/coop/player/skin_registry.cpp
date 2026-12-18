@@ -82,21 +82,24 @@ const SkinBundle* BundleForStem(const std::string& stem) {
     return nullptr;
 }
 
-bool DirProvidesSkin(const std::wstring& dirW, const char* skin) {
+// The pak in `dirW` that provides `skin`: its own <skin>.pak, or the bundle pak listing it; empty when the directory has none.
+fs::path PakProvidingSkin(const std::wstring& dirW, const char* skin) {
     std::error_code ec;
     fs::path own = fs::path(dirW) / skin;
     own += L".pak";
-    if (fs::is_regular_file(own, ec)) return true;
+    if (fs::is_regular_file(own, ec)) return own;
     for (const auto& b : kSkinBundles) {
         for (const char* const* m = b.members; *m; ++m) {
             if (std::string(*m) != skin) continue;
             fs::path bp = fs::path(dirW) / b.pakStem;
             bp += L".pak";
-            if (fs::is_regular_file(bp, ec)) return true;
+            if (fs::is_regular_file(bp, ec)) return bp;
         }
     }
-    return false;
+    return {};
 }
+
+bool DirProvidesSkin(const std::wstring& dirW, const char* skin) { return !PakProvidingSkin(dirW, skin).empty(); }
 
 }  // namespace
 
@@ -265,6 +268,21 @@ const std::vector<SkinEntry>& Entries(bool rescan) {
     UE_LOGI("skin_registry: %zu skin(s) catalogued (incl. dr_kel) across %zu LogicMods subdir(s)",
             g_entries.size(), dirs.size());
     return g_entries;
+}
+
+uint64_t PakStamp(const std::string& name) {
+    if (name == kNativeSkinName || BuiltinSkinPath(name) || !IsValidSkinName(name)) return 0;
+    std::error_code ec;
+    for (const std::wstring& dirW : PakDirs()) {
+        const fs::path pak = PakProvidingSkin(dirW, name.c_str());
+        if (pak.empty()) continue;
+        const auto written = fs::last_write_time(pak, ec);
+        const uintmax_t size = fs::file_size(pak, ec);
+        if (ec) return 0;
+        // The write time and the size, mixed: either changing changes the stamp.
+        return static_cast<uint64_t>(written.time_since_epoch().count()) ^ (static_cast<uint64_t>(size) * 0x9E3779B97F4A7C15ull);
+    }
+    return 0;
 }
 
 // --- usability: names in from the render thread, verdicts out to it ----------------------

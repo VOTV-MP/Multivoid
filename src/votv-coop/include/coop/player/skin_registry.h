@@ -72,6 +72,11 @@ Usable UsabilityOf(const std::string& name);
 // pak-dir scans alike.
 bool IsValidSkinName(const std::string& name);
 
+// A number that changes when the pak providing a skin does (its last-write time and size, mixed): the key a picture of the skin
+// is kept under. 0 for the stock body and the builtin skins, which have no pak, for a name no pak provides, and for a pak that
+// cannot be read. Touches the filesystem; any thread.
+uint64_t PakStamp(const std::string& name);
+
 // Builtin skins: skin name -> the full game object path of a body mesh on the
 // player-compatible kerfurOmegaV1_Skeleton rig -- the rig our converter template
 // kerfurOmega_KelSkin binds. nullptr when `name` is not a builtin. Pure table lookup;
