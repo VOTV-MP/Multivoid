@@ -39,12 +39,6 @@ std::atomic<bool> g_open{false};
 bool g_keyFresh = false;
 char g_radioKey[32] = {};
 
-int KeyOf(const char* s) {
-    if (!s || !s[0]) return 0;
-    if (!s[1]) return (s[0] >= 'a' && s[0] <= 'z') ? s[0] - 'a' + 'A' : static_cast<unsigned char>(s[0]);
-    return static_cast<int>(std::strtol(s, nullptr, 0));
-}
-
 // A key's name as the keyboard calls it, UTF-8 for ImGui.
 std::string KeyName(int vk) {
     if ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9')) return std::string(1, static_cast<char>(vk));
@@ -166,7 +160,7 @@ void Render() {
         ImGui::AlignTextToFramePadding();
         ImGui::TextUnformatted(l10n::T("Radio push-to-talk"));
         ImGui::SameLine();
-        const int radioVk = KeyOf(g_radioKey);
+        const int radioVk = VC::KeyOfToken(g_radioKey);
         ImGui::TextUnformatted(radioVk ? KeyName(radioVk).c_str() : l10n::T("off"));
         ImGui::SameLine();
         ImGui::TextDisabled("(?)");
