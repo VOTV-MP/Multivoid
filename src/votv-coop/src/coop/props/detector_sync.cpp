@@ -194,12 +194,9 @@ void Install(N::Session* session) {
 
 void Tick() {
     if (g_watched && !g_settled) {
-        sg::ResolvePendingNames();
-        if (sg::NameWatchSettled(kRowCheck, kTag)) {
-            g_settled = true;
-            if (sg::NameWatchLive(kRowCheck, kTag)) UE_LOGI("detector_sync: the watch on the metal detector's check is live");
-            else UE_LOGE("detector_sync: the detector watch is not live -- a detector beeps for its holder alone");
-        }
+        g_settled = true;
+        if (sg::NameWatchLive(kRowCheck, kTag)) UE_LOGI("detector_sync: the watch on the metal detector's check is live");
+        else UE_LOGE("detector_sync: the detector watch is not live -- a detector beeps for its holder alone");
     }
     if (!g_session || !g_session->connected()) return;
     // The game's detector beeps from its own tick, each `maxt`; nothing announces that tick, so the mirror keeps the same

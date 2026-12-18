@@ -346,7 +346,6 @@ void Install(coop::net::Session* session) {
     // A name watch is inert until the gate turns its literal into a name, and the resolve is shared,
     // so this lane drives it rather than waiting on another consumer's tick. The rows are class-less
     // and the name is made in this call, so the answer is final: live now, or refused for good.
-    sg::ResolvePendingNames();
     if (sg::NameWatchLive(kRowStrokeNotify, kTagStroke) &&
         sg::NameWatchLive(kRowArm, kTagArm)) {
         g_live = true;

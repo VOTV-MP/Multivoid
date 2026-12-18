@@ -130,7 +130,6 @@ const wchar_t* CensusNotLive() {
     if (!g_watched[1]) g_watched[1] = sg::WatchName(*rows[1], kTagCycle, &OnCyclePre, nullptr);
     if (!g_watched[2]) g_watched[2] = sg::WatchName(*rows[2], kTagSave, &OnSavePre, &OnSavePost);
     if (!g_watched[3]) g_watched[3] = sg::WatchName(*rows[3], kTagPlay, &OnPlayPre, nullptr);
-    sg::ResolvePendingNames();
     const int tags[4] = {kTagUber, kTagCycle, kTagSave, kTagPlay};
     for (int i = 0; i < 4; ++i)
         if (!g_watched[i] || !sg::NameWatchLive(*rows[i], tags[i])) return rows[i]->Name();

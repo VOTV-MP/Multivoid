@@ -194,7 +194,6 @@ void Install(coop::net::Session* session) {
 }
 
 void Tick(coop::net::Session& session) {
-    sg::ResolvePendingNames();
     if (!g_watchInstalled) {
         g_watchInstalled = sg::WatchName(kRowActionOptionIndex, kTagDroneCall, &OnActionPre, nullptr);
         return;

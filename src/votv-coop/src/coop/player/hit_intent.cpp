@@ -335,11 +335,10 @@ void Install(coop::net::Session* session) {
 
 void Tick() {
     if (!g_settled && g_reg != Reg::Pending) {
-        if (g_reg == Reg::Registered) sg::ResolvePendingNames();
         if (g_reg == Reg::Registered && sg::NameWatchLive(kRowAddDamage, kTag)) {
             g_settled = true;
             UE_LOGI("creature_hit_intent: the watch on addDamage is live");
-        } else if (g_reg == Reg::Refused || sg::NameWatchSettled(kRowAddDamage, kTag)) {
+        } else {
             g_settled = true;
             UE_LOGE("creature_hit_intent: the watch on addDamage is dead -- a client's hit on a host entity reaches "
                     "the host's copy by no route");

@@ -41,11 +41,9 @@ bool Watch(sg::PreFn pre, sg::PostFn post) {
 }
 
 bool Settle() {
-    sg::ResolvePendingNames();
     size_t live = 0;
     for (const Writer& w : kWriters)
         if (sg::NameWatchLive(*w.row, kTagWriter)) ++live;
-    if (live < std::size(kWriters) && sg::PendingNameCount() > 0) return false;
     if (live == std::size(kWriters)) {
         UE_LOGI("meadow_db: the database's %zu writers are watched at the script-body gate", std::size(kWriters));
         return true;

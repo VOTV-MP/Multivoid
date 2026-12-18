@@ -102,8 +102,7 @@ bool EnsureWatch() {
         }
     }
     if (!g_watched) return true;
-    SG::ResolvePendingNames();
-    if (SG::NameWatchSettled(kRowDrillBeginPlay, kTag) && !WatchLive()) {
+    if (!WatchLive()) {
         g_watchDead = true;
         UE_LOGW("[EXPLOSION-DRILL] ABANDONED: the begin-play watch settled dead, so a leak cannot be seen");
         return false;

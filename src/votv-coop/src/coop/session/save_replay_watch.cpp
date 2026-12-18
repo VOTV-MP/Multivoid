@@ -74,12 +74,11 @@ void Drive(coop::net::Session& session, bool requestPending) {
         if (!g_watchRegistered) g_watchRefused.store(true, std::memory_order_relaxed);  // the consume owns the ERROR
     }
     if (!g_watchRegistered) return;
-    SG::ResolvePendingNames();
     if (SG::NameWatchLive(*g_watchRow, kTagReplay)) {
         if (!g_watchSettled) UE_LOGI("save_replay_watch: the save-replay watch is live");
         g_watchSettled = true;
         g_watchDead = false;
-    } else if (SG::NameWatchSettled(*g_watchRow, kTagReplay)) {
+    } else {
         g_watchSettled = true;
         g_watchDead = true;
     }

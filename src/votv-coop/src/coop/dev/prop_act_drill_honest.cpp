@@ -484,7 +484,6 @@ const char* SetLastUse(void*, void* mirror) {
 bool HintWatchLive() {
     if (!g_hintWatch) g_hintWatch = sg::WatchName(kRowHint, kTagHint, &OnHintPre, nullptr);
     if (!g_hintWatch) return false;
-    sg::ResolvePendingNames();
     return sg::NameWatchLive(kRowHint, kTagHint);
 }
 

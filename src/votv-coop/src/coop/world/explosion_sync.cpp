@@ -313,11 +313,10 @@ void Install(coop::net::Session* s) {
         }
         // WatchName returns at registration; the watch intercepts only once its name resolved.
         if (g_captureRegistered) {
-            SG::ResolvePendingNames();
             if (SG::NameWatchLive(kRowCaptureBeginPlay, kTagCapture)) {
                 g_captureInstalled = true;
                 UE_LOGI("[EXPLOSION] capture watch installed on explosion_C::ReceiveBeginPlay");
-            } else if (SG::NameWatchSettled(kRowCaptureBeginPlay, kTagCapture)) {
+            } else {
                 g_captureGaveUp = true;
                 UE_LOGE("[EXPLOSION] the capture watch settled dead in the script gate; the host's explosions are "
                         "not sent");

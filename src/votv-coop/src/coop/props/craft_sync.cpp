@@ -332,17 +332,11 @@ void Install(N::Session* session) {
 
 void Tick() {
     if (g_watched && !g_settled) {
-        sg::ResolvePendingNames();
-        // A refused registration never settles, so it counts as settled here: the names are scanned until the others are.
-        if ((g_noCraftWatch || sg::NameWatchSettled(kRowCraft, kTag)) &&
-            (g_noAddWatch || sg::NameWatchSettled(kRowAddRecipe, kTagRecipe)) &&
-            (g_noHintWatch || sg::NameWatchSettled(kRowAddHint, kTagHint))) {
-            g_settled = true;
-            const bool live = !g_noCraftWatch && !g_noAddWatch && !g_noHintWatch && sg::NameWatchLive(kRowCraft, kTag) &&
-                              sg::NameWatchLive(kRowAddRecipe, kTagRecipe) && sg::NameWatchLive(kRowAddHint, kTagHint);
-            if (live) UE_LOGI("craft_sync: the watches on the workbench's craft, the learned recipes and the hint are live");
-            else UE_LOGE("craft_sync: a craft watch is not live -- a client's craft or a learned recipe stays on one machine");
-        }
+        g_settled = true;
+        const bool live = !g_noCraftWatch && !g_noAddWatch && !g_noHintWatch && sg::NameWatchLive(kRowCraft, kTag) &&
+                          sg::NameWatchLive(kRowAddRecipe, kTagRecipe) && sg::NameWatchLive(kRowAddHint, kTagHint);
+        if (live) UE_LOGI("craft_sync: the watches on the workbench's craft, the learned recipes and the hint are live");
+        else UE_LOGE("craft_sync: a craft watch is not live -- a client's craft or a learned recipe stays on one machine");
     }
     InstallSoundHook();
 }

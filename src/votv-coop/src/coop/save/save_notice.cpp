@@ -146,10 +146,9 @@ void Tick() {
         g_reg = Reg::Registered;
         UE_LOGI("save_notice: the watch on the game's save is registered (after a refusal)");
     }
-    sg::ResolvePendingNames();
     if (sg::NameWatchLive(kRowSave, kTag)) {
         g_settled = true;
-    } else if (sg::NameWatchSettled(kRowSave, kTag)) {
+    } else {
         g_settled = true;
         UE_LOGE("save_notice: the watch on the game's save is dead -- a save refused during an event reaches no "
                 "player");

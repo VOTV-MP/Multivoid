@@ -22,8 +22,8 @@ namespace coop::plant_gate {
 
 // Register the watches, once for the process, ahead of a joining client's world load: its plants tick from that
 // world's first frame. A watch that did not register is said in one ERROR line. The refusal reads the session spawn_authority
-// holds, so spawn_authority::Install runs first, at the same call site. Each watch is live once the game thread resolves
-// its names (script_gate::ResolvePendingNames, driven by the lanes' ticks). Any thread.
+// holds, so spawn_authority::Install runs first, at the same call site. Each watch is live at its
+// registration (script_gate::WatchName). Any thread.
 void Install();
 
 // Session end: say what the gate did this session and start the counts again from zero (the watches stay registered).

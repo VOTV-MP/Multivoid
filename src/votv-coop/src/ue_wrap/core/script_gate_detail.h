@@ -38,25 +38,28 @@ struct Entry {
     PostFn post = nullptr;
     const wchar_t* name = nullptr;   // a name watch's registered literal; null for an exact one
     const wchar_t* className = nullptr;  // a class-scoped name watch's class literal, else null
-    std::uint64_t classKey = 0;       // that class's FName key once resolved; 0 matches any owner
-    std::atomic<bool> unjudged{false};  // a class-scoped watch whose class was not loaded when it resolved
+    std::uint64_t classKey = 0;       // that class's FName key; 0 matches any owner
 };
 
-// A name watch as its caller registered it, kept in a list beside the tables. The questions a caller asks
-// of the gate (is this watch live, has it settled, which are unjudged) walk the watches, never the
-// table, which holds a keyed entry only for a watch whose name resolved. Append-only under g_regMutex,
-// the count published last with release: a record is never moved or freed, so a reader walks
-// [0, count) with acquire and needs no lock. The literals and callbacks are immutable once published.
-enum class NameState : int { Pending, Live, Dead };   // Dead: its class has no such body
+// A name watch as its caller registered it, kept in a list beside the tables. A registration mints the
+// watch's names and gives it its keyed entry at once, so a record is Live from its publication; the
+// questions a caller asks of the gate (is this watch live) find the record through the bucket index, never
+// the table. Append-only under g_regMutex, the count published last with release: a record is never
+// moved or freed, so a reader walks [0, count) with acquire and needs no lock. The literals and callbacks
+// are immutable once published; `next` is set before the record is published into its bucket.
+enum class NameState : int { Live, Dead };   // Dead: its names did not mint, or its class has no such body
 struct NameWatch {
     const wchar_t* name = nullptr;
     const wchar_t* className = nullptr;
     int tag = 0;
     PreFn pre = nullptr;
     PostFn post = nullptr;
+    std::uint32_t hash = 0;      // of (name, className, tag): the bucket index's key
+    int next = -1;               // the next record of the same bucket, a list index
     std::atomic<bool> enabled{false};
-    std::atomic<int> state{static_cast<int>(NameState::Pending)};
-    std::atomic<int> slot{-1};   // the index in g_nameTable once resolved
+    std::atomic<int> state{static_cast<int>(NameState::Live)};
+    std::atomic<int> slot{-1};   // the index in g_nameTable; -1 for a record that never took an entry
+    std::atomic<bool> judged{false};   // a class-scoped watch whose class has been asked once
 };
 
 extern Entry g_fnTable[kSlots];
@@ -64,10 +67,7 @@ extern Entry g_nameTable[kSlots];
 extern NameWatch g_nameList[kMaxKeyed];
 extern std::atomic<int> g_nameListCount;
 extern std::atomic<int> g_fnWatches;      // enabled exact watches
-extern std::atomic<int> g_nameWatches;    // enabled name watches, pending ones included
-extern std::atomic<int> g_namesPending;
-extern std::atomic<int> g_unjudged;       // class-scoped watches waiting for their class to load
-extern std::uint64_t g_judgedAtClassSet; // the class set's number at the last judging pass; game thread
+extern std::atomic<int> g_nameWatches;    // enabled name watches
 extern int g_fnKeyed;                    // keyed slots, under the registration mutex
 extern int g_nameKeyed;
 extern std::mutex g_regMutex;   // registration only; never on the call path
@@ -105,7 +105,7 @@ template <class T> inline T Read(const void* base, size_t off) {
 
 bool Register(Entry* table, std::atomic<int>& count, int& keyed, std::uint64_t key, int tag, PreFn pre,
               PostFn post, const wchar_t* name, const wchar_t* className, std::uint64_t classKey,
-              bool enabled = true, bool unjudged = false, int* slotOut = nullptr);
+              bool enabled = true, int* slotOut = nullptr);
 bool Retire(Entry* table, std::atomic<int>& count, std::uint64_t key, int tag, PreFn pre, PostFn post,
             const wchar_t* name);
 bool RefusedUninstalled(const char* what);

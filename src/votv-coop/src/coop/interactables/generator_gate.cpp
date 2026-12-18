@@ -198,9 +198,6 @@ void Install(N::Session* session) {
 void SettleWatches() {
     const uint32_t registered = g_registered.load(std::memory_order_acquire);
     if (g_settled || !registered) return;
-    sg::ResolvePendingNames();
-    for (int i = 0; i < kRowCount; ++i)
-        if ((registered & (1u << i)) && !sg::NameWatchSettled(*kRows[i], kTagBase + i)) return;
     g_settled = true;
     bool allLive = true;
     for (int i = 0; i < kRowCount; ++i)

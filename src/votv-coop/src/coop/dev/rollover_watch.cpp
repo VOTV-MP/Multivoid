@@ -206,22 +206,18 @@ void EnsureWatches() {
     const auto now = Clock::now();
     if (now < g_nextLiveCount) return;
     g_nextLiveCount = now + std::chrono::seconds(1);
-    sg::ResolvePendingNames();
     int live = 0;
     for (int i = 0; i < kCount; ++i)
         if (sg::NameWatchLive(*kWatches[i].row, kTagBase + i)) ++live;
-    const bool changed = (live != g_live);
     g_live = live;
     if (live == kCount) {
         g_liveSettled = true;
         UE_LOGI("rollover_watch: [%c] all %d name watches LIVE", RoleChar(), kCount);
-    } else if (sg::PendingNameCount() == 0) {
-        // Nothing is left to resolve, so a watch not live now never will be.
+    } else {
+        // A watch is live or dead at its registration, so one not live now never will be.
         g_liveSettled = true;
-        UE_LOGW("rollover_watch: [%c] %d of %d name watches are DEAD (resolved into a full gate table; the gate "
-                "named them) -- their counts read 0", RoleChar(), kCount - live, kCount);
-    } else if (changed) {
-        UE_LOGI("rollover_watch: [%c] %d of %d name watches LIVE so far", RoleChar(), live, kCount);
+        UE_LOGW("rollover_watch: [%c] %d of %d name watches are DEAD (the gate named them) -- their counts read 0",
+                RoleChar(), kCount - live, kCount);
     }
 }
 

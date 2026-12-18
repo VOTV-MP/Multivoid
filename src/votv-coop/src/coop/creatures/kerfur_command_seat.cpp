@@ -33,7 +33,6 @@ constexpr int32_t kMaxNameChars = 256;  // the longest action name read, its ter
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 bool g_watched = false;
-bool g_live = false;
 bool g_dead = false;
 R::ParamOffset g_nameOff{L"name"};
 
@@ -90,15 +89,7 @@ void Install(coop::net::Session* session) {
                     "the machine it is picked on, for the rest of this process");
             return;
         }
-    }
-    if (g_live) return;
-    sg::ResolvePendingNames();
-    if ((g_live = sg::NameWatchLive(kRowActionName, kTagActionName))) {
         UE_LOGI("kerfur_command_seat: the Omega's actionName is watched -- its radial commands are decided at the seat");
-    } else if (sg::NameWatchSettled(kRowActionName, kTagActionName)) {
-        g_dead = true;
-        UE_LOGE("kerfur_command_seat: the actionName watch died at the name resolve -- an Omega's radial command runs "
-                "on the machine it is picked on, for the rest of this process");
     }
 }
 

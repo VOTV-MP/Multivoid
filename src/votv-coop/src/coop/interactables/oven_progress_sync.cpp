@@ -221,8 +221,6 @@ void Install(coop::net::Session* session) {
 void Tick() {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->running() || !g_watched || g_settled) return;
-    sg::ResolvePendingNames();
-    if (!sg::NameWatchSettled(kRowUpd, kTagUpd) || !sg::NameWatchSettled(kRowBegin, kTagBegin)) return;
     g_settled = true;
     const bool u = sg::NameWatchLive(kRowUpd, kTagUpd), b = sg::NameWatchLive(kRowBegin, kTagBegin);
     if (u && b) UE_LOGI("oven_progress: the watches on the repair screen and the oven's start are live");

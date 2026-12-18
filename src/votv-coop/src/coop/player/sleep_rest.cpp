@@ -223,12 +223,11 @@ void SettleWatch(Watch& w) {
         }
         return;
     }
-    sg::ResolvePendingNames();
     if (sg::NameWatchLive(*w.row, w.tag)) {
         w.settled = w.live = true;
         UE_LOGI("sleep_rest: this peer's %s is seen at the call (a script-gate watch on mainGamemode_C::%s)", w.what,
                 w.what);
-    } else if (sg::NameWatchSettled(*w.row, w.tag)) {
+    } else {
         w.settled = true;
         UE_LOGE("sleep_rest: the %s watch is dead -- this peer's rest is not carried out", w.what);
     }

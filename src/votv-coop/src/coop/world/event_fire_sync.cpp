@@ -513,12 +513,11 @@ void Install(coop::net::Session* session) {
             sg::WatchName(kRowRunSpecialEvent, kTagEventFire, &OnEventerVerbPre, &OnRunSpecialEventPost);
     const bool runPending = g_watchInstalled && !g_watchLive && !g_watchDead;
     const bool specialPending = g_specialWatchInstalled && !g_specialWatchLive && !g_specialWatchDead;
-    if (runPending || specialPending) sg::ResolvePendingNames();
     if (runPending) {
         if (sg::NameWatchLive(kRowRunEvent, kTagEventFire)) {
             g_watchLive = true;
             UE_LOGI("event_fire: the host's fires are seen at runEvent (a script-gate watch)");
-        } else if (sg::NameWatchSettled(kRowRunEvent, kTagEventFire)) {
+        } else {
             g_watchDead = true;
             UE_LOGE("event_fire: the runEvent watch settled dead -- a host's fires do not cross, and "
                     "a client's own are not refused, this session");
@@ -528,7 +527,7 @@ void Install(coop::net::Session* session) {
         if (sg::NameWatchLive(kRowRunSpecialEvent, kTagEventFire)) {
             g_specialWatchLive = true;
             UE_LOGI("event_fire: the host's special picks are seen at runSpecialEvent (a script-gate watch)");
-        } else if (sg::NameWatchSettled(kRowRunSpecialEvent, kTagEventFire)) {
+        } else {
             g_specialWatchDead = true;
             UE_LOGE("event_fire: the runSpecialEvent watch settled dead -- a host's specials do not cross, "
                     "and a client's own are not refused, this session");

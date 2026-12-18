@@ -109,7 +109,6 @@ const wchar_t* CensusNotLive() {
             g_watched[i] = sg::WatchName(*kFnRow[i], kTagBase + i, &OnCensusPre, &OnCensusPost);
             g_refused[i] = !g_watched[i];
         }
-    sg::ResolvePendingNames();
     for (int i = 0; i < kFns; ++i)
         if (!g_watched[i] || !sg::NameWatchLive(*kFnRow[i], kTagBase + i)) return kFnRow[i]->Name();
     return nullptr;
@@ -117,7 +116,7 @@ const wchar_t* CensusNotLive() {
 
 const wchar_t* CensusDead() {
     for (int i = 0; i < kFns; ++i)
-        if (g_refused[i] || (g_watched[i] && sg::NameWatchSettled(*kFnRow[i], kTagBase + i) &&
+        if (g_refused[i] || (g_watched[i] &&
                              !sg::NameWatchLive(*kFnRow[i], kTagBase + i)))
             return kFnRow[i]->Name();
     return nullptr;

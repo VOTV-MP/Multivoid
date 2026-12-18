@@ -106,13 +106,11 @@ void OnEffectEnded(const sg::Call&) { Apply(); }
 // A watch registered once, then asked about until it is live or settled dead.
 bool Settled(const ue_wrap::facts::Function& row, int tag, const char* what) {
     if (sg::NameWatchLive(row, tag)) return true;
-    if (!sg::NameWatchSettled(row, tag)) return false;
     UE_LOGE("hunger_share: the %s watch is dead -- the shared rate is not re-applied after it", what);
     return true;
 }
 
 void Arm() {
-    sg::ResolvePendingNames();
     if (!g_bodySettled) g_bodySettled = Settled(kRowBodyBegin, kTagBody, "new-body");
     if (!g_ranoutSettled) g_ranoutSettled = Settled(kRowRanout, kTagRanout, "effect-end");
     if (g_bodySettled && g_ranoutSettled) {

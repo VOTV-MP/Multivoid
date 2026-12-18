@@ -130,7 +130,6 @@ void Install(coop::net::Session* session) {
 void Tick() {
     if (g_saidLive) return;
     Register();
-    sg::ResolvePendingNames();
     for (size_t i = 0; i < kBrainCount; ++i)
         if (!g_watched[i] || !sg::NameWatchLive(*kBrain[i], kTagBrainBase + static_cast<int>(i)))
             return;

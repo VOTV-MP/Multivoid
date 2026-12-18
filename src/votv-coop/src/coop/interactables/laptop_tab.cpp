@@ -177,7 +177,6 @@ void RegisterWatches() {
 }
 
 void SettleWatches() {
-    sg::ResolvePendingNames();
     if (g_settled) return;
     int live = 0, pending = 0;
     for (int i = 0; i < kWatchCount; ++i) {
@@ -187,7 +186,7 @@ void SettleWatches() {
     if (live == kWatchCount) {
         g_settled = true;
         UE_LOGI("laptop_tab: the tab watches are live: switcherSwitched, the floppy tab and the sub-game tab");
-    } else if (pending == 0 && sg::PendingNameCount() == 0) {
+    } else if (pending == 0) {
         g_settled = true;
         UE_LOGE("laptop_tab: %d of %d tab watches are dead (refused, or resolved into a full table) -- the PC user's "
                 "tab is not shown to the others", kWatchCount - live, kWatchCount);

@@ -131,10 +131,8 @@ bool InstallWatches() {
             else all = false;
             continue;
         }
-        SG::ResolvePendingNames();
         if (SG::NameWatchLive(*r.row, kTagBase + i)) r.settled = r.live = true;
-        else if (SG::NameWatchSettled(*r.row, kTagBase + i)) r.settled = true;
-        else all = false;
+        else r.settled = true;
     }
     if (!g_finishSettled) {
         const ue_wrap::facts::Resolved fn = ue_wrap::facts::Resolve(kRowFinish);

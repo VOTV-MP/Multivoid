@@ -356,8 +356,6 @@ void Install(coop::net::Session* /*session*/) {
 void SettleWatches() {
     const uint32_t registered = g_registered.load(std::memory_order_acquire);
     if (g_settled || !registered) return;
-    for (int i = 0; i < kRowCount; ++i)
-        if ((registered & (1u << i)) && !sg::NameWatchSettled(*kRows[i], kTagBase + i)) return;
     g_settled = true;
     for (int i = 0; i < kRowCount; ++i)
         if ((registered & (1u << i)) && !sg::NameWatchLive(*kRows[i], kTagBase + i))

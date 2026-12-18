@@ -285,9 +285,6 @@ void Install() {
         }
         return;
     }
-    sg::ResolvePendingNames();
-    for (const Watch& w : g_watches)
-        if (!sg::NameWatchSettled(*w.row, w.tag)) return;
     g_settled = true;
     for (const Watch& w : g_watches) {
         if (sg::NameWatchLive(*w.row, w.tag)) continue;

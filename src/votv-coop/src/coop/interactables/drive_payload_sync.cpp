@@ -451,11 +451,10 @@ void Install(coop::net::Session* session) {
 void Tick() {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!g_settled && g_reg != Reg::Pending) {
-        sg::ResolvePendingNames();
         if (g_reg == Reg::Registered && sg::NameWatchLive(kRowUpd, kTagUpd)) {
             g_settled = true;
             UE_LOGI("drive_payload_sync: the watch on prop_drive_C::upd is live");
-        } else if (g_reg == Reg::Refused || sg::NameWatchSettled(kRowUpd, kTagUpd)) {
+        } else {
             g_settled = true;
             UE_LOGE("drive_payload_sync: the watch on prop_drive_C::upd is dead -- a drive's row changes cross no peer");
         }

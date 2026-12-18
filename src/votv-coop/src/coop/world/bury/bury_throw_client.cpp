@@ -155,7 +155,7 @@ void Tick() {
     if (sg::NameWatchLive(kRowThrow, kTagThrow)) {
         g_liveSaid = true;
         UE_LOGI("bury: the client's shovel throw gate is live: mainPlayer_C's throwShovelItem");
-    } else if (sg::NameWatchSettled(kRowThrow, kTagThrow)) {   // dead for good: its name resolved into a full table, or the class has no such body
+    } else {   // dead for good: its name resolved into a full table, or the class has no such body
         g_liveSaid = true;
         UE_LOGE("bury: the client's shovel throw gate is dead (resolved into a full table, or mainPlayer_C declares no throwShovelItem) -- a "
                 "client's shovel throws its own dirt");

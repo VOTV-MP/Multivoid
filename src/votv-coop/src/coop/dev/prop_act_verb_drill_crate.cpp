@@ -99,11 +99,10 @@ void OnPost(const sg::Call& c) {
 // Registered once, then asked each tick until the gate's name resolves.
 bool WatchLive() {
     if (!g_watching) g_watching = sg::WatchName(kRowGraph, kTagGraph, &OnPre, &OnPost);
-    sg::ResolvePendingNames();
     return g_watching && sg::NameWatchLive(kRowGraph, kTagGraph);
 }
 
-bool WatchDead() { return g_watching && sg::NameWatchSettled(kRowGraph, kTagGraph) && !sg::NameWatchLive(kRowGraph, kTagGraph); }
+bool WatchDead() { return g_watching && !sg::NameWatchLive(kRowGraph, kTagGraph); }
 
 // The IsActive of the audio component a crate's property names; false when it does not read.
 bool ComponentActive(void* crate, R::InstanceOffset& field, bool& on) {

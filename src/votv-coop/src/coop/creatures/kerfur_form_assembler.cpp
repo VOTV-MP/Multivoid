@@ -455,7 +455,6 @@ void Install(coop::net::Session* session) {
 }
 
 void Tick() {
-    sg::ResolvePendingNames();  // GT FName resolve for the two names (no-op once armed)
     EnsureSeamsInstalled();    // GT class + Func-seam bind (retries until latched)
 }
 

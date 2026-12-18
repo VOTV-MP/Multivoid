@@ -394,13 +394,11 @@ void Install(coop::net::Session* session) {
     Register();
 }
 
-// The gate's own settle, and all that is left to poll: the watches' resolve runs on the game thread, so a tick drives it
-// until the gate reports each one live, then never again. A gather waits for nothing here: it is applied at its receive, or
-// held by bind_wait for the bind that announces its mirror.
+// The registration is retried until every watch is taken, then said live once. A gather waits for nothing here: it is
+// applied at its receive, or held by bind_wait for the bind that announces its mirror.
 void Tick() {
     if (!g_saidLive) {
         Register();
-        sg::ResolvePendingNames();
         if (WatchesLive()) {
             g_saidLive = true;
             UE_LOGI("piramid_sync: the pyramid's brain bodies and the wisp's gather are watched -- a client refuses "
@@ -414,11 +412,8 @@ void Tick() {
 void OnMirrorMaterialized(void* actor) {
     if (!actor || R::ClassNameOf(actor) != kPyramidClassName) return;
     if (!g_warnedBirth && !BrainWatchesLive()) {
-        sg::ResolvePendingNames();
-        if (!BrainWatchesLive()) {
-            g_warnedBirth = true;
-            UE_LOGW("piramid_sync: pyramid brain watch not live at a mirror's birth -- its brain runs");
-        }
+        g_warnedBirth = true;
+        UE_LOGW("piramid_sync: pyramid brain watch not live at a mirror's birth -- its brain runs");
     }
     // The world-actor sync parks every mirror tick-off; the pyramid's tick carries the beam params, the
     // look-at and the hover smoothing, pure derivations of mirrored state (the march stays zero with its

@@ -116,9 +116,6 @@ void SettlePinWatches() {
             return;
         }
     }
-    sg::ResolvePendingNames();
-    for (const WatchRow& w : kWatches)
-        if (!sg::NameWatchSettled(*w.row, w.tag)) return;
     g_settled = true;
     for (const WatchRow& w : kWatches) {
         if (sg::NameWatchLive(*w.row, w.tag)) continue;

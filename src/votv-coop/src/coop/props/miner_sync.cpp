@@ -171,20 +171,13 @@ void Install(coop::net::Session* session) {
                 g_taken[2] ? 1 : 0, g_taken[3] ? 1 : 0);
 }
 
-// A refused watch is dead at once and settles alone; the accepted ones are driven to their settle.
-static bool WatchSettled(int i, const ue_wrap::facts::Function& row, int tag) {
-    return !g_taken[i] || sg::NameWatchSettled(row, tag);
-}
+// A refused watch is dead at once; an accepted one is live when the gate says so.
 static bool WatchLive(int i, const ue_wrap::facts::Function& row, int tag) { return g_taken[i] && sg::NameWatchLive(row, tag); }
 
 void Tick() {
     M::ResolveNames();
     if (detail::IsHost()) detail::FlushOwed();
     if (!g_watched || g_settled) return;
-    sg::ResolvePendingNames();
-    if (!WatchSettled(0, kRowTick, kTagTick) || !WatchSettled(1, kRowUse, kTagUse) ||
-        !WatchSettled(2, kRowAction, kTagAction) || !WatchSettled(3, kRowFire, kTagFire))
-        return;
     g_settled = true;
     const bool t = WatchLive(0, kRowTick, kTagTick), u = WatchLive(1, kRowUse, kTagUse),
                a = WatchLive(2, kRowAction, kTagAction), f = WatchLive(3, kRowFire, kTagFire);

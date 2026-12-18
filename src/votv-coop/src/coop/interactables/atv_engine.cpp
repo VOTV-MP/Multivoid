@@ -140,7 +140,7 @@ void InstallEngineSound() {
 }
 
 void SettleEngineWatch() {
-    if (g_watchSettled || !g_watchRegistered || !sg::NameWatchSettled(kRowDismount, kTag)) return;
+    if (g_watchSettled || !g_watchRegistered) return;
     g_watchSettled = true;
     if (!sg::NameWatchLive(kRowDismount, kTag))
         UE_LOGW("atv_engine: the watch on ATV_C::dismount settled dead -- a seat yielded here leaves the engine silent");

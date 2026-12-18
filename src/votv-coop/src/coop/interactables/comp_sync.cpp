@@ -310,20 +310,15 @@ void Register() {
             UE_LOGE("comp_sync: the gate took no watch on %ls::%ls -- %s", w.row->Class(), w.row->Name(), w.loss);
         }
     }
-    sg::ResolvePendingNames();
-    bool settled = true;
     for (CompWatch& w : g_watches) {
         if (w.dead || w.live) continue;
         if (sg::NameWatchLive(*w.row, w.tag)) {
             w.live = true;
-        } else if (sg::NameWatchSettled(*w.row, w.tag)) {
+        } else {
             w.dead = true;
             UE_LOGE("comp_sync: the watch on %ls::%ls settled dead -- %s", w.row->Class(), w.row->Name(), w.loss);
-        } else {
-            settled = false;
         }
     }
-    if (!settled) return;
     g_settled = true;
     UE_LOGI("comp_sync: the refiner's watches settled (start %d, decode step %d live)", g_watches[0].live ? 1 : 0,
             g_watches[1].live ? 1 : 0);

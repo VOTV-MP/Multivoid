@@ -134,12 +134,11 @@ bool CensusLive() {
         g_censusDead = true;
         return false;
     }
-    sg::ResolvePendingNames();
     const bool verdictLive = sg::NameWatchLive(kRowGatherSignal, kTagVerdict);
     const bool logLive = sg::NameWatchLive(kRowWriteToCoordLog2, kTagLog);
     g_live = verdictLive && logLive;
-    g_censusDead = (!verdictLive && sg::NameWatchSettled(kRowGatherSignal, kTagVerdict)) ||
-                   (!logLive && sg::NameWatchSettled(kRowWriteToCoordLog2, kTagLog));
+    g_censusDead = (!verdictLive) ||
+                   (!logLive);
     return g_live;
 }
 

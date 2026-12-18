@@ -130,11 +130,10 @@ void InstallHint() {
         }
         return;
     }
-    sg::ResolvePendingNames();
     if (sg::NameWatchLive(kRowAddHint, kTagHint)) {
         g_hintSettled = true;
         UE_LOGI("[FEEDBACK-PROBE] the addHint watch is live");
-    } else if (sg::NameWatchSettled(kRowAddHint, kTagHint)) {
+    } else {
         g_hintSettled = true;
         UE_LOGE("[FEEDBACK-PROBE] the addHint watch is dead -- no hint is logged");
     }

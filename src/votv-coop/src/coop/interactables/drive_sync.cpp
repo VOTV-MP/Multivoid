@@ -459,7 +459,6 @@ void Tick() {
     if (!s) return;
     if (!DC::EnsureResolved()) return;
     if (!g_verbsRegistered) Install(s);
-    sg::ResolvePendingNames();
 
     // Connect seed: (re-)prime silently at the connected rising edge so the
     // state AT connect is the ground truth (no pre-connect edge storms).

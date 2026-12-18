@@ -105,8 +105,8 @@ void Install(coop::net::Session* session) {
                     "that transition locally", r.row->Class(), r.row->Name());
         }
     }
-    // Install runs on the TimelineThread, where ResolvePendingNames does nothing; WatchName posted one
-    // resolve to the game thread, and Tick drives the rest until all three watches are live.
+    // Install runs on the TimelineThread; WatchName mints its names at the call, so the three watches are live
+    // once taken.
     if (watched != 3) {
         UE_LOGW("trash_morph_gate: only %d/3 trash morph verbs registered -- the next session start retries", watched);
         return;
@@ -118,15 +118,11 @@ void Install(coop::net::Session* session) {
 
 void Tick() {
     if (g_live || !g_watched.load(std::memory_order_acquire)) return;
-    sg::ResolvePendingNames();
     const bool live = sg::NameWatchLive(kRowToClump, kTagToClump) &&
                       sg::NameWatchLive(kRowPlayerGrabbed, kTagPlayerGrab) &&
                       sg::NameWatchLive(kRowClumpContact, kTagClumpContact);
     if (!live) {
         // A watch dead for good (its class declares no such function) never goes live: say so once, stop.
-        if (!(sg::NameWatchSettled(kRowToClump, kTagToClump) && sg::NameWatchSettled(kRowPlayerGrabbed, kTagPlayerGrab) &&
-              sg::NameWatchSettled(kRowClumpContact, kTagClumpContact)))
-            return;
         UE_LOGW("trash_morph_gate: the three watches settled and not all are live -- a client can still "
                 "author a trash transition locally");
         g_live = true;

@@ -226,8 +226,7 @@ void Install(coop::net::Session* session) {
 void Tick(coop::net::Session& session) {
     Register();
     if (!g_saidLive && g_actionWatched && g_nameWatched) {
-        // This lane drives its own watches to live, and says so once.
-        sg::ResolvePendingNames();
+        // Both watches are live at their registration; say so once.
         if (sg::NameWatchLive(kRowActionOptionIndex, kTagAction) &&
             sg::NameWatchLive(kRowActionName, kTagName)) {
             g_saidLive = true;

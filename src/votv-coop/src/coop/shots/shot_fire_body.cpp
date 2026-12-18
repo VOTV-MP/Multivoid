@@ -653,14 +653,13 @@ void Install(coop::net::Session* s) {
     }
     // WatchName returns at registration; the watch intercepts only once its name resolved.
     if (!anyRegistered) return;
-    SG::ResolvePendingNames();
     for (int i = 0; i < kBodies; ++i) {
         Watch& w = g_watch[i];
         if (!w.registered || w.live || w.gaveUp) continue;
         if (SG::NameWatchLive(*kDefs[i].row, kTagFire)) {
             w.live = true;
             UE_LOGI("shots: fire watch %ls live", kDefs[i].name);
-        } else if (SG::NameWatchSettled(*kDefs[i].row, kTagFire)) {
+        } else {
             w.gaveUp = true;
             UE_LOGE("shots: fire watch %ls gave up: it settled dead in the script gate", kDefs[i].name);
         }

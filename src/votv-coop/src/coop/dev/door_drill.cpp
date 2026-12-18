@@ -697,7 +697,6 @@ void Tick(coop::net::Session* session) {
             g_sensorWatched[i] = sg::WatchName(*kSensorEvents[i].row, kSensorEvents[i].tag, nullptr, &OnSensorEventPost);
     if (!g_ubergraphWatched)
         g_ubergraphWatched = sg::WatchName(kRowExecuteUbergraphDoor, kTagUbergraph, nullptr, &OnUbergraphPost);
-    sg::ResolvePendingNames();
     const auto now = std::chrono::steady_clock::now();
     if (now < g_nextSample) return;
     g_nextSample = now + kSampleEvery;

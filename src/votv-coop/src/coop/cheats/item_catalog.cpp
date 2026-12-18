@@ -107,7 +107,6 @@ void Arm() {
         if (!g_watchLive)
             UE_LOGE("cheats: the watch on %ls::%ls was refused -- the list is read only when it is asked for",
                     kRowFilled.Class(), kRowFilled.Name());
-        sg::ResolvePendingNames();
         WI::AddWorldChangeListener(&OnWorldChange);
     }
     if (g_watchLive && !g_held) {

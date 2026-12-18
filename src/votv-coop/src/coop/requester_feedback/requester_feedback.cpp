@@ -220,9 +220,8 @@ void InstallWatch(const ue_wrap::facts::Function& row, int tag, sg::PreFn pre, c
         }
     }
     if (watched && !live && !refused) {
-        sg::ResolvePendingNames();
         live = sg::NameWatchLive(row, tag);
-        if (!live && sg::NameWatchSettled(row, tag)) {
+        if (!live) {
             refused = true;
             UE_LOGE("[REQUESTER-FEEDBACK] the watch on %s settled dead -- a verb the host runs for a client will not "
                     "run", what);

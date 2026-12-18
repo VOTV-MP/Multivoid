@@ -221,10 +221,6 @@ void Install(N::Session* session) {
 
 void Tick() {
     if (!g_watched || g_settled) return;
-    sg::ResolvePendingNames();
-    if (!sg::NameWatchSettled(kRowAddDamage, kTag) || !sg::NameWatchSettled(kRowMoveFinished, kTagMove) ||
-        !sg::NameWatchSettled(kRowJamFinished, kTagJam))
-        return;
     g_settled = true;
     if (sg::NameWatchLive(kRowAddDamage, kTag) && sg::NameWatchLive(kRowMoveFinished, kTagMove) &&
         sg::NameWatchLive(kRowJamFinished, kTagJam))

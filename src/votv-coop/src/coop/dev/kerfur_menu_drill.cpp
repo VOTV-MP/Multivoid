@@ -108,9 +108,8 @@ void EnsureMenuWatch() {
     const auto now = std::chrono::steady_clock::now();
     if (now < g_nextLiveCheck) return;
     g_nextLiveCheck = now + std::chrono::seconds(1);
-    sg::ResolvePendingNames();
     g_menuLive = sg::NameWatchLive(kRowActionOptionIndex, kMenuTag);
-    if (!g_menuLive && sg::PendingNameCount() == 0) Invalid("the menu watch is dead in a full gate table");
+    if (!g_menuLive) Invalid("the menu watch is dead in a full gate table");
 }
 
 // The function a call on `obj` dispatches to, as the game's own call would reach it.

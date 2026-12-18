@@ -317,9 +317,8 @@ void ClientTick(Session& s) {
         // The broom: the mode is the save's, the same on every peer, and its check ends it in story mode or without isHalloween.
         if (!HoldSandbox()) return End(RV::Outcome::Invalid, "the client's mode could not be put in sandbox");
         if (!g_watching) g_watching = sg::WatchName(kRowHolidayDrillBroomGraph, kTagBroomGraph, nullptr, &OnBroomGraphPost);
-        sg::ResolvePendingNames();
         if (!g_watching || !sg::NameWatchLive(kRowHolidayDrillBroomGraph, kTagBroomGraph)) {
-            if (g_watching && sg::NameWatchSettled(kRowHolidayDrillBroomGraph, kTagBroomGraph))
+            if (g_watching)
                 End(RV::Outcome::Invalid, "the watch on the broom's ubergraph is dead");
             return;
         }

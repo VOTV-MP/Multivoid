@@ -445,12 +445,6 @@ void Tick() {
     if (IsHost() && g_session->connected()) cover_judge::Tick();
     else if (IsClient()) TickClient();
     if (!g_watched || g_settled) return;
-    sg::ResolvePendingNames();
-    if (!sg::NameWatchSettled(kRowUnscrew, kTagUnscrew) || !sg::NameWatchSettled(kRowDeskAction, kTagDeskAction) ||
-        !sg::NameWatchSettled(kRowDeskOverlap, kTagDeskOverlap) ||
-        !sg::NameWatchSettled(kRowStationAction, kTagStationAction) || !sg::NameWatchSettled(kRowUpdPanels, kTagUpdPanels) ||
-        !sg::NameWatchSettled(kRowDoorEnd, kTagDoorEnd))
-        return;
     g_settled = true;
     const bool u = sg::NameWatchLive(kRowUnscrew, kTagUnscrew), a = sg::NameWatchLive(kRowDeskAction, kTagDeskAction),
                o = sg::NameWatchLive(kRowDeskOverlap, kTagDeskOverlap),

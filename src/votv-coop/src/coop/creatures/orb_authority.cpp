@@ -55,7 +55,6 @@ constexpr int kTagFinished = 0x4F524202;  // 'ORB' 2
 
 coop::net::Session* g_session = nullptr;
 bool g_watched = false;
-bool g_settled = false;
 
 // HOST: an orb whose encounter began, who touched it (a slot; 0 the host), and whether its Begin was sent.
 struct Encounter {
@@ -372,18 +371,11 @@ void Install(coop::net::Session* session) {
     const bool b = sg::WatchName(kRowOrbBegin, kTagBegin, &OnBeginPre, nullptr);
     const bool f = sg::WatchName(kRowOrbFinished, kTagFinished, &OnFinishedPre, nullptr);
     if (!b || !f) UE_LOGE("orb_authority: a watch was refused (begin=%d finished=%d)", b ? 1 : 0, f ? 1 : 0);
+    else UE_LOGI("orb_authority: the watches on npc_orborb_C begin and b__FinishedFunc are live");
 }
 
 void Tick() {
     TickLaps();
-    if (!g_watched || g_settled) return;
-    sg::ResolvePendingNames();
-    if (!sg::NameWatchSettled(kRowOrbBegin, kTagBegin) || !sg::NameWatchSettled(kRowOrbFinished, kTagFinished)) return;
-    g_settled = true;
-    const bool b = sg::NameWatchLive(kRowOrbBegin, kTagBegin), f = sg::NameWatchLive(kRowOrbFinished, kTagFinished);
-    if (b && f) UE_LOGI("orb_authority: the watches on npc_orborb_C begin and b__FinishedFunc are live");
-    else UE_LOGE("orb_authority: a watch is dead (begin=%d finished=%d) -- the orb is judged by each machine", b ? 1 : 0,
-                 f ? 1 : 0);
 }
 
 void OnDisconnect() {

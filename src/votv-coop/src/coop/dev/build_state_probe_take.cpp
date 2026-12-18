@@ -132,9 +132,8 @@ bool TakeWatchSettled() {
         if (!g_pickReg) {
             g_pickSettled = SG::IsInstalled();   // refused for good: said by the gate
         } else {
-            SG::ResolvePendingNames();
             g_pickLive = SG::NameWatchLive(kRowPickup, kPickupTag);
-            g_pickSettled = g_pickLive || SG::NameWatchSettled(kRowPickup, kPickupTag);
+            g_pickSettled = true;
         }
     }
     const uint64_t now = coop::net::NowMs();

@@ -144,8 +144,7 @@ void ArmWatch() {
 }
 
 bool WatchReady() {
-    SG::ResolvePendingNames();
-    return SG::NameWatchSettled(MGP::ImportAssetsRow(), kTag) && SG::NameWatchLive(MGP::ImportAssetsRow(), kTag);
+    return SG::NameWatchLive(MGP::ImportAssetsRow(), kTag);
 }
 
 uint32_t Posts() { return g_posts; }

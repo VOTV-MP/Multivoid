@@ -528,8 +528,6 @@ void RegisterOnce() {
 // declares no such function) is said once, and ends the asking as a live one does.
 void SettleWatches() {
     if (g_settled || g_regOutlets != Reg::Registered || g_regFuelUp != Reg::Registered) return;
-    sg::ResolvePendingNames();
-    if (!sg::NameWatchSettled(kRowOutlets, kTagOutlets) || !sg::NameWatchSettled(kRowFuelUp, kTagFuelUp)) return;
     g_settled = true;
     const bool outletsLive = sg::NameWatchLive(kRowOutlets, kTagOutlets);
     const bool fuelUpLive = sg::NameWatchLive(kRowFuelUp, kTagFuelUp);

@@ -88,7 +88,6 @@ void OnSeeWispsPost(const sg::Call& c) {
 
 bool Watch() {
     if (!g_watched) g_watched = sg::WatchName(PS::BrainRow(0), kTagSee, nullptr, &OnSeeWispsPost);
-    sg::ResolvePendingNames();
     return g_watched && sg::NameWatchLive(PS::BrainRow(0), kTagSee);
 }
 

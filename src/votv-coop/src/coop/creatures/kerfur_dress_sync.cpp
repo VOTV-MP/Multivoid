@@ -54,7 +54,6 @@ constexpr N::IntentBudget kPatBudget{4.0f, 0.5f};
 std::atomic<N::Session*> g_session{nullptr};
 bool g_watched = false;
 bool g_taken = false;
-bool g_settled = false;
 std::unordered_map<uint32_t, Payload> g_held;   // CLIENT: the outfit word of each Omega whose copy is not bound
 N::IntentBucket g_pats[N::kMaxPeers];
 N::RefusalTally g_refusals{"kerfur_dress"};
@@ -155,17 +154,6 @@ void OnUpdateDripPost(const sg::Call& c) {
     Send(*s, c.object, eid, -1, "updateDrip");
 }
 
-void SettleWatch() {
-    if (!g_watched || g_settled) return;
-    sg::ResolvePendingNames();
-    if (g_taken && !sg::NameWatchSettled(kRowUpdateDrip, kTagUpdateDrip)) return;
-    g_settled = true;
-    if (g_taken && sg::NameWatchLive(kRowUpdateDrip, kTagUpdateDrip))
-        UE_LOGI("kerfur_dress: the watch on the Omega's updateDrip is live");
-    else
-        UE_LOGE("kerfur_dress: the watch on the Omega's updateDrip is dead -- the host's outfit reaches no client");
-}
-
 // What a client does with the host's word on a bound copy: its rows when they differ, an open equipment list rebuilt, and
 // a pat shown (the montage alone; no copy meows from a received pat).
 void Apply(void* omega, uint32_t eid, const std::vector<std::wstring>& want, bool pat) {
@@ -233,11 +221,11 @@ void Install(N::Session* session) {
     if (g_watched) return;
     g_watched = true;
     g_taken = sg::WatchName(kRowUpdateDrip, kTagUpdateDrip, nullptr, &OnUpdateDripPost);
-    if (!g_taken) UE_LOGE("kerfur_dress: the watch on the Omega's updateDrip was refused -- the host's outfit reaches no client");
+    if (g_taken) UE_LOGI("kerfur_dress: the watch on the Omega's updateDrip is live");
+    else UE_LOGE("kerfur_dress: the watch on the Omega's updateDrip was refused -- the host's outfit reaches no client");
 }
 
 void Tick() {
-    SettleWatch();
     g_refusals.Flush(Now());
 }
 

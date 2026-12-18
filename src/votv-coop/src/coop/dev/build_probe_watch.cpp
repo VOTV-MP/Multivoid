@@ -171,10 +171,8 @@ bool InstallWatches() {
             else all = false;
             continue;
         }
-        SG::ResolvePendingNames();
         if (SG::NameWatchLive(*r.row, r.tag)) r.settled = r.live = true;
-        else if (SG::NameWatchSettled(*r.row, r.tag)) r.settled = true;
-        else all = false;
+        else r.settled = true;
     }
     for (const Row& r : g_rows) all = all && r.settled;
     if (all) SayStates();

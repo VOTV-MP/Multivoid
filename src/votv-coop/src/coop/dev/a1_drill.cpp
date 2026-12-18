@@ -155,7 +155,6 @@ void RunDeep() {
         RV::Say("a1-deep", RV::Outcome::Invalid, "the watch on lib_C::end was refused");
         return;
     }
-    if (!PS::WaitFor("the watch on lib_C::end settled", 60, [] { return sg::NameWatchSettled(kRowEnd, kDeepTag); })) return;
     if (!sg::NameWatchLive(kRowEnd, kDeepTag)) {
         RV::Say("a1-deep", RV::Outcome::Invalid, "the watch on lib_C::end is dead (see the gate's line)");
         return;

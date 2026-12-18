@@ -538,8 +538,6 @@ void SettleWhiteWatch() {
     if (g_whiteSettled) return;
     if (!g_whiteRegistered) g_whiteRegistered = sg::WatchName(kRowWhiteBegin, kTag, nullptr, &OnWhiteBeginPost);
     if (!g_whiteRegistered) return;
-    sg::ResolvePendingNames();
-    if (!sg::NameWatchSettled(kRowWhiteBegin, kTag)) return;
     g_whiteSettled = true;
     if (!sg::NameWatchLive(kRowWhiteBegin, kTag)) {
         UE_LOGE("prop_food_sync: the watch on the white mushroom's BeginPlay settled dead -- a client's copies keep their puffball timer");

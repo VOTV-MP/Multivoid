@@ -243,11 +243,10 @@ void Install(coop::net::Session* session) {
 
 void Tick() {
     if (g_settled || g_reg == Reg::Pending) return;
-    if (g_reg == Reg::Registered) sg::ResolvePendingNames();
     if (g_reg == Reg::Registered && sg::NameWatchLive(kRowInit, kTag)) {
         g_settled = true;
         UE_LOGI("prop_can_state: the watch on every class's init is live");
-    } else if (g_reg == Reg::Refused || sg::NameWatchSettled(kRowInit, kTag)) {
+    } else {
         g_settled = true;
         UE_LOGE("prop_can_state: the watch on every class's init is dead -- a can's lid and contents stay on the "
                 "machine that changed them");

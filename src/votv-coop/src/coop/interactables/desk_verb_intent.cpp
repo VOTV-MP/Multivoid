@@ -406,13 +406,10 @@ void SendStat(uint8_t slot, uint32_t seq, const wchar_t* stat, int32_t delta) {
 void Tick(coop::net::Session& session) {
     Register();
     if (!g_saidLive && g_watched && !g_watchRefused) {
-        sg::ResolvePendingNames();
         if (!sg::NameWatchLive(kRowActionOptionIndex, kTagPress)) {
-            if (sg::NameWatchSettled(kRowActionOptionIndex, kTagPress)) {
-                g_watchRefused = true;
-                UE_LOGE("desk_verb: the watch on the desk's actionOptionIndex settled dead -- a client's desk press runs "
-                        "on its own machine");
-            }
+            g_watchRefused = true;
+            UE_LOGE("desk_verb: the watch on the desk's actionOptionIndex is dead -- a client's desk press runs "
+                    "on its own machine");
         } else {
             g_saidLive = true;
             UE_LOGI("desk_verb: the desk's press is watched (save, delete, deck drive, send, upload, refiner start "

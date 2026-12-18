@@ -552,13 +552,12 @@ void InstallTickWatches() {
         anyRegistered = anyRegistered || w.registered;
     }
     if (!anyRegistered) return;
-    SG::ResolvePendingNames();
     for (TickWatch& w : g_tickWatch) {
         if (!w.registered || w.live || w.gaveUp) continue;
         if (SG::NameWatchLive(*w.row, kTagTick)) {
             w.live = true;
             UE_LOGI("shots: show tick watch %ls live", w.row->Class());
-        } else if (SG::NameWatchSettled(*w.row, kTagTick)) {
+        } else {
             w.gaveUp = true;
             UE_LOGE("shots: show tick watch %ls gave up: it settled dead in the script gate", w.row->Class());
         }

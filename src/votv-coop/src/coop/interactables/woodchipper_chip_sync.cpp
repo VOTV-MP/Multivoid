@@ -159,8 +159,6 @@ void Tick() {
         }
     }
     if (!g_watched || g_settled) return;
-    sg::ResolvePendingNames();
-    if (!sg::NameWatchSettled(kRowChipping, kTag)) return;
     g_settled = true;
     if (sg::NameWatchLive(kRowChipping, kTag)) UE_LOGI("woodchipper_chip_sync: the watch on the chipper's chippingSnd is live");
     else UE_LOGE("woodchipper_chip_sync: the chippingSnd watch is not live -- a client sees and hears no chipping");

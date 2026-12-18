@@ -44,13 +44,9 @@ bool CreditWatchStart() {
 
 int CreditWatchState() {
     if (!g_w.registered || g_w.dead) return -1;
-    sg::ResolvePendingNames();
     if (sg::NameWatchLive(kRowAddPoints, kTagAddPoints)) return 1;
-    if (sg::NameWatchSettled(kRowAddPoints, kTagAddPoints)) {
-        g_w.dead = true;
-        return -1;
-    }
-    return 0;
+    g_w.dead = true;
+    return -1;
 }
 
 void CreditWatchArm() {

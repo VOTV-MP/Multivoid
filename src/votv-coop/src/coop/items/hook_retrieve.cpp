@@ -315,8 +315,6 @@ void Tick() {
             return;
         }
     }
-    sg::ResolvePendingNames();
-    if (!sg::NameWatchSettled(kRowActionOptionIndex, kTag)) return;
     g_watchSettled = true;
     if (sg::NameWatchLive(kRowActionOptionIndex, kTag))
         UE_LOGI("hook_retrieve: the watch on %ls is live", kRowActionOptionIndex.Name());

@@ -90,11 +90,10 @@ void Install(coop::net::Session* s) {
 void Tick() {
     // A refused watch is settled dead from the start: Install said so once and nothing is left to wait on.
     if (g_registered && !g_settled && !g_refused) {
-        sg::ResolvePendingNames();
         if (sg::NameWatchLive(kRowFire, kTagFire)) {
             g_settled = true;
             UE_LOGI("salt_rocket_flight: the fire gate is live");
-        } else if (sg::NameWatchSettled(kRowFire, kTagFire)) {
+        } else {
             g_settled = true;
             UE_LOGE("salt_rocket_flight: the fire gate is dead -- a host rocket's flight is not driven");
         }

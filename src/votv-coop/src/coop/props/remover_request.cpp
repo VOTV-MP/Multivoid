@@ -308,11 +308,10 @@ void Install(coop::net::Session* session) {
 
 void Tick() {
     if (!g_settled && g_reg != Reg::Pending) {
-        if (g_reg == Reg::Registered) sg::ResolvePendingNames();
         if (g_reg == Reg::Registered && sg::NameWatchLive(kRowInit, kTag)) {
             g_settled = true;
             UE_LOGI("remover_request: the watch on %ls::%ls is live", kRowInit.Class(), kRowInit.Name());
-        } else if (g_reg == Reg::Refused || sg::NameWatchSettled(kRowInit, kTag)) {
+        } else {
             g_settled = true;
             UE_LOGE("remover_request: the watch on %ls::%ls is dead -- a client's remover runs natively and its "
                     "removal reaches the host as a destroy", kRowInit.Class(), kRowInit.Name());

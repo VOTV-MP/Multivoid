@@ -109,13 +109,9 @@ void EnsureWatches() {
     const uint64_t now = NowMs();
     if (now < g_nextLiveMs) return;
     g_nextLiveMs = now + 1000;
-    sg::ResolvePendingNames();
-    int live = 0, settled = 0;
-    for (int i = 0; i < kCount; ++i) {
+    int live = 0;
+    for (int i = 0; i < kCount; ++i)
         if (sg::NameWatchLive(*kWatches[i], kTagBase + i)) ++live;
-        if (sg::NameWatchSettled(*kWatches[i], kTagBase + i)) ++settled;
-    }
-    if (settled < kCount) return;
     g_liveSettled = true;
     UE_LOGI("[RADIO-TOWER] %s %d of %d watches LIVE", g_role, live, kCount);
     for (int i = 0; i < kCount; ++i)

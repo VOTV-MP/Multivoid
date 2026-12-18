@@ -132,11 +132,10 @@ void Install() {
         }
         return;
     }
-    SG::ResolvePendingNames();
     if (SG::NameWatchLive(kRowImpact, kTag)) {
         g_settled = true;
         UE_LOGI("impact_damage_probe: the comp_physicsImpact_C impactDamage watch is live");
-    } else if (SG::NameWatchSettled(kRowImpact, kTag)) {
+    } else {
         g_settled = true;
         UE_LOGE("impact_damage_probe: the impactDamage watch is dead -- no call is logged");
     }

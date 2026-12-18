@@ -229,7 +229,7 @@ void CheckWatch() {
         g_liveSaid = g_live = true;
         UE_LOGI("bury: the host's hole gate is live: a hole's BeginPlay");
         g_adopted = AdoptLiving();
-    } else if (sg::NameWatchSettled(kRowBegin, kTagBegin)) {   // dead for good: its name resolved into a full table, or the class has no such body
+    } else {   // dead for good: its name resolved into a full table, or the class has no such body
         g_liveSaid = true;
         UE_LOGE("bury: the host's hole gate is dead (resolved into a full table, or dirthole_C declares no ReceiveBeginPlay) -- the host tells no "
                 "hole to any client");

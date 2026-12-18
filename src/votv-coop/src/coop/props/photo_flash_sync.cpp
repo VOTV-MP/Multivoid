@@ -103,8 +103,6 @@ void Install(N::Session* session) {
 
 void Tick() {
     if (!g_watched || g_settled) return;
-    sg::ResolvePendingNames();
-    if (!sg::NameWatchSettled(kRowPhoto, kTag)) return;
     g_settled = true;
     if (sg::NameWatchLive(kRowPhoto, kTag)) UE_LOGI("photo_flash_sync: the watch on the gamemode's photo is live");
     else UE_LOGE("photo_flash_sync: the photo watch is not live -- a camera's shutter and flash are its taker's alone");

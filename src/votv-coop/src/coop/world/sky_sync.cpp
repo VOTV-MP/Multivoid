@@ -186,7 +186,6 @@ void QueueConnectBroadcastForSlot(int peerSlot) {
 }
 
 void Tick() {
-    sg::ResolvePendingNames();  // the eye gate's name, on the game thread
     if (!SKY::EnsureResolved()) return;
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->connected() || s->role() != coop::net::Role::Host) return;  // host broadcasts; client applies on receipt

@@ -89,9 +89,6 @@ void SettleWatches() {
             return;
         }
     }
-    sg::ResolvePendingNames();
-    for (const Watch& w : kWatches)
-        if (!sg::NameWatchSettled(*w.row, kTag)) return;
     g_watchesSettled = true;
     int live = 0;
     for (const Watch& w : kWatches) live += sg::NameWatchLive(*w.row, kTag) ? 1 : 0;

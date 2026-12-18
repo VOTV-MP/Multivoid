@@ -72,11 +72,10 @@ void Install(coop::net::Session* session) {
 
 void Tick() {
     if (g_settled || !g_registered) return;
-    sg::ResolvePendingNames();
     if (sg::NameWatchLive(kRowTimerTransformers, kTag)) {
         g_settled = true;
         UE_LOGI("power_decay: the decay tick's gate is live");
-    } else if (sg::NameWatchSettled(kRowTimerTransformers, kTag)) {
+    } else {
         g_settled = true;
         UE_LOGE("power_decay: the decay tick's gate is dead -- each peer rolls its own wear");
     }

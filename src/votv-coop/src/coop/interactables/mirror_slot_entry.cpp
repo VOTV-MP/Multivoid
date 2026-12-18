@@ -175,12 +175,11 @@ void Install(coop::net::Session* session) {
 
 void Tick() {
     if (g_settled || !g_registered) return;
-    sg::ResolvePendingNames();
     int live = 0, settled = 0;
     for (int i = 0; i < kEntryCount; ++i) {
         if (g_reg[i] == Reg::Refused) { ++settled; continue; }
         if (sg::NameWatchLive(*kEntries[i].row, kTagBase + i)) { ++live; ++settled; continue; }
-        if (sg::NameWatchSettled(*kEntries[i].row, kTagBase + i)) ++settled;
+        ++settled;
     }
     if (settled < kEntryCount) return;
     g_settled = true;

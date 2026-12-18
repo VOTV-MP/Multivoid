@@ -89,12 +89,11 @@ void Install(coop::net::Session* session) {
 }
 
 void Tick() {
-    sg::ResolvePendingNames();
     if (g_settled || g_reg == Reg::Pending) return;
     if (g_reg == Reg::Registered && sg::NameWatchLive(kRowRunTrigger, kTag)) {
         g_settled = true;
         UE_LOGI("[LIGHT-GROUP] the light group gate is live: runTrigger");
-    } else if (sg::PendingNameCount() == 0) {
+    } else {
         g_settled = true;
         UE_LOGE("[LIGHT-GROUP] the light group gate is dead (refused, or resolved into a full table) -- the group "
                 "lane cannot see runTrigger");

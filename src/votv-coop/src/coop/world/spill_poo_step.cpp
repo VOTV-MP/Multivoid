@@ -70,12 +70,9 @@ void TickPooStepWatch(bool host) {
         }
     }
     if (g_pooWatched && !g_pooSettled) {
-        sg::ResolvePendingNames();
-        if (sg::NameWatchSettled(kRowPooStep, kTagPooStep)) {
-            g_pooSettled = true;
-            if (!sg::NameWatchLive(kRowPooStep, kTagPooStep))
-                UE_LOGE("spill: the watch on prop_poo_C.steppedOn is not live -- a client's step on a poo leaves its splat there alone");
-        }
+        g_pooSettled = true;
+        if (!sg::NameWatchLive(kRowPooStep, kTagPooStep))
+            UE_LOGE("spill: the watch on prop_poo_C.steppedOn is not live -- a client's step on a poo leaves its splat there alone");
     }
 }
 

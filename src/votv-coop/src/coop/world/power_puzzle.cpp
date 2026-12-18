@@ -343,11 +343,10 @@ void Tick() {
         break;
     }
     if (g_settled || !g_registered) return;
-    sg::ResolvePendingNames();
     int live = 0, settled = 0;
     for (const WatchDef& w : kWatches) {
         if (sg::NameWatchLive(*w.row, w.tag)) ++live;
-        if (sg::NameWatchSettled(*w.row, w.tag)) ++settled;
+        ++settled;
     }
     if (live == kWatchCount) {
         g_settled = true;

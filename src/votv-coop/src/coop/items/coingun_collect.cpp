@@ -433,7 +433,6 @@ void internal::InstallCollect() {
                     kVerbNameCollect, kVerbCoinCollect);
         }
     }
-    sg::ResolvePendingNames();
 
     const ue_wrap::facts::Resolved collectFn = ue_wrap::facts::Resolve(kRowCoinCollectOverlap);
     if (!collectFn) return;   // retry next tick

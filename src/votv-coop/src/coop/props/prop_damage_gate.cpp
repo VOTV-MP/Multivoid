@@ -248,13 +248,12 @@ void Tick() {
     for (int i = 0; i < kRows; ++i) {
         if (g_settled[i] || g_reg[i] == Reg::Pending) continue;
         if (g_reg[i] == Reg::Registered && !resolved) {
-            sg::ResolvePendingNames();
             resolved = true;
         }
         if (g_reg[i] == Reg::Registered && sg::NameWatchLive(*kRowOf[i], kTag[i])) {
             g_settled[i] = true;
             UE_LOGI("prop_damage_gate: the comp_physicsImpact_C %s watch is live", kVerb[i]);
-        } else if (g_reg[i] == Reg::Refused || sg::NameWatchSettled(*kRowOf[i], kTag[i])) {
+        } else {
             g_settled[i] = true;
             UE_LOGE("prop_damage_gate: the %s watch is dead -- a client's %s on a prop or plant it does not author runs",
                     kVerb[i], kVerb[i]);

@@ -190,22 +190,14 @@ void Note(int verb, bool cancelled) {
 void Refresh() {
     const uint64_t ver = OI::ClassSetVersion();
     if (g_ws.valid && g_ws.ver == ver && (!g_ws.pending || g_ws.tick == g_tickNo)) return;
-    bool pending = false, live = true;
-    for (int i = 0; i < kScriptVerbs; ++i) {
-        if (!sg::NameWatchSettled(*kScripts[i], kTagVerb + i)) {
-            pending = true;
-            live = false;
-        } else if (live && !sg::NameWatchLive(*kScripts[i], kTagVerb + i)) {
-            live = false;
-        }
-    }
+    bool live = true;
+    for (int i = 0; i < kScriptVerbs; ++i)
+        if (live && !sg::NameWatchLive(*kScripts[i], kTagVerb + i)) live = false;
     for (int i = 0; i < kContactCount; ++i) {
-        const bool settled = sg::NameWatchSettled(*kContacts[i], kTagContact + i);
-        if (!settled) pending = true;
         if (g_armed && !g_contactArmed[i]) continue;
-        if (!settled || !sg::NameWatchLive(*kContacts[i], kTagContact + i)) live = false;
+        if (!sg::NameWatchLive(*kContacts[i], kTagContact + i)) live = false;
     }
-    g_ws = Watches{true, pending, live, ver, g_tickNo};
+    g_ws = Watches{true, false, live, ver, g_tickNo};
 }
 
 // Does the chain from `cls` up hold a class named like an armed one. The names are FNames (an index compare, no
@@ -371,7 +363,6 @@ void Tick() {
         TryHooks(++g_hookTries >= kHookTries);
         if (g_armed) ArmHooks(true);
     }
-    if (g_armed || !g_ws.valid || g_ws.pending) sg::ResolvePendingNames();
     Refresh();
     if (!g_liveSaid && Live()) {
         g_liveSaid = true;

@@ -267,7 +267,6 @@ void Tick() {
     if (!g_cleanWatched) g_cleanWatched = sg::WatchName(kRowClean, kTagGrimeClean, &OnLowerPre, &OnLowerPost);
     if (!g_fixWatched) g_fixWatched = sg::WatchName(kRowWallFixerFix, kTagGrimeFix, &OnLowerPre, &OnLowerPost);
     if (!g_replayWatched) g_replayWatched = sg::WatchName(kRowLoadObjects, kTagGrimeReplay, &OnLoadObjectsPre, nullptr);
-    sg::ResolvePendingNames();
     coop::grime_decal_host::Tick();
     coop::grime_decal_client::Tick();
 }

@@ -271,7 +271,6 @@ void Install(coop::net::Session* s) {
         if (g_dead[i]) dead = true;
         else if (!g_done[i]) pending = true;
     if (pending || dead) return;
-    SG::ResolvePendingNames();
     if (Live()) {
         g_liveLogged = true;
         UE_LOGI("[EXPLOSION] the explosion copy's parking watches are live");
@@ -280,7 +279,7 @@ void Install(coop::net::Session* s) {
     // A watch the gate settled dead (its class declares no such body, or declares it native) never goes live:
     // said once per row, and the per-tick scans stop.
     for (int i = 0; i < kHooks; ++i) {
-        if (!SG::NameWatchSettled(*kTable[i].row, kTable[i].tag) || SG::NameWatchLive(*kTable[i].row, kTable[i].tag))
+        if (SG::NameWatchLive(*kTable[i].row, kTable[i].tag))
             continue;
         g_settledDead = true;
         UE_LOGE("[EXPLOSION] the %s watch settled dead in the script gate%s", kTable[i].name, kNotApplied());

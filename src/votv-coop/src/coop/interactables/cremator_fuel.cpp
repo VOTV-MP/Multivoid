@@ -342,10 +342,8 @@ void Install(N::Session* session) {
 
 void Tick() {
     if (!g_watched || g_settled) return;
-    sg::ResolvePendingNames();
     int live = 0;
     for (const Watch& w : kWatches) {
-        if (!sg::NameWatchSettled(*w.row, w.tag)) return;
         if (sg::NameWatchLive(*w.row, w.tag)) ++live;
     }
     g_settled = true;

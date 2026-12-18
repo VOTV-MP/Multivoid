@@ -241,13 +241,12 @@ void Install(coop::net::Session* session) {
 }
 
 void Tick(coop::net::Session& session) {
-    sg::ResolvePendingNames();
     if (!g_settled) {
         if (g_reg == Reg::Registered && sg::NameWatchLive(kRowPress, kTagPress) &&
             sg::NameWatchLive(kRowIgnore, kTagIgnore)) {
             g_settled = true;
             UE_LOGI("[CARGO-LIFT] the cargo lift press gate is live");
-        } else if (g_reg != Reg::Pending && sg::PendingNameCount() == 0) {
+        } else if (g_reg != Reg::Pending) {
             g_settled = true;
             UE_LOGE("[CARGO-LIFT] the cargo lift press gate is dead -- the lift's press runs only where it is made");
         }

@@ -177,10 +177,7 @@ bool P3aWatchFix() {
     if (g_settled) return true;
     if (!g_registered) g_registered = SG::WatchName(kRowFix, kFixTag, &OnFixPre, nullptr);
     if (!g_registered) g_settled = SG::IsInstalled();   // refused for good: said by the gate
-    else {
-        SG::ResolvePendingNames();
-        g_settled = SG::NameWatchLive(kRowFix, kFixTag) || SG::NameWatchSettled(kRowFix, kFixTag);
-    }
+    else g_settled = true;
     if (g_settled) Info("p3 watch customWall_C::fix: %s", SG::NameWatchLive(kRowFix, kFixTag) ? "live" : "dead");
     return g_settled;
 }

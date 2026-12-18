@@ -397,21 +397,16 @@ void Register() {
             UE_LOGE("desk_ping: the gate took no watch on %ls::%ls -- %s", w.row->Class(), w.row->Name(), w.loss);
         }
     }
-    sg::ResolvePendingNames();
-    bool settled = true;
     for (int i = 0; i < kWatchCount; ++i) {
         PingWatch& w = g_watches[i];
         if (w.dead || g_live[i]) continue;
         if (sg::NameWatchLive(*w.row, w.tag)) {
             g_live[i] = true;
-        } else if (sg::NameWatchSettled(*w.row, w.tag)) {
+        } else {
             w.dead = true;
             UE_LOGE("desk_ping: the watch on %ls::%ls settled dead -- %s", w.row->Class(), w.row->Name(), w.loss);
-        } else {
-            settled = false;
         }
     }
-    if (!settled) return;
     g_settled = true;
     UE_LOGI("desk_ping: the ping lane's watches settled (verdict %d, coordinate process %d, log %d, sound %d, "
             "insta-catch %d live)", g_live[kWatchVerdict], g_live[kWatchProcess], g_live[kWatchLogLine],

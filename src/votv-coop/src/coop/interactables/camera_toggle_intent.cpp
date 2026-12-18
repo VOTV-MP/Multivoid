@@ -368,7 +368,6 @@ void Install(coop::net::Session* session) {
 }
 
 void Tick(coop::net::Session& session) {
-    sg::ResolvePendingNames();
     if (!g_settled) {
         int live = 0, pending = 0;
         for (int i = 0; i < kWatchCount; ++i) {
@@ -378,7 +377,7 @@ void Tick(coop::net::Session& session) {
         if (live == kWatchCount) {
             g_settled = true;
             UE_LOGI("[CAMERA-INTENT] the camera press gates are live: use, light button and cursed tick");
-        } else if (pending == 0 && sg::PendingNameCount() == 0) {
+        } else if (pending == 0) {
             g_settled = true;
             UE_LOGE("[CAMERA-INTENT] %d of %d camera press gates are dead (refused, or resolved into a full table) "
                     "-- those presses run only where they are made", kWatchCount - live, kWatchCount);

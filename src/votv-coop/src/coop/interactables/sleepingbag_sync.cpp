@@ -177,7 +177,6 @@ void Install(coop::net::Session* session) {
 void Tick(coop::net::Session& session) {
     RegisterWatches();
     if (!g_saidLive) {
-        SG::ResolvePendingNames();
         if (g_actionWatch && SG::NameWatchLive(kRowAction, kTagAction)) {
             g_saidLive = true;
             UE_LOGI("sleepingbag_sync: the bag's and the bunk mattress's action presses are watched");

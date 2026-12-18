@@ -215,18 +215,14 @@ void Install(coop::net::Session* session) {
 }
 
 void Tick() {
-    // Driven until the watch settles, live or dead for good, and said once either way.
+    // Said once, live or dead, when the watch is first seen taken.
     if (!g_settled && g_watched) {
-        sg::ResolvePendingNames();
-        if (sg::NameWatchSettled(kRowGenerteHashcode, kTagRoll)) {
-            g_settled = true;
-            if (sg::NameWatchLive(kRowGenerteHashcode, kTagRoll))
-                UE_LOGI("dish_hashcode_sync: generteHashcode is watched -- a host sends the codes, a client "
-                        "refuses its own");
-            else
-                UE_LOGE("dish_hashcode_sync: the generteHashcode watch died at its name's resolve -- the codes do "
-                        "not cross");
-        }
+        g_settled = true;
+        if (sg::NameWatchLive(kRowGenerteHashcode, kTagRoll))
+            UE_LOGI("dish_hashcode_sync: generteHashcode is watched -- a host sends the codes, a client "
+                    "refuses its own");
+        else
+            UE_LOGE("dish_hashcode_sync: the generteHashcode watch is dead -- the codes do not cross");
     }
     if (auto* s = SessionIf(coop::net::Role::Host)) TickHost(s);
     else if (SessionIf(coop::net::Role::Client)) TickClient();

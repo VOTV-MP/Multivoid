@@ -232,13 +232,11 @@ void Tick() {
     coop::net::Session* s = RunningSession();
     if (!s) return;
     if (!g_settled) {
-        // Asked until the gate has settled every name watch: a watch refused at registration or dead in a
-        // full table never goes live, and asking after that would walk the table every tick.
-        sg::ResolvePendingNames();
+        // Said once: a watch refused at registration, or judged dead, never goes live.
         if (g_watched && sg::NameWatchLive(kRowOpen, kTagLid)) {
             g_settled = true;
             UE_LOGI("portable_pc_lid: the lid's writer is watched at the script-body gate");
-        } else if (!g_watched || sg::PendingNameCount() == 0) {
+        } else {
             g_settled = true;
             UE_LOGW("portable_pc_lid: the lid's writer is NOT watched -- a lid change is not sent");
         }

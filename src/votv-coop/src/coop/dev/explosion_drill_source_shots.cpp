@@ -103,8 +103,6 @@ void EnsureWatch() {
         }
     }
     if (!g_watched) return;
-    SG::ResolvePendingNames();
-    if (!SG::NameWatchSettled(kRowShotsFire, kTag)) return;
     if (SG::NameWatchLive(kRowShotsFire, kTag)) {
         g_live = true;
         return;

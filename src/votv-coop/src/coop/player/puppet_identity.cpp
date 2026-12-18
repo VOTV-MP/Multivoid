@@ -295,16 +295,14 @@ void OnPuppetCount(int count) {
 }
 
 void Settle() {
-    sg::ResolvePendingNames();
     // It waits on the process-wide pending count; that only delays the settle line, never a row's behaviour.
     // At no pending name every watch is live or dead for good (script_gate.h), so the walk below waits for that
     // instead of running each frame a name still waits for its FName.
-    if (sg::PendingNameCount() != 0) return;
     int live = 0, settled = 0;
     for (int i = 0; i < kWatchCount; ++i) {
         if (g_reg[i] == Reg::Refused) { ++settled; continue; }
         if (sg::NameWatchLive(*kWatches[i].row, kPiTagBase + i)) { ++live; ++settled; continue; }
-        if (sg::NameWatchSettled(*kWatches[i].row, kPiTagBase + i)) ++settled;
+        ++settled;
     }
     if (settled < kWatchCount) return;
     g_live = live;

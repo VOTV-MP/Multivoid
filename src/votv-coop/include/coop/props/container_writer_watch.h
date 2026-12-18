@@ -17,8 +17,7 @@ namespace coop::props::container_writer_watch {
 // Hands the watch the session its callbacks read the role and the connection from.
 void Install(coop::net::Session* session);
 
-// Registers the watches until the gate has taken them; one failure line per process. The name
-// resolve itself (script_gate::ResolvePendingNames) belongs to the caller's tick. Game thread.
+// Registers the watches until the gate has taken them; one failure line per process. Game thread.
 void Tick();
 
 // Session end: the first-entry latch is per session.

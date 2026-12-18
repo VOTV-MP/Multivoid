@@ -98,8 +98,6 @@ bool WatchSettled() {
         return false;
     }
     if (!g_settled) {
-        sg::ResolvePendingNames();
-        if (!sg::NameWatchSettled(kRowTick, kTag)) return false;
         g_settled = true;
         if (!sg::NameWatchLive(kRowTick, kTag)) {
             g_dead = true;
@@ -121,8 +119,6 @@ bool AlcWatchSettled() {
         }
     }
     if (!g_alcSettled) {
-        sg::ResolvePendingNames();
-        if (!sg::NameWatchSettled(kRowAlc, kTagAlc)) return false;
         g_alcSettled = true;
         if (!sg::NameWatchLive(kRowAlc, kTagAlc)) {
             g_alcDead = true;

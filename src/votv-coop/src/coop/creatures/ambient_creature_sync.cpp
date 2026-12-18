@@ -41,7 +41,6 @@ constexpr int kTag = 0x41435452;  // 'ACTR'
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 bool g_watchTaken = false;
-bool g_namesSettled = false;
 
 // HOST: each tree this lane knows, by the actor; its element, what it last sent, and whether it must send.
 struct Tree {
@@ -240,12 +239,6 @@ void Install(coop::net::Session* session) {
 void Tick() {
     coop::net::Session* s = g_session.load();
     if (!s) return;
-    if (g_watchTaken && !g_namesSettled) {
-        SG::ResolvePendingNames();
-        g_namesSettled = SG::NameWatchSettled(kRowOnLandedWalkingTree, kTag);
-        if (g_namesSettled && !SG::NameWatchLive(kRowOnLandedWalkingTree, kTag))
-            UE_LOGE("ambient_creature_sync: the watch on a walking tree's landing is dead -- a landing reaches no mirror");
-    }
     g_events.clear();
     AB::Drain(AB::Bit(AB::Class::Tree), g_events);
     if (s->role() == coop::net::Role::Host) HostTick(*s);

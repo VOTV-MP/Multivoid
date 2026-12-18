@@ -74,7 +74,6 @@ bool Watch() {
     for (size_t i = 0; i < PS::kBrainRowCount; ++i)
         if (!g_watched[i]) g_watched[i] = sg::WatchName(PS::BrainRow(i), kTagBodyBase + static_cast<int>(i), nullptr, &OnBodyRan);
     if (!g_notifyWatched) g_notifyWatched = sg::WatchName(kRowNotifyBegin, kTagNotifyBegin, nullptr, &OnNotifyBeginPost);
-    sg::ResolvePendingNames();
     for (size_t i = 0; i < PS::kBrainRowCount; ++i)
         if (!g_watched[i] || !sg::NameWatchLive(PS::BrainRow(i), kTagBodyBase + static_cast<int>(i))) return false;
     if (!g_notifyWatched || !sg::NameWatchLive(kRowNotifyBegin, kTagNotifyBegin)) return false;

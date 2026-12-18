@@ -95,39 +95,21 @@ bool Unwatch(const facts::Resolved& fn, int tag, PreFn pre, PostFn post);
 // chain in the callback, comparing names up the super chain, since a class can be a new object in every
 // world. Keyed on names, a watch is registered once and matches every incarnation of its class. The class
 // is matched by its short name, where UE4SS matches a hooked function's whole outer path: two loaded
-// classes of one name would both match. Another mode is refused, logged. False, and no retry mends it,
-// for a watch dead for good (its class does not declare the function: it stays dead, ask NameWatchSettled)
-// or a full table (the watch list, at its cap, logged once); true for a registered or re-enabled watch,
-// live only once NameWatchLive says so. Any thread.
+// classes of one name would both match. Another mode is refused, logged.
+
+// The names are minted at the call, so a watch is settled when WatchName returns: true is LIVE, false is refused for
+// good (another mode, a full table, a gate not installed, names that did not mint, a watch already dead); no retry
+// mends it. A Declared watch's class is asked once loaded, by a posted task; one lacking the function, or declaring
+// it native, marks the watch dead, logged, and NameWatchLive then reads false. Any thread.
 bool WatchName(const facts::Function& row, int tag, PreFn pre, PostFn post);
 
-// A name watch is inert until ResolvePendingNames has run on the game thread; registration posts one
-// attempt and a game-thread tick drives the rest. The name resolves whatever it spells, since the
-// constructor adds it, so a Declared row's class is asked too, at the resolve when it is loaded, else
-// when the class set next moves: one that declares no such function, or declares it native, kills the
-// watch, logged.
-void ResolvePendingNames();
-
-// Retire a name watch given its row, tag and callbacks; false when none matches. Its slot stays keyed, so
-// the probe chain stays walkable and it still counts against the table's capacity; one retired while its
-// name was pending is given its disabled entry at the resolve, so watching it again re-enables it. Any
-// thread.
+// Retire a name watch given its row, tag and callbacks; false when none matches. Its keyed slot stays, so the
+// probe chain stays walkable and it still counts against the table's capacity, and watching it again
+// re-enables it. Any thread.
 bool UnwatchName(const facts::Function& row, int tag, PreFn pre, PostFn post);
 
-// Is that name watch LIVE -- registered AND its names resolved, so the gate really will intercept?
-// WatchName returns true the moment it registers, so a consumer that publishes its own readiness asks
-// this instead. Any thread.
+// Is that name watch LIVE: registered, enabled, and not judged dead? One hash lookup, no lock. Any thread.
 bool NameWatchLive(const facts::Function& row, int tag);
-
-// Has it SETTLED: live, or dead for good because its class declares no such function (logged by the
-// gate)? A consumer waiting on a watch asks this, so a dead watch
-// cannot hold it back for ever; NameWatchLive tells the two apart. Any thread.
-bool NameWatchSettled(const facts::Function& row, int tag);
-
-// How many registered name watches still wait for their FName. At 0 every name watch is settled:
-// live, or dead for good because its class declares no such function (the gate logs which). A
-// consumer re-counting its own watches can stop there. Any thread.
-int PendingNameCount();
 
 // Every enabled watch: an exact one by its function (name and class null), a name watch by its literals
 // (function null). For coop/dev/dependency_dump's equivalence record; game thread.

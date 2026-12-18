@@ -461,8 +461,6 @@ void SettleWatches() {
             return;
         }
     }
-    sg::ResolvePendingNames();
-    if (!sg::NameWatchSettled(kRowTransfer, kTagTransfer)) return;
     g_watchSettled = true;
     if (sg::NameWatchLive(kRowTransfer, kTagTransfer)) UE_LOGI("bucket_sync: the watch on %ls is live", kRowTransfer.Name());
     else UE_LOGE("bucket_sync: the watch on %ls settled dead -- the host's own bag transfer is not told", kRowTransfer.Name());

@@ -296,7 +296,6 @@ struct Watch {
     int            tag;
     sg::PreFn      pre;
     bool           registered = false;
-    bool           settled = false;
 };
 Watch g_watches[] = {
     {&kRowBreakServer, kTagBreak, &OnBreakPre},
@@ -308,30 +307,19 @@ bool g_watchesSettled = false;
 
 void DriveWatches() {
     if (g_watchesSettled) return;
-    sg::ResolvePendingNames();
-    bool all = true;
+    g_watchesSettled = true;
     for (Watch& w : g_watches) {
-        if (w.settled) continue;
+        w.registered = sg::WatchName(*w.row, w.tag, w.pre, nullptr);
         if (!w.registered) {
-            w.registered = sg::WatchName(*w.row, w.tag, w.pre, nullptr);
-            if (!w.registered) {
-                w.settled = true;
-                UE_LOGE("serverbox_sync: the gate took no watch on %ls::%ls -- a client authors that verb",
-                        w.row->Class(), w.row->Name());
-                continue;
-            }
-        }
-        if (sg::NameWatchSettled(*w.row, w.tag)) {
-            w.settled = true;
-            if (sg::NameWatchLive(*w.row, w.tag)) UE_LOGI("serverbox_sync: the watch on %ls::%ls is live",
-                                                           w.row->Class(), w.row->Name());
-            else UE_LOGE("serverbox_sync: the watch on %ls::%ls settled dead -- a client authors that verb",
-                         w.row->Class(), w.row->Name());
+            UE_LOGE("serverbox_sync: the gate took no watch on %ls::%ls -- a client authors that verb",
+                    w.row->Class(), w.row->Name());
             continue;
         }
-        all = false;
+        if (sg::NameWatchLive(*w.row, w.tag)) UE_LOGI("serverbox_sync: the watch on %ls::%ls is live",
+                                                       w.row->Class(), w.row->Name());
+        else UE_LOGE("serverbox_sync: the watch on %ls::%ls is dead -- a client authors that verb",
+                     w.row->Class(), w.row->Name());
     }
-    g_watchesSettled = all;
 }
 
 }  // namespace

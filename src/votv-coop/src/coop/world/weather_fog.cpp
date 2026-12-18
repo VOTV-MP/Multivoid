@@ -246,7 +246,6 @@ void OnFogGraphPost(const sg::Call& call) {
 bool HostFogRolled(void* actor) {
     if (!actor || !R::IsLive(actor)) return false;
     if (EarlyAnnounce() || g_hostRolled.Is(actor)) return true;
-    if (!sg::NameWatchSettled(kRowFogGraph, kFogGraphTag)) return false;
     return !sg::NameWatchLive(kRowFogGraph, kFogGraphTag);
 }
 
@@ -292,7 +291,7 @@ bool Install(bool isHost) {
     // host without re-registration.
     g_isClient.store(!isHost, std::memory_order_release);
     if (!g_ghostWatch && sg::WatchName(kRowSpawnGhost, kGhostTag, &OnSpawnGhostPre, nullptr)) g_ghostWatch = true;
-    if (g_ghostWatch && !g_ghostSettledSaid && sg::NameWatchSettled(kRowSpawnGhost, kGhostTag)) {   // registered is not live
+    if (g_ghostWatch && !g_ghostSettledSaid) {   // registered is not live
         g_ghostSettledSaid = true;
         if (!sg::NameWatchLive(kRowSpawnGhost, kGhostTag))
             UE_LOGE("weather_fog: the watch on blackFog_C spawnGhost is dead -- a client's own black fog spawns its eyes");

@@ -372,8 +372,7 @@ void Tick() {
     // The table's version is read each tick, as cord_sync, garbage_bin_sync, woodchipper_sync and glowstick_struck read it
     // for the keys they wait on (src/coop/interactables/cord_sync.cpp): the index offers no callback for it.
     const uint64_t v = KI::Version();
-    // A gone that waits for the nail watch is asked again when the watch settles: the gate offers no callback for it, only
-    // the settled answer (ue_wrap::script_gate::NameWatchSettled), a read of a flag.
+    // A gone that waits for the nail watch is asked again when the watch settles (C13-3 group 5b).
     const bool watchSettled = coop::building_join::NailWatchSettled();
     const bool last = g_endSeen && coop::join_membership_sweep::HasLoadTailQuiesced();
     if (v == g_triedVersion && watchSettled == g_triedWatch && !last) return;

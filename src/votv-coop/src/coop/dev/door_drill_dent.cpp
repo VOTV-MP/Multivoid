@@ -253,8 +253,6 @@ void HostTick(coop::net::Session& s, Arm arm) {
             g_swingWatched = sg::WatchName(kRowSwingEnd, kTagSwingEnd, nullptr, &OnSwingEndPost);
             if (!g_swingWatched) return Abort(arm, "the swing-end watch was refused");
         }
-        sg::ResolvePendingNames();
-        if (arm == Arm::DentSwing && !sg::NameWatchSettled(kRowSwingEnd, kTagSwingEnd)) return;
         if (arm == Arm::DentSwing && !sg::NameWatchLive(kRowSwingEnd, kTagSwingEnd))
             return Abort(arm, "the swing-end watch is not live");
         SetPhase(Phase::Stage);

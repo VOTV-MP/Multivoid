@@ -234,10 +234,9 @@ void ArmPaintWatch() {
 }
 
 bool PaintWatchReady() {
-    SG::ResolvePendingNames();
     for (size_t i = 0; i < PP::kPieceCount; ++i) {
         const auto& row = PP::PaintRow(static_cast<PP::Piece>(i));
-        if (!SG::NameWatchSettled(row, kTagBase + static_cast<int>(i)) || !SG::NameWatchLive(row, kTagBase + static_cast<int>(i)))
+        if (!SG::NameWatchLive(row, kTagBase + static_cast<int>(i)))
             return false;
     }
     return true;

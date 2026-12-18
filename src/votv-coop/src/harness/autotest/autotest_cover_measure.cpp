@@ -132,13 +132,6 @@ void Start() {
                     sg::WatchName(kRowDoorEnd, kTagDoorEnd, nullptr, &DoorEndPost) &&
                     sg::WatchName(kRowOpenDoor, kTagOpenDoor, &OpenDoorPre, &OpenDoorPost);
     UE_LOGI("[COVER-MEASURE] watches registered (ok=%d)", ok ? 1 : 0);
-    for (int i = 0; i < 100 && sg::PendingNameCount() > 0; ++i) {
-        ue_wrap::game_thread::RunAndWait([](std::atomic<int>& d) {
-            sg::ResolvePendingNames();
-            d.store(1);
-        });
-        ::Sleep(100);
-    }
     UE_LOGI("[COVER-MEASURE] watches live: updPanels=%d overlap=%d resetUnscrew=%d sawSound=%d doorEnd=%d openDoor=%d",
             sg::NameWatchLive(kRowUpdPanels, kTagUpd) ? 1 : 0, sg::NameWatchLive(kRowDeskOverlap, kTagOverlap) ? 1 : 0,
             sg::NameWatchLive(kRowResetUnscrew, kTagReset) ? 1 : 0, sg::NameWatchLive(kRowSawSound, kTagSaw) ? 1 : 0,

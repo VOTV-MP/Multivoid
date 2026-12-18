@@ -391,7 +391,6 @@ void Tick() {
 
     cww::Tick();
     ca::Tick();
-    sg::ResolvePendingNames();
     ct::Flush();   // closes a burst's refusal window; cheap with none open
 
     if (!g_announced) {

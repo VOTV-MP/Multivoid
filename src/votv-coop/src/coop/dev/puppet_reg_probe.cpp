@@ -139,8 +139,6 @@ void Tick() {
     if (s_state == 0) s_state = Arm() ? 1 : -1;
     if (s_state < 0) return;
     if (s_state == 1) {
-        sg::ResolvePendingNames();
-        if (!sg::NameWatchSettled(kRowBeginPlay, kTag)) return;
         s_state = 2;
         if (!sg::NameWatchLive(kRowBeginPlay, kTag))
             UE_LOGE("puppet_reg_probe: the begin-play watch is dead -- every puppet will read ABANDONED");

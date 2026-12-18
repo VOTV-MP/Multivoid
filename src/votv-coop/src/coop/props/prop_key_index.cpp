@@ -90,7 +90,6 @@ bool g_deadSaid = false;
 // The install cannot index: a watch or the listener refused, or a watch dead for good. Read off the game thread
 // by the session start's refusal.
 std::atomic<bool> g_unavailable{false};
-bool g_namesSettled = false;  // all four watches live or dead for good
 bool g_staleParkSaid = false;
 bool g_findPendingSaid = false;  // the first Find that met Pending this session is named
 bool g_forgotOne = false;        // [dev] key_index_forget_one: done for this session
@@ -508,10 +507,9 @@ void ForgetOneIfAsked() {
 // ---- the session ----
 
 bool WatchLive(const ue_wrap::facts::Function& row) { return SG::NameWatchLive(row, kTag); }
-// Dead for good: settled and not live once no name is still resolving (a placeholder can read settled
-// while its live entry is still resolving).
+// Dead for good: a watch is live or dead from its registration.
 bool WatchDead(const ue_wrap::facts::Function& row) {
-    return SG::PendingNameCount() == 0 && SG::NameWatchSettled(row, kTag) && !SG::NameWatchLive(row, kTag);
+    return !SG::NameWatchLive(row, kTag);
 }
 
 // [dev] key_index_seed_hold_sec: the session's seed waits that long from Begin, so the index is not Live and a
@@ -630,13 +628,6 @@ void Install() {
     RegisterLane(Lane::Building, &ue_wrap::prop::IsClassBuildPiece, &ue_wrap::prop::PieceRootsEpoch);
     if (g_installed) {
         EnsureListening();   // a refused add (a drain was running) is retried by this tick
-        // A name watch resolves on the game thread when someone drives it; until all four have settled
-        // (live, or dead for good), this tick does.
-        if (!g_namesSettled) {
-            SG::ResolvePendingNames();
-            g_namesSettled = SG::NameWatchSettled(kRowInit, kTag) && SG::NameWatchSettled(kRowSetKey, kTag) &&
-                             SG::NameWatchSettled(kRowGetKey, kTag) && SG::NameWatchSettled(kRowLoadData, kTag);
-        }
         return;
     }
     if (!SG::IsInstalled()) return;

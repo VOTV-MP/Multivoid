@@ -32,8 +32,8 @@ namespace coop::woodchipper_gate {
 
 // Register the watches, once for the process, ahead of a joining client's world load: its chippers tick from that
 // world's first frame. A watch that did not register is said in one ERROR line. The refusal reads the session
-// spawn_authority holds, so spawn_authority::Install runs first, at the same call site. Each watch is live once the
-// game thread resolves its names (script_gate::ResolvePendingNames, driven by the lanes' ticks). Any thread.
+// spawn_authority holds, so spawn_authority::Install runs first, at the same call site. Each watch is live at its
+// registration (script_gate::WatchName). Any thread.
 void Install(coop::net::Session* session);
 
 // Once the registered watches have all settled (their names resolved, the class asked), a row that settled dead is said

@@ -446,7 +446,6 @@ void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
     if (!g_watched) g_watched = SG::WatchName(kRowBoxOverlap, kTag, nullptr, &OnOverlapPost);
     if (g_watched && !g_live) {
-        SG::ResolvePendingNames();
         if (SG::NameWatchLive(kRowBoxOverlap, kTag)) {
             g_live = true;
             UE_LOGI("vent_crawler: a crawl's start is seen at the crawler's box overlap (a script-gate watch)");

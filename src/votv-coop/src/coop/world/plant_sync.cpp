@@ -403,8 +403,6 @@ void SettleWatch() {
             return;
         }
     }
-    SG::ResolvePendingNames();
-    if (!SG::NameWatchSettled(kRowAction, kActionTag)) return;
     g_watchSettled = true;
     if (SG::NameWatchLive(kRowAction, kActionTag)) UE_LOGI("plant_sync: the harvest watch on %ls is live", kRowAction.Name());
     else UE_LOGE("plant_sync: the harvest watch on %ls settled dead -- a client's crop harvest stays on its own screen",

@@ -181,29 +181,18 @@ bool g_watchesSettled = false;
 
 void DriveWatches() {
     if (g_watchesSettled) return;
-    sg::ResolvePendingNames();
-    bool all = true;
+    g_watchesSettled = true;
     for (Watch& w : g_watches) {
-        if (w.settled) continue;
+        w.registered = sg::WatchName(*w.row, w.tag, w.pre, w.post);
         if (!w.registered) {
-            w.registered = sg::WatchName(*w.row, w.tag, w.pre, w.post);
-            if (!w.registered) {
-                w.settled = true;
-                UE_LOGE("download_arm: the gate took no watch on %ls::%ls -- that half of the machine is not the host's",
-                        w.row->Class(), w.row->Name());
-                continue;
-            }
-        }
-        if (sg::NameWatchSettled(*w.row, w.tag)) {
-            w.settled = true;
-            if (sg::NameWatchLive(*w.row, w.tag)) UE_LOGI("download_arm: the watch on %ls::%ls is live", w.row->Class(), w.row->Name());
-            else UE_LOGE("download_arm: the watch on %ls::%ls settled dead -- that half of the machine is not the host's",
-                         w.row->Class(), w.row->Name());
+            UE_LOGE("download_arm: the gate took no watch on %ls::%ls -- that half of the machine is not the host's",
+                    w.row->Class(), w.row->Name());
             continue;
         }
-        all = false;
+        if (sg::NameWatchLive(*w.row, w.tag)) UE_LOGI("download_arm: the watch on %ls::%ls is live", w.row->Class(), w.row->Name());
+        else UE_LOGE("download_arm: the watch on %ls::%ls is dead -- that half of the machine is not the host's",
+                     w.row->Class(), w.row->Name());
     }
-    g_watchesSettled = all;
 }
 
 void ReplayArm(float decoded, int32_t polarity) {

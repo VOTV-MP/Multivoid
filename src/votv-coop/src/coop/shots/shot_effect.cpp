@@ -58,7 +58,7 @@ void*   g_addFn = nullptr;            // Actor.AddComponent's UFunction
 int32_t g_offTemplateName = -1, g_offTemplateContext = -1;
 bool    g_preLive = false, g_preGaveUp = false;
 bool    g_cookRegistered = false, g_cookLive = false, g_cookGaveUp = false;
-int     g_preTries = 0, g_cookTries = 0, g_cookRounds = 0;
+int     g_preTries = 0, g_cookTries = 0;
 uint64_t g_nextTryMs = 0;
 
 // The windows the bodies of effect rows' items open, a small stack: one body can run inside another (an item used from a
@@ -417,16 +417,12 @@ void Install(coop::net::Session* s) {
             }
         }
         if (g_cookRegistered) {
-            SG::ResolvePendingNames();
             if (SG::NameWatchLive(kRowCookFired, kTagCook)) {
                 g_cookLive = true;
                 UE_LOGI("shots: the cookinator's fired watch is live");
-            } else if (SG::NameWatchSettled(kRowCookFired, kTagCook)) {
+            } else {
                 g_cookGaveUp = true;
                 UE_LOGE("shots: the cookinator's fired watch gave up: it settled dead in the script gate");
-            } else if (++g_cookRounds >= kMaxResolveTries) {
-                g_cookGaveUp = true;
-                UE_LOGE("shots: the cookinator's fired watch gave up: neither live nor settled after %d rounds", kMaxResolveTries);
             }
         }
     }

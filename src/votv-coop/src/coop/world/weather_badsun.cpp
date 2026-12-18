@@ -189,7 +189,6 @@ void SayWatch(Watch& w, bool classMoved) {
     if (w.said) return;
     bool justSettled = false;
     if (!w.settled) {
-        if (!sg::NameWatchSettled(*w.row, w.tag)) return;
         w.settled = true;
         justSettled = true;
     }
@@ -254,7 +253,6 @@ void Tick() {
     const uint64_t version = ue_wrap::object_index::ClassSetVersion();
     const bool classMoved = !g_seenVersionValid || version != g_seenVersion;
     // The gate judges a watch's class inside this resolve, so a moved class set runs it for a settled watch too.
-    if (!g_spawnWatch.settled || !g_removeWatch.settled || classMoved) sg::ResolvePendingNames();
     SayWatch(g_spawnWatch, classMoved);
     SayWatch(g_removeWatch, classMoved);
     g_seenVersionValid = true;

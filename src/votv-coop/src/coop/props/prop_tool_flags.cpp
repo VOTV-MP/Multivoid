@@ -537,11 +537,10 @@ void Tick() {
     const uint64_t tickNow = ::GetTickCount64();
     if (!g_settled && g_reg != Reg::Pending && tickNow - sSettleTryAt >= 1000) {
         sSettleTryAt = tickNow;
-        if (g_reg == Reg::Registered) sg::ResolvePendingNames();
         if (g_reg == Reg::Registered && sg::NameWatchLive(kRowInit, kTag)) {
             g_settled = true;
             UE_LOGI("prop_tool_flags: the watch on %ls::%ls is live", kRowInit.Class(), kRowInit.Name());
-        } else if (g_reg == Reg::Refused || sg::NameWatchSettled(kRowInit, kTag)) {
+        } else {
             g_settled = true;
             UE_LOGE("prop_tool_flags: the watch on %ls::%ls is dead -- a client's properties tool runs natively and "
                     "changes its own copy alone", kRowInit.Class(), kRowInit.Name());

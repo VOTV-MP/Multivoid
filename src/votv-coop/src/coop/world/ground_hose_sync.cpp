@@ -106,11 +106,7 @@ void OnEndPlay(void* actor, ue_wrap::actor_end_play::Reason reason) {
 
 void SettleWatch() {
     if (!g_installed || g_watchSettled) return;
-    sg::ResolvePendingNames();
     const bool taken = g_watchTaken;
-    if (taken && !(sg::NameWatchSettled(kRowFinish, kTagFinish) && sg::NameWatchSettled(kRowDetach, kTagDetach) &&
-                   sg::NameWatchSettled(kRowGen, kTagGen)))
-        return;
     g_watchSettled = true;
     if (taken && sg::NameWatchLive(kRowFinish, kTagFinish) && sg::NameWatchLive(kRowDetach, kTagDetach) &&
         sg::NameWatchLive(kRowGen, kTagGen))

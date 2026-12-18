@@ -329,7 +329,6 @@ void Install(coop::net::Session* session) {
     // per-frame game-thread tick, which runs at the menu too, costs one reflected call per frame
     // while the name is pending, and stops for good once the watch is live.
     if (!g_seamLive.load(std::memory_order_acquire)) {
-        sg::ResolvePendingNames();
         if (sg::NameWatchLive(kRowLoadLevel, kLoadLevelTag)) {
             g_seamLive.store(true, std::memory_order_release);
             UE_LOGI("run_end_travel: the watch on lib_C::%ls is LIVE -- from here a run-ending "

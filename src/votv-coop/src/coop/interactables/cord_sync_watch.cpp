@@ -219,12 +219,11 @@ void InstallWatches() {
 // A refused watch is settled dead from the start (Install said so once); the rest settle at the gate's name resolve.
 void TickWatches() {
     if (g_settled || !g_registered) return;
-    sg::ResolvePendingNames();
     int live = 0, settled = g_refusedCount;
     for (int i = 0; i < kWatchCount; ++i) {
         if (g_refused[i]) continue;
         if (sg::NameWatchLive(*kWatches[i].row, kWatches[i].tag)) ++live;
-        if (sg::NameWatchSettled(*kWatches[i].row, kWatches[i].tag)) ++settled;
+        ++settled;
     }
     if (live == kWatchCount) {
         g_settled = true;

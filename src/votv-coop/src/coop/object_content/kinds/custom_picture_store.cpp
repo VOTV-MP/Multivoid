@@ -139,7 +139,6 @@ void EnsureWatch() {
     if (g_watched) return;
     g_watched = SG::WatchName(MGP::ImportAssetsRow(), kTag, nullptr, &OnImportAssetsPost);
     if (!g_watched) UE_LOGE("custom_picture: the watch on importAssets was refused -- a refresh of the picture lists drops every picture");
-    SG::ResolvePendingNames();
 }
 
 }  // namespace

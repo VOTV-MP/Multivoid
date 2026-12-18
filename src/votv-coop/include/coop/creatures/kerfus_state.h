@@ -28,9 +28,6 @@ namespace coop::kerfus_state {
 // Game thread.
 void Install(coop::net::Session* session);
 
-// Per tick: settle the host's tick watch (it says once that the watch is live).
-void Tick();
-
 // HOST: a peer's world came up -- send it every Kerfus's state. Game thread.
 void OnPeerWorldReady(int slot);
 

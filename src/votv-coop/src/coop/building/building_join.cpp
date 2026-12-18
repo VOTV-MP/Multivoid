@@ -13,7 +13,7 @@
 #include "ue_wrap/actors/nail.h"  // IsNailClass
 #include "ue_wrap/actors/prop.h"           // GetInteractableKeyString
 #include "ue_wrap/core/game_thread.h"
-#include "ue_wrap/core/class_reask.h"
+
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
@@ -137,7 +137,8 @@ SG::Verdict OnNailDestroyedPre(const SG::Call&) {
 }
 
 // A piece is waiting on the watch to settle: its poll runs every tick until it has.
-bool g_watchWanted = false;
+// C13-3 group 5b: the nail watch was taken, so it is settled (live or dead); the receive sites still hold on it.
+bool g_nailTaken = false;
 
 // Whether destroying `actor` can run a nail's destroy body: only a nail's own destroy does, since a client's nails no
 // longer follow their ends' destroy (building_nail cancels d1 and d2). With nail_C not loaded no nail stands to drop
@@ -205,8 +206,7 @@ void OnSessionEnd() {
 Destroy DestroyPiece(void* actor) {
     if (!actor || !R::IsLive(actor)) return Destroy::Failed;
     if (MayRunNailBody(actor) && !SG::NameWatchLive(kRowNailDestroyed, kTag)) {
-        if (SG::NameWatchSettled(kRowNailDestroyed, kTag)) return Destroy::WatchDead;
-        g_watchWanted = true;
+        if (g_nailTaken) return Destroy::WatchDead;   // C13-3 group 5b
         return Destroy::WaitsOnWatch;
     }
     const bool scoped = BJD::CurrentArm() != BJD::Arm::NailDropOff;  // [dev] the join drill's red destroys without the scope
@@ -223,26 +223,20 @@ Destroy DestroyPiece(void* actor) {
     return ok ? Destroy::Done : Destroy::Failed;
 }
 
-bool NailWatchSettled() { return SG::NameWatchSettled(kRowNailDestroyed, kTag); }
+bool NailWatchSettled() { return g_nailTaken; }   // C13-3 group 5b
 
 void Tick() {
-    static bool sTaken = false;
     static bool sSettled = false;
-    static ue_wrap::class_reask::Latch sLatch;
     if (sSettled) return;
-    if (!sTaken) {
-        sTaken = SG::WatchName(kRowNailDestroyed, kTag, &OnNailDestroyedPre, nullptr);
+    if (!g_nailTaken) {
+        g_nailTaken = SG::WatchName(kRowNailDestroyed, kTag, &OnNailDestroyedPre, nullptr);
         static bool sSaid = false;
-        if (!sTaken && !sSaid) UE_LOGE("building_join: the watch on the nail's destroy was refused -- retried each tick");
-        sSaid = !sTaken;
-        return;
+        if (!g_nailTaken && !sSaid) UE_LOGE("building_join: the watch on the nail's destroy was refused -- retried each tick");
+        sSaid = !g_nailTaken;
+        if (!g_nailTaken) return;
     }
-    // The name resolves when its class has loaded, and a class that never loads costs no work here: the gate asks the
-    // class set's moves, and for the load window after one, unless a piece is already waiting on the watch.
-    if (!g_watchWanted && !sLatch.Due()) return;
-    SG::ResolvePendingNames();
-    sSettled = SG::NameWatchSettled(kRowNailDestroyed, kTag);
-    if (sSettled && !SG::NameWatchLive(kRowNailDestroyed, kTag))
+    sSettled = true;
+    if (!SG::NameWatchLive(kRowNailDestroyed, kTag))
         UE_LOGE("building_join: the watch on the nail's destroy is dead -- a nail the host names gone is left standing");
 }
 

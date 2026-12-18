@@ -243,12 +243,11 @@ void Install(coop::net::Session* session) {
 }
 
 void Tick() {
-    sg::ResolvePendingNames();
     if (g_settled || !g_brewWatched || !g_hitWatched) return;
     if (sg::NameWatchLive(kRowBrew, kTagBrew) && sg::NameWatchLive(kRowHit, kTagHit)) {
         g_settled = true;
         UE_LOGI("[COFFEE-STATE] the maker's brew and fill gates are live");
-    } else if (sg::PendingNameCount() == 0) {
+    } else {
         g_settled = true;
         UE_LOGE("[COFFEE-STATE] a maker gate is dead (resolved into a full table, or its class declares no such "
                 "body) -- the maker's state crosses only where a press was made");

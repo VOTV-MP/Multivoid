@@ -249,8 +249,6 @@ void DrainBorn(bool catchUp) {
 
 void SettleWatch() {
     if (!g_watched || g_settled) return;
-    sg::ResolvePendingNames();
-    if (g_taken && !sg::NameWatchSettled(kRowTouch, kTagTouch)) return;
     g_settled = true;
     if (g_taken && sg::NameWatchLive(kRowTouch, kTagTouch)) UE_LOGI("dingus_sync: the watch on prop_dingus_C's touch is live");
     else UE_LOGE("dingus_sync: the watch on prop_dingus_C's touch is dead -- a dingus found on this machine is not shared");

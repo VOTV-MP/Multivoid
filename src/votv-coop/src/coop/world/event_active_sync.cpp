@@ -242,7 +242,6 @@ void Install(coop::net::Session* session) {
     if (!g_watchInstalled)
         g_watchInstalled = sg::WatchName(kRowSetEvent, kTagEventActive, nullptr, &OnSetEventPost);
     if (g_watchInstalled && !g_watchLive) {
-        sg::ResolvePendingNames();
         if (sg::NameWatchLive(kRowSetEvent, kTagEventActive)) {
             g_watchLive = true;
             UE_LOGI("event_active: every event's begin and end is seen at lib_C::setEvent (a script-gate watch)");

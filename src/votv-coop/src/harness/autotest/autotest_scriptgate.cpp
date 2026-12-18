@@ -9,7 +9,8 @@
 // the watch is gone. The arms that need fix to run are the host's: a client's own fix is its server
 // lane's to refuse. A class arm watches the day-night cycle's and the wind's ReceiveTick by class and
 // name over real ticks, beside an unscoped watch on the same name that sees every class's; an undeclared arm
-// watches a name the cycle's class does not declare, which dies at its resolve and stays dead. The gate's
+// watches a name the cycle's class does not declare, which is live at its registration, then judged dead and
+// stays dead; registration from threads, and its cost, are measured beside it. The gate's
 // tally is read across the passes alone, since a peer's own lanes refuse bodies of their own. Armed by
 // script_gate_drill=1; the lines are tagged [SCRIPTGATE].
 
@@ -28,9 +29,11 @@
 #include <windows.h>
 
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <cstring>
 #include <functional>
+#include <thread>
 #include <vector>
 
 namespace harness::autotest {
@@ -45,7 +48,7 @@ constexpr DWORD kWorldWaitMs = 240'000;
 constexpr DWORD kPollMs = 2000;
 constexpr int   kTagFix = 1, kTagCheck = 2, kTagCalc = 3, kTagUber = 4, kTagHealth = 5;
 constexpr int   kTagScopedCycle = 6, kTagScopedWind = 7, kTagPlainTick = 8, kTagRetireFirst = 9,
-                kTagUndeclared = 10;
+                kTagUndeclared = 10, kTagThreadReg = 11, kTagRaceReg = 12, kTagCost = 13;
 constexpr int   kSendNameEntry = 3501;   // the ubergraph entry sendName's stub names
 constexpr float kSentinel = -1.0f;       // no efficiency the game computes is negative
 
@@ -59,7 +62,7 @@ UE_FACT_FN(kRowCalcServerEff, "dev.autotest_scriptgate", L"mainGamemode_C", L"ca
 UE_FACT_FN(kRowTickCycle, "dev.autotest_scriptgate", L"daynightCycle_C", L"ReceiveTick", Declared);
 UE_FACT_FN(kRowTickWind, "dev.autotest_scriptgate", L"directionalWind_C", L"ReceiveTick", Declared);
 UE_FACT_FN(kRowTickPlain, "dev.autotest_scriptgate", nullptr, L"ReceiveTick", AnyClass);
-// A name the cycle's class does not declare: the arm that proves such a watch dies at its resolve. The
+// A name the cycle's class does not declare: the arm that proves such a watch is judged dead. The
 // reference table records it absent, so the census reads it known-gone.
 UE_FACT_FN(kRowNoSuchTick, "dev.autotest_scriptgate", L"daynightCycle_C", L"ReceiveTick_NoSuchFunction", Declared);
 
@@ -193,6 +196,13 @@ void PostScopedWind(const SG::Call& call) {
     if (!OwnedBy(call, kWindName)) ++g_windArm.scopedForeign;
 }
 void PostNothing(const SG::Call&) {}
+
+// Counts the enabled watches of one tag (script_gate::DebugForEachWatch), the records a row's registrations left.
+struct TagCount { int tag; int n; };
+void CountTag(void* ctx, void*, const wchar_t*, const wchar_t*, int tag) {
+    auto* c = static_cast<TagCount*>(ctx);
+    if (tag == c->tag) ++c->n;
+}
 
 void PostPlainTick(const SG::Call& call) {
     if (!g_classArmOn) return;
@@ -445,41 +455,71 @@ void RunScriptGateDrill() {
               "class arm: a retired watch reads as not live");
     });
 
-    // A watch retired before its name resolves keeps its slot: the resolve re-keys it disabled, so watching it
-    // again is live at once, with no new placeholder waiting for its name.
+    // A watch retired right after its registration keeps its record: watching it again is live at once.
     OnGameThread([&] {
         const bool reg = SG::WatchName(kRowTickCycle, kTagRetireFirst, nullptr, &PostNothing);
         const bool retired = SG::UnwatchName(kRowTickCycle, kTagRetireFirst, nullptr, &PostNothing);
-        SG::ResolvePendingNames();
         const bool stayedRetired = !SG::NameWatchLive(kRowTickCycle, kTagRetireFirst);
-        const int pendingBefore = SG::PendingNameCount();
         const bool again = SG::WatchName(kRowTickCycle, kTagRetireFirst, nullptr, &PostNothing);
         const bool liveAtOnce = SG::NameWatchLive(kRowTickCycle, kTagRetireFirst);
-        const int pendingAfter = SG::PendingNameCount();
-        Check(v, reg && retired && stayedRetired,
-              "retire first: a watch retired while its name was pending stays retired through the resolve");
-        Check(v, again && liveAtOnce && pendingAfter == pendingBefore,
-              "retire first: watching it again is live at once, with no new pending name");
+        Check(v, reg && retired && stayedRetired, "retire first: a retired watch reads not live");
+        Check(v, again && liveAtOnce, "retire first: watching it again is live at once");
         SG::UnwatchName(kRowTickCycle, kTagRetireFirst, nullptr, &PostNothing);
     });
 
-    // A loaded class that declares no function of the name makes a watch that can never fire: the resolve kills it,
-    // so it reads settled and not live, and watching it again neither revives it nor leaves its name pending.
+    // A Declared watch is live at its registration whether its class declares the function or not; the class is
+    // judged by a posted task once it is loaded, and one that lacks the function marks the watch dead.
+    bool undeclaredLiveAtCall = false;
     OnGameThread([&] {
-        const int pendingBefore = SG::PendingNameCount();
-        const bool reg = SG::WatchName(kRowNoSuchTick, kTagUndeclared, nullptr, &PostNothing);
-        SG::ResolvePendingNames();
-        const bool dead = !SG::NameWatchLive(kRowNoSuchTick, kTagUndeclared) &&
-                          SG::NameWatchSettled(kRowNoSuchTick, kTagUndeclared);
-        const bool again = SG::WatchName(kRowNoSuchTick, kTagUndeclared, nullptr, &PostNothing);
-        SG::ResolvePendingNames();
-        const bool stillDead = !SG::NameWatchLive(kRowNoSuchTick, kTagUndeclared) &&
-                               SG::NameWatchSettled(kRowNoSuchTick, kTagUndeclared);
-        Check(v, reg && dead,
-              "undeclared: a loaded class that declares no such function kills the watch at its resolve");
-        Check(v, again && stillDead && SG::PendingNameCount() == pendingBefore,
-              "undeclared: watching it again leaves it dead, with no name left pending");
+        undeclaredLiveAtCall = SG::WatchName(kRowNoSuchTick, kTagUndeclared, nullptr, &PostNothing) &&
+                               SG::NameWatchLive(kRowNoSuchTick, kTagUndeclared);
     });
+    Check(v, undeclaredLiveAtCall, "undeclared: a Declared watch is live at its registration");
+    bool judgedDead = false;
+    for (int i = 0; i < 50 && !judgedDead; ++i) {
+        judgedDead = !SG::NameWatchLive(kRowNoSuchTick, kTagUndeclared);
+        if (!judgedDead) ::Sleep(100);
+    }
+    Check(v, judgedDead, "undeclared: the judge task marks a watch dead when its class lacks the function");
+    bool againAccepted = true;
+    OnGameThread([&] { againAccepted = SG::WatchName(kRowNoSuchTick, kTagUndeclared, nullptr, &PostNothing); });
+    Check(v, !againAccepted && !SG::NameWatchLive(kRowNoSuchTick, kTagUndeclared),
+          "undeclared: watching a dead watch again is refused and it stays dead");
+
+    // Registration off the game thread mints at the call: the watch is live when WatchName returns, and two threads
+    // registering one row leave one record, both told live.
+    bool fromThread = false;
+    std::thread([&] {
+        fromThread = SG::WatchName(kRowTickWind, kTagThreadReg, nullptr, &PostNothing) &&
+                     SG::NameWatchLive(kRowTickWind, kTagThreadReg);
+    }).join();
+    Check(v, fromThread, "thread: a registration from a std::thread is live when WatchName returns");
+    std::atomic<bool> go{false};
+    bool raceA = false, raceB = false;
+    std::thread ta([&] { while (!go.load()) {} raceA = SG::WatchName(kRowTickWind, kTagRaceReg, nullptr, &PostNothing); });
+    std::thread tb([&] { while (!go.load()) {} raceB = SG::WatchName(kRowTickWind, kTagRaceReg, nullptr, &PostNothing); });
+    go.store(true);
+    ta.join();
+    tb.join();
+    TagCount race{kTagRaceReg, 0};
+    OnGameThread([&] { SG::DebugForEachWatch(&CountTag, &race); });
+    Check(v, raceA && raceB && race.n == 1 && SG::NameWatchLive(kRowTickWind, kTagRaceReg),
+          "race: two concurrent registrations of one row leave one live record");
+
+    // What a registration costs: the first one of a row mints and records, a repeat of it only finds the record.
+    using Clock = std::chrono::steady_clock;
+    const auto c0 = Clock::now();
+    SG::WatchName(kRowTickWind, kTagCost, nullptr, &PostNothing);
+    const auto c1 = Clock::now();
+    constexpr int kRepeats = 1000;
+    for (int i = 0; i < kRepeats; ++i) SG::WatchName(kRowTickWind, kTagCost, nullptr, &PostNothing);
+    const auto c2 = Clock::now();
+    UE_LOGI("script_gate: WatchName cost first=%lld repeat=%lld",
+            static_cast<long long>(std::chrono::duration_cast<std::chrono::nanoseconds>(c1 - c0).count()),
+            static_cast<long long>(std::chrono::duration_cast<std::chrono::nanoseconds>(c2 - c1).count() / kRepeats));
+    SG::UnwatchName(kRowTickWind, kTagThreadReg, nullptr, &PostNothing);
+    SG::UnwatchName(kRowTickWind, kTagRaceReg, nullptr, &PostNothing);
+    SG::UnwatchName(kRowTickWind, kTagCost, nullptr, &PostNothing);
 
     // The tax base over a five-second window with counting armed.
     SG::SetPerfCounting(true);

@@ -222,14 +222,11 @@ void Register() {
             return;
         }
     }
-    sg::ResolvePendingNames();
     for (const DeskWatch& w : g_watches) {
         if (sg::NameWatchLive(*w.row, w.tag)) continue;
-        if (sg::NameWatchSettled(*w.row, w.tag)) {
-            g_refused = true;
-            UE_LOGE("desk_sim: the watch on %ls::%ls settled dead -- the needle's crossing is not the host's alone",
-                    w.row->Class(), w.row->Name());
-        }
+        g_refused = true;
+        UE_LOGE("desk_sim: the watch on %ls::%ls is dead -- the needle's crossing is not the host's alone",
+                w.row->Class(), w.row->Name());
         return;
     }
     g_saidLive = true;

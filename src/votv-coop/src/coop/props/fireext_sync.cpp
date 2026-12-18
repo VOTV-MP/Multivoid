@@ -572,8 +572,6 @@ void Tick() {
         TendSprays();
     }
     if (!g_watched || g_settled) return;
-    sg::ResolvePendingNames();
-    if (!sg::NameWatchSettled(kRowFire, kTagFire) || !sg::NameWatchSettled(kRowUpdateHold, kTagHold)) return;
     g_settled = true;
     const bool f = sg::NameWatchLive(kRowFire, kTagFire), h = sg::NameWatchLive(kRowUpdateHold, kTagHold);
     if (f && h) UE_LOGI("fireext_sync: the watches on prop_fireExt_C's fire and mainPlayer_C's updateHold are live");

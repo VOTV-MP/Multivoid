@@ -607,11 +607,10 @@ void NoteHeldItemChanged(void* actor) {
 
 void Tick() {
     if (!g_settled && g_reg != Reg::Pending) {
-        if (g_reg == Reg::Registered) sg::ResolvePendingNames();
         if (g_reg == Reg::Registered && sg::NameWatchLive(kRowUpdateHold, kTag)) {
             g_settled = true;
             UE_LOGI("hand_record: the watch on updateHold is live");
-        } else if (g_reg == Reg::Refused || sg::NameWatchSettled(kRowUpdateHold, kTag)) {
+        } else {
             g_settled = true;
             UE_LOGE("hand_record: the watch on updateHold is dead -- a held item's record is not sent");
         }

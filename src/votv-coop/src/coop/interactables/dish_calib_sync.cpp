@@ -246,13 +246,12 @@ void Tick() {
     bool pending = false;
     for (Watch& w : g_watches) pending |= !w.settled && w.reg != Reg::Pending;
     if (!pending) return;
-    sg::ResolvePendingNames();
     for (Watch& w : g_watches) {
         if (w.settled || w.reg == Reg::Pending) continue;
         if (w.reg == Reg::Registered && sg::NameWatchLive(*w.row, w.tag)) {
             w.settled = true;
             UE_LOGI("dish_calib_sync: the watch on %ls::%ls is live", w.row->Class(), w.row->Name());
-        } else if (w.reg == Reg::Refused || sg::NameWatchSettled(*w.row, w.tag)) {
+        } else {
             w.settled = true;
             UE_LOGE("dish_calib_sync: the watch on %ls::%ls is dead -- %ls", w.row->Class(), w.row->Name(),
                     w.pre == &OnSetPrecPre ? L"a client's download rate can read a deviation for up to ten seconds"

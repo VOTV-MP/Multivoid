@@ -266,7 +266,7 @@ void SaySeams() {
         if (sg::NameWatchLive(*kRows[i], tag)) {
             g_said[i] = true;
             UE_LOGI("[CI-CENSUS] seam %s watch LIVE", kSeam[i]);
-        } else if (sg::NameWatchSettled(*kRows[i], tag)) {
+        } else {
             g_said[i] = true;
             UE_LOGE("[CI-CENSUS] seam %s watch DEAD -- that route is never counted", kSeam[i]);
         }
@@ -421,15 +421,13 @@ uint64_t FirstVerbMs(int route, bool take) {
 
 Seams SeamsState(const char** dead) {
     if (!g_registered) return Seams::Pending;
-    bool pending = false;
     for (int i = 0; i < 6; ++i) {
         const int tag = i == 5 ? kGenTag : i + 1;
         if (sg::NameWatchLive(*kRows[i], tag)) continue;
-        if (!sg::NameWatchSettled(*kRows[i], tag)) { pending = true; continue; }
         if (dead) *dead = kSeam[i];
         return Seams::Dead;
     }
-    return pending ? Seams::Pending : Seams::Live;
+    return Seams::Live;
 }
 
 }  // namespace coop::dev::container_route_census

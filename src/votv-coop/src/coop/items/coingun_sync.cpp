@@ -540,7 +540,6 @@ void Install(coop::net::Session* session) {
                     kRowPlayerHandUseLmb.Name(), kVerbCoinGunUse);
         }
     }
-    sg::ResolvePendingNames();
 
     // The collect lane's install runs after the class resolve above (it reads CoinClass) and
     // outside the early return below, so a sale-lane resolve that never lands cannot keep it from

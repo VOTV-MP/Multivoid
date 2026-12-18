@@ -336,8 +336,6 @@ void Install(coop::net::Session* session) {
 void Tick() {
     if (IsClient()) TickClient();
     if (!g_watched || g_settled) return;
-    sg::ResolvePendingNames();
-    if (!sg::NameWatchSettled(kRowMidasRunTrigger, kTagMidas)) return;
     g_settled = true;
     if (sg::NameWatchLive(kRowMidasRunTrigger, kTagMidas)) UE_LOGI("ufo_sync: the watch on midasufotest_C::runTrigger is live");
     else UE_LOGE("ufo_sync: the watch on midasufotest_C::runTrigger is dead -- the Midas run stays the host's alone");

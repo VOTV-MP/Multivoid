@@ -264,7 +264,6 @@ void Install(coop::net::Session* session) {
     if (!g_watchInstalled)
         g_watchInstalled = sg::WatchName(kRowRunEvent, kTagEventCue, nullptr, &OnRunEventPost);
     if (g_watchInstalled && !g_watchLive) {
-        sg::ResolvePendingNames();
         if (sg::NameWatchLive(kRowRunEvent, kTagEventCue)) {
             g_watchLive = true;
             UE_LOGI("event_cue: the host's cue fires are seen at runEvent (a script-gate watch)");

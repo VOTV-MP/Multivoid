@@ -274,9 +274,6 @@ void EnsureInstalled() {
 
 void SettleWatches() {
     if (g_settled) return;
-    SG::ResolvePendingNames();
-    for (size_t i = 0; i < PP::kPieceCount; ++i)
-        if (!SG::NameWatchSettled(PP::PaintRow(static_cast<PP::Piece>(i)), kTagBase + static_cast<int>(i))) return;
     g_settled = true;
     int live = 0;
     for (size_t i = 0; i < PP::kPieceCount; ++i)

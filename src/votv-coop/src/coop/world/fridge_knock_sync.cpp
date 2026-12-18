@@ -143,8 +143,6 @@ void Tick() {
     // Every tick: two field reads, and a knock is sent the frame it starts, not up to a tenth of a second later.
     if (IsHost()) HostLook();
     if (!g_knockWatched || !g_obscureWatched || g_settled) return;
-    sg::ResolvePendingNames();
-    if (!sg::NameWatchSettled(kRowKnockTimer, kTagKnock) || !sg::NameWatchSettled(kRowObscureTimer, kTagObscure)) return;
     g_settled = true;
     const bool live = sg::NameWatchLive(kRowKnockTimer, kTagKnock) && sg::NameWatchLive(kRowObscureTimer, kTagObscure);
     if (live) UE_LOGI("fridge_knock_sync: the watches on the basement fridge's knock timers are live");

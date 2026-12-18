@@ -535,8 +535,6 @@ void SettleWatch() {
             return;
         }
     }
-    sg::ResolvePendingNames();
-    if (!sg::NameWatchSettled(kRowCheckPickup, kTagCheckPickup)) return;
     g_watchSettled = true;
     if (sg::NameWatchLive(kRowCheckPickup, kTagCheckPickup))
         UE_LOGI("garbage_bin: the containers' checkPickup is watched");

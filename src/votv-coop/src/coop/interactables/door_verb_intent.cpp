@@ -292,7 +292,6 @@ void Install(coop::net::Session* session) {
 }
 
 void Tick(coop::net::Session& session) {
-    sg::ResolvePendingNames();
     if (!g_settled) {
         int live = 0, pending = 0;
         for (int i = 0; i < kWatchCount; ++i) {
@@ -302,7 +301,7 @@ void Tick(coop::net::Session& session) {
         if (live == kWatchCount) {
             g_settled = true;
             UE_LOGI("[DOOR-VERB] the door verb gates are live: press, hit and pry");
-        } else if (pending == 0 && sg::PendingNameCount() == 0) {
+        } else if (pending == 0) {
             g_settled = true;
             UE_LOGE("[DOOR-VERB] %d of %d door verb gates are dead (refused, or resolved into a full table) -- "
                     "those verbs run only where they are used", kWatchCount - live, kWatchCount);

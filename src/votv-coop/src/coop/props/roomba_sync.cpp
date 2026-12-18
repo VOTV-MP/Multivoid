@@ -433,10 +433,6 @@ void Tick() {
     if (IsHost()) TickHost();
     else if (IsClient()) AnimateBrushes();
     if (!g_watched || g_settled) return;
-    sg::ResolvePendingNames();
-    if (!sg::NameWatchSettled(kRowTick, kTagTick) || !sg::NameWatchSettled(kRowAction, kTagAction) ||
-        !sg::NameWatchSettled(kRowPickup, kTagPickup) || !sg::NameWatchSettled(kRowUse, kTagUse))
-        return;
     g_settled = true;
     const bool t = sg::NameWatchLive(kRowTick, kTagTick), a = sg::NameWatchLive(kRowAction, kTagAction),
                p = sg::NameWatchLive(kRowPickup, kTagPickup), u = sg::NameWatchLive(kRowUse, kTagUse);

@@ -99,17 +99,15 @@ void EnsureWatches() {
     const auto now = std::chrono::steady_clock::now();
     if (now < g_nextLiveCount) return;
     g_nextLiveCount = now + std::chrono::seconds(1);
-    sg::ResolvePendingNames();
     int live = 0;
     for (int i = 0; i < kCount; ++i)
         if (sg::NameWatchLive(*kWatches[i].row, kTagBase + i)) ++live;
-    // Nothing left to resolve means a watch not live now never will be.
-    const bool settled = (live == kCount || sg::PendingNameCount() == 0);
-    if (live == g_live && !settled) return;
+    // A watch is live or dead at its registration, so one not live now never will be.
+    if (live == g_live && g_liveSettled) return;
     g_live = live;
-    g_liveSettled = settled;
+    g_liveSettled = true;
     UE_LOGI("load_reroll_watch: [%c] %d of %d name watches LIVE%s (%ls on %s, %ls on %s)", RoleChar(), live, kCount,
-            settled && live < kCount ? ", the rest DEAD in a full gate table" : "", kWatches[0].row->Name(),
+            live < kCount ? ", the rest DEAD in a full gate table" : "", kWatches[0].row->Name(),
             kWatches[0].declarer, kWatches[1].row->Name(), kWatches[1].declarer);
 }
 

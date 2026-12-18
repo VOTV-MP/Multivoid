@@ -266,11 +266,8 @@ void Install(Session* session) {
         g_watching = true;
         UE_LOGI("holiday_sync: watching setJolly and the ATV's begin play -- a client's world takes the host's holidays");
     }
-    // Registered is not live: the names resolve on this tick until both have, and a watch that settled dead leaves the client
-    // on its own date, which is said once.
-    if (g_watching && !g_settledSaid) sg::ResolvePendingNames();
-    if (g_watching && !g_settledSaid && sg::NameWatchSettled(kRowHolidaySetJolly, kTagSetJolly) &&
-        sg::NameWatchSettled(kRowHolidayAtvBegin, kTagAtvBegin)) {
+    // A watch dead at its registration leaves the client on its own date, which is said once.
+    if (g_watching && !g_settledSaid) {
         g_settledSaid = true;
         if (!sg::NameWatchLive(kRowHolidaySetJolly, kTagSetJolly) || !sg::NameWatchLive(kRowHolidayAtvBegin, kTagAtvBegin))
             UE_LOGE("holiday_sync: a watch is dead (setJolly or the ATV's begin play) -- a client's world keeps its own date's holidays");

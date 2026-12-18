@@ -107,8 +107,6 @@ void Tick() {
             UE_LOGE("rig_asset_folder: the gate refused a watch (begin play %d, setSettings %d)", begin ? 1 : 0, settings ? 1 : 0);
     }
     if (g_state == 1) {
-        sg::ResolvePendingNames();
-        if (!sg::NameWatchSettled(kRowBeginPlay, kTag) || !sg::NameWatchSettled(kRowSetSettings, kTagSettings)) return;
         if (!sg::NameWatchLive(kRowBeginPlay, kTag) || !sg::NameWatchLive(kRowSetSettings, kTagSettings)) {
             UE_LOGE("rig_asset_folder: a watch is dead (begin play %d, setSettings %d) -- the game's own asset folder stays",
                     sg::NameWatchLive(kRowBeginPlay, kTag) ? 1 : 0, sg::NameWatchLive(kRowSetSettings, kTagSettings) ? 1 : 0);
@@ -136,7 +134,7 @@ bool Check(std::string* folderOut, std::string* whyOut) {
         return false;
     };
     if (g_state < 0) return fail("the script gate refused coop/dev/rig_asset_folder's watches: the folder is never written");
-    if (g_state > 0 && sg::NameWatchSettled(kRowBeginPlay, kTag) && sg::NameWatchSettled(kRowSetSettings, kTagSettings) &&
+    if (g_state > 0 &&
         (!sg::NameWatchLive(kRowBeginPlay, kTag) || !sg::NameWatchLive(kRowSetSettings, kTagSettings)))
         return fail("a watch of coop/dev/rig_asset_folder is dead (begin play " +
                     std::to_string(sg::NameWatchLive(kRowBeginPlay, kTag) ? 1 : 0) + ", setSettings " +

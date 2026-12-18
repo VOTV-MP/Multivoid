@@ -543,7 +543,6 @@ void Tick(coop::net::Session* session) {
         if (Mode() == 2) {
             // The watch on the gun's body resolves once its class is loaded, which holding it did.
             if (!coop::shots::effect::Ready()) return void(Late("the shot mechanism's pre hook on AddComponent never went in"));
-            sg::ResolvePendingNames();
             if (!sg::NameWatchLive(*kLmbRows[g_gun], kLmbTag)) return void(Late("the watch on the gun's left use never went live"));
         }
         Go(St::Aim);

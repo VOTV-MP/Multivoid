@@ -268,18 +268,17 @@ void OnNpcEnd(const EL::death_seam::Death& death) {
     if (death.mirror) UnmarkMirror(death.actorIndex, death.actorSerial);
 }
 
-// The rows whose class `cls` is or derives from must have their name resolved and enabled by the time a mirror is
-// born: a Declared watch resolves once its class has loaded, and the first spawn is what loads it. The gate is asked
-// to resolve now; a watch seen live is never asked again (a watch matches every incarnation of its class).
+// The rows whose class `cls` is or derives from must be live by the time a mirror is born: a Declared watch is
+// live at its registration, and a class that lacks the function kills it once the class loads. A watch seen live is
+// never asked again (a watch matches every incarnation of its class).
 void CheckWatchesLive(void* cls) {
     bool unproven = false;
     for (Watch& w : g_watches)
         if (!w.liveSeen && ChainHasWatchClass(cls, w)) unproven = true;
     if (!unproven) return;
-    sg::ResolvePendingNames();
     for (Watch& w : g_watches) {
         if (w.liveSeen || !ChainHasWatchClass(cls, w)) continue;
-        if (sg::NameWatchSettled(*w.row, w.tag) && sg::NameWatchLive(*w.row, w.tag)) {
+        if (sg::NameWatchLive(*w.row, w.tag)) {
             w.liveSeen = true;
         } else if (!w.liveWarned) {
             w.liveWarned = true;

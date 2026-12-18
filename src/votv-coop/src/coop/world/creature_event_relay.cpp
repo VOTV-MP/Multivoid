@@ -192,7 +192,6 @@ void Install(coop::net::Session* session) {
     if (!g_watchInstalled)
         g_watchInstalled = sg::WatchName(kRowSetEvent, kTagCevr, &OnSetEventPre, &OnSetEventPost);
     if (g_watchInstalled && !g_watchLive) {
-        sg::ResolvePendingNames();
         g_watchLive = sg::NameWatchLive(kRowSetEvent, kTagCevr);
     }
     // The library's default object, once setEvent has resolved: finding it walks the whole object array, so it is

@@ -390,7 +390,6 @@ void Install(coop::net::Session* session) {
 }
 
 void Tick(coop::net::Session& session) {
-    sg::ResolvePendingNames();
     if (!g_settled) {
         int live = 0, pending = 0;
         for (int i = 0; i < kWatchCount; ++i) {
@@ -401,7 +400,7 @@ void Tick(coop::net::Session& session) {
             g_settled = true;
             UE_LOGI("[KEYPAD-VERB] the keypad verb gates are live: inputNumber, open, open2, reset, falseEnterEvent, "
                     "setActive, playerAnykey");
-        } else if (pending == 0 && sg::PendingNameCount() == 0) {
+        } else if (pending == 0) {
             g_settled = true;
             UE_LOGE("[KEYPAD-VERB] %d of %d keypad verb gates are dead (refused, or resolved into a full table) -- "
                     "the keypad lane cannot see those verbs", kWatchCount - live, kWatchCount);

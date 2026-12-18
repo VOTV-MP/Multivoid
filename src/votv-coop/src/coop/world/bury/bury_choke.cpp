@@ -178,7 +178,6 @@ void OnDisconnect() {
 }
 
 void Tick() {
-    sg::ResolvePendingNames();
     if (!g_destroyNext.empty()) {
         std::vector<ue_wrap::CachedObjRef> now;
         now.swap(g_destroyNext);
@@ -196,7 +195,7 @@ void Tick() {
     if (live == kRowCount) {
         g_settled = true;
         UE_LOGI("bury: the client choke's gates are live: a mound's BeginPlay and tick, a goreSlither mound's tick, the spawner's timer");
-    } else if (pending == 0 && sg::PendingNameCount() == 0) {
+    } else if (pending == 0) {
         g_settled = true;
         UE_LOGE("bury: %d of %d client choke gates are dead (refused, or resolved into a full table) -- a client's game mints "
                 "mounds there", kRowCount - live, kRowCount);

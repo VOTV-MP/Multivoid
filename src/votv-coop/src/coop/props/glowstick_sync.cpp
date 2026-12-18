@@ -366,14 +366,13 @@ void Register() {
 void SettleWatch() {
     static bool s_settled = false;
     if (s_settled) return;
-    sg::ResolvePendingNames();
     if (g_registered != (1u << kRowCount) - 1) return;
     bool live = true;
     for (int i = 0; i < kRowCount; ++i) live = live && sg::NameWatchLive(*kRows[i], kTagBase + i);
     if (live) {
         s_settled = true;
         UE_LOGI("glowstick_sync: the stick's four watches are live");
-    } else if (sg::PendingNameCount() == 0) {
+    } else {
         s_settled = true;
         UE_LOGE("glowstick_sync: a watch is dead (resolved into a full table, or the class declares no such body) -- a "
                 "glowstick's stick crosses only where its own watches ran");

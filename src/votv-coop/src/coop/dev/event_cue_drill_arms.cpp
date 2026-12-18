@@ -81,7 +81,6 @@ bool WatchLive(const ue_wrap::facts::Function& row, int tag, void (*post)(const 
     bool& reg = s_registered[(tag - kTagBox) & 3];   // the tags are consecutive from kTagBox
     if (!reg) reg = sg::WatchName(row, tag, nullptr, post);
     if (!reg) return false;
-    sg::ResolvePendingNames();
     return sg::NameWatchLive(row, tag);
 }
 

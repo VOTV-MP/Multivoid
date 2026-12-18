@@ -185,11 +185,10 @@ void InstallWatch(Watch& w) {
         }
         return;
     }
-    sg::ResolvePendingNames();
     if (sg::NameWatchLive(w.row, w.tag)) {
         w.settled = true;
         UE_LOGI("atv_rider_watch: watch '%s' live", w.label);
-    } else if (sg::NameWatchSettled(w.row, w.tag)) {
+    } else {
         w.settled = true;
         UE_LOGE("atv_rider_watch: watch '%s' NOT live: its name resolved dead (the class declares no such function, a "
                 "native one, or the table is full)", w.label);

@@ -281,12 +281,11 @@ void Install(coop::net::Session* session) {
 }
 
 void Tick(coop::net::Session& session) {
-    sg::ResolvePendingNames();
     if (!g_settled && g_watchAsked) {
         if (sg::NameWatchLive(kRowFix, kTagFix)) {
             g_settled = true;
             UE_LOGI("oven_repair_judge: the repair gate is live");
-        } else if (sg::PendingNameCount() == 0) {
+        } else {
             g_settled = true;
             UE_LOGE("oven_repair_judge: the repair gate is dead (refused, or resolved into a full table)");
         }

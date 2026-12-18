@@ -306,12 +306,11 @@ void Install(coop::net::Session* session) {
 void Tick() {
     if (auto* s = Connected(); s && s->role() == coop::net::Role::Host) HostDrainWaiting(s);
     if (g_settled || !g_registered) return;
-    sg::ResolvePendingNames();
     int live = 0, settled = 0;
     for (int i = 0; i < g_watchCount; ++i) {
         const WatchDef& w = g_watches[i];
         if (sg::NameWatchLive(*w.row, w.tag)) ++live;
-        if (sg::NameWatchSettled(*w.row, w.tag)) ++settled;
+        ++settled;
     }
     if (live == g_watchCount) {
         g_settled = true;

@@ -123,7 +123,6 @@ void Install(coop::net::Session* session) {
 }
 
 void Tick() {
-    sg::ResolvePendingNames();
     if (g_settled) return;
     int live = 0, pending = 0;
     for (int i = 0; i < kRowCount; ++i) {
@@ -133,7 +132,7 @@ void Tick() {
     if (live == kRowCount) {
         g_settled = true;
         UE_LOGI("[TOGGLE-VERB] the toggle verb gates are live: %d of %d", live, kRowCount);
-    } else if (pending == 0 && sg::PendingNameCount() == 0) {
+    } else if (pending == 0) {
         g_settled = true;
         UE_LOGE("[TOGGLE-VERB] %d of %d toggle verb gates are dead (refused, or resolved into a full table)",
                 kRowCount - live, kRowCount);

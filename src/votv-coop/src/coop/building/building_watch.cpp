@@ -17,11 +17,6 @@ bool Drive(Set& set) {
         allRegistered = allRegistered && r.registered;
     }
     if (!allRegistered) return false;  // the gate refused one: asked again next tick
-    // A name resolves when its class has loaded: asked on the class set's moves and for the load window after one.
-    if (!set.latch.Due()) return false;
-    SG::ResolvePendingNames();
-    for (size_t i = 0; i < set.count; ++i)
-        if (!SG::NameWatchSettled(*set.rows[i].fn, set.rows[i].tag)) return false;
     set.settled = true;
     for (size_t i = 0; i < set.count; ++i)
         if (!SG::NameWatchLive(*set.rows[i].fn, set.rows[i].tag))

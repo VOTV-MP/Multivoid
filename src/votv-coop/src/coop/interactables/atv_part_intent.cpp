@@ -381,8 +381,6 @@ void Install(coop::net::Session* session) {
 
 void SettleWatches() {
     if (g_settled || !g_registered) return;
-    for (int i = 0; i < kRowCount; ++i)
-        if ((g_registered & (1u << i)) && !sg::NameWatchSettled(*kRows[i], kTagPart)) return;
     g_settled = true;
     for (int i = 0; i < kRowCount; ++i)
         if ((g_registered & (1u << i)) && !sg::NameWatchLive(*kRows[i], kTagPart))

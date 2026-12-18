@@ -263,9 +263,8 @@ void Install(N::Session* session) {
 
 void Tick() {
     if (g_watched && !g_settled) {
-        sg::ResolvePendingNames();
-        g_settled = sg::NameWatchSettled(kRowShort, kTagShort);
-        if (g_settled && !sg::NameWatchLive(kRowShort, kTagShort))
+        g_settled = true;
+        if (!sg::NameWatchLive(kRowShort, kTagShort))
             UE_LOGE("desk_short: the watch on the desk's shortCircuit is dead -- a short reaches no other peer");
     }
     N::Session* s = Live();

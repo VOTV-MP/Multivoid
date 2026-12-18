@@ -55,13 +55,11 @@ bool InstallWatch() {
     g_held = true;
     g_registered = SG::WatchName(kRowMakeTris, kWatchTag, &OnPre, nullptr);
     g_segs.reserve(1024);
-    SG::ResolvePendingNames();
     return g_registered;
 }
 
 bool WatchSettled() {
-    SG::ResolvePendingNames();
-    return !g_registered || SG::NameWatchSettled(kRowMakeTris, kWatchTag);
+    return true;
 }
 
 bool WatchLive() { return g_registered && SG::NameWatchLive(kRowMakeTris, kWatchTag); }

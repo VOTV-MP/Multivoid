@@ -312,7 +312,6 @@ void Install(coop::net::Session* session) {
 }
 
 void Tick(coop::net::Session& session) {
-    sg::ResolvePendingNames();
     ArmWatches();
     if (!session.running()) return;
 

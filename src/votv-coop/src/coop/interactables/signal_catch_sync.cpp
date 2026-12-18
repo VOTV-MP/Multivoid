@@ -120,11 +120,10 @@ void WatchRestore() {
             return;
         }
     }
-    sg::ResolvePendingNames();
     if (sg::NameWatchLive(kRowSetData, kTagRestore)) {
         g_restoreLive = true;
         UE_LOGI("signal_catch: the desk's restore from a save is watched");
-    } else if (sg::NameWatchSettled(kRowSetData, kTagRestore)) {
+    } else {
         g_restoreRefused = true;
         UE_LOGE("signal_catch: the watch on the desk's setData settled dead -- a joiner's restore reads as its own "
                 "catch");

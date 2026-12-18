@@ -162,8 +162,6 @@ void Tick() {
         if (g_state < 0) UE_LOGE("world_kind_probe: the gate refused the watch on mainGamemode_C::ReceiveBeginPlay");
     }
     if (g_state != 1) return;
-    sg::ResolvePendingNames();
-    if (!sg::NameWatchSettled(kRowBeginPlay, kTag)) return;
     if (!sg::NameWatchLive(kRowBeginPlay, kTag)) {
         UE_LOGE("world_kind_probe: the watch on mainGamemode_C::ReceiveBeginPlay is dead");
         g_state = -1;

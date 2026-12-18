@@ -194,8 +194,7 @@ void Install() {
 }
 
 bool Settled() {
-    return (!g_inst.watchPoints || sg::NameWatchSettled(kRowPi1GetPoints, kTagPoints)) &&
-           (!g_inst.watchGmg || sg::NameWatchSettled(kRowPi1GetMainGamemode, kTagGmg));
+    return true;   // a watch is live or dead at its registration
 }
 
 // ---- the checks ----
@@ -566,7 +565,6 @@ void Tick(coop::net::Session* session) {
         g_stage = Stage::Settle;
         return;
     }
-    sg::ResolvePendingNames();
     if (!Settled()) return;
     g_stage = Stage::Done;
     RunChecks();

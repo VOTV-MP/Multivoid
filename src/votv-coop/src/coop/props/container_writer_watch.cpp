@@ -158,8 +158,7 @@ void OnSalePost(const sg::Call& br) {
 bool g_saleSettled = false;
 bool g_saleRegistered = false;
 
-// Host only: registers the sale watch, then says once whether the gate took it. The names resolve
-// on the caller's tick (script_gate::ResolvePendingNames).
+// Host only: registers the sale watch, then says once whether the gate took it.
 void TickSaleWatch() {
     if (g_saleSettled || !IsHost()) return;
     static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::drone_sale_watch_off);
@@ -180,7 +179,7 @@ void TickSaleWatch() {
     if (sg::NameWatchLive(kRowSell, kTagSale)) {
         g_saleSettled = true;
         UE_LOGI("container_contents: the drone sale watch is LIVE (droneSellLocation_C.sell)");
-    } else if (sg::NameWatchSettled(kRowSell, kTagSale)) {
+    } else {
         g_saleSettled = true;
         UE_LOGE("container_contents: the drone sale watch is DEAD -- a sold drone container reaches "
                 "the clients only through a later write");

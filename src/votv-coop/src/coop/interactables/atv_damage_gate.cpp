@@ -103,7 +103,6 @@ void Install() {
         g_latched = true;
         return;
     }
-    SG::ResolvePendingNames();
     bool live = true;
     for (int i = 0; i < kRows; ++i)
         if (!SG::NameWatchLive(*kTable[i].row, kTable[i].tag)) live = false;
@@ -113,7 +112,7 @@ void Install() {
         return;
     }
     for (int i = 0; i < kRows; ++i) {
-        if (!SG::NameWatchSettled(*kTable[i].row, kTable[i].tag) || SG::NameWatchLive(*kTable[i].row, kTable[i].tag))
+        if (SG::NameWatchLive(*kTable[i].row, kTable[i].tag))
             continue;
         g_latched = true;
         SayDead(kTable[i]);

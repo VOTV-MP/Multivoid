@@ -209,7 +209,6 @@ void Install(coop::net::Session* session) {
 }
 
 void Tick() {
-    sg::ResolvePendingNames();
     if (g_settled) return;
     int live = 0, pending = 0;
     for (int i = 0; i < kWatchCount; ++i) {
@@ -219,7 +218,7 @@ void Tick() {
     if (live == kWatchCount) {
         g_settled = true;
         UE_LOGI("[CREMATOR-GUARD] the client guard's gates are live: addObject, a lid's open, the cremator's press and its fireball timer");
-    } else if (pending == 0 && sg::PendingNameCount() == 0) {
+    } else if (pending == 0) {
         g_settled = true;
         UE_LOGE("[CREMATOR-GUARD] %d of %d client guard gates are dead (refused, or resolved into a full table) -- a "
                 "client's cremator copy is not held there", kWatchCount - live, kWatchCount);

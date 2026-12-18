@@ -97,7 +97,6 @@ void ArmCloseWatch() {
     if (!sg::WatchName(kRowQRelease, kTagQRelease, nullptr, &OnQRelease))
         UE_LOGE("spawn_menu: the watch on %ls::%ls was refused -- the menu stays owed a close until Q is pressed",
                 kRowQRelease.Class(), kRowQRelease.Name());
-    sg::ResolvePendingNames();
 }
 
 // The menu's search box holds the keyboard: a Q typed there is a letter of the search.

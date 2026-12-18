@@ -101,7 +101,6 @@ void EnsureWatch() {
         }
         return;
     }
-    SG::ResolvePendingNames();
     if (SG::NameWatchLive(kRowThrowShit, kTagThrow)) {
         g_watchSettled = true;
         UE_LOGI("prop_throw: a throw is seen at the call (a script-gate watch on mainPlayer_C::throwShit)");
@@ -115,7 +114,7 @@ void EnsureWatch() {
                     tb::kGrantTimeoutFloorMs, tb::kMaxThrowFlightMs, tb::kThrowSilenceMs, tb::kMaxPendingThrows,
                     tb::kMaxThrowRowsPerSlot);
         }
-    } else if (SG::NameWatchSettled(kRowThrowShit, kTagThrow)) {
+    } else {
         g_watchSettled = true;
         UE_LOGE("prop_throw: the throwShit watch is dead -- no throw is seen, so none is elected");
     }

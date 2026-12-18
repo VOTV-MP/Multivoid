@@ -600,11 +600,8 @@ void ResolveWatches() {
         return;
     }
     if (sSettled) return;
-    SG::ResolvePendingNames();
-    sSettled = SG::NameWatchSettled(kRowGetBeeBeehiveBranch, kTag) && SG::NameWatchSettled(kRowLoadDataBeehiveBranch, kTag) &&
-               SG::NameWatchSettled(kRowTouchedBeehiveBranch, kTag) &&
-               SG::NameWatchSettled(kRowReceiveDestroyedBeehiveBranch, kTag);
-    if (sSettled && !(SG::NameWatchLive(kRowGetBeeBeehiveBranch, kTag) && SG::NameWatchLive(kRowLoadDataBeehiveBranch, kTag) &&
+    sSettled = true;
+    if (!(SG::NameWatchLive(kRowGetBeeBeehiveBranch, kTag) && SG::NameWatchLive(kRowLoadDataBeehiveBranch, kTag) &&
                       SG::NameWatchLive(kRowTouchedBeehiveBranch, kTag) &&
                       SG::NameWatchLive(kRowReceiveDestroyedBeehiveBranch, kTag)))
         UE_LOGE("ambient_fixture_sync: a watch on the beehive branch is dead -- branches and their nests may not agree");

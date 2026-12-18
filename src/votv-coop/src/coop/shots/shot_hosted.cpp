@@ -95,7 +95,6 @@ struct Watch {
     const char*                     what;
     bool                            registered = false, live = false, gaveUp = false;
     int                             tries = 0;
-    int                             rounds = 0;   // resolve rounds spent registered and not yet live or settled
 };
 SG::Verdict OnDynPhysPre(const SG::Call&);
 Watch       g_watches[] = {{&kRowObjDynPhys, kTagReach, &OnDynPhysPre, "reach"},
@@ -452,19 +451,14 @@ void Install(coop::net::Session* s) {
         anyRegistered = anyRegistered || w.registered;
     }
     if (!anyRegistered) return;
-    SG::ResolvePendingNames();
     for (Watch& w : g_watches) {
         if (!w.registered || w.live || w.gaveUp) continue;
         if (SG::NameWatchLive(*w.row, w.tag)) {
             w.live = true;
             UE_LOGI("shots: the %s watch is live", w.what);
-        } else if (SG::NameWatchSettled(*w.row, w.tag)) {
+        } else {
             w.gaveUp = true;
             UE_LOGE("shots: the %s watch gave up: it settled dead in the script gate", w.what);
-        } else if (++w.rounds >= kMaxResolveTries) {
-            w.gaveUp = true;
-            UE_LOGE("shots: the %s watch gave up: it was neither live nor settled after %d resolve rounds", w.what,
-                    kMaxResolveTries);
         }
     }
 }

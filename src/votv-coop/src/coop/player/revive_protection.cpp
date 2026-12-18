@@ -62,12 +62,11 @@ void Install() {
     if (g_settled) return;
     if (g_reg == Reg::Pending)
         g_reg = sg::WatchName(kRowAttack, kTag, &OnAttackPre, nullptr) ? Reg::Registered : Reg::Refused;
-    if (g_reg == Reg::Registered) sg::ResolvePendingNames();
     if (g_reg == Reg::Registered && sg::NameWatchLive(kRowAttack, kTag)) {
         g_settled = true;
         g_watchLive = true;
         UE_LOGI("revive_protection: the attack watch on mainPlayer_C::attack is LIVE");
-    } else if (g_reg == Reg::Refused || sg::NameWatchSettled(kRowAttack, kTag)) {
+    } else {
         g_settled = true;
         UE_LOGE("revive_protection: the attack watch is dead -- a swing will not end a window");
     }

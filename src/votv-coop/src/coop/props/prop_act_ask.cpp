@@ -397,7 +397,6 @@ void SettleWatches() {
     if (g_watchesSettled) return;
     bool registered = false;
     for (const Watch& w : g_watches) registered = registered || w.state == WatchState::Registered;
-    if (registered) sg::ResolvePendingNames();
     bool open = false;
     for (Watch& w : g_watches) {
         if (w.state == WatchState::Settled) continue;
@@ -406,15 +405,13 @@ void SettleWatches() {
         } else if (w.state == WatchState::Registered && sg::NameWatchLive(w.row, w.tag)) {
             w.state = WatchState::Settled;
             UE_LOGI("prop_act: watch %ls.%ls live", w.row.Class(), w.row.Name());
-        } else if (w.state == WatchState::Refused || sg::NameWatchSettled(w.row, w.tag)) {
+        } else {
             w.state = WatchState::Settled;
             if (w.dead)
                 UE_LOGE("prop_act: watch %ls.%ls DEAD -- %s", w.row.Class(), w.row.Name(), w.dead);
             else
                 UE_LOGE("prop_act: watch %ls.%ls DEAD -- a client's %s of a shared prop reaches the host as a raw destroy",
                         w.row.Class(), w.row.Name(), w.verb);
-        } else {
-            open = true;
         }
     }
     g_watchesSettled = !open;

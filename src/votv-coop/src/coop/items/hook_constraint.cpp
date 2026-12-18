@@ -159,13 +159,12 @@ void EnsureWatch() {
         }
         return;
     }
-    sg::ResolvePendingNames();
     if (sg::NameWatchLive(kRowMakeAttachments, kTagMakeAttachments)) {
         g_watchSettled = true;
         UE_LOGI("hook_constraint: installed -- a script-gate watch on hook_C::makeAttachments (a client "
                 "breaks every hook tie in the frame that builds it; the host builds a client's tie on "
                 "its mirror)");
-    } else if (sg::NameWatchSettled(kRowMakeAttachments, kTagMakeAttachments)) {
+    } else {
         g_watchSettled = true;
         UE_LOGE("hook_constraint: the makeAttachments watch is dead -- a client's hook keeps its own "
                 "constraint this session, so a prop it hooks is pulled on that client alone and diverges");

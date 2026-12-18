@@ -114,7 +114,6 @@ void EnsureWatch() {
     }
     static bool s_live = false;
     if (s_live) return;
-    sg::ResolvePendingNames();
     if (sg::NameWatchLive(kRowUpdateSlotInv, kWatchTag)) {
         s_live = true;
         UE_LOGI("hotbar_probe: %ls watch is LIVE at t=%llums", kRowUpdateSlotInv.Name(),

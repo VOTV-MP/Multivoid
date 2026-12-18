@@ -226,16 +226,13 @@ void Install(coop::net::Session* session) {
 
 void Tick(coop::net::Session& session) {
     if (!g_settled) {
-        sg::ResolvePendingNames();
         InstallWatches();
         if (g_actionWatched && g_resumeWatched &&
             sg::NameWatchLive(kRowActionOptionIndex, kTagEraser) &&
             sg::NameWatchLive(kRowUbergraph, kTagResume)) {
             g_settled = true;
             UE_LOGI("[ERASER] the eraser's press and resume gates are live");
-        } else if (g_actionWatched && g_resumeWatched &&
-                   (sg::NameWatchSettled(kRowActionOptionIndex, kTagEraser) ||
-                    sg::NameWatchSettled(kRowUbergraph, kTagResume))) {
+        } else if (g_actionWatched && g_resumeWatched) {
             g_settled = true;
             UE_LOGE("[ERASER] an eraser gate is dead -- a client's delete press runs on the client alone");
         }
