@@ -283,7 +283,7 @@ bool BuildScreen(void* switcher) {
     // title strip) from the shared kit. No X: the exits are Back and ESC.
     NS::WindowShell shell;
     if (!NS::BuildWindowShell(switcher, kWindowW, kWindowH,
-                              HR::Wide(l10n::T("Multivoid  -  Host Game")).c_str(), shell))
+                              HR::Wide(l10n::T("Host a game")).c_str(), shell))
         return false;
     void* root = shell.root;
     void* col  = shell.column;

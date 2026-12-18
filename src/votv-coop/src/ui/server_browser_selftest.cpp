@@ -32,6 +32,7 @@
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_state.h"   // WidgetIsHovered -- Slate's own read that the pointer is on the button
 
 #include <windows.h>
 
@@ -99,11 +100,18 @@ constexpr int kHostEscRelease = 342;
 constexpr int kHostEscVerify  = 348;
 
 constexpr uint64_t kWindowWaitMs = 15000;  // how long a null active window is a WAIT, not a fault
-constexpr uint64_t kAimSettleMs     = 200;    // the game reads a cursor move on its own tick: a press waits this long after an aim
+int      g_refreshReads    = 0;   // consecutive reads of the cursor inside the Refresh button
 constexpr uint64_t kRefreshSettleMs = 3000;   // how long a click may take to reach its handler before the verdict is FAIL
 
 
 int g_selfCheckStep     = -1;  // -1 = idle; the dev scrim self-check's phase counter
+
+// The ladder's one way out. It says where the run ended, so the rig's done marker is this line and never the name of a
+// phase that a later phase would overtake.
+void Finish() {
+    UE_LOGW("server_browser_native: SELFTEST END -- ended at phase %d", g_selfCheckStep);
+    g_selfCheckStep = -1;
+}
 
 uint64_t g_windowWaitStartMs = 0;
 uint64_t g_holdUntilMs       = 0;
@@ -131,7 +139,7 @@ void Apply(const Move& m) {
     switch (m.kind) {
         case Move::Kind::Advance: ++g_selfCheckStep; break;
         case Move::Kind::Hold: break;
-        case Move::Kind::End: g_selfCheckStep = -1; break;
+        case Move::Kind::End: Finish(); break;
         case Move::Kind::Jump: g_selfCheckStep = m.to; break;
     }
 }
@@ -179,7 +187,7 @@ void Tick(void* scrim, void* list, void* exitBtn) {
                     "is ABSENT because the harness stood down, not because the feature is "
                     "missing. Give the game focus and re-run.",
                     static_cast<unsigned long long>(kWindowWaitMs), hwnd);
-            g_selfCheckStep = -1;
+            Finish();
         }
         return;
     }
@@ -198,7 +206,7 @@ void Tick(void* scrim, void* list, void* exitBtn) {
                     "own detour. Every hover and click verdict below is ABSENT because the "
                     "harness stood down; NONE of it is evidence about this screen. Close that "
                     "surface (or stop it arming) and re-run.", owners.c_str());
-            g_selfCheckStep = -1;
+            Finish();
             return;
         }
     }
@@ -224,7 +232,7 @@ void Tick(void* scrim, void* list, void* exitBtn) {
             if (!exitBtn) {
                 UE_LOGE("server_browser_native: BROWSER BACK SKIP -- no X was built, so "
                         "whether the chrome closes this screen is UNMEASURED");
-                g_selfCheckStep = -1;
+                Finish();
                 return;
             }
             ui::server_browser_native::Open();
@@ -253,16 +261,29 @@ void Tick(void* scrim, void* list, void* exitBtn) {
                     tl.X, tl.Y, sz.X, sz.Y);
             PlaceCursorOnAbsolute(tl.X + sz.X * 0.5f,
                                 tl.Y + sz.Y * 0.5f);
-            g_holdUntilMs = nowMs + kAimSettleMs;   // the game reads a cursor move on its own tick: the press waits
+            g_refreshReads = 0;
+            g_holdUntilMs = nowMs + kRefreshSettleMs;   // the bound on the aim below, which can only say INVALID
             break;
         }
-        case kActRefDown:
-            if (nowMs < g_holdUntilMs) return;
+        case kActRefDown: {
+            // Press only on the evidence the pointer is on the button: inside its rect on two reads in a row, and Slate reads
+            // the button hovered. A cursor move is read by the game on its own tick, so this is the wait for it.
+            void* btn = ui::server_browser_actions::RefreshButton();
+            bool hovered = false;
+            const bool haveHover = btn && U::WidgetIsHovered(btn, hovered);
+            g_refreshReads = CursorInside(btn) ? g_refreshReads + 1 : 0;
+            if (!(g_refreshReads >= 2 && haveHover && hovered)) {
+                if (nowMs < g_holdUntilMs) return;
+                UE_LOGE("server_browser_native: REFRESH INVALID -- the pointer never settled on the button (inside reads=%d, "
+                        "hover readable=%d, hovered=%d), so whether a click reaches it is UNMEASURED -- not passing.",
+                        g_refreshReads, haveHover ? 1 : 0, hovered ? 1 : 0);
+                g_selfCheckStep = kActConnCheck - 1;
+                return;
+            }
             ::mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
-            g_holdUntilMs = nowMs + kAimSettleMs;
             break;
+        }
         case kActRefUp:
-            if (nowMs < g_holdUntilMs) return;
             ::mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
             g_holdUntilMs = nowMs + kRefreshSettleMs;
             break;
@@ -286,7 +307,7 @@ void Tick(void* scrim, void* list, void* exitBtn) {
         case kTabAimBack: {
             float x = 0.f, y = 0.f;
             if (!tabs::Aim(g_selfCheckStep == kTabAimOther, x, y)) {
-                g_selfCheckStep = -1;   // a decided FAIL ends the drill: no later phase runs
+                Finish();   // a decided FAIL ends the drill: no later phase runs
                 return;
             }
             PlaceCursorOnAbsolute(x, y);
@@ -305,7 +326,7 @@ void Tick(void* scrim, void* list, void* exitBtn) {
         case kTabVerifyBack:
             switch (tabs::Verify(g_selfCheckStep == kTabVerifyOther, nowMs >= g_holdUntilMs)) {
             case tabs::Verdict::Waiting: return;
-            case tabs::Verdict::Stopped: g_selfCheckStep = -1; return;   // FAIL or INVALID ends the drill
+            case tabs::Verdict::Stopped: Finish(); return;   // FAIL or INVALID ends the drill
             case tabs::Verdict::Passed: break;
             }
             break;
@@ -342,7 +363,7 @@ void Tick(void* scrim, void* list, void* exitBtn) {
                         "the X's geometry, so this run cannot say where it is. The link that "
                         "failed is named in the umg: line above; nothing below is a verdict "
                         "about the button.");
-                g_selfCheckStep = -1;
+                Finish();
                 return;
             }
             // Allotted and desired printed together: equal and non-zero, the row gave the button
@@ -389,7 +410,7 @@ void Tick(void* scrim, void* list, void* exitBtn) {
                         "click one: no cursor position can reach it. Check BuildButton's "
                         "HorizontalBox slot against the title text's fill weight.",
                         size.X, size.Y);
-                g_selfCheckStep = -1;
+                Finish();
                 return;
             }
             // Slate's absolute space is desktop pixels at scale 1 (the calibration above), so the
@@ -435,7 +456,7 @@ void Tick(void* scrim, void* list, void* exitBtn) {
                 UE_LOGE("server_browser_native: HOST LINK SKIP -- the main menu Host a game button has no "
                         "usable rect (built=%d), so whether the hosting window can be "
                         "reached from the main menu is UNMEASURED", host ? 1 : 0);
-                g_selfCheckStep = -1;
+                Finish();
                 return;
             }
             UE_LOGW("server_browser_native: Host a game button at desktop (%.0f,%.0f) %.0fx%.0f "
@@ -459,7 +480,7 @@ void Tick(void* scrim, void* list, void* exitBtn) {
             else
                 UE_LOGE("server_browser_native: HOST LINK FAIL -- after a real click on the "
                         "main menu Host a game button the hosting window is not open.");
-            if (!hostUp) { g_selfCheckStep = -1; return; }   // no window: nothing to click in
+            if (!hostUp) { Finish(); return; }   // no window: nothing to click in
             break;
         }
         case kHostBackMove: {
@@ -470,7 +491,7 @@ void Tick(void* scrim, void* list, void* exitBtn) {
                         "a player can leave this window is UNMEASURED. That is not a pass, and "
                         "with the X gone it is the only POINTER exit there is.",
                         b ? "has no readable rect" : "does not exist");
-                g_selfCheckStep = -1;
+                Finish();
                 return;
             }
             PlaceCursorOnAbsolute(tl.X + sz.X * 0.5f, tl.Y + sz.Y * 0.5f);

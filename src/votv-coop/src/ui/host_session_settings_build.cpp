@@ -58,7 +58,7 @@ bool BuildScreen(void* switcher) {
 
     NS::WindowShell shell;
     if (!NS::BuildWindowShell(switcher, kWindowW, kWindowH,
-                              Wide(l10n::T("Multivoid  -  Session settings")).c_str(), shell))
+                              Wide(l10n::T("Session settings")).c_str(), shell))
         return false;
     void* col = shell.column;
     g_scrim   = shell.scrim;

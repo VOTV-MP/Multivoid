@@ -667,7 +667,7 @@ msgid "Anyone with this can join. Give it out the way you would give out an invi
 msgstr ""
 
 #: src/ui/host_session_settings.cpp
-msgid "Anyone with this can join. On this connection type give your friends your address and this password -- they type both into Join by IP."
+msgid "Anyone with this can join. On this connection type give your friends your address and this password -- they type both into Join by address."
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
@@ -771,6 +771,10 @@ msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
 msgid "Careful"
+msgstr ""
+
+#: src/ui/browser_input_screens.cpp src/ui/server_browser_actions.cpp
+msgid "Change name"
 msgstr ""
 
 #: src/ui/voice_panel.cpp
@@ -898,7 +902,7 @@ msgid "Could not generate a password on this system -- the lock stays off."
 msgstr ""
 
 #: src/coop/session/session_manager.cpp
-msgid "Could not list the game -- the server list is unreachable. Friends can still use Join by IP."
+msgid "Could not list the game -- the server list is unreachable. Friends can still use Join by address."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
@@ -1216,7 +1220,7 @@ msgid ""
 "While the host's game runs an event the radio is jammed: nobody hears it."
 msgstr ""
 
-#: src/ui/multiplayer_menu.cpp
+#: src/ui/host_window_native.cpp src/ui/multiplayer_menu.cpp
 msgid "Host a game"
 msgstr ""
 
@@ -1266,12 +1270,12 @@ msgstr ""
 
 #: src/coop/session/session_manager.cpp
 #, c-format
-msgid "Hosting '%1$s' (open port) -- hidden by your choice, not listed; friends use Join by IP with your address%2$s"
+msgid "Hosting '%1$s' (open port) -- hidden by your choice, not listed; friends use Join by address with your address%2$s"
 msgstr ""
 
 #: src/coop/session/session_manager.cpp
 #, c-format
-msgid "Hosting '%1$s' (open port) -- hidden by your choice, not listed; friends use Join by IP with your address%2$s and the password"
+msgid "Hosting '%1$s' (open port) -- hidden by your choice, not listed; friends use Join by address with your address%2$s and the password"
 msgstr ""
 
 #: src/coop/session/session_manager.cpp
@@ -1291,22 +1295,22 @@ msgstr ""
 
 #: src/coop/session/session_manager.cpp
 #, c-format
-msgid "Hosting (open port) -- the server list is unreachable, not listed; friends use Join by IP with your address%s"
+msgid "Hosting (open port) -- the server list is unreachable, not listed; friends use Join by address with your address%s"
 msgstr ""
 
 #: src/coop/session/session_manager.cpp
 #, c-format
-msgid "Hosting (open port) -- the server list is unreachable, not listed; friends use Join by IP with your address%s and the password"
+msgid "Hosting (open port) -- the server list is unreachable, not listed; friends use Join by address with your address%s and the password"
 msgstr ""
 
 #: src/coop/session/session_manager.cpp
 #, c-format
-msgid "Hosting (open port, the server list was unreachable) -- not listed; friends use Join by IP with your address%s"
+msgid "Hosting (open port, the server list was unreachable) -- not listed; friends use Join by address with your address%s"
 msgstr ""
 
 #: src/coop/session/session_manager.cpp
 #, c-format
-msgid "Hosting (open port, the server list was unreachable) -- not listed; friends use Join by IP with your address%s and the password"
+msgid "Hosting (open port, the server list was unreachable) -- not listed; friends use Join by address with your address%s and the password"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -1509,22 +1513,6 @@ msgstr ""
 
 #: src/ui/server_browser_pane.cpp
 msgid "Multivoid"
-msgstr ""
-
-#: src/ui/browser_input_screens.cpp
-msgid "Multivoid  -  Change name"
-msgstr ""
-
-#: src/ui/host_window_native.cpp
-msgid "Multivoid  -  Host Game"
-msgstr ""
-
-#: src/ui/browser_input_screens.cpp
-msgid "Multivoid  -  Password"
-msgstr ""
-
-#: src/ui/host_session_settings_build.cpp
-msgid "Multivoid  -  Session settings"
 msgstr ""
 
 #: src/coop/session/session_manager.cpp
@@ -1837,7 +1825,7 @@ msgstr ""
 msgid "PLAYERS"
 msgstr ""
 
-#: src/ui/host_session_settings_build.cpp
+#: src/ui/browser_input_screens.cpp src/ui/host_session_settings_build.cpp
 msgid "Password"
 msgstr ""
 
@@ -2208,6 +2196,10 @@ msgstr ""
 
 #: src/ui/net_stats_panel.cpp
 msgid "Session"
+msgstr ""
+
+#: src/ui/host_session_settings_build.cpp
+msgid "Session settings"
 msgstr ""
 
 #: src/ui/cheat_world_pane.cpp

@@ -188,7 +188,7 @@ void RepaintChoices() {
     HC::Repaint(g_vis);
 
     // The hint differs by mode: on AUTOMATIC the master hands the joiner the identity the proof is
-    // bound to; on OPEN PORT the friend types the host's address and the password into Join by IP.
+    // bound to; on OPEN PORT the friend types the host's address and the password into Join by address.
     // Written on change only (it depends on g_connMode and on the relay setting, which cannot change
     // while this window is open, and this runs on every hover), each hint behind its own null check
     // so one null widget cannot blank the other.
@@ -199,10 +199,10 @@ void RepaintChoices() {
                 brokered
                     ? Wide(l10n::T("Anyone with this can join. Give it out the way you "
                                    "would give out an invite link."))
-                    // The OPEN PORT wording names both values a friend types into Join by IP.
+                    // The OPEN PORT wording names both values a friend types into Join by address.
                     : Wide(l10n::T("Anyone with this can join. On this connection type "
                                    "give your friends your address and this password -- "
-                                   "they type both into Join by IP.")),
+                                   "they type both into Join by address.")),
                 brokered ? kDim : kAmber);
         // The same edge. It says why the rows are fixed where they are fixed, and stays quiet on
         // OPEN PORT unless the player's own setting is Always use the relay: that setting governs

@@ -20,7 +20,7 @@ namespace U = ue_wrap::umg;
 
 constexpr uint64_t kTypeWaitMs   = 5000;   // how long posted keys may take to reach the field before the verdict is FAIL
 
-// The Join by IP address as the typing phase found it, so the expected text is the prefill plus
+// The Join by address address as the typing phase found it, so the expected text is the prefill plus
 // what was typed rather than a literal.
 std::string g_typePrefill;
 

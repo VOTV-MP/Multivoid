@@ -427,8 +427,8 @@ msgstr ""
 msgid "Microphone"
 msgstr ""
 
-msgid "Multivoid  -  Password"
-msgstr "Multivoid  -  密码"
+msgid "Password"
+msgstr "密码"
 
 msgid "Mute for me"
 msgstr "为我静音"

@@ -55,7 +55,7 @@ void* FieldBox(Kind kind);
 bool FieldFocused(Kind kind);
 void* ConfirmButton(Kind kind);
 
-// The second box of `kind`'s screen (Join by IP's password), for the drill that Tabs into it: its text, and whether
+// The second box of `kind`'s screen (Join by address's password), for the drill that Tabs into it: its text, and whether
 // it holds the keyboard focus. Empty / false when the screen has no second box or is not built. Game thread.
 std::string SecondFieldText(Kind kind);
 bool SecondFieldFocused(Kind kind);

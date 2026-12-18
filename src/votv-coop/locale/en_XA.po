@@ -532,8 +532,8 @@ msgstr "[[Anyone can join]]"
 msgid "Anyone with this can join. Give it out the way you would give out an invite link."
 msgstr "[[Anyone with this can join. Give it out the way you would give out an invite link.]]"
 
-msgid "Anyone with this can join. On this connection type give your friends your address and this password -- they type both into Join by IP."
-msgstr "[[Anyone with this can join. On this connection type give your friends your address and this password -- they type both into Join by IP.]]"
+msgid "Anyone with this can join. On this connection type give your friends your address and this password -- they type both into Join by address."
+msgstr "[[Anyone with this can join. On this connection type give your friends your address and this password -- they type both into Join by address.]]"
 
 msgid "Ariral"
 msgstr "[[Ariral]]"
@@ -707,8 +707,8 @@ msgstr "[[Could not find the log.]]"
 msgid "Could not generate a password on this system -- the lock stays off."
 msgstr "[[Could not generate a password on this system -- the lock stays off.]]"
 
-msgid "Could not list the game -- the server list is unreachable. Friends can still use Join by IP."
-msgstr "[[Could not list the game -- the server list is unreachable. Friends can still use Join by IP.]]"
+msgid "Could not list the game -- the server list is unreachable. Friends can still use Join by address."
+msgstr "[[Could not list the game -- the server list is unreachable. Friends can still use Join by address.]]"
 
 msgid "Could not reach the server list."
 msgstr "[[Could not reach the server list.]]"
@@ -988,12 +988,12 @@ msgid "Hosted with: %s"
 msgstr "[[Hosted with: %s]]"
 
 #, c-format
-msgid "Hosting '%1$s' (open port) -- hidden by your choice, not listed; friends use Join by IP with your address%2$s"
-msgstr "[[Hosting '%1$s' (open port) -- hidden by your choice, not listed; friends use Join by IP with your address%2$s]]"
+msgid "Hosting '%1$s' (open port) -- hidden by your choice, not listed; friends use Join by address with your address%2$s"
+msgstr "[[Hosting '%1$s' (open port) -- hidden by your choice, not listed; friends use Join by address with your address%2$s]]"
 
 #, c-format
-msgid "Hosting '%1$s' (open port) -- hidden by your choice, not listed; friends use Join by IP with your address%2$s and the password"
-msgstr "[[Hosting '%1$s' (open port) -- hidden by your choice, not listed; friends use Join by IP with your address%2$s and the password]]"
+msgid "Hosting '%1$s' (open port) -- hidden by your choice, not listed; friends use Join by address with your address%2$s and the password"
+msgstr "[[Hosting '%1$s' (open port) -- hidden by your choice, not listed; friends use Join by address with your address%2$s and the password]]"
 
 #, c-format
 msgid "Hosting '%1$s' (open port) -- listed; forward UDP port %2$u to this PC"
@@ -1008,20 +1008,20 @@ msgid "Hosting '%s' -- lobby listed"
 msgstr "[[Hosting '%s' -- lobby listed]]"
 
 #, c-format
-msgid "Hosting (open port) -- the server list is unreachable, not listed; friends use Join by IP with your address%s"
-msgstr "[[Hosting (open port) -- the server list is unreachable, not listed; friends use Join by IP with your address%s]]"
+msgid "Hosting (open port) -- the server list is unreachable, not listed; friends use Join by address with your address%s"
+msgstr "[[Hosting (open port) -- the server list is unreachable, not listed; friends use Join by address with your address%s]]"
 
 #, c-format
-msgid "Hosting (open port) -- the server list is unreachable, not listed; friends use Join by IP with your address%s and the password"
-msgstr "[[Hosting (open port) -- the server list is unreachable, not listed; friends use Join by IP with your address%s and the password]]"
+msgid "Hosting (open port) -- the server list is unreachable, not listed; friends use Join by address with your address%s and the password"
+msgstr "[[Hosting (open port) -- the server list is unreachable, not listed; friends use Join by address with your address%s and the password]]"
 
 #, c-format
-msgid "Hosting (open port, the server list was unreachable) -- not listed; friends use Join by IP with your address%s"
-msgstr "[[Hosting (open port, the server list was unreachable) -- not listed; friends use Join by IP with your address%s]]"
+msgid "Hosting (open port, the server list was unreachable) -- not listed; friends use Join by address with your address%s"
+msgstr "[[Hosting (open port, the server list was unreachable) -- not listed; friends use Join by address with your address%s]]"
 
 #, c-format
-msgid "Hosting (open port, the server list was unreachable) -- not listed; friends use Join by IP with your address%s and the password"
-msgstr "[[Hosting (open port, the server list was unreachable) -- not listed; friends use Join by IP with your address%s and the password]]"
+msgid "Hosting (open port, the server list was unreachable) -- not listed; friends use Join by address with your address%s and the password"
+msgstr "[[Hosting (open port, the server list was unreachable) -- not listed; friends use Join by address with your address%s and the password]]"
 
 msgid "How loud other players' voices are."
 msgstr "[[How loud other players' voices are.]]"
@@ -1175,18 +1175,6 @@ msgstr "[[Multiplayer voice]]"
 
 msgid "Multivoid"
 msgstr "[[Multivoid]]"
-
-msgid "Multivoid  -  Change name"
-msgstr "[[Multivoid  -  Change name]]"
-
-msgid "Multivoid  -  Host Game"
-msgstr "[[Multivoid  -  Host Game]]"
-
-msgid "Multivoid  -  Password"
-msgstr "[[Multivoid  -  Password]]"
-
-msgid "Multivoid  -  Session settings"
-msgstr "[[Multivoid  -  Session settings]]"
 
 #, c-format
 msgid "Multivoid %1$s b%2$d%3$s%4$s"
@@ -1718,6 +1706,9 @@ msgstr "[[Server:]]"
 
 msgid "Session"
 msgstr "[[Session]]"
+
+msgid "Session settings"
+msgstr "[[Session settings]]"
 
 msgid "Set clock"
 msgstr "[[Set clock]]"

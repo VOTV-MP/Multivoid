@@ -103,7 +103,7 @@ The game has four screen shapes, and every native screen of ours takes ONE of th
 | Pick list | save slots | the server browser; the host window (it picks a save) |
 | Settings | Settings, Binds | the host's session settings |
 | Text window | Credits | none yet (the thanks roll is the main menu's ambient credits line, not a window) |
-| Prompt | the save screen's Attention pop-up | Join by IP, the password and name prompts; the content-offer, end-reason and build dialogs when they leave Dear ImGui |
+| Prompt | the save screen's Attention pop-up | Join by address, the password and name prompts; the content-offer, end-reason and build dialogs when they leave Dear ImGui |
 
 **Pick list** (save slots):
 - window 600 wide x 700 high, centred, the `inst_uiBorder` frame over a full-size
