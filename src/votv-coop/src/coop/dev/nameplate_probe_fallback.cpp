@@ -4,8 +4,8 @@
 
 #include "nameplate_probe_detail.h"
 
-#include "coop/text/repertoire.h"
 #include "harness/screenshot.h"
+#include "ui/multiplayer_menu.h"
 #include "ui/native_screen.h"
 
 #include "ue_wrap/actors/save_record.h"
@@ -24,6 +24,7 @@
 #include <windows.h>
 
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <cwchar>
 #include <string>
@@ -57,7 +58,8 @@ constexpr uint8_t kBoundInclusive = 1;    // ERangeBoundTypes::Inclusive
 }  // namespace lay
 
 // One script group's face: the Windows font file (the first candidate that exists, under the Fonts folder) and the blocks of
-// the script, of which the repertoire's codepoints become the sub-typeface's character ranges.
+// the script: each Unicode block is one character range of the sub-typeface, whole (the font decides which of its
+// codepoints it draws; the ImGui repertoire is no input to this mechanism).
 struct Block {
     uint32_t lo, hi;
 };
@@ -65,16 +67,22 @@ struct Group {
     const char* name;
     const wchar_t* files[3];   // candidates, null-ended
     int subFace;               // the face inside a collection file
-    Block blocks[4];
+    Block blocks[6];
     int blockCount;
 };
 constexpr Group kGroups[] = {
+    // Greek and Coptic, Greek Extended.
     {"Greek", {L"segoeui.ttf", nullptr}, 0, {{0x0370, 0x03FF}, {0x1F00, 0x1FFF}}, 2},
-    {"Arabic", {L"segoeui.ttf", nullptr}, 0, {{0x0600, 0x06FF}, {0x0750, 0x077F}, {0xFB50, 0xFDFF}, {0xFE70, 0xFEFF}}, 4},
+    // Arabic, Arabic Supplement, Arabic Extended-A, Presentation Forms-A and -B.
+    {"Arabic", {L"segoeui.ttf", nullptr}, 0,
+     {{0x0600, 0x06FF}, {0x0750, 0x077F}, {0x08A0, 0x08FF}, {0xFB50, 0xFDFF}, {0xFE70, 0xFEFF}}, 5},
+    // Hebrew, and its letters among the Alphabetic Presentation Forms.
     {"Hebrew", {L"segoeui.ttf", nullptr}, 0, {{0x0590, 0x05FF}, {0xFB1D, 0xFB4F}}, 2},
     // segoeui.ttf carries no Thai (its cmap, read offline); Tahoma does.
     {"Thai", {L"tahoma.ttf", nullptr}, 0, {{0x0E00, 0x0E7F}}, 1},
-    {"Devanagari", {L"Nirmala.ttf", L"Nirmala.ttc", nullptr}, 0, {{0x0900, 0x097F}}, 1},
+    // Devanagari, Devanagari Extended.
+    {"Devanagari", {L"Nirmala.ttf", L"Nirmala.ttc", nullptr}, 0, {{0x0900, 0x097F}, {0xA8E0, 0xA8FF}}, 2},
+    // Miscellaneous Symbols, Dingbats, and the pictograph blocks from Mahjong through Symbols and Pictographs Extended-A.
     {"Emoji", {L"seguiemj.ttf", nullptr}, 0, {{0x2600, 0x27BF}, {0x1F000, 0x1FAFF}}, 2},
 };
 constexpr int kGroupCount = static_cast<int>(sizeof(kGroups) / sizeof(kGroups[0]));
@@ -85,11 +93,15 @@ constexpr int kPanelZ = 1000;
 constexpr float kPanelX = 20.f, kPanelY = 20.f;
 constexpr int kLayoutBound = 400;
 constexpr int kSettleTicks = 24;   // the faces open and rasterise at the first paint
+constexpr int kMenuSettleTicks = 120;   // frames the main menu stands before the panel is built
 constexpr int kMaxRanges = 512;
 
 enum class Phase { Wait, Layout, Settle, Done };
 Phase g_phase = Phase::Wait;
 int g_waited = 0;
+void* g_menu = nullptr;   // the menu widget being waited on (compared, never dereferenced)
+int g_menuTicks = 0;      // frames it has stood with our button on it
+bool g_rebuilt = false;   // the panel was rebuilt once after being destroyed
 bool g_faceAsset = false;
 ue_wrap::CachedObjRef g_root;
 void* g_cell[kRows][3] = {};   // font_ui, the run-time font, Roboto
@@ -226,27 +238,17 @@ bool FileExists(const std::wstring& path) {
     return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
 }
 
-// The repertoire's codepoints inside the group's blocks, as inclusive runs; the codepoints counted in `total`.
-std::vector<int32_t> RangesOf(const Group& g, uint32_t& total, uint32_t& first, uint32_t& last) {
-    std::vector<int32_t> runs;   // pairs: low, high
-    total = 0; first = 0; last = 0;
+// The group's blocks as inclusive runs (pairs: low, high); `total` counts their codepoints, `list` names them for the log.
+std::vector<int32_t> RangesOf(const Group& g, uint32_t& total, std::string& list) {
+    std::vector<int32_t> runs;
+    total = 0;
     for (int b = 0; b < g.blockCount; ++b) {
-        int64_t runLo = -1;
-        for (uint32_t cp = g.blocks[b].lo; cp <= g.blocks[b].hi + 1; ++cp) {
-            const bool in = cp <= g.blocks[b].hi && coop::text::InRepertoire(cp);
-            if (in) {
-                if (runLo < 0) runLo = cp;
-                ++total;
-                if (!first) first = cp;
-                last = cp;
-            } else if (runLo >= 0) {
-                if (static_cast<int>(runs.size()) < kMaxRanges * 2) {
-                    runs.push_back(static_cast<int32_t>(runLo));
-                    runs.push_back(static_cast<int32_t>(cp - 1));
-                }
-                runLo = -1;
-            }
-        }
+        runs.push_back(static_cast<int32_t>(g.blocks[b].lo));
+        runs.push_back(static_cast<int32_t>(g.blocks[b].hi));
+        total += g.blocks[b].hi - g.blocks[b].lo + 1;
+        char one[40];
+        std::snprintf(one, sizeof(one), "%sU+%04X..%04X", b ? " " : "", g.blocks[b].lo, g.blocks[b].hi);
+        list += one;
     }
     return runs;
 }
@@ -393,14 +395,11 @@ void* BuildFont(void* fontUi, void* outer, std::string& why) {
             Fact("fallback face %s: no candidate exists, the group is left to font_ui", g.name);
             continue;
         }
-        uint32_t total = 0, first = 0, last = 0;
-        const std::vector<int32_t> runs = RangesOf(g, total, first, last);
-        Fact("fallback face %s: path=%ls subface=%d ranges=%zu codepoints=%u span=U+%04X..U+%04X", g.name, picked.c_str(),
-             g.subFace, runs.size() / 2, total, first, last);
-        if (runs.empty()) {
-            Fact("fallback face %s: the repertoire has no codepoint in its blocks, skipped", g.name);
-            continue;
-        }
+        uint32_t total = 0;
+        std::string blockList;
+        const std::vector<int32_t> runs = RangesOf(g, total, blockList);
+        Fact("fallback face %s: path=%ls subface=%d blocks=%zu codepoints=%u [%s]", g.name, picked.c_str(), g.subFace,
+             runs.size() / 2, total, blockList.c_str());
         if (!AppendSub(subs, g, picked, runs, outer)) {
             why = std::string("the sub-typeface for ") + g.name + " did not build";
             return nullptr;
@@ -511,13 +510,34 @@ void Say() {
 void FallbackTick(bool faceAsset) {
     if (g_phase == Phase::Done) return;
     if (g_phase != Phase::Wait && !g_root.Get()) {
-        g_phase = Phase::Done;
-        Invalid("the fallback panel was destroyed before the shot (the menu was left)");
+        if (g_rebuilt) {
+            g_phase = Phase::Done;
+            Invalid("the fallback panel was destroyed again before the shot (the menu was left)");
+            return;
+        }
+        g_rebuilt = true;
+        Fact("fallback: the panel was destroyed after the menu was ready; waiting for the menu again and rebuilding it once");
+        g_menu = nullptr;
+        g_menuTicks = 0;
+        g_phase = Phase::Wait;
         return;
     }
     switch (g_phase) {
         case Phase::Wait: {
-            if (!ue_wrap::ui_menu::GamemodeMenu()) return;   // the menu is not built yet
+            // The main menu proper: the game's menu widget with our MULTIPLAYER button on it (what the browser drills wait
+            // for), the same widget for kMenuSettleTicks frames. The start screen before it moves on to this menu, and the
+            // world the panel hangs off goes with it.
+            void* const menu = ue_wrap::ui_menu::GamemodeMenu();
+            if (!menu || !coop::multiplayer_menu::IsInjectedInto(menu)) {
+                g_menu = nullptr;
+                g_menuTicks = 0;
+                return;
+            }
+            if (menu != g_menu) {
+                g_menu = menu;
+                g_menuTicks = 0;
+            }
+            if (++g_menuTicks < kMenuSettleTicks) return;
             void* const fontUi = R::FindObject(P::name::MenuFontName, P::name::FontClassName);
             void* const roboto = R::FindObject(P::name::FontName, P::name::FontClassName);
             void* const outer = E::GetWorldContext();
