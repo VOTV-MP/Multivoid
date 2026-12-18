@@ -6,9 +6,7 @@
 // Run solo at the main menu (no session), native browser on, with a save on disk that stores a screenshot. The drill opens the
 // browser the way the MULTIPLAYER button does and the hosting window the way the browser's Host button does, then presses as
 // a player does, without touching the OS cursor: the clicks are posted window messages (coop/dev/posted_click, ui/native_pointer
-// holding the pointer for them), and Slate, reading that pointer through the drill cursor (run with drill_cursor=1, else
-// INVALID), raises the controls' own click events. A click that has been handled with its effect missing says FAIL at once
-// (posted_click::ClickHandled); host_window_bind_off, the red arm, leaves the window's controls unbound.
+// holding the pointer for them) that Slate reads through the drill cursor (drill_cursor=1), and the controls raise their own events.
 //   green   reads the listed saves for the first that stores a screenshot, scrolls its row into view with the list's own scroll-to (one jump, as a hand's)
 //           and clicks it; judges that it was chosen, and, once the window has answered its screenshot request,
 //           that the preview image holds a texture of the size the screenshot's header names; clicks a backup row of that
@@ -28,7 +26,8 @@ namespace coop::dev::host_window_drill {
 //
 // The line is `rig: VERDICT host-window PASS|FAIL|INVALID` (`host-window-rules` for the rules arms). A FAIL is said the moment it
 // is known and runs no later leg; every wait ends INVALID, naming it, past a bound, and a bound never says anything else. A rig
-// with no save on disk is INVALID.
+// with no save on disk, or without drill_cursor=1, is INVALID. A click that has been handled with its effect missing says
+// FAIL at once (posted_click::ClickHandled).
 
 // What a red arm switches off, at its site: PreviewImport (ui/host_window_details) drops the screenshot's bytes where the
 // window would import them, so the window answers its request with no texture and the drill's preview leg must FAIL;

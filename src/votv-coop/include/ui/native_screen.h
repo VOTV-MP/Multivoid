@@ -178,23 +178,6 @@ struct WindowShell {
 bool BuildWindowShell(void* switcher, float widthPx, float heightPx, const wchar_t* title,
                       WindowShell& out);
 
-// Which child of `panel` is under the cursor, by geometry; -1 for none. Slate's own answer is
-// unusable here: UWidget::IsHovered reads 0 on a Visible row image inside a UScrollBox whose
-// rect contains the cursor, while a UButton outside the box reads 1 in the same tick. `count`
-// is the number of children shown, not ChildCount: screens grow rows and collapse the surplus,
-// and a collapsed widget keeps the rect it last painted with. `hint` is the previous index,
-// probed first, so a sweep along one row costs one rect read and the scroll model. The walk is
-// unordered and complete: a scrolled-out child keeps a stale rect and the rows are rebuilt on every
-// sync, so an early break returned no row for the whole list. Slate never repaints a scrolled-out
-// child, so after a jump of the scroll the rows that were in view hold their old rects in the middle
-// of the new view; of the children whose rect holds the cursor the answer is the one painted where
-// the list's scroll puts it (its top within half a row of the offset and the row pitch, the lists
-// being uniform), and where that does not name exactly one child the answer is none, said once per
-// list: never the first in index order. A list with no travel, or whose scroll model cannot be read,
-// answers a single rect as it says. `cx`/`cy` are in the space WidgetScreenRect
-// reports in, from CursorInWidgetSpace; never raw GetCursorPos pixels.
-int32_t ChildAtCursor(void* panel, int32_t count, long cx, long cy, int32_t hint = -1);
-
 // The switcher's active index, read once per menu tick: umg::SwitcherIndex is a ParamFrame
 // allocation plus a ProcessEvent dispatch, and four screens compare the live index against
 // their own in both directions at the menu's ~117 Hz. BeginMenuTick and EndMenuTick bracket the
@@ -223,46 +206,12 @@ bool CursorInWidgetSpace(long& outX, long& outY);
 // comes through here, so there is one hit-test mechanism.
 bool CursorOverWidget(void* w);
 
-// Whether the pointer is on a real UButton, as a click's release edge asks. A hand's pointer is asked of Slate
-// (IsHovered): a geometry test on the same button once turned a passing close into a failing one. A drill's held
-// pointer (ui/native_pointer) is not Slate's, which hovers what the OS cursor rests on, so the held one is judged by the
-// button's geometry; a release the drill posts can then never click what the real cursor is on.
-bool ButtonHovered(void* w);
-
 // The same test with the cursor already resolved, for a sweep over several widgets: the
 // conversion is the expensive half (a reflected dispatch and an allocation), and N calls of
 // CursorOverWidget pay N conversions for one cursor. Resolve once with CursorInWidgetSpace, then this per widget. The
 // coordinates must come from that conversion; raw desktop pixels are a second space that agrees
 // only at scale 1.
 bool WidgetContains(void* w, long hx, long hy);
-
-// The hit test and the rule for when to redo it, in one object: shared apart, only one screen's
-// copy kept the settling pass, the scroll term and the shown count, and on the other the wheel
-// slid a row out from under a still pointer while the stored index (which chose the world to
-// load) stayed put. One per scrolling list. Poll returns true on a tick to act on: the pointer
-// moved, the list scrolled, the row count changed, or the settling tick owed after motion stops
-// (Slate's hover reads one tick behind). An idle tick costs one dispatch and returns false.
-class HoverTracker {
-public:
-    // shownCount is the number of children displayed, not ChildCount (a high-water mark whose
-    // collapsed rows keep their last rect).
-    bool Poll(void* panel, int32_t shownCount);
-
-    // The child under the cursor, or -1; valid after Poll.
-    int32_t Index() const { return index_; }
-
-    // Forgets everything; called when the screen is shown and when its widgets are rebuilt, since
-    // the pointer has not moved and nothing else would re-evaluate a list rebuilt under a
-    // remembered index.
-    void Reset();
-
-private:
-    long    lastX_ = -1, lastY_ = -1;
-    float   lastFrac_  = -2.f;   // -1 is a legitimate 'unreadable'; the sentinel must differ
-    int32_t lastCount_ = -1;
-    int32_t index_     = -1;
-    bool    pending_   = false;
-};
 
 // Whether a window's content fits its frame, measured rather than eyeballed: content taller than
 // the window pushes the footer past the frame's bottom with nothing clipping it. One per window,

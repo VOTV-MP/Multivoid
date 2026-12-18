@@ -450,37 +450,6 @@ void* BuildButton(void* parent, void* donorBtn, const wchar_t* label, int32_t fo
 }
 
 namespace {
-
-// Two answers, hit or miss. A third, "this child starts under the cursor, so stop walking",
-// rested on child order matching arranged top-to-bottom order, which a rebuilt or scrolled-out
-// list does not honour, and one violation returned no row for the whole list.
-bool Probe(void* panel, int32_t i, long cx, long cy,
-           const ue_wrap::FVector2D& panelTl, const ue_wrap::FVector2D& panelSz, float* topOut = nullptr) {
-    void* child = U::ChildAt(panel, i);
-    ue_wrap::FVector2D tl{}, sz{};
-    if (!child || !U::WidgetScreenRect(child, tl, sz) || sz.X < 1.f || sz.Y < 1.f)
-        return false;
-    if (topOut) *topOut = tl.Y;
-    if (static_cast<long>(std::floor(tl.Y)) > cy) return false;
-    // Clipped to the panel: a child scrolled out of view is not arranged, so its cached geometry is
-    // whatever it was when it last was (rows have reported positions above the list's own top), and
-    // a stale rect must not claim a cursor inside the viewport.
-    const float top = tl.Y > panelTl.Y ? tl.Y : panelTl.Y;
-    const float bot = (tl.Y + sz.Y) < (panelTl.Y + panelSz.Y) ? (tl.Y + sz.Y)
-                                                              : (panelTl.Y + panelSz.Y);
-    if (bot <= top) return false;   // entirely scrolled out
-    // floor, not a truncating cast: static_cast rounds toward zero, so a negative coordinate would
-    // round the other way and eat the left pixel column of every row.
-    const bool in = cy >= static_cast<long>(std::floor(top)) &&
-                    cy <  static_cast<long>(std::floor(bot)) &&
-                    cx >= static_cast<long>(std::floor(tl.X)) &&
-                    cx <  static_cast<long>(std::floor(tl.X + sz.X));
-    return in;
-}
-
-}  // namespace
-
-namespace {
 std::optional<int32_t> g_activeIndex;   // game thread only; a reading inside a menu tick, none outside one
 // Moves once per menu tick: the cursor conversion below is kept for the rest of that tick only.
 uint64_t g_menuTickSeq = 0;
@@ -507,109 +476,6 @@ bool SetPage(void* switcher, int32_t index) {
     const bool wrote = ue_wrap::umg::SwitcherSetIndex(switcher, index);
     if (wrote && g_inMenuTick) g_activeIndex = index;
     return wrote;
-}
-
-namespace {
-
-// Where a vertical list's rows are painted now, from the scroll box's own state: row i's top is row0Top + i * pitch, both
-// in the absolute space WidgetScreenRect reports in. The kit's lists are uniform (one row height and one gap), so the
-// content is `count` rows of one pitch, the content's height is the scroll travel plus the view's own height, and the
-// view's offset is ViewOffsetFraction of it.
-// A list with no travel (its content fits the view) never scrolls, so no row can be stale and there is nothing to compare
-// with: `noTravel`, and the rects are what they say.
-struct ScrollModel {
-    bool  ok = false;
-    bool  noTravel = false;
-    float row0Top = 0.f;
-    float pitch = 0.f;
-};
-
-ScrollModel ReadScrollModel(void* panel, int32_t count, float panelTop) {
-    ScrollModel m;
-    ue_wrap::FVector2D tl{}, sz{}, local{};
-    float scale = 0.f, end = 0.f, frac = 0.f;
-    if (count <= 0 || !U::WidgetScreenRect(panel, tl, sz, &scale) || scale <= 0.f ||
-        !U::WidgetLocalSize(panel, local) || local.Y <= 0.f || !U::ScrollOffsetOfEnd(panel, end) ||
-        !U::ViewOffsetFraction(panel, frac))
-        return m;
-    if (end < 1.f) { m.noTravel = true; return m; }
-    const float content = end + local.Y;
-    m.pitch = content / static_cast<float>(count) * scale;
-    m.row0Top = panelTop - frac * content * scale;
-    m.ok = m.pitch > 1.f;
-    return m;
-}
-
-}  // namespace
-
-int32_t ChildAtCursor(void* panel, int32_t count, long cx, long cy, int32_t hint) {
-    if (!panel || count <= 0) return -1;
-    ue_wrap::FVector2D tl{}, sz{};
-    if (!U::WidgetScreenRect(panel, tl, sz) || sz.X < 1.f || sz.Y < 1.f) return -1;
-    if (cx < static_cast<long>(std::floor(tl.X)) ||
-        cx >= static_cast<long>(std::floor(tl.X + sz.X)) ||
-        cy < static_cast<long>(std::floor(tl.Y)) ||
-        cy >= static_cast<long>(std::floor(tl.Y + sz.Y)))
-        return -1;
-    // The children whose cached rect holds the cursor, and the scroll model that says which of them were painted where
-    // they claim (read once, on the first need).
-    constexpr int kMaxCandidates = 8;
-    int32_t cand[kMaxCandidates];
-    float   candTop[kMaxCandidates];
-    int     n = 0;
-    ScrollModel model;
-    bool    modelRead = false;
-    const auto consider = [&](int32_t i) {
-        float top = 0.f;
-        if (n < kMaxCandidates && Probe(panel, i, cx, cy, tl, sz, &top)) { cand[n] = i; candTop[n] = top; ++n; }
-    };
-    const auto placed = [&](int k) {
-        if (!modelRead) { model = ReadScrollModel(panel, count, tl.Y); modelRead = true; }
-        return model.ok && std::fabs(candTop[k] - (model.row0Top + static_cast<float>(cand[k]) * model.pitch)) <=
-                               0.5f * model.pitch;
-    };
-    if (hint >= 0 && hint < count) {
-        consider(hint);
-        // A hit on the previous row that was painted where it claims is the answer: rows do not overlap, so no other
-        // child can hold the cursor, and a sweep along one row costs one rect read and the scroll model.
-        if (n == 1 && (placed(0) || model.noTravel)) return hint;
-    }
-    for (int32_t i = 0; i < count; ++i) {
-        if (i == hint) continue;   // already probed
-        // No early break on a child below the cursor: a scrolled-out child's stale rect can read
-        // far below, and the rows are rebuilt on every sync with no promise that child order
-        // survives. One out-of-order child then ended the walk and returned -1, no row hovered and
-        // none selectable, while the cursor sat inside a later child's rect. At most `count` rect
-        // reads on a list bounded by kMaxRows, on a poll that runs only when the pointer or the
-        // scroll moved.
-        consider(i);
-    }
-    if (n == 0) return -1;
-    // A scrolled-out child is not painted, and Slate keeps the rect it last had: after a jump of the scroll (the
-    // scrollbar's thumb, the game's own scroll-to) the rows that were in view hold their old rects in the middle of the
-    // new view, where they overlap the rows now painted there. Taking the first rect that holds the cursor named one of
-    // them, and a click chose a save that was not under the pointer. The engine's own hovered state does not serve (see
-    // above), so the answer is the child painted where the scroll puts it: its top within half a row of where the
-    // list's offset and row pitch say. Never the first in index order.
-    int pick = -1, fresh = 0;
-    for (int k = 0; k < n; ++k)
-        if (placed(k)) { pick = cand[k]; ++fresh; }
-    if (fresh == 1) return pick;
-    // Nothing to compare with (the model could not be read, or the list cannot scroll): one rect that holds the cursor
-    // is what it says, as before; several are not answered.
-    if (n == 1 && (model.noTravel || !model.ok)) return cand[0];
-    static void* sSaid[8] = {};
-    for (void*& said : sSaid) {
-        if (said == panel) return -1;
-        if (!said) {
-            said = panel;
-            UE_LOGW("native_screen: %d child(ren) of list %p hold the cursor in their cached rects and %d of them are "
-                    "painted where the scroll puts them (scroll model %s); no row is answered. A scrolled-out row keeps "
-                    "the rect it last painted; said once per list", n, panel, fresh, model.ok ? "read" : "unread");
-            break;
-        }
-    }
-    return -1;
 }
 
 bool CursorInWidgetSpace(long& outX, long& outY) {
@@ -658,10 +524,9 @@ bool CursorInWidgetSpace(long& outX, long& outY) {
 }
 
 // The one hit-test space: this once compared raw GetCursorPos (desktop pixels) against
-// WidgetScreenRect (Slate absolute) while HoverTracker::Poll converted first, two hit tests in
-// two spaces that agree only with the window unscaled at the origin; at any other scale the
-// hosting window's rows and the text field's click-to-focus missed by the offset. Both go
-// through CursorInWidgetSpace.
+// WidgetScreenRect (Slate absolute), two spaces that agree only with the window unscaled at the origin; at any other
+// scale a posted click's aim and the text field's click-to-focus missed by the offset. Both go through
+// CursorInWidgetSpace.
 bool WidgetContains(void* w, long hx, long hy) {
     if (!w) return false;
     ue_wrap::FVector2D tl{}, sz{};
@@ -677,10 +542,6 @@ bool CursorOverWidget(void* w) {
     long hx = 0, hy = 0;
     if (!CursorInWidgetSpace(hx, hy)) return false;
     return WidgetContains(w, hx, hy);
-}
-
-bool ButtonHovered(void* w) {
-    return ui::native_pointer::Held() ? CursorOverWidget(w) : ue_wrap::engine::WidgetIsHovered(w);
 }
 
 void FitProbe::Tick(void* frame, void* footer, const char* layout) {
@@ -703,94 +564,6 @@ void FitProbe::Tick(void* frame, void* footer, const char* layout) {
     else
         UE_LOGI("%s: [fit] footer inside the frame, %.0f units of slack (%s; frame %.0f px at "
                 "scale %.2f)", screen_, -over, layout, fsz.Y, scale);
-}
-
-void HoverTracker::Reset() {
-    lastX_ = lastY_ = -1;
-    lastFrac_  = -2.f;
-    lastCount_ = -1;
-    index_     = -1;
-    pending_   = false;
-}
-
-bool HoverTracker::Poll(void* panel, int32_t shownCount) {
-    // The pointer in client pixels: the OS cursor, or a drill's held one (ui/native_pointer).
-    long cx = 0, cy = 0;
-    if (!ui::native_pointer::Client(cx, cy)) return false;
-    const bool moved = (cx != lastX_ || cy != lastY_);
-    lastX_ = cx; lastY_ = cy;
-
-    // The pointer is not the only thing that moves a row under it: a wheel scroll moves the rows
-    // with the cursor still, and a sync changes how many there are. On a failed read the fraction
-    // keeps its old value rather than a sentinel, so an unreadable scroll degrades to cursor-only
-    // rather than a permanent re-evaluation.
-    float frac = lastFrac_;
-    U::ViewOffsetFraction(panel, frac);
-    const bool scrolled = (frac != lastFrac_) || (shownCount != lastCount_);
-    lastFrac_  = frac;
-    lastCount_ = shownCount;
-
-    if (!moved && !scrolled && !pending_) return false;
-    // One settling pass after motion stops: during a sweep the answer trails by a frame, and the
-    // next tick would see no delta and never correct it.
-    pending_ = moved || scrolled;
-
-    // The cursor must be in the rect's space. Desktop pixels and WidgetScreenRect's Slate absolute
-    // agree only with the window at the desktop origin and no UI scale (measured: a pointer on a
-    // row, and the desktop comparison looking 180 px further down the list), so the client pixels
-    // go through Slate's own inverse, which has the viewport's UI scale too and puts both sides of
-    // the comparison in one space wherever the window sits. Through the shared converter, so this
-    // and CursorOverWidget cannot drift into two spaces again; it fails closed.
-    long hx = 0, hy = 0;
-    if (!CursorInWidgetSpace(hx, hy)) { index_ = -1; return true; }
-
-    // Always on for the first three hovers per process, at WARN so it flushes (INFO is buffered and
-    // a killed process never writes it, which once left a field report with nothing to read).
-    // VOTVCOOP_HIT_PROBE=N raises the cap for the lab, whose selftest spends the three before the
-    // row phase begins.
-    static const int sCap = [] {
-        if (const char* v = std::getenv("VOTVCOOP_HIT_PROBE")) {
-            const int n = std::atoi(v);
-            if (n > 0) return n;
-        }
-        return 3;
-    }();
-    static int sTold = 0;
-    if (moved && sTold < sCap) {
-        ++sTold;
-        ue_wrap::FVector2D ptl{}, psz{};
-        const bool haveP = U::WidgetScreenRect(panel, ptl, psz);
-        const int32_t hit = ChildAtCursor(panel, shownCount, hx, hy, -1);
-        // The conversion is the only way this function gets a coordinate; a failure returned above.
-        UE_LOGW("native_screen[hit] client=(%ld,%ld) slateAbs=(%ld,%ld) "
-                "panel %s(%.0f,%.0f) %.0fx%.0f -> row=%d",
-                cx, cy, hx, hy,
-                haveP ? "" : "UNREAD ", ptl.X, ptl.Y, psz.X, psz.Y, hit);
-        // A miss inside the panel is the interesting miss: when the cursor is inside the list and
-        // no child claims it, the whole child table (index, rect, readable or not) goes to the log,
-        // because the answer is a comparison across children that no single-row dump can carry.
-        if (hit < 0 && haveP && sCap > 3 &&
-            hx >= static_cast<long>(ptl.X) && hx < static_cast<long>(ptl.X + psz.X) &&
-            hy >= static_cast<long>(ptl.Y) && hy < static_cast<long>(ptl.Y + psz.Y)) {
-            UE_LOGW("native_screen[hit]   MISS INSIDE THE PANEL -- %d child(ren) follow",
-                    shownCount);
-            for (int32_t i = 0; i < shownCount && i < 64; ++i) {
-                void* ch = U::ChildAt(panel, i);
-                ue_wrap::FVector2D ctl{}, csz{};
-                const bool haveC = ch && U::WidgetScreenRect(ch, ctl, csz);
-                UE_LOGW("native_screen[hit]     child %2d %ls %s(%.0f,%.0f) %.0fx%.0f%s",
-                        i, ch ? R::ClassNameOf(ch).c_str() : L"(null)",
-                        haveC ? "" : "UNREAD ", ctl.X, ctl.Y, csz.X, csz.Y,
-                        (haveC && hx >= static_cast<long>(ctl.X) &&
-                         hx < static_cast<long>(ctl.X + csz.X) &&
-                         hy >= static_cast<long>(ctl.Y) &&
-                         hy < static_cast<long>(ctl.Y + csz.Y)) ? "  <== CONTAINS CURSOR" : "");
-            }
-        }
-    }
-
-    index_ = ChildAtCursor(panel, shownCount, hx, hy, index_);
-    return true;
 }
 
 }  // namespace ui::native_screen
