@@ -142,8 +142,7 @@ void Install(bool isClient) {
     static int s_retry = 0;
     if (s_retry > 0) { --s_retry; return; }
 
-    // The two literals as FNames. The conversion dispatches ProcessEvent, so it is game-thread
-    // work done once here rather than per birth at the seam.
+    // The literals as FNames, made once here rather than per birth at the seam.
     if (g_menuSpawnName.ComparisonIndex == 0)
         g_menuSpawnName = ue_wrap::fname_utils::StringToFName(L"spawn");
     if (g_toolUberName.ComparisonIndex == 0)

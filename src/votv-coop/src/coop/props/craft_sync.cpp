@@ -83,7 +83,7 @@ bool g_quiet = false;
 
 // The craft sound: the PlaySound2D pre-hook, the sound it recognises (by name, interned once, then by pointer) and the
 // counters.
-constexpr int kHookResolveTicks = 600;   // ticks a missing PlaySound2D row or name library is waited for
+constexpr int kHookResolveTicks = 600;   // ticks a missing PlaySound2D row is waited for
 void* g_fn2D = nullptr;
 bool g_hookFailed = false;
 int g_hookResolveTries = 0;
@@ -291,15 +291,15 @@ sg::Verdict OnPlaySound2DPre(void* /*context*/, void* source, const uint8_t* par
 }
 
 // Once the requester feedback's seams stand (or are refused for good), so this hook is the outer of the two. The craft
-// sound's FName is interned here, once. A row or the name library that is still missing after kHookResolveTicks ticks ends
+// sound's FName is interned here, once. A row that is still missing after kHookResolveTicks ticks ends
 // the attempts, said once.
 void InstallSoundHook() {
     if (g_fn2D || g_hookFailed || (!RF::Ready() && !RF::Refused())) return;
     const ue_wrap::facts::Resolved fn = ue_wrap::facts::Resolve(kRowPlaySound2D);
-    if (!fn || !ue_wrap::fname_utils::Resolved()) {
+    if (!fn) {
         if (++g_hookResolveTries >= kHookResolveTicks) {
             g_hookFailed = true;
-            UE_LOGE("craft_sync: PlaySound2D or the name library did not resolve in %d ticks -- the craft sound stays the "
+            UE_LOGE("craft_sync: PlaySound2D did not resolve in %d ticks -- the craft sound stays the "
                     "crafter's 2D sound", kHookResolveTicks);
         }
         return;

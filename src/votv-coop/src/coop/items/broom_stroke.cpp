@@ -92,9 +92,9 @@ enum class Reg : uint8_t { Pending, Registered, Refused };
 Reg  g_regStroke = Reg::Pending, g_regArm = Reg::Pending, g_regBroomed = Reg::Pending;
 bool g_live = false;              // the stroke and arm watches have resolved their names
 bool g_liveAbsent = false;        // registered, and the gate never made them live
-int  g_nameTries = 0, g_liveTries = 0;
-bool g_namesAbsent = false;
-constexpr int kMaxTries = 600;    // ten seconds of pump ticks: a name the engine can build resolves at once
+int  g_liveTries = 0;
+bool g_namesAbsent = false;       // a name could not be made: said once, and no stroke is judged this process
+constexpr int kMaxTries = 600;    // ten seconds of pump ticks the gate is given to make the watches live
 
 // The native seams on a holder's heading and velocity reads, installed disarmed on the first stroke
 // a host runs for a client and armed only for the length of each such run.
@@ -336,11 +336,9 @@ void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);  // re-cache every call (reconnect)
     if (g_namesAbsent || g_liveAbsent || (g_live && g_regBroomed != Reg::Pending)) return;
     if (!ue_wrap::broom::ResolveNames()) {
-        if (++g_nameTries >= kMaxTries) {
-            g_namesAbsent = true;
-            UE_LOGE("[BROOM-STROKE] the broom's names did not resolve after %d tries -- for the rest of "
-                    "this process no stroke is refused or run for a remote player", g_nameTries);
-        }
+        g_namesAbsent = true;
+        UE_LOGE("[BROOM-STROKE] the broom's names did not resolve -- for the rest of this process no stroke is "
+                "refused or run for a remote player");
         return;
     }
     RegisterOnce(g_regStroke, kRowStrokeNotify, kTagStroke, &OnStrokeNotify);
