@@ -53,6 +53,11 @@ uint32_t DragSteps();
 // down. A press on the grip starts a drag by the button's own event; no caller does.
 void EndDrag();
 
+// Every window message, from the window procedure: a window that loses the keyboard (WM_KILLFOCUS) or an app that loses
+// activation (WM_ACTIVATEAPP with wParam 0) will not deliver the grip's release, so the drag under way ends at its next Follow,
+// where it is, with the size saved. Any thread.
+void OnWindowMessage(unsigned msg, uintptr_t wParam);
+
 // One tick of a drag: the window follows the cursor. The pointer is read each tick between the press and the release,
 // because the engine has no event for the pointer's travel; nothing else on this screen reads it.
 void Follow();

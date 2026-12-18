@@ -10,6 +10,7 @@
 #include "ui/imgui_overlay.h"
 #include "ui/native_keys.h"
 #include "ui/native_pointer.h"
+#include "ui/server_browser_grip.h"
 
 #include "ui/overlay_backend.h"
 #include "overlay_seams.h"
@@ -408,6 +409,7 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
     ui::overlay_diag::NoteWndProcThread();
     ui::native_pointer::OnWindowMessage(msg, wParam, lParam);   // a drill's posted pointer, while it holds it
     ui::native_keys::OnWindowMessage(msg, wParam, lParam);      // Escape and Tab, which the native screens read as messages
+    ui::server_browser_grip::OnWindowMessage(msg, wParam);      // a focus loss ends the browser's grip drag
     // A surface that cannot draw must not open: ImGui draws every surface, so the hotkeys below act
     // only once it is up, and CaptureActive() is false until then, which leaves the engine's cursor
     // recentre and the game's keys alone under an RHI the overlay does not present through.

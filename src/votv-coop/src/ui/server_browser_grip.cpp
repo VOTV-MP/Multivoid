@@ -11,8 +11,12 @@
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_click.h"
 
+#include <windows.h>
+
 #include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 
 namespace ui::server_browser_grip {
@@ -51,6 +55,9 @@ float g_winW = 0.f, g_winH = 0.f;
 // A drag of the grip: where it started (the cursor, in widget space; the window's size), and the
 // widget space's pixels per Slate unit, read off the frame when it started.
 bool  g_dragging = false;
+// The window lost the keyboard or the app lost activation (written by the window procedure, read on the game thread): the
+// release of a held button is then never delivered to the grip, so the drag ends where it is.
+std::atomic<bool> g_focusLost{false};
 uint32_t g_dragSteps = 0;   // UpdateDrag runs, for the resize drill: it waits for one after the pointer's last stop
 long  g_dragX0 = 0, g_dragY0 = 0;
 float g_dragW0 = 0.f, g_dragH0 = 0.f, g_dragScale = 1.f;
@@ -113,6 +120,7 @@ void StartDrag(long cx, long cy) {
     g_dragX0 = cx; g_dragY0 = cy;
     g_dragW0 = g_winW; g_dragH0 = g_winH;
     MaxSize(g_dragMaxW, g_dragMaxH);
+    g_focusLost.store(false, std::memory_order_relaxed);   // a loss before the press is not this drag's
     g_dragging = true;
     UE_LOGI("server_browser_native: resize started at %.0f x %.0f (cursor %ld,%ld; frame %.0f,%.0f "
             "+%.0fx%.0f px, %.3f px a unit)", g_winW, g_winH, cx, cy, tl.X, tl.Y, sz.X, sz.Y,
@@ -265,8 +273,14 @@ void EndDrag() {
     SaveWindowSize();
 }
 
+void OnWindowMessage(unsigned msg, uintptr_t wParam) {
+    if (msg == WM_KILLFOCUS || (msg == WM_ACTIVATEAPP && wParam == 0)) g_focusLost.store(true, std::memory_order_relaxed);
+}
+
 void Follow() {
-    if (g_dragging) UpdateDrag();
+    if (!g_dragging) return;
+    if (g_focusLost.exchange(false, std::memory_order_relaxed)) EndDrag();
+    else UpdateDrag();
 }
 
 }  // namespace ui::server_browser_grip
