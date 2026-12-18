@@ -56,6 +56,7 @@ bool           g_noCancel = false;       // dev red arm: the game's setBind runs
 bool           g_noEscapeRelease = false;  // dev red arm: leaving the screen without its Back gives the hold back by no route
 bool           g_pageReadable = false;   // at the take, the Binds screen was seen as the switcher's active page
 bool           g_refusedSaid = false;    // the refusal to list rows without live watches was logged
+bool           g_unreadSaid = false;     // this hold's unreadable page was logged
 const char*    g_failure = nullptr;
 BindsCounts    g_seen;
 
@@ -63,6 +64,7 @@ void Take(const char* why, bool shown) {
     if (g_held) return;
     g_held = true;
     g_pageReadable = shown;
+    g_unreadSaid = false;
     ++g_seen.holds;
     sg::Acquire(kHold);
     UE_LOGI("%s: binds: script-gate hold TAKEN (%s); the Binds screen is the shown page: %s", kTag, why, shown ? "yes" : "NOT read");
@@ -88,20 +90,38 @@ void* ActivePage() {
     return f.Get<void*>(L"ReturnValue");
 }
 
-bool ScreenIsShown() {
+// Whether the Binds screen is the page the switcher holds. Unread when the page cannot be asked, which says nothing of the screen.
+enum class View { Shown, Gone, Unread };
+
+View ViewOfScreen() {
     void* const screen = ScreenWidget();
-    return screen && ActivePage() == screen;
+    if (!screen) return View::Gone;
+    void* const page = ActivePage();
+    if (!page) return View::Unread;
+    return page == screen ? View::Shown : View::Gone;
 }
 
+bool ScreenIsShown() { return ViewOfScreen() == View::Shown; }
+
 // Every way out of the screen but its Back (Escape, the pause menu closing) reaches no handler of ours but the settings screen's
-// and the menu's resume, which are watched; and when the screen is no longer the shown page at any event the watches do see, the
-// hold is given back here too. Only when the page was read as shown at the take, so an unreadable switcher never takes the rows' own watches away.
-bool GoneFromView(const char* where) {
-    if (!g_held || !g_pageReadable || g_noEscapeRelease || ScreenIsShown()) return false;
+// and the menu's resume, which are watched; and when the page is READ and is no longer the screen at any event the watches do see,
+// the hold is given back here too. Only when the page was read as shown at the take, and never on a page that cannot be read: an
+// unreadable switcher never takes the rows' own watches away.
+View CheckView(const char* where) {
+    if (!g_held || !g_pageReadable || g_noEscapeRelease) return View::Shown;
+    const View v = ViewOfScreen();
+    if (v != View::Gone) return v;
     char why[96];
     std::snprintf(why, sizeof(why), "the Binds screen is no longer the shown page, seen at %s", where);
     Release(why);
-    return true;
+    return v;
+}
+
+// A call on one of our rows with the page unreadable is refused all the same (the game's body must not run on it); said once a hold.
+void NoteUnread(View v) {
+    if (v != View::Unread || g_unreadSaid) return;
+    g_unreadSaid = true;
+    UE_LOGW("%s: binds: the menu's page could not be read at a call on a voice row: the call is refused and the hold stays", kTag);
 }
 
 // A world that goes takes its screens with it, whatever way the player left them.
@@ -121,11 +141,14 @@ std::string KeyParam(const sg::Call& c, ue_wrap::reflection::ParamOffset& param)
 // goes to the voice row instead; then the steps the body takes after its writes are taken here.
 sg::Verdict OnSetBindPre(const sg::Call& c) {
     static ue_wrap::reflection::ParamOffset keyParam{L"key"}, senderParam{L"sender"};
-    if (GoneFromView("the game's setBind")) return sg::Verdict::Run;
     const int32_t senderAt = c.locals ? senderParam.Of(c.function) : -1;
     void* const sender = senderAt < 0 ? nullptr : *reinterpret_cast<void**>(c.locals + senderAt);
     const int row = RowOfSlot(sender);
-    if (row < 0) return sg::Verdict::Run;
+    if (row < 0) {
+        CheckView("the game's setBind");
+        return sg::Verdict::Run;
+    }
+    NoteUnread(CheckView("the game's setBind"));
     ++g_seen.captures;
     const std::string key = KeyParam(c, keyParam);
     if (g_noCancel) {
@@ -143,9 +166,12 @@ sg::Verdict OnSetBindPre(const sg::Call& c) {
 // our rows as the screen's is.
 sg::Verdict OnSlotSetBindPre(const sg::Call& c) {
     static ue_wrap::reflection::ParamOffset keyParam{L"key"};
-    if (GoneFromView("a row's setBind")) return sg::Verdict::Run;
     const int row = RowOfSlot(c.object);
-    if (row < 0) return sg::Verdict::Run;
+    if (row < 0) {
+        CheckView("a row's setBind");
+        return sg::Verdict::Run;
+    }
+    NoteUnread(CheckView("a row's setBind"));
     const size_t i = static_cast<size_t>(row);
     const std::string key = KeyParam(c, keyParam);
     if (g_noCancel) {
@@ -170,7 +196,7 @@ void OnGenPost(const sg::Call& c) {
     if (!g_held || !c.object) return;
     ++g_seen.gens;
     OnListRebuilt(c.object);
-    GoneFromView("the game's gen()");
+    CheckView("the game's gen()");
 }
 
 // The settings screen's resume: the game's Escape (ui_menu::OnKeyDown) calls it by name to leave a screen of the menu, and from the
@@ -200,7 +226,7 @@ void OnMenuResumePost(const sg::Call& c) {
     } else if (MenuHidden(c.object)) {
         Release("the menu's resume left the menu hidden");
     } else {
-        GoneFromView("the menu's resume");
+        CheckView("the menu's resume");
     }
 }
 
