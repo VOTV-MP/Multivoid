@@ -40,9 +40,9 @@ char  g_pressNote[112] = "";          // where the press on the list was aimed, 
 char  g_why[160] = "";
 uint64_t g_holdUntil = 0;             // the open list's picture hold ends at this tick; 0 before it began
 
-const CR::Row* g_row = CR::rows::net_ice.row;   // the combo row of the leg: the connection choice, unless a leg says another
+const CR::Row* g_row = nullptr;   // the combo row a leg named with Use; null is the connection choice
 
-void* Widget() { return MS::Control(g_row); }
+void* Widget() { return MS::Control(g_row ? g_row : CR::rows::net_ice.row); }
 
 // The address of `member` inside the struct at `base`, whose type is `type`; null when the type has no such member.
 const uint8_t* MemberAt(void* type, const uint8_t* base, const wchar_t* member) {
