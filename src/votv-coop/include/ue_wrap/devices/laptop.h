@@ -21,7 +21,8 @@
 
 namespace ue_wrap::laptop {
 
-// Resolve classes/offsets/functions (1 Hz retry backoff inside). True once ready.
+// Resolve classes/offsets/functions: the first call asks class_ready to do it when laptop_C is loaded (at once when it
+// is). True once ready.
 bool EnsureResolved();
 
 // The single placed stationary laptop (cached ptr + IsLiveByIndex re-check).

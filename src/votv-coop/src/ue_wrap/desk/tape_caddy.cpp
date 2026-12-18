@@ -5,11 +5,12 @@
 #include "ue_wrap/desk/tape_caddy.h"
 
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/world/world_singleton.h"
 
-#include <chrono>
 #include <cstdint>
 
 namespace ue_wrap::tape_caddy {
@@ -17,12 +18,7 @@ namespace {
 
 namespace R = reflection;
 
-uint64_t NowMs() {
-    return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::steady_clock::now().time_since_epoch()).count());
-}
-
-// Resolved once (GUObjectArray class entries don't unload in shipped UE4).
+// Resolved when the classes load, and again if they load again (class_ready).
 void*   g_unitCls     = nullptr;  // Awallunit_tapes_C
 void*   g_reelBaseCls = nullptr;  // Aprop_reel_C -- the slot lane's class test
 int32_t g_offReelBig   = -1;
@@ -30,22 +26,13 @@ int32_t g_offReelSmall = -1;
 void*   g_updFn        = nullptr;
 bool    g_resolved     = false;
 
-}  // namespace
-
-// Failure backoff: EnsureResolved is called from the reel-slot poll and the caddy receivers. A
-// failing resolve does 2 GUObjectArray FindClass walks; unthrottled, a world where
-// prop_reel_C is not yet loaded (BP classes load on demand) turns the snapshot into
-// thousands of walks (the install-loop-bomb class). Retry at most 1/s.
-uint64_t g_nextResolveTryMs = 0;
-
-bool EnsureResolved() {
-    if (g_resolved) return true;
-    const uint64_t now = NowMs();
-    if (now < g_nextResolveTryMs) return false;
-    g_nextResolveTryMs = now + 1000;
-    void* unitCls = R::FindClass(L"wallunit_tapes_C");
-    void* reelCls = R::FindClass(L"prop_reel_C");
-    if (!unitCls || !reelCls) return false;  // classes not loaded yet -- backoff above throttles
+// Runs when either class is loaded, and again each time one loads again (class_ready), resolving once both stand: the
+// one loaded second finds the other already there. The same classes already resolved leave it a no-op.
+void Resolve(void*, void*) {
+    void* unitCls = object_index::ClassByName(L"wallunit_tapes_C");
+    void* reelCls = object_index::ClassByName(L"prop_reel_C");
+    if (!unitCls || !reelCls) return;
+    if (g_resolved && unitCls == g_unitCls && reelCls == g_reelBaseCls) return;
     int32_t big   = R::FindPropertyOffset(unitCls, L"reelBig");
     int32_t small = R::FindPropertyOffset(unitCls, L"reelSmall");
     if (big < 0)   { UE_LOGW("tape_caddy: reelBig offset not found -- fallback 0x0288");   big = 0x0288; }
@@ -58,7 +45,17 @@ bool EnsureResolved() {
     g_resolved = true;
     UE_LOGI("tape_caddy: resolved (reelBig=0x%X reelSmall=0x%X upd=%p)",
             g_offReelBig, g_offReelSmall, g_updFn);
-    return true;
+}
+
+}  // namespace
+
+bool EnsureResolved() {
+    if (g_resolved) return true;
+    static bool s_asked = false;
+    if (!s_asked)
+        s_asked = class_ready::WhenLoaded(L"wallunit_tapes_C", &Resolve, nullptr) &&
+                  class_ready::WhenLoaded(L"prop_reel_C", &Resolve, nullptr);
+    return g_resolved;
 }
 
 void* Instance() {

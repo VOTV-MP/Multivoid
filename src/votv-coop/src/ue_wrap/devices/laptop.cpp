@@ -4,13 +4,13 @@
 #include "ue_wrap/devices/laptop.h"
 
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/world/world_singleton.h"
 
-#include <chrono>
 #include <cstring>
 
 namespace ue_wrap::laptop {
@@ -28,11 +28,6 @@ using field_io::WriteFStringArrayField;
 using field_io::ReadInt32ArrayField;
 using field_io::WriteInt32ArrayField;
 
-uint64_t NowMs() {
-    return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::steady_clock::now().time_since_epoch()).count());
-}
-
 // ---- resolved state ----
 int32_t g_offPowered = -1, g_offIsOpened = -1, g_offAnim = -1;
 int32_t g_offReadWrites = -1, g_offFloppyData = -1;
@@ -42,7 +37,6 @@ int32_t g_offFloppyBuffer = -1;     // laptop.floppyBuffer (TArray<FString>)
 int32_t g_offFloppyBufUids = -1;    // laptop.floppyBufferUIDs (TArray<int32>)
 int32_t g_offFloppyProcess = -1;   // laptop.floppyProcess (bool): the slot timeline is moving a disc
 bool    g_resolved = false;
-uint64_t g_nextResolveTryMs = 0;
 
 // The widget seam is resolved from the widget and its rows where they are used: an instance's class
 // is loaded by construction, so nothing waits on a widget class by name, and its verbs go through
@@ -61,17 +55,8 @@ bool CallWidgetUpdFloppy(void* inst) {
     return widget && component_calls::CallParamlessNamed(widget, L"updFloppy");
 }
 
-}  // namespace
-
-bool EnsureResolved() {
-    if (g_resolved) return true;
-    const uint64_t now = NowMs();
-    if (now < g_nextResolveTryMs) return false;
-    g_nextResolveTryMs = now + 1000;
-
-    void* cls = R::FindClass(L"laptop_C");
-    if (!cls) return false;
-
+// Runs when laptop_C is loaded, and again each time it loads again (class_ready).
+void OnClassLoaded(void*, void* cls) {
     struct Row { const wchar_t* name; int32_t* slot; int32_t fallback; };
     const Row rows[] = {
         { L"powered",          &g_offPowered,     0x42B },
@@ -103,7 +88,15 @@ bool EnsureResolved() {
     g_resolved = true;
     UE_LOGI("laptop: resolved (isOpened=0x%X floppyData=0x%X readWrites=0x%X action=%d)",
             g_offIsOpened, g_offFloppyData, g_offReadWrites, action ? 1 : 0);
-    return true;
+}
+
+}  // namespace
+
+bool EnsureResolved() {
+    if (g_resolved) return true;
+    static bool s_asked = false;
+    if (!s_asked) s_asked = class_ready::WhenLoaded(L"laptop_C", &OnClassLoaded, nullptr);
+    return g_resolved;
 }
 
 void* Instance() {

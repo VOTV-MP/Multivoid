@@ -28,7 +28,7 @@ struct DishAim {
 
 // The live validated ui_coordinates_C instance (cached + index-revalidated;
 // resolved via console_desk::AtlasUiCoordsSlot). Null when the desk/atlas/
-// widget chain is not live yet. Self-resolving (throttled 2s lazy retry) for
+// widget chain is not live yet. Self-resolving (class_ready, when the class loads) for
 // the WIDGET half only -- the desk half of the chain (desk.Widget/atlas
 // offsets) resolves via console_desk::EnsureResolved, which every current
 // sync caller already gates on before reaching this API.

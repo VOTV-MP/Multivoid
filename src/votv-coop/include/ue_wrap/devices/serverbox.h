@@ -6,8 +6,8 @@
 // addresses a box by: the level places the boxes, so both peers build the same ordering.
 //
 // Resolution comes in three independent groups -- the verbs, the box list, and the break state --
-// each on its own backoff and its own latch. A member one group cannot find must not cost the
-// others theirs: a lane that only wants the boxes is not a lane that wants pocessFloppy.
+// each on its own backoff (the box list on class_ready: when the gamemode class loads) and its own latch. A member one group
+// cannot find must not cost the others theirs: a lane that only wants the boxes is not a lane that wants pocessFloppy.
 //
 // No network logic, no coop state (principle 7). Game thread only.
 

@@ -27,7 +27,8 @@ inline constexpr float kSlotEmpty = -1.0f;
 
 // Resolve Awallunit_tapes_C + Aprop_reel_C classes, field offsets, and upd().
 // Idempotent; cheap after first success. Returns false while classes are not
-// yet loaded (caller throttles retries). Game thread.
+// yet loaded: the first call asks class_ready to resolve when both are, so a caller
+// just asks again later. Game thread.
 bool EnsureResolved();
 
 // The single placed wallunit instance (cached ptr + InternalIndexOf;

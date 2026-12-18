@@ -20,8 +20,8 @@
 namespace ue_wrap::daynightcycle {
 
 // Resolve the daynightCycle_C UClass + the totalTime / Day / TimeScale field offsets.
-// Idempotent; true once resolved (false while the BP class is not yet loaded -- the
-// caller retries on a later tick). Game thread.
+// Idempotent; true once resolved (false while the BP class is not yet loaded: the first
+// call asks class_ready to resolve it when it loads, so a caller just asks again on a later tick). Game thread.
 bool EnsureResolved();
 
 // The live AdaynightCycle_C singleton (cached; re-resolved if it dies). nullptr until it

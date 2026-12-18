@@ -5,11 +5,11 @@
 #include "ue_wrap/desk/coords_panel.h"
 
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/desk/console_desk.h"
 
-#include <chrono>
 #include <cmath>
 #include <cstring>
 
@@ -37,41 +37,32 @@ void* g_updCursorLocationsFn = nullptr;
 // the steady-state fast gate. Direction is OPTIONAL at the read site (as in
 // the pre-split code) but resolves in the same pass from the same class dump.
 bool g_required = false;
-std::chrono::steady_clock::time_point g_nextResolve{};
 
-void ResolvePass() {
-    const auto now = std::chrono::steady_clock::now();
-    if (now < g_nextResolve) return;
-    g_nextResolve = now + std::chrono::seconds(2);
+// Runs when ui_coordinates_C is loaded, and again each time it loads again (class_ready), so everything is read
+// anew: what an earlier class gave is stale.
+void OnClassLoaded(void*, void* cls) {
+    g_uiCoordsCls = cls;
+    g_offViewCoordinate = R::FindPropertyOffset(cls, L"viewCoordinate");
+    g_offCoordinate0 = R::FindPropertyOffset(cls, L"Coordinate_0");
+    g_offCoordinate1 = R::FindPropertyOffset(cls, L"Coordinate_1");
+    g_offCoordinate2 = R::FindPropertyOffset(cls, L"Coordinate_2");
+    g_offSelected = R::FindPropertyOffset(cls, L"selected");
+    g_offDirection = R::FindPropertyOffset(cls, L"Direction");
+    if (!R::FindBoolProperty(cls, L"canPing", g_offCanPing, g_maskCanPing)) g_offCanPing = -1;
+    g_updCursorLocationsFn = R::FindFunction(cls, L"updCursorLocations");
 
-    if (!g_uiCoordsCls) g_uiCoordsCls = R::FindClass(L"ui_coordinates_C");
-    if (g_uiCoordsCls) {
-        if (g_offViewCoordinate < 0)
-            g_offViewCoordinate = R::FindPropertyOffset(g_uiCoordsCls, L"viewCoordinate");
-        if (g_offCoordinate0 < 0)
-            g_offCoordinate0 = R::FindPropertyOffset(g_uiCoordsCls, L"Coordinate_0");
-        if (g_offCoordinate1 < 0)
-            g_offCoordinate1 = R::FindPropertyOffset(g_uiCoordsCls, L"Coordinate_1");
-        if (g_offCoordinate2 < 0)
-            g_offCoordinate2 = R::FindPropertyOffset(g_uiCoordsCls, L"Coordinate_2");
-        if (g_offSelected < 0)
-            g_offSelected = R::FindPropertyOffset(g_uiCoordsCls, L"selected");
-        if (g_offDirection < 0)
-            g_offDirection = R::FindPropertyOffset(g_uiCoordsCls, L"Direction");
-        if (g_offCanPing < 0 && !R::FindBoolProperty(g_uiCoordsCls, L"canPing", g_offCanPing, g_maskCanPing))
-            g_offCanPing = -1;
-        if (!g_updCursorLocationsFn)
-            g_updCursorLocationsFn = R::FindFunction(g_uiCoordsCls, L"updCursorLocations");
-    }
-
-    if (!g_required && g_uiCoordsCls && g_updCursorLocationsFn &&
-        g_offViewCoordinate >= 0 && g_offCoordinate0 >= 0 && g_offCoordinate1 >= 0 &&
-        g_offCoordinate2 >= 0 && g_offSelected >= 0) {
-        g_required = true;
+    g_required = g_updCursorLocationsFn && g_offViewCoordinate >= 0 && g_offCoordinate0 >= 0 &&
+                 g_offCoordinate1 >= 0 && g_offCoordinate2 >= 0 && g_offSelected >= 0;
+    if (g_required)
         UE_LOGI("coords_panel: resolved -- view/c0/sel/dir=0x%X/0x%X/0x%X/0x%X updCursor=%s",
                 g_offViewCoordinate, g_offCoordinate0, g_offSelected, g_offDirection,
                 g_updCursorLocationsFn ? "yes" : "NO");
-    }
+}
+
+// The callers ask while the required set is not resolved: the first ask has the class resolved when it loads.
+void ResolvePass() {
+    static bool s_asked = false;
+    if (!s_asked) s_asked = class_ready::WhenLoaded(L"ui_coordinates_C", &OnClassLoaded, nullptr);
 }
 
 }  // namespace

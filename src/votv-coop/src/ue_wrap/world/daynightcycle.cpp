@@ -6,12 +6,12 @@
 
 #include "ue_wrap/world/daynightcycle.h"
 
+#include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/world/world_singleton.h"
 
 #include <atomic>
-#include <chrono>
 #include <cstdint>
 
 namespace ue_wrap::daynightcycle {
@@ -40,19 +40,8 @@ constexpr int32_t kTimeZOffFallback     = 0x02D0;
 
 int32_t g_cycleGmOff = -1;        // AdaynightCycle_C::gamemode
 
-}  // namespace
-
-bool EnsureResolved() {
-    if (g_resolved.load(std::memory_order_acquire)) return true;
-    // Until the class loads every caller retries -- the install fanout every pump tick -- and a
-    // class lookup that misses walks the whole object array: one attempt a second.
-    static std::chrono::steady_clock::time_point s_nextTry{};
-    const auto now = std::chrono::steady_clock::now();
-    if (now < s_nextTry) return false;
-    s_nextTry = now + std::chrono::seconds(1);
-    void* cls = R::FindClass(L"daynightCycle_C");
-    if (!cls) return false;  // not loaded yet -- caller retries
-
+// Runs when daynightCycle_C is loaded, and again each time it loads again (class_ready).
+void OnClassLoaded(void*, void* cls) {
     int32_t totalOff = R::FindPropertyOffset(cls, L"totalTime");
     if (totalOff < 0) totalOff = kTotalTimeOffFallback;
     int32_t dayOff = R::FindPropertyOffset(cls, L"Day");
@@ -81,7 +70,15 @@ bool EnsureResolved() {
     g_resolved.store(true, std::memory_order_release);
     UE_LOGI("daynightcycle: resolved daynightCycle_C=%p totalTime@0x%04X Day@0x%04X TimeScale@0x%04X MaxTime@0x%04X timeZ@0x%04X",
             cls, totalOff, dayOff, scaleOff, maxOff, timeZOff);
-    return true;
+}
+
+}  // namespace
+
+bool EnsureResolved() {
+    if (g_resolved.load(std::memory_order_acquire)) return true;
+    static bool s_asked = false;
+    if (!s_asked) s_asked = class_ready::WhenLoaded(L"daynightCycle_C", &OnClassLoaded, nullptr);
+    return g_resolved.load(std::memory_order_acquire);
 }
 
 void* Cycle() {

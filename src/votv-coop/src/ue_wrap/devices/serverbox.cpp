@@ -5,6 +5,7 @@
 #include "ue_wrap/actors/item_spawn.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
@@ -51,19 +52,19 @@ uint64_t g_nextTryMs = 0;
 // The box list resolves on its own: the break-and-fix lane wants the boxes and nothing else, so a
 // slot field this wrapper cannot find must not cost it the list.
 int32_t  g_offServers = -1;  // mainGamemode_C.servers
-uint64_t g_nextServersTryMs = 0;
+
+// Runs when the gamemode class is loaded, and again each time it loads again (class_ready). A member a loaded class
+// lacks does not appear later, so a miss waits for the next load.
+void OnGamemodeLoaded(void*, void* gmCls) {
+    g_offServers = R::FindPropertyOffset(gmCls, L"servers");
+    if (g_offServers >= 0) UE_LOGI("serverbox: server list resolved (servers=0x%X)", g_offServers);
+}
 
 bool EnsureServersResolved() {
     if (g_offServers >= 0) return true;
-    const uint64_t now = NowMs();
-    if (now < g_nextServersTryMs) return false;
-    g_nextServersTryMs = now + 1000;
-    void* gmCls = R::FindClass(P::name::GamemodeClass);
-    if (!gmCls) return false;
-    g_offServers = R::FindPropertyOffset(gmCls, L"servers");
-    if (g_offServers < 0) return false;
-    UE_LOGI("serverbox: server list resolved (servers=0x%X)", g_offServers);
-    return true;
+    static bool s_asked = false;
+    if (!s_asked) s_asked = class_ready::WhenLoaded(P::name::GamemodeClass, &OnGamemodeLoaded, nullptr);
+    return g_offServers >= 0;
 }
 
 // ---- break state: the gamemode's three totals, the box's flag, and its re-skin ----------------
