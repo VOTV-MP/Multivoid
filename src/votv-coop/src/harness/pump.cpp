@@ -6,6 +6,7 @@
 #include "coop/props/constraint_ties.h"
 #include "coop/props/prop_key_index.h"
 #include "coop/dev/class_lifetime_probe.h"
+#include "coop/dev/class_load_probe.h"
 #include "coop/element/class_load_wait.h"
 #include "coop/session/world_load_episode.h"
 #include "ue_wrap/core/class_resolve.h"
@@ -139,6 +140,9 @@ void TickFrameTail() {
     coop::dev::function_lookup_parity::Tick();
     // [dev] Whether a class and its functions outlive the world that loaded them; a latched read when off.
     coop::dev::class_lifetime_probe::Tick();
+    // [dev] When each class was listed, read loaded, and met its default object and first instance, from the first tick to a world;
+    // a latched read when off.
+    coop::dev::class_load_probe::Tick();
     // [dev] Every keyed Init body the script gate sees; a latched read when off.
     coop::dev::init_seam_probe::Tick();
     // [dev] The rig's asset folder written after each of the game's two copies of it (a gamemode's begin play, lib_C::setSettings); a latched read when the row is unset.
