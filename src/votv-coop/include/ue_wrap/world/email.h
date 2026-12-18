@@ -51,8 +51,8 @@ struct RowKey {
     }
 };
 
-// Resolve mainGamemode + saveSlot.emails + addEmail (throttled lazy retry).
-// Game thread.
+// mainGamemode + saveSlot.emails + addEmail + delEmail, resolved by class_ready when the three classes load (and again when
+// they load again). The text library addEmail mints with is an instance and is looked for on a 2 s pace. Game thread.
 bool EnsureResolved();
 
 // The current saveSlot.emails element count (-1 if unresolved / no world).

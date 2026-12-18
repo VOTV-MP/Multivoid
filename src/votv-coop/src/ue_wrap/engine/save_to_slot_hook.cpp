@@ -2,6 +2,7 @@
 
 #include "ue_wrap/engine/save_to_slot_hook.h"
 
+#include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/hook.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -12,7 +13,6 @@
 #include <windows.h>  // SEH (__try/__except) -- the firewall around the two seams
 
 #include <atomic>
-#include <chrono>
 #include <cstdint>
 
 namespace ue_wrap::save_to_slot_hook {
@@ -33,8 +33,11 @@ using SaveGameToSlotFn = bool(__fastcall*)(void* saveGameObject, void* slotNameF
 // function -- and freeing the slot corrupts it in place; see hook.h, "Retirement".
 SaveGameToSlotFn g_saveGameToSlotTrampoline = nullptr;
 
-// The world-save container UClass (saveSlot_C), published before the detour is armed.
-void* g_saveSlotClass = nullptr;
+// The world-save container UClass (saveSlot_C), published before the detour is armed and again each time the class loads again
+// (class_ready): a stale pointer would read every world save as "not a world save".
+std::atomic<void*> g_saveSlotClass{nullptr};
+
+void OnSaveSlotLoaded(void*, void* cls) { g_saveSlotClass.store(cls, std::memory_order_release); }
 
 std::atomic<Gate>    g_gate{nullptr};
 std::atomic<Written> g_written[kMaxWritten] = {};
@@ -60,7 +63,8 @@ enum class Verdict { NotWorld, Write, Cancel };
 
 Verdict Decide(void* saveGameObject, void* slotNameFStr) {
     void* cls = saveGameObject ? R::ClassOf(saveGameObject) : nullptr;
-    if (!cls || !g_saveSlotClass || !R::IsDescendantOfAny(cls, &g_saveSlotClass, 1))
+    void* saveSlotCls = g_saveSlotClass.load(std::memory_order_acquire);
+    if (!cls || !saveSlotCls || !R::IsDescendantOfAny(cls, &saveSlotCls, 1))
         return Verdict::NotWorld;
     const Gate gate = g_gate.load(std::memory_order_acquire);
     return (!gate || gate(saveGameObject, SlotOf(slotNameFStr))) ? Verdict::Write : Verdict::Cancel;
@@ -116,13 +120,11 @@ bool Install() {
     if (g_done.load(std::memory_order_acquire)) return g_armed;
 
     // Gate the hook on saveSlot_C being loaded, so the world-vs-meta test is reliable from the
-    // detour's very first fire. saveSlot_C loads with the save subsystem early; retry until then.
-    // The miss is a walk of the object array, so it is retried once a second, not per call.
-    static std::chrono::steady_clock::time_point s_nextTry{};
-    const auto now = std::chrono::steady_clock::now();
-    if (now < s_nextTry) return false;
-    void* saveSlotCls = R::FindClass(L"saveSlot_C");
-    if (!saveSlotCls) { s_nextTry = now + std::chrono::seconds(1); return false; }
+    // detour's very first fire. saveSlot_C loads with the save subsystem early; class_ready says when.
+    static bool s_asked = false;
+    if (!s_asked) s_asked = class_ready::WhenLoaded(L"saveSlot_C", &OnSaveSlotLoaded, nullptr);
+    void* const saveSlotCls = g_saveSlotClass.load(std::memory_order_acquire);
+    if (!saveSlotCls) return false;
 
     const uintptr_t addr = ue_wrap::FindPattern(prof::kSigSaveGameToSlot);
     ue_wrap::scan_ledger::Record(ue_wrap::scan_ledger::Scan::SaveGameToSlot, addr != 0);
@@ -135,17 +137,13 @@ bool Install() {
         return false;
     }
 
-    // Publish the class BEFORE arming: a save firing between the two would otherwise see a null
-    // class and read as "not a world save".
-    g_saveSlotClass = saveSlotCls;
-
+    // The class is published already (the callback above), so a save firing at the arming reads as a world save.
     ue_wrap::hook::Init();  // idempotent
     if (!ue_wrap::hook::Install(reinterpret_cast<void*>(addr),
                                 reinterpret_cast<void*>(&SaveGameToSlotDetour),
                                 reinterpret_cast<void**>(&g_saveGameToSlotTrampoline))) {
         UE_LOGE("save_to_slot_hook: MinHook install on SaveGameToSlot@%p FAILED",
                 reinterpret_cast<void*>(addr));
-        g_saveSlotClass = nullptr;
         g_done.store(true, std::memory_order_release);
         return false;
     }

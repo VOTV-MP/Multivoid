@@ -3,6 +3,7 @@
 #include "ue_wrap/world/email.h"
 
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/ftext_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -30,44 +31,58 @@ constexpr int32_t kEmailStride    = 0x50;
 
 struct TArrayView { uint8_t* data; int32_t num; int32_t max; };
 
-void* g_gamemodeCls = nullptr;
 int32_t g_offSaveSlot = -1;   // mainGamemode_C::saveSlot
 int32_t g_offEmails = -1;     // saveSlot_C::emails
 int32_t g_offLaptop = -1;     // mainGamemode_C::laptop (Uui_laptop_C*)
-void* g_saveSlotCls = nullptr;
-void* g_laptopCls = nullptr;
 void* g_addEmailFn = nullptr; // mainGamemode_C::addEmail(Fstruct_email item)
 void* g_delEmailFn = nullptr; // ui_laptop_C::delEmail(int32 Index)
 
-std::chrono::steady_clock::time_point g_nextResolve{};
 bool g_coreResolved = false;
-// The text library addEmail's item is minted with, found on this pass's own 2 s rhythm (saved_signals'
+// The text library addEmail's item is minted with: an instance, not a class, so it keeps its own 2 s pace (saved_signals'
 // g_nameLib).
+std::chrono::steady_clock::time_point g_nextTextLibTry{};
 bool g_textLib = false;
 
+// Says the wrapper resolved, once for each listing that completes it: the game mode, the world-save container and the
+// laptop widget each arrive here from their own callback.
+void Conclude() {
+    g_coreResolved = false;
+    if (g_offSaveSlot < 0 || g_offEmails < 0 || !g_addEmailFn || g_offLaptop < 0 || !g_delEmailFn) return;
+    g_coreResolved = true;
+    UE_LOGI("ue_email: resolved (saveSlot=0x%X emails=0x%X laptop=0x%X addEmail=yes delEmail=yes)",
+            g_offSaveSlot, g_offEmails, g_offLaptop);
+}
+
+// Each class's own callback (class_ready): called when it is loaded, and again each time it loads again, so what it reads
+// from the old class is read again.
+void OnGamemodeLoaded(void*, void* cls) {
+    g_offSaveSlot = R::FindPropertyOffset(cls, L"saveSlot");
+    g_offLaptop = R::FindPropertyOffset(cls, L"laptop");
+    g_addEmailFn = R::FindFunction(cls, L"addEmail");
+    Conclude();
+}
+
+void OnSaveSlotLoaded(void*, void* cls) {
+    g_offEmails = R::FindPropertyOffset(cls, L"emails");
+    Conclude();
+}
+
+void OnLaptopLoaded(void*, void* cls) {
+    g_delEmailFn = R::FindFunction(cls, L"delEmail");
+    Conclude();
+}
+
 void ResolvePass() {
+    static bool s_asked = false;
+    if (!s_asked)
+        s_asked = class_ready::WhenLoaded(L"mainGamemode_C", &OnGamemodeLoaded, nullptr) &&
+                  class_ready::WhenLoaded(L"saveSlot_C", &OnSaveSlotLoaded, nullptr) &&
+                  class_ready::WhenLoaded(L"ui_laptop_C", &OnLaptopLoaded, nullptr);
+    if (g_textLib) return;
     const auto now = std::chrono::steady_clock::now();
-    if (now < g_nextResolve) return;
-    g_nextResolve = now + std::chrono::seconds(2);
-    if (!g_textLib) g_textLib = FT::Resolved();
-    if (!g_gamemodeCls) g_gamemodeCls = R::FindClass(L"mainGamemode_C");
-    if (!g_gamemodeCls) return;
-    if (g_offSaveSlot < 0) g_offSaveSlot = R::FindPropertyOffset(g_gamemodeCls, L"saveSlot");
-    if (g_offLaptop < 0) g_offLaptop = R::FindPropertyOffset(g_gamemodeCls, L"laptop");
-    if (!g_addEmailFn) g_addEmailFn = R::FindFunction(g_gamemodeCls, L"addEmail");
-    if (!g_saveSlotCls) g_saveSlotCls = R::FindClass(L"saveSlot_C");
-    if (g_saveSlotCls && g_offEmails < 0)
-        g_offEmails = R::FindPropertyOffset(g_saveSlotCls, L"emails");
-    if (!g_laptopCls) g_laptopCls = R::FindClass(L"ui_laptop_C");
-    if (g_laptopCls && !g_delEmailFn)
-        g_delEmailFn = R::FindFunction(g_laptopCls, L"delEmail");
-    const bool core = g_offSaveSlot >= 0 && g_offEmails >= 0 && g_addEmailFn &&
-                      g_offLaptop >= 0 && g_delEmailFn;
-    if (core && !g_coreResolved) {
-        g_coreResolved = true;
-        UE_LOGI("ue_email: resolved (saveSlot=0x%X emails=0x%X laptop=0x%X addEmail=yes delEmail=yes)",
-                g_offSaveSlot, g_offEmails, g_offLaptop);
-    }
+    if (now < g_nextTextLibTry) return;
+    g_nextTextLibTry = now + std::chrono::seconds(2);
+    g_textLib = FT::Resolved();
 }
 
 TArrayView* Emails() {

@@ -3,6 +3,7 @@
 #include "ue_wrap/engine/world_identity.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"  // the drill measures the SHIPPED predicate
+#include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
@@ -63,52 +64,57 @@ struct ArrayHeader {
 // The class of `obj`, or null; split out so the outer climb reads once.
 inline void* ClassOfSafe(void* o) { return o ? R::ClassOf(o) : nullptr; }
 
-// Resolve the three property offsets and two classes, all by name, so a game recook is a loud
-// degraded miss rather than a wrong read at a stale offset. The native declaring classes are
-// asked, not the game's blueprint subclasses: the first cached-reference stamp of the process
-// runs during boot, before any blueprint class has loaded, while the native classes are
-// registered at static init. And it retries: a one-shot latch during boot turns a transient
-// miss into a permanent one, so it latches only on full success.
-void EnsureResolved() {
-    if (g_resolved) return;
-    // Each attempt costs class walks, and Alive is a hot path, so an unresolved state must not
-    // re-walk at the caller's rate.
-    static unsigned long long sNextAttemptMs = 0;
-    static unsigned long long sFirstAttemptMs = 0;
-    const unsigned long long now = ::GetTickCount64();
-    if (now < sNextAttemptMs) return;
-    sNextAttemptMs = now + 1000;
-    if (sFirstAttemptMs == 0) sFirstAttemptMs = now;
+// The four classes the property offsets come from, in the order of the table below.
+enum Cls : size_t { kLevel, kWorld, kGameInstance, kLocalPlayer, kClsCount };
+bool g_heard[kClsCount] = {};
 
-    if (!g_levelCls) g_levelCls = R::FindClass(L"Level");
-    if (!g_worldCls) g_worldCls = R::FindClass(P::name::WorldClass);
-    if (g_levelCls && g_owningWorldOff < 0)
-        g_owningWorldOff = R::FindPropertyOffset(g_levelCls, L"OwningWorld");
-    if (g_worldCls && g_authorityOff < 0)
-        g_authorityOff = R::FindPropertyOffset(g_worldCls, L"AuthorityGameMode");
-    if (g_localPlayersOff < 0) {
-        if (void* giCls = R::FindClass(L"GameInstance"))
-            g_localPlayersOff = R::FindPropertyOffset(giCls, L"LocalPlayers");
+// One class's callback (class_ready), `ctx` its place in Cls: called when the class is loaded, and again each time it loads
+// again. Resolves the property offset by name, so a game recook is a loud degraded miss rather than a wrong read at a stale
+// offset. The native declaring classes are asked, not the game's blueprint subclasses: the first cached-reference stamp of
+// the process runs during boot, before any blueprint class has loaded, while the native classes are registered at static
+// init. The wrapper is resolved once all four have been heard, and a loaded class without its property says so at once.
+void OnClassLoaded(void* ctx, void* cls) {
+    const auto which = static_cast<size_t>(reinterpret_cast<uintptr_t>(ctx));
+    g_resolved = false;
+    g_heard[which] = true;
+    int32_t off = -1;
+    switch (which) {
+        case kLevel:
+            g_levelCls = cls;
+            off = g_owningWorldOff = R::FindPropertyOffset(cls, L"OwningWorld");
+            break;
+        case kWorld:
+            g_worldCls = cls;
+            off = g_authorityOff = R::FindPropertyOffset(cls, L"AuthorityGameMode");
+            break;
+        case kGameInstance:
+            off = g_localPlayersOff = R::FindPropertyOffset(cls, L"LocalPlayers");
+            break;
+        default:  // PlayerController is declared on UPlayer; ULocalPlayer derives from it.
+            off = g_playerCtrlOff = R::FindPropertyOffset(cls, L"PlayerController");
+            break;
     }
-    if (g_playerCtrlOff < 0) {
-        // PlayerController is declared on UPlayer; ULocalPlayer derives from it.
-        if (void* lpCls = R::FindClass(L"LocalPlayer"))
-            g_playerCtrlOff = R::FindPropertyOffset(lpCls, L"PlayerController");
-    }
-
-    if (g_levelCls && g_worldCls && g_owningWorldOff >= 0 && g_authorityOff >= 0 && g_localPlayersOff >= 0 &&
-        g_playerCtrlOff >= 0) {
-        g_resolved = true;
+    if (off < 0) {
         LogResolutionStateOnce();
         return;
     }
-    // Still incomplete: reported once, and only after a grace period, since during boot an
-    // incomplete answer is normal. Retries continue slowly after the report, so a late
-    // registration still recovers.
-    if (now - sFirstAttemptMs >= 30000) {
-        LogResolutionStateOnce();
-        sNextAttemptMs = now + 30000;
-    }
+    for (const bool heard : g_heard)
+        if (!heard) return;
+    if (g_owningWorldOff < 0 || g_authorityOff < 0 || g_localPlayersOff < 0 || g_playerCtrlOff < 0) return;
+    g_resolved = true;
+    LogResolutionStateOnce();
+}
+
+// Asks for the four classes once; the callbacks above answer when each is loaded. A class_ready refusal (a call from inside
+// the index's drain) leaves the ask to the next refresh.
+void EnsureResolved() {
+    if (g_resolved) return;
+    static bool s_asked = false;
+    if (s_asked) return;
+    s_asked = class_ready::WhenLoaded(L"Level", &OnClassLoaded, reinterpret_cast<void*>(kLevel)) &&
+              class_ready::WhenLoaded(P::name::WorldClass, &OnClassLoaded, reinterpret_cast<void*>(kWorld)) &&
+              class_ready::WhenLoaded(L"GameInstance", &OnClassLoaded, reinterpret_cast<void*>(kGameInstance)) &&
+              class_ready::WhenLoaded(L"LocalPlayer", &OnClassLoaded, reinterpret_cast<void*>(kLocalPlayer));
 }
 
 // The GameInstance, revalidated by slot, never by dereferencing a possibly freed pointer;
