@@ -422,7 +422,6 @@ set(VOTVCOOP_SOURCES
     src/ui/dev_panes.cpp
     src/ui/player_tools_pane.cpp
     src/ui/skins_panel.cpp
-    src/ui/chat_pane.cpp
     src/ui/nameplate_pane.cpp
     src/ui/text_size_pane.cpp
     src/ui/custom_content_pane.cpp

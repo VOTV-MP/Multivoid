@@ -787,7 +787,7 @@ msgstr ""
 msgid "Change name"
 msgstr ""
 
-#: src/ui/dev_menu.cpp src/ui/fonts.cpp
+#: src/ui/fonts.cpp
 msgid "Chat"
 msgstr ""
 
@@ -1966,10 +1966,6 @@ msgstr ""
 msgid "Password required"
 msgstr ""
 
-#: src/ui/chat_pane.cpp
-msgid "Peer action notifications"
-msgstr ""
-
 #: src/ui/net_stats_panel.cpp
 #, c-format
 msgid "Peers: %1$d,  worst ping %2$d ms"
@@ -2386,14 +2382,6 @@ msgstr ""
 msgid "Settings > Multiplayer > Custom master server"
 msgstr ""
 
-#: src/ui/chat_pane.cpp
-msgid "Show a chat line when another player changes their skin. Local preference; the host can also turn these off for everyone."
-msgstr ""
-
-#: src/ui/chat_pane.cpp
-msgid "Show a chat line when another player does a shared action (e.g. deletes an email). Local preference; persists across sessions."
-msgstr ""
-
 #: include/coop/config/config_registry_rows.inc
 msgid "Show every player a chat line when someone changes their skin. Off, nobody in this session sees them, whatever their own setting."
 msgstr ""
@@ -2456,7 +2444,7 @@ msgstr ""
 msgid "Skin '%s' is not installed here -- keeping your current one"
 msgstr ""
 
-#: include/coop/config/config_registry_rows.inc src/ui/chat_pane.cpp
+#: include/coop/config/config_registry_rows.inc
 msgid "Skin change messages"
 msgstr ""
 

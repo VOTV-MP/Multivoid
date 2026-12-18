@@ -23,7 +23,6 @@
 #include "ui/pane_state.h"
 #include "ui/scale.h"
 #include "ui/bug_report_pane.h"
-#include "ui/chat_pane.h"
 #include "ui/custom_content_pane.h"
 #include "ui/nameplate_pane.h"
 #include "ui/text_size_pane.h"
@@ -150,7 +149,6 @@ const std::vector<Cat>& Tree() {
             { L10N_MARK("Nameplate"), { { &ui::nameplate_pane::Render, false } }, false },
         }, false },
         { L10N_MARK("Interface"), {
-            { L10N_MARK("Chat"),          { { &ui::chat_pane::Render, false } }, false },
             { L10N_MARK("Text and size"), { { &ui::text_size_pane::Render, false } }, false },
         }, false },
         { L10N_MARK("Custom content"), {

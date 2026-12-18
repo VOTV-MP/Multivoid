@@ -100,7 +100,6 @@ ALLOWLIST = [
     "src/ui/cheat_world_pane.cpp",
     "src/ui/chat_emoji_picker.cpp",
     "src/ui/chat_input.cpp",
-    "src/ui/chat_pane.cpp",
     "src/ui/config_review_panel.cpp",
     "src/ui/console.cpp",
     "src/ui/content_offer_dialog.cpp",

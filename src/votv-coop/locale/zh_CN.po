@@ -657,9 +657,6 @@ msgstr "玩家"
 msgid "Password  (leave empty if the server has none)"
 msgstr "密码（服务器没设密码就留空）"
 
-msgid "Peer action notifications"
-msgstr "同伴动作提示"
-
 msgid "Players without that pak see the default kel body instead."
 msgstr "没装该 pak 的玩家会看到默认 kel 身体。"
 
@@ -813,9 +810,6 @@ msgid "Server settings"
 msgstr ""
 
 msgid "Session"
-msgstr ""
-
-msgid "Show a chat line when another player does a shared action (e.g. deletes an email). Local preference; persists across sessions."
 msgstr ""
 
 msgid "Show in folder"

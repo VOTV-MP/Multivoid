@@ -1532,9 +1532,6 @@ msgstr "[[Password  (leave empty if the server has none)]]"
 msgid "Password required"
 msgstr "[[Password required]]"
 
-msgid "Peer action notifications"
-msgstr "[[Peer action notifications]]"
-
 #, c-format
 msgid "Peers: %1$d,  worst ping %2$d ms"
 msgstr "[[Peers: %1$d,  worst ping %2$d ms]]"
@@ -1863,12 +1860,6 @@ msgstr "[[Sets the game's own clock. Jumping the day forward runs every event sc
 
 msgid "Settings > Multiplayer > Custom master server"
 msgstr "[[Settings > Multiplayer > Custom master server]]"
-
-msgid "Show a chat line when another player changes their skin. Local preference; the host can also turn these off for everyone."
-msgstr "[[Show a chat line when another player changes their skin. Local preference; the host can also turn these off for everyone.]]"
-
-msgid "Show a chat line when another player does a shared action (e.g. deletes an email). Local preference; persists across sessions."
-msgstr "[[Show a chat line when another player does a shared action (e.g. deletes an email). Local preference; persists across sessions.]]"
 
 msgid "Show every player a chat line when someone changes their skin. Off, nobody in this session sees them, whatever their own setting."
 msgstr "[[Show every player a chat line when someone changes their skin. Off, nobody in this session sees them, whatever their own setting.]]"
