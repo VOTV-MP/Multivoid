@@ -240,8 +240,7 @@ bool ViewOn(const ue_wrap::FVector& at) {
 // cancelled at its verb and the ask goes to the host, so this client holds no ATV of its own once the call returns:
 // one more here than before is the verdict, decided at that call. A world not yet able to take the row waits.
 void MenuTake() {
-    if (coop::join_progress::CurrentPhase() != coop::join_progress::Phase::Idle || !ue_wrap::spawn_menu::SpawnReady() ||
-        !ue_wrap::fname_utils::Resolved())
+    if (coop::join_progress::CurrentPhase() != coop::join_progress::Phase::Idle || !ue_wrap::spawn_menu::SpawnReady())
         return;
     void* const gamemode = ue_wrap::world_singleton::Gamemode();
     void* atvCls = ue_wrap::object_index::ClassByName(L"ATV_C");
