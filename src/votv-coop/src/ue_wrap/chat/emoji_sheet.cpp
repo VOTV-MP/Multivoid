@@ -35,7 +35,6 @@ namespace R = ue_wrap::reflection;
 namespace P = ue_wrap::profile;
 using Params = std::vector<R::ParamInfo>;
 
-constexpr const wchar_t* kEmojiTablePath = L"/Game/main/datatables/list_emailEmojis.list_emailEmojis";
 constexpr const wchar_t* kEmojiSheetPath = L"/Game/textures/ui/emojiSheet.emojiSheet";
 constexpr unsigned kSheetW = 121;
 constexpr unsigned kSheetH = 121;

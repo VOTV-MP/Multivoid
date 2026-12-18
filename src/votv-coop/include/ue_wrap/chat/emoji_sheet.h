@@ -12,6 +12,10 @@
 
 namespace ue_wrap::chat_emoji {
 
+// The game's emoji table: one row per shortcode, each carrying the FSlateBrush the game draws that emoji with (the extraction
+// below reads it into an atlas, emoji_brush hands it out as it is).
+inline constexpr const wchar_t* kEmojiTablePath = L"/Game/main/datatables/list_emailEmojis.list_emailEmojis";
+
 struct Entry {
     std::string name;      // shortcode without colons, e.g. "alien"
     float u0 = 0.f, v0 = 0.f;
