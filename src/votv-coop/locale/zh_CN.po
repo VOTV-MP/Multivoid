@@ -222,9 +222,6 @@ msgstr "（你）"
 msgid "(your server)"
 msgstr ""
 
-msgid "A compact live panel in the top-right corner: receive/send rate right now (wire-level, includes protocol overhead), total downloaded/uploaded this session, packets/s, peers + ping, and a 60 s rate graph. Works for host and clients."
-msgstr "右上角实时面板：收发速率（链路层，含协议开销）、本次会话累计下载/上传、包/秒、玩家数与延迟，以及 60 秒速率曲线。房主和客户端都能用。"
-
 msgid "A new game can take a moment to load"
 msgstr ""
 
@@ -595,9 +592,6 @@ msgstr "这里还没有工具 -- 近期推出。"
 msgid "Nobody in the registry yet (players are recorded when they join)."
 msgstr "名单里还没有人（玩家加入时才会记录）。"
 
-msgid "Off by default; persists across sessions."
-msgstr ""
-
 msgid "Offline (seen before)"
 msgstr ""
 
@@ -763,9 +757,6 @@ msgstr "显示在服务器浏览器中"
 
 msgid "Show my nameplate to other players"
 msgstr "向其他玩家显示我的名牌"
-
-msgid "Show network stats overlay"
-msgstr "显示网络状态叠加层"
 
 #, c-format
 msgid "Showing the %s server list."

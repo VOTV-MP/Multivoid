@@ -527,10 +527,6 @@ msgstr ""
 msgid "2nd Victor server break"
 msgstr ""
 
-#: src/ui/net_stats_panel.cpp
-msgid "A compact live panel in the top-right corner: receive/send rate right now (wire-level, includes protocol overhead), total downloaded/uploaded this session, packets/s, peers + ping, and a 60 s rate graph. Works for host and clients."
-msgstr ""
-
 #: src/ui/world_rules_panel.cpp
 msgid "A locked rule looks the same as an open one here. Press Refresh to try again."
 msgstr ""
@@ -1814,10 +1810,6 @@ msgstr ""
 msgid "Off"
 msgstr ""
 
-#: src/ui/net_stats_panel.cpp
-msgid "Off by default; persists across sessions."
-msgstr ""
-
 #: include/coop/config/config_registry_rows.inc
 msgid "Off: a fallen player falls in their own body. On: as the plush Kel, the single-player look. Applies from the next fall."
 msgstr ""
@@ -2311,10 +2303,6 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Show network stats"
-msgstr ""
-
-#: src/ui/net_stats_panel.cpp
-msgid "Show network stats overlay"
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp

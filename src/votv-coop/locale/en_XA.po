@@ -427,9 +427,6 @@ msgstr "[[+  New game]]"
 msgid "2nd Victor server break"
 msgstr "[[2nd Victor server break]]"
 
-msgid "A compact live panel in the top-right corner: receive/send rate right now (wire-level, includes protocol overhead), total downloaded/uploaded this session, packets/s, peers + ping, and a 60 s rate graph. Works for host and clients."
-msgstr "[[A compact live panel in the top-right corner: receive/send rate right now (wire-level, includes protocol overhead), total downloaded/uploaded this session, packets/s, peers + ping, and a 60 s rate graph. Works for host and clients.]]"
-
 msgid "A locked rule looks the same as an open one here. Press Refresh to try again."
 msgstr "[[A locked rule looks the same as an open one here. Press Refresh to try again.]]"
 
@@ -1409,9 +1406,6 @@ msgstr "[[ON]]"
 msgid "Off"
 msgstr "[[Off]]"
 
-msgid "Off by default; persists across sessions."
-msgstr "[[Off by default; persists across sessions.]]"
-
 msgid "Off: a fallen player falls in their own body. On: as the plush Kel, the single-player look. Applies from the next fall."
 msgstr "[[Off: a fallen player falls in their own body. On: as the plush Kel, the single-player look. Applies from the next fall.]]"
 
@@ -1799,9 +1793,6 @@ msgstr "[[Show my nameplate to other players]]"
 
 msgid "Show network stats"
 msgstr "[[Show network stats]]"
-
-msgid "Show network stats overlay"
-msgstr "[[Show network stats overlay]]"
 
 msgid "Show only what I already have"
 msgstr "[[Show only what I already have]]"
