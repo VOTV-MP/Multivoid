@@ -365,6 +365,48 @@ int ListCallsSEH(void* fn, std::vector<script_calls::CallSite>* out, Ctx* c, boo
     }
 }
 
+// Does the renderer's name (lowercase, number n+1 written "_n") equal `want`, case ignored: the whole string is the name.
+bool NameIsFolded(const std::string& have, const wchar_t* want) {
+    const size_t n = std::wcslen(want);
+    if (have.size() != n) return false;
+    for (size_t k = 0; k < n; ++k) {
+        wchar_t ch = want[k];
+        if (ch >= L'A' && ch <= L'Z') ch = static_cast<wchar_t>(ch - L'A' + L'a');
+        if (static_cast<wchar_t>(static_cast<unsigned char>(have[k])) != ch) return false;
+    }
+    return true;
+}
+
+// `let this.<bool member> : bool = <const>` in memory: EX_LetBool, EX_InstanceVariable + the FProperty pointer (8), the const.
+constexpr size_t  kLetBoolLen = 11;
+constexpr uint8_t kExInstanceVariable = 0x01, kExLetBool = 0x14, kExTrue = 0x27, kExFalse = 0x28;
+
+struct LetBoolRead {
+    uint8_t  bytes[kLetBoolLen] = {};
+    R::FName name{};
+    bool     inRange = false;   // the Script holds kLetBoolLen bytes at the offset
+    bool     haveName = false;  // the pointer in the variable operand was read for its FField name
+    int32_t  scriptNum = 0;
+};
+
+int ReadLetBoolSEH(void* fn, int32_t at, LetBoolRead* out) {
+    __try {
+        const uint8_t* s = Rd<const uint8_t*>(fn, P::off::UStruct_Script);
+        out->scriptNum = Rd<int32_t>(fn, P::off::UStruct_ScriptNum);
+        if (!s || at < 0 || static_cast<int64_t>(at) + static_cast<int64_t>(kLetBoolLen) > out->scriptNum) return 0;
+        std::memcpy(out->bytes, s + at, kLetBoolLen);
+        out->inRange = true;
+        const void* field = Rd<const void*>(out->bytes, 2);
+        if (field) {
+            out->name = Rd<R::FName>(field, P::off::FField_NamePrivate);
+            out->haveName = true;
+        }
+        return 0;
+    } __except (ReadFaultFilter(GetExceptionCode())) {
+        return 1;
+    }
+}
+
 }  // namespace
 
 Result SignatureOf(void* ufunction) {
@@ -429,6 +471,32 @@ Result Of(void* ufunction) {
     return r;
 }
 
+bool LetsInstanceBoolAt(void* ufunction, int32_t at, const wchar_t* propName, bool value) {
+    UE_ASSERT_GAME_THREAD("script_fingerprint::LetsInstanceBoolAt");
+    if (!ufunction || !propName) return false;
+    LetBoolRead r;
+    if (ReadLetBoolSEH(ufunction, at, &r) || !r.inRange) {
+        UE_LOGW("script_fingerprint: no statement can be read at byte %d of the function (script holds %d bytes%s)", at,
+                r.scriptNum, r.inRange ? "" : ", or the read faulted");
+        return false;
+    }
+    Ctx c;
+    if (g_pass) c.names = &g_pass->names;
+    const std::string field =
+        r.haveName ? c.names->Of(r.name.ComparisonIndex, static_cast<uint32_t>(r.name.Number)) : std::string();
+    const bool holds = r.bytes[0] == kExLetBool && r.bytes[1] == kExInstanceVariable && NameIsFolded(field, propName) &&
+                       r.bytes[kLetBoolLen - 1] == (value ? kExTrue : kExFalse);
+    if (holds) {
+        UE_LOGI("script_fingerprint: the statement at byte %d is `let this.%ls : bool = %s`", at, propName,
+                value ? "true" : "false");
+    } else {
+        UE_LOGW("script_fingerprint: the statement at byte %d is not `let this.%ls : bool = %s`: opcode %02X, operand "
+                "%02X, member '%s', const %02X", at, propName, value ? "true" : "false", r.bytes[0], r.bytes[1],
+                field.c_str(), r.bytes[kLetBoolLen - 1]);
+    }
+    return holds;
+}
+
 }  // namespace ue_wrap::script_fingerprint
 
 // script_calls.h has no source of its own: its three functions live here, beside the walk and the decoder.
@@ -468,19 +536,9 @@ namespace F = ue_wrap::script_fingerprint;
 bool HasLocalRead(const CallSite& site, const wchar_t* localName) {
     F::detail::Ctx c;
     if (F::g_pass) c.names = &F::g_pass->names;
-    const size_t want = std::wcslen(localName);
     for (uint8_t i = 0; i < site.localCount && i < std::size(site.locals); ++i) {
         if (!site.locals[i]) continue;
-        // The renderer folds to lowercase and writes number n+1 as "_n": the whole string is the name.
-        const std::string have = F::detail::FieldName(c, site.locals[i]);
-        if (have.size() != want) continue;
-        bool same = true;
-        for (size_t k = 0; same && k < want; ++k) {
-            wchar_t ch = localName[k];
-            if (ch >= L'A' && ch <= L'Z') ch = static_cast<wchar_t>(ch - L'A' + L'a');
-            same = static_cast<wchar_t>(static_cast<unsigned char>(have[k])) == ch;
-        }
-        if (same) return true;
+        if (F::NameIsFolded(F::detail::FieldName(c, site.locals[i]), localName)) return true;
     }
     return false;
 }

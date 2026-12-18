@@ -42,6 +42,14 @@ Result SignatureOf(void* ufunction);
 void BeginPass();
 void EndPass();
 
+// Does `ufunction`'s Script hold, at byte offset `at`, the statement `let this.<propName> : bool = <value>`: an EX_LetBool of an
+// EX_InstanceVariable whose field is named `propName` (case ignored) and the EX_True or EX_False constant, 11 bytes in all.
+// The fingerprint writes code offsets as labels, so a recook that re-lays the function out keeps its hash: this is the check
+// that an offset a caller enters the function at still stands on the statement it was read from. Logs one line per call with
+// what it found, so a caller asks once per function. False, with a warning, when the bytes cannot be read. Game thread; a
+// fault while reading is absorbed.
+bool LetsInstanceBoolAt(void* ufunction, int32_t at, const wchar_t* propName, bool value);
+
 // The function's path as the canonical text writes objects: its outer chain without the package,
 // lowercase, '.'-joined ("serverbox_c.fix", "actor.k2_destroyactor").
 std::string PathOf(void* uobject);

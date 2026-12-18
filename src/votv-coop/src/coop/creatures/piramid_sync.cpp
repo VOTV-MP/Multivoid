@@ -20,6 +20,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
+#include "ue_wrap/core/script_fingerprint.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/facts/function_row.h"
@@ -49,8 +50,8 @@ UE_FACT_FN(kRowRandLoc, "piramid_sync", L"piramid2_C", L"randLoc", Declared);
 UE_FACT_FN(kRowChangeLook, "piramid_sync", L"piramid2_C", L"changeLook", Declared);
 // The wisp's half of the gather: the pyramid's reached-check calls it on the wisp it commits to, and only that.
 UE_FACT_FN(kRowGather, "piramid_sync", L"killerwisp_C", L"gather", Declared);
-// The pyramid's own event graph, entered at the gather's commit. The graph's row pins its bytecode, so a game build that moves
-// the commit's entry fails the fact gate instead of jumping into other code.
+// The pyramid's own event graph, entered at the gather's commit. The graph's fingerprint writes code offsets as labels, so a
+// build that re-lays the graph out keeps its hash: the entry's own bytes are checked before the first entry (EntryStands).
 UE_FACT_FN(kRowGraph, "piramid_sync", L"piramid2_C", L"ExecuteUbergraph_piramid2", Declared);
 
 const ue_wrap::facts::Function* const kBrain[kBrainRowCount] = {
@@ -62,7 +63,8 @@ constexpr int kTagGather    = 0x50595247;  // 'PYRG'
 // The gather's commit in the graph: `let this.isWalking = false`, the first statement of checkIfReached's reached branch
 // (piramid2.offsets.txt:527). From there the bytecode runs moveAnim(false), wispTarget.gather, gathering = true, the montage
 // proxy and Timeline_2. It sits past the reached-check's distance test, so the host's verdict is applied with no wait on the
-// mirrors' distance. A game build that moves it changes the graph's fingerprint (kRowGraph).
+// mirrors' distance. The statement is 11 bytes in memory (EX_LetBool 0x14, EX_InstanceVariable 0x01 + the isWalking property's
+// pointer, EX_False 0x28); a build that moves it fails that check and applies nothing.
 constexpr int32_t kEntryGatherCommit = 6733;
 
 // The held gather's kind in bind_wait: a gather whose mirror is not bound yet waits for it.
@@ -101,6 +103,13 @@ int g_relayed = 0;
 int g_arrived = 0;
 bool g_saidRelayOff = false;
 bool g_saidCommitOff = false;
+bool g_saidNotTaken = false;
+
+// Whether the graph's bytes at the entry are the commit's first statement, asked once per graph function and kept; a miss is
+// said once for the process.
+void* g_entryFn = nullptr;
+bool  g_entryStands = false;
+bool  g_saidEntryBad = false;
 
 // The facts of the gather's one application on this client, and the pyramid it ran on, which is held by its eid and never as a
 // pointer. g_heldEid is the eid a gather waits on in bind_wait, 0 when none.
@@ -259,6 +268,20 @@ void* LiveWisp(uint32_t eid) {
     return actor && R::IsLiveByIndex(actor, el->GetInternalIdx()) ? actor : nullptr;
 }
 
+// The commit's entry stands in `graphFn` when its bytes are `let this.isWalking : bool = false`. No fallback: a miss applies
+// nothing.
+bool EntryStands(void* graphFn) {
+    if (graphFn && graphFn == g_entryFn) return g_entryStands;
+    g_entryFn = graphFn;
+    g_entryStands = graphFn && ue_wrap::script_fingerprint::LetsInstanceBoolAt(graphFn, kEntryGatherCommit, L"isWalking", false);
+    if (!g_entryStands && !g_saidEntryBad) {
+        g_saidEntryBad = true;
+        UE_LOGE("piramid-gather[client]: the pyramid's gather commit is not at %d in this game build%s -- the client cannot "
+                "apply the host's gather", kEntryGatherCommit, graphFn ? "" : " (its event graph does not resolve)");
+    }
+    return g_entryStands;
+}
+
 void ApplyGather(const coop::net::PyramidGatherPayload& p);
 
 // A held gather runs again from the top once the mirror it waited on is bound.
@@ -309,11 +332,13 @@ void ApplyGather(const coop::net::PyramidGatherPayload& p) {
         }
         return;
     }
+    void* const graphFn = ue_wrap::facts::ResolveOn(kRowGraph, R::ClassOf(pyr)).Fn();
+    if (!EntryStands(graphFn)) return;
     WriteWispTarget(pyr, wisp);
     WriteFlag(g_isWalking, pyr, true);
     bool called = false;
     {
-        ue_wrap::ParamFrame frame(ue_wrap::facts::ResolveOn(kRowGraph, R::ClassOf(pyr)).Fn());
+        ue_wrap::ParamFrame frame(graphFn);
         if (frame.valid() && frame.Set<int32_t>(L"EntryPoint", kEntryGatherCommit)) called = ue_wrap::Call(pyr, frame);
     }
     g_entry = EntryReads{};
@@ -328,6 +353,11 @@ void ApplyGather(const coop::net::PyramidGatherPayload& p) {
             p.pyramidEid, p.wispEid);
     if (!called || !g_entry.gatheringNow) {
         // The commit did not take: unstage, so the alive tick can never march on a stale latch.
+        if (!g_saidNotTaken) {
+            g_saidNotTaken = true;
+            UE_LOGW("piramid-gather[client]: the game's gather commit did not take (called=%s gathering=%s) -- the mirror "
+                    "does not gather (said once a session)", Tf(called), Tf(g_entry.gatheringNow));
+        }
         WriteFlag(g_isWalking, pyr, false);
         WriteWispTarget(pyr, nullptr);
         return;
@@ -529,7 +559,7 @@ void OnDisconnect() {
     g_lastHostWispEid = 0;
     // The drill's counts are per session.
     g_gatherSeen = g_relayed = g_arrived = 0;
-    g_saidRelayOff = g_saidCommitOff = false;
+    g_saidRelayOff = g_saidCommitOff = g_saidNotTaken = false;
     // The watches stay for the process: role- and session-gated inside, as the NPC and world-actor
     // observers are.
 }

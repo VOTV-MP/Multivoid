@@ -485,8 +485,8 @@ enum class ReliableKind : uint16_t {
     // rows the per-row policy allows; rows another lane carries are never replayed. EventFirePayload.
     EventFire = 84,
 
-    // Host to all: the pyramid committed a wisp gather; clients stage the target on their mirrors
-    // and re-dispatch the game's own choreography. Re-sent to a joiner while a gather is in flight.
+    // Host to all: the pyramid committed a wisp gather; clients run the game's own gather commit on their
+    // mirrors, held for a mirror that is not bound yet. Re-sent to a joiner while a gather is in flight.
     // PyramidGatherPayload.
     PyramidGather = 85,
 
@@ -5062,7 +5062,7 @@ static_assert(sizeof(WispTearPayload) <= 256 - 20 - 8,
               "WispTearPayload must fit in one reliable datagram");
 
 // PyramidGather: the pyramid (a world actor element) and the wisp (a character element) of a
-// committed gather; the client replays the native branch on its mirrors.
+// committed gather; the client runs the game's gather commit on its mirrors.
 struct PyramidGatherPayload {
     uint32_t pyramidEid;  // host-range WorldActor element id of the piramid2_C
     uint32_t wispEid;     // host-range Npc element id of the gathered killerwisp_C
