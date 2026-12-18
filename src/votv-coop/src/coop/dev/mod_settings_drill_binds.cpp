@@ -64,7 +64,7 @@ constexpr const wchar_t* kGameResetHandler =
     L"BndEvt__ui_keybinds_button_reset_K2Node_ComponentBoundEvent_1_OnButtonClickedEvent__DelegateSignature";
 
 // What the drill presses, in this order.
-enum class Press { Settings, Binds, Ptt, PttReset, GameReset, Back };
+enum class Press { Settings, Binds, Ptt, PttReset, GameReset, Back, SettingsBack };
 
 enum class Step { WaitReady, Aim, Hold, Down, Up, Effect, WaitArmed, WaitKey, WaitEscape, Done };
 
@@ -82,6 +82,7 @@ const char* PressName(Press p) {
     case Press::PttReset:  return "the push-to-talk row's reset button";
     case Press::GameReset: return "the game's own Reset button";
     case Press::Back:      return "the Binds screen's Back button";
+    case Press::SettingsBack: return "the settings screen's Back button";
     }
     return "?";
 }
@@ -105,6 +106,7 @@ const char* StepWaits(Step s, Press p) {
         case Press::PttReset:  return "the row's reset to be taken by the mod";
         case Press::GameReset: return "the game's gen() to rebuild the list";
         case Press::Back:      return "the Binds screen's Back handler to fire";
+        case Press::SettingsBack: return "the menu's switcher to show the main menu page";
         }
     }
     return "?";
@@ -132,6 +134,7 @@ int       g_settleTicks = 0;
 unsigned  g_vk = 'K';              // the key given to the push-to-talk row
 std::string g_want = "K";          // its token
 MS::BindsCounts g_before;          // the events seen when the press was posted
+uint32_t  g_fillBefore = 0;        // the settings screen's fills when the press was posted: Settings opened again is a new one
 std::vector<IS::KeyUse> g_maps;    // the game's input mappings before the first capture
 ue_wrap::CachedObjRef g_menu;
 
@@ -198,6 +201,7 @@ void* TargetOf(Press p) {
     case Press::PttReset:  return MS::BindsResetButton(CR::rows::voice_ptt_key.row);
     case Press::GameReset: return NS::DonorField(MS::BindsScreen(), kResetButton);
     case Press::Back:      return NS::DonorField(MS::BindsScreen(), kBackButton);
+    case Press::SettingsBack: return NS::DonorField(MS::Screen(), kBackButton);
     }
     return nullptr;
 }
@@ -290,7 +294,7 @@ void Effect() {
             Finish(RV::Outcome::Invalid, failure);
             return;
         }
-        if (!MS::Built() || MS::Seen().fill == 0) return;
+        if (!MS::Built() || MS::Seen().fill <= g_fillBefore) return;
         Next(Press::Binds);
         return;
 
@@ -370,11 +374,22 @@ void Effect() {
             Finish(RV::Outcome::Fail, "the Binds screen's Back was pressed and the script-gate hold was not given back");
             return;
         }
-        // Back is proven; the screen is opened again and left by Escape. The probe's watches are asked for now, to be live by then.
+        // Back is proven. The game's Back from Binds writes the menu's widgetEnter from ui_keybinds' own `settings` member, which no
+        // asset sets, so it leaves widgetEnter null and the game's Escape has nowhere to return to (the escape probe's line shows
+        // it: ui_menu_C::OnKeyDown with widgetEnter=0). Only the menu's Settings button sets it, so Escape is judged on an entry made
+        // from the menu: Settings is left by its own Back and opened again, then Binds. The probe's watches are asked for now.
         g_escapeLeg = true;
         escape::Arm();
-        Next(Press::Binds);
+        Next(Press::SettingsBack);
         return;
+
+    case Press::SettingsBack: {
+        const std::optional<int32_t> page = escape::ActiveIndex(g_menu.Get());
+        if (!page || *page != 0) return;
+        UE_LOGI("%s: binds: the settings screen's Back showed the main menu page; Settings is opened again from the menu's button", kTag);
+        Next(Press::Settings);
+        return;
+    }
     }
 }
 
@@ -489,6 +504,7 @@ void Tick() {
             }
             g_target = w;
             g_before = MS::BindsSeen();
+            g_fillBefore = MS::Seen().fill;
             if (g_press == Press::GameReset) {
                 SayPlace(w, client);
                 g_holdUntil = ::GetTickCount64() + kShotHoldMs;

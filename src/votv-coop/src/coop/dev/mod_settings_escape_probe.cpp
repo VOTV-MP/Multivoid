@@ -74,17 +74,6 @@ std::string KeyOf(const sg::Call& c) {
     return key.empty() ? kUnread : key;
 }
 
-// The index the menu's page switcher holds active, when it can be asked.
-std::optional<int32_t> ActiveIndex(void* menu) {
-    void* const switcher = menu ? NS::DonorField(menu, L"switcher_widgets") : nullptr;
-    void* const cls = R::FindClass(L"WidgetSwitcher");
-    void* const fn = cls ? R::FindFunction(cls, L"GetActiveWidgetIndex") : nullptr;
-    if (!switcher || !fn) return std::nullopt;
-    ue_wrap::ParamFrame f(fn);
-    if (!f.valid() || !ue_wrap::Call(switcher, f)) return std::nullopt;
-    return f.Get<int32_t>(L"ReturnValue");
-}
-
 std::string Spell(const std::optional<int32_t>& v) { return v ? std::to_string(*v) : std::string("unread"); }
 
 // What called the body: the calling Blueprint function, or ProcessEvent when a native caller dispatched it.
@@ -142,6 +131,16 @@ G g_g[] = {
 };
 
 }  // namespace
+
+std::optional<int32_t> ActiveIndex(void* menu) {
+    void* const switcher = menu ? NS::DonorField(menu, L"switcher_widgets") : nullptr;
+    void* const cls = R::FindClass(L"WidgetSwitcher");
+    void* const fn = cls ? R::FindFunction(cls, L"GetActiveWidgetIndex") : nullptr;
+    if (!switcher || !fn) return std::nullopt;
+    ue_wrap::ParamFrame f(fn);
+    if (!f.valid() || !ue_wrap::Call(switcher, f)) return std::nullopt;
+    return f.Get<int32_t>(L"ReturnValue");
+}
 
 Pace Arm() {
     if (!g_hold) {

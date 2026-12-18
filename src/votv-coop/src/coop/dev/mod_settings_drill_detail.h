@@ -6,6 +6,8 @@
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/umg_build.h"
 
+#include <cstdint>
+#include <optional>
 #include <string>
 
 namespace coop::dev::mod_settings_drill::detail {
@@ -72,6 +74,8 @@ void PressPoint(const ue_wrap::FVector2D& tl, const ue_wrap::FVector2D& sz, floa
 // reach. Arm registers the watches and holds the gate until each settled live or dead (Wait: ask again); Begin starts the lines, at
 // the post; End stops them and gives everything back, and is a no-op when nothing was armed. Game thread.
 namespace escape {
+// The index the menu's page switcher holds active (0 is the main menu page), nullopt when it cannot be asked.
+std::optional<int32_t> ActiveIndex(void* menu);
 Pace Arm();
 void Begin();
 void End();
