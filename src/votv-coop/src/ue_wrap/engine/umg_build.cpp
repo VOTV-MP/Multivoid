@@ -7,6 +7,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"  // GetWorldContext -- the Slate library calls are static
+#include "ue_wrap/engine/font_fallback.h"
 #include "ue_wrap/engine/image_header.h"
 #include "ue_wrap/engine/widget_state.h"   // WidgetVisibility -- the visibility chain's per-link read
 
@@ -669,6 +670,7 @@ bool StyleTextBlock(void* textBlock, int32_t fontSize, const FLinearColor& color
     // block already has rather than fall back to a different face, since a wrong font is a
     // visible defect and a default one a silent one.
     if (sFont) *reinterpret_cast<void**>(font) = sFont;
+    if (void* const withSystem = ue_wrap::font_fallback::WithSystemFallback(sFont)) *reinterpret_cast<void**>(font) = withSystem;
     *reinterpret_cast<int32_t*>(font + P::off::FSlateFontInfo_Size) = fontSize;
     *reinterpret_cast<int32_t*>(font + P::off::FSlateFontInfo_OutlineSettings +
                                 P::off::FFontOutlineSettings_OutlineSize) = 0;

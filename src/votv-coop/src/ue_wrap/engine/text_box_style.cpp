@@ -5,6 +5,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/engine/font_fallback.h"
 #include "ue_wrap/engine/umg_build.h"
 
 #include <cstddef>
@@ -57,6 +58,11 @@ void CopyMembers(void* st, uint8_t* dst, uint8_t* src, int depth, bool inFont, C
             }
         } else if (IsPlain(cls) && f.size > 0) {
             std::memcpy(dst + at, src + at, static_cast<size_t>(f.size));
+            // The font object just copied is the donor's: the same font with the system's faces behind it.
+            if (inFont && f.name == L"FontObject") {
+                void*& fontObject = *reinterpret_cast<void**>(dst + at);
+                if (void* const withSystem = ue_wrap::font_fallback::WithSystemFallback(fontObject)) fontObject = withSystem;
+            }
             ++c.plain;
             if (inFont) ++c.fontPlain;
         } else {

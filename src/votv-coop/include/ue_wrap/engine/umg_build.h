@@ -134,8 +134,8 @@ bool SetSizeBoxMaxWidth(void* sizeBox, float width);
 // does not, never cut.
 bool SetScaleBoxFit(void* scaleBox, uint8_t stretch, uint8_t direction);
 
-// Style a freshly spawned UTextBlock as one of the game's own menu labels: its UI font at the
-// given size, the colour with the slate colour rule forced to specified, no outline, and the
+// Style a freshly spawned UTextBlock as one of the game's own menu labels: its UI font (with the
+// system's faces behind it, font_fallback) at the given size, the colour with the slate colour rule forced to specified, no outline, and the
 // native drop shadow (the constants the button inject sets, which clones no donor text style,
 // since that donor is null at some inject timings). `justify` is ETextJustify: Left 0, Center
 // 1, Right 2. Raw writes: before the block is attached, or follow with a dispatch setter.
