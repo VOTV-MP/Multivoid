@@ -1,6 +1,6 @@
-// ue_wrap/devices/generator_panel.cpp -- see ue_wrap/devices/generator_panel.h. Offsets are the class's layout,
-// the same in every world, and resolve once by name; verbs resolve on the instance in hand through the dispatch
-// cache.
+// ue_wrap/devices/generator_panel.cpp -- see ue_wrap/devices/generator_panel.h. Offsets are the class's layout, read by
+// name when the class_ready group is ready and dropped when a class of it is unlisted; verbs resolve on the instance in
+// hand through the dispatch cache.
 
 #include "ue_wrap/devices/generator_panel.h"
 
@@ -19,8 +19,7 @@ namespace {
 
 namespace R = reflection;
 
-bool     g_resolved = false;
-bool     g_membersOk = false;  // the panel class's own members all resolved (a miss refuses the listing)
+class_ready::Group* g_group = nullptr;
 int32_t  g_offTargetSine[3] = {-1, -1, -1};
 int32_t  g_offSine[3] = {-1, -1, -1};
 int32_t  g_offSwitchesTarget = -1;
@@ -88,34 +87,19 @@ void DrawColors(void* panel, const uint8_t* grid, void* const* buttons) {
     }
 }
 
-// Says the wrapper resolved, once for each listing that completes it: the panel class and generator_C's panelObj.
-void Conclude() {
-    if (g_resolved || !g_membersOk || g_offPanelObj < 0) return;
-    g_resolved = true;
-    UE_LOGI("generator_panel: resolved sines@0x%X/0x%X/0x%X targets@0x%X/0x%X/0x%X switches@0x%X/0x%X "
-            "rotators@0x%X grid@0x%X (cell %d bytes, edges %d/%d/%d/%d)", g_offSine[0], g_offSine[1], g_offSine[2],
-            g_offTargetSine[0], g_offTargetSine[1], g_offTargetSine[2], g_offSwitchesTarget, g_offSwitches,
-            g_offRotators, g_offGrid, g_gridStride, g_offEdge[0], g_offEdge[1], g_offEdge[2], g_offEdge[3]);
-}
-
 // A miss on a loaded class refuses the wrapper for that listing, said once (a loaded class gains no member later).
-void Refuse(const wchar_t* what) {
-    UE_LOGE("generator_panel: %ls did not resolve on a loaded transformerMGPanel_C -- the repair puzzle is each "
-            "peer's own for this game build", what);
+bool Refuse(const wchar_t* what) {
+    UE_LOGE("generator_panel: %ls did not resolve on a loaded class -- the repair puzzle is each peer's own for this "
+            "listing", what);
+    return false;
 }
 
-// generator_C's own callback (class_ready): the panel it holds.
-void OnGeneratorLoaded(void*, void* genCls) {
-    g_resolved = false;
-    g_offPanelObj = R::FindPropertyOffset(genCls, L"panelObj");
-    if (g_offPanelObj < 0) Refuse(L"generator_C::panelObj");
-    Conclude();
-}
-
-// The panel class's own callback (class_ready): called when it is loaded, and again each time it loads again.
-void OnPanelLoaded(void*, void* cls) {
-    g_resolved = false;
-    g_membersOk = false;
+// The panel class and generator_C are loaded, and again each time either is listed anew (class_ready): the panel's members,
+// and the generator's panelObj.
+bool OnReady(void*, void* const* classes) {
+    void* const cls = classes[0];
+    g_offPanelObj = R::FindPropertyOffset(classes[1], L"panelObj");
+    if (g_offPanelObj < 0) return Refuse(L"generator_C::panelObj");
     int32_t offTargetSine[3], offSine[3];
     for (int k = 0; k < 3; ++k) {
         if ((offTargetSine[k] = R::FindPropertyOffset(cls, kTargetSine[k])) < 0) return Refuse(kTargetSine[k]);
@@ -168,19 +152,35 @@ void OnPanelLoaded(void*, void* cls) {
     g_gridStride = stride;
     g_offMoving = offMoving;
     g_maskMoving = maskMoving;
-    g_membersOk = true;
-    Conclude();
+    UE_LOGI("generator_panel: resolved sines@0x%X/0x%X/0x%X targets@0x%X/0x%X/0x%X switches@0x%X/0x%X "
+            "rotators@0x%X grid@0x%X (cell %d bytes, edges %d/%d/%d/%d)", g_offSine[0], g_offSine[1], g_offSine[2],
+            g_offTargetSine[0], g_offTargetSine[1], g_offTargetSine[2], g_offSwitchesTarget, g_offSwitches,
+            g_offRotators, g_offGrid, g_gridStride, g_offEdge[0], g_offEdge[1], g_offEdge[2], g_offEdge[3]);
+    return true;
+}
+
+// Drops every offset the listing gave.
+void OnGone(void*) {
+    for (int k = 0; k < 3; ++k) {
+        g_offTargetSine[k] = g_offSine[k] = g_offComplete[k] = -1;
+        g_maskComplete[k] = 0;
+    }
+    for (int32_t& e : g_offEdge) e = -1;
+    g_offSwitchesTarget = g_offSwitches = g_offRotators = g_offGrid = g_offRotatorButtons = g_offGenerator = -1;
+    g_gridStride = 0;
+    g_offMoving = -1;
+    g_maskMoving = 0;
+    g_offPanelObj = g_offSwitchButtons = g_offButtonUnderCursor = -1;
 }
 
 }  // namespace
 
 bool EnsureResolved() {
-    if (g_resolved) return true;
-    static bool s_asked = false;
-    if (!s_asked)
-        s_asked = class_ready::WhenLoaded(L"transformerMGPanel_C", &OnPanelLoaded, nullptr) &&
-                  class_ready::WhenLoaded(L"generator_C", &OnGeneratorLoaded, nullptr);
-    return g_resolved;
+    if (!g_group) {
+        static const wchar_t* const kNames[] = {L"transformerMGPanel_C", L"generator_C"};
+        g_group = class_ready::Watch(kNames, 2, &OnReady, &OnGone, nullptr);
+    }
+    return class_ready::IsReady(g_group);
 }
 
 void* PanelOf(void* gen) {

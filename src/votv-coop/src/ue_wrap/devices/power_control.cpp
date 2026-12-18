@@ -1,5 +1,6 @@
-// ue_wrap/devices/power_control.cpp -- see ue_wrap/devices/power_control.h. Offsets are the class's layout, the
-// same in every world, and resolve once by name; verbs and classes are looked up where they are used.
+// ue_wrap/devices/power_control.cpp -- see ue_wrap/devices/power_control.h. Offsets are the class's layout, read by name
+// when the class_ready group is ready and dropped when a class of it is unlisted; verbs and classes are looked up where
+// they are used.
 
 #include "ue_wrap/devices/power_control.h"
 
@@ -17,7 +18,6 @@
 #include "ue_wrap/engine/hit_result.h"
 #include "ue_wrap/world/world_singleton.h"
 
-#include <atomic>
 #include <cstdint>
 
 namespace ue_wrap::power_control {
@@ -42,8 +42,8 @@ Sys g_sys[] = {
     { 3, L"press_calc",  L"power_calculating", -1, -1 },
     { 4, L"press_light", L"power_light",       -1, -1 },
 };
-std::atomic<bool> g_resolved{false};
-bool     g_panelOk = false;        // the panel class's own members all resolved (a miss refuses the listing)
+class_ready::Group* g_group = nullptr;
+void*    g_panelCls = nullptr;     // powerControl_C, the group's own
 int32_t  g_disabledOff = -1;
 int32_t  g_waterloggedOff = -1;
 int32_t  g_offPanel = -1;          // mainGamemode_C.powerControl
@@ -103,30 +103,25 @@ void* ObjectField(void* obj, const wchar_t* name) {
 void* HumComponent(void* p) { return ObjectField(ObjectField(p, L"serversSound"), L"AudioComponent"); }
 
 bool CallVerb(void* p, const wchar_t* verb) {
-    return p && g_resolved.load(std::memory_order_acquire) && component_calls::CallParamlessNamed(p, verb);
+    return p && class_ready::IsReady(g_group) && component_calls::CallParamlessNamed(p, verb);
 }
-
-// Says the wrapper resolved, once for each listing that completes it: the panel class and the gamemode's panel slot.
-void Conclude() {
-    if (g_resolved.load(std::memory_order_acquire) || !g_panelOk || g_offPanel < 0) return;
-    g_resolved.store(true, std::memory_order_release);
-    UE_LOGI("power: resolved powerControl_C disabled@0x%04X waterlogged@0x%04X gamemode.powerControl@0x%04X",
-            g_disabledOff, g_waterloggedOff, g_offPanel);
-}
-
 // Every offset and the apply verb resolve BY NAME, and a miss refuses the wrapper rather than falling back on an
 // address this build happens to use: the lane writes bools at these offsets, so a recook that moved a field would turn
 // a fallback into a blind write. The class IS loaded here, so a miss is a fact about this game build, said once for
 // the listing.
-void Refuse(const wchar_t* what) {
-    UE_LOGE("power: %ls did not resolve on a loaded powerControl_C -- the power panel lane is OFF for this "
-            "game build (no blind writes at a stale offset)", what);
+bool Refuse(const wchar_t* what) {
+    UE_LOGE("power: %ls did not resolve on a loaded class -- the power panel lane is OFF for this listing (no blind "
+            "writes at a stale offset)", what);
+    return false;
 }
 
-// The panel class's own callback (class_ready): called when it is loaded, and again each time it loads again.
-void OnPanelLoaded(void*, void* cls) {
-    g_resolved.store(false, std::memory_order_release);
-    g_panelOk = false;
+// The panel class and the gamemode are loaded, and again each time either is listed anew (class_ready).
+bool OnReady(void*, void* const* classes) {
+    void* const cls = classes[0];
+    g_offPanel = R::FindPropertyOffset(classes[1], L"powerControl");
+    if (g_offPanel < 0) return Refuse(L"mainGamemode_C::powerControl");
+    for (auto& b : g_usesp) R::FindBoolProperty(classes[1], b.name, b.off, b.mask);  // the drill's reading only
+    g_offUsage = R::FindPropertyOffset(classes[1], L"powerUsage");
     for (auto& s : g_sys) {
         s.pressOff = R::FindPropertyOffset(cls, s.pressName);
         if (s.pressOff < 0) return Refuse(s.pressName);
@@ -142,40 +137,40 @@ void OnPanelLoaded(void*, void* cls) {
         UE_LOGW("power: playSND not found -- a lever press mirrored from another peer is silent");
     g_disabledOff = disabledOff;
     g_waterloggedOff = waterloggedOff;
-    g_panelOk = true;
-    Conclude();
+    g_panelCls = cls;
+    UE_LOGI("power: resolved powerControl_C disabled@0x%04X waterlogged@0x%04X gamemode.powerControl@0x%04X",
+            g_disabledOff, g_waterloggedOff, g_offPanel);
+    return true;
 }
 
-// The gamemode's own callback (class_ready): the slot that holds the panel.
-void OnGamemodeLoaded(void*, void* gmCls) {
-    g_resolved.store(false, std::memory_order_release);
-    g_offPanel = R::FindPropertyOffset(gmCls, L"powerControl");
-    if (g_offPanel < 0) Refuse(L"mainGamemode_C::powerControl");
-    for (auto& b : g_usesp) R::FindBoolProperty(gmCls, b.name, b.off, b.mask);  // the drill's reading only
-    g_offUsage = R::FindPropertyOffset(gmCls, L"powerUsage");
-    Conclude();
+// Drops every offset the listing gave, and the per-class reads the panel's array members cached.
+void OnGone(void*) {
+    for (auto& s : g_sys) s.pressOff = s.leverOff = -1;
+    g_disabledOff = g_waterloggedOff = g_offPanel = g_offUsage = -1;
+    for (auto& b : g_usesp) { b.off = -1; b.mask = 0; }
+    for (ArrayMember* m : {&g_lightRoots, &g_blackoutDoors, &g_servers}) { m->off = -1; m->missing = false; }
+    g_panelCls = nullptr;
 }
 
 }  // namespace
 
 bool EnsureResolved() {
-    if (g_resolved.load(std::memory_order_acquire)) return true;
-    static bool s_asked = false;
-    if (!s_asked)
-        s_asked = class_ready::WhenLoaded(L"powerControl_C", &OnPanelLoaded, nullptr) &&
-                  class_ready::WhenLoaded(P::name::GamemodeClass, &OnGamemodeLoaded, nullptr);
-    return g_resolved.load(std::memory_order_acquire);
+    if (!g_group) {
+        static const wchar_t* const kNames[] = {L"powerControl_C", P::name::GamemodeClass};
+        g_group = class_ready::Watch(kNames, 2, &OnReady, &OnGone, nullptr);
+    }
+    return class_ready::IsReady(g_group);
 }
 
 bool IsPowerControl(void* obj) {
-    if (!obj || !g_resolved.load(std::memory_order_acquire)) return false;
+    if (!obj || !class_ready::IsReady(g_group)) return false;
     void* cls = R::ClassOf(obj);
-    void* bases[1] = { object_index::ClassByName(L"powerControl_C") };
+    void* bases[1] = { g_panelCls };
     return cls && bases[0] && R::IsDescendantOfAny(cls, bases, 1);
 }
 
 void* Panel() {
-    if (!g_resolved.load(std::memory_order_acquire)) return nullptr;
+    if (!class_ready::IsReady(g_group)) return nullptr;
     void* gm = world_singleton::Gamemode();
     if (!gm) return nullptr;
     void* p = *reinterpret_cast<void* const*>(reinterpret_cast<const uint8_t*>(gm) + g_offPanel);
@@ -183,7 +178,7 @@ void* Panel() {
 }
 
 bool ReadPress(void* p, uint8_t& mask) {
-    if (!p || !g_resolved.load(std::memory_order_acquire)) return false;
+    if (!p || !class_ready::IsReady(g_group)) return false;
     uint8_t m = 0;
     for (auto& s : g_sys)
         if (BoolAt(p, s.pressOff)) m |= static_cast<uint8_t>(1u << s.bit);
@@ -192,31 +187,31 @@ bool ReadPress(void* p, uint8_t& mask) {
 }
 
 bool WritePress(void* p, uint8_t mask) {
-    if (!p || !g_resolved.load(std::memory_order_acquire)) return false;
+    if (!p || !class_ready::IsReady(g_group)) return false;
     for (auto& s : g_sys) BoolAt(p, s.pressOff) = (mask & (1u << s.bit)) != 0;
     return true;
 }
 
 bool ReadDisabled(void* p, bool& disabled) {
-    if (!p || !g_resolved.load(std::memory_order_acquire)) return false;
+    if (!p || !class_ready::IsReady(g_group)) return false;
     disabled = BoolAt(p, g_disabledOff);
     return true;
 }
 
 bool WriteDisabled(void* p, bool disabled) {
-    if (!p || !g_resolved.load(std::memory_order_acquire)) return false;
+    if (!p || !class_ready::IsReady(g_group)) return false;
     BoolAt(p, g_disabledOff) = disabled;
     return true;
 }
 
 bool ReadWaterlogged(void* p, bool& waterlogged) {
-    if (!p || !g_resolved.load(std::memory_order_acquire)) return false;
+    if (!p || !class_ready::IsReady(g_group)) return false;
     waterlogged = BoolAt(p, g_waterloggedOff);
     return true;
 }
 
 void* Lever(void* p, int bit) {
-    if (!p || bit < 0 || bit > 4 || !g_resolved.load(std::memory_order_acquire) || g_sys[bit].leverOff < 0)
+    if (!p || bit < 0 || bit > 4 || !class_ready::IsReady(g_group) || g_sys[bit].leverOff < 0)
         return nullptr;
     return *reinterpret_cast<void* const*>(reinterpret_cast<const uint8_t*>(p) + g_sys[bit].leverOff);
 }
@@ -234,7 +229,7 @@ bool PressLever(void* p, void* player, int bit) {
 bool ButtonsVisibility(void* p) { return CallVerb(p, L"buttonsVisibility"); }
 
 bool PlayLeverSound(void* p, bool on) {
-    if (!p || !g_resolved.load(std::memory_order_acquire)) return false;
+    if (!p || !class_ready::IsReady(g_group)) return false;
     void* fn = R::FindDispatchFunctionCached(R::ClassOf(p), L"playSND");
     ParamFrame f(fn);
     return fn && f.valid() && f.Set(L"activated", on) && Call(p, f);
@@ -274,7 +269,7 @@ bool ReadBlackoutDoors(void* p, std::vector<void*>& out) { return g_blackoutDoor
 
 bool ReadUnitPower(UnitPower& out) {
     void* gm = world_singleton::Gamemode();
-    if (!gm || !g_resolved.load(std::memory_order_acquire) || g_offUsage < 0) return false;
+    if (!gm || !class_ready::IsReady(g_group) || g_offUsage < 0) return false;
     bool* flags[5] = {&out.calc, &out.downl, &out.coords, &out.play, &out.light};
     for (int i = 0; i < 5; ++i) {
         if (g_usesp[i].off < 0) return false;
@@ -286,7 +281,7 @@ bool ReadUnitPower(UnitPower& out) {
 
 bool WriteLightPower(bool on) {
     void* gm = world_singleton::Gamemode();
-    if (!gm || !g_resolved.load(std::memory_order_acquire) || g_usesp[4].off < 0) return false;
+    if (!gm || !class_ready::IsReady(g_group) || g_usesp[4].off < 0) return false;
     uint8_t& b = *(static_cast<uint8_t*>(gm) + g_usesp[4].off);
     b = on ? static_cast<uint8_t>(b | g_usesp[4].mask) : static_cast<uint8_t>(b & ~g_usesp[4].mask);
     return true;

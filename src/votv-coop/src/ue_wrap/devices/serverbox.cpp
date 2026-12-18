@@ -33,6 +33,7 @@ int32_t g_offName   = -1;
 void*   g_fnProcess = nullptr;  // pocessFloppy
 void*   g_fnEject   = nullptr;  // ejectFloppy
 bool     g_resolved = false;
+class_ready::Group* g_group = nullptr;
 
 // The box list resolves on its own: the break-and-fix lane wants the boxes and nothing else, so a
 // slot field this wrapper cannot find must not cost it the list.
@@ -89,10 +90,8 @@ void Conclude() {
     }
 }
 
-// Runs when the gamemode class is loaded, and again each time it loads again (class_ready). The two groups below read the
-// gamemode and the box classes each from its own callback, so neither keeps the other's class pointer.
-void OnGamemodeLoaded(void*, void* gmCls) {
-    g_breakResolved = g_repairResolved = false;
+// The gamemode's and the box's reads, each from the class the group announced, so neither keeps a class pointer.
+void ReadGamemode(void* gmCls) {
     g_offServers = R::FindPropertyOffset(gmCls, L"servers");
     if (g_offServers >= 0) UE_LOGI("serverbox: server list resolved (servers=0x%X)", g_offServers);
     g_offBroken   = R::FindPropertyOffset(gmCls, L"brokenServers");
@@ -108,8 +107,7 @@ void OnGamemodeLoaded(void*, void* gmCls) {
 }
 
 // The box class's own callback (class_ready): the verbs, the break flag and the repair members.
-void OnBoxLoaded(void*, void* sbCls) {
-    g_resolved = g_breakResolved = g_repairResolved = false;
+void ReadBox(void* sbCls) {
     g_offName   = R::FindPropertyOffset(sbCls, L"name");
     g_fnProcess = R::FindFunction(sbCls, L"pocessFloppy");
     g_fnEject   = R::FindFunction(sbCls, L"ejectFloppy");
@@ -139,17 +137,33 @@ void OnBoxLoaded(void*, void* sbCls) {
     Conclude();
 }
 
-// Asks for both classes once; the callbacks above answer when each loads.
+// The gamemode and the box are loaded, and again each time either is listed anew (class_ready). Always ready: the lanes
+// are independent (the list, the box's verbs, the break state, the repair group), each off for the listing when a member of
+// its own is missing, said by the read that missed.
+bool OnReady(void*, void* const* classes) {
+    ReadGamemode(classes[0]);
+    ReadBox(classes[1]);
+    Conclude();
+    return true;
+}
+
+void OnGone(void*) {
+    g_offName = g_offServers = g_offBroken = g_offEffCalc = g_offEffDownl = g_offIsBroken = -1;
+    g_offDamaged = g_offMinigame = g_offGmWidget = -1;
+    g_maskIsBroken = g_maskDamaged = 0;
+    g_fnProcess = g_fnEject = g_fnCheck = g_fnFix = g_fnBreakServer = nullptr;
+    g_resolved = g_breakResolved = g_repairResolved = false;
+}
+
 void AskClasses() {
-    static bool s_asked = false;
-    if (!s_asked)
-        s_asked = class_ready::WhenLoaded(P::name::GamemodeClass, &OnGamemodeLoaded, nullptr) &&
-                  class_ready::WhenLoaded(L"serverBox_C", &OnBoxLoaded, nullptr);
+    if (g_group) return;
+    static const wchar_t* const kNames[] = {P::name::GamemodeClass, L"serverBox_C"};
+    g_group = class_ready::Watch(kNames, 2, &OnReady, &OnGone, nullptr);
 }
 
 bool EnsureServersResolved() {
     AskClasses();
-    return g_offServers >= 0;
+    return class_ready::IsReady(g_group) && g_offServers >= 0;
 }
 
 }  // namespace

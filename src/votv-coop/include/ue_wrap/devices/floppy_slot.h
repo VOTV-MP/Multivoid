@@ -72,8 +72,8 @@ bool ReadDigest(DeviceKind kind, void* device, uint64_t& out, DigestScope scope)
 // dispatches them and a caller may intercept one; the insert verb they end in is
 // EX_LocalVirtualFunction and cannot be reached at all.
 //
-// Resolved on their own backoff, independent of the members above: a device whose slot fields
-// moved is a device we must not WRITE, but its entries are still worth naming.
+// Resolved once the kind's class is ready (a missing slot field leaves it unready and the entries unnamed), the delegate
+// names paced by their own backoff, and dropped with the class when it is unlisted.
 inline constexpr size_t kMaxSlotOverlapEntries = 2;
 size_t SlotOverlapEntries(DeviceKind kind, facts::Resolved out[], size_t cap);
 
@@ -94,9 +94,5 @@ bool ClearSlot(DeviceKind kind, void* device);
 // back under (prop_C::loadData takes the key from it). Empty when the JSON has no key member,
 // which is what a blank or a cut JSON reads, and the eject then keeps the key it minted.
 std::wstring ObjectDataKey(const std::wstring& json);
-
-// Level change: drops the overlap entries (facts rows, resolved on their own pace). The classes, offsets and lib_C's
-// verb are class_ready's and are not dropped.
-void ResetCache();
 
 }  // namespace ue_wrap::floppy_slot

@@ -1,5 +1,5 @@
-// ue_wrap/devices/laptop.cpp -- see ue_wrap/devices/laptop.h. Offsets resolved live via
-// reflection; the Alpha 0.9.0-n fallbacks come from the CXX header dump.
+// ue_wrap/devices/laptop.cpp -- see ue_wrap/devices/laptop.h. Offsets resolved live via reflection when the class_ready
+// group is ready and dropped when it is unlisted; the Alpha 0.9.0-n fallbacks come from the CXX header dump.
 
 #include "ue_wrap/devices/laptop.h"
 
@@ -29,6 +29,7 @@ using field_io::ReadInt32ArrayField;
 using field_io::WriteInt32ArrayField;
 
 // ---- resolved state ----
+class_ready::Group* g_group = nullptr;
 int32_t g_offPowered = -1, g_offIsOpened = -1, g_offAnim = -1;
 int32_t g_offReadWrites = -1, g_offFloppyData = -1;
 int32_t g_offWidget = -1;
@@ -36,7 +37,6 @@ int32_t g_offWidget = -1;
 int32_t g_offFloppyBuffer = -1;     // laptop.floppyBuffer (TArray<FString>)
 int32_t g_offFloppyBufUids = -1;    // laptop.floppyBufferUIDs (TArray<int32>)
 int32_t g_offFloppyProcess = -1;   // laptop.floppyProcess (bool): the slot timeline is moving a disc
-bool    g_resolved = false;
 
 // The widget seam is resolved from the widget and its rows where they are used: an instance's class
 // is loaded by construction, so nothing waits on a widget class by name, and its verbs go through
@@ -55,8 +55,9 @@ bool CallWidgetUpdFloppy(void* inst) {
     return widget && component_calls::CallParamlessNamed(widget, L"updFloppy");
 }
 
-// Runs when laptop_C is loaded, and again each time it loads again (class_ready).
-void OnClassLoaded(void*, void* cls) {
+// laptop_C is loaded, and again each time it is listed anew (class_ready).
+bool OnReady(void*, void* const* classes) {
+    void* const cls = classes[0];
     struct Row { const wchar_t* name; int32_t* slot; int32_t fallback; };
     const Row rows[] = {
         { L"powered",          &g_offPowered,     0x42B },
@@ -85,22 +86,29 @@ void OnClassLoaded(void*, void* cls) {
     g_offFloppyProcess = R::FindPropertyOffset(cls, L"floppyProcess");
     if (g_offFloppyProcess < 0) UE_LOGW("laptop: floppyProcess not found -- the slot reads as never busy");
 
-    g_resolved = true;
     UE_LOGI("laptop: resolved (isOpened=0x%X floppyData=0x%X readWrites=0x%X action=%d)",
             g_offIsOpened, g_offFloppyData, g_offReadWrites, action ? 1 : 0);
+    return true;
+}
+
+// Drops every offset the listing gave (the fallbacks included: a new listing takes its own).
+void OnGone(void*) {
+    g_offPowered = g_offIsOpened = g_offAnim = -1;
+    g_offReadWrites = g_offFloppyData = g_offWidget = -1;
+    g_offFloppyBuffer = g_offFloppyBufUids = g_offFloppyProcess = -1;
 }
 
 }  // namespace
 
 bool EnsureResolved() {
-    if (g_resolved) return true;
-    static bool s_asked = false;
-    if (!s_asked) s_asked = class_ready::WhenLoaded(L"laptop_C", &OnClassLoaded, nullptr);
-    return g_resolved;
+    if (!g_group) {
+        static const wchar_t* const kNames[] = {L"laptop_C"};
+        g_group = class_ready::Watch(kNames, 1, &OnReady, &OnGone, nullptr);
+    }
+    return class_ready::IsReady(g_group);
 }
-
 void* Instance() {
-    if (!g_resolved) return nullptr;
+    if (!class_ready::IsReady(g_group)) return nullptr;
     return world_singleton::Find(L"laptop_C");
 }
 

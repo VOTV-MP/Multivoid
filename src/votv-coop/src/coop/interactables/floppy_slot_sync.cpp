@@ -688,7 +688,6 @@ void OnDisconnect() {
     for (bool& have : g_haveCanonical) have = false;
     g_laptopGenDigest = 0;
     g_laptopGenKnown = false;
-    FS::ResetCache();
     g_rate.clear();
     g_asm.Clear();
     g_nextSweep = 0;
