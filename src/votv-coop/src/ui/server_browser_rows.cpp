@@ -116,8 +116,9 @@ struct Cell { float width; };   // 0 = the name: the row's Fill, whatever the ot
 constexpr Cell kCells[4] = {
     {0.f},     // name        -- accent orange, left
     {60.f},    // mismatch    -- red, left, EMPTY unless the join gate would refuse
-    {96.f},    // link        -- dim, left: "Open port", or empty for an Automatic game
-               // width: measured on the W1 rig shot
+    {116.f},   // link        -- dim, left: "Open port", or empty for an Automatic game
+               // fits "Open port": 96 clipped it to "Open por" on the 1280x720 rig shot;
+               // 9 glyphs at the Players cell's 149 for 12
     {149.f},   // "Players: n/m" -- white, right
 };
 constexpr float kCellGutterPx = 18.f;
