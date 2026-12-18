@@ -6,13 +6,16 @@
 // plate's widget has been laid out by Slate after its first placement, it judges what the engine holds, not what we wrote:
 //   - the plate is in the viewport (UUserWidget::IsInViewport) and its visibility is a visible one;
 //   - its nick text block reads the peer's nickname, and its bar reads the snapshot's health;
-//   - its cached geometry's centre is within 40 px of the projected head's x, and above the head.
-// The head is converted into the same absolute space as the geometry (a windowed game's client origin is not the desktop's).
+//   - the rect it was PAINTED at (UWidget::GetPaintSpaceGeometry, taken to the viewport's pixels) has its centre within 40 px
+//     of the snapshot's head x and its bottom edge no lower than 4 px below the head y: both are window pixels.
 // The first check that fails says FAIL and ends the drill: no later check is read. Every check holding says PASS, after one
-// SHOT-READY line with the plate on screen (run it at 1280x720 for a picture to look at).
+// SHOT-READY line with the plate on screen, taken in the tick of the check (run it at 1280x720 for a picture to look at).
+// One `[NAMEPLATE-DRILL] check ...` line holds what the verdict read: the viewport size, the DPI scale, the painted rect, the
+// cached absolute rect, the head, the plate's distance scale and the peer's distance. 120 game ticks after a PASS the same line is
+// logged as `later` with a second picture (nameplate_drill_later.png), as evidence only: it never changes the verdict.
 // `rig: VERDICT nameplate PASS|FAIL|INVALID -- <what it read>`. INVALID when the client's plate never comes on screen inside
 // the view (180 s from both peers ready), or the plate was shown and never laid out (60 s): a time bound says INVALID only.
-// Red: the plate is added to the viewport and never placed, so it stays at the top-left corner, and the geometry check says FAIL.
+// Red: the plate is added to the viewport and never placed, so it stays at the top-left corner, and the painted-rect check says FAIL.
 
 #pragma once
 

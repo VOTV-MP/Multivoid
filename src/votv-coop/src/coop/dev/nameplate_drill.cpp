@@ -16,6 +16,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_paint.h"
 #include "ue_wrap/engine/widget_state.h"
 #include "ue_wrap/engine/widget_values.h"
 
@@ -41,6 +42,8 @@ constexpr int kSlot = 1;                       // the client's slot on the host
 constexpr uint64_t kOnScreenBoundMs = 180000;  // from both peers ready to the plate on screen inside the view
 constexpr uint64_t kLaidOutBoundMs = 60000;    // from the plate on screen to its widget laid out
 constexpr float kCentreTolPx = 40.f;           // how far the plate's centre may sit from the head's x
+constexpr float kBottomSlackPx = 4.f;          // how far below the head the plate's bottom edge may reach
+constexpr uint64_t kLaterTicks = 120;          // game ticks from the check to the evidence-only second reading
 constexpr float kHealthTol = 0.011f;           // one percent: the bar's value is the snapshot's integer percent
 // The head must be this far inside the view, so the plate's own clamp to the viewport does not move it: the margins are the
 // plate's half width (a long nick) and its height, with room.
@@ -58,11 +61,20 @@ Arm WhichArm() {
     return a;
 }
 
-enum class Step { Ready, OnScreen, LaidOut, Done };
+enum class Step { Ready, OnScreen, LaidOut, Later, Done };
 
 Step g_step = Step::Ready;
 uint64_t g_stepMs = 0;
+uint64_t g_tick = 0;                // game ticks this drill has run (the frame number of a reading and of its shot)
+uint64_t g_laterAt = 0;             // the tick of the second reading
 coop::nameplate::Snapshot g_snap;   // game thread only: too large to sit on the stack every tick
+
+// What one reading holds of the plate: where Slate laid it out (absolute space) and where it was painted (the viewport's pixels).
+struct Reading {
+    FVector2D viewport{}, absTopLeft{}, absSize{}, paintTopLeft{}, paintSize{};
+    float dpi = -1.f;
+    uint8_t vis = 0;
+};
 
 void Go(Step s) {
     g_step = s;
@@ -81,31 +93,67 @@ void Say(RV::Outcome o, const char* fmt, ...) {
     g_step = Step::Done;
 }
 
-// Client 1's plate in the host's snapshot, when it is on screen and its head is inside the view; null otherwise.
-const coop::nameplate::Plate* PlateInView() {
+// Client 1's plate in the host's snapshot, wherever it is; null when the snapshot has none.
+const coop::nameplate::Plate* SlotPlate() {
     coop::nameplate::GetSnapshot(g_snap);
-    FVector2D vp{};
-    if (!E::GetViewportSize(vp)) return nullptr;
-    for (int i = 0; i < g_snap.count; ++i) {
-        const coop::nameplate::Plate& p = g_snap.plates[i];
-        if (p.slot != kSlot || !p.onScreen || p.alpha <= 0.02f) continue;
-        const bool inside = p.x >= kInsideX && p.x <= vp.X - kInsideX && p.y >= kInsideTop && p.y <= vp.Y - kInsideBottom;
-        return inside ? &p : nullptr;
-    }
+    for (int i = 0; i < g_snap.count; ++i)
+        if (g_snap.plates[i].slot == kSlot) return &g_snap.plates[i];
     return nullptr;
 }
 
-// Reads what the engine holds of the plate and judges it. The first check that fails says FAIL.
-void Judge(const coop::nameplate::Plate& pl, const ui::nameplate_widget::Parts& parts, const FVector2D& topLeft,
-           const FVector2D& size) {
+// The same plate, when it is on screen and its head is inside the view; null otherwise.
+const coop::nameplate::Plate* PlateInView() {
+    const coop::nameplate::Plate* p = SlotPlate();
+    FVector2D vp{};
+    if (!p || !p->onScreen || p->alpha <= 0.02f || !E::GetViewportSize(vp)) return nullptr;
+    const bool inside = p->x >= kInsideX && p->x <= vp.X - kInsideX && p->y >= kInsideTop && p->y <= vp.Y - kInsideBottom;
+    return inside ? p : nullptr;
+}
+
+enum class Seen { NotLaidOut, Unreadable, Ok };
+
+// Where the plate stands now. NotLaidOut while Slate holds no geometry for it (a collapsed or just-added widget has none);
+// Unreadable when the geometry exists and a read of where it was painted failed, which waiting does not change.
+Seen ReadPlate(const ui::nameplate_widget::Parts& parts, Reading& r) {
+    if (!U::WidgetScreenRect(parts.root, r.absTopLeft, r.absSize) || r.absSize.X <= 0.f || r.absSize.Y <= 0.f)
+        return Seen::NotLaidOut;
+    void* const ctx = E::GetWorldContext();
+    if (!ctx || !E::GetViewportSize(r.viewport) || !U::PaintRectPx(parts.root, ctx, r.paintTopLeft, r.paintSize) ||
+        !U::ViewportScale(ctx, r.dpi))
+        return Seen::Unreadable;
+    r.vis = U::WidgetVisibility(parts.root).value_or(0xFF);
+    return Seen::Ok;
+}
+
+// One line with everything the verdict stands on: the snapshot's head (viewport pixels), where the plate was painted
+// (viewport pixels), where Slate laid it out (absolute space), and the scale between them.
+void LogReading(const char* which, const coop::nameplate::Plate& pl, const Reading& r) {
+    UE_LOGW("[NAMEPLATE-DRILL] %s tick=%llu viewport=(%.0f,%.0f) dpi=%.3f paint=(%.0f,%.0f %.0fx%.0f) cached=(%.0f,%.0f %.0fx%.0f) "
+            "head=(%.0f,%.0f) scale=%.2f dist=%.0fcm vis=%u nick='%s' health=%d",
+            which, static_cast<unsigned long long>(g_tick), static_cast<double>(r.viewport.X), static_cast<double>(r.viewport.Y),
+            static_cast<double>(r.dpi), static_cast<double>(r.paintTopLeft.X), static_cast<double>(r.paintTopLeft.Y),
+            static_cast<double>(r.paintSize.X), static_cast<double>(r.paintSize.Y), static_cast<double>(r.absTopLeft.X),
+            static_cast<double>(r.absTopLeft.Y), static_cast<double>(r.absSize.X), static_cast<double>(r.absSize.Y),
+            static_cast<double>(pl.x), static_cast<double>(pl.y), static_cast<double>(pl.scale), static_cast<double>(pl.distCm),
+            static_cast<unsigned>(r.vis), pl.nick, pl.healthPct);
+}
+
+// A picture of the window with its marker; the marker names the tick it was taken on, which the reading's line carries too.
+void Shoot(const char* marker, const wchar_t* file) {
+    const bool shot = harness::screenshot::CaptureNamed(file);
+    UE_LOGW("rig: SHOT-READY %s -> coop-screenshots/%ls tick=%llu saved=%d", marker, file, static_cast<unsigned long long>(g_tick),
+            shot ? 1 : 0);
+}
+
+// Judges what the engine holds of the plate against where the snapshot put the head. The first check that fails says FAIL.
+void Judge(const coop::nameplate::Plate& pl, const ui::nameplate_widget::Parts& parts, const Reading& r) {
     bool inViewport = false;
     if (!U::IsInViewport(parts.root, inViewport)) { Say(RV::Outcome::Invalid, "IsInViewport could not be read"); return; }
     if (!inViewport) { Say(RV::Outcome::Fail, "the plate is not on the viewport"); return; }
 
-    const std::optional<uint8_t> vis = U::WidgetVisibility(parts.root);
-    if (!vis) { Say(RV::Outcome::Invalid, "the plate's visibility could not be read"); return; }
-    if (*vis != 0 && *vis != 3 && *vis != 4) {
-        Say(RV::Outcome::Fail, "the plate's visibility is %u, not a visible one", static_cast<unsigned>(*vis));
+    if (r.vis == 0xFF) { Say(RV::Outcome::Invalid, "the plate's visibility could not be read"); return; }
+    if (r.vis != 0 && r.vis != 3 && r.vis != 4) {
+        Say(RV::Outcome::Fail, "the plate's visibility is %u, not a visible one", static_cast<unsigned>(r.vis));
         return;
     }
 
@@ -129,29 +177,25 @@ void Judge(const coop::nameplate::Plate& pl, const ui::nameplate_widget::Parts& 
         return;
     }
 
-    FVector2D head{};
-    if (!U::CursorToWidgetAbsolute(FVector2D{pl.x, pl.y}, head)) {
-        Say(RV::Outcome::Invalid, "the projected head could not be converted to the geometry's space");
+    // Both are viewport pixels: the painted rect from the engine, the head from the projection.
+    LogReading("check", pl, r);
+    const float cx = r.paintTopLeft.X + r.paintSize.X * 0.5f, bottom = r.paintTopLeft.Y + r.paintSize.Y;
+    if (std::fabs(cx - pl.x) > kCentreTolPx) {
+        Say(RV::Outcome::Fail, "the plate was painted with its centre x at %.0f, the head's is %.0f (more than %.0f px apart)",
+            static_cast<double>(cx), static_cast<double>(pl.x), static_cast<double>(kCentreTolPx));
         return;
     }
-    const float cx = topLeft.X + size.X * 0.5f, cy = topLeft.Y + size.Y * 0.5f;
-    UE_LOGW("[NAMEPLATE-DRILL] head=(%.0f,%.0f) centre=(%.0f,%.0f) size=(%.0f,%.0f) vis=%u nick='%s' health=%d",
-            static_cast<double>(head.X), static_cast<double>(head.Y), static_cast<double>(cx), static_cast<double>(cy),
-            static_cast<double>(size.X), static_cast<double>(size.Y), static_cast<unsigned>(*vis), pl.nick, pl.healthPct);
-    if (std::fabs(cx - head.X) > kCentreTolPx) {
-        Say(RV::Outcome::Fail, "the plate's centre x is %.0f, the head's is %.0f (more than %.0f px apart)", static_cast<double>(cx),
-            static_cast<double>(head.X), static_cast<double>(kCentreTolPx));
-        return;
-    }
-    if (!(cy < head.Y)) {
-        Say(RV::Outcome::Fail, "the plate's centre y is %.0f, not above the head's %.0f", static_cast<double>(cy), static_cast<double>(head.Y));
+    if (bottom > pl.y + kBottomSlackPx) {
+        Say(RV::Outcome::Fail, "the plate was painted with its bottom at y %.0f, below the head's %.0f", static_cast<double>(bottom),
+            static_cast<double>(pl.y));
         return;
     }
 
-    const bool shot = harness::screenshot::CaptureNamed(L"nameplate_drill.png");
-    UE_LOGW("rig: SHOT-READY nameplate_drill -> coop-screenshots/nameplate_drill.png saved=%d", shot ? 1 : 0);
-    Say(RV::Outcome::Pass, "in the viewport, visible, nick '%s', bar %d%%, centre %.0f px from the head's x and above it", pl.nick,
-        pl.healthPct, static_cast<double>(std::fabs(cx - head.X)));
+    Shoot("nameplate_drill", L"nameplate_drill.png");
+    Say(RV::Outcome::Pass, "in the viewport, visible, nick '%s', bar %d%%, painted %.0f px from the head's x and above it", pl.nick,
+        pl.healthPct, static_cast<double>(std::fabs(cx - pl.x)));
+    g_step = Step::Later;   // the evidence-only second reading follows the verdict
+    g_laterAt = g_tick + kLaterTicks;
 }
 
 }  // namespace
@@ -165,6 +209,7 @@ void Tick(coop::net::Session& session) {
     if (session.role() != coop::net::Role::Host) { g_step = Step::Done; return; }   // the client plays no part
     if (g_stepMs == 0) g_stepMs = ::GetTickCount64();
     const uint64_t now = ::GetTickCount64();
+    ++g_tick;
 
     switch (g_step) {
     case Step::Ready:
@@ -178,16 +223,36 @@ void Tick(coop::net::Session& session) {
         return;
     case Step::LaidOut: {
         // The event: Slate has laid the widget out after its placement (a collapsed widget has no cached geometry, a zero
-        // rect), so the geometry read is of the plate as placed.
+        // rect), so the geometry read is of the plate as placed, in the tick the check and its shot share.
         ui::nameplate_widget::Parts parts;
-        FVector2D topLeft{}, size{};
+        Reading r;
         const coop::nameplate::Plate* pl = PlateInView();
-        const bool laid = pl && ui::nameplate_widget::PartsOf(kSlot, parts) && parts.shownTicks > 0 &&
-                          U::WidgetScreenRect(parts.root, topLeft, size) && size.X > 0.f && size.Y > 0.f;
-        if (laid) { Judge(*pl, parts, topLeft, size); return; }
+        const Seen seen = pl && ui::nameplate_widget::PartsOf(kSlot, parts) && parts.shownTicks > 0 ? ReadPlate(parts, r)
+                                                                                                  : Seen::NotLaidOut;
+        if (seen == Seen::Ok) { Judge(*pl, parts, r); return; }
+        if (seen == Seen::Unreadable) {
+            Say(RV::Outcome::Invalid, "the plate is laid out and where it was painted could not be read");
+            return;
+        }
         if (now - g_stepMs > kLaidOutBoundMs)
             Say(RV::Outcome::Invalid, "the plate was shown and never laid out within %llu s",
                 static_cast<unsigned long long>(kLaidOutBoundMs / 1000));
+        return;
+    }
+    case Step::Later: {
+        // Evidence only, taken after the verdict was said: the same reading and a second picture, to show whether the plate
+        // moves relative to the head after the check. It says nothing about the outcome.
+        if (g_tick < g_laterAt) return;
+        g_step = Step::Done;
+        ui::nameplate_widget::Parts parts;
+        Reading r;
+        const coop::nameplate::Plate* pl = SlotPlate();
+        if (!pl || !ui::nameplate_widget::PartsOf(kSlot, parts) || ReadPlate(parts, r) != Seen::Ok) {
+            UE_LOGW("[NAMEPLATE-DRILL] later tick=%llu: the plate could not be read", static_cast<unsigned long long>(g_tick));
+            return;
+        }
+        LogReading("later", *pl, r);
+        Shoot("nameplate_drill_later", L"nameplate_drill_later.png");
         return;
     }
     case Step::Done:

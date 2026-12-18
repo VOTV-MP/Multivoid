@@ -130,6 +130,7 @@ void Update() {
         Plate& pl = snap.plates[snap.count];
         const float dx = head.X - viewer.X, dy = head.Y - viewer.Y, dz = head.Z - viewer.Z;
         const float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
+        pl.distCm = dist;
         pl.alpha = DistanceAlpha(dist);
         pl.scale = DistanceScale(dist);
         pl.onScreen = inFront && pl.alpha > 0.02f;

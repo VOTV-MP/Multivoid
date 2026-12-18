@@ -30,6 +30,7 @@ struct Plate {
     float y = 0.f;
     float alpha = 0.f;       // distance fade 0..1 (0 => skip)
     float scale = 1.f;       // distance SIZE scale: 1 = base size up close, shrinks ~1/dist far away
+    float distCm = 0.f;      // the peer's head from the viewer's actor, in cm (what alpha and scale are made of)
     bool  onScreen = false;  // projected in FRONT of the camera AND within fade range
     bool  occluded = false;  // world geometry between the camera and the head -> the plate
                              // renders GRAY

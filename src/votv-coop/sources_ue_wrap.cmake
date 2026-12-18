@@ -182,6 +182,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/engine/widget_click.cpp
     src/ue_wrap/engine/umg_build.cpp
     src/ue_wrap/engine/widget_values.cpp
+    src/ue_wrap/engine/widget_paint.cpp
     src/ue_wrap/engine/widget_state.cpp
     src/ue_wrap/engine/text_box_style.cpp
     src/ue_wrap/engine/object_spawn.cpp
