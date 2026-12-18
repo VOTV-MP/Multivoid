@@ -65,6 +65,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/native_click_probe_aim.cpp
     src/coop/dev/nameplate_probe.cpp
     src/coop/dev/nameplate_probe_glyphs.cpp
+    src/coop/dev/nameplate_probe_fallback.cpp
     src/coop/dev/nameplate_probe_cost.cpp
     src/coop/dev/nameplate_probe_plates.cpp
     src/coop/dev/nameplate_probe_uncap.cpp

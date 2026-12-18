@@ -17,7 +17,6 @@
 #include <cwchar>
 
 namespace coop::dev::nameplate_probe::detail {
-namespace {
 
 namespace R  = ue_wrap::reflection;
 namespace E  = ue_wrap::engine;
@@ -25,25 +24,19 @@ namespace U  = ue_wrap::umg;
 namespace P  = ue_wrap::profile;
 namespace NS = ui::native_screen;
 
-// A sample nick per script, as universal character names so the source stays ASCII.
-struct Script {
-    const char* name;
-    const wchar_t* text;
-};
-constexpr Script kScripts[] = {
-    {"Latin", L"Player"},
-    {"Cyrillic", L"\u0418\u0433\u0440\u043E\u043A"},
-    {"Greek", L"\u03A0\u03B1\u03AF\u03BA\u03C4\u03B7\u03C2"},
-    {"Arabic", L"\u0644\u0627\u0639\u0628"},
-    {"Hebrew", L"\u05E9\u05D7\u05E7\u05DF"},
-    {"Thai", L"\u0E1C\u0E39\u0E49\u0E40\u0E25\u0E48\u0E19"},
-    {"CJK", L"\u73A9\u5BB6"},
-    {"Hangul", L"\uD50C\uB808\uC774\uC5B4"},
-    {"Kana", L"\u30D7\u30EC\u30A4\u30E4\u30FC"},
-    {"Devanagari", L"\u0916\u093F\u0932\u093E\u0921\u093C\u0940"},
-    {"Emoji", L"\U0001F642"},
-};
-constexpr int kRows = static_cast<int>(sizeof(kScripts) / sizeof(kScripts[0]));
+void* AddCell(void* row, void* tree, float width, int px, const wchar_t* text, void* font) {
+    void* const box = NS::Spawn(L"SizeBox", tree);
+    void* const tb = NS::Spawn(P::name::TextBlockClass, tree);
+    if (!box || !tb) return nullptr;
+    U::StyleTextBlock(tb, px, NS::Text(), NS::kJustLeft);
+    if (font) *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(tb) + P::off::UTextBlock_Font) = font;
+    E::SetWidgetText(tb, text);
+    U::SetSizeBoxWidth(box, width);
+    if (!U::SetContent(box, tb) || !U::AddChild(row, box)) return nullptr;
+    return tb;
+}
+
+namespace {
 
 constexpr int kLabelPx = 14, kSamplePx = 20;
 constexpr float kLabelW = 110.f, kSampleW = 190.f;
@@ -59,19 +52,6 @@ int g_waited = 0;
 ue_wrap::CachedObjRef g_root;
 // Each row's two sample blocks, kept to read what they drew.
 void* g_cell[kRows][2] = {};
-
-// One cell: a text block of `px` in a SizeBox of `width`, in `row`. `font` null keeps font_ui.
-void* AddCell(void* row, void* tree, float width, int px, const wchar_t* text, void* font) {
-    void* const box = NS::Spawn(L"SizeBox", tree);
-    void* const tb = NS::Spawn(P::name::TextBlockClass, tree);
-    if (!box || !tb) return nullptr;
-    U::StyleTextBlock(tb, px, NS::Text(), NS::kJustLeft);
-    if (font) *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(tb) + P::off::UTextBlock_Font) = font;
-    E::SetWidgetText(tb, text);
-    U::SetSizeBoxWidth(box, width);
-    if (!U::SetContent(box, tb) || !U::AddChild(row, box)) return nullptr;
-    return tb;
-}
 
 // A row of three cells: a label, then two samples, the first in font_ui and the second in `secondFont`.
 bool AddRow(void* vbox, void* tree, const wchar_t* label, const wchar_t* first, const wchar_t* second, void* fontUi,

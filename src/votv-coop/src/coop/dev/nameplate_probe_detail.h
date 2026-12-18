@@ -1,5 +1,5 @@
 // coop/dev/nameplate_probe_detail.h -- private to nameplate_probe*.cpp: what the probe's modules share. See
-// coop/dev/nameplate_probe.h for the probe and its two arms.
+// coop/dev/nameplate_probe.h for the probe and its arms.
 
 #pragma once
 
@@ -20,9 +20,35 @@ void Fact(const char* fmt, ...);
 void Pass(const char* fmt, ...);
 void Invalid(const char* fmt, ...);
 
-// The arms: glyphs from the frame tail, cost with the session, each while the row selects it.
+// The arms: glyphs and fallback from the frame tail, cost with the session, each while the row selects it. `fallback` builds
+// its run-time font on the faces' FontFilename; `faceAsset` also gives each face a UFontFace (SourceFilename, Stream).
 void GlyphsTick();
+void FallbackTick(bool faceAsset);
 void CostTick(coop::net::Session& session);
+
+// ---- the sample rows (nameplate_probe_glyphs.cpp), shared by the glyphs and fallback arms --------------------------------------
+// A sample nick per script, as universal character names so the source stays ASCII.
+struct Script {
+    const char* name;
+    const wchar_t* text;
+};
+inline constexpr Script kScripts[] = {
+    {"Latin", L"Player"},
+    {"Cyrillic", L"\u0418\u0433\u0440\u043E\u043A"},
+    {"Greek", L"\u03A0\u03B1\u03AF\u03BA\u03C4\u03B7\u03C2"},
+    {"Arabic", L"\u0644\u0627\u0639\u0628"},
+    {"Hebrew", L"\u05E9\u05D7\u05E7\u05DF"},
+    {"Thai", L"\u0E1C\u0E39\u0E49\u0E40\u0E25\u0E48\u0E19"},
+    {"CJK", L"\u73A9\u5BB6"},
+    {"Hangul", L"\uD50C\uB808\uC774\uC5B4"},
+    {"Kana", L"\u30D7\u30EC\u30A4\u30E4\u30FC"},
+    {"Devanagari", L"\u0916\u093F\u0932\u093E\u0921\u093C\u0940"},
+    {"Emoji", L"\U0001F642"},
+};
+inline constexpr int kRows = static_cast<int>(sizeof(kScripts) / sizeof(kScripts[0]));
+
+// One cell: a text block of `px` in a SizeBox of `width`, added to `row`; `font` null keeps font_ui. The text block, or null.
+void* AddCell(void* row, void* tree, float width, int px, const wchar_t* text, void* font);
 
 // ---- the widgets (nameplate_probe_plates.cpp) -----------------------------------------------------------------------------------
 // One plate's parts: a UserWidget whose tree is Border { VerticalBox { TextBlock nick, SizeBox { ProgressBar } } }.

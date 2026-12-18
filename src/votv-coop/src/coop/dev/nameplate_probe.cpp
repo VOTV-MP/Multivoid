@@ -1,5 +1,5 @@
 // coop/dev/nameplate_probe.cpp -- see coop/dev/nameplate_probe.h for WHY. The row, the log and the verdict; the arms are
-// nameplate_probe_glyphs.cpp and nameplate_probe_cost.cpp, the widgets nameplate_probe_plates.cpp.
+// nameplate_probe_glyphs.cpp, nameplate_probe_fallback.cpp and nameplate_probe_cost.cpp, the widgets nameplate_probe_plates.cpp.
 
 #include "coop/dev/nameplate_probe.h"
 
@@ -19,12 +19,16 @@ namespace {
 
 constexpr const char* kTag = "nameplate-probe";
 
-enum class Mode { Off, Glyphs, Cost };
+enum class Mode { Off, Glyphs, Cost, Fallback, FallbackFace };
 
 Mode CurMode() {
     static const Mode m = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::nameplate_probe);
-        return v == "glyphs" ? Mode::Glyphs : v == "cost" ? Mode::Cost : Mode::Off;
+        if (v == "glyphs") return Mode::Glyphs;
+        if (v == "cost") return Mode::Cost;
+        if (v == "fallback") return Mode::Fallback;
+        if (v == "fallbackface") return Mode::FallbackFace;
+        return Mode::Off;
     }();
     return m;
 }
@@ -66,6 +70,8 @@ void Invalid(const char* fmt, ...) {
 void Tick() {
     switch (CurMode()) {
         case Mode::Glyphs: detail::GlyphsTick(); return;
+        case Mode::Fallback: detail::FallbackTick(false); return;
+        case Mode::FallbackFace: detail::FallbackTick(true); return;
         case Mode::Cost:
         case Mode::Off: return;
     }

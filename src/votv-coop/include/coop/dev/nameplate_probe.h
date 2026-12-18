@@ -1,5 +1,4 @@
 // coop/dev/nameplate_probe.h -- WHAT WOULD A NATIVE NAMEPLATE DRAW, AND WHAT WOULD IT COST? (a measure, before a design)
-//
 // The nameplate is an ImGui projection today and is to move to the game's own UMG. This probe, beside the ImGui plate and
 // never touching it, measures what the design rests on. Row `nameplate_probe`:
 //   glyphs  solo, at the main menu: a panel with a row per script (Latin to Devanagari, an emoji), each nick in font_ui and
@@ -7,6 +6,8 @@
 //   cost    a host in a world, the frame clock uncapped: the frame time (mean, p95; 600 presented frames after a 60-frame
 //           settle) with no plates, 1, 4 and 8 screen-space UMG plates, 1, 4 and 8 world-space UWidgetComponent plates, and
 //           no plates again. Each world plate is logged with its render target, blend mode and draw size.
+//   fallback, fallbackface  solo, at the main menu: the glyph rows with a column in a UFont built at run time from font_ui's
+//           faces and Windows font files (nameplate_probe_fallback.cpp); fallbackface carries each file in a UFontFace too.
 // The frame clock is the present gap (coop/dev/frame_gaps, as the ragdoll cost arm), the pump's tick being a timer's. The
 // screen plates are placed once per frame from daynightCycle_C::ReceiveTick.
 // It ends on `rig: VERDICT nameplate-probe PASS|INVALID -- <what it read>`: PASS means it ran; INVALID when the frame stays at
@@ -19,8 +20,8 @@ namespace coop::net { class Session; }
 
 namespace coop::dev::nameplate_probe {
 
-// The frame tail's entry (harness::pump::TickFrameTail), at the menu and in a world: the glyphs arm; a latched enum read when
-// the row is off. Game thread.
+// The frame tail's entry (harness::pump::TickFrameTail), at the menu and in a world: the glyphs and fallback arms; a latched
+// enum read when the row is off. Game thread.
 void Tick();
 
 // The cost arm, ticked with the session (dev_lanes), since it starts when the host has seen its client's join finish.
