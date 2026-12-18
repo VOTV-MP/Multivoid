@@ -58,6 +58,8 @@ Target g_target[kTargets] = {{L"OnClicked", 0, nullptr, -1},      {L"OnTextCommi
                              {L"OnUnhovered", 2, nullptr, -1},    {L"OnPressed", 1, nullptr, -1},
                              {L"OnReleased", 2, nullptr, -1}};
 
+// A row outlives its Unbind with a null handler: the engine keeps the entry in the widget's delegate array, so the function
+// stays this property's for the widget's life, and a bind of another property that shares it is refused.
 struct Bound {
     CachedObjRef ref;
     int          target = -1;
@@ -103,7 +105,7 @@ template <int FN>
 bool OnCatcher(void* self, void* params) {
     if (!GT::IsGameThread()) return false;
     const auto it = g_table.find(KeyOf(self, FN));
-    if (it == g_table.end() || !it->second.ref.Is(self)) return false;
+    if (it == g_table.end() || !it->second.handler || !it->second.ref.Is(self)) return false;
     it->second.handler(self, params);
     return true;
 }
@@ -152,8 +154,15 @@ bool BindDelegate(void* widget, const wchar_t* property, Handler handler) {
     const uintptr_t key = KeyOf(widget, tg.fn);
     const auto have = g_table.find(key);
     if (have != g_table.end() && have->second.ref.Is(widget)) {
-        if (have->second.target == t) return true;
-        UE_LOGE("[widget_click] %p already holds %ls on the function %ls would use -- no bind", widget,
+        if (have->second.target == t) {
+            // The engine's entry is still in the widget's array, so a bind after an unbind only takes the row back.
+            if (!have->second.handler) {
+                have->second.handler = handler;
+                UE_LOGI("[widget_click] re-bound %ls of %p", tg.property, widget);
+            }
+            return true;
+        }
+        UE_LOGE("[widget_click] %p holds or held %ls on the function %ls would use -- no bind", widget,
                 g_target[have->second.target].property, tg.property);
         return false;
     }
@@ -191,7 +200,7 @@ void UnbindDelegate(void* widget, const wchar_t* property) {
     const int t = TargetOf(property);
     if (t < 0) return;
     const auto it = g_table.find(KeyOf(widget, g_target[t].fn));
-    if (it != g_table.end() && it->second.target == t && it->second.ref.Raw() == widget) g_table.erase(it);
+    if (it != g_table.end() && it->second.target == t && it->second.ref.Raw() == widget) it->second.handler = nullptr;
 }
 
 void Unbind(void* widget) {
@@ -201,7 +210,7 @@ void Unbind(void* widget) {
     }
     for (int fn = 0; fn < kFns; ++fn) {
         const auto it = g_table.find(KeyOf(widget, fn));
-        if (it != g_table.end() && it->second.ref.Raw() == widget) g_table.erase(it);
+        if (it != g_table.end() && it->second.ref.Raw() == widget) it->second.handler = nullptr;
     }
 }
 

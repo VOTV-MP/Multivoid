@@ -28,19 +28,22 @@ using Handler = void (*)(void* widget, void* params);
 // Binds `widget`'s delegate named `property` (L"OnClicked", L"OnHovered", L"OnUnhovered", L"OnPressed", L"OnReleased",
 // L"OnTextChanged" or L"OnTextCommitted") to the catcher and records `handler` for it. Registers the target's interceptor on its first
 // bind. A delegate already bound is left as it is (true). False, with the reason logged, when the property is not one of
-// these, the widget already holds the other delegate that shares this one's function, the class, the offset, the function
+// these, the widget holds or once held the other delegate that shares this one's function, the class, the offset, the function
 // or its name did not resolve, or the engine array could not be grown; nothing is bound then.
 bool BindDelegate(void* widget, const wchar_t* property, Handler handler);
 
 // BindDelegate for a button's OnClicked.
 bool BindClicked(void* button, Handler onClicked);
 
-// Drops `widget`'s entry for `property` from the table. The engine's array keeps its entry, which is harmless: the call
-// is no longer caught, so the real function runs once per event, a layout call that changes nothing. Touches no engine
-// object, so it is safe on a widget that died with its menu.
+// Stops catching `widget`'s `property`. The engine's array keeps its entry, so the table keeps the widget's row, handler
+// cleared, to remember that the function belongs to this property for the widget's life: a later bind of another property of
+// the widget that shares the function is refused (its event would reach the wrong handler), and a bind of the same
+// property takes the row back. The call is no longer caught, so the real function runs once per event, a layout call that
+// changes nothing. Touches no engine object, so it is safe on a widget that died with its menu; the row of a dead widget
+// is swept.
 void UnbindDelegate(void* widget, const wchar_t* property);
 
-// Drops every row of `widget`, whatever its delegates; the same safety as UnbindDelegate.
+// UnbindDelegate for every delegate of `widget`.
 void Unbind(void* widget);
 
 // UnbindDelegate for a button's OnClicked.
