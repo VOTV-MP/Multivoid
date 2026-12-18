@@ -32,8 +32,9 @@ Instalação manual, atualização, Linux (Proton), solução de problemas e des
 ## Jogar
 
 - **Hospedar:** Multiplayer e depois hospede o seu save. Você define o limite de jogadores, contando você mesmo: 2 (o padrão), 4, 8 ou 16.
-- **Entrar:** escolha uma partida no **navegador de servidores** integrado ou conecte diretamente por IP ou LAN.
-- **Portas:** uma partida Automática atravessa roteadores pelo servidor mestre, então ninguém precisa abrir portas. Uma partida Direta exige que o host abra a porta fora de uma LAN, e uma partida Direta oculta do navegador não envia nada aos nossos servidores.
+- **Entrar:** escolha uma partida no **navegador de servidores** integrado ou use **Join by IP** com o endereço do host.
+- **Portas:** uma partida **Automatic** não precisa de configuração: a lista de servidores apresenta vocês, então ninguém precisa abrir portas. Numa partida **Open port** seus amigos se conectam direto ao PC do host: o host redireciona uma porta UDP para ele, ou todos jogam na sua própria rede, onde não é preciso redirecionar nada.
+- **Sem a lista de servidores:** hospede uma partida Open port em modo **Hidden**; seus amigos usam Join by IP na sua própria rede ou por uma VPN LAN como o Radmin. Uma partida Open port oculta não envia nada aos nossos servidores.
 - **F1** abre o menu do Multivoid (configurações, jogadores, ferramentas do host). **T** abre o chat. O chat de voz é integrado.
 - Algo deu errado? Pressione **F1** e depois **Report a bug**: isso salva um zip com os logs, com os endereços de outros jogadores e a sua pasta de usuário trocados por marcadores. Abra uma [issue no GitHub](https://github.com/VOTV-MP/Multivoid/issues/new) e anexe o zip. Relatos de bugs são aceitos somente no GitHub. Bons relatos são creditados.
 

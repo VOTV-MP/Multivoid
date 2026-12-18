@@ -152,7 +152,8 @@ from the folder that contains `VotV-Win64-Shipping.exe`, then install normally.
 
 - **Host**: Multiplayer menu → host. Your world and save are the session's
   single source of truth.
-- **Join**: pick a lobby in the server browser, or connect directly by IP.
+- **Join**: pick a lobby in the server browser, or use **Join by IP** with the host's address
+  (an Open port game; see the README's Play section).
 
 ## Uninstall
 

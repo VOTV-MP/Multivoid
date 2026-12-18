@@ -32,8 +32,9 @@ Manual install, updating, Linux (Proton), troubleshooting and uninstalling: [doc
 ## Play
 
 - **Host:** Multiplayer, then host your save. You set the player limit, yourself included: 2 (the default), 4, 8 or 16.
-- **Join:** pick a game in the built-in **server browser**, or connect directly by IP or LAN.
-- **Ports:** an Automatic game crosses routers through the master server, so nobody forwards a port. A Direct game needs the host's port forwarded outside a LAN, and a Direct game hidden from the browser sends nothing to our servers.
+- **Join:** pick a game in the built-in **server browser**, or use **Join by IP** with the host's address.
+- **Ports:** an **Automatic** game needs no setup: the server list introduces you, so nobody forwards a port. In an **Open port** game friends connect straight to the host's PC: the host forwards a UDP port to it, or you all play on your own network, where no forwarding is needed.
+- **Without the server list:** host an Open port game set to **Hidden**, and friends use Join by IP on your own network or over a VPN LAN such as Radmin. A hidden Open port game sends nothing to our servers.
 - **F1** opens the Multivoid menu (settings, players, host tools). **T** opens chat. Voice chat is built in.
 - Something broke? Press **F1**, then **Report a bug**: it saves a zip of the logs, with other players' addresses and your user folder replaced by placeholders. Open an [issue on GitHub](https://github.com/VOTV-MP/Multivoid/issues/new) and attach the zip. Bug reports are taken on GitHub only. Good reports are credited.
 
