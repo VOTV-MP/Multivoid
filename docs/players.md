@@ -181,8 +181,10 @@ characters is baked at build time from the fonts that ship with the mod (`coop/t
 never read from the local machine's atlas, so peers agree about who collided even when one of
 them cannot draw the name.
 
-The nameplate is drawn by the mod's own overlay as a screen-space projection of the puppet's
-head: nickname, ping and a health bar, faded with distance (`coop/player/nameplate`, `ui/hud`).
+The nameplate is a widget of the game's own UI on the viewport, placed every tick at the
+screen projection of the puppet's head: nickname, ping, voice badge and a health bar, faded
+with distance (`coop/player/nameplate`, `ui/nameplate_widget`). The chat bubble over it is still
+drawn by the mod's overlay (`ui/hud`).
 A per-player preference hides your own plate from others, and a nickname colour is a per-player
 preference that every surface (plate, chat, scoreboard) reads from one store
 (`coop/player/nick_color`). The scoreboard renders a game-thread snapshot of the roster
@@ -585,7 +587,7 @@ dead peer through the ragdoll bit of its next pose. A joiner who holds a counted
 | the per-slot puppet lifecycle and drive | `coop/player/puppet_drive`, `coop/player/puppet_body_yaw`, `coop/player/puppet_footsteps`, `coop/player/puppet_carry_drive` |
 | the local player's outbound streams | `coop/player/local_streams`, `coop/player/movement_ledger` |
 | identity and the roster | `coop/player/players_registry`, `coop/player/roster_ledger`, `coop/player/roster`, `coop/player/nickname_arbiter` |
-| name, colour, nameplate | `coop/player/nameplate`, `coop/player/nick_color`, `ui/hud`, `ui/scoreboard` |
+| name, colour, nameplate | `coop/player/nameplate`, `coop/player/nick_color`, `ui/nameplate_widget`, `ui/hud`, `ui/scoreboard` |
 | skins | `coop/player/client_model`, `coop/player/skin_registry`, `coop/player/skin_effects`, `coop/player/local_body`, `coop/player/skin_preview`, `ui/skins_panel`, `assets/paks/` |
 | held and toggled items | `coop/player/hand_item`, `coop/player/item_activate`, `coop/player/flashlight_click_sound` |
 | a held item's record on its mirrors, and what the host counts of the player's items | `coop/player/hand_record_sync`, `coop/items/item_contents` ([fuel-machines.md](fuel-machines.md)), `coop/player/player_profile_store` (the amender) |

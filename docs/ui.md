@@ -177,8 +177,9 @@ boot sweep's findings on the ini before any session exists.
 ### In the game
 
 The HUD is passive and always on: nameplates projected over remote players with nickname, ping
-and a health bar, greyed and half-transparent behind geometry; the chat feed with a fading tail;
-the voice indicators (`ui/hud`, `ui/voice_icons`). T opens the chat bar, Enter sends, Escape
+and a health bar, greyed and half-transparent behind geometry (widgets of the game's own UI,
+`ui/nameplate_widget`); the chat feed with a fading tail; the voice indicators (`ui/hud`,
+`ui/voice_icons`). T opens the chat bar, Enter sends, Escape
 closes without sending and falls through to the game's pause menu (`ui/chat_input`). The tilde
 key shows the player list: a hold-to-peek on a client, a toggle on the host with the per-player
 action menu (`ui/scoreboard`). The mod's own surfaces play the game's own menu sounds through the
@@ -280,7 +281,8 @@ the two tables published 233 ms apart in that run.
 | the loading state | the joining client | a snapshot the screen renders |
 | the version line's verdict | the master's latest record | silent without one |
 | the thanks list | `assets/thanks/thanks.txt`, published to the master | the higher revision of the build's copy and the master's last word |
-| nameplates, the scoreboard | game-thread snapshots | render-thread draws |
+| nameplates | a game-thread snapshot | the game's own UI widgets, placed on the game thread |
+| the scoreboard | a game-thread snapshot | render-thread draws |
 | the notifications | each machine's game | the state behind them is synced, not the toast |
 
 ## Wire messages

@@ -1,16 +1,16 @@
-// coop/player/nameplate.h -- floating nickname labels above remote players (ImGui screen-space).
+// coop/player/nameplate.h -- floating nickname labels above remote players.
 //
-// Gameplay/network layer (principle 7). The label is drawn by our OWN ImGui overlay as a
-// screen-space PROJECTION -- the MTA nametag shape: project the head world point to the
-// screen, fade with distance, draw centred outlined text. It takes an ImGui canvas of our
-// own, because VOTV never runs the stock HUD canvas.
+// Gameplay/network layer (principle 7). The label is a screen-space PROJECTION -- the MTA
+// nametag shape: project the head world point to the screen, fade with distance, centre the
+// label on it. The plate is a widget of the game's own UI (ui::nameplate_widget); VOTV never
+// runs the stock HUD canvas, so the widget is placed at the projected point every tick.
 //
 // This module is the GAME-THREAD half: Update() projects each live remote puppet's
 // head world point to viewport-pixel screen coords via the local player's
 // PlayerController (engine::ProjectWorldToScreen -- a UFunction, so game thread)
-// and publishes a thread-safe POD snapshot. The RENDER-THREAD half (ui::hud) copies
-// the snapshot and draws nick + ping + health bar at each screen point. Same split
-// as coop::roster -> ui::scoreboard (game-thread snapshot, render-thread draw).
+// and publishes a thread-safe POD snapshot. ui::nameplate_widget::Tick reads it on the game
+// thread and writes the plate's widgets; the chat bubble over it is still drawn on the
+// RENDER thread by ui::hud, which copies the same snapshot.
 
 #pragma once
 

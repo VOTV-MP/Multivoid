@@ -1,5 +1,5 @@
-// ui/hud.h -- the always-on passive coop HUD surface (nameplates + chat feed +
-// the dev object-overlay labels).
+// ui/hud.h -- the always-on passive coop HUD surface (the chat bubbles over the nameplates + chat feed +
+// the dev object-overlay labels). The nameplate itself is ui/nameplate_widget's, a UMG widget.
 //
 // A presentation surface on ui::imgui_overlay, like ui::scoreboard -- but PASSIVE
 // and ALWAYS-ON: it draws whenever there is something to show (a remote puppet to

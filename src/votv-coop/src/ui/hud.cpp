@@ -11,16 +11,13 @@
 #include "coop/dev/object_overlay.h"
 #include "coop/dev/ragdoll_bone_overlay.h"
 #include "coop/player/nameplate.h"
-#include "coop/player/nick_color.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/roster.h"   // the radio list's names
 #include "coop/player/vidcam_hint.h"
-#include "coop/text/utf8_codec.h"
 #include "coop/voice/voice_chat.h"
 #include "ui/chat_emotes.h"
 #include "ui/chat_view.h"
 #include "ui/fonts.h"
-#include "ui/link_format.h"
 #include "ui/scale.h"
 #include "ui/voice_icons.h"
 
@@ -43,11 +40,10 @@ namespace {
 
 using ui::scale::S;  // 1080p-authored px -> live-resolution px (ui/scale.h)
 
-// The nameplate base text size in px, the size up close. The whole plate scales down with
-// distance (about 1/distance, computed by the nameplate module), so it stays proportional to
-// the peer's on-screen body instead of looming over a far, shrunken character; 16 px reads at
-// a few metres without dominating when a peer stands next to you. Distance also fades the
-// opacity, and the scale is capped at 1, so the plate is never bigger than this.
+// The nameplate base text size in px, the size up close, which the bubble over the plate is sized from (the plate itself is
+// ui/nameplate_widget's). The whole plate scales down with distance (about 1/distance, computed by the nameplate module),
+// so it stays proportional to the peer's on-screen body instead of looming over a far, shrunken character. Distance also
+// fades the opacity, and the scale is capped at 1, so the plate is never bigger than this.
 constexpr float kNickPx = 16.f;
 
 // The wrapped rows of each peer's bubble, kept until the line, the font, the size, the width or the
@@ -166,40 +162,16 @@ void TextOutlined(ImDrawList* dl, ImFont* font, float size, ImVec2 pos,
     dl->AddText(font, size, pos, col, text);
 }
 
-void DrawNameplate(ImDrawList* dl, const coop::nameplate::Plate& p) {
-    // A plate has one parenthetical slot, so it cannot say "not applicable" the way the
-    // scoreboard's cell can; it shows a number or nothing, and a negative ping renders as a bare
-    // name, meaning not sampled yet. A client reads its own roster row for the host's ping, since
-    // host and client are one link with one RTT; host-side the host's own row is local, and you
-    // never see your own plate. The number is formatted by the shared renderer. The name and the
-    // ping are drawn as two pieces (one colour each) but centred as one unit, see the anchor
-    // below; the cost is that the nick's centre sits half the suffix's width left of the bar's
-    // centre and slides sideways as the latency gains or loses a digit.
-    char nickTxt[coop::text::kNickBufBytes];
-    std::snprintf(nickTxt, sizeof(nickTxt), "%s", p.nick);
-    char pingTxt[20] = {};
-    if (p.linkKind != coop::net::LinkKind::Local && p.ping >= 0) {
-        char pb[16];
-        ui::link_format::FormatPing(p.ping, p.linkKind, pb, sizeof(pb));
-        std::snprintf(pingTxt, sizeof(pingTxt), " (%s)", pb);
-    }
+// The overhead chat bubble of one peer: the one piece of the nameplate still drawn here, since the plate itself is the
+// native widget of ui/nameplate_widget. It stands where the plate's nick does, from the same snapshot, until it moves onto
+// the widget; the plate's size is unknown here, so it is the size the plate was drawn at.
+void DrawBubble(ImDrawList* dl, const coop::nameplate::Plate& p) {
+    if (p.bubbleAlpha <= 0.f || !p.bubble[0]) return;   // no line to show: nothing is measured or wrapped
 
     // Occlusion, the minecraft nametag shape: a peer behind world geometry keeps a readable plate,
-    // but the whole unit (the nick and the health bar; the badge and the outline ride the same
-    // alpha) goes grey and half-transparent, so behind-something reads at a glance and nothing
-    // vanishes. The hurt flash keeps priority.
+    // but the whole unit goes half-transparent, so behind-something reads at a glance and nothing
+    // vanishes.
     const float a = std::clamp(p.alpha, 0.f, 1.f) * (p.occluded ? 0.5f : 1.f);
-    const ImU32 white   = IM_COL32(255, 255, 255, static_cast<int>(a * 245.f));
-    const ImU32 gray    = IM_COL32(158, 158, 164, static_cast<int>(a * 245.f));
-    const ImU32 red     = IM_COL32(255, 48, 48, static_cast<int>(a * 255.f));
-    const ImU32 outline = IM_COL32(0, 0, 0, static_cast<int>(a * 215.f));
-    // The peer's custom nick colour replaces the white base; the flash and occluded colours keep
-    // priority, since a hurt or hidden peer must read as such regardless of the cosmetic pick.
-    const ImU32 base = coop::nick_color::IsCustom(p.colorRGB)
-        ? IM_COL32(coop::nick_color::R(p.colorRGB), coop::nick_color::G(p.colorRGB),
-                   coop::nick_color::B(p.colorRGB), static_cast<int>(a * 245.f))
-        : white;
-    const ImU32 textCol = p.flash ? red : (p.occluded ? gray : base);
 
     // The distance size scale: the whole plate (text, bar, box, gaps) scales as one unit, so a far
     // peer's label stays proportional to their shrunken body. The scale is 1 up close, capped, and
@@ -207,16 +179,11 @@ void DrawNameplate(ImDrawList* dl, const coop::nameplate::Plate& p) {
     const float s = std::clamp(p.scale, 0.20f, 1.f);
     const float px = S(kNickPx) * s;
     const float barW = S(44.f) * s, barH = S(5.f) * s;
-    const float gap = S(10.f) * s;    // nick sits sz.y + gap above the head anchor
-    const float barGap = S(4.f) * s;  // bar sits barGap below the anchor
+    const float gap = S(10.f) * s;    // the nick sits px + gap above the head anchor
+    const float barGap = S(4.f) * s;  // the bar sits barGap above the anchor
 
     ImFont* font = ui::fonts::FontFor(ui::fonts::Role::Nameplate);  // per-role font (Settings > Multiplayer interface)
     if (!font) font = ImGui::GetFont();
-    // Measured separately because they carry one colour each and are drawn as two calls, not
-    // because the anchor centres the nick alone; it does not.
-    const ImVec2 sz     = font->CalcTextSizeA(px, FLT_MAX, 0.f, nickTxt);
-    const ImVec2 pingSz = pingTxt[0] ? font->CalcTextSizeA(px, FLT_MAX, 0.f, pingTxt)
-                                     : ImVec2(0.f, 0.f);
 
     // Wrap the overhead chat bubble at unscaled base metrics before the on-screen clamp so line
     // breaks never jitter with distance or pop-in scaling, and the clamp reserves the full height;
@@ -229,44 +196,21 @@ void DrawNameplate(ImDrawList* dl, const coop::nameplate::Plate& p) {
     constexpr int kMaxRows   = 5;
 
     std::vector<ui::chat_emotes::RichRow> scratchRows;
-    const std::vector<ui::chat_emotes::RichRow>* bubbleRows = nullptr;
-    if (p.bubbleAlpha > 0.f && p.bubble[0]) {
-        ui::chat_emotes::EnsureLoaded();
-        bubbleRows = &ResolveBubbleRows(p, font, baseBpx, baseWrapW, baseEmoteAdv, kMaxRows, scratchRows);
-    }
-    const int nRows = bubbleRows ? static_cast<int>(bubbleRows->size()) : 0;
+    ui::chat_emotes::EnsureLoaded();
+    const std::vector<ui::chat_emotes::RichRow>* const bubbleRows =
+        &ResolveBubbleRows(p, font, baseBpx, baseWrapW, baseEmoteAdv, kMaxRows, scratchRows);
+    const int nRows = static_cast<int>(bubbleRows->size());
     const float bubbleH = nRows > 0 ? rowH * static_cast<float>(nRows) + S(4.f) * s : 0.f;
 
-    // Keep the whole nameplate on-screen: a peer in front of you whose head sits past a screen
-    // edge still shows the label at the edge instead of vanishing.
+    // Keep the bubble on-screen: a peer in front of you whose head sits past a screen edge still shows it at the edge
+    // instead of vanishing.
     const ImGuiIO& io = ImGui::GetIO();
     const float m = S(6.f);
-    // The whole label is centred on the bar, the nick and the ping as one unit, so the plate is
-    // symmetric about the anchor. The known cost is accepted: the nick shifts a few pixels when
-    // the ping gains or loses a digit; do not change it back to nick-only centring. MTA's
-    // nametags do the same, drawing the whole string centred on the health bar's X.
-    const float labelW = sz.x + pingSz.x;
-    const float ext = std::max(labelW, barW) * 0.5f;
+    const float ext = barW * 0.5f;
     const float loX = m + ext, hiX = io.DisplaySize.x - m - ext;
     const float ax = (loX <= hiX) ? std::clamp(p.x, loX, hiX) : p.x;
-    const float ay = std::clamp(p.y, m + sz.y + gap + bubbleH, io.DisplaySize.y - m - barH - barGap);
-    const ImVec2 textPos(ax - labelW * 0.5f, ay - sz.y - gap);
-    const ImVec2 bp(ax - barW * 0.5f, ay - barGap);
-
-    // The plate extents (the nick and bar union), kept for the voice-badge anchor below. No
-    // backing box is drawn: readability rides the text outline and the health bar's own outline.
-    const float padX = S(6.f) * s, padY = S(3.f) * s;
-    const ImVec2 boxMin(std::min(textPos.x, bp.x) - padX, textPos.y - padY);
-    const ImVec2 boxMax(std::max(textPos.x + sz.x + pingSz.x, bp.x + barW) + padX,
-                        bp.y + barH + padY);
-
-    TextOutlined(dl, font, px, textPos, textCol, outline, nickTxt);
-    // The annotation hangs off the nick's right edge, but the pair is centred as one unit (the
-    // anchor above), so this is a layout continuation, not an exemption from the centring.
-    if (pingTxt[0]) {
-        TextOutlined(dl, font, px, ImVec2(textPos.x + sz.x, textPos.y),
-                     textCol, outline, pingTxt);
-    }
+    const float ay = std::clamp(p.y, m + px + gap + bubbleH, io.DisplaySize.y - m - barH - barGap);
+    const float nickTop = ay - px - gap;   // where the plate's nick starts: the bubble stands on it
 
     // The overhead chat bubble, the MTA and SAMP shape: the peer's last chat message as rich rows
     // (inline emotes, [shake] and [rainbow], emote effects) centred above the nick, its own hold and
@@ -307,7 +251,7 @@ void DrawNameplate(ImDrawList* dl, const coop::nameplate::Plate& p) {
             ui::chat_emotes::AnimBudget& anim =
                 ui::chat_emotes::FrameAnimBudget(ui::chat_emotes::Surface::Bubbles);
 
-            const float bottomY = textPos.y - S(4.f) * s + enterDrop - exitLift;
+            const float bottomY = nickTop - S(4.f) * s + enterDrop - exitLift;
             float y = bottomY - scaledRowH * static_cast<float>(nRows);
             int animCharIdx = 0;
 
@@ -322,40 +266,23 @@ void DrawNameplate(ImDrawList* dl, const coop::nameplate::Plate& p) {
             }
         }
     }
-
-    // The health bar. While occluded the fill stays red, a darker and more transparent red than
-    // the normal fill; `a` already carries the occlusion halving, so the lower constant stacks on
-    // it. The nick takes the grey treatment; the hurt flash wins.
-    const float frac = std::clamp(p.healthPct / 100.f, 0.f, 1.f);
-    dl->AddRectFilled(bp, ImVec2(bp.x + barW, bp.y + barH), IM_COL32(0, 0, 0, static_cast<int>(a * 160.f)));
-    const ImU32 fillCol = p.flash    ? red
-                        : p.occluded ? IM_COL32(120, 18, 18, static_cast<int>(a * 220.f))
-                                     : IM_COL32(190, 30, 30, static_cast<int>(a * 235.f));
-    dl->AddRectFilled(bp, ImVec2(bp.x + barW * frac, bp.y + barH), fillCol);
-    dl->AddRect(bp, ImVec2(bp.x + barW, bp.y + barH), IM_COL32(0, 0, 0, static_cast<int>(a * 200.f)));
-
-    // The voice badge: right of the plate extents, scaled and faded with it.
-    if (p.voiceIcon != 0) {
-        const float ih = S(13.f) * s;
-        ui::voice_icons::Draw(dl, ImVec2(boxMax.x + S(4.f) * s + ih * 0.5f,
-                                         (boxMin.y + boxMax.y) * 0.5f),
-                              ih, static_cast<coop::voice_chat::VoiceIcon>(p.voiceIcon), a);
-    }
 }
 
-void DrawNameplates() {
+void DrawBubbles() {
+    // The plates are hidden by the player's own pref, and so are the bubbles that stand on them.
+    if (!coop::nameplate::LocalVisible()) return;
     coop::nameplate::Snapshot ns;
     coop::nameplate::GetSnapshot(ns);
     if (ns.count <= 0) return;
-    // The background draw list: over the game scene but under every ImGui window, since nameplates
-    // are the lowest-priority layer and the scoreboard, the voice panel and the browser must never
-    // be overdrawn by a plate. It renders in the same draw data as everything else, so the
-    // screenshot grab captures it; it never hit-tests input.
+    // The background draw list: over the game scene but under every ImGui window, since a bubble is the
+    // lowest-priority layer and the scoreboard, the voice panel and the browser must never be overdrawn
+    // by one. It renders in the same draw data as everything else, so the screenshot grab captures it; it
+    // never hit-tests input.
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
     for (int i = 0; i < ns.count; ++i) {
         const auto& p = ns.plates[i];
         if (!p.onScreen || p.alpha <= 0.02f) continue;
-        DrawNameplate(dl, p);
+        DrawBubble(dl, p);
     }
 }
 
@@ -587,7 +514,7 @@ void DrawRagdollBones() {
 void Render() {
     DrawObjectOverlay();   // first: debug labels sit UNDER the player nameplates
     DrawRagdollBones();    // skeleton lines under the nameplates too
-    DrawNameplates();
+    DrawBubbles();
     ui::chat_view::Draw();  // the feed + the T-activated history reveal (ui/chat_view.h)
     DrawLocalVoiceIcon();
     DrawRadioList();
