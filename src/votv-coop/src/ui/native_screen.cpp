@@ -206,13 +206,12 @@ bool BuildWindowShell(void* switcher, float widthPx, float heightPx, const wchar
     *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(root) + P::off::UUserWidget_WidgetTree) = tree;
     *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(tree) + P::off::UWidgetTree_RootWidget) = ovl;
 
-    // The scrim: a full-screen UImage with tint (0, 0, 0, 0.55) and no ResourceObject, which dims
-    // the menu behind every native sub-screen (the game's own is 0.5; a little darker keeps the
-    // darker window readable against a bright menu); being Visible, it absorbs a click that misses
-    // the window.
+    // The scrim: a full-screen UImage with tint (0, 0, 0, 0.5) and no ResourceObject, which dims
+    // the menu behind every native sub-screen as the game's own does (black 0.5 behind the window,
+    // docs/votv-ui-style.md, Metrics); being Visible, it absorbs a click that misses the window.
     void* scrim = Spawn(L"Image", ovl);
     if (!scrim) return false;
-    U::SetImageTintRaw(scrim, FLinearColor{0.f, 0.f, 0.f, 0.55f});
+    U::SetImageTintRaw(scrim, FLinearColor{0.f, 0.f, 0.f, 0.5f});
     E::SetWidgetVisibility(scrim, 0);
     if (void* s = U::AddChild(ovl, scrim))
         U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, kFill, kFill);
@@ -227,23 +226,22 @@ bool BuildWindowShell(void* switcher, float widthPx, float heightPx, const wchar
     U::SetSizeBoxHeight(winBox, heightPx);
     if (void* s = U::AddChild(winOvl, col)) {
         U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, kFill, kFill);
-        // Four more than the ring: the content sits clear of the frame's inner band.
-        SetSlotPadding(s, P::off::UOverlaySlot_Padding, kPadPx + 4.f, kPadPx + 4.f, kPadPx + 4.f,
-                       kPadPx + 4.f);
+        // The ring and no more: the game insets its fill 4 px (Settings, docs/votv-ui-style.md).
+        SetSlotPadding(s, P::off::UOverlaySlot_Padding, kPadPx, kPadPx, kPadPx, kPadPx);
     }
     U::SetContent(winBox, winOvl);
     if (void* s = U::AddChild(ovl, winBox))
         U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign,
                         kCenter, kCenter);
 
-    // The title strip: centred, in the accent, on a black bordered strip of its own. Cyan appears
-    // in no VOTV menu.
+    // The title strip: the game's title is white, 24, on a framed band whose fill is the window's
+    // (Settings: Image_8 frames CanvasPanel_5).
     void* titleRowPtr = nullptr;
     if (title) {
-        if (void* titleBox = AddFramedBox(col, Black(), kBorderPx)) {
+        if (void* titleBox = AddFramedBox(col, Panel(), kBorderPx)) {
             if (void* titleRow = Spawn(L"HorizontalBox", titleBox)) {
                 titleRowPtr = titleRow;
-                AddText(titleRow, title, 22, Accent(), kJustCenter, 1.f);
+                AddText(titleRow, title, 24, Text(), kJustCenter, 1.f);
                 if (void* s = U::AddChild(titleBox, titleRow)) {
                     U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign,
                                     kFill, kCenter);
