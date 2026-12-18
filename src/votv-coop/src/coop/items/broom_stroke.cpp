@@ -91,10 +91,8 @@ std::deque<coop::net::BroomStrokePayload> g_pending[coop::net::kMaxPeers];
 enum class Reg : uint8_t { Pending, Registered, Refused };
 Reg  g_regStroke = Reg::Pending, g_regArm = Reg::Pending, g_regBroomed = Reg::Pending;
 bool g_live = false;              // the stroke and arm watches have resolved their names
-bool g_liveAbsent = false;        // registered, and the gate never made them live
-int  g_liveTries = 0;
+bool g_liveAbsent = false;        // registered, and the gate answered that they are not live
 bool g_namesAbsent = false;       // a name could not be made: said once, and no stroke is judged this process
-constexpr int kMaxTries = 600;    // ten seconds of pump ticks the gate is given to make the watches live
 
 // The native seams on a holder's heading and velocity reads, installed disarmed on the first stroke
 // a host runs for a client and armed only for the length of each such run.
@@ -346,18 +344,18 @@ void Install(coop::net::Session* session) {
     RegisterOnce(g_regBroomed, kRowBroomed, kTagBroomed, &OnBroomed, &OnBroomedDone);
     if (g_live || g_regStroke != Reg::Registered || g_regArm != Reg::Registered) return;
     // A name watch is inert until the gate turns its literal into a name, and the resolve is shared,
-    // so this lane drives it rather than waiting on another consumer's tick.
+    // so this lane drives it rather than waiting on another consumer's tick. The rows are class-less
+    // and the name is made in this call, so the answer is final: live now, or refused for good.
     sg::ResolvePendingNames();
     if (sg::NameWatchLive(kRowStrokeNotify, kTagStroke) &&
         sg::NameWatchLive(kRowArm, kTagArm)) {
         g_live = true;
         UE_LOGI("[BROOM-STROKE] watching the stroke, arm and '%ls' by name -- on a client every "
                 "stroke is the host's", kRowBroomed.Name());
-    } else if (++g_liveTries >= kMaxTries) {
+    } else {
         g_liveAbsent = true;
-        UE_LOGE("[BROOM-STROKE] the stroke and arm watches registered and never went live after %d "
-                "tries -- for the rest of this process no stroke is refused or run for a remote player",
-                g_liveTries);
+        UE_LOGE("[BROOM-STROKE] the stroke and arm watches registered and are not live -- for the rest of "
+                "this process no stroke is refused or run for a remote player");
     }
 }
 

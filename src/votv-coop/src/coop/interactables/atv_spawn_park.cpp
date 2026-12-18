@@ -5,7 +5,6 @@
 #include "coop/interactables/atv_sync_internal.h"   // ApplyPendingSet, ResolveSpawn
 #include "coop/net/protocol.h"
 #include "coop/net/wire_key_util.h"        // WireKeyFromString
-#include "ue_wrap/core/fname_utils.h"      // Resolved
 #include "ue_wrap/core/hot_path_guard.h"   // UE_ASSERT_GAME_THREAD
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/world_identity.h"

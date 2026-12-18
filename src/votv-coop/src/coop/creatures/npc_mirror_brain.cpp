@@ -261,7 +261,6 @@ uint64_t g_installRetryAtMs = 0;
 bool g_announced = false;
 bool g_notLiveSaid = false;                         // a mirror that was not live has been said
 uint32_t g_adoptedKickSkips = 0;                    // the per-viewer kicks left out for a twin whose BeginPlay ran
-ue_wrap::ObjKeyedCache<bool, 16> g_namesPendingSaid;   // the classes born before the parked names resolved, said
 
 // An Npc mirror's end, after the engine's own: its mark goes by the record's own slot and serial.
 void OnNpcEnd(const EL::death_seam::Death& death) {
@@ -359,16 +358,6 @@ bool IsParkedClass(void* cls) {
 void PrepareBirth(void* actor) {
     UE_ASSERT_GAME_THREAD("npc_mirror_brain::PrepareBirth");
     void* const cls = actor ? R::ClassOf(actor) : nullptr;
-    // The table's class names first: before they resolve no class reads as parked, so the mirror stays unmarked and
-    // its Blueprint runs (fail open), which is said once per class.
-    if (!ResolveClassNames()) {
-        if (cls && !g_namesPendingSaid.Find(cls)) {
-            g_namesPendingSaid.Insert(cls, true);
-            UE_LOGW("npc_mirror_brain: %ls born before the parked class names resolved -- not marked, its Blueprint "
-                    "runs", R::ClassNameOf(actor).c_str());
-        }
-        return;
-    }
     if (!IsParkedClass(cls)) return;
     MarkMirror(actor);
     CheckWatchesLive(cls);
@@ -449,7 +438,6 @@ void OnDisconnect() {
     g_refusalsUnlisted = 0;
     g_unlistedSaid = false;
     g_notLiveSaid = false;
-    g_namesPendingSaid.Clear();
     ClearMarks();
 }
 

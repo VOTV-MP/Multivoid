@@ -143,8 +143,13 @@ void EnsureWatch() {
     const uint64_t now = NowMs();
     if (now < g_nextWatchMs) return;
     g_nextWatchMs = now + 1000;
-    // The post judges a hook by its class's name, which is minted before any hook class has loaded.
-    if (!H::ResolveNames()) return;
+    // The post judges a hook by its class's name; a refused mint is final.
+    if (!H::ResolveNames()) {
+        g_watchSettled = true;
+        UE_LOGE("hook_constraint: the hook names did not resolve -- no makeAttachments watch this process, so a "
+                "client's hook keeps its own constraint and a prop it hooks diverges");
+        return;
+    }
     if (!g_watchRegistered)
         g_watchRegistered = sg::WatchName(kRowMakeAttachments, kTagMakeAttachments, nullptr, &OnMakeAttachmentsPost);
     if (!g_watchRegistered) {

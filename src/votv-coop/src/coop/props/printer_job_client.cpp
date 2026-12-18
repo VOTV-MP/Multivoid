@@ -159,8 +159,7 @@ void BindComponents(Mirror& m) {
 
 // The material parameter of the reveal, as an FName made once (a made-again name is two reflected calls).
 const R::FName& AlphaName() {
-    static R::FName name{0, 0};
-    if (name.ComparisonIndex == 0) name = ue_wrap::fname_utils::StringToFName(L"alpha");
+    static const R::FName name = ue_wrap::fname_utils::StringToFName(L"alpha");
     return name;
 }
 

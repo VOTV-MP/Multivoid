@@ -77,11 +77,8 @@ bool FunctionIs(void* fn, const R::FName& name, const wchar_t* className) {
 // dart, the prop gun's prop) spawns it there, and only the player holding the gun fires it.
 bool GunShotFrame(void* fn) {
     if (!fn) return false;
-    static R::FName s_primary{0, 0}, s_secondary{0, 0};
-    if (s_primary.ComparisonIndex == 0) {
-        s_primary = ue_wrap::fname_utils::StringToFName(L"fireBulletPrimary");
-        s_secondary = ue_wrap::fname_utils::StringToFName(L"fireBulletSecondary");
-    }
+    static const R::FName s_primary = ue_wrap::fname_utils::StringToFName(L"fireBulletPrimary");
+    static const R::FName s_secondary = ue_wrap::fname_utils::StringToFName(L"fireBulletSecondary");
     const R::FName& n = R::NameOf(fn);
     if (!((n.ComparisonIndex == s_primary.ComparisonIndex && n.Number == s_primary.Number) ||
           (n.ComparisonIndex == s_secondary.ComparisonIndex && n.Number == s_secondary.Number)))

@@ -310,7 +310,7 @@ void PeerRagdoll::RiseBody(const coop::net::RagdollPoseSnapshot& snap, void* pup
     // (1) What the rise changes, saved first, as CachedObjRef objects where it is an object. The pelvis bone's name is
     // interned once here, for every packet's reads and writes after it.
     if (!E::InternBoneName(L"pelvis", rise_.pelvisBone)) {
-        GiveUp("the name table is not ready for the pelvis bone");
+        GiveUp("the pelvis bone name could not be made");
         return;
     }
     void* const mesh = Pup::GetNativeBodyMeshComponent(puppetActor);
