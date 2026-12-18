@@ -3,11 +3,27 @@
 
 #pragma once
 
+#include "ue_wrap/core/types.h"
+#include "ue_wrap/engine/umg_build.h"
+
 #include <string>
 
 namespace coop::dev::mod_settings_drill::detail {
 
 inline constexpr const char* kTag = "mod-settings-drill";
+
+// A widget's rect on screen, a real one (a pixel each way); false when it cannot be read.
+inline bool Rect(void* w, ue_wrap::FVector2D& tl, ue_wrap::FVector2D& sz) {
+    return w && ue_wrap::umg::WidgetScreenRect(w, tl, sz) && sz.X >= 1.f && sz.Y >= 1.f;
+}
+
+// Whether the widget lies inside the screen's scroll box: a row outside it is not painted, so its rect is a stale one.
+inline bool InView(void* scroll, void* w) {
+    ue_wrap::FVector2D stl{}, ssz{}, wtl{}, wsz{};
+    if (!Rect(scroll, stl, ssz) || !Rect(w, wtl, wsz)) return false;
+    const float cx = wtl.X + wsz.X * 0.5f;
+    return cx >= stl.X && cx < stl.X + ssz.X && wtl.Y >= stl.Y && wtl.Y + wsz.Y <= stl.Y + ssz.Y + 1.f;
+}
 
 // A comparison of the game's settingsCopy against its baseline: the same bytes, a difference, or no reading.
 enum class Snap { Unchanged, Changed, Unread };
@@ -17,6 +33,20 @@ enum class Snap { Unchanged, Changed, Unread };
 namespace game {
 bool Baseline(void* screen);
 Snap Compare(void* screen, const char* at, std::string& where);
+}
+
+// The combo leg's own steps: the row scrolled to the top of the view, the wait for its list to open, and the press on the list's
+// row. Wait: ask again on the next tick; Done: the step is over; Invalid: the leg ends INVALID for `why` (valid until the next
+// call). Game thread.
+namespace combo {
+enum class Pace { Wait, Done, Invalid };
+bool PopupOpen();                              // the list is open and the press is on its row
+void Begin(const std::string& was);            // the leg's press is being posted; `was` is the row's value before it
+void End();                                    // the leg's change was judged
+Pace Scroll(void* w, bool& requested, const char*& why);
+Pace WaitOpen(const char*& why);
+Pace WaitPopup(const char*& why);
+void PressPoint(const ue_wrap::FVector2D& tl, const ue_wrap::FVector2D& sz, float& x, float& y);
 }
 
 // The pause arm: the drill that opens the pause menu in a gameplay world, presses its Settings button, and says whether the screen
