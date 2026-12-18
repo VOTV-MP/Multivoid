@@ -108,6 +108,7 @@ constexpr FnRow kFnTable[] = {
     // Chrome.
     {L"EditableTextBox",    L"SetText"},
     {L"EditableTextBox",    L"GetText"},
+    {L"TextBlock",          L"GetText"},
     {L"ScrollBox",          L"SetScrollOffset"},
     {L"ScrollBox",          L"GetScrollOffset"},
     {L"ScrollBox",          L"ScrollToEnd"},
