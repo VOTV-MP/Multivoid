@@ -8,13 +8,14 @@
 #include "ui/game_text.h"
 #include "ui/host_window_newgame.h"
 #include "ui/host_window_rows.h"
-#include "ui/native_pointer.h"
 #include "ui/native_screen.h"
+#include "ue_wrap/core/log.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/gvas_meta.h"
 #include "ue_wrap/engine/umg_build.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <mutex>
@@ -67,14 +68,9 @@ struct BackupItem {
 };
 std::vector<FramedRow>  g_backupRows;
 std::vector<BackupItem> g_items;
-NS::HoverTracker        g_backupHover;
 int                     g_visibleBackups = 0;
-int                     g_hoverBackup    = -1;
-
-// What PollHover remembers to spend a dispatch only when something could have changed.
-long g_hoverX = -1, g_hoverY = -1;
-int  g_hoverCount = -1;
-bool g_hoverOwed = true;   // the tracker owes a pass: the pointer moved, or the list was rebuilt
+int                     g_hoverBackup    = -1;   // set by a row button's hover events
+Handler                 g_onPicked       = nullptr;   // the owner's, kept across menu instances
 
 // Empty is the main save (also an orphan backup's own single row).
 std::wstring g_selectedBackupSlot;
@@ -186,7 +182,60 @@ bool SetPanel(int which) {
     return true;
 }
 
+// One backup row's skin: selection is the fill, the pointer lights the frame and the text.
+void PaintBackup(int i) {
+    if (i < 0 || i >= g_visibleBackups || i >= static_cast<int>(g_items.size()) ||
+        i >= static_cast<int>(g_backupRows.size()))
+        return;
+    const BackupItem& it = g_items[static_cast<size_t>(i)];
+    const bool sel = it.isMain ? g_selectedBackupSlot.empty() : it.slot == g_selectedBackupSlot;
+    HR::PaintRow(g_backupRows[static_cast<size_t>(i)], sel, g_hoverBackup == i, it.conflict, it.isMain);
+}
+
+// The row whose button is `widget`, or -1. Only the shown rows answer: a collapsed row's event is stale.
+int BackupOf(void* widget) {
+    if (!widget) return -1;
+    const int n = (std::min)(g_visibleBackups, static_cast<int>((std::min)(g_items.size(), g_backupRows.size())));
+    for (int i = 0; i < n; ++i)
+        if (g_backupRows[static_cast<size_t>(i)].btn == widget) return i;
+    return -1;
+}
+
+// A click chooses the row's save as what Next hosts, and the owner re-syncs what depends on it.
+void OnBackupClicked(void* widget, void* /*params*/) {
+    const int i = BackupOf(widget);
+    if (i < 0) return;
+    const BackupItem& it = g_items[static_cast<size_t>(i)];
+    g_selectedBackupSlot = it.isMain ? std::wstring() : it.slot;
+    if (g_onPicked) g_onPicked();
+}
+
+void OnBackupHovered(void* widget, void* /*params*/) {
+    const int i = BackupOf(widget);
+    if (i < 0 || i == g_hoverBackup) return;
+    const int prev = g_hoverBackup;
+    g_hoverBackup = i;
+    PaintBackup(prev);
+    PaintBackup(i);
+}
+
+// An unhover clears the hover only while it is still that row's: the next row's hover may have come first.
+void OnBackupUnhovered(void* widget, void* /*params*/) {
+    const int i = BackupOf(widget);
+    if (i < 0 || i != g_hoverBackup) return;
+    g_hoverBackup = -1;
+    PaintBackup(i);
+}
+
+// Every event row of the backup rows, dropped before their widgets are forgotten: a row left in the table would keep
+// answering for a widget that died with its menu. Touches no engine object.
+void UnbindRows() {
+    for (const FramedRow& r : g_backupRows) HR::Unbind(r.btn);
+}
+
 }  // namespace
+
+void SetPickedHandler(Handler onPicked) { g_onPicked = onPicked; }
 
 bool Build(void* detailCol) {
     // Sub-panel A: New game, the heading over the world's name and mode (ui/host_window_newgame).
@@ -270,13 +319,11 @@ void Forget() {
     g_previewImg = nullptr; g_previewEmpty = nullptr;
     g_infoTitle = nullptr; g_infoMeta = nullptr; g_infoVersion = nullptr;
     g_backupHeading = nullptr; g_backupList = nullptr;
+    UnbindRows();
     g_backupRows.clear();
     g_items.clear();
-    g_backupHover.Reset();
     g_visibleBackups = 0;
     g_hoverBackup    = -1;
-    g_hoverCount     = -1;
-    g_hoverOwed      = true;
     g_selectedBackupSlot.clear();
     g_panel = -1;
     g_previewLoadedSlot.clear();
@@ -320,9 +367,9 @@ void Pump() {
 }
 
 void BecameLive() {
-    g_backupHover.Reset();
+    const int prev = g_hoverBackup;
     g_hoverBackup = -1;
-    g_hoverOwed = true;
+    PaintBackup(prev);
 }
 
 const sb::SaveInfo* Target(const sb::SaveInfo& parent) {
@@ -335,9 +382,7 @@ const sb::SaveInfo* Target(const sb::SaveInfo& parent) {
 
 void SelectionChanged() {
     g_selectedBackupSlot.clear();
-    g_backupHover.Reset();
     g_hoverBackup = -1;
-    g_hoverOwed = true;
 }
 
 bool Sync(const sb::SaveInfo* parent) {
@@ -387,10 +432,20 @@ bool Sync(const sb::SaveInfo* parent) {
     const int total = static_cast<int>(folder.size());
     const int want  = total > kMaxBackupRows ? kMaxBackupRows : total;
     g_visibleBackups = want;
+    // A row that fell out of the shown range took its hover with it.
+    if (g_hoverBackup >= want) g_hoverBackup = -1;
     g_items.clear();
-    while (static_cast<int>(g_backupRows.size()) < want)
-        g_backupRows.push_back(HR::BuildFramedRow(g_backupList, kBackupRowH, 0.54f, 0.21f, 0.25f,
-                                                  14, 13, NS::kJustRight, NS::kListGapPx));
+    while (static_cast<int>(g_backupRows.size()) < want) {
+        FramedRow row = HR::BuildFramedRow(g_backupList, kBackupRowH, 0.54f, 0.21f, 0.25f,
+                                           14, 13, NS::kJustRight, NS::kListGapPx);
+        // Bound as built, so a refused bind leaves a row that draws nothing and answers nothing, skipped like a failed build.
+        if (row.btn && !HR::BindEvents(row.btn, &OnBackupClicked, &OnBackupHovered, &OnBackupUnhovered)) {
+            HR::Unbind(row.btn);
+            UE_LOGE("host_window_details: a backup row's events could not be bound -- the row stays empty");
+            row = FramedRow{};
+        }
+        g_backupRows.push_back(row);
+    }
 
     l10n::Fmt(line, sizeof(line), l10n::T("BACKUPS (%llu)"),
               static_cast<unsigned long long>(parent->backups.size()));
@@ -423,54 +478,8 @@ bool Sync(const sb::SaveInfo* parent) {
     return true;
 }
 
-void RepaintRow(int i) {
-    if (i < 0 || i >= g_visibleBackups || i >= static_cast<int>(g_items.size()) ||
-        i >= static_cast<int>(g_backupRows.size()))
-        return;
-    const BackupItem& it = g_items[static_cast<size_t>(i)];
-    const bool sel = it.isMain ? g_selectedBackupSlot.empty() : it.slot == g_selectedBackupSlot;
-    HR::PaintRow(g_backupRows[static_cast<size_t>(i)], sel, g_hoverBackup == i, it.conflict, it.isMain);
-}
-
 void Repaint() {
-    for (int i = 0; i < g_visibleBackups; ++i) RepaintRow(i);
-}
-
-int Hovered() { return g_hoverBackup; }
-
-bool PollHover(bool saveChosen) {
-    if (!saveChosen) { g_hoverOwed = false; return false; }
-    long x = 0, y = 0;
-    const bool have = ui::native_pointer::Client(x, y);
-    const bool moved = have && (x != g_hoverX || y != g_hoverY);
-    if (have) { g_hoverX = x; g_hoverY = y; }
-    // The tracker's idle tick is a dispatch. Rows that fit the view cannot scroll, so the pointer is the
-    // only thing that moves one under it: ask while it moves, and until the settling pass it owes after
-    // it stops; a list taller than its view can also scroll under a still pointer, and is asked every tick.
-    const bool canScroll = g_visibleBackups * (kBackupRowH + NS::kListGapPx) >
-                           kBackupListH - 2.f * NS::kNativeRingPx;
-    const bool countChanged = g_visibleBackups != g_hoverCount;
-    if (!(moved || g_hoverOwed || canScroll || countChanged)) return false;
-    g_hoverCount = g_visibleBackups;
-    const bool acted = g_backupHover.Poll(g_backupList, g_visibleBackups);
-    g_hoverOwed = acted || moved;
-    return acted;
-}
-
-bool ResolveHover(bool saveChosen) {
-    const int prev = g_hoverBackup;
-    g_hoverBackup = (saveChosen && g_backupHover.Index() >= 0) ? g_backupHover.Index() : -1;
-    return g_hoverBackup != prev;
-}
-
-bool HandleClick(const sb::SaveInfo& parent) {
-    if (g_hoverBackup < 0 || g_hoverBackup >= g_visibleBackups ||
-        g_hoverBackup >= static_cast<int>(g_items.size()))
-        return false;
-    const BackupItem& it = g_items[static_cast<size_t>(g_hoverBackup)];
-    g_selectedBackupSlot = it.isMain ? std::wstring() : it.slot;
-    Sync(&parent);
-    return true;
+    for (int i = 0; i < g_visibleBackups; ++i) PaintBackup(i);
 }
 
 }  // namespace ui::host_window_details

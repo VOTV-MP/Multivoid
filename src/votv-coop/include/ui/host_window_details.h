@@ -17,7 +17,7 @@ bool Build(void* detailCol);
 // The panel's widgets and state, forgotten with their menu instance. Touches no engine object.
 void Forget();
 
-// The screen became live: the old pointer position is not evidence of a hover.
+// The screen became live: a row lit before the window was hidden is not evidence of a hover.
 void BecameLive();
 
 // Which panel shows and what it says, for the chosen save, or for New game when `parent` is null.
@@ -50,22 +50,14 @@ bool BackupRow(int index, void*& box, std::wstring& slot, bool& isMain);
 // A different save was chosen: its backups start unchosen. Call before Sync.
 void SelectionChanged();
 
-// The backup rows' skin, all of them: for a new list or a new choice. A hover change repaints
-// only the rows it touched (RepaintRow).
+// The backup rows' skin, all of them: for a new list or a new choice. A row's own hover and unhover repaint only that row,
+// and its click chooses it, as the engine raises them (ue_wrap/widget_click).
 void Repaint();
-void RepaintRow(int index);
 
-// The backup list's own hover. PollHover says whether the list moved under the pointer or the pointer
-// moved; it asks the engine (a dispatch) only while the pointer moves or settles, or when the list
-// is taller than its view and can scroll under a still pointer. ResolveHover then reads the row
-// under the pointer (-1 when the panel shows no backups) and returns whether it changed; Hovered
-// is the row before and after it.
-bool PollHover(bool saveChosen);
-bool ResolveHover(bool saveChosen);
-int  Hovered();
-
-// A click on the backup row under the pointer: chooses it and re-syncs. True when it consumed the
-// click. `parent` is the chosen save.
-bool HandleClick(const ue_wrap::save_browser::SaveInfo& parent);
+// What the owner wants run when a click chose a backup row (or the main save's own): the choice is made, and the owner
+// re-syncs the panel and what depends on it (Sync with the chosen save, the rules, the version warning, the fit). Run on the
+// game thread inside the click. Kept across menu instances.
+using Handler = void (*)();
+void SetPickedHandler(Handler onPicked);
 
 }  // namespace ui::host_window_details

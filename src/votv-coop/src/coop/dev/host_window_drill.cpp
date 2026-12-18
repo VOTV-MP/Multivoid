@@ -551,9 +551,10 @@ void Tick(void* menu, bool browserShown) {
             return;
 
         case Press::Backup:
-            if (HW::ClicksHandled() == g_clicksBefore) return;
+            // FAIL is said the moment the row's click has been handled and that backup is not what Next would host.
             if (HW::TargetSlot() != g_backupSlot) {
-                Finish(RV::Outcome::Fail, "a click on a backup row did not make that backup what Next hosts");
+                if (PC::ClickHandled(g_aim))
+                    Finish(RV::Outcome::Fail, "a click on a backup row was handled and did not make that backup what Next hosts");
                 return;
             }
             UE_LOGI("host-window: the click on '%ls' made it what Next hosts", g_backupSlot.c_str());

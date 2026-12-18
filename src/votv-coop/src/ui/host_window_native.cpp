@@ -407,12 +407,8 @@ void UpdateHover() {
     // The tracker, not a cursor delta of our own: a pointer-only gate over a scrollable list let a
     // wheel turn slide a different world under a still pointer while the stored index, which is
     // what Next loads, stayed put; the browser had the same gate and its fix was not carried
-    // across. The tracker also supplies the settling pass Slate's one-tick-late hover needs. The
-    // backup list has its own, for the same reason.
-    const bool saveChosen = SlotIndex() >= 0 && !HU::Shown();   // the rules tab hides the backups
-    const bool savesMoved = g_hover.Poll(g_list, g_visibleSaves);
-    const bool backupsMoved = HD::PollHover(saveChosen);
-    if (!savesMoved && !backupsMoved) return;
+    // across. The tracker also supplies the settling pass Slate's one-tick-late hover needs.
+    if (!g_hover.Poll(g_list, g_visibleSaves)) return;
 
     const int prevRow = g_hoverRow;
     g_hoverRow  = -2;
@@ -430,14 +426,11 @@ void UpdateHover() {
         if (g_newGameRow.box && NS::WidgetContains(g_newGameRow.box, hx, hy)) g_hoverRow = -1;
         if (g_hoverRow == -2 && g_hover.Index() >= 0) g_hoverRow = g_hover.Index();
     }
-    const int prevBackup = HD::Hovered();
-    const bool backupChanged = HD::ResolveHover(resolved && saveChosen);
     // Only the rows the pointer left and entered: -2 is no row, -1 the New Game row.
     if (g_hoverRow != prevRow) {
         if (prevRow >= -1) PaintWorldRow(prevRow);
         if (g_hoverRow >= -1) PaintWorldRow(g_hoverRow);
     }
-    if (backupChanged) { HD::RepaintRow(prevBackup); HD::RepaintRow(HD::Hovered()); }
 }
 
 // Next hands the two choices made here to step two, which owns the host call: a hosting path here
@@ -500,6 +493,18 @@ void OnNameSubmit(void* /*ctx*/) {
 // A rules tab switched the detail panel, which moves the footer: the fit probe measures again.
 void OnRulesRelayout() { g_fit.MarkDirty(); }
 
+// A backup of the chosen save was clicked: what Next will host, and the details panel and the rules follow it.
+void OnBackupPicked() {
+    const int sel = SlotIndex();
+    if (sel < 0) return;
+    const sb::SaveInfo& save = g_saves[static_cast<size_t>(sel)];
+    HD::Sync(&save);
+    HU::Sync(HD::Target(save));
+    DropConflictWarning();
+    g_fit.MarkDirty();
+    RepaintAll();
+}
+
 // Back's and Next's own events: a click is delivered only to the window it happened in, so no foreground test is needed. A
 // click acts only while this window is the one on screen, since one delivered as it closes is stale.
 void OnChromeClicked(void* widget, void* /*params*/) {
@@ -551,14 +556,6 @@ void PollChrome() {
             RepaintAll();
         }
         return;
-    }
-    // A backup of the chosen save: what Next will host, and the details panel follows it.
-    const int sel = SlotIndex();
-    if (sel >= 0 && HD::HandleClick(g_saves[static_cast<size_t>(sel)])) {
-        HU::Sync(HD::Target(g_saves[static_cast<size_t>(sel)]));
-        DropConflictWarning();
-        g_fit.MarkDirty();
-        RepaintAll();
     }
 }
 
@@ -715,6 +712,7 @@ void OnMenuTick(void* menu, void* switcher) {
         }
         HN::SetSubmitHandler(&OnNameSubmit);
         HU::SetRelayoutHandler(&OnRulesRelayout);
+        HD::SetPickedHandler(&OnBackupPicked);
         if (AutoOpenArmed()) {
             UE_LOGW("host_window_native: [dev] host_window_autoopen=1 -- showing without a click");
             // The same hand-over the real door performs: with both dev flags armed the browser
