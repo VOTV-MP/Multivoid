@@ -144,14 +144,14 @@ void StepWorld(coop::net::Session& session, uint64_t now) {
         Go(Step::Baking);
         return;
     }
-    // The catalog is read on the game thread, as the Profile section does. The engine's answers come from the registry's own
-    // game-thread pass (local_body::Tick).
+    // The catalog is read on the game thread, as the Profile section does; the engine's answers are asked for in StepCatalog.
     for (const coop::skins::SkinEntry& e : coop::skins::Entries()) g_names.push_back(e.name);
     coop::skins::RequestUsabilityScan(g_names);
     Go(Step::Catalog);
 }
 
 void StepCatalog(uint64_t now) {
+    coop::skins::ResolvePending(2);
     for (const std::string& n : g_names) {
         if (coop::skins::UsabilityOf(n) == coop::skins::Usable::Unknown) {
             if (now - g_stepMs > kCatalogBoundMs)

@@ -76,6 +76,7 @@ void DevSkipSkinWrite(bool on);
 
 // ---- the Profile section's skin list, for the drill ----
 
+bool        ProfileShown();                  // the tick reads the Profile section as on screen (it bakes the pictures only then)
 bool        SkinListOpen();                  // the kit's picture list is open under the skin row
 size_t      SkinListRows();                  // how many rows it lists (0 when it is not open)
 std::string SkinListName(size_t row);        // the skin a row picks, empty out of range

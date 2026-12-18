@@ -14,6 +14,7 @@
 #include "coop/player/skin_registry.h"
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
+#include "ui/multiplayer_menu.h"
 #include "ui/native_screen.h"
 #include "ui/native_screen_picture_list.h"
 #include "ui/skin_thumbs.h"
@@ -22,6 +23,7 @@
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine_widget.h"
+#include "ue_wrap/engine/ui_menu.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_click.h"
 #include "ue_wrap/engine/widget_values.h"
@@ -31,6 +33,7 @@
 #include <cstdint>
 #include <cwctype>
 #include <cstdlib>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -185,13 +188,23 @@ bool g_shown = false;
 uint32_t g_ticks = 0;
 size_t g_requested = 0;                   // how many usable skins the last request carried
 
-// The settings widget is in the viewport and the Profile area is open: the surface that shows the pictures is on screen.
+// The settings screen is a page of the menu that holds it (a nested widget is never "in the viewport" itself): the menu's switcher
+// shows it, and a pause menu is up.
+bool ScreenIsThePage(void* settings) {
+    void* const menu = ue_wrap::ui_menu::GamemodeMenu();
+    if (!menu || NS::DonorField(menu, L"umg_settings") != settings) return false;
+    if (ue_wrap::ui_menu::IsPauseInstance(menu) && !coop::multiplayer_menu::IsPauseMenuOpen()) return false;
+    void* const switcher = NS::DonorField(menu, kMenuSwitcher);
+    const std::optional<int32_t> page = U::SwitcherIndex(switcher);
+    return page && *page >= 0 && *page == U::IndexOfChild(switcher, settings);
+}
+
+// The settings screen is on show and the Profile area is open: the surface that shows the pictures is on screen.
 bool EvaluateShown() {
     Section& sec = Sec();
     void* const settings = sec.settings.Get();
     void* const area = sec.area[kProfile].Get();
-    bool inViewport = false;
-    if (!sec.built || !settings || !area || !U::IsInViewport(settings, inViewport) || !inViewport) return false;
+    if (!sec.built || !settings || !area || !ScreenIsThePage(settings)) return false;
     static R::BoolOffset expanded{L"bIsExpanded"};
     int32_t off = 0;
     uint8_t mask = 0;
@@ -367,8 +380,8 @@ void OnUnmade() {
 }
 
 // One step of what the Profile section needs each frame: the state of "on screen" (asked every few frames), the bake of the
-// pictures while it is, the preview mannequin and the skin verdicts at the menu (a gameplay world's session tick runs those), the
-// open list's picks. Idle when no screen holds the sections.
+// pictures while it is, the skin verdicts they wait on (this is their one driver, in every world), the preview mannequin at the
+// menu (a gameplay world's session tick runs that), the open list's picks. Idle when no screen holds the sections.
 void Tick() {
     if (!Sec().built) return;
     if ((g_ticks++ & 7u) == 0) g_shown = EvaluateShown();
@@ -376,10 +389,8 @@ void Tick() {
     if (shown && !g_wasShown) OnShown();
     g_wasShown = shown;
     const bool menu = ue_wrap::world_identity::CurrentWorldKind() != ue_wrap::world_identity::WorldKind::Gameplay;
-    if (menu) {
-        SP::Tick();
-        if (shown) coop::skins::ResolvePending(2);
-    }
+    if (menu) SP::Tick();
+    if (shown) coop::skins::ResolvePending(2);
     if (shown) RequestUsable();
     ST::Tick(shown);
     if (!shown) {
@@ -396,6 +407,8 @@ void Tick() {
 void TickProfile() { detail::profile::Tick(); }
 
 void DevSkipSkinWrite(bool on) { detail::profile::g_skipSkinWrite = on; }
+
+bool ProfileShown() { return detail::profile::g_shown; }
 
 bool SkinListOpen() { return detail::profile::g_list.IsOpen(); }
 

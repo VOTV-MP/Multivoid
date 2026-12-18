@@ -47,9 +47,6 @@ constexpr const char* kHold = "the Binds screen";
 
 constexpr uint8_t kCollapsed = 1, kHidden = 2;   // ESlateVisibility
 
-// The menu's page switcher: the Binds screen is shown while it is the page the switcher holds active.
-constexpr const wchar_t* kSwitcherMember = L"switcher_widgets";
-
 bool           g_held = false;
 bool           g_listening = false;
 bool           g_noCancel = false;       // dev red arm: the game's setBind runs on our rows
@@ -80,7 +77,7 @@ void Release(const char* why) {
 // The page the menu's switcher holds active, null when it cannot be asked.
 void* ActivePage() {
     void* const menu = ue_wrap::ui_menu::GamemodeMenu();
-    void* const switcher = menu ? NS::DonorField(menu, kSwitcherMember) : nullptr;
+    void* const switcher = menu ? NS::DonorField(menu, kMenuSwitcher) : nullptr;
     void* const cls = ue_wrap::reflection::FindClass(L"WidgetSwitcher");
     void* const fn = cls ? ue_wrap::reflection::FindFunction(cls, L"GetActiveWidget") : nullptr;
     if (!switcher || !fn) return nullptr;

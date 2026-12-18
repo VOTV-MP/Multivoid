@@ -123,6 +123,9 @@ enum : size_t {
 inline constexpr const wchar_t* kSpecialCase = L"multivoid_setting";
 inline constexpr int32_t kFreeIndex = -1;
 
+// The ui_menu_C member that holds the menu's pages (the settings screen, the Binds screen): the page switcher.
+inline constexpr const wchar_t* kMenuSwitcher = L"switcher_widgets";
+
 // The objects of the section, held across ticks by slot and serial.
 struct Section {
     ue_wrap::CachedObjRef settings;               // the ui_settings_C the section was added to
