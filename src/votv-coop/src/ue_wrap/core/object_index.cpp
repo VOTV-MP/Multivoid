@@ -255,14 +255,18 @@ bool SameListener(const Listener& a, const Listener& b) {
            a.OnClassAppeared == b.OnClassAppeared && a.OnClassGone == b.OnClassGone && a.OnClassLoaded == b.OnClassLoaded;
 }
 
+}  // namespace
+
+namespace detail {
 // Every listing that now reads loaded is announced to every listener once and leaves the waiting set; one unlisted since
-// leaves it silently. Runs at the end of each drain, after the events are applied, inside the drain flag.
-void AnnounceLoaded() {
+// leaves it silently. Runs at the end of each drain, after the events are applied, inside the drain flag. `lookup` reads a
+// log position (ClassLogAt in the drain; the boot check's fake over fake listings).
+void AnnounceLoaded(LogLookup lookup) {
     if (g_loadWaiting.empty()) return;
     size_t keep = 0;
     for (size_t i = 0; i < g_loadWaiting.size(); ++i) {
         bool loaded = false;
-        void* const cls = ClassLogAt(g_loadWaiting[i], &loaded);
+        void* const cls = lookup(g_loadWaiting[i], &loaded);
         if (!cls) continue;
         if (!loaded) { g_loadWaiting[keep++] = g_loadWaiting[i]; continue; }
         if (g_announceOff) continue;
@@ -271,6 +275,21 @@ void AnnounceLoaded() {
     }
     g_loadWaiting.resize(keep);
 }
+
+// The same for a late listener: every listing already announced, once. A listing still waiting is left out, since the
+// drain that finds it loaded announces it to this listener with the rest.
+void ReplayLoadedTo(const Listener& l, LogLookup lookup) {
+    DrainFlag draining;
+    for (size_t pos = 0; pos < g_classLog.size(); ++pos) {
+        bool loaded = false;
+        void* const cls = lookup(pos, &loaded);
+        if (cls && loaded && std::find(g_loadWaiting.begin(), g_loadWaiting.end(), pos) == g_loadWaiting.end())
+            l.OnClassLoaded(l.ctx, cls);
+    }
+}
+}  // namespace detail
+
+namespace {
 
 void ApplyCreated(const Event& ev) {
     // A birth whose object died before this drain is skipped, and so is one whose slot and address
@@ -415,7 +434,7 @@ size_t DrainWith(size_t budget) {
         g_pending.erase(g_pending.begin(), g_pending.begin() + static_cast<ptrdiff_t>(g_pendingHead));
         g_pendingHead = 0;
     }
-    AnnounceLoaded();
+    AnnounceLoaded(&ClassLogAt);
     g_applied += applied;
     SummaryIfDue();
     return applied;
@@ -449,18 +468,6 @@ void ReplayClassesTo(const Listener& l) {
         x->OnClassAppeared(x->ctx, cls, firstObj);
     }, const_cast<Listener*>(&l));
 }
-
-// The same for OnClassLoaded: every listing already announced, once. A listing still waiting is left out, since the
-// drain that finds it loaded announces it to this listener with the rest.
-void ReplayLoadedTo(const Listener& l) {
-    DrainFlag draining;
-    for (size_t pos = 0; pos < g_classLog.size(); ++pos) {
-        bool loaded = false;
-        void* const cls = ClassLogAt(pos, &loaded);
-        if (cls && loaded && std::find(g_loadWaiting.begin(), g_loadWaiting.end(), pos) == g_loadWaiting.end())
-            l.OnClassLoaded(l.ctx, cls);
-    }
-}
 }  // namespace
 
 bool AddListener(const Listener& l) {
@@ -477,7 +484,7 @@ bool AddListener(const Listener& l) {
     }
     g_listeners.push_back(l);
     if (l.OnClassAppeared && g_seeded) ReplayClassesTo(l);
-    if (l.OnClassLoaded && g_seeded) ReplayLoadedTo(l);
+    if (l.OnClassLoaded && g_seeded) ReplayLoadedTo(l, &ClassLogAt);   // announced listings only: the rest come with the drain
     return true;
 }
 
@@ -583,12 +590,12 @@ void* ClassByName(const wchar_t* name) {
     return nullptr;
 }
 
-bool ClassHasName(void* cls, const wchar_t* name) {
-    UE_ASSERT_GAME_THREAD("object_index::ClassHasName");
+const wchar_t* ClassListedName(void* cls) {
+    UE_ASSERT_GAME_THREAD("object_index::ClassListedName");
     const auto pos = g_classLogPosByObj.find(cls);
-    if (pos == g_classLogPosByObj.end() || !name) return false;
+    if (pos == g_classLogPosByObj.end()) return nullptr;
     const auto listed = g_classNameBySlot.find(g_classLog[pos->second].index);
-    return listed != g_classNameBySlot.end() && NameEq{}(listed->second, name);
+    return listed == g_classNameBySlot.end() ? nullptr : listed->second.c_str();
 }
 
 Parity DebugCompareWithWalk() {

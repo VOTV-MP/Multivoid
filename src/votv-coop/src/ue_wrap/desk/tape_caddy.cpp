@@ -7,7 +7,6 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/world/world_singleton.h"
 
@@ -26,11 +25,16 @@ int32_t g_offReelSmall = -1;
 void*   g_updFn        = nullptr;
 bool    g_resolved     = false;
 
-// Runs when either class is loaded, and again each time one loads again (class_ready), resolving once both stand: the
-// one loaded second finds the other already there. The same classes already resolved leave it a no-op.
-void Resolve(void*, void*) {
-    void* unitCls = object_index::ClassByName(L"wallunit_tapes_C");
-    void* reelCls = object_index::ClassByName(L"prop_reel_C");
+// The classes class_ready announced last, each the one it was told about (never a read by name, which answers the first
+// of two classes of one name still standing).
+void* g_heardUnit = nullptr;
+void* g_heardReel = nullptr;
+
+// Resolves once both classes have been announced: the one loaded second finds the other already heard. The same classes
+// already resolved leave it a no-op.
+void Resolve() {
+    void* const unitCls = g_heardUnit;
+    void* const reelCls = g_heardReel;
     if (!unitCls || !reelCls) return;
     if (g_resolved && unitCls == g_unitCls && reelCls == g_reelBaseCls) return;
     int32_t big   = R::FindPropertyOffset(unitCls, L"reelBig");
@@ -47,14 +51,18 @@ void Resolve(void*, void*) {
             g_offReelBig, g_offReelSmall, g_updFn);
 }
 
+// Each class's own callback (class_ready): called when that class is loaded, and again each time it loads again.
+void OnUnitLoaded(void*, void* cls) { g_heardUnit = cls; Resolve(); }
+void OnReelLoaded(void*, void* cls) { g_heardReel = cls; Resolve(); }
+
 }  // namespace
 
 bool EnsureResolved() {
     if (g_resolved) return true;
     static bool s_asked = false;
     if (!s_asked)
-        s_asked = class_ready::WhenLoaded(L"wallunit_tapes_C", &Resolve, nullptr) &&
-                  class_ready::WhenLoaded(L"prop_reel_C", &Resolve, nullptr);
+        s_asked = class_ready::WhenLoaded(L"wallunit_tapes_C", &OnUnitLoaded, nullptr) &&
+                  class_ready::WhenLoaded(L"prop_reel_C", &OnReelLoaded, nullptr);
     return g_resolved;
 }
 

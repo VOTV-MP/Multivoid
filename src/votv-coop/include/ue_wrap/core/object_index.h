@@ -90,10 +90,11 @@ uint64_t ClassListingId(void* cls);
 // classes of one name, the first still standing. Game thread.
 void* ClassByName(const wchar_t* name);
 
-// Whether `cls` is a class object the index lists now, under the short name `name` (compared as ClassByName compares).
-// Reads the index's own listing, never the object: a pointer to a class unloaded since answers false. No allocation.
-// Game thread (asserted).
-bool ClassHasName(void* cls, const wchar_t* name);
+// The short name the index lists the class object `cls` under now, or null when it lists no such class. Reads the index's
+// own listing, never the object: a pointer to a class unloaded since answers null. The text is the index's own, valid until
+// the next drain or the class's unlisting, so a caller compares it at once and keeps no pointer to it. One hash lookup, no
+// allocation. Game thread (asserted).
+const wchar_t* ClassListedName(void* cls);
 
 // Every birth and death of a listed object, and every class's first appearance and last departure, at the drain
 // that applies it, for a consumer that keeps its own index of a few classes as current as this one. Each
@@ -166,10 +167,11 @@ struct Parity {
 };
 Parity DebugCompareWithWalk();
 
-// A boot check of the class listing identity (ClassListingId) on fake class objects and a fake name driven
-// through the listing functions, so it needs no engine: listed, unlisted, listed again at the same address, a
-// second class unlisting, and an address listed under two slots. Run before Install; it leaves no entry
-// behind, and advances ClassUnlistVersion by 4 (no reader holds its absolute value). It runs on the boot thread
+// A boot check of the class listing identity (ClassListingId), the listener list and the load announce on fake class
+// objects, a fake name and a fake log lookup driven through the listing functions, so it needs no engine: listed,
+// unlisted, listed again at the same address, a second class unlisting, an address listed under two slots, and
+// the announce and the late replay of OnClassLoaded. Run before Install; it leaves no entry
+// behind, and advances ClassUnlistVersion by 8 (no reader holds its absolute value). It runs on the boot thread
 // and calls a game-thread accessor, silent there only because the game thread is not yet known: it must stay
 // before Install.
 // Logs "object_index selftest ALL PASS (<n> checks)" or one FAIL line per check.

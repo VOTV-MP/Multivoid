@@ -33,12 +33,12 @@ bool RunSelftest() {
     const size_t waitingBefore = g_loadWaiting.size();
 
     ok(ClassListingId(a) == 0 && ClassListingId(b) == 0 && ClassListingId(nullptr) == 0, "unlisted answers 0");
-    ok(!ClassHasName(a, name.c_str()), "an unlisted class has no name");
+    ok(!ClassListedName(a), "an unlisted class has no name");
     ListClassNamed(kSlotA, a, name);
     const uint64_t first = ClassListingId(a);
     ok(first != 0, "a listed class answers a non-zero id");
-    ok(ClassHasName(a, L"__OBJECT_index_selftest_CLASS") && !ClassHasName(a, L"__other") && !ClassHasName(b, name.c_str()),
-       "a listed class has its own name, compared without case, and another address has none");
+    ok(ClassListedName(a) && name == ClassListedName(a) && !ClassListedName(b),
+       "a listed class answers the name it is listed under, and another address has none");
     ok(g_loadWaiting.size() == waitingBefore + 1 && g_loadWaiting.back() == logBefore, "a listing waits to be announced loaded");
     ok(ClassListingId(b) == 0, "another address still answers 0");
 
@@ -78,8 +78,8 @@ bool RunSelftest() {
 
     // The listener list, with fake listeners and no engine: class callbacks reach every listener in registration order,
     // a duplicate add is a no-op, a remove takes its own listener alone, and a drain refuses a change. A birth and the
-    // add-time replay need the object array, so the fan-out is driven through the two notify functions every path calls,
-    // and the replay is left to the rig (a listener added before the seed hears nothing at its add).
+    // add-time class replay need the object array, so the fan-out is driven through the two notify functions every path
+    // calls (a listener added before the seed hears nothing at its add).
     {
         static int appearedA = 0, appearedB = 0, goneA = 0, goneB = 0, orderN = 0;
         static char order[8] = {};
@@ -124,6 +124,86 @@ bool RunSelftest() {
            "the test leaves no listener behind");
     }
 
+    // The load announce and a late listener's replay, on fake listings. Both read each log position through a lookup,
+    // here a fake whose answers this check sets, so a listing can finish loading or vanish when it says. The replay is
+    // driven directly: AddListener replays only once the index is seeded, and what the add does around it is the
+    // class-ready drill's.
+    {
+        constexpr int32_t kSlotC = 0x7FFF0004, kSlotD = 0x7FFF0005;
+        static char fakeC, fakeD;
+        void* const c = &fakeC;
+        void* const d = &fakeD;
+        static size_t base = 0;
+        static void*  ident[4] = {};     // the four fake classes, by position in the log
+        static void*  answer[4] = {};    // what the lookup says of each: the class, or null for an unlisted one
+        static bool   readsLoaded[4] = {};
+        static int    heard1[4] = {}, heard2[4] = {};
+        static char   ctx1, ctx2;
+        struct Fake {
+            static void* Lookup(size_t pos, bool* loaded) {
+                if (pos < base || pos >= base + 4 || !answer[pos - base]) return nullptr;
+                *loaded = readsLoaded[pos - base];
+                return answer[pos - base];
+            }
+            static int Index(void* cls) {
+                for (int i = 0; i < 4; ++i)
+                    if (ident[i] == cls) return i;
+                return -1;
+            }
+            static void Loaded1(void*, void* cls) { if (Index(cls) >= 0) ++heard1[Index(cls)]; }
+            static void Loaded2(void*, void* cls) { if (Index(cls) >= 0) ++heard2[Index(cls)]; }
+        };
+        std::vector<size_t> savedWaiting;
+        savedWaiting.swap(g_loadWaiting);
+        const size_t listenersBefore = g_listeners.size();
+        const Listener l1{&ctx1, nullptr, nullptr, nullptr, nullptr, &Fake::Loaded1};
+        const Listener l2{&ctx2, nullptr, nullptr, nullptr, nullptr, &Fake::Loaded2};
+
+        base = g_classLog.size();
+        ident[0] = a; ident[1] = b; ident[2] = c; ident[3] = d;
+        ListClassNamed(kSlotA, a, name);
+        ListClassNamed(kSlotB, b, name);
+        ListClassNamed(kSlotC, c, name);
+        ok(g_loadWaiting.size() == 3 && g_loadWaiting[0] == base && g_loadWaiting[2] == base + 2,
+           "three listings wait, by their log positions");
+        // a: loaded. b: still loading. c: unlisted before it loaded, which the lookup answers as null.
+        answer[0] = a; answer[1] = b; answer[2] = nullptr;
+        readsLoaded[0] = true; readsLoaded[1] = false;
+        ok(AddListener(l1), "a listener with only the load callback is accepted");
+
+        AnnounceLoaded(&Fake::Lookup);
+        ok(heard1[0] == 1 && heard1[1] == 0 && heard1[2] == 0,
+           "a loaded listing is announced once; a loading one and an unlisted one are not");
+        ok(g_loadWaiting.size() == 1 && g_loadWaiting[0] == base + 1,
+           "the announced listing and the unlisted one leave the set, the loading one stays");
+        AnnounceLoaded(&Fake::Lookup);
+        ok(heard1[0] == 1 && heard1[1] == 0, "a later pass announces nothing twice");
+        readsLoaded[1] = true;
+        AnnounceLoaded(&Fake::Lookup);
+        ok(heard1[1] == 1 && heard1[0] == 1 && g_loadWaiting.empty(),
+           "the loading listing is announced when it reads loaded, and the set empties");
+
+        // d reads loaded but waits for its drain; the late listener l2 meets a and b, not the unlisted c, not d.
+        ListClassNamed(kSlotD, d, name);
+        answer[3] = d;
+        readsLoaded[3] = true;
+        ok(AddListener(l2), "a second load listener is accepted");
+        ReplayLoadedTo(l2, &Fake::Lookup);
+        ok(heard2[0] == 1 && heard2[1] == 1 && heard2[2] == 0 && heard2[3] == 0,
+           "a late listener meets each announced listing once, and neither the unlisted one nor the one still waiting");
+        AnnounceLoaded(&Fake::Lookup);
+        ok(heard1[3] == 1 && heard2[3] == 1 && heard1[0] == 1 && heard2[0] == 1 && heard2[1] == 1,
+           "the waiting listing reaches both listeners once, and nobody hears an announced one again");
+
+        ok(RemoveListener(l1) && RemoveListener(l2) && g_listeners.size() == listenersBefore,
+           "the announce check leaves no listener behind");
+        UnlistClassName(kSlotA);
+        UnlistClassName(kSlotB);
+        UnlistClassName(kSlotC);
+        UnlistClassName(kSlotD);
+        g_loadWaiting.swap(savedWaiting);
+    }
+
     // Nothing of the fakes stays: the log is append-only for every other reader, and nothing has read the
     // entries added here, so they are cut off again. The unlist number stays moved, as after any unlisting.
     g_classLog.resize(logBefore);
@@ -132,6 +212,7 @@ bool RunSelftest() {
            g_classNameBySlot.count(kSlotA) == 0 && g_classNameBySlot.count(kSlotA2) == 0 &&
            g_classNameBySlot.count(kSlotB) == 0 && g_classLogPosBySlot.count(kSlotA) == 0 &&
            g_classLogPosBySlot.count(kSlotA2) == 0 && g_classLogPosBySlot.count(kSlotB) == 0 &&
+           g_classNameBySlot.count(0x7FFF0004) == 0 && g_classNameBySlot.count(0x7FFF0005) == 0 &&
            g_classLogPosByObj.count(a) == 0 && g_classLogPosByObj.count(b) == 0 &&
            g_classLog.size() == logBefore,
        "the test leaves no fake entry behind");

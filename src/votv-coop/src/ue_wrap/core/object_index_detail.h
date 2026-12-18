@@ -62,4 +62,9 @@ Tenant LiveTenant(void* liveCls, void* cls);
 void NotifyClassAppeared(void* cls, void* firstObj);
 void NotifyClassGone(void* cls);
 
+// The read of one log position the announce and the replay make: ClassLogAt in the drain, a fake in the boot check.
+using LogLookup = void* (*)(size_t position, bool* loaded);
+void AnnounceLoaded(LogLookup lookup);
+void ReplayLoadedTo(const Listener& l, LogLookup lookup);
+
 }  // namespace ue_wrap::object_index::detail
