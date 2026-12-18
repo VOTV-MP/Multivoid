@@ -431,7 +431,6 @@ void UpdateHover() {
         if (g_newGameRow.box && NS::WidgetContains(g_newGameRow.box, hx, hy)) g_hoverRow = -1;
         if (g_hoverRow == -2 && g_hover.Index() >= 0) g_hoverRow = g_hover.Index();
     }
-    HC::ResolveHover(resolved, hx, hy);
     HN::ResolveHover(resolved && NewGameUp(), hx, hy);
     const int prevBackup = HD::Hovered();
     const bool backupChanged = HD::ResolveHover(resolved && saveChosen);
@@ -535,7 +534,6 @@ void PollChrome() {
     if (!NS::CursorInWidgetSpace(hx, hy)) return;
     const HU::Click rulesClick = HU::HandleClick(hx, hy);   // the tabs and the rules list
     if (rulesClick != HU::Click::None) { if (rulesClick == HU::Click::Relayout) g_fit.MarkDirty(); return; }
-    if (HC::HandleClick(hx, hy)) return;
     if (NewGameUp() && HN::HandleClick(hx, hy)) return;
     if (g_newGameRow.box && NS::WidgetContains(g_newGameRow.box, hx, hy)) {
         g_selectedSlot.clear(); ResolveSelected(); HD::SelectionChanged(); DropConflictWarning();
@@ -647,6 +645,7 @@ bool IsOpen() { return g_page.Shown(); }
 void* BackButton() { return g_backBtn; }
 void* NextButton() { return g_hostBtn; }
 void* ConnRowWidget(int index) { return HC::CardBox(index); }
+int   ConnMode() { return HC::Mode(); }
 bool  VersionWarningUp() { return !g_conflictLine.empty(); }
 
 std::wstring SelectedSlot() { return SlotIndex() < 0 ? std::wstring() : g_selectedSlot; }

@@ -631,7 +631,13 @@ void Tick(void* menu, bool browserShown) {
             return;
 
         case Press::ConnDirect:
-            if (HW::ClicksHandled() == g_clicksBefore) return;
+            // Slate raises the card's click inside the message that carries the release: the effect is judged first, and
+            // FAIL is said the moment that message has been handled and Direct is not the chosen card.
+            if (HW::ConnMode() != 1) {
+                if (PC::ClickHandled(g_aim))
+                    Finish(RV::Outcome::Fail, "a click on the Direct connection card was handled and Direct was not chosen");
+                return;
+            }
             g_nextPresses = 0;
             BeginPress(Press::Next);
             return;

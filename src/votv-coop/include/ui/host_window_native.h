@@ -57,6 +57,9 @@ void* NextButton();
 // master.
 void* ConnRowWidget(int index);
 
+// The connection mode chosen on the cards now (0 Automatic, 1 Direct), for the drill to read what a click did.
+int ConnMode();
+
 // Called from the multiplayer menu's tick post-observer, main menu only; builds once per menu
 // instance, fail-closed on donors. Which world is chosen (its slot; empty for New game) and which
 // save Next would host (the chosen backup when one is chosen), how many saves and backup rows
