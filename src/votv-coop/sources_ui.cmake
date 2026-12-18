@@ -87,5 +87,10 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/chat_emotes.cpp
     src/ui/chat_emoji_popup.cpp
     src/ui/chat_emoji_picker.cpp
+    src/ui/server_browser_selftest_esc.cpp
+    src/ui/server_browser_selftest_input.cpp
     src/ui/server_browser_selftest_rows.cpp
+    src/ui/server_browser_selftest_scrim.cpp
+    src/ui/server_browser_selftest_scroll.cpp
+    src/ui/server_browser_selftest_session.cpp
 )

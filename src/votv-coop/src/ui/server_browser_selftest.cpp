@@ -1,7 +1,7 @@
-// ui/server_browser_selftest.cpp -- the native browser's driven self-check: a phase ladder that
-// scrolls the list, probes the scrim, presses ESC, clicks the action bar, a row, Back, HOST, the
-// hosting window's exits, the input windows and the session-settings step, each
-// verdict a log line the test rig asserts on. Runs only under the dev browser auto-open.
+// ui/server_browser_selftest.cpp -- the native browser's driven self-check: the phase ladder (the counter, the clock, the
+// foreground and pointer guards) and the phases that click the action bar, the tabs, Back, HOST and the hosting
+// window's exits. The scroll, scrim, Escape, row, input and hosting phases are the _scroll, _scrim, _esc, _rows, _input
+// and _session files'; each verdict is a log line the test rig asserts on. Runs only under the dev browser auto-open.
 
 #include "ui/server_browser_selftest.h"
 
@@ -11,17 +11,17 @@
 #include "ui/server_browser_actions.h"  // the HOST button this drives
 #include "ui/server_browser_selftest_tabs.h"  // the master-tab phases
 #include "ui/server_browser_selftest_rows.h"  // the row and pick phases
-#include "ui/server_browser_rows.h"     // ShownRows -- the rows a shot can aim at
+#include "ui/server_browser_selftest_scroll.h"  // the scroll phases
+#include "ui/server_browser_selftest_scrim.h"   // the scrim phases
+#include "ui/server_browser_selftest_esc.h"     // the Escape phases
+#include "ui/server_browser_selftest_input.h"   // the input-window phases
+#include "ui/server_browser_selftest_session.h" // the hosting phases
+#include "ui/browser_input_screens.h"  // the direct-connect window the host phases hand over to
 #include "ui/native_keys.h"            // EscapeDown -- what the window's messages say of Escape
 #include "ui/native_screen.h"          // CursorInWidgetSpace, WidgetContains -- where an aim landed
-#include "ui/browser_input_screens.h"  // the input windows the last phases drive
-#include "ui/host_session_settings.h"  // ...and what NEXT must open, one step further
 #include "ui/host_window_native.h"     // ...and what it must open
 
 #include "coop/config/config_selftest.h"
-#include "coop/net/lobby_password.h"      // kGeneratedLength -- what a minted password measures
-#include "coop/net/master_slots.h"
-#include "coop/dev/game_window.h"          // PostChar / PostKeyPress -- the keys the typing phase sends
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/log.h"
@@ -31,12 +31,9 @@
 
 #include <windows.h>
 
-#include <cmath>
 #include <cstdint>
 #include <cstring>
-#include <optional>
 #include <string>
-#include <vector>
 
 namespace ui::server_browser_selftest {
 namespace {
@@ -49,26 +46,6 @@ namespace P = ue_wrap::profile;
 // both a diff and the compiler. The unit is one menu tick (~8.5 ms at the menu's 117 fps); a
 // cursor move and its sample must be separate ticks, because the game has not read the move
 // in the tick that made it, so the gaps are eight ticks.
-constexpr int kScrollWait     = 0;   // HOLDING -- waits for rows; does not advance
-constexpr int kScrollProbe    = 1;
-constexpr int kScrollSetBig   = 2;
-constexpr int kScrollReadBig  = 12;
-constexpr int kScrollHoldA    = 13;  // HOLDING -- wall clock, so a 3 s capture poll lands
-constexpr int kScrollSetZero  = 14;
-constexpr int kScrollMoveCur  = 22;
-constexpr int kScrollWheelPre = 32;
-constexpr int kScrollNotch2   = 34;
-constexpr int kScrollNotch3   = 36;
-constexpr int kScrollNotch4   = 38;
-constexpr int kScrollReadPost = 50;
-constexpr int kScrollHoldB    = 51;  // HOLDING -- wall clock
-constexpr int kScrimMoveOut   = 52;
-constexpr int kScrimSampleOut = 60;
-constexpr int kScrimMoveIn    = 61;
-constexpr int kScrimSampleIn  = 69;
-constexpr int kEscPress       = 76;
-constexpr int kEscObserve     = 79;
-constexpr int kEscRelease     = 82;
 // Then re-open and drive Back: ESC closing the screen is no evidence that the chrome does.
 constexpr int kReopen         = 88;
 // The action bar, after the re-open and before any row is selected: REFRESH is clicked for real, and CONNECT, which
@@ -117,97 +94,15 @@ constexpr int kHostEscPress   = 332;
 constexpr int kHostEscHold    = 338;
 constexpr int kHostEscRelease = 342;
 constexpr int kHostEscVerify  = 348;
-// The two input windows, last because they are the only phases that leave a window other than
-// the browser on screen; each asserts that it opens (the browser itself has no text entry) and
-// holds long enough to be photographed.
-constexpr int kInputDirectShot = 354;
-constexpr int kInputDirectHold = 355;
-// The typing is preceded by a click on the address box, as a player focuses it: the field's own
-// focus is not assumed, since a stale Escape release from the hosting phases blurs it.
-constexpr int kInputClickMove       = 356;   // kInputDirectHold + 1, since the counter advances by one after a break
-constexpr int kInputClickDown       = 362;
-constexpr int kInputClickUp         = 366;
-constexpr int kInputFocusVerify     = 370;
-constexpr int kInputTypePost        = 371;
-constexpr int kInputTypeCharsVerify = 372;
-constexpr int kInputTypeBackPost    = 373;
-constexpr int kInputTypeVerify      = 374;
-// Session settings, step two of hosting and the only caller of HostWithSave: reached by pressing
-// Next on the hosting window and by nothing else (no dev auto-open for it), so these phases drive
-// the real path. The Host button itself is never pressed: it would leave the rig hosting.
-constexpr int kSessOpen       = 391;
-constexpr int kSessNextMove   = 399;
-constexpr int kSessNextDown   = 405;
-constexpr int kSessNextUp     = 409;
-constexpr int kSessVerify     = 417;
-constexpr int kSessShotHold   = 418;
-constexpr int kSessWarnHold   = 419;   // the version warning, held for the eye; then Next again
-constexpr int kSessLockMove   = 425;
-constexpr int kSessLockDown   = 431;
-constexpr int kSessLockUp     = 435;
-constexpr int kSessLockVerify = 443;
-constexpr int kSessLockHold   = 444;
-constexpr int kSessBackMove   = 451;
-constexpr int kSessBackDown   = 457;
-constexpr int kSessBackUp     = 461;
-constexpr int kSessBackVerify = 469;
 
-// The forced offset for the positive control, far past any real extent: a getter that returns it
-// unchanged echoes the request rather than reading Slate.
-constexpr float    kHugeOffset   = 1.0e6f;
-constexpr uint64_t kRowWaitMs    = 30000;  // rows arrive over HTTP; 30 s covers a cold fetch at the 5 s cadence
-constexpr uint64_t kTypeWaitMs   = 5000;   // how long posted keys may take to reach the field before the verdict is FAIL
 constexpr uint64_t kWindowWaitMs = 15000;  // how long a null active window is a WAIT, not a fault
 
-// The precondition takes two terms: an empty UScrollBox one tick after Show() reports offsetOfEnd
-// = 1.0 (measured), so a positive maximum does not imply content. Rows answers "is there content";
-// overflow answers "is there anywhere to go", at one whole row rather than > 0. The viewport holds
-// ~8 rows at 1920x1080, so 12 overflow it at any plausible size.
-constexpr int   kMinRows     = 12;
-constexpr float kMinOverflow = 64.f;   // == kRowH: one whole row past the viewport
 
 int g_selfCheckStep     = -1;  // -1 = idle; the dev scrim self-check's phase counter
-int g_scrimOutside      = -1;  // -1 = not sampled, never a negative (an unrun phase is not a NO)
-int g_scrimInsideWindow = -1;
-// Password length sampled before the lock click, so the verify step knows whether a mint was due
-// (the box was empty) or keeping the value is the right outcome.
-int g_lockPwLenBefore   = 0;
-// And whether the lock was already on: a click on an already-locked row is a no-op by design,
-// indistinguishable from a dead click without this.
-bool g_lockWasLockedBefore = false;
 
-// ---- scroll-probe state ----
-// Every reading starts at a value no measurement can produce, so an unrun phase is
-// distinguishable from one that read zero, which is a legitimate answer to three of these.
 uint64_t g_windowWaitStartMs = 0;
-uint64_t g_scrollWaitStartMs = 0;
 uint64_t g_holdUntilMs       = 0;
-// The Join by IP address as the typing phase found it, so the expected text is the prefill plus
-// what was typed rather than a literal.
-std::string g_typePrefill;
-// The session phase has seen the version warning in THIS run. A gate, unlike the other per-run
-// values here, which their own phase overwrites before reading: so Arm resets it.
-bool     g_sessWarned        = false;
-float    g_endAtRest         = -1.f;   // GetScrollOffsetOfEnd -- the max offset that exists
-float    g_offAtRest         = -1.f;
-float    g_offAfterBig       = -1.f;
-float    g_offAfterZero      = -1.f;
-float    g_fracAtRest        = -1.f;   // GetViewOffsetFraction -- where the view ACTUALLY is
-float    g_fracAfterBig      = -1.f;
-float    g_wheelPre          = -1.f;   // ScrollOffset: the REQUEST, kept only as context
-float    g_wheelPost         = -1.f;
-float    g_fracWheelPre      = -1.f;   // the verdict rides on these two
-float    g_fracWheelPost     = -1.f;
-int      g_listHovered       = -1;   // the cursor is inside the list's rect (1) or not (0)
-int      g_rowsSeen          = -1;
-bool     g_controlPassed     = false;
 int      g_closeHovered      = -1;   // -1 = not sampled; an unrun phase is not a NO
-// Whether the cursor sits inside a widget's rect, in the space the rects are read in: the harness's own check that an
-// aim landed. No screen asks it; the screens take their clicks and hovers as engine events.
-int CursorInside(void* w) {
-    long hx = 0, hy = 0;
-    return ui::native_screen::CursorInWidgetSpace(hx, hy) && ui::native_screen::WidgetContains(w, hx, hy) ? 1 : 0;
-}
 
 // UWidget::GetDesiredSize, the non-visual proof that a hand-built widget lays out at all;
 // resolved lazily, since this runs only inside a dev self-check.
@@ -225,24 +120,28 @@ ue_wrap::FVector2D DesiredSizeOf(void* widget) {
     return v;
 }
 
-// The four fields that decide whether a wheel event moves a UScrollBox; the box is hand-spawned,
-// so each is whatever the CDO carries. ConsumeMouseWheel=Never, a zero multiplier and a
-// Horizontal orientation each produce "the wheel did nothing" and are indistinguishable without
-// this.
-void LogWheelFields(void* list) {
-    const auto* base = reinterpret_cast<const uint8_t*>(list);
-    const uint8_t orientation = base[P::off::UScrollBox_Orientation];
-    const uint8_t consume     = base[P::off::UScrollBox_ConsumeMouseWheel];
-    const uint8_t animate     = base[P::off::UScrollBox_AnimateWheelScroll];
-    float mult = 0.f;
-    std::memcpy(&mult, base + P::off::UScrollBox_WheelScrollMult, sizeof(mult));
-    UE_LOGW("server_browser_native: scroll fields -- Orientation=%u (Vertical=1) "
-            "ConsumeMouseWheel=%u (WhenScrollingPossible=0 Always=1 Never=2) "
-            "AnimateWheelScrolling=%u WheelScrollMultiplier=%.3f",
-            orientation, consume, animate, mult);
+// What a phase file answered, applied to the counter: Advance and a fall out of the switch below both move it on by
+// one, a Jump sets it and the next tick runs that number.
+void Apply(const Move& m) {
+    switch (m.kind) {
+        case Move::Kind::Advance: ++g_selfCheckStep; break;
+        case Move::Kind::Hold: break;
+        case Move::Kind::End: g_selfCheckStep = -1; break;
+        case Move::Kind::Jump: g_selfCheckStep = m.to; break;
+    }
 }
 
 }  // namespace
+
+int CursorInside(void* w) {
+    long hx = 0, hy = 0;
+    return ui::native_screen::CursorInWidgetSpace(hx, hy) && ui::native_screen::WidgetContains(w, hx, hy) ? 1 : 0;
+}
+
+void MoveToClient(const Frame& f, int cx, int cy) {
+    POINT pt{cx, cy};
+    if (::ClientToScreen(static_cast<HWND>(f.hwnd), &pt)) ::SetCursorPos(pt.x, pt.y);
+}
 
 // Place the pointer at a point in Slate's absolute space, which is desktop pixels (measured: the
 // child table in native_screen's probe puts rows at desktop y 496..752 with the panel at
@@ -299,221 +198,18 @@ void Tick(void* scrim, void* list, void* exitBtn) {
         }
     }
 
-    auto moveTo = [&](int cx, int cy) {
-        POINT pt{cx, cy};
-        if (::ClientToScreen(hwnd, &pt)) ::SetCursorPos(pt.x, pt.y);
-    };
     const int w = cr.right - cr.left, h = cr.bottom - cr.top;
     const uint64_t nowMs = ::GetTickCount64();
+
+    // The scroll, scrim, Escape, input and hosting phases are their own files'; each answers what the counter does.
+    const Frame frame{scrim, list, exitBtn, hwnd, w, h, nowMs, g_holdUntilMs};
+    if (scroll::Owns(g_selfCheckStep)) { Apply(scroll::Run(g_selfCheckStep, frame)); return; }
+    if (scrim::Owns(g_selfCheckStep)) { Apply(scrim::Run(g_selfCheckStep, frame)); return; }
+    if (esc::Owns(g_selfCheckStep)) { Apply(esc::Run(g_selfCheckStep)); return; }
+    if (input::Owns(g_selfCheckStep)) { Apply(input::Run(g_selfCheckStep, frame)); return; }
+    if (session::Owns(g_selfCheckStep)) { Apply(session::Run(g_selfCheckStep, frame)); return; }
+
     switch (g_selfCheckStep) {
-        // ---- does the wheel scroll this widget at all ----
-        // Not a screenshot test: an unchanged capture is three-way ambiguous (the wheel never
-        // arrived, the box does not scroll, the capture beat Slate's layout). The offset is read
-        // back instead, and a positive control runs first so a green answer means something.
-        case kScrollWait:
-            // Holding: rows arrive over HTTP, so at Show() the list is empty and
-            // GetScrollOffsetOfEnd is legitimately 0. Wait for the content to overflow, the exact
-            // quantity the question needs.
-            if (!list) {
-                UE_LOGE("server_browser_native: SCROLL CONTROL SKIP -- no list widget");
-                g_selfCheckStep = kScrimMoveOut;
-                return;
-            }
-            if (!g_scrollWaitStartMs) g_scrollWaitStartMs = nowMs;
-            {
-                float end  = 0.f;
-                if (!U::ScrollOffsetOfEnd(list, end)) {
-                    UE_LOGE("server_browser_native: SCROLL CONTROL SKIP -- "
-                            "UScrollBox::GetScrollOffsetOfEnd did not resolve or did not "
-                            "call; the instrument is absent, not the behaviour");
-                    g_selfCheckStep = kScrimMoveOut;
-                    return;
-                }
-                const int rows = ui::server_browser_rows::ShownRows();
-                if (rows >= kMinRows && end >= kMinOverflow) break;   // both terms -- proceed
-                if (nowMs - g_scrollWaitStartMs >= kRowWaitMs) {
-                    g_rowsSeen = rows;
-                    UE_LOGE("server_browser_native: SCROLL CONTROL SKIP -- after %llu ms "
-                            "the list still has rows=%d (want %d) and overflow=%.1f (want "
-                            "%.0f). With nothing past the viewport there is nowhere to "
-                            "scroll and the wheel question is not askable. Seed rows "
-                            "first: put a master with rows on it in net.master_custom (the env "
-                            "twin is VOTVCOOP_NET_MASTER_CUSTOM).",
-                            static_cast<unsigned long long>(kRowWaitMs), rows, kMinRows,
-                            static_cast<double>(end), static_cast<double>(kMinOverflow));
-                    g_selfCheckStep = kScrimMoveOut;
-                }
-            }
-            return;   // HOLDING: do not advance the counter
-        case kScrollProbe:
-            g_rowsSeen = ui::server_browser_rows::ShownRows();
-            U::ScrollOffset(list, g_offAtRest);
-            U::ScrollOffsetOfEnd(list, g_endAtRest);
-            U::ViewOffsetFraction(list, g_fracAtRest);
-            LogWheelFields(list);
-            UE_LOGW("server_browser_native: scroll at rest -- rows=%d offset=%.1f "
-                    "offsetOfEnd=%.1f viewFraction=%.4f",
-                    g_rowsSeen, g_offAtRest, g_endAtRest, g_fracAtRest);
-            break;
-        case kScrollSetBig:
-            // The positive control: ask for an offset far past the end. About offsetOfEnd means
-            // Slate clamped it and the getter reads real state; about kHugeOffset means the getter
-            // echoes the request (blind); 0 means the box refused to move.
-            U::SetScrollOffset(list, kHugeOffset);
-            break;
-        case kScrollReadBig: {
-            // The verdict is the view fraction, not the offset: GetScrollOffset echoes the request
-            // (measured on an empty box and on 30 rows of real overflow), while
-            // GetViewOffsetFraction reads the scrollbar's own post-layout distance from the top.
-            // The offset is logged as the request it is.
-            U::ScrollOffset(list, g_offAfterBig);
-            U::ViewOffsetFraction(list, g_fracAfterBig);
-            const bool moved = g_fracAfterBig - g_fracAtRest > 0.1f;
-            g_controlPassed  = moved && g_endAtRest > 0.f;
-            if (g_controlPassed)
-                UE_LOGW("server_browser_native: SCROLL CONTROL PASS -- a forced offset "
-                        "moved the view fraction %.4f -> %.4f over a maximum of %.1f (so "
-                        "the content is %.1f), so this widget DOES scroll and "
-                        "GetViewOffsetFraction reads real state. (GetScrollOffset returned "
-                        "%.1f for a request of %.0f -- it echoes the request, which is why "
-                        "it is not the verdict.) The capture below should show the list at "
-                        "the BOTTOM.",
-                        g_fracAtRest, g_fracAfterBig, g_endAtRest,
-                        g_fracAfterBig > 0.f ? g_endAtRest / g_fracAfterBig : 0.f,
-                        g_offAfterBig, kHugeOffset);
-            else
-                UE_LOGE("server_browser_native: SCROLL CONTROL FAIL -- a forced offset of "
-                        "%.0f left the view fraction at %.4f (was %.4f) with a maximum of "
-                        "%.1f. The box did not move when told to, so a wheel that moves "
-                        "nothing would be uninterpretable.",
-                        kHugeOffset, g_fracAfterBig, g_fracAtRest, g_endAtRest);
-            g_holdUntilMs = nowMs + kShotHoldMs;
-            break;
-        }
-        case kScrollHoldA:
-            if (nowMs < g_holdUntilMs) return;   // HOLDING: give the capture poll a window
-            break;
-        case kScrollSetZero:
-            U::SetScrollOffset(list, 0.f);
-            if (!g_controlPassed) {
-                UE_LOGE("server_browser_native: WHEEL VERDICT SKIPPED -- the control did "
-                        "not pass, so no wheel result could be read either way");
-                // Jump, but only after the same hold every other verdict gets: without it the scrim
-                // and ESC phases run within ~250 ms and ESC closes the screen before the capture
-                // poll arrives.
-                g_holdUntilMs = nowMs + kShotHoldMs;
-                g_selfCheckStep = kScrollHoldB;
-                return;
-            }
-            break;
-        case kScrollMoveCur:
-            U::ScrollOffset(list, g_offAfterZero);
-            moveTo(w / 2, h / 2);   // the list occupies the middle of the window
-            break;
-        case kScrollWheelPre:
-            // Ask whether the cursor is over the list before blaming the wheel: a false here means
-            // the notches went somewhere else, a different finding from "the box ignores the
-            // wheel". By geometry: Slate's IsHovered read 0 for this list, a UScrollBox, whatever
-            // the pointer did, and a run whose four notches did scroll it read hovered=0.
-            g_listHovered = CursorInside(list);
-            U::ScrollOffset(list, g_wheelPre);
-            U::ViewOffsetFraction(list, g_fracWheelPre);
-            UE_LOGW("server_browser_native: injecting wheel notches at the list centre "
-                    "(hovered=%d, viewFraction before=%.4f, request field=%.1f)",
-                    g_listHovered, g_fracWheelPre, g_wheelPre);
-            ::mouse_event(MOUSEEVENTF_WHEEL, 0, 0, static_cast<DWORD>(-WHEEL_DELTA), 0);
-            break;
-        case kScrollNotch2:
-        case kScrollNotch3:
-        case kScrollNotch4:
-            // Four notches over eight ticks, not four in one: a real hand spaces them, and one
-            // notch may sit inside a settling read's tolerance.
-            ::mouse_event(MOUSEEVENTF_WHEEL, 0, 0, static_cast<DWORD>(-WHEEL_DELTA), 0);
-            break;
-        case kScrollReadPost: {
-            U::ScrollOffset(list, g_wheelPost);
-            U::ViewOffsetFraction(list, g_fracWheelPost);
-            const float delta = g_fracWheelPost - g_fracWheelPre;
-            // A verdict on movement, not direction: which sign a negative WHEEL_DELTA produces here
-            // is unmeasured, and the question is whether the wheel reaches the widget at all. The
-            // threshold is one row, as a share of what the view fraction measures: the CONTENT, not
-            // the travel. The forced control shows which -- the offset's maximum, the travel, reads
-            // as g_fracAfterBig rather than 1 -- so the content is the travel over that fraction. A
-            // row as a share of the travel (this check's first form) is larger by content/travel,
-            // and it read four notches that moved two rows of a 12-row list as less than one.
-            const float content = g_fracAfterBig > 0.f ? g_endAtRest / g_fracAfterBig : 0.f;
-            const float oneRow = content > 0.f ? kMinOverflow / content : 1.f;
-            if (std::fabs(delta) >= oneRow)
-                UE_LOGW("server_browser_native: WHEEL VERDICT YES -- four notches moved "
-                        "the view fraction %.4f -> %.4f (delta %+.4f, one row = %.4f, "
-                        "hovered=%d). The wheel reaches this widget and scrolls it.",
-                        g_fracWheelPre, g_fracWheelPost, delta, oneRow, g_listHovered);
-            else if (g_listHovered == 0)
-                UE_LOGE("server_browser_native: WHEEL VERDICT NO -- view fraction %.4f -> "
-                        "%.4f, but the cursor was not over the list, so the notches were not "
-                        "delivered there. This is a harness fault, not a widget answer.",
-                        g_fracWheelPre, g_fracWheelPost);
-            else
-                UE_LOGE("server_browser_native: WHEEL VERDICT NO -- the cursor was over "
-                        "the list (hovered=%d) and the box provably scrolls (the forced "
-                        "offset moved it to %.4f), yet four notches moved the view "
-                        "fraction only %.4f -> %.4f (delta %+.4f, one row = %.4f). The "
-                        "wheel does not reach this widget: read the scroll-fields line "
-                        "above, then section 8c.-1's T0 row -- no step prices this.",
-                        g_listHovered, g_fracAfterBig, g_fracWheelPre, g_fracWheelPost,
-                        delta, oneRow);
-            g_holdUntilMs = nowMs + kShotHoldMs;
-            break;
-        }
-        case kScrollHoldB:
-            if (nowMs < g_holdUntilMs) return;   // HOLDING
-            g_selfCheckStep = kScrimMoveOut;     // the next phase, by either route in
-            return;
-        // ---- the scrim ----
-        case kScrimMoveOut:  // OUTSIDE the window: far left, over the menu's own button column.
-            moveTo(w / 12, h * 3 / 4);
-            break;
-        case kScrimSampleOut:
-            g_scrimOutside = CursorInside(scrim);
-            break;
-        case kScrimMoveIn:  // INSIDE the window, where the list is.
-            moveTo(w / 2, h / 2);
-            break;
-        case kScrimSampleIn:
-            g_scrimInsideWindow = CursorInside(scrim);
-            if (g_scrimOutside == 1)
-                UE_LOGW("server_browser_native: SCRIM SELFTEST PASS -- the scrim's rect holds the cursor "
-                        "OUTSIDE the window (%d) so it spans the screen and absorbs a stray "
-                        "click; inside-the-window reading %d (the window's own widgets sit "
-                        "above it, so either value is consistent there).",
-                        g_scrimOutside, g_scrimInsideWindow);
-            else
-                UE_LOGE("server_browser_native: SCRIM SELFTEST FAIL -- outside=%d inside=%d. The "
-                        "scrim does NOT cover the screen, so a click that misses the window "
-                        "reaches VOTV's own menu buttons underneath.",
-                        g_scrimOutside, g_scrimInsideWindow);
-            break;
-        case kEscPress:
-            // ESC: synthesize a real key so the production reader (the window messages the screen's
-            // release edge comes from) answers, not a direct Hide(). Press and hold across ticks. This
-            // line deliberately does not contain the string the runner asserts on, or the runner's
-            // find() would match it and report a pass on a failure.
-            UE_LOGW("server_browser_native: ESC SELFTEST -- holding VK_ESCAPE for several ticks; "
-                    "the close line below is the only evidence that counts");
-            ::keybd_event(VK_ESCAPE, 0, 0, 0);
-            break;
-        case kEscObserve: {
-            // Sample what the window procedure recorded, mid-hold, so "did not close" can tell a key
-            // that never reached the window from a screen or Hide() that failed to act.
-            uint32_t press = 0;
-            UE_LOGW("server_browser_native: ESC held -- the window's Escape reads %s at this tick, which is "
-                    "what the screen's release edge comes from",
-                    ui::native_keys::EscapeDown(press) ? "DOWN" : "UP");
-            break;
-        }
-        case kEscRelease:
-            ::keybd_event(VK_ESCAPE, 0, KEYEVENTF_KEYUP, 0);
-            break;
         case kReopen:
             // ESC has closed the screen; re-open it through the public Open(), the MULTIPLAYER
             // button's call, so Back is driven against a screen that came up the ordinary way.
@@ -822,301 +518,6 @@ void Tick(void* scrim, void* list, void* exitBtn) {
             // phase that hands over breaks.
             break;
         }
-        case kInputDirectShot: {
-            if (!ui::browser_input_screens::IsOpen()) {
-                UE_LOGE("server_browser_native: INPUT DIRECT FAIL -- the direct-connect window "
-                        "did not open, so there is no way to connect by address at all. With "
-                        "no text entry in the browser this window IS the capability.");
-                g_selfCheckStep = -1;
-                return;
-            }
-            UE_LOGW("server_browser_native: INPUT DIRECT PASS -- the direct-connect window "
-                    "opened, prefilled and focused. This is where an address is typed; the "
-                    "browser itself has no text entry.");
-            g_holdUntilMs = nowMs + kShotHoldMs;
-            break;
-        }
-        case kInputDirectHold:
-            // Holding: a window for the rig's 3 s capture poll. Returning without advancing is how
-            // every hold here works; the counter increments after the switch.
-            if (nowMs < g_holdUntilMs) return;
-            break;   // the click and typing phases below act on this same window
-        case kInputClickMove: {
-            // Focus the address box the way a player does, with a click: the field's own focus is not
-            // assumed. The hosting phases' Escape release can land just after this window opens and
-            // blur the field, so whether it was still focused is logged for the run to show.
-            namespace BIS = ui::browser_input_screens;
-            UE_LOGW("server_browser_native: INPUT TYPE -- the address field is %s before the click "
-                    "(unfocused means a stray Escape release blurred it)",
-                    BIS::FieldFocused(BIS::Kind::DirectConnect) ? "focused" : "NOT focused");
-            void* box = BIS::FieldBox(BIS::Kind::DirectConnect);
-            ue_wrap::FVector2D tl{}, sz{};
-            if (!box || !U::WidgetScreenRect(box, tl, sz) || sz.X < 1.f) {
-                UE_LOGE("server_browser_native: INPUT TYPE FAIL -- the address box %s, so it cannot "
-                        "be clicked.", box ? "has no readable rect" : "does not exist");
-                g_selfCheckStep = -1;
-                return;
-            }
-            PlaceCursorOnAbsolute(tl.X + sz.X * 0.5f, tl.Y + sz.Y * 0.5f);
-            break;
-        }
-        case kInputClickDown:
-            ::mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
-            break;
-        case kInputClickUp:
-            ::mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
-            g_holdUntilMs = nowMs + kTypeWaitMs;
-            break;
-        case kInputFocusVerify:
-            if (ui::browser_input_screens::FieldFocused(ui::browser_input_screens::Kind::DirectConnect))
-                break;
-            if (nowMs < g_holdUntilMs) return;
-            UE_LOGE("server_browser_native: INPUT TYPE FAIL -- the field did not take focus from a "
-                    "click, so typed characters have nowhere to go.");
-            ui::browser_input_screens::Close();
-            g_selfCheckStep = kInputTypeVerify;   // past the typing steps
-            break;
-        case kInputTypePost: {
-            // Real window messages, the way a keyboard delivers them, so the whole route is measured:
-            // the window procedure seam, then the focused native field. The characters and the
-            // Backspace go in two steps, each verified, so a passing verdict proves both arrived.
-            g_typePrefill = ui::browser_input_screens::FieldText(
-                ui::browser_input_screens::Kind::DirectConnect);
-            namespace GW = coop::dev::game_window;
-            if (!(GW::PostChar(L'1') && GW::PostChar(L'.') && GW::PostChar(L'2'))) {
-                UE_LOGE("server_browser_native: INPUT TYPE FAIL -- there is no game window to post "
-                        "the keys to.");
-                g_selfCheckStep = -1;
-                return;
-            }
-            g_holdUntilMs = nowMs + kTypeWaitMs;
-            break;
-        }
-        case kInputTypeCharsVerify: {
-            const std::string want = g_typePrefill + "1.2";
-            const std::string got = ui::browser_input_screens::FieldText(
-                ui::browser_input_screens::Kind::DirectConnect);
-            // Ready when the field holds the expected text; until then the keys are still in the
-            // window's queue, bounded so a seam that never delivers them ends in a verdict.
-            if (got != want && nowMs < g_holdUntilMs) return;
-            if (got != want) {
-                UE_LOGE("server_browser_native: INPUT TYPE FAIL -- the characters did not arrive: "
-                        "read '%s', expected '%s' after posting \"1.2\" to the game window. No key "
-                        "reaches a native text field, so no address can be typed.",
-                        got.c_str(), want.c_str());
-                ui::browser_input_screens::Close();
-                g_selfCheckStep = kInputTypeVerify;   // past the Backspace steps
-            }
-            break;
-        }
-        case kInputTypeBackPost:
-            if (!coop::dev::game_window::PostKeyPress(VK_BACK)) {
-                UE_LOGE("server_browser_native: INPUT TYPE FAIL -- there is no game window to post "
-                        "the Backspace to.");
-                g_selfCheckStep = -1;
-                return;
-            }
-            g_holdUntilMs = nowMs + kTypeWaitMs;
-            break;
-        case kInputTypeVerify: {
-            const std::string want = g_typePrefill + "1.";
-            const std::string got = ui::browser_input_screens::FieldText(
-                ui::browser_input_screens::Kind::DirectConnect);
-            if (got != want && nowMs < g_holdUntilMs) return;
-            if (got == want)
-                UE_LOGW("server_browser_native: INPUT TYPE PASS -- \"1.2\" and a Backspace posted to "
-                        "the game window left the direct-connect address field at its prefill plus "
-                        "\"1.\".");
-            else
-                UE_LOGE("server_browser_native: INPUT TYPE FAIL -- the Backspace did not arrive: "
-                        "read '%s', expected '%s' after the characters had arrived.",
-                        got.c_str(), want.c_str());
-            // Put the input window away, so the phases below have a real Next button on the hosting window.
-            ui::browser_input_screens::Close();
-            break;
-        }
-        case kSessOpen:
-            ui::host_window_native::Open();
-            UE_LOGW("host_session_settings: SESSION -- reopened the hosting window to drive "
-                    "Next, the only door into step two");
-            break;
-        case kSessNextMove: {
-            void* n = ui::host_window_native::NextButton();
-            ue_wrap::FVector2D tl{}, sz{};
-            if (!ui::host_window_native::IsOpen() || !n ||
-                !U::WidgetScreenRect(n, tl, sz) || sz.X < 1.f) {
-                UE_LOGE("host_session_settings: SESSION SKIP -- the hosting window is %s and "
-                        "its Next button %s, so whether step two can be REACHED is "
-                        "UNMEASURED. That is not a pass: step two is the only caller of "
-                        "HostWithSave, so an unreachable one means nothing can be hosted.",
-                        ui::host_window_native::IsOpen() ? "open" : "CLOSED",
-                        n ? "has no readable rect" : "does not exist");
-                g_selfCheckStep = -1;
-                return;
-            }
-            PlaceCursorOnAbsolute(tl.X + sz.X * 0.5f, tl.Y + sz.Y * 0.5f);
-            UE_LOGW("host_session_settings: NEXT at desktop (%.0f,%.0f) %.0fx%.0f -- clicking it",
-                    tl.X, tl.Y, sz.X, sz.Y);
-            break;
-        }
-        case kSessNextDown:
-            ::mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
-            break;
-        case kSessNextUp:
-            ::mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
-            break;
-        case kSessVerify: {
-            // Both halves, as in the HOST LINK phase: step two up and step one gone; if step one
-            // were still showing, its Back would restore an index that is now ours.
-            const bool up   = ui::host_session_settings::IsOpen();
-            const bool gone = !ui::host_window_native::IsOpen();
-            // The selected save is of another game version: the first Next must stop at the warning
-            // and open nothing, and the second must go through. Seen once, then Next is pressed again.
-            if (!up && !g_sessWarned && ui::host_window_native::VersionWarningUp()) {
-                g_sessWarned = true;
-                UE_LOGW("host_window_native: VERSION WARNING PASS -- a real click on Next with a save "
-                        "of another game version selected opened nothing and raised the warning; "
-                        "pressing Next again");
-                g_holdUntilMs = nowMs + kShotHoldMs;
-                g_selfCheckStep = kSessWarnHold;   // set, not "minus one": the step before it is a hold too
-                return;
-            }
-            if (up && gone)
-                UE_LOGW("host_session_settings: SESSION PASS -- a real click on Next opened "
-                        "the session-settings window and closed the hosting one. The two-step "
-                        "hosting flow is walkable end to end.");
-            else
-                UE_LOGE("host_session_settings: SESSION FAIL -- after a real click on Next: "
-                        "settings open=%d, hosting window closed=%d. Both must be true.",
-                        up ? 1 : 0, gone ? 1 : 0);
-            if (!up) { g_selfCheckStep = -1; return; }
-            {
-                const std::string chosen = coop::net::master_slots::Selected().label;
-                const bool wantLine = chosen == coop::net::master_slots::kCustomLabel;
-                const std::optional<bool> line = ui::host_session_settings::MasterLineShown();
-                if (line.has_value() && *line == wantLine)
-                    UE_LOGW("host_session_settings: SESSION MASTER PASS -- the recap line is %s "
-                            "with '%s' chosen in the browser", wantLine ? "shown" : "hidden",
-                            chosen.c_str());
-                else
-                    UE_LOGE("host_session_settings: SESSION MASTER FAIL -- the recap line reads "
-                            "shown=%d (unread=%d) while '%s' is chosen and it must be %s",
-                            line.value_or(false) ? 1 : 0, line.has_value() ? 0 : 1, chosen.c_str(),
-                            wantLine ? "shown" : "hidden");
-            }
-            g_holdUntilMs = nowMs + kShotHoldMs;
-            break;
-        }
-        case kSessShotHold:
-            if (nowMs < g_holdUntilMs) return;
-            // Past the warning hold below: that state sits between this one and the lock phases.
-            g_selfCheckStep = kSessLockMove - 1;
-            return;
-        case kSessWarnHold:
-            if (nowMs < g_holdUntilMs) return;
-            g_selfCheckStep = kSessNextMove - 1;   // the second Next: "launch anyways"
-            return;
-        case kSessLockMove: {
-            void* row = ui::host_session_settings::LockRow();
-            ue_wrap::FVector2D tl{}, sz{};
-            if (!row || !U::WidgetScreenRect(row, tl, sz) || sz.Y < 1.f) {
-                UE_LOGE("host_session_settings: LOCK SKIP -- the \"Password required\" row %s, "
-                        "so whether the lock can be turned on is UNMEASURED",
-                        row ? "has no readable rect" : "does not exist");
-                g_selfCheckStep = -1;
-                return;
-            }
-            PlaceCursorOnAbsolute(tl.X + sz.X * 0.5f, tl.Y + sz.Y * 0.5f);
-            // The length before the click decides which claim the verify step can make: SetLocked
-            // mints only into an empty box, so on a rig that has hosted before the field is
-            // restored from the ini and this click mints nothing.
-            g_lockPwLenBefore = ui::host_session_settings::PasswordLength();
-            g_lockWasLockedBefore = ui::host_session_settings::Locked();
-            UE_LOGW("host_session_settings: LOCK row at desktop (%.0f,%.0f) %.0fx%.0f "
-                    "(locked=%d, password length=%d before) -- clicking it",
-                    tl.X, tl.Y, sz.X, sz.Y,
-                    ui::host_session_settings::Locked() ? 1 : 0, g_lockPwLenBefore);
-            break;
-        }
-        case kSessLockDown:
-            ::mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
-            break;
-        case kSessLockUp:
-            ::mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
-            break;
-        case kSessLockVerify: {
-            // Two claims, because the row lighting up is not the feature: the click both set the
-            // lock and minted a value, so a padlock over an empty box fails here rather than in
-            // front of a player. The length is asserted, never the characters, and the expected
-            // length is asked for, not written down here: a literal reported a working feature as
-            // broken when the mint was shortened.
-            const bool locked = ui::host_session_settings::Locked();
-            const int  len    = ui::host_session_settings::PasswordLength();
-            const int  want   = coop::net::lobby_password::kGeneratedLength;
-            const bool minted = (g_lockPwLenBefore == 0);
-            const int  expect = minted ? want : g_lockPwLenBefore;
-            // And the lock must have actually moved: without this term the no-mint arm passes a
-            // click that did nothing (a non-empty box with net.lobby_locked=1 opens already locked,
-            // and SetLocked returns at its first line), which is the arm every rig that has hosted
-            // before runs.
-            const bool turnedOn = !g_lockWasLockedBefore;
-            if (locked && turnedOn && len == expect)
-                UE_LOGW("host_session_settings: LOCK PASS -- a real click on \"Password "
-                        "required\" turned the lock on and %s. The host never has to invent "
-                        "one.", minted
-                            ? "minted a fresh password on the spot"
-                            : "KEPT the password already in the box (no mint was due -- the "
-                              "box was not empty, which is the documented behaviour)");
-            else
-                UE_LOGE("host_session_settings: LOCK FAIL -- after a real press-release on the "
-                        "lock row: locked=%d (was %d), password length=%d, expected %d (%s). A "
-                        "lock with no secret behind it is a padlock that lies to the host; a "
-                        "lock that was already on measures nothing about the click.",
-                        locked ? 1 : 0, g_lockWasLockedBefore ? 1 : 0, len, expect,
-                        minted ? "a fresh mint was due" : "the existing value should have been kept");
-            g_holdUntilMs = nowMs + kShotHoldMs;
-            break;
-        }
-        case kSessLockHold:
-            if (nowMs < g_holdUntilMs) return;
-            break;
-        case kSessBackMove: {
-            void* b = ui::host_session_settings::BackButton();
-            ue_wrap::FVector2D tl{}, sz{};
-            if (!b || !U::WidgetScreenRect(b, tl, sz) || sz.X < 1.f) {
-                UE_LOGE("host_session_settings: SESSION BACK SKIP -- the Back button %s. With "
-                        "no X on any of these windows it is the only POINTER way out, so this "
-                        "is not a pass.", b ? "has no readable rect" : "does not exist");
-                g_selfCheckStep = -1;
-                return;
-            }
-            PlaceCursorOnAbsolute(tl.X + sz.X * 0.5f, tl.Y + sz.Y * 0.5f);
-            break;
-        }
-        case kSessBackDown:
-            ::mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
-            break;
-        case kSessBackUp:
-            ::mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
-            break;
-        case kSessBackVerify: {
-            // Back goes to step one, not the main menu, and that is the whole claim; restoring the
-            // switcher index alone is not enough, since the hosting window tracks its own shown
-            // flag, so this asserts the flag and the index agree.
-            const bool ours = ui::host_session_settings::IsOpen();
-            const bool back = ui::host_window_native::IsOpen();
-            if (!ours && back)
-                UE_LOGW("host_session_settings: SESSION BACK PASS -- Back closed step two and "
-                        "returned to step one, which is live again (not merely re-indexed).");
-            else
-                UE_LOGE("host_session_settings: SESSION BACK FAIL -- settings still open=%d, "
-                        "hosting window live=%d. Back must land the player back on step one "
-                        "with that window listening, or the flow is one-way.",
-                        ours ? 1 : 0, back ? 1 : 0);
-            ui::host_window_native::Close();
-            g_selfCheckStep = -1;
-            return;
-        }
         default:
             break;
     }
@@ -1125,7 +526,7 @@ void Tick(void* scrim, void* list, void* exitBtn) {
 
 void Arm() {
     g_selfCheckStep = 0;
-    g_sessWarned = false;
+    session::Reset();
 }
 
 }  // namespace ui::server_browser_selftest

@@ -1,0 +1,240 @@
+// ui/server_browser_selftest_scroll.cpp -- see ui/server_browser_selftest_scroll.h.
+
+#include "ui/server_browser_selftest_scroll.h"
+
+#include "ui/server_browser_rows.h"           // ShownRows -- the rows the list must hold
+#include "ui/server_browser_selftest_scrim.h"  // scrim::kScrimMoveOut -- where a skipped probe hands over
+
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/engine/umg_build.h"
+
+#include <windows.h>
+
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+
+namespace ui::server_browser_selftest::scroll {
+namespace {
+
+namespace U = ue_wrap::umg;
+namespace P = ue_wrap::profile;
+
+// The forced offset for the positive control, far past any real extent: a getter that returns it
+// unchanged echoes the request rather than reading Slate.
+constexpr float    kHugeOffset   = 1.0e6f;
+// The precondition takes two terms: an empty UScrollBox one tick after Show() reports offsetOfEnd
+// = 1.0 (measured), so a positive maximum does not imply content. Rows answers "is there content";
+// overflow answers "is there anywhere to go", at one whole row rather than > 0. The viewport holds
+// ~8 rows at 1920x1080, so 12 overflow it at any plausible size.
+constexpr int   kMinRows     = 12;
+constexpr float kMinOverflow = 64.f;   // == kRowH: one whole row past the viewport
+
+// Every reading starts at a value no measurement can produce, so an unrun phase is
+// distinguishable from one that read zero, which is a legitimate answer to three of these.
+uint64_t g_scrollWaitStartMs = 0;
+float    g_endAtRest         = -1.f;   // GetScrollOffsetOfEnd -- the max offset that exists
+float    g_offAtRest         = -1.f;
+float    g_offAfterBig       = -1.f;
+float    g_offAfterZero      = -1.f;
+float    g_fracAtRest        = -1.f;   // GetViewOffsetFraction -- where the view ACTUALLY is
+float    g_fracAfterBig      = -1.f;
+float    g_wheelPre          = -1.f;   // ScrollOffset: the REQUEST, kept only as context
+float    g_wheelPost         = -1.f;
+float    g_fracWheelPre      = -1.f;   // the verdict rides on these two
+float    g_fracWheelPost     = -1.f;
+int      g_listHovered       = -1;   // the cursor is inside the list's rect (1) or not (0)
+int      g_rowsSeen          = -1;
+bool     g_controlPassed     = false;
+
+// The four fields that decide whether a wheel event moves a UScrollBox; the box is hand-spawned,
+// so each is whatever the CDO carries. ConsumeMouseWheel=Never, a zero multiplier and a
+// Horizontal orientation each produce "the wheel did nothing" and are indistinguishable without
+// this.
+void LogWheelFields(void* list) {
+    const auto* base = reinterpret_cast<const uint8_t*>(list);
+    const uint8_t orientation = base[P::off::UScrollBox_Orientation];
+    const uint8_t consume     = base[P::off::UScrollBox_ConsumeMouseWheel];
+    const uint8_t animate     = base[P::off::UScrollBox_AnimateWheelScroll];
+    float mult = 0.f;
+    std::memcpy(&mult, base + P::off::UScrollBox_WheelScrollMult, sizeof(mult));
+    UE_LOGW("server_browser_native: scroll fields -- Orientation=%u (Vertical=1) "
+            "ConsumeMouseWheel=%u (WhenScrollingPossible=0 Always=1 Never=2) "
+            "AnimateWheelScrolling=%u WheelScrollMultiplier=%.3f",
+            orientation, consume, animate, mult);
+}
+
+}  // namespace
+
+Move Run(int step, const Frame& f) {
+    void* const list = f.list;
+    const uint64_t nowMs = f.nowMs;
+    uint64_t& holdUntilMs = f.holdUntilMs;
+    switch (step) {
+        // ---- does the wheel scroll this widget at all ----
+        // Not a screenshot test: an unchanged capture is three-way ambiguous (the wheel never
+        // arrived, the box does not scroll, the capture beat Slate's layout). The offset is read
+        // back instead, and a positive control runs first so a green answer means something.
+        case kScrollWait:
+            // Holding: rows arrive over HTTP, so at Show() the list is empty and
+            // GetScrollOffsetOfEnd is legitimately 0. Wait for the content to overflow, the exact
+            // quantity the question needs.
+            if (!list) {
+                UE_LOGE("server_browser_native: SCROLL CONTROL SKIP -- no list widget");
+                return Jump(scrim::kScrimMoveOut);
+            }
+            if (!g_scrollWaitStartMs) g_scrollWaitStartMs = nowMs;
+            {
+                float end  = 0.f;
+                if (!U::ScrollOffsetOfEnd(list, end)) {
+                    UE_LOGE("server_browser_native: SCROLL CONTROL SKIP -- "
+                            "UScrollBox::GetScrollOffsetOfEnd did not resolve or did not "
+                            "call; the instrument is absent, not the behaviour");
+                    return Jump(scrim::kScrimMoveOut);
+                }
+                const int rows = ui::server_browser_rows::ShownRows();
+                if (rows >= kMinRows && end >= kMinOverflow) break;   // both terms -- proceed
+                if (nowMs - g_scrollWaitStartMs >= kRowWaitMs) {
+                    g_rowsSeen = rows;
+                    UE_LOGE("server_browser_native: SCROLL CONTROL SKIP -- after %llu ms "
+                            "the list still has rows=%d (want %d) and overflow=%.1f (want "
+                            "%.0f). With nothing past the viewport there is nowhere to "
+                            "scroll and the wheel question is not askable. Seed rows "
+                            "first: put a master with rows on it in net.master_custom (the env "
+                            "twin is VOTVCOOP_NET_MASTER_CUSTOM).",
+                            static_cast<unsigned long long>(kRowWaitMs), rows, kMinRows,
+                            static_cast<double>(end), static_cast<double>(kMinOverflow));
+                    return Jump(scrim::kScrimMoveOut);
+                }
+            }
+            return Hold();   // HOLDING: do not advance the counter
+        case kScrollProbe:
+            g_rowsSeen = ui::server_browser_rows::ShownRows();
+            U::ScrollOffset(list, g_offAtRest);
+            U::ScrollOffsetOfEnd(list, g_endAtRest);
+            U::ViewOffsetFraction(list, g_fracAtRest);
+            LogWheelFields(list);
+            UE_LOGW("server_browser_native: scroll at rest -- rows=%d offset=%.1f "
+                    "offsetOfEnd=%.1f viewFraction=%.4f",
+                    g_rowsSeen, g_offAtRest, g_endAtRest, g_fracAtRest);
+            break;
+        case kScrollSetBig:
+            // The positive control: ask for an offset far past the end. About offsetOfEnd means
+            // Slate clamped it and the getter reads real state; about kHugeOffset means the getter
+            // echoes the request (blind); 0 means the box refused to move.
+            U::SetScrollOffset(list, kHugeOffset);
+            break;
+        case kScrollReadBig: {
+            // The verdict is the view fraction, not the offset: GetScrollOffset echoes the request
+            // (measured on an empty box and on 30 rows of real overflow), while
+            // GetViewOffsetFraction reads the scrollbar's own post-layout distance from the top.
+            // The offset is logged as the request it is.
+            U::ScrollOffset(list, g_offAfterBig);
+            U::ViewOffsetFraction(list, g_fracAfterBig);
+            const bool moved = g_fracAfterBig - g_fracAtRest > 0.1f;
+            g_controlPassed  = moved && g_endAtRest > 0.f;
+            if (g_controlPassed)
+                UE_LOGW("server_browser_native: SCROLL CONTROL PASS -- a forced offset "
+                        "moved the view fraction %.4f -> %.4f over a maximum of %.1f (so "
+                        "the content is %.1f), so this widget DOES scroll and "
+                        "GetViewOffsetFraction reads real state. (GetScrollOffset returned "
+                        "%.1f for a request of %.0f -- it echoes the request, which is why "
+                        "it is not the verdict.) The capture below should show the list at "
+                        "the BOTTOM.",
+                        g_fracAtRest, g_fracAfterBig, g_endAtRest,
+                        g_fracAfterBig > 0.f ? g_endAtRest / g_fracAfterBig : 0.f,
+                        g_offAfterBig, kHugeOffset);
+            else
+                UE_LOGE("server_browser_native: SCROLL CONTROL FAIL -- a forced offset of "
+                        "%.0f left the view fraction at %.4f (was %.4f) with a maximum of "
+                        "%.1f. The box did not move when told to, so a wheel that moves "
+                        "nothing would be uninterpretable.",
+                        kHugeOffset, g_fracAfterBig, g_fracAtRest, g_endAtRest);
+            holdUntilMs = nowMs + kShotHoldMs;
+            break;
+        }
+        case kScrollHoldA:
+            if (nowMs < holdUntilMs) return Hold();   // HOLDING: give the capture poll a window
+            break;
+        case kScrollSetZero:
+            U::SetScrollOffset(list, 0.f);
+            if (!g_controlPassed) {
+                UE_LOGE("server_browser_native: WHEEL VERDICT SKIPPED -- the control did "
+                        "not pass, so no wheel result could be read either way");
+                // Jump, but only after the same hold every other verdict gets: without it the scrim
+                // and ESC phases run within ~250 ms and ESC closes the screen before the capture
+                // poll arrives.
+                holdUntilMs = nowMs + kShotHoldMs;
+                return Jump(kScrollHoldB);
+            }
+            break;
+        case kScrollMoveCur:
+            U::ScrollOffset(list, g_offAfterZero);
+            MoveToClient(f, f.w / 2, f.h / 2);   // the list occupies the middle of the window
+            break;
+        case kScrollWheelPre:
+            // Ask whether the cursor is over the list before blaming the wheel: a false here means
+            // the notches went somewhere else, a different finding from "the box ignores the
+            // wheel". By geometry: Slate's IsHovered read 0 for this list, a UScrollBox, whatever
+            // the pointer did, and a run whose four notches did scroll it read hovered=0.
+            g_listHovered = CursorInside(list);
+            U::ScrollOffset(list, g_wheelPre);
+            U::ViewOffsetFraction(list, g_fracWheelPre);
+            UE_LOGW("server_browser_native: injecting wheel notches at the list centre "
+                    "(hovered=%d, viewFraction before=%.4f, request field=%.1f)",
+                    g_listHovered, g_fracWheelPre, g_wheelPre);
+            ::mouse_event(MOUSEEVENTF_WHEEL, 0, 0, static_cast<DWORD>(-WHEEL_DELTA), 0);
+            break;
+        case kScrollNotch2:
+        case kScrollNotch3:
+        case kScrollNotch4:
+            // Four notches over eight ticks, not four in one: a real hand spaces them, and one
+            // notch may sit inside a settling read's tolerance.
+            ::mouse_event(MOUSEEVENTF_WHEEL, 0, 0, static_cast<DWORD>(-WHEEL_DELTA), 0);
+            break;
+        case kScrollReadPost: {
+            U::ScrollOffset(list, g_wheelPost);
+            U::ViewOffsetFraction(list, g_fracWheelPost);
+            const float delta = g_fracWheelPost - g_fracWheelPre;
+            // A verdict on movement, not direction: which sign a negative WHEEL_DELTA produces here
+            // is unmeasured, and the question is whether the wheel reaches the widget at all. The
+            // threshold is one row, as a share of what the view fraction measures: the CONTENT, not
+            // the travel. The forced control shows which -- the offset's maximum, the travel, reads
+            // as g_fracAfterBig rather than 1 -- so the content is the travel over that fraction. A
+            // row as a share of the travel (this check's first form) is larger by content/travel,
+            // and it read four notches that moved two rows of a 12-row list as less than one.
+            const float content = g_fracAfterBig > 0.f ? g_endAtRest / g_fracAfterBig : 0.f;
+            const float oneRow = content > 0.f ? kMinOverflow / content : 1.f;
+            if (std::fabs(delta) >= oneRow)
+                UE_LOGW("server_browser_native: WHEEL VERDICT YES -- four notches moved "
+                        "the view fraction %.4f -> %.4f (delta %+.4f, one row = %.4f, "
+                        "hovered=%d). The wheel reaches this widget and scrolls it.",
+                        g_fracWheelPre, g_fracWheelPost, delta, oneRow, g_listHovered);
+            else if (g_listHovered == 0)
+                UE_LOGE("server_browser_native: WHEEL VERDICT NO -- view fraction %.4f -> "
+                        "%.4f, but the cursor was not over the list, so the notches were not "
+                        "delivered there. This is a harness fault, not a widget answer.",
+                        g_fracWheelPre, g_fracWheelPost);
+            else
+                UE_LOGE("server_browser_native: WHEEL VERDICT NO -- the cursor was over "
+                        "the list (hovered=%d) and the box provably scrolls (the forced "
+                        "offset moved it to %.4f), yet four notches moved the view "
+                        "fraction only %.4f -> %.4f (delta %+.4f, one row = %.4f). The "
+                        "wheel does not reach this widget: read the scroll-fields line "
+                        "above, then section 8c.-1's T0 row -- no step prices this.",
+                        g_listHovered, g_fracAfterBig, g_fracWheelPre, g_fracWheelPost,
+                        delta, oneRow);
+            holdUntilMs = nowMs + kShotHoldMs;
+            break;
+        }
+        case kScrollHoldB:
+            if (nowMs < holdUntilMs) return Hold();   // HOLDING
+            return Jump(scrim::kScrimMoveOut);          // the next phase, by either route in
+        default:
+            break;
+    }
+    return Advance();
+}
+
+}  // namespace ui::server_browser_selftest::scroll

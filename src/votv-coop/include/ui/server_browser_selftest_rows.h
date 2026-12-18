@@ -5,6 +5,8 @@
 
 #pragma once
 
+#include "ui/server_browser_selftest_phase.h"   // kShotHoldMs, PlaceCursorOnAbsolute
+
 #include <cstdint>
 
 namespace ui::server_browser_selftest {
@@ -28,12 +30,6 @@ constexpr int kSkinAimOther   = 191;
 constexpr int kSkinHoldOther  = 192;  // HOLDING -- wall clock
 constexpr int kSkinAimSelf    = 193;
 constexpr int kSkinHoldSelf   = 194;  // HOLDING -- wall clock
-
-constexpr uint64_t kShotHoldMs = 6000;   // mp.py polls the log every 3 s
-
-// Place the pointer at a point in Slate's absolute space (desktop pixels). Defined in
-// server_browser_selftest.cpp, which every aim of the ladder goes through.
-void PlaceCursorOnAbsolute(float absX, float absY);
 
 namespace rows {
 
