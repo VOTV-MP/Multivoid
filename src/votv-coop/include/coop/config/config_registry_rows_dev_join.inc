@@ -80,7 +80,7 @@ CFG_FLAG(join_at_host, "join_at_host", "dev", false, "VOTVCOOP_JOIN_AT_HOST",
 CFG_FLAG(rehost_rejoin, "rehost_rejoin", "dev", false, "VOTVCOOP_REHOST_REJOIN",
     "Drill (CLIENT): join the host again without restarting the game. At the main menu, with no "
     "session and no join in flight, a file named multivoid-rejoin.trigger beside the game exe is "
-    "deleted and net.peer:net.port dialed through the direct connect, once per file. The rig's "
+    "deleted and net.peer:net.port dialed through Join by IP, once per file. The rig's "
     "host-restart arm drops it when the relaunched host is up.")
 CFG_ENUM(join_abort, "join_abort", "dev", "off", "off|download|world",
     "VOTVCOOP_JOIN_ABORT",

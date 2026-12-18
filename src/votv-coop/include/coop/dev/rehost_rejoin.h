@@ -6,7 +6,7 @@
 // and its observers carry into the next session -- the case a relaunched client never reaches. Once
 // the new host is up the rig drops multivoid-rejoin.trigger beside the game exe; at the menu, with
 // no session running and no join in flight, the drill deletes the file and dials net.peer:net.port
-// through the browser's own direct connect, so the second join is the one a player makes by hand.
+// through the browser's own Join by IP, so the second join is the one a player makes by hand.
 
 #pragma once
 

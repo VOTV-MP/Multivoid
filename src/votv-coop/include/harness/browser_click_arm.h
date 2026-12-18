@@ -7,7 +7,7 @@
 //
 //   BROWSER_OPEN=1           the MULTIPLAYER button: the update check and the thanks list go to the
 //                            chosen master, as a click's do
-//   TEST_CONNECT_DIRECT=h:p  the browser's direct connect
+//   TEST_CONNECT_DIRECT=h:p  the browser's Join by IP
 //   TEST_HOST_LOBBY=1        the test-only HostLobby primitive, which no button runs
 //   TEST_JOIN_LOBBY=<id>     a row's Connect through the chosen master, without the row's version check
 //   TEST_HOST_SAVE=<slot>    HostWithSave on an existing save, what the session window's Host runs
