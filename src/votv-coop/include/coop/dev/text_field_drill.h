@@ -3,15 +3,12 @@
 // Direct connect window the way a player does, walks the held pointer onto its address box (coop/dev/posted_click),
 // clicks it, posts "127.0.0.1:1" as window character messages (FAIL once none is left in the queue and the box still
 // differs) and, once the box reads that text back, posts one key or clicks OK:
-//   enter    Enter. PASS the moment the screen's confirm reads the typed text (TakeConfirm takes it: no connection
-//            starts). FAIL when the key-up has left the window's queue, a drain has begun since and no confirm came.
+//   enter    Enter. PASS the moment the screen's confirm reads the typed text (TakeConfirm takes it: no connection starts).
 //   escape   Escape. PASS once a screen has taken the press's release edge (ui/native_keys): the box no longer holds
 //            the keyboard, its text is what was typed, nothing was confirmed and the window is still open.
-//   ok       the pointer walked onto the OK button and clicked. PASS and FAIL as for enter, the FAIL decided once the
-//            click's button-up has left the window's queue and a drain has run since.
-//   tab      Tab. PASS once the second box (the password) holds the keyboard, takes "hunter2" as posted characters and
-//            reads it back with the first box unchanged; FAIL when the Tab's key-up has left the queue, a drain has begun
-//            since and the second box still lacks the keyboard.
+//   ok       the pointer walked onto the OK button and clicked. PASS as for enter.
+//   tab      Tab. PASS once the password box holds the keyboard and reads back "hunter2" typed into it, the first unchanged.
+// A FAIL is decided once the key-up (the click's button-up) has left the queue and a drain has begun since.
 // Ends on `rig: VERDICT text-field PASS|FAIL|INVALID` (INVALID: a wait on the window past its bound, or the menu rebuilt).
 // Red arms: `text_field_commit_off` leaves OnTextCommitted unbound (enter FAILs); `text_field_escape_take_off` leaves the
 // Escape press unrecorded, so the screen closes on its release (escape FAILs); `input_screens_bind_off` leaves the Back
