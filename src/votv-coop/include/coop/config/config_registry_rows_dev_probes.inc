@@ -411,16 +411,3 @@ CFG_FLAG(bury_trash_throw_refuse, "bury_trash_throw_refuse", "dev", false, "VOTV
     "Developer red arm of the bury drill's pile_fill arm: never set; the host. The host denies every client's throw of a carried trash "
     "clump as it denies one from a sender that does not hold the clump (the clump stays in the hold), so the hole stands and the "
     "client says 'rig: VERDICT bury-drill FAIL' at the host's mark of the refused throw.")
-CFG_INT(fname_mint_probe, "fname_mint_probe", "dev", 0, 0, 2, "VOTVCOOP_FNAME_MINT_PROBE",
-    "Measure (the HOST, never set in play): is the engine's FName constructor one call below Conv_StringToName's exec thunk? 1 -- "
-    "LIST, which calls nothing: on the first game-thread tick after the string library resolves, the host logs the thunk's first "
-    "128 bytes, lists the call and jump targets of the thunk and one level below (64 at most) with the call path and first 32 "
-    "bytes of each, and says which known FName constructor patterns match which candidate (every line flushed). Says `rig: "
-    "VERDICT fname-mint-probe DONE listed=<n> matched=<k>`, or INVALID when the thunk cannot be read. 2 -- CALL, with "
-    "fname_mint_probe_rva set: calls ONLY the function at that offset from the image base as FName(const wchar_t*, EFindName) "
-    "under SEH, compares its result with the ProcessEvent mint for five strings, and when it passes times it against the "
-    "ProcessEvent mint and runs it from a second thread beside the game thread. Says `rig: VERDICT fname-mint-probe DONE "
-    "candidates=1 pass=<0|1> rva=<hex>`. Calling a wrong function can kill the process.")
-CFG_STRING(fname_mint_probe_rva, "fname_mint_probe_rva", "dev", "", "VOTVCOOP_FNAME_MINT_PROBE_RVA", false,
-    "The function fname_mint_probe=2 calls, as a hex offset from the game image's base (the `rva=` of a LIST line). Empty: "
-    "the CALL phase says INVALID.")
