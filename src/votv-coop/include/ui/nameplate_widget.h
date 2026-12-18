@@ -4,8 +4,9 @@
 // The facts come from coop::nameplate (its Update projects each puppet's head, the distance fade and scale, the
 // occlusion, the health, the ping, the voice icon, the nick colour); this module is the view of them: a nick, the ping
 // and the voice badge on one row, the health bar under it, drawn by Slate in the game's own font with the system's faces
-// behind it. A plate is built the first time its slot is on screen, written only where a value changed (the position
-// every tick), collapsed when it has nothing to show, and dropped with the world it was built in. GAME THREAD only.
+// behind it. A plate is built the first time its slot is on screen (a build that fails is tried again after two seconds),
+// written only where a value changed (the position when it moved half a pixel), collapsed when it has nothing to show, and
+// dropped with the world it was built in, which the world identity announces. GAME THREAD only.
 
 #pragma once
 

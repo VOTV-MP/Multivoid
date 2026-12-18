@@ -26,6 +26,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -75,19 +76,38 @@ struct Plate {
     int pct = -1;                           // the bar's percent last written
     int icon = -1;                          // the voice badge last written
     uint32_t shown = 0;                     // ticks it was placed and visible since it was built
+    float posX = -1e9f, posY = -1e9f;       // the position last written; far off until the first placement
+    FVector2D size{};                       // Slate's last arranged size, read when the content changed; 0 = not read yet
+    bool sizeDirty = true;                  // the content changed since `size` was read
+    int sizeWait = 0;                       // ticks left before Slate has arranged the changed content
     ui::nameplate_bubble::State bubble;     // the chat bubble above the nick
     char nickText[coop::text::kNickBufBytes] = {};
     char pingText[24] = {};
 };
 
+// A plate that did not build is tried again after this long, and said once until one builds.
+constexpr uint64_t kBuildRetryMs = 2000;
+// A change to the position under this many pixels is not written.
+constexpr float kMovePx = 0.5f;
+
 Plate g_plates[kMaxSlots];
+uint64_t g_buildRetryMs[kMaxSlots] = {};    // per slot: the steady-clock time before which no build is tried
+bool g_buildSaid[kMaxSlots] = {};           // per slot: a failed build was logged and none has built since
 coop::nameplate::Snapshot g_snap;           // game thread only: too large to sit on the stack every tick
-void* g_world = nullptr;                    // the world the plates were built in (an identity, never dereferenced)
 float g_sizePref = 0.f;                     // the ui.scale row as last resolved; 0 = not read yet
 std::atomic<bool> g_sizePrefChanged{false}; // set by the row's subscriber; the next Tick takes it
+std::atomic<bool> g_worldChanged{false};    // set when the world changes; the next Tick forgets every plate
 
 // Game thread, through the config notifier: only the flag is stored.
 void OnSizePrefChanged() { g_sizePrefChanged.store(true, std::memory_order_release); }
+
+// Game thread, inside the world identity's refresh: only the flag is stored.
+void OnWorldChange() noexcept { g_worldChanged.store(true, std::memory_order_release); }
+
+uint64_t NowMs() {
+    return static_cast<uint64_t>(
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
+}
 
 // A plate's widget is gone from the engine's side or kept: forget it. The unpin is unconditional (gc_pin.h), and no call is
 // made on the widget, which may be dead.
@@ -95,7 +115,6 @@ void Forget(Plate& p) { p = Plate{}; }
 
 void ForgetAll() {
     for (Plate& p : g_plates) Forget(p);
-    g_world = nullptr;
 }
 
 bool Alive(const Plate& p) { return p.root && R::IsLiveByIndex(p.root, p.idx); }
@@ -120,8 +139,8 @@ void* AddLabel(void* row, void* tree, const FLinearColor& colour) {
 }
 
 // UserWidget > VerticalBox > [HorizontalBox: nick, ping, badge] + [SizeBox: ProgressBar]. False, with nothing kept, when a part
-// does not build or attach.
-bool Build(Plate& p) {
+// does not build or attach; `say` is whether that is logged.
+bool Build(Plate& p, bool say) {
     void* const outer = E::GetWorldContext();   // the GameInstance: the widget outlives no world, but is no world's child
     void* const root = outer ? NS::Spawn(P::name::UserWidgetClass, outer) : nullptr;
     void* const tree = root ? NS::Spawn(P::name::WidgetTreeClass, root) : nullptr;
@@ -130,8 +149,9 @@ bool Build(Plate& p) {
     void* const sizeBox = tree ? NS::Spawn(L"SizeBox", tree) : nullptr;
     void* const bar = tree ? NS::Spawn(L"ProgressBar", tree) : nullptr;
     if (!root || !tree || !vbox || !row || !sizeBox || !bar) {
-        UE_LOGW("nameplate_widget: a plate did not build (root=%p tree=%p vbox=%p row=%p sizeBox=%p bar=%p)", root, tree, vbox, row,
-                sizeBox, bar);
+        if (say)
+            UE_LOGW("nameplate_widget: a plate did not build (root=%p tree=%p vbox=%p row=%p sizeBox=%p bar=%p)", root, tree, vbox,
+                    row, sizeBox, bar);
         return false;
     }
     // The two back-pointers UMG writes for a cooked widget; without them the tree renders nothing.
@@ -149,7 +169,7 @@ bool Build(Plate& p) {
                           ui::nameplate_bubble::Attach(p.bubble, tree, vbox, g_sizePref) &&
                           NS::AddVFill(vbox, row, 0.f, NS::kCenter, NS::kFill) && NS::AddVFill(vbox, sizeBox, 0.f, NS::kCenter, NS::kFill);
     if (!attached) {
-        UE_LOGW("nameplate_widget: a plate's parts did not attach to one another");
+        if (say) UE_LOGW("nameplate_widget: a plate's parts did not attach to one another");
         return false;
     }
     U::SetProgressPercent(bar, 1.f);
@@ -159,7 +179,7 @@ bool Build(Plate& p) {
 
     E::SetWidgetVisibility(root, kCollapsed);   // placed before it is first shown, so it never flashes at the corner
     if (!PutOnViewport(root)) {
-        UE_LOGW("nameplate_widget: a plate did not reach the viewport");
+        if (say) UE_LOGW("nameplate_widget: a plate did not reach the viewport");
         return false;
     }
     p.root = root;
@@ -223,11 +243,14 @@ FLinearColor BadgeColour(coop::voice_chat::VoiceIcon icon) {
     return heard ? NS::Srgb(120, 235, 140) : NS::Srgb(150, 155, 162);
 }
 
-// Writes what changed since the last tick: text and colour writes cost a dispatch each.
-void Apply(Plate& p, const coop::nameplate::Plate& pl) {
+// Writes what changed since the last tick: text and colour writes cost a dispatch each. True when the plate's content
+// changed (the nick, the ping, the badge, the scale or the bubble), so the size Slate arranged for it is stale.
+bool Apply(Plate& p, const coop::nameplate::Plate& pl) {
+    bool changed = false;
     if (std::strcmp(p.nickText, pl.nick) != 0) {
         std::snprintf(p.nickText, sizeof(p.nickText), "%s", pl.nick);
         E::SetWidgetText(p.nick, coop::text::FromUtf8Lossy(p.nickText).c_str());
+        changed = true;
     }
 
     // A plate has one parenthetical slot: a number or nothing. A local link or an unsampled ping reads as a bare name.
@@ -240,6 +263,7 @@ void Apply(Plate& p, const coop::nameplate::Plate& pl) {
     if (std::strcmp(p.pingText, ping) != 0) {
         std::snprintf(p.pingText, sizeof(p.pingText), "%s", ping);
         E::SetWidgetText(p.ping, coop::text::FromUtf8Lossy(ping).c_str());
+        changed = true;
     }
 
     const int32_t rgb = NickRgb(pl);
@@ -254,6 +278,7 @@ void Apply(Plate& p, const coop::nameplate::Plate& pl) {
         const auto icon = static_cast<coop::voice_chat::VoiceIcon>(pl.voiceIcon);
         E::SetWidgetText(p.badge, BadgeGlyph(icon));
         E::SetTextBlockColorDispatch(p.badge, BadgeColour(icon));
+        changed = true;
     }
 
     const int pct = std::clamp(pl.healthPct, 0, 100);
@@ -272,6 +297,7 @@ void Apply(Plate& p, const coop::nameplate::Plate& pl) {
     if (std::fabs(scale - p.scale) > 0.004f) {
         p.scale = scale;
         U::SetRenderScale(p.root, scale);
+        changed = true;
     }
     const float opacity = std::clamp(pl.alpha, 0.f, 1.f) * (pl.occluded ? 0.5f : 1.f);
     if (std::fabs(opacity - p.opacity) > 0.01f) {
@@ -280,17 +306,29 @@ void Apply(Plate& p, const coop::nameplate::Plate& pl) {
     }
 
     ui::nameplate_bubble::Update(p.bubble, pl);
+    if (p.bubble.layoutDirty) {
+        p.bubble.layoutDirty = false;
+        changed = true;
+    }
+    return changed;
 }
 
 // Keeps the whole plate on the screen, as the overlay's did: a peer whose head sits past an edge still shows its label at
-// the edge. The plate's size is Slate's last arranged one, asked only when the head is near an edge.
-void Clamp(const Plate& p, float& x, float& y, const FVector2D& viewport) {
+// the edge. The plate's size is Slate's last arranged one, asked only when the head is near an edge and the content changed
+// since it was last read (after a couple of ticks, for Slate to arrange the change); between, the size read is kept.
+void Clamp(Plate& p, float& x, float& y, const FVector2D& viewport) {
     const float m = kMarginPx;
     const bool nearEdge = x < kEdgeBandPx || x > viewport.X - kEdgeBandPx || y < kEdgeBandPx || y > viewport.Y - kEdgeBandPx;
     if (!nearEdge) return;
-    FVector2D topLeft{}, size{};
-    if (!U::WidgetScreenRect(p.root, topLeft, size) || size.X <= 0.f || size.Y <= 0.f) return;
-    const float w = size.X * std::max(p.scale, 0.2f), h = size.Y * std::max(p.scale, 0.2f);
+    if (p.sizeDirty && p.sizeWait <= 0) {
+        FVector2D topLeft{}, size{};
+        if (U::WidgetScreenRect(p.root, topLeft, size) && size.X > 0.f && size.Y > 0.f) {
+            p.size = size;
+            p.sizeDirty = false;
+        }
+    }
+    if (p.size.X <= 0.f || p.size.Y <= 0.f) return;
+    const float w = p.size.X * std::max(p.scale, 0.2f), h = p.size.Y * std::max(p.scale, 0.2f);
     const float lo = m + w * 0.5f, hi = viewport.X - m - w * 0.5f;
     if (lo <= hi) x = std::clamp(x, lo, hi);
     const float top = m + h, bottom = viewport.Y - m;
@@ -316,9 +354,10 @@ void Tick() {
     }
 
     // A world's widgets do not outlive it: the Slate tree dies at the level load and the objects are the world's to collect.
-    // Forgotten without a call on them; the next sight builds them again in the new world.
-    void* const world = ue_wrap::world_identity::CurrentWorld();
-    if (g_world && world && world != g_world) ForgetAll();
+    // Forgotten without a call on them, when the world identity says the world changed; the next sight builds them again.
+    static const bool sListening = ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
+    (void)sListening;
+    if (g_worldChanged.exchange(false, std::memory_order_acquire)) ForgetAll();
 
     const coop::nameplate::Plate* bySlot[kMaxSlots] = {};
     for (int i = 0; i < g_snap.count; ++i) {
@@ -354,19 +393,36 @@ void Tick() {
             continue;
         }
         if (!p.root) {
-            if (!world || !Build(p)) { Forget(p); continue; }
-            g_world = world;
+            const uint64_t now = NowMs();
+            if (now < g_buildRetryMs[s] || !E::GetWorldContext()) continue;
+            if (!Build(p, !g_buildSaid[s])) {
+                Forget(p);
+                g_buildSaid[s] = true;
+                g_buildRetryMs[s] = now + kBuildRetryMs;
+                continue;
+            }
+            g_buildSaid[s] = false;
         }
         if (!p.inViewport) {
             PutOnViewport(p.root);
             p.inViewport = true;
+            p.posX = p.posY = -1e9f;   // a plate put back is placed again
         }
         if (!haveViewport) haveViewport = E::GetViewportSize(viewport);
 
-        Apply(p, *pl);
+        if (Apply(p, *pl)) {
+            p.sizeDirty = true;
+            p.sizeWait = 2;
+        } else if (p.sizeWait > 0) {
+            --p.sizeWait;
+        }
         float x = pl->x, y = pl->y;
         if (haveViewport) Clamp(p, x, y, viewport);
-        if (!coop::dev::nameplate_drill::RedSkipPlace()) U::SetPositionInViewport(p.root, x, y);
+        if (!coop::dev::nameplate_drill::RedSkipPlace() && (std::fabs(x - p.posX) >= kMovePx || std::fabs(y - p.posY) >= kMovePx)) {
+            U::SetPositionInViewport(p.root, x, y);
+            p.posX = x;
+            p.posY = y;
+        }
         if (p.vis != kVisible) {
             E::SetWidgetVisibility(p.root, kVisible);
             p.vis = kVisible;

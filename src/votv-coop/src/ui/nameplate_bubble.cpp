@@ -378,6 +378,7 @@ void Hide(State& s) {
     if (s.vis == kCollapsed) return;
     E::SetWidgetVisibility(s.holder, kCollapsed);
     s.vis = kCollapsed;
+    s.layoutDirty = true;
 }
 
 // The effects run in steps of 1/30 s, and the characters animated in one step, over every bubble, are at most this many
@@ -465,6 +466,7 @@ void Update(State& s, const coop::nameplate::Plate& pl) {
         s.emoteRev = rev;
         s.plain = plain;
         s.line.assign(pl.bubble);
+        s.layoutDirty = true;
         if (!Build(s, s.line, plain)) Publish(s, pl.slot, true);   // a drill armed for this line learns it will never show
     }
     if (s.rows == 0) { Hide(s); return; }
@@ -482,6 +484,7 @@ void Update(State& s, const coop::nameplate::Plate& pl) {
     if (s.vis != kVisible) {
         E::SetWidgetVisibility(s.holder, kVisible);
         s.vis = kVisible;
+        s.layoutDirty = true;
     }
     if (std::fabs(popScale - s.scale) > 0.002f) {
         s.scale = popScale;

@@ -47,6 +47,7 @@ struct State {
     unsigned rows = 0, emotes = 0, effectEmotes = 0, animatedRuns = 0;
     unsigned animChars = 0;                 // the Char pieces among `anims`: what one effect step costs of the shared budget
     int64_t effectStep = -1;                // the 30 Hz step the effects were last written in
+    bool layoutDirty = false;               // the bubble was rebuilt or shown or hidden: the plate's size moved; the plate clears it
     uint8_t vis = 0xFF;                     // the holder's visibility last written; 0xFF = none yet
     float scale = -1.f, dropPx = 1e9f, opacity = -1.f;   // the pop-in, drop and fade last written
 };
