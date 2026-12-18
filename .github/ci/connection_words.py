@@ -35,20 +35,35 @@ POT = ROOT / "src" / "votv-coop" / "locale" / "multivoid.pot"
 FORBIDDEN = ("p2p", "direct connect", "connection route", "signaling", "master server", "net.ice")
 
 # The player docs, relative to the repository root, and the words they may not carry. The site has its own repository
-# and is not scanned here.
-DOCS = ("README.md", ".github/ci/README_thunderstore.md", "docs/install.md", "docs/readme/de.md", "docs/readme/es.md",
-        "docs/readme/fr.md", "docs/readme/pt-br.md", "docs/readme/ru.md", "docs/readme/zh-cn.md")
+# and is not scanned here. Every translated README in docs/readme is read, so a new language is scanned from its first
+# commit.
+DOCS = ("README.md", ".github/ci/README_thunderstore.md", "docs/install.md")
+READMES = "docs/readme"
 # The non-ASCII words are escaped, each named in its comment.
 DOC_FORBIDDEN = FORBIDDEN + (
-    "peer-to-peer", "master-server", "servidor maestro", "serveur ma\u00eetre", "servidor mestre",
+    "peer-to-peer", "master-server", "masterserver", "servidor maestro", "serveur ma\u00eetre", "servidor mestre",
     "\u043c\u0430\u0441\u0442\u0435\u0440-\u0441\u0435\u0440\u0432\u0435\u0440",  # the master, Russian
     "\u4e3b\u670d\u52a1\u5668",  # the master, Chinese
     "\u5c40\u57df\u7f51",  # LAN, Chinese
     "directly by ip", "direkt per ip", "directamente por ip", "directement par ip", "diretamente por ip",
     "\u043d\u0430\u043f\u0440\u044f\u043c\u0443\u044e \u043f\u043e ip",  # directly by IP, Russian
 )
-# Case-sensitive: Direct, Directa and Direta as a mode name (DirectX does not match), LAN not preceded by "VPN ".
-DOC_PATTERNS = (re.compile(r"\bDirect(a|e)?\b"), re.compile(r"\bDireta\b"), re.compile(r"(?<!VPN )\bLANs?\b"))
+# Case-sensitive: Direct and its Spanish and Portuguese forms as a mode name (DirectX does not match), LAN not preceded
+# by "VPN ". A wrapped "VPN" and "LAN" on two lines is a hit: the scan is per line, and the fix is one line.
+DOC_PATTERNS = (re.compile(r"\bDirect(a|e|o)?\b"), re.compile(r"\bDiret(a|o)\b"), re.compile(r"(?<!VPN )\bLANs?\b"))
+
+# One line per old phrasing the docs carried; each must hit on its own, so a dropped entry fails the selftest.
+OLD_PHRASINGS = (
+    "A Direct game.", "una partida Directa.", "un modo Directo.", "uma partida Direta.", "um modo Direto.",
+    "outside a LAN.", "through the master server.", "den Master-Server.", "der Masterserver.", "el servidor maestro.",
+    "au serveur ma\u00eetre.", "pelo servidor mestre.",
+    "\u043c\u0430\u0441\u0442\u0435\u0440-\u0441\u0435\u0440\u0432\u0435\u0440\u0430",  # of the master, Russian
+    "\u4e3b\u670d\u52a1\u5668",  # the master, Chinese
+    "\u5c40\u57df\u7f51",  # LAN, Chinese
+    "connect directly by IP", "direkt per IP", "directamente por IP", "directement par IP", "diretamente por IP",
+    "\u043d\u0430\u043f\u0440\u044f\u043c\u0443\u044e \u043f\u043e IP",  # directly by IP, Russian
+    "peer-to-peer", "P2P", "Direct connect", "the signaling relay", "connection route", "net.ice",
+)
 
 # The exact msgid that may name the ini key (the J28 end reason).
 ALLOWED_EXACT = (
@@ -124,11 +139,13 @@ def selftest():
     clean = '#: src/ui/b.cpp\nmsgid "Hosted with: Open port"\nmsgstr ""\n'
     allowed = 'msgid "' + ALLOWED_EXACT[0] + '"\nmsgstr ""\n'
     ok = (len(hits(read_msgids(dirty))) == 1 and not hits(read_msgids(clean)) and not hits(read_msgids(allowed)))
-    doc_dirty = "A Direct game.\nconnect by IP or LAN.\nüber den Master-Server.\n"
-    doc_clean = "An Open port game, on your own network or a VPN LAN such as Radmin, on DirectX 11.\n"
-    ok = ok and len(doc_hits("d", doc_dirty)) == 3 and not doc_hits("c", doc_clean)
-    print("connection_words selftest: %s (one hit, one clean, the J28 exact match; three doc hits, one clean doc)"
-          % ("PASS" if ok else "FAIL"))
+    missed = [line for line in OLD_PHRASINGS if not doc_hits("d", line)]
+    for line in missed:
+        print("connection_words selftest: the old phrasing %r is not a hit" % line)
+    doc_clean = "An Open port game, on your own network or a VPN LAN such as Radmin, on DirectX 11. [Relay](x)\n"
+    ok = ok and not missed and not doc_hits("c", doc_clean)
+    print("connection_words selftest: %s (one hit, one clean, the J28 exact match; %d old doc phrasings, one clean doc)"
+          % ("PASS" if ok else "FAIL", len(OLD_PHRASINGS)))
     return ok
 
 
@@ -149,8 +166,13 @@ def main(argv):
     found = hits(entries)
     for msgid, source, word in found:
         print("connection_words: '%s' in a msgid (%s): %s" % (word, source or "no source", msgid))
+    readmes = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / READMES).glob("*.md"))
+    if not readmes:
+        print("connection_words: %s holds no README (a wrong path would read as clean)" % READMES)
+        return 1
+    docs = DOCS + tuple(readmes)
     doc_found = []
-    for rel in DOCS:
+    for rel in docs:
         path = ROOT / rel
         if not path.is_file():
             print("connection_words: the player doc %s is missing" % rel)
@@ -160,7 +182,7 @@ def main(argv):
         print("connection_words: '%s' in a player doc (%s)" % (word, where))
     bad = found or doc_found
     print("connection_words: %s (%d msgids, %d hits; %d player docs, %d hits)"
-          % ("FAIL" if bad else "PASS", len(entries), len(found), len(DOCS), len(doc_found)))
+          % ("FAIL" if bad else "PASS", len(entries), len(found), len(docs), len(doc_found)))
     return 1 if bad else 0
 
 
