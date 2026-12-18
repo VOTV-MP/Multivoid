@@ -19,9 +19,9 @@
 
 namespace coop::skin_preview {
 
-// Render-thread keep-alive + skin request. Called every frame the skins section is
-// open (idempotent). `name` is the hovered skin, or the current one when nothing
-// is hovered.
+// Keep-alive + skin request, under a lock: the render thread (the skins panel) and the game thread (ui/skin_thumbs, the dev
+// probe) both call it. Called every frame the surface is open (idempotent). `name` is the hovered skin, or the current one
+// when nothing is hovered.
 void Activate(const std::string& name);
 
 // Game thread. Drives the mannequin lifecycle + pose.
