@@ -23,6 +23,7 @@
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_state.h"
 #include "ue_wrap/engine/widget_click.h"
 
 #include <windows.h>

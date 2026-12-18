@@ -26,7 +26,7 @@
 #include "ui/server_browser_native.h"
 #include "ui/thanks_roll.h"
 #include "ue_wrap/engine/engine.h"
-#include "ue_wrap/engine/umg_build.h"   // the button's live visibility, for the browser-state drill
+#include "ue_wrap/engine/widget_state.h"   // the button's live visibility, for the browser-state drill
 #include "ue_wrap/engine/widget_click.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/class_ready.h"

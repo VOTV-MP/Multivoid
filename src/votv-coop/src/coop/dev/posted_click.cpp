@@ -12,6 +12,7 @@
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_state.h"
 
 #include <windows.h>
 

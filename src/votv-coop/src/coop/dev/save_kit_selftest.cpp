@@ -24,6 +24,7 @@
 #include "ue_wrap/engine/save_browser.h"
 #include "ue_wrap/engine/save_to_slot_hook.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_state.h"
 #include "ue_wrap/world/game_rules.h"
 #include "ue_wrap/world/profile.h"
 #include "ue_wrap/world/world_singleton.h"

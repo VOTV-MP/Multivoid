@@ -47,15 +47,6 @@ bool    SwitcherSetIndex(void* switcher, int32_t index);
 // reading is the switcher's own index, which may be negative when the game leaves none active.
 std::optional<int32_t> SwitcherIndex(void* switcher);
 
-// UWidget::GetIsEnabled, through the UFunction. GAME THREAD. nullopt when the widget is null, the function
-// unresolved or the dispatch refused (said once), so "no reading" is never mistaken for "disabled". (The visibility
-// read is WidgetVisibility, below.)
-std::optional<bool> WidgetIsEnabled(void* widget);
-
-// UWidget::IsHovered, through the UFunction: whether Slate reads the widget as under the pointer. GAME THREAD. False
-// when the widget is null, the function unresolved or the dispatch refused (said once), with `out` untouched.
-bool WidgetIsHovered(void* widget, bool& out);
-
 // UWidget::SetIsEnabled(bInIsEnabled), through the UFunction: a disabled button takes no click and
 // draws as the donor's disabled style. GAME THREAD. False when the widget is null, the function
 // unresolved or the dispatch refused (said once).
@@ -215,11 +206,6 @@ bool WidgetLocalSize(void* widget, FVector2D& outSize);
 // transform rather than arithmetic here. `screenPos` is client pixels. False when unavailable,
 // `out` untouched.
 bool CursorToWidgetAbsolute(const FVector2D& screenPos, FVector2D& out);
-
-// The widget's own live ESlateVisibility (UWidget::GetVisibility, read from the built SWidget): Visible 0,
-// Collapsed 1, Hidden 2, HitTestInvisible 3, SelfHitTestInvisible 4. nullopt when the read failed. Not
-// the effective visibility: a collapsed parent leaves the child's own value as it was.
-std::optional<uint8_t> WidgetVisibility(void* widget);
 
 // Why a widget takes no hits: the chain to the root, each link's live visibility logged
 // (GetVisibility reads the built SWidget). One HitTestInvisible anywhere removes the whole

@@ -8,6 +8,7 @@
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"  // GetWorldContext -- the Slate library calls are static
 #include "ue_wrap/engine/image_header.h"
+#include "ue_wrap/engine/widget_state.h"   // WidgetVisibility -- the visibility chain's per-link read
 
 #include <windows.h>
 
@@ -69,10 +70,7 @@ FnCache g_scrollEnd  {L"ScrollBox",      L"GetScrollOffsetOfEnd", nullptr, false
 FnCache g_scrollInto {L"ScrollBox",      L"ScrollWidgetIntoView", nullptr, false};
 FnCache g_scrollFrac {L"ScrollBox",      L"GetViewOffsetFraction", nullptr, false};
 FnCache g_cachedGeom {L"Widget",         L"GetCachedGeometry",    nullptr, false};
-FnCache g_getVis     {L"Widget",         L"GetVisibility",        nullptr, false};
-FnCache g_getEnabled {P::name::WidgetClass, P::name::WidgetGetIsEnabledFn, nullptr, false};
 FnCache g_setEnabled {P::name::WidgetClass, P::name::WidgetSetIsEnabledFn, nullptr, false};
-FnCache g_getHovered {P::name::WidgetClass, P::name::WidgetIsHoveredFn, nullptr, false};
 FnCache g_getParent  {L"Widget",         L"GetParent",            nullptr, false};
 FnCache g_localSize  {L"SlateBlueprintLibrary", L"GetLocalSize",   nullptr, false};
 FnCache g_absSize    {L"SlateBlueprintLibrary", L"GetAbsoluteSize", nullptr, false};
@@ -236,18 +234,9 @@ bool WrapFlat(void* button, void* content) {
     return true;
 }
 
-std::optional<uint8_t> WidgetVisibility(void* widget) {
-    void* fn = Resolve(g_getVis);
-    if (!widget || !fn) return std::nullopt;
-    ParamFrame f(fn);
-    if (!Call(widget, f)) return std::nullopt;
-    return f.Get<uint8_t>(L"ReturnValue");
-}
-
 void LogVisibilityChain(const char* tag, void* widget) {
-    void* visFn = Resolve(g_getVis);
     void* parFn = Resolve(g_getParent);
-    if (!widget || !visFn || !parFn) return;
+    if (!widget || !parFn) return;
     // The visibility enum, and the two that matter are neighbours, which is how this class of bug
     // hides: hit-test-invisible takes the whole subtree out of the hit grid, and
     // self-hit-test-invisible only the widget itself, what a container wants. A chain that paints
@@ -256,11 +245,7 @@ void LogVisibilityChain(const char* tag, void* widget) {
                                    "HitTestInvisible", "SelfHitTestInvisible"};
     void* w = widget;
     for (int depth = 0; w && depth < 12; ++depth) {
-        uint8_t vis = 255;
-        {
-            ParamFrame f(visFn);
-            if (Call(w, f)) vis = f.Get<uint8_t>(L"ReturnValue");
-        }
+        const uint8_t vis = WidgetVisibility(w).value_or(255);
         UE_LOGW("umg: %s chain[%d] %ls '%ls' visibility=%u (%s)", tag, depth,
                 R::ClassNameOf(w).c_str(), R::ToString(R::NameOf(w)).c_str(), vis,
                 vis < 5 ? kNames[vis] : "UNREAD");
@@ -487,31 +472,6 @@ std::optional<int32_t> SwitcherIndex(void* switcher) {
     if (!Call(switcher, f)) return SwitcherReadFailed(kDispatch);
     if (g_swAnyUnreported) ReportSwitcherTail();
     return f.Get<int32_t>(L"ReturnValue");
-}
-
-std::optional<bool> WidgetIsEnabled(void* widget) {
-    void* fn = Resolve(g_getEnabled);
-    if (!widget || !fn) return std::nullopt;
-    ParamFrame f(fn);
-    if (!Call(widget, f)) {
-        static uint32_t said = 0;
-        if (FirstTime(said, 0)) UE_LOGE("umg: WidgetIsEnabled (GetIsEnabled)'s dispatch was refused or faulted");
-        return std::nullopt;
-    }
-    return f.Get<bool>(L"ReturnValue");
-}
-
-bool WidgetIsHovered(void* widget, bool& out) {
-    void* fn = Resolve(g_getHovered);
-    if (!widget || !fn) return false;
-    ParamFrame f(fn);
-    if (!Call(widget, f)) {
-        static uint32_t said = 0;
-        if (FirstTime(said, 0)) UE_LOGE("umg: WidgetIsHovered (IsHovered)'s dispatch was refused or faulted");
-        return false;
-    }
-    out = f.Get<bool>(L"ReturnValue");
-    return true;
 }
 
 bool SetWidgetEnabled(void* widget, bool enabled) {

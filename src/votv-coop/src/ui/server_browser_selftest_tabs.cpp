@@ -15,6 +15,7 @@
 #include "coop/session/session_manager.h"  // CopyRows
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_state.h"
 
 #include <cstdio>
 #include <optional>
