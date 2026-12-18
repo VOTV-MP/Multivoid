@@ -81,7 +81,7 @@ constexpr Leg kLegs[] = {
 constexpr int kLegCount = static_cast<int>(std::size(kLegs));
 
 enum class Step {
-    WaitReady, WaitShown, JudgeStart, Settle, Hint, Down, Held, Up, WaitFlip, JudgeLeg, Away, Done
+    WaitReady, WaitShown, JudgeStart, Settle, Hint, Down, Up, WaitFlip, JudgeLeg, Away, Done
 };
 
 const char* StepWaits(Step s) {
@@ -92,7 +92,6 @@ const char* StepWaits(Step s) {
     case Step::Settle:     return "the posted pointer to be on the control";
     case Step::Hint:       return "the status pane to explain the checkbox under the pointer";
     case Step::Down:       return "the button-down message to be posted";
-    case Step::Held:       return "the browser to see the posted button down";
     case Step::Up:         return "the button-up message to be posted";
     case Step::WaitFlip:   return "the press to take effect";
     case Step::JudgeLeg:   return "the list to be painted after the press";
@@ -249,13 +248,12 @@ void Tick(void* menu, bool shown) {
     case Step::WaitReady:
         // The button is part of the way a player opens the browser, so it must exist before the browser opens.
         if (!coop::multiplayer_menu::IsInjectedInto(menu)) return;
-        // A tab is a UButton, which completes a click only while Slate reads the held pointer through the drill's cursor.
-        if (WhichArm() == Arm::Tabs) {
-            coop::dev::drill_cursor::EnsureInstalled();
-            if (!coop::dev::drill_cursor::Installed()) {
-                Finish(RV::Outcome::Invalid, "the drill cursor is not installed: run with drill_cursor=1");
-                return;
-            }
+        // A tab and a box are UButtons, which hover and complete a click only while Slate reads the held pointer through
+        // the drill's cursor.
+        coop::dev::drill_cursor::EnsureInstalled();
+        if (!coop::dev::drill_cursor::Installed()) {
+            Finish(RV::Outcome::Invalid, "the drill cursor is not installed: run with drill_cursor=1");
+            return;
         }
         // The run starts from cleared boxes whatever the ini holds, set before the screen shows so its first paint is of
         // the cleared list.
@@ -316,8 +314,8 @@ void Tick(void* menu, bool shown) {
     }
 
     case Step::Settle:
-        // The click handler finds the box by the pointer in widget space, and a held pointer needs no foreground window:
-        // the posted pointer is read back through that same conversion until it is on the box.
+        // A held pointer needs no foreground window: the posted pointer is read back through the screens' own conversion
+        // until it is on the control.
         switch (PC::AimAtWidget(g_aim, WhichArm() == Arm::Tabs ? TB::Tab(g_tabTarget) : F::Box(legs[g_leg].box))) {
         case PC::Aimed::Wait:     return;
         case PC::Aimed::NoWindow: Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return;
@@ -326,9 +324,9 @@ void Tick(void* menu, bool shown) {
         return;
 
     case Step::Hint: {
-        // The status pane explains the box the pointer is on, in the same words as the fallback's tooltip. The hover pass
-        // that finds the pointer on the box is the pass that sets the explanation, so once the box reads hovered the
-        // browser is shown and the pane is drawn and a missing or wrong explanation is the verdict, not a wait.
+        // The status pane explains the box the pointer is on, in the same words as the fallback's tooltip. The box's hover
+        // event is the call that sets the explanation, so once the box reads hovered the browser is shown and the pane is
+        // drawn and a missing or wrong explanation is the verdict, not a wait.
         const F::Filter box = legs[g_leg].box;
         if (!F::Hovered(box)) return;
         const char* const hint = ui::server_browser_panels::Hint();
@@ -347,13 +345,7 @@ void Tick(void* menu, bool shown) {
             Finish(RV::Outcome::Invalid, "the game window was not found to post to");
             return;
         }
-        Go(Step::Held);
-        return;
-
-    case Step::Held:
-        // The release edge is a button seen down on one tick and up on a later one: the up is posted a tick after the
-        // browser has read the down.
-        if (!ui::native_pointer::LeftDown()) return;
+        // The release is posted on the next tick: the press is the drill's own state, the messages reach the window in order.
         Go(Step::Up);
         return;
 
@@ -376,8 +368,13 @@ void Tick(void* menu, bool shown) {
             }
             return;
         }
-        // The handler flips the box and repaints the list in the tick of the release; this reads the next one.
-        if (F::Hides(legs[g_leg].box) == g_before) return;
+        // The box's click handler flips it inside the message that carries the release: the effect is judged first, and FAIL
+        // is said the moment that message has been handled and the box is as it was.
+        if (F::Hides(legs[g_leg].box) == g_before) {
+            if (PC::ClickHandled(g_aim))
+                Finish(RV::Outcome::Fail, (std::string(legs[g_leg].says) + ": the click on the box was handled and it did not change").c_str());
+            return;
+        }
         Go(Step::JudgeLeg);
         return;
 
