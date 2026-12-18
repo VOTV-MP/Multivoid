@@ -1,6 +1,6 @@
-// ue_wrap/engine/widget_paint.cpp -- see ue_wrap/engine/widget_paint.h.
+// ue_wrap/engine/widget_pixels.cpp -- see ue_wrap/engine/widget_pixels.h.
 
-#include "ue_wrap/engine/widget_paint.h"
+#include "ue_wrap/engine/widget_pixels.h"
 
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
@@ -27,19 +27,19 @@ void* Resolve(FnCache& c) {
     c.tried = true;
     void* const k = R::FindClass(c.cls);
     c.ptr = k ? R::FindFunction(k, c.fn) : nullptr;
-    if (!c.ptr) UE_LOGE("widget_paint: %ls::%ls unresolved -- FindFunction matches the OWNING class only", c.cls, c.fn);
+    if (!c.ptr) UE_LOGE("widget_pixels: %ls::%ls unresolved -- FindFunction matches the OWNING class only", c.cls, c.fn);
     return c.ptr;
 }
 
-FnCache g_paintGeom  {L"Widget",                L"GetPaintSpaceGeometry", nullptr, false};
-FnCache g_toViewport {L"SlateBlueprintLibrary", L"LocalToViewport",       nullptr, false};
-FnCache g_localSize  {L"SlateBlueprintLibrary", L"GetLocalSize",          nullptr, false};
-FnCache g_scale      {L"WidgetLayoutLibrary",   L"GetViewportScale",      nullptr, false};
+FnCache g_cachedGeom {L"Widget",                L"GetCachedGeometry", nullptr, false};
+FnCache g_toViewport {L"SlateBlueprintLibrary", L"LocalToViewport",   nullptr, false};
+FnCache g_localSize  {L"SlateBlueprintLibrary", L"GetLocalSize",      nullptr, false};
+FnCache g_scale      {L"WidgetLayoutLibrary",   L"GetViewportScale",  nullptr, false};
 
 // A library's default object, found once: the lookup walks the whole object array, and the object never moves.
 void* DefaultObjectOf(const wchar_t* cls) {
     void* const cdo = R::FindClassDefaultObject(cls);
-    if (!cdo) UE_LOGE("widget_paint: %ls has no default object", cls);
+    if (!cdo) UE_LOGE("widget_pixels: %ls has no default object", cls);
     return cdo;
 }
 
@@ -53,22 +53,22 @@ void* LayoutLibrary() {
     return lib;
 }
 
-// The geometry's byte span is measured in LocalToViewport's frame, between it and the parameter after it; the paint-space frame holds
-// nothing but the returned geometry at offset 0, and GetLocalSize's frame must agree on the span, or no read is made.
-bool ReadPaintGeometry(void* widget, ParamFrame& toViewport, std::vector<uint8_t>& blob) {
-    void* const geomFn = Resolve(g_paintGeom);
+// The geometry's byte span is measured in LocalToViewport's frame, between it and the parameter after it; the cached-geometry
+// frame holds nothing but the returned geometry at offset 0, and GetLocalSize's frame must agree on the span, or no read is made.
+bool ReadGeometry(void* widget, ParamFrame& toViewport, std::vector<uint8_t>& blob) {
+    void* const geomFn = Resolve(g_cachedGeom);
     if (!geomFn) return false;
     // The world context comes first in LocalToViewport's frame, so the span is from the geometry to the coordinate after it.
     const int32_t geomAt = toViewport.ParamOffset(L"Geometry");
     const int32_t geomBytes = toViewport.ParamOffset(L"LocalCoordinate") - geomAt;
     if (geomAt < 0 || geomBytes <= 0) {
-        UE_LOGE("widget_paint: LocalToViewport's 'Geometry' (%d) and 'LocalCoordinate' do not give a span (%d) -- the signature differs",
+        UE_LOGE("widget_pixels: LocalToViewport's 'Geometry' (%d) and 'LocalCoordinate' do not give a span (%d) -- the signature differs",
                 geomAt, geomBytes);
         return false;
     }
     ParamFrame geom(geomFn);
     if (geom.FrameSize() < geomBytes) {
-        UE_LOGE("widget_paint: GetPaintSpaceGeometry's frame is %d bytes but a geometry is %d -- refusing to read past it",
+        UE_LOGE("widget_pixels: GetCachedGeometry's frame is %d bytes but a geometry is %d -- refusing to read past it",
                 geom.FrameSize(), geomBytes);
         return false;
     }
@@ -83,7 +83,7 @@ bool LocalSize(void* lib, const std::vector<uint8_t>& blob, FVector2D& out) {
     const int32_t geomBytes = static_cast<int32_t>(blob.size());
     ParamFrame f(fn);
     if (f.ParamOffset(L"Geometry") != 0 || f.ParamOffset(L"ReturnValue") != geomBytes) {
-        UE_LOGE("widget_paint: GetLocalSize disagrees on the geometry's span (Geometry@%d, ReturnValue@%d, span %d)",
+        UE_LOGE("widget_pixels: GetLocalSize disagrees on the geometry's span (Geometry@%d, ReturnValue@%d, span %d)",
                 f.ParamOffset(L"Geometry"), f.ParamOffset(L"ReturnValue"), geomBytes);
         return false;
     }
@@ -107,13 +107,13 @@ bool PixelOf(void* lib, void* worldCtx, const std::vector<uint8_t>& blob, const 
 
 }  // namespace
 
-bool PaintRectPx(void* widget, void* worldCtx, FVector2D& outTopLeft, FVector2D& outSize) {
+bool PixelRect(void* widget, void* worldCtx, FVector2D& outTopLeft, FVector2D& outSize) {
     void* const lib = SlateLibrary();
     void* const toViewport = Resolve(g_toViewport);
     if (!widget || !worldCtx || !lib || !toViewport) return false;
     ParamFrame probe(toViewport);
     std::vector<uint8_t> blob;
-    if (!ReadPaintGeometry(widget, probe, blob)) return false;
+    if (!ReadGeometry(widget, probe, blob)) return false;
     FVector2D local{}, topLeft{}, bottomRight{};
     if (!LocalSize(lib, blob, local)) return false;
     if (!PixelOf(lib, worldCtx, blob, FVector2D{0.f, 0.f}, topLeft)) return false;

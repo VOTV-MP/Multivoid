@@ -16,7 +16,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/umg_build.h"
-#include "ue_wrap/engine/widget_paint.h"
+#include "ue_wrap/engine/widget_pixels.h"
 #include "ue_wrap/engine/widget_state.h"
 #include "ue_wrap/engine/widget_values.h"
 
@@ -69,9 +69,9 @@ uint64_t g_tick = 0;                // game ticks this drill has run (the frame 
 uint64_t g_laterAt = 0;             // the tick of the second reading
 coop::nameplate::Snapshot g_snap;   // game thread only: too large to sit on the stack every tick
 
-// What one reading holds of the plate: where Slate laid it out (absolute space) and where it was painted (the viewport's pixels).
+// What one reading holds of the plate: where Slate laid it out (absolute desktop space) and the same rect in viewport pixels.
 struct Reading {
-    FVector2D viewport{}, absTopLeft{}, absSize{}, paintTopLeft{}, paintSize{};
+    FVector2D viewport{}, absTopLeft{}, absSize{}, pixTopLeft{}, pixSize{};
     float dpi = -1.f;
     uint8_t vis = 0;
 };
@@ -113,26 +113,26 @@ const coop::nameplate::Plate* PlateInView() {
 enum class Seen { NotLaidOut, Unreadable, Ok };
 
 // Where the plate stands now. NotLaidOut while Slate holds no geometry for it (a collapsed or just-added widget has none);
-// Unreadable when the geometry exists and a read of where it was painted failed, which waiting does not change.
+// Unreadable when the geometry exists and a read of its viewport pixels failed, which waiting does not change.
 Seen ReadPlate(const ui::nameplate_widget::Parts& parts, Reading& r) {
     if (!U::WidgetScreenRect(parts.root, r.absTopLeft, r.absSize) || r.absSize.X <= 0.f || r.absSize.Y <= 0.f)
         return Seen::NotLaidOut;
     void* const ctx = E::GetWorldContext();
-    if (!ctx || !E::GetViewportSize(r.viewport) || !U::PaintRectPx(parts.root, ctx, r.paintTopLeft, r.paintSize) ||
+    if (!ctx || !E::GetViewportSize(r.viewport) || !U::PixelRect(parts.root, ctx, r.pixTopLeft, r.pixSize) ||
         !U::ViewportScale(ctx, r.dpi))
         return Seen::Unreadable;
     r.vis = U::WidgetVisibility(parts.root).value_or(0xFF);
     return Seen::Ok;
 }
 
-// One line with everything the verdict stands on: the snapshot's head (viewport pixels), where the plate was painted
-// (viewport pixels), where Slate laid it out (absolute space), and the scale between them.
+// One line with everything the verdict stands on: the snapshot's head and the plate's rect (both viewport pixels), where
+// Slate laid it out (absolute desktop space), the DPI scale, and the distance the plate's size and fade come from.
 void LogReading(const char* which, const coop::nameplate::Plate& pl, const Reading& r) {
-    UE_LOGW("[NAMEPLATE-DRILL] %s tick=%llu viewport=(%.0f,%.0f) dpi=%.3f paint=(%.0f,%.0f %.0fx%.0f) cached=(%.0f,%.0f %.0fx%.0f) "
+    UE_LOGW("[NAMEPLATE-DRILL] %s tick=%llu viewport=(%.0f,%.0f) dpi=%.3f px=(%.0f,%.0f %.0fx%.0f) cached=(%.0f,%.0f %.0fx%.0f) "
             "head=(%.0f,%.0f) scale=%.2f dist=%.0fcm vis=%u nick='%s' health=%d",
             which, static_cast<unsigned long long>(g_tick), static_cast<double>(r.viewport.X), static_cast<double>(r.viewport.Y),
-            static_cast<double>(r.dpi), static_cast<double>(r.paintTopLeft.X), static_cast<double>(r.paintTopLeft.Y),
-            static_cast<double>(r.paintSize.X), static_cast<double>(r.paintSize.Y), static_cast<double>(r.absTopLeft.X),
+            static_cast<double>(r.dpi), static_cast<double>(r.pixTopLeft.X), static_cast<double>(r.pixTopLeft.Y),
+            static_cast<double>(r.pixSize.X), static_cast<double>(r.pixSize.Y), static_cast<double>(r.absTopLeft.X),
             static_cast<double>(r.absTopLeft.Y), static_cast<double>(r.absSize.X), static_cast<double>(r.absSize.Y),
             static_cast<double>(pl.x), static_cast<double>(pl.y), static_cast<double>(pl.scale), static_cast<double>(pl.distCm),
             static_cast<unsigned>(r.vis), pl.nick, pl.healthPct);
@@ -146,7 +146,10 @@ void Shoot(const char* marker, const wchar_t* file) {
 }
 
 // Judges what the engine holds of the plate against where the snapshot put the head. The first check that fails says FAIL.
+// The reading is logged and the picture taken first, so every verdict, FAIL included, comes with the frame it was read in.
 void Judge(const coop::nameplate::Plate& pl, const ui::nameplate_widget::Parts& parts, const Reading& r) {
+    LogReading("check", pl, r);
+    Shoot("nameplate_drill", L"nameplate_drill.png");
     bool inViewport = false;
     if (!U::IsInViewport(parts.root, inViewport)) { Say(RV::Outcome::Invalid, "IsInViewport could not be read"); return; }
     if (!inViewport) { Say(RV::Outcome::Fail, "the plate is not on the viewport"); return; }
@@ -177,22 +180,20 @@ void Judge(const coop::nameplate::Plate& pl, const ui::nameplate_widget::Parts& 
         return;
     }
 
-    // Both are viewport pixels: the painted rect from the engine, the head from the projection.
-    LogReading("check", pl, r);
-    const float cx = r.paintTopLeft.X + r.paintSize.X * 0.5f, bottom = r.paintTopLeft.Y + r.paintSize.Y;
+    // Both are viewport pixels: the plate's rect from the engine, the head from the projection.
+    const float cx = r.pixTopLeft.X + r.pixSize.X * 0.5f, bottom = r.pixTopLeft.Y + r.pixSize.Y;
     if (std::fabs(cx - pl.x) > kCentreTolPx) {
-        Say(RV::Outcome::Fail, "the plate was painted with its centre x at %.0f, the head's is %.0f (more than %.0f px apart)",
+        Say(RV::Outcome::Fail, "the plate's centre x is %.0f px, the head's is %.0f (more than %.0f px apart)",
             static_cast<double>(cx), static_cast<double>(pl.x), static_cast<double>(kCentreTolPx));
         return;
     }
     if (bottom > pl.y + kBottomSlackPx) {
-        Say(RV::Outcome::Fail, "the plate was painted with its bottom at y %.0f, below the head's %.0f", static_cast<double>(bottom),
+        Say(RV::Outcome::Fail, "the plate's bottom is at y %.0f px, below the head's %.0f", static_cast<double>(bottom),
             static_cast<double>(pl.y));
         return;
     }
 
-    Shoot("nameplate_drill", L"nameplate_drill.png");
-    Say(RV::Outcome::Pass, "in the viewport, visible, nick '%s', bar %d%%, painted %.0f px from the head's x and above it", pl.nick,
+    Say(RV::Outcome::Pass, "in the viewport, visible, nick '%s', bar %d%%, %.0f px from the head's x and above it", pl.nick,
         pl.healthPct, static_cast<double>(std::fabs(cx - pl.x)));
     g_step = Step::Later;   // the evidence-only second reading follows the verdict
     g_laterAt = g_tick + kLaterTicks;
@@ -231,7 +232,7 @@ void Tick(coop::net::Session& session) {
                                                                                                   : Seen::NotLaidOut;
         if (seen == Seen::Ok) { Judge(*pl, parts, r); return; }
         if (seen == Seen::Unreadable) {
-            Say(RV::Outcome::Invalid, "the plate is laid out and where it was painted could not be read");
+            Say(RV::Outcome::Invalid, "the plate is laid out and its rect in viewport pixels could not be read");
             return;
         }
         if (now - g_stepMs > kLaidOutBoundMs)

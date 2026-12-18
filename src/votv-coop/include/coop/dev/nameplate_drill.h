@@ -4,13 +4,13 @@
 // The host waits until client 1's plate is on its screen well inside the view (the projected head clear of every edge, so the
 // plate's own clamp does not move it). On the first tick Slate has laid the widget out, it judges what the engine holds:
 //   - the plate is in the viewport (IsInViewport), visible, and its nick text and bar read the peer's nickname and health;
-//   - the rect it was PAINTED at (GetPaintSpaceGeometry, taken to viewport pixels) has its centre within 40 px of the
-//     snapshot's head x and its bottom no lower than 4 px under the head y: both are window pixels.
-// The first failing check says FAIL and ends the drill. All holding: SHOT-READY in the tick of the check (run it at 1280x720
-// for a readable picture), then PASS. The reading's log line carries the viewport, the DPI scale, both rects, the head and the
-// distance; 120 ticks after a PASS it is logged again with a second picture, as evidence only.
+//   - its rect (the cached geometry, taken to viewport pixels) has its centre within 40 px of the snapshot's head x and its
+//     bottom no lower than 4 px under the head y: both are window pixels.
+// The reading is logged and SHOT-READY said first (run it at 1280x720 for a readable picture), so a FAIL too comes with its
+// picture. The first failing check says FAIL and ends the drill; all holding says PASS. The log line carries the viewport, the DPI
+// scale, both rects, the head and the distance; 120 ticks after a PASS it is logged again with a second picture, as evidence only.
 // `rig: VERDICT nameplate PASS|FAIL|INVALID`. INVALID when the plate never comes on screen (180 s) or is never laid out (60 s):
-// a time bound says INVALID only. Red: the plate is never placed, stays at the top-left corner, and the painted-rect check FAILs.
+// a time bound says INVALID only. Red: the plate is never placed, stays at the top-left corner, and the rect check FAILs.
 
 #pragma once
 
