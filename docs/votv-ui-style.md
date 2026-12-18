@@ -1,3 +1,4 @@
+<!-- audit: design-doc -->
 # The game's widget style
 
 The house style every native Multivoid screen must match, measured from eleven captures of the
@@ -35,28 +36,33 @@ text, so the values are the colours the game paints and not the antialiasing bet
 
 The arithmetic is deliberate: `#400040` and `#400000` are one component moved between channels,
 and the three greys are a clean ramp. This is a designed palette, not an accumulation; a value
-not on this list is a mistake.
+on neither this list nor the Metrics section (which adds the button label `#FF8900`, the divider
+`#7C7C7C`, the sub-section `#FFAA00` and the brush tints) is a mistake.
 
 The native screens of the mod (`ui/native_screen`) paint a darker variant of this table: window
 `#161618`, row `#242426`, selected row `#4A2205`, hover `#FFBC00`, emphasis `#FFAA00`, red `#FF3030`
-and the black fill `#0C0C0E`. The measured values above are what the game paints; the kit's are
-tuned by eye against them `[?]`.
+and the black fill `#0C0C0E`, tuned by eye. That variant is retired: the kit paints the game's own brushes and the values on this page.
 
 ### Text
 
 | Role | Value |
 |---|---|
 | body and labels, idle | `#FFFFFF` |
-| interactive label, section header, value | `#FF7C00`, the load-bearing accent |
-| value emphasis (a number beside a slider) | `#FFBC00` |
+| section header, an in-row button, an interactive label | `#FF7C00`, the load-bearing accent |
+| a standalone button's label | `#FF8900` |
+| a value (a number beside a slider, a name box) | `#FFBC00` |
 | hover | `#FFFF00`, the whole hover treatment |
 | a caution action | `#FFFF00` |
 | a destructive action | `#FF0000` |
 
-The mod's coop accent, cyan `#00FFFF`, appears nowhere in the game's menus; see the decisions
-below.
+Facts on a pick-list card carry their own colours: the save slots paint a file size `#00FFFF`
+and the day number `#00FF00` (`uicomp_saveSlot`). Those are fact colours inside a card, not
+accents: the mod's coop cyan as an identity colour (a menu item, a title) appears in no menu; see
+the decisions below.
 
 ## Structure `[V]`
+
+This section describes the Settings shape; a pick list differs where Metrics says.
 
 Every panel in every capture is the same object: a framed box with sharp corners; a centred white
 title, larger than body text, on its own framed strip; rows of white label on the left and the
@@ -66,13 +72,14 @@ with Back at the bottom left and the confirming or destructive actions at the bo
 1. Everything is boxed: windows, header strips, rows, value cells, buttons, description panes.
    No free-floating text anywhere.
 2. Sharp corners, no rounding.
-3. Monospace throughout, the game's `font_ui`. Read off a game button, its label is size 20 with no
-   outline; the constant is `native_screen::kBtnFontPx`. Whether the game's outer buttons and the
-   inner ones inside a panel differ in size or outline is unmeasured.
+3. Monospace throughout, the game's `font_ui`. A button's label size and colour follow the game
+   screen ours is shaped on (Metrics, the screen table).
 4. Never all-caps on a button. The game uppercases no label anywhere: *Play game*, *Delete save
    slot*, *Back*, *Save*, *Reset*. Caps thicken a monospace block and a smaller size coarsens it;
    the two together read as a different, pixelated font.
-5. The title is centred and white on its own framed strip.
+5. The title is centred and white on its own framed strip: Settings (`Image_8` frames the header
+   band `CanvasPanel_5`), Binds and Credits all frame their title band. A pick list (save slots)
+   has no title at all.
 6. Back is bottom-left; confirming and destructive actions are bottom-right, in every window that
    has both.
 7. Collapsible sections use a small triangle at the left of an orange header, children indented
@@ -80,6 +87,83 @@ with Back at the bottom left and the confirming or destructive actions at the bo
 8. Two-column rows: white label on the left, the interactive part right-aligned in a `#404040`
    cell with an orange value.
 9. The scrollbar lives inside the panel frame.
+
+## Metrics: the sizes every native screen uses `[asset]`
+
+Read from the game's own widget assets (interfaces `ui_settings`,
+`ui_keybinds`, `ui_credits`, `ui_saveSlots`; components `uicomp_settingsSlot`, `uicomp_keybindSlot`,
+`uicomp_saveSlot`) and their Blueprint code. The game's
+config sets no UI scale, so the engine's default DPI curve applies and sizes are in 1080p units.
+Colours are the asset's linear values through the piecewise sRGB curve (0.2 `#FF7C00`, 0.25
+`#FF8900`, 0.5 `#FFBC00`).
+
+The game has four screen shapes, and every native screen of ours takes ONE of them whole:
+
+| Shape | The game's screen | Ours |
+|---|---|---|
+| Pick list | save slots | the server browser; the host window (it picks a save) |
+| Settings | Settings, Binds | the host's session settings |
+| Text window | Credits | none yet (the thanks roll is the main menu's ambient credits line, not a window) |
+| Prompt | the save screen's Attention pop-up | Join by IP, the password and name prompts; the content-offer, end-reason and build dialogs when they leave Dear ImGui |
+
+**Pick list** (save slots):
+- window 600 wide x 700 high, centred, the `inst_uiBorder` frame over a full-size
+  `inst_uiBackground` fill, black 0.5 behind; no title band;
+- the list fills the top 500, inset 8 / 8 / 8 / 4, in a ScrollBox;
+- a row is a 64 px card: a 64x64 square on the left (the save's thumbnail; our lock and link
+  marks), then an `inst_uiButton` body under a full-row `inst_uiBorder` frame; no gap between
+  cards;
+- the name is 16 white on the first line; the second line carries facts in small sizes (12-16),
+  each in its meaning colour (the game: the date 12 white at 0.5, the size cyan, the day number
+  green, a version that differs red);
+- a row has no hover; a selected row's body is tinted `#FF00FF` (`#595959` otherwise), and the
+  text never changes;
+- the details pane is a second 600-wide column that slides out at the right on selection, with a
+  header at 20, a name box (40 high, 20, `#FFBC00`) and a 150-high text box that scrolls (the
+  16 px `inst_uiScroll` thumb) and wraps;
+- buttons sit in a 600x200 band under the list, two columns, content-sized, labels 15 `#FF8900`
+  (destructive red); actions that need a row are disabled until one is selected;
+- Back: bottom-left, 64 high, label 12 `#FF8900` at top margin 27;
+- the window is a fixed size: no resize grip (ours goes, with its saved size);
+- what a pick list of ours has beyond the game's (the browser's Public / Custom tabs and filters,
+  its status and notice lines) takes the Settings top strip's form: a row of buttons, labels 12
+  `#FF8900`, above the list; status and notice text is body text in the button band;
+- a form that creates a new thing (the host window's New game) is its own Settings-shaped window,
+  opened by a button in the band, as the game's "Create new save slot" opens its own screen; the
+  host's connection and backup choices are setting rows in the session settings window.
+
+**Settings** (Settings 900x700; Binds 700x650):
+- the frame as above, the fill inset 4 (Settings) or full (Binds);
+- the title band framed, title white, 24 in Settings and 16 in Binds, top margin 7;
+- a section header is the ExpandableArea: `inst_uiButtonDown` at tint 0.6, text `#FF7C00`, 24
+  (Settings) or 16 (Binds); a sub-section's text `#FFAA00`, indented 25;
+- a setting row is a flat 32 px strip, no gap, a 2 px divider (linear 0.2, `#7C7C7C`); its label is
+  16 white and turns `#FFFF00` on hover; a value is 15 `#FFBC00` in a 64 px cell;
+- controls right-aligned, 32 high: slider 256 (thumb 10x20), checkbox 32x32, combo 125x32,
+  button 150x32;
+- a search box is 40 high, font 16, left padding 7;
+- footer buttons 64 high, the label at top margin 27, 12 (Settings) or 16 (Binds), `#FF8900`;
+  Back bottom-left;
+- the scrollbar 16 px, `inst_uiScroll`, tint 1.0 / 0.6 hover / 0.3 drag, inside the frame; every
+  scroll box of ours uses this bar (the game's save list and Binds fall to the engine default);
+- a text field in a row is the search box's form (40 high, font 16) rather than the 8-point
+  terminal box; a two-way choice is a checkbox.
+
+**Text window** (Credits): 1024x512; title band framed, title white 24 at top margin 8; a 200-wide
+list column of buttons (labels 12 `#FF8900`) beside a text pane: body 14, wrapping, margin 8,
+line height 1.2, in a ScrollBox with the 16 px scrollbar.
+
+**Prompt** (the Attention pop-up): 800x500, a framed title band 60 high with the title 32 white,
+a button 200x100 with its label 20. A prompt that takes text uses the game's text entry, the
+Settings search box (40 high, font 16, left padding 7).
+
+**Everywhere:**
+- a button is the `inst_uiButton` 9-slice; its hover and press are a tint of the brush (the
+  save slots: `#E7E7E7` / `#BCBCBC`; Settings: 0.8 / 0.5), never a text colour;
+- no text inside a window has a shadow; the (2,2) shadow is the main menu's, over the 3D backdrop;
+- `font_ui` everywhere except where the game uses `font_terminal` (the in-row text box, 8).
+
+A native screen that differs from its shape names the reason in a comment beside the code.
 
 ## State `[V]`
 
@@ -95,13 +179,12 @@ row owes two independent visual channels: per-cell text colour for hover, and ro
 selection. The ImGui overlay does the opposite, painting a hovered background behind unchanged
 text, which is why porting its look would be visibly foreign.
 
-### Where the browser deliberately exceeds the measurement
+This table is the Settings shape's. A pick list's card has no hover, and its selection is the
+body tint `#FF00FF`, which the capture's `#400040` is through the brush.
 
-The native hover was measured on settings rows of one label and one value. A server row is five
-columns across a wide box, so on the browser's rows hover also turns the row's frame yellow, and
-selection wins outright: a selected row ignores hover in every channel. Hover owns the frame and
-the text, selection owns the fill; they write different widgets and can never fight over a pixel,
-and the precedence is enforced by suppressing hover at the source.
+### The browser follows the pick list
+
+The browser takes the pick list shape (Metrics); it has no hover frame and no orange names of its own.
 
 ## The frame is a material, and the ladder is nesting `[V]`
 
