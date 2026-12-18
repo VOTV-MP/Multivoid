@@ -196,8 +196,9 @@ void OnGenPost(const sg::Call& c) {
 // Binds page it ends in the menu root. No Back handler runs on that route, so this is where the hold is given back. The native
 // SetActiveWidgetIndex is not hooked: the resume watch and the page check above cover the route.
 void OnResumePost(const sg::Call&) {
-    if (!g_held || g_noEscapeRelease) return;
+    if (!g_held) return;
     ++g_seen.resumes;
+    if (g_noEscapeRelease) return;
     Release("the settings screen's resume, the game's Escape");
 }
 
@@ -212,8 +213,9 @@ bool MenuHidden(void* menu) {
 // check cannot see; the close itself comes a frame later (a Delay in the Blueprint), so the call is the signal. In the main menu
 // it returns at once and the Binds page stays shown, so the hold stays too.
 void OnMenuResumePost(const sg::Call& c) {
-    if (!g_held || g_noEscapeRelease) return;
+    if (!g_held) return;
     ++g_seen.resumes;
+    if (g_noEscapeRelease) return;
     if (ue_wrap::ui_menu::IsPauseInstance(c.object)) {
         Release("the pause menu's resume, which closes it");
     } else if (MenuHidden(c.object)) {
