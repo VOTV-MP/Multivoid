@@ -684,7 +684,7 @@ msgstr ""
 msgid "As a client you see only what the host allows you."
 msgstr ""
 
-#: src/ui/custom_content_pane.cpp src/ui/mod_settings/mod_settings_rows.cpp
+#: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Ask me when I join a server"
 msgstr ""
 
@@ -992,7 +992,7 @@ msgstr ""
 msgid "Custom amount"
 msgstr ""
 
-#: include/coop/config/config_registry_rows.inc src/ui/custom_content_pane.cpp src/ui/dev_menu.cpp
+#: include/coop/config/config_registry_rows.inc src/ui/dev_menu.cpp
 msgid "Custom content"
 msgstr ""
 
@@ -1074,7 +1074,7 @@ msgstr ""
 msgid "Disconnected now and refused whenever they rejoin."
 msgstr ""
 
-#: src/ui/custom_content_pane.cpp src/ui/mod_settings/mod_settings_rows.cpp
+#: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Don't show custom content"
 msgstr ""
 
@@ -1093,7 +1093,7 @@ msgstr[1] ""
 msgid "Download"
 msgstr ""
 
-#: src/ui/custom_content_pane.cpp src/ui/mod_settings/mod_settings_rows.cpp
+#: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Download and show"
 msgstr ""
 
@@ -1981,10 +1981,6 @@ msgstr ""
 msgid "Pictures (posters, rugs, flags, paintings)"
 msgstr ""
 
-#: src/ui/custom_content_pane.cpp
-msgid "Pictures and printed models a server's host made. Ask: a window on joining lists what the server offers, by kind; nothing downloads before you choose. The host sees its own content whatever this says."
-msgstr ""
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Pictures and printed models that a server's host made. Ask lists what the server offers when you join, and nothing downloads before you choose. The host always sees its own content."
 msgstr ""
@@ -2382,7 +2378,7 @@ msgstr ""
 msgid "Show network stats overlay"
 msgstr ""
 
-#: src/ui/custom_content_pane.cpp src/ui/mod_settings/mod_settings_rows.cpp
+#: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Show only what I already have"
 msgstr ""
 
@@ -2995,10 +2991,6 @@ msgstr ""
 
 #: src/ui/world_rules_panel.cpp
 msgid "The rules could not be read from the game."
-msgstr ""
-
-#: src/ui/custom_content_pane.cpp
-msgid "The saved value cannot be read -- pick one"
 msgstr ""
 
 #: src/coop/net/end_reason.cpp

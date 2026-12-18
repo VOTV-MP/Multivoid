@@ -1544,9 +1544,6 @@ msgstr "[[Pick an item from the list; a double-click spawns it in front of you.]
 msgid "Pictures (posters, rugs, flags, paintings)"
 msgstr "[[Pictures (posters, rugs, flags, paintings)]]"
 
-msgid "Pictures and printed models a server's host made. Ask: a window on joining lists what the server offers, by kind; nothing downloads before you choose. The host sees its own content whatever this says."
-msgstr "[[Pictures and printed models a server's host made. Ask: a window on joining lists what the server offers, by kind; nothing downloads before you choose. The host sees its own content whatever this says.]]"
-
 msgid "Pictures and printed models that a server's host made. Ask lists what the server offers when you join, and nothing downloads before you choose. The host always sees its own content."
 msgstr "[[Pictures and printed models that a server's host made. Ask lists what the server offers when you join, and nothing downloads before you choose. The host always sees its own content.]]"
 
@@ -2326,9 +2323,6 @@ msgstr "[[The rules belong to a world, and none is open.]]"
 
 msgid "The rules could not be read from the game."
 msgstr "[[The rules could not be read from the game.]]"
-
-msgid "The saved value cannot be read -- pick one"
-msgstr "[[The saved value cannot be read -- pick one]]"
 
 msgid "The server is full."
 msgstr "[[The server is full.]]"
