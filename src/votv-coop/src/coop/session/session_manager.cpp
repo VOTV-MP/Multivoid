@@ -121,7 +121,7 @@ uint16_t PlayerListenPort() {
 
 // What an unlisted DIRECT host can honestly promise: an address is enough, and a password if
 // there is one, which is exactly what the joiner's window asks for. The address includes the port
-// whenever it is not the default, since a bare IP in the Direct Connect box dials kDefaultPort.
+// whenever it is not the default, since a bare IP in the Join by IP box dials kDefaultPort.
 // `why` is a parameter because the three callers are unlisted for two different reasons (the
 // master could not be reached, or the host chose it), and a builder that hardcoded one told the
 // other something false about its own network. Each wording is one whole sentence per case (the lock
@@ -135,32 +135,32 @@ std::string UnlistedDirectStatus(UnlistedWhy why, const std::string& name, bool 
         case UnlistedWhy::HiddenByChoice:
             if (locked)
                 l10n::Fmt(buf, sizeof(buf),
-                          l10n::T("Hosting '%1$s' DIRECT -- hidden by your choice, NOT listed; friends use Direct "
-                                  "Connect with your IP%2$s and the password"), name.c_str(), at.c_str());
+                          l10n::T("Hosting '%1$s' (open port) -- hidden by your choice, not listed; friends use "
+                                  "Join by IP with your address%2$s and the password"), name.c_str(), at.c_str());
             else
                 l10n::Fmt(buf, sizeof(buf),
-                          l10n::T("Hosting '%1$s' DIRECT -- hidden by your choice, NOT listed; friends use Direct "
-                                  "Connect with your IP%2$s"), name.c_str(), at.c_str());
+                          l10n::T("Hosting '%1$s' (open port) -- hidden by your choice, not listed; friends use "
+                                  "Join by IP with your address%2$s"), name.c_str(), at.c_str());
             break;
         case UnlistedWhy::MasterUnreachableDirect:
             if (locked)
                 l10n::Fmt(buf, sizeof(buf),
-                          l10n::T("Hosting DIRECT -- master unreachable, NOT listed; friends use Direct Connect "
-                                  "with your IP%s and the password"), at.c_str());
+                          l10n::T("Hosting (open port) -- the server list is unreachable, not listed; friends use "
+                                  "Join by IP with your address%s and the password"), at.c_str());
             else
                 l10n::Fmt(buf, sizeof(buf),
-                          l10n::T("Hosting DIRECT -- master unreachable, NOT listed; friends use Direct Connect "
-                                  "with your IP%s"), at.c_str());
+                          l10n::T("Hosting (open port) -- the server list is unreachable, not listed; friends use "
+                                  "Join by IP with your address%s"), at.c_str());
             break;
         case UnlistedWhy::MasterUnreachableListen:
             if (locked)
                 l10n::Fmt(buf, sizeof(buf),
-                          l10n::T("Hosting -- master unreachable, NOT listed; friends use Direct Connect with your "
-                                  "IP%s and the password"), at.c_str());
+                          l10n::T("Hosting (open port, the server list was unreachable) -- not listed; friends use "
+                                  "Join by IP with your address%s and the password"), at.c_str());
             else
                 l10n::Fmt(buf, sizeof(buf),
-                          l10n::T("Hosting -- master unreachable, NOT listed; friends use Direct Connect with your "
-                                  "IP%s"), at.c_str());
+                          l10n::T("Hosting (open port, the server list was unreachable) -- not listed; friends use "
+                                  "Join by IP with your address%s"), at.c_str());
             break;
     }
     return buf;
@@ -581,7 +581,7 @@ bool HostWithSave(const SaveChoice& choice, const std::string& name, bool locked
                 // that identity is published by /v1/join alone, and nothing else writes
                 // net.host_identity, so an unlisted P2P host is unreachable even with a healthy
                 // signaling server. LanDirect stays reachable with no master alive, through the
-                // Direct Connect box that ships.
+                // Join by IP box that ships.
                 cfg.role = net::Role::Host;
                 cfg.topology = net::Topology::LanDirect;
                 cfg.port = directPort;
@@ -604,7 +604,8 @@ bool HostWithSave(const SaveChoice& choice, const std::string& name, bool locked
                 char status[256];
                 if (directConnection)
                     l10n::Fmt(status, sizeof(status),
-                              l10n::T("Hosting '%s' DIRECT -- listed (UDP port must be forwarded!)"), name.c_str());
+                              l10n::T("Hosting '%1$s' (open port) -- listed; forward UDP port %2$u to this PC"),
+                              name.c_str(), static_cast<unsigned>(directPort));
                 else
                     l10n::Fmt(status, sizeof(status), l10n::T("Hosting '%s' -- lobby listed"), name.c_str());
                 SetHostStatus(status);
@@ -688,8 +689,8 @@ void SetListed(bool listed) {
                     UE_LOGW("session_manager: deferred announce FAILED (master unreachable) "
                             "-- the lobby stays hidden and joinable by IP");
                     g_listedState.store(false, std::memory_order_relaxed);
-                    SetHostStatus(l10n::T("Could not list the game -- master unreachable. "
-                                          "Friends can still Direct Connect by IP."));
+                    SetHostStatus(l10n::T("Could not list the game -- the server list is unreachable. "
+                                          "Friends can still use Join by IP."));
                     return;
                 }
                 UE_LOGI("session_manager: deferred announce done -- lobby=%s is now listed "

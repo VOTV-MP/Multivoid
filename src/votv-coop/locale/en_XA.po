@@ -705,8 +705,8 @@ msgstr "[[Could not find the log.]]"
 msgid "Could not generate a password on this system -- the lock stays off."
 msgstr "[[Could not generate a password on this system -- the lock stays off.]]"
 
-msgid "Could not list the game -- master unreachable. Friends can still Direct Connect by IP."
-msgstr "[[Could not list the game -- master unreachable. Friends can still Direct Connect by IP.]]"
+msgid "Could not list the game -- the server list is unreachable. Friends can still use Join by IP."
+msgstr "[[Could not list the game -- the server list is unreachable. Friends can still use Join by IP.]]"
 
 msgid "Could not reach the server list."
 msgstr "[[Could not reach the server list.]]"
@@ -1012,12 +1012,16 @@ msgid "Hosted with: %s"
 msgstr "[[Hosted with: %s]]"
 
 #, c-format
-msgid "Hosting '%1$s' DIRECT -- hidden by your choice, NOT listed; friends use Direct Connect with your IP%2$s"
-msgstr "[[Hosting '%1$s' DIRECT -- hidden by your choice, NOT listed; friends use Direct Connect with your IP%2$s]]"
+msgid "Hosting '%1$s' (open port) -- hidden by your choice, not listed; friends use Join by IP with your address%2$s"
+msgstr "[[Hosting '%1$s' (open port) -- hidden by your choice, not listed; friends use Join by IP with your address%2$s]]"
 
 #, c-format
-msgid "Hosting '%1$s' DIRECT -- hidden by your choice, NOT listed; friends use Direct Connect with your IP%2$s and the password"
-msgstr "[[Hosting '%1$s' DIRECT -- hidden by your choice, NOT listed; friends use Direct Connect with your IP%2$s and the password]]"
+msgid "Hosting '%1$s' (open port) -- hidden by your choice, not listed; friends use Join by IP with your address%2$s and the password"
+msgstr "[[Hosting '%1$s' (open port) -- hidden by your choice, not listed; friends use Join by IP with your address%2$s and the password]]"
+
+#, c-format
+msgid "Hosting '%1$s' (open port) -- listed; forward UDP port %2$u to this PC"
+msgstr "[[Hosting '%1$s' (open port) -- listed; forward UDP port %2$u to this PC]]"
 
 #, c-format
 msgid "Hosting '%s' -- announced (hidden from list)"
@@ -1028,24 +1032,20 @@ msgid "Hosting '%s' -- lobby listed"
 msgstr "[[Hosting '%s' -- lobby listed]]"
 
 #, c-format
-msgid "Hosting '%s' DIRECT -- listed (UDP port must be forwarded!)"
-msgstr "[[Hosting '%s' DIRECT -- listed (UDP port must be forwarded!)]]"
+msgid "Hosting (open port) -- the server list is unreachable, not listed; friends use Join by IP with your address%s"
+msgstr "[[Hosting (open port) -- the server list is unreachable, not listed; friends use Join by IP with your address%s]]"
 
 #, c-format
-msgid "Hosting -- master unreachable, NOT listed; friends use Direct Connect with your IP%s"
-msgstr "[[Hosting -- master unreachable, NOT listed; friends use Direct Connect with your IP%s]]"
+msgid "Hosting (open port) -- the server list is unreachable, not listed; friends use Join by IP with your address%s and the password"
+msgstr "[[Hosting (open port) -- the server list is unreachable, not listed; friends use Join by IP with your address%s and the password]]"
 
 #, c-format
-msgid "Hosting -- master unreachable, NOT listed; friends use Direct Connect with your IP%s and the password"
-msgstr "[[Hosting -- master unreachable, NOT listed; friends use Direct Connect with your IP%s and the password]]"
+msgid "Hosting (open port, the server list was unreachable) -- not listed; friends use Join by IP with your address%s"
+msgstr "[[Hosting (open port, the server list was unreachable) -- not listed; friends use Join by IP with your address%s]]"
 
 #, c-format
-msgid "Hosting DIRECT -- master unreachable, NOT listed; friends use Direct Connect with your IP%s"
-msgstr "[[Hosting DIRECT -- master unreachable, NOT listed; friends use Direct Connect with your IP%s]]"
-
-#, c-format
-msgid "Hosting DIRECT -- master unreachable, NOT listed; friends use Direct Connect with your IP%s and the password"
-msgstr "[[Hosting DIRECT -- master unreachable, NOT listed; friends use Direct Connect with your IP%s and the password]]"
+msgid "Hosting (open port, the server list was unreachable) -- not listed; friends use Join by IP with your address%s and the password"
+msgstr "[[Hosting (open port, the server list was unreachable) -- not listed; friends use Join by IP with your address%s and the password]]"
 
 msgid "How loud other players' voices are."
 msgstr "[[How loud other players' voices are.]]"

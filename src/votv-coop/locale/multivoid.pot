@@ -896,7 +896,7 @@ msgid "Could not generate a password on this system -- the lock stays off."
 msgstr ""
 
 #: src/coop/session/session_manager.cpp
-msgid "Could not list the game -- master unreachable. Friends can still Direct Connect by IP."
+msgid "Could not list the game -- the server list is unreachable. Friends can still use Join by IP."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
@@ -1295,12 +1295,17 @@ msgstr ""
 
 #: src/coop/session/session_manager.cpp
 #, c-format
-msgid "Hosting '%1$s' DIRECT -- hidden by your choice, NOT listed; friends use Direct Connect with your IP%2$s"
+msgid "Hosting '%1$s' (open port) -- hidden by your choice, not listed; friends use Join by IP with your address%2$s"
 msgstr ""
 
 #: src/coop/session/session_manager.cpp
 #, c-format
-msgid "Hosting '%1$s' DIRECT -- hidden by your choice, NOT listed; friends use Direct Connect with your IP%2$s and the password"
+msgid "Hosting '%1$s' (open port) -- hidden by your choice, not listed; friends use Join by IP with your address%2$s and the password"
+msgstr ""
+
+#: src/coop/session/session_manager.cpp
+#, c-format
+msgid "Hosting '%1$s' (open port) -- listed; forward UDP port %2$u to this PC"
 msgstr ""
 
 #: src/coop/session/session_manager.cpp
@@ -1315,27 +1320,22 @@ msgstr ""
 
 #: src/coop/session/session_manager.cpp
 #, c-format
-msgid "Hosting '%s' DIRECT -- listed (UDP port must be forwarded!)"
+msgid "Hosting (open port) -- the server list is unreachable, not listed; friends use Join by IP with your address%s"
 msgstr ""
 
 #: src/coop/session/session_manager.cpp
 #, c-format
-msgid "Hosting -- master unreachable, NOT listed; friends use Direct Connect with your IP%s"
+msgid "Hosting (open port) -- the server list is unreachable, not listed; friends use Join by IP with your address%s and the password"
 msgstr ""
 
 #: src/coop/session/session_manager.cpp
 #, c-format
-msgid "Hosting -- master unreachable, NOT listed; friends use Direct Connect with your IP%s and the password"
+msgid "Hosting (open port, the server list was unreachable) -- not listed; friends use Join by IP with your address%s"
 msgstr ""
 
 #: src/coop/session/session_manager.cpp
 #, c-format
-msgid "Hosting DIRECT -- master unreachable, NOT listed; friends use Direct Connect with your IP%s"
-msgstr ""
-
-#: src/coop/session/session_manager.cpp
-#, c-format
-msgid "Hosting DIRECT -- master unreachable, NOT listed; friends use Direct Connect with your IP%s and the password"
+msgid "Hosting (open port, the server list was unreachable) -- not listed; friends use Join by IP with your address%s and the password"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
