@@ -36,7 +36,6 @@ UE_FACT_FN(kRowFinishSpawningActor, "trash_native_hold", L"GameplayStatics", L"F
 std::atomic<coop::net::Session*> g_session{nullptr};
 
 bool     g_hookInstalled = false;   // game thread only
-bool     g_gaveUp        = false;
 
 uint32_t g_heldCount = 0;           // game thread only; per process
 uint32_t g_retiredCount = 0;
@@ -98,13 +97,12 @@ void Release(void* actor) {
 
 // A posted task of the group's ready: GameplayStatics is listed, so the row resolves or never will.
 void InstallHook() {
-    if (g_hookInstalled || g_gaveUp) return;
+    if (g_hookInstalled) return;
     const ue_wrap::facts::Resolved fn = ue_wrap::facts::Resolve(kRowFinishSpawningActor);
     if (fn && ue_wrap::ufunction_hook::InstallPostHook(fn, &OnFinishSpawn)) {
         g_hookInstalled = true;
         UE_LOGI("trash_native_hold: load catch installed on FinishSpawningActor");
     } else {
-        g_gaveUp = true;
         UE_LOGE("trash_native_hold: FinishSpawningActor did not resolve or would not take a post hook; a joiner's "
                 "save-loaded clumps are not held");
     }

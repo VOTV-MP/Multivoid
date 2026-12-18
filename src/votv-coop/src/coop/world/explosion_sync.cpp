@@ -59,7 +59,6 @@ constexpr int kTagCapture = 0x45584350;  // 'EXCP'
 // The birth seam is installed by a class_ready group on GameplayStatics, from a posted task of its ready; the capture
 // watch is registered once and its outcome said once, never retried.
 bool     g_hookInstalled = false;
-bool     g_gaveUp        = false;
 bool     g_captureAsked  = false;
 bool     g_captureReadLogged = false;
 bool     g_sendFailLogged    = false;
@@ -266,14 +265,13 @@ SG::Verdict OnCapturePre(const SG::Call& c) {
 
 // A posted task of the group's ready: GameplayStatics is listed, so the row resolves or never will.
 void InstallBirthSeam() {
-    if (g_hookInstalled || g_gaveUp) return;
+    if (g_hookInstalled) return;
     const ue_wrap::facts::Resolved fn = ue_wrap::facts::Resolve(kRowBeginDeferred);
     if (fn && UH::InstallPostHook(fn, &OnBirth)) {
         g_birthLog = coop::config::ResolveFlag(::coop::config_registry::rows::explosion_birth_log);
         g_hookInstalled = true;
         UE_LOGI("[EXPLOSION] birth seam installed on BeginDeferredActorSpawnFromClass");
     } else {
-        g_gaveUp = true;
         UE_LOGE("[EXPLOSION] BeginDeferredActorSpawnFromClass did not resolve or would not take a post hook; a client's "
                 "own explosions are not dissolved");
     }

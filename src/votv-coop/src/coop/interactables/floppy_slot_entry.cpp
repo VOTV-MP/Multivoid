@@ -59,7 +59,6 @@ std::atomic<bool> g_spawnSeam{false};
 // below waits on the seam, one step a tick, and a seam that cannot be installed is said once and never retried.
 UE_FACT_FN(kRowBeginDeferredSpawn, "floppy_slot_entry", L"GameplayStatics", L"BeginDeferredActorSpawnFromClass",
            Declared);
-bool     g_resolveGaveUp = false;
 
 // The interceptor registrations, kept so the session teardown can hand them back: the overlap
 // UFunctions are dropped with the rest of the device cache when the world goes, and an entry left
@@ -257,7 +256,7 @@ void OnOverlapGone() {
 
 // A posted task of the group's ready: GameplayStatics is listed, so the row resolves or never will.
 void InstallSpawnSeam() {
-    if (g_spawnSeam.load(std::memory_order_acquire) || g_resolveGaveUp) return;
+    if (g_spawnSeam.load(std::memory_order_acquire)) return;
     const ue_wrap::facts::Resolved fn = ue_wrap::facts::Resolve(kRowBeginDeferredSpawn);
     if (fn && ue_wrap::ufunction_hook::InstallPostHook(fn, &OnBeginDeferredSpawn)) {
         g_spawnSeam.store(true, std::memory_order_release);
@@ -265,8 +264,7 @@ void InstallSpawnSeam() {
                 "marked in transit for %llu ms", P::name::BeginDeferredSpawnFn,
                 static_cast<unsigned long long>(kTransitMs));
     } else {
-        g_resolveGaveUp = true;
-        UE_LOGE("floppy_slot_entry: %ls did not resolve or would not take a post hook -- GIVING UP. Nothing is "
+        UE_LOGE("floppy_slot_entry: %ls did not resolve or would not take a post hook. Nothing is "
                 "marked in transit, so a device on the peer that did not eject will swallow a disc and its destroy "
                 "will be relayed.", P::name::BeginDeferredSpawnFn);
     }

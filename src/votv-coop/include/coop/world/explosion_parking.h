@@ -14,8 +14,8 @@ class Session;
 namespace coop::explosion_parking {
 
 // Store the session and install the six watches (the four verbs, the rune check, the begin-play narrowing) and the
-// FireImpulse post-hook. Idempotent. A watch that is refused is retried on a one-second throttle, at most 30 tries each, then said once
-// and left out for the process. Game thread, every pump tick.
+// FireImpulse post-hook. Idempotent. A watch the gate refuses is refused for good: said once
+// and left out for the process (WatchName settles at the call). Game thread, every pump tick.
 void Install(coop::net::Session* s);
 
 // The six watches are installed and live, so the gate really intercepts. A copy of an explosion

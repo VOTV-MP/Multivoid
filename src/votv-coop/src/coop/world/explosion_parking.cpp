@@ -23,7 +23,6 @@
 #include "ue_wrap/world/explosion.h"
 
 #include <atomic>
-#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <vector>
@@ -73,16 +72,10 @@ const Hook kTable[kHooks] = {
     {&kRowNarrowBeginPlay, kTagNarrow, nullptr, &OnNarrowPost, "ReceiveBeginPlay"},
 };
 
-constexpr auto kRetry = std::chrono::seconds(1);
-constexpr int  kMaxTries = 30;
-using Clock = std::chrono::steady_clock;
-
-bool              g_done[kHooks] = {};
-bool              g_dead[kHooks] = {};
-int               g_tries[kHooks] = {};
-Clock::time_point g_nextTry{};
-bool              g_liveLogged = false;
-bool              g_settledDead = false;  // a watch settled dead in the gate: Live() can never hold
+bool g_done[kHooks] = {};
+bool g_dead[kHooks] = {};  // the gate refused the watch: WatchName settles at the call, so the refusal is final
+bool g_liveLogged = false;
+bool g_settledDead = false;  // a watch settled dead in the gate: Live() can never hold
 
 Counters g_counters{};
 
@@ -211,7 +204,6 @@ struct Blast {
 std::vector<Blast> g_blasts;  // reused by every Tick
 
 bool     g_fireInstalled = false;
-bool     g_fireGaveUp = false;
 
 // Every Blueprint call of FireImpulse arrives here; an explosion's is the one whose component's owner is one of
 // ours. A component's outer is the actor that owns it.
@@ -232,7 +224,7 @@ const char* kNotApplied() {
 
 // A posted task of the group's ready: RadialForceComponent is listed, so the row resolves or never will.
 void InstallFireImpulse() {
-    if (g_fireInstalled || g_fireGaveUp) return;
+    if (g_fireInstalled) return;
     const ue_wrap::facts::Resolved fn = ue_wrap::facts::Resolve(kRowFireImpulse);
     if (fn && ue_wrap::ufunction_hook::InstallPostHook(fn, &OnFireImpulsePost)) {
         g_fireInstalled = true;
@@ -240,7 +232,6 @@ void InstallFireImpulse() {
         g_blasts.reserve(16);
         UE_LOGI("[EXPLOSION] coast seam installed on RadialForceComponent::FireImpulse");
     } else {
-        g_fireGaveUp = true;
         UE_LOGE("[EXPLOSION] the FireImpulse hook did not install; the props a host explosion flings are not driven to "
                 "clients");
     }
@@ -262,16 +253,13 @@ void Install(coop::net::Session* s) {
     if (!s_group) s_group = ue_wrap::class_ready::Watch(kNames, 1, &OnRadialForceReady, nullptr, nullptr);
     if (g_liveLogged || g_settledDead) return;
     bool pending = false, dead = false;
-    if (Clock::now() >= g_nextTry) {
-        g_nextTry = Clock::now() + kRetry;
-        for (int i = 0; i < kHooks; ++i) {
-            if (g_done[i] || g_dead[i]) continue;
-            if (SG::WatchName(*kTable[i].row, kTable[i].tag, kTable[i].pre, kTable[i].post)) {
-                g_done[i] = true;
-            } else if (++g_tries[i] >= kMaxTries) {
-                g_dead[i] = true;
-                UE_LOGE("[EXPLOSION] the %s watch was refused %d times%s", kTable[i].name, kMaxTries, kNotApplied());
-            }
+    for (int i = 0; i < kHooks; ++i) {
+        if (g_done[i] || g_dead[i]) continue;
+        if (SG::WatchName(*kTable[i].row, kTable[i].tag, kTable[i].pre, kTable[i].post)) {
+            g_done[i] = true;
+        } else {
+            g_dead[i] = true;
+            UE_LOGE("[EXPLOSION] the %s watch was refused by the script gate%s", kTable[i].name, kNotApplied());
         }
     }
     for (int i = 0; i < kHooks; ++i)
