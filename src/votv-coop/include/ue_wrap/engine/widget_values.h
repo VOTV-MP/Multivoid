@@ -38,6 +38,21 @@ bool IsInViewport(void* userWidget, bool& out);
 // is null.
 bool SetTextOutline(void* textBlock, int32_t sizePx, const FLinearColor& rgba);
 
+// UWidget::ForceLayoutPrepass: the widget's desired size is worked out now, from its built Slate widget (a widget that is in
+// no live panel has none: this does nothing and its desired size reads zero). Read the size with umg::WidgetDesiredSize.
+bool ForceLayoutPrepass(void* widget);
+
+// UWidget::SetRenderTransformAngle (degrees, clockwise) and SetRenderTransformPivot ((0,0) top-left, (0.5,0.5) the centre
+// that every widget starts with, (0.5,1) bottom centre): what a render scale, a translation and an angle turn about. Layout is
+// untouched.
+bool SetRenderTransformAngle(void* widget, float degrees);
+bool SetRenderTransformPivot(void* widget, float x, float y);
+
+// UImage::SetBrush with a copy of the game's brush at `brush` (an FSlateBrush, as emoji_brush hands out), drawn `sizePx` square.
+// The copy's unreflected shared handle is zeroed. Refused, said in the log, when the function's parameter or the brush's size
+// field is not where this was written against. GAME THREAD.
+bool SetBrush(void* image, const void* brush, float sizePx);
+
 // A widget on the viewport (UUserWidget::AddToViewport put it there): where its pivot stands, in viewport pixels from the
 // top-left (the DPI scale removed, so the numbers are the projection's), and which point of the widget is the pivot
 // ((0,0) top-left, (0.5,1) bottom centre).

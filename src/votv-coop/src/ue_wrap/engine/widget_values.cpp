@@ -7,6 +7,8 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
 
+#include <cstring>
+
 namespace ue_wrap::umg {
 namespace {
 
@@ -38,6 +40,20 @@ FnCache g_fill        {L"ProgressBar",             L"SetFillColorAndOpacity",   
 FnCache g_position    {P::name::UserWidgetClass,   P::name::SetPositionInViewportFn, nullptr, false};
 FnCache g_alignment   {P::name::UserWidgetClass,   P::name::SetAlignmentInViewportFn, nullptr, false};
 FnCache g_inViewport  {P::name::UserWidgetClass,   L"IsInViewport",                  nullptr, false};
+FnCache g_prepass     {P::name::WidgetClass,       L"ForceLayoutPrepass",            nullptr, false};
+FnCache g_angle       {P::name::WidgetClass,       L"SetRenderTransformAngle",       nullptr, false};
+FnCache g_pivot       {P::name::WidgetClass,       L"SetRenderTransformPivot",       nullptr, false};
+FnCache g_brush       {L"Image",                   L"SetBrush",                      nullptr, false};
+
+// Where the image size sits in an FSlateBrush, from reflection: resolved once; -1 until it resolves.
+int32_t BrushImageSizeAt() {
+    static const int32_t at = [] {
+        void* const image = R::FindClass(L"Image");
+        void* const brush = image ? R::PropertyInnerStruct(image, L"Brush") : nullptr;
+        return brush ? R::FindPropertyOffset(brush, L"ImageSize") : -1;
+    }();
+    return at;
+}
 
 // Where a text block's outline sits, from reflection: the block's Font, the font info's OutlineSettings, and the outline's
 // size and colour. Resolved once; `ok` only when each equals the dump's.
@@ -147,6 +163,51 @@ bool IsInViewport(void* userWidget, bool& out) {
     if (!Call(userWidget, f)) return false;
     out = f.Get<bool>(L"ReturnValue");
     return true;
+}
+
+bool ForceLayoutPrepass(void* widget) {
+    void* const fn = Resolve(g_prepass);
+    if (!widget || !fn) return false;
+    ParamFrame f(fn);
+    return Call(widget, f);
+}
+
+bool SetRenderTransformAngle(void* widget, float degrees) {
+    void* const fn = Resolve(g_angle);
+    if (!widget || !fn) return false;
+    ParamFrame f(fn);
+    return f.Set<float>(L"Angle", degrees) && Call(widget, f);
+}
+
+bool SetRenderTransformPivot(void* widget, float x, float y) {
+    void* const fn = Resolve(g_pivot);
+    if (!widget || !fn) return false;
+    ParamFrame f(fn);
+    const FVector2D at{x, y};
+    return f.SetRaw(L"Pivot", &at, sizeof(at)) && Call(widget, f);
+}
+
+bool SetBrush(void* image, const void* brush, float sizePx) {
+    void* const fn = Resolve(g_brush);
+    const int32_t sizeAt = BrushImageSizeAt();
+    if (!image || !brush || !fn) return false;
+    ParamFrame f(fn);
+    const int32_t at = f.ParamOffset(L"InBrush");
+    constexpr size_t kBytes = P::off::FSlateBrush_Size;
+    if (at < 0 || at + static_cast<int32_t>(kBytes) > f.FrameSize() || sizeAt < 0 ||
+        sizeAt + static_cast<int32_t>(sizeof(FVector2D)) > static_cast<int32_t>(kBytes)) {
+        UE_LOGE("widget_values: Image::SetBrush does not take a %zu-byte brush as 'InBrush' (offset %d, image size at %d) -- no brush set",
+                kBytes, at, sizeAt);
+        return false;
+    }
+    // A copy of the game's brush: its unreflected shared handle is zeroed (the engine fills it when the brush is first drawn;
+    // a copied one would share the game's count), and the image size is the caller's.
+    uint8_t blob[kBytes];
+    std::memcpy(blob, brush, kBytes);
+    std::memset(blob + P::off::FSlateBrush_ResourceHandle, 0, P::off::FSlateBrush_HandleSize);
+    const FVector2D size{sizePx, sizePx};
+    std::memcpy(blob + sizeAt, &size, sizeof(size));
+    return f.SetRaw(L"InBrush", blob, static_cast<int32_t>(kBytes)) && Call(image, f);
 }
 
 bool SetAlignmentInViewport(void* userWidget, float x, float y) {
