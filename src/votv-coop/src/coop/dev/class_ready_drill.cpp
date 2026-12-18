@@ -21,6 +21,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/drill_class_pick.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/session/net_pump.h"
@@ -97,18 +98,6 @@ void Finish(const char* tag, Outcome o, const char* what) {
     g_done = true;
 }
 
-// The classes of the prop catalog the object index does not list, up to kCandidates, in the registry's order.
-std::vector<std::wstring> UnloadedCandidates(size_t* registrySize) {
-    std::vector<std::wstring> out;
-    const std::vector<std::wstring> all = CR::RegistryClassNames(L"prop_");
-    *registrySize = all.size();
-    for (const std::wstring& name : all) {
-        if (out.size() >= kCandidates) break;
-        if (!OI::ClassByName(name.c_str())) out.push_back(name);
-    }
-    return out;
-}
-
 // One candidate: watched, then loaded. False when the watch was refused (Invalid said) or the candidate was loaded already or did
 // not load (the next is tried); true with `*loaded` the class the engine returned, the ready call already drained.
 enum class Step : uint8_t { Next, Said, Loaded };
@@ -163,7 +152,7 @@ void Run() {
     const bool red = ::coop::config::ResolveFlag(::coop::config_registry::rows::class_ready_announce_off);
     OI::DrainAll();   // the index holds every class the world loaded, so "not listed" means not loaded
     size_t registrySize = 0;
-    const std::vector<std::wstring> candidates = UnloadedCandidates(&registrySize);
+    const std::vector<std::wstring> candidates = coop::dev::drill_class_pick::UnloadedPropClasses(kCandidates, &registrySize);
     if (registrySize == 0) { Finish(kTag, Outcome::Invalid, "the asset registry gave no prop class"); return; }
     if (candidates.empty()) { Finish(kTag, Outcome::Invalid, "every prop class of the registry is loaded already"); return; }
     for (size_t slot = 0; slot < candidates.size(); ++slot) {
@@ -193,7 +182,7 @@ void UnloadLoad() {
     const bool red = ::coop::config::ResolveFlag(::coop::config_registry::rows::class_ready_gone_off);
     OI::DrainAll();
     size_t registrySize = 0;
-    const std::vector<std::wstring> candidates = UnloadedCandidates(&registrySize);
+    const std::vector<std::wstring> candidates = coop::dev::drill_class_pick::UnloadedPropClasses(kCandidates, &registrySize);
     if (registrySize == 0) { Finish(kUnloadTag, Outcome::Invalid, "the asset registry gave no prop class"); return; }
     if (candidates.empty()) { Finish(kUnloadTag, Outcome::Invalid, "every prop class of the registry is loaded already"); return; }
     for (size_t slot = 0; slot < candidates.size(); ++slot) {
