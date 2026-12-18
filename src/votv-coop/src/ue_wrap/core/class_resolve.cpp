@@ -439,7 +439,15 @@ bool KnownAsset(const wchar_t* className) {
     UE_ASSERT_GAME_THREAD("class_resolve::KnownAsset");
     if (OI::ClassByName(className)) return true;
     const std::wstring name(className);
-    if (!EndsWithC(name) || !EnsureMap()) return false;
+    if (!EndsWithC(name)) return false;
+    if (!EnsureMap()) {
+        // The registry cannot say what exists, so no Blueprint name is called unknown: nothing is refused for it.
+        static bool s_said = false;
+        if (!s_said) UE_LOGW("class_resolve: the asset registry is unavailable -- KnownAsset answers yes to every Blueprint "
+                             "class name, so a name that exists nowhere is waited on and never refused");
+        s_said = true;
+        return true;
+    }
     const std::wstring key = Lower(name);
     return g_s.assetOf.count(key.substr(0, key.size() - 2)) != 0;
 }

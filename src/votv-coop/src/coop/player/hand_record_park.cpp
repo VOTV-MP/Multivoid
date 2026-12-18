@@ -48,6 +48,7 @@ coop::roster_ledger::PerSlotState<uint32_t> g_replaced;     // a parked record a
 coop::roster_ledger::PerSlotState<uint32_t> g_parkedTotal;  // records that began to wait on a class not loaded here
 coop::roster_ledger::PerSlotState<uint32_t> g_woken;        // class-loaded announces that found a record waiting
 coop::roster_ledger::PerSlotState<uint32_t> g_idleServes;   // serves that left a waiting record parked
+coop::roster_ledger::PerSlotState<std::wstring> g_waitSaid;  // the class the slot's last "waits for" line named
 bool g_wakeOff = false;   // [dev] the park drill's red arm (hand_record_park_red): the announce is counted, no record is woken
 
 // Every number a record carries, finite: a non-finite one is refused whole, never clamped (hook_anchor's shape).
@@ -81,26 +82,42 @@ bool DecodeAndCheck(uint8_t sender, Parked& p) {
 }
 
 // Whether every class a record names is one this peer holds or could load (a registry asset or a listed class). A name that is
-// neither is no class here, and the record is refused at its arrival: nothing waits for a class that cannot come.
-bool AllNamesKnown(const SR::SaveRecord& r) {
+// neither is no class here, and the record is refused at its arrival: nothing waits for a class that cannot come. The first
+// name that is neither, or null when every name is known.
+const std::wstring* FirstUnknownName(const SR::SaveRecord& r) {
     for (const auto& group : r.classes)
         for (const auto& leaf : group)
-            if (!leaf.empty() && !CR::KnownAsset(leaf.c_str())) return false;
-    return true;
+            if (!leaf.empty() && !CR::KnownAsset(leaf.c_str())) return &leaf;
+    return nullptr;
 }
 
-// Whether every class a record names resolves, by the class index alone (a host never loads for a client's name).
+// Whether every class a record names resolves, by the class index alone (a host never loads for a client's name). `at` is
+// the name the verdict rests on: the first one that is refused (Gone), else the first one not loaded (Missing).
 enum class Names : uint8_t { Found, Missing, Gone };
-Names ResolveNames(const SR::SaveRecord& r) {
+Names ResolveNames(const SR::SaveRecord& r, const std::wstring*& at) {
     Names out = Names::Found;
+    at = nullptr;
     for (const auto& group : r.classes)
         for (const auto& leaf : group) {
             if (leaf.empty()) continue;  // a null class is no name
             const CR::ClassState st = CR::ResolveClass(leaf.c_str(), CR::AnyFamily(), CR::Load::LookupOnly).state;
-            if (st == CR::ClassState::Refused) return Names::Gone;
-            if (st != CR::ClassState::Found) out = Names::Missing;
+            if (st == CR::ClassState::Refused) { at = &leaf; return Names::Gone; }
+            if (st != CR::ClassState::Found) {
+                if (out == Names::Found) at = &leaf;
+                out = Names::Missing;
+            }
         }
     return out;
+}
+
+// The class a refused record is of, as the refusal line's detail: the refusal's own class field names the unknown leaf.
+std::string HeldClassDetail(const SR::SaveRecord& r) {
+    std::string s = "(the record is of ";
+    for (size_t i = 0; i < r.className.size() && i < 64; ++i) {
+        const wchar_t c = r.className[i];
+        s += (c >= 0x20 && c < 0x7f) ? static_cast<char>(c) : '?';
+    }
+    return s + ")";
 }
 
 // The object index announced a class loaded: each parked record that waits on a class is served again in its own tick. The
@@ -128,19 +145,31 @@ void ServeParked(uint8_t slot) {
     if (!p.decoded) {
         if (!g_bucket[slot].Take(kBudget, coop::net::NowMs())) return;
         if (!DecodeAndCheck(slot, p)) { p = Parked{}; return; }
-        if (!AllNamesKnown(p.rec)) { Refuse(slot, Refusal::ClassUnknown, p.rec.className.c_str()); p = Parked{}; return; }
+        if (const std::wstring* unknown = FirstUnknownName(p.rec)) {
+            Refuse(slot, Refusal::ClassUnknown, unknown->c_str(), HeldClassDetail(p.rec).c_str());
+            p = Parked{};
+            return;
+        }
         p.decoded = true;
     }
     if (!p.rec.classes.empty()) {
         if (p.waitingClasses && !p.classLoaded) { ++g_idleServes[slot]; return; }
         p.classLoaded = false;
-        const Names n = ResolveNames(p.rec);
-        if (n == Names::Gone) { Refuse(slot, Refusal::ClassUnknown, p.rec.className.c_str()); p = Parked{}; return; }
+        const std::wstring* at = nullptr;
+        const Names n = ResolveNames(p.rec, at);
+        if (n == Names::Gone) {
+            Refuse(slot, Refusal::ClassUnknown, at->c_str(), HeldClassDetail(p.rec).c_str());
+            p = Parked{};
+            return;
+        }
         if (n == Names::Missing) {
             if (!p.waitingClasses) {
-                const uint32_t parked = ++g_parkedTotal[slot];
-                UE_LOGI("hand_record: slot %u's %.64ls record is parked: it names a class not loaded here, and waits for the "
-                        "class (#%u)", static_cast<unsigned>(slot), p.rec.className.c_str(), parked);
+                ++g_parkedTotal[slot];
+                // Said once per slot per class: a sender that repeats a record naming the same class is no new line.
+                if (g_waitSaid[slot] != *at) {
+                    g_waitSaid[slot] = *at;
+                    UE_LOGI("hand_record: slot %u's record waits for %.64ls to load", static_cast<unsigned>(slot), at->c_str());
+                }
             }
             p.waitingClasses = true;
             return;
@@ -166,7 +195,10 @@ void Park(uint8_t slot, std::vector<uint8_t>&& blob) {
 
 bool IsParked(uint8_t slot) { return g_parked[slot].valid; }
 
-void ClearParked(uint8_t slot) { g_parked[slot] = Parked{}; }
+void ClearParked(uint8_t slot) {
+    g_parked[slot] = Parked{};
+    g_waitSaid[slot].clear();
+}
 
 void ResetPace(uint8_t slot) { g_bucket[slot] = coop::net::IntentBucket{}; }
 
