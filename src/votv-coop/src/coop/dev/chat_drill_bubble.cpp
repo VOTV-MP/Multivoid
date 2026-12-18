@@ -11,9 +11,9 @@
 #include "coop/session/host_world_settle.h"
 #include "coop/session/rig_verdict.h"
 
+#include "ue_wrap/chat/emoji_brush.h"
 #include "ue_wrap/core/log.h"
-#include "ui/chat_emotes.h"
-#include "ui/hud.h"
+#include "ui/nameplate_bubble.h"
 
 #include <chrono>
 #include <cstdint>
@@ -36,7 +36,7 @@ constexpr std::string_view kBubbleLine = ":smile: :smile:spin [shake]rich bubble
 
 constexpr int kPeerSlot = 1;
 constexpr uint64_t kPollMs = 100;
-constexpr unsigned kReadyWaitS = 180;  // the atlas (the game's assets, then bounded retries) and a framed puppet
+constexpr unsigned kReadyWaitS = 180;  // the emoji table (the game's assets, then bounded retries) and a framed puppet
 constexpr unsigned kSeenWaitS = 60;    // a frame that draws the bubble past its pop-in
 constexpr unsigned kGoWaitS = 300;     // client 1's wait includes the host's wait for its plate
 
@@ -108,14 +108,15 @@ void StepHost(uint64_t now) {
     case Phase::HostWaitReady: {
         if (now - g_lastPollMs < kPollMs) return;
         g_lastPollMs = now;
-        const ui::chat_emotes::LoadStatus st = ui::chat_emotes::Status();
-        if (st == ui::chat_emotes::LoadStatus::Off) {
-            Fail("the emoji atlas ended off, so no shortcode is an emote");
+        // The bubble's emoji are the game's own brushes: the table is loaded by this step, not by the overlay's atlas.
+        const ue_wrap::chat_emoji::BrushState st = ue_wrap::chat_emoji::BrushTable();
+        if (st == ue_wrap::chat_emoji::BrushState::Off) {
+            Fail("the game's emoji table gave no brush, so no shortcode is an emote");
             return;
         }
-        if (st == ui::chat_emotes::LoadStatus::Ready && PlateOnScreen()) {
+        if (st == ue_wrap::chat_emoji::BrushState::Ready && PlateOnScreen()) {
             // Armed before client 1 can say its line, for exactly that line: the probe judges nothing else.
-            ui::hud::ArmBubbleProbe(kPeerSlot, kBubbleLine);
+            ui::nameplate_bubble::ArmProbe(kPeerSlot, kBubbleLine);
             coop::chat_sync::QueueSend(std::string(kGoHead));
             Enter(Phase::HostWaitSeen, kSeenWaitS, "client 1's bubble drawn past its pop-in");
             return;
@@ -124,8 +125,8 @@ void StepHost(uint64_t now) {
         return;
     }
     case Phase::HostWaitSeen: {
-        // The event: a frame drew client 1's bubble past its pop-in with the atlas settled.
-        const ui::hud::BubbleProbe pr = ui::hud::ReadBubbleProbe(kPeerSlot);
+        // The event: a tick showed client 1's bubble past its pop-in with the emoji table settled.
+        const ui::nameplate_bubble::Probe pr = ui::nameplate_bubble::ReadProbe(kPeerSlot);
         if (!pr.seen) {
             if (BudgetOut(now)) AbortBudget();
             return;
@@ -158,7 +159,7 @@ void Tick(coop::net::Session* session) {
         if (host) {
             g_role = "host";
             coop::chat_sync::QueueSend(std::string(kLoadLine));
-            Enter(Phase::HostWaitReady, kReadyWaitS, "the emoji atlas settled and client 1's plate on screen");
+            Enter(Phase::HostWaitReady, kReadyWaitS, "the emoji table settled and client 1's plate on screen");
             return;
         }
         const unsigned peer = static_cast<unsigned>(coop::players::Registry::Get().LocalPeerId());
@@ -196,7 +197,7 @@ void Tick(coop::net::Session* session) {
 }
 
 void OnDisconnect() {
-    ui::hud::DisarmBubbleProbes();
+    ui::nameplate_bubble::DisarmProbes();
     g_phase = Phase::Ready;
     g_lastPollMs = 0;
 }

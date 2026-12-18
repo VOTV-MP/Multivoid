@@ -11,6 +11,7 @@
 #include "coop/voice/voice_chat.h"
 #include "ui/link_format.h"
 #include "ui/multiplayer_menu.h"
+#include "ui/nameplate_bubble.h"
 #include "ui/native_screen.h"
 
 #include "ue_wrap/core/gc_pin.h"
@@ -74,6 +75,7 @@ struct Plate {
     int pct = -1;                           // the bar's percent last written
     int icon = -1;                          // the voice badge last written
     uint32_t shown = 0;                     // ticks it was placed and visible since it was built
+    ui::nameplate_bubble::State bubble;     // the chat bubble above the nick
     char nickText[coop::text::kNickBufBytes] = {};
     char pingText[24] = {};
 };
@@ -142,13 +144,18 @@ bool Build(Plate& p) {
     U::SetSizeBoxWidth(sizeBox, kBarW * g_sizePref);
     U::SetSizeBoxHeight(sizeBox, kBarH * g_sizePref);
     // Auto-sized slots, centred: the row hugs its text and the bar keeps its own width under it.
+    // The chat bubble is the first child, so it grows upward from the plate's bottom-centre pivot.
     const bool attached = nick && ping && badge && U::SetContent(sizeBox, bar) &&
+                          ui::nameplate_bubble::Attach(p.bubble, tree, vbox, g_sizePref) &&
                           NS::AddVFill(vbox, row, 0.f, NS::kCenter, NS::kFill) && NS::AddVFill(vbox, sizeBox, 0.f, NS::kCenter, NS::kFill);
     if (!attached) {
         UE_LOGW("nameplate_widget: a plate's parts did not attach to one another");
         return false;
     }
     U::SetProgressPercent(bar, 1.f);
+    // The distance scale turns about the plate's bottom centre, the head's point, so a taller plate (a bubble above the nick)
+    // keeps its bottom on the head at every scale.
+    U::SetRenderTransformPivot(root, 0.5f, 1.f);
 
     E::SetWidgetVisibility(root, kCollapsed);   // placed before it is first shown, so it never flashes at the corner
     if (!PutOnViewport(root)) {
@@ -271,6 +278,8 @@ void Apply(Plate& p, const coop::nameplate::Plate& pl) {
         p.opacity = opacity;
         E::SetWidgetRenderOpacity(p.root, opacity);
     }
+
+    ui::nameplate_bubble::Update(p.bubble, pl);
 }
 
 // Keeps the whole plate on the screen, as the overlay's did: a peer whose head sits past an edge still shows its label at
