@@ -294,7 +294,7 @@ void Tick() {
     if (sg::NameWatchLive(kRowUsed, kTagUsed) && sg::NameWatchLive(kRowOverlap, kTagOverlap))
         UE_LOGI("bury: the client's use gates are live: a hole's own verb and its box overlap");
     else
-        UE_LOGE("bury: a client's use gate is dead (resolved into a full table, or dirthole_C declares no such body) -- a use of a hole is not "
+        UE_LOGE("bury: a client's use gate is dead (refused, or dirthole_C declares no such body) -- a use of a hole is not "
                 "asked of the host");
 }
 

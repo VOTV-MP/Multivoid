@@ -374,7 +374,7 @@ void SettleWatch() {
         UE_LOGI("glowstick_sync: the stick's four watches are live");
     } else {
         s_settled = true;
-        UE_LOGE("glowstick_sync: a watch is dead (resolved into a full table, or the class declares no such body) -- a "
+        UE_LOGE("glowstick_sync: a watch is dead (refused, or the class declares no such body) -- a "
                 "glowstick's stick crosses only where its own watches ran");
     }
 }

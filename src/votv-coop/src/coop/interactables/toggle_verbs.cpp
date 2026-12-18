@@ -126,9 +126,9 @@ void Install(coop::net::Session* session) {
         if (g_reg[i] == Reg::Registered && sg::NameWatchLive(*kRows[i].verb, kRows[i].tag)) ++live;
     }
     if (live == kRowCount) {
-        UE_LOGI("[TOGGLE-VERB] the toggle verb gates are live: %d of %d", live, kRowCount);
+        UE_LOGI("[TOGGLE-VERB] the toggle verb gates are registered: %d of %d", live, kRowCount);
     } else {
-        UE_LOGE("[TOGGLE-VERB] %d of %d toggle verb gates are dead (refused, or minted into a full table)",
+        UE_LOGE("[TOGGLE-VERB] %d of %d toggle verb gates are dead (refused, or judged dead by the gate)",
                 kRowCount - live, kRowCount);
     }
 }

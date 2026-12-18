@@ -340,7 +340,7 @@ void Install(N::Session* session) {
             UE_LOGE("cremator_fuel: the watch on the cremator's '%ls' was refused", w.row->Name());
         else if (sg::NameWatchLive(*w.row, w.tag)) ++live;
     }
-    if (live == kWatchCount) UE_LOGI("cremator_fuel: the watches on the cremator's pourOut, updPour, ReceiveTick and pouringTimer are live");
+    if (live == kWatchCount) UE_LOGI("cremator_fuel: the watches on the cremator's pourOut, updPour, ReceiveTick and pouringTimer are registered");
     else UE_LOGE("cremator_fuel: %d of %d watches are not live -- the cremator's fuel does not follow its own functions",
                  kWatchCount - live, kWatchCount);
 }

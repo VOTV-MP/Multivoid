@@ -278,7 +278,7 @@ void Install(coop::net::Session* session) {
         UE_LOGE("oven_repair_judge: the script gate refused the watch on fix -- for the rest of this process a client's "
                 "oven repair runs on its copy alone");
     else if (sg::NameWatchLive(kRowFix, kTagFix))
-        UE_LOGI("oven_repair_judge: the repair gate is live");
+        UE_LOGI("oven_repair_judge: the repair gate is registered");
     else
         UE_LOGE("oven_repair_judge: the repair gate is dead (its name did not mint, or its class lacks it)");
 }

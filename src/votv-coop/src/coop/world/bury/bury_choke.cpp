@@ -145,9 +145,9 @@ void RegisterWatches() {
     for (int i = 0; i < kRowCount; ++i)
         if (g_reg[i] == Reg::Registered && sg::NameWatchLive(*kWatches[i].row, kWatches[i].tag)) ++live;
     if (live == kRowCount)
-        UE_LOGI("bury: the client choke's gates are live: a mound's BeginPlay and tick, a goreSlither mound's tick, the spawner's timer");
+        UE_LOGI("bury: the client choke's gates are registered: a mound's BeginPlay and tick, a goreSlither mound's tick, the spawner's timer");
     else
-        UE_LOGE("bury: %d of %d client choke gates are dead (refused, or minted into a full table) -- a client's game mints "
+        UE_LOGE("bury: %d of %d client choke gates are dead (refused, or judged dead by the gate) -- a client's game mints "
                 "mounds there", kRowCount - live, kRowCount);
 }
 

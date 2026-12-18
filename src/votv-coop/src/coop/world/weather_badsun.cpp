@@ -200,7 +200,7 @@ void SayWatch(Watch& w, bool classMoved) {
     if (live && !loaded) return;
     w.said = true;
     if (live)
-        UE_LOGI("weather: the %s watch is live", w.what);
+        UE_LOGI("weather: the %s watch is registered", w.what);
     else
         UE_LOGE("weather: the %s watch is dead -- %s", w.what, w.consequence);
 }
@@ -248,8 +248,8 @@ void Tick() {
     }
     if (g_spawnWatch.said && g_removeWatch.said) return;
     if (!g_gateAsked) return;
-    // The class loads lazily: the gate asks it when the class set moves, so the watch is judged while a watch is
-    // unsettled and the class judgement runs when the set moved.
+    // The class loads lazily: the gate judges a watch's class when the class set moves, so this runs while a watch
+    // is unsaid and when the set moved.
     const uint64_t version = ue_wrap::object_index::ClassSetVersion();
     const bool classMoved = !g_seenVersionValid || version != g_seenVersion;
     // The gate judges a watch's class inside this resolve, so a moved class set runs it for a settled watch too.

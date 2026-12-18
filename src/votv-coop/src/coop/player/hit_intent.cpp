@@ -331,7 +331,7 @@ void Install(coop::net::Session* session) {
     // A client cancels the hit by this watch; the gate refuses a watch it cannot keep for the process.
     g_reg = sg::WatchName(kRowAddDamage, kTag, &OnAddDamagePre, nullptr) ? Reg::Registered : Reg::Refused;
     if (g_reg == Reg::Registered && sg::NameWatchLive(kRowAddDamage, kTag))
-        UE_LOGI("creature_hit_intent: the watch on addDamage is live");
+        UE_LOGI("creature_hit_intent: the watch on addDamage is registered");
     else
         UE_LOGE("creature_hit_intent: the watch on addDamage is dead -- a client's hit on a host entity reaches "
                 "the host's copy by no route");

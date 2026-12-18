@@ -307,7 +307,7 @@ void Install(coop::net::Session* session) {
         UE_LOGE("hook_retrieve: the gate took no watch on %ls -- a client's pickup of an anchored hook stays on "
                 "its own screen", kRowActionOptionIndex.Name());
     else if (sg::NameWatchLive(kRowActionOptionIndex, kTag))
-        UE_LOGI("hook_retrieve: the watch on %ls is live", kRowActionOptionIndex.Name());
+        UE_LOGI("hook_retrieve: the watch on %ls is registered", kRowActionOptionIndex.Name());
     else
         UE_LOGE("hook_retrieve: the watch on %ls is dead -- a client's pickup of an anchored hook stays on its "
                 "own screen", kRowActionOptionIndex.Name());

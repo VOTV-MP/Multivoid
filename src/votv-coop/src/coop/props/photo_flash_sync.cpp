@@ -97,15 +97,10 @@ void Install(N::Session* session) {
     g_session = session;
     if (g_watched) return;
     g_watched = true;
-    if (!sg::WatchName(kRowPhoto, kTag, nullptr, &OnPhotoPost))
-        UE_LOGE("photo_flash_sync: the watch on the gamemode's photo was refused");
-    {
-        if (sg::NameWatchLive(kRowPhoto, kTag)) UE_LOGI("photo_flash_sync: the watch on the gamemode's photo is live");
-        else UE_LOGE("photo_flash_sync: the photo watch is not live -- a camera's shutter and flash are its taker's alone");
-    }
-}
-
-void Tick() {
+    if (sg::WatchName(kRowPhoto, kTag, nullptr, &OnPhotoPost))
+        UE_LOGI("photo_flash_sync: the watch on the gamemode's photo is registered");
+    else
+        UE_LOGE("photo_flash_sync: the watch on the gamemode's photo was refused -- a camera's shutter and flash are its taker's alone");
 }
 
 void OnAsk(int senderSlot, const N::PhotoFlashAskPayload& p) {

@@ -99,7 +99,7 @@ void Install(coop::net::Session* session) {
         UE_LOGE("point_sack: the gate took no watch on %ls::%ls -- a client's sack pays only its own screen",
                 kRowActionOptionIndex.Class(), kRowActionOptionIndex.Name());
     else if (sg::NameWatchLive(kRowActionOptionIndex, kTag))
-        UE_LOGI("point_sack: the watch on %ls::%ls is live", kRowActionOptionIndex.Class(),
+        UE_LOGI("point_sack: the watch on %ls::%ls is registered", kRowActionOptionIndex.Class(),
                 kRowActionOptionIndex.Name());
     else
         UE_LOGE("point_sack: the watch on %ls::%ls is dead -- a client's sack pays only its own screen",

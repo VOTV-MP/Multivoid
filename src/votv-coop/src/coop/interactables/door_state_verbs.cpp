@@ -193,9 +193,9 @@ void RegisterWatches() {
         if (g_reg[i] == Reg::Registered && sg::NameWatchLive(*kWatches[i].row, kWatches[i].tag)) ++live;
     }
     if (live == kWatchCount) {
-        UE_LOGI("[DOOR-STATE] the door state gates are live: doorOpen, doorClose and the swing's end");
+        UE_LOGI("[DOOR-STATE] the door state gates are registered: doorOpen, doorClose and the swing's end");
     } else {
-        UE_LOGE("[DOOR-STATE] %d of %d door state gates are dead (refused, or minted into a full table) -- the "
+        UE_LOGE("[DOOR-STATE] %d of %d door state gates are dead (refused, or judged dead by the gate) -- the "
                 "door lane cannot see those verbs", kWatchCount - live, kWatchCount);
     }
 }

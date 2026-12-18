@@ -444,7 +444,7 @@ void Install(coop::net::Session* session) {
                    sl = sg::NameWatchLive(kRowStationAction, kTagStationAction),
                    pl = sg::NameWatchLive(kRowUpdPanels, kTagUpdPanels), dl = sg::NameWatchLive(kRowDoorEnd, kTagDoorEnd);
         if (ul && al && ol && sl && pl && dl)
-            UE_LOGI("cover_sync: the watches on the desk's plates and the stations' door are live");
+            UE_LOGI("cover_sync: the watches on the desk's plates and the stations' door are registered");
         else UE_LOGE("cover_sync: a watch is dead (unscrew=%d desk=%d overlap=%d station=%d updPanels=%d doorEnd=%d) -- the "
                      "covers are not kept", ul ? 1 : 0, al ? 1 : 0, ol ? 1 : 0, sl ? 1 : 0, pl ? 1 : 0, dl ? 1 : 0);
     }

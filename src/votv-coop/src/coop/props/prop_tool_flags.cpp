@@ -539,7 +539,7 @@ void Tick() {
         sSettleTryAt = tickNow;
         if (g_reg == Reg::Registered && sg::NameWatchLive(kRowInit, kTag)) {
             g_settled = true;
-            UE_LOGI("prop_tool_flags: the watch on %ls::%ls is live", kRowInit.Class(), kRowInit.Name());
+            UE_LOGI("prop_tool_flags: the watch on %ls::%ls is registered", kRowInit.Class(), kRowInit.Name());
         } else {
             g_settled = true;
             UE_LOGE("prop_tool_flags: the watch on %ls::%ls is dead -- a client's properties tool runs natively and "

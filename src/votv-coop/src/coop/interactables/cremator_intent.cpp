@@ -290,7 +290,7 @@ void Tick(coop::net::Session& session) {
             UE_LOGI("[CREMATOR-INTENT] the cremator press gate is live");
         } else if (g_reg != Reg::Pending) {
             g_settled = true;
-            UE_LOGE("[CREMATOR-INTENT] the cremator press gate is dead (refused, or resolved into a full table) -- "
+            UE_LOGE("[CREMATOR-INTENT] the cremator press gate is dead (refused, or judged dead by the gate) -- "
                     "the handle press runs only where it is made");
         }
     }

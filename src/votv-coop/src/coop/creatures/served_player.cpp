@@ -172,7 +172,7 @@ void PrimeMain() {
         return;
     }
     g_mainPrimed = true;
-    UE_LOGI("served_player: the disc insert's getMainPlayer watch is live -- enabled while an Omega serves a client");
+    UE_LOGI("served_player: the disc insert's getMainPlayer watch is registered -- enabled while an Omega serves a client");
 }
 
 void InstallSeam(NativeSeam& seam) {

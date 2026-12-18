@@ -288,9 +288,9 @@ void RegisterWatches() {
         if (g_reg[i] == Reg::Registered && sg::NameWatchLive(*kWatches[i].row, kWatches[i].tag)) ++live;
     }
     if (live == kWatchCount) {
-        UE_LOGI("[DOOR-VERB] the door verb gates are live: press, hit and pry");
+        UE_LOGI("[DOOR-VERB] the door verb gates are registered: press, hit and pry");
     } else {
-        UE_LOGE("[DOOR-VERB] %d of %d door verb gates are dead (refused, or minted into a full table) -- "
+        UE_LOGE("[DOOR-VERB] %d of %d door verb gates are dead (refused, or judged dead by the gate) -- "
                 "those verbs run only where they are used", kWatchCount - live, kWatchCount);
     }
 }

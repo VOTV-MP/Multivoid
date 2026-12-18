@@ -671,7 +671,7 @@ void Tick() {
     }
     if (live == kWatchCount) {
         g_settled = true;
-        UE_LOGI("power_grid: the grid's gates are live (break, wear, fullFix, upgrades, upd, the Activate press, a "
+        UE_LOGI("power_grid: the grid's gates are registered (break, wear, fullFix, upgrades, upd, the Activate press, a "
                 "hit)");
     } else if (settled == kWatchCount) {
         g_settled = true;

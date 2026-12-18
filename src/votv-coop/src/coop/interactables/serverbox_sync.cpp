@@ -315,7 +315,7 @@ void RegisterWatches() {
                     w.row->Class(), w.row->Name());
             continue;
         }
-        if (sg::NameWatchLive(*w.row, w.tag)) UE_LOGI("serverbox_sync: the watch on %ls::%ls is live",
+        if (sg::NameWatchLive(*w.row, w.tag)) UE_LOGI("serverbox_sync: the watch on %ls::%ls is registered",
                                                        w.row->Class(), w.row->Name());
         else UE_LOGE("serverbox_sync: the watch on %ls::%ls is dead -- a client authors that verb",
                      w.row->Class(), w.row->Name());

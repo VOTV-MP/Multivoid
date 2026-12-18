@@ -24,7 +24,6 @@ inline constexpr uint32_t kCueShutter = 139;       // a photo taken at x, y, z
 inline constexpr uint32_t kCueShutterFlash = 140;  // one taken with the flash
 
 void Install(coop::net::Session* session);
-void Tick();
 
 void OnAsk(int senderSlot, const coop::net::PhotoFlashAskPayload& p);  // HOST
 bool OnCue(const coop::net::EventCuePayload& p);                       // CLIENT: true when the cue was this lane's

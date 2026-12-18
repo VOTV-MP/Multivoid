@@ -603,7 +603,7 @@ void Install(coop::net::Session* session) {
         UE_LOGE("prop_nametag: the gate took no watch on %ls -- a tag stays on the screen that applied it",
                 kRowHandUse.Name());
     else if (sg::NameWatchLive(kRowHandUse, kTag))
-        UE_LOGI("prop_nametag: the watch on %ls is live", kRowHandUse.Name());
+        UE_LOGI("prop_nametag: the watch on %ls is registered", kRowHandUse.Name());
     else
         UE_LOGE("prop_nametag: the watch on %ls is dead -- a tag stays on the screen that applied it",
                 kRowHandUse.Name());

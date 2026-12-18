@@ -563,7 +563,7 @@ void Install(coop::net::Session* session) {
     if (!f || !h) UE_LOGE("fireext_sync: a watch was refused (fire=%d updateHold=%d)", f ? 1 : 0, h ? 1 : 0);
     {
         const bool fl = sg::NameWatchLive(kRowFire, kTagFire), hl = sg::NameWatchLive(kRowUpdateHold, kTagHold);
-        if (fl && hl) UE_LOGI("fireext_sync: the watches on prop_fireExt_C's fire and mainPlayer_C's updateHold are live");
+        if (fl && hl) UE_LOGI("fireext_sync: the watches on prop_fireExt_C's fire and mainPlayer_C's updateHold are registered");
         else UE_LOGE("fireext_sync: a watch is dead (fire=%d updateHold=%d) -- this player's spray is not told", fl ? 1 : 0, hl ? 1 : 0);
     }
 }

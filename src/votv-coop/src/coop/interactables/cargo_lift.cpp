@@ -217,7 +217,7 @@ void RegisterWatch() {
         sg::WatchName(kRowIgnore, kTagIgnore, &OnIgnorePre, &OnIgnorePost)) {
         g_reg = Reg::Registered;
         if (sg::NameWatchLive(kRowPress, kTagPress) && sg::NameWatchLive(kRowIgnore, kTagIgnore))
-            UE_LOGI("[CARGO-LIFT] the cargo lift press gate is live");
+            UE_LOGI("[CARGO-LIFT] the cargo lift press gate is registered");
         else
             UE_LOGE("[CARGO-LIFT] the cargo lift press gate is dead -- the lift's press runs only where it is made");
         return;

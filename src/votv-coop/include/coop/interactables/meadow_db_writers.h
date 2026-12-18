@@ -11,9 +11,8 @@
 
 namespace coop::meadow_db_writers {
 
-// Register the watches, once a process: the entry and the exit the lane runs around each writer's body. Each settles
-// at the call and the outcome is said there. False when one was refused (said); asked again at the next session's
-// install.
-bool Watch(ue_wrap::script_gate::PreFn pre, ue_wrap::script_gate::PostFn post);
+// Register the watches, once a process: the entry and the exit the lane runs around each writer's body. One attempt;
+// a refusal is final and said there, once.
+void Watch(ue_wrap::script_gate::PreFn pre, ue_wrap::script_gate::PostFn post);
 
 }  // namespace coop::meadow_db_writers

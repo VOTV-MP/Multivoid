@@ -446,7 +446,7 @@ void Install(coop::net::Session* session) {
     if (g_reg != Reg::Pending) return;
     g_reg = sg::WatchName(kRowUpd, kTagUpd, nullptr, &OnUpdPost) ? Reg::Registered : Reg::Refused;
     if (g_reg == Reg::Registered && sg::NameWatchLive(kRowUpd, kTagUpd))
-        UE_LOGI("drive_payload_sync: the watch on prop_drive_C::upd is live");
+        UE_LOGI("drive_payload_sync: the watch on prop_drive_C::upd is registered");
     else
         UE_LOGE("drive_payload_sync: the watch on prop_drive_C::upd is dead -- a drive's row changes cross no peer");
 }

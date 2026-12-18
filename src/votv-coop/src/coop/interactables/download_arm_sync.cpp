@@ -188,7 +188,7 @@ void RegisterWatches() {
                     w.row->Class(), w.row->Name());
             continue;
         }
-        if (sg::NameWatchLive(*w.row, w.tag)) UE_LOGI("download_arm: the watch on %ls::%ls is live", w.row->Class(), w.row->Name());
+        if (sg::NameWatchLive(*w.row, w.tag)) UE_LOGI("download_arm: the watch on %ls::%ls is registered", w.row->Class(), w.row->Name());
         else UE_LOGE("download_arm: the watch on %ls::%ls is dead -- that half of the machine is not the host's",
                      w.row->Class(), w.row->Name());
     }

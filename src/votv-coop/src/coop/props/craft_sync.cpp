@@ -330,7 +330,7 @@ void Install(N::Session* session) {
         UE_LOGE("craft_sync: the watch on addHint was refused -- a recipe the host's save learned shows its hint here too");
     const bool live = !g_noCraftWatch && !g_noAddWatch && !g_noHintWatch && sg::NameWatchLive(kRowCraft, kTag) &&
                       sg::NameWatchLive(kRowAddRecipe, kTagRecipe) && sg::NameWatchLive(kRowAddHint, kTagHint);
-    if (live) UE_LOGI("craft_sync: the watches on the workbench's craft, the learned recipes and the hint are live");
+    if (live) UE_LOGI("craft_sync: the watches on the workbench's craft, the learned recipes and the hint are registered");
     else UE_LOGE("craft_sync: a craft watch is not live -- a client's craft or a learned recipe stays on one machine");
 }
 

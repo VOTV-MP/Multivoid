@@ -429,7 +429,7 @@ void Install(coop::net::Session* session) {
     {
         const bool tl = sg::NameWatchLive(kRowTick, kTagTick), al = sg::NameWatchLive(kRowAction, kTagAction),
                    pl = sg::NameWatchLive(kRowPickup, kTagPickup), ul = sg::NameWatchLive(kRowUse, kTagUse);
-        if (tl && al && pl && ul) UE_LOGI("roomba_sync: the watches on prop_roomba_C's tick, actions, pickup and use are live");
+        if (tl && al && pl && ul) UE_LOGI("roomba_sync: the watches on prop_roomba_C's tick, actions, pickup and use are registered");
         else UE_LOGE("roomba_sync: a watch is dead (tick=%d action=%d pickup=%d use=%d) -- a client's cleaner runs its own, "
                      "the host publishes no switch", tl ? 1 : 0, al ? 1 : 0, pl ? 1 : 0, ul ? 1 : 0);
     }

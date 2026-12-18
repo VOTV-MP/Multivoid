@@ -215,7 +215,7 @@ bool AdoptLiving() {
     H::LiveHoles(holes);
     const uint32_t before = g_born;
     for (void* hole : holes) Meet(hole);
-    UE_LOGI("bury: the host's hole watch is live; %zu hole(s) stand in the world, %u of them named now", holes.size(), g_born - before);
+    UE_LOGI("bury: the host's hole watch is registered; %zu hole(s) stand in the world, %u of them named now", holes.size(), g_born - before);
     return true;
 }
 
@@ -227,11 +227,11 @@ void CheckWatch() {
     if (g_liveSaid) return;
     if (sg::NameWatchLive(kRowBegin, kTagBegin)) {
         g_liveSaid = g_live = true;
-        UE_LOGI("bury: the host's hole gate is live: a hole's BeginPlay");
+        UE_LOGI("bury: the host's hole gate is registered: a hole's BeginPlay");
         g_adopted = AdoptLiving();
-    } else {   // dead for good: its name found a full table, or the class has no such body
+    } else {   // dead for good: the gate refused it, or the class has no such body
         g_liveSaid = true;
-        UE_LOGE("bury: the host's hole gate is dead (resolved into a full table, or dirthole_C declares no ReceiveBeginPlay) -- the host tells no "
+        UE_LOGE("bury: the host's hole gate is dead (refused, or dirthole_C declares no ReceiveBeginPlay) -- the host tells no "
                 "hole to any client");
     }
 }

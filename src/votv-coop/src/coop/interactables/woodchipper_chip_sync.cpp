@@ -148,7 +148,7 @@ void Install(N::Session* session) {
     if (!sg::WatchName(kRowChipping, kTag, nullptr, &OnChippingPost))
         UE_LOGE("woodchipper_chip_sync: the watch on the woodchipper's chippingSnd was refused");
     {
-        if (sg::NameWatchLive(kRowChipping, kTag)) UE_LOGI("woodchipper_chip_sync: the watch on the chipper's chippingSnd is live");
+        if (sg::NameWatchLive(kRowChipping, kTag)) UE_LOGI("woodchipper_chip_sync: the watch on the chipper's chippingSnd is registered");
         else UE_LOGE("woodchipper_chip_sync: the chippingSnd watch is not live -- a client sees and hears no chipping");
     }
 }

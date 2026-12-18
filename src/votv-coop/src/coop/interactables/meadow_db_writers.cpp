@@ -26,32 +26,24 @@ const Writer kWriters[] = {
     {&kRowUbergraphSignalName},
 };
 constexpr int kTagWriter = 0x4D445742;  // 'MDWB'
-bool g_watched = false;  // registered, once a process
+bool g_watchTried = false;  // one attempt a process: a refusal is final
 
 }  // namespace
 
-bool Watch(sg::PreFn pre, sg::PostFn post) {
-    if (g_watched) return true;
-    bool ok = true;
-    for (const Writer& w : kWriters)
-        ok = sg::WatchName(*w.row, kTagWriter, pre, post) && ok;
-    g_watched = ok;
-    if (!ok) {
-        UE_LOGW("meadow_db: a writer's watch was refused -- a change it makes is not sent");
-        return ok;
+void Watch(sg::PreFn pre, sg::PostFn post) {
+    if (g_watchTried) return;
+    g_watchTried = true;
+    size_t taken = 0;
+    for (const Writer& w : kWriters) {
+        if (sg::WatchName(*w.row, kTagWriter, pre, post)) {
+            ++taken;
+            continue;
+        }
+        UE_LOGE("meadow_db: the watch on the writer %ls::%ls was refused -- a change it makes goes out only with the "
+                "next watched writer's", w.row->Class(), w.row->Name());
     }
-    size_t live = 0;
-    for (const Writer& w : kWriters)
-        if (sg::NameWatchLive(*w.row, kTagWriter)) ++live;
-    if (live == std::size(kWriters)) {
-        UE_LOGI("meadow_db: the database's %zu writers are watched at the script-body gate", std::size(kWriters));
-        return ok;
-    }
-    for (const Writer& w : kWriters)
-        if (!sg::NameWatchLive(*w.row, kTagWriter))
-            UE_LOGW("meadow_db: the writer %ls::%ls is NOT watched -- a change it makes goes out only with the "
-                    "next watched writer's", w.row->Class(), w.row->Name());
-    return ok;
+    if (taken == std::size(kWriters))
+        UE_LOGI("meadow_db: the database's %zu writers are registered at the script-body gate", taken);
 }
 
 }  // namespace coop::meadow_db_writers

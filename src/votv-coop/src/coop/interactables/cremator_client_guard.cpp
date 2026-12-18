@@ -205,9 +205,9 @@ void RegisterWatches() {
         if (g_reg[i] == Reg::Registered && sg::NameWatchLive(*kWatches[i].row, kWatches[i].tag)) ++live;
     }
     if (live == kWatchCount) {
-        UE_LOGI("[CREMATOR-GUARD] the client guard's gates are live: addObject, a lid's open, the cremator's press and its fireball timer");
+        UE_LOGI("[CREMATOR-GUARD] the client guard's gates are registered: addObject, a lid's open, the cremator's press and its fireball timer");
     } else {
-        UE_LOGE("[CREMATOR-GUARD] %d of %d client guard gates are dead (refused, or minted into a full table) -- a "
+        UE_LOGE("[CREMATOR-GUARD] %d of %d client guard gates are dead (refused, or judged dead by the gate) -- a "
                 "client's cremator copy is not held there", kWatchCount - live, kWatchCount);
     }
 }

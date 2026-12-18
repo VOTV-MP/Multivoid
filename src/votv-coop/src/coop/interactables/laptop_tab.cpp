@@ -180,9 +180,9 @@ void RegisterWatches() {
         if (g_reg[i] == Reg::Registered && sg::NameWatchLive(*kWatches[i].row, kWatches[i].tag)) ++live;
     }
     if (live == kWatchCount) {
-        UE_LOGI("laptop_tab: the tab watches are live: switcherSwitched, the floppy tab and the sub-game tab");
+        UE_LOGI("laptop_tab: the tab watches are registered: switcherSwitched, the floppy tab and the sub-game tab");
     } else {
-        UE_LOGE("laptop_tab: %d of %d tab watches are dead (refused, or minted into a full table) -- the PC user's "
+        UE_LOGE("laptop_tab: %d of %d tab watches are dead (refused, or judged dead by the gate) -- the PC user's "
                 "tab is not shown to the others", kWatchCount - live, kWatchCount);
     }
 }

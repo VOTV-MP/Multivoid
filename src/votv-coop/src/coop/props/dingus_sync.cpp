@@ -51,7 +51,7 @@ UE_FACT_FN(kRowTouch, "dingus_sync", L"prop_dingus_C", L"touch", Declared);
 constexpr int kTagTouch = 0x44475331;  // 'DGS1'
 
 std::atomic<N::Session*> g_session{nullptr};
-bool g_installed = false, g_watched = false, g_taken = false, g_subscribed = false;
+bool g_installed = false, g_subscribed = false;
 bool g_subscribeSaid = false;  // the full-table error, said once a session
 bool g_catchUp = false;        // the four classes were just found: one pass over the live copies
 
@@ -245,11 +245,6 @@ void DrainBorn(bool catchUp) {
     }
 }
 
-// ---- the watch's settle --------------------------------------------------------------------------------------------------
-
-void SettleWatch() {
-}
-
 }  // namespace
 
 namespace detail {
@@ -338,9 +333,10 @@ void Install(N::Session* session) {
     if (!g_installed) {
         g_installed = true;
         if (D::RefreshClasses()) g_catchUp = true;  // the table is asked here once, ahead of the subscription; Tick asks it each frame
-        g_taken = sg::WatchName(kRowTouch, kTagTouch, nullptr, &OnTouchPost);
-        g_watched = true;
-        if (!g_taken) UE_LOGE("dingus_sync: the watch on prop_dingus_C's touch was refused");
+        if (sg::WatchName(kRowTouch, kTagTouch, nullptr, &OnTouchPost))
+            UE_LOGI("dingus_sync: the watch on prop_dingus_C's touch is registered");
+        else
+            UE_LOGE("dingus_sync: the watch on prop_dingus_C's touch was refused -- a dingus found on this machine is not shared");
         ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
     }
     if (!g_subscribed && session && session->role() == N::Role::Host) {
@@ -350,15 +346,10 @@ void Install(N::Session* session) {
             UE_LOGE("dingus_sync: the prop lane's subscriber table is full -- the host's dingi are not read at their birth");
         }
     }
-    {
-        if (g_taken && sg::NameWatchLive(kRowTouch, kTagTouch)) UE_LOGI("dingus_sync: the watch on prop_dingus_C's touch is live");
-        else UE_LOGE("dingus_sync: the watch on prop_dingus_C's touch is dead -- a dingus found on this machine is not shared");
-    }
 }
 
 void Tick() {
     if (D::RefreshClasses()) g_catchUp = true;
-    SettleWatch();
     const bool catchUp = g_catchUp && (detail::IsHost() || detail::IsClient());
     if (catchUp) g_catchUp = false;
     if (!catchUp && g_bornPending.load(std::memory_order_acquire) == 0 && !g_bornOverflow.load(std::memory_order_acquire)) return;

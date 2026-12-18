@@ -211,21 +211,13 @@ void Install(N::Session* session) {
     g_session = session;
     if (g_watched) return;
     g_watched = true;
-    if (!sg::WatchName(kRowAddDamage, kTag, nullptr, &OnAddDamagePost))
-        UE_LOGE("door_dent_sync: the watch on the door's addDamage was refused");
-    if (!sg::WatchName(kRowMoveFinished, kTagMove, nullptr, &OnMoveFinishedPost) ||
-        !sg::WatchName(kRowJamFinished, kTagJam, nullptr, &OnJamFinishedPost))
-        UE_LOGE("door_dent_sync: a watch on a door's rest edge was refused");
+    const bool damage = sg::WatchName(kRowAddDamage, kTag, nullptr, &OnAddDamagePost);
+    if (!damage) UE_LOGE("door_dent_sync: the watch on the door's addDamage was refused");
+    const bool rest = sg::WatchName(kRowMoveFinished, kTagMove, nullptr, &OnMoveFinishedPost) &&
+                      sg::WatchName(kRowJamFinished, kTagJam, nullptr, &OnJamFinishedPost);
+    if (!rest) UE_LOGE("door_dent_sync: a watch on a door's rest edge was refused");
     coop::interactable_sync::SetDoorIndexedListener(&OnDoorIndexed);
-    {
-        if (sg::NameWatchLive(kRowAddDamage, kTag) && sg::NameWatchLive(kRowMoveFinished, kTagMove) &&
-            sg::NameWatchLive(kRowJamFinished, kTagJam))
-            UE_LOGI("door_dent_sync: the watches on the door's addDamage and rest edges are live");
-        else UE_LOGE("door_dent_sync: a watch is not live -- a hit door's leaves are not kept in step");
-    }
-}
-
-void Tick() {
+    if (damage && rest) UE_LOGI("door_dent_sync: the watches on the door's addDamage and rest edges are registered");
 }
 
 void OnState(const N::DoorDentStatePayload& p) {

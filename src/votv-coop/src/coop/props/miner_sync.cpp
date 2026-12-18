@@ -173,7 +173,7 @@ void Install(coop::net::Session* session) {
                 g_taken[2] ? 1 : 0, g_taken[3] ? 1 : 0);
     const bool t = WatchLive(0, kRowTick, kTagTick), u = WatchLive(1, kRowUse, kTagUse),
                a = WatchLive(2, kRowAction, kTagAction), f = WatchLive(3, kRowFire, kTagFire);
-    if (t && u && a && f) UE_LOGI("miner_sync: the watches on prop_miner_C's tick, use, actions and fire are live");
+    if (t && u && a && f) UE_LOGI("miner_sync: the watches on prop_miner_C's tick, use, actions and fire are registered");
     else UE_LOGE("miner_sync: a watch is dead (tick=%d use=%d action=%d fire=%d) -- a client's rig runs its own", t ? 1 : 0,
                  u ? 1 : 0, a ? 1 : 0, f ? 1 : 0);
 }

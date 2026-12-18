@@ -171,7 +171,7 @@ void Tick() {
         UE_LOGI("bury: the client's dig gates are live: the shovel's and the rake's notify");
     } else {
         g_liveSaid = true;
-        UE_LOGE("bury: a client's dig gate is dead (resolved into a full table, or its class declares no such body) -- a dig is not asked of the host");
+        UE_LOGE("bury: a client's dig gate is dead (refused, or its class declares no such body) -- a dig is not asked of the host");
     }
 }
 

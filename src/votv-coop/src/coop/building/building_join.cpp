@@ -136,23 +136,18 @@ SG::Verdict OnNailDestroyedPre(const SG::Call&) {
     return g_dropScope > 0 ? SG::Verdict::Cancel : SG::Verdict::Run;
 }
 
-// Whether the nail-destroy watch has been registered; EnsureWatch sets it at the first use.
-bool g_nailTaken = false;
+// Whether the one registration attempt has been made; EnsureWatch makes it at the first use.
+bool g_nailTried = false;
 
-// The watch that suppresses a nail's drop, ensured at the point of use: registers it on the first call (settled at the
-// call, live or dead) and answers whether it is live now. A refused registration answers false and is tried again by the
-// next use. Game thread, with the receive handlers.
+// The watch that suppresses a nail's drop, ensured at the point of use: one registration attempt on the first call, and
+// the answer is whether the watch is live now (a typo judgement posted after the registration can still mark it dead,
+// so liveness is read per use). A refusal is final for this game build: said once, and every later use answers false.
+// Game thread, with the receive handlers.
 bool EnsureWatch() {
-    if (!g_nailTaken) {
-        g_nailTaken = SG::WatchName(kRowNailDestroyed, kTag, &OnNailDestroyedPre, nullptr);
-        static bool sRefusedSaid = false;
-        if (!g_nailTaken) {
-            if (!sRefusedSaid) UE_LOGE("building_join: the watch on the nail's destroy was refused -- tried again at the next use");
-            sRefusedSaid = true;
-            return false;
-        }
-        if (!SG::NameWatchLive(kRowNailDestroyed, kTag))
-            UE_LOGE("building_join: the watch on the nail's destroy is dead -- a nail the host names gone is left standing");
+    if (!g_nailTried) {
+        g_nailTried = true;
+        if (!SG::WatchName(kRowNailDestroyed, kTag, &OnNailDestroyedPre, nullptr))
+            UE_LOGE("building_join: the watch on the nail's destroy was refused -- a nail the host names gone is left standing");
     }
     return SG::NameWatchLive(kRowNailDestroyed, kTag);
 }

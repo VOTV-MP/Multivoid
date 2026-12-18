@@ -226,7 +226,8 @@ void ExecuteHostCommand(ElementId eid, void* actor, Command c, uint8_t requester
     } else if (!KillLive() || !SP::Serve(actor, requesterSlot, kOmegaSeams)) {
         if (!KillLive() && !g_saidUnserved) {
             g_saidUnserved = true;
-            UE_LOGW("kerfur_command: the Omega's startKill watch is refused -- a client's command is refused");
+            UE_LOGW("kerfur_command: the Omega's startKill watch is not live (%s) -- a client's command is refused",
+                    g_killRefused ? "refused at registration" : g_killWatched ? "judged dead by the gate" : "not registered yet");
         }
         UE_LOGI("kerfur_command: verb '%ls' eid=%u from slot %u refused -- the host cannot serve the Omega as that "
                 "player", verb, eid, requesterSlot);  // a refused seam is said by served_player
@@ -426,7 +427,7 @@ void Install(coop::net::Session* session) {
                 "process");
         return;
     }
-    UE_LOGI("kerfur_command: the Omega's startKill is watched -- murder mode ends a client's service");
+    UE_LOGI("kerfur_command: the Omega's startKill watch is registered -- murder mode ends a client's service");
 }
 
 void OnCommandChunk(const coop::net::BlobChunkPayload& chunk, uint8_t senderPeerSlot) {

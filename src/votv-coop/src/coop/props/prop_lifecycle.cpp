@@ -370,10 +370,10 @@ void Install(coop::net::Session* session) {
         if (ue_wrap::object_index::ClassByName(P::name::PropClass)) {
             g_seeded = true;
             if (!g_initWatchRefused && SG::NameWatchLive(kRowInit, kTagInit)) {
-                UE_LOGI("grab_hook: the Init watch is live -- seeding the known keyed props");
+                UE_LOGI("grab_hook: the Init watch is registered -- seeding the known keyed props");
             } else {
                 UE_LOGE("grab_hook: the Init watch is DEAD (%s) -- seeding the known keyed props without it",
-                        g_initWatchRefused ? "refused at registration" : "its name found a full table");
+                        g_initWatchRefused ? "refused at registration" : "judged dead by the gate");
             }
             PT::SeedKnownKeyedProps();
         }

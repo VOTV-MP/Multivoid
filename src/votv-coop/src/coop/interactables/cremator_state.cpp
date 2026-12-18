@@ -199,9 +199,9 @@ void RegisterWatches() {
         if (g_reg[i] == Reg::Registered && sg::NameWatchLive(*kWatches[i].row, kWatches[i].tag)) ++live;
     }
     if (live == kWatchCount) {
-        UE_LOGI("[CREMATOR-STATE] the cremator gates are live: the handle's finish, useLever and a lid's close");
+        UE_LOGI("[CREMATOR-STATE] the cremator gates are registered: the handle's finish, useLever and a lid's close");
     } else {
-        UE_LOGE("[CREMATOR-STATE] %d of %d cremator gates are dead (refused, or minted into a full table) -- the "
+        UE_LOGE("[CREMATOR-STATE] %d of %d cremator gates are dead (refused, or judged dead by the gate) -- the "
                 "lever run cannot be seen or held there", kWatchCount - live, kWatchCount);
     }
 }

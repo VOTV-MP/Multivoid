@@ -575,7 +575,7 @@ void Install(coop::net::Session* session) {
     if (g_reg != Reg::Pending) return;
     g_reg = sg::WatchName(kRowUpdateHold, kTag, nullptr, &OnUpdateHoldPost) ? Reg::Registered : Reg::Refused;
     if (g_reg == Reg::Registered && sg::NameWatchLive(kRowUpdateHold, kTag))
-        UE_LOGI("hand_record: the watch on updateHold is live");
+        UE_LOGI("hand_record: the watch on updateHold is registered");
     else
         UE_LOGE("hand_record: the watch on updateHold is dead -- a held item's record is not sent");
 }

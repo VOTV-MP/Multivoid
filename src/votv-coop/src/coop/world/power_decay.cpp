@@ -68,7 +68,7 @@ void Install(coop::net::Session* session) {
         UE_LOGE("power_decay: the script-body gate refused the watch on %ls::%ls -- each peer rolls its own wear",
                 kRowTimerTransformers.Class(), kRowTimerTransformers.Name());
     else if (sg::NameWatchLive(kRowTimerTransformers, kTag))
-        UE_LOGI("power_decay: the decay tick's gate is live");
+        UE_LOGI("power_decay: the decay tick's gate is registered");
     else
         UE_LOGE("power_decay: the decay tick's gate is dead -- each peer rolls its own wear");
 }

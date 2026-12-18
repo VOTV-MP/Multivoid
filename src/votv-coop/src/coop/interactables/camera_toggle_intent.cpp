@@ -359,9 +359,9 @@ void RegisterWatches() {
         if (g_reg[i] == Reg::Registered && sg::NameWatchLive(*kWatches[i].row, kWatches[i].tag)) ++live;
     }
     if (live == kWatchCount) {
-        UE_LOGI("[CAMERA-INTENT] the camera press gates are live: use, light button and cursed tick");
+        UE_LOGI("[CAMERA-INTENT] the camera press gates are registered: use, light button and cursed tick");
     } else {
-        UE_LOGE("[CAMERA-INTENT] %d of %d camera press gates are dead (refused, or minted into a full table) "
+        UE_LOGE("[CAMERA-INTENT] %d of %d camera press gates are dead (refused, or judged dead by the gate) "
                 "-- those presses run only where they are made", kWatchCount - live, kWatchCount);
     }
 }

@@ -191,7 +191,7 @@ void Install(N::Session* session) {
     if (!sg::WatchName(kRowCheck, kTag, nullptr, &OnCheckPost))
         UE_LOGE("detector_sync: the watch on the metal detector's check was refused");
     else if (sg::NameWatchLive(kRowCheck, kTag))
-        UE_LOGI("detector_sync: the watch on the metal detector's check is live");
+        UE_LOGI("detector_sync: the watch on the metal detector's check is registered");
     else
         UE_LOGE("detector_sync: the detector watch is not live -- a detector beeps for its holder alone");
 }

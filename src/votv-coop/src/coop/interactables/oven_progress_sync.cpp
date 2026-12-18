@@ -214,7 +214,7 @@ void Install(coop::net::Session* session) {
     if (!u || !b)
         UE_LOGE("oven_progress: a watch was refused (screen upd=%d oven begin=%d)", u ? 1 : 0, b ? 1 : 0);
     else if (sg::NameWatchLive(kRowUpd, kTagUpd) && sg::NameWatchLive(kRowBegin, kTagBegin))
-        UE_LOGI("oven_progress: the watches on the repair screen and the oven's start are live");
+        UE_LOGI("oven_progress: the watches on the repair screen and the oven's start are registered");
     else
         UE_LOGE("oven_progress: a watch is dead -- the steps are not kept");
     IS::SetOvenIndexedListener(&OnOvenIndexed);

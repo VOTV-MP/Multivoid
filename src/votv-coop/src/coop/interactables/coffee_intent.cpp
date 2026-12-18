@@ -219,9 +219,9 @@ void RegisterWatches() {
     for (int i = 0; i < kWatchCount; ++i)
         if (g_reg[i] == Reg::Registered && sg::NameWatchLive(*kWatches[i].row, kWatches[i].tag)) ++live;
     if (live == kWatchCount)
-        UE_LOGI("[COFFEE-INTENT] the coffee press gates are live: vending machine and coffee maker");
+        UE_LOGI("[COFFEE-INTENT] the coffee press gates are registered: vending machine and coffee maker");
     else
-        UE_LOGE("[COFFEE-INTENT] %d of %d coffee press gates are dead (refused, or minted into a full table) "
+        UE_LOGE("[COFFEE-INTENT] %d of %d coffee press gates are dead (refused, or judged dead by the gate) "
                 "-- those presses run only where they are made", kWatchCount - live, kWatchCount);
 }
 

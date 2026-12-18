@@ -387,10 +387,10 @@ void RegisterWatches() {
         if (g_reg[i] == Reg::Registered && sg::NameWatchLive(*kWatches[i].row, kWatches[i].tag)) ++live;
     }
     if (live == kWatchCount) {
-        UE_LOGI("[KEYPAD-VERB] the keypad verb gates are live: inputNumber, open, open2, reset, falseEnterEvent, "
+        UE_LOGI("[KEYPAD-VERB] the keypad verb gates are registered: inputNumber, open, open2, reset, falseEnterEvent, "
                 "setActive, playerAnykey");
     } else {
-        UE_LOGE("[KEYPAD-VERB] %d of %d keypad verb gates are dead (refused, or minted into a full table) -- "
+        UE_LOGE("[KEYPAD-VERB] %d of %d keypad verb gates are dead (refused, or judged dead by the gate) -- "
                 "the keypad lane cannot see those verbs", kWatchCount - live, kWatchCount);
     }
 }

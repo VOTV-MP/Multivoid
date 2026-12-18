@@ -25,7 +25,6 @@ struct DoorDentStatePayload;
 namespace coop::door_dent_sync {
 
 void Install(coop::net::Session* session);
-void Tick();
 
 void OnState(const coop::net::DoorDentStatePayload& p);  // CLIENT
 

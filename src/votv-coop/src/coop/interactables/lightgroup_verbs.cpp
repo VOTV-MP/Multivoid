@@ -80,7 +80,7 @@ void Install(coop::net::Session* session) {
     if (sg::WatchName(kRowRunTrigger, kTag, &OnTriggerPre, &OnTriggerPost)) {
         g_reg = Reg::Registered;
         if (sg::NameWatchLive(kRowRunTrigger, kTag))
-            UE_LOGI("[LIGHT-GROUP] the light group gate is live: runTrigger");
+            UE_LOGI("[LIGHT-GROUP] the light group gate is registered: runTrigger");
         else
             UE_LOGE("[LIGHT-GROUP] the light group gate is dead -- the group lane cannot see runTrigger");
         return;
