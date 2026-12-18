@@ -42,18 +42,18 @@ FLinearColor Srgb(int r, int g, int b, float a) {
     return FLinearColor{f(r), f(g), f(b), a};
 }
 
-FLinearColor Panel()  { return Srgb(0x16, 0x16, 0x18); }
-FLinearColor Border() { return Srgb(0x64, 0x64, 0x64); }
-FLinearColor RowBg()  { return Srgb(0x24, 0x24, 0x26); }
-FLinearColor RowSel() { return Srgb(0x4A, 0x22, 0x05); }
-FLinearColor Text()   { return Srgb(0xFF, 0xFF, 0xFF); }
-FLinearColor Accent() { return Srgb(0xFF, 0x7C, 0x00); }
-FLinearColor Hover()  { return Srgb(0xFF, 0xBC, 0x00); }
-FLinearColor Amber()  { return Srgb(0xFF, 0xAA, 0x00); }
-FLinearColor Dim()    { return Srgb(0xA5, 0xA5, 0xA5); }
-FLinearColor Own()    { return Srgb(0x9E, 0xEA, 0xB3); }
-FLinearColor Bad()    { return Srgb(0xFF, 0x30, 0x30); }
-FLinearColor Black()  { return Srgb(0x0C, 0x0C, 0x0E); }
+FLinearColor Panel()    { return Srgb(0x1A, 0x1A, 0x1A); }
+FLinearColor Border()   { return Srgb(0x64, 0x64, 0x64); }
+FLinearColor RowBg()    { return Srgb(0x31, 0x31, 0x31); }
+FLinearColor RowSel()   { return Srgb(0x40, 0x00, 0x40); }
+FLinearColor Text()     { return Srgb(0xFF, 0xFF, 0xFF); }
+FLinearColor Accent()   { return Srgb(0xFF, 0x7C, 0x00); }
+FLinearColor Hover()    { return Srgb(0xFF, 0xFF, 0x00); }
+FLinearColor Amber()    { return Srgb(0xFF, 0xAA, 0x00); }
+FLinearColor Dim()      { return Srgb(0xFF, 0xFF, 0xFF, 0.5f); }
+FLinearColor Own()      { return Srgb(0x00, 0xFF, 0x00); }
+FLinearColor Bad()      { return Srgb(0xFF, 0x00, 0x00); }
+FLinearColor Black()    { return Srgb(0x00, 0x00, 0x00); }
 
 void* ReadPtr(void* base, int32_t off) {
     return (base && off >= 0) ? *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(base) + off)

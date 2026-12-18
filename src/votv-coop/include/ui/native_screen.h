@@ -34,26 +34,25 @@ inline constexpr uint8_t kTop = 1, kBottom = 3;
 // ETextJustify: Left=0, Center=1, Right=2.
 inline constexpr uint8_t kJustLeft = 0, kJustCenter = 1, kJustRight = 2;
 
-// The palette: the game's own menus sampled by histogram (docs/votv-ui-style.md) gave a designed
-// ramp, and the kit's fills, hover, amber, red and black are tuned from it for a darker window (the
-// measured values are in that doc, each line below names the kit's). The table is still designed,
+// The palette is the game's own, sampled by histogram (docs/votv-ui-style.md, "The measured
+// palette" and "Metrics"); each line below names the doc row it comes from. The table is designed,
 // not accumulated, so a colour outside it is a mistake. Functions, not constants: the
 // sRGB-to-linear conversion is not constexpr, and a header-inline const would mint a copy per
 // TU.
 FLinearColor Srgb(int r, int g, int b, float a = 1.f);
 
-FLinearColor Panel();    // #161618 window / card fill
-FLinearColor Border();   // #646464 -- every frame in the game's menus
-FLinearColor RowBg();    // #242426 a list row or field at rest
-FLinearColor RowSel();   // #4A2205 selected: the fill, never the text
-FLinearColor Text();     // #FFFFFF the default: most text is white
-FLinearColor Accent();   // #FF7C00 orange -- the interactive accent
-FLinearColor Hover();    // #FFBC00 hover: the text and the frame, never a fill
-FLinearColor Amber();    // #FFAA00 value emphasis; the selected row's text
-FLinearColor Dim();      // #A5A5A5 secondary text (measured, not guessed)
-FLinearColor Own();      // #9EEAB3 "your server"
-FLinearColor Bad();      // #FF3030 error and out-of-date red; the version mismatch
-FLinearColor Black();    // #0C0C0E the status pane's and a preview's fill
+FLinearColor Panel();    // #1A1A1A window fill (Surfaces: window fill)
+FLinearColor Border();   // #646464 the flat frame's grey, the inner band of a left or right edge
+FLinearColor RowBg();    // #313131 row fill, normal (Surfaces)
+FLinearColor RowSel();   // #400040 row fill, selected: the fill, never the text (Surfaces)
+FLinearColor Text();     // #FFFFFF body and labels, idle (Text)
+FLinearColor Accent();   // #FF7C00 section header, in-row button, interactive label (Text)
+FLinearColor Hover();    // #FFFF00 hover: the whole hover treatment (Text)
+FLinearColor Amber();    // #FFAA00 a sub-section's text (Metrics, Settings)
+FLinearColor Dim();      // #FFFFFF at alpha 0.5, a save slot's date line (Metrics, pick list)
+FLinearColor Own();      // #00FF00 a fact's green, the save slot's day number (Text)
+FLinearColor Bad();      // #FF0000 a destructive action (Text)
+FLinearColor Black();    // #000000 text input fill (Surfaces)
 
 // A pointer field at a byte offset; null for a null base or a negative offset, so an unresolved
 // offset reads as absent.
