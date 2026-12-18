@@ -47,16 +47,14 @@ at the left of the top strip, Public and Custom, pick which master's list it is,
 tinted; the
 choice is remembered in the ini and is also where a hosted game is listed (`ui/server_browser_tabs`,
 [master-server.md](master-server.md)). The Custom tab with no address set shows a notice in the list
-area and disables Join and Host. When a master stops answering,
+area and disables Join. When a master stops answering,
 the status lines name it and point at the other tabs. The address
 and the nickname are typed in their own small windows rather than inline
-(`ui/browser_input_screens`). The old ImGui browser stays as a fallback chosen by an ini row
-and needing a restart (`ui/server_browser`, `ui/server_browser_surface`); it has no tabs, lists
-the chosen master's lobbies and names that master at the head of its status line.
+(`ui/browser_input_screens`).
 
 Hosting is two windows. The first chooses the world (a save, or a new game through the game's
 own save creation) and how the session is reachable, direct or brokered through the master
-(`ui/host_window_native`, `ui/host_save_picker`), and the native window shows the chosen save's
+(`ui/host_window_native`), and the window shows the chosen save's
 details, its screenshot and its backups beside the list (`ui/host_window_details`); the second chooses who may join and who may
 find it: a password, and whether the lobby is listed (`ui/host_session_settings`), and it names
 the master the game will be listed on, the tab chosen in the browser. Only then is Host offered.
@@ -317,7 +315,6 @@ scoreboard fills as roster rows arrive; nameplates appear with each puppet's fir
 |---|---|
 | The native screens' frames do not yet reproduce the game's bevelled, nested border material; the flat border was measured wrong | `[V]` [votv-ui-style.md](votv-ui-style.md), the frame section |
 | The game's own toasts a client self-generates from diverged world state are not suppressed or mirrored; only the server state behind one family is driven | `[V]` `coop/interactables/serverbox_sync` is the one family |
-| The old ImGui browser is kept as a fallback, a deliberate exception to retiring replaced code | `[V]` `ui/server_browser_surface` |
 | The quick-slot bar's rebuild has been confirmed on a load issued through the game's own load call, not on a click of the menu's Load button; a second load in one process cannot close that, since the texture array survives the world | `[V]` `harness/world_boot`, the same call the button ends at |
 
 ## Code map
@@ -325,8 +322,7 @@ scoreboard fills as roster rows arrive; nameplates appear with each puppet's fir
 | Concept | Files |
 |---|---|
 | the thanks roll | `ui/thanks_roll`, `coop/thanks/thanks_list`, `assets/thanks/thanks.txt`, `resources/thanks.rc` |
-| the main menu and the native screens | `ui/multiplayer_menu`, `ui/server_browser_native` with `ui/server_browser_rows`, `ui/server_browser_tabs`, `ui/server_browser_actions`, `ui/server_browser_panels`, `ui/server_browser_surface`, `ui/host_window_native`, `ui/host_save_picker`, `ui/host_session_settings`, `ui/host_session_choices`, `ui/browser_input_screens`, `ui/native_screen`, `ui/native_text_field`, `ue_wrap/engine/umg_build` |
-| the fallback browser | `ui/server_browser` |
+| the main menu and the native screens | `ui/multiplayer_menu`, `ui/server_browser_native` with `ui/server_browser_rows`, `ui/server_browser_tabs`, `ui/server_browser_actions`, `ui/server_browser_panels`, `ui/server_browser_surface`, `ui/host_window_native`, `ui/host_session_settings`, `ui/host_session_choices`, `ui/browser_input_screens`, `ui/native_screen`, `ui/native_text_field`, `ue_wrap/engine/umg_build` |
 | joining and failing | `ui/loading_screen`, `ui/join_curtain`, `ui/end_reason_dialog`, `ui/boot_warning_dialog`, `ui/console` |
 | the overlay host | `ui/imgui_overlay`, `ui/overlay_seams`, `ui/overlay_backend`, `ui/overlay_backend_dx11`, `ui/overlay_backend_dx12`, `ui/overlay_backend_dx12_textures`, `ui/overlay_backend_handles`, `ui/overlay_backend_vk`, `ui/overlay_backend_vk_frame`, `ui/overlay_cursor`, `ui/fonts`, `ui/atlas_watch`, `ui/overlay_texture_probe`, `ui/scale`, `ui/style` |
 | the F1 panels | `ui/dev_menu`, `ui/f1_search` (the settings search), `ui/voice_panel`, `ui/world_rules_panel`, `ui/net_stats_panel`, `ui/admin_panel`, `ui/server_settings_pane`, `ui/bug_report_pane`, `ui/config_review_panel` |

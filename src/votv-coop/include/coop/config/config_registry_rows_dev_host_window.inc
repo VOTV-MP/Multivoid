@@ -7,7 +7,7 @@ CFG_ENUM(host_window_drill, "host_window_drill", "dev", "off",
     "off|green|red_row_shift|red_preview|rules_existing|rules_new|red_rules_write_off|red_rules_field|mode_boot_1|"
     "mode_boot_4|mode_boot_5|mode_boot_6|mode_boot_7|mode_click|red_mode_story|red_mode_map_off|settings_click",
     "VOTVCOOP_HOST_WINDOW_DRILL",
-    "Drill (solo, at the main menu, native browser on, drill_cursor on, browser_autoopen and host_window_autoopen off, "
+    "Drill (solo, at the main menu, drill_cursor on, browser_autoopen and host_window_autoopen off, "
     "at least one save on disk that stores a screenshot, else INVALID): opens the native browser and then the hosting window as the "
     "Host a game button does, scrolls the first such save's row into view and clicks it with posted mouse messages, "
     "and judges that the click chose that save, that the window's preview image holds a texture of the size the "

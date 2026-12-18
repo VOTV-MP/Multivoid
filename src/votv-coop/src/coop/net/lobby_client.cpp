@@ -134,7 +134,7 @@ bool FetchList(const std::string& masterUrl, const std::string& versionFilter,
     });
     // Bounded, and the bound belongs here rather than in a renderer. Every field is length-capped
     // but the row count never was, and the row copy is a deep copy of six strings per row taken
-    // under the mutex, which the overlay browser performs every frame and then renders unbounded,
+    // under the mutex, which a browser repaint would repeat every frame and render unbounded,
     // so a master that is hostile, on-path or merely large buys a multi-megabyte copy per frame on
     // the render thread; the native browser's row cap bounds its display loop and never bounded
     // this. Truncating after the sort is what makes it defensible: the kept subset is

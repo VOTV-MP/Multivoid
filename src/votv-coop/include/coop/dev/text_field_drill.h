@@ -1,5 +1,5 @@
 // coop/dev/text_field_drill.h -- [dev] DOES A PLAYER TYPE INTO THE JOIN BY IP BOX, AND DO ENTER AND ESCAPE ACT?
-// Run solo at the main menu, native browser on, with the `drill_cursor` row on. The drill opens the browser and the
+// Run solo at the main menu, with the `drill_cursor` row on. The drill opens the browser and the
 // Join by IP window the way a player does, walks the held pointer onto its address box (coop/dev/posted_click),
 // clicks it, posts "127.0.0.1:1" as window character messages (FAIL once none is left in the queue and the box still
 // differs) and, once the box reads that text back, posts one key or clicks OK:

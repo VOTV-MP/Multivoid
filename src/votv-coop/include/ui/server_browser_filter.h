@@ -3,7 +3,7 @@
 // A checked box shows that class of servers in the list; an unchecked one leaves them out. "Other versions" stands for every
 // lobby the join gate would refuse (coop::session_manager::VersionMismatchTier, the gate's own test). Each choice is remembered
 // in the ini (browser.include.*), and the status cell says how many are left out, so a filtered list never reads as an empty
-// master. The state is here and any surface reads it; the widgets are the native browser's, spawned from the kit, as the
+// master. The state is here; the widgets are the native browser's, spawned from the kit, as the
 // game's font has no check glyph. Each control is a flat UButton round its box and label, whose click and hover events the
 // screen binds (ue_wrap/engine/widget_click).
 
@@ -22,11 +22,8 @@ enum class Include { NoGuests, Full, Locked, OtherVersions };
 // Whether the list shows this class. Any thread.
 bool Includes(Include f);
 
-// Whether the include boxes leave this lobby out: the one test every surface filters with.
+// Whether the include boxes leave this lobby out: the one test the list is filtered with.
 bool Leaves(const coop::net::lobby::LobbyRow& r);
-
-// The four boxes' state as bits, for a surface that caches its filtered list.
-unsigned Mask();
 
 // Builds the boxes at the end of `parent`, a HorizontalBox. False when a widget would not spawn.
 bool Build(void* parent);

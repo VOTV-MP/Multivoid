@@ -14,7 +14,6 @@
 #include "coop/text/utf8_codec.h"
 #include "coop/thanks/thanks_list.h"
 #include "l10n/l10n.h"
-#include "ui/server_browser.h"          // the red arm of the browser-state drill asks it alone
 #include "coop/dev/browser_state_drill.h"
 #include "coop/dev/multiplayer_click_drill.h"
 #include "ui/server_browser_surface.h"  // WHICH browser this session uses
@@ -294,11 +293,10 @@ void OnMenuTickPost(void* self, void* /*function*/, void* /*params*/) {
     // down. The native menu buttons are already blocked by that same swallow. Edge-applied, and
     // restored to visible the moment the browser closes.
     {
-        // Dev red arm of the browser-state drill (a probe, exempt from RULE 2): it asks the overlay browser
-        // alone, as the block did before the fix.
-        const bool block = coop::dev::browser_state_drill::Disabled(coop::dev::browser_state_drill::Fix::Block)
-                               ? ui::server_browser::IsOpen()
-                               : ui::server_browser_surface::IsOpen();
+        // Dev red arm of the browser-state drill (a probe, exempt from RULE 2): it never blocks, as the native browser
+        // went unblocked before the fix.
+        const bool block = !coop::dev::browser_state_drill::Disabled(coop::dev::browser_state_drill::Fix::Block) &&
+                           ui::server_browser_surface::IsOpen();
         for (MenuButton* b : {&g_join, &g_host}) {
             void* btn = (self == b->boundIn) ? b->ref.Get() : nullptr;   // a collapsed unbound button is left alone
             if (btn && block != b->inputBlocked) {

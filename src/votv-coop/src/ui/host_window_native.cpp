@@ -587,16 +587,12 @@ void Hide(const char* why) {
     g_page.Hide(g_switcher, why);
 }
 
-bool Armed() {
-    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::browser_native);
-    return s;
-}
 
 // The lab reaches this screen without a click, behind a dev flag, the way it reaches the browser.
 bool AutoOpenArmed() {
     static const bool s =
         coop::config::ResolveFlag(::coop::config_registry::rows::host_window_autoopen);
-    return s && Armed();
+    return s;
 }
 
 }  // namespace
@@ -652,7 +648,7 @@ void* PreviewImage()   { return HD::PreviewImage(); }
 bool  PreviewSettled() { return HD::PreviewSettled(); }
 
 void OnMenuTick(void* menu, void* switcher) {
-    if (!Armed() || !menu || !switcher) return;
+    if (!menu || !switcher) return;
     g_switcher = switcher;
 
     if (menu != g_menu) {

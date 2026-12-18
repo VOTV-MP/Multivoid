@@ -31,7 +31,6 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/pane_state.cpp
     src/ui/scoreboard.cpp
     src/ui/link_format.cpp
-    src/ui/server_browser.cpp
     src/ui/native_screen.cpp
     src/ui/native_screen_page.cpp
     src/ui/skin_thumbs.cpp
@@ -75,7 +74,6 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/config_review_panel.cpp
     src/ui/end_reason_dialog.cpp
     src/ui/menu_sfx.cpp
-    src/ui/host_save_picker.cpp
     src/ui/loading_screen.cpp
     src/ui/console.cpp
     src/ui/hud.cpp

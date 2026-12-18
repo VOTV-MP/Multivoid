@@ -3,7 +3,7 @@
 
 #pragma once
 
-// Run solo at the main menu (no session), native browser on, with a save on disk that stores a screenshot. The drill opens the
+// Run solo at the main menu (no session), with a save on disk that stores a screenshot. The drill opens the
 // browser the way the Join a game button does and the hosting window the way the Host a game button does, then presses as
 // a player does, without touching the OS cursor: the clicks are posted window messages (coop/dev/posted_click, ui/native_pointer
 // holding the pointer for them) that Slate reads through the drill cursor (drill_cursor=1), and the controls raise their own events.

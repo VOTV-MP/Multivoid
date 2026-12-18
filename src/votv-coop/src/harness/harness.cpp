@@ -65,7 +65,6 @@
 #include "ui/dev_menu.h"
 #include "ui/imgui_overlay.h"
 #include "ui/console.h"
-#include "ui/server_browser.h"
 #include "ui/multiplayer_menu.h"
 #include "ui/net_stats_panel.h"
 #include "ui/fonts.h"

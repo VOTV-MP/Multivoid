@@ -17,10 +17,6 @@ msgstr ""
 msgid "  ... (%1$d/%2$d)"
 msgstr ""
 
-#: src/ui/host_save_picker.cpp
-msgid "  [locked]"
-msgstr ""
-
 #: src/ui/voice_panel.cpp
 #, c-format
 msgid "%.0f cm"
@@ -44,11 +40,6 @@ msgstr ""
 #: src/ui/server_browser_table.cpp
 #, c-format
 msgid "%1$d/%2$d full"
-msgstr ""
-
-#: src/ui/host_save_picker.cpp
-#, c-format
-msgid "%1$s  (day %2$d, %3$d pts)"
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
@@ -155,11 +146,6 @@ msgstr ""
 #: src/ui/f1_search.cpp
 #, c-format
 msgid "%1$s > %2$s: %3$s"
-msgstr ""
-
-#: src/ui/host_save_picker.cpp
-#, c-format
-msgid "%1$s [MAIN]  (day %2$d, %3$d pts)"
 msgstr ""
 
 #: src/coop/cheats/cheat_request.cpp
@@ -401,11 +387,6 @@ msgstr ""
 msgid "%d direct"
 msgstr ""
 
-#: src/ui/server_browser.cpp
-#, c-format
-msgid "%d hidden"
-msgstr ""
-
 #: src/ui/cheat_items_pane.cpp
 #, c-format
 msgid "%d items"
@@ -435,13 +416,6 @@ msgstr ""
 #, c-format
 msgid "%ds ago"
 msgstr ""
-
-#: src/ui/host_save_picker.cpp
-#, c-format
-msgid "%llu backup for this save"
-msgid_plural "%llu backups for this save"
-msgstr[0] ""
-msgstr[1] ""
 
 #: src/ui/world_rules_panel.cpp
 #, c-format
@@ -600,7 +574,7 @@ msgstr ""
 msgid "ATV teleport"
 msgstr ""
 
-#: src/ui/host_save_picker.cpp src/ui/host_window_conn.cpp
+#: src/ui/host_window_conn.cpp
 msgid "AUTOMATIC  (recommended)"
 msgstr ""
 
@@ -728,7 +702,7 @@ msgstr ""
 msgid "Available while you are in someone else's game and the setting is \"Ask me\"."
 msgstr ""
 
-#: src/ui/host_save_picker.cpp src/ui/host_window_details.cpp
+#: src/ui/host_window_details.cpp
 msgid "BACKUPS"
 msgstr ""
 
@@ -743,10 +717,6 @@ msgstr ""
 
 #: src/ui/host_session_settings_build.cpp src/ui/host_window_native.cpp
 msgid "Back"
-msgstr ""
-
-#: src/ui/host_save_picker.cpp
-msgid "Backups"
 msgstr ""
 
 #: src/ui/scoreboard.cpp
@@ -792,10 +762,6 @@ msgstr ""
 
 #: src/ui/end_reason_dialog.cpp
 msgid "COULD NOT CONNECT"
-msgstr ""
-
-#: src/ui/host_save_picker.cpp
-msgid "Cancel"
 msgstr ""
 
 #: src/ui/server_browser_panels.cpp
@@ -870,10 +836,6 @@ msgstr ""
 
 #: src/ui/scoreboard.cpp
 msgid "Confirm ban"
-msgstr ""
-
-#: src/ui/host_save_picker.cpp
-msgid "Conflict version!"
 msgstr ""
 
 #: src/ui/host_window_native.cpp
@@ -1033,14 +995,6 @@ msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
 msgid "Dangerous"
-msgstr ""
-
-#: src/ui/host_save_picker.cpp
-msgid "Day"
-msgstr ""
-
-#: src/ui/mod_settings/mod_settings_profile.cpp
-msgid "Default"
 msgstr ""
 
 #: src/ui/dev_menu.cpp
@@ -1207,10 +1161,6 @@ msgstr ""
 msgid "Friends connect straight to your PC."
 msgstr ""
 
-#: src/ui/host_save_picker.cpp
-msgid "Friends on your own network can join with no forwarding at all."
-msgstr ""
-
 #: src/ui/dev_menu.cpp
 msgid "From servers"
 msgstr ""
@@ -1221,11 +1171,6 @@ msgstr ""
 
 #: src/ui/host_window_newgame.cpp
 msgid "Game mode:"
-msgstr ""
-
-#: src/ui/host_save_picker.cpp
-#, c-format
-msgid "Game: %s"
 msgstr ""
 
 #: src/ui/world_rules_panel.cpp
@@ -1257,20 +1202,8 @@ msgstr ""
 msgid "HOW FRIENDS REACH YOU"
 msgstr ""
 
-#: src/ui/host_save_picker.cpp
-msgid "Health"
-msgstr ""
-
 #: src/ui/host_session_settings_state.h
 msgid "Hidden"
-msgstr ""
-
-#: src/ui/host_save_picker.cpp
-msgid "Hidden: nothing is sent to the server list at any point."
-msgstr ""
-
-#: src/ui/host_save_picker.cpp
-msgid "Hide from the server list (friends use Join by IP)"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -1281,14 +1214,6 @@ msgstr ""
 msgid ""
 "Hold the key to talk to every player at once, at any distance, over static.\n"
 "While the host's game runs an event the radio is jammed: nobody hears it."
-msgstr ""
-
-#: src/ui/server_browser.cpp
-msgid "Host"
-msgstr ""
-
-#: src/ui/host_save_picker.cpp
-msgid "Host Game  -  choose a world"
 msgstr ""
 
 #: src/ui/multiplayer_menu.cpp
@@ -1328,10 +1253,6 @@ msgstr ""
 
 #: src/ui/server_browser_pane.cpp
 msgid "Host key"
-msgstr ""
-
-#: src/ui/host_save_picker.cpp
-msgid "Host selected save"
 msgstr ""
 
 #: src/ui/dev_menu.cpp
@@ -1388,10 +1309,6 @@ msgstr ""
 msgid "Hosting (open port, the server list was unreachable) -- not listed; friends use Join by IP with your address%s and the password"
 msgstr ""
 
-#: src/ui/host_save_picker.cpp
-msgid "How friends reach you:"
-msgstr ""
-
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "How loud other players' voices are."
 msgstr ""
@@ -1418,10 +1335,6 @@ msgstr ""
 
 #: src/ui/multiplayer_menu.cpp
 msgid "Join a game"
-msgstr ""
-
-#: src/ui/server_browser.cpp
-msgid "Join by IP:"
 msgstr ""
 
 #: src/ui/server_browser_actions.cpp
@@ -1464,10 +1377,6 @@ msgstr ""
 msgid "Last seen"
 msgstr ""
 
-#: src/ui/host_save_picker.cpp
-msgid "Launch anyways"
-msgstr ""
-
 #: src/coop/net/end_reason.cpp
 msgid "Left the session."
 msgstr ""
@@ -1494,11 +1403,6 @@ msgstr ""
 
 #: src/ui/loading_screen.cpp
 msgid "Loading the world"
-msgstr ""
-
-#: src/ui/host_save_picker.cpp
-#, c-format
-msgid "Lobby: %1$s%2$s  (max %3$d)"
 msgstr ""
 
 #: src/ui/link_format.cpp
@@ -1578,13 +1482,8 @@ msgstr ""
 msgid "Mod language"
 msgstr ""
 
-#: src/ui/host_save_picker.cpp src/ui/host_window_newgame.cpp
+#: src/ui/host_window_newgame.cpp
 msgid "Mode"
-msgstr ""
-
-#: src/ui/host_save_picker.cpp
-#, c-format
-msgid "Mode: %1$s  |  Day %2$d"
 msgstr ""
 
 #: src/ui/hud.cpp
@@ -1683,7 +1582,7 @@ msgstr ""
 msgid "NEW WORLD"
 msgstr ""
 
-#: src/ui/host_save_picker.cpp src/ui/server_browser_pane.cpp
+#: src/ui/server_browser_pane.cpp
 msgid "Name"
 msgstr ""
 
@@ -1717,14 +1616,6 @@ msgstr ""
 
 #: src/ui/fonts.cpp
 msgid "Network stats"
-msgstr ""
-
-#: src/ui/host_save_picker.cpp
-msgid "New Game & Host"
-msgstr ""
-
-#: src/ui/host_save_picker.cpp
-msgid "New Game (Story):"
 msgstr ""
 
 #: src/ui/host_window_native.cpp
@@ -1796,7 +1687,7 @@ msgstr ""
 msgid "No servers right now"
 msgstr ""
 
-#: src/ui/host_save_picker.cpp src/ui/host_window_conn.cpp
+#: src/ui/host_window_conn.cpp
 msgid "No setup: the server list introduces you."
 msgstr ""
 
@@ -1870,7 +1761,7 @@ msgstr ""
 msgid "ON"
 msgstr ""
 
-#: src/ui/host_save_picker.cpp src/ui/host_window_conn.cpp
+#: src/ui/host_window_conn.cpp
 msgid "OPEN PORT  (you forward a port)"
 msgstr ""
 
@@ -1922,7 +1813,7 @@ msgstr ""
 msgid "Open or join a world, then press Refresh."
 msgstr ""
 
-#: src/ui/server_browser.cpp src/ui/server_browser_pane.cpp
+#: src/ui/server_browser_pane.cpp
 msgid "Open port"
 msgstr ""
 
@@ -1930,7 +1821,7 @@ msgstr ""
 msgid "Open port (you forward the port)"
 msgstr ""
 
-#: src/ui/host_save_picker.cpp src/ui/host_session_settings.cpp
+#: src/ui/host_session_settings.cpp
 msgid "Open port shows your address to the players who join, even with Always use the relay."
 msgstr ""
 
@@ -1940,10 +1831,6 @@ msgstr ""
 
 #: src/ui/host_window_rules.cpp src/ui/world_rules_panel.cpp
 msgid "Other"
-msgstr ""
-
-#: src/ui/host_save_picker.cpp
-msgid "Other modes: use the native host window, which reads the game's own mode buttons."
 msgstr ""
 
 #: src/ui/host_window_rules.cpp
@@ -1983,10 +1870,6 @@ msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
 msgid "Physics"
-msgstr ""
-
-#: src/ui/host_save_picker.cpp
-msgid "Pick a save to host, or start a New Game:"
 msgstr ""
 
 #: src/ui/server_browser_actions.cpp
@@ -2060,11 +1943,6 @@ msgstr ""
 
 #: src/coop/bug_report/report_form.cpp
 msgid "Please describe what happened (at least 20 characters)."
-msgstr ""
-
-#: src/ui/host_save_picker.cpp
-#, c-format
-msgid "Points: %1$d  |  HP: %2$.0f/%3$.0f"
 msgstr ""
 
 #: src/ui/cheat_economy_pane.cpp
@@ -2156,7 +2034,7 @@ msgstr ""
 msgid "Recording: the camera keeps recording when dropped."
 msgstr ""
 
-#: src/ui/host_save_picker.cpp src/ui/server_browser_actions.cpp
+#: src/ui/server_browser_actions.cpp
 msgid "Refresh"
 msgstr ""
 
@@ -2200,11 +2078,6 @@ msgstr ""
 msgid "Report a bug"
 msgstr ""
 
-#: src/ui/host_save_picker.cpp
-#, c-format
-msgid "Requires UDP port %ld forwarded to this PC. Friends join from"
-msgstr ""
-
 #: src/ui/host_window_rules.cpp
 msgid "Reset defaults"
 msgstr ""
@@ -2220,10 +2093,6 @@ msgstr ""
 
 #: src/ui/player_tools_pane.cpp
 msgid "Restore my vitals"
-msgstr ""
-
-#: src/ui/host_save_picker.cpp
-msgid "Return"
 msgstr ""
 
 #: src/ui/config_review_panel.cpp
@@ -2247,7 +2116,7 @@ msgstr ""
 msgid "Rules"
 msgstr ""
 
-#: src/ui/host_save_picker.cpp src/ui/host_window_details.cpp
+#: src/ui/host_window_details.cpp
 msgid "SAVE DETAILS"
 msgstr ""
 
@@ -2261,11 +2130,6 @@ msgstr ""
 
 #: src/ui/bug_report_pane.cpp
 msgid "Save report"
-msgstr ""
-
-#: src/ui/host_save_picker.cpp
-#, c-format
-msgid "Save: %s"
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
@@ -2308,10 +2172,6 @@ msgstr ""
 
 #: src/ui/dev_menu.cpp
 msgid "Select a category on the left."
-msgstr ""
-
-#: src/ui/host_save_picker.cpp
-msgid "Select a save to see its backups."
 msgstr ""
 
 #: src/ui/cheat_items_pane.cpp
@@ -2671,10 +2531,6 @@ msgstr ""
 
 #: src/coop/session/session_join.cpp src/ui/server_browser_actions.cpp
 msgid "That's your own server -- you're already hosting it."
-msgstr ""
-
-#: src/ui/server_browser.cpp
-msgid "That's your own server -- you're hosting it."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -3133,10 +2989,6 @@ msgid ""
 "Unlock this rule by playing past day %d"
 msgstr ""
 
-#: src/ui/host_save_picker.cpp
-msgid "This save was made in another version of the game."
-msgstr ""
-
 #: src/coop/net/end_reason.cpp
 msgid "This server admits only the official Multivoid build. Install the official release (the whole zip)."
 msgstr ""
@@ -3149,7 +3001,7 @@ msgstr ""
 msgid "This server has no settings to change here."
 msgstr ""
 
-#: src/ui/server_browser.cpp src/ui/server_browser_actions.cpp
+#: src/ui/server_browser_actions.cpp
 msgid "This server is full."
 msgstr ""
 
@@ -3319,20 +3171,11 @@ msgstr ""
 msgid "Values that could not be used"
 msgstr ""
 
-#: src/ui/host_save_picker.cpp
-msgid "Version"
-msgstr ""
-
 #: src/ui/host_window_details.cpp
 #, c-format
 msgid ""
 "Version mismatch:\n"
 "save %1$s != game %2$s"
-msgstr ""
-
-#: src/ui/host_save_picker.cpp
-#, c-format
-msgid "Version: %s"
 msgstr ""
 
 #: src/ui/host_window_details.cpp
@@ -4050,10 +3893,6 @@ msgstr ""
 msgid "rockThrower_C x3 (rocks at window)"
 msgstr ""
 
-#: src/ui/host_save_picker.cpp
-msgid "save name"
-msgstr ""
-
 #: src/ui/chat_input.cpp
 msgid "say:"
 msgstr ""
@@ -4174,10 +4013,6 @@ msgstr ""
 msgid "the radio"
 msgstr ""
 
-#: src/ui/host_save_picker.cpp
-msgid "the server list or Join by IP. Not sure? Use Automatic."
-msgstr ""
-
 #: src/ui/cheat_events_pane.cpp
 msgid "the voice panel"
 msgstr ""
@@ -4230,11 +4065,11 @@ msgstr ""
 msgid "type a command -- 'help'"
 msgstr ""
 
-#: src/ui/host_save_picker.cpp src/ui/host_window_details.cpp src/ui/host_window_native.cpp
+#: src/ui/host_window_details.cpp src/ui/host_window_native.cpp
 msgid "unk!"
 msgstr ""
 
-#: src/ui/host_save_picker.cpp src/ui/host_window_details.cpp src/ui/host_window_native.cpp src/ui/server_browser_pane.cpp src/ui/server_browser_table.cpp src/ui/world_rules_panel.cpp
+#: src/ui/host_window_details.cpp src/ui/host_window_native.cpp src/ui/server_browser_pane.cpp src/ui/server_browser_table.cpp src/ui/world_rules_panel.cpp
 msgid "unknown"
 msgstr ""
 

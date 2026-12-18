@@ -684,26 +684,15 @@ CFG_FLAG(native_ui_probe_write, "native_ui_probe_write", "dev", false,
     "live ui_menu widget switcher, shows it for ~2 s, then restores the previous "
     "active index and removes it. Main menu only, never with a session up. Requires "
     "native_ui_probe=1.")
-// The native server browser is the default, permanently. This row is not a dev flag and not
-// a trial: it is the user-facing fallback switch. On, the default, means the multiplayer
-// button opens the native screen, drawn inside the game's own menu, obeying its palette and
-// carrying its button sounds. Off is the deliberate way back to the overlay browser, which
-// stays as the spare, a product decision about what the player wants. The known limit of the
-// fallback: reaching it costs an ini edit plus a restart, so a player whose native browser
-// breaks cannot fall back during the session that broke.
-CFG_FLAG(browser_native, "browser_native", "ui", true, "VOTVCOOP_BROWSER_NATIVE",
-    "Use the native in-game server browser (drawn inside VOTV's own menu). Turn this off "
-    "to fall back to the older overlay browser; the change needs a restart.")
 CFG_FLAG(browser_autoopen, "browser_autoopen", "dev", false, "VOTVCOOP_BROWSER_AUTOOPEN",
     "Show the native browser as soon as it is built, without a click -- an autonomous "
-    "run cannot press the Join a game button. Requires browser_native=1.")
+    "run cannot press the Join a game button.")
 CFG_FLAG(host_window_autoopen, "host_window_autoopen", "dev", false, "VOTVCOOP_HOST_WINDOW_AUTOOPEN",
     "Show the native HOST GAME window as soon as it is built, without a click -- the same "
-    "reason browser_autoopen exists, for the screen the Host a game button will open. "
-    "Requires browser_native=1.")
+    "reason browser_autoopen exists, for the screen the Host a game button will open.")
 CFG_ENUM(browser_state_drill, "browser_state_drill", "dev", "off", "off|green|red_prior|red_block|red_hold|red_hide|red_bound",
     "VOTVCOOP_BROWSER_STATE_DRILL",
-    "Drill (solo, at the main menu, native browser on, browser_autoopen off): opens the native browser, then "
+    "Drill (solo, at the main menu, browser_autoopen off): opens the native browser, then "
     "judges that a first Show with no page to return to does not open, that the game reports the Join a game "
     "button HitTestInvisible while it shows, that one failed read "
     "of the switcher's active index leaves it shown, that a real move to another page still closes it, that a "
@@ -713,7 +702,7 @@ CFG_ENUM(browser_state_drill, "browser_state_drill", "dev", "off", "off|green|re
     "(developer red arms, never set) switch off one fix each; each expects FAIL on its own leg. "
     "'rig: VERDICT browser-state'. Writes the switcher index.")
 CFG_ENUM(connwords_drill, "connwords_drill", "dev", "off", "off|green|list|red_pane|red_list", "VOTVCOOP_CONNWORDS_DRILL",
-    "Drill of the connection words. 'green' (solo, at the main menu, native browser on, drill_cursor on, browser_autoopen off, "
+    "Drill of the connection words. 'green' (solo, at the main menu, drill_cursor on, browser_autoopen off, "
     "net.master_custom at tools/fake_master.py --conn-mix, an English interface): finds one shown row each of an Automatic game "
     "with nobody in, an open-port game and an Automatic game with link counts, by the rows' data, reads each row's link cell, "
     "presses it with posted mouse messages and reads the details pane's two lines, judging that Automatic shows no mark and no "

@@ -59,9 +59,8 @@
 #include "coop/props/fireext_thrust_sync.h"
 #include "coop/interactables/woodchipper_gate.h"
 #include "coop/world/spawn_authority.h"
-#include "ui/server_browser.h"
 #include "coop/net/end_reason.h"  // the named reason a join that reached the world load ends on
-#include "ui/server_browser_surface.h"  // WHICH browser this session uses
+#include "ui/server_browser_surface.h"  // the browser's one door
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/core/game_thread.h"

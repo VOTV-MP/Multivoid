@@ -19,7 +19,6 @@
 #include "ui/overlay_hotkeys.h"
 #include "ui/dev_menu.h"
 #include "ui/scoreboard.h"
-#include "ui/server_browser.h"
 #include "ui/boot_warning_dialog.h"
 #include "ui/game_build_dialog.h"
 #include "ui/config_review_panel.h"
@@ -29,7 +28,6 @@
 #include "coop/session/session_ended.h"
 #include "ui/content_offer_dialog.h"
 #include "ui/end_reason_dialog.h"
-#include "ui/host_save_picker.h"
 #include "ui/loading_screen.h"
 #include "ui/console.h"
 #include "ui/hud.h"
@@ -99,8 +97,6 @@ std::atomic<bool> g_scoreboardForced{false};  // VOTVCOOP_SCOREBOARD_OPEN test o
 inline bool MenuOpen()    { return g_visible.load(std::memory_order_relaxed); }
 inline bool ScoreOpen()   { return g_scoreboard.load(std::memory_order_relaxed) ||
                                    g_scoreboardForced.load(std::memory_order_relaxed); }
-inline bool BrowserOpen() { return ui::server_browser::IsOpen(); }
-inline bool PickerOpen()  { return ui::host_save_picker::IsOpen(); }
 inline bool LoadingOpen() { return ui::loading_screen::IsOpen(); }
 inline bool ConsoleOpen() { return ui::console::IsOpen(); }
 inline bool ChatOpen()    { return ui::chat_input::IsOpen(); }
@@ -113,8 +109,7 @@ inline bool ContentOfferOpen()  { return coop::content_policy::offer_prompt::IsO
 // VOTV's native pause menu is up (a render-thread-safe atomic in multiplayer_menu); the passive HUD
 // and the chat never draw over it.
 inline bool PauseMenuOpen() { return coop::multiplayer_menu::IsPauseMenuOpen(); }
-inline bool AnyOpen()     { return MenuOpen() || ScoreOpen() || BrowserOpen() || PickerOpen() ||
-                                   LoadingOpen() || ConsoleOpen() || ChatOpen() || VoiceOpen() ||
+inline bool AnyOpen()     { return MenuOpen() || ScoreOpen() || LoadingOpen() || ConsoleOpen() || ChatOpen() || VoiceOpen() ||
                                    EndReasonOpen() || BootWarningOpen() || GameBuildOpen() || ConfigReviewOpen() ||
                                    ContentOfferOpen(); }
 inline bool CaptureActive() {
@@ -123,7 +118,7 @@ inline bool CaptureActive() {
     if (!g_imguiReady.load(std::memory_order_acquire)) return false;
     // The surfaces that take the cursor and input; the host scoreboard is one, the client
     // scoreboard is a passive peek.
-    return MenuOpen() || BrowserOpen() || PickerOpen() || LoadingOpen() || ConsoleOpen() ||
+    return MenuOpen() || LoadingOpen() || ConsoleOpen() ||
            ChatOpen() || VoiceOpen() || EndReasonOpen() || BootWarningOpen() || GameBuildOpen() ||
            ConfigReviewOpen() || ContentOfferOpen() || (ScoreOpen() && ui::scoreboard::LocalIsHost());
 }
@@ -231,9 +226,8 @@ void RenderFrameGuarded(const overlay_backend::FrameTarget& t) {
         if (MenuOpen())    ui::dev_menu::Render();
         if (ScoreOpen())   ui::scoreboard::Render();
         if (VoiceOpen())   ui::voice_panel::Render();
-        if (BrowserOpen()) ui::server_browser::Render();
-        // The end-reason modal draws after the browser, which a failed join reopens, so it layers
-        // on top; after a close following the join it draws over the menu the flee landed on.
+        // The end-reason modal layers over the surfaces above it; after a close following the join it draws over the menu
+        // the flee landed on.
         if (ui::end_reason_dialog::IsOpen()) ui::end_reason_dialog::Render();
         // The config review (the settings check): persistent until dismissed, under the
         // boot-warning modal and over the regular surfaces.
@@ -247,7 +241,6 @@ void RenderFrameGuarded(const overlay_backend::FrameTarget& t) {
         // The boot-warning modal (an install problem found at boot) layers over whatever is up
         // until acknowledged.
         if (ui::boot_warning_dialog::IsOpen()) ui::boot_warning_dialog::Render();
-        if (PickerOpen())  ui::host_save_picker::Render();
         if (ChatOpen() && !PauseMenuOpen()) ui::chat_input::Render();
         // The console, then the loading screen, draw last, so the connecting UI sits on top during
         // a join.
@@ -278,8 +271,7 @@ void RenderFrameGuarded(const overlay_backend::FrameTarget& t) {
         g_visible.store(false, std::memory_order_relaxed);
         ui::cheat_panes::CancelEventBindCapture();
         g_scoreboard.store(false, std::memory_order_relaxed);
-        ui::voice_panel::Close();  // re-fault guard, same as the picker/loading below
-        ui::server_browser::Close();
+        ui::voice_panel::Close();  // re-fault guard, same as the loading screen below
         // The end-reason modal's pending notice is its open flag: clear it, or a faulted Render
         // re-enters every frame.
         coop::join_progress::ClearNotice();
@@ -287,8 +279,6 @@ void RenderFrameGuarded(const overlay_backend::FrameTarget& t) {
         ui::boot_warning_dialog::Clear();
         ui::game_build_dialog::Clear();  // the same guard
         coop::content_policy::offer_prompt::Clear();
-        // The picker too: left open, a faulted Render re-enters every frame.
-        ui::host_save_picker::Close();
         // The loading screen (which also resets join_progress, so a faulted join does not stay
         // connecting) and the console.
         ui::loading_screen::Close();
@@ -603,8 +593,6 @@ std::string CaptureOwners() {
         buf += n;
     };
     if (MenuOpen())          add("devMenu(F1)");
-    if (BrowserOpen())       add("imguiBrowser");
-    if (PickerOpen())        add("savePicker");
     if (LoadingOpen())       add("loading");
     if (ConsoleOpen())       add("console");
     if (ChatOpen())          add("chat");

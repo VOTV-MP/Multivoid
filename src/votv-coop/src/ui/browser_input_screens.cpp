@@ -550,15 +550,8 @@ bool SecondFieldFocused(Kind kind) {
     return TF::Focused(g_screen[Idx(kind)].field2);
 }
 
-// These windows exist only as doors off the native browser, so they follow its flag; otherwise
-// they would be built into every menu instance with the browser disabled, unreachable.
-bool Armed() {
-    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::browser_native);
-    return s;
-}
-
 void OnMenuTick(void* menu, void* switcher) {
-    if (!Armed() || !menu || !switcher) return;
+    if (!menu || !switcher) return;
     g_switcher = switcher;
     static const bool listening = (coop::join_progress::SetRefusalListener(&OnRefusal), true);
     (void)listening;

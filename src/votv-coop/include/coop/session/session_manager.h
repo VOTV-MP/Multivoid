@@ -85,7 +85,7 @@ int FetchFailures();
 
 // Host a lobby on the already-loaded world: the announce on a worker, then an immediate session
 // start and the heartbeat. Distinct from HostWithSave, which loads a chosen save first; the
-// menu's Host button goes through the picker, and this primitive's one caller is the
+// Host a game button goes through the host window, and this primitive's one caller is the
 // VOTVCOOP_TEST_HOST_LOBBY probe.
 void HostLobby(const std::string& name, const std::string& world, bool locked);
 

@@ -448,14 +448,10 @@ void ReleaseScreen() {
     g_search = nullptr;
 }
 
-bool Armed() {
-    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::browser_native);
-    return s;
-}
 bool AutoOpenArmed() {
     static const bool s =
         coop::config::ResolveFlag(::coop::config_registry::rows::browser_autoopen);
-    return s && Armed();
+    return s;
 }
 
 }  // namespace
@@ -503,7 +499,7 @@ void LogRowHitDiagnostics(int32_t i) { ui::server_browser_table::LogRowHitDiagno
 
 
 void OnMenuTick(void* menu, void* switcher) {
-    if (!Armed() || !menu || !switcher) return;
+    if (!menu || !switcher) return;
     g_switcher = switcher;
 
     // A new menu instance: the old widgets died with it, so rebuild.

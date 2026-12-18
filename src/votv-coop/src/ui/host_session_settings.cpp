@@ -475,10 +475,6 @@ void Hide(const char* why) {
     g_page.Hide(g_switcher, why);
 }
 
-bool Armed() {
-    static const bool s = cfg::ResolveFlag(::coop::config_registry::rows::browser_native);
-    return s;
-}
 
 }  // namespace
 
@@ -537,7 +533,7 @@ std::optional<bool> MasterLineShown() {
 }
 
 void OnMenuTick(void* menu, void* switcher) {
-    if (!Armed() || !menu || !switcher) return;
+    if (!menu || !switcher) return;
     g_switcher = switcher;
 
     if (menu != g_menu) {

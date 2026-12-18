@@ -172,13 +172,6 @@ bool BuildOne(void* parent, Control& c) {
 
 bool Includes(Include f) { return Read(Of(f)); }
 
-unsigned Mask() {
-    unsigned m = 0;
-    for (int i = 0; i < static_cast<int>(std::size(g_controls)); ++i)
-        if (Read(g_controls[i])) m |= 1u << i;
-    return m;
-}
-
 bool Leaves(const coop::net::lobby::LobbyRow& r) {
     // The Join gate's own test, not a second copy of it: what Join would refuse is what "Other versions" stands for.
     return (r.playersCur <= 1 && !Includes(Include::NoGuests)) || (r.Full() && !Includes(Include::Full)) ||
