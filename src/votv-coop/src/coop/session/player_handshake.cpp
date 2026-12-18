@@ -133,10 +133,15 @@ namespace {
 // The display-prefs flags byte (after the skin field in Join and PlayerJoined): the bit layout is
 // the wire contract, extended with new bits, never re-ordered.
 constexpr uint8_t kPrefNameplateVisible = 0x01;
+// Bit 1: the Join's sender keeps its name out of the server list and its search (net.show_my_name off). Set means HIDE, so
+// a client from before the bit, whose flags carry none, reads as showing its name. It rides the Join alone: the host's
+// roster rows never carry it (PrefsFlagsForSlot), and only the host reads it (HandleJoinMessage).
+constexpr uint8_t kPrefHideName = 0x02;
 
 uint8_t BuildLocalPrefsFlags() {
     uint8_t f = 0;
     if (coop::nameplate::LocalVisible()) f |= kPrefNameplateVisible;
+    if (!coop::config::ResolveFlag(::coop::config_registry::rows::net_show_my_name)) f |= kPrefHideName;
     return f;
 }
 
@@ -415,7 +420,11 @@ bool HandleJoinMessage(net::Session& session,
     }
     // The prefs flags follow the skin; absent, the defaults (visible) stand.
     if (skinFieldLen > 0 && nickFieldLen + skinFieldLen < nickRemaining) {
-        StorePrefsFlagsForSlot(senderSlot, nickStart[nickFieldLen + skinFieldLen]);
+        const uint8_t prefsFlags = nickStart[nickFieldLen + skinFieldLen];
+        StorePrefsFlagsForSlot(senderSlot, prefsFlags);
+        // The player's own say over the server list showing their name, for the host's announce (announce_facts).
+        if (session.role() == net::Role::Host)
+            coop::roster_ledger::SetShowName(senderSlot, (prefsFlags & kPrefHideName) == 0);
         // The nick colour follows the flags byte.
         const size_t colorOff = nickFieldLen + skinFieldLen + 1;
         if (colorOff < nickRemaining)

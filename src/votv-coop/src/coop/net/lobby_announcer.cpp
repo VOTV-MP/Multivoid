@@ -11,6 +11,7 @@
 #include "coop/net/protocol.h"  // kProtocolVersion -- announced for the browser's join gate
 #include "coop/session/shutdown.h"
 #include "coop/version.h"  // kGameTarget -- the announced identity pair's game half
+#include "announce_body.h"  // co-located: the facts of a body and its byte budget
 #include "ice_config.h"  // co-located: AppliedTurnUser, QueueTurnRenewal
 #include "json_util.h"  // internal, co-located in src/coop/net/ (not a public API header)
 #include "ue_wrap/core/log.h"
@@ -51,11 +52,25 @@ BuildClaim ReadBuildClaim() {
     return c;
 }
 
+int64_t SteadyNowMs() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+// A body that went over its byte budget says so once a hosting, with counts only: a nick and a description are not
+// for the log. Reset by each Host(), which begins a hosting.
+std::atomic<bool> g_cutSaid{false};
+
+void NoteCuts(const BodyCuts& cuts) {
+    if (!cuts.any() || g_cutSaid.exchange(true)) return;
+    UE_LOGW("lobby: a body past its %zu byte budget was cut -- description %s, %zu of %zu players dropped", kBodyBudget,
+            cuts.descDropped ? "dropped" : "kept", cuts.playersDropped, cuts.playersTotal);
+}
+
 // The POST /v1/host body of a request: the first announce and every re-announce build it here, so
-// a re-announced lobby carries the same identity, claim and (current) listing as the first.
-// `nonce` and `proof` ride along when the create is proved (both empty: the old master's create).
+// a re-announced lobby carries the same identity, claim, facts and (current) listing as the first, within
+// the byte budget. `nonce` and `proof` ride along when the create is proved (both empty: the old master's create).
 std::string HostBody(const AnnounceRequest& r, bool listed, const BuildClaim& claim,
-                     const std::string& nonce, const std::string& proof) {
+                     const std::string& nonce, const std::string& proof, const LobbyFacts& facts) {
     // nlohmann builds + escapes the body (name/world are user-supplied -> may contain
     // quotes/backslashes; never string-concat them into JSON). J::Dump uses the
     // replace error handler so invalid-UTF-8 input can't throw out of a worker.
@@ -90,7 +105,10 @@ std::string HostBody(const AnnounceRequest& r, bool listed, const BuildClaim& cl
         b["nonce"] = nonce;
         b["proof"] = proof;
     }
-    return J::Dump(b);
+    BodyCuts cuts;
+    std::string out = DumpWithFacts(b, facts, SteadyNowMs(), cuts);
+    NoteCuts(cuts);
+    return out;
 }
 
 // What the challenge came to: a nonce to sign, a master that has no such route (an old master),
@@ -171,7 +189,7 @@ struct CreateStop {
 // `stop` is read before every POST after the first, so a slow master cannot hold a stopping caller
 // for the sum of four requests. An abandoned create returns a response that is not ok.
 http::Response CreateLobby(const AnnounceRequest& r, bool listed, const BuildClaim& claim,
-                           const CreateStop& stop) {
+                           const CreateStop& stop, const LobbyFacts& facts) {
     auto stopped = [&stop] {
         const bool now = stop.Now();
         if (now) UE_LOGI("lobby: host announce -- stopped before the next request");
@@ -194,7 +212,7 @@ http::Response CreateLobby(const AnnounceRequest& r, bool listed, const BuildCla
             static std::atomic<bool> said{false};
             if (!said.exchange(true))
                 UE_LOGW("lobby: this master predates the lobby proof -- announcing unproved");
-            return http::Post(r.masterUrl, "/v1/host", HostBody(r, listed, claim, {}, {}), r.timeoutMs);
+            return http::Post(r.masterUrl, "/v1/host", HostBody(r, listed, claim, {}, {}, facts), r.timeoutMs);
         }
         // The name signed is the host part of the URL that was dialled, taken by the same code that
         // dials it, so a proof made for a master that was not asked verifies nowhere else.
@@ -204,7 +222,7 @@ http::Response CreateLobby(const AnnounceRequest& r, bool listed, const BuildCla
             UE_LOGW("lobby: host announce -- no proof could be made");
             return http::Response{};
         }
-        resp = http::Post(r.masterUrl, "/v1/host", HostBody(r, listed, claim, nonce, proof),
+        resp = http::Post(r.masterUrl, "/v1/host", HostBody(r, listed, claim, nonce, proof, facts),
                           r.timeoutMs);
         if (!resp.ok) return resp;
         const std::string why = ErrorWord(resp);
@@ -263,7 +281,8 @@ HostInfo LobbyAnnouncer::Host(const std::string& masterUrl, const std::string& n
     // or after ours, including one that completed inside the lead-in) is a bump we did not make and
     // cancels the create.
     const uint64_t gen = entryGen + 1;
-    const http::Response resp = CreateLobby(req, true, claim, CreateStop{nullptr, &gen_, gen});
+    g_cutSaid.store(false);  // a new hosting says its first cut again
+    const http::Response resp = CreateLobby(req, true, claim, CreateStop{nullptr, &gen_, gen}, CurrentFacts());
     // No master address in these lines: they reach the console, and which master was asked is the
     // caller's to name (master_slots::LogName).
     if (!resp.ok) { UE_LOGW("lobby: host announce -- master unreachable"); return info; }
@@ -339,7 +358,8 @@ ReannounceResult LobbyAnnouncer::Reannounce() {
     out.listed = listed;
     // Outside mu_: a POST never runs under it. The claim is read again, so the re-announced lobby
     // carries the same one.
-    const http::Response resp = CreateLobby(req, listed, ReadBuildClaim(), CreateStop{&stop_, nullptr, 0});
+    const http::Response resp =
+        CreateLobby(req, listed, ReadBuildClaim(), CreateStop{&stop_, nullptr, 0}, CurrentFacts());
     out.reached = resp.ok;
     out.status = resp.status;
     out.refused = PermanentRefusal(resp);
@@ -375,9 +395,11 @@ void LobbyAnnouncer::HeartbeatLoop() {
     int retryS = 0;          // seconds the next re-announce waits after a failure; 0: at once
     int waitS = 30;          // seconds before the next beat or re-announce
     while (!stop_.load() && !coop::shutdown::IsShuttingDown()) {
-        for (int i = 0; i < waitS * 2 && !stop_.load() && !coop::shutdown::IsShuttingDown(); ++i)
+        for (int i = 0; i < waitS * 2 && !stop_.load() && !coop::shutdown::IsShuttingDown() && !beatNow_.load(); ++i)
             std::this_thread::sleep_for(std::chrono::milliseconds(500));
         if (stop_.load() || coop::shutdown::IsShuttingDown()) break;
+        // A beat asked for by RequestBeat: this one goes now, and the 30 s cadence restarts after it.
+        const bool requested = beatNow_.exchange(false);
 
         if (forgotten) {
             const ReannounceResult r = Reannounce();
@@ -422,6 +444,10 @@ void LobbyAnnouncer::HeartbeatLoop() {
         }
         int (*const countFn)() = playerCountFn_.load(std::memory_order_acquire);
         const int pc = countFn ? countFn() : 1;
+        // The reads only the game thread may make are asked for now and answered before the next beat: this beat sends
+        // the last answer, so the day can lag one beat.
+        if (void (*const prepare)() = prepareFn_.load(std::memory_order_acquire)) prepare();
+        const LobbyFacts facts = CurrentFacts();
 
         J::Json b;
         b["sessionId"] = sid;
@@ -434,7 +460,10 @@ void LobbyAnnouncer::HeartbeatLoop() {
             b["links"] = J::Json{{"relayed", l.relayed}, {"direct", l.direct}, {"lan", l.lan}};
         }
         if (ours) b["turn_user"] = held;
-        const http::Response resp = http::Post(url, "/v1/heartbeat", J::Dump(b), 8000);
+        BodyCuts cuts;
+        const std::string beatBody = DumpWithFacts(b, facts, SteadyNowMs(), cuts);
+        NoteCuts(cuts);
+        const http::Response resp = http::Post(url, "/v1/heartbeat", beatBody, 8000);
         // The master's own answer to a session it does not hold (h_heartbeat, server/src/lobby.rs)
         // is "unknown session or bad token"; the match is on "unknown session", and the local fake
         // master (fake_master.py) answers the same words. A 403 from anything else, a proxy, is a
@@ -463,6 +492,7 @@ void LobbyAnnouncer::HeartbeatLoop() {
         }
         retryS = 0;
         waitS = 30;
+        if (requested) UE_LOGI("announce: beat sent (names %s)", facts.namesOn ? "on" : "off");
         // A renewal in the answer goes to the net thread, which writes it where no accept runs.
         if (!ours || stop_.load()) continue;
         J::Json j;
@@ -478,6 +508,15 @@ void LobbyAnnouncer::HeartbeatLoop() {
             turnCur_ = fresh.user;
         }
     }
+}
+
+LobbyFacts LobbyAnnouncer::CurrentFacts() const {
+    LobbyFacts (*const fn)() = factsFn_.load(std::memory_order_acquire);
+    return fn ? fn() : LobbyFacts{};
+}
+
+void LobbyAnnouncer::RequestBeat() {
+    if (active_.load()) beatNow_.store(true);
 }
 
 void LobbyAnnouncer::SetListed(bool listed) {

@@ -15,6 +15,13 @@
 // The [net] section.
 CFG_STRING(net_nick, "net.nick", "net", kMyNameDefault, "VOTVCOOP_NET_NICK", true,
     "Your display name, shown to other players (nameplates, chat, the scoreboard).")
+// Client scope: this player's own say over the server list showing their name. It is sent in the Join, so a change
+// applies from the next join (never mid-session), and the host's net.list_names still applies on top of it.
+CFG_FLAG(net_show_my_name, "net.show_my_name", "net", true, "VOTVCOOP_NET_SHOW_MY_NAME",
+    L10N_MARK("Whether the server list shows your name beside the server you are in, and whether a name search can "
+    "find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you "
+    "join, so a change applies from your next join."))
+CFG_LABEL(net_show_my_name, L10N_MARK("Show my name in server lists and search"))
 // The lobby password, remembered between sessions so a host who has told friends one value
 // need not tell them a new one every time. Written by the hosting window, which mints one the
 // moment the player chooses a password and leaves it editable. It has an env twin: an env var
@@ -308,6 +315,19 @@ CFG_ENUM(net_max_players, "net.max_players", "net", "2", "2|4|8|16", "VOTVCOOP_N
 // the new maximum (CStaticFunctionDefinitions.cpp:10483); replicate this row when a client-side reader exists.
 CFG_ROWFLAGS(net_max_players, kRowServer | kRowLive)
 CFG_LABEL(net_max_players, L10N_MARK("Player limit"))
+// The two rows the host tells the master (coop/net/announce_facts): server-scope and live, not replicated, since
+// nothing in a session reads either on a client; the browser gets both from the master.
+CFG_FLAG(net_list_names, "net.list_names", "net", true, "VOTVCOOP_NET_LIST_NAMES",
+    L10N_MARK("Whether the server list shows who is playing on this server, and a name search can find them. Off, nobody "
+    "can see the players' names from the list; a password-locked server never shows them. Each player's own setting "
+    "applies as well, so a player may keep their name out. Takes effect within seconds."))
+CFG_ROWFLAGS(net_list_names, kRowServer | kRowLive)
+CFG_LABEL(net_list_names, L10N_MARK("Show player names in the server list and search"))
+CFG_STRING(net_description, "net.description", "net", "", "VOTVCOOP_NET_DESCRIPTION", false,
+    L10N_MARK("A few words about this server, shown to people who pick it in the server list: up to 240 bytes, longer "
+    "text is cut. A change reaches the list within a minute."))
+CFG_ROWFLAGS(net_description, kRowServer | kRowLive)
+CFG_LABEL(net_description, L10N_MARK("Server description"))
 CFG_FLAG(world_backrooms, "world.backrooms", "world", true, nullptr,
     L10N_MARK("Let a player's clip through the world take them to the backrooms and the game's two secret maps, each "
     "player alone. Off, the clip does nothing for anyone in the session, and a player already there stays until "

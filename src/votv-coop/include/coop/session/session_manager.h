@@ -9,6 +9,7 @@
 #pragma once
 
 #include "coop/net/lobby_client.h"   // LobbyRow (returned to the browser)
+#include "coop/net/lobby_facts.h"    // LobbyFacts (the heartbeat source)
 #include "coop/net/session.h"        // coop::net::Config (the produced start request)
 
 #include <cstdint>
@@ -221,6 +222,15 @@ void SetPlayerCountSource(int (*fn)());
 // Install the source of the lobby's players counted by the link the host measures on each, published on
 // every heartbeat beside the count, under the same contract: the heartbeat worker thread calls it.
 void SetLinksSource(net::lobby::LobbyLinks (*fn)());
+
+// Install the source of the host's facts for the master (coop/net/announce_facts: the day, the mode, the description and the
+// players), and the request that readies the game-thread reads of the next beat. Under the same contract: both run on the
+// heartbeat worker thread, reading a snapshot and posting, never touching the engine.
+void SetFactsSource(net::lobby::LobbyFacts (*facts)(), void (*prepare)());
+
+// Ask the lobby's heartbeat to send its beat now (a change the master must hear within a round trip). Any thread; a no-op
+// with no lobby.
+void RequestLobbyBeat();
 
 // Host the env-configured session (net.role=host) the way the menu host does: announce the lobby
 // HIDDEN (the heartbeat keeps it alive, the browser never lists it: script and test lobbies must

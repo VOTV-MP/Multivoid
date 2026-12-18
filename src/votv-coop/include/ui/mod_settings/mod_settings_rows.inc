@@ -29,6 +29,10 @@ MS_COLOUR_TEXT(nick_color, kProfile, L10N_MARK("Name colour, exact (#RRGGBB)"),
 MS_CHECK(nameplate, kProfile, L10N_MARK("Show my name above my head"),
          L10N_MARK("Off: other players no longer see the floating name and health bar over your head, including players who "
                    "join later."))
+MS_CHECK(net_show_my_name, kProfile, L10N_MARK("Show my name in server lists and search"),
+         L10N_MARK("Lets the server list show your name beside the server you are in, and a name search find it. The "
+                   "server's own setting still applies: your name shows only when both allow it. It is sent when you "
+                   "join, so a change applies from your next join."))
 
 MS_SECTION(kMultiplayer, L10N_MARK_C("settings section", "Multiplayer"))
 MS_CHECK(ui_chat_peer_actions, kMultiplayer, L10N_MARK("Show other players' actions in chat"),

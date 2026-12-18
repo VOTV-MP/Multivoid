@@ -30,7 +30,7 @@ struct JoinFields {
     uint32_t eid = 0;
     std::string nick;
     std::string skin;
-    uint8_t prefsFlags = 0;     // bit 0 = nameplate visible
+    uint8_t prefsFlags = 0;     // bit 0 = nameplate visible, bit 1 = hide this name from the server list
     bool colorCustom = false;   // the [has] byte; r, g, b ride either way
     uint8_t colorR = 0;
     uint8_t colorG = 0;

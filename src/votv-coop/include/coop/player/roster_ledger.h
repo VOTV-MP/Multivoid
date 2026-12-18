@@ -43,6 +43,7 @@ struct Row {
     std::string skin;                // body-skin name; empty = the native body
     bool        joinAnnounced = false;  // their "joined the game" line already fired
     bool        otherBuild = false;     // host: admitted under net.allow_other_builds (another build)
+    bool        showName = true;        // host: this player lets the server list show their name (set at the Join)
 
     // The two connection facts, host-measured and host-published (see RefreshLinkFacts). In the
     // Row rather than a PerSlotState because the Row is what the roster row serialises: a
@@ -124,6 +125,9 @@ void EnsureRowZeroSeeded(const coop::net::Session& session, const std::wstring& 
 void SetNick(int slot, std::wstring nick);
 void SetGuid(int slot, std::string guid);
 void SetOtherBuild(int slot);
+// Host: whether this slot's occupant lets the server list show their name, from the Join's prefs flags; the default,
+// and an old client's, is yes. A change tells the SubscribeShowName subscribers.
+void SetShowName(int slot, bool show);
 void SetSkin(int slot, std::string skin);
 void SetJoinAnnounced(int slot, bool announced);
 void SetLinkFacts(int slot, coop::net::LinkKind kind, int16_t pingMs);
@@ -151,6 +155,17 @@ using SlotReplacedFn = void (*)(int slot, const Row& outgoing, const Row& incomi
 // Register a teardown subscriber, once, at install; subscribers fire in registration order.
 // Game thread.
 void SubscribeSlotReplaced(SlotReplacedFn fn);
+
+// A slot's nick changed while its occupant stayed: every write that changes a nick (SetNick, and the host's
+// own seeding of row 0) goes through one private store, which tells these subscribers when the value moved.
+// A row's birth or end is the SlotReplaced fanout's, which carries the nick with it. Registered in order, once
+// per function, game thread; called on the game thread.
+using NickChangedFn = void (*)(int slot, const std::wstring& nick);
+void SubscribeNick(NickChangedFn fn);
+
+// A slot's showName changed while its occupant stayed (SetShowName), told the same way.
+using ShowNameChangedFn = void (*)(int slot, bool show);
+void SubscribeShowName(ShowNameChangedFn fn);
 
 // Per-slot state that cannot be forgotten at teardown: declaring state through this type
 // registers its own clear in the constructor, so coverage is by construction. Which container:

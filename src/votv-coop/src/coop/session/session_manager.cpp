@@ -10,6 +10,7 @@
 #include "coop/build_trust/build_trust.h"  // StatusSuffix -- "(unofficial build)" on the label
 #include "coop/config/config.h"           // Resolve* -- the password and net.port rows
 #include "coop/config/config_registry.h"  // T7: the my-name default constant
+#include "coop/net/announce_facts.h"  // EndHosting: the lobby's facts end with the lobby
 #include "coop/net/lobby_announcer.h"
 #include "coop/net/master_slots.h"  // which master a new lobby, the list and the update check use
 #include "coop/net/protocol.h"  // kProtocolVersion (the b<N> build rev), kDefaultPort
@@ -758,6 +759,10 @@ void SetPlayerCountSource(int (*fn)()) {
 
 void SetLinksSource(net::lobby::LobbyLinks (*fn)()) { Announcer().SetLinksFn(fn); }
 
+void SetFactsSource(net::lobby::LobbyFacts (*facts)(), void (*prepare)()) { Announcer().SetFactsFns(facts, prepare); }
+
+void RequestLobbyBeat() { Announcer().RequestBeat(); }
+
 void EndHostedLobby() {
     // Clear the host-side lobby state before the blocking delist: Stop() blocks up to ~13 s, and a
     // re-host landing inside that window writes fresh pending state a post-Stop clear would wipe.
@@ -770,6 +775,7 @@ void EndHostedLobby() {
     DisarmDeferredAnnounce();  // the lobby is over; a stale deferral must not outlive it
                                // and re-announce a world nobody is hosting any more
     Announcer().Stop();  // POST /v1/leave + stop the heartbeat thread (kills the listing)
+    coop::net::announce_facts::EndHosting();  // after the last beat: the next hosting starts from an empty snapshot
     UE_LOGI("session_manager: EndHostedLobby -- lobby retired (/leave + heartbeat stopped)");
 }
 

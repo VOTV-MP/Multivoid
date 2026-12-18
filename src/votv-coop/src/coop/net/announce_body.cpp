@@ -1,0 +1,47 @@
+// coop/net/announce_body.cpp -- see announce_body.h.
+
+#include "announce_body.h"
+
+#include <algorithm>
+
+namespace coop::net::lobby {
+
+namespace J = coop::net::jsonu;
+
+std::string DumpWithFacts(J::Json& body, const LobbyFacts& facts, int64_t nowMs, BodyCuts& cuts) {
+    cuts = BodyCuts{};
+    if (facts.day > 0) body["day"] = facts.day;
+    if (facts.mode >= 0) body["mode"] = facts.mode;
+    body["names"] = facts.namesOn;
+    J::Json players = J::Json::array();
+    if (facts.namesOn) {
+        for (const LobbyPlayer& p : facts.players) {
+            // A host with no name yet is still sent: the master drops a nameless entry itself, and the row it kept
+            // is the host's own the moment the name lands. A guest with no name has nothing to list.
+            if (p.nick.empty() && !p.host) continue;
+            J::Json e;
+            e["n"] = p.nick;
+            e["s"] = std::max<int64_t>(0, (nowMs - p.joinedMs) / 1000);
+            if (p.host) e["h"] = 1;
+            players.push_back(std::move(e));
+        }
+    }
+    cuts.playersTotal = players.size();
+    body["players"] = players;
+    body["desc"] = facts.desc;
+    std::string out = J::Dump(body);
+    if (out.size() > kBodyBudget) {
+        body.erase("desc");
+        cuts.descDropped = true;
+        out = J::Dump(body);
+    }
+    while (out.size() > kBodyBudget && !players.empty()) {
+        players.erase(players.size() - 1);
+        ++cuts.playersDropped;
+        body["players"] = players;
+        out = J::Dump(body);
+    }
+    return out;
+}
+
+}  // namespace coop::net::lobby

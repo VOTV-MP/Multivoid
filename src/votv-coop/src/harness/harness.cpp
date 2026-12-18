@@ -45,6 +45,7 @@
 #include "coop/mod_data/legacy_note.h"      // the old-place notices, the empty-folder warning
 #include "coop/net/master_slots.h"         // the master list and the chosen slot
 #include "coop/net/peer_identity.h"        // the durable Ed25519 identity
+#include "coop/net/announce_facts.h"       // the facts the host tells the master, wired at boot
 #include "coop/net/player_limit.h"         // the host's player-limit row, mirrored for the net thread
 #include "coop/player/local_body.h"         // SetInitialSkin
 #include "coop/text/utf8_codec.h"
@@ -596,6 +597,7 @@ void Start() {
     ui::fonts::SubscribeRows();
     coop::voice_chat::SubscribeRows();
     coop::net::player_limit::Init();
+    coop::net::announce_facts::Install();  // the lobby's facts: the roster's events and the rows the host tells the master
     coop::server_settings_sync::BindSession(session_runtime::Session());
     coop::server_settings_sync::SubscribeRows();
     // The interface language, chosen before the overlay's first frame and fixed for the process: the

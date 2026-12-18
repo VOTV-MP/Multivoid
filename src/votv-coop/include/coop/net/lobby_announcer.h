@@ -6,8 +6,8 @@
 // re-announce when the master answers that it forgot the session (the announcer owns the lifecycle).
 //
 //   POST /v1/host        (after /v1/host/challenge) sessionId, an opaque lobbyId, the host token, identities, ICE
-//   POST /v1/heartbeat   every 30 s: the lobby kept alive, its player count and their links, the host's
-//                        TURN credential reported and its renewal taken from the answer
+//   POST /v1/heartbeat   every 30 s: the lobby kept alive, its player count, their links and the host's facts
+//                        (day, mode, description, players), the TURN credential reported and renewed
 //   POST /v1/visibility  the "hide from the browser" toggle; POST /v1/leave on stop
 //
 // Threading: Host() blocks, so call it on a worker. On success it spawns the heartbeat worker thread, and
@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include "coop/net/lobby_facts.h"
 #include "coop/net/lobby_links.h"
 #include "coop/net/turn_credential.h"
 
@@ -113,6 +114,19 @@ public:
     // the player count's is.
     void SetLinksFn(LobbyLinks (*fn)()) { linksFn_.store(fn, std::memory_order_release); }
 
+    // The host's facts for the master (lobby_facts.h): `facts` returns a copy, called on the announcer's threads, so it
+    // reads a snapshot under its own lock and never the engine; null sends none (the load peer). `prepare` is called by the
+    // heartbeat thread just before each beat is built, and asks the game thread for the reads only it may make, so the
+    // beat sends the last answer. Atomic for the reason the player count's is.
+    void SetFactsFns(LobbyFacts (*facts)(), void (*prepare)()) {
+        factsFn_.store(facts, std::memory_order_release);
+        prepareFn_.store(prepare, std::memory_order_release);
+    }
+
+    // Ask the heartbeat thread to send its beat now rather than at the next 30 s mark (a switch whose change must reach
+    // the master within a round trip). Any thread; a no-op while no lobby is announced. The cadence restarts after it.
+    void RequestBeat();
+
     // Hide / show the lobby in the public browser (POST /v1/visibility, async). The
     // session stays live -- this only flips `listed`. (design 5.6)
     void SetListed(bool listed);
@@ -152,6 +166,11 @@ private:
     std::thread hbThread_;
     std::atomic<int (*)()> playerCountFn_{nullptr};
     std::atomic<LobbyLinks (*)()> linksFn_{nullptr};
+    std::atomic<LobbyFacts (*)()> factsFn_{nullptr};
+    std::atomic<void (*)()> prepareFn_{nullptr};
+    std::atomic<bool> beatNow_{false};   // RequestBeat's flag: the heartbeat thread's wait ends at once
+
+    LobbyFacts CurrentFacts() const;     // factsFn_'s copy, empty with none
 };
 
 }  // namespace coop::net::lobby

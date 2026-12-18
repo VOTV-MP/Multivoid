@@ -1,10 +1,9 @@
 # votv-coop/sources.cmake -- the DLL's translation units, one per line, and at the end the net
 # library's (VOTVCOOP_NET_SOURCES).
 #
-# Extracted from CMakeLists.txt when that file reached the 800-line cap: the build
-# CONFIGURATION (toolchain, third-party targets, the version stamp, the link and install
-# rules) and the LIST OF SOURCES are two concerns, and the list is the half that grows with
-# every feature. CMakeLists.txt includes this and expands VOTVCOOP_SOURCES.
+# Apart from CMakeLists.txt, which keeps the build CONFIGURATION (toolchain, third-party targets, the version
+# stamp, the link and install rules): the LIST OF SOURCES is the half that grows with every feature.
+# CMakeLists.txt includes this and expands VOTVCOOP_SOURCES.
 #
 # Order follows the principle-7 split -- bootstrap and loader, then src/ue_wrap/ (engine
 # wrapper), then src/coop/ (gameplay and network), then src/ui/ and src/harness/, with the
@@ -414,6 +413,7 @@ set(VOTVCOOP_SOURCES
     resources/thanks.rc
     src/coop/player/roster.cpp
     src/coop/player/roster_ledger.cpp
+    src/coop/net/announce_facts.cpp
     src/coop/player/hunger_share.cpp
     src/coop/moderation/ban_list.cpp
     src/coop/moderation/ban_list_selftest.cpp
@@ -628,11 +628,11 @@ list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_OBJECT_CONTENT_SOURCES})
 include(${CMAKE_CURRENT_LIST_DIR}/sources_shots.cmake)
 list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_SHOTS_SOURCES})
 
-# The net library's translation units (coop-net, CMakeLists.txt): the session and what its closure
-# stands on, which reaches no engine object -- the game-side calls of the session are NetHooks the
-# DLL sets (coop/net/net_hooks.h). The DLL links the library; a program with no game behind it (the
-# load peer, src/votv-coop/loadpeer) links the same one. Files keep their folders: the library is a
-# link unit, not a folder. A file joins when nothing it includes or calls reaches the engine.
+# The net library's translation units (coop-net, CMakeLists.txt): the session and what its closure stands on,
+# which reaches no engine object -- the game-side calls of the session are NetHooks the DLL sets
+# (coop/net/net_hooks.h). The DLL links the library; a program with no game behind it (the load peer,
+# src/votv-coop/loadpeer) links the same one. Files keep their folders: the library is a link unit, not a
+# folder. A file joins when nothing it includes or calls reaches the engine.
 set(VOTVCOOP_NET_SOURCES
     src/coop/net/peer_admission.cpp
     src/coop/net/peer_admission_selftest.cpp
@@ -681,6 +681,7 @@ set(VOTVCOOP_NET_SOURCES
     src/coop/net/http_client.cpp
     src/coop/net/lobby_client.cpp
     src/coop/net/lobby_announcer.cpp
+    src/coop/net/announce_body.cpp
     src/coop/net/endpoint_log.cpp
     src/coop/net/master_slots.cpp
     src/coop/net/blob_chunks.cpp

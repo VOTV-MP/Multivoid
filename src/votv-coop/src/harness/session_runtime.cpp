@@ -29,6 +29,7 @@
 #include "coop/moderation/ban_list.h"
 #include "coop/moderation/moderation.h"
 #include "coop/moderation/seen_players.h"
+#include "coop/net/announce_facts.h"  // the lobby's facts: wired to the heartbeat, begun with a host session
 #include "coop/net/session.h"
 #include "coop/permissions/permission_host.h"
 #include "coop/player/movement_ledger.h"
@@ -224,6 +225,9 @@ bool StartCoopSession(const coop::net::Config& netCfg, coop::net::Refusal* why) 
     // by class and name, so no pile runs a morph unjudged. Idempotent across Stop/Start.
     coop::trash_morph_gate::Install(&g_session);
     if (netCfg.role == coop::net::Role::Host) {
+        // The lobby's facts begin empty and read: before the session can seat anyone, so the ledger's first
+        // transition (the host's own row) is taken.
+        coop::net::announce_facts::BeginHosting();
         // Snapshot the canonical save before coop injects state (host only; clients are
         // save-blocked); synchronous, so it completes before Start.
         coop::save_guard::BackupSaveOnSessionStart();
@@ -368,6 +372,8 @@ void StartMenuModeJoin_(const coop::net::Config& cfg) {
 void InstallLobbyHeartbeatSources() {
     coop::session_manager::SetPlayerCountSource(&LobbyPlayerCount);
     coop::session_manager::SetLinksSource(&LobbyLinkCounts);
+    coop::session_manager::SetFactsSource(&coop::net::announce_facts::Copy, &coop::net::announce_facts::RequestRead);
+    coop::net::announce_facts::SetBeatRequester(&coop::session_manager::RequestLobbyBeat);
 }
 
 bool EndClientSession(const char* why) {
