@@ -35,18 +35,11 @@ void ClearJoinPieces(int slot);
 void OnSessionEnd();
 
 // What DestroyPiece did. A nail is destroyed only while the watch on nail_C's ReceiveDestroyed is live, since without it
-// the destroy would spawn the nail's drop: while the watch has not settled the piece waits (WaitsOnWatch), and one whose
-// watch settled dead is left standing (WatchDead).
-enum class Destroy : uint8_t { Done, Failed, WaitsOnWatch, WatchDead };
+// the destroy would spawn the nail's drop. DestroyPiece registers the watch at the first nail it meets (settled at the
+// call), and a nail whose watch is dead is left standing (WatchDead).
+enum class Destroy : uint8_t { Done, Failed, WatchDead };
 
 // CLIENT: the host's `gone` for this copy. Destroys it with the nail drop suppressed.
 Destroy DestroyPiece(void* actor);
-
-// Whether the watch the nail scope stands on has settled (live, or dead for good). Any thread.
-bool NailWatchSettled();
-
-// Settles the watch the nail scope stands on, until it is live: asked on the class set's moves, and on every tick while a
-// piece waits on it. Per tick; a latched read after.
-void Tick();
 
 }  // namespace coop::building_join

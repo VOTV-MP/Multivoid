@@ -1,6 +1,6 @@
 // coop/dev/building_state_drill_nail_client.cpp -- the building state drill's nail steps, the clients' half: each nail mark is
 // judged once the ops before it on the lane have been applied, and a step that is owed a product event (the copy's LINKED,
-// the box's End, a held destroy, the host's drop bound) waits for it and never for a clock; a FAIL is said the moment the
+// the box's End, the host's drop bound) waits for it and never for a clock; a FAIL is said the moment the
 // expected state cannot come. The first client judges n1..n8, the rejoined client n9. See coop/dev/building_state_drill.h.
 
 #include "building_state_drill_detail.h"
@@ -201,7 +201,7 @@ bool Waits(const Held& h) {
     case kStepClientCarry:  // box A's row is this client's own and ended at its release; B's is the host's, and has ended
         return !EndSince(g_eidB, g_sinceMs);
     case kStepEndGone:  // the nail's destroy applied and the host's drop bound here
-        return coop::building_apply::DestroyHeld(m.nailEid) || (m.dropEid != 0 && !PropOf(m.dropEid));
+        return m.dropEid != 0 && !PropOf(m.dropEid);
     default: return false;
     }
 }

@@ -47,7 +47,7 @@ uint32_t g_swapEid = 0;          // the unfinished wall h7 builds a wall from, a
 std::wstring g_swapKey;
 
 // A mark read off the wire, kept until the op before it on the lane has been applied: a birth can be parked for its class
-// to load, a destroy held for the nail watch, a rejoined client's piece waits for its replay.
+// to load, a rejoined client's piece waits for its replay.
 struct Held {
     BS::Decoded op;
     uint64_t    atMs;
@@ -194,14 +194,11 @@ bool JudgeSwapped(const BS::Decoded& op) {
     return JudgeStands(op, "h7");  // a missing wall, or one that differs
 }
 
-// Whether the op the mark follows has still to be applied: a piece waiting in the table, a destroy held for the nail watch,
-// or, on the rejoined client, a replay that has not settled.
+// Whether the op the mark follows has still to be applied: a piece waiting in the table or, on the rejoined client, a
+// replay that has not settled.
 bool Waits(const BS::Decoded& op) {
     if (IsRejoined() && !BA::ReplaySettled()) return true;
-    if (coop::building_apply::IsPending(op.eid)) return true;
-    // The successor's mark follows the destroy of the unfinished wall it replaced.
-    if (op.mark.step == kStepSwapWall && coop::building_apply::DestroyHeld(g_swapEid)) return true;
-    return !op.mark.present && coop::building_apply::DestroyHeld(op.eid);
+    return coop::building_apply::IsPending(op.eid);
 }
 
 void Judge(const BS::Decoded& op) {

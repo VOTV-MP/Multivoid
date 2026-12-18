@@ -63,7 +63,6 @@ struct Pending {
 std::unordered_map<uint32_t, Pending> g_pending;
 std::unordered_set<uint32_t> g_tombstones;   // a destroy for an id nothing held, until the replay settled
 std::unordered_set<uint32_t> g_parked;       // spawns waiting for their class to load (class_load_wait)
-std::vector<uint32_t> g_heldDestroys;        // a destroy waiting for the nail watch to settle
 std::vector<uint32_t> g_waitAdopt;           // a lookup that had no answer yet
 std::unordered_set<uint32_t> g_waitTail;     // a replay's piece no copy answered for, waiting for the load tail to settle
 uint64_t g_askedVersion = 0;                 // the key index's table when g_waitAdopt was last asked
@@ -301,9 +300,6 @@ void DestroyOne(uint32_t eid, void* actor) {
     case coop::building_join::Destroy::Done:
         ++g_stats.destroyed;
         return;
-    case coop::building_join::Destroy::WaitsOnWatch:
-        g_heldDestroys.push_back(eid);
-        return;
     case coop::building_join::Destroy::WatchDead:
         UE_LOGW("building_apply: the host's destroy of eid=%u is not applied: the watch that holds a nail's drop back is dead, "
                 "so the copy here stands", eid);
@@ -379,14 +375,6 @@ void Install() {
 }
 
 void Tick() {
-    if (!g_heldDestroys.empty() && coop::building_join::NailWatchSettled()) {
-        std::vector<uint32_t> held;
-        held.swap(g_heldDestroys);
-        for (uint32_t eid : held) {
-            void* actor = nullptr;
-            if (BoundRow(eid, actor)) DestroyOne(eid, actor);
-        }
-    }
     // The settle is a level the join sweep raises once and nothing announces to us: read only while such a piece waits.
     if (!g_waitTail.empty() && coop::join_membership_sweep::HasLoadTailQuiesced()) {
         std::vector<uint32_t> waiting(g_waitTail.begin(), g_waitTail.end());
@@ -410,7 +398,6 @@ void Clear() {
     g_parked.clear();
     g_pending.clear();
     g_tombstones.clear();
-    g_heldDestroys.clear();
     g_waitAdopt.clear();
     g_waitTail.clear();
     coop::building_state::Clear();
@@ -424,11 +411,5 @@ void Clear() {
 bool InApply() { return g_applying > 0; }
 
 bool IsPending(uint32_t eid) { return g_pending.find(eid) != g_pending.end(); }
-
-bool DestroyHeld(uint32_t eid) {
-    for (uint32_t held : g_heldDestroys)
-        if (held == eid) return true;
-    return false;
-}
 
 }  // namespace coop::building_apply

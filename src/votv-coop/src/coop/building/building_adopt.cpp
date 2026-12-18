@@ -48,12 +48,11 @@ struct Entry {
     ue_wrap::FVector at;  // where the host's piece stands (a gone: where the lost copy stood)
     bool         byOrig;  // asked by `orig`: `key` read no copy here
     bool         gone;    // the host's `gone` for `key`: a copy found is destroyed, not bound
-    bool         onWatch = false;  // a gone that found its copy and waits for the nail watch to settle
 };
 
-enum class Outcome : uint8_t { Done, Pending, WatchWait, Absent, Refused };
+enum class Outcome : uint8_t { Done, Pending, Absent, Refused };
 
-std::vector<Entry> g_pending;   // the key index could not answer yet, or the nail watch has not settled
+std::vector<Entry> g_pending;   // the key index could not answer yet
 std::vector<Entry> g_origPass;  // `key` read no copy: asked by `orig` at the end op
 bool     g_endSeen = false;     // the replay's end op arrived
 bool     g_settledSaid = false;
@@ -61,7 +60,6 @@ void (*g_onSettled)() = nullptr;  // OnReplaySettled: the lane that spawns the p
 // How each piece the host named came out, by its element id (Resolution). Cleared with each new replay and by Reset.
 std::unordered_map<uint32_t, Resolution> g_resolution;
 uint64_t g_triedVersion = 0;    // the index's table, as it stood when the pending were last asked
-bool     g_triedWatch = false;  // whether the nail watch had settled when they were last asked
 
 // The tally of the replay in progress.
 struct Tally {
@@ -114,15 +112,13 @@ Outcome Bind(const Entry& e, void* actor) {
     return Outcome::Done;
 }
 
-// The host lost this piece since the joiner's capture: the copy goes, the nail's drop with it suppressed. A nail waits for
-// the watch that suppresses the drop, and is left standing when that watch is dead.
+// The host lost this piece since the joiner's capture: the copy goes, the nail's drop with it suppressed. A nail whose
+// suppressing watch is dead is left standing.
 Outcome Delete(const Entry& e, void* actor) {
     switch (coop::building_join::DestroyPiece(actor)) {
     case coop::building_join::Destroy::Done:
         UE_LOGI("building_adopt: key='%ls' is gone on the host -- the copy here is destroyed", e.key.c_str());
         return Outcome::Done;
-    case coop::building_join::Destroy::WaitsOnWatch:
-        return Outcome::WatchWait;
     case coop::building_join::Destroy::WatchDead:
         UE_LOGW("building_adopt: the host's gone for key='%ls' is not applied: the watch that suppresses a nail's drop is dead, "
                 "so the copy here stands", e.key.c_str());
@@ -248,12 +244,6 @@ void Settle(Entry e, Outcome o, bool ended, bool catchUp) {
             Record(e, Resolution::Refused);
             return;
         case Outcome::Pending:
-            e.onWatch = false;
-            Record(e, Resolution::Pending);
-            g_pending.push_back(std::move(e));
-            return;
-        case Outcome::WatchWait:
-            e.onWatch = true;
             Record(e, Resolution::Pending);
             g_pending.push_back(std::move(e));
             return;
@@ -309,8 +299,7 @@ Resolution AdoptLive(uint32_t eid, const std::wstring& key, const std::wstring& 
     case Outcome::Done:    r = Resolution::Bound; break;
     case Outcome::Absent:  r = Resolution::Lacking; break;
     case Outcome::Refused: r = Resolution::Refused; break;
-    case Outcome::Pending:
-    case Outcome::WatchWait: return Resolution::Pending;  // not an answer yet: the caller asks again
+    case Outcome::Pending: return Resolution::Pending;  // not an answer yet: the caller asks again
     }
     Record(e, r);
     return r;
@@ -372,12 +361,9 @@ void Tick() {
     // The table's version is read each tick, as cord_sync, garbage_bin_sync, woodchipper_sync and glowstick_struck read it
     // for the keys they wait on (src/coop/interactables/cord_sync.cpp): the index offers no callback for it.
     const uint64_t v = KI::Version();
-    // A gone that waits for the nail watch is asked again when the watch settles (C13-3 group 5b).
-    const bool watchSettled = coop::building_join::NailWatchSettled();
     const bool last = g_endSeen && coop::join_membership_sweep::HasLoadTailQuiesced();
-    if (v == g_triedVersion && watchSettled == g_triedWatch && !last) return;
+    if (v == g_triedVersion && !last) return;
     g_triedVersion = v;
-    g_triedWatch = watchSettled;
     std::vector<Entry> again;
     again.swap(g_pending);
     KI::CatchUp();  // one catch-up for the batch, not one per entry that misses
@@ -388,10 +374,8 @@ void Tick() {
     if (last) {
         for (const Entry& e : g_pending) {
             Record(e, Resolution::Unresolved);
-            UE_LOGW("building_adopt: the host's %s for key='%ls' (eid=%u) %s -- left as it is", e.gone ? "gone" : "piece",
-                    (e.byOrig ? e.orig : e.key).c_str(), e.eid,
-                    e.onWatch ? "waited for the nail watch to settle and it did not before the load tail ended"
-                              : "could not be looked up here (the key index could not answer)");
+            UE_LOGW("building_adopt: the host's %s for key='%ls' (eid=%u) could not be looked up here (the key index could not "
+                    "answer) -- left as it is", e.gone ? "gone" : "piece", (e.byOrig ? e.orig : e.key).c_str(), e.eid);
         }
         g_tally.unresolved += static_cast<int>(g_pending.size());
         g_pending.clear();
@@ -405,7 +389,6 @@ void Reset() {
     g_endSeen = false;
     g_settledSaid = false;
     g_triedVersion = 0;
-    g_triedWatch = false;
     g_tally = Tally{};
     g_copies = Copies{};
     g_resolution.clear();

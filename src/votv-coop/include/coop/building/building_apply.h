@@ -8,9 +8,9 @@
 // (building_adopt::OnReplaySettled), or at once if it has: a copy found is bound and updated; a piece no replay named is
 // spawned at the record's transform, and so is a replay's that no copy answered for, once the join's load tail has settled;
 // a refused or unresolved one is counted and left, since a second copy is worse than a missing one. A destroy goes
-// through building_join::DestroyPiece, is held while the nail watch settles, and is remembered until the settle for an
-// id nothing holds. A nail copy's record is followed by its link (building_nail). building_inert cancels the client's own
-// bodies and lets this module's calls through (InApply). MTA applies an add at once, its ids always resolving
+// through building_join::DestroyPiece, and is remembered until the settle for an id nothing holds. A nail copy's record
+// is followed by its link (building_nail). building_inert cancels the client's own bodies and lets this module's calls
+// through (InApply). MTA applies an add at once, its ids always resolving
 // (reference/mtasa-blue/Client/mods/deathmatch/logic/CPacketHandler.cpp:2723-2770); a table holds the ops of a piece the
 // joiner's world may not hold yet. Game thread.
 
@@ -23,7 +23,7 @@ namespace coop::building_apply {
 // Registers with the wire's receive edge and the adoption's settle. Idempotent; called once when the lane is installed.
 void Install();
 
-// Per tick: held destroys are retried when the nail watch has settled, a lookup that had no answer is asked again when the
+// Per tick: a lookup that had no answer is asked again when the
 // key index's table moved, and a replay's piece waiting for the load tail is asked again once it has. A flag read while
 // nothing waits.
 void Tick();
@@ -36,8 +36,5 @@ bool InApply();
 
 // Whether the op for `eid` still waits in the table (a drill reads this).
 bool IsPending(uint32_t eid);
-
-// Whether a destroy for `eid` is held for the nail watch to settle (a drill reads this).
-bool DestroyHeld(uint32_t eid);
 
 }  // namespace coop::building_apply

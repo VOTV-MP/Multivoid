@@ -155,10 +155,8 @@ bool HasBody(uint8_t slot) {
 }
 
 // Settling, not refused: a refusal is final, and a client's commands are answered instead of waiting (ExecuteHostCommand).
-bool Settling() {
-    // C13-3 group 5b: the kill term is the registration's alone once the watch is taken.
-    return (!g_killWatched && !g_killRefused) || (!SP::SeamsReady(kOmegaSeams) && !SP::SeamsRefused(kOmegaSeams));
-}
+// The kill watch settles at its registration, so only the seams can still be settling.
+bool Settling() { return !SP::SeamsReady(kOmegaSeams) && !SP::SeamsRefused(kOmegaSeams); }
 
 // The verb runs inside a feedback scope, whose seams stand only once requester_feedback is ready (subsystems::Install
 // installs and ticks it for every lane): the head waits for

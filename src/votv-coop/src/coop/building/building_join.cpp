@@ -136,13 +136,30 @@ SG::Verdict OnNailDestroyedPre(const SG::Call&) {
     return g_dropScope > 0 ? SG::Verdict::Cancel : SG::Verdict::Run;
 }
 
-// A piece is waiting on the watch to settle: its poll runs every tick until it has.
-// C13-3 group 5b: the nail watch was taken, so it is settled (live or dead); the receive sites still hold on it.
+// Whether the nail-destroy watch has been registered; EnsureWatch sets it at the first use.
 bool g_nailTaken = false;
+
+// The watch that suppresses a nail's drop, ensured at the point of use: registers it on the first call (settled at the
+// call, live or dead) and answers whether it is live now. A refused registration answers false and is tried again by the
+// next use. Game thread, with the receive handlers.
+bool EnsureWatch() {
+    if (!g_nailTaken) {
+        g_nailTaken = SG::WatchName(kRowNailDestroyed, kTag, &OnNailDestroyedPre, nullptr);
+        static bool sRefusedSaid = false;
+        if (!g_nailTaken) {
+            if (!sRefusedSaid) UE_LOGE("building_join: the watch on the nail's destroy was refused -- tried again at the next use");
+            sRefusedSaid = true;
+            return false;
+        }
+        if (!SG::NameWatchLive(kRowNailDestroyed, kTag))
+            UE_LOGE("building_join: the watch on the nail's destroy is dead -- a nail the host names gone is left standing");
+    }
+    return SG::NameWatchLive(kRowNailDestroyed, kTag);
+}
 
 // Whether destroying `actor` can run a nail's destroy body: only a nail's own destroy does, since a client's nails no
 // longer follow their ends' destroy (building_nail cancels d1 and d2). With nail_C not loaded no nail stands to drop
-// anything, so a wall's or a poster's destroy never waits on a watch that a fresh world would never settle.
+// anything, so a wall's or a poster's destroy never registers the watch.
 bool MayRunNailBody(void* actor) { return ue_wrap::nail::IsNailClass(R::ClassOf(actor)); }
 
 }  // namespace
@@ -205,10 +222,7 @@ void OnSessionEnd() {
 
 Destroy DestroyPiece(void* actor) {
     if (!actor || !R::IsLive(actor)) return Destroy::Failed;
-    if (MayRunNailBody(actor) && !SG::NameWatchLive(kRowNailDestroyed, kTag)) {
-        if (g_nailTaken) return Destroy::WatchDead;   // C13-3 group 5b
-        return Destroy::WaitsOnWatch;
-    }
+    if (MayRunNailBody(actor) && !EnsureWatch()) return Destroy::WatchDead;
     const bool scoped = BJD::CurrentArm() != BJD::Arm::NailDropOff;  // [dev] the join drill's red destroys without the scope
     if (!scoped) {
         static bool sSaid = false;
@@ -221,23 +235,6 @@ Destroy DestroyPiece(void* actor) {
     const bool ok = ue_wrap::engine::DestroyActor(actor);
     if (scoped) --g_dropScope;
     return ok ? Destroy::Done : Destroy::Failed;
-}
-
-bool NailWatchSettled() { return g_nailTaken; }   // C13-3 group 5b
-
-void Tick() {
-    static bool sSettled = false;
-    if (sSettled) return;
-    if (!g_nailTaken) {
-        g_nailTaken = SG::WatchName(kRowNailDestroyed, kTag, &OnNailDestroyedPre, nullptr);
-        static bool sSaid = false;
-        if (!g_nailTaken && !sSaid) UE_LOGE("building_join: the watch on the nail's destroy was refused -- retried each tick");
-        sSaid = !g_nailTaken;
-        if (!g_nailTaken) return;
-    }
-    sSettled = true;
-    if (!SG::NameWatchLive(kRowNailDestroyed, kTag))
-        UE_LOGE("building_join: the watch on the nail's destroy is dead -- a nail the host names gone is left standing");
 }
 
 }  // namespace coop::building_join

@@ -202,6 +202,9 @@ uint8_t WantedSeams() {
 
 // Each seam follows the records that need it: armed, or watched, while one lives.
 void UpdateArm() {
+    // A class judged to lack getMainPlayer after the registration kills the watch with no callback to us: read here, on
+    // every serve and every tick while a watch stands, so the records it was for drop as a refused registration drops them.
+    if (g_mainWatched && !g_mainRefused && !MainLive()) RefuseMain("judged dead after registration");
     if (g_mainPrimed) {
         const bool need = (WantedSeams() & kMainPlayer) != 0;
         if (need && !g_mainWatched) {

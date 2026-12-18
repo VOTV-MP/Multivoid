@@ -605,7 +605,6 @@ void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost,
     coop::dingus_sync::Tick();  // the class table and the watch's settle; the host's dingus births read (a read of one atomic while none is queued)
     coop::plant_sync::Tick();  // the plants' poll
     coop::building_adopt::Tick();  // a piece the key index could not answer for is asked again (a counter compare while none waits)
-    coop::building_join::Tick();  // the watch the nail's suppressed drop stands on settles
     coop::media_device_sync::Tick();  // the radios' poll
     coop::moderation::cremate::Tick();  // HOST: the begin-overlap watch until registered, then the trips' recorded events
     coop::dev::dev_lanes::TickDrills(session);  // [dev] the drills' and censuses' legs (a single read each when off)
