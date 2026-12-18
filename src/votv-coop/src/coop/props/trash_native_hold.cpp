@@ -119,7 +119,13 @@ void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
     static ue_wrap::class_ready::Group* s_group = nullptr;
     static const wchar_t* const kNames[] = {L"GameplayStatics"};
-    if (!s_group) s_group = ue_wrap::class_ready::Watch(kNames, 1, &OnClassReady, nullptr, nullptr);
+    if (s_group) return;
+    s_group = ue_wrap::class_ready::Watch(kNames, 1, &OnClassReady, nullptr, nullptr);
+    static bool s_said = false;
+    if (s_group || s_said) return;
+    s_said = true;
+    UE_LOGE("trash_native_hold: the object index refused the GameplayStatics watch -- a joiner's save-loaded clumps are "
+            "not held");
 }
 
 bool IsHeld(void* actor) {

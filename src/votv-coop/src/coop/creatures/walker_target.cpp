@@ -76,6 +76,9 @@ std::atomic<bool>   g_overflowSaid{false};
 std::atomic<void*>          g_walkerClass{nullptr};
 ue_wrap::class_ready::Group* g_group = nullptr;
 bool                        g_sessionStarted = false;  // the session's first Tick has posted its resolve
+// The host session the lane runs under, set at Install and dropped at the session's end: a group's ready for a later
+// world's listing resolves nothing when no host session stands.
+std::atomic<coop::net::Session*> g_session{nullptr};
 
 // The subscription is asked for once for the process: a table that was full stays full, so the failure is said once and not retried.
 bool g_installAsked = false;
@@ -317,6 +320,8 @@ void ClaimWalker(void* actor, coop::element::ElementId eid) {
 // The class resolved: pin its graph, install the hook and the end subscription (the class is loaded, so each resolves), and
 // on a new class claim the walkers that already hold an eid.
 void ResolveClass() {
+    coop::net::Session* const s = g_session.load(std::memory_order_acquire);
+    if (!s || !s->running() || s->role() != coop::net::Role::Host) return;
     void* const cls = AC::WalkerClass();
     if (!cls || g_walkerClass.load(std::memory_order_acquire) == cls) return;
     g_walkerClass.store(cls, std::memory_order_release);
@@ -352,10 +357,15 @@ void OnClassGone(void* /*ctx*/) {
 
 void Install(coop::net::Session& session) {
     UE_ASSERT_GAME_THREAD("walker_target::Install");
-    if (session.role() != coop::net::Role::Host || g_installAsked) return;
+    if (session.role() != coop::net::Role::Host) return;
+    g_session.store(&session, std::memory_order_release);
+    if (g_installAsked) return;
     g_installAsked = true;
     static const wchar_t* const kNames[] = {kClassName};
     g_group = ue_wrap::class_ready::Watch(kNames, 1, &OnClassReady, &OnClassGone, nullptr);
+    if (!g_group)
+        UE_LOGE("walker_target: the object index refused the walker class's watch -- the walker's class is never resolved, "
+                "so no walker is held or its target heard");
     SubscribeTargetChanged(&LogTargetChanged);
     SubscribeTargetChanged(&ServeTarget);
     const bool expressed = coop::prop_element_tracker::SubscribeHostPropExpressed(&OnExpressed);
@@ -432,6 +442,7 @@ void OnPeerLeft(uint8_t slot) {
 }
 
 void OnDisconnect() {
+    g_session.store(nullptr, std::memory_order_release);
     g_walkerCount = 0;
     g_fullSaid = false;
     g_ubergraph.store(nullptr, std::memory_order_relaxed);
