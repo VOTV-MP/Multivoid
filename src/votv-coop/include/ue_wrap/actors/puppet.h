@@ -32,8 +32,9 @@ void* GetNativeBodyMeshComponent(void* mainPlayerActor);
 void* GetComponentSkeletalMeshAsset(void* skinnedComponent);
 
 // Spawn the puppet: AmainPlayer_C with inertPawn (AutoPossessPlayer and AutoPossessAI zero,
-// input blocked), the local player's skin and AnimClass copied onto its mesh_playerVisible (the
-// class default may carry none; the game applies the skin at save load), its GameMode pointer
+// input blocked), the given skin and AnimClass copied onto its mesh_playerVisible (the class
+// default may carry no skin; the game applies it at save load; a null skin or AnimClass keeps the
+// class's own, which needs no local player), its GameMode pointer
 // nulled and the gamemode's mainPlayer restored after BeginPlay, the post-process components
 // destroyed and the first-person arms hidden. The actor, or nullptr; logs a local-vs-puppet
 // AnimBP state diff. `beforeFinish` and `ctx` go to engine::SpawnActor: the callback runs on the

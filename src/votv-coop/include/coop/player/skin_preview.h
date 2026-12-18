@@ -39,9 +39,9 @@ Wear WearOf(const std::string& name);
 // The live mannequin, or null while none stands. Game thread.
 void* Mannequin();
 
-// Where the last request stands, in words: what stopped the mannequin from standing or from putting the skin on (no local pawn
-// to copy the body from, the spawn refused, the apply refused), or that it stands and wears. A literal; for a log line. Game
-// thread.
+// Where the last request stands, in words: what stopped the mannequin from standing or from putting the skin on (the spawn
+// refused, the class's own body has no mesh or animation, the apply refused), or that it stands and wears. A literal; for a log
+// line. Game thread.
 const char* WhyNot();
 
 }  // namespace coop::skin_preview

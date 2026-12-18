@@ -92,8 +92,8 @@ void InstallHeadGateHook(void* animClass) {
 // The mainPlayer_C orphan spawn: the class's mesh_playerVisible carries the body, the IK bones
 // and the AnimBP by class default; the per-screen systems are neutered and a few AnimBP flags
 // flipped. The class default may carry no SkeletalMesh (the skin is applied at runtime by
-// save-load and equipment graphs, which are suppressed here), so the caller passes the local
-// player's current mesh asset and AnimClass.
+// save-load and equipment graphs, which are suppressed here), so a caller that wears the local
+// player's skin passes its mesh asset and AnimClass; a null mesh or AnimClass keeps the class's own.
 static void* SpawnPuppetMainPlayer(const FVector& loc,
                                    void* skeletalMeshAsset,
                                    void* animClass,
@@ -149,6 +149,8 @@ static void* SpawnPuppetMainPlayer(const FVector& loc,
     }
     // Cached for GetSkeletalMeshComponent.
     g_meshComp[actor].Set(meshComp);  // fresh from the spawn path
+    // No AnimClass named: the body runs the one its own class carries, read off the component the spawn just made.
+    if (!animClass) animClass = ReadPtr(meshComp, P::off::USkeletalMesh_AnimClass);
 
     // The orphan's CharacterMovementComponent tick disabled: its gravity and walking integration
     // would fight the wire-driven SetActorLocation writes, and the anim drive owns CMC.Velocity and

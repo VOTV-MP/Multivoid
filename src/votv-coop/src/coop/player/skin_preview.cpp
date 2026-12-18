@@ -10,8 +10,6 @@
 #include "coop/player/skin_preview.h"
 
 #include "coop/player/client_model.h"
-#include "coop/player/local_body.h"
-#include "coop/player/players_registry.h"
 #include "ue_wrap/actors/puppet.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -38,6 +36,7 @@ void*       g_mannequin    = nullptr;
 int32_t     g_mannequinIdx = -1;
 std::string g_appliedSkin;   // the skin the last apply ran for
 bool        g_appliedOk = false;  // whether that apply put it on
+void*       g_nativeMesh = nullptr;  // the mannequin's own stock body mesh, read at its spawn
 const char* g_why = "not asked for yet";   // what stands between a request and a worn skin, for WhyNot
 
 // Render-thread -> game-thread handoff.
@@ -55,26 +54,24 @@ uint64_t NowMs() {
         duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count());
 }
 
+// The body is the class's own (the spawn keeps the mesh and AnimClass mainPlayer_C carries), so it needs a world and a camera
+// and no local player: the main menu has none.
 void SpawnMannequin() {
-    void* local = coop::players::Registry::Get().Local();
-    if (!local || !R::IsLive(local)) {  // menu / no pawn yet
-        g_why = "no local player pawn to copy the body from (the registry has no Local)";
-        return;
-    }
-    void* mesh = Pup::GetMeshPlayerVisibleAsset(local);
-    void* anim = Pup::GetMeshPlayerVisibleAnimClass(local);
-    void* m = Pup::SpawnPuppet(E::GetCameraLocation(), mesh, anim);
+    void* m = Pup::SpawnPuppet(E::GetCameraLocation(), nullptr, nullptr);
     if (!m) {
         UE_LOGW("skin_preview: mannequin spawn failed");
-        g_why = mesh && anim ? "the puppet spawn was refused" : "the local pawn has no body mesh or animation to copy";
+        g_why = "the puppet spawn was refused";
         return;
     }
-    g_why = "the mannequin stands";
     E::SetActorEnableCollision(m, false);  // display-only: no block, no pickup, no step-on
     g_mannequin    = m;
     g_mannequinIdx = R::InternalIndexOf(m);
     g_appliedSkin.clear();  // force a fresh apply on the next Tick
-    UE_LOGI("skin_preview: mannequin spawned %p (display-only)", m);
+    // The stock body, read before any skin goes on: what the stock skin puts back.
+    g_nativeMesh = Pup::GetComponentSkeletalMeshAsset(Pup::GetNativeBodyMeshComponent(m));
+    void* const anim = Pup::GetMeshPlayerVisibleAnimClass(m);
+    g_why = !g_nativeMesh ? "the class's own body has no mesh" : !anim ? "the class's own body has no animation" : "the mannequin stands";
+    UE_LOGI("skin_preview: mannequin spawned %p (display-only) native mesh=%p animClass=%p", m, g_nativeMesh, anim);
 }
 
 void HideMannequin() {
@@ -82,6 +79,7 @@ void HideMannequin() {
     if (R::IsLiveByIndex(g_mannequin, g_mannequinIdx)) E::DestroyActor(g_mannequin);
     g_mannequin    = nullptr;
     g_mannequinIdx = -1;
+    g_nativeMesh   = nullptr;
     g_appliedSkin.clear();
     UE_LOGI("skin_preview: mannequin hidden");
 }
@@ -116,10 +114,9 @@ void Tick() {
         if (g_hasPending.exchange(false, std::memory_order_relaxed)) want = g_pendingSkin;
     }
     if (!want.empty() && want != g_appliedSkin) {
-        void* nativeMesh = coop::local_body::NativeBodyMesh();
-        g_appliedOk = CM::ApplySkinToBody(g_mannequin, want, nativeMesh);
+        g_appliedOk = CM::ApplySkinToBody(g_mannequin, want, g_nativeMesh);
         g_why = g_appliedOk ? "the skin is worn"
-                            : nativeMesh ? "the skin's body mesh did not apply" : "the local body's native mesh is unknown, so the skin did not apply";
+                            : g_nativeMesh ? "the skin's body mesh did not apply" : "the class's own body has no mesh, so the skin did not apply";
         if (g_appliedOk) {
             UE_LOGI("skin_preview: applied '%s' to mannequin", want.c_str());
         } else {
