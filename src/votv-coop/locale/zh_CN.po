@@ -303,10 +303,6 @@ msgstr ""
 msgid "Connecting to %s"
 msgstr ""
 
-#, c-format
-msgid "Connection: %s"
-msgstr ""
-
 msgid "Console"
 msgstr ""
 

@@ -614,7 +614,7 @@ void Tick(void* menu, bool browserShown) {
             // FAIL is said the moment that message has been handled and Direct is not the chosen card.
             if (HW::ConnMode() != 1) {
                 if (PC::ClickHandled(g_aim))
-                    Finish(RV::Outcome::Fail, "a click on the Direct connection card was handled and Direct was not chosen");
+                    Finish(RV::Outcome::Fail, "a click on the Open port card was handled and Open port was not chosen");
                 return;
             }
             g_nextPresses = 0;
@@ -727,7 +727,7 @@ void Tick(void* menu, bool browserShown) {
             // Step two is where Host is pressed, on DIRECT and hidden so nothing leaves the machine. Before it, the judge
             // keeps what it compares the rewritten file and the live rules against.
             if (HS::ConnMode() != 1) {
-                Finish(RV::Outcome::Fail, "a click on the Direct card did not make Direct the connection step two was given");
+                Finish(RV::Outcome::Fail, "a click on the Open port card did not make Open port the connection step two was given");
                 return;
             }
             g_run.existing = ExistingArm();
@@ -742,7 +742,7 @@ void Tick(void* menu, bool browserShown) {
         }
         if (ModeArm()) {
             if (HS::ConnMode() != 1) {
-                Finish(RV::Outcome::Fail, "a click on the Direct card did not make Direct the connection step two was given");
+                Finish(RV::Outcome::Fail, "a click on the Open port card did not make Open port the connection step two was given");
                 return;
             }
             if (WhichArm() != Arm::SettingsClick) MJ::Arm(modes::Want(), modes::Map(), &Finish);   // that arm judges the listing

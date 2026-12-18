@@ -14,7 +14,7 @@ const char* PressName(Press p) {
     case Press::RulesTab: return "the World rules tab";
     case Press::RuleBool: return "the row of the bool rule";
     case Press::RuleDifficulty: return "the row of the difficulty rule";
-    case Press::ConnDirect: return "the Direct connection card";
+    case Press::ConnDirect: return "the Open port card";
     case Press::Hidden:   return "the row that hides the session from the server browser";
     case Press::Host:     return "Host on step two";
     case Press::Pill:     return "the pill of a mode the game offers";

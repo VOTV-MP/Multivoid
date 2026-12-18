@@ -518,8 +518,8 @@ msgstr "[[Anyone can join]]"
 msgid "Anyone with this can join. Give it out the way you would give out an invite link."
 msgstr "[[Anyone with this can join. Give it out the way you would give out an invite link.]]"
 
-msgid "Anyone with this can join. On this connection type give your friends your address and this password -- they type both into Direct Connect."
-msgstr "[[Anyone with this can join. On this connection type give your friends your address and this password -- they type both into Direct Connect.]]"
+msgid "Anyone with this can join. On this connection type give your friends your address and this password -- they type both into Join by IP."
+msgstr "[[Anyone with this can join. On this connection type give your friends your address and this password -- they type both into Join by IP.]]"
 
 msgid "Appearance"
 msgstr "[[Appearance]]"
@@ -591,9 +591,6 @@ msgstr "[[Building is done by the host for now.]]"
 
 msgid "Busy -- another host or join is already starting."
 msgstr "[[Busy -- another host or join is already starting.]]"
-
-msgid "CONNECTION"
-msgstr "[[CONNECTION]]"
 
 msgid "COULD NOT CONNECT"
 msgstr "[[COULD NOT CONNECT]]"
@@ -677,10 +674,6 @@ msgstr "[[Connection route]]"
 
 msgid "Connection:"
 msgstr "[[Connection:]]"
-
-#, c-format
-msgid "Connection: %s"
-msgstr "[[Connection: %s]]"
 
 msgid "Connects directly when your network allows it, relays automatically"
 msgstr "[[Connects directly when your network allows it, relays automatically]]"
@@ -783,9 +776,6 @@ msgstr "[[Custom nickname color]]"
 
 msgid "DIRECT"
 msgstr "[[DIRECT]]"
-
-msgid "DIRECT  (you forward a port)"
-msgstr "[[DIRECT  (you forward a port)]]"
 
 msgid "DIRECT (you forward a port)"
 msgstr "[[DIRECT (you forward a port)]]"
@@ -924,11 +914,11 @@ msgstr "[[Free camera]]"
 msgid "Free camera: the host has not allowed this."
 msgstr "[[Free camera: the host has not allowed this.]]"
 
+msgid "Friends connect straight to your PC."
+msgstr "[[Friends connect straight to your PC.]]"
+
 msgid "Friends on your own network can join with no forwarding at all."
 msgstr "[[Friends on your own network can join with no forwarding at all.]]"
-
-msgid "Friends reach your PC. No server involved."
-msgstr "[[Friends reach your PC. No server involved.]]"
 
 msgid "From servers"
 msgstr "[[From servers]]"
@@ -952,6 +942,9 @@ msgstr "[[HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fas
 
 msgid "HOST"
 msgstr "[[HOST]]"
+
+msgid "HOW FRIENDS REACH YOU"
+msgstr "[[HOW FRIENDS REACH YOU]]"
 
 msgid "Health"
 msgstr "[[Health]]"
@@ -1172,10 +1165,6 @@ msgstr "[[Makes your microphone louder or quieter, in decibels.]]"
 msgid "Map (click for the next)"
 msgstr "[[Map (click for the next)]]"
 
-#, c-format
-msgid "Master server: %s"
-msgstr "[[Master server: %s]]"
-
 msgid "Maximum voice audibility distance in centimeters (4800 = 48 m); 0 = unlimited (a whisper stays local); the host's setting in a session. A value of 1..99 is a near-mute range, the host's to choose."
 msgstr "[[Maximum voice audibility distance in centimeters (4800 = 48 m); 0 = unlimited (a whisper stays local); the host's setting in a session. A value of 1..99 is a near-mute range, the host's to choose.]]"
 
@@ -1357,6 +1346,9 @@ msgstr "[[No route to the host through its firewall or router.]]"
 msgid "No safe place to land there."
 msgstr "[[No safe place to land there.]]"
 
+msgid "No setup: the server list introduces you."
+msgstr "[[No setup: the server list introduces you.]]"
+
 msgid "Nobody in the registry yet (players are recorded when they join)."
 msgstr "[[Nobody in the registry yet (players are recorded when they join).]]"
 
@@ -1410,6 +1402,9 @@ msgstr "[[OFF]]"
 msgid "ON"
 msgstr "[[ON]]"
 
+msgid "OPEN PORT  (you forward a port)"
+msgstr "[[OPEN PORT  (you forward a port)]]"
+
 msgid "Off"
 msgstr "[[Off]]"
 
@@ -1451,6 +1446,12 @@ msgstr "[[Open or join a world, then press Refresh.]]"
 
 msgid "Open port"
 msgstr "[[Open port]]"
+
+msgid "Open port (you forward the port)"
+msgstr "[[Open port (you forward the port)]]"
+
+msgid "Open port shows your address to the players who join, even with Always use the relay."
+msgstr "[[Open port shows your address to the players who join, even with Always use the relay.]]"
 
 msgid "Other"
 msgstr "[[Other]]"
@@ -1764,6 +1765,10 @@ msgstr "[[Server address]]"
 
 msgid "Server info:"
 msgstr "[[Server info:]]"
+
+#, c-format
+msgid "Server list: %s"
+msgstr "[[Server list: %s]]"
 
 msgid "Server password"
 msgstr "[[Server password]]"
@@ -2615,9 +2620,6 @@ msgstr "[[Waiting for the host's world]]"
 msgid "Waits for a volume"
 msgstr "[[Waits for a volume]]"
 
-msgid "We introduce you. Nothing to set up."
-msgstr "[[We introduce you. Nothing to set up.]]"
-
 msgid "Weather"
 msgstr "[[Weather]]"
 
@@ -2845,9 +2847,6 @@ msgstr "[[arms the piramid structure]]"
 msgid "arms the warning obelisk + alarms"
 msgstr "[[arms the warning obelisk + alarms]]"
 
-msgid "automatic"
-msgstr "[[automatic]]"
-
 msgid "bad sun (mainGamemode.'Spawn Bad Sun')"
 msgstr "[[bad sun (mainGamemode.'Spawn Bad Sun')]]"
 
@@ -2891,9 +2890,6 @@ msgstr "[[daynightCycle.causeRain(false)]]"
 
 msgid "daynightCycle.causeRain(true)"
 msgstr "[[daynightCycle.causeRain(true)]]"
-
-msgid "direct (you forward the port)"
-msgstr "[[direct (you forward the port)]]"
 
 msgid "door keypad guessed (event_passwordGuesser_C)"
 msgstr "[[door keypad guessed (event_passwordGuesser_C)]]"

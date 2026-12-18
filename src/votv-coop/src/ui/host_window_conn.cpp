@@ -31,9 +31,9 @@ struct ConnMode { const char* title; const char* detail; };
 // coop/session/host_mode.h). The names say what the player must do and what it costs them.
 constexpr ConnMode kConnModes[2] = {
     {L10N_MARK("AUTOMATIC  (recommended)"),
-     L10N_MARK("We introduce you. Nothing to set up.")},
-    {L10N_MARK("DIRECT  (you forward a port)"),
-     L10N_MARK("Friends reach your PC. No server involved.")},
+     L10N_MARK("No setup: the server list introduces you.")},
+    {L10N_MARK("OPEN PORT  (you forward a port)"),
+     L10N_MARK("Friends connect straight to your PC.")},
 };
 // Sized from the table, never spelled again: as a literal beside a literal-sized table, every
 // loop was a separate place to forget when the table shrank, and an over-run loop reads a null
@@ -95,7 +95,7 @@ bool Build(void* rightCol) {
         NS::SetSlotPadding(s, P::off::UOverlaySlot_Padding, 10.f, 8.f, 10.f, 8.f);
     }
     NS::AddVFill(rightCol, frame, 0.f, NS::kFill, NS::kBottom);
-    NS::AddText(col, HR::Wide(l10n::T("CONNECTION")).c_str(), 16, NS::Accent(), NS::kJustLeft, 0.f);
+    NS::AddText(col, HR::Wide(l10n::T("HOW FRIENDS REACH YOU")).c_str(), 16, NS::Accent(), NS::kJustLeft, 0.f);
     for (int i = 0; i < kConnCount; ++i) {
         g_cards[i] = HR::BuildStackedCard(col, kConnRowH, i == 0 ? 4.f : 0.f);
         if (!g_cards[i].box) { UnbindCards(); return false; }

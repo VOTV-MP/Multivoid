@@ -649,7 +649,7 @@ msgid "Anyone with this can join. Give it out the way you would give out an invi
 msgstr ""
 
 #: src/ui/host_session_settings.cpp
-msgid "Anyone with this can join. On this connection type give your friends your address and this password -- they type both into Direct Connect."
+msgid "Anyone with this can join. On this connection type give your friends your address and this password -- they type both into Join by IP."
 msgstr ""
 
 #: src/ui/dev_menu.cpp
@@ -676,7 +676,7 @@ msgstr ""
 msgid "Asked the host..."
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_rows.cpp src/ui/server_browser_panels.cpp
+#: src/ui/host_session_settings.cpp src/ui/mod_settings/mod_settings_rows.cpp src/ui/server_browser_panels.cpp
 msgid "Automatic"
 msgstr ""
 
@@ -744,10 +744,6 @@ msgstr ""
 
 #: src/ui/host_session_settings.cpp
 msgid "Busy -- another host or join is already starting."
-msgstr ""
-
-#: src/ui/host_window_conn.cpp
-msgid "CONNECTION"
 msgstr ""
 
 #: src/ui/end_reason_dialog.cpp
@@ -857,11 +853,6 @@ msgstr ""
 
 #: src/ui/host_save_picker.cpp
 msgid "Connection:"
-msgstr ""
-
-#: src/ui/host_session_settings.cpp
-#, c-format
-msgid "Connection: %s"
 msgstr ""
 
 #: src/ui/host_save_picker.cpp
@@ -998,10 +989,6 @@ msgstr ""
 
 #: src/ui/link_format.cpp
 msgid "DIRECT"
-msgstr ""
-
-#: src/ui/host_window_conn.cpp
-msgid "DIRECT  (you forward a port)"
 msgstr ""
 
 #: src/ui/host_save_picker.cpp
@@ -1182,12 +1169,12 @@ msgstr ""
 msgid "Free camera: the host has not allowed this."
 msgstr ""
 
-#: src/ui/host_save_picker.cpp
-msgid "Friends on your own network can join with no forwarding at all."
+#: src/ui/host_window_conn.cpp
+msgid "Friends connect straight to your PC."
 msgstr ""
 
-#: src/ui/host_window_conn.cpp
-msgid "Friends reach your PC. No server involved."
+#: src/ui/host_save_picker.cpp
+msgid "Friends on your own network can join with no forwarding at all."
 msgstr ""
 
 #: src/ui/dev_menu.cpp
@@ -1218,6 +1205,10 @@ msgstr ""
 
 #: src/ui/scoreboard.cpp
 msgid "HOST"
+msgstr ""
+
+#: src/ui/host_window_conn.cpp
+msgid "HOW FRIENDS REACH YOU"
 msgstr ""
 
 #: src/ui/host_save_picker.cpp
@@ -1297,7 +1288,7 @@ msgstr ""
 msgid "Host tools"
 msgstr ""
 
-#: src/ui/server_browser_panels.cpp
+#: src/ui/host_session_settings.cpp src/ui/server_browser_panels.cpp
 #, c-format
 msgid "Hosted with: %s"
 msgstr ""
@@ -1500,11 +1491,6 @@ msgstr ""
 
 #: src/ui/host_window_newgame.cpp
 msgid "Map (click for the next)"
-msgstr ""
-
-#: src/ui/host_session_settings.cpp
-#, c-format
-msgid "Master server: %s"
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
@@ -1745,6 +1731,10 @@ msgstr ""
 msgid "No safe place to land there."
 msgstr ""
 
+#: src/ui/host_window_conn.cpp
+msgid "No setup: the server list introduces you."
+msgstr ""
+
 #: src/ui/admin_panel.cpp
 msgid "Nobody in the registry yet (players are recorded when they join)."
 msgstr ""
@@ -1815,6 +1805,10 @@ msgstr ""
 msgid "ON"
 msgstr ""
 
+#: src/ui/host_window_conn.cpp
+msgid "OPEN PORT  (you forward a port)"
+msgstr ""
+
 #: src/ui/voice_panel.cpp
 msgid "Off"
 msgstr ""
@@ -1869,6 +1863,14 @@ msgstr ""
 
 #: src/ui/server_browser.cpp src/ui/server_browser_panels.cpp src/ui/server_browser_rows.cpp
 msgid "Open port"
+msgstr ""
+
+#: src/ui/host_session_settings.cpp
+msgid "Open port (you forward the port)"
+msgstr ""
+
+#: src/ui/host_session_settings.cpp
+msgid "Open port shows your address to the players who join, even with Always use the relay."
 msgstr ""
 
 #: src/ui/host_window_rules.cpp src/ui/world_rules_panel.cpp
@@ -2264,6 +2266,11 @@ msgstr ""
 
 #: src/ui/server_browser_panels.cpp
 msgid "Server info:"
+msgstr ""
+
+#: src/ui/host_session_settings.cpp
+#, c-format
+msgid "Server list: %s"
 msgstr ""
 
 #: src/ui/browser_input_screens.cpp
@@ -3378,10 +3385,6 @@ msgstr ""
 msgid "Waits for a volume"
 msgstr ""
 
-#: src/ui/host_window_conn.cpp
-msgid "We introduce you. Nothing to set up."
-msgstr ""
-
 #: src/coop/dev/event_trigger.cpp src/ui/cheat_world_pane.cpp
 msgid "Weather"
 msgstr ""
@@ -3683,10 +3686,6 @@ msgstr ""
 msgid "arms the warning obelisk + alarms"
 msgstr ""
 
-#: src/ui/host_session_settings.cpp
-msgid "automatic"
-msgstr ""
-
 #: src/coop/dev/event_trigger.cpp
 msgid "bad sun (mainGamemode.'Spawn Bad Sun')"
 msgstr ""
@@ -3743,10 +3742,6 @@ msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
 msgid "daynightCycle.causeRain(true)"
-msgstr ""
-
-#: src/ui/host_session_settings.cpp
-msgid "direct (you forward the port)"
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
