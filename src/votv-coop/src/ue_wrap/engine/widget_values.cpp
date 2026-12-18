@@ -7,6 +7,8 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
 
+#include <chrono>
+#include <cstdint>
 #include <cstring>
 
 namespace ue_wrap::umg {
@@ -15,35 +17,45 @@ namespace {
 namespace P = profile;
 namespace R = reflection;
 
-// Resolved once per class and function pair, and a miss said once: classes and UFunctions never move within a process, so
-// a null after a resolve is a recook problem.
+// Resolved once per class and function pair. A miss is asked again after a second, never sooner (a class the engine has not
+// listed yet is not an answer, and a lookup every tick is a scan); it is said once.
 struct FnCache {
     const wchar_t* cls;
     const wchar_t* fn;
     void*          ptr;
-    bool           tried;
+    uint64_t       retryAtMs;
+    bool           said;
 };
 
+uint64_t NowMs() {
+    return static_cast<uint64_t>(
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
+}
+
 void* Resolve(FnCache& c) {
-    if (c.ptr || c.tried) return c.ptr;
-    c.tried = true;
+    if (c.ptr) return c.ptr;
+    const uint64_t now = NowMs();
+    if (c.retryAtMs != 0 && now < c.retryAtMs) return nullptr;
+    c.retryAtMs = now + 1000;
     void* const k = R::FindClass(c.cls);
     c.ptr = k ? R::FindFunction(k, c.fn) : nullptr;
-    if (!c.ptr)
+    if (!c.ptr && !c.said) {
+        c.said = true;
         UE_LOGE("widget_values: %ls::%ls unresolved -- FindFunction matches the OWNING class only", c.cls, c.fn);
+    }
     return c.ptr;
 }
 
-FnCache g_renderScale {P::name::WidgetClass,       L"SetRenderScale",                nullptr, false};
-FnCache g_percent     {L"ProgressBar",             L"SetPercent",                    nullptr, false};
-FnCache g_fill        {L"ProgressBar",             L"SetFillColorAndOpacity",        nullptr, false};
-FnCache g_position    {P::name::UserWidgetClass,   P::name::SetPositionInViewportFn, nullptr, false};
-FnCache g_alignment   {P::name::UserWidgetClass,   P::name::SetAlignmentInViewportFn, nullptr, false};
-FnCache g_inViewport  {P::name::UserWidgetClass,   L"IsInViewport",                  nullptr, false};
-FnCache g_prepass     {P::name::WidgetClass,       L"ForceLayoutPrepass",            nullptr, false};
-FnCache g_angle       {P::name::WidgetClass,       L"SetRenderTransformAngle",       nullptr, false};
-FnCache g_pivot       {P::name::WidgetClass,       L"SetRenderTransformPivot",       nullptr, false};
-FnCache g_brush       {L"Image",                   L"SetBrush",                      nullptr, false};
+FnCache g_renderScale {P::name::WidgetClass,       L"SetRenderScale",                nullptr, 0, false};
+FnCache g_percent     {L"ProgressBar",             L"SetPercent",                    nullptr, 0, false};
+FnCache g_fill        {L"ProgressBar",             L"SetFillColorAndOpacity",        nullptr, 0, false};
+FnCache g_position    {P::name::UserWidgetClass,   P::name::SetPositionInViewportFn, nullptr, 0, false};
+FnCache g_alignment   {P::name::UserWidgetClass,   P::name::SetAlignmentInViewportFn, nullptr, 0, false};
+FnCache g_inViewport  {P::name::UserWidgetClass,   L"IsInViewport",                  nullptr, 0, false};
+FnCache g_prepass     {P::name::WidgetClass,       L"ForceLayoutPrepass",            nullptr, 0, false};
+FnCache g_angle       {P::name::WidgetClass,       L"SetRenderTransformAngle",       nullptr, 0, false};
+FnCache g_pivot       {P::name::WidgetClass,       L"SetRenderTransformPivot",       nullptr, 0, false};
+FnCache g_brush       {L"Image",                   L"SetBrush",                      nullptr, 0, false};
 
 // Where the image size sits in an FSlateBrush, from reflection: resolved once; -1 until it resolves.
 int32_t BrushImageSizeAt() {

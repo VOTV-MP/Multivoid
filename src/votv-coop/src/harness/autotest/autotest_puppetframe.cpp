@@ -47,7 +47,7 @@ ue_wrap::CachedObjRef g_unreadPuppet, g_unreadLocal;
 
 // Puppet-frame nameplate shot: a proper, non-ragdoll capture. Frame the slot-1 STANDING puppet --
 // stand the host a few metres back and aim the camera at the puppet's HEAD, so the whole body AND
-// the ImGui nameplate sit IN frame. `reposition` stands the host back from the puppet before the aim;
+// the nameplate sit IN frame. `reposition` stands the host back from the puppet before the aim;
 // the drill passes it on every call, so the host follows a puppet that moves. True when it framed.
 bool FramePuppetForNameplate(bool reposition) {
     auto done = std::make_shared<std::atomic<int>>(0);

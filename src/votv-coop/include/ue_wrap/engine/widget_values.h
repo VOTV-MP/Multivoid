@@ -1,7 +1,7 @@
 // ue_wrap/engine/widget_values.h -- the one-value widget setters more than one feature needs: a widget's render scale, a
 // progress bar's percent and fill colour, and where a viewport widget stands. Engine-wrapper territory: no gameplay, no
-// network. Each setter resolves its UFunction once and calls it through ProcessEvent, so they are cheap enough for a
-// per-tick placement. Game thread only.
+// network. Each setter keeps its UFunction once it resolved (one that did not is asked for again after a second, never
+// sooner) and calls it through ProcessEvent, so they are cheap enough for a per-tick placement. Game thread only.
 
 #pragma once
 
@@ -13,7 +13,8 @@ namespace ue_wrap::umg {
 
 // A UFunction of one value parameter on class `cls`, called with `value` written to its first non-return parameter. The
 // parameter's name is read from the live function, so a setter whose parameter name was not measured still takes its value.
-// Resolves the class and function on every call: for build time, never for a per-tick path (the setters below latch).
+// Resolves the class and function on every call: for build time, never for a per-tick path (the setters below keep their
+// function once found, and ask again after a second when it was not).
 // False when the function does not resolve, its parameter is not `size` bytes, or the dispatch is refused.
 bool CallOneValue(void* obj, const wchar_t* cls, const wchar_t* fnName, const void* value, int32_t size);
 

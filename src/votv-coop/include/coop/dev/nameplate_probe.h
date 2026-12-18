@@ -1,6 +1,6 @@
 // coop/dev/nameplate_probe.h -- WHAT WOULD A NATIVE NAMEPLATE DRAW, AND WHAT WOULD IT COST? (a measure, before a design)
-// The nameplate is an ImGui projection today and is to move to the game's own UMG. This probe, beside the ImGui plate and
-// never touching it, measures what the design rests on. Row `nameplate_probe`:
+// The nameplate is the game's own UMG (ui/nameplate_widget). This probe, beside the plate and never touching it, measures
+// what that design rests on. Row `nameplate_probe`:
 //   glyphs  solo, at the main menu: a panel with a row per script (Latin to Devanagari, an emoji), each nick in font_ui and
 //           in Roboto; each row's text, font and drawn size logged, a screenshot, the panel removed.
 //   cost    a host in a world, the frame clock uncapped: the frame time (mean, p95; 600 presented frames after a 60-frame

@@ -1,5 +1,5 @@
 // ui/nameplate_widget.h -- the nameplate above each remote player, as the game's own UMG: one UserWidget per peer slot on
-// the viewport, placed every game tick at the head the snapshot projected.
+// the viewport, placed at the head the snapshot projected.
 //
 // The facts come from coop::nameplate (its Update projects each puppet's head, the distance fade and scale, the
 // occlusion, the health, the ping, the voice icon, the nick colour); this module is the view of them: a nick, the ping

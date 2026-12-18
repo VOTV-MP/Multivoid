@@ -178,8 +178,15 @@ bool Build(Plate& p, bool say) {
     U::SetRenderTransformPivot(root, 0.5f, 1.f);
 
     E::SetWidgetVisibility(root, kCollapsed);   // placed before it is first shown, so it never flashes at the corner
+    // Rooted before it reaches the viewport: a widget the collector may take is no plate to keep.
+    if (!p.pin.Pin(root)) {
+        if (say) UE_LOGW("nameplate_widget: a plate could not be pinned against the collector");
+        return false;
+    }
     if (!PutOnViewport(root)) {
         if (say) UE_LOGW("nameplate_widget: a plate did not reach the viewport");
+        E::RemoveWidgetFromViewport(root);
+        p.pin.Release();
         return false;
     }
     p.root = root;
@@ -190,7 +197,6 @@ bool Build(Plate& p, bool say) {
     p.idx = R::InternalIndexOf(root);
     p.inViewport = true;
     p.vis = kCollapsed;
-    p.pin.Pin(root);
     return true;
 }
 
@@ -200,7 +206,7 @@ void Hide(Plate& p) {
     p.vis = kCollapsed;
 }
 
-// The nick's colour, in the ImGui plate's order: the hurt flash wins, then occlusion, then the peer's own pick, then white.
+// The nick's colour, in this order: the hurt flash wins, then occlusion, then the peer's own pick, then white.
 int32_t NickRgb(const coop::nameplate::Plate& pl) {
     if (pl.flash) return 0xFF3030;
     if (pl.occluded) return 0x9E9EA4;

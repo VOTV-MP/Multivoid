@@ -149,7 +149,7 @@ void TickFrameTail() {
     coop::dev::class_load_probe::Tick();
     // [dev] The class-ready drill's travel arm, after the session it began in has ended; a latched read when off.
     coop::dev::class_ready_drill::OnFrameTail();
-    // [dev] What a native nameplate would draw and cost (a measure beside the ImGui plate), at the menu or in a world; a latched
+    // [dev] What a native nameplate draws and costs (a measure beside the plate), at the menu or in a world; a latched
     // enum read when off.
     coop::dev::nameplate_probe::Tick();
     // [dev] Every keyed Init body the script gate sees; a latched read when off.
