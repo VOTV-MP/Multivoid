@@ -248,11 +248,12 @@ G g_g[] = {
     {kRowMenuResume,  kTagMenuResume,  nullptr,           &OnMenuResumePost, "ui_menu_C.resume"},
 };
 
-// Every watch of the screen settled live: with one missing the game's own setBind could run on our rows, so no row is listed.
-bool AllWatchesLive() {
+// The first watch of the screen that did not settle live, null when all did: with one missing the game's own setBind could run on
+// our rows.
+const char* WatchMissing() {
     for (const G& g : g_g)
-        if (!g.registered || !sg::NameWatchSettled(g.row, g.tag) || !sg::NameWatchLive(g.row, g.tag)) return false;
-    return true;
+        if (!g.registered || !sg::NameWatchSettled(g.row, g.tag) || !sg::NameWatchLive(g.row, g.tag)) return g.label;
+    return nullptr;
 }
 
 }  // namespace
@@ -285,8 +286,13 @@ void OnBindsOpened() {
         UE_LOGW("%s: binds: the menu %p that opened Binds holds no umg_keybinds: no voice rows", kTag, menu);
         return;
     }
-    if (!AllWatchesLive()) {
-        g_failure = "the script-gate watches of the Binds screen are not all live";
+    // Every watch and every observer that takes or gives the hold back is live, or there is no hold to give back: no rows, no hold.
+    const char* missing = WatchMissing();
+    if (!missing) missing = BindsObserverMissing();
+    if (missing) {
+        static char failure[160];
+        std::snprintf(failure, sizeof(failure), "the Binds screen's %s is not live", missing);
+        g_failure = failure;
         if (!g_refusedSaid) {
             g_refusedSaid = true;
             UE_LOGW("%s: binds: %s: no voice rows are listed and no hold is taken", kTag, g_failure);

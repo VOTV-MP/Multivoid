@@ -169,4 +169,8 @@ void DropStage();
 // The screen started again, or a section was built: the stage is dropped and every row is filled from its row.
 void OnOpen();
 
+// The observers (mod_settings_watch.cpp) the Binds screen's hold relies on: its button, its Back, and the settings screen's Back and
+// the menu's Settings button. Null when every one is live, else the label of the first that is not.
+const char* BindsObserverMissing();
+
 }  // namespace ui::mod_settings::detail

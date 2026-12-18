@@ -229,6 +229,14 @@ void TryInstall() {
 }
 
 }  // namespace
+
+const char* BindsObserverMissing() {
+    for (const W& w : g_w) {
+        const bool relied = &w.row == &kMsBinds || &w.row == &kMsBindsExit || &w.row == &kMsExit || &w.row == &kMsOpen;
+        if (relied && w.state != State::Live) return w.label;
+    }
+    return nullptr;
+}
 }  // namespace detail
 
 void OnFrameTail() {
