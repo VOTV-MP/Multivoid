@@ -423,16 +423,10 @@ msgstr ""
 msgid "Duplicate settings with different values"
 msgstr ""
 
-msgid "Each part of the menu picks its own font; the change shows at once."
-msgstr ""
-
 msgid "Enter = send, Esc = close, Up/Down = history"
 msgstr ""
 
 msgid "Everyone in the registry is online."
-msgstr ""
-
-msgid "Everything scales with the screen automatically; this is your extra zoom."
 msgstr ""
 
 msgid "Exchanging identities with the host"
@@ -468,9 +462,6 @@ msgid "Host game"
 msgstr "创建房间"
 
 msgid "ID"
-msgstr ""
-
-msgid "Interface"
 msgstr ""
 
 #, c-format
@@ -648,9 +639,6 @@ msgstr ""
 msgid "Output"
 msgstr ""
 
-msgid "Overlay fonts (per surface):"
-msgstr "叠加层字体（分界面）："
-
 msgid "PLAYERS"
 msgstr "玩家"
 
@@ -771,9 +759,6 @@ msgstr ""
 msgid "Save report"
 msgstr ""
 
-msgid "Fixedsys (VOTV) is the game's terminal pixel font; JetBrains and Cascadia are monospace; Roboto is proportional."
-msgstr ""
-
 #, c-format
 msgid "Saved: %1$s (%2$llu KB)"
 msgstr ""
@@ -783,9 +768,6 @@ msgstr ""
 
 msgid "Saving the report..."
 msgstr ""
-
-msgid "Scales the whole overlay (menus, chat, nameplates) on top of the automatic resolution scale. Applies when you release the slider."
-msgstr "按自动分辨率缩放整个叠加层（菜单、聊天、名牌）。松开滑块时生效。"
 
 msgid "Select a category on the left."
 msgstr "在左侧选择类别。"
@@ -1060,9 +1042,6 @@ msgid "Type an address first -- host or host:port."
 msgstr ""
 
 msgid "Type the password this server was locked with."
-msgstr ""
-
-msgid "UI size"
 msgstr ""
 
 msgid "Unknown settings (nothing reads these)"

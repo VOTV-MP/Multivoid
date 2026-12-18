@@ -1123,10 +1123,6 @@ msgstr ""
 msgid "Duplicate settings with different values"
 msgstr ""
 
-#: src/ui/text_size_pane.cpp
-msgid "Each part of the menu picks its own font; the change shows at once."
-msgstr ""
-
 #: include/coop/config/config_registry_rows.inc
 msgid "Each player gets hungry slower the more players are in the game (about three quarters of the normal rate for two players, just over half for four), so a larger group does not need a matching mountain of food. Stamina and sleep are unchanged. Off by default."
 msgstr ""
@@ -1171,10 +1167,6 @@ msgstr ""
 msgid "Everyone in the registry is online."
 msgstr ""
 
-#: src/ui/text_size_pane.cpp
-msgid "Everything scales with the screen automatically; this is your extra zoom."
-msgstr ""
-
 #: src/ui/loading_screen.cpp
 msgid "Exchanging identities with the host"
 msgstr ""
@@ -1202,10 +1194,6 @@ msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
 msgid "Fired"
-msgstr ""
-
-#: src/ui/text_size_pane.cpp
-msgid "Fixedsys (VOTV) is the game's terminal pixel font; JetBrains and Cascadia are monospace; Roboto is proportional."
 msgstr ""
 
 #: src/ui/custom_content_pane.cpp
@@ -1401,10 +1389,6 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "In Open mic, speech louder than this level is sent. Set it just above the noise in your room."
-msgstr ""
-
-#: src/ui/dev_menu.cpp
-msgid "Interface"
 msgstr ""
 
 #: src/ui/dev_menu.cpp
@@ -1942,10 +1926,6 @@ msgstr ""
 msgid "Output"
 msgstr ""
 
-#: src/ui/text_size_pane.cpp
-msgid "Overlay fonts (per surface):"
-msgstr ""
-
 #: src/ui/host_window_rules.cpp
 msgid "Overview"
 msgstr ""
@@ -2295,10 +2275,6 @@ msgstr ""
 msgid "Saving the report..."
 msgstr ""
 
-#: src/ui/text_size_pane.cpp
-msgid "Scales the whole overlay (menus, chat, nameplates) on top of the automatic resolution scale. Applies when you release the slider."
-msgstr ""
-
 #: src/coop/dev/event_trigger.cpp
 msgid "Scare"
 msgstr ""
@@ -2589,10 +2565,6 @@ msgstr ""
 
 #: src/ui/player_tools_pane.cpp
 msgid "Teleport to the host"
-msgstr ""
-
-#: src/ui/dev_menu.cpp
-msgid "Text and size"
 msgstr ""
 
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
@@ -3290,10 +3262,6 @@ msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
 msgid "UFO drops a tank + pig"
-msgstr ""
-
-#: src/ui/text_size_pane.cpp
-msgid "UI size"
 msgstr ""
 
 #: src/ui/game_build_dialog.cpp

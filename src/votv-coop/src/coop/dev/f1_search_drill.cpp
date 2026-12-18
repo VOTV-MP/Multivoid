@@ -49,7 +49,6 @@ struct Query {
     const char* anchor;
 };
 constexpr Query kQueries[] = {
-    {"text size", "Text and size", "ui_size"},
     {"snow", "Time and weather", "snow"},
     {"unstuck", "Myself", "unstuck"},
     {"nickname color", "Nameplate", "nickname_color"},

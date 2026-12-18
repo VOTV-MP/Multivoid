@@ -882,9 +882,6 @@ msgstr "[[Drop the camera or put it away to close this view.]]"
 msgid "Duplicate settings with different values"
 msgstr "[[Duplicate settings with different values]]"
 
-msgid "Each part of the menu picks its own font; the change shows at once."
-msgstr "[[Each part of the menu picks its own font; the change shows at once.]]"
-
 msgid "Each player gets hungry slower the more players are in the game (about three quarters of the normal rate for two players, just over half for four), so a larger group does not need a matching mountain of food. Stamina and sleep are unchanged. Off by default."
 msgstr "[[Each player gets hungry slower the more players are in the game (about three quarters of the normal rate for two players, just over half for four), so a larger group does not need a matching mountain of food. Stamina and sleep are unchanged. Off by default.]]"
 
@@ -918,9 +915,6 @@ msgstr "[[Events]]"
 msgid "Everyone in the registry is online."
 msgstr "[[Everyone in the registry is online.]]"
 
-msgid "Everything scales with the screen automatically; this is your extra zoom."
-msgstr "[[Everything scales with the screen automatically; this is your extra zoom.]]"
-
 msgid "Exchanging identities with the host"
 msgstr "[[Exchanging identities with the host]]"
 
@@ -942,9 +936,6 @@ msgstr "[[Finish saving your other board first.]]"
 
 msgid "Fired"
 msgstr "[[Fired]]"
-
-msgid "Fixedsys (VOTV) is the game's terminal pixel font; JetBrains and Cascadia are monospace; Roboto is proportional."
-msgstr "[[Fixedsys (VOTV) is the game's terminal pixel font; JetBrains and Cascadia are monospace; Roboto is proportional.]]"
 
 msgid "Forget every server you answered for? You will be asked again on each."
 msgstr "[[Forget every server you answered for? You will be asked again on each.]]"
@@ -1100,9 +1091,6 @@ msgstr "[[ID]]"
 
 msgid "In Open mic, speech louder than this level is sent. Set it just above the noise in your room."
 msgstr "[[In Open mic, speech louder than this level is sent. Set it just above the noise in your room.]]"
-
-msgid "Interface"
-msgstr "[[Interface]]"
 
 msgid "Items"
 msgstr "[[Items]]"
@@ -1514,9 +1502,6 @@ msgstr "[[Other modes: use the native host window, which reads the game's own mo
 msgid "Output"
 msgstr "[[Output]]"
 
-msgid "Overlay fonts (per surface):"
-msgstr "[[Overlay fonts (per surface):]]"
-
 msgid "Overview"
 msgstr "[[Overview]]"
 
@@ -1795,9 +1780,6 @@ msgstr "[[Saves a report file on this PC. Nothing is sent.]]"
 msgid "Saving the report..."
 msgstr "[[Saving the report...]]"
 
-msgid "Scales the whole overlay (menus, chat, nameplates) on top of the automatic resolution scale. Applies when you release the slider."
-msgstr "[[Scales the whole overlay (menus, chat, nameplates) on top of the automatic resolution scale. Applies when you release the slider.]]"
-
 msgid "Scare"
 msgstr "[[Scare]]"
 
@@ -2021,9 +2003,6 @@ msgstr "[[Teleport to me]]"
 
 msgid "Teleport to the host"
 msgstr "[[Teleport to the host]]"
-
-msgid "Text and size"
-msgstr "[[Text and size]]"
 
 msgid "That can't be done right now."
 msgstr "[[That can't be done right now.]]"
@@ -2554,9 +2533,6 @@ msgstr "[[UFO drops a car (ufoDropper_car_C)]]"
 
 msgid "UFO drops a tank + pig"
 msgstr "[[UFO drops a tank + pig]]"
-
-msgid "UI size"
-msgstr "[[UI size]]"
 
 msgid "UNTESTED GAME VERSION"
 msgstr "[[UNTESTED GAME VERSION]]"
