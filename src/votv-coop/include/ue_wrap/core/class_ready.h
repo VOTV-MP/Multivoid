@@ -38,9 +38,56 @@ struct EntryView {
 // False past the last entry, or for a null `out`. Game thread.
 bool EntryAt(size_t i, EntryView* out);
 
+// ---- groups: one wait for the classes a wrapper needs together ---------------------------------------------------------------
+//
+// A wrapper that reads from several classes (a gamemode and a device, a widget and its atlas) watches them as ONE group: its
+// `ready` function runs when every class named is loaded, and again whenever any of them is listed anew (a reload), and its
+// `gone` function runs when any class of a ready group is unlisted, so the wrapper drops every pointer and offset it took from the
+// group at the moment the engine freed what they point into. A group is the one shape of "resolved?": no wrapper keeps a latch,
+// a stored class pointer or a reload rule of its own.
+constexpr int kMaxNames = 8;
+
+struct Group;
+
+// Runs on the game thread with the classes in the order of `names` (each loaded, none read through before it is checked): in
+// the call that makes the group (when every class is loaded now) or in the index's drain, so it reads and may not create or
+// destroy objects. True: the wrapper resolved from these classes. False: a class is loaded but wrong (a property or function the
+// wrapper needs is missing); the group stays refused for this set of listings, said once in the log, and is asked again only
+// when one of the classes is listed anew.
+using ReadyFn = bool (*)(void* ctx, void* const* classes);
+// Runs once when a class of a group that is ready is unlisted, before any later `ready`. Drops what `ready` took.
+using GoneFn = void (*)(void* ctx);
+
+// Watch the classes `names[0..n)` (short names, compared without case; 1 to kMaxNames of them). One group per (names, ready,
+// ctx): a repeat answers the same group and calls nothing. `ready` is called before this returns when every class is loaded
+// now, wherever Watch is called from. Null for a null argument, `n` out of range, or the index refusing the class_ready listener
+// (the first Watch of the process from inside the index's drain: ask again from a tick). No bound on the number of groups.
+// Game thread.
+Group* Watch(const wchar_t* const* names, int n, ReadyFn ready, GoneFn gone, void* ctx);
+
+// Whether `ready` has run for the group's current listings and returned true, with no class of it unlisted since. One load; null
+// answers false. Any thread.
+bool IsReady(const Group* g);
+
+// A read-only view of one group, for the travel arm of coop/dev/class_ready_drill. `cls` and `listing` are what the group holds
+// now: null and 0 for a class not listed. Game thread.
+struct GroupView {
+    int            n;
+    bool           ready;
+    const wchar_t* names[kMaxNames];
+    void*          cls[kMaxNames];
+    uint64_t       listing[kMaxNames];
+};
+// False past the last group, or for a null `out`.
+bool GroupAt(size_t i, GroupView* out);
+
+// Red arm of coop/dev/class_ready_drill: while on, `gone` is never called. Off by default. Game thread.
+void DebugSetGoneOff(bool on);
+
 // Boot check of the table on fake classes, names and listings (no engine): an immediate call, a deferred one, a repeat, the
 // announce of a listing already called for, a class loaded again at the same address, a name that does not match, and the
-// bound. Logs "class_ready selftest ALL PASS (<n> checks)" or one FAIL line per check.
+// bound; for groups: ready once, again on a new listing, gone before it, a refused set asked again on a new listing, a
+// repeat Watch, and no bound. Logs "class_ready selftest ALL PASS (<n> checks)" or one FAIL line per check.
 bool RunSelftest();
 
 }  // namespace ue_wrap::class_ready
