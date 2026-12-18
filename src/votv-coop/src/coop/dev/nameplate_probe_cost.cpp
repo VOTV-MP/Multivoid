@@ -62,7 +62,8 @@ constexpr uint64_t kProbeFrames = 30;      // the frames a world plate is given 
 constexpr double kCappedMs = 1000.0 / 60.0;   // one 60 Hz frame
 constexpr double kCappedBandMs = 1.0;      // a `none` mean this near it is a held frame
 constexpr uint64_t kJoinSettleMs = 10000;   // after the client's join finished, before the uncap: its replay and spawns are over
-constexpr uint64_t kJoinBoundMs = 300000;   // the join may take this long to finish; past it the run is INVALID
+constexpr uint64_t kProgressMs = 15000;     // the longest the arm waits without a line
+constexpr uint64_t kJoinBoundMs = 300000;  // the join may take this long to finish; past it the run is INVALID
 constexpr uint64_t kMinFrames = 30;       // fewer presented frames than this and a window is not a measure
 constexpr int kStepBoundPolls = 12000;     // frame-tail ticks a step may take: a bound that only says INVALID
 
@@ -98,7 +99,8 @@ uint64_t g_window0 = 0;       // the first frame of the window being read
 // it is on.
 int g_extras = -1, g_rung = 0;
 uint64_t g_waitSince = 0, g_joinedSince = 0;   // wall clock (ms): the first wait tick; the first tick the client's join read finished
-bool g_redone = false;                         // this phase has been run again once, after a frame holder came back
+uint64_t g_lastProgress = 0;                   // wall clock (ms) of the last waiting line
+bool g_redone = false;                        // this phase has been run again once, after a frame holder came back
 bool g_observing = false;
 Rss g_rss0;
 Result g_result[kPhaseCount];
@@ -418,6 +420,14 @@ bool StillHere() {
     return g_pc.Get() != nullptr && coop::players::Registry::Get().Local() != nullptr;
 }
 
+// A line every kProgressMs while the arm waits, so a silent wait reads as a wait: what it waits for and how long the arm has run.
+void Progress(uint64_t now, const char* what) {
+    if (g_lastProgress == 0) g_lastProgress = now;
+    if (now - g_lastProgress < kProgressMs) return;
+    g_lastProgress = now;
+    Fact("waiting: %s (%llu s)", what, static_cast<unsigned long long>((now - g_waitSince) / 1000));
+}
+
 }  // namespace
 
 void CostTick(coop::net::Session& session) {
@@ -429,35 +439,46 @@ void CostTick(coop::net::Session& session) {
             Abort(session.running() ? "the host never saw its client's join finish" : "the session never started, so its role is unknown");
             return;
         }
+        const char* what = "the session to run";
         // The session's own role, known once it runs; the roster's flag follows a refresh and is false before the host has started.
-        if (!session.running()) return;
-        if (session.role() != coop::net::Role::Host) { Abort("the cost arm measures the host, and this peer is a client"); return; }
-        if (!WorldReady()) return;
-        if (!ClientJoined(session)) {
-            g_joinedSince = 0;
-            return;
+        if (session.running()) {
+            if (session.role() != coop::net::Role::Host) { Abort("the cost arm measures the host, and this peer is a client"); return; }
+            what = "the world to be ready";
+            if (WorldReady()) {
+                what = "the client's join to finish";
+                if (!ClientJoined(session)) {
+                    g_joinedSince = 0;
+                } else {
+                    if (g_joinedSince == 0) {
+                        g_joinedSince = now;
+                        Fact("the client's join finished; the run starts in %llu s", static_cast<unsigned long long>(kJoinSettleMs / 1000));
+                    }
+                    if (now - g_joinedSince >= kJoinSettleMs) { Prepare(); return; }
+                    what = "the settle after the client's join";
+                }
+            }
         }
-        if (g_joinedSince == 0) {
-            g_joinedSince = now;
-            Fact("the client's join finished; the run starts in %llu s", static_cast<unsigned long long>(kJoinSettleMs / 1000));
-        }
-        if (now - g_joinedSince >= kJoinSettleMs) Prepare();
+        Progress(now, what);
         return;
     }
     if (!StillHere()) { Abort("the controller or the local player is gone (the world changed under the probe)"); return; }
     if (++g_polls > kStepBoundPolls) { Abort("a step did not complete (the frame clock stopped)"); return; }
     switch (g_step) {
         case Step::Warm:
-            if (FG::Serial() >= g_serial0 + kWarmFrames) EnterPhase();
+            if (FG::Serial() >= g_serial0 + kWarmFrames) { EnterPhase(); return; }
+            Progress(::GetTickCount64(), "the warm-up frames");
             return;
         case Step::Ladder:
             LadderTick();
+            if (g_step == Step::Ladder) Progress(::GetTickCount64(), "the world plate's render target");
             return;
         case Step::Settle:
-            if (FG::Serial() >= g_serial0 + kSettleFrames) StartPhaseWindow();
+            if (FG::Serial() >= g_serial0 + kSettleFrames) { StartPhaseWindow(); return; }
+            Progress(::GetTickCount64(), "a phase's settle frames");
             return;
         case Step::Measure:
-            if (FG::Serial() >= g_window0 + kWindowFrames) EndPhase();
+            if (FG::Serial() >= g_window0 + kWindowFrames) { EndPhase(); return; }
+            Progress(::GetTickCount64(), "a phase's window frames");
             return;
         case Step::Wait:
         case Step::Done:
