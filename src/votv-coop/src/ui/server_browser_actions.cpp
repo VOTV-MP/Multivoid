@@ -189,7 +189,7 @@ bool Build(void* parent, void* donorBtn) {
     // chrome read as foreign.
     struct Cell { const char* label; void** out; };
     const Cell cells[] = {
-        {L10N_MARK("Direct connect"), &g_direct},
+        {L10N_MARK("Join by IP"), &g_direct},
         {L10N_MARK("Host game"),      &g_host},
         {L10N_MARK("Change name"),    &g_rename},
         {L10N_MARK("Update list"),    &g_refresh},

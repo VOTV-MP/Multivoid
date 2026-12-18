@@ -792,9 +792,6 @@ msgstr "[[Day]]"
 msgid "Developer tools are hidden. They are meant for people working on the mod."
 msgstr "[[Developer tools are hidden. They are meant for people working on the mod.]]"
 
-msgid "Direct connect"
-msgstr "[[Direct connect]]"
-
 msgid "Direct or relay"
 msgstr "[[Direct or relay]]"
 
@@ -901,6 +898,9 @@ msgstr "[[Finish saving your other board first.]]"
 
 msgid "Fired"
 msgstr "[[Fired]]"
+
+msgid "For Open port games: the host's address, or address:port."
+msgstr "[[For Open port games: the host's address, or address:port.]]"
 
 msgid "Forget every server you answered for? You will be asked again on each."
 msgstr "[[Forget every server you answered for? You will be asked again on each.]]"
@@ -1062,6 +1062,9 @@ msgstr "[[In Open mic, speech louder than this level is sent. Set it just above 
 msgid "Items"
 msgstr "[[Items]]"
 
+msgid "Join by IP"
+msgstr "[[Join by IP]]"
+
 msgid "Join by IP:"
 msgstr "[[Join by IP:]]"
 
@@ -1215,11 +1218,11 @@ msgstr "[[Multiplayer may not work: you may not see other players, and some feat
 msgid "Multivoid  -  Change name"
 msgstr "[[Multivoid  -  Change name]]"
 
-msgid "Multivoid  -  Direct connect"
-msgstr "[[Multivoid  -  Direct connect]]"
-
 msgid "Multivoid  -  Host Game"
 msgstr "[[Multivoid  -  Host Game]]"
+
+msgid "Multivoid  -  Join by IP"
+msgstr "[[Multivoid  -  Join by IP]]"
 
 msgid "Multivoid  -  Password"
 msgstr "[[Multivoid  -  Password]]"
@@ -2947,9 +2950,6 @@ msgstr "[[gray forest invasion controller]]"
 
 msgid "h"
 msgstr "[[h]]"
-
-msgid "host or host:port"
-msgstr "[[host or host:port]]"
 
 msgid "in-game from the scoreboard once your friends have joined."
 msgstr "[[in-game from the scoreboard once your friends have joined.]]"

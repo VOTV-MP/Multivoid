@@ -1011,10 +1011,6 @@ msgstr ""
 msgid "Developer tools are hidden. They are meant for people working on the mod."
 msgstr ""
 
-#: src/ui/server_browser_actions.cpp
-msgid "Direct connect"
-msgstr ""
-
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Direct or relay"
 msgstr ""
@@ -1151,6 +1147,10 @@ msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
 msgid "Fired"
+msgstr ""
+
+#: src/ui/browser_input_screens.cpp
+msgid "For Open port games: the host's address, or address:port."
 msgstr ""
 
 #: src/ui/custom_content_pane.cpp
@@ -1358,6 +1358,10 @@ msgstr ""
 msgid "Items"
 msgstr ""
 
+#: src/ui/server_browser_actions.cpp
+msgid "Join by IP"
+msgstr ""
+
 #: src/ui/server_browser.cpp
 msgid "Join by IP:"
 msgstr ""
@@ -1559,12 +1563,12 @@ msgstr ""
 msgid "Multivoid  -  Change name"
 msgstr ""
 
-#: src/ui/browser_input_screens.cpp
-msgid "Multivoid  -  Direct connect"
-msgstr ""
-
 #: src/ui/host_window_native.cpp
 msgid "Multivoid  -  Host Game"
+msgstr ""
+
+#: src/ui/browser_input_screens.cpp
+msgid "Multivoid  -  Join by IP"
 msgstr ""
 
 #: src/ui/browser_input_screens.cpp
@@ -3818,10 +3822,6 @@ msgstr ""
 
 #: src/ui/cheat_world_pane.cpp
 msgid "h"
-msgstr ""
-
-#: src/ui/browser_input_screens.cpp
-msgid "host or host:port"
 msgstr ""
 
 #: src/ui/host_save_picker.cpp

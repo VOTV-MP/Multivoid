@@ -204,7 +204,7 @@ bool g_lockWasLockedBefore = false;
 uint64_t g_windowWaitStartMs = 0;
 uint64_t g_scrollWaitStartMs = 0;
 uint64_t g_holdUntilMs       = 0;
-// The Direct connect address as the typing phase found it, so the expected text is the prefill plus
+// The Join by IP address as the typing phase found it, so the expected text is the prefill plus
 // what was typed rather than a literal.
 std::string g_typePrefill;
 // A skin shot's aim has been checked on this hold (the first tick after the aim, see kSkinHoldOther).

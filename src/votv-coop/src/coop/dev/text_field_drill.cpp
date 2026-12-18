@@ -68,7 +68,7 @@ const char* StepWaits(Step s) {
     switch (s) {
     case Step::WaitReady:   return "the MULTIPLAYER button to be injected";
     case Step::WaitBrowser: return "the browser to open";
-    case Step::WaitInput:   return "the Direct connect window and its address box";
+    case Step::WaitInput:   return "the Join by IP window and its address box";
     case Step::Aim:         return "the posted pointer to be on the address box or the OK button";
     case Step::Down:        return "the button-down message to be posted";
     case Step::Up:          return "the button-up message to be posted";
@@ -143,7 +143,7 @@ bool Judge() {
         return true;
     }
     if (!BIS::IsOpen()) {
-        Finish(RV::Outcome::Fail, "Escape closed the Direct connect window");
+        Finish(RV::Outcome::Fail, "Escape closed the Join by IP window");
         return true;
     }
     // The Escape is handled once its release edge has been taken by a screen (ui/native_keys): the press arrived and no
@@ -158,7 +158,7 @@ bool Judge() {
         Finish(RV::Outcome::Fail, ("Escape changed the box text to '" + BIS::FieldText(kKind) + "', expected '" + g_expected + "'").c_str());
         return true;
     }
-    Finish(RV::Outcome::Pass, "Escape left the box, its text stayed and the Direct connect window stayed open");
+    Finish(RV::Outcome::Pass, "Escape left the box, its text stayed and the Join by IP window stayed open");
     return true;
 }
 

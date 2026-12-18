@@ -373,9 +373,6 @@ msgstr ""
 msgid "Developer tools are hidden. They are meant for people working on the mod."
 msgstr "开发者工具已隐藏。在 multivoid.ini 里设 [dev] devkeys=1 可显示。"
 
-msgid "Direct connect"
-msgstr "直连"
-
 msgid "Disconnected now and refused whenever they rejoin."
 msgstr ""
 
@@ -491,9 +488,6 @@ msgstr ""
 
 msgid "Multivoid  -  Change name"
 msgstr "Multivoid  -  修改名称"
-
-msgid "Multivoid  -  Direct connect"
-msgstr "Multivoid  -  直连"
 
 msgid "Multivoid  -  Password"
 msgstr "Multivoid  -  密码"
@@ -1135,9 +1129,6 @@ msgstr ""
 #, c-format
 msgid "current: %s"
 msgstr "当前：%s"
-
-msgid "host or host:port"
-msgstr "主机或主机:端口"
 
 msgid "multivoid.ini could not be read"
 msgstr ""

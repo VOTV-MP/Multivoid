@@ -1,6 +1,6 @@
-// coop/dev/text_field_drill.h -- [dev] DOES A PLAYER TYPE INTO THE DIRECT CONNECT BOX, AND DO ENTER AND ESCAPE ACT?
+// coop/dev/text_field_drill.h -- [dev] DOES A PLAYER TYPE INTO THE JOIN BY IP BOX, AND DO ENTER AND ESCAPE ACT?
 // Run solo at the main menu, native browser on, with the `drill_cursor` row on. The drill opens the browser and the
-// Direct connect window the way a player does, walks the held pointer onto its address box (coop/dev/posted_click),
+// Join by IP window the way a player does, walks the held pointer onto its address box (coop/dev/posted_click),
 // clicks it, posts "127.0.0.1:1" as window character messages (FAIL once none is left in the queue and the box still
 // differs) and, once the box reads that text back, posts one key or clicks OK:
 //   enter    Enter. PASS the moment the screen's confirm reads the typed text (TakeConfirm takes it: no connection starts).
@@ -24,7 +24,7 @@ namespace coop::dev::text_field_drill {
 // is said. Game thread.
 void Tick(void* menu);
 
-// Direct connect's confirm, with the address it read. An armed drill takes it (true) and the screen starts no
+// Join by IP's confirm, with the address it read. An armed drill takes it (true) and the screen starts no
 // connection; false otherwise, and the screen goes on. Game thread.
 bool TakeConfirm(const std::string& text);
 

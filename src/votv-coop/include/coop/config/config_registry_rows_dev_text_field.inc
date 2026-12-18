@@ -4,7 +4,7 @@
 // The entry forms are config_registry_rows.inc's.
 
 CFG_ENUM(text_field_drill, "text_field_drill", "dev", "off", "off|enter|escape|ok|tab", "VOTVCOOP_TEXT_FIELD_DRILL",
-    "Diagnostic drill, solo at the main menu, with drill_cursor on: opens the browser and its Direct connect window, "
+    "Diagnostic drill, solo at the main menu, with drill_cursor on: opens the browser and its Join by IP window, "
     "clicks the address box with a posted pointer, types 127.0.0.1:1 as posted characters and posts one key. 'enter' "
     "says `rig: VERDICT text-field PASS` when the screen's confirm reads the typed address (and starts no connection), "
     "FAIL when the Enter was read and none came. 'escape' says PASS when the box left the keyboard, kept its text and "

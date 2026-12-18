@@ -159,7 +159,7 @@ bool JoinLobby(const std::string& masterUrl, const std::string& lobbyId,
 enum class VersionTier { Compatible, GameTarget, GameBuild, HostOlder, HostNewer };
 VersionTier VersionMismatchTier(const std::string& hostGame, int hostProto, const std::string& hostGameBuild);
 
-// Direct connect, which works with the master down: "host" or "host:port". Builds a direct
+// Join by IP, which works with the master down: "host" or "host:port". Builds a direct
 // client Config and queues a session start; raises the loading state on a good address. True
 // when accepted; false on a bad address, a busy action, or a build that starts no session
 // (`refused`, reset on entry, gets the code; the connect-failed notice is then up).
