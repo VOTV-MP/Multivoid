@@ -174,14 +174,12 @@ void Send(coop::net::Session& s, int slot, int cueId, const ue_wrap::FVector& lo
 }
 
 // A born cue's template is matched by its name: the pointer lookup (CueTemplate) walks the object array
-// on a miss, and every component born would ask. False until the string library resolves.
-bool BornNamesReady() {
-    if (g_cueNamesResolved) return true;
-    if (!ue_wrap::fname_utils::Resolved()) return false;
+// on a miss, and every component born would ask. Made once.
+void MintBornNames() {
+    if (g_cueNamesResolved) return;
     for (int i = 0; i < kCueCount; ++i)
         if (kCues[i].born) g_cueNames[i] = ue_wrap::fname_utils::StringToFName(kCues[i].templateName);
     g_cueNamesResolved = true;
-    return true;
 }
 
 bool IsBornTemplate(void* tmpl, int cueId) {
@@ -215,7 +213,7 @@ void EnsureBornListener() {
 void DrainBorn(coop::net::Session& s) {
     if (g_born.empty()) return;
     if (!s.connected()) { g_born.clear(); return; }
-    if (!BornNamesReady()) return;
+    MintBornNames();
     for (const Born& b : g_born) {
         if (!R::IsLiveByIndex(b.psc, b.index)) continue;
         void* tmpl = ue_wrap::engine::GetParticleSystemTemplate(b.psc);
@@ -360,7 +358,7 @@ void QueueConnectBroadcastForSlot(int peerSlot) {
     Ctx ctx{ s, peerSlot, {} };
     bool anyLoaded = false;
     for (int i = 0; i < kCueCount; ++i) {
-        if (kCues[i].born) { anyLoaded |= BornNamesReady(); continue; }  // matched by name, no pointer to find
+        if (kCues[i].born) { MintBornNames(); anyLoaded = true; continue; }  // matched by name, no pointer to find
         anyLoaded |= (ctx.tmpls[i] = CueTemplate(i)) != nullptr;
     }
     if (!anyLoaded) return;  // no cue asset loaded -> no live cue possible

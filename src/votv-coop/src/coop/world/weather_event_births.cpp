@@ -31,7 +31,7 @@ std::atomic<coop::net::Session*> g_session{nullptr};
 std::atomic<bool> g_isClient{false};
 
 bool g_hookInstalled = false;   // FinishSpawningActor POST hook (process-lifetime)
-bool g_namesMinted   = false;   // the two class FNames resolved (GT-only mint)
+bool g_namesMinted   = false;   // the class FNames made
 
 // The suppressed birth classes, matched by FName index (int compares on the
 // hot path -- FinishSpawningActor fires for EVERY actor spawn, so no string
@@ -85,12 +85,12 @@ bool Install(coop::net::Session* session, bool isHost) {
     g_session.store(session, std::memory_order_release);
     g_isClient.store(!isHost, std::memory_order_release);
     if (g_hookInstalled && g_namesMinted) return true;
-    if (!GT::IsGameThread()) return false;  // FName mint dispatches ProcessEvent
+    if (!GT::IsGameThread()) return false;  // facts::Resolve reads the class's UObjects and the hook install is game-thread work
     if (!g_namesMinted) {
         bool all = true;
         for (int i = 0; i < kNumClasses; ++i) {
             g_classNames[i] = ue_wrap::fname_utils::StringToFName(kClassNameStrs[i]);
-            if (g_classNames[i].ComparisonIndex == 0) all = false;  // "None" = mint failed
+            if (g_classNames[i].ComparisonIndex == 0) all = false;  // "None" = the name could not be made
         }
         if (!all) return false;
         g_namesMinted = true;

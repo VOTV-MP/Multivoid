@@ -79,7 +79,7 @@ bool ResolveSetEvent() {
 }
 
 // The four classes whose event is computed from the local camera, render state or player 0 (each peer's own
-// perception), compared by FName; resolved on the game thread on first use. MTA marks sync per datum
+// perception), compared by FName; resolved on first use. MTA marks sync per datum
 // (reference/mtasa-blue/Server/mods/deathmatch/logic/CStaticFunctionDefinitions.cpp:1024-1035); here the class
 // decides, from its bytecode.
 struct PerViewerClass {
@@ -96,7 +96,6 @@ bool g_perViewerResolved = false;
 
 bool ResolvePerViewerNames() {
     if (g_perViewerResolved) return true;
-    if (!ue_wrap::fname_utils::Resolved()) return false;
     for (PerViewerClass& c : g_perViewer) {
         c.fname = ue_wrap::fname_utils::StringToFName(c.name);
         if (c.fname.ComparisonIndex == 0 && c.fname.Number == 0) return false;

@@ -151,17 +151,20 @@ const char* ReasonLine(uint8_t reason) {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    if (session && session->role() == N::Role::Client) RegisterWatches();
-    else RetireWatches();
+    if (session && session->role() == N::Role::Client) {
+        if (!g_namesMade) {
+            g_nameDig = ue_wrap::fname_utils::StringToFName(L"dig");
+            g_nameClean = ue_wrap::fname_utils::StringToFName(L"clean");
+            g_namesMade = g_nameDig.ComparisonIndex != 0 && g_nameClean.ComparisonIndex != 0;
+        }
+        RegisterWatches();
+    } else {
+        RetireWatches();
+    }
 }
 
 void Tick() {
     g_open = false;   // one frame: the notify's own body ran inside its call, and no POST follows a faulted one
-    if (!g_namesMade && ue_wrap::fname_utils::Resolved()) {
-        g_nameDig = ue_wrap::fname_utils::StringToFName(L"dig");
-        g_nameClean = ue_wrap::fname_utils::StringToFName(L"clean");
-        g_namesMade = g_nameDig.ComparisonIndex != 0 && g_nameClean.ComparisonIndex != 0;
-    }
     if (g_liveSaid || !OnClient() || g_reg[0] != Reg::Registered || g_reg[1] != Reg::Registered) return;
     if (sg::NameWatchLive(kRowShovel, kTagShovel) && sg::NameWatchLive(kRowRake, kTagRake)) {
         g_liveSaid = true;
