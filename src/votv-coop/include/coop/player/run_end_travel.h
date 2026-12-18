@@ -34,7 +34,7 @@ namespace coop::player::run_end_travel {
 // arrival that did not pass here.
 void Install(coop::net::Session* session);
 
-// Publish the seam's readiness to the revive's arm while a session runs; the name resolve is
+// Publish the seam's readiness to the revive's arm while a session runs; the gate's name mint is
 // Install's. Game thread.
 void Tick();
 

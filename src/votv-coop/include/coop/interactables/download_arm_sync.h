@@ -20,9 +20,6 @@ namespace coop::download_arm_sync {
 
 void Install(coop::net::Session* session);
 
-// Game thread, per pump tick: the three watches driven to settled, then a bool.
-void Tick();
-
 // CLIENT: the host's arm or reset, replayed through the game's own verb. From the host alone.
 void OnDishArm(const coop::net::DishArmPayload& p);
 

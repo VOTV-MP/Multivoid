@@ -60,11 +60,9 @@ const wchar_t* const kClaim = L"laptop";
 constexpr coop::net::IntentBudget kBudget{8.0f, 4.0f};
 
 std::atomic<coop::net::Session*> g_session{nullptr};
-// Each watch registers once: a refusal (a full gate table) is final, and said once. The set settles once every watch
-// is live, or once no name is left to resolve and the rest are dead for good.
+// Each watch registers once: a refusal (a full gate table) is final, and said once. Its outcome is said at the registration.
 enum class Reg : uint8_t { Pending, Registered, Refused };
 Reg  g_reg[kWatchCount] = {};
-bool g_settled = false;
 
 // What this peer, as the PC's user, last told the others: the index of its last report (a client) or of the last state
 // it sent (the host). It is the holder's last word and not a copy of the canonical, which is the host's own widget; it
@@ -164,8 +162,10 @@ void OnPost(const sg::Call& call) {
 }
 
 void RegisterWatches() {
+    bool fresh = false;
     for (int i = 0; i < kWatchCount; ++i) {
         if (g_reg[i] != Reg::Pending) continue;
+        fresh = true;
         if (sg::WatchName(*kWatches[i].row, kWatches[i].tag, nullptr, &OnPost)) {
             g_reg[i] = Reg::Registered;
             continue;
@@ -174,21 +174,15 @@ void RegisterWatches() {
         UE_LOGE("laptop_tab: the script-body gate refused the watch on '%ls' -- for the rest of this process the PC "
                 "user's tab is not shown to the others", kWatches[i].row->Name());
     }
-}
-
-void SettleWatches() {
-    if (g_settled) return;
-    int live = 0, pending = 0;
+    if (!fresh) return;
+    int live = 0;
     for (int i = 0; i < kWatchCount; ++i) {
-        if (g_reg[i] == Reg::Pending) ++pending;
-        else if (g_reg[i] == Reg::Registered && sg::NameWatchLive(*kWatches[i].row, kWatches[i].tag)) ++live;
+        if (g_reg[i] == Reg::Registered && sg::NameWatchLive(*kWatches[i].row, kWatches[i].tag)) ++live;
     }
     if (live == kWatchCount) {
-        g_settled = true;
         UE_LOGI("laptop_tab: the tab watches are live: switcherSwitched, the floppy tab and the sub-game tab");
-    } else if (pending == 0) {
-        g_settled = true;
-        UE_LOGE("laptop_tab: %d of %d tab watches are dead (refused, or resolved into a full table) -- the PC user's "
+    } else {
+        UE_LOGE("laptop_tab: %d of %d tab watches are dead (refused, or minted into a full table) -- the PC user's "
                 "tab is not shown to the others", kWatchCount - live, kWatchCount);
     }
 }
@@ -268,7 +262,6 @@ void Install(coop::net::Session* session) {
 }
 
 void Tick(coop::net::Session& session) {
-    SettleWatches();
     g_refusals.Flush(coop::net::RefusalTally::Clock::now());
     if (!session.running()) return;
     const bool holds = DO::LocalHolds(kClaim);

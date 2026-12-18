@@ -118,7 +118,7 @@ SG::Verdict OnImpactPre(const SG::Call& c) {
 }  // namespace
 
 // The shape of prop_throw's EnsureWatch: a refused registration is asked again each second while the gate is not
-// armed; a watch whose name resolved dead is said once.
+// armed; a watch judged dead is said once.
 void Install() {
     if (!Enabled() || g_settled) return;
     const uint64_t now = coop::net::NowMs();

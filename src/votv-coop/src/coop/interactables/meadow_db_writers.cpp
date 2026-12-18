@@ -36,23 +36,22 @@ bool Watch(sg::PreFn pre, sg::PostFn post) {
     for (const Writer& w : kWriters)
         ok = sg::WatchName(*w.row, kTagWriter, pre, post) && ok;
     g_watched = ok;
-    if (!ok) UE_LOGW("meadow_db: a writer's watch was refused -- a change it makes is not sent");
-    return ok;
-}
-
-bool Settle() {
+    if (!ok) {
+        UE_LOGW("meadow_db: a writer's watch was refused -- a change it makes is not sent");
+        return ok;
+    }
     size_t live = 0;
     for (const Writer& w : kWriters)
         if (sg::NameWatchLive(*w.row, kTagWriter)) ++live;
     if (live == std::size(kWriters)) {
         UE_LOGI("meadow_db: the database's %zu writers are watched at the script-body gate", std::size(kWriters));
-        return true;
+        return ok;
     }
     for (const Writer& w : kWriters)
         if (!sg::NameWatchLive(*w.row, kTagWriter))
             UE_LOGW("meadow_db: the writer %ls::%ls is NOT watched -- a change it makes goes out only with the "
                     "next watched writer's", w.row->Class(), w.row->Name());
-    return true;
+    return ok;
 }
 
 }  // namespace coop::meadow_db_writers

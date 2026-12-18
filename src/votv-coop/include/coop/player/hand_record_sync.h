@@ -84,7 +84,7 @@ struct LaneCounts {
 };
 LaneCounts LaneCountsNow();
 
-// The watch's names resolved; this peer's hand read and sent when it changed, once its hand lane has announced the item;
+// The watch is live; this peer's hand read and sent when it changed, once its hand lane has announced the item;
 // the host's parked records judged; every stored record written into its mirror. Per frame.
 void Tick();
 

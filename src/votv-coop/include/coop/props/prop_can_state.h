@@ -20,7 +20,7 @@ namespace coop::props::prop_can_state {
 // Cache the session and register the watch, once for the process. Idempotent.
 void Install(coop::net::Session* session);
 
-// Per gameplay tick: resolve the watch's names until it is live, and say once whether it is.
+// Per gameplay tick: ask the watch's registration until it is taken, and say once whether it is live.
 void Tick();
 
 // How many records this peer has published for a can's change, how many landed here, and how many changes of a can

@@ -25,8 +25,8 @@ struct DroneFlyIntentPayload;
 
 namespace coop::drone_call_intent {
 
-// Watch the console's action verb (client) and cache the session. Idempotent; retried until the
-// gate's name resolves. Game thread.
+// Watch the console's action verb (client) and cache the session. Idempotent; retried while the
+// gate refuses. Game thread.
 void Install(coop::net::Session* session);
 
 // Per pump tick: keep the gate enabled for this session and run one queued press per peer per

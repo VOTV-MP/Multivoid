@@ -41,8 +41,7 @@ constexpr int kTag = 0x50534B31;  // 'PSK1'
 constexpr float kReachUU = 200.0f;
 
 std::atomic<coop::net::Session*> g_session{nullptr};
-bool g_watchRegistered = false;
-bool g_watchSettled = false;
+bool g_watchTried = false;  // the one attempt at the watch, made at Install
 uint64_t g_sent = 0, g_paid = 0, g_refused = 0;
 
 bool IsSack(void* actor) {
@@ -94,25 +93,16 @@ void Refuse(uint8_t slot, const std::wstring& key, uint32_t eid, const char* why
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-}
-
-void Tick() {
-    if (g_watchSettled) return;
-    if (!g_watchRegistered) {
-        g_watchRegistered = sg::WatchName(kRowActionOptionIndex, kTag, &OnActionPre, nullptr);
-        if (!g_watchRegistered) {
-            g_watchSettled = true;
-            UE_LOGE("point_sack: the gate took no watch on %ls::%ls -- a client's sack pays only its own screen",
-                    kRowActionOptionIndex.Class(), kRowActionOptionIndex.Name());
-            return;
-        }
-    }
-    g_watchSettled = true;
-    if (sg::NameWatchLive(kRowActionOptionIndex, kTag))
+    if (g_watchTried) return;
+    g_watchTried = true;
+    if (!sg::WatchName(kRowActionOptionIndex, kTag, &OnActionPre, nullptr))
+        UE_LOGE("point_sack: the gate took no watch on %ls::%ls -- a client's sack pays only its own screen",
+                kRowActionOptionIndex.Class(), kRowActionOptionIndex.Name());
+    else if (sg::NameWatchLive(kRowActionOptionIndex, kTag))
         UE_LOGI("point_sack: the watch on %ls::%ls is live", kRowActionOptionIndex.Class(),
                 kRowActionOptionIndex.Name());
     else
-        UE_LOGE("point_sack: the watch on %ls::%ls settled dead -- a client's sack pays only its own screen",
+        UE_LOGE("point_sack: the watch on %ls::%ls is dead -- a client's sack pays only its own screen",
                 kRowActionOptionIndex.Class(), kRowActionOptionIndex.Name());
 }
 

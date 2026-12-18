@@ -26,8 +26,8 @@ namespace coop::serverbox_sync {
 // Cache the session and register the three watches (each once; a refusal by the gate is said once).
 void Install(coop::net::Session* session);
 
-// Per net-pump tick, game thread: the watches driven to settled, then, throttled to about 1 Hz, the HOST's poll and
-// its broadcast on a change. A no-op until resolved.
+// Per net-pump tick, game thread: throttled to about 1 Hz, the HOST's poll and its broadcast on a change. A no-op
+// until resolved.
 void Tick();
 
 // HOST, game thread, at a joiner's ClientWorldReady edge: the current state row to this slot.

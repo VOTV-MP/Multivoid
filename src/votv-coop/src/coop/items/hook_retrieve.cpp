@@ -53,8 +53,7 @@ constexpr int kTag = 0x484B5254;  // 'HKRT'
 constexpr float kReachUU = 200.0f;
 
 std::atomic<coop::net::Session*> g_session{nullptr};
-bool g_watchRegistered = false;
-bool g_watchSettled = false;
+bool g_watchTried = false;  // the one attempt at the watch, made at Install
 
 // CLIENT: the hooks asked of the host and not yet answered, by save key. A press on one of them is refused without a
 // second request; the host's Gone or Refused for the key, or the session's end, releases it. A handful at most.
@@ -302,24 +301,15 @@ void OnGone(const std::wstring& key, uint8_t taker) {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-}
-
-void Tick() {
-    if (g_watchSettled) return;
-    if (!g_watchRegistered) {
-        g_watchRegistered = sg::WatchName(kRowActionOptionIndex, kTag, &OnActionPre, &OnActionPost);
-        if (!g_watchRegistered) {
-            g_watchSettled = true;
-            UE_LOGE("hook_retrieve: the gate took no watch on %ls -- a client's pickup of an anchored hook stays on "
-                    "its own screen", kRowActionOptionIndex.Name());
-            return;
-        }
-    }
-    g_watchSettled = true;
-    if (sg::NameWatchLive(kRowActionOptionIndex, kTag))
+    if (g_watchTried) return;
+    g_watchTried = true;
+    if (!sg::WatchName(kRowActionOptionIndex, kTag, &OnActionPre, &OnActionPost))
+        UE_LOGE("hook_retrieve: the gate took no watch on %ls -- a client's pickup of an anchored hook stays on "
+                "its own screen", kRowActionOptionIndex.Name());
+    else if (sg::NameWatchLive(kRowActionOptionIndex, kTag))
         UE_LOGI("hook_retrieve: the watch on %ls is live", kRowActionOptionIndex.Name());
     else
-        UE_LOGE("hook_retrieve: the watch on %ls settled dead -- a client's pickup of an anchored hook stays on its "
+        UE_LOGE("hook_retrieve: the watch on %ls is dead -- a client's pickup of an anchored hook stays on its "
                 "own screen", kRowActionOptionIndex.Name());
 }
 

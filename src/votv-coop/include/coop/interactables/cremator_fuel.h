@@ -22,8 +22,6 @@ struct CrematorFuelPayload;
 namespace coop::cremator_fuel {
 
 void Install(coop::net::Session* session);
-// Settles the watches (resolved on the game thread); nothing else runs here.
-void Tick();
 
 // HOST: slot `slot`'s connect replay: every cremator's fuel, valve and nozzle, to it alone.
 void SendJoinSnapshotForSlot(int slot);

@@ -134,7 +134,7 @@ void Tick() {
     if (sg::NameWatchLive(kRowBegin, kTagBegin)) {
         g_liveSaid = true;
         UE_LOGI("bury: the client choke's hole gate is live: a hole's BeginPlay");
-    } else {   // dead for good: its name resolved into a full table, or the class has no such body
+    } else {   // dead for good: its name found a full table, or the class has no such body
         g_liveSaid = true;
         UE_LOGE("bury: the client choke's hole gate is dead (resolved into a full table, or dirthole_C declares no ReceiveBeginPlay) -- a client's game "
                 "reveals its own holes");

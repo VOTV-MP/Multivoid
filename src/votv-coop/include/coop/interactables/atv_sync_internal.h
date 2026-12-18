@@ -222,11 +222,10 @@ void TakeControls(AtvEntry& e, uint8_t stateBits);
 // atv_engine.cpp: the engine's sound on a copy another peer drives (the seat table's announced changes and the game's own
 // dismount settle it; the driver's throttle and the brake steer its drive sound). TakeThrottle takes the throttle of a block
 // (driveBits). SteerDriveSound re-decides the drive sound after the brake bit changed. InstallEngineSound subscribes and
-// watches, once; SettleEngineWatch says once if the watch settled dead. Game thread.
+// watches, once, and says if the watch is dead. Game thread.
 void TakeThrottle(AtvEntry& e, uint8_t driveBits);
 void SteerDriveSound(AtvEntry& e);
 void InstallEngineSound();
-void SettleEngineWatch();
 // atv_body.cpp: the local player sits in `actor` per the engine's own fields (never the entry's last read).
 bool IsLocalOccupant(void* actor, void* localPlayer);
 uint8_t BlockControlBits(AtvEntry& e, bool host);

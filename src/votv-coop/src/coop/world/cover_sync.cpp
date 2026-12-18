@@ -79,7 +79,6 @@ constexpr uint64_t kPutBackPollMs = 100;  // the put-back's lid touch, looked fo
 
 coop::net::Session* g_session = nullptr;
 bool g_watched = false;
-bool g_settled = false;
 bool g_applying = false;  // this lane's own calls into the desk or a station: the gate lets them run
 
 }  // namespace
@@ -439,21 +438,21 @@ void Install(coop::net::Session* session) {
     if (!u || !a || !o || !s || !p || !d)
         UE_LOGE("cover_sync: a watch was refused (unscrew=%d desk=%d overlap=%d station=%d updPanels=%d doorEnd=%d)",
                 u ? 1 : 0, a ? 1 : 0, o ? 1 : 0, s ? 1 : 0, p ? 1 : 0, d ? 1 : 0);
+    {
+        const bool ul = sg::NameWatchLive(kRowUnscrew, kTagUnscrew), al = sg::NameWatchLive(kRowDeskAction, kTagDeskAction),
+                   ol = sg::NameWatchLive(kRowDeskOverlap, kTagDeskOverlap),
+                   sl = sg::NameWatchLive(kRowStationAction, kTagStationAction),
+                   pl = sg::NameWatchLive(kRowUpdPanels, kTagUpdPanels), dl = sg::NameWatchLive(kRowDoorEnd, kTagDoorEnd);
+        if (ul && al && ol && sl && pl && dl)
+            UE_LOGI("cover_sync: the watches on the desk's plates and the stations' door are live");
+        else UE_LOGE("cover_sync: a watch is dead (unscrew=%d desk=%d overlap=%d station=%d updPanels=%d doorEnd=%d) -- the "
+                     "covers are not kept", ul ? 1 : 0, al ? 1 : 0, ol ? 1 : 0, sl ? 1 : 0, pl ? 1 : 0, dl ? 1 : 0);
+    }
 }
 
 void Tick() {
     if (IsHost() && g_session->connected()) cover_judge::Tick();
     else if (IsClient()) TickClient();
-    if (!g_watched || g_settled) return;
-    g_settled = true;
-    const bool u = sg::NameWatchLive(kRowUnscrew, kTagUnscrew), a = sg::NameWatchLive(kRowDeskAction, kTagDeskAction),
-               o = sg::NameWatchLive(kRowDeskOverlap, kTagDeskOverlap),
-               s = sg::NameWatchLive(kRowStationAction, kTagStationAction),
-               p = sg::NameWatchLive(kRowUpdPanels, kTagUpdPanels), d = sg::NameWatchLive(kRowDoorEnd, kTagDoorEnd);
-    if (u && a && o && s && p && d)
-        UE_LOGI("cover_sync: the watches on the desk's plates and the stations' door are live");
-    else UE_LOGE("cover_sync: a watch is dead (unscrew=%d desk=%d overlap=%d station=%d updPanels=%d doorEnd=%d) -- the "
-                 "covers are not kept", u ? 1 : 0, a ? 1 : 0, o ? 1 : 0, s ? 1 : 0, p ? 1 : 0, d ? 1 : 0);
 }
 
 void SendJoinSnapshotForSlot(int slot) { cover_judge::SendJoinSnapshotForSlot(slot); }

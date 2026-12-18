@@ -38,8 +38,7 @@ struct Seen {
 // Register every watch and hook; the second call returns. A hook whose row did not resolve is retried by Tick.
 void Install();
 
-// Settle the name watches (the script gate resolves them on its consumer's pump) while any is pending and while
-// armed, and install a pending hook. Says once that the observer is live, and once for each hook the engine
+// Read the name watches while armed, and install a pending hook. Says once that the observer is live, and once for each hook the engine
 // refused (a BROKEN line).
 void Tick();
 

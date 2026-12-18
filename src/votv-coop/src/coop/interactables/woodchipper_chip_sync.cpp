@@ -39,7 +39,7 @@ constexpr float kNearCm = 150.f;  // the copy at the cue's place
 constexpr size_t kMaxOwed = 8;    // cues waiting for a copy: a world holds a few chippers
 
 N::Session* g_session = nullptr;
-bool g_watched = false, g_settled = false, g_applying = false;
+bool g_watched = false, g_applying = false;
 uint32_t g_sent = 0, g_shown = 0, g_joined = 0;
 
 // CLIENT: a cue whose chipper has no copy here yet, which a joiner's cue is while the prop snapshot it rides behind is
@@ -147,6 +147,10 @@ void Install(N::Session* session) {
     g_watched = true;
     if (!sg::WatchName(kRowChipping, kTag, nullptr, &OnChippingPost))
         UE_LOGE("woodchipper_chip_sync: the watch on the woodchipper's chippingSnd was refused");
+    {
+        if (sg::NameWatchLive(kRowChipping, kTag)) UE_LOGI("woodchipper_chip_sync: the watch on the chipper's chippingSnd is live");
+        else UE_LOGE("woodchipper_chip_sync: the chippingSnd watch is not live -- a client sees and hears no chipping");
+    }
 }
 
 void Tick() {
@@ -158,10 +162,6 @@ void Tick() {
             else ++i;
         }
     }
-    if (!g_watched || g_settled) return;
-    g_settled = true;
-    if (sg::NameWatchLive(kRowChipping, kTag)) UE_LOGI("woodchipper_chip_sync: the watch on the chipper's chippingSnd is live");
-    else UE_LOGE("woodchipper_chip_sync: the chippingSnd watch is not live -- a client sees and hears no chipping");
 }
 
 bool OnCue(const N::EventCuePayload& p) {

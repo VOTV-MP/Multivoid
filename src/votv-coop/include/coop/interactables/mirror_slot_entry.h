@@ -23,9 +23,6 @@ namespace coop::mirror_slot_entry {
 // Register the watches on every device's overlap entry. Idempotent. Session install.
 void Install(coop::net::Session* session);
 
-// Settle the watches' registration and say once whether they are live. Game thread, per frame.
-void Tick();
-
 // [dev] the drills' read: the entries this peer refused.
 uint64_t Refused();
 

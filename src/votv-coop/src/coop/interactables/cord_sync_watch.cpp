@@ -188,7 +188,6 @@ constexpr int kWatchCount = static_cast<int>(sizeof(kWatches) / sizeof(kWatches[
 bool g_registered = false;
 bool g_refused[kWatchCount] = {};
 int g_refusedCount = 0;
-bool g_settled = false;
 
 }  // namespace
 
@@ -203,35 +202,27 @@ void ClearLatches() {
     for (auto& l : g_latch) l.Reset();
 }
 
+// A watch settles at its registration: the lane's outcome is said here, once.
 void InstallWatches() {
     if (g_registered) return;
     g_registered = true;
+    int live = 0;
     for (int i = 0; i < kWatchCount; ++i) {
         const WatchDef& w = kWatches[i];
-        if (sg::WatchName(*w.row, w.tag, w.pre, w.post)) continue;
-        g_refused[i] = true;
-        ++g_refusedCount;
-        UE_LOGE("cord_sync: the script-body gate refused the watch on %ls::%ls -- that part of a cord's link is "
-                "each peer's own", w.row->Class(), w.row->Name());
-    }
-}
-
-// A refused watch is settled dead from the start (Install said so once); the rest settle at the gate's name resolve.
-void TickWatches() {
-    if (g_settled || !g_registered) return;
-    int live = 0, settled = g_refusedCount;
-    for (int i = 0; i < kWatchCount; ++i) {
-        if (g_refused[i]) continue;
-        if (sg::NameWatchLive(*kWatches[i].row, kWatches[i].tag)) ++live;
-        ++settled;
+        if (!sg::WatchName(*w.row, w.tag, w.pre, w.post)) {
+            g_refused[i] = true;
+            ++g_refusedCount;
+            UE_LOGE("cord_sync: the script-body gate refused the watch on %ls::%ls -- that part of a cord's link is "
+                    "each peer's own", w.row->Class(), w.row->Name());
+        } else if (sg::NameWatchLive(*w.row, w.tag)) {
+            ++live;
+        }
     }
     if (live == kWatchCount) {
-        g_settled = true;
         g_allLive = true;
         UE_LOGI("cord_sync: the cord gates are live (connect, disconnect, the press, the release, the tick, the "
                 "destroy)");
-    } else if (settled == kWatchCount) {
-        g_settled = true;
+    } else {
         UE_LOGE("cord_sync: %d of %d cord gates are dead -- the cord lane is off, each peer's cord link stays its own",
                 kWatchCount - live, kWatchCount);
     }

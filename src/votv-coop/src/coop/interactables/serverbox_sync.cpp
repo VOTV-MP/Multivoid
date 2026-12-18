@@ -303,11 +303,11 @@ Watch g_watches[] = {
     {&kRowFix, kTagFix, &OnFixPre},
     {&kRowAddPoints, 0x53425034 /* 'SBP4' */, &OnRewardPre},
 };
-bool g_watchesSettled = false;
+bool g_watchesTaken = false;
 
-void DriveWatches() {
-    if (g_watchesSettled) return;
-    g_watchesSettled = true;
+void RegisterWatches() {
+    if (g_watchesTaken) return;
+    g_watchesTaken = true;
     for (Watch& w : g_watches) {
         w.registered = sg::WatchName(*w.row, w.tag, w.pre, nullptr);
         if (!w.registered) {
@@ -326,12 +326,11 @@ void DriveWatches() {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    DriveWatches();
+    RegisterWatches();
 }
 
 void Tick() {
     if (!GT::IsGameThread()) return;
-    DriveWatches();
     auto* s = HostSession();
     if (!s) return;
     const long long now = NowMs();

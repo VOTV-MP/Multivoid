@@ -52,7 +52,6 @@ constexpr uint8_t kEvIntent = 0;
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 bool g_actionWatched = false, g_resumeWatched = false;
-bool g_settled = false;
 uint64_t g_sent = 0, g_pressed = 0, g_denied = 0, g_shown = 0;
 uint64_t g_nextUnboundSayMs = 0;
 
@@ -210,11 +209,18 @@ void OnResumePost(const sg::Call& call) {
             sent ? "sent to every client" : "NOT sent (the session refused it)");
 }
 
+// A refused registration is asked again by the next Tick; the outcome is said when the second one is taken.
 void InstallWatches() {
+    const bool had = g_actionWatched && g_resumeWatched;
     if (!g_actionWatched)
         g_actionWatched = sg::WatchName(kRowActionOptionIndex, kTagEraser, &OnActionPre, &OnActionPost);
     if (!g_resumeWatched)
         g_resumeWatched = sg::WatchName(kRowUbergraph, kTagResume, nullptr, &OnResumePost);
+    if (had || !g_actionWatched || !g_resumeWatched) return;
+    if (sg::NameWatchLive(kRowActionOptionIndex, kTagEraser) && sg::NameWatchLive(kRowUbergraph, kTagResume))
+        UE_LOGI("[ERASER] the eraser's press and resume gates are live");
+    else
+        UE_LOGE("[ERASER] an eraser gate is dead -- a client's delete press runs on the client alone");
 }
 
 }  // namespace
@@ -225,18 +231,7 @@ void Install(coop::net::Session* session) {
 }
 
 void Tick(coop::net::Session& session) {
-    if (!g_settled) {
-        InstallWatches();
-        if (g_actionWatched && g_resumeWatched &&
-            sg::NameWatchLive(kRowActionOptionIndex, kTagEraser) &&
-            sg::NameWatchLive(kRowUbergraph, kTagResume)) {
-            g_settled = true;
-            UE_LOGI("[ERASER] the eraser's press and resume gates are live");
-        } else if (g_actionWatched && g_resumeWatched) {
-            g_settled = true;
-            UE_LOGE("[ERASER] an eraser gate is dead -- a client's delete press runs on the client alone");
-        }
-    }
+    if (!g_actionWatched || !g_resumeWatched) InstallWatches();
     if (!session.running() || session.role() != coop::net::Role::Host) return;
     for (uint8_t slot = 1; slot < coop::net::kMaxPeers; ++slot) {
         Slot& sl = g_slots[slot];

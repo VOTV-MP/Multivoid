@@ -129,7 +129,6 @@ ue_wrap::CachedObjRef g_waitHand;  // the hand actor the announce latch was read
 std::wstring g_waitCls;
 enum class Reg : uint8_t { Pending, Registered, Refused };
 Reg g_reg = Reg::Pending;
-bool g_settled = false;
 
 constexpr int kRefusals = static_cast<int>(Refusal::kCount);
 constexpr const char* kRefusalName[kRefusals] = {"oversize", "malformed", "wrong-slot", "non-finite", "forged class",
@@ -575,6 +574,10 @@ void Install(coop::net::Session* session) {
     coop::hand_item::SubscribeHandApplied(&OnHandApplied);
     if (g_reg != Reg::Pending) return;
     g_reg = sg::WatchName(kRowUpdateHold, kTag, nullptr, &OnUpdateHoldPost) ? Reg::Registered : Reg::Refused;
+    if (g_reg == Reg::Registered && sg::NameWatchLive(kRowUpdateHold, kTag))
+        UE_LOGI("hand_record: the watch on updateHold is live");
+    else
+        UE_LOGE("hand_record: the watch on updateHold is dead -- a held item's record is not sent");
 }
 
 SlotCounts CountsFor(uint8_t slot) {
@@ -606,15 +609,6 @@ void NoteHeldItemChanged(void* actor) {
 }
 
 void Tick() {
-    if (!g_settled && g_reg != Reg::Pending) {
-        if (g_reg == Reg::Registered && sg::NameWatchLive(kRowUpdateHold, kTag)) {
-            g_settled = true;
-            UE_LOGI("hand_record: the watch on updateHold is live");
-        } else {
-            g_settled = true;
-            UE_LOGE("hand_record: the watch on updateHold is dead -- a held item's record is not sent");
-        }
-    }
     if (!Connected()) {
         g_wasConnected = false;
         return;

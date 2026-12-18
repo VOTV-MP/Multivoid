@@ -163,25 +163,24 @@ void OnDeletePost(const sg::Call&) {
     UE_LOGI("download_arm: host RESET sent (polarity=%d)", polarity);
 }
 
-// The three watches, each registered once and driven to settled; one refused by a full table is said once.
+// The three watches, each registered once and settled at the call; one refused by a full table is said once.
 struct Watch {
     const ue_wrap::facts::Function* row;
     int            tag;
     sg::PreFn      pre;
     sg::PostFn     post;
     bool           registered = false;
-    bool           settled = false;
 };
 Watch g_watches[] = {
     {&kRowFormDownload, kTagForm, &OnFormPre, &OnFormPost},
     {&kRowInitDownloadSignal, kTagInit, &OnInitPre, nullptr},
     {&kRowDeleteActiveSignal, kTagDelete, &OnDeletePre, &OnDeletePost},
 };
-bool g_watchesSettled = false;
+bool g_watchesTaken = false;
 
-void DriveWatches() {
-    if (g_watchesSettled) return;
-    g_watchesSettled = true;
+void RegisterWatches() {
+    if (g_watchesTaken) return;
+    g_watchesTaken = true;
     for (Watch& w : g_watches) {
         w.registered = sg::WatchName(*w.row, w.tag, w.pre, w.post);
         if (!w.registered) {
@@ -257,10 +256,8 @@ void ReplayReset(int32_t polarity) {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    DriveWatches();
+    RegisterWatches();
 }
-
-void Tick() { DriveWatches(); }
 
 void OnDishArm(const coop::net::DishArmPayload& p) {
     // From the host alone: the host's receive edge refuses a client's copy (client_authorship.h). A session that is

@@ -662,7 +662,6 @@ void Tick() {
     } else if (g_rowsWaiting && GEN::EnsureResolved()) {
         ClientReconcile();
     }
-    coop::power_decay::Tick();
     coop::power_puzzle::Tick();
     if (g_settled || !g_registered) return;
     int live = 0, settled = 0;

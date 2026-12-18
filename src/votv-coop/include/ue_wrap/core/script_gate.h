@@ -98,8 +98,8 @@ bool Unwatch(const facts::Resolved& fn, int tag, PreFn pre, PostFn post);
 // classes of one name would both match. Another mode is refused, logged.
 
 // The names are minted at the call, so a watch is settled when WatchName returns: true is LIVE, false is refused for
-// good (another mode, a full table, a gate not installed, names that did not mint, a watch already dead); no retry
-// mends it. A Declared watch's class is asked once loaded, by a posted task; one lacking the function, or declaring
+// good (another mode, a full table, names that did not mint, a watch already dead); no retry mends it. A gate not
+// installed refuses too, and is the one case a caller may ask again once the gate is up. A Declared watch's class is asked once loaded, by a posted task; one lacking the function, or declaring
 // it native, marks the watch dead, logged, and NameWatchLive then reads false. Any thread.
 bool WatchName(const facts::Function& row, int tag, PreFn pre, PostFn post);
 

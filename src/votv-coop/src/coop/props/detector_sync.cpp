@@ -63,7 +63,7 @@ enum Why : int { kReach = 0, kRate, kWhyCount };
 constexpr const char* kWhyText[kWhyCount] = {"its hit is not within reach of its body", "more checks than a detector makes"};
 
 N::Session* g_session = nullptr;
-bool g_watched = false, g_settled = false;
+bool g_watched = false;
 
 // Each slot's detector as this peer last heard it.
 struct Remote {
@@ -190,14 +190,13 @@ void Install(N::Session* session) {
     MD::Preload();  // the first beep and pulse do not load an asset on the tick
     if (!sg::WatchName(kRowCheck, kTag, nullptr, &OnCheckPost))
         UE_LOGE("detector_sync: the watch on the metal detector's check was refused");
+    else if (sg::NameWatchLive(kRowCheck, kTag))
+        UE_LOGI("detector_sync: the watch on the metal detector's check is live");
+    else
+        UE_LOGE("detector_sync: the detector watch is not live -- a detector beeps for its holder alone");
 }
 
 void Tick() {
-    if (g_watched && !g_settled) {
-        g_settled = true;
-        if (sg::NameWatchLive(kRowCheck, kTag)) UE_LOGI("detector_sync: the watch on the metal detector's check is live");
-        else UE_LOGE("detector_sync: the detector watch is not live -- a detector beeps for its holder alone");
-    }
     if (!g_session || !g_session->connected()) return;
     // The game's detector beeps from its own tick, each `maxt`; nothing announces that tick, so the mirror keeps the same
     // clock for each other player's detector while that player's checks keep coming.

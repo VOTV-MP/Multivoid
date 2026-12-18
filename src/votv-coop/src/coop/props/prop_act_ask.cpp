@@ -392,7 +392,7 @@ std::vector<Watch> g_watches = {
 bool g_watchesSettled = false;
 bool g_familyWatchesAdded = false;
 
-// Says once per watch whether the gate took it. The names resolve on the game thread, so a tick drives them.
+// Says once per watch whether the gate took it. A tick asks again while the gate refuses.
 void SettleWatches() {
     if (g_watchesSettled) return;
     bool registered = false;

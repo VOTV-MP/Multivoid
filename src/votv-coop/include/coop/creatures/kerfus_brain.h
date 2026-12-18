@@ -24,7 +24,7 @@ namespace coop::kerfus_brain {
 // Game thread.
 void Install(coop::net::Session* session);
 
-// Drive the pending name resolution and say once when every watch is live. Game thread.
+// Say once when every watch is live. Game thread.
 void Tick();
 
 // Session end: the per-session "said" latches reset, the refusal counts are logged, and the holds on

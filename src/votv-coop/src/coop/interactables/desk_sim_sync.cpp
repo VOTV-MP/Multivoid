@@ -193,7 +193,7 @@ sg::Verdict OnAutoSavePre(const sg::Call&) {
 void OnFormPost(const sg::Call& c);
 
 // The lane's three watches, each registered once and named by one pointer, since the gate knows a watch by the
-// literals it was registered with. One the gate refuses, or one that settles dead (its name resolved into a full
+// literals it was registered with. One the gate refuses, or one that settles dead (its name found a full
 // table), is said once and ends the attempts: the gate says why, and a retry each tick would scan its table for nothing.
 struct DeskWatch {
     const ue_wrap::facts::Function* row;

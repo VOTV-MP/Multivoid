@@ -60,11 +60,9 @@ constexpr size_t   kMaxPending   = 8;
 constexpr uint64_t kRefusalSayMs = 10000;
 
 std::atomic<coop::net::Session*> g_session{nullptr};
-// Each watch registers once: a refusal (a full gate table) is final, and said once. The set settles once every
-// watch is live, or once no name is left to resolve and the rest are dead for good.
+// Each watch registers once: a refusal (a full gate table) is final, and said once.
 enum class Reg : uint8_t { Pending, Registered, Refused };
 Reg  g_reg[kWatchCount] = {};
-bool g_settled = false;
 
 // The press's parameter, per watch: each device's body is its own function, so each keeps its own offset.
 R::ParamOffset g_action[kWatchCount] = {R::ParamOffset{L"action"}, R::ParamOffset{L"action"}};
@@ -201,9 +199,12 @@ sg::Verdict OnPressPre(const sg::Call& call) {
     return sg::Verdict::Cancel;
 }
 
+// A watch settles at its registration: the outcome is said here, once per process.
 void RegisterWatches() {
+    bool fresh = false;
     for (int i = 0; i < kWatchCount; ++i) {
         if (g_reg[i] != Reg::Pending) continue;
+        fresh = true;
         if (sg::WatchName(*kWatches[i].row, kWatches[i].tag, &OnPressPre, nullptr)) {
             g_reg[i] = Reg::Registered;
             continue;
@@ -213,6 +214,15 @@ void RegisterWatches() {
                 "this process that press runs only where it is made", kWatches[i].row->Name(),
                 kWatches[i].row->Class());
     }
+    if (!fresh) return;
+    int live = 0;
+    for (int i = 0; i < kWatchCount; ++i)
+        if (g_reg[i] == Reg::Registered && sg::NameWatchLive(*kWatches[i].row, kWatches[i].tag)) ++live;
+    if (live == kWatchCount)
+        UE_LOGI("[COFFEE-INTENT] the coffee press gates are live: vending machine and coffee maker");
+    else
+        UE_LOGE("[COFFEE-INTENT] %d of %d coffee press gates are dead (refused, or minted into a full table) "
+                "-- those presses run only where they are made", kWatchCount - live, kWatchCount);
 }
 
 }  // namespace
@@ -223,21 +233,6 @@ void Install(coop::net::Session* session) {
 }
 
 void Tick(coop::net::Session& session) {
-    if (!g_settled) {
-        int live = 0, pending = 0;
-        for (int i = 0; i < kWatchCount; ++i) {
-            if (g_reg[i] == Reg::Pending) ++pending;
-            else if (g_reg[i] == Reg::Registered && sg::NameWatchLive(*kWatches[i].row, kWatches[i].tag)) ++live;
-        }
-        if (live == kWatchCount) {
-            g_settled = true;
-            UE_LOGI("[COFFEE-INTENT] the coffee press gates are live: vending machine and coffee maker");
-        } else if (pending == 0) {
-            g_settled = true;
-            UE_LOGE("[COFFEE-INTENT] %d of %d coffee press gates are dead (refused, or resolved into a full table) "
-                    "-- those presses run only where they are made", kWatchCount - live, kWatchCount);
-        }
-    }
     if (!session.running() || session.role() != coop::net::Role::Host) return;
     for (uint8_t slot = 1; slot < coop::net::kMaxPeers; ++slot) {
         Slot& sl = g_slots[slot];

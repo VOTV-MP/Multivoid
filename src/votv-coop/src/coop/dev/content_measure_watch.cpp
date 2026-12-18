@@ -58,10 +58,6 @@ bool InstallWatch() {
     return g_registered;
 }
 
-bool WatchSettled() {
-    return true;
-}
-
 bool WatchLive() { return g_registered && SG::NameWatchLive(kRowMakeTris, kWatchTag); }
 
 void RemoveWatch() {

@@ -76,7 +76,7 @@ std::unordered_map<void*, uint32_t> g_byActor;   // an address as an identity; t
 uint32_t g_nextId = 1;
 uint32_t g_world = 0;
 // The POST watch on a hole's BeginPlay: pending until asked, registered, or refused by the gate's full table (final, said once). It is
-// live once the engine's name resolved into the table, and dead for good when it settled without that.
+// live once the engine's name is in the table, and dead for good when it is not.
 enum class Reg : uint8_t { Pending, Registered, Refused };
 Reg g_reg = Reg::Pending;
 bool g_live = false, g_liveSaid = false;
@@ -219,7 +219,7 @@ bool AdoptLiving() {
     return true;
 }
 
-// The watch's own state, once: live (the engine's name resolved into the gate's table) or dead for good. The live-hole walk follows the
+// The watch's own state, once: live (the engine's name is in the gate's table) or dead for good. The live-hole walk follows the
 // live line and is asked again each tick until it has run.
 void CheckWatch() {
     if (g_reg != Reg::Registered) return;
@@ -229,7 +229,7 @@ void CheckWatch() {
         g_liveSaid = g_live = true;
         UE_LOGI("bury: the host's hole gate is live: a hole's BeginPlay");
         g_adopted = AdoptLiving();
-    } else {   // dead for good: its name resolved into a full table, or the class has no such body
+    } else {   // dead for good: its name found a full table, or the class has no such body
         g_liveSaid = true;
         UE_LOGE("bury: the host's hole gate is dead (resolved into a full table, or dirthole_C declares no ReceiveBeginPlay) -- the host tells no "
                 "hole to any client");

@@ -80,9 +80,8 @@ void OnCordDying(void* cord);
 
 // ---- the watches (cord_sync_watch.cpp), called by the lane ----
 
-// Register the six watches once; false when one was refused (said). Settle them each Tick.
+// Register the six watches once, each settled at its registration and the outcome said.
 void InstallWatches();
-void TickWatches();
 // The session's end: the drag latches go.
 void ClearLatches();
 

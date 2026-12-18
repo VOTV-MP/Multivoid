@@ -373,7 +373,7 @@ void Install(coop::net::Session* session) {
                 UE_LOGI("grab_hook: the Init watch is live -- seeding the known keyed props");
             } else {
                 UE_LOGE("grab_hook: the Init watch is DEAD (%s) -- seeding the known keyed props without it",
-                        g_initWatchRefused ? "refused at registration" : "its name resolved into a full table");
+                        g_initWatchRefused ? "refused at registration" : "its name found a full table");
             }
             PT::SeedKnownKeyedProps();
         }

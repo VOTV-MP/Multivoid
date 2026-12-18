@@ -72,7 +72,6 @@ constexpr N::IntentBudget kSprayBudget{8.0f, 4.0f};
 
 coop::net::Session* g_session = nullptr;
 bool g_watched = false;
-bool g_settled = false;
 
 }  // namespace
 
@@ -562,6 +561,11 @@ void Install(coop::net::Session* session) {
     const bool f = sg::WatchName(kRowFire, kTagFire, nullptr, &OnFirePost);
     const bool h = sg::WatchName(kRowUpdateHold, kTagHold, nullptr, &OnUpdateHoldPost);
     if (!f || !h) UE_LOGE("fireext_sync: a watch was refused (fire=%d updateHold=%d)", f ? 1 : 0, h ? 1 : 0);
+    {
+        const bool fl = sg::NameWatchLive(kRowFire, kTagFire), hl = sg::NameWatchLive(kRowUpdateHold, kTagHold);
+        if (fl && hl) UE_LOGI("fireext_sync: the watches on prop_fireExt_C's fire and mainPlayer_C's updateHold are live");
+        else UE_LOGE("fireext_sync: a watch is dead (fire=%d updateHold=%d) -- this player's spray is not told", fl ? 1 : 0, hl ? 1 : 0);
+    }
 }
 
 void Tick() {
@@ -571,11 +575,6 @@ void Tick() {
         if (IsHost()) CastRays();
         TendSprays();
     }
-    if (!g_watched || g_settled) return;
-    g_settled = true;
-    const bool f = sg::NameWatchLive(kRowFire, kTagFire), h = sg::NameWatchLive(kRowUpdateHold, kTagHold);
-    if (f && h) UE_LOGI("fireext_sync: the watches on prop_fireExt_C's fire and mainPlayer_C's updateHold are live");
-    else UE_LOGE("fireext_sync: a watch is dead (fire=%d updateHold=%d) -- this player's spray is not told", f ? 1 : 0, h ? 1 : 0);
 }
 
 void SayThrustByEid(uint32_t eid, bool on, float charge, int toSlot) {

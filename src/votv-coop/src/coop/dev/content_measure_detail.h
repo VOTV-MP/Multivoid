@@ -43,9 +43,8 @@ struct Seg {
     WB::StrokeState st;
 };
 
-// Register the name watch and hold the gate; false when the gate refused the row. Settled says the watch is live or dead.
+// Register the name watch and hold the gate; false when the gate refused the row. The watch is live or dead at the call.
 bool InstallWatch();
-bool WatchSettled();
 bool WatchLive();
 void RemoveWatch();
 

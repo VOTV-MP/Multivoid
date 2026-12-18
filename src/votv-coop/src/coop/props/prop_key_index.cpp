@@ -507,14 +507,10 @@ void ForgetOneIfAsked() {
 // ---- the session ----
 
 bool WatchLive(const ue_wrap::facts::Function& row) { return SG::NameWatchLive(row, kTag); }
-// Dead for good: a watch is live or dead from its registration.
-bool WatchDead(const ue_wrap::facts::Function& row) {
-    return !SG::NameWatchLive(row, kTag);
-}
 
 // [dev] key_index_seed_hold_sec: the session's seed waits that long from Begin, so the index is not Live and a
 // joiner's world-ready gate names its wait on it and then clears, which a healthy run never shows. It delays only
-// this machine's own seed, as a slow name resolve would, and opens nothing: not a switch on a receiving gate.
+// this machine's own seed, as a slow seed would, and opens nothing: not a switch on a receiving gate.
 bool SeedHeldForDrill() {
     static const long sHoldSec = coop::config::ResolveInt(coop::config_registry::rows::key_index_seed_hold_sec);
     return sHoldSec > 0 && Clock::now() < g_beganAt + std::chrono::seconds(sHoldSec);
@@ -525,7 +521,8 @@ void TrySeed() {
     // names on, and waits while the script gate itself is not armed.
     Install();
     if (!g_installed || g_deadSaid) return;
-    if (g_watchRefused || WatchDead(kRowInit) || WatchDead(kRowSetKey) || WatchDead(kRowGetKey) || WatchDead(kRowLoadData)) {
+    if (g_watchRefused || !WatchLive(kRowInit) || !WatchLive(kRowSetKey) || !WatchLive(kRowGetKey) ||
+        !WatchLive(kRowLoadData)) {
         g_unavailable.store(true, std::memory_order_release);
         if (!g_deadSaid) {
             g_deadSaid = true;
@@ -535,8 +532,6 @@ void TrySeed() {
         return;
     }
     if (!g_listening) return;  // the index refused the listener: Install retries it each tick
-    if (!WatchLive(kRowInit) || !WatchLive(kRowSetKey) || !WatchLive(kRowGetKey) || !WatchLive(kRowLoadData))
-        return;  // a name still resolving: the next tick
     if (SeedHeldForDrill()) return;
     // Caught up first: the seed is the moment the index promises to hold every live keyed prop, and the
     // host's uniqueness check reads it as it stands in the very ticks the census enrols the world. Seeding
@@ -729,8 +724,8 @@ Read AnotherHolder(const std::wstring& key, void* self, void** other) {
 
 bool CanAnswer() {
     if (!g_wanted) return true;  // no session index to wait for
-    // Live comes on the first session tick after the four names resolve, and an any-class name watch never
-    // dies once resolved; an install that cannot index never starts a session, and a join that meets one ends
+    // Live comes on the first session tick after the four watches are taken, and an any-class name watch never
+    // dies once taken; an install that cannot index never starts a session, and a join that meets one ends
     // (Unavailable). Unlike the barrier's other terms this one has no deadline and no degraded announce: an
     // index that does not hold the world would duplicate it. The per-batch drain reaches a zero
     // backlog on its own: a gate asked every tick never drains (DrainAll answers a miss, not a tick). A birth

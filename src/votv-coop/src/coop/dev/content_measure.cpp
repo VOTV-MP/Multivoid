@@ -79,7 +79,7 @@ constexpr float kYawSweep = 6.f;         // the camera's sweep over a board, deg
 constexpr float kPitchSweep = 3.f;
 
 enum class St : uint8_t {
-    WaitWorld, Spawn, WaitReady, Ready, Watch, WaitWatch,
+    WaitWorld, Spawn, WaitReady, Ready, Watch,
     L1Pre, L1Stroke, L1Read, L1Report,
     DetRep, DetRead, DetDestroy, DetSpawn, DetWait, L2Rep, L2Read,
     L3Destroy, L3Spawn, L3Wait, L3Pre, L3Rep, L3Read, L3Report,
@@ -596,13 +596,8 @@ void Step() {
     }
     case St::Watch:
         if (!D::InstallWatch()) D::Note("the gate refused the makeTris watch; its facts will say so");
-        Go(St::WaitWatch);
-        return;
-    case St::WaitWatch:
-        if (D::WatchSettled()) {
-            D::Note("the makeTris watch is %s", D::WatchLive() ? "live" : "NOT live");
-            Go(St::L1Pre);
-        } else Late("the makeTris watch");
+        D::Note("the makeTris watch is %s", D::WatchLive() ? "live" : "NOT live");
+        Go(St::L1Pre);
         return;
     case St::L1Pre:
         // Board A's game stroke starts only once its render target has existed for the fresh-target fact's offset plus a margin.

@@ -484,7 +484,7 @@ struct Watch {
 std::vector<Watch> g_watches;   // the take's, then the put seats': filled by the first Install
 bool g_watchesSettled = false;
 
-// Says once per watch whether the gate took it. The names resolve on the game thread, so a tick drives them.
+// Says once per watch whether the gate took it. A tick asks again while the gate refuses.
 void SettleWatches() {
     if (g_watchesSettled || g_watches.empty()) return;
     bool registered = false;

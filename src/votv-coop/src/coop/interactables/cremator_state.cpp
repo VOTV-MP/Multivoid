@@ -176,15 +176,15 @@ const Watch kWatches[] = {
 };
 constexpr int kWatchCount = static_cast<int>(sizeof(kWatches) / sizeof(kWatches[0]));
 
-// Each watch registers once: a refusal (a full gate table) is final, and said once. The set settles once every
-// watch is live, or once no name is left to resolve and the rest are dead for good.
+// Each watch registers once: a refusal (a full gate table) is final, and said once. Its outcome is said at the registration.
 enum class Reg : uint8_t { Pending, Registered, Refused };
 Reg  g_reg[kWatchCount] = {};
-bool g_settled = false;
 
 void RegisterWatches() {
+    bool fresh = false;
     for (int i = 0; i < kWatchCount; ++i) {
         if (g_reg[i] != Reg::Pending) continue;
+        fresh = true;
         if (sg::WatchName(*kWatches[i].row, kWatches[i].tag, kWatches[i].pre, kWatches[i].post)) {
             g_reg[i] = Reg::Registered;
             continue;
@@ -192,6 +192,17 @@ void RegisterWatches() {
         g_reg[i] = Reg::Refused;
         UE_LOGE("[CREMATOR-STATE] the script-body gate refused the watch on '%ls' -- for the rest of this process the "
                 "cremator's lever run cannot be seen or held there", kWatches[i].row->Name());
+    }
+    if (!fresh) return;
+    int live = 0;
+    for (int i = 0; i < kWatchCount; ++i) {
+        if (g_reg[i] == Reg::Registered && sg::NameWatchLive(*kWatches[i].row, kWatches[i].tag)) ++live;
+    }
+    if (live == kWatchCount) {
+        UE_LOGI("[CREMATOR-STATE] the cremator gates are live: the handle's finish, useLever and a lid's close");
+    } else {
+        UE_LOGE("[CREMATOR-STATE] %d of %d cremator gates are dead (refused, or minted into a full table) -- the "
+                "lever run cannot be seen or held there", kWatchCount - live, kWatchCount);
     }
 }
 
@@ -245,23 +256,6 @@ bool HeldWantOfDoor(void* door, void*& cremator, bool& wantOn) {
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
     RegisterWatches();
-}
-
-void Tick() {
-    if (g_settled) return;
-    int live = 0, pending = 0;
-    for (int i = 0; i < kWatchCount; ++i) {
-        if (g_reg[i] == Reg::Pending) ++pending;
-        else if (g_reg[i] == Reg::Registered && sg::NameWatchLive(*kWatches[i].row, kWatches[i].tag)) ++live;
-    }
-    if (live == kWatchCount) {
-        g_settled = true;
-        UE_LOGI("[CREMATOR-STATE] the cremator gates are live: the handle's finish, useLever and a lid's close");
-    } else if (pending == 0) {
-        g_settled = true;
-        UE_LOGE("[CREMATOR-STATE] %d of %d cremator gates are dead (refused, or resolved into a full table) -- the "
-                "lever run cannot be seen or held there", kWatchCount - live, kWatchCount);
-    }
 }
 
 void OnDisconnect() {

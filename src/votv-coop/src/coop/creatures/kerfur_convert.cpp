@@ -193,8 +193,7 @@ void Install(coop::net::Session* session) {
     }
 
     // The verbs themselves, at the gate: a name watch fires for a collar variant's own override as for
-    // the base's. The name resolves on the game thread (kerfur_form_assembler's tick drives the gate's
-    // pending names); a refused registration is a full table, logged by the gate.
+    // the base's. The watch settles at the call; a refused registration is a full table, logged by the gate.
     const bool off = sg::WatchName(kRowDropKerfurProp, kWatchTurnOff, &OnVerbPre, &OnVerbPost);
     const bool on  = sg::WatchName(kRowSpawnKerfuro, kWatchTurnOn, &OnVerbPre, &OnVerbPost);
     if (!off || !on) {

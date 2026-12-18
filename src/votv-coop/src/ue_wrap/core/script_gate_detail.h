@@ -1,6 +1,6 @@
 // ue_wrap/core/script_gate_detail.h -- PRIVATE seam between the two script_gate translation units:
 // script_gate.cpp (the loop's detour, exact watches, the holds) and script_gate_names.cpp (name watches
-// and their resolve). Not public API.
+// and their registration). Not public API.
 
 #pragma once
 
@@ -22,7 +22,7 @@ namespace R = ue_wrap::reflection;
 // exact watch keys on the UFunction pointer, a name watch on the FName's two indices. What fills a
 // table is its KEYED slots, retired ones included, so the cap counts those: at most 3/8 of a table,
 // the load at which a miss probes under two slots. A name watch, class-scoped or not, holds ONE keyed
-// slot, taken when its name resolves, so 13 bits take 3072 name watches. A two-peer smoke on 0.9.0n
+// slot, taken when it registers, so 13 bits take 3072 name watches. A two-peer smoke on 0.9.0n
 // held 163-166 per peer (the measurement the 11-bit table was sized on) and the 0.10.0 port's held
 // 374-378; a client of the rig save stood 8 watches under the 12-bit table's 768 limit (when a name
 // watch still held two slots), so 13 bits leave room for the lanes to come.

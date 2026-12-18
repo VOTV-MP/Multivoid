@@ -547,7 +547,7 @@ Stats GetStats() {
     s.faults = g_faults.load(std::memory_order_relaxed);
     s.watches = g_fnWatches.load(std::memory_order_relaxed);
     // Live name watches, counted from the list: a cold caller, and the two counters' difference reads low
-    // for a record retired while it was pending.
+    // for a record retired while its watch stood.
     const int listed = g_nameListCount.load(std::memory_order_acquire);
     for (int i = 0; i < listed; ++i) {
         const NameWatch& w = g_nameList[i];
@@ -555,7 +555,7 @@ Stats GetStats() {
             w.state.load(std::memory_order_acquire) == static_cast<int>(NameState::Live))
             ++s.nameWatches;
     }
-    s.nameKeyed = g_nameKeyed;     // written on the game thread only, read there by the perf probe
+    s.nameKeyed = g_nameKeyed;     // written under the registration lock, read unlocked by the perf probe (an int)
     s.nameKeyedCap = kMaxKeyed;
     s.enabled = g_enabled.load(std::memory_order_relaxed);
     s.installed = g_installed.load(std::memory_order_relaxed);

@@ -47,7 +47,6 @@ constexpr auto kAssemblyTTL   = std::chrono::seconds(20);
 
 // The database's writers are coop/interactables/meadow_db_writers'. Each body's entry takes the shadow if
 // the lane has none of this database yet, and its exit sends what it changed.
-bool g_writersSettled = false;  // their names resolved at the gate, each live or dead for good
 
 // The lane's own verb calls in progress (game thread). Its applies run the same verbs a player does, and
 // keep the shadow themselves in the same callback, so a writer's exit inside one sends nothing. A scope
@@ -620,7 +619,6 @@ void Install(coop::net::Session* session) {
 void Tick() {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->running()) return;
-    if (!g_writersSettled) g_writersSettled = meadow_db_writers::Settle();
     const auto now = Clock::now();
     LogTotals(now);
     // Lines that waited for the database go back, in order, once it is here again, a bounded few a tick.

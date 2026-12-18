@@ -64,11 +64,9 @@ constexpr size_t   kMaxPending    = 8;
 constexpr uint64_t kRefusalSayMs  = 10000;
 
 std::atomic<coop::net::Session*> g_session{nullptr};
-// Each watch registers once: a refusal (a full gate table) is final, and said once. The set settles
-// once every watch is live, or once no name is left to resolve and the rest are dead for good.
+// Each watch registers once: a refusal (a full gate table) is final, and said once. Its outcome is said at the registration.
 enum class Reg : uint8_t { Pending, Registered, Refused };
 Reg  g_reg[kWatchCount] = {};
-bool g_settled = false;
 
 uint64_t g_sent = 0, g_ran = 0, g_denied = 0, g_worldRefused = 0;
 uint64_t g_sentPress = 0;  // of g_sent, the presses
@@ -272,8 +270,10 @@ sg::Verdict OnVerbPre(const sg::Call& call) {
 }
 
 void RegisterWatches() {
+    bool fresh = false;
     for (int i = 0; i < kWatchCount; ++i) {
         if (g_reg[i] != Reg::Pending) continue;
+        fresh = true;
         if (sg::WatchName(*kWatches[i].row, kWatches[i].tag, &OnVerbPre, nullptr)) {
             g_reg[i] = Reg::Registered;
             continue;
@@ -281,6 +281,17 @@ void RegisterWatches() {
         g_reg[i] = Reg::Refused;
         UE_LOGE("[DOOR-VERB] the script-body gate refused the watch on '%ls' -- for the rest of this process "
                 "that door verb runs only where it is used", kWatches[i].row->Name());
+    }
+    if (!fresh) return;
+    int live = 0;
+    for (int i = 0; i < kWatchCount; ++i) {
+        if (g_reg[i] == Reg::Registered && sg::NameWatchLive(*kWatches[i].row, kWatches[i].tag)) ++live;
+    }
+    if (live == kWatchCount) {
+        UE_LOGI("[DOOR-VERB] the door verb gates are live: press, hit and pry");
+    } else {
+        UE_LOGE("[DOOR-VERB] %d of %d door verb gates are dead (refused, or minted into a full table) -- "
+                "those verbs run only where they are used", kWatchCount - live, kWatchCount);
     }
 }
 
@@ -292,21 +303,6 @@ void Install(coop::net::Session* session) {
 }
 
 void Tick(coop::net::Session& session) {
-    if (!g_settled) {
-        int live = 0, pending = 0;
-        for (int i = 0; i < kWatchCount; ++i) {
-            if (g_reg[i] == Reg::Pending) ++pending;
-            else if (g_reg[i] == Reg::Registered && sg::NameWatchLive(*kWatches[i].row, kWatches[i].tag)) ++live;
-        }
-        if (live == kWatchCount) {
-            g_settled = true;
-            UE_LOGI("[DOOR-VERB] the door verb gates are live: press, hit and pry");
-        } else if (pending == 0) {
-            g_settled = true;
-            UE_LOGE("[DOOR-VERB] %d of %d door verb gates are dead (refused, or resolved into a full table) -- "
-                    "those verbs run only where they are used", kWatchCount - live, kWatchCount);
-        }
-    }
     if (!session.running() || session.role() != coop::net::Role::Host) return;
     // The weapon table is built once the host's session runs, not on a client's first hit: its build
     // finds the table by walking every object. Ready() throttles a retry while the table is not loaded.

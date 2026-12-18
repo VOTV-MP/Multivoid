@@ -38,14 +38,14 @@ struct RowGap { uint32_t seq; float gap; };
 
 ue_wrap::CachedObjRef g_copy;
 float g_want = 0.f;
-bool g_visuals = false, g_registered = false, g_settled = false, g_dead = false;
+bool g_visuals = false, g_registered = false, g_dead = false;
 uint32_t g_eid = 0, g_lastSeq = 0, g_target = 0;
 RowGap g_gaps[kMaxRowGaps];
 int g_nGaps = 0;
 TickSample g_s;
 ue_wrap::CachedObjRef g_alcCopy;
 unsigned long long g_alcPosts = 0;
-bool g_alcRegistered = false, g_alcSettled = false, g_alcDead = false;
+bool g_alcRegistered = false, g_alcDead = false;
 
 // A deleteAlc body that ran on the armed copy: the lane's cancel leaves no POST.
 void OnAlcPost(const sg::Call& c) {
@@ -85,7 +85,6 @@ bool WatchStart() {
     g_registered = true;
     if (!sg::WatchName(kRowTick, kTag, &OnPre, &OnPost)) {
         g_dead = true;
-        g_settled = true;
         return false;
     }
     return true;
@@ -97,13 +96,10 @@ bool WatchSettled() {
         Invalid("the gate took no watch on prop_bucket_C ReceiveTick");
         return false;
     }
-    if (!g_settled) {
-        g_settled = true;
-        if (!sg::NameWatchLive(kRowTick, kTag)) {
-            g_dead = true;
-            Invalid("the drill's watch on prop_bucket_C ReceiveTick settled dead");
-            return false;
-        }
+    if (!sg::NameWatchLive(kRowTick, kTag)) {  // read where it is used: a class judged later can kill it
+        g_dead = true;
+        Invalid("the drill's watch on prop_bucket_C ReceiveTick is dead");
+        return false;
     }
     return true;
 }
@@ -118,13 +114,10 @@ bool AlcWatchSettled() {
             return false;
         }
     }
-    if (!g_alcSettled) {
-        g_alcSettled = true;
-        if (!sg::NameWatchLive(kRowAlc, kTagAlc)) {
-            g_alcDead = true;
-            Invalid("the drill's watch on prop_bucket_C deleteAlc settled dead");
-            return false;
-        }
+    if (!sg::NameWatchLive(kRowAlc, kTagAlc)) {
+        g_alcDead = true;
+        Invalid("the drill's watch on prop_bucket_C deleteAlc is dead");
+        return false;
     }
     return true;
 }

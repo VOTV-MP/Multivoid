@@ -22,10 +22,8 @@ struct HookRetrievePayload;
 
 namespace coop::hook_retrieve {
 
+// Registers the watch on the hook's action, once; it settles at the call.
 void Install(coop::net::Session* session);
-
-// Registers the watch on the hook's action and settles it. Called from hook_sync's tick.
-void Tick();
 
 // A HookRetrieve arrived: a client's request on the host, the host's word that a hook is gone on a client.
 void OnMsg(const coop::net::HookRetrievePayload& p, int senderPeerSlot);

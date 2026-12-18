@@ -224,7 +224,7 @@ sg::Verdict OnUseSelectedPre(const sg::Call& c) {
 }
 
 // The shape of impact_damage_probe's Install: a refused registration is asked again while the gate is not armed; a
-// watch whose name resolved dead is said once, with the reason.
+// watch judged dead is said once, with the reason.
 void InstallWatch(Watch& w) {
     if (w.settled) return;
     if (!w.registered) w.registered = sg::WatchName(w.row, w.tag, w.pre, nullptr);
@@ -240,7 +240,7 @@ void InstallWatch(Watch& w) {
         UE_LOGI("[KERFUR-SEAT] watch '%s' live", w.label);
     } else {
         w.settled = true;
-        UE_LOGE("[KERFUR-SEAT] watch '%s' NOT live: its name resolved dead (the class declares no such function, a "
+        UE_LOGE("[KERFUR-SEAT] watch '%s' NOT live: it is judged dead (the class declares no such function, a "
                 "native one, or the table is full)", w.label);
     }
 }

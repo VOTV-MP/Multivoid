@@ -111,7 +111,6 @@ constexpr int kTagBase = 0x4D534C00;  // 'MSL' and the entry's index
 enum class Reg : uint8_t { Pending, Registered, Refused };
 Reg g_reg[kEntryCount] = {};
 bool g_registered = false;
-bool g_settled = false;
 uint64_t g_refused = 0, g_letRun = 0;
 
 // Each entry's OtherActor parameter, found by its name in the entry's own frame at its first call (a component's
@@ -171,18 +170,9 @@ void Install(coop::net::Session* session) {
     for (int i = 0; i < kEntryCount; ++i)
         g_reg[i] = sg::WatchName(*kEntries[i].row, kTagBase + i, &OnEntryPre, nullptr)
                        ? Reg::Registered : Reg::Refused;
-}
-
-void Tick() {
-    if (g_settled || !g_registered) return;
-    int live = 0, settled = 0;
-    for (int i = 0; i < kEntryCount; ++i) {
-        if (g_reg[i] == Reg::Refused) { ++settled; continue; }
-        if (sg::NameWatchLive(*kEntries[i].row, kTagBase + i)) { ++live; ++settled; continue; }
-        ++settled;
-    }
-    if (settled < kEntryCount) return;
-    g_settled = true;
+    int live = 0;
+    for (int i = 0; i < kEntryCount; ++i)
+        if (g_reg[i] == Reg::Registered && sg::NameWatchLive(*kEntries[i].row, kTagBase + i)) ++live;
     if (live == kEntryCount) {
         UE_LOGI("mirror_slot_entry: the %d device entries are watched (a receiver port, the rack, a drive box, a reel "
                 "case, the tape wall's two reel boxes, the desk's twelve module slots)", kEntryCount);

@@ -199,7 +199,7 @@ void EnsureWatches() {
             }
         }
         g_registered = true;
-        UE_LOGI("rollover_watch: [%c] %d name watches registered; each is trusted once its name resolves",
+        UE_LOGI("rollover_watch: [%c] %d name watches registered; each is trusted from its registration",
                 RoleChar(), kCount);
     }
     if (!g_registered || g_liveSettled) return;

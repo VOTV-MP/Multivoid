@@ -174,7 +174,7 @@ Watch g_tryToOccupyCar{kRowTryToOccupyCar, "kerfurOmega_C.tryToOccupyCar PRE", k
                        nullptr, false, false};
 
 // The shape of kerfur_seat_probe's InstallWatch: a refused registration is asked again while the gate is not armed; a watch
-// whose name resolved dead is said once, with the reason.
+// judged dead is said once, with the reason.
 void InstallWatch(Watch& w) {
     if (w.settled) return;
     if (!w.registered) w.registered = sg::WatchName(w.row, w.tag, w.pre, w.post);
@@ -190,7 +190,7 @@ void InstallWatch(Watch& w) {
         UE_LOGI("atv_rider_watch: watch '%s' live", w.label);
     } else {
         w.settled = true;
-        UE_LOGE("atv_rider_watch: watch '%s' NOT live: its name resolved dead (the class declares no such function, a "
+        UE_LOGE("atv_rider_watch: watch '%s' NOT live: it is judged dead (the class declares no such function, a "
                 "native one, or the table is full)", w.label);
     }
 }

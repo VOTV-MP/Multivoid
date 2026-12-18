@@ -66,7 +66,6 @@ constexpr float kCanStep = 10.f;
 constexpr size_t kMaxHeld = 64;   // CLIENT: rows held for a cremator this copy has not resolved; the host names at most the level's
 
 N::Session* g_session = nullptr;
-bool g_settled = false;
 
 // An object by its slot and serial (the engine's weak pointer, ue_wrap::CachedObjRef's identity): a destroyed object's entry is
 // never read as a new object's that took its address. 0 for an object with no slot.
@@ -335,18 +334,12 @@ void Install(N::Session* session) {
     g_session = session;
     if (g_watched) return;
     g_watched = true;
-    for (const Watch& w : kWatches)
-        if (!sg::WatchName(*w.row, w.tag, w.pre, w.post))
-            UE_LOGE("cremator_fuel: the watch on the cremator's '%ls' was refused", w.row->Name());
-}
-
-void Tick() {
-    if (!g_watched || g_settled) return;
     int live = 0;
     for (const Watch& w : kWatches) {
-        if (sg::NameWatchLive(*w.row, w.tag)) ++live;
+        if (!sg::WatchName(*w.row, w.tag, w.pre, w.post))
+            UE_LOGE("cremator_fuel: the watch on the cremator's '%ls' was refused", w.row->Name());
+        else if (sg::NameWatchLive(*w.row, w.tag)) ++live;
     }
-    g_settled = true;
     if (live == kWatchCount) UE_LOGI("cremator_fuel: the watches on the cremator's pourOut, updPour, ReceiveTick and pouringTimer are live");
     else UE_LOGE("cremator_fuel: %d of %d watches are not live -- the cremator's fuel does not follow its own functions",
                  kWatchCount - live, kWatchCount);

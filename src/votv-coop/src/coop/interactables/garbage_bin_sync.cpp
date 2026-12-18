@@ -58,10 +58,7 @@ constexpr size_t kMaxKeyChars = sizeof(coop::net::WireKey::data);   // a key is 
 std::atomic<coop::net::Session*> g_session{nullptr};
 uint32_t g_world = 0;
 bool g_hubRegistered = false;
-bool g_watchRegistered = false;
-bool g_watchSettled = false;
-int  g_watchTries = 0;
-constexpr int kMaxWatchTries = 600;   // one policy for a watch the gate has not taken yet: asked each tick, a bounded number of times
+bool g_watchTried = false;
 
 // HOST: a joiner whose replay waits for the scan index to be current for this world (the index's own pass-complete event
 // ends the wait), and whether any slot is owed work (the replay or a send the transport refused) this tick.
@@ -523,23 +520,17 @@ void OnCheckPickupPost(const sg::Call& c) {
     if (!key.empty()) MarkDirty(key);
 }
 
-void SettleWatch() {
-    if (g_watchSettled) return;
-    if (!g_watchRegistered) {
-        g_watchRegistered = sg::WatchName(kRowCheckPickup, kTagCheckPickup, nullptr, &OnCheckPickupPost);
-        if (!g_watchRegistered) {
-            if (++g_watchTries < kMaxWatchTries) return;
-            g_watchSettled = true;
-            UE_LOGE("garbage_bin: the script-body gate took no watch on %ls::%ls in %d tries -- the host's containers are not "
-                    "announced for the rest of this process", kRowCheckPickup.Class(), kRowCheckPickup.Name(), kMaxWatchTries);
-            return;
-        }
-    }
-    g_watchSettled = true;
-    if (sg::NameWatchLive(kRowCheckPickup, kTagCheckPickup))
+// One attempt, settled at the call: a refusal is final for the process, and a dead watch is said at once.
+void RegisterWatch() {
+    if (g_watchTried) return;
+    g_watchTried = true;
+    if (!sg::WatchName(kRowCheckPickup, kTagCheckPickup, nullptr, &OnCheckPickupPost))
+        UE_LOGE("garbage_bin: the script-body gate took no watch on %ls::%ls -- the host's containers are not announced for "
+                "the rest of this process", kRowCheckPickup.Class(), kRowCheckPickup.Name());
+    else if (sg::NameWatchLive(kRowCheckPickup, kTagCheckPickup))
         UE_LOGI("garbage_bin: the containers' checkPickup is watched");
     else
-        UE_LOGE("garbage_bin: the watch on %ls settled dead -- the host's containers are not announced for the rest of "
+        UE_LOGE("garbage_bin: the watch on %ls is dead -- the host's containers are not announced for the rest of "
                 "this process", kRowCheckPickup.Name());
 }
 
@@ -688,7 +679,7 @@ void Install(coop::net::Session* session) {
 void Tick() {
     SweepAssemblies();
     if (!EnsureResolved()) return;
-    SettleWatch();
+    RegisterWatch();
     coop::net::Session* s = Live();
     if (!s) return;
     SyncWorld();

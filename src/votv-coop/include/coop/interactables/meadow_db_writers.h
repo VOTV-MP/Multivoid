@@ -11,13 +11,9 @@
 
 namespace coop::meadow_db_writers {
 
-// Register the watches, once a process: the entry and the exit the lane runs around each writer's body.
-// False when one was refused (said); asked again at the next session's install.
+// Register the watches, once a process: the entry and the exit the lane runs around each writer's body. Each settles
+// at the call and the outcome is said there. False when one was refused (said); asked again at the next session's
+// install.
 bool Watch(ue_wrap::script_gate::PreFn pre, ue_wrap::script_gate::PostFn post);
-
-// Asked until true: whether the gate has settled every name watch. A watch refused at registration or dead
-// in a full table never goes live, and asking after that would walk the gate's table every tick; a writer
-// still waiting for its name is not dead yet. At true each unwatched writer has been named once.
-bool Settle();
 
 }  // namespace coop::meadow_db_writers

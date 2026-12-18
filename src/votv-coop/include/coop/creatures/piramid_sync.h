@@ -35,8 +35,7 @@ inline constexpr size_t kBrainRowCount = 4;
 // watch of a class's own body when the class loads, so nothing waits on a pyramid. Idempotent. Game thread.
 void Install(coop::net::Session* session);
 
-// Drive the watches' name resolve until each is live (said once): the gate's own settle. Every gameplay tick; a flag test
-// once they are.
+// Read the watches each tick until every one is live (said once); a flag test once they are.
 void Tick();
 
 // CLIENT, game thread, as a world-actor mirror finishes materialising (after its BeginPlay, and after the

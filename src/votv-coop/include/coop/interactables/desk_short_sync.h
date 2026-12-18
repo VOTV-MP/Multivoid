@@ -26,7 +26,7 @@ namespace coop::desk_short_sync {
 // Store the session and register the watch on shortCircuit, once for the process. Idempotent; called every load tick.
 void Install(coop::net::Session* session);
 
-// Resolve the watch's names until it settles (a dead one is said in one ERROR). Host: serve each sender's queued requests
+// Host: serve each sender's queued requests
 // at its budget. Client: send its pending ask, age out an ask nothing answered, and apply a held state once the desk
 // resolves. Game thread.
 void Tick();

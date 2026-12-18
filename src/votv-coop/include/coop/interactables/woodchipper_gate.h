@@ -36,7 +36,7 @@ namespace coop::woodchipper_gate {
 // registration (script_gate::WatchName). Any thread.
 void Install(coop::net::Session* session);
 
-// Once the registered watches have all settled (their names resolved, the class asked), a row that settled dead is said
+// Once the watches are registered, a row that is dead is said
 // in one WARN, naming what a client chipper will then run on its own. A settled gate asks nothing. Game thread, from the
 // chipper lane's tick (coop/interactables/woodchipper_sync).
 void SettleWatches();

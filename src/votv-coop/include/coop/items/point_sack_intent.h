@@ -21,10 +21,8 @@ struct PointSackRedeemPayload;
 
 namespace coop::point_sack_intent {
 
+// Registers the gate watch, once; it settles at the call. Game thread.
 void Install(coop::net::Session* session);
-
-// Settles the gate watch; game thread.
-void Tick();
 
 // HOST: a client's request. Game thread.
 void OnRedeem(coop::net::Session& session, const coop::net::PointSackRedeemPayload& payload, uint8_t senderSlot);

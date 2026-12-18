@@ -320,7 +320,7 @@ void Tick(coop::net::Session* session) {
     }
     // The watching peer arms at its own join's end, or at once on a host (its world is up), and runs
     // the hand's unstick once, before the acting peer pries (the join arm has nothing left to refuse),
-    // and only once the hint count is live: a name watch is inert until its name resolves.
+    // and only once the hint count is live: a name watch intercepts from its registration.
     if (!g_watchArmed) {
         if (!coop::roster::LocalIsHost() &&
             (!coop::net_pump::HasAnnouncedWorldReady() ||

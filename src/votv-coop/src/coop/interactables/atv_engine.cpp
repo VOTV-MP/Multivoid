@@ -36,7 +36,6 @@ UE_FACT_FN(kRowDismount, "atv_engine", L"ATV_C", L"dismount", Declared);
 constexpr int kTag = 0x41454E47;   // 'AENG'
 
 bool g_watchRegistered = false;
-bool g_watchSettled = false;
 bool g_dismountOfLocal = false;    // the PRE's read for its POST (the body does not re-enter itself)
 
 // The one rule: this peer's copy sounds the engine while the table names another peer in the driver's seat and this peer's
@@ -137,13 +136,8 @@ void InstallEngineSound() {
     g_watchRegistered = sg::WatchName(kRowDismount, kTag, &OnDismountPre, &OnDismountPost);
     if (!g_watchRegistered)
         UE_LOGE("atv_engine: the watch on ATV_C::dismount did not register -- a seat yielded here leaves the engine silent");
-}
-
-void SettleEngineWatch() {
-    if (g_watchSettled || !g_watchRegistered) return;
-    g_watchSettled = true;
-    if (!sg::NameWatchLive(kRowDismount, kTag))
-        UE_LOGW("atv_engine: the watch on ATV_C::dismount settled dead -- a seat yielded here leaves the engine silent");
+    else if (!sg::NameWatchLive(kRowDismount, kTag))
+        UE_LOGW("atv_engine: the watch on ATV_C::dismount is dead -- a seat yielded here leaves the engine silent");
 }
 
 // The drive sound follows the driver's throttle held without the brake (the game's isDrive, ATV.cpp:4229-4274), on a copy

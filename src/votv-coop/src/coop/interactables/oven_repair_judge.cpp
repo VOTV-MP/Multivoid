@@ -59,7 +59,6 @@ uint64_t g_nextActionSayMs = 0;
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 bool g_watchAsked = false;
-bool g_settled = false;
 Stats g_stats{};
 
 uint64_t NowMs() {
@@ -278,18 +277,13 @@ void Install(coop::net::Session* session) {
     if (!sg::WatchName(kRowFix, kTagFix, &OnFixPre, nullptr))
         UE_LOGE("oven_repair_judge: the script gate refused the watch on fix -- for the rest of this process a client's "
                 "oven repair runs on its copy alone");
+    else if (sg::NameWatchLive(kRowFix, kTagFix))
+        UE_LOGI("oven_repair_judge: the repair gate is live");
+    else
+        UE_LOGE("oven_repair_judge: the repair gate is dead (its name did not mint, or its class lacks it)");
 }
 
 void Tick(coop::net::Session& session) {
-    if (!g_settled && g_watchAsked) {
-        if (sg::NameWatchLive(kRowFix, kTagFix)) {
-            g_settled = true;
-            UE_LOGI("oven_repair_judge: the repair gate is live");
-        } else {
-            g_settled = true;
-            UE_LOGE("oven_repair_judge: the repair gate is dead (refused, or resolved into a full table)");
-        }
-    }
     if (!session.running() || session.role() != coop::net::Role::Host) return;
     for (uint8_t slot = 1; slot < coop::net::kMaxPeers; ++slot) {
         g_slots[slot].queue.Serve(kBudget, NowMs, [&](Item& it) {

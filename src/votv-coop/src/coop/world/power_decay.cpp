@@ -26,7 +26,6 @@ constexpr int kTag = 0x50474454;  // 'PGDT'
 std::atomic<coop::net::Session*> g_session{nullptr};
 uint64_t g_refused = 0, g_ran = 0;
 bool g_registered = false;
-bool g_settled = false;
 
 // [dev] power_decay_drill: `watch` says every tick's verdict and ends on the client's second tick; `red` lets a
 // client's tick run, the negative control.
@@ -68,17 +67,10 @@ void Install(coop::net::Session* session) {
     if (!sg::WatchName(kRowTimerTransformers, kTag, &OnTickPre, nullptr))
         UE_LOGE("power_decay: the script-body gate refused the watch on %ls::%ls -- each peer rolls its own wear",
                 kRowTimerTransformers.Class(), kRowTimerTransformers.Name());
-}
-
-void Tick() {
-    if (g_settled || !g_registered) return;
-    if (sg::NameWatchLive(kRowTimerTransformers, kTag)) {
-        g_settled = true;
+    else if (sg::NameWatchLive(kRowTimerTransformers, kTag))
         UE_LOGI("power_decay: the decay tick's gate is live");
-    } else {
-        g_settled = true;
+    else
         UE_LOGE("power_decay: the decay tick's gate is dead -- each peer rolls its own wear");
-    }
 }
 
 void OnDisconnect() {

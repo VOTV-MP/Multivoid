@@ -25,9 +25,6 @@ namespace coop::toggle_verbs {
 // thread.
 void Install(coop::net::Session* session);
 
-// Settles the watches and says once when they are live. Game thread, once per pump tick.
-void Tick();
-
 // The session ended: each row's edge count, with one summary line.
 void OnDisconnect();
 

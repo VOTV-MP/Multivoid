@@ -44,7 +44,7 @@ namespace coop::hook_constraint {
 // watch is asked about from Tick until the gate has resolved its name. Idempotent. Game thread.
 void Install(coop::net::Session* session);
 
-// Ask the gate to resolve the watch's name until it is live or dead. A no-op once it has settled.
+// Register the watch once the gate is up and say once whether it is live or dead. A no-op once it has.
 // Game thread, from the lane's tick.
 void Tick();
 

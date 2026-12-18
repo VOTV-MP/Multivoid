@@ -55,7 +55,6 @@ constexpr uint64_t kAskAgeMs = 10000;
 
 std::atomic<N::Session*> g_session{nullptr};
 bool g_watched = false;    // the watch is registered (it lives for the process: it is keyed on names)
-bool g_settled = false;    // its names resolved, and a dead one said
 bool g_applying = false;   // OnState's own call of shortCircuit is running: its edge is the host's, not a liquid's
 bool g_preKnown = false;   // the pre read the flag
 bool g_preShorting = false;
@@ -259,14 +258,11 @@ void Install(N::Session* session) {
     static bool sSaid = false;
     if (!g_watched && !sSaid) UE_LOGE("desk_short: the watch on the desk's shortCircuit was refused -- retried each tick");
     sSaid = !g_watched;
+    if (g_watched && !sg::NameWatchLive(kRowShort, kTagShort))
+        UE_LOGE("desk_short: the watch on the desk's shortCircuit is dead -- a short reaches no other peer");
 }
 
 void Tick() {
-    if (g_watched && !g_settled) {
-        g_settled = true;
-        if (!sg::NameWatchLive(kRowShort, kTagShort))
-            UE_LOGE("desk_short: the watch on the desk's shortCircuit is dead -- a short reaches no other peer");
-    }
     N::Session* s = Live();
     if (!s) return;
     if (s->role() == N::Role::Host) {

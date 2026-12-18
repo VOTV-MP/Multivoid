@@ -311,7 +311,7 @@ void Install(coop::net::Session* s) {
                         kMaxResolveTries);
             }
         }
-        // WatchName returns at registration; the watch intercepts only once its name resolved.
+        // WatchName settles at registration; the watch intercepts from the call.
         if (g_captureRegistered) {
             if (SG::NameWatchLive(kRowCaptureBeginPlay, kTagCapture)) {
                 g_captureInstalled = true;

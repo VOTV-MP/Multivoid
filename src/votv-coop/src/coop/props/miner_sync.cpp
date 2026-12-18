@@ -46,7 +46,6 @@ constexpr uint8_t kActionClaim = 4;  // EInteractionActions: the rig's claim
 
 N::Session* g_session = nullptr;
 bool g_watched = false;
-bool g_settled = false;
 bool g_taken[4] = {};  // tick, use, action, fire: whether the gate took the watch
 
 // A use on the client's copy, between its start and its end: the rig and its numbers before, and the item the hand held.
@@ -157,6 +156,9 @@ bool IsClient() { return g_session && g_session->running() && g_session->role() 
 
 }  // namespace detail
 
+// A refused watch is dead at once; an accepted one is live when the gate says so.
+static bool WatchLive(int i, const ue_wrap::facts::Function& row, int tag) { return g_taken[i] && sg::NameWatchLive(row, tag); }
+
 void Install(coop::net::Session* session) {
     g_session = session;
     detail::RegisterRecordGate();
@@ -169,21 +171,16 @@ void Install(coop::net::Session* session) {
     if (!g_taken[0] || !g_taken[1] || !g_taken[2] || !g_taken[3])
         UE_LOGE("miner_sync: a watch was refused (tick=%d use=%d action=%d fire=%d)", g_taken[0] ? 1 : 0, g_taken[1] ? 1 : 0,
                 g_taken[2] ? 1 : 0, g_taken[3] ? 1 : 0);
-}
-
-// A refused watch is dead at once; an accepted one is live when the gate says so.
-static bool WatchLive(int i, const ue_wrap::facts::Function& row, int tag) { return g_taken[i] && sg::NameWatchLive(row, tag); }
-
-void Tick() {
-    M::ResolveNames();
-    if (detail::IsHost()) detail::FlushOwed();
-    if (!g_watched || g_settled) return;
-    g_settled = true;
     const bool t = WatchLive(0, kRowTick, kTagTick), u = WatchLive(1, kRowUse, kTagUse),
                a = WatchLive(2, kRowAction, kTagAction), f = WatchLive(3, kRowFire, kTagFire);
     if (t && u && a && f) UE_LOGI("miner_sync: the watches on prop_miner_C's tick, use, actions and fire are live");
     else UE_LOGE("miner_sync: a watch is dead (tick=%d use=%d action=%d fire=%d) -- a client's rig runs its own", t ? 1 : 0,
                  u ? 1 : 0, a ? 1 : 0, f ? 1 : 0);
+}
+
+void Tick() {
+    M::ResolveNames();
+    if (detail::IsHost()) detail::FlushOwed();
 }
 
 void OnBound(uint32_t eid, void* actor) {

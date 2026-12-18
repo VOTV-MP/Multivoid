@@ -42,9 +42,6 @@ bool HeldWantOfDoor(void* door, void*& cremator, bool& wantOn);
 // refused is final for the process and said once. Game thread.
 void Install(coop::net::Session* session);
 
-// Settles the watches and says once when all are live. Game thread, once per pump tick.
-void Tick();
-
 // The session ended: the wants and counters, with one summary line.
 void OnDisconnect();
 

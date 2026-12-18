@@ -531,7 +531,7 @@ void Install(coop::net::Session* session) {
 
 void Tick() {
     RetryParked();
-    // The names resolve on a game-thread task the registration posted; the poll of the gate's table runs once a second
+    // The poll of the gate's table runs once a second
     // until the watch is live or dead, not every tick.
     static uint64_t sSettleTryAt = 0;
     const uint64_t tickNow = ::GetTickCount64();

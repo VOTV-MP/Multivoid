@@ -524,7 +524,7 @@ void RegisterOnce() {
     }
 }
 
-// Until both watches settle, each tick resolves the pending names and asks the two rows; a watch that settled dead (its class
+// Until both watches settle, each tick asks the two rows; a watch that settled dead (its class
 // declares no such function) is said once, and ends the asking as a live one does.
 void SettleWatches() {
     if (g_settled || g_regOutlets != Reg::Registered || g_regFuelUp != Reg::Registered) return;

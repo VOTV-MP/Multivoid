@@ -72,7 +72,6 @@ constexpr uint64_t kRefusalSayMs    = 10000;
 std::atomic<coop::net::Session*> g_session{nullptr};
 enum class Reg : uint8_t { Pending, Registered, Refused };
 Reg  g_reg[kWatchCount] = {};
-bool g_settled = false;
 
 uint64_t g_sent = 0, g_ran = 0, g_denied = 0, g_worldRefused = 0;
 uint64_t g_loadNative = 0;  // a client's calls run natively as its own world's load (IsInAnnouncedWorld)
@@ -370,8 +369,10 @@ void OnVerbPost(const sg::Call& call) {
 }
 
 void RegisterWatches() {
+    bool fresh = false;
     for (int i = 0; i < kWatchCount; ++i) {
         if (g_reg[i] != Reg::Pending) continue;
+        fresh = true;
         if (sg::WatchName(*kWatches[i].row, kWatches[i].tag, &OnVerbPre, kWatches[i].post ? &OnVerbPost : nullptr)) {
             g_reg[i] = Reg::Registered;
             continue;
@@ -379,6 +380,18 @@ void RegisterWatches() {
         g_reg[i] = Reg::Refused;
         UE_LOGE("[KEYPAD-VERB] the script-body gate refused the watch on '%ls' -- for the rest of this process "
                 "the keypad lane cannot see that verb", kWatches[i].row->Name());
+    }
+    if (!fresh) return;
+    int live = 0;
+    for (int i = 0; i < kWatchCount; ++i) {
+        if (g_reg[i] == Reg::Registered && sg::NameWatchLive(*kWatches[i].row, kWatches[i].tag)) ++live;
+    }
+    if (live == kWatchCount) {
+        UE_LOGI("[KEYPAD-VERB] the keypad verb gates are live: inputNumber, open, open2, reset, falseEnterEvent, "
+                "setActive, playerAnykey");
+    } else {
+        UE_LOGE("[KEYPAD-VERB] %d of %d keypad verb gates are dead (refused, or minted into a full table) -- "
+                "the keypad lane cannot see those verbs", kWatchCount - live, kWatchCount);
     }
 }
 
@@ -390,22 +403,6 @@ void Install(coop::net::Session* session) {
 }
 
 void Tick(coop::net::Session& session) {
-    if (!g_settled) {
-        int live = 0, pending = 0;
-        for (int i = 0; i < kWatchCount; ++i) {
-            if (g_reg[i] == Reg::Pending) ++pending;
-            else if (g_reg[i] == Reg::Registered && sg::NameWatchLive(*kWatches[i].row, kWatches[i].tag)) ++live;
-        }
-        if (live == kWatchCount) {
-            g_settled = true;
-            UE_LOGI("[KEYPAD-VERB] the keypad verb gates are live: inputNumber, open, open2, reset, falseEnterEvent, "
-                    "setActive, playerAnykey");
-        } else if (pending == 0) {
-            g_settled = true;
-            UE_LOGE("[KEYPAD-VERB] %d of %d keypad verb gates are dead (refused, or resolved into a full table) -- "
-                    "the keypad lane cannot see those verbs", kWatchCount - live, kWatchCount);
-        }
-    }
     if (!session.running() || session.role() != coop::net::Role::Host) return;
     for (uint8_t slot = 1; slot < coop::net::kMaxPeers; ++slot) {
         Slot& sl = g_slots[slot];

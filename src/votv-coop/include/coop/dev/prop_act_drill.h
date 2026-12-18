@@ -366,7 +366,7 @@ void ClientReset();
 
 // What the honest rows need of the engine (prop_act_drill_honest.cpp). The hint watch tells a full inventory's refusal
 // ("Not enough space") from any other game hint.
-bool HintWatchLive();   // registered and its names resolved; a tick drives the resolve
+bool HintWatchLive();   // registered and live
 void HintWatchOff();    // retired when the phase ends: a live name watch costs every script call
 void ClearHint();
 bool HintSeen();        // the hint was shown since ClearHint

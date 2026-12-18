@@ -24,8 +24,8 @@ struct PackTrashIntentPayload;
 
 namespace coop::pack_trash_intent {
 
-// Watch the hand-use verb (client) and cache the session. Idempotent; retried until the gate's
-// name resolves. Game thread.
+// Watch the hand-use verb (client) and cache the session. Idempotent; retried while the gate
+// refuses. Game thread.
 void Install(coop::net::Session* session);
 
 // Per pump tick: keep the gate enabled for this session, consume the tools this peer's own presses

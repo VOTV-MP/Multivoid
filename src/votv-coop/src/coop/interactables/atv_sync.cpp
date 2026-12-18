@@ -511,7 +511,6 @@ void Tick() {
     g_blockRefusals.Flush(std::chrono::steady_clock::now());
     if (!A::EnsureResolved()) return;
     RegisterWithScanHub();  // safety net for any order where Tick precedes Install
-    SettleEngineWatch();
     if (!IndexCurrent()) return;  // index belongs to a dead world -- wait for the hub's next pass
     auto* s = g_session.load(std::memory_order_acquire);
 

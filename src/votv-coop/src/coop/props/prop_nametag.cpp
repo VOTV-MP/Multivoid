@@ -60,8 +60,7 @@ constexpr size_t   kMaxTagChars = coop::net::kPropNametagMaxChars;
 constexpr uint8_t  kAuthorHost  = 0;
 
 std::atomic<coop::net::Session*> g_session{nullptr};
-bool g_watchRegistered = false;
-bool g_watchSettled = false;
+bool g_watchTried = false;  // the one attempt at the watch, made at Install
 
 // CLIENT: the request in flight -- the prop's key and the item in hand the host's answer spends. Released by the host's
 // tag for it (OnPublish), its refusal (OnRefused) or the session's end: every request the host reads is answered.
@@ -598,6 +597,16 @@ void PruneTagged() {
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
     coop::hand_item::SubscribeHandApplied(&OnHandApplied);
+    if (g_watchTried) return;
+    g_watchTried = true;
+    if (!sg::WatchName(kRowHandUse, kTag, &OnUsePre, &OnUsePost))
+        UE_LOGE("prop_nametag: the gate took no watch on %ls -- a tag stays on the screen that applied it",
+                kRowHandUse.Name());
+    else if (sg::NameWatchLive(kRowHandUse, kTag))
+        UE_LOGI("prop_nametag: the watch on %ls is live", kRowHandUse.Name());
+    else
+        UE_LOGE("prop_nametag: the watch on %ls is dead -- a tag stays on the screen that applied it",
+                kRowHandUse.Name());
 }
 
 void Tick() {
@@ -605,22 +614,6 @@ void Tick() {
     RetryUnbound();
     RetryJoinTags();
     PruneTagged();
-    if (g_watchSettled) return;
-    if (!g_watchRegistered) {
-        g_watchRegistered = sg::WatchName(kRowHandUse, kTag, &OnUsePre, &OnUsePost);
-        if (!g_watchRegistered) {
-            g_watchSettled = true;
-            UE_LOGE("prop_nametag: the gate took no watch on %ls -- a tag stays on the screen that applied it",
-                    kRowHandUse.Name());
-            return;
-        }
-    }
-    g_watchSettled = true;
-    if (sg::NameWatchLive(kRowHandUse, kTag))
-        UE_LOGI("prop_nametag: the watch on %ls is live", kRowHandUse.Name());
-    else
-        UE_LOGE("prop_nametag: the watch on %ls settled dead -- a tag stays on the screen that applied it",
-                kRowHandUse.Name());
 }
 
 void OnChunk(coop::net::Session& session, const coop::net::BlobChunkPayload& chunk, int senderPeerSlot) {

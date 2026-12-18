@@ -23,11 +23,9 @@ namespace coop::oven_progress_sync {
 // Idempotent: caches `session`.
 void Install(coop::net::Session* session);
 
-// Per net-pump pass: settles the watch on the repair screen's upd(). Nothing is polled. The game calls
-// upd() right after each bool it writes, and the watch sends the new mask; the ovens are the oven
-// lane's index (coop/interactables/interactable_sync), whose rebuild places a mask that arrived before
-// its oven was indexed. Game thread.
-void Tick();
+// Nothing is polled. The game calls upd() right after each bool it writes, and the watch sends the new mask; the
+// ovens are the oven lane's index (coop/interactables/interactable_sync), whose rebuild places a mask that arrived
+// before its oven was indexed.
 
 // OvenProgressState from the wire (router: event_dispatch_signal.cpp), as a CLIENT takes it: the host's record. On the host a
 // client's mask is routed to the judge instead (coop/interactables/oven_repair_judge), never to this.

@@ -96,7 +96,7 @@ void OnPost(const sg::Call& c) {
     }
 }
 
-// Registered once, then asked each tick until the gate's name resolves.
+// Registered once, then read each tick.
 bool WatchLive() {
     if (!g_watching) g_watching = sg::WatchName(kRowGraph, kTagGraph, &OnPre, &OnPost);
     return g_watching && sg::NameWatchLive(kRowGraph, kTagGraph);

@@ -90,7 +90,7 @@ void OnFirePost(const SG::Call& c) {
 }
 
 // Registered under the install policy of the drill's other watch: a refused registration is retried each second, 30
-// times, then the watch is dead for good; the name resolves on the game thread.
+// times, then the watch is dead for good; its name mints at the registration.
 void EnsureWatch() {
     if (g_dead || g_live) return;
     if (!g_watched && Clock::now() >= g_nextWatch) {

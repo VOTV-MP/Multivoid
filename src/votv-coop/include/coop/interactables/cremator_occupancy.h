@@ -19,7 +19,7 @@ using OverlapFn = void (*)(void* cremator, void* other);
 // its next tick; true once the listener is in and the watch is registered.
 bool AddListener(OverlapFn fn);
 
-// Whether the watch on the cremator's begin-overlap is live: registered and its names resolved, so the script gate
+// Whether the watch on the cremator's begin-overlap is live: registered and live, so the script gate
 // really will deliver. AddListener answers true the moment it registers; a verb that must be able to SEE a landing asks
 // this before it moves anybody.
 bool WatchLive();

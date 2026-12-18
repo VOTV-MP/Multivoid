@@ -40,7 +40,6 @@ constexpr auto kRetry = std::chrono::seconds(1);
 std::atomic<coop::net::Session*> g_session{nullptr};
 bool g_watched = false;
 bool g_refusedWatch = false;
-bool g_settled = false;
 
 // HOST: the dishes whose code the rollover rewrote since the last send, and the joiners owed a set.
 uint64_t g_marked = 0;
@@ -211,19 +210,15 @@ void Install(coop::net::Session* session) {
     if (!g_watched) {
         g_refusedWatch = true;
         UE_LOGE("dish_hashcode_sync: the gate refused the generteHashcode watch -- the codes do not cross");
+    } else if (sg::NameWatchLive(kRowGenerteHashcode, kTagRoll)) {
+        UE_LOGI("dish_hashcode_sync: generteHashcode is watched -- a host sends the codes, a client "
+                "refuses its own");
+    } else {
+        UE_LOGE("dish_hashcode_sync: the generteHashcode watch is dead -- the codes do not cross");
     }
 }
 
 void Tick() {
-    // Said once, live or dead, when the watch is first seen taken.
-    if (!g_settled && g_watched) {
-        g_settled = true;
-        if (sg::NameWatchLive(kRowGenerteHashcode, kTagRoll))
-            UE_LOGI("dish_hashcode_sync: generteHashcode is watched -- a host sends the codes, a client "
-                    "refuses its own");
-        else
-            UE_LOGE("dish_hashcode_sync: the generteHashcode watch is dead -- the codes do not cross");
-    }
     if (auto* s = SessionIf(coop::net::Role::Host)) TickHost(s);
     else if (SessionIf(coop::net::Role::Client)) TickClient();
 }

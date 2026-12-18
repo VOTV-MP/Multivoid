@@ -71,7 +71,7 @@ constexpr float kReachCm = 400.f;
 constexpr uint64_t kGapMs = 500;
 
 N::Session* g_session = nullptr;
-bool g_watched = false, g_settled = false;
+bool g_watched = false;
 bool g_noCraftWatch = false, g_noAddWatch = false, g_noHintWatch = false;   // a watch the gate refused at Install
 uint64_t g_lastAt[N::kMaxPeers] = {};
 uint32_t g_asked = 0, g_taken = 0, g_refused = 0;
@@ -328,16 +328,13 @@ void Install(N::Session* session) {
     g_noHintWatch = !sg::WatchName(kRowAddHint, kTagHint, &OnHintPre, nullptr);
     if (g_noHintWatch)
         UE_LOGE("craft_sync: the watch on addHint was refused -- a recipe the host's save learned shows its hint here too");
+    const bool live = !g_noCraftWatch && !g_noAddWatch && !g_noHintWatch && sg::NameWatchLive(kRowCraft, kTag) &&
+                      sg::NameWatchLive(kRowAddRecipe, kTagRecipe) && sg::NameWatchLive(kRowAddHint, kTagHint);
+    if (live) UE_LOGI("craft_sync: the watches on the workbench's craft, the learned recipes and the hint are live");
+    else UE_LOGE("craft_sync: a craft watch is not live -- a client's craft or a learned recipe stays on one machine");
 }
 
 void Tick() {
-    if (g_watched && !g_settled) {
-        g_settled = true;
-        const bool live = !g_noCraftWatch && !g_noAddWatch && !g_noHintWatch && sg::NameWatchLive(kRowCraft, kTag) &&
-                          sg::NameWatchLive(kRowAddRecipe, kTagRecipe) && sg::NameWatchLive(kRowAddHint, kTagHint);
-        if (live) UE_LOGI("craft_sync: the watches on the workbench's craft, the learned recipes and the hint are live");
-        else UE_LOGE("craft_sync: a craft watch is not live -- a client's craft or a learned recipe stays on one machine");
-    }
     InstallSoundHook();
 }
 

@@ -122,15 +122,16 @@ const Watch kWatches[kRowCount] = {
     { &kRowTimer, kTagTimer, &OnTimerPre },
 };
 
-// Each watch registers once: a refusal (a full gate table) is final, and said once. The set settles once every watch is live,
-// or once no name is left to resolve and the rest are dead for good.
+// Each watch registers once: a refusal (a full gate table) is final, and said once. The set's outcome is said at the
+// registration.
 enum class Reg : uint8_t { Pending, Registered, Refused };
 Reg  g_reg[kRowCount] = {};
-bool g_settled = false;
 
 void RegisterWatches() {
+    bool fresh = false;
     for (int i = 0; i < kRowCount; ++i) {
         if (g_reg[i] != Reg::Pending) continue;
+        fresh = true;
         if (sg::WatchName(*kWatches[i].row, kWatches[i].tag, kWatches[i].pre, nullptr)) {
             g_reg[i] = Reg::Registered;
             continue;
@@ -139,6 +140,15 @@ void RegisterWatches() {
         UE_LOGE("bury: the script-body gate refused the watch on '%ls' of '%ls' -- for the rest of this process a client's game "
                 "mints mounds there", kWatches[i].row->Name(), kWatches[i].row->Class());
     }
+    if (!fresh) return;
+    int live = 0;
+    for (int i = 0; i < kRowCount; ++i)
+        if (g_reg[i] == Reg::Registered && sg::NameWatchLive(*kWatches[i].row, kWatches[i].tag)) ++live;
+    if (live == kRowCount)
+        UE_LOGI("bury: the client choke's gates are live: a mound's BeginPlay and tick, a goreSlither mound's tick, the spawner's timer");
+    else
+        UE_LOGE("bury: %d of %d client choke gates are dead (refused, or minted into a full table) -- a client's game mints "
+                "mounds there", kRowCount - live, kRowCount);
 }
 
 // A process that hosts after it joined: its host has no use for the client's rows, so the gate does not run them on every mound's
@@ -148,7 +158,6 @@ void RetireWatches() {
         if (g_reg[i] != Reg::Registered) continue;
         sg::UnwatchName(*kWatches[i].row, kWatches[i].tag, kWatches[i].pre, nullptr);
         g_reg[i] = Reg::Pending;
-        g_settled = false;
     }
 }
 
@@ -186,20 +195,6 @@ void Tick() {
     }
     if (!OnClient()) return;
     SayTickRate();
-    if (g_settled) return;
-    int live = 0, pending = 0;
-    for (int i = 0; i < kRowCount; ++i) {
-        if (g_reg[i] == Reg::Pending) ++pending;
-        else if (g_reg[i] == Reg::Registered && sg::NameWatchLive(*kWatches[i].row, kWatches[i].tag)) ++live;
-    }
-    if (live == kRowCount) {
-        g_settled = true;
-        UE_LOGI("bury: the client choke's gates are live: a mound's BeginPlay and tick, a goreSlither mound's tick, the spawner's timer");
-    } else if (pending == 0) {
-        g_settled = true;
-        UE_LOGE("bury: %d of %d client choke gates are dead (refused, or resolved into a full table) -- a client's game mints "
-                "mounds there", kRowCount - live, kRowCount);
-    }
 }
 
 }  // namespace coop::bury_choke

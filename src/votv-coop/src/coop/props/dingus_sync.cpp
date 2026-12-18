@@ -51,7 +51,7 @@ UE_FACT_FN(kRowTouch, "dingus_sync", L"prop_dingus_C", L"touch", Declared);
 constexpr int kTagTouch = 0x44475331;  // 'DGS1'
 
 std::atomic<N::Session*> g_session{nullptr};
-bool g_installed = false, g_watched = false, g_settled = false, g_taken = false, g_subscribed = false;
+bool g_installed = false, g_watched = false, g_taken = false, g_subscribed = false;
 bool g_subscribeSaid = false;  // the full-table error, said once a session
 bool g_catchUp = false;        // the four classes were just found: one pass over the live copies
 
@@ -248,10 +248,6 @@ void DrainBorn(bool catchUp) {
 // ---- the watch's settle --------------------------------------------------------------------------------------------------
 
 void SettleWatch() {
-    if (!g_watched || g_settled) return;
-    g_settled = true;
-    if (g_taken && sg::NameWatchLive(kRowTouch, kTagTouch)) UE_LOGI("dingus_sync: the watch on prop_dingus_C's touch is live");
-    else UE_LOGE("dingus_sync: the watch on prop_dingus_C's touch is dead -- a dingus found on this machine is not shared");
 }
 
 }  // namespace
@@ -353,6 +349,10 @@ void Install(N::Session* session) {
             g_subscribeSaid = true;
             UE_LOGE("dingus_sync: the prop lane's subscriber table is full -- the host's dingi are not read at their birth");
         }
+    }
+    {
+        if (g_taken && sg::NameWatchLive(kRowTouch, kTagTouch)) UE_LOGI("dingus_sync: the watch on prop_dingus_C's touch is live");
+        else UE_LOGE("dingus_sync: the watch on prop_dingus_C's touch is dead -- a dingus found on this machine is not shared");
     }
 }
 

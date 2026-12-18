@@ -51,11 +51,9 @@ const StateWatch kWatches[] = {
 constexpr int kWatchCount = static_cast<int>(sizeof(kWatches) / sizeof(kWatches[0]));
 
 std::atomic<coop::net::Session*> g_session{nullptr};
-// Each watch registers once: a refusal (a full gate table) is final, and said once. The set settles
-// once every watch is live, or once no name is left to resolve and the rest are dead for good.
+// Each watch registers once: a refusal (a full gate table) is final, and said once. Its outcome is said at the registration.
 enum class Reg : uint8_t { Pending, Registered, Refused };
 Reg  g_reg[kWatchCount] = {};
-bool g_settled = false;
 
 uint64_t g_refused = 0, g_edges = 0;
 uint64_t g_loadNative = 0;  // a client's calls run natively as its own world's load (IsInAnnouncedWorld)
@@ -176,8 +174,10 @@ void RegisterWatches() {
             !sg::WatchName(kRowMoveFinishedFunc, kTagFinishSettle, nullptr, &OnMoveFinishedPost))
             UE_LOGW("[DOOR-STATE] the probe's watches on the swing's finish window were refused");
     }
+    bool fresh = false;
     for (int i = 0; i < kWatchCount; ++i) {
         if (g_reg[i] != Reg::Pending) continue;
+        fresh = true;
         if (sg::WatchName(*kWatches[i].row, kWatches[i].tag, kWatches[i].refuseOnClient ? &OnStatePre : nullptr,
                           &OnStatePost)) {
             g_reg[i] = Reg::Registered;
@@ -187,6 +187,17 @@ void RegisterWatches() {
         UE_LOGE("[DOOR-STATE] the script-body gate refused the watch on '%ls' -- for the rest of this process "
                 "the door lane cannot see that verb", kWatches[i].row->Name());
     }
+    if (!fresh) return;
+    int live = 0;
+    for (int i = 0; i < kWatchCount; ++i) {
+        if (g_reg[i] == Reg::Registered && sg::NameWatchLive(*kWatches[i].row, kWatches[i].tag)) ++live;
+    }
+    if (live == kWatchCount) {
+        UE_LOGI("[DOOR-STATE] the door state gates are live: doorOpen, doorClose and the swing's end");
+    } else {
+        UE_LOGE("[DOOR-STATE] %d of %d door state gates are dead (refused, or minted into a full table) -- the "
+                "door lane cannot see those verbs", kWatchCount - live, kWatchCount);
+    }
 }
 
 }  // namespace
@@ -194,23 +205,6 @@ void RegisterWatches() {
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
     RegisterWatches();
-}
-
-void Tick() {
-    if (g_settled) return;
-    int live = 0, pending = 0;
-    for (int i = 0; i < kWatchCount; ++i) {
-        if (g_reg[i] == Reg::Pending) ++pending;
-        else if (g_reg[i] == Reg::Registered && sg::NameWatchLive(*kWatches[i].row, kWatches[i].tag)) ++live;
-    }
-    if (live == kWatchCount) {
-        g_settled = true;
-        UE_LOGI("[DOOR-STATE] the door state gates are live: doorOpen, doorClose and the swing's end");
-    } else if (pending == 0) {
-        g_settled = true;
-        UE_LOGE("[DOOR-STATE] %d of %d door state gates are dead (refused, or resolved into a full table) -- the "
-                "door lane cannot see those verbs", kWatchCount - live, kWatchCount);
-    }
 }
 
 void OnDisconnect() {

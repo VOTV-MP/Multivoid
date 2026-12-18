@@ -74,11 +74,9 @@ constexpr uint64_t kRefusalSayMs = 10000;
 constexpr uint64_t kClientSayMs  = 60000;  // a key's refusal line, once in this long
 
 std::atomic<coop::net::Session*> g_session{nullptr};
-// Each watch registers once: a refusal (a full gate table) is final, and said once. The set settles once every
-// watch is live, or once no name is left to resolve and the rest are dead for good.
+// Each watch registers once: a refusal (a full gate table) is final, and said once. Its outcome is said at the registration.
 enum class Reg : uint8_t { Pending, Registered, Refused };
 Reg  g_reg[kWatchCount] = {};
-bool g_settled = false;
 
 uint64_t g_sent = 0, g_ran = 0, g_converged = 0, g_denied = 0;
 uint64_t g_tickRefused = 0, g_unindexed = 0, g_loadNative = 0;
@@ -343,8 +341,10 @@ sg::Verdict OnPre(const sg::Call& call) {
 }
 
 void RegisterWatches() {
+    bool fresh = false;
     for (int i = 0; i < kWatchCount; ++i) {
         if (g_reg[i] != Reg::Pending) continue;
+        fresh = true;
         if (sg::WatchName(*kWatches[i].row, kWatches[i].tag, &OnPre, nullptr)) {
             g_reg[i] = Reg::Registered;
             continue;
@@ -352,6 +352,17 @@ void RegisterWatches() {
         g_reg[i] = Reg::Refused;
         UE_LOGE("[CAMERA-INTENT] the script-body gate refused the watch on '%ls' -- for the rest of this process "
                 "that camera press runs only where it is made", kWatches[i].row->Name());
+    }
+    if (!fresh) return;
+    int live = 0;
+    for (int i = 0; i < kWatchCount; ++i) {
+        if (g_reg[i] == Reg::Registered && sg::NameWatchLive(*kWatches[i].row, kWatches[i].tag)) ++live;
+    }
+    if (live == kWatchCount) {
+        UE_LOGI("[CAMERA-INTENT] the camera press gates are live: use, light button and cursed tick");
+    } else {
+        UE_LOGE("[CAMERA-INTENT] %d of %d camera press gates are dead (refused, or minted into a full table) "
+                "-- those presses run only where they are made", kWatchCount - live, kWatchCount);
     }
 }
 
@@ -368,21 +379,6 @@ void Install(coop::net::Session* session) {
 }
 
 void Tick(coop::net::Session& session) {
-    if (!g_settled) {
-        int live = 0, pending = 0;
-        for (int i = 0; i < kWatchCount; ++i) {
-            if (g_reg[i] == Reg::Pending) ++pending;
-            else if (g_reg[i] == Reg::Registered && sg::NameWatchLive(*kWatches[i].row, kWatches[i].tag)) ++live;
-        }
-        if (live == kWatchCount) {
-            g_settled = true;
-            UE_LOGI("[CAMERA-INTENT] the camera press gates are live: use, light button and cursed tick");
-        } else if (pending == 0) {
-            g_settled = true;
-            UE_LOGE("[CAMERA-INTENT] %d of %d camera press gates are dead (refused, or resolved into a full table) "
-                    "-- those presses run only where they are made", kWatchCount - live, kWatchCount);
-        }
-    }
     if (!session.running() || session.role() != coop::net::Role::Host) return;
     for (uint8_t slot = 1; slot < coop::net::kMaxPeers; ++slot) {
         Slot& sl = g_slots[slot];

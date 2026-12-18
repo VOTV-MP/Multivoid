@@ -62,7 +62,6 @@ constexpr size_t   kMaxPresses = 64;       // presses held for a sender whose pu
 
 coop::net::Session* g_session = nullptr;
 bool g_watched = false;
-bool g_settled = false;
 
 bool IsHost() { return g_session && g_session->running() && g_session->role() == N::Role::Host; }
 bool IsClient() { return g_session && g_session->running() && g_session->role() == N::Role::Client; }
@@ -427,18 +426,18 @@ void Install(coop::net::Session* session) {
         UE_LOGE("roomba_sync: a watch was refused (tick=%d action=%d pickup=%d use=%d)", t ? 1 : 0, a ? 1 : 0, p ? 1 : 0, u ? 1 : 0);
     if (!coop::prop_element_tracker::SubscribeHostPropExpressed(&OnExpressed))
         UE_LOGE("roomba_sync: the prop lane's subscriber table is full -- the host's cleaners are not announced at their birth");
+    {
+        const bool tl = sg::NameWatchLive(kRowTick, kTagTick), al = sg::NameWatchLive(kRowAction, kTagAction),
+                   pl = sg::NameWatchLive(kRowPickup, kTagPickup), ul = sg::NameWatchLive(kRowUse, kTagUse);
+        if (tl && al && pl && ul) UE_LOGI("roomba_sync: the watches on prop_roomba_C's tick, actions, pickup and use are live");
+        else UE_LOGE("roomba_sync: a watch is dead (tick=%d action=%d pickup=%d use=%d) -- a client's cleaner runs its own, "
+                     "the host publishes no switch", tl ? 1 : 0, al ? 1 : 0, pl ? 1 : 0, ul ? 1 : 0);
+    }
 }
 
 void Tick() {
     if (IsHost()) TickHost();
     else if (IsClient()) AnimateBrushes();
-    if (!g_watched || g_settled) return;
-    g_settled = true;
-    const bool t = sg::NameWatchLive(kRowTick, kTagTick), a = sg::NameWatchLive(kRowAction, kTagAction),
-               p = sg::NameWatchLive(kRowPickup, kTagPickup), u = sg::NameWatchLive(kRowUse, kTagUse);
-    if (t && a && p && u) UE_LOGI("roomba_sync: the watches on prop_roomba_C's tick, actions, pickup and use are live");
-    else UE_LOGE("roomba_sync: a watch is dead (tick=%d action=%d pickup=%d use=%d) -- a client's cleaner runs its own, "
-                 "the host publishes no switch", t ? 1 : 0, a ? 1 : 0, p ? 1 : 0, u ? 1 : 0);
 }
 
 void SendJoinSnapshotForSlot(int slot) {

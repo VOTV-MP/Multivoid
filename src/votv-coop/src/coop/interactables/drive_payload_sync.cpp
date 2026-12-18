@@ -111,7 +111,6 @@ constexpr auto kTakenTtl = std::chrono::seconds(10);
 
 enum class Reg : uint8_t { Pending, Registered, Refused };
 Reg  g_reg = Reg::Pending;
-bool g_settled = false;
 
 // The lane's own write is not a writer: a client does not put it back, the host sends it itself. Restored on every
 // exit, an absorbed fault's unwind included, so a fault inside a write cannot leave every later deviation standing.
@@ -446,19 +445,14 @@ void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
     if (g_reg != Reg::Pending) return;
     g_reg = sg::WatchName(kRowUpd, kTagUpd, nullptr, &OnUpdPost) ? Reg::Registered : Reg::Refused;
+    if (g_reg == Reg::Registered && sg::NameWatchLive(kRowUpd, kTagUpd))
+        UE_LOGI("drive_payload_sync: the watch on prop_drive_C::upd is live");
+    else
+        UE_LOGE("drive_payload_sync: the watch on prop_drive_C::upd is dead -- a drive's row changes cross no peer");
 }
 
 void Tick() {
     auto* s = g_session.load(std::memory_order_acquire);
-    if (!g_settled && g_reg != Reg::Pending) {
-        if (g_reg == Reg::Registered && sg::NameWatchLive(kRowUpd, kTagUpd)) {
-            g_settled = true;
-            UE_LOGI("drive_payload_sync: the watch on prop_drive_C::upd is live");
-        } else {
-            g_settled = true;
-            UE_LOGE("drive_payload_sync: the watch on prop_drive_C::upd is dead -- a drive's row changes cross no peer");
-        }
-    }
     if (!s || !s->connected()) {
         // Outside a session nothing is held by a client; a joiner's seed carries what differs.
         std::lock_guard<std::mutex> lk(g_enrolledMu);

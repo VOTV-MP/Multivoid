@@ -651,7 +651,7 @@ void Install(coop::net::Session* s) {
         }
         anyRegistered = anyRegistered || w.registered;
     }
-    // WatchName returns at registration; the watch intercepts only once its name resolved.
+    // WatchName settles at registration; the watch intercepts from the call.
     if (!anyRegistered) return;
     for (int i = 0; i < kBodies; ++i) {
         Watch& w = g_watch[i];

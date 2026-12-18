@@ -296,7 +296,6 @@ void ServeQueues(coop::net::Session& s) {
 
 enum class Reg : uint8_t { Pending, Registered, Refused };
 Reg  g_reg = Reg::Pending;
-bool g_settled = false;
 
 }  // namespace
 
@@ -331,19 +330,14 @@ void Install(coop::net::Session* session) {
     if (!session || session->role() != coop::net::Role::Client || g_reg != Reg::Pending) return;
     // A client cancels the hit by this watch; the gate refuses a watch it cannot keep for the process.
     g_reg = sg::WatchName(kRowAddDamage, kTag, &OnAddDamagePre, nullptr) ? Reg::Registered : Reg::Refused;
+    if (g_reg == Reg::Registered && sg::NameWatchLive(kRowAddDamage, kTag))
+        UE_LOGI("creature_hit_intent: the watch on addDamage is live");
+    else
+        UE_LOGE("creature_hit_intent: the watch on addDamage is dead -- a client's hit on a host entity reaches "
+                "the host's copy by no route");
 }
 
 void Tick() {
-    if (!g_settled && g_reg != Reg::Pending) {
-        if (g_reg == Reg::Registered && sg::NameWatchLive(kRowAddDamage, kTag)) {
-            g_settled = true;
-            UE_LOGI("creature_hit_intent: the watch on addDamage is live");
-        } else {
-            g_settled = true;
-            UE_LOGE("creature_hit_intent: the watch on addDamage is dead -- a client's hit on a host entity reaches "
-                    "the host's copy by no route");
-        }
-    }
     coop::net::Session* s = LoadSession();
     if (s && s->running() && s->role() == coop::net::Role::Host) ServeQueues(*s);
 }

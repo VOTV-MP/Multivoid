@@ -25,9 +25,6 @@ namespace coop::lightgroup_verbs {
 // Registers the name watch. The per-tick retry pump (subsystems::Install). Game thread.
 void Install(coop::net::Session* session);
 
-// Settles the watch and says once when it is live. Game thread, once per pump tick.
-void Tick();
-
 // The session ended: the counters, with one summary line.
 void OnDisconnect();
 

@@ -24,9 +24,6 @@ namespace coop::door_state_verbs {
 // Registers the three name watches. The per-tick retry pump (subsystems::Install). Game thread.
 void Install(coop::net::Session* session);
 
-// Settles the watches and says once when all are live. Game thread, once per pump tick.
-void Tick();
-
 // The session ended: the counters, with one summary line.
 void OnDisconnect();
 

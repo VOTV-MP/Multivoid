@@ -48,7 +48,7 @@ int g_keptSaid = -1;
 bool g_saidCycleUnreadable = false;
 
 // One name watch and what Tick has said of it. `said`: its state is final and was logged, or the gate refused it
-// and said so. `settled`: the gate's name resolve finished (live, or dead for good). A settled watch is final once
+// and said so. `settled`: the watch was judged (live, or dead for good). A settled watch is final once
 // its class has loaded, because the gate asks the class then and can still kill the watch.
 struct Watch {
     const ue_wrap::facts::Function* row;
@@ -248,7 +248,7 @@ void Tick() {
     }
     if (g_spawnWatch.said && g_removeWatch.said) return;
     if (!g_gateAsked) return;
-    // The class loads lazily: the gate asks it when the class set moves, so the names resolve while a watch is
+    // The class loads lazily: the gate asks it when the class set moves, so the watch is judged while a watch is
     // unsettled and the class judgement runs when the set moved.
     const uint64_t version = ue_wrap::object_index::ClassSetVersion();
     const bool classMoved = !g_seenVersionValid || version != g_seenVersion;

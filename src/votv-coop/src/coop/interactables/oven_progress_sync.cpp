@@ -39,7 +39,6 @@ constexpr int kTagUpd = 0x4F564E01;  // 'OVN' 1
 UE_FACT_FN(kRowBegin, "oven_progress_sync", L"kitchen_C", L"ReceiveBeginPlay", Declared);
 constexpr int kTagBegin = 0x4F564E02;  // 'OVN' 2
 bool g_watched = false;
-bool g_settled = false;
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 
@@ -214,18 +213,12 @@ void Install(coop::net::Session* session) {
     const bool b = sg::WatchName(kRowBegin, kTagBegin, nullptr, &OnBeginPlayPost);
     if (!u || !b)
         UE_LOGE("oven_progress: a watch was refused (screen upd=%d oven begin=%d)", u ? 1 : 0, b ? 1 : 0);
+    else if (sg::NameWatchLive(kRowUpd, kTagUpd) && sg::NameWatchLive(kRowBegin, kTagBegin))
+        UE_LOGI("oven_progress: the watches on the repair screen and the oven's start are live");
+    else
+        UE_LOGE("oven_progress: a watch is dead -- the steps are not kept");
     IS::SetOvenIndexedListener(&OnOvenIndexed);
     ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
-}
-
-void Tick() {
-    auto* s = g_session.load(std::memory_order_acquire);
-    if (!s || !s->running() || !g_watched || g_settled) return;
-    g_settled = true;
-    const bool u = sg::NameWatchLive(kRowUpd, kTagUpd), b = sg::NameWatchLive(kRowBegin, kTagBegin);
-    if (u && b) UE_LOGI("oven_progress: the watches on the repair screen and the oven's start are live");
-    else UE_LOGE("oven_progress: a watch is dead (screen upd=%d oven begin=%d) -- the steps are not kept", u ? 1 : 0,
-                 b ? 1 : 0);
 }
 
 void OnProgress(const coop::net::OvenProgressStatePayload& p, uint8_t senderSlot) {

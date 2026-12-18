@@ -410,7 +410,7 @@ void RunScriptGateDrill() {
         SB::WriteAggregates(base);   // the farm's totals as they were before the drill
     });
 
-    // The class arm, over the world's own ticks: registered, live once both of its names resolve,
+    // The class arm, over the world's own ticks: registered, live once both of its names are judged,
     // counted for three seconds.
     bool watched = false;
     OnGameThread([&] {

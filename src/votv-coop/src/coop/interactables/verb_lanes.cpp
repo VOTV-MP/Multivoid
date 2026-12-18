@@ -55,22 +55,16 @@ void Tick(coop::net::Session& session) {
     coop::eraser_press_intent::Tick(session);  // HOST: run one queued eraser press a tick a client, once its drive is seated
     { ue_wrap::ScopedWalkTimer _w{"sync:door_verb"}; coop::door_verb_intent::Tick(session); }    // HOST: run one queued door verb a tick a client
     { ue_wrap::ScopedWalkTimer _w{"sync:camera_toggle"}; coop::camera_toggle_intent::Tick(session); }  // settle its gates; HOST: run one queued camera request a tick a client
-    coop::door_state_verbs::Tick();     // settle the door state watches
-    coop::lightgroup_verbs::Tick();     // settle the light group watch
-    coop::toggle_verbs::Tick();         // settle the toggle verb watches
     coop::oven_repair_judge::Tick(session);  // settle its gate; HOST: judge one queued oven step or repair a tick a client
     coop::grime_judge::Tick(session);        // settle its destroy hold; HOST: judge a client's queued grime falls up to its budget
-    coop::point_sack_intent::Tick();    // settle the point sack watch
     coop::prop_nametag::Tick();         // settle the nametag watch
     coop::keypad_verbs::Tick(session);  // settle the keypad watches; HOST: run queued keypad intents
     { ue_wrap::ScopedWalkTimer _w{"sync:desk_verb"}; coop::desk_verb_intent::Tick(session); }  // settle its seams; HOST: run one queued desk press a tick a client
     { ue_wrap::ScopedWalkTimer _w{"sync:cord"}; coop::cord_sync::Tick(); }  // settle its watches; HOST: the seed a joiner is owed; CLIENT: retry the parked links
     { ue_wrap::ScopedWalkTimer _w{"sync:coffee"}; coop::coffee_intent::Tick(session); }  // settle its gates; HOST: run one queued coffee press a tick a client
     coop::coffee_state::Tick();         // settle the maker's brew and fill gates
-    coop::cremator_state::Tick();       // settle the cremator's handle gates
     { ue_wrap::ScopedWalkTimer _w{"sync:cremator"}; coop::cremator_intent::Tick(session); }  // settle its gate; HOST: run one queued handle press a tick a client
     { ue_wrap::ScopedWalkTimer _w{"sync:cargo_lift"}; coop::cargo_lift::Tick(session); }  // settle its gate; HOST: run the queued lift presses
-    coop::cremator_client_guard::Tick();  // settle the client guard's gates
 }
 
 void ConnectReplayForSlot(int slot) {

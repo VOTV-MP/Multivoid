@@ -80,11 +80,9 @@ const Row kRows[] = {
 constexpr int kRowCount = static_cast<int>(sizeof(kRows) / sizeof(kRows[0]));
 
 std::atomic<coop::net::Session*> g_session{nullptr};
-// Each watch registers once: a refusal (a full gate table) is final, and said once. The set settles
-// once every watch is live, or once no name is left to resolve and the rest are dead for good.
+// Each watch registers once: a refusal (a full gate table) is final, and said once. Its outcome is said at the registration.
 enum class Reg : uint8_t { Pending, Registered, Refused };
 Reg  g_reg[kRowCount] = {};
-bool g_settled = false;
 uint64_t g_edges[kRowCount] = {};
 
 const Row* RowOf(int tag, int* index) {
@@ -110,8 +108,10 @@ void OnVerbPost(const sg::Call& call) {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
+    bool fresh = false;
     for (int i = 0; i < kRowCount; ++i) {
         if (g_reg[i] != Reg::Pending) continue;
+        fresh = true;
         if (sg::WatchName(*kRows[i].verb, kRows[i].tag, nullptr, &OnVerbPost)) {
             g_reg[i] = Reg::Registered;
             continue;
@@ -120,21 +120,15 @@ void Install(coop::net::Session* session) {
         UE_LOGE("[TOGGLE-VERB] the script-body gate refused the watch on %s -- for the rest of this process that "
                 "lane cannot see it", kRows[i].what);
     }
-}
-
-void Tick() {
-    if (g_settled) return;
-    int live = 0, pending = 0;
+    if (!fresh) return;
+    int live = 0;
     for (int i = 0; i < kRowCount; ++i) {
-        if (g_reg[i] == Reg::Pending) ++pending;
-        else if (g_reg[i] == Reg::Registered && sg::NameWatchLive(*kRows[i].verb, kRows[i].tag)) ++live;
+        if (g_reg[i] == Reg::Registered && sg::NameWatchLive(*kRows[i].verb, kRows[i].tag)) ++live;
     }
     if (live == kRowCount) {
-        g_settled = true;
         UE_LOGI("[TOGGLE-VERB] the toggle verb gates are live: %d of %d", live, kRowCount);
-    } else if (pending == 0) {
-        g_settled = true;
-        UE_LOGE("[TOGGLE-VERB] %d of %d toggle verb gates are dead (refused, or resolved into a full table)",
+    } else {
+        UE_LOGE("[TOGGLE-VERB] %d of %d toggle verb gates are dead (refused, or minted into a full table)",
                 kRowCount - live, kRowCount);
     }
 }

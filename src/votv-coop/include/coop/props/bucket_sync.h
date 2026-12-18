@@ -32,7 +32,7 @@ namespace coop::bucket_sync {
 // Cache the session and register the class gate on a client's drop record. Idempotent.
 void Install(coop::net::Session* session);
 
-// Per gameplay tick: the watches' names resolve until they are live and the death seam is subscribed; the host sends the rows
+// Per gameplay tick: the watches are asked until they are live and the death seam is subscribed; the host sends the rows
 // marked changed.
 void Tick();
 

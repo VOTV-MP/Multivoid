@@ -112,8 +112,8 @@ void Install(coop::net::Session* session) {
         return;
     }
     g_watched.store(true, std::memory_order_release);
-    UE_LOGI("trash_morph_gate: 3/3 trash morph verbs registered by class and name -- live once their names "
-            "resolve (Tick says when)");
+    UE_LOGI("trash_morph_gate: 3/3 trash morph verbs registered by class and name -- live from their registration "
+            "(Tick says so once)");
 }
 
 void Tick() {

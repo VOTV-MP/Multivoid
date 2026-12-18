@@ -18,7 +18,7 @@ namespace coop::explosion_parking {
 // and left out for the process. Game thread, every pump tick.
 void Install(coop::net::Session* s);
 
-// The six watches are installed and their names resolved, so the gate really intercepts. A copy of an explosion
+// The six watches are installed and live, so the gate really intercepts. A copy of an explosion
 // must not begin before this holds.
 bool Live();
 

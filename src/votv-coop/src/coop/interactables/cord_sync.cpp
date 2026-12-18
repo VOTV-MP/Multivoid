@@ -650,7 +650,6 @@ void Install(coop::net::Session* session) {
 }
 
 void Tick() {
-    detail::TickWatches();
     auto* s = detail::Connected();
     if (!s) return;
     if (detail::IsHost(s)) DrainSeeds(s);
