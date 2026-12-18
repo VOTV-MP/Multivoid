@@ -6,12 +6,12 @@
 //           in Roboto; each row's text, font and drawn size logged, a screenshot, the panel removed.
 //   cost    a host in a world, the frame clock uncapped: the frame time (mean, p95; 600 presented frames after a 60-frame
 //           settle) with no plates, 1, 4 and 8 screen-space UMG plates, 1, 4 and 8 world-space UWidgetComponent plates, and
-//           no plates again. world-1 first logs whether a plain component drew before the known workarounds.
+//           no plates again. Each world plate is logged with its render target, blend mode and draw size.
 // The frame clock is the present gap (coop/dev/frame_gaps, as the ragdoll cost arm), the pump's tick being a timer's. The
 // screen plates are placed once per frame from daynightCycle_C::ReceiveTick.
 // It ends on `rig: VERDICT nameplate-probe PASS|INVALID -- <what it read>`: PASS means it ran; INVALID when the frame stays at
-// 60 fps with the cap lifted. DEV-ONLY, default off, and it WRITES: widgets, actors, and the frame limit, vsync, smoothing and
-// fixed frame rate (given back).
+// 60 fps with the cap lifted or a world plate does not draw. DEV-ONLY, default off, and it WRITES: widgets, actors, and the
+// frame limit, vsync, smoothing and fixed frame rate (given back).
 
 #pragma once
 

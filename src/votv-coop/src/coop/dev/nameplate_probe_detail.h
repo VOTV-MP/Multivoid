@@ -6,6 +6,7 @@
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/types.h"
 
+#include <cstddef>
 #include <cstdint>
 
 namespace coop::dev::nameplate_probe::detail {
@@ -41,19 +42,24 @@ struct WorldPlate {
     ue_wrap::CachedObjRef anchor;
     ue_wrap::CachedObjRef comp;
 };
-// `plain` builds the component as a runtime caller gets it with nothing done (no deferred finish, no blend or sidedness
-// write, no tick, no redraw request); otherwise it gets the recipe the first native plate was verified on.
-bool BuildWorldPlate(const ue_wrap::FVector& at, float yawDeg, bool plain, WorldPlate& out);
-// What the recipe does AFTER the component is registered: tick enabled, a render update and a redraw requested, manual redraw
-// off and no redraw interval. Applied to a plain component to see what they change.
-void ApplyDrawWorkarounds(void* comp);
+// The recipe the first native plate was verified on: the component added deferred, blend and sidedness written before it
+// registers, the draw workarounds after (tick enabled, a render update and a redraw requested, manual redraw off, no redraw
+// interval). `extras` then applies that many steps of the ladder of further draw conditions, in order: 1 the component ticks
+// off-screen, 2 it draws at a fixed size instead of its widget's desired size.
+constexpr int kExtraSteps = 2;
+bool BuildWorldPlate(const ue_wrap::FVector& at, float yawDeg, int extras, WorldPlate& out);
 struct RenderState {
     bool readable = false;      // the component's RenderTarget property was found and read
     void* target = nullptr;     // its render target; null until the component has drawn
     void* material = nullptr;   // the material instance it draws the target with
     int blend = -1;             // its BlendMode (0 opaque, 1 masked, 2 transparent), -1 unread
+    int drawW = -1, drawH = -1; // its DrawSize, -1 unread
+    int atDesired = -1;         // bDrawAtDesiredSize, -1 unread
+    int offscreen = -1;         // TickWhenOffscreen, -1 unread
 };
 RenderState ReadRender(void* comp);
+// The state as one log fragment: `RenderTarget=NULL MaterialInstance=set BlendMode=2 DrawSize=0x0 ...`.
+void FormatRender(const RenderState& s, char* out, size_t size);
 void DestroyWorldPlate(WorldPlate& p);
 
 // ---- the frame cap (nameplate_probe_uncap.cpp) -----------------------------------------------------------------------------------

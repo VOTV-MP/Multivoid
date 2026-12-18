@@ -13,6 +13,7 @@
 #include "ue_wrap/engine/umg_build.h"
 
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 
 namespace coop::dev::nameplate_probe::detail {
@@ -49,9 +50,9 @@ bool CallOneValue(void* obj, const wchar_t* cls, const wchar_t* fnName, const vo
 // The UWidgetComponent members the recipe writes, found by reflection once: the profile no longer carries their offsets.
 struct CompProps {
     bool resolved = false;
-    int32_t blend = -1, redrawTime = -1, target = -1, material = -1, translucent = -1, translucentOneSided = -1;
-    int32_t twoSidedOff = -1, desiredOff = -1, manualOff = -1;
-    uint8_t twoSidedMask = 0, desiredMask = 0, manualMask = 0;
+    int32_t blend = -1, redrawTime = -1, target = -1, material = -1, translucent = -1, translucentOneSided = -1, drawSize = -1;
+    int32_t twoSidedOff = -1, desiredOff = -1, manualOff = -1, offscreenOff = -1;
+    uint8_t twoSidedMask = 0, desiredMask = 0, manualMask = 0, offscreenMask = 0;
 };
 CompProps g_props;
 
@@ -63,14 +64,18 @@ bool ResolveProps(void* compCls) {
     p.target = R::FindPropertyOffset(compCls, L"RenderTarget");
     p.material = R::FindPropertyOffset(compCls, L"MaterialInstance");
     p.translucent = R::FindPropertyOffset(compCls, L"TranslucentMaterial");
-    p.translucentOneSided = R::FindPropertyOffset(compCls, L"TranslucentMaterialOneSided");
+    p.translucentOneSided = R::FindPropertyOffset(compCls, L"TranslucentMaterial_OneSided");
     const bool two = R::FindBoolProperty(compCls, L"bIsTwoSided", p.twoSidedOff, p.twoSidedMask);
     const bool desired = R::FindBoolProperty(compCls, L"bDrawAtDesiredSize", p.desiredOff, p.desiredMask);
     const bool manual = R::FindBoolProperty(compCls, L"bManuallyRedraw", p.manualOff, p.manualMask);
+    const bool offscreen = R::FindBoolProperty(compCls, L"bTickWhenOffscreen", p.offscreenOff, p.offscreenMask) ||
+                           R::FindBoolProperty(compCls, L"TickWhenOffscreen", p.offscreenOff, p.offscreenMask);
+    p.drawSize = R::FindPropertyOffset(compCls, L"DrawSize");
     Fact("widget component members: BlendMode=%d RedrawTime=%d RenderTarget=%d MaterialInstance=%d TranslucentMaterial=%d "
-         "OneSided=%d bIsTwoSided=%d%s bDrawAtDesiredSize=%d%s bManuallyRedraw=%d%s",
-         p.blend, p.redrawTime, p.target, p.material, p.translucent, p.translucentOneSided, p.twoSidedOff, two ? "" : "(missing)",
-         p.desiredOff, desired ? "" : "(missing)", p.manualOff, manual ? "" : "(missing)");
+         "OneSided=%d DrawSize=%d bIsTwoSided=%d%s bDrawAtDesiredSize=%d%s bManuallyRedraw=%d%s TickWhenOffscreen=%d%s",
+         p.blend, p.redrawTime, p.target, p.material, p.translucent, p.translucentOneSided, p.drawSize, p.twoSidedOff,
+         two ? "" : "(missing)", p.desiredOff, desired ? "" : "(missing)", p.manualOff, manual ? "" : "(missing)", p.offscreenOff,
+         offscreen ? "" : "(missing)");
     p.resolved = true;
     g_props = p;
     return true;
@@ -148,7 +153,39 @@ bool PlaceOnViewport(void* root, float x, float y) {
     return ue_wrap::Call(root, f);
 }
 
-bool BuildWorldPlate(const FVector& at, float yawDeg, bool plain, WorldPlate& out) {
+namespace {
+
+// What the recipe does AFTER the component is registered: tick enabled, a render update and a redraw requested, manual redraw
+// off and no redraw interval.
+void ApplyDrawWorkarounds(void* comp) {
+    const bool on = true;
+    CallOneValue(comp, P::name::ActorComponentClass, P::name::SetComponentTickEnabledFn, &on, sizeof(on));
+    SetBoolBit(comp, g_props.manualOff, g_props.manualMask, false);
+    if (g_props.redrawTime >= 0) *reinterpret_cast<float*>(static_cast<uint8_t*>(comp) + g_props.redrawTime) = 0.f;
+    for (const wchar_t* name : {P::name::RequestRenderUpdateFn, P::name::RequestRedrawFn}) {
+        void* const c = R::FindClass(P::name::WidgetComponentClass);
+        void* const fn = c ? R::FindFunction(c, name) : nullptr;
+        if (!fn) continue;
+        ue_wrap::ParamFrame f(fn);
+        ue_wrap::Call(comp, f);
+    }
+}
+
+// The ladder's steps (kExtraSteps in the detail header), the first `extras` of them.
+void ApplyExtras(void* comp, int extras) {
+    if (extras >= 1) SetBoolBit(comp, g_props.offscreenOff, g_props.offscreenMask, true);
+    if (extras >= 2) {
+        // The size of the plate's content (the bar's 373 wide under a nick at font 56), instead of the widget's own desired size.
+        constexpr int kFixedW = 400, kFixedH = 128;
+        SetBoolBit(comp, g_props.desiredOff, g_props.desiredMask, false);
+        const int32_t size[2] = {kFixedW, kFixedH};
+        CallOneValue(comp, P::name::WidgetComponentClass, L"SetDrawSize", size, sizeof(size));
+    }
+}
+
+}  // namespace
+
+bool BuildWorldPlate(const FVector& at, float yawDeg, int extras, WorldPlate& out) {
     out = WorldPlate{};
     void* const actorCls = AnchorClass();
     void* const compCls = R::FindClass(P::name::WidgetComponentClass);
@@ -175,7 +212,7 @@ bool BuildWorldPlate(const FVector& at, float yawDeg, bool plain, WorldPlate& ou
         f.Set<void*>(L"Class", compCls);
         f.Set<bool>(L"bManualAttachment", false);
         f.SetRaw(L"relativeTransform", &identity, sizeof(identity));
-        f.Set<bool>(L"bDeferredFinish", !plain);
+        f.Set<bool>(L"bDeferredFinish", true);
         if (ue_wrap::Call(anchor, f)) comp = f.Get<void*>(L"ReturnValue");
     }
     if (!comp) {
@@ -186,11 +223,11 @@ bool BuildWorldPlate(const FVector& at, float yawDeg, bool plain, WorldPlate& ou
     out.comp.Set(comp);
     uint8_t* const c = static_cast<uint8_t*>(comp);
 
-    if (!plain) {
-        // Before the component registers: Masked is the constructor's default, and it alpha-clips the content away.
-        if (g_props.blend >= 0) c[g_props.blend] = 2;   // Transparent
-        SetBoolBit(comp, g_props.twoSidedOff, g_props.twoSidedMask, true);
-        SetBoolBit(comp, g_props.desiredOff, g_props.desiredMask, true);
+    // Before the component registers: Masked is the constructor's default, and it alpha-clips the content away.
+    if (g_props.blend >= 0) c[g_props.blend] = 2;   // Transparent
+    SetBoolBit(comp, g_props.twoSidedOff, g_props.twoSidedMask, true);
+    SetBoolBit(comp, g_props.desiredOff, g_props.desiredMask, true);
+    {
         ue_wrap::ParamFrame f(finFn);
         f.Set<void*>(L"Component", comp);
         f.Set<bool>(L"bManualAttachment", false);
@@ -200,10 +237,12 @@ bool BuildWorldPlate(const FVector& at, float yawDeg, bool plain, WorldPlate& ou
             DestroyWorldPlate(out);
             return false;
         }
-        void* const trans = R::FindObject(P::name::Widget3DTranslucentMatName, P::name::MaterialInstanceConstantClass);
-        void* const one = R::FindObject(P::name::Widget3DTranslucentOneSidedMatName, P::name::MaterialInstanceConstantClass);
-        if (trans && g_props.translucent >= 0) *reinterpret_cast<void**>(c + g_props.translucent) = trans;
-        if (one && g_props.translucentOneSided >= 0) *reinterpret_cast<void**>(c + g_props.translucentOneSided) = one;
+    }
+    void* const trans = R::FindObject(P::name::Widget3DTranslucentMatName, P::name::MaterialInstanceConstantClass);
+    void* const one = R::FindObject(P::name::Widget3DTranslucentOneSidedMatName, P::name::MaterialInstanceConstantClass);
+    if (trans && g_props.translucent >= 0) *reinterpret_cast<void**>(c + g_props.translucent) = trans;
+    if (one && g_props.translucentOneSided >= 0) *reinterpret_cast<void**>(c + g_props.translucentOneSided) = one;
+    {
         const FLinearColor white{1.f, 1.f, 1.f, 1.f};
         CallOneValue(comp, P::name::WidgetComponentClass, P::name::SetTintColorAndOpacityFn, &white, sizeof(white));
     }
@@ -216,27 +255,16 @@ bool BuildWorldPlate(const FVector& at, float yawDeg, bool plain, WorldPlate& ou
     }
     {
         ue_wrap::ParamFrame f(setWidgetFn);
-        f.Set<void*>(L"Widget", parts.root);
-        ue_wrap::Call(comp, f);
+        if (!f.Set<void*>(L"Widget", parts.root) || !ue_wrap::Call(comp, f)) {
+            Fact("SetWidget did not take the plate (the parameter or the dispatch)");
+            DestroyWorldPlate(out);
+            return false;
+        }
     }
-    if (!plain) ApplyDrawWorkarounds(comp);
+    ApplyDrawWorkarounds(comp);
+    ApplyExtras(comp, extras);
     E::SetActorScale3D(anchor, FVector{kWorldScale, kWorldScale, kWorldScale});
     return true;
-}
-
-void ApplyDrawWorkarounds(void* comp) {
-    if (!comp) return;
-    const bool on = true;
-    CallOneValue(comp, P::name::ActorComponentClass, P::name::SetComponentTickEnabledFn, &on, sizeof(on));
-    SetBoolBit(comp, g_props.manualOff, g_props.manualMask, false);
-    if (g_props.redrawTime >= 0) *reinterpret_cast<float*>(static_cast<uint8_t*>(comp) + g_props.redrawTime) = 0.f;
-    for (const wchar_t* name : {P::name::RequestRenderUpdateFn, P::name::RequestRedrawFn}) {
-        void* const c = R::FindClass(P::name::WidgetComponentClass);
-        void* const fn = c ? R::FindFunction(c, name) : nullptr;
-        if (!fn) continue;
-        ue_wrap::ParamFrame f(fn);
-        ue_wrap::Call(comp, f);
-    }
 }
 
 RenderState ReadRender(void* comp) {
@@ -246,8 +274,25 @@ RenderState ReadRender(void* comp) {
     std::memcpy(&s.target, c + g_props.target, sizeof(void*));
     if (g_props.material >= 0) std::memcpy(&s.material, c + g_props.material, sizeof(void*));
     if (g_props.blend >= 0) s.blend = c[g_props.blend];
+    if (g_props.drawSize >= 0) {
+        int32_t xy[2];
+        std::memcpy(xy, c + g_props.drawSize, sizeof(xy));
+        s.drawW = xy[0];
+        s.drawH = xy[1];
+    }
+    if (g_props.desiredOff >= 0 && g_props.desiredMask) s.atDesired = (c[g_props.desiredOff] & g_props.desiredMask) ? 1 : 0;
+    if (g_props.offscreenOff >= 0 && g_props.offscreenMask) s.offscreen = (c[g_props.offscreenOff] & g_props.offscreenMask) ? 1 : 0;
     s.readable = true;
     return s;
+}
+
+void FormatRender(const RenderState& s, char* out, size_t size) {
+    if (!s.readable) {
+        std::snprintf(out, size, "unreadable (the RenderTarget property was not found)");
+        return;
+    }
+    std::snprintf(out, size, "RenderTarget=%s MaterialInstance=%s BlendMode=%d DrawSize=%dx%d bDrawAtDesiredSize=%d TickWhenOffscreen=%d",
+                  s.target ? "set" : "NULL", s.material ? "set" : "NULL", s.blend, s.drawW, s.drawH, s.atDesired, s.offscreen);
 }
 
 void DestroyWorldPlate(WorldPlate& p) {

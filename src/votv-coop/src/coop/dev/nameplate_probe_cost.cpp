@@ -50,7 +50,7 @@ constexpr int kMaxPlates = 8;
 constexpr uint64_t kWarmFrames = 300;      // after the uncap: the world has just loaded and the cap lifts at the next frame
 constexpr uint64_t kSettleFrames = 60;     // a phase's own settle, after its plates are built
 constexpr uint64_t kWindowFrames = 600;    // the frames one phase is read over
-constexpr uint64_t kPlainFrames = 30;      // the frames a plain component is given to draw
+constexpr uint64_t kProbeFrames = 30;      // the frames a world plate is given to draw its render target
 constexpr double kCappedMs = 1000.0 / 60.0;   // one 60 Hz frame
 constexpr double kCappedBandMs = 1.0;      // a `none` mean this near it is a held frame
 constexpr uint64_t kMinFrames = 30;        // fewer presented frames than this and a window is not a measure
@@ -69,7 +69,7 @@ constexpr Phase kPhases[] = {
 };
 constexpr int kPhaseCount = static_cast<int>(sizeof(kPhases) / sizeof(kPhases[0]));
 
-enum class Step { Wait, Warm, PlainWait1, PlainWait2, Settle, Measure, Done };
+enum class Step { Wait, Warm, Ladder, Settle, Measure, Done };
 
 struct Result {
     double mean = 0.0, p95 = 0.0;
@@ -84,7 +84,9 @@ int g_phase = 0;
 int g_polls = 0;
 uint64_t g_serial0 = 0;       // the frame serial a step counts from
 uint64_t g_window0 = 0;       // the first frame of the window being read
-bool g_plainDone = false;
+// The ladder of draw conditions: how many of its steps the first world plate needed to draw (-1 until it has), and the rung
+// it is on.
+int g_extras = -1, g_rung = 0;
 bool g_observing = false;
 Rss g_rss0;
 Result g_result[kPhaseCount];
@@ -165,7 +167,7 @@ bool BuildPhase(const Phase& ph) {
                 return false;
             }
             g_screen[i].Set(parts.root);
-        } else if (!BuildWorldPlate(g_points[i], g_anchorYaw, false, g_world[i])) {
+        } else if (!BuildWorldPlate(g_points[i], g_anchorYaw, g_extras, g_world[i])) {
             Fact("phase %s: world plate %d did not build", ph.name, i);
             return false;
         }
@@ -203,9 +205,27 @@ int WorldDrawn(int n) {
     return drawn;
 }
 
-void LogRender(const char* when, const RenderState& s) {
-    Fact("world-1 %s: RenderTarget=%s MaterialInstance=%s BlendMode=%d%s", when, !s.readable ? "unreadable" : s.target ? "set" : "NULL",
-         !s.readable ? "unreadable" : s.material ? "set" : "NULL", s.blend, s.readable ? "" : " (the RenderTarget property was not found)");
+// One world plate's state as a log line, the same fields in every line so a plate that stayed dark names the one that is wrong.
+void LogRender(const char* what, int plate, const RenderState& s) {
+    char state[200];
+    FormatRender(s, state, sizeof(state));
+    Fact("%s plate %d: %s", what, plate, state);
+}
+
+// The world plates of `ph`, each logged; the first without a render target is named in `why` and false is returned.
+bool CheckWorldDrawn(const Phase& ph, char* why, size_t size) {
+    bool all = true;
+    for (int i = 0; i < ph.n; ++i) {
+        const RenderState s = ReadRender(g_world[i].comp.Get());
+        LogRender(ph.name, i, s);
+        if (all && !(s.readable && s.target)) {
+            char state[200];
+            FormatRender(s, state, sizeof(state));
+            std::snprintf(why, size, "world plate %d of %s never drew after the settle (%s)", i, ph.name, state);
+            all = false;
+        }
+    }
+    return all;
 }
 
 void Finish() {
@@ -229,7 +249,13 @@ void NextStep(Step s) {
     g_polls = 0;
 }
 
+// The settle is over: world plates must have drawn by now, or the window would time plates that are not there.
 void StartPhaseWindow() {
+    const Phase& ph = kPhases[g_phase];
+    if (ph.world) {
+        char why[300];
+        if (!CheckWorldDrawn(ph, why, sizeof(why))) { Abort(why); return; }
+    }
     g_window0 = FG::Serial();
     NextStep(Step::Measure);
 }
@@ -275,18 +301,42 @@ void EndPhase() {
     EnterPhase();
 }
 
-// A plain world plate, before the recipe: whether it drew its render target as a runtime caller gets it, and after the
-// draw workarounds the recipe applies once the component is registered.
-void StartPlain() {
-    if (!BuildWorldPlate(g_points[0], g_anchorYaw, true, g_world[0])) { Abort("the plain world plate did not build"); return; }
+// One world plate on the recipe plus `g_rung` steps of the ladder, given kProbeFrames to draw its render target. The first rung
+// that draws is the one every world phase is built with; none drawing ends the run, naming the plate's fields.
+void StartRung() {
+    if (!BuildWorldPlate(g_points[0], g_anchorYaw, g_rung, g_world[0])) { Abort("the probe world plate did not build"); return; }
     g_serial0 = FG::Serial();
-    NextStep(Step::PlainWait1);
+    NextStep(Step::Ladder);
+}
+
+void LadderTick() {
+    if (FG::Serial() < g_serial0 + kProbeFrames) return;
+    const RenderState s = ReadRender(g_world[0].comp.Get());
+    char what[48];
+    std::snprintf(what, sizeof(what), "ladder rung %d (the recipe plus %d extra step%s)", g_rung, g_rung, g_rung == 1 ? "" : "s");
+    LogRender(what, 0, s);
+    const bool drew = s.readable && s.target;
+    DestroyWorldPlate(g_world[0]);
+    if (drew) {
+        g_extras = g_rung;
+        Fact("the world plate draws on the recipe plus %d extra step%s", g_extras, g_extras == 1 ? "" : "s");
+        EnterPhase();
+        return;
+    }
+    if (++g_rung > kExtraSteps) {
+        char state[200], why[300];
+        FormatRender(s, state, sizeof(state));
+        std::snprintf(why, sizeof(why), "the world plate never drew its render target, even with all %d extra steps (%s)", kExtraSteps, state);
+        Abort(why);
+        return;
+    }
+    StartRung();
 }
 
 void EnterPhase() {
     const Phase& ph = kPhases[g_phase];
     g_rss0 = ReadRss();
-    if (ph.world && ph.n == 1 && !g_plainDone) { StartPlain(); return; }
+    if (ph.world && g_extras < 0) { g_rung = 0; StartRung(); return; }
     if (!BuildPhase(ph)) { Abort("a plate did not build"); return; }
     g_serial0 = FG::Serial();
     NextStep(Step::Settle);
@@ -347,19 +397,8 @@ void CostTick() {
         case Step::Warm:
             if (FG::Serial() >= g_serial0 + kWarmFrames) EnterPhase();
             return;
-        case Step::PlainWait1:
-            if (FG::Serial() < g_serial0 + kPlainFrames) return;
-            LogRender("plain component after 30 frames, no workaround", ReadRender(g_world[0].comp.Get()));
-            ApplyDrawWorkarounds(g_world[0].comp.Get());
-            g_serial0 = FG::Serial();
-            NextStep(Step::PlainWait2);
-            return;
-        case Step::PlainWait2:
-            if (FG::Serial() < g_serial0 + kPlainFrames) return;
-            LogRender("same component 30 frames after tick, render update, redraw and manual redraw off", ReadRender(g_world[0].comp.Get()));
-            DestroyWorldPlate(g_world[0]);
-            g_plainDone = true;
-            EnterPhase();
+        case Step::Ladder:
+            LadderTick();
             return;
         case Step::Settle:
             if (FG::Serial() >= g_serial0 + kSettleFrames) StartPhaseWindow();

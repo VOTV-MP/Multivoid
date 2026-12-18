@@ -9,6 +9,6 @@ CFG_ENUM(nameplate_probe, "nameplate_probe", "dev", "off", "off|glyphs|cost", "V
     "size, takes a screenshot and removes the panel. cost: a host in a world; with the frame clock uncapped it reads the "
     "mean and 95th-percentile frame time over 600 presented frames, after a 60-frame settle, with no plates, with 1, 4 and 8 "
     "screen-space UMG plates (placed every frame at the projection of a world point), with 1, 4 and 8 world-space "
-    "UWidgetComponent plates, and with no plates again; world-1 also logs whether a plain component drew its render target "
-    "before the known workarounds. Says `rig: VERDICT nameplate-probe PASS` once it has run, INVALID when it could not, or "
-    "when the frame stayed at 60 fps with the cap lifted. A measure: it judges nothing else.")
+    "UWidgetComponent plates, and with no plates again; each world plate is logged with its render target, blend mode and "
+    "draw size. Says `rig: VERDICT nameplate-probe PASS` once it has run, INVALID when it could not, when the frame stayed "
+    "at 60 fps with the cap lifted, or when a world plate did not draw. A measure: it judges nothing else.")
