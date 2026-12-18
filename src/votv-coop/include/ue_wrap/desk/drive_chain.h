@@ -22,7 +22,7 @@ inline constexpr int kRoleDeskComp = 1;
 inline constexpr int kRoleEraser   = 2;
 inline constexpr int kRoleCount    = 3;
 
-// Resolve classes + offsets + UFunctions (throttled lazy retry; idempotent).
+// Classes + offsets + UFunctions, resolved by class_ready when each class loads (and again when it loads again).
 // True once the core set (slot class, drive class, data_0 offset, slot fns)
 // resolved. Game thread.
 bool EnsureResolved();

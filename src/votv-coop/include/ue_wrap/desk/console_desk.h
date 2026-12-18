@@ -56,7 +56,7 @@ constexpr float kRemapLimit = 10.0f;
 constexpr float ClampRemap(float v) { return v < -kRemapLimit ? -kRemapLimit : (v > kRemapLimit ? kRemapLimit : v); }
 
 // Resolve the desk class, the singleton instance, every field offset and the refresh
-// UFunctions. A throttled (2 s) lazy retry; idempotent. Game thread.
+// UFunctions, resolved by class_ready when the desk and atlas classes load (and again when they load again). Game thread.
 bool EnsureResolved();
 
 // The live placed desk actor, cached and liveness-checked, re-found on a level reload. Null

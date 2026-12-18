@@ -42,7 +42,8 @@ struct RowKey {
     }
 };
 
-// Resolve gamemode + savedSignals_0 + the two verbs (throttled lazy retry).
+// Resolve gamemode + savedSignals_0 + the two verbs, by class_ready when the gamemode class loads (and again when it
+// loads again).
 bool EnsureResolved();
 
 // Element count (-1 if unresolved / no world).

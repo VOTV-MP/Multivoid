@@ -24,7 +24,7 @@
 namespace ue_wrap::dish {
 
 // Resolve mainGamemode_C.dishs/activeDishes + Adish_C fields/verbs/components
-// + the ticker classes (throttled lazy retry). Game thread.
+// + the ticker classes, resolved by class_ready when each class loads (and again when it loads again). Game thread.
 bool EnsureResolved();
 
 // Number of live dishes in gamemode.dishs (0 if unresolved / no world).

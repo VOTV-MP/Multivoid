@@ -41,7 +41,8 @@ struct SignalRow {
     std::wstring objectName;
 };
 
-// Resolve the class + field offsets + verbs (throttled lazy retry). Game thread.
+// The class + field offsets + verbs, resolved by class_ready when the renderer and signal-widget classes load (and again
+// when they load again). Game thread.
 bool EnsureResolved();
 
 // The live placed spaceRenderer (cached + liveness-checked; re-found on

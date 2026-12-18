@@ -3,12 +3,12 @@
 #include "ue_wrap/desk/comp_pane.h"
 
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/desk/console_desk.h"
 
-#include <chrono>
 #include <cstdint>
 #include <cstdio>
 
@@ -21,7 +21,7 @@ void* g_deskCls = nullptr;
 
 // The REQUIRED set (the g_required latch): the 4 comp field offsets on the
 // desk class. Everything below them resolves opportunistically in the same
-// throttled pass with per-function null guards: members of the desk class and
+// callback with per-function null guards: members of the desk class and
 // the two cues it references, all loaded with it. The atlas's text blocks are
 // read off the atlas widget in hand (see AtlasTextBlock).
 int32_t g_offCompProgress = -1;        // comp_progress (float, 0..100)
@@ -38,42 +38,29 @@ void* g_sndWorking = nullptr;          // SoundCue 'computerWorking_Cue' (the lo
 void* g_sndWorkingEnd = nullptr;       // SoundCue 'computerWorking_end' (the wind-down)
 
 bool g_required = false;               // fast latch: steady state = one bool load
-std::chrono::steady_clock::time_point g_nextResolve{};
 
-void ResolvePass() {
-    const auto now = std::chrono::steady_clock::now();
-    if (now < g_nextResolve) return;
-    g_nextResolve = now + std::chrono::seconds(2);
-
-    if (!g_deskCls) g_deskCls = R::FindClass(kDeskClass);
-    if (!g_deskCls) return;
-    if (g_offCompProgress < 0)
-        g_offCompProgress = R::FindPropertyOffset(g_deskCls, L"comp_progress");
-    if (g_offCompData0 < 0)
-        g_offCompData0 = R::FindPropertyOffset(g_deskCls, L"comp_data_0");
-    if (g_offCompDownloading < 0)
-        g_offCompDownloading = R::FindPropertyOffset(g_deskCls, L"comp_downloading");
-    if (g_offCompIsDecodeActive < 0)
-        g_offCompIsDecodeActive = R::FindPropertyOffset(g_deskCls, L"comp_isDecodeActive");
-    if (g_offCueWorking < 0)
-        g_offCueWorking = R::FindPropertyOffset(g_deskCls, L"computerWorking_Cue");
-    if (g_offCueProg < 0) g_offCueProg = R::FindPropertyOffset(g_deskCls, L"prog");
-    if (g_offCueDone < 0) g_offCueDone = R::FindPropertyOffset(g_deskCls, L"Done");
-    if (!g_updCompFn) g_updCompFn = R::FindFunction(g_deskCls, L"updComp");
-    if (!g_compStartFn) g_compStartFn = R::FindFunction(g_deskCls, kCompStart);
+// Runs when the desk class is loaded, and again each time it loads again (class_ready). The cue assets load with the
+// class, so they are read here with it.
+void OnDeskLoaded(void*, void* deskCls) {
+    g_required = false;
+    g_deskCls = deskCls;
+    g_offCompProgress = R::FindPropertyOffset(g_deskCls, L"comp_progress");
+    g_offCompData0 = R::FindPropertyOffset(g_deskCls, L"comp_data_0");
+    g_offCompDownloading = R::FindPropertyOffset(g_deskCls, L"comp_downloading");
+    g_offCompIsDecodeActive = R::FindPropertyOffset(g_deskCls, L"comp_isDecodeActive");
+    g_offCueWorking = R::FindPropertyOffset(g_deskCls, L"computerWorking_Cue");
+    g_offCueProg = R::FindPropertyOffset(g_deskCls, L"prog");
+    g_offCueDone = R::FindPropertyOffset(g_deskCls, L"Done");
+    g_updCompFn = R::FindFunction(g_deskCls, L"updComp");
+    g_compStartFn = R::FindFunction(g_deskCls, kCompStart);
     // The cue ASSETS share the component property's leaf name -- class-filter
     // the lookup so we never grab the component instance by mistake.
-    if (!g_sndWorking) {
-        g_sndWorking = R::FindObject(L"computerWorking_Cue", L"SoundCue");
-        if (!g_sndWorking) g_sndWorking = R::FindObject(L"computerWorking_Cue", L"SoundWave");
-    }
-    if (!g_sndWorkingEnd) {
-        g_sndWorkingEnd = R::FindObject(L"computerWorking_end", L"SoundCue");
-        if (!g_sndWorkingEnd) g_sndWorkingEnd = R::FindObject(L"computerWorking_end", L"SoundWave");
-    }
+    g_sndWorking = R::FindObject(L"computerWorking_Cue", L"SoundCue");
+    if (!g_sndWorking) g_sndWorking = R::FindObject(L"computerWorking_Cue", L"SoundWave");
+    g_sndWorkingEnd = R::FindObject(L"computerWorking_end", L"SoundCue");
+    if (!g_sndWorkingEnd) g_sndWorkingEnd = R::FindObject(L"computerWorking_end", L"SoundWave");
 
-    if (!g_required &&
-        g_offCompProgress >= 0 && g_offCompData0 >= 0 &&
+    if (g_offCompProgress >= 0 && g_offCompData0 >= 0 &&
         g_offCompDownloading >= 0 && g_offCompIsDecodeActive >= 0) {
         g_required = true;
         UE_LOGI("comp_pane: resolved -- prog/data/dl/act=0x%X/0x%X/0x%X/0x%X, "
@@ -85,7 +72,16 @@ void ResolvePass() {
                 g_offCueProg >= 0 ? "yes" : "NO",
                 g_offCueDone >= 0 ? "yes" : "NO",
                 g_sndWorking ? "yes" : "NO", g_sndWorkingEnd ? "yes" : "NO");
+    } else {
+        UE_LOGW("comp_pane: a required desk member is missing (prog/data/dl/act=%d/%d/%d/%d)",
+                g_offCompProgress, g_offCompData0, g_offCompDownloading, g_offCompIsDecodeActive);
     }
+}
+
+// Asks for the desk class once; the callback above answers when it loads.
+void ResolvePass() {
+    static bool s_asked = false;
+    if (!s_asked) s_asked = class_ready::WhenLoaded(kDeskClass, &OnDeskLoaded, nullptr);
 }
 
 // The desk actor (owned by console_desk; one instance cache in the tree).

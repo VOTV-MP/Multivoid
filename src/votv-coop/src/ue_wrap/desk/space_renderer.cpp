@@ -17,13 +17,13 @@
 #include "ue_wrap/desk/space_renderer.h"
 
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/kismet_timer.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine_component.h"
 
-#include <chrono>
 #include <cstring>
 
 namespace ue_wrap::space_renderer {
@@ -68,41 +68,10 @@ void* g_addSignalFn = nullptr;
 void* g_deleteSignalFn = nullptr;
 void* g_spawnSignalFn = nullptr;
 
-std::chrono::steady_clock::time_point g_nextResolve{};
 bool g_coreResolved = false;
 
-void ResolvePass() {
-    const auto now = std::chrono::steady_clock::now();
-    if (now < g_nextResolve) return;
-    g_nextResolve = now + std::chrono::seconds(2);
-
-    if (!g_cls) g_cls = R::FindClass(L"spaceRenderer_C");
-    if (!g_cls) return;
-    if (g_offSignals < 0)   g_offSignals   = R::FindPropertyOffset(g_cls, L"signals");
-    if (g_offSignalsA < 0)  g_offSignalsA  = R::FindPropertyOffset(g_cls, L"signals_a");
-    if (g_offMovement < 0)  g_offMovement  = R::FindPropertyOffset(g_cls, L"movement");
-    if (!g_addSignalFn)    g_addSignalFn    = R::FindFunction(g_cls, L"addSignal");
-    if (!g_deleteSignalFn) g_deleteSignalFn = R::FindFunction(g_cls, L"deleteSignal");
-    if (!g_spawnSignalFn)  g_spawnSignalFn  = R::FindFunction(g_cls, L"spawnSignal");
-
-    if (!g_uiSignalCls) g_uiSignalCls = R::FindClass(L"ui_signal_C");
-    if (g_uiSignalCls) {
-        if (g_offWidgetLifeTime < 0)
-            g_offWidgetLifeTime = R::FindPropertyOffset(g_uiSignalCls, L"LifeTime");
-        if (g_offWidgetMaxLifetime < 0)
-            g_offWidgetMaxLifetime = R::FindPropertyOffset(g_uiSignalCls, L"MaxLifetime");
-        if (g_offWidgetAlpha < 0)
-            g_offWidgetAlpha = R::FindPropertyOffset(g_uiSignalCls, L"Alpha");
-        if (g_offWidgetDirection < 0)
-            g_offWidgetDirection = R::FindPropertyOffset(g_uiSignalCls, L"Direction");
-        if (g_offWidgetDynmat < 0)
-            g_offWidgetDynmat = R::FindPropertyOffset(g_uiSignalCls, L"dynmat");
-    }
-    if (!g_widgetSetRenderScaleFn) {
-        if (void* wc = R::FindClass(L"Widget"))
-            g_widgetSetRenderScaleFn = R::FindFunction(wc, L"SetRenderScale");
-    }
-
+// Says the lane resolved, once for each listing that completes it: the renderer and the signal widget both arrive here.
+void Conclude() {
     const bool core = g_offSignals >= 0 && g_offSignalsA >= 0 &&
                       g_addSignalFn && g_deleteSignalFn && g_spawnSignalFn &&
                       g_offWidgetLifeTime >= 0 && g_offWidgetMaxLifetime >= 0 &&
@@ -116,6 +85,48 @@ void ResolvePass() {
                 g_offWidgetDirection,
                 kismet_timer::Resolved() ? "yes" : "NO (sweep-only suppression)");
     }
+}
+
+// Each class's own callback (class_ready): called when it is loaded, and again each time it loads again.
+void OnRendererLoaded(void*, void* cls) {
+    g_coreResolved = false;
+    g_cls = cls;
+    g_offSignals   = R::FindPropertyOffset(g_cls, L"signals");
+    g_offSignalsA  = R::FindPropertyOffset(g_cls, L"signals_a");
+    g_offMovement  = R::FindPropertyOffset(g_cls, L"movement");
+    g_addSignalFn    = R::FindFunction(g_cls, L"addSignal");
+    g_deleteSignalFn = R::FindFunction(g_cls, L"deleteSignal");
+    g_spawnSignalFn  = R::FindFunction(g_cls, L"spawnSignal");
+    if (g_offSignals < 0 || g_offSignalsA < 0 || !g_addSignalFn || !g_deleteSignalFn || !g_spawnSignalFn)
+        UE_LOGW("space_renderer: the renderer's members missing (signals=%d signals_a=%d add=%d del=%d spawn=%d) -- "
+                "the lane stays off", g_offSignals, g_offSignalsA, g_addSignalFn ? 1 : 0, g_deleteSignalFn ? 1 : 0,
+                g_spawnSignalFn ? 1 : 0);
+    Conclude();
+}
+
+void OnSignalWidgetLoaded(void*, void* cls) {
+    g_coreResolved = false;
+    g_uiSignalCls = cls;
+    g_offWidgetLifeTime = R::FindPropertyOffset(g_uiSignalCls, L"LifeTime");
+    g_offWidgetMaxLifetime = R::FindPropertyOffset(g_uiSignalCls, L"MaxLifetime");
+    g_offWidgetAlpha = R::FindPropertyOffset(g_uiSignalCls, L"Alpha");
+    g_offWidgetDirection = R::FindPropertyOffset(g_uiSignalCls, L"Direction");
+    g_offWidgetDynmat = R::FindPropertyOffset(g_uiSignalCls, L"dynmat");
+    // The engine's widget class loads with the module, so its verb is read by name and never waited for.
+    g_widgetSetRenderScaleFn = nullptr;
+    if (void* wc = R::FindClass(L"Widget")) g_widgetSetRenderScaleFn = R::FindFunction(wc, L"SetRenderScale");
+    if (g_offWidgetLifeTime < 0 || g_offWidgetMaxLifetime < 0 || g_offWidgetAlpha < 0 || g_offWidgetDirection < 0)
+        UE_LOGW("space_renderer: the signal widget's members missing (life=%d max=%d alpha=%d dir=%d) -- the lane stays off",
+                g_offWidgetLifeTime, g_offWidgetMaxLifetime, g_offWidgetAlpha, g_offWidgetDirection);
+    Conclude();
+}
+
+// Asks for both classes once; the callbacks above answer when each loads.
+void ResolvePass() {
+    static bool s_asked = false;
+    if (!s_asked)
+        s_asked = class_ready::WhenLoaded(L"spaceRenderer_C", &OnRendererLoaded, nullptr) &&
+                  class_ready::WhenLoaded(L"ui_signal_C", &OnSignalWidgetLoaded, nullptr);
 }
 
 TArrayView* Rows(void* inst) {

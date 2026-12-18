@@ -25,7 +25,7 @@ inline constexpr int kFirstLoop = 4;  // indices 4/5 are the two loops; 6 is the
 // AudioComponent Sound property, ActorComponent bIsActive, and the replay /
 // hook-target UFunctions (AudioComponent:Play/SetSound, ActorComponent:
 // SetActive, Activate). Piggybacks console_desk::EnsureResolved for the desk
-// class + instance. Throttled lazy retry; idempotent; game thread.
+// class + instance. The class part is class_ready's; the desk's components are read once a second until built. Game thread.
 bool EnsureResolved();
 
 

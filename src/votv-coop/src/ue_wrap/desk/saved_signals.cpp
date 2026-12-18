@@ -3,6 +3,7 @@
 #include "ue_wrap/desk/saved_signals.h"
 
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -25,29 +26,38 @@ int32_t g_offSavedSignals = -1;  // mainGamemode_C::savedSignals_0, resolved by 
 void* g_saveSignalFn = nullptr;
 void* g_deleteSignalFn = nullptr;
 
-std::chrono::steady_clock::time_point g_nextResolve{};
 bool g_coreResolved = false;
-// The name library saveSignal's row is minted with, found on this pass's own 2 s rhythm: asked per
-// apply, its resolve would walk the object array on every tick a missing library keeps a row parked.
+// The name library saveSignal's row is minted with: a default object, an instance, so it keeps its own 2 s pace.
+// Asked per apply, its resolve would walk the object array on every tick a missing library keeps a row parked.
 bool g_nameLib = false;
+std::chrono::steady_clock::time_point g_nextNameLibTry{};
 
-void ResolvePass() {
-    const auto now = std::chrono::steady_clock::now();
-    if (now < g_nextResolve) return;
-    g_nextResolve = now + std::chrono::seconds(2);
-    if (!g_nameLib) g_nameLib = ue_wrap::fname_utils::Resolved();
-    if (!g_gamemodeCls) g_gamemodeCls = R::FindClass(L"mainGamemode_C");
-    if (!g_gamemodeCls) return;
-    if (g_offSavedSignals < 0)
-        g_offSavedSignals = R::FindPropertyOffset(g_gamemodeCls, L"savedSignals_0");
-    if (!g_saveSignalFn) g_saveSignalFn = R::FindFunction(g_gamemodeCls, L"saveSignal");
-    if (!g_deleteSignalFn) g_deleteSignalFn = R::FindFunction(g_gamemodeCls, L"deleteSignal");
+// Runs when the gamemode class is loaded, and again each time it loads again (class_ready).
+void OnGamemodeLoaded(void*, void* gamemodeCls) {
+    g_coreResolved = false;
+    g_gamemodeCls = gamemodeCls;
+    g_offSavedSignals = R::FindPropertyOffset(g_gamemodeCls, L"savedSignals_0");
+    g_saveSignalFn = R::FindFunction(g_gamemodeCls, L"saveSignal");
+    g_deleteSignalFn = R::FindFunction(g_gamemodeCls, L"deleteSignal");
     const bool core = g_offSavedSignals >= 0 && g_saveSignalFn && g_deleteSignalFn;
-    if (core && !g_coreResolved) {
+    if (core) {
         g_coreResolved = true;
         UE_LOGI("saved_signals: resolved (savedSignals_0=0x%X saveSignal=yes deleteSignal=yes)",
                 g_offSavedSignals);
+    } else {
+        UE_LOGW("saved_signals: the gamemode's members missing (savedSignals_0=%d save=%d delete=%d) -- the lane stays off",
+                g_offSavedSignals, g_saveSignalFn ? 1 : 0, g_deleteSignalFn ? 1 : 0);
     }
+}
+
+void ResolvePass() {
+    static bool s_asked = false;
+    if (!s_asked) s_asked = class_ready::WhenLoaded(L"mainGamemode_C", &OnGamemodeLoaded, nullptr);
+    if (g_nameLib) return;
+    const auto now = std::chrono::steady_clock::now();
+    if (now < g_nextNameLibTry) return;
+    g_nextNameLibTry = now + std::chrono::seconds(2);
+    g_nameLib = ue_wrap::fname_utils::Resolved();
 }
 
 TArrayView* Rows() {

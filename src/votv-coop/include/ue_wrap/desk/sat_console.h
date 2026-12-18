@@ -19,8 +19,8 @@ inline constexpr const wchar_t* kInit          = L"init";
 inline constexpr const wchar_t* kUbergraph     = L"ExecuteUbergraph_ui_console";
 
 // Resolve the terminal's members and verbs, the atlas's terminal slot, the desk's panel list and the
-// widget library's Create; a throttled lazy retry that latches off after a few passes with the classes
-// loaded. Game thread.
+// widget library's Create, by class_ready when the terminal, atlas and desk classes load (and again when they
+// load again). A terminal class with a member missing stays off for its listing. Game thread.
 bool EnsureResolved();
 
 // This machine's terminal: the desk atlas's umg_console. Null while the desk is not live.

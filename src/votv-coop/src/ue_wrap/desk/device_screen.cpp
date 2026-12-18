@@ -5,6 +5,7 @@
 
 #include "ue_wrap/core/caller_locals.h"
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflected_offset.h"
@@ -15,7 +16,6 @@
 #include "ue_wrap/actors/notebook.h"
 #include "ue_wrap/actors/prop.h"
 
-#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cwchar>
@@ -82,11 +82,10 @@ uint8_t g_mask3D = 0;
 int32_t g_offTfmrWidgetInst = -1;   // transformerMGPanel_C::widgetInst
 int32_t g_offArcadeScrWidge = -1;   // prop_arcade_C::scrWidge
 
-std::chrono::steady_clock::time_point g_nextResolve{};
 bool g_coreResolved = false;
 
 // CORE resolve only (player class + setActiveInterface fn + the activeInterface/lookAt/HitResult
-// offsets). Throttled to 2 s, and STOPS the moment the core latches (g_coreResolved). The device
+// offsets), by class_ready when mainPlayer_C loads and again when it loads again. The device
 // and widget CLASS pointers are NOT resolved here: they resolve lazily at the interaction edge
 // (FillDeviceSlotFromClass / FillWidgetSlotFromClass below).
 //
@@ -99,34 +98,34 @@ bool g_coreResolved = false;
 // that does not exist, and the instant it does ClassOf resolves it inline, before the claim
 // check in the SAME dispatch. It was a real walk, just a class-resolution walk rather than an
 // instance-index one, so the fix is edge-resolve and not an incremental object scan.
-void ResolvePass() {
-    if (g_coreResolved) return;  // core latched -- nothing left to poll (classes are edge-lazy now)
-    const auto now = std::chrono::steady_clock::now();
-    if (now < g_nextResolve) return;
-    g_nextResolve = now + std::chrono::seconds(2);
-
-    if (!g_playerCls) g_playerCls = R::FindClass(P::name::MainPlayerClass);
-    if (g_playerCls && !g_setActiveInterfaceFn) {
-        g_setActiveInterfaceFn = R::FindFunction(g_playerCls, L"setActiveInterface");
-        if (g_setActiveInterfaceFn)
-            UE_LOGI("device_screen: setActiveInterface resolved (force-exit ready)");
-    }
-    if (g_playerCls && g_off3D < 0) {
-        if (!R::FindBoolProperty(g_playerCls, L"isActiveINterface3D", g_off3D, g_mask3D))
-            UE_LOGW("device_screen: mainPlayer_C::isActiveINterface3D unresolved -- a force-exit "
-                    "will collapse a world-space panel's widget");
-    }
-    const bool core = g_playerCls && g_setActiveInterfaceFn &&
+void OnPlayerLoaded(void*, void* playerCls) {
+    g_coreResolved = false;
+    g_playerCls = playerCls;
+    g_setActiveInterfaceFn = R::FindFunction(g_playerCls, L"setActiveInterface");
+    if (g_setActiveInterfaceFn)
+        UE_LOGI("device_screen: setActiveInterface resolved (force-exit ready)");
+    g_off3D = -1;
+    g_mask3D = 0;
+    if (!R::FindBoolProperty(g_playerCls, L"isActiveINterface3D", g_off3D, g_mask3D))
+        UE_LOGW("device_screen: mainPlayer_C::isActiveINterface3D unresolved -- a force-exit "
+                "will collapse a world-space panel's widget");
+    const bool core = g_setActiveInterfaceFn &&
                       RO::MainPlayer_activeInterface() >= 0 &&
                       RO::MainPlayer_lookAtActor() >= 0 &&
                       RO::MainPlayer_HitResult() >= 0;
     if (core) {
         g_coreResolved = true;
         UE_LOGI("device_screen: core resolved (activeInterface=0x%X lookAt=0x%X hit=0x%X); device/widget "
-                "classes now resolve lazily at the interaction edge (per-2s FindClass poll removed)",
+                "classes resolve lazily at the interaction edge",
                 RO::MainPlayer_activeInterface(), RO::MainPlayer_lookAtActor(),
                 RO::MainPlayer_HitResult());
     }
+}
+
+// Asks for the player class once; the callback above answers when it loads.
+void ResolvePass() {
+    static bool s_asked = false;
+    if (!s_asked) s_asked = class_ready::WhenLoaded(P::name::MainPlayerClass, &OnPlayerLoaded, nullptr);
 }
 
 // ---- Edge-lazy class resolution ------------------------------------------

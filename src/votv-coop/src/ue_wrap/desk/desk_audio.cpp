@@ -3,6 +3,7 @@
 #include "ue_wrap/desk/desk_audio.h"
 
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/desk/console_desk.h"
 #include "ue_wrap/core/log.h"
@@ -50,8 +51,8 @@ void*   g_setSoundFn = nullptr;   // AudioComponent:SetSound(NewSound)
 int32_t g_sigOff = -1;            // signalSound ObjectProperty -- NOT in the wire table
 int32_t g_soundOff = -1;          // AudioComponent::Sound (USoundBase*)
 
-// Failure backoff, the install-loop guard: while anything is unresolved, retry at most once
-// a second -- EnsureResolved is called from ticks.
+// The desk instance's pace: its components are read at most once a second until they are built -- EnsureResolved is
+// called from ticks.
 Clock::time_point g_nextResolveTry{};
 
 // ---- instance-level cache (refreshed ONLY here / on EnsureResolved -- the
@@ -96,50 +97,54 @@ void RefreshInstanceCache() {
     g_compsValid = true;
 }
 
+// Runs when the desk class is loaded, and again each time it loads again (class_ready). The AudioComponent class is the
+// engine's, loaded with the module and never waited for.
+void OnDeskLoaded(void*, void* deskCls) {
+    g_offsetsResolved = false;
+    g_deskCls = deskCls;
+    bool all = true;
+    for (int i = 0; i < kCompCount; ++i) {
+        g_compOff[i] = R::FindPropertyOffset(g_deskCls, kCompNames[i]);
+        all = all && g_compOff[i] >= 0;
+    }
+    g_playFn = nullptr;
+    g_setSoundFn = nullptr;
+    g_soundOff = -1;
+    if (void* audioCls = R::FindClass(L"AudioComponent")) {
+        g_playFn = R::FindFunction(audioCls, L"Play");
+        g_setSoundFn = R::FindFunction(audioCls, L"SetSound");
+        g_soundOff = R::FindPropertyOffset(audioCls, L"Sound");
+    }
+    g_sigOff = R::FindPropertyOffset(g_deskCls, L"signalSound");
+    if (!all || !g_playFn || !g_setSoundFn || g_soundOff < 0 || g_sigOff < 0) {
+        UE_LOGW("desk_audio: resolve incomplete (offs=%d play=%d setSound=%d sound=%d sig=%d) -- the desk "
+                "sound lane stays off for this listing",
+                all ? 1 : 0, g_playFn ? 1 : 0, g_setSoundFn ? 1 : 0, g_soundOff >= 0 ? 1 : 0,
+                g_sigOff >= 0 ? 1 : 0);
+        return;
+    }
+    g_offsetsResolved = true;
+    UE_LOGI("desk_audio: class-level resolve complete (%d comp offsets + signalSound@0x%X + "
+            "Sound@0x%X + 2 UFunctions)",
+            kCompCount, g_sigOff, g_soundOff);
+}
+
 }  // namespace
 
 bool EnsureResolved() {
+    static bool s_asked = false;
+    if (!s_asked) s_asked = class_ready::WhenLoaded(L"analogDScreenTest_C", &OnDeskLoaded, nullptr);
     if (g_offsetsResolved && g_compsValid &&
         g_desk && R::IsLiveByIndex(g_desk, g_deskIdx))
         return true;
+    if (!g_offsetsResolved) return false;
 
+    // The desk's components are an instance, which keeps its own pace: one read a second until they are built.
     const auto now = Clock::now();
     if (now < g_nextResolveTry) return false;
     g_nextResolveTry = now + std::chrono::seconds(1);
 
-    if (!g_offsetsResolved) {
-        if (!ue_wrap::console_desk::EnsureResolved()) return false;
-        if (!g_deskCls) g_deskCls = R::FindClass(L"analogDScreenTest_C");
-        if (!g_deskCls) return false;
-        bool all = true;
-        for (int i = 0; i < kCompCount; ++i) {
-            if (g_compOff[i] < 0) g_compOff[i] = R::FindPropertyOffset(g_deskCls, kCompNames[i]);
-            all = all && g_compOff[i] >= 0;
-        }
-        void* audioCls = R::FindClass(L"AudioComponent");
-        if (audioCls) {
-            if (!g_playFn)     g_playFn = R::FindFunction(audioCls, L"Play");
-            if (!g_setSoundFn) g_setSoundFn = R::FindFunction(audioCls, L"SetSound");
-            if (g_soundOff < 0) g_soundOff = R::FindPropertyOffset(audioCls, L"Sound");
-        }
-        if (g_sigOff < 0) g_sigOff = R::FindPropertyOffset(g_deskCls, L"signalSound");
-        if (!all || !g_playFn || !g_setSoundFn || g_soundOff < 0 || g_sigOff < 0) {
-            static bool s_warned = false;  // log-once: a permanently-renamed
-            if (!s_warned) {               // property (game recook) must not spam 1 Hz
-                s_warned = true;
-                UE_LOGW("desk_audio: resolve incomplete (offs=%d play=%d setSound=%d sound=%d sig=%d) -- "
-                        "backoff retry (log-once)",
-                        all ? 1 : 0, g_playFn ? 1 : 0, g_setSoundFn ? 1 : 0, g_soundOff >= 0 ? 1 : 0,
-                        g_sigOff >= 0 ? 1 : 0);
-            }
-            return false;
-        }
-        g_offsetsResolved = true;
-        UE_LOGI("desk_audio: class-level resolve complete (%d comp offsets + signalSound@0x%X + "
-                "Sound@0x%X + 2 UFunctions)",
-                kCompCount, g_sigOff, g_soundOff);
-    }
-
+    if (!ue_wrap::console_desk::EnsureResolved()) return false;
     RefreshInstanceCache();
     return g_compsValid;
 }

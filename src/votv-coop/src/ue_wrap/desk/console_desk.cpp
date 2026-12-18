@@ -5,6 +5,7 @@
 #include "ue_wrap/core/object_index.h"
 
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/fname_utils.h"
@@ -16,7 +17,6 @@
 #include "ue_wrap/desk/signal_dynamic.h"
 #include "ue_wrap/world/world_singleton.h"
 
-#include <chrono>
 #include <cstdio>
 #include <cstring>
 
@@ -172,16 +172,16 @@ void* g_spawnDirsFn = nullptr;           // desk spawnDirs() (the scan arrows)
 void* g_setCanvasFn = nullptr;           // desk setCanvas(visualizerMode), the signal view's draw
 void* g_endCanvasFn = nullptr;           // desk endCanvas(), which closes it
 
-std::chrono::steady_clock::time_point g_nextResolve{};
 bool g_coreResolved = false;
 
-void ResolvePass() {
-    const auto now = std::chrono::steady_clock::now();
-    if (now < g_nextResolve) return;
-    g_nextResolve = now + std::chrono::seconds(2);
-
-    if (!g_cls) g_cls = R::FindClass(L"analogDScreenTest_C");
-    if (!g_cls) return;
+// Runs when the desk class is loaded, and again each time it loads again (class_ready). The offsets of one cooked class
+// do not change between listings, so a set one stays; the UFunctions are the listing's own and are read again.
+void OnDeskLoaded(void* /*ctx*/, void* deskCls) {
+    g_cls = deskCls;
+    g_coreResolved = false;
+    for (auto& r : g_refresh) r.fn = nullptr;
+    g_intComsUnfocusedFn = g_writeToCoordLogFn = g_formDownloadFn = g_playPingSoundFn = nullptr;
+    g_stopSoundFn = g_playSignalFn = g_spawnDirsFn = g_setCanvasFn = g_endCanvasFn = nullptr;
     bool all = true;
     for (auto& f : g_fields) {
         if (*f.off < 0) *f.off = R::FindPropertyOffset(g_cls, f.name);
@@ -220,11 +220,6 @@ void ResolvePass() {
     }
 
     if (g_offWidget < 0) g_offWidget = R::FindPropertyOffset(g_cls, L"Widget");
-    if (!g_atlasCls) g_atlasCls = R::FindClass(L"ui_consolesAtlas_C");
-    if (g_atlasCls) {
-        if (g_offAtlasUiCoords < 0)
-            g_offAtlasUiCoords = R::FindPropertyOffset(g_atlasCls, L"ui_coordinates");
-    }
 
     // The desk-input apply surface.
     if (g_offMaxCooldown < 0) g_offMaxCooldown = R::FindPropertyOffset(g_cls, L"coord_maxCooldown");
@@ -259,7 +254,23 @@ void ResolvePass() {
                 g_offCoordSignalData, g_offDLRow, g_offDLData,
                 g_offRowSignalName, g_offRowMesh,
                 g_formDownloadFn ? "yes" : "NO", g_playPingSoundFn ? "yes" : "NO");
+    } else {
+        UE_LOGW("console_desk: a desk field is missing -- the desk lane stays off for this listing");
     }
+}
+
+// Runs when the atlas widget class is loaded, and again each time it loads again (class_ready).
+void OnAtlasLoaded(void*, void* atlasCls) {
+    g_atlasCls = atlasCls;
+    g_offAtlasUiCoords = R::FindPropertyOffset(g_atlasCls, L"ui_coordinates");
+}
+
+// Asks for both classes once; the callbacks above answer when each loads.
+void ResolvePass() {
+    static bool s_asked = false;
+    if (!s_asked)
+        s_asked = class_ready::WhenLoaded(L"analogDScreenTest_C", &OnDeskLoaded, nullptr) &&
+                  class_ready::WhenLoaded(L"ui_consolesAtlas_C", &OnAtlasLoaded, nullptr);
 }
 
 // A typed field dereference with no validity check: every call site is behind its function's

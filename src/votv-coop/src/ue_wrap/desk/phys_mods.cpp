@@ -3,23 +3,21 @@
 #include "ue_wrap/desk/phys_mods.h"
 
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/desk/console_desk.h"
 #include "ue_wrap/desk/desk_press.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 
-#include <chrono>
 #include <cstring>
 
 namespace ue_wrap::phys_mods {
 namespace {
 
 namespace R = ue_wrap::reflection;
-using Clock = std::chrono::steady_clock;
 
-// class-level (persist across level reloads): analogDScreenTest_C is a hard import of
-// mainGamemode_C, which the class-lifetime census found to be the same object in every world,
-// and lib_C and prop_physModule_C are the desk's own imports
+// class-level (class_ready sets each when its class loads, and again when it loads again): analogDScreenTest_C is a
+// hard import of mainGamemode_C, and lib_C and prop_physModule_C are the desk's own imports
 void*   g_deskCls = nullptr;
 int32_t g_offPhysMods = -1;      // TArray<byte>, resolved live by property name
 void*   g_updPhysModsFn = nullptr;
@@ -27,7 +25,6 @@ void*   g_moduleBaseCls = nullptr;  // Aprop_physModule_C
 void*   g_libCdo = nullptr;         // lib_C CDO (physModToActor is a static-lib call)
 void*   g_physModToActorFn = nullptr;
 bool    g_resolved = false;
-Clock::time_point g_nextTry{};
 
 // byte -> class probe cache (built lazily per byte; enum range is small).
 // index = byte value; kProbeMax bounds the probe domain.
@@ -46,41 +43,56 @@ uint8_t* ArrayData(void* desk, int32_t& num) {
     return *reinterpret_cast<uint8_t**>(base);
 }
 
+// Says the lane resolved, once for each listing that completes it: the last of the three classes to arrive.
+void Conclude() {
+    if (g_resolved) return;
+    if (g_offPhysMods < 0 || !g_updPhysModsFn || !g_moduleBaseCls || !g_libCdo || !g_physModToActorFn) return;
+    g_resolved = true;
+    UE_LOGI("phys_mods: resolved (physMods@0x%X + updPhysMods + prop_physModule_C + "
+            "lib.physModToActor)", g_offPhysMods);
+}
+
+// Each class's own callback (class_ready): called when it is loaded, and again each time it loads again.
+void OnDeskLoaded(void*, void* deskCls) {
+    g_resolved = false;
+    g_deskCls = deskCls;
+    g_offPhysMods = R::FindPropertyOffset(g_deskCls, L"physMods");
+    g_updPhysModsFn = R::FindFunction(g_deskCls, L"updPhysMods");
+    if (g_offPhysMods < 0 || !g_updPhysModsFn)
+        UE_LOGW("phys_mods: the desk's members missing (off=%d upd=%d) -- the lane stays off", g_offPhysMods >= 0 ? 1 : 0,
+                g_updPhysModsFn ? 1 : 0);
+    Conclude();
+}
+
+void OnModuleLoaded(void*, void* moduleCls) {
+    g_resolved = false;
+    g_moduleBaseCls = moduleCls;
+    Conclude();
+}
+
+// lib_C's default object is made with the class, so it is read here; physModToActor is a static call on it.
+void OnLibLoaded(void*, void* libCls) {
+    g_resolved = false;
+    g_libCdo = R::FindClassDefaultObject(L"lib_C");
+    g_physModToActorFn = R::FindFunction(libCls, L"physModToActor");
+    if (!g_libCdo || !g_physModToActorFn)
+        UE_LOGW("phys_mods: lib_C incomplete (cdo=%d fn=%d) -- the lane stays off", g_libCdo ? 1 : 0,
+                g_physModToActorFn ? 1 : 0);
+    Conclude();
+}
+
 }  // namespace
 
 bool EnsureResolved() {
     if (g_resolved) return true;
-    const auto now = Clock::now();
-    if (now < g_nextTry) return false;
-    g_nextTry = now + std::chrono::seconds(1);
-
-    if (!ue_wrap::console_desk::EnsureResolved()) return false;
-    if (!g_deskCls) g_deskCls = R::FindClass(L"analogDScreenTest_C");
-    if (!g_deskCls) return false;
-    if (g_offPhysMods < 0) g_offPhysMods = R::FindPropertyOffset(g_deskCls, L"physMods");
-    if (!g_updPhysModsFn) g_updPhysModsFn = R::FindFunction(g_deskCls, L"updPhysMods");
-    if (!g_moduleBaseCls) g_moduleBaseCls = R::FindClass(L"prop_physModule_C");
-    if (!g_libCdo) g_libCdo = R::FindClassDefaultObject(L"lib_C");
-    if (!g_physModToActorFn) {
-        if (void* libCls = R::FindClass(L"lib_C"))
-            g_physModToActorFn = R::FindFunction(libCls, L"physModToActor");
+    static bool s_asked = false;
+    if (!s_asked) {
+        ue_wrap::console_desk::EnsureResolved();   // the desk instance rides console_desk, which asks for its own class
+        s_asked = class_ready::WhenLoaded(L"analogDScreenTest_C", &OnDeskLoaded, nullptr) &&
+                  class_ready::WhenLoaded(L"prop_physModule_C", &OnModuleLoaded, nullptr) &&
+                  class_ready::WhenLoaded(L"lib_C", &OnLibLoaded, nullptr);
     }
-    if (g_offPhysMods < 0 || !g_updPhysModsFn || !g_moduleBaseCls || !g_libCdo ||
-        !g_physModToActorFn) {
-        static bool s_warned = false;
-        if (!s_warned) {
-            s_warned = true;
-            UE_LOGW("phys_mods: resolve incomplete (off=%d upd=%d base=%d lib=%d fn=%d) -- "
-                    "backoff retry (log-once)",
-                    g_offPhysMods >= 0 ? 1 : 0, g_updPhysModsFn ? 1 : 0,
-                    g_moduleBaseCls ? 1 : 0, g_libCdo ? 1 : 0, g_physModToActorFn ? 1 : 0);
-        }
-        return false;
-    }
-    g_resolved = true;
-    UE_LOGI("phys_mods: resolved (physMods@0x%X + updPhysMods + prop_physModule_C + "
-            "lib.physModToActor)", g_offPhysMods);
-    return true;
+    return g_resolved;
 }
 
 bool ReadArray(uint8_t out[kSlots]) {
