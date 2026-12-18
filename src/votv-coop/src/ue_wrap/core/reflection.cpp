@@ -699,15 +699,46 @@ int RunHealthCheck() {
     check(g_fnameToString != nullptr, "FName::ToString signature");
     check(g_processEvent != nullptr, "ProcessEvent signature");
 
-    // The mod loads before the engine populates the object array; wait for it. The count is only used to validate the
-    // offsets; it does not say which classes have their functions built. The function-level checks run after the boot
-    // has waited for the engine object (RunFunctionCheck).
+    // The mod loads before the engine populates the object array, and nothing announces that moment. This is the one
+    // poll that waits for the engine itself, every 50 ms: the array is ready when it holds the count the offsets
+    // check below expects and the three base classes resolve. Once it holds that many objects and slot 1 still does
+    // not name Object, the offsets or the name read are wrong for this build: the wait ends there and the round-trip
+    // check below fails at once. The object index's listeners are registered only after this check proves the offsets
+    // (boot.cpp writes into engine memory only then): that order is ours. The count does not say which classes have
+    // their functions built (those checks run after the boot has waited for the engine object, RunFunctionCheck).
     int32_t n = 0;
-    for (int i = 0; i < 120; ++i) {
-        n = NumObjects();
-        if (n >= 10000) break;
-        ::Sleep(500);
+    if (g_objArray && g_fnameToString) {
+        constexpr ULONGLONG kWaitMs = 60000;
+        constexpr DWORD kPollMs = 50;
+        const ULONGLONG t0 = ::GetTickCount64();
+        bool haveObject = false, haveActor = false, haveWorld = false;
+        for (;;) {
+            n = NumObjects();
+            if (n >= 10000) {
+                void* const slot1 = ObjectAt(1);
+                if (!slot1 || ToString(NameOf(slot1)) != L"Object") {
+                    UE_LOGE("object array holds %d objects but slot 1 does not name Object -- a wrong build, not a late engine", n);
+                    break;
+                }
+                haveObject = FindClass(L"Object") != nullptr;
+                haveActor = FindClass(P::name::ActorClass) != nullptr;
+                haveWorld = FindClass(P::name::WorldClass) != nullptr;
+                if (haveObject && haveActor && haveWorld) {
+                    UE_LOGI("object array ready after %llu ms, NumObjects()=%d",
+                            static_cast<unsigned long long>(::GetTickCount64() - t0), n);
+                    break;
+                }
+            }
+            if (::GetTickCount64() - t0 >= kWaitMs) {
+                UE_LOGE("object array not ready after %llu ms: NumObjects()=%d (needs 10000), Object=%d Actor=%d World=%d",
+                        static_cast<unsigned long long>(::GetTickCount64() - t0), n, haveObject ? 1 : 0, haveActor ? 1 : 0,
+                        haveWorld ? 1 : 0);
+                break;
+            }
+            ::Sleep(kPollMs);
+        }
     }
+    n = NumObjects();
     UE_LOGI("NumObjects()=%d", n);
     check(n >= 10000, "object array populated (offsets sane)");
 
