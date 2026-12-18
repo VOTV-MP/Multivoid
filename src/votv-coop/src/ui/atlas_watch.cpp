@@ -169,8 +169,8 @@ int ScanPackFailures(ImFontBaked& baked, uint32_t& outFirst) {
 // So it bakes one, deliberately: one glyph of pack area, once per build, the only intentional
 // bake in this file.
 void RunSelftest(ImFontAtlas* atlas, ImTextureData* tex) {
-    ImFont* f = ui::fonts::FontFor(ui::fonts::Role::Nameplate);
-    if (!f) { UE_LOGE("font selftest: FAIL -- no nameplate face"); return; }
+    ImFont* f = ui::fonts::FontFor(ui::fonts::Role::Net);
+    if (!f) { UE_LOGE("font selftest: FAIL -- no overlay face"); return; }
 
     int pass = 0, total = 0;
     auto ok = [&](bool cond, const char* what) {
@@ -263,11 +263,11 @@ void RunSelftest(ImFontAtlas* atlas, ImTextureData* tex) {
                 badSources, atlas->Sources.Size, firstBad);
 
     // The one deliberate bake.
-    const float px = ui::fonts::PxFor(ui::fonts::Role::Nameplate);
+    const float px = ui::fonts::PxFor(ui::fonts::Role::Net);
     ImFontBaked* baked = f->GetFontBaked(px);
     const ImFontGlyph* emoji =
         baked ? baked->FindGlyphNoFallback(static_cast<ImWchar>(kEmojiProbe)) : nullptr;
-    ok(emoji != nullptr, "U+1F600 bakes at the nameplate size");
+    ok(emoji != nullptr, "U+1F600 bakes at the overlay text size");
     ok(emoji && emoji->Colored, "U+1F600 is flagged Colored (COLR layers loaded)");
     ok(emoji && emoji->Visible, "U+1F600 has pixels (LoadColor is on)");
 
@@ -295,7 +295,7 @@ void RunSelftest(ImFontAtlas* atlas, ImTextureData* tex) {
         ok(merged, "the script's Windows face is merged (a fonts warning names the candidates if not)");
         ok(f->IsGlyphInFont(0x4E00), "U+4E00 is carried (the system face)");
         const ImFontGlyph* han = baked ? baked->FindGlyphNoFallback(static_cast<ImWchar>(0x4E00)) : nullptr;
-        ok(han && han->Visible, "U+4E00 bakes with pixels at the nameplate size");
+        ok(han && han->Visible, "U+4E00 bakes with pixels at the overlay text size");
         ok(han && SourceNamed(f, han->SourceIdx, kSystemSourceName), "U+4E00 comes from the system face");
         ok(!SomeSourceTakes(f, 0x3000) && !SomeSourceTakes(f, 0x3007) && !SomeSourceTakes(f, 0xFF41),
            "U+3000, U+3007 and U+FF41 are taken by no source");

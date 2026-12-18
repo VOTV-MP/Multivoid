@@ -514,9 +514,6 @@ msgstr ""
 msgid "Nameplate: shown to other players"
 msgstr ""
 
-msgid "Nameplates"
-msgstr ""
-
 msgid "Network stats"
 msgstr ""
 

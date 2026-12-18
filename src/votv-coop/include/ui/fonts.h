@@ -29,23 +29,19 @@ inline constexpr float kChatPx = 18.f;
 enum class Family : int { JetBrainsMono = 0, Roboto = 1, CascadiaCode = 2, Fixedsys = 3 };
 inline constexpr int kFamilyCount = 4;
 
-// Nameplate base text size (px at 1080p) -- the up-close size; the plate scales
-// DOWN with distance from here (ui/nameplate_widget's kNickPx mirrors this).
-inline constexpr float kNameplatePx = 16.f;
-
 // GRANULAR font roles: each on-screen surface picks its OWN family, so chat, the net-stats widget,
-// the nameplates, the menu and panels, and the release-and-update toast are independent. Menu is
+// the menu and panels, and the release-and-update toast are independent. Menu is
 // baked FIRST and so becomes ImGui's default font, which every panel -- F1, scoreboard, admin,
-// server browser, loading -- then follows with no per-window push; chat, net, nameplate and toast
+// server browser, loading -- then follows with no per-window push; chat, net and toast
 // are pushed by their consumers.
 //
-// Persisted per role as multivoid.ini ui.font.<menu|chat|net|nameplate|toast>, each one of
+// Persisted per role as multivoid.ini ui.font.<menu|chat|net|toast>, each one of
 // fixedsys, roboto, jetbrains or cascadia, and switchable live in Settings > Multiplayer interface. The
-// defaults are Fixedsys for menu, chat and toast, and Roboto for nameplate and net. Fixedsys is the
+// defaults are Fixedsys for menu, chat and toast, and Roboto for net. Fixedsys is the
 // game's own terminal pixel font (FSEX300, font_terminal), taken from the VOTV assets and
 // embedded as RCDATA like the rest.
-enum class Role : int { Menu = 0, Chat = 1, Net = 2, Nameplate = 3, Toast = 4 };
-inline constexpr int kRoleCount = 5;
+enum class Role : int { Menu = 0, Chat = 1, Net = 2, Toast = 3 };
+inline constexpr int kRoleCount = 4;
 
 // (Re)bake the overlay fonts into the shared atlas at the current scale + the
 // per-role families. Clears the atlas first. Call only BETWEEN frames (bring-up,

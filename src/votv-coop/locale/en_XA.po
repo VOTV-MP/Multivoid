@@ -1276,9 +1276,6 @@ msgstr "[[Nameplate: hidden from other players]]"
 msgid "Nameplate: shown to other players"
 msgstr "[[Nameplate: shown to other players]]"
 
-msgid "Nameplates"
-msgstr "[[Nameplates]]"
-
 msgid "Network"
 msgstr "[[Network]]"
 
@@ -2041,9 +2038,6 @@ msgstr "[[The font of the chat.]]"
 
 msgid "The font of the mod's menus and panels."
 msgstr "[[The font of the mod's menus and panels.]]"
-
-msgid "The font of the nameplates over players."
-msgstr "[[The font of the nameplates over players.]]"
 
 msgid "The font of the network stats box."
 msgstr "[[The font of the network stats box.]]"

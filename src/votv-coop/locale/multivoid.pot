@@ -1638,10 +1638,6 @@ msgstr ""
 msgid "Nameplate: shown to other players"
 msgstr ""
 
-#: src/ui/fonts.cpp
-msgid "Nameplates"
-msgstr ""
-
 #: src/ui/dev_menu.cpp
 msgid "Network"
 msgstr ""
@@ -2631,10 +2627,6 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The font of the mod's menus and panels."
-msgstr ""
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The font of the nameplates over players."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc

@@ -1,5 +1,5 @@
 // ui/fonts.cpp -- the overlay's fonts: one baked face per role (menu, chat, net stats,
-// nameplates, the toast), each from an embedded family at the live pixel scale, with the other
+// the toast), each from an embedded family at the live pixel scale, with the other
 // families and the colour emoji donor merged in as backstops, and the generated exclude list
 // applied to every source. See ui/fonts.h.
 
@@ -77,11 +77,10 @@ constexpr RoleDesc kRoles[kRoleCount] = {
     { L10N_MARK("Menu / panels"), kUiPx,        false },  // Role::Menu (== ImGui default)
     { L10N_MARK("Chat"),          kChatPx,      true  },  // Role::Chat
     { L10N_MARK("Network stats"), kUiPx,        false },  // Role::Net
-    { L10N_MARK("Nameplates"),    kNameplatePx, false },  // Role::Nameplate
     { L10N_MARK("Update notice"), kUiPx,        false },  // Role::Toast (our update/version toast)
 };
 // The per-role default family, owned by the registry's row list: the menu, chat and toast
-// default to Fixedsys, the net stats and nameplates to Roboto.
+// default to Fixedsys, the net stats to Roboto.
 inline Family RoleDefaultFam(int r) {
     return static_cast<Family>(coop::config_registry::kFontRoleDefaultFamily[r]);
 }
@@ -471,13 +470,12 @@ void Load() {
         ImFont* def = g_roleFont[static_cast<int>(Role::Menu)];
         if (!def) for (int r = 0; r < kRoleCount; ++r) if (g_roleFont[r]) { def = g_roleFont[r]; break; }
         for (int r = 0; r < kRoleCount; ++r) if (!g_roleFont[r]) g_roleFont[r] = def;
-        UE_LOGI("fonts: roles menu=%s chat=%s net=%s nameplate=%s toast=%s (embedded; ui %.0f px, "
+        UE_LOGI("fonts: roles menu=%s chat=%s net=%s toast=%s (embedded; ui %.0f px, "
                 "chat %.0f px, scale %.2f, repertoire+emoji, cross-merged, freetype)",
                 kFamilies[static_cast<int>(g_roleFamily[0])].label,
                 kFamilies[static_cast<int>(g_roleFamily[1])].label,
                 kFamilies[static_cast<int>(g_roleFamily[2])].label,
                 kFamilies[static_cast<int>(g_roleFamily[3])].label,
-                kFamilies[static_cast<int>(g_roleFamily[4])].label,
                 g_rolePx[0], g_rolePx[1], s);
         // Nothing is baked here: the lazy atlas rasterises across the frames that draw new text,
         // and the first build happens inside the first NewFrame, after the renderer backend has set
@@ -509,8 +507,7 @@ void Load() {
         g_roleFont[static_cast<int>(Role::Menu)]      = menu; g_rolePx[0] = kUiPx * s;
         g_roleFont[static_cast<int>(Role::Chat)]      = chat ? chat : menu; g_rolePx[1] = (chat ? kChatPx : kUiPx) * s;
         g_roleFont[static_cast<int>(Role::Net)]       = menu; g_rolePx[2] = kUiPx * s;
-        g_roleFont[static_cast<int>(Role::Nameplate)] = menu; g_rolePx[3] = kNameplatePx * s;
-        g_roleFont[static_cast<int>(Role::Toast)]     = menu; g_rolePx[4] = kUiPx * s;
+        g_roleFont[static_cast<int>(Role::Toast)]     = menu; g_rolePx[3] = kUiPx * s;
         // The warning says both halves. Under the lazy atlas the exclude list is subtractive, so a
         // system face is asked for whatever it has, and one carrying scripts our families do not
         // makes the atlas a superset while the fold key still maps those codepoints to the

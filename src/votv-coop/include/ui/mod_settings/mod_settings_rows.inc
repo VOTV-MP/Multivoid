@@ -78,5 +78,4 @@ MS_CHECK(ui_netstats, kInterface, L10N_MARK("Show network stats"),
 MS_FONT(ui_font_menu, 0, kInterface, L10N_MARK("The font of the mod's menus and panels."))
 MS_FONT(ui_font_chat, 1, kInterface, L10N_MARK("The font of the chat."))
 MS_FONT(ui_font_net, 2, kInterface, L10N_MARK("The font of the network stats box."))
-MS_FONT(ui_font_nameplate, 3, kInterface, L10N_MARK("The font of the nameplates over players."))
-MS_FONT(ui_font_toast, 4, kInterface, L10N_MARK("The font of the pop-up notices."))
+MS_FONT(ui_font_toast, 3, kInterface, L10N_MARK("The font of the pop-up notices."))

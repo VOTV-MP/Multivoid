@@ -250,7 +250,7 @@ CFG_STRING(ui_event_binds, "ui.event_binds", "ui", "", nullptr, false,
     "the game binds itself or one of Multivoid's own (the menu, player list, chat, voice panel and voice keys) is "
     "removed. Empty: no event is bound.")
 // The composed font family, per-role enum rows. The default family per role: the menus, chat
-// and the toast use fixedsys, the net overlay and the nameplates use roboto; the family index
+// and the toast use fixedsys, the net overlay uses roboto; the family index
 // order is the font family token list.
 CFG_FONTROLE(ui_font_menu, "ui.font.menu", "menu", 3,
     "Font family for the mod's menus and panels.")
@@ -258,8 +258,6 @@ CFG_FONTROLE(ui_font_chat, "ui.font.chat", "chat", 3,
     "Font family for the chat feed.")
 CFG_FONTROLE(ui_font_net, "ui.font.net", "net", 1,
     "Font family for the net-stats overlay.")
-CFG_FONTROLE(ui_font_nameplate, "ui.font.nameplate", "nameplate", 1,
-    "Font family for player nameplates.")
 CFG_FONTROLE(ui_font_toast, "ui.font.toast", "toast", 3,
     "Font family for the update/version toast.")
 
