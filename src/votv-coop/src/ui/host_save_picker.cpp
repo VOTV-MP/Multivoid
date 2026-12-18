@@ -79,9 +79,8 @@ coop::session::HostMode HostModeFromPicker() {
 // The listen port, read ONCE per open (see Open()). Seeded with the compiled default so a
 // draw that somehow precedes an Open still prints a true number rather than 0.
 long g_directPort = static_cast<long>(coop::net::kDefaultPort);
-// Whether the Open port notice about Always use the relay shows: the setting is an ini read, so
-// it is read when the mode changes, not on every drawn frame (the native page reads it the same way).
-int  g_noticeFor = -1;
+// Whether the Open port notice about Always use the relay shows. The setting is an ini read, so
+// Open() takes it once and Render() only reads this.
 bool g_relayNotice = false;
 
 // The slot handed to the hosting boot is narrowed one char per wchar (world_boot widens it back the same way, "ASCII"),
@@ -188,7 +187,7 @@ void Open(const std::string& hostName, bool locked) {
     // port cannot change while this window is open, so once is enough -- the same
     // contract `RefreshAsync` states on the line below.
     g_directPort = coop::config::ResolveInt(coop::config_registry::rows::net_port);
-    g_noticeFor = -1;   // the next Open port draw reads the relay setting afresh
+    g_relayNotice = coop::net::ResolveIcePolicy().relayOnly;
     g_open.store(true, std::memory_order_relaxed);
     sb::RefreshAsync();  // on-open scan (per the RefreshAsync contract: not per-frame)
 }
@@ -368,10 +367,6 @@ void Render() {
             ImGui::TextDisabled("%s", portLine);
             ImGui::TextDisabled("%s", l10n::T("the server list or Join by IP. Not sure? Use Automatic."));
             ImGui::TextDisabled("%s", l10n::T("Friends on your own network can join with no forwarding at all."));
-            if (g_noticeFor != g_connMode) {
-                g_noticeFor = g_connMode;
-                g_relayNotice = coop::net::ResolveIcePolicy().relayOnly;
-            }
             if (g_relayNotice)
                 ImGui::TextDisabled("%s", l10n::T("Open port shows your address to the players who join, "
                                                   "even with Always use the relay."));
