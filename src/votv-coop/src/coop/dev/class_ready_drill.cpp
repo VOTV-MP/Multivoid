@@ -51,12 +51,19 @@ bool On() {
 
 bool     g_done = false, g_started = false;
 uint64_t g_startAt = 0;
-int      g_calls = 0;           // the callback's calls, and the class of the last
-void*    g_heardCls = nullptr;
 
-void OnLoaded(void*, void* cls) {
-    ++g_calls;
-    g_heardCls = cls;
+// What one candidate's entry heard: the calls of its callback, and the class of the last. Each candidate's entry has its own
+// (class_ready has no remove, so a candidate skipped keeps its entry and may be called later: into its own state alone).
+struct Heard {
+    int   calls = 0;
+    void* cls = nullptr;
+};
+Heard g_heard[kCandidates];
+
+void OnLoaded(void* ctx, void* cls) {
+    Heard* const h = static_cast<Heard*>(ctx);
+    ++h->calls;
+    h->cls = cls;
 }
 
 void Finish(Outcome o, const char* what) {
@@ -78,14 +85,13 @@ std::vector<std::wstring> UnloadedCandidates(size_t* registrySize) {
 }
 
 // One candidate: asked for, loaded, judged. True when it decided the verdict, false when it did not load (the next is tried).
-bool TryCandidate(const std::wstring& name, bool red) {
-    g_calls = 0;
-    g_heardCls = nullptr;
-    if (!RDY::WhenLoaded(name.c_str(), &OnLoaded, nullptr)) {
+bool TryCandidate(const std::wstring& name, size_t slot, bool red) {
+    const Heard& heard = g_heard[slot];
+    if (!RDY::WhenLoaded(name.c_str(), &OnLoaded, &g_heard[slot])) {
         Finish(Outcome::Invalid, "class_ready refused the entry");
         return true;
     }
-    if (g_calls != 0) {
+    if (heard.calls != 0) {
         UE_LOGW("[CLASSREADY] %ls answered at once: it was loaded after all -- skipped", name.c_str());
         return false;
     }
@@ -98,12 +104,12 @@ bool TryCandidate(const std::wstring& name, bool red) {
     }
     OI::DrainAll();   // the next drain, whatever the load's own drains left
     char text[320];
-    if (g_calls > 0 && g_heardCls == r.cls) {
+    if (heard.calls > 0 && heard.cls == r.cls) {
         std::snprintf(text, sizeof(text), "class_ready called back with the loaded %ls (%p) after the load (%d call(s))%s",
-                      name.c_str(), r.cls, g_calls, red ? " [red arm: announce off]" : "");
+                      name.c_str(), r.cls, heard.calls, red ? " [red arm: announce off]" : "");
         Finish(Outcome::Pass, text);
-    } else if (g_calls > 0) {
-        std::snprintf(text, sizeof(text), "the callback for %ls came with %p, not the loaded class %p", name.c_str(), g_heardCls,
+    } else if (heard.calls > 0) {
+        std::snprintf(text, sizeof(text), "the callback for %ls came with %p, not the loaded class %p", name.c_str(), heard.cls,
                       r.cls);
         Finish(Outcome::Fail, text);
     } else {
@@ -121,10 +127,10 @@ void Run() {
     const std::vector<std::wstring> candidates = UnloadedCandidates(&registrySize);
     if (registrySize == 0) { Finish(Outcome::Invalid, "the asset registry gave no prop class"); return; }
     if (candidates.empty()) { Finish(Outcome::Invalid, "every prop class of the registry is loaded already"); return; }
-    for (const std::wstring& name : candidates) {
-        UE_LOGI("[CLASSREADY] candidate %ls (registry %zu prop classes, %zu unloaded tried) red=%d", name.c_str(), registrySize,
-                candidates.size(), red ? 1 : 0);
-        if (TryCandidate(name, red)) return;
+    for (size_t slot = 0; slot < candidates.size(); ++slot) {
+        UE_LOGI("[CLASSREADY] candidate %ls (registry %zu prop classes, %zu unloaded tried) red=%d", candidates[slot].c_str(),
+                registrySize, candidates.size(), red ? 1 : 0);
+        if (TryCandidate(candidates[slot], slot, red)) return;
     }
     Finish(Outcome::Invalid, "none of the unloaded candidates loaded");
 }
