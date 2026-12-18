@@ -160,7 +160,11 @@ void RunDeep() {
         return;
     }
     ue_wrap::game_thread::Post([] { DriveEnd(); });
-    PS::WaitFor("the recursion reaching the cancel depth", 60, [] { return g_deepCut.load(); });
+    // The gate itself breaks a loop at the depth it names it (no body below runs), so the recursion ends there and this
+    // drill's own cancel depth is reached only on the red arm, whose gate never names one.
+    PS::WaitFor("the recursion broken", 60, [] { return g_deepCut.load() || sg::NamedLoop(); });
+    if (!g_deepCut.exchange(true) && sg::NamedLoop())
+        RV::Say("a1-deep", RV::Outcome::Pass, "the gate named the loop and broke it before the stack ran out");
 }
 
 // ---- fog, fogjoin (#266): the client's noise is the host's ----

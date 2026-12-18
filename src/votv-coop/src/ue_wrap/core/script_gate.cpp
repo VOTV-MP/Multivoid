@@ -213,15 +213,19 @@ __declspec(noinline) std::uintptr_t __fastcall LoopDetour(void* ctx, void* stack
         return g_trampoline(ctx, stack, result);
     }
     g_matched.fetch_add(1, std::memory_order_relaxed);
-    // A watched body nested this deep is a loop (a Blueprint re-entering itself through a watched call): said once, with
-    // the body, its object's class and the watch, before the stack runs out.
+    // A watched body nested this deep is a loop (a Blueprint re-entering itself through a watched call, as lib_C::End does
+    // for a bare npc_orborb_C or screamingCorpse_C): said once, with the body, its object's class and the watch, and the
+    // body is not run, so the loop unwinds instead of overflowing the stack and taking the game (and the session) down.
     if (t_depth >= g_loopNestDepth.load(std::memory_order_relaxed)) {
         if (!g_loopSaid.exchange(true, std::memory_order_relaxed)) {
             void* const obj = Read<void*>(stack, P::off::FFrame_Object);
-            UE_LOGE("script_gate: watched calls nested %d deep -- body '%ls' on a %ls, watch '%ls' tag=%d", t_depth,
+            UE_LOGE("script_gate: watched calls nested %d deep -- body '%ls' on a %ls, watch '%ls' tag=%d; the loop is "
+                    "broken here (the body is not run)", t_depth,
                     fn ? R::ToString(R::NameOf(fn)).c_str() : L"<null>", obj ? R::ClassNameOf(obj).c_str() : L"<null>",
                     hit->name ? hit->name : L"<unnamed>", hit->tag);
         }
+        g_cancelled.fetch_add(1, std::memory_order_relaxed);
+        return 0;
     }
 
     Call call{};

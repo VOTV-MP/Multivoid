@@ -143,7 +143,8 @@ private:
 bool IsEnabled();
 
 // True once a watched body was met nested 256 deep on a thread: the gate logged, once, the body, its object's class and the
-// watch, before the stack ran out. For a drill; any thread.
+// watch, and from that depth it runs no watched body, so the loop unwinds before the stack runs out. For a drill; any
+// thread.
 bool NamedLoop();
 
 // [dev] The nesting at which the gate names a loop, 256 by default; the a1 drill's red arm raises it past reach, so the

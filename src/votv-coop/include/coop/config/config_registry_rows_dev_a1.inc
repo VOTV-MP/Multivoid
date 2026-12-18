@@ -5,7 +5,7 @@
 CFG_ENUM(a1_drill, "a1_drill", "dev", "off", "off|deep|fog|fogjoin|skin|skinjoin|travel", "VOTVCOOP_A1_DRILL",
     "Drill, four lanes' main effects; set on BOTH peers, and VOTVCOOP_CAN_DIR on both ('rig: VERDICT a1-<arm> "
     "PASS|FAIL|INVALID'). deep -- the host calls the game's own self-calling lib_C::end through the script gate and "
-    "cancels the recursion past 256 watched bodies: the gate must have named the loop, and the game quits at its end by its "
+    "cancels the recursion past 256 watched bodies: the gate must have named the loop and broken it there (no watched body past that depth runs), and the game quits at its end by its "
     "own QuitGame (the run ends). fog -- the host starts a rolling fog after the client is in; the client's fog actor must "
     "hold the host's noise time within a few units after its own roll over the first host state. fogjoin -- the same with the fog started before "
     "the client joins, so the join's snapshot carries it. skin -- the host's skin announces reach the client while the "
