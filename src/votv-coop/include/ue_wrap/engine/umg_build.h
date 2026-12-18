@@ -136,12 +136,13 @@ bool SetScaleBoxFit(void* scaleBox, uint8_t stretch, uint8_t direction);
 
 // Style a freshly spawned UTextBlock as one of the game's own menu labels: its UI font (with the
 // system's faces behind it, font_fallback) at the given size, the colour with the slate colour
-// rule forced to specified, no outline, and the native drop shadow (the constants the button
-// inject sets, which clones no donor text style, since that donor is null at some inject
-// timings). `justify` is ETextJustify: Left 0, Center 1, Right 2. Raw writes: before the block
-// is attached, or follow with a dispatch setter.
+// rule forced to specified, no outline, and no shadow. `menuShadow` writes the main menu's drop
+// shadow instead (offset (2,2), opaque black, the constants the button inject sets, which clones
+// no donor text style since that donor is null at some inject timings): the game paints it over
+// the 3D backdrop, never inside a window. `justify` is ETextJustify: Left 0, Center 1, Right 2.
+// Raw writes: before the block is attached, or follow with a dispatch setter.
 bool StyleTextBlock(void* textBlock, int32_t fontSize, const FLinearColor& color,
-                    uint8_t justify);
+                    uint8_t justify, bool menuShadow = false);
 
 // A raw colour write cannot recolour an already-attached block: UMG bakes properties into the
 // Slate widget at attach. engine::SetTextBlockColorDispatch (the setter UFunction) is for

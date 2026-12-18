@@ -205,7 +205,7 @@ void* AddText(void* panel, const wchar_t* text, int32_t ptLess) {
     void* block = NS::Spawn(P::name::TextBlockClass, panel);
     if (!block) return nullptr;
     const int32_t pt = PtFor(ptLess);
-    U::StyleTextBlock(block, pt, g_style.colour, NS::kJustLeft);
+    U::StyleTextBlock(block, pt, g_style.colour, NS::kJustLeft, true);
     auto* d = static_cast<uint8_t*>(block);
     if (g_style.haveFont) {
         for (const R::StructFieldInfo& m : g_layout.fontMembers)

@@ -646,7 +646,7 @@ bool SetClipping(void* widget, uint8_t clipping) {
 }
 
 bool StyleTextBlock(void* textBlock, int32_t fontSize, const FLinearColor& color,
-                    uint8_t justify) {
+                    uint8_t justify, bool menuShadow) {
     if (!textBlock) return false;
     // A bounded retry, neither a plain null check nor a hard once-latch: a font is an asset,
     // absent on one call and present on a later one, so the negative cannot be latched forever,
@@ -677,9 +677,10 @@ bool StyleTextBlock(void* textBlock, int32_t fontSize, const FLinearColor& color
     *reinterpret_cast<FLinearColor*>(d + P::off::UTextBlock_ColorAndOpacity) = color;
     *(d + P::off::UTextBlock_ColorAndOpacity + P::off::FSlateColor_ColorUseRule) = 0;
     *(d + P::off::UTextLayoutWidget_Justification) = justify;
-    *reinterpret_cast<FVector2D*>(d + P::off::UTextBlock_ShadowOffset) = FVector2D{2.f, 2.f};
+    *reinterpret_cast<FVector2D*>(d + P::off::UTextBlock_ShadowOffset) =
+        menuShadow ? FVector2D{2.f, 2.f} : FVector2D{0.f, 0.f};
     *reinterpret_cast<FLinearColor*>(d + P::off::UTextBlock_ShadowColorAndOpacity) =
-        FLinearColor{0.f, 0.f, 0.f, 1.f};
+        FLinearColor{0.f, 0.f, 0.f, menuShadow ? 1.f : 0.f};
     return true;
 }
 
