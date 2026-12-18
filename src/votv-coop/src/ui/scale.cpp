@@ -114,11 +114,6 @@ void NoteViewport(float width, float height) {
 
 float Ui() { return g_scale; }
 
-float UserScale() { return g_user; }
-
-float UserScaleMin() { return UserMin(); }
-float UserScaleMax() { return UserMax(); }
-
 void LoadUserPrefOnce() {
     if (g_prefLoaded) return;
     g_prefLoaded = true;

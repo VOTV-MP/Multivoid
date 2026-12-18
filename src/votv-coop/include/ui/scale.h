@@ -28,10 +28,6 @@ void NoteViewport(float width, float height);
 // for paddings and spacing; and every explicit pixel constant in ui/ goes through S().
 float Ui();
 
-// The player's "UI size" preference (multivoid.ini ui.scale, default 1.25). Multiplies the
-// resolution factor; the Settings > Multiplayer interface slider sets the ui.scale row and the render
-// thread applies it (ApplyRowIfChanged).
-float UserScale();
 void  LoadUserPrefOnce();      // read ui.scale from the ini (bring-up, latched)
 
 // Follow the `ui.scale` row: once, at boot.
@@ -43,11 +39,6 @@ void ApplyRowIfChanged();
 
 // How many times the row was applied since boot; any thread. The settings drill's readiness.
 uint32_t RowApplies();
-
-// The pref clamp range -- owned by the ui.scale registry row (arc 2); the F1
-// slider consumes these so the slider and the clamp can never diverge.
-float UserScaleMin();
-float UserScaleMax();
 
 // Scale a 1080p-authored pixel constant to the live resolution.
 inline float S(float px) { return px * Ui(); }

@@ -66,10 +66,6 @@ bool    ScriptFaceActive();
 const char* FamilyLabel(Family f);   // "JetBrains Mono", ...
 const char* RoleLabel(Role r);       // the role's name in the player's language ("Menu / panels" in English)
 
-// The role's family. Render thread (F1 menu). A pane changes it by setting the ui.font.<role> row;
-// ApplyRowsIfChanged applies it.
-Family RoleFamily(Role r);
-
 // The registry token of a family -- what a pane passes to SetValue.
 const char* FamilyToken(Family f);
 

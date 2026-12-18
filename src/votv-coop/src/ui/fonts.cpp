@@ -554,12 +554,6 @@ const char* RoleLabel(Role r) {
     return (i >= 0 && i < kRoleCount) ? l10n::T(kRoles[i].label) : "?";
 }
 
-Family RoleFamily(Role r) {
-    ReadRoleFamiliesOnce();
-    const int i = static_cast<int>(r);
-    return (i >= 0 && i < kRoleCount) ? g_roleFamily[i] : Family::Fixedsys;
-}
-
 const char* FamilyToken(Family f) {
     return coop::config_registry::kFontFamilyTokens[static_cast<int>(f)];
 }

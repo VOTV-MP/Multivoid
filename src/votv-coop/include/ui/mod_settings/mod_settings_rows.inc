@@ -1,20 +1,16 @@
 // ui/mod_settings/mod_settings_rows.inc -- the TABLE of the mod's own settings inside the game's Settings screen: one line per row,
-// in the order the screen shows them, grouped by the section lines. Included by ui/mod_settings/mod_settings_rows.cpp (the table),
-// and by mod_settings_detail.h (the counts) under their own macro definitions.
-//
+// in the order the screen shows them, grouped by the section lines. Included by mod_settings_rows.cpp (the table) and by
+// mod_settings_detail.h (the counts) under their own macro definitions.
 //   MS_SECTION(id, header)                        a section: its header text, a name of the SectionId enum
 //   MS_CHECK(row, section, label, desc)           a checkbox over a flag row
 //   MS_INT(row, section, label, desc, lo, hi)     an integer slider over an int row
-//   MS_FLOAT(row, section, label, desc, lo, hi, decimals)   a float slider over a float row; lo..hi is the slider's range,
-//                                                 the row's own range stays the clamp
+//   MS_FLOAT(row, section, label, desc, lo, hi, decimals)   a float slider; lo..hi is the slider's range, the row's own clamps
 //   MS_ENUM(row, section, label, desc, options)   a combo over an enum row; `options` fills the (token, label) list
-//   MS_FAILCLOSED(row, section, label, desc, options)   the same over a fail-closed enum row
-//   MS_PICK(row, section, label, desc, options)   the same over a free-string row whose values are a list
+//   MS_FAILCLOSED / MS_PICK                       the same over a fail-closed enum row / a free-string row with a list
 //   MS_TEXT(row, section, label, desc)            a text box over a string row
-//   MS_NICK(row, section, label, desc)            a text box over net.nick, written as the name field of the browser writes it
+//   MS_NICK(row, section, label, desc)            a text box over net.nick, written as the browser's name field wrote it
 //   MS_FONT(row, role, section, desc)             a combo over a ui.font.<role> row; the label is the role's own
-//
-// `label` and `desc` are catalogue msgids (L10N_MARK); the screen's hover line shows `desc`. A row that takes effect only at the
+// `label` and `desc` are catalogue msgids (L10N_MARK); a row that takes effect only at the next launch says so in its desc.
 // next launch says so in its desc.
 
 MS_SECTION(kMultiplayer, L10N_MARK_C("settings section", "Multiplayer"))

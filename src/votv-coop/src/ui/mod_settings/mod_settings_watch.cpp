@@ -85,7 +85,7 @@ void OnRowPost(const SG::Call& c) {
     const int i = RowOfSlot(c.object);
     if (i < 0) return;   // one of the game's own rows
     if (c.tag == kTagCombo) {
-        static ue_wrap::reflection::ParamOffset sSelection{L"SelectionType"};
+        static ue_wrap::reflection::ParamOffset sSelection{L"SelectionType"};  // deslop: allow raw-string -- a reflected name of the game's own widget, never shown
         const int32_t off = sSelection.Of(c.function);
         if (off < 0 || !c.locals || c.locals[off] == kSelectDirect) return;
     }

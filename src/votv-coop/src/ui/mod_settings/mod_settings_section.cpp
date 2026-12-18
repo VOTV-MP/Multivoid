@@ -43,11 +43,11 @@ struct Spec {
 };
 Spec SpecOf(Kind k) {
     switch (k) {
-    case Kind::Check:       return {1, L"CheckBox_vres",    L"CheckBox"};
-    case Kind::IntSlider:   return {0, L"slider_v_res",     L"Slider"};
-    case Kind::FloatSlider: return {2, L"slider_v_flo",     L"Slider"};
-    case Kind::Combo:       return {5, L"comboBox_dropbox", L"ComboBoxString"};
-    case Kind::Text:        return {4, L"textbox",          L"EditableTextBox"};
+    case Kind::Check:       return {1, L"CheckBox_vres",    L"CheckBox"};  // deslop: allow raw-string -- a reflected name of the game's own widget, never shown
+    case Kind::IntSlider:   return {0, L"slider_v_res",     L"Slider"};  // deslop: allow raw-string -- a reflected name of the game's own widget, never shown
+    case Kind::FloatSlider: return {2, L"slider_v_flo",     L"Slider"};  // deslop: allow raw-string -- a reflected name of the game's own widget, never shown
+    case Kind::Combo:       return {5, L"comboBox_dropbox", L"ComboBoxString"};  // deslop: allow raw-string -- a reflected name of the game's own widget, never shown
+    case Kind::Text:        return {4, L"textbox",          L"EditableTextBox"};  // deslop: allow raw-string -- a reflected name of the game's own widget, never shown
     }
     return {};
 }
@@ -265,7 +265,7 @@ void Fill(size_t i) {
         FillCombo(i, e, ctl, token);
         break;
     case Kind::Text:
-        calls::SetText(ctl, L"EditableTextBox", L"SetText", L"InText", Wide(token.c_str()).c_str());
+        calls::SetText(ctl, L"EditableTextBox", L"SetText", L"InText", Wide(token.c_str()).c_str());  // deslop: allow raw-string -- a reflected name of the game's own widget, never shown
         break;
     }
 }
