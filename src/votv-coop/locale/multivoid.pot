@@ -1104,6 +1104,10 @@ msgstr ""
 msgid "Entities"
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_binds_rows.cpp
+msgid "Escape cannot be a voice key."
+msgstr ""
+
 #: src/ui/dev_menu.cpp
 msgid "Events"
 msgstr ""
@@ -2565,7 +2569,11 @@ msgstr ""
 msgid "That kerfur will not take orders."
 msgstr ""
 
-#: src/ui/voice_panel.cpp
+#: src/ui/mod_settings/mod_settings_binds_rows.cpp
+msgid "That key cannot be used for voice."
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_binds_rows.cpp src/ui/voice_panel.cpp
 msgid "That key is one Multivoid already uses."
 msgstr ""
 

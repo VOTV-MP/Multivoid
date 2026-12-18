@@ -35,6 +35,13 @@ namespace OH  = ui::overlay_hotkeys;
 
 constexpr const char* kHeader = L10N_MARK("Multiplayer voice");
 
+// A key the player pressed that a voice key cannot be: the row says so beside its name until the next key is given.
+constexpr const char* kNoteOwned    = L10N_MARK("That key is one Multivoid already uses.");
+constexpr const char* kNoteEscape   = L10N_MARK("Escape cannot be a voice key.");
+constexpr const char* kNoteUnusable = L10N_MARK("That key cannot be used for voice.");
+
+constexpr uint8_t kCollapsed = 1, kSelfHitTestInvisible = 4;   // ESlateVisibility, as the game's own setBind sets them
+
 // What each row is: its config row, the label's msgid, and the mod function the key it holds is.
 struct Def {
     const CR::StringRow* row;
@@ -182,6 +189,46 @@ int RowOfSlot(void* slot) {
     for (size_t i = 0; i < kRowCount; ++i)
         if (s.row[i].Is(slot)) return static_cast<int>(i);
     return -1;
+}
+
+void ApplyKey(size_t i, const std::string& keyName, bool fromCapture) {
+    const Def& d = Defs()[i];
+    const char* note = nullptr;
+    std::string token;   // empty: the row holds no key
+    if (keyName != "None") {
+        const int vk = VkOfKeyName(keyName);
+        if (vk == 0) {
+            note = kNoteUnusable;
+            UE_LOGW("%s: binds: the key '%s' given to %s is not in the key table: refused", kTag, keyName.c_str(), d.row->row->key);
+        } else if (fromCapture && vk == 0x1B) {
+            note = kNoteEscape;
+        } else if (const OH::Function taken = fromCapture ? OH::FunctionOnKey(static_cast<uint16_t>(vk), 0) : OH::Function::None;
+                   taken != OH::Function::None && taken != d.owner) {
+            note = kNoteOwned;
+            UE_LOGI("%s: binds: the key '%s' given to %s is the mod's %s: refused", kTag, keyName.c_str(), d.row->row->key,
+                    OH::Name(taken));
+        } else {
+            token = TokenOfVk(vk);
+        }
+    }
+    if (!note) {
+        if (CF::SetValue(*d.row, token.c_str()) == CF::SetResult::Refused) {
+            note = kNoteUnusable;
+            UE_LOGW("%s: binds: the config refused '%s' for %s", kTag, token.c_str(), d.row->row->key);
+        } else {
+            UE_LOGI("%s: binds: %s is '%s' now (the game's key %s)", kTag, d.row->row->key, token.c_str(), keyName.c_str());
+        }
+    }
+    ShowName(i, note);
+    ShowKey(i);
+}
+
+void EndCapture(void* slot) {
+    calls::SetByte(NS::DonorField(slot, L"img_sel"), L"Widget", L"SetVisibility", L"InVisibility", kCollapsed);
+    calls::SetByte(NS::DonorField(slot, L"canvas_v_res"), L"Widget", L"SetVisibility", L"InVisibility", kSelfHitTestInvisible);
+    // The game's own call, a static of its input plugin.
+    calls::Void(R::FindClassDefaultObject(L"LowEntryExtendedStandardLibrary"), L"LowEntryExtendedStandardLibrary",
+                L"ClearAllUserFocus");
 }
 
 int IndexOfConfigRow(const coop::config_registry::Row* row) {

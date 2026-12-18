@@ -40,6 +40,13 @@ int IndexOfConfigRow(const coop::config_registry::Row* row);
 // The engine key name of a row's default, and the row's config key (for logs).
 std::string DefaultKeyNameOf(size_t row);
 const char* RowKeyOf(size_t row);
+// A key given to a row: the row's config row is written when the key can be a voice key, and the row shows what the config holds
+// afterwards. `fromCapture` says a player pressed it, which refuses a key the mod owns and Escape, with the reason beside the
+// row's name.
+void ApplyKey(size_t row, const std::string& keyName, bool fromCapture);
+// What the game's own ui_keybinds::setBind does after a capture and its cancelled body leaves undone: the row's selection image and
+// capture overlay put back, the focus cleared.
+void EndCapture(void* slot);
 // The widgets of a row and the screen, for the drill; the key a row's button shows.
 void* BindButton(size_t row);
 void* ResetButton(size_t row);

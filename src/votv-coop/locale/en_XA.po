@@ -865,6 +865,9 @@ msgstr "[[Enter = send, Esc = close, Up/Down = history]]"
 msgid "Entities"
 msgstr "[[Entities]]"
 
+msgid "Escape cannot be a voice key."
+msgstr "[[Escape cannot be a voice key.]]"
+
 msgid "Events"
 msgstr "[[Events]]"
 
@@ -1990,6 +1993,9 @@ msgstr "[[That kerfur is no longer there.]]"
 
 msgid "That kerfur will not take orders."
 msgstr "[[That kerfur will not take orders.]]"
+
+msgid "That key cannot be used for voice."
+msgstr "[[That key cannot be used for voice.]]"
 
 msgid "That key is one Multivoid already uses."
 msgstr "[[That key is one Multivoid already uses.]]"

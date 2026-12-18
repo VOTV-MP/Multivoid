@@ -52,6 +52,13 @@ bool SetFloat(void* obj, const wchar_t* cls, const wchar_t* fn, const wchar_t* p
     return frame.valid() && frame.Set<float>(param, v) && ue_wrap::Call(obj, frame);
 }
 
+bool SetByte(void* obj, const wchar_t* cls, const wchar_t* fn, const wchar_t* param, uint8_t v) {
+    void* f = Resolve(obj, cls, fn);
+    if (!f) return false;
+    ue_wrap::ParamFrame frame(f);
+    return frame.valid() && frame.Set<uint8_t>(param, v) && ue_wrap::Call(obj, frame);
+}
+
 bool SetString(void* obj, const wchar_t* cls, const wchar_t* fn, const wchar_t* param, const wchar_t* s) {
     void* f = Resolve(obj, cls, fn);
     if (!f) return false;

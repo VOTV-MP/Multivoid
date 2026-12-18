@@ -12,6 +12,7 @@ namespace ui::mod_settings::calls {
 bool Void(void* obj, const wchar_t* cls, const wchar_t* fn);
 bool SetBool(void* obj, const wchar_t* cls, const wchar_t* fn, const wchar_t* param, bool v);
 bool SetFloat(void* obj, const wchar_t* cls, const wchar_t* fn, const wchar_t* param, float v);
+bool SetByte(void* obj, const wchar_t* cls, const wchar_t* fn, const wchar_t* param, uint8_t v);   // an enum parameter
 bool SetString(void* obj, const wchar_t* cls, const wchar_t* fn, const wchar_t* param, const wchar_t* s);
 bool SetText(void* obj, const wchar_t* cls, const wchar_t* fn, const wchar_t* param, const wchar_t* s);
 bool GetBool(void* obj, const wchar_t* cls, const wchar_t* fn, bool& out);
