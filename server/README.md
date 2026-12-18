@@ -47,8 +47,21 @@ limits and per-IP caps are the wrong fixture for many synthetic rows from one ad
 ## The wire
 
 - **Endpoints**: `/v1/host/challenge`, `/v1/host`, `/v1/heartbeat`, `/v1/leave`, `/v1/visibility`, `/v1/join`,
-  `/v1/lobbies`, `/v1/latest`, `/v1/thanks`, `/healthz`. The mod's side is
-  `coop/net/lobby_client` and `coop/net/lobby_announcer`.
+  `/v1/lobbies`, `/v1/lobby`, `/v1/find`, `/v1/latest`, `/v1/thanks`, `/healthz`. The mod's side is
+  `coop/net/lobby_client`, `coop/net/lobby_detail`, `coop/net/lobby_find` and `coop/net/lobby_announcer`.
+- **The roster facts** (`src/lobby/roster.rs`): a create and every beat may carry the host's `day` (the
+  one the game's screens show, 1 or more; 0 or absent is "not sent"), `mode`, `custom` (a JSON bool only),
+  `desc`, `names` and `players` (`n`, `s` seconds in the game, `h` for the host). Every field is the
+  host's own claim, bounded and verified by nobody; nicks live in memory only. `names` fails closed: only
+  an explicit `true` shows players, and a locked lobby shows none. The list row carries the numbers;
+  `POST /v1/lobby` `{"id"}` serves one lobby's players and description (60 a minute per address) and
+  `POST /v1/find` `{"nick"}` answers the ids of listed lobbies holding a player whose name contains the
+  text (10 a minute per address, and 600 a minute for the whole master: a find scans every lobby under
+  the state lock, past the budget it answers `429`).
+- **The operator's lever on a name or a description**: the block is asked on every beat as well as at the
+  create. To take an abusive lobby off, read its `identity` from `/v1/lobbies`, add it to
+  `COOP_BLOCKED_IDENTITIES` and restart the master (the variable is read once, at start): the lobby
+  leaves the list at its next beat (`403 blocked`) and the host's next announce is refused.
 - **The lobby proof**: a create is two calls. `POST /v1/host/challenge` (body `{}`) answers a
   `nonce`; `POST /v1/host` then carries `nonce` and `proof`, the host's Ed25519 signature over
   `"multivoid-lobby-announce-v1" || identity || nonce || master_name` (`src/lobby_proof.rs`, the

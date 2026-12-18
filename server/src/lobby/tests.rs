@@ -10,6 +10,11 @@ use super::{
 use crate::common::{build_claim_shape_ok, identity_shape_ok};
 use crate::lobby_proof::{MAX_SPENT, SPENT_ENTRY_BYTES};
 
+/// The create's context at the real clock, with no name list, no floor and no block list.
+fn ctx_now() -> HostCtx<'static> {
+    HostCtx { now: std::time::Instant::now(), names: &[], min_listed_proto: 0, blocked: &[] }
+}
+
 #[test]
 fn latest_games_parse_keeps_good_entries_and_names_bad_ones() {
     let (games, refused) =
@@ -67,19 +72,19 @@ fn a_beat_moves_the_lobbys_player_limit_and_an_old_mod_leaves_it() {
         b.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
         b
     };
-    assert_eq!(super::h_heartbeat(&mut state, "198.51.100.8", &beat(serde_json::json!({"players_max": 8}))).0, 200);
+    assert_eq!(super::h_heartbeat(&mut state, &ctx_now(), "198.51.100.8", &beat(serde_json::json!({"players_max": 8}))).0, 200);
     assert_eq!(state.lobbies[&sid].players_max, 8);
     // A beat without the field (a mod from before the host's limit) keeps what the lobby has.
-    assert_eq!(super::h_heartbeat(&mut state, "198.51.100.8", &beat(serde_json::json!({}))).0, 200);
+    assert_eq!(super::h_heartbeat(&mut state, &ctx_now(), "198.51.100.8", &beat(serde_json::json!({}))).0, 200);
     assert_eq!(state.lobbies[&sid].players_max, 8);
     // Out-of-range values are clamped to the lobby's bounds, never stored as sent.
-    assert_eq!(super::h_heartbeat(&mut state, "198.51.100.8", &beat(serde_json::json!({"players_max": 99}))).0, 200);
+    assert_eq!(super::h_heartbeat(&mut state, &ctx_now(), "198.51.100.8", &beat(serde_json::json!({"players_max": 99}))).0, 200);
     assert_eq!(state.lobbies[&sid].players_max, super::MAX_PLAYERS);
-    assert_eq!(super::h_heartbeat(&mut state, "198.51.100.8", &beat(serde_json::json!({"players_max": 0}))).0, 200);
+    assert_eq!(super::h_heartbeat(&mut state, &ctx_now(), "198.51.100.8", &beat(serde_json::json!({"players_max": 0}))).0, 200);
     assert_eq!(state.lobbies[&sid].players_max, 1);
     // A host that lowered its limit under the players already in lists the live count, 5 of 2.
     assert_eq!(
-        super::h_heartbeat(&mut state, "198.51.100.8", &beat(serde_json::json!({"players_max": 2, "players_cur": 5}))).0,
+        super::h_heartbeat(&mut state, &ctx_now(), "198.51.100.8", &beat(serde_json::json!({"players_max": 2, "players_cur": 5}))).0,
         200
     );
     assert_eq!((state.lobbies[&sid].players_cur, state.lobbies[&sid].players_max), (5, 2));
@@ -245,7 +250,7 @@ fn the_list_has_its_own_rate_class() {
     assert!(h_browse(&mut state, "198.51.100.5").is_none(), "the list was not rate limited");
     assert!(h_browse(&mut state, "198.51.100.6").is_some(), "another address shared the budget");
     // Reading the list spends no other class's budget.
-    assert_eq!(super::h_heartbeat(&mut state, "198.51.100.5", &serde_json::json!({})).0, 403);
+    assert_eq!(super::h_heartbeat(&mut state, &ctx_now(), "198.51.100.5", &serde_json::json!({})).0, 403);
 }
 
 #[test]

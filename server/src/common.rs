@@ -13,9 +13,42 @@ use std::time::{SystemTime, UNIX_EPOCH};
 /// the Python `log()`.
 pub fn log(msg: &str) {
     use std::io::Write;
+    #[cfg(test)]
+    if captured::push(msg) {
+        return;
+    }
     let mut out = std::io::stdout().lock();
     let _ = writeln!(out, "{msg}");
     let _ = out.flush();
+}
+
+/// The tests' sink for `log`: a closure run under `captured::run` hands back every line `log` was asked to
+/// write on this thread, so a test can assert what the master says. It exists in test builds only.
+#[cfg(test)]
+pub mod captured {
+    use std::cell::RefCell;
+
+    thread_local! {
+        static LINES: RefCell<Option<Vec<String>>> = const { RefCell::new(None) };
+    }
+
+    pub(super) fn push(msg: &str) -> bool {
+        LINES.with(|l| match l.borrow_mut().as_mut() {
+            Some(v) => {
+                v.push(msg.to_string());
+                true
+            }
+            None => false,
+        })
+    }
+
+    /// Run `f` with this thread's log captured; the result and the lines it logged.
+    pub fn run<R>(f: impl FnOnce() -> R) -> (R, Vec<String>) {
+        LINES.with(|l| *l.borrow_mut() = Some(Vec::new()));
+        let r = f();
+        let lines = LINES.with(|l| l.borrow_mut().take()).unwrap_or_default();
+        (r, lines)
+    }
 }
 
 /// Read an env var as a String, falling back to `default` when unset/empty-allowed.
@@ -93,6 +126,17 @@ pub fn clamp_str(s: &str, maxlen: usize) -> String {
         .filter(|&c| c == ' ' || is_display_safe(c))
         .take(maxlen)
         .collect()
+}
+
+/// Cut `s` to at most `max` BYTES, at a char boundary at or under the cap, so it never splits a code
+/// point and never panics. `clamp_str` counts chars; a wire field with a byte budget (a nick: at most
+/// 80 B) needs this one as well.
+pub fn clamp_bytes(s: &str, max: usize) -> String {
+    let mut end = max.min(s.len());
+    while !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    s[..end].to_string()
 }
 
 /// True for a char that is safe to render in a UI label: not control, not any

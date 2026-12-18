@@ -382,6 +382,52 @@ mod tests {
         assert_eq!(ask(b"GET / HTTP/1.1\r\nA: \xff\r\n\r\n".to_vec()).await.0, 400, "a non-text head was read");
     }
 
+    /// A beat at the body cap, with sixteen nicks of the longest shape, is read, parsed and served.
+    #[tokio::test]
+    async fn a_beat_with_sixteen_maximal_nicks_parses_at_the_body_cap() {
+        let identity = format!("gen:{}", "ef01cd23".repeat(8));
+        let host = serde_json::json!({"name": "t", "game": "0.9.0n", "proto": 216, "identity": identity,
+                                      "conn": "direct", "direct_port": 7777, "players_max": 16});
+        let (status, body) = ask(post("/v1/host", host.to_string().as_bytes())).await;
+        assert_eq!(status, 200, "{body}");
+        let lobby: serde_json::Value = serde_json::from_str(&body).unwrap();
+        // The body as the host writes it, by hand: a nick of 20 characters (80 bytes once parsed) with four of them
+        // escaped as a surrogate pair, a description of 240 escaped characters, every field. serde_json would write
+        // the characters raw and the body would come to a little over half the cap.
+        let nick = format!("{}{}", r"\ud835\udd38".repeat(4), "\u{1D538}".repeat(16));
+        let players: Vec<String> = (0..16)
+            .map(|i| format!(r#"{{"n":"{nick}","s":{},"h":{}}}"#, 1000 + i, i == 0))
+            .collect();
+        let raw = format!(
+            r#"{{"sessionId":{},"token":{},"players_cur":16,"players_max":16,"listed":true,"names":true,"players":[{}],"desc":"{}","day":12,"mode":0,"custom":true}}"#,
+            lobby["sessionId"],
+            lobby["token"],
+            players.join(","),
+            r"\u00e9".repeat(240)
+        );
+        assert!(
+            raw.len() >= super::MAX_BODY - 300 && raw.len() <= super::MAX_BODY,
+            "the beat is {} bytes, not about the {} cap",
+            raw.len(),
+            super::MAX_BODY
+        );
+        let mut over = raw.clone().into_bytes();
+        over.resize(super::MAX_BODY + 1, b' ');
+        assert_eq!(ask(post("/v1/heartbeat", &over)).await.0, 413, "a beat of 4097 bytes was read");
+        let (status, body) = ask(post("/v1/heartbeat", raw.as_bytes())).await;
+        assert_eq!(status, 200, "a beat at the cap was refused: {body}");
+        let (status, shown) = ask(post("/v1/lobby", serde_json::json!({"id": lobby["lobbyId"]}).to_string().as_bytes())).await;
+        assert_eq!(status, 200, "{shown}");
+        let shown: serde_json::Value = serde_json::from_str(&shown).unwrap();
+        assert_eq!(shown["players"].as_array().map(Vec::len), Some(16));
+        assert_eq!(shown["desc"].as_str().map(str::len), Some(240));
+        let first = shown["players"][0]["n"].as_str().unwrap();
+        assert_eq!((first.chars().count(), first.len()), (20, 80), "the nick was cut or kept whole wrongly");
+        let (status, miss) = ask(post("/v1/lobby", br#"{"id":"nope"}"#)).await;
+        assert_eq!((status, miss.as_str()), (404, r#"{"error":"unknown_lobby"}"#));
+        assert_eq!(ask(post("/v1/find", br#"{"nick":"x"}"#)).await.0, 400);
+    }
+
     #[tokio::test]
     async fn the_challenge_route_answers_a_nonce() {
         let (status, body) = ask(post("/v1/host/challenge", b"{}")).await;

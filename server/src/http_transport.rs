@@ -12,20 +12,24 @@ use tokio::time::timeout;
 /// the body. The answer's write is bounded separately (`write_response`).
 pub const HTTP_TIMEOUT: Duration = Duration::from_secs(15);
 pub const MAX_HEADER: usize = 16 * 1024;
-/// The largest body a client of ours sends is the host announce (coop/net/lobby_announcer.cpp):
-/// about 2 KiB at its worst, a name at the native host window's 96-byte cap
-/// (host_session_settings.cpp:59) fully escaped (576 bytes), plus the identity, the build claim
-/// and the lobby proof's nonce and signature (about 450 hex digits, with their field names); the server then
-/// clamps names to 63 characters (`lobby::MAX_NAME`).
-/// 4 KiB leaves room and keeps a body's parse small: a `serde_json::Value` can cost 16x its bytes
-/// (tests/conn_cost.rs: a 4 KiB array of zeros parses to 65 KiB).
+/// The largest body a client of ours sends is the host's create or beat (coop/net/lobby_announcer.cpp)
+/// with its facts (coop/net/announce_body.h): the host cuts it to 3800 bytes, description first and then
+/// players from the end. A create's base is about 2 KiB: a name at the native host window's 96-byte cap
+/// (host_session_settings.cpp:59) fully escaped (576 bytes), plus the identity, the build claim and the
+/// lobby proof's nonce and signature (about 450 hex digits, with their field names); the server then
+/// clamps names to 63 characters (`lobby::MAX_NAME`). The facts fill what is left: up to 16 nicks of 20
+/// characters, a 240-character description, the day, mode and flags.
+/// 4 KiB leaves the 296 bytes the budget keeps free, and keeps a body's parse small: a `serde_json::Value`
+/// can cost 16x its bytes (tests/conn_cost.rs: a 4 KiB array of zeros parses to 65 KiB).
 pub const MAX_BODY: usize = 4 * 1024;
 /// The pool, sized against the unit's 128 MiB. One connection holds at most ~87 KiB: the larger of
 /// rustls' handshake buffer (64.8 KiB) and, after it, one record held in 32 KiB plus 16 KiB of
 /// received plaintext, 16 KiB unsent (`tls::SEND_BUFFER_LIMIT`) and the 16 KiB head (80 KiB), plus
 /// the task's ~7 KiB. 512 of them ~44 MiB; the connect history adds up to ~11 MiB at its setting's
 /// ceiling (~6 MiB at the default; tests/conn_cost.rs), and the lobby maps, the rate map and the
-/// list cache an estimated ~16 MiB: the master's worst case is ~71 MiB.
+/// list cache an estimated ~16 MiB, plus the players and description a lobby now holds (16 nicks of
+/// about 230 bytes with their folded copies, 240 bytes of text: an estimate of ~4 KiB, so ~4 MiB at the
+/// 1000-lobby cap): the master's worst case is ~75 MiB.
 pub const MAX_CONNS: usize = 512;
 /// Per source address. A browser open is three requests at once (lobbies, latest, thanks) and the
 /// list refreshes every 5 s (`server_browser_native.cpp:123`), so a household of four needs 12;

@@ -1,6 +1,7 @@
 //! The lobby domain: what a lobby is, the state every request mutates, and the handlers behind
 //! `/v1/heartbeat`, `/v1/leave`, `/v1/visibility` and `/v1/join`, plus the browse snapshot and the
-//! sweeper that reaps what stopped heartbeating. The create (`/v1/host/challenge`, `/v1/host`) is in `host`.
+//! sweeper that reaps what stopped heartbeating. The create (`/v1/host/challenge`, `/v1/host`) is in `host`;
+//! a lobby's players, description and day, and the routes `/v1/lobby` (the detail) and `/v1/find`, are in `roster`.
 
 use crate::common::{build_claim_shape_ok, clamp_str, ct_eq, ip_bucket, log, token_hex, token_urlsafe};
 use crate::ice::{heartbeat_turn, ice_block, turn_creds, HostTurn, TURN_TTL_HOST, TURN_TTL_JOIN};
@@ -14,7 +15,9 @@ use std::sync::{LazyLock, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 pub mod host;
+pub mod roster;
 use host::{h_challenge, h_host, HostCtx};
+use roster::{apply_facts, h_find, h_lobby, Player};
 
 // 90s = 3 missed 30s heartbeats before a lobby is reaped. Was 300s (ghost-lobby bug:
 // a TASK-KILLED host sends no /v1/leave, so its dead entry lingered up to the TTL; a
@@ -42,6 +45,17 @@ pub const RL_MUTATE: (Duration, usize) = (Duration::from_secs(60), 240);
 // An open browser fetches every 5 s (12 a minute), so 240 leaves room for twenty players behind one
 // address: a full lobby of MAX_PLAYERS, each with a browser open, and a few more.
 pub const RL_BROWSE: (Duration, usize) = (Duration::from_secs(60), 240);
+// POST /v1/lobby (one lobby's players, on a pick) and POST /v1/find (a name search): each its own class, so a
+// browser that picks and searches spends neither the list's budget nor the other's. The find is the tighter:
+// it is the one route a name can be looked up by.
+pub const RL_LOBBY: (Duration, usize) = (Duration::from_secs(60), 60);
+pub const RL_FIND: (Duration, usize) = (Duration::from_secs(60), 10);
+// The find's budget across ALL addresses: a find scans every lobby under the one state lock, and an attacker
+// with many address buckets (an IPv6 /64 rotation) gets RL_FIND each. A real browser finds a few times a
+// minute, so 600 a minute is generous for the whole player base and bounds the lock time an abuser can take.
+// The key cannot collide with an address bucket: a bucket is never `*`.
+pub const RL_FIND_ALL: (Duration, usize) = (Duration::from_secs(60), 600);
+pub const FIND_ALL_KEY: &str = "*|find";
 
 // A lobby's seats: the mod's peer ceiling (kMaxPeers); a host's own limit is its net.max_players row.
 pub const MAX_PLAYERS: i64 = 16;
@@ -163,6 +177,15 @@ pub struct Lobby {
     pub turn: Option<HostTurn>,
     // How the host's players reach it, as the host measures each connection and sends with its beats.
     pub links: LobbyLinks,
+    // What the host tells the master beyond the session (`roster`). Unset for a host that sends none: an
+    // old mod never reads as Story, as "no custom content" or as an empty server.
+    pub day: i32,             // the day the game's screens show (the save's Z + 1, so 1 or more); 0 = not sent
+    pub mode: u8,             // the game mode's ordinal; 255 = not sent
+    pub custom: Option<bool>, // the host offers custom content; None = not sent
+    pub desc: String,
+    pub desc_at: Option<Instant>, // when `desc` was last taken (a change is taken once a minute)
+    pub names_hidden: bool,       // the host's switch (or the lobby's lock) keeps the players out of the list
+    pub players: Option<Vec<Player>>, // None = never sent (an old host)
 }
 
 /// A lobby's players counted by the link the host measures on each (relayed, direct, on the LAN), the host
@@ -251,6 +274,13 @@ impl Lobby {
             direct_port: 0,
             turn: None,
             links: LobbyLinks::default(),
+            day: 0,
+            mode: roster::MODE_UNSENT,
+            custom: None,
+            desc: String::new(),
+            desc_at: None,
+            names_hidden: true, // fails closed: `roster::apply_facts` un-hides only on an explicit `names: true`
+            players: None,
         }
     }
 }
@@ -405,16 +435,23 @@ pub fn auth_by_session<'a>(state: &'a MasterState, body: &Value) -> Option<&'a L
 
 // ---- endpoint handlers : return (status, body) ------------------------------
 
-pub fn h_heartbeat(state: &mut MasterState, ip: &str, body: &Value) -> (u16, Value) {
+pub fn h_heartbeat(state: &mut MasterState, ctx: &HostCtx, ip: &str, body: &Value) -> (u16, Value) {
     if !rate_ok(state, ip, "mutate", RL_MUTATE.0, RL_MUTATE.1) {
         return (429, json!({"error": "rate"}));
     }
     // resolve identity first (immutable borrow), then mutate.
-    let sid = match auth_by_session(state, body) {
-        Some(lo) => lo.session_id.clone(),
+    let (sid, pub_id, blocked) = match auth_by_session(state, body) {
+        Some(lo) => (lo.session_id.clone(), lo.lobby_id.clone(), ctx.blocked.contains(&lo.host_identity)),
         None => return (403, json!({"error": "unknown session or bad token"})),
     };
-    let now = Instant::now();
+    // The operator's block is asked on every beat as well as at the create (`host::h_host`): a key blocked
+    // while its lobby lives, for an abusive name or description, leaves the list at its next beat.
+    if blocked {
+        drop_lobby(state, &sid, &pub_id);
+        log(&format!("heartbeat {pub_id}: blocked identity, dropped"));
+        return (403, json!({"error": "blocked"}));
+    }
+    let now = ctx.now;
     let lo = state.lobbies.get_mut(&sid).expect("just authed");
     // The host's own limit (its net.max_players row), which it may change while the lobby lives; a
     // mod that does not send it keeps the one the lobby was created with. Set before the count and the
@@ -431,6 +468,7 @@ pub fn h_heartbeat(state: &mut MasterState, ip: &str, body: &Value) -> (u16, Val
     if let Some(links) = LobbyLinks::from_beat(body, MAX_PLAYERS) {
         lo.links = links;
     }
+    apply_facts(lo, body, now);
     lo.last_seen = now;
     // The host's TURN credential: it allocates with it for every joiner its lobby takes, so the one from
     // /v1/host alone left a relay-only host unjoinable after its lifetime. A beat reports the username of the
@@ -560,14 +598,17 @@ pub fn h_join(state: &mut MasterState, ip: &str, body: &Value) -> (u16, Value) {
     (200, Value::Object(resp))
 }
 
+/// Every lobby the master lists: the one place `listed` is read. The list, the detail and the find walk
+/// only this; `h_join` is the way in and not a listing, so it keeps its own lookup.
+pub fn listed_lobbies(state: &MasterState) -> impl Iterator<Item = &Lobby> {
+    state.lobbies.values().filter(|lo| lo.listed)
+}
+
 pub fn build_rows(state: &MasterState) -> Vec<Value> {
     let now = Instant::now();
     let mut rows = Vec::new();
-    for lo in state.lobbies.values() {
-        if !lo.listed {
-            continue;
-        }
-        rows.push(json!({
+    for lo in listed_lobbies(state) {
+        let mut row = json!({
             "lobbyId": lo.lobby_id,
             "identity": lo.host_identity, // the host's key; `proved` says it signed for it
             "proved": lo.proved,
@@ -587,7 +628,19 @@ pub fn build_rows(state: &MasterState) -> Vec<Value> {
             "build_sha": lo.build_sha,
             "build_key": lo.build_key,
             "build_sig": lo.build_sig,
-        }));
+        });
+        // The host's facts, each only when it sent one. The row carries no nick and no description: those
+        // are served by the detail, on a pick.
+        if lo.day > 0 {
+            row["day"] = json!(lo.day);
+        }
+        if lo.mode != roster::MODE_UNSENT {
+            row["mode"] = json!(lo.mode);
+        }
+        if let Some(custom) = lo.custom {
+            row["custom"] = json!(custom);
+        }
+        rows.push(row);
     }
     rows
 }
@@ -615,17 +668,22 @@ pub fn dispatch_post(path: &str, ip: &str, body: &Value) -> Option<(u16, Value)>
     let r = match path {
         "/v1/host" => h_host(&mut state, &HostCtx::live(), ip, body),
         "/v1/host/challenge" => h_challenge(&mut state, Instant::now(), ip),
-        "/v1/heartbeat" => h_heartbeat(&mut state, ip, body),
+        "/v1/heartbeat" => h_heartbeat(&mut state, &HostCtx::live(), ip, body),
         "/v1/leave" => h_leave(&mut state, ip, body),
         "/v1/visibility" => h_visibility(&mut state, ip, body),
         "/v1/join" => h_join(&mut state, ip, body),
+        "/v1/lobby" => h_lobby(&mut state, Instant::now(), ip, body),
+        "/v1/find" => h_find(&mut state, ip, body),
         _ => return None,
     };
     Some(r)
 }
 
 pub async fn sweeper() {
-    let max_window = [RL_CHALLENGE.0, RL_CREATE.0, RL_JOIN.0, RL_MUTATE.0, RL_BROWSE.0].into_iter().max().unwrap();
+    let max_window = [RL_CHALLENGE.0, RL_CREATE.0, RL_JOIN.0, RL_MUTATE.0, RL_BROWSE.0, RL_LOBBY.0, RL_FIND.0, RL_FIND_ALL.0]
+        .into_iter()
+        .max()
+        .unwrap();
     loop {
         tokio::time::sleep(Duration::from_secs(30)).await;
         let now = Instant::now();
@@ -652,3 +710,5 @@ pub async fn sweeper() {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_roster;

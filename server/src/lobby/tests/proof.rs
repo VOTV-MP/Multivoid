@@ -2,6 +2,7 @@
 //! master's clock, names, floor and block list injected through `HostCtx`.
 
 use crate::lobby::host::{h_challenge, h_host, HostCtx};
+use super::ctx_now;
 use crate::lobby::{build_rows, h_heartbeat, Lobby, MasterState, MAX_LOBBIES_GLOBAL, MAX_PLAYERS};
 use crate::lobby_proof::{blob, NONCE_LIFE};
 use crate::version_gate::MIN_PROVED_PROTO;
@@ -347,9 +348,9 @@ fn a_proved_create_replaces_the_row_of_its_key_in_place() {
     assert_ne!(a["sessionId"], b["sessionId"]);
     assert_ne!(a["token"], b["token"]);
     let old_beat = json!({"sessionId": a["sessionId"], "token": a["token"]});
-    assert_eq!(h_heartbeat(&mut state, IP, &old_beat).0, 403, "the old token still beats");
+    assert_eq!(h_heartbeat(&mut state, &ctx_now(), IP, &old_beat).0, 403, "the old token still beats");
     let new_beat = json!({"sessionId": b["sessionId"], "token": b["token"]});
-    assert_eq!(h_heartbeat(&mut state, IP, &new_beat).0, 200);
+    assert_eq!(h_heartbeat(&mut state, &ctx_now(), IP, &new_beat).0, 200);
 }
 
 #[test]
