@@ -210,7 +210,7 @@ void DrawNameplate(ImDrawList* dl, const coop::nameplate::Plate& p) {
     const float gap = S(10.f) * s;    // nick sits sz.y + gap above the head anchor
     const float barGap = S(4.f) * s;  // bar sits barGap below the anchor
 
-    ImFont* font = ui::fonts::FontFor(ui::fonts::Role::Nameplate);  // per-role font (F1 > Interface)
+    ImFont* font = ui::fonts::FontFor(ui::fonts::Role::Nameplate);  // per-role font (Settings > Multiplayer interface)
     if (!font) font = ImGui::GetFont();
     // Measured separately because they carry one colour each and are drawn as two calls, not
     // because the anchor centres the nick alone; it does not.

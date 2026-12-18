@@ -51,12 +51,12 @@ default or by a level threshold, with a gain and a rolling-peak limiter
 (`coop/voice/voice_chat`). On receive, a per-slot jitter buffer delivers in-order frames at once
 and sorts the rest, a small gap is concealed by the decoder and a large one resets it, a channel
 prebuffers about a hundred milliseconds after silence (`coop/voice/voice_playback`). The decoded
-voice then goes one of two ways, by the setting `voice.through_game` (a checkbox in the voice panel,
+voice then goes one of two ways, by the setting `voice.through_game` (a checkbox in Settings > Voice chat,
 on by default). On, the game's own audio plays it (`coop/voice/voice_engine_play`): one streaming
 sound wave and one audio component per talk spurt, attached to the speaker's head, panned by the
 engine, with our distance gain as the component's volume. The game's video camera records the
 master mix, so with this on it records other players' voices `[?]`. Off, a playback callback of
-ours mixes the slots to the output device chosen in the voice panel, with the same distance gain
+ours mixes the slots to the output device chosen in Settings > Voice chat, with the same distance gain
 and a stereo pan of its own; the camera does not hear that. Both ways use one gain function
 (`coop/voice/voice_gain`): linear distance attenuation and a vertical fade. Whispering halves the radius. The voice range is the host's
 setting (`voice.distance_cm`, in centimetres: `/set` or F1's Administration > Server settings,

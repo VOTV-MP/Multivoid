@@ -154,7 +154,7 @@ through the same `/set` and `/reset` commands a person types).
 A search box heads the tree: typing lists the controls whose label, help or player words match every word typed, in the
 player's language or in English, and a click opens that pane, scrolls to the control and flashes it once. Each pane
 declares its own entries beside its drawing code (`ui/f1_search`); nothing lists every control in one place `[?]`.
-The "changed skin" chat lines show while both the player's own `ui.chat.skin_changes` (Interface > Chat, beside the peer
+The "changed skin" chat lines show while both the player's own `ui.chat.skin_changes` (Settings > Multiplayer, beside the peer
 action lines) and the host's `chat.skin_changes` (a server setting) are on (Ghezra/Multivoid issue 56).
 
 The host, and a solo player, also see **Host tools**, with no developer switch: Items (every prop the
