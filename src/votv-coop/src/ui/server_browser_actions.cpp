@@ -41,7 +41,6 @@ void* g_connect = nullptr;
 void* g_host    = nullptr;
 void* g_refresh = nullptr;
 void* g_direct  = nullptr;
-void* g_rename  = nullptr;
 // What Connect and Host were last set to (1 enabled, 0 disabled), -1 for not yet: the screen is
 // built enabled, and a rebuilt one starts over.
 int g_enabledFor = -1;
@@ -149,10 +148,6 @@ void DoDirect() {
     g_lastOutcome = "direct";
     ui::browser_input_screens::Open(ui::browser_input_screens::Kind::DirectConnect);
 }
-void DoRename() {
-    g_lastOutcome = "rename";
-    ui::browser_input_screens::Open(ui::browser_input_screens::Kind::ChangeName);
-}
 
 }  // namespace
 
@@ -184,14 +179,13 @@ bool Build(void* parent, void* donorBtn) {
     // The cell table: the actions that are not about the selected row. Connect is not here; it
     // acts on whatever the player picked, which the details panel describes, so it lives under
     // that panel. What is left is everything true regardless of the selection: connect by
-    // address, host your own, rename yourself, refetch the list. Sentence case, never caps: the
+    // address, host your own, refetch the list. Sentence case, never caps: the
     // game uppercases no button label anywhere, and shouting was the single loudest way our
     // chrome read as foreign.
     struct Cell { const char* label; void** out; };
     const Cell cells[] = {
         {L10N_MARK("Join by IP"), &g_direct},
         {L10N_MARK("Host game"),      &g_host},
-        {L10N_MARK("Change name"),    &g_rename},
         {L10N_MARK("Update list"),    &g_refresh},
     };
     const int cellCount = static_cast<int>(sizeof(cells) / sizeof(cells[0]));
@@ -199,6 +193,7 @@ bool Build(void* parent, void* donorBtn) {
     // The row width divides the cells evenly; it is not a constant. At a fixed three per row,
     // four cells render as a row of three and then one button stretched across the whole width,
     // which reads as a mistake rather than a grid. Four go two by two; anything else keeps three.
+    // (Three cells are one row of three.)
     const int   kPerRow = (cellCount == 4) ? 2 : (cellCount < 3 ? cellCount : 3);
     constexpr float kRowH   = 46.f;   // large, the way the save browser's action block is
     void* row = nullptr;
@@ -238,7 +233,7 @@ bool Build(void* parent, void* donorBtn) {
     return true;
 }
 
-// The five buttons' own clicks, caught as Slate completes them (ue_wrap/widget_click): a click is delivered only to the
+// The four buttons' own clicks, caught as Slate completes them (ue_wrap/widget_click): a click is delivered only to the
 // window it happened in, so no foreground test is needed, and a button the chosen slot disables raises none. The browser
 // acts only while it is the screen on show, since a click delivered as it closed is stale.
 namespace {
@@ -248,7 +243,6 @@ void OnClicked(void* button, void* /*params*/) {
     else if (button == g_host)    DoHost();
     else if (button == g_refresh) DoRefresh();
     else if (button == g_direct)  DoDirect();
-    else if (button == g_rename)  DoRename();
 }
 }  // namespace
 
@@ -258,9 +252,9 @@ bool BindEvents() {
         return true;
     }
     namespace WC = ue_wrap::widget_click;
-    return g_connect && g_host && g_refresh && g_direct && g_rename && WC::BindClicked(g_connect, &OnClicked) &&
+    return g_connect && g_host && g_refresh && g_direct && WC::BindClicked(g_connect, &OnClicked) &&
            WC::BindClicked(g_host, &OnClicked) && WC::BindClicked(g_refresh, &OnClicked) &&
-           WC::BindClicked(g_direct, &OnClicked) && WC::BindClicked(g_rename, &OnClicked);
+           WC::BindClicked(g_direct, &OnClicked);
 }
 
 void SyncEnabled() {
@@ -281,8 +275,7 @@ void Forget() {
     WC::Unbind(g_host);
     WC::Unbind(g_refresh);
     WC::Unbind(g_direct);
-    WC::Unbind(g_rename);
-    g_connect = g_host = g_refresh = g_direct = g_rename = nullptr;
+    g_connect = g_host = g_refresh = g_direct = nullptr;
     g_enabledFor = -1;
 }
 

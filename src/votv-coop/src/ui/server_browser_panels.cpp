@@ -474,8 +474,8 @@ void Sync(bool force) {
     g_sUpdate.Set(update);
 
     // The name everyone else will see, phrased as an answer rather than as a claim about what
-    // the player is doing (see the status pane's note). The Change name button edits exactly
-    // this value.
+    // the player is doing (see the status pane's note). The Profile section of Settings edits
+    // exactly this value.
     char nick[256];
     l10n::Fmt(nick, sizeof(nick), l10n::T("Your name: %s"), sm::Nickname().c_str());
     g_sNick.Set(nick);

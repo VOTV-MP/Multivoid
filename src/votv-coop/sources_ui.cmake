@@ -21,8 +21,6 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/f1_search.cpp
     src/ui/dev_panes.cpp
     src/ui/player_tools_pane.cpp
-    src/ui/skins_panel.cpp
-    src/ui/nameplate_pane.cpp
     src/ui/custom_content_pane.cpp
     src/ui/admin_panel.cpp
     src/ui/bug_report_pane.cpp

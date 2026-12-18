@@ -51,7 +51,7 @@ struct Query {
 constexpr Query kQueries[] = {
     {"snow", "Time and weather", "snow"},
     {"unstuck", "Myself", "unstuck"},
-    {"nickname color", "Nameplate", "nickname_color"},
+    {"feedback", "Report", "report"},
     {"griefer", "Players", "players_online"},
     {"sleep", "Server settings", "world.sleep_speedup"},
 };

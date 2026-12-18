@@ -150,9 +150,6 @@ constexpr int kInputTypePost        = 371;
 constexpr int kInputTypeCharsVerify = 372;
 constexpr int kInputTypeBackPost    = 373;
 constexpr int kInputTypeVerify      = 374;
-constexpr int kInputNameOpen   = 377;
-constexpr int kInputNameShot   = 383;
-constexpr int kInputNameHold   = 384;
 // Session settings, step two of hosting and the only caller of HostWithSave: reached by pressing
 // Next on the hosting window and by nothing else (no dev auto-open for it), so these phases drive
 // the real path. The Host button itself is never pressed: it would leave the rig hosting.
@@ -1079,7 +1076,7 @@ void Tick(void* scrim, void* list, void* exitBtn) {
             if (nowMs < g_holdUntilMs) return;
             UE_LOGE("server_browser_native: INPUT TYPE FAIL -- the field did not take focus from a "
                     "click, so typed characters have nowhere to go.");
-            ui::browser_input_screens::Open(ui::browser_input_screens::Kind::ChangeName);
+            ui::browser_input_screens::Close();
             g_selfCheckStep = kInputTypeVerify;   // past the typing steps
             break;
         case kInputTypePost: {
@@ -1110,7 +1107,7 @@ void Tick(void* scrim, void* list, void* exitBtn) {
                         "read '%s', expected '%s' after posting \"1.2\" to the game window. No key "
                         "reaches a native text field, so no address can be typed.",
                         got.c_str(), want.c_str());
-                ui::browser_input_screens::Open(ui::browser_input_screens::Kind::ChangeName);
+                ui::browser_input_screens::Close();
                 g_selfCheckStep = kInputTypeVerify;   // past the Backspace steps
             }
             break;
@@ -1137,32 +1134,10 @@ void Tick(void* scrim, void* list, void* exitBtn) {
                 UE_LOGE("server_browser_native: INPUT TYPE FAIL -- the Backspace did not arrive: "
                         "read '%s', expected '%s' after the characters had arrived.",
                         got.c_str(), want.c_str());
-            ui::browser_input_screens::Open(ui::browser_input_screens::Kind::ChangeName);
-            break;
-        }
-        case kInputNameOpen:
-            // One phase of slack: the open is deferred to the next menu tick, and the shot must not
-            // fire on the window it is replacing.
-            break;
-        case kInputNameShot: {
-            if (!ui::browser_input_screens::IsOpen()) {
-                UE_LOGE("server_browser_native: INPUT NAME FAIL -- the change-name window did "
-                        "not open.");
-                g_selfCheckStep = -1;
-                return;
-            }
-            UE_LOGW("server_browser_native: INPUT NAME PASS -- the change-name window opened. "
-                    "The nickname is set here, which is the parity gap the browser used to "
-                    "carry against the fallback surface.");
-            g_holdUntilMs = nowMs + kShotHoldMs;
-            break;
-        }
-        case kInputNameHold:
-            if (nowMs < g_holdUntilMs) return;
-            // Put the input window away and re-open step one, so the phases below have a real Next
-            // button; Close() and Open() are both deferred and land on the same tick in order.
+            // Put the input window away, so the phases below have a real Next button on the hosting window.
             ui::browser_input_screens::Close();
             break;
+        }
         case kSessOpen:
             ui::host_window_native::Open();
             UE_LOGW("host_session_settings: SESSION -- reopened the hosting window to drive "

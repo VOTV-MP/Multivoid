@@ -487,10 +487,6 @@ msgstr ""
 msgid "(no nick)"
 msgstr ""
 
-#: src/ui/skins_panel.cpp
-msgid "(no preview)"
-msgstr ""
-
 #: src/ui/scoreboard.cpp
 msgid "(others can find your game)"
 msgstr ""
@@ -542,10 +538,6 @@ msgstr ""
 
 #: src/coop/net/end_reason.cpp
 msgid "A newer connection with your identity replaced this one."
-msgstr ""
-
-#: src/ui/skins_panel.cpp
-msgid "A pak that carries no skin (another mod's) is dropped from this list once the game has been asked -- it is not a skin."
 msgstr ""
 
 #: src/coop/world/bury/bury_dig_client.cpp
@@ -664,10 +656,6 @@ msgstr ""
 msgid "Anyone with this can join. On this connection type give your friends your address and this password -- they type both into Join by IP."
 msgstr ""
 
-#: src/ui/dev_menu.cpp
-msgid "Appearance"
-msgstr ""
-
 #: src/coop/dev/event_trigger.cpp
 msgid "Ariral"
 msgstr ""
@@ -779,10 +767,6 @@ msgstr ""
 msgid "Careful"
 msgstr ""
 
-#: src/ui/server_browser_actions.cpp
-msgid "Change name"
-msgstr ""
-
 #: src/ui/voice_panel.cpp
 msgid "Change the voice keys in Settings, under Binds."
 msgstr ""
@@ -834,10 +818,6 @@ msgstr ""
 #: src/ui/end_reason_dialog.cpp
 #, c-format
 msgid "Code %s -- include it in a bug report"
-msgstr ""
-
-#: src/ui/nameplate_pane.cpp
-msgid "Colors your nickname wherever it shows (nameplate, chat, player list) for every other player, including players who join later. Remembered for next time."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -979,10 +959,6 @@ msgstr ""
 msgid "Creature"
 msgstr ""
 
-#: src/ui/skins_panel.cpp
-msgid "Current"
-msgstr ""
-
 #: src/ui/mod_settings/mod_settings_profile.cpp
 msgid "Custom"
 msgstr ""
@@ -1001,10 +977,6 @@ msgstr ""
 
 #: src/ui/custom_content_pane.cpp
 msgid "Custom content from this server..."
-msgstr ""
-
-#: src/ui/nameplate_pane.cpp
-msgid "Custom nickname color"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -1076,12 +1048,6 @@ msgstr ""
 
 #: src/ui/loading_screen.cpp
 msgid "Downloading the host's world"
-msgstr ""
-
-#: src/ui/skins_panel.cpp
-msgid ""
-"Dr. Kel\n"
-"(default)"
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
@@ -1603,10 +1569,6 @@ msgstr ""
 msgid "Multiplayer voice"
 msgstr ""
 
-#: src/ui/browser_input_screens.cpp
-msgid "Multivoid  -  Change name"
-msgstr ""
-
 #: src/ui/host_window_native.cpp
 msgid "Multivoid  -  Host Game"
 msgstr ""
@@ -1690,10 +1652,6 @@ msgstr ""
 msgid "Name colour, exact (#RRGGBB)"
 msgstr ""
 
-#: src/ui/dev_menu.cpp
-msgid "Nameplate"
-msgstr ""
-
 #: src/coop/player/nameplate.cpp
 msgid "Nameplate: hidden from other players"
 msgstr ""
@@ -1720,10 +1678,6 @@ msgstr ""
 
 #: src/ui/host_window_native.cpp
 msgid "Next"
-msgstr ""
-
-#: src/ui/nameplate_pane.cpp
-msgid "Nickname color"
 msgstr ""
 
 #: src/coop/player/nick_color.cpp
@@ -2041,10 +1995,6 @@ msgstr ""
 msgid "Players already in: %s"
 msgstr ""
 
-#: src/ui/skins_panel.cpp
-msgid "Players without that pak see the default kel body instead."
-msgstr ""
-
 #: src/ui/server_browser_panels.cpp src/ui/server_browser_rows.cpp
 #, c-format
 msgid "Players: %1$d/%2$d"
@@ -2086,10 +2036,6 @@ msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
 msgid "Press key..."
-msgstr ""
-
-#: src/ui/skins_panel.cpp
-msgid "Preview tile = <skin name>.png/.bmp beside the pak."
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
@@ -2158,10 +2104,6 @@ msgstr ""
 
 #: src/ui/host_save_picker.cpp
 msgid "Refresh"
-msgstr ""
-
-#: src/ui/skins_panel.cpp
-msgid "Refresh list"
 msgstr ""
 
 #: src/ui/server_browser_actions.cpp
@@ -2443,14 +2385,6 @@ msgstr ""
 #: src/coop/player/local_body.cpp
 #, c-format
 msgid "Skin: %s"
-msgstr ""
-
-#: src/ui/dev_menu.cpp src/ui/skins_panel.cpp
-msgid "Skins"
-msgstr ""
-
-#: src/ui/skins_panel.cpp
-msgid "Skins come from .pak files under Content/Paks/LogicMods (any subfolder). One pak may carry several skins -- the four scientists ship together in scientists.pak."
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
@@ -3238,10 +3172,6 @@ msgstr ""
 msgid "Type /help for the commands."
 msgstr ""
 
-#: src/ui/browser_input_screens.cpp
-msgid "Type a name first."
-msgstr ""
-
 #: src/ui/host_session_settings.cpp
 msgid "Type a password, or choose \"Anyone can join\"."
 msgstr ""
@@ -3595,10 +3525,6 @@ msgstr ""
 msgid "Your body skin (%s) could not be saved to multivoid.ini this launch -- it is temporary for this session. Fix whatever keeps the file from being read or saved (a lock from an editor or antivirus, permissions, or a file saved as UTF-16); nothing is lost once a launch can save again."
 msgstr ""
 
-#: src/ui/skins_panel.cpp
-msgid "Your body skin -- what you see looking down and what others see. Your choice is saved and restored when you rejoin."
-msgstr ""
-
 #: src/coop/net/end_reason.cpp
 msgid "Your connection presented no key identity."
 msgstr ""
@@ -3635,7 +3561,7 @@ msgstr ""
 msgid "Your mod build differs from the host's."
 msgstr ""
 
-#: include/ui/mod_settings/mod_settings_rows.inc src/ui/browser_input_screens.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Your name"
 msgstr ""
 
@@ -3804,11 +3730,6 @@ msgstr ""
 
 #: src/coop/bug_report/report_files.cpp
 msgid "could not be read"
-msgstr ""
-
-#: src/ui/skins_panel.cpp
-#, c-format
-msgid "current: %s"
 msgstr ""
 
 #: src/ui/cheat_world_pane.cpp
@@ -4299,10 +4220,6 @@ msgstr ""
 msgid "written by a build with another log format"
 msgstr ""
 
-#: src/ui/browser_input_screens.cpp
-msgid "your name"
-msgstr ""
-
 #: src/coop/commands/command_complete.cpp
 msgid "yourself"
 msgstr ""
@@ -4775,11 +4692,6 @@ msgstr ""
 #: src/ui/browser_input_screens.cpp
 msgctxt "server_browser"
 msgid "Join"
-msgstr ""
-
-#: src/ui/browser_input_screens.cpp
-msgctxt "server_browser"
-msgid "OK"
 msgstr ""
 
 #: src/coop/session/server_settings_sync.cpp

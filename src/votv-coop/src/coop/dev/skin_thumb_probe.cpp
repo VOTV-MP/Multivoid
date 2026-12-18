@@ -144,8 +144,8 @@ void StepWorld(coop::net::Session& session, uint64_t now) {
         Go(Step::Baking);
         return;
     }
-    // The catalog is the F1 browser's, which only the render thread reads; with the F1 skins section closed, as a rig run has it,
-    // nothing else touches it. The engine's answers come from the registry's own game-thread pass (local_body::Tick).
+    // The catalog is read on the game thread, as the Profile section does. The engine's answers come from the registry's own
+    // game-thread pass (local_body::Tick).
     for (const coop::skins::SkinEntry& e : coop::skins::Entries()) g_names.push_back(e.name);
     coop::skins::RequestUsabilityScan(g_names);
     Go(Step::Catalog);

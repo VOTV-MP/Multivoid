@@ -203,9 +203,6 @@ msgstr "无描述"
 msgid "(no nick)"
 msgstr ""
 
-msgid "(no preview)"
-msgstr ""
-
 msgid "(others can find your game)"
 msgstr ""
 
@@ -223,9 +220,6 @@ msgstr ""
 
 msgid "A newer connection with your identity replaced this one."
 msgstr ""
-
-msgid "A pak that carries no skin (another mod's) is dropped from this list once the game has been asked -- it is not a skin."
-msgstr "不含皮肤的 pak（其他模组的）在游戏扫描后会被剔除——它不是皮肤。"
 
 msgid "A player"
 msgstr ""
@@ -270,9 +264,6 @@ msgstr ""
 msgid "Cannot reach the %s server list. Try another list above, or check your connection."
 msgstr ""
 
-msgid "Change name"
-msgstr "修改名称"
-
 msgid "Chat"
 msgstr ""
 
@@ -284,9 +275,6 @@ msgstr ""
 
 #, c-format
 msgid "Code %s -- include it in a bug report"
-msgstr ""
-
-msgid "Colors your nickname wherever it shows (nameplate, chat, player list) for every other player, including players who join later. Remembered for next time."
 msgstr ""
 
 msgid "Confirm ban"
@@ -304,9 +292,6 @@ msgid "Console"
 msgstr ""
 
 msgid "Contact (optional, e.g. a Discord name)"
-msgstr ""
-
-msgid "Appearance"
 msgstr ""
 
 msgid "Could not compute the password proof on this machine."
@@ -354,12 +339,6 @@ msgstr ""
 msgid "Could not write the report file."
 msgstr ""
 
-msgid "Current"
-msgstr "当前"
-
-msgid "Custom nickname color"
-msgstr "自定义昵称颜色"
-
 msgid "DISCONNECTED"
 msgstr ""
 
@@ -376,11 +355,6 @@ msgid_plural "Down:  %1$s now,  %2$s total,  %3$llu packets"
 msgstr[0] ""
 
 msgid "Downloading the host's world"
-msgstr ""
-
-msgid ""
-"Dr. Kel\n"
-"(default)"
 msgstr ""
 
 msgid "Duplicate settings with different values"
@@ -474,9 +448,6 @@ msgstr ""
 msgid "Microphone"
 msgstr ""
 
-msgid "Multivoid  -  Change name"
-msgstr "Multivoid  -  修改名称"
-
 msgid "Multivoid  -  Password"
 msgstr "Multivoid  -  密码"
 
@@ -505,9 +476,6 @@ msgstr[0] ""
 msgid "NET  offline"
 msgstr ""
 
-msgid "Nameplate"
-msgstr ""
-
 msgid "Nameplate: hidden from other players"
 msgstr ""
 
@@ -518,9 +486,6 @@ msgid "Network stats"
 msgstr ""
 
 msgid "Network"
-msgstr ""
-
-msgid "Nickname color"
 msgstr ""
 
 msgid "Nickname color applied: other players see it"
@@ -575,9 +540,6 @@ msgstr "玩家"
 msgid "Password  (leave empty if the server has none)"
 msgstr "密码（服务器没设密码就留空）"
 
-msgid "Players without that pak see the default kel body instead."
-msgstr "没装该 pak 的玩家会看到默认 kel 身体。"
-
 #, c-format
 msgid "Peers: %1$d,  worst ping %2$d ms"
 msgstr "同伴：%d，最差延迟 %d ms"
@@ -619,9 +581,6 @@ msgstr ""
 msgid "Please describe what happened (at least 20 characters)."
 msgstr ""
 
-msgid "Preview tile = <skin name>.png/.bmp beside the pak."
-msgstr ""
-
 msgid "Read-only. The host's save sets the rules for everyone."
 msgstr "只读。房主的存档决定所有人的规则。"
 
@@ -633,9 +592,6 @@ msgstr ""
 
 msgid "Receiving world from the host"
 msgstr ""
-
-msgid "Refresh list"
-msgstr "刷新列表"
 
 msgid "Refreshing the server list..."
 msgstr ""
@@ -717,9 +673,6 @@ msgstr ""
 msgid "Show in server browser"
 msgstr "显示在服务器浏览器中"
 
-msgid "Show my nameplate to other players"
-msgstr "向其他玩家显示我的名牌"
-
 #, c-format
 msgid "Showing the %s server list."
 msgstr ""
@@ -731,12 +684,6 @@ msgstr ""
 #, c-format
 msgid "Skin: %s"
 msgstr ""
-
-msgid "Skins"
-msgstr ""
-
-msgid "Skins come from .pak files under Content/Paks/LogicMods (any subfolder). One pak may carry several skins -- the four scientists ship together in scientists.pak."
-msgstr "皮肤来自 Content/Paks/LogicMods 下的 .pak 文件（任意子文件夹）。一个 pak 可含多个皮肤——四个科学家就打包在 scientists.pak 里。"
 
 msgid "Something was sent before the identity was proved."
 msgstr ""
@@ -926,9 +873,6 @@ msgstr ""
 msgid "Type /help for the commands."
 msgstr ""
 
-msgid "Type a name first."
-msgstr ""
-
 msgid "Type an address first -- host or host:port."
 msgstr ""
 
@@ -1049,9 +993,6 @@ msgstr ""
 msgid "Your body skin (%s) could not be saved to multivoid.ini this launch -- it is temporary for this session. Fix whatever keeps the file from being read or saved (a lock from an editor or antivirus, permissions, or a file saved as UTF-16); nothing is lost once a launch can save again."
 msgstr ""
 
-msgid "Your body skin -- what you see looking down and what others see. Your choice is saved and restored when you rejoin."
-msgstr ""
-
 msgid "Your connection presented no key identity."
 msgstr ""
 
@@ -1086,10 +1027,6 @@ msgstr "已封禁"
 
 msgid "could not be read"
 msgstr ""
-
-#, c-format
-msgid "current: %s"
-msgstr "当前：%s"
 
 msgid "multivoid.ini could not be read"
 msgstr ""
@@ -1176,9 +1113,6 @@ msgstr ""
 msgid "written by a build with another log format"
 msgstr ""
 
-msgid "your name"
-msgstr "你的名字"
-
 msgctxt "cremate"
 msgid "Send to the crematorium"
 msgstr ""
@@ -1262,10 +1196,6 @@ msgstr "连接"
 msgctxt "server_browser"
 msgid "Join"
 msgstr "加入"
-
-msgctxt "server_browser"
-msgid "OK"
-msgstr ""
 
 msgctxt "setting_value"
 msgid "off"

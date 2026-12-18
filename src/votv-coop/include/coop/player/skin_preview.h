@@ -1,16 +1,16 @@
-// coop/player/skin_preview.h -- LIVE in-world skin preview for the F1 skins panel.
+// coop/player/skin_preview.h -- the display-only mannequin a skin's picture is shot from.
 //
-// While the user is looking at the skins section, a display-only mannequin (an inert
-// mainPlayer_C puppet) is spawned in front of the player's camera and the skin under the
-// cursor is applied to it LIVE -- a real 3D preview that needs no preview-image assets. When
-// the section closes or the menu goes, the mannequin despawns after a short grace window.
+// While a surface asks for a skin (ui/skin_thumbs baking a picture, the dev probe), an inert
+// mainPlayer_C puppet is spawned in front of the player's camera and the skin is applied to it.
+// When nothing asks any more, the mannequin despawns after a short grace window.
 //
-// Thread split (the panel renders on the render thread, the engine is game-thread):
-//   Activate()  -- render thread, every frame the skins section is open, with the hovered (or
-//                  current) skin name. Updates the keep-alive stamp and the pending request.
-//   Tick()      -- game thread (subsystems::TickGameplay): spawn and despawn by the keep-alive
-//                  stamp, apply the pending skin if it changed, and reposition the mannequin
-//                  in front of the camera each tick so it follows the player.
+// All calls are on the game thread:
+//   Activate()  -- the asker, every tick it needs the mannequin, with the skin name. Updates the
+//                  keep-alive stamp and the pending request.
+//   Tick()      -- spawn and despawn by the keep-alive stamp, apply the pending skin if it
+//                  changed, and reposition the mannequin in front of the camera each tick so it
+//                  follows the player (subsystems::TickGameplay in a world, the Profile section's
+//                  tick at the menu).
 //   OnDisconnect() -- session teardown: despawn and clear the pending request.
 
 #pragma once
@@ -19,9 +19,7 @@
 
 namespace coop::skin_preview {
 
-// Keep-alive + skin request, under a lock: the render thread (the skins panel) and the game thread (ui/skin_thumbs, the dev
-// probe) both call it. Called every frame the surface is open (idempotent). `name` is the hovered skin, or the current one
-// when nothing is hovered.
+// Keep-alive + skin request, under a lock. Called every tick the asker needs the mannequin (idempotent).
 void Activate(const std::string& name);
 
 // Game thread. Drives the mannequin lifecycle + pose.

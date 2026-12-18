@@ -27,7 +27,7 @@ std::string LocalSkinNameCopy();
 // before any swap). Null until the local pawn is dressed. Game thread.
 void* NativeBodyMesh();
 
-// F1 browser pick (render thread): validate, persist to ini, post the local
+// A skin pick (the Settings Profile section's Apply): validate, persist to ini, post the local
 // apply to the game thread, announce SkinChange to the session (if connected).
 void RequestSkin(const std::string& name);
 

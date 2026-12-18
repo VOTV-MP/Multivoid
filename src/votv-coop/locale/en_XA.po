@@ -397,9 +397,6 @@ msgstr "[[(no description)]]"
 msgid "(no nick)"
 msgstr "[[(no nick)]]"
 
-msgid "(no preview)"
-msgstr "[[(no preview)]]"
-
 msgid "(others can find your game)"
 msgstr "[[(others can find your game)]]"
 
@@ -439,9 +436,6 @@ msgstr "[[A new game can take a moment to load]]"
 
 msgid "A newer connection with your identity replaced this one."
 msgstr "[[A newer connection with your identity replaced this one.]]"
-
-msgid "A pak that carries no skin (another mod's) is dropped from this list once the game has been asked -- it is not a skin."
-msgstr "[[A pak that carries no skin (another mod's) is dropped from this list once the game has been asked -- it is not a skin.]]"
 
 msgid "A plant cannot be buried in a hole."
 msgstr "[[A plant cannot be buried in a hole.]]"
@@ -530,9 +524,6 @@ msgstr "[[Anyone with this can join. Give it out the way you would give out an i
 msgid "Anyone with this can join. On this connection type give your friends your address and this password -- they type both into Join by IP."
 msgstr "[[Anyone with this can join. On this connection type give your friends your address and this password -- they type both into Join by IP.]]"
 
-msgid "Appearance"
-msgstr "[[Appearance]]"
-
 msgid "Ariral"
 msgstr "[[Ariral]]"
 
@@ -617,9 +608,6 @@ msgstr "[[Cannot reach the %s server list. Try another list above, or check your
 msgid "Careful"
 msgstr "[[Careful]]"
 
-msgid "Change name"
-msgstr "[[Change name]]"
-
 msgid "Change the voice keys in Settings, under Binds."
 msgstr "[[Change the voice keys in Settings, under Binds.]]"
 
@@ -659,9 +647,6 @@ msgstr "[[Close it]]"
 #, c-format
 msgid "Code %s -- include it in a bug report"
 msgstr "[[Code %s -- include it in a bug report]]"
-
-msgid "Colors your nickname wherever it shows (nameplate, chat, player list) for every other player, including players who join later. Remembered for next time."
-msgstr "[[Colors your nickname wherever it shows (nameplate, chat, player list) for every other player, including players who join later. Remembered for next time.]]"
 
 msgid "Colours your name wherever it shows (nameplate, chat, player list) for every other player, including players who join later. Default leaves each place its own colour. Reset keeps your colour."
 msgstr "[[Colours your name wherever it shows (nameplate, chat, player list) for every other player, including players who join later. Default leaves each place its own colour. Reset keeps your colour.]]"
@@ -768,9 +753,6 @@ msgstr "[[Create fresh world]]"
 msgid "Creature"
 msgstr "[[Creature]]"
 
-msgid "Current"
-msgstr "[[Current]]"
-
 msgid "Custom"
 msgstr "[[Custom]]"
 
@@ -785,9 +767,6 @@ msgstr "[[Custom content from servers]]"
 
 msgid "Custom content from this server..."
 msgstr "[[Custom content from this server...]]"
-
-msgid "Custom nickname color"
-msgstr "[[Custom nickname color]]"
 
 msgid "Custom server list"
 msgstr "[[Custom server list]]"
@@ -842,13 +821,6 @@ msgstr "[[Downloading custom content:]]"
 
 msgid "Downloading the host's world"
 msgstr "[[Downloading the host's world]]"
-
-msgid ""
-"Dr. Kel\n"
-"(default)"
-msgstr ""
-"[[Dr. Kel\n"
-"(default)]]"
 
 msgid "Dream"
 msgstr "[[Dream]]"
@@ -1248,9 +1220,6 @@ msgstr "[[Multiplayer may not work: you may not see other players, and some feat
 msgid "Multiplayer voice"
 msgstr "[[Multiplayer voice]]"
 
-msgid "Multivoid  -  Change name"
-msgstr "[[Multivoid  -  Change name]]"
-
 msgid "Multivoid  -  Host Game"
 msgstr "[[Multivoid  -  Host Game]]"
 
@@ -1315,9 +1284,6 @@ msgstr "[[Name colour]]"
 msgid "Name colour, exact (#RRGGBB)"
 msgstr "[[Name colour, exact (#RRGGBB)]]"
 
-msgid "Nameplate"
-msgstr "[[Nameplate]]"
-
 msgid "Nameplate: hidden from other players"
 msgstr "[[Nameplate: hidden from other players]]"
 
@@ -1338,9 +1304,6 @@ msgstr "[[New Game (Story):]]"
 
 msgid "Next"
 msgstr "[[Next]]"
-
-msgid "Nickname color"
-msgstr "[[Nickname color]]"
 
 msgid "Nickname color applied: other players see it"
 msgstr "[[Nickname color applied: other players see it]]"
@@ -1583,9 +1546,6 @@ msgstr "[[Players]]"
 msgid "Players already in: %s"
 msgstr "[[Players already in: %s]]"
 
-msgid "Players without that pak see the default kel body instead."
-msgstr "[[Players without that pak see the default kel body instead.]]"
-
 #, c-format
 msgid "Players: %1$d/%2$d"
 msgstr "[[Players: %1$d/%2$d]]"
@@ -1618,9 +1578,6 @@ msgstr "[[Press any key (or Ctrl/Shift/Alt + key). Esc to cancel.]]"
 
 msgid "Press key..."
 msgstr "[[Press key...]]"
-
-msgid "Preview tile = <skin name>.png/.bmp beside the pak."
-msgstr "[[Preview tile = <skin name>.png/.bmp beside the pak.]]"
 
 msgid "Prop"
 msgstr "[[Prop]]"
@@ -1672,9 +1629,6 @@ msgstr "[[Red]]"
 
 msgid "Refresh"
 msgstr "[[Refresh]]"
-
-msgid "Refresh list"
-msgstr "[[Refresh list]]"
 
 msgid "Refreshing the server list..."
 msgstr "[[Refreshing the server list...]]"
@@ -1899,12 +1853,6 @@ msgstr "[[Skin change messages]]"
 #, c-format
 msgid "Skin: %s"
 msgstr "[[Skin: %s]]"
-
-msgid "Skins"
-msgstr "[[Skins]]"
-
-msgid "Skins come from .pak files under Content/Paks/LogicMods (any subfolder). One pak may carry several skins -- the four scientists ship together in scientists.pak."
-msgstr "[[Skins come from .pak files under Content/Paks/LogicMods (any subfolder). One pak may carry several skins -- the four scientists ship together in scientists.pak.]]"
 
 msgid "Slower hunger in larger groups"
 msgstr "[[Slower hunger in larger groups]]"
@@ -2503,9 +2451,6 @@ msgstr "[[Turns voice chat on or off. It applies the next time you start the gam
 msgid "Type /help for the commands."
 msgstr "[[Type /help for the commands.]]"
 
-msgid "Type a name first."
-msgstr "[[Type a name first.]]"
-
 msgid "Type a password, or choose \"Anyone can join\"."
 msgstr "[[Type a password, or choose \"Anyone can join\".]]"
 
@@ -2778,9 +2723,6 @@ msgstr "[[Your address in multivoid.ini (net.ice) is not all or relay, or the fi
 msgid "Your body skin (%s) could not be saved to multivoid.ini this launch -- it is temporary for this session. Fix whatever keeps the file from being read or saved (a lock from an editor or antivirus, permissions, or a file saved as UTF-16); nothing is lost once a launch can save again."
 msgstr "[[Your body skin (%s) could not be saved to multivoid.ini this launch -- it is temporary for this session. Fix whatever keeps the file from being read or saved (a lock from an editor or antivirus, permissions, or a file saved as UTF-16); nothing is lost once a launch can save again.]]"
 
-msgid "Your body skin -- what you see looking down and what others see. Your choice is saved and restored when you rejoin."
-msgstr "[[Your body skin -- what you see looking down and what others see. Your choice is saved and restored when you rejoin.]]"
-
 msgid "Your connection presented no key identity."
 msgstr "[[Your connection presented no key identity.]]"
 
@@ -2936,10 +2878,6 @@ msgstr "[[chat]]"
 
 msgid "could not be read"
 msgstr "[[could not be read]]"
-
-#, c-format
-msgid "current: %s"
-msgstr "[[current: %s]]"
 
 msgid "day"
 msgstr "[[day]]"
@@ -3314,9 +3252,6 @@ msgstr "[[whispering]]"
 
 msgid "written by a build with another log format"
 msgstr "[[written by a build with another log format]]"
-
-msgid "your name"
-msgstr "[[your name]]"
 
 msgid "yourself"
 msgstr "[[yourself]]"
@@ -3696,10 +3631,6 @@ msgstr "[[Hide locked]]"
 msgctxt "server_browser"
 msgid "Join"
 msgstr "[[Join]]"
-
-msgctxt "server_browser"
-msgid "OK"
-msgstr "[[OK]]"
 
 msgctxt "setting_value"
 msgid "off"

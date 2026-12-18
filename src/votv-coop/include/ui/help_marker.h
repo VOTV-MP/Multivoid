@@ -17,8 +17,4 @@ namespace ui::help_marker {
 // thread, inside a frame.
 void HelpMarker(const char* msgid);
 
-// The same, for a help text put together from parts: `compose` runs only while the tip is shown and returns the
-// translated text, good until the next call. `id` is any address that belongs to this marker alone in its id scope.
-void HelpMarkerBuilt(const void* id, const char* (*compose)());
-
 }  // namespace ui::help_marker

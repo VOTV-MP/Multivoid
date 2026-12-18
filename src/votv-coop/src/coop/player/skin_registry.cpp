@@ -185,25 +185,13 @@ const std::vector<SkinEntry>& Entries(bool rescan) {
     if (g_scanned && !rescan) return g_entries;
     g_scanned = true;
     g_entries.clear();
-    g_entries.push_back({kNativeSkinName, L""});  // the stock body is always offered
+    g_entries.push_back({kNativeSkinName});  // the stock body is always offered
 
     const std::vector<std::wstring> dirs = PakDirs();
 
-    // Builtin kerfur skins: always offered (game assets, no pak). Preview tile =
-    // the same sidecar convention, looked up across the pak dirs by skin name.
+    // Builtin kerfur skins: always offered (game assets, no pak).
     std::error_code ec;
-    for (const auto& b : kBuiltinSkins) {
-        std::wstring preview;
-        for (const std::wstring& dirW : dirs) {
-            for (const wchar_t* pext : {L".png", L".bmp"}) {
-                fs::path cand = fs::path(dirW) / b.name;
-                cand += pext;
-                if (fs::is_regular_file(cand, ec)) { preview = cand.wstring(); break; }
-            }
-            if (!preview.empty()) break;
-        }
-        g_entries.push_back({b.name, std::move(preview)});
-    }
+    for (const auto& b : kBuiltinSkins) g_entries.push_back({b.name});
 
     if (dirs.empty()) {
         UE_LOGW("skin_registry: no LogicMods pak subdirectory found -- dr_kel + builtins only");
@@ -244,25 +232,13 @@ const std::vector<SkinEntry>& Entries(bool rescan) {
                     if (std::find(seen.begin(), seen.end(), member) != seen.end())
                         continue;
                     seen.push_back(member);
-                    std::wstring preview;
-                    for (const wchar_t* pext : {L".png", L".bmp"}) {
-                        fs::path cand = p.parent_path() / member;
-                        cand += pext;
-                        if (fs::is_regular_file(cand, ec)) { preview = cand.wstring(); break; }
-                    }
-                    g_entries.push_back({std::move(member), std::move(preview)});
+                    g_entries.push_back({std::move(member)});
                 }
                 continue;
             }
             if (std::find(seen.begin(), seen.end(), stem) != seen.end()) continue;
             seen.push_back(stem);
-            // Preview tile = sibling <stem>.png or <stem>.bmp (user convention).
-            std::wstring preview;
-            for (const wchar_t* pext : {L".png", L".bmp"}) {
-                fs::path cand = p; cand.replace_extension(pext);
-                if (fs::is_regular_file(cand, ec)) { preview = cand.wstring(); break; }
-            }
-            g_entries.push_back({std::move(stem), std::move(preview)});
+            g_entries.push_back({std::move(stem)});
         }
     }
     UE_LOGI("skin_registry: %zu skin(s) catalogued (incl. dr_kel) across %zu LogicMods subdir(s)",
@@ -285,20 +261,15 @@ uint64_t PakStamp(const std::string& name) {
     return 0;
 }
 
-// --- usability: names in from the render thread, verdicts out to it ----------------------
-// NOTHING SHARED WITH `g_entries`. The first version put the verdict on `SkinEntry` and had
-// the game thread write it, which meant touching a vector the panel `clear()`s and
-// reallocates on Refresh -- a heap use-after-free one click wide. The two directions now
-// travel separately and the catalog stays render-thread-only, as its header requires.
+// --- usability: names in by value, verdicts out through a store of their own -------------
+// NOTHING SHARED WITH `g_entries`: a rescan `clear()`s and reallocates it, so a verdict kept
+// on `SkinEntry` would be written through a vector that moves.
 std::mutex                          g_usableMu;
 std::vector<std::string>            g_pendingNames;   // asked, not yet answered
 std::map<std::string, Usable>       g_verdicts;
 // WHICH SCAN a verdict belongs to. `ResolvePending` releases the lock across the LoadObject --
-// it has to, the load is slow -- so a Refresh can clear the store while an answer is in flight,
-// and that answer would then land in the NEW epoch describing the OLD catalog. With a vector and
-// first-match lookup the stale answer won permanently: a player who installed a pak and pressed
-// the one button offered for it kept seeing the skin hidden. The map also retires the linear
-// scan the panel ran per entry per frame.
+// it has to, the load is slow -- so a rescan can clear the store while an answer is in flight,
+// and that answer would then land in the NEW epoch describing the OLD catalog.
 uint64_t                            g_scanEpoch = 0;
 
 void RequestUsabilityScan(std::vector<std::string> names) {

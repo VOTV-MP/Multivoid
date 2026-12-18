@@ -39,13 +39,13 @@ bool        g_appliedOk = false;  // whether that apply put it on
 void*       g_nativeMesh = nullptr;  // the mannequin's own stock body mesh, read at its spawn
 const char* g_why = "not asked for yet";   // what stands between a request and a worn skin, for WhyNot
 
-// Render-thread -> game-thread handoff.
+// The keep-alive and the request, under a lock.
 std::atomic<uint64_t> g_lastActiveMs{0};  // last Activate() call -- the keep-alive stamp
 std::atomic<bool>     g_hasPending{false};
 std::string           g_pendingSkin;      // guarded by g_pendingMu
 std::mutex            g_pendingMu;
 
-// Despawn the mannequin this long after the skins section stops being shown.
+// Despawn the mannequin this long after nothing asks for it.
 constexpr uint64_t kHideAfterMs = 3000;
 
 uint64_t NowMs() {

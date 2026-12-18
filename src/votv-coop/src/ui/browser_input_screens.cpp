@@ -1,5 +1,5 @@
-// ui/browser_input_screens.cpp -- the three small native windows reached from the browser:
-// Join by IP (address and password), change name, and the lobby password prompt. See
+// ui/browser_input_screens.cpp -- the two small native windows reached from the browser:
+// Join by IP (address and password) and the lobby password prompt. See
 // ui/browser_input_screens.h.
 
 #include "ui/browser_input_screens.h"
@@ -71,7 +71,7 @@ struct Screen {
     std::string lastStatus;
 };
 
-Screen  g_screen[3];                 // indexed by Kind
+Screen  g_screen[2];                 // indexed by Kind
 
 // Which lobby the password prompt is for, captured when Connect was pressed rather than read
 // back from the selection at OK: the list re-fetches every 5 s and a refresh re-sorts it, so
@@ -93,7 +93,7 @@ NS::PageOwner g_page("browser_input_screens");
 // Which input window is up, or -1: the one whose page the owner holds.
 int OpenIdx() {
     if (!g_page.Shown()) return -1;
-    for (int i = 0; i < 3; ++i)
+    for (int i = 0; i < 2; ++i)
         if (g_screen[i].index == g_page.OurIndex()) return i;
     return -1;
 }
@@ -108,15 +108,14 @@ std::atomic<bool>     g_wantClose{false};
 std::atomic<uint64_t> g_wantAtMs{0};
 constexpr uint64_t kIntentTtlMs = 20000;
 
-// The inverse of Idx. Two call sites open-coded a two-way ternary, and a third screen would
+// The inverse of Idx. Two call sites open-coded the ternary, and a third screen would
 // have made both confirm the wrong one.
 Kind KindOf(int idx) {
-    return idx == 0 ? Kind::DirectConnect
-                    : (idx == 1 ? Kind::ChangeName : Kind::LobbyPassword);
+    return idx == 0 ? Kind::DirectConnect : Kind::LobbyPassword;
 }
 
 int Idx(Kind k) {
-    return k == Kind::DirectConnect ? 0 : (k == Kind::ChangeName ? 1 : 2);
+    return k == Kind::DirectConnect ? 0 : 1;
 }
 
 // What each screen says, in one table so the screens cannot drift into different idioms.
@@ -135,14 +134,12 @@ struct Spec {
     const char* hint2   = nullptr;
     int32_t     maxLen2 = 0;
 };
-const Spec kSpec[3] = {
+const Spec kSpec[2] = {
     // Two boxes: the address, and a password left empty when the server has none. The password cap
     // matches the LobbyPassword window's.
     {L10N_MARK("Multivoid  -  Join by IP"), L10N_MARK("Server address"),
      L10N_MARK("For Open port games: the host's address, or address:port."), L10N_MARK_C("server_browser", "Connect"), 64,
      L10N_MARK("Password  (leave empty if the server has none)"), L10N_MARK("password"), 64},
-    {L10N_MARK("Multivoid  -  Change name"), L10N_MARK("Your name"), L10N_MARK("your name"),
-     L10N_MARK_C("server_browser", "OK"), 24},
     // The cap is 64 codepoints, not the generated length: a host may replace the generated password
     // with anything they can say out loud.
     {L10N_MARK("Multivoid  -  Password"), L10N_MARK("Server password"), L10N_MARK("password"),
@@ -267,8 +264,8 @@ bool BuildOne(void* switcher, Kind kind, void* backDonor) {
 
 void Hide(const char* why);
 
-// The confirm, each screen's one action. The address and the name are written to the ini so
-// the answer survives the session.
+// The confirm, each screen's one action. The address is written to the ini so the answer
+// survives the session.
 void Confirm(Kind kind) {
     Screen& s = g_screen[Idx(kind)];
     const std::string value = TF::Text(s.field);
@@ -295,17 +292,6 @@ void Confirm(Kind kind) {
         UE_LOGI("browser_input_screens: join with a password accepted -- join_progress "
                 "owns the player from here");
         Hide("joining");
-        return;
-    }
-    if (kind == Kind::ChangeName) {
-        if (!sm::SetNickname(value)) {
-            SetStatus(s, l10n::T("Type a name first."), kBad);
-            return;
-        }
-        coop::config::SetValue(::coop::config_registry::rows::net_nick, sm::Nickname().c_str());
-        UE_LOGI("browser_input_screens: nickname set from the Change name window");
-        Hide("name accepted");
-        SB::Open();
         return;
     }
 
@@ -354,14 +340,12 @@ NS::PageOwner::ShowResult Show(Kind kind) {
     s.lastStatus.clear();
     SetStatus(s, "", kText);
 
-    // Prefilled from the row it writes, except the password, which opens empty: the address and the
-    // name are the player's own, while a box carrying the last server's secret is a leak between
-    // two lobbies.
+    // Prefilled from the row it writes, except the password, which opens empty: the address is the
+    // player's own, while a box carrying the last server's secret is a leak between two lobbies.
     if (kind == Kind::LobbyPassword)      TF::SetText(s.field, std::string());
-    else if (kind == Kind::DirectConnect)
+    else
         TF::SetText(s.field,
                     coop::config::ResolveString(::coop::config_registry::rows::browser_lastdirect));
-    else                                  TF::SetText(s.field, sm::Nickname());
     // The second box opens empty for the same reason.
     if (s.field2) TF::SetText(s.field2, std::string());
     // Focused on open, on the box the player always fills in. The engine's own Tab navigation moves to
@@ -502,7 +486,7 @@ void OnMenuTick(void* menu, void* switcher) {
         g_buildAttempts = 0;
     }
 
-    if (!g_screen[0].root || !g_screen[1].root || !g_screen[2].root) {
+    if (!g_screen[0].root || !g_screen[1].root) {
         // Backed off, since the retry is not free: each attempt walks the switcher's children with
         // an engine call and a string per child, plus a donor lookup, every menu tick, on exactly
         // the path a version migration lands on.
@@ -530,16 +514,12 @@ void OnMenuTick(void* menu, void* switcher) {
             if (++g_buildAttempts >= 15) g_toldTheUser = true;
             return;
         }
-        if (!g_screen[1].root && !BuildOne(switcher, Kind::ChangeName, backDonor)) {
+        if (!g_screen[1].root && !BuildOne(switcher, Kind::LobbyPassword, backDonor)) {
             if (++g_buildAttempts >= 15) g_toldTheUser = true;
             return;
         }
-        if (!g_screen[2].root && !BuildOne(switcher, Kind::LobbyPassword, backDonor)) {
-            if (++g_buildAttempts >= 15) g_toldTheUser = true;
-            return;
-        }
-        UE_LOGI("browser_input_screens: input windows built (direct=%d name=%d password=%d)",
-                g_screen[0].index, g_screen[1].index, g_screen[2].index);
+        UE_LOGI("browser_input_screens: input windows built (direct=%d password=%d)",
+                g_screen[0].index, g_screen[1].index);
     }
 
     if (g_wantClose.exchange(false, std::memory_order_relaxed)) Hide("requested");
@@ -565,7 +545,7 @@ void OnMenuTick(void* menu, void* switcher) {
     if (open < 0) {
         const std::optional<int32_t> live = NS::ActiveIndex();
         if (!live || *live < 0) return;   // no reading: nothing to revive on
-        for (int i = 0; i < 3; ++i) {
+        for (int i = 0; i < 2; ++i) {
             if (!g_screen[i].root || g_screen[i].index != *live) continue;
             g_page.Adopt(*live);
             g_esc.Reset();

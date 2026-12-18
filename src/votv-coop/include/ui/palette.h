@@ -25,7 +25,6 @@ inline constexpr ImVec4 kWarnTextDim = ImVec4(1.00f, 0.82f, 0.35f, 0.85f);     /
 inline constexpr ImVec4 kAlertText = ImVec4(1.00f, 0.60f, 0.20f, 1.00f);       // the rules in force differ from the saved ones
 inline constexpr ImVec4 kOkText = ImVec4(0.50f, 0.90f, 0.50f, 1.00f);          // done: an event that fired
 inline constexpr ImVec4 kOkTextSoft = ImVec4(0.55f, 0.85f, 0.55f, 1.00f);      // a rule that is on
-inline constexpr ImVec4 kOkTextBright = ImVec4(0.55f, 1.00f, 0.60f, 1.00f);    // the skin in use
 inline constexpr ImVec4 kTimeText = ImVec4(0.55f, 0.85f, 0.95f, 1.00f);        // when the game schedules an event
 
 // ---- button states ----------------------------------------------------------------------------------
@@ -34,9 +33,6 @@ inline constexpr ImVec4 kButtonCapture = ImVec4(0.65f, 0.45f, 0.12f, 1.00f);    
 inline constexpr ImVec4 kButtonCaptureHover = ImVec4(0.75f, 0.55f, 0.18f, 1.00f);
 inline constexpr ImVec4 kButtonBound = ImVec4(0.22f, 0.42f, 0.28f, 1.00f);         // a keybind button that holds a key
 inline constexpr ImVec4 kButtonBoundHover = ImVec4(0.28f, 0.52f, 0.36f, 1.00f);
-inline constexpr ImVec4 kButtonCurrent = ImVec4(0.16f, 0.42f, 0.20f, 1.00f);       // the skin tile in use
-inline constexpr ImVec4 kButtonCurrentHover = ImVec4(0.20f, 0.50f, 0.24f, 1.00f);
-inline constexpr ImVec4 kButtonCurrentActive = ImVec4(0.24f, 0.58f, 0.28f, 1.00f);
 
 // ---- washes over a table row (a tenth of white or red) ----------------------------------------------
 inline constexpr ImVec4 kWashLocked = ImVec4(1.00f, 0.00f, 0.00f, 0.10f);

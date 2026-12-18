@@ -44,8 +44,4 @@ void HelpMarker(const char* msgid) {
     if (DrawMarker(msgid)) DrawTip(l10n::T(msgid));
 }
 
-void HelpMarkerBuilt(const void* id, const char* (*compose)()) {
-    if (DrawMarker(id)) DrawTip(compose());
-}
-
 }  // namespace ui::help_marker
