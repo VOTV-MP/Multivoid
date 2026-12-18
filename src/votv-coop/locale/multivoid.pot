@@ -2382,6 +2382,10 @@ msgstr ""
 msgid "Sets the game's own clock. Jumping the day forward runs every event scheduled in between at once."
 msgstr ""
 
+#: include/coop/net/master_slots.h
+msgid "Settings > Multiplayer > Custom master server"
+msgstr ""
+
 #: src/ui/chat_pane.cpp
 msgid "Show a chat line when another player changes their skin. Local preference; the host can also turn these off for everyone."
 msgstr ""

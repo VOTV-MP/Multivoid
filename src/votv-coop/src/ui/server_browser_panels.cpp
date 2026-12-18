@@ -363,7 +363,7 @@ void Sync(bool force) {
         else
             l10n::Fmt(none, sizeof(none),
                       l10n::T("No custom master server set. Set its address in %s."),
-                      slots::kCustomMasterPlace);
+                      l10n::T(slots::kCustomMasterPlace));
         g_listNotice.Set(none);
         g_sCount.Set(std::string());
         g_sFresh.Set(std::string());

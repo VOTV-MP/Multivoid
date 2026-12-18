@@ -1861,6 +1861,9 @@ msgstr "[[Set clock]]"
 msgid "Sets the game's own clock. Jumping the day forward runs every event scheduled in between at once."
 msgstr "[[Sets the game's own clock. Jumping the day forward runs every event scheduled in between at once.]]"
 
+msgid "Settings > Multiplayer > Custom master server"
+msgstr "[[Settings > Multiplayer > Custom master server]]"
+
 msgid "Show a chat line when another player changes their skin. Local preference; the host can also turn these off for everyone."
 msgstr "[[Show a chat line when another player changes their skin. Local preference; the host can also turn these off for everyone.]]"
 

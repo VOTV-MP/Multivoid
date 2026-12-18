@@ -32,9 +32,8 @@ inline constexpr const char* kCustomLabel   = L10N_MARK_C("master tab", "Custom"
 inline constexpr int kOfficialIndex = 0;
 inline constexpr int kCustomIndex   = 1;
 
-// Where a player sets the Custom address, as the browser's notice says it. One line to change
-// when the setting moves to a settings page.
-inline constexpr const char* kCustomMasterPlace = "multivoid.ini (net.master_custom)";
+// Where a player sets the Custom address, as the browser's notice says it: the row of the mod's settings section.
+inline constexpr const char* kCustomMasterPlace = L10N_MARK("Settings > Multiplayer > Custom master server");
 
 // The two slots for a Custom address text: the official one, then Custom, whose url is the text
 // (a path after the port dropped, as the HTTP client drops it) or empty when the text is empty or
