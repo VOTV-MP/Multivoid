@@ -19,7 +19,7 @@ namespace ui::server_browser_actions {
 
 // Build the BUTTON BAND into its two columns (UVerticalBoxes), styled from `donorBtn` (the game's own
 // `ui_saveSlots_C.button_back`, so the buttons carry its press and hover sounds): the game's save-slot
-// band, content-sized buttons in two columns under the list. The left column takes Connect, Join by IP
+// band: buttons that fill their column, in two equal columns under the list. The left column takes Connect, Join by IP
 // and Host game; the right Update list and Change name. The caller adds Back under the left one.
 //
 // Returns false if any button could not be built; the caller treats that as a build failure rather

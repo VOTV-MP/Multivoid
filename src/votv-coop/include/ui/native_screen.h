@@ -172,6 +172,14 @@ inline constexpr int32_t kPromptBtnPx = 20;
 
 void* BuildButton(void* parent, void* donorBtn, const wchar_t* label, int32_t fontSize);
 
+// The save slots' button band is a grid of equal columns whose buttons fill them (docs/votv-ui-style.md, Metrics): each
+// button is 40 high, with 8 between rows and between columns.
+inline constexpr float kBandBtnPx = 40.f, kBandGapPx = 8.f;
+
+// A button that fills its column: a kBandBtnPx-high box appended to `vbox` with `gapBelowPx` under it, holding BuildButton's
+// button stretched to the box's width and height. Null if a widget did not spawn.
+void* BuildBandButton(void* vbox, void* donorBtn, const wchar_t* label, int32_t fontSize, float gapBelowPx);
+
 // The window shell: everything a native sub-screen is before its content, the UUserWidget for
 // the menu's switcher, its widget tree, the full-screen scrim, the centred framed window, the
 // title strip and the content column the caller fills. It builds and centres the window but

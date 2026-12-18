@@ -153,22 +153,14 @@ void DoDirect() {
 
 namespace {
 
-// The gap under each button of the band.
-constexpr float kButtonGapPx = 4.f;
-
 bool BuildButtonRow(void* column, void* donorBtn, const char* label, void** out) {
-    // One row per button: BuildButton attaches into a HorizontalBox slot and writes that slot's layout, so a vertical column
-    // holds a horizontal box per button, and the button sits at the left at the size its label asks for (content-sized).
-    void* row = NS::Spawn(L"HorizontalBox", column);
-    if (!row) return false;
-    if (void* s = NS::AddVFill(column, row, 0.f, NS::kFill, NS::kTop))
-        NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, 0.f, 0.f, 0.f, kButtonGapPx);
-    void* btn = NS::BuildButton(row, donorBtn, coop::text::FromUtf8Lossy(label).c_str(), NS::kPickListBtnPx);
+    // One button per row of its column, filling the column's width and 40 high, with the band's 8 under it.
+    void* btn = NS::BuildBandButton(column, donorBtn, coop::text::FromUtf8Lossy(label).c_str(), NS::kPickListBtnPx,
+                                    NS::kBandGapPx);
     if (!btn) {
         UE_LOGE("server_browser_actions: could not build the '%s' action -- the band would ship with a hole", label);
         return false;
     }
-    NS::SetHSlot(NS::SlotOf(btn), 0.f, NS::kLeft, NS::kCenter);
     *out = btn;
     return true;
 }
@@ -177,8 +169,8 @@ bool BuildButtonRow(void* column, void* donorBtn, const char* label, void** out)
 
 bool Build(void* leftCol, void* rightCol, void* donorBtn) {
     if (!leftCol || !rightCol) return false;
-    // The game's button band: two columns, content-sized buttons, sentence case (the game uppercases no label). The left
-    // column holds what acts on the picked server and on getting to one; the right what is true whatever is picked.
+    // The game's button band: two equal columns of buttons that fill them, sentence case (the game uppercases no label). The
+    // left column holds what acts on the picked server and on getting to one; the right what is true whatever is picked.
     return BuildButtonRow(leftCol, donorBtn, l10n::Tc("server_browser", "Connect"), &g_connect) &&
            BuildButtonRow(leftCol, donorBtn, l10n::T("Join by IP"), &g_direct) &&
            BuildButtonRow(leftCol, donorBtn, l10n::T("Host game"), &g_host) &&

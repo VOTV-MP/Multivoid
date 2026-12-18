@@ -42,13 +42,14 @@ const FLinearColor kBad    = NS::Bad();
 const FLinearColor kAmber  = NS::Amber();
 const FLinearColor kPanel  = NS::Panel();
 const FLinearColor kEmpty  = NS::Srgb(0x7C, 0x7C, 0x7C);   // the empty-state sentence
+const FLinearColor kStatusText = NS::CardFrame();           // #BCBCBC, the count and the player's name
 
 constexpr float kBorderPx = 2.f;
 // The details column is the list window's size (the pick list's second 600-wide column, kDetailsW), and its text is the
-// game's save slot facts: a header at 20, the lines at 15, the status lines under the list at 14. The empty-state sentence
-// is 16, in the grey of a line with nothing to say.
+// game's save slot facts: a header at 20, the lines at 15, the status lines in the band's last cell at 12. The empty-state
+// sentence is 16, in the grey of a line with nothing to say.
 constexpr float kColumnH = 700.f;
-constexpr int32_t kHeaderPx = 20, kFactPx = 15, kStatusPx = 14, kEmptyPx = 16;
+constexpr int32_t kHeaderPx = 20, kFactPx = 15, kStatusPx = 12, kEmptyPx = 16;
 constexpr float kFactGapPx = 8.f;   // between a fact's label and its value
 constexpr float kColumnInsetPx = 12.f;
 
@@ -112,7 +113,7 @@ int   g_emptyShown = -1;   // 1 visible, 0 collapsed, -1 not yet written
 Line  g_dName;
 Fact  g_dWorld, g_dVersion, g_dPlayers, g_dHosted, g_dIn, g_dSeen;
 
-// The status lines under the button band. The nick line reads as a question answered (the player's own nick) rather
+// The status lines in the button band's last cell. The nick line reads as a question answered (the player's own nick) rather
 // than an activity claim: the player is looking at a list, not playing, and the value is
 // their own configured nick, not a role the browser assigned.
 Line g_sCount, g_sAlarm, g_sNotice, g_sUpdate, g_sNick;
@@ -133,8 +134,8 @@ constexpr uint64_t kNoticeMs     = 6000;
 // itself rather than being cut, a cut line reads as a rendering fault. Born collapsed, because it is born empty and the
 // setter only toggles visibility on the emptiness edge; a line that starts blank and stays blank would never reach that
 // edge and would hold a line height of nothing forever.
-void* WrapLine(void* col, int32_t size, const FLinearColor& c) {
-    void* t = NS::AddText(col, L"", size, c, NS::kJustLeft, 0.f);
+void* WrapLine(void* col, int32_t size, const FLinearColor& c, uint8_t justify = NS::kJustLeft) {
+    void* t = NS::AddText(col, L"", size, c, justify, 0.f);
     if (t) {
         U::SetAutoWrapText(t, true);
         E::SetWidgetVisibility(t, 1);   // ESlateVisibility::Collapsed
@@ -243,13 +244,13 @@ bool BuildDetails(void* holder, void* barDonor) {
 }
 
 bool BuildStatus(void* parent) {
-    // Body text under the button band: the count and its age, the alarm, the notice, the update line and the player's own
-    // name, each wrapping.
-    g_sCount  = Line{WrapLine(parent, kStatusPx, kDim), {}};
-    g_sAlarm  = Line{WrapLine(parent, kStatusPx, kBad), {}};
-    g_sNotice = Line{WrapLine(parent, kStatusPx, kAmber), {}};
-    g_sUpdate = Line{WrapLine(parent, kStatusPx, kAmber), {}};
-    g_sNick   = Line{WrapLine(parent, kStatusPx, kDim), {}};
+    // Small text right-aligned in the band's last cell: the count and its age, the alarm, the notice, the update line and
+    // the player's own name, each wrapping. The count and the name are the two lines that are there at rest.
+    g_sCount  = Line{WrapLine(parent, kStatusPx, kStatusText, NS::kJustRight), {}};
+    g_sAlarm  = Line{WrapLine(parent, kStatusPx, kBad, NS::kJustRight), {}};
+    g_sNotice = Line{WrapLine(parent, kStatusPx, kAmber, NS::kJustRight), {}};
+    g_sUpdate = Line{WrapLine(parent, kStatusPx, kAmber, NS::kJustRight), {}};
+    g_sNick   = Line{WrapLine(parent, kStatusPx, kStatusText, NS::kJustRight), {}};
     if (!g_sCount.w || !g_sAlarm.w || !g_sNotice.w || !g_sUpdate.w || !g_sNick.w) {
         UE_LOGE("server_browser_panels: the status lines could not be built");
         return false;

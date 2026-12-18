@@ -469,6 +469,19 @@ void* BuildButton(void* parent, void* donorBtn, const wchar_t* label, int32_t fo
     return b;
 }
 
+void* BuildBandButton(void* vbox, void* donorBtn, const wchar_t* label, int32_t fontSize, float gapBelowPx) {
+    void* box = Spawn(L"SizeBox", vbox);
+    void* row = box ? Spawn(L"HorizontalBox", box) : nullptr;
+    if (!box || !row) return nullptr;
+    U::SetSizeBoxHeight(box, kBandBtnPx);
+    U::SetContent(box, row);
+    if (void* s = AddVFill(vbox, box, 0.f, kFill, kTop))
+        SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, 0.f, 0.f, 0.f, gapBelowPx);
+    void* btn = BuildButton(row, donorBtn, label, fontSize);
+    if (btn) SetHSlot(SlotOf(btn), 1.f, kFill, kFill);
+    return btn;
+}
+
 namespace {
 std::optional<int32_t> g_activeIndex;   // game thread only; a reading inside a menu tick, none outside one
 // Moves once per menu tick: the cursor conversion below is kept for the rest of that tick only.

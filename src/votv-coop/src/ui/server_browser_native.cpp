@@ -62,19 +62,21 @@ using ue_wrap::FLinearColor;
 
 // The pick list's window (docs/votv-ui-style.md, Metrics): fixed at the save slots' size, measured in 1080p units, and
 // nothing resizes it. From the window's top: the top strip, then the list down to y 500, then the button band down to
-// y 636, then the status lines. Each height is explicit, not the VerticalBox's leftover slack: with a Fill slot the box
-// allotted the ScrollBox more than the window had left, so the list overflowed upward and its first row drew clipped.
+// the window's inner bottom, y 696: four rows of 40 with 8 between, inside the band's inset. Each height is explicit, not
+// the VerticalBox's leftover slack: with a Fill slot the box allotted the ScrollBox more than the window had left, so the
+// list overflowed upward and its first row drew clipped.
 constexpr float kWindowW = 600.f;
 constexpr float kWindowH = 700.f;
 constexpr float kStripH  = 40.f;
 constexpr float kListEnd = 500.f;
-constexpr float kBandEnd = 636.f;
-// The list and the band are measured from the window's outer edge; the shell's ring takes its own width off the top.
+// The list is measured from the window's outer edge; the shell's ring takes its own width off the top.
 constexpr float kListH   = kListEnd - kStripH - ui::native_screen::kNativeRingPx;
-constexpr float kBandH   = kBandEnd - kListEnd;
-// The list's inset from its box (left, top, right, bottom), and the status lines' from the window.
+// The list's inset from its box and the band's from the window (left, top, right, bottom).
 constexpr float kListInset[4] = {8.f, 8.f, 8.f, 4.f};
-constexpr float kStatusInsetPx = 12.f;
+constexpr float kBandInset[4] = {8.f, 4.f, 8.f, 8.f};
+// The band inside its inset: Connect, Join by IP, Host game and Back down the left column, Update list, Change name and the
+// status cell down the right, each cell 40 high with 8 between.
+constexpr float kBandH   = 4.f * ui::native_screen::kBandBtnPx + 3.f * ui::native_screen::kBandGapPx;
 // The construction kit (alignment enums, palette, widget primitives) is ui/native_screen, shared
 // with the hosting window; the names are re-bound so the call sites read unchanged.
 namespace NS = ui::native_screen;
@@ -99,13 +101,13 @@ void* g_menu     = nullptr;   // the ui_menu_C we built into (compared, never de
 void* g_switcher = nullptr;
 void* g_root     = nullptr;   // our UUserWidget
 void* g_scrimW   = nullptr;   // the full-screen scrim -- the thing that absorbs a stray click
-void* g_backBtn  = nullptr;   // BACK, bottom left, the last row of the button band
-void* g_statusCol = nullptr;  // the status lines, the lowest widget of the window: what the fit probe measures
+void* g_backBtn  = nullptr;   // BACK, bottom left, the last row of the button band: the lowest widget of the window,
+                              // what the fit probe measures
 void* g_frame    = nullptr;   // the window's frame, what the fit probe measures against
 // The vertical box under the title, the panel the dev probes add their widgets to: never the rows' list, whose
 // children the rows code reads by index as lobby rows.
 void* g_column   = nullptr;
-// Whether the window's column (the strip, the list, the band, the status lines) fits the window.
+// Whether the window's column (the strip, the list, the band) fits the window.
 NS::FitProbe g_fit("server_browser_native", kWindowH);
 
 // ESC as window messages, primed on the first shown tick so a key already held cannot synthesise a
@@ -246,8 +248,8 @@ bool BuildScreen(void* switcher) {
     U::SetSizeBoxHeight(listBox, kListH);
     NS::AddVFill(col, listBox, 0.f, kFill, NS::kTop);
 
-    // The button band, two columns of content-sized buttons, as the save slots' is: Connect, Join by IP and Host game
-    // on the left with Back as its last row, Update list and Change name on the right.
+    // The button band, a grid of two equal columns whose buttons fill them, as the save slots' is: Connect, Join by IP,
+    // Host game and Back down the left, Update list, Change name and the status cell down the right.
     void* bandBox  = Spawn(L"SizeBox", col);
     void* band     = bandBox ? Spawn(L"HorizontalBox", bandBox) : nullptr;
     void* leftCol  = band ? Spawn(L"VerticalBox", band) : nullptr;
@@ -255,27 +257,31 @@ bool BuildScreen(void* switcher) {
     if (!bandBox || !band || !leftCol || !rightCol) return false;
     U::SetSizeBoxHeight(bandBox, kBandH);
     U::SetContent(bandBox, band);
-    NS::AddVFill(col, bandBox, 0.f, kFill, NS::kTop);
+    if (void* s = NS::AddVFill(col, bandBox, 0.f, kFill, NS::kTop))
+        NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, kBandInset[0], kBandInset[1], kBandInset[2], kBandInset[3]);
+    // Half the gap between the columns on each side of it.
     if (void* s = NS::AddHFill(band, leftCol, 1.f, kFill, NS::kTop))
-        NS::SetSlotPadding(s, P::off::UHorizontalBoxSlot_Padding, kListInset[0], 0.f, 0.f, 0.f);
-    NS::AddHFill(band, rightCol, 1.f, kFill, NS::kTop);
+        NS::SetSlotPadding(s, P::off::UHorizontalBoxSlot_Padding, 0.f, 0.f, NS::kBandGapPx * 0.5f, 0.f);
+    if (void* s = NS::AddHFill(band, rightCol, 1.f, kFill, NS::kTop))
+        NS::SetSlotPadding(s, P::off::UHorizontalBoxSlot_Padding, NS::kBandGapPx * 0.5f, 0.f, 0.f, 0.f);
     if (!ui::server_browser_actions::Build(leftCol, rightCol, backDonor)) return false;
-    // Back, bottom left, in the band's last row; sentence case, since VOTV uppercases no button label anywhere.
-    void* backRow = Spawn(L"HorizontalBox", leftCol);
-    if (!backRow) return false;
-    NS::AddVFill(leftCol, backRow, 0.f, kFill, NS::kTop);
-    g_backBtn = BuildButton(backRow, backDonor, coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Back")).c_str(),
-                            NS::kFooterBtnPx);
+    // Back fills the left column's last cell; sentence case, since VOTV uppercases no button label anywhere.
+    g_backBtn = NS::BuildBandButton(leftCol, backDonor, coop::text::FromUtf8Lossy(l10n::Tc("server_browser", "Back")).c_str(),
+                                    NS::kFooterBtnPx, 0.f);
     if (!g_backBtn) return false;
-    NS::SetHSlot(NS::SlotOf(g_backBtn), 0.f, NS::kLeft, kCenter);
 
-    // The status lines, under the band, body text.
-    void* statusCol = Spawn(L"VerticalBox", col);
-    if (!statusCol) return false;
-    if (void* s = NS::AddVFill(col, statusCol, 0.f, kFill, NS::kTop))
-        NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, kStatusInsetPx, 0.f, kStatusInsetPx, 0.f);
+    // The status lines sit in the right column's last cell, bottom-anchored: the two lines at rest fill the cell, and a
+    // notice or an alarm grows upward into the empty cell above it.
+    void* statusBox = Spawn(L"SizeBox", rightCol);
+    void* statusOvl = statusBox ? Spawn(L"Overlay", statusBox) : nullptr;
+    void* statusCol = statusOvl ? Spawn(L"VerticalBox", statusOvl) : nullptr;
+    if (!statusBox || !statusOvl || !statusCol) return false;
+    U::SetSizeBoxHeight(statusBox, 2.f * NS::kBandBtnPx + NS::kBandGapPx);
+    U::SetContent(statusBox, statusOvl);
+    if (void* s = U::AddChild(statusOvl, statusCol))
+        U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, kFill, NS::kBottom);
+    NS::AddVFill(rightCol, statusBox, 0.f, kFill, NS::kTop);
     if (!panels::BuildStatus(statusCol)) return false;
-    g_statusCol = statusCol;
 
     // The details column beside the window, its left edge on the window's right edge. The window and the column are one
     // group centred on the screen: the shell centred the window in the width less the column's (kDetailsW), and this
@@ -479,7 +485,7 @@ void OnMenuTick(void* menu, void* switcher) {
         g_menu = menu;
         g_root = nullptr;
         ReleaseScreen();   // before the pointers go: the widgets died with the menu, and their rows must not outlive it
-        g_backBtn = nullptr; g_statusCol = nullptr; g_scrimW = nullptr; g_frame = nullptr; g_column = nullptr;
+        g_backBtn = nullptr; g_scrimW = nullptr; g_frame = nullptr; g_column = nullptr;
         coop::dev::browser_filter_drill::OnMenuGone();   // a drill holding the pointer will get no more ticks
         coop::dev::host_window_drill::OnMenuGone();
         coop::dev::connwords_drill::OnMenuGone();
@@ -597,7 +603,7 @@ void OnMenuTick(void* menu, void* switcher) {
     }
 
     // Every click of this screen is a real UButton's own event (BindEvents).
-    g_fit.Tick(g_frame, g_statusCol, "tabs, list, band, status lines");   // after a showing only
+    g_fit.Tick(g_frame, g_backBtn, "tabs, list, band");   // after a showing only
 
     // Fetch on a timer, paint on an arrival: with paint coupled to the fetch tick a lobby that
     // arrived early was not drawn until the next fetch, and REFRESH showed "Refreshing..." over an

@@ -29,7 +29,8 @@ inline constexpr float kDetailsW = 600.f;
 // shipping a hole.
 bool BuildDetails(void* holder, void* barDonor);
 
-// Build the STATUS lines into `parent`, a UVerticalBox: body text, no frame. False if a widget could not be spawned.
+// Build the STATUS lines into `parent`, a UVerticalBox in the band's last cell: small right-aligned text, no frame. False
+// if a widget could not be spawned.
 bool BuildStatus(void* parent);
 
 // Build the list-area notice into `listOverlay`, the list's overlay: the sentence a chosen
