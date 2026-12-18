@@ -63,7 +63,6 @@ BindsCounts    g_seen;
 void Take(const char* why, bool shown) {
     if (g_held) return;
     g_held = true;
-    g_pageReadable = shown;
     g_unreadSaid = false;
     ++g_seen.holds;
     sg::Acquire(kHold);
@@ -299,7 +298,8 @@ void OnBindsOpened() {
         }
         return;
     }
-    Take("the Binds button was pressed", ActivePage() == keybinds);
+    // The rows first: a hold with no row of ours to guard is a tax on every Blueprint call for nothing, and a press on a screen whose
+    // rows stand reuses them.
     const char* why = "";
     if (!EnsureRows(keybinds, &why)) {
         g_failure = why;
@@ -307,6 +307,8 @@ void OnBindsOpened() {
         return;
     }
     g_failure = nullptr;
+    g_pageReadable = ActivePage() == keybinds;   // asked at every press, so a second press does not keep the first one's answer
+    Take("the Binds button was pressed", g_pageReadable);
 }
 
 void OnBindsExit() {
