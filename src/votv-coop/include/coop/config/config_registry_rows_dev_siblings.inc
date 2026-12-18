@@ -155,3 +155,5 @@
 #include "coop/config/config_registry_rows_dev_multiplayer_click.inc"
 // The native text box drill and its red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_text_field.inc"
+// The nameplate probe's row: its own file, one concept.
+#include "coop/config/config_registry_rows_dev_nameplate_probe.inc"

@@ -63,6 +63,10 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/native_text_look.cpp
     src/coop/dev/native_click_probe.cpp
     src/coop/dev/native_click_probe_aim.cpp
+    src/coop/dev/nameplate_probe.cpp
+    src/coop/dev/nameplate_probe_glyphs.cpp
+    src/coop/dev/nameplate_probe_cost.cpp
+    src/coop/dev/nameplate_probe_plates.cpp
     src/coop/dev/text_field_drill.cpp
     src/coop/dev/browser_filter_drill.cpp
     src/coop/dev/connwords_drill.cpp
