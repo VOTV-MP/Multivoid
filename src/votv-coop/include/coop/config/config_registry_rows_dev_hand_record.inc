@@ -3,7 +3,7 @@
 // config_registry_rows_dev.inc after the prop-properties rows, so each row keeps its place in every expansion of the
 // list. The entry forms are config_registry_rows.inc's.
 
-CFG_ENUM(hand_record_drill, "hand_record_drill", "dev", "off", "off|can|hand|joiner|forge|hostile|keyless|oversize|bounds|nonfinite|box|display",
+CFG_ENUM(hand_record_drill, "hand_record_drill", "dev", "off", "off|can|hand|joiner|forge|hostile|keyless|oversize|bounds|nonfinite|box|display|park",
     "VOTVCOOP_HAND_RECORD_DRILL",
     "Drill (BOTH peers; the host says the verdict `rig: VERDICT hand-record`): a held item's own record reaches the "
     "other players' mirrors of that hand. can -- the client opens a can and eats from it, drops it and eats from the "
@@ -17,7 +17,15 @@ CFG_ENUM(hand_record_drill, "hand_record_drill", "dev", "off", "off|can|hand|joi
     "keyless, oversize, bounds, nonfinite -- the same arm for a record without its key, over the lane's 4 KB ceiling, with a string "
     "past the field bounds, with a NaN. box -- the client holds an order box, whose record names its items' classes: the host must store it. "
     "display -- the host holds a floppy disc, whose loadData turns physics on; the client's mirror of it, read one drill "
-    "tick after the record is written into it, must neither simulate physics nor collide (the red hand_display_redo_off on the client).")
+    "tick after the record is written into it, must neither simulate physics nor collide (the red hand_display_redo_off on the client). "
+    "park -- the client sends a record of its held can that names a registry prop class the host has not loaded: the host parks it "
+    "(its log line says so), the drill loads that class on the host, and the host must finish the record on the first serve after "
+    "the object index's announce (PASS when the stored record names the class; FAIL when the host refused the record, stored it "
+    "before the class loaded, or a serve after the announce left it parked; INVALID when it never parked or the class did not load). "
+    "The red is hand_record_park_red on the host.")
+CFG_FLAG(hand_record_park_red, "hand_record_park_red", "dev", false, "VOTVCOOP_HAND_RECORD_PARK_RED",
+    "Developer red arm (the host) of the park drill: the host counts the object index's class-loaded announce and wakes no parked "
+    "record, so the record stays parked after the class loaded and a serve after the announce leaves it there (FAIL).")
 CFG_FLAG(hand_record_relay_off, "hand_record_relay_off", "dev", false, "VOTVCOOP_HAND_RECORD_RELAY_OFF",
     "Developer red arm (the host) of the joiner drill: the host stores each hand's record and sends no peer anything, "
     "the join snapshot included, so the joiner's mirror of the host's hand stays at the class defaults (FAIL at the "

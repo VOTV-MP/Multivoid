@@ -140,6 +140,10 @@ coop::roster_ledger::PerSlotState<uint16_t> g_snapshotOwed;  // joiner slot -> t
 uint32_t g_relaySkipped = 0;                              // [dev] a send the relay red arm skipped
 uint32_t g_snapshots = 0;                                 // a joiner's snapshot sent
 coop::roster_ledger::PerSlotState<uint32_t> g_replaced;   // a parked record a newer one replaced
+coop::roster_ledger::PerSlotState<uint32_t> g_parkedTotal;  // records that began to wait on a class not loaded here
+coop::roster_ledger::PerSlotState<uint32_t> g_woken;        // class-loaded announces that found a record waiting
+coop::roster_ledger::PerSlotState<uint32_t> g_idleServes;   // serves that left a waiting record parked
+bool g_wakeOff = false;   // [dev] the park drill's red arm (hand_record_park_red): the announce is counted, no record is woken
 coop::roster_ledger::PerSlotState<uint32_t> g_written;    // records written into this slot's mirror here
 coop::roster_ledger::PerSlotState<uint32_t> g_cleared;    // this slot's record cleared (the host) or taken as cleared (a peer)
 uint32_t g_indicesNeutered = 0;                           // a container record that carried a GObjStack index
@@ -376,11 +380,19 @@ void ServeParked(uint8_t slot) {
         p.decoded = true;
     }
     if (!p.rec.classes.empty()) {
-        if (p.waitingClasses && !p.classLoaded) return;
+        if (p.waitingClasses && !p.classLoaded) { ++g_idleServes[slot]; return; }
         p.classLoaded = false;
         const Names n = ResolveNames(p.rec);
         if (n == Names::Gone) { Refuse(slot, Refusal::ClassUnknown, p.rec.className.c_str()); p = Parked{}; return; }
-        if (n == Names::Missing) { p.waitingClasses = true; return; }
+        if (n == Names::Missing) {
+            if (!p.waitingClasses) {
+                const uint32_t parked = ++g_parkedTotal[slot];
+                UE_LOGI("hand_record: slot %u's %.64ls record is parked: it names a class not loaded here, and waits for the "
+                        "class (#%u)", static_cast<unsigned>(slot), p.rec.className.c_str(), parked);
+            }
+            p.waitingClasses = true;
+            return;
+        }
     }
     SR::SaveRecord rec = std::move(p.rec);
     p = Parked{};
@@ -390,8 +402,11 @@ void ServeParked(uint8_t slot) {
 // The object index announced a class loaded: each parked record that waits on a class is served again in its own tick. The
 // callback runs in the index's drain, so it marks and does nothing else.
 void OnClassLoadedEvent(void* /*ctx*/, void* /*cls*/) {
-    for (uint8_t s = 1; s < N::kMaxPeers; ++s)
-        if (g_parked[s].waitingClasses) g_parked[s].classLoaded = true;
+    for (uint8_t s = 1; s < N::kMaxPeers; ++s) {
+        if (!g_parked[s].waitingClasses) continue;
+        ++g_woken[s];
+        if (!g_wakeOff) g_parked[s].classLoaded = true;
+    }
 }
 
 // HOST: `slot`'s stored record goes, and every peer but the owner is sent an EMPTY record (no class) for it, which clears
@@ -579,6 +594,7 @@ size_t RecordCeilingBytes() { return kMaxRecordBytes; }
 void Install(coop::net::Session* session) {
     g_session = session;
     coop::hand_item::SubscribeHandApplied(&OnHandApplied);
+    g_wakeOff = coop::config::ResolveFlag(::coop::config_registry::rows::hand_record_park_red);
     // A parked record that waits on a class is woken by the index's announce; added once (a second add is a no-op).
     if (!ue_wrap::object_index::AddListener(
             ue_wrap::object_index::Listener{nullptr, nullptr, nullptr, nullptr, nullptr, &OnClassLoadedEvent, nullptr}))
@@ -608,6 +624,19 @@ bool Settled(uint8_t slot) {
     const Stored& h = g_hand[slot];
     void* const mirror = coop::hand_item::MirrorActorForSlot(slot);
     return h.have && !g_parked[slot].valid && !h.dirty && mirror && h.appliedTo.Is(mirror);
+}
+
+ParkCounts ParkCountsFor(uint8_t slot) {
+    if (slot >= N::kMaxPeers) return {};
+    return {g_parkedTotal[slot], g_woken[slot], g_idleServes[slot]};
+}
+
+bool StoredNamesClass(uint8_t slot, const wchar_t* cls) {
+    if (slot >= N::kMaxPeers || !cls || !g_hand[slot].have) return false;
+    for (const auto& group : g_hand[slot].rec.classes)
+        for (const auto& leaf : group)
+            if (::_wcsicmp(leaf.c_str(), cls) == 0) return true;
+    return false;
 }
 
 bool StoredClassIs(uint8_t slot, const wchar_t* cls) {
