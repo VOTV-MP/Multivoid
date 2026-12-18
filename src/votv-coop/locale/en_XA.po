@@ -1209,6 +1209,9 @@ msgstr "[[Multiplayer may not work: you may not see other players, and some feat
 msgid "Multiplayer may not work: you may not see other players, and some features may be off. Look for a Multivoid build made for VOTV %1$s."
 msgstr "[[Multiplayer may not work: you may not see other players, and some features may be off. Look for a Multivoid build made for VOTV %1$s.]]"
 
+msgid "Multiplayer voice"
+msgstr "[[Multiplayer voice]]"
+
 msgid "Multivoid  -  Change name"
 msgstr "[[Multivoid  -  Change name]]"
 
@@ -1236,6 +1239,9 @@ msgstr "[[Multivoid could not hook this game version where its scripts run, so i
 
 msgid "Mute for me"
 msgstr "[[Mute for me]]"
+
+msgid "Mute microphone"
+msgstr "[[Mute microphone]]"
 
 msgid "Mute my microphone"
 msgstr "[[Mute my microphone]]"
@@ -1588,6 +1594,9 @@ msgstr "[[RANDOM rep-tiered ariral prank (summonArirPrank)]]"
 
 msgid "Radio"
 msgstr "[[Radio]]"
+
+msgid "Radio push to talk"
+msgstr "[[Radio push to talk]]"
 
 msgid "Radio push-to-talk"
 msgstr "[[Radio push-to-talk]]"
@@ -2622,6 +2631,9 @@ msgstr "[[What you expected]]"
 
 msgid "When"
 msgstr "[[When]]"
+
+msgid "Whisper"
+msgstr "[[Whisper]]"
 
 msgid "Whispering"
 msgstr "[[Whispering]]"

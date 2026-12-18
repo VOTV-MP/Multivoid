@@ -225,6 +225,7 @@ int PttKey() { return ParseKey(CFG::ResolveString(coop::config_registry::rows::v
 int RadioKey() { return ParseKey(CFG::ResolveString(coop::config_registry::rows::voice_radio_ptt_key), 0); }
 int WhisperKey() { return ParseKey(CFG::ResolveString(coop::config_registry::rows::voice_whisper_key), 0); }
 int MuteKey() { return ParseKey(CFG::ResolveString(coop::config_registry::rows::voice_mute_key), 0); }
+int KeyOfToken(const std::string& token) { return ParseKey(token, 0); }
 
 void SubscribeRows() {
     CFG::Subscribe(::coop::config_registry::rows::voice_mode, &OnVoiceDeviceRowChanged);

@@ -10,6 +10,7 @@
 #include "ue_wrap/core/reflection_props.h"
 
 #include <cstring>
+#include <cwchar>
 
 namespace ue_wrap::field_io {
 namespace {
@@ -46,6 +47,57 @@ int32_t TypedOffset(void* obj, const wchar_t* prop, const wchar_t* type) {
         return -1;
     }
     return off;
+}
+
+// Where a struct property of `obj`, or one of its members (the first whose name starts with `member`, null for the property itself),
+// sits: its offset in the object, its size, and its own struct type (null for a member that is no struct). Read from the engine's
+// own struct tables; false, said, when the property is not a struct or has no such member.
+struct Place {
+    int32_t off = -1;
+    int32_t size = 0;
+    void*   type = nullptr;
+};
+
+bool FindPlace(void* obj, const wchar_t* prop, const wchar_t* member, Place& out) {
+    if (!obj) return false;
+    void* const cls = R::ClassOf(obj);
+    int32_t base = -1;
+    std::wstring have;
+    void* const type = R::PropertyOffsetAndClass(cls, prop, base, have) && base >= 0 && have == L"StructProperty"
+                           ? R::PropertyInnerStruct(cls, prop)
+                           : nullptr;
+    if (!type) {
+        UE_LOGW("field_io: %ls is not a struct property", prop);
+        return false;
+    }
+    if (!member) {
+        out = {base, R::StructSize(type), type};
+        return true;
+    }
+    const size_t n = std::wcslen(member);
+    for (const R::StructFieldInfo& f : R::EnumerateStructFields(type)) {
+        if (f.name.compare(0, n, member) != 0) continue;
+        out = {base + f.offset, f.size, R::PropertyInnerStruct(type, f.name.c_str())};
+        return true;
+    }
+    UE_LOGW("field_io: %ls has no member %ls*", prop, member);
+    return false;
+}
+
+// Where the FKey the call names sits (the place, and the offset of its KeyName inside it); false, said, when it is no FKey here.
+struct KeyPlace {
+    Place   at;
+    int32_t nameAt = -1;
+};
+
+bool FindKey(void* obj, const wchar_t* prop, const wchar_t* member, KeyPlace& out) {
+    if (!FindPlace(obj, prop, member, out.at)) return false;
+    out.nameAt = out.at.type ? R::FindPropertyOffset(out.at.type, L"KeyName") : -1;
+    if (out.nameAt < 0 || out.at.size < out.nameAt + static_cast<int32_t>(sizeof(R::FName)) || out.at.size > 64) {
+        UE_LOGW("field_io: %ls is not an FKey in this build (KeyName at %d, size %d)", prop, out.nameAt, out.at.size);
+        return false;
+    }
+    return true;
 }
 
 }  // namespace
@@ -217,6 +269,26 @@ int32_t ArrayPropertyNum(void* obj, const wchar_t* prop) {
     const int32_t off = obj ? R::FindPropertyOffset(R::ClassOf(obj), prop) : -1;
     if (off < 0) return -1;
     return reinterpret_cast<const TArrayView*>(static_cast<const uint8_t*>(obj) + off)->num;
+}
+
+bool WriteKeyProperty(void* obj, const wchar_t* prop, const wchar_t* member, const R::FName& key) {
+    KeyPlace k;
+    if (!FindKey(obj, prop, member, k)) return false;
+    uint8_t* const at = static_cast<uint8_t*>(obj) + k.at.off;
+    std::memset(at, 0, static_cast<size_t>(k.at.size));
+    std::memcpy(at + k.nameAt, &key, sizeof(key));
+    return true;
+}
+
+bool WriteTextMember(void* obj, const wchar_t* prop, const wchar_t* member, const wchar_t* s) {
+    Place p;
+    uint8_t text[ftext_utils::kFTextSize] = {};
+    if (!FindPlace(obj, prop, member, p) || p.size != static_cast<int32_t>(sizeof(text)) || !ftext_utils::MintFText(s, text)) {
+        UE_LOGW("field_io: text member %ls* of %ls not written", member ? member : L"", prop);
+        return false;
+    }
+    std::memcpy(static_cast<uint8_t*>(obj) + p.off, text, sizeof(text));
+    return true;
 }
 
 }  // namespace ue_wrap::field_io

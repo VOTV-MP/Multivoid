@@ -6,8 +6,10 @@
 // writes every staged value through the row's own writer, Back (or the screen opening again) drops them, Reset sends every row to
 // its default. A row carries a variableIndex no game switch has, so the game's settingsCopy is never written. The sections are added
 // when the player presses Settings, not when the screen is made; the press, the rows and Apply, Back and Reset are followed by
-// process-event post observers on their widget-delegate handlers, with no poll and no script-gate hold. Principle 7: the engine only
-// through ue_wrap, the config only through the writers the F1 panes used.
+// process-event post observers on their widget-delegate handlers, with no poll and no script-gate hold. The one exception is the
+// game's Binds screen, which lists the mod's four voice keys (mod_settings_binds_*): the game's setBind and gen are called by name
+// inside its graphs, so the gate is held from the Binds button until the screen is left. Principle 7: the engine only through
+// ue_wrap, the config only through the writers the F1 panes used.
 //
 // The second half of this header is what coop/dev/mod_settings_drill reads. Game thread.
 
@@ -59,5 +61,22 @@ void Restore(const std::vector<SavedValue>& saved);
 
 // Dev red arm: a change is written through at once instead of staged.
 void DevWriteThrough(bool on);
+
+// ---- the Binds screen's voice rows, for the drill ----
+
+// How many times each event has run: the Binds button pressed, the screen's Back pressed, the script-gate hold taken and given
+// back, the game's gen() rebuilding its list, a key given to one of our rows by a capture, and a row's own reset.
+struct BindsCounts {
+    uint32_t opened = 0, exits = 0, holds = 0, releases = 0, gens = 0, captures = 0, resets = 0;
+};
+BindsCounts BindsSeen();
+bool        BindsHeld();                // the script gate is held for the Binds screen
+const char* BindsFailure();             // the rows were not built, and why; null while none
+bool        BindsListed();              // our area is in the screen's list and every row in it
+void*       BindsScreen();              // the ui_keybinds_C the rows were added to, or null
+void*       BindsScroll();              // its list's scroll box, or null
+void*       BindsButton(const coop::config_registry::Row* row);        // the row's button a player presses to capture, or null
+void*       BindsResetButton(const coop::config_registry::Row* row);   // the row's own reset button, or null
+bool        BindsShownKey(const coop::config_registry::Row* row, std::wstring& out);   // the key the row's button shows
 
 }  // namespace ui::mod_settings

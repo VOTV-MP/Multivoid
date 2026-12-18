@@ -2,12 +2,14 @@
 // the game's Apply, Back and Reset buttons, and the frame-tail hook that registers them. See ui/mod_settings/mod_settings.h.
 //
 // Every handler below is the target of a widget delegate, which the engine dispatches through ProcessEvent: the always-on detour
-// calls a post observer after the Blueprint body, so the script gate is never held for this feature (a hold taxes every Blueprint
-// call of every player, in a session or not). Every callback runs on the game thread, so the section, the stage and the events are
-// touched with no lock.
+// calls a post observer after the Blueprint body, so the script gate is never held for the settings section (a hold taxes every
+// Blueprint call of every player, in a session or not). The Binds screen's voice rows are the one exception, and have their own
+// hold (mod_settings_binds_gate): its button and Back are observed here, as these are. Every callback runs on the game thread, so
+// the section, the stage and the events are touched with no lock.
 
 #include "ui/mod_settings/mod_settings.h"
 
+#include "mod_settings_binds_detail.h"
 #include "mod_settings_detail.h"
 
 #include "ui/native_screen.h"
@@ -37,6 +39,10 @@ UE_FACT_FN(kMsExit, "mod_settings", L"ui_settings_C",
            L"BndEvt__button_exit_K2Node_ComponentBoundEvent_0_OnButtonClickedEvent__DelegateSignature", Declared);
 UE_FACT_FN(kMsReset, "mod_settings", L"ui_settings_C",
            L"BndEvt__button_reset_K2Node_ComponentBoundEvent_3_OnButtonClickedEvent__DelegateSignature", Declared);
+UE_FACT_FN(kMsBinds, "mod_settings", L"ui_settings_C",
+           L"BndEvt__button_binds_K2Node_ComponentBoundEvent_6_OnButtonClickedEvent__DelegateSignature", Declared);
+UE_FACT_FN(kMsBindsExit, "mod_settings", L"ui_keybinds_C",
+           L"BndEvt__button_exit_K2Node_ComponentBoundEvent_0_OnButtonClickedEvent__DelegateSignature", Declared);
 UE_FACT_FN(kMsCheck, "mod_settings", L"uicomp_settingsSlot_C",
            L"BndEvt__CheckBox_vres_K2Node_ComponentBoundEvent_1_OnCheckBoxComponentStateChanged__DelegateSignature", Declared);
 UE_FACT_FN(kMsFloatSlider, "mod_settings", L"uicomp_settingsSlot_C",
@@ -64,6 +70,7 @@ int32_t g_selectionOff = -1;
 // The Settings button of a ui_menu_C was pressed (the main menu's, or the pause menu's own): the handler has run, so the screen the
 // menu holds has started and is the one shown. Its rows are added then, once per screen, and filled from the config at every press.
 void OnOpenPost(void* self, void* /*function*/, void* /*params*/) {
+    binds::OnSettingsMoved("the Settings button was pressed");
     ++Ev().startSeq;
     void* screen = self ? NS::DonorField(self, L"umg_settings") : nullptr;
     if (!screen) {
@@ -108,8 +115,12 @@ void OnApplyPost(void* self, void* /*function*/, void* /*params*/) {
     if (Sec().settings.Is(self)) OnApply();
 }
 void OnExitPost(void* self, void* /*function*/, void* /*params*/) {
+    binds::OnSettingsMoved("the settings screen's Back was pressed");
     if (Sec().settings.Is(self)) OnBack();
 }
+// The Binds button of a settings screen, and the Binds screen's own Back: the hold on the script gate is taken and given back.
+void OnBindsPost(void* /*self*/, void* /*function*/, void* /*params*/) { binds::OnBindsOpened(); }
+void OnBindsExitPost(void* /*self*/, void* /*function*/, void* /*params*/) { binds::OnBindsExit(); }
 void OnResetPost(void* self, void* /*function*/, void* /*params*/) {
     if (Sec().settings.Is(self)) OnReset();
 }
@@ -128,6 +139,8 @@ W g_w[] = {
     {kMsApply,       "ui_settings_C.button_apply",          &OnApplyPost},
     {kMsExit,        "ui_settings_C.button_exit",           &OnExitPost},
     {kMsReset,       "ui_settings_C.button_reset",          &OnResetPost},
+    {kMsBinds,       "ui_settings_C.button_binds",          &OnBindsPost},
+    {kMsBindsExit,   "ui_keybinds_C.button_exit",           &OnBindsExitPost},
     {kMsCheck,       "uicomp_settingsSlot_C.checkbox",      &OnRowPost},
     {kMsFloatSlider, "uicomp_settingsSlot_C.float slider",  &OnRowPost},
     {kMsCombo,       "uicomp_settingsSlot_C.combo",         &OnComboPost},
@@ -141,9 +154,11 @@ W g_w[] = {
 constexpr int64_t kTryEveryMs = 1000;
 constexpr int     kMaxTries = 300;
 
-bool    g_installed = false;
-int     g_tries = 0;
-int64_t g_nextTryMs = 0;
+bool        g_installed = false;
+int         g_tries = 0;
+int64_t     g_nextTryMs = 0;
+bool        g_gateLive = false;       // the Binds screen's script-gate watches took
+const char* g_gateDead = nullptr;     // the first of them that settled dead, or that was still waiting when the tries ran out
 
 int64_t NowMs() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -182,9 +197,28 @@ void TryInstall() {
         }
         InstallOne(w, cls);
     }
+    if (!pending && !g_gateLive && !g_gateDead) {
+        // The observers have settled, so the classes are loaded: the gate's name watches are asked for and resolved.
+        const char* dead = "";
+        switch (binds::DriveGate(&dead)) {
+        case binds::GateState::Pending: pending = true; break;
+        case binds::GateState::Live:
+            g_gateLive = true;
+            UE_LOGI("%s: the Binds screen's script-gate watches are live", kTag);
+            break;
+        case binds::GateState::Dead:
+            g_gateDead = dead;
+            UE_LOGE("%s: script-gate watch '%s' NOT live: its class declares no such body", kTag, dead);
+            break;
+        }
+    }
     if (pending && g_tries >= kMaxTries) {
         for (W& w : g_w)
             if (w.state == State::Pending) Kill(w, "its class did not load in the tries given");
+        if (!g_gateLive && !g_gateDead) {
+            g_gateDead = "the Binds screen's script-gate watches";
+            UE_LOGE("%s: %s NOT live: they did not settle in the tries given", kTag, g_gateDead);
+        }
         pending = false;
     }
     if (!pending) g_installed = true;
@@ -206,7 +240,11 @@ WatchState Watches(const char** deadWhich) {
             return WatchState::Dead;
         }
     }
-    return pending ? WatchState::Pending : WatchState::Live;
+    if (detail::g_gateDead) {
+        *deadWhich = detail::g_gateDead;
+        return WatchState::Dead;
+    }
+    return pending || !detail::g_gateLive ? WatchState::Pending : WatchState::Live;
 }
 
 const char* BuildFailure() { return detail::g_failure; }

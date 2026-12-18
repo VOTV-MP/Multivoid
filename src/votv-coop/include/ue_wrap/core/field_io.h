@@ -10,6 +10,8 @@
 
 #pragma once
 
+#include "ue_wrap/core/reflection.h"
+
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -53,5 +55,14 @@ bool WriteNameProperty(void* obj, const wchar_t* prop, const wchar_t* name);
 bool WriteTextProperty(void* obj, const wchar_t* prop, const wchar_t* s);
 // The element count of a TArray property by name; -1 when the object has no such property.
 int32_t ArrayPropertyNum(void* obj, const wchar_t* prop);
+
+// An FKey held by `obj`: the struct property `prop` itself (`member` null), or the member of the struct property `prop` whose
+// name starts with `member` (a Blueprint struct's members carry a "_NN_GUID" tail). A write puts the key's name in and zeroes the
+// rest of the FKey, so the engine looks its details up again from the name; a stale pointer there would name the old key.
+// False, said, when the property or member is not an FKey of this build's layout.
+bool WriteKeyProperty(void* obj, const wchar_t* prop, const wchar_t* member, const reflection::FName& key);
+// The text of an FText member of the struct property `prop` (the first member whose name starts with `member`): minted fresh and
+// left to the engine, as WriteTextProperty does.
+bool WriteTextMember(void* obj, const wchar_t* prop, const wchar_t* member, const wchar_t* s);
 
 }  // namespace ue_wrap::field_io

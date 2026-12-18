@@ -64,34 +64,6 @@ std::wstring LabelOf(const Entry& e) {
     return e.label ? Wide(l10n::T(e.label)) : Wide(ui::fonts::RoleLabel(static_cast<ui::fonts::Role>(e.role)));
 }
 
-// An object a raw read or write is about to touch must be of the class the call names: a build whose screen changed shape ends the
-// build, naming the member and what it is, and not a write through a foreign layout.
-bool ExpectClass(void* obj, const wchar_t* cls, const wchar_t* what, const char** why) {
-    static char buf[200];
-    if (obj && R::IsLive(obj) && R::ClassNameOf(obj) == cls) return true;
-    if (!obj)
-        std::snprintf(buf, sizeof(buf), "the game's %ls is missing (wanted a %ls): the screen changed shape", what, cls);
-    else
-        std::snprintf(buf, sizeof(buf), "the game's %ls is a %ls, not a %ls: the screen changed shape", what,
-                      R::ClassNameOf(obj).c_str(), cls);
-    *why = buf;
-    return false;
-}
-
-// A uicomp_settingsSlot_C made the way the game's own tree makes a widget of a Blueprint class; null when it was not.
-void* CreateRow(void* settings) {
-    void* cls = R::FindClass(L"uicomp_settingsSlot_C");
-    void* wbl = R::FindClassDefaultObject(L"WidgetBlueprintLibrary");
-    void* fn = wbl ? R::FindFunction(R::ClassOf(wbl), L"Create") : nullptr;
-    if (!cls || !fn) return nullptr;
-    ue_wrap::ParamFrame f(fn);
-    void* noPlayer = nullptr;
-    if (!f.valid() || !f.Set(L"WorldContextObject", settings) || !f.Set(L"WidgetType", cls) ||
-        !f.Set(L"OwningPlayer", noPlayer) || !ue_wrap::Call(wbl, f))
-        return nullptr;
-    return f.Get<void*>(L"ReturnValue");
-}
-
 // The fields the game's own begin() and set() would fill from its tree. The row's parent is the real screen, so its hover text
 // (the description) and its handlers' calls into the screen find an object. A slider's clamp is the game's own, on the integers
 // around the range; the stage clamps to the exact range.
@@ -125,12 +97,12 @@ bool CloneProp(void* dst, void* src, const wchar_t* prop) {
                          brushes.data(), static_cast<int>(brushes.size()));
 }
 
-// A section header made the game's own: the screen's Misc section is the donor. The header text takes its font, colour, shadow and
-// justification, and the area its arrow brushes and border, so the two cannot be told apart. Raw writes: before the area is
-// attached, since UMG bakes them into its Slate widget at attach.
-bool CloneSectionHeader(void* settings, void* area, void* header, const char** why) {
-    void* donorArea = NS::DonorField(settings, L"EA_misc");
-    if (!ExpectClass(donorArea, L"ExpandableArea", L"EA_misc", why)) return false;
+// A section header made the game's own: a section of the screen the area goes into is the donor (`donorMember` of `owner`). The
+// header text takes its font, colour, shadow and justification, and the area its arrow brushes and border, so the two cannot be
+// told apart. Raw writes: before the area is attached, since UMG bakes them into its Slate widget at attach.
+bool CloneSectionHeader(void* owner, const wchar_t* donorMember, void* area, void* header, const char** why) {
+    void* donorArea = NS::DonorField(owner, donorMember);
+    if (!ExpectClass(donorArea, L"ExpandableArea", donorMember, why)) return false;
     void* donorHeader = NS::DonorField(donorArea, L"HeaderContent");
     if (!donorHeader || R::ClassNameOf(donorHeader) != L"TextBlock") {
         *why = "the game's Misc section has no text block for a header to clone the style from";
@@ -155,7 +127,7 @@ bool CloneSectionHeader(void* settings, void* area, void* header, const char** w
 bool MakeRow(size_t i, const Entry& e, void* settings, void* body, const char** why) {
     Section& sec = Sec();
     const Spec sp = SpecOf(e.kind);
-    void* row = CreateRow(settings);
+    void* row = CreateWidget(settings, L"uicomp_settingsSlot_C");
     if (!ExpectClass(row, L"uicomp_settingsSlot_C", L"new settings row", why)) return false;
     void* ctl = NS::DonorField(row, sp.control);
     if (!ExpectClass(ctl, sp.controlClass, sp.control, why)) return false;
@@ -179,26 +151,12 @@ bool MakeSection(int s, void* settings, void* scroll, const char** why) {
     size_t n = 0, nSections = 0;
     const Entry* entries = Entries(n);
     const SectionInfo* sections = Sections(nSections);
-    void* area = NS::Spawn(L"ExpandableArea", scroll);
-    void* header = area ? NS::Spawn(L"TextBlock", area) : nullptr;
-    void* body = area ? NS::Spawn(L"VerticalBox", area) : nullptr;
-    if (!area || !header || !body) {
-        *why = "the expandable area, its header or its body could not be made";
-        return false;
-    }
-    U::StyleTextBlock(header, NS::kBtnFontPx, NS::Text(), NS::kJustLeft);
-    if (!CloneSectionHeader(settings, area, header, why)) return false;
-    E::SetWidgetText(header, Wide(l10n::Tc(kSectionCtx, sections[s].header)).c_str());
+    Area a;
+    if (!BeginArea(settings, L"EA_misc", scroll, Wide(l10n::Tc(kSectionCtx, sections[s].header)), a, why)) return false;
     for (size_t i = 0; i < n; ++i)
-        if (entries[i].section == s && !MakeRow(i, entries[i], settings, body, why)) return false;
-    // The area builds its Slate from these two fields when it is attached, so they are set first.
-    if (!FIO::WriteObjectProperty(area, L"HeaderContent", header) || !FIO::WriteObjectProperty(area, L"BodyContent", body) ||
-        !U::AddChild(scroll, area)) {
-        *why = "an area's header and body could not be set or the area attached";
-        return false;
-    }
-    calls::SetBool(area, L"ExpandableArea", L"SetIsExpanded", L"IsExpanded", true);
-    sec.area[s].Set(area);
+        if (entries[i].section == s && !MakeRow(i, entries[i], settings, a.body, why)) return false;
+    if (!EndArea(scroll, a, why)) return false;
+    sec.area[s].Set(a.area);
     return true;
 }
 
@@ -242,6 +200,59 @@ void FillCombo(size_t i, const Entry& e, void* ctl, const std::string& token) {
 Section& Sec() {
     static Section s;
     return s;
+}
+
+// An object a raw read or write is about to touch must be of the class the call names: a build whose screen changed shape ends the
+// build, naming the member and what it is, and not a write through a foreign layout.
+bool ExpectClass(void* obj, const wchar_t* cls, const wchar_t* what, const char** why) {
+    static char buf[200];
+    if (obj && R::IsLive(obj) && R::ClassNameOf(obj) == cls) return true;
+    if (!obj)
+        std::snprintf(buf, sizeof(buf), "the game's %ls is missing (wanted a %ls): the screen changed shape", what, cls);
+    else
+        std::snprintf(buf, sizeof(buf), "the game's %ls is a %ls, not a %ls: the screen changed shape", what,
+                      R::ClassNameOf(obj).c_str(), cls);
+    *why = buf;
+    return false;
+}
+
+// A widget of a Blueprint class made the way the game's own tree makes one; null when it was not.
+void* CreateWidget(void* owner, const wchar_t* className) {
+    void* cls = R::FindClass(className);
+    void* wbl = R::FindClassDefaultObject(L"WidgetBlueprintLibrary");
+    void* fn = wbl ? R::FindFunction(R::ClassOf(wbl), L"Create") : nullptr;
+    if (!cls || !fn) return nullptr;
+    ue_wrap::ParamFrame f(fn);
+    void* noPlayer = nullptr;
+    if (!f.valid() || !f.Set(L"WorldContextObject", owner) || !f.Set(L"WidgetType", cls) ||
+        !f.Set(L"OwningPlayer", noPlayer) || !ue_wrap::Call(wbl, f))
+        return nullptr;
+    return f.Get<void*>(L"ReturnValue");
+}
+
+bool BeginArea(void* donorOwner, const wchar_t* donorMember, void* scroll, const std::wstring& title, Area& out, const char** why) {
+    out.area = NS::Spawn(L"ExpandableArea", scroll);
+    out.header = out.area ? NS::Spawn(L"TextBlock", out.area) : nullptr;
+    out.body = out.area ? NS::Spawn(L"VerticalBox", out.area) : nullptr;
+    if (!out.area || !out.header || !out.body) {
+        *why = "the expandable area, its header or its body could not be made";
+        return false;
+    }
+    U::StyleTextBlock(out.header, NS::kBtnFontPx, NS::Text(), NS::kJustLeft);
+    if (!CloneSectionHeader(donorOwner, donorMember, out.area, out.header, why)) return false;
+    E::SetWidgetText(out.header, title.c_str());
+    return true;
+}
+
+bool EndArea(void* scroll, const Area& a, const char** why) {
+    // The area builds its Slate from these two fields when it is attached, so they are set first.
+    if (!FIO::WriteObjectProperty(a.area, L"HeaderContent", a.header) || !FIO::WriteObjectProperty(a.area, L"BodyContent", a.body) ||
+        !U::AddChild(scroll, a.area)) {
+        *why = "an area's header and body could not be set or the area attached";
+        return false;
+    }
+    calls::SetBool(a.area, L"ExpandableArea", L"SetIsExpanded", L"IsExpanded", true);
+    return true;
 }
 
 bool Make(void* settings, const char** why) {

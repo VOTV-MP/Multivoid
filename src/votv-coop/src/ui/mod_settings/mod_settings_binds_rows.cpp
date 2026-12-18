@@ -1,0 +1,213 @@
+// ui/mod_settings/mod_settings_binds_rows.cpp -- the mod's four voice keys as rows of the game's own Binds screen: one area of ours in
+// the screen's list, headed like the game's own categories, over the game's own key rows (uicomp_keybindSlot_C). Our rows never
+// enter the game's save arrays (an index past them would grow the arrays and add a bogus input mapping); each is a widget the
+// screen owns and the voice row's config value is what it shows. See mod_settings_binds_detail.h.
+
+#include "mod_settings_binds_detail.h"
+
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/text/utf8_codec.h"
+#include "l10n/l10n.h"
+#include "l10n/mark.h"
+#include "ui/mod_settings/mod_settings_calls.h"
+#include "ui/native_screen.h"
+#include "ui/overlay_hotkeys.h"
+#include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/field_io.h"
+#include "ue_wrap/core/fname_utils.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/engine/umg_build.h"
+
+#include <string>
+
+namespace ui::mod_settings::detail::binds {
+namespace {
+
+namespace R   = ue_wrap::reflection;
+namespace U   = ue_wrap::umg;
+namespace NS  = ui::native_screen;
+namespace FIO = ue_wrap::field_io;
+namespace CR  = coop::config_registry;
+namespace CF  = coop::config;
+namespace OH  = ui::overlay_hotkeys;
+
+constexpr const char* kHeader = L10N_MARK("Multiplayer voice");
+
+// What each row is: its config row, the label's msgid, and the mod function the key it holds is.
+struct Def {
+    const CR::StringRow* row;
+    const char*          label;
+    OH::Function         owner;
+};
+
+const Def* Defs() {
+    static const Def kDefs[kRowCount] = {
+        {&CR::rows::voice_ptt_key,       L10N_MARK("Push to talk"),       OH::Function::PushToTalk},
+        {&CR::rows::voice_radio_ptt_key, L10N_MARK("Radio push to talk"), OH::Function::Radio},
+        {&CR::rows::voice_whisper_key,   L10N_MARK("Whisper"),            OH::Function::Whisper},
+        {&CR::rows::voice_mute_key,      L10N_MARK("Mute microphone"),    OH::Function::MicMute},
+    };
+    return kDefs;
+}
+
+// The objects of the area, held across ticks by slot and serial.
+struct State {
+    ue_wrap::CachedObjRef screen;           // the ui_keybinds_C the area was added to
+    ue_wrap::CachedObjRef scroll;           // its ScrollBox_slots
+    ue_wrap::CachedObjRef area;
+    ue_wrap::CachedObjRef body;
+    ue_wrap::CachedObjRef row[kRowCount];   // the uicomp_keybindSlot_C of each row
+};
+State& St() {
+    static State s;
+    return s;
+}
+
+std::wstring Wide(const char* utf8) { return coop::text::FromUtf8Lossy(utf8); }
+
+std::string TokenOf(size_t i) { return CF::ResolveString(*Defs()[i].row); }
+std::string DefaultTokenOf(size_t i) {
+    const char* d = Defs()[i].row->row->defS;
+    return d ? d : "";
+}
+
+// A token as the FKey its widget holds: "None" when the token is empty, and for a token no key of the table has (said).
+R::FName FKeyOfToken(const std::string& token, const char* rowKey) {
+    const char* name = KeyNameOfToken(token);
+    if (!name) {
+        UE_LOGW("%s: binds: %s holds '%s', which names no key the Binds screen can show; it shows None", kTag, rowKey,
+                token.c_str());
+        name = "None";
+    }
+    return ue_wrap::fname_utils::StringToFName(Wide(name));
+}
+
+// The row's name, and under it the reason the last key was refused.
+void ShowName(size_t i, const char* note) {
+    void* const slot = St().row[i].Get();
+    void* const text = slot ? NS::DonorField(slot, L"text_name") : nullptr;
+    if (!text) return;
+    std::wstring s = Wide(l10n::T(Defs()[i].label));
+    if (note) s += L" -- " + Wide(l10n::T(note));
+    calls::SetText(text, L"TextBlock", L"SetText", L"InText", s.c_str());  // deslop: allow raw-string -- the label's and the note's translations from the catalogue
+}
+
+// The row shows the key its config row holds: its widget's key is written and the row's own upd() puts the name on its button and
+// colours it by the default.
+void ShowKey(size_t i) {
+    void* const slot = St().row[i].Get();
+    if (!slot) return;
+    if (!FIO::WriteKeyProperty(slot, L"data", L"key_", FKeyOfToken(TokenOf(i), Defs()[i].row->row->key))) return;
+    calls::Void(slot, nullptr, L"upd");
+}
+
+// Whether the area is in the scroll box and every row in the area.
+bool IsListedIn(void* scroll) {
+    State& s = St();
+    void* const area = s.area.Get();
+    void* const body = s.body.Get();
+    if (!area || !body || U::IndexOfChild(scroll, area) < 0) return false;
+    for (const ue_wrap::CachedObjRef& r : s.row) {
+        void* const w = r.Get();
+        if (!w || U::IndexOfChild(body, w) < 0) return false;
+    }
+    return true;
+}
+
+// One row: made, given the screen as its owner and its default and current key, and put in the area's body. The game's Construct
+// runs when the area is attached, so the name and the key are written again after it.
+bool MakeRow(size_t i, void* keybinds, void* body, const char** why) {
+    void* const slot = CreateWidget(keybinds, L"uicomp_keybindSlot_C");
+    if (!ExpectClass(slot, L"uicomp_keybindSlot_C", L"new Binds row", why)) return false;
+    const char* const key = Defs()[i].row->row->key;
+    const bool ok = FIO::WriteObjectProperty(slot, L"owner", keybinds) &&
+                    FIO::WriteKeyProperty(slot, L"defaultKey", nullptr, FKeyOfToken(DefaultTokenOf(i), key)) &&
+                    FIO::WriteKeyProperty(slot, L"data", L"key_", FKeyOfToken(TokenOf(i), key)) &&
+                    FIO::WriteTextMember(slot, L"data", L"displayName_", Wide(l10n::T(Defs()[i].label)).c_str()) &&
+                    U::AddChild(body, slot);
+    if (!ok) {
+        *why = "a Binds row's fields could not be set or the row could not be attached";
+        return false;
+    }
+    St().row[i].Set(slot);
+    return true;
+}
+
+}  // namespace
+
+std::string DefaultKeyNameOf(size_t row) {
+    const char* const name = KeyNameOfToken(DefaultTokenOf(row));
+    return name ? name : "None";
+}
+const char* RowKeyOf(size_t row) { return Defs()[row].row->row->key; }
+
+bool EnsureRows(void* keybinds, const char** why) {
+    State& s = St();
+    if (!ExpectClass(keybinds, L"ui_keybinds_C", L"Binds screen", why)) return false;
+    void* const scroll = NS::DonorField(keybinds, L"ScrollBox_slots");
+    if (!ExpectClass(scroll, L"ScrollBox", L"ScrollBox_slots", why)) return false;
+    if (s.screen.Is(keybinds) && IsListedIn(scroll)) {
+        for (size_t i = 0; i < kRowCount; ++i) ShowKey(i);   // listed already: only the values may have moved
+        return true;
+    }
+    if (void* const old = s.area.Get()) U::RemoveChild(scroll, old);   // a half-listed area of this screen goes first
+    s = State();
+    Area a;
+    if (!BeginArea(keybinds, L"EA_cat_misc", scroll, Wide(l10n::T(kHeader)), a, why)) return false;
+    for (size_t i = 0; i < kRowCount; ++i)
+        if (!MakeRow(i, keybinds, a.body, why)) {
+            s = State();
+            return false;
+        }
+    if (!EndArea(scroll, a, why)) {
+        s = State();
+        return false;
+    }
+    s.screen.Set(keybinds);
+    s.scroll.Set(scroll);
+    s.area.Set(a.area);
+    s.body.Set(a.body);
+    for (size_t i = 0; i < kRowCount; ++i) {
+        ShowName(i, nullptr);
+        ShowKey(i);
+    }
+    UE_LOGI("%s: binds: BUILT %zu voice rows in the Binds screen %p", kTag, kRowCount, keybinds);
+    return true;
+}
+
+int RowOfSlot(void* slot) {
+    const State& s = St();
+    for (size_t i = 0; i < kRowCount; ++i)
+        if (s.row[i].Is(slot)) return static_cast<int>(i);
+    return -1;
+}
+
+int IndexOfConfigRow(const coop::config_registry::Row* row) {
+    for (size_t i = 0; i < kRowCount; ++i)
+        if (Defs()[i].row->row == row) return static_cast<int>(i);
+    return -1;
+}
+
+void OnListRebuilt(void* keybinds) {
+    const char* why = "";
+    if (!EnsureRows(keybinds, &why)) UE_LOGE("%s: binds: the voice rows were not listed again after the game's gen(): %s", kTag, why);
+}
+
+void* BindButton(size_t row) { return NS::DonorField(St().row[row].Get(), L"button_bind"); }
+void* ResetButton(size_t row) { return NS::DonorField(St().row[row].Get(), L"button_reset"); }
+
+bool ShownKey(size_t row, std::wstring& out) {
+    void* const text = NS::DonorField(St().row[row].Get(), L"text_key");
+    return text && calls::GetText(text, L"TextBlock", L"GetText", out);
+}
+
+bool Listed() {
+    void* const scroll = St().scroll.Get();
+    return scroll && IsListedIn(scroll);
+}
+void* ScrollWidget() { return St().scroll.Get(); }
+void* ScreenWidget() { return St().screen.Get(); }
+
+}  // namespace ui::mod_settings::detail::binds

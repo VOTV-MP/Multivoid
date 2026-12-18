@@ -1,0 +1,63 @@
+// ui/mod_settings/mod_settings_binds_detail.h -- what the files of the Binds screen's rows share (a private header: src tree, not
+// include/). The mod's four voice keys as rows of the game's own Binds screen: the key table, the rows built into the screen's
+// list, and the script-gate hold and watches that exist only while that screen is shown. Game thread.
+
+#pragma once
+
+#include "mod_settings_detail.h"
+
+#include "coop/config/config_registry.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+
+namespace ui::mod_settings::detail::binds {
+
+inline constexpr size_t kRowCount = 4;
+
+// The key table (mod_settings_binds_keys.cpp): the engine's key names against the Windows key codes the voice rows hold, one
+// table read both ways.
+// The key code of an engine key name ("LeftMouseButton", "SpaceBar", "G"), 0 when the table does not hold it.
+int VkOfKeyName(const std::string& keyName);
+// The engine key name of a key code, null when the table does not hold it.
+const char* KeyNameOfVk(int vk);
+// A key code as a row spells it: a letter or digit as itself, anything else as 0x and two hex digits.
+std::string TokenOfVk(int vk);
+// A row's token as the engine key name its widget shows: "None" for an empty token, null when the token names no key of the table.
+const char* KeyNameOfToken(const std::string& token);
+size_t KeyTableSize();
+
+// The rows (mod_settings_binds_rows.cpp).
+// The rows are listed in the screen: made once per screen, found again when the game's gen() has rebuilt its list, each showing
+// the key its config row holds. False, with why, when the screen did not take them.
+bool EnsureRows(void* keybinds, const char** why);
+// The game's gen() has run in this screen: the rows are found in its list, and made again when they are not.
+void OnListRebuilt(void* keybinds);
+// Which of our rows this slot widget is, or -1; and which row of the table a config row is, or -1.
+int RowOfSlot(void* slot);
+int IndexOfConfigRow(const coop::config_registry::Row* row);
+// The engine key name of a row's default, and the row's config key (for logs).
+std::string DefaultKeyNameOf(size_t row);
+const char* RowKeyOf(size_t row);
+// The widgets of a row and the screen, for the drill; the key a row's button shows.
+void* BindButton(size_t row);
+void* ResetButton(size_t row);
+bool  ShownKey(size_t row, std::wstring& out);
+bool  Listed();
+void* ScrollWidget();
+void* ScreenWidget();
+
+// The hold and the watches (mod_settings_binds_gate.cpp).
+enum class GateState : uint8_t { Pending, Live, Dead };
+// Registers the watches not registered yet and asks the gate to resolve their names: Live when every one is, Dead (with the first
+// dead one named) when one settled dead, Pending otherwise. Once a second from the observers' install.
+GateState DriveGate(const char** deadWhich);
+// The Binds button of the settings screen was pressed (the game's handler has run): the hold is taken and the rows are listed.
+void OnBindsOpened();
+// The Binds screen's own Back was pressed.
+void OnBindsExit();
+// The settings screen came up again, or went (its Back): the Binds screen is not the one shown.
+void OnSettingsMoved(const char* why);
+
+}  // namespace ui::mod_settings::detail::binds

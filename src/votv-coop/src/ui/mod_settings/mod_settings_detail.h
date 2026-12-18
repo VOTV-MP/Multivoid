@@ -118,6 +118,21 @@ struct Section {
 };
 Section& Sec();
 
+// What the section and the Binds screen's rows both build with (mod_settings_section.cpp).
+// An object a raw read or write is about to touch is live and of the class the call names; false, with why, when it is not.
+bool ExpectClass(void* obj, const wchar_t* cls, const wchar_t* what, const char** why);
+// A widget of a Blueprint class, made the way the game's own tree makes one; null when it was not.
+void* CreateWidget(void* owner, const wchar_t* className);
+// An expandable area as the game's own sections are: the header text, area and body spawned and styled from the donor section
+// `donorMember` of `donorOwner`, then (after the caller put its rows in the body) attached to the scroll box.
+struct Area {
+    void* area = nullptr;
+    void* header = nullptr;
+    void* body = nullptr;
+};
+bool BeginArea(void* donorOwner, const wchar_t* donorMember, void* scroll, const std::wstring& title, Area& out, const char** why);
+bool EndArea(void* scroll, const Area& a, const char** why);
+
 // The section (mod_settings_section.cpp).
 // Added to the started screen: false, with why, when a widget could not be made.
 bool Make(void* settings, const char** why);
