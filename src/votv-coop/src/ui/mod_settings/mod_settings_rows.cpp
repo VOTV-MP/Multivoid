@@ -28,39 +28,47 @@ std::wstring Wide(const char* utf8) { return coop::text::FromUtf8Lossy(utf8); }
 bool Accepted(CF::SetResult r) { return r != CF::SetResult::Refused; }
 
 // What a row's value is read as, written as and reset as. Each row's own handle is a template argument: the config calls are typed.
+// A reset sets nothing when the row already reads its default (a set notifies every subscriber, changed or not), and says whether it
+// did.
 template <const CR::FlagRow& R>
 struct FlagAccess {
     static std::string Read() { return CF::ResolveFlag(R) ? "1" : "0"; }
     static bool Write(const std::string& t) { return Accepted(CF::SetValue(R, t.c_str())); }
-    static void Reset() { CF::ResetValue(R); }
-};
-
-template <const CR::IntRow& R>
-struct IntAccess {
-    static std::string Read() { return std::to_string(CF::ResolveInt(R)); }
-    static bool Write(const std::string& t) { return Accepted(CF::SetValue(R, t.c_str())); }
-    static void Reset() { CF::ResetValue(R); }
+    static bool Reset() {
+        if (Read() == (R.row->defB ? "1" : "0")) return false;
+        CF::ResetValue(R);
+        return true;
+    }
 };
 
 template <const CR::FloatRow& R, int Decimals>
 struct FloatAccess {
-    static std::string Read() {
+    static std::string Show(double v) {
         char buf[32];
-        std::snprintf(buf, sizeof(buf), "%.*f", Decimals, static_cast<double>(CF::ResolveFloat(R)));
+        std::snprintf(buf, sizeof(buf), "%.*f", Decimals, v);
         return buf;
     }
+    static std::string Read() { return Show(static_cast<double>(CF::ResolveFloat(R))); }
     static bool Write(const std::string& t) { return Accepted(CF::SetValue(R, t.c_str())); }
-    static void Reset() { CF::ResetValue(R); }
+    static bool Reset() {
+        if (Read() == Show(static_cast<double>(R.row->defF))) return false;
+        CF::ResetValue(R);
+        return true;
+    }
 };
 
 template <const CR::EnumRow& R>
 struct EnumAccess {
     static std::string Read() { return CF::ResolveEnum(R); }
     static bool Write(const std::string& t) { return Accepted(CF::SetValue(R, t.c_str())); }
-    static void Reset() { CF::ResetValue(R); }
+    static bool Reset() {
+        if (Read() == (R.row->defS ? R.row->defS : "")) return false;
+        CF::ResetValue(R);
+        return true;
+    }
 };
 
-// A fail-closed row whose saved value cannot be read shows no choice: its token is empty.
+// A fail-closed row whose saved value cannot be read shows no choice: its token is empty, which is not its default, so it resets.
 template <const CR::FailClosedEnumRow& R>
 struct FailClosedAccess {
     static std::string Read() {
@@ -68,14 +76,22 @@ struct FailClosedAccess {
         return CF::ResolveFailClosed(R, token) == CF::FailClosedRead::Value ? token : std::string();
     }
     static bool Write(const std::string& t) { return Accepted(CF::SetValue(R, t.c_str())); }
-    static void Reset() { CF::ResetValue(R); }
+    static bool Reset() {
+        if (Read() == (R.row->defS ? R.row->defS : "")) return false;
+        CF::ResetValue(R);
+        return true;
+    }
 };
 
 template <const CR::StringRow& R>
 struct StringAccess {
     static std::string Read() { return CF::ResolveString(R); }
     static bool Write(const std::string& t) { return Accepted(CF::SetValue(R, t.c_str())); }
-    static void Reset() { CF::ResetValue(R); }
+    static bool Reset() {
+        if (Read() == (R.row->defS ? R.row->defS : "")) return false;
+        CF::ResetValue(R);
+        return true;
+    }
 };
 
 // The name is kept by the session manager too (it trims and refuses an empty one), and the browser's name field sets the two in
@@ -107,12 +123,15 @@ void OptionsTalkMode(std::vector<Option>& out) {
 }
 
 // "auto", English (the source language: "en" names no catalogue, so the interface stays in English), then every catalogue the
-// mod can read -- the packs it ships and the files of the player's own override folder -- each by its language's own name.
+// mod can read -- the packs it ships and the files of the player's own override folder -- each by its language's own name. The
+// test pseudo-locale is embedded in every build but is no language: it makes every text read [[...]], and a developer sets it by
+// its key.
 void OptionsLanguage(std::vector<Option>& out) {
+    constexpr const char* kPseudoLocale = "en_XA";
     out.push_back({"auto", Wide(l10n::T("Automatic"))});
     std::vector<std::string> tags{"en"};
     for (std::string& tag : l10n::AvailableLocales())
-        if (tag != "en") tags.push_back(std::move(tag));
+        if (tag != "en" && tag != kPseudoLocale) tags.push_back(std::move(tag));
     for (const std::string& tag : tags) {
         const wchar_t* name = l10n::LanguageName(tag.c_str());
         out.push_back({tag, name ? std::wstring(name) : Wide(tag.c_str())});
@@ -141,7 +160,6 @@ const SectionInfo* Sections(size_t& count) {
     static const SectionInfo kSections[] = {
 #define MS_SECTION(id, header) {header},
 #define MS_CHECK(...)
-#define MS_INT(...)
 #define MS_FLOAT(...)
 #define MS_ENUM(...)
 #define MS_FAILCLOSED(...)
@@ -152,7 +170,6 @@ const SectionInfo* Sections(size_t& count) {
 #include "ui/mod_settings/mod_settings_rows.inc"
 #undef MS_SECTION
 #undef MS_CHECK
-#undef MS_INT
 #undef MS_FLOAT
 #undef MS_ENUM
 #undef MS_FAILCLOSED
@@ -175,8 +192,6 @@ const Entry* Entries(size_t& count) {
 #define MS_SECTION(id, header)
 #define MS_CHECK(id, sec, label, desc) \
     MS_ENTRY(Kind::Check, sec, id, label, desc, -1, 0, 0, 0, nullptr, FlagAccess<CR::rows::id>)
-#define MS_INT(id, sec, label, desc, lo, hi) \
-    MS_ENTRY(Kind::IntSlider, sec, id, label, desc, -1, lo, hi, 0, nullptr, IntAccess<CR::rows::id>)
 #define MS_FLOAT(id, sec, label, desc, lo, hi, dec) \
     MS_ENTRY(Kind::FloatSlider, sec, id, label, desc, -1, lo, hi, dec, nullptr, FloatAccess<CR::rows::id, dec>)
 #define MS_ENUM(id, sec, label, desc, opts) \
@@ -196,7 +211,6 @@ const Entry* Entries(size_t& count) {
 #undef MS_ENTRY_KEPT
 #undef MS_SECTION
 #undef MS_CHECK
-#undef MS_INT
 #undef MS_FLOAT
 #undef MS_ENUM
 #undef MS_FAILCLOSED

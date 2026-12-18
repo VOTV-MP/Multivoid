@@ -21,7 +21,7 @@ inline constexpr const char* kTag = "mod-settings";
 inline constexpr const char* kSectionCtx = "settings section";
 
 // The slot's variableType: the page of its widget switcher.
-enum class Kind : uint8_t { Check, IntSlider, FloatSlider, Combo, Text };
+enum class Kind : uint8_t { Check, FloatSlider, Combo, Text };
 
 // One choice of a combo: the row's value, and the words the player reads.
 struct Option {
@@ -32,7 +32,7 @@ using OptionsFn = void (*)(std::vector<Option>& out);
 
 // One row of the table, as mod_settings_rows.inc gives it. `read` is the row's value as the stage compares it (a flag "1"/"0", a
 // number at the row's decimals, an enum or string token); `write` and `reset` are the writers the F1 pane of that row used. A text
-// row has no `reset` (null): the game's Reset keeps what the player typed.
+// row has no `reset` (null): the game's Reset keeps what the player typed. `reset` says whether it set anything (a row at its default is left).
 struct Entry {
     Kind        kind;
     int         section;
@@ -45,7 +45,7 @@ struct Entry {
     OptionsFn   options;     // a combo's choices
     std::string (*read)();
     bool        (*write)(const std::string& token);
-    void        (*reset)();
+    bool        (*reset)();
 };
 
 struct SectionInfo {
@@ -60,7 +60,6 @@ const SectionInfo* Sections(size_t& count);
 enum SectionId : int {
 #define MS_SECTION(id, header) id,
 #define MS_CHECK(...)
-#define MS_INT(...)
 #define MS_FLOAT(...)
 #define MS_ENUM(...)
 #define MS_FAILCLOSED(...)
@@ -71,7 +70,6 @@ enum SectionId : int {
 #include "ui/mod_settings/mod_settings_rows.inc"
 #undef MS_SECTION
 #undef MS_CHECK
-#undef MS_INT
 #undef MS_FLOAT
 #undef MS_ENUM
 #undef MS_FAILCLOSED
@@ -85,7 +83,6 @@ enum : size_t {
     kEntryCount = 0
 #define MS_SECTION(id, header)
 #define MS_CHECK(...) + 1
-#define MS_INT(...) + 1
 #define MS_FLOAT(...) + 1
 #define MS_ENUM(...) + 1
 #define MS_FAILCLOSED(...) + 1
@@ -96,7 +93,6 @@ enum : size_t {
 #include "ui/mod_settings/mod_settings_rows.inc"
 #undef MS_SECTION
 #undef MS_CHECK
-#undef MS_INT
 #undef MS_FLOAT
 #undef MS_ENUM
 #undef MS_FAILCLOSED

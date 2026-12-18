@@ -3,7 +3,6 @@
 // mod_settings_detail.h (the counts) under their own macro definitions.
 //   MS_SECTION(id, header)                        a section: its header text, a name of the SectionId enum
 //   MS_CHECK(row, section, label, desc)           a checkbox over a flag row
-//   MS_INT(row, section, label, desc, lo, hi)     an integer slider over an int row
 //   MS_FLOAT(row, section, label, desc, lo, hi, decimals)   a float slider; lo..hi is the slider's range, the row's own clamps
 //   MS_ENUM(row, section, label, desc, options)   a combo over an enum row; `options` fills the (token, label) list
 //   MS_FAILCLOSED / MS_PICK                       the same over a fail-closed enum row / a free-string row with a list

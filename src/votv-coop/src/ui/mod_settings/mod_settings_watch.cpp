@@ -39,8 +39,6 @@ UE_FACT_FN(kMsReset, "mod_settings", L"ui_settings_C",
            L"BndEvt__button_reset_K2Node_ComponentBoundEvent_3_OnButtonClickedEvent__DelegateSignature", Declared);
 UE_FACT_FN(kMsCheck, "mod_settings", L"uicomp_settingsSlot_C",
            L"BndEvt__CheckBox_vres_K2Node_ComponentBoundEvent_1_OnCheckBoxComponentStateChanged__DelegateSignature", Declared);
-UE_FACT_FN(kMsIntSlider, "mod_settings", L"uicomp_settingsSlot_C",
-           L"BndEvt__slider_v_res_K2Node_ComponentBoundEvent_0_OnFloatValueChangedEvent__DelegateSignature", Declared);
 UE_FACT_FN(kMsFloatSlider, "mod_settings", L"uicomp_settingsSlot_C",
            L"BndEvt__slider_v_flo_K2Node_ComponentBoundEvent_3_OnFloatValueChangedEvent__DelegateSignature", Declared);
 UE_FACT_FN(kMsCombo, "mod_settings", L"uicomp_settingsSlot_C",
@@ -131,7 +129,6 @@ W g_w[] = {
     {kMsExit,        "ui_settings_C.button_exit",           &OnExitPost},
     {kMsReset,       "ui_settings_C.button_reset",          &OnResetPost},
     {kMsCheck,       "uicomp_settingsSlot_C.checkbox",      &OnRowPost},
-    {kMsIntSlider,   "uicomp_settingsSlot_C.int slider",    &OnRowPost},
     {kMsFloatSlider, "uicomp_settingsSlot_C.float slider",  &OnRowPost},
     {kMsCombo,       "uicomp_settingsSlot_C.combo",         &OnComboPost},
     {kMsText,        "uicomp_settingsSlot_C.text box",      &OnRowPost},

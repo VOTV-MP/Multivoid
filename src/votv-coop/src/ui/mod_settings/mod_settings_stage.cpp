@@ -92,16 +92,19 @@ void OnBack() {
 void OnReset() {
     size_t n = 0;
     const Entry* entries = Entries(n);
-    size_t reset = 0;
+    size_t reset = 0, kept = 0;
     for (size_t i = 0; i < n; ++i) {
-        if (!entries[i].reset) continue;   // a text row: what the player typed is theirs, and the game's Reset asks nothing
-        entries[i].reset();
-        ++reset;
+        if (!entries[i].reset) {   // a text row: what the player typed is theirs, and the game's Reset asks nothing
+            ++kept;
+            continue;
+        }
+        if (entries[i].reset()) ++reset;
     }
     Drop();
     FillAll();
     ++Ev().resetSeq;
-    UE_LOGI("%s: RESET sent %zu rows to their defaults and kept %zu text rows", kTag, reset, n - reset);
+    UE_LOGI("%s: RESET sent %zu rows to their defaults, %zu already were, and kept %zu text rows", kTag, reset, n - reset - kept,
+            kept);
 }
 
 void OnOpen() {

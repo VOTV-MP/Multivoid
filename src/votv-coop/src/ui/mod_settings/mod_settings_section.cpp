@@ -46,7 +46,6 @@ struct Spec {
 Spec SpecOf(Kind k) {
     switch (k) {
     case Kind::Check:       return {1, L"CheckBox_vres",    L"CheckBox"};  // deslop: allow raw-string -- a reflected name of the game's own widget, never shown
-    case Kind::IntSlider:   return {0, L"slider_v_res",     L"Slider"};  // deslop: allow raw-string -- a reflected name of the game's own widget, never shown
     case Kind::FloatSlider: return {2, L"slider_v_flo",     L"Slider"};  // deslop: allow raw-string -- a reflected name of the game's own widget, never shown
     case Kind::Combo:       return {5, L"comboBox_dropbox", L"ComboBoxString"};  // deslop: allow raw-string -- a reflected name of the game's own widget, never shown
     case Kind::Text:        return {4, L"textbox",          L"EditableTextBox"};  // deslop: allow raw-string -- a reflected name of the game's own widget, never shown
@@ -101,7 +100,7 @@ bool Configure(const Entry& e, void* row, void* settings) {
               FIO::WriteNameProperty(row, L"specialCase", kSpecialCase) && FIO::WriteObjectProperty(row, L"parent", settings) &&
               FIO::WriteTextProperty(row, L"name", LabelOf(e).c_str()) &&
               FIO::WriteTextProperty(row, L"description", Wide(l10n::T(e.desc)).c_str());
-    if (e.kind == Kind::IntSlider || e.kind == Kind::FloatSlider)
+    if (e.kind == Kind::FloatSlider)
         ok = ok && FIO::WriteIntProperty(row, L"min", static_cast<int32_t>(std::floor(e.lo))) &&
              FIO::WriteIntProperty(row, L"max", static_cast<int32_t>(std::ceil(e.hi))) &&
              FIO::WriteIntProperty(row, L"decimals", e.decimals);
@@ -158,7 +157,7 @@ bool MakeRow(size_t i, const Entry& e, void* settings, void* body, const char** 
     void* ctl = NS::DonorField(row, sp.control);
     if (!ExpectClass(ctl, sp.controlClass, sp.control, why)) return false;
     bool ok = Configure(e, row, settings);
-    if (e.kind == Kind::IntSlider || e.kind == Kind::FloatSlider)
+    if (e.kind == Kind::FloatSlider)
         ok = ok && calls::SetFloat(ctl, L"Slider", L"SetMinValue", L"InValue", static_cast<float>(e.lo)) &&
              calls::SetFloat(ctl, L"Slider", L"SetMaxValue", L"InValue", static_cast<float>(e.hi));
     // beginCalc is the row's own Construct step: the label, the switcher's page, the value box's visibility.
@@ -200,6 +199,16 @@ bool MakeSection(int s, void* settings, void* scroll, const char** why) {
     return true;
 }
 
+// A build that failed leaves nothing behind: the areas already attached to the scroll box come off it, and the section forgets its
+// objects, so the next press builds all three again. A section that failed before its own attach was never in the tree, and its
+// widgets are the engine's to collect.
+void Unmake(void* scroll) {
+    Section& sec = Sec();
+    for (int s = 0; s < kSectionCount; ++s)
+        if (void* area = sec.area[s].Get()) U::RemoveChild(scroll, area);
+    sec = Section();
+}
+
 // The widget's range for a slider, and its value box in step with the value: the slot's own upd() rounds the slider to its decimals
 // and writes the value box, and writes the game's settingsCopy only for an index no row of ours has.
 void FillSlider(const Entry& e, void* row, void* ctl, const std::string& token) {
@@ -237,7 +246,10 @@ bool Make(void* settings, const char** why) {
     void* scroll = NS::DonorField(settings, L"scrollboxRoot");
     if (!ExpectClass(scroll, L"ScrollBox", L"scrollboxRoot", why)) return false;
     for (int s = 0; s < kSectionCount; ++s)
-        if (!MakeSection(s, settings, scroll, why)) return false;
+        if (!MakeSection(s, settings, scroll, why)) {
+            Unmake(scroll);
+            return false;
+        }
     sec.settings.Set(settings);
     sec.scroll.Set(scroll);
     sec.built = true;
@@ -259,7 +271,6 @@ void Fill(size_t i) {
     case Kind::Check:
         calls::SetBool(ctl, L"CheckBox", L"SetIsChecked", L"InIsChecked", token == "1");
         break;
-    case Kind::IntSlider:
     case Kind::FloatSlider:
         FillSlider(e, row, ctl, token);
         break;
@@ -290,13 +301,11 @@ bool WidgetToken(size_t i, std::string& out) {
         out = v ? "1" : "0";
         return true;
     }
-    case Kind::IntSlider:
     case Kind::FloatSlider: {
         float v = 0.f;
         if (!calls::GetFloat(ctl, L"Slider", L"GetValue", v)) return false;
         const double c = std::clamp(static_cast<double>(v), e.lo, e.hi);
-        if (e.kind == Kind::IntSlider) std::snprintf(buf, sizeof(buf), "%ld", std::lround(c));
-        else std::snprintf(buf, sizeof(buf), "%.*f", e.decimals, c);
+        std::snprintf(buf, sizeof(buf), "%.*f", e.decimals, c);
         out = buf;
         return true;
     }
