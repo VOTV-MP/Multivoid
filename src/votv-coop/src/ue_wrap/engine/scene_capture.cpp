@@ -1,0 +1,235 @@
+// ue_wrap/engine/scene_capture.cpp -- see ue_wrap/engine/scene_capture.h.
+
+#include "ue_wrap/engine/scene_capture.h"
+
+#include "ue_wrap/core/call.h"
+#include "ue_wrap/core/field_io.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/engine/engine.h"
+
+#include <initializer_list>
+
+namespace ue_wrap::scene_capture {
+namespace {
+
+namespace R = ue_wrap::reflection;
+namespace E = ue_wrap::engine;
+
+// ETextureRenderTargetFormat::RTF_RGBA8 and ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList (Engine_enums.hpp).
+constexpr uint8_t kFormatRgba8 = 2;
+constexpr uint8_t kRenderModeShowOnlyList = 2;
+
+// What one resolution of the engine's members found. Resolved once, on the first Create; a refusal is final for the process
+// and said once.
+struct Members {
+    bool tried = false;
+    bool ok = false;
+    void* krlCdo = nullptr;
+    void* fnCreate = nullptr;
+    void* fnRelease = nullptr;
+    void* fnExport = nullptr;
+    void* actorClass = nullptr;
+    void* componentClass = nullptr;
+    void* fnCapture = nullptr;
+    int32_t offComponent = -1;   // ASceneCapture2D::CaptureComponent2D
+    int32_t offFov = -1;         // USceneCaptureComponent2D::FOVAngle
+    int32_t offMode = -1;        // USceneCaptureComponent::PrimitiveRenderMode
+    int32_t offSource = -1;      // USceneCaptureComponent::CaptureSource
+    int32_t offShowOnly = -1;    // USceneCaptureComponent::ShowOnlyActors
+    int32_t offEveryFrame = -1;
+    uint8_t maskEveryFrame = 0;
+    int32_t offOnMovement = -1;
+    uint8_t maskOnMovement = 0;
+};
+Members g_m;
+
+bool HasParams(void* fn, std::initializer_list<const wchar_t*> names) {
+    for (const wchar_t* n : names)
+        if (R::FindParamOffset(fn, n) < 0) return false;
+    return true;
+}
+
+// A property of the expected type, found by name on `cls`; false, said, when it is not there or is of another type.
+bool Prop(void* cls, const wchar_t* name, std::initializer_list<const wchar_t*> types, int32_t& off) {
+    std::wstring type;
+    if (!R::PropertyOffsetAndClass(cls, name, off, type) || off < 0) {
+        UE_LOGW("scene_capture: property %ls not found", name);
+        return false;
+    }
+    for (const wchar_t* t : types)
+        if (type == t) return true;
+    UE_LOGW("scene_capture: property %ls is a %ls, not the type this build of the wrapper expects", name, type.c_str());
+    return false;
+}
+
+bool BoolProp(void* cls, const wchar_t* name, int32_t& off, uint8_t& mask) {
+    if (R::FindBoolProperty(cls, name, off, mask) && off >= 0 && mask != 0) return true;
+    UE_LOGW("scene_capture: bool property %ls not found", name);
+    return false;
+}
+
+bool Resolve() {
+    if (g_m.tried) return g_m.ok;
+    g_m.tried = true;
+    void* const krl = R::FindClass(L"KismetRenderingLibrary");
+    g_m.krlCdo = R::FindClassDefaultObject(L"KismetRenderingLibrary");
+    g_m.actorClass = R::FindClass(L"SceneCapture2D");
+    g_m.componentClass = R::FindClass(L"SceneCaptureComponent2D");
+    if (!krl || !g_m.krlCdo || !g_m.actorClass || !g_m.componentClass) {
+        UE_LOGW("scene_capture: classes missing (krl=%p cdo=%p actor=%p component=%p)", krl, g_m.krlCdo, g_m.actorClass,
+                g_m.componentClass);
+        return false;
+    }
+    g_m.fnCreate = R::FindFunction(krl, L"CreateRenderTarget2D");
+    g_m.fnRelease = R::FindFunction(krl, L"ReleaseRenderTarget2D");
+    g_m.fnExport = R::FindFunction(krl, L"ExportRenderTarget");
+    g_m.fnCapture = R::FindFunction(g_m.componentClass, L"CaptureScene");
+    if (!g_m.fnCreate || !g_m.fnRelease || !g_m.fnExport || !g_m.fnCapture) {
+        UE_LOGW("scene_capture: functions missing (create=%p release=%p export=%p capture=%p)", g_m.fnCreate, g_m.fnRelease,
+                g_m.fnExport, g_m.fnCapture);
+        return false;
+    }
+    if (!HasParams(g_m.fnCreate, {L"WorldContextObject", L"Width", L"Height", L"Format", L"ClearColor", L"bAutoGenerateMipMaps",
+                                  L"ReturnValue"}) ||
+        !HasParams(g_m.fnRelease, {L"TextureRenderTarget"}) ||
+        !HasParams(g_m.fnExport, {L"WorldContextObject", L"TextureRenderTarget", L"FilePath", L"FileName"})) {
+        UE_LOGW("scene_capture: a render function's parameters are not what the wrapper expects");
+        return false;
+    }
+    if (!Prop(g_m.actorClass, L"CaptureComponent2D", {L"ObjectProperty"}, g_m.offComponent) ||
+        !Prop(g_m.componentClass, L"FOVAngle", {L"FloatProperty"}, g_m.offFov) ||
+        !Prop(g_m.componentClass, L"PrimitiveRenderMode", {L"ByteProperty", L"EnumProperty"}, g_m.offMode) ||
+        !Prop(g_m.componentClass, L"CaptureSource", {L"ByteProperty", L"EnumProperty"}, g_m.offSource) ||
+        !Prop(g_m.componentClass, L"ShowOnlyActors", {L"ArrayProperty"}, g_m.offShowOnly) ||
+        !BoolProp(g_m.componentClass, L"bCaptureEveryFrame", g_m.offEveryFrame, g_m.maskEveryFrame) ||
+        !BoolProp(g_m.componentClass, L"bCaptureOnMovement", g_m.offOnMovement, g_m.maskOnMovement))
+        return false;
+    g_m.ok = true;
+    return true;
+}
+
+// The properties of the capture component that make it a one-shot rig; runs on the deferred actor, before BeginPlay.
+struct Setup {
+    void* target;
+    float fovDeg;
+    bool ok;
+};
+
+void Configure(void* ctx, void* actor) {
+    auto* s = static_cast<Setup*>(ctx);
+    void* const comp = *reinterpret_cast<void**>(static_cast<uint8_t*>(actor) + g_m.offComponent);
+    if (!comp || !R::IsLive(comp)) {
+        UE_LOGW("scene_capture: the spawned actor has no capture component");
+        return;
+    }
+    auto* const bytes = static_cast<uint8_t*>(comp);
+    bytes[g_m.offEveryFrame] = static_cast<uint8_t>(bytes[g_m.offEveryFrame] & ~g_m.maskEveryFrame);
+    bytes[g_m.offOnMovement] = static_cast<uint8_t>(bytes[g_m.offOnMovement] & ~g_m.maskOnMovement);
+    *reinterpret_cast<float*>(bytes + g_m.offFov) = s->fovDeg;
+    bytes[g_m.offMode] = kRenderModeShowOnlyList;
+    bytes[g_m.offSource] = static_cast<uint8_t>(Source::FinalColorLDR);
+    s->ok = field_io::WriteObjectProperty(comp, L"TextureTarget", s->target);
+}
+
+void ReleaseTarget(void* target) {
+    ParamFrame f(g_m.fnRelease);
+    if (!f.valid() || !f.Set(L"TextureRenderTarget", target) || !Call(g_m.krlCdo, f))
+        UE_LOGW("scene_capture: ReleaseRenderTarget2D failed; the render target is left to the engine's collector");
+}
+
+}  // namespace
+
+bool Rig::Create(int width, int height, float fovDeg, const FLinearColor& clear) {
+    Destroy();
+    if (!Resolve()) return false;
+    void* const world = E::GetWorldContext();
+    if (!world || width <= 0 || height <= 0) {
+        UE_LOGW("scene_capture: no world context or a bad size %dx%d", width, height);
+        return false;
+    }
+    void* target = nullptr;
+    {
+        ParamFrame f(g_m.fnCreate);
+        const int32_t w = width, h = height;
+        const bool noMips = false;
+        if (!f.valid() || !f.Set(L"WorldContextObject", world) || !f.Set(L"Width", w) || !f.Set(L"Height", h) ||
+            !f.Set(L"Format", kFormatRgba8) || !f.Set(L"ClearColor", clear) || !f.Set(L"bAutoGenerateMipMaps", noMips) ||
+            !Call(g_m.krlCdo, f)) {
+            UE_LOGW("scene_capture: CreateRenderTarget2D call failed");
+            return false;
+        }
+        target = f.Get<void*>(L"ReturnValue");
+    }
+    if (!target || !R::IsLive(target)) {
+        UE_LOGW("scene_capture: CreateRenderTarget2D returned null");
+        return false;
+    }
+    Setup setup{target, fovDeg, false};
+    void* const actor = E::SpawnActor(g_m.actorClass, FVector{0.f, 0.f, 0.f}, false, &Configure, &setup);
+    void* const comp = actor ? *reinterpret_cast<void**>(static_cast<uint8_t*>(actor) + g_m.offComponent) : nullptr;
+    if (!actor || !comp || !setup.ok) {
+        UE_LOGW("scene_capture: the capture actor was not made (actor=%p component=%p configured=%d)", actor, comp,
+                setup.ok ? 1 : 0);
+        if (actor) E::DestroyActor(actor);
+        ReleaseTarget(target);
+        return false;
+    }
+    actor_.Set(actor);
+    component_.Set(comp);
+    target_.Set(target);
+    return true;
+}
+
+bool Rig::Aim(void* subject, const FVector& location, const FRotator& rotation) {
+    void* const actor = actor_.Get();
+    void* const comp = component_.Get();
+    if (!actor || !comp || !subject) return false;
+    if (!E::SetActorLocation(actor, location) || !E::SetActorRotation(actor, rotation)) return false;
+    // The list holds the subject alone: another actor left over from an earlier aim is taken out.
+    int32_t num = 0;
+    const int32_t at = field_io::FindInArrayField(comp, g_m.offShowOnly, &subject, sizeof(subject), &num);
+    if (at == 0 && num == 1) return true;
+    while (field_io::ArrayPropertyNum(comp, L"ShowOnlyActors") > 0)
+        if (!field_io::RemoveAtArrayField(comp, g_m.offShowOnly, 0, sizeof(subject))) return false;
+    return field_io::AppendToArrayField(comp, g_m.offShowOnly, &subject, sizeof(subject));
+}
+
+bool Rig::SetSource(Source source) {
+    void* const comp = component_.Get();
+    if (!comp) return false;
+    static_cast<uint8_t*>(comp)[g_m.offSource] = static_cast<uint8_t>(source);
+    return true;
+}
+
+bool Rig::Shoot() {
+    void* const comp = component_.Get();
+    if (!comp) return false;
+    ParamFrame f(g_m.fnCapture);
+    return f.valid() && Call(comp, f);
+}
+
+bool Rig::Export(const std::wstring& dir, const std::wstring& file) {
+    void* const target = target_.Get();
+    void* const world = E::GetWorldContext();
+    if (!target || !world) return false;
+    // The call reads both strings and keeps neither, so a buffer of ours serves for its duration (the console command's way).
+    std::wstring dirBuf = dir, fileBuf = file;
+    R::FString path{dirBuf.data(), static_cast<int32_t>(dirBuf.size()) + 1, static_cast<int32_t>(dirBuf.size()) + 1};
+    R::FString name{fileBuf.data(), static_cast<int32_t>(fileBuf.size()) + 1, static_cast<int32_t>(fileBuf.size()) + 1};
+    ParamFrame f(g_m.fnExport);
+    return f.valid() && f.Set(L"WorldContextObject", world) && f.Set(L"TextureRenderTarget", target) &&
+           f.Set(L"FilePath", path) && f.Set(L"FileName", name) && Call(g_m.krlCdo, f);
+}
+
+void Rig::Destroy() {
+    void* const actor = actor_.Get();
+    void* const target = target_.Get();
+    component_.Reset();
+    actor_.Reset();
+    target_.Reset();
+    if (actor) E::DestroyActor(actor);
+    if (target && g_m.ok) ReleaseTarget(target);
+}
+
+}  // namespace ue_wrap::scene_capture
