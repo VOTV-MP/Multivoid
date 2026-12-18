@@ -16,9 +16,13 @@
 
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace ue_wrap::scene_capture {
+
+// ESceneCaptureSource values the wrapper offers (Engine_enums.hpp:2806 and 2811).
+enum class Source : uint8_t { FinalColorLDR = 2, BaseColor = 7 };
 
 class Rig {
 public:
@@ -29,11 +33,21 @@ public:
     // Stands the capture actor at `location` facing `rotation`, and makes `subject` the one actor it draws.
     bool Aim(void* subject, const FVector& location, const FRotator& rotation);
 
-    // Turns the named engine show flags off for every picture ("Lighting", "PostProcessing"): the component's
-    // ShowFlagSettings, a TArray of {FString name, bool enabled} the engine applies to each capture's view. A picture with
-    // lighting off holds the subject's own colours, whatever the hour of the world. False, said, on a layout this wrapper
-    // does not know.
+    // What the picture holds of the scene (ESceneCaptureSource): the final tone-mapped colour, or the albedo straight from the
+    // GBuffer.
+    bool SetSource(Source source);
+
+    // Makes the named engine show flags the only ones turned off, for the pictures that follow ("Lighting", "PostProcessing"):
+    // the component's ShowFlagSettings, a TArray of {FString name, bool enabled} the engine applies to each capture's view;
+    // an empty list clears it. False, said, on a layout this wrapper does not know.
     bool DisableShowFlags(const std::vector<std::wstring>& names);
+
+    // The ShowFlagSettings array as the engine holds it now: each name with its Enabled bit.
+    std::vector<std::pair<std::wstring, bool>> ReadShowFlags() const;
+
+    // The capture component's own post-process exposure: on, the method is manual (AEM_Manual, overridden); off, the override
+    // is cleared and the view keeps the engine's auto exposure.
+    bool SetManualExposure(bool on);
 
     // USceneCaptureComponent2D::CaptureScene: one picture into the render target. The call queues the draw; the readback of
     // Export waits for it.

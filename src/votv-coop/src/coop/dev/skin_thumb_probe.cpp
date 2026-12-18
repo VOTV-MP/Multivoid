@@ -48,8 +48,24 @@ constexpr int kPixels = 128;                    // the picture's width and heigh
 constexpr float kFovDeg = 30.f;                 // the capture's field of view
 constexpr float kDistHalfHeights = 1.1f;        // the camera's distance from the mannequin, in capsule half heights: head and shoulders
 constexpr float kLookHalfHeights = 0.85f;       // the height the camera looks at above the capsule's centre: the head
-// The engine show flags the capture turns off. Lighting off gives the skin's own colours at any hour of the world.
-const std::vector<std::wstring> kFlagsOff = {L"Lighting"};
+// One way to capture a skin. `oneOnly` variants are taken in the `one` row, the rest in `all`; the file is <skin>__<suffix>.png,
+// or <skin>.png with no suffix. base: the albedo from the GBuffer. unlit: the final colour with Lighting off and a manual
+// exposure. nopp: the final colour with Lighting and PostProcessing off. plain: the final colour with Lighting off.
+struct Variant {
+    const char* suffix;
+    ue_wrap::scene_capture::Source source;
+    std::vector<std::wstring> flagsOff;
+    bool manualExposure;
+    bool oneOnly;
+};
+const Variant kVariants[] = {
+    {"base", ue_wrap::scene_capture::Source::BaseColor, {}, false, true},
+    {"unlit", ue_wrap::scene_capture::Source::FinalColorLDR, {L"Lighting"}, true, true},
+    {"nopp", ue_wrap::scene_capture::Source::FinalColorLDR, {L"Lighting", L"PostProcessing"}, false, true},
+    {"", ue_wrap::scene_capture::Source::FinalColorLDR, {L"Lighting"}, false, false},
+};
+// What `one` draws besides the skin the player wears: two builtin skins.
+constexpr const char* kOneSkins[] = {"kerfur_omega", "kerfur_maid"};
 constexpr float kPi = 3.14159265358979f;
 constexpr uint64_t kWorldBoundMs = 180000;      // from the first tick to a host's world with its player
 constexpr uint64_t kCatalogBoundMs = 60000;     // from the scan to the engine's answer for every skin name
@@ -165,6 +181,21 @@ bool Frame(void* mannequin, std::string& whyNot) {
     return true;
 }
 
+// A capture's settings, written to the rig before its picture, and the log of what the engine then holds (the read-back says
+// whether the show flags took; the picture says what they do).
+bool Prepare(const Variant& v) {
+    if (!g_rig.SetSource(v.source) || !g_rig.DisableShowFlags(v.flagsOff) || !g_rig.SetManualExposure(v.manualExposure)) {
+        Say(RV::Outcome::Invalid, "the capture settings of '%s' could not be written", v.suffix[0] ? v.suffix : "plain");
+        return false;
+    }
+    std::string held;
+    const auto flags = g_rig.ReadShowFlags();
+    for (const auto& f : flags) held += (held.empty() ? "" : ",") + Utf8(f.first) + "=" + (f.second ? "on" : "off");
+    UE_LOGW("[SKIN-THUMB] variant %s: source=%d manualExposure=%d show flags read back: n=%zu %s", v.suffix[0] ? v.suffix : "plain",
+            static_cast<int>(v.source), v.manualExposure ? 1 : 0, flags.size(), held.c_str());
+    return true;
+}
+
 // One picture of the rig's aim into <dir>/<label>.png, timed, its file read after. FAIL, said, when the file is missing or empty.
 bool Picture(const std::string& label, double applyMs) {
     const std::wstring file = std::wstring(label.begin(), label.end()) + L".png";   // a skin name is [A-Za-z0-9_-]
@@ -204,6 +235,8 @@ void StepWorld(coop::net::Session& session, uint64_t now) {
     if (CurMode() == Mode::One) {
         const std::string& worn = coop::local_body::LocalSkinName();
         g_queue.push_back(worn.empty() ? std::string(coop::skins::kNativeSkinName) : worn);
+        for (const char* s : kOneSkins)
+            if (g_queue[0] != s) g_queue.push_back(s);
         Go(Step::Request);
         return;
     }
@@ -263,19 +296,19 @@ void StepFrame() {
     if (g_tick <= g_wornTick) return;
     void* const mannequin = SP::Mannequin();
     if (!mannequin) { Say(RV::Outcome::Invalid, "the mannequin is gone"); return; }
-    if (!g_rig.valid()) {
-        if (!g_rig.Create(kPixels, kPixels, kFovDeg, ue_wrap::FLinearColor{0.15f, 0.15f, 0.18f, 1.f}) ||
-            !g_rig.DisableShowFlags(kFlagsOff)) {
-            Say(RV::Outcome::Invalid, "the capture rig could not be made");
-            return;
-        }
-        std::string flags;
-        for (const std::wstring& f : kFlagsOff) flags += (flags.empty() ? "" : ",") + Utf8(f);
-        UE_LOGW("[SKIN-THUMB] show flags off: %s", flags.c_str());
+    if (!g_rig.valid() && !g_rig.Create(kPixels, kPixels, kFovDeg, ue_wrap::FLinearColor{0.15f, 0.15f, 0.18f, 1.f})) {
+        Say(RV::Outcome::Invalid, "the capture rig could not be made");
+        return;
     }
     std::string whyNot;
     if (!Frame(mannequin, whyNot)) { Say(RV::Outcome::Invalid, "%s", whyNot.c_str()); return; }
-    if (!Picture(g_skin, g_applyMs)) return;
+    // All the variants of a skin in this one tick: the capture reads the component's settings when it is called, and the export
+    // waits for the draw, so the next variant's settings cannot reach this one's picture.
+    for (const Variant& v : kVariants) {
+        if (v.oneOnly != (CurMode() == Mode::One)) continue;
+        if (!Prepare(v)) return;
+        if (!Picture(v.suffix[0] ? g_skin + "__" + v.suffix : g_skin, g_applyMs)) return;
+    }
     if (++g_next < g_queue.size()) { Go(Step::Request); return; }
 
     const double n = static_cast<double>(g_pictures);

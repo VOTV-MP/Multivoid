@@ -21,9 +21,8 @@ namespace E = ue_wrap::engine;
 // ETextureRenderTargetFormat::RTF_RGBA8 and ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList (Engine_enums.hpp).
 constexpr uint8_t kFormatRgba8 = 2;
 constexpr uint8_t kRenderModeShowOnlyList = 2;
-// ESceneCaptureSource::SCS_FinalColorLDR, and FEngineShowFlagsSetting: {FString ShowFlagName at 0, bool Enabled at 0x10}, 0x18 bytes
-// (Engine.hpp:2230).
-constexpr uint8_t kSourceFinalColorLdr = 2;
+// FEngineShowFlagsSetting: {FString ShowFlagName at 0, bool Enabled at 0x10}, 0x18 bytes (Engine.hpp:2230).
+constexpr uint8_t kAutoExposureManual = 2;   // EAutoExposureMethod::AEM_Manual (Engine_enums.hpp:353)
 constexpr int32_t kShowFlagSize = 0x18;
 constexpr int32_t kShowFlagEnabled = 0x10;
 
@@ -49,6 +48,10 @@ struct Members {
     uint8_t maskEveryFrame = 0;
     int32_t offOnMovement = -1;
     uint8_t maskOnMovement = 0;
+    int32_t offPostProcess = -1;       // USceneCaptureComponent2D::PostProcessSettings (an FPostProcessSettings)
+    int32_t offExposureMethod = -1;    // FPostProcessSettings::AutoExposureMethod, within the struct
+    int32_t offExposureOverride = -1;  // FPostProcessSettings::bOverride_AutoExposureMethod, byte within the struct
+    uint8_t maskExposureOverride = 0;
 };
 Members g_m;
 
@@ -112,7 +115,12 @@ bool Resolve() {
         !Prop(g_m.componentClass, L"ShowOnlyActors", {L"ArrayProperty"}, g_m.offShowOnly) ||
         !Prop(g_m.componentClass, L"ShowFlagSettings", {L"ArrayProperty"}, g_m.offShowFlags) ||
         !BoolProp(g_m.componentClass, L"bCaptureEveryFrame", g_m.offEveryFrame, g_m.maskEveryFrame) ||
-        !BoolProp(g_m.componentClass, L"bCaptureOnMovement", g_m.offOnMovement, g_m.maskOnMovement))
+        !BoolProp(g_m.componentClass, L"bCaptureOnMovement", g_m.offOnMovement, g_m.maskOnMovement) ||
+        !Prop(g_m.componentClass, L"PostProcessSettings", {L"StructProperty"}, g_m.offPostProcess))
+        return false;
+    void* const pps = R::PropertyInnerStruct(g_m.componentClass, L"PostProcessSettings");
+    if (!pps || !Prop(pps, L"AutoExposureMethod", {L"ByteProperty"}, g_m.offExposureMethod) ||
+        !BoolProp(pps, L"bOverride_AutoExposureMethod", g_m.offExposureOverride, g_m.maskExposureOverride))
         return false;
     g_m.ok = true;
     return true;
@@ -137,7 +145,7 @@ void Configure(void* ctx, void* actor) {
     bytes[g_m.offOnMovement] = static_cast<uint8_t>(bytes[g_m.offOnMovement] & ~g_m.maskOnMovement);
     *reinterpret_cast<float*>(bytes + g_m.offFov) = s->fovDeg;
     bytes[g_m.offMode] = kRenderModeShowOnlyList;
-    bytes[g_m.offSource] = kSourceFinalColorLdr;
+    bytes[g_m.offSource] = static_cast<uint8_t>(Source::FinalColorLDR);
     s->ok = field_io::WriteObjectProperty(comp, L"TextureTarget", s->target);
 }
 
@@ -202,6 +210,38 @@ bool Rig::Aim(void* subject, const FVector& location, const FRotator& rotation) 
     while (field_io::ArrayPropertyNum(comp, L"ShowOnlyActors") > 0)
         if (!field_io::RemoveAtArrayField(comp, g_m.offShowOnly, 0, sizeof(subject))) return false;
     return field_io::AppendToArrayField(comp, g_m.offShowOnly, &subject, sizeof(subject));
+}
+
+bool Rig::SetSource(Source source) {
+    void* const comp = component_.Get();
+    if (!comp) return false;
+    static_cast<uint8_t*>(comp)[g_m.offSource] = static_cast<uint8_t>(source);
+    return true;
+}
+
+bool Rig::SetManualExposure(bool on) {
+    void* const comp = component_.Get();
+    if (!comp) return false;
+    auto* const pps = static_cast<uint8_t*>(comp) + g_m.offPostProcess;
+    if (on) {
+        pps[g_m.offExposureMethod] = kAutoExposureManual;
+        pps[g_m.offExposureOverride] = static_cast<uint8_t>(pps[g_m.offExposureOverride] | g_m.maskExposureOverride);
+    } else {
+        pps[g_m.offExposureOverride] = static_cast<uint8_t>(pps[g_m.offExposureOverride] & ~g_m.maskExposureOverride);
+    }
+    return true;
+}
+
+std::vector<std::pair<std::wstring, bool>> Rig::ReadShowFlags() const {
+    std::vector<std::pair<std::wstring, bool>> out;
+    void* const comp = component_.Get();
+    if (!comp) return out;
+    const save_record::Arr arr = save_record::ReadArr(comp, g_m.offShowFlags);
+    for (int32_t i = 0; i < arr.num; ++i) {
+        const uint8_t* const e = arr.data + static_cast<size_t>(i) * kShowFlagSize;
+        out.emplace_back(field_io::ReadFStringAt(e, 0), e[kShowFlagEnabled] != 0);
+    }
+    return out;
 }
 
 bool Rig::DisableShowFlags(const std::vector<std::wstring>& names) {
