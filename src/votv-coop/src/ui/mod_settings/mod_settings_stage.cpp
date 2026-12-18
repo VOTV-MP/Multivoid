@@ -135,6 +135,24 @@ Counts Seen() {
     return c;
 }
 
+std::vector<SavedValue> Snapshot() {
+    size_t n = 0;
+    const detail::Entry* entries = detail::Entries(n);
+    std::vector<SavedValue> out;
+    out.reserve(n);
+    for (size_t i = 0; i < n; ++i) out.push_back({entries[i].row, entries[i].read()});
+    return out;
+}
+
+void Restore(const std::vector<SavedValue>& saved) {
+    size_t n = 0;
+    const detail::Entry* entries = detail::Entries(n);
+    for (const SavedValue& s : saved)
+        for (size_t i = 0; i < n; ++i)
+            if (entries[i].row == s.row && entries[i].read() != s.token) entries[i].write(s.token);
+    detail::OnOpen();
+}
+
 void DevWriteThrough(bool on) { detail::g_writeThrough = on; }
 
 }  // namespace ui::mod_settings

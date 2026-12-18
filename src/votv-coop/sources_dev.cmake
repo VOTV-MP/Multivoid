@@ -173,11 +173,9 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/pause_menu_probe_tree.cpp
     src/coop/dev/pause_menu_probe_bind.cpp
     src/coop/dev/pause_menu_probe_wire.cpp
-    src/coop/dev/settings_section_probe.cpp
-    src/coop/dev/settings_section_probe_build.cpp
-    src/coop/dev/settings_section_probe_calls.cpp
-    src/coop/dev/settings_section_probe_pause.cpp
-    src/coop/dev/settings_section_probe_watch.cpp
+    src/coop/dev/mod_settings_drill.cpp
+    src/coop/dev/mod_settings_drill_pause.cpp
+    src/coop/dev/mod_settings_drill_game.cpp
     src/coop/dev/game_window.cpp
     src/coop/dev/desk_verb_drill.cpp
     src/coop/dev/desk_verb_drill_desk.cpp

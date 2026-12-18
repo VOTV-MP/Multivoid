@@ -1,12 +1,14 @@
-// coop/dev/settings_section_probe_pause.cpp -- the settings-section probe's pause arm: in a gameplay world, the drill opens the
-// pause menu as the player does, presses its Settings button with posted mouse messages, and says which ui_settings_C is
-// shown and whether the section was built in it. See coop/dev/settings_section_probe.h.
+// coop/dev/mod_settings_drill_pause.cpp -- the mod-settings drill's pause arm: in a gameplay world, the drill opens the pause menu as
+// the player does, presses its Settings button with posted mouse messages, and says which ui_settings_C is shown and whether the
+// sections were built and filled in it. See coop/dev/mod_settings_drill.h.
 
-#include "settings_section_probe_detail.h"
+#include "mod_settings_drill_detail.h"
 
 #include "coop/dev/posted_click.h"
 #include "coop/player/players_registry.h"
 #include "coop/session/rig_verdict.h"
+#include "ui/mod_settings/mod_settings.h"
+#include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/multiplayer_menu.h"
 #include "ui/native_pointer.h"
 #include "ui/native_screen.h"
@@ -26,7 +28,7 @@
 #include <string>
 #include <vector>
 
-namespace coop::dev::settings_section_probe::detail::pause {
+namespace coop::dev::mod_settings_drill::detail::pause {
 namespace {
 
 namespace R  = ue_wrap::reflection;
@@ -35,8 +37,10 @@ namespace P  = ue_wrap::profile;
 namespace NS = ui::native_screen;
 namespace PC = coop::dev::posted_click;
 namespace RV = coop::rig_verdict;
+namespace MS = ui::mod_settings;
+namespace calls = ui::mod_settings::calls;
 
-constexpr const char* kVerdictTag = "settings-probe-pause";
+constexpr const char* kVerdictTag = "mod-settings-pause";
 
 // Every wait is bounded from the step's own start and ends INVALID naming what it waited for. The first one waits for the
 // world, its player and the pause menu, which is a boot's worth.
@@ -57,7 +61,7 @@ const char* StepWaits(Step s) {
     case Step::Down:      return "the button-down message to be posted";
     case Step::Held:      return "the game to see the posted button down";
     case Step::Up:        return "the button-up message to be posted";
-    case Step::WaitShown: return "the settings screen to be shown by the pause menu and given the section";
+    case Step::WaitShown: return "the settings screen to be shown by the pause menu and given the sections";
     case Step::Done:      return "nothing";
     }
     return "?";
@@ -68,8 +72,6 @@ Step      g_step = Step::WaitReady;
 uint64_t  g_stepMs = 0;
 PC::Aim   g_aim;
 ue_wrap::CachedObjRef g_menu;     // the pause menu, held once it is seen so its loss is told
-bool      g_buildFailed = false;
-const char* g_buildWhy = "";
 
 void Go(Step s) {
     g_step = s;
@@ -80,7 +82,6 @@ void Finish(RV::Outcome o, const char* what) {
     ui::native_pointer::Release();
     const char* word = o == RV::Outcome::Pass ? "PASS" : o == RV::Outcome::Fail ? "FAIL" : "INVALID";
     UE_LOGI("%s: VERDICT %s %s%s%s", kTag, kVerdictTag, word, what[0] ? " " : "", what);
-    watch::Close();
     RV::Say(kVerdictTag, o, "%s", what);
     Go(Step::Done);
 }
@@ -152,7 +153,7 @@ void Tick() {
     const uint64_t bound = g_step == Step::WaitReady ? kReadyBoundMs : kBoundMs;
     if (::GetTickCount64() - g_stepMs > bound) {
         FinishF(RV::Outcome::Invalid, "timed out waiting for %s (step %d, screen started %u times, built %d)", StepWaits(g_step),
-                static_cast<int>(g_step), Ev().startSeq, Sec().built ? 1 : 0);
+                static_cast<int>(g_step), MS::Seen().start, MS::Built() ? 1 : 0);
         return;
     }
     if (g_step > Step::WaitReady && !g_menu.Get()) {
@@ -166,9 +167,9 @@ void Tick() {
         void* menu = ue_wrap::ui_menu::PauseMenu();
         if (!menu) return;
         const char* dead = "";
-        const watch::State w = watch::Poll(&dead);
-        if (w == watch::State::Pending) return;
-        if (w == watch::State::Dead) {
+        const MS::WatchState w = MS::Watches(&dead);
+        if (w == MS::WatchState::Pending) return;
+        if (w == MS::WatchState::Dead) {
             FinishF(RV::Outcome::Invalid, "the watch on %s is dead", dead);
             return;
         }
@@ -242,18 +243,18 @@ void Tick() {
         void* shown = NS::DonorField(menu, L"umg_settings");
         void* active = shown ? ActiveWidget(NS::DonorField(menu, kSwitcherMember)) : nullptr;
         const bool isShown = shown && active == shown;
-        if (g_buildFailed) {
-            // The section is only ever built in the screen the menu holds, so a failed build is on the shown screen.
+        if (const char* failure = MS::BuildFailure()) {
+            // The sections are only ever built in the screen the menu holds, so a failed build is on the shown screen.
             FinishF(isShown ? RV::Outcome::Fail : RV::Outcome::Invalid, "the ui_settings_C %p %s from the pause menu, and the "
-                    "section was not built: %s", shown, isShown ? "was shown" : "was not shown", g_buildWhy);
+                    "sections were not built: %s", shown, isShown ? "was shown" : "was not shown", failure);
             return;
         }
-        if (!isShown || !Sec().built || !Sec().settings.Is(shown)) return;
+        if (!isShown || !MS::Built() || MS::Screen() != shown || MS::Seen().fill == 0) return;
         Report(menu, shown, active);
         const bool same = SameAsMainMenu(menu, shown);
         FinishF(RV::Outcome::Pass,
                 "a ui_settings_C %p was shown from the pause menu %p (outer %p); the main menu's ui_menu_C holds the same "
-                "one: %s; the section was built in it (4 rows)",
+                "one: %s; the sections were built and filled in it",
                 shown, menu, R::OuterOf(shown), same ? "yes" : "no");
         return;
     }
@@ -265,15 +266,6 @@ void Tick() {
 
 }  // namespace
 
-void OnFrameTail() {
-    if (g_step == Step::Done) return;
-    watch::Install();
-    const char* why = "";
-    if (build::Service(false, &why) == build::Served::Failed) {
-        g_buildFailed = true;
-        g_buildWhy = why;
-    }
-    Tick();
-}
+void OnFrameTail() { Tick(); }
 
-}  // namespace coop::dev::settings_section_probe::detail::pause
+}  // namespace coop::dev::mod_settings_drill::detail::pause

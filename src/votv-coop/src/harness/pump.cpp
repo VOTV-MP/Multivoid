@@ -20,7 +20,7 @@
 #include "coop/dev/host_window_drill.h"
 #include "coop/dev/join_abort_drill.h"
 #include "coop/dev/join_minimized_drill.h"
-#include "coop/dev/settings_section_probe.h"
+#include "coop/dev/mod_settings_drill.h"
 #include "coop/dev/world_singleton_parity.h"
 #include "coop/input/game_window_proc.h"
 #include "coop/input/input_owner.h"
@@ -163,9 +163,9 @@ void TickFrameTail() {
     coop::dev::host_window_drill::OnFrameTail();
     // The mod's settings rows in the game's settings screen: the watches, once, and the sections added to a screen that has started.
     ui::mod_settings::OnFrameTail();
-    // [dev] The settings-section probe: adds its rows to the game's settings screen once it has started and drives the
-    // drill that presses them; a latched read when the row is off.
-    coop::dev::settings_section_probe::OnFrameTail();
+    // [dev] The mod-settings drill: opens the game's settings screen and drives the
+    // presses of its rows and buttons; a latched read when the row is off.
+    coop::dev::mod_settings_drill::OnFrameTail();
     // The one subclass of the game window (close signals, hotkeys, native text fields): found and
     // followed here, in session or out of one, with no present needed.
     coop::input::game_window_proc::Tick();

@@ -16,7 +16,8 @@
 #include "coop/config/config_registry.h"
 
 #include <cstdint>
-#include <string>
+#include <string>   // tokens
+#include <vector>
 
 namespace ui::mod_settings {
 
@@ -48,7 +49,16 @@ struct Counts {
 };
 Counts Seen();
 
-// The dev red arm: a change is written at once instead of staged.
+// Every row's value as its token, and the same written back through the rows' own writers, the widgets then filled from them: a
+// drill leaves the install as it found it.
+struct SavedValue {
+    const coop::config_registry::Row* row;
+    std::string                       token;
+};
+std::vector<SavedValue> Snapshot();
+void Restore(const std::vector<SavedValue>& saved);
+
+// Dev red arm: a change is written through at once instead of staged.
 void DevWriteThrough(bool on);
 
 }  // namespace ui::mod_settings
