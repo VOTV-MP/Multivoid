@@ -18,7 +18,7 @@ namespace coop::explosion_sync {
 
 // Store the session and install the spawn seam (the client's dissolve) and the capture watch on explosion_C's
 // begin-play (the host's send). Idempotent, any number of times; called from the load watchers, before the world is
-// ready. An install that cannot complete is retried on a one-second throttle, at most 30 tries, then said once and
+// ready. An install that cannot complete is said once and
 // left inert for the process; so is a capture watch the gate settles dead, said when it settles. It also installs the
 // request lane (coop/world/explosion_request.h) with the same session, each call. Game thread.
 void Install(coop::net::Session* s);

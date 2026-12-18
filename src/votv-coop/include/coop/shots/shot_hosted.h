@@ -29,7 +29,7 @@ struct Row;
 namespace coop::shots::hosted {
 
 // Store the session and register the client's watch on the reach row's overlap (lib_obj_C::obj_dynphys, refused inside a
-// reach body so its sphere overlap finds nothing). Idempotent; every load tick, retried once a second, 30 tries at most.
+// reach body so its sphere overlap finds nothing). Idempotent; every load tick; a watch the gate refuses or settles dead is said once.
 void Install(coop::net::Session* s);
 
 // HOST: make the slot's judged shot `seq` of `row` from its origin and its unit aim. Null when it was made, else the refusal's

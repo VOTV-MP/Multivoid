@@ -27,7 +27,7 @@ struct Row;
 namespace coop::shots::effect {
 
 // Resolve Actor.AddComponent, install the native pre hook disarmed on it, and register the watch on the cookinator's `fired`.
-// Idempotent; every tick until settled, retried once a second, 30 tries at most. Both roles.
+// Idempotent. The pre hook is installed from the ready of the Actor class group; the watch is registered once. Both roles.
 void Install(coop::net::Session* s);
 
 // Whether the native pre hook and the `fired` watch are both in place.

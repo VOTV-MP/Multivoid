@@ -73,9 +73,6 @@ std::vector<Held> g_held;
 constexpr int         kSlotCap = 8;
 ue_wrap::CachedObjRef g_made[coop::roster_ledger::kMaxSlots][kSlotCap];
 
-constexpr uint64_t kResolveRetryMs  = 1000;
-constexpr int      kMaxResolveTries = 30;
-uint64_t g_nextTryMs  = 0;
 uint32_t g_madeSaid   = 0;
 
 constexpr float kRadToDeg = 57.2957795f;
@@ -87,14 +84,14 @@ bool IsClient() {
 
 SG::Verdict OnHeldTick(const SG::Call& c);
 
-// The two script-gate watches this module holds, each registered, resolved and settled on a one-second throttle.
+// The two script-gate watches this module holds, each registered once (WatchName settles at the call) and read live once.
+// `dead`: the gate refused it or settled it dead, said once.
 struct Watch {
     const ue_wrap::facts::Function* row;
     int                             tag;
     SG::Verdict                   (*pre)(const SG::Call&);
     const char*                     what;
-    bool                            registered = false, live = false, gaveUp = false;
-    int                             tries = 0;
+    bool                            live = false, dead = false;
 };
 SG::Verdict OnDynPhysPre(const SG::Call&);
 Watch       g_watches[] = {{&kRowObjDynPhys, kTagReach, &OnDynPhysPre, "reach"},
@@ -432,33 +429,21 @@ void Install(coop::net::Session* s) {
     g_session.store(s, std::memory_order_release);
     bool settled = true;
     for (const Watch& w : g_watches)
-        if (!w.live && !w.gaveUp) settled = false;
+        if (!w.live && !w.dead) settled = false;
     if (settled) return;
-    const uint64_t now = coop::net::NowMs();
-    if (now < g_nextTryMs) return;
-    g_nextTryMs = now + kResolveRetryMs;
-    bool anyRegistered = false;
     for (Watch& w : g_watches) {
-        if (w.live || w.gaveUp) continue;
-        if (!w.registered) {
-            if (SG::WatchName(*w.row, w.tag, w.pre, nullptr)) {
-                w.registered = true;
-            } else if (++w.tries >= kMaxResolveTries) {
-                w.gaveUp = true;
-                UE_LOGE("shots: the %s watch gave up: the script gate refused it %d times", w.what, kMaxResolveTries);
-            }
+        if (w.live || w.dead) continue;
+        if (!SG::WatchName(*w.row, w.tag, w.pre, nullptr)) {
+            w.dead = true;
+            UE_LOGE("shots: the %s watch was refused by the script gate", w.what);
+            continue;
         }
-        anyRegistered = anyRegistered || w.registered;
-    }
-    if (!anyRegistered) return;
-    for (Watch& w : g_watches) {
-        if (!w.registered || w.live || w.gaveUp) continue;
         if (SG::NameWatchLive(*w.row, w.tag)) {
             w.live = true;
             UE_LOGI("shots: the %s watch is live", w.what);
         } else {
-            w.gaveUp = true;
-            UE_LOGE("shots: the %s watch gave up: it settled dead in the script gate", w.what);
+            w.dead = true;
+            UE_LOGE("shots: the %s watch settled dead in the script gate", w.what);
         }
     }
 }
