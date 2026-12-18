@@ -45,7 +45,7 @@ Press **F1**, then **Report a bug**: it saves a zip of the logs, with other play
 
 Multivoid is published on Thunderstore and on the [GitHub Releases page](https://github.com/VOTV-MP/Multivoid/releases).
 
-Made with Ghezra, arigalit and every contributor in the [credits](https://github.com/VOTV-MP/Multivoid/blob/main/docs/credits.md).
+Everyone who made Multivoid is in the [credits](https://github.com/VOTV-MP/Multivoid/blob/main/docs/credits.md).
 
 ## Legal
 
