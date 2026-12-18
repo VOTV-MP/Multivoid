@@ -8,6 +8,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/uobject_listeners.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <cwctype>
@@ -43,6 +44,11 @@ size_t                                   g_pendingHead = 0;
 bool                                     g_installed = false;
 bool                                     g_seeded = false;
 bool                                     g_draining = false;  // a drain's callbacks run inside it
+// Holds the drain flag for a scope: a drain, and a late listener's replay, run callbacks that may not change the list.
+struct DrainFlag {
+    DrainFlag() { g_draining = true; }
+    ~DrainFlag() { g_draining = false; }
+};
 // The listeners, called in registration order. Game thread. Unbounded, as Source's entity list keeps its
 // listeners (reference/source-sdk-2013/src/game/server/entitylist.h:82, a CUtlVector): a fixed table of four
 // refused the fifth consumer at boot, and a refused consumer silently stops seeing births.
@@ -117,6 +123,9 @@ std::unordered_map<int32_t, size_t> g_classLogPosBySlot;
 std::unordered_map<void*, size_t> g_classLogPosByObj;
 // Moves whenever a class object is unlisted: ClassUnlistVersion.
 uint64_t g_classUnlistVersion = 0;
+// The log positions of the listings not yet announced loaded (OnClassLoaded): empty in the steady state, so the drain's
+// look at it is one test.
+std::vector<size_t> g_loadWaiting;
 
 // List the class object `classObj` in `index` under `key`: the engine-free half of ListClassName.
 void ListClassNamed(int32_t index, void* classObj, std::wstring key) {
@@ -126,6 +135,7 @@ void ListClassNamed(int32_t index, void* classObj, std::wstring key) {
     g_classNameBySlot.emplace(index, std::move(key));
     g_classLogPosBySlot[index] = g_classLog.size();
     g_classLogPosByObj[classObj] = g_classLog.size();
+    g_loadWaiting.push_back(g_classLog.size());
     g_classLog.push_back(ListedClass{index, classObj});
 }
 
@@ -243,7 +253,23 @@ void NotifyClassGone(void* cls) {
 
 bool SameListener(const Listener& a, const Listener& b) {
     return a.ctx == b.ctx && a.OnCreated == b.OnCreated && a.OnDeleted == b.OnDeleted &&
-           a.OnClassAppeared == b.OnClassAppeared && a.OnClassGone == b.OnClassGone;
+           a.OnClassAppeared == b.OnClassAppeared && a.OnClassGone == b.OnClassGone && a.OnClassLoaded == b.OnClassLoaded;
+}
+
+// Every listing that now reads loaded is announced to every listener once and leaves the waiting set; one unlisted since
+// leaves it silently. Runs at the end of each drain, after the events are applied, inside the drain flag.
+void AnnounceLoaded() {
+    if (g_loadWaiting.empty()) return;
+    size_t keep = 0;
+    for (size_t i = 0; i < g_loadWaiting.size(); ++i) {
+        bool loaded = false;
+        void* const cls = ClassLogAt(g_loadWaiting[i], &loaded);
+        if (!cls) continue;
+        if (!loaded) { g_loadWaiting[keep++] = g_loadWaiting[i]; continue; }
+        for (size_t k = 0; k < g_listeners.size(); ++k)
+            if (g_listeners[k].OnClassLoaded) g_listeners[k].OnClassLoaded(g_listeners[k].ctx, cls);
+    }
+    g_loadWaiting.resize(keep);
 }
 
 void ApplyCreated(const Event& ev) {
@@ -369,10 +395,7 @@ namespace {
 // The drain with a budget: Drain's per-batch one, or none for DrainAll. The caller checked the thread.
 size_t DrainWith(size_t budget) {
     if (!g_installed || g_draining) return 0;
-    struct Draining {
-        Draining() { g_draining = true; }
-        ~Draining() { g_draining = false; }
-    } draining;
+    DrainFlag draining;
     if (!g_seeded) {
         if (!R::ObjectArrayAddress()) return 0;
         Seed();
@@ -392,6 +415,7 @@ size_t DrainWith(size_t budget) {
         g_pending.erase(g_pending.begin(), g_pending.begin() + static_cast<ptrdiff_t>(g_pendingHead));
         g_pendingHead = 0;
     }
+    AnnounceLoaded();
     g_applied += applied;
     SummaryIfDue();
     return applied;
@@ -419,20 +443,29 @@ namespace {
 // A listener added after the seed meets every listed class once, as the seed gave it to the listeners of the
 // time. Its callback may not change the list, so the replay holds the drain flag like a drain does.
 void ReplayClassesTo(const Listener& l) {
-    struct Draining {
-        Draining() { g_draining = true; }
-        ~Draining() { g_draining = false; }
-    } draining;
+    DrainFlag draining;
     ForEachClass([](void* c, void* cls, void* firstObj) {
         const Listener* x = static_cast<const Listener*>(c);
         x->OnClassAppeared(x->ctx, cls, firstObj);
     }, const_cast<Listener*>(&l));
 }
+
+// The same for OnClassLoaded: every listing already announced, once. A listing still waiting is left out, since the
+// drain that finds it loaded announces it to this listener with the rest.
+void ReplayLoadedTo(const Listener& l) {
+    DrainFlag draining;
+    for (size_t pos = 0; pos < g_classLog.size(); ++pos) {
+        bool loaded = false;
+        void* const cls = ClassLogAt(pos, &loaded);
+        if (cls && loaded && std::find(g_loadWaiting.begin(), g_loadWaiting.end(), pos) == g_loadWaiting.end())
+            l.OnClassLoaded(l.ctx, cls);
+    }
+}
 }  // namespace
 
 bool AddListener(const Listener& l) {
     UE_ASSERT_GAME_THREAD("object_index::AddListener");
-    if (!l.OnCreated && !l.OnDeleted && !l.OnClassAppeared && !l.OnClassGone) return false;
+    if (!l.OnCreated && !l.OnDeleted && !l.OnClassAppeared && !l.OnClassGone && !l.OnClassLoaded) return false;
     if (g_draining) return false;   // the drain walks the list by position
     for (size_t i = 0; i < g_listeners.size(); ++i)
         if (SameListener(g_listeners[i], l)) return true;  // registered already
@@ -444,6 +477,7 @@ bool AddListener(const Listener& l) {
     }
     g_listeners.push_back(l);
     if (l.OnClassAppeared && g_seeded) ReplayClassesTo(l);
+    if (l.OnClassLoaded && g_seeded) ReplayLoadedTo(l);
     return true;
 }
 
@@ -547,6 +581,14 @@ void* ClassByName(const wchar_t* name) {
     return nullptr;
 }
 
+bool ClassHasName(void* cls, const wchar_t* name) {
+    UE_ASSERT_GAME_THREAD("object_index::ClassHasName");
+    const auto pos = g_classLogPosByObj.find(cls);
+    if (pos == g_classLogPosByObj.end() || !name) return false;
+    const auto listed = g_classNameBySlot.find(g_classLog[pos->second].index);
+    return listed != g_classNameBySlot.end() && NameEq{}(listed->second, name);
+}
+
 Parity DebugCompareWithWalk() {
     UE_ASSERT_GAME_THREAD("object_index::DebugCompareWithWalk");
     Parity p{};
@@ -625,11 +667,16 @@ bool RunSelftest() {
     constexpr int32_t kSlotA = 0x7FFF0001, kSlotA2 = 0x7FFF0002, kSlotB = 0x7FFF0003;
     const std::wstring name = L"__object_index_selftest_class";
     const size_t logBefore = g_classLog.size();
+    const size_t waitingBefore = g_loadWaiting.size();
 
     ok(ClassListingId(a) == 0 && ClassListingId(b) == 0 && ClassListingId(nullptr) == 0, "unlisted answers 0");
+    ok(!ClassHasName(a, name.c_str()), "an unlisted class has no name");
     ListClassNamed(kSlotA, a, name);
     const uint64_t first = ClassListingId(a);
     ok(first != 0, "a listed class answers a non-zero id");
+    ok(ClassHasName(a, L"__OBJECT_index_selftest_CLASS") && !ClassHasName(a, L"__other") && !ClassHasName(b, name.c_str()),
+       "a listed class has its own name, compared without case, and another address has none");
+    ok(g_loadWaiting.size() == waitingBefore + 1 && g_loadWaiting.back() == logBefore, "a listing waits to be announced loaded");
     ok(ClassListingId(b) == 0, "another address still answers 0");
 
     const uint64_t unlistedAt = ClassUnlistVersion();
@@ -689,10 +736,10 @@ bool RunSelftest() {
 
         ok(!AddListener(Listener{&ctxA, nullptr, nullptr}), "a listener with no callback is refused");
         ok(AddListener(la) && AddListener(la), "a listener with class callbacks is added, and a repeat add answers true");
-        ok(g_listeners.size() == listenersBefore + 1, "a repeat add of the same five fields adds no entry");
+        ok(g_listeners.size() == listenersBefore + 1, "a repeat add of the same fields adds no entry");
         ok(AddListener(lb) && AddListener(plain) && AddListener(la2), "a second listener, a birth-only listener and a differing one are added");
         ok(g_listeners.size() == listenersBefore + 4, "a listener differing in a class callback only is its own entry");
-        ok(RemoveListener(la2) && !RemoveListener(la2), "a listener is removed once, by all five fields");
+        ok(RemoveListener(la2) && !RemoveListener(la2), "a listener is removed once, by all its fields");
         ok(g_seeded || (appearedA == 0 && appearedB == 0), "an add with no seed behind it replays nothing");
 
         NotifyClassAppeared(a, b);
@@ -717,6 +764,7 @@ bool RunSelftest() {
     // Nothing of the fakes stays: the log is append-only for every other reader, and nothing has read the
     // entries added here, so they are cut off again. The unlist number stays moved, as after any unlisting.
     g_classLog.resize(logBefore);
+    g_loadWaiting.resize(waitingBefore);
     ok(g_classSlotsByName.find(std::wstring_view(name)) == g_classSlotsByName.end() &&
            g_classNameBySlot.count(kSlotA) == 0 && g_classNameBySlot.count(kSlotA2) == 0 &&
            g_classNameBySlot.count(kSlotB) == 0 && g_classLogPosBySlot.count(kSlotA) == 0 &&

@@ -90,6 +90,11 @@ uint64_t ClassListingId(void* cls);
 // classes of one name, the first still standing. Game thread.
 void* ClassByName(const wchar_t* name);
 
+// Whether `cls` is a class object the index lists now, under the short name `name` (compared as ClassByName compares).
+// Reads the index's own listing, never the object: a pointer to a class unloaded since answers false. No allocation.
+// Game thread (asserted).
+bool ClassHasName(void* cls, const wchar_t* name);
+
 // Every birth and death of a listed object, and every class's first appearance and last departure, at the drain
 // that applies it, for a consumer that keeps its own index of a few classes as current as this one. Each
 // listener is called in registration order, and an event is delivered in one order to all of them:
@@ -103,7 +108,7 @@ void* ClassByName(const wchar_t* name);
 // class with a readable instance, the same pair the seed gives), then the live ones; a listener added before
 // the seed hears them from the seed walk, not twice. A death's object may already be freed: compare its pointer,
 // never read through it. A callback must not create or destroy objects. Any number; a second add of the same
-// five callbacks and ctx is a no-op; false for a listener with no callback, and inside a drain (the drain walks
+// callbacks and ctx is a no-op; false for a listener with no callback, and inside a drain (the drain walks
 // the list by position). Game thread.
 struct Listener {
     // The engine keeps its own create and delete listeners as lists (FUObjectCreateListener, ported in
@@ -117,11 +122,19 @@ struct Listener {
     // A class with no readable instance at the add (or at the seed) is never announced, yet its Gone arrives when it
     // empties: OnClassGone must tolerate a class its listener never met.
     void (*OnClassGone)(void* ctx, void* cls) = nullptr;
+    // Once per listing of a class, when that listing reads loaded (its functions linked): in the drain that lists it when it
+    // already does, else in the first later drain that finds it so, after that drain's other events. A listing unlisted before
+    // it loaded is never announced; a class loaded again is a new listing, announced again. A late listener meets every listing
+    // already announced once at its add, and a listing still waiting reaches it with the rest. This is a check, not an event:
+    // the engine announces no load finish (the flag clears inside its native loader, which neither the create and delete lists,
+    // the script gate nor ProcessEvent sees), so the index looks at the listings still waiting once per drain, and only while
+    // there are any. MTA's model streaming is a pulse check too (CStreamingSA.cpp, HasModelLoaded).
+    void (*OnClassLoaded)(void* ctx, void* cls) = nullptr;
 };
 // A late add is one walk of the listed classes on the game thread.
 bool AddListener(const Listener& l);
 
-// Take back a listener added with the same five fields: false when none matches, and inside a drain (a callback may not
+// Take back a listener added with the same fields: false when none matches, and inside a drain (a callback may not
 // change the list the drain is walking). For a short-lived reader, such as a drill waiting on one birth. Game thread.
 bool RemoveListener(const Listener& l);
 
