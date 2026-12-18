@@ -12,6 +12,7 @@
 #include "coop/session/join_progress.h"
 #include "coop/session/session_manager.h"
 #include "coop/text/utf8_codec.h"
+#include "coop/dev/direct_password_drill.h"
 #include "coop/dev/text_field_drill.h"
 #include "ui/native_keys.h"
 #include "ui/native_screen.h"
@@ -552,12 +553,18 @@ bool SecondFieldFocused(Kind kind) {
     return TF::Focused(g_screen[Idx(kind)].field2);
 }
 
+bool OriginArmed() {
+    std::lock_guard<std::mutex> lk(g_originMu);
+    return g_origin.armed;
+}
+
 void OnMenuTick(void* menu, void* switcher) {
     if (!menu || !switcher) return;
     g_switcher = switcher;
     static const bool listening = (coop::join_progress::SetRefusalListener(&OnRefusal), true);
     (void)listening;
     coop::dev::text_field_drill::Tick(menu);
+    coop::dev::direct_password_drill::Tick(menu);
 
     if (menu != g_menu) {
         g_menu = menu;

@@ -163,3 +163,5 @@
 #include "coop/config/config_registry_rows_dev_mod_settings_profile.inc"
 // The widget event probe's row: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_widget_event_probe.inc"
+// The direct-join password drill's row: its own file, one concept.
+#include "coop/config/config_registry_rows_dev_direct_password.inc"

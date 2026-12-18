@@ -60,6 +60,10 @@ void* ConfirmButton(Kind kind);
 std::string SecondFieldText(Kind kind);
 bool SecondFieldFocused(Kind kind);
 
+// Whether a direct join the window confirmed still waits on its refusal: set at the confirm, cleared when the player leaves the
+// screen or chooses another route. The password drill reads it as the refusal arrives. Safe from any thread.
+bool OriginArmed();
+
 // Driven from the main-menu tick observer, beside the browser's own.
 void OnMenuTick(void* menu, void* switcher);
 
