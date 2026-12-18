@@ -11,6 +11,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/desk/signal_dynamic.h"
 
 #include <cstring>
@@ -346,10 +347,13 @@ void*    g_propCls      = nullptr;  // Aprop_C -- the root the override test mea
 void*    g_baseGetData  = nullptr;  // Aprop_C::getData, for the base half of a record
 
 // Class -> "declares a getData of its own below Aprop_C", and the resolved verbs. Keyed by classes the prop_C group does not
-// name, so a disconnect (ResetCodecCache) drops them, and a prop_C listing coming or going drops them too.
+// name, so each row carries the listing of its class (object_index::ClassListingId): a class unlisted and another listed at
+// its address is a different listing, and its row is a miss that resolves again. A disconnect (ResetCodecCache) and a prop_C
+// listing coming or going drop them all.
 // The verbs are cached because a lookup reads the class's function list, rendering each name it
 // passes: uncached, every capture and every apply paid that, at join-drain rates.
 struct ClassVerbs { void* getData = nullptr; void* loadData = nullptr; bool overrides = false;
+                    uint64_t listing = 0;    // the class's listing when the row was made
                     bool conventionChecked = false;
                     bool baseOnly = false;   // a prop class with no getData declared below Aprop_C: its record is the base's alone;
                                              // the convention check never moves it (it moves `overrides`)
@@ -368,8 +372,7 @@ bool OnPropClassReady(void*, void* const* classes) {
     if (!g_baseGetData) {
         UE_LOGW("save_record: prop_C has no getData -- the base half of a record cannot be read, "
                 "so no record will be applied");
-        g_propCls = nullptr;
-        return false;
+        return false;   // g_propCls is dropped by OnPropClassGone, which a refused group gets too
     }
     UE_LOGI("save_record: prop_C resolved (getData=%p)", g_baseGetData);
     return true;
@@ -394,9 +397,11 @@ bool EnsurePropClass() {
 // The per-class row, resolved once.
 const ClassVerbs* VerbsFor(void* cls) {
     if (!cls || !EnsurePropClass()) return nullptr;
+    const uint64_t listing = object_index::ClassListingId(cls);
     const auto it = g_verbs.find(cls);
-    if (it != g_verbs.end()) return &it->second;
+    if (it != g_verbs.end() && it->second.listing == listing) return &it->second;
     ClassVerbs v;
+    v.listing = listing;
     // The lineage FIRST: a class off the Aprop_C chain resolves nothing. FindDispatchFunction
     // reads the function list of every level of the chain, and the key index this lane is driven
     // from also holds trash piles, clumps and chip piles, none descended from Aprop_C.

@@ -22,7 +22,8 @@ namespace R = ue_wrap::reflection;
 int32_t g_offPhysMods = -1;      // TArray<byte>, resolved live by property name
 void*   g_updPhysModsFn = nullptr;
 void*   g_moduleBaseCls = nullptr;  // Aprop_physModule_C
-void*   g_libCdo = nullptr;         // lib_C CDO (physModToActor is a static-lib call)
+void*   g_libCls = nullptr;         // lib_C
+void*   g_libCdo = nullptr;         // lib_C CDO (physModToActor is a static-lib call), read by the first ClassForByte that needs it
 void*   g_physModToActorFn = nullptr;
 
 // byte -> class probe cache (built lazily per byte; enum range is small).
@@ -45,19 +46,19 @@ uint8_t* ArrayData(void* desk, int32_t& num) {
 class_ready::Group* g_group = nullptr;
 
 // The desk, the module base and lib_C are loaded, and again each time any is listed anew (class_ready). lib_C's default
-// object is taken from the index (physModToActor is a static call on it). Refused with the missing part named: the lane
-// stays off for this listing.
+// object (physModToActor is a static call on it) is not read here, since its birth may not have drained: ClassForByte takes
+// it from the index on first use. Refused with the missing part named: the lane stays off for this listing.
 bool OnReady(void*, void* const* classes) {
     void* const deskCls = classes[0];
     void* const libCls = classes[2];
     g_moduleBaseCls = classes[1];
+    g_libCls = libCls;
     g_offPhysMods = R::FindPropertyOffset(deskCls, L"physMods");
     g_updPhysModsFn = R::FindFunction(deskCls, L"updPhysMods");
-    g_libCdo = object_index::DefaultObjectOf(libCls);
     g_physModToActorFn = R::FindFunction(libCls, L"physModToActor");
-    if (g_offPhysMods < 0 || !g_updPhysModsFn || !g_libCdo || !g_physModToActorFn) {
-        UE_LOGW("phys_mods: incomplete (off=%d upd=%d cdo=%d fn=%d) -- the lane stays off for this listing",
-                g_offPhysMods >= 0 ? 1 : 0, g_updPhysModsFn ? 1 : 0, g_libCdo ? 1 : 0, g_physModToActorFn ? 1 : 0);
+    if (g_offPhysMods < 0 || !g_updPhysModsFn || !g_physModToActorFn) {
+        UE_LOGW("phys_mods: incomplete (off=%d upd=%d fn=%d) -- the lane stays off for this listing",
+                g_offPhysMods >= 0 ? 1 : 0, g_updPhysModsFn ? 1 : 0, g_physModToActorFn ? 1 : 0);
         return false;
     }
     UE_LOGI("phys_mods: resolved (physMods@0x%X + updPhysMods + prop_physModule_C + lib.physModToActor)",
@@ -70,7 +71,7 @@ void OnGone(void*) {
     g_offPhysMods = -1;
     g_updPhysModsFn = g_physModToActorFn = nullptr;
     g_moduleBaseCls = nullptr;
-    g_libCdo = nullptr;
+    g_libCls = g_libCdo = nullptr;
     std::memset(g_classForByte, 0, sizeof(g_classForByte));
     std::memset(g_probed, 0, sizeof(g_probed));
     std::memset(g_allowed, 0, sizeof(g_allowed));
@@ -159,6 +160,8 @@ bool CallPressSlot(void* desk, void* player, int slot) {
 void* ClassForByte(uint8_t byte) {
     if (!class_ready::IsReady(g_group) || byte >= kProbeMax) return nullptr;
     if (g_probed[byte]) return g_classForByte[byte];
+    if (!g_libCdo) g_libCdo = object_index::DefaultObjectOf(g_libCls);
+    if (!g_libCdo) return nullptr;  // its birth has not drained: transient, asked again, nothing cached
     ue_wrap::ParamFrame f(g_physModToActorFn);
     if (!f.valid()) return nullptr;  // transient -- do NOT negative-cache
     f.Set<uint8_t>(L"physmod", byte);

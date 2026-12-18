@@ -104,27 +104,28 @@ Desc* DescOf(DeviceKind kind) {
 // lib_C::floppyFromType(type, getMesh, getType, __WorldContext, out class, out staticMeshes,
 // out typeName) indexes a seven-entry mesh list, so a type is a valid index or it is not a type.
 
-void*    g_libCdo = nullptr;
+void*    g_libCls = nullptr;
+void*    g_libCdo = nullptr;   // read by the first MeshForType that needs it, dropped with the class
 void*    g_fnFloppyFromType = nullptr;
 class_ready::Group* g_libGroup = nullptr;
 
-// lib_C is loaded, and again each time it is listed anew (class_ready). The class's default object comes from the index,
-// once for the listing. Refused when either is missing: a box's mesh is not swapped for this listing.
+// lib_C is loaded, and again each time it is listed anew (class_ready). The class's default object is not read here (its birth
+// may not have drained): MeshForType takes it from the index on first use. Refused when the verb is missing: a box's mesh is
+// not swapped for this listing.
 bool OnLibReady(void*, void* const* classes) {
     void* const libCls = classes[0];
-    g_libCdo = object_index::DefaultObjectOf(libCls);
+    g_libCls = libCls;
     g_fnFloppyFromType = R::FindFunction(libCls, L"floppyFromType");
-    if (g_libCdo && g_fnFloppyFromType) {
+    if (g_fnFloppyFromType) {
         UE_LOGI("floppy_slot: lib_C resolved (floppyFromType=%p)", g_fnFloppyFromType);
         return true;
     }
-    UE_LOGW("floppy_slot: lib_C incomplete (cdo=%d floppyFromType=%d) -- a box's mesh is not swapped for this listing",
-            g_libCdo ? 1 : 0, g_fnFloppyFromType ? 1 : 0);
+    UE_LOGW("floppy_slot: lib_C incomplete (floppyFromType=0) -- a box's mesh is not swapped for this listing");
     return false;
 }
 
 void OnLibGone(void*) {
-    g_libCdo = nullptr;
+    g_libCls = g_libCdo = nullptr;
     g_fnFloppyFromType = nullptr;
 }
 
@@ -144,6 +145,8 @@ bool MeshForType(void* worldContext, int32_t type, void*& out) {
     // of range -- which is the game's own array-bounds warning, once per box, on every join.
     if (type < 0) { out = nullptr; return true; }
     if (!EnsureLib()) return false;
+    if (!g_libCdo) g_libCdo = object_index::DefaultObjectOf(g_libCls);
+    if (!g_libCdo) return false;
     ParamFrame f(g_fnFloppyFromType);
     if (!f.valid()) return false;
     const bool getMesh = true, getType = false;
@@ -236,8 +239,10 @@ bool OnKindReady(void* ctx, void* const* classes) {
     return true;
 }
 
+OverlapGoneFn g_overlapGone = nullptr;
+
 // The class's own go: its offsets, and the overlap entries (UFunctions of that listing, and a name that never resolved
-// gets its tries again).
+// gets its tries again). The holder of the entries' interceptors hears it after they are dropped.
 void OnKindGone(void* ctx) {
     Desc* const d = static_cast<Desc*>(ctx);
     d->offType = d->offReadWrites = d->offData = d->offObjectData = -1;
@@ -248,9 +253,12 @@ void OnKindGone(void* ctx) {
     d->overlapGaveUp = false;
     d->overlapTries = 0;
     d->overlapNextTryMs = 0;
+    if (g_overlapGone) g_overlapGone();
 }
 
 }  // namespace
+
+void SetOverlapGoneFn(OverlapGoneFn fn) { g_overlapGone = fn; }
 
 bool EnsureResolved(DeviceKind kind) {
     Desc* d = DescOf(kind);

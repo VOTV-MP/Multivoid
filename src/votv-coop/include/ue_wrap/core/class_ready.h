@@ -6,8 +6,9 @@
 // object index announces the last of them loaded (object_index::Listener::OnClassLoaded, which says why that is a check and not an
 // engine event), and again whenever any of them is listed anew: a Blueprint class dies with its world and loads again with the
 // next one, so what `ready` read from the old class (an offset, a function, the class pointer itself) is stale. Its `gone`
-// function runs once when a class of a ready group is unlisted (object_index::Listener::OnClassUnlisted), before any later
-// `ready`, and drops what `ready` took. A group is the one shape of "resolved?": no wrapper keeps a latch, a stored class pointer or
+// function runs once when a class of a group that was ready, or that `ready` refused, is unlisted (object_index::Listener::
+// OnClassUnlisted), before any later `ready`, and drops what `ready` took, a refusing `ready` included: it may have stored state
+// on its way to false. A group is the one shape of "resolved?": no wrapper keeps a latch, a stored class pointer or
 // a reload rule of its own, and IsReady is one load. Game thread; the functions run on it, inside the index's drain when they were
 // deferred, so they read and may not create or destroy objects.
 #pragma once
@@ -27,18 +28,20 @@ struct Group;
 // wrapper needs is missing); the group stays refused for this set of listings, said once in the log, and is asked again only
 // when one of the classes is listed anew.
 using ReadyFn = bool (*)(void* ctx, void* const* classes);
-// Runs once when a class of a group that is ready is unlisted, before any later `ready`. Drops what `ready` took.
+// Runs once when a class of a group that is ready, or that `ready` refused, is unlisted (or replaced by a new listing), before
+// any later `ready`. Drops everything `ready` took, whether it returned true or false.
 using GoneFn = void (*)(void* ctx);
 
 // Watch the classes `names[0..n)` (short names, compared without case; 1 to kMaxNames of them). One group per (names, ready,
 // ctx): a repeat answers the same group and calls nothing. `ready` is called before this returns when every class is loaded
 // now, wherever Watch is called from. Null for a null argument, `n` out of range, or the index refusing the class_ready listener
 // (the first Watch of the process from inside the index's drain: ask again from a tick). No bound on the number of groups.
-// Game thread.
+// Where two listings of a name stand at once, the group takes the newest loaded one (object_index::ClassByName). Game thread.
 Group* Watch(const wchar_t* const* names, int n, ReadyFn ready, GoneFn gone, void* ctx);
 
 // Whether `ready` has run for the group's current listings and returned true, with no class of it unlisted since. One load; null
-// answers false. Any thread.
+// answers false. Game thread: what a wrapper pairs with it (offsets, functions, class pointers) is plain state that `gone`
+// rewrites on the game thread, so the answer is no licence to read that state from another one.
 bool IsReady(const Group* g);
 
 // A read-only view of one group, for the travel arm of coop/dev/class_ready_drill. `cls` and `listing` are what the group holds
@@ -57,8 +60,8 @@ bool GroupAt(size_t i, GroupView* out);
 void DebugSetGoneOff(bool on);
 
 // Boot check of the groups on fake classes, names and listings (no engine): ready once every class is loaded, in the order of the
-// names, not again for a listing it holds, gone once for an unlisting and before the next ready, a listing replaced with no
-// unlisting heard, a refused set asked again on a new listing, a repeat Watch, a bad argument, and no bound on the groups. Logs
+// names, not again for a listing it holds, gone once for an unlisting and before the next ready (for a refused group too), a
+// listing replaced with no unlisting heard, a refused set asked again on a new listing, a repeat Watch, a bad argument, and no bound on the groups. Logs
 // "class_ready selftest ALL PASS (<n> checks)" or one FAIL line per check.
 bool RunSelftest();
 

@@ -30,7 +30,8 @@ struct Group {
     uint64_t          listing[kMaxNames] = {};    // that class's listing (object_index::ClassListingId); 0 = not listed
     bool              refused = false;            // `ready` answered false for the listings in `refusedAt`
     uint64_t          refusedAt[kMaxNames] = {};
-    std::atomic<bool> up{false};                  // `ready` answered true for the current listings, and none was unlisted since
+    bool              check = false;              // a group of the boot check, on fake classes
+    std::atomic<bool> up{false};                 // `ready` answered true for the current listings, and none was unlisted since
 };
 
 namespace {
@@ -49,8 +50,9 @@ struct Index {
     void* (*byName)(const wchar_t* name);
     uint64_t (*idOf)(void* cls);
     const wchar_t* (*nameOf)(void* cls);
+    bool check;   // the boot check's fake index
 };
-const Index kRealIndex{&OI::ClassByName, &OI::ClassListingId, &OI::ClassListedName};
+const Index kRealIndex{&OI::ClassByName, &OI::ClassListingId, &OI::ClassListedName, false};
 
 // Game thread only. A group lives for the process; its address is the handle a wrapper keeps.
 std::vector<std::unique_ptr<Group>>                                             g_groups;
@@ -70,15 +72,17 @@ void Forget(const Group& g, int i) {
     if (v.empty()) g_byListing.erase(it);
 }
 
-// The class at name `i` stops being the group's: its listing was unlisted, or replaced by a new one. A group that was ready
-// says gone, once, before it can be ready again.
+// The class at name `i` stops being the group's: its listing was unlisted, or replaced by a new one. A group that was ready, or
+// that `ready` refused (a refusing ready may have stored state on its way), says gone, once, before it can be ready again.
 void Drop(Group& g, int i) {
     if (g.listing[i] == 0) return;
     Forget(g, i);
     g.cls[i] = nullptr;
     g.listing[i] = 0;
+    const bool wasUp = g.up.exchange(false, std::memory_order_acq_rel);
+    const bool wasRefused = g.refused;
     g.refused = false;
-    if (g.up.exchange(false, std::memory_order_acq_rel) && g.gone && !g_goneOff) g.gone(g.ctx);
+    if ((wasUp || wasRefused) && g.gone && !g_goneOff) g.gone(g.ctx);
 }
 
 std::wstring Label(const Group& g) {
@@ -90,7 +94,8 @@ std::wstring Label(const Group& g) {
     return s;
 }
 
-// Ready, once, when every class is listed and the set is not one a refusal already judged.
+// Ready, once, when every class is listed and the set is not one a refusal already judged. What a refusing `ready` stored is
+// dropped by the `gone` the refused group gets when one of its classes is unlisted (Drop).
 void Evaluate(Group& g) {
     if (g.up.load(std::memory_order_acquire)) return;
     for (int i = 0; i < g.n; ++i)
@@ -107,8 +112,10 @@ void Evaluate(Group& g) {
     }
     g.refused = true;
     for (int i = 0; i < g.n; ++i) g.refusedAt[i] = g.listing[i];
-    UE_LOGW("class_ready: the group %ls is loaded but refused by its wrapper -- asked again when one of its classes is listed anew",
-            Label(g).c_str());
+    // The boot check's groups are fake: their refusal is the check, not a wrapper's problem, so it logs at INFO.
+    if (g.check) UE_LOGI("class_ready: the check group %ls is refused, as the check says", Label(g).c_str());
+    else         UE_LOGW("class_ready: the group %ls is loaded but refused by its wrapper -- asked again when one of its classes is listed anew",
+                         Label(g).c_str());
 }
 
 // The group hears `cls`, listed as `listing`, under its name `i`: a listing it holds is a repeat; another one replaces it.
@@ -165,6 +172,7 @@ Group* WatchOn(const Index& ix, const wchar_t* const* names, int n, ReadyFn read
     g.ready = ready;
     g.gone = gone;
     g.ctx = ctx;
+    g.check = ix.check;
     for (int i = 0; i < n; ++i) {
         g.names[i] = names[i];
         g_byName[g.names[i]].push_back(Ref{&g, i});
@@ -287,7 +295,7 @@ bool RunSelftest() {
                 if (ctx == &probe1 && seqN < 31) seq[seqN++] = 'G';
             }
         };
-        const Index ix{&FX::ByName, &FX::IdOf, &FX::NameOf};
+        const Index ix{&FX::ByName, &FX::IdOf, &FX::NameOf, true};
         const auto hear = [&](int k) { GroupsHearLoaded(ix, &fc[k]); };
         const auto unlist = [&](int k) {
             const uint64_t id = fid[k];
@@ -338,11 +346,19 @@ bool RunSelftest() {
         hear(2);
         ok(probe2.ready == 1, "a refused set is not asked again for its own listing");
         unlist(2);
-        ok(probe2.gone == 0, "a group that never was ready says no gone");
+        ok(probe2.gone == 1, "a refused group's class unlisted says gone once, for what its refusing ready stored");
         fid[2] = 202;
         probe2.accept = true;
         hear(2);
-        ok(probe2.ready == 2 && IsReady(g2), "a refused group is asked again when a class is listed anew");
+        ok(probe2.ready == 2 && IsReady(g2) && probe2.gone == 1, "a refused group is asked again when a class is listed anew");
+        unlist(2);
+        probe2.accept = false;
+        fid[2] = 203;
+        hear(2);
+        fid[2] = 204;
+        hear(2);
+        ok(probe2.gone == 3 && probe2.ready == 4 && !IsReady(g2),
+           "a refused listing replaced with no unlisting heard says gone, then is asked about the new one");
 
         ok(WatchOn(ix, abUpper, 2, &FX::Ready, &FX::Gone, &probe1) == g1 && probe1.ready == 3,
            "a repeat Watch of (names without case, ready, ctx) answers the same group and calls nothing");

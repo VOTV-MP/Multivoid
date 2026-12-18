@@ -542,17 +542,16 @@ size_t ForEachInstance(void* cls, InstanceFn fn, void* ctx) {
     return n;
 }
 
-namespace {
-void OnDefaultCandidate(void* ctx, void* obj, int32_t) {
-    void*& found = *static_cast<void**>(ctx);
-    if (!found && R::NameStartsWith(R::NameOf(obj), L"Default__")) found = obj;
-}
-}  // namespace
-
 void* DefaultObjectOf(void* cls) {
-    void* found = nullptr;
-    ForEachInstance(cls, &OnDefaultCandidate, &found);
-    return found;
+    const auto it = g_classes.find(cls);
+    if (it == g_classes.end()) return nullptr;
+    for (int32_t i = it->second.head; i >= 0;) {
+        const Slot& s = g_slots[static_cast<size_t>(i)];
+        const int32_t next = s.next;
+        if (TenantOf(i, s.obj, cls) == Tenant::Named && R::NameStartsWith(R::NameOf(s.obj), L"Default__")) return s.obj;
+        i = next;
+    }
+    return nullptr;
 }
 
 size_t ForEachClass(ClassFn fn, void* ctx) {
@@ -605,14 +604,22 @@ void* ClassByName(const wchar_t* name) {
     if (!name || !*name) return nullptr;
     const auto it = g_classSlotsByName.find(std::wstring_view(name));
     if (it == g_classSlotsByName.end()) return nullptr;
+    void* best = nullptr;
+    size_t bestPos = 0;
     for (int32_t i : it->second) {
         const Slot& s = g_slots[static_cast<size_t>(i)];
         if (TenantOf(i, s.obj, s.cls) != Tenant::Named) continue;
         // A class still being loaded is not found yet, as reflection::FindClass answers.
         if (R::SlotFlags(i) & R::slot_flags::NotYetReadable) continue;
-        return s.obj;
+        if (it->second.size() == 1) return s.obj;
+        const auto pos = g_classLogPosByObj.find(s.obj);
+        const size_t at = pos == g_classLogPosByObj.end() ? 0 : static_cast<size_t>(pos->second);
+        if (!best || at > bestPos) {
+            best = s.obj;
+            bestPos = at;
+        }
     }
-    return nullptr;
+    return best;
 }
 
 const wchar_t* ClassListedName(void* cls) {

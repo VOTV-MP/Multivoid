@@ -37,7 +37,8 @@ int32_t g_offDeskPanels = -1;  // analogDScreenTest_C.consoles
 int32_t g_offDeskRoot = -1;    // analogDScreenTest_C.rootConsole
 
 void*   g_fnSetText = nullptr;  // EditableTextBox.SetText
-void*   g_wblCdo = nullptr;
+void*   g_wblCls = nullptr;
+void*   g_wblCdo = nullptr;  // WidgetBlueprintLibrary's default object, read by the first CreateTerminal that needs it
 void*   g_fnCreate = nullptr;  // WidgetBlueprintLibrary.Create
 
 bool     g_haveInit = false;  // the terminal's init verb takes the name and the dish
@@ -46,7 +47,7 @@ bool Complete() {
     return g_offProcessing >= 0 && g_maskProcessing && g_offPanel >= 0 && g_offUsed >= 0 &&
            g_offActiveDish >= 0 && g_offName >= 0 && g_offCommand >= 0 && g_offTextBox >= 0 && g_offLog >= 0 &&
            g_offEnterC >= 0 && g_offWriteB >= 0 &&
-           g_offWriteType >= 0 && g_offAtlasTerm >= 0 && g_offDeskPanels >= 0 && g_fnSetText && g_wblCdo &&
+           g_offWriteType >= 0 && g_offAtlasTerm >= 0 && g_offDeskPanels >= 0 && g_fnSetText &&
            g_fnCreate;
 }
 
@@ -111,8 +112,8 @@ bool OnReady(void*, void* const* classes) {
     }
     g_haveInit = fnInit && R::FindParamOffset(fnInit, L"name") >= 0 && R::FindParamOffset(fnInit, L"dish") >= 0;
     g_fnSetText = R::FindFunction(box, L"SetText");
-    g_wblCdo = object_index::DefaultObjectOf(wbl);
-    g_fnCreate = g_wblCdo ? R::FindFunction(wbl, L"Create") : nullptr;
+    g_wblCls = wbl;
+    g_fnCreate = R::FindFunction(wbl, L"Create");
     g_offAtlasTerm = R::FindPropertyOffset(atlas, L"umg_console");
     g_offDeskPanels = R::FindPropertyOffset(desk, L"consoles");
     g_offDeskRoot   = R::FindPropertyOffset(desk, L"rootConsole");  // optional: RootPanel answers null without it
@@ -141,7 +142,7 @@ void OnGone(void*) {
     g_offEnterC = g_offWriteB = g_offWriteType = -1;
     g_offAtlasTerm = g_offDeskPanels = g_offDeskRoot = -1;
     g_fnSetText = g_fnCreate = nullptr;
-    g_wblCdo = nullptr;
+    g_wblCls = g_wblCdo = nullptr;
     g_haveInit = false;
 }
 
@@ -165,6 +166,8 @@ void* LocalTerminal() {
 
 void* CreateTerminal(void* worldContext) {
     if (!worldContext || !EnsureResolved()) return nullptr;
+    if (!g_wblCdo) g_wblCdo = object_index::DefaultObjectOf(g_wblCls);   // read on first use, dropped with the class
+    if (!g_wblCdo) return nullptr;
     ParamFrame f(g_fnCreate);
     void* cls = TerminalClass();
     if (!cls || !f.valid() || !f.Set(L"WorldContextObject", worldContext) || !f.Set(L"WidgetType", cls))

@@ -82,8 +82,9 @@ void* g_fnBreakConstraint    = nullptr;  // UPhysicsConstraintComponent::BreakCo
 
 // The game's own component-by-name lookup, a static on its C++ library class. Optional: without it
 // ComponentByName still answers for a prop's mesh, which is what a hook bites in practice, and
-// says once what it could not resolve. Its default object and verb are the library class's: set when it is ready,
-// dropped when it is unlisted.
+// says once what it could not resolve. Its class and verb are set when it is ready and dropped when it is unlisted; its
+// default object is read by the first ComponentByName that needs it, and dropped with them.
+void*        g_codeLibCls      = nullptr;
 void*        g_cdoCodeLib      = nullptr;
 void*        g_fnCompByName    = nullptr;
 std::wstring g_compByNameActor;   // the first parameter's name, read off the live UFunction
@@ -136,29 +137,27 @@ bool HookMembersResolved() {
            g_offConstraint >= 0 && g_fnBreakConstraint;
 }
 
-// The component library's default object, verb and parameter names, resolved beside the class members but never gating them.
+// The component library's class, verb and parameter names, resolved beside the class members but never gating them. The
+// default object is not read here: its birth may not have drained, and a refusal would hold the listing off for the world.
 // The two parameter names are read off the live UFunction rather than guessed: a native static's parameter names are the one
 // thing no dump in the tree records. False for a class that is not the two-argument lookup this was written against: a build
 // difference, refused once for the listing.
 bool OnCodeLibReady(void*, void* const* classes) {
     void* const cls = classes[0];
-    g_cdoCodeLib   = object_index::DefaultObjectOf(cls);
+    g_codeLibCls   = cls;
     g_fnCompByName = R::FindFunction(cls, L"getComponentObjectByName");
     std::vector<std::wstring> in;
-    if (g_cdoCodeLib && g_fnCompByName)
+    if (g_fnCompByName)
         for (const R::ParamInfo& pi : R::FunctionParams(g_fnCompByName))
             if (!(pi.flags & P::cpf::ReturnParm)) in.push_back(pi.name);
-    if (in.size() != 2) {
-        g_cdoCodeLib = g_fnCompByName = nullptr;
-        return false;
-    }
+    if (in.size() != 2) return false;
     g_compByNameActor = in[0];
     g_compByNameName  = in[1];
     return true;
 }
 
 void OnCodeLibGone(void*) {
-    g_cdoCodeLib = g_fnCompByName = nullptr;
+    g_codeLibCls = g_cdoCodeLib = g_fnCompByName = nullptr;
     g_compByNameActor.clear();
     g_compByNameName.clear();
 }
@@ -238,8 +237,7 @@ bool OnMainReady(void*, void* const* classes) {
                 g_offActorA >= 0, g_offActorB >= 0, g_fnAttachA != nullptr, g_offCompAField >= 0,
                 g_offAttachLocA >= 0, g_offPhys >= 0, g_offConstraint >= 0,
                 g_fnBreakConstraint != nullptr);
-        OnMainGone(nullptr);
-        return false;
+        return false;   // what was stored on the way is dropped by OnMainGone, which a refused group gets too
     }
     UE_LOGI("hook: resolved (hook_C=%p dist@0x%X A@0x%X B@0x%X activeHook@0x%X tick=%p getData=%p loadData=%p processKeys=%p)",
             hookCls, g_offDist, g_offCompA, g_offCompB, g_offActiveHk, g_fnReceiveTick, g_fnGetData, g_fnLoadData,
@@ -573,6 +571,8 @@ void* ComponentByName(void* actor, const wchar_t* name) {
         }
         return nullptr;
     }
+    if (!g_cdoCodeLib) g_cdoCodeLib = object_index::DefaultObjectOf(g_codeLibCls);   // read on first use, dropped with the class
+    if (!g_cdoCodeLib) return nullptr;
     const R::FName n = ue_wrap::fname_utils::StringToFName(name);
     if (n.ComparisonIndex == 0 && n.Number == 0) return nullptr;
     ParamFrame f(g_fnCompByName);

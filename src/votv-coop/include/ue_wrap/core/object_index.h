@@ -50,8 +50,8 @@ using ClassFn    = void (*)(void* ctx, void* cls, void* anyInstance);
 size_t ForEachInstance(void* cls, InstanceFn fn, void* ctx);
 
 // The default object of `cls`: the listed instance of exactly `cls` named Default__*, found through the index and never by a
-// walk of the object array. Null when the index lists none (the class has no default object yet, or its birth has not drained).
-// Game thread.
+// walk of the object array; the walk stops at the first one. Null when the index lists none (the class has no default object
+// yet, or its birth has not drained). Game thread.
 void* DefaultObjectOf(void* cls);
 
 // Every class with at least one such instance, with one of them. Same contract.
@@ -91,8 +91,9 @@ uint64_t ClassListingId(void* cls);
 
 // The loaded class whose short name is `name`, compared without case as the engine compares names:
 // a class object the index holds, found in one lookup whether or not the class has an instance.
-// Null when no such class is loaded, or while it is still being loaded. Where two packages load
-// classes of one name, the first still standing. Game thread.
+// Null when no such class is loaded, or while it is still being loaded. Where two listings of one
+// name stand at once (a world's class and its successor, or two packages), the newest loaded one.
+// Game thread.
 void* ClassByName(const wchar_t* name);
 
 // The short name the index lists the class object `cls` under now, or null when it lists no such class. Reads the index's

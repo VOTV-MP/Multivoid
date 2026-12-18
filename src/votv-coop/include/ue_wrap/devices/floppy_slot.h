@@ -77,6 +77,11 @@ bool ReadDigest(DeviceKind kind, void* device, uint64_t& out, DigestScope scope)
 inline constexpr size_t kMaxSlotOverlapEntries = 2;
 size_t SlotOverlapEntries(DeviceKind kind, facts::Resolved out[], size_t cap);
 
+// The one holder of what the entries gave (interceptors on their UFunctions) is told, on the game thread, each time a kind's
+// class is unlisted and its entries are dropped, so it hands them back and asks again once the class is ready. Null clears.
+using OverlapGoneFn = void (*)();
+void SetOverlapGoneFn(OverlapGoneFn fn);
+
 // How many entries this kind DECLARES, which is a fact about the class and needs no resolve. It
 // separates the two answers `SlotOverlapEntries` folds into zero: a kind that has no entry to give,
 // and one whose class has not loaded yet.
