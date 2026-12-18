@@ -44,6 +44,8 @@ const char* RowKeyOf(size_t row);
 // afterwards. `fromCapture` says a player pressed it, which refuses a key the mod owns and Escape, with the reason beside the
 // row's name.
 void ApplyKey(size_t row, const std::string& keyName, bool fromCapture);
+// A row's own reset: its config row goes back to its default, through the writer.
+void ResetKey(size_t row);
 // What the game's own ui_keybinds::setBind does after a capture and its cancelled body leaves undone: the row's selection image and
 // capture overlay put back, the focus cleared.
 void EndCapture(void* slot);

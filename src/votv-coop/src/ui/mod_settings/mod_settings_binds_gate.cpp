@@ -28,10 +28,12 @@ namespace sg = ue_wrap::script_gate;
 namespace NS = ui::native_screen;
 
 UE_FACT_FN(kRowSetBind, "mod_settings", L"ui_keybinds_C", L"setBind", Declared);
+UE_FACT_FN(kRowSlotSetBind, "mod_settings", L"uicomp_keybindSlot_C", L"setBind", Declared);
 UE_FACT_FN(kRowGen, "mod_settings", L"ui_keybinds_C", L"gen", Declared);
 
-constexpr int kTagSetBind = 0x4D534231;   // 'MSB1'
-constexpr int kTagGen     = 0x4D534233;   // 'MSB3'
+constexpr int kTagSetBind     = 0x4D534231;   // 'MSB1'
+constexpr int kTagSlotSetBind = 0x4D534232;   // 'MSB2'
+constexpr int kTagGen         = 0x4D534233;   // 'MSB3'
 
 constexpr const char* kHold = "the Binds screen";
 
@@ -85,6 +87,27 @@ sg::Verdict OnSetBindPre(const sg::Call& c) {
     return sg::Verdict::Cancel;
 }
 
+// uicomp_keybindSlot::setBind(key), the row's own write: its reset button calls it with the row's default key, and its own mouse
+// handler with a button a player pressed on it. The same body writes the game's save arrays at the row's index, so it is refused for
+// our rows as the screen's is.
+sg::Verdict OnSlotSetBindPre(const sg::Call& c) {
+    static ue_wrap::reflection::ParamOffset keyParam{L"key"};
+    const int row = RowOfSlot(c.object);
+    if (row < 0) return sg::Verdict::Run;
+    const size_t i = static_cast<size_t>(row);
+    const std::string key = KeyParam(c, keyParam);
+    if (key == DefaultKeyNameOf(i)) {
+        ++g_seen.resets;
+        UE_LOGI("%s: binds: the game's setBind(%s) on %s refused; the mod resets the row", kTag, key.c_str(), RowKeyOf(i));
+        ResetKey(i);
+    } else {
+        ++g_seen.captures;
+        UE_LOGI("%s: binds: the game's setBind(%s) on %s refused; the mod takes the key", kTag, key.c_str(), RowKeyOf(i));
+        ApplyKey(i, key, true);
+    }
+    return sg::Verdict::Cancel;
+}
+
 // The game's gen() has rebuilt its list of rows (the screen opened, or its own Reset was pressed): ours are found in it again.
 void OnGenPost(const sg::Call& c) {
     if (!g_held || !c.object) return;
@@ -103,8 +126,9 @@ struct G {
 };
 
 G g_g[] = {
-    {kRowSetBind, kTagSetBind, &OnSetBindPre, nullptr, "ui_keybinds_C.setBind"},
-    {kRowGen,     kTagGen,     nullptr,       &OnGenPost, "ui_keybinds_C.gen"},
+    {kRowSetBind,     kTagSetBind,     &OnSetBindPre,     nullptr,    "ui_keybinds_C.setBind"},
+    {kRowSlotSetBind, kTagSlotSetBind, &OnSlotSetBindPre, nullptr,    "uicomp_keybindSlot_C.setBind"},
+    {kRowGen,         kTagGen,         nullptr,           &OnGenPost, "ui_keybinds_C.gen"},
 };
 
 }  // namespace

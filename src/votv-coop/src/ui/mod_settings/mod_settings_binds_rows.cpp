@@ -223,6 +223,17 @@ void ApplyKey(size_t i, const std::string& keyName, bool fromCapture) {
     ShowKey(i);
 }
 
+void ResetKey(size_t i) {
+    const Def& d = Defs()[i];
+    // A row at its default is left as it is: a reset notifies every subscriber, changed or not.
+    if (TokenOf(i) != DefaultTokenOf(i)) {
+        CF::ResetValue(*d.row);
+        UE_LOGI("%s: binds: %s is back to its default '%s'", kTag, d.row->row->key, TokenOf(i).c_str());
+    }
+    ShowName(i, nullptr);
+    ShowKey(i);
+}
+
 void EndCapture(void* slot) {
     calls::SetByte(NS::DonorField(slot, L"img_sel"), L"Widget", L"SetVisibility", L"InVisibility", kCollapsed);
     calls::SetByte(NS::DonorField(slot, L"canvas_v_res"), L"Widget", L"SetVisibility", L"InVisibility", kSelfHitTestInvisible);
