@@ -520,6 +520,12 @@ void Tick(void* menu, bool browserShown) {
             // Slate raises Next's click inside the message that carries the release, so once that is handled the warning
             // stands or step two has been asked for.
             if (!PC::ClickHandled(g_aim)) return;
+            // Next's effect is the warning, or step two up, or the request for step two waiting for the menu's tick to
+            // show it: with none of the three the click did nothing.
+            if (!HS::IsOpen() && !HS::OpenPending() && !HW::VersionWarningUp()) {
+                Finish(RV::Outcome::Fail, "a click on Next was handled and neither step two nor the version warning came");
+                return;
+            }
             // A save of another game version stops the first Next at its warning; the second is "launch anyways".
             if (HW::VersionWarningUp() && g_nextPresses < 1) {
                 ++g_nextPresses;

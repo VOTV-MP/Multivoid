@@ -504,6 +504,8 @@ void Open(const coop::session_manager::SaveChoice& choice, const std::string& se
 
 bool IsOpen() { return g_page.Shown(); }
 
+bool OpenPending() { return g_wantOpenMs.load(std::memory_order_relaxed) != 0; }
+
 void* LockRow()    { return g_who.bg[1]; }
 void* BackButton() { return g_backBtn; }
 bool  Locked()     { return IsLocked(); }

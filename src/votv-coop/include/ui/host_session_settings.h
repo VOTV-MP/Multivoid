@@ -34,6 +34,10 @@ void Open(const coop::session_manager::SaveChoice& choice, const std::string& se
 
 bool IsOpen();
 
+// An Open request is recorded and the screen is not up yet: the menu tick has not consumed it, or it was kept for want of a
+// page to return to or a built screen. False once the screen shows or the request expired and was dropped.
+bool OpenPending();
+
 // ---- read-only seams, for the self-check to aim at and assert on ----------------------
 //
 // They exist because the two things this window is FOR had no observer outside the pixels:
