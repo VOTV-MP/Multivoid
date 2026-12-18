@@ -149,3 +149,5 @@
 #include "coop/config/config_registry_rows_dev_class_load.inc"
 // The class-ready drill's rows: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_class_ready.inc"
+// The server browser filter drill's red row: its own file, one concept.
+#include "coop/config/config_registry_rows_dev_browser_filter.inc"

@@ -5,14 +5,12 @@
 #include "coop/net/master_slots.h"
 #include "coop/text/utf8_codec.h"   // a translated label is not ASCII, and every widget text goes through one codec
 #include "l10n/l10n.h"
-#include "ui/native_pointer.h"
 #include "ui/native_screen.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/umg_build.h"
-
-#include <windows.h>
+#include "ue_wrap/engine/widget_click.h"
 
 #include <string>
 #include <vector>
@@ -25,6 +23,7 @@ namespace U  = ue_wrap::umg;
 namespace P  = ue_wrap::profile;
 namespace NS = ui::native_screen;
 namespace slots = coop::net::master_slots;
+namespace WC = ue_wrap::widget_click;
 
 // A tab is a list row's box in a row of its own: the same frame, a shorter height (a label, not a
 // server), and the kit's list gap between neighbours.
@@ -41,17 +40,14 @@ constexpr uint8_t kScaleToFit = 2, kDownOnly = 1;
 constexpr int kLookSelected = 1, kLookLit = 2, kLookNever = -1;
 
 struct TabParts {
-    void* box  = nullptr;   // the hit target: the whole tab
+    void* btn  = nullptr;   // the hit target: a flat UButton round the whole tab, the source of its click and hover events
     void* edge = nullptr;   // the frame, lit by the pointer
     void* face = nullptr;   // the fill, the selection
     void* text = nullptr;   // the label, lit by the pointer
     int   look = kLookNever;
 };
-void* g_strip = nullptr;        // the tabs' row: one rect read rules the pointer out of every tab
 std::vector<TabParts> g_tabs;   // built once per menu instance
 int  g_hover = -1;
-long g_lastX = -1, g_lastY = -1;
-bool g_settlePending = false;
 
 // Draws each tab whose look changed; `all` draws every tab (a screen just shown).
 void Paint(bool all) {
@@ -69,13 +65,27 @@ void Paint(bool all) {
     }
 }
 
-// The tab under a pointer already in widget space, or -1. The strip first: most pointer moves on
-// this screen are over the list, and there the answer is one rect read instead of one per tab.
-int TabAt(long hx, long hy) {
-    if (!NS::WidgetContains(g_strip, hx, hy)) return -1;
+// The tab whose button is `widget`, or -1.
+int IndexOf(void* widget) {
+    if (!widget) return -1;
     for (int i = 0; i < static_cast<int>(g_tabs.size()); ++i)
-        if (NS::WidgetContains(g_tabs[static_cast<size_t>(i)].box, hx, hy)) return i;
+        if (g_tabs[static_cast<size_t>(i)].btn == widget) return i;
     return -1;
+}
+
+// Hover lights the frame and the label of the tab under the pointer; only the tabs whose look changed repaint.
+void OnTabHovered(void* widget, void* /*params*/) {
+    const int i = IndexOf(widget);
+    if (i < 0 || i == g_hover) return;
+    g_hover = i;
+    Paint(false);
+}
+
+void OnTabUnhovered(void* widget, void* /*params*/) {
+    const int i = IndexOf(widget);
+    if (i < 0 || i != g_hover) return;
+    g_hover = -1;
+    Paint(false);
 }
 
 }  // namespace
@@ -90,11 +100,11 @@ bool Build(void* parent) {
         NS::SetSlotPadding(s, P::off::UVerticalBoxSlot_Padding, 0.f, 0.f, 0.f, NS::kListGapPx);
     for (size_t i = 0; i < list.size(); ++i) {
         TabParts t;
-        t.box = NS::Spawn(L"SizeBox", strip);
-        if (!t.box) return false;
-        U::SetSizeBoxHeight(t.box, kTabH);
-        // The kit's box does not attach itself; a SizeBox takes its one child through SetContent.
-        void* ovl = NS::AddFramedBox(t.box, NS::RowBg(), kTabBorderPx);
+        void* box = NS::Spawn(L"SizeBox", strip);
+        t.btn = box ? NS::Spawn(L"Button", box) : nullptr;
+        if (!box || !t.btn) return false;
+        U::SetSizeBoxHeight(box, kTabH);
+        void* ovl = NS::AddFramedBox(t.btn, NS::RowBg(), kTabBorderPx);
         void* fit = ovl ? NS::Spawn(L"ScaleBox", ovl) : nullptr;
         if (!ovl || !fit) return false;
         // Filled both ways, so the tab's width is the one bound on the label: centred vertically,
@@ -111,18 +121,19 @@ bool Build(void* parent) {
         const std::wstring wide = coop::text::FromUtf8Lossy(l10n::Tc("master tab", list[i].label.c_str()));
         // The fit box's one child, centred by its slot's defaults.
         t.text = NS::AddText(fit, wide.c_str(), kLabelPx, NS::Accent(), NS::kJustCenter, 0.f);
-        U::SetContent(t.box, ovl);
+        // The kit's box does not attach itself: the button takes the frame as its one child, flat, and the SizeBox takes the
+        // button, so a click and a hover anywhere on the tab are the button's.
+        if (!U::WrapFlat(t.btn, ovl) || !U::SetContent(box, t.btn)) return false;
         NS::FramedParts parts;
         if (!t.text || !NS::FramedBoxParts(ovl, parts)) return false;
         t.edge = parts.edge;
         t.face = parts.face;
         // Equal widths across the strip, the list's gap between neighbours and none after the last.
-        if (void* s = NS::AddHFill(strip, t.box, 1.f, NS::kFill, NS::kFill))
+        if (void* s = NS::AddHFill(strip, box, 1.f, NS::kFill, NS::kFill))
             NS::SetSlotPadding(s, P::off::UHorizontalBoxSlot_Padding, 0.f, 0.f,
                                i + 1 < list.size() ? NS::kListGapPx : 0.f, 0.f);
         g_tabs.push_back(t);
     }
-    g_strip = strip;
     Paint(true);
     UE_LOGI("server_browser_tabs: %zu master tab(s) built, %s chosen", g_tabs.size(),
             slots::Selected().label.c_str());
@@ -130,51 +141,44 @@ bool Build(void* parent) {
 }
 
 void Forget() {
-    g_strip = nullptr;
+    // The event rows go with the pointers: a row left in the table would keep answering for a widget that died with its menu.
+    for (const TabParts& t : g_tabs) WC::Unbind(t.btn);
     g_tabs.clear();
     g_hover = -1;
-    g_lastX = g_lastY = -1;
-    g_settlePending = false;
 }
 
 void Sync() {
     if (!g_tabs.empty()) Paint(true);
 }
 
-void UpdateHover() {
-    if (g_tabs.empty()) return;
-    long px = 0, py = 0;
-    if (!ui::native_pointer::Client(px, py)) return;
-    const bool moved = (px != g_lastX || py != g_lastY);
-    if (!moved && !g_settlePending) return;
-    g_lastX = px;
-    g_lastY = py;
-    g_settlePending = moved;   // one more pass after motion stops: Slate lays out a tick behind
-    long hx = 0, hy = 0;
-    const int hit = NS::CursorInWidgetSpace(hx, hy) ? TabAt(hx, hy) : -1;
-    if (hit == g_hover) return;
-    g_hover = hit;
-    Paint(false);
+bool BindHover() {
+    for (const TabParts& t : g_tabs)
+        if (!WC::BindDelegate(t.btn, L"OnHovered", &OnTabHovered) ||
+            !WC::BindDelegate(t.btn, L"OnUnhovered", &OnTabUnhovered))
+            return false;
+    return !g_tabs.empty();
 }
 
-bool OnReleaseEdge(bool& switched) {
-    switched = false;
-    if (g_tabs.empty()) return false;
-    long hx = 0, hy = 0;
-    if (!NS::CursorInWidgetSpace(hx, hy)) return false;
-    const int hit = TabAt(hx, hy);
+bool BindClicked(ue_wrap::widget_click::Handler onClicked) {
+    for (const TabParts& t : g_tabs)
+        if (!WC::BindClicked(t.btn, onClicked)) return false;
+    return !g_tabs.empty();
+}
+
+bool Choose(void* widget) {
+    const int hit = IndexOf(widget);
     if (hit < 0) return false;
-    switched = (hit != slots::SelectedIndex());
-    // Consumed either way: a click on the tab already chosen is still this strip's click.
+    const bool switched = (hit != slots::SelectedIndex());
+    // A click on the tab already chosen is still this strip's click: it repaints and changes nothing else.
     if (switched) slots::Select(hit);
     Paint(false);
-    return true;
+    return switched;
 }
 
 int Count() { return static_cast<int>(g_tabs.size()); }
 
 void* Tab(int i) {
-    return (i >= 0 && i < static_cast<int>(g_tabs.size())) ? g_tabs[static_cast<size_t>(i)].box
+    return (i >= 0 && i < static_cast<int>(g_tabs.size())) ? g_tabs[static_cast<size_t>(i)].btn
                                                             : nullptr;
 }
 

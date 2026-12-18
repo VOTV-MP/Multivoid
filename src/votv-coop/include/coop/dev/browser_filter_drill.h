@@ -10,13 +10,15 @@
 // the list shows and hides must equal what the master's own rows give under the boxes' state, counted by the drill from
 // the row fields (the equality rule of the Join gate). At the end the pointer leaves and the pane drops the explanation.
 //   green    both boxes cleared first; incompatible on, off; locked on; both on.
-// Persistence is proved as the write, the ini file after each press; the boot read is the layered read every persisted
-// row shares, which a rig cannot restage since it reseeds the ini every run.
+//   tabs     the master tab that is not chosen is pressed; the arm passes when it becomes the chosen one.
+// Persistence is proved as the write, the ini file after each press (the boot read is the layered read every row shares).
+// Run `tabs` with drill_cursor=1: a tab is a UButton, and a button completes a click only while Slate sees the held pointer.
 #pragma once
 
 // The line is `rig: VERDICT browser-filter PASS|FAIL|INVALID`. Every wait ends INVALID, naming it, past a bound, and a FAIL
-// runs no later leg. A master whose rows cannot tell the boxes apart (no incompatible, no locked, or nothing left) is
-// INVALID.
+// runs no later leg. The `tabs` arm says FAIL the moment its click has been handled (posted_click::ClickHandled) with the
+// tab not chosen. A master whose rows cannot tell the boxes apart (no incompatible, no locked, or nothing left) is INVALID,
+// and so is the `tabs` arm when the tab it would press is the production master.
 
 namespace coop::dev::browser_filter_drill {
 
@@ -28,6 +30,11 @@ enum class Fix { Incompatible, Locked, Persist, Hint };
 // True when the run's red arm names `fix`: the production line then takes the broken path. Latched on first call; false in
 // every other arm and with the row off.
 bool Disabled(Fix fix);
+
+// True when the red row `browser_filter_bind_off` asks the browser's master tabs to be built without catching their clicks;
+// run with `tabs`, the press is handled with no effect and must say FAIL. Latched on first call; false with the row off.
+// Game thread.
+bool BindOff();
 
 // Once per native-browser menu tick. `menu` is the ui_menu_C, `shown` whether the browser says it is open. A no-op with
 // the row off or once the verdict is said. Game thread.

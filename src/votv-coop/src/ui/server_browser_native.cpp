@@ -362,22 +362,44 @@ void OnBackClicked(void* button, void* /*params*/) {
     if (g_page.Shown() && button == g_backBtn) Hide("BACK");
 }
 
-// The build's last step before it attaches the screen: Back's click and the action bar's. The multiplayer-click drill's red
-// arm leaves them all unbound, a dev probe's switch on the production path.
+// A master tab's own click, caught as Slate completes it: another master's list is fetched now, not at the next 5 s tick, and
+// the emptied list and the panes repaint this tick, so the switch is visible at once. A click on the tab already chosen
+// changes nothing. It acts only while the browser is on show, since a click delivered as it closed is stale.
+void OnTabClicked(void* button, void* /*params*/) {
+    if (!g_page.Shown() || !ui::server_browser_tabs::Choose(button)) return;
+    g_lastRefreshMs = ::GetTickCount64();
+    sm::Refresh();
+    SyncRows();
+    char notice[256];
+    l10n::Fmt(notice, sizeof(notice), l10n::T("Showing the %s server list."),
+              l10n::Tc("master tab", coop::net::master_slots::Selected().label.c_str()));
+    panels::SetNotice(notice);
+}
+
+// The build's last step before it attaches the screen: Back's click, the action bar's, and the tabs' hover and click. The
+// multiplayer-click drill's red arm leaves Back and the action bar unbound and the browser-filter drill's leaves the tabs'
+// clicks unbound, dev probes' switches on the production path.
 bool BindEvents() {
     if (coop::dev::multiplayer_click_drill::ActionsBindOff()) {
         UE_LOGW("server_browser_native: Back's click bind is switched off by browser_actions_bind_off");
     } else if (!g_backBtn || !ue_wrap::widget_click::BindClicked(g_backBtn, &OnBackClicked)) {
         return false;
     }
+    if (!ui::server_browser_tabs::BindHover()) return false;
+    if (coop::dev::browser_filter_drill::BindOff()) {
+        UE_LOGW("server_browser_native: the tabs' click bind is switched off by browser_filter_bind_off");
+    } else if (!ui::server_browser_tabs::BindClicked(&OnTabClicked)) {
+        return false;
+    }
     return ui::server_browser_actions::BindEvents();
 }
 
-// The click rows of Back and the action bar, with the action bar's pointers: a row left in the table would keep answering
+// The event rows of Back, the action bar and the tabs, with their pointers: a row left in the table would keep answering
 // for a widget that died with its menu.
 void ReleaseScreen() {
     ue_wrap::widget_click::Unbind(g_backBtn);
     ui::server_browser_actions::Forget();
+    ui::server_browser_tabs::Forget();
 }
 
 bool Armed() {
@@ -463,7 +485,6 @@ void OnMenuTick(void* menu, void* switcher) {
         ReleaseScreen();   // before the pointers go: the widgets died with the menu, and their rows must not outlive it
         g_backBtn = nullptr; g_scrimW = nullptr; g_frame = nullptr; g_column = nullptr;
         grip::Forget();
-        ui::server_browser_tabs::Forget();
         ui::server_browser_filter::Forget();
         coop::dev::browser_filter_drill::OnMenuGone();   // a drill holding the pointer will get no more ticks
         coop::dev::host_window_drill::OnMenuGone();
@@ -586,9 +607,9 @@ void OnMenuTick(void* menu, void* switcher) {
         }
     }
 
-    // What is still polled on the LBUTTON edges: the grip's drag, the tabs, the filters and the rows. Back and the action
-    // bar are real UButtons and take their own clicks (BindEvents). A tab, a checkbox and a row are clicked on the release
-    // edge, so the screen is never pulled out from under a control that never saw its release.
+    // What is still polled on the LBUTTON edges: the grip's drag, the filters and the rows. Back, the action bar and the tabs
+    // are real UButtons and take their own clicks (BindEvents). A checkbox and a row are clicked on the release edge, so the
+    // screen is never pulled out from under a control that never saw its release.
     {
         const bool down = ui::native_pointer::LeftDown();   // the OS button, or a drill's posted one
         if (!g_lmbPrimed) { g_lmbPrimed = true; g_prevLmb = down; }
@@ -616,21 +637,6 @@ void OnMenuTick(void* menu, void* switcher) {
             }
         }
         if (releaseEdge && (held || coop::input::input_owner::IsForeground())) {
-            // A tab: another master's list is fetched now, not at the next 5 s tick, and the
-            // emptied list and the panes repaint this tick, so the switch is visible at once.
-            bool switched = false;
-            if (ui::server_browser_tabs::OnReleaseEdge(switched)) {
-                if (switched) {
-                    g_lastRefreshMs = ::GetTickCount64();
-                    sm::Refresh();
-                    SyncRows();
-                    char notice[256];
-                    l10n::Fmt(notice, sizeof(notice), l10n::T("Showing the %s server list."),
-                              l10n::Tc("master tab", coop::net::master_slots::Selected().label.c_str()));
-                    panels::SetNotice(notice);
-                }
-                return;
-            }
             // A checkbox: the list changes this tick, from the rows already fetched.
             bool filterChanged = false;
             if (ui::server_browser_filter::OnReleaseEdge(filterChanged)) {
@@ -646,7 +652,6 @@ void OnMenuTick(void* menu, void* switcher) {
     }
 
     rows::UpdateHover();
-    ui::server_browser_tabs::UpdateHover();
     ui::server_browser_filter::UpdateHover();
     g_fit.Tick(g_frame, g_backBtn, "master tabs, list, actions, Back");   // after a showing only
 

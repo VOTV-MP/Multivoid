@@ -9,10 +9,12 @@
 // because a lobby id is per master and the rows are the same shape on every tab; so a switch
 // always fetches, since the rows it showed were the other master's. The skin is the list rows'
 // own, the kit's selectable skin (native_screen.h): selection is the FILL, hover the frame and the
-// TEXT colour, and a selected tab is never lit by the pointer. Hit-tested by geometry, since these
-// are hand-built images. Game thread only.
+// TEXT colour, and a selected tab is never lit by the pointer. Each tab is a flat UButton round its
+// frame, whose click and hover events the screen binds (ue_wrap/engine/widget_click). Game thread only.
 
 #pragma once
+
+#include "ue_wrap/engine/widget_click.h"
 
 namespace ui::server_browser_tabs {
 
@@ -20,23 +22,26 @@ namespace ui::server_browser_tabs {
 // be built: the caller fails the screen rather than showing a list with no way to change it.
 bool Build(void* parent);
 
-// The menu instance died and took the widgets with it.
+// The menu instance died and took the widgets with it: their event rows are dropped too.
 void Forget();
 
-// Repaint every tab (a screen just shown). A pointer move or a click repaints only the tabs whose
-// look changed, by itself.
+// Repaint every tab (a screen just shown). A hover or a click repaints only the tabs whose look
+// changed, by itself.
 void Sync();
 
-// Re-evaluate the hover. Only when the pointer moved (plus one settling pass after): resolving the
-// cursor into widget space reaches an object-array walk.
-void UpdateHover();
+// Binds every tab's OnHovered and OnUnhovered, which light the tab under the pointer. False when
+// there are no tabs or a bind was refused.
+bool BindHover();
 
-// A left-button release on the browser: if it landed on a tab, that master becomes the chosen one
-// and true comes back, with `switched` saying whether the list changed. The caller stops routing
-// the click and, on a switch, refetches and repaints.
-bool OnReleaseEdge(bool& switched);
+// Binds every tab's OnClicked to `onClicked`, which hands the button it was raised on to Choose.
+bool BindClicked(ue_wrap::widget_click::Handler onClicked);
 
-// For the self-check to aim at: how many tabs there are, and tab `i`'s hit target.
+// The click on `widget`: if it is a tab's button, that master becomes the chosen one and the tab
+// repaints. True when the chosen master changed, and the caller then refetches and repaints; false
+// for a click on the tab already chosen and for a widget that is no tab's.
+bool Choose(void* widget);
+
+// For the self-check and the drill to aim at: how many tabs there are, and tab `i`'s button.
 int   Count();
 void* Tab(int i);
 
