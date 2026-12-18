@@ -15,6 +15,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_1
     src/ue_wrap/core/reflection_call.cpp
     src/ue_wrap/core/uobject_listeners.cpp
     src/ue_wrap/core/object_index.cpp
+    src/ue_wrap/core/object_index_selftest.cpp
     src/ue_wrap/core/class_cache.cpp
     src/ue_wrap/core/class_reask.cpp
     src/ue_wrap/core/class_ready.cpp
