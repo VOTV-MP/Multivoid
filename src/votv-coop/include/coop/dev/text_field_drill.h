@@ -13,7 +13,6 @@
 // Red arms: `text_field_commit_off` leaves OnTextCommitted unbound (enter FAILs); `text_field_escape_take_off` leaves the
 // Escape press unrecorded, so the screen closes on its release (escape FAILs); `input_screens_bind_off` leaves the Back
 // and OK buttons' clicks unbound (ok FAILs); `input_screens_tab_off` leaves the Tab release unacted on (tab FAILs).
-// DEV-ONLY.
 
 #pragma once
 
