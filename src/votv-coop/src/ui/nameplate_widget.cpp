@@ -10,7 +10,6 @@
 #include "ui/link_format.h"
 #include "ui/multiplayer_menu.h"
 #include "ui/native_screen.h"
-#include "ui/scale.h"
 
 #include "ue_wrap/core/gc_pin.h"
 #include "ue_wrap/core/log.h"
@@ -47,8 +46,9 @@ constexpr int kViewportZ = 200;
 // ESlateVisibility: Collapsed takes no room and draws nothing; HitTestInvisible draws and never takes a click.
 constexpr uint8_t kCollapsed = 1, kVisible = 3;
 
-// The base text size in px at 1080p, and the bar's size in the same units: what the ImGui plate drew at distance scale 1.
-constexpr float kNickPx = 16.f;
+// The text size and the bar's size in Slate units: the viewport's DPI scale turns them into pixels once, so no resolution
+// factor of ours is applied on top. The margin is in window pixels, like the positions it clamps.
+constexpr int kNickPx = 16;
 constexpr float kBarW = 44.f, kBarH = 5.f;
 constexpr float kMarginPx = 6.f;
 // A head this close to a viewport edge may push the plate past it, so its size is asked of Slate; elsewhere it is not.
@@ -62,7 +62,6 @@ struct Plate {
     void* badge = nullptr;
     void* bar = nullptr;
     int32_t idx = -1;                       // the root's slot in the object array, for the liveness read
-    int px = 0;                             // the text size it was built at
     bool inViewport = false;
     uint8_t vis = 0xFF;                     // the visibility last written; 0xFF = none yet
     float scale = -1.f, opacity = -1.f;     // the render scale and opacity last written
@@ -78,8 +77,6 @@ struct Plate {
 Plate g_plates[kMaxSlots];
 coop::nameplate::Snapshot g_snap;           // game thread only: too large to sit on the stack every tick
 void* g_world = nullptr;                    // the world the plates were built in (an identity, never dereferenced)
-
-int FontPx() { return std::max(1, static_cast<int>(std::lround(ui::scale::S(kNickPx)))); }
 
 // A plate's widget is gone from the engine's side or kept: forget it. The unpin is unconditional (gc_pin.h), and no call is
 // made on the widget, which may be dead.
@@ -102,10 +99,10 @@ bool PutOnViewport(void* root) {
 }
 
 // A text block of the plate: styled as the game's own labels, outlined, in `row`.
-void* AddLabel(void* row, void* tree, int px, const FLinearColor& colour) {
+void* AddLabel(void* row, void* tree, const FLinearColor& colour) {
     void* const tb = NS::Spawn(P::name::TextBlockClass, tree);
     if (!tb) return nullptr;
-    U::StyleTextBlock(tb, px, colour, NS::kJustCenter);
+    U::StyleTextBlock(tb, kNickPx, colour, NS::kJustCenter);
     U::SetTextOutline(tb, 1, FLinearColor{0.f, 0.f, 0.f, 1.f});
     E::SetWidgetText(tb, L"");
     return U::AddChild(row, tb) ? tb : nullptr;
@@ -113,7 +110,7 @@ void* AddLabel(void* row, void* tree, int px, const FLinearColor& colour) {
 
 // UserWidget > VerticalBox > [HorizontalBox: nick, ping, badge] + [SizeBox: ProgressBar]. False, with nothing kept, when a part
 // does not build or attach.
-bool Build(Plate& p, int px) {
+bool Build(Plate& p) {
     void* const outer = E::GetWorldContext();   // the GameInstance: the widget outlives no world, but is no world's child
     void* const root = outer ? NS::Spawn(P::name::UserWidgetClass, outer) : nullptr;
     void* const tree = root ? NS::Spawn(P::name::WidgetTreeClass, root) : nullptr;
@@ -130,11 +127,11 @@ bool Build(Plate& p, int px) {
     *reinterpret_cast<void**>(static_cast<uint8_t*>(root) + P::off::UUserWidget_WidgetTree) = tree;
     *reinterpret_cast<void**>(static_cast<uint8_t*>(tree) + P::off::UWidgetTree_RootWidget) = vbox;
 
-    void* const nick = AddLabel(row, tree, px, NS::Text());
-    void* const ping = AddLabel(row, tree, px, NS::Text());
-    void* const badge = AddLabel(row, tree, px, NS::Text());
-    U::SetSizeBoxWidth(sizeBox, ui::scale::S(kBarW));
-    U::SetSizeBoxHeight(sizeBox, ui::scale::S(kBarH));
+    void* const nick = AddLabel(row, tree, NS::Text());
+    void* const ping = AddLabel(row, tree, NS::Text());
+    void* const badge = AddLabel(row, tree, NS::Text());
+    U::SetSizeBoxWidth(sizeBox, kBarW);
+    U::SetSizeBoxHeight(sizeBox, kBarH);
     // Auto-sized slots, centred: the row hugs its text and the bar keeps its own width under it.
     const bool attached = nick && ping && badge && U::SetContent(sizeBox, bar) &&
                           NS::AddVFill(vbox, row, 0.f, NS::kCenter, NS::kFill) && NS::AddVFill(vbox, sizeBox, 0.f, NS::kCenter, NS::kFill);
@@ -155,7 +152,6 @@ bool Build(Plate& p, int px) {
     p.badge = badge;
     p.bar = bar;
     p.idx = R::InternalIndexOf(root);
-    p.px = px;
     p.inViewport = true;
     p.vis = kCollapsed;
     p.pin.Pin(root);
@@ -271,7 +267,7 @@ void Apply(Plate& p, const coop::nameplate::Plate& pl) {
 // Keeps the whole plate on the screen, as the overlay's did: a peer whose head sits past an edge still shows its label at
 // the edge. The plate's size is Slate's last arranged one, asked only when the head is near an edge.
 void Clamp(const Plate& p, float& x, float& y, const FVector2D& viewport) {
-    const float m = ui::scale::S(kMarginPx);
+    const float m = kMarginPx;
     const bool nearEdge = x < kEdgeBandPx || x > viewport.X - kEdgeBandPx || y < kEdgeBandPx || y > viewport.Y - kEdgeBandPx;
     if (!nearEdge) return;
     FVector2D topLeft{}, size{};
@@ -327,14 +323,8 @@ void Tick() {
             continue;
         }
         if (!p.root) {
-            const int px = FontPx();
-            if (!world || !Build(p, px)) { Forget(p); continue; }
+            if (!world || !Build(p)) { Forget(p); continue; }
             g_world = world;
-        } else if (p.px != FontPx()) {
-            // The size pref moved: the text is baked into Slate at build, so the plate is built again at the new size.
-            E::RemoveWidgetFromViewport(p.root);
-            Forget(p);
-            if (!world || !Build(p, FontPx())) { Forget(p); continue; }
         }
         if (!p.inViewport) {
             PutOnViewport(p.root);
