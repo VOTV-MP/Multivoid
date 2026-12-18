@@ -356,6 +356,18 @@ void Tick(void* menu, bool shown) {
         // pointer that is on the row (the aim confirmed it) and raises no hover is a button the list's scroll box never
         // delivered to, which is no verdict on the click, so this wait ends INVALID at its bound and names it.
         if (Rows::HoveredRow() != kRowPressed) return;
+        {
+            // A refresh between the start and the hover may have reordered the list: the lobby the press is judged against
+            // is the one the row under the pointer shows now.
+            const std::string now = Rows::RowId(kRowPressed);
+            if (now.empty()) {
+                Finish(RV::Outcome::Fail, "the second row carries no lobby");
+                return;
+            }
+            if (now != g_rowId)
+                UE_LOGI("browser-filter: row -- the second row now shows lobby %s (was %s)", now.c_str(), g_rowId.c_str());
+            g_rowId = now;
+        }
         Go(Step::Down);
         return;
 
