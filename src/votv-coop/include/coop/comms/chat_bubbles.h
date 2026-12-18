@@ -3,7 +3,7 @@
 // Gameplay layer (principle 7), pure data like chat_feed: chat_sync feeds the LAST chat
 // message per sender slot in here (game thread, right next to its PushChat calls);
 // coop::nameplate's Update() reads the current bubble and fade for each slot into the Plate
-// snapshot; ui::hud draws it above the nameplate. A bubble rides the nameplate anchor BY
+// snapshot; ui::nameplate_bubble draws it above the nameplate. A bubble rides the nameplate anchor BY
 // DESIGN: a peer that hid its plate shows no bubble either -- the whole overhead unit is one
 // privacy surface. Self never renders (you have no puppet of yourself).
 //

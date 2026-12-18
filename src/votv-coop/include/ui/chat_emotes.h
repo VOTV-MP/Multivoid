@@ -43,15 +43,11 @@ struct RichRow {
 };
 
 // A line carries inline emoji and the [shake] and [rainbow] effects (coop/comms/chat_rich). The effects
-// draw a character at a time, five draws each, so a frame animates at most this many characters on each
-// surface that draws a rich row, and draws the rest of an animated run still. Each surface has its own
-// budget, so the frame's cost is bounded by their sum and one surface never stills another's effects.
+// draw a character at a time, five draws each, so a frame animates at most this many characters of the chat
+// feed, and draws the rest of an animated run still.
 inline constexpr unsigned kAnimGlyphBudget = 96;
 
-// The surfaces that draw rich rows: the chat feed, and the overhead bubbles of every peer together.
-enum class Surface : uint8_t { ChatLog, Bubbles };
-
-// One surface's account for one frame: characters animated so far, and whether a run was drawn still
+// The feed's account for one frame: characters animated so far, and whether a run was drawn still
 // because the budget was spent. `unlimited` is the dev row chat_view_nobudget: no animation budget.
 struct AnimBudget {
     unsigned drawn = 0;
@@ -59,8 +55,8 @@ struct AnimBudget {
     bool unlimited = false;
 };
 
-// The surface's account for the current frame, zeroed when a new ImGui frame has begun. Render thread only.
-AnimBudget& FrameAnimBudget(Surface surface);
+// The feed's account for the current frame, zeroed when a new ImGui frame has begun. Render thread only.
+AnimBudget& FrameAnimBudget();
 
 // Loading: the atlas is not up yet (extracting, uploading, or waiting out a retry). Ready: every lookup
 // below answers. Off: the extraction or the upload failed on every bounded attempt and is not tried again
@@ -102,8 +98,7 @@ void Draw(ImDrawList* dl,
 
 // Wrap a UTF-8 line into at most `maxRows` rows (`outRows` is cleared first): the parsed segments flow
 // left to right, an emote taking `emoteAdvancePx` and text breaking at the font's word-wrap positions.
-// `nickBegin`/`nickLen` mark the speaker's nick span, which must already fit the line. `plainText` reads
-// the whole line as one run of plain text: no tags, no emotes (the dev red chat_bubble_rich_off).
+// `nickBegin`/`nickLen` mark the speaker's nick span, which must already fit the line.
 void WrapRichText(std::string_view line,
                   size_t nickBegin,
                   size_t nickLen,
@@ -112,12 +107,10 @@ void WrapRichText(std::string_view line,
                   float wrapW,
                   float emoteAdvancePx,
                   int maxRows,
-                  std::vector<RichRow>& outRows,
-                  bool plainText = false);
+                  std::vector<RichRow>& outRows);
 
-// Draw one wrapped row with its top-left at `pos`. `scaleMul` scales text, emotes and advances uniformly
-// without re-wrapping (distance and pop-in scaling on an overhead bubble). Animated characters take their
-// share of `budget`; `animCharIdx` carries the effect phase across the rows of one block.
+// Draw one wrapped row with its top-left at `pos`. Animated characters take their share of `budget`;
+// `animCharIdx` carries the effect phase across the rows of one block.
 void DrawRichRow(ImDrawList* dl,
                  const RichRow& row,
                  ImFont* font,
@@ -134,7 +127,6 @@ void DrawRichRow(ImDrawList* dl,
                  double timeSec,
                  float shakeAmpPx,
                  AnimBudget& budget,
-                 int& animCharIdx,
-                 float scaleMul = 1.f);
+                 int& animCharIdx);
 
 }  // namespace ui::chat_emotes

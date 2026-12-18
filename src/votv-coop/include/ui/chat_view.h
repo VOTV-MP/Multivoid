@@ -1,6 +1,6 @@
 // ui/chat_view.h -- the chat surface: the passive feed AND the T-activated history reveal
-// (render thread, ImGui). hud.cpp keeps the stateless passive overlays (the bubble over a
-// nameplate, object and bone ESP, the voice badge).
+// (render thread, ImGui). hud.cpp keeps the stateless passive overlays (object and bone
+// ESP, the voice badge).
 //
 // TWO THINGS ARE DRAWN FROM ONE STORE. While chat is closed this is the feed it always was: up
 // to six live lines fading on their TTL. Pressing T ramps in the RETAINED tier as well -- the

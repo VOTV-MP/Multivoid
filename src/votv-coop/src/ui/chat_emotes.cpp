@@ -192,22 +192,18 @@ void DrawTextOutlined(ImDrawList* dl, ImFont* font, float px, ImVec2 pos,
 
 }  // namespace
 
-AnimBudget& FrameAnimBudget(Surface surface) {
-    struct Slot {
-        AnimBudget budget;
-        int frame = -1;
-    };
-    static Slot slots[2];
-    // Dev red (chat_view_nobudget): every surface's per-frame animation budget is lifted.
+AnimBudget& FrameAnimBudget() {
+    static AnimBudget budget;
+    static int frame = -1;
+    // Dev red (chat_view_nobudget): the per-frame animation budget is lifted.
     static const bool noBudget = coop::config::ResolveFlag(::coop::config_registry::rows::chat_view_nobudget);
-    Slot& s = slots[surface == Surface::ChatLog ? 0 : 1];
     const int now = ImGui::GetFrameCount();
-    if (now != s.frame) {
-        s.frame = now;
-        s.budget = AnimBudget{};
-        s.budget.unlimited = noBudget;
+    if (now != frame) {
+        frame = now;
+        budget = AnimBudget{};
+        budget.unlimited = noBudget;
     }
-    return s.budget;
+    return budget;
 }
 
 void EnsureLoaded() {
@@ -301,19 +297,12 @@ void WrapRichText(std::string_view line,
                   float wrapW,
                   float emoteAdvancePx,
                   int maxRows,
-                  std::vector<RichRow>& outRows,
-                  bool plainText) {
+                  std::vector<RichRow>& outRows) {
     outRows.clear();
     if (!font || maxRows <= 0) return;
 
-    std::vector<coop::chat_rich::Segment> segs;
-    if (plainText) {
-        coop::chat_rich::Segment whole;
-        whole.text.assign(line);
-        segs.push_back(std::move(whole));
-    } else {
-        segs = coop::chat_rich::Parse(line, nickBegin, nickLen, &HasEmoteCb, nullptr);
-    }
+    const std::vector<coop::chat_rich::Segment> segs =
+        coop::chat_rich::Parse(line, nickBegin, nickLen, &HasEmoteCb, nullptr);
     const float scale = px / font->LegacySize;
 
     RichRow cur;
@@ -399,14 +388,9 @@ void DrawRichRow(ImDrawList* dl,
                  double timeSec,
                  float shakeAmpPx,
                  AnimBudget& budget,
-                 int& animCharIdx,
-                 float scaleMul) {
+                 int& animCharIdx) {
     if (!dl || !font) return;
 
-    const float drawPx        = px * scaleMul;
-    const float drawRowH      = rowH * scaleMul;
-    const float drawEmotePx   = emoteSizePx * scaleMul;
-    const float drawEmoteStep = emoteAdvancePx * scaleMul;
     const float t             = static_cast<float>(timeSec);
     const int   rainbowAlpha  = static_cast<int>((bodyCol >> IM_COL32_A_SHIFT) & 0xFFu);
 
@@ -417,10 +401,10 @@ void DrawRichRow(ImDrawList* dl,
         if (pc.isEmote) {
             DrawFrame df;
             if (ResolveFrame(pc.text, df)) {
-                Draw(dl, df, ImVec2(x + drawEmotePx * 0.5f, y + drawRowH * 0.5f),
-                     drawEmotePx, alpha, pc.emoteEffect, timeSec);
+                Draw(dl, df, ImVec2(x + emoteSizePx * 0.5f, y + rowH * 0.5f),
+                     emoteSizePx, alpha, pc.emoteEffect, timeSec);
             }
-            x += drawEmoteStep;
+            x += emoteAdvancePx;
             continue;
         }
 
@@ -429,8 +413,8 @@ void DrawRichRow(ImDrawList* dl,
         const char* e = b + pc.text.size();
 
         if (!pc.shake && !pc.rainbow) {
-            DrawTextOutlined(dl, font, drawPx, ImVec2(x, y), col, outlineCol, outlinePx, b, e);
-            x += pc.widthPx * scaleMul;
+            DrawTextOutlined(dl, font, px, ImVec2(x, y), col, outlineCol, outlinePx, b, e);
+            x += pc.widthPx;
             continue;
         }
 
@@ -440,8 +424,8 @@ void DrawRichRow(ImDrawList* dl,
             if (!budget.unlimited && budget.drawn >= kAnimGlyphBudget) {
                 // The frame's animation budget is spent: what is left of the piece is drawn as one still
                 // run, so a line of effects costs a bounded number of draws however long it is.
-                DrawTextOutlined(dl, font, drawPx, ImVec2(x, y), col, outlineCol, outlinePx, gp, e);
-                for (size_t k = gi; k < pc.glyphWidth.size(); ++k) x += pc.glyphWidth[k] * scaleMul;
+                DrawTextOutlined(dl, font, px, ImVec2(x, y), col, outlineCol, outlinePx, gp, e);
+                for (size_t k = gi; k < pc.glyphWidth.size(); ++k) x += pc.glyphWidth[k];
                 budget.capped = true;
                 break;
             }
@@ -461,8 +445,8 @@ void DrawRichRow(ImDrawList* dl,
                                 static_cast<int>(gg * 255.f),
                                 static_cast<int>(bb * 255.f), rainbowAlpha);
             }
-            DrawTextOutlined(dl, font, drawPx, ImVec2(x + dx, y + dy), gCol, outlineCol, outlinePx, gp, gn);
-            x += pc.glyphWidth[gi] * scaleMul;
+            DrawTextOutlined(dl, font, px, ImVec2(x + dx, y + dy), gCol, outlineCol, outlinePx, gp, gn);
+            x += pc.glyphWidth[gi];
             gp = gn;
             ++gi;
             ++animCharIdx;

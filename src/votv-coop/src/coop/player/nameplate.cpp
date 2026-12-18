@@ -29,8 +29,8 @@ namespace E = ue_wrap::engine;
 namespace {
 
 // Published snapshot (written by Update on the game thread, read by ui::nameplate_widget on
-// the game thread and by ui::hud's bubble on the render thread). g_count mirrors g_snap.count as a lock-free HasAny() fast-path so
-// the overlay's per-frame "should I draw the HUD?" check never takes the mutex.
+// the game thread, with the bubble inside it). g_count mirrors g_snap.count as a lock-free HasAny() fast-path so
+// the HUD's per-frame voice-badge check never takes the mutex.
 std::mutex        g_mu;
 Snapshot          g_snap;
 std::atomic<int>  g_count{0};

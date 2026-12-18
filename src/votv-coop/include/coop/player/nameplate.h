@@ -9,8 +9,7 @@
 // head world point to viewport-pixel screen coords via the local player's
 // PlayerController (engine::ProjectWorldToScreen -- a UFunction, so game thread)
 // and publishes a thread-safe POD snapshot. ui::nameplate_widget::Tick reads it on the game
-// thread and writes the plate's widgets; the chat bubble over it is still drawn on the
-// RENDER thread by ui::hud, which copies the same snapshot.
+// thread and writes the plate's widgets, and ui::nameplate_bubble the chat bubble over it.
 
 #pragma once
 

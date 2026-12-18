@@ -30,7 +30,7 @@ enum class Family : int { JetBrainsMono = 0, Roboto = 1, CascadiaCode = 2, Fixed
 inline constexpr int kFamilyCount = 4;
 
 // Nameplate base text size (px at 1080p) -- the up-close size; the plate scales
-// DOWN with distance from here (hud::kNickPx mirrors this).
+// DOWN with distance from here (ui/nameplate_widget's kNickPx mirrors this).
 inline constexpr float kNameplatePx = 16.f;
 
 // GRANULAR font roles: each on-screen surface picks its OWN family, so chat, the net-stats widget,
