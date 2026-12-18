@@ -204,6 +204,48 @@ bool RunSelftest() {
         g_loadWaiting.swap(savedWaiting);
     }
 
+    // The unlist announce, on fake listings: a listener hears the listing's identity once at the unlisting, with the listing
+    // already gone from the index; the older of two listings of one address is told from the newer by that identity; a slot
+    // that lists nothing announces nothing.
+    {
+        static int      heard = 0;
+        static void*    heardCls = nullptr;
+        static uint64_t heardId = 0, heardNow = 0;
+        static char     ctxU;
+        struct Fake {
+            static void Unlisted(void*, void* cls, uint64_t id) {
+                ++heard;
+                heardCls = cls;
+                heardId = id;
+                heardNow = ClassListingId(cls);
+            }
+        };
+        const Listener lu{&ctxU, nullptr, nullptr, nullptr, nullptr, nullptr, &Fake::Unlisted};
+        const size_t listenersBefore = g_listeners.size();
+
+        ok(AddListener(lu), "a listener with only the unlist callback is accepted");
+        ListClassNamed(kSlotA, a, name);
+        const uint64_t listed = ClassListingId(a);
+        UnlistClassName(kSlotA);
+        ok(heard == 1 && heardCls == a && heardId == listed && heardId != 0,
+           "an unlisting is announced once, with the class and the id its listing had");
+        ok(heardNow == 0, "the listing is already gone from the index when the announce runs");
+        UnlistClassName(kSlotA);
+        ok(heard == 1, "a slot that lists nothing announces nothing");
+
+        ListClassNamed(kSlotA, a, name);
+        const uint64_t older = ClassListingId(a);
+        ListClassNamed(kSlotA2, a, name);
+        const uint64_t newer = ClassListingId(a);
+        UnlistClassName(kSlotA);
+        ok(heard == 2 && heardId == older && heardNow == newer && older != newer,
+           "the older listing of an address is announced under its own id, and the newer one still answers");
+        UnlistClassName(kSlotA2);
+        ok(heard == 3 && heardId == newer && heardNow == 0, "the newer listing is announced under its own id");
+
+        ok(RemoveListener(lu) && g_listeners.size() == listenersBefore, "the unlist check leaves no listener behind");
+    }
+
     // Nothing of the fakes stays: the log is append-only for every other reader, and nothing has read the
     // entries added here, so they are cut off again. The unlist number stays moved, as after any unlisting.
     g_classLog.resize(logBefore);

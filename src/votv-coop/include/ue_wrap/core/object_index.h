@@ -49,6 +49,11 @@ using ClassFn    = void (*)(void* ctx, void* cls, void* anyInstance);
 // Game thread; the callback must not create or destroy objects.
 size_t ForEachInstance(void* cls, InstanceFn fn, void* ctx);
 
+// The default object of `cls`: the listed instance of exactly `cls` named Default__*, found through the index and never by a
+// walk of the object array. Null when the index lists none (the class has no default object yet, or its birth has not drained).
+// Game thread.
+void* DefaultObjectOf(void* cls);
+
 // Every class with at least one such instance, with one of them. Same contract.
 size_t ForEachClass(ClassFn fn, void* ctx);
 
@@ -131,6 +136,13 @@ struct Listener {
     // the script gate nor ProcessEvent sees), so the index looks at the listings still waiting once per drain, and only while
     // there are any. MTA's model streaming is a pulse check too (CStreamingSA.cpp, HasModelLoaded).
     void (*OnClassLoaded)(void* ctx, void* cls) = nullptr;
+    // Once when a listed class object is unlisted (its listing ends: the class unloaded, or its slot reused), with the
+    // listing's identity, the number ClassListingId answered while it was listed. The listing is already gone when the
+    // callback runs, so ClassListingId(cls) answers 0 (or a newer listing's id at the same address): the holder of what it
+    // derived from the class compares `listingId` with the one it stored. Never read through `cls`; the class is freed or
+    // about to be. Delivered in the drain that applies the death, in registration order, even for a listing that was never
+    // announced loaded. A holder drops what it took from the class here, and takes it again when the next listing is announced.
+    void (*OnClassUnlisted)(void* ctx, void* cls, uint64_t listingId) = nullptr;
 };
 // A late add is one walk of the listed classes on the game thread.
 bool AddListener(const Listener& l);

@@ -48,7 +48,7 @@ std::vector<size_t>                      g_loadWaiting;
 // (as the engine compares names), when it links and dropped when it unlinks: a class loaded with no instance is
 // found as surely as one with many, and a class never loaded answers null in one lookup, where
 // reflection::FindClass walks the whole array on every miss.
-std::unordered_map<std::wstring, std::vector<int32_t>, NameHash, NameEq> g_classSlotsByName; // name -> class-object slots
+std::unordered_map<std::wstring, std::vector<int32_t>, ClassNameHash, ClassNameEq> g_classSlotsByName; // name -> class-object slots
 std::unordered_map<int32_t, std::wstring>                             g_classNameBySlot;   // the key each listed slot is under
 }  // namespace detail
 
@@ -134,8 +134,12 @@ void UnlistClassName(int32_t index) {
     const auto k = g_classNameBySlot.find(index);
     if (k == g_classNameBySlot.end()) return;
     ++g_classUnlistVersion;
+    void*    unlistedCls = nullptr;
+    uint64_t unlistedId = 0;
     const auto pos = g_classLogPosBySlot.find(index);
     if (pos != g_classLogPosBySlot.end()) {
+        unlistedCls = g_classLog[pos->second].obj;
+        unlistedId = static_cast<uint64_t>(pos->second) + 1;
         // The by-address entry goes only while it is still this listing's: a later listing of the same address
         // owns it.
         const auto byObj = g_classLogPosByObj.find(g_classLog[pos->second].obj);
@@ -151,6 +155,8 @@ void UnlistClassName(int32_t index) {
         if (v.empty()) g_classSlotsByName.erase(it);
     }
     g_classNameBySlot.erase(k);
+    // The listing is gone from every table by now, so a listener that asks the index meets the class unlisted.
+    if (unlistedId != 0) NotifyClassUnlisted(unlistedCls, unlistedId);
 }
 
 }  // namespace detail
@@ -229,6 +235,10 @@ void NotifyClassGone(void* cls) {
     for (size_t i = 0; i < g_listeners.size(); ++i)
         if (g_listeners[i].OnClassGone) g_listeners[i].OnClassGone(g_listeners[i].ctx, cls);
 }
+void NotifyClassUnlisted(void* cls, uint64_t listingId) {
+    for (size_t i = 0; i < g_listeners.size(); ++i)
+        if (g_listeners[i].OnClassUnlisted) g_listeners[i].OnClassUnlisted(g_listeners[i].ctx, cls, listingId);
+}
 }  // namespace detail
 
 namespace {
@@ -252,7 +262,8 @@ Tenant TenantOf(int32_t index, void* obj, void* cls) {
 
 bool SameListener(const Listener& a, const Listener& b) {
     return a.ctx == b.ctx && a.OnCreated == b.OnCreated && a.OnDeleted == b.OnDeleted &&
-           a.OnClassAppeared == b.OnClassAppeared && a.OnClassGone == b.OnClassGone && a.OnClassLoaded == b.OnClassLoaded;
+           a.OnClassAppeared == b.OnClassAppeared && a.OnClassGone == b.OnClassGone && a.OnClassLoaded == b.OnClassLoaded &&
+           a.OnClassUnlisted == b.OnClassUnlisted;
 }
 
 }  // namespace
@@ -472,7 +483,8 @@ void ReplayClassesTo(const Listener& l) {
 
 bool AddListener(const Listener& l) {
     UE_ASSERT_GAME_THREAD("object_index::AddListener");
-    if (!l.OnCreated && !l.OnDeleted && !l.OnClassAppeared && !l.OnClassGone && !l.OnClassLoaded) return false;
+    if (!l.OnCreated && !l.OnDeleted && !l.OnClassAppeared && !l.OnClassGone && !l.OnClassLoaded && !l.OnClassUnlisted)
+        return false;
     if (g_draining) return false;   // the drain walks the list by position
     for (size_t i = 0; i < g_listeners.size(); ++i)
         if (SameListener(g_listeners[i], l)) return true;  // registered already
@@ -528,6 +540,19 @@ size_t ForEachInstance(void* cls, InstanceFn fn, void* ctx) {
         i = next;
     }
     return n;
+}
+
+namespace {
+void OnDefaultCandidate(void* ctx, void* obj, int32_t) {
+    void*& found = *static_cast<void**>(ctx);
+    if (!found && R::NameStartsWith(R::NameOf(obj), L"Default__")) found = obj;
+}
+}  // namespace
+
+void* DefaultObjectOf(void* cls) {
+    void* found = nullptr;
+    ForEachInstance(cls, &OnDefaultCandidate, &found);
+    return found;
 }
 
 size_t ForEachClass(ClassFn fn, void* ctx) {
