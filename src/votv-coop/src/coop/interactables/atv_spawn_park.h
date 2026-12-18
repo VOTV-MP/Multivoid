@@ -3,7 +3,7 @@
 // The host sends an ATV's spawn only to a world-ready slot and re-sends every ATV it holds at each world-ready
 // announce, so an arrival in a world since left is answered by that replay. What the replay cannot answer is an
 // arrival landing in THIS world while it is not ready for it -- a post-snapshot sweep re-arming the load probe, the ATV
-// wrapper, the name library or the game's key map not resolved yet -- which would otherwise be dropped for good, the
+// wrapper or the game's key map not resolved yet -- which would otherwise be dropped for good, the
 // pose stream only moving an ATV that exists. Such an arrival is parked here, stamped with the world it arrived in,
 // and handed back once the world reads ready; a world change drops it, the new world's replay bringing it again. A
 // key holds one entry: the host's last word on it, a spawn (with its payload) or a destroy (the key alone). An
@@ -33,8 +33,7 @@ void HoldForDrill(const std::wstring& key);
 void Discard(const std::wstring& key);
 // Tick, inside a gameplay world: apply the host's pending set when its world is ready, then hand each parked
 // arrival back to ResolveSpawn / OnAtvDestroy, which park it again while the world is still not ready. A half-second
-// poll of that readiness. The name library is asked once per poll: while it is unresolved every parked arrival
-// stays parked without re-entering the handlers, and the miss is held until the poll after a world change.
+// poll of that readiness.
 void DrainReady();
 void Clear();
 // The arrivals parked now. For the ATV spawn drill.
