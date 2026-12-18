@@ -15,7 +15,9 @@
 #include "ue_wrap/engine/engine.h"
 
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/world/world_singleton.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -202,6 +204,7 @@ PawnInertResult MakePawnInert(void* deferredPawn) {
 }
 
 bool DestroyActor(void* actor) {
+    UE_ASSERT(!object_index::InDrain());
     if (!actor || !ResolvePawnFns()) return false;
     ParamFrame f(g_destroyActorFn);  // K2_DestroyActor: no params
     return Call(actor, f);

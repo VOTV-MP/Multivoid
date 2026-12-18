@@ -452,6 +452,8 @@ size_t DrainWith(size_t budget) {
 }
 }  // namespace
 
+bool InDrain() { return g_draining; }
+
 size_t Drain() {
     UE_ASSERT_GAME_THREAD("object_index::Drain");
     return DrainWith(kMaxAppliedPerDrain);

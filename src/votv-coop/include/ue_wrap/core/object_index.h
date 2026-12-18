@@ -35,6 +35,11 @@ size_t Drain();
 
 bool IsSeeded();
 
+// True while the drain's callbacks run (a listener's OnClassLoaded, a class_ready `ready`): the engine's object array is
+// being walked, so a callback there may read and may not create or destroy an object; it posts the work to the game thread
+// instead. engine::DestroyActor and the spawn wrappers assert it false. Game thread.
+bool InDrain();
+
 // The events the last drain took from the engine's notifications and left for the next, being over
 // its budget: zero when, as of that drain, the index held every birth and death the engine had
 // announced. After a level load it stays above zero for a few batches, and an object born in the

@@ -4,6 +4,7 @@
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/world/world_singleton.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -204,6 +205,7 @@ bool ResolveActorFns() {
 
 void* SpawnActor(void* actorClass, const FVector& location, bool inertPawn, BeforeFinishFn beforeFinish,
                  void* ctx) {
+    UE_ASSERT(!object_index::InDrain());
     if (!actorClass) return nullptr;
     if (!ResolveSpawn()) {
         UE_LOGE("engine: SpawnActor unresolved (cdo=%p begin=%p finish=%p)",
@@ -288,6 +290,7 @@ FTransform MakeTransform(const FVector& location, const FRotator& rotation) {
 
 void* BeginDeferredSpawn(void* actorClass, const FVector& location, const FRotator& rotation, uint8_t collision,
                          const FVector* scale) {
+    UE_ASSERT(!object_index::InDrain());
     if (!actorClass) return nullptr;
     if (!ResolveSpawn()) {
         UE_LOGE("engine: BeginDeferredSpawn unresolved (cdo=%p begin=%p)",
@@ -310,6 +313,7 @@ void* BeginDeferredSpawn(void* actorClass, const FVector& location, const FRotat
 }
 
 bool FinishDeferredSpawn(void* actor, const FVector& location, const FRotator& rotation, const FVector* scale) {
+    UE_ASSERT(!object_index::InDrain());
     if (!actor || !ResolveSpawn()) return false;
     FTransform xform = MakeTransform(location, rotation);
     if (scale) { xform.SX = scale->X; xform.SY = scale->Y; xform.SZ = scale->Z; }

@@ -72,3 +72,17 @@ unsigned long CurrentThreadId();
             UE_WRAP_DEBUG_BREAK();                                             \
         }                                                                      \
     } while (0)
+
+// UE_ASSERT(cond) -- the same tripwire for a plain condition: a false `cond` logs one ERROR naming the expression, the
+// file and the line (at most kMaxFiresPerSite per site) and breaks in DEBUG builds only; behaviour is unchanged. Must be a
+// STATEMENT. Cost when `cond` holds: the condition.
+#define UE_ASSERT(cond)                                                        \
+    do {                                                                       \
+        if (!(cond)) {                                                         \
+            static ::std::atomic<int> s_assertFires{0};                        \
+            if (s_assertFires.fetch_add(1, ::std::memory_order_relaxed) <      \
+                ::ue_wrap::hot_path::kMaxFiresPerSite)                         \
+                UE_LOGE("UE_ASSERT failed: %s (%s:%d)", #cond, __FILE__, __LINE__); \
+            UE_WRAP_DEBUG_BREAK();                                             \
+        }                                                                      \
+    } while (0)
