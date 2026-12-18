@@ -1,13 +1,13 @@
 // coop/player/hand_record_sync.cpp -- see coop/player/hand_record_sync.h.
 
 #include "coop/player/hand_record_sync.h"
+#include "hand_record_park.h"  // src-local: what the lane shares with the park
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/items/item_contents.h"
 #include "coop/items/save_record_wire.h"
 #include "coop/net/blob_chunks.h"
-#include "coop/net/intent_bucket.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -21,9 +21,7 @@
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/actors/save_record.h"
 #include "ue_wrap/core/cached_obj_ref.h"
-#include "ue_wrap/core/class_resolve.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/facts/function_row.h"
@@ -31,7 +29,6 @@
 #include <array>
 #include <string>
 #include <chrono>
-#include <cmath>
 #include <cstdio>
 #include <cstdint>
 #include <vector>
@@ -44,7 +41,6 @@ namespace R  = ue_wrap::reflection;
 namespace SR = ue_wrap::save_record;
 namespace sg = ue_wrap::script_gate;
 namespace CI = ue_wrap::container_inventory;
-namespace CR = ue_wrap::class_resolve;
 namespace W  = coop::save_record_wire;
 namespace N  = coop::net;
 
@@ -52,10 +48,6 @@ namespace N  = coop::net;
 // a drop, a quick-slot switch) and writes holding_actor before it returns, so the hold is what the post sees.
 UE_FACT_FN(kRowUpdateHold, "hand_record_sync", L"mainPlayer_C", L"updateHold", Declared);
 constexpr int kTag = 0x48524355;  // 'HRCU'
-
-// A client's hand records the host judges: 4 at once, 2 a second. A record past it is not refused: the newest waits for
-// the bucket to refill (a quick hotbar scroll ends on its final state), and a sender past it only replaces its own.
-constexpr N::IntentBudget kBudget{4.0f, 2.0f};
 
 // A held item's record is its leaf state. Every honest held-can record measured 232-234 B on the rig (the can, hand,
 // joiner and forge arms); a record past the ceiling is refused whole before anything of it is decoded or relayed. A drive
@@ -106,20 +98,6 @@ coop::roster_ledger::PerSlotState<std::wstring> g_heldKey;
 // hold before it is then no key (two cans of one class swapped never pay from the first's).
 coop::roster_ledger::PerSlotState<uint32_t> g_heldKeyGen;
 
-// HOST: a client's newest record, waiting for its pacing token (raw: nothing of it is decoded before the token), and
-// then, decoded, for every class it names to load. Every name was known at the decode (a registry asset or a listed
-// class); `classLoaded` is set by the object index's OnClassLoaded and says one class has loaded since the last serve.
-struct Parked {
-    bool valid = false;
-    std::vector<uint8_t> blob;
-    bool decoded = false;
-    SR::SaveRecord rec;
-    bool waitingClasses = false;
-    bool classLoaded = false;
-};
-coop::roster_ledger::PerSlotState<Parked> g_parked;
-coop::roster_ledger::PerSlotState<coop::net::IntentBucket> g_bucket;
-
 // The owner's side: the hand changed (the hold, or its can's init) and its record is yet to be read and sent. The watch
 // is the edge; the flag is read in Tick, after the game wrote the hold.
 bool g_ownDirty = false;
@@ -139,17 +117,16 @@ coop::roster_ledger::PerSlotState<uint32_t> g_accepted;   // records the judge s
 coop::roster_ledger::PerSlotState<uint16_t> g_snapshotOwed;  // joiner slot -> the source slots whose blob its link refused
 uint32_t g_relaySkipped = 0;                              // [dev] a send the relay red arm skipped
 uint32_t g_snapshots = 0;                                 // a joiner's snapshot sent
-coop::roster_ledger::PerSlotState<uint32_t> g_replaced;   // a parked record a newer one replaced
-coop::roster_ledger::PerSlotState<uint32_t> g_parkedTotal;  // records that began to wait on a class not loaded here
-coop::roster_ledger::PerSlotState<uint32_t> g_woken;        // class-loaded announces that found a record waiting
-coop::roster_ledger::PerSlotState<uint32_t> g_idleServes;   // serves that left a waiting record parked
-bool g_wakeOff = false;   // [dev] the park drill's red arm (hand_record_park_red): the announce is counted, no record is woken
 coop::roster_ledger::PerSlotState<uint32_t> g_written;    // records written into this slot's mirror here
 coop::roster_ledger::PerSlotState<uint32_t> g_cleared;    // this slot's record cleared (the host) or taken as cleared (a peer)
 uint32_t g_indicesNeutered = 0;                           // a container record that carried a GObjStack index
 
+}  // namespace
+
+namespace detail {
+
 // `detail`, when given, says which bound; it is logged with the refusal, which a power-of-two count throttles.
-void Refuse(uint8_t sender, Refusal why, const wchar_t* cls, const char* detail = "") {
+void Refuse(uint8_t sender, Refusal why, const wchar_t* cls, const char* detail) {
     const uint32_t n = ++g_refused[sender][static_cast<int>(why)];
     // %.64ls: the class name is the sender's, up to the wire's 256 K chars.
     if ((n & (n - 1)) == 0)
@@ -157,17 +134,14 @@ void Refuse(uint8_t sender, Refusal why, const wchar_t* cls, const char* detail 
                 kRefusalName[static_cast<int>(why)], static_cast<unsigned>(sender), cls ? cls : L"", n, detail);
 }
 
-// Every number a record carries, finite: a non-finite one is refused whole, never clamped (hook_anchor's shape).
-bool RecordFinite(const SR::SaveRecord& r) {
-    for (float f : r.xform) if (!std::isfinite(f)) return false;
-    for (const auto& grp : r.floats) for (float f : grp) if (!std::isfinite(f)) return false;
-    for (const auto& grp : r.vectors) for (const auto& v : grp) for (float f : v) if (!std::isfinite(f)) return false;
-    for (const auto& grp : r.rotators) for (const auto& v : grp) for (float f : v) if (!std::isfinite(f)) return false;
-    for (const auto& grp : r.transforms) for (const auto& v : grp) for (float f : v) if (!std::isfinite(f)) return false;
-    for (const auto& s : r.signals)
-        for (float f : {s.size, s.decoded, s.downloadedAtQuality, s.locX, s.locY}) if (!std::isfinite(f)) return false;
-    return true;
+bool Decode(const std::vector<uint8_t>& blob, uint8_t& slot, SR::SaveRecord& rec) {
+    size_t o = 0;
+    return W::RdU8(blob, o, slot) && W::DeSave(blob, o, rec) && o == blob.size();
 }
+
+}  // namespace detail
+
+namespace {
 
 // Which of a record's counts or lengths is past the lane's bound, as text for the refusal's line; empty when all are
 // within: a client's refused hand has its reason said, not only its class.
@@ -227,11 +201,6 @@ std::string BoundsFault(const SR::SaveRecord& r) {
 }
 
 namespace {
-
-bool Decode(const std::vector<uint8_t>& blob, uint8_t& slot, SR::SaveRecord& rec) {
-    size_t o = 0;
-    return W::RdU8(blob, o, slot) && W::DeSave(blob, o, rec) && o == blob.size();
-}
 
 std::vector<uint8_t> Encode(uint8_t slot, const SR::SaveRecord& rec) {
     std::vector<uint8_t> blob;
@@ -308,6 +277,10 @@ void StoreAndEmit(uint8_t slot, SR::SaveRecord&& rec) {
     }
 }
 
+}  // namespace
+
+namespace detail {
+
 // HOST: a client's decoded record against the hand its owner announced and the host applied.
 void Judge(uint8_t slot, SR::SaveRecord&& rec) {
     if (!coop::hand_item::HeldClassIs(slot, rec.className.c_str())) {
@@ -324,90 +297,9 @@ void Judge(uint8_t slot, SR::SaveRecord&& rec) {
     StoreAndEmit(slot, std::move(rec));
 }
 
-// The record's shape, after its token: decode, the sender's own slot, a key, finite numbers, the bounds. A refusal is
-// counted under its own reason.
-bool DecodeAndCheck(uint8_t sender, Parked& p) {
-    uint8_t slot = 0;
-    if (!Decode(p.blob, slot, p.rec)) { Refuse(sender, Refusal::Malformed, L""); return false; }
-    p.blob = {};
-    const wchar_t* cls = p.rec.className.c_str();
-    if (slot != sender) { Refuse(sender, Refusal::WrongSlot, cls); return false; }
-    // A held item is a keyed prop: a record without its key is a can mid-construction or a forgery.
-    if (p.rec.key.empty() || p.rec.key == L"None") { Refuse(sender, Refusal::Keyless, cls); return false; }
-    if (!RecordFinite(p.rec)) { Refuse(sender, Refusal::NonFinite, cls); return false; }
-    if (const std::string why = BoundsFault(p.rec); !why.empty()) {
-        Refuse(sender, Refusal::Bounds, cls, why.c_str());
-        return false;
-    }
-    return true;
-}
+}  // namespace detail
 
-// Whether every class a record names is one this peer holds or could load (a registry asset or a listed class). A name that is
-// neither is no class here, and the record is refused at its arrival: nothing waits for a class that cannot come.
-bool AllNamesKnown(const SR::SaveRecord& r) {
-    for (const auto& group : r.classes)
-        for (const auto& leaf : group)
-            if (!leaf.empty() && !CR::KnownAsset(leaf.c_str())) return false;
-    return true;
-}
-
-// Whether every class a record names resolves, by the class index alone (a host never loads for a client's name).
-enum class Names : uint8_t { Found, Missing, Gone };
-Names ResolveNames(const SR::SaveRecord& r) {
-    Names out = Names::Found;
-    for (const auto& group : r.classes)
-        for (const auto& leaf : group) {
-            if (leaf.empty()) continue;  // a null class is no name
-            const CR::ClassState st = CR::ResolveClass(leaf.c_str(), CR::AnyFamily(), CR::Load::LookupOnly).state;
-            if (st == CR::ClassState::Refused) return Names::Gone;
-            if (st != CR::ClassState::Found) out = Names::Missing;
-        }
-    return out;
-}
-
-// HOST: the slot's parked record: once the hand state it follows is applied (the host applies a client's hand states at
-// a pace, so the one applied may be older than the one that arrived: prop_nametag waits the same way) and the sender's
-// bucket holds a token, it is decoded and checked. A class it names that no registry asset or listed class answers to is
-// refused at once; one that is a known asset not loaded yet waits for the object index's OnClassLoaded (OnClassLoadedEvent).
-void ServeParked(uint8_t slot) {
-    Parked& p = g_parked[slot];
-    if (!p.valid) return;
-    if (coop::hand_item::HandStateOwed(slot)) return;
-    if (!p.decoded) {
-        if (!g_bucket[slot].Take(kBudget, coop::net::NowMs())) return;
-        if (!DecodeAndCheck(slot, p)) { p = Parked{}; return; }
-        if (!AllNamesKnown(p.rec)) { Refuse(slot, Refusal::ClassUnknown, p.rec.className.c_str()); p = Parked{}; return; }
-        p.decoded = true;
-    }
-    if (!p.rec.classes.empty()) {
-        if (p.waitingClasses && !p.classLoaded) { ++g_idleServes[slot]; return; }
-        p.classLoaded = false;
-        const Names n = ResolveNames(p.rec);
-        if (n == Names::Gone) { Refuse(slot, Refusal::ClassUnknown, p.rec.className.c_str()); p = Parked{}; return; }
-        if (n == Names::Missing) {
-            if (!p.waitingClasses) {
-                const uint32_t parked = ++g_parkedTotal[slot];
-                UE_LOGI("hand_record: slot %u's %.64ls record is parked: it names a class not loaded here, and waits for the "
-                        "class (#%u)", static_cast<unsigned>(slot), p.rec.className.c_str(), parked);
-            }
-            p.waitingClasses = true;
-            return;
-        }
-    }
-    SR::SaveRecord rec = std::move(p.rec);
-    p = Parked{};
-    Judge(slot, std::move(rec));
-}
-
-// The object index announced a class loaded: each parked record that waits on a class is served again in its own tick. The
-// callback runs in the index's drain, so it marks and does nothing else.
-void OnClassLoadedEvent(void* /*ctx*/, void* /*cls*/) {
-    for (uint8_t s = 1; s < N::kMaxPeers; ++s) {
-        if (!g_parked[s].waitingClasses) continue;
-        ++g_woken[s];
-        if (!g_wakeOff) g_parked[s].classLoaded = true;
-    }
-}
+namespace {
 
 // HOST: `slot`'s stored record goes, and every peer but the owner is sent an EMPTY record (no class) for it, which clears
 // its copy: neither the next item of that class nor a joiner is shown the old item's state. Only a slot that had a
@@ -513,7 +405,7 @@ void OnHandApplied(uint8_t slot) {
     const Stored& h = g_hand[slot];
     if (h.have && !coop::hand_item::HoldsItem(slot)) ClearAndEmpty(slot, "the hand is empty");
     else if (h.have && !coop::hand_item::HeldClassIs(slot, h.rec.className.c_str())) ClearAndEmpty(slot, "the class changed");
-    ServeParked(slot);
+    detail::ServeParked(slot);
 }
 
 // The game's updateHold ran: if it was this player's, the hand changed.
@@ -594,12 +486,7 @@ size_t RecordCeilingBytes() { return kMaxRecordBytes; }
 void Install(coop::net::Session* session) {
     g_session = session;
     coop::hand_item::SubscribeHandApplied(&OnHandApplied);
-    g_wakeOff = coop::config::ResolveFlag(::coop::config_registry::rows::hand_record_park_red);
-    // A parked record that waits on a class is woken by the index's announce; added once (a second add is a no-op).
-    if (!ue_wrap::object_index::AddListener(
-            ue_wrap::object_index::Listener{nullptr, nullptr, nullptr, nullptr, nullptr, &OnClassLoadedEvent, nullptr}))
-        UE_LOGE("hand_record: the object index refused the class-loaded listener -- a parked record naming an unloaded class "
-                "is never served");
+    detail::InstallPark();
     if (g_reg != Reg::Pending) return;
     g_reg = sg::WatchName(kRowUpdateHold, kTag, nullptr, &OnUpdateHoldPost) ? Reg::Registered : Reg::Refused;
     if (g_reg == Reg::Registered && sg::NameWatchLive(kRowUpdateHold, kTag))
@@ -623,12 +510,7 @@ bool Settled(uint8_t slot) {
     if (slot >= N::kMaxPeers) return false;
     const Stored& h = g_hand[slot];
     void* const mirror = coop::hand_item::MirrorActorForSlot(slot);
-    return h.have && !g_parked[slot].valid && !h.dirty && mirror && h.appliedTo.Is(mirror);
-}
-
-ParkCounts ParkCountsFor(uint8_t slot) {
-    if (slot >= N::kMaxPeers) return {};
-    return {g_parkedTotal[slot], g_woken[slot], g_idleServes[slot]};
+    return h.have && !detail::IsParked(slot) && !h.dirty && mirror && h.appliedTo.Is(mirror);
 }
 
 bool StoredNamesClass(uint8_t slot, const wchar_t* cls) {
@@ -666,7 +548,7 @@ void Tick() {
     // and a snapshot the link refused goes again once its slot is world-ready.
     if (IsHost())
         for (uint8_t s = 1; s < N::kMaxPeers; ++s) {
-            ServeParked(s);
+            detail::ServeParked(s);
             if (g_snapshotOwed[s] && g_session->IsSlotWorldReady(s)) SendSnapshot(s, g_snapshotOwed[s]);
         }
     static uint64_t s_sweepMs = 0;
@@ -696,24 +578,14 @@ void OnChunk(const coop::net::BlobChunkPayload& c, uint8_t senderSlot) {
         // it is decoded before its pacing token, so a sender's cost to the host is the lane's rate, not its wire rate.
         if (senderSlot == 0) return;
         if (blob.size() > kMaxRecordBytes) {
-            Refuse(senderSlot, Refusal::Oversize, L"");
+            detail::Refuse(senderSlot, Refusal::Oversize, L"");
             return;
         }
-        Parked& p = g_parked[senderSlot];
-        if (p.valid) {
-            const uint32_t n = ++g_replaced[senderSlot];
-            if ((n & (n - 1)) == 0)
-                UE_LOGI("hand_record: slot %u's parked record replaced by a newer one (#%u)",
-                        static_cast<unsigned>(senderSlot), n);
-        }
-        p = Parked{};
-        p.valid = true;
-        p.blob = std::move(blob);
-        ServeParked(senderSlot);
+        detail::Park(senderSlot, std::move(blob));
         return;
     }
     if (senderSlot != 0) return;  // a client takes hand records from the host alone
-    if (!Decode(blob, slot, rec) || slot >= N::kMaxPeers) {
+    if (!detail::Decode(blob, slot, rec) || slot >= N::kMaxPeers) {
         UE_LOGW("hand_record: a malformed hand record from the host -- dropped");
         return;
     }
@@ -734,7 +606,7 @@ void OnPeerLeft(uint8_t slot) {
     if (slot >= N::kMaxPeers) return;
     g_asm.ClearSlot(slot);
     g_heldKey[slot].clear();
-    g_parked[slot] = Parked{};
+    detail::ClearParked(slot);
 }
 
 std::wstring HeldKey(uint8_t slot) { return slot < N::kMaxPeers ? g_heldKey[slot] : std::wstring(); }
@@ -743,8 +615,8 @@ void OnDisconnect() {
     for (uint8_t s = 0; s < N::kMaxPeers; ++s) {
         g_hand[s] = Stored{};
         g_heldKey[s].clear();
-        g_parked[s] = Parked{};
-        g_bucket[s] = coop::net::IntentBucket{};
+        detail::ClearParked(s);
+        detail::ResetPace(s);
         g_snapshotOwed[s] = 0;
     }
     g_asm.Clear();

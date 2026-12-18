@@ -216,6 +216,7 @@ set(VOTVCOOP_SOURCES
     src/coop/creatures/owner_entity_sync.cpp
     src/coop/interactables/garbage_bin_sync.cpp
     src/coop/player/hand_record_sync.cpp
+    src/coop/player/hand_record_park.cpp
     src/ue_wrap/actors/food.cpp
     src/coop/interactables/desk_short_sync.cpp
     src/coop/interactables/cargo_lift.cpp
