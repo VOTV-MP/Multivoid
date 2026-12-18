@@ -19,9 +19,8 @@ namespace coop::net { class Session; }
 
 namespace coop::props::container_arming {
 
-// The session's start: the host installs its hook once the engine's function resolves (Tick retries until it binds).
+// The session's start: the host installs its hook when PrimitiveComponent is listed (a class_ready group, from a posted task).
 void Install(coop::net::Session* session);
-void Tick();
 void OnDisconnect();
 
 // The container's flags byte as this peer reads its box now: container_slice_wire::kFlagArmed when the box's collision is

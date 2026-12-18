@@ -11,9 +11,8 @@
 #include "coop/config/config_registry.h"
 #include "coop/net/session.h"
 
-#include "ue_wrap/core/class_reask.h"
+#include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
@@ -27,7 +26,6 @@ namespace coop::player::leave_in_event {
 namespace {
 
 namespace R  = ue_wrap::reflection;
-namespace OI = ue_wrap::object_index;
 namespace sg = ue_wrap::script_gate;
 
 // A name watch: lib_C is a function library whose class and functions are new objects with each level.
@@ -38,15 +36,10 @@ std::atomic<coop::net::Session*> g_session{nullptr};
 std::atomic<void*> g_menuGraph{nullptr};      // ui_menu_C's ExecuteUbergraph_ui_menu, this world's
 std::atomic<int32_t> g_offIsEventActive{-1};  // getEvent's out parameter
 
-// A class this watch reads from, and the listing it was found under: a class is a new object with each level, and
-// one unloaded and loaded again answers a new listing id even at the same address (object_index.h).
-struct BoundClass {
-    void* cls = nullptr;
-    uint64_t listing = 0;
-    ue_wrap::class_reask::Latch ask;
-};
-BoundClass g_menuCls;  // game thread: the class g_menuGraph was read from
-BoundClass g_libCls;   // game thread: the class g_offIsEventActive was read from
+// The two classes this watch reads from, each a class_ready group: a class is a new object with each level, so a group's
+// ready reads again from the new listing and its gone drops what the old one gave.
+ue_wrap::class_ready::Group* g_menuGroup = nullptr;  // game thread: the group on ui_menu_C
+ue_wrap::class_ready::Group* g_libGroup = nullptr;   // game thread: the group on lib_C
 bool g_watching = false;
 uint32_t g_let = 0;                           // game thread: presses let through, for the log
 
@@ -70,64 +63,44 @@ sg::Verdict OnGetEventPre(const sg::Call& c) {
     return sg::Verdict::Cancel;
 }
 
-// The class `name`, looked up only while this holder has none: when the class set moves and through the load window
-// after it (ue_wrap/core/class_reask), never every tick once it is bound. True when `b` holds the class; an unloaded
-// class is dropped (false) so the next call asks again.
-bool Bind(BoundClass& b, const wchar_t* name) {
-    if (b.cls && OI::ClassListingId(b.cls) != b.listing) {
-        b.cls = nullptr;
-        b.ask.Reset();
+// This world's menu graph and getEvent's out parameter, each read when its class is listed. A class that lacks its function
+// or parameter leaves the watch inert for that world (the group stays refused for that listing, and each miss is said once a
+// process); an unlisted class's value is dropped.
+bool OnMenuReady(void* /*ctx*/, void* const* classes) {
+    static bool sMissSaid = false;
+    void* graph = R::FindFunction(classes[0], L"ExecuteUbergraph_ui_menu");
+    g_menuGraph.store(graph, std::memory_order_release);
+    if (!graph && !sMissSaid) {
+        sMissSaid = true;
+        UE_LOGW("leave_in_event: ui_menu_C has no ExecuteUbergraph_ui_menu here -- the pause menu's buttons wait for an event");
     }
-    if (b.cls) return true;
-    if (!b.ask.Due()) return false;
-    void* cls = OI::ClassByName(name);
-    if (!cls) return false;
-    b.cls = cls;
-    b.listing = OI::ClassListingId(cls);
-    return true;
+    return graph != nullptr;
 }
 
-// This world's menu graph and getEvent's out parameter. Steady state, with both classes bound, is two listing-id
-// hash lookups; a new world's classes bind again at the class set's move. A class that binds without its function or
-// parameter leaves the watch inert for that world; each of the two misses is said once a process.
-void Refresh() {
-    static bool sMenuMissSaid = false, sLibMissSaid = false;
-    const uint64_t menuBefore = g_menuCls.listing;
-    if (Bind(g_menuCls, L"ui_menu_C")) {
-        if (g_menuCls.listing != menuBefore) {
-            void* graph = R::FindFunction(g_menuCls.cls, L"ExecuteUbergraph_ui_menu");
-            g_menuGraph.store(graph, std::memory_order_release);
-            if (!graph && !sMenuMissSaid) {
-                sMenuMissSaid = true;
-                UE_LOGW("leave_in_event: ui_menu_C has no ExecuteUbergraph_ui_menu here -- the pause menu's buttons wait for an event");
-            }
-        }
-    } else if (menuBefore != 0) {
-        g_menuGraph.store(nullptr, std::memory_order_release);
-        g_menuCls.listing = 0;
+void OnMenuGone(void* /*ctx*/) { g_menuGraph.store(nullptr, std::memory_order_release); }
+
+bool OnLibReady(void* /*ctx*/, void* const* classes) {
+    static bool sMissSaid = false;
+    void* fn = R::FindFunction(classes[0], L"getEvent");
+    const int32_t off = fn ? R::FindParamOffset(fn, L"isEventActive") : -1;
+    g_offIsEventActive.store(off, std::memory_order_release);
+    if (off < 0 && !sMissSaid) {
+        sMissSaid = true;
+        UE_LOGW("leave_in_event: lib_C::getEvent or its isEventActive parameter is not here -- the watch is inert");
     }
-    const uint64_t libBefore = g_libCls.listing;
-    if (Bind(g_libCls, L"lib_C")) {
-        if (g_libCls.listing != libBefore) {
-            void* fn = R::FindFunction(g_libCls.cls, L"getEvent");
-            const int32_t off = fn ? R::FindParamOffset(fn, L"isEventActive") : -1;
-            g_offIsEventActive.store(off, std::memory_order_release);
-            if (off < 0 && !sLibMissSaid) {
-                sLibMissSaid = true;
-                UE_LOGW("leave_in_event: lib_C::getEvent or its isEventActive parameter is not here -- the watch is inert");
-            }
-        }
-    } else if (libBefore != 0) {
-        g_offIsEventActive.store(-1, std::memory_order_release);
-        g_libCls.listing = 0;
-    }
+    return off >= 0;
 }
+
+void OnLibGone(void* /*ctx*/) { g_offIsEventActive.store(-1, std::memory_order_release); }
 
 }  // namespace
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    Refresh();
+    static const wchar_t* const kMenu[] = {L"ui_menu_C"};
+    static const wchar_t* const kLib[] = {L"lib_C"};
+    if (!g_menuGroup) g_menuGroup = ue_wrap::class_ready::Watch(kMenu, 1, &OnMenuReady, &OnMenuGone, nullptr);
+    if (!g_libGroup) g_libGroup = ue_wrap::class_ready::Watch(kLib, 1, &OnLibReady, &OnLibGone, nullptr);
     if (g_watching || !sg::IsInstalled()) return;
     if (sg::WatchName(kRowGetEvent, kTag, &OnGetEventPre, nullptr)) {
         g_watching = true;

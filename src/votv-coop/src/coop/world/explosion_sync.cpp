@@ -17,6 +17,7 @@
 #include "coop/world/salt_rocket_ignite.h"
 #include "coop/world/spawn_authority.h"
 
+#include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -33,7 +34,6 @@
 #include "ue_wrap/world/explosion_source.h"
 
 #include <atomic>
-#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -56,20 +56,13 @@ UE_FACT_FN(kRowBeginDeferred, "explosion", L"GameplayStatics", L"BeginDeferredAc
 UE_FACT_FN(kRowCaptureBeginPlay, "explosion", L"explosion_C", L"ReceiveBeginPlay", Declared);
 constexpr int kTagCapture = 0x45584350;  // 'EXCP'
 
-// The install runs off the pump every tick, so a resolve that fails is retried on a one-second throttle, at
-// most 30 tries, then said once; never a per-tick retry.
-constexpr uint64_t kResolveRetryMs  = 1000;
-constexpr int      kMaxResolveTries = 30;
+// The birth seam is installed by a class_ready group on GameplayStatics, from a posted task of its ready; the capture
+// watch is registered once and its outcome said once, never retried.
 bool     g_hookInstalled = false;
 bool     g_gaveUp        = false;
-bool     g_captureRegistered = false;
-bool     g_captureInstalled = false;
-bool     g_captureGaveUp    = false;
-int      g_captureTries     = 0;
+bool     g_captureAsked  = false;
 bool     g_captureReadLogged = false;
 bool     g_sendFailLogged    = false;
-uint64_t g_nextTryMs     = 0;
-int      g_tries         = 0;
 
 Counters g_counters{};
 void*    g_lastWorld = nullptr;
@@ -117,11 +110,6 @@ void* IgnoreActorOf(const coop::net::ExplosionSpawnPayload& p) {
         return p.ignoreId < servers.size() ? servers[p.ignoreId] : nullptr;
     }
     return nullptr;
-}
-
-uint64_t NowMs() {
-    return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::steady_clock::now().time_since_epoch()).count());
 }
 
 // The dev birth lines (ini explosion_birth_log): a measurement of which Blueprint spawned each explosion on the host,
@@ -276,6 +264,28 @@ SG::Verdict OnCapturePre(const SG::Call& c) {
     return SG::Verdict::Run;
 }
 
+// A posted task of the group's ready: GameplayStatics is listed, so the row resolves or never will.
+void InstallBirthSeam() {
+    if (g_hookInstalled || g_gaveUp) return;
+    const ue_wrap::facts::Resolved fn = ue_wrap::facts::Resolve(kRowBeginDeferred);
+    if (fn && UH::InstallPostHook(fn, &OnBirth)) {
+        g_birthLog = coop::config::ResolveFlag(::coop::config_registry::rows::explosion_birth_log);
+        g_hookInstalled = true;
+        UE_LOGI("[EXPLOSION] birth seam installed on BeginDeferredActorSpawnFromClass");
+    } else {
+        g_gaveUp = true;
+        UE_LOGE("[EXPLOSION] BeginDeferredActorSpawnFromClass did not resolve or would not take a post hook; a client's "
+                "own explosions are not dissolved");
+    }
+}
+
+// The class is listed (in the index's drain, where nothing is created): the install is posted. A native class is never
+// unlisted and a Func patch has no unpatch, so the group has no gone.
+bool OnBirthClassReady(void* /*ctx*/, void* const* /*classes*/) {
+    GT::Post([] { InstallBirthSeam(); });
+    return true;
+}
+
 }  // namespace
 
 void Install(coop::net::Session* s) {
@@ -283,46 +293,16 @@ void Install(coop::net::Session* s) {
     coop::explosion_request::Install(s);
     coop::salt_rocket_flight::Install(s);
     coop::salt_rocket_ignite::Install();
-    const bool birthSettled = g_hookInstalled || g_gaveUp;
-    const bool captureSettled = g_captureInstalled || g_captureGaveUp;
-    if (birthSettled && captureSettled) return;
-    const uint64_t now = NowMs();
-    if (now < g_nextTryMs) return;
-    g_nextTryMs = now + kResolveRetryMs;
-    if (!birthSettled) {
-        const ue_wrap::facts::Resolved fn = ue_wrap::facts::Resolve(kRowBeginDeferred);
-        if (fn && UH::InstallPostHook(fn, &OnBirth)) {
-            g_birthLog = coop::config::ResolveFlag(::coop::config_registry::rows::explosion_birth_log);
-            g_hookInstalled = true;
-            UE_LOGI("[EXPLOSION] birth seam installed on BeginDeferredActorSpawnFromClass");
-        } else if (++g_tries >= kMaxResolveTries) {
-            g_gaveUp = true;
-            UE_LOGE("[EXPLOSION] BeginDeferredActorSpawnFromClass did not resolve or would not take a post hook in "
-                    "%d tries; a client's own explosions are not dissolved", kMaxResolveTries);
-        }
-    }
-    if (!captureSettled) {
-        if (!g_captureRegistered) {
-            if (SG::WatchName(kRowCaptureBeginPlay, kTagCapture, &OnCapturePre, nullptr)) {
-                g_captureRegistered = true;
-            } else if (++g_captureTries >= kMaxResolveTries) {
-                g_captureGaveUp = true;
-                UE_LOGE("[EXPLOSION] the capture watch was refused %d times; the host's explosions are not sent",
-                        kMaxResolveTries);
-            }
-        }
-        // WatchName settles at registration; the watch intercepts from the call.
-        if (g_captureRegistered) {
-            if (SG::NameWatchLive(kRowCaptureBeginPlay, kTagCapture)) {
-                g_captureInstalled = true;
-                UE_LOGI("[EXPLOSION] capture watch installed on explosion_C::ReceiveBeginPlay");
-            } else {
-                g_captureGaveUp = true;
-                UE_LOGE("[EXPLOSION] the capture watch settled dead in the script gate; the host's explosions are "
-                        "not sent");
-            }
-        }
-    }
+    static ue_wrap::class_ready::Group* s_group = nullptr;
+    static const wchar_t* const kNames[] = {L"GameplayStatics"};
+    if (!s_group) s_group = ue_wrap::class_ready::Watch(kNames, 1, &OnBirthClassReady, nullptr, nullptr);
+    if (g_captureAsked) return;
+    g_captureAsked = true;
+    // WatchName settles at registration; the watch intercepts from the call.
+    if (!SG::WatchName(kRowCaptureBeginPlay, kTagCapture, &OnCapturePre, nullptr))
+        UE_LOGE("[EXPLOSION] the capture watch was refused; the host's explosions are not sent");
+    else
+        UE_LOGI("[EXPLOSION] capture watch registered on explosion_C::ReceiveBeginPlay");
 }
 
 void Tick() {

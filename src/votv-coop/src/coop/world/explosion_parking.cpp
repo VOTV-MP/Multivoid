@@ -11,6 +11,7 @@
 #include "coop/props/prop_wire_parity.h"
 #include "coop/world/spawn_authority.h"
 
+#include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -211,8 +212,6 @@ std::vector<Blast> g_blasts;  // reused by every Tick
 
 bool     g_fireInstalled = false;
 bool     g_fireGaveUp = false;
-int      g_fireTries = 0;
-Clock::time_point g_fireNextTry{};
 
 // Every Blueprint call of FireImpulse arrives here; an explosion's is the one whose component's owner is one of
 // ours. A component's outer is the actor that owns it.
@@ -231,28 +230,36 @@ const char* kNotApplied() {
     return coop::spawn_authority::IsActiveClientSession() ? "; the host's explosions are not applied here" : "";
 }
 
-// Install under the same policy as the watches: a refused install is retried each second, 30 times, then said once.
+// A posted task of the group's ready: RadialForceComponent is listed, so the row resolves or never will.
 void InstallFireImpulse() {
-    if (g_fireInstalled || g_fireGaveUp || Clock::now() < g_fireNextTry) return;
-    g_fireNextTry = Clock::now() + kRetry;
+    if (g_fireInstalled || g_fireGaveUp) return;
     const ue_wrap::facts::Resolved fn = ue_wrap::facts::Resolve(kRowFireImpulse);
     if (fn && ue_wrap::ufunction_hook::InstallPostHook(fn, &OnFireImpulsePost)) {
         g_fireInstalled = true;
         g_fired.reserve(16);
         g_blasts.reserve(16);
         UE_LOGI("[EXPLOSION] coast seam installed on RadialForceComponent::FireImpulse");
-    } else if (++g_fireTries >= kMaxTries) {
+    } else {
         g_fireGaveUp = true;
-        UE_LOGE("[EXPLOSION] the FireImpulse hook did not install in %d tries; the props a host explosion flings are "
-                "not driven to clients", kMaxTries);
+        UE_LOGE("[EXPLOSION] the FireImpulse hook did not install; the props a host explosion flings are not driven to "
+                "clients");
     }
+}
+
+// The class is listed (in the index's drain, where nothing is created): the install is posted. A native class is never
+// unlisted and a Func patch has no unpatch, so the group has no gone.
+bool OnRadialForceReady(void* /*ctx*/, void* const* /*classes*/) {
+    GT::Post([] { InstallFireImpulse(); });
+    return true;
 }
 
 }  // namespace
 
 void Install(coop::net::Session* s) {
     g_session.store(s, std::memory_order_release);
-    InstallFireImpulse();
+    static ue_wrap::class_ready::Group* s_group = nullptr;
+    static const wchar_t* const kNames[] = {L"RadialForceComponent"};
+    if (!s_group) s_group = ue_wrap::class_ready::Watch(kNames, 1, &OnRadialForceReady, nullptr, nullptr);
     if (g_liveLogged || g_settledDead) return;
     bool pending = false, dead = false;
     if (Clock::now() >= g_nextTry) {

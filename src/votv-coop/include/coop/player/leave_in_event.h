@@ -19,9 +19,9 @@ namespace coop::net { class Session; }
 
 namespace coop::player::leave_in_event {
 
-// Cache the session, register the watch on lib_C::getEvent, and bind the menu's and the library's classes, which are
-// new objects with each level: a class is looked up when the class set moves and through the load window after it,
-// and not at all while it stays bound (two listing-id hash lookups a tick). Idempotent. Game thread.
+// Cache the session, register the watch on lib_C::getEvent, and watch the menu's and the library's classes, which are
+// new objects with each level: a class_ready group on each reads from the listing and drops it at its unlisting. Idempotent.
+// Game thread.
 void Install(coop::net::Session* session);
 
 }  // namespace coop::player::leave_in_event

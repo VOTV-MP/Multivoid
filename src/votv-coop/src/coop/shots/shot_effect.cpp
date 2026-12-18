@@ -16,6 +16,8 @@
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/class_ready.h"
+#include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
@@ -48,18 +50,13 @@ UE_FACT_FN(kRowAddComponent, "shots", L"Actor", L"AddComponent", Declared);
 UE_FACT_FN(kRowCookFired, "shots", L"prop_cookinator_C", L"fired", Declared);
 constexpr int kTagCook = 0x53484346;  // 'SHCF'
 
-constexpr uint64_t kResolveRetryMs  = 1000;
-constexpr int      kMaxResolveTries = 30;
 constexpr uint32_t kSaidCap         = 20;
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 
 void*   g_addFn = nullptr;            // Actor.AddComponent's UFunction
 int32_t g_offTemplateName = -1, g_offTemplateContext = -1;
-bool    g_preLive = false, g_preGaveUp = false;
-bool    g_cookRegistered = false, g_cookLive = false, g_cookGaveUp = false;
-int     g_preTries = 0, g_cookTries = 0;
-uint64_t g_nextTryMs = 0;
+bool    g_preLive = false, g_cookLive = false, g_cookAsked = false;
 
 // The windows the bodies of effect rows' items open, a small stack: one body can run inside another (an item used from a
 // Blueprint that is itself an item's body). Past the depth a body opens none and is counted. heldWhy is null for a body whose shot
@@ -380,51 +377,51 @@ const char* HeldWhy(bool hostCanJudge, bool viewRead) {
     return "not every effect hook is live, so no report was sent; this row's own hook refuses its effect";
 }
 
-void Install(coop::net::Session* s) {
-    g_session.store(s, std::memory_order_release);
-    const bool preSettled = g_preLive || g_preGaveUp, cookSettled = g_cookLive || g_cookGaveUp;
-    if (preSettled && cookSettled) return;
-    const uint64_t now = coop::net::NowMs();
-    if (now < g_nextTryMs) return;
-    g_nextTryMs = now + kResolveRetryMs;
-    if (!preSettled) {
-        const ue_wrap::facts::Resolved fn = ue_wrap::facts::Resolve(kRowAddComponent);
-        if (fn) {
-            const int32_t name = R::FindParamOffset(fn.Fn(), L"TemplateName"), ctx = R::FindParamOffset(fn.Fn(), L"ComponentTemplateContext");
-            if (name >= 0 && ctx >= 0 && UH::InstallPreHook(fn, &OnAddPre, /*armed=*/false)) {
-                g_addFn = fn.Fn();
-                g_offTemplateName = name;
-                g_offTemplateContext = ctx;
-                g_preLive = true;
-                for (const Row& r : kRows)
-                    if (r.effect && r.effect->lookEmitter) LookTemplate(r);
-                UE_LOGI("shots: the effect rows' pre hook on Actor.AddComponent is installed");
-                return;
-            }
-        }
-        if (++g_preTries >= kMaxResolveTries) {
-            g_preGaveUp = true;
-            UE_LOGE("shots: the effect rows' pre hook on Actor.AddComponent gave up after %d tries", kMaxResolveTries);
+namespace {
+
+// A posted task of the group's ready: Actor is listed, so the row resolves or never will.
+void InstallAddComponentHook() {
+    if (g_preLive) return;
+    const ue_wrap::facts::Resolved fn = ue_wrap::facts::Resolve(kRowAddComponent);
+    if (fn) {
+        const int32_t name = R::FindParamOffset(fn.Fn(), L"TemplateName"), ctx = R::FindParamOffset(fn.Fn(), L"ComponentTemplateContext");
+        if (name >= 0 && ctx >= 0 && UH::InstallPreHook(fn, &OnAddPre, /*armed=*/false)) {
+            g_addFn = fn.Fn();
+            g_offTemplateName = name;
+            g_offTemplateContext = ctx;
+            g_preLive = true;
+            for (const Row& r : kRows)
+                if (r.effect && r.effect->lookEmitter) LookTemplate(r);
+            UE_LOGI("shots: the effect rows' pre hook on Actor.AddComponent is installed");
+            return;
         }
     }
-    if (!cookSettled) {
-        if (!g_cookRegistered) {
-            if (SG::WatchName(kRowCookFired, kTagCook, &OnFiredPre, nullptr)) {
-                g_cookRegistered = true;
-            } else if (++g_cookTries >= kMaxResolveTries) {
-                g_cookGaveUp = true;
-                UE_LOGE("shots: the cookinator's fired watch gave up: the script gate refused it %d times", kMaxResolveTries);
-            }
-        }
-        if (g_cookRegistered) {
-            if (SG::NameWatchLive(kRowCookFired, kTagCook)) {
-                g_cookLive = true;
-                UE_LOGI("shots: the cookinator's fired watch is live");
-            } else {
-                g_cookGaveUp = true;
-                UE_LOGE("shots: the cookinator's fired watch gave up: it settled dead in the script gate");
-            }
-        }
+    UE_LOGE("shots: the effect rows' pre hook on Actor.AddComponent is not installed (the row or its parameters did not "
+            "resolve, or the hook was refused)");
+}
+
+// The class is listed (in the index's drain, where nothing is created): the install is posted. A native class is never
+// unlisted and a Func patch has no unpatch, so the group has no gone.
+bool OnActorClassReady(void* /*ctx*/, void* const* /*classes*/) {
+    ue_wrap::game_thread::Post([] { InstallAddComponentHook(); });
+    return true;
+}
+
+}  // namespace
+
+void Install(coop::net::Session* s) {
+    g_session.store(s, std::memory_order_release);
+    static ue_wrap::class_ready::Group* s_group = nullptr;
+    static const wchar_t* const kNames[] = {L"Actor"};
+    if (!s_group) s_group = ue_wrap::class_ready::Watch(kNames, 1, &OnActorClassReady, nullptr, nullptr);
+    if (g_cookAsked) return;
+    g_cookAsked = true;
+    // WatchName settles at registration; the watch intercepts from the call.
+    if (SG::WatchName(kRowCookFired, kTagCook, &OnFiredPre, nullptr) && SG::NameWatchLive(kRowCookFired, kTagCook)) {
+        g_cookLive = true;
+        UE_LOGI("shots: the cookinator's fired watch is registered");
+    } else {
+        UE_LOGE("shots: the cookinator's fired watch is not live: the script gate refused it");
     }
 }
 

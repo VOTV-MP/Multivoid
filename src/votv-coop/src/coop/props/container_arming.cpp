@@ -3,12 +3,12 @@
 #include "coop/props/container_arming.h"
 
 #include "coop/element/registry.h"
-#include "coop/net/net_clock.h"
 #include "coop/net/session.h"
 #include "coop/props/container_contents_sync.h"
 #include "coop/props/container_slice_wire.h"
 
 #include "ue_wrap/actors/container_box.h"
+#include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
@@ -36,9 +36,6 @@ namespace UH = ue_wrap::ufunction_hook;
 // ECollisionEnabled as dingus() writes it: NoCollision disarms, QueryOnly arms.
 constexpr uint8_t kNoCollision = 0;
 constexpr uint8_t kQueryOnly = 1;
-// An install whose row has not resolved is tried again no sooner than this, and given up after this many tries.
-constexpr uint64_t kInstallRetryMs = 1000;
-constexpr uint32_t kInstallTries = 30;
 
 // One watched `overlap` component: the container it belongs to (its eid and its actor) and the armed state the hook last
 // saw.
@@ -56,8 +53,6 @@ std::unordered_map<void*, uint32_t> g_eidOfOwner;   // the end-of-play sink's: a
 coop::net::Session* g_session = nullptr;
 bool g_hookBound = false;     // installed for this process; a Func patch has no unpatch
 bool g_hookFailed = false;    // the row never resolved, or the patch was refused: said once, not retried
-uint64_t g_nextTryMs = 0;
-uint32_t g_tries = 0;
 uint32_t g_edges = 0;         // armed-state changes the hook marked for publication
 uint32_t g_mirrorWrites = 0;  // boxes a client's mirror wrote from a host flag
 std::atomic<uint32_t> g_offThread{0};   // hook calls that arrived off the game thread and were skipped
@@ -108,18 +103,14 @@ void OnEndPlay(void* actor, ue_wrap::actor_end_play::Reason) {
     if (it != g_eidOfOwner.end()) Untrack(it->second);
 }
 
-void TryInstall() {
+// A posted task of the group's ready: PrimitiveComponent is listed, so the row resolves or never will.
+void InstallHook() {
     if (g_hookBound || g_hookFailed || !IsHost()) return;
-    const uint64_t now = coop::net::NowMs();
-    if (now < g_nextTryMs) return;
-    g_nextTryMs = now + kInstallRetryMs;
     const ue_wrap::facts::Resolved fn = ue_wrap::facts::Resolve(kRowSetCollision);
-    if (!fn) {   // the class is not loaded yet; a row that never resolves is given up, so the lookup does not go on for ever
-        if (++g_tries >= kInstallTries) {
-            g_hookFailed = true;
-            UE_LOGE("container_arming: the SetCollisionEnabled row did not resolve in %u tries -- a container's arming "
-                    "reaches its mirrors only with its next publication", kInstallTries);
-        }
+    if (!fn) {
+        g_hookFailed = true;
+        UE_LOGE("container_arming: the SetCollisionEnabled row did not resolve on its listed class -- a container's arming "
+                "reaches its mirrors only with its next publication");
         return;
     }
     if (!UH::InstallPostHook(fn, &OnSetCollision)) {
@@ -132,17 +123,23 @@ void TryInstall() {
     UE_LOGI("container_arming: the SetCollisionEnabled hook is live on the host");
 }
 
+// The class is listed (in the index's drain, where nothing is created): the install is posted. A native class is never
+// unlisted and a Func patch has no unpatch, so the group has no gone.
+bool OnClassReady(void* /*ctx*/, void* const* /*classes*/) {
+    ue_wrap::game_thread::Post([] { InstallHook(); });
+    return true;
+}
+
 }  // namespace
 
 void Install(coop::net::Session* session) {
     g_session = session;
     if (!IsHost()) return;
     if (!ue_wrap::actor_end_play::AddSink(&OnEndPlay)) UE_LOGW("container_arming: the end-of-play sink table is full");
-    TryInstall();
-}
-
-void Tick() {
-    if (!g_hookBound && !g_hookFailed) TryInstall();
+    static const wchar_t* const kNames[] = {L"PrimitiveComponent"};
+    if (!ue_wrap::class_ready::Watch(kNames, 1, &OnClassReady, nullptr, nullptr))
+        UE_LOGE("container_arming: the object index refused the PrimitiveComponent watch -- a container's arming reaches its "
+                "mirrors only with its next publication");
 }
 
 void OnDisconnect() {

@@ -8,9 +8,9 @@
 #include "coop/world/spawn_authority.h"
 
 #include "ue_wrap/actors/ambient_creature.h"
-#include "ue_wrap/core/class_reask.h"
+#include "ue_wrap/core/class_ready.h"
+#include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/ufunction_hook.h"
@@ -46,16 +46,10 @@ bool g_graphAsked = false;
 bool g_hooked = false;
 bool g_armed = false;  // the hook sits on a native every Blueprint spawn calls: it calls back only while a client session runs
 void* g_hookFn = nullptr;
-// The hook is never given up for the process: a client whose copy keeps its AI controller is a second brain, so the resolve
-// follows the load until it takes. A row that does not resolve is asked again when the class set moves and then each session
-// tick for the load window after it (a class answers null while it loads and its finishing moves no number,
-// object_index.h:55-58), and not again until the next move. A row that resolved and whose hook the engine refused is no load:
-// it is asked again only when the class set moves, since each refusal logs an ERROR.
-ue_wrap::class_reask::Latch g_ask;
-bool                        g_refused = false;
-uint64_t                    g_refusedSet = 0;  // the class set's version at the refusal
-bool g_missSaid = false;  // the first miss, at INFO: a class answers null while it loads
-bool g_failSaid = false;  // the load window ran out without a hook, at ERROR
+// The hook is never given up for the process: a client whose copy keeps its AI controller is a second brain, so the class's
+// group installs it when GameplayStatics is listed (again after an unlisting), from a posted task: the group's ready runs
+// in the object index's drain. A hook the engine refused is said once per listing, never asked again within it.
+ue_wrap::class_ready::Group* g_group = nullptr;
 
 // What the gate refused, each entry counted and said at its first, and the pawns made inert.
 struct Refusal {
@@ -106,40 +100,31 @@ void OnBeginDeferredPost(void* /*context*/, void* source, void* spawned) {
     if (++g_inert == 1) UE_LOGI("walker_brain: a walker copy's nav pawn is made inert at its spawn (no controller)");
 }
 
+// A posted task of the group's ready (GameplayStatics is listed): the row resolves and the hook goes in, unarmed.
 void InstallSpawnHook() {
-    if (g_hooked) {
-        if (!g_armed) g_armed = UH::SetArmed(g_hookFn, &OnBeginDeferredPost, true);
-        return;
-    }
-    if (g_refused && ue_wrap::object_index::ClassSetVersion() == g_refusedSet) return;
-    if (!g_ask.Due()) {
-        // The window ran out with the row still unresolved: a load that should have finished did not.
-        if (g_ask.Expired() && !g_failSaid) {
-            g_failSaid = true;
-            UE_LOGE("walker_brain: BeginDeferredActorSpawnFromClass did not resolve in the load window -- a walker copy's nav "
-                    "pawn keeps its AI controller until it does (asked again at the next class-set move; said once)");
-        }
-        return;
-    }
+    if (g_hooked || !ue_wrap::class_ready::IsReady(g_group)) return;
     const ue_wrap::facts::Resolved fn = ue_wrap::facts::Resolve(kRowBeginDeferred);
-    g_refused = false;
     if (fn && UH::InstallPostHook(fn, &OnBeginDeferredPost, /*armed=*/false)) {
         g_hooked = true;
         g_hookFn = fn.Fn();
-        g_armed = UH::SetArmed(g_hookFn, &OnBeginDeferredPost, true);
         UE_LOGI("walker_brain: watching deferred spawns for a walker's nav pawn (made inert on a client)");
     } else {
-        if (fn) {
-            // Resolved and refused (the engine logged why): not asked again until the class set moves.
-            g_refused = true;
-            g_refusedSet = ue_wrap::object_index::ClassSetVersion();
-        }
-        if (!g_missSaid) {
-            g_missSaid = true;
-            UE_LOGI("walker_brain: BeginDeferredActorSpawnFromClass is not hooked yet (the row did not resolve or the hook was "
-                    "refused); asked again at the next class-set move, and for the load window if it did not resolve (said once)");
-        }
+        UE_LOGE("walker_brain: BeginDeferredActorSpawnFromClass is not hooked (the row did not resolve or the hook was refused) "
+                "-- a walker copy's nav pawn keeps its AI controller");
     }
+}
+
+// The class is listed and loaded: the install is posted (a ready runs in the index's drain, where nothing is created).
+bool OnReady(void* /*ctx*/, void* const* /*classes*/) {
+    ue_wrap::game_thread::Post([] { InstallSpawnHook(); });
+    return true;
+}
+
+// The class was unlisted: the hook it held is the old listing's. A new listing's ready installs it anew.
+void OnGone(void* /*ctx*/) {
+    g_hooked = false;
+    g_armed = false;
+    g_hookFn = nullptr;
 }
 
 }  // namespace
@@ -163,7 +148,9 @@ void Install(coop::net::Session& session) {
         else
             UE_LOGE("walker_brain: the watch on the walker's graph was refused -- a client's walker copy thinks");
     }
-    InstallSpawnHook();
+    static const wchar_t* const kNames[] = {L"GameplayStatics"};
+    if (!g_group) g_group = ue_wrap::class_ready::Watch(kNames, 1, &OnReady, &OnGone, nullptr);
+    if (g_hooked && !g_armed) g_armed = UH::SetArmed(g_hookFn, &OnBeginDeferredPost, true);
 }
 
 uint32_t RefusedCalls() {
@@ -180,10 +167,6 @@ void OnDisconnect() {
     g_refusalCount = 0;
     g_refusalsUnlisted = 0;
     g_inert = 0;
-    g_ask.Reset();
-    g_refused = false;
-    g_missSaid = false;
-    g_failSaid = false;
     if (g_armed && UH::SetArmed(g_hookFn, &OnBeginDeferredPost, false)) g_armed = false;
 }
 

@@ -6,7 +6,7 @@
 #include "ue_wrap/actors/prop.h"
 
 #include "ue_wrap/core/call.h"
-#include "ue_wrap/core/class_reask.h"
+#include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/game_thread.h"   // IsDefinitelyOffGameThread: where a root may resolve
 #include "ue_wrap/core/object_index.h"  // ClassByName, the trash base in one lookup
 #include "ue_wrap/core/reflection.h"
@@ -42,43 +42,38 @@ inline void* ActorSaveCls() {
     return c;
 }
 
-// The four building-piece roots, resolved on the game thread and published; a root not loaded yet is asked again
-// by the latch (on a class-set move and through the load window after it), never cached as absent. A class that
-// never loads costs nothing once its window has run out. Another thread reads the published pointers only, so
-// GetInteractableKey stays callable from a script-gate observer on a worker. A class the index unlists may come
-// back at the same address, so the roots are cleared when ClassUnlistVersion moves (the shape of explosion.cpp's
-// Sync); until they are published again a reader answers "not a piece", never a freed class.
+// The four building-piece roots, each a one-name class_ready group made on the game thread at the first ask: a group's
+// ready publishes the root and its gone withdraws it, so a root that is not loaded yet is published when it loads and a class
+// the index unlists, which may come back at the same address, is never read freed ("not a piece" until published again).
+// Another thread reads the published pointers only, so GetInteractableKey stays callable from a script-gate observer on a worker.
 constexpr const wchar_t* kPieceRootNames[] = {L"nail_C", L"customWall_C", L"customWall_unfinished_C", L"poster_C"};
 constexpr int kPieceRootCount = static_cast<int>(sizeof(kPieceRootNames) / sizeof(kPieceRootNames[0]));
 std::atomic<void*> g_pieceRoot[kPieceRootCount];
-std::atomic<bool>  g_pieceRootsAll{false};
 std::atomic<bool>  g_pieceKeyRead{true};
 std::atomic<uint64_t> g_pieceRootsEpoch{0};  // moves at each root publication (PieceRootsEpoch)
-class_reask::Latch g_pieceLatch;  // game thread only
-uint64_t g_pieceRootsVersion = ~0ull;  // game thread only: the ClassUnlistVersion the roots were resolved under
+class_ready::Group* g_pieceGroup[kPieceRootCount];  // game thread only
+bool g_pieceRootsWatched = false;                   // game thread only: every group is made
 
-void ResolvePieceRoots() {
-    if (game_thread::IsDefinitelyOffGameThread()) return;  // the class index is the game thread's: answer from what is published
-    const uint64_t unlisted = object_index::ClassUnlistVersion();
-    if (unlisted != g_pieceRootsVersion) {
-        g_pieceRootsVersion = unlisted;
-        g_pieceRootsAll.store(false, std::memory_order_release);
-        for (int i = 0; i < kPieceRootCount; ++i) g_pieceRoot[i].store(nullptr, std::memory_order_release);
-        g_pieceLatch.Reset();
-    }
-    if (g_pieceRootsAll.load(std::memory_order_acquire)) return;
-    if (!g_pieceLatch.Due()) return;
+bool OnPieceRootReady(void* ctx, void* const* classes) {
+    g_pieceRoot[reinterpret_cast<intptr_t>(ctx)].store(classes[0], std::memory_order_release);
+    g_pieceRootsEpoch.fetch_add(1, std::memory_order_release);
+    return true;
+}
+
+void OnPieceRootGone(void* ctx) { g_pieceRoot[reinterpret_cast<intptr_t>(ctx)].store(nullptr, std::memory_order_release); }
+
+// The first ask on the game thread makes the groups (a ready for a class listed now runs inside the call); a group the index
+// refused, as it does inside its own drain, is made again at the next ask.
+void WatchPieceRoots() {
+    if (g_pieceRootsWatched || game_thread::IsDefinitelyOffGameThread()) return;  // the class index is the game thread's
     bool all = true;
     for (int i = 0; i < kPieceRootCount; ++i) {
-        if (g_pieceRoot[i].load(std::memory_order_acquire)) continue;
-        if (void* cls = object_index::ClassByName(kPieceRootNames[i])) {
-            g_pieceRoot[i].store(cls, std::memory_order_release);
-            g_pieceRootsEpoch.fetch_add(1, std::memory_order_release);
-        } else {
-            all = false;
-        }
+        if (!g_pieceGroup[i])
+            g_pieceGroup[i] = class_ready::Watch(&kPieceRootNames[i], 1, &OnPieceRootReady, &OnPieceRootGone,
+                                                 reinterpret_cast<void*>(static_cast<intptr_t>(i)));
+        all = all && g_pieceGroup[i] != nullptr;
     }
-    if (all) g_pieceRootsAll.store(true, std::memory_order_release);
+    g_pieceRootsWatched = all;
 }
 
 // The per-class GetKey cache, under a mutex: observers on a parallel-anim worker would race the
@@ -108,7 +103,7 @@ R::FName CallGetKeyUFunction(void* obj) {
 
 bool IsClassBuildPiece(void* cls) {
     if (!cls) return false;
-    ResolvePieceRoots();
+    WatchPieceRoots();
     for (int i = 0; i < kPieceRootCount; ++i)
         if (WalksToBase(cls, g_pieceRoot[i].load(std::memory_order_acquire))) return true;
     return false;

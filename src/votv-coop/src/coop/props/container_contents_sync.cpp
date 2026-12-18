@@ -390,7 +390,6 @@ void Tick() {
     if (!s || !s->running()) return;
 
     cww::Tick();
-    ca::Tick();
     ct::Flush();   // closes a burst's refusal window; cheap with none open
 
     if (!g_announced) {

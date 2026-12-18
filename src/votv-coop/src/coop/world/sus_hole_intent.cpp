@@ -16,6 +16,8 @@
 
 #include "ue_wrap/actors/ambient_creature.h"
 #include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/class_ready.h"
+#include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
@@ -53,8 +55,6 @@ constexpr float kGrassToleranceUU = 200.f;
 constexpr size_t kMaxPending = 4;
 constexpr size_t kMaxStanding = 4;
 constexpr coop::net::IntentBudget kBudget{2.0f, 1.0f / 300.0f};
-constexpr uint64_t kRetryMs = 1000;
-constexpr int kMaxTries = 30;
 
 // A class by name, held by its pointer: a pointer compare per spawn, and the listing identity says when it went stale. A
 // class still null is asked again when the index's class set has moved since the last ask, and once per lane tick besides:
@@ -114,9 +114,6 @@ std::vector<Payload> g_outbox;
 bool g_hooked = false;
 bool g_armed = false;       // the hook calls back only while a client session runs: it sits on a native every Blueprint spawn calls
 void* g_hookFn = nullptr;
-bool g_gaveUp = false;
-int g_tries = 0;
-uint64_t g_nextTryMs = 0;
 
 // Inside FinishSpawningActor: a compare of the spawned class, then of the calling actor's, and a stamp.
 void OnFinishSpawnPost(void* /*context*/, void* source, void* spawned) {
@@ -266,26 +263,36 @@ const char* ReasonName(Reason why) {
     return "?";
 }
 
-void Install(coop::net::Session* session) {
-    if (g_gaveUp || !session || session->role() != coop::net::Role::Client) return;
-    if (g_hooked) {
-        if (!g_armed) g_armed = UH::SetArmed(g_hookFn, &OnFinishSpawnPost, true);
-        return;
-    }
-    const uint64_t now = NowMs();
-    if (now < g_nextTryMs) return;
-    g_nextTryMs = now + kRetryMs;
+namespace {
+
+// A posted task of the group's ready: GameplayStatics is listed, so the row resolves or never will.
+void InstallSpawnHook() {
+    if (g_hooked) return;
     const ue_wrap::facts::Resolved fn = ue_wrap::facts::Resolve(kRowFinishSpawningActor);
     if (fn && UH::InstallPostHook(fn, &OnFinishSpawnPost, /*armed=*/false)) {
         g_hooked = true;
         g_hookFn = fn.Fn();
-        g_armed = UH::SetArmed(g_hookFn, &OnFinishSpawnPost, true);
         UE_LOGI("[SUS-HOLE] watching FinishSpawningActor for the sus hole spawner's holes (a client's roll goes to the host)");
-    } else if (++g_tries >= kMaxTries) {
-        g_gaveUp = true;
-        UE_LOGE("[SUS-HOLE] FinishSpawningActor did not resolve or would not take a post hook in %d tries; a client's sus holes "
-                "stay its own", kMaxTries);
+    } else {
+        UE_LOGE("[SUS-HOLE] FinishSpawningActor did not resolve or would not take a post hook; a client's sus holes stay its own");
     }
+}
+
+// The class is listed (in the index's drain, where nothing is created): the install is posted. A native class is never
+// unlisted and a Func patch has no unpatch, so the group has no gone.
+bool OnClassReady(void* /*ctx*/, void* const* /*classes*/) {
+    ue_wrap::game_thread::Post([] { InstallSpawnHook(); });
+    return true;
+}
+
+}  // namespace
+
+void Install(coop::net::Session* session) {
+    if (!session || session->role() != coop::net::Role::Client) return;
+    static ue_wrap::class_ready::Group* s_group = nullptr;
+    static const wchar_t* const kNames[] = {L"GameplayStatics"};
+    if (!s_group) s_group = ue_wrap::class_ready::Watch(kNames, 1, &OnClassReady, nullptr, nullptr);
+    if (g_hooked && !g_armed) g_armed = UH::SetArmed(g_hookFn, &OnFinishSpawnPost, true);
 }
 
 void Tick(coop::net::Session& session) {

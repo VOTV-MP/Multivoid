@@ -11,6 +11,7 @@
 #include "coop/session/world_load_episode.h"  // InEpisode: the join's world load
 #include "ue_wrap/actors/prop.h"              // IsGarbageClump
 #include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -19,7 +20,6 @@
 #include "ue_wrap/facts/function_row.h"
 
 #include <atomic>
-#include <chrono>
 #include <cstdint>
 #include <unordered_map>
 
@@ -37,10 +37,6 @@ std::atomic<coop::net::Session*> g_session{nullptr};
 
 bool     g_hookInstalled = false;   // game thread only
 bool     g_gaveUp        = false;
-int      g_tries         = 0;
-uint64_t g_nextTryMs     = 0;
-constexpr uint64_t kResolveRetryMs  = 1000;
-constexpr int      kMaxResolveTries = 30;
 
 uint32_t g_heldCount = 0;           // game thread only; per process
 uint32_t g_retiredCount = 0;
@@ -48,11 +44,6 @@ uint32_t g_retiredCount = 0;
 // The bodies the catch held, by pointer, each with the slot's serial, so a recycled address is not a
 // held body. Session-scoped: ReleaseUnbound and OnDisconnect clear it.
 std::unordered_map<void*, ue_wrap::CachedObjRef> g_held;
-
-uint64_t NowMs() {
-    return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::steady_clock::now().time_since_epoch()).count());
-}
 
 // The catch: a post-hook on FinishSpawningActor, which every actor spawn in the process passes, so
 // the gates run cheapest first and the host and a solo game leave at the first.
@@ -105,21 +96,32 @@ void Release(void* actor) {
     ue_wrap::engine::SetActorSimulatePhysics(actor, true);
 }
 
-void Install(coop::net::Session* session) {
-    g_session.store(session, std::memory_order_release);
+// A posted task of the group's ready: GameplayStatics is listed, so the row resolves or never will.
+void InstallHook() {
     if (g_hookInstalled || g_gaveUp) return;
-    const uint64_t now = NowMs();
-    if (now < g_nextTryMs) return;
-    g_nextTryMs = now + kResolveRetryMs;
     const ue_wrap::facts::Resolved fn = ue_wrap::facts::Resolve(kRowFinishSpawningActor);
     if (fn && ue_wrap::ufunction_hook::InstallPostHook(fn, &OnFinishSpawn)) {
         g_hookInstalled = true;
         UE_LOGI("trash_native_hold: load catch installed on FinishSpawningActor");
-    } else if (++g_tries >= kMaxResolveTries) {
+    } else {
         g_gaveUp = true;
-        UE_LOGE("trash_native_hold: FinishSpawningActor did not resolve or would not take a post hook in %d "
-                "tries; a joiner's save-loaded clumps are not held", kMaxResolveTries);
+        UE_LOGE("trash_native_hold: FinishSpawningActor did not resolve or would not take a post hook; a joiner's "
+                "save-loaded clumps are not held");
     }
+}
+
+// The class is listed (in the index's drain, where nothing is created): the install is posted. A native class is never
+// unlisted and a Func patch has no unpatch, so the group has no gone.
+bool OnClassReady(void* /*ctx*/, void* const* /*classes*/) {
+    GT::Post([] { InstallHook(); });
+    return true;
+}
+
+void Install(coop::net::Session* session) {
+    g_session.store(session, std::memory_order_release);
+    static ue_wrap::class_ready::Group* s_group = nullptr;
+    static const wchar_t* const kNames[] = {L"GameplayStatics"};
+    if (!s_group) s_group = ue_wrap::class_ready::Watch(kNames, 1, &OnClassReady, nullptr, nullptr);
 }
 
 bool IsHeld(void* actor) {
