@@ -39,34 +39,44 @@ namespace GT = ue_wrap::game_thread;
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 
-// ---- resolution (game thread; class_ready: set when the class loads, and again when it loads again) --------------
+// ---- resolution (game thread; class_ready: set when the class is ready, dropped when it is unlisted) --------------
 int32_t g_offActive = -1;        // trigger_alarm_C.active byte offset...
 uint8_t g_maskActive = 0;        // ...and its FBoolProperty bit mask (real-bit, never assume 0x01)
 void* g_runTriggerFn = nullptr;  // runTrigger(owner: UObject*, index: int)
 int32_t g_offKey = -1;           // triggerBase_C.key -- selects WHICH trigger_alarm_C is ours
+ue_wrap::class_ready::Group* g_group = nullptr;
 
-bool Resolved() {
-    return g_offActive >= 0 && g_maskActive != 0 && g_runTriggerFn != nullptr && g_offKey >= 0;
-}
+bool Resolved() { return ue_wrap::class_ready::IsReady(g_group); }
 
-void OnClassLoaded(void*, void* cls) {
+// trigger_alarm_C is loaded, and again each time it is listed anew (class_ready). Refused when a member is missing.
+bool OnReady(void*, void* const* classes) {
+    void* const cls = classes[0];
     g_offActive = -1;
     g_maskActive = 0;
     R::FindBoolProperty(cls, L"active", g_offActive, g_maskActive);
     g_runTriggerFn = R::FindFunction(cls, L"runTrigger");
     g_offKey = R::FindPropertyOffset(cls, L"key");
-    if (Resolved())
+    if (g_offActive >= 0 && g_maskActive != 0 && g_runTriggerFn && g_offKey >= 0) {
         UE_LOGI("alarm_sync: resolved (active=0x%X mask=0x%02X key=0x%X runTrigger=yes)",
                 g_offActive, g_maskActive, g_offKey);
-    else
-        UE_LOGW("alarm_sync: resolution INCOMPLETE on a loaded trigger_alarm_C (active=0x%X key=0x%X runTrigger=%s) "
-                "-- off for this listing; game version mismatch?", g_offActive, g_offKey, g_runTriggerFn ? "yes" : "no");
+        return true;
+    }
+    UE_LOGW("alarm_sync: resolution INCOMPLETE on a loaded trigger_alarm_C (active=0x%X key=0x%X runTrigger=%s) "
+            "-- off for this listing; game version mismatch?", g_offActive, g_offKey, g_runTriggerFn ? "yes" : "no");
+    return false;
 }
 
-// Asks for the class once; the callback above answers when it loads.
+void OnGone(void*) {
+    g_offActive = g_offKey = -1;
+    g_maskActive = 0;
+    g_runTriggerFn = nullptr;
+}
+
+// Watches the class once; the callback above answers when it is loaded.
 void ResolvePass() {
-    static bool s_asked = false;
-    if (!s_asked) s_asked = ue_wrap::class_ready::WhenLoaded(L"trigger_alarm_C", &OnClassLoaded, nullptr);
+    if (g_group) return;
+    static const wchar_t* const kNames[] = {L"trigger_alarm_C"};
+    g_group = ue_wrap::class_ready::Watch(kNames, 1, &OnReady, &OnGone, nullptr);
 }
 
 // ---- the live trigger instance, cached and revalidated by internal index so a recycled slot
@@ -96,8 +106,8 @@ void* Trigger() {
         if (now < g_nextTriggerSearch) return nullptr;
         // Resolve the class fresh from the index for the instance search, not off a cached pointer,
         // matching the old FindObjectsByClass(name) that re-resolved by name too (a cached UClass
-        // could in principle be unlisted and re-created at another address). O(1). The property
-        // offsets class_ready sets are a separate matter, left as they were.
+        // could in principle be unlisted and re-created at another address). O(1). The offsets are
+        // the group's own and are dropped when the class is unlisted.
         void* cls = ue_wrap::object_index::ClassByName(L"trigger_alarm_C");
         if (!cls) return nullptr;  // class not loaded/indexed yet -- keep trying
         // Only the trigger_alarm_C instances, from the object index, not a whole-array

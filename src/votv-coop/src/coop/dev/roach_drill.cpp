@@ -134,7 +134,7 @@ void RunHost(const std::string& arm) {
 // ---- the client ----
 
 void RunClientTake(const char* tag) {
-    // The master's cap, once the lane has resolved the master and the property (the lane's own 1 Hz pass does).
+    // The master's cap, once the lane's class_ready group is ready and the master has been placed.
     if (!WaitGT("this client's roach master resolved and its cap written", kStepSec,
                 [] { return RS::DevSetMaxAmount(kClientCap); })) {
         PS::Mark("client_done", "I");
