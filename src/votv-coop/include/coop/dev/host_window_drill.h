@@ -6,7 +6,9 @@
 // Run solo at the main menu (no session), native browser on, with a save on disk that stores a screenshot. The drill opens the
 // browser the way the MULTIPLAYER button does and the hosting window the way the browser's Host button does, then presses as
 // a player does, without touching the OS cursor: the clicks are posted window messages (coop/dev/posted_click, ui/native_pointer
-// holding the pointer for them), and the screens' own hit tests decide.
+// holding the pointer for them), and Slate, reading that pointer through the drill cursor (run with drill_cursor=1, else
+// INVALID), raises the controls' own click events. A click that has been handled with its effect missing says FAIL at once
+// (posted_click::ClickHandled); host_window_bind_off, the red arm, leaves the window's controls unbound.
 //   green   reads the listed saves for the first that stores a screenshot, scrolls its row into view with the list's own scroll-to (one jump, as a hand's)
 //           and clicks it; judges that it was chosen, and, once the window has answered its screenshot request,
 //           that the preview image holds a texture of the size the screenshot's header names; clicks a backup row of that

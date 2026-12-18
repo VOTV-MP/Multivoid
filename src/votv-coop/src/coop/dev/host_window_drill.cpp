@@ -158,7 +158,6 @@ Step         g_step = Step::WaitReady;
 uint64_t     g_stepMs = 0;   // when the current step began
 Press        g_press = Press::Row;
 PC::Aim      g_aim;
-uint32_t     g_clicksBefore = 0;     // the window's clicks read before this press
 uint64_t     g_rev0 = 0;             // the save scan's revision when the window was asked for
 int          g_emptyTicks = 0;
 int          g_shotTicks = 0;
@@ -463,9 +462,8 @@ void Tick(void* menu, bool browserShown) {
         // The row may sit below the list's view, where it has never been painted and so has no geometry (a zero rect). The
         // box's own ScrollWidgetIntoView works from the geometry it arranged, as a hand's jump of the scrollbar or the game's
         // own scroll-to does, and holds the request until it can honour it: it is asked once, when the list itself is laid
-        // out. The jump leaves the rows that were in view with the rects they last painted, which is the case the list's
-        // hit test (native_screen::ChildAtCursor) must answer for: this drill is its red. The press then waits for the row's
-        // rect to be inside the view and unchanged for two ticks, so a row still moving is never aimed at.
+        // out. The press then waits for the row's rect to be inside the view and unchanged for two ticks, so a row still
+        // moving is never aimed at.
         // The press's own list: the saves, or the rules of the chosen world.
         void* const row = TargetOf(g_press);
         void* const list = g_press == Press::Row ? HW::SaveListWidget() : HU::ListWidget();
@@ -504,7 +502,6 @@ void Tick(void* menu, bool browserShown) {
         return;
 
     case Step::Down:
-        g_clicksBefore = HW::ClicksHandled();
         if (!PC::PostDown(g_aim)) {
             Finish(RV::Outcome::Invalid, "the game window was not found to post to");
             return;
@@ -525,9 +522,10 @@ void Tick(void* menu, bool browserShown) {
     case Step::Settled:
         switch (g_press) {
         case Press::Row:
-            // The window's chrome reads the release in a tick of its own: the verdict is of what it did with the click.
-            if (HW::ClicksHandled() == g_clicksBefore) return;
+            // The row's click is raised inside the message that carries the release: the effect is judged first, and FAIL is
+            // said the moment that message has been handled and the chosen world is not the row's.
             if (HW::SelectedSlot() != g_rowSlot) {
+                if (!PC::ClickHandled(g_aim)) return;
                 // Said with the aim and the two slots: which save the click reached, where it was aimed, and for which row.
                 char said[320];
                 std::snprintf(said, sizeof(said),

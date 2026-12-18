@@ -13,7 +13,6 @@
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
 #include "ui/host_session_settings.h"   // step two, what Next opens
-#include "coop/input/input_owner.h"
 #include "ui/game_text.h"
 #include "ui/host_window_details.h"
 #include "ui/host_window_newgame.h"
@@ -21,7 +20,6 @@
 #include "ui/host_window_conn.h"
 #include "ui/host_window_rules.h"
 #include "ui/native_keys.h"
-#include "ui/native_pointer.h"
 #include "ui/native_screen.h"
 #include "ui/native_screen_page.h"
 #include "ui/native_text_field.h"
@@ -38,6 +36,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <atomic>
 #include <string>
 #include <vector>
@@ -122,14 +121,10 @@ std::wstring g_selectedSlot;
 // takes the place of the host status while it stands.
 std::wstring g_conflictWarnedSlot;
 std::string  g_conflictLine;
-int  g_hoverRow     = -2;   // -2 = nothing hovered; -1 = the New Game row; >=0 = a save
+int  g_hoverRow     = -2;   // -2 = nothing hovered; -1 = the New Game row; >=0 = a save; set by a row button's hover events
 int  g_visibleSaves = 0;         // rows actually SHOWN, never g_saveRows.size()
-NS::HoverTracker g_hover;        // pointer + scroll + settling, shared shape with the browser
 
-bool  g_prevLmb   = false;
-bool  g_lmbPrimed = false;
 NK::EscapeEdge g_esc;   // Escape as window messages; a press the name box took is skipped (TF::TookEscapePress)
-uint32_t g_clicksHandled = 0;   // release edges the chrome has read, for a drill that waits on its own click
 
 std::vector<sb::SaveInfo> g_saves;
 uint64_t g_savesRev = 0;
@@ -208,11 +203,60 @@ void DropConflictWarning() {
 // Back's and Next's clicks, caught as Slate raises them (ue_wrap/widget_click); defined beside Hide and DoNext.
 void OnChromeClicked(void* widget, void* params);
 
+// The world row whose button is `widget`: -1 the New Game row, a save's index, -2 none. Only the shown saves answer: a
+// collapsed row's event is stale.
+int WorldRowOf(void* widget) {
+    if (!widget) return -2;
+    if (widget == g_newGameRow.btn) return -1;
+    const int n = (std::min)(g_visibleSaves, static_cast<int>(g_saveRows.size()));
+    for (int i = 0; i < n; ++i)
+        if (g_saveRows[static_cast<size_t>(i)].btn == widget) return i;
+    return -2;
+}
+
+// A click chooses the world its row shows, and the details and rules follow it. Acts only while this window is the one on
+// screen, since a click delivered as it closes is stale.
+void OnWorldClicked(void* widget, void* /*params*/) {
+    if (!g_page.Shown()) return;
+    const int row = WorldRowOf(widget);
+    if (row == -2) return;
+    if (row >= 0) {
+        if (row >= static_cast<int>(g_saves.size()) || g_saves[static_cast<size_t>(row)].slot == g_selectedSlot) return;
+        g_selectedSlot = g_saves[static_cast<size_t>(row)].slot;
+    } else {
+        g_selectedSlot.clear();
+    }
+    ResolveSelected();
+    HD::SelectionChanged();
+    DropConflictWarning();
+    SyncDetails();
+    RepaintAll();
+}
+
+void OnWorldHovered(void* widget, void* /*params*/) {
+    const int row = WorldRowOf(widget);
+    if (row == -2 || row == g_hoverRow) return;
+    const int prev = g_hoverRow;
+    g_hoverRow = row;
+    PaintWorldRow(prev);
+    PaintWorldRow(row);
+}
+
+// An unhover clears the hover only while it is still that row's: the next row's hover may have come first.
+void OnWorldUnhovered(void* widget, void* /*params*/) {
+    const int row = WorldRowOf(widget);
+    if (row == -2 || row != g_hoverRow) return;
+    g_hoverRow = -2;
+    PaintWorldRow(row);
+}
+
 // Every event row the window's own chrome and world rows hold, dropped before their widgets are forgotten: a row left in
 // the table would keep answering for a widget that died with its menu. Touches no engine object.
 void UnbindChrome() {
     HR::Unbind(g_backBtn);
     HR::Unbind(g_hostBtn);
+    HR::Unbind(g_newGameRow.btn);
+    for (const FramedRow& r : g_saveRows) HR::Unbind(r.btn);
 }
 
 }  // namespace
@@ -259,7 +303,9 @@ bool BuildScreen(void* switcher) {
     NS::AddText(leftCol, HR::Wide(l10n::T("WORLD")).c_str(), 16, kAccent, NS::kJustLeft, 0.f);
     g_newGameRow = HR::BuildFramedRow(leftCol, kRowH, 0.48f, 0.52f, 0.f, 18, 14,
                                       NS::kJustRight, 4.f);
-    if (!g_newGameRow.box) return false;
+    if (!g_newGameRow.box ||
+        !HR::BindEvents(g_newGameRow.btn, &OnWorldClicked, &OnWorldHovered, &OnWorldUnhovered))
+        return false;
     SetText(g_newGameRow.a, HR::Wide(l10n::T("+  New game")), kAccent);
     SetText(g_newGameRow.b, HR::Wide(l10n::T("Create fresh world")), kDim);
 
@@ -364,13 +410,21 @@ void SyncSaves() {
 
     const int want = static_cast<int>(g_saves.size()) > kMaxSaveRows
                          ? kMaxSaveRows : static_cast<int>(g_saves.size());
-    // What the hover walk may consider: the row vector is a high-water mark (rows are grown and
-    // collapsed, never removed) and a collapsed widget keeps the rect it last painted with, so the
-    // vector size let a click under the live rows hover a row not on screen.
+    // What an event may name: the row vector is a high-water mark (rows are grown and collapsed, never
+    // removed), so a collapsed row's stale event must not resolve to a save.
     g_visibleSaves = want;
-    while (static_cast<int>(g_saveRows.size()) < want)
-        g_saveRows.push_back(HR::BuildFramedRow(g_list, kRowH, 0.44f, 0.34f, 0.22f, 17, 14,
-                                                NS::kJustRight, NS::kListGapPx));
+    // A row that fell out of the shown range took its hover with it.
+    if (g_hoverRow >= g_visibleSaves) g_hoverRow = -2;
+    while (static_cast<int>(g_saveRows.size()) < want) {
+        FramedRow row = HR::BuildFramedRow(g_list, kRowH, 0.44f, 0.34f, 0.22f, 17, 14, NS::kJustRight, NS::kListGapPx);
+        // Bound as built, so a refused bind leaves a row that draws nothing and answers nothing, skipped like a failed build.
+        if (row.btn && !HR::BindEvents(row.btn, &OnWorldClicked, &OnWorldHovered, &OnWorldUnhovered)) {
+            HR::Unbind(row.btn);
+            UE_LOGE("host_window_native: a save row's events could not be bound -- the row stays empty");
+            row = FramedRow{};
+        }
+        g_saveRows.push_back(row);
+    }
     for (int i = 0; i < static_cast<int>(g_saveRows.size()); ++i) {
         const bool live = i < want;
         const FramedRow& row = g_saveRows[static_cast<size_t>(i)];
@@ -401,36 +455,6 @@ void SyncSaves() {
 
     SyncDetails();
     RepaintAll();
-}
-
-void UpdateHover() {
-    // The tracker, not a cursor delta of our own: a pointer-only gate over a scrollable list let a
-    // wheel turn slide a different world under a still pointer while the stored index, which is
-    // what Next loads, stayed put; the browser had the same gate and its fix was not carried
-    // across. The tracker also supplies the settling pass Slate's one-tick-late hover needs.
-    if (!g_hover.Poll(g_list, g_visibleSaves)) return;
-
-    const int prevRow = g_hoverRow;
-    g_hoverRow  = -2;
-    // New Game and the connection cards sit outside the ScrollBox, and the save rows inside it,
-    // where IsHovered reads 0 on a Visible row image whose rect contains the cursor; left to Slate,
-    // the world list could not be clicked at all. One cursor resolve for the whole sweep:
-    // CursorOverWidget re-resolves per widget, and its expensive half is an uncached
-    // FindObjectByClass walk, so the new-game row plus each connection card cost one walk each per
-    // evaluated tick.
-    long hx = 0, hy = 0;
-    // Falls through to the repaint on failure: the hover state was already cleared above, and an
-    // early return left the last highlighted row lit permanently.
-    const bool resolved = NS::CursorInWidgetSpace(hx, hy);
-    if (resolved) {
-        if (g_newGameRow.box && NS::WidgetContains(g_newGameRow.box, hx, hy)) g_hoverRow = -1;
-        if (g_hoverRow == -2 && g_hover.Index() >= 0) g_hoverRow = g_hover.Index();
-    }
-    // Only the rows the pointer left and entered: -2 is no row, -1 the New Game row.
-    if (g_hoverRow != prevRow) {
-        if (prevRow >= -1) PaintWorldRow(prevRow);
-        if (g_hoverRow >= -1) PaintWorldRow(g_hoverRow);
-    }
 }
 
 // Next hands the two choices made here to step two, which owns the host call: a hosting path here
@@ -485,7 +509,7 @@ void Hide(const char* why);
 
 // The name box's Enter, as an event: Next is what Enter means here. Only while the New game panel is the one on screen,
 // since a callback posted as it closed is stale. Escape in the box only leaves it: the box records that press and
-// PollChrome skips its release.
+// PollEscape skips its release.
 void OnNameSubmit(void* /*ctx*/) {
     if (g_page.Shown() && NewGameUp()) DoNext();
 }
@@ -513,68 +537,30 @@ void OnChromeClicked(void* widget, void* /*params*/) {
     else if (widget == g_hostBtn) DoNext();
 }
 
-void PollChrome() {
-    // A hand's click needs the window in front. A drill's held pointer (ui/native_pointer) is judged against the held
-    // pointer instead: a rig runs its peers in background windows, and the drill must not take the foreground from
-    // whoever is using the machine.
-    if (!ui::native_pointer::Held() && !coop::input::input_owner::IsForeground()) return;
-
-    // Escape goes back on the release of a press that began while the window was live: a window message, so an
-    // Escape pressed in another application never reaches it. A focused name box takes the Escape itself and records
-    // that press's id; its release is skipped here.
+// Escape goes back on the release of a press that began while the window was live: a window message, so an Escape
+// pressed in another application never reaches it. A focused name box takes the Escape itself and records that press's
+// id; its release is skipped here.
+void PollEscape() {
     uint32_t press = 0;
-    if (g_esc.Take(press) && !TF::TookEscapePress(press)) {
-        Hide("ESC");
-        return;
-    }
-
-    const bool lmb = ui::native_pointer::LeftDown();   // the OS button, or a drill's posted one
-    if (!g_lmbPrimed) { g_lmbPrimed = !lmb; g_prevLmb = lmb; return; }
-    const bool released = g_prevLmb && !lmb;
-    g_prevLmb = lmb;
-    if (!released) return;
-    ++g_clicksHandled;
-
-    long hx = 0, hy = 0;
-    if (!NS::CursorInWidgetSpace(hx, hy)) return;
-    if (g_newGameRow.box && NS::WidgetContains(g_newGameRow.box, hx, hy)) {
-        g_selectedSlot.clear(); ResolveSelected(); HD::SelectionChanged(); DropConflictWarning();
-        SyncDetails(); RepaintAll(); return;
-    }
-    // The row under the cursor is known from the hover pass (geometry, for the reason recorded
-    // there); re-deriving it here would be a second implementation that could disagree. Bounded by
-    // the saves, not by the row widgets: a hover index outside them is a collapsed row and selects
-    // nothing, so this branch is not the fall-through for every click that hits no control.
-    if (g_hoverRow >= 0 && g_hoverRow < static_cast<int>(g_saves.size())) {
-        const std::wstring& clicked = g_saves[static_cast<size_t>(g_hoverRow)].slot;
-        if (clicked != g_selectedSlot) {
-            g_selectedSlot = clicked;
-            ResolveSelected();
-            HD::SelectionChanged();
-            DropConflictWarning();
-            SyncDetails();
-            RepaintAll();
-        }
-        return;
-    }
+    if (g_esc.Take(press) && !TF::TookEscapePress(press)) Hide("ESC");
 }
 
 // Everything that must be true the moment the screen becomes live, with one owner because there
 // are two ways it happens: Show, and the reconcile that revives it when the switcher index comes
 // back. The revive once skipped these: the browser closes on the ESC press edge and this window
-// on the release, so one keypress closed the browser, revived this window with a stale primed
-// flag, and the release closed this one too. The content resets stay in Show: re-reading the ini
+// on the release, so one keypress closed the browser, revived this window with a stale Escape
+// edge, and the release closed this one too. The content resets stay in Show: re-reading the ini
 // or clearing the status on a revive would wipe a half-typed password and erase the host-failure
 // line this window exists to display.
 void BecameLive() {
-    g_hover.Reset();
     HD::BecameLive();
     HU::BecameLive();
     HC::BecameLive();
     HN::BecameLive();
-    g_hoverRow  = -2;
+    const int prevRow = g_hoverRow;
+    g_hoverRow = -2;
+    PaintWorldRow(prevRow);   // a row lit before the window was hidden is not evidence of a hover
     g_esc.Reset();
-    g_lmbPrimed = false;
 }
 
 // Wait: the switcher's index could not be read and no page is known to return to, so nothing was
@@ -647,7 +633,6 @@ std::wstring TargetSlot() {
     const int sel = SlotIndex();
     return sel < 0 ? std::wstring() : HD::Target(g_saves[static_cast<size_t>(sel)])->slot;
 }
-uint32_t     ClicksHandled() { return g_clicksHandled; }
 int          BackupRowCount() { return HD::BackupRowCount(); }
 bool         BackupRow(int index, void*& box, std::wstring& slot, bool& isMain) {
     return HD::BackupRow(index, box, slot, isMain);
@@ -770,8 +755,7 @@ void OnMenuTick(void* menu, void* switcher) {
     HD::Pump();
     HN::Tick(NewGameUp());   // only while the panel is on screen: a collapsed field keeps its last rect and its focus
     g_fit.Tick(g_frame, g_backBtn, SlotIndex() < 0 ? "new game" : "save details");
-    UpdateHover();
-    PollChrome();
+    PollEscape();
     // The host status is authored on a worker thread and outlives this window's closing, so it is
     // shown here where the action was taken. Edge-gated: an unconditional write cost two
     // dispatches, a wstring and an FText per frame for a string that changes when a host attempt
