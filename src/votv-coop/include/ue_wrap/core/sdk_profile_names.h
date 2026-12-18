@@ -571,9 +571,8 @@ inline constexpr const wchar_t* PropInitFn            = L"Init";
 // overwrite Key with NewGuid.
 inline constexpr const wchar_t* PropSetKeyFn            = L"setKey";
 
-// UKismetStringLibrary::Conv_StringToName(const FString&) -> FName (BlueprintPure, dispatched on
-// the CDO): converts the wire Key string into a live FName for Aprop_C.setKey before
-// FinishSpawningActor runs Init().
+// UKismetStringLibrary::Conv_StringToName(const FString&) -> FName (BlueprintPure). Never called: its native thunk is where
+// fname_utils::ResolveNative finds the engine's FName constructor, which every name made from a string goes through.
 inline constexpr const wchar_t* KismetStringLibraryClass = L"KismetStringLibrary";
 inline constexpr const wchar_t* ConvStringToNameFn       = L"Conv_StringToName";
 
