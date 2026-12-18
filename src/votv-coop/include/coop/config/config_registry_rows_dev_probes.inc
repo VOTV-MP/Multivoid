@@ -411,3 +411,11 @@ CFG_FLAG(bury_trash_throw_refuse, "bury_trash_throw_refuse", "dev", false, "VOTV
     "Developer red arm of the bury drill's pile_fill arm: never set; the host. The host denies every client's throw of a carried trash "
     "clump as it denies one from a sender that does not hold the clump (the clump stays in the hold), so the hole stands and the "
     "client says 'rig: VERDICT bury-drill FAIL' at the host's mark of the refused throw.")
+CFG_FLAG(fname_mint_probe, "fname_mint_probe", "dev", false, "VOTVCOOP_FNAME_MINT_PROBE",
+    "Measure (the HOST, never set in play): is the engine's FName constructor one call below Conv_StringToName's exec thunk, and is "
+    "it safe to call? On the first game-thread tick after the string library resolves, the host lists the call and jump targets "
+    "of the thunk and one level below (64 at most) and calls each as FName(const wchar_t*, EFindName) under SEH, comparing the "
+    "result with the ProcessEvent mint for five strings, one of them new. Calling a wrong function is the measure's risk: a "
+    "fault is caught and logged, but a candidate that corrupts memory without faulting is not. When one candidate passes it is "
+    "timed against the ProcessEvent mint and run from a second thread beside the game thread. Says `rig: VERDICT "
+    "fname-mint-probe DONE candidates=<n> pass=<k> rva=<hex>`, or INVALID when the thunk cannot be read.")
