@@ -21,7 +21,6 @@
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/paths.h"
 #include "ue_wrap/core/reflection.h"
-#include "ue_wrap/core/scan_ledger.h"
 #include "ue_wrap/core/sdk_profile.h"
 
 #include <windows.h>
@@ -314,27 +313,6 @@ void RunFunctionChecks(int& ok, int& fail, int& failPriority, int& skipped) {
     }
 }
 
-// The native name constructor, found at boot by the code under Conv_StringToName (ue_wrap/core/fname_utils). It carries the grade
-// the Conv_StringToName class and function rows held: every name the mod makes from a string goes through it, and without it
-// no session starts.
-void RunNativeChecks(int& ok, int& fail, int& failPriority) {
-    UE_LOGI("sdk-check: --- NATIVE resolution ---");
-    g_report << "--- NATIVE resolution ---\n";
-    constexpr Severity kSev = Severity::Critical;
-    constexpr const char* kPurpose = "every name made from a string (wire-Key -> live FName); no multiplayer session starts";
-    if (ue_wrap::scan_ledger::StateOf(ue_wrap::scan_ledger::Scan::FNameCtor) == ue_wrap::scan_ledger::State::Found) {
-        ++ok;
-        return;
-    }
-    ++fail;
-    ++failPriority;
-    Failed(kSev);
-    UE_LOGW("sdk-check[%s]: NATIVE 'FName::FName' NOT FOUND -- breaks %s", SevTag(kSev), kPurpose);
-    char buf[512];
-    std::snprintf(buf, sizeof(buf), "  [%s] NATIVE 'FName::FName' NOT FOUND -- breaks %s", SevTag(kSev), kPurpose);
-    ReportLine(buf);
-}
-
 void RunNpcAllowlistCheck(int& ok, int& fail, int& failPriority) {
     UE_LOGI("sdk-check: --- NPC ALLOWLIST (%zu classes) ---", P::name::kNpcAllowlistSize);
     g_report << "--- NPC ALLOWLIST (" << P::name::kNpcAllowlistSize << " classes) ---\n";
@@ -390,7 +368,6 @@ int Run() {
     int ok = 0, fail = 0, failPriority = 0, skipped = 0;
     RunClassChecks(ok, fail, failPriority);
     RunFunctionChecks(ok, fail, failPriority, skipped);
-    RunNativeChecks(ok, fail, failPriority);
     RunNpcAllowlistCheck(ok, fail, failPriority);
     RunAssetChecks(ok, fail, failPriority);
     const int total = ok + fail;

@@ -58,7 +58,6 @@ T* Field(void* desk, R::InstanceOffset& member) {
 
 R::InstanceOffset g_linesEdges{L"dynmat_linesEdges"};  // ui_coordinates_C: TArray<UMaterialInstanceDynamic*>
 R::InstanceOffset g_linesInner{L"dynmat_linesInner"};
-R::FName g_alphaName{0, 0};
 
 // The first material of the panel's TArray<UMaterialInstanceDynamic*> at `off` on `panel`, and its alpha scalar.
 bool ReadFirstLineAlpha(void* panel, int32_t off, float& out) {
@@ -72,9 +71,8 @@ bool ReadFirstLineAlpha(void* panel, int32_t off, float& out) {
     void* mid = nullptr;
     std::memcpy(&mid, data, sizeof(mid));
     if (!mid || !R::IsLive(mid)) return false;
-    if (g_alphaName.ComparisonIndex == 0 && g_alphaName.Number == 0)
-        g_alphaName = fname_utils::StringToFName(L"alpha");
-    return engine::GetScalarParameterValue(mid, g_alphaName, out);
+    static const R::FName alphaName = fname_utils::StringToFName(L"alpha");
+    return engine::GetScalarParameterValue(mid, alphaName, out);
 }
 
 R::ParamOffset g_return{L"return"};

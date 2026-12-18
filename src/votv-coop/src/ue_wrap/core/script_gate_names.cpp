@@ -275,7 +275,7 @@ void ResolvePendingNames() {
         const bool neverFires = answer == ClassAnswer::Undeclared || answer == ClassAnswer::Native;
         const bool unjudged = w.className && answer == ClassAnswer::NotLoaded;
         std::lock_guard<std::mutex> lk(g_regMutex);
-        // A conversion above can re-enter this function, which resolves the same record first.
+        // The record's state is read again under the mutex that gives it its entry.
         if (StateOf(w) != NameState::Pending) continue;
         const bool wasEnabled = w.enabled.load(std::memory_order_relaxed);
         g_namesPending.fetch_sub(1, std::memory_order_release);

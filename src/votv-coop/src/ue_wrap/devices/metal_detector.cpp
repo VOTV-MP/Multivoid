@@ -77,7 +77,7 @@ Asset g_pulse, g_beep;
 
 // The step a pulse stopped at, said once per step: a step that fails fails every check, four times a second.
 enum PulseStep : uint8_t {
-    kNoContext, kNotFinite, kNoAsset, kNoSpawnFn, kNoSetFloatFn, kNoOpacityName, kSpawnCallFailed, kNoReturnProp, kSpawnedNothing,
+    kNoContext, kNotFinite, kNoAsset, kNoSpawnFn, kNoSetFloatFn, kSpawnCallFailed, kNoReturnProp, kSpawnedNothing,
     kSetFloatFrame, kSetFloatCallFailed, kPulseStepCount
 };
 
@@ -172,7 +172,6 @@ bool ShowPulse(void* worldContext, const FVector& at, const FVector& normal, flo
     }
     if (!s_spawn) return PulseStopped(kNoSpawnFn, "GameplayStatics::SpawnEmitterAtLocation does not resolve");
     if (!s_setFloat) return PulseStopped(kNoSetFloatFn, "FXSystemComponent::SetFloatParameter does not resolve");
-    if (s_opacity.ComparisonIndex == 0) return PulseStopped(kNoOpacityName, "the FName 'opacity' does not resolve");
     // Conv_VectorToRotator: the yaw of the normal's plane projection, the pitch of its rise over that.
     const FRotator rot{std::atan2(normal.Z, std::hypot(normal.X, normal.Y)) * 57.29578f, std::atan2(normal.Y, normal.X) * 57.29578f,
                        0.f};

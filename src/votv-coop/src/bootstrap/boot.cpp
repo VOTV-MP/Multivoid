@@ -247,9 +247,15 @@ DWORD WINAPI BootThread(LPVOID rawTag) {
         return 0;
     }
     // The engine's FName constructor, found by the code under Conv_StringToName and proven by its selftest, with the object
-    // array populated and before any of our installs; a build without it is refused every session (coop/session/session_join)
-    // and runs single-player untouched.
-    ue_wrap::fname_utils::ResolveNative(MsSinceProcessStart(), harness::compat_boot::RedArm("FNameCtor"));
+    // array populated and before any of our installs. Every name the mod makes from a string goes through it, in the menu's
+    // own features as in a session, so a build without it stands the whole mod down and the game runs as it ships.
+    if (!ue_wrap::fname_utils::ResolveNative(MsSinceProcessStart(), harness::compat_boot::RedArm("FNameCtor"))) {
+        UE_LOGE("boot: STANDING DOWN -- the engine's native FName constructor was not found (the fname_utils lines above say "
+                "why). A name cannot be made from a string without it, so nothing of the mod can run.");
+        harness::compat_boot::WriteStandDown("the engine's native FName constructor was not found.");
+        StandDownUnsupportedBuild();
+        return 0;
+    }
     // The boot passed: the world checks are owed, and the report says so until they write. The popup that names
     // a game this Multivoid was not made for is armed now, so it shows on the overlay's first frame.
     harness::compat_boot::WritePassed();

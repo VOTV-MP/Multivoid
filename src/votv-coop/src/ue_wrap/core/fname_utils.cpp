@@ -240,8 +240,8 @@ bool ResolveNative(unsigned long long msSinceProcessStart, bool redArm) {
                 static_cast<unsigned long long>(ctor - base), static_cast<unsigned long long>(thunk - base),
                 static_cast<unsigned long long>(w.firstSite - base), msSinceProcessStart);
     } else {
-        UE_LOGE("fname_utils: the native FName constructor was NOT resolved (%llu ms after the process started) -- no multiplayer "
-                "session starts on this build", msSinceProcessStart);
+        UE_LOGE("fname_utils: the native FName constructor was NOT resolved (%llu ms after the process started)",
+                msSinceProcessStart);
     }
     SL::Record(SL::Scan::FNameCtor, found);
     return found;

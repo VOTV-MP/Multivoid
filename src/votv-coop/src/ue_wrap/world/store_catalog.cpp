@@ -8,7 +8,6 @@
 #include "ue_wrap/world/store_catalog.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
-#include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"

@@ -35,7 +35,7 @@ constexpr ScanCost kCosts[] = {
     {"GUObjectArray", CR::Severity::Critical, "everything: the mod stands down", "not tried yet"},
     {"FNameToString", CR::Severity::Critical, "everything: the mod stands down", "not tried yet"},
     {"FNameCtor", CR::Severity::Critical,
-     "no multiplayer session starts: a name cannot be made from a string, so a wire name never becomes a live engine name",
+     "everything: the mod stands down, since a name cannot be made from a string",
      "not tried yet"},
     {"ProcessEvent", CR::Severity::Critical, "everything: the mod stands down", "not tried yet"},
     {"FMemoryRealloc", CR::Severity::Critical,

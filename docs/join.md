@@ -314,7 +314,7 @@ A join that cannot be established, and a session that ends after it, both close 
 COULD NOT CONNECT or DISCONNECTED, one sentence, the site's own words, and a stable code to paste
 into a report; a cancel is silent (`coop/net/end_reason`, `ui/end_reason_dialog`). The letter says
 who decided: `J` the joiner; `H` the host, whose refusal travels as the transport's application
-end reason, so both ends log one code; `T` the transport. `MV-J28`, `MV-J29`, `MV-J32` and `MV-J33` also refuse
+end reason, so both ends log one code; `T` the transport. `MV-J28`, `MV-J29` and `MV-J32` also refuse
 a host's own start: a host from the hosting window before its world loads, with the code and the
 sentence on its status line.
 
@@ -364,7 +364,6 @@ travel, the player is told so (`MV-J31`), unless the reason the session ended is
 | `MV-J30` | `net.ice=relay`, and the join is a direct one, which would show the host the player's address |
 | `MV-J31` | The game would not travel to the main menu: from a world a join starts in, or after a session ended (its game mode refused the travel, or it never dispatched or arrived); the player is still in that world |
 | `MV-J32` | The game's script loop could not be hooked at boot, or the prop key watches or the save-replay watch were refused, so a prop's key is never seen written or the world's save replay cannot be seen to return, and props cannot be matched between players by key; no session starts, a join or a host's own, the host's before its world loads, and a join from a world before the world is left |
-| `MV-J33` | The game's native `FName` constructor was not found at boot (the code under `Conv_StringToName` did not name exactly one, or the boot selftest refused it), so a name cannot be made from a string; no session starts, a join or a host's own, and single-player runs untouched |
 | `MV-H01` | Wrong password |
 | `MV-H02` | This server needs a password |
 | `MV-H03` | Too many password attempts; try again in ten minutes |

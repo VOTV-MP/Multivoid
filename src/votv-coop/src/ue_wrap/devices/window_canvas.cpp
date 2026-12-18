@@ -87,15 +87,6 @@ bool EnsureMaterialFns() {
     return g_setScalarFn != nullptr;
 }
 
-// The two parameter names, converted once: a name kept is two integers, where a literal converted per call is a
-// name-pool lookup in front of every scalar write -- two per dab replayed. The drone's dust parameter is cached
-// the same way.
-R::FName NameOnce(R::FName& slot, const wchar_t* name) {
-    if (slot.ComparisonIndex == 0 && slot.Number == 0) slot = fname_utils::StringToFName(name);
-    return slot;
-}
-R::FName g_nOpac{0, 0};
-R::FName g_nCol{0, 0};
 
 bool SetScalar(void* mid, R::FName name, float value) {
     ParamFrame f(g_setScalarFn);
@@ -357,8 +348,12 @@ bool DrawDab(void* window, const Dab& d) {
     if (!canv || !R::IsLive(canv)) return false;
 
     if (!d.splotch) {
-        SetScalar(brush, NameOnce(g_nOpac, L"opac"), d.opac);
-        SetScalar(brush, NameOnce(g_nCol, L"col"), d.col);
+        // The two parameter names, converted once: a name kept is two integers, where a literal converted per call is a
+        // name-pool lookup in front of every scalar write -- two per dab replayed.
+        static const R::FName opacName = fname_utils::StringToFName(L"opac");
+        static const R::FName colName = fname_utils::StringToFName(L"col");
+        SetScalar(brush, opacName, d.opac);
+        SetScalar(brush, colName, d.col);
     }
     ParamFrame f(g_drawFn);
     f.Set<void*>(L"RenderMaterial", brush);

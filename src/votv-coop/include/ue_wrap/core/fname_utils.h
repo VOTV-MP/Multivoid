@@ -18,13 +18,13 @@ namespace ue_wrap::fname_utils {
 // split-function bound says so in the log), proves it with the boot selftest ("None" is index 0, a known name round-trips, a new
 // name gives one index twice, `_<n>` splits into a number, a name in another case is the same index) and records the scan
 // ledger's FNameCtor row. `msSinceProcessStart` is said in the line it logs. `redArm` refuses the
-// resolve (the ledger's red for that row). False: no constructor, and the row says missed; StringToFName then gives NAME_None for
-// every string, and nothing retries.
+// resolve (the ledger's red for that row). False: no constructor, and the row says missed; the boot stands the mod down on it, so
+// no caller of StringToFName runs on a build that refused.
 bool ResolveNative(unsigned long long msSinceProcessStart, bool redArm);
 
 // Construct a live engine FName from a wide string by calling the engine's own constructor, FName::FName(const WIDECHAR*,
 // FNAME_Add): the string is interned in the global FName pool when it is new, and an equal string gives the same index after.
-// Returns NAME_None ({0,0}) for empty input, and for every string when the constructor was not resolved. Any thread: the
+// Returns NAME_None ({0,0}) for empty input (a build that refused the constructor stood the mod down at boot). Any thread: the
 // engine's name pool is locked inside the constructor.
 reflection::FName StringToFName(const wchar_t* s);
 // The same for a std::wstring. The `const wchar_t*` form is the one a literal or a `.c_str()` takes: it builds no string.

@@ -4,7 +4,6 @@
 
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/class_ready.h"
-#include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/world/world_singleton.h"

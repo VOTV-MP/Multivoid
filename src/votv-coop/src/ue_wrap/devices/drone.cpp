@@ -50,7 +50,6 @@ void*   g_setFloatParamFn = nullptr;// UFXSystemComponent::SetFloatParameter(FNa
 void*   g_setVisFn        = nullptr;// USceneComponent::SetVisibility(bool, bool) -- the signal light
 void*   g_getCompLocFn    = nullptr;// USceneComponent::K2_GetComponentLocation() -- host dust-anchor read
 void*   g_setWorldLocFn   = nullptr;// USceneComponent::K2_SetWorldLocation(...) -- mirror dust-anchor pin
-R::FName g_dustFName{0, 0};         // the 'dust' particle intensity param name (lazy)
 constexpr int32_t kCanTakeOffFallback = 0x0500;
 constexpr int32_t kDustFallback       = 0x0278;
 constexpr int32_t kAudioAlarmFallback = 0x0230;
@@ -255,17 +254,16 @@ void ApplyDustMirror(void* drone, bool on, const FVector& anchor) {
     // 3. The blueprint's intensity formula: 'dust' = 1 - distance(trace start, hit) / 2000, clamped
     //    to [0,1]. The FName is made on the first use.
     if (g_setFloatParamFn) {
-        if (g_dustFName.ComparisonIndex == 0 && g_dustFName.Number == 0)
-            g_dustFName = ue_wrap::fname_utils::StringToFName(L"dust");
+        static const R::FName dustName = ue_wrap::fname_utils::StringToFName(L"dust");
         FVector loc{};   // unread: the dust keeps its last value
-        if ((g_dustFName.ComparisonIndex != 0 || g_dustFName.Number != 0) && E::TryGetActorLocation(drone, loc)) {
+        if (E::TryGetActorLocation(drone, loc)) {
             const float dx = loc.X - anchor.X, dy = loc.Y - anchor.Y, dz = loc.Z - anchor.Z;
             float dustVal = 1.f - std::sqrt(dx * dx + dy * dy + dz * dz) / kDustTraceLen;
             if (dustVal < 0.f) dustVal = 0.f;
             if (dustVal > 1.f) dustVal = 1.f;
             ParamFrame f(g_setFloatParamFn);
             if (f.valid()) {
-                f.SetRaw(L"ParameterName", &g_dustFName, sizeof(g_dustFName));
+                f.SetRaw(L"ParameterName", &dustName, sizeof(dustName));
                 f.Set<float>(L"Param", dustVal);
                 Call(dust, f);
             }

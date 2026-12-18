@@ -31,7 +31,7 @@ void WritePassed();
 void WriteStandDown(const std::string& why);
 
 // Whether `[dev] scan_ledger_red` names the scan row `token` (the row's name in compat_boot.cpp's table). A row whose scan is
-// itself able to refuse (FNameCtor) reads this to refuse for real, so the drill shows what the player would see.
+// itself able to refuse (FNameCtor) reads this to refuse for real, so the drill stands the mod down as a player's game would.
 bool RedArm(const char* token);
 
 // After a passing boot, every runtime tick (at the menu and in a world): when a scan was decided since the

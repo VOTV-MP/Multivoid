@@ -129,8 +129,7 @@ bool HostWithSave(const SaveChoice& choice, const std::string& name, bool locked
                   const std::string& password,
                   coop::session::HostMode mode = {}, coop::net::Refusal* refused = nullptr);
 
-// The refusal every session start owes on this build, or None: a game with no native FName constructor found at boot
-// (ue_wrap/core/fname_utils, MV-J33), or whose script loop could not be hooked
+// The refusal every session start owes on this build, or None: a game whose script loop could not be hooked
 // at boot (ue_wrap/core/script_gate), or whose prop key watches were refused (coop/props/prop_key_index), never
 // has a prop's key seen written, so a session would duplicate a joiner's props in silence. Asked first by every
 // join and host action here, before any cover, server-list call or world load, and by
