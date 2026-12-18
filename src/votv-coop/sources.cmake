@@ -9,7 +9,7 @@
 # Order follows the principle-7 split -- bootstrap and loader, then src/ue_wrap/ (engine
 # wrapper), then src/coop/ (gameplay and network), then src/ui/ and src/harness/, with the
 # resource scripts last. The developer drills and probes of src/coop/dev/ are a list of their
-# own (sources_dev.cmake), as are the cheat tools (sources_cheats.cmake), the props lanes
+# own (sources_dev.cmake), as are the native UI screens (sources_ui.cmake), the cheat tools (sources_cheats.cmake), the props lanes
 # (sources_props.cmake), the world lanes (sources_world.cmake), the items lanes (sources_items.cmake), the object-content lane
 # (sources_object_content.cmake) and the shot
 # mechanism (sources_shots.cmake), appended at the end.
@@ -403,90 +403,6 @@ set(VOTVCOOP_SOURCES
     src/coop/input/game_key_use.cpp
     src/coop/input/input_owner.cpp
     src/coop/session/teleport_client.cpp
-    src/ui/imgui_overlay.cpp
-    src/ui/overlay_seams.cpp
-    src/ui/overlay_diag.cpp
-    src/ui/overlay_hotkeys.cpp
-    src/ui/overlay_test_arm.cpp
-    src/ui/overlay_cursor.cpp
-    src/ui/style.cpp
-    src/ui/overlay_backend.cpp
-    src/ui/overlay_backend_dx11.cpp
-    src/ui/overlay_backend_dx12.cpp
-    src/ui/overlay_backend_dx12_textures.cpp
-    src/ui/overlay_backend_handles.cpp
-    src/ui/overlay_backend_dx12_capture.cpp
-    src/ui/overlay_backend_vk.cpp
-    src/ui/overlay_backend_vk_frame.cpp
-    src/ui/dev_menu.cpp
-    src/ui/f1_search.cpp
-    src/ui/dev_panes.cpp
-    src/ui/player_tools_pane.cpp
-    src/ui/skins_panel.cpp
-    src/ui/nameplate_pane.cpp
-    src/ui/custom_content_pane.cpp
-    src/ui/admin_panel.cpp
-    src/ui/bug_report_pane.cpp
-    src/ui/server_settings_pane.cpp
-    src/ui/world_rules_panel.cpp
-    src/ui/help_marker.cpp
-    src/ui/status_label.cpp
-    src/ui/pane_state.cpp
-    src/ui/scoreboard.cpp
-    src/ui/link_format.cpp
-    src/ui/server_browser.cpp
-    src/ui/native_screen.cpp
-    src/ui/native_screen_page.cpp
-    src/ui/mod_settings/mod_settings_binds_gate.cpp
-    src/ui/mod_settings/mod_settings_binds_keys.cpp
-    src/ui/mod_settings/mod_settings_binds_rows.cpp
-    src/ui/mod_settings/mod_settings_calls.cpp
-    src/ui/mod_settings/mod_settings_rows.cpp
-    src/ui/mod_settings/mod_settings_section.cpp
-    src/ui/mod_settings/mod_settings_stage.cpp
-    src/ui/mod_settings/mod_settings_watch.cpp
-    src/ui/native_text_field.cpp
-    src/ui/host_window_native.cpp
-    src/ui/host_window_details.cpp
-    src/ui/host_window_rows.cpp
-    src/ui/host_window_conn.cpp
-    src/ui/host_window_newgame.cpp
-    src/ui/game_text.cpp
-    src/ui/host_window_rules.cpp
-    src/ui/host_session_choices.cpp
-    src/ui/host_session_settings.cpp
-    src/ui/host_session_settings_build.cpp
-    src/ui/browser_input_screens.cpp
-    src/ui/server_browser_actions.cpp
-    src/ui/server_browser_native.cpp
-    src/ui/server_browser_panels.cpp
-    src/ui/server_browser_rows.cpp
-    src/ui/native_pointer.cpp
-    src/ui/native_keys.cpp
-    src/ui/server_browser_filter.cpp
-    src/ui/server_browser_grip.cpp
-    src/ui/server_browser_tabs.cpp
-    src/ui/server_browser_surface.cpp
-    src/ui/server_browser_selftest.cpp
-    src/ui/server_browser_selftest_tabs.cpp
-    src/ui/boot_warning_dialog.cpp
-    src/ui/game_build_dialog.cpp
-    src/ui/content_offer_dialog.cpp
-    src/ui/config_review_panel.cpp
-    src/ui/end_reason_dialog.cpp
-    src/ui/menu_sfx.cpp
-    src/ui/host_save_picker.cpp
-    src/ui/loading_screen.cpp
-    src/ui/console.cpp
-    src/ui/hud.cpp
-    src/ui/nameplate_widget.cpp
-    src/ui/nameplate_bubble.cpp
-    src/ui/net_stats_panel.cpp
-    src/ui/chat_input.cpp
-    src/ui/chat_view.cpp
-    src/ui/chat_emotes.cpp
-    src/ui/chat_emoji_popup.cpp
-    src/ui/chat_emoji_picker.cpp
     src/coop/text/novelty_ledger.cpp
     src/ui/fonts.cpp
     src/ui/atlas_watch.cpp
@@ -695,6 +611,8 @@ set(VOTVCOOP_SOURCES
     src/coop/props/printer_sync.cpp
 )
 
+include(${CMAKE_CURRENT_LIST_DIR}/sources_ui.cmake)
+list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_UI_SOURCES})
 include(${CMAKE_CURRENT_LIST_DIR}/sources_dev.cmake)
 list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_DEV_SOURCES})
 include(${CMAKE_CURRENT_LIST_DIR}/sources_cheats.cmake)
