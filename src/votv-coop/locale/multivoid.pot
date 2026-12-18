@@ -1865,7 +1865,7 @@ msgstr ""
 msgid "Open port (you forward the port)"
 msgstr ""
 
-#: src/ui/host_session_settings.cpp
+#: src/ui/host_save_picker.cpp src/ui/host_session_settings.cpp
 msgid "Open port shows your address to the players who join, even with Always use the relay."
 msgstr ""
 
