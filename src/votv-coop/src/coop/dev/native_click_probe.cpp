@@ -58,7 +58,7 @@ UE_FACT_FN(kRowReleased, "native_click_probe", L"Widget", L"ResetCursor", Declar
 UE_FACT_FN(kRowClicked, "native_click_probe", L"Widget", L"ForceLayoutPrepass", Declared);
 
 constexpr int kClicks = 5;
-// The aim, and the wait for the posted press to read as down, are each bounded: past it the arm is INVALID.
+// The aim is bounded: past it the arm is INVALID.
 constexpr int kBound = 300;
 constexpr int kSettleTicks = 8;
 constexpr wchar_t kTyped[] = L"MV";
@@ -72,7 +72,7 @@ const char* const kArmName[kArmCount] = {"bound", "unbound", "box_click", "box_e
 constexpr int kOrder[] = {0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5};
 constexpr int kStepCount = static_cast<int>(sizeof(kOrder) / sizeof(kOrder[0]));
 
-enum class Phase { Idle, Build, Aim, Down, Held, Up, Settle, Typed, Keyed, HoverOn, HoverOff, Done };
+enum class Phase { Idle, Build, Aim, Down, Up, Settle, Typed, Keyed, HoverOn, HoverOff, Done };
 // The pointer's park for the hover arm's "off": the window's top-left corner, where no widget of the browser column sits.
 constexpr long kOffX = 2;
 constexpr long kOffY = 2;
@@ -498,16 +498,8 @@ void Tick(void* panel) {
         case Phase::Down:
             if (!PC::PostDown(g_aim)) { g_aimed = "NoWindow"; ArmInvalid("the game window was not found to post to"); return; }
             g_waited = 0;
-            g_phase = Phase::Held;
-            return;
-
-        case Phase::Held:
-            // The release edge is a button seen down on one tick and up on a later one: the up goes a tick after the
-            // press has been read.
-            if (!ui::native_pointer::LeftDown()) {
-                if (++g_waited >= kBound) ArmInvalid("the posted press never read as down");
-                return;
-            }
+            // The release is posted on the next tick: the press is the drill's own state, and the messages reach the
+            // window in order.
             g_phase = Phase::Up;
             return;
 

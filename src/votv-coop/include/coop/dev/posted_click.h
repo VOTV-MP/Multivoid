@@ -39,8 +39,8 @@ void Forget(Aim& aim);
 // A move of the held pointer to client pixel (x, y).
 bool Move(Aim& aim, long x, long y);
 
-// The button at the aim's pixel. The release goes a tick after the press has been read, which the caller waits for
-// (ui/native_pointer's LeftDown).
+// The button at the aim's pixel. The release goes a tick after the press: the caller keeps its own posted-down state,
+// and the window's messages arrive in order.
 bool PostDown(const Aim& aim);
 bool PostUp(const Aim& aim);
 

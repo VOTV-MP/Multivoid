@@ -58,7 +58,7 @@ const char* ArmName() {
 // The arms that end on the screen's confirm: Enter in the box, or a click on OK.
 bool ConfirmArm() { return WhichArm() == Arm::Enter || WhichArm() == Arm::Ok; }
 
-enum class Step { WaitReady, WaitBrowser, WaitInput, Aim, Down, Held, Up, WaitFocus, WaitText, WaitKeyRead, Done };
+enum class Step { WaitReady, WaitBrowser, WaitInput, Aim, Down, Up, WaitFocus, WaitText, WaitKeyRead, Done };
 
 const char* StepWaits(Step s) {
     switch (s) {
@@ -67,7 +67,6 @@ const char* StepWaits(Step s) {
     case Step::WaitInput:   return "the Direct connect window and its address box";
     case Step::Aim:         return "the posted pointer to be on the address box or the OK button";
     case Step::Down:        return "the button-down message to be posted";
-    case Step::Held:        return "the window to read the posted button down";
     case Step::Up:          return "the button-up message to be posted";
     case Step::WaitFocus:   return "the address box to hold the keyboard";
     case Step::WaitText:    return "the address box to read back the typed text";
@@ -224,13 +223,8 @@ void Tick(void* menu) {
 
     case Step::Down:
         if (!PC::PostDown(g_aim)) { Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return; }
-        Go(Step::Held);
-        return;
-
-    case Step::Held:
-        // The release edge is a button seen down on one tick and up on a later one: the up goes a tick after the press
-        // has been read.
-        if (!ui::native_pointer::LeftDown()) return;
+        // The release is posted on the next tick: the press is the drill's own state, and the messages reach the window
+        // in order.
         Go(Step::Up);
         return;
 

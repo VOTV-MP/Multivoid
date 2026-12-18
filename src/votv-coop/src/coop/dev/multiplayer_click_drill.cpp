@@ -39,7 +39,7 @@ Arm WhichArm() {
 
 // What is pressed, in order: the MULTIPLAYER button, then (arm `actions`) the browser's Update list and its Back.
 enum class Target { Multiplayer, Refresh, Back };
-enum class Step { Aim, Down, Held, Up, Released, Lift, Done };
+enum class Step { Aim, Down, Up, Released, Done };
 
 Target  g_target = Target::Multiplayer;
 Step    g_step = Step::Aim;
@@ -114,7 +114,7 @@ void Took() {
     }
     g_target = g_target == Target::Multiplayer ? Target::Refresh : Target::Back;
     PC::Forget(g_aim);
-    Go(Step::Lift);
+    Go(Step::Aim);
 }
 
 }  // namespace
@@ -164,16 +164,8 @@ void Tick(void* button) {
                 Finish(RV::Outcome::Invalid, "the game window was not found to post to");
                 return;
             }
-            Go(Step::Held);
-            return;
-
-        case Step::Held:
-            // The release edge is a button seen down on one tick and up on a later one: the up is posted a tick after
-            // the press has been read.
-            if (!ui::native_pointer::LeftDown()) {
-                if (++g_ticks >= kBoundTicks) FinishOn(RV::Outcome::Invalid, "the posted press on %s never read as down", g_target);
-                return;
-            }
+            // The release is posted on the next tick: the press is the drill's own state, and the messages reach the
+            // window in order.
             Go(Step::Up);
             return;
 
@@ -197,15 +189,6 @@ void Tick(void* button) {
                 return;
             }
             if (++g_ticks >= kBoundTicks) FinishOn(RV::Outcome::Invalid, "the posted release on %s was never handled", g_target);
-            return;
-
-        case Step::Lift:
-            // The next press needs the held pointer to read the last release as up.
-            if (ui::native_pointer::LeftDown()) {
-                if (++g_ticks >= kBoundTicks) Finish(RV::Outcome::Invalid, "the posted release never read as up");
-                return;
-            }
-            Go(Step::Aim);
             return;
 
         case Step::Done:
