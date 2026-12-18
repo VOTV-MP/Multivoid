@@ -21,6 +21,7 @@
 #include "ue_wrap/engine/input_settings.h"
 #include "ue_wrap/engine/ui_menu.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_state.h"
 
 #include <windows.h>
 
