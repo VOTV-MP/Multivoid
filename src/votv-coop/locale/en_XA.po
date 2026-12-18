@@ -298,12 +298,36 @@ msgid "%1$s would take the game's key %2$s (\"%3$s\") whenever you hold %4$s (\"
 msgstr "[[%1$s would take the game's key %2$s (\"%3$s\") whenever you hold %4$s (\"%5$s\").]]"
 
 #, c-format
+msgid "%1$s%2$s  (yours)"
+msgstr "[[%1$s%2$s  (yours)]]"
+
+#, c-format
+msgid "%1$s%2$s  -- built for a different game version"
+msgstr "[[%1$s%2$s  -- built for a different game version]]"
+
+#, c-format
+msgid "%1$s%2$s  -- the host must update"
+msgstr "[[%1$s%2$s  -- the host must update]]"
+
+#, c-format
+msgid "%1$s%2$s  -- the host's game is VOTV %3$s"
+msgstr "[[%1$s%2$s  -- the host's game is VOTV %3$s]]"
+
+#, c-format
+msgid "%1$s%2$s  -- you must update"
+msgstr "[[%1$s%2$s  -- you must update]]"
+
+#, c-format
 msgid "%1$s, %2$d hidden by your filters"
 msgstr "[[%1$s, %2$d hidden by your filters]]"
 
 #, c-format
 msgid "%1$u / %2$u objects"
 msgstr "[[%1$u / %2$u objects]]"
+
+#, c-format
+msgid "%d direct"
+msgstr "[[%d direct]]"
 
 #, c-format
 msgid "%d hidden"
@@ -314,12 +338,24 @@ msgid "%d items"
 msgstr "[[%d items]]"
 
 #, c-format
+msgid "%d on the host's network"
+msgstr "[[%d on the host's network]]"
+
+#, c-format
 msgid "%d online"
 msgstr "[[%d online]]"
 
 #, c-format
 msgid "%d pts"
 msgstr "[[%d pts]]"
+
+#, c-format
+msgid "%d relayed"
+msgstr "[[%d relayed]]"
+
+#, c-format
+msgid "%ds ago"
+msgstr "[[%ds ago]]"
 
 #, c-format
 msgid "%llu backup for this save"
@@ -396,6 +432,9 @@ msgstr "[[(others can find your game)]]"
 msgid "(the clients follow)"
 msgstr "[[(the clients follow)]]"
 
+msgid "(unnamed)"
+msgstr "[[(unnamed)]]"
+
 msgid "(unofficial build)"
 msgstr "[[(unofficial build)]]"
 
@@ -468,6 +507,9 @@ msgstr "[[Allow the backrooms]]"
 
 msgid "Already at its default."
 msgstr "[[Already at its default.]]"
+
+msgid "Already in"
+msgstr "[[Already in]]"
 
 msgid "Also refuse their address"
 msgstr "[[Also refuse their address]]"
@@ -903,6 +945,9 @@ msgstr "[[Friends on your own network can join with no forwarding at all.]]"
 msgid "From servers"
 msgstr "[[From servers]]"
 
+msgid "Game"
+msgstr "[[Game]]"
+
 msgid "Game mode:"
 msgstr "[[Game mode:]]"
 
@@ -986,6 +1031,9 @@ msgstr "[[Host failed: the world did not load in time]]"
 
 msgid "Host game"
 msgstr "[[Host game]]"
+
+msgid "Host key"
+msgstr "[[Host key]]"
 
 msgid "Host selected save"
 msgstr "[[Host selected save]]"
@@ -1112,8 +1160,8 @@ msgstr "[[Let players whose Multivoid build differs from this server's join -- a
 msgid "Let the players in this game use the host's cheat tools: spawn items, add or remove points and trigger events. Their requests are sent to the host, which checks and runs each one; the host's own tools are always its own. While it is on, players see Items, Economy and Events under Player tools, each use is logged on the host's machine and shown in its chat, players are offered only the safe events and no explosives, and story events and anything that moves players stay the host's alone. Off by default."
 msgstr "[[Let the players in this game use the host's cheat tools: spawn items, add or remove points and trigger events. Their requests are sent to the host, which checks and runs each one; the host's own tools are always its own. While it is on, players see Items, Economy and Events under Player tools, each use is logged on the host's machine and shown in its chat, players are offered only the safe events and no explosives, and story events and anything that moves players stay the host's alone. Off by default.]]"
 
-msgid "Lime"
-msgstr "[[Lime]]"
+msgid "Listed"
+msgstr "[[Listed]]"
 
 msgid "Loading the world"
 msgstr "[[Loading the world]]"
@@ -1206,6 +1254,12 @@ msgstr "[[Multiplayer may not work: you may not see other players, and some feat
 msgid "Multiplayer voice"
 msgstr "[[Multiplayer voice]]"
 
+msgid "Multivoid"
+msgstr "[[Multivoid]]"
+
+msgid "Multivoid  -  Change name"
+msgstr "[[Multivoid  -  Change name]]"
+
 msgid "Multivoid  -  Host Game"
 msgstr "[[Multivoid  -  Host Game]]"
 
@@ -1273,6 +1327,12 @@ msgstr "[[Nameplate: hidden from other players]]"
 msgid "Nameplate: shown to other players"
 msgstr "[[Nameplate: shown to other players]]"
 
+msgid "Names show when the host updates Multivoid"
+msgstr "[[Names show when the host updates Multivoid]]"
+
+msgid "Needs a password"
+msgstr "[[Needs a password]]"
+
 msgid "Network"
 msgstr "[[Network]]"
 
@@ -1309,6 +1369,9 @@ msgstr "[[No other players]]"
 
 msgid "No output device -- you can't hear voice."
 msgstr "[[No output device -- you can't hear voice.]]"
+
+msgid "No password"
+msgstr "[[No password]]"
 
 msgid "No password is set, so this session is OPEN -- set one in the hosting window's session settings."
 msgstr "[[No password is set, so this session is OPEN -- set one in the hosting window's session settings.]]"
@@ -1518,6 +1581,10 @@ msgstr "[[Player tools]]"
 
 msgid "Players"
 msgstr "[[Players]]"
+
+#, c-format
+msgid "Players (%1$d/%2$d)"
+msgstr "[[Players (%1$d/%2$d)]]"
 
 msgid "Players without that pak see the default kel body instead."
 msgstr "[[Players without that pak see the default kel body instead.]]"
@@ -2948,6 +3015,9 @@ msgstr "[[n/a]]"
 msgid "nearest player"
 msgstr "[[nearest player]]"
 
+msgid "new"
+msgstr "[[new]]"
+
 msgid "noiser_C x3 (alien noises)"
 msgstr "[[noiser_C x3 (alien noises)]]"
 
@@ -3184,6 +3254,9 @@ msgstr "[[updated %ds ago]]"
 
 msgid "updated just now"
 msgstr "[[updated just now]]"
+
+msgid "verified"
+msgstr "[[verified]]"
 
 #, c-format
 msgid "volume %.2fx"
@@ -3583,8 +3656,16 @@ msgid "Join a game"
 msgstr "[[Join a game]]"
 
 msgctxt "server_browser"
+msgid "More info"
+msgstr "[[More info]]"
+
+msgctxt "server_browser"
 msgid "OK"
 msgstr "[[OK]]"
+
+msgctxt "server_browser"
+msgid "Pick a server to see its details."
+msgstr "[[Pick a server to see its details.]]"
 
 msgctxt "server_browser"
 msgid "Players"

@@ -361,6 +361,31 @@ msgstr ""
 msgid "%1$s would take the game's key %2$s (\"%3$s\") whenever you hold %4$s (\"%5$s\")."
 msgstr ""
 
+#: src/ui/server_browser_pane.cpp
+#, c-format
+msgid "%1$s%2$s  (yours)"
+msgstr ""
+
+#: src/ui/server_browser_pane.cpp
+#, c-format
+msgid "%1$s%2$s  -- built for a different game version"
+msgstr ""
+
+#: src/ui/server_browser_pane.cpp
+#, c-format
+msgid "%1$s%2$s  -- the host must update"
+msgstr ""
+
+#: src/ui/server_browser_pane.cpp
+#, c-format
+msgid "%1$s%2$s  -- the host's game is VOTV %3$s"
+msgstr ""
+
+#: src/ui/server_browser_pane.cpp
+#, c-format
+msgid "%1$s%2$s  -- you must update"
+msgstr ""
+
 #: src/ui/server_browser_panels.cpp
 #, c-format
 msgid "%1$s, %2$d hidden by your filters"
@@ -369,6 +394,11 @@ msgstr ""
 #: src/ui/loading_screen.cpp
 #, c-format
 msgid "%1$u / %2$u objects"
+msgstr ""
+
+#: src/ui/server_browser_pane.cpp
+#, c-format
+msgid "%d direct"
 msgstr ""
 
 #: src/ui/server_browser.cpp
@@ -381,6 +411,11 @@ msgstr ""
 msgid "%d items"
 msgstr ""
 
+#: src/ui/server_browser_pane.cpp
+#, c-format
+msgid "%d on the host's network"
+msgstr ""
+
 #: src/ui/scoreboard.cpp
 #, c-format
 msgid "%d online"
@@ -389,6 +424,16 @@ msgstr ""
 #: src/ui/host_window_details.cpp
 #, c-format
 msgid "%d pts"
+msgstr ""
+
+#: src/ui/server_browser_pane.cpp
+#, c-format
+msgid "%d relayed"
+msgstr ""
+
+#: src/ui/server_browser_pane.cpp
+#, c-format
+msgid "%ds ago"
 msgstr ""
 
 #: src/ui/host_save_picker.cpp
@@ -484,6 +529,10 @@ msgstr ""
 
 #: src/ui/cheat_world_pane.cpp
 msgid "(the clients follow)"
+msgstr ""
+
+#: src/ui/server_browser_pane.cpp
+msgid "(unnamed)"
 msgstr ""
 
 #: src/coop/build_trust/self_identity.cpp
@@ -583,6 +632,10 @@ msgstr ""
 msgid "Already at its default."
 msgstr ""
 
+#: src/ui/server_browser_pane.cpp
+msgid "Already in"
+msgstr ""
+
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
 msgid "Also refuse their address"
 msgstr ""
@@ -663,7 +716,7 @@ msgstr ""
 msgid "Asked the host..."
 msgstr ""
 
-#: src/ui/host_session_settings.cpp src/ui/mod_settings/mod_settings_rows.cpp
+#: src/ui/host_session_settings.cpp src/ui/mod_settings/mod_settings_rows.cpp src/ui/server_browser_pane.cpp
 msgid "Automatic"
 msgstr ""
 
@@ -842,7 +895,7 @@ msgstr ""
 msgid "Connecting to %s"
 msgstr ""
 
-#: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
+#: src/ui/admin_panel.cpp src/ui/scoreboard.cpp src/ui/server_browser_pane.cpp
 msgid "Connection"
 msgstr ""
 
@@ -1158,6 +1211,10 @@ msgstr ""
 msgid "From servers"
 msgstr ""
 
+#: src/ui/server_browser_pane.cpp
+msgid "Game"
+msgstr ""
+
 #: src/ui/host_window_newgame.cpp
 msgid "Game mode:"
 msgstr ""
@@ -1263,6 +1320,10 @@ msgstr ""
 
 #: src/ui/server_browser_actions.cpp
 msgid "Host game"
+msgstr ""
+
+#: src/ui/server_browser_pane.cpp
+msgid "Host key"
 msgstr ""
 
 #: src/ui/host_save_picker.cpp
@@ -1427,8 +1488,8 @@ msgstr ""
 msgid "Let the players in this game use the host's cheat tools: spawn items, add or remove points and trigger events. Their requests are sent to the host, which checks and runs each one; the host's own tools are always its own. While it is on, players see Items, Economy and Events under Player tools, each use is logged on the host's machine and shown in its chat, players are offered only the safe events and no explosives, and story events and anything that moves players stay the host's alone. Off by default."
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_profile.cpp
-msgid "Lime"
+#: src/ui/server_browser_pane.cpp
+msgid "Listed"
 msgstr ""
 
 #: src/ui/loading_screen.cpp
@@ -1551,6 +1612,14 @@ msgstr ""
 msgid "Multiplayer voice"
 msgstr ""
 
+#: src/ui/server_browser_pane.cpp
+msgid "Multivoid"
+msgstr ""
+
+#: src/ui/browser_input_screens.cpp
+msgid "Multivoid  -  Change name"
+msgstr ""
+
 #: src/ui/host_window_native.cpp
 msgid "Multivoid  -  Host Game"
 msgstr ""
@@ -1618,7 +1687,7 @@ msgstr ""
 msgid "NEW WORLD"
 msgstr ""
 
-#: src/ui/host_save_picker.cpp
+#: src/ui/host_save_picker.cpp src/ui/server_browser_pane.cpp
 msgid "Name"
 msgstr ""
 
@@ -1636,6 +1705,14 @@ msgstr ""
 
 #: src/coop/player/nameplate.cpp
 msgid "Nameplate: shown to other players"
+msgstr ""
+
+#: src/ui/server_browser_pane.cpp
+msgid "Names show when the host updates Multivoid"
+msgstr ""
+
+#: src/ui/server_browser_pane.cpp
+msgid "Needs a password"
 msgstr ""
 
 #: src/ui/dev_menu.cpp
@@ -1685,6 +1762,10 @@ msgstr ""
 
 #: src/ui/voice_panel.cpp
 msgid "No output device -- you can't hear voice."
+msgstr ""
+
+#: src/ui/server_browser_pane.cpp
+msgid "No password"
 msgstr ""
 
 #: src/coop/session/session_manager.cpp
@@ -1837,7 +1918,7 @@ msgstr ""
 msgid "Open or join a world, then press Refresh."
 msgstr ""
 
-#: src/ui/server_browser.cpp
+#: src/ui/server_browser.cpp src/ui/server_browser_pane.cpp
 msgid "Open port"
 msgstr ""
 
@@ -1958,6 +2039,11 @@ msgstr ""
 
 #: src/ui/dev_menu.cpp src/ui/voice_panel_players.cpp
 msgid "Players"
+msgstr ""
+
+#: src/ui/server_browser_pane.cpp
+#, c-format
+msgid "Players (%1$d/%2$d)"
 msgstr ""
 
 #: src/ui/skins_panel.cpp
@@ -3354,7 +3440,7 @@ msgstr ""
 msgid "Whose sleep speeds the world up. host: only the host's sleep does, as in single player, whatever the others are doing. everyone: the world speeds up only while every player is asleep, and drops back to normal speed the moment anyone is awake or joins. never: no one's sleep speeds the world up; every sleeper rests at normal speed."
 msgstr ""
 
-#: src/coop/dev/event_trigger.cpp src/ui/dev_menu.cpp
+#: src/coop/dev/event_trigger.cpp src/ui/dev_menu.cpp src/ui/server_browser_pane.cpp
 msgid "World"
 msgstr ""
 
@@ -3818,6 +3904,10 @@ msgstr ""
 msgid "nearest player"
 msgstr ""
 
+#: src/ui/server_browser_pane.cpp
+msgid "new"
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "noiser_C x3 (alien noises)"
 msgstr ""
@@ -4116,7 +4206,7 @@ msgstr ""
 msgid "unk!"
 msgstr ""
 
-#: src/ui/host_save_picker.cpp src/ui/host_window_details.cpp src/ui/host_window_native.cpp src/ui/server_browser_table.cpp src/ui/world_rules_panel.cpp
+#: src/ui/host_save_picker.cpp src/ui/host_window_details.cpp src/ui/host_window_native.cpp src/ui/server_browser_pane.cpp src/ui/server_browser_table.cpp src/ui/world_rules_panel.cpp
 msgid "unknown"
 msgstr ""
 
@@ -4131,6 +4221,10 @@ msgstr ""
 
 #: src/ui/server_browser_panels.cpp
 msgid "updated just now"
+msgstr ""
+
+#: src/ui/server_browser_pane.cpp
+msgid "verified"
 msgstr ""
 
 #: src/ui/scoreboard.cpp src/ui/voice_panel_players.cpp
@@ -4630,12 +4724,22 @@ msgctxt "server_browser"
 msgid "Join a game"
 msgstr ""
 
+#: src/ui/server_browser_pane.cpp
+msgctxt "server_browser"
+msgid "More info"
+msgstr ""
+
 #: src/ui/browser_input_screens.cpp
 msgctxt "server_browser"
 msgid "OK"
 msgstr ""
 
-#: src/ui/server_browser_table.cpp
+#: src/ui/server_browser_pane.cpp
+msgctxt "server_browser"
+msgid "Pick a server to see its details."
+msgstr ""
+
+#: src/ui/server_browser_pane.cpp src/ui/server_browser_table.cpp
 msgctxt "server_browser"
 msgid "Players"
 msgstr ""

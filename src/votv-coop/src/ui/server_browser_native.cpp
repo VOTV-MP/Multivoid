@@ -20,6 +20,8 @@
 #include "ui/server_browser_rows.h"      // the list model -- order, search, includes, sort, the pick
 #include "ui/server_browser_tabs.h"      // the master tabs above it
 #include "ui/server_browser_table.h"     // the header and the rows the list draws
+#include "ui/server_browser_pane.h"      // the right pane: About, Players, More info
+#include "ui/server_browser_selftest_pane.h"   // its red arm
 #include "coop/net/master_slots.h"       // which master a switch landed on, for the notice
 #include "ui/native_keys.h"              // Escape as window messages
 #include "ui/native_text_field.h"        // TookEscapePress() -- a press a focused field took is the field's
@@ -139,6 +141,7 @@ constexpr uint64_t kRefreshMs    = 5000;
 void SyncRows() {
     rows::Update(false);
     ui::server_browser_table::Sync(false);
+    ui::server_browser_pane::Sync();
     panels::Sync(true);
     ui::server_browser_actions::SyncEnabled();
 }
@@ -150,6 +153,7 @@ void OnSearchChanged(void* /*ctx*/) {
     if (!g_search) return;
     rows::SetSearch(ui::native_text_field::Text(g_search));
     ui::server_browser_table::Sync(false);
+    ui::server_browser_pane::Sync();
     panels::Sync(true);
     ui::server_browser_actions::SyncEnabled();
 }
@@ -160,6 +164,7 @@ bool BindEvents();
 void ReleaseScreen();
 void OnRowClicked(void* button, void* params);
 void OnHeaderClicked(void* button, void* params);
+void OnPaneHeaderClicked(void* button, void* params);
 
 // Builds the screen once per menu instance. Fail closed: a null donor means no build and a
 // retry, never a default style (that fallback is the Roboto, centred, white bug); after enough
@@ -284,6 +289,9 @@ bool BuildScreen(void* switcher) {
                                          (catchOff || ui::server_browser_selftest::table::Red()) ? nullptr : &OnHeaderClicked))
         return false;
     if (!panels::BuildListNotice(ui::server_browser_table::ListOverlay())) return false;
+    if (!ui::server_browser_pane::Build(body, barDonor, kBodyH,
+                                        (catchOff || ui::server_browser_selftest::pane::Red()) ? nullptr : &OnPaneHeaderClicked))
+        return false;
 
     // The include row: what the boxes leave out of the list, and the status cell at the right.
     void* includeRow = nullptr;
@@ -392,6 +400,7 @@ void OnRowClicked(void* button, void* /*params*/) {
     const ui::server_browser_table::Click c = ui::server_browser_table::OnRowClicked(button);
     if (c == ui::server_browser_table::Click::None) return;
     panels::Sync(true);
+    ui::server_browser_pane::Sync();
     ui::server_browser_actions::SyncEnabled();   // Join waits for a picked row
     if (c == ui::server_browser_table::Click::Double) ui::server_browser_actions::Join();
 }
@@ -400,6 +409,11 @@ void OnRowClicked(void* button, void* /*params*/) {
 void OnHeaderClicked(void* button, void* /*params*/) {
     if (!g_page.Shown() || !ui::server_browser_table::OnHeaderClicked(button)) return;
     panels::Sync(true);
+}
+
+// A pane section header's click: that section opens, the other folds. Acts only while the browser is on show.
+void OnPaneHeaderClicked(void* button, void* /*params*/) {
+    if (g_page.Shown()) ui::server_browser_pane::OnHeaderClicked(button);
 }
 
 // The build's last step before it attaches the screen: Back's click, the action bar's, the checkboxes' hover, and the tabs'
@@ -430,6 +444,7 @@ void ReleaseScreen() {
     ui::server_browser_tabs::Forget();
     ui::server_browser_filter::Forget();
     ui::server_browser_table::Forget();
+    ui::server_browser_pane::Forget();
     ui::native_text_field::Release(g_search);   // the widget died with its menu: nothing to touch, only the handle to drop
     g_search = nullptr;
 }
