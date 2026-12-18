@@ -65,7 +65,10 @@ constexpr const wchar_t* kGameResetHandler =
 // What the drill presses, in this order.
 enum class Press { Settings, Binds, Ptt, PttReset, GameReset, Back };
 
-enum class Step { WaitReady, Aim, Down, Held, Up, Effect, WaitArmed, WaitKey, Done };
+enum class Step { WaitReady, Aim, Hold, Down, Held, Up, Effect, WaitArmed, WaitKey, Done };
+
+// How long the game's Reset button is held still for its picture.
+constexpr uint64_t kShotHoldMs = 3000;
 
 const char* PressName(Press p) {
     switch (p) {
@@ -83,6 +86,7 @@ const char* StepWaits(Step s, Press p) {
     switch (s) {
     case Step::WaitReady: return "the main menu, its settings and Binds screens and the watches to be up";
     case Step::Aim:       return "the button to be laid out inside its view and the posted pointer to be on it";
+    case Step::Hold:      return "the picture of the button to be held";
     case Step::Down:      return "the button-down message to be posted";
     case Step::Held:      return "the game to see the posted button down";
     case Step::Up:        return "the button-up message to be posted";
@@ -114,6 +118,7 @@ KeyRow g_keys[] = {{&CR::rows::voice_ptt_key, {}}, {&CR::rows::voice_radio_ptt_k
 Step      g_step = Step::WaitReady;
 Press     g_press = Press::Settings;
 uint64_t  g_stepMs = 0;
+uint64_t  g_holdUntil = 0;
 PC::Aim   g_aim;
 bool      g_scrolled = false;      // this press's scroll request was made
 bool      g_classChecked = false;  // this press's button was checked to be a Button
@@ -194,6 +199,23 @@ void Next(Press p) {
     g_target = nullptr;
     PC::Forget(g_aim);
     Go(Step::Aim);
+}
+
+// Where the game's Reset button is before its press: its owner, rect, live visibility and enabled state, the window's client size
+// and the visibility chain to the root, then the SHOT line the runner's picture is taken on.
+void SayPlace(void* button, const RECT& client) {
+    ue_wrap::FVector2D tl{}, sz{};
+    U::WidgetScreenRect(button, tl, sz);
+    const std::optional<uint8_t> vis = U::WidgetVisibility(button);
+    const std::optional<bool> enabled = U::WidgetIsEnabled(button);
+    void* const screen = MS::BindsScreen();
+    UE_LOGI("%s: binds: the game's Reset button %p, read off the %ls %p: rect (%.0f,%.0f) %.0fx%.0f, client %ldx%ld, "
+            "visibility %d, enabled=%s",
+            kTag, button, R::ClassNameOf(screen).c_str(), screen, double(tl.X), double(tl.Y), double(sz.X), double(sz.Y),
+            client.right - client.left, client.bottom - client.top, vis ? static_cast<int>(*vis) : -1,
+            enabled ? (*enabled ? "yes" : "no") : "unread");
+    U::LogVisibilityChain(kTag, button);
+    UE_LOGI("rig: SHOT binds-reset");
 }
 
 // The key event, judged at once, the game's mappings first: a body of the game's own that ran on our row is the failure the refusal
@@ -404,12 +426,24 @@ void Tick() {
             }
             g_target = w;
             g_before = MS::BindsSeen();
+            if (g_press == Press::GameReset) {
+                SayPlace(w, client);
+                g_holdUntil = ::GetTickCount64() + kShotHoldMs;
+                Go(Step::Hold);
+                return;
+            }
             Go(Step::Down);
             return;
         }
         }
         return;
     }
+
+    case Step::Hold:
+        // The picture is taken on the SHOT line; the hold decides no verdict.
+        if (::GetTickCount64() < g_holdUntil) return;
+        Go(Step::Down);
+        return;
 
     case Step::Down:
         if (!PC::PostDown(g_aim)) {
