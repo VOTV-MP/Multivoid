@@ -539,7 +539,11 @@ void Tick() {
         PC::Aimed a;
         if (popup) {
             float px = 0.f, py = 0.f;
-            combo::PressPoint(tl, sz, px, py);
+            const char* why = "";
+            if (!combo::PressPoint(tl, sz, px, py, why)) {
+                Finish(RV::Outcome::Invalid, why);
+                return;
+            }
             a = PC::AimAtPoint(g_aim, px, py);
         } else if (leg == Leg::Slider) {
             a = PC::AimAtPoint(g_aim, tl.X + sz.X * g_sliderAt, tl.Y + sz.Y * 0.5f);

@@ -46,7 +46,7 @@ void End();                                    // the leg's change was judged
 Pace Scroll(void* w, bool& requested, const char*& why);
 Pace WaitOpen(const char*& why);
 Pace WaitPopup(const char*& why);
-void PressPoint(const ue_wrap::FVector2D& tl, const ue_wrap::FVector2D& sz, float& x, float& y);
+bool PressPoint(const ue_wrap::FVector2D& tl, const ue_wrap::FVector2D& sz, float& x, float& y, const char*& why);
 }
 
 // The pause arm: the drill that opens the pause menu in a gameplay world, presses its Settings button, and says whether the screen
