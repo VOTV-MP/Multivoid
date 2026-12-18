@@ -1,7 +1,7 @@
 // coop/player/hand_record_sync.cpp -- see coop/player/hand_record_sync.h.
 
 #include "coop/player/hand_record_sync.h"
-#include "hand_record_park.h"  // src-local: what the lane shares with the park
+#include "coop/player/hand_record_park.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -21,6 +21,7 @@
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/actors/save_record.h"
 #include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/class_resolve.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
@@ -29,6 +30,7 @@
 #include <array>
 #include <string>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdint>
 #include <vector>
@@ -43,6 +45,8 @@ namespace sg = ue_wrap::script_gate;
 namespace CI = ue_wrap::container_inventory;
 namespace W  = coop::save_record_wire;
 namespace N  = coop::net;
+namespace CR = ue_wrap::class_resolve;
+namespace HP = coop::hand_record_park;
 
 // The game's own hold change, watched at the script gate: updateHold rebuilds the hand item from the hold slot (a pick,
 // a drop, a quick-slot switch) and writes holding_actor before it returns, so the hold is what the post sees.
@@ -121,12 +125,8 @@ coop::roster_ledger::PerSlotState<uint32_t> g_written;    // records written int
 coop::roster_ledger::PerSlotState<uint32_t> g_cleared;    // this slot's record cleared (the host) or taken as cleared (a peer)
 uint32_t g_indicesNeutered = 0;                           // a container record that carried a GObjStack index
 
-}  // namespace
-
-namespace detail {
-
 // `detail`, when given, says which bound; it is logged with the refusal, which a power-of-two count throttles.
-void Refuse(uint8_t sender, Refusal why, const wchar_t* cls, const char* detail) {
+void Refuse(uint8_t sender, Refusal why, const wchar_t* cls, const char* detail = "") {
     const uint32_t n = ++g_refused[sender][static_cast<int>(why)];
     // %.64ls: the class name is the sender's, up to the wire's 256 K chars.
     if ((n & (n - 1)) == 0)
@@ -138,10 +138,6 @@ bool Decode(const std::vector<uint8_t>& blob, uint8_t& slot, SR::SaveRecord& rec
     size_t o = 0;
     return W::RdU8(blob, o, slot) && W::DeSave(blob, o, rec) && o == blob.size();
 }
-
-}  // namespace detail
-
-namespace {
 
 // Which of a record's counts or lengths is past the lane's bound, as text for the refusal's line; empty when all are
 // within: a client's refused hand has its reason said, not only its class.
@@ -277,10 +273,6 @@ void StoreAndEmit(uint8_t slot, SR::SaveRecord&& rec) {
     }
 }
 
-}  // namespace
-
-namespace detail {
-
 // HOST: a client's decoded record against the hand its owner announced and the host applied.
 void Judge(uint8_t slot, SR::SaveRecord&& rec) {
     if (!coop::hand_item::HeldClassIs(slot, rec.className.c_str())) {
@@ -297,9 +289,101 @@ void Judge(uint8_t slot, SR::SaveRecord&& rec) {
     StoreAndEmit(slot, std::move(rec));
 }
 
-}  // namespace detail
+// Every number a record carries, finite: a non-finite one is refused whole, never clamped (hook_anchor's shape).
+bool RecordFinite(const SR::SaveRecord& r) {
+    for (float f : r.xform) if (!std::isfinite(f)) return false;
+    for (const auto& grp : r.floats) for (float f : grp) if (!std::isfinite(f)) return false;
+    for (const auto& grp : r.vectors) for (const auto& v : grp) for (float f : v) if (!std::isfinite(f)) return false;
+    for (const auto& grp : r.rotators) for (const auto& v : grp) for (float f : v) if (!std::isfinite(f)) return false;
+    for (const auto& grp : r.transforms) for (const auto& v : grp) for (float f : v) if (!std::isfinite(f)) return false;
+    for (const auto& s : r.signals)
+        for (float f : {s.size, s.decoded, s.downloadedAtQuality, s.locX, s.locY}) if (!std::isfinite(f)) return false;
+    return true;
+}
 
-namespace {
+// The record's shape, after its token: decode, the sender's own slot, a key, finite numbers, the bounds. A refusal is
+// counted under its own reason.
+bool DecodeAndCheck(uint8_t sender, const std::vector<uint8_t>& blob, SR::SaveRecord& rec) {
+    uint8_t slot = 0;
+    if (!Decode(blob, slot, rec)) { Refuse(sender, Refusal::Malformed, L""); return false; }
+    const wchar_t* cls = rec.className.c_str();
+    if (slot != sender) { Refuse(sender, Refusal::WrongSlot, cls); return false; }
+    // A held item is a keyed prop: a record without its key is a can mid-construction or a forgery.
+    if (rec.key.empty() || rec.key == L"None") { Refuse(sender, Refusal::Keyless, cls); return false; }
+    if (!RecordFinite(rec)) { Refuse(sender, Refusal::NonFinite, cls); return false; }
+    if (const std::string why = BoundsFault(rec); !why.empty()) {
+        Refuse(sender, Refusal::Bounds, cls, why.c_str());
+        return false;
+    }
+    return true;
+}
+
+// Whether every class a record names is one this peer holds or could load (a registry asset or a listed class). A name that is
+// neither is no class here, and the record is refused at its arrival: nothing waits for a class that cannot come. The first
+// name that is neither, or null when every name is known.
+const std::wstring* FirstUnknownName(const SR::SaveRecord& r) {
+    for (const auto& group : r.classes)
+        for (const auto& leaf : group)
+            if (!leaf.empty() && !CR::KnownAsset(leaf.c_str())) return &leaf;
+    return nullptr;
+}
+
+// Whether every class a record names resolves, by the class index alone (a host never loads for a client's name). `at` is
+// the name the verdict rests on: the first one that is refused (Gone), else the first one not loaded (Missing).
+enum class Names : uint8_t { Found, Missing, Gone };
+Names ResolveNames(const SR::SaveRecord& r, const std::wstring*& at) {
+    Names out = Names::Found;
+    at = nullptr;
+    for (const auto& group : r.classes)
+        for (const auto& leaf : group) {
+            if (leaf.empty()) continue;  // a null class is no name
+            const CR::ClassState st = CR::ResolveClass(leaf.c_str(), CR::AnyFamily(), CR::Load::LookupOnly).state;
+            if (st == CR::ClassState::Refused) { at = &leaf; return Names::Gone; }
+            if (st != CR::ClassState::Found) {
+                if (out == Names::Found) at = &leaf;
+                out = Names::Missing;
+            }
+        }
+    return out;
+}
+
+// The class a refused record is of, as the refusal line's detail: the refusal's own class field names the unknown leaf.
+std::string HeldClassDetail(const SR::SaveRecord& r) {
+    std::string s = "(the record is of ";
+    for (size_t i = 0; i < r.className.size() && i < 64; ++i) {
+        const wchar_t c = r.className[i];
+        s += (c >= 0x20 && c < 0x7f) ? static_cast<char>(c) : '?';
+    }
+    return s + ")";
+}
+
+// HOST: the slot's parked record: once the hand state it follows is applied (the host applies a client's hand states at
+// a pace, so the one applied may be older than the one that arrived: prop_nametag waits the same way) and the park hands it
+// over (the sender's bucket holds a token, or a class has loaded since it waited), it is decoded and checked. A class it
+// names that no registry asset or listed class answers to is refused at once; one that is a known asset not loaded yet is
+// parked again, to wake on the object index's OnClassLoaded.
+void ServeParked(uint8_t slot) {
+    if (!HP::IsParked(slot) || coop::hand_item::HandStateOwed(slot)) return;
+    std::vector<uint8_t> blob;
+    if (!HP::TakeServable(slot, blob)) return;
+    SR::SaveRecord rec;
+    if (!DecodeAndCheck(slot, blob, rec)) return;
+    if (const std::wstring* unknown = FirstUnknownName(rec)) {
+        Refuse(slot, Refusal::ClassUnknown, unknown->c_str(), HeldClassDetail(rec).c_str());
+        return;
+    }
+    const std::wstring* at = nullptr;
+    const Names n = ResolveNames(rec, at);
+    if (n == Names::Gone) {
+        Refuse(slot, Refusal::ClassUnknown, at->c_str(), HeldClassDetail(rec).c_str());
+        return;
+    }
+    if (n == Names::Missing) {
+        HP::ParkWaiting(slot, std::move(blob), at->c_str());
+        return;
+    }
+    Judge(slot, std::move(rec));
+}
 
 // HOST: `slot`'s stored record goes, and every peer but the owner is sent an EMPTY record (no class) for it, which clears
 // its copy: neither the next item of that class nor a joiner is shown the old item's state. Only a slot that had a
@@ -405,7 +489,7 @@ void OnHandApplied(uint8_t slot) {
     const Stored& h = g_hand[slot];
     if (h.have && !coop::hand_item::HoldsItem(slot)) ClearAndEmpty(slot, "the hand is empty");
     else if (h.have && !coop::hand_item::HeldClassIs(slot, h.rec.className.c_str())) ClearAndEmpty(slot, "the class changed");
-    detail::ServeParked(slot);
+    ServeParked(slot);
 }
 
 // The game's updateHold ran: if it was this player's, the hand changed.
@@ -486,7 +570,7 @@ size_t RecordCeilingBytes() { return kMaxRecordBytes; }
 void Install(coop::net::Session* session) {
     g_session = session;
     coop::hand_item::SubscribeHandApplied(&OnHandApplied);
-    detail::InstallPark();
+    HP::InstallPark();
     if (g_reg != Reg::Pending) return;
     g_reg = sg::WatchName(kRowUpdateHold, kTag, nullptr, &OnUpdateHoldPost) ? Reg::Registered : Reg::Refused;
     if (g_reg == Reg::Registered && sg::NameWatchLive(kRowUpdateHold, kTag))
@@ -510,7 +594,7 @@ bool Settled(uint8_t slot) {
     if (slot >= N::kMaxPeers) return false;
     const Stored& h = g_hand[slot];
     void* const mirror = coop::hand_item::MirrorActorForSlot(slot);
-    return h.have && !detail::IsParked(slot) && !h.dirty && mirror && h.appliedTo.Is(mirror);
+    return h.have && !HP::IsParked(slot) && !h.dirty && mirror && h.appliedTo.Is(mirror);
 }
 
 bool StoredNamesClass(uint8_t slot, const wchar_t* cls) {
@@ -548,7 +632,7 @@ void Tick() {
     // and a snapshot the link refused goes again once its slot is world-ready.
     if (IsHost())
         for (uint8_t s = 1; s < N::kMaxPeers; ++s) {
-            detail::ServeParked(s);
+            ServeParked(s);
             if (g_snapshotOwed[s] && g_session->IsSlotWorldReady(s)) SendSnapshot(s, g_snapshotOwed[s]);
         }
     static uint64_t s_sweepMs = 0;
@@ -578,14 +662,15 @@ void OnChunk(const coop::net::BlobChunkPayload& c, uint8_t senderSlot) {
         // it is decoded before its pacing token, so a sender's cost to the host is the lane's rate, not its wire rate.
         if (senderSlot == 0) return;
         if (blob.size() > kMaxRecordBytes) {
-            detail::Refuse(senderSlot, Refusal::Oversize, L"");
+            Refuse(senderSlot, Refusal::Oversize, L"");
             return;
         }
-        detail::Park(senderSlot, std::move(blob));
+        HP::Park(senderSlot, std::move(blob));
+        ServeParked(senderSlot);
         return;
     }
     if (senderSlot != 0) return;  // a client takes hand records from the host alone
-    if (!detail::Decode(blob, slot, rec) || slot >= N::kMaxPeers) {
+    if (!Decode(blob, slot, rec) || slot >= N::kMaxPeers) {
         UE_LOGW("hand_record: a malformed hand record from the host -- dropped");
         return;
     }
@@ -606,7 +691,7 @@ void OnPeerLeft(uint8_t slot) {
     if (slot >= N::kMaxPeers) return;
     g_asm.ClearSlot(slot);
     g_heldKey[slot].clear();
-    detail::ClearParked(slot);
+    HP::ClearParked(slot);
 }
 
 std::wstring HeldKey(uint8_t slot) { return slot < N::kMaxPeers ? g_heldKey[slot] : std::wstring(); }
@@ -615,8 +700,8 @@ void OnDisconnect() {
     for (uint8_t s = 0; s < N::kMaxPeers; ++s) {
         g_hand[s] = Stored{};
         g_heldKey[s].clear();
-        detail::ClearParked(s);
-        detail::ResetPace(s);
+        HP::ClearParked(s);
+        HP::ResetPace(s);
         g_snapshotOwed[s] = 0;
     }
     g_asm.Clear();

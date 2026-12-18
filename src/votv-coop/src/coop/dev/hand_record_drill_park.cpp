@@ -17,6 +17,7 @@
 #include "coop/dev/drill_class_pick.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
+#include "coop/player/hand_record_park.h"
 #include "coop/player/hand_record_sync.h"
 #include "coop/session/rig_verdict.h"
 
@@ -32,6 +33,7 @@ namespace {
 
 namespace CR = ue_wrap::class_resolve;
 namespace DC = coop::dev::drill_chat;
+namespace HP = coop::hand_record_park;
 namespace HS = coop::hand_record_sync;
 namespace OI = ue_wrap::object_index;
 namespace RV = coop::rig_verdict;
@@ -55,14 +57,14 @@ uint32_t RefusedTotal() {
 // The host causes the load the parked record waits on, and reads the lane's counters at the announce: the class is loaded and
 // listed before ResolveClass returns, and DrainAll delivers the announce to the lane's listener in this call.
 bool LoadAndAnnounce() {
-    const HS::ParkCounts before = HS::ParkCountsFor(kClientSlot);
+    const HP::ParkCounts before = HP::ParkCountsFor(kClientSlot);
     const CR::Resolved r = CR::ResolveClass(g_parkClass.c_str(), CR::AnyFamily(), CR::Load::Immediate);
     if (r.state != CR::ClassState::Found || !r.cls) {
         Abandon("the class the record names did not load on the host");
         return false;
     }
     OI::DrainAll();
-    const HS::ParkCounts after = HS::ParkCountsFor(kClientSlot);
+    const HP::ParkCounts after = HP::ParkCountsFor(kClientSlot);
     if (after.woken == before.woken) {
         Fail("the class loaded on the host and its announce never reached the parked record");
         return false;
@@ -138,7 +140,7 @@ void HostPark() {
             return;
         }
         g_c0 = RefusedTotal();
-        g_parked0 = HS::ParkCountsFor(kClientSlot).parked;
+        g_parked0 = HP::ParkCountsFor(kClientSlot).parked;
         DC::Say(HostLine("go " + Narrow(g_parkClass)));
         Next(Parked);
         return;
@@ -146,7 +148,7 @@ void HostPark() {
     case Parked:
         if (RefusedTotal() != g_c0) { Fail("the host refused the record naming an unloaded class instead of parking it"); return; }
         if (HS::StoredNamesClass(kClientSlot, g_parkClass.c_str())) { Fail("the host stored the record before its class loaded: it did not park"); return; }
-        if (HS::ParkCountsFor(kClientSlot).parked == g_parked0) { if (Expired()) Abandon("the record naming the unloaded class never parked"); return; }
+        if (HP::ParkCountsFor(kClientSlot).parked == g_parked0) { if (Expired()) Abandon("the record naming the unloaded class never parked"); return; }
         if (!LoadAndAnnounce()) return;
         Next(Loaded);
         return;
@@ -156,7 +158,7 @@ void HostPark() {
             HostEnds(RV::Outcome::Pass, "the host parked the record, and finished it on the first serve after its class loaded");
             return;
         }
-        if (HS::ParkCountsFor(kClientSlot).idleServes != g_idleAtAnnounce) {
+        if (HP::ParkCountsFor(kClientSlot).idleServes != g_idleAtAnnounce) {
             Fail("the class loaded, the object index announced it, and a serve after the announce left the record parked");
             return;
         }

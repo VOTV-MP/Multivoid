@@ -67,16 +67,6 @@ uint32_t StaleDropped(uint8_t slot);
 // owner's own state cannot move. Game thread.
 bool Settled(uint8_t slot);
 
-// What the park drill reads (host side, per sender slot): the records that began to wait on a class not loaded here, the
-// class-loaded announces that found one waiting, and the serves that left a waiting record parked. A woken record finishes
-// on its first serve, so a serve that leaves it parked after an announce is the lane's failure to wake. Game thread.
-struct ParkCounts {
-    uint32_t parked = 0;
-    uint32_t woken = 0;
-    uint32_t idleServes = 0;
-};
-ParkCounts ParkCountsFor(uint8_t slot);
-
 // Whether this peer's stored record of `slot` names the class `cls` in one of its class groups.
 bool StoredNamesClass(uint8_t slot, const wchar_t* cls);
 
