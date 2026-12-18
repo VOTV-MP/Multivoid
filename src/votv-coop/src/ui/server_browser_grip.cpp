@@ -9,6 +9,7 @@
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_click.h"
 
 #include <algorithm>
 #include <cmath>
@@ -21,6 +22,7 @@ namespace E  = ue_wrap::engine;
 namespace U  = ue_wrap::umg;
 namespace P  = ue_wrap::profile;
 namespace NS = ui::native_screen;
+namespace WC = ue_wrap::widget_click;
 
 using NS::kFill;
 using NS::kBottom;
@@ -41,7 +43,7 @@ constexpr float kGripInset = 2.f;
 void* g_frame   = nullptr;   // the window's frame
 void* g_listBox = nullptr;   // the list's SizeBox: its height is the window's less the rest
 void* g_scrimW  = nullptr;   // the full-screen scrim, the screen's size
-void* g_grip    = nullptr;   // the resize grip's box, bottom right
+void* g_grip    = nullptr;   // the resize grip's button, bottom right: the source of the drag's press and release
 NS::FitProbe* g_fit = nullptr;
 // The window's size, in Slate units: read from the config once, then the player's drag. Kept
 // across menu instances, so a rebuilt browser opens at the size it was left at.
@@ -101,12 +103,57 @@ void SaveWindowSize() {
             cx, cy, tl.X + sz.X, tl.Y + sz.Y);
 }
 
-// The grip: small squares in three steps rising to the corner, the usual resize mark, drawn from
-// tinted rects like the rows' padlock. The SizeBox is what a press is tested against.
+// The grip's press starts a drag; while the button is held the window follows the cursor; the
+// release ends it and saves the size. The window stays centred, so its corner moves half as far as
+// its size changes: the size changes by twice the cursor's travel, which keeps the corner under it.
+void StartDrag(long cx, long cy) {
+    ue_wrap::FVector2D tl{}, sz{};
+    if (!U::WidgetScreenRect(g_frame, tl, sz) || sz.X < 1.f || g_winW < 1.f) return;
+    g_dragScale = sz.X / g_winW;
+    g_dragX0 = cx; g_dragY0 = cy;
+    g_dragW0 = g_winW; g_dragH0 = g_winH;
+    MaxSize(g_dragMaxW, g_dragMaxH);
+    g_dragging = true;
+    UE_LOGI("server_browser_native: resize started at %.0f x %.0f (cursor %ld,%ld; frame %.0f,%.0f "
+            "+%.0fx%.0f px, %.3f px a unit)", g_winW, g_winH, cx, cy, tl.X, tl.Y, sz.X, sz.Y,
+            g_dragScale);
+}
+
+// The pointer is read each tick between the press and the release, and only then. The press and the release are the grip
+// button's events, but the engine has no event for the pointer's travel while a button is held, so the window follows by
+// a read of where the pointer is: the one legitimate poll left on this screen.
+void UpdateDrag() {
+    long cx = 0, cy = 0;
+    if (!NS::CursorInWidgetSpace(cx, cy) || g_dragScale <= 0.f) return;
+    ++g_dragSteps;
+    const float w = Held(g_dragW0 + 2.f * static_cast<float>(cx - g_dragX0) / g_dragScale, kWindowW, g_dragMaxW);
+    const float h = Held(g_dragH0 + 2.f * static_cast<float>(cy - g_dragY0) / g_dragScale, kWindowH, g_dragMaxH);
+    // Whole units, and only on a change: each write is a reflected call and a layout pass.
+    const float rw = std::floor(w), rh = std::floor(h);
+    if (rw == g_winW && rh == g_winH) return;
+    g_winW = rw; g_winH = rh;
+    ApplyWindowSize();
+}
+
+// The grip button's own press, where the pointer landed, and its release, wherever the pointer ended: Slate raises the
+// release to the button that took the press even when the pointer has left it.
+void OnGripPressed(void* widget, void* /*params*/) {
+    long cx = 0, cy = 0;
+    if (widget == g_grip && !g_dragging && NS::CursorInWidgetSpace(cx, cy)) StartDrag(cx, cy);
+}
+
+void OnGripReleased(void* widget, void* /*params*/) {
+    if (widget == g_grip) EndDrag();
+}
+
+// The grip: small squares in three steps rising to the corner, the usual resize mark, drawn from tinted rects like the
+// rows' padlock, under a flat UButton whose press and release are the drag's. Bound before it is placed, so a refused bind
+// leaves nothing half-built. Returns the button, null when the grip could not be built.
 void* BuildGrip(void* frame) {
     void* box = frame ? Spawn(L"SizeBox", frame) : nullptr;
-    void* ovl = box ? Spawn(L"Overlay", box) : nullptr;
-    if (!box || !ovl) return nullptr;
+    void* btn = box ? Spawn(L"Button", box) : nullptr;
+    void* ovl = btn ? Spawn(L"Overlay", btn) : nullptr;
+    if (!ovl) return nullptr;
     U::SetSizeBoxWidth(box, kGripPx);
     U::SetSizeBoxHeight(box, kGripPx);
     // {left, top} of each 3x3 square in the 18x18 box, the last row and column 1 unit in from its
@@ -124,43 +171,21 @@ void* BuildGrip(void* frame) {
                                kGripPx - d[0] - 3.f, kGripPx - d[1] - 3.f);
         }
     }
-    U::SetContent(box, ovl);
-    // Added after the column, so it draws over the status pane's corner.
-    if (void* s = U::AddChild(frame, box)) {
-        U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign,
-                        NS::kRight, kBottom);
-        NS::SetSlotPadding(s, P::off::UOverlaySlot_Padding, 0.f, 0.f, kGripInset, kGripInset);
+    // The button takes the dots as its one child, flat, and the SizeBox takes the button.
+    if (!U::WrapFlat(btn, ovl) || !U::SetContent(box, btn)) return nullptr;
+    if (!WC::BindDelegate(btn, L"OnPressed", &OnGripPressed) || !WC::BindDelegate(btn, L"OnReleased", &OnGripReleased)) {
+        WC::Unbind(btn);
+        return nullptr;
     }
-    return box;
-}
-
-// A press on the grip starts a drag; while the button is held the window follows the cursor; the
-// release ends it and saves the size. The window stays centred, so its corner moves half as far as
-// its size changes: the size changes by twice the cursor's travel, which keeps the corner under it.
-void StartDrag(long cx, long cy) {
-    ue_wrap::FVector2D tl{}, sz{};
-    if (!U::WidgetScreenRect(g_frame, tl, sz) || sz.X < 1.f || g_winW < 1.f) return;
-    g_dragScale = sz.X / g_winW;
-    g_dragX0 = cx; g_dragY0 = cy;
-    g_dragW0 = g_winW; g_dragH0 = g_winH;
-    MaxSize(g_dragMaxW, g_dragMaxH);
-    g_dragging = true;
-    UE_LOGI("server_browser_native: resize started at %.0f x %.0f (cursor %ld,%ld; frame %.0f,%.0f "
-            "+%.0fx%.0f px, %.3f px a unit)", g_winW, g_winH, cx, cy, tl.X, tl.Y, sz.X, sz.Y,
-            g_dragScale);
-}
-
-void UpdateDrag() {
-    long cx = 0, cy = 0;
-    if (!NS::CursorInWidgetSpace(cx, cy) || g_dragScale <= 0.f) return;
-    ++g_dragSteps;
-    const float w = Held(g_dragW0 + 2.f * static_cast<float>(cx - g_dragX0) / g_dragScale, kWindowW, g_dragMaxW);
-    const float h = Held(g_dragH0 + 2.f * static_cast<float>(cy - g_dragY0) / g_dragScale, kWindowH, g_dragMaxH);
-    // Whole units, and only on a change: each write is a reflected call and a layout pass.
-    const float rw = std::floor(w), rh = std::floor(h);
-    if (rw == g_winW && rh == g_winH) return;
-    g_winW = rw; g_winH = rh;
-    ApplyWindowSize();
+    // Added after the column, so it draws over the status pane's corner.
+    void* s = U::AddChild(frame, box);
+    if (!s) {
+        WC::Unbind(btn);
+        return nullptr;
+    }
+    U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, NS::kRight, kBottom);
+    NS::SetSlotPadding(s, P::off::UOverlaySlot_Padding, 0.f, 0.f, kGripInset, kGripInset);
+    return btn;
 }
 
 }  // namespace
@@ -185,6 +210,7 @@ float Width()  { return g_winW; }
 float Height() { return g_winH; }
 
 void Build(void* shellOverlay, void* frame, void* listBox, void* scrim, NS::FitProbe& fit) {
+    WC::Unbind(g_grip);   // a build that rebuilds the screen on the same menu leaves no event row behind
     g_frame = frame;
     g_listBox = listBox;
     g_scrimW = scrim;
@@ -195,6 +221,8 @@ void Build(void* shellOverlay, void* frame, void* listBox, void* scrim, NS::FitP
 }
 
 void Forget() {
+    // The event rows go with the pointer: a row left in the table would keep answering for a widget that died with its menu.
+    WC::Unbind(g_grip);
     g_frame = nullptr; g_listBox = nullptr; g_scrimW = nullptr; g_grip = nullptr;
     g_dragging = false;
 }
@@ -231,21 +259,14 @@ void Tick() {
 bool Dragging() { return g_dragging; }
 uint32_t DragSteps() { return g_dragSteps; }
 
-bool TryPress() {
-    long cx = 0, cy = 0;
-    if (g_grip && NS::CursorInWidgetSpace(cx, cy) && NS::WidgetContains(g_grip, cx, cy)) StartDrag(cx, cy);
-    return g_dragging;
-}
-
 void EndDrag() {
     if (!g_dragging) return;
     g_dragging = false;
     SaveWindowSize();
 }
 
-void Follow(bool down) {
-    if (down) UpdateDrag();
-    else EndDrag();
+void Follow() {
+    if (g_dragging) UpdateDrag();
 }
 
 }  // namespace ui::server_browser_grip

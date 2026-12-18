@@ -3,7 +3,7 @@
 // the row keeps its place in every expansion of the list. The entry forms are config_registry_rows.inc's.
 
 CFG_ENUM(browser_resize_drill, "browser_resize_drill", "dev", "off", "off|green|red_released", "VOTVCOOP_BROWSER_RESIZE_DRILL",
-    "Drill (solo, at the main menu, native browser on): opens the server browser and drags its corner grip with posted mouse "
+    "Drill (solo, at the main menu, native browser on, drill_cursor on): opens the server browser and drags its corner grip with posted mouse "
     "messages by half the room the window has to grow on each axis, and judges that the window grew by twice the pointer's "
     "travel and that browser.width and browser.height hold the new size; closes and reopens the browser and judges the size "
     "that came back; drags the grip back past the least size and judges that the window stops at the rows' default. "

@@ -12,7 +12,6 @@
 #include "coop/text/utf8_codec.h"       // a looked-up (UTF-8) label, widened for the native widgets
 #include "ui/boot_warning_dialog.h"    // the loud failure surface for a donor that never appears
 #include "ui/browser_input_screens.h"  // IsOpen: the screen whose hide this one waits for
-#include "coop/input/input_owner.h"    // a click only counts while OUR window is foreground
 #include "ui/native_screen.h"          // palette + widget primitives, shared with the host window
 #include "ui/native_screen_page.h"     // the page latch the screens share
 #include "ui/server_browser_actions.h"   // CONNECT / HOST / REFRESH, its own TU
@@ -24,7 +23,6 @@
 #include "coop/net/master_slots.h"       // which master a switch landed on, for the notice
 #include "ui/native_keys.h"              // Escape as window messages
 #include "ui/native_text_field.h"        // TookEscapePress() -- a press a focused field took is the field's
-#include "ui/native_pointer.h"            // the left button the release edge reads
 #include "coop/dev/native_text_probe.h"   // the text-box ladder: which focus lets a native field take text?
 #include "coop/dev/native_click_probe.h"   // the click probe: does a posted click reach our button and box?
 #include "coop/dev/browser_filter_drill.h"  // dev drill: the two checkboxes
@@ -102,10 +100,6 @@ void* g_frame    = nullptr;   // the window's frame, what the fit probe measures
 void* g_column   = nullptr;
 // Whether the list's column (the master tabs, the list, the actions, Back) fits the window.
 NS::FitProbe g_fit("server_browser_native", grip::kWindowH);
-// LBUTTON edge state for the chrome poll, primed on Show so the release that opened the screen
-// is not read as a click on whatever sits under the cursor.
-bool  g_prevLmb   = false;
-bool  g_lmbPrimed = false;
 
 // ESC as window messages, primed on the first shown tick so a key already held cannot synthesise a
 // close.
@@ -343,8 +337,7 @@ NS::PageOwner::ShowResult Show() {
     const NS::PageOwner::ShowResult shown = g_page.Show(g_switcher, g_root != nullptr);
     if (shown != NS::PageOwner::ShowResult::Shown) return shown;
     g_esc.Reset();         // re-prime: an ESC held while the screen opens must not close it
-    g_lmbPrimed = false;   // ...and the same for the release that OPENED us
-    rows::OnShown();       // ...and the hover, for the same reason: nothing else re-asks
+    rows::OnShown();       // ...and the hover: a still pointer raises no event to re-ask
     grip::OnShown();       // the window is held to the screen it is shown on
     ui::server_browser_tabs::Sync();
     ui::server_browser_filter::Sync();
@@ -596,8 +589,7 @@ void OnMenuTick(void* menu, void* switcher) {
     case NS::PageOwner::Step::Held:
         return;
     case NS::PageOwner::Step::Revived:
-        g_esc.Reset();         // the screen just became live -- see either hosting window's
-        g_lmbPrimed = false;   // BecameLive for why a revive owes these two
+        g_esc.Reset();         // the screen just became live: an ESC held across the revive must not close it
         rows::OnShown();
         grip::OnShown();
         ui::server_browser_tabs::Sync();
@@ -624,25 +616,13 @@ void OnMenuTick(void* menu, void* switcher) {
         }
     }
 
-    // What is still polled on the LBUTTON edges: the grip's drag. Back, the action bar, the tabs, the checkboxes and the
-    // rows are real UButtons and take their own clicks (BindEvents).
-    {
-        const bool down = ui::native_pointer::LeftDown();   // the OS button, or a drill's posted one
-        if (!g_lmbPrimed) { g_lmbPrimed = true; g_prevLmb = down; }
-        const bool pressEdge   = down && !g_prevLmb;
-        g_prevLmb = down;
-        // A hand's press needs the window in front. A drill's held pointer (ui/native_pointer) is judged against the
-        // held pointer instead: a rig runs its peers in background windows, and the drill must not take the foreground
-        // from whoever is using the machine.
-        const bool held = ui::native_pointer::Held();
-        // A drag of the grip owns the button from its press to its release. The rest of the tick (the fetch timer, the
-        // repaint) waits out the drag: the browser pauses them while the grip is held, as the game's own drags do, and a
-        // fetch that lands meanwhile paints at the release.
-        if (grip::Dragging()) {
-            grip::Follow(down);
-            return;
-        }
-        if (pressEdge && (held || coop::input::input_owner::IsForeground()) && grip::TryPress()) return;
+    // Every click of this screen is a real UButton's own event (BindEvents; the grip's press and release start and end its
+    // drag). A drag of the grip owns the rest of the tick from its press to its release: the browser pauses the fetch timer
+    // and the repaint while the grip is held, as the game's own drags do, and a fetch that lands meanwhile paints at the
+    // release.
+    if (grip::Dragging()) {
+        grip::Follow();
+        return;
     }
 
     g_fit.Tick(g_frame, g_backBtn, "master tabs, list, actions, Back");   // after a showing only

@@ -33,7 +33,7 @@ void Build(void* shellOverlay, void* frame, void* listBox, void* scrim, ui::nati
 // The menu instance died and took the widgets with it.
 void Forget();
 
-// The grip's box, what a press is tested against. Null before Build or when it could not be built.
+// The grip's button, the source of the drag's press and release events. Null before Build or when it could not be built.
 void* Box();
 
 // The largest the window may be: the screen it sits on, in Slate units, per axis. Unmeasured, only the config row's own ceiling
@@ -49,13 +49,12 @@ void Tick();
 bool Dragging();
 uint32_t DragSteps();
 
-// A press edge at the cursor: starts a drag when it landed on the grip. True when a drag is under way.
-bool TryPress();
-
-// The drag ends where it is and the size is saved: the screen was hidden with the button still down.
+// The drag ends where it is and the size is saved: the grip button's release, or the screen hidden with the button still
+// down. A press on the grip starts a drag by the button's own event; no caller does.
 void EndDrag();
 
-// One tick of a drag: the window follows the cursor while `down`; the release ends it and saves the size.
-void Follow(bool down);
+// One tick of a drag: the window follows the cursor. The pointer is read each tick between the press and the release,
+// because the engine has no event for the pointer's travel; nothing else on this screen reads it.
+void Follow();
 
 }  // namespace ui::server_browser_grip

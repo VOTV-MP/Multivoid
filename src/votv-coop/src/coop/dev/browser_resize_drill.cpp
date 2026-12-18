@@ -4,6 +4,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/drill_cursor.h"
 #include "coop/dev/posted_click.h"
 #include "coop/session/rig_verdict.h"
 #include "ui/multiplayer_menu.h"
@@ -45,8 +46,8 @@ constexpr int kSteps = 8;
 constexpr float kSlackUnits = 4.f;
 // How far past the least size the drag back goes, in widget-space pixels.
 constexpr long kOvershootPx = 100;
-// Menu ticks with the posted button down and no drag begun before the press is judged to have started none: the browser reads
-// the press on the tick it sees it, so one more tick settles it, and a third leaves no doubt.
+// Menu ticks with the posted button down and no drag begun before the press is judged to have started none: the grip button's
+// press event is raised inside the message that carries it, so a tick settles it, and a third leaves no doubt.
 constexpr int kPressTicks = 3;
 
 enum class Arm { Off, Green, RedReleased };
@@ -102,10 +103,24 @@ float    g_roomUx = 0.f, g_roomUy = 0.f;
 bool     g_rowsTouched = false;
 long     g_origW = 0, g_origH = 0;
 int      g_pressTicks = 0;             // the ticks the press has been down with no drag begun
+bool     g_down = false;               // the drill's own state: its posted button-down has no button-up yet
 
 void Go(Step s) {
     g_step = s;
     g_stepMs = ::GetTickCount64();
+}
+
+// The posted button-down and button-up, with the drill's own record of whether the button is down.
+bool PostDown() {
+    if (!PC::PostDown(g_aim)) return false;
+    g_down = true;
+    return true;
+}
+
+bool PostUp() {
+    if (!PC::PostUp(g_aim)) return false;
+    g_down = false;
+    return true;
 }
 
 long SavedW() { return coop::config::ResolveInt(::coop::config_registry::rows::browser_width); }
@@ -133,7 +148,7 @@ void PutRowsBack() {
 // which case it is let go and the browser's own end of the drag (which writes the rows) is waited for before the rows go back.
 void Finish(RV::Outcome o, const char* what) {
     RV::Say(kTag, o, "%s", what);
-    if (ui::native_pointer::Held() && ui::native_pointer::LeftDown()) PC::PostUp(g_aim);
+    if (g_down) PostUp();
     Go(Step::Cleanup);
 }
 
@@ -182,6 +197,7 @@ void OnMenuGone() {
     // Before the hold nothing leaks, and the run waits on its own bound; held, no tick will come to give it back.
     if (WhichArm() == Arm::Off || g_step == Step::Done || !ui::native_pointer::Held()) return;
     ui::native_pointer::Release();
+    g_down = false;
     PutRowsBack();
     RV::Say(kTag, RV::Outcome::Invalid, "the menu was destroyed while waiting for %s", StepWaits(g_step));
     Go(Step::Done);
@@ -194,6 +210,7 @@ namespace {
 void OnWorldChange() noexcept {
     if (WhichArm() == Arm::Off || g_step == Step::Done || !ui::native_pointer::Held()) return;
     ui::native_pointer::Release();
+    g_down = false;
     PutRowsBack();
     RV::Say(kTag, RV::Outcome::Invalid, "the world changed while the drill held the pointer");
     Go(Step::Done);
@@ -219,6 +236,13 @@ void Tick(void* menu, bool browserShown) {
     case Step::WaitReady:
         // The button is part of the way a player opens the browser, so it must exist before the browser opens.
         if (!coop::multiplayer_menu::IsInjectedInto(menu)) return;
+        // The grip is a UButton, which raises its press and release only while Slate reads the held pointer through the
+        // drill's cursor.
+        coop::dev::drill_cursor::EnsureInstalled();
+        if (!coop::dev::drill_cursor::Installed()) {
+            Finish(RV::Outcome::Invalid, "the drill cursor is not installed: run with drill_cursor=1");
+            return;
+        }
         UE_LOGI("browser-resize: arm %d -- opening the browser the way the MULTIPLAYER button does", static_cast<int>(WhichArm()));
         ui::server_browser_surface::Open();
         Go(Step::WaitShown);
@@ -263,7 +287,7 @@ void Tick(void* menu, bool browserShown) {
         return;
 
     case Step::Down:
-        if (!PC::PostDown(g_aim)) {
+        if (!PostDown()) {
             Finish(RV::Outcome::Invalid, "the game window was not found to post to");
             return;
         }
@@ -272,17 +296,17 @@ void Tick(void* menu, bool browserShown) {
         return;
 
     case Step::WaitDrag:
-        // The press is read on a menu tick after its message is delivered; the browser starts the drag when the pointer is on
-        // the grip, which the aim confirmed by the same test. A press the browser has had its ticks to read and that started no
-        // drag is the feature failing, and is said now: the bound below is for a message that never arrives.
+        // The grip button's press starts the drag inside the message that carries the press, once that message is delivered.
+        // A press the browser has had its ticks to handle and that started no drag is the feature failing, and is said now:
+        // the bound below is for a message that never arrives.
         if (!Reading(r) || !r.dragging) {
-            if (ui::native_pointer::LeftDown() && ++g_pressTicks >= kPressTicks)
+            if (g_down && ++g_pressTicks >= kPressTicks)
                 Finish(RV::Outcome::Fail, "the press on the grip started no drag");
             return;
         }
         if (WhichArm() == Arm::RedReleased && g_leg == Leg::Grow) {
             // The red arm: the press ends before the pointer moves.
-            if (!PC::PostUp(g_aim)) {
+            if (!PostUp()) {
                 Finish(RV::Outcome::Invalid, "the game window was not found to post to");
                 return;
             }
@@ -346,7 +370,7 @@ void Tick(void* menu, bool browserShown) {
         }
         UE_LOGI("browser-resize: %s ok -- the window is %s, twice the pointer's travel gives %s",
                 g_leg == Leg::Grow ? "grow" : "drag back", Sized(r.w, r.h).c_str(), Sized(wantW, wantH).c_str());
-        if (!PC::PostUp(g_aim)) {
+        if (!PostUp()) {
             Finish(RV::Outcome::Invalid, "the game window was not found to post to");
             return;
         }
@@ -355,7 +379,7 @@ void Tick(void* menu, bool browserShown) {
     }
 
     case Step::WaitEnded: {
-        // The browser saves the size in the tick that reads the release: once the drag is over the rows hold what it left.
+        // The browser saves the size in the grip's release event: once the drag is over the rows hold what it left.
         if (!Reading(r) || r.dragging) return;
         if (!RowsHold(r, g_leg == Leg::Grow ? "grow" : "drag back")) return;
         if (g_leg == Leg::Back) {

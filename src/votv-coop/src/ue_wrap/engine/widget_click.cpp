@@ -42,18 +42,21 @@ constexpr int kFns = 3;
 const F::Function* const kFnRow[kFns] = {&kRowPrepass, &kRowInvalidate, &kRowReset};
 bool g_fnRegistered[kFns] = {false, false, false};
 
-// One delegate property and the silent function its entry names. A widget holds one delegate of each function's pair (a
-// button's click or a text box's commit; a text box's change or a button's hover), so (widget, function) says which fired.
+// One delegate property and the silent function its entry names. A widget holds one delegate of each function's set (a
+// button's click or a text box's commit; a text box's change, a button's hover or its press; a button's unhover or its
+// release), so (widget, function) says which fired. The press and the release take the functions the click probe measured
+// them on (5 of 5 each, no foreign call).
 struct Target {
     const wchar_t* property;
     int            fn;
     void*          offClass;   // the class `off` was found in, found once per class
     int32_t        off;
 };
-constexpr int kTargets = 5;
+constexpr int kTargets = 7;
 Target g_target[kTargets] = {{L"OnClicked", 0, nullptr, -1},      {L"OnTextCommitted", 0, nullptr, -1},
                              {L"OnTextChanged", 1, nullptr, -1},  {L"OnHovered", 1, nullptr, -1},
-                             {L"OnUnhovered", 2, nullptr, -1}};
+                             {L"OnUnhovered", 2, nullptr, -1},    {L"OnPressed", 1, nullptr, -1},
+                             {L"OnReleased", 2, nullptr, -1}};
 
 struct Bound {
     CachedObjRef ref;

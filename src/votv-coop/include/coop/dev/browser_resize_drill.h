@@ -18,7 +18,7 @@
 
 // The line is `rig: VERDICT browser-resize PASS|FAIL|INVALID`. A FAIL is said the moment it is known and runs no later leg; every
 // wait ends INVALID, naming it, past a bound, and a bound never says anything else. A window with under 60 units to grow on both
-// axes is INVALID.
+// axes is INVALID, and so is a run without drill_cursor=1 (the grip's press and release need Slate to see the held pointer).
 
 namespace coop::dev::browser_resize_drill {
 
