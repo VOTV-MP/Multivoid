@@ -16,6 +16,7 @@
 
 #include "custom_picture_detail.h"
 
+#include "coop/content_policy/host_offer.h"
 #include "coop/net/bulk/bulk_worker.h"
 #include "coop/net/session.h"
 #include "coop/object_content/content_detail.h"   // Sess, IsHost
@@ -142,6 +143,7 @@ void RetireKey(const std::wstring& key) {
     if (Announced* const row = RowOf(key)) {
         if (pending) EraseRow(key);
         else row->cold = true;
+        coop::content_policy::host_offer::NotifyHostOfferChanged();   // a warm row left the offer
     }
     DrainWaiting();
 }
@@ -212,6 +214,7 @@ void Request(names::List list, const std::wstring& name, R::FName fname, bool fr
     g_known.push_back(key);
     if (cold) {   // announced before and still kept: the same id, with no read and no encode
         cold->cold = false;
+        coop::content_policy::host_offer::NotifyHostOfferChanged();   // a kept row is on offer again
         SendRow(cold->row, -1);
         return;
     }
@@ -468,6 +471,7 @@ void Announce(const Job& job, const B::EncodeResult& res) {
     }
     Offer(made.row.id, res.png);
     Rows().push_back(made);
+    coop::content_policy::host_offer::NotifyHostOfferChanged();   // a picture is on offer
     SendRow(made.row, -1);
     UE_LOGI("custom_picture: the host announced '%ls' (list %u, %u bytes)", job.name.c_str(), static_cast<unsigned>(job.list), made.row.bytes);
 }
@@ -488,6 +492,7 @@ void Drain() {
 
 void Clear() {
     ClearCache();
+    coop::content_policy::host_offer::NotifyHostOfferChanged();   // the table is gone
     g_queue.clear();
     g_known.clear();
     g_waiting.clear();

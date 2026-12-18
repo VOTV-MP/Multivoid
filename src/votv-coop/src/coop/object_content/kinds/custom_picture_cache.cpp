@@ -116,6 +116,10 @@ BytesPtr BytesOf(const Id& id) {
 
 size_t Cached() { return g_cache.size(); }
 
+bool HasOffer() {
+    return std::any_of(g_rows.begin(), g_rows.end(), [](const Announced& a) { return !a.cold; });
+}
+
 bool IsAnnounced(names::List list, const std::wstring& name) { return RowOf(KeyOf(list, name)) != nullptr; }
 
 bool IdOf(names::List list, const std::wstring& name, Id& out) {

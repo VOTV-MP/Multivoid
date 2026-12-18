@@ -301,6 +301,9 @@ void Offer(const Id& id, BytesPtr bytes);
 // The bytes of an announced id, null for one the host never announced (or no longer keeps).
 BytesPtr BytesOf(const Id& id);
 size_t Cached();
+// Whether a joiner would be offered a picture: a warm row stands (a cold one is kept for a Want and a re-paint, not sent). This
+// is the host's offer for the server list (coop/content_policy/host_offer); the host notifies when it may have changed.
+bool HasOffer();
 
 // Whether the host has a row for (list, name), warm or cold: a picture the host shows, or showed and still keeps. A string
 // compare on the name (without regard to case); no FName is made for a name the host does not have. Game thread.

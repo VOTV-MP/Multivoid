@@ -14,6 +14,7 @@
 #include "custom_picture_detail.h"
 
 #include "coop/net/bulk/bulk_types.h"
+#include "coop/content_policy/host_offer.h"
 #include "coop/content_policy/offer.h"
 #include "coop/content_policy/policy.h"
 #include "coop/net/bulk/picture_encode.h"
@@ -306,6 +307,7 @@ void Install() {
     a.hooks.onStreamFailed = &OnStreamFailed;
     Register(a);   // no capture, no claim key: the host sends these pictures from its own encoded bytes
     coop::content_policy::offer::RegisterProvider(coop::content_policy::Kind::Pictures, &OfferedTally);
+    coop::content_policy::host_offer::RegisterHostOffer(coop::content_policy::Kind::Pictures, &host::HasOffer);
     coop::content_policy::OnChange(&OnPolicyChange);
 }
 
