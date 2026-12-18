@@ -224,6 +224,7 @@ void PressTick(const std::string& id) {
         case PC::Aimed::Wait:     return;
         case PC::Aimed::NoWindow: Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return;
         case PC::Aimed::On:       Go(Step::RowHover); return;
+        case PC::Aimed::Covered:  Finish(RV::Outcome::Invalid, PC::kCoveredText); return;
         }
         return;
 
