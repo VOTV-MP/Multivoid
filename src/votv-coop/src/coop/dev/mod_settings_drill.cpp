@@ -437,7 +437,6 @@ void StartLeg(Leg leg) {
     if (s < 0) return;
     g_was[s] = ConfigToken(s);
     if (s == kSlider) g_sliderAt = std::strtod(g_was[s].c_str(), nullptr) > 1.5 ? kSliderLow : kSliderHigh;
-    if (s == kCombo) combo::Begin(g_was[s]);
 }
 
 void Tick() {
@@ -495,6 +494,8 @@ void Tick() {
         }
         if (!MS::Built() || MS::Seen().fill == 0) return;
         g_saved = MS::Snapshot();
+        combo::Seed();
+        g_subs[kCombo] = 0;   // the seed's own write told the subscriber; only the leg's Apply may count
         game::Baseline(MS::Screen());
         Go(Red() ? Step::Settle : Step::Shot);
         return;
@@ -539,11 +540,7 @@ void Tick() {
         PC::Aimed a;
         if (popup) {
             float px = 0.f, py = 0.f;
-            const char* why = "";
-            if (!combo::PressPoint(tl, sz, px, py, why)) {
-                Finish(RV::Outcome::Invalid, why);
-                return;
-            }
+            combo::PressPoint(tl, sz, px, py);
             a = PC::AimAtPoint(g_aim, px, py);
         } else if (leg == Leg::Slider) {
             a = PC::AimAtPoint(g_aim, tl.X + sz.X * g_sliderAt, tl.Y + sz.Y * 0.5f);

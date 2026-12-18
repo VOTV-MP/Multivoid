@@ -41,12 +41,12 @@ Snap Compare(void* screen, const char* at, std::string& where);
 namespace combo {
 enum class Pace { Wait, Done, Invalid };
 bool PopupOpen();                              // the list is open and the press is on its row
-void Begin(const std::string& was);            // the leg's press is being posted; `was` is the row's value before it
+void Seed();                                   // the row holds its second option, once the screen stands and before any leg
 void End();                                    // the leg's change was judged
 Pace Scroll(void* w, bool& requested, const char*& why);
 Pace WaitOpen(const char*& why);
 Pace WaitPopup(const char*& why);
-bool PressPoint(const ue_wrap::FVector2D& tl, const ue_wrap::FVector2D& sz, float& x, float& y, const char*& why);
+void PressPoint(const ue_wrap::FVector2D& tl, const ue_wrap::FVector2D& sz, float& x, float& y);
 }
 
 // The pause arm: the drill that opens the pause menu in a gameplay world, presses its Settings button, and says whether the screen

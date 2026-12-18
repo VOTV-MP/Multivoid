@@ -31,9 +31,13 @@ namespace calls = ui::mod_settings::calls;
 // How long the open list is held still for its picture.
 constexpr uint64_t kOpenHoldMs = 3000;
 
+// The combo row's value for the leg: its second option, so that the list's first row is always a change. How far below the combo's
+// bottom the press lands: inside the first row, whose top is the combo's bottom.
+constexpr const char* kSeed = "relay";
+constexpr float kBelowComboPx = 4.f;
+
 bool  g_popup = false;                // the list is open and the press is on its row
-int   g_row = 1;                      // the list's row the press is on, counted from 1
-bool  g_pressSaid = false;            // the row height and the press point were said
+bool  g_pressSaid = false;            // the press point was said
 float g_top = 0.f;                    // the combo's top on the last tick of its scroll; said once it holds still at the top
 bool  g_said = false;
 char  g_pressNote[112] = "";          // where the press on the list was aimed, and the combo's rect it was aimed from
@@ -87,17 +91,6 @@ std::string Floats(const uint8_t* p, int n) {
     return out + ")";
 }
 
-// The combo's content padding above and below its text (an FMargin is the floats Left, Top, Right, Bottom); false when the class
-// does not reflect it.
-bool PaddingTopBottom(void* w, float& top, float& bottom) {
-    const int32_t off = R::FindPropertyOffset(R::ClassOf(w), L"ContentPadding");
-    if (off < 0) return false;
-    const uint8_t* p = static_cast<const uint8_t*>(w) + off;
-    std::memcpy(&top, p + sizeof(float), sizeof(float));
-    std::memcpy(&bottom, p + 3 * sizeof(float), sizeof(float));
-    return true;
-}
-
 // What sets the height of a row of the open list, said once so the popup's rows can be computed instead of guessed: the combo's
 // font size and content padding, and the image size and margin of each brush of its item style. What the class does not reflect
 // is said as such.
@@ -141,7 +134,13 @@ bool ReadOpen(bool& open) {
 
 bool PopupOpen() { return g_popup; }
 
-void Begin(const std::string& was) { g_row = was == "all" ? 2 : 1; }
+// The row is written through its own writer and the widgets are filled from the config, as Restore does for the drill's end. A
+// fill drops what is staged, so this runs before the first leg stages anything.
+void Seed() {
+    MS::Restore({{CR::rows::net_ice.row, kSeed}});
+    UE_LOGI("%s: the combo row %s was seeded to '%s' (its second option); the list's first row is the change", kTag,
+            CR::rows::net_ice.row->key, kSeed);
+}
 
 void End() {
     g_popup = false;
@@ -182,7 +181,7 @@ Pace WaitOpen(const char*& why) {
     }
     if (::GetTickCount64() < g_holdUntil) return Pace::Wait;
     g_holdUntil = 0;
-    UE_LOGI("%s: the combo's list is open; pressing its row %d", kTag, g_row);
+    UE_LOGI("%s: the combo's list is open; pressing its first row", kTag);
     g_popup = true;
     return Pace::Done;
 }
@@ -200,35 +199,17 @@ Pace WaitPopup(const char*& why) {
     return Pace::Invalid;
 }
 
-// The open list is a Slate menu under the combo; its rows are no widgets of ours, so the press is aimed by the combo's own
-// geometry. A row is the combo's text line: the combo's local height less its content padding, in pixels by the combo's own scale
-// (absolute height over local height); row k's centre is k - 0.5 rows below the combo's bottom.
-bool PressPoint(const ue_wrap::FVector2D& tl, const ue_wrap::FVector2D& sz, float& x, float& y, const char*& why) {
-    float top = 0.f, bottom = 0.f;
-    ue_wrap::FVector2D local{};
-    if (!PaddingTopBottom(Widget(), top, bottom)) {
-        why = "the combo's ContentPadding is not reflected, so a row's height cannot be computed";
-        return false;
-    }
-    if (!U::WidgetLocalSize(Widget(), local) || local.Y < 1.f) {
-        why = "the combo's local height could not be read, so a row's height cannot be computed";
-        return false;
-    }
-    const float rowH = (local.Y - top - bottom) * (sz.Y / local.Y);
-    if (rowH < 1.f) {
-        why = "the row height computed from the combo's geometry is under a pixel";
-        return false;
-    }
+// The open list is a Slate menu under the combo; its rows are no widgets of ours, and a row's height is the item font's, not the
+// combo's, so the press goes where no height is needed: just under the combo, on the first row, at the combo's horizontal centre.
+void PressPoint(const ue_wrap::FVector2D& tl, const ue_wrap::FVector2D& sz, float& x, float& y) {
     x = tl.X + sz.X * 0.5f;
-    y = tl.Y + sz.Y + (static_cast<float>(g_row) - 0.5f) * rowH;
-    std::snprintf(g_pressNote, sizeof(g_pressNote), "pressed (%.1f,%.1f) = row %d, row height %.1f, combo rect (%.0f,%.0f) %.0fx%.0f",
-                  double(x), double(y), g_row, double(rowH), double(tl.X), double(tl.Y), double(sz.X), double(sz.Y));
+    y = tl.Y + sz.Y + kBelowComboPx;
+    std::snprintf(g_pressNote, sizeof(g_pressNote), "pressed (%.1f,%.1f), combo rect (%.0f,%.0f) %.0fx%.0f", double(x), double(y),
+                  double(tl.X), double(tl.Y), double(sz.X), double(sz.Y));
     if (!g_pressSaid) {
         g_pressSaid = true;
-        UE_LOGI("%s: combo local height %.1f, padding top %.1f bottom %.1f; %s", kTag, double(local.Y), double(top), double(bottom),
-                g_pressNote);
+        UE_LOGI("%s: the press on the list's first row: %s", kTag, g_pressNote);
     }
-    return true;
 }
 
 }  // namespace coop::dev::mod_settings_drill::detail::combo
