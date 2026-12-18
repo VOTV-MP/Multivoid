@@ -133,6 +133,8 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/desk/space_renderer.cpp
     src/ue_wrap/desk/analog_desk.cpp
     src/ue_wrap/desk/console_desk.cpp
+    src/ue_wrap/desk/desk_signal_io.cpp
+    src/ue_wrap/desk/desk_effects.cpp
     src/ue_wrap/desk/desk_short.cpp
     src/ue_wrap/desk/comp_pane.cpp
     src/ue_wrap/desk/coords_panel.cpp
