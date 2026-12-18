@@ -9,8 +9,9 @@
 //           no plates again. world-1 first logs whether a plain component drew before the known workarounds.
 // The frame clock is the present gap (coop/dev/frame_gaps, as the ragdoll cost arm), the pump's tick being a timer's. The
 // screen plates are placed once per frame from daynightCycle_C::ReceiveTick.
-// It ends on `rig: VERDICT nameplate-probe PASS|INVALID -- <what it read>`: PASS means it ran. DEV-ONLY, default off, and it
-// WRITES: widgets, actors, and t.MaxFPS and r.VSync (given back).
+// It ends on `rig: VERDICT nameplate-probe PASS|INVALID -- <what it read>`: PASS means it ran; INVALID when the frame stays at
+// 60 fps with the cap lifted. DEV-ONLY, default off, and it WRITES: widgets, actors, and the frame limit, vsync, smoothing and
+// fixed frame rate (given back).
 
 #pragma once
 

@@ -3,7 +3,8 @@
 //
 // The steps run from the frame tail, where a spawn is safe; only the per-frame placement of the screen-space plates rides
 // daynightCycle_C::ReceiveTick, once per frame. The frame time is the gap between presented frames (frame_gaps), which only a
-// frame rate with no cap shows, so t.MaxFPS and r.VSync are set to 0 for the run and given back.
+// frame rate with no cap shows, so what holds the frame (nameplate_probe_uncap.cpp) is lifted for the run and given back; a
+// `none` phase that still reads one 60 Hz frame ends the run INVALID, since a capped frame hides what plates cost.
 
 #include "nameplate_probe_detail.h"
 
@@ -16,7 +17,6 @@
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
-#include "ue_wrap/engine/engine_cvar.h"
 #include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/facts/function_row.h"
 
@@ -51,6 +51,8 @@ constexpr uint64_t kWarmFrames = 300;      // after the uncap: the world has jus
 constexpr uint64_t kSettleFrames = 60;     // a phase's own settle, after its plates are built
 constexpr uint64_t kWindowFrames = 600;    // the frames one phase is read over
 constexpr uint64_t kPlainFrames = 30;      // the frames a plain component is given to draw
+constexpr double kCappedMs = 1000.0 / 60.0;   // one 60 Hz frame
+constexpr double kCappedBandMs = 1.0;      // a `none` mean this near it is a held frame
 constexpr uint64_t kMinFrames = 30;        // fewer presented frames than this and a window is not a measure
 constexpr int kStepBoundPolls = 12000;     // frame-tail ticks a step may take: a bound that only says INVALID
 
@@ -83,8 +85,7 @@ int g_polls = 0;
 uint64_t g_serial0 = 0;       // the frame serial a step counts from
 uint64_t g_window0 = 0;       // the first frame of the window being read
 bool g_plainDone = false;
-bool g_observing = false, g_uncapped = false, g_cvarsRead = false;
-float g_origFps = 0.f, g_origVsync = 0.f;
+bool g_observing = false;
 Rss g_rss0;
 Result g_result[kPhaseCount];
 double g_rssWs[kPhaseCount] = {}, g_rssPriv[kPhaseCount] = {};
@@ -137,21 +138,6 @@ void TearDownPlates() {
     }
 }
 
-// The console variables as they were; true when both were given back.
-bool GiveBackCvars() {
-    if (!g_uncapped) return true;
-    g_uncapped = false;
-    if (!g_cvarsRead) {
-        Fact("the console variables were not read before the uncap: t.MaxFPS and r.VSync stay as the uncap left them");
-        return false;
-    }
-    wchar_t cmd[64];
-    std::swprintf(cmd, 64, L"t.MaxFPS %g", static_cast<double>(g_origFps));
-    const bool fps = E::ExecuteConsoleCommand(cmd);
-    std::swprintf(cmd, 64, L"r.VSync %d", static_cast<int>(std::lround(g_origVsync)));
-    return E::ExecuteConsoleCommand(cmd) && fps;
-}
-
 // Everything the probe changed, put back. Idempotent.
 bool Release() {
     TearDownPlates();
@@ -160,13 +146,13 @@ bool Release() {
         g_observing = false;
     }
     FG::Stop();
-    return GiveBackCvars();
+    return GiveBackFrame();
 }
 
 void Abort(const char* why) {
     g_step = Step::Done;
     const bool restored = Release();
-    Invalid("%s%s", why, restored ? "" : " (the console variables were not given back)");
+    Invalid("%s%s", why, restored ? "" : " (the frame settings were not given back)");
 }
 
 bool BuildPhase(const Phase& ph) {
@@ -231,7 +217,7 @@ void Finish() {
         n += std::snprintf(sum + n, sizeof(sum) - static_cast<size_t>(n), " %s %.2f/%.2f", kPhases[i].name, g_result[i].mean,
                            g_result[i].p95);
     if (restored) Pass("%s", sum);
-    else Pass("%s; the console variables were not given back", sum);
+    else Pass("%s; the frame settings were not given back", sum);
 }
 
 // ---- the steps -----------------------------------------------------------------------------------------------------------------
@@ -248,10 +234,26 @@ void StartPhaseWindow() {
     NextStep(Step::Measure);
 }
 
+// A `none` mean at one 60 Hz frame says a limiter is still on: nothing measured under it can show what a plate costs.
+bool FrameIsHeld(const Result& none) {
+    const double fps = none.mean > 0.0 ? 1000.0 / none.mean : 0.0;
+    Fact("none: %.2f ms per frame, %.1f fps achieved with the cap lifted", none.mean, fps);
+    return std::fabs(none.mean - kCappedMs) < kCappedBandMs;
+}
+
 void EndPhase() {
     const Phase& ph = kPhases[g_phase];
     Result& r = g_result[g_phase];
     if (!Collect(g_window0, kWindowFrames, r)) return;
+    if (g_phase == 0 && FrameIsHeld(r)) {
+        char why[300];
+        std::snprintf(why, sizeof(why),
+                      "the frame stayed at %.2f ms (60 fps) with the frame cap lifted, so a plate's cost cannot show; what still holds it is "
+                      "outside the console variables, the engine's smoothing and the game settings' limit read at the start",
+                      r.mean);
+        Abort(why);
+        return;
+    }
     const Rss now = ReadRss();
     g_rssWs[g_phase] = (now.workingSet >= 0 && g_rss0.workingSet >= 0) ? now.workingSet - g_rss0.workingSet : 0.0;
     g_rssPriv[g_phase] = (now.priv >= 0 && g_rss0.priv >= 0) ? now.priv - g_rss0.priv : 0.0;
@@ -318,13 +320,10 @@ void Prepare() {
     if (!g_tickFn || !GT::RegisterPostObserver(g_tickFn, &OnFrame)) { Abort("daynightCycle_C::ReceiveTick was not taken as the frame tick"); return; }
     g_observing = true;
 
-    g_cvarsRead = E::ReadConsoleVariableFloat(L"t.MaxFPS", g_origFps) && E::ReadConsoleVariableFloat(L"r.VSync", g_origVsync);
-    g_uncapped = true;   // before the calls: the release gives back whatever was tried
-    if (!E::ExecuteConsoleCommand(L"r.VSync 0") || !E::ExecuteConsoleCommand(L"t.MaxFPS 0")) { Abort("the console did not take the uncap"); return; }
+    if (!UncapFrame()) { Abort("the frame cap was not lifted (a value was unread or the console refused)"); return; }
     FG::Start();
     g_serial0 = FG::Serial();
-    Fact("armed: uncapped (t.MaxFPS was %s%.0f, r.VSync %s%.0f), the frame clock runs; the plates stand 3 to 10 m ahead of the camera",
-         g_cvarsRead ? "" : "unread ", static_cast<double>(g_origFps), g_cvarsRead ? "" : "unread ", static_cast<double>(g_origVsync));
+    Fact("armed: the frame cap is lifted and the frame clock runs; the plates stand 3 to 10 m ahead of the camera");
     NextStep(Step::Warm);
 }
 

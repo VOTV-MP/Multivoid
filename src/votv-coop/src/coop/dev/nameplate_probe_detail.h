@@ -56,4 +56,11 @@ struct RenderState {
 RenderState ReadRender(void* comp);
 void DestroyWorldPlate(WorldPlate& p);
 
+// ---- the frame cap (nameplate_probe_uncap.cpp) -----------------------------------------------------------------------------------
+// Reads what can hold the frame at a fixed rate (logging each), lifts it, and gives back every one it changed. False when
+// nothing could be changed (a value unread) or a console call was refused; GiveBackFrame is idempotent and true when all
+// were given back.
+bool UncapFrame();
+bool GiveBackFrame();
+
 }  // namespace coop::dev::nameplate_probe::detail
