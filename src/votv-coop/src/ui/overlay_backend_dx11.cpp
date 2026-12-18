@@ -146,21 +146,6 @@ void* CreateTextureFromBgra(const uint8_t* bgra, size_t bytes, unsigned w, unsig
     return srv;
 }
 
-void* CreateTextureFromImageFile(const wchar_t* path, int* outW, int* outH) {
-    // The WIC decode is the RHI-agnostic shared helper (overlay_backend.cpp); the upload is
-    // CreateTextureFromBgra.
-    if (!g_device || !path) return nullptr;
-    std::vector<uint8_t> px;
-    unsigned w = 0, h = 0;
-    if (!detail::DecodeImageFileBgra(path, px, w, h)) return nullptr;
-    void* srv = CreateTextureFromBgra(px.data(), px.size(), w, h);
-    if (srv) {
-        if (outW) *outW = static_cast<int>(w);
-        if (outH) *outH = static_cast<int>(h);
-    }
-    return srv;
-}
-
 void DestroyTexture(void* id) {
     // Queued, not released: the frame being built may draw it (see RenderDrawData). Once per handle: a
     // second call would release a freed SRV a frame later, far from its culprit.
@@ -179,7 +164,7 @@ const BackendOps& Ops() {
     static const BackendOps ops = {
         &CaptureDevice, &AbandonCapture, &InitRenderer, &NewFrame, &EnsureTarget, &RenderDrawData,
         &InvalidateDeviceObjects, &OnResizeRelease, &OnResizeRecreate,
-        &CreateTextureFromImageFile, &CreateTextureFromBgra, &DestroyTexture, &Counts, "DX11"};
+        &CreateTextureFromBgra, &DestroyTexture, &Counts, "DX11"};
     return ops;
 }
 

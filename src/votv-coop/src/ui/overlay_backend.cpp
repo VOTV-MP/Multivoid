@@ -17,10 +17,6 @@
 
 #include <windows.h>
 #include <atomic>
-#include <wincodec.h>  // WIC: the skins-browser preview decode (PNG/BMP -> BGRA)
-
-#pragma comment(lib, "ole32.lib")
-#pragma comment(lib, "windowscodecs.lib")
 
 namespace ui::overlay_backend {
 namespace {
@@ -147,11 +143,6 @@ void* IssueOrDrop(void* native) {
 
 }  // namespace
 
-void* CreateTextureFromImageFile(const wchar_t* path, int* outW, int* outH) {
-    if (!g_ops || !OnRenderThread("an image-file texture upload")) return nullptr;
-    return IssueOrDrop(g_ops->textureFromFile(path, outW, outH));
-}
-
 void* CreateTextureFromBgra(const uint8_t* bgra, size_t bytes, unsigned w, unsigned h) {
     if (!g_ops || !OnRenderThread("a BGRA texture upload")) return nullptr;
     return IssueOrDrop(g_ops->textureFromBgra(bgra, bytes, w, h));
@@ -217,50 +208,6 @@ bool BgraBlockOk(const uint8_t* bgra, size_t bytes, unsigned w, unsigned h) {
                     static_cast<const void*>(bgra), bytes, w, h, kMaxTextureSide,
                     static_cast<size_t>(w) * h * 4);
     }
-    return ok;
-}
-
-bool DecodeImageFileBgra(const wchar_t* path, std::vector<uint8_t>& outBgra,
-                         unsigned& outW, unsigned& outH) {
-    if (!path) return false;
-    static bool s_comTried = false;
-    if (!s_comTried) {
-        s_comTried = true;
-        // S_FALSE (already init) and RPC_E_CHANGED_MODE (STA already active on
-        // this thread) both leave COM usable for CoCreateInstance below.
-        ::CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-    }
-    IWICImagingFactory* fac = nullptr;
-    if (FAILED(::CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
-                                  IID_PPV_ARGS(&fac))) || !fac)
-        return false;
-    IWICBitmapDecoder* dec = nullptr;
-    IWICBitmapFrameDecode* frame = nullptr;
-    IWICFormatConverter* conv = nullptr;
-    UINT w = 0, h = 0;
-    bool ok = false;
-    do {
-        if (FAILED(fac->CreateDecoderFromFilename(path, nullptr, GENERIC_READ,
-                                                  WICDecodeMetadataCacheOnDemand, &dec)) || !dec)
-            break;
-        if (FAILED(dec->GetFrame(0, &frame)) || !frame) break;
-        if (FAILED(fac->CreateFormatConverter(&conv)) || !conv) break;
-        if (FAILED(conv->Initialize(frame, GUID_WICPixelFormat32bppBGRA,
-                                    WICBitmapDitherTypeNone, nullptr, 0.0,
-                                    WICBitmapPaletteTypeCustom)))
-            break;
-        if (FAILED(conv->GetSize(&w, &h)) || !w || !h || w > kMaxTextureSide || h > kMaxTextureSide) break;
-        outBgra.assign(static_cast<size_t>(w) * h * 4, 0);
-        if (FAILED(conv->CopyPixels(nullptr, w * 4, static_cast<UINT>(outBgra.size()),
-                                    outBgra.data())))
-            break;
-        ok = true;
-    } while (false);
-    if (conv) conv->Release();
-    if (frame) frame->Release();
-    if (dec) dec->Release();
-    fac->Release();
-    if (ok) { outW = w; outH = h; }
     return ok;
 }
 

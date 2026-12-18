@@ -1,6 +1,6 @@
 // ui/overlay_backend_dx12_textures.cpp -- the texture half of the D3D12 renderer: the SRV slot pool shared
-// with ImGui's atlas, the fence-deferred release queue, the ring of copy contexts and the three texture
-// ops of ui/overlay_backend.h (upload from pixels, upload from a file, release). The device, the presenting
+// with ImGui's atlas, the fence-deferred release queue, the ring of copy contexts and the two texture
+// ops of ui/overlay_backend.h (upload from pixels, release). The device, the presenting
 // queue, the fence and the frame loop live in overlay_backend_dx12.cpp, which this file reads through
 // overlay_backend_dx12_internal.h.
 
@@ -324,19 +324,6 @@ void* CreateTextureFromBgra(const uint8_t* bgra, size_t bytes, unsigned w, unsig
     g_tex[slot].owner  = TexSlot::Owner::Ours;
     ++g_liveTex;
     return reinterpret_cast<void*>(static_cast<uintptr_t>(gpu.ptr));
-}
-
-void* CreateTextureFromImageFile(const wchar_t* path, int* outW, int* outH) {
-    if (!g_live || g_disabled || !path) return nullptr;
-    std::vector<uint8_t> px;
-    unsigned w = 0, h = 0;
-    if (!detail::DecodeImageFileBgra(path, px, w, h)) return nullptr;
-    void* id = CreateTextureFromBgra(px.data(), px.size(), w, h);
-    if (id) {
-        if (outW) *outW = static_cast<int>(w);
-        if (outH) *outH = static_cast<int>(h);
-    }
-    return id;
 }
 
 void DestroyTexture(void* id) {

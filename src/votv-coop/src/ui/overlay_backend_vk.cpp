@@ -617,19 +617,6 @@ void* CreateTextureFromBgra(const uint8_t* bgra, size_t bytes, unsigned w, unsig
     return tex;
 }
 
-void* CreateTextureFromImageFile(const wchar_t* path, int* outW, int* outH) {
-    if (!path || g_down.load(std::memory_order_relaxed) || !ImGui::GetCurrentContext()) return nullptr;
-    std::vector<uint8_t> bgra;
-    unsigned w = 0, h = 0;
-    if (!detail::DecodeImageFileBgra(path, bgra, w, h)) return nullptr;
-    void* handle = CreateTextureFromBgra(bgra.data(), bgra.size(), w, h);
-    if (handle) {
-        if (outW) *outW = static_cast<int>(w);
-        if (outH) *outH = static_cast<int>(h);
-    }
-    return handle;
-}
-
 ImTextureRef TextureRef(void* handle) {
     for (const UserTexture& u : g_textures)
         if (u.tex && !u.retiring && u.tex == handle) return u.tex->GetTexRef();
@@ -704,7 +691,7 @@ uint32_t Uploads() { return g_uploads; }
 const BackendOps& Ops() {
     static const BackendOps ops = {
         &Capture, &Abandon, &InitRenderer, &NewFrame, &EnsureTarget, &Render, &InvalidateDeviceObjects,
-        nullptr, nullptr, &CreateTextureFromImageFile, &CreateTextureFromBgra, &DestroyTexture,
+        nullptr, nullptr, &CreateTextureFromBgra, &DestroyTexture,
         &Counts, "Vulkan", &TextureRef};
     return ops;
 }

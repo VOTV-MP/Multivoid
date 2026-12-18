@@ -86,27 +86,21 @@ void RenderDrawData(const FrameTarget& t);
 void OnResizeRelease(Rhi rhi);
 void OnResizeRecreate(const FrameTarget& t);
 
-// Decode an image file (PNG/BMP/JPG via WIC) into a device texture. Render thread only. The result is
-// an opaque handle for it (an index and a generation), not a draw argument: draw it through
-// TextureRef. The caller caches the handle and MUST return it through DestroyTexture when done (a
-// dropped handle leaks the texture).
-void* CreateTextureFromImageFile(const wchar_t* path, int* outW, int* outH);
-
 // Upload a raw 32bpp BGRA pixel buffer into a device texture. Render thread only: another thread is
 // refused (null). `bytes` is the buffer's length: null is also the answer for a null buffer, a side of
-// zero or over 4096, and a buffer shorter than w*h*4. The handle is the same kind
-// CreateTextureFromImageFile returns: draw it through TextureRef, release it through DestroyTexture.
+// zero or over 4096, and a buffer shorter than w*h*4. The result is an opaque handle for it (an index
+// and a generation), not a draw argument: draw it through TextureRef. The caller caches the handle and
+// MUST return it through DestroyTexture when done (a dropped handle leaks the texture).
 void* CreateTextureFromBgra(const uint8_t* bgra, size_t bytes, unsigned w, unsigned h);
 
-// The ImGui texture reference to draw a handle from CreateTextureFromImageFile or
-// CreateTextureFromBgra with, asked again on every frame it is drawn: a backend that rebuilds its
-// device objects (the Vulkan re-init) gives the texture a new device id behind the same handle, and
-// the reference follows it. A handle this backend does not hold yields an empty reference. Render
-// thread only.
+// The ImGui texture reference to draw a handle from CreateTextureFromBgra with, asked again on every
+// frame it is drawn: a backend that rebuilds its device objects (the Vulkan re-init) gives the
+// texture a new device id behind the same handle, and the reference follows it. A handle this
+// backend does not hold yields an empty reference. Render thread only.
 ImTextureRef TextureRef(void* handle);
 
-// Release a texture returned by CreateTextureFromImageFile or CreateTextureFromBgra. Render thread
-// only: another thread is refused (like the uploads) and the texture stays live. null is a no-op. A
+// Release a texture returned by CreateTextureFromBgra. Render thread only: another thread is
+// refused (like the uploads) and the texture stays live. null is a no-op. A
 // handle carries a generation: releasing one that is not live (a second release, or an old copy held
 // after its slot went to a new texture) does nothing and says so once, on every RHI.
 // The same frame that drew the handle may release it, on every RHI. DX11: the SRV

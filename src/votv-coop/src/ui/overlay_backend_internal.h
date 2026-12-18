@@ -58,22 +58,15 @@ struct BackendOps {
     void  (*invalidate)();
     void  (*resizeRelease)();
     void  (*resizeRecreate)(const FrameTarget&);
-    void* (*textureFromFile)(const wchar_t*, int*, int*);
     void* (*textureFromBgra)(const uint8_t*, size_t, unsigned, unsigned);
     void  (*destroyTexture)(void*);
     TextureCounts (*textureCounts)();
     const char* name;
-    // Null: the handle textureFromFile or textureFromBgra returned is the ImTextureID itself (the DX
-    // backends).
+    // Null: the handle textureFromBgra returned is the ImTextureID itself (the DX backends).
     ImTextureRef (*textureRef)(void*);
 };
 
 namespace detail {
-
-// WIC decode of a PNG/BMP/JPG file to 32bpp BGRA. RHI-agnostic (both backends
-// upload the same pixels their own way). false on any failure.
-bool DecodeImageFileBgra(const wchar_t* path, std::vector<uint8_t>& outBgra,
-                         unsigned& outW, unsigned& outH);
 
 // The cap on a texture's side, the one number every backend's upload checks against.
 constexpr unsigned kMaxTextureSide = 4096;

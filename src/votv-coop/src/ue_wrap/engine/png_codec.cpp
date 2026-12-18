@@ -10,6 +10,9 @@
 
 #include <utility>
 
+#pragma comment(lib, "ole32.lib")
+#pragma comment(lib, "windowscodecs.lib")
+
 namespace ue_wrap::png_codec {
 namespace {
 

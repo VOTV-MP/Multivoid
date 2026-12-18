@@ -47,7 +47,6 @@ void SrvFree(ImGui_ImplDX12_InitInfo*, D3D12_CPU_DESCRIPTOR_HANDLE, D3D12_GPU_DE
 
 // The texture ops of the ops table.
 void* CreateTextureFromBgra(const uint8_t* bgra, size_t bytes, unsigned w, unsigned h);
-void* CreateTextureFromImageFile(const wchar_t* path, int* outW, int* outH);
 void DestroyTexture(void* id);
 TextureCounts Counts();
 
