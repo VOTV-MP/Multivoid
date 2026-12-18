@@ -17,6 +17,7 @@
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine_audio.h"
 #include "ue_wrap/engine/engine_player_verbs.h"
+#include "ue_wrap/engine/world_identity.h"
 
 #include <atomic>
 #include <cmath>
@@ -104,14 +105,17 @@ ue_wrap::FVector Vec(const float (&v)[3]) { return ue_wrap::FVector{v[0], v[1], 
 // as a UI sound. Its class is loaded wherever a walker stands, as one must for its hit.
 void PlayCue(void* body, uint8_t cue) {
     if (cue != coop::net::kPlayerHitCueWalker) return;
-    // The asset is read at its use, here, and held while it lives: a cue is one walker hit delivered by the host, so the
-    // lookup (an object-table walk on a miss) runs once per hit and no wait of its own exists.
+    // The asset is read at its use, here, and held while it lives. A miss is two object-table walks, so it is remembered
+    // for the world it was made in: the next hit of that world does not walk again, the next world asks again.
     static void* sSound = nullptr;
-    if (!sSound || !R::IsLive(sSound)) {
+    static uint32_t sMissWorld = 0;
+    const uint32_t world = ue_wrap::world_identity::Generation();
+    if ((!sSound || !R::IsLive(sSound)) && sMissWorld != world) {
         sSound = R::FindObject(L"break_flesh_3", L"SoundWave");
         if (!sSound) sSound = R::FindObject(L"break_flesh_3", L"SoundCue");
+        sMissWorld = sSound ? 0 : world;
     }
-    if (!sSound) {
+    if (!sSound || !R::IsLive(sSound)) {
         if (++g_cuesLost == 1) UE_LOGW("player_hit: the walker's hit sound break_flesh_3 is not loaded here -- not played");
         return;
     }
