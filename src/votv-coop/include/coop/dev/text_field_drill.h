@@ -8,13 +8,11 @@
 //            nothing was confirmed and the window stays open.
 //   ok       the pointer walked onto the OK button and clicked. PASS as for enter.
 //   tab      Tab. PASS once the password box holds the keyboard and reads back "hunter2" typed into it, the first unchanged.
-//            No red arm: it tests no code of ours, only that nothing of ours eats Tab or moves the focus, which the
-//            engine's own Slate navigation does; a handler of ours that did either would make it FAIL.
 // A FAIL is decided once the key-up (the click's button-up) has left the queue and a drain has begun since. Ends on
 // `rig: VERDICT text-field PASS|FAIL|INVALID` (INVALID: a wait on the window past its bound, or the menu rebuilt).
 // Red arms: `text_field_commit_off` leaves OnTextCommitted unbound (enter FAILs); `text_field_escape_take_off` leaves the
 // Escape press unrecorded, so the screen closes on its release (escape FAILs); `input_screens_bind_off` leaves the Back
-// and OK buttons' clicks unbound (ok FAILs).
+// and OK buttons' clicks unbound (ok FAILs). `tab` has none: the engine moves the keyboard; a handler of ours would fail it.
 
 #pragma once
 
