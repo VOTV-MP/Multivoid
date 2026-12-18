@@ -306,6 +306,7 @@ void Tick(void* menu, bool shown) {
         }
         std::wstring text;
         if (!ReadText(Rows::LinkCell(idx), text)) {
+            // A cell read as "" may be a failed conversion: a failed read names the widget and is INVALID, never a match.
             Finish(RV::Outcome::Invalid, "the row's link cell could not be read (no GetText, or no cell)");
             return;
         }
@@ -370,11 +371,17 @@ void Tick(void* menu, bool shown) {
 
     case Step::ReadPane: {
         std::wstring hosted, in;
-        if (!ReadText(Pane::HostedLine(), hosted) || !ReadText(Pane::PlayersInLine(), in)) {
-            Finish(RV::Outcome::Invalid, "the details pane's lines could not be read (no GetText, or no line)");
+        // A line read as "" may be a failed conversion, so a failed read names its widget and is INVALID, never a match.
+        if (!ReadText(Pane::HostedLine(), hosted)) {
+            Finish(RV::Outcome::Invalid, "the details pane's first line could not be read (no GetText, or no line)");
             return;
         }
         if (!Judge("pane first line", hosted, kKinds[g_kind].hosted)) return;
+        // The first line is never empty, so a conversion that works has been shown by the judged read above.
+        if (!ReadText(Pane::PlayersInLine(), in)) {
+            Finish(RV::Outcome::Invalid, "the details pane's players-already-in line could not be read (no GetText, or no line)");
+            return;
+        }
         if (!Judge("pane second line", in, kKinds[g_kind].playersIn)) return;
         UE_LOGI("connwords: row %s -- the pane reads '%s' and '%s'", kKinds[g_kind].name, Narrow(hosted).c_str(),
                 Narrow(in).c_str());

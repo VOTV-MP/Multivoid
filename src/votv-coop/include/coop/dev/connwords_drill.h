@@ -28,7 +28,7 @@
 // The lines are `rig: VERDICT connwords PASS|FAIL|INVALID` (the browser arms) and `rig: VERDICT connwords-list ...` (list).
 // A FAIL is said at the read that decides it and runs no later leg; every wait ends INVALID, naming it, past a bound: 90 s per
 // browser step, 300 s for the list arm's wait on `peer-world-ready`, 60 s for the client's link to be measured. A master that
-// serves none of the three kinds, a non-English interface, a run without drill_cursor, and a pointer that never reads the row
+// lacks any of the three kinds, a non-English interface, a run without drill_cursor, and a pointer that never reads the row
 // as hovered are INVALID. A click handled with its row not chosen says FAIL at once (posted_click::ClickHandled).
 
 namespace coop::dev::connwords_drill {

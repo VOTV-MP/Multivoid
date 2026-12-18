@@ -81,8 +81,8 @@ bool Choose(void* widget);
 void*       Button(int i);
 const char* RowId(int i);
 
-// A shown row's open-port mark: the text block of its link cell, null for an index that shows no row. Five dispatches per
-// call, for the drill that reads what a row says.
+// A shown row's open-port mark: the text block of its link cell, null for an index that shows no row. About a dozen
+// dispatches per call (the row's children are walked down to the cell), for the drill that reads what a row says.
 void*       LinkCell(int i);
 
 // ---- what is hovered / chosen -------------------------------------------------------
