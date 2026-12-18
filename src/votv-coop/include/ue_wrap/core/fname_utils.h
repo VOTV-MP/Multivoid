@@ -13,9 +13,11 @@
 namespace ue_wrap::fname_utils {
 
 // Boot, once, on the boot thread, after the object array is populated: finds the engine's FName constructor by the code under
-// Conv_StringToName (its native thunk and the first bytes of each callee hold `mov r8d, 1; call <constructor>`; exactly one
-// distinct target is accepted), proves it with the boot selftest ("None" is index 0, a known name round-trips, a new name gives one
-// index twice) and records the scan ledger's FNameCtor row. `msSinceProcessStart` is said in the line it logs. `redArm` refuses the
+// Conv_StringToName (the function is found through its class, KismetStringLibrary; its native thunk and the first bytes of each
+// callee hold `mov r8d, 1; call <constructor>`; exactly one distinct target is accepted; a walk cut short by a byte, callee or
+// split-function bound says so in the log), proves it with the boot selftest ("None" is index 0, a known name round-trips, a new
+// name gives one index twice, `_<n>` splits into a number, a name in another case is the same index) and records the scan
+// ledger's FNameCtor row. `msSinceProcessStart` is said in the line it logs. `redArm` refuses the
 // resolve (the ledger's red for that row). False: no constructor, and the row says missed; StringToFName then gives NAME_None for
 // every string, and nothing retries.
 bool ResolveNative(unsigned long long msSinceProcessStart, bool redArm);
@@ -24,6 +26,8 @@ bool ResolveNative(unsigned long long msSinceProcessStart, bool redArm);
 // FNAME_Add): the string is interned in the global FName pool when it is new, and an equal string gives the same index after.
 // Returns NAME_None ({0,0}) for empty input, and for every string when the constructor was not resolved. Any thread: the
 // engine's name pool is locked inside the constructor.
+reflection::FName StringToFName(const wchar_t* s);
+// The same for a std::wstring. The `const wchar_t*` form is the one a literal or a `.c_str()` takes: it builds no string.
 reflection::FName StringToFName(const std::wstring& s);
 
 // Whether the constructor was resolved at boot (ResolveNative). False until then, and for good when it was refused: every

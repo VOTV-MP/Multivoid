@@ -13,6 +13,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 
 namespace ue_wrap::fname_utils {
@@ -37,6 +38,7 @@ constexpr int kFNameAdd = 1;
 constexpr size_t kCalleeBytes = 0x40;     // how far into each callee the call is looked for
 constexpr size_t kMaxCallees = 64;
 constexpr size_t kMaxTargets = 8;
+constexpr size_t kThunkBytes = 0x400;     // the stretch of the thunk that ScanForAddCall and CallTargets read
 // `mov r8d, 1; call rel32`: the FNAME_Add argument, then the call that takes it.
 constexpr std::uint8_t kAddCall[] = {0x41, 0xB8, 0x01, 0x00, 0x00, 0x00, 0xE8};
 constexpr size_t kAddCallLen = sizeof(kAddCall) + 4;
@@ -50,11 +52,14 @@ struct Walk {
     int            sites = 0;
     std::uintptr_t target[kMaxTargets] = {};
     size_t         targets = 0;       // distinct, past any jump stub
+    bool           cutBytes = false;    // the thunk is longer than the stretch that is read
+    bool           cutCallees = false;  // more callees than kMaxCallees
+    bool           chained = false;     // the thunk's entry is a chained chunk of a function the compiler split
 };
 
 // Every `41 B8 01 00 00 00 E8 rel32` in [code, code + size) whose call lands in .text.
 void ScanForAddCall(std::uintptr_t code, size_t size, Walk& w) {
-    std::uint8_t bytes[0x400];
+    std::uint8_t bytes[kThunkBytes];
     if (size > sizeof(bytes)) size = sizeof(bytes);
     if (size < kAddCallLen || !SafeReadBytes(reinterpret_cast<const void*>(code), bytes, size)) return;
     for (size_t i = 0; i + kAddCallLen <= size; ++i) {
@@ -72,11 +77,16 @@ void ScanForAddCall(std::uintptr_t code, size_t size, Walk& w) {
 }
 
 // The end of the function that begins at `fn`, from the exception directory: where its `ret` is, without reading the code for one.
-bool FunctionEnd(std::uintptr_t fn, std::uintptr_t& end) {
+// `chained` says the entry carries chained unwind info: it is one chunk of a function the compiler split in a hot and a cold part,
+// so the end is the end of that chunk only.
+bool FunctionEnd(std::uintptr_t fn, std::uintptr_t& end, bool& chained) {
     DWORD64 imageBase = 0;
     const RUNTIME_FUNCTION* rf = ::RtlLookupFunctionEntry(fn, &imageBase, nullptr);
     if (!rf || imageBase + rf->BeginAddress != fn) return false;
     end = static_cast<std::uintptr_t>(imageBase + rf->EndAddress);
+    std::uint8_t versionAndFlags = 0;
+    chained = SafeReadBytes(reinterpret_cast<const void*>(imageBase + rf->UnwindData), &versionAndFlags, 1) &&
+              ((versionAndFlags >> 3) & UNW_FLAG_CHAININFO) != 0;
     return true;
 }
 
@@ -106,8 +116,10 @@ bool Mint(std::uintptr_t fn, const wchar_t* s, R::FName& result, unsigned long* 
     return true;
 }
 
-// The boot selftest, on the candidate: "None" is index 0, a name the engine has round-trips through FName::ToString, and a name
-// no one has made gives one index twice. Logs "fname_utils selftest: ALL PASS (<n> checks)" or one FAIL line per check.
+// The boot selftest, on the candidate: "None" is index 0, a name the engine has round-trips through FName::ToString, a name no one
+// has made gives one index twice, a `_<n>` suffix splits into the number n + 1 on the same index, and a name in another case is
+// the same index. A candidate that faults or writes past the FName ends the selftest at that call. Logs "fname_utils selftest: ALL
+// PASS (<n> checks)" or one FAIL line per check.
 bool Selftest(std::uintptr_t fn) {
     int checks = 0, failed = 0;
     auto ok = [&](bool cond, const char* what) {
@@ -117,28 +129,45 @@ bool Selftest(std::uintptr_t fn) {
             UE_LOGE("fname_utils selftest FAIL: %s", what);
         }
     };
-    unsigned long code = 0;
-    R::FName none{-1, -1}, known{-1, -1}, a{-1, -1}, b{-1, -1};
-    ok(Mint(fn, L"None", none, &code), "the constructor runs on \"None\"");
+    auto mint = [&](const wchar_t* s, R::FName& out) {
+        unsigned long code = 0;
+        ++checks;
+        if (Mint(fn, s, out, &code)) return true;
+        ++failed;
+        UE_LOGE("fname_utils selftest FAIL: the constructor %s on \"%ls\" (code 0x%lX)",
+                code == 0xFFFFFFFFul ? "wrote past the 8 bytes of an FName" : "faulted", s, code);
+        return false;
+    };
+    R::FName none{-1, -1}, known{-1, -1}, a{-1, -1}, b{-1, -1}, split{-1, -1}, upper{-1, -1};
+    if (!mint(L"None", none)) return false;
     ok(none.ComparisonIndex == 0 && none.Number == 0, "\"None\" is index 0, number 0");
-    ok(Mint(fn, L"bCanBeDamaged", known, &code), "the constructor runs on \"bCanBeDamaged\"");
+    if (!mint(L"bCanBeDamaged", known)) return false;
     ok(known.ComparisonIndex > 0 && R::NameEquals(known, L"bCanBeDamaged"), "\"bCanBeDamaged\" round-trips through FName::ToString");
-    ok(Mint(fn, L"MvFNameSelftestNewName", a, &code) && Mint(fn, L"MvFNameSelftestNewName", b, &code),
-       "the constructor runs twice on a name nobody has made");
+    if (!mint(L"MvFNameSelftestNewName", a) || !mint(L"MvFNameSelftestNewName", b)) return false;
     ok(a.ComparisonIndex > 0 && a.ComparisonIndex == b.ComparisonIndex && a.Number == b.Number,
        "a new name gives one index twice");
     ok(R::NameEquals(a, L"MvFNameSelftestNewName"), "the new name round-trips through FName::ToString");
+    if (!mint(L"MvFNameSelftestNewName_7", split)) return false;
+    ok(split.ComparisonIndex == a.ComparisonIndex && split.Number == 8, "\"Name_7\" is the index of \"Name\", number 8");
+    if (!mint(L"BCANBEDAMAGED", upper)) return false;
+    ok(upper.ComparisonIndex == known.ComparisonIndex, "a name in another case is the same index");
     if (failed == 0) UE_LOGI("fname_utils selftest: ALL PASS (%d checks)", checks);
     return failed == 0;
 }
 
 // The one constructor, or 0 and a line saying why; `thunk` and `w` report the walk.
 std::uintptr_t WalkForCtor(Walk& w, std::uintptr_t& thunk) {
-    void* cdo = R::FindClassDefaultObject(P::name::KismetStringLibraryClass);
-    void* cls = cdo ? R::ClassOf(cdo) : nullptr;
-    void* ufn = cls ? R::FindFunction(cls, P::name::ConvStringToNameFn) : nullptr;
+    // The class and its own function list, not the class default object: the UFunction does not need the object to exist yet.
+    void* cls = R::FindClass(P::name::KismetStringLibraryClass);
+    if (!cls) {
+        UE_LOGE("fname_utils: the class %ls was not found in the object array, so the native FName constructor cannot be located",
+                P::name::KismetStringLibraryClass);
+        return 0;
+    }
+    void* ufn = R::FindFunction(cls, P::name::ConvStringToNameFn);
     if (!ufn) {
-        UE_LOGE("fname_utils: Conv_StringToName was not found, so the native FName constructor cannot be located");
+        UE_LOGE("fname_utils: %ls has no function %ls, so the native FName constructor cannot be located",
+                P::name::KismetStringLibraryClass, P::name::ConvStringToNameFn);
         return 0;
     }
     std::uintptr_t func = 0;
@@ -152,19 +181,28 @@ std::uintptr_t WalkForCtor(Walk& w, std::uintptr_t& thunk) {
     }
     thunk = CD::FollowStub(func);
     std::uintptr_t end = 0;
-    if (!FunctionEnd(thunk, end) || end <= thunk) {
+    if (!FunctionEnd(thunk, end, w.chained) || end <= thunk) {
         UE_LOGE("fname_utils: the thunk of Conv_StringToName has no entry in the exception directory");
         return 0;
     }
     const size_t size = static_cast<size_t>(end - thunk);
+    w.cutBytes = size > kThunkBytes;
     ScanForAddCall(thunk, size, w);
     CD::Site callees[kMaxCallees];
     const size_t n = CD::CallTargets(thunk, size, callees, kMaxCallees);
+    w.cutCallees = n == kMaxCallees;
     for (size_t i = 0; i < n; ++i) ScanForAddCall(CD::FollowStub(callees[i].target), kCalleeBytes, w);
+    char cut[160] = "";
+    if (w.cutBytes || w.cutCallees || w.chained) {
+        std::snprintf(cut, sizeof(cut), "%s%s%s", w.cutBytes ? " thunk longer than 0x400 bytes, only the first 0x400 read;" : "",
+                      w.cutCallees ? " callee cap reached;" : "", w.chained ? " thunk entry is a chained chunk of a split function;" : "");
+        UE_LOGW("fname_utils: the walk under Conv_StringToName is truncated:%s", cut);
+    }
     if (w.targets != 1) {
         UE_LOGE("fname_utils: the walk under Conv_StringToName (thunk +0x%zX bytes, %zu callees) found %d FNAME_Add call(s) to %zu "
-                "distinct target(s), where exactly one is required",
-                size, n, w.sites, w.targets);
+                "distinct target(s), where exactly one is required%s%s",
+                size, n, w.sites, w.targets, w.targets == 0 && cut[0] ? "; the walk was truncated:" : "",
+                w.targets == 0 ? cut : "");
         return 0;
     }
     return w.target[0];
@@ -209,13 +247,15 @@ bool ResolveNative(unsigned long long msSinceProcessStart, bool redArm) {
     return found;
 }
 
-R::FName StringToFName(const std::wstring& s) {
+R::FName StringToFName(const wchar_t* s) {
     const std::uintptr_t ctor = g_ctor.load(std::memory_order_acquire);
-    if (s.empty() || !ctor) return R::FName{0, 0};
+    if (!s || !*s || !ctor) return R::FName{0, 0};
     R::FName name{0, 0};
-    reinterpret_cast<Ctor>(ctor)(&name, s.c_str(), kFNameAdd);
+    reinterpret_cast<Ctor>(ctor)(&name, s, kFNameAdd);
     return name;
 }
+
+R::FName StringToFName(const std::wstring& s) { return StringToFName(s.c_str()); }
 
 bool Resolved() { return g_ctor.load(std::memory_order_acquire) != 0; }
 
