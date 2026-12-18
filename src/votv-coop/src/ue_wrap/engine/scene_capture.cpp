@@ -306,9 +306,9 @@ void Rig::Destroy() {
 
 bool FrameTop(void* subject, void* mesh, float aimBelowTop, float viewFraction, float fovDeg, Framing& out) {
     constexpr float kPi = 3.14159265358979f;
-    FVector at{}, origin{}, extent{};
+    FVector origin{}, extent{};
     FRotator rot{};
-    if (!subject || !mesh || !E::TryGetActorLocation(subject, at) || !E::TryGetActorRotation(subject, rot) ||
+    if (!subject || !mesh || !E::TryGetActorRotation(subject, rot) ||
         !E::TryGetComponentBounds(mesh, origin, extent) || extent.Z <= 0.f) {
         UE_LOGW("scene_capture: the subject's place or its mesh's bounds could not be read");
         return false;
@@ -317,7 +317,7 @@ bool FrameTop(void* subject, void* mesh, float aimBelowTop, float viewFraction, 
     const float aimZ = origin.Z + extent.Z - height * aimBelowTop;
     const float dist = height * viewFraction * 0.5f / std::tan(fovDeg * kPi / 360.f);
     const float yaw = rot.Yaw * kPi / 180.f;
-    out.location = FVector{at.X + std::cos(yaw) * dist, at.Y + std::sin(yaw) * dist, aimZ};
+    out.location = FVector{origin.X + std::cos(yaw) * dist, origin.Y + std::sin(yaw) * dist, aimZ};
     out.rotation = FRotator{0.f, rot.Yaw + 180.f, 0.f};
     out.boxHeight = height;
     out.distance = dist;
