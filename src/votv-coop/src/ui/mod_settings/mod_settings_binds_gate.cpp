@@ -14,12 +14,14 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/ui_menu.h"
+#include "ue_wrap/engine/widget_state.h"
 #include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/facts/function_row.h"
 
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <optional>
 #include <string>
 
 namespace ui::mod_settings {
@@ -33,13 +35,17 @@ UE_FACT_FN(kRowSetBind, "mod_settings", L"ui_keybinds_C", L"setBind", Declared);
 UE_FACT_FN(kRowSlotSetBind, "mod_settings", L"uicomp_keybindSlot_C", L"setBind", Declared);
 UE_FACT_FN(kRowGen, "mod_settings", L"ui_keybinds_C", L"gen", Declared);
 UE_FACT_FN(kRowResume, "mod_settings", L"ui_settings_C", L"resume", Declared);
+UE_FACT_FN(kRowMenuResume, "mod_settings", L"ui_menu_C", L"resume", Declared);
 
 constexpr int kTagSetBind     = 0x4D534231;   // 'MSB1'
 constexpr int kTagSlotSetBind = 0x4D534232;   // 'MSB2'
 constexpr int kTagGen         = 0x4D534233;   // 'MSB3'
 constexpr int kTagResume      = 0x4D534234;   // 'MSB4'
+constexpr int kTagMenuResume  = 0x4D534235;   // 'MSB5'
 
 constexpr const char* kHold = "the Binds screen";
+
+constexpr uint8_t kCollapsed = 1, kHidden = 2;   // ESlateVisibility
 
 // The menu's page switcher: the Binds screen is shown while it is the page the switcher holds active.
 constexpr const wchar_t* kSwitcherMember = L"switcher_widgets";
@@ -88,8 +94,8 @@ bool ScreenIsShown() {
 }
 
 // Every way out of the screen but its Back (Escape, the pause menu closing) reaches no handler of ours but the settings screen's
-// resume, which is watched; and when the screen is no longer the shown page at any event the watches do see, the hold is given back
-// here too. Only when the page was read as shown at the take, so an unreadable switcher never takes the rows' own watches away.
+// and the menu's resume, which are watched; and when the screen is no longer the shown page at any event the watches do see, the
+// hold is given back here too. Only when the page was read as shown at the take, so an unreadable switcher never takes the rows' own watches away.
 bool GoneFromView(const char* where) {
     if (!g_held || !g_pageReadable || g_noEscapeRelease || ScreenIsShown()) return false;
     char why[96];
@@ -176,6 +182,28 @@ void OnResumePost(const sg::Call&) {
     Release("the settings screen's resume, the game's Escape");
 }
 
+// Whether the menu's own visibility reads as gone from the screen (Collapsed or Hidden).
+bool MenuHidden(void* menu) {
+    const std::optional<uint8_t> v = ue_wrap::umg::WidgetVisibility(menu);
+    return v && (*v == kCollapsed || *v == kHidden);
+}
+
+// The menu's own resume (ui_menu_C): the player's pause key, and Escape from a menu page with no screen to return to, call it by
+// name, and it ends the menu. In the pause menu that is a close with the page switcher left on the Binds page, which the page
+// check cannot see; the close itself comes a frame later (a Delay in the Blueprint), so the call is the signal. In the main menu
+// it returns at once and the Binds page stays shown, so the hold stays too.
+void OnMenuResumePost(const sg::Call& c) {
+    if (!g_held || g_noEscapeRelease) return;
+    ++g_seen.resumes;
+    if (ue_wrap::ui_menu::IsPauseInstance(c.object)) {
+        Release("the pause menu's resume, which closes it");
+    } else if (MenuHidden(c.object)) {
+        Release("the menu's resume left the menu hidden");
+    } else {
+        GoneFromView("the menu's resume");
+    }
+}
+
 // One watch: its row, tag and callbacks, and whether the gate took it.
 struct G {
     const ue_wrap::facts::Function& row;
@@ -191,6 +219,7 @@ G g_g[] = {
     {kRowSlotSetBind, kTagSlotSetBind, &OnSlotSetBindPre, nullptr,    "uicomp_keybindSlot_C.setBind"},
     {kRowGen,         kTagGen,         nullptr,           &OnGenPost, "ui_keybinds_C.gen"},
     {kRowResume,      kTagResume,      nullptr,           &OnResumePost, "ui_settings_C.resume"},
+    {kRowMenuResume,  kTagMenuResume,  nullptr,           &OnMenuResumePost, "ui_menu_C.resume"},
 };
 
 // Every watch of the screen settled live: with one missing the game's own setBind could run on our rows, so no row is listed.
