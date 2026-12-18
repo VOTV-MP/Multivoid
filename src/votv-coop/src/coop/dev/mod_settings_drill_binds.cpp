@@ -318,6 +318,20 @@ void Effect() {
             Finish(RV::Outcome::Invalid, "the Binds screen is not the page the menu's switcher shows, so Escape cannot be judged");
             return;
         }
+        {
+            // Where Slate would route the key: the widget holding keyboard focus gets OnKeyDown first, and the game's
+            // ui_keybinds_C::OnKeyDown takes every key as a bind (ui_keybinds.cpp:506), so a focused Binds screen
+            // swallows Escape before ui_menu_C::OnKeyDown (ui_menu.cpp:1124) sees it. -1 = the read failed.
+            void* const menu = ue_wrap::ui_menu::GamemodeMenu();
+            auto focus = [](void* w) {
+                bool v = false;
+                return w && calls::GetBool(w, L"Widget", L"HasKeyboardFocus", v) ? int(v) : -1;
+            };
+            const HWND win = GW::GameWindow();
+            UE_LOGI("%s: binds: before Escape: foreground=%s, keyboard focus: ui_menu %d, ui_settings %d, ui_keybinds %d",
+                    kTag, win && GetForegroundWindow() == win ? "the game" : "another window", focus(menu),
+                    focus(menu ? NS::DonorField(menu, L"umg_settings") : nullptr), focus(MS::BindsScreen()));
+        }
         if (!GW::PostKeyPress(VK_ESCAPE)) {
             Finish(RV::Outcome::Invalid, "the game window was not found to post Escape to");
             return;
