@@ -19,6 +19,7 @@
 #include "coop/dev/drive_deny_drill.h"
 #include "coop/dev/roach_drill.h"
 #include "coop/dev/a1_drill.h"
+#include "coop/dev/lobby_facts_drill.h"
 #include "coop/dev/generator_drill.h"
 #include "coop/dev/item_contents_drill.h"
 #include "coop/dev/director/director.h"
@@ -302,6 +303,9 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     // The a1 drill: the main effects of the script gate's loop naming, the fog's noise, the skin lines' switches and the
     // refused trip to a sub-level.
     SpawnIfEnum(coop::config_registry::rows::a1_drill, "a1 drill", &coop::dev::a1_drill::Thread, role);
+    // The lobby-facts drill's host: the env host lists its lobby and turns its names off when the client asks (its client is a
+    // menu peer, SpawnMenuDrills).
+    SpawnIfEnum(coop::config_registry::rows::lobby_facts_drill, "lobby facts drill", &coop::dev::lobby_facts_drill::Thread, role);
     // The class-resolve drill: the host spawns prop classes the client has not loaded, and the client must load and
     // mirror each.
     SpawnIfRow(coop::config_registry::rows::class_resolve_drill, "class-resolve drill", &ClassResolveDrillThread, role);
@@ -343,6 +347,12 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     SpawnIfEnum(coop::config_registry::rows::switch_drill, "switch drill", &SwitchDrillThread, role);
     // The butter churn: the client's crank, pour and take are asked of the host, which keeps the milk and the butter.
     SpawnIfEnum(coop::config_registry::rows::churn_drill, "churn drill", &ChurnDrillThread, role);
+}
+
+void SpawnMenuDrills() {
+    // The lobby-facts drill's client: a peer at the main menu with no net role, which browses and joins by the master's list.
+    SpawnIfEnum(coop::config_registry::rows::lobby_facts_drill, "lobby facts drill", &coop::dev::lobby_facts_drill::Thread,
+                coop::net::Role::Client);
 }
 
 }  // namespace harness::autotest

@@ -496,6 +496,7 @@ DWORD WINAPI TimelineThread(LPVOID param) {
             if (HANDLE t = ::CreateThread(nullptr, 0, MenuAutoloadThread, nullptr, 0, nullptr))
                 ::CloseHandle(t);
         }
+        harness::autotest::SpawnMenuDrills();
         session_runtime::RunPlayLoop(/*bootedIntoGameplay=*/false);
     } else {
         UE_LOGI("harness: scenario '%s' -- no automatic actions", scenario.c_str());

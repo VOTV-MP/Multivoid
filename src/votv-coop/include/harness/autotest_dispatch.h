@@ -17,4 +17,8 @@ namespace harness::autotest {
 // after the session has started.
 void SpawnEnvGatedTests(coop::net::Role role);
 
+// The drills that run at the main menu, before any world (the native launch's scenario, `menu`): a peer there has no
+// session to carry a role. Call once from the menu path, as the play path calls SpawnEnvGatedTests.
+void SpawnMenuDrills();
+
 }  // namespace harness::autotest
