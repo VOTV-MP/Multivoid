@@ -25,13 +25,19 @@ struct Aim {
     float    rectX = 0.f, rectY = 0.f, rectW = 0.f, rectH = 0.f;
     long     clientW = 0, clientH = 0;   // the game window's client size as the last AimAtWidget call read it
     bool     loggedOn = false;           // the On this aim reached has been logged
+    int      grid = 0;                   // the point of the rect's grid the pointer is aimed at (0 = the centre)
+    int      hoverTicks = 0;             // ticks the pointer has stood on that point reading the target unhovered
 };
 
 enum class Aimed {
     Wait,        // not on the target yet (not laid out, not delivered, or a correction was just posted): ask again next tick
     On,          // the pointer is on the target, as the screens' own hit test reads it
     NoWindow,    // the game window was not found to post to
+    Covered,     // every point of the grid was tried and Slate read the target unhovered at each: another widget covers it
 };
+
+// The text a drill ends INVALID with on Covered.
+inline constexpr const char* kCoveredText = "the target is covered by another widget at every point tried";
 
 // Takes the pointer from the OS if the drill does not hold it, and walks it onto `widget` (its rect's centre). On only
 // when the rect equals, within half a pixel, the one the previous call read: a screen still sliding or scaling into place
@@ -40,6 +46,10 @@ enum class Aimed {
 // it within a pixel (a game that starts at its saved resolution and is then moved to the rig's size lays the screen out
 // twice); a viewport size that cannot be read is not settled. A call whose rect moved walks toward the new centre. The
 // first On of an aim logs the client size and the point.
+// On also needs Slate to read the target hovered (UWidget::IsHovered): a widget drawn above part of it, such as a window
+// frame, takes the hover from the centre. The pointer then walks a fixed grid in the rect (the centre, the centres of the
+// lower, upper, left and right thirds, the four quarter-corners), two ticks at each point for Slate to update the hover,
+// and Covered says none of the nine was hovered. A hover that cannot be read leaves the old rule (no hover check).
 Aimed AimAtWidget(Aim& aim, void* widget);
 
 // The same onto a point in widget space, to within two pixels: a target that is no widget (one row above a list).
@@ -51,8 +61,8 @@ void Forget(Aim& aim);
 // A move of the held pointer to client pixel (x, y).
 bool Move(Aim& aim, long x, long y);
 
-// True while `widget`'s rect and the window's client size are still the ones the aim settled on; when either moved this
-// logs it and forgets them, so the next AimAtWidget settles again.
+// True while `widget`'s rect and the window's client size are still the ones the aim settled on and the target still reads
+// hovered; when either moved or the hover went this logs it and forgets them, so the next AimAtWidget settles again.
 bool StillOn(Aim& aim, void* widget);
 
 enum class Pressed {

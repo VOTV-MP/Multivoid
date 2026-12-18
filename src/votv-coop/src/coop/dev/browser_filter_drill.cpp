@@ -349,6 +349,7 @@ void Tick(void* menu, bool shown) {
         switch (PC::AimAtWidget(g_aim, pressed())) {
         case PC::Aimed::Wait:     return;
         case PC::Aimed::NoWindow: Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return;
+        case PC::Aimed::Covered:  Finish(RV::Outcome::Invalid, PC::kCoveredText); return;
         case PC::Aimed::On:
             Go(WhichArm() == Arm::Tabs ? Step::Down : WhichArm() == Arm::Row ? Step::RowHover : Step::Hint);
             return;

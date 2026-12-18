@@ -8,6 +8,7 @@
 #include "ui/native_screen.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/umg_build.h"
@@ -26,9 +27,34 @@ namespace U  = ue_wrap::umg;
 
 constexpr uintptr_t kMouse = ui::native_pointer::kInjected;   // wParam of every posted mouse message
 
-// Walks the pointer to (cx, cy) in widget space; on target when `widget` contains it, or, with no widget, when it is
-// within two pixels.
-Aimed Walk(Aim& aim, long cx, long cy, void* widget) {
+// The points of the target's rect the pointer tries, as fractions of its width and height: the centre, the centres of the
+// lower, upper, left and right thirds, then the four quarter-corners.
+constexpr int kGridPoints = 9;
+constexpr float kGrid[kGridPoints][2] = {
+    {0.5f, 0.5f},   {0.5f, 5.f / 6.f}, {0.5f, 1.f / 6.f}, {1.f / 6.f, 0.5f}, {5.f / 6.f, 0.5f},
+    {0.25f, 0.25f}, {0.75f, 0.25f},    {0.25f, 0.75f},    {0.75f, 0.75f},
+};
+constexpr int kHoverTicks = 2;   // ticks Slate gets to update the hover after the pointer reached a point
+
+long GridX(int k, const ue_wrap::FVector2D& tl, const ue_wrap::FVector2D& sz) { return static_cast<long>(tl.X + sz.X * kGrid[k][0]); }
+long GridY(int k, const ue_wrap::FVector2D& tl, const ue_wrap::FVector2D& sz) { return static_cast<long>(tl.Y + sz.Y * kGrid[k][1]); }
+
+// Whether Slate reads the target under the pointer. A hover that cannot be read is no reading to refuse a press on: the old
+// rule (the rect alone) stands, said once.
+bool TargetHovered(void* widget) {
+    bool hovered = false;
+    if (U::WidgetIsHovered(widget, hovered)) return hovered;
+    static bool said = false;
+    if (!said) {
+        said = true;
+        UE_LOGW("posted_click: the target's hover could not be read -- aiming by its rect alone");
+    }
+    return true;
+}
+
+// Walks the pointer to (cx, cy) in widget space; on target when `widget` contains it (and, with `exact`, the pointer is
+// within two pixels of that point), or, with no widget, when it is within two pixels.
+Aimed Walk(Aim& aim, long cx, long cy, void* widget, bool exact = false) {
     if (!ui::native_pointer::Held()) {
         coop::dev::drill_cursor::EnsureInstalled();   // the row decides; Slate's hover then follows the held point
         ui::native_pointer::Hold();
@@ -40,8 +66,8 @@ Aimed Walk(Aim& aim, long cx, long cy, void* widget) {
     long px = 0, py = 0, hx = 0, hy = 0;
     if (!ui::native_pointer::Client(px, py) || px != aim.x || py != aim.y) return Aimed::Wait;   // not delivered yet
     if (!NS::CursorInWidgetSpace(hx, hy)) return Aimed::Wait;
-    const bool on = widget ? NS::WidgetContains(widget, hx, hy)
-                           : (std::labs(hx - cx) <= 2 && std::labs(hy - cy) <= 2);
+    const bool near2 = std::labs(hx - cx) <= 2 && std::labs(hy - cy) <= 2;
+    const bool on = widget ? NS::WidgetContains(widget, hx, hy) && (!exact || near2) : near2;
     if (on) return Aimed::On;
     Move(aim, aim.x + (cx - hx), aim.y + (cy - hy));
     return Aimed::Wait;
@@ -81,6 +107,7 @@ bool Move(Aim& aim, long x, long y) {
 }
 
 Aimed AimAtWidget(Aim& aim, void* widget) {
+    if (aim.grid >= kGridPoints) return Aimed::Covered;
     ue_wrap::FVector2D tl{}, sz{};
     if (!widget || !U::WidgetScreenRect(widget, tl, sz) || sz.X < 1.f || sz.Y < 1.f) return Aimed::Wait;   // not laid out yet
     long cw = 0, ch = 0;
@@ -93,12 +120,29 @@ Aimed AimAtWidget(Aim& aim, void* widget) {
     aim.rectH = sz.Y;
     aim.clientW = haveClient ? cw : -1;
     aim.clientH = haveClient ? ch : -1;
-    const Aimed a = Walk(aim, static_cast<long>(tl.X + sz.X * 0.5f), static_cast<long>(tl.Y + sz.Y * 0.5f), widget);
-    if (a != Aimed::On) return a;
-    if (!settled || !ViewportIsClient(cw, ch)) return Aimed::Wait;
+    const Aimed a = Walk(aim, GridX(aim.grid, tl, sz), GridY(aim.grid, tl, sz), widget, aim.grid > 0);
+    if (a != Aimed::On) {
+        aim.hoverTicks = 0;
+        return a;
+    }
+    if (!settled || !ViewportIsClient(cw, ch)) {
+        aim.hoverTicks = 0;
+        return Aimed::Wait;
+    }
+    if (!TargetHovered(widget)) {
+        // Slate reads another widget under this point (a window frame drawn above the target's edge): after the hover had its
+        // ticks to update, the next point of the grid.
+        if (++aim.hoverTicks < kHoverTicks) return Aimed::Wait;
+        aim.hoverTicks = 0;
+        if (++aim.grid >= kGridPoints) return Aimed::Covered;
+        return Move(aim, GridX(aim.grid, tl, sz), GridY(aim.grid, tl, sz)) ? Aimed::Wait : Aimed::NoWindow;
+    }
     if (!aim.loggedOn) {
         aim.loggedOn = true;
         UE_LOGI("posted_click: on target at client (%ld,%ld) of %ldx%ld", aim.x, aim.y, cw, ch);
+        if (aim.grid > 0)
+            UE_LOGI("posted_click: the centre of %ls is covered; on target at grid point %d",
+                    ue_wrap::reflection::ClassNameOf(widget).c_str(), aim.grid);
     }
     return Aimed::On;
 }
@@ -107,7 +151,15 @@ bool StillOn(Aim& aim, void* widget) {
     ue_wrap::FVector2D tl{}, sz{};
     long cw = 0, ch = 0;
     const bool clientSame = ClientSize(cw, ch) && cw == aim.clientW && ch == aim.clientH;
-    if (widget && U::WidgetScreenRect(widget, tl, sz) && SameRect(aim, tl, sz) && clientSame) return true;
+    const bool rectSame = widget && U::WidgetScreenRect(widget, tl, sz) && SameRect(aim, tl, sz) && clientSame;
+    if (rectSame && TargetHovered(widget)) return true;
+    if (rectSame) {
+        UE_LOGI("posted_click: the target no longer reads hovered at client (%ld,%ld) -- aiming again", aim.x, aim.y);
+        aim.haveRect = false;
+        aim.loggedOn = false;
+        aim.hoverTicks = 0;
+        return false;
+    }
     UE_LOGI("posted_click: the widget's rect or the window moved after the aim settled (was %.1f,%.1f %.1fx%.1f in %ldx%ld,"
             " now %.1f,%.1f %.1fx%.1f in %ldx%ld) -- aiming again", aim.rectX, aim.rectY, aim.rectW, aim.rectH, aim.clientW,
             aim.clientH, tl.X, tl.Y, sz.X, sz.Y, cw, ch);
@@ -124,6 +176,8 @@ void Forget(Aim& aim) {
     aim.posted = false;
     aim.haveRect = false;
     aim.loggedOn = false;
+    aim.grid = 0;
+    aim.hoverTicks = 0;
     aim.upGone = false;
     aim.downGone = false;
 }

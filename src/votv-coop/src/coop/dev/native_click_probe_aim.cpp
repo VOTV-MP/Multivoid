@@ -323,6 +323,7 @@ Result Tick(void* panel) {
         case Ph::Aim:
             switch (PC::AimAtWidget(g_aim, g_btn)) {
                 case PC::Aimed::NoWindow: return invalid("the game window was not found to post to");
+                case PC::Aimed::Covered:  return invalid(PC::kCoveredText);
                 case PC::Aimed::Wait:
                     if (++g_waited >= kAimBound) return invalid("the aim never reached the button");
                     return Result::Running;

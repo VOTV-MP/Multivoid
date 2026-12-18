@@ -52,6 +52,10 @@ std::optional<int32_t> SwitcherIndex(void* switcher);
 // read is WidgetVisibility, below.)
 std::optional<bool> WidgetIsEnabled(void* widget);
 
+// UWidget::IsHovered, through the UFunction: whether Slate reads the widget as under the pointer. GAME THREAD. False
+// when the widget is null, the function unresolved or the dispatch refused (said once), with `out` untouched.
+bool WidgetIsHovered(void* widget, bool& out);
+
 // UWidget::SetIsEnabled(bInIsEnabled), through the UFunction: a disabled button takes no click and
 // draws as the donor's disabled style. GAME THREAD. False when the widget is null, the function
 // unresolved or the dispatch refused (said once).

@@ -72,6 +72,7 @@ FnCache g_cachedGeom {L"Widget",         L"GetCachedGeometry",    nullptr, false
 FnCache g_getVis     {L"Widget",         L"GetVisibility",        nullptr, false};
 FnCache g_getEnabled {P::name::WidgetClass, P::name::WidgetGetIsEnabledFn, nullptr, false};
 FnCache g_setEnabled {P::name::WidgetClass, P::name::WidgetSetIsEnabledFn, nullptr, false};
+FnCache g_getHovered {P::name::WidgetClass, P::name::WidgetIsHoveredFn, nullptr, false};
 FnCache g_getParent  {L"Widget",         L"GetParent",            nullptr, false};
 FnCache g_localSize  {L"SlateBlueprintLibrary", L"GetLocalSize",   nullptr, false};
 FnCache g_absSize    {L"SlateBlueprintLibrary", L"GetAbsoluteSize", nullptr, false};
@@ -498,6 +499,19 @@ std::optional<bool> WidgetIsEnabled(void* widget) {
         return std::nullopt;
     }
     return f.Get<bool>(L"ReturnValue");
+}
+
+bool WidgetIsHovered(void* widget, bool& out) {
+    void* fn = Resolve(g_getHovered);
+    if (!widget || !fn) return false;
+    ParamFrame f(fn);
+    if (!Call(widget, f)) {
+        static uint32_t said = 0;
+        if (FirstTime(said, 0)) UE_LOGE("umg: WidgetIsHovered (IsHovered)'s dispatch was refused or faulted");
+        return false;
+    }
+    out = f.Get<bool>(L"ReturnValue");
+    return true;
 }
 
 bool SetWidgetEnabled(void* widget, bool enabled) {

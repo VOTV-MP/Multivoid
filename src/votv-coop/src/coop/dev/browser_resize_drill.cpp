@@ -275,6 +275,7 @@ void Tick(void* menu, bool browserShown) {
         switch (PC::AimAtWidget(g_aim, N::GripBox())) {
         case PC::Aimed::Wait:     return;
         case PC::Aimed::NoWindow: Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return;
+        case PC::Aimed::Covered:  Finish(RV::Outcome::Invalid, PC::kCoveredText); return;
         case PC::Aimed::On:
             if (BeginWalk()) Go(Step::Down);
             return;
@@ -324,6 +325,7 @@ void Tick(void* menu, bool browserShown) {
             switch (PC::AimAtPoint(g_aim, static_cast<float>(tx), static_cast<float>(ty))) {
             case PC::Aimed::Wait:     return;
             case PC::Aimed::NoWindow: Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return;
+            case PC::Aimed::Covered:  Finish(RV::Outcome::Invalid, PC::kCoveredText); return;   // AimAtPoint never says it
             case PC::Aimed::On:       ++g_stop; return;
             }
             return;

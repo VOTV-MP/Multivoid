@@ -148,6 +148,9 @@ void Tick(void* button) {
                 case PC::Aimed::NoWindow:
                     Finish(RV::Outcome::Invalid, "the game window was not found to post to");
                     return;
+                case PC::Aimed::Covered:
+                    Finish(RV::Outcome::Invalid, PC::kCoveredText);
+                    return;
                 case PC::Aimed::Wait:
                     if (++g_ticks >= kBoundTicks) FinishOn(RV::Outcome::Invalid, "the pointer never reached %s", g_target);
                     return;

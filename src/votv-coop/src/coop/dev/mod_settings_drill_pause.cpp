@@ -200,6 +200,7 @@ void Tick() {
         switch (PC::AimAtWidget(g_aim, button)) {
         case PC::Aimed::Wait:     return;
         case PC::Aimed::NoWindow: Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return;
+        case PC::Aimed::Covered:  Finish(RV::Outcome::Invalid, PC::kCoveredText); return;
         case PC::Aimed::On: {
             const std::optional<bool> enabled = U::WidgetIsEnabled(button);
             UE_LOGI("%s: pause: Settings button %p enabled=%s, press at client pixel (%ld,%ld)", kTag, button,

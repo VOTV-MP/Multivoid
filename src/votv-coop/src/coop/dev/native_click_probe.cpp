@@ -494,6 +494,10 @@ void Tick(void* panel) {
                     g_aimed = "NoWindow";
                     ArmInvalid("the game window was not found to post to");
                     return;
+                case PC::Aimed::Covered:
+                    g_aimed = "Covered";
+                    ArmInvalid(PC::kCoveredText);
+                    return;
                 case PC::Aimed::Wait:
                     if (++g_waited >= kBound) {
                         g_aimed = "Wait-bound";
