@@ -3,11 +3,10 @@
 The release zip's `pak\` route is filled from here by `.github/ci/package.ps1` (included
 automatically when the directory is non-empty). The contents are committed; see Tracking below
 for why. Expected contents: one bundle pak carrying the four starter scientists the mod assigns
-randomly to a new identity, plus the four skin-browser preview tiles named by member:
+randomly to a new identity:
 
 ```
 scientists.pak     (walter_v1sc + sci_v1sc + rvi_scientist_v1sc + luther_v1sc)
-walter_v1sc.png  sci_v1sc.png  rvi_scientist_v1sc.png  luther_v1sc.png
 ```
 
 The bundle-to-members mapping lives in `skin_registry.cpp` (`kSkinBundles`); the loader itself

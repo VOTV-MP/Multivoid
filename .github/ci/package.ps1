@@ -20,7 +20,7 @@
 #
 # THE PAK SHIPS. The base skins go INSIDE the mod package, which is why the zip is
 # assembled by hand rather than taken from a build output: the release carries the four
-# starter scientists (walter/sci/rvi_scientist/luther + preview tiles), staged in
+# starter scientists (walter/sci/rvi_scientist/luther), staged in
 # assets/paks/ and auto-included below when -Pak is not given. Those binaries are
 # TRACKED, so every checkout including a CI one has them and a release assembled on a
 # runner carries the skins. The
@@ -177,7 +177,7 @@ Set-Content -LiteralPath (Join-Path $stage 'mod/enabled.txt') -Value 'true' -Enc
 
 # --- Pak route (pak\ -> shimloader\pak\<pkg>\ -> VFS LogicMods\<pkg>\) --
 # When -Pak is not given the default input is assets/paks/: the staged starter-model
-# paks plus their .png preview tiles, the F1 skin browser's sidecar convention.
+# paks (a skin's picture is shot in the game from the preview mannequin, so no tile ships).
 # assets/paks is TRACKED. Keeping it untracked was public-repo caution about
 # game-derived meshes, and it hid them from the repository and from nobody else,
 # since the same bytes already ship in every release archive; the cost was the
@@ -188,7 +188,7 @@ Set-Content -LiteralPath (Join-Path $stage 'mod/enabled.txt') -Value 'true' -Enc
 if ($Pak.Count -eq 0) {
     $pakDir = if ($PakDir) { $PakDir } else { Join-Path $repoRoot 'assets/paks' }
     if (Test-Path -LiteralPath $pakDir) {
-        $Pak = @(Get-ChildItem $pakDir -File | Where-Object { $_.Extension -in '.pak', '.png' } |
+        $Pak = @(Get-ChildItem $pakDir -File | Where-Object { $_.Extension -eq '.pak' } |
                  ForEach-Object { $_.FullName })
     }
 }

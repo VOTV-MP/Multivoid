@@ -214,7 +214,6 @@ docs/security/
 # `!assets/paks/**`, so the global `*.pak` rule above keeps covering every other pak in the tree --
 # the game's own, dev installs. Only this directory's contents are published.
 !assets/paks/*.pak
-!assets/paks/*.png
 !assets/paks/README.md
 
 # SUPPORT.md is the working source the public donation copy is cut from, including the cost
