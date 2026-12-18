@@ -7,7 +7,6 @@
 #include "coop/player/roster.h"
 #include "l10n/l10n.h"
 #include "l10n/mark.h"
-#include "ui/overlay_hotkeys.h"
 #include "ui/scale.h"
 #include "ui/voice_icons.h"
 #include "ui/voice_panel_players.h"
@@ -40,13 +39,6 @@ std::atomic<bool> g_open{false};
 bool g_keyFresh = false;
 char g_radioKey[32] = {};
 
-// The radio key's capture. Its button arms it; the next key pressed down that was not already down when it armed is the key (the click
-// that armed it is a mouse button, never a key here); Escape cancels. A key Multivoid itself takes (the menu, the chat, push-to-talk,
-// whisper, mute) is refused with a note. Render thread.
-bool g_radioCapturing = false;
-bool g_capDown[256] = {};
-const char* g_radioNote = nullptr;
-
 int KeyOf(const char* s) {
     if (!s || !s[0]) return 0;
     if (!s[1]) return (s[0] >= 'a' && s[0] <= 'z') ? s[0] - 'a' + 'A' : static_cast<unsigned char>(s[0]);
@@ -75,43 +67,9 @@ std::string KeyName(int vk) {
     return hex;
 }
 
-// The row's spelling of a key: a letter or digit as itself, anything else as its virtual-key number.
-std::string KeyValue(int vk) {
-    if ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9')) return std::string(1, static_cast<char>(vk));
-    char hex[16];
-    std::snprintf(hex, sizeof(hex), "0x%02X", vk);
-    return hex;
-}
-
-// While armed, a frame's look at the keyboard: the first key newly down is the radio's.
-void PollRadioCapture() {
-    if (!g_radioCapturing) return;
-    for (int vk = 0x05; vk < 256; ++vk) {
-        if (vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU) continue;   // the sided keys name them
-        const bool down = (GetAsyncKeyState(vk) & 0x8000) != 0;
-        const bool was = g_capDown[vk];
-        g_capDown[vk] = down;
-        if (!down || was) continue;
-        g_radioCapturing = false;
-        if (vk == VK_ESCAPE) return;
-        const ui::overlay_hotkeys::Function taken = ui::overlay_hotkeys::FunctionOnKey(static_cast<uint16_t>(vk), 0);
-        if (taken != ui::overlay_hotkeys::Function::None && taken != ui::overlay_hotkeys::Function::Radio) {
-            g_radioNote = L10N_MARK("That key is one Multivoid already uses.");
-            return;
-        }
-        g_radioNote = nullptr;
-        const std::string value = KeyValue(vk);
-        coop::config::SetValue(coop::config_registry::rows::voice_radio_ptt_key, value.c_str());
-        std::snprintf(g_radioKey, sizeof(g_radioKey), "%s", value.c_str());
-        return;
-    }
-}
-
 void RefreshKey() {
     std::snprintf(g_radioKey, sizeof(g_radioKey), "%s",
                   coop::config::ResolveString(coop::config_registry::rows::voice_radio_ptt_key).c_str());
-    g_radioCapturing = false;   // a panel that opens again is not waiting for a key; the render thread's, as Toggle and Close are not
-    g_radioNote = nullptr;
     g_keyFresh = true;
 }
 
@@ -201,35 +159,21 @@ void Render() {
         if (ImGui::Checkbox(l10n::Label(l10n::T("Mute my microphone"), "mute_my_microphone"), &muted))
             VC::SetMuted(muted);
 
-        // The radio key: every player hears it, at any distance, over static; nobody hears it while an event runs. Its button takes the
-        // next key pressed; Off clears it.
+        // The radio key: every player hears it, at any distance, over static; nobody hears it while an event runs. The panel only shows
+        // it: the voice keys are set in the game's Binds screen.
         ImGui::Spacing();
         ImGui::SeparatorText(l10n::Label(l10n::T("Radio"), "radio"));
         ImGui::AlignTextToFramePadding();
         ImGui::TextUnformatted(l10n::T("Radio push-to-talk"));
         ImGui::SameLine();
         const int radioVk = KeyOf(g_radioKey);
-        const std::string radioName = g_radioCapturing ? std::string(l10n::T("Press a key (Esc cancels)"))
-                                      : radioVk ? KeyName(radioVk) : std::string(l10n::T("off"));
-        if (ImGui::Button(l10n::Label(radioName.c_str(), "radio_key")) && !g_radioCapturing) {
-            g_radioCapturing = true;
-            g_radioNote = nullptr;
-            for (int vk = 0; vk < 256; ++vk) g_capDown[vk] = (GetAsyncKeyState(vk) & 0x8000) != 0;
-        }
-        ImGui::SameLine();
-        if (ImGui::Button(l10n::Label(l10n::T("Off"), "radio_key_off"))) {
-            g_radioCapturing = false;
-            g_radioNote = nullptr;
-            g_radioKey[0] = 0;
-            coop::config::SetValue(coop::config_registry::rows::voice_radio_ptt_key, "");
-        }
+        ImGui::TextUnformatted(radioVk ? KeyName(radioVk).c_str() : l10n::T("off"));
         ImGui::SameLine();
         ImGui::TextDisabled("(?)");
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("%s", l10n::T("Hold the key to talk to every player at once, at any distance, over static.\n"
                                             "While the host's game runs an event the radio is jammed: nobody hears it."));
-        PollRadioCapture();
-        if (g_radioNote) ImGui::TextDisabled("%s", l10n::T(g_radioNote));
+        ImGui::TextDisabled("%s", l10n::T("Change the voice keys in Settings, under Binds."));
         ImGui::Spacing();
         // The range is the host's in a session; read-only here. The two roster facts are read
         // on the render thread each frame the panel draws (the roster refreshes them on a

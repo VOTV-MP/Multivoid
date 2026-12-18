@@ -4,9 +4,9 @@
 // interactive surface (it joins the input-capture set); the open state latches
 // until V / the window's X closes it.
 //
-// What it holds: the mic meter, the mute toggle, the radio key's capture, the voice range and every other player's volume. The
-// voice settings (activation, threshold, gain, volume, devices) are rows of Settings > Voice chat in the game's own settings
-// screen. Render thread only.
+// What it holds: the mic meter, the mute toggle, the radio key (shown, not set), the voice range and every other player's volume.
+// The voice settings (activation, threshold, gain, volume, devices) are rows of Settings > Voice chat in the game's own settings
+// screen, and the four voice keys are rows of its Binds screen. Render thread only.
 
 #pragma once
 

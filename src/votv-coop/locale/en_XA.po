@@ -614,6 +614,9 @@ msgstr "[[Careful]]"
 msgid "Change name"
 msgstr "[[Change name]]"
 
+msgid "Change the voice keys in Settings, under Binds."
+msgstr "[[Change the voice keys in Settings, under Binds.]]"
+
 msgid "Chat"
 msgstr "[[Chat]]"
 
@@ -1408,9 +1411,6 @@ msgstr "[[ON]]"
 msgid "OPEN PORT  (you forward a port)"
 msgstr "[[OPEN PORT  (you forward a port)]]"
 
-msgid "Off"
-msgstr "[[Off]]"
-
 msgid "Off: a fallen player falls in their own body. On: as the plush Kel, the single-player look. Applies from the next fall."
 msgstr "[[Off: a fallen player falls in their own body. On: as the plush Kel, the single-player look. Applies from the next fall.]]"
 
@@ -1570,9 +1570,6 @@ msgstr "[[Position readout: the host has not allowed this.]]"
 
 msgid "Press Refresh to try again."
 msgstr "[[Press Refresh to try again.]]"
-
-msgid "Press a key (Esc cancels)"
-msgstr "[[Press a key (Esc cancels)]]"
 
 msgid "Press any key (or Ctrl/Shift/Alt + key). Esc to cancel."
 msgstr "[[Press any key (or Ctrl/Shift/Alt + key). Esc to cancel.]]"

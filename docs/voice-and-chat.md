@@ -75,8 +75,9 @@ for you alone (`ui/voice_panel_players`), through the same setting the scoreboar
 
 ### The radio
 
-A third push-to-talk key, the radio (`voice.radio_ptt_key`, H by default; empty turns it off; set in the voice panel,
-where the key's button takes the next key pressed and refuses a key Multivoid already uses), sends the voice marked as
+A third push-to-talk key, the radio (`voice.radio_ptt_key`, H by default; empty turns it off; set in the game's Binds screen,
+where the four voice keys have rows under Multiplayer voice and a key Multivoid already uses is refused; the voice panel shows
+it), sends the voice marked as
 radio. Every other player hears it at any distance and from no side, at the volume of the master and per-player
 settings, through a radio's sound made at the listener (`coop/voice/radio_fx`): a band-pass of 350 Hz to 3.2 kHz,
 heavy compression (6:1 over -24 dB) and a light saturation, a slight pitch warble, pink noise and a rare crackle under

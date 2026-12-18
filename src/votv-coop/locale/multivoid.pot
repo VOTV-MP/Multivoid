@@ -775,6 +775,10 @@ msgstr ""
 msgid "Change name"
 msgstr ""
 
+#: src/ui/voice_panel.cpp
+msgid "Change the voice keys in Settings, under Binds."
+msgstr ""
+
 #: src/ui/fonts.cpp
 msgid "Chat"
 msgstr ""
@@ -1813,10 +1817,6 @@ msgstr ""
 msgid "OPEN PORT  (you forward a port)"
 msgstr ""
 
-#: src/ui/voice_panel.cpp
-msgid "Off"
-msgstr ""
-
 #: include/coop/config/config_registry_rows.inc
 msgid "Off: a fallen player falls in their own body. On: as the plush Kel, the single-player look. Applies from the next fall."
 msgstr ""
@@ -2022,10 +2022,6 @@ msgstr ""
 
 #: src/ui/world_rules_panel.cpp
 msgid "Press Refresh to try again."
-msgstr ""
-
-#: src/ui/voice_panel.cpp
-msgid "Press a key (Esc cancels)"
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
@@ -2573,7 +2569,7 @@ msgstr ""
 msgid "That key cannot be used for voice."
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_binds_rows.cpp src/ui/voice_panel.cpp
+#: src/ui/mod_settings/mod_settings_binds_rows.cpp
 msgid "That key is one Multivoid already uses."
 msgstr ""
 
