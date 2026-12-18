@@ -78,6 +78,9 @@ enum class EndReason : uint8_t {
     // refused, so a prop's key writes go unseen, or the world's save replay cannot be seen to return, and
     // props cannot be matched between players by key.
     ScriptHooksUnavailable,
+    // LOCAL, before a session starts (a join or a host's own): the native FName constructor was not found at boot,
+    // so a name cannot be made from a string and a wire name never becomes a live engine name.
+    NameTableUnavailable,
 
     // H -- the host decided; rides the transport's application end reason. Values 40..89.
     WrongPassword = 40,
@@ -130,7 +133,7 @@ enum class EndReason : uint8_t {
     // Each family's bounds, for the table's completeness check: a family is contiguous from its
     // first enumerator, so the row count must equal the sum of the three spans.
     kJoinerFirst = MasterUnreachable,
-    kJoinerLast = ScriptHooksUnavailable,
+    kJoinerLast = NameTableUnavailable,
     kHostFirst = WrongPassword,
     kHostLast = MalformedPicture,
     kTransportFirst = Timeout,

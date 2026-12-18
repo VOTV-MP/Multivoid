@@ -21,7 +21,8 @@ namespace ue_wrap::scan_ledger {
 enum class Scan : uint8_t {
     GUObjectArray,   // reflection::Resolve
     FNameToString,   // reflection::Resolve
-    ProcessEvent,    // reflection::Resolve
+    FNameCtor,       // fname_utils::ResolveNative: found by the code under Conv_StringToName, proven by a selftest
+    ProcessEvent,   // reflection::Resolve
     FMemoryRealloc,  // ResolveEngineHeap
     ScriptGate,      // script_gate::Patch: GNatives' dispatch site, then the VM loop found by code from it
     SaveGameToSlot,  // save_to_slot_hook::Install

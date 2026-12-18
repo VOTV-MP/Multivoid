@@ -11,6 +11,7 @@ namespace {
 constexpr const char* kNames[] = {
     "GUObjectArray",
     "FName::ToString",
+    "FName::FName (the name constructor, by the code under Conv_StringToName)",
     "ProcessEvent",
     "FMemory::Realloc (GMalloc)",
     "the script-body gate (GNatives, then the VM loop by code)",

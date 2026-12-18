@@ -26,6 +26,7 @@
 #include "ue_wrap/core/caller_locals.h"
 #include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/game_build.h"
+#include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/hook.h"
 #include "ue_wrap/core/log.h"
@@ -245,6 +246,10 @@ DWORD WINAPI BootThread(LPVOID rawTag) {
         StandDownUnsupportedBuild();
         return 0;
     }
+    // The engine's FName constructor, found by the code under Conv_StringToName and proven by its selftest, with the object
+    // array populated and before any of our installs; a build without it is refused every session (coop/session/session_join)
+    // and runs single-player untouched.
+    ue_wrap::fname_utils::ResolveNative(MsSinceProcessStart(), harness::compat_boot::RedArm("FNameCtor"));
     // The boot passed: the world checks are owed, and the report says so until they write. The popup that names
     // a game this Multivoid was not made for is armed now, so it shows on the overlay's first frame.
     harness::compat_boot::WritePassed();

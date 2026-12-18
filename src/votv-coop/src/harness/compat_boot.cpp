@@ -34,6 +34,9 @@ struct ScanCost {
 constexpr ScanCost kCosts[] = {
     {"GUObjectArray", CR::Severity::Critical, "everything: the mod stands down", "not tried yet"},
     {"FNameToString", CR::Severity::Critical, "everything: the mod stands down", "not tried yet"},
+    {"FNameCtor", CR::Severity::Critical,
+     "no multiplayer session starts: a name cannot be made from a string, so a wire name never becomes a live engine name",
+     "not tried yet"},
     {"ProcessEvent", CR::Severity::Critical, "everything: the mod stands down", "not tried yet"},
     {"FMemoryRealloc", CR::Severity::Critical,
      "no engine-heap allocation or free: the engine arrays and strings the mod writes are refused, the buffers it "
@@ -179,6 +182,11 @@ void WriteStandDown(const std::string& why) {
     g_standDownWhy = why;
     EngineSection();
     CR::Write();
+}
+
+bool RedArm(const char* token) {
+    const std::string red = coop::config::ResolveString(coop::config_registry::rows::scan_ledger_red);
+    return !red.empty() && red == token;
 }
 
 void RefreshIfScansMoved() {

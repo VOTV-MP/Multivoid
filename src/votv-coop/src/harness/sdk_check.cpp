@@ -21,6 +21,7 @@
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/paths.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/scan_ledger.h"
 #include "ue_wrap/core/sdk_profile.h"
 
 #include <windows.h>
@@ -160,7 +161,6 @@ const ClassCheck kClasses[] = {
     {P::name::TextBlockClass,                Severity::Important, "nameplate + HUD feed text"},
     {P::name::WidgetClass,                   Severity::Important, "UWidget::SetVisibility (input-transparent overlay)"},
     {P::name::KismetTextLibraryClass,        Severity::Important, "Conv_StringToText for widget text"},
-    {P::name::KismetStringLibraryClass,      Severity::Important, "Conv_StringToName for wire-Key spawning"},
     {P::name::TimelineComponentClass,        Severity::Important, "autotest Timeline force-play"},
     // --- Cosmetic (visual only) ---
     {P::name::CameraActorClass,              Severity::Cosmetic,  "dev freecam"},
@@ -214,7 +214,6 @@ const FunctionCheck kFunctions[] = {
     {P::name::PrimitiveComponentClass,  P::name::SetCollisionEnabledFn,      Severity::Important, "mushroom collision restore (wire-converged props)"},
     {P::name::TextBlockClass,           P::name::NameplateSetTextFn,         Severity::Important, "nameplate + HUD text"},
     {P::name::KismetTextLibraryClass,   P::name::ConvStringToTextFn,         Severity::Important, "FString -> FText for widget text"},
-    {P::name::KismetStringLibraryClass, P::name::ConvStringToNameFn,         Severity::Important, "wire-Key -> live FName for prop spawn"},
     {P::name::UserWidgetClass,          P::name::AddToViewportFn,            Severity::Important, "HUD feed + dev HUD attach"},
     {P::name::UserWidgetClass,          P::name::RemoveFromViewportFn,       Severity::Important, "HUD feed detach"},
     {P::name::WidgetClass,              P::name::WidgetSetVisibilityFn,      Severity::Important, "HUD overlay input-transparent"},
@@ -315,6 +314,27 @@ void RunFunctionChecks(int& ok, int& fail, int& failPriority, int& skipped) {
     }
 }
 
+// The native name constructor, found at boot by the code under Conv_StringToName (ue_wrap/core/fname_utils). It carries the grade
+// the Conv_StringToName class and function rows held: every name the mod makes from a string goes through it, and without it
+// no session starts.
+void RunNativeChecks(int& ok, int& fail, int& failPriority) {
+    UE_LOGI("sdk-check: --- NATIVE resolution ---");
+    g_report << "--- NATIVE resolution ---\n";
+    constexpr Severity kSev = Severity::Critical;
+    constexpr const char* kPurpose = "every name made from a string (wire-Key -> live FName); no multiplayer session starts";
+    if (ue_wrap::scan_ledger::StateOf(ue_wrap::scan_ledger::Scan::FNameCtor) == ue_wrap::scan_ledger::State::Found) {
+        ++ok;
+        return;
+    }
+    ++fail;
+    ++failPriority;
+    Failed(kSev);
+    UE_LOGW("sdk-check[%s]: NATIVE 'FName::FName' NOT FOUND -- breaks %s", SevTag(kSev), kPurpose);
+    char buf[512];
+    std::snprintf(buf, sizeof(buf), "  [%s] NATIVE 'FName::FName' NOT FOUND -- breaks %s", SevTag(kSev), kPurpose);
+    ReportLine(buf);
+}
+
 void RunNpcAllowlistCheck(int& ok, int& fail, int& failPriority) {
     UE_LOGI("sdk-check: --- NPC ALLOWLIST (%zu classes) ---", P::name::kNpcAllowlistSize);
     g_report << "--- NPC ALLOWLIST (" << P::name::kNpcAllowlistSize << " classes) ---\n";
@@ -370,6 +390,7 @@ int Run() {
     int ok = 0, fail = 0, failPriority = 0, skipped = 0;
     RunClassChecks(ok, fail, failPriority);
     RunFunctionChecks(ok, fail, failPriority, skipped);
+    RunNativeChecks(ok, fail, failPriority);
     RunNpcAllowlistCheck(ok, fail, failPriority);
     RunAssetChecks(ok, fail, failPriority);
     const int total = ok + fail;

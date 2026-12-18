@@ -18,6 +18,7 @@
 #include "coop/version.h"  // kGameTarget -- the game half of the pre-flight's pair
 #include "l10n/l10n.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/scan_ledger.h"   // FNameCtor -- a build with no native name constructor starts none
 #include "ue_wrap/core/script_gate.h"   // IsInstalled -- a script loop that could not be hooked starts none
 
 #include <cstdint>
@@ -129,6 +130,8 @@ net::Refusal SubstrateRefusal() {
     // which keeps running, so only the session is refused. The script gate arms at boot or never, and the key index
     // installs on the first game-thread task after it (harness::Start), so both answers are in before any
     // action here can run.
+    if (ue_wrap::scan_ledger::StateOf(ue_wrap::scan_ledger::Scan::FNameCtor) != ue_wrap::scan_ledger::State::Found)
+        return {net::EndReason::NameTableUnavailable, "the native FName constructor was not found at boot"};
     if (!ue_wrap::script_gate::IsInstalled())
         return {net::EndReason::ScriptHooksUnavailable, "the script loop could not be hooked"};
     if (coop::prop_key_index::Unavailable())
