@@ -6,13 +6,13 @@
 // item's own getData when its hold changes (the game's updateHold, watched at the script gate) or a held can's init
 // runs, and sends it (HandRecord, chunked): a client to the host, which parks it, then decodes it once its pacing
 // token is taken, judges it (the sender's applied hand holds that class, the item has a key, every number is finite
-// and every field is within the lane's bounds, every class it names resolves to a class), stores its own copy and
-// sends that on to every other world-ready peer, never the client's bytes; the host its own to everyone. Each peer
-// writes the stored record into its mirror of that hand through the item's own loadData (ue_wrap/actors/save_record's
-// ApplyRecord, the leaf state only), again whenever the mirror is made anew, and a joiner gets every hand's record at
-// its ready edge. Only the hold and a held can's own change are carried: another class's state changed in the hand
-// (an extinguisher's charge) is not announced by the game, and its mirror shows the record of the hold. The mirror
-// stays display only; the hand's owner is the authority of its hand, as for HandItem. Game thread.
+// and every field is within the lane's bounds, every class it names is held or loadable here: an unknown one is refused at
+// once, a known one not loaded waits), stores its own copy and sends that on to every other world-ready peer, never the
+// client's bytes; the host its own to everyone. Each peer writes the stored record into its mirror of that hand through
+// the item's own loadData (save_record's ApplyRecord, the leaf state only), again whenever the mirror is made anew, and a
+// joiner gets every hand's record at its ready edge. Only the hold and a held can's own change are carried: another
+// class's state changed in the hand (an extinguisher's charge) is not announced by the game, and its mirror shows the
+// record of the hold. The mirror stays display only; the owner is its hand's authority, as for HandItem. Game thread.
 #pragma once
 
 #include <cstdint>

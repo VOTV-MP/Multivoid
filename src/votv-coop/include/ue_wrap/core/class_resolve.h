@@ -70,6 +70,13 @@ const Family& AnyFamily();
 // is listed in the index before it returns, so a second resolve in the same tick loads nothing.
 Resolved ResolveClass(const wchar_t* className, const Family& family, Load load);
 
+// Whether `className` names a class this process holds or could load: listed in the object index now, or a Blueprint the
+// asset registry's map under /Game/objects/ holds. A native class or a pak class that is not in the index counts as unknown. One hash
+// probe of the index and one of the map; the first call of the process builds the map (the scan ResolveClass does too).
+// For a receive site that judges a name a CLIENT sent before anything waits on it: an unknown name is refused at once,
+// and a known one that is not loaded waits for object_index::Listener::OnClassLoaded. Game thread.
+bool KnownAsset(const wchar_t* className);
+
 // Whether a loading ask (Budgeted or Immediate) for `className` was answered Refused or Absent in this world: the
 // refusal event a drill decides a red on. Kept for the newest 256 names, dropped when the world changes.
 bool WasDeclined(const wchar_t* className);

@@ -21,9 +21,9 @@
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/actors/save_record.h"
 #include "ue_wrap/core/cached_obj_ref.h"
-#include "ue_wrap/core/class_reask.h"
 #include "ue_wrap/core/class_resolve.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/facts/function_row.h"
@@ -94,8 +94,6 @@ struct Stored {
     bool dirty = false;
     ue_wrap::CachedObjRef checked;  // the mirror whose class classMatch was read for
     bool classMatch = false;
-    bool waitingClasses = false;  // a class the record names is not loaded yet; ask is the retry's window
-    ue_wrap::class_reask::Latch ask;
 };
 coop::roster_ledger::PerSlotState<Stored> g_hand;
 
@@ -109,14 +107,15 @@ coop::roster_ledger::PerSlotState<std::wstring> g_heldKey;
 coop::roster_ledger::PerSlotState<uint32_t> g_heldKeyGen;
 
 // HOST: a client's newest record, waiting for its pacing token (raw: nothing of it is decoded before the token), and
-// then, decoded, for every class it names to resolve.
+// then, decoded, for every class it names to load. Every name was known at the decode (a registry asset or a listed
+// class); `classLoaded` is set by the object index's OnClassLoaded and says one class has loaded since the last serve.
 struct Parked {
     bool valid = false;
     std::vector<uint8_t> blob;
     bool decoded = false;
     SR::SaveRecord rec;
     bool waitingClasses = false;
-    ue_wrap::class_reask::Latch ask;  // the class index's window for a class not drained yet
+    bool classLoaded = false;
 };
 coop::roster_ledger::PerSlotState<Parked> g_parked;
 coop::roster_ledger::PerSlotState<coop::net::IntentBucket> g_bucket;
@@ -339,6 +338,15 @@ bool DecodeAndCheck(uint8_t sender, Parked& p) {
     return true;
 }
 
+// Whether every class a record names is one this peer holds or could load (a registry asset or a listed class). A name that is
+// neither is no class here, and the record is refused at its arrival: nothing waits for a class that cannot come.
+bool AllNamesKnown(const SR::SaveRecord& r) {
+    for (const auto& group : r.classes)
+        for (const auto& leaf : group)
+            if (!leaf.empty() && !CR::KnownAsset(leaf.c_str())) return false;
+    return true;
+}
+
 // Whether every class a record names resolves, by the class index alone (a host never loads for a client's name).
 enum class Names : uint8_t { Found, Missing, Gone };
 Names ResolveNames(const SR::SaveRecord& r) {
@@ -355,8 +363,8 @@ Names ResolveNames(const SR::SaveRecord& r) {
 
 // HOST: the slot's parked record: once the hand state it follows is applied (the host applies a client's hand states at
 // a pace, so the one applied may be older than the one that arrived: prop_nametag waits the same way) and the sender's
-// bucket holds a token, it is decoded and checked; a class it names that the index has not drained yet waits under the
-// index's window (never refused for being late), and one that resolves to no class when the window ends is refused.
+// bucket holds a token, it is decoded and checked. A class it names that no registry asset or listed class answers to is
+// refused at once; one that is a known asset not loaded yet waits for the object index's OnClassLoaded (OnClassLoadedEvent).
 void ServeParked(uint8_t slot) {
     Parked& p = g_parked[slot];
     if (!p.valid) return;
@@ -364,16 +372,12 @@ void ServeParked(uint8_t slot) {
     if (!p.decoded) {
         if (!g_bucket[slot].Take(kBudget, coop::net::NowMs())) return;
         if (!DecodeAndCheck(slot, p)) { p = Parked{}; return; }
+        if (!AllNamesKnown(p.rec)) { Refuse(slot, Refusal::ClassUnknown, p.rec.className.c_str()); p = Parked{}; return; }
         p.decoded = true;
     }
     if (!p.rec.classes.empty()) {
-        if (p.waitingClasses && !p.ask.Due()) {
-            if (p.ask.Expired()) {
-                Refuse(slot, Refusal::ClassUnknown, p.rec.className.c_str());
-                p = Parked{};
-            }
-            return;
-        }
+        if (p.waitingClasses && !p.classLoaded) return;
+        p.classLoaded = false;
         const Names n = ResolveNames(p.rec);
         if (n == Names::Gone) { Refuse(slot, Refusal::ClassUnknown, p.rec.className.c_str()); p = Parked{}; return; }
         if (n == Names::Missing) { p.waitingClasses = true; return; }
@@ -381,6 +385,13 @@ void ServeParked(uint8_t slot) {
     SR::SaveRecord rec = std::move(p.rec);
     p = Parked{};
     Judge(slot, std::move(rec));
+}
+
+// The object index announced a class loaded: each parked record that waits on a class is served again in its own tick. The
+// callback runs in the index's drain, so it marks and does nothing else.
+void OnClassLoadedEvent(void* /*ctx*/, void* /*cls*/) {
+    for (uint8_t s = 1; s < N::kMaxPeers; ++s)
+        if (g_parked[s].waitingClasses) g_parked[s].classLoaded = true;
 }
 
 // HOST: `slot`'s stored record goes, and every peer but the owner is sent an EMPTY record (no class) for it, which clears
@@ -512,14 +523,10 @@ void TickMirrors() {
             h.classMatch = R::ClassNameOf(mirror) == h.rec.className;
         }
         if (!h.classMatch) continue;  // the hand moved on: its next record follows
-        // A client loads a class the record names inside the per-tick budget: past it the write waits, asked again on the
-        // next ticks while the class set moves (class_reask::Latch), and finds every class loaded when it runs. The host
-        // loads none for a client's name.
-        if (!host) {
-            if (h.waitingClasses && !h.ask.Due()) continue;
-            h.waitingClasses = !SR::ClassesReady(h.rec, SR::ClassLoad::Budgeted);
-            if (h.waitingClasses) continue;
-        }
+        // A client loads a class the record names inside the per-tick budget: past it the write waits for the next tick, whose
+        // budget (class_resolve::Tick) loads the rest, and finds every class loaded when it runs. The host loads none for a
+        // client's name.
+        if (!host && !SR::ClassesReady(h.rec, SR::ClassLoad::Budgeted)) continue;
         const SR::ClassLoad load = host ? SR::ClassLoad::LookupOnly : SR::ClassLoad::Immediate;
         // The host writes a client's record into its mirror, so the fields a lane claims of the class (a picture's name) stay
         // the mirror's own when the class's judge refuses the record's value: the host's paint watch then never follows a file
@@ -572,6 +579,11 @@ size_t RecordCeilingBytes() { return kMaxRecordBytes; }
 void Install(coop::net::Session* session) {
     g_session = session;
     coop::hand_item::SubscribeHandApplied(&OnHandApplied);
+    // A parked record that waits on a class is woken by the index's announce; added once (a second add is a no-op).
+    if (!ue_wrap::object_index::AddListener(
+            ue_wrap::object_index::Listener{nullptr, nullptr, nullptr, nullptr, nullptr, &OnClassLoadedEvent, nullptr}))
+        UE_LOGE("hand_record: the object index refused the class-loaded listener -- a parked record naming an unloaded class "
+                "is never served");
     if (g_reg != Reg::Pending) return;
     g_reg = sg::WatchName(kRowUpdateHold, kTag, nullptr, &OnUpdateHoldPost) ? Reg::Registered : Reg::Refused;
     if (g_reg == Reg::Registered && sg::NameWatchLive(kRowUpdateHold, kTag))
@@ -620,8 +632,9 @@ void Tick() {
     }
     TickOwner();
     TickMirrors();
-    // The bucket's refill and a class index's move announce nothing: a parked record is asked again each tick (an empty
-    // slot costs a flag read), and a snapshot the link refused goes again once its slot is world-ready.
+    // The bucket's refill and the hand lane's applied state announce nothing a parked record can wait on in place: it is served
+    // each tick (an empty slot costs a flag read; a record waiting on a class costs two flag reads, woken by OnClassLoaded),
+    // and a snapshot the link refused goes again once its slot is world-ready.
     if (IsHost())
         for (uint8_t s = 1; s < N::kMaxPeers; ++s) {
             ServeParked(s);
@@ -692,6 +705,7 @@ void OnPeerLeft(uint8_t slot) {
     if (slot >= N::kMaxPeers) return;
     g_asm.ClearSlot(slot);
     g_heldKey[slot].clear();
+    g_parked[slot] = Parked{};
 }
 
 std::wstring HeldKey(uint8_t slot) { return slot < N::kMaxPeers ? g_heldKey[slot] : std::wstring(); }
