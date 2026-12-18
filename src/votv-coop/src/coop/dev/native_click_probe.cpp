@@ -13,9 +13,6 @@
 
 // The hover arm binds a button's OnHovered and OnUnhovered through ue_wrap/engine/widget_click (the production catcher,
 // not this probe's own interceptors) and moves the held pointer onto the button and off it, kClicks times.
-//
-// The aim arm is native_click_probe_aim's: it measures where a posted click lands against where Slate puts a button, at nine
-// places over the window, and its counts close the verdict line.
 
 #include "coop/dev/native_click_probe.h"
 
