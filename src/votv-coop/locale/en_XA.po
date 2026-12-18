@@ -298,10 +298,6 @@ msgid "%1$u / %2$u objects"
 msgstr "[[%1$u / %2$u objects]]"
 
 #, c-format
-msgid "%d LAN"
-msgstr "[[%d LAN]]"
-
-#, c-format
 msgid "%d direct"
 msgstr "[[%d direct]]"
 
@@ -312,6 +308,10 @@ msgstr "[[%d hidden]]"
 #, c-format
 msgid "%d items"
 msgstr "[[%d items]]"
+
+#, c-format
+msgid "%d on the host's network"
+msgstr "[[%d on the host's network]]"
 
 #, c-format
 msgid "%d online"
@@ -1015,6 +1015,10 @@ msgid "Host tools"
 msgstr "[[Host tools]]"
 
 #, c-format
+msgid "Hosted with: %s"
+msgstr "[[Hosted with: %s]]"
+
+#, c-format
 msgid "Hosting '%1$s' DIRECT -- hidden by your choice, NOT listed; friends use Direct Connect with your IP%2$s"
 msgstr "[[Hosting '%1$s' DIRECT -- hidden by your choice, NOT listed; friends use Direct Connect with your IP%2$s]]"
 
@@ -1528,6 +1532,10 @@ msgstr "[[Player tools]]"
 
 msgid "Players"
 msgstr "[[Players]]"
+
+#, c-format
+msgid "Players already in: %s"
+msgstr "[[Players already in: %s]]"
 
 msgid "Players without that pak see the default kel body instead."
 msgstr "[[Players without that pak see the default kel body instead.]]"
@@ -2884,9 +2892,6 @@ msgstr "[[daynightCycle.causeRain(false)]]"
 msgid "daynightCycle.causeRain(true)"
 msgstr "[[daynightCycle.causeRain(true)]]"
 
-msgid "direct"
-msgstr "[[direct]]"
-
 msgid "direct (you forward the port)"
 msgstr "[[direct (you forward the port)]]"
 
@@ -3034,9 +3039,6 @@ msgstr "[[other build]]"
 
 msgid "otherwise. Works without any router setup. Always listed -- hide it"
 msgstr "[[otherwise. Works without any router setup. Always listed -- hide it]]"
-
-msgid "p2p"
-msgstr "[[p2p]]"
 
 msgid "password"
 msgstr "[[password]]"

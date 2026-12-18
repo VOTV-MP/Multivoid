@@ -162,10 +162,6 @@ msgid "%1$u / %2$u objects"
 msgstr ""
 
 #, c-format
-msgid "%d LAN"
-msgstr ""
-
-#, c-format
 msgid "%d direct"
 msgstr ""
 
@@ -1144,9 +1140,6 @@ msgstr ""
 msgid "current: %s"
 msgstr "当前：%s"
 
-msgid "direct"
-msgstr ""
-
 msgid "host or host:port"
 msgstr "主机或主机:端口"
 
@@ -1191,9 +1184,6 @@ msgid "offline"
 msgstr ""
 
 msgid "other build"
-msgstr ""
-
-msgid "p2p"
 msgstr ""
 
 msgid "password"

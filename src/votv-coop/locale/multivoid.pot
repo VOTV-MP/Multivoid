@@ -363,11 +363,6 @@ msgstr ""
 
 #: src/ui/server_browser_panels.cpp
 #, c-format
-msgid "%d LAN"
-msgstr ""
-
-#: src/ui/server_browser_panels.cpp
-#, c-format
 msgid "%d direct"
 msgstr ""
 
@@ -379,6 +374,11 @@ msgstr ""
 #: src/ui/cheat_items_pane.cpp
 #, c-format
 msgid "%d items"
+msgstr ""
+
+#: src/ui/server_browser_panels.cpp
+#, c-format
+msgid "%d on the host's network"
 msgstr ""
 
 #: src/ui/scoreboard.cpp
@@ -676,7 +676,7 @@ msgstr ""
 msgid "Asked the host..."
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_rows.cpp
+#: src/ui/mod_settings/mod_settings_rows.cpp src/ui/server_browser_panels.cpp
 msgid "Automatic"
 msgstr ""
 
@@ -859,7 +859,7 @@ msgstr ""
 msgid "Connection:"
 msgstr ""
 
-#: src/ui/host_session_settings.cpp src/ui/server_browser_panels.cpp
+#: src/ui/host_session_settings.cpp
 #, c-format
 msgid "Connection: %s"
 msgstr ""
@@ -1295,6 +1295,11 @@ msgstr ""
 
 #: src/ui/dev_menu.cpp
 msgid "Host tools"
+msgstr ""
+
+#: src/ui/server_browser_panels.cpp
+#, c-format
+msgid "Hosted with: %s"
 msgstr ""
 
 #: src/coop/session/session_manager.cpp
@@ -1862,7 +1867,7 @@ msgstr ""
 msgid "Open or join a world, then press Refresh."
 msgstr ""
 
-#: src/ui/server_browser.cpp src/ui/server_browser_rows.cpp
+#: src/ui/server_browser.cpp src/ui/server_browser_panels.cpp src/ui/server_browser_rows.cpp
 msgid "Open port"
 msgstr ""
 
@@ -1967,6 +1972,11 @@ msgstr ""
 
 #: src/ui/dev_menu.cpp src/ui/voice_panel_players.cpp
 msgid "Players"
+msgstr ""
+
+#: src/ui/server_browser_panels.cpp
+#, c-format
+msgid "Players already in: %s"
 msgstr ""
 
 #: src/ui/skins_panel.cpp
@@ -3735,10 +3745,6 @@ msgstr ""
 msgid "daynightCycle.causeRain(true)"
 msgstr ""
 
-#: src/ui/server_browser_panels.cpp
-msgid "direct"
-msgstr ""
-
 #: src/ui/host_session_settings.cpp
 msgid "direct (you forward the port)"
 msgstr ""
@@ -3925,10 +3931,6 @@ msgstr ""
 
 #: src/ui/host_save_picker.cpp
 msgid "otherwise. Works without any router setup. Always listed -- hide it"
-msgstr ""
-
-#: src/ui/server_browser_panels.cpp
-msgid "p2p"
 msgstr ""
 
 #: src/ui/browser_input_screens.cpp
