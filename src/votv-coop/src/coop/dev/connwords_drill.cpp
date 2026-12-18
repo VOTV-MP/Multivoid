@@ -55,7 +55,7 @@ constexpr uint64_t kPeerBoundMs = 300000;
 // a link nobody measures.
 constexpr uint64_t kLinkBoundMs = 60000;
 
-enum class Arm { Off, Green, List, RedPane };
+enum class Arm { Off, Green, List, RedPane, RedList };
 
 Arm WhichArm() {
     static const Arm a = [] {
@@ -63,6 +63,7 @@ Arm WhichArm() {
         if (s == "green") return Arm::Green;
         if (s == "list") return Arm::List;
         if (s == "red_pane") return Arm::RedPane;
+        if (s == "red_list") return Arm::RedList;
         return Arm::Off;
     }();
     return a;
@@ -256,6 +257,10 @@ bool RedPane() {
     return WhichArm() == Arm::RedPane;
 }
 
+bool RedList() {
+    return WhichArm() == Arm::RedList;
+}
+
 void OnMenuGone() {
     const Arm a = WhichArm();
     // Before the hold nothing leaks, and the run waits on its own bound; held, no tick will come to give it back.
@@ -434,7 +439,8 @@ void OnMilestone(const char* milestone) {
 }
 
 void TickList() {
-    if (WhichArm() != Arm::List || g_listStep == ListStep::Done) return;
+    const Arm arm = WhichArm();
+    if ((arm != Arm::List && arm != Arm::RedList) || g_listStep == ListStep::Done) return;
     // The host is the one judge, and only a live session has a host: out of one this is a latched read and a return.
     if (!coop::roster::LocalIsHost()) return;
     if (g_listMs == 0) g_listMs = ::GetTickCount64();

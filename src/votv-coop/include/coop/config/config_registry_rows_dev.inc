@@ -725,7 +725,7 @@ CFG_ENUM(browser_filter_drill, "browser_filter_drill", "dev", "off", "off|green|
     "red arms (developer only, never set) each break one thing and expect FAIL on the first press that uses it: "
     "red_incompatible and red_locked leave that box's servers in the list, red_ini skips the ini write, red_hint sets no "
     "explanation. 'rig: VERDICT browser-filter'. Writes the two browser.hide_* rows, and net.master in 'tabs'.")
-CFG_ENUM(connwords_drill, "connwords_drill", "dev", "off", "off|green|list|red_pane", "VOTVCOOP_CONNWORDS_DRILL",
+CFG_ENUM(connwords_drill, "connwords_drill", "dev", "off", "off|green|list|red_pane|red_list", "VOTVCOOP_CONNWORDS_DRILL",
     "Drill of the connection words. 'green' (solo, at the main menu, native browser on, drill_cursor on, browser_autoopen off, "
     "net.master_custom at tools/fake_master.py --conn-mix, an English interface): finds one shown row each of an Automatic game "
     "with nobody in, an open-port game and an Automatic game with link counts, by the rows' data, reads each row's link cell, "
@@ -734,7 +734,8 @@ CFG_ENUM(connwords_drill, "connwords_drill", "dev", "off", "off|green|list|red_p
     "'rig: VERDICT connwords'. 'red_pane' (developer red arm, never set) takes the pane's mode word from the link counts "
     "instead of the host's own mode and expects FAIL at the open-port row's pane. 'list' (two peers, on the host) judges the "
     "five words of the player list and, after peer-world-ready, that the client's measured link reads Local network: "
-    "'rig: VERDICT connwords-list'. Writes nothing.")
+    "'rig: VERDICT connwords-list'. 'red_list' (developer red arm, never set) makes the player list's Local network word read "
+    "the old raw LAN and expects FAIL at the first word check. Writes nothing.")
 CFG_ENUM(f1_tour_drill, "f1_tour_drill", "dev", "off", "off|on|red_skip", "VOTVCOOP_F1_TOUR_DRILL",
     "Drill (the host, the client or both, driven by the rig's f1tour verb): after the peer's readiness line "
     "(the host's hosting, the client's joined) it opens the F1 menu and selects each pane the menu offers "

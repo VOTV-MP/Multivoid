@@ -23,19 +23,23 @@
 //             after `rig: READY peer-world-ready`, that the client's row in the player list the `~` board reads carries a
 //             measured link and that the board's word for it is "Local network" (the rig's peers share a machine, and a
 //             loopback link classifies as the local network). Judged on the renderer's return, not a widget.
+//   red_list  the list arm with the renderer's Lan word read as the old raw "LAN": FAIL at the first word check.
 
 // The lines are `rig: VERDICT connwords PASS|FAIL|INVALID` (the browser arms) and `rig: VERDICT connwords-list ...` (list).
-// A FAIL is said at the read that decides it and runs no later leg; every wait ends INVALID, naming it, past a bound: 90 s for
-// each browser step, 300 s for the list arm's wait on `peer-world-ready`, 60 s for the client's link to be measured. A master
-// that serves none of the three kinds, an interface that is not English, a run without drill_cursor, and a pointer that never
-// reads the row as hovered are INVALID. A click that has been handled with its row not chosen says FAIL at once
-// (posted_click::ClickHandled).
+// A FAIL is said at the read that decides it and runs no later leg; every wait ends INVALID, naming it, past a bound: 90 s per
+// browser step, 300 s for the list arm's wait on `peer-world-ready`, 60 s for the client's link to be measured. A master that
+// serves none of the three kinds, a non-English interface, a run without drill_cursor, and a pointer that never reads the row
+// as hovered are INVALID. A click handled with its row not chosen says FAIL at once (posted_click::ClickHandled).
 
 namespace coop::dev::connwords_drill {
 
 // True when the run's red arm asks the details pane to take its mode word from the link counts (ui/server_browser_panels).
 // Latched on first call; false in every other arm and with the row off.
 bool RedPane();
+
+// True when the run's red arm asks the player list's Lan word to read the old raw "LAN" (ui/link_format). Latched on first
+// call; false in every other arm and with the row off.
+bool RedList();
 
 // Once per native-browser menu tick. `menu` is the ui_menu_C, `shown` whether the browser says it is open. A no-op unless
 // the arm is green or red_pane, and once the verdict is said. Game thread.
