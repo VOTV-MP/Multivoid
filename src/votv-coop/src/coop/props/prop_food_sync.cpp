@@ -555,7 +555,7 @@ void SettleWhiteWatch() {
     }, nullptr);
 }
 
-void WatchWhenLoaded() {
+void RegisterWatches() {
     SettleWhiteWatch();
     // A refusal is logged once by the gate itself, and retried here; each watch has its own latch, so one that
     // registered is not registered again for the other's sake.
@@ -586,7 +586,7 @@ void Tick() {
     const auto now = Clock::now();
     if (now < g_nextPoll) return;
     g_nextPoll = now + kPoll;
-    WatchWhenLoaded();
+    RegisterWatches();
     PollMirrors();
     if (s->role() == coop::net::Role::Host) {
         DrainReleases(*s);

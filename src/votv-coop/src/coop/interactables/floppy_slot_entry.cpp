@@ -252,10 +252,21 @@ bool OnSlotOverlapPre(void* self, void* params) {
     return true;                                      // replace the dispatch: no insert, no destroy
 }
 
+// A device kind's class was unlisted: its overlap UFunctions are gone, so the interceptors on them go back and the install step
+// runs again once the wrapper has the entries of the new listing.
+void OnOverlapGone() {
+    for (size_t i = 0; i < g_registeredCount; ++i)
+        GT::UnregisterInterceptor(g_registered[i], &OnSlotOverlapPre);
+    g_registeredCount = 0;
+    g_registerWarned = false;
+    g_installed.store(false, std::memory_order_release);
+}
+
 }  // namespace
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
+    FS::SetOverlapGoneFn(&OnOverlapGone);
 
     // The spawn seam first: without it every mark is missing and the interceptors below would
     // register and refuse nothing.
@@ -333,11 +344,7 @@ void OnDisconnect() {
     // device wrapper drops its overlap UFunctions with the rest of its cache, so a registration
     // left against one would have the table judging whatever takes that address next. The spawn
     // seam stays -- a Func patch has no unpatch, and its callback is world-agnostic.
-    for (size_t i = 0; i < g_registeredCount; ++i)
-        GT::UnregisterInterceptor(g_registered[i], &OnSlotOverlapPre);
-    g_registeredCount = 0;
-    g_registerWarned = false;
-    g_installed.store(false, std::memory_order_release);
+    OnOverlapGone();
     for (auto& t : g_transit) { t.disc.Reset(); t.bornMs = 0; t.logged = 0; }
     g_session.store(nullptr, std::memory_order_release);
 }
