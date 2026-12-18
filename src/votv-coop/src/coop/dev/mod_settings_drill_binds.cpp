@@ -65,7 +65,10 @@ constexpr const wchar_t* kGameResetHandler =
 // What the drill presses, in this order.
 enum class Press { Settings, Binds, Ptt, PttReset, GameReset, Back };
 
-enum class Step { WaitReady, Aim, Hold, Down, Held, Up, Effect, WaitArmed, WaitKey, Done };
+enum class Step { WaitReady, Aim, Hold, Down, Held, Up, Effect, WaitArmed, WaitKey, WaitEscape, Done };
+
+// The frames given to the hold's release after the page left the Binds screen.
+constexpr int kSettleTicks = 3;
 
 // How long the game's Reset button is held still for its picture.
 constexpr uint64_t kShotHoldMs = 3000;
@@ -92,6 +95,7 @@ const char* StepWaits(Step s, Press p) {
     case Step::Up:        return "the button-up message to be posted";
     case Step::WaitArmed: return "the screen to hold the push-to-talk row as the row waiting for a key";
     case Step::WaitKey:   return "the game's setBind to run on the posted key and the mod to take it";
+    case Step::WaitEscape: return "the menu's switcher to leave the Binds screen after the posted Escape";
     case Step::Done:      return "nothing";
     case Step::Effect:
         switch (p) {
@@ -123,6 +127,8 @@ PC::Aim   g_aim;
 bool      g_scrolled = false;      // this press's scroll request was made
 bool      g_classChecked = false;  // this press's button was checked to be a Button
 void*     g_target = nullptr;      // the button of this press
+bool      g_escapeLeg = false;     // the last leg: Binds opened again and left by Escape
+int       g_settleTicks = 0;
 unsigned  g_vk = 'K';              // the key given to the push-to-talk row
 std::string g_want = "K";          // its token
 MS::BindsCounts g_before;          // the events seen when the press was posted
@@ -157,8 +163,11 @@ void PutGameKeysBack() {
 // The verdict, said at once and once, with the install as the drill found it.
 void Finish(RV::Outcome o, const char* what) {
     ui::native_pointer::Release();
+    // A verdict decided before the screen was left leaves no hold taken.
+    MS::DevBindsRelease("the drill ended");
     if (RedNow() == RedArm::Binds && MS::BindsSeen().captures > 0) PutGameKeysBack();
     MS::DevBindsNoCancel(false);
+    MS::DevBindsNoEscapeRelease(false);
     for (const KeyRow& k : g_keys) {
         if (k.token == (k.row->row->defS ? k.row->row->defS : "")) CF::ResetValue(*k.row);
         else CF::SetValue(*k.row, k.token.c_str());
@@ -300,7 +309,23 @@ void Effect() {
         }
         UE_LOGI("%s: binds: the Binds screen %p lists the voice rows, the hold is taken; the game holds %zu input mappings", kTag,
                 MS::BindsScreen(), g_maps.size());
-        Next(Press::Ptt);
+        if (!g_escapeLeg) {
+            Next(Press::Ptt);
+            return;
+        }
+        // The last leg: the screen is left by the game's own Escape, which runs no Back handler, and the hold must still go.
+        if (!MS::BindsShown()) {
+            Finish(RV::Outcome::Invalid, "the Binds screen is not the page the menu's switcher shows, so Escape cannot be judged");
+            return;
+        }
+        if (!GW::PostKeyPress(VK_ESCAPE)) {
+            Finish(RV::Outcome::Invalid, "the game window was not found to post Escape to");
+            return;
+        }
+        UE_LOGI("%s: binds: Escape was posted on the Binds screen", kTag);
+        g_before = MS::BindsSeen();
+        g_settleTicks = 0;
+        Go(Step::WaitEscape);
         return;
 
     case Press::Ptt:
@@ -328,12 +353,31 @@ void Effect() {
             Finish(RV::Outcome::Fail, "the Binds screen's Back was pressed and the script-gate hold was not given back");
             return;
         }
-        Finish(RV::Outcome::Pass,
-               "the voice rows were listed in the game's Binds screen under the script-gate hold; a key given to the push-to-talk "
-               "row reached the config and the row and left the game's input mappings as they were; the row's reset took it back to "
-               "its default; the game's own Reset left the rows listed; Back gave the hold back");
+        // Back is proven; the screen is opened again and left by Escape.
+        g_escapeLeg = true;
+        Next(Press::Binds);
         return;
     }
+}
+
+// The Escape's handler has moved the page off the Binds screen and the frames after it have passed: the hold is given back or it
+// leaked. The leak is decided first.
+void JudgeEscape() {
+    const MS::BindsCounts seen = MS::BindsSeen();
+    if (MS::BindsHeld()) {
+        FinishF(RV::Outcome::Fail, "the hold leaked past Escape: the Binds screen is no longer shown, the hold is still taken (the settings "
+                "screen's resume ran %u times, the hold was given back %u times since the key)",
+                seen.resumes - g_before.resumes, seen.releases - g_before.releases);
+        return;
+    }
+    if (seen.resumes <= g_before.resumes) {
+        Finish(RV::Outcome::Fail, "the hold was given back after Escape, but not by the settings screen's resume");
+        return;
+    }
+    Finish(RV::Outcome::Pass,
+           "the voice rows were listed in the game's Binds screen under the script-gate hold; a key given to the push-to-talk "
+           "row reached the config and the row and left the game's input mappings as they were; the row's reset took it back to "
+           "its default; the game's own Reset left the rows listed; Back and Escape each gave the hold back");
 }
 
 void Tick() {
@@ -382,6 +426,7 @@ void Tick() {
         }
         g_menu.Set(menu);
         if (RedNow() == RedArm::Binds) MS::DevBindsNoCancel(true);
+        if (RedNow() == RedArm::Escape) MS::DevBindsNoEscapeRelease(true);
         g_before = MS::BindsSeen();
         Next(Press::Settings);
         return;
@@ -488,6 +533,12 @@ void Tick() {
     case Step::WaitKey:
         if (MS::BindsSeen().captures <= g_before.captures) return;
         JudgeKey();
+        return;
+
+    case Step::WaitEscape:
+        // The page leaving the Binds screen is the Escape's own handler having run, seen with no help of ours; a few frames settle it.
+        if (MS::BindsShown() || ++g_settleTicks < kSettleTicks) return;
+        JudgeEscape();
         return;
 
     case Step::Done:

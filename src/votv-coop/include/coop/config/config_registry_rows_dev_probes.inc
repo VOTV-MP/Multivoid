@@ -110,11 +110,12 @@ CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause
     "presses its reset and the game's own Reset and the Binds screen's Back, and judges that the config and the row hold "
     "each key, the game's input mappings never changed, our rows are listed after the game's gen and the script-gate hold "
     "was given back; ends on 'rig: VERDICT mod-settings-binds'.")
-CFG_ENUM(mod_settings_drill_red, "mod_settings_drill_red", "dev", "off", "off|back|binds", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL_RED",
+CFG_ENUM(mod_settings_drill_red, "mod_settings_drill_red", "dev", "off", "off|back|binds|escape", "VOTVCOOP_DEV_MOD_SETTINGS_DRILL_RED",
     "Developer red arm of mod_settings_drill (never set otherwise). back (with menu): a change is written to the config at "
     "once instead of staged, so Back leaves the changed value and the drill must FAIL at the Back event. binds (with "
     "binds): the game's own setBind runs on our rows instead of being refused, so the game's input mappings change and "
-    "the drill must FAIL at the key event.")
+    "the drill must FAIL at the key event. escape (with binds): the hold's release on the game's Escape is off, so the "
+    "drill must FAIL with 'the hold leaked past Escape' once the page has left the Binds screen.")
 CFG_ENUM(build_probe, "build_probe", "dev", "off", "off|on", "VOTVCOOP_BUILD_PROBE",
     "Probe (BOTH peers, the same value, the peers' folder VOTVCOOP_CAN_DIR absolute): the nail, the wall and the poster "
     "measured where the Blueprint dumps stop. The host, walked by the director to the level's wall, throws a brick, "

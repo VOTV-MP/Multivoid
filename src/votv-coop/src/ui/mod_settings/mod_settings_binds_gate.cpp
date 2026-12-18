@@ -9,6 +9,7 @@
 
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_screen.h"
+#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
@@ -17,6 +18,7 @@
 #include "ue_wrap/facts/function_row.h"
 
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <string>
 
@@ -30,26 +32,34 @@ namespace NS = ui::native_screen;
 UE_FACT_FN(kRowSetBind, "mod_settings", L"ui_keybinds_C", L"setBind", Declared);
 UE_FACT_FN(kRowSlotSetBind, "mod_settings", L"uicomp_keybindSlot_C", L"setBind", Declared);
 UE_FACT_FN(kRowGen, "mod_settings", L"ui_keybinds_C", L"gen", Declared);
+UE_FACT_FN(kRowResume, "mod_settings", L"ui_settings_C", L"resume", Declared);
 
 constexpr int kTagSetBind     = 0x4D534231;   // 'MSB1'
 constexpr int kTagSlotSetBind = 0x4D534232;   // 'MSB2'
 constexpr int kTagGen         = 0x4D534233;   // 'MSB3'
+constexpr int kTagResume      = 0x4D534234;   // 'MSB4'
 
 constexpr const char* kHold = "the Binds screen";
 
+// The menu's page switcher: the Binds screen is shown while it is the page the switcher holds active.
+constexpr const wchar_t* kSwitcherMember = L"switcher_widgets";
+
 bool           g_held = false;
 bool           g_listening = false;
-bool           g_noCancel = false;   // dev red arm: the game's setBind runs on our rows
+bool           g_noCancel = false;       // dev red arm: the game's setBind runs on our rows
+bool           g_noEscapeRelease = false;  // dev red arm: leaving the screen without its Back gives the hold back by no route
+bool           g_pageReadable = false;   // at the take, the Binds screen was seen as the switcher's active page
+bool           g_refusedSaid = false;    // the refusal to list rows without live watches was logged
 const char*    g_failure = nullptr;
 BindsCounts    g_seen;
 
-void Take(const char* why) {
+void Take(const char* why, bool shown) {
     if (g_held) return;
     g_held = true;
+    g_pageReadable = shown;
     ++g_seen.holds;
     sg::Acquire(kHold);
-    UE_LOGI("%s: binds: script-gate hold TAKEN (%s); the gen watch: settled=%d live=%d", kTag, why,
-            sg::NameWatchSettled(kRowGen, kTagGen) ? 1 : 0, sg::NameWatchLive(kRowGen, kTagGen) ? 1 : 0);
+    UE_LOGI("%s: binds: script-gate hold TAKEN (%s); the Binds screen is the shown page: %s", kTag, why, shown ? "yes" : "NOT read");
 }
 
 void Release(const char* why) {
@@ -58,6 +68,34 @@ void Release(const char* why) {
     ++g_seen.releases;
     sg::Release(kHold);
     UE_LOGI("%s: binds: script-gate hold RELEASED (%s)", kTag, why);
+}
+
+// The page the menu's switcher holds active, null when it cannot be asked.
+void* ActivePage() {
+    void* const menu = ue_wrap::ui_menu::GamemodeMenu();
+    void* const switcher = menu ? NS::DonorField(menu, kSwitcherMember) : nullptr;
+    void* const cls = ue_wrap::reflection::FindClass(L"WidgetSwitcher");
+    void* const fn = cls ? ue_wrap::reflection::FindFunction(cls, L"GetActiveWidget") : nullptr;
+    if (!switcher || !fn) return nullptr;
+    ue_wrap::ParamFrame f(fn);
+    if (!f.valid() || !ue_wrap::Call(switcher, f)) return nullptr;
+    return f.Get<void*>(L"ReturnValue");
+}
+
+bool ScreenIsShown() {
+    void* const screen = ScreenWidget();
+    return screen && ActivePage() == screen;
+}
+
+// Every way out of the screen but its Back (Escape, the pause menu closing) reaches no handler of ours but the settings screen's
+// resume, which is watched; and when the screen is no longer the shown page at any event the watches do see, the hold is given back
+// here too. Only when the page was read as shown at the take, so an unreadable switcher never takes the rows' own watches away.
+bool GoneFromView(const char* where) {
+    if (!g_held || !g_pageReadable || g_noEscapeRelease || ScreenIsShown()) return false;
+    char why[96];
+    std::snprintf(why, sizeof(why), "the Binds screen is no longer the shown page, seen at %s", where);
+    Release(why);
+    return true;
 }
 
 // A world that goes takes its screens with it, whatever way the player left them.
@@ -77,6 +115,7 @@ std::string KeyParam(const sg::Call& c, ue_wrap::reflection::ParamOffset& param)
 // goes to the voice row instead; then the steps the body takes after its writes are taken here.
 sg::Verdict OnSetBindPre(const sg::Call& c) {
     static ue_wrap::reflection::ParamOffset keyParam{L"key"}, senderParam{L"sender"};
+    if (GoneFromView("the game's setBind")) return sg::Verdict::Run;
     const int32_t senderAt = c.locals ? senderParam.Of(c.function) : -1;
     void* const sender = senderAt < 0 ? nullptr : *reinterpret_cast<void**>(c.locals + senderAt);
     const int row = RowOfSlot(sender);
@@ -98,6 +137,7 @@ sg::Verdict OnSetBindPre(const sg::Call& c) {
 // our rows as the screen's is.
 sg::Verdict OnSlotSetBindPre(const sg::Call& c) {
     static ue_wrap::reflection::ParamOffset keyParam{L"key"};
+    if (GoneFromView("a row's setBind")) return sg::Verdict::Run;
     const int row = RowOfSlot(c.object);
     if (row < 0) return sg::Verdict::Run;
     const size_t i = static_cast<size_t>(row);
@@ -124,6 +164,16 @@ void OnGenPost(const sg::Call& c) {
     if (!g_held || !c.object) return;
     ++g_seen.gens;
     OnListRebuilt(c.object);
+    GoneFromView("the game's gen()");
+}
+
+// The settings screen's resume: the game's Escape (ui_menu::OnKeyDown) calls it by name to leave a screen of the menu, and from the
+// Binds page it ends in the menu root. No Back handler runs on that route, so this is where the hold is given back. The native
+// SetActiveWidgetIndex is not hooked: the resume watch and the page check above cover the route.
+void OnResumePost(const sg::Call&) {
+    if (!g_held || g_noEscapeRelease) return;
+    ++g_seen.resumes;
+    Release("the settings screen's resume, the game's Escape");
 }
 
 // One watch: its row, tag and callbacks, and whether the gate took it.
@@ -140,7 +190,15 @@ G g_g[] = {
     {kRowSetBind,     kTagSetBind,     &OnSetBindPre,     nullptr,    "ui_keybinds_C.setBind"},
     {kRowSlotSetBind, kTagSlotSetBind, &OnSlotSetBindPre, nullptr,    "uicomp_keybindSlot_C.setBind"},
     {kRowGen,         kTagGen,         nullptr,           &OnGenPost, "ui_keybinds_C.gen"},
+    {kRowResume,      kTagResume,      nullptr,           &OnResumePost, "ui_settings_C.resume"},
 };
+
+// Every watch of the screen settled live: with one missing the game's own setBind could run on our rows, so no row is listed.
+bool AllWatchesLive() {
+    for (const G& g : g_g)
+        if (!g.registered || !sg::NameWatchSettled(g.row, g.tag) || !sg::NameWatchLive(g.row, g.tag)) return false;
+    return true;
+}
 
 }  // namespace
 
@@ -172,7 +230,15 @@ void OnBindsOpened() {
         UE_LOGW("%s: binds: the menu %p that opened Binds holds no umg_keybinds: no voice rows", kTag, menu);
         return;
     }
-    Take("the Binds button was pressed");
+    if (!AllWatchesLive()) {
+        g_failure = "the script-gate watches of the Binds screen are not all live";
+        if (!g_refusedSaid) {
+            g_refusedSaid = true;
+            UE_LOGW("%s: binds: %s: no voice rows are listed and no hold is taken", kTag, g_failure);
+        }
+        return;
+    }
+    Take("the Binds button was pressed", ActivePage() == keybinds);
     const char* why = "";
     if (!EnsureRows(keybinds, &why)) {
         g_failure = why;
@@ -197,6 +263,9 @@ void OnSettingsMoved(const char* why) { Release(why); }
 }  // namespace detail::binds
 
 void DevBindsNoCancel(bool on) { detail::binds::g_noCancel = on; }
+void DevBindsNoEscapeRelease(bool on) { detail::binds::g_noEscapeRelease = on; }
+void DevBindsRelease(const char* why) { detail::binds::Release(why); }
+bool BindsShown() { return detail::binds::ScreenIsShown(); }
 BindsCounts BindsSeen() { return detail::binds::g_seen; }
 bool BindsHeld() { return detail::binds::g_held; }
 bool BindsGenWatchLive() {

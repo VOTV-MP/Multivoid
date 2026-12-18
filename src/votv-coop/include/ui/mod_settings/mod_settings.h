@@ -8,8 +8,8 @@
 // when the player presses Settings, not when the screen is made; the press, the rows and Apply, Back and Reset are followed by
 // process-event post observers on their widget-delegate handlers, with no poll and no script-gate hold. The one exception is the
 // game's Binds screen, which lists the mod's four voice keys (mod_settings_binds_*): the game's setBind and gen are called by name
-// inside its graphs, so the gate is held from the Binds button until the screen is left. Principle 7: the engine only through
-// ue_wrap, the config only through the writers the F1 panes used.
+// inside its graphs, so the gate is held from the Binds button until the screen is left (its Back, the game's Escape, a world
+// change). Principle 7: the engine only through ue_wrap, the config only through the writers the F1 panes used.
 //
 // The second half of this header is what coop/dev/mod_settings_drill reads. Game thread.
 
@@ -66,14 +66,20 @@ void DevWriteThrough(bool on);
 
 // How many times each event has run: the Binds button pressed, the screen's Back pressed, the script-gate hold taken and given
 // back, the game's gen() rebuilding its list, a key given to one of our rows by a capture, a row's own reset, and the game's own
-// Reset handler running.
+// Reset handler running, and the settings screen's resume (the game's Escape) giving the hold back.
 struct BindsCounts {
-    uint32_t opened = 0, exits = 0, holds = 0, releases = 0, gens = 0, captures = 0, resets = 0, gameResets = 0;
+    uint32_t opened = 0, exits = 0, holds = 0, releases = 0, gens = 0, captures = 0, resets = 0, gameResets = 0, resumes = 0;
 };
 BindsCounts BindsSeen();
 // Dev red arm: the game's own setBind runs on our rows (the watch counts them and lets them through), so the drill can show what
 // the refusal keeps out of the game's key arrays.
 void        DevBindsNoCancel(bool on);
+// Dev red arm: leaving the screen by anything but its Back gives the hold back by no route (the resume watch and the page check are
+// off), so the drill can show the leak those routes close.
+void        DevBindsNoEscapeRelease(bool on);
+// The drill's own release, so a verdict decided mid-way leaves no hold taken.
+void        DevBindsRelease(const char* why);
+bool        BindsShown();               // the Binds screen is the page the menu's switcher holds active
 bool        BindsGenWatchLive();        // the script gate's watch on the game's gen() settled live
 bool        BindsHeld();              // the script gate is held for the Binds screen
 const char* BindsFailure();             // the rows were not built, and why; null while none

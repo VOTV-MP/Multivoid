@@ -47,8 +47,8 @@ Pace ToTop(void* scroll, void* w, bool& requested, const char* what, const char*
 }
 
 // The developer red arm that is set (mod_settings_drill_red): the stage writing through, for the menu arm's Back leg, or the game's
-// own setBind let through on our rows, for the binds arm.
-enum class RedArm { Off, Back, Binds };
+// own setBind let through on our rows, or the hold's release on Escape taken away, for the binds arm.
+enum class RedArm { Off, Back, Binds, Escape };
 RedArm RedNow();
 
 // The binds arm: the drill that opens Settings and its Binds screen with posted clicks, gives our push-to-talk row a key, presses its
