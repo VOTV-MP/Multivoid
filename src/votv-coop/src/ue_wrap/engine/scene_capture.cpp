@@ -9,8 +9,12 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_component.h"
+#include "ue_wrap/engine/png_codec.h"
 
+#include <cmath>
 #include <initializer_list>
+#include <utility>
 
 namespace ue_wrap::scene_capture {
 namespace {
@@ -21,6 +25,13 @@ namespace E = ue_wrap::engine;
 // ETextureRenderTargetFormat::RTF_RGBA8 and ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList (Engine_enums.hpp).
 constexpr uint8_t kFormatRgba8 = 2;
 constexpr uint8_t kRenderModeShowOnlyList = 2;
+constexpr uint8_t kImageFormatPng = 1;   // ELowEntryImageFormat::PNG (LowEntryExtendedStandardLibrary_enums.hpp:53)
+
+struct TArrayRaw {
+    uint8_t* data;
+    int32_t num;
+    int32_t max;
+};
 // FEngineShowFlagsSetting: {FString ShowFlagName at 0, bool Enabled at 0x10}, 0x18 bytes (Engine.hpp:2230).
 constexpr uint8_t kAutoExposureManual = 2;   // EAutoExposureMethod::AEM_Manual (Engine_enums.hpp:353)
 constexpr int32_t kShowFlagSize = 0x18;
@@ -34,7 +45,8 @@ struct Members {
     void* krlCdo = nullptr;
     void* fnCreate = nullptr;
     void* fnRelease = nullptr;
-    void* fnExport = nullptr;
+    void* leCdo = nullptr;       // LowEntryExtendedStandardLibrary's default object, the readback's owner
+    void* fnToBytes = nullptr;   // TextureRenderTarget2DToBytes
     void* actorClass = nullptr;
     void* componentClass = nullptr;
     void* fnCapture = nullptr;
@@ -94,17 +106,19 @@ bool Resolve() {
     }
     g_m.fnCreate = R::FindFunction(krl, L"CreateRenderTarget2D");
     g_m.fnRelease = R::FindFunction(krl, L"ReleaseRenderTarget2D");
-    g_m.fnExport = R::FindFunction(krl, L"ExportRenderTarget");
     g_m.fnCapture = R::FindFunction(g_m.componentClass, L"CaptureScene");
-    if (!g_m.fnCreate || !g_m.fnRelease || !g_m.fnExport || !g_m.fnCapture) {
-        UE_LOGW("scene_capture: functions missing (create=%p release=%p export=%p capture=%p)", g_m.fnCreate, g_m.fnRelease,
-                g_m.fnExport, g_m.fnCapture);
+    void* const le = R::FindClass(L"LowEntryExtendedStandardLibrary");
+    g_m.leCdo = le ? R::FindClassDefaultObject(L"LowEntryExtendedStandardLibrary") : nullptr;
+    g_m.fnToBytes = le ? R::FindFunction(le, L"TextureRenderTarget2DToBytes") : nullptr;
+    if (!g_m.fnCreate || !g_m.fnRelease || !g_m.fnCapture || !g_m.leCdo || !g_m.fnToBytes) {
+        UE_LOGW("scene_capture: functions missing (create=%p release=%p capture=%p readback=%p)", g_m.fnCreate, g_m.fnRelease,
+                g_m.fnCapture, g_m.fnToBytes);
         return false;
     }
     if (!HasParams(g_m.fnCreate, {L"WorldContextObject", L"Width", L"Height", L"Format", L"ClearColor", L"bAutoGenerateMipMaps",
                                   L"ReturnValue"}) ||
         !HasParams(g_m.fnRelease, {L"TextureRenderTarget"}) ||
-        !HasParams(g_m.fnExport, {L"WorldContextObject", L"TextureRenderTarget", L"FilePath", L"FileName"})) {
+        !HasParams(g_m.fnToBytes, {L"TextureRenderTarget2D", L"ImageFormat", L"ByteArray", L"CompressionQuality"})) {
         UE_LOGW("scene_capture: a render function's parameters are not what the wrapper expects");
         return false;
     }
@@ -226,6 +240,8 @@ bool Rig::Create(int width, int height, float fovDeg, const FLinearColor& clear,
     actor_.Set(actor);
     component_.Set(comp);
     target_.Set(target);
+    width_ = width;
+    height_ = height;
     return true;
 }
 
@@ -243,18 +259,6 @@ bool Rig::Aim(void* subject, const FVector& location, const FRotator& rotation) 
     return field_io::AppendToArrayField(comp, g_m.offShowOnly, &subject, sizeof(subject));
 }
 
-std::vector<std::pair<std::wstring, bool>> Rig::ReadShowFlags() const {
-    std::vector<std::pair<std::wstring, bool>> out;
-    void* const comp = component_.Get();
-    if (!comp) return out;
-    const save_record::Arr arr = save_record::ReadArr(comp, g_m.offShowFlags);
-    for (int32_t i = 0; i < arr.num; ++i) {
-        const uint8_t* const e = arr.data + static_cast<size_t>(i) * kShowFlagSize;
-        out.emplace_back(field_io::ReadFStringAt(e, 0), e[kShowFlagEnabled] != 0);
-    }
-    return out;
-}
-
 bool Rig::Shoot() {
     void* const comp = component_.Get();
     if (!comp) return false;
@@ -262,17 +266,31 @@ bool Rig::Shoot() {
     return f.valid() && Call(comp, f);
 }
 
-bool Rig::Export(const std::wstring& dir, const std::wstring& file) {
+bool Rig::ReadBgra(std::vector<uint8_t>& out) {
     void* const target = target_.Get();
-    void* const world = E::GetWorldContext();
-    if (!target || !world) return false;
-    // The call reads both strings and keeps neither, so a buffer of ours serves for its duration (the console command's way).
-    std::wstring dirBuf = dir, fileBuf = file;
-    R::FString path{dirBuf.data(), static_cast<int32_t>(dirBuf.size()) + 1, static_cast<int32_t>(dirBuf.size()) + 1};
-    R::FString name{fileBuf.data(), static_cast<int32_t>(fileBuf.size()) + 1, static_cast<int32_t>(fileBuf.size()) + 1};
-    ParamFrame f(g_m.fnExport);
-    return f.valid() && f.Set(L"WorldContextObject", world) && f.Set(L"TextureRenderTarget", target) &&
-           f.Set(L"FilePath", path) && f.Set(L"FileName", name) && Call(g_m.krlCdo, f);
+    if (!target) return false;
+    ParamFrame f(g_m.fnToBytes);
+    if (!f.valid() || !f.Set(L"TextureRenderTarget2D", target) || !f.Set(L"ImageFormat", kImageFormatPng) ||
+        !f.Set(L"CompressionQuality", int32_t{1}) || !Call(g_m.leCdo, f)) {
+        UE_LOGW("scene_capture: the render target's readback call failed");
+        return false;
+    }
+    const TArrayRaw bytes = f.Get<TArrayRaw>(L"ByteArray");
+    if (!bytes.data) {
+        UE_LOGW("scene_capture: the render target's readback returned no bytes");
+        return false;
+    }
+    int w = 0, h = 0;
+    std::vector<uint8_t> pixels;
+    const bool decoded = bytes.num > 0 && png_codec::DecodeBgra(bytes.data, static_cast<size_t>(bytes.num), w, h, pixels);
+    R::EngineFree(bytes.data);
+    if (!decoded || w != width_ || h != height_) {
+        UE_LOGW("scene_capture: the readback is %s (%dx%d, wanted %dx%d)", decoded ? "another size" : "not a decodable image", w, h,
+                width_, height_);
+        return false;
+    }
+    out = std::move(pixels);
+    return true;
 }
 
 void Rig::Destroy() {
@@ -281,8 +299,59 @@ void Rig::Destroy() {
     component_.Reset();
     actor_.Reset();
     target_.Reset();
+    width_ = height_ = 0;
     if (actor) E::DestroyActor(actor);
     if (target && g_m.ok) ReleaseTarget(target);
+}
+
+bool FrameTop(void* subject, void* mesh, float aimBelowTop, float viewFraction, float fovDeg, Framing& out) {
+    constexpr float kPi = 3.14159265358979f;
+    FVector at{}, origin{}, extent{};
+    FRotator rot{};
+    if (!subject || !mesh || !E::TryGetActorLocation(subject, at) || !E::TryGetActorRotation(subject, rot) ||
+        !E::TryGetComponentBounds(mesh, origin, extent) || extent.Z <= 0.f) {
+        UE_LOGW("scene_capture: the subject's place or its mesh's bounds could not be read");
+        return false;
+    }
+    const float height = extent.Z * 2.f;
+    const float aimZ = origin.Z + extent.Z - height * aimBelowTop;
+    const float dist = height * viewFraction * 0.5f / std::tan(fovDeg * kPi / 360.f);
+    const float yaw = rot.Yaw * kPi / 180.f;
+    out.location = FVector{at.X + std::cos(yaw) * dist, at.Y + std::sin(yaw) * dist, aimZ};
+    out.rotation = FRotator{0.f, rot.Yaw + 180.f, 0.f};
+    out.boxHeight = height;
+    out.distance = dist;
+    return true;
+}
+
+Config BaseConfig() {
+    Config c;
+    c.source = Source::BaseColor;
+    return c;
+}
+
+Config UnlitConfig() {
+    Config c;
+    c.source = Source::FinalColorLDR;
+    c.flagsOff = {L"Lighting"};
+    c.manualExposure = true;
+    return c;
+}
+
+bool Shoot2(Rig& base, Rig& unlit, std::vector<uint8_t>& outBgra) {
+    if (!base.valid() || !unlit.valid() || base.width() != unlit.width() || base.height() != unlit.height()) {
+        UE_LOGW("scene_capture: Shoot2 wants two valid rigs of one size (%dx%d and %dx%d)", base.width(), base.height(),
+                unlit.width(), unlit.height());
+        return false;
+    }
+    std::vector<uint8_t> a, b;
+    if (!base.Shoot() || !unlit.Shoot() || !base.ReadBgra(a) || !unlit.ReadBgra(b) || a.size() != b.size()) return false;
+    for (size_t i = 0; i + 3 < a.size(); i += 4) {
+        for (size_t c = 0; c < 3; ++c) a[i + c] = a[i + c] > b[i + c] ? a[i + c] : b[i + c];
+        a[i + 3] = 255;
+    }
+    outBgra = std::move(a);
+    return true;
 }
 
 }  // namespace ue_wrap::scene_capture

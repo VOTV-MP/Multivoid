@@ -192,6 +192,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/engine/gvas_meta.cpp
     src/ue_wrap/engine/image_header.cpp
     src/ue_wrap/engine/scene_capture.cpp
+    src/ue_wrap/engine/png_codec.cpp
     src/ue_wrap/core/reflected_offset.cpp
     src/ue_wrap/core/call.cpp
     src/ue_wrap/core/fname_utils.cpp

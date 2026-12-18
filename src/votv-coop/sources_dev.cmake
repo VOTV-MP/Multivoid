@@ -71,7 +71,6 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/nameplate_drill.cpp
     src/coop/dev/nameplate_probe_uncap.cpp
     src/coop/dev/skin_thumb_probe.cpp
-    src/coop/dev/skin_thumb_probe_pixels.cpp
     src/coop/dev/text_field_drill.cpp
     src/coop/dev/browser_filter_drill.cpp
     src/coop/dev/connwords_drill.cpp

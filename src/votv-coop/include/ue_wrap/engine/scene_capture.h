@@ -1,10 +1,14 @@
 // ue_wrap/engine/scene_capture.h -- a picture of one actor, drawn by the engine's own SceneCapture2D into a render target
-// and written to a file. One capture rig owns the pair it needs, a render target made by KismetRenderingLibrary and a
+// and read back as pixels. One capture rig owns the pair it needs, a render target made by KismetRenderingLibrary and a
 // ASceneCapture2D actor drawing into it; nothing is cached by the caller beyond the rig. No gameplay or network logic.
 //
 // The capture never runs on its own: the component's capture-every-frame and capture-on-movement flags are cleared as the
 // actor is spawned, so a picture exists only when Shoot is called. The primitives drawn are the ones the rig is aimed at
 // (PRM_UseShowOnlyList), so the world behind the subject is the render target's clear colour.
+//
+// Shoot2 is the picture the mod keeps: two rigs, one drawing the albedo (BaseColor) and one the unlit final colour, read back
+// and composited by the larger of each colour channel, opaque. The readback is LowEntry's TextureRenderTarget2DToBytes (the
+// call the emoji sheet reads its render passes with), which returns PNG bytes that png_codec decodes.
 //
 // Every engine member is found by reflection and refused on a mismatch (a class, a function parameter or a property the
 // build does not declare, or of another type), said once. Game thread only.
@@ -33,6 +37,22 @@ struct Config {
     bool manualExposure = false;               // the component's own post-process exposure method is AEM_Manual
 };
 
+// Where a rig stands to draw the top of `subject` as `mesh`, its visible mesh component, shows it: in front of the subject along
+// its facing, looking back, on the level of the point `aimBelowTop` of the mesh box's height under the box's top, far enough off
+// that the top `viewFraction` of the box's height fills a `fovDeg` view. The box is the mesh component's, not the actor's: a
+// capsule is taller than some bodies. False, said, when the subject's place or the mesh's bounds cannot be read.
+struct Framing {
+    FVector location{};
+    FRotator rotation{};
+    float boxHeight = 0.f;   // the mesh box's height, for the caller's log
+    float distance = 0.f;
+};
+bool FrameTop(void* subject, void* mesh, float aimBelowTop, float viewFraction, float fovDeg, Framing& out);
+
+// The two settings Shoot2 draws with: the albedo from the GBuffer, and the final colour with Lighting off and a manual exposure.
+Config BaseConfig();
+Config UnlitConfig();
+
 class Rig {
 public:
     // A `width` x `height` RGBA8 render target cleared to `clear` and a SceneCapture2D with a `fovDeg` field of view drawing
@@ -42,26 +62,32 @@ public:
     // Stands the capture actor at `location` facing `rotation`, and makes `subject` the one actor it draws.
     bool Aim(void* subject, const FVector& location, const FRotator& rotation);
 
-    // The ShowFlagSettings array as the engine holds it now: each name with its Enabled bit.
-    std::vector<std::pair<std::wstring, bool>> ReadShowFlags() const;
-
     // USceneCaptureComponent2D::CaptureScene: one picture into the render target. The call queues the draw; the readback of
     // Export waits for it.
     bool Shoot();
 
-    // KismetRenderingLibrary::ExportRenderTarget(<dir>, <file>). True when the call went through; what lands on disk is the
-    // caller's to read.
-    bool Export(const std::wstring& dir, const std::wstring& file);
+    // The render target's pixels as BGRA, width() * height() * 4 bytes (LowEntry's readback, decoded). Waits for the queued draw.
+    // False, said, when the readback or the decode fails or the picture is not the size the target was made.
+    bool ReadBgra(std::vector<uint8_t>& out);
 
     // Destroys the actor and gives the render target back to the engine (ReleaseRenderTarget2D). Safe when nothing is held.
     void Destroy();
 
     bool valid() const { return actor_.Get() != nullptr && target_.Get() != nullptr; }
+    int width() const { return width_; }
+    int height() const { return height_; }
 
 private:
     CachedObjRef actor_;
     CachedObjRef component_;
     CachedObjRef target_;
+    int width_ = 0;
+    int height_ = 0;
 };
+
+// One picture from two rigs made with BaseConfig and UnlitConfig, of one size, aimed at one subject: both are shot, read back
+// and composited into `outBgra` (the larger of each of B, G and R; alpha 255), width * height * 4 bytes. False, said, when a
+// rig is not valid, the sizes differ, or a readback fails.
+bool Shoot2(Rig& base, Rig& unlit, std::vector<uint8_t>& outBgra);
 
 }  // namespace ue_wrap::scene_capture
