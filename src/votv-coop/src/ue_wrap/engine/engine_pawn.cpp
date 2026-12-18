@@ -5,7 +5,6 @@
 //
 // Covers:
 //   - APawn: GetController, MakePawnInert
-//   - AActor: DestroyActor (sharing the same resolver cache as pawn)
 //   - AController: GetControlRotation, SetControlRotation (direct field write)
 //   - APlayerController: SetViewTargetWithBlend
 //   - APlayerCameraManager: GetCameraLocation, GetCameraRotation
@@ -15,9 +14,7 @@
 #include "ue_wrap/engine/engine.h"
 
 #include "ue_wrap/core/call.h"
-#include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/world/world_singleton.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -32,18 +29,14 @@ namespace R = reflection;
 
 // Pawn UFunction cache. ResolvePawnFns lazily resolves on first call.
 void* g_pawnClass = nullptr;
-void* g_actorClass = nullptr;  // shared by destroy + checks; engine_actor caches its own
 void* g_getControllerFn = nullptr;
-void* g_destroyActorFn = nullptr;
 
 bool ResolvePawnFns() {
     if (!g_pawnClass) g_pawnClass = R::FindClass(P::name::PawnClassName);
     if (g_pawnClass) {
         if (!g_getControllerFn) g_getControllerFn = R::FindFunction(g_pawnClass, P::name::GetControllerFn);
     }
-    if (!g_actorClass) g_actorClass = R::FindClass(P::name::ActorClassName);
-    if (g_actorClass && !g_destroyActorFn) g_destroyActorFn = R::FindFunction(g_actorClass, P::name::DestroyActorFn);
-    return g_getControllerFn && g_destroyActorFn;
+    return g_getControllerFn != nullptr;
 }
 
 // Controller + camera caches.
@@ -201,13 +194,6 @@ PawnInertResult MakePawnInert(void* deferredPawn) {
                 R::ClassNameOf(deferredPawn).c_str());
     }
     return PawnInertResult::Made;
-}
-
-bool DestroyActor(void* actor) {
-    UE_ASSERT(!object_index::InDrain());
-    if (!actor || !ResolvePawnFns()) return false;
-    ParamFrame f(g_destroyActorFn);  // K2_DestroyActor: no params
-    return Call(actor, f);
 }
 
 }  // namespace ue_wrap::engine
