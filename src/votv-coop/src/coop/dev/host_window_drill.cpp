@@ -4,6 +4,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/drill_cursor.h"
 #include "coop/dev/host_window_mode_judge.h"
 #include "coop/dev/host_window_rules_judge.h"
 #include "coop/dev/posted_click.h"
@@ -104,7 +105,7 @@ const char* Tag() { return RulesArm() ? kRulesTag : ModeArm() ? kModeTag : kTag;
 enum class Press { Row, Backup, Next, StepBack, HostBack, RulesTab, RuleBool, RuleDifficulty, ConnDirect, Hidden, Host, Pill };
 
 enum class Step {
-    WaitReady, WaitBrowser, OpenHost, WaitHost, PickSave, Scroll, Aim, Down, Held, Up, Settled, WaitPreview, ShotLag,
+    WaitReady, WaitBrowser, OpenHost, WaitHost, PickSave, Scroll, Aim, Down, Up, Settled, WaitPreview, ShotLag,
     WaitStepTwo, WaitClosed, WaitRules, WaitWorld, Done
 };
 
@@ -139,7 +140,6 @@ std::string StepWaits(Step s, Press p) {
     case Step::Scroll:      return "the chosen save's row to scroll into the list's view";
     case Step::Aim:         return std::string("the posted pointer to be on ") + PressName(p);
     case Step::Down:        return "the button-down message to be posted";
-    case Step::Held:        return "the screen to see the posted button down";
     case Step::Up:          return "the button-up message to be posted";
     case Step::Settled:     return std::string("the press on ") + PressName(p) + " to be read";
     case Step::WaitPreview: return "the window to answer its screenshot request";
@@ -316,6 +316,11 @@ bool SettingsBindOff() {
     return s;
 }
 
+bool BindOff() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::host_window_bind_off);
+    return s;
+}
+
 bool Disabled(Fix fix) {
     switch (fix) {
     case Fix::PreviewImport: return WhichArm() == Arm::RedPreview;
@@ -382,6 +387,13 @@ void Tick(void* menu, bool browserShown) {
     case Step::WaitReady:
         // The button is part of the way a player opens the browser, so it must exist before the browser opens.
         if (!coop::multiplayer_menu::IsInjectedInto(menu)) return;
+        // Every control the drill presses is a UButton, which completes a click only while Slate reads the held pointer
+        // through the drill's cursor.
+        coop::dev::drill_cursor::EnsureInstalled();
+        if (!coop::dev::drill_cursor::Installed()) {
+            Finish(RV::Outcome::Invalid, "the drill cursor is not installed: run with drill_cursor=1");
+            return;
+        }
         UE_LOGI("host-window: arm %d -- opening the browser the way the MULTIPLAYER button does",
                 static_cast<int>(WhichArm()));
         ui::server_browser_surface::Open();
@@ -497,13 +509,8 @@ void Tick(void* menu, bool browserShown) {
             Finish(RV::Outcome::Invalid, "the game window was not found to post to");
             return;
         }
-        Go(Step::Held);
-        return;
-
-    case Step::Held:
-        // The release edge is a button seen down on one tick and up on a later one: the up is posted a tick after the
-        // screen has read the down.
-        if (!ui::native_pointer::LeftDown()) return;
+        // The release is posted on the next tick: the press is the drill's own state, and the messages reach the window in
+        // order.
         Go(Step::Up);
         return;
 
@@ -555,7 +562,9 @@ void Tick(void* menu, bool browserShown) {
             return;
 
         case Press::Next:
-            if (HW::ClicksHandled() == g_clicksBefore) return;
+            // Slate raises Next's click inside the message that carries the release, so once that is handled the warning
+            // stands or step two has been asked for.
+            if (!PC::ClickHandled(g_aim)) return;
             // A save of another game version stops the first Next at its warning; the second is "launch anyways".
             if (HW::VersionWarningUp() && g_nextPresses < 1) {
                 ++g_nextPresses;
@@ -573,7 +582,7 @@ void Tick(void* menu, bool browserShown) {
             return;
 
         case Press::HostBack:
-            if (HW::ClicksHandled() == g_clicksBefore) return;
+            if (!PC::ClickHandled(g_aim)) return;
             Go(Step::WaitClosed);
             return;
 

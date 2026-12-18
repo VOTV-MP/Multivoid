@@ -2,11 +2,13 @@
 
 #include "ui/host_window_rows.h"
 
+#include "coop/dev/host_window_drill.h"   // the red arm that leaves the controls unbound
 #include "coop/text/utf8_codec.h"
 #include "ui/native_screen.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_click.h"
 
 namespace ui::host_window_rows {
 namespace {
@@ -26,7 +28,21 @@ const FLinearColor kAmber  = NS::Amber();
 const FLinearColor kDim    = NS::Dim();
 const FLinearColor kBad    = NS::Bad();
 
+// A row's SizeBox holds its flat button, and the button the framed overlay built inside it: the whole row area is the
+// button's, the frame's images being hit-test-invisible.
+bool Seat(const FramedRow& r, void* ovl) { return U::WrapFlat(r.btn, ovl) && U::SetContent(r.box, r.btn); }
+
 }  // namespace
+
+bool BindEvents(void* button, ue_wrap::widget_click::Handler onClicked, ue_wrap::widget_click::Handler onHovered,
+                ue_wrap::widget_click::Handler onUnhovered) {
+    namespace WC = ue_wrap::widget_click;
+    if (coop::dev::host_window_drill::BindOff()) return true;
+    return WC::BindClicked(button, onClicked) && (!onHovered || WC::BindDelegate(button, L"OnHovered", onHovered)) &&
+           (!onUnhovered || WC::BindDelegate(button, L"OnUnhovered", onUnhovered));
+}
+
+void Unbind(void* button) { ue_wrap::widget_click::Unbind(button); }
 
 void SetText(void* block, const std::wstring& t, const FLinearColor& col) {
     if (!block) return;
@@ -42,9 +58,11 @@ FramedRow BuildFramedRow(void* parent, float heightPx, float wA, float wB, float
     r.box = NS::Spawn(L"SizeBox", parent);
     if (!r.box) return r;
     U::SetSizeBoxHeight(r.box, heightPx);
-    E::SetWidgetVisibility(r.box, 0);   // Visible: the box is the hit target
+    E::SetWidgetVisibility(r.box, 0);   // Visible: the box holds the row's button
+    r.btn = NS::Spawn(L"Button", r.box);
+    if (!r.btn) return FramedRow{};
 
-    void* ovl = NS::AddFramedBox(r.box, kRowBg, kBorderPx);
+    void* ovl = NS::AddFramedBox(r.btn, kRowBg, kBorderPx);
     void* hb  = ovl ? NS::Spawn(L"HorizontalBox", ovl) : nullptr;
     // No half-built row: the caller indexes its row vector by the same integer as its data, so a
     // failed row is returned empty and skipped, never left with a frame and no label.
@@ -67,7 +85,7 @@ FramedRow BuildFramedRow(void* parent, float heightPx, float wA, float wB, float
         if (r.c) U::SetClipping(r.c, 1);
     }
 
-    U::SetContent(r.box, ovl);
+    if (!Seat(r, ovl)) return FramedRow{};
     NS::FramedParts fp{};
     if (!NS::FramedBoxParts(ovl, fp) || !r.a) return FramedRow{};
     r.edge = fp.edge;
@@ -85,8 +103,10 @@ FramedRow BuildStackedCard(void* parent, float heightPx, float gapPx) {
     if (!r.box) return r;
     U::SetSizeBoxHeight(r.box, heightPx);
     E::SetWidgetVisibility(r.box, 0);
+    r.btn = NS::Spawn(L"Button", r.box);
+    if (!r.btn) return FramedRow{};
 
-    void* ovl = NS::AddFramedBox(r.box, kRowBg, kBorderPx);
+    void* ovl = NS::AddFramedBox(r.btn, kRowBg, kBorderPx);
     void* vb  = ovl ? NS::Spawn(L"VerticalBox", ovl) : nullptr;
     if (!ovl || !vb) return FramedRow{};
 
@@ -101,7 +121,7 @@ FramedRow BuildStackedCard(void* parent, float heightPx, float gapPx) {
     if (r.a) U::SetClipping(r.a, 1);
     if (r.b) U::SetClipping(r.b, 1);
 
-    U::SetContent(r.box, ovl);
+    if (!Seat(r, ovl)) return FramedRow{};
     NS::FramedParts fp{};
     if (!NS::FramedBoxParts(ovl, fp) || !r.a || !r.b) return FramedRow{};
     r.edge = fp.edge;
@@ -119,8 +139,10 @@ FramedRow BuildCenteredPill(void* parent, float heightPx, const wchar_t* label, 
     if (!r.box) return r;
     U::SetSizeBoxHeight(r.box, heightPx);
     E::SetWidgetVisibility(r.box, 0);
+    r.btn = NS::Spawn(L"Button", r.box);
+    if (!r.btn) return FramedRow{};
 
-    void* ovl = NS::AddFramedBox(r.box, kRowBg, kBorderPx);
+    void* ovl = NS::AddFramedBox(r.btn, kRowBg, kBorderPx);
     r.a = ovl ? NS::AddText(ovl, label, fontPx, kText, NS::kJustCenter, 0.f) : nullptr;
     if (!ovl || !r.a) return FramedRow{};
     U::SetClipping(r.a, 1);
@@ -128,7 +150,7 @@ FramedRow BuildCenteredPill(void* parent, float heightPx, const wchar_t* label, 
         U::SetSlotAlign(ts, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign,
                         NS::kCenter, NS::kCenter);
 
-    U::SetContent(r.box, ovl);
+    if (!Seat(r, ovl)) return FramedRow{};
     NS::FramedParts fp{};
     if (!NS::FramedBoxParts(ovl, fp)) return FramedRow{};
     r.edge = fp.edge;

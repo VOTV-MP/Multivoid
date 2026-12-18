@@ -205,6 +205,16 @@ void DropConflictWarning() {
     g_conflictLine.clear();
 }
 
+// Back's and Next's clicks, caught as Slate raises them (ue_wrap/widget_click); defined beside Hide and DoNext.
+void OnChromeClicked(void* widget, void* params);
+
+// Every event row the window's own chrome and world rows hold, dropped before their widgets are forgotten: a row left in
+// the table would keep answering for a widget that died with its menu. Touches no engine object.
+void UnbindChrome() {
+    HR::Unbind(g_backBtn);
+    HR::Unbind(g_hostBtn);
+}
+
 }  // namespace
 
 namespace {
@@ -221,7 +231,8 @@ bool BuildScreen(void* switcher) {
                     "attempts -- NOT building", g_buildAttempts);
         return false;
     }
-    HD::Forget();   // a retry builds the panels afresh
+    UnbindChrome();   // a retry builds the screen afresh
+    HD::Forget();
     HU::Forget(); HC::Forget(); HN::Forget();
 
     // The shell (the switcher child, the widget tree, the scrim, the centred framed window, the
@@ -305,7 +316,9 @@ bool BuildScreen(void* switcher) {
         // while a second one follows is a lie the player notices at once.
         g_hostBtn = NS::BuildButton(footRow, backDonor, HR::Wide(l10n::T("Next")).c_str(),
                                     NS::kBtnFontPx);
-        if (!g_backBtn || !g_hostBtn) return false;
+        if (!g_backBtn || !g_hostBtn ||
+            !HR::BindEvents(g_backBtn, &OnChromeClicked) || !HR::BindEvents(g_hostBtn, &OnChromeClicked))
+            return false;
         // The status text carries all the fill weight, so it takes the slack and pushes the two
         // buttons to the ends.
         NS::SetHSlot(NS::SlotOf(g_backBtn), 0.f, NS::kLeft,  NS::kCenter);
@@ -488,6 +501,14 @@ void OnNameSubmit(void* /*ctx*/) {
     if (g_page.Shown() && NewGameUp()) DoNext();
 }
 
+// Back's and Next's own events: a click is delivered only to the window it happened in, so no foreground test is needed. A
+// click acts only while this window is the one on screen, since one delivered as it closes is stale.
+void OnChromeClicked(void* widget, void* /*params*/) {
+    if (!g_page.Shown()) return;
+    if (widget == g_backBtn) Hide("BACK");
+    else if (widget == g_hostBtn) DoNext();
+}
+
 void PollChrome() {
     // A hand's click needs the window in front. A drill's held pointer (ui/native_pointer) is judged against the held
     // pointer instead: a rig runs its peers in background windows, and the drill must not take the foreground from
@@ -509,12 +530,6 @@ void PollChrome() {
     g_prevLmb = lmb;
     if (!released) return;
     ++g_clicksHandled;
-
-    // Two mechanisms for two kinds of widget: a real UButton answers IsHovered (or, under a drill's held pointer,
-    // the geometry it is judged by), a hand-built UImage does not, and unifying both on geometry turned a passing
-    // close into a failing one.
-    if (g_backBtn  && NS::ButtonHovered(g_backBtn))  { Hide("BACK"); return; }
-    if (g_hostBtn  && NS::ButtonHovered(g_hostBtn))  { DoNext(); return; }
 
     long hx = 0, hy = 0;
     if (!NS::CursorInWidgetSpace(hx, hy)) return;
@@ -664,6 +679,7 @@ void OnMenuTick(void* menu, void* switcher) {
 
     if (menu != g_menu) {
         g_menu = menu;
+        UnbindChrome();
         g_root = nullptr; g_frame = nullptr; g_list = nullptr; g_status = nullptr; g_scrimW = nullptr;
         g_backBtn = nullptr; g_hostBtn = nullptr;
         g_newGameRow = FramedRow{};

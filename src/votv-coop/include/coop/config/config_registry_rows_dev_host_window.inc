@@ -41,6 +41,11 @@ CFG_FLAG(host_settings_bind_off, "host_settings_bind_off", "dev", false, "VOTVCO
     "The host_window_drill's red arm for 'settings_click': the session settings window's Back and Host buttons and its "
     "selector rows are built without catching their clicks and hovers, so the posted click on the hiding row changes "
     "nothing and the drill says FAIL.")
+CFG_FLAG(host_window_bind_off, "host_window_bind_off", "dev", false, "VOTVCOOP_HOST_WINDOW_BIND_OFF",
+    "The host_window_drill's red arm for every arm that clicks the hosting window (step one): its Back and Next buttons, "
+    "world rows, backup rows, connection cards, mode pills, map row, rules tabs, reset button and rules rows are built "
+    "without catching their clicks and hovers, so the first posted click changes nothing and the drill says FAIL (run "
+    "'green' with it, and drill_cursor on).")
 CFG_INT(host_window_drill_sandbox_map, "host_window_drill_sandbox_map", "dev", -1, -1, 63,
     "VOTVCOOP_HOST_WINDOW_DRILL_SANDBOX_MAP",
     "Drill option (with host_window_drill mode_boot_4 or red_mode_map_off): the index, in the game's list of Sandbox maps "
