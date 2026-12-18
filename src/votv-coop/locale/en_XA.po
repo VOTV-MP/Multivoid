@@ -500,6 +500,9 @@ msgstr "[[Alt+F4 closes the game window, so it cannot be an event key.]]"
 msgid "Always use the relay"
 msgstr "[[Always use the relay]]"
 
+msgid "Always use the relay is on, and this session has no relay server."
+msgstr "[[Always use the relay is on, and this session has no relay server.]]"
+
 msgid "Always use the relay keeps your address from the host and the other players when you JOIN: everything goes through the relay. The server list and the relay still see it, as any internet server does. Open-port games cannot be joined this way, and an Open port game you host shows your address to whoever joins. It applies to your next connection."
 msgstr "[[Always use the relay keeps your address from the host and the other players when you JOIN: everything goes through the relay. The server list and the relay still see it, as any internet server does. Open-port games cannot be joined this way, and an Open port game you host shows your address to whoever joins. It applies to your next connection.]]"
 
@@ -2027,6 +2030,9 @@ msgstr "[[The ban file has entries this version cannot read, so bans made now la
 msgid "The connection fell too far behind and was closed."
 msgstr "[[The connection fell too far behind and was closed.]]"
 
+msgid "The connection to the host could not be set up."
+msgstr "[[The connection to the host could not be set up.]]"
+
 msgid "The connection was lost."
 msgstr "[[The connection was lost.]]"
 
@@ -2130,8 +2136,8 @@ msgstr "[[The host could not send its challenge.]]"
 msgid "The host could not send its world to this machine."
 msgstr "[[The host could not send its world to this machine.]]"
 
-msgid "The host did not answer through the signaling server. It may be offline, or reconnecting -- try again in a minute."
-msgstr "[[The host did not answer through the signaling server. It may be offline, or reconnecting -- try again in a minute.]]"
+msgid "The host did not answer through the server list. It may be offline, or reconnecting -- try again in a minute."
+msgstr "[[The host did not answer through the server list. It may be offline, or reconnecting -- try again in a minute.]]"
 
 msgid "The host does not allow the properties tool"
 msgstr "[[The host does not allow the properties tool]]"
@@ -2272,14 +2278,11 @@ msgstr "[[The rules could not be read from the game.]]"
 msgid "The server is full."
 msgstr "[[The server is full.]]"
 
+msgid "The server list could not reach the host."
+msgstr "[[The server list could not reach the host.]]"
+
 msgid "The server list gave a bad address for this host."
 msgstr "[[The server list gave a bad address for this host.]]"
-
-msgid "The signaling server could not reach the host."
-msgstr "[[The signaling server could not reach the host.]]"
-
-msgid "The transport handshake with the host failed."
-msgstr "[[The transport handshake with the host failed.]]"
 
 msgid "The world clock is not available yet -- enter a world."
 msgstr "[[The world clock is not available yet -- enter a world.]]"
@@ -2315,6 +2318,9 @@ msgstr "[[This board is still being saved.]]"
 msgid "This event can wreck a save, so only a Ctrl combination can be bound to it."
 msgstr "[[This event can wreck a save, so only a Ctrl combination can be bound to it.]]"
 
+msgid "This is an open-port game: joining it shows the host your address. Set Your address to Connect directly when possible to join it."
+msgstr "[[This is an open-port game: joining it shows the host your address. Set Your address to Connect directly when possible to join it.]]"
+
 msgid "This key holds your body skin -- if the winning value is not the one you expect, keep the other line."
 msgstr "[[This key holds your body skin -- if the winning value is not the one you expect, keep the other line.]]"
 
@@ -2325,8 +2331,8 @@ msgstr "[[This launch runs on environment overrides and built-in defaults; the s
 msgid "This machine asked the host for its world a second time in one visit, which this game never does."
 msgstr "[[This machine asked the host for its world a second time in one visit, which this game never does.]]"
 
-msgid "This machine has no working connection to the signaling server, so the host could not be dialled."
-msgstr "[[This machine has no working connection to the signaling server, so the host could not be dialled.]]"
+msgid "This machine has no working connection to the server list, so the host could not be dialled."
+msgstr "[[This machine has no working connection to the server list, so the host could not be dialled.]]"
 
 msgid "This machine sent the host a malformed transfer."
 msgstr "[[This machine sent the host a malformed transfer.]]"
@@ -2702,6 +2708,9 @@ msgstr "[[You were sent to the crematorium.]]"
 msgid "Your address"
 msgstr "[[Your address]]"
 
+msgid "Your address in multivoid.ini (net.ice) is neither all nor relay, so internet sessions are refused until it is set in Settings > Multiplayer > Your address."
+msgstr "[[Your address in multivoid.ini (net.ice) is neither all nor relay, so internet sessions are refused until it is set in Settings > Multiplayer > Your address.]]"
+
 #, c-format
 msgid "Your body skin (%s) could not be saved to multivoid.ini this launch -- it is temporary for this session. Fix whatever keeps the file from being read or saved (a lock from an editor or antivirus, permissions, or a file saved as UTF-16); nothing is lost once a launch can save again."
 msgstr "[[Your body skin (%s) could not be saved to multivoid.ini this launch -- it is temporary for this session. Fix whatever keeps the file from being read or saved (a lock from an editor or antivirus, permissions, or a file saved as UTF-16); nothing is lost once a launch can save again.]]"
@@ -2742,15 +2751,6 @@ msgstr "[[Your name]]"
 #, c-format
 msgid "Your name: %s"
 msgstr "[[Your name: %s]]"
-
-msgid "Your net.ice setting could not be read as all or relay. Set it to one of them in multivoid.ini, or make the file readable."
-msgstr "[[Your net.ice setting could not be read as all or relay. Set it to one of them in multivoid.ini, or make the file readable.]]"
-
-msgid "Your net.ice=relay allows only a relayed connection, and this session has no relay server."
-msgstr "[[Your net.ice=relay allows only a relayed connection, and this session has no relay server.]]"
-
-msgid "Your net.ice=relay keeps your address from other players, and a direct connection would show it to the host. Join a lobby that is not direct, or remove net.ice from multivoid.ini."
-msgstr "[[Your net.ice=relay keeps your address from other players, and a direct connection would show it to the host. Join a lobby that is not direct, or remove net.ice from multivoid.ini.]]"
 
 msgid "Your own pictures are not shared: pick one from the host's."
 msgstr "[[Your own pictures are not shared: pick one from the host's.]]"

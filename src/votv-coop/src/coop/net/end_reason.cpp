@@ -42,8 +42,8 @@ constexpr Row kRows[] = {
     {EndReason::CouldNotSendProof,   {"MV-J16", L10N_MARK("Could not send the identity proof to the host.")}},
     {EndReason::ClientBacklogFatal,  {"MV-J17", L10N_MARK("The connection fell too far behind and was closed.")}},
     {EndReason::LeftSession,         {"MV-J18", L10N_MARK("Left the session.")}},
-    {EndReason::RendezvousUnreachable, {"MV-J19", L10N_MARK("This machine has no working connection to the signaling server, so the host could not be dialled.")}},
-    {EndReason::NoRendezvousAnswer,    {"MV-J20", L10N_MARK("The host did not answer through the signaling server. It may be offline, or reconnecting -- try again in a minute.")}},
+    {EndReason::RendezvousUnreachable, {"MV-J19", L10N_MARK("This machine has no working connection to the server list, so the host could not be dialled.")}},
+    {EndReason::NoRendezvousAnswer,    {"MV-J20", L10N_MARK("The host did not answer through the server list. It may be offline, or reconnecting -- try again in a minute.")}},
     {EndReason::HostWorldNotPrepared,  {"MV-J21", L10N_MARK("The host never finished preparing its world for you.")}},
     {EndReason::WorldDownloadStalled,  {"MV-J22", L10N_MARK("The download of the host's world stopped part way through.")}},
     {EndReason::HostWorldNotSent,      {"MV-J23", L10N_MARK("The host stopped sending the world it owed, or the connection stopped delivering it.")}},
@@ -51,9 +51,9 @@ constexpr Row kRows[] = {
     {EndReason::WorldUnusable,         {"MV-J25", L10N_MARK("The host's world arrived damaged and could not be used.")}},
     {EndReason::ProfileNotSent,        {"MV-J26", L10N_MARK("The host never sent your inventory.")}},
     {EndReason::WorldNeverSettled,     {"MV-J27", L10N_MARK("Your game loaded the world but never finished settling into it.")}},
-    {EndReason::IcePolicyUnreadable,   {"MV-J28", L10N_MARK("Your net.ice setting could not be read as all or relay. Set it to one of them in multivoid.ini, or make the file readable.")}},
-    {EndReason::RelayWithoutServer,    {"MV-J29", L10N_MARK("Your net.ice=relay allows only a relayed connection, and this session has no relay server.")}},
-    {EndReason::RelayRefusesDirect,    {"MV-J30", L10N_MARK("Your net.ice=relay keeps your address from other players, and a direct connection would show it to the host. Join a lobby that is not direct, or remove net.ice from multivoid.ini.")}},
+    {EndReason::IcePolicyUnreadable,   {"MV-J28", L10N_MARK("Your address in multivoid.ini (net.ice) is neither all nor relay, so internet sessions are refused until it is set in Settings > Multiplayer > Your address.")}},
+    {EndReason::RelayWithoutServer,    {"MV-J29", L10N_MARK("Always use the relay is on, and this session has no relay server.")}},
+    {EndReason::RelayRefusesDirect,    {"MV-J30", L10N_MARK("This is an open-port game: joining it shows the host your address. Set Your address to Connect directly when possible to join it.")}},
     {EndReason::WorldNotLeft,          {"MV-J31", L10N_MARK("Your game could not leave this world for the main menu.")}},
     {EndReason::ScriptHooksUnavailable, {"MV-J32", L10N_MARK("Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version.")}},
     // H -- the host decided
@@ -99,8 +99,8 @@ constexpr Row kRows[] = {
     // T -- the transport decided
     {EndReason::Timeout,            {"MV-T01", L10N_MARK("No answer from the host.")}},
     {EndReason::NoRoute,            {"MV-T02", L10N_MARK("No route to the host through its firewall or router.")}},
-    {EndReason::Rendezvous,         {"MV-T03", L10N_MARK("The signaling server could not reach the host.")}},
-    {EndReason::TransportHandshake, {"MV-T04", L10N_MARK("The transport handshake with the host failed.")}},
+    {EndReason::Rendezvous,         {"MV-T03", L10N_MARK("The server list could not reach the host.")}},
+    {EndReason::TransportHandshake, {"MV-T04", L10N_MARK("The connection to the host could not be set up.")}},
     {EndReason::LinkLost,           {"MV-T05", L10N_MARK("The connection was lost.")}},
 };
 

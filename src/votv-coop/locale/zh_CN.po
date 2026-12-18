@@ -817,9 +817,6 @@ msgstr ""
 msgid "The host could not send its challenge."
 msgstr ""
 
-msgid "The host did not answer through the signaling server. It may be offline, or reconnecting -- try again in a minute."
-msgstr ""
-
 msgid "The host ended the session."
 msgstr ""
 
@@ -880,12 +877,6 @@ msgstr ""
 msgid "The server list gave a bad address for this host."
 msgstr ""
 
-msgid "The signaling server could not reach the host."
-msgstr ""
-
-msgid "The transport handshake with the host failed."
-msgstr ""
-
 msgid "Their identity is not proved yet."
 msgstr ""
 
@@ -894,9 +885,6 @@ msgstr ""
 
 #, c-format
 msgid "This launch runs on environment overrides and built-in defaults; the settings that refuse instead of falling back (%s) refuse what they govern until the file can be read."
-msgstr ""
-
-msgid "This machine has no working connection to the signaling server, so the host could not be dialled."
 msgstr ""
 
 msgid ""
@@ -1090,15 +1078,6 @@ msgstr "你的名字"
 
 #, c-format
 msgid "Your name: %s"
-msgstr ""
-
-msgid "Your net.ice setting could not be read as all or relay. Set it to one of them in multivoid.ini, or make the file readable."
-msgstr ""
-
-msgid "Your net.ice=relay allows only a relayed connection, and this session has no relay server."
-msgstr ""
-
-msgid "Your net.ice=relay keeps your address from other players, and a direct connection would show it to the host. Join a lobby that is not direct, or remove net.ice from multivoid.ini."
 msgstr ""
 
 #, c-format

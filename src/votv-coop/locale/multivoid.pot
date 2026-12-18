@@ -624,6 +624,10 @@ msgstr ""
 msgid "Always use the relay"
 msgstr ""
 
+#: src/coop/net/end_reason.cpp
+msgid "Always use the relay is on, and this session has no relay server."
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Always use the relay keeps your address from the host and the other players when you JOIN: everything goes through the relay. The server list and the relay still see it, as any internet server does. Open-port games cannot be joined this way, and an Open port game you host shows your address to whoever joins. It applies to your next connection."
 msgstr ""
@@ -2614,6 +2618,10 @@ msgid "The connection fell too far behind and was closed."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
+msgid "The connection to the host could not be set up."
+msgstr ""
+
+#: src/coop/net/end_reason.cpp
 msgid "The connection was lost."
 msgstr ""
 
@@ -2751,7 +2759,7 @@ msgid "The host could not send its world to this machine."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
-msgid "The host did not answer through the signaling server. It may be offline, or reconnecting -- try again in a minute."
+msgid "The host did not answer through the server list. It may be offline, or reconnecting -- try again in a minute."
 msgstr ""
 
 #: src/coop/props/prop_tool_flags.cpp
@@ -2940,15 +2948,11 @@ msgid "The server is full."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
+msgid "The server list could not reach the host."
+msgstr ""
+
+#: src/coop/net/end_reason.cpp
 msgid "The server list gave a bad address for this host."
-msgstr ""
-
-#: src/coop/net/end_reason.cpp
-msgid "The signaling server could not reach the host."
-msgstr ""
-
-#: src/coop/net/end_reason.cpp
-msgid "The transport handshake with the host failed."
 msgstr ""
 
 #: src/ui/cheat_world_pane.cpp
@@ -2995,6 +2999,10 @@ msgstr ""
 msgid "This event can wreck a save, so only a Ctrl combination can be bound to it."
 msgstr ""
 
+#: src/coop/net/end_reason.cpp
+msgid "This is an open-port game: joining it shows the host your address. Set Your address to Connect directly when possible to join it."
+msgstr ""
+
 #: src/ui/config_review_panel.cpp
 msgid "This key holds your body skin -- if the winning value is not the one you expect, keep the other line."
 msgstr ""
@@ -3009,7 +3017,7 @@ msgid "This machine asked the host for its world a second time in one visit, whi
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
-msgid "This machine has no working connection to the signaling server, so the host could not be dialled."
+msgid "This machine has no working connection to the server list, so the host could not be dialled."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
@@ -3494,6 +3502,10 @@ msgstr ""
 msgid "Your address"
 msgstr ""
 
+#: src/coop/net/end_reason.cpp
+msgid "Your address in multivoid.ini (net.ice) is neither all nor relay, so internet sessions are refused until it is set in Settings > Multiplayer > Your address."
+msgstr ""
+
 #: src/ui/config_review_panel.cpp
 #, c-format
 msgid "Your body skin (%s) could not be saved to multivoid.ini this launch -- it is temporary for this session. Fix whatever keeps the file from being read or saved (a lock from an editor or antivirus, permissions, or a file saved as UTF-16); nothing is lost once a launch can save again."
@@ -3546,18 +3558,6 @@ msgstr ""
 #: src/ui/server_browser_panels.cpp
 #, c-format
 msgid "Your name: %s"
-msgstr ""
-
-#: src/coop/net/end_reason.cpp
-msgid "Your net.ice setting could not be read as all or relay. Set it to one of them in multivoid.ini, or make the file readable."
-msgstr ""
-
-#: src/coop/net/end_reason.cpp
-msgid "Your net.ice=relay allows only a relayed connection, and this session has no relay server."
-msgstr ""
-
-#: src/coop/net/end_reason.cpp
-msgid "Your net.ice=relay keeps your address from other players, and a direct connection would show it to the host. Join a lobby that is not direct, or remove net.ice from multivoid.ini."
 msgstr ""
 
 #: src/coop/object_content/kinds/custom_picture_names.cpp
