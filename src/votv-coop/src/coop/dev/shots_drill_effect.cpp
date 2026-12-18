@@ -57,7 +57,12 @@ bool FindPropTarget(const Spec& sp, Vec& aim, uint32_t& eid) {
 
 // What an effect arm's own use did on this client, read when the host is done: its own effect was refused once per use (counted
 // per row), and the mirror of the target holds none of the row's component. Null when sound, else the FAIL's text.
+// The kavotia's and the Igetis's arm: the shooter drew the beam its cancelled body would have drawn, once a shot, on its own gun.
 const char* EffectShooterFault(const Spec& sp, const SH::LaneCounters& now, const SH::LaneCounters& base, char* text, size_t n) {
+    if ((sp.arm == Arm::Kavotia || sp.arm == Arm::Igetis) && now.beamsOwn - base.beamsOwn != static_cast<uint64_t>(sp.shots)) {
+        std::snprintf(text, n, "the shooter drew %llu beam(s) on its own gun for %d shot(s)", U(now.beamsOwn - base.beamsOwn), sp.shots);
+        return text;
+    }
     const SH::Row* row = SH::FindRow(sp.rowId);
     if (!row || row->hosted != SH::HostedMode::Effect || !row->effect || sp.refuses || sp.rowId >= SH::kRowIdSpace) return nullptr;
     const uint64_t refused = now.effectRefusedBy[sp.rowId] - base.effectRefusedBy[sp.rowId];
@@ -76,7 +81,12 @@ const char* EffectShooterFault(const Spec& sp, const SH::LaneCounters& now, cons
 
 // An effect row with a look (the zero-g gun's): the look follows the cue on the one stream, and the copy takes the emitter alone,
 // never the component (a copy follows the host's stream).
+// The kavotia's and the Igetis's arm: the watcher draws the beam on the shooter's hand mirror, once a cue; its cues are all played.
 LookState EffectLookCheck(const Spec& sp, const SH::LaneCounters& c, const SH::LaneCounters& b, char* text, size_t n) {
+    if ((sp.arm == Arm::Kavotia || sp.arm == Arm::Igetis) && c.beamsMirror - b.beamsMirror != static_cast<uint64_t>(sp.shots)) {
+        std::snprintf(text, n, "%llu beam(s) were drawn on the shooter's mirror for %d shot(s)", U(c.beamsMirror - b.beamsMirror), sp.shots);
+        return LookState::Fail;
+    }
     const SH::Row* effectRow = SH::FindRow(sp.rowId);
     if (!effectRow || effectRow->hosted != SH::HostedMode::Effect || !effectRow->effect || !effectRow->effect->lookEmitter)
         return LookState::Ok;
