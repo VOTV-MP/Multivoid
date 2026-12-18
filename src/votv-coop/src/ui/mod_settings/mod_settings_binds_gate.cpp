@@ -247,7 +247,7 @@ G g_g[] = {
 // our rows.
 const char* WatchMissing() {
     for (const G& g : g_g)
-        if (!g.registered || !sg::NameWatchSettled(g.row, g.tag) || !sg::NameWatchLive(g.row, g.tag)) return g.label;
+        if (!g.registered || !sg::NameWatchLive(g.row, g.tag)) return g.label;
     return nullptr;
 }
 
@@ -257,15 +257,20 @@ GateState DriveGate(const char** deadWhich) {
     if (!g_listening) g_listening = ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
     bool pending = !g_listening;
     for (G& g : g_g) {
-        if (!g.registered) g.registered = sg::WatchName(g.row, g.tag, g.pre, g.post);
-        if (!g.registered) pending = true;
-    }
-    sg::ResolvePendingNames();
-    for (const G& g : g_g) {
-        if (!g.registered) continue;
-        if (!sg::NameWatchSettled(g.row, g.tag)) {
+        if (g.registered) continue;
+        // WatchName settles at the call: a refusal is final, except a gate not installed yet, the one a later call mends.
+        if (!sg::IsInstalled()) {
             pending = true;
-        } else if (!sg::NameWatchLive(g.row, g.tag)) {
+            continue;
+        }
+        g.registered = sg::WatchName(g.row, g.tag, g.pre, g.post);
+        if (!g.registered) {
+            *deadWhich = g.label;
+            return GateState::Dead;
+        }
+    }
+    for (const G& g : g_g) {
+        if (g.registered && !sg::NameWatchLive(g.row, g.tag)) {
             *deadWhich = g.label;
             return GateState::Dead;
         }

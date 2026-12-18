@@ -120,6 +120,7 @@ struct G {
     sg::PostFn                      post;
     const char*                     label;
     bool                            registered = false;
+    bool                            asked      = false;   // a refusal is final: asked once
 };
 
 G g_g[] = {
@@ -147,13 +148,13 @@ Pace Arm() {
         g_hold = true;
         sg::Acquire(kHold);
     }
-    bool pending = false;
+    // WatchName settles at the call; only a gate not installed yet is worth asking again.
+    if (!sg::IsInstalled()) return Pace::Wait;
     for (G& g : g_g)
-        if (!g.registered) g.registered = sg::WatchName(g.row, g.tag, g.pre, g.post);
-    sg::ResolvePendingNames();
-    for (const G& g : g_g)
-        if (g.registered && !sg::NameWatchSettled(g.row, g.tag)) pending = true;
-    if (pending) return Pace::Wait;
+        if (!g.asked) {
+            g.asked      = true;
+            g.registered = sg::WatchName(g.row, g.tag, g.pre, g.post);
+        }
     if (!g_said) {
         g_said = true;
         for (const G& g : g_g) {
