@@ -223,6 +223,7 @@ inline constexpr size_t UButtonSlot_VAlign  = 0x0049;         // TEnumAsByte<EVe
 inline constexpr size_t UButton_WidgetStyle = 0x0128;          // FButtonStyle (size 0x278). UMG.hpp:287
 inline constexpr size_t UButton_ColorAndOpacity = 0x03A0;      // FLinearColor. UMG.hpp:288
 inline constexpr size_t UButton_BackgroundColor = 0x03B0;      // FLinearColor. UMG.hpp:289
+inline constexpr size_t UButton_IsFocusable = 0x03C3;          // bool, no setter function. UMG.hpp:293
 inline constexpr size_t FButtonStyle_Size = 0x278;             // clone size for the button-style copy (matches NEW GAME)
 // The two FMargins between the four brushes (ending at 0x228) and the first FSlateSound (0x248), 0x10 each; from the layout.
 inline constexpr size_t FButtonStyle_NormalPadding  = 0x228;

@@ -223,6 +223,8 @@ bool WrapFlat(void* button, void* content) {
     if (!button || !content || !SetContent(button, content)) return false;
     auto* b = reinterpret_cast<uint8_t*>(button);
     *reinterpret_cast<FLinearColor*>(b + P::off::UButton_BackgroundColor) = FLinearColor{0.f, 0.f, 0.f, 0.f};
+    // A click on a row must not take the keyboard from a text box, and Space or Enter must not press the row again.
+    *(b + P::off::UButton_IsFocusable) = 0;
     std::memset(b + P::off::UButton_WidgetStyle + P::off::FButtonStyle_NormalPadding, 0, 2 * sizeof(float) * 4);
     // SetContent created the UButtonSlot, whose defaults centre and pad the content: Fill both ways, no padding.
     auto* slot = *reinterpret_cast<uint8_t**>(reinterpret_cast<uint8_t*>(content) + P::off::UWidget_Slot);

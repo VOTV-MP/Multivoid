@@ -82,7 +82,8 @@ void CloneButtonStyle(void* dstButton, void* srcButton);
 
 // A UButton made a bare hit area around `content` (already attached to nothing else): the button draws nothing of its
 // own (background tint alpha 0, no style padding), the content fills it with no slot padding, and the click, hover and
-// unhover events of the whole area are the button's. Written before the button is first built by Slate, as the style
+// unhover events of the whole area are the button's. It is not focusable (a click on it leaves the keyboard where it was, and
+// Space or Enter never press it). Written before the button is first built by Slate, as the style
 // clone is. False when either is null or SetContent refused.
 bool WrapFlat(void* button, void* content);
 
