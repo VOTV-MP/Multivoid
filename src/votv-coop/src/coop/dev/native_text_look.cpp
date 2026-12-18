@@ -12,6 +12,7 @@
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/object_spawn.h"
 #include "ue_wrap/engine/text_box_style.h"
 #include "ue_wrap/engine/umg_build.h"
 
@@ -29,6 +30,7 @@ namespace {
 
 namespace R  = ue_wrap::reflection;
 namespace E  = ue_wrap::engine;
+namespace OS = ue_wrap::object_spawn;
 namespace U  = ue_wrap::umg;
 namespace FT = ue_wrap::ftext_utils;
 namespace P  = ue_wrap::profile;
@@ -200,7 +202,7 @@ bool SetBoxText(void* box, const wchar_t* fn, const wchar_t* value) {
 // A box on the panel with the hint and value of the browser's address field. A style is written before the box is
 // attached, since UMG bakes WidgetStyle into the Slate widget when it attaches.
 void* SpawnBox(void* panel, void* cls, void* donor, TS::CopyStats* stats) {
-    void* box = E::SpawnUObject(cls, panel);
+    void* box = OS::SpawnObject(cls, panel);
     if (!box) return nullptr;
     if (donor) TS::CopyTextBoxStyle(box, donor, stats);
     if (!U::AddChild(panel, box)) return nullptr;

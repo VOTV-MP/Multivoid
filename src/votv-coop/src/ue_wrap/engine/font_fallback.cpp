@@ -12,7 +12,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/safe_read.h"
-#include "ue_wrap/engine/engine_widget.h"
+#include "ue_wrap/engine/object_spawn.h"
 #include "ue_wrap/world/world_singleton.h"
 
 #include <windows.h>
@@ -32,7 +32,6 @@ namespace ue_wrap::font_fallback {
 namespace {
 
 namespace R  = ue_wrap::reflection;
-namespace E  = ue_wrap::engine;
 namespace SR = ue_wrap::save_record;
 
 // The reflected layout the font is written to, from the engine's header dump (UFont, FCompositeFont, FCompositeSubFont,
@@ -328,7 +327,7 @@ enum class Outcome { Built, Refused, Retry };
 Outcome BuildFont(void* base, void* outer, void*& built, int& ours, int& copied, std::string& why) {
     built = nullptr;
     void* const cls = R::FindClass(L"Font");
-    void* const font = cls ? E::SpawnUObject(cls, outer) : nullptr;
+    void* const font = cls ? ue_wrap::object_spawn::SpawnObject(cls, outer) : nullptr;
     if (!font) { why = "SpawnObject returned no UFont"; return Outcome::Retry; }
     auto* const f = static_cast<uint8_t*>(font);
     const auto* const src = static_cast<const uint8_t*>(base);

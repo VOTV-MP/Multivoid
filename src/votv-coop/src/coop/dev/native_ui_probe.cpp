@@ -18,6 +18,7 @@
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/object_spawn.h"
 #include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/facts/function_row.h"
 
@@ -34,6 +35,7 @@ namespace {
 namespace R   = ue_wrap::reflection;
 namespace GT  = ue_wrap::game_thread;
 namespace E   = ue_wrap::engine;
+namespace OS  = ue_wrap::object_spawn;
 namespace P   = ue_wrap::profile;
 namespace WID = ue_wrap::world_identity;
 
@@ -479,14 +481,14 @@ void Rung1Begin(void* menu) {
     }
     // Outered to the switcher. The Outer does not root it (the panel's Slots array does); it keeps
     // the lifetime question in one place.
-    void* root = E::SpawnUObject(R::FindClass(P::name::UserWidgetClass), g_switcher);
-    void* tree = root ? E::SpawnUObject(R::FindClass(P::name::WidgetTreeClass), root) : nullptr;
+    void* root = OS::SpawnObject(R::FindClass(P::name::UserWidgetClass), g_switcher);
+    void* tree = root ? OS::SpawnObject(R::FindClass(P::name::WidgetTreeClass), root) : nullptr;
     // The root is a UOverlay, the browser's real shape (a scrim image and content), so a deeper
     // hand-built tree failing to lay out is itself the finding.
-    void* ovl  = tree ? E::SpawnUObject(R::FindClass(L"Overlay"), tree) : nullptr;
-    void* sbox = ovl ? E::SpawnUObject(R::FindClass(L"SizeBox"), ovl) : nullptr;
-    void* img  = sbox ? E::SpawnUObject(R::FindClass(L"Image"), sbox) : nullptr;
-    void* txt  = ovl ? E::SpawnUObject(R::FindClass(P::name::TextBlockClass), ovl) : nullptr;
+    void* ovl  = tree ? OS::SpawnObject(R::FindClass(L"Overlay"), tree) : nullptr;
+    void* sbox = ovl ? OS::SpawnObject(R::FindClass(L"SizeBox"), ovl) : nullptr;
+    void* img  = sbox ? OS::SpawnObject(R::FindClass(L"Image"), sbox) : nullptr;
+    void* txt  = ovl ? OS::SpawnObject(R::FindClass(P::name::TextBlockClass), ovl) : nullptr;
     if (!root || !tree || !ovl || !sbox || !img || !txt) {
         UE_LOGE("[native_ui_probe] RUNG1/2 SpawnObject failed (root=%p tree=%p overlay=%p "
                 "sizeBox=%p image=%p txt=%p)", root, tree, ovl, sbox, img, txt);

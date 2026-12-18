@@ -12,6 +12,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/object_spawn.h"
 #include "ue_wrap/engine/umg_build.h"
 
 #include <windows.h>   // POINT
@@ -102,7 +103,7 @@ void* DonorChild(void* userWidget, const wchar_t* name) {
 
 void* Spawn(const wchar_t* cls, void* outer) {
     void* k = R::FindClass(cls);
-    return k ? E::SpawnUObject(k, outer) : nullptr;
+    return k ? ue_wrap::object_spawn::SpawnObject(k, outer) : nullptr;
 }
 
 // One styled UTextBlock in `panel`, with an optional horizontal-box fill weight (0 = auto-size).

@@ -21,12 +21,6 @@ bool SpawnScreenTextWidget(void* outer, int zOrder, FVector2D alignment, FVector
                            int justify, int fontSize, const FLinearColor& color,
                            void** outRoot, void** outText);
 
-// NewObject by class: the reflected UGameplayStatics::SpawnObject(objectClass, Outer), the one way
-// this mod mints a UObject. `outer` must keep the result reachable: a widget's Outer does not root
-// it, a panel's `Slots` UPROPERTY does, so an unattached widget is collectable at the next GC.
-// nullptr until SpawnObject resolves. Game thread.
-void* SpawnUObject(void* objectClass, void* outer);
-
 // Set a UTextBlock's text (Conv_StringToText, then SetText). `ownInput` marks text the player typed
 // (a text field's value and caret), which the sink observer never sees. Game thread.
 bool SetWidgetText(void* textBlock, const wchar_t* text, bool ownInput = false);

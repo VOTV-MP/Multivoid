@@ -18,9 +18,9 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
-#include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/gvas_meta.h"
 #include "ue_wrap/engine/image_header.h"
+#include "ue_wrap/engine/object_spawn.h"
 #include "ue_wrap/engine/save_browser.h"
 #include "ue_wrap/engine/save_to_slot_hook.h"
 #include "ue_wrap/engine/umg_build.h"
@@ -186,7 +186,7 @@ bool CheckImageHeader() {
 // SetImageTexture on a scratch UImage that is created, read back and released here: the brush must show the texture.
 // The image is pinned while it is judged and unrooted on return, so the collector frees it; it is never attached.
 bool CheckSetImageTexture(void* texture) {
-    ue_wrap::GcPin image(ue_wrap::engine::SpawnUObject(R::FindClass(L"Image"), ue_wrap::world_singleton::GameInstance()));
+    ue_wrap::GcPin image(ue_wrap::object_spawn::SpawnObject(R::FindClass(L"Image"), ue_wrap::world_singleton::GameInstance()));
     if (!image.Held()) {
         RV::Say(kTag, RV::Outcome::Invalid, "no scratch UImage could be made to call SetImageTexture on");
         return false;

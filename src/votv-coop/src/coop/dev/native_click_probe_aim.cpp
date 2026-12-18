@@ -18,6 +18,7 @@
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/object_spawn.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_click.h"
 
@@ -34,6 +35,7 @@ namespace {
 
 namespace R  = ue_wrap::reflection;
 namespace E  = ue_wrap::engine;
+namespace OS = ue_wrap::object_spawn;
 namespace U  = ue_wrap::umg;
 namespace P  = ue_wrap::profile;
 namespace PC = coop::dev::posted_click;
@@ -268,8 +270,8 @@ bool Begin(void* panel, const char** why) {
     g_why = "";
     void* boxCls = R::FindClass(L"SizeBox");
     void* btnCls = R::FindClass(L"Button");
-    g_box = boxCls ? E::SpawnUObject(boxCls, panel) : nullptr;
-    g_btn = btnCls ? E::SpawnUObject(btnCls, panel) : nullptr;
+    g_box = boxCls ? OS::SpawnObject(boxCls, panel) : nullptr;
+    g_btn = btnCls ? OS::SpawnObject(btnCls, panel) : nullptr;
     if (!g_box || !g_btn) { *why = "the size box or the button would not spawn"; return false; }
     U::SetSizeBoxWidth(g_box, kBtnUnits);
     U::SetSizeBoxHeight(g_box, kBtnUnits);

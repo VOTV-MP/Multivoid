@@ -33,6 +33,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/object_spawn.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_click.h"
 #include "ue_wrap/facts/function_row.h"
@@ -46,6 +47,7 @@ namespace {
 
 namespace R  = ue_wrap::reflection;
 namespace E  = ue_wrap::engine;
+namespace OS = ue_wrap::object_spawn;
 namespace U  = ue_wrap::umg;
 namespace F  = ue_wrap::facts;
 namespace GT = ue_wrap::game_thread;
@@ -351,8 +353,8 @@ bool BuildWidget(void* panel, const char** why) {
     if (ButtonWidget()) {
         void* btnCls = R::FindClass(L"Button");
         void* txtCls = R::FindClass(L"TextBlock");
-        g_widget = btnCls ? E::SpawnUObject(btnCls, panel) : nullptr;
-        void* txt = txtCls ? E::SpawnUObject(txtCls, panel) : nullptr;
+        g_widget = btnCls ? OS::SpawnObject(btnCls, panel) : nullptr;
+        void* txt = txtCls ? OS::SpawnObject(txtCls, panel) : nullptr;
         if (!g_widget || !txt) { *why = "the button or its text block would not spawn"; return false; }
         // The text block gives the button a size; a button with no child lays out to nothing.
         if (!E::SetWidgetText(txt, L"click") || !U::SetContent(g_widget, txt)) {
@@ -361,7 +363,7 @@ bool BuildWidget(void* panel, const char** why) {
         }
     } else {
         void* cls = R::FindClass(L"EditableTextBox");
-        g_widget = cls ? E::SpawnUObject(cls, panel) : nullptr;
+        g_widget = cls ? OS::SpawnObject(cls, panel) : nullptr;
         if (!g_widget) { *why = "the text box would not spawn"; return false; }
         SetHint(g_widget, L"Enter an address [IP:Port]");
     }

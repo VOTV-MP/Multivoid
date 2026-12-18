@@ -12,6 +12,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/object_spawn.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/facts/function_row.h"
 
@@ -26,6 +27,7 @@ namespace {
 
 namespace R  = ue_wrap::reflection;
 namespace E  = ue_wrap::engine;
+namespace OS = ue_wrap::object_spawn;
 namespace U  = ue_wrap::umg;
 namespace FT = ue_wrap::ftext_utils;
 
@@ -362,7 +364,7 @@ void Tick(void* panel) {
             if (!panel) return;
             const Rung& r = kRungs[Cur()];
             void* cls = R::FindClass(L"EditableTextBox");
-            g_box = cls ? E::SpawnUObject(cls, panel) : nullptr;
+            g_box = cls ? OS::SpawnObject(cls, panel) : nullptr;
             if (!g_box || !U::AddChild(panel, g_box)) {
                 RungInvalid(g_box ? "the box would not attach to the panel"
                                   : "the box would not spawn");
