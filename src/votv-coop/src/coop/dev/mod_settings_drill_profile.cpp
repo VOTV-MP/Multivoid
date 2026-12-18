@@ -120,6 +120,7 @@ uint64_t    g_stepMs = 0;
 uint64_t    g_holdUntil = 0;
 uint64_t    g_progressMs = 0;          // the bake's last progress
 size_t      g_lastPending = SIZE_MAX;
+size_t      g_lastUnknown = SIZE_MAX;
 PC::Aim     g_aim;
 bool        g_scrolled = false;
 bool        g_classChecked = false;
@@ -201,6 +202,34 @@ std::vector<std::string> UsableSkins() {
     for (const coop::skins::SkinEntry& e : coop::skins::Entries())
         if (coop::skins::UsabilityOf(e.name) == coop::skins::Usable::Yes) out.push_back(e.name);
     return out;
+}
+
+// What the engine has said of the catalog's skins, and how many the baker has been asked about (any state but Unknown).
+struct Verdicts {
+    size_t unknown = 0, yes = 0, no = 0, asked = 0;
+};
+
+Verdicts CountVerdicts() {
+    Verdicts v;
+    for (const coop::skins::SkinEntry& e : coop::skins::Entries()) {
+        switch (coop::skins::UsabilityOf(e.name)) {
+        case coop::skins::Usable::Unknown: ++v.unknown; break;
+        case coop::skins::Usable::Yes:     ++v.yes; break;
+        case coop::skins::Usable::No:      ++v.no; break;
+        }
+        if (ST::StateOf(e.name) != ST::State::Unknown) ++v.asked;
+    }
+    return v;
+}
+
+// The bake's stall, said with what could cause it: whether the section reads as on screen (the only time it asks for verdicts and
+// pictures), the verdict counts, and how many names the baker was ever asked about.
+void SayBakeCause(const char* what, const Verdicts& v, size_t pending) {
+    FinishF(RV::Outcome::Invalid,
+            "%s: the section reads %s on screen; verdicts Unknown %zu, Yes %zu, No %zu; "
+            "the baker was %s (%zu names asked, %zu pictures pending)",
+            what, MS::ProfileShown() ? "as" : "as NOT", v.unknown, v.yes, v.no,
+            v.asked ? "asked with a non-empty list" : "NEVER asked", v.asked, pending);
 }
 
 // The catalog's verdicts are in, every usable skin's picture is Ready or Failed and nothing is queued. False while it is not.
@@ -483,14 +512,21 @@ void Tick() {
     }
 
     case Step::WaitBake: {
-        // Progress is a picture finished: the stall bound runs from the last one, so a long catalog is not cut short and a stuck one is.
+        // Progress is a picture finished or a verdict given: the stall bound runs from the last, so a long catalog is not cut short and
+        // a stuck one is. When every verdict is in and none is Yes, nothing left can change the bake: said at once.
         const size_t pending = ST::Pending();
-        if (pending != g_lastPending) {
+        const Verdicts v = CountVerdicts();
+        if (v.unknown == 0 && v.yes == 0) {
+            SayBakeCause("no skin of the catalog is usable", v, pending);
+            return;
+        }
+        if (pending != g_lastPending || v.unknown != g_lastUnknown) {
             g_lastPending = pending;
+            g_lastUnknown = v.unknown;
             g_progressMs = ::GetTickCount64();
         }
         if (::GetTickCount64() - g_progressMs > kBakeStallMs) {
-            FinishF(RV::Outcome::Invalid, "the bake stalled with %zu pictures pending", pending);
+            SayBakeCause("the bake stalled", v, pending);
             return;
         }
         if (BakeSettled()) JudgeBake();
