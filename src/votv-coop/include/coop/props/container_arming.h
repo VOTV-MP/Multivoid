@@ -19,7 +19,8 @@ namespace coop::net { class Session; }
 
 namespace coop::props::container_arming {
 
-// The session's start: the host installs its hook when PrimitiveComponent is listed (a class_ready group, from a posted task).
+// The session's start: the hook is installed when PrimitiveComponent is listed (a class_ready group, from a posted task),
+// whatever the role; it acts on a host only, tested at each call.
 void Install(coop::net::Session* session);
 void OnDisconnect();
 
