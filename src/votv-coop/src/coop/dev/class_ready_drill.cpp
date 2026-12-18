@@ -3,15 +3,20 @@
 // The host CAUSES the event it judges. The class it waits for comes from the game's asset registry (the prop Blueprints under
 // /Game/objects/, class_resolve::RegistryClassNames) and is one the object index does not list: such a class is unloaded, and
 // the engine's load-class call through class_resolve (Load::Immediate, the same call the class-resolve autotest makes) is what
-// loads it. The drill registers its callback with class_ready BEFORE the load, so the callback can only come from the index
+// loads it. The drill watches the class with class_ready BEFORE the load, so the ready call can only come from the index
 // announcing the new class loaded, never from the immediate call a loaded class gets.
 //
-// The verdict, decided on events:
-//   PASS     the callback came after the load, with the class the load returned.
-//   FAIL     the load returned a loaded class and the callback did not come by the next drain (the drill drains the index
+// The verdict of the load arm, decided on events:
+//   PASS     the ready call came after the load, with the class the load returned.
+//   FAIL     the load returned a loaded class and the ready call did not come by the next drain (the drill drains the index
 //            itself, after the load), or came with another class: "the class loaded and nobody was told".
 //   INVALID  nothing was measured: the world never readied, the registry is unreachable or holds no unloaded prop class, class_ready
-//            refused the entry, or none of the candidates loaded. A time bound only says this.
+//            refused the watch, or none of the candidates loaded. A time bound only says this.
+//
+// The unload arm loads a class the same way, watches it as a group, then lets the engine unload it: the engine's own purge
+// (ForceGarbageCollection, KismetSystemLibrary::CollectGarbage) is called until the index unlists the class. PASS when the group's
+// gone function ran once for that unlisting; FAIL when the class was unlisted and gone never ran (the red arm,
+// class_ready_gone_off, suppresses it); INVALID when the engine never unloaded the class, or it did not load.
 
 #include "coop/dev/class_ready_drill.h"
 
@@ -26,6 +31,7 @@
 #include "ue_wrap/core/class_resolve.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
+#include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_save.h"
 #include "ue_wrap/engine/world_identity.h"
 
@@ -47,15 +53,18 @@ namespace WI = ue_wrap::world_identity;
 using coop::rig_verdict::Outcome;
 
 constexpr const char* kTag = "classready";
+constexpr const char* kUnloadTag = "classready-unload";
 constexpr uint64_t    kBoundMs = 300000;   // a world that never readies says INVALID after this; never a pass or a fail
+constexpr uint64_t    kUnloadBoundMs = 120000;  // an engine that never unloads the class says INVALID after this
+constexpr uint64_t    kGcEveryMs = 2000;   // the purge is asked again this often while the class stays listed
 constexpr size_t      kCandidates = 4;     // unloaded classes tried, in registry order, until one loads
 
-enum class Mode : uint8_t { Off, Load, Travel };
+enum class Mode : uint8_t { Off, Load, Travel, Unload };
 
 Mode ModeNow() {
     static const Mode mode = [] {
         const std::string v = ::coop::config::ResolveEnum(::coop::config_registry::rows::class_ready_drill);
-        return v == "load" ? Mode::Load : v == "travel" ? Mode::Travel : Mode::Off;
+        return v == "load" ? Mode::Load : v == "travel" ? Mode::Travel : v == "unload" ? Mode::Unload : Mode::Off;
     }();
     return mode;
 }
@@ -63,23 +72,29 @@ Mode ModeNow() {
 bool     g_done = false, g_started = false;
 uint64_t g_startAt = 0;
 
-// What one candidate's entry heard: the calls of its callback, and the class of the last. Each candidate's entry has its own
-// (class_ready has no remove, so a candidate skipped keeps its entry and may be called later: into its own state alone).
+// What one candidate's group heard: its ready and gone calls, and the class of the last ready. Each candidate has its own (a
+// group cannot be removed, so a candidate skipped keeps its group and may be called later: into its own state alone).
 struct Heard {
-    int   calls = 0;
-    void* cls = nullptr;
+    int         calls = 0;
+    int         gones = 0;
+    void*       cls = nullptr;
+    RDY::Group* group = nullptr;
 };
 Heard g_heard[kCandidates];
 
-void OnLoaded(void* ctx, void* cls) {
+bool OnReady(void* ctx, void* const* classes) {
     Heard* const h = static_cast<Heard*>(ctx);
     ++h->calls;
-    h->cls = cls;
+    h->cls = classes[0];
+    return true;
 }
 
-void Finish(Outcome o, const char* what) {
+void OnGone(void* ctx) { ++static_cast<Heard*>(ctx)->gones; }
+
+void Finish(const char* tag, Outcome o, const char* what) {
     OI::DebugSetAnnounceOff(false);
-    ::coop::rig_verdict::Say(kTag, o, "%s", what);
+    RDY::DebugSetGoneOff(false);
+    ::coop::rig_verdict::Say(tag, o, "%s", what);
     g_done = true;
 }
 
@@ -95,38 +110,52 @@ std::vector<std::wstring> UnloadedCandidates(size_t* registrySize) {
     return out;
 }
 
-// One candidate: asked for, loaded, judged. True when it decided the verdict, false when it did not load (the next is tried).
-bool TryCandidate(const std::wstring& name, size_t slot, bool red) {
-    const Heard& heard = g_heard[slot];
-    if (!RDY::WhenLoaded(name.c_str(), &OnLoaded, &g_heard[slot])) {
-        Finish(Outcome::Invalid, "class_ready refused the entry");
-        return true;
+// One candidate: watched, then loaded. False when the watch was refused (Invalid said) or the candidate was loaded already or did
+// not load (the next is tried); true with `*loaded` the class the engine returned, the ready call already drained.
+enum class Step : uint8_t { Next, Said, Loaded };
+Step WatchAndLoad(const std::wstring& name, size_t slot, bool announceOff, const char* tag, void** loaded) {
+    Heard& heard = g_heard[slot];
+    const wchar_t* const names[] = {name.c_str()};
+    heard.group = RDY::Watch(names, 1, &OnReady, &OnGone, &heard);
+    if (!heard.group) {
+        Finish(tag, Outcome::Invalid, "class_ready refused the watch");
+        return Step::Said;
     }
     if (heard.calls != 0) {
         UE_LOGW("[CLASSREADY] %ls answered at once: it was loaded after all -- skipped", name.c_str());
-        return false;
+        return Step::Next;
     }
-    OI::DebugSetAnnounceOff(red);
+    OI::DebugSetAnnounceOff(announceOff);
     const CR::Resolved r = CR::ResolveClass(name.c_str(), CR::AnyFamily(), CR::Load::Immediate);
     if (r.state != CR::ClassState::Found || !r.cls) {
         OI::DebugSetAnnounceOff(false);
         UE_LOGW("[CLASSREADY] the load of %ls answered state %d -- skipped", name.c_str(), static_cast<int>(r.state));
-        return false;
+        return Step::Next;
     }
     OI::DrainAll();   // the next drain, whatever the load's own drains left
+    *loaded = r.cls;
+    return Step::Loaded;
+}
+
+// The load arm's judgement of one candidate.
+bool TryCandidate(const std::wstring& name, size_t slot, bool red) {
+    void* cls = nullptr;
+    const Step step = WatchAndLoad(name, slot, red, kTag, &cls);
+    if (step != Step::Loaded) return step == Step::Said;
+    const Heard& heard = g_heard[slot];
     char text[320];
-    if (heard.calls > 0 && heard.cls == r.cls) {
+    if (heard.calls > 0 && heard.cls == cls) {
         std::snprintf(text, sizeof(text), "class_ready called back with the loaded %ls (%p) after the load (%d call(s))%s",
-                      name.c_str(), r.cls, heard.calls, red ? " [red arm: announce off]" : "");
-        Finish(Outcome::Pass, text);
+                      name.c_str(), cls, heard.calls, red ? " [red arm: announce off]" : "");
+        Finish(kTag, Outcome::Pass, text);
     } else if (heard.calls > 0) {
-        std::snprintf(text, sizeof(text), "the callback for %ls came with %p, not the loaded class %p", name.c_str(), heard.cls,
-                      r.cls);
-        Finish(Outcome::Fail, text);
+        std::snprintf(text, sizeof(text), "the ready call for %ls came with %p, not the loaded class %p", name.c_str(), heard.cls,
+                      cls);
+        Finish(kTag, Outcome::Fail, text);
     } else {
-        std::snprintf(text, sizeof(text), "the class %ls loaded (%p) and nobody was told: no callback by the next drain%s",
-                      name.c_str(), r.cls, red ? " [red arm: announce off]" : "");
-        Finish(Outcome::Fail, text);
+        std::snprintf(text, sizeof(text), "the class %ls loaded (%p) and nobody was told: no ready call by the next drain%s",
+                      name.c_str(), cls, red ? " [red arm: announce off]" : "");
+        Finish(kTag, Outcome::Fail, text);
     }
     return true;
 }
@@ -136,14 +165,92 @@ void Run() {
     OI::DrainAll();   // the index holds every class the world loaded, so "not listed" means not loaded
     size_t registrySize = 0;
     const std::vector<std::wstring> candidates = UnloadedCandidates(&registrySize);
-    if (registrySize == 0) { Finish(Outcome::Invalid, "the asset registry gave no prop class"); return; }
-    if (candidates.empty()) { Finish(Outcome::Invalid, "every prop class of the registry is loaded already"); return; }
+    if (registrySize == 0) { Finish(kTag, Outcome::Invalid, "the asset registry gave no prop class"); return; }
+    if (candidates.empty()) { Finish(kTag, Outcome::Invalid, "every prop class of the registry is loaded already"); return; }
     for (size_t slot = 0; slot < candidates.size(); ++slot) {
         UE_LOGI("[CLASSREADY] candidate %ls (registry %zu prop classes, %zu unloaded tried) red=%d", candidates[slot].c_str(),
                 registrySize, candidates.size(), red ? 1 : 0);
         if (TryCandidate(candidates[slot], slot, red)) return;
     }
-    Finish(Outcome::Invalid, "none of the unloaded candidates loaded");
+    Finish(kTag, Outcome::Invalid, "none of the unloaded candidates loaded");
+}
+
+// ---- the unload arm ----------------------------------------------------------------------------------------------------------
+// Loaded and watched as in the load arm, then the engine's purge is asked for until the class is unlisted. The verdict is decided
+// at the unlisting (an event): gone ran once, or it did not. The red arm suppresses gone, so the same unlisting says FAIL.
+
+struct Unload {
+    bool         loaded = false;
+    size_t       slot = 0;
+    void*        cls = nullptr;
+    uint64_t     listing = 0;     // the listing the load made: the class at `cls` unlisted, or listed anew, answers another number
+    uint64_t     loadedAt = 0;
+    uint64_t     nextGcAt = 0;
+    std::wstring name;
+};
+Unload g_unload;
+
+void UnloadLoad() {
+    const bool red = ::coop::config::ResolveFlag(::coop::config_registry::rows::class_ready_gone_off);
+    OI::DrainAll();
+    size_t registrySize = 0;
+    const std::vector<std::wstring> candidates = UnloadedCandidates(&registrySize);
+    if (registrySize == 0) { Finish(kUnloadTag, Outcome::Invalid, "the asset registry gave no prop class"); return; }
+    if (candidates.empty()) { Finish(kUnloadTag, Outcome::Invalid, "every prop class of the registry is loaded already"); return; }
+    for (size_t slot = 0; slot < candidates.size(); ++slot) {
+        void* cls = nullptr;
+        const Step step = WatchAndLoad(candidates[slot], slot, false, kUnloadTag, &cls);
+        if (step == Step::Said) return;
+        if (step == Step::Next) continue;
+        const Heard& heard = g_heard[slot];
+        if (heard.calls != 1 || heard.cls != cls) {
+            Finish(kUnloadTag, Outcome::Invalid, "the load was not announced to the group (the load arm judges that)");
+            return;
+        }
+        g_unload.loaded = true;
+        g_unload.slot = slot;
+        g_unload.cls = cls;
+        g_unload.listing = OI::ClassListingId(cls);
+        g_unload.loadedAt = ::GetTickCount64();
+        g_unload.nextGcAt = g_unload.loadedAt;
+        g_unload.name = candidates[slot];
+        RDY::DebugSetGoneOff(red);
+        UE_LOGI("[CLASSREADY] unload: %ls loaded (%p, listing %llu), the engine's purge follows red=%d", candidates[slot].c_str(),
+                cls, static_cast<unsigned long long>(g_unload.listing), red ? 1 : 0);
+        return;
+    }
+    Finish(kUnloadTag, Outcome::Invalid, "none of the unloaded candidates loaded");
+}
+
+void UnloadWait() {
+    OI::DrainAll();
+    const Heard& heard = g_heard[g_unload.slot];
+    const bool unlisted = OI::ClassListingId(g_unload.cls) != g_unload.listing;
+    char text[320];
+    if (unlisted) {
+        const bool red = ::coop::config::ResolveFlag(::coop::config_registry::rows::class_ready_gone_off);
+        if (heard.gones == 1 && !RDY::IsReady(heard.group)) {
+            std::snprintf(text, sizeof(text), "the engine unloaded %ls and the group's gone ran once, the group is not ready",
+                          g_unload.name.c_str());
+            Finish(kUnloadTag, Outcome::Pass, text);
+        } else {
+            std::snprintf(text, sizeof(text), "the class %ls was unlisted and gone ran %d time(s), ready=%d%s",
+                          g_unload.name.c_str(), heard.gones, RDY::IsReady(heard.group) ? 1 : 0,
+                          red ? " [red arm: gone off]" : "");
+            Finish(kUnloadTag, Outcome::Fail, text);
+        }
+        return;
+    }
+    const uint64_t now = ::GetTickCount64();
+    if (now - g_unload.loadedAt > kUnloadBoundMs) {
+        std::snprintf(text, sizeof(text), "the engine did not unload %ls within the bound: it stayed listed", g_unload.name.c_str());
+        Finish(kUnloadTag, Outcome::Invalid, text);
+        return;
+    }
+    if (now >= g_unload.nextGcAt) {
+        g_unload.nextGcAt = now + kGcEveryMs;
+        ue_wrap::engine::ForceGarbageCollection();
+    }
 }
 
 // ---- the travel arm ----------------------------------------------------------------------------------------------------------
@@ -163,17 +270,12 @@ enum class Phase : uint8_t { Armed, ToMenu, Loading, Done };
 Phase    g_phase = Phase::Armed;
 uint64_t g_phaseAt = 0;
 
-struct EntrySnap {
-    std::wstring name;
-    void*        cls;
-    uint64_t     listing;
-};
 struct ClassSnap {
     void*    cls;
     uint64_t listing;
 };
-std::vector<EntrySnap> g_entries1;
-ClassSnap              g_classes1[kWatchedCount];
+std::vector<RDY::GroupView> g_groups1;
+ClassSnap                   g_classes1[kWatchedCount];
 
 // The menu's save load, off the game thread as [dev] menu_autoload's worker is (harness.cpp MenuAutoloadThread): 0 running, 1 in
 // gameplay, 2 failed.
@@ -187,11 +289,21 @@ DWORD WINAPI LoadWorldThread(LPVOID) {
 const char* YN(bool b) { return b ? "y" : "n"; }
 unsigned long long U(uint64_t v) { return static_cast<unsigned long long>(v); }
 
-std::vector<EntrySnap> ReadEntries() {
-    std::vector<EntrySnap> out;
-    RDY::EntryView v{};
-    for (size_t i = 0; RDY::EntryAt(i, &v); ++i) out.push_back(EntrySnap{v.name, v.lastCls, v.lastListing});
+std::vector<RDY::GroupView> ReadGroups() {
+    std::vector<RDY::GroupView> out;
+    RDY::GroupView v{};
+    for (size_t i = 0; RDY::GroupAt(i, &v); ++i) out.push_back(v);
     return out;
+}
+
+// The names of a group, joined for a log line.
+std::string Label(const RDY::GroupView& g) {
+    std::string s;
+    for (int i = 0; i < g.n; ++i) {
+        if (i) s += '+';
+        for (const wchar_t* p = g.names[i]; p && *p; ++p) s += static_cast<char>(*p);
+    }
+    return s;
 }
 
 ClassSnap ReadClass(const wchar_t* name) {
@@ -203,6 +315,13 @@ ClassSnap ReadClass(const wchar_t* name) {
 // number (object_index::ClassListingId). Nothing was held when `listing` is 0.
 bool ListingGone(void* cls, uint64_t listing) { return listing != 0 && (!cls || OI::ClassListingId(cls) != listing); }
 
+// Whether any class a group holds has left the index, or been listed anew, since the group was read.
+bool AnyGone(const RDY::GroupView& g) {
+    for (int i = 0; i < g.n; ++i)
+        if (ListingGone(g.cls[i], g.listing[i])) return true;
+    return false;
+}
+
 void Invalid(const char* why) {
     g_phase = Phase::Done;
     coop::rig_verdict::Say(kTravelTag, Outcome::Invalid, "%s", why);
@@ -210,12 +329,12 @@ void Invalid(const char* why) {
 
 bool WorldReady() { return coop::players::Registry::Get().Local() && OI::Backlog() == 0; }
 
-// The first world-ready: what every entry and the ten classes hold now.
+// The first world-ready: what every group and the ten classes hold now.
 void Snapshot() {
-    g_entries1 = ReadEntries();
-    size_t called = 0;
-    for (const EntrySnap& e : g_entries1) called += e.listing != 0 ? 1 : 0;
-    UE_LOGI("class-ready-travel: before: %zu entries, %zu called", g_entries1.size(), called);
+    g_groups1 = ReadGroups();
+    size_t ready = 0;
+    for (const RDY::GroupView& g : g_groups1) ready += g.ready ? 1 : 0;
+    UE_LOGI("class-ready-travel: before: %zu groups, %zu ready", g_groups1.size(), ready);
     for (size_t i = 0; i < kWatchedCount; ++i) {
         g_classes1[i] = ReadClass(kWatched[i]);
         UE_LOGI("class-ready-travel: before: class %ls ptr %p listing %llu", kWatched[i], g_classes1[i].cls,
@@ -223,31 +342,34 @@ void Snapshot() {
     }
 }
 
-// The second world-ready: one line per entry the first snapshot held, the ten classes, the totals, the verdict.
+// The second world-ready: one line per group the first snapshot held, the ten classes, the totals, the verdict. A group is
+// UNLISTED when a class it held before has left the index, RECALLED when it is ready now on listings other than before, STALE
+// when it is ready now and a class it holds is no longer listed (a gone that never ran: the defect this arm measures).
 void Compare() {
-    const std::vector<EntrySnap> now = ReadEntries();
+    const std::vector<RDY::GroupView> now = ReadGroups();
     size_t unlisted = 0, recalled = 0, stale = 0;
-    for (size_t i = 0; i < g_entries1.size() && i < now.size(); ++i) {
-        const EntrySnap& a = g_entries1[i];
-        const EntrySnap& b = now[i];
-        const bool gone = ListingGone(a.cls, a.listing);
-        const bool again = b.listing != a.listing;
-        const bool staleNow = ListingGone(b.cls, b.listing);
+    for (size_t i = 0; i < g_groups1.size() && i < now.size(); ++i) {
+        const RDY::GroupView& a = g_groups1[i];
+        const RDY::GroupView& b = now[i];
+        bool again = false;
+        for (int k = 0; k < b.n; ++k) again = again || b.listing[k] != a.listing[k];
+        const bool gone = a.ready && AnyGone(a);
+        const bool staleNow = b.ready && AnyGone(b);
         unlisted += gone ? 1 : 0;
-        recalled += again ? 1 : 0;
+        recalled += (b.ready && again) ? 1 : 0;
         stale += staleNow ? 1 : 0;
-        UE_LOGI("class-ready-travel: %ls listing %llu -> %llu unlisted=%s recalled=%s ptr-changed=%s stale=%s entry=%zu",
-                a.name.c_str(), U(a.listing), U(b.listing), YN(gone), YN(again), YN(b.cls != a.cls), YN(staleNow), i);
+        UE_LOGI("class-ready-travel: group %s ready %s -> %s unlisted=%s recalled=%s stale=%s group=%zu", Label(a).c_str(),
+                YN(a.ready), YN(b.ready), YN(gone), YN(b.ready && again), YN(staleNow), i);
     }
     for (size_t i = 0; i < kWatchedCount; ++i) {
         const ClassSnap b = ReadClass(kWatched[i]);
         UE_LOGI("class-ready-travel: class %ls ptr %p -> %p listing %llu -> %llu unlisted=%s", kWatched[i], g_classes1[i].cls, b.cls,
                 U(g_classes1[i].listing), U(b.listing), YN(ListingGone(g_classes1[i].cls, g_classes1[i].listing)));
     }
-    UE_LOGI("class-ready-travel: totals: %zu entries before, %zu now; unlisted %zu, called again %zu, stale %zu", g_entries1.size(),
+    UE_LOGI("class-ready-travel: totals: %zu groups before, %zu now; unlisted %zu, recalled %zu, stale %zu", g_groups1.size(),
             now.size(), unlisted, recalled, stale);
     g_phase = Phase::Done;
-    UE_LOGI("rig: VERDICT %s DONE stale=%zu unlisted=%zu", kTravelTag, stale, unlisted);
+    UE_LOGI("rig: VERDICT %s DONE stale=%zu unlisted=%zu recalled=%zu", kTravelTag, stale, unlisted, recalled);
 }
 
 // In the session, at the host's world-ready: record, end the session and travel to the menu through the game mode's own
@@ -306,10 +428,12 @@ void Tick(coop::net::Session* session) {
         g_startAt = ::GetTickCount64();
     }
     if (!WorldReady()) {
-        if (::GetTickCount64() - g_startAt > kBoundMs) Finish(Outcome::Invalid, "the world was not ready within the bound");
+        if (::GetTickCount64() - g_startAt > kBoundMs) Finish(mode == Mode::Unload ? kUnloadTag : kTag, Outcome::Invalid, "the world was not ready within the bound");
         return;
     }
-    Run();
+    if (mode == Mode::Load) return Run();
+    if (!g_unload.loaded) return UnloadLoad();
+    UnloadWait();
 }
 
 }  // namespace coop::dev::class_ready_drill
