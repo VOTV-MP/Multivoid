@@ -15,11 +15,14 @@
 #include "coop/session/host_world_settle.h"
 #include "coop/session/rig_verdict.h"
 #include "harness/screenshot.h"
+#include "ui/native_screen_picture_list.h"
 #include "ui/skin_thumbs.h"
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/paths.h"
+#include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/png_codec.h"
+#include "ue_wrap/engine/widget_pixels.h"
 #include "ue_wrap/engine/world_identity.h"
 
 #include <windows.h>
@@ -27,6 +30,7 @@
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -46,20 +50,22 @@ constexpr const char* kOneSkins[] = {"kerfur_omega", "kerfur_maid"};
 constexpr uint64_t kWorldBoundMs = 180000;      // from the first tick to a host's world with its player
 constexpr uint64_t kCatalogBoundMs = 60000;     // from the scan to the engine's answer for every skin name
 constexpr uint64_t kBakeStallMs = 120000;       // without one more picture done (the mannequin never stood, or never wore a skin)
+constexpr uint64_t kLayoutBoundMs = 30000;      // from the picture list opening to its first row having a place on screen
 
-enum class Mode { Off, One, All };
+enum class Mode { Off, One, All, List };
 
 Mode CurMode() {
     static const Mode m = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::skin_thumb_probe);
         if (v == "one") return Mode::One;
         if (v == "all") return Mode::All;
+        if (v == "list") return Mode::List;
         return Mode::Off;
     }();
     return m;
 }
 
-enum class Step { World, Catalog, Baking, Done };
+enum class Step { World, Catalog, Baking, List, Done };
 
 Step g_step = Step::World;
 uint64_t g_stepMs = 0;
@@ -67,6 +73,7 @@ uint64_t g_tick = 0;
 std::vector<std::string> g_names;          // every name the catalog offers (all), asked of the engine
 std::vector<std::string> g_queue;          // the skins to draw, in turn
 size_t g_pending = 0;                      // how many of them the bake still has to do, as last seen
+int g_pictures = 0;                        // how many files were read back whole
 
 void Go(Step s) {
     g_step = s;
@@ -150,6 +157,18 @@ void StepCatalog(uint64_t now) {
     Go(Step::Baking);
 }
 
+// The verdict, then the window shot named `shot` for the lead to read: `rig: SHOT-READY <shot>`.
+void Pass(const char* shot) {
+    RV::Say(kTag, RV::Outcome::Pass, "%d pictures baked", g_pictures);
+    UE_LOGW("[SKIN-THUMB] PASS -- %d pictures", g_pictures);
+    const std::wstring file = std::wstring(shot, shot + std::strlen(shot)) + L".png";
+    const bool saved = harness::screenshot::CaptureNamed(file.c_str());
+    UE_LOGW("rig: SHOT-READY %s -> coop-screenshots/%s.png tick=%llu saved=%d", shot, shot, static_cast<unsigned long long>(g_tick),
+            saved ? 1 : 0);
+    ue_wrap::log::Flush();
+    g_step = Step::Done;
+}
+
 // The bake runs while the probe says a surface is showing; each skin it finishes is judged by its file.
 void StepBaking(uint64_t now) {
     ST::Tick(true);
@@ -181,13 +200,42 @@ void StepBaking(uint64_t now) {
         UE_LOGW("[SKIN-THUMB] %s bytes=%zu size=%dx%d lum=%.1f alpha=%.1f", n.c_str(), png.size(), w, h, lum, alpha);
         ++pictures;
     }
-    RV::Say(kTag, RV::Outcome::Pass, "%d pictures baked", pictures);
-    UE_LOGW("[SKIN-THUMB] PASS -- %d pictures", pictures);
-    const bool shot = harness::screenshot::CaptureNamed(L"skin_thumb.png");
-    UE_LOGW("rig: SHOT-READY skin_thumb -> coop-screenshots/skin_thumb.png tick=%llu saved=%d", static_cast<unsigned long long>(g_tick),
-            shot ? 1 : 0);
-    ue_wrap::log::Flush();
-    g_step = Step::Done;
+    g_pictures = pictures;
+    if (CurMode() == Mode::List) { Go(Step::List); return; }
+    Pass("skin_thumb");
+}
+
+// The list arm: every baked skin in the kit's picture list, open under a rect of the screen, judged by its rows having a place
+// (Slate has laid it out) and shot with the list showing.
+void StepList(uint64_t now) {
+    static ui::native_screen::PictureList list;
+    static bool tried = false;
+    if (!tried) {
+        tried = true;
+        std::vector<ui::native_screen::PictureList::Row> rows;
+        for (const std::string& n : g_queue) {
+            void* const texture = ST::TextureFor(n);
+            if (!texture) { Say(RV::Outcome::Fail, "'%s' has a picture file and no texture", n.c_str()); return; }
+            rows.push_back({std::wstring(n.begin(), n.end()), texture});   // a skin name is [A-Za-z0-9_-]
+        }
+        if (!list.OpenAt(ue_wrap::FVector2D{200.f, 120.f}, ue_wrap::FVector2D{320.f, 48.f}, rows, 0, nullptr, nullptr)) {
+            Say(RV::Outcome::Fail, "the picture list did not open with %zu rows", rows.size());
+            return;
+        }
+        g_stepMs = now;
+        return;
+    }
+    list.Tick();
+    if (!list.IsOpen()) { Say(RV::Outcome::Fail, "the picture list closed by itself"); return; }
+    ue_wrap::FVector2D topLeft{}, size{};
+    if (!ue_wrap::umg::PixelRect(list.RowButton(0), ue_wrap::engine::GetWorldContext(), topLeft, size) || size.X <= 0.f) {
+        if (now - g_stepMs > kLayoutBoundMs) Say(RV::Outcome::Invalid, "the picture list's first row has no place on screen");
+        return;
+    }
+    UE_LOGW("[SKIN-THUMB] list open: %zu rows, the first at (%.0f,%.0f) size %.0fx%.0f px", g_queue.size(),
+            static_cast<double>(topLeft.X), static_cast<double>(topLeft.Y), static_cast<double>(size.X), static_cast<double>(size.Y));
+    Pass("skin_thumb_list");
+    list.Close();
 }
 
 }  // namespace
@@ -202,6 +250,7 @@ void Tick(coop::net::Session& session) {
     case Step::World: StepWorld(session, now); return;
     case Step::Catalog: StepCatalog(now); return;
     case Step::Baking: StepBaking(now); return;
+    case Step::List: StepList(now); return;
     case Step::Done: return;
     }
 }

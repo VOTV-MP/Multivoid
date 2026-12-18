@@ -1,6 +1,7 @@
 // coop/dev/skin_thumb_probe.h -- WHAT DOES A PICTURE OF A SKIN COST, DRAWN FROM THE SKIN ITSELF? (a measure, before a design)
 // Row `skin_thumb_probe`: `one` is the skin the local player wears with kerfur_omega and kerfur_maid; `all` every skin the
-// registry offers and the engine can load. A host in a world. The probe clears the picture folder, asks ui/skin_thumbs to bake
+// registry offers and the engine can load; `list` is `all` and then the kit's picture list (ui/native_screen_picture_list)
+// opened with a row per skin, shot (`rig: SHOT-READY skin_thumb_list`). A host in a world. The probe clears the picture folder, asks ui/skin_thumbs to bake
 // every name (the preview mannequin wears each skin, one frame passes, a 128x128 two-pass portrait is shot and written as
 // <mod data>/skin_thumbs/<skin>.v<n>.<stamp>.png) and runs the bake to its end. One line per bake, from skin_thumbs:
 //   skin_thumbs: baked '<name>' apply=<ms> shoot2=<ms> encode=<ms> bytes=<n>

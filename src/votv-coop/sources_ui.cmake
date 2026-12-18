@@ -37,6 +37,7 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/native_screen.cpp
     src/ui/native_screen_page.cpp
     src/ui/skin_thumbs.cpp
+    src/ui/native_screen_picture_list.cpp
     src/ui/mod_settings/mod_settings_binds_gate.cpp
     src/ui/mod_settings/mod_settings_binds_keys.cpp
     src/ui/mod_settings/mod_settings_binds_rows.cpp
