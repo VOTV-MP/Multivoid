@@ -37,6 +37,7 @@ FnCache g_percent     {L"ProgressBar",             L"SetPercent",               
 FnCache g_fill        {L"ProgressBar",             L"SetFillColorAndOpacity",        nullptr, false};
 FnCache g_position    {P::name::UserWidgetClass,   P::name::SetPositionInViewportFn, nullptr, false};
 FnCache g_alignment   {P::name::UserWidgetClass,   P::name::SetAlignmentInViewportFn, nullptr, false};
+FnCache g_inViewport  {P::name::UserWidgetClass,   L"IsInViewport",                  nullptr, false};
 
 // Where a text block's outline sits, from reflection: the block's Font, the font info's OutlineSettings, and the outline's
 // size and colour. Resolved once; `ok` only when each equals the dump's.
@@ -127,6 +128,25 @@ bool SetPositionInViewport(void* userWidget, float x, float y) {
     f.SetRaw(L"Position", &at, sizeof(at));
     f.Set<bool>(L"bRemoveDPIScale", true);   // pixels from the projection, not DPI-scaled units
     return Call(userWidget, f);
+}
+
+bool ProgressPercent(void* bar, float& out) {
+    static const int32_t at = [] {
+        void* const c = R::FindClass(L"ProgressBar");
+        return c ? R::FindPropertyOffset(c, L"percent") : -1;
+    }();
+    if (!bar || at < 0) return false;
+    out = *reinterpret_cast<const float*>(static_cast<const uint8_t*>(bar) + at);
+    return true;
+}
+
+bool IsInViewport(void* userWidget, bool& out) {
+    void* const fn = Resolve(g_inViewport);
+    if (!userWidget || !fn) return false;
+    ParamFrame f(fn);
+    if (!Call(userWidget, f)) return false;
+    out = f.Get<bool>(L"ReturnValue");
+    return true;
 }
 
 bool SetAlignmentInViewport(void* userWidget, float x, float y) {

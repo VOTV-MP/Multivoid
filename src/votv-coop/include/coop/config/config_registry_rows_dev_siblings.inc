@@ -157,3 +157,5 @@
 #include "coop/config/config_registry_rows_dev_text_field.inc"
 // The nameplate probe's row: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_nameplate_probe.inc"
+// The nameplate drill's row: its own file, one concept.
+#include "coop/config/config_registry_rows_dev_nameplate_drill.inc"

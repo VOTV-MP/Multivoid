@@ -2,6 +2,7 @@
 
 #include "ui/nameplate_widget.h"
 
+#include "coop/dev/nameplate_drill.h"
 #include "coop/player/nameplate.h"
 #include "coop/player/nick_color.h"
 #include "coop/text/utf8_codec.h"
@@ -70,6 +71,7 @@ struct Plate {
     int fill = -1;                          // the bar's colour kind last written
     int pct = -1;                           // the bar's percent last written
     int icon = -1;                          // the voice badge last written
+    uint32_t shown = 0;                     // ticks it was placed and visible since it was built
     char nickText[coop::text::kNickBufBytes] = {};
     char pingText[24] = {};
 };
@@ -90,6 +92,15 @@ void ForgetAll() {
 }
 
 bool Alive(const Plate& p) { return p.root && R::IsLiveByIndex(p.root, p.idx); }
+
+// On the viewport, pivoted at its bottom centre, so the head's point is the middle of the plate's bottom edge. The nameplate
+// drill's red arm leaves the plate unplaced (no pivot here, no position in Tick): it stays drawn at the top-left corner,
+// where the drill can measure that it is not at the head. A pivoted plate at the origin would lie wholly above the screen and
+// never be laid out.
+bool PutOnViewport(void* root) {
+    if (!E::AddWidgetToViewport(root, kViewportZ)) return false;
+    return coop::dev::nameplate_drill::RedSkipPlace() || U::SetAlignmentInViewport(root, 0.5f, 1.f);
+}
 
 // A text block of the plate: styled as the game's own labels, outlined, in `row`.
 void* AddLabel(void* row, void* tree, int px, const FLinearColor& colour) {
@@ -135,7 +146,7 @@ bool Build(Plate& p, int px) {
     U::SetProgressPercent(bar, 1.f);
 
     E::SetWidgetVisibility(root, kCollapsed);   // placed before it is first shown, so it never flashes at the corner
-    if (!E::AddWidgetToViewport(root, kViewportZ) || !U::SetAlignmentInViewport(root, 0.5f, 1.f)) {
+    if (!PutOnViewport(root)) {
         UE_LOGW("nameplate_widget: a plate did not reach the viewport");
         return false;
     }
@@ -314,8 +325,7 @@ void Tick() {
             if (!world || !Build(p, FontPx())) { Forget(p); continue; }
         }
         if (!p.inViewport) {
-            E::AddWidgetToViewport(p.root, kViewportZ);
-            U::SetAlignmentInViewport(p.root, 0.5f, 1.f);
+            PutOnViewport(p.root);
             p.inViewport = true;
         }
         if (!haveViewport) haveViewport = E::GetViewportSize(viewport);
@@ -323,12 +333,24 @@ void Tick() {
         Apply(p, *pl);
         float x = pl->x, y = pl->y;
         if (haveViewport) Clamp(p, x, y, viewport);
-        U::SetPositionInViewport(p.root, x, y);
+        if (!coop::dev::nameplate_drill::RedSkipPlace()) U::SetPositionInViewport(p.root, x, y);
         if (p.vis != kVisible) {
             E::SetWidgetVisibility(p.root, kVisible);
             p.vis = kVisible;
         }
+        ++p.shown;
     }
+}
+
+bool PartsOf(int slot, Parts& out) {
+    if (slot < 0 || slot >= kMaxSlots) return false;
+    const Plate& p = g_plates[slot];
+    if (!Alive(p)) return false;
+    out.root = p.root;
+    out.nick = p.nick;
+    out.bar = p.bar;
+    out.shownTicks = p.shown;
+    return true;
 }
 
 }  // namespace ui::nameplate_widget

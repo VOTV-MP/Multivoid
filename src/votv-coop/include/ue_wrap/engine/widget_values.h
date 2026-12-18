@@ -25,6 +25,12 @@ bool SetRenderScale(void* widget, float scale);
 bool SetProgressPercent(void* bar, float percent);
 bool SetProgressFillColor(void* bar, const FLinearColor& rgba);
 
+// What a progress bar holds now (its `percent` member, read raw) and whether a user widget is on the viewport (the
+// UFunction IsInViewport). For a drill that judges what was written. False, `out` untouched, when the widget is null, the
+// member or function does not resolve, or the dispatch is refused.
+bool ProgressPercent(void* bar, float& out);
+bool IsInViewport(void* userWidget, bool& out);
+
 // A text block's outline: `sizePx` pixels of `rgba` drawn round every glyph (0 draws none). A raw write into the block's
 // font info, so call it before the block is attached, as StyleTextBlock is (UMG bakes the font into Slate at attach).
 // The member offsets are asked of reflection and checked against the dump's (the profile); a mismatch refuses every write,

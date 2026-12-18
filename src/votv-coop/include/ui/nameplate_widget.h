@@ -9,9 +9,22 @@
 
 #pragma once
 
+#include <cstdint>
+
 namespace ui::nameplate_widget {
 
 // Brings every plate to the snapshot coop::nameplate::Update just published. Called from the frame tail right after Update.
 void Tick();
+
+// [dev] The widgets of one slot's plate, for the nameplate drill to read what the engine holds. `shownTicks` counts the ticks
+// the plate has been placed and visible since it was built.
+struct Parts {
+    void*    root = nullptr;
+    void*    nick = nullptr;
+    void*    bar = nullptr;
+    uint32_t shownTicks = 0;
+};
+// False when the slot has no live plate. Game thread.
+bool PartsOf(int slot, Parts& out);
 
 }  // namespace ui::nameplate_widget

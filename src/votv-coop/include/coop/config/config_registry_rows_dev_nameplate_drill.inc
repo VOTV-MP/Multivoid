@@ -1,0 +1,14 @@
+// coop/config/config_registry_rows_dev_nameplate_drill.inc -- the [dev] row of the nameplate drill (coop/dev/nameplate_drill.h).
+// Included by config_registry_rows_dev_siblings.inc at its end, as _dev_nameplate_probe.inc is, so the row keeps its place in
+// every expansion of the list. The entry forms are config_registry_rows.inc's.
+
+CFG_ENUM(nameplate_drill, "nameplate_drill", "dev", "off", "off|green|red", "VOTVCOOP_NAMEPLATE_DRILL",
+    "Drill of the native nameplate (a host with one client in its world; the client plays no part). 'green': once client 1's "
+    "plate is on the host's screen, well inside the view, and its widget has been laid out after its first placement, the host "
+    "reads what the engine holds: the plate is in the viewport and visible, its nick text is the peer's nickname, its bar "
+    "reads the snapshot's health, and its cached geometry's centre is within 40 px of the projected head's x and above the "
+    "head. The first check that fails says FAIL and ends the drill; all of them holding takes a screenshot "
+    "(coop-screenshots/nameplate_drill.png) and says 'rig: VERDICT nameplate PASS'. INVALID when the plate never comes on "
+    "screen inside the view or is shown and never laid out. 'red' (developer red arm, never set) adds the plate to the "
+    "viewport and never places it, so it stays at the top-left corner, and expects FAIL at the geometry check. Writes "
+    "nothing but the screenshot.")
