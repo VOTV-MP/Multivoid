@@ -2002,8 +2002,8 @@ msgstr "[[That's your own server -- you're already hosting it.]]"
 msgid "That's your own server -- you're hosting it."
 msgstr "[[That's your own server -- you're hosting it.]]"
 
-msgid "The address of your own master server, as host:port. It applies the next time you start the game."
-msgstr "[[The address of your own master server, as host:port. It applies the next time you start the game.]]"
+msgid "The address of your own master server, as host:port. It applies the next time you start the game. Reset keeps this address."
+msgstr "[[The address of your own master server, as host:port. It applies the next time you start the game. Reset keeps this address.]]"
 
 msgid "The ban file has entries this version cannot read, so bans made now last until the server stops. See the log."
 msgstr "[[The ban file has entries this version cannot read, so bans made now last until the server stops. See the log.]]"
@@ -2232,8 +2232,8 @@ msgstr "[[The language of the mod's own text. Automatic follows your Windows dis
 msgid "The microphone your voice is taken from. System default follows Windows."
 msgstr "[[The microphone your voice is taken from. System default follows Windows.]]"
 
-msgid "The name other players see. It applies the next time you join or host a game."
-msgstr "[[The name other players see. It applies the next time you join or host a game.]]"
+msgid "The name other players see. It applies the next time you join or host a game. Reset keeps your name."
+msgstr "[[The name other players see. It applies the next time you join or host a game. Reset keeps your name.]]"
 
 msgid "The printer is already printing."
 msgstr "[[The printer is already printing.]]"

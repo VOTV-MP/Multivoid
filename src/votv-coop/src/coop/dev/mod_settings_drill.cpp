@@ -339,26 +339,29 @@ void JudgeBack() {
     Go(Step::Reopen);
 }
 
-// Leg 3's end: every row of the legs reads its default, in the config and on the widget.
+// Leg 3's end: the check, slider and combo rows read their defaults, in the config and on the widget, and the text row KEPT the
+// value Apply wrote (a text row is what the player typed, and Reset leaves it).
 void JudgeReset() {
     for (int s = 0; s < kSlots; ++s) {
-        const std::string want = DefaultToken(s), now = ConfigToken(s);
+        const bool kept = s == kText;
+        const char* what = kept ? "the value it kept" : "its default";
+        const std::string want = kept ? g_changed[s] : DefaultToken(s), now = ConfigToken(s);
         std::string widget;
         if (now != want) {
-            FinishF(RV::Outcome::Fail, "after Reset the ini holds '%s' for %s, wanted its default '%s'", now.c_str(),
-                    RowOfSlot(s)->key, want.c_str());
+            FinishF(RV::Outcome::Fail, "after Reset the ini holds '%s' for %s, wanted %s '%s'", now.c_str(),
+                    RowOfSlot(s)->key, what, want.c_str());
             return;
         }
         if (!MS::WidgetValue(RowOfSlot(s), widget) || widget != want) {
-            FinishF(RV::Outcome::Fail, "after Reset the widget of %s shows '%s', wanted its default '%s'", RowOfSlot(s)->key,
-                    widget.c_str(), want.c_str());
+            FinishF(RV::Outcome::Fail, "after Reset the widget of %s shows '%s', wanted %s '%s'", RowOfSlot(s)->key,
+                    widget.c_str(), what, want.c_str());
             return;
         }
     }
     FinishF(RV::Outcome::Pass,
             "a change of a check, a slider, a combo and a text row was staged, written by Apply with its subscriber told, and "
             "left the game's settings byte-identical; Back left the ini as it was and the next open showed it; Reset sent the "
-            "four rows to their defaults");
+            "check, slider and combo rows to their defaults and kept the text row");
 }
 
 // The button of this leg's class, enabled state and press point, said once per button; false when the leg has ended INVALID.

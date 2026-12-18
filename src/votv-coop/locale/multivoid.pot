@@ -2581,7 +2581,7 @@ msgid "That's your own server -- you're hosting it."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The address of your own master server, as host:port. It applies the next time you start the game."
+msgid "The address of your own master server, as host:port. It applies the next time you start the game. Reset keeps this address."
 msgstr ""
 
 #: src/ui/admin_panel.cpp
@@ -2887,7 +2887,7 @@ msgid "The microphone your voice is taken from. System default follows Windows."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The name other players see. It applies the next time you join or host a game."
+msgid "The name other players see. It applies the next time you join or host a game. Reset keeps your name."
 msgstr ""
 
 #: src/coop/props/printer_job_client.cpp

@@ -31,7 +31,8 @@ struct Option {
 using OptionsFn = void (*)(std::vector<Option>& out);
 
 // One row of the table, as mod_settings_rows.inc gives it. `read` is the row's value as the stage compares it (a flag "1"/"0", a
-// number at the row's decimals, an enum or string token); `write` and `reset` are the writers the F1 pane of that row used.
+// number at the row's decimals, an enum or string token); `write` and `reset` are the writers the F1 pane of that row used. A text
+// row has no `reset` (null): the game's Reset keeps what the player typed.
 struct Entry {
     Kind        kind;
     int         section;
@@ -150,7 +151,7 @@ void OnChange(size_t index);
 void OnApply();
 // The game's Back: the stage is dropped.
 void OnBack();
-// The game's Reset: every row goes to its default and is written.
+// The game's Reset: every row but a text row goes to its default and is written; a text row keeps what the player typed.
 void OnReset();
 // Drops the stage alone (a screen that is replaced).
 void DropStage();

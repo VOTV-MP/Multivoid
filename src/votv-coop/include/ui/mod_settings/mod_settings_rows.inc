@@ -11,11 +11,12 @@
 //   MS_NICK(row, section, label, desc)            a text box over net.nick, written as the browser's name field wrote it
 //   MS_FONT(row, role, section, desc)             a combo over a ui.font.<role> row; the label is the role's own
 // `label` and `desc` are catalogue msgids (L10N_MARK); a row that takes effect only at the next launch says so in its desc.
-// next launch says so in its desc.
+// The game's Reset sends every row to its default EXCEPT the text rows (MS_TEXT, MS_NICK): a name and an address are what the
+// player typed, and the game's Reset asks no confirmation, so those rows keep their value and say so in their desc.
 
 MS_SECTION(kMultiplayer, L10N_MARK_C("settings section", "Multiplayer"))
 MS_NICK(net_nick, kMultiplayer, L10N_MARK("Your name"),
-        L10N_MARK("The name other players see. It applies the next time you join or host a game."))
+        L10N_MARK("The name other players see. It applies the next time you join or host a game. Reset keeps your name."))
 MS_CHECK(ui_chat_peer_actions, kMultiplayer, L10N_MARK("Show other players' actions in chat"),
          L10N_MARK("Shows a chat line when another player does a shared action, such as deleting an email."))
 MS_CHECK(ui_chat_skin_changes, kMultiplayer, L10N_MARK("Show skin changes in chat"),
@@ -26,7 +27,8 @@ MS_FAILCLOSED(content_custom, kMultiplayer, L10N_MARK("Custom content from serve
                         "join, and nothing downloads before you choose. The host always sees its own content."),
               OptionsContent)
 MS_TEXT(net_master_custom, kMultiplayer, L10N_MARK("Custom master server"),
-        L10N_MARK("The address of your own master server, as host:port. It applies the next time you start the game."))
+        L10N_MARK("The address of your own master server, as host:port. It applies the next time you start the game. "
+                  "Reset keeps this address."))
 MS_FAILCLOSED(net_ice, kMultiplayer, L10N_MARK("Connection route"),
               L10N_MARK("Direct or relay tries a direct link first and uses a relay when that fails. Relay only always uses "
                         "a relay. It applies to your next connection."),

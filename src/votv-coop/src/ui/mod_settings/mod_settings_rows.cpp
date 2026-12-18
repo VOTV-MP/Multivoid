@@ -79,16 +79,12 @@ struct StringAccess {
 };
 
 // The name is kept by the session manager too (it trims and refuses an empty one), and the browser's name field sets the two in
-// this order, so a reset follows the row's default into the store as well.
+// this order.
 struct NickAccess {
     static std::string Read() { return CF::ResolveString(CR::rows::net_nick); }
     static bool Write(const std::string& t) {
         if (!sm::SetNickname(t)) return false;
         return Accepted(CF::SetValue(CR::rows::net_nick, sm::Nickname().c_str()));
-    }
-    static void Reset() {
-        CF::ResetValue(CR::rows::net_nick);
-        sm::SetNickname(CF::ResolveString(CR::rows::net_nick));
     }
 };
 
@@ -173,6 +169,9 @@ const SectionInfo* Sections(size_t& count) {
 const Entry* Entries(size_t& count) {
 #define MS_ENTRY(kind, sec, id, label, desc, role, lo, hi, dec, opts, ...)                                       \
     {kind, sec, CR::rows::id.row, label, desc, role, lo, hi, dec, opts, &__VA_ARGS__::Read, &__VA_ARGS__::Write, &__VA_ARGS__::Reset},
+// A text row has no reset: the game's Reset keeps what the player typed (a name, an address), as it has no confirmation to ask.
+#define MS_ENTRY_KEPT(sec, id, label, desc, ...) \
+    {Kind::Text, sec, CR::rows::id.row, label, desc, -1, 0, 0, 0, nullptr, &__VA_ARGS__::Read, &__VA_ARGS__::Write, nullptr},
 #define MS_SECTION(id, header)
 #define MS_CHECK(id, sec, label, desc) \
     MS_ENTRY(Kind::Check, sec, id, label, desc, -1, 0, 0, 0, nullptr, FlagAccess<CR::rows::id>)
@@ -186,15 +185,15 @@ const Entry* Entries(size_t& count) {
     MS_ENTRY(Kind::Combo, sec, id, label, desc, -1, 0, 0, 0, &opts, FailClosedAccess<CR::rows::id>)
 #define MS_PICK(id, sec, label, desc, opts) \
     MS_ENTRY(Kind::Combo, sec, id, label, desc, -1, 0, 0, 0, &opts, StringAccess<CR::rows::id>)
-#define MS_TEXT(id, sec, label, desc) \
-    MS_ENTRY(Kind::Text, sec, id, label, desc, -1, 0, 0, 0, nullptr, StringAccess<CR::rows::id>)
-#define MS_NICK(id, sec, label, desc) MS_ENTRY(Kind::Text, sec, id, label, desc, -1, 0, 0, 0, nullptr, NickAccess)
+#define MS_TEXT(id, sec, label, desc) MS_ENTRY_KEPT(sec, id, label, desc, StringAccess<CR::rows::id>)
+#define MS_NICK(id, sec, label, desc) MS_ENTRY_KEPT(sec, id, label, desc, NickAccess)
 #define MS_FONT(id, role, sec, desc) \
     MS_ENTRY(Kind::Combo, sec, id, nullptr, desc, role, 0, 0, 0, &OptionsFonts, EnumAccess<CR::rows::id>)
     static const Entry kEntries[] = {
 #include "ui/mod_settings/mod_settings_rows.inc"
     };
 #undef MS_ENTRY
+#undef MS_ENTRY_KEPT
 #undef MS_SECTION
 #undef MS_CHECK
 #undef MS_INT
