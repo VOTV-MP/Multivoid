@@ -179,11 +179,6 @@ bool InputScreensBindOff() {
     return s;
 }
 
-bool InputScreensTabOff() {
-    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::input_screens_tab_off);
-    return s;
-}
-
 bool TakeConfirm(const std::string& text) {
     if (WhichArm() == Arm::Off || g_step == Step::Done) return false;
     g_confirmed = true;

@@ -102,7 +102,6 @@ int     g_buildAttempts = 0;
 bool    g_toldTheUser   = false;   // stop hammering the donor lookup once it is hopeless
 
 NK::EscapeEdge g_esc;   // Escape as window messages; a press the focused box took is skipped (TF::TookEscapePress)
-NK::TabEdge    g_tab;   // Tab as window messages: the release of a press that began while a screen was live
 
 std::atomic<int>      g_wantOpen{-1};
 std::atomic<bool>     g_wantClose{false};
@@ -352,8 +351,6 @@ NS::PageOwner::ShowResult Show(Kind kind) {
     const NS::PageOwner::ShowResult shown = g_page.Show(g_switcher, true);
     if (shown == NS::PageOwner::ShowResult::Wait) return shown;
     g_esc.Reset();
-    // The Tab line too: a Tab held across close-then-reopen is not this showing's.
-    g_tab.Reset();
     s.lastStatus.clear();
     SetStatus(s, "", kText);
 
@@ -367,8 +364,8 @@ NS::PageOwner::ShowResult Show(Kind kind) {
     else                                  TF::SetText(s.field, sm::Nickname());
     // The second box opens empty for the same reason.
     if (s.field2) TF::SetText(s.field2, std::string());
-    // Focused on open, on the box the player always fills in. Tab moves to the other; so does a
-    // click, which focuses the box it lands on.
+    // Focused on open, on the box the player always fills in. The engine's own Tab navigation moves to
+    // the other; so does a click, which focuses the box it lands on.
     TF::Focus(s.field);
     UE_LOGI("browser_input_screens: shown '%s'", kSpec[Idx(kind)].title);
     return shown;
@@ -414,7 +411,6 @@ void OnButtonClicked(void* button, void* /*params*/) {
 void PollChrome() {
     const int open = OpenIdx();
     if (open < 0) return;
-    Screen& s = g_screen[open];
 
     // Escape with no field holding the keyboard goes back, on the release of a press that began while
     // the window was live. A focused box takes the Escape itself and records that press's id: its
@@ -424,13 +420,6 @@ void PollChrome() {
         BackToBrowser();
         return;
     }
-
-    // Tab moves between the two boxes, the keyboard route beside a click: the release of a press that
-    // began while the window was live, as the window's messages say it (ui/native_keys). Taken on every
-    // tick, so the one-box window leaves no edge for a later one.
-    uint32_t tabPress = 0;
-    if (g_tab.Take(tabPress) && s.field2 && !coop::dev::text_field_drill::InputScreensTabOff())
-        TF::Focus(TF::Focused(s.field) ? s.field2 : s.field);
 }
 
 }  // namespace
@@ -580,7 +569,6 @@ void OnMenuTick(void* menu, void* switcher) {
             if (!g_screen[i].root || g_screen[i].index != *live) continue;
             g_page.Adopt(*live);
             g_esc.Reset();
-            g_tab.Reset();
             break;
         }
         if (OpenIdx() < 0) return;

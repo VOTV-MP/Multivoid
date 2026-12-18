@@ -1,6 +1,6 @@
 // coop/config/config_registry_rows_dev_text_field.inc -- the [dev] rows of the native text box drill and of its red arms
 // (coop/dev/text_field_drill.h), moved out of config_registry_rows_dev.inc so that file stays under the size cap. Included by
-// config_registry_rows_dev_siblings.inc at its end; the `tab` arm's red row is in config_registry_rows_dev_input_screens_tab.inc.
+// config_registry_rows_dev_siblings.inc at its end. The `tab` arm has no red row: it tests no code of ours.
 // The entry forms are config_registry_rows.inc's.
 
 CFG_ENUM(text_field_drill, "text_field_drill", "dev", "off", "off|enter|escape|ok|tab", "VOTVCOOP_TEXT_FIELD_DRILL",

@@ -17,7 +17,6 @@ struct Key {
 };
 
 Key g_escape;
-Key g_tab;
 
 // lParam bit 30: the key was already down, so the message is an auto-repeat of a press already counted.
 constexpr intptr_t kWasDown = 1 << 30;
@@ -58,36 +57,21 @@ bool EscapeDown(uint32_t& pressId) { return Down(g_escape, pressId); }
 
 bool TakeEscapeRelease(uint32_t& pressId) { return TakeRelease(g_escape, pressId); }
 
-bool TakeTabRelease(uint32_t& pressId) { return TakeRelease(g_tab, pressId); }
-
-uint32_t TabPressCount() { return g_tab.count.load(std::memory_order_acquire); }
-
-bool PressEdge::TakeFrom(bool edge, uint32_t pressId, uint32_t count) {
-    if (!primed_) {
-        primed_ = true;
-        after_ = count;
-    }
-    return edge && pressId > after_;
-}
-
 bool EscapeEdge::Take(uint32_t& pressId) {
     const bool edge = TakeEscapeRelease(pressId);
-    return TakeFrom(edge, pressId, PressCount());
-}
-
-bool TabEdge::Take(uint32_t& pressId) {
-    const bool edge = TakeTabRelease(pressId);
-    return TakeFrom(edge, pressId, TabPressCount());
+    if (!primed_) {
+        primed_ = true;
+        after_ = PressCount();
+    }
+    return edge && pressId > after_;
 }
 
 void OnWindowMessage(unsigned msg, uintptr_t wParam, intptr_t lParam) {
     if (msg == WM_KILLFOCUS) {
         Drop(g_escape);
-        Drop(g_tab);
         return;
     }
     if (wParam == VK_ESCAPE) Record(g_escape, msg, lParam);
-    else if (wParam == VK_TAB) Record(g_tab, msg, lParam);
 }
 
 }  // namespace ui::native_keys

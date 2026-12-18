@@ -151,8 +151,6 @@
 #include "coop/config/config_registry_rows_dev_class_ready.inc"
 // The server browser filter drill's red row: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_browser_filter.inc"
-// The text-field drill's tab arm's red row: its own file, one concept.
-#include "coop/config/config_registry_rows_dev_input_screens_tab.inc"
 // The MULTIPLAYER button's click drill and its red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_multiplayer_click.inc"
 // The native text box drill and its red arms: their own file, one concept.
