@@ -72,13 +72,18 @@ const Cand*      g_cand = nullptr;
 bool             g_red = false;
 std::atomic<int> g_answered{0};   // bit per tag the judge task has answered for: A 1, B 2, C 4
 std::atomic<bool> g_ended{false};
+std::atomic<bool> g_legsDone{false};   // (a), (b)'s registrations and (c) have been decided: the observer may now say PASS
 
 void PostNothing(const SG::Call&) {}
 
+// One verdict: the first caller says it, any later one (the observer on the game thread and the legs on this thread meet) is told no.
 void End(RV::Outcome o, const char* why) {
-    g_ended.store(true, std::memory_order_release);
+    if (g_ended.exchange(true)) return;
     RV::Say(kVerdict, o, "%s", why);
 }
+
+constexpr const char* kPassText = "(a) live at the call, (b) the misspelled function judged dead on the class's load, (c) one record and "
+                                  "both threads told live";
 
 // The gate's judge task answered for a class-scoped watch: the event the (b) arm is decided on, and the one that tells (a) and (c)
 // their real function was not marked dead after the load.
@@ -101,9 +106,8 @@ void OnJudged(const wchar_t* className, const wchar_t* name, int tag, bool dead)
         return;
     }
     const int bit = tag == kTagA ? 1 : tag == kTagB ? 2 : 4;
-    if ((g_answered.fetch_or(bit) | bit) == 7)
-        End(RV::Outcome::Pass, "(a) live at the call, (b) the misspelled function judged dead on the class's load, (c) one record and "
-                               "both threads told live");
+    // A class the game itself loaded can be answered for before (c) is decided: PASS waits for the legs, which then say it.
+    if ((g_answered.fetch_or(bit) | bit) == 7 && g_legsDone.load()) End(RV::Outcome::Pass, kPassText);
 }
 
 struct TagCount { int tag; int n; };
@@ -120,6 +124,20 @@ bool OnGameThread(F fn) {
                answer.store(1, std::memory_order_release);
            }) == 1;
 }
+
+// Whatever way the drill ends, the observer is cleared and the three watches it registered are dropped.
+struct Teardown {
+    const Cand&                     cand;
+    const ue_wrap::facts::Function& rowB;
+    ~Teardown() {
+        SG::DevSetJudgeObserver(nullptr);
+        OnGameThread([&] {
+            SG::UnwatchName(*cand.real, kTagA, nullptr, &PostNothing);
+            SG::UnwatchName(rowB, kTagB, nullptr, &PostNothing);
+            SG::UnwatchName(*cand.real, kTagC, nullptr, &PostNothing);
+        });
+    }
+};
 
 }  // namespace
 
@@ -165,10 +183,11 @@ void RunScriptGateSettleDrill() {
     const Cand& cand = *g_cand;
     UE_LOGI("[SCRIPTGATE-SETTLE] class %ls, function %ls, misspelling %ls, red=%d", cand.real->Class(), cand.real->Name(),
             cand.typo->Name(), g_red ? 1 : 0);
+    const ue_wrap::facts::Function& rowB = g_red ? *cand.real : *cand.typo;
+    const Teardown teardown{cand, rowB};
     SG::DevSetJudgeObserver(&OnJudged);
 
     // (a) and (b)'s registrations: live at the call, whether the class is loaded or not.
-    const ue_wrap::facts::Function& rowB = g_red ? *cand.real : *cand.typo;
     bool aLive = false, bLive = false;
     if (!OnGameThread([&] {
             aLive = SG::WatchName(*cand.real, kTagA, nullptr, &PostNothing) && SG::NameWatchLive(*cand.real, kTagA);
@@ -201,6 +220,9 @@ void RunScriptGateSettleDrill() {
         End(RV::Outcome::Fail, why);
         return;
     }
+    // The legs are decided: a class the game loaded meanwhile may already have been answered for, and its PASS is said here.
+    g_legsDone.store(true);
+    if (g_answered.load() == 7) End(RV::Outcome::Pass, kPassText);
 
     // The load the judge waits on. The posted tasks of the registrations above run before this one (the queue is FIFO), so the
     // class's groups stand when it loads.
@@ -213,13 +235,6 @@ void RunScriptGateSettleDrill() {
     if (!loaded) End(RV::Outcome::Invalid, "the candidate class did not load");
     for (DWORD waited = 0; !g_ended.load(std::memory_order_acquire) && waited < kJudgeWaitMs; waited += kPollMs) ::Sleep(kPollMs);
     if (!g_ended.load(std::memory_order_acquire)) End(RV::Outcome::Invalid, "the judge task never answered after the class loaded");
-
-    SG::DevSetJudgeObserver(nullptr);
-    OnGameThread([&] {
-        SG::UnwatchName(*cand.real, kTagA, nullptr, &PostNothing);
-        SG::UnwatchName(rowB, kTagB, nullptr, &PostNothing);
-        SG::UnwatchName(*cand.real, kTagC, nullptr, &PostNothing);
-    });
 }
 
 }  // namespace harness::autotest
