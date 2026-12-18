@@ -38,7 +38,51 @@ FnCache g_fill        {L"ProgressBar",             L"SetFillColorAndOpacity",   
 FnCache g_position    {P::name::UserWidgetClass,   P::name::SetPositionInViewportFn, nullptr, false};
 FnCache g_alignment   {P::name::UserWidgetClass,   P::name::SetAlignmentInViewportFn, nullptr, false};
 
+// Where a text block's outline sits, from reflection: the block's Font, the font info's OutlineSettings, and the outline's
+// size and colour. Resolved once; `ok` only when each equals the dump's.
+struct OutlineAt {
+    bool    tried = false;
+    bool    ok = false;
+    int32_t size = -1;     // from the block's start to the outline's size
+    int32_t color = -1;    // from the block's start to the outline's colour
+};
+OutlineAt g_outline;
+
+bool ResolveOutline() {
+    if (g_outline.tried) return g_outline.ok;
+    void* const tb = R::FindClass(P::name::TextBlockClass);
+    void* const font = tb ? R::PropertyInnerStruct(tb, L"Font") : nullptr;
+    void* const outline = font ? R::PropertyInnerStruct(font, L"OutlineSettings") : nullptr;
+    if (!outline) return false;   // a class not listed yet is not an answer: asked again at the next write
+    g_outline.tried = true;
+    const int32_t fontAt = R::FindPropertyOffset(tb, L"Font");
+    const int32_t outlineAt = R::FindPropertyOffset(font, L"OutlineSettings");
+    const int32_t sizeAt = R::FindPropertyOffset(outline, L"OutlineSize");
+    const int32_t colorAt = R::FindPropertyOffset(outline, L"OutlineColor");
+    const bool same = fontAt == static_cast<int32_t>(P::off::UTextBlock_Font) &&
+                      outlineAt == static_cast<int32_t>(P::off::FSlateFontInfo_OutlineSettings) &&
+                      sizeAt == static_cast<int32_t>(P::off::FFontOutlineSettings_OutlineSize) &&
+                      colorAt == static_cast<int32_t>(P::off::FFontOutlineSettings_OutlineColor);
+    if (!same) {
+        UE_LOGE("widget_values: the text outline's layout differs from the dump (Font 0x%X, OutlineSettings 0x%X, size 0x%X, "
+                "colour 0x%X) -- no outline is written", fontAt, outlineAt, sizeAt, colorAt);
+        return false;
+    }
+    g_outline.size = fontAt + outlineAt + sizeAt;
+    g_outline.color = fontAt + outlineAt + colorAt;
+    g_outline.ok = true;
+    return true;
+}
+
 }  // namespace
+
+bool SetTextOutline(void* textBlock, int32_t sizePx, const FLinearColor& rgba) {
+    if (!textBlock || !ResolveOutline()) return false;
+    auto* const b = static_cast<uint8_t*>(textBlock);
+    *reinterpret_cast<int32_t*>(b + g_outline.size) = sizePx;
+    *reinterpret_cast<FLinearColor*>(b + g_outline.color) = rgba;
+    return true;
+}
 
 bool CallOneValue(void* obj, const wchar_t* cls, const wchar_t* fnName, const void* value, int32_t size) {
     void* const c = R::FindClass(cls);

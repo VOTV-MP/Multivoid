@@ -25,6 +25,13 @@ bool SetRenderScale(void* widget, float scale);
 bool SetProgressPercent(void* bar, float percent);
 bool SetProgressFillColor(void* bar, const FLinearColor& rgba);
 
+// A text block's outline: `sizePx` pixels of `rgba` drawn round every glyph (0 draws none). A raw write into the block's
+// font info, so call it before the block is attached, as StyleTextBlock is (UMG bakes the font into Slate at attach).
+// The member offsets are asked of reflection and checked against the dump's (the profile); a mismatch refuses every write,
+// said once, since a write at a guessed offset would corrupt a neighbouring field. False when it was refused or the block
+// is null.
+bool SetTextOutline(void* textBlock, int32_t sizePx, const FLinearColor& rgba);
+
 // A widget on the viewport (UUserWidget::AddToViewport put it there): where its pivot stands, in viewport pixels from the
 // top-left (the DPI scale removed, so the numbers are the projection's), and which point of the widget is the pivot
 // ((0,0) top-left, (0.5,1) bottom centre).
