@@ -156,12 +156,7 @@ void Render() {
                      ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize |
                          ImGuiWindowFlags_NoSavedSettings)) {
         if (!s.enabled) {
-            char off[512];
-            l10n::Fmt(off, sizeof(off),
-                      l10n::T("Voice chat is turned off (%s=0 in multivoid.ini). "
-                              "Set it to 1 and restart the game to use voice."),
-                      "voice.enabled");
-            ImGui::TextWrapped("%s", off);
+            ImGui::TextWrapped("%s", l10n::T("Voice chat is turned off. Turn on Voice chat in Settings, Multivoid section."));
             ImGui::End();
             return;  // closeOnX writes the X back on the way out
         }

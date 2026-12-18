@@ -1024,8 +1024,7 @@ msgstr ""
 msgid "Voice chat"
 msgstr ""
 
-#, c-format
-msgid "Voice chat is turned off (%s=0 in multivoid.ini). Set it to 1 and restart the game to use voice."
+msgid "Voice chat is turned off. Turn on Voice chat in Settings, Multivoid section."
 msgstr ""
 
 msgid "Voice connected (click for volume)"
