@@ -519,20 +519,10 @@ void Tick() {
             calls::SetText(w, L"EditableTextBox", L"SetText", L"InText", L"");
         }
         if (row && !popup) {
-            if (leg == Leg::Combo) {
-                const char* why = "";
-                const combo::Pace pace = combo::Scroll(w, g_scrolled, why);
-                if (pace == combo::Pace::Invalid) Finish(RV::Outcome::Invalid, why);
-                if (pace != combo::Pace::Done) return;
-            } else {
-                // The request is held by the scroll box until it can be honoured, so it is made once and the view is read after.
-                if (!g_scrolled) {
-                    g_scrolled = U::ScrollWidgetIntoView(MS::Scroll(), w);
-                    if (!g_scrolled) FinishF(RV::Outcome::Invalid, "the scroll box did not take the request to show the %s row", LegName(leg));
-                    return;
-                }
-                if (!InView(MS::Scroll(), w)) return;
-            }
+            const char* why = "";
+            const Pace pace = scroll::ToTop(w, g_scrolled, LegName(leg), why);
+            if (pace == Pace::Invalid) Finish(RV::Outcome::Invalid, why);
+            if (pace != Pace::Done) return;
         }
         ue_wrap::FVector2D tl{}, sz{};
         if (!Rect(w, tl, sz)) return;
@@ -596,9 +586,9 @@ void Tick() {
 
     case Step::WaitOpen: {
         const char* why = "";
-        const combo::Pace pace = combo::WaitOpen(why);
-        if (pace == combo::Pace::Invalid) Finish(RV::Outcome::Invalid, why);
-        else if (pace == combo::Pace::Done) Go(Step::Settle);
+        const Pace pace = combo::WaitOpen(why);
+        if (pace == Pace::Invalid) Finish(RV::Outcome::Invalid, why);
+        else if (pace == Pace::Done) Go(Step::Settle);
         return;
     }
 
@@ -608,7 +598,7 @@ void Tick() {
             return;
         }
         const char* why = "";
-        if (combo::WaitPopup(why) == combo::Pace::Invalid) Finish(RV::Outcome::Invalid, why);
+        if (combo::WaitPopup(why) == Pace::Invalid) Finish(RV::Outcome::Invalid, why);
         return;
     }
 

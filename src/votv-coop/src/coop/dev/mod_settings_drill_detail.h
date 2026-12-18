@@ -35,15 +35,21 @@ bool Baseline(void* screen);
 Snap Compare(void* screen, const char* at, std::string& where);
 }
 
-// The combo leg's own steps: the row scrolled to the top of the view, the wait for its list to open, and the press on the list's
-// row. Wait: ask again on the next tick; Done: the step is over; Invalid: the leg ends INVALID for `why` (valid until the next
-// call). Game thread.
-namespace combo {
+// What a step of a leg answers. Wait: ask again on the next tick; Done: the step is over; Invalid: the leg ends INVALID for `why`
+// (valid until the next call).
 enum class Pace { Wait, Done, Invalid };
+
+// A row scrolled to the top of the settings view, and settled there, before any leg presses it: the box moves it as far as it
+// takes it. `requested` is the leg's own flag for the request having been made; `what` names the row in the log. Game thread.
+namespace scroll {
+Pace ToTop(void* w, bool& requested, const char* what, const char*& why);
+}
+
+// The combo leg's own steps: the seed of its row, the wait for its list to open, and the press on the list's first row. Game thread.
+namespace combo {
 bool PopupOpen();                              // the list is open and the press is on its row
 void Seed();                                   // the row holds its second option, once the screen stands and before any leg
 void End();                                    // the leg's change was judged
-Pace Scroll(void* w, bool& requested, const char*& why);
 Pace WaitOpen(const char*& why);
 Pace WaitPopup(const char*& why);
 void PressPoint(const ue_wrap::FVector2D& tl, const ue_wrap::FVector2D& sz, float& x, float& y);
