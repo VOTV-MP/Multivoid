@@ -234,7 +234,7 @@ const ui::f1_search::Registrar kSearchReg(kSearch);
 
 }  // namespace
 
-void RenderMenuPref() {
+void RenderReadout() {
     // Live readout -- doubles as a preview while the overlay itself is off.
     NS::Snapshot s;
     NS::Get(s);

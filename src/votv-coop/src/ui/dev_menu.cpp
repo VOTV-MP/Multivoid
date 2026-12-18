@@ -87,9 +87,9 @@ bool SameViewer(const Viewer& a, const Viewer& b) {
 // ui/skins_panel.cpp; this is just the tree hook.
 void RenderSkins() { ui::skins_panel::Render(); }
 
-// Network stats overlay pref + live readout (its own panel file -- ui/net_stats_panel.cpp;
-// this is just the tree hook). Non-dev: every player gets the toggle, like Appearance.
-void RenderNetStats() { ui::net_stats_panel::RenderMenuPref(); }
+// Network stats live readout (its own panel file -- ui/net_stats_panel.cpp;
+// this is just the tree hook). Non-dev: every player gets it; the overlay's switch is a settings row.
+void RenderNetStats() { ui::net_stats_panel::RenderReadout(); }
 
 // F1 > Administration > Players (host-role-gated; ui/admin_panel owns the pane).
 void RenderAdminPlayers() { ui::admin_panel::Render(); }

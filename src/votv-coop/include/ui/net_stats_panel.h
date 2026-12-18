@@ -28,6 +28,6 @@ void Render();
 
 // The F1 menu page (Network > Stats): a live readout of the session's numbers (the overlay's on/off is a row of
 // Settings > Multiplayer interface; the readout works while the overlay is off).
-void RenderMenuPref();
+void RenderReadout();
 
 }  // namespace ui::net_stats_panel
