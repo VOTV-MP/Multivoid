@@ -171,12 +171,18 @@ void Tick(void* menu) {
         if (::GetTickCount64() - g_clickMs > kBoundMs) Go(Step::Done);
         return;
     }
+    if (g_stepMs == 0) {
+        // The bound starts at the first menu tick, so a button that never comes is an INVALID and not a silent wait.
+        UE_LOGI("direct_password_drill: arm %s -- waiting for the Join a game button", ArmName());
+        Go(Step::WaitReady);
+    }
     if (g_step != Step::WaitReady && menu != g_menu) {
         Finish(RV::Outcome::Invalid, "the menu was rebuilt under the drill");
         return;
     }
-    if (::GetTickCount64() - g_stepMs > kBoundMs && g_stepMs != 0) {
-        Finish(RV::Outcome::Invalid, (std::string("timed out waiting for ") + StepWaits(g_step)).c_str());
+    if (::GetTickCount64() - g_stepMs > kBoundMs) {
+        if (g_step == Step::WaitReady) Finish(RV::Outcome::Invalid, "the Join a game button was never injected");
+        else Finish(RV::Outcome::Invalid, (std::string("timed out waiting for ") + StepWaits(g_step)).c_str());
         return;
     }
 
