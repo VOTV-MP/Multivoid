@@ -234,14 +234,14 @@ bool RunSelftest() {
         ok(heard == 1, "a slot that lists nothing announces nothing");
 
         ListClassNamed(kSlotA, a, name);
-        const uint64_t older = ClassListingId(a);
+        const uint64_t olderId = ClassListingId(a);
         ListClassNamed(kSlotA2, a, name);
-        const uint64_t newer = ClassListingId(a);
+        const uint64_t newerId = ClassListingId(a);
         UnlistClassName(kSlotA);
-        ok(heard == 2 && heardId == older && heardNow == newer && older != newer,
+        ok(heard == 2 && heardId == olderId && heardNow == newerId && olderId != newerId,
            "the older listing of an address is announced under its own id, and the newer one still answers");
         UnlistClassName(kSlotA2);
-        ok(heard == 3 && heardId == newer && heardNow == 0, "the newer listing is announced under its own id");
+        ok(heard == 3 && heardId == newerId && heardNow == 0, "the newer listing is announced under its own id");
 
         ok(RemoveListener(lu) && g_listeners.size() == listenersBefore, "the unlist check leaves no listener behind");
     }
