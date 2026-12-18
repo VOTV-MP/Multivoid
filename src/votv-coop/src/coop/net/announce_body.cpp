@@ -13,6 +13,7 @@ std::string DumpWithFacts(J::Json& body, const LobbyFacts& facts, int64_t nowMs,
     if (facts.day > 0) body["day"] = facts.day;
     if (facts.mode >= 0) body["mode"] = facts.mode;
     body["names"] = facts.namesOn;
+    body["custom"] = facts.custom;   // always said: false is an answer, and the row's key says the host spoke
     J::Json players = J::Json::array();
     if (facts.namesOn) {
         for (const LobbyPlayer& p : facts.players) {

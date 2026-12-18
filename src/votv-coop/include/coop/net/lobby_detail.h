@@ -12,6 +12,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -28,7 +29,7 @@ enum class State {
 };
 
 struct Player {
-    std::string nick;   // as the browser may draw it (name filter applied)
+    std::string nick;   // as the browser may draw it (name filter applied); empty only for the host, drawn as the lobby's name
     int seconds = 0;    // in the game, as of the host's last beat; 0..2678400
     bool host = false;  // the lobby's host
 };
@@ -36,6 +37,7 @@ struct Player {
 struct Detail {
     State state = State::None;
     bool refreshing = false;    // an ask is out while a held answer is still shown
+    uint32_t answers = 0;       // answers that landed for this lobby, whatever they said: a caller tells a new one from a held one
     bool namesKnown = true;     // false: the host never said whether it lists names (a host that predates the field)
     bool namesHidden = false;   // the host (or the lobby's lock) keeps the player names out of the list
     std::string desc;           // the host's description, filtered

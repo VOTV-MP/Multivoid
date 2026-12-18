@@ -4,6 +4,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/content_policy/host_offer.h"
 #include "coop/player/roster_ledger.h"
 #include "coop/text/utf8_codec.h"
 #include "ue_wrap/core/game_thread.h"
@@ -42,7 +43,12 @@ int g_day = 0;                       // guarded by g_mu
 int g_mode = -1;                     // guarded by g_mu
 bool g_namesOn = false;              // the net.list_names row as the game thread last read it: fails closed until Install
 bool g_ownShow = true;               // the host's own net.show_my_name, the same
+bool g_custom = false;               // the host's offer list holds something; guarded by g_mu
 std::string g_desc;                  // net.description, cut
+// The lobby-facts drill's red arms (the lobby_facts_red row), read once at Install on the game thread: the facts claim names are
+// on whatever the switch says (names_leak), and the host ignores a joiner's hide-my-name bit (self_hide_off).
+bool g_leakRed = false;
+bool g_selfHideRed = false;
 std::atomic<bool> g_hosting{false};
 std::atomic<bool> g_readPosted{false};
 std::atomic<void (*)()> g_requestBeat{nullptr};
@@ -139,20 +145,34 @@ void ReadOnGameThread() {
         if (g_mode >= 0) mode = g_mode;
     }
     if (mode < 0) mode = ue_wrap::game_mode::ReadLocal();
+    const bool custom = coop::content_policy::host_offer::AnyHostOffer();
     std::lock_guard<std::mutex> lk(g_mu);
     if (haveDay) g_day = std::clamp<int>(day, 0, kDayMax);
     if (mode >= 0) g_mode = mode;
+    g_custom = custom;
+}
+
+// The host's one offer list changed (a kind's row announced or retired), game thread: the next beat carries the answer.
+void OnOfferChanged() {
+    if (!g_hosting.load()) return;
+    const bool custom = coop::content_policy::host_offer::AnyHostOffer();
+    std::lock_guard<std::mutex> lk(g_mu);
+    g_custom = custom;
 }
 
 }  // namespace
 
 void Install() {
+    const std::string red = coop::config::ResolveEnum(CR::rows::lobby_facts_red);
+    g_leakRed = red == "names_leak";
+    g_selfHideRed = red == "self_hide_off";
     RL::SubscribeSlotReplaced(&OnSlotReplaced);
     RL::SubscribeNick(&OnNick);
     RL::SubscribeShowName(&OnShowName);
     coop::config::Subscribe(CR::rows::net_list_names, &OnNamesRow);
     coop::config::Subscribe(CR::rows::net_description, &OnDescRow);
     coop::config::Subscribe(CR::rows::net_show_my_name, &OnOwnNameRow);
+    coop::content_policy::host_offer::SubscribeHostOffer(&OnOfferChanged);
     OnNamesRow();
     OnDescRow();
     OnOwnNameRow();
@@ -164,6 +184,7 @@ void BeginHosting() {
         g_players.clear();
         g_day = 0;
         g_mode = -1;
+        g_custom = false;
     }
     g_hosting.store(true);
     UE_LOGI("announce_facts: hosting begins -- the snapshot is empty and reads");
@@ -176,6 +197,7 @@ void EndHosting() {
     g_players.clear();
     g_day = 0;
     g_mode = -1;
+    g_custom = false;
 }
 
 lobby::LobbyFacts Copy() {
@@ -183,7 +205,8 @@ lobby::LobbyFacts Copy() {
     std::lock_guard<std::mutex> lk(g_mu);
     f.day = g_day;
     f.mode = g_mode;
-    f.namesOn = g_namesOn;
+    f.namesOn = g_namesOn || g_leakRed;   // the red arm says names are on whatever the switch says
+    f.custom = g_custom;
     f.desc = g_desc;
     for (const Entry& e : g_players) {
         // A player who keeps their name out of the list is left out; the master's count (players_cur) is the
@@ -197,6 +220,8 @@ lobby::LobbyFacts Copy() {
     }
     return f;
 }
+
+bool SelfHideRed() { return g_selfHideRed; }
 
 void RequestRead() {
     if (!g_hosting.load() || g_readPosted.exchange(true)) return;

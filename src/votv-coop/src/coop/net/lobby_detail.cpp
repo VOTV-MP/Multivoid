@@ -33,6 +33,7 @@ struct Entry {
     Detail d;
     int64_t atMs = 0;        // when the held answer landed; 0 before the first
     bool inFlight = false;
+    uint32_t answers = 0;    // answers that landed for the pair, whatever they said
 };
 
 std::mutex g_mu;
@@ -87,9 +88,9 @@ State Interpret(const http::Response& resp, Detail& d) {
         if (!e.is_object()) continue;
         Player p;
         p.nick = J::ShownText(J::StrN(e, "n", kNickBytes));
-        if (p.nick.empty()) continue;
-        p.seconds = J::IntClamped(e, "s", 0, kMaxSeconds);
         p.host = J::Bool(e, "h");
+        if (p.nick.empty() && !p.host) continue;   // a guest with no name has nothing to show; the host is drawn as the lobby
+        p.seconds = J::IntClamped(e, "s", 0, kMaxSeconds);
         d.players.push_back(std::move(p));
     }
     return State::Ready;
@@ -104,6 +105,7 @@ void Land(const std::string& master, const std::string& id, uint64_t epoch, Stat
     e->inFlight = false;
     e->atMs = NowMs();
     e->d.refreshing = false;
+    ++e->answers;
     if (st == State::Ready && got) {
         e->d = std::move(*got);
     } else {
@@ -169,7 +171,10 @@ void RequestDetail(const std::string& masterUrl, const std::string& lobbyId) {
 Detail CopyDetail(const std::string& masterUrl, const std::string& lobbyId) {
     std::lock_guard<std::mutex> lk(g_mu);
     const Entry* e = FindLocked(masterUrl, lobbyId);
-    return e ? e->d : Detail{};
+    if (!e) return Detail{};
+    Detail d = e->d;
+    d.answers = e->answers;
+    return d;
 }
 
 void ClearDetails() {

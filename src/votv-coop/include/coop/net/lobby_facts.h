@@ -25,6 +25,7 @@ struct LobbyFacts {
     int day = 0;            // saveSlot.savedtime.Z as last read; 0 = not read yet
     int mode = -1;          // the game mode's ordinal; -1 = not read yet
     bool namesOn = false;   // the host's list-names switch: off sends no players and tells the master why
+    bool custom = false;    // the host's offer list holds custom content a joiner would be offered (content_policy/host_offer)
     std::string desc;       // UTF-8, already cut to its byte cap
     std::vector<LobbyPlayer> players;
 };

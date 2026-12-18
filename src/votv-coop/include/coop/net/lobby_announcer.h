@@ -126,6 +126,8 @@ public:
     // Ask the heartbeat thread to send its beat now rather than at the next 30 s mark (a switch whose change must reach
     // the master within a round trip). Any thread; a no-op while no lobby is announced. The cadence restarts after it.
     void RequestBeat();
+    // How many requested beats the master has answered (a drill's event: "the beat I asked for is in").
+    uint64_t RequestedBeatsSent() const { return requestedBeats_.load(std::memory_order_acquire); }
 
     // Hide / show the lobby in the public browser (POST /v1/visibility, async). The
     // session stays live -- this only flips `listed`. (design 5.6)
@@ -169,6 +171,7 @@ private:
     std::atomic<LobbyFacts (*)()> factsFn_{nullptr};
     std::atomic<void (*)()> prepareFn_{nullptr};
     std::atomic<bool> beatNow_{false};   // RequestBeat's flag: the heartbeat thread's wait ends at once
+    std::atomic<uint64_t> requestedBeats_{0};
 
     LobbyFacts CurrentFacts() const;     // factsFn_'s copy, empty with none
 };

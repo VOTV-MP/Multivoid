@@ -483,7 +483,10 @@ void LobbyAnnouncer::HeartbeatLoop() {
         }
         retryS = 0;
         waitS = 30;
-        if (requested) UE_LOGI("announce: beat sent (names %s)", facts.namesOn ? "on" : "off");
+        if (requested) {
+            UE_LOGI("announce: beat sent (names %s)", facts.namesOn ? "on" : "off");
+            requestedBeats_.fetch_add(1, std::memory_order_release);
+        }
         // A renewal in the answer goes to the net thread, which writes it where no accept runs.
         if (!ours || stop_.load()) continue;
         J::Json j;

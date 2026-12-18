@@ -232,6 +232,9 @@ void SetFactsSource(net::lobby::LobbyFacts (*facts)(), void (*prepare)());
 // with no lobby.
 void RequestLobbyBeat();
 
+// How many beats asked for by RequestLobbyBeat the master has answered: the event a drill waits on. Any thread.
+uint64_t RequestedBeatsSent();
+
 // Host the env-configured session (net.role=host) the way the menu host does: announce the lobby
 // HIDDEN (the heartbeat keeps it alive, the browser never lists it: script and test lobbies must
 // not pollute the list), choose the session Config from the master's answer (a P2P host takes its

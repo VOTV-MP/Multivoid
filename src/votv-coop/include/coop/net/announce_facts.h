@@ -1,12 +1,13 @@
 // coop/net/announce_facts.h -- what this host tells the master beyond the session: the save's day, the game mode, the
-// server's description, and who is playing (nick, time in the game, which is the host), kept as one snapshot for the
-// announcer's thread, which may not read the game.
+// server's description, whether the host's one offer list holds custom content (content_policy/host_offer), and who is
+// playing (nick, time in the game, which is the host), kept as one snapshot for the announcer's thread, which may not
+// read the game.
 //
 // The writers are the game thread's: the roster ledger's transitions (a seat taken, left, named, or kept out of the
 // list by its player's own switch), the rows net.list_names, net.description and net.show_my_name, and one read per beat
 // of the day the save keeps. They act only while this peer hosts: the snapshot is cleared when a hosting begins and
 // when it ends, so a stale player or day never reaches a lobby it was not made for.
-//
+
 // No function writes the day: the cycle's tick increments it inline in its Blueprint, which no hook of ours sees, so
 // it is READ on the game thread once per beat and the beat sends the last answer. The time sync's read is not reused:
 // it returns before reading while no guest is connected, and a lobby with no guest must still show its day.
@@ -32,6 +33,9 @@ void EndHosting();
 // mode while it is unread), which the next beat sends. One read is in flight at most.
 lobby::LobbyFacts Copy();
 void RequestRead();
+
+// The lobby-facts drill's red arm, read at Install: the host ignores the join's hide-my-name bit. False in every other run.
+bool SelfHideRed();
 
 // Who asks the announcer for a beat at once: a change of the list-names switch (or of this host's own name switch) must
 // reach the master within a round trip, not at the next 30 s mark. Set once, at boot.

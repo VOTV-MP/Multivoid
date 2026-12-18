@@ -20,6 +20,7 @@
 
 #include "coop/element/player.h"
 #include "coop/element/registry.h"
+#include "coop/net/announce_facts.h"  // SelfHideRed: the lobby-facts drill's red arm
 #include "coop/net/join_wire.h"
 #include "coop/net/session.h"
 #include "coop/player/local_body.h"
@@ -424,7 +425,7 @@ bool HandleJoinMessage(net::Session& session,
         StorePrefsFlagsForSlot(senderSlot, prefsFlags);
         // The player's own say over the server list showing their name, for the host's announce (announce_facts).
         if (session.role() == net::Role::Host)
-            coop::roster_ledger::SetShowName(senderSlot, (prefsFlags & kPrefHideName) == 0);
+            coop::roster_ledger::SetShowName(senderSlot, coop::net::announce_facts::SelfHideRed() || (prefsFlags & kPrefHideName) == 0);
         // The nick colour follows the flags byte.
         const size_t colorOff = nickFieldLen + skinFieldLen + 1;
         if (colorOff < nickRemaining)
