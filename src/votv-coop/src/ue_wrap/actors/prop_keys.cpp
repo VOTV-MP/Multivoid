@@ -52,7 +52,7 @@ std::atomic<void*> g_pieceRoot[kPieceRootCount];
 std::atomic<bool>  g_pieceKeyRead{true};
 std::atomic<uint64_t> g_pieceRootsEpoch{0};  // moves at each root publication (PieceRootsEpoch)
 class_ready::Group* g_pieceGroup[kPieceRootCount];  // game thread only
-bool g_pieceRootsWatched = false;                   // game thread only: every group is made
+std::atomic<bool> g_pieceRootsWatched{false};        // every group is made (set on the game thread, read by any)
 
 bool OnPieceRootReady(void* ctx, void* const* classes) {
     g_pieceRoot[reinterpret_cast<intptr_t>(ctx)].store(classes[0], std::memory_order_release);
@@ -65,7 +65,8 @@ void OnPieceRootGone(void* ctx) { g_pieceRoot[reinterpret_cast<intptr_t>(ctx)].s
 // The first ask on the game thread makes the groups (a ready for a class listed now runs inside the call); a group the index
 // refused, as it does inside its own drain, is made again at the next ask.
 void WatchPieceRoots() {
-    if (g_pieceRootsWatched || game_thread::IsDefinitelyOffGameThread()) return;  // the class index is the game thread's
+    // The class index is the game thread's: an off-thread ask only reads the latch.
+    if (g_pieceRootsWatched.load(std::memory_order_acquire) || game_thread::IsDefinitelyOffGameThread()) return;
     bool all = true;
     for (int i = 0; i < kPieceRootCount; ++i) {
         if (!g_pieceGroup[i])
@@ -73,7 +74,7 @@ void WatchPieceRoots() {
                                                  reinterpret_cast<void*>(static_cast<intptr_t>(i)));
         all = all && g_pieceGroup[i] != nullptr;
     }
-    g_pieceRootsWatched = all;
+    g_pieceRootsWatched.store(all, std::memory_order_release);
 }
 
 // The per-class GetKey cache, under a mutex: observers on a parallel-anim worker would race the

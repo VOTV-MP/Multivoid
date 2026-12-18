@@ -6,6 +6,7 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/component_calls.h"
+#include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -145,15 +146,15 @@ bool ViewCalls::Ready() {
 }
 
 // The walker class, held while it is listed: IsWalker's one group.
-void*               g_walkerCls = nullptr;
-class_ready::Group* g_walkerGroup = nullptr;
+std::atomic<void*>  g_walkerCls{nullptr};   // written on the game thread, read by a script-gate callback on any
+class_ready::Group* g_walkerGroup = nullptr;  // game thread only
 
 bool OnWalkerReady(void* /*ctx*/, void* const* classes) {
-    g_walkerCls = classes[0];
+    g_walkerCls.store(classes[0], std::memory_order_release);
     return true;
 }
 
-void OnWalkerGone(void* /*ctx*/) { g_walkerCls = nullptr; }
+void OnWalkerGone(void* /*ctx*/) { g_walkerCls.store(nullptr, std::memory_order_release); }
 
 // WalkerGazeController's GameplayStatics function and default object, read when the class is listed.
 struct GazeCall {
@@ -323,8 +324,10 @@ bool IsWalker(void* actor) {
     // is a new listing): per call one pointer test and a climb of at most 8 SuperStruct hops, not a name hash.
     static const wchar_t* const kNames[] = {L"prop_wMannequin_C"};
     if (!actor) return false;
-    if (!g_walkerGroup) g_walkerGroup = class_ready::Watch(kNames, 1, &OnWalkerReady, &OnWalkerGone, nullptr);
-    void* cls = g_walkerCls;
+    // The group is made on the game thread (the class index is its alone): an off-thread ask reads what it set.
+    if (!game_thread::IsDefinitelyOffGameThread() && !g_walkerGroup)
+        g_walkerGroup = class_ready::Watch(kNames, 1, &OnWalkerReady, &OnWalkerGone, nullptr);
+    void* cls = g_walkerCls.load(std::memory_order_acquire);
     if (!cls) return false;
     if (g_walkerExactOnly.load(std::memory_order_relaxed)) return R::ClassOf(actor) == cls;
     return R::IsDescendantOfAny(R::ClassOf(actor), &cls, 1, 8);   // the wAlien subclasses too
