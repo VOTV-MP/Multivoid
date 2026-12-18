@@ -37,23 +37,20 @@ bool Build(void* parent, void* donorBtn);
 // it.
 bool BuildConnect(void* parent, void* donorBtn);
 
-// Handle a left-button RELEASE while the browser is open. Returns true if one of these
-// buttons was under the cursor and consumed the click, so the caller stops -- in
-// particular, so a click on CONNECT is not ALSO read as a click on the row behind it.
-//
-// The release edge, not the press, for the reason the chrome uses it: these are real
-// UButtons, so the press drives Slate's own pressed visual and acting on the down edge
-// would tear the screen away from a button that never saw its own release.
-bool OnReleaseEdge();
+// Binds the five buttons' OnClicked (ue_wrap/widget_click), called by the screen's build once every button exists. A click
+// then reaches the handler as Slate completes it, on the button's own release, in the window it happened in: no poll of the
+// mouse, no foreground test, and a button the chosen slot disables raises none. False when a button is missing or a bind
+// was refused; the caller releases the screen. The red arm of the multiplayer-click drill leaves them unbound.
+bool BindEvents();
 
 // Enable CONNECT and HOST while the chosen master slot has an address, disable them while it has
 // none (the Custom tab before an address is set). Written only on a change; call it after the
 // slot or the list changed.
 void SyncEnabled();
 
-// Drop every widget pointer. Called when the menu instance dies, exactly like the browser's
-// own reset -- the widgets died with it and holding them across instances is how a stale
-// pointer becomes a fault.
+// Drop every widget pointer and the buttons' click rows. Called when the menu instance dies, and when a build is abandoned
+// after its buttons were bound -- the widgets died with it and holding them across instances is how a stale pointer
+// becomes a fault.
 void Forget();
 
 // The three buttons, for the self-check to AIM at. Null before Build.
@@ -62,7 +59,7 @@ void Forget();
 // directly proves the function runs and nothing else, while the defect this screen has
 // actually suffered is a control that draws and cannot be reached. The self-check reads
 // each widget's screen rect, puts the real cursor on it and delivers a real press-release,
-// so what passes is the whole path -- layout, hit test, routing -- and not just the tail.
+// so what passes is the whole path -- layout, hit test, Slate's click, our bound handler -- and not just the tail.
 void* HostButton();
 void* ConnectButton();
 void* RefreshButton();

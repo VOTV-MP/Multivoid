@@ -11,6 +11,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"           // BuildButton + the palette
+#include "coop/dev/multiplayer_click_drill.h"      // the red arm that leaves the clicks unbound
 
 #include "coop/net/lobby_client.h"
 #include "coop/net/master_slots.h"         // whether the chosen slot has a master to act on
@@ -21,6 +22,7 @@
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_click.h"
 
 #include <cstring>
 #include <string>
@@ -236,16 +238,29 @@ bool Build(void* parent, void* donorBtn) {
     return true;
 }
 
-bool OnReleaseEdge() {
-    // Order matches nothing in particular: the rects do not overlap, so at most one can answer.
-    // First hit wins and stops. Hover on real buttons (see the note in the browser's chrome
-    // poll); the mechanism is split by widget kind, not by screen.
-    if (g_connect && NS::ButtonHovered(g_connect)) { DoConnect(); return true; }
-    if (g_host    && NS::ButtonHovered(g_host))    { DoHost();    return true; }
-    if (g_refresh && NS::ButtonHovered(g_refresh)) { DoRefresh(); return true; }
-    if (g_direct  && NS::ButtonHovered(g_direct))  { DoDirect();  return true; }
-    if (g_rename  && NS::ButtonHovered(g_rename))  { DoRename();  return true; }
-    return false;
+// The five buttons' own clicks, caught as Slate completes them (ue_wrap/widget_click): a click is delivered only to the
+// window it happened in, so no foreground test is needed, and a button the chosen slot disables raises none. The browser
+// acts only while it is the screen on show, since a click delivered as it closed is stale.
+namespace {
+void OnClicked(void* button, void* /*params*/) {
+    if (!SB::IsOpen()) return;
+    if (button == g_connect)      DoConnect();
+    else if (button == g_host)    DoHost();
+    else if (button == g_refresh) DoRefresh();
+    else if (button == g_direct)  DoDirect();
+    else if (button == g_rename)  DoRename();
+}
+}  // namespace
+
+bool BindEvents() {
+    if (coop::dev::multiplayer_click_drill::ActionsBindOff()) {
+        UE_LOGW("server_browser_actions: the buttons' click bind is switched off by browser_actions_bind_off");
+        return true;
+    }
+    namespace WC = ue_wrap::widget_click;
+    return g_connect && g_host && g_refresh && g_direct && g_rename && WC::BindClicked(g_connect, &OnClicked) &&
+           WC::BindClicked(g_host, &OnClicked) && WC::BindClicked(g_refresh, &OnClicked) &&
+           WC::BindClicked(g_direct, &OnClicked) && WC::BindClicked(g_rename, &OnClicked);
 }
 
 void SyncEnabled() {
@@ -260,6 +275,13 @@ void SyncEnabled() {
 }
 
 void Forget() {
+    // The click rows go with the pointers: a row left in the table would keep answering for a widget that died with its menu.
+    namespace WC = ue_wrap::widget_click;
+    WC::Unbind(g_connect);
+    WC::Unbind(g_host);
+    WC::Unbind(g_refresh);
+    WC::Unbind(g_direct);
+    WC::Unbind(g_rename);
     g_connect = g_host = g_refresh = g_direct = g_rename = nullptr;
     g_enabledFor = -1;
 }

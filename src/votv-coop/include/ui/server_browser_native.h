@@ -9,10 +9,10 @@
 // scrim; and the switcher fills the screen above the menu chrome, so we paint over it and
 // hit-test first while the game's cursor still draws above us. The list (rows, id pairing,
 // hover, selection) lives in ui/server_browser_rows.h; this file owns the window: the scrim,
-// the frame, the title strip, the footer, the switcher lifecycle and the escape and
-// chrome-click polls. Hover is evaluated a tick after the pointer moved, since the
-// window-procedure detour may only set a flag. Everything is game thread, driven from the
-// menu's tick observer, except Open, a deferred intent.
+// the frame, the title strip, the footer, the switcher lifecycle, the escape poll and the
+// click polls of the tabs, filters, rows and grip (Back and the action bar take their own
+// clicks). Hover is evaluated a tick after the pointer moved, since the window-procedure
+// detour may only set a flag. Game thread, from the menu's tick, except Open, an intent.
 
 #pragma once
 
@@ -64,6 +64,8 @@ struct WindowReading {
     uint32_t dragSteps = 0;
 };
 void* GripBox();
+// Back, for the multiplayer-click drill to AIM at (coop/dev/multiplayer_click_drill); null before the screen is built.
+void* BackButton();
 bool ReadWindow(WindowReading& out);
 // The window takes the size the rows hold now, on its next tick: the drill puts the rows back and the open window goes with them.
 void ReloadWindowSize();

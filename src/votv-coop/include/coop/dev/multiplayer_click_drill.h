@@ -1,23 +1,28 @@
-// coop/dev/multiplayer_click_drill.h -- [dev] DOES A CLICK ON THE MULTIPLAYER BUTTON OPEN THE SERVER BROWSER?
+// coop/dev/multiplayer_click_drill.h -- [dev] DOES A CLICK ON THE MULTIPLAYER BUTTON OPEN THE SERVER BROWSER, AND DO ITS
+// BACK AND ACTION BAR TAKE THEIR OWN CLICKS?
 //
-// Run solo at the main menu with the `drill_cursor` row on. Once the button is injected and laid out, the drill walks the
-// held pointer onto it (coop/dev/posted_click), posts a press and a release, and waits for the browser to open. It ends
-// on `rig: VERDICT multiplayer-click PASS|FAIL|INVALID`: PASS the tick the browser opens, FAIL when the browser is still
-// closed one tick after the held pointer reads the posted release as up (the window procedure has processed it), INVALID
-// when the pointer never reached the button, or the press or the release never read within 300 ticks, or the browser was
-// open before the click. The red arm is the row `multiplayer_click_bind_off`,
-// which leaves the button unbound, so the posted click opens nothing and the verdict is FAIL.
+// Run solo at the main menu with the `drill_cursor` row on. The drill walks the held pointer onto the injected button
+// (coop/dev/posted_click), posts a press and a release, and ends on `rig: VERDICT multiplayer-click PASS|FAIL|INVALID`.
+// Arm `open` stops at the browser opening. Arm `actions` goes on: it clicks Update list and judges the outcome its handler
+// records, then clicks Back and judges that the browser closes. FAIL is said the moment a click has been handled
+// (posted_click::ClickHandled) with its effect missing; INVALID when the pointer never reached a target, a press or release
+// never read within 300 ticks, or the browser was not in the state the click needs. Red arms: `multiplayer_click_bind_off`
+// (the first click) and `browser_actions_bind_off` (Back and the action bar, so Update list asks for no refresh).
 // DEV-ONLY: it posts messages into the game window, behind its own config row.
 
 #pragma once
 
 namespace coop::dev::multiplayer_click_drill {
 
-// Called once per main-menu tick with the MULTIPLAYER button (null until it is injected). A no-op unless
-// `multiplayer_click_drill=1`, and once the verdict is said. Game thread.
+// Called once per main-menu tick with the MULTIPLAYER button (null until it is injected). A no-op with the row off, and once
+// the verdict is said. Game thread.
 void Tick(void* button);
 
-// True when the red arm asks the button to be left unbound. Latched on first call. Game thread.
+// True when the red arm asks the MULTIPLAYER button to be left unbound. Latched on first call. Game thread.
 bool BindOff();
+
+// True when the red arm asks the server browser's Back and action bar to be built without catching their clicks. Latched on
+// first call. Game thread.
+bool ActionsBindOff();
 
 }  // namespace coop::dev::multiplayer_click_drill

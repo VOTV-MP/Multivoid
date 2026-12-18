@@ -7,8 +7,14 @@
 #include "coop/dev/posted_click.h"
 #include "coop/session/rig_verdict.h"
 #include "ui/native_pointer.h"
+#include "ui/server_browser_actions.h"
+#include "ui/server_browser_native.h"
 #include "ui/server_browser_surface.h"
 #include "ue_wrap/core/log.h"
+
+#include <cstdio>
+#include <cstring>
+#include <string>
 
 namespace coop::dev::multiplayer_click_drill {
 namespace {
@@ -18,23 +24,69 @@ namespace PC = coop::dev::posted_click;
 
 constexpr const char* kTag = "multiplayer-click";
 // Each wait on the window procedure (the pointer reaching the button, the press and the release being read) is
-// bounded: past it the drill is INVALID. The verdict FAIL is never a clock: it comes the tick after the release is read.
+// bounded: past it the drill is INVALID. The verdict FAIL is never a clock: it comes when the click has been handled.
 constexpr int kBoundTicks = 300;
 
-enum class Step { Aim, Down, Held, Up, Released, Settle, Done };
+enum class Arm { Off, Open, Actions };
 
+Arm WhichArm() {
+    static const Arm a = [] {
+        const std::string s = coop::config::ResolveEnum(::coop::config_registry::rows::multiplayer_click_drill);
+        return s == "open" ? Arm::Open : s == "actions" ? Arm::Actions : Arm::Off;
+    }();
+    return a;
+}
+
+// What is pressed, in order: the MULTIPLAYER button, then (arm `actions`) the browser's Update list and its Back.
+enum class Target { Multiplayer, Refresh, Back };
+enum class Step { Aim, Down, Held, Up, Released, Lift, Done };
+
+Target  g_target = Target::Multiplayer;
 Step    g_step = Step::Aim;
 int     g_ticks = 0;   // ticks spent in the current step
 PC::Aim g_aim;
 
-bool Armed() {
-    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::multiplayer_click_drill);
-    return s;
-}
-
 void Go(Step s) {
     g_step = s;
     g_ticks = 0;
+}
+
+void* WidgetOf(Target t, void* multiplayerButton) {
+    switch (t) {
+        case Target::Multiplayer: return multiplayerButton;
+        case Target::Refresh:     return ui::server_browser_actions::RefreshButton();
+        case Target::Back:        return ui::server_browser_native::BackButton();
+    }
+    return nullptr;
+}
+
+const char* NameOf(Target t) {
+    switch (t) {
+        case Target::Multiplayer: return "the MULTIPLAYER button";
+        case Target::Refresh:     return "Update list";
+        case Target::Back:        return "Back";
+    }
+    return "";
+}
+
+// The state the click was to set. Update list's is the outcome its handler records (a fetch the browser's own timer asks for
+// records none); Back's is the browser closing.
+bool Effect(Target t) {
+    switch (t) {
+        case Target::Multiplayer: return ui::server_browser_surface::IsOpen();
+        case Target::Refresh:     return std::strcmp(ui::server_browser_actions::LastOutcome(), "refresh") == 0;
+        case Target::Back:        return !ui::server_browser_surface::IsOpen();
+    }
+    return false;
+}
+
+const char* Missing(Target t) {
+    switch (t) {
+        case Target::Multiplayer: return "the button was clicked and the browser stayed closed";
+        case Target::Refresh:     return "a click on Update list was handled and no refresh of the list was asked for";
+        case Target::Back:        return "a click on Back was handled and the browser stayed open";
+    }
+    return "";
 }
 
 // Says the verdict and gives the pointer back to the OS, whatever the verdict.
@@ -44,6 +96,27 @@ void Finish(RV::Outcome o, const char* what) {
     Go(Step::Done);
 }
 
+void FinishOn(RV::Outcome o, const char* fmt, Target t) {
+    char what[160];
+    std::snprintf(what, sizeof(what), fmt, NameOf(t));
+    Finish(o, what);
+}
+
+// The click took its effect: the next target, or the verdict when it was the last.
+void Took() {
+    if (g_target == Target::Multiplayer && WhichArm() == Arm::Open) {
+        Finish(RV::Outcome::Pass, "the browser opened on the button's own click");
+        return;
+    }
+    if (g_target == Target::Back) {
+        Finish(RV::Outcome::Pass, "the browser opened on the click, Update list asked for a new list and Back closed the browser");
+        return;
+    }
+    g_target = g_target == Target::Multiplayer ? Target::Refresh : Target::Back;
+    PC::Forget(g_aim);
+    Go(Step::Lift);
+}
+
 }  // namespace
 
 bool BindOff() {
@@ -51,28 +124,40 @@ bool BindOff() {
     return s;
 }
 
+bool ActionsBindOff() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::browser_actions_bind_off);
+    return s;
+}
+
 void Tick(void* button) {
-    if (!Armed() || g_step == Step::Done) return;
+    if (WhichArm() == Arm::Off || g_step == Step::Done) return;
 
     switch (g_step) {
-        case Step::Aim:
-            if (ui::server_browser_surface::IsOpen()) {
+        case Step::Aim: {
+            // The first click needs the browser closed, every later one needs it open.
+            const bool open = ui::server_browser_surface::IsOpen();
+            if (g_target == Target::Multiplayer && open) {
                 Finish(RV::Outcome::Invalid, "the browser was open before the click");
                 return;
             }
-            switch (PC::AimAtWidget(g_aim, button)) {
+            if (g_target != Target::Multiplayer && !open) {
+                FinishOn(RV::Outcome::Invalid, "the browser closed before the click on %s", g_target);
+                return;
+            }
+            switch (PC::AimAtWidget(g_aim, WidgetOf(g_target, button))) {
                 case PC::Aimed::NoWindow:
                     Finish(RV::Outcome::Invalid, "the game window was not found to post to");
                     return;
                 case PC::Aimed::Wait:
-                    if (++g_ticks >= kBoundTicks) Finish(RV::Outcome::Invalid, "the pointer never reached the button");
+                    if (++g_ticks >= kBoundTicks) FinishOn(RV::Outcome::Invalid, "the pointer never reached %s", g_target);
                     return;
                 case PC::Aimed::On:
-                    UE_LOGI("[multiplayer_click_drill] the pointer is on the MULTIPLAYER button -- pressing");
+                    UE_LOGI("[multiplayer_click_drill] the pointer is on %s -- pressing", NameOf(g_target));
                     Go(Step::Down);
                     return;
             }
             return;
+        }
 
         case Step::Down:
             if (!PC::PostDown(g_aim)) {
@@ -86,7 +171,7 @@ void Tick(void* button) {
             // The release edge is a button seen down on one tick and up on a later one: the up is posted a tick after
             // the press has been read.
             if (!ui::native_pointer::LeftDown()) {
-                if (++g_ticks >= kBoundTicks) Finish(RV::Outcome::Invalid, "the posted press never read as down");
+                if (++g_ticks >= kBoundTicks) FinishOn(RV::Outcome::Invalid, "the posted press on %s never read as down", g_target);
                 return;
             }
             Go(Step::Up);
@@ -101,24 +186,26 @@ void Tick(void* button) {
             return;
 
         case Step::Released:
-            if (ui::server_browser_surface::IsOpen()) {
-                Finish(RV::Outcome::Pass, "the browser opened on the button's own click");
+            // Slate dispatches the click inside the message that carries the release: the effect is judged first, and the
+            // verdict FAIL is said the moment that message has been handled and the effect is missing.
+            if (Effect(g_target)) {
+                Took();
                 return;
             }
-            // The window procedure has processed the release once the held pointer reads it as up; Slate dispatches
-            // the click inside that same message or the next tick, so the verdict waits exactly one more tick.
+            if (PC::ClickHandled(g_aim)) {
+                Finish(RV::Outcome::Fail, Missing(g_target));
+                return;
+            }
+            if (++g_ticks >= kBoundTicks) FinishOn(RV::Outcome::Invalid, "the posted release on %s was never handled", g_target);
+            return;
+
+        case Step::Lift:
+            // The next press needs the held pointer to read the last release as up.
             if (ui::native_pointer::LeftDown()) {
                 if (++g_ticks >= kBoundTicks) Finish(RV::Outcome::Invalid, "the posted release never read as up");
                 return;
             }
-            Go(Step::Settle);
-            return;
-
-        case Step::Settle:
-            if (ui::server_browser_surface::IsOpen())
-                Finish(RV::Outcome::Pass, "the browser opened on the button's own click");
-            else
-                Finish(RV::Outcome::Fail, "the button was clicked and the browser stayed closed");
+            Go(Step::Aim);
             return;
 
         case Step::Done:

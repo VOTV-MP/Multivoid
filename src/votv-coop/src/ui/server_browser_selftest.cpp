@@ -553,7 +553,7 @@ void Tick(void* scrim, void* list, void* exitBtn) {
             break;
         // ---- the action bar: REFRESH, then CONNECT's decline branch ----
         // One helper drives both: read the rect Slate cached, put the real cursor on its centre,
-        // let the production release-edge poll route the click. Nothing calls DoConnect or
+        // let Slate complete it into the button's bound click. Nothing calls DoConnect or
         // DoRefresh directly: the defect this screen has suffered is a control that draws and
         // cannot be reached.
         case kActRefMove:
@@ -595,7 +595,7 @@ void Tick(void* scrim, void* list, void* exitBtn) {
             else
                 UE_LOGE("server_browser_native: REFRESH FAIL -- the click did not reach the "
                         "handler (outcome '%s'). Either the button is not hit-testable or "
-                        "the release-edge poll is not routing to the action bar.",
+                        "the button's click is not bound.",
                         out ? out : "(null)");
             break;
         }
