@@ -167,7 +167,10 @@ bool ScrollOffsetOfEnd(void* scrollBox, float& out);
 // is a zero rect and a caller that computes an offset from the row's rect has nothing to compute from; this is the way
 // to bring such a row in. The request is held by the box until it can be honoured, so the move shows a frame or two
 // later. GAME THREAD. False when the function or a parameter name did not resolve, or the call was refused.
-bool ScrollWidgetIntoView(void* scrollBox, void* widget, bool animate = false);
+// `where` is the engine's EDescendantScrollDestination: IntoView scrolls the least that shows the widget, TopOrLeft puts it at
+// the top of the view (a widget with a list that opens below it needs the room under it).
+enum class ScrollWhere : uint8_t { IntoView = 0, TopOrLeft = 1, Center = 2, BottomOrRight = 3 };
+bool ScrollWidgetIntoView(void* scrollBox, void* widget, bool animate = false, ScrollWhere where = ScrollWhere::IntoView);
 
 // Where the view is, as a share of the CONTENT: 0 at the top, travel/content at the bottom
 // (0.4945 on a list about twice its viewport), never 1. Read this, not ScrollOffset, whenever the

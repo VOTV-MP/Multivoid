@@ -24,6 +24,7 @@
 
 #include <windows.h>
 
+#include <cmath>
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
@@ -177,6 +178,9 @@ bool     g_shotScrolled = false;
 uint64_t g_shotHoldUntil = 0;
 bool     g_comboPopup = false;      // the combo leg's list is open and the press is on its row
 float    g_popupDrop = kPopupSecond;
+float    g_comboTop = 0.f;          // the combo's top on the last tick of its scroll; said once it holds still at the top
+bool     g_comboSaid = false;
+char     g_pressNote[112] = "";     // where the press on the combo's list was aimed, and the combo's rect it was aimed from
 float    g_sliderAt = kSliderHigh;
 MS::Counts g_before;                // the events seen when the leg's press was posted
 std::string g_was[kSlots];          // each row's config value before its change
@@ -271,6 +275,30 @@ bool InView(void* scroll, void* w) {
     if (!Rect(scroll, stl, ssz) || !Rect(w, wtl, wsz)) return false;
     const float cx = wtl.X + wsz.X * 0.5f;
     return cx >= stl.X && cx < stl.X + ssz.X && wtl.Y >= stl.Y && wtl.Y + wsz.Y <= stl.Y + ssz.Y + 1.f;
+}
+
+// The combo's rect and the scroll box's, said with when they were read (a row not yet painted reads a zero rect).
+void SayComboRect(const char* when, void* w) {
+    ue_wrap::FVector2D tl{}, sz{}, stl{}, ssz{};
+    U::WidgetScreenRect(w, tl, sz);
+    U::WidgetScreenRect(MS::Scroll(), stl, ssz);
+    UE_LOGI("%s: combo row %s: rect (%.0f,%.0f) %.0fx%.0f, scroll box (%.0f,%.0f) %.0fx%.0f", kTag, when, double(tl.X), double(tl.Y),
+            double(sz.X), double(sz.Y), double(stl.X), double(stl.Y), double(ssz.X), double(ssz.Y));
+}
+
+// The combo's row is where its list has room to open below it: its top at the scroll box's top, and the same top on two ticks
+// running, so the scroll the box held back has been done and not merely not started.
+bool ComboAtTop(void* w) {
+    ue_wrap::FVector2D tl{}, sz{}, stl{}, ssz{};
+    if (!Rect(w, tl, sz) || !Rect(MS::Scroll(), stl, ssz)) return false;
+    const float below = tl.Y - stl.Y;
+    const bool settled = below >= -1.f && below <= sz.Y && std::fabs(tl.Y - g_comboTop) < 0.5f;
+    g_comboTop = tl.Y;
+    if (settled && !g_comboSaid) {
+        g_comboSaid = true;
+        SayComboRect("after the scroll", w);
+    }
+    return settled;
 }
 
 // The picture of a section: its first row scrolled into view, the line the runner captures the window on, and then a hold with
@@ -535,12 +563,21 @@ void Tick() {
         }
         if (row && !popup) {
             // The request is held by the scroll box until it can be honoured, so it is made once and the view is read after.
+            // The combo goes to the top of the view: Slate opens its list upward when the room below the combo is short.
+            const bool atTop = leg == Leg::Combo;
             if (!g_scrolled) {
-                g_scrolled = U::ScrollWidgetIntoView(MS::Scroll(), w);
+                if (atTop) {
+                    SayComboRect("before the scroll", w);
+                    g_comboTop = -1e9f;
+                    g_comboSaid = false;
+                }
+                g_scrolled = U::ScrollWidgetIntoView(MS::Scroll(), w, false,
+                                                     atTop ? U::ScrollWhere::TopOrLeft : U::ScrollWhere::IntoView);
                 if (!g_scrolled) FinishF(RV::Outcome::Invalid, "the scroll box did not take the request to show the %s row", LegName(leg));
                 return;
             }
             if (!InView(MS::Scroll(), w)) return;
+            if (atTop && !ComboAtTop(w)) return;
         }
         ue_wrap::FVector2D tl{}, sz{};
         if (!Rect(w, tl, sz)) return;
@@ -549,7 +586,10 @@ void Tick() {
         if (popup) {
             // The open list is a Slate menu under the combo; its rows are no widgets of ours, so the press is aimed by the combo's
             // own geometry: its height stands for a row's.
-            a = PC::AimAtPoint(g_aim, tl.X + sz.X * 0.5f, tl.Y + sz.Y * g_popupDrop);
+            const float px = tl.X + sz.X * 0.5f, py = tl.Y + sz.Y * g_popupDrop;
+            std::snprintf(g_pressNote, sizeof(g_pressNote), "pressed (%.0f,%.0f), combo rect (%.0f,%.0f) %.0fx%.0f", double(px),
+                          double(py), double(tl.X), double(tl.Y), double(sz.X), double(sz.Y));
+            a = PC::AimAtPoint(g_aim, px, py);
         } else if (leg == Leg::Slider) {
             a = PC::AimAtPoint(g_aim, tl.X + sz.X * g_sliderAt, tl.Y + sz.Y * 0.5f);
         } else {
@@ -626,7 +666,7 @@ void Tick() {
             return;
         }
         // The press closed the list and chose nothing: it landed outside every row, a cause of the aim and so INVALID.
-        if (!open) Finish(RV::Outcome::Invalid, "the press on the combo's list chose no option and the list closed");
+        if (!open) FinishF(RV::Outcome::Invalid, "the press on the combo's list chose no option and the list closed: %s", g_pressNote);
         return;
     }
 

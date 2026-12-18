@@ -400,13 +400,14 @@ bool WidgetLocalSize(void* widget, FVector2D& outSize) {
 }
 
 // The parameter names are the engine's own (UScrollBox::ScrollWidgetIntoView(WidgetToFind, AnimateScroll,
-// ScrollDestination, Padding)); the destination and the padding stay at the zeroed frame's IntoView and 0. The frame
-// resolves by name, so a name the live class does not carry fails the Set here instead of scrolling nowhere.
-bool ScrollWidgetIntoView(void* scrollBox, void* widget, bool animate) {
+// ScrollDestination, Padding)); the padding stays at the zeroed frame's 0, and so does the destination unless one is asked for.
+// The frame resolves by name, so a name the live class does not carry fails the Set here instead of scrolling nowhere.
+bool ScrollWidgetIntoView(void* scrollBox, void* widget, bool animate, ScrollWhere where) {
     void* fn = Resolve(g_scrollInto);
     if (!scrollBox || !widget || !fn) return false;
     ParamFrame f(fn);
     if (!f.Set<void*>(L"WidgetToFind", widget) || !f.Set<bool>(L"AnimateScroll", animate)) return false;
+    if (where != ScrollWhere::IntoView && !f.Set<uint8_t>(L"ScrollDestination", static_cast<uint8_t>(where))) return false;
     return Call(scrollBox, f);
 }
 
