@@ -53,14 +53,17 @@ void* LayoutLibrary() {
     return lib;
 }
 
-// The geometry's byte span is the offset of the parameter after it in LocalToViewport's frame; the paint-space frame holds
+// The geometry's byte span is measured in LocalToViewport's frame, between it and the parameter after it; the paint-space frame holds
 // nothing but the returned geometry at offset 0, and GetLocalSize's frame must agree on the span, or no read is made.
 bool ReadPaintGeometry(void* widget, ParamFrame& toViewport, std::vector<uint8_t>& blob) {
     void* const geomFn = Resolve(g_paintGeom);
     if (!geomFn) return false;
-    const int32_t geomBytes = toViewport.ParamOffset(L"LocalCoordinate");
-    if (geomBytes <= 0) {
-        UE_LOGE("widget_paint: LocalToViewport has no 'LocalCoordinate' parameter (offset=%d) -- the signature differs", geomBytes);
+    // The world context comes first in LocalToViewport's frame, so the span is from the geometry to the coordinate after it.
+    const int32_t geomAt = toViewport.ParamOffset(L"Geometry");
+    const int32_t geomBytes = toViewport.ParamOffset(L"LocalCoordinate") - geomAt;
+    if (geomAt < 0 || geomBytes <= 0) {
+        UE_LOGE("widget_paint: LocalToViewport's 'Geometry' (%d) and 'LocalCoordinate' do not give a span (%d) -- the signature differs",
+                geomAt, geomBytes);
         return false;
     }
     ParamFrame geom(geomFn);
