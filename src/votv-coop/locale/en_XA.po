@@ -464,9 +464,6 @@ msgstr "[[ATV teleport]]"
 msgid "AUTOMATIC  (recommended)"
 msgstr "[[AUTOMATIC  (recommended)]]"
 
-msgid "AUTOMATIC (recommended)"
-msgstr "[[AUTOMATIC (recommended)]]"
-
 msgid "Actions"
 msgstr "[[Actions]]"
 
@@ -684,12 +681,6 @@ msgstr "[[Connecting to %s]]"
 msgid "Connection"
 msgstr "[[Connection]]"
 
-msgid "Connection:"
-msgstr "[[Connection:]]"
-
-msgid "Connects directly when your network allows it, relays automatically"
-msgstr "[[Connects directly when your network allows it, relays automatically]]"
-
 msgid "Console"
 msgstr "[[Console]]"
 
@@ -785,9 +776,6 @@ msgstr "[[Custom nickname color]]"
 
 msgid "Custom server list"
 msgstr "[[Custom server list]]"
-
-msgid "DIRECT (you forward a port)"
-msgstr "[[DIRECT (you forward a port)]]"
 
 msgid "DISCONNECTED"
 msgstr "[[DISCONNECTED]]"
@@ -958,11 +946,11 @@ msgstr "[[Health]]"
 msgid "Hidden"
 msgstr "[[Hidden]]"
 
-msgid "Hidden: nothing is sent to the master server at any point."
-msgstr "[[Hidden: nothing is sent to the master server at any point.]]"
+msgid "Hidden: nothing is sent to the server list at any point."
+msgstr "[[Hidden: nothing is sent to the server list at any point.]]"
 
-msgid "Hide from server browser (friends Direct Connect by IP)"
-msgstr "[[Hide from server browser (friends Direct Connect by IP)]]"
+msgid "Hide from the server list (friends use Join by IP)"
+msgstr "[[Hide from the server list (friends use Join by IP)]]"
 
 msgid "Hide the Multiplayer menu button"
 msgstr "[[Hide the Multiplayer menu button]]"
@@ -1052,6 +1040,9 @@ msgstr "[[Hosting (open port, the server list was unreachable) -- not listed; fr
 #, c-format
 msgid "Hosting (open port, the server list was unreachable) -- not listed; friends use Join by IP with your address%s and the password"
 msgstr "[[Hosting (open port, the server list was unreachable) -- not listed; friends use Join by IP with your address%s and the password]]"
+
+msgid "How friends reach you:"
+msgstr "[[How friends reach you:]]"
 
 msgid "How loud other players' voices are."
 msgstr "[[How loud other players' voices are.]]"
@@ -2951,9 +2942,6 @@ msgstr "[[gray forest invasion controller]]"
 msgid "h"
 msgstr "[[h]]"
 
-msgid "in-game from the scoreboard once your friends have joined."
-msgstr "[[in-game from the scoreboard once your friends have joined.]]"
-
 msgid "insomniac spawn attempt (internally gated -- may no-op)"
 msgstr "[[insomniac spawn attempt (internally gated -- may no-op)]]"
 
@@ -3035,9 +3023,6 @@ msgstr "[[opening this menu]]"
 
 msgid "other build"
 msgstr "[[other build]]"
-
-msgid "otherwise. Works without any router setup. Always listed -- hide it"
-msgstr "[[otherwise. Works without any router setup. Always listed -- hide it]]"
 
 msgid "password"
 msgstr "[[password]]"
@@ -3190,8 +3175,8 @@ msgstr "[[the profile is not loaded]]"
 msgid "the radio"
 msgstr "[[the radio]]"
 
-msgid "the server browser or Direct Connect. Not sure? Use AUTO."
-msgstr "[[the server browser or Direct Connect. Not sure? Use AUTO.]]"
+msgid "the server list or Join by IP. Not sure? Use Automatic."
+msgstr "[[the server list or Join by IP. Not sure? Use Automatic.]]"
 
 msgid "the voice panel"
 msgstr "[[the voice panel]]"

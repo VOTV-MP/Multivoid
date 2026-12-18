@@ -56,13 +56,13 @@ std::wstring g_conflictSlot;
 std::string g_hostName = "My VOTV Server";
 bool g_hostLocked = false;
 // Connection selector: 0 = AUTOMATIC (P2P/ICE -- direct when the NAT allows it,
-// relay automatically otherwise; nothing to configure), 1 = DIRECT (LanDirect UDP
-// listen; needs the port forwarded, and friends join through Direct Connect or the
+// relay automatically otherwise; nothing to configure), 1 = OPEN PORT (LanDirect UDP
+// listen; needs the port forwarded, and friends join through Join by IP or the
 // browser). Two states, and there is no third: "LAN only" was never a transport of
 // its own. AUTOMATIC is ALWAYS listed -- the master is a relay game's only
 // rendezvous, so a hidden AUTOMATIC game is unjoinable (hide it in-game through
-// the scoreboard once friends are in). g_hideDirect is the DIRECT-only "don't list
-// me" toggle; friends can still Direct Connect by IP.
+// the scoreboard once friends are in). g_hideDirect is the OPEN PORT-only "don't list
+// me" toggle; friends can still use Join by IP.
 int  g_connMode = 0;
 bool g_hideDirect = false;
 
@@ -343,14 +343,14 @@ void Render() {
         // lines. TURN is deliberately NOT a choice: it is the automatic fallback inside
         // AUTOMATIC's ICE.
         ImGui::Separator();
-        ImGui::TextUnformatted(l10n::T("Connection:"));
+        ImGui::TextUnformatted(l10n::T("How friends reach you:"));
         ImGui::SameLine();
         // Two, not three -- "LAN only" was never a third transport. See
         // coop/session/host_mode.h; the fallback surface tracks the native one so a player
         // who switches between them is not offered a different set of choices.
-        if (ImGui::RadioButton(l10n::Label(l10n::T("AUTOMATIC (recommended)"), "conn_auto"), g_connMode == 0)) g_connMode = 0;
+        if (ImGui::RadioButton(l10n::Label(l10n::T("AUTOMATIC  (recommended)"), "conn_auto"), g_connMode == 0)) g_connMode = 0;
         ImGui::SameLine();
-        if (ImGui::RadioButton(l10n::Label(l10n::T("DIRECT (you forward a port)"), "conn_direct"), g_connMode == 1)) g_connMode = 1;
+        if (ImGui::RadioButton(l10n::Label(l10n::T("OPEN PORT  (you forward a port)"), "conn_direct"), g_connMode == 1)) g_connMode = 1;
         if (g_connMode == 1) {
             // THE PORT IS RESOLVED, NOT SPELLED. A literal here would be right for a default
             // install and a lie for anyone who set net.port -- and it is the number the player
@@ -360,16 +360,14 @@ void Render() {
             l10n::Fmt(portLine, sizeof(portLine), l10n::T("Requires UDP port %ld forwarded to this PC. Friends join from"),
                       g_directPort);
             ImGui::TextDisabled("%s", portLine);
-            ImGui::TextDisabled("%s", l10n::T("the server browser or Direct Connect. Not sure? Use AUTO."));
+            ImGui::TextDisabled("%s", l10n::T("the server list or Join by IP. Not sure? Use Automatic."));
             ImGui::TextDisabled("%s", l10n::T("Friends on your own network can join with no forwarding at all."));
-            ImGui::Checkbox(l10n::Label(l10n::T("Hide from server browser (friends Direct Connect by IP)"), "hide_direct"),
+            ImGui::Checkbox(l10n::Label(l10n::T("Hide from the server list (friends use Join by IP)"), "hide_direct"),
                             &g_hideDirect);
             if (g_hideDirect)
-                ImGui::TextDisabled("%s", l10n::T("Hidden: nothing is sent to the master server at any point."));
+                ImGui::TextDisabled("%s", l10n::T("Hidden: nothing is sent to the server list at any point."));
         } else {
-            ImGui::TextDisabled("%s", l10n::T("Connects directly when your network allows it, relays automatically"));
-            ImGui::TextDisabled("%s", l10n::T("otherwise. Works without any router setup. Always listed -- hide it"));
-            ImGui::TextDisabled("%s", l10n::T("in-game from the scoreboard once your friends have joined."));
+            ImGui::TextDisabled("%s", l10n::T("No setup: the server list introduces you."));
         }
 
         // Footer: Host the selected save / Cancel + the lobby params.

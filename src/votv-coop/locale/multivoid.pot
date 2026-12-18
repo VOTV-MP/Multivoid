@@ -572,12 +572,8 @@ msgstr ""
 msgid "ATV teleport"
 msgstr ""
 
-#: src/ui/host_window_conn.cpp
+#: src/ui/host_save_picker.cpp src/ui/host_window_conn.cpp
 msgid "AUTOMATIC  (recommended)"
-msgstr ""
-
-#: src/ui/host_save_picker.cpp
-msgid "AUTOMATIC (recommended)"
 msgstr ""
 
 #: src/ui/admin_panel.cpp
@@ -867,14 +863,6 @@ msgstr ""
 msgid "Connection"
 msgstr ""
 
-#: src/ui/host_save_picker.cpp
-msgid "Connection:"
-msgstr ""
-
-#: src/ui/host_save_picker.cpp
-msgid "Connects directly when your network allows it, relays automatically"
-msgstr ""
-
 #: src/ui/console.cpp
 msgid "Console"
 msgstr ""
@@ -1001,10 +989,6 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Custom server list"
-msgstr ""
-
-#: src/ui/host_save_picker.cpp
-msgid "DIRECT (you forward a port)"
 msgstr ""
 
 #: src/ui/end_reason_dialog.cpp
@@ -1228,11 +1212,11 @@ msgid "Hidden"
 msgstr ""
 
 #: src/ui/host_save_picker.cpp
-msgid "Hidden: nothing is sent to the master server at any point."
+msgid "Hidden: nothing is sent to the server list at any point."
 msgstr ""
 
 #: src/ui/host_save_picker.cpp
-msgid "Hide from server browser (friends Direct Connect by IP)"
+msgid "Hide from the server list (friends use Join by IP)"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -1344,6 +1328,10 @@ msgstr ""
 #: src/coop/session/session_manager.cpp
 #, c-format
 msgid "Hosting (open port, the server list was unreachable) -- not listed; friends use Join by IP with your address%s and the password"
+msgstr ""
+
+#: src/ui/host_save_picker.cpp
+msgid "How friends reach you:"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -1739,7 +1727,7 @@ msgstr ""
 msgid "No safe place to land there."
 msgstr ""
 
-#: src/ui/host_window_conn.cpp
+#: src/ui/host_save_picker.cpp src/ui/host_window_conn.cpp
 msgid "No setup: the server list introduces you."
 msgstr ""
 
@@ -1813,7 +1801,7 @@ msgstr ""
 msgid "ON"
 msgstr ""
 
-#: src/ui/host_window_conn.cpp
+#: src/ui/host_save_picker.cpp src/ui/host_window_conn.cpp
 msgid "OPEN PORT  (you forward a port)"
 msgstr ""
 
@@ -3824,10 +3812,6 @@ msgstr ""
 msgid "h"
 msgstr ""
 
-#: src/ui/host_save_picker.cpp
-msgid "in-game from the scoreboard once your friends have joined."
-msgstr ""
-
 #: src/coop/dev/event_trigger.cpp
 msgid "insomniac spawn attempt (internally gated -- may no-op)"
 msgstr ""
@@ -3926,10 +3910,6 @@ msgstr ""
 
 #: src/ui/admin_panel.cpp
 msgid "other build"
-msgstr ""
-
-#: src/ui/host_save_picker.cpp
-msgid "otherwise. Works without any router setup. Always listed -- hide it"
 msgstr ""
 
 #: src/ui/browser_input_screens.cpp
@@ -4134,7 +4114,7 @@ msgid "the radio"
 msgstr ""
 
 #: src/ui/host_save_picker.cpp
-msgid "the server browser or Direct Connect. Not sure? Use AUTO."
+msgid "the server list or Join by IP. Not sure? Use Automatic."
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
