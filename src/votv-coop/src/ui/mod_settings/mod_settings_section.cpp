@@ -11,6 +11,7 @@
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_screen.h"
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -33,6 +34,7 @@ namespace U  = ue_wrap::umg;
 namespace E  = ue_wrap::engine;
 namespace NS = ui::native_screen;
 namespace P  = ue_wrap::profile;
+namespace FIO = ue_wrap::field_io;
 
 // What a kind is in the slot: its variableType (the page of the slot's widget switcher), the field of the slot that holds the
 // control a player presses, and that control's class.
@@ -95,14 +97,14 @@ void* CreateRow(void* settings) {
 // around the range; the stage clamps to the exact range.
 bool Configure(const Entry& e, void* row, void* settings) {
     const Spec sp = SpecOf(e.kind);
-    bool ok = calls::WriteInt(row, L"variableIndex", kFreeIndex) && calls::WriteInt(row, L"variableType", sp.type) &&
-              calls::WriteName(row, L"specialCase", kSpecialCase) && calls::WritePtr(row, L"parent", settings) &&
-              calls::WriteText(row, L"name", LabelOf(e).c_str()) &&
-              calls::WriteText(row, L"description", Wide(l10n::T(e.desc)).c_str());
+    bool ok = FIO::WriteIntProperty(row, L"variableIndex", kFreeIndex) && FIO::WriteIntProperty(row, L"variableType", sp.type) &&
+              FIO::WriteNameProperty(row, L"specialCase", kSpecialCase) && FIO::WriteObjectProperty(row, L"parent", settings) &&
+              FIO::WriteTextProperty(row, L"name", LabelOf(e).c_str()) &&
+              FIO::WriteTextProperty(row, L"description", Wide(l10n::T(e.desc)).c_str());
     if (e.kind == Kind::IntSlider || e.kind == Kind::FloatSlider)
-        ok = ok && calls::WriteInt(row, L"min", static_cast<int32_t>(std::floor(e.lo))) &&
-             calls::WriteInt(row, L"max", static_cast<int32_t>(std::ceil(e.hi))) &&
-             calls::WriteInt(row, L"decimals", e.decimals);
+        ok = ok && FIO::WriteIntProperty(row, L"min", static_cast<int32_t>(std::floor(e.lo))) &&
+             FIO::WriteIntProperty(row, L"max", static_cast<int32_t>(std::ceil(e.hi))) &&
+             FIO::WriteIntProperty(row, L"decimals", e.decimals);
     return ok;
 }
 
@@ -188,7 +190,7 @@ bool MakeSection(int s, void* settings, void* scroll, const char** why) {
     for (size_t i = 0; i < n; ++i)
         if (entries[i].section == s && !MakeRow(i, entries[i], settings, body, why)) return false;
     // The area builds its Slate from these two fields when it is attached, so they are set first.
-    if (!calls::WritePtr(area, L"HeaderContent", header) || !calls::WritePtr(area, L"BodyContent", body) ||
+    if (!FIO::WriteObjectProperty(area, L"HeaderContent", header) || !FIO::WriteObjectProperty(area, L"BodyContent", body) ||
         !U::AddChild(scroll, area)) {
         *why = "an area's header and body could not be set or the area attached";
         return false;

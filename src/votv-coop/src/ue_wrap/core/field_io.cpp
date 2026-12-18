@@ -2,8 +2,12 @@
 
 #include "ue_wrap/core/field_io.h"
 
+#include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/fstring_utils.h"
+#include "ue_wrap/core/ftext_utils.h"
+#include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
 
 #include <cstring>
 
@@ -27,6 +31,21 @@ void FreeFStringArraySlot(TArrayView* view) {
         R::EngineFree(view->data);
     }
     view->data = nullptr; view->num = 0; view->max = 0;
+}
+
+// The offset of `prop` on the object's class when it is declared as a property of the type `type`, else -1 with the reason said.
+int32_t TypedOffset(void* obj, const wchar_t* prop, const wchar_t* type) {
+    int32_t off = -1;
+    std::wstring have;
+    if (!obj || !R::PropertyOffsetAndClass(R::ClassOf(obj), prop, off, have) || off < 0) {
+        UE_LOGW("field_io: property %ls not found", prop);
+        return -1;
+    }
+    if (have != type) {
+        UE_LOGW("field_io: property %ls is a %ls, not a %ls: not written", prop, have.c_str(), type);
+        return -1;
+    }
+    return off;
 }
 
 }  // namespace
@@ -156,6 +175,48 @@ bool RemoveAtArrayField(void* base, int32_t off, int32_t index, int32_t elemSize
     if (after) std::memmove(at, at + stride, after);
     view->num -= 1;
     return true;
+}
+
+bool WriteIntProperty(void* obj, const wchar_t* prop, int32_t v) {
+    const int32_t off = TypedOffset(obj, prop, L"IntProperty");
+    if (off < 0) return false;
+    std::memcpy(static_cast<uint8_t*>(obj) + off, &v, sizeof(v));
+    return true;
+}
+
+bool WriteObjectProperty(void* obj, const wchar_t* prop, void* v) {
+    const int32_t off = TypedOffset(obj, prop, L"ObjectProperty");
+    if (off < 0) return false;
+    std::memcpy(static_cast<uint8_t*>(obj) + off, &v, sizeof(v));
+    return true;
+}
+
+bool WriteNameProperty(void* obj, const wchar_t* prop, const wchar_t* name) {
+    const int32_t off = TypedOffset(obj, prop, L"NameProperty");
+    const R::FName n = fname_utils::StringToFName(name);
+    if (off < 0 || n.ComparisonIndex == 0) {
+        UE_LOGW("field_io: name property %ls not written (offset %d)", prop, off);
+        return false;
+    }
+    std::memcpy(static_cast<uint8_t*>(obj) + off, &n, sizeof(n));
+    return true;
+}
+
+bool WriteTextProperty(void* obj, const wchar_t* prop, const wchar_t* s) {
+    const int32_t off = TypedOffset(obj, prop, L"TextProperty");
+    uint8_t text[ftext_utils::kFTextSize] = {};
+    if (off < 0 || !ftext_utils::MintFText(s, text)) {
+        UE_LOGW("field_io: text property %ls not written (offset %d)", prop, off);
+        return false;
+    }
+    std::memcpy(static_cast<uint8_t*>(obj) + off, text, sizeof(text));
+    return true;
+}
+
+int32_t ArrayPropertyNum(void* obj, const wchar_t* prop) {
+    const int32_t off = obj ? R::FindPropertyOffset(R::ClassOf(obj), prop) : -1;
+    if (off < 0) return -1;
+    return reinterpret_cast<const TArrayView*>(static_cast<const uint8_t*>(obj) + off)->num;
 }
 
 }  // namespace ue_wrap::field_io

@@ -16,6 +16,7 @@
 #include "ui/native_screen.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/types.h"
@@ -471,7 +472,7 @@ void Tick() {
             FinishF(RV::Outcome::Invalid, "the watch on %s is dead", dead);
             return;
         }
-        if (calls::TArrayNum(settings, L"sliders") <= 0) return;
+        if (ue_wrap::field_io::ArrayPropertyNum(settings, L"sliders") <= 0) return;
         if (!g_subscribed) {
             g_subscribed = true;
             CF::Subscribe(CR::rows::ui_chat_skin_changes, &OnCheck);

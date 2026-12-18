@@ -44,4 +44,14 @@ int32_t FindInArrayField(const void* base, int32_t off, const void* element, int
 // needs no destructor). False (array intact) on a bad offset, size or an index outside the array.
 bool RemoveAtArrayField(void* base, int32_t off, int32_t index, int32_t elemSize);
 
+// Typed writes of one property by name, its declared type checked first: an object whose class changed shape refuses the write
+// (false, said) instead of storing through a foreign layout. The object is live and of the class the caller expects.
+bool WriteIntProperty(void* obj, const wchar_t* prop, int32_t v);
+bool WriteObjectProperty(void* obj, const wchar_t* prop, void* v);
+bool WriteNameProperty(void* obj, const wchar_t* prop, const wchar_t* name);
+// The text is minted fresh and left to the engine (the fstring_utils pin rule): for a property written once on a new object.
+bool WriteTextProperty(void* obj, const wchar_t* prop, const wchar_t* s);
+// The element count of a TArray property by name; -1 when the object has no such property.
+int32_t ArrayPropertyNum(void* obj, const wchar_t* prop);
+
 }  // namespace ue_wrap::field_io

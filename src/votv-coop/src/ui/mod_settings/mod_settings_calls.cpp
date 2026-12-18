@@ -5,14 +5,12 @@
 #include "mod_settings_detail.h"
 
 #include "ue_wrap/core/call.h"
-#include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/fstring_utils.h"
 #include "ue_wrap/core/ftext_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 
 #include <cstdint>
-#include <cstring>
 #include <string>
 
 namespace ui::mod_settings::calls {
@@ -30,22 +28,6 @@ void* Resolve(void* obj, const wchar_t* cls, const wchar_t* fn) {
 }
 
 constexpr int32_t kStringBytes = 16;
-
-// The offset of `prop` on the object's class when it is declared as a property of the type `type` (the engine's own name for
-// it: "IntProperty"), else -1 with the reason said.
-int32_t TypedOffset(void* obj, const wchar_t* prop, const wchar_t* type) {
-    int32_t off = -1;
-    std::wstring have;
-    if (!obj || !R::PropertyOffsetAndClass(R::ClassOf(obj), prop, off, have) || off < 0) {
-        UE_LOGW("%s: property %ls not found", kTag, prop);
-        return -1;
-    }
-    if (have != type) {
-        UE_LOGW("%s: property %ls is a %ls, not a %ls: not written", kTag, prop, have.c_str(), type);
-        return -1;
-    }
-    return off;
-}
 
 }  // namespace
 
@@ -127,50 +109,6 @@ bool GetText(void* obj, const wchar_t* cls, const wchar_t* fn, std::wstring& out
     if (!frame.GetRaw(L"ReturnValue", text, ue_wrap::ftext_utils::kFTextSize)) return false;
     out = ue_wrap::ftext_utils::FTextToString(text);
     return true;
-}
-
-bool WriteInt(void* obj, const wchar_t* prop, int32_t v) {
-    const int32_t off = TypedOffset(obj, prop, L"IntProperty");
-    if (off < 0) return false;
-    std::memcpy(static_cast<uint8_t*>(obj) + off, &v, sizeof(v));
-    return true;
-}
-
-bool WritePtr(void* obj, const wchar_t* prop, void* v) {
-    const int32_t off = TypedOffset(obj, prop, L"ObjectProperty");
-    if (off < 0) return false;
-    std::memcpy(static_cast<uint8_t*>(obj) + off, &v, sizeof(v));
-    return true;
-}
-
-bool WriteName(void* obj, const wchar_t* prop, const wchar_t* name) {
-    const int32_t off = TypedOffset(obj, prop, L"NameProperty");
-    const R::FName n = ue_wrap::fname_utils::StringToFName(name);
-    if (off < 0 || n.ComparisonIndex == 0) {
-        UE_LOGW("%s: name property %ls not written (offset %d)", kTag, prop, off);
-        return false;
-    }
-    std::memcpy(static_cast<uint8_t*>(obj) + off, &n, sizeof(n));
-    return true;
-}
-
-bool WriteText(void* obj, const wchar_t* prop, const wchar_t* s) {
-    const int32_t off = TypedOffset(obj, prop, L"TextProperty");
-    uint8_t text[ue_wrap::ftext_utils::kFTextSize] = {};
-    if (off < 0 || !ue_wrap::ftext_utils::MintFText(s, text)) {
-        UE_LOGW("%s: text property %ls not written (offset %d)", kTag, prop, off);
-        return false;
-    }
-    std::memcpy(static_cast<uint8_t*>(obj) + off, text, sizeof(text));
-    return true;
-}
-
-int32_t TArrayNum(void* obj, const wchar_t* prop) {
-    const int32_t off = obj ? R::FindPropertyOffset(R::ClassOf(obj), prop) : -1;
-    if (off < 0) return -1;
-    int32_t num = 0;
-    std::memcpy(&num, static_cast<uint8_t*>(obj) + off + sizeof(void*), sizeof(num));
-    return num;
 }
 
 std::string Narrow(const std::wstring& w) {

@@ -10,8 +10,8 @@
 
 #include "mod_settings_detail.h"
 
-#include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_screen.h"
+#include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -80,7 +80,7 @@ void OnOpenPost(void* self, void* /*function*/, void* /*params*/) {
     s = Section();
     DropStage();
     // The screen collects its rows a moment after it is made; a press that comes before that leaves the sections to the next one.
-    if (calls::TArrayNum(screen, L"sliders") <= 0) {
+    if (ue_wrap::field_io::ArrayPropertyNum(screen, L"sliders") <= 0) {
         UE_LOGW("%s: the screen %p had not collected its rows at the press: no sections yet", kTag, screen);
         return;
     }
