@@ -169,19 +169,32 @@ void OnUsedPost(const sg::Call& c) {
     if (ClearLatch(c.object)) OnDragEnded(c.object);
 }
 
-struct WatchDef {
+// The rows and their tags, apart from the callbacks: LaneLive reads only these, so the liveness check does not
+// reach the callbacks that call it.
+struct LaneRow {
     const ue_wrap::facts::Function* row;
     int tag;
+};
+constexpr LaneRow kRows[] = {
+    { &kRowConnect,    0x43534E43 /*'CSNC'*/ },
+    { &kRowDisconnect, 0x43534443 /*'CSDC'*/ },
+    { &kRowAction,     0x4353414F /*'CSAO'*/ },
+    { &kRowUsed,       0x43535553 /*'CSUS'*/ },
+    { &kRowTick,       0x4353544B /*'CSTK'*/ },
+    { &kRowDestroyed,  0x43534453 /*'CSDS'*/ },
+};
+struct WatchDef {
+    const LaneRow& lane;
     sg::PreFn pre;
     sg::PostFn post;
 };
 constexpr WatchDef kWatches[] = {
-    { &kRowConnect,    0x43534E43 /*'CSNC'*/, nullptr,             &OnConnectPost },
-    { &kRowDisconnect, 0x43534443 /*'CSDC'*/, &OnDisconnectPre,    &OnDisconnectPost },
-    { &kRowAction,     0x4353414F /*'CSAO'*/, &OnActionPre,        &OnActionPost },
-    { &kRowUsed,       0x43535553 /*'CSUS'*/, &OnUsedPre,          &OnUsedPost },
-    { &kRowTick,       0x4353544B /*'CSTK'*/, &OnTickPre,          nullptr },
-    { &kRowDestroyed,  0x43534453 /*'CSDS'*/, &OnDestroyedPre,     nullptr },
+    { kRows[0], nullptr,          &OnConnectPost },
+    { kRows[1], &OnDisconnectPre, &OnDisconnectPost },
+    { kRows[2], &OnActionPre,     &OnActionPost },
+    { kRows[3], &OnUsedPre,       &OnUsedPost },
+    { kRows[4], &OnTickPre,       nullptr },
+    { kRows[5], &OnDestroyedPre,  nullptr },
 };
 constexpr int kWatchCount = static_cast<int>(sizeof(kWatches) / sizeof(kWatches[0]));
 bool g_registered = false;
@@ -197,8 +210,8 @@ bool Dragging(void* cord) { return LatchIndex(cord) >= 0; }
 // mark one dead.
 bool LaneLive() {
     if (!g_registered || g_pressedUnresolved) return false;
-    for (const WatchDef& w : kWatches)
-        if (!sg::NameWatchLive(*w.row, w.tag)) return false;
+    for (const LaneRow& r : kRows)
+        if (!sg::NameWatchLive(*r.row, r.tag)) return false;
     return true;
 }
 
@@ -212,11 +225,11 @@ void InstallWatches() {
     g_registered = true;
     int taken = 0;
     for (const WatchDef& w : kWatches) {
-        if (sg::WatchName(*w.row, w.tag, w.pre, w.post))
+        if (sg::WatchName(*w.lane.row, w.lane.tag, w.pre, w.post))
             ++taken;
         else
             UE_LOGE("cord_sync: the script-body gate refused the watch on %ls::%ls -- that part of a cord's link is "
-                    "each peer's own", w.row->Class(), w.row->Name());
+                    "each peer's own", w.lane.row->Class(), w.lane.row->Name());
     }
     if (taken == kWatchCount)
         UE_LOGI("cord_sync: the cord gates are registered (connect, disconnect, the press, the release, the tick, the "
