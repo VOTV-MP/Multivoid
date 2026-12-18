@@ -38,9 +38,10 @@ struct Config {
 };
 
 // Where a rig stands to draw the top of `subject` as `mesh`, its visible mesh component, shows it: in front of the mesh box's
-// centre (X and Y) along the subject's facing, looking back at it, on the level of the point `aimBelowTop` of the mesh box's height under the box's top, far enough off
-// that the top `viewFraction` of the box's height fills a `fovDeg` view. The box is the mesh component's, not the actor's: a
-// capsule is taller than some bodies. False, said, when the subject's place or the mesh's bounds cannot be read.
+// centre (X and Y) along the subject's facing, looking back at it, on the level of the point `aimBelowTop` of the mesh box's
+// height under the box's top, far enough off that the top `viewFraction` of the box's height fills a `fovDeg` view. The box is
+// the mesh component's, not the actor's: a capsule is taller than some bodies. False, said, when the subject's place or the
+// mesh's bounds cannot be read.
 struct Framing {
     FVector location{};
     FRotator rotation{};
