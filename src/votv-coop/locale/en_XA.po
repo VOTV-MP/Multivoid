@@ -364,8 +364,8 @@ msgid "%s can't be used now."
 msgstr "[[%s can't be used now.]]"
 
 #, c-format
-msgid "%s master address is not valid"
-msgstr "[[%s master address is not valid]]"
+msgid "%s server list address is not valid"
+msgstr "[[%s server list address is not valid]]"
 
 msgid "(Q closes it too)"
 msgstr "[[(Q closes it too)]]"
@@ -496,6 +496,12 @@ msgstr "[[Also refuses anyone connecting from the same address -- people who sha
 
 msgid "Alt+F4 closes the game window, so it cannot be an event key."
 msgstr "[[Alt+F4 closes the game window, so it cannot be an event key.]]"
+
+msgid "Always use the relay"
+msgstr "[[Always use the relay]]"
+
+msgid "Always use the relay keeps your address from the host and the other players when you JOIN: everything goes through the relay. The server list and the relay still see it, as any internet server does. Open-port games cannot be joined this way, and an Open port game you host shows your address to whoever joins. It applies to your next connection."
+msgstr "[[Always use the relay keeps your address from the host and the other players when you JOIN: everything goes through the relay. The server list and the relay still see it, as any internet server does. Open-port games cannot be joined this way, and an Open port game you host shows your address to whoever joins. It applies to your next connection.]]"
 
 msgid "Ambience: calm space scanning without scary signals or random events."
 msgstr "[[Ambience: calm space scanning without scary signals or random events.]]"
@@ -661,6 +667,9 @@ msgstr "[[Conflict version!]]"
 msgid "Conflict version! %1$s, game %2$s. Next again to launch."
 msgstr "[[Conflict version! %1$s, game %2$s. Next again to launch.]]"
 
+msgid "Connect directly when possible"
+msgstr "[[Connect directly when possible]]"
+
 #, c-format
 msgid "Connecting to %1$s's game..."
 msgstr "[[Connecting to %1$s's game...]]"
@@ -671,9 +680,6 @@ msgstr "[[Connecting to %s]]"
 
 msgid "Connection"
 msgstr "[[Connection]]"
-
-msgid "Connection route"
-msgstr "[[Connection route]]"
 
 msgid "Connection:"
 msgstr "[[Connection:]]"
@@ -771,11 +777,11 @@ msgstr "[[Custom content from servers]]"
 msgid "Custom content from this server..."
 msgstr "[[Custom content from this server...]]"
 
-msgid "Custom master server"
-msgstr "[[Custom master server]]"
-
 msgid "Custom nickname color"
 msgstr "[[Custom nickname color]]"
+
+msgid "Custom server list"
+msgstr "[[Custom server list]]"
 
 msgid "DIRECT (you forward a port)"
 msgstr "[[DIRECT (you forward a port)]]"
@@ -794,12 +800,6 @@ msgstr "[[Developer tools are hidden. They are meant for people working on the m
 
 msgid "Direct"
 msgstr "[[Direct]]"
-
-msgid "Direct or relay"
-msgstr "[[Direct or relay]]"
-
-msgid "Direct or relay tries a direct link first and uses a relay when that fails. Relay only always uses a relay. It applies to your next connection."
-msgstr "[[Direct or relay tries a direct link first and uses a relay when that fails. Relay only always uses a relay. It applies to your next connection.]]"
 
 msgid "Disabled"
 msgstr "[[Disabled]]"
@@ -1319,8 +1319,8 @@ msgid "No banned players."
 msgstr "[[No banned players.]]"
 
 #, c-format
-msgid "No custom master server set. Set its address in %s."
-msgstr "[[No custom master server set. Set its address in %s.]]"
+msgid "No custom server list set. Set its address in %s."
+msgstr "[[No custom server list set. Set its address in %s.]]"
 
 msgid "No microphone -- voice is receive-only."
 msgstr "[[No microphone -- voice is receive-only.]]"
@@ -1631,9 +1631,6 @@ msgstr "[[Refreshing the server list...]]"
 msgid "Refused whenever they rejoin."
 msgstr "[[Refused whenever they rejoin.]]"
 
-msgid "Relay only"
-msgstr "[[Relay only]]"
-
 msgid "Relayed"
 msgstr "[[Relayed]]"
 
@@ -1795,8 +1792,8 @@ msgstr "[[Set clock]]"
 msgid "Sets the game's own clock. Jumping the day forward runs every event scheduled in between at once."
 msgstr "[[Sets the game's own clock. Jumping the day forward runs every event scheduled in between at once.]]"
 
-msgid "Settings > Multiplayer > Custom master server"
-msgstr "[[Settings > Multiplayer > Custom master server]]"
+msgid "Settings > Multiplayer > Custom server list"
+msgstr "[[Settings > Multiplayer > Custom server list]]"
 
 msgid "Show every player a chat line when someone changes their skin. Off, nobody in this session sees them, whatever their own setting."
 msgstr "[[Show every player a chat line when someone changes their skin. Off, nobody in this session sees them, whatever their own setting.]]"
@@ -2021,8 +2018,8 @@ msgstr "[[That's your own server -- you're already hosting it.]]"
 msgid "That's your own server -- you're hosting it."
 msgstr "[[That's your own server -- you're hosting it.]]"
 
-msgid "The address of your own master server, as host:port. It applies the next time you start the game. Reset keeps this address."
-msgstr "[[The address of your own master server, as host:port. It applies the next time you start the game. Reset keeps this address.]]"
+msgid "The address of your own server list, as host:port. It applies the next time you start the game. Reset keeps this address."
+msgstr "[[The address of your own server list, as host:port. It applies the next time you start the game. Reset keeps this address.]]"
 
 msgid "The ban file has entries this version cannot read, so bans made now last until the server stops. See the log."
 msgstr "[[The ban file has entries this version cannot read, so bans made now last until the server stops. See the log.]]"
@@ -2701,6 +2698,9 @@ msgstr "[[You have dug too many holes already.]]"
 
 msgid "You were sent to the crematorium."
 msgstr "[[You were sent to the crematorium.]]"
+
+msgid "Your address"
+msgstr "[[Your address]]"
 
 #, c-format
 msgid "Your body skin (%s) could not be saved to multivoid.ini this launch -- it is temporary for this session. Fix whatever keeps the file from being read or saved (a lock from an editor or antivirus, permissions, or a file saved as UTF-16); nothing is lost once a launch can save again."

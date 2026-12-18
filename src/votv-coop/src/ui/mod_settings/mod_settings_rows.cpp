@@ -113,8 +113,8 @@ void OptionsContent(std::vector<Option>& out) {
 }
 
 void OptionsRoute(std::vector<Option>& out) {
-    out.push_back({"all", Wide(l10n::T("Direct or relay"))});
-    out.push_back({"relay", Wide(l10n::T("Relay only"))});
+    out.push_back({"all", Wide(l10n::T("Connect directly when possible"))});
+    out.push_back({"relay", Wide(l10n::T("Always use the relay"))});
 }
 
 void OptionsTalkMode(std::vector<Option>& out) {

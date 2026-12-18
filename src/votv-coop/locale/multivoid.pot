@@ -444,7 +444,7 @@ msgstr ""
 
 #: src/ui/server_browser_panels.cpp
 #, c-format
-msgid "%s master address is not valid"
+msgid "%s server list address is not valid"
 msgstr ""
 
 #: src/ui/cheat_items_pane.cpp
@@ -618,6 +618,14 @@ msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
 msgid "Alt+F4 closes the game window, so it cannot be an event key."
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Always use the relay"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Always use the relay keeps your address from the host and the other players when you JOIN: everything goes through the relay. The server list and the relay still see it, as any internet server does. Open-port games cannot be joined this way, and an Open port game you host shows your address to whoever joins. It applies to your next connection."
 msgstr ""
 
 #: src/ui/host_window_newgame.cpp
@@ -837,6 +845,10 @@ msgstr ""
 msgid "Conflict version! %1$s, game %2$s. Next again to launch."
 msgstr ""
 
+#: src/ui/mod_settings/mod_settings_rows.cpp
+msgid "Connect directly when possible"
+msgstr ""
+
 #: src/coop/session/player_handshake.cpp
 #, c-format
 msgid "Connecting to %1$s's game..."
@@ -849,10 +861,6 @@ msgstr ""
 
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
 msgid "Connection"
-msgstr ""
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Connection route"
 msgstr ""
 
 #: src/ui/host_save_picker.cpp
@@ -983,12 +991,12 @@ msgstr ""
 msgid "Custom content from this server..."
 msgstr ""
 
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Custom master server"
-msgstr ""
-
 #: src/ui/nameplate_pane.cpp
 msgid "Custom nickname color"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Custom server list"
 msgstr ""
 
 #: src/ui/host_save_picker.cpp
@@ -1013,14 +1021,6 @@ msgstr ""
 
 #: src/ui/link_format.cpp
 msgid "Direct"
-msgstr ""
-
-#: src/ui/mod_settings/mod_settings_rows.cpp
-msgid "Direct or relay"
-msgstr ""
-
-#: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Direct or relay tries a direct link first and uses a relay when that fails. Relay only always uses a relay. It applies to your next connection."
 msgstr ""
 
 #: src/ui/world_rules_panel.cpp
@@ -1696,7 +1696,7 @@ msgstr ""
 
 #: src/ui/server_browser_panels.cpp
 #, c-format
-msgid "No custom master server set. Set its address in %s."
+msgid "No custom server list set. Set its address in %s."
 msgstr ""
 
 #: src/ui/voice_panel.cpp
@@ -2104,10 +2104,6 @@ msgstr ""
 msgid "Refused whenever they rejoin."
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_rows.cpp
-msgid "Relay only"
-msgstr ""
-
 #: src/ui/link_format.cpp
 msgid "Relayed"
 msgstr ""
@@ -2307,7 +2303,7 @@ msgid "Sets the game's own clock. Jumping the day forward runs every event sched
 msgstr ""
 
 #: include/coop/net/master_slots.h
-msgid "Settings > Multiplayer > Custom master server"
+msgid "Settings > Multiplayer > Custom server list"
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
@@ -2606,7 +2602,7 @@ msgid "That's your own server -- you're hosting it."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The address of your own master server, as host:port. It applies the next time you start the game. Reset keeps this address."
+msgid "The address of your own server list, as host:port. It applies the next time you start the game. Reset keeps this address."
 msgstr ""
 
 #: src/ui/admin_panel.cpp
@@ -3492,6 +3488,10 @@ msgstr ""
 
 #: src/coop/net/end_reason.cpp
 msgid "You were sent to the crematorium."
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Your address"
 msgstr ""
 
 #: src/ui/config_review_panel.cpp

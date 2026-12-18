@@ -201,7 +201,7 @@ out and must FAIL) puts a camera in the hand and takes it away, and reads the st
 ### The mod's settings, in the game's Settings screen
 
 The mod's own preferences are rows of the game's own Settings screen (`ui/mod_settings`), in three sections after the game's:
-Multiplayer (name, chat lines, custom content, master server, connection route, the menu button, language), Voice chat, and
+Multiplayer (name, chat lines, custom content, custom server list, your address, the menu button, language), Voice chat, and
 Multiplayer interface (nameplate, size, network stats, the five fonts). Each row is one of the game's own settings slots, so it
 looks and hovers like the game's, and its description is the help line the screen shows at the bottom. The table of the rows is
 `mod_settings_rows.inc`. The sections are added when the player presses Settings in the main menu or in the pause menu (each a

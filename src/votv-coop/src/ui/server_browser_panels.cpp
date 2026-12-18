@@ -364,11 +364,11 @@ void Sync(bool force) {
         // A set address the client cannot dial is not "none set": the notice says which.
         char none[320];
         if (slots::AddressRejected(slots::SelectedIndex()))
-            l10n::Fmt(none, sizeof(none), l10n::T("%s master address is not valid"),
+            l10n::Fmt(none, sizeof(none), l10n::T("%s server list address is not valid"),
                       l10n::Tc("master tab", slots::Selected().label.c_str()));
         else
             l10n::Fmt(none, sizeof(none),
-                      l10n::T("No custom master server set. Set its address in %s."),
+                      l10n::T("No custom server list set. Set its address in %s."),
                       l10n::T(slots::kCustomMasterPlace));
         g_listNotice.Set(none);
         g_sCount.Set(std::string());

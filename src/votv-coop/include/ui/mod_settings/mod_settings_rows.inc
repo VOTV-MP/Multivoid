@@ -25,12 +25,14 @@ MS_FAILCLOSED(content_custom, kMultiplayer, L10N_MARK("Custom content from serve
               L10N_MARK("Pictures and printed models that a server's host made. Ask lists what the server offers when you "
                         "join, and nothing downloads before you choose. The host always sees its own content."),
               OptionsContent)
-MS_TEXT(net_master_custom, kMultiplayer, L10N_MARK("Custom master server"),
-        L10N_MARK("The address of your own master server, as host:port. It applies the next time you start the game. "
+MS_TEXT(net_master_custom, kMultiplayer, L10N_MARK("Custom server list"),
+        L10N_MARK("The address of your own server list, as host:port. It applies the next time you start the game. "
                   "Reset keeps this address."))
-MS_FAILCLOSED(net_ice, kMultiplayer, L10N_MARK("Connection route"),
-              L10N_MARK("Direct or relay tries a direct link first and uses a relay when that fails. Relay only always uses "
-                        "a relay. It applies to your next connection."),
+MS_FAILCLOSED(net_ice, kMultiplayer, L10N_MARK("Your address"),
+              L10N_MARK("Always use the relay keeps your address from the host and the other players when you JOIN: "
+                        "everything goes through the relay. The server list and the relay still see it, as any internet "
+                        "server does. Open-port games cannot be joined this way, and an Open port game you host shows "
+                        "your address to whoever joins. It applies to your next connection."),
               OptionsRoute)
 MS_CHECK(multiplayer_menu_off, kMultiplayer, L10N_MARK("Hide the Multiplayer menu button"),
          L10N_MARK("Takes the Multiplayer button off the main menu. It applies the next time you start the game."))
