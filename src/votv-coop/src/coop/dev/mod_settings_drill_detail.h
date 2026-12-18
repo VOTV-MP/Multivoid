@@ -39,10 +39,23 @@ Snap Compare(void* screen, const char* at, std::string& where);
 // (valid until the next call).
 enum class Pace { Wait, Done, Invalid };
 
-// A row scrolled to the top of the settings view, and settled there, before any leg presses it: the box moves it as far as it
-// takes it. `requested` is the leg's own flag for the request having been made; `what` names the row in the log. Game thread.
+// A row scrolled to the top of a screen's view (`scroll` is its scroll box), and settled there, before any leg presses it: the box
+// moves it as far as it takes it. `requested` is the leg's own flag for the request having been made; `what` names the row in the
+// log. Game thread.
 namespace scroll {
-Pace ToTop(void* w, bool& requested, const char* what, const char*& why);
+Pace ToTop(void* scroll, void* w, bool& requested, const char* what, const char*& why);
+}
+
+// The developer red arm that is set (mod_settings_drill_red): the stage writing through, for the menu arm's Back leg, or the game's
+// own setBind let through on our rows, for the binds arm.
+enum class RedArm { Off, Back, Binds };
+RedArm RedNow();
+
+// The binds arm: the drill that opens Settings and its Binds screen with posted clicks, gives our push-to-talk row a key, presses its
+// reset, the game's own Reset and the screen's Back, and says whether the game's input mappings stayed as they were and the
+// script-gate hold was given back. Once per frame tail while the arm is on. Game thread.
+namespace binds {
+void OnFrameTail();
 }
 
 // The combo leg's own steps: the seed of its row, the wait for its list to open, and the press on the list's first row. Game thread.

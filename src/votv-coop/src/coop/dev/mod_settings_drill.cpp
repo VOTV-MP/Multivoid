@@ -150,20 +150,17 @@ const char* StepWaits(Step s) {
     return "?";
 }
 
-enum class Mode { Off, Menu, Pause };
+enum class Mode { Off, Menu, Pause, Binds };
 
 Mode ModeNow() {
     static const Mode m = [] {
         const std::string v = CF::ResolveEnum(CR::rows::mod_settings_drill);
-        return v == "menu" ? Mode::Menu : v == "pause" ? Mode::Pause : Mode::Off;
+        return v == "menu" ? Mode::Menu : v == "pause" ? Mode::Pause : v == "binds" ? Mode::Binds : Mode::Off;
     }();
     return m;
 }
 
-bool Red() {
-    static const bool s = CF::ResolveFlag(CR::rows::mod_settings_drill_red);
-    return s;
-}
+bool Red() { return RedNow() == RedArm::Back; }
 
 // Game thread only: OnFrameTail is the pump's.
 Step     g_step = Step::WaitReady;
@@ -524,7 +521,7 @@ void Tick() {
         }
         if (row && !popup) {
             const char* why = "";
-            const Pace pace = scroll::ToTop(w, g_scrolled, LegName(leg), why);
+            const Pace pace = scroll::ToTop(MS::Scroll(), w, g_scrolled, LegName(leg), why);
             if (pace == Pace::Invalid) Finish(RV::Outcome::Invalid, why);
             if (pace != Pace::Done) return;
         }
@@ -736,7 +733,21 @@ void OnFrameTail() {
         detail::pause::OnFrameTail();
         return;
     }
+    if (mode == Mode::Binds) {
+        detail::binds::OnFrameTail();
+        return;
+    }
     Tick();
 }
+
+namespace detail {
+RedArm RedNow() {
+    static const RedArm r = [] {
+        const std::string v = CF::ResolveEnum(CR::rows::mod_settings_drill_red);
+        return v == "back" ? RedArm::Back : v == "binds" ? RedArm::Binds : RedArm::Off;
+    }();
+    return r;
+}
+}  // namespace detail
 
 }  // namespace coop::dev::mod_settings_drill

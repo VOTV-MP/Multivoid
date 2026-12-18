@@ -6,13 +6,13 @@
 //      PASS when the config holds each new value, the row's Subscribe fired, and the game's settingsCopy stayed byte-identical.
 //   2. Back discards: a row is changed and Back pressed. PASS when the ini still holds the old value, and the next open shows it.
 //   3. Reset: PASS when the check, slider and combo rows read their defaults and the text row keeps what was typed.
-// Every row of the section is saved first and written back before the verdict. Says `rig: VERDICT mod-settings`, and `rig: SHOT` for
-// each section. Every wait is bounded and ends INVALID naming it.
-// mod_settings_drill_red: the stage writes a change through at once; leg 2 must end FAIL at the Back event with "Back left the
+// Every row is saved first and written back before the verdict. Says `rig: VERDICT mod-settings` and a `rig: SHOT` per section.
+// mod_settings_drill_red=back: the stage writes a change through at once; leg 2 must end FAIL at the Back event with "Back left the
 // changed value in the ini".
 // mod_settings_drill=pause is the section in a gameplay world: the drill sends the player's Escape event, presses the pause menu's
-// Settings button and says `rig: VERDICT mod-settings-pause`, PASS when the ui_settings_C the menu's switcher shows took the
-// sections and filled them.
+// Settings button and says `rig: VERDICT mod-settings-pause`, PASS when the ui_settings_C the menu's switcher shows took the sections.
+// mod_settings_drill=binds (coop/dev/mod_settings_drill_binds.cpp) is the voice keys in the game's Binds screen, `rig: VERDICT
+// mod-settings-binds`; its red, mod_settings_drill_red=binds, must end FAIL at the key event.
 #pragma once
 
 namespace coop::dev::mod_settings_drill {

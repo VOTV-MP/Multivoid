@@ -70,6 +70,9 @@ struct BindsCounts {
     uint32_t opened = 0, exits = 0, holds = 0, releases = 0, gens = 0, captures = 0, resets = 0;
 };
 BindsCounts BindsSeen();
+// Dev red arm: the game's own setBind runs on our rows (the watch counts them and lets them through), so the drill can show what
+// the refusal keeps out of the game's key arrays.
+void        DevBindsNoCancel(bool on);
 bool        BindsHeld();                // the script gate is held for the Binds screen
 const char* BindsFailure();             // the rows were not built, and why; null while none
 bool        BindsListed();              // our area is in the screen's list and every row in it

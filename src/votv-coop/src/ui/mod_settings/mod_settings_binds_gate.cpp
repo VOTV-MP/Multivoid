@@ -39,6 +39,7 @@ constexpr const char* kHold = "the Binds screen";
 
 bool           g_held = false;
 bool           g_listening = false;
+bool           g_noCancel = false;   // dev red arm: the game's setBind runs on our rows
 const char*    g_failure = nullptr;
 BindsCounts    g_seen;
 
@@ -81,6 +82,10 @@ sg::Verdict OnSetBindPre(const sg::Call& c) {
     if (row < 0) return sg::Verdict::Run;
     ++g_seen.captures;
     const std::string key = KeyParam(c, keyParam);
+    if (g_noCancel) {
+        UE_LOGW("%s: binds: the game's setBind(%s) on %s is NOT refused (dev red arm)", kTag, key.c_str(), RowKeyOf(static_cast<size_t>(row)));
+        return sg::Verdict::Run;
+    }
     UE_LOGI("%s: binds: the game's setBind(%s) on %s refused; the mod takes the key", kTag, key.c_str(), RowKeyOf(static_cast<size_t>(row)));
     ApplyKey(static_cast<size_t>(row), key, true);
     EndCapture(sender);
@@ -96,6 +101,11 @@ sg::Verdict OnSlotSetBindPre(const sg::Call& c) {
     if (row < 0) return sg::Verdict::Run;
     const size_t i = static_cast<size_t>(row);
     const std::string key = KeyParam(c, keyParam);
+    if (g_noCancel) {
+        ++(key == DefaultKeyNameOf(i) ? g_seen.resets : g_seen.captures);
+        UE_LOGW("%s: binds: the game's setBind(%s) on %s is NOT refused (dev red arm)", kTag, key.c_str(), RowKeyOf(i));
+        return sg::Verdict::Run;
+    }
     if (key == DefaultKeyNameOf(i)) {
         ++g_seen.resets;
         UE_LOGI("%s: binds: the game's setBind(%s) on %s refused; the mod resets the row", kTag, key.c_str(), RowKeyOf(i));
@@ -180,6 +190,7 @@ void OnSettingsMoved(const char* why) { Release(why); }
 
 }  // namespace detail::binds
 
+void DevBindsNoCancel(bool on) { detail::binds::g_noCancel = on; }
 BindsCounts BindsSeen() { return detail::binds::g_seen; }
 bool BindsHeld() { return detail::binds::g_held; }
 const char* BindsFailure() { return detail::binds::g_failure; }

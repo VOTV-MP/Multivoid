@@ -1,0 +1,447 @@
+// coop/dev/mod_settings_drill_binds.cpp -- the mod-settings drill's binds arm: in the main menu, the drill presses Settings and the
+// settings screen's Binds button with posted mouse messages, gives the push-to-talk row of the mod's voice keys a key, presses its
+// reset, the game's own Reset and the Binds screen's Back, and says whether the game's input mappings stayed as they were and the
+// script-gate hold of the screen was given back. See coop/dev/mod_settings_drill.h.
+
+#include "mod_settings_drill_detail.h"
+
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/dev/game_window.h"
+#include "coop/dev/posted_click.h"
+#include "coop/session/rig_verdict.h"
+#include "ui/mod_settings/mod_settings.h"
+#include "ui/mod_settings/mod_settings_calls.h"
+#include "ui/native_pointer.h"
+#include "ui/native_screen.h"
+#include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/call.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/engine/input_settings.h"
+#include "ue_wrap/engine/ui_menu.h"
+#include "ue_wrap/engine/umg_build.h"
+
+#include <windows.h>
+
+#include <cstdarg>
+#include <cstdint>
+#include <cstdio>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace coop::dev::mod_settings_drill::detail::binds {
+namespace {
+
+namespace R  = ue_wrap::reflection;
+namespace U  = ue_wrap::umg;
+namespace IS = ue_wrap::input_settings;
+namespace NS = ui::native_screen;
+namespace PC = coop::dev::posted_click;
+namespace RV = coop::rig_verdict;
+namespace MS = ui::mod_settings;
+namespace CR = coop::config_registry;
+namespace CF = coop::config;
+namespace GW = coop::dev::game_window;
+namespace calls = ui::mod_settings::calls;
+
+constexpr const char* kVerdictTag = "mod-settings-binds";
+
+// Every wait is bounded from the step's own start and ends INVALID naming what it waited for. The first one waits for the main
+// menu, which is a boot's worth.
+constexpr uint64_t kBoundMs = 60000;
+constexpr uint64_t kReadyBoundMs = 240000;
+
+// The members the Blueprints name the buttons by, and the game's own Reset handler (the screen's, by name: the red arm puts the
+// game's key arrays back with it).
+constexpr const wchar_t* kSettingsButton = L"button_Settings";
+constexpr const wchar_t* kBindsButton = L"button_binds";
+constexpr const wchar_t* kResetButton = L"button_reset";
+constexpr const wchar_t* kBackButton = L"button_exit";
+constexpr const wchar_t* kGameResetHandler =
+    L"BndEvt__ui_keybinds_button_reset_K2Node_ComponentBoundEvent_1_OnButtonClickedEvent__DelegateSignature";
+
+// What the drill presses, in this order.
+enum class Press { Settings, Binds, Ptt, PttReset, GameReset, Back };
+
+enum class Step { WaitReady, Aim, Down, Held, Up, Effect, WaitArmed, WaitKey, Done };
+
+const char* PressName(Press p) {
+    switch (p) {
+    case Press::Settings:  return "the main menu's Settings button";
+    case Press::Binds:     return "the settings screen's Binds button";
+    case Press::Ptt:       return "the push-to-talk row's key button";
+    case Press::PttReset:  return "the push-to-talk row's reset button";
+    case Press::GameReset: return "the game's own Reset button";
+    case Press::Back:      return "the Binds screen's Back button";
+    }
+    return "?";
+}
+
+const char* StepWaits(Step s, Press p) {
+    switch (s) {
+    case Step::WaitReady: return "the main menu, its settings and Binds screens and the watches to be up";
+    case Step::Aim:       return "the button to be laid out inside its view and the posted pointer to be on it";
+    case Step::Down:      return "the button-down message to be posted";
+    case Step::Held:      return "the game to see the posted button down";
+    case Step::Up:        return "the button-up message to be posted";
+    case Step::WaitArmed: return "the screen to hold the push-to-talk row as the row waiting for a key";
+    case Step::WaitKey:   return "the game's setBind to run on the posted key and the mod to take it";
+    case Step::Done:      return "nothing";
+    case Step::Effect:
+        switch (p) {
+        case Press::Settings:  return "the settings screen to be shown and given the sections";
+        case Press::Binds:     return "the Binds screen to open, take the hold and list the voice rows";
+        case Press::Ptt:       return "the row to be armed";
+        case Press::PttReset:  return "the row's reset to be taken by the mod";
+        case Press::GameReset: return "the game's gen() to rebuild the list";
+        case Press::Back:      return "the Binds screen's Back handler to fire";
+        }
+    }
+    return "?";
+}
+
+// The four voice keys, as the config held them: written back before the verdict, so the install is as the drill found it.
+struct KeyRow {
+    const CR::StringRow* row;
+    std::string          token;
+};
+KeyRow g_keys[] = {{&CR::rows::voice_ptt_key, {}}, {&CR::rows::voice_radio_ptt_key, {}}, {&CR::rows::voice_whisper_key, {}},
+                   {&CR::rows::voice_mute_key, {}}};
+
+// Game thread only: OnFrameTail is the pump's.
+Step      g_step = Step::WaitReady;
+Press     g_press = Press::Settings;
+uint64_t  g_stepMs = 0;
+PC::Aim   g_aim;
+bool      g_scrolled = false;      // this press's scroll request was made
+bool      g_classChecked = false;  // this press's button was checked to be a Button
+void*     g_target = nullptr;      // the button of this press
+unsigned  g_vk = 'K';              // the key given to the push-to-talk row
+std::string g_want = "K";          // its token
+MS::BindsCounts g_before;          // the events seen when the press was posted
+std::vector<IS::KeyUse> g_maps;    // the game's input mappings before the first capture
+ue_wrap::CachedObjRef g_menu;
+
+void Go(Step s) {
+    g_step = s;
+    g_stepMs = ::GetTickCount64();
+}
+
+std::wstring Wide(const std::string& s) { return std::wstring(s.begin(), s.end()); }
+
+bool SameMappings(const std::vector<IS::KeyUse>& a, const std::vector<IS::KeyUse>& b) {
+    if (a.size() != b.size()) return false;
+    for (size_t i = 0; i < a.size(); ++i)
+        if (a[i].action != b[i].action || a[i].key != b[i].key || a[i].shift != b[i].shift || a[i].ctrl != b[i].ctrl ||
+            a[i].alt != b[i].alt || a[i].axis != b[i].axis)
+            return false;
+    return true;
+}
+
+// What the red arm leaves behind is the game's own key arrays, written by its setBind on our row: the game's Reset puts them to its
+// defaults, as the green arm's own step does.
+void PutGameKeysBack() {
+    void* screen = MS::BindsScreen();
+    void* fn = screen ? R::FindFunction(R::ClassOf(screen), kGameResetHandler) : nullptr;
+    ue_wrap::ParamFrame f(fn);
+    if (!fn || !f.valid() || !ue_wrap::Call(screen, f)) UE_LOGW("%s: binds: the game's Reset handler could not be called to put its keys back", kTag);
+}
+
+// The verdict, said at once and once, with the install as the drill found it.
+void Finish(RV::Outcome o, const char* what) {
+    ui::native_pointer::Release();
+    if (RedNow() == RedArm::Binds && MS::BindsSeen().captures > 0) PutGameKeysBack();
+    MS::DevBindsNoCancel(false);
+    for (const KeyRow& k : g_keys) {
+        if (k.token == (k.row->row->defS ? k.row->row->defS : "")) CF::ResetValue(*k.row);
+        else CF::SetValue(*k.row, k.token.c_str());
+    }
+    const char* word = o == RV::Outcome::Pass ? "PASS" : o == RV::Outcome::Fail ? "FAIL" : "INVALID";
+    UE_LOGI("%s: binds: VERDICT %s %s%s%s", kTag, kVerdictTag, word, what[0] ? " " : "", what);
+    RV::Say(kVerdictTag, o, "%s", what);
+    Go(Step::Done);
+}
+
+void FinishF(RV::Outcome o, const char* fmt, ...) {
+    char buf[384];
+    va_list args;
+    va_start(args, fmt);
+    std::vsnprintf(buf, sizeof(buf), fmt, args);
+    va_end(args);
+    Finish(o, buf);
+}
+
+// The button a press aims at, null while it is not there to be read.
+void* TargetOf(Press p) {
+    void* menu = g_menu.Get();
+    switch (p) {
+    case Press::Settings:  return NS::DonorField(menu, kSettingsButton);
+    case Press::Binds:     return NS::DonorField(MS::Screen(), kBindsButton);
+    case Press::Ptt:       return MS::BindsButton(CR::rows::voice_ptt_key.row);
+    case Press::PttReset:  return MS::BindsResetButton(CR::rows::voice_ptt_key.row);
+    case Press::GameReset: return NS::DonorField(MS::BindsScreen(), kResetButton);
+    case Press::Back:      return NS::DonorField(MS::BindsScreen(), kBackButton);
+    }
+    return nullptr;
+}
+
+void Next(Press p) {
+    g_press = p;
+    g_scrolled = false;
+    g_classChecked = false;
+    g_target = nullptr;
+    PC::Forget(g_aim);
+    Go(Step::Aim);
+}
+
+// The key event, judged at once, the game's mappings first: a body of the game's own that ran on our row is the failure the refusal
+// exists to prevent, whatever else the row shows.
+void JudgeKey() {
+    std::vector<IS::KeyUse> now;
+    if (!IS::ReadMappings(now)) {
+        Finish(RV::Outcome::Invalid, "the game's input mappings could not be read after the key");
+        return;
+    }
+    if (!SameMappings(g_maps, now)) {
+        FinishF(RV::Outcome::Fail, "the game's input mappings changed after the key %s was given to the voice row (%zu rows before, %zu after)",
+                g_want.c_str(), g_maps.size(), now.size());
+        return;
+    }
+    const std::string held = CF::ResolveString(CR::rows::voice_ptt_key);
+    if (held != g_want) {
+        FinishF(RV::Outcome::Fail, "the config holds '%s' for voice.ptt_key after the key %s", held.c_str(), g_want.c_str());
+        return;
+    }
+    std::wstring shown;
+    if (!MS::BindsShownKey(CR::rows::voice_ptt_key.row, shown) || shown != Wide(g_want)) {
+        FinishF(RV::Outcome::Fail, "the push-to-talk row shows '%ls' after the key %s", shown.c_str(), g_want.c_str());
+        return;
+    }
+    UE_LOGI("%s: binds: the key %s was taken: config '%s', row '%ls', the game's %zu mappings unchanged", kTag, g_want.c_str(),
+            held.c_str(), shown.c_str(), now.size());
+    Next(Press::PttReset);
+}
+
+void JudgeReset() {
+    std::vector<IS::KeyUse> now;
+    if (!IS::ReadMappings(now)) {
+        Finish(RV::Outcome::Invalid, "the game's input mappings could not be read after the row's reset");
+        return;
+    }
+    if (!SameMappings(g_maps, now)) {
+        Finish(RV::Outcome::Fail, "the game's input mappings changed after the row's reset");
+        return;
+    }
+    const std::string want = CR::rows::voice_ptt_key.row->defS ? CR::rows::voice_ptt_key.row->defS : "";
+    const std::string held = CF::ResolveString(CR::rows::voice_ptt_key);
+    std::wstring shown;
+    if (held != want) {
+        FinishF(RV::Outcome::Fail, "after the row's reset the config holds '%s' for voice.ptt_key, wanted '%s'", held.c_str(), want.c_str());
+        return;
+    }
+    if (!MS::BindsShownKey(CR::rows::voice_ptt_key.row, shown) || shown != Wide(want)) {
+        FinishF(RV::Outcome::Fail, "after the row's reset the push-to-talk row shows '%ls', wanted '%s'", shown.c_str(), want.c_str());
+        return;
+    }
+    UE_LOGI("%s: binds: the row's reset took it back to '%s'", kTag, held.c_str());
+    Next(Press::GameReset);
+}
+
+// What a press has led to, read each tick; Wait until it has.
+void Effect() {
+    const MS::BindsCounts seen = MS::BindsSeen();
+    switch (g_press) {
+    case Press::Settings:
+        if (const char* failure = MS::BuildFailure()) {
+            Finish(RV::Outcome::Invalid, failure);
+            return;
+        }
+        if (!MS::Built() || MS::Seen().fill == 0) return;
+        Next(Press::Binds);
+        return;
+
+    case Press::Binds:
+        if (const char* failure = MS::BindsFailure()) {
+            FinishF(RV::Outcome::Fail, "the Binds screen was opened and the voice rows were not built: %s", failure);
+            return;
+        }
+        if (seen.opened <= g_before.opened || !MS::BindsListed()) return;
+        if (seen.holds <= g_before.holds || !MS::BindsHeld()) {
+            Finish(RV::Outcome::Fail, "the Binds screen listed the voice rows and the script-gate hold was not taken");
+            return;
+        }
+        if (!IS::ReadMappings(g_maps)) {
+            Finish(RV::Outcome::Invalid, "the game's input mappings could not be read before the key");
+            return;
+        }
+        UE_LOGI("%s: binds: the Binds screen %p lists the voice rows, the hold is taken; the game holds %zu input mappings", kTag,
+                MS::BindsScreen(), g_maps.size());
+        Next(Press::Ptt);
+        return;
+
+    case Press::Ptt:
+        Go(Step::WaitArmed);
+        return;
+
+    case Press::PttReset:
+        if (seen.resets <= g_before.resets) return;
+        JudgeReset();
+        return;
+
+    case Press::GameReset:
+        if (seen.gens <= g_before.gens) return;
+        if (!MS::BindsListed()) {
+            Finish(RV::Outcome::Fail, "the game's own Reset rebuilt its list and the voice rows are not in it");
+            return;
+        }
+        UE_LOGI("%s: binds: the game's own Reset rebuilt the list and the voice rows are listed again", kTag);
+        Next(Press::Back);
+        return;
+
+    case Press::Back:
+        if (seen.exits <= g_before.exits) return;
+        if (MS::BindsHeld() || seen.releases <= g_before.releases) {
+            Finish(RV::Outcome::Fail, "the Binds screen's Back was pressed and the script-gate hold was not given back");
+            return;
+        }
+        Finish(RV::Outcome::Pass,
+               "the voice rows were listed in the game's Binds screen under the script-gate hold; a key given to the push-to-talk "
+               "row reached the config and the row and left the game's input mappings as they were; the row's reset took it back to "
+               "its default; the game's own Reset left the rows listed; Back gave the hold back");
+        return;
+    }
+}
+
+void Tick() {
+    if (g_step == Step::Done) return;
+    if (g_stepMs == 0) g_stepMs = ::GetTickCount64();
+    const uint64_t bound = g_step == Step::WaitReady ? kReadyBoundMs : kBoundMs;
+    if (::GetTickCount64() - g_stepMs > bound) {
+        FinishF(RV::Outcome::Invalid, "timed out waiting for %s (step %d, press %s)", StepWaits(g_step, g_press), static_cast<int>(g_step),
+                PressName(g_press));
+        return;
+    }
+
+    switch (g_step) {
+    case Step::WaitReady: {
+        void* menu = ue_wrap::ui_menu::GamemodeMenu();
+        if (!menu || ue_wrap::ui_menu::IsPauseInstance(menu)) return;
+        if (!NS::DonorField(menu, L"umg_settings") || !NS::DonorField(menu, L"umg_keybinds")) return;
+        const char* dead = "";
+        const MS::WatchState w = MS::Watches(&dead);
+        if (w == MS::WatchState::Pending) return;
+        if (w == MS::WatchState::Dead) {
+            FinishF(RV::Outcome::Invalid, "the watch on %s is dead", dead);
+            return;
+        }
+        for (KeyRow& k : g_keys) k.token = CF::ResolveString(*k.row);
+        if (g_keys[0].token == "K") {
+            g_vk = 'L';
+            g_want = "L";
+        }
+        std::vector<IS::KeyUse> probe;
+        if (!IS::ReadMappings(probe)) {
+            Finish(RV::Outcome::Invalid, "the game's input mappings cannot be read");
+            return;
+        }
+        g_menu.Set(menu);
+        if (RedNow() == RedArm::Binds) MS::DevBindsNoCancel(true);
+        g_before = MS::BindsSeen();
+        Next(Press::Settings);
+        return;
+    }
+
+    case Step::Aim: {
+        void* w = TargetOf(g_press);
+        if (!w) return;
+        if (!g_classChecked) {
+            if (R::ClassNameOf(w) != L"Button") {
+                FinishF(RV::Outcome::Invalid, "%s is a %ls, not a Button: the screen changed shape", PressName(g_press),
+                        R::ClassNameOf(w).c_str());
+                return;
+            }
+            g_classChecked = true;
+        }
+        if (g_press == Press::Ptt || g_press == Press::PttReset) {
+            const char* why = "";
+            const Pace pace = scroll::ToTop(MS::BindsScroll(), w, g_scrolled, PressName(g_press), why);
+            if (pace == Pace::Invalid) Finish(RV::Outcome::Invalid, why);
+            if (pace != Pace::Done) return;
+        }
+        switch (PC::AimAtWidget(g_aim, w)) {
+        case PC::Aimed::Wait:     return;
+        case PC::Aimed::NoWindow: Finish(RV::Outcome::Invalid, "the game window was not found to post to"); return;
+        case PC::Aimed::On: {
+            const std::optional<bool> enabled = U::WidgetIsEnabled(w);
+            UE_LOGI("%s: binds: %s = %p enabled=%s, press at client pixel (%ld,%ld)", kTag, PressName(g_press), w,
+                    enabled ? (*enabled ? "yes" : "no") : "unread", g_aim.x, g_aim.y);
+            if (enabled && !*enabled) {
+                FinishF(RV::Outcome::Invalid, "%s is disabled, so a press cannot fire its handler", PressName(g_press));
+                return;
+            }
+            g_target = w;
+            g_before = MS::BindsSeen();
+            Go(Step::Down);
+            return;
+        }
+        }
+        return;
+    }
+
+    case Step::Down:
+        if (!PC::PostDown(g_aim)) {
+            Finish(RV::Outcome::Invalid, "the game window was not found to post to");
+            return;
+        }
+        Go(Step::Held);
+        return;
+
+    case Step::Held:
+        // The release edge is a button seen down on one tick and up on a later one.
+        if (!ui::native_pointer::LeftDown()) return;
+        Go(Step::Up);
+        return;
+
+    case Step::Up:
+        if (!PC::PostUp(g_aim)) {
+            Finish(RV::Outcome::Invalid, "the game window was not found to post to");
+            return;
+        }
+        Go(Step::Effect);
+        return;
+
+    case Step::Effect:
+        Effect();
+        return;
+
+    case Step::WaitArmed: {
+        // The game's own handler of the row's button names the row the screen waits on: the key goes to it.
+        void* active = NS::DonorField(MS::BindsScreen(), L"activeBind");
+        if (!active || NS::DonorField(active, L"button_bind") != g_target) return;
+        if (!GW::PostKeyPress(g_vk)) {
+            Finish(RV::Outcome::Invalid, "the game window was not found to post the key to");
+            return;
+        }
+        UE_LOGI("%s: binds: the push-to-talk row is armed; the key %s was posted", kTag, g_want.c_str());
+        g_before = MS::BindsSeen();
+        Go(Step::WaitKey);
+        return;
+    }
+
+    case Step::WaitKey:
+        if (MS::BindsSeen().captures <= g_before.captures) return;
+        JudgeKey();
+        return;
+
+    case Step::Done:
+        return;
+    }
+}
+
+}  // namespace
+
+void OnFrameTail() { Tick(); }
+
+}  // namespace coop::dev::mod_settings_drill::detail::binds

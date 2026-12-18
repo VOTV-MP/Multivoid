@@ -207,11 +207,21 @@ Multiplayer interface (nameplate, size, network stats, the five fonts). Each row
 looks and hovers like the game's, and its description is the help line the screen shows at the bottom. The table of the rows is
 `mod_settings_rows.inc`. The sections are added when the player presses Settings in the main menu or in the pause menu (each a
 `ui_menu_C` with a screen of its own), and filled from the config at every press; the presses of the rows and of Apply, Back and
-Reset are followed by process-event observers on their widget-delegate handlers, with no script-gate hold `[?]`. The game's model
+Reset are followed by process-event observers on their widget-delegate handlers, with no script-gate hold `[?]` (the Binds screen
+below is the one exception). The game's model
 is kept: a change is staged, Apply writes every staged value through the row's own config writer, Back and a new press drop it,
 and Reset sends every row to its default except the two text rows (name, master address), which keep what the player typed. A
 row's description says when it applies at the next launch. The game's own settings are never written by these rows `[?]`. The rig
-drill is `mod_settings_drill` (`menu` and `pause`).
+drill is `mod_settings_drill` (`menu`, `pause` and `binds`).
+
+The four voice keys (push to talk, radio push to talk, whisper, mute microphone) are rows of the game's Binds screen, under a
+header "Multiplayer voice" cloned from the game's own categories, each a `uicomp_keybindSlot_C` of ours that never enters the
+game's key arrays. The game's `setBind` and `gen` are called by name inside its graphs, so the script gate is held from the
+Settings screen's Binds button until the Binds screen's Back, the settings screen's own Back or Settings, or a world change
+(`ui/mod_settings/mod_settings_binds_*`): a key given to one of our rows is refused to the game's `setBind`, converted through
+one table of engine key names and voice tokens, written through the row's config writer, and Escape or a key the mod owns is
+refused with the reason beside the row `[?]`. The row's reset sends it to its registry default; the voice panel shows the radio
+key and names this screen.
 
 ### The game's notifications
 
