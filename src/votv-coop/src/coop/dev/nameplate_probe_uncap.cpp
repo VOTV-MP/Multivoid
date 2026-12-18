@@ -1,9 +1,10 @@
 // coop/dev/nameplate_probe_uncap.cpp -- the nameplate probe's frame cap: what can hold a frame at a fixed rate, read, lifted for
 // the run and given back (see nameplate_probe_detail.h).
 //
-// Four holders are lifted: the console's frame limit (t.MaxFPS) and vsync (r.VSync), the engine's frame-rate smoothing and fixed
-// frame rate (UEngine::bSmoothFrameRate, bUseFixedFrameRate), and the game settings' own limit (UGameUserSettings::FrameRateLimit).
-// Three more are only read and logged, so a run that stays capped says which of them stood in its way.
+// Five holders are lifted: the console's frame limit (t.MaxFPS), vsync (r.VSync) and the present interval (rhi.SyncInterval, the
+// swap chain's own vsync), the engine's frame-rate smoothing and fixed frame rate (UEngine::bSmoothFrameRate, bUseFixedFrameRate),
+// and the game settings' own limit (UGameUserSettings::FrameRateLimit). Two more are only read and logged, so a run that stays
+// capped says which of them stood in its way.
 
 #include "nameplate_probe_detail.h"
 
@@ -41,7 +42,7 @@ struct Limit {
 };
 
 bool g_active = false;
-float g_fps = 0.f, g_vsync = 0.f;
+float g_fps = 0.f, g_vsync = 0.f, g_interval = 0.f;
 Switch g_smooth, g_fixed;
 Limit g_limit;
 
@@ -73,8 +74,9 @@ float ReadCvar(const wchar_t* name) {
 
 bool UncapFrame() {
     if (g_active) return true;
-    if (!E::ReadConsoleVariableFloat(L"t.MaxFPS", g_fps) || !E::ReadConsoleVariableFloat(L"r.VSync", g_vsync)) {
-        Fact("t.MaxFPS or r.VSync could not be read, so the uncap could not be given back: nothing was changed");
+    if (!E::ReadConsoleVariableFloat(L"t.MaxFPS", g_fps) || !E::ReadConsoleVariableFloat(L"r.VSync", g_vsync) ||
+        !E::ReadConsoleVariableFloat(L"rhi.SyncInterval", g_interval)) {
+        Fact("t.MaxFPS, r.VSync or rhi.SyncInterval could not be read, so the uncap could not be given back: nothing was changed");
         return false;
     }
     void* const engine = R::FindObjectByClass(L"GameEngine");
@@ -89,10 +91,11 @@ bool UncapFrame() {
             std::memcpy(&g_limit.was, static_cast<const uint8_t*>(settings) + g_limit.off, sizeof(float));
         }
     }
-    Fact("frame holders before the uncap: t.MaxFPS=%g r.VSync=%g | read only: t.IdleWhenNotForeground=%g rhi.SyncInterval=%g "
-         "r.OneFrameThreadLag=%g | engine (%s): bSmoothFrameRate=%s bUseFixedFrameRate=%s | game settings FrameRateLimit=%s%g",
-         static_cast<double>(g_fps), static_cast<double>(g_vsync), static_cast<double>(ReadCvar(L"t.IdleWhenNotForeground")),
-         static_cast<double>(ReadCvar(L"rhi.SyncInterval")), static_cast<double>(ReadCvar(L"r.OneFrameThreadLag")),
+    Fact("frame holders before the uncap, lifted: t.MaxFPS=%g r.VSync=%g rhi.SyncInterval=%g | read only: "
+         "t.IdleWhenNotForeground=%g r.OneFrameThreadLag=%g | engine (%s): bSmoothFrameRate=%s bUseFixedFrameRate=%s | "
+         "game settings FrameRateLimit=%s%g",
+         static_cast<double>(g_fps), static_cast<double>(g_vsync), static_cast<double>(g_interval),
+         static_cast<double>(ReadCvar(L"t.IdleWhenNotForeground")), static_cast<double>(ReadCvar(L"r.OneFrameThreadLag")),
          engine ? "GameEngine" : "not found", State(g_smooth), State(g_fixed), g_limit.found ? "" : "n/a ", static_cast<double>(g_limit.was));
 
     g_active = true;   // before the calls: the give-back undoes whatever was tried
@@ -105,7 +108,9 @@ bool UncapFrame() {
             g_limit.lifted = true;
         }
     }
-    return E::ExecuteConsoleCommand(L"r.VSync 0") && E::ExecuteConsoleCommand(L"t.MaxFPS 0");
+    const bool vsync = E::ExecuteConsoleCommand(L"r.VSync 0");
+    const bool interval = E::ExecuteConsoleCommand(L"rhi.SyncInterval 0");
+    return E::ExecuteConsoleCommand(L"t.MaxFPS 0") && vsync && interval;
 }
 
 bool GiveBackFrame() {
@@ -121,7 +126,9 @@ bool GiveBackFrame() {
     std::swprintf(cmd, 64, L"t.MaxFPS %g", static_cast<double>(g_fps));
     const bool fps = E::ExecuteConsoleCommand(cmd);
     std::swprintf(cmd, 64, L"r.VSync %d", static_cast<int>(std::lround(g_vsync)));
-    return E::ExecuteConsoleCommand(cmd) && fps;
+    const bool vsync = E::ExecuteConsoleCommand(cmd);
+    std::swprintf(cmd, 64, L"rhi.SyncInterval %d", static_cast<int>(std::lround(g_interval)));
+    return E::ExecuteConsoleCommand(cmd) && vsync && fps;
 }
 
 }  // namespace coop::dev::nameplate_probe::detail
