@@ -57,7 +57,7 @@ void ReleaseUploadRing() {
     g_uploadNext = 0;
 }
 
-// SRV slots: one pool shared by our preview textures and by ImGui's atlas textures, which
+// SRV slots: one pool shared by our uploaded textures and by ImGui's atlas textures, which
 // ImGui allocates through SrvAlloc and SrvFree below. A single privileged font slot cannot
 // describe ImGui's atlas, which keeps up to two textures alive across a repack. Index 0 is not
 // allocatable: it is the no-slot sentinel QueuePendingRelease uses for staging buffers, and

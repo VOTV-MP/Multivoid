@@ -1,6 +1,6 @@
 // ui/overlay_backend_vk.cpp -- the Vulkan implementation of ui/overlay_backend.h, bring-up half: the
 // verification of what the engine seam read, the ImGui Vulkan backend and our render pass, user textures
-// (BGRA uploads, skin previews), the draw selftest, and the ops table. The swapped present and destroy, the per-swapchain
+// (BGRA uploads), the draw selftest, and the ops table. The swapped present and destroy, the per-swapchain
 // framebuffers and the ring live in overlay_backend_vk_frame.cpp.
 //
 // The game owns the Vulkan device, so everything here runs on its render thread inside the engine's own
@@ -37,9 +37,9 @@ constexpr DWORD    kVkFailure     = 0xE0564B01u;  // the SEH code Check raises
 constexpr uint32_t kMaxImages     = 16;           // the engine reader refuses more
 constexpr uint32_t kSelfTestSide  = 64;           // the selftest image is kSelfTestSide x kSelfTestSide
 constexpr uint64_t kSelfTestWaitNs = 2000000000ull;
-constexpr size_t   kMaxTextures   = 64;           // user textures (BGRA uploads, skin previews) held at once
-// Combined-image-sampler descriptors of the backend's own pool: every preview, plus the font atlas (twice while
-// it is rebuilt) and spare, so a preview can never be what exhausts the pool.
+constexpr size_t   kMaxTextures   = 64;           // user textures (BGRA uploads) held at once
+// Combined-image-sampler descriptors of the backend's own pool: every user texture, plus the font atlas (twice while
+// it is rebuilt) and spare, so a user texture can never be what exhausts the pool.
 constexpr uint32_t kPoolHeadroom  = 8;
 constexpr uint32_t kPoolSize      = static_cast<uint32_t>(kMaxTextures) + kPoolHeadroom;
 
@@ -469,7 +469,7 @@ bool BuildBackend() {
     return true;
 }
 
-// ---- user textures (BGRA uploads, skin previews) -----------------------------------------------------
+// ---- user textures (BGRA uploads) -----------------------------------------------------
 
 struct UserTexture {
     ImTextureData* tex;
@@ -563,7 +563,7 @@ bool InitRenderer(const FrameTarget&) {
 }
 
 void NewFrame() {
-    // Reap the previews the panels released: a texture ImGui has finished destroying is unregistered and freed.
+    // Reap the user textures that were released: a texture ImGui has finished destroying is unregistered and freed.
     for (UserTexture& u : g_textures) {
         if (!u.tex || !u.retiring || u.tex->Status != ImTextureStatus_Destroyed) continue;
         ImGui::UnregisterUserTexture(u.tex);
