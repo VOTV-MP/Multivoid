@@ -19,6 +19,8 @@ struct Aim {
     bool     posted = false;
     bool     upGone = false;   // ClickHandled: the posted button-up has been seen to leave the window's queue
     uint64_t drain = 0;        // ...and the game thread's drain count at that moment
+    bool     downGone = false; // PressHandled: the posted button-down has been seen to leave the window's queue
+    uint64_t downDrain = 0;    // ...and the game thread's drain count at that moment
 };
 
 enum class Aimed {
@@ -50,5 +52,9 @@ bool PostUp(const Aim& aim);
 // has not never will. The caller judges the effect first and asks this only when it is missing: a FAIL decided on it is
 // said at that moment, not at a bound. Reset by Forget.
 bool ClickHandled(Aim& aim);
+
+// The same for the button-down alone, asked every tick after PostDown: true once the press has been handled to its end, so an
+// effect the press was to have (a drag begun) that is missing now never will be. Reset by Forget.
+bool PressHandled(Aim& aim);
 
 }  // namespace coop::dev::posted_click

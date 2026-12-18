@@ -66,6 +66,7 @@ Aimed AimAtPoint(Aim& aim, float widgetX, float widgetY) {
 void Forget(Aim& aim) {
     aim.posted = false;
     aim.upGone = false;
+    aim.downGone = false;
 }
 
 bool PostDown(const Aim& aim) {
@@ -87,6 +88,18 @@ bool ClickHandled(Aim& aim) {
         return false;
     }
     return ue_wrap::game_thread::DrainSerial() > aim.drain;
+}
+
+bool PressHandled(Aim& aim) {
+    if (!aim.downGone) {
+        MSG m;
+        const HWND w = coop::dev::game_window::GameWindow();
+        if (!w || ::PeekMessageW(&m, w, WM_LBUTTONDOWN, WM_LBUTTONDOWN, PM_NOREMOVE) != 0) return false;
+        aim.downGone = true;
+        aim.downDrain = ue_wrap::game_thread::DrainSerial();
+        return false;
+    }
+    return ue_wrap::game_thread::DrainSerial() > aim.downDrain;
 }
 
 }  // namespace coop::dev::posted_click

@@ -46,10 +46,6 @@ constexpr int kSteps = 8;
 constexpr float kSlackUnits = 4.f;
 // How far past the least size the drag back goes, in widget-space pixels.
 constexpr long kOvershootPx = 100;
-// Menu ticks with the posted button down and no drag begun before the press is judged to have started none: the grip button's
-// press event is raised inside the message that carries it, so a tick settles it, and a third leaves no doubt.
-constexpr int kPressTicks = 3;
-
 enum class Arm { Off, Green, RedReleased };
 
 Arm WhichArm() {
@@ -102,7 +98,6 @@ long     g_travelX = 0, g_travelY = 0; // the pointer's travel when the last sto
 float    g_roomUx = 0.f, g_roomUy = 0.f;
 bool     g_rowsTouched = false;
 long     g_origW = 0, g_origH = 0;
-int      g_pressTicks = 0;             // the ticks the press has been down with no drag begun
 bool     g_down = false;               // the drill's own state: its posted button-down has no button-up yet
 
 void Go(Step s) {
@@ -291,17 +286,15 @@ void Tick(void* menu, bool browserShown) {
             Finish(RV::Outcome::Invalid, "the game window was not found to post to");
             return;
         }
-        g_pressTicks = 0;
         Go(Step::WaitDrag);
         return;
 
     case Step::WaitDrag:
         // The grip button's press starts the drag inside the message that carries the press, once that message is delivered.
-        // A press the browser has had its ticks to handle and that started no drag is the feature failing, and is said now:
-        // the bound below is for a message that never arrives.
+        // A press handled to its end that started no drag is the feature failing, and is said now: the bound above is for a
+        // message that never arrives.
         if (!Reading(r) || !r.dragging) {
-            if (g_down && ++g_pressTicks >= kPressTicks)
-                Finish(RV::Outcome::Fail, "the press on the grip started no drag");
+            if (g_down && PC::PressHandled(g_aim)) Finish(RV::Outcome::Fail, "the press on the grip started no drag");
             return;
         }
         if (WhichArm() == Arm::RedReleased && g_leg == Leg::Grow) {
