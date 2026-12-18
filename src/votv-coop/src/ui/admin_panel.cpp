@@ -370,7 +370,7 @@ void RenderBanModal() {
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("%s", l10n::T("Also refuses anyone connecting from the same address -- people who share "
                                             "their router or their provider's address are refused too. It only works on "
-                                            "a player who is not relayed: a player who comes through a relay is refused by their "
+                                            "a player who is not relayed; a relayed player is refused by their "
                                             "identity alone."));
         ImGui::Spacing();
         if (ImGui::Button(l10n::Label(l10n::Tc("f1", "Ban"), "ban"), ImVec2(S(110.f), 0))) {

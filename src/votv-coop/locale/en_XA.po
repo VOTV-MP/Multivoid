@@ -488,8 +488,8 @@ msgstr "[[Already at its default.]]"
 msgid "Also refuse their address"
 msgstr "[[Also refuse their address]]"
 
-msgid "Also refuses anyone connecting from the same address -- people who share their router or their provider's address are refused too. It only works on a player who is not relayed: a player who comes through a relay is refused by their identity alone."
-msgstr "[[Also refuses anyone connecting from the same address -- people who share their router or their provider's address are refused too. It only works on a player who is not relayed: a player who comes through a relay is refused by their identity alone.]]"
+msgid "Also refuses anyone connecting from the same address -- people who share their router or their provider's address are refused too. It only works on a player who is not relayed; a relayed player is refused by their identity alone."
+msgstr "[[Also refuses anyone connecting from the same address -- people who share their router or their provider's address are refused too. It only works on a player who is not relayed; a relayed player is refused by their identity alone.]]"
 
 msgid "Alt+F4 closes the game window, so it cannot be an event key."
 msgstr "[[Alt+F4 closes the game window, so it cannot be an event key.]]"

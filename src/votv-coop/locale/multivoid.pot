@@ -609,7 +609,7 @@ msgid "Also refuse their address"
 msgstr ""
 
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
-msgid "Also refuses anyone connecting from the same address -- people who share their router or their provider's address are refused too. It only works on a player who is not relayed: a player who comes through a relay is refused by their identity alone."
+msgid "Also refuses anyone connecting from the same address -- people who share their router or their provider's address are refused too. It only works on a player who is not relayed; a relayed player is refused by their identity alone."
 msgstr ""
 
 #: src/ui/cheat_events_pane.cpp
