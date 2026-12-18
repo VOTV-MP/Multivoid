@@ -10,6 +10,7 @@
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/font_fallback.h"
@@ -17,6 +18,7 @@
 #include "ue_wrap/engine/umg_build.h"
 
 #include <cstdint>
+#include <cstring>
 #include <cwchar>
 
 namespace coop::dev::nameplate_probe::detail {
@@ -44,7 +46,12 @@ int g_menuTicks = 0;      // frames it has stood with our button on it
 bool g_rebuilt = false;   // the panel was rebuilt once after being destroyed
 ue_wrap::CachedObjRef g_root;
 void* g_cell[kRows][3] = {};   // font_ui, the run-time font, Roboto
+void* g_rtl[3] = {};           // the mixed-direction row's cells, in the same columns
 bool g_rowChanged[kRows] = {};
+
+// Latin, then Hebrew (shin, het, qof, nun: logical order, first letter first), then Latin. Slate puts the Hebrew run right
+// to left between the two Latin letters: A, then nun qof het shin read from the left, then B. The shot shows which it drew.
+const wchar_t* const kMixed = L"A \u05E9\u05D7\u05E7\u05DF B";
 
 // ---- the panel ---------------------------------------------------------------------------------------------------------------
 
@@ -80,6 +87,8 @@ bool BuildPanel(void* outer, void* fontUi, void* runtime, void* roboto) {
         const wchar_t* const texts[3] = {kScripts[i].text, kScripts[i].text, kScripts[i].text};
         if (!AddRow(vbox, tree, name, texts, fontUi, runtime, roboto, g_cell[i])) return false;
     }
+    const wchar_t* const mixed[3] = {kMixed, kMixed, kMixed};
+    if (!AddRow(vbox, tree, L"RTL mix", mixed, fontUi, runtime, roboto, g_rtl)) return false;
     E::SetWidgetVisibility(root, 3);   // HitTestInvisible: the panel never takes a click
     if (!E::AddWidgetToViewport(root, kPanelZ)) return false;
     PlaceOnViewport(root, kPanelX, kPanelY);
@@ -93,7 +102,31 @@ bool Drawn() {
             ue_wrap::FVector2D sz{};
             if (!U::WidgetDesiredSize(g_cell[i][f], sz) || sz.X <= 0.f || sz.Y <= 0.f) return false;
         }
+    for (void* const cell : g_rtl) {
+        ue_wrap::FVector2D sz{};
+        if (!U::WidgetDesiredSize(cell, sz) || sz.X <= 0.f || sz.Y <= 0.f) return false;
+    }
     return true;
+}
+
+// What the text block says about shaping and direction: every member of its ShapedTextOptions struct (an override flag and
+// a value for the shaping method and for the flow direction), name, offset and raw bytes, or that the property is not
+// reflected. The probe only reads them: the shot says whether the Hebrew run came out right to left.
+void SayShaping(void* textBlock, const char* column) {
+    void* const cls = R::ClassOf(textBlock);
+    const int32_t at = R::FindPropertyOffset(cls, L"ShapedTextOptions");
+    void* const st = R::PropertyInnerStruct(cls, L"ShapedTextOptions");
+    if (at < 0 || !st) {
+        Fact("fallback rtl: column=%s ShapedTextOptions is not reflected on the text block (offset=%d struct=%p)", column, at, st);
+        return;
+    }
+    for (const R::StructFieldInfo& m : R::EnumerateStructFields(st)) {
+        uint64_t raw = 0;
+        const int32_t n = m.size > 0 && m.size <= static_cast<int32_t>(sizeof(raw)) ? m.size : 0;
+        std::memcpy(&raw, static_cast<const uint8_t*>(textBlock) + at + m.offset, static_cast<size_t>(n));
+        Fact("fallback rtl: column=%s ShapedTextOptions.%ls offset=0x%X size=%d value=0x%llX", column, m.name.c_str(), m.offset,
+             m.size, static_cast<unsigned long long>(raw));
+    }
 }
 
 void Remove() {
@@ -117,6 +150,14 @@ void Say() {
         g_rowChanged[i] = w[1] != w[0];
         if (g_rowChanged[i]) ++changed;
     }
+    for (int f = 0; f < 3; ++f) {
+        ue_wrap::FVector2D sz{};
+        if (!U::WidgetDesiredSize(g_rtl[f], sz)) sz = {};
+        Fact("fallback rtl: column=%s text=Latin+Hebrew+Latin units=%zu drawn=%.0fx%.0f; the shot should show A, the four Hebrew "
+             "letters right to left, B",
+             kColumn[f], std::wcslen(kMixed), static_cast<double>(sz.X), static_cast<double>(sz.Y));
+    }
+    SayShaping(g_rtl[1], kColumn[1]);
     const wchar_t* const shotName = L"nameplate_probe_fallback.png";
     const bool shot = harness::screenshot::CaptureNamed(shotName);
     UE_LOGW("rig: SHOT-READY nameplate_probe fallback -> coop-screenshots/%ls saved=%d", shotName, shot ? 1 : 0);
