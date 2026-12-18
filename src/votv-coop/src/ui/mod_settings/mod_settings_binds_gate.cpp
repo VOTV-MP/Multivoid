@@ -278,7 +278,7 @@ GateState DriveGate(const char** deadWhich) {
     return pending ? GateState::Pending : GateState::Live;
 }
 
-void OnBindsOpened() {
+void OnBindsOpened(const char* observerMissing) {
     ++g_seen.opened;
     void* const menu = ue_wrap::ui_menu::GamemodeMenu();
     void* const keybinds = menu ? NS::DonorField(menu, L"umg_keybinds") : nullptr;
@@ -288,7 +288,7 @@ void OnBindsOpened() {
     }
     // Every watch and every observer that takes or gives the hold back is live, or there is no hold to give back: no rows, no hold.
     const char* missing = WatchMissing();
-    if (!missing) missing = BindsObserverMissing();
+    if (!missing) missing = observerMissing;
     if (missing) {
         static char failure[160];
         std::snprintf(failure, sizeof(failure), "the Binds screen's %s is not live", missing);

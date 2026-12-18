@@ -121,7 +121,7 @@ void OnExitPost(void* self, void* /*function*/, void* /*params*/) {
     if (Sec().settings.Is(self)) OnBack();
 }
 // The Binds button of a settings screen, and the Binds screen's own Back: the hold on the script gate is taken and given back.
-void OnBindsPost(void* /*self*/, void* /*function*/, void* /*params*/) { binds::OnBindsOpened(); }
+void OnBindsPost(void* /*self*/, void* /*function*/, void* /*params*/) { binds::OnBindsOpened(BindsObserverMissing()); }
 void OnBindsExitPost(void* /*self*/, void* /*function*/, void* /*params*/) { binds::OnBindsExit(); }
 void OnBindsResetPost(void* /*self*/, void* /*function*/, void* /*params*/) { binds::OnGameReset(); }
 void OnResetPost(void* self, void* /*function*/, void* /*params*/) {

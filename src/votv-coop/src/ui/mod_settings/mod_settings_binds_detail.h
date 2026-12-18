@@ -59,11 +59,13 @@ void* ScreenWidget();
 
 // The hold and the watches (mod_settings_binds_gate.cpp).
 enum class GateState : uint8_t { Pending, Live, Dead };
-// Registers the watches not registered yet and asks the gate to resolve their names: Live when every one is, Dead (with the first
-// dead one named) when one settled dead, Pending otherwise. Once a second from the observers' install.
+// Registers the watches not registered yet, each settled at its registration: Live when every one is, Dead (with the first dead
+// one named) when one was refused or judged dead, Pending while the gate is not installed. Once a second from the observers' install.
 GateState DriveGate(const char** deadWhich);
 // The Binds button of the settings screen was pressed (the game's handler has run): the hold is taken and the rows are listed.
-void OnBindsOpened();
+// `observerMissing` is the watch's own first observer that is not live (null when all are): the watch owns its observers, so it
+// says, and this module never reaches back into it.
+void OnBindsOpened(const char* observerMissing);
 // The Binds screen's own Back was pressed.
 void OnBindsExit();
 // The game's own Reset handler of the Binds screen has run (it rebuilds the list with gen()).
