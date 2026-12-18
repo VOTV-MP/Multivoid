@@ -63,8 +63,6 @@ std::string g_selectedId;
 char g_directIp[64] = "127.0.0.1:47621";
 static_assert(::coop::net::kDefaultPort == 47621, "keep this in step with kDefaultDirectAddr");
 char g_hostName[64] = "My VOTV Server";
-char g_nick[64] = {};   // local display name; ALWAYS loaded from session_manager on open
-                        // (the old "Player" initial was dead -- T7 keeps my-name single-source)
 bool g_hostLocked = false;
 
 }  // namespace
@@ -81,12 +79,10 @@ void Render() {
     if (!IsOpen()) return;
     ui::menu_sfx::FrameBegin();  // arm per-frame hover-enter detection for the sfx buttons
 
-    // Auto-refresh once when the browser is opened (so the list isn't stale/empty) + load
-    // the current nickname (config default, or whatever the user last set) into the field.
+    // Auto-refresh once when the browser is opened (so the list is not stale or empty).
     if (g_justOpened.exchange(false, std::memory_order_relaxed)) {
         g_rowsGen = kNoRowsYet;   // a reopen reads the list afresh
         sm::Refresh();
-        std::snprintf(g_nick, sizeof(g_nick), "%s", sm::Nickname().c_str());
         // Restore the last direct-connect address the user typed (persisted locally
         // in multivoid.ini). Falls back to the loopback default on a fresh install.
         std::snprintf(g_directIp, sizeof(g_directIp), "%s",
@@ -151,23 +147,6 @@ void Render() {
         ImGui::PopStyleColor();
         ImGui::SameLine();
         ImGui::TextDisabled("(%s)", sm::DisplayVersion().c_str());
-        ImGui::Spacing();
-
-        // Your display name -- sent on Join + shown on your nameplate/scoreboard. Applies
-        // to the NEXT Host/Join (persisted in session_manager; wins over the config default).
-        ImGui::TextUnformatted("Your name:");
-        ImGui::SameLine();
-        ImGui::SetNextItemWidth(S(220.0f));
-        ImGui::InputText("##nick", g_nick, sizeof(g_nick));
-        // Take and persist the name once the user finishes editing (not per-keystroke) so it
-        // sticks across relaunches via multivoid.ini's net.nick (the same key boot reads). The
-        // store trims and refuses an empty name, so the field shows what it holds: a field
-        // emptied with Backspace keeps and persists the last good name.
-        if (ImGui::IsItemDeactivatedAfterEdit()) {
-            sm::SetNickname(g_nick);
-            coop::config::SetValue(coop::config_registry::rows::net_nick, sm::Nickname().c_str());
-            strncpy_s(g_nick, sizeof(g_nick), sm::Nickname().c_str(), _TRUNCATE);
-        }
         ImGui::Spacing();
 
         // Host controls row.
